@@ -15,7 +15,7 @@ impl Sketch2D {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.add_fix_constraint(/* ... */);
+    /// let mut s = oblikovati_sketch::Sketch2D::default(); let _ = s.add_fix_constraint(1, oblikovati_sketch::SketchEntityId(1), [0.0, 0.0]);
     /// ```
     pub fn add_fix_constraint(
         &mut self,
@@ -33,7 +33,7 @@ impl Sketch2D {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.add_horizontal_constraint(/* ... */);
+    /// let mut s = oblikovati_sketch::Sketch2D::default(); let _ = s.add_horizontal_constraint(1, [oblikovati_sketch::SketchEntityId(1), oblikovati_sketch::SketchEntityId(2)]);
     /// ```
     pub fn add_horizontal_constraint(
         &mut self,
@@ -50,7 +50,7 @@ impl Sketch2D {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.add_vertical_constraint(/* ... */);
+    /// let mut s = oblikovati_sketch::Sketch2D::default(); let _ = s.add_vertical_constraint(1, [oblikovati_sketch::SketchEntityId(1), oblikovati_sketch::SketchEntityId(2)]);
     /// ```
     pub fn add_vertical_constraint(
         &mut self,
@@ -67,7 +67,7 @@ impl Sketch2D {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.add_axis_distance_constraint(/* ... */);
+    /// let mut s = oblikovati_sketch::Sketch2D::default(); let _ = s.add_axis_distance_constraint(1, [oblikovati_sketch::SketchEntityId(1), oblikovati_sketch::SketchEntityId(2)], 10, true);
     /// ```
     pub fn add_axis_distance_constraint(
         &mut self,
@@ -95,7 +95,7 @@ impl Sketch2D {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.add_aligned_distance_constraint(/* ... */);
+    /// let mut s = oblikovati_sketch::Sketch2D::default(); let _ = s.add_aligned_distance_constraint(1, [oblikovati_sketch::SketchEntityId(1), oblikovati_sketch::SketchEntityId(2)], 10);
     /// ```
     pub fn add_aligned_distance_constraint(
         &mut self,
@@ -117,7 +117,7 @@ impl Sketch2D {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.add_coincident_constraint(/* ... */);
+    /// let mut s = oblikovati_sketch::Sketch2D::default(); let _ = s.add_coincident_constraint(1, [oblikovati_sketch::SketchEntityId(1), oblikovati_sketch::SketchEntityId(2)]);
     /// ```
     pub fn add_coincident_constraint(
         &mut self,
@@ -134,7 +134,7 @@ impl Sketch2D {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.add_radius_constraint(/* ... */);
+    /// let mut s = oblikovati_sketch::Sketch2D::default(); let _ = s.add_radius_constraint(1, oblikovati_sketch::SketchEntityId(10), 10);
     /// ```
     pub fn add_radius_constraint(
         &mut self,
@@ -152,7 +152,7 @@ impl Sketch2D {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.dimension_parameters(/* ... */);
+    /// let s = oblikovati_sketch::Sketch2D::default(); assert!(s.dimension_parameters().is_empty());
     /// ```
     pub fn dimension_parameters(&self) -> Vec<(u64, &'static str, u64)> {
         self.constraints()
@@ -171,7 +171,7 @@ impl Sketch2D {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.radius_dimension_parameters(/* ... */);
+    /// let s = oblikovati_sketch::Sketch2D::default(); assert!(s.radius_dimension_parameters().is_empty());
     /// ```
     pub fn radius_dimension_parameters(&self) -> Vec<(u64, u64)> {
         self.constraints()
@@ -187,7 +187,7 @@ impl Sketch2D {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.add_control_spline(/* ... */);
+    /// let mut s = oblikovati_sketch::Sketch2D::default(); let _ = s.add_control_spline(10, vec![oblikovati_sketch::SketchEntityId(1), oblikovati_sketch::SketchEntityId(2)], false);
     /// ```
     pub fn add_control_spline(
         &mut self,
@@ -207,7 +207,7 @@ impl Sketch2D {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.with_rebound_distance_parameter(/* ... */);
+    /// let s = oblikovati_sketch::Sketch2D::default(); let _ = s.with_rebound_distance_parameter(10);
     /// ```
     pub fn with_rebound_distance_parameter(&self, parameter: u64) -> Result<Self, SketchError> {
         let mut recipe = self.recipe();
@@ -225,7 +225,7 @@ impl SketchPlane {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.with_axis_orientation(/* ... */);
+    /// let p = oblikovati_sketch::SketchPlane::xy(); let _ = p.with_axis_orientation([1.0, 0.0, 0.0], false, false, None);
     /// ```
     pub fn with_axis_orientation(
         &self,
@@ -248,7 +248,7 @@ impl DocumentSketches {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.set_axis_orientation(/* ... */);
+    /// let mut ds = oblikovati_sketch::DocumentSketches::default(); let _ = ds.set_axis_orientation(oblikovati_sketch::DocumentSketchId(1), oblikovati_foundation::WorkAxisReference::OriginX, false);
     /// ```
     pub fn set_axis_orientation(
         &mut self,
@@ -276,7 +276,7 @@ impl DocumentSketches {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.set_origin_point_projection(/* ... */);
+    /// let mut ds = oblikovati_sketch::DocumentSketches::default(); let _ = ds.set_origin_point_projection(oblikovati_sketch::DocumentSketchId(1), oblikovati_sketch::SketchEntityId(1));
     /// ```
     pub fn set_origin_point_projection(
         &mut self,

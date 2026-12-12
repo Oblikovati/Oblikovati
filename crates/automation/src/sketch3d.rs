@@ -342,11 +342,7 @@ pub(super) fn replace_spatial_recipe(
         .map_err(api_error)
 }
 
-pub(super) fn run_spatial_recipe_ok<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
->(
+pub(super) fn run_spatial_recipe_ok<O, W, F>(
     files: &mut FileWorkspace<O, W, F>,
     label: &str,
     sketch_index: i64,
@@ -354,7 +350,12 @@ pub(super) fn run_spatial_recipe_ok<
         &DocumentSnapshot,
         &mut oblikovati_model::spatial_sketch::SpatialSketchRecipe,
     ) -> Result<(), Error>,
-) -> Result<Vec<u8>, Error> {
+) -> Result<Vec<u8>, Error>
+where
+    O: TransactionObserver,
+    W: WorkspaceObserver,
+    F: DocumentFiles,
+{
     let document = active_host(files)?;
     let mut commands = files.commands(document).map_err(api_error)?;
     commands

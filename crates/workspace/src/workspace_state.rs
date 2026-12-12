@@ -75,6 +75,7 @@ pub(crate) struct WorkspaceState {
     pub(crate) express_documents: BTreeSet<DocumentId>,
     pub(crate) producer_digest_provider: Option<ProducerDigestProvider>,
     pub(crate) pending_sketch_moves: BTreeMap<String, PendingSketchMovePlan>,
+    pub(crate) last_sketch_drag_preview: Option<PendingSketchMovePlan>,
     pub(crate) next_move_token: u64,
 }
 
@@ -101,6 +102,7 @@ impl WorkspaceState {
             express_documents: BTreeSet::new(),
             producer_digest_provider: None,
             pending_sketch_moves: BTreeMap::new(),
+            last_sketch_drag_preview: None,
             next_move_token: 0,
         };
         state.sync_catalog_state();

@@ -25,7 +25,7 @@ impl PreparedFreeform {
     ///
     /// # Example
     /// ```no_run
-    /// // let name = prepared.name();
+    /// fn f(p: &oblikovati_automation::PreparedFreeform) { let _ = p.name(); }
     /// ```
     pub fn name(&self) -> &str {
         &self.name
@@ -35,7 +35,7 @@ impl PreparedFreeform {
     ///
     /// # Example
     /// ```no_run
-    /// // let def = prepared.definition();
+    /// fn f(p: &oblikovati_automation::PreparedFreeform) { let _ = p.definition(); }
     /// ```
     pub fn definition(&self) -> &FreeformDefinition {
         &self.definition
@@ -45,7 +45,7 @@ impl PreparedFreeform {
     ///
     /// # Example
     /// ```no_run
-    /// // let id = prepared.create(snapshot, ids)?;
+    /// fn f(p: oblikovati_automation::PreparedFreeform, s: &mut oblikovati_model::history::DocumentSnapshot, ids: &mut oblikovati_model::history::RecipeReservations<'_>) { let _ = p.create(s, ids); }
     /// ```
     pub fn create(
         self,
@@ -62,7 +62,7 @@ impl PreparedFreeform {
 ///
 /// # Example
 /// ```no_run
-/// // let prepared = prepare_freeform_box(snapshot, spec, false)?;
+/// fn f(s: &oblikovati_model::history::DocumentSnapshot, spec: oblikovati_model::feature::freeform::FreeformBoxSpec) { let _ = oblikovati_automation::prepare_freeform_box(s, spec, false); }
 /// ```
 pub fn prepare_freeform_box(
     snapshot: &DocumentSnapshot,
@@ -80,7 +80,7 @@ pub fn prepare_freeform_box(
 ///
 /// # Example
 /// ```no_run
-/// // let prepared = prepare_freeform_sphere(snapshot, spec, false)?;
+/// fn f(s: &oblikovati_model::history::DocumentSnapshot, spec: oblikovati_model::feature::freeform::FreeformSphereSpec) { let _ = oblikovati_automation::prepare_freeform_sphere(s, spec, false); }
 /// ```
 pub fn prepare_freeform_sphere(
     snapshot: &DocumentSnapshot,
@@ -98,7 +98,7 @@ pub fn prepare_freeform_sphere(
 ///
 /// # Example
 /// ```no_run
-/// // let prepared = prepare_freeform_cylinder(snapshot, spec, false)?;
+/// fn f(s: &oblikovati_model::history::DocumentSnapshot, spec: oblikovati_model::feature::freeform::FreeformCylinderSpec) { let _ = oblikovati_automation::prepare_freeform_cylinder(s, spec, false); }
 /// ```
 pub fn prepare_freeform_cylinder(
     snapshot: &DocumentSnapshot,
@@ -116,7 +116,7 @@ pub fn prepare_freeform_cylinder(
 ///
 /// # Example
 /// ```no_run
-/// // let prepared = prepare_freeform_torus(snapshot, spec, false)?;
+/// fn f(s: &oblikovati_model::history::DocumentSnapshot, spec: oblikovati_model::feature::freeform::FreeformTorusSpec) { let _ = oblikovati_automation::prepare_freeform_torus(s, spec, false); }
 /// ```
 pub fn prepare_freeform_torus(
     snapshot: &DocumentSnapshot,
@@ -134,7 +134,7 @@ pub fn prepare_freeform_torus(
 ///
 /// # Example
 /// ```no_run
-/// // let prepared = prepare_freeform_plane(snapshot, spec, false)?;
+/// fn f(s: &oblikovati_model::history::DocumentSnapshot, spec: oblikovati_model::feature::freeform::FreeformPlaneSpec) { let _ = oblikovati_automation::prepare_freeform_plane(s, spec, false); }
 /// ```
 pub fn prepare_freeform_plane(
     snapshot: &DocumentSnapshot,
@@ -152,7 +152,7 @@ pub fn prepare_freeform_plane(
 ///
 /// # Example
 /// ```no_run
-/// // let prepared = prepare_freeform_quadball(snapshot, spec, false)?;
+/// fn f(s: &oblikovati_model::history::DocumentSnapshot, spec: oblikovati_model::feature::freeform::FreeformQuadballSpec) { let _ = oblikovati_automation::prepare_freeform_quadball(s, spec, false); }
 /// ```
 pub fn prepare_freeform_quadball(
     snapshot: &DocumentSnapshot,
@@ -170,7 +170,7 @@ pub fn prepare_freeform_quadball(
 ///
 /// # Example
 /// ```no_run
-/// // replace_freeform(candidate, id, definition)?;
+/// fn f(s: &mut oblikovati_model::history::DocumentSnapshot, id: oblikovati_model::feature::FeatureId, def: oblikovati_model::feature::freeform::FreeformDefinition) { let _ = oblikovati_automation::replace_freeform(s, id, def); }
 /// ```
 pub fn replace_freeform(
     snapshot: &mut DocumentSnapshot,
@@ -207,7 +207,7 @@ fn update_freeform_definition(
 ///
 /// # Example
 /// ```no_run
-/// // let updated = append_freeform_primitive(snapshot, id, primitive)?;
+/// fn f(s: &mut oblikovati_model::history::DocumentSnapshot, id: oblikovati_model::feature::FeatureId, prim: oblikovati_model::feature::freeform::FreeformPrimitive) { let _ = oblikovati_automation::append_freeform_primitive(s, id, prim); }
 /// ```
 pub fn append_freeform_primitive(
     snapshot: &mut DocumentSnapshot,
@@ -221,7 +221,7 @@ pub fn append_freeform_primitive(
 ///
 /// # Example
 /// ```no_run
-/// // let updated = append_freeform_thicken(snapshot, id, op)?;
+/// fn f(s: &mut oblikovati_model::history::DocumentSnapshot, id: oblikovati_model::feature::FeatureId, op: oblikovati_model::feature::freeform::FreeformThickenOp) { let _ = oblikovati_automation::append_freeform_thicken(s, id, op); }
 /// ```
 pub fn append_freeform_thicken(
     snapshot: &mut DocumentSnapshot,

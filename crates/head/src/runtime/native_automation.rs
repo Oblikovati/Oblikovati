@@ -41,7 +41,6 @@ pub(crate) struct NativeAutomation {
     server: Option<AutomationTcpServer>,
     updater: RuntimeUpdater,
     catalog: oblikovati_command_core::CommandCatalog,
-    studio_view: super::surfacing_wire::RuntimeStudioViewState,
     auto_update_check: bool,
     startup_update_checked: bool,
 }
@@ -64,7 +63,6 @@ impl NativeAutomation {
             server,
             updater,
             catalog,
-            studio_view: super::surfacing_wire::RuntimeStudioViewState::default(),
             auto_update_check,
             startup_update_checked: false,
         })
@@ -188,22 +186,6 @@ impl NativeAutomation {
             return dispatch_merged_ui_search(&self.catalog, req, &payload, window, owner);
         }
         if let Some(reply) = self.try_dispatch_builtin_command(req, &payload, has_unsaved, window) {
-            return reply;
-        }
-        if let Some(reply) = try_dispatch_wrapped_sketch_create(req, &payload, owner) {
-            return reply;
-        }
-        if let Some(reply) =
-            super::sketch_drag_wire::try_dispatch_certified_sketch_drag(req, &payload, owner)
-        {
-            return reply;
-        }
-        if let Some(reply) = self.studio_view.try_dispatch(req, &payload) {
-            return reply;
-        }
-        if let Some(reply) =
-            super::surfacing_wire::try_dispatch_runtime_surfacing(req, &payload, owner)
-        {
             return reply;
         }
         dispatch_window_caller(req, &payload, window, owner)
@@ -425,60 +407,4 @@ fn build_version_string() -> String {
     oblikovati_cli::BuildIdentity::parse(oblikovati_cli::BUILD_MANIFEST)
         .map(|id| id.version)
         .unwrap_or_else(|_| "0.1.0".into())
-}
-
-fn try_dispatch_wrapped_sketch_create<D: ScriptDocumentOwner>(
-    req: &WireRequest,
-    payload: &[u8],
-    owner: &mut D,
-) -> Option<WireResponse> {
-    if req.method != oblikovati_api::wire::METHOD_SKETCH_CREATE {
-        return None;
-    }
-    let args: oblikovati_api::wire::CreateSketchArgs = serde_json::from_slice(payload).ok()?;
-    let rest = args
-        .plane
-        .trim()
-        .strip_prefix("wrapped:")
-        .or_else(|| args.plane.trim().strip_prefix("face:"))?;
-    let (hex_part, seam_angle) = match rest.split_once('@') {
-        Some((h, a)) => match a.trim().parse::<f64>() {
-            Ok(v) if v.is_finite() => (h.trim(), v),
-            _ => {
-                return Some(WireResponse::err(
-                    req.id,
-                    format!("sketch.create seam angle {a:?}: expected finite radians"),
-                ));
-            }
-        },
-        None => (rest.trim(), 0.0),
-    };
-    let key = match decode_hex_face_key(hex_part) {
-        Ok(k) => k,
-        Err(err) => return Some(WireResponse::err(req.id, err)),
-    };
-    match owner.create_wrapped_cylinder_sketch(key, seam_angle) {
-        Ok(Some((sketch_index, plane))) => {
-            let reply = oblikovati_api::wire::CreateSketchResult {
-                sketch_index,
-                plane,
-            };
-            Some(match serde_json::to_value(reply) {
-                Ok(val) => WireResponse::ok(req.id, val),
-                Err(err) => WireResponse::err(req.id, format!("wire encode sketch: {err}")),
-            })
-        }
-        Ok(None) => None,
-        Err(err) => Some(WireResponse::err(req.id, err)),
-    }
-}
-
-fn decode_hex_face_key(hex: &str) -> Result<Vec<u8>, String> {
-    if hex.is_empty() || !hex.len().is_multiple_of(2) {
-        return Err(format!("hex face key {hex:?}: expected non-empty even hex"));
-    }
-    (0..hex.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).map_err(|e| format!("hex face key: {e}")))
-        .collect()
 }

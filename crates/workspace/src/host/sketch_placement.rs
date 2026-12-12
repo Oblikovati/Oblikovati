@@ -21,30 +21,42 @@ pub(super) fn try_create_face_sketch(
     let Some((require_cylinder, key, seam_angle)) = parse_face_plane(&args.plane)? else {
         return Ok(None);
     };
-    let evaluated = ws.evaluate_part(id).map_err(|e| Error(e.to_string()))?;
-    let is_cylinder = evaluated
-        .is_cylindrical_face(&key, seam_angle)
-        .map_err(|e| Error(e.to_string()))?;
-    if require_cylinder && !is_cylinder {
-        return Err(Error(
-            "sketch.create wrapped plane: expected a cylindrical lateral face".into(),
-        ));
-    }
+    let is_cylinder = check_face_cylindrical(ws, id, &key, seam_angle, require_cylinder)?;
     let face_ref = WorkPlaneFaceReference::new(key).map_err(Error)?;
     let (sketch_id, _) = ws
         .edit_part(id, "Create Sketch", |doc| {
             add_face_or_wrapped_sketch(doc, face_ref, is_cylinder, seam_angle)
         })
         .map_err(|e| Error(e.to_string()))?;
-    let plane_label = if is_cylinder {
+    let plane = if is_cylinder {
         "wrapped-cylinder"
     } else {
         "face"
-    };
+    }
+    .into();
     Ok(Some(CreateSketchResult {
         sketch_index: sketch_id.0 as i64,
-        plane: plane_label.into(),
+        plane,
     }))
+}
+
+fn check_face_cylindrical(
+    ws: &mut WorkspaceState,
+    id: DocumentId,
+    key: &[u8],
+    seam_angle: f64,
+    require_cylinder: bool,
+) -> Result<bool, Error> {
+    let evaluated = ws.evaluate_part(id).map_err(|e| Error(e.to_string()))?;
+    let is_cylinder = evaluated
+        .is_cylindrical_face(key, seam_angle)
+        .map_err(|e| Error(e.to_string()))?;
+    if require_cylinder && !is_cylinder {
+        return Err(Error(
+            "sketch.create wrapped plane: expected a cylindrical lateral face".into(),
+        ));
+    }
+    Ok(is_cylinder)
 }
 
 fn add_face_or_wrapped_sketch(

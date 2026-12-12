@@ -250,7 +250,7 @@ impl SpatialSketch {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = from_point_line_coords(/* ... */);
+    /// let s = oblikovati_sketch::Sketch3D::from_point_line_coords(oblikovati_sketch::DocumentSketchId(1), None, [(oblikovati_sketch::SketchEntityId(1), [0.0; 3])], []).unwrap(); assert_eq!(s.points().len(), 1);
     /// ```
     pub fn from_point_line_coords(
         id: DocumentSketchId,
@@ -275,11 +275,6 @@ impl SpatialSketch {
 
     /// Validate a sketch's identity, coordinates, and references.
     /// Example: `SpatialSketch::new(id, Some("Sketch1".into()), points, lines)?`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = new(/* ... */);
-    /// ```
     pub fn new(
         id: DocumentSketchId,
         name: Option<String>,
@@ -290,11 +285,6 @@ impl SpatialSketch {
     }
     /// Validate a sketch including helical curves and visibility.
     /// Example: `SpatialSketch::with_geometry(id, Some("3D Sketch1".into()), pts, lines, helices, true)?`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = with_geometry(/* ... */);
-    /// ```
     pub fn with_geometry(
         id: DocumentSketchId,
         name: Option<String>,
@@ -309,7 +299,7 @@ impl SpatialSketch {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = with_full_geometry(/* ... */);
+    /// let s = oblikovati_sketch::Sketch3D::with_full_geometry(oblikovati_sketch::DocumentSketchId(1), None, vec![], vec![], vec![], vec![], vec![], true).unwrap(); assert!(s.points().is_empty());
     /// ```
     #[allow(clippy::too_many_arguments)]
     pub fn with_full_geometry(
@@ -434,7 +424,7 @@ impl SpatialPointImportMode {
     ///
     /// # Example
     /// ```no_run
-    /// // assert_eq!(SpatialPointImportMode::CreatePoints.label(), "Create points");
+    /// let label = oblikovati_sketch::legacy::spatial_sketch::SpatialPointImportMode::CreatePoints.label(); assert!(!label.is_empty());
     /// ```
     pub fn label(self) -> &'static str {
         match self {

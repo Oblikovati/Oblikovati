@@ -5,21 +5,11 @@ use crate::spatial_sketch::{SpatialSketch, SpatialSketchRecipe};
 
 impl DocumentSketches {
     /// Inspect spatial sketches in creation order; example: `document.spatial_sketches()`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = value.spatial_sketches(/* ... */);
-    /// ```
     pub fn spatial_sketches(&self) -> &[SpatialSketch] {
         &self.spatial_sketches
     }
 
     /// Look up one spatial sketch by identity; example: `document.spatial(id)`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = value.spatial(/* ... */);
-    /// ```
     pub fn spatial(&self, id: DocumentSketchId) -> Option<&SpatialSketch> {
         self.spatial_sketches
             .iter()
@@ -27,11 +17,6 @@ impl DocumentSketches {
     }
 
     /// Add validated geometry with caller-reserved identities; example: `document.add_spatial(sketch)?`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = value.add_spatial(/* ... */);
-    /// ```
     pub fn add_spatial(&mut self, sketch: SpatialSketch) -> Result<(), SketchError> {
         if self.sketch_ids().contains(&sketch.id().0) {
             return Err(SketchError::Definition(format!(
@@ -53,11 +38,6 @@ impl DocumentSketches {
 
     /// Replace an existing spatial sketch after checking document entity uniqueness.
     /// Example: `document.replace_spatial(updated)?`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = value.replace_spatial(/* ... */);
-    /// ```
     pub fn replace_spatial(&mut self, sketch: SpatialSketch) -> Result<(), SketchError> {
         let index = self
             .spatial_sketches
@@ -98,11 +78,6 @@ impl DocumentSketches {
     }
 
     /// Toggle a spatial sketch's visibility; example: `document.set_spatial_visible(id, false)?`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = value.set_spatial_visible(/* ... */);
-    /// ```
     pub fn set_spatial_visible(
         &mut self,
         id: DocumentSketchId,
@@ -123,11 +98,6 @@ impl DocumentSketches {
     }
 
     /// Remove spatial geometry while retaining document reservations; example: `document.remove_spatial(id)?`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = value.remove_spatial(/* ... */);
-    /// ```
     pub fn remove_spatial(&mut self, id: DocumentSketchId) -> Result<SpatialSketch, SketchError> {
         let index = self
             .spatial_sketches
@@ -143,11 +113,6 @@ impl DocumentSketches {
 
     /// Recompute all spatial sketch endpoints linked associatively to 2D sketches (#4190).
     /// Example: `sketches.recompute_spatial_planar_links(|p| resolve_plane(p))?`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = value.recompute_spatial_planar_links(/* ... */);
-    /// ```
     pub fn recompute_spatial_planar_links(
         &mut self,
         mut resolve_plane: impl FnMut(
@@ -205,8 +170,7 @@ fn resolve_linked_2d_point(
         .geometry()
         .point(source_point)
         .map_err(|cause| cause.to_string())?;
-    let plane = resolve_plane(placed)?;
-    plane
+    resolve_plane(placed)?
         .to_model(point.position)
         .map_err(|cause| cause.to_string())
 }

@@ -9,7 +9,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileHost<'_
     ///
     /// # Example
     /// ```no_run
-    /// // let (doc_id, opened) = host.open_component_preview(path)?;
+    /// fn f<O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, F: oblikovati_persistence::file_access::DocumentFiles>(host: &oblikovati_automation::FileHost<'_, O, W, F>, p: &std::path::Path) { let _ = host.open_component_preview(p); }
     /// ```
     pub fn open_component_preview(&self, path: &Path) -> Result<(u64, bool), Error> {
         let mut context = self
@@ -23,7 +23,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileHost<'_
     ///
     /// # Example
     /// ```no_run
-    /// // host.place_component_file(path, "Part:1", matrix)?;
+    /// fn f<O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, F: oblikovati_persistence::file_access::DocumentFiles>(host: &oblikovati_automation::FileHost<'_, O, W, F>, p: &std::path::Path) { let _ = host.place_component_file(p, "Part:1", oblikovati_api::types::Matrix::default()); }
     /// ```
     pub fn place_component_file(
         &self,
@@ -38,7 +38,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileHost<'_
     ///
     /// # Example
     /// ```no_run
-    /// // host.place_component_file_with_grounded(path, "Copy:1", matrix, Some(true))?;
+    /// fn f<O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, F: oblikovati_persistence::file_access::DocumentFiles>(host: &oblikovati_automation::FileHost<'_, O, W, F>, p: &std::path::Path) { let _ = host.place_component_file_with_grounded(p, "Part:1", oblikovati_api::types::Matrix::default(), Some(true)); }
     /// ```
     pub fn place_component_file_with_grounded(
         &self,
@@ -58,7 +58,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileHost<'_
     ///
     /// # Example
     /// ```no_run
-    /// // host.place_reused_component_with_grounded(component, "Component:3", matrix, false)?;
+    /// fn f<O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, F: oblikovati_persistence::file_access::DocumentFiles>(host: &oblikovati_automation::FileHost<'_, O, W, F>) { let _ = host.place_reused_component_with_grounded(1, "Part:2", oblikovati_api::types::Matrix::default(), false); }
     /// ```
     pub fn place_reused_component_with_grounded(
         &self,

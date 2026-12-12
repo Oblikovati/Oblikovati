@@ -274,7 +274,7 @@ impl<
     ///
     /// # Example
     /// ```no_run
-    /// // let owner = DesktopOwner::new(files, guids, factory, version, wake, options);
+    /// fn build<O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, F: oblikovati_persistence::file_access::DocumentFiles, G: oblikovati_model::identity::GuidSource, R: oblikovati_automation::DocumentObserverFactory<Observer = O> + oblikovati_head::HeadInvalidation, S: oblikovati_automation::dispatch::DispatchWakeup>(files: oblikovati_session::files::FileWorkspace<O, W, F>, guids: G, factory: R, wake: S, opts: oblikovati_head::DesktopDispatchOptions) { let _ = oblikovati_head::DesktopOwner::new(files, guids, factory, "0.170.0".into(), wake, opts); }
     /// ```
     pub fn new(
         files: FileWorkspace<O, W, F>,

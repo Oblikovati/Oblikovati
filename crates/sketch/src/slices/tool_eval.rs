@@ -49,7 +49,7 @@ impl SketchToolRecipe {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = default_for(/* ... */);
+    /// let recipe = oblikovati_sketch::legacy::slices::SketchToolRecipe::default_for(oblikovati_sketch::SketchToolKind::Line); assert_eq!(recipe.kind, oblikovati_sketch::SketchToolKind::Line);
     /// ```
     pub fn default_for(kind: SketchToolKind) -> Self {
         Self {
@@ -350,31 +350,38 @@ fn eval_polygon(recipe: &SketchToolRecipe, sketch: &mut Sketch2D) -> Result<Vec<
 
 /// Build straight or curved closed slots from real `Sketch2D::insert_slot`.
 fn eval_slot(recipe: &SketchToolRecipe, sketch: &mut Sketch2D) -> Result<Vec<u64>, SketchError> {
-    let width = recipe.secondary_value.abs().max(1.0);
-    let (a, b) = (pt(recipe, 0), pt(recipe, 1));
-    let (variant, pts): (&str, Vec<[f64; 2]>) = match recipe.kind {
-        SketchToolKind::StraightSlot => ("centerToCenter", vec![a, b]),
-        SketchToolKind::SlotOverall => ("overall", vec![a, b]),
-        SketchToolKind::SlotCenterPoint => ("slotCenter", vec![a, b]),
-        SketchToolKind::ArcSlot => ("arc", vec![a, b, pt(recipe, 2)]),
-        SketchToolKind::SlotCenterPointArc => ("arcCenterPoint", vec![a, b]),
-        _ => return Err(SketchError::Definition("not a slot tool".into())),
-    };
+    let width_cm = recipe.secondary_value.abs().max(1.0);
+    let (variant, pts) = slot_variant_and_points(recipe)?;
     let mut next_id = next_entity_id(sketch).0;
     let (_, entities) = sketch.insert_slot(
         variant,
         &pts,
-        width,
-        true,
-        FRAC_PI_2,
+        width_cm,
+        (true, FRAC_PI_2),
         recipe.construction,
-        || {
-            let out = SketchEntityId(next_id);
-            next_id += 1;
-            Ok(out)
-        },
+        || alloc_seq_id(&mut next_id),
     )?;
     Ok(entities.into_iter().map(|id| id.0).collect())
+}
+
+fn slot_variant_and_points(
+    recipe: &SketchToolRecipe,
+) -> Result<(&'static str, Vec<[f64; 2]>), SketchError> {
+    let (a, b) = (pt(recipe, 0), pt(recipe, 1));
+    match recipe.kind {
+        SketchToolKind::StraightSlot => Ok(("centerToCenter", vec![a, b])),
+        SketchToolKind::SlotOverall => Ok(("overall", vec![a, b])),
+        SketchToolKind::SlotCenterPoint => Ok(("slotCenter", vec![a, b])),
+        SketchToolKind::ArcSlot => Ok(("arc", vec![a, b, pt(recipe, 2)])),
+        SketchToolKind::SlotCenterPointArc => Ok(("arcCenterPoint", vec![a, b])),
+        _ => Err(SketchError::Definition("not a slot tool".into())),
+    }
+}
+
+fn alloc_seq_id(next_id: &mut u64) -> Result<SketchEntityId, SketchError> {
+    let out = SketchEntityId(*next_id);
+    *next_id += 1;
+    Ok(out)
 }
 
 fn eval_spline(recipe: &SketchToolRecipe, sketch: &mut Sketch2D) -> Result<Vec<u64>, SketchError> {
@@ -417,17 +424,11 @@ fn eval_equation_curve(
     let mut next_id = next_entity_id(ctx.sketch).0;
     let (id, pts) = ctx.sketch.insert_equation_curve(
         "parametric",
-        x_expr,
-        y_expr,
-        0.0,
-        recipe.primary_value.abs().max(1.0),
-        ctx.parameters,
+        (x_expr, y_expr),
+        [0.0, recipe.primary_value.abs().max(1.0)],
         recipe.construction,
-        || {
-            let out = SketchEntityId(next_id);
-            next_id += 1;
-            Ok(out)
-        },
+        ctx.parameters,
+        || alloc_seq_id(&mut next_id),
     )?;
     let mut created: Vec<u64> = pts.into_iter().map(|p| p.0).collect();
     created.push(id.0);

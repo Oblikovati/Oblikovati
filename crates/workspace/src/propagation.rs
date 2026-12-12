@@ -31,11 +31,13 @@ pub struct DownstreamRefreshReport {
 }
 
 impl DownstreamRefreshReport {
-    /// Perform `affected documents`.
+    /// Return the deduplicated list of assembly and drawing document IDs refreshed by this update.
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.affected_documents(/* ... */);
+    /// use oblikovati_workspace::DownstreamRefreshReport;
+    /// let report = DownstreamRefreshReport::default();
+    /// assert!(report.affected_documents().is_empty());
     /// ```
     pub fn affected_documents(&self) -> Vec<DocumentId> {
         let mut all = self.refreshed_assemblies.clone();
@@ -66,11 +68,13 @@ impl Default for WorkspaceDependencies {
 }
 
 impl WorkspaceDependencies {
-    /// Perform `new`.
+    /// Create an empty cross-document dependency graph and evaluation snapshot cache.
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = new(/* ... */);
+    /// use oblikovati_workspace::WorkspaceDependencies;
+    /// let deps = WorkspaceDependencies::new();
+    /// assert!(deps.edges().is_empty());
     /// ```
     pub fn new() -> Self {
         Self {
@@ -88,7 +92,8 @@ impl WorkspaceDependencies {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.link(/* ... */);
+    /// let mut deps = oblikovati_workspace::WorkspaceDependencies::new();
+    /// deps.link(oblikovati_foundation::DocumentId::new(1).unwrap(), oblikovati_foundation::DocumentId::new(2).unwrap(), "part.opd");
     /// ```
     pub fn link(&mut self, source: DocumentId, consumer: DocumentId, reference: impl Into<String>) {
         if source == consumer {
@@ -105,7 +110,8 @@ impl WorkspaceDependencies {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.remove_document(/* ... */);
+    /// let mut deps = oblikovati_workspace::WorkspaceDependencies::new();
+    /// deps.remove_document(oblikovati_foundation::DocumentId::new(1).unwrap());
     /// ```
     pub fn remove_document(&mut self, id: DocumentId) {
         self.edges.retain(|e| e.source != id && e.consumer != id);
@@ -121,7 +127,8 @@ impl WorkspaceDependencies {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.clear_consumer_edges(/* ... */);
+    /// let mut deps = oblikovati_workspace::WorkspaceDependencies::new();
+    /// deps.clear_consumer_edges(oblikovati_foundation::DocumentId::new(2).unwrap());
     /// ```
     pub fn clear_consumer_edges(&mut self, consumer: DocumentId) {
         self.edges.retain(|e| e.consumer != consumer);
@@ -131,7 +138,8 @@ impl WorkspaceDependencies {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.edges(/* ... */);
+    /// let deps = oblikovati_workspace::WorkspaceDependencies::new();
+    /// assert!(deps.edges().is_empty());
     /// ```
     pub fn edges(&self) -> Vec<DependencyEdge> {
         self.edges.iter().cloned().collect()
@@ -141,7 +149,8 @@ impl WorkspaceDependencies {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.transitive_consumers(/* ... */);
+    /// let deps = oblikovati_workspace::WorkspaceDependencies::new();
+    /// let _ = deps.transitive_consumers(oblikovati_foundation::DocumentId::new(1).unwrap());
     /// ```
     pub fn transitive_consumers(&self, source: DocumentId) -> Vec<DocumentId> {
         let mut visited = BTreeSet::new();
@@ -157,7 +166,8 @@ impl WorkspaceDependencies {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.primary_source_of(/* ... */);
+    /// let deps = oblikovati_workspace::WorkspaceDependencies::new();
+    /// assert!(deps.primary_source_of(oblikovati_foundation::DocumentId::new(2).unwrap()).is_none());
     /// ```
     pub fn primary_source_of(&self, consumer: DocumentId) -> Option<DocumentId> {
         self.edges
@@ -170,7 +180,8 @@ impl WorkspaceDependencies {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.part_snapshot(/* ... */);
+    /// let deps = oblikovati_workspace::WorkspaceDependencies::new();
+    /// assert!(deps.part_snapshot(oblikovati_foundation::DocumentId::new(1).unwrap()).is_none());
     /// ```
     pub fn part_snapshot(&self, id: DocumentId) -> Option<&Arc<EvaluatedPart>> {
         self.part_snapshots.get(&id)
@@ -180,7 +191,8 @@ impl WorkspaceDependencies {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.assembly_snapshot(/* ... */);
+    /// let deps = oblikovati_workspace::WorkspaceDependencies::new();
+    /// assert!(deps.assembly_snapshot(oblikovati_foundation::DocumentId::new(1).unwrap()).is_none());
     /// ```
     pub fn assembly_snapshot(&self, id: DocumentId) -> Option<&Arc<EvaluatedAssembly>> {
         self.assembly_snapshots.get(&id)
@@ -190,7 +202,8 @@ impl WorkspaceDependencies {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.drawing_views(/* ... */);
+    /// let deps = oblikovati_workspace::WorkspaceDependencies::new();
+    /// assert!(deps.drawing_views(oblikovati_foundation::DocumentId::new(1).unwrap()).is_none());
     /// ```
     pub fn drawing_views(&self, id: DocumentId) -> Option<&[ProjectedDrawingView]> {
         self.drawing_views.get(&id).map(Vec::as_slice)
@@ -200,7 +213,8 @@ impl WorkspaceDependencies {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.drawing_source_generation(/* ... */);
+    /// let deps = oblikovati_workspace::WorkspaceDependencies::new();
+    /// assert!(deps.drawing_source_generation(oblikovati_foundation::DocumentId::new(1).unwrap()).is_none());
     /// ```
     pub fn drawing_source_generation(&self, drawing_id: DocumentId) -> Option<u64> {
         self.drawing_source_generations.get(&drawing_id).copied()
@@ -210,7 +224,8 @@ impl WorkspaceDependencies {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.part_service_mut(/* ... */);
+    /// let mut deps = oblikovati_workspace::WorkspaceDependencies::new();
+    /// let _svc = deps.part_service_mut(oblikovati_foundation::DocumentId::new(1).unwrap());
     /// ```
     pub fn part_service_mut(&mut self, id: DocumentId) -> &mut PartEvaluationService {
         self.part_services.entry(id).or_insert_with(|| {
@@ -222,7 +237,10 @@ impl WorkspaceDependencies {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.evaluate_part(/* ... */);
+    /// let mut deps = oblikovati_workspace::WorkspaceDependencies::new();
+    /// let id = oblikovati_foundation::DocumentId::new(1).unwrap();
+    /// let mut part = oblikovati_part::PartDocument::new(id, "Part1");
+    /// let _ = deps.evaluate_part(id, &mut part);
     /// ```
     #[allow(clippy::arc_with_non_send_sync)]
     pub fn evaluate_part(
@@ -297,7 +315,9 @@ impl WorkspaceDependencies {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.project_drawing(/* ... */);
+    /// fn project(deps: &mut oblikovati_workspace::WorkspaceDependencies, id: oblikovati_foundation::DocumentId, doc: &oblikovati_drawing::DrawingDocument) {
+    ///     let _ = deps.project_drawing(id, doc);
+    /// }
     /// ```
     pub fn project_drawing(
         &mut self,

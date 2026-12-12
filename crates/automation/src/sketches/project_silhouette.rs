@@ -2,22 +2,17 @@
 //! Silhouette projection of solid and surface bodies (including ADR-0044 NURBS & Surfacing bodies)
 //! onto 2D sketch planes for `sketch.projectSilhouette` (#4261).
 
-use super::project::{encode_hex, project_3d_point};
-use super::*;
-use oblikovati_model::{
-    sketch::SketchPlane,
-    surfacing::mesh::{TriangleMesh, weld_duplicate_vertices},
-    vec3::dot as dot3,
+#[path = "project_silhouette_mesh.rs"]
+mod mesh;
+
+use self::mesh::{
+    Segment2D, dedup_segments_2d, extract_silhouette_from_facets, simplify_collinear_segments,
 };
-use std::collections::BTreeMap;
+use super::project::encode_hex;
+use super::*;
+use oblikovati_model::sketch::SketchPlane;
 
 const SILHOUETTE_FACET_TOL: f64 = 0.02;
-const MIN_SEG_LEN_2D: f64 = 1e-5; // tol:geom minimum projected 2D silhouette segment length in cm
-const NORMAL_EPS: f64 = 1e-7; // tol:numeric horizon normal-dot straddle band
-const WELD_VERTEX_TOL_CM: f64 = 1e-6; // tol:mesh vertex weld tolerance for silhouette horizon detection
-const COLLINEAR_CROSS_EPS: f64 = 1e-4; // tol:geom collinearity sine threshold for 2D silhouette merge
-
-type Segment2D = ([f64; 2], [f64; 2]);
 
 /// Project silhouette/horizon (and optional open-boundary) edges of solid or surface bodies
 /// relative to the sketch plane normal into 2D projected sketch geometry.
@@ -143,6 +138,27 @@ where
     Ok((session, guid, evaluation, plane))
 }
 
+enum SilhouetteTarget<'a> {
+    All,
+    BodyIndex(usize),
+    FaceIndex(usize),
+    Named(&'a str),
+}
+
+fn parse_silhouette_target(raw: &str) -> SilhouetteTarget<'_> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed == "all" {
+        return SilhouetteTarget::All;
+    }
+    if let Some(idx) = trimmed.strip_prefix("body/").and_then(|s| s.parse().ok()) {
+        return SilhouetteTarget::BodyIndex(idx);
+    }
+    if let Some(idx) = trimmed.strip_prefix("face/").and_then(|s| s.parse().ok()) {
+        return SilhouetteTarget::FaceIndex(idx);
+    }
+    SilhouetteTarget::Named(trimmed)
+}
+
 fn collect_silhouette_segments<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &FileWorkspace<O, W, F>,
     owner: &dyn crate::PartUpdateAccess<O, W, F>,
@@ -153,239 +169,194 @@ fn collect_silhouette_segments<O: TransactionObserver, W: WorkspaceObserver, F: 
 ) -> Result<(SketchPlane, Vec<Segment2D>), Error> {
     let (session, guid, evaluation, plane) =
         resolve_sketch_plane_and_part(files, owner, document, sketch)?;
-    let view_dir = plane.normal();
+    let target = parse_silhouette_target(face_ref);
+    let facet_sets = collect_target_facets(session, guid, evaluation, target);
+    let mut segments_2d = extract_facet_segments(&facet_sets, plane, include_boundary);
+    dedup_segments_2d(&mut segments_2d);
+    Ok((plane, segments_2d))
+}
 
-    let trimmed_ref = face_ref.trim();
-    let face_index_target = trimmed_ref
-        .strip_prefix("face/")
-        .and_then(|s| s.parse::<usize>().ok());
-    let body_index_target = trimmed_ref
-        .strip_prefix("body/")
-        .and_then(|s| s.parse::<usize>().ok());
+struct SilhouetteCollector<'a, O: TransactionObserver> {
+    session: &'a oblikovati_session::DocumentSession<O>,
+    guid: oblikovati_model::identity::DocumentGuid,
+    visible_body_idx: usize,
+    global_face_idx: usize,
+    facet_sets: Vec<(FacetSetResult, bool)>,
+}
 
-    let mut facet_sets: Vec<(FacetSetResult, bool)> = Vec::new();
-    let mut visible_body_idx = 0usize;
-    let mut global_face_idx = 0usize;
-
-    for (feature_id, body) in evaluation.ordered_body_outputs() {
-        let Ok(raw_key) = body.body_reference_key(session.history(), guid) else {
-            continue;
-        };
-        let body_key = encode_hex(raw_key);
-        if !session.body_visible(&body_key) {
-            continue;
+impl<'a, O: TransactionObserver> SilhouetteCollector<'a, O> {
+    fn new(
+        session: &'a oblikovati_session::DocumentSession<O>,
+        guid: oblikovati_model::identity::DocumentGuid,
+    ) -> Self {
+        Self {
+            session,
+            guid,
+            visible_body_idx: 0,
+            global_face_idx: 0,
+            facet_sets: Vec::new(),
         }
-        let is_surface = body.is_surface();
-        let feat_name = session
+    }
+
+    fn collect(
+        mut self,
+        evaluation: &oblikovati_model::feature::part::PartFeatureEvaluation<
+            oblikovati_martensite::NamedSolid,
+            oblikovati_martensite::EvaluationFailure,
+        >,
+        target: SilhouetteTarget<'_>,
+    ) -> Vec<(FacetSetResult, bool)> {
+        for (feature_id, body) in evaluation.ordered_body_outputs() {
+            let Some(body_key) = visible_body_key(self.session, self.guid, body) else {
+                continue;
+            };
+            if self.append_body(feature_id, body, &body_key, &target) {
+                break;
+            }
+        }
+        self.facet_sets
+    }
+
+    fn append_body(
+        &mut self,
+        feature_id: oblikovati_model::feature::FeatureId,
+        body: &oblikovati_martensite::NamedSolid,
+        body_key: &str,
+        target: &SilhouetteTarget<'_>,
+    ) -> bool {
+        let cur_body_idx = self.visible_body_idx;
+        self.visible_body_idx += 1;
+        match target {
+            SilhouetteTarget::All => self.push_whole_body_continue(body),
+            SilhouetteTarget::BodyIndex(want) => self.push_indexed_body(body, cur_body_idx, *want),
+            SilhouetteTarget::FaceIndex(want) => self.push_indexed_face(body, *want),
+            SilhouetteTarget::Named(name) => self.push_named(feature_id, body, body_key, name),
+        }
+    }
+
+    fn push_whole_body_continue(&mut self, body: &oblikovati_martensite::NamedSolid) -> bool {
+        self.push_whole_body(body);
+        false
+    }
+
+    fn push_indexed_body(
+        &mut self,
+        body: &oblikovati_martensite::NamedSolid,
+        cur_idx: usize,
+        want: usize,
+    ) -> bool {
+        if cur_idx != want {
+            return false;
+        }
+        self.push_whole_body(body);
+        true
+    }
+
+    fn push_whole_body(&mut self, body: &oblikovati_martensite::NamedSolid) {
+        if let Ok(facets) = body.body_calculate_facets(
+            self.session.history(),
+            self.guid,
+            SILHOUETTE_FACET_TOL,
+            false,
+        ) {
+            self.facet_sets.push((facets, body.is_surface()));
+        }
+    }
+
+    fn push_indexed_face(
+        &mut self,
+        body: &oblikovati_martensite::NamedSolid,
+        target_f: usize,
+    ) -> bool {
+        let Ok(keys) = body.face_reference_keys(self.session.history(), self.guid) else {
+            return false;
+        };
+        let end = self.global_face_idx + keys.len();
+        if target_f < self.global_face_idx || target_f >= end {
+            self.global_face_idx = end;
+            return false;
+        }
+        let key_hex = encode_hex(&keys[target_f - self.global_face_idx]);
+        if let Ok(facets) = body.face_calculate_facets(
+            self.session.history(),
+            self.guid,
+            &key_hex,
+            SILHOUETTE_FACET_TOL,
+        ) {
+            self.facet_sets.push((facets, body.is_surface()));
+        }
+        true
+    }
+
+    fn push_named(
+        &mut self,
+        feature_id: oblikovati_model::feature::FeatureId,
+        body: &oblikovati_martensite::NamedSolid,
+        body_key: &str,
+        name: &str,
+    ) -> bool {
+        if body_key == name || self.feature_name(feature_id) == Some(name) {
+            self.push_whole_body(body);
+            return false;
+        }
+        if let Ok(facets) = body.face_calculate_facets(
+            self.session.history(),
+            self.guid,
+            name,
+            SILHOUETTE_FACET_TOL,
+        ) {
+            self.facet_sets.push((facets, body.is_surface()));
+            return true;
+        }
+        false
+    }
+
+    fn feature_name(&self, feature_id: oblikovati_model::feature::FeatureId) -> Option<&str> {
+        self.session
             .snapshot()
             .work_geometry
             .features()
             .iter()
             .find(|f| f.id() == feature_id)
-            .map(|f| f.name());
-        let cur_body_idx = visible_body_idx;
-        visible_body_idx += 1;
-
-        if trimmed_ref.is_empty()
-            || trimmed_ref == "all"
-            || body_key == trimmed_ref
-            || feat_name == Some(trimmed_ref)
-        {
-            if let Ok(facets) =
-                body.body_calculate_facets(session.history(), guid, SILHOUETTE_FACET_TOL, false)
-            {
-                facet_sets.push((facets, is_surface));
-            }
-            continue;
-        }
-        if let Some(target_b) = body_index_target {
-            if cur_body_idx == target_b
-                && let Ok(facets) =
-                    body.body_calculate_facets(session.history(), guid, SILHOUETTE_FACET_TOL, false)
-            {
-                facet_sets.push((facets, is_surface));
-                break;
-            }
-            continue;
-        }
-        if let Some(target_f) = face_index_target {
-            if let Ok(keys) = body.face_reference_keys(session.history(), guid) {
-                if target_f >= global_face_idx && target_f < global_face_idx + keys.len() {
-                    let key_hex = encode_hex(&keys[target_f - global_face_idx]);
-                    if let Ok(facets) = body.face_calculate_facets(
-                        session.history(),
-                        guid,
-                        &key_hex,
-                        SILHOUETTE_FACET_TOL,
-                    ) {
-                        facet_sets.push((facets, is_surface));
-                    }
-                    break;
-                }
-                global_face_idx += keys.len();
-            }
-            continue;
-        }
-        if let Ok(facets) =
-            body.face_calculate_facets(session.history(), guid, trimmed_ref, SILHOUETTE_FACET_TOL)
-        {
-            facet_sets.push((facets, is_surface));
-            break;
-        }
+            .map(|f| f.name())
     }
+}
 
+fn visible_body_key<O: TransactionObserver>(
+    session: &oblikovati_session::DocumentSession<O>,
+    guid: oblikovati_model::identity::DocumentGuid,
+    body: &oblikovati_martensite::NamedSolid,
+) -> Option<String> {
+    let raw_key = body.body_reference_key(session.history(), guid).ok()?;
+    let body_key = encode_hex(raw_key);
+    session.body_visible(&body_key).then_some(body_key)
+}
+
+fn collect_target_facets<O: TransactionObserver>(
+    session: &oblikovati_session::DocumentSession<O>,
+    guid: oblikovati_model::identity::DocumentGuid,
+    evaluation: &oblikovati_model::feature::part::PartFeatureEvaluation<
+        oblikovati_martensite::NamedSolid,
+        oblikovati_martensite::EvaluationFailure,
+    >,
+    target: SilhouetteTarget<'_>,
+) -> Vec<(FacetSetResult, bool)> {
+    SilhouetteCollector::new(session, guid).collect(evaluation, target)
+}
+
+fn extract_facet_segments(
+    facet_sets: &[(FacetSetResult, bool)],
+    plane: SketchPlane,
+    include_boundary: bool,
+) -> Vec<Segment2D> {
+    let view_dir = plane.normal();
     let mut segments_2d = Vec::new();
-    for (facets, is_surface) in &facet_sets {
+    for (facets, is_surface) in facet_sets {
         let before = segments_2d.len();
         extract_silhouette_from_facets(facets, plane, view_dir, include_boundary, &mut segments_2d);
         if *is_surface && !include_boundary && segments_2d.len() == before {
             extract_silhouette_from_facets(facets, plane, view_dir, true, &mut segments_2d);
         }
     }
-    dedup_segments_2d(&mut segments_2d);
-    Ok((plane, segments_2d))
-}
-
-fn extract_silhouette_from_facets(
-    facets: &FacetSetResult,
-    plane: SketchPlane,
-    view_dir: [f64; 3],
-    include_boundary: bool,
-    out: &mut Vec<([f64; 2], [f64; 2])>,
-) {
-    let (Some(coords), Some(indices)) = (
-        facets.vertex_coordinates.as_deref(),
-        facets.vertex_indices.as_deref(),
-    ) else {
-        return;
-    };
-    let vertices: Vec<[f64; 3]> = coords.as_chunks::<3>().0.to_vec();
-    let triangles: Vec<[usize; 3]> = indices
-        .as_chunks::<3>()
-        .0
-        .iter()
-        .filter_map(|&[t0, t1, t2]| {
-            let (a, b, c) = (
-                usize::try_from(t0).ok()?,
-                usize::try_from(t1).ok()?,
-                usize::try_from(t2).ok()?,
-            );
-            (a < vertices.len() && b < vertices.len() && c < vertices.len()).then_some([a, b, c])
-        })
-        .collect();
-    let Ok(raw_mesh) = TriangleMesh::new(vertices, triangles) else {
-        return;
-    };
-    let Ok(mesh) = weld_duplicate_vertices(&raw_mesh, WELD_VERTEX_TOL_CM) else {
-        return;
-    };
-    let tri_normals = mesh.face_normals();
-    let tri_dots: Vec<f64> = tri_normals.iter().map(|&n| dot3(n, view_dir)).collect();
-
-    let mut edge_tris: BTreeMap<(usize, usize), Vec<usize>> = BTreeMap::new();
-    for (ti, &[a, b, c]) in mesh.triangles.iter().enumerate() {
-        for (u, v) in [(a, b), (b, c), (c, a)] {
-            let key = if u <= v { (u, v) } else { (v, u) };
-            edge_tris.entry(key).or_default().push(ti);
-        }
-    }
-
-    for ((u, v), tris) in edge_tris {
-        let is_boundary = tris.len() == 1;
-        let is_horizon = tris.len() >= 2 && normals_straddle_view(&tris, &tri_dots);
-        if is_horizon || (include_boundary && is_boundary) {
-            let a2 = project_3d_point(plane, mesh.vertices[u]);
-            let b2 = project_3d_point(plane, mesh.vertices[v]);
-            if (b2[0] - a2[0]).hypot(b2[1] - a2[1]) >= MIN_SEG_LEN_2D {
-                out.push((a2, b2));
-            }
-        }
-    }
-}
-
-fn normals_straddle_view(tris: &[usize], tri_dots: &[f64]) -> bool {
-    let mut has_pos = false;
-    let mut has_neg = false;
-    let mut has_zero = false;
-    for &ti in tris {
-        let d = tri_dots[ti];
-        if d > NORMAL_EPS {
-            has_pos = true;
-        } else if d < -NORMAL_EPS {
-            has_neg = true;
-        } else {
-            has_zero = true;
-        }
-    }
-    (has_pos && has_neg) || (has_zero && (has_pos || has_neg))
-}
-
-fn dedup_segments_2d(segs: &mut Vec<([f64; 2], [f64; 2])>) {
-    let mut unique: Vec<([f64; 2], [f64; 2])> = Vec::with_capacity(segs.len());
-    for &(a, b) in segs.iter() {
-        let dup = unique.iter().any(|&(ua, ub)| {
-            (dist2(a, ua) < MIN_SEG_LEN_2D && dist2(b, ub) < MIN_SEG_LEN_2D)
-                || (dist2(a, ub) < MIN_SEG_LEN_2D && dist2(b, ua) < MIN_SEG_LEN_2D)
-        });
-        if !dup {
-            unique.push((a, b));
-        }
-    }
-    *segs = unique;
-}
-
-fn simplify_collinear_segments(segs: Vec<([f64; 2], [f64; 2])>) -> Vec<([f64; 2], [f64; 2])> {
-    let mut out = segs;
-    let mut changed = true;
-    while changed {
-        changed = false;
-        'outer: for i in 0..out.len() {
-            for j in (i + 1)..out.len() {
-                if let Some(merged) = try_merge_collinear(out[i], out[j]) {
-                    out[i] = merged;
-                    out.remove(j);
-                    changed = true;
-                    break 'outer;
-                }
-            }
-        }
-    }
-    out
-}
-
-fn try_merge_collinear(
-    s1: ([f64; 2], [f64; 2]),
-    s2: ([f64; 2], [f64; 2]),
-) -> Option<([f64; 2], [f64; 2])> {
-    let (a, b) = s1;
-    let (c, d) = s2;
-    let (p0, shared, p1) = if dist2(b, c) < MIN_SEG_LEN_2D {
-        (a, b, d)
-    } else if dist2(b, d) < MIN_SEG_LEN_2D {
-        (a, b, c)
-    } else if dist2(a, c) < MIN_SEG_LEN_2D {
-        (b, a, d)
-    } else if dist2(a, d) < MIN_SEG_LEN_2D {
-        (b, a, c)
-    } else {
-        return None;
-    };
-    let u = [shared[0] - p0[0], shared[1] - p0[1]];
-    let v = [p1[0] - shared[0], p1[1] - shared[1]];
-    let lu = u[0].hypot(u[1]);
-    let lv = v[0].hypot(v[1]);
-    if lu < MIN_SEG_LEN_2D || lv < MIN_SEG_LEN_2D {
-        return None;
-    }
-    let cross = (u[0] * v[1] - u[1] * v[0]).abs() / (lu * lv);
-    let dot = (u[0] * v[0] + u[1] * v[1]) / (lu * lv);
-    if cross < COLLINEAR_CROSS_EPS && dot > 0.999 {
-        Some((p0, p1))
-    } else {
-        None
-    }
-}
-
-fn dist2(a: [f64; 2], b: [f64; 2]) -> f64 {
-    (a[0] - b[0]).hypot(a[1] - b[1])
+    segments_2d
 }

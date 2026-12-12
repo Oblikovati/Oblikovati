@@ -114,13 +114,7 @@ pub(crate) fn resolve_boolean_and_profile<
     owner: &mut dyn crate::PartUpdateAccess<O, W, F>,
     request: &BooleanProfileRequest<'_>,
 ) -> Result<ResolvedBooleanProfile, Error> {
-    let boolean_op = parse_prism_boolean(request.operation, request.label)?;
-    let target = boolean_op
-        .map(|op| {
-            crate::sweep::sweep_boolean_target(files, owner, request.document, None)
-                .map(|key| (op, key))
-        })
-        .transpose()?;
+    let target = resolve_boolean_target(files, owner, request)?;
     let snapshot = files
         .workspace()
         .session(request.document)
@@ -139,6 +133,19 @@ pub(crate) fn resolve_boolean_and_profile<
         sketch,
         selection,
     })
+}
+
+fn resolve_boolean_target<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &mut FileWorkspace<O, W, F>,
+    owner: &mut dyn crate::PartUpdateAccess<O, W, F>,
+    request: &BooleanProfileRequest<'_>,
+) -> Result<Option<(PrismBoolean, Vec<u8>)>, Error> {
+    parse_prism_boolean(request.operation, request.label)?
+        .map(|op| {
+            crate::sweep::sweep_boolean_target(files, owner, request.document, None)
+                .map(|key| (op, key))
+        })
+        .transpose()
 }
 
 pub(crate) fn resolve_sketch_by_index(

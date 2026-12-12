@@ -9,7 +9,7 @@ impl CertifiedRoundedSketchOptimum {
     ///
     /// # Example
     /// ```no_run
-    /// // let sketch = rounded.candidate();
+    /// fn inspect(opt: &oblikovati_sketch::legacy::sketch::CertifiedRoundedSketchOptimum) { let _ = opt.candidate(); }
     /// ```
     pub fn candidate(&self) -> &Sketch2D {
         &self.candidate
@@ -19,7 +19,7 @@ impl CertifiedRoundedSketchOptimum {
     ///
     /// # Example
     /// ```no_run
-    /// // let sketch = rounded.into_candidate();
+    /// fn take(opt: oblikovati_sketch::legacy::sketch::CertifiedRoundedSketchOptimum) { let _ = opt.into_candidate(); }
     /// ```
     pub fn into_candidate(self) -> Sketch2D {
         self.candidate
@@ -29,7 +29,7 @@ impl CertifiedRoundedSketchOptimum {
     ///
     /// # Example
     /// ```no_run
-    /// // let cert = rounded.certificate();
+    /// fn inspect(opt: &oblikovati_sketch::legacy::sketch::CertifiedRoundedSketchOptimum) { let _ = opt.certificate(); }
     /// ```
     pub fn certificate(&self) -> &ConditionalSketchAffineOptimum {
         &self.certificate
@@ -39,7 +39,7 @@ impl CertifiedRoundedSketchOptimum {
     ///
     /// # Example
     /// ```no_run
-    /// // let err = rounded.coordinate_error_upper();
+    /// fn inspect(opt: &oblikovati_sketch::legacy::sketch::CertifiedRoundedSketchOptimum) { let _ = opt.coordinate_error_upper(); }
     /// ```
     pub fn coordinate_error_upper(&self) -> f64 {
         self.coordinate_error_upper
@@ -49,7 +49,7 @@ impl CertifiedRoundedSketchOptimum {
     ///
     /// # Example
     /// ```no_run
-    /// // let res = rounded.residual_upper();
+    /// fn inspect(opt: &oblikovati_sketch::legacy::sketch::CertifiedRoundedSketchOptimum) { let _ = opt.residual_upper(); }
     /// ```
     pub fn residual_upper(&self) -> f64 {
         self.residual_upper
@@ -59,7 +59,7 @@ impl CertifiedRoundedSketchOptimum {
     ///
     /// # Example
     /// ```no_run
-    /// // let res = rounded.sketch_residual_upper();
+    /// fn inspect(opt: &oblikovati_sketch::legacy::sketch::CertifiedRoundedSketchOptimum) { let _ = opt.sketch_residual_upper(); }
     /// ```
     pub fn sketch_residual_upper(&self) -> f64 {
         self.sketch_residual_upper
@@ -69,7 +69,7 @@ impl CertifiedRoundedSketchOptimum {
     ///
     /// # Example
     /// ```no_run
-    /// // let tol = rounded.tolerance();
+    /// fn inspect(opt: &oblikovati_sketch::legacy::sketch::CertifiedRoundedSketchOptimum) { let _ = opt.tolerance(); }
     /// ```
     pub fn tolerance(&self) -> f64 {
         self.tolerance

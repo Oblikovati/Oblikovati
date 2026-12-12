@@ -24,13 +24,8 @@ pub(crate) struct WindowsFrameAccessibility {
     requests: Receiver<FrameRequest>,
 }
 impl WindowsFrameAccessibility {
-    /// Perform `new`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = new(/* ... */);
-    /// ```
-    pub fn new(hwnd: isize, wake: impl Fn() + Send + 'static) -> Self {
+    /// Attach an AccessKit UI Automation subclassing adapter to native Win32 handle `hwnd`.
+    pub(crate) fn new(hwnd: isize, wake: impl Fn() + Send + 'static) -> Self {
         let snapshot = Arc::new(Mutex::new(None));
         let (sender, requests) = mpsc::channel();
         let adapter = accesskit_windows::SubclassingAdapter::new(
@@ -44,13 +39,9 @@ impl WindowsFrameAccessibility {
             requests,
         }
     }
-    /// Perform `update`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = value.update(/* ... */);
-    /// ```
-    pub fn update(&mut self, semantics: FrameSemantics) {
+
+    /// Publish updated frame accessibility semantics to UI Automation when the tree changed.
+    pub(crate) fn update(&mut self, semantics: FrameSemantics) {
         if let Ok(mut snapshot) = self.snapshot.lock() {
             if snapshot.as_ref() == Some(&semantics) {
                 return;
@@ -61,14 +52,10 @@ impl WindowsFrameAccessibility {
             events.raise();
         }
     }
-    /// Perform `next request`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = value.next_request(/* ... */);
-    /// ```
+
+    /// Pop the next queued accessibility action request emitted by UI Automation, if any.
     #[allow(dead_code)]
-    pub fn next_request(&self) -> Option<FrameRequest> {
+    pub(crate) fn next_request(&self) -> Option<FrameRequest> {
         self.requests.try_recv().ok()
     }
 }

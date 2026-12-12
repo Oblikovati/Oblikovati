@@ -45,11 +45,6 @@ pub struct SketchPlane {
 }
 impl SketchPlane {
     /// Compare saved frame bits and validation policy; example: `old.same_recipe(candidate)`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = value.same_recipe(/* ... */);
-    /// ```
     pub fn same_recipe(self, other: Self) -> bool {
         same_components(self.recipe.origin, other.recipe.origin)
             && same_components(self.recipe.x_axis, other.recipe.x_axis)
@@ -68,7 +63,7 @@ impl SketchPlane {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = normalize_direction(/* ... */);
+    /// let dir = oblikovati_sketch::SketchPlane::normalize_direction([3.0, 4.0, 0.0]).unwrap(); assert!((dir[0] - 0.6).abs() < 1e-12);
     /// ```
     pub fn normalize_direction(direction: [f64; 3]) -> Result<[f64; 3], SketchError> {
         normalize_direction(direction)
@@ -78,7 +73,7 @@ impl SketchPlane {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = point_difference(/* ... */);
+    /// let d = oblikovati_sketch::SketchPlane::point_difference([1.0, 0.0, 0.0], [4.0, 0.0, 0.0]); assert_eq!(d, [3.0, 0.0, 0.0]);
     /// ```
     pub fn point_difference(first: [f64; 3], second: [f64; 3]) -> [f64; 3] {
         point_difference(first, second)
@@ -88,18 +83,13 @@ impl SketchPlane {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = require_unit(/* ... */);
+    /// oblikovati_sketch::SketchPlane::require_unit([0.0, 0.0, 1.0], 1e-9).unwrap();
     /// ```
     pub fn require_unit(axis: [f64; 3], tolerance: f64) -> Result<(), SketchError> {
         require_unit(axis, tolerance)
     }
 
     /// Validate saved axes without altering them; example: `SketchPlane::new([0.0; 3], [1.0,0.0,0.0], [0.0,1.0,0.0], Default::default())?`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = new(/* ... */);
-    /// ```
     pub fn new(
         origin: [f64; 3],
         x_axis: [f64; 3],
@@ -123,11 +113,6 @@ impl SketchPlane {
         })
     }
     /// Normalize API directions before validating a right-handed frame; example: `SketchPlane::from_directions(origin, x, y, Default::default())?`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = from_directions(/* ... */);
-    /// ```
     pub fn from_directions(
         origin: [f64; 3],
         x_axis: [f64; 3],
@@ -143,11 +128,6 @@ impl SketchPlane {
     }
 
     /// Restore saved placement using the same frame checks; example: `SketchPlane::from_recipe(recipe, Default::default())?`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = from_recipe(/* ... */);
-    /// ```
     pub fn from_recipe(
         recipe: SketchPlaneRecipe,
         options: SketchPlaneOptions,
@@ -155,38 +135,18 @@ impl SketchPlane {
         Self::new(recipe.origin, recipe.x_axis, recipe.y_axis, options)
     }
     /// Capture authored axes without the derived normal; example: `plane.recipe()`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = value.recipe(/* ... */);
-    /// ```
     pub fn recipe(self) -> SketchPlaneRecipe {
         self.recipe
     }
     /// Capture the frame validation policy for restore; example: `plane.options()`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = value.options(/* ... */);
-    /// ```
     pub fn options(self) -> SketchPlaneOptions {
         self.options
     }
     /// Inspect the derived right-handed unit normal; example: `plane.normal()`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = value.normal(/* ... */);
-    /// ```
     pub fn normal(self) -> [f64; 3] {
         self.normal
     }
     /// Reverse the normal without moving the origin or X axis; example: `plane.flipped_normal()?`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = value.flipped_normal(/* ... */);
-    /// ```
     pub fn flipped_normal(self) -> Result<Self, SketchError> {
         // Go #1851 preserves a right-handed frame by reversing Y, not only its cached normal.
         Self::new(
@@ -197,40 +157,20 @@ impl SketchPlane {
         )
     }
     /// Use the origin XY work plane; example: `let plane = SketchPlane::xy();`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = xy(/* ... */);
-    /// ```
     pub fn xy() -> Self {
         basis_plane([1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0])
     }
     /// Use the origin XZ work plane (`+X` right, `-Z` up, `+Y` normal — matching Top view
     /// so default Positive extrusion grows along `+Y`, consistent with `+X` on YZ and `+Z` on XY).
     /// Example: `let plane = SketchPlane::xz();`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = xz(/* ... */);
-    /// ```
     pub fn xz() -> Self {
         basis_plane([1.0, 0.0, 0.0], [0.0, 0.0, -1.0], [0.0, 1.0, 0.0])
     }
     /// Use the origin YZ work plane; example: `let plane = SketchPlane::yz();`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = yz(/* ... */);
-    /// ```
     pub fn yz() -> Self {
         basis_plane([0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0])
     }
     /// Map a sketch point into model working units; example: `plane.to_model([2.0,3.0])?`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = value.to_model(/* ... */);
-    /// ```
     pub fn to_model(self, point: [f64; 2]) -> Result<[f64; 3], SketchError> {
         require_finite(&point, "sketch point")?;
         let result = std::array::from_fn(|axis| {
@@ -241,11 +181,6 @@ impl SketchPlane {
         Ok(result)
     }
     /// Orthogonally project a model point; example: `plane.to_sketch([2.0,3.0,7.0])?`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = value.to_sketch(/* ... */);
-    /// ```
     pub fn to_sketch(self, point: [f64; 3]) -> Result<[f64; 2], SketchError> {
         require_finite(&point, "model point")?;
         let offset = std::array::from_fn(|axis| point[axis] - self.recipe.origin[axis]);
@@ -289,11 +224,12 @@ fn require_finite<const N: usize>(values: &[f64; N], field: &str) -> Result<(), 
     }
     Ok(())
 }
-/// Perform `require unit`.
+/// Validate that `axis` has finite coordinates and unit Euclidean length within `tolerance`.
 ///
 /// # Example
 /// ```no_run
-/// // let _ = require_unit(/* ... */);
+/// use oblikovati_sketch::legacy::sketch::require_unit;
+/// require_unit([1.0, 0.0, 0.0], 1e-9).unwrap();
 /// ```
 pub fn require_unit(axis: [f64; 3], tolerance: f64) -> Result<(), SketchError> {
     require_finite(&axis, "axis")?;

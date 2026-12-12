@@ -163,7 +163,7 @@ impl SpatialSketch {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.with_moved_point(/* ... */);
+    /// fn f(s: oblikovati_sketch::Sketch3D) { let _ = s.with_moved_point(oblikovati_sketch::SketchEntityId(1), [1.0, 2.0, 3.0]); }
     /// ```
     pub fn with_moved_point(
         mut self,

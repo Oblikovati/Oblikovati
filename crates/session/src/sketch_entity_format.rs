@@ -20,11 +20,6 @@ pub enum SketchEntityFormatPatch {
 impl<O: TransactionObserver> DocumentSession<O> {
     /// Apply one presentation override patch to the selected sketch entities in one undo step.
     /// Example: `session.apply_editor_entity_format(sketch, SketchEntityFormatPatch::Color(Some([255, 0, 0])))?;`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // session.apply_editor_entity_format(sketch, SketchEntityFormatPatch::Color(Some([255, 0, 0])))?;
-    /// ```
     pub fn apply_editor_entity_format(
         &mut self,
         sketch: DocumentSketchId,

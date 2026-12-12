@@ -38,7 +38,7 @@ impl PreparedCoil {
     ///
     /// # Example
     /// ```no_run
-    /// // let id = prepared.create(snapshot, ids)?;
+    /// fn f(p: oblikovati_automation::PreparedCoil, snap: &mut oblikovati_model::history::DocumentSnapshot, ids: &mut oblikovati_model::history::RecipeReservations<'_>) { let _ = p.create(snap, ids); }
     /// ```
     pub fn create(
         self,
@@ -54,7 +54,7 @@ impl PreparedCoil {
     ///
     /// # Example
     /// ```no_run
-    /// // let def = prepared.definition();
+    /// fn f(p: &oblikovati_automation::PreparedCoil) { let _ = p.definition(); }
     /// ```
     pub fn definition(&self) -> &SketchCoilDefinition {
         &self.definition
@@ -82,7 +82,7 @@ pub struct CoilInputs<'a> {
 ///
 /// # Example
 /// ```no_run
-/// // let def = build_coil_definition(snapshot, &datums, inputs)?;
+/// fn f(snap: &oblikovati_model::history::DocumentSnapshot, datums: &oblikovati_model::feature::work_geometry::WorkGeometryEvaluation, inputs: oblikovati_automation::CoilInputs<'_>) { let _ = oblikovati_automation::build_coil_definition(snap, datums, inputs); }
 /// ```
 pub fn build_coil_definition(
     snapshot: &DocumentSnapshot,
@@ -150,7 +150,7 @@ pub fn build_coil_definition(
 ///
 /// # Example
 /// ```no_run
-/// // let prepared = prepare_coil_definition(snapshot, &datums, inputs)?;
+/// fn f(snap: &oblikovati_model::history::DocumentSnapshot, datums: &oblikovati_model::feature::work_geometry::WorkGeometryEvaluation, inputs: oblikovati_automation::CoilInputs<'_>) { let _ = oblikovati_automation::prepare_coil_definition(snap, datums, inputs); }
 /// ```
 pub fn prepare_coil_definition(
     snapshot: &DocumentSnapshot,

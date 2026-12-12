@@ -3,27 +3,44 @@
 //! parametric/explicit equation curves, G2 bridge curves, rectangles, and polylines (#3908).
 
 use super::{
-    Sketch2D, SketchEntityId, SketchEquationCoordinateSystem, SketchEquationCurve2D,
-    SketchEquationCurveInput, SketchEquationRepresentation, SketchError, SketchPathMember,
-    SketchPolygonSeed, SketchRectangleSeed, SketchSlotLayout, SketchSlotPlacement, SketchSpline2D,
-    SketchSplineKind,
+    Sketch2D, SketchEntityId, SketchError, SketchPathMember, SketchPolygonSeed, SketchSlotLayout,
+    SketchSpline2D, SketchSplineKind,
     chain_layout::{line_chain_indices, require_chain_vertices},
     evaluate_sketch_equation_curve, pick_bridge_curve_end, plan_bridge_curve,
+    wire_shapes_helpers::{
+        build_equation_curve, build_equation_input, prepend_id, rectangle_seed,
+        resolve_slot_placement, validate_equation_eval,
+    },
 };
-use crate::kernel::planar_curve::{CircumcircleOptions, construct_planar_circumcircle};
 use crate::parameter::ParameterCollection;
 
 /// Created `(point_ids, curve_entity_ids)` pair returned by composite `Sketch2D` shape builders.
 pub type CreatedShapeIds = (Vec<SketchEntityId>, Vec<SketchEntityId>);
 
+/// Internal input descriptor for building a 2D equation curve in helper functions.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct EquationCurveInsertSpec<'a> {
+    pub variant: &'a str,
+    pub x_expr: &'a str,
+    pub y_expr: &'a str,
+    pub t0: f64,
+    pub t1: f64,
+    pub construction: bool,
+}
+
 impl Sketch2D {
     /// Insert a regular polygon from `center`, `through`, `sides >= 3`, and `inscribed`.
     ///
-    /// Example: `sketch.insert_polygon([0.0, 0.0], [1.0, 0.0], 6, true, false, &mut alloc)?`.
-    ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.insert_polygon(/* ... */);
+    /// use oblikovati_sketch::{Sketch2D, SketchEntityId};
+    /// let mut sketch = Sketch2D::default();
+    /// let mut next = 1u64;
+    /// let _ = sketch.insert_polygon([0.0, 0.0], [1.0, 0.0], 6, true, false, || {
+    ///     let id = SketchEntityId(next);
+    ///     next += 1;
+    ///     Ok(id)
+    /// });
     /// ```
     pub fn insert_polygon(
         &mut self,
@@ -43,38 +60,35 @@ impl Sketch2D {
         let (vertices, radius) = seed.boundary()?;
         let center_id = self.push_point(center, &mut alloc)?;
         let vertex_ids = self.push_points(&vertices, &mut alloc)?;
-        let circle_id = alloc()?;
-        self.add_circle(circle_id, center_id, radius)?;
-        self.set_curve_construction(&[circle_id], true)?;
-        let edges = self.push_closed_edges(&vertex_ids, construction, &mut alloc)?;
-        let mut pts = Vec::with_capacity(1 + vertex_ids.len());
-        pts.push(center_id);
-        pts.extend(vertex_ids);
-        let mut entities = edges;
+        let circle_id = self.push_construction_circle(center_id, radius, &mut alloc)?;
+        let mut entities = self.push_closed_edges(&vertex_ids, construction, &mut alloc)?;
         entities.push(circle_id);
-        Ok((pts, entities))
+        Ok((prepend_id(center_id, vertex_ids), entities))
     }
 
     /// Insert any of the five straight or curved slot variants (`centerToCenter`, `overall`,
     /// `slotCenter`, `arc`/`arcThreePoint`, `arcCenterPoint`).
     ///
-    /// Example: `sketch.insert_slot("overall", &[[0.0, 0.0], [4.0, 0.0]], 1.0, true, 0.0, false, &mut alloc)?`.
-    ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.insert_slot(/* ... */);
+    /// use oblikovati_sketch::{Sketch2D, SketchEntityId};
+    /// let mut sketch = Sketch2D::default();
+    /// let mut next = 1u64;
+    /// let _ = sketch.insert_slot(
+    ///     "overall", &[[0.0, 0.0], [4.0, 0.0]], 1.0, (true, 0.0), false,
+    ///     || { let id = SketchEntityId(next); next += 1; Ok(id) },
+    /// );
     /// ```
-    #[allow(clippy::too_many_arguments)]
     pub fn insert_slot(
         &mut self,
         variant: &str,
         points: &[[f64; 2]],
         width_cm: f64,
-        ccw: bool,
-        sweep_rad: f64,
+        arc_sweep: (bool, f64),
         construction: bool,
         mut alloc: impl FnMut() -> Result<SketchEntityId, SketchError>,
     ) -> Result<CreatedShapeIds, SketchError> {
+        let (ccw, sweep_rad) = arc_sweep;
         let placement = resolve_slot_placement(variant, points, ccw, sweep_rad)?;
         let layout = placement.layout(width_cm)?;
         self.materialize_slot_wire(&layout, construction, &mut alloc)
@@ -82,53 +96,49 @@ impl Sketch2D {
 
     /// Insert a validated 2D equation curve (`parametric`, `explicit`, `polar`, `explicitPolar`).
     ///
-    /// Example: `sketch.insert_equation_curve("parametric", "cos(t)*10 mm", "sin(t)*10 mm", 0.0, 6.283185, params, false, &mut alloc)?`.
-    ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.insert_equation_curve(/* ... */);
+    /// use oblikovati_sketch::{Sketch2D, SketchEntityId};
+    /// fn add(sketch: &mut Sketch2D, params: &oblikovati_parameters::ParameterCollection<u64>) {
+    ///     let mut next = 1u64;
+    ///     let _ = sketch.insert_equation_curve(
+    ///         "parametric", ("cos(t)*10 mm", "sin(t)*10 mm"), [0.0, 6.283185], false, params,
+    ///         || { let id = SketchEntityId(next); next += 1; Ok(id) },
+    ///     );
+    /// }
     /// ```
-    #[allow(clippy::too_many_arguments)]
     pub fn insert_equation_curve(
         &mut self,
         variant: &str,
-        x_expr: &str,
-        y_expr: &str,
-        t0: f64,
-        t1: f64,
-        parameters: &ParameterCollection<u64>,
+        exprs: (&str, &str),
+        range: [f64; 2],
         construction: bool,
+        parameters: &ParameterCollection<u64>,
         mut alloc: impl FnMut() -> Result<SketchEntityId, SketchError>,
     ) -> Result<(SketchEntityId, Vec<SketchEntityId>), SketchError> {
-        let input = build_equation_input(variant, x_expr, y_expr, t0, t1)?;
+        let spec = EquationCurveInsertSpec {
+            variant,
+            x_expr: exprs.0,
+            y_expr: exprs.1,
+            t0: range[0],
+            t1: range[1],
+            construction,
+        };
+        let input = build_equation_input(spec)?;
         let eval = evaluate_sketch_equation_curve(&input, parameters);
-        if !eval.can_accept || eval.samples.len() < 2 {
-            let reason = eval
-                .unit_warning()
-                .unwrap_or("valid finite equation expressions and t0 < t1 bounds");
-            return Err(SketchError::Definition(format!(
-                "equation curve ({x_expr:?}, {y_expr:?}) [{t0}, {t1}]: expected {reason}"
-            )));
-        }
+        validate_equation_eval(spec, &eval)?;
         let (endpoints, pt_ids) =
             self.equation_endpoints(&eval.samples, eval.closed, &mut alloc)?;
         let id = alloc()?;
-        let curve = SketchEquationCurve2D {
+        let curve = build_equation_curve(
             id,
-            ordinal: self.next_equation_curve_ordinal(),
-            representation: input.representation,
-            coordinate_system: input.coordinate_system,
-            expr_a: input.expr_a,
-            expr_b: input.expr_b,
-            min_expr: input.min_expr,
-            max_expr: input.max_expr,
-            offset: [0.0, 0.0],
-            rotation_deg: 0.0,
+            self.next_equation_curve_ordinal(),
+            input,
             endpoints,
-            samples: eval.samples,
-        };
+            eval.samples,
+        );
         self.add_equation_curve(curve)?;
-        if construction {
+        if spec.construction {
             self.set_curve_construction(&[id], true)?;
         }
         Ok((id, pt_ids))
@@ -136,11 +146,15 @@ impl Sketch2D {
 
     /// Insert a G2 cubic bridge spline connecting the picked ends of `curve_a` and `curve_b`.
     ///
-    /// Example: `sketch.insert_bridge_curve(l1, l2, [1.0, 0.0], [2.0, 1.0], false, &mut alloc)?`.
-    ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.insert_bridge_curve(/* ... */);
+    /// use oblikovati_sketch::{Sketch2D, SketchEntityId};
+    /// let mut sketch = Sketch2D::default();
+    /// let mut next = 10u64;
+    /// let _ = sketch.insert_bridge_curve(
+    ///     SketchEntityId(1), SketchEntityId(2), [1.0, 0.0], [2.0, 1.0], false,
+    ///     || { let id = SketchEntityId(next); next += 1; Ok(id) },
+    /// );
     /// ```
     pub fn insert_bridge_curve(
         &mut self,
@@ -168,11 +182,14 @@ impl Sketch2D {
 
     /// Insert a rectangle (`corners`, `center`, or `threePoint`) as four shared-vertex lines.
     ///
-    /// Example: `sketch.insert_rectangle("", &[[0.0, 0.0], [1.0, 1.0]], false, &mut alloc)?`.
-    ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.insert_rectangle(/* ... */);
+    /// use oblikovati_sketch::{Sketch2D, SketchEntityId};
+    /// let mut sketch = Sketch2D::default();
+    /// let mut next = 1u64;
+    /// let _ = sketch.insert_rectangle("", &[[0.0, 0.0], [1.0, 1.0]], false, || {
+    ///     let id = SketchEntityId(next); next += 1; Ok(id)
+    /// });
     /// ```
     pub fn insert_rectangle(
         &mut self,
@@ -188,11 +205,14 @@ impl Sketch2D {
 
     /// Insert an open or closed polyline with shared corner vertices.
     ///
-    /// Example: `sketch.insert_polyline(&[[0.0, 0.0], [2.0, 0.0], [2.0, 1.0]], true, false, &mut alloc)?`.
-    ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.insert_polyline(/* ... */);
+    /// use oblikovati_sketch::{Sketch2D, SketchEntityId};
+    /// let mut sketch = Sketch2D::default();
+    /// let mut next = 1u64;
+    /// let _ = sketch.insert_polyline(&[[0.0, 0.0], [2.0, 0.0], [2.0, 1.0]], true, false, || {
+    ///     let id = SketchEntityId(next); next += 1; Ok(id)
+    /// });
     /// ```
     pub fn insert_polyline(
         &mut self,
@@ -214,7 +234,9 @@ impl Sketch2D {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.extended_owned_point_ids(/* ... */);
+    /// use oblikovati_sketch::Sketch2D;
+    /// let sketch = Sketch2D::default();
+    /// assert!(sketch.extended_owned_point_ids().is_empty());
     /// ```
     pub fn extended_owned_point_ids(&self) -> Vec<SketchEntityId> {
         let mut out = Vec::new();
@@ -233,7 +255,9 @@ impl Sketch2D {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.spline_wire_summaries(/* ... */);
+    /// use oblikovati_sketch::Sketch2D;
+    /// let sketch = Sketch2D::default();
+    /// assert!(sketch.spline_wire_summaries().is_empty());
     /// ```
     pub fn spline_wire_summaries(&self) -> Vec<(SketchEntityId, Vec<[f64; 2]>)> {
         self.splines()
@@ -253,7 +277,9 @@ impl Sketch2D {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.equation_curve_wire_summaries(/* ... */);
+    /// use oblikovati_sketch::Sketch2D;
+    /// let sketch = Sketch2D::default();
+    /// assert!(sketch.equation_curve_wire_summaries().is_empty());
     /// ```
     pub fn equation_curve_wire_summaries(&self) -> Vec<(SketchEntityId, Vec<[f64; 2]>)> {
         self.equation_curves()
@@ -283,27 +309,49 @@ impl Sketch2D {
         alloc: &mut impl FnMut() -> Result<SketchEntityId, SketchError>,
     ) -> Result<CreatedShapeIds, SketchError> {
         let pt_ids = self.push_points(&layout.points, alloc)?;
-        let mut entities = Vec::with_capacity(layout.members.len());
-        for member in layout.members {
-            let id = match member {
-                SketchPathMember::Line([a, b]) => {
-                    self.push_line(pt_ids[a], pt_ids[b], construction, alloc)?
-                }
-                SketchPathMember::Arc {
-                    center,
-                    endpoints: [a, b],
-                    counter_clockwise,
-                } => self.push_arc(
-                    pt_ids[center],
-                    [pt_ids[a], pt_ids[b]],
-                    counter_clockwise,
-                    construction,
-                    alloc,
-                )?,
-            };
-            entities.push(id);
-        }
+        let entities = layout
+            .members
+            .iter()
+            .map(|&member| self.push_slot_member(member, &pt_ids, construction, alloc))
+            .collect::<Result<Vec<_>, _>>()?;
         Ok((pt_ids, entities))
+    }
+
+    fn push_slot_member(
+        &mut self,
+        member: SketchPathMember,
+        pt_ids: &[SketchEntityId],
+        construction: bool,
+        alloc: &mut impl FnMut() -> Result<SketchEntityId, SketchError>,
+    ) -> Result<SketchEntityId, SketchError> {
+        match member {
+            SketchPathMember::Line([a, b]) => {
+                self.push_line(pt_ids[a], pt_ids[b], construction, alloc)
+            }
+            SketchPathMember::Arc {
+                center,
+                endpoints: [a, b],
+                counter_clockwise,
+            } => self.push_arc(
+                pt_ids[center],
+                [pt_ids[a], pt_ids[b]],
+                counter_clockwise,
+                construction,
+                alloc,
+            ),
+        }
+    }
+
+    fn push_construction_circle(
+        &mut self,
+        center_id: SketchEntityId,
+        radius: f64,
+        alloc: &mut impl FnMut() -> Result<SketchEntityId, SketchError>,
+    ) -> Result<SketchEntityId, SketchError> {
+        let circle_id = alloc()?;
+        self.add_circle(circle_id, center_id, radius)?;
+        self.set_curve_construction(&[circle_id], true)?;
+        Ok(circle_id)
     }
 
     fn push_point(
@@ -366,129 +414,4 @@ impl Sketch2D {
         }
         Ok(id)
     }
-}
-
-fn resolve_slot_placement(
-    variant: &str,
-    points: &[[f64; 2]],
-    ccw: bool,
-    sweep_rad: f64,
-) -> Result<SketchSlotPlacement, SketchError> {
-    match variant {
-        "" | "centerToCenter" | "centers" => Ok(SketchSlotPlacement::Centers(exact_pts(points)?)),
-        "overall" => Ok(SketchSlotPlacement::Overall(exact_pts(points)?)),
-        "slotCenter" | "centerPoint" => Ok(SketchSlotPlacement::SlotCenter(exact_pts(points)?)),
-        "arc" => {
-            let [center, start, end] = exact_pts(points)?;
-            Ok(SketchSlotPlacement::Arc {
-                center,
-                endpoints: [start, end],
-                counter_clockwise: ccw,
-            })
-        }
-        "arcThreePoint" | "threePointArc" => {
-            let [start, end, mid] = exact_pts(points)?;
-            let opts = CircumcircleOptions {
-                maximum_point_residual: crate::tolerances::GEOMETRIC_COINCIDENCE_TOL,
-            };
-            let circ = construct_planar_circumcircle([start, mid, end], opts)
-                .map_err(|e| SketchError::Definition(format!("arcThreePoint slot: {e}")))?;
-            Ok(SketchSlotPlacement::Arc {
-                center: circ.center,
-                endpoints: [start, end],
-                counter_clockwise: arc_ccw_through(circ.center, start, mid, end),
-            })
-        }
-        "arcCenterPoint" | "centerPointArc" => {
-            let [center, start] = exact_pts(points)?;
-            Ok(SketchSlotPlacement::ArcCenterPoint {
-                center,
-                start,
-                sweep: sweep_rad,
-            })
-        }
-        other => Err(SketchError::Definition(format!(
-            "slot variant {other:?}: expected centerToCenter, overall, slotCenter, arc, arcThreePoint, or arcCenterPoint"
-        ))),
-    }
-}
-
-fn arc_ccw_through(c: [f64; 2], s: [f64; 2], m: [f64; 2], e: [f64; 2]) -> bool {
-    let ang = |p: [f64; 2]| (p[1] - c[1]).atan2(p[0] - c[0]);
-    let tau = std::f64::consts::TAU;
-    let norm = |a: f64| a.rem_euclid(tau);
-    norm(ang(m) - ang(s)) < norm(ang(e) - ang(s))
-}
-
-fn exact_pts<const N: usize>(points: &[[f64; 2]]) -> Result<[[f64; 2]; N], SketchError> {
-    points.try_into().map_err(|_| {
-        SketchError::Definition(format!(
-            "slot points len {}: expected exactly {N} defining points",
-            points.len()
-        ))
-    })
-}
-
-fn rectangle_seed(variant: &str, points: &[[f64; 2]]) -> Result<SketchRectangleSeed, SketchError> {
-    match (variant, points) {
-        ("threePoint", [a, b, c]) => Ok(SketchRectangleSeed::ThreePoints([*a, *b, *c])),
-        ("center", [center, corner]) => Ok(SketchRectangleSeed::Center([*center, *corner])),
-        (name, [a, b]) if name != "threePoint" => Ok(SketchRectangleSeed::Corners([*a, *b])),
-        _ => Err(SketchError::Definition(format!(
-            "rectangle variant {variant:?} with {} points: expected 2 points (or 3 for threePoint)",
-            points.len()
-        ))),
-    }
-}
-
-fn build_equation_input(
-    variant: &str,
-    x_expr: &str,
-    y_expr: &str,
-    t0: f64,
-    t1: f64,
-) -> Result<SketchEquationCurveInput, SketchError> {
-    if !t0.is_finite() || !t1.is_finite() || t0 >= t1 {
-        return Err(SketchError::Definition(format!(
-            "equation curve bounds [{t0}, {t1}]: expected finite t0 < t1"
-        )));
-    }
-    let (representation, coordinate_system) = match variant {
-        "" | "parametric" | "parametricCartesian" => (
-            SketchEquationRepresentation::Parametric,
-            SketchEquationCoordinateSystem::Cartesian,
-        ),
-        "polar" | "parametricPolar" => (
-            SketchEquationRepresentation::Parametric,
-            SketchEquationCoordinateSystem::Polar,
-        ),
-        "explicit" | "explicitCartesian" => (
-            SketchEquationRepresentation::Explicit,
-            SketchEquationCoordinateSystem::Cartesian,
-        ),
-        "explicitPolar" => (
-            SketchEquationRepresentation::Explicit,
-            SketchEquationCoordinateSystem::Polar,
-        ),
-        other => {
-            return Err(SketchError::Definition(format!(
-                "equationCurve variant {other:?}: expected parametric, polar, explicit, or explicitPolar"
-            )));
-        }
-    };
-    let expr_b = if representation == SketchEquationRepresentation::Parametric {
-        Some(y_expr.to_owned())
-    } else {
-        None
-    };
-    Ok(SketchEquationCurveInput {
-        representation,
-        coordinate_system,
-        expr_a: x_expr.to_owned(),
-        expr_b,
-        min_expr: format!("{t0}"),
-        max_expr: format!("{t1}"),
-        offset: [0.0, 0.0],
-        rotation_deg: 0.0,
-    })
 }

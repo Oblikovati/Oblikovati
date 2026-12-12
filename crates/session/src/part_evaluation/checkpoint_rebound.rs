@@ -41,7 +41,7 @@ impl PartCheckpointPrefix<NamedSolid, EvaluationFailure> {
     ///
     /// # Example
     /// ```no_run
-    /// // let cand = prefix.prepare_checkpoints(history, candidate, &mut backend)?;
+    /// fn prep(p: &oblikovati_session::part_evaluation::PartCheckpointPrefix<oblikovati_martensite::NamedSolid, oblikovati_martensite::EvaluationFailure>, h: &oblikovati_model::history::DocumentEditHistory, c: &oblikovati_model::history::DocumentSnapshot, b: &mut oblikovati_martensite::PartKernelEvaluator<'_>) { let _ = p.prepare_checkpoints(h, c, b); }
     /// ```
     pub fn prepare_checkpoints(
         &self,
@@ -58,21 +58,14 @@ impl PartCheckpointPrefix<NamedSolid, EvaluationFailure> {
                 .replay_with_checkpoints(&part_candidate, backend, || {
                     !self.published.is_active() || self.published.scope.is_superseded()
                 })?;
-        self.ensure_unchanged_after_replay(history)?;
-        Ok(Some(PartCheckpointCandidate::new(
-            self.published.document,
-            self.published.scope.clone(),
-            candidate.clone(),
-            checkpoints,
-            self.published.lease(),
-        )))
+        self.finish_checkpoint_candidate(history, candidate, checkpoints)
     }
 
     /// Replay the earliest dirty tail while the source history is still current.
     ///
     /// # Example
     /// ```no_run
-    /// // let cand = prefix.prepare_candidate(history, candidate, &mut backend)?;
+    /// fn prep(p: &oblikovati_session::part_evaluation::PartCheckpointPrefix<oblikovati_martensite::NamedSolid, oblikovati_martensite::EvaluationFailure>, h: &oblikovati_model::history::DocumentEditHistory, c: &oblikovati_model::history::DocumentSnapshot, b: &mut oblikovati_martensite::PartKernelEvaluator<'_>) { let _ = p.prepare_candidate(h, c, b); }
     /// ```
     pub fn prepare_candidate<'a>(
         &'a self,
@@ -101,7 +94,7 @@ impl PartCheckpointPrefix<NamedSolid, EvaluationFailure> {
     ///
     /// # Example
     /// ```no_run
-    /// // let cand = prefix.prepare_checkpoints_rebound(history, candidate, &mut backend, rebind)?;
+    /// fn prep(p: &oblikovati_session::part_evaluation::PartCheckpointPrefix<oblikovati_martensite::NamedSolid, oblikovati_martensite::EvaluationFailure>, h: &oblikovati_model::history::DocumentEditHistory, c: &oblikovati_model::history::DocumentSnapshot, b: &mut oblikovati_martensite::PartKernelEvaluator<'_>) { let _ = p.prepare_checkpoints_rebound(h, c, b, |s| Ok(s.clone())); }
     /// ```
     pub fn prepare_checkpoints_rebound(
         &self,
@@ -119,6 +112,18 @@ impl PartCheckpointPrefix<NamedSolid, EvaluationFailure> {
             rebind,
             || !self.published.is_active() || self.published.scope.is_superseded(),
         )?;
+        self.finish_checkpoint_candidate(history, candidate, checkpoints)
+    }
+
+    fn finish_checkpoint_candidate(
+        &self,
+        history: &DocumentEditHistory,
+        candidate: &DocumentSnapshot,
+        checkpoints: oblikovati_model::feature::part::PartReplayCheckpoints<
+            NamedSolid,
+            EvaluationFailure,
+        >,
+    ) -> Result<Option<PartCheckpointCandidate<NamedSolid, EvaluationFailure>>, String> {
         self.ensure_unchanged_after_replay(history)?;
         Ok(Some(PartCheckpointCandidate::new(
             self.published.document,
@@ -133,7 +138,7 @@ impl PartCheckpointPrefix<NamedSolid, EvaluationFailure> {
     ///
     /// # Example
     /// ```no_run
-    /// // let eval = prefix.prepare_candidate_rebound(history, candidate, &mut backend, rebind)?;
+    /// fn prep(p: &oblikovati_session::part_evaluation::PartCheckpointPrefix<oblikovati_martensite::NamedSolid, oblikovati_martensite::EvaluationFailure>, h: &oblikovati_model::history::DocumentEditHistory, c: &oblikovati_model::history::DocumentSnapshot, b: &mut oblikovati_martensite::PartKernelEvaluator<'_>) { let _ = p.prepare_candidate_rebound(h, c, b, |s| Ok(s.clone())); }
     /// ```
     pub fn prepare_candidate_rebound(
         &self,

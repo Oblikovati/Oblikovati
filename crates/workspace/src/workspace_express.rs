@@ -83,15 +83,23 @@ impl<F: DocumentFiles> Workspace<F> {
         for child_id in opened_children {
             self.evaluate_child_document(child_id)?;
         }
+        self.finalize_full_assembly_upgrade(id)
+    }
+
+    fn finalize_full_assembly_upgrade(&mut self, id: DocumentId) -> Result<(), WorkspaceError> {
         self.state.relink_document_references(id);
         let asm_doc = self.clone_assembly_document(id)?;
         self.state.dependencies.load_full_assembly(id, &asm_doc)?;
         self.state.clear_express(id);
         self.state.set_active_document(id)?;
+        self.mark_assembly_evaluated(id);
+        Ok(())
+    }
+
+    fn mark_assembly_evaluated(&mut self, id: DocumentId) {
         if let Some(OpenDocument::Assembly(session)) = self.state.documents.get_mut(&id) {
             session.mark_evaluated();
         }
-        Ok(())
     }
 
     /// Stage a validated Express display snapshot on open assembly `id` prior to saving (#3964).
@@ -137,9 +145,7 @@ impl<F: DocumentFiles> Workspace<F> {
         self.state.mark_express(id);
         self.state
             .insert_opened(id, DocumentKind::Assembly, session);
-        if let Some(OpenDocument::Assembly(opened)) = self.state.documents.get_mut(&id) {
-            opened.mark_evaluated();
-        }
+        self.mark_assembly_evaluated(id);
         Ok(id)
     }
 

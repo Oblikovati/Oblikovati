@@ -6,6 +6,7 @@
 mod accessors;
 pub mod display_host;
 mod drawing_canvas;
+pub use drawing_canvas::DrawingViewEditTarget;
 mod events;
 mod express_producer;
 pub mod input_routing;
@@ -16,10 +17,6 @@ pub(crate) mod native_automation;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod native_loop;
 pub mod scene_upload;
-#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
-pub(crate) mod sketch_drag_wire;
-#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
-pub(crate) mod surfacing_wire;
 #[cfg(test)]
 mod tests;
 pub mod updater_bridge;
@@ -110,7 +107,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = new(/* ... */);
+    /// let _rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap();
     /// ```
     pub fn new(files: F, version: impl Into<String>) -> Result<Self, String> {
         let mut workspace = Workspace::new(files);
@@ -154,7 +151,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // runtime.set_updater(updater);
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); rt.set_updater(oblikovati_head::runtime::updater_bridge::RuntimeUpdater::for_runtime("0.170.0"));
     /// ```
     pub fn set_updater(&mut self, updater: RuntimeUpdater) {
         let dirty = self.has_unsaved_documents();
@@ -166,7 +163,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let dirty = runtime.has_unsaved_documents();
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); assert!(!rt.has_unsaved_documents());
     /// ```
     pub fn has_unsaved_documents(&self) -> bool {
         self.workspace
@@ -179,7 +176,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let started = runtime.run_startup_update_check_if_enabled();
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.run_startup_update_check_if_enabled();
     /// ```
     pub fn run_startup_update_check_if_enabled(&mut self) -> bool {
         if !self.auto_update_check || self.startup_update_checked {
@@ -194,7 +191,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // runtime.apply_update_snapshot(snapshot);
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); rt.apply_update_snapshot(oblikovati_gui::SoftwareUpdateSnapshot::default());
     /// ```
     pub fn apply_update_snapshot(&mut self, snapshot: SoftwareUpdateSnapshot) {
         self.shell.set_update_snapshot(snapshot);
@@ -204,7 +201,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // runtime.open_initial_paths(&[])?;
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); rt.open_initial_paths(&[]).unwrap();
     /// ```
     pub fn open_initial_paths(&mut self, paths: &[PathBuf]) -> Result<(), String> {
         let (projects, documents): (Vec<_>, Vec<_>) = paths
@@ -229,7 +226,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.push_viewport_event(/* ... */);
+    /// fn push(rt: &mut oblikovati_head::runtime::DesktopRuntime<oblikovati_workspace::MemoryDocumentFiles>, ev: oblikovati_viewport::ViewportEvent) { rt.push_viewport_event(ev); }
     /// ```
     pub fn push_viewport_event(&mut self, event: ViewportEvent) {
         self.pending_events.push(event);
@@ -239,7 +236,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.sync_display_from_workspace(/* ... */);
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.sync_display_from_workspace();
     /// ```
     pub fn sync_display_from_workspace(&mut self) -> Result<bool, String> {
         let next_cam = scene_upload::build_viewport_camera(self.workspace.camera());
@@ -277,7 +274,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.open_feature_edit(/* ... */);
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.open_feature_edit(oblikovati_foundation::FeatureId::new(1).unwrap());
     /// ```
     pub fn open_feature_edit(&mut self, feature_id: FeatureId) -> Result<(), String> {
         let doc_id = self
@@ -302,7 +299,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.start_command(/* ... */);
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.start_command("Part.Extrude");
     /// ```
     pub fn start_command(&mut self, command_id: &str) -> Result<(), String> {
         if self.try_builtin_workspace_command(command_id)? {
@@ -339,7 +336,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.step_frame(/* ... */);
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.step_frame([1280, 800], [1.0, 1.0], 0.016);
     /// ```
     pub fn step_frame(
         &mut self,
@@ -410,7 +407,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.accessibility_tree(/* ... */);
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.accessibility_tree([1280, 800]);
     /// ```
     #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
     pub fn accessibility_tree(&self, extent: [u32; 2]) -> accesskit::TreeUpdate {
@@ -423,7 +420,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.dispatch_wire(/* ... */);
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.dispatch_wire("documents.list", b"{}", &mut || Err("none".into()));
     /// ```
     pub fn dispatch_wire(
         &mut self,

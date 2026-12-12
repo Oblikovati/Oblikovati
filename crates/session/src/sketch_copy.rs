@@ -48,7 +48,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
     ///
     /// # Example
     /// ```no_run
-    /// // let preview = session.preview_pattern_edit_from_expressions(sketch, pattern, request)?;
+    /// fn f<O: oblikovati_session::TransactionObserver>(s: &oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, pat: oblikovati_model::sketch::SketchEntityId, req: oblikovati_model::history::SketchRectangularPatternRequest) { let _ = s.preview_pattern_edit_from_expressions(sk, pat, req); }
     /// ```
     pub fn preview_pattern_edit_from_expressions(
         &self,
@@ -67,7 +67,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
     ///
     /// # Example
     /// ```no_run
-    /// // session.edit_pattern_from_expressions_projected(sketch, pattern, request, |result| result)?;
+    /// fn f<O: oblikovati_session::TransactionObserver>(s: &mut oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, pat: oblikovati_model::sketch::SketchEntityId, req: oblikovati_model::history::SketchRectangularPatternRequest) { let _ = s.edit_pattern_from_expressions_projected(sk, pat, req, |r| r); }
     /// ```
     pub fn edit_pattern_from_expressions_projected<R, E>(
         &mut self,
@@ -86,7 +86,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
     ///
     /// # Example
     /// ```no_run
-    /// // let preview = session.preview_pattern_from_expressions(sketch, request)?;
+    /// fn f<O: oblikovati_session::TransactionObserver>(s: &oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, req: oblikovati_model::history::SketchRectangularPatternRequest) { let _ = s.preview_pattern_from_expressions(sk, req); }
     /// ```
     pub fn preview_pattern_from_expressions(
         &self,
@@ -104,7 +104,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
     ///
     /// # Example
     /// ```no_run
-    /// // session.create_pattern_from_expressions_projected(sketch, request, |result| result)?;
+    /// fn f<O: oblikovati_session::TransactionObserver>(s: &mut oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, req: oblikovati_model::history::SketchRectangularPatternRequest) { let _ = s.create_pattern_from_expressions_projected(sk, req, |r| r); }
     /// ```
     pub fn create_pattern_from_expressions_projected<R, E>(
         &mut self,
@@ -125,7 +125,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
     ///
     /// # Example
     /// ```no_run
-    /// // let preview = session.preview_rectangular_pattern_edit(sketch, pattern, definition)?;
+    /// fn f<O: oblikovati_session::TransactionObserver>(s: &oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, pat: oblikovati_model::sketch::SketchEntityId, def: oblikovati_model::sketch::SketchRectangularPatternDefinition) { let _ = s.preview_rectangular_pattern_edit(sk, pat, def); }
     /// ```
     pub fn preview_rectangular_pattern_edit(
         &self,
@@ -144,7 +144,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
     ///
     /// # Example
     /// ```no_run
-    /// // session.edit_rectangular_pattern_projected(sketch, pattern, definition, |result| result)?;
+    /// fn f<O: oblikovati_session::TransactionObserver>(s: &mut oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, pat: oblikovati_model::sketch::SketchEntityId, def: oblikovati_model::sketch::SketchRectangularPatternDefinition) { let _ = s.edit_rectangular_pattern_projected(sk, pat, def, |r| r); }
     /// ```
     pub fn edit_rectangular_pattern_projected<R, E>(
         &mut self,
@@ -171,7 +171,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
     ///
     /// # Example
     /// ```no_run
-    /// // let preview = session.preview_rectangular_pattern(sketch, definition)?;
+    /// fn f<O: oblikovati_session::TransactionObserver>(s: &oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, def: oblikovati_model::sketch::SketchRectangularPatternDefinition) { let _ = s.preview_rectangular_pattern(sk, def); }
     /// ```
     pub fn preview_rectangular_pattern(
         &self,
@@ -189,7 +189,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
     ///
     /// # Example
     /// ```no_run
-    /// // session.create_rectangular_pattern_projected(sketch, definition, |result| result)?;
+    /// fn f<O: oblikovati_session::TransactionObserver>(s: &mut oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, def: oblikovati_model::sketch::SketchRectangularPatternDefinition) { let _ = s.create_rectangular_pattern_projected(sk, def, |r| r); }
     /// ```
     pub fn create_rectangular_pattern_projected<R, E>(
         &mut self,
@@ -210,7 +210,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
     ///
     /// # Example
     /// ```no_run
-    /// // let preview = session.preview_parametric_translations(sketch, &[circle], &[terms])?;
+    /// fn f<O: oblikovati_session::TransactionObserver>(s: &oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, e: &[oblikovati_model::sketch::SketchEntityId]) { let _ = s.preview_parametric_translations(sk, e, &[]); }
     /// ```
     pub fn preview_parametric_translations(
         &self,
@@ -229,7 +229,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
     ///
     /// # Example
     /// ```no_run
-    /// // session.copy_parametric_translations_projected(sketch, &[circle], &[terms], |result| result)?;
+    /// fn f<O: oblikovati_session::TransactionObserver>(s: &mut oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, e: &[oblikovati_model::sketch::SketchEntityId]) { let _ = s.copy_parametric_translations_projected(sk, e, &[], |r| r); }
     /// ```
     pub fn copy_parametric_translations_projected<R, E>(
         &mut self,
@@ -254,7 +254,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
     ///
     /// # Example
     /// ```no_run
-    /// // let preview = session.preview_associative_translations(sketch, &[circle], &[[10.0, 0.0]])?;
+    /// fn f<O: oblikovati_session::TransactionObserver>(s: &oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, e: &[oblikovati_model::sketch::SketchEntityId]) { let _ = s.preview_associative_translations(sk, e, &[]); }
     /// ```
     pub fn preview_associative_translations(
         &self,
@@ -273,7 +273,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
     ///
     /// # Example
     /// ```no_run
-    /// // session.copy_associative_translations_projected(sketch, &[circle], &[[10.0, 0.0]], |result| result)?;
+    /// fn f<O: oblikovati_session::TransactionObserver>(s: &mut oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, e: &[oblikovati_model::sketch::SketchEntityId]) { let _ = s.copy_associative_translations_projected(sk, e, &[], |r| r); }
     /// ```
     pub fn copy_associative_translations_projected<R, E>(
         &mut self,
@@ -290,7 +290,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
     ///
     /// # Example
     /// ```no_run
-    /// // let preview = session.preview_selected_sketch_copies(sketch, &[line], &[operation])?;
+    /// fn f<O: oblikovati_session::TransactionObserver>(s: &oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, e: &[oblikovati_model::sketch::SketchEntityId]) { let _ = s.preview_selected_sketch_copies(sk, e, &[]); }
     /// ```
     pub fn preview_selected_sketch_copies(
         &self,
@@ -312,11 +312,6 @@ impl<O: TransactionObserver> DocumentSession<O> {
     }
     /// Publish all copies in one history transaction after preparing the response.
     /// Example: `session.copy_selected_sketch_entities_batch_projected(sketch, &[line], &[operation], |result| result)?;`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // session.copy_selected_sketch_entities_batch_projected(sketch, &[line], &[operation], |result| result)?;
-    /// ```
     pub fn copy_selected_sketch_entities_batch_projected<R, E>(
         &mut self,
         sketch: DocumentSketchId,
@@ -335,11 +330,6 @@ impl<O: TransactionObserver> DocumentSession<O> {
     }
     /// Preview a solved copy without changing the live sketch or reserving its identities.
     /// Example: `session.preview_sketch_copy(sketch, &[line], [2.0, 0.0])?;`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // session.preview_sketch_copy(sketch, &[line], [2.0, 0.0])?;
-    /// ```
     pub fn preview_sketch_copy(
         &self,
         sketch: DocumentSketchId,
@@ -350,11 +340,6 @@ impl<O: TransactionObserver> DocumentSession<O> {
     }
     /// Preview any supported copy transform without changing history or reserving live identities.
     /// Example: `session.preview_selected_sketch_copy(sketch, &[line], SketchCopyOperation::Rotate { center: [0.0; 2], radians: 1.0 })?;`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // session.preview_selected_sketch_copy(sketch, &[line], SketchCopyOperation::Rotate { center: [0.0; 2], radians: 1.0 })?;
-    /// ```
     pub fn preview_selected_sketch_copy(
         &self,
         sketch: DocumentSketchId,
@@ -380,11 +365,6 @@ impl<O: TransactionObserver> DocumentSession<O> {
     }
     /// Copy geometry through history and recompute, retaining consumed identity reservations.
     /// Example: `session.copy_sketch_entities(sketch, &[line], [2.0, 0.0])?;`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // session.copy_sketch_entities(sketch, &[line], [2.0, 0.0])?;
-    /// ```
     pub fn copy_sketch_entities(
         &mut self,
         sketch: DocumentSketchId,
@@ -395,11 +375,6 @@ impl<O: TransactionObserver> DocumentSession<O> {
     }
     /// Prepare a response before adoption; response errors discard geometry, never reservations.
     /// Example: `session.copy_sketch_entities_projected(sketch, &[line], [2.0, 0.0], |result| encode(result?))?;`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // session.copy_sketch_entities_projected(sketch, &[line], [2.0, 0.0], |result| encode(result?))?;
-    /// ```
     pub fn copy_sketch_entities_projected<R, E>(
         &mut self,
         sketch: DocumentSketchId,
@@ -415,11 +390,6 @@ impl<O: TransactionObserver> DocumentSession<O> {
         )
     }
     /// Prepare a transformed copy response before publication; example: `session.copy_selected_sketch_entities_projected(sketch, &[arc], SketchCopyOperation::Mirror(line), |result| result)?;`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // session.copy_selected_sketch_entities_projected(sketch, &[arc], SketchCopyOperation::Mirror(line), |result| result)?;
-    /// ```
     pub fn copy_selected_sketch_entities_projected<R, E>(
         &mut self,
         sketch: DocumentSketchId,
