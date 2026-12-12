@@ -21,7 +21,7 @@ use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 use std::f64::consts::TAU;
 
-const ANGLE_EPSILON: f64 = 1e-9;
+const ANGLE_EPSILON: f64 = 1e-9; // tol:numeric minimum positive revolve angle and full-turn slack in radians
 /// Owned scalar role name for the primary Revolve Angle A model parameter.
 pub const REVOLVE_ANGLE_ROLE: &str = "angle";
 /// Owned scalar role name for the Asymmetric Revolve Angle B model parameter.
@@ -37,7 +37,12 @@ pub struct PreparedRevolve {
 }
 
 impl PreparedRevolve {
-    /// Append the recipe to a private candidate. Example: `prepared.create(snapshot, ids)?`.
+    /// Append the recipe to a private candidate.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let id = prepared.create(snapshot, ids)?;
+    /// ```
     pub fn create(
         self,
         snapshot: &mut DocumentSnapshot,
@@ -81,7 +86,12 @@ impl PreparedRevolve {
         Ok(feature)
     }
 
-    /// Inspect the prepared authored definition. Example: `prepared.definition()`.
+    /// Inspect the prepared authored definition.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let def = prepared.definition();
+    /// ```
     pub fn definition(&self) -> &SketchRevolveDefinition {
         &self.definition
     }
@@ -101,6 +111,11 @@ fn insert_owned_angle(
 }
 
 /// Normalize a user-typed angle expression, appending the document's preferred angle unit to bare numbers.
+///
+/// # Example
+/// ```no_run
+/// // let expr = canonical_angle_expression(snapshot, "90");
+/// ```
 pub fn canonical_angle_expression(snapshot: &DocumentSnapshot, expression: &str) -> String {
     let normalized = expression.trim().replace(',', ".");
     if normalized.parse::<f64>().is_ok() {
@@ -125,7 +140,11 @@ pub struct RevolveInputs<'a> {
 }
 
 /// Discover the sole visible, unambiguous closed profile sketch region for a new Revolve draft.
-/// Example: `automatic_revolve_profile(snapshot, &datums, policy)`.
+///
+/// # Example
+/// ```no_run
+/// // let found = automatic_revolve_profile(snapshot, &datums, policy);
+/// ```
 pub fn automatic_revolve_profile(
     snapshot: &DocumentSnapshot,
     datums: &WorkGeometryEvaluation,
@@ -171,7 +190,11 @@ pub fn automatic_revolve_profile(
 }
 
 /// Build and validate a Revolve recipe from authored selections and angle expressions.
-/// Example: `prepare_revolve_definition(snapshot, &datums, inputs)?`.
+///
+/// # Example
+/// ```no_run
+/// // let prepared = prepare_revolve_definition(snapshot, &datums, inputs)?;
+/// ```
 pub fn prepare_revolve_definition(
     snapshot: &DocumentSnapshot,
     datums: &WorkGeometryEvaluation,
@@ -239,7 +262,11 @@ pub fn prepare_revolve_definition(
 }
 
 /// Parse an angular expression and enforce the Revolve (0, 360 deg] bounds.
-/// Example: `parse_positive_turn_angle(snapshot, "90 deg", "revolve angle")?`.
+///
+/// # Example
+/// ```no_run
+/// // let angle = parse_positive_turn_angle(snapshot, "90 deg", "revolve angle")?;
+/// ```
 pub fn parse_positive_turn_angle(
     snapshot: &DocumentSnapshot,
     expression: &str,
@@ -270,26 +297,25 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         crate::part_feature_transaction::decode_feature_args(request, "revolve", "Revolve")?;
     let (document, owner, policy, datums, guid) =
         crate::part_feature_transaction::prepare_certified_part(files, replay, "revolve")?;
-    let boolean_op =
-        crate::part_feature_transaction::parse_prism_boolean(&input.operation, "revolve")?;
-    let target = boolean_op
-        .map(|op| {
-            crate::sweep::sweep_boolean_target(files, owner, document, None).map(|key| (op, key))
-        })
-        .transpose()?;
+    let resolved = crate::part_feature_transaction::resolve_boolean_and_profile(
+        files,
+        owner,
+        &crate::part_feature_transaction::BooleanProfileRequest {
+            document,
+            datums: &datums,
+            policy,
+            operation: &input.operation,
+            sketch_index: input.sketch_index,
+            profile_index: input.profile_index,
+            label: "revolve",
+        },
+    )?;
+    let (target, sketch, selection) = (resolved.target, resolved.sketch, resolved.selection);
     let snapshot = files
         .workspace()
         .session(document)
         .map_err(api_error)?
         .snapshot();
-    let (sketch, selection) = crate::part_feature_transaction::resolve_sketch_profile(
-        snapshot,
-        &datums,
-        policy,
-        input.sketch_index,
-        input.profile_index,
-        "revolve",
-    )?;
     let axis = if input.about_centerline || input.axis_ref.trim().is_empty() {
         None
     } else {

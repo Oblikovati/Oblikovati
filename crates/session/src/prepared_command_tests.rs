@@ -52,6 +52,47 @@ fn retained_session(
     (session, slot)
 }
 
+fn set_depth_expr(
+    snapshot: &mut oblikovati_model::history::DocumentSnapshot,
+    expr: &str,
+) -> Result<(), String> {
+    snapshot
+        .parameters
+        .set_expression(3, expr)
+        .map_err(|error| error.to_string())
+}
+
+fn new_dependent_history() -> DocumentEditHistory {
+    let snapshot = super::fixture::selected_prism_document();
+    let ids = RecipeIdAllocator::restore(None, snapshot.parameters.ids()).unwrap();
+    DocumentEditHistory::new(snapshot, ids).unwrap()
+}
+
+fn param_value(snapshot: &oblikovati_model::history::DocumentSnapshot, id: u64) -> f64 {
+    snapshot
+        .parameters
+        .get(id)
+        .unwrap()
+        .current_value()
+        .unwrap()
+        .value
+}
+
+fn assert_slot_volume(
+    session: &DocumentSession<VetoObserver>,
+    slot: &PartEvaluationSlot<NamedSolid, EvaluationFailure>,
+    expected: f64,
+) {
+    let volume = slot
+        .current(session)
+        .unwrap()
+        .body(FeatureId(1))
+        .unwrap()
+        .volume(&session.history, document())
+        .unwrap();
+    assert!((volume - expected).abs() < 1e-8);
+}
+
 #[test]
 fn veto_leaves_generation_and_retained_body_current() {
     let (mut session, slot) = retained_session(true);
@@ -59,12 +100,7 @@ fn veto_leaves_generation_and_retained_body_current() {
     let result = session.run_prepared(
         "depth",
         oblikovati_model::history::HistoryTransitionKind::Ordinary,
-        |snapshot, _| {
-            snapshot
-                .parameters
-                .set_expression(3, "3 cm")
-                .map_err(|error| error.to_string())
-        },
+        |snapshot, _| set_depth_expr(snapshot, "3 cm"),
         |_, ()| Ok(()),
         |_, (), _| panic!("veto must discard publication"),
     );
@@ -74,14 +110,7 @@ fn veto_leaves_generation_and_retained_body_current() {
     ));
     assert_eq!(session.generation(), generation);
     assert!(session.undo_labels().is_empty());
-    let volume = slot
-        .current(&session)
-        .unwrap()
-        .body(FeatureId(1))
-        .unwrap()
-        .volume(&session.history, document())
-        .unwrap();
-    assert!((volume - 24.0).abs() < 1e-8);
+    assert_slot_volume(&session, &slot, 24.0);
 }
 
 #[test]
@@ -91,26 +120,14 @@ fn preflight_failure_leaves_generation_and_retained_body_current() {
     let result = session.run_prepared(
         "depth",
         oblikovati_model::history::HistoryTransitionKind::Ordinary,
-        |snapshot, _| {
-            snapshot
-                .parameters
-                .set_expression(3, "3 cm")
-                .map_err(|error| error.to_string())
-        },
+        |snapshot, _| set_depth_expr(snapshot, "3 cm"),
         |_, ()| Err::<(), _>("injected preflight failure".into()),
         |_, (), _| panic!("failed preflight must discard publication"),
     );
     assert!(result.is_err());
     assert_eq!(session.generation(), generation);
     assert!(session.undo_labels().is_empty());
-    let volume = slot
-        .current(&session)
-        .unwrap()
-        .body(FeatureId(1))
-        .unwrap()
-        .volume(&session.history, document())
-        .unwrap();
-    assert!((volume - 24.0).abs() < 1e-8);
+    assert_slot_volume(&session, &slot, 24.0);
 }
 
 #[test]
@@ -121,12 +138,7 @@ fn prepared_success_publishes_one_undo_step() {
         .run_prepared(
             "depth",
             oblikovati_model::history::HistoryTransitionKind::Ordinary,
-            |snapshot, _| {
-                snapshot
-                    .parameters
-                    .set_expression(3, "3 cm")
-                    .map_err(|error| error.to_string())
-            },
+            |snapshot, _| set_depth_expr(snapshot, "3 cm"),
             |_, ()| Ok(()),
             |_, (), _| published = true,
         )
@@ -135,36 +147,19 @@ fn prepared_success_publishes_one_undo_step() {
     assert_eq!(session.undo_labels(), ["depth"]);
     assert!(slot.current(&session).is_err());
     session.undo().unwrap();
-    assert_eq!(
-        session
-            .snapshot()
-            .parameters
-            .get(3)
-            .unwrap()
-            .current_value()
-            .unwrap()
-            .value,
-        2.0
-    );
+    assert_eq!(param_value(session.snapshot(), 3), 2.0);
 }
 
 #[test]
 fn veto_keeps_real_body_and_prepared_dependent_unchanged() {
     let (mut session, slot) = retained_session(true);
     let source_generation = session.generation();
-    let snapshot = super::fixture::selected_prism_document();
-    let ids = RecipeIdAllocator::restore(None, snapshot.parameters.ids()).unwrap();
-    let mut dependent = DocumentEditHistory::new(snapshot, ids).unwrap();
+    let mut dependent = new_dependent_history();
     let dependent_generation = dependent.generation();
     let result = session.run_prepared(
         "depth",
         oblikovati_model::history::HistoryTransitionKind::Ordinary,
-        |snapshot, _| {
-            snapshot
-                .parameters
-                .set_expression(3, "3 cm")
-                .map_err(|error| error.to_string())
-        },
+        |snapshot, _| set_depth_expr(snapshot, "3 cm"),
         |edit, ()| {
             let staged = dependent
                 .prepare_refresh(|snapshot| snapshot.parameters.set_expression(3, "4 cm"))
@@ -181,25 +176,8 @@ fn veto_keeps_real_body_and_prepared_dependent_unchanged() {
     ));
     assert_eq!(session.generation(), source_generation);
     assert_eq!(dependent.generation(), dependent_generation);
-    let volume = slot
-        .current(&session)
-        .unwrap()
-        .body(FeatureId(1))
-        .unwrap()
-        .volume(&session.history, document())
-        .unwrap();
-    assert!((volume - 24.0).abs() < 1e-8);
-    assert_eq!(
-        dependent
-            .snapshot()
-            .parameters
-            .get(3)
-            .unwrap()
-            .current_value()
-            .unwrap()
-            .value,
-        2.0
-    );
+    assert_slot_volume(&session, &slot, 24.0);
+    assert_eq!(param_value(dependent.snapshot(), 3), 2.0);
 }
 
 fn owned_session(veto: bool) -> DocumentSession<VetoObserver> {
@@ -221,20 +199,13 @@ fn owned_session(veto: bool) -> DocumentSession<VetoObserver> {
 #[test]
 fn prepared_real_replay_and_dependent_publish_in_one_session_command() {
     let mut session = owned_session(false);
-    let snapshot = super::fixture::selected_prism_document();
-    let ids = RecipeIdAllocator::restore(None, snapshot.parameters.ids()).unwrap();
-    let mut dependent = DocumentEditHistory::new(snapshot, ids).unwrap();
+    let mut dependent = new_dependent_history();
     session.validate_prepared_named_destination(None).unwrap();
     session
         .run_prepared(
             "depth",
             oblikovati_model::history::HistoryTransitionKind::Ordinary,
-            |snapshot, _| {
-                snapshot
-                    .parameters
-                    .set_expression(3, "3 cm")
-                    .map_err(|error| error.to_string())
-            },
+            |snapshot, _| set_depth_expr(snapshot, "3 cm"),
             |edit, ()| {
                 let bodies =
                     oblikovati_martensite::prepare_full_named_publication(edit, document(), None)?;
@@ -249,28 +220,8 @@ fn prepared_real_replay_and_dependent_publish_in_one_session_command() {
             |session, (bodies, _), _| session.publish_prepared_named_replay(None, bodies),
         )
         .unwrap();
-    let body = session
-        .owned_part_slot(None)
-        .unwrap()
-        .current(&session)
-        .unwrap();
-    let volume = body
-        .body(FeatureId(1))
-        .unwrap()
-        .volume(&session.history, document())
-        .unwrap();
-    assert!((volume - 36.0).abs() < 1e-8);
-    assert_eq!(
-        dependent
-            .snapshot()
-            .parameters
-            .get(3)
-            .unwrap()
-            .current_value()
-            .unwrap()
-            .value,
-        4.0
-    );
+    assert_slot_volume(&session, session.owned_part_slot(None).unwrap(), 36.0);
+    assert_eq!(param_value(dependent.snapshot(), 3), 4.0);
     assert_eq!(session.undo_labels(), ["depth"]);
 }
 
@@ -278,20 +229,13 @@ fn prepared_real_replay_and_dependent_publish_in_one_session_command() {
 fn body_preflight_refusal_keeps_owned_solid_and_dependent_current() {
     let mut session = owned_session(false);
     let source_generation = session.generation();
-    let snapshot = super::fixture::selected_prism_document();
-    let ids = RecipeIdAllocator::restore(None, snapshot.parameters.ids()).unwrap();
-    let mut dependent = DocumentEditHistory::new(snapshot, ids).unwrap();
+    let mut dependent = new_dependent_history();
     let dependent_generation = dependent.generation();
     session.validate_prepared_named_destination(None).unwrap();
     let result = session.run_prepared(
         "depth",
         oblikovati_model::history::HistoryTransitionKind::Ordinary,
-        |snapshot, _| {
-            snapshot
-                .parameters
-                .set_expression(3, "3 cm")
-                .map_err(|error| error.to_string())
-        },
+        |snapshot, _| set_depth_expr(snapshot, "3 cm"),
         |edit, ()| {
             let _body =
                 oblikovati_martensite::prepare_full_named_publication(edit, document(), None)?;
@@ -305,16 +249,6 @@ fn body_preflight_refusal_keeps_owned_solid_and_dependent_current() {
     assert!(result.is_err());
     assert_eq!(session.generation(), source_generation);
     assert_eq!(dependent.generation(), dependent_generation);
-    let part = session
-        .owned_part_slot(None)
-        .unwrap()
-        .current(&session)
-        .unwrap();
-    let volume = part
-        .body(FeatureId(1))
-        .unwrap()
-        .volume(&session.history, document())
-        .unwrap();
-    assert!((volume - 24.0).abs() < 1e-8);
+    assert_slot_volume(&session, session.owned_part_slot(None).unwrap(), 24.0);
     assert!(session.undo_labels().is_empty());
 }

@@ -3,9 +3,11 @@
 //! `KeyboardRouter`, active `InteractiveTool` / `PropertyPanelSpec`, scene upload, `AccessKit`,
 //! and `DisplayHost` with zero kernel or legacy owner dependencies.
 
+mod accessors;
 pub mod display_host;
 mod drawing_canvas;
 mod events;
+mod express_producer;
 pub mod input_routing;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos_accessibility;
@@ -40,7 +42,7 @@ use oblikovati_api::types::{
     ASSEMBLY_RIBBON, DRAWING_RIBBON, PART_RIBBON, PRESENTATION_RIBBON, PROJECT_FILE_EXTENSION,
     RibbonKey, ZERO_DOC_RIBBON,
 };
-use oblikovati_command_core::{InteractiveTool, ToolLaunchMode};
+use oblikovati_command_core::ToolLaunchMode;
 use oblikovati_foundation::{
     DocumentGuid, DocumentId, DocumentKind, FeatureId, GuidSource, IdentityTransitionError,
 };
@@ -100,12 +102,19 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     startup_update_checked: bool,
     updater: RuntimeUpdater,
     drawing_canvas: oblikovati_gui::DrawingCanvasInteraction,
+    producer_digest: express_producer::SharedProducerDigest,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Construct a fresh [`DesktopRuntime`] over `files` and application `version`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = new(/* ... */);
+    /// ```
     pub fn new(files: F, version: impl Into<String>) -> Result<Self, String> {
-        let workspace = Workspace::new(files);
+        let mut workspace = Workspace::new(files);
+        let producer_digest = express_producer::attach_producer_digest(&mut workspace);
         let camera = scene_upload::build_viewport_camera(workspace.camera());
         let version = version.into();
         let updater = RuntimeUpdater::for_runtime(&version);
@@ -137,70 +146,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             startup_update_checked: false,
             updater,
             drawing_canvas: oblikovati_gui::DrawingCanvasInteraction::default(),
+            producer_digest,
         })
     }
 
-    pub fn workspace(&self) -> &Workspace<F> {
-        &self.workspace
-    }
-
-    pub fn workspace_mut(&mut self) -> &mut Workspace<F> {
-        &mut self.workspace
-    }
-
-    pub fn shell(&self) -> &GuiFrameEngine {
-        &self.shell
-    }
-
-    pub fn shell_mut(&mut self) -> &mut GuiFrameEngine {
-        &mut self.shell
-    }
-
-    pub fn active_tool(&self) -> Option<&dyn InteractiveTool> {
-        self.workspace.repl().active_tool()
-    }
-
-    pub fn current_scene(&self) -> &ViewportScene {
-        &self.current_scene
-    }
-
-    pub fn current_camera(&self) -> ViewportCamera {
-        self.current_camera
-    }
-
-    pub fn browser_rows(&self) -> &[BrowserFeatureRow] {
-        &self.browser_rows
-    }
-
-    pub fn status_message(&self) -> &str {
-        &self.status_message
-    }
-
-    pub fn window_title(&self) -> &str {
-        &self.window_title
-    }
-
-    pub fn frames_rendered(&self) -> u64 {
-        self.frames_rendered
-    }
-
-    pub fn exit_requested(&self) -> bool {
-        self.exit_requested
-    }
-
-    pub fn request_exit(&mut self) {
-        self.exit_requested = true;
-    }
-
-    pub fn auto_update_check(&self) -> bool {
-        self.auto_update_check
-    }
-
-    pub fn set_auto_update_check(&mut self, enabled: bool) {
-        self.auto_update_check = enabled;
-    }
-
     /// Replace the runtime updater backend (e.g. for custom feed URLs or hermetic testing).
+    ///
+    /// # Example
+    /// ```no_run
+    /// // runtime.set_updater(updater);
+    /// ```
     pub fn set_updater(&mut self, updater: RuntimeUpdater) {
         let dirty = self.has_unsaved_documents();
         self.shell.set_update_snapshot(updater.snapshot(dirty));
@@ -208,6 +163,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Returns `true` when any open workspace document has unsaved edits.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let dirty = runtime.has_unsaved_documents();
+    /// ```
     pub fn has_unsaved_documents(&self) -> bool {
         self.workspace
             .documents()
@@ -216,6 +176,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Trigger a non-blocking one-shot startup update check when `auto_update_check` is enabled.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let started = runtime.run_startup_update_check_if_enabled();
+    /// ```
     pub fn run_startup_update_check_if_enabled(&mut self) -> bool {
         if !self.auto_update_check || self.startup_update_checked {
             return false;
@@ -226,27 +191,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Push a background-checked [`SoftwareUpdateSnapshot`] into the declarative shell.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // runtime.apply_update_snapshot(snapshot);
+    /// ```
     pub fn apply_update_snapshot(&mut self, snapshot: SoftwareUpdateSnapshot) {
         self.shell.set_update_snapshot(snapshot);
     }
 
-    pub fn normal_debug(&self) -> bool {
-        self.normal_debug
-    }
-
-    pub fn mesh_colors(&self) -> (bool, bool) {
-        self.mesh_colors
-    }
-
-    pub fn take_scene_dirty(&mut self) -> bool {
-        std::mem::take(&mut self.scene_dirty)
-    }
-
-    pub fn take_camera_dirty(&mut self) -> bool {
-        std::mem::take(&mut self.camera_dirty)
-    }
-
     /// Load `.opj` projects before opening documents (`.opd`, `.oad`, `.odd`).
+    ///
+    /// # Example
+    /// ```no_run
+    /// // runtime.open_initial_paths(&[])?;
+    /// ```
     pub fn open_initial_paths(&mut self, paths: &[PathBuf]) -> Result<(), String> {
         let (projects, documents): (Vec<_>, Vec<_>) = paths
             .iter()
@@ -267,11 +226,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Queue a raw [`ViewportEvent`] for processing on the next frame step.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.push_viewport_event(/* ... */);
+    /// ```
     pub fn push_viewport_event(&mut self, event: ViewportEvent) {
         self.pending_events.push(event);
     }
 
     /// Synchronize cached `ViewportScene`, `ViewportCamera`, and Model Browser outline from `Workspace`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.sync_display_from_workspace(/* ... */);
+    /// ```
     pub fn sync_display_from_workspace(&mut self) -> Result<bool, String> {
         let next_cam = scene_upload::build_viewport_camera(self.workspace.camera());
         if next_cam != self.current_camera {
@@ -305,6 +274,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Unified Model Browser Edit entry point (shared by right-click `"Edit Feature"` and double-click).
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.open_feature_edit(/* ... */);
+    /// ```
     pub fn open_feature_edit(&mut self, feature_id: FeatureId) -> Result<(), String> {
         let doc_id = self
             .workspace
@@ -325,6 +299,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Start any catalog command by ID or alias, opening [`oblikovati_gui::GenericPropertyPanel`] when interactive.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.start_command(/* ... */);
+    /// ```
     pub fn start_command(&mut self, command_id: &str) -> Result<(), String> {
         if self.try_builtin_workspace_command(command_id)? {
             return Ok(());
@@ -357,6 +336,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Execute one complete desktop frame step (input routing -> workspace sync -> `GuiFrameEngine` -> events).
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.step_frame(/* ... */);
+    /// ```
     pub fn step_frame(
         &mut self,
         extent: [u32; 2],
@@ -423,6 +407,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Build a live `AccessKit` [`accesskit::TreeUpdate`] for this runtime.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.accessibility_tree(/* ... */);
+    /// ```
     #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
     pub fn accessibility_tree(&self, extent: [u32; 2]) -> accesskit::TreeUpdate {
         let mut tree = self.frame_semantics(extent).tree();
@@ -431,6 +420,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Dispatch any canonical wire method via [`DisplayHost`] (complete [`WorkspaceHost`] + viewport methods).
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.dispatch_wire(/* ... */);
+    /// ```
     pub fn dispatch_wire(
         &mut self,
         method: &str,

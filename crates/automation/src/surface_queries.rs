@@ -2,6 +2,7 @@
 //! Surfacing geometric queries: `surface.continuity` (Gap 19, #4254) and
 //! `surface.worldToUv` (Gap 17, #4256).
 
+use crate::reference_bytes::hex_encode;
 use crate::{PartTopologyAccess, PartUpdateAccess, encode};
 use oblikovati_api::Error;
 use oblikovati_model::{
@@ -357,13 +358,4 @@ fn resolve_srf_index_to_feature(snapshot: &DocumentSnapshot, name: &str) -> Opti
         }
     }
     None
-}
-
-fn hex_encode(bytes: &[u8]) -> String {
-    use std::fmt::Write;
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        let _ = write!(&mut out, "{byte:02x}");
-    }
-    out
 }

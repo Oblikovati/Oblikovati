@@ -297,19 +297,8 @@ fn collect_cut_edges_for_sketch<O: TransactionObserver, W: WorkspaceObserver, F:
     )>,
     Error,
 > {
-    let workspace = files.workspace();
-    let session = workspace.session(document).map_err(api_error)?;
-    let guid = workspace
-        .identity(document)
-        .map_err(api_error)?
-        .internal_name;
-    let evaluation = owner.current_part(files, document).map_err(Error)?;
-    let datums = evaluation.datum_evaluation();
-    let plane = session
-        .snapshot()
-        .resolve_sketch_plane_with_datums(sketch, &datums)
-        .or_else(|_| session.snapshot().resolve_sketch_plane(sketch))
-        .map_err(api_error)?;
+    let (session, guid, evaluation, plane) =
+        super::project_silhouette::resolve_sketch_plane_and_part(files, owner, document, sketch)?;
     let mut curves = Vec::new();
     for (feature, body) in evaluation.ordered_body_outputs() {
         let raw_key = body
@@ -415,7 +404,8 @@ fn project_axis(plane: SketchPlane, origin: [f64; 3], dir: [f64; 3]) -> Option<P
     let dx = p1[0] - p0[0];
     let dy = p1[1] - p0[1];
     let len = dx.hypot(dy);
-    if len < 1e-9 {
+    const DIR_LEN_EPS: f64 = 1e-9; // tol:numeric minimum projected axis direction norm
+    if len < DIR_LEN_EPS {
         return Some(ProjectedTarget::Point(p0));
     }
     let ux = dx / len;
@@ -434,7 +424,8 @@ fn project_plane_intersection(
     let n1 = sketch_plane.normal();
     let dir = cross3(n1, other_normal);
     let len = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt();
-    if len < 1e-9 {
+    const PLANE_CROSS_EPS: f64 = 1e-9; // tol:numeric parallel-plane cross-product floor
+    if len < PLANE_CROSS_EPS {
         return None;
     }
     let u = [dir[0] / len, dir[1] / len, dir[2] / len];
@@ -443,7 +434,8 @@ fn project_plane_intersection(
     let d2 = dot3(other_normal, other_origin);
     let n1xn2 = dir;
     let denom = dot3(n1xn2, n1xn2);
-    if denom < 1e-12 {
+    const PLANE_DENOM_EPS: f64 = 1e-12; // tol:numeric minimum squared cross-product denominator
+    if denom < PLANE_DENOM_EPS {
         return None;
     }
     let term1 = cross3(other_normal, n1xn2);

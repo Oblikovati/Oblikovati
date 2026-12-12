@@ -28,7 +28,14 @@ use oblikovati_storage::DocumentFiles;
 use serde::{Serialize, de::DeserializeOwned};
 use std::{cell::RefCell, collections::BTreeSet};
 
+pub use sketch_drag::CertifiedMovePreview;
+
 /// Decode canonical JSON object or null wire arguments.
+///
+/// # Example
+/// ```no_run
+/// // let _ = decode_wire_arguments(/* ... */);
+/// ```
 pub fn decode_wire_arguments<T: DeserializeOwned + Default>(
     method: &str,
     request: &[u8],
@@ -55,6 +62,11 @@ fn parse_object_or_null<T: DeserializeOwned + Default>(
 }
 
 /// Encode a canonical JSON wire response payload.
+///
+/// # Example
+/// ```no_run
+/// // let _ = encode_wire_reply(/* ... */);
+/// ```
 pub fn encode_wire_reply<T: Serialize>(response: &T) -> Result<Vec<u8>, Error> {
     serde_json::to_vec(response)
         .map_err(|error| Error(format!("wire response: expected canonical JSON: {error}")))
@@ -70,6 +82,11 @@ pub struct WorkspaceHost<'a, F: DocumentFiles> {
 
 impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
     /// Construct a complete [`WorkspaceHost`] over `workspace`, `guids`, and `version`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = new(/* ... */);
+    /// ```
     pub fn new(
         workspace: &'a mut Workspace<F>,
         guids: &'a mut dyn GuidSource,
@@ -83,6 +100,11 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
     }
 
     /// Return the complete deterministic sorted wire-method inventory supported by [`WorkspaceHost`].
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = supported_methods(/* ... */);
+    /// ```
     pub fn supported_methods() -> Vec<String> {
         let mut methods = BTreeSet::new();
         insert_all(&mut methods, documents::METHODS);

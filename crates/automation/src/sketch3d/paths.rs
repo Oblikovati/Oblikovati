@@ -48,7 +48,7 @@ pub(super) fn profiles<O: TransactionObserver, W: WorkspaceObserver, F: Document
     })
 }
 
-fn extract_chains(sketch: &SpatialSketch) -> Vec<(bool, usize)> {
+fn build_line_adjacency(sketch: &SpatialSketch) -> BTreeMap<SketchEntityId, Vec<SketchEntityId>> {
     let mut adj: BTreeMap<SketchEntityId, Vec<SketchEntityId>> = BTreeMap::new();
     for line in sketch.lines() {
         if !line.construction {
@@ -60,6 +60,11 @@ fn extract_chains(sketch: &SpatialSketch) -> Vec<(bool, usize)> {
                 .push(line.endpoints[0]);
         }
     }
+    adj
+}
+
+fn extract_chains(sketch: &SpatialSketch) -> Vec<(bool, usize)> {
+    let mut adj = build_line_adjacency(sketch);
     for arc in sketch.arcs() {
         if !arc.construction {
             adj.entry(arc.start).or_default().push(arc.end);
@@ -92,17 +97,7 @@ fn extract_chains(sketch: &SpatialSketch) -> Vec<(bool, usize)> {
 }
 
 fn extract_planar_loops(sketch: &SpatialSketch) -> Vec<(f64, [f64; 3], usize)> {
-    let mut adj: BTreeMap<SketchEntityId, Vec<SketchEntityId>> = BTreeMap::new();
-    for line in sketch.lines() {
-        if !line.construction {
-            adj.entry(line.endpoints[0])
-                .or_default()
-                .push(line.endpoints[1]);
-            adj.entry(line.endpoints[1])
-                .or_default()
-                .push(line.endpoints[0]);
-        }
-    }
+    let adj = build_line_adjacency(sketch);
     let mut visited = BTreeSet::new();
     let mut loops = Vec::new();
     for &start in adj.keys() {
@@ -159,7 +154,8 @@ fn extract_planar_loops(sketch: &SpatialSketch) -> Vec<(f64, [f64; 3], usize)> {
             area_vec[2] += a[0] * b[1] - a[1] * b[0];
         }
         let mag = (area_vec[0].powi(2) + area_vec[1].powi(2) + area_vec[2].powi(2)).sqrt();
-        if mag > 1e-9 {
+        const MIN_LOOP_AREA_MAG: f64 = 1e-9; // tol:geom non-degenerate 3D loop area magnitude
+        if mag > MIN_LOOP_AREA_MAG {
             let normal = [area_vec[0] / mag, area_vec[1] / mag, area_vec[2] / mag];
             loops.push((mag * 0.5, normal, pts.len()));
         }

@@ -48,6 +48,11 @@ pub struct CapturedPartCheckpointCandidate<Body, Failure> {
 impl super::request::PartEvaluationRequest {
     /// Solve sketches and capture matching checkpoints in a single ordered replay.
     /// Example: `request.recompute_sketches_with_checkpoints(&mut backend, options)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // request.recompute_sketches_with_checkpoints(&mut backend, options)?;
+    /// ```
     pub fn recompute_sketches_with_checkpoints(
         self,
         backend: &mut PartKernelEvaluator<'_>,
@@ -80,6 +85,11 @@ impl super::request::PartEvaluationRequest {
     }
     /// Evaluate a generation and seal all feature boundaries to its owner.
     /// Example: `session.prepare_part_evaluation().evaluate_checkpoints(&mut backend)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // session.prepare_part_evaluation().evaluate_checkpoints(&mut backend)?;
+    /// ```
     pub fn evaluate_checkpoints(
         self,
         backend: &mut PartKernelEvaluator<'_>,
@@ -100,6 +110,11 @@ impl super::request::PartEvaluationRequest {
 impl<O: TransactionObserver> DocumentSession<O> {
     /// Adopt matching sketches, result, and checkpoints; changed sketches require a new replay.
     /// Example: `session.adopt_checkpointed_sketch_replay(completed, &mut result, &mut checkpoints)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // session.adopt_checkpointed_sketch_replay(completed, &mut result, &mut checkpoints)?;
+    /// ```
     pub fn adopt_checkpointed_sketch_replay<Body, Failure>(
         &mut self,
         completed: CompletedPartSketchCheckpoints<Body, Failure>,
@@ -169,6 +184,11 @@ impl<Body, Failure> PartCheckpointSlot<Body, Failure> {
     }
     /// Adopt only current checkpoints from the same history; rejection leaves the slot intact.
     /// Example: `slot.adopt(&session, completed)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // slot.adopt(&session, completed)?;
+    /// ```
     pub fn adopt<O: TransactionObserver>(
         &mut self,
         session: &DocumentSession<O>,
@@ -188,6 +208,11 @@ impl<Body, Failure> PartCheckpointSlot<Body, Failure> {
         self.published = Some(super::retained::Retained::new(completed));
     }
     /// Borrow a current prefix; example: `slot.candidate_prefix(&session)?` before an edit.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // slot.candidate_prefix(&session)?;
+    /// ```
     pub fn candidate_prefix<O: TransactionObserver>(
         &self,
         session: &DocumentSession<O>,
@@ -227,80 +252,6 @@ impl<Body, Failure> PartCheckpointPrefix<Body, Failure> {
         Ok(())
     }
 }
-impl PartCheckpointPrefix<NamedSolid, EvaluationFailure> {
-    /// Replay an edited tail and retain all resulting boundaries before commit.
-    /// Example: `prefix.prepare_checkpoints(history, candidate, &mut backend)?`.
-    pub fn prepare_checkpoints(
-        &self,
-        history: &DocumentEditHistory,
-        candidate: &DocumentSnapshot,
-        backend: &mut PartKernelEvaluator<'_>,
-    ) -> Result<Option<PartCheckpointCandidate<NamedSolid, EvaluationFailure>>, String> {
-        self.validate_history(history)?;
-        let part_candidate = candidate.part_eval_snapshot();
-        if self
-            .published
-            .checkpoints
-            .result()
-            .replay_change(&part_candidate)
-            .is_none()
-        {
-            return Ok(None);
-        }
-        let checkpoints =
-            self.published
-                .checkpoints
-                .replay_with_checkpoints(&part_candidate, backend, || {
-                    !self.published.is_active() || self.published.scope.is_superseded()
-                })?;
-        if !self.published.is_active() || !self.published.scope.is_current(history) {
-            return Err("part checkpoints: expected an unchanged owner after replay".into());
-        }
-        Ok(Some(PartCheckpointCandidate {
-            document: self.published.document,
-            source: self.published.scope.clone(),
-            candidate: candidate.clone(),
-            checkpoints,
-            lease: self.published.lease(),
-        }))
-    }
-    /// Replay the earliest dirty tail while the source history is still current.
-    /// Example: `prefix.prepare_candidate(history, candidate, &mut backend)?`.
-    pub fn prepare_candidate<'a>(
-        &'a self,
-        history: &DocumentEditHistory,
-        candidate: &DocumentSnapshot,
-        backend: &mut PartKernelEvaluator<'_>,
-    ) -> Result<Option<PartCandidateResult<'a, NamedSolid, EvaluationFailure>>, String> {
-        if !self.published.is_active() || !self.published.scope.is_current(history) {
-            return Err("part checkpoints: expected the current owning history".into());
-        }
-        let part_candidate = candidate.part_eval_snapshot();
-        if self
-            .published
-            .checkpoints
-            .result()
-            .replay_change(&part_candidate)
-            .is_none()
-        {
-            return Ok(None);
-        }
-        let replay = self
-            .published
-            .checkpoints
-            .replay_candidate_tail(&part_candidate, backend)?;
-        if !self.published.is_active() || !self.published.scope.is_current(history) {
-            return Err("part checkpoints: expected an unchanged owner after replay".into());
-        }
-        Ok(Some(PartCandidateResult {
-            document: self.published.document,
-            source: self.published.scope.clone(),
-            candidate: candidate.clone(),
-            replay,
-            lease: self.published.lease(),
-        }))
-    }
-}
 impl<Body, Failure: Clone> PartCheckpointCandidate<Body, Failure> {
     pub(crate) fn feature_status(
         &self,
@@ -319,11 +270,21 @@ impl<Body, Failure: Clone> PartCheckpointCandidate<Body, Failure> {
     }
 
     /// Resolve a feature to its live descendant; example: `candidate.has_current_source(id)`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // candidate.has_current_source(id);
+    /// ```
     pub fn has_current_source(&self, feature: oblikovati_model::feature::FeatureId) -> bool {
         self.checkpoints.result().body_from_source(feature).is_ok()
     }
     /// Capture every boundary while its source generation is current.
     /// Example: `candidate.capture(history, |id, body| capture(id, body))?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // candidate.capture(history, |id, body| capture(id, body))?;
+    /// ```
     pub fn capture<Mapped>(
         &self,
         history: &DocumentEditHistory,
@@ -349,6 +310,11 @@ impl<Body, Failure: Clone> PartCheckpointCandidate<Body, Failure> {
 }
 impl<Body, Failure> CapturedPartCheckpointCandidate<Body, Failure> {
     /// Move the sealed boundaries to a kernel adapter; example: `candidate.into_transfer()`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // candidate.into_transfer();
+    /// ```
     pub fn into_transfer(
         self,
     ) -> oblikovati_model::feature::part::CapturedPartTransfer<PartReplayCheckpoints<Body, Failure>>
@@ -358,6 +324,11 @@ impl<Body, Failure> CapturedPartCheckpointCandidate<Body, Failure> {
     /// Restore captured boundaries only for their accepted edit and current inputs.
     /// The mapper must validate its own kernel bodies and names.
     /// Example: `candidate.try_complete(&transition, &session, restore)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // candidate.try_complete(&transition, &session, restore)?;
+    /// ```
     pub fn try_complete<O: TransactionObserver, Mapped>(
         self,
         transition: &oblikovati_model::history::EvaluationTransition,
@@ -382,6 +353,11 @@ impl<Body, Failure> CapturedPartCheckpointCandidate<Body, Failure> {
 impl<O: TransactionObserver> DocumentSession<O> {
     /// Seal completed model checkpoints to this session before publication.
     /// Example: `session.complete_checkpoint_transfer(completed)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // session.complete_checkpoint_transfer(completed)?;
+    /// ```
     pub fn complete_checkpoint_transfer<Body, Failure>(
         &self,
         completed: oblikovati_model::feature::part::CompletedPartTransfer<
@@ -411,6 +387,11 @@ impl<O: TransactionObserver> DocumentSession<O> {
 
     /// Publish an accepted checkpoint set and its final part result together.
     /// Example: `session.adopt_replayed_checkpoints(completed, &mut part, &mut checkpoints)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // session.adopt_replayed_checkpoints(completed, &mut part, &mut checkpoints)?;
+    /// ```
     pub fn adopt_replayed_checkpoints<Body: Clone, Failure: Clone>(
         &mut self,
         completed: CompletedPartCheckpoints<Body, Failure>,

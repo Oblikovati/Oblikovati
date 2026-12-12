@@ -15,6 +15,11 @@ pub struct NativeAddInDesktop<'a, D: ScriptDocumentOwner, W: DispatchWakeup> {
 }
 impl<'a, D: ScriptDocumentOwner, W: DispatchWakeup + 'static> NativeAddInDesktop<'a, D, W> {
     /// Install one process binding with injected wake; example: `NativeAddInDesktop::new(&mut owner, options, wake)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = new(/* ... */);
+    /// ```
     pub fn new(owner: &'a mut D, options: DesktopDispatchOptions, wake: W) -> Result<Self, String> {
         let runtime = NativeAddInRuntime::new(options.capacity, options.timeout, wake)
             .map_err(|cause| cause.to_string())?;
@@ -27,8 +32,14 @@ impl<'a, D: ScriptDocumentOwner, W: DispatchWakeup + 'static> NativeAddInDesktop
         })
     }
     /// Queue trusted startup libraries; example: `unsafe { desktop.begin_startup(paths) }?`.
+    ///
     /// # Safety
     /// Every library must satisfy the same trust, affinity, and retirement obligations as `start_load`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // unsafe { desktop.begin_startup(paths)?; }
+    /// ```
     pub unsafe fn begin_startup(&mut self, paths: Vec<PathBuf>) -> Result<(), String> {
         self.require_consumed_completion()?;
         if self.startup.is_some() {
@@ -40,20 +51,37 @@ impl<'a, D: ScriptDocumentOwner, W: DispatchWakeup + 'static> NativeAddInDesktop
         Ok(())
     }
     /// Consume one worker result before starting another control; example: `desktop.take_native_completion()` after poll.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.take_native_completion(/* ... */);
+    /// ```
     pub fn take_native_completion(&mut self) -> Option<Result<NativeCompletion, String>> {
         self.completion.take()
     }
     /// Start a library on the native worker; example: `unsafe { desktop.start_load(path) }?`.
+    ///
     /// # Safety
     /// Trust constructors, canonical ABI exports, reply allocators, and the assigned worker affinity.
     /// Retain and drain this desktop until successful shutdown; do not create a lifecycle alias.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // unsafe { desktop.start_load(path)?; }
+    /// ```
     pub unsafe fn start_load(&mut self, path: &Path) -> Result<(), String> {
         self.require_consumed_completion()?;
         unsafe { self.runtime.start_load(path) }.map_err(|cause| cause.to_string())
     }
     /// Start activation while native frames continue; example: `unsafe { desktop.start_activate(id) }?`.
+    ///
     /// # Safety
     /// The admitted library must obey the ABI and join all callback work before deactivation succeeds.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // unsafe { desktop.start_activate("addin.id")?; }
+    /// ```
     pub unsafe fn start_activate(&mut self, id: &str) -> Result<(), String> {
         self.require_consumed_completion()?;
         unsafe { self.runtime.start_activate(id) }.map_err(|cause| cause.to_string())

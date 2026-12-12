@@ -330,3 +330,42 @@ pub(super) fn active_spatial_sketch<
 ) -> Result<&SpatialSketch, Error> {
     Ok(active_spatial_sketch_with_doc(files, sketch_index)?.1)
 }
+
+pub(super) fn replace_spatial_recipe(
+    snapshot: &mut DocumentSnapshot,
+    recipe: &oblikovati_model::spatial_sketch::SpatialSketchRecipe,
+) -> Result<(), Error> {
+    let updated = SpatialSketch::from_recipe(recipe).map_err(Error)?;
+    snapshot
+        .sketches
+        .replace_spatial(updated)
+        .map_err(api_error)
+}
+
+pub(super) fn run_spatial_recipe_ok<
+    O: TransactionObserver,
+    W: WorkspaceObserver,
+    F: DocumentFiles,
+>(
+    files: &mut FileWorkspace<O, W, F>,
+    label: &str,
+    sketch_index: i64,
+    mutate: impl FnOnce(
+        &DocumentSnapshot,
+        &mut oblikovati_model::spatial_sketch::SpatialSketchRecipe,
+    ) -> Result<(), Error>,
+) -> Result<Vec<u8>, Error> {
+    let document = active_host(files)?;
+    let mut commands = files.commands(document).map_err(api_error)?;
+    commands
+        .run_projected(
+            label,
+            |snapshot, _ids| {
+                let mut recipe = spatial_at(snapshot, sketch_index)?.recipe();
+                mutate(snapshot, &mut recipe)?;
+                replace_spatial_recipe(snapshot, &recipe)
+            },
+            |_snapshot, ()| encode(&OKResult { ok: true }),
+        )
+        .map_err(api_error)
+}

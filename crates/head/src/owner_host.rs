@@ -34,6 +34,11 @@ impl<
 > DesktopOwner<O, W, F, G, R, S>
 {
     /// Borrow the canonical caller for UI commands on this owner; example: `Client::new(owner.document_host())`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.document_host(/* ... */);
+    /// ```
     pub fn document_host(&mut self) -> FileHost<'_, O, W, F> {
         self.synchronize_sketch_edit();
         let editing = self.sketch_inspection_edit();
@@ -78,5 +83,72 @@ impl<
             Some(library) => host.with_themes(library),
             None => host,
         }
+    }
+
+    /// Enable view capture with an injected output configuration.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let owner = owner.with_window_captures(captures);
+    /// ```
+    pub fn with_window_captures(mut self, captures: crate::DesktopWindowCaptures) -> Self {
+        self.window_captures = Some(captures);
+        self
+    }
+
+    /// Configure certified extrusion and scene replay.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let owner = owner.with_extrusion_resolution(resolution)?;
+    /// ```
+    pub fn with_extrusion_resolution(
+        self,
+        resolution: oblikovati_martensite::PrismResolution,
+    ) -> Result<Self, String> {
+        self.with_extrusion_policy(oblikovati_martensite::PrismResolutionPolicy::Fixed(
+            resolution,
+        ))
+    }
+
+    /// Clone only the queued worker transport.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let caller = owner.caller();
+    /// ```
+    pub fn caller(&self) -> QueuedCaller<S> {
+        self.caller.clone()
+    }
+
+    /// Inspect immutable document ownership.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let docs = owner.documents();
+    /// ```
+    pub fn documents(&self) -> &FileWorkspace<O, W, F> {
+        &self.files
+    }
+
+    /// Inspect documents that refused the latest native close.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let refused = owner.refused_close();
+    /// ```
+    pub fn refused_close(&self) -> &[u64] {
+        &self.refused_close
+    }
+
+    /// Return document ownership after queue retirement, including a failed window run.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let files = owner.into_documents();
+    /// ```
+    pub fn into_documents(mut self) -> FileWorkspace<O, W, F> {
+        self.dispatch.close();
+        self.files
     }
 }

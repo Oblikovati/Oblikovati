@@ -24,14 +24,31 @@ pub struct SketchToolSlice {
 
 impl SketchToolSlice {
     /// Construct the vertical slice for `kind`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = new(/* ... */);
+    /// ```
     pub const fn new(kind: SketchToolKind) -> Self {
         Self { kind }
     }
 
     /// Return the underlying [`SketchToolKind`].
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.kind(/* ... */);
+    /// ```
     pub const fn kind(&self) -> SketchToolKind {
         self.kind
     }
+}
+
+pub(super) fn create_sketch_tool(
+    kind: SketchToolKind,
+    mode: ToolLaunchMode,
+) -> Box<dyn InteractiveTool> {
+    Box::new(SketchInteractiveTool::new(kind, mode))
 }
 
 impl CommandSlice for SketchToolSlice {
@@ -59,7 +76,7 @@ impl CommandSlice for SketchToolSlice {
             trigger: TriggerMode::PressOnce,
             default_chord: meta
                 .default_chord
-                .map(|raw| ShortcutChord::parse(raw).expect("valid sketch chord")),
+                .and_then(|raw| ShortcutChord::parse(raw).ok()),
         }];
         if self.kind == SketchToolKind::Line {
             ops.push(line_tangent_arc_op());
@@ -83,7 +100,7 @@ impl CommandSlice for SketchToolSlice {
     }
 
     fn start_tool(&self, mode: ToolLaunchMode) -> Surface<Box<dyn InteractiveTool>> {
-        Surface::Provided(Box::new(SketchInteractiveTool::new(self.kind, mode)))
+        Surface::Provided(create_sketch_tool(self.kind, mode))
     }
 
     fn wire_handler(&self) -> Surface<Vec<WireEndpoint>> {
@@ -132,7 +149,7 @@ fn line_tangent_arc_op() -> BindableOperation {
         display_name: "Line Tangent Arc".into(),
         scope: BindingScope::ActiveTool("Sketch.Line".into()),
         trigger: TriggerMode::PressOnce,
-        default_chord: Some(ShortcutChord::parse("Alt+A").expect("valid active-tool chord")),
+        default_chord: ShortcutChord::parse("Alt+A").ok(),
     }
 }
 

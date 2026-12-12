@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::reference_bytes::hex_encode;
 use oblikovati_api::{Error, json::EmptyObject, wire::*};
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
@@ -217,13 +218,4 @@ fn body_face_keys_map<O: TransactionObserver, W: WorkspaceObserver, F: DocumentF
         map.insert(body_key, face_keys);
     }
     map
-}
-
-fn hex_encode(bytes: &[u8]) -> String {
-    use std::fmt::Write;
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        let _ = write!(&mut out, "{byte:02x}");
-    }
-    out
 }

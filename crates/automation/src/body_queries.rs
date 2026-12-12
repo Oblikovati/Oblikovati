@@ -62,39 +62,27 @@ where
     F: DocumentFiles,
     Fn: FnOnce(usize, usize, &NamedSolid, &DocumentEditHistory, DocumentGuid) -> Result<T, String>,
 {
-    let document = crate::part_owner::active_part(files)?;
-    let owner: &mut dyn PartUpdateAccess<O, W, F> = match part_update.as_deref_mut() {
-        Some(owner) => owner,
-        None => part_topology.as_deref_mut().ok_or_else(|| {
-            Error(format!(
-                "body query document {document}: expected an injected part replay or topology owner"
-            ))
-        })?,
-    };
-    owner.ensure_part(files, document).map_err(Error)?;
-    let workspace = files.workspace();
-    let session = workspace
-        .session(document)
-        .map_err(|cause| Error(cause.to_string()))?;
-    let session_addr = std::ptr::from_ref(session) as usize;
-    let guid = workspace
-        .identity(document)
-        .map_err(|cause| Error(cause.to_string()))?
-        .internal_name;
-    let evaluation = owner.current_part(files, document).map_err(Error)?;
-    let bodies: Vec<_> = evaluation.ordered_bodies().collect();
-    let index = usize::try_from(body_index)
-        .ok()
-        .filter(|i| *i < bodies.len());
-    let Some(index) = index else {
-        return Err(Error(format!(
-            "body index {body_index}: expected an index in 0..{}",
-            bodies.len()
-        )));
-    };
-    let _ = document;
-    f(session_addr, index, bodies[index], session.history(), guid).map_err(Error)
+    with_active_part_evaluation(
+        files,
+        part_update,
+        part_topology,
+        |addr, evaluation, history, guid| {
+            let bodies: Vec<_> = evaluation.ordered_bodies().collect();
+            let index = usize::try_from(body_index)
+                .ok()
+                .filter(|i| *i < bodies.len())
+                .ok_or_else(|| {
+                    Error(format!(
+                        "body index {body_index}: expected an index in 0..{}",
+                        bodies.len()
+                    ))
+                })?;
+            f(addr, index, bodies[index], history, guid).map_err(Error)
+        },
+    )
 }
+
+pub(crate) use geometry::with_active_part_evaluation;
 
 pub(crate) fn query<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &mut FileWorkspace<O, W, F>,
@@ -105,9 +93,15 @@ pub(crate) fn query<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     encoded: &[u8],
 ) -> Result<Vec<u8>, Error> {
     match method {
-        METHOD_BODY_RANGE_BOX => {
-            geometry::handle_range_box(files, part_update, part_topology, encoded)
+        METHOD_BODY_RANGE_BOX
+        | METHOD_BODY_EDGE_EVALUATE
+        | METHOD_BODY_EDGE_GEOMETRY
+        | METHOD_BODY_FACE_GEOMETRY => geometry::BodyQueryHost {
+            files,
+            part_update,
+            part_topology,
         }
+        .dispatch(method, encoded),
         METHOD_BODY_IS_POINT_INSIDE => {
             let args: IsPointInsideArgs = decode(method, encoded)?;
             let point = xyz_arg(args.point.as_deref(), "point")?;
@@ -122,7 +116,7 @@ pub(crate) fn query<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
                         let tol = if args.on_tolerance > 0.0 && args.on_tolerance.is_finite() {
                             args.on_tolerance
                         } else {
-                            1e-6
+                            1e-6 // tol:geom default on-surface containment tolerance in cm
                         };
                         let key = cache_key(session_addr, guid, history, index);
                         let cached = lock_cache().get_range_box(key, false, false);
@@ -326,15 +320,6 @@ pub(crate) fn query<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
                 |_, _, body, history, guid| face_eval::evaluate_face(body, history, guid, &args),
             )?;
             encode(&reply)
-        }
-        METHOD_BODY_EDGE_EVALUATE => {
-            geometry::handle_edge_evaluate(files, part_update, part_topology, encoded)
-        }
-        METHOD_BODY_EDGE_GEOMETRY => {
-            geometry::handle_edge_geometry(files, part_update, part_topology, encoded)
-        }
-        METHOD_BODY_FACE_GEOMETRY => {
-            geometry::handle_face_geometry(files, part_update, part_topology, encoded)
         }
         METHOD_BODY_CONVEXITY_EDGES => {
             let args: ConvexityEdgesArgs = decode(method, encoded)?;

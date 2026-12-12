@@ -10,6 +10,11 @@ use oblikovati_model::{
 impl<O: TransactionObserver> DocumentSession<O> {
     /// Convert owned editor picks in one metadata history step, retaining checked identities.
     /// Example: `session.toggle_editor_curve_format(sketch, SketchCurveFormat::Centerline)?;`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // session.toggle_editor_curve_format(sketch, SketchCurveFormat::Centerline)?;
+    /// ```
     pub fn toggle_editor_curve_format(
         &mut self,
         sketch: DocumentSketchId,
@@ -22,22 +27,22 @@ impl<O: TransactionObserver> DocumentSession<O> {
         if report.changed.is_empty() {
             return Ok(report);
         }
-        self.adopt_editor_curve_format(sketch, format, candidate, report)
+        self.adopt_editor_sketch_candidate(sketch, format.label(), candidate, report)
     }
-    fn adopt_editor_curve_format(
+    pub(crate) fn adopt_editor_sketch_candidate<R>(
         &mut self,
         sketch: DocumentSketchId,
-        format: SketchCurveFormat,
+        label: &str,
         candidate: DocumentSketches,
-        report: SketchCurveFormatChange,
-    ) -> Result<SketchCurveFormatChange, CommandError<SketchError>> {
+        output: R,
+    ) -> Result<R, CommandError<SketchError>> {
         let before = EditorSelectionBaseline::capture(self.snapshot(), self.generation());
         let picks = self.editor_selection.clone();
         let result = self.run_with_recompute(
-            format.label(),
+            label,
             |snapshot, _| {
                 snapshot.sketches = candidate;
-                Ok(report)
+                Ok(output)
             },
             SketchUpdateMode::Explicit,
         );

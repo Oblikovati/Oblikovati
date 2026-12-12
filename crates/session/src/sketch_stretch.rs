@@ -7,7 +7,7 @@ use oblikovati_model::{
     quantity::{Dimension, Quantity},
     sketch::{
         DistanceMeasure, PlanarConstraint, Sketch2D, SketchConstraintId, SketchEntityId,
-        SketchError, SketchPoint2D, SketchSelectionTransform,
+        SketchError, SketchSelectionTransform,
     },
 };
 use oblikovati_solve::nonlinear::{SolveOptions, SolveTermination};
@@ -25,6 +25,11 @@ pub struct SketchStretchOptions {
 impl<O: TransactionObserver> DocumentSession<O> {
     /// Preview a 2D Sketch Stretch with the same recompute as commit, without changing history.
     /// Example: `session.preview_sketch_stretch(sketch, &[line], [0.5, 0.0], &SketchStretchOptions::default())?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // session.preview_sketch_stretch(sketch, &[line], [0.5, 0.0], &SketchStretchOptions::default())?;
+    /// ```
     pub fn preview_sketch_stretch(
         &self,
         sketch: DocumentSketchId,
@@ -45,17 +50,17 @@ impl<O: TransactionObserver> DocumentSession<O> {
                     Some(reservations),
                 )
             },
-            |snapshot, _| {
-                Ok(SketchTransformPreview {
-                    geometry: snapshot.sketches.get(sketch)?.geometry().clone(),
-                    members: entities.to_vec(),
-                })
-            },
+            |snapshot, _| crate::sketch_scale::sketch_transform_preview(snapshot, sketch, entities),
         )
     }
 
     /// Commit a 2D Sketch Stretch in one atomic history step.
     /// Example: `session.stretch_sketch_entities(sketch, &[line], [0.5, 0.0], &SketchStretchOptions::default())?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // session.stretch_sketch_entities(sketch, &[line], [0.5, 0.0], &SketchStretchOptions::default())?;
+    /// ```
     pub fn stretch_sketch_entities(
         &mut self,
         sketch: DocumentSketchId,
@@ -79,6 +84,11 @@ impl<O: TransactionObserver> DocumentSession<O> {
 
     /// Commit a 2D Sketch Move with optional constraint removal and dimension relaxation in one atomic history step.
     /// Example: `session.move_sketch_entities_with_options(sketch, &[line], [0.5, 0.0], &SketchStretchOptions::default())?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // session.move_sketch_entities_with_options(sketch, &[line], [0.5, 0.0], &SketchStretchOptions::default())?;
+    /// ```
     pub fn move_sketch_entities_with_options(
         &mut self,
         sketch: DocumentSketchId,
@@ -157,7 +167,8 @@ fn solve_stretched_geometry(
     solve_options: SolveOptions,
 ) -> Result<Sketch2D, SketchError> {
     let projected = snapshot.resolve_sketch_projected_points(sketch)?;
-    let pinned = pinned_anchors(&projected, geometry, selected, transform)?;
+    let pinned =
+        crate::sketch_scale::pinned_anchors(&projected, geometry, selected, transform, "stretch")?;
     let solved =
         geometry.solve_with_grounded_points(&snapshot.parameters, &pinned, solve_options, || false);
     if let Ok(solved) = solved
@@ -168,29 +179,6 @@ fn solve_stretched_geometry(
     Err(SketchError::Definition(format!(
         "stretch transform {transform:?} selection {selected:?}: expected a converged stretch under the current constraints"
     )))
-}
-
-fn pinned_anchors(
-    projected: &[SketchPoint2D],
-    geometry: &Sketch2D,
-    selected: &[SketchEntityId],
-    transform: SketchSelectionTransform,
-) -> Result<Vec<SketchPoint2D>, SketchError> {
-    let mut anchors = projected.to_vec();
-    for id in selected {
-        let target = *geometry.point(*id)?;
-        if let Some(reference) = anchors.iter().find(|anchor| anchor.id == *id) {
-            if reference.position != target.position {
-                return Err(SketchError::Definition(format!(
-                    "stretch transform {transform:?} point {id:?}: expected projected position {:?}, received {:?}",
-                    reference.position, target.position
-                )));
-            }
-        } else {
-            anchors.push(target);
-        }
-    }
-    Ok(anchors)
 }
 
 fn relax_affected_dimensions(
@@ -241,13 +229,7 @@ fn relax_affected_dimensions(
             updates.push((param_id, expr));
         }
     }
-    for (id, expression) in updates {
-        snapshot
-            .parameters
-            .set_expression(id, &expression)
-            .map_err(|cause| SketchError::Definition(format!("relax parameter {id}: {cause}")))?;
-    }
-    Ok(())
+    crate::sketch_scale::apply_relaxed_parameters(snapshot, updates)
 }
 
 fn affected_length_measurement(
@@ -290,7 +272,8 @@ fn affected_length_measurement(
             let dx = b[0] - a[0];
             let dy = b[1] - a[1];
             let len = dx.hypot(dy);
-            if len <= 1e-12 {
+            const MIN_STRETCH_LEN: f64 = 1e-12; // tol:numeric minimum non-degenerate stretch segment length
+            if len <= MIN_STRETCH_LEN {
                 return None;
             }
             let dist = ((p[0] - a[0]) * dy - (p[1] - a[1]) * dx).abs() / len;

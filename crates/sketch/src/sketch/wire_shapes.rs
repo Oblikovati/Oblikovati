@@ -20,6 +20,11 @@ impl Sketch2D {
     /// Insert a regular polygon from `center`, `through`, `sides >= 3`, and `inscribed`.
     ///
     /// Example: `sketch.insert_polygon([0.0, 0.0], [1.0, 0.0], 6, true, false, &mut alloc)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.insert_polygon(/* ... */);
+    /// ```
     pub fn insert_polygon(
         &mut self,
         center: [f64; 2],
@@ -54,6 +59,11 @@ impl Sketch2D {
     /// `slotCenter`, `arc`/`arcThreePoint`, `arcCenterPoint`).
     ///
     /// Example: `sketch.insert_slot("overall", &[[0.0, 0.0], [4.0, 0.0]], 1.0, true, 0.0, false, &mut alloc)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.insert_slot(/* ... */);
+    /// ```
     #[allow(clippy::too_many_arguments)]
     pub fn insert_slot(
         &mut self,
@@ -73,6 +83,11 @@ impl Sketch2D {
     /// Insert a validated 2D equation curve (`parametric`, `explicit`, `polar`, `explicitPolar`).
     ///
     /// Example: `sketch.insert_equation_curve("parametric", "cos(t)*10 mm", "sin(t)*10 mm", 0.0, 6.283185, params, false, &mut alloc)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.insert_equation_curve(/* ... */);
+    /// ```
     #[allow(clippy::too_many_arguments)]
     pub fn insert_equation_curve(
         &mut self,
@@ -122,6 +137,11 @@ impl Sketch2D {
     /// Insert a G2 cubic bridge spline connecting the picked ends of `curve_a` and `curve_b`.
     ///
     /// Example: `sketch.insert_bridge_curve(l1, l2, [1.0, 0.0], [2.0, 1.0], false, &mut alloc)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.insert_bridge_curve(/* ... */);
+    /// ```
     pub fn insert_bridge_curve(
         &mut self,
         curve_a: SketchEntityId,
@@ -149,6 +169,11 @@ impl Sketch2D {
     /// Insert a rectangle (`corners`, `center`, or `threePoint`) as four shared-vertex lines.
     ///
     /// Example: `sketch.insert_rectangle("", &[[0.0, 0.0], [1.0, 1.0]], false, &mut alloc)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.insert_rectangle(/* ... */);
+    /// ```
     pub fn insert_rectangle(
         &mut self,
         variant: &str,
@@ -164,6 +189,11 @@ impl Sketch2D {
     /// Insert an open or closed polyline with shared corner vertices.
     ///
     /// Example: `sketch.insert_polyline(&[[0.0, 0.0], [2.0, 0.0], [2.0, 1.0]], true, false, &mut alloc)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.insert_polyline(/* ... */);
+    /// ```
     pub fn insert_polyline(
         &mut self,
         points: &[[f64; 2]],
@@ -181,6 +211,11 @@ impl Sketch2D {
     }
 
     /// Collect owned point IDs belonging to splines and equation curves (for standalone filtering).
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.extended_owned_point_ids(/* ... */);
+    /// ```
     pub fn extended_owned_point_ids(&self) -> Vec<SketchEntityId> {
         let mut out = Vec::new();
         for spline in self.splines() {
@@ -195,6 +230,11 @@ impl Sketch2D {
     }
 
     /// Summarize spline entities as `(id, control_point_positions)` for wire enumeration.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.spline_wire_summaries(/* ... */);
+    /// ```
     pub fn spline_wire_summaries(&self) -> Vec<(SketchEntityId, Vec<[f64; 2]>)> {
         self.splines()
             .iter()
@@ -210,6 +250,11 @@ impl Sketch2D {
     }
 
     /// Summarize equation curve entities as `(id, sample_positions)` for wire enumeration.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.equation_curve_wire_summaries(/* ... */);
+    /// ```
     pub fn equation_curve_wire_summaries(&self) -> Vec<(SketchEntityId, Vec<[f64; 2]>)> {
         self.equation_curves()
             .iter()

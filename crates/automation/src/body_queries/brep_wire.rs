@@ -13,19 +13,35 @@ use oblikovati_model::feature::non_parametric_base::{
     BsplineCurve2dModel, BsplineCurveModel, BsplinePoint2, BsplinePoint3, BsplineSurfaceModel,
 };
 
+fn points3_to_wire(poles: &[BsplinePoint3]) -> Option<Vec<Point>> {
+    Some(
+        poles
+            .iter()
+            .map(|p| Point {
+                x: p.x,
+                y: p.y,
+                z: p.z,
+            })
+            .collect(),
+    )
+}
+
+fn points3_from_wire(poles: Option<&[Point]>) -> Vec<BsplinePoint3> {
+    poles
+        .unwrap_or_default()
+        .iter()
+        .map(|p| BsplinePoint3 {
+            x: p.x,
+            y: p.y,
+            z: p.z,
+        })
+        .collect()
+}
+
 fn bspline_curve_to_wire(src: &BsplineCurveModel) -> BSplineCurveDef {
     BSplineCurveDef {
         degree: i64::from(src.degree),
-        poles: Some(
-            src.poles
-                .iter()
-                .map(|p| Point {
-                    x: p.x,
-                    y: p.y,
-                    z: p.z,
-                })
-                .collect(),
-        ),
+        poles: points3_to_wire(&src.poles),
         weights: src.weights.clone(),
         knots: Some(src.knots.clone()),
         periodic: src.periodic,
@@ -53,16 +69,7 @@ fn bspline_surface_to_wire(src: &BsplineSurfaceModel) -> BSplineSurfaceDef {
         degree_v: i64::from(src.degree_v),
         poles_u: i64::from(src.poles_u),
         poles_v: i64::from(src.poles_v),
-        poles: Some(
-            src.poles
-                .iter()
-                .map(|p| Point {
-                    x: p.x,
-                    y: p.y,
-                    z: p.z,
-                })
-                .collect(),
-        ),
+        poles: points3_to_wire(&src.poles),
         weights: src.weights.clone(),
         knots_u: Some(src.knots_u.clone()),
         knots_v: Some(src.knots_v.clone()),
@@ -197,17 +204,7 @@ pub(crate) fn brep_body_to_wire(src: &BrepBodyModel) -> BrepBodyDefinition {
 fn bspline_curve_from_wire(src: &BSplineCurveDef) -> BsplineCurveModel {
     BsplineCurveModel {
         degree: src.degree as i32,
-        poles: src
-            .poles
-            .as_deref()
-            .unwrap_or_default()
-            .iter()
-            .map(|p| BsplinePoint3 {
-                x: p.x,
-                y: p.y,
-                z: p.z,
-            })
-            .collect(),
+        poles: points3_from_wire(src.poles.as_deref()),
         weights: src.weights.clone(),
         knots: src.knots.clone().unwrap_or_default(),
         periodic: src.periodic,
@@ -236,17 +233,7 @@ fn bspline_surface_from_wire(src: &BSplineSurfaceDef) -> BsplineSurfaceModel {
         degree_v: src.degree_v as i32,
         poles_u: src.poles_u as i32,
         poles_v: src.poles_v as i32,
-        poles: src
-            .poles
-            .as_deref()
-            .unwrap_or_default()
-            .iter()
-            .map(|p| BsplinePoint3 {
-                x: p.x,
-                y: p.y,
-                z: p.z,
-            })
-            .collect(),
+        poles: points3_from_wire(src.poles.as_deref()),
         weights: src.weights.clone(),
         knots_u: src.knots_u.clone().unwrap_or_default(),
         knots_v: src.knots_v.clone().unwrap_or_default(),

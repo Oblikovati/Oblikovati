@@ -6,9 +6,38 @@ use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 use std::collections::BTreeSet;
 
-const EDGE_MIDPOINT_TOL_CM: f64 = 1e-2;
+const EDGE_MIDPOINT_TOL_CM: f64 = 1e-2; // tol:geom edge midpoint matching tolerance in cm
+const TANGENT_NORM_EPS: f64 = 1e-9; // tol:numeric minimum non-zero tangent vector norm
+const SEGMENT_LEN_EPS: f64 = 1e-12; // tol:numeric minimum non-degenerate polyline segment length
 const EDGE_DIR_DOT_MIN: f64 = 0.99;
 const EDGE_DISPLAY_DEFLECTION_CM: f64 = 0.02;
+
+type PartEvalRef<'a> = &'a oblikovati_model::feature::part::PartFeatureEvaluation<
+    oblikovati_martensite::NamedSolid,
+    oblikovati_martensite::EvaluationFailure,
+>;
+type PartSessionTuple<'a, O> = (
+    &'a oblikovati_session::DocumentSession<O>,
+    oblikovati_model::identity::DocumentGuid,
+    PartEvalRef<'a>,
+);
+
+fn load_part_session<'a, O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &'a FileWorkspace<O, W, F>,
+    owner: &'a dyn crate::PartUpdateAccess<O, W, F>,
+    document: u64,
+) -> Result<PartSessionTuple<'a, O>, Error> {
+    let workspace = files.workspace();
+    let session = workspace
+        .session(document)
+        .map_err(|cause| Error(cause.to_string()))?;
+    let guid = workspace
+        .identity(document)
+        .map_err(|cause| Error(cause.to_string()))?
+        .internal_name;
+    let current = owner.current_part(files, document).map_err(Error)?;
+    Ok((session, guid, current))
+}
 
 /// Resolve geometric edge selectors (`edgesGeom`) against the current replayed part bodies
 /// into persistent edge reference keys.
@@ -22,24 +51,16 @@ pub(crate) fn resolve_geom_edges<O: TransactionObserver, W: WorkspaceObserver, F
     if selectors.is_empty() {
         return Ok(Vec::new());
     }
-    let Some(owner) = replay.as_mut() else {
+    let Some(owner) = replay.as_deref_mut() else {
         return Err(Error(format!(
             "{feature_label} edgesGeom: expected an active part replay owner"
         )));
     };
     owner.ensure_part(files, document).map_err(Error)?;
-    let workspace = files.workspace();
-    let session = workspace
-        .session(document)
-        .map_err(|cause| Error(cause.to_string()))?;
-    let guid = workspace
-        .identity(document)
-        .map_err(|cause| Error(cause.to_string()))?
-        .internal_name;
+    let (session, guid, current) = load_part_session(files, owner, document)?;
     let units = session.snapshot().parameters.units();
     let unit_name = units.preferred_name(Dimension::Length);
     let history = session.history();
-    let current = owner.current_part(files, document).map_err(Error)?;
 
     let mut candidates: Vec<(Vec<u8>, [f64; 3], [f64; 3])> = Vec::new();
     for body in current.ordered_bodies() {
@@ -159,22 +180,14 @@ pub(crate) fn resolve_face_boundary_edges<
     if face_refs.is_empty() && faces_geom.is_empty() {
         return Ok(Vec::new());
     }
-    let Some(owner) = replay.as_mut() else {
+    let Some(owner) = replay.as_deref_mut() else {
         return Err(Error(format!(
             "{feature_label} face selection: expected an active part replay owner"
         )));
     };
     owner.ensure_part(files, document).map_err(Error)?;
-    let workspace = files.workspace();
-    let session = workspace
-        .session(document)
-        .map_err(|cause| Error(cause.to_string()))?;
-    let guid = workspace
-        .identity(document)
-        .map_err(|cause| Error(cause.to_string()))?
-        .internal_name;
+    let (session, guid, current) = load_part_session(files, owner, document)?;
     let history = session.history();
-    let current = owner.current_part(files, document).map_err(Error)?;
 
     let mut resolved = Vec::new();
     let mut emitted = BTreeSet::new();
@@ -211,9 +224,8 @@ pub(crate) fn resolve_face_boundary_edges<
 
     for (index, selector) in faces_geom.iter().enumerate() {
         let label = format!("{feature_label} facesGeom[{index}]");
-        let (body_key, face_key) = crate::draft::geom::resolve_geom_face(
-            &**owner, files, document, guid, selector, &label,
-        )?;
+        let (body_key, face_key) =
+            crate::draft::geom::resolve_geom_face(owner, files, document, guid, selector, &label)?;
         let mut matched_body = None;
         for body in current.ordered_bodies() {
             if body.body_reference_key(history, guid).map_err(Error)? == body_key.as_slice() {
@@ -289,20 +301,12 @@ pub(crate) fn expand_tangent_edges<
     body_key: &[u8],
     edges: Vec<Vec<u8>>,
 ) -> Result<Vec<Vec<u8>>, Error> {
-    let Some(owner) = replay.as_mut() else {
+    let Some(owner) = replay.as_deref_mut() else {
         return Ok(edges);
     };
     owner.ensure_part(files, document).map_err(Error)?;
-    let workspace = files.workspace();
-    let session = workspace
-        .session(document)
-        .map_err(|cause| Error(cause.to_string()))?;
-    let guid = workspace
-        .identity(document)
-        .map_err(|cause| Error(cause.to_string()))?
-        .internal_name;
+    let (session, guid, current) = load_part_session(files, owner, document)?;
     let history = session.history();
-    let current = owner.current_part(files, document).map_err(Error)?;
     let target = current.ordered_bodies().find(|solid| {
         solid
             .body_reference_key(history, guid)
@@ -372,7 +376,7 @@ fn parse_unit_direction(raw: Option<&[f64]>, label: &str) -> Result<[f64; 3], Er
         )));
     }
     let norm = dot3(vec, vec).sqrt();
-    if !norm.is_finite() || norm <= 1e-9 {
+    if !norm.is_finite() || norm <= TANGENT_NORM_EPS {
         return Err(Error(format!(
             "{label} direction {slice:?}: expected a non-zero tangent vector"
         )));
@@ -385,14 +389,14 @@ fn polyline_midpoint_and_tangent(segments: &[[[f64; 3]; 2]]) -> Option<([f64; 3]
     for [a, b] in segments {
         total += dist3(*a, *b);
     }
-    if !total.is_finite() || total <= 1e-12 {
+    if !total.is_finite() || total <= SEGMENT_LEN_EPS {
         return None;
     }
     let half = total * 0.5;
     let mut walked = 0.0;
     for [a, b] in segments {
         let seg_len = dist3(*a, *b);
-        if seg_len <= 1e-12 {
+        if seg_len <= SEGMENT_LEN_EPS {
             continue;
         }
         if walked + seg_len >= half {
@@ -413,7 +417,7 @@ fn polyline_midpoint_and_tangent(segments: &[[[f64; 3]; 2]]) -> Option<([f64; 3]
     }
     let [a, b] = segments.last()?;
     let seg_len = dist3(*a, *b);
-    if seg_len <= 1e-12 {
+    if seg_len <= SEGMENT_LEN_EPS {
         return None;
     }
     Some((

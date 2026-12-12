@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Headless `PartTopologyAccess` implementation for `PartReplayService` (#4253, #4261).
 use super::*;
+use crate::reference_bytes::hex_encode;
 use crate::{PartTopologyAccess, TopologyEntityKind};
 use oblikovati_api::wire::{
     BodyInfo, BodyTopology, FeatureHealth, MassPropertiesResult, ModelHealthResult,
@@ -44,15 +45,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> PartTopolog
         document: u64,
     ) -> Result<Vec<BodyInfo>, String> {
         self.ensure_current(files, document)?;
-        let workspace = files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let evaluation = self.current_part(files, document)?;
+        let (session, guid, evaluation) = self.read_current_session(files, document)?;
         let mut solid_idx = 0usize;
         let mut surface_idx = 0usize;
         let mut wire_idx = 0usize;
@@ -92,16 +85,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> PartTopolog
         files: &mut FileWorkspace<O, W, F>,
         document: u64,
     ) -> Result<ReferenceKeysResult, String> {
-        self.ensure_current(files, document)?;
-        let workspace = files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let evaluation = self.current_part(files, document)?;
+        let (session, guid, evaluation) = self.load_current_session(files, document)?;
         let bodies = evaluation
             .ordered_bodies()
             .map(|body| body_topology(session, guid, body))
@@ -118,16 +102,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> PartTopolog
         index: Option<i64>,
         density: f64,
     ) -> Result<MassPropertiesResult, String> {
-        self.ensure_current(files, document)?;
-        let workspace = files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let evaluation = self.current_part(files, document)?;
+        let (session, guid, evaluation) = self.load_current_session(files, document)?;
         let bodies: Vec<_> = evaluation
             .ordered_bodies()
             .filter(|body| !body.is_surface())
@@ -219,16 +194,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> PartTopolog
         kind: TopologyEntityKind,
     ) -> Result<(), String> {
         let envelope = ReferenceEnvelope::decode(key).map_err(|cause| cause.to_string())?;
-        self.ensure_current(files, document)?;
-        let workspace = files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let evaluation = self.current_part(files, document)?;
+        let (session, guid, evaluation) = self.load_current_session(files, document)?;
         let feature = FeatureId(envelope.context);
         evaluation.inspect_body_reference(feature, key, |body| match kind {
             TopologyEntityKind::Body => body
@@ -239,7 +205,42 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> PartTopolog
     }
 }
 
+type CurrentPartSession<'a, O> = (
+    &'a DocumentSession<O>,
+    DocumentGuid,
+    &'a oblikovati_model::feature::part::PartFeatureEvaluation<
+        NamedSolid,
+        oblikovati_martensite::EvaluationFailure,
+    >,
+);
+
 impl PartReplayService {
+    fn read_current_session<'a, O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+        &'a self,
+        files: &'a FileWorkspace<O, W, F>,
+        document: u64,
+    ) -> Result<CurrentPartSession<'a, O>, String> {
+        let workspace = files.workspace();
+        let session = workspace
+            .session(document)
+            .map_err(|cause| cause.to_string())?;
+        let guid = workspace
+            .identity(document)
+            .map_err(|cause| cause.to_string())?
+            .internal_name;
+        let evaluation = self.current_part(files, document)?;
+        Ok((session, guid, evaluation))
+    }
+
+    fn load_current_session<'a, O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+        &'a mut self,
+        files: &'a mut FileWorkspace<O, W, F>,
+        document: u64,
+    ) -> Result<CurrentPartSession<'a, O>, String> {
+        self.ensure_current(files, document)?;
+        self.read_current_session(files, document)
+    }
+
     fn measure_body<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
         &mut self,
         files: &mut FileWorkspace<O, W, F>,
@@ -251,16 +252,7 @@ impl PartReplayService {
             DocumentGuid,
         ) -> Result<f64, String>,
     ) -> Result<f64, String> {
-        self.ensure_current(files, document)?;
-        let workspace = files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let evaluation = self.current_part(files, document)?;
+        let (session, guid, evaluation) = self.load_current_session(files, document)?;
         let bodies: Vec<_> = evaluation.ordered_bodies().collect();
         let body = selected_body(&bodies, index)?;
         measure(body, session.history(), guid)
@@ -455,8 +447,4 @@ fn api_count(label: &str, count: usize) -> Result<i64, String> {
     i64::try_from(count).map_err(|_| {
         format!("body {label} {count}: expected a nonnegative signed 64-bit API count")
     })
-}
-
-fn hex_encode(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }

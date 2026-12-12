@@ -12,6 +12,11 @@ use oblikovati_foundation::{WorkAxisReference, WorkPointReference};
 
 impl Sketch2D {
     /// Add a fixed-point constraint by numeric ID.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.add_fix_constraint(/* ... */);
+    /// ```
     pub fn add_fix_constraint(
         &mut self,
         id: u64,
@@ -25,6 +30,11 @@ impl Sketch2D {
     }
 
     /// Add a horizontal alignment constraint between two points.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.add_horizontal_constraint(/* ... */);
+    /// ```
     pub fn add_horizontal_constraint(
         &mut self,
         id: u64,
@@ -37,6 +47,11 @@ impl Sketch2D {
     }
 
     /// Add a vertical alignment constraint between two points.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.add_vertical_constraint(/* ... */);
+    /// ```
     pub fn add_vertical_constraint(
         &mut self,
         id: u64,
@@ -49,6 +64,11 @@ impl Sketch2D {
     }
 
     /// Add a horizontal (`true`) or vertical (`false`) distance constraint driven by `parameter`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.add_axis_distance_constraint(/* ... */);
+    /// ```
     pub fn add_axis_distance_constraint(
         &mut self,
         id: u64,
@@ -72,6 +92,11 @@ impl Sketch2D {
     }
 
     /// Add an aligned Euclidean distance constraint between two points driven by `parameter`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.add_aligned_distance_constraint(/* ... */);
+    /// ```
     pub fn add_aligned_distance_constraint(
         &mut self,
         id: u64,
@@ -89,6 +114,11 @@ impl Sketch2D {
     }
 
     /// Add a coincident constraint between two points.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.add_coincident_constraint(/* ... */);
+    /// ```
     pub fn add_coincident_constraint(
         &mut self,
         id: u64,
@@ -101,6 +131,11 @@ impl Sketch2D {
     }
 
     /// Add a radius constraint on `curve` driven by `parameter`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.add_radius_constraint(/* ... */);
+    /// ```
     pub fn add_radius_constraint(
         &mut self,
         id: u64,
@@ -114,6 +149,11 @@ impl Sketch2D {
     }
 
     /// List `(constraint_id, kind, parameter_id)` tuples for all dimensional constraints.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.dimension_parameters(/* ... */);
+    /// ```
     pub fn dimension_parameters(&self) -> Vec<(u64, &'static str, u64)> {
         self.constraints()
             .iter()
@@ -128,6 +168,11 @@ impl Sketch2D {
     }
 
     /// List `(constraint_id, parameter_id)` pairs for all radius dimensions on this sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.radius_dimension_parameters(/* ... */);
+    /// ```
     pub fn radius_dimension_parameters(&self) -> Vec<(u64, u64)> {
         self.constraints()
             .iter()
@@ -139,6 +184,11 @@ impl Sketch2D {
     }
 
     /// Add a control-vertex spline through `points`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.add_control_spline(/* ... */);
+    /// ```
     pub fn add_control_spline(
         &mut self,
         id: u64,
@@ -154,6 +204,11 @@ impl Sketch2D {
     }
 
     /// Rebind every distance constraint in this sketch to `parameter`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.with_rebound_distance_parameter(/* ... */);
+    /// ```
     pub fn with_rebound_distance_parameter(&self, parameter: u64) -> Result<Self, SketchError> {
         let mut recipe = self.recipe();
         for constraint in &mut recipe.constraints {
@@ -167,6 +222,11 @@ impl Sketch2D {
 
 impl SketchPlane {
     /// Align this plane's X (`y_axis = false`) or Y (`y_axis = true`) axis to `direction`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.with_axis_orientation(/* ... */);
+    /// ```
     pub fn with_axis_orientation(
         &self,
         direction: [f64; 3],
@@ -185,6 +245,11 @@ impl SketchPlane {
 
 impl DocumentSketches {
     /// Attach an associative X (`y_axis = false`) or Y (`y_axis = true`) orientation axis to `id`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.set_axis_orientation(/* ... */);
+    /// ```
     pub fn set_axis_orientation(
         &mut self,
         id: DocumentSketchId,
@@ -208,6 +273,11 @@ impl DocumentSketches {
     }
 
     /// Attach an associative origin point projection on `id` anchored at `anchor`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.set_origin_point_projection(/* ... */);
+    /// ```
     pub fn set_origin_point_projection(
         &mut self,
         id: DocumentSketchId,

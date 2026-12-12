@@ -13,6 +13,7 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_APPLICATION_API_VERSION,
     METHOD_DOCUMENTS_CREATE,
     METHOD_DOCUMENTS_OPEN,
+    METHOD_DOCUMENTS_LOAD_FULL,
     METHOD_DOCUMENTS_SAVE,
     METHOD_DOCUMENTS_SAVE_AS,
     METHOD_DOCUMENTS_CLOSE,
@@ -69,6 +70,7 @@ fn try_document<F: DocumentFiles>(
 ) -> Option<Result<Vec<u8>, Error>> {
     Some(match method {
         METHOD_DOCUMENTS_OPEN => doc_open(ws, guids, version, request),
+        METHOD_DOCUMENTS_LOAD_FULL => doc_load_full(ws, guids, version, request),
         METHOD_DOCUMENTS_SAVE => doc_save(ws, guids, version, request),
         METHOD_DOCUMENTS_SAVE_AS => doc_save_as(ws, guids, version, request),
         _ => return try_document_state(&mut ws.state, guids, version, method, request),
@@ -121,7 +123,25 @@ fn doc_open<F: DocumentFiles>(
 ) -> Result<Vec<u8>, Error> {
     let args: OpenDocumentArgs = decode_wire_arguments(METHOD_DOCUMENTS_OPEN, request)?;
     let id = ws
-        .open_document(Path::new(&args.full_document_name), version, guids)
+        .open_document_with_options(
+            Path::new(&args.full_document_name),
+            args.express,
+            version,
+            guids,
+        )
+        .map_err(|e| Error(e.to_string()))?;
+    encode_wire_reply(&document_info(&ws.state, id)?)
+}
+
+fn doc_load_full<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
+    guids: &mut dyn GuidSource,
+    version: &str,
+    request: &[u8],
+) -> Result<Vec<u8>, Error> {
+    let args: LoadFullDocumentArgs = decode_wire_arguments(METHOD_DOCUMENTS_LOAD_FULL, request)?;
+    let id = resolve_doc_id(&ws.state, args.id)?;
+    ws.load_full_document(id, version, guids)
         .map_err(|e| Error(e.to_string()))?;
     encode_wire_reply(&document_info(&ws.state, id)?)
 }
@@ -311,6 +331,7 @@ fn document_info(ws: &WorkspaceState, id: DocumentId) -> Result<DocumentInfo, Er
         dirty: doc.is_dirty(),
         visible: true,
         active: ws.active_document_id() == Some(id),
+        express: ws.is_express_document(id),
         ..DocumentInfo::default()
     })
 }

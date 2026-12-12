@@ -114,7 +114,9 @@ fn tangent_descent_directions(
     let grad = objective_gradient(&solution.values, preferences);
     let proj_grad = qr.project_orthogonal(&grad)?;
     let proj_inf = proj_grad.iter().fold(0.0_f64, |m, v| m.max(v.abs()));
-    let stop_tol = (options.solve.relative_tolerance * 1e-2).min(options.kkt_tolerance);
+    const KKT_STOP_TOL_RATIO: f64 = 1e-2; // tol:numerical stationarity stopping ratio relative to constraint solve tolerance
+    let stop_tol =
+        (options.solve.relative_tolerance * KKT_STOP_TOL_RATIO).min(options.kkt_tolerance);
     if proj_inf <= stop_tol {
         return Ok(None);
     }
@@ -163,7 +165,12 @@ fn try_reduced_newton_direction(
         options.finite_diff_step,
     )?;
     let (min_eig, _) = min_eigenpair_jacobi(&hz)?;
-    let shift = if min_eig > 1e-3 { 0.0 } else { -min_eig + 1.0 };
+    const REDUCED_HESSIAN_POS_DEF_FLOOR: f64 = 1e-3; // tol:numerical minimum positive reduced Hessian eigenvalue before Levenberg shift
+    let shift = if min_eig > REDUCED_HESSIAN_POS_DEF_FLOOR {
+        0.0
+    } else {
+        -min_eig + 1.0
+    };
     let mut shifted = hz;
     for (i, row) in shifted.iter_mut().enumerate() {
         row[i] += shift;
@@ -203,9 +210,11 @@ fn line_search_tangent(
     cancelled: &mut impl FnMut() -> bool,
 ) -> Result<Option<NonlinearResult>, SolveError> {
     // Tighten manifold projection so residual drift cannot mask O(kkt^2) objective decreases near optima (#4171).
+    const TIGHT_PROJECTION_RATIO: f64 = 1e-3; // tol:numerical tighter manifold projection multiplier
+    const TIGHT_PROJECTION_FLOOR: f64 = 1e-14; // tol:numerical binary64 precision floor for projection
     let tight_opts = SolveOptions {
-        relative_tolerance: (solve_opts.relative_tolerance * 1e-3)
-            .clamp(1e-14, solve_opts.relative_tolerance),
+        relative_tolerance: (solve_opts.relative_tolerance * TIGHT_PROJECTION_RATIO)
+            .clamp(TIGHT_PROJECTION_FLOOR, solve_opts.relative_tolerance),
         ..solve_opts
     };
     let mut alpha = 1.0_f64;

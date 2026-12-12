@@ -55,22 +55,30 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         false,
     )))
 }
-fn crosses_view<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+fn resolve_history_document<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &FileWorkspace<O, W, F>,
-    request: &TransactionJumpToArgs,
-) -> Result<bool, Error> {
-    let document = if request.document == 0 {
+    requested: u64,
+) -> Result<(u64, &oblikovati_session::DocumentSession<O>), Error> {
+    let document = if requested == 0 {
         files
             .workspace()
             .active_document()
             .ok_or_else(|| Error("history document 0: expected an active document".into()))?
     } else {
-        request.document
+        requested
     };
     let session = files
         .workspace()
         .session(document)
         .map_err(|cause| Error(cause.to_string()))?;
+    Ok((document, session))
+}
+
+fn crosses_view<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &FileWorkspace<O, W, F>,
+    request: &TransactionJumpToArgs,
+) -> Result<bool, Error> {
+    let (_, session) = resolve_history_document(files, request.document)?;
     let Ok(destination) = usize::try_from(request.position) else {
         return Ok(false);
     };
@@ -103,18 +111,7 @@ fn jump<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     request: TransactionJumpToArgs,
     pending_sync: &mut bool,
 ) -> Result<(Vec<u8>, bool), Error> {
-    let document = if request.document == 0 {
-        files
-            .workspace()
-            .active_document()
-            .ok_or_else(|| Error("history document 0: expected an active document".into()))?
-    } else {
-        request.document
-    };
-    let session = files
-        .workspace()
-        .session(document)
-        .map_err(|cause| Error(cause.to_string()))?;
+    let (document, session) = resolve_history_document(files, request.document)?;
     let mut cursor = session.undo_labels().len();
     let total = cursor + session.redo_labels().len();
     let destination = usize::try_from(request.position)

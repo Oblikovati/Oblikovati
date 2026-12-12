@@ -17,6 +17,11 @@ pub enum WorkspaceSaveError<F> {
 impl<O: TransactionObserver, W: WorkspaceObserver> WorkspaceSession<O, W> {
     /// Persist one committed recipe, adopting identity and clean baseline only on success.
     /// Example: `workspace.save(id, "alpha", source, target)?;`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // workspace.save(id, "alpha", source, target)?;
+    /// ```
     pub fn save<T: DocumentSnapshotTarget>(
         &mut self,
         id: u64,
@@ -31,26 +36,20 @@ impl<O: TransactionObserver, W: WorkspaceObserver> WorkspaceSession<O, W> {
                 document: id,
                 reason,
             })?;
-        let digest = target
-            .prepare(
-                &snapshot,
-                self.entries[&id].session.history.derived_high_water(),
-                self.entries[&id].session.high_water(),
-                self.entries[&id].session.history.sketch_reservations(),
-                self.entries[&id].session.history.feature_high_water(),
-                self.entries[&id].session.history.occurrence_high_water(),
-            )
-            .map_err(WorkspaceSaveError::Preparation)?;
+        let digest = self.prepare_snapshot_target(id, &snapshot, target)?;
         self.identities
             .save(id, digest, version, source, target)
             .map_err(WorkspaceSaveError::Save)?;
-        let entry = self.entries.get_mut(&id).expect("validated document");
+        let entry = self
+            .entries
+            .get_mut(&id)
+            .ok_or(WorkspaceSaveError::Workspace(WorkspaceError::Missing(id)))?;
         // Save preparation requires a closed history; the synchronous save cannot open it.
         entry
             .session
             .history
             .mark_saved()
-            .expect("validated closed history");
+            .map_err(|_| WorkspaceSaveError::OpenTransaction(id))?;
         entry.baseline = snapshot;
         entry.baseline_parameter_high_water = entry.session.high_water();
         entry.baseline_feature_high_water = entry.session.history.feature_high_water();
@@ -59,6 +58,29 @@ impl<O: TransactionObserver, W: WorkspaceObserver> WorkspaceSession<O, W> {
         entry.identity_dirty = false;
         self.observer.saved(id);
         Ok(())
+    }
+
+    pub(super) fn prepare_snapshot_target<T: DocumentSnapshotTarget>(
+        &self,
+        id: u64,
+        snapshot: &DocumentSnapshot,
+        target: &mut T,
+    ) -> Result<Option<oblikovati_model::identity::RecipeDigest>, WorkspaceSaveError<T::Failure>>
+    {
+        let entry = self
+            .entries
+            .get(&id)
+            .ok_or(WorkspaceSaveError::Workspace(WorkspaceError::Missing(id)))?;
+        target
+            .prepare(
+                snapshot,
+                entry.session.history.derived_high_water(),
+                entry.session.high_water(),
+                entry.session.history.sketch_reservations(),
+                entry.session.history.feature_high_water(),
+                entry.session.history.occurrence_high_water(),
+            )
+            .map_err(WorkspaceSaveError::Preparation)
     }
 
     pub(super) fn save_snapshot<F>(

@@ -12,8 +12,10 @@ use oblikovati_model::{
 use std::collections::BTreeMap;
 
 const SILHOUETTE_FACET_TOL: f64 = 0.02;
-const MIN_SEG_LEN_2D: f64 = 1e-5;
-const NORMAL_EPS: f64 = 1e-7;
+const MIN_SEG_LEN_2D: f64 = 1e-5; // tol:geom minimum projected 2D silhouette segment length in cm
+const NORMAL_EPS: f64 = 1e-7; // tol:numeric horizon normal-dot straddle band
+const WELD_VERTEX_TOL_CM: f64 = 1e-6; // tol:mesh vertex weld tolerance for silhouette horizon detection
+const COLLINEAR_CROSS_EPS: f64 = 1e-4; // tol:geom collinearity sine threshold for 2D silhouette merge
 
 type Segment2D = ([f64; 2], [f64; 2]);
 
@@ -104,14 +106,27 @@ pub(crate) fn project_silhouette_with_owner<
         .map_err(api_error)
 }
 
-fn collect_silhouette_segments<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
-    files: &FileWorkspace<O, W, F>,
-    owner: &dyn crate::PartUpdateAccess<O, W, F>,
+type SketchPlanePartContext<'a, O> = (
+    &'a oblikovati_session::DocumentSession<O>,
+    oblikovati_model::identity::DocumentGuid,
+    &'a oblikovati_model::feature::part::PartFeatureEvaluation<
+        oblikovati_martensite::NamedSolid,
+        oblikovati_martensite::EvaluationFailure,
+    >,
+    SketchPlane,
+);
+
+pub(super) fn resolve_sketch_plane_and_part<'a, O, W, F>(
+    files: &'a FileWorkspace<O, W, F>,
+    owner: &'a dyn crate::PartUpdateAccess<O, W, F>,
     document: u64,
     sketch: DocumentSketchId,
-    face_ref: &str,
-    include_boundary: bool,
-) -> Result<(SketchPlane, Vec<Segment2D>), Error> {
+) -> Result<SketchPlanePartContext<'a, O>, Error>
+where
+    O: TransactionObserver,
+    W: WorkspaceObserver,
+    F: DocumentFiles,
+{
     let workspace = files.workspace();
     let session = workspace.session(document).map_err(api_error)?;
     let guid = workspace
@@ -125,6 +140,19 @@ fn collect_silhouette_segments<O: TransactionObserver, W: WorkspaceObserver, F: 
         .resolve_sketch_plane_with_datums(sketch, &datums)
         .or_else(|_| session.snapshot().resolve_sketch_plane(sketch))
         .map_err(api_error)?;
+    Ok((session, guid, evaluation, plane))
+}
+
+fn collect_silhouette_segments<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &FileWorkspace<O, W, F>,
+    owner: &dyn crate::PartUpdateAccess<O, W, F>,
+    document: u64,
+    sketch: DocumentSketchId,
+    face_ref: &str,
+    include_boundary: bool,
+) -> Result<(SketchPlane, Vec<Segment2D>), Error> {
+    let (session, guid, evaluation, plane) =
+        resolve_sketch_plane_and_part(files, owner, document, sketch)?;
     let view_dir = plane.normal();
 
     let trimmed_ref = face_ref.trim();
@@ -248,7 +276,7 @@ fn extract_silhouette_from_facets(
     let Ok(raw_mesh) = TriangleMesh::new(vertices, triangles) else {
         return;
     };
-    let Ok(mesh) = weld_duplicate_vertices(&raw_mesh, 1e-6) else {
+    let Ok(mesh) = weld_duplicate_vertices(&raw_mesh, WELD_VERTEX_TOL_CM) else {
         return;
     };
     let tri_normals = mesh.face_normals();
@@ -296,8 +324,8 @@ fn dedup_segments_2d(segs: &mut Vec<([f64; 2], [f64; 2])>) {
     let mut unique: Vec<([f64; 2], [f64; 2])> = Vec::with_capacity(segs.len());
     for &(a, b) in segs.iter() {
         let dup = unique.iter().any(|&(ua, ub)| {
-            (dist2(a, ua) < 1e-5 && dist2(b, ub) < 1e-5)
-                || (dist2(a, ub) < 1e-5 && dist2(b, ua) < 1e-5)
+            (dist2(a, ua) < MIN_SEG_LEN_2D && dist2(b, ub) < MIN_SEG_LEN_2D)
+                || (dist2(a, ub) < MIN_SEG_LEN_2D && dist2(b, ua) < MIN_SEG_LEN_2D)
         });
         if !dup {
             unique.push((a, b));
@@ -331,13 +359,13 @@ fn try_merge_collinear(
 ) -> Option<([f64; 2], [f64; 2])> {
     let (a, b) = s1;
     let (c, d) = s2;
-    let (p0, shared, p1) = if dist2(b, c) < 1e-5 {
+    let (p0, shared, p1) = if dist2(b, c) < MIN_SEG_LEN_2D {
         (a, b, d)
-    } else if dist2(b, d) < 1e-5 {
+    } else if dist2(b, d) < MIN_SEG_LEN_2D {
         (a, b, c)
-    } else if dist2(a, c) < 1e-5 {
+    } else if dist2(a, c) < MIN_SEG_LEN_2D {
         (b, a, d)
-    } else if dist2(a, d) < 1e-5 {
+    } else if dist2(a, d) < MIN_SEG_LEN_2D {
         (b, a, c)
     } else {
         return None;
@@ -351,7 +379,7 @@ fn try_merge_collinear(
     }
     let cross = (u[0] * v[1] - u[1] * v[0]).abs() / (lu * lv);
     let dot = (u[0] * v[0] + u[1] * v[1]) / (lu * lv);
-    if cross < 1e-4 && dot > 0.999 {
+    if cross < COLLINEAR_CROSS_EPS && dot > 0.999 {
         Some((p0, p1))
     } else {
         None

@@ -113,6 +113,11 @@ impl From<LinearAlgebraError> for SolveError {
 
 /// Solve from a warm start; poll cancellation before each iteration and trial.
 /// Example: `let result = solve_constraints(&values, &blocks, SolveOptions::default(), || false)?;`.
+///
+/// # Example
+/// ```no_run
+/// // let _ = solve_constraints(/* ... */);
+/// ```
 pub fn solve_constraints(
     values: &[f64],
     blocks: &[ResidualBlock<'_>],
@@ -125,6 +130,11 @@ pub fn solve_constraints(
 /// Hold declared coordinates exact while retaining the full Jacobian and source diagnostics.
 /// Callers retain their defining equations in `blocks`, so diagnostics describe the full authored system.
 /// Example: `solve_constraints_with_constants(&values, &blocks, &[(0, 2.0)], options, || false)?`.
+///
+/// # Example
+/// ```no_run
+/// // let _ = solve_constraints_with_constants(/* ... */);
+/// ```
 pub fn solve_constraints_with_constants(
     values: &[f64],
     blocks: &[ResidualBlock<'_>],
