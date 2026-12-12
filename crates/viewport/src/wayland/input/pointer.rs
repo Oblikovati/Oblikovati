@@ -41,10 +41,7 @@ impl WindowState {
     ) {
         let position = self.scale.surface_point(event.position);
         match event.kind {
-            PointerEventKind::Enter { .. } => {
-                self.input.cursor = None;
-                self.point_at(connection, position);
-            }
+            PointerEventKind::Enter { .. } => self.handle_enter(connection, position),
             PointerEventKind::Motion { .. } => self.point_at(connection, position),
             PointerEventKind::Leave { .. } => self.input.scroll_remainder = 0.,
             PointerEventKind::Press { serial, button, .. } => {
@@ -53,12 +50,19 @@ impl WindowState {
             PointerEventKind::Release { serial, button, .. } => {
                 self.pointer_button(seat, serial, button, false, position);
             }
-            PointerEventKind::Axis { vertical, .. } => {
-                let notches = scroll_steps(vertical, &mut self.input.scroll_remainder);
-                if notches != 0 {
-                    self.send_input(ViewportInput::Wheel { notches, position });
-                }
-            }
+            PointerEventKind::Axis { vertical, .. } => self.handle_axis(vertical, position),
+        }
+    }
+
+    fn handle_enter(&mut self, connection: &Connection, position: [i32; 2]) {
+        self.input.cursor = None;
+        self.point_at(connection, position);
+    }
+
+    fn handle_axis(&mut self, vertical: AxisScroll, position: [i32; 2]) {
+        let notches = scroll_steps(vertical, &mut self.input.scroll_remainder);
+        if notches != 0 {
+            self.send_input(ViewportInput::Wheel { notches, position });
         }
     }
 

@@ -2,7 +2,6 @@
 //! Generic `PropertyPanelRenderer` driving Create & Edit feature panels from
 //! `oblikovati_command_core::PropertyPanelSpec` with zero per-feature dialog structs.
 
-pub(crate) mod blueprint;
 mod controls;
 
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
@@ -13,12 +12,6 @@ use oblikovati_command_core::{
 };
 
 /// Format a panel title for Create vs Edit launch modes without duplicating prefix logic.
-///
-/// # Example
-/// ```ignore
-/// let title = panel_title(&ToolLaunchMode::Create, "Extrude");
-/// assert_eq!(title, "Extrude");
-/// ```
 pub(crate) fn panel_title(mode: &ToolLaunchMode, base: &str) -> String {
     match mode {
         ToolLaunchMode::Create => base.to_owned(),
@@ -56,8 +49,15 @@ impl PropertyPanelRenderer {
     /// Render the interior controls, presets, diagnostics, and lifecycle actions of `spec`.
     ///
     /// # Example
-    /// ```ignore
-    /// PropertyPanelRenderer::draw_spec(ui, &mut spec, &mut active_sel, None, &mut events);
+    /// ```no_run
+    /// # use oblikovati_command_core::PropertyPanelSpec;
+    /// # use oblikovati_gui::{PropertyPanelEvent, PropertyPanelRenderer};
+    /// # fn render(ui: &imgui::Ui) {
+    /// let mut spec = PropertyPanelSpec::new("Part.Extrude", "Extrude");
+    /// let mut active_selector = None;
+    /// let mut events: Vec<PropertyPanelEvent> = Vec::new();
+    /// PropertyPanelRenderer::draw_spec(ui, &mut spec, &mut active_selector, None, &mut events);
+    /// # }
     /// ```
     pub fn draw_spec(
         ui: &Ui,
@@ -97,7 +97,9 @@ impl GenericPropertyPanel {
     /// Open (or replace) the panel with a fresh Create or Edit [`PropertyPanelSpec`].
     ///
     /// # Example
-    /// ```ignore
+    /// ```
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// use oblikovati_gui::GenericPropertyPanel;
     /// let mut panel = GenericPropertyPanel::default();
     /// panel.open(PropertyPanelSpec::new("Part.Extrude", "Extrude"));
     /// assert!(panel.is_open());
@@ -112,8 +114,12 @@ impl GenericPropertyPanel {
     /// Synchronize the live [`PropertyPanelSpec`] from the owning tool without dropping dock placement.
     ///
     /// # Example
-    /// ```ignore
+    /// ```
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// use oblikovati_gui::GenericPropertyPanel;
+    /// let mut panel = GenericPropertyPanel::default();
     /// panel.update_spec(PropertyPanelSpec::new("Part.Extrude", "Extrude"));
+    /// assert!(panel.is_open());
     /// ```
     pub fn update_spec(&mut self, spec: PropertyPanelSpec) {
         if self
@@ -130,7 +136,11 @@ impl GenericPropertyPanel {
     /// Close the panel and clear the active specification.
     ///
     /// # Example
-    /// ```ignore
+    /// ```
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// use oblikovati_gui::GenericPropertyPanel;
+    /// let mut panel = GenericPropertyPanel::default();
+    /// panel.open(PropertyPanelSpec::new("Part.Extrude", "Extrude"));
     /// panel.close();
     /// assert!(!panel.is_open());
     /// ```
@@ -144,7 +154,8 @@ impl GenericPropertyPanel {
     /// Return whether the property panel is currently open with an active spec.
     ///
     /// # Example
-    /// ```ignore
+    /// ```
+    /// use oblikovati_gui::GenericPropertyPanel;
     /// let panel = GenericPropertyPanel::default();
     /// assert!(!panel.is_open());
     /// ```
@@ -155,7 +166,8 @@ impl GenericPropertyPanel {
     /// Return the currently loaded [`PropertyPanelSpec`], if any.
     ///
     /// # Example
-    /// ```ignore
+    /// ```
+    /// use oblikovati_gui::GenericPropertyPanel;
     /// let panel = GenericPropertyPanel::default();
     /// assert!(panel.active_spec().is_none());
     /// ```
@@ -166,7 +178,8 @@ impl GenericPropertyPanel {
     /// Return the currently active viewport selector field ID, if any.
     ///
     /// # Example
-    /// ```ignore
+    /// ```
+    /// use oblikovati_gui::GenericPropertyPanel;
     /// let panel = GenericPropertyPanel::default();
     /// assert_eq!(panel.active_selector(), None);
     /// ```
@@ -177,8 +190,11 @@ impl GenericPropertyPanel {
     /// Set or clear the active viewport selector field ID.
     ///
     /// # Example
-    /// ```ignore
+    /// ```
+    /// use oblikovati_gui::GenericPropertyPanel;
+    /// let mut panel = GenericPropertyPanel::default();
     /// panel.set_active_selector(Some("profile".into()));
+    /// assert_eq!(panel.active_selector(), Some("profile"));
     /// ```
     pub fn set_active_selector(&mut self, id: Option<String>) {
         self.active_selector = id;
@@ -187,8 +203,14 @@ impl GenericPropertyPanel {
     /// Attach a live diagnostic banner (e.g. rejected domain commit) onto the active spec.
     ///
     /// # Example
-    /// ```ignore
-    /// panel.push_diagnostic(diagnostic);
+    /// ```
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// use oblikovati_foundation::{Diagnostic, Severity};
+    /// use oblikovati_gui::GenericPropertyPanel;
+    /// let mut panel = GenericPropertyPanel::default();
+    /// panel.open(PropertyPanelSpec::new("Part.Extrude", "Extrude"));
+    /// panel.push_diagnostic(Diagnostic::new(Severity::Error, "validation", "Zero depth"));
+    /// assert_eq!(panel.active_spec().unwrap().diagnostics.len(), 1);
     /// ```
     pub fn push_diagnostic(&mut self, diagnostic: oblikovati_foundation::Diagnostic) {
         if let Some(spec) = self.spec.as_mut() {
@@ -199,8 +221,10 @@ impl GenericPropertyPanel {
     /// Programmatically apply a named preset to the active spec, returning emitted events.
     ///
     /// # Example
-    /// ```ignore
-    /// let events = panel.apply_preset("Default");
+    /// ```
+    /// use oblikovati_gui::GenericPropertyPanel;
+    /// let mut panel = GenericPropertyPanel::default();
+    /// assert!(panel.apply_preset("Default").is_empty());
     /// ```
     pub fn apply_preset(&mut self, preset_name: &str) -> Vec<PropertyPanelEvent> {
         let Some(spec) = self.spec.as_mut() else {
@@ -211,19 +235,18 @@ impl GenericPropertyPanel {
         };
         self.selected_preset = Some(preset.name.clone());
         let mut events = vec![PropertyPanelEvent::PresetSelected(preset.name)];
-        for (field_id, value) in preset.values {
-            if apply_value_to_spec(spec, &field_id, &value) {
-                events.push(PropertyPanelEvent::FieldChanged { field_id, value });
-            }
-        }
+        apply_preset_values(spec, preset.values, &mut events);
         events
     }
 
     /// Programmatically edit one control value (used by headless tests and automation).
     ///
     /// # Example
-    /// ```ignore
-    /// let event = panel.edit_field("distance", PanelValue::Expression("10 mm".into()));
+    /// ```
+    /// use oblikovati_command_core::PanelValue;
+    /// use oblikovati_gui::GenericPropertyPanel;
+    /// let mut panel = GenericPropertyPanel::default();
+    /// assert!(panel.edit_field("distance", PanelValue::Expression("10 mm".into())).is_none());
     /// ```
     pub fn edit_field(&mut self, field_id: &str, value: PanelValue) -> Option<PropertyPanelEvent> {
         let spec = self.spec.as_mut()?;
@@ -239,8 +262,12 @@ impl GenericPropertyPanel {
     /// Trigger `OK` when valid and allowed, returning `Some(PropertyPanelEvent::Ok)`.
     ///
     /// # Example
-    /// ```ignore
-    /// let ok = panel.trigger_ok();
+    /// ```
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// use oblikovati_gui::{GenericPropertyPanel, PropertyPanelEvent};
+    /// let mut panel = GenericPropertyPanel::default();
+    /// panel.open(PropertyPanelSpec::new("Part.Extrude", "Extrude"));
+    /// assert_eq!(panel.trigger_ok(), Some(PropertyPanelEvent::Ok));
     /// ```
     pub fn trigger_ok(&mut self) -> Option<PropertyPanelEvent> {
         let spec = self.spec.as_ref()?;
@@ -250,8 +277,12 @@ impl GenericPropertyPanel {
     /// Trigger `Apply` when valid and allowed, returning `Some(PropertyPanelEvent::Apply)`.
     ///
     /// # Example
-    /// ```ignore
-    /// let apply = panel.trigger_apply();
+    /// ```
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// use oblikovati_gui::{GenericPropertyPanel, PropertyPanelEvent};
+    /// let mut panel = GenericPropertyPanel::default();
+    /// panel.open(PropertyPanelSpec::new("Part.Extrude", "Extrude"));
+    /// assert_eq!(panel.trigger_apply(), Some(PropertyPanelEvent::Apply));
     /// ```
     pub fn trigger_apply(&mut self) -> Option<PropertyPanelEvent> {
         let spec = self.spec.as_ref()?;
@@ -261,8 +292,13 @@ impl GenericPropertyPanel {
     /// Trigger `Cancel` when allowed, closing the panel.
     ///
     /// # Example
-    /// ```ignore
-    /// let cancel = panel.trigger_cancel();
+    /// ```
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// use oblikovati_gui::{GenericPropertyPanel, PropertyPanelEvent};
+    /// let mut panel = GenericPropertyPanel::default();
+    /// panel.open(PropertyPanelSpec::new("Part.Extrude", "Extrude"));
+    /// assert_eq!(panel.trigger_cancel(), Some(PropertyPanelEvent::Cancel));
+    /// assert!(!panel.is_open());
     /// ```
     pub fn trigger_cancel(&mut self) -> Option<PropertyPanelEvent> {
         let spec = self.spec.as_ref()?;
@@ -276,8 +312,13 @@ impl GenericPropertyPanel {
     /// Draw the dockable generic Property Panel inside an active ImGui frame.
     ///
     /// # Example
-    /// ```ignore
+    /// ```no_run
+    /// # use oblikovati_gui::{GenericPropertyPanel, PropertyPanelEvent};
+    /// # fn render(ui: &imgui::Ui) {
+    /// let mut panel = GenericPropertyPanel::default();
+    /// let mut events: Vec<PropertyPanelEvent> = Vec::new();
     /// panel.draw(ui, None, &mut events);
+    /// # }
     /// ```
     pub fn draw(
         &mut self,
@@ -288,41 +329,44 @@ impl GenericPropertyPanel {
         if !self.open.is_open() {
             return;
         }
-        let Some(spec) = self.spec.as_mut() else {
-            self.open.set_open(false);
-            return;
-        };
-        let open = Self::render_dockable_spec(
-            ui,
-            &self.open,
-            spec,
-            &mut self.active_selector,
-            custom_drawer,
-            events,
-        );
-        if !open {
+        if !self.render_active_spec(ui, custom_drawer, events) {
             self.close();
             events.push(PropertyPanelEvent::Cancel);
         }
     }
 
-    fn render_dockable_spec(
+    fn render_active_spec(
+        &mut self,
         ui: &Ui,
-        open_state: &DockableState,
-        spec: &mut PropertyPanelSpec,
-        active_selector: &mut Option<String>,
         custom_drawer: Option<CustomViewDrawer<'_>>,
         events: &mut Vec<PropertyPanelEvent>,
     ) -> bool {
+        let Some(spec) = self.spec.as_mut() else {
+            self.open.set_open(false);
+            return true;
+        };
         let title = format!("{}###generic-property-panel", spec.title);
-        let _ = open_state.set_title(&title);
+        let _ = self.open.set_title(&title);
         let mut open = true;
         crate::widget_abi::window_size(ui, [310., 420.], imgui::Condition::FirstUseEver);
+        let sel = &mut self.active_selector;
         Self::dockable_window(ui, &title, &mut open).build(|| {
-            PropertyPanelRenderer::draw_spec(ui, spec, active_selector, custom_drawer, events);
+            PropertyPanelRenderer::draw_spec(ui, spec, sel, custom_drawer, events);
         });
         open
     }
+}
+
+fn apply_preset_values(
+    spec: &mut PropertyPanelSpec,
+    values: Vec<(String, PanelValue)>,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    let changed = values.into_iter().filter_map(|(field_id, value)| {
+        apply_value_to_spec(spec, &field_id, &value)
+            .then_some(PropertyPanelEvent::FieldChanged { field_id, value })
+    });
+    events.extend(changed);
 }
 
 fn first_selector_id(spec: &PropertyPanelSpec) -> Option<String> {

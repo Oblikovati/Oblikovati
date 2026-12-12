@@ -15,9 +15,14 @@ impl DrawingViewHitBox {
     /// Return `true` when `sheet_mm` falls inside this view's axis-aligned sheet bounds.
     ///
     /// # Example
-    /// ```ignore
-    /// let box_ = DrawingViewHitBox { name: "Front".into(), min_mm: [0.0, 0.0], max_mm: [50.0, 50.0] };
-    /// assert!(box_.contains([25.0, 25.0]));
+    /// ```
+    /// use oblikovati_gui::DrawingViewHitBox;
+    /// let bounds = DrawingViewHitBox {
+    ///     name: "Front".into(),
+    ///     min_mm: [0.0, 0.0],
+    ///     max_mm: [50.0, 50.0],
+    /// };
+    /// assert!(bounds.contains([25.0, 25.0]));
     /// ```
     pub fn contains(&self, sheet_mm: [f64; 2]) -> bool {
         sheet_mm[0] >= self.min_mm[0]
@@ -57,7 +62,8 @@ impl DrawingCanvasInteraction {
     /// Activate a declarative drawing panel and clear prior canvas picks.
     ///
     /// # Example
-    /// ```ignore
+    /// ```
+    /// use oblikovati_gui::{DrawingCanvasInteraction, DrawingPanelKind};
     /// let mut canvas = DrawingCanvasInteraction::default();
     /// canvas.activate(DrawingPanelKind::BaseView);
     /// assert_eq!(canvas.active_panel(), Some(DrawingPanelKind::BaseView));
@@ -70,7 +76,8 @@ impl DrawingCanvasInteraction {
     /// Cancel the active drawing panel interaction and clear transient picks.
     ///
     /// # Example
-    /// ```ignore
+    /// ```
+    /// use oblikovati_gui::{DrawingCanvasAction, DrawingCanvasInteraction};
     /// let mut canvas = DrawingCanvasInteraction::default();
     /// assert_eq!(canvas.cancel(), DrawingCanvasAction::Cancel);
     /// ```
@@ -83,9 +90,11 @@ impl DrawingCanvasInteraction {
     /// Replace the sheet-space view hitboxes used for view selection and double-click editing.
     ///
     /// # Example
-    /// ```ignore
+    /// ```
+    /// use oblikovati_gui::DrawingCanvasInteraction;
     /// let mut canvas = DrawingCanvasInteraction::default();
     /// canvas.set_view_hitboxes(Vec::new());
+    /// assert_eq!(canvas.selected_view(), None);
     /// ```
     pub fn set_view_hitboxes(&mut self, hitboxes: Vec<DrawingViewHitBox>) {
         self.view_hitboxes = hitboxes;
@@ -94,7 +103,8 @@ impl DrawingCanvasInteraction {
     /// Return the active declarative drawing panel kind, if one is open.
     ///
     /// # Example
-    /// ```ignore
+    /// ```
+    /// use oblikovati_gui::DrawingCanvasInteraction;
     /// let canvas = DrawingCanvasInteraction::default();
     /// assert_eq!(canvas.active_panel(), None);
     /// ```
@@ -105,7 +115,8 @@ impl DrawingCanvasInteraction {
     /// Return the status-bar prompt for the active drawing panel, if one is open.
     ///
     /// # Example
-    /// ```ignore
+    /// ```
+    /// use oblikovati_gui::DrawingCanvasInteraction;
     /// let canvas = DrawingCanvasInteraction::default();
     /// assert_eq!(canvas.active_prompt(), None);
     /// ```
@@ -116,7 +127,8 @@ impl DrawingCanvasInteraction {
     /// Return the most recently selected drawing view name, if any.
     ///
     /// # Example
-    /// ```ignore
+    /// ```
+    /// use oblikovati_gui::DrawingCanvasInteraction;
     /// let canvas = DrawingCanvasInteraction::default();
     /// assert_eq!(canvas.selected_view(), None);
     /// ```
@@ -127,7 +139,8 @@ impl DrawingCanvasInteraction {
     /// Return the accumulated sheet-space pick coordinates (mm) for the active tool.
     ///
     /// # Example
-    /// ```ignore
+    /// ```
+    /// use oblikovati_gui::DrawingCanvasInteraction;
     /// let canvas = DrawingCanvasInteraction::default();
     /// assert!(canvas.picks_mm().is_empty());
     /// ```
@@ -138,7 +151,8 @@ impl DrawingCanvasInteraction {
     /// Handle a sheet-space mouse click or double-click and emit the resulting [`DrawingCanvasAction`].
     ///
     /// # Example
-    /// ```ignore
+    /// ```
+    /// use oblikovati_gui::{DrawingCanvasInteraction, DrawingPanelKind};
     /// let mut canvas = DrawingCanvasInteraction::default();
     /// canvas.activate(DrawingPanelKind::BaseView);
     /// assert!(canvas.handle_click([100.0, 100.0], false).is_some());

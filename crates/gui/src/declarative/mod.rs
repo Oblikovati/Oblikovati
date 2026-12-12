@@ -5,7 +5,6 @@
 //! declarative Ribbon / Quick Access Toolbar / Marking Menu / Customize views,
 //! and unified Model Browser feature editing.
 
-pub mod assembly_panels;
 pub mod catalog_chrome;
 pub mod catalog_search;
 pub mod command_window;
@@ -17,9 +16,7 @@ pub mod icon_bank_cache;
 pub mod model_browser;
 pub mod property_panel;
 pub mod software_update;
-pub mod surfacing_panels;
 
-pub use assembly_panels::AssemblyPanelKind;
 pub use catalog_chrome::{
     DeclarativeQuickAccess, DeclarativeRibbon, QatEntry, RibbonPanelGroup, RibbonTabGroup,
     qat_key_tip_for_index,
@@ -38,7 +35,6 @@ pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanel
 pub use software_update::{
     DECLARATIVE_SOFTWARE_UPDATE_TITLE, DeclarativeSoftwareUpdate, SoftwareUpdateSnapshot,
 };
-pub use surfacing_panels::SurfacingPanelKind;
 
 #[cfg(test)]
 mod tests;
