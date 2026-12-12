@@ -133,14 +133,20 @@ impl BddWorld {
             return Ok(());
         }
         let proc = AppProcess::spawn(mode, documents)?;
+        self.attach_os_window(mode, &proc)?;
+        self.process = Some(proc);
+        Ok(())
+    }
+
+    fn attach_os_window(&mut self, mode: LaunchMode, proc: &AppProcess) -> Result<(), String> {
         #[cfg(target_os = "linux")]
         if mode == LaunchMode::LiveWindowTcp {
-            let win = proc.wait_for_os_window(150)?;
-            self.shell.os_window = Some(win);
+            self.shell.os_window = Some(proc.wait_for_os_window(150)?);
             self.shell.accessibility_bus_available =
                 crate::input::NativeOsInput::probe_accessibility_bus();
         }
-        self.process = Some(proc);
+        #[cfg(not(target_os = "linux"))]
+        let _ = (mode, proc);
         Ok(())
     }
 
@@ -175,17 +181,7 @@ impl BddWorld {
             return Ok(staged);
         }
         let dest = dir.join(relative);
-        if let Some(parent) = dest.parent() {
-            std::fs::create_dir_all(parent)
-                .map_err(|e| format!("create dir {}: {e}", parent.display()))?;
-        }
-        std::fs::copy(&source, &dest).map_err(|e| {
-            format!(
-                "copy fixture {} -> {}: {e}",
-                source.display(),
-                dest.display()
-            )
-        })?;
+        copy_single_fixture(&source, &dest)?;
         Ok(dest)
     }
 
@@ -363,6 +359,28 @@ impl Default for BddWorld {
     }
 }
 
+fn copy_single_fixture(source: &Path, dest: &Path) -> Result<(), String> {
+    if let Some(parent) = dest.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("create dir {}: {e}", parent.display()))?;
+    }
+    std::fs::copy(source, dest).map_err(|e| {
+        format!(
+            "copy fixture {} -> {}: {e}",
+            source.display(),
+            dest.display()
+        )
+    })?;
+    Ok(())
+}
+
+fn ensure_copied_dir(src: &Path, dst: &Path) -> Result<(), String> {
+    if !dst.exists() {
+        copy_dir_recursive(src, dst)?;
+    }
+    Ok(())
+}
+
 fn stage_cad_fixture_tree(
     source: &Path,
     fixtures_cad: &Path,
@@ -373,21 +391,17 @@ fn stage_cad_fixture_tree(
     let cad_dst = scratch_dir.join("fixtures").join("cad");
     if matches!(ext, "oad" | "odd") {
         // Assemblies and drawings under fixtures/cad may reference sibling subdirectories.
-        if !cad_dst.exists() {
-            copy_dir_recursive(fixtures_cad, &cad_dst)?;
-        }
+        ensure_copied_dir(fixtures_cad, &cad_dst)?;
         return Ok(Some(cad_dst.join(rel)));
     }
-    if rel.components().count() >= 2
-        && let Some(first_dir) = rel.components().next()
-    {
-        let sub_dst = cad_dst.join(first_dir);
-        if !sub_dst.exists() {
-            copy_dir_recursive(&fixtures_cad.join(first_dir), &sub_dst)?;
-        }
-        return Ok(Some(cad_dst.join(rel)));
-    }
-    Ok(None)
+    let Some(first_dir) = (rel.components().count() >= 2)
+        .then(|| rel.components().next())
+        .flatten()
+    else {
+        return Ok(None);
+    };
+    ensure_copied_dir(&fixtures_cad.join(first_dir), &cad_dst.join(first_dir))?;
+    Ok(Some(cad_dst.join(rel)))
 }
 
 fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), String> {
@@ -395,18 +409,16 @@ fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), String> {
     let entries = std::fs::read_dir(src).map_err(|e| format!("read dir {}: {e}", src.display()))?;
     for entry in entries {
         let entry = entry.map_err(|e| format!("dir entry {}: {e}", src.display()))?;
-        let target = dst.join(entry.file_name());
-        if entry.path().is_dir() {
-            copy_dir_recursive(&entry.path(), &target)?;
-        } else {
-            std::fs::copy(entry.path(), &target).map_err(|e| {
-                format!(
-                    "copy {} -> {}: {e}",
-                    entry.path().display(),
-                    target.display()
-                )
-            })?;
-        }
+        copy_dir_entry(&entry.path(), &dst.join(entry.file_name()))?;
     }
+    Ok(())
+}
+
+fn copy_dir_entry(src: &Path, target: &Path) -> Result<(), String> {
+    if src.is_dir() {
+        return copy_dir_recursive(src, target);
+    }
+    std::fs::copy(src, target)
+        .map_err(|e| format!("copy {} -> {}: {e}", src.display(), target.display()))?;
     Ok(())
 }

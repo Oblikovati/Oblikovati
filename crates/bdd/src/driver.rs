@@ -114,27 +114,10 @@ impl AppProcess {
         extra_env: &[(&str, &str)],
         config_dir: Option<TempDir>,
     ) -> Result<Self, String> {
-        let dir_path = config_dir.as_ref().map(TempDir::path);
-        let mut child = spawn_child(
-            bin,
-            &["--wire-stdio"],
-            documents,
-            dir_path,
-            extra_env,
-            Stdio::piped(),
-        )?;
-        let writer = child
-            .stdin
-            .take()
-            .ok_or_else(|| "spawn --wire-stdio: missing stdin pipe".to_owned())?;
-        let stdout = child
-            .stdout
-            .take()
-            .ok_or_else(|| "spawn --wire-stdio: missing stdout pipe".to_owned())?;
-        let io = TransportIo::Stdio {
-            writer,
-            reader: BufReader::new(stdout),
-        };
+        let dir = config_dir.as_ref().map(TempDir::path);
+        let flags = &["--wire-stdio"];
+        let mut child = spawn_child(bin, flags, documents, dir, extra_env, Stdio::piped())?;
+        let io = take_stdio_transport(&mut child)?;
         Ok(Self::from_io(
             LaunchMode::WireStdio,
             child,
@@ -153,18 +136,7 @@ impl AppProcess {
         let dir_path = config_dir.as_ref().map(TempDir::path);
         let flags = &["--automation-listen", "127.0.0.1:0"];
         let mut child = spawn_child(bin, flags, documents, dir_path, extra_env, Stdio::null())?;
-        let stdout = match child.stdout.take() {
-            Some(out) => out,
-            None => return abort_spawn(&mut child, "spawn --automation-listen: missing stdout"),
-        };
-        let (addr, drain) = match await_automation_addr(stdout, STARTUP_ADDR_TIMEOUT) {
-            Ok(pair) => pair,
-            Err(err) => return abort_spawn(&mut child, &err),
-        };
-        let io = match connect_tcp_io(&addr) {
-            Ok(io) => io,
-            Err(err) => return abort_spawn(&mut child, &err),
-        };
+        let (io, drain) = connect_live_automation(&mut child)?;
         Ok(Self::from_io(
             LaunchMode::LiveWindowTcp,
             child,
@@ -303,32 +275,23 @@ impl AppProcess {
     }
 
     fn request_graceful_exit(&mut self) {
+        if self.mode != LaunchMode::LiveWindowTcp {
+            return;
+        }
         #[cfg(target_os = "linux")]
-        if self.mode == LaunchMode::LiveWindowTcp {
-            if let Some(win_id) = *self.window_id.borrow() {
-                let _ = NativeOsInput::send_window_close(win_id);
-                if wait_for_clean_exit(&mut self.child, Duration::from_millis(300)) {
-                    return;
-                }
-            }
-            if self.child.try_wait().ok().flatten().is_none() {
-                let _ = Command::new("kill")
-                    .args(["-TERM", &self.child.id().to_string()])
-                    .status();
-            }
+        if self.try_close_x11_window() {
+            return;
         }
-        #[cfg(target_os = "macos")]
-        if self.mode == LaunchMode::LiveWindowTcp && self.child.try_wait().ok().flatten().is_none()
-        {
-            let _ = Command::new("kill")
-                .args(["-TERM", &self.child.id().to_string()])
-                .status();
-        }
-        #[cfg(target_os = "windows")]
-        if self.mode == LaunchMode::LiveWindowTcp && self.child.try_wait().ok().flatten().is_none()
-        {
-            let _ = self.child.kill();
-        }
+        terminate_running_child(&mut self.child);
+    }
+
+    #[cfg(target_os = "linux")]
+    fn try_close_x11_window(&mut self) -> bool {
+        let Some(win_id) = *self.window_id.borrow() else {
+            return false;
+        };
+        let _ = NativeOsInput::send_window_close(win_id);
+        wait_for_clean_exit(&mut self.child, Duration::from_millis(300))
     }
 }
 
@@ -336,6 +299,49 @@ impl Drop for AppProcess {
     fn drop(&mut self) {
         self.shutdown();
     }
+}
+
+fn take_stdio_transport(child: &mut Child) -> Result<TransportIo, String> {
+    let writer = child
+        .stdin
+        .take()
+        .ok_or_else(|| "spawn --wire-stdio: missing stdin pipe".to_owned())?;
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| "spawn --wire-stdio: missing stdout pipe".to_owned())?;
+    Ok(TransportIo::Stdio {
+        writer,
+        reader: BufReader::new(stdout),
+    })
+}
+
+fn connect_live_automation(
+    child: &mut Child,
+) -> Result<(TransportIo, std::thread::JoinHandle<()>), String> {
+    let Some(stdout) = child.stdout.take() else {
+        return abort_spawn(child, "spawn --automation-listen: missing stdout");
+    };
+    let (addr, drain) = match await_automation_addr(stdout, STARTUP_ADDR_TIMEOUT) {
+        Ok(pair) => pair,
+        Err(err) => return abort_spawn(child, &err),
+    };
+    match connect_tcp_io(&addr) {
+        Ok(io) => Ok((io, drain)),
+        Err(err) => abort_spawn(child, &err),
+    }
+}
+
+fn terminate_running_child(child: &mut Child) {
+    if child.try_wait().ok().flatten().is_some() {
+        return;
+    }
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    let _ = Command::new("kill")
+        .args(["-TERM", &child.id().to_string()])
+        .status();
+    #[cfg(target_os = "windows")]
+    let _ = child.kill();
 }
 
 fn abort_spawn<T>(child: &mut Child, err: &str) -> Result<T, String> {

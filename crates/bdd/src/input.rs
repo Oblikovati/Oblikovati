@@ -380,23 +380,29 @@ fn find_matching_window(
     pid: u32,
     atoms: &X11Atoms,
 ) -> Result<Option<OsWindowInfo>, String> {
-    use x11rb::protocol::xproto::ConnectionExt as _;
     if let Some(info) = inspect_candidate_window(conn, win, pid, atoms)? {
         return Ok(Some(info));
     }
-    let tree = conn
-        .query_tree(win)
-        .map_err(|e| format!("X11 query_tree: {e}"))?;
-    for child in tree
-        .reply()
-        .map_err(|e| format!("X11 query_tree reply: {e}"))?
-        .children
-    {
+    for child in query_child_windows(conn, win)? {
         if let Some(found) = find_matching_window(conn, child, pid, atoms)? {
             return Ok(Some(found));
         }
     }
     Ok(None)
+}
+
+#[cfg(target_os = "linux")]
+fn query_child_windows(
+    conn: &x11rb::rust_connection::RustConnection,
+    win: u32,
+) -> Result<Vec<u32>, String> {
+    use x11rb::protocol::xproto::ConnectionExt as _;
+    let reply = conn
+        .query_tree(win)
+        .map_err(|e| format!("X11 query_tree: {e}"))?
+        .reply()
+        .map_err(|e| format!("X11 query_tree reply: {e}"))?;
+    Ok(reply.children)
 }
 
 #[cfg(target_os = "linux")]
@@ -407,9 +413,9 @@ fn inspect_candidate_window(
     atoms: &X11Atoms,
 ) -> Result<Option<OsWindowInfo>, String> {
     let title = read_window_title(conn, win, atoms)?;
-    let pid_ok = read_window_pid(conn, win, atoms)? == Some(pid);
-    let title_ok = title.as_deref().is_some_and(|t| t.contains("Oblikovati"));
-    if !pid_ok && !title_ok {
+    let is_target = read_window_pid(conn, win, atoms)? == Some(pid)
+        || title.as_deref().is_some_and(|t| t.contains("Oblikovati"));
+    if !is_target {
         return Ok(None);
     }
     let bounds = read_window_bounds(conn, win)?;
@@ -443,24 +449,34 @@ fn read_window_title(
     win: u32,
     atoms: &X11Atoms,
 ) -> Result<Option<String>, String> {
-    use x11rb::protocol::xproto::{AtomEnum, ConnectionExt as _};
+    use x11rb::protocol::xproto::AtomEnum;
     let props = [
         (atoms.net_wm_name, atoms.utf8_string),
         (AtomEnum::WM_NAME.into(), AtomEnum::STRING.into()),
     ];
     for (prop, ty) in props {
-        let cookie = conn
-            .get_property(false, win, prop, ty, 0, 256)
-            .map_err(|e| format!("X11 title: {e}"))?;
-        let val = cookie
-            .reply()
-            .map_err(|e| format!("X11 title reply: {e}"))?
-            .value;
-        if !val.is_empty() {
-            return Ok(Some(String::from_utf8_lossy(&val).into_owned()));
+        if let Some(text) = read_text_property(conn, win, prop, ty)? {
+            return Ok(Some(text));
         }
     }
     Ok(None)
+}
+
+#[cfg(target_os = "linux")]
+fn read_text_property(
+    conn: &x11rb::rust_connection::RustConnection,
+    win: u32,
+    prop: u32,
+    ty: u32,
+) -> Result<Option<String>, String> {
+    use x11rb::protocol::xproto::ConnectionExt as _;
+    let val = conn
+        .get_property(false, win, prop, ty, 0, 256)
+        .map_err(|e| format!("X11 title: {e}"))?
+        .reply()
+        .map_err(|e| format!("X11 title reply: {e}"))?
+        .value;
+    Ok((!val.is_empty()).then(|| String::from_utf8_lossy(&val).into_owned()))
 }
 
 #[cfg(target_os = "linux")]

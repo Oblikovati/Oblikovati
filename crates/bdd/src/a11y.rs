@@ -85,19 +85,7 @@ pub fn collect_accessible_text(nodes: &[A11yNode]) -> String {
         .join("\n")
 }
 
-/// Query live AT-SPI accessible widgets for `pid` on Linux when `pyatspi` and `org.a11y.Bus`
-/// are available. Fails closed with an explicit diagnostic when AT-SPI is absent.
-///
-/// # Example
-/// ```no_run
-/// use oblikovati_bdd::query_atspi_widgets;
-/// let _nodes = query_atspi_widgets(std::process::id());
-/// ```
-pub fn query_atspi_widgets(pid: u32) -> Result<Vec<A11yNode>, String> {
-    if cfg!(not(target_os = "linux")) {
-        return Err("AT-SPI widget discovery is only available on Linux".into());
-    }
-    const PROBE_SCRIPT: &str = r#"
+const ATSPI_PROBE_SCRIPT: &str = r#"
 import json, sys, pyatspi
 target_pid = int(sys.argv[1])
 desktop = pyatspi.Registry.getDesktop(0)
@@ -121,8 +109,21 @@ for app in desktop:
         walk(app, 0)
 print(json.dumps(out))
 "#;
+
+/// Query live AT-SPI accessible widgets for `pid` on Linux when `pyatspi` and `org.a11y.Bus`
+/// are available. Fails closed with an explicit diagnostic when AT-SPI is absent.
+///
+/// # Example
+/// ```no_run
+/// use oblikovati_bdd::query_atspi_widgets;
+/// let _nodes = query_atspi_widgets(std::process::id());
+/// ```
+pub fn query_atspi_widgets(pid: u32) -> Result<Vec<A11yNode>, String> {
+    if cfg!(not(target_os = "linux")) {
+        return Err("AT-SPI widget discovery is only available on Linux".into());
+    }
     let output = Command::new("python3")
-        .args(["-c", PROBE_SCRIPT, &pid.to_string()])
+        .args(["-c", ATSPI_PROBE_SCRIPT, &pid.to_string()])
         .output()
         .map_err(|e| format!("spawn python3 AT-SPI probe: {e}"))?;
     if !output.status.success() {

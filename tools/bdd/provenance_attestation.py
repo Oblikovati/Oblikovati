@@ -12,18 +12,11 @@ import tempfile
 from typing import Mapping
 
 from provenance_host_audit import (
-    FORBIDDEN_ENV_EXACT,
-    FORBIDDEN_ENV_RE,
-    TOOLCHAIN_BINARIES,
     audit_cargo_configs,
     audit_path_toolchain,
+    audit_workspace_cargo_configs,
     check_clean_build_env,
-    discover_cargo_config_paths,
-    inspect_cargo_config_file,
-    inspect_running_image,
-    inspect_toolchain_binary,
-    record_clean_binary_provenance,
-    verify_running_image_identity,
+    validate_cargo_config_toml,
 )
 from provenance_policy import (
     ATTESTATION_SCHEMA_V1,
@@ -36,8 +29,7 @@ from provenance_policy import (
 _DOMAIN_PREFIX = b"oblikovati-bdd-attestation-v1\n"
 _SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
 _ENVELOPE_KEYS = frozenset({"schema", "key_id", "payload", "signature_b64"})
-_FORBIDDEN_ENV_EXACT = FORBIDDEN_ENV_EXACT
-_FORBIDDEN_ENV_RE = FORBIDDEN_ENV_RE
+_VALID_CARGO_SCOPES = frozenset({"workspace", "ancestor", "cargo_home"})
 
 
 def canonical_payload_bytes(payload: Mapping[str, object]) -> bytes:
@@ -123,8 +115,51 @@ def _check_build_environment(root: Path, payload: Mapping[str, object]) -> None:
         raise ValueError(
             f"attestation clean_env_verified {payload.get('clean_env_verified')!r}: expected True"
         )
-    audit_cargo_configs(root, env=env)  # type: ignore[arg-type]
+    _check_attested_cargo_configs(root, payload)
     _check_required_toolchain_audit(payload)
+
+
+def _check_attested_cargo_config_entry(
+    entry: object, committed_digests: frozenset[str]
+) -> tuple[str, str]:
+    if not isinstance(entry, dict):
+        raise ValueError(f"attestation cargo_configs entry {entry!r}: expected JSON object")
+    path = require_nonempty_str(entry, "path", "attestation.cargo_configs")
+    scope = require_nonempty_str(entry, "scope", "attestation.cargo_configs")
+    if scope not in _VALID_CARGO_SCOPES:
+        raise ValueError(f"attestation cargo_configs scope {scope!r}: expected one of {sorted(_VALID_CARGO_SCOPES)!r}")
+    digest = _require_sha256_hex(entry, "sha256", "attestation.cargo_configs")
+    content = entry.get("content")
+    if content is not None:
+        if not isinstance(content, str):
+            raise ValueError(f"attestation cargo_configs content for {path!r}: expected UTF-8 string")
+        actual = hashlib.sha256(content.encode("utf-8")).hexdigest()
+        if actual != digest:
+            raise ValueError(f"attestation cargo_configs sha256 {digest!r}: expected content digest {actual!r}")
+        validate_cargo_config_toml(content, path, scope)
+    elif scope != "workspace" or digest not in committed_digests:
+        raise ValueError(f"attestation cargo_configs {path!r} ({scope}): missing verifiable Cargo config content")
+    return scope, digest
+
+
+def _check_attested_cargo_configs(root: Path, payload: Mapping[str, object]) -> None:
+    entries = payload.get("cargo_configs")
+    if not isinstance(entries, list):
+        raise ValueError(
+            f"attestation cargo_configs {entries!r}: expected list of audited Cargo config records"
+        )
+    committed = audit_workspace_cargo_configs(root)
+    committed_digests = frozenset(str(item["sha256"]) for item in committed)
+    attested_workspace_digests: set[str] = set()
+    for entry in entries:
+        scope, digest = _check_attested_cargo_config_entry(entry, committed_digests)
+        if scope == "workspace":
+            attested_workspace_digests.add(digest)
+    missing = sorted(committed_digests - attested_workspace_digests)
+    if missing:
+        raise ValueError(
+            f"attestation cargo_configs: committed workspace Cargo config digest(s) {missing!r} not attested"
+        )
 
 
 def _check_required_toolchain_audit(payload: Mapping[str, object]) -> None:
@@ -280,6 +315,30 @@ def verify_provenance(
     verify_attestation_envelope(
         root, receipt, envelope, policy, row, source_revision, app_commit, now_utc
     )
+
+
+def summarize_verified_attestation(envelope: Mapping[str, object]) -> dict[str, object]:
+    """Build a deterministic summary of a verified attestation envelope; example: summarize_verified_attestation(env)."""
+    payload = envelope.get("payload")
+    if not isinstance(payload, Mapping):
+        raise ValueError(f"attestation payload {payload!r}: expected JSON object")
+    toolchain = payload.get("toolchain")
+    tools = sorted(str(name) for name in toolchain) if isinstance(toolchain, Mapping) else []
+    cargo_configs = payload.get("cargo_configs")
+    config_count = len(cargo_configs) if isinstance(cargo_configs, list) else 0
+    return {
+        "schema": envelope.get("schema"),
+        "key_id": envelope.get("key_id"),
+        "builder_id": payload.get("builder_id"),
+        "issued_at": payload.get("issued_at"),
+        "platform": payload.get("platform"),
+        "renderer": payload.get("renderer"),
+        "source_commit": payload.get("source_commit"),
+        "runner_sha256": payload.get("runner_sha256"),
+        "desktop_sha256": payload.get("desktop_sha256"),
+        "cargo_config_count": config_count,
+        "toolchain_tools": tools,
+    }
 
 
 def audit_capture_host_provenance(

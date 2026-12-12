@@ -73,6 +73,7 @@ class AttestedFixture:
             "ignored_files_excluded": True,
             "clean_env_verified": True,
             "build_env": {"CARGO_NET_OFFLINE": "true", "LC_ALL": "C"},
+            "cargo_configs": [],
             "toolchain": {
                 "rustc": {"sha256": "1" * 64},
                 "cargo": {"sha256": "2" * 64},
@@ -263,6 +264,7 @@ class ProvenanceAttestationTests(unittest.TestCase):
 
     def test_verify_provenance_rejects_omitted_fields_and_cargo_config_poisoning(self) -> None:
         omitted_cases = [
+            ("cargo_configs", "cargo_configs"),
             ("toolchain", "toolchain"),
             ("clean_env_verified", "clean_env_verified"),
             ("build_image_digest", "build_image_digest"),
@@ -305,6 +307,67 @@ class ProvenanceAttestationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "rustc-wrapper"):
                 verify_provenance(
                     fx.root, fx.receipt_data, envelope, fx.policy(), fx.evidence.row, "source", "app", NOW
+                )
+
+    def test_verify_provenance_checks_attested_build_cargo_configs_not_verifier_host(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            outer = Path(folder)
+            # Poison the VERIFIER host's ancestor .cargo/config.toml to prove verification
+            # inspects the attested build payload rather than the verifier host's ancestor disk.
+            (outer / ".cargo").mkdir()
+            (outer / ".cargo" / "config.toml").write_text(
+                '[build]\nrustc-wrapper = "/verifier-host-only"\n', encoding="utf-8"
+            )
+            root = outer / "workspace"
+            root.mkdir()
+            fx = AttestedFixture(root, self.priv_pem, self.pub_pem)
+            clean_toml = '[net]\noffline = true\n'
+            clean_sha = hashlib.sha256(clean_toml.encode("utf-8")).hexdigest()
+            (root / ".cargo").mkdir()
+            (root / ".cargo" / "config.toml").write_text(clean_toml, encoding="utf-8")
+
+            # Missing committed workspace config from attested cargo_configs is rejected.
+            missing_env = sign_attestation(fx.payload(cargo_configs=[]), self.priv_pem, "ci-builder-linux-1")
+            with self.assertRaisesRegex(ValueError, "not attested"):
+                verify_provenance(
+                    fx.root, fx.receipt_data, missing_env, fx.policy(), fx.evidence.row, "source", "app", NOW
+                )
+
+            # Matching clean attested workspace config passes despite verifier host ancestor config.
+            clean_entry = {"path": "/builder/repo/.cargo/config.toml", "scope": "workspace", "sha256": clean_sha, "content": clean_toml}
+            good_env = sign_attestation(fx.payload(cargo_configs=[clean_entry]), self.priv_pem, "ci-builder-linux-1")
+            verify_provenance(
+                fx.root, fx.receipt_data, good_env, fx.policy(), fx.evidence.row, "source", "app", NOW
+            )
+
+            # Poisoned builder-side CARGO_HOME config carried in the attestation is rejected.
+            poison_toml = '[build]\nrustc-wrapper = "sccache"\n'
+            poison_entry = {
+                "path": "/builder/.cargo/config.toml",
+                "scope": "cargo_home",
+                "sha256": hashlib.sha256(poison_toml.encode("utf-8")).hexdigest(),
+                "content": poison_toml,
+            }
+            poison_env = sign_attestation(
+                fx.payload(cargo_configs=[clean_entry, poison_entry]), self.priv_pem, "ci-builder-linux-1"
+            )
+            with self.assertRaisesRegex(ValueError, "rustc-wrapper"):
+                verify_provenance(
+                    fx.root, fx.receipt_data, poison_env, fx.policy(), fx.evidence.row, "source", "app", NOW
+                )
+
+            # Opaque remote cargo_home entry without content fails closed.
+            opaque_entry = {
+                "path": "/builder/.cargo/config.toml",
+                "scope": "cargo_home",
+                "sha256": clean_sha,
+            }
+            opaque_env = sign_attestation(
+                fx.payload(cargo_configs=[clean_entry, opaque_entry]), self.priv_pem, "ci-builder-linux-1"
+            )
+            with self.assertRaisesRegex(ValueError, "missing verifiable Cargo config content"):
+                verify_provenance(
+                    fx.root, fx.receipt_data, opaque_env, fx.policy(), fx.evidence.row, "source", "app", NOW
                 )
 
 

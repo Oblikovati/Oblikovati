@@ -39,6 +39,8 @@ pub fn interpolate_drag_points(from: [i16; 2], to: [i16; 2], steps: usize) -> Ve
         .collect()
 }
 
+const SHIFTED_ASCII_SYMBOLS: &str = "!@#$%^&*()_+{}|:\"<>?~";
+
 /// Map a printable ASCII character into `(x11_keysym, needs_shift)`.
 ///
 /// # Example
@@ -50,31 +52,7 @@ pub fn ascii_to_keysym(ch: char) -> Result<(u32, bool), String> {
     if !ch.is_ascii() || ch.is_ascii_control() {
         return Err(format!("type_text char {ch:?}: expected printable ASCII"));
     }
-    let shifted = matches!(
-        ch,
-        'A'..='Z'
-            | '!'
-            | '@'
-            | '#'
-            | '$'
-            | '%'
-            | '^'
-            | '&'
-            | '*'
-            | '('
-            | ')'
-            | '_'
-            | '+'
-            | '{'
-            | '}'
-            | '|'
-            | ':'
-            | '"'
-            | '<'
-            | '>'
-            | '?'
-            | '~'
-    );
+    let shifted = ch.is_ascii_uppercase() || SHIFTED_ASCII_SYMBOLS.contains(ch);
     Ok((ch as u32, shifted))
 }
 
@@ -175,27 +153,18 @@ impl NativeOsInput {
     ) -> Result<(), String> {
         use x11rb::connection::Connection;
         use x11rb::protocol::xproto::{BUTTON_PRESS_EVENT, BUTTON_RELEASE_EVENT};
-        use x11rb::protocol::xtest::ConnectionExt as _;
         let (conn, screen) = x11_connect()?;
         let root = conn.setup().roots[screen].root;
         xtest_move(&conn, root, from)?;
-        conn.xtest_fake_input(BUTTON_PRESS_EVENT, 1, 0, root, from[0], from[1], 0)
-            .map_err(|e| format!("XTest drag press: {e}"))?
-            .check()
-            .map_err(|e| format!("XTest drag press check: {e}"))?;
+        send_xtest_button(&conn, root, BUTTON_PRESS_EVENT, from, "drag press")?;
         for pt in interpolate_drag_points(from, to, steps) {
             xtest_move(&conn, root, pt)?;
             thread::sleep(Duration::from_millis(5));
         }
-        conn.xtest_fake_input(BUTTON_RELEASE_EVENT, 1, 0, root, to[0], to[1], 0)
-            .map_err(|e| format!("XTest drag release: {e}"))?
-            .check()
-            .map_err(|e| format!("XTest drag release check: {e}"))?;
+        send_xtest_button(&conn, root, BUTTON_RELEASE_EVENT, to, "drag release")?;
         conn.flush().map_err(|e| format!("X11 flush: {e}"))?;
-        ledger.record(
-            format!("x11_drag({},{})->({},{})", from[0], from[1], to[0], to[1]),
-            InputChannelProvenance::NativeOsX11XTest,
-        )
+        let label = format!("x11_drag({},{})->({},{})", from[0], from[1], to[0], to[1]);
+        ledger.record(label, InputChannelProvenance::NativeOsX11XTest)
     }
 
     /// Tap a single key by X11 keysym (`KEYSYM_RETURN`, `KEYSYM_ESCAPE`, etc.) through XTest.
@@ -273,10 +242,41 @@ fn resolve_keycodes(
 }
 
 #[cfg(target_os = "linux")]
+fn send_xtest_button(
+    conn: &x11rb::rust_connection::RustConnection,
+    root: u32,
+    event_type: u8,
+    pos: [i16; 2],
+    label: &str,
+) -> Result<(), String> {
+    use x11rb::protocol::xtest::ConnectionExt as _;
+    conn.xtest_fake_input(event_type, 1, 0, root, pos[0], pos[1], 0)
+        .map_err(|e| format!("XTest {label}: {e}"))?
+        .check()
+        .map_err(|e| format!("XTest {label} check: {e}"))
+}
+
+#[cfg(target_os = "linux")]
 fn resolve_keycode(
     conn: &x11rb::rust_connection::RustConnection,
     keysym: u32,
 ) -> Result<u8, String> {
+    let (min, per, keysyms) = fetch_keyboard_mapping(conn)?;
+    if per == 0 {
+        return Err("X11 keyboard mapping returned 0 keysyms per keycode".into());
+    }
+    for (idx, chunk) in keysyms.chunks(per).enumerate() {
+        if chunk.contains(&keysym) {
+            return Ok(min.saturating_add(idx as u8));
+        }
+    }
+    Err(format!("X11 keycode not found for keysym {keysym:#x}"))
+}
+
+#[cfg(target_os = "linux")]
+fn fetch_keyboard_mapping(
+    conn: &x11rb::rust_connection::RustConnection,
+) -> Result<(u8, usize, Vec<u32>), String> {
     use x11rb::connection::Connection;
     use x11rb::protocol::xproto::ConnectionExt as _;
     let setup = conn.setup();
@@ -287,16 +287,7 @@ fn resolve_keycode(
         .map_err(|e| format!("X11 get_keyboard_mapping: {e}"))?
         .reply()
         .map_err(|e| format!("X11 keyboard_mapping reply: {e}"))?;
-    let per = usize::from(reply.keysyms_per_keycode);
-    if per == 0 {
-        return Err("X11 keyboard mapping returned 0 keysyms per keycode".into());
-    }
-    for (idx, chunk) in reply.keysyms.chunks(per).enumerate() {
-        if chunk.contains(&keysym) {
-            return Ok(min.saturating_add(idx as u8));
-        }
-    }
-    Err(format!("X11 keycode not found for keysym {keysym:#x}"))
+    Ok((min, usize::from(reply.keysyms_per_keycode), reply.keysyms))
 }
 
 #[cfg(target_os = "linux")]
@@ -308,24 +299,28 @@ fn send_key_sequence(
 ) -> Result<(), String> {
     use x11rb::connection::Connection;
     use x11rb::protocol::xproto::{KEY_PRESS_EVENT, KEY_RELEASE_EVENT};
-    use x11rb::protocol::xtest::ConnectionExt as _;
     for &m in modifiers {
-        conn.xtest_fake_input(KEY_PRESS_EVENT, m, 0, root, 0, 0, 0)
-            .map_err(|e| format!("XTest mod press: {e}"))?
-            .check()
-            .map_err(|e| format!("XTest mod press check: {e}"))?;
+        send_xtest_key(conn, root, KEY_PRESS_EVENT, m, "mod press")?;
     }
-    for ev in [KEY_PRESS_EVENT, KEY_RELEASE_EVENT] {
-        conn.xtest_fake_input(ev, keycode, 0, root, 0, 0, 0)
-            .map_err(|e| format!("XTest key {keycode}: {e}"))?
-            .check()
-            .map_err(|e| format!("XTest key check: {e}"))?;
-    }
+    send_xtest_key(conn, root, KEY_PRESS_EVENT, keycode, "key press")?;
+    send_xtest_key(conn, root, KEY_RELEASE_EVENT, keycode, "key release")?;
     for &m in modifiers.iter().rev() {
-        conn.xtest_fake_input(KEY_RELEASE_EVENT, m, 0, root, 0, 0, 0)
-            .map_err(|e| format!("XTest mod release: {e}"))?
-            .check()
-            .map_err(|e| format!("XTest mod release check: {e}"))?;
+        send_xtest_key(conn, root, KEY_RELEASE_EVENT, m, "mod release")?;
     }
     conn.flush().map_err(|e| format!("X11 flush: {e}"))
+}
+
+#[cfg(target_os = "linux")]
+fn send_xtest_key(
+    conn: &x11rb::rust_connection::RustConnection,
+    root: u32,
+    event_type: u8,
+    keycode: u8,
+    label: &str,
+) -> Result<(), String> {
+    use x11rb::protocol::xtest::ConnectionExt as _;
+    conn.xtest_fake_input(event_type, keycode, 0, root, 0, 0, 0)
+        .map_err(|e| format!("XTest {label} {keycode}: {e}"))?
+        .check()
+        .map_err(|e| format!("XTest {label} check: {e}"))
 }
