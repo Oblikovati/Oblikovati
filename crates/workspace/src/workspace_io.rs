@@ -252,7 +252,7 @@ fn resolve_drawing_part<F: DocumentFiles>(
         .read(&ref_path)
         .map_err(|e| WorkspaceError::Io(format!("referenced model {model_ref:?}: {e}")))?;
     let mut part = PartCodec::load_opd(&bytes).map_err(codec_err)?;
-    let mut svc = PartEvaluationService::with_policy(oblikovati_drawing::modelling_policy());
+    let mut svc = PartEvaluationService::new();
     svc.evaluate(&mut part)
         .map_err(|e| WorkspaceError::Domain(e.to_string()))
 }

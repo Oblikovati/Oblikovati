@@ -166,8 +166,7 @@ fn commit_part_feature_edit(
     };
     let payload = encode_json(&req)?;
     let label = format!("Edit {}", spec.title);
-    let mut temp_eval =
-        oblikovati_part::PartEvaluationService::with_policy(oblikovati_drawing::modelling_policy());
+    let mut temp_eval = oblikovati_part::PartEvaluationService::new();
     let (_, _) = state.edit_part(doc_id, label, |doc| {
         PartFeatureSlice::dispatch_wire(doc, &mut temp_eval, METHOD_FEATURES_EDIT, &payload)
     })?;
@@ -191,8 +190,7 @@ fn commit_part_feature_create(
         "args": args_obj,
     }))
     .map_err(|e| WorkspaceError::Codec(e.to_string()))?;
-    let mut temp_eval =
-        oblikovati_part::PartEvaluationService::with_policy(oblikovati_drawing::modelling_policy());
+    let mut temp_eval = oblikovati_part::PartEvaluationService::new();
     let (_, _) = state.edit_part(doc_id, format!("Create {}", spec.title), |doc| {
         PartFeatureSlice::dispatch_wire(doc, &mut temp_eval, METHOD_FEATURES_ADD, &payload)
     })?;

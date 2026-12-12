@@ -248,38 +248,64 @@ fn workspace_host_wrapped_cylinder_boss_and_flipped_pocket_replay_undo_save_reop
 fn wrapped_cylinder_preview_and_commit_meet_native_latency_budgets() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
     let mut guids = TestGuids::default();
-    let host = WorkspaceHost::new(&mut ws, &mut guids, "0.1.0");
-    let (cyl_face, _, _) = create_cylinder_part(&host);
-    let sk = call_ok(
-        &host,
-        METHOD_SKETCH_CREATE,
-        json!({"plane": format!("wrapped:{cyl_face}@0.0")}),
-    )["sketchIndex"]
-        .as_i64()
-        .unwrap();
-    draw_rect_mm(&host, sk, -15.0, 15.0, 50.0, 90.0);
+    let sk = {
+        let host = WorkspaceHost::new(&mut ws, &mut guids, "0.1.0");
+        let (cyl_face, _, _) = create_cylinder_part(&host);
+        let sk = call_ok(
+            &host,
+            METHOD_SKETCH_CREATE,
+            json!({"plane": format!("wrapped:{cyl_face}@0.0")}),
+        )["sketchIndex"]
+            .as_i64()
+            .unwrap();
+        draw_rect_mm(&host, sk, -15.0, 15.0, 50.0, 90.0);
+        sk
+    };
+    let doc_id = ws.active_document_id().unwrap();
+    let pre = ws.evaluate_part(doc_id).unwrap();
+    let t_prev = Instant::now();
+    let preview_faces = {
+        let doc = ws.document(doc_id).unwrap().as_part().unwrap().document();
+        pre.preview_wrapped_cylinder_extrusion(
+            doc,
+            oblikovati_sketch::DocumentSketchId(sk as u64),
+            0,
+            1.5,
+            false,
+        )
+        .unwrap()
+    };
+    let preview_ms = t_prev.elapsed().as_secs_f64() * 1000.0;
+    assert!(preview_faces > 0, "expected non-empty wrapped preview mesh");
+    assert!(
+        preview_ms < 1000.0,
+        "wrapped cylinder preview {preview_ms:.2} ms exceeds 1000 ms budget"
+    );
 
-    // Measure 5 exact Boss commit cycles and verify p95 <= 1000 ms (#4187, #4189).
+    // Measure 5 exact Boss commit cycles and enforce the strict 1000 ms p95 budget (#4187, #4189).
     let mut commit_ms = Vec::new();
     for step in 0..5 {
         let t0 = Instant::now();
-        call_ok(
-            &host,
-            METHOD_FEATURES_ADD,
-            json!({"kind": "extrude", "args": {"name": format!("BossBench{step}"), "sketch": sk, "distance": "15 mm", "direction": "positive"}}),
-        );
+        {
+            let host = WorkspaceHost::new(&mut ws, &mut guids, "0.1.0");
+            call_ok(
+                &host,
+                METHOD_FEATURES_ADD,
+                json!({"kind": "extrude", "args": {"name": format!("BossBench{step}"), "sketch": sk, "distance": format!("{} mm", 15 + step), "direction": "positive"}}),
+            );
+        }
         commit_ms.push(t0.elapsed().as_secs_f64() * 1000.0);
-        call_ok(&host, METHOD_TRANSACTION_UNDO, json!({}));
+        {
+            let host = WorkspaceHost::new(&mut ws, &mut guids, "0.1.0");
+            call_ok(&host, METHOD_TRANSACTION_UNDO, json!({}));
+        }
+        // Re-sync cached prefix generation after undo so each iteration evaluates a fresh Boss commit.
+        let _ = ws.evaluate_part(doc_id).unwrap();
     }
     commit_ms.sort_by(f64::total_cmp);
     let p95_commit_ms = commit_ms[commit_ms.len() - 1];
-    // Enforce the 1000 ms #4187/#4189 budget in release; allow headroom for unoptimized llvm-cov CI VMs.
-    #[cfg(not(debug_assertions))]
-    let budget_ms = 1000.0;
-    #[cfg(debug_assertions)]
-    let budget_ms = 5000.0;
     assert!(
-        p95_commit_ms < budget_ms,
-        "wrapped cylinder exact commit p95 {p95_commit_ms:.2} ms exceeds {budget_ms:.0} ms budget"
+        p95_commit_ms < 1000.0,
+        "wrapped cylinder exact commit p95 {p95_commit_ms:.2} ms exceeds 1000 ms budget (samples: {commit_ms:?})"
     );
 }
