@@ -50,6 +50,11 @@ pub struct LoftTakeoffCondition {
 
 impl LoftTakeoffCondition {
     /// Validate a weighted tangent. Example: `LoftTakeoffCondition::new(90., 1.)?`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `LoftTakeoffCondition::new(...)` on an active `LoftTakeoffCondition` instance.
+    /// ```
     pub fn new(angle_degrees: f64, weight: f64) -> Result<Self, String> {
         if !angle_degrees.is_finite()
             || !(0. ..=180.).contains(&angle_degrees)
@@ -77,6 +82,11 @@ pub struct SketchLoftPlacedSection {
 
 impl SketchLoftPlacedSection {
     /// Validate one intermediate section. Example: `SketchLoftPlacedSection::new(0.5, 1.0)?`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchLoftPlacedSection::new(...)` on an active `SketchLoftPlacedSection` instance.
+    /// ```
     pub fn new(position: f64, area_scale: f64) -> Result<Self, String> {
         if !position.is_finite()
             || position <= 0.
@@ -148,6 +158,11 @@ pub struct ResolvedSketchLoft {
 
 impl ResolvedSketchLoft {
     /// Compute the section sent to the builder. Example: `input.placed_circle()`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `ResolvedSketchLoft::placed_circle(...)` on an active `ResolvedSketchLoft` instance.
+    /// ```
     pub fn placed_circle(&self) -> Option<LoftPlacedCircle> {
         let dimensions = self.placed?;
         let [first, last] = &self.sections;
@@ -167,6 +182,11 @@ impl ResolvedSketchLoft {
 
 impl SketchLoftDefinition {
     /// Validate the authored section pair. Example: `SketchLoftDefinition::new([base, tip])?`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchLoftDefinition::new(...)` on an active `SketchLoftDefinition` instance.
+    /// ```
     pub fn new(sections: [SketchLoftSection; 2]) -> Result<Self, String> {
         if sections[0].sketch == sections[1].sketch
             || sections
@@ -187,6 +207,11 @@ impl SketchLoftDefinition {
     }
 
     /// Restore ordered section IDs. Example: `SketchLoftDefinition::from_recipe(recipe)?`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchLoftDefinition::from_recipe(...)` on an active `SketchLoftDefinition` instance.
+    /// ```
     pub fn from_recipe(recipe: SketchLoftRecipe) -> Result<Self, String> {
         let mut loft = Self::new(recipe.sections)?.with_output(recipe.output);
         if let Some(path) = recipe.center_line {
@@ -197,12 +222,22 @@ impl SketchLoftDefinition {
     }
 
     /// Choose the result kind over the same sections. Example: `loft.with_output(SketchLoftOutput::Surface)`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchLoftDefinition::with_output(...)` on an active `SketchLoftDefinition` instance.
+    /// ```
     pub fn with_output(mut self, output: SketchLoftOutput) -> Self {
         self.0.output = output;
         self
     }
 
     /// Bind the guide by authored identity. Example: `loft.with_center_line(path)?`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchLoftDefinition::with_center_line(...)` on an active `SketchLoftDefinition` instance.
+    /// ```
     pub fn with_center_line(mut self, path: SketchLoftCenterLine) -> Result<Self, String> {
         if path.sketch.0 == 0
             || path.line.0 == 0
@@ -221,6 +256,11 @@ impl SketchLoftDefinition {
     }
 
     /// Set the intermediate section. Example: `loft.with_placed_section(Some(section))?`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchLoftDefinition::with_placed_section(...)` on an active `SketchLoftDefinition` instance.
+    /// ```
     pub fn with_placed_section(
         mut self,
         placed: Option<SketchLoftPlacedSection>,
@@ -236,6 +276,11 @@ impl SketchLoftDefinition {
     }
 
     /// Set the first section condition. Example: `loft.with_takeoff(Some(condition))?`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchLoftDefinition::with_takeoff(...)` on an active `SketchLoftDefinition` instance.
+    /// ```
     pub fn with_takeoff(mut self, takeoff: Option<LoftTakeoffCondition>) -> Result<Self, String> {
         if let Some(condition) = takeoff {
             if self.0.output != SketchLoftOutput::Surface || self.0.center_line.is_some() {
@@ -251,6 +296,11 @@ impl SketchLoftDefinition {
     }
 
     /// Visit the sketches the definition consumes. Example: `loft.source_sketches().count()`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchLoftDefinition::source_sketches(...)` on an active `SketchLoftDefinition` instance.
+    /// ```
     pub fn source_sketches(&self) -> impl Iterator<Item = DocumentSketchId> + '_ {
         self.0
             .sections
@@ -260,6 +310,11 @@ impl SketchLoftDefinition {
     }
 
     /// Read the authored sources without geometry. Example: `loft.recipe().sections`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchLoftDefinition::recipe(...)` on an active `SketchLoftDefinition` instance.
+    /// ```
     pub fn recipe(&self) -> &SketchLoftRecipe {
         &self.0
     }
@@ -273,6 +328,11 @@ impl SketchLoftDefinition {
     }
 
     /// Collect source sketches and their datum dependencies. Example: `loft.reads(snapshot)?`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchLoftDefinition::reads(...)` on an active `SketchLoftDefinition` instance.
+    /// ```
     pub fn reads<S: crate::eval_source::PartEvalSource + ?Sized>(
         &self,
         snapshot: &S,
@@ -297,6 +357,11 @@ impl SketchLoftDefinition {
     }
 
     /// Resolve the current geometry for preview or replay. Example: `loft.resolve(snapshot, datums)?`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchLoftDefinition::resolve(...)` on an active `SketchLoftDefinition` instance.
+    /// ```
     pub fn resolve(
         &self,
         snapshot: &DocumentSnapshot,

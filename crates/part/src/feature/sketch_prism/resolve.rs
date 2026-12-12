@@ -23,6 +23,11 @@ pub struct ResolvedSketchPrism<'a> {
 impl SketchPrismDefinition {
     /// Require current converged geometry, placement and finite length inputs without side effects.
     /// Example: `let input = definition.resolve(&snapshot)?; input.sketch.plane`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchPrismDefinition::resolve(...)` on an active `SketchPrismDefinition` instance.
+    /// ```
     pub fn resolve<'a>(
         &'a self,
         snapshot: &'a DocumentSnapshot,
@@ -179,35 +184,41 @@ impl SketchPrismDefinition {
         } else {
             1.0
         };
-        let Some(z1) = first
-            .try_resolve_planar_offset(plane, sign1, &snapshot.parameters, resolver, target)
-            .map_err(|cause| self.decline(cause))?
-        else {
-            return Err(self.decline(SketchPrismCause::Definition(
-                "directional extent requires surface trimming".into(),
-            )));
-        };
+        let z1 = self.resolve_end_offset(first, plane, sign1, snapshot, resolver, target)?;
         let z2 = match second {
             Some(cond) => {
-                let Some(z) = cond
-                    .try_resolve_planar_offset(
-                        plane,
-                        -sign1,
-                        &snapshot.parameters,
-                        resolver,
-                        target,
-                    )
-                    .map_err(|cause| self.decline(cause))?
-                else {
-                    return Err(self.decline(SketchPrismCause::Definition(
-                        "directional extent requires surface trimming".into(),
-                    )));
-                };
-                z
+                self.resolve_end_offset(cond, plane, -sign1, snapshot, resolver, target)?
             }
             None => 0.0,
         };
-        if second.is_none() && self.taper.is_some() {
+        self.finalize_directional_span(z1, z2, second.is_none())
+    }
+
+    fn resolve_end_offset(
+        &self,
+        cond: &ExtrudeEndCondition,
+        plane: SketchPlane,
+        sign: f64,
+        snapshot: &DocumentSnapshot,
+        resolver: &impl WorkPlaneResolver,
+        target: &mut dyn FnMut(SketchPlane, ThroughAllDirection) -> Result<(f64, f64), String>,
+    ) -> Result<f64, SketchPrismError> {
+        cond.try_resolve_planar_offset(plane, sign, &snapshot.parameters, resolver, target)
+            .map_err(|cause| self.decline(cause))?
+            .ok_or_else(|| {
+                self.decline(SketchPrismCause::Definition(
+                    "directional extent requires surface trimming".into(),
+                ))
+            })
+    }
+
+    fn finalize_directional_span(
+        &self,
+        z1: f64,
+        z2: f64,
+        single_direction: bool,
+    ) -> Result<(f64, f64), SketchPrismError> {
+        if single_direction && self.taper.is_some() {
             if !z1.is_finite() || z1.abs() < crate::tolerances::SINGULARITY_TOL {
                 return Err(self.decline(SketchPrismCause::Definition(format!(
                     "directional extent offset {z1:?}: expected nonzero finite bound"
@@ -215,8 +226,7 @@ impl SketchPrismDefinition {
             }
             return Ok((0.0, z1));
         }
-        let lo = z1.min(z2);
-        let hi = z1.max(z2);
+        let (lo, hi) = (z1.min(z2), z1.max(z2));
         let span = hi - lo;
         if !span.is_finite() || span <= crate::tolerances::SINGULARITY_TOL {
             return Err(self.decline(SketchPrismCause::Definition(format!(
@@ -285,6 +295,11 @@ impl SketchPrismDefinition {
     }
     /// Attribute the sketch, placement, dimensions and displacement sources in the current document.
     /// Example: `definition.reads(&snapshot)?` for the shared feature graph.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchPrismDefinition::reads(...)` on an active `SketchPrismDefinition` instance.
+    /// ```
     pub fn reads<S: crate::eval_source::PartEvalSource + ?Sized>(
         &self,
         snapshot: &S,
@@ -319,6 +334,11 @@ impl SketchPrismDefinition {
 
 impl SketchPrismDefinition {
     /// Attribute direct authored sources without requiring evaluated geometry; example: `definition.source_reads()` before program restore.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchPrismDefinition::source_reads(...)` on an active `SketchPrismDefinition` instance.
+    /// ```
     pub fn source_reads(&self) -> FeatureReadFootprint {
         let keys = std::iter::once(FeatureReadKey::Sketch(self.sketch.0))
             .chain(

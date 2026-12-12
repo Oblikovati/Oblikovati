@@ -3,12 +3,12 @@
 
 use crate::{
     document::AssemblyDocument,
-    slices::wire::{decode_json, encode_json, wire_err},
+    slices::{
+        wire::{decode_json, encode_json, wire_err},
+        wire_relations_health::compute_health,
+    },
 };
-use oblikovati_api::{
-    types::{Point, Vector},
-    wire::*,
-};
+use oblikovati_api::wire::*;
 use oblikovati_foundation::DomainError;
 
 /// Dispatch read-only queries for constraints, constraint health, joints, and patterns.
@@ -46,55 +46,12 @@ fn try_constraint_command(
     json: &str,
 ) -> Option<Result<String, DomainError>> {
     Some(match method {
-        METHOD_ASSEMBLY_CONSTRAINTS_ADD_MATE => {
-            let a: AddMateArgs = match decode_json(method, json) {
-                Ok(v) => v,
-                Err(e) => return Some(Err(e)),
-            };
-            let sol = if a.solution.eq_ignore_ascii_case("aligned") {
-                "aligned"
-            } else {
-                "opposed"
-            };
-            add_constraint(doc, "mate", "Mate", a.a, a.b, a.offset, sol)
-        }
-        METHOD_ASSEMBLY_CONSTRAINTS_ADD_FLUSH => {
-            let a: AddFlushArgs = match decode_json(method, json) {
-                Ok(v) => v,
-                Err(e) => return Some(Err(e)),
-            };
-            add_constraint(doc, "flush", "Flush", a.a, a.b, a.offset, "")
-        }
-        METHOD_ASSEMBLY_CONSTRAINTS_ADD_ANGLE => {
-            let a: AddAngleArgs = match decode_json(method, json) {
-                Ok(v) => v,
-                Err(e) => return Some(Err(e)),
-            };
-            add_constraint(doc, "angle", "Angle", a.a, a.b, a.angle, &a.solution)
-        }
-        METHOD_ASSEMBLY_CONSTRAINTS_ADD_TANGENT => {
-            let a: AddTangentArgs = match decode_json(method, json) {
-                Ok(v) => v,
-                Err(e) => return Some(Err(e)),
-            };
-            let sol = if a.inside { "inside" } else { "outside" };
-            add_constraint(doc, "tangent", "Tangent", a.a, a.b, 0.0, sol)
-        }
-        METHOD_ASSEMBLY_CONSTRAINTS_ADD_INSERT => {
-            let a: AddInsertArgs = match decode_json(method, json) {
-                Ok(v) => v,
-                Err(e) => return Some(Err(e)),
-            };
-            let sol = if a.aligned { "aligned" } else { "opposed" };
-            add_constraint(doc, "insert", "Insert", a.a, a.b, a.offset, sol)
-        }
-        METHOD_ASSEMBLY_CONSTRAINTS_ADD_SYMMETRY => {
-            let a: AddSymmetryArgs = match decode_json(method, json) {
-                Ok(v) => v,
-                Err(e) => return Some(Err(e)),
-            };
-            add_constraint(doc, "symmetry", "Symmetry", a.a, a.b, 0.0, "")
-        }
+        METHOD_ASSEMBLY_CONSTRAINTS_ADD_MATE => handle_add_mate(doc, method, json),
+        METHOD_ASSEMBLY_CONSTRAINTS_ADD_FLUSH => handle_add_flush(doc, method, json),
+        METHOD_ASSEMBLY_CONSTRAINTS_ADD_ANGLE => handle_add_angle(doc, method, json),
+        METHOD_ASSEMBLY_CONSTRAINTS_ADD_TANGENT => handle_add_tangent(doc, method, json),
+        METHOD_ASSEMBLY_CONSTRAINTS_ADD_INSERT => handle_add_insert(doc, method, json),
+        METHOD_ASSEMBLY_CONSTRAINTS_ADD_SYMMETRY => handle_add_symmetry(doc, method, json),
         METHOD_ASSEMBLY_CONSTRAINTS_DELETE => handle_constraint_delete(doc, json),
         METHOD_ASSEMBLY_CONSTRAINTS_SET_LIMITS => handle_constraint_limits(doc, json),
         METHOD_ASSEMBLY_CONSTRAINTS_SOLVE => encode_json(&compute_health(doc)),
@@ -102,7 +59,68 @@ fn try_constraint_command(
     })
 }
 
-fn add_constraint(
+fn handle_add_mate(
+    doc: &mut AssemblyDocument,
+    method: &str,
+    json: &str,
+) -> Result<String, DomainError> {
+    let a: AddMateArgs = decode_json(method, json)?;
+    let sol = if a.solution.eq_ignore_ascii_case("aligned") {
+        "aligned"
+    } else {
+        "opposed"
+    };
+    add_constraint(doc, "mate", "Mate", a.a, a.b, a.offset, sol)
+}
+
+fn handle_add_flush(
+    doc: &mut AssemblyDocument,
+    method: &str,
+    json: &str,
+) -> Result<String, DomainError> {
+    let a: AddFlushArgs = decode_json(method, json)?;
+    add_constraint(doc, "flush", "Flush", a.a, a.b, a.offset, "")
+}
+
+fn handle_add_angle(
+    doc: &mut AssemblyDocument,
+    method: &str,
+    json: &str,
+) -> Result<String, DomainError> {
+    let a: AddAngleArgs = decode_json(method, json)?;
+    add_constraint(doc, "angle", "Angle", a.a, a.b, a.angle, &a.solution)
+}
+
+fn handle_add_tangent(
+    doc: &mut AssemblyDocument,
+    method: &str,
+    json: &str,
+) -> Result<String, DomainError> {
+    let a: AddTangentArgs = decode_json(method, json)?;
+    let sol = if a.inside { "inside" } else { "outside" };
+    add_constraint(doc, "tangent", "Tangent", a.a, a.b, 0.0, sol)
+}
+
+fn handle_add_insert(
+    doc: &mut AssemblyDocument,
+    method: &str,
+    json: &str,
+) -> Result<String, DomainError> {
+    let a: AddInsertArgs = decode_json(method, json)?;
+    let sol = if a.aligned { "aligned" } else { "opposed" };
+    add_constraint(doc, "insert", "Insert", a.a, a.b, a.offset, sol)
+}
+
+fn handle_add_symmetry(
+    doc: &mut AssemblyDocument,
+    method: &str,
+    json: &str,
+) -> Result<String, DomainError> {
+    let a: AddSymmetryArgs = decode_json(method, json)?;
+    add_constraint(doc, "symmetry", "Symmetry", a.a, a.b, 0.0, "")
+}
+
+pub(super) fn add_constraint(
     doc: &mut AssemblyDocument,
     kind: &str,
     prefix: &str,
@@ -318,7 +336,10 @@ fn mutate_joint_by_id(
     .ok_or_else(|| wire_err(method, format!("existing joint id, got {id}")))
 }
 
-fn validate_geom_ref(doc: &AssemblyDocument, r: &ConstraintGeomRef) -> Result<(), DomainError> {
+pub(super) fn validate_geom_ref(
+    doc: &AssemblyDocument,
+    r: &ConstraintGeomRef,
+) -> Result<(), DomainError> {
     if r.occurrence == 0 {
         return Ok(());
     }
@@ -337,108 +358,4 @@ fn joint_dof(kind: &str, locked: bool) -> i64 {
         "planar" | "ball" => 3,
         _ => 6,
     }
-}
-
-fn compute_health(doc: &AssemblyDocument) -> AssemblyHealthResult {
-    let st = doc.wire_state();
-    let active_c = st.constraints.iter().filter(|c| !c.suppressed).count() as i64;
-    let mut total_dof: i64 = 0;
-    let mut occ_dofs = Vec::new();
-    for row in doc.occurrences() {
-        if row.suppressed {
-            continue;
-        }
-        let center = row
-            .placement()
-            .map(|m| Point {
-                x: m.cells[3],
-                y: m.cells[7],
-                z: m.cells[11],
-            })
-            .unwrap_or_default();
-        let (free_t, free_r) = if row.grounded {
-            (0, 0)
-        } else {
-            let mut rt = 0_i64;
-            let mut rr = 0_i64;
-            for c in st.constraints.iter().filter(|c| !c.suppressed) {
-                if c.a.occurrence == row.session_id || c.b.occurrence == row.session_id {
-                    let (dt, dr) = match c.type_.as_str() {
-                        "mate" | "flush" | "tangent" | "symmetry" => (1, 2),
-                        "angle" => (0, 1),
-                        "insert" => (3, 2),
-                        _ => (0, 0),
-                    };
-                    rt += dt;
-                    rr += dr;
-                }
-            }
-            for j in st.joints.iter().filter(|j| !j.suppressed) {
-                if j.a.occurrence == row.session_id || j.b.occurrence == row.session_id {
-                    let (dt, dr) = if j.locked {
-                        (3, 3)
-                    } else {
-                        match j.type_.as_str() {
-                            "rigid" => (3, 3),
-                            "rotational" => (3, 2),
-                            "slider" => (2, 3),
-                            "cylindrical" => (2, 2),
-                            "planar" => (1, 2),
-                            "ball" => (3, 0),
-                            _ => (0, 0),
-                        }
-                    };
-                    rt += dt;
-                    rr += dr;
-                }
-            }
-            ((3 - rt).max(0), (3 - rr).max(0))
-        };
-        let dof = free_t + free_r;
-        total_dof += dof;
-        occ_dofs.push(OccurrenceDOFInfo {
-            occurrence: row.session_id,
-            degrees_of_freedom: dof,
-            translation_count: free_t,
-            rotation_count: free_r,
-            center,
-            translation_axes: basis_axes(free_t),
-            rotation_axes: basis_axes(free_r),
-        });
-    }
-    let status = if total_dof > 0 {
-        "under-constrained"
-    } else {
-        "well-constrained"
-    };
-    AssemblyHealthResult {
-        status: status.into(),
-        constraints: active_c,
-        redundant: 0,
-        degrees_of_freedom: total_dof,
-        occurrences: (!occ_dofs.is_empty()).then_some(occ_dofs),
-        converged: true,
-    }
-}
-
-fn basis_axes(count: i64) -> Option<Vec<Vector>> {
-    let basis = [
-        Vector {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
-        Vector {
-            x: 0.0,
-            y: 1.0,
-            z: 0.0,
-        },
-        Vector {
-            x: 0.0,
-            y: 0.0,
-            z: 1.0,
-        },
-    ];
-    let n = usize::try_from(count.clamp(0, 3)).unwrap_or(0);
-    (n > 0).then(|| basis[..n].to_vec())
 }

@@ -35,6 +35,7 @@ mod dimension_ops;
 mod dimension_style;
 #[cfg(test)]
 mod dimension_tests;
+mod dimension_tolerance;
 mod general_table;
 mod general_table_csv;
 mod general_table_layout;

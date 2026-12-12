@@ -58,25 +58,42 @@ pub(super) fn handle_view_curves(
 ) -> Result<String, DomainError> {
     let args: ViewCurvesArgs = decode_json(METHOD_DRAWING_VIEWS_CURVES, json)?;
     let view = find_view(doc, doc.active_sheet(), &args.view)?;
-    let mut segments = Vec::new();
-    if let Some(part) = src {
-        let projected = DrawingProjectionService::project_part(view, part)?;
-        for line in projected.lines {
-            for pair in line.points.windows(2) {
-                segments.push(DrawingCurveSegment {
-                    ax: pair[0][0],
-                    ay: pair[0][1],
-                    bx: pair[1][0],
-                    by: pair[1][1],
-                    visible: !line.hidden,
-                    ..DrawingCurveSegment::default()
-                });
-            }
-        }
-    }
+    let segments = match src {
+        Some(part) => project_view_segments(view, part)?,
+        None => Vec::new(),
+    };
     encode_json(&ViewCurvesResult {
         segments: Some(segments),
     })
+}
+
+fn project_view_segments(
+    view: &crate::model::DrawingBaseViewDefinition,
+    part: &EvaluatedPart,
+) -> Result<Vec<DrawingCurveSegment>, DomainError> {
+    let projected = DrawingProjectionService::project_part(view, part)?;
+    let mut segments = Vec::new();
+    for line in projected.lines {
+        append_line_segments(&mut segments, &line.points, !line.hidden);
+    }
+    Ok(segments)
+}
+
+fn append_line_segments(
+    segments: &mut Vec<DrawingCurveSegment>,
+    points: &[[f64; 2]],
+    visible: bool,
+) {
+    for pair in points.windows(2) {
+        segments.push(DrawingCurveSegment {
+            ax: pair[0][0],
+            ay: pair[0][1],
+            bx: pair[1][0],
+            by: pair[1][1],
+            visible,
+            ..DrawingCurveSegment::default()
+        });
+    }
 }
 
 fn handle_add_auxiliary(

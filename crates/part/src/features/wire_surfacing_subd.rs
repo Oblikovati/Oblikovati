@@ -68,30 +68,43 @@ fn parse_convert_freeform(
 ) -> Result<(Option<String>, SurfacingOperation), DomainError> {
     let args: ConvertFreeformWireArgs =
         serde_json::from_value(p.clone()).map_err(|e| wire_err(kind, e))?;
-    if !args.vertices.is_empty() && !args.faces.is_empty() {
-        validate_subd_params(
-            kind,
-            &args.vertices,
-            &args.faces,
-            args.subdiv_levels,
-            &args.edge_creases,
-            &args.vertex_creases,
-        )?;
-        return Ok((
-            args.name,
-            SurfacingOperation::SubdSurface {
-                vertices: args.vertices,
-                faces: args.faces,
-                subdiv_levels: args.subdiv_levels,
-                edge_creases: args.edge_creases,
-                vertex_creases: args.vertex_creases,
-            },
-        ));
-    }
+    let (vertices, faces) = if !args.vertices.is_empty() && !args.faces.is_empty() {
+        (args.vertices, args.faces)
+    } else {
+        resolve_freeform_cage(doc, kind, &args)?
+    };
+    validate_subd_params(
+        kind,
+        &vertices,
+        &faces,
+        args.subdiv_levels,
+        &args.edge_creases,
+        &args.vertex_creases,
+    )?;
+    Ok((
+        args.name,
+        SurfacingOperation::SubdSurface {
+            vertices,
+            faces,
+            subdiv_levels: args.subdiv_levels,
+            edge_creases: args.edge_creases,
+            vertex_creases: args.vertex_creases,
+        },
+    ))
+}
+
+type SubdCageTuple = (Vec<[f64; 3]>, Vec<Vec<usize>>);
+
+fn resolve_freeform_cage(
+    doc: &PartDocument,
+    kind: &str,
+    args: &ConvertFreeformWireArgs,
+) -> Result<SubdCageTuple, DomainError> {
     let feature_name = args
         .freeform_feature
-        .or(args.source_feature)
-        .or(args.feature)
+        .as_deref()
+        .or(args.source_feature.as_deref())
+        .or(args.feature.as_deref())
         .ok_or_else(|| wire_err(kind, "freeformFeature name or vertices+faces cage"))?;
     let record = doc
         .features()
@@ -105,26 +118,9 @@ fn parse_convert_freeform(
             format!("Freeform feature, but {feature_name:?} is not Freeform"),
         ));
     };
-    let snapshot = doc.to_eval_snapshot();
-    let cage = freeform_to_subd_cage(&snapshot, def).map_err(|e| wire_err(kind, e))?;
-    validate_subd_params(
-        kind,
-        &cage.vertices,
-        &cage.faces,
-        args.subdiv_levels,
-        &args.edge_creases,
-        &args.vertex_creases,
-    )?;
-    Ok((
-        args.name,
-        SurfacingOperation::SubdSurface {
-            vertices: cage.vertices,
-            faces: cage.faces,
-            subdiv_levels: args.subdiv_levels,
-            edge_creases: args.edge_creases,
-            vertex_creases: args.vertex_creases,
-        },
-    ))
+    let cage =
+        freeform_to_subd_cage(&doc.to_eval_snapshot(), def).map_err(|e| wire_err(kind, e))?;
+    Ok((cage.vertices, cage.faces))
 }
 
 fn validate_subd_params(

@@ -7,6 +7,7 @@ mod wire;
 mod wire_occurrences;
 mod wire_patterns;
 mod wire_relations;
+mod wire_relations_health;
 
 pub use wire::{ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS};
 
@@ -65,6 +66,13 @@ impl AssemblyCommandKind {
         Self::Transform,
     ];
 
+    /// Return the canonical command identifier for this assembly command slice.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_assembly::AssemblyCommandKind;
+    /// assert_eq!(AssemblyCommandKind::Place.command_id(), "Assembly.Place");
+    /// ```
     pub const fn command_id(self) -> &'static str {
         spec_for(self).meta.command_id
     }
@@ -77,10 +85,24 @@ pub struct AssemblyCommandSlice {
 }
 
 impl AssemblyCommandSlice {
+    /// Construct a vertical slice wrapper for `kind`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_assembly::{AssemblyCommandKind, AssemblyCommandSlice};
+    /// let _slice = AssemblyCommandSlice::new(AssemblyCommandKind::Place);
+    /// ```
     pub const fn new(kind: AssemblyCommandKind) -> Self {
         Self { kind }
     }
 
+    /// Return all registered assembly command slices in canonical order.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_assembly::AssemblyCommandSlice;
+    /// assert!(!AssemblyCommandSlice::all().is_empty());
+    /// ```
     pub fn all() -> Vec<Self> {
         AssemblyCommandKind::ALL
             .iter()
@@ -90,6 +112,14 @@ impl AssemblyCommandSlice {
     }
 
     /// Dispatch any canonical Assembly wire request against an [`AssemblyDocument`].
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_assembly::{AssemblyCommandSlice, AssemblyDocument};
+    /// fn run(doc: &mut AssemblyDocument) {
+    ///     let _ = AssemblyCommandSlice::dispatch_wire(doc, "assembly.occurrences", "{}");
+    /// }
+    /// ```
     pub fn dispatch_wire(
         doc: &mut AssemblyDocument,
         method: &str,
@@ -99,6 +129,14 @@ impl AssemblyCommandSlice {
     }
 
     /// Dispatch a read-only Assembly wire query without mutating the document.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_assembly::{AssemblyCommandSlice, AssemblyDocument};
+    /// fn query(doc: &AssemblyDocument) {
+    ///     let _ = AssemblyCommandSlice::dispatch_query(doc, "assembly.occurrences", "{}");
+    /// }
+    /// ```
     pub fn dispatch_query(
         doc: &AssemblyDocument,
         method: &str,

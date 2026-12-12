@@ -65,6 +65,12 @@ impl DrawingToleranceMethod {
     ];
 
     /// Display label in the Edit Dimension tolerance method list.
+    ///
+    /// # Example
+    /// ```ignore
+    /// use oblikovati_drawing::model::DrawingToleranceMethod;
+    /// assert_eq!(DrawingToleranceMethod::Basic.label(), "Basic");
+    /// ```
     pub fn label(self) -> &'static str {
         match self {
             Self::Default => "Default",
@@ -182,7 +188,16 @@ pub struct FormattedDrawingDimension {
 
 impl DrawingDimensionDefinition {
     /// Create a default dimension with canonical settings.
-    /// Example: `DrawingDimensionDefinition::new("Dim1", "VIEW1", DrawingDimensionKind::LinearHorizontal, [0., 0.], [10., 0.], [5., -8.], 10.)`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// use oblikovati_drawing::model::{DrawingDimensionDefinition, DrawingDimensionKind};
+    /// let dim = DrawingDimensionDefinition::new(
+    ///     "Dim1", "VIEW1", DrawingDimensionKind::LinearHorizontal,
+    ///     [0.0, 0.0], [10.0, 0.0], [5.0, -8.0], 10.0,
+    /// );
+    /// assert_eq!(dim.name, "Dim1");
+    /// ```
     pub fn new(
         name: impl Into<String>,
         view_name: impl Into<String>,
@@ -233,16 +248,37 @@ impl DrawingDimensionDefinition {
     }
 
     /// Resolve effective precision (0..=8) from override or assigned style.
+    ///
+    /// # Example
+    /// ```ignore
+    /// use oblikovati_drawing::model::{DrawingDimensionDefinition, DrawingDimensionKind, DrawingDimensionStyle};
+    /// let dim = DrawingDimensionDefinition::new("D1", "V1", DrawingDimensionKind::LinearHorizontal, [0.0; 2], [10.0, 0.0], [5.0, 0.0], 10.0);
+    /// assert!(dim.effective_precision(&DrawingDimensionStyle::default()) <= 8);
+    /// ```
     pub fn effective_precision(&self, style: &DrawingDimensionStyle) -> usize {
         self.precision.unwrap_or(style.linear_precision).min(8) as usize
     }
 
     /// Return the precise model value converted into the style's linear units.
+    ///
+    /// # Example
+    /// ```ignore
+    /// use oblikovati_drawing::model::{DrawingDimensionDefinition, DrawingDimensionKind, DrawingDimensionStyle};
+    /// let dim = DrawingDimensionDefinition::new("D1", "V1", DrawingDimensionKind::LinearHorizontal, [0.0; 2], [10.0, 0.0], [5.0, 0.0], 10.0);
+    /// assert!(dim.model_value_in_style_units(&DrawingDimensionStyle::default()) > 0.0);
+    /// ```
     pub fn model_value_in_style_units(&self, style: &DrawingDimensionStyle) -> f64 {
         style.linear_unit.from_mm(self.model_value_mm)
     }
 
     /// Format the dimension text and frame decoration for display on the drawing sheet.
+    ///
+    /// # Example
+    /// ```ignore
+    /// use oblikovati_drawing::model::{DrawingDimensionDefinition, DrawingDimensionKind, DrawingDimensionStyle};
+    /// let dim = DrawingDimensionDefinition::new("D1", "V1", DrawingDimensionKind::LinearHorizontal, [0.0; 2], [10.0, 0.0], [5.0, 0.0], 10.0);
+    /// assert!(!dim.format(&DrawingDimensionStyle::default()).primary_text.is_empty());
+    /// ```
     pub fn format(&self, style: &DrawingDimensionStyle) -> FormattedDrawingDimension {
         let inspection_shape = if self.inspection_enabled {
             self.inspection_shape
@@ -250,17 +286,41 @@ impl DrawingDimensionDefinition {
             DrawingInspectionShape::None
         };
         if self.hide_dimension_value {
-            let trimmed = self.text_template.replace("<<>>", "");
-            let text = if trimmed.trim().is_empty() {
-                "<TEXT>".to_string()
-            } else {
-                trimmed
-            };
-            return plain_formatted(text, false, inspection_shape);
+            return self.format_hidden(inspection_shape);
         }
         let prec = self.effective_precision(style);
-        let tol_prec = self.tolerance_precision.min(8) as usize;
         let nominal_val = self.model_value_in_style_units(style);
+        let ctx = super::dimension_tolerance::ToleranceFormatCtx {
+            nominal: self.format_nominal(style, nominal_val, prec),
+            nominal_val,
+            prec,
+            tol_prec: self.tolerance_precision.min(8) as usize,
+            style,
+            inspection_shape,
+        };
+        let mut out = self.apply_tolerance(ctx);
+        if self.text_template != "<<>>" && !self.text_template.is_empty() {
+            out.primary_text = self.text_template.replace("<<>>", &out.primary_text);
+        }
+        out
+    }
+
+    fn format_hidden(&self, inspection_shape: DrawingInspectionShape) -> FormattedDrawingDimension {
+        let trimmed = self.text_template.replace("<<>>", "");
+        let text = if trimmed.trim().is_empty() {
+            "<TEXT>".to_string()
+        } else {
+            trimmed
+        };
+        super::dimension_tolerance::plain_formatted(text, false, inspection_shape)
+    }
+
+    fn format_nominal(
+        &self,
+        style: &DrawingDimensionStyle,
+        nominal_val: f64,
+        prec: usize,
+    ) -> String {
         let suffix = if style.unit_string {
             format!(" {}", style.linear_unit.suffix())
         } else {
@@ -277,172 +337,11 @@ impl DrawingDimensionDefinition {
             } else {
                 format!("{nominal_val:.prec$}")
             };
-        let nominal = format!("{radius_prefix}{}{base_num}{suffix}", style.prefix);
-        let mut out = self.apply_tolerance(
-            nominal,
-            nominal_val,
-            prec,
-            tol_prec,
-            style,
-            inspection_shape,
-        );
-        if self.text_template != "<<>>" && !self.text_template.is_empty() {
-            out.primary_text = self.text_template.replace("<<>>", &out.primary_text);
-        }
-        out
-    }
-
-    fn apply_tolerance(
-        &self,
-        nominal: String,
-        nominal_val: f64,
-        prec: usize,
-        tol_prec: usize,
-        style: &DrawingDimensionStyle,
-        inspection_shape: DrawingInspectionShape,
-    ) -> FormattedDrawingDimension {
-        let up = self.upper_tolerance;
-        let lo = self.lower_tolerance;
-        let (fit_up_mm, fit_lo_mm) =
-            iso_hole_fit_deviations_mm(&self.hole_fit, self.model_value_mm);
-        let fit_up = style.linear_unit.from_mm(fit_up_mm);
-        let fit_lo = style.linear_unit.from_mm(fit_lo_mm);
-        match self.tolerance_method {
-            DrawingToleranceMethod::Default => plain_formatted(nominal, false, inspection_shape),
-            DrawingToleranceMethod::Basic => plain_formatted(nominal, true, inspection_shape),
-            DrawingToleranceMethod::Reference => {
-                plain_formatted(format!("({nominal})"), false, inspection_shape)
-            }
-            DrawingToleranceMethod::Symmetric => plain_formatted(
-                format!("{nominal} \u{00B1} {:.tol_prec$}", up.abs()),
-                false,
-                inspection_shape,
-            ),
-            DrawingToleranceMethod::Deviation => FormattedDrawingDimension {
-                primary_text: nominal,
-                stacked_upper: Some(format!("+{:.tol_prec$}", up.abs())),
-                stacked_lower: Some(format!("-{:.tol_prec$}", lo.abs())),
-                stacked_in_parens: false,
-                stacked_divider: false,
-                basic_frame: false,
-                inspection_shape,
-            },
-            DrawingToleranceMethod::LimitsStacked => FormattedDrawingDimension {
-                primary_text: String::new(),
-                stacked_upper: Some(format!("{:.prec$}", nominal_val + up)),
-                stacked_lower: Some(format!("{:.prec$}", nominal_val - lo.abs())),
-                stacked_in_parens: false,
-                stacked_divider: false,
-                basic_frame: false,
-                inspection_shape,
-            },
-            DrawingToleranceMethod::LimitsLinear => plain_formatted(
-                format!(
-                    "{:.prec$} - {:.prec$}",
-                    nominal_val - lo.abs(),
-                    nominal_val + up
-                ),
-                false,
-                inspection_shape,
-            ),
-            DrawingToleranceMethod::Max => {
-                plain_formatted(format!("{nominal} MAX"), false, inspection_shape)
-            }
-            DrawingToleranceMethod::Min => {
-                plain_formatted(format!("{nominal} MIN"), false, inspection_shape)
-            }
-            DrawingToleranceMethod::LimitsFitsStacked => FormattedDrawingDimension {
-                primary_text: nominal,
-                stacked_upper: Some(self.hole_fit.clone()),
-                stacked_lower: Some(self.shaft_fit.clone()),
-                stacked_in_parens: false,
-                stacked_divider: true,
-                basic_frame: false,
-                inspection_shape,
-            },
-            DrawingToleranceMethod::LimitsFitsLinear => plain_formatted(
-                format!("{nominal} {}/{}", self.hole_fit, self.shaft_fit),
-                false,
-                inspection_shape,
-            ),
-            DrawingToleranceMethod::LimitsFitsShowSize => FormattedDrawingDimension {
-                primary_text: format!("{nominal} {}", self.hole_fit),
-                stacked_upper: Some(format!("{:.prec$}", nominal_val + fit_up)),
-                stacked_lower: Some(format!("{:.prec$}", nominal_val + fit_lo)),
-                stacked_in_parens: true,
-                stacked_divider: false,
-                basic_frame: false,
-                inspection_shape,
-            },
-            DrawingToleranceMethod::LimitsFitsShowTolerance => FormattedDrawingDimension {
-                primary_text: format!("{nominal} {}", self.hole_fit),
-                stacked_upper: Some(format_signed(fit_up, tol_prec)),
-                stacked_lower: Some(format_signed(fit_lo, tol_prec)),
-                stacked_in_parens: true,
-                stacked_divider: false,
-                basic_frame: false,
-                inspection_shape,
-            },
-        }
+        format!("{radius_prefix}{}{base_num}{suffix}", style.prefix)
     }
 }
 
-/// Approximate ISO 286 hole fit deviations `(upper_mm, lower_mm)` for common designations.
-pub fn iso_hole_fit_deviations_mm(designation: &str, nominal_mm: f64) -> (f64, f64) {
-    let it_base = if nominal_mm <= 3.0 {
-        0.006
-    } else if nominal_mm <= 6.0 {
-        0.008
-    } else if nominal_mm <= 10.0 {
-        0.009
-    } else if nominal_mm <= 18.0 {
-        0.011
-    } else if nominal_mm <= 30.0 {
-        0.013
-    } else if nominal_mm <= 50.0 {
-        0.016
-    } else if nominal_mm <= 80.0 {
-        0.019
-    } else if nominal_mm <= 120.0 {
-        0.022
-    } else {
-        0.025
-    };
-    match designation {
-        "H6" => (it_base, 0.0),
-        "H7" => (it_base * 1.58, 0.0),
-        "H8" => (it_base * 2.42, 0.0),
-        "H9" => (it_base * 3.89, 0.0),
-        "H11" => (it_base * 10.0, 0.0),
-        "G7" => (it_base * 1.58 + 0.010, 0.010),
-        "JS7" => (it_base * 0.79, -it_base * 0.79),
-        _ => (it_base * 1.58, 0.0),
-    }
-}
-
-fn format_signed(value: f64, precision: usize) -> String {
-    if value < -crate::tolerances::MODEL_EPS {
-        format!("-{:.precision$}", value.abs())
-    } else {
-        format!("+{:.precision$}", value.abs())
-    }
-}
-
-fn plain_formatted(
-    primary_text: String,
-    basic_frame: bool,
-    inspection_shape: DrawingInspectionShape,
-) -> FormattedDrawingDimension {
-    FormattedDrawingDimension {
-        primary_text,
-        stacked_upper: None,
-        stacked_lower: None,
-        stacked_in_parens: false,
-        stacked_divider: false,
-        basic_frame,
-        inspection_shape,
-    }
-}
+pub use super::dimension_tolerance::iso_hole_fit_deviations_mm;
 
 fn default_text_template() -> String {
     "<<>>".into()

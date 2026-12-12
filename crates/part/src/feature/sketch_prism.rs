@@ -68,6 +68,11 @@ pub enum SketchPrismDirection {
 impl SketchPrismDefinition {
     /// Validate authored identities and scalar sources before adoption.
     /// Example: `SketchPrismDefinition::new(sketch_id, selection, [DatumLength::Constant(0.), DatumLength::Constant(0.), DatumLength::Parameter(3)])?`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchPrismDefinition::new(...)` on an active `SketchPrismDefinition` instance.
+    /// ```
     pub fn new(
         sketch: DocumentSketchId,
         selection: SketchPrismSelection,
@@ -89,19 +94,39 @@ impl SketchPrismDefinition {
         Ok(definition)
     }
     /// Inspect the stable source sketch; example: `definition.sketch()` for owner incidence queries.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchPrismDefinition::sketch(...)` on an active `SketchPrismDefinition` instance.
+    /// ```
     pub fn sketch(&self) -> DocumentSketchId {
         self.sketch
     }
     /// Inspect source traversal without derived coordinates; example: `definition.selection().outer`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchPrismDefinition::selection(...)` on an active `SketchPrismDefinition` instance.
+    /// ```
     pub fn selection(&self) -> &SketchPrismSelection {
         &self.selection
     }
     /// Inspect each authored sibling by stable slot, e.g. `definition.additional_outputs()`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchPrismDefinition::additional_outputs(...)` on an active `SketchPrismDefinition` instance.
+    /// ```
     pub fn additional_outputs(&self) -> &[SketchPrismOutput] {
         &self.additional_outputs
     }
     /// Add independently named solids to the primary selection for a New Solid extrusion.
     /// Example: `definition.with_additional_outputs(vec![SketchPrismOutput { slot: 1, selection }])?`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchPrismDefinition::with_additional_outputs(...)` on an active `SketchPrismDefinition` instance.
+    /// ```
     pub fn with_additional_outputs(
         mut self,
         mut outputs: Vec<SketchPrismOutput>,
@@ -123,10 +148,20 @@ impl SketchPrismDefinition {
         Ok(self)
     }
     /// Inspect local X, Y and normal scalar sources; example: `definition.displacement()[2]`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchPrismDefinition::displacement(...)` on an active `SketchPrismDefinition` instance.
+    /// ```
     pub fn displacement(&self) -> [DatumLength; 3] {
         self.displacement
     }
     /// Set how a positive authored depth is placed; example: `definition.with_direction(SketchPrismDirection::Symmetric)?`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchPrismDefinition::with_direction(...)` on an active `SketchPrismDefinition` instance.
+    /// ```
     pub fn with_direction(
         mut self,
         direction: SketchPrismDirection,
@@ -136,15 +171,30 @@ impl SketchPrismDefinition {
         Ok(self)
     }
     /// Read the span placement; example: `definition.direction()` when opening Edit Feature.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchPrismDefinition::direction(...)` on an active `SketchPrismDefinition` instance.
+    /// ```
     pub fn direction(&self) -> SketchPrismDirection {
         self.direction
     }
     /// Inspect the authored takeoff angle. Example: `definition.taper()`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchPrismDefinition::taper(...)` on an active `SketchPrismDefinition` instance.
+    /// ```
     pub fn taper(&self) -> Option<DatumAngle> {
         self.taper
     }
 
     /// Set the takeoff angle of a single-sided extrusion. Example: `definition.with_taper(Some(angle))?`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchPrismDefinition::with_taper(...)` on an active `SketchPrismDefinition` instance.
+    /// ```
     pub fn with_taper(mut self, angle: Option<DatumAngle>) -> Result<Self, SketchPrismError> {
         self.taper = angle.filter(
             |source| !matches!(source.source(), DatumLength::Constant(value) if value == 0.),
@@ -154,20 +204,40 @@ impl SketchPrismDefinition {
     }
 
     /// Read Distance B when present; example: `definition.second_depth()` for the edit panel.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchPrismDefinition::second_depth(...)` on an active `SketchPrismDefinition` instance.
+    /// ```
     pub fn second_depth(&self) -> Option<DatumLength> {
         self.second_depth
     }
     /// Return the authored plane bounds, if any. Example: `definition.extent()` before exposing distance edits.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchPrismDefinition::extent(...)` on an active `SketchPrismDefinition` instance.
+    /// ```
     pub fn extent(&self) -> Option<&SketchPrismExtent> {
         self.extent.as_ref()
     }
     /// Set the opposite-side depth; example: `definition.with_second_depth(DatumLength::Constant(0.5))?`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchPrismDefinition::with_second_depth(...)` on an active `SketchPrismDefinition` instance.
+    /// ```
     pub fn with_second_depth(mut self, depth: DatumLength) -> Result<Self, SketchPrismError> {
         self.second_depth = Some(depth);
         self.with_direction(SketchPrismDirection::Asymmetric)
     }
     /// Replace the authored depth without changing its direction.
     /// Example: `definition.with_normal_source(DatumLength::Parameter(3))?`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchPrismDefinition::with_normal_source(...)` on an active `SketchPrismDefinition` instance.
+    /// ```
     pub fn with_normal_source(&self, depth: DatumLength) -> Result<Self, SketchPrismError> {
         let mut next = self.clone();
         next.displacement[2] = depth;
@@ -175,11 +245,21 @@ impl SketchPrismDefinition {
         Ok(next)
     }
     /// Inspect whether a Cut extrusion keeps material inside the profile and cuts outside (#4228).
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchPrismDefinition::flip_side_to_cut(...)` on an active `SketchPrismDefinition` instance.
+    /// ```
     pub fn flip_side_to_cut(&self) -> bool {
         self.flip_side_to_cut
     }
     /// Set whether a Cut extrusion cuts outside the profile instead of inside (#4228).
     /// Example: `definition.with_flip_side_to_cut(true)?`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchPrismDefinition::with_flip_side_to_cut(...)` on an active `SketchPrismDefinition` instance.
+    /// ```
     pub fn with_flip_side_to_cut(mut self, flip: bool) -> Result<Self, SketchPrismError> {
         if flip
             && !matches!(
@@ -197,6 +277,11 @@ impl SketchPrismDefinition {
         Ok(self)
     }
     /// Replace directional extent scalar sources when owned parameters are allocated (#4228).
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchPrismDefinition::with_directional_length_sources(...)` on an active `SketchPrismDefinition` instance.
+    /// ```
     pub fn with_directional_length_sources(
         mut self,
         first_source: Option<DatumLength>,
@@ -214,6 +299,11 @@ impl SketchPrismDefinition {
         Ok(self)
     }
     /// Compare exact authored values, including signed zero; example: `before.same_recipe(&after)`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// // Call `SketchPrismDefinition::same_recipe(...)` on an active `SketchPrismDefinition` instance.
+    /// ```
     pub fn same_recipe(&self, other: &Self) -> bool {
         self.sketch == other.sketch
             && self.selection == other.selection

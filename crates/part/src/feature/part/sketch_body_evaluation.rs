@@ -5,6 +5,7 @@ use super::{
     body_lineage::BodySlot,
     body_resolution::{resolve_body_face, resolve_body_slot},
     evaluate::require_replay_current,
+    replay_observer::{collect_sketch_solve_order, feature_sketch_ids},
 };
 use crate::{
     feature::{
@@ -31,72 +32,13 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         let Ok(feature) = snapshot.work_geometry.get(id) else {
             return Ok(());
         };
-        let sketches = match feature.definition() {
-            PartFeatureDefinition::SketchPrism(definition) => {
-                [Some(definition.sketch()), None, None]
-            }
-            PartFeatureDefinition::SketchRevolve(definition) => {
-                [Some(definition.sketch()), None, None]
-            }
-            PartFeatureDefinition::SketchCoil(definition) => {
-                [Some(definition.sketch()), None, None]
-            }
-            PartFeatureDefinition::SketchEmboss(definition) => {
-                [Some(definition.sketch()), None, None]
-            }
-            PartFeatureDefinition::SketchRib(definition) => [Some(definition.sketch()), None, None],
-            PartFeatureDefinition::SketchDecal(definition) => {
-                [Some(definition.sketch()), None, None]
-            }
-            PartFeatureDefinition::Split(definition) => match definition.tool() {
-                crate::feature::split::SplitTool::SketchCurve { sketch, .. } => {
-                    [Some(*sketch), None, None]
-                }
-                _ => return Ok(()),
-            },
-            PartFeatureDefinition::SketchLoft(definition) => {
-                let recipe = definition.recipe();
-                let [first, last] = recipe.sections;
-                [
-                    Some(first.sketch),
-                    Some(last.sketch),
-                    recipe.center_line.map(|path| path.sketch),
-                ]
-            }
-            PartFeatureDefinition::SketchSweep(definition) => {
-                let recipe = definition.recipe();
-                [
-                    Some(recipe.profile_sketch),
-                    (recipe.profile_sketch != recipe.path_sketch).then_some(recipe.path_sketch),
-                    None,
-                ]
-            }
-            PartFeatureDefinition::BoundaryPatch(definition) => {
-                let mut iter = definition.referenced_sketches().into_iter();
-                [iter.next(), iter.next(), iter.next()]
-            }
-            _ => return Ok(()),
+        let Some(sketches) = feature_sketch_ids(feature.definition()) else {
+            return Ok(());
         };
         let candidate = snapshot.to_mut();
-        let mut linked_parents = Vec::new();
-        for sketch in sketches.into_iter().flatten() {
-            if let Some(spatial) = candidate.sketches.spatial(sketch) {
-                linked_parents.extend(spatial.linked_planar_sketches());
-            }
-        }
-        for sketch in linked_parents
-            .into_iter()
-            .chain(sketches.into_iter().flatten())
-        {
-            if let Ok(solved) = candidate.solve_one_document_sketch_with_datums(
-                sketch,
-                options,
-                &mut *cancelled,
-                &self.datums,
-            ) {
-                require_replay_current(solved.report.cancelled || cancelled(), completed)?;
-                candidate.sketches = solved.candidate;
-            }
+        let solve_order = collect_sketch_solve_order(candidate, sketches);
+        for sketch in solve_order {
+            self.solve_one_sketch_step(candidate, sketch, options, completed, cancelled)?;
         }
         let _ = candidate.sketches.recompute_spatial_planar_links(|placed| {
             placed
@@ -105,6 +47,27 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         });
         Ok(())
     }
+
+    fn solve_one_sketch_step(
+        &self,
+        candidate: &mut DocumentSnapshot,
+        sketch: oblikovati_sketch::DocumentSketchId,
+        options: crate::eval_source::SketchSolveLimits,
+        completed: usize,
+        cancelled: &mut impl FnMut() -> bool,
+    ) -> Result<(), PartFeatureProgramError> {
+        if let Ok(solved) = candidate.solve_one_document_sketch_with_datums(
+            sketch,
+            options,
+            &mut *cancelled,
+            &self.datums,
+        ) {
+            require_replay_current(solved.report.cancelled || cancelled(), completed)?;
+            candidate.sketches = solved.candidate;
+        }
+        Ok(())
+    }
+
     pub(super) fn evaluate_prism(
         &mut self,
         snapshot: &DocumentSnapshot,
@@ -113,12 +76,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         definition: &SketchPrismDefinition,
     ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         if snapshot.sketches.spatial(definition.sketch()).is_some() {
-            let projected = crate::feature::sketch_prism::spatial_coplanar::snapshot_for_coplanar_spatial_extrude(
-                snapshot,
-                definition,
-            )
-            .map_err(PartFeatureFailure::Inputs)?;
-            return self.evaluate_prism(&projected, backend, feature, definition);
+            return self.evaluate_spatial_prism(snapshot, backend, feature, definition);
         }
         if snapshot
             .sketches
@@ -135,6 +93,31 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         if let Some(target) = definition.boolean_target() {
             return self.replace_with_prism(snapshot, backend, feature.id(), target, definition);
         }
+        self.evaluate_standalone_prism(snapshot, backend, feature.id(), definition)
+    }
+
+    fn evaluate_spatial_prism(
+        &mut self,
+        snapshot: &DocumentSnapshot,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
+        feature: &AuthoredFeature<PartFeatureDefinition>,
+        definition: &SketchPrismDefinition,
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+        let projected =
+            crate::feature::sketch_prism::spatial_coplanar::snapshot_for_coplanar_spatial_extrude(
+                snapshot, definition,
+            )
+            .map_err(PartFeatureFailure::Inputs)?;
+        self.evaluate_prism(&projected, backend, feature, definition)
+    }
+
+    fn evaluate_standalone_prism(
+        &mut self,
+        snapshot: &DocumentSnapshot,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
+        feature_id: FeatureId,
+        definition: &SketchPrismDefinition,
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let resolve_face =
             |reference: &_| resolve_body_face(&self.bodies, &self.body_lineage, backend, reference);
         let resolver = crate::feature::work_geometry::DatumFaceResolver {
@@ -147,51 +130,75 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             }) {
                 Ok(input) => input,
                 Err(planar_err) => {
-                    if let Some(bounds) =
-                        self.try_resolve_surface_bounds(snapshot, backend, definition, None)?
-                    {
-                        let input = definition
-                            .resolve_for_surface_extent(snapshot, &self.datums)
-                            .map_err(PartFeatureFailure::Inputs)?;
-                        let body =
-                            backend.evaluate_prism_to_surface(feature.id(), None, input, bounds)?;
-                        self.body_lineage
-                            .register(feature.id())
-                            .map_err(PartFeatureFailure::BodyReference)?;
-                        self.bodies.insert(feature.id().into(), body);
-                        return Ok(());
-                    }
-                    return Err(PartFeatureFailure::Inputs(planar_err));
+                    return self.evaluate_surface_extent_prism(
+                        snapshot, backend, feature_id, definition, planar_err,
+                    );
                 }
             };
         if !input.additional_outputs.is_empty() {
-            let slots: Vec<_> = std::iter::once(BodySlot::from(feature.id()))
-                .chain(input.additional_outputs.iter().map(|output| BodySlot {
-                    feature: feature.id(),
-                    output: output.slot,
-                }))
-                .collect();
-            let bodies = backend.evaluate_prism_outputs(feature.id(), input)?;
-            if bodies.len() != slots.len() {
-                return Err(PartFeatureFailure::BodyReference(format!(
-                    "extrude outputs: expected {} bodies, got {}",
-                    slots.len(),
-                    bodies.len()
-                )));
-            }
-            self.body_lineage
-                .register_outputs(feature.id(), slots.iter().copied().collect())
-                .map_err(PartFeatureFailure::BodyReference)?;
-            self.bodies.extend(slots.into_iter().zip(bodies));
-            return Ok(());
+            return self.store_multi_output_prism(backend, feature_id, input);
         }
         let body = backend
-            .evaluate_prism(feature.id(), input)
+            .evaluate_prism(feature_id, input)
             .map_err(PartFeatureFailure::Kernel)?;
+        self.register_single_body(feature_id, body)
+    }
+
+    fn evaluate_surface_extent_prism(
+        &mut self,
+        snapshot: &DocumentSnapshot,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
+        feature_id: FeatureId,
+        definition: &SketchPrismDefinition,
+        planar_err: crate::feature::sketch_prism::SketchPrismError,
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+        let Some(bounds) = self.try_resolve_surface_bounds(snapshot, backend, definition, None)?
+        else {
+            return Err(PartFeatureFailure::Inputs(planar_err));
+        };
+        let input = definition
+            .resolve_for_surface_extent(snapshot, &self.datums)
+            .map_err(PartFeatureFailure::Inputs)?;
+        let body = backend.evaluate_prism_to_surface(feature_id, None, input, bounds)?;
+        self.register_single_body(feature_id, body)
+    }
+
+    fn store_multi_output_prism(
+        &mut self,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
+        feature_id: FeatureId,
+        input: crate::feature::sketch_prism::ResolvedSketchPrism<'_>,
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+        let slots: Vec<_> = std::iter::once(BodySlot::from(feature_id))
+            .chain(input.additional_outputs.iter().map(|output| BodySlot {
+                feature: feature_id,
+                output: output.slot,
+            }))
+            .collect();
+        let bodies = backend.evaluate_prism_outputs(feature_id, input)?;
+        if bodies.len() != slots.len() {
+            return Err(PartFeatureFailure::BodyReference(format!(
+                "extrude outputs: expected {} bodies, got {}",
+                slots.len(),
+                bodies.len()
+            )));
+        }
         self.body_lineage
-            .register(feature.id())
+            .register_outputs(feature_id, slots.iter().copied().collect())
             .map_err(PartFeatureFailure::BodyReference)?;
-        self.bodies.insert(feature.id().into(), body);
+        self.bodies.extend(slots.into_iter().zip(bodies));
+        Ok(())
+    }
+
+    fn register_single_body(
+        &mut self,
+        feature_id: FeatureId,
+        body: crate::kernel::NamedSolid,
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+        self.body_lineage
+            .register(feature_id)
+            .map_err(PartFeatureFailure::BodyReference)?;
+        self.bodies.insert(feature_id.into(), body);
         Ok(())
     }
 
