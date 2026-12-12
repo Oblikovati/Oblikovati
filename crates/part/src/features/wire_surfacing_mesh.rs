@@ -8,11 +8,14 @@ use crate::{
         part::PartFeatureDefinition,
         surfacing_feature::{SurfacingMeshKind, SurfacingOperation},
     },
-    features::{wire_helpers::wire_err, wire_surfacing::finalize_surfacing_feature},
+    features::{
+        wire_helpers::wire_err,
+        wire_surfacing::finalize_surfacing_feature,
+        wire_surfacing_refs::{opt_name, opt_serde},
+    },
     surfacing::mesh::TriangleMesh,
 };
 use oblikovati_foundation::DomainError;
-use serde::Deserialize;
 use serde_json::Value;
 
 /// Parse `features.add` for F11 mesh surfacing kinds (`meshSurface`, `nurbsToMesh`,
@@ -22,18 +25,22 @@ pub(crate) fn wire_add_surfacing_mesh(
     kind: &str,
     p: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let args: MeshSurfaceWireArgs =
-        serde_json::from_value(p.clone()).map_err(|e| wire_err(kind, e))?;
-    let mesh_kind = resolve_mesh_kind(kind, args.mode.as_deref())?;
-    let mesh = resolve_mesh(&args)?;
-    validate_mesh_args(kind, mesh_kind, &mesh, args.iterations, args.factor)?;
+    let mode = p
+        .get("mode")
+        .or_else(|| p.get("operation"))
+        .and_then(Value::as_str);
+    let mesh_kind = resolve_mesh_kind(kind, mode)?;
+    let mesh = resolve_mesh(p)?;
+    let iterations = opt_serde::<u32>(p, "iterations").unwrap_or(0);
+    let factor = opt_serde::<f64>(p, "factor").unwrap_or(0.0);
+    validate_mesh_args(kind, mesh_kind, &mesh, iterations, factor)?;
     let op = SurfacingOperation::MeshSurface {
         kind: mesh_kind,
         mesh,
-        iterations: args.iterations,
-        factor: args.factor,
+        iterations,
+        factor,
     };
-    finalize_surfacing_feature(doc, kind, args.name, op)
+    finalize_surfacing_feature(doc, kind, opt_name(p), op)
 }
 
 fn resolve_mesh_kind(kind: &str, mode: Option<&str>) -> Result<SurfacingMeshKind, DomainError> {
@@ -57,17 +64,13 @@ fn resolve_mesh_kind(kind: &str, mode: Option<&str>) -> Result<SurfacingMeshKind
     }
 }
 
-fn resolve_mesh(args: &MeshSurfaceWireArgs) -> Result<TriangleMesh, DomainError> {
-    if let Some(mesh) = &args.mesh {
-        return Ok(mesh.clone());
+fn resolve_mesh(p: &Value) -> Result<TriangleMesh, DomainError> {
+    if let Some(mesh) = opt_serde::<TriangleMesh>(p, "mesh") {
+        return Ok(mesh);
     }
-    let vertices = args
-        .vertices
-        .clone()
+    let vertices = opt_serde::<Vec<[f64; 3]>>(p, "vertices")
         .ok_or_else(|| wire_err("meshSurface", "mesh or vertices+triangles"))?;
-    let triangles = args
-        .triangles
-        .clone()
+    let triangles = opt_serde::<Vec<[usize; 3]>>(p, "triangles")
         .ok_or_else(|| wire_err("meshSurface", "triangles array"))?;
     Ok(TriangleMesh {
         vertices,
@@ -99,23 +102,4 @@ fn validate_mesh_args(
         ));
     }
     Ok(())
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct MeshSurfaceWireArgs {
-    #[serde(default)]
-    name: Option<String>,
-    #[serde(default, alias = "operation")]
-    mode: Option<String>,
-    #[serde(default)]
-    mesh: Option<TriangleMesh>,
-    #[serde(default)]
-    vertices: Option<Vec<[f64; 3]>>,
-    #[serde(default)]
-    triangles: Option<Vec<[usize; 3]>>,
-    #[serde(default)]
-    iterations: u32,
-    #[serde(default)]
-    factor: f64,
 }
