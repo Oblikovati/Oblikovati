@@ -170,15 +170,9 @@ impl BddWorld {
         let fixtures_cad = self.checkout_root.join("fixtures").join("cad");
         let dir = self.ensure_scratch_dir()?;
         if let Ok(rel) = source.strip_prefix(&fixtures_cad)
-            && rel.components().count() >= 2
-            && let Some(first_dir) = rel.components().next()
+            && let Some(staged) = stage_cad_fixture_tree(&source, &fixtures_cad, dir, rel)?
         {
-            let sub_src = fixtures_cad.join(first_dir);
-            let sub_dst = dir.join("fixtures").join("cad").join(first_dir);
-            if !sub_dst.exists() {
-                copy_dir_recursive(&sub_src, &sub_dst)?;
-            }
-            return Ok(dir.join("fixtures").join("cad").join(rel));
+            return Ok(staged);
         }
         let dest = dir.join(relative);
         if let Some(parent) = dest.parent() {
@@ -367,6 +361,33 @@ impl Default for BddWorld {
     fn default() -> Self {
         Self::new()
     }
+}
+
+fn stage_cad_fixture_tree(
+    source: &Path,
+    fixtures_cad: &Path,
+    scratch_dir: &Path,
+    rel: &Path,
+) -> Result<Option<PathBuf>, String> {
+    let ext = source.extension().and_then(|e| e.to_str()).unwrap_or("");
+    let cad_dst = scratch_dir.join("fixtures").join("cad");
+    if matches!(ext, "oad" | "odd") {
+        // Assemblies and drawings under fixtures/cad may reference sibling subdirectories.
+        if !cad_dst.exists() {
+            copy_dir_recursive(fixtures_cad, &cad_dst)?;
+        }
+        return Ok(Some(cad_dst.join(rel)));
+    }
+    if rel.components().count() >= 2
+        && let Some(first_dir) = rel.components().next()
+    {
+        let sub_dst = cad_dst.join(first_dir);
+        if !sub_dst.exists() {
+            copy_dir_recursive(&fixtures_cad.join(first_dir), &sub_dst)?;
+        }
+        return Ok(Some(cad_dst.join(rel)));
+    }
+    Ok(None)
 }
 
 fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), String> {
