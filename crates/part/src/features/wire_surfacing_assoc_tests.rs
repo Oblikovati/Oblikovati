@@ -15,6 +15,9 @@ use crate::{
     features::{
         wire_surfacing_align::wire_add_surfacing_align,
         wire_surfacing_curves::wire_add_surfacing_curve,
+        wire_surfacing_mesh::wire_add_surfacing_mesh,
+        wire_surfacing_primary::wire_add_surfacing_primary,
+        wire_surfacing_subd::wire_add_surfacing_subd,
     },
     kernel::body_queries::hex_key,
     surfacing::NurbsCurve3D,
@@ -244,4 +247,104 @@ fn rebuild_fair_and_planarize_curve_recompute_associatively_on_parent_edit() {
             "{kind}: expected Z={expected_z_after}, got {after_end:?}"
         );
     }
+}
+
+#[test]
+fn mesh_operations_record_reads_and_supersede_target_body_in_place() {
+    let mut doc = PartDocument::new(DocumentId::new(933).unwrap(), "MeshProvenance");
+    let mut eval = PartEvaluationService::new();
+    let plane_payload = json!({
+        "name": "TargetSurf",
+        "shape": "plane",
+        "origin": [0.0, 0.0, 0.0],
+        "width": 6.0,
+        "height": 4.0,
+        "degree": 3
+    });
+    let (pname, pdef) =
+        wire_add_surfacing_primary(&mut doc, &mut eval, "surfacePrimitive", &plane_payload)
+            .unwrap();
+    let surf_id = doc.append_feature(&pname, pdef).unwrap();
+    let evaluated = eval.evaluate(&mut doc).unwrap();
+    let (_, solid) = evaluated.evaluation().ordered_body_slots().next().unwrap();
+    let body_key = hex_key(
+        solid
+            .body_reference_key(evaluated.scope(), evaluated.document_guid())
+            .unwrap(),
+    );
+
+    let smooth_payload = json!({
+        "name": "SmoothedBody",
+        "targetRef": { "featureId": surf_id.0, "bodyKey": body_key },
+        "iterations": 2,
+        "factor": 0.4
+    });
+    let (mname, mdef) =
+        wire_add_surfacing_mesh(&mut doc, &mut eval, "meshSmooth", &smooth_payload).unwrap();
+    let PartFeatureDefinition::Surfacing(ref s) = mdef else {
+        panic!("expected Surfacing");
+    };
+    assert!(s.reads().keys.contains(&FeatureReadKey::Feature(surf_id)));
+    assert_eq!(s.in_place_target_feature_id(), Some(surf_id));
+    doc.append_feature(&mname, mdef).unwrap();
+    let after = eval.evaluate(&mut doc).unwrap();
+    assert_eq!(
+        after.evaluation().ordered_body_slots().count(),
+        1,
+        "meshSmooth on canonical targetRef must supersede target body in place"
+    );
+}
+
+#[test]
+fn subd_conversion_records_reads_and_supersedes_target_body_in_place() {
+    let mut doc = PartDocument::new(DocumentId::new(934).unwrap(), "SubdProvenance");
+    let mut eval = PartEvaluationService::new();
+    let cube_payload = json!({
+        "name": "BaseSubd",
+        "vertices": [
+            [-1.0, -1.0, -1.0], [1.0, -1.0, -1.0], [1.0, 1.0, -1.0], [-1.0, 1.0, -1.0],
+            [-1.0, -1.0, 1.0], [1.0, -1.0, 1.0], [1.0, 1.0, 1.0], [-1.0, 1.0, 1.0]
+        ],
+        "faces": [
+            [0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4],
+            [2, 3, 7, 6], [1, 2, 6, 5], [3, 0, 4, 7]
+        ],
+        "subdivLevels": 2
+    });
+    let (sname, sdef) =
+        wire_add_surfacing_subd(&mut doc, &mut eval, "subdSurface", &cube_payload).unwrap();
+    let subd_id = doc.append_feature(&sname, sdef).unwrap();
+    let evaluated = eval.evaluate(&mut doc).unwrap();
+    let (_, solid) = evaluated.evaluation().ordered_body_slots().next().unwrap();
+    let body_key = hex_key(
+        solid
+            .body_reference_key(evaluated.scope(), evaluated.document_guid())
+            .unwrap(),
+    );
+
+    let convert_payload = json!({
+        "name": "RefinedSubd",
+        "targetRef": { "featureId": subd_id.0, "bodyKey": body_key },
+        "subdivLevels": 2,
+        "edgeCreases": [{ "v0": 4, "v1": 5, "sharpness": 0.5 }]
+    });
+    let (cname, cdef) = wire_add_surfacing_subd(
+        &mut doc,
+        &mut eval,
+        "convertFreeformToNurbs",
+        &convert_payload,
+    )
+    .unwrap();
+    let PartFeatureDefinition::Surfacing(ref s) = cdef else {
+        panic!("expected Surfacing");
+    };
+    assert!(s.reads().keys.contains(&FeatureReadKey::Feature(subd_id)));
+    assert_eq!(s.in_place_target_feature_id(), Some(subd_id));
+    doc.append_feature(&cname, cdef).unwrap();
+    let after = eval.evaluate(&mut doc).unwrap();
+    assert_eq!(
+        after.evaluation().ordered_body_slots().count(),
+        1,
+        "convertFreeformToNurbs on canonical targetRef must supersede target body in place"
+    );
 }

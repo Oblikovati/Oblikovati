@@ -10,6 +10,7 @@ use super::inputs::{
     resolve_work_plane_ref,
 };
 use super::resolve_curves::refresh_curve3d;
+use super::resolve_mesh_subd::{refresh_mesh_surface, refresh_subd_surface};
 use super::{
     CurveEditRecipe, SurfaceTrimTool, SurfacingFeatureDefinition, SurfacingInputRefs,
     SurfacingOperation,
@@ -396,6 +397,10 @@ fn refresh_trim_or_curve_inputs(
             ..
         } => refresh_trim_surface(base_surface, base_body, tool, ctx),
         SurfacingOperation::Curve3D { kind, curve } => refresh_curve3d(*kind, curve, ctx),
+        SurfacingOperation::MeshSurface { mesh, .. } => refresh_mesh_surface(mesh, ctx),
+        SurfacingOperation::SubdSurface {
+            vertices, faces, ..
+        } => refresh_subd_surface(vertices, faces, ctx),
         _ => Ok(()),
     }
 }

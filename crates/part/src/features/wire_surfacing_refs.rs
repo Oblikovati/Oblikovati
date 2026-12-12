@@ -448,3 +448,19 @@ pub(super) fn single_body_refs(geom_ref: Option<SurfacingGeometryRef>) -> Surfac
         ..Default::default()
     }
 }
+
+/// Return `true` when `p` supplies a canonical `(FeatureId, ReferenceKey)` or `SurfacingEntityRef` target.
+pub(super) fn has_target_surface_ref(p: &Value) -> bool {
+    let ref_keys = ["targetRef", "baseRef", "baseSurface"];
+    let flat_keys = [
+        "targetFeatureId",
+        "targetFaceKey",
+        "targetBodyKey",
+        "referenceKey",
+        "bodyKey",
+    ];
+    find_entity_ref_value(p, &ref_keys).is_some()
+        || flat_keys
+            .iter()
+            .any(|k| p.get(k).is_some_and(|v| !v.is_null()))
+}

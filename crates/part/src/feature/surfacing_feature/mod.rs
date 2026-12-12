@@ -13,6 +13,7 @@ mod inputs_resolve;
 pub mod kinds;
 mod resolve;
 mod resolve_curves;
+mod resolve_mesh_subd;
 mod resolve_params;
 mod sketch_curves;
 #[cfg(test)]
@@ -30,6 +31,7 @@ pub use inputs::{
 };
 pub use kinds::{CurveEditRecipe, SurfacingCurveKind, SurfacingDeformKind, SurfacingMeshKind};
 pub use resolve::apply_parameter_expressions;
+pub(crate) use resolve_mesh_subd::{patch_to_quad_cage, patch_to_triangle_mesh};
 
 use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::surfacing::align_rebuild::AlignSurfaceOptions;

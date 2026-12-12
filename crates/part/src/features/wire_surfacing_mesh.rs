@@ -1,17 +1,24 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Wire handlers for F11 hybrid triangle mesh processing, scan repair, and Mesh-to-NURBS
-//! surface fitting (#4258).
+//! surface fitting (#4258, #4261).
+//! When a canonical `(FeatureId, ReferenceKey)` / `SurfacingEntityRef` target is supplied,
+//! handlers record `reads()` provenance and supersede the consumed target body in place.
 
 use crate::{
     document::PartDocument,
+    eval::PartEvaluationService,
     feature::{
         part::PartFeatureDefinition,
-        surfacing_feature::{SurfacingMeshKind, SurfacingOperation},
+        surfacing_feature::{
+            SurfacingGeometryRef, SurfacingMeshKind, SurfacingOperation, patch_to_triangle_mesh,
+        },
     },
     features::{
         wire_helpers::wire_err,
-        wire_surfacing::finalize_surfacing_feature,
-        wire_surfacing_refs::{opt_name, opt_serde},
+        wire_surfacing_refs::{
+            finalize_with_refs, has_target_surface_ref, opt_name, opt_serde,
+            resolve_target_surface, single_body_refs,
+        },
     },
     surfacing::mesh::TriangleMesh,
 };
@@ -21,7 +28,8 @@ use serde_json::Value;
 /// Parse `features.add` for F11 mesh surfacing kinds (`meshSurface`, `nurbsToMesh`,
 /// `meshSmooth`, `meshReduce`, `meshHoleFill`, `meshOffset`, `fitNurbsFromMesh`).
 pub(crate) fn wire_add_surfacing_mesh(
-    doc: &PartDocument,
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     kind: &str,
     p: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
@@ -30,7 +38,7 @@ pub(crate) fn wire_add_surfacing_mesh(
         .or_else(|| p.get("operation"))
         .and_then(Value::as_str);
     let mesh_kind = resolve_mesh_kind(kind, mode)?;
-    let mesh = resolve_mesh(p)?;
+    let (mesh, geom_ref) = resolve_mesh_input(doc, eval, p, kind)?;
     let iterations = opt_serde::<u32>(p, "iterations").unwrap_or(0);
     let factor = opt_serde::<f64>(p, "factor").unwrap_or(0.0);
     validate_mesh_args(kind, mesh_kind, &mesh, iterations, factor)?;
@@ -40,7 +48,7 @@ pub(crate) fn wire_add_surfacing_mesh(
         iterations,
         factor,
     };
-    finalize_surfacing_feature(doc, kind, opt_name(p), op)
+    finalize_with_refs(doc, kind, opt_name(p), op, single_body_refs(geom_ref))
 }
 
 fn resolve_mesh_kind(kind: &str, mode: Option<&str>) -> Result<SurfacingMeshKind, DomainError> {
@@ -64,12 +72,46 @@ fn resolve_mesh_kind(kind: &str, mode: Option<&str>) -> Result<SurfacingMeshKind
     }
 }
 
-fn resolve_mesh(p: &Value) -> Result<TriangleMesh, DomainError> {
+fn resolve_mesh_input(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    p: &Value,
+    kind: &str,
+) -> Result<(TriangleMesh, Option<SurfacingGeometryRef>), DomainError> {
+    if has_target_surface_ref(p) {
+        let resolved = resolve_target_surface(doc, eval, p, kind)?;
+        let mesh = extract_target_mesh(doc, resolved.geom_ref.as_ref())
+            .unwrap_or_else(|| patch_to_triangle_mesh(&resolved.patch, 8, 8));
+        return Ok((mesh, resolved.geom_ref));
+    }
+    Ok((resolve_standalone_mesh(p)?, None))
+}
+
+fn extract_target_mesh(
+    doc: &PartDocument,
+    geom_ref: Option<&SurfacingGeometryRef>,
+) -> Option<TriangleMesh> {
+    let fid = geom_ref?.bound_feature_id()?;
+    let rec = doc.features().get(fid).ok()?;
+    let PartFeatureDefinition::Surfacing(def) = rec.definition() else {
+        return None;
+    };
+    let snap = doc.to_eval_snapshot();
+    let op = def
+        .resolve_with_snapshot(&snap, Some(fid))
+        .unwrap_or_else(|_| def.operation().clone());
+    match op {
+        SurfacingOperation::MeshSurface { mesh, .. } => Some(mesh),
+        _ => None,
+    }
+}
+
+fn resolve_standalone_mesh(p: &Value) -> Result<TriangleMesh, DomainError> {
     if let Some(mesh) = opt_serde::<TriangleMesh>(p, "mesh") {
         return Ok(mesh);
     }
     let vertices = opt_serde::<Vec<[f64; 3]>>(p, "vertices")
-        .ok_or_else(|| wire_err("meshSurface", "mesh or vertices+triangles"))?;
+        .ok_or_else(|| wire_err("meshSurface", "targetRef, mesh, or vertices+triangles"))?;
     let triangles = opt_serde::<Vec<[usize; 3]>>(p, "triangles")
         .ok_or_else(|| wire_err("meshSurface", "triangles array"))?;
     Ok(TriangleMesh {

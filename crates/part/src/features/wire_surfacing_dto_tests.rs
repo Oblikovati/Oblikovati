@@ -341,5 +341,6 @@ fn align_rebuild_fair_and_subd_deserialize_canonical_dtos() {
         ],
         "subdivLevels": 2
     });
-    wire_add_surfacing_subd(&doc, "subdSurface", &subd_payload).expect("subdSurface must succeed");
+    wire_add_surfacing_subd(&mut doc, &mut eval, "subdSurface", &subd_payload)
+        .expect("subdSurface must succeed");
 }

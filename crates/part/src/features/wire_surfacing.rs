@@ -11,7 +11,7 @@ use crate::{
         hole::HoleOriginPlane,
         part::PartFeatureDefinition,
         stitch::{StitchDefinition, StitchRecipe},
-        surfacing_feature::{SurfacingFeatureDefinition, SurfacingInputRefs, SurfacingOperation},
+        surfacing_feature::{SurfacingInputRefs, SurfacingOperation},
     },
     features::{
         wire_ext::{
@@ -73,21 +73,6 @@ pub(crate) fn wire_add_surfacing(
         }
     };
     finalize_with_refs(doc, kind, requested, op, refs)
-}
-
-/// Validate a [`SurfacingOperation`], wrap it into a [`PartFeatureDefinition`], and choose a name.
-pub(super) fn finalize_surfacing_feature(
-    doc: &PartDocument,
-    kind: &str,
-    requested: Option<String>,
-    op: SurfacingOperation,
-) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let prefix = op.default_feature_prefix();
-    let def = SurfacingFeatureDefinition::new(op).map_err(|e| wire_err(kind, e))?;
-    let name = requested
-        .filter(|n| !n.trim().is_empty())
-        .unwrap_or_else(|| format!("{prefix}{}", doc.features().features().len() + 1));
-    Ok((name, PartFeatureDefinition::Surfacing(Box::new(def))))
 }
 
 fn parse_skin_args(
