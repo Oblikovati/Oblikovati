@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Certified constraint-preserving 2D sketch drag and move wire handlers (`#4171`).
 //!
-//! Routes `sketch.planMove` and `sketch.commitMove` (plus `sketch.transform` drag ops) through
-//! the unified exact-affine + nonlinear KKT/SOSC certificate solver in `oblikovati-sketch`,
-//! guaranteeing read-only planning, generation-checked one-use tokens, typed named declines,
-//! and bit-for-bit preview/commit parity.
+//! Routes `sketch.planMove` / `sketch.commitMove` (and `sketch.transform` `"drag"` / `"dragPreview"`)
+//! through the unified exact-affine + nonlinear KKT/SOSC certificate solver in `oblikovati-sketch`,
+//! while preserving exact rigid/copy `sketch.transform` operations (`move`, `rotate`, `copy`, `mirror`).
 
 use super::{
     decode_wire_arguments, encode_wire_reply,
     sketch::{active_part, active_part_id, resolve_sketch_id, sketch_err},
+    sketch_transform::apply_exact_transform,
 };
 use crate::workspace_state::{CertifiedMoveScope, PendingSketchMovePlan, WorkspaceState};
 use oblikovati_api::{
@@ -23,9 +23,9 @@ use oblikovati_api::{
 };
 use oblikovati_foundation::{Dimension, Document, DocumentId, DomainError};
 use oblikovati_part::PartDocument;
-use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPoint2D};
+use oblikovati_sketch::{PlacedSketch, Sketch2D, SketchEntityId, SketchPoint2D};
 
-/// Certified preview snapshot stored for an active `sketch.planMove` token (#4171).
+/// Certified preview snapshot stored for an active `sketch.planMove` token or `dragPreview` (#4171).
 #[derive(Clone, Debug, PartialEq)]
 pub struct CertifiedMovePreview {
     /// Mathematical certification scope achieved (`GlobalAffine`, `ExactFeasibleTarget`, or `LocalStrictMinimum`).
@@ -58,11 +58,9 @@ impl CertifiedMovePreview {
 pub(super) fn sketch_transform(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: TransformSketchArgs = decode_wire_arguments(METHOD_SKETCH_TRANSFORM, request)?;
     match args.op.as_str() {
-        "drag" | "move" => apply_certified_drag(ws, &args, true),
+        "drag" => apply_certified_drag(ws, &args, true),
         "dragPreview" => apply_certified_drag(ws, &args, false),
-        other => Err(Error(format!(
-            "sketch.transform op {other:?}: expected \"drag\", \"dragPreview\", or \"move\""
-        ))),
+        _ => apply_exact_transform(ws, &args),
     }
 }
 
@@ -102,52 +100,83 @@ fn apply_certified_drag(
     args: &TransformSketchArgs,
     commit: bool,
 ) -> Result<Vec<u8>, Error> {
-    let doc = active_part(ws)?;
-    let sketch_id = resolve_sketch_id(doc, args.sketch_index).map_err(domain_err)?;
-    let geom = doc
-        .sketches()
-        .get(sketch_id)
-        .map_err(|e| Error(e.to_string()))?
-        .geometry();
-    let targets = build_drag_targets(
-        doc,
-        geom,
+    let plan = certify_drag_request(
+        ws,
+        args.sketch_index,
         METHOD_SKETCH_TRANSFORM,
         args.entities.as_deref(),
         args.vector.as_deref(),
     )?;
-    let certified = run_certified_drag(doc, geom, &targets, METHOD_SKETCH_TRANSFORM)?.0;
-    if !commit || certified.same_recipe(geom) {
+    if !commit {
+        ws.last_sketch_drag_preview = Some(plan);
         return encode_wire_reply(&TransformSketchResult::default());
+    }
+    commit_drag_plan(ws, plan)?;
+    encode_wire_reply(&TransformSketchResult::default())
+}
+
+fn commit_drag_plan(ws: &mut WorkspaceState, plan: PendingSketchMovePlan) -> Result<(), Error> {
+    if !plan.changed {
+        return Ok(());
     }
     let id = active_part_id(ws)?;
     ws.edit_part(id, "Drag Sketch Geometry", |part| {
-        part.replace_sketch_geometry(sketch_id, certified)
+        part.replace_sketch_geometry(plan.sketch, plan.certified)
     })
     .map_err(|e| Error(e.to_string()))?;
-    encode_wire_reply(&TransformSketchResult::default())
+    Ok(())
 }
 
 fn certify_move_plan(
     ws: &WorkspaceState,
     args: &PlanSketchMoveArgs,
 ) -> Result<PendingSketchMovePlan, Error> {
-    let doc = active_part(ws)?;
-    let sketch = resolve_sketch_id(doc, args.sketch_index).map_err(domain_err)?;
-    let geom = doc
-        .sketches()
-        .get(sketch)
-        .map_err(|e| Error(e.to_string()))?
-        .geometry();
-    let targets = build_drag_targets(
-        doc,
-        geom,
+    certify_drag_request(
+        ws,
+        args.sketch_index,
         METHOD_SKETCH_PLAN_MOVE,
         args.entities.as_deref(),
         args.vector.as_deref(),
-    )?;
-    let cert = run_certified_drag(doc, geom, &targets, METHOD_SKETCH_PLAN_MOVE)?;
-    Ok(build_pending_plan(doc, sketch, geom, cert))
+    )
+}
+
+fn certify_drag_request(
+    ws: &WorkspaceState,
+    sketch_index: i64,
+    method: &str,
+    entities: Option<&[u64]>,
+    vector: Option<&[f64]>,
+) -> Result<PendingSketchMovePlan, Error> {
+    let doc = active_part(ws)?;
+    let sketch = resolve_sketch_id(doc, sketch_index).map_err(domain_err)?;
+    let placed = doc
+        .sketches()
+        .get(sketch)
+        .map_err(|e| Error(e.to_string()))?;
+    let targets = build_drag_targets(doc, placed.geometry(), method, entities, vector)?;
+    let anchors = collect_projected_anchors(placed);
+    let cert = run_certified_drag(doc, placed.geometry(), &anchors, &targets, method)?;
+    Ok(build_pending_plan(doc, sketch, placed.geometry(), cert))
+}
+
+fn collect_projected_anchors(placed: &PlacedSketch) -> Vec<SketchPoint2D> {
+    let geom = placed.geometry();
+    let mut ids: Vec<SketchEntityId> = placed
+        .point_projections()
+        .iter()
+        .map(|binding| binding.anchor)
+        .chain(
+            placed
+                .geometry_projections()
+                .iter()
+                .flat_map(|proj| proj.points.iter().copied()),
+        )
+        .collect();
+    ids.sort_by_key(|id| id.0);
+    ids.dedup();
+    ids.into_iter()
+        .filter_map(|id| geom.point(id).ok().copied())
+        .collect()
 }
 
 type DragCertificateTuple = (Sketch2D, CertifiedMoveScope, f64, f64, f64);
@@ -254,11 +283,12 @@ fn verify_plan_fresh(
 fn run_certified_drag(
     doc: &PartDocument,
     geom: &Sketch2D,
+    anchors: &[SketchPoint2D],
     targets: &[SketchPoint2D],
     method: &str,
 ) -> Result<DragCertificateTuple, Error> {
     match geom
-        .certify_constrained_drag_details(doc.parameters(), &[], targets)
+        .certify_constrained_drag_details(doc.parameters(), anchors, targets)
         .map_err(|e| Error(e.to_string()))?
     {
         Ok((candidate, label, eig, max_res, kkt_res, tol)) => {
@@ -294,17 +324,25 @@ fn build_drag_targets(
             "{method} entities []: expected at least one point or entity id"
         )));
     }
-    let delta = decode_vector_cm(doc, method, raw_vector.unwrap_or_default())?;
+    let delta = decode_vector_cm(doc, method, raw_vector)?;
+    let point_ids = collect_sorted_target_points(geom, entities)?;
+    point_ids
+        .into_iter()
+        .map(|id| shifted_target(geom, id, delta))
+        .collect()
+}
+
+fn collect_sorted_target_points(
+    geom: &Sketch2D,
+    entities: &[u64],
+) -> Result<Vec<SketchEntityId>, Error> {
     let mut point_ids = Vec::new();
     for &raw in entities {
         collect_entity_points(geom, SketchEntityId(raw), &mut point_ids).map_err(domain_err)?;
     }
     point_ids.sort_by_key(|id| id.0);
     point_ids.dedup();
-    point_ids
-        .into_iter()
-        .map(|id| shifted_target(geom, id, delta))
-        .collect()
+    Ok(point_ids)
 }
 
 fn collect_entity_points(
@@ -339,7 +377,12 @@ fn shifted_target(
     })
 }
 
-fn decode_vector_cm(doc: &PartDocument, method: &str, raw: &[f64]) -> Result<[f64; 2], Error> {
+pub(super) fn decode_vector_cm(
+    doc: &PartDocument,
+    method: &str,
+    raw: Option<&[f64]>,
+) -> Result<[f64; 2], Error> {
+    let raw = raw.unwrap_or_default();
     if raw.len() != 2 || !raw[0].is_finite() || !raw[1].is_finite() {
         return Err(Error(format!(
             "{method} vector {raw:?}: expected [dx, dy] with finite coordinates"

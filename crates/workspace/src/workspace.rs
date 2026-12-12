@@ -24,7 +24,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// assert!(ws.documents().is_empty());
     /// ```
     pub fn new(files: F) -> Self {
         Self {
@@ -37,7 +38,9 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let id = ws.create_document(DocumentKind::Part, "Part1", "0.170.0", &mut guids)?;
+    /// fn create(ws: &mut oblikovati_workspace::Workspace<oblikovati_workspace::MemoryDocumentFiles>, guids: &mut dyn oblikovati_foundation::GuidSource) {
+    ///     let _ = ws.create_document(oblikovati_foundation::DocumentKind::Part, "Part1", "0.170.0", guids);
+    /// }
     /// ```
     pub fn create_document(
         &mut self,
@@ -54,7 +57,9 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.open_document(/* ... */);
+    /// fn open(ws: &mut oblikovati_workspace::Workspace<oblikovati_workspace::MemoryDocumentFiles>, p: &std::path::Path, g: &mut dyn oblikovati_foundation::GuidSource) {
+    ///     let _ = ws.open_document(p, "0.170.0", g);
+    /// }
     /// ```
     pub fn open_document(
         &mut self,
@@ -76,7 +81,9 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.save_document(/* ... */);
+    /// fn save(ws: &mut oblikovati_workspace::Workspace<oblikovati_workspace::MemoryDocumentFiles>, id: oblikovati_foundation::DocumentId, g: &mut dyn oblikovati_foundation::GuidSource) {
+    ///     let _ = ws.save_document(id, "0.170.0", g);
+    /// }
     /// ```
     pub fn save_document(
         &mut self,
@@ -97,7 +104,9 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.save_document_as(/* ... */);
+    /// fn save_as(ws: &mut oblikovati_workspace::Workspace<oblikovati_workspace::MemoryDocumentFiles>, id: oblikovati_foundation::DocumentId, p: &std::path::Path, g: &mut dyn oblikovati_foundation::GuidSource) {
+    ///     let _ = ws.save_document_as(id, p, "0.170.0", g);
+    /// }
     /// ```
     pub fn save_document_as(
         &mut self,
@@ -127,7 +136,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.set_active_document(/* ... */);
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.set_active_document(oblikovati_foundation::DocumentId::new(1).unwrap());
     /// ```
     pub fn set_active_document(&mut self, id: DocumentId) -> Result<(), WorkspaceError> {
         self.state.set_active_document(id)
@@ -137,7 +147,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.close_document(/* ... */);
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.close_document(oblikovati_foundation::DocumentId::new(1).unwrap(), false);
     /// ```
     pub fn close_document(
         &mut self,
@@ -151,7 +162,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.link_documents(/* ... */);
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// ws.link_documents(oblikovati_foundation::DocumentId::new(1).unwrap(), oblikovati_foundation::DocumentId::new(2).unwrap(), "part.opd");
     /// ```
     pub fn link_documents(
         &mut self,
@@ -167,7 +179,9 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.select_single(/* ... */);
+    /// fn pick(ws: &mut oblikovati_workspace::Workspace<oblikovati_workspace::MemoryDocumentFiles>, item: oblikovati_workspace::SelectionItem) {
+    ///     let _ = ws.select_single(item);
+    /// }
     /// ```
     pub fn select_single(&mut self, item: SelectionItem) -> bool {
         self.state.select_single(item)
@@ -177,7 +191,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.clear_selection(/* ... */);
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.clear_selection();
     /// ```
     pub fn clear_selection(&mut self) -> bool {
         self.state.clear_selection()
@@ -195,6 +210,21 @@ impl<F: DocumentFiles> Workspace<F> {
         self.state
             .pending_sketch_moves
             .get(token)
+            .map(crate::CertifiedMovePreview::from_plan)
+    }
+
+    /// Inspect the preserved certified preview from the most recent `sketch.transform` `"dragPreview"` call (#4171).
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.last_sketch_drag_preview().is_none());
+    /// ```
+    pub fn last_sketch_drag_preview(&self) -> Option<crate::CertifiedMovePreview> {
+        self.state
+            .last_sketch_drag_preview
+            .as_ref()
             .map(crate::CertifiedMovePreview::from_plan)
     }
 

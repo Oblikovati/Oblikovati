@@ -33,6 +33,8 @@ mod host_unit_tests;
 #[cfg(test)]
 mod sketch_drag_unit_tests;
 #[cfg(test)]
+mod sketch_transform_unit_tests;
+#[cfg(test)]
 mod workspace_unit_tests;
 
 pub use dispatch::{

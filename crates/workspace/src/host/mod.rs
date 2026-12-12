@@ -13,6 +13,7 @@ mod sketch_drag;
 mod sketch_placement;
 mod sketch_queries;
 mod sketch_shapes;
+mod sketch_transform;
 mod transactions;
 mod updater;
 
@@ -34,7 +35,9 @@ pub use sketch_drag::CertifiedMovePreview;
 ///
 /// # Example
 /// ```no_run
-/// // let _ = decode_wire_arguments(/* ... */);
+/// let args: oblikovati_api::wire::CreateDocumentArgs =
+///     oblikovati_workspace::decode_wire_arguments("documents.create", b"{}").unwrap();
+/// let _ = args;
 /// ```
 pub fn decode_wire_arguments<T: DeserializeOwned + Default>(
     method: &str,
@@ -65,7 +68,8 @@ fn parse_object_or_null<T: DeserializeOwned + Default>(
 ///
 /// # Example
 /// ```no_run
-/// // let _ = encode_wire_reply(/* ... */);
+/// let bytes = oblikovati_workspace::encode_wire_reply(&serde_json::json!({"ok": true})).unwrap();
+/// assert!(!bytes.is_empty());
 /// ```
 pub fn encode_wire_reply<T: Serialize>(response: &T) -> Result<Vec<u8>, Error> {
     serde_json::to_vec(response)
@@ -85,7 +89,9 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = new(/* ... */);
+    /// fn attach(ws: &mut oblikovati_workspace::Workspace<oblikovati_workspace::MemoryDocumentFiles>, guids: &mut dyn oblikovati_foundation::GuidSource) {
+    ///     let _host = oblikovati_workspace::WorkspaceHost::new(ws, guids, "0.170.0");
+    /// }
     /// ```
     pub fn new(
         workspace: &'a mut Workspace<F>,
@@ -103,7 +109,8 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = supported_methods(/* ... */);
+    /// let methods = oblikovati_workspace::WorkspaceHost::<oblikovati_workspace::MemoryDocumentFiles>::supported_methods();
+    /// assert!(!methods.is_empty());
     /// ```
     pub fn supported_methods() -> Vec<String> {
         let mut methods = BTreeSet::new();
