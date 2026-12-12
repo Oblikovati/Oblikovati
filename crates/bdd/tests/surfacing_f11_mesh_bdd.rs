@@ -4,20 +4,15 @@
 #![allow(unused_crate_dependencies)]
 #![cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 
+mod common;
+
+use common::call;
 use oblikovati_api::wire::{
     METHOD_BODY_LIST, METHOD_DOCUMENTS_CREATE, METHOD_FEATURES_ADD, METHOD_TRANSACTION_REDO,
     METHOD_TRANSACTION_UNDO,
 };
 use oblikovati_bdd::{AppProcess, LaunchMode};
-use serde_json::{Value, json};
-
-fn call(proc: &AppProcess, method: &str, payload: Value) -> Value {
-    let raw = serde_json::to_vec(&payload).expect("encode");
-    let reply = proc
-        .call_wire(method, &raw)
-        .unwrap_or_else(|e| panic!("live {method} failed: {e}"));
-    serde_json::from_slice(&reply).expect("decode")
-}
+use serde_json::json;
 
 #[test]
 fn live_surfacing_f11_mesh_smooth_and_fit_nurbs_with_undo_redo() {

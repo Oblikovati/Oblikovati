@@ -8,6 +8,9 @@
 #![allow(unused_crate_dependencies)]
 #![cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 
+mod common;
+
+use common::call;
 use oblikovati_api::{
     types::{WORK_AXIS_LINE, WORK_PLANE_OFFSET},
     wire::{
@@ -27,14 +30,6 @@ use oblikovati_bdd::{
 use serde_json::{Value, json};
 use std::path::Path;
 use tempfile::TempDir;
-
-fn call(proc: &AppProcess, method: &str, payload: Value) -> Value {
-    let raw = serde_json::to_vec(&payload).expect("encode payload");
-    let reply = proc
-        .call_wire(method, &raw)
-        .unwrap_or_else(|err| panic!("live {method} failed: {err}"));
-    serde_json::from_slice(&reply).expect("decode reply")
-}
 
 fn line_curve(a: [f64; 3], b: [f64; 3]) -> Value {
     json!({
@@ -262,6 +257,7 @@ fn live_surfacing_p0_f01_f02_datums_symmetry_cv_sculpt_reopen_and_png() {
             .starts_with(b"\x89PNG\r\n\x1a\n")
     );
 
+    #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
     let mut ledger = InputProvenanceLedger::new(true);
     #[cfg(target_os = "linux")]
     {

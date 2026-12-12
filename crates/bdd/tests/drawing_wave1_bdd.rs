@@ -8,6 +8,9 @@
 #![allow(unused_crate_dependencies)]
 #![cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 
+mod common;
+
+use common::call;
 use oblikovati_api::wire::{
     CaptureWindowArgs, METHOD_DOCUMENTS_CREATE, METHOD_DOCUMENTS_OPEN, METHOD_DOCUMENTS_SAVE_AS,
     METHOD_DRAWING_ADD_DEFAULT_BORDER, METHOD_DRAWING_ANNOTATIONS_ADD_CENTERLINES,
@@ -38,17 +41,9 @@ use oblikovati_bdd::{
     AppProcess, BddArea, BddRunReport, InputProvenanceLedger, LaunchMode,
     resolve_oblikovati_binary, write_bdd_run_report,
 };
-use serde_json::{Value, json};
+use serde_json::json;
 use std::path::Path;
 use tempfile::TempDir;
-
-fn call(proc: &AppProcess, method: &str, payload: Value) -> Value {
-    let raw = serde_json::to_vec(&payload).expect("encode payload");
-    let reply = proc
-        .call_wire(method, &raw)
-        .unwrap_or_else(|err| panic!("live {method} failed: {err}"));
-    serde_json::from_slice(&reply).expect("decode reply")
-}
 
 fn seed_live_part_and_drawing(proc: &AppProcess, part_path: &str) -> u64 {
     let part_doc = call(
@@ -382,6 +377,7 @@ fn live_drawing_wave1_views_dimensions_annotations_sketches_undo_reopen_and_png(
     let png = std::fs::read(&png_path).expect("read captured PNG");
     assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
 
+    #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
     let mut ledger = InputProvenanceLedger::new(true);
     #[cfg(target_os = "linux")]
     {
