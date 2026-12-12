@@ -3,7 +3,7 @@ use crate::ViewportCamera;
 use oblikovati_model::sketch::SketchPlane;
 
 // Go scene.Camera.Facing at aa8297d1 uses a unit standoff below minDistance.
-const MIN_STANDOFF_DISTANCE: f64 = 1e-3;
+const MIN_STANDOFF_DISTANCE: f64 = 1e-3; // tol:camera-standoff minimum eye-target distance
 
 impl ViewportCamera {
     /// Return a camera with the same target and scale from the isometric corner of the model axes.
