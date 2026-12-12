@@ -4,6 +4,7 @@
 //! and `args` merge-patch support for `features.edit` (G4, #4251).
 
 use super::surfacing_scalars::surfacing_scalars;
+use crate::reference_bytes::hex_encode;
 use oblikovati_api::{
     json::JsonValue,
     wire::{
@@ -278,13 +279,4 @@ pub(crate) fn collect_outputs(
         });
     }
     None
-}
-
-fn hex_encode(bytes: &[u8]) -> String {
-    use std::fmt::Write;
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        let _ = write!(&mut out, "{byte:02x}");
-    }
-    out
 }

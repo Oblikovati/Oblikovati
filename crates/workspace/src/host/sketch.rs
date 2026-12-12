@@ -17,6 +17,8 @@ const SKETCH_POINT_SNAP_TOL_CM: f64 = 1.0e-6;
 const CIRCUMCIRCLE_COLLINEAR_TOL: f64 = 1.0e-12;
 // tol:geometric — minimum positive circumcircle radius floor (cm).
 const MIN_CIRCLE_RADIUS_CM: f64 = 1.0e-9;
+// tol:numerical — sketch constraint solver DOF analysis tolerance (cm).
+pub(super) const SKETCH_SOLVE_TOL_CM: f64 = 1.0e-9;
 
 pub(super) const METHODS: &[&str] = &[
     METHOD_SKETCH_CREATE,
@@ -25,6 +27,11 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_SKETCH_DIMENSIONS,
     METHOD_SKETCH_CONSTRAINT_STATUS,
     METHOD_SKETCH_ADD_CONSTRAINT,
+    METHOD_SKETCH_ADD_DIMENSION,
+    METHOD_SKETCH_RECTANGLE,
+    METHOD_SKETCH_TRANSFORM,
+    METHOD_SKETCH_PLAN_MOVE,
+    METHOD_SKETCH_COMMIT_MOVE,
 ];
 
 pub(super) fn try_dispatch(
@@ -39,6 +46,11 @@ pub(super) fn try_dispatch(
         METHOD_SKETCH_DIMENSIONS => sketch_dimensions(ws, request),
         METHOD_SKETCH_CONSTRAINT_STATUS => sketch_constraint_status(ws, request),
         METHOD_SKETCH_ADD_CONSTRAINT => constrain_add(ws, request),
+        METHOD_SKETCH_ADD_DIMENSION => super::sketch_dimensions::sketch_add_dimension(ws, request),
+        METHOD_SKETCH_RECTANGLE => super::sketch_dimensions::sketch_rectangle(ws, request),
+        METHOD_SKETCH_TRANSFORM => super::sketch_drag::sketch_transform(ws, request),
+        METHOD_SKETCH_PLAN_MOVE => super::sketch_drag::plan_sketch_move(ws, request),
+        METHOD_SKETCH_COMMIT_MOVE => super::sketch_drag::commit_sketch_move(ws, request),
         _ => return None,
     })
 }
@@ -46,6 +58,9 @@ pub(super) fn try_dispatch(
 fn sketch_create(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: CreateSketchArgs = decode_wire_arguments(METHOD_SKETCH_CREATE, request)?;
     let id = active_part_id(ws)?;
+    if let Some(reply) = super::sketch_placement::try_create_face_sketch(ws, id, &args)? {
+        return encode_wire_reply(&reply);
+    }
     let (sketch_id, _) = ws
         .edit_part(id, "Create Sketch", |doc| create_placed_sketch(doc, &args))
         .map_err(|e| Error(e.to_string()))?;
@@ -60,14 +75,18 @@ fn create_placed_sketch(
     args: &CreateSketchArgs,
 ) -> Result<DocumentSketchId, DomainError> {
     let name = format!("Sketch{}", doc.sketches().sketches().len() + 1);
-    let plane = origin_plane(&args.plane);
+    let target = resolve_sketch_plane_target(doc, args)?;
+    let (plane, work_plane_id) = match target {
+        SketchPlaneTarget::Origin(p) => (p, None),
+        SketchPlaneTarget::WorkPlane(wp) => (SketchPlane::xy(), Some(wp)),
+    };
     let mut geom = Sketch2D::default();
-    if args.work_plane_index.as_deref().copied().unwrap_or(0) <= 0 {
+    if work_plane_id.is_none() {
         add_grounded_origin(doc, &mut geom)?;
     }
     let sketch_id = doc.add_sketch(&name, plane, geom)?;
-    if let Some(wp) = args.work_plane_index.as_deref().copied().filter(|&v| v > 0) {
-        doc.attach_sketch_to_work_plane(sketch_id, DatumFeatureId(wp as u64))?;
+    if let Some(wp) = work_plane_id {
+        doc.attach_sketch_to_work_plane(sketch_id, wp)?;
     }
     Ok(sketch_id)
 }
@@ -79,12 +98,74 @@ fn add_grounded_origin(doc: &mut PartDocument, geom: &mut Sketch2D) -> Result<()
     geom.add_ground_point(cid, origin).map_err(sketch_err)
 }
 
-fn origin_plane(name: &str) -> SketchPlane {
-    match name.trim().to_ascii_lowercase().as_str() {
-        "xz" => SketchPlane::xz(),
-        "yz" => SketchPlane::yz(),
-        _ => SketchPlane::xy(),
+enum SketchPlaneTarget {
+    Origin(SketchPlane),
+    WorkPlane(DatumFeatureId),
+}
+
+fn resolve_sketch_plane_target(
+    doc: &PartDocument,
+    args: &CreateSketchArgs,
+) -> Result<SketchPlaneTarget, DomainError> {
+    if let Some(wp) = args.work_plane_index.as_deref().copied().filter(|&v| v > 0) {
+        return Ok(SketchPlaneTarget::WorkPlane(DatumFeatureId(wp as u64)));
     }
+    let trimmed = args.plane.trim();
+    if let Some(origin) = parse_origin_plane(trimmed) {
+        return Ok(SketchPlaneTarget::Origin(origin));
+    }
+    resolve_custom_work_plane(doc, trimmed).map(SketchPlaneTarget::WorkPlane)
+}
+
+fn parse_origin_plane(trimmed: &str) -> Option<SketchPlane> {
+    match trimmed.to_ascii_lowercase().as_str() {
+        "" | "xy" | "xy plane" => Some(SketchPlane::xy()),
+        "xz" | "xz plane" => Some(SketchPlane::xz()),
+        "yz" | "yz plane" => Some(SketchPlane::yz()),
+        _ => None,
+    }
+}
+
+fn resolve_custom_work_plane(
+    doc: &PartDocument,
+    spec: &str,
+) -> Result<DatumFeatureId, DomainError> {
+    if let Some(raw_id) = spec.strip_prefix("plane/") {
+        let id = raw_id.parse::<u64>().map_err(|_| {
+            sketch_err(format!(
+                "plane {spec:?}: expected positive numeric work-plane id after \"plane/\""
+            ))
+        })?;
+        return find_work_plane_by_id(doc, DatumFeatureId(id), spec);
+    }
+    doc.features()
+        .features()
+        .iter()
+        .find(|f| f.definition().kind() == "work-plane" && f.name().eq_ignore_ascii_case(spec))
+        .map(|f| f.id())
+        .ok_or_else(|| {
+            sketch_err(format!(
+                "plane {spec:?}: expected XY, XZ, YZ, plane/<id>, or an existing work plane name"
+            ))
+        })
+}
+
+fn find_work_plane_by_id(
+    doc: &PartDocument,
+    target: DatumFeatureId,
+    spec: &str,
+) -> Result<DatumFeatureId, DomainError> {
+    doc.features()
+        .features()
+        .iter()
+        .find(|f| f.definition().kind() == "work-plane" && f.id() == target)
+        .map(|f| f.id())
+        .ok_or_else(|| {
+            sketch_err(format!(
+                "plane {spec:?}: expected an existing work plane with id {}",
+                target.0
+            ))
+        })
 }
 
 fn sketch_add_entity(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -119,6 +200,9 @@ fn dispatch_entity_kind(
     geom: &mut Sketch2D,
     args: &AddSketchEntityArgs,
 ) -> Result<AddSketchEntityResult, DomainError> {
+    if let Some(reply) = super::sketch_shapes::try_add_advanced_shape(doc, geom, args) {
+        return reply;
+    }
     match args.kind.as_str() {
         "point" => add_point_entity(doc, geom, args),
         "line" => add_line_entity(doc, geom, args),
@@ -321,7 +405,7 @@ fn arc_is_ccw(c: [f64; 2], s: [f64; 2], m: [f64; 2], e: [f64; 2]) -> bool {
     norm(ang(m) - ang(s)) < norm(ang(e) - ang(s))
 }
 
-fn extract_points(
+pub(super) fn extract_points(
     doc: &PartDocument,
     args: &AddSketchEntityArgs,
 ) -> Result<Vec<[f64; 2]>, DomainError> {

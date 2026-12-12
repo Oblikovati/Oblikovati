@@ -25,13 +25,14 @@ use oblikovati_api::{
     },
     wire::{
         CreateWorkPlaneArgs, CreateWorkPlaneResult, EditFeatureArgs, FeatureScalar,
-        ListWorkPlanesResult, RedefineWorkPlaneArgs, RedefineWorkPlaneResult, WorkPlaneInfo,
+        FlipWorkPlaneArgs, FlipWorkPlaneResult, ListWorkPlanesResult, RedefineWorkPlaneArgs,
+        RedefineWorkPlaneResult, WorkPlaneInfo,
     },
 };
 use oblikovati_foundation::DomainError;
 use oblikovati_parameters::ParameterSheet;
 
-/// Handle `METHOD_WORK_PLANES_CREATE` for all 7 WorkPlane constructors.
+/// Create a datum work plane from any of the 7 `WorkPlane` constructors and return its evaluated health.
 pub(crate) fn create(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
@@ -49,7 +50,7 @@ pub(crate) fn create(
     })
 }
 
-/// Handle `METHOD_WORK_PLANES_REDEFINE` updating distance/angle on an existing WorkPlane.
+/// Update the driving offset distance or rotation angle on an existing work plane and re-evaluate it.
 pub(crate) fn redefine(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
@@ -78,7 +79,21 @@ fn first_redefine_scalar(req: &RedefineWorkPlaneArgs) -> Result<f64, DomainError
         .ok_or_else(|| wire_err("redefine work plane", "numeric scalar"))
 }
 
-/// Handle `METHOD_WORK_PLANES_LIST` returning real evaluated planes, kinds, and health.
+/// Reverse a placed work plane's normal orientation and return its updated frame.
+pub(crate) fn flip_normal(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    req: &FlipWorkPlaneArgs,
+) -> Result<FlipWorkPlaneResult, DomainError> {
+    let id = FeatureId(req.index as u64);
+    doc.flip_work_plane_normal(id)?;
+    let evaluated = eval.evaluate(doc)?;
+    Ok(FlipWorkPlaneResult {
+        plane: plane_info(doc, &evaluated, id)?,
+    })
+}
+
+/// Collect evaluated frames, constructor kinds, and health status for every work plane in `doc`.
 pub(crate) fn list(
     doc: &PartDocument,
     eval: &EvaluatedPart,

@@ -2,10 +2,8 @@
 //! Calibrated Class-A curvature colour maps and HSV ramp helpers
 //! (`VISUAL-ANALYSIS-MATH.md` §§1.3–1.3.4, Milestone M49 P3, #4255).
 
+use crate::tolerances::{MACHINE_GUARD_TOL, SINGULARITY_TOL};
 use serde::{Deserialize, Serialize};
-
-const GEOM_EPS: f64 = 1e-12;
-const GAUSSIAN_EPS: f64 = 1e-15;
 
 /// Hue in degrees for zero (flat / developable) curvature (green).
 pub const CURVATURE_ZERO_HUE_DEG: f64 = 150.0;
@@ -18,7 +16,7 @@ const CURVATURE_NEG_RHO0: f64 = 225.0;
 /// Empirical curvature decay constant `tau` for the positive curvature branch.
 const CURVATURE_POS_TAU: f64 = 0.011;
 /// Characteristic Gaussian curvature scale (`|c| ~ 5e-4` full colour travel).
-const GAUSSIAN_TRANSFER_SCALE: f64 = 3.5e-4;
+const GAUSSIAN_TRANSFER_SCALE: f64 = 3.5e-4; // tol:visual-calibration
 /// Number of discrete colour bands when `use_bands` is enabled.
 pub const CURVATURE_BAND_COUNT: usize = 12;
 /// Measured HSV saturation of the Alias curvature hue ramp.
@@ -58,10 +56,14 @@ impl Default for CurvatureColorConfig {
 /// - `c == 0` -> `150°` (green)
 /// - Strongly positive `c` -> `328°` (pink/magenta)
 ///
-/// Example: `let hue = curvature_hue_deg(-0.04, 0.5);`
+/// # Example
+/// ```ignore
+/// use oblikovati_part::surfacing::diagnostics::curvature_hue_deg;
+/// assert!((curvature_hue_deg(0.0, 1.0) - 150.0).abs() < 1e-9);
+/// ```
 pub fn curvature_hue_deg(k: f64, color_scale: f64) -> f64 {
-    let c = k * color_scale.max(GEOM_EPS);
-    if !c.is_finite() || c.abs() <= GEOM_EPS {
+    let c = k * color_scale.max(SINGULARITY_TOL);
+    if !c.is_finite() || c.abs() <= SINGULARITY_TOL {
         return CURVATURE_ZERO_HUE_DEG;
     }
     if c < 0.0 {
@@ -76,14 +78,14 @@ pub fn curvature_hue_deg(k: f64, color_scale: f64) -> f64 {
 
 /// Evaluate the calibrated steeper Gaussian curvature transfer function in degrees `[0.0, 328.0]`.
 ///
-/// Matches the measured torus profile (`VISUAL-ANALYSIS-MATH.md` §1.3.1): `K = 0` at `150°`
-/// (green), `|c| ~ 5e-4` covering near-full travel, saturating smoothly to `0°` (red) for
-/// `K < 0` and `328°` (pink/magenta) for `K > 0`.
-///
-/// Example: `let hue = gaussian_curvature_hue_deg(0.0, 1.0);`
+/// # Example
+/// ```ignore
+/// use oblikovati_part::surfacing::diagnostics::gaussian_curvature_hue_deg;
+/// assert!((gaussian_curvature_hue_deg(0.0, 1.0) - 150.0).abs() < 1e-9);
+/// ```
 pub fn gaussian_curvature_hue_deg(k: f64, color_scale: f64) -> f64 {
-    let c = k * color_scale.max(GEOM_EPS);
-    if !c.is_finite() || c.abs() <= GAUSSIAN_EPS {
+    let c = k * color_scale.max(SINGULARITY_TOL);
+    if !c.is_finite() || c.abs() <= MACHINE_GUARD_TOL {
         return CURVATURE_ZERO_HUE_DEG;
     }
     if c < 0.0 {
@@ -97,7 +99,12 @@ pub fn gaussian_curvature_hue_deg(k: f64, color_scale: f64) -> f64 {
 
 /// Quantise a continuous curvature hue in `[0.0, 328.0]` into 12 flat band-centre hues.
 ///
-/// Example: `let banded = quantize_curvature_hue_deg(150.0);`
+/// # Example
+/// ```ignore
+/// use oblikovati_part::surfacing::diagnostics::quantize_curvature_hue_deg;
+/// let banded = quantize_curvature_hue_deg(150.0);
+/// assert!((0.0..=328.0).contains(&banded));
+/// ```
 pub fn quantize_curvature_hue_deg(hue_deg: f64) -> f64 {
     let h = hue_deg.clamp(0.0, CURVATURE_MAX_HUE_DEG);
     let bands = CURVATURE_BAND_COUNT as f64;
@@ -111,37 +118,18 @@ pub fn quantize_curvature_hue_deg(hue_deg: f64) -> f64 {
 ///
 /// Set `is_gaussian = true` for Gaussian curvature `K`, or `false` for principal/mean curvature.
 ///
-/// Example: `let rgba = eval_curvature_color_rgba(0.0, true, &CurvatureColorConfig::default());`
+/// # Example
+/// ```ignore
+/// use oblikovati_part::surfacing::diagnostics::{CurvatureColorConfig, eval_curvature_color_rgba};
+/// let rgba = eval_curvature_color_rgba(0.0, true, &CurvatureColorConfig::default());
+/// assert_eq!(rgba[3], 1.0);
+/// ```
 pub fn eval_curvature_color_rgba(
     k: f64,
     is_gaussian: bool,
     config: &CurvatureColorConfig,
 ) -> [f32; 4] {
-    let radius = if !k.is_finite() || k.abs() <= GEOM_EPS {
-        f64::INFINITY
-    } else {
-        1.0 / k.abs()
-    };
-    if let Some(limit) = config.min_radius_limit
-        && limit.is_finite()
-        && limit > 0.0
-    {
-        let hue = if radius < limit {
-            CURVATURE_MAX_HUE_DEG
-        } else {
-            CURVATURE_ZERO_HUE_DEG
-        };
-        return hsv_to_rgba(hue, CURVATURE_SATURATION, CURVATURE_VALUE);
-    }
-    if let Some(limit) = config.max_radius_limit
-        && limit.is_finite()
-        && limit > 0.0
-    {
-        let hue = if radius > limit {
-            0.0
-        } else {
-            CURVATURE_ZERO_HUE_DEG
-        };
+    if let Some(hue) = radius_limit_hue(k, config) {
         return hsv_to_rgba(hue, CURVATURE_SATURATION, CURVATURE_VALUE);
     }
     let raw_hue = if is_gaussian {
@@ -157,55 +145,91 @@ pub fn eval_curvature_color_rgba(
     hsv_to_rgba(hue, CURVATURE_SATURATION, CURVATURE_VALUE)
 }
 
+fn radius_limit_hue(k: f64, config: &CurvatureColorConfig) -> Option<f64> {
+    let radius = curvature_radius(k);
+    if let Some(limit) = positive_limit(config.min_radius_limit) {
+        return Some(if radius < limit {
+            CURVATURE_MAX_HUE_DEG
+        } else {
+            CURVATURE_ZERO_HUE_DEG
+        });
+    }
+    positive_limit(config.max_radius_limit).map(|limit| {
+        if radius > limit {
+            0.0
+        } else {
+            CURVATURE_ZERO_HUE_DEG
+        }
+    })
+}
+
+fn curvature_radius(k: f64) -> f64 {
+    if !k.is_finite() || k.abs() <= SINGULARITY_TOL {
+        f64::INFINITY
+    } else {
+        1.0 / k.abs()
+    }
+}
+
+fn positive_limit(raw: Option<f64>) -> Option<f64> {
+    raw.filter(|l| l.is_finite() && *l > 0.0)
+}
+
 /// Convert HSV (`hue_deg` in `[0, 360)`, `sat` and `val` in `[0, 1]`) to RGBA with alpha `1.0`.
 ///
-/// Example: `let green = hsv_to_rgba(150.0, 0.92, 0.99);`
+/// # Example
+/// ```ignore
+/// use oblikovati_part::surfacing::diagnostics::hsv_to_rgba;
+/// let green = hsv_to_rgba(150.0, 0.92, 0.99);
+/// assert_eq!(green[3], 1.0);
+/// ```
 pub fn hsv_to_rgba(hue_deg: f64, sat: f64, val: f64) -> [f32; 4] {
     let h = hue_deg.rem_euclid(360.0);
-    let s = sat.clamp(0.0, 1.0);
-    let v = val.clamp(0.0, 1.0);
-    let c = v * s;
+    let c = val.clamp(0.0, 1.0) * sat.clamp(0.0, 1.0);
     let x = c * (1.0 - ((h / 60.0) % 2.0 - 1.0).abs());
-    let m = v - c;
-    let (r, g, b) = if h < 60.0 {
-        (c, x, 0.0)
-    } else if h < 120.0 {
-        (x, c, 0.0)
-    } else if h < 180.0 {
-        (0.0, c, x)
-    } else if h < 240.0 {
-        (0.0, x, c)
-    } else if h < 300.0 {
-        (x, 0.0, c)
-    } else {
-        (c, 0.0, x)
-    };
+    let m = val.clamp(0.0, 1.0) - c;
+    let (r, g, b) = hsv_sector_rgb(h, c, x);
     [(r + m) as f32, (g + m) as f32, (b + m) as f32, 1.0]
+}
+
+fn hsv_sector_rgb(h: f64, c: f64, x: f64) -> (f64, f64, f64) {
+    match (h / 60.0).floor() as i32 {
+        0 => (c, x, 0.0),
+        1 => (x, c, 0.0),
+        2 => (0.0, c, x),
+        3 => (0.0, x, c),
+        4 => (x, 0.0, c),
+        _ => (c, 0.0, x),
+    }
 }
 
 /// Map a scalar curvature (or diagnostic) `value` in `[min_val, max_val]` to a normalized
 /// false-color RGBA tuple (`Blue -> Cyan -> Green -> Yellow -> Red`, alpha `1.0`).
 ///
-/// Example: `let rgba = curvature_false_color_rgba(0.0, -1.0, 1.0);`
+/// # Example
+/// ```ignore
+/// use oblikovati_part::surfacing::diagnostics::curvature_false_color_rgba;
+/// assert_eq!(curvature_false_color_rgba(0.0, -1.0, 1.0), [0.0, 1.0, 0.0, 1.0]);
+/// ```
 pub fn curvature_false_color_rgba(value: f64, min_val: f64, max_val: f64) -> [f32; 4] {
     let span = max_val - min_val;
-    let t = if !value.is_finite() || !span.is_finite() || span.abs() <= GEOM_EPS {
+    let t = if !value.is_finite() || !span.is_finite() || span.abs() <= SINGULARITY_TOL {
         0.5
     } else {
         ((value - min_val) / span).clamp(0.0, 1.0)
     };
-    let (r, g, b) = if t < 0.25 {
-        let u = t / 0.25;
-        (0.0, u, 1.0)
-    } else if t < 0.5 {
-        let u = (t - 0.25) / 0.25;
-        (0.0, 1.0, 1.0 - u)
-    } else if t < 0.75 {
-        let u = (t - 0.5) / 0.25;
-        (u, 1.0, 0.0)
-    } else {
-        let u = (t - 0.75) / 0.25;
-        (1.0, 1.0 - u, 0.0)
-    };
+    let (r, g, b) = false_color_rgb(t);
     [r as f32, g as f32, b as f32, 1.0]
+}
+
+fn false_color_rgb(t: f64) -> (f64, f64, f64) {
+    if t < 0.25 {
+        (0.0, t / 0.25, 1.0)
+    } else if t < 0.5 {
+        (0.0, 1.0, 1.0 - (t - 0.25) / 0.25)
+    } else if t < 0.75 {
+        ((t - 0.5) / 0.25, 1.0, 0.0)
+    } else {
+        (1.0, 1.0 - (t - 0.75) / 0.25, 0.0)
+    }
 }

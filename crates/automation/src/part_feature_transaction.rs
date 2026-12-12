@@ -89,6 +89,65 @@ pub(crate) fn prepare_certified_part<
     Ok((document, owner, policy, datums, guid))
 }
 
+pub(crate) struct BooleanProfileRequest<'a> {
+    pub(crate) document: u64,
+    pub(crate) datums: &'a WorkGeometryEvaluation,
+    pub(crate) policy: PrismResolutionPolicy,
+    pub(crate) operation: &'a str,
+    pub(crate) sketch_index: i64,
+    pub(crate) profile_index: i64,
+    pub(crate) label: &'a str,
+}
+
+pub(crate) struct ResolvedBooleanProfile {
+    pub(crate) target: Option<(PrismBoolean, Vec<u8>)>,
+    pub(crate) sketch: DocumentSketchId,
+    pub(crate) selection: SketchPrismSelection,
+}
+
+pub(crate) fn resolve_boolean_and_profile<
+    O: TransactionObserver,
+    W: WorkspaceObserver,
+    F: DocumentFiles,
+>(
+    files: &mut FileWorkspace<O, W, F>,
+    owner: &mut dyn crate::PartUpdateAccess<O, W, F>,
+    request: &BooleanProfileRequest<'_>,
+) -> Result<ResolvedBooleanProfile, Error> {
+    let target = resolve_boolean_target(files, owner, request)?;
+    let snapshot = files
+        .workspace()
+        .session(request.document)
+        .map_err(api_error)?
+        .snapshot();
+    let (sketch, selection) = resolve_sketch_profile(
+        snapshot,
+        request.datums,
+        request.policy,
+        request.sketch_index,
+        request.profile_index,
+        request.label,
+    )?;
+    Ok(ResolvedBooleanProfile {
+        target,
+        sketch,
+        selection,
+    })
+}
+
+fn resolve_boolean_target<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &mut FileWorkspace<O, W, F>,
+    owner: &mut dyn crate::PartUpdateAccess<O, W, F>,
+    request: &BooleanProfileRequest<'_>,
+) -> Result<Option<(PrismBoolean, Vec<u8>)>, Error> {
+    parse_prism_boolean(request.operation, request.label)?
+        .map(|op| {
+            crate::sweep::sweep_boolean_target(files, owner, request.document, None)
+                .map(|key| (op, key))
+        })
+        .transpose()
+}
+
 pub(crate) fn resolve_sketch_by_index(
     snapshot: &DocumentSnapshot,
     sketch_index: i64,

@@ -41,7 +41,10 @@ mod constraint;
 mod construction;
 mod owned_relation;
 mod part_helpers;
+mod wire_shapes;
+mod wire_shapes_helpers;
 pub use owned_relation::SketchOwnedRelation;
+pub use wire_shapes::CreatedShapeIds;
 mod corner_component;
 mod corner_predicate;
 mod corner_setback;
@@ -224,6 +227,11 @@ impl Sketch2D {
         &self.constraints
     }
     /// Collect all authored point-to-point coincidence pairs without exposing constraint enums.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let sketch = oblikovati_sketch::Sketch2D::default(); assert!(sketch.coincident_point_pairs().is_empty());
+    /// ```
     pub fn coincident_point_pairs(&self) -> Vec<[SketchEntityId; 2]> {
         self.constraints
             .iter()
@@ -234,6 +242,11 @@ impl Sketch2D {
             .collect()
     }
     /// Add an ellipse by center, major-axis direction, and `[major, minor]` radii.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut s = oblikovati_sketch::Sketch2D::default(); let _ = s.add_ellipse_xy(oblikovati_sketch::SketchEntityId(2), oblikovati_sketch::SketchEntityId(1), [2.0, 0.0], [2.0, 1.0]);
+    /// ```
     pub fn add_ellipse_xy(
         &mut self,
         id: SketchEntityId,
@@ -244,6 +257,11 @@ impl Sketch2D {
         self.add_ellipse(SketchEllipse2D::new(id, center, major_axis, radii)?)
     }
     /// Add a point-to-point coincidence constraint without exposing `PlanarConstraint`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut s = oblikovati_sketch::Sketch2D::default(); let _ = s.add_coincident_points(1, oblikovati_sketch::SketchEntityId(1), oblikovati_sketch::SketchEntityId(2));
+    /// ```
     pub fn add_coincident_points(
         &mut self,
         constraint_id: u64,
@@ -256,6 +274,11 @@ impl Sketch2D {
         )
     }
     /// Ground a point at its current coordinates without exposing `PlanarConstraint`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut s = oblikovati_sketch::Sketch2D::default(); let _ = s.add_ground_point(1, oblikovati_sketch::SketchEntityId(1));
+    /// ```
     pub fn add_ground_point(
         &mut self,
         constraint_id: u64,
@@ -267,7 +290,49 @@ impl Sketch2D {
             PlanarConstraint::Ground { points: vec![pt] },
         )
     }
+    /// Fix a point at its current coordinates without exposing `PlanarConstraint`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut s = oblikovati_sketch::Sketch2D::default(); let _ = s.add_fix_point(1, oblikovati_sketch::SketchEntityId(1));
+    /// ```
+    pub fn add_fix_point(
+        &mut self,
+        constraint_id: u64,
+        point: SketchEntityId,
+    ) -> Result<(), SketchError> {
+        let pt = *self.point(point)?;
+        self.add_constraint(
+            SketchConstraintId(constraint_id),
+            PlanarConstraint::Fix {
+                point,
+                position: pt.position,
+            },
+        )
+    }
+    /// Constrain a point to lie on a circle or arc without exposing `PlanarConstraint`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut s = oblikovati_sketch::Sketch2D::default(); let _ = s.add_point_on_circular_curve(1, oblikovati_sketch::SketchEntityId(2), oblikovati_sketch::SketchEntityId(10));
+    /// ```
+    pub fn add_point_on_circular_curve(
+        &mut self,
+        constraint_id: u64,
+        point: SketchEntityId,
+        curve: SketchEntityId,
+    ) -> Result<(), SketchError> {
+        self.add_constraint(
+            SketchConstraintId(constraint_id),
+            PlanarConstraint::PointOnCircularCurve { point, curve },
+        )
+    }
     /// Add an aligned distance dimension driven by parameter `parameter_id`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut s = oblikovati_sketch::Sketch2D::default(); let _ = s.add_distance_parameter(1, oblikovati_sketch::SketchEntityId(1), oblikovati_sketch::SketchEntityId(2), 100);
+    /// ```
     pub fn add_distance_parameter(
         &mut self,
         constraint_id: u64,
@@ -363,7 +428,8 @@ mod conditional_root;
 pub use conditional_root::{ConditionalSketchRoot, FixedCoordinateAssumption};
 mod conditional_affine;
 pub use conditional_affine::{
-    CertifiedRoundedSketchOptimum, ConditionalSketchAffineOptimum, ConditionalSketchAffineSystem,
+    CertifiedConstrainedDrag, CertifiedDragKind, CertifiedRoundedSketchOptimum,
+    ConditionalSketchAffineOptimum, ConditionalSketchAffineSystem, ConstrainedDragOutcome,
     DEFAULT_AFFINE_DRAG_LIMITS, SketchAffineError, SketchDragDecline, SketchDragOutcome,
 };
 

@@ -23,7 +23,8 @@ use oblikovati_model::{
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
 
-const EPSILON: f64 = 1e-9;
+const EPSILON: f64 = 1e-9; // tol:numeric minimum positive coil length/revolutions threshold
+const TAPER_POLE_MARGIN_RAD: f64 = 1e-4; // tol:geom angular guard keeping coil taper strictly inside (-90, 90) deg
 
 /// A validated Coil whose inputs are bound to authored sketch, axis, and body identities.
 #[derive(Clone)]
@@ -33,7 +34,12 @@ pub struct PreparedCoil {
 }
 
 impl PreparedCoil {
-    /// Append the recipe to a private candidate. Example: `prepared.create(snapshot, ids)?`.
+    /// Append the recipe to a private candidate.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(p: oblikovati_automation::PreparedCoil, snap: &mut oblikovati_model::history::DocumentSnapshot, ids: &mut oblikovati_model::history::RecipeReservations<'_>) { let _ = p.create(snap, ids); }
+    /// ```
     pub fn create(
         self,
         snapshot: &mut DocumentSnapshot,
@@ -44,7 +50,12 @@ impl PreparedCoil {
             .map_err(api_error)
     }
 
-    /// Inspect the prepared authored definition. Example: `prepared.definition()`.
+    /// Inspect the prepared authored definition.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(p: &oblikovati_automation::PreparedCoil) { let _ = p.definition(); }
+    /// ```
     pub fn definition(&self) -> &SketchCoilDefinition {
         &self.definition
     }
@@ -68,6 +79,11 @@ pub struct CoilInputs<'a> {
 }
 
 /// Build and validate a Coil definition from authored inputs and scalar expressions.
+///
+/// # Example
+/// ```no_run
+/// fn f(snap: &oblikovati_model::history::DocumentSnapshot, datums: &oblikovati_model::feature::work_geometry::WorkGeometryEvaluation, inputs: oblikovati_automation::CoilInputs<'_>) { let _ = oblikovati_automation::build_coil_definition(snap, datums, inputs); }
+/// ```
 pub fn build_coil_definition(
     snapshot: &DocumentSnapshot,
     datums: &WorkGeometryEvaluation,
@@ -131,6 +147,11 @@ pub fn build_coil_definition(
 }
 
 /// Build a validated Coil definition and reserve its next unique `CoilN` name.
+///
+/// # Example
+/// ```no_run
+/// fn f(snap: &oblikovati_model::history::DocumentSnapshot, datums: &oblikovati_model::feature::work_geometry::WorkGeometryEvaluation, inputs: oblikovati_automation::CoilInputs<'_>) { let _ = oblikovati_automation::prepare_coil_definition(snap, datums, inputs); }
+/// ```
 pub fn prepare_coil_definition(
     snapshot: &DocumentSnapshot,
     datums: &WorkGeometryEvaluation,
@@ -183,7 +204,8 @@ fn parse_taper_angle(snapshot: &DocumentSnapshot, expression: &str) -> Result<Da
     let normalized = expression.trim().replace(',', ".");
     let angle = crate::move_body::angle(snapshot, &normalized, "coil taper")?;
     let radians = angle.resolve(&snapshot.parameters).map_err(api_error)?;
-    if !radians.is_finite() || radians.abs() >= std::f64::consts::FRAC_PI_2 - 1e-4 {
+    if !radians.is_finite() || radians.abs() >= std::f64::consts::FRAC_PI_2 - TAPER_POLE_MARGIN_RAD
+    {
         return Err(Error(format!(
             "coil taper {expression:?}: expected an angle strictly within (-90 deg, 90 deg)"
         )));
@@ -227,26 +249,25 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         crate::part_feature_transaction::decode_feature_args(request, "coil", "Coil")?;
     let (document, owner, policy, datums, guid) =
         crate::part_feature_transaction::prepare_certified_part(files, replay, "coil")?;
-    let boolean_op =
-        crate::part_feature_transaction::parse_prism_boolean(&input.operation, "coil")?;
-    let target = boolean_op
-        .map(|op| {
-            crate::sweep::sweep_boolean_target(files, owner, document, None).map(|key| (op, key))
-        })
-        .transpose()?;
+    let resolved = crate::part_feature_transaction::resolve_boolean_and_profile(
+        files,
+        owner,
+        &crate::part_feature_transaction::BooleanProfileRequest {
+            document,
+            datums: &datums,
+            policy,
+            operation: &input.operation,
+            sketch_index: input.sketch_index,
+            profile_index: input.profile_index,
+            label: "coil",
+        },
+    )?;
+    let (target, sketch, selection) = (resolved.target, resolved.sketch, resolved.selection);
     let snapshot = files
         .workspace()
         .session(document)
         .map_err(api_error)?
         .snapshot();
-    let (sketch, selection) = crate::part_feature_transaction::resolve_sketch_profile(
-        snapshot,
-        &datums,
-        policy,
-        input.sketch_index,
-        input.profile_index,
-        "coil",
-    )?;
     let axis = parse_axis_ref(&input.axis_ref)?;
     let method = parse_method(&input)?;
     let handedness = parse_handedness(&input.handedness)?;

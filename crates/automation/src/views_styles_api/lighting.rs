@@ -117,24 +117,28 @@ fn default_preset() -> LightingPreset {
     }
 }
 
+fn standard_lighting_style(name: &str) -> LightingStyleView {
+    LightingStyleView {
+        name: name.into(),
+        style_type: STANDARD_LIGHTING_STYLE,
+        ambience: 0.22,
+        brightness: 1.0,
+        exposure: 1.0,
+        ibl_brightness: 0.0,
+        ibl_rotation: 0.0,
+        shadow_density: 0.5,
+        shadow_softness: 0.5,
+        shadow_dir: ABOVE_SHADOW,
+    }
+}
+
 fn preset_by_name(name: &str) -> Option<LightingPreset> {
     let white = [1.0_f32, 1.0, 1.0];
     match name {
         "Default" => Some(default_preset()),
         "Cool Light" => Some(LightingPreset {
             name: "Cool Light",
-            style: LightingStyleView {
-                name: "Cool Light".into(),
-                style_type: STANDARD_LIGHTING_STYLE,
-                ambience: 0.22,
-                brightness: 1.0,
-                exposure: 1.0,
-                ibl_brightness: 0.0,
-                ibl_rotation: 0.0,
-                shadow_density: 0.5,
-                shadow_softness: 0.5,
-                shadow_dir: ABOVE_SHADOW,
-            },
+            style: standard_lighting_style("Cool Light"),
             lights: vec![
                 directional_light(0, [0.5, 0.7, 0.8], [0.85, 0.92, 1.0], 2.6),
                 directional_light(1, [-0.6, 0.3, 0.5], [0.7, 0.78, 0.9], 1.0),
@@ -143,18 +147,7 @@ fn preset_by_name(name: &str) -> Option<LightingPreset> {
         }),
         "Warm Light" => Some(LightingPreset {
             name: "Warm Light",
-            style: LightingStyleView {
-                name: "Warm Light".into(),
-                style_type: STANDARD_LIGHTING_STYLE,
-                ambience: 0.22,
-                brightness: 1.0,
-                exposure: 1.0,
-                ibl_brightness: 0.0,
-                ibl_rotation: 0.0,
-                shadow_density: 0.5,
-                shadow_softness: 0.5,
-                shadow_dir: ABOVE_SHADOW,
-            },
+            style: standard_lighting_style("Warm Light"),
             lights: vec![
                 directional_light(0, [0.5, 0.7, 0.8], [1.0, 0.95, 0.85], 2.6),
                 directional_light(1, [-0.6, 0.3, 0.5], [0.95, 0.85, 0.7], 1.0),

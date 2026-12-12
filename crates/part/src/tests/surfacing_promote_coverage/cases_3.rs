@@ -39,7 +39,7 @@ fn surfacing_inputs_resolve_chains_parameters_and_end_to_end_evaluation() {
         resolve_work_plane_ref(&snap, &SurfacingGeometryRef::work_plane("XZ Plane"))
             .unwrap()
             .1,
-        [0.0, -1.0, 0.0]
+        [0.0, 1.0, 0.0]
     );
     assert!(
         (resolve_work_plane_ref(&snap, &SurfacingGeometryRef::work_plane("PlaneX2"))

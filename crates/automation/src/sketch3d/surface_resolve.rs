@@ -2,6 +2,7 @@
 //! Document face & work-plane resolver for `sketch3d.addSurfaceCurve`.
 
 use super::surface_eval::{ResolvedSurface, normalize3, ortho_basis};
+use crate::reference_bytes::hex_encode;
 use crate::{PartTopologyAccess, PartUpdateAccess};
 use oblikovati_api::{
     Error,
@@ -252,13 +253,4 @@ fn split_name_and_index(raw: &str) -> (&str, usize) {
         return (base, idx);
     }
     (raw, 0)
-}
-
-fn hex_encode(bytes: &[u8]) -> String {
-    use std::fmt::Write;
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        let _ = write!(&mut out, "{byte:02x}");
-    }
-    out
 }

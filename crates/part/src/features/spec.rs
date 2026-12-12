@@ -157,7 +157,7 @@ pub(crate) fn build_bindings(spec: &PartSliceSpec) -> Vec<BindableOperation> {
     let m = &spec.meta;
     let chord = m
         .default_chord
-        .map(|raw| ShortcutChord::parse(raw).expect("Part slice default chord obeys ADR-0048"));
+        .and_then(|raw| ShortcutChord::parse(raw).ok());
     vec![BindableOperation {
         operation_id: m.command_id.into(),
         command_id: m.command_id.into(),
@@ -228,76 +228,32 @@ fn build_section(sec: &SectionBlueprint, values: &BTreeMap<String, PanelValue>) 
 
 fn build_control(field: FieldBlueprint, values: &BTreeMap<String, PanelValue>) -> PanelControlSpec {
     match field {
-        FieldBlueprint::Selector { .. } => build_selector_field(field, values),
-        FieldBlueprint::Quantity { .. } => build_quantity_field(field, values),
-        FieldBlueprint::Choice { .. } => build_choice_field(field, values),
-        FieldBlueprint::Toggle { .. } => build_toggle_field(field, values),
+        FieldBlueprint::Selector {
+            id,
+            label,
+            kind,
+            min_count,
+            max_count,
+        } => selector_control(id, label, kind, (min_count, max_count), values),
+        FieldBlueprint::Quantity {
+            id,
+            label,
+            dimension,
+            default_expr,
+        } => quantity_control(id, label, dimension, default_expr, values),
+        FieldBlueprint::Choice {
+            id,
+            label,
+            options,
+            default_selected,
+            radio,
+        } => choice_control(id, label, options, default_selected, radio, values),
+        FieldBlueprint::Toggle {
+            id,
+            label,
+            default_checked,
+        } => toggle_control(id, label, default_checked, values),
     }
-}
-
-fn build_selector_field(
-    field: FieldBlueprint,
-    values: &BTreeMap<String, PanelValue>,
-) -> PanelControlSpec {
-    let FieldBlueprint::Selector {
-        id,
-        label,
-        kind,
-        min_count,
-        max_count,
-    } = field
-    else {
-        unreachable!()
-    };
-    selector_control(id, label, kind, (min_count, max_count), values)
-}
-
-fn build_quantity_field(
-    field: FieldBlueprint,
-    values: &BTreeMap<String, PanelValue>,
-) -> PanelControlSpec {
-    let FieldBlueprint::Quantity {
-        id,
-        label,
-        dimension,
-        default_expr,
-    } = field
-    else {
-        unreachable!()
-    };
-    quantity_control(id, label, dimension, default_expr, values)
-}
-
-fn build_choice_field(
-    field: FieldBlueprint,
-    values: &BTreeMap<String, PanelValue>,
-) -> PanelControlSpec {
-    let FieldBlueprint::Choice {
-        id,
-        label,
-        options,
-        default_selected,
-        radio,
-    } = field
-    else {
-        unreachable!()
-    };
-    choice_control(id, label, options, default_selected, radio, values)
-}
-
-fn build_toggle_field(
-    field: FieldBlueprint,
-    values: &BTreeMap<String, PanelValue>,
-) -> PanelControlSpec {
-    let FieldBlueprint::Toggle {
-        id,
-        label,
-        default_checked,
-    } = field
-    else {
-        unreachable!()
-    };
-    toggle_control(id, label, default_checked, values)
 }
 
 fn selector_control(
@@ -406,4 +362,99 @@ fn decode_part_definition(bytes: &[u8]) -> Result<PartFeatureDefinition, DomainE
         subject: "partFeature.from_recipe".into(),
         expected: err.to_string(),
     })
+}
+
+/// Shared CRUD wire endpoints for Part `FeatureSlice` modules (`features.{add,edit,get}`).
+pub(crate) const FEATURE_WIRE: &[WireEndpoint] = &[
+    WireEndpoint::host_command(
+        oblikovati_api::wire::METHOD_FEATURES_ADD,
+        "Add a Part feature",
+    ),
+    WireEndpoint::host_command(
+        oblikovati_api::wire::METHOD_FEATURES_EDIT,
+        "Edit a Part feature",
+    ),
+    WireEndpoint::host_query(
+        oblikovati_api::wire::METHOD_FEATURES_GET,
+        "Inspect a Part feature",
+    ),
+];
+
+/// Declarative configuration for a `3D Model / Modify` vertical `PartSliceSpec`.
+pub(crate) struct ModifySliceConfig {
+    pub(crate) command_id: &'static str,
+    pub(crate) label: &'static str,
+    pub(crate) alias: &'static str,
+    pub(crate) primary_word: &'static str,
+    pub(crate) aliases: &'static [&'static str],
+    pub(crate) syntax: &'static str,
+    pub(crate) prompt: &'static str,
+    pub(crate) options: &'static [&'static str],
+    pub(crate) button_style: ButtonStyle,
+    pub(crate) sections: &'static [SectionBlueprint],
+    pub(crate) primary_quantity_id: Option<&'static str>,
+    pub(crate) require_positive_primary: bool,
+    pub(crate) hydrate_edit: HydrateEditFn,
+    pub(crate) scalars: FeatureScalarsFn,
+    pub(crate) apply_edit: ApplyEditFn,
+}
+
+/// Compact `PartSliceSpec` constructor for `3D Model / Modify` vertical slices.
+pub(crate) const fn modify_slice_spec(cfg: ModifySliceConfig) -> PartSliceSpec {
+    PartSliceSpec {
+        meta: modify_slice_meta(&cfg),
+        sections: cfg.sections,
+        primary_quantity_id: cfg.primary_quantity_id,
+        require_positive_primary: cfg.require_positive_primary,
+        hydrate_edit: cfg.hydrate_edit,
+        scalars: cfg.scalars,
+        apply_edit: cfg.apply_edit,
+    }
+}
+
+const fn modify_slice_meta(cfg: &ModifySliceConfig) -> PartSliceMeta {
+    PartSliceMeta {
+        command_id: cfg.command_id,
+        label: cfg.label,
+        tab: "3D Model",
+        category: "Modify",
+        alias: cfg.alias,
+        primary_word: cfg.primary_word,
+        aliases: cfg.aliases,
+        syntax: cfg.syntax,
+        prompt: cfg.prompt,
+        options: cfg.options,
+        default_chord: None,
+        button_style: cfg.button_style,
+        min_picks: 1,
+        supports_dim_input: cfg.primary_quantity_id.is_some(),
+        wire_endpoints: FEATURE_WIRE,
+    }
+}
+
+/// Compact shared imports for vertical `crates/part/src/features/<name>/` slices.
+pub(crate) mod prelude {
+    pub(crate) use super::{
+        FieldBlueprint, InitialPanelValues, ModifySliceConfig, PartSliceSpec, SectionBlueprint,
+        expr_val, modify_slice_spec, panel_map, sel_val,
+    };
+    pub(crate) use crate::{
+        document::PartDocument,
+        eval::PartEvaluationService,
+        feature::part::PartFeatureDefinition,
+        features::wire_helpers::{
+            ResolvedPlaneRef, decode_opt_key, decode_ref_keys, first_scalar_f64, json_angle_rad,
+            json_bool, json_length_cm, json_name, json_u64, resolve_body_key,
+            resolve_origin_or_work_plane, resolve_work_plane_id, scalar, scalar_f64_at, scalar_int,
+            vec3_from, wire_err,
+        },
+    };
+    pub(crate) use oblikovati_api::{
+        types::{LARGE_ICON_BUTTON, SMALL_ICON_BUTTON},
+        wire::{EditFeatureArgs, FeatureScalar},
+    };
+    pub(crate) use oblikovati_command_core::{PanelValue, SelectorKind};
+    pub(crate) use oblikovati_foundation::{Dimension, DomainError};
+    pub(crate) use oblikovati_parameters::ParameterSheet;
+    pub(crate) use serde_json::Value;
 }

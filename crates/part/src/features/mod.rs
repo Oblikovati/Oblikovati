@@ -3,7 +3,11 @@
 
 mod chamfer;
 mod circular_pattern;
+mod combine;
 mod delete_body;
+mod delete_face;
+mod direct_edit;
+mod draft;
 mod extrude;
 mod fillet;
 mod hole;
@@ -11,15 +15,34 @@ mod loft;
 mod mirror;
 mod move_body;
 mod rectangular_pattern;
+mod replace_face;
 mod revolve;
+mod sculpt;
 mod shell;
 mod spec;
+mod split;
 mod sweep;
+mod thicken_offset;
 mod tool;
 mod wire;
 mod wire_cut_edges;
 mod wire_ext;
 mod wire_helpers;
+mod wire_plane_ref;
+mod wire_surfacing;
+mod wire_surfacing_align;
+mod wire_surfacing_curves;
+mod wire_surfacing_cv;
+mod wire_surfacing_deform;
+mod wire_surfacing_fillets;
+mod wire_surfacing_inspect;
+mod wire_surfacing_locators;
+mod wire_surfacing_mesh;
+mod wire_surfacing_primary;
+mod wire_surfacing_refs;
+mod wire_surfacing_studio;
+mod wire_surfacing_subd;
+mod wire_surfacing_trim;
 mod work_axis;
 mod work_plane;
 mod work_point;
@@ -28,6 +51,8 @@ mod work_point;
 mod edit_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod wire_plane_ref_tests;
 
 use crate::{
     document::PartDocument,
@@ -56,8 +81,16 @@ pub enum PartFeatureKind {
     Loft,
     Fillet,
     Chamfer,
+    Draft,
     Hole,
     Shell,
+    ThickenOffset,
+    Combine,
+    Split,
+    DirectEdit,
+    DeleteFace,
+    ReplaceFace,
+    Sculpt,
     MoveBody,
     DeleteBody,
     RectangularPattern,
@@ -77,7 +110,7 @@ pub enum PartFeatureKind {
 }
 
 impl PartFeatureKind {
-    /// Complete ordered catalog of all 24 Part feature and Datum constructor variants.
+    /// Complete ordered catalog of all 32 Part feature and Datum constructor variants.
     pub const ALL: &'static [Self] = &[
         Self::Extrude,
         Self::Revolve,
@@ -85,8 +118,16 @@ impl PartFeatureKind {
         Self::Loft,
         Self::Fillet,
         Self::Chamfer,
+        Self::Draft,
         Self::Hole,
         Self::Shell,
+        Self::ThickenOffset,
+        Self::Combine,
+        Self::Split,
+        Self::DirectEdit,
+        Self::DeleteFace,
+        Self::ReplaceFace,
+        Self::Sculpt,
         Self::MoveBody,
         Self::DeleteBody,
         Self::RectangularPattern,
@@ -137,8 +178,16 @@ const fn solid_kind_from_def(def: &PartFeatureDefinition) -> Option<PartFeatureK
         PartFeatureDefinition::SketchLoft(_) => Some(PartFeatureKind::Loft),
         PartFeatureDefinition::Fillet(_) => Some(PartFeatureKind::Fillet),
         PartFeatureDefinition::Chamfer(_) => Some(PartFeatureKind::Chamfer),
+        PartFeatureDefinition::Draft(_) => Some(PartFeatureKind::Draft),
         PartFeatureDefinition::Hole(_) => Some(PartFeatureKind::Hole),
         PartFeatureDefinition::Shell(_) => Some(PartFeatureKind::Shell),
+        PartFeatureDefinition::ThickenOffset(_) => Some(PartFeatureKind::ThickenOffset),
+        PartFeatureDefinition::Combine(_) => Some(PartFeatureKind::Combine),
+        PartFeatureDefinition::Split(_) => Some(PartFeatureKind::Split),
+        PartFeatureDefinition::DirectEdit(_) => Some(PartFeatureKind::DirectEdit),
+        PartFeatureDefinition::DeleteFace(_) => Some(PartFeatureKind::DeleteFace),
+        PartFeatureDefinition::ReplaceFace(_) => Some(PartFeatureKind::ReplaceFace),
+        PartFeatureDefinition::Sculpt(_) => Some(PartFeatureKind::Sculpt),
         PartFeatureDefinition::MoveBody(_) => Some(PartFeatureKind::MoveBody),
         PartFeatureDefinition::DeleteBody(_) => Some(PartFeatureKind::DeleteBody),
         PartFeatureDefinition::RectangularPattern(_) => Some(PartFeatureKind::RectangularPattern),
@@ -343,7 +392,20 @@ pub(crate) const fn spec_for(kind: PartFeatureKind) -> &'static PartSliceSpec {
     use PartFeatureKind as K;
     match kind {
         K::Extrude | K::Revolve | K::Sweep | K::Loft => sketched_spec(kind),
-        K::Fillet | K::Chamfer | K::Hole | K::Shell | K::MoveBody | K::DeleteBody => mod_spec(kind),
+        K::Fillet
+        | K::Chamfer
+        | K::Draft
+        | K::Hole
+        | K::Shell
+        | K::ThickenOffset
+        | K::Combine
+        | K::Split
+        | K::DirectEdit
+        | K::DeleteFace
+        | K::ReplaceFace
+        | K::Sculpt
+        | K::MoveBody
+        | K::DeleteBody => mod_spec(kind),
         K::RectangularPattern | K::CircularPattern | K::Mirror => pattern_spec(kind),
         K::WorkPlaneOffset
         | K::WorkPlaneParallelThroughPoint
@@ -384,8 +446,16 @@ const fn mod_spec(kind: PartFeatureKind) -> &'static PartSliceSpec {
     match kind {
         PartFeatureKind::Fillet => &fillet::SPEC,
         PartFeatureKind::Chamfer => &chamfer::SPEC,
+        PartFeatureKind::Draft => &draft::SPEC,
         PartFeatureKind::Hole => &hole::SPEC,
         PartFeatureKind::Shell => &shell::SPEC,
+        PartFeatureKind::ThickenOffset => &thicken_offset::SPEC,
+        PartFeatureKind::Combine => &combine::SPEC,
+        PartFeatureKind::Split => &split::SPEC,
+        PartFeatureKind::DirectEdit => &direct_edit::SPEC,
+        PartFeatureKind::DeleteFace => &delete_face::SPEC,
+        PartFeatureKind::ReplaceFace => &replace_face::SPEC,
+        PartFeatureKind::Sculpt => &sculpt::SPEC,
         PartFeatureKind::MoveBody => &move_body::SPEC,
         PartFeatureKind::DeleteBody => &delete_body::SPEC,
         _ => unreachable!(),

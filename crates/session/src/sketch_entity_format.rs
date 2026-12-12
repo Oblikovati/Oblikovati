@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Undoable per-entity presentation overrides for selected 2D sketch geometry.
-use crate::sketch_recompute::SketchUpdateMode;
+use crate::selection::SketchPickTarget;
 use crate::{CommandError, DocumentSession, MutationError, TransactionObserver};
-use crate::{editor_selection_scope::EditorSelectionBaseline, selection::SketchPickTarget};
 use oblikovati_api::types::{Color, OVERRIDE_COLOR_SOURCE, SketchEntityFormat, SketchLineType};
 use oblikovati_model::{
     document_sketch::{DocumentSketchId, DocumentSketches},
@@ -32,21 +31,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
         if changed == 0 {
             return Ok(0);
         }
-        let before = EditorSelectionBaseline::capture(self.snapshot(), self.generation());
-        let picks = self.editor_selection.clone();
-        let result = self.run_with_recompute(
-            "Geometry Properties",
-            |snapshot, _| {
-                snapshot.sketches = candidate;
-                Ok(changed)
-            },
-            SketchUpdateMode::Explicit,
-        );
-        match &result {
-            Ok(_) => self.retain_editor_pick_identities(&picks),
-            Err(_) => self.restore_refused_editor_picks(&before, Some(sketch), &picks),
-        }
-        result
+        self.adopt_editor_sketch_candidate(sketch, "Geometry Properties", candidate, changed)
     }
 
     fn prepare_editor_entity_format(

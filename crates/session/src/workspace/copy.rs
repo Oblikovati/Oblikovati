@@ -5,7 +5,11 @@ use oblikovati_model::history::DocumentSnapshotTarget;
 
 impl<O: TransactionObserver, W: WorkspaceObserver> WorkspaceSession<O, W> {
     /// Copy current committed recipe state without changing the source's saved baseline.
-    /// Example: `let identity = workspace.save_copy(id, "alpha", source, target)?;`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f<O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, T: oblikovati_model::history::DocumentSnapshotTarget>(ws: &oblikovati_session::workspace::WorkspaceSession<O, W>, guids: &mut dyn oblikovati_model::identity::GuidSource, target: &mut T) { let _ = ws.save_copy(1, "0.170.0", guids, target); }
+    /// ```
     pub fn save_copy<T: DocumentSnapshotTarget>(
         &self,
         id: u64,
@@ -14,16 +18,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver> WorkspaceSession<O, W> {
         target: &mut T,
     ) -> Result<FileIdentity, WorkspaceSaveError<T::Failure>> {
         let snapshot = self.save_snapshot(id)?;
-        let digest = target
-            .prepare(
-                &snapshot,
-                self.entries[&id].session.history.derived_high_water(),
-                self.entries[&id].session.high_water(),
-                self.entries[&id].session.history.sketch_reservations(),
-                self.entries[&id].session.history.feature_high_water(),
-                self.entries[&id].session.history.occurrence_high_water(),
-            )
-            .map_err(WorkspaceSaveError::Preparation)?;
+        let digest = self.prepare_snapshot_target(id, &snapshot, target)?;
         self.identities
             .save_copy(id, digest, version, source, target)
             .map_err(WorkspaceSaveError::Save)

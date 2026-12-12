@@ -123,3 +123,125 @@ fn await_automation_addr_extracts_address_and_rejects_early_eof() {
     let err = await_automation_addr(empty, Duration::from_secs(2)).unwrap_err();
     assert!(err.contains("OBK_AUTOMATION_ADDR"), "{err}");
 }
+
+#[test]
+fn drag_interpolation_and_keyboard_keysym_mapping_handle_valid_and_invalid_inputs() {
+    use crate::input_actions::{
+        KEYSYM_ESCAPE, KEYSYM_RETURN, KEYSYM_TAB, ascii_to_keysym, interpolate_drag_points,
+        named_key_keysym,
+    };
+    let pts = interpolate_drag_points([0, 0], [100, 50], 4);
+    assert_eq!(pts, vec![[25, 13], [50, 25], [75, 38], [100, 50]]);
+    assert_eq!(
+        interpolate_drag_points([10, 20], [30, 40], 0),
+        vec![[30, 40]]
+    );
+
+    assert_eq!(ascii_to_keysym('a').unwrap(), (b'a' as u32, false));
+    assert_eq!(ascii_to_keysym('A').unwrap(), (b'A' as u32, true));
+    assert_eq!(ascii_to_keysym('!').unwrap(), (b'!' as u32, true));
+    assert!(ascii_to_keysym('\n').is_err());
+
+    assert_eq!(named_key_keysym("Return").unwrap(), KEYSYM_RETURN);
+    assert_eq!(named_key_keysym("esc").unwrap(), KEYSYM_ESCAPE);
+    assert_eq!(named_key_keysym("Tab").unwrap(), KEYSYM_TAB);
+    assert_eq!(named_key_keysym("z").unwrap(), b'z' as u32);
+    assert!(named_key_keysym("unknown_key").is_err());
+}
+
+#[test]
+fn a11y_tree_parsing_widget_lookup_and_text_collection_work_deterministically() {
+    use crate::a11y::{
+        A11yNode, collect_accessible_text, find_widget_by_name, parse_a11y_tree_json,
+    };
+    let raw = r#"[
+        {"name":"Edit Sheet","role":"dialog","bounds":[100,100,400,300]},
+        {"name":"Portrait","role":"radio button","bounds":[120,180,80,24]},
+        {"name":"Landscape","role":"radio button","bounds":[210,180,90,24]},
+        {"name":"","role":"filler","bounds":null}
+    ]"#;
+    let nodes = parse_a11y_tree_json(raw).expect("parse a11y JSON");
+    assert_eq!(nodes.len(), 4);
+    let exact = find_widget_by_name(&nodes, "portrait").expect("exact match");
+    assert_eq!(exact.center(), Some([160, 192]));
+    let sub = find_widget_by_name(&nodes, "land").expect("substring match");
+    assert_eq!(sub.name, "Landscape");
+    assert!(find_widget_by_name(&nodes, "   ").is_none());
+    let empty_bounds = A11yNode {
+        name: "Hidden".into(),
+        role: "panel".into(),
+        bounds: Some([0, 0, 0, 10]),
+    };
+    assert_eq!(empty_bounds.center(), None);
+    assert_eq!(
+        collect_accessible_text(&nodes),
+        "Edit Sheet\nPortrait\nLandscape"
+    );
+    assert!(parse_a11y_tree_json("not json").is_err());
+}
+
+#[test]
+fn bdd_run_report_writes_and_roundtrips_json_summary() {
+    use crate::report::{BddRunReport, write_bdd_run_report};
+    let tmp = tempfile::tempdir().unwrap();
+    let mut ledger = InputProvenanceLedger::new(true);
+    ledger
+        .record("x11_click(10,20)", InputChannelProvenance::NativeOsX11XTest)
+        .unwrap();
+    let report = BddRunReport::new(
+        BddArea::Drawing,
+        Path::new("features/drawing/sheets/sheets.feature"),
+        Some("Add a new sheet"),
+        6,
+        0,
+        0,
+        0,
+        Path::new("/usr/bin/oblikovati"),
+        ledger.entries().to_vec(),
+    );
+    assert!(report.passed());
+    let out_path = write_bdd_run_report(tmp.path(), &report).expect("write report");
+    let decoded: BddRunReport =
+        serde_json::from_str(&std::fs::read_to_string(&out_path).unwrap()).unwrap();
+    assert_eq!(decoded, report);
+}
+
+#[test]
+fn step_binding_diagnostic_verifies_real_compiled_cucumber_bindings() {
+    use crate::areas::write_step_binding_diagnostic;
+    let tmp = tempfile::tempdir().unwrap();
+    let feature_path = tmp.path().join("sample.feature");
+    std::fs::write(
+        &feature_path,
+        concat!(
+            "Feature: Step binding diagnostic\n",
+            "  Scenario: Mixed bound and unbound steps\n",
+            "    Given no physical-property update has been requested for the body since this document instance was opened\n",
+            "    When the user chooses Properties\n",
+            "    Then an intentionally nonexistent step should be reported as unbound\n",
+        ),
+    )
+    .unwrap();
+    let report_dir = tmp.path().join("reports");
+    let diag = write_step_binding_diagnostic(
+        BddArea::Application,
+        tmp.path(),
+        &feature_path,
+        Some(&report_dir),
+    )
+    .expect("evaluate step bindings");
+    assert_eq!(diag.scenario_count, 1);
+    assert_eq!(diag.step_count, 3);
+    assert_eq!(diag.bound_steps, 2);
+    assert_eq!(diag.unbound_steps, 1);
+    assert_eq!(diag.ambiguous_steps, 0);
+    assert!(
+        diag.sample_unbound_steps
+            .iter()
+            .any(|s| s.contains("intentionally nonexistent step"))
+    );
+    let json_text = std::fs::read_to_string(report_dir.join("step-bindings.json")).unwrap();
+    let decoded: serde_json::Value = serde_json::from_str(&json_text).unwrap();
+    assert_eq!(decoded["bound_steps"], 2);
+    assert_eq!(decoded["unbound_steps"], 1);
+}

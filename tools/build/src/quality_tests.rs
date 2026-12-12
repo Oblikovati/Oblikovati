@@ -198,7 +198,6 @@ fn quality_helpers_run_lint_test_ledger_and_repository_checks() {
         "archguard",
         "behavior_cli.py check",
         "required Python 3.11",
-        "unittest discover -s tools/bdd",
         "--doc",
         "markdownlint-cli2",
         "actionlint",
@@ -210,6 +209,19 @@ fn quality_helpers_run_lint_test_ledger_and_repository_checks() {
             "{fragment}"
         );
     }
+    assert_eq!(
+        calls
+            .iter()
+            .any(|call| call.contains("unittest discover -s tools/bdd")),
+        cfg!(target_os = "linux")
+    );
+    assert!(
+        runner
+            .environments
+            .borrow()
+            .iter()
+            .any(|env| env.contains(&("PYTHONUTF8".into(), "1".into())))
+    );
 }
 
 #[test]

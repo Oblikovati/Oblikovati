@@ -21,7 +21,7 @@ fn close<const N: usize>(actual: [f64; N], expected: [f64; N]) {
 fn standard_and_rotated_translated_planes_map_and_project_with_right_handed_normals() {
     for (plane, model, normal) in [
         (SketchPlane::xy(), [2.0, 3.0, 0.0], [0.0, 0.0, 1.0]),
-        (SketchPlane::xz(), [2.0, 0.0, 3.0], [0.0, -1.0, 0.0]),
+        (SketchPlane::xz(), [2.0, 0.0, -3.0], [0.0, 1.0, 0.0]),
         (SketchPlane::yz(), [0.0, 2.0, 3.0], [1.0, 0.0, 0.0]),
         (plane(), [11.2, -18.4, 33.0], [0.8, -0.6, 0.0]),
     ] {

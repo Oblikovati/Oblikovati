@@ -70,6 +70,7 @@ fn controls_for(kind: SketchToolKind, state: &ToolPanelState) -> Vec<PanelContro
     match kind {
         SketchToolKind::Text => text_controls(state),
         SketchToolKind::Polygon => polygon_controls(state),
+        SketchToolKind::EquationCurve => equation_curve_controls(state),
         SketchToolKind::CreateBlock | SketchToolKind::PlaceBlock => block_controls(state),
         k if is_selector_only(k) => selector_controls(state, selector_min(k)),
         _ => numeric_controls(kind, state),
@@ -128,6 +129,20 @@ fn polygon_controls(state: &ToolPanelState) -> Vec<PanelControlSpec> {
             required: true,
         },
         quantity_control("primary", "Radius", &state.primary_expr),
+        construction_toggle(state.construction),
+    ]
+}
+
+fn equation_curve_controls(state: &ToolPanelState) -> Vec<PanelControlSpec> {
+    vec![
+        PanelControlSpec::TextInput {
+            id: "text".into(),
+            label: "x(t); y(t)".into(),
+            value: state.text_value.clone(),
+            required: true,
+        },
+        quantity_control("primary", "t min", &state.primary_expr),
+        quantity_control("secondary", "t max", &state.secondary_expr),
         construction_toggle(state.construction),
     ]
 }
@@ -240,6 +255,7 @@ fn default_primary_expr(kind: SketchToolKind) -> &'static str {
 fn default_text_value(kind: SketchToolKind) -> &'static str {
     match kind {
         SketchToolKind::Text => "Label",
+        SketchToolKind::EquationCurve => "10 mm * t; 5 mm * sin(t)",
         SketchToolKind::CreateBlock | SketchToolKind::PlaceBlock => "Block1",
         _ => "",
     }

@@ -6,6 +6,7 @@ mod evaluated;
 #[cfg(test)]
 mod evaluated_tests;
 mod face_wire;
+mod wrapped_cylinder;
 
 pub use evaluated::{AssemblyBodySummary, EvaluatedPart, EvaluationStats, PickedFace};
 
@@ -36,22 +37,26 @@ pub struct PartEvaluationService {
     transient_brep: crate::kernel::TransientBrepRegistry,
 }
 
+pub(crate) fn default_part_policy() -> PrismResolutionPolicy {
+    let reference = PrismResolution {
+        version: 1,
+        weld: crate::tolerances::COARSE_SOLVER_TOL,
+        sew: crate::tolerances::COARSE_SOLVER_TOL,
+        angular: crate::tolerances::GEOMETRIC_COINCIDENCE_TOL,
+        display_chordal: 1.0e-2,
+        display_angular: 0.25,
+        maximum_tolerance: 1.0e-2,
+    };
+    PrismResolutionPolicy::ModelRelative {
+        reference,
+        reference_size: 10.0,
+        minimum_size: 1.0e-2,
+    }
+}
+
 impl Default for PartEvaluationService {
     fn default() -> Self {
-        let reference = PrismResolution {
-            version: 1,
-            weld: crate::tolerances::COARSE_SOLVER_TOL,
-            sew: crate::tolerances::COARSE_SOLVER_TOL,
-            angular: crate::tolerances::GEOMETRIC_COINCIDENCE_TOL,
-            display_chordal: 1.0e-2,
-            display_angular: 0.25,
-            maximum_tolerance: 1.0e-2,
-        };
-        Self::with_policy(PrismResolutionPolicy::ModelRelative {
-            reference,
-            reference_size: 10.0,
-            minimum_size: 1.0e-2,
-        })
+        Self::with_policy(default_part_policy())
     }
 }
 

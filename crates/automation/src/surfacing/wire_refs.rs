@@ -156,134 +156,81 @@ impl WireFlangeDirection {
 /// Partial or complete `spec` object for `freeformBlend` allowing `surfaceA`/`surfaceB`
 /// to be omitted when supplied via top-level `bodyRefs`/`faceRefs` or `surfaceA`/`surfaceB`.
 #[derive(Default, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct WireFreeformBlendSpec {
-    #[serde(default)]
     pub surface_a: Option<NurbsSurfacePatch>,
-    #[serde(default)]
     pub edge_a: Option<SurfaceEdgeSide>,
-    #[serde(default)]
     pub surface_b: Option<NurbsSurfacePatch>,
-    #[serde(default)]
     pub edge_b: Option<SurfaceEdgeSide>,
-    #[serde(default)]
     pub continuity: Option<ContinuityOrder>,
-    #[serde(default)]
     pub continuity_a: Option<ContinuityOrder>,
-    #[serde(default)]
     pub continuity_b: Option<ContinuityOrder>,
-    #[serde(default)]
     pub scale_a: Option<f64>,
-    #[serde(default)]
     pub scale_b: Option<f64>,
-    #[serde(default)]
     pub crown: Option<f64>,
-    #[serde(default)]
     pub flip_edge_b: Option<bool>,
 }
 
 /// Partial or complete `spec` object for `flange` allowing `baseSurface` (and optional fields)
 /// to be omitted when supplied via top-level `bodyRefs`/`faceRefs` or `baseSurface`.
 #[derive(Default, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct WireFlangeSpec {
-    #[serde(default)]
     pub base_surface: Option<NurbsSurfacePatch>,
-    #[serde(default)]
     pub edge: Option<SurfaceEdgeSide>,
-    #[serde(default)]
     pub direction: Option<WireFlangeDirection>,
-    #[serde(default)]
     pub pull_direction: Option<[f64; 3]>,
-    #[serde(default)]
     pub draft_angle_deg: Option<f64>,
-    #[serde(default)]
     pub angle_deg: Option<f64>,
-    #[serde(default)]
     pub draft_angle: Option<f64>,
-    #[serde(default)]
     pub length: Option<f64>,
-    #[serde(default)]
     pub height: Option<f64>,
-    #[serde(default)]
     pub crown: Option<f64>,
-    #[serde(default)]
     pub flip: Option<bool>,
 }
 
 /// Wire arguments for `freeformBlend` supporting full/partial `spec` and top-level
 /// `bodyRefs`/`faceRefs` or inline `surfaceA`/`surfaceB` (Gap 26, #4252).
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct WireFreeformBlendArgs {
-    #[serde(default)]
     pub spec: Option<WireFreeformBlendSpec>,
-    #[serde(default)]
     pub surface_a: Option<NurbsSurfacePatch>,
-    #[serde(default)]
     pub surface_b: Option<NurbsSurfacePatch>,
-    #[serde(default)]
     pub body_refs: Vec<WireSurfaceRef>,
-    #[serde(default)]
     pub face_refs: Vec<WireSurfaceRef>,
-    #[serde(default)]
     pub edge_a: Option<SurfaceEdgeSide>,
-    #[serde(default)]
     pub edge_b: Option<SurfaceEdgeSide>,
-    #[serde(default)]
     pub continuity: Option<ContinuityOrder>,
-    #[serde(default)]
     pub continuity_a: Option<ContinuityOrder>,
-    #[serde(default)]
     pub continuity_b: Option<ContinuityOrder>,
-    #[serde(default)]
     pub scale_a: Option<f64>,
-    #[serde(default)]
     pub scale_b: Option<f64>,
-    #[serde(default)]
     pub crown: Option<f64>,
-    #[serde(default)]
     pub flip_edge_b: Option<bool>,
-    #[serde(default)]
     pub name: Option<String>,
 }
 
 /// Wire arguments for `flange` supporting full/partial `spec` and top-level
 /// `bodyRefs`/`faceRefs` or inline `baseSurface` with intuitive Lua-friendly defaults
 /// (Gaps 26–27, #4252).
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct WireFlangeArgs {
-    #[serde(default)]
     pub spec: Option<WireFlangeSpec>,
-    #[serde(default)]
     pub base_surface: Option<NurbsSurfacePatch>,
-    #[serde(default)]
     pub body_refs: Vec<WireSurfaceRef>,
-    #[serde(default)]
     pub face_refs: Vec<WireSurfaceRef>,
-    #[serde(default)]
     pub edge: Option<SurfaceEdgeSide>,
-    #[serde(default)]
     pub direction: Option<WireFlangeDirection>,
-    #[serde(default)]
     pub pull_direction: Option<[f64; 3]>,
-    #[serde(default)]
     pub draft_angle_deg: Option<f64>,
-    #[serde(default)]
     pub angle_deg: Option<f64>,
-    #[serde(default)]
     pub draft_angle: Option<f64>,
-    #[serde(default)]
     pub length: Option<f64>,
-    #[serde(default)]
     pub height: Option<f64>,
-    #[serde(default)]
     pub crown: Option<f64>,
-    #[serde(default)]
     pub radius: Option<f64>,
-    #[serde(default)]
     pub flip: Option<bool>,
-    #[serde(default)]
     pub name: Option<String>,
 }

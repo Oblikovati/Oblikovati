@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from datetime import datetime
 from pathlib import Path
 from typing import Callable, Mapping, TextIO
 
@@ -20,6 +21,13 @@ from capture_dependency_stage import stage_capture_dependencies, require_same_ca
 from capture_source_config import read_capture_source_config, require_same_source_config
 from capture_manifest_check import read_capture_manifests, require_same_manifests
 from functools import partial
+from provenance_attestation import (
+    audit_capture_host_provenance,
+    summarize_verified_attestation,
+    verify_attestation_envelope,
+)
+from provenance_host_audit import verify_running_image_identity
+from provenance_policy import TrustPolicy, load_trust_policy
 from behavior_evidence import locked_revision
 from behavior_ledger import (
     CLASSIFICATIONS,
@@ -43,11 +51,17 @@ class NativeCargoRun:
         area: str,
         commit: str,
         launch: Callable[..., subprocess.Popen[str]] = subprocess.Popen,
+        expected_running_binary: tuple[Path, str] | None = None,
+        verify_running_image: Callable[[int, Path, str], dict[str, object]] = verify_running_image_identity,
     ) -> None:
         self.root = root
         self.area = area
         self.commit = commit
         self.launch = launch
+        self.expected_running_binary = expected_running_binary
+        self.verify_running_image = verify_running_image
+        self.last_host_provenance: dict[str, object] | None = None
+        self.last_running_image: dict[str, object] | None = None
 
     def __call__(self, reports: Path, environment: dict[str, str]) -> int:
         log = reports / "native-test.log"
@@ -63,10 +77,12 @@ class NativeCargoRun:
         source_config = read_capture_source_config(source)
         manifests = read_capture_manifests(source)
         build_environment = capture_build_environment(folder, environment)
+        self.last_host_provenance = audit_capture_host_provenance(source, build_environment)
         lock = stage_capture_dependencies(source, environment, build_environment)
         with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as output:
             status = self._stream_native(source, build_environment, output)
             reject_ancestor_cargo_configs(source)
+            self.last_host_provenance = audit_capture_host_provenance(source, build_environment)
             require_same_source_config(source, source_config)
             require_same_manifests(source, manifests)
             require_same_capture_lock(source, lock)
@@ -74,6 +90,15 @@ class NativeCargoRun:
             with log.open("x", encoding="utf-8") as destination:
                 shutil.copyfileobj(output, destination)
         return status
+
+    def _verify_child_running_image(self, child: object) -> None:
+        if self.expected_running_binary is None:
+            return
+        pid = getattr(child, "pid", None)
+        if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0:
+            raise ValueError(f"native runner pid {pid!r}: expected positive process id for running-image check")
+        binary_path, expected_sha = self.expected_running_binary
+        self.last_running_image = self.verify_running_image(pid, binary_path, expected_sha)
 
     def _stream_native(self, source: Path, environment: dict[str, str], output: TextIO) -> int:
         with self.launch(
@@ -84,6 +109,7 @@ class NativeCargoRun:
             stderr=subprocess.STDOUT,
             text=True,
         ) as child:
+            self._verify_child_running_image(child)
             if child.stdout is None:
                 raise ValueError("native runner stdout: expected a readable pipe")
             for line in child.stdout:
@@ -232,8 +258,78 @@ def verified_run_inputs(
     return inventory, row, commit
 
 
-def main() -> None:
-    """Run the command-line workflow; example: capture_cli.py --checkout path --scenario-id id --output path --renderer Vulkan."""
+def load_capture_attestation_inputs(
+    attestation_path: Path | None,
+    trust_policy_path: Path | None,
+    runner_binary: Path | None,
+) -> tuple[dict[str, object], TrustPolicy, tuple[Path, str] | None] | None:
+    """Load paired attestation and trust-policy files fail-closed; example: load_capture_attestation_inputs(att, pol, bin)."""
+    if attestation_path is None and trust_policy_path is None:
+        if runner_binary is not None:
+            raise ValueError("--runner-binary requires both --attestation and --trust-policy")
+        return None
+    if attestation_path is None or trust_policy_path is None:
+        raise ValueError("capture attestation verification requires both --attestation and --trust-policy")
+    policy = load_trust_policy(trust_policy_path)
+    envelope = require_object(read_json(attestation_path), "attestation")
+    expected_running = _resolve_attested_runner_binding(envelope, runner_binary)
+    return envelope, policy, expected_running
+
+
+def _resolve_attested_runner_binding(
+    envelope: Mapping[str, object], runner_binary: Path | None
+) -> tuple[Path, str] | None:
+    if runner_binary is None:
+        return None
+    payload = envelope.get("payload")
+    if not isinstance(payload, Mapping) or not isinstance(payload.get("runner_sha256"), str):
+        raise ValueError("attestation payload.runner_sha256: expected string SHA-256 for --runner-binary check")
+    return runner_binary, str(payload["runner_sha256"])
+
+
+def verify_capture_attestation_result(
+    root: Path,
+    request: CaptureRequest,
+    receipt_ref: Mapping[str, str],
+    envelope: Mapping[str, object],
+    policy: TrustPolicy,
+    now_utc: datetime | None = None,
+) -> dict[str, object]:
+    """Verify the produced capture receipt against a signed builder attestation; example: verify_capture_attestation_result(root, req, ref, env, pol)."""
+    receipt_path = root / receipt_ref["path"]
+    receipt = require_object(read_json(receipt_path), "receipt")
+    verify_attestation_envelope(
+        root,
+        receipt,
+        envelope,
+        policy,
+        request.row,
+        request.source_revision,
+        request.application_commit,
+        now_utc=now_utc,
+    )
+    return summarize_verified_attestation(envelope)
+
+
+def build_capture_output(
+    receipt_ref: Mapping[str, str],
+    attestation_summary: Mapping[str, object] | None,
+    running_image: Mapping[str, object] | None,
+) -> dict[str, object]:
+    """Assemble JSON output for capture_cli with optional verified attestation summary; example: build_capture_output(ref, summary, img)."""
+    payload: dict[str, object] = {
+        "receipt": dict(receipt_ref),
+        "review_required": True,
+        "historical_only": attestation_summary is None,
+    }
+    if attestation_summary is not None:
+        payload["attestation"] = dict(attestation_summary)
+    if running_image is not None:
+        payload["running_image"] = dict(running_image)
+    return payload
+
+
+def _parse_capture_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkout", required=True, type=Path)
     parser.add_argument("--scenario-id", required=True)
@@ -243,19 +339,38 @@ def main() -> None:
         "--capture",
         help="PNG filename for an ordinary scenario when the run creates multiple captures",
     )
-    args = parser.parse_args()
+    parser.add_argument("--attestation", type=Path, help="Signed Ed25519 builder attestation JSON (#3978)")
+    parser.add_argument("--trust-policy", type=Path, help="External builder trust policy JSON (#3978)")
+    parser.add_argument(
+        "--runner-binary",
+        type=Path,
+        help="Built runner executable path to verify against /proc/<pid>/exe and attested runner_sha256 (#3966)",
+    )
+    return parser.parse_args()
+
+
+def main() -> None:
+    """Run the command-line workflow; example: capture_cli.py --checkout path --scenario-id id --output path --renderer Vulkan."""
+    args = _parse_capture_args()
+    attested = load_capture_attestation_inputs(args.attestation, args.trust_policy, args.runner_binary)
     request = prepare_request(
         args.checkout, args.scenario_id, args.output, args.renderer, args.capture
     )
-    result = capture_receipt(
-        request, NativeCargoRun(ROOT, str(request.row["area"]), request.application_commit), application_state
+    expected_running = attested[2] if attested is not None else None
+    runner = NativeCargoRun(
+        ROOT,
+        str(request.row["area"]),
+        request.application_commit,
+        expected_running_binary=expected_running,
     )
-    print(
-        json.dumps(
-            {"receipt": result, "review_required": True, "historical_only": True},
-            indent=2,
-        )
+    result = capture_receipt(request, runner, application_state)
+    summary = (
+        verify_capture_attestation_result(ROOT, request, result, attested[0], attested[1])
+        if attested is not None
+        else None
     )
+    output = build_capture_output(result, summary, runner.last_running_image)
+    print(json.dumps(output, indent=2))
 
 
 if __name__ == "__main__":

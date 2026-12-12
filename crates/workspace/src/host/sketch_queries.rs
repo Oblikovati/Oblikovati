@@ -42,6 +42,7 @@ fn add_constraint_kind(
 ) -> Result<(), DomainError> {
     match kind {
         "ground" => add_ground(geom, cid, entities),
+        "fix" => add_fix(geom, cid, entities),
         "horizontal" => geom
             .add_horizontal_constraint(cid, line_endpoints(geom, entities)?)
             .map_err(sketch_err),
@@ -49,8 +50,27 @@ fn add_constraint_kind(
             .add_vertical_constraint(cid, line_endpoints(geom, entities)?)
             .map_err(sketch_err),
         "coincident" => add_coincident(geom, cid, entities),
+        "pointOnCircle" | "pointOnCurve" | "onCurve" => add_point_on_curve(geom, cid, entities),
         other => Err(sketch_err(format!("unsupported constraint kind {other:?}"))),
     }
+}
+
+fn add_fix(geom: &mut Sketch2D, cid: u64, entities: &[u64]) -> Result<(), DomainError> {
+    let target = *entities.first().ok_or_else(|| sketch_err("fix entity"))?;
+    let pt = center_or_point(geom, SketchEntityId(target));
+    geom.add_fix_point(cid, pt).map_err(sketch_err)
+}
+
+fn add_point_on_curve(geom: &mut Sketch2D, cid: u64, entities: &[u64]) -> Result<(), DomainError> {
+    if entities.len() < 2 {
+        return Err(sketch_err("pointOnCurve requires [point, curve]"));
+    }
+    geom.add_point_on_circular_curve(
+        cid,
+        SketchEntityId(entities[0]),
+        SketchEntityId(entities[1]),
+    )
+    .map_err(sketch_err)
 }
 
 fn add_ground(geom: &mut Sketch2D, cid: u64, entities: &[u64]) -> Result<(), DomainError> {
@@ -70,7 +90,10 @@ fn add_coincident(geom: &mut Sketch2D, cid: u64, entities: &[u64]) -> Result<(),
         .map_err(sketch_err)
 }
 
-fn line_endpoints(geom: &Sketch2D, entities: &[u64]) -> Result<[SketchEntityId; 2], DomainError> {
+pub(super) fn line_endpoints(
+    geom: &Sketch2D,
+    entities: &[u64],
+) -> Result<[SketchEntityId; 2], DomainError> {
     if entities.len() >= 2 {
         return Ok([SketchEntityId(entities[0]), SketchEntityId(entities[1])]);
     }
@@ -114,6 +137,8 @@ fn build_entity_infos(
     append_lines(&mut rows, guid, sketch_id, geom);
     append_circles(&mut rows, guid, sketch_id, geom);
     append_arcs(&mut rows, guid, sketch_id, geom);
+    append_splines(&mut rows, guid, sketch_id, geom);
+    append_equation_curves(&mut rows, guid, sketch_id, geom);
     rows
 }
 
@@ -128,6 +153,7 @@ fn owned_point_ids(geom: &Sketch2D) -> BTreeSet<SketchEntityId> {
     for arc in geom.arcs() {
         owned.extend([arc.center, arc.start, arc.end]);
     }
+    owned.extend(geom.extended_owned_point_ids());
     owned
 }
 
@@ -203,6 +229,42 @@ fn append_arcs(
     }
 }
 
+fn append_splines(
+    rows: &mut Vec<SketchEntityInfo>,
+    guid: DocumentGuid,
+    sketch_id: DocumentSketchId,
+    geom: &Sketch2D,
+) {
+    for (id, pts) in geom.spline_wire_summaries() {
+        let coords = pts.into_iter().map(|p| Some(p.to_vec())).collect();
+        rows.push(SketchEntityInfo {
+            id: id.0,
+            kind: "spline".into(),
+            points: Some(coords),
+            reference_key: entity_ref_key(guid, sketch_id, id),
+            ..SketchEntityInfo::default()
+        });
+    }
+}
+
+fn append_equation_curves(
+    rows: &mut Vec<SketchEntityInfo>,
+    guid: DocumentGuid,
+    sketch_id: DocumentSketchId,
+    geom: &Sketch2D,
+) {
+    for (id, samples) in geom.equation_curve_wire_summaries() {
+        let coords = samples.into_iter().map(|p| Some(p.to_vec())).collect();
+        rows.push(SketchEntityInfo {
+            id: id.0,
+            kind: "equationCurve".into(),
+            points: Some(coords),
+            reference_key: entity_ref_key(guid, sketch_id, id),
+            ..SketchEntityInfo::default()
+        });
+    }
+}
+
 fn point_coords(geom: &Sketch2D, id: SketchEntityId) -> Vec<f64> {
     geom.point(id)
         .map(|p| p.position.to_vec())
@@ -238,14 +300,14 @@ pub(super) fn sketch_dimensions(ws: &WorkspaceState, request: &[u8]) -> Result<V
 }
 
 fn collect_dimensions(doc: &PartDocument, geom: &Sketch2D) -> Vec<DimensionInfo> {
-    geom.radius_dimension_parameters()
+    geom.dimension_parameters()
         .into_iter()
         .enumerate()
-        .map(|(index, (_, pid))| build_radius_dim(doc, index as i64, pid))
+        .map(|(index, (_, kind, pid))| build_dim_info(doc, index as i64, kind, pid))
         .collect()
 }
 
-fn build_radius_dim(doc: &PartDocument, index: i64, pid: u64) -> DimensionInfo {
+fn build_dim_info(doc: &PartDocument, index: i64, kind: &str, pid: u64) -> DimensionInfo {
     let param = doc.parameters().get(pid);
     let expr = param.map(|p| p.name.clone()).unwrap_or_default();
     let value = param
@@ -254,7 +316,7 @@ fn build_radius_dim(doc: &PartDocument, index: i64, pid: u64) -> DimensionInfo {
     DimensionInfo {
         index,
         name: expr.clone(),
-        kind: "radius".into(),
+        kind: kind.into(),
         expression: expr,
         value,
         driven: false,
@@ -270,7 +332,7 @@ pub(super) fn sketch_constraint_status(
     let doc = active_part(ws)?;
     let sid = resolve_sketch_id(doc, args.sketch_index).map_err(|e| Error(e.to_string()))?;
     let result = doc
-        .analyze_sketch_constraints(sid, 1.0e-9)
+        .analyze_sketch_constraints(sid, super::sketch::SKETCH_SOLVE_TOL_CM)
         .map_err(|e| Error(e.to_string()))?;
     encode_wire_reply(&result)
 }

@@ -69,10 +69,11 @@ pub enum SketchToolKind {
     ExplodeBlock,
     RectangularPattern,
     CircularPattern,
+    EquationCurve,
 }
 
 impl SketchToolKind {
-    /// Complete ordered catalog of all 45 2D sketch tools.
+    /// Complete ordered catalog of all 46 2D sketch tools.
     pub const ALL: &'static [Self] = &[
         Self::Line,
         Self::MidpointLine,
@@ -119,6 +120,7 @@ impl SketchToolKind {
         Self::ExplodeBlock,
         Self::RectangularPattern,
         Self::CircularPattern,
+        Self::EquationCurve,
     ];
 }
 
@@ -161,22 +163,42 @@ impl SketchConstraintKind {
 
 impl SketchToolSlice {
     /// Register all 45 sketch tool slices and 13 constraint slices into a single [`CommandCatalog`].
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut catalog = oblikovati_command_core::CommandCatalog::default(); oblikovati_sketch::legacy::slices::register_sketch_slices(&mut catalog).unwrap();
+    /// ```
     pub fn register_slices(catalog: &mut CommandCatalog) -> Result<(), CommandError> {
         register_sketch_slices(catalog)
     }
 
     /// Register interactive tool factories for all 45 sketch tools and 13 constraints on [`CommandRepl`].
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut repl = oblikovati_command_core::CommandRepl::new(oblikovati_command_core::CommandCatalog::default()); oblikovati_sketch::legacy::slices::register_sketch_tool_factories(&mut repl);
+    /// ```
     pub fn register_tool_factories(repl: &mut CommandRepl) {
         register_sketch_tool_factories(repl);
     }
 
     /// Register all sketch tool and constraint bindable keyboard operations into [`KeyboardRouter`].
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut router = oblikovati_command_core::KeyboardRouter::default(); oblikovati_sketch::legacy::slices::register_sketch_bindings(&mut router).unwrap();
+    /// ```
     pub fn register_bindings(router: &mut KeyboardRouter) -> Result<(), BindingError> {
         register_sketch_bindings(router)
     }
 }
 
 /// Register all 45 sketch tool slices and 13 constraint slices into a single [`CommandCatalog`].
+///
+/// # Example
+/// ```no_run
+/// let mut catalog = oblikovati_command_core::CommandCatalog::default(); oblikovati_sketch::legacy::slices::register_sketch_slices(&mut catalog).unwrap();
+/// ```
 pub fn register_sketch_slices(catalog: &mut CommandCatalog) -> Result<(), CommandError> {
     for &kind in SketchToolKind::ALL {
         catalog.register_slice(&SketchToolSlice::new(kind))?;
@@ -188,16 +210,36 @@ pub fn register_sketch_slices(catalog: &mut CommandCatalog) -> Result<(), Comman
 }
 
 /// Register interactive tool factories for all 45 sketch tools and 13 constraints on [`CommandRepl`].
+///
+/// # Example
+/// ```no_run
+/// # use oblikovati_command_core::{CommandCatalog, CommandRepl};
+/// let mut repl = CommandRepl::new(CommandCatalog::new());
+/// oblikovati_sketch::SketchToolSlice::register_tool_factories(&mut repl);
+/// ```
 pub fn register_sketch_tool_factories(repl: &mut CommandRepl) {
     for &kind in SketchToolKind::ALL {
-        register_factory(SketchToolSlice::new(kind), repl);
+        let slice = SketchToolSlice::new(kind);
+        register_factory(slice, repl, move || {
+            tool_slice::create_sketch_tool(kind, ToolLaunchMode::Create)
+        });
     }
     for &kind in SketchConstraintKind::ALL {
-        register_factory(SketchConstraintSlice::new(kind), repl);
+        let slice = SketchConstraintSlice::new(kind);
+        register_factory(slice, repl, move || {
+            constraint_slice::create_constraint_tool(kind, ToolLaunchMode::Create)
+        });
     }
 }
 
 /// Register all sketch tool and constraint bindable keyboard operations into [`KeyboardRouter`].
+///
+/// # Example
+/// ```no_run
+/// # use oblikovati_command_core::KeyboardRouter;
+/// let mut router = KeyboardRouter::new();
+/// let _ = oblikovati_sketch::SketchToolSlice::register_bindings(&mut router);
+/// ```
 pub fn register_sketch_bindings(router: &mut KeyboardRouter) -> Result<(), BindingError> {
     for &kind in SketchToolKind::ALL {
         router.register_slice(&SketchToolSlice::new(kind))?;
@@ -208,13 +250,12 @@ pub fn register_sketch_bindings(router: &mut KeyboardRouter) -> Result<(), Bindi
     Ok(())
 }
 
-fn register_factory<S: CommandSlice + Copy + 'static>(slice: S, repl: &mut CommandRepl) {
+fn register_factory<S, F>(slice: S, repl: &mut CommandRepl, build: F)
+where
+    S: CommandSlice,
+    F: Fn() -> Box<dyn oblikovati_command_core::InteractiveTool> + Send + Sync + 'static,
+{
     if let Some(desc) = slice.command_descriptor().into_option() {
-        repl.register_tool_factory(desc.id, move || {
-            slice
-                .start_tool(ToolLaunchMode::Create)
-                .into_option()
-                .expect("sketch slice provides an InteractiveTool")
-        });
+        repl.register_tool_factory(desc.id, build);
     }
 }

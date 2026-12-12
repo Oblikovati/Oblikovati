@@ -60,16 +60,31 @@ impl SketchPlane {
     }
 
     /// Normalize a finite nonzero 3D direction without overflow or subnormal loss.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let dir = oblikovati_sketch::SketchPlane::normalize_direction([3.0, 4.0, 0.0]).unwrap(); assert!((dir[0] - 0.6).abs() < 1e-12);
+    /// ```
     pub fn normalize_direction(direction: [f64; 3]) -> Result<[f64; 3], SketchError> {
         normalize_direction(direction)
     }
 
     /// Compute the directed displacement `second - first` with overflow-safe scaling.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let d = oblikovati_sketch::SketchPlane::point_difference([1.0, 0.0, 0.0], [4.0, 0.0, 0.0]); assert_eq!(d, [3.0, 0.0, 0.0]);
+    /// ```
     pub fn point_difference(first: [f64; 3], second: [f64; 3]) -> [f64; 3] {
         point_difference(first, second)
     }
 
     /// Verify a finite 3D axis has unit length within `tolerance`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// oblikovati_sketch::SketchPlane::require_unit([0.0, 0.0, 1.0], 1e-9).unwrap();
+    /// ```
     pub fn require_unit(axis: [f64; 3], tolerance: f64) -> Result<(), SketchError> {
         require_unit(axis, tolerance)
     }
@@ -145,9 +160,11 @@ impl SketchPlane {
     pub fn xy() -> Self {
         basis_plane([1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0])
     }
-    /// Use the origin XZ work plane; example: `let plane = SketchPlane::xz();`.
+    /// Use the origin XZ work plane (`+X` right, `-Z` up, `+Y` normal — matching Top view
+    /// so default Positive extrusion grows along `+Y`, consistent with `+X` on YZ and `+Z` on XY).
+    /// Example: `let plane = SketchPlane::xz();`.
     pub fn xz() -> Self {
-        basis_plane([1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0])
+        basis_plane([1.0, 0.0, 0.0], [0.0, 0.0, -1.0], [0.0, 1.0, 0.0])
     }
     /// Use the origin YZ work plane; example: `let plane = SketchPlane::yz();`.
     pub fn yz() -> Self {
@@ -207,6 +224,13 @@ fn require_finite<const N: usize>(values: &[f64; N], field: &str) -> Result<(), 
     }
     Ok(())
 }
+/// Validate that `axis` has finite coordinates and unit Euclidean length within `tolerance`.
+///
+/// # Example
+/// ```no_run
+/// use oblikovati_sketch::legacy::sketch::require_unit;
+/// require_unit([1.0, 0.0, 0.0], 1e-9).unwrap();
+/// ```
 pub fn require_unit(axis: [f64; 3], tolerance: f64) -> Result<(), SketchError> {
     require_finite(&axis, "axis")?;
     let length = vector_length(axis);
@@ -257,7 +281,7 @@ fn frame_normal(x_axis: [f64; 3], y_axis: [f64; 3]) -> Result<[f64; 3], SketchEr
             "sketch plane axes {x_axis:?}, {y_axis:?} cross length {length:?}: expected a finite positive length for a defined normal"
         )));
     }
-    Ok(cross.map(|value| value / length))
+    Ok(cross.map(|value| if value == 0.0 { 0.0 } else { value / length }))
 }
 
 fn same_components<const N: usize>(first: [f64; N], second: [f64; N]) -> bool {

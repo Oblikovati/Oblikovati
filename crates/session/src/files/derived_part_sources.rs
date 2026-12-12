@@ -22,6 +22,11 @@ impl GuidSource for StaticDerivedGuidSource {
 
 impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileWorkspace<O, W, F> {
     /// Load a Derived Part source snapshot from an open document or disk `.opd` package.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn load<O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, F: oblikovati_persistence::file_access::DocumentFiles>(files: &mut oblikovati_session::files::FileWorkspace<O, W, F>) { let _ = files.load_derived_source_snapshot("base.opd", Some(1)); }
+    /// ```
     pub fn load_derived_source_snapshot(
         &mut self,
         source_path: &str,
@@ -53,33 +58,18 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileWorkspa
                         resolved.display()
                     )
                 })?;
-        let mut snapshot = DocumentSnapshot {
-            work_geometry: prepared.work_geometry.program,
-            sketches: prepared.sketches.sketches,
-            attributes: prepared.attributes,
-            attachments: prepared.attachments,
-            interests: prepared.interests,
-            resources: prepared.resources,
-            assets: prepared.assets,
-            model_states: prepared.model_states,
-            ipart_factory: prepared.ipart_factory,
-            drawing: prepared.drawing,
-            assembly: prepared.assembly,
-            body_names: prepared.body_names,
-            origin_visibility: prepared.origin_visibility,
-            export_objects: prepared.export_objects,
-            design_views: prepared.design_views,
-            part_design_views: prepared.part_design_views,
-            sketch_settings: prepared.sketch_settings,
-            parameters: prepared.restored.parameters,
-            properties: prepared.properties,
-        };
+        let mut snapshot = super::open::snapshot_from_prepared(prepared);
         let solved = snapshot.solve_document_sketches(Default::default(), || false);
         snapshot.sketches = solved.candidate;
         Ok(snapshot)
     }
 
     /// Synchronize loaded Derived Part source snapshots onto `document`'s session.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn sync<O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, F: oblikovati_persistence::file_access::DocumentFiles>(files: &mut oblikovati_session::files::FileWorkspace<O, W, F>) { let _ = files.sync_derived_sources(1, &[]); }
+    /// ```
     pub fn sync_derived_sources(
         &mut self,
         document: u64,

@@ -138,5 +138,7 @@ pub use super::surface_queries::{
     SURFACE_QUERY_METHODS,
 };
 pub use super::themes::{THEME_QUERY_METHODS, ThemeQueryHost};
-pub use super::unified_ux::{COLLECTIONS_METHODS, INSPECT_METHODS, SYMMETRY_METHODS};
+pub use super::unified_ux::{
+    COLLECTIONS_METHODS, INSPECT_METHODS, SYMMETRY_METHODS, UnifiedUxState,
+};
 pub use super::wire_json::{decode_wire_arguments, encode_wire_reply};

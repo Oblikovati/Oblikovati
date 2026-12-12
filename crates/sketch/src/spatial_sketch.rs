@@ -21,6 +21,8 @@ pub use dimension::{
     format_rounded_mm, included_angle_deg, parse_spatial_dimension_angle_deg,
     parse_spatial_dimension_length_mm, rotate_connected_endpoint_to_angle,
 };
+#[path = "spatial_sketch_accessors.rs"]
+mod accessors;
 #[path = "spatial_sketch_edit_helpers.rs"]
 mod edit_helpers;
 #[path = "spatial_sketch_equal.rs"]
@@ -48,6 +50,9 @@ mod projected_2d;
 pub use projected_2d::{
     SpatialSketchCircle, SpatialSketchProjectedFrom2d, project_2d_circle_onto_plane,
 };
+#[path = "spatial_sketch_planar_link.rs"]
+mod planar_link;
+pub use planar_link::SpatialSketchPlanarPointLink;
 #[path = "spatial_sketch_silhouette.rs"]
 mod silhouette;
 pub use silhouette::{
@@ -155,6 +160,7 @@ pub struct SpatialSketch {
     projected_curves: Vec<SpatialSketchProjectedCurve>,
     circles: Vec<SpatialSketchCircle>,
     projected_from_2d: Vec<SpatialSketchProjectedFrom2d>,
+    planar_point_links: Vec<SpatialSketchPlanarPointLink>,
     silhouette_curves: Vec<SpatialSketchSilhouetteCurve>,
     equation_curves: Vec<SpatialSketchEquationCurve>,
     center_points: Vec<SketchEntityId>,
@@ -200,6 +206,8 @@ pub struct SpatialSketchRecipe {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub projected_from_2d: Vec<SpatialSketchProjectedFrom2d>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub planar_point_links: Vec<SpatialSketchPlanarPointLink>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub silhouette_curves: Vec<SpatialSketchSilhouetteCurve>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub equation_curves: Vec<SpatialSketchEquationCurve>,
@@ -239,6 +247,11 @@ pub struct SpatialSketchRecipe {
 
 impl SpatialSketch {
     /// Construct a validated spatial sketch from raw point `(id, xyz)` and line `(id, [p0, p1])` tuples.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let s = oblikovati_sketch::Sketch3D::from_point_line_coords(oblikovati_sketch::DocumentSketchId(1), None, [(oblikovati_sketch::SketchEntityId(1), [0.0; 3])], []).unwrap(); assert_eq!(s.points().len(), 1);
+    /// ```
     pub fn from_point_line_coords(
         id: DocumentSketchId,
         name: Option<String>,
@@ -283,6 +296,11 @@ impl SpatialSketch {
         Self::with_full_geometry(id, name, points, lines, helices, vec![], vec![], visible)
     }
     /// Validate a sketch including constraints, length annotations, helices, and visibility.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let s = oblikovati_sketch::Sketch3D::with_full_geometry(oblikovati_sketch::DocumentSketchId(1), None, vec![], vec![], vec![], vec![], vec![], true).unwrap(); assert!(s.points().is_empty());
+    /// ```
     #[allow(clippy::too_many_arguments)]
     pub fn with_full_geometry(
         id: DocumentSketchId,
@@ -366,6 +384,7 @@ impl SpatialSketch {
             projected_curves: Vec::new(),
             circles: Vec::new(),
             projected_from_2d: Vec::new(),
+            planar_point_links: Vec::new(),
             silhouette_curves: Vec::new(),
             equation_curves: Vec::new(),
             center_points,
@@ -386,58 +405,6 @@ impl SpatialSketch {
             visible,
         })
     }
-
-    /// Rename the sketch without modifying geometry.
-    pub fn with_name(mut self, name: Option<String>) -> Self {
-        self.name = name;
-        self
-    }
-    /// Set visibility without modifying geometry; example: `sketch.with_visible(false)`.
-    pub fn with_visible(mut self, visible: bool) -> Self {
-        self.visible = visible;
-        self
-    }
-    pub fn id(&self) -> DocumentSketchId {
-        self.id
-    }
-    pub fn name(&self) -> Option<&str> {
-        self.name.as_deref()
-    }
-    pub fn points(&self) -> &[SpatialSketchPoint] {
-        &self.points
-    }
-    pub fn lines(&self) -> &[SpatialSketchLine] {
-        &self.lines
-    }
-    pub fn arcs(&self) -> &[SpatialSketchArc] {
-        &self.arcs
-    }
-    pub fn center_points(&self) -> &[SketchEntityId] {
-        &self.center_points
-    }
-    pub fn is_center_point(&self, id: SketchEntityId) -> bool {
-        self.center_points.contains(&id)
-    }
-    pub fn helices(&self) -> &[SpatialSketchHelix] {
-        &self.helices
-    }
-    pub fn point(&self, id: SketchEntityId) -> Option<&SpatialSketchPoint> {
-        self.points.iter().find(|point| point.id == id)
-    }
-    pub fn line(&self, id: SketchEntityId) -> Option<&SpatialSketchLine> {
-        self.lines.iter().find(|line| line.id == id)
-    }
-    pub fn line_endpoints(&self, line: &SpatialSketchLine) -> Option<([f64; 3], [f64; 3])> {
-        let a = self.point(line.endpoints[0])?.position;
-        let b = self.point(line.endpoints[1])?.position;
-        Some((a, b))
-    }
-    pub fn constraints(&self) -> &[SpatialSketchCoincident] {
-        &self.constraints
-    }
-    pub fn axis_constraints(&self) -> &[SpatialSketchAxisConstraint] {
-        &self.axis_constraints
-    }
 }
 
 /// Geometry creation mode when importing tabular point data into a 3D sketch.
@@ -454,6 +421,11 @@ impl SpatialPointImportMode {
     pub const ALL: [Self; 3] = [Self::CreatePoints, Self::CreateLines, Self::CreateSpline];
 
     /// User-facing radio label for this import mode.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let label = oblikovati_sketch::legacy::spatial_sketch::SpatialPointImportMode::CreatePoints.label(); assert!(!label.is_empty());
+    /// ```
     pub fn label(self) -> &'static str {
         match self {
             Self::CreatePoints => "Create points",

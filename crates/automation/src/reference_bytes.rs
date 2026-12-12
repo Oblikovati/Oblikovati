@@ -20,3 +20,12 @@ pub(crate) fn hex_bytes(text: &str) -> Result<Vec<u8>, Error> {
         })
         .collect()
 }
+
+pub(crate) fn hex_encode(bytes: &[u8]) -> String {
+    use std::fmt::Write;
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        let _ = write!(&mut out, "{byte:02x}");
+    }
+    out
+}

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 //! Bounded, immutable Levenberg–Marquardt iteration for the shared constraint core.
+mod certificate;
+mod certificate_descent;
+mod certificate_hessian;
+mod certificate_types;
 mod constants;
 mod iteration;
 mod metrics;
@@ -9,6 +13,10 @@ mod step;
 use crate::residual::{ResidualBlock, ResidualEvaluation};
 use crate::{
     diagnostics::ConstraintStructure, linalg::LinearAlgebraError, residual::EvaluationError,
+};
+pub use certificate::{
+    CertificateOptions, NonlinearPreferenceCertificate, NonlinearPreferenceDecline,
+    NonlinearPreferenceOutcome, PreferenceOptimumKind, certify_nonlinear_preference,
 };
 pub use preference::{PreferenceResult, PreferenceTermination, solve_with_preference};
 use std::{error::Error, fmt};
@@ -105,7 +113,13 @@ impl From<LinearAlgebraError> for SolveError {
 }
 
 /// Solve from a warm start; poll cancellation before each iteration and trial.
-/// Example: `let result = solve_constraints(&values, &blocks, SolveOptions::default(), || false)?;`.
+///
+/// # Example
+/// ```no_run
+/// use oblikovati_solve::nonlinear::{SolveOptions, solve_constraints};
+/// let result = solve_constraints(&[1.0], &[], SolveOptions::default(), || false);
+/// assert!(result.is_ok());
+/// ```
 pub fn solve_constraints(
     values: &[f64],
     blocks: &[ResidualBlock<'_>],
@@ -117,7 +131,13 @@ pub fn solve_constraints(
 
 /// Hold declared coordinates exact while retaining the full Jacobian and source diagnostics.
 /// Callers retain their defining equations in `blocks`, so diagnostics describe the full authored system.
-/// Example: `solve_constraints_with_constants(&values, &blocks, &[(0, 2.0)], options, || false)?`.
+///
+/// # Example
+/// ```no_run
+/// use oblikovati_solve::nonlinear::{SolveOptions, solve_constraints_with_constants};
+/// let result = solve_constraints_with_constants(&[1.0], &[], &[(0, 2.0)], SolveOptions::default(), || false);
+/// assert!(result.is_ok());
+/// ```
 pub fn solve_constraints_with_constants(
     values: &[f64],
     blocks: &[ResidualBlock<'_>],

@@ -1,0 +1,265 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Drawing panel lifecycle, sheet-canvas pick routing, and AccessKit panel semantics on
+//! [`DesktopRuntime`] (#4301).
+
+use super::DesktopRuntime;
+use oblikovati_api::types::{
+    DRAWING_VIEW_AUXILIARY, DRAWING_VIEW_BASE, DRAWING_VIEW_BREAK, DRAWING_VIEW_BREAKOUT,
+    DRAWING_VIEW_DETAIL, DRAWING_VIEW_OVERLAY, DRAWING_VIEW_PROJECTED, DRAWING_VIEW_SECTION,
+    DRAWING_VIEW_SLICE, DrawingViewType,
+};
+use oblikovati_command_core::ToolLaunchMode;
+use oblikovati_drawing::DrawingDocument;
+use oblikovati_foundation::FeatureId;
+use oblikovati_gui::{DrawingCanvasAction, DrawingPanelKind, DrawingViewHitBox};
+use oblikovati_workspace::{DocumentFiles, OpenDocument};
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+const DRAWING_PANEL_NODE: accesskit::NodeId = accesskit::NodeId(500);
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+const DRAWING_PROMPT_NODE: accesskit::NodeId = accesskit::NodeId(501);
+
+/// Typed location and declarative panel target for an existing drawing view on a sheet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DrawingViewEditTarget {
+    /// Zero-based sheet index containing the view.
+    pub sheet_index: usize,
+    /// Zero-based view index within that sheet.
+    pub view_index: usize,
+    /// Declarative drawing panel corresponding to the view type.
+    pub panel_kind: DrawingPanelKind,
+}
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// Open a declarative Drawing panel in the canonical `GuiFrameEngine` and arm canvas picks.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_command_core::ToolLaunchMode;
+    /// # use oblikovati_gui::DrawingPanelKind;
+    /// # use oblikovati_head::runtime::DesktopRuntime;
+    /// # use oblikovati_workspace::MemoryDocumentFiles;
+    /// let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    /// rt.open_drawing_panel(DrawingPanelKind::BaseView, ToolLaunchMode::Create);
+    /// ```
+    pub fn open_drawing_panel(&mut self, kind: DrawingPanelKind, mode: ToolLaunchMode) {
+        self.shell.open_property_panel(kind.panel_spec(mode));
+        self.drawing_canvas.activate(kind);
+        self.status_message = kind.canvas_prompt().to_owned();
+    }
+
+    /// Replace the active sheet's view hitboxes for drawing canvas selection and double-click edit.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_head::runtime::DesktopRuntime;
+    /// # use oblikovati_workspace::MemoryDocumentFiles;
+    /// let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    /// rt.set_drawing_view_hitboxes(Vec::new());
+    /// ```
+    pub fn set_drawing_view_hitboxes(&mut self, hitboxes: Vec<DrawingViewHitBox>) {
+        self.drawing_canvas.set_view_hitboxes(hitboxes);
+    }
+
+    /// Open the property panel matching the actual drawing view kind for `view_name`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_head::runtime::DesktopRuntime;
+    /// # use oblikovati_workspace::MemoryDocumentFiles;
+    /// let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    /// let _res = rt.edit_drawing_view("Front");
+    /// ```
+    pub fn edit_drawing_view(&mut self, view_name: &str) -> Result<DrawingViewEditTarget, String> {
+        let doc = active_drawing_document(&self.workspace)?;
+        let target = resolve_view_edit_target(doc, view_name)?;
+        let target_id = sequential_view_feature_id(doc, target, view_name)?;
+        self.shell.open_property_panel(
+            target
+                .panel_kind
+                .panel_spec(ToolLaunchMode::Edit { target_id }),
+        );
+        self.drawing_canvas.activate(target.panel_kind);
+        self.status_message = format!("Editing drawing view {view_name}");
+        Ok(target)
+    }
+
+    /// Route one sheet-space click or double-click through [`oblikovati_gui::DrawingCanvasInteraction`].
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_head::runtime::DesktopRuntime;
+    /// # use oblikovati_workspace::MemoryDocumentFiles;
+    /// let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    /// let _action = rt.handle_drawing_canvas_click([100.0, 100.0], false);
+    /// ```
+    pub fn handle_drawing_canvas_click(
+        &mut self,
+        sheet_mm: [f64; 2],
+        double_click: bool,
+    ) -> Option<DrawingCanvasAction> {
+        let action = self.drawing_canvas.handle_click(sheet_mm, double_click)?;
+        if let DrawingCanvasAction::EditView { ref view_name } = action
+            && let Err(err) = self.edit_drawing_view(view_name)
+        {
+            self.status_message = err;
+            return None;
+        }
+        Some(action)
+    }
+
+    /// Dismiss the active declarative Drawing panel and clear transient canvas picks.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_head::runtime::DesktopRuntime;
+    /// # use oblikovati_workspace::MemoryDocumentFiles;
+    /// let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    /// let _action = rt.cancel_drawing_panel();
+    /// ```
+    pub fn cancel_drawing_panel(&mut self) -> DrawingCanvasAction {
+        self.shell.close_property_panel();
+        let action = self.drawing_canvas.cancel();
+        self.status_message = "Ready".into();
+        action
+    }
+
+    /// Return the currently armed declarative Drawing panel kind, if any.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_head::runtime::DesktopRuntime;
+    /// # use oblikovati_workspace::MemoryDocumentFiles;
+    /// let rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    /// assert!(rt.active_drawing_panel().is_none());
+    /// ```
+    pub fn active_drawing_panel(&self) -> Option<DrawingPanelKind> {
+        self.drawing_canvas.active_panel()
+    }
+
+    /// Return the live drawing canvas prompt text, if a drawing panel is active.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_head::runtime::DesktopRuntime;
+    /// # use oblikovati_workspace::MemoryDocumentFiles;
+    /// let rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    /// assert!(rt.active_drawing_prompt().is_none());
+    /// ```
+    pub fn active_drawing_prompt(&self) -> Option<&'static str> {
+        self.drawing_canvas.active_prompt()
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+    pub(super) fn append_drawing_accessibility_nodes(
+        &self,
+        tree: &mut accesskit::TreeUpdate,
+        extent: [u32; 2],
+    ) {
+        let Some(kind) = self.drawing_canvas.active_panel() else {
+            return;
+        };
+        let (dialog, prompt) = build_drawing_accessibility_pair(kind, extent);
+        if let Some((_, root)) = tree.nodes.first_mut() {
+            root.push_child(DRAWING_PANEL_NODE);
+        }
+        tree.nodes.push((DRAWING_PANEL_NODE, dialog));
+        tree.nodes.push((DRAWING_PROMPT_NODE, prompt));
+    }
+}
+
+fn active_drawing_document<F: DocumentFiles>(
+    workspace: &oblikovati_workspace::Workspace<F>,
+) -> Result<&DrawingDocument, String> {
+    workspace
+        .active_document()
+        .and_then(OpenDocument::as_drawing)
+        .map(|session| session.document())
+        .ok_or_else(|| "edit drawing view: expected an active Drawing document".to_owned())
+}
+
+fn resolve_view_edit_target(
+    doc: &DrawingDocument,
+    view_name: &str,
+) -> Result<DrawingViewEditTarget, String> {
+    let found = find_named_view(doc, view_name).ok_or_else(|| {
+        format!("edit drawing view {view_name:?}: expected an existing view on the active drawing")
+    })?;
+    Ok(DrawingViewEditTarget {
+        sheet_index: found.0,
+        view_index: found.1,
+        panel_kind: panel_kind_for_view_type(found.2)?,
+    })
+}
+
+fn find_named_view(
+    doc: &DrawingDocument,
+    view_name: &str,
+) -> Option<(usize, usize, DrawingViewType)> {
+    doc.sheets()
+        .iter()
+        .enumerate()
+        .find_map(|(sheet_idx, sheet)| {
+            let (view_idx, view) = sheet
+                .views
+                .iter()
+                .enumerate()
+                .find(|(_, v)| v.name == view_name)?;
+            Some((sheet_idx, view_idx, view.kind))
+        })
+}
+
+fn sequential_view_feature_id(
+    doc: &DrawingDocument,
+    target: DrawingViewEditTarget,
+    view_name: &str,
+) -> Result<FeatureId, String> {
+    let prior_views: usize = doc
+        .sheets()
+        .iter()
+        .take(target.sheet_index)
+        .map(|sheet| sheet.views.len())
+        .sum();
+    let ordinal = u64::try_from(prior_views + target.view_index + 1)
+        .map_err(|err| format!("edit drawing view {view_name:?}: view ordinal overflow: {err}"))?;
+    FeatureId::new(ordinal).map_err(|err| {
+        format!("edit drawing view {view_name:?}: invalid feature id {ordinal}: {err}")
+    })
+}
+
+fn panel_kind_for_view_type(kind: DrawingViewType) -> Result<DrawingPanelKind, String> {
+    match kind {
+        DRAWING_VIEW_BASE => Ok(DrawingPanelKind::BaseView),
+        DRAWING_VIEW_PROJECTED => Ok(DrawingPanelKind::ProjectedView),
+        DRAWING_VIEW_SECTION => Ok(DrawingPanelKind::SectionView),
+        DRAWING_VIEW_DETAIL => Ok(DrawingPanelKind::DetailView),
+        DRAWING_VIEW_AUXILIARY => Ok(DrawingPanelKind::AuxiliaryView),
+        DRAWING_VIEW_BREAK => Ok(DrawingPanelKind::BreakView),
+        DRAWING_VIEW_BREAKOUT => Ok(DrawingPanelKind::BreakOutView),
+        DRAWING_VIEW_SLICE => Ok(DrawingPanelKind::SliceView),
+        DRAWING_VIEW_OVERLAY => Ok(DrawingPanelKind::OverlayView),
+        other => Err(format!(
+            "edit drawing view: unsupported drawing view type {other:?}"
+        )),
+    }
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+fn build_drawing_accessibility_pair(
+    kind: DrawingPanelKind,
+    extent: [u32; 2],
+) -> (accesskit::Node, accesskit::Node) {
+    let mut dialog = accesskit::Node::new(accesskit::Role::Dialog);
+    dialog.set_label(kind.title());
+    dialog.set_bounds(accesskit::Rect::new(
+        0.0,
+        32.0,
+        320.0_f64.min(f64::from(extent[0].max(1))),
+        f64::from(extent[1].max(64)),
+    ));
+    dialog.push_child(DRAWING_PROMPT_NODE);
+    let mut prompt = accesskit::Node::new(accesskit::Role::Label);
+    prompt.set_value(kind.canvas_prompt());
+    prompt.set_bounds(accesskit::Rect::new(8.0, 40.0, 312.0, 64.0));
+    (dialog, prompt)
+}

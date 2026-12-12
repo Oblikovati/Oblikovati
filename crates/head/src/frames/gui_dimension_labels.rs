@@ -145,8 +145,10 @@ pub(super) fn project_freedom_indicators(
                 let tip_px = window.sketch_pixel(plane, tip).ok()?;
                 let dx = (tip_px[0] - origin_px[0]) as f32;
                 let dy = (tip_px[1] - origin_px[1]) as f32;
+                const MIN_SCREEN_AXIS_LEN_PX: f32 = 1e-4; // tol:screen_space minimum projected freedom axis length
+
                 let len = dx.hypot(dy);
-                (len.is_finite() && len > 1e-4).then_some([dx / len, dy / len])
+                (len.is_finite() && len > MIN_SCREEN_AXIS_LEN_PX).then_some([dx / len, dy / len])
             })
             .collect();
     }
@@ -429,9 +431,16 @@ fn picker_extent(
     bounds: Option<[[f64; 3]; 2]>,
 ) -> Option<[[f64; 2]; 2]> {
     let [low, high] = bounds?;
-    // The three named origin planes use positive model axes for their local coordinates.
-    let minimum = plane.to_sketch(low).ok()?;
-    let maximum = plane.to_sketch(high).ok()?;
+    if (0..3)
+        .any(|axis| !low[axis].is_finite() || !high[axis].is_finite() || high[axis] < low[axis])
+    {
+        return None;
+    }
+    // Origin planes are axis-aligned, but XZ uses -Z for local Y so projected bounds can invert.
+    let first = plane.to_sketch(low).ok()?;
+    let second = plane.to_sketch(high).ok()?;
+    let minimum: [f64; 2] = std::array::from_fn(|i| first[i].min(second[i]));
+    let maximum: [f64; 2] = std::array::from_fn(|i| first[i].max(second[i]));
     let span: [f64; 2] = std::array::from_fn(|i| maximum[i] - minimum[i]);
     let longest = span[0].max(span[1]);
     if longest <= 0. || span.iter().any(|s| !s.is_finite() || *s < 0.) {

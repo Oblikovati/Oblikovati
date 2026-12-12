@@ -2,6 +2,47 @@
 //! Optional services for the file host.
 use super::*;
 impl<'a, O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileHost<'a, O, W, F> {
+    /// Borrow owned files and identity generation; example: `FileHost::new(&mut files, &mut guids, "alpha")`.
+    pub fn new(
+        files: &'a mut FileWorkspace<O, W, F>,
+        source: &'a mut dyn GuidSource,
+        version: &'a str,
+    ) -> Self {
+        Self {
+            context: RefCell::new(FileContext {
+                marking_menus: None,
+                marking_store: None,
+                keymap: None,
+                keymap_store: None,
+                color_schemes: None,
+                themes: None,
+                window_capture: None,
+                sketch_edit: None,
+                files,
+                source,
+                version,
+                observers: None,
+                external: None,
+                sketch_preferences: None,
+                part_preferences: None,
+                startup_project_origin: true,
+                part_topology: None,
+                part_view_display: None,
+                assembly_display_limits: None,
+                assembly_producer: None,
+                part_update: None,
+                extrusion: None,
+                fillet: None,
+                drawing_views: None,
+                sketch_construction: None,
+                sketch_corner_construction: None,
+                transient_brep: Default::default(),
+                unified_ux: Default::default(),
+                facet_cache: Default::default(),
+                ext: Default::default(),
+            }),
+        }
+    }
     /// Set the current display producer identity.
     /// Example: `host.with_assembly_producer(Ok(digest))`.
     pub fn with_assembly_producer(mut self, producer: Result<String, String>) -> Self {
@@ -116,6 +157,17 @@ impl<'a, O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileHos
     ) -> Self {
         self.context.get_mut().transient_brep =
             crate::brep_host::TransientBrepStore::Borrowed(registry);
+        self
+    }
+
+    /// Share session-scoped Unified Surfacing state (symmetry, collections, inspect) across calls (#4249).
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f<'a, O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, F: oblikovati_persistence::file_access::DocumentFiles>(host: oblikovati_automation::FileHost<'a, O, W, F>, state: &'a mut oblikovati_automation::UnifiedUxState) { let _ = host.with_unified_ux(state); }
+    /// ```
+    pub fn with_unified_ux(mut self, state: &'a mut crate::unified_ux::UnifiedUxState) -> Self {
+        self.context.get_mut().unified_ux = crate::unified_ux::UnifiedUxStore::Borrowed(state);
         self
     }
 }

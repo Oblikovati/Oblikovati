@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Headless `PartTopologyAccess` implementation for `PartReplayService` (#4253, #4261).
 use super::*;
+use crate::reference_bytes::hex_encode;
 use crate::{PartTopologyAccess, TopologyEntityKind};
 use oblikovati_api::wire::{
     BodyInfo, BodyTopology, FeatureHealth, MassPropertiesResult, ModelHealthResult,
@@ -44,15 +45,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> PartTopolog
         document: u64,
     ) -> Result<Vec<BodyInfo>, String> {
         self.ensure_current(files, document)?;
-        let workspace = files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let evaluation = self.current_part(files, document)?;
+        let (session, guid, evaluation) = self.read_current_session(files, document)?;
         let mut solid_idx = 0usize;
         let mut surface_idx = 0usize;
         let mut wire_idx = 0usize;
@@ -73,14 +66,16 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> PartTopolog
             let info = build_body_info(
                 files,
                 session,
-                guid,
-                document,
-                index,
-                feature_id,
-                default_name,
-                body,
-                encoded,
-                &topology,
+                BodyInfoSource {
+                    guid,
+                    document,
+                    index,
+                    feature_id,
+                    default_name,
+                    body,
+                    encoded,
+                    topology: &topology,
+                },
             )?;
             out.push(info);
         }
@@ -92,16 +87,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> PartTopolog
         files: &mut FileWorkspace<O, W, F>,
         document: u64,
     ) -> Result<ReferenceKeysResult, String> {
-        self.ensure_current(files, document)?;
-        let workspace = files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let evaluation = self.current_part(files, document)?;
+        let (session, guid, evaluation) = self.load_current_session(files, document)?;
         let bodies = evaluation
             .ordered_bodies()
             .map(|body| body_topology(session, guid, body))
@@ -118,16 +104,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> PartTopolog
         index: Option<i64>,
         density: f64,
     ) -> Result<MassPropertiesResult, String> {
-        self.ensure_current(files, document)?;
-        let workspace = files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let evaluation = self.current_part(files, document)?;
+        let (session, guid, evaluation) = self.load_current_session(files, document)?;
         let bodies: Vec<_> = evaluation
             .ordered_bodies()
             .filter(|body| !body.is_surface())
@@ -219,16 +196,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> PartTopolog
         kind: TopologyEntityKind,
     ) -> Result<(), String> {
         let envelope = ReferenceEnvelope::decode(key).map_err(|cause| cause.to_string())?;
-        self.ensure_current(files, document)?;
-        let workspace = files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let evaluation = self.current_part(files, document)?;
+        let (session, guid, evaluation) = self.load_current_session(files, document)?;
         let feature = FeatureId(envelope.context);
         evaluation.inspect_body_reference(feature, key, |body| match kind {
             TopologyEntityKind::Body => body
@@ -239,7 +207,42 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> PartTopolog
     }
 }
 
+type CurrentPartSession<'a, O> = (
+    &'a DocumentSession<O>,
+    DocumentGuid,
+    &'a oblikovati_model::feature::part::PartFeatureEvaluation<
+        NamedSolid,
+        oblikovati_martensite::EvaluationFailure,
+    >,
+);
+
 impl PartReplayService {
+    fn read_current_session<'a, O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+        &'a self,
+        files: &'a FileWorkspace<O, W, F>,
+        document: u64,
+    ) -> Result<CurrentPartSession<'a, O>, String> {
+        let workspace = files.workspace();
+        let session = workspace
+            .session(document)
+            .map_err(|cause| cause.to_string())?;
+        let guid = workspace
+            .identity(document)
+            .map_err(|cause| cause.to_string())?
+            .internal_name;
+        let evaluation = self.current_part(files, document)?;
+        Ok((session, guid, evaluation))
+    }
+
+    fn load_current_session<'a, O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+        &'a mut self,
+        files: &'a mut FileWorkspace<O, W, F>,
+        document: u64,
+    ) -> Result<CurrentPartSession<'a, O>, String> {
+        self.ensure_current(files, document)?;
+        self.read_current_session(files, document)
+    }
+
     fn measure_body<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
         &mut self,
         files: &mut FileWorkspace<O, W, F>,
@@ -251,64 +254,107 @@ impl PartReplayService {
             DocumentGuid,
         ) -> Result<f64, String>,
     ) -> Result<f64, String> {
-        self.ensure_current(files, document)?;
-        let workspace = files.workspace();
-        let session = workspace
-            .session(document)
-            .map_err(|cause| cause.to_string())?;
-        let guid = workspace
-            .identity(document)
-            .map_err(|cause| cause.to_string())?
-            .internal_name;
-        let evaluation = self.current_part(files, document)?;
+        let (session, guid, evaluation) = self.load_current_session(files, document)?;
         let bodies: Vec<_> = evaluation.ordered_bodies().collect();
         let body = selected_body(&bodies, index)?;
         measure(body, session.history(), guid)
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn build_body_info<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
-    files: &FileWorkspace<O, W, F>,
-    session: &DocumentSession<O>,
+struct BodyInfoSource<'a> {
     guid: DocumentGuid,
     document: u64,
     index: usize,
     feature_id: FeatureId,
     default_name: String,
-    body: &NamedSolid,
-    encoded: &[u8],
-    topology: &oblikovati_martensite::PrismTopologySummary,
+    body: &'a NamedSolid,
+    encoded: &'a [u8],
+    topology: &'a oblikovati_martensite::PrismTopologySummary,
+}
+
+fn build_body_info<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &FileWorkspace<O, W, F>,
+    session: &DocumentSession<O>,
+    src: BodyInfoSource<'_>,
 ) -> Result<BodyInfo, String> {
-    let history = session.history();
-    let key = hex_encode(encoded);
+    let key = hex_encode(src.encoded);
     let reference = AssignmentReference::new(&key, vec![])?;
+    let (material_id, feature_name) = body_snapshot_metadata(session, &reference, src.feature_id);
+    let (custom_name, style) = files
+        .body_display_metadata(src.document, &key)
+        .map_err(|cause| cause.to_string())?;
+    let (solid, kind) = classify_body_kind(src.body, src.topology);
+    let mut info = empty_body_info(&src, key, solid, kind)?;
+    info.visible = session.body_visible(&info.key);
+    info.name = custom_name.map(Into::into).unwrap_or(src.default_name);
+    info.style = style.unwrap_or_default().into();
+    info.material_id = material_id;
+    info.feature_name = feature_name;
+    info.face_keys = encode_ref_keys(src.body.face_reference_keys(session.history(), src.guid), 1);
+    info.edge_keys = encode_ref_keys(
+        src.body
+            .subentity_reference_keys(session.history(), src.guid),
+        2,
+    );
+    Ok(info)
+}
+
+fn empty_body_info(
+    src: &BodyInfoSource<'_>,
+    key: String,
+    solid: bool,
+    kind: &'static str,
+) -> Result<BodyInfo, String> {
+    let t = src.topology;
+    Ok(BodyInfo {
+        index: api_count("body index", src.index)?,
+        solid,
+        faces: api_count("faces", t.faces)?,
+        edges: api_count("edges", t.edges)?,
+        vertices: api_count("vertices", t.vertices)?,
+        shells: api_count("shells", t.shells)?,
+        wires: api_count("wires", t.wires)?,
+        key,
+        feature_id: src.feature_id.0,
+        kind: kind.into(),
+        ..Default::default()
+    })
+}
+
+fn body_snapshot_metadata<O: TransactionObserver>(
+    session: &DocumentSession<O>,
+    reference: &AssignmentReference,
+    feature_id: FeatureId,
+) -> (String, String) {
     let snapshot = session.snapshot();
     let material_id = snapshot
         .assets
         .assignments
-        .effective_material_id(&reference)
+        .effective_material_id(reference)
         .unwrap_or_default()
         .into();
     let feature_name = snapshot
         .work_geometry
         .get(feature_id)
-        .map(|feat| feat.name().to_owned())
+        .map(|f| f.name().to_owned())
         .unwrap_or_default();
-    let face_keys: Vec<String> = body
-        .face_reference_keys(history, guid)
+    (material_id, feature_name)
+}
+
+fn encode_ref_keys(keys: Result<Vec<Vec<u8>>, String>, kind: u32) -> Option<Vec<String>> {
+    let encoded: Vec<String> = keys
         .unwrap_or_default()
         .into_iter()
-        .filter(|k| ReferenceEnvelope::decode(k).is_ok_and(|e| e.kind == 1))
+        .filter(|k| ReferenceEnvelope::decode(k).is_ok_and(|e| e.kind == kind))
         .map(|k| hex_encode(&k))
         .collect();
-    let edge_keys: Vec<String> = body
-        .subentity_reference_keys(history, guid)
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|k| ReferenceEnvelope::decode(k).is_ok_and(|e| e.kind == 2))
-        .map(|k| hex_encode(&k))
-        .collect();
+    (!encoded.is_empty()).then_some(encoded)
+}
+
+fn classify_body_kind(
+    body: &NamedSolid,
+    topology: &oblikovati_martensite::PrismTopologySummary,
+) -> (bool, &'static str) {
     let solid = !body.is_surface() && topology.solid;
     let kind = if topology.faces == 0 {
         "wire"
@@ -319,29 +365,7 @@ fn build_body_info<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFile
     } else {
         "surface"
     };
-    let (custom_name, style) = files
-        .body_display_metadata(document, &key)
-        .map_err(|cause| cause.to_string())?;
-    Ok(BodyInfo {
-        index: api_count("body index", index)?,
-        name: custom_name.map(Into::into).unwrap_or(default_name),
-        solid,
-        visible: session.body_visible(&key),
-        faces: api_count("faces", topology.faces)?,
-        edges: api_count("edges", topology.edges)?,
-        vertices: api_count("vertices", topology.vertices)?,
-        shells: api_count("shells", topology.shells)?,
-        wires: api_count("wires", topology.wires)?,
-        key,
-        style: style.unwrap_or_default().into(),
-        material_id,
-        feature_id: feature_id.0,
-        feature_name,
-        kind: kind.into(),
-        face_keys: (!face_keys.is_empty()).then_some(face_keys),
-        edge_keys: (!edge_keys.is_empty()).then_some(edge_keys),
-        collection_id: String::new(),
-    })
+    (solid, kind)
 }
 
 fn body_topology<O: TransactionObserver>(
@@ -451,12 +475,8 @@ fn selected_body<'a>(bodies: &[&'a NamedSolid], index: i64) -> Result<&'a NamedS
         .ok_or_else(|| format!("body index {index}: expected 0 <= index < {}", bodies.len()))
 }
 
-fn api_count(label: &str, count: usize) -> Result<i64, String> {
+pub(super) fn api_count(label: &str, count: usize) -> Result<i64, String> {
     i64::try_from(count).map_err(|_| {
         format!("body {label} {count}: expected a nonnegative signed 64-bit API count")
     })
-}
-
-fn hex_encode(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }

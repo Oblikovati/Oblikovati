@@ -19,10 +19,38 @@ use std::collections::BTreeSet;
 
 /// Retained per-session state for Unified Surfacing UX domains on `FileHost`.
 #[derive(Default)]
-pub(crate) struct UnifiedUxState {
+pub struct UnifiedUxState {
     pub(crate) collections: collections::CollectionsStore,
     pub(crate) symmetry: symmetry::SymmetryStore,
     pub(crate) inspect: inspect::InspectStore,
+}
+
+/// Either request-local or session-borrowed [`UnifiedUxState`].
+pub(crate) enum UnifiedUxStore<'a> {
+    Owned(UnifiedUxState),
+    Borrowed(&'a mut UnifiedUxState),
+}
+
+impl Default for UnifiedUxStore<'_> {
+    fn default() -> Self {
+        Self::Owned(UnifiedUxState::default())
+    }
+}
+
+impl UnifiedUxStore<'_> {
+    pub(crate) fn as_ref(&self) -> &UnifiedUxState {
+        match self {
+            Self::Owned(state) => state,
+            Self::Borrowed(state) => state,
+        }
+    }
+
+    pub(crate) fn as_mut(&mut self) -> &mut UnifiedUxState {
+        match self {
+            Self::Owned(state) => state,
+            Self::Borrowed(state) => state,
+        }
+    }
 }
 
 impl UnifiedUxState {

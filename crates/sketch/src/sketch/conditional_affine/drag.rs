@@ -43,6 +43,22 @@ pub enum SketchDragDecline {
         tolerance: f64,
     },
     ResourceLimit(String),
+    SingularConstraint {
+        rows: usize,
+        rank: usize,
+    },
+    NonMinimalStationary {
+        min_eigenvalue: f64,
+    },
+    IndeterminateCurvature {
+        min_eigenvalue: f64,
+    },
+    UnavailableCoordinate {
+        free_directions: usize,
+    },
+    NotConverged {
+        kkt_residual: f64,
+    },
     Cancelled,
     InvalidInput(String),
 }
@@ -112,7 +128,7 @@ impl Sketch2D {
     }
 }
 
-fn validate_drag_targets(
+pub(super) fn validate_drag_targets(
     sketch: &Sketch2D,
     targets: &[SketchPoint2D],
 ) -> Result<Vec<(usize, f64)>, SketchError> {
@@ -124,19 +140,32 @@ fn validate_drag_targets(
     let mut seen = BTreeSet::new();
     let mut preferences = Vec::with_capacity(targets.len() * 2);
     for target in targets {
-        if !seen.insert(target.id) || !target.position.iter().all(|value| value.is_finite()) {
-            return Err(SketchError::Definition(format!(
-                "drag target {target:?}: expected a unique point with finite coordinates"
-            )));
-        }
-        let index = point_index(sketch, target.id)?;
-        preferences.push((index * 2, target.position[0]));
-        preferences.push((index * 2 + 1, target.position[1]));
+        push_validated_target(sketch, &mut seen, target, &mut preferences)?;
     }
     Ok(preferences)
 }
 
-fn validate_drag_anchors(sketch: &Sketch2D, anchors: &[SketchPoint2D]) -> Result<(), SketchError> {
+fn push_validated_target(
+    sketch: &Sketch2D,
+    seen: &mut BTreeSet<SketchEntityId>,
+    target: &SketchPoint2D,
+    preferences: &mut Vec<(usize, f64)>,
+) -> Result<(), SketchError> {
+    if !seen.insert(target.id) || !target.position.iter().all(|value| value.is_finite()) {
+        return Err(SketchError::Definition(format!(
+            "drag target {target:?}: expected a unique point with finite coordinates"
+        )));
+    }
+    let index = point_index(sketch, target.id)?;
+    preferences.push((index * 2, target.position[0]));
+    preferences.push((index * 2 + 1, target.position[1]));
+    Ok(())
+}
+
+pub(super) fn validate_drag_anchors(
+    sketch: &Sketch2D,
+    anchors: &[SketchPoint2D],
+) -> Result<(), SketchError> {
     let mut seen = BTreeSet::new();
     for anchor in anchors {
         if !seen.insert(anchor.id) || !anchor.position.iter().all(|value| value.is_finite()) {
@@ -159,22 +188,18 @@ fn point_index(sketch: &Sketch2D, id: SketchEntityId) -> Result<usize, SketchErr
         })
 }
 
-fn blocked_anchor(
+pub(super) fn blocked_anchor(
     anchors: &[SketchPoint2D],
     targets: &[SketchPoint2D],
 ) -> Option<SketchDragDecline> {
-    for target in targets {
-        if let Some(anchor) = anchors.iter().find(|anchor| anchor.id == target.id)
-            && anchor.position != target.position
-        {
-            return Some(SketchDragDecline::BlockedAnchor {
-                point: target.id,
-                anchor: anchor.position,
-                target: target.position,
-            });
-        }
-    }
-    None
+    targets.iter().find_map(|target| {
+        let anchor = anchors.iter().find(|a| a.id == target.id)?;
+        (anchor.position != target.position).then_some(SketchDragDecline::BlockedAnchor {
+            point: target.id,
+            anchor: anchor.position,
+            target: target.position,
+        })
+    })
 }
 
 fn axis_distance_targets(
@@ -202,37 +227,19 @@ fn axis_distance_targets(
     Ok(targets)
 }
 
-fn drag_domain_box(
+pub(super) fn drag_domain_box(
     initial: &[f64],
     preferences: &[(usize, f64)],
     sketch: &Sketch2D,
     anchors: &[SketchPoint2D],
 ) -> Result<Vec<[f64; 2]>, SketchDragDecline> {
-    let mut span = 0.0_f64;
-    for &(col, target) in preferences {
-        span = span.max((target - initial[col]).abs());
-    }
-    for anchor in anchors {
-        if let Some(index) = sketch.points().iter().position(|p| p.id == anchor.id) {
-            span = span
-                .max((anchor.position[0] - initial[index * 2]).abs())
-                .max((anchor.position[1] - initial[index * 2 + 1]).abs());
-        }
-    }
-    let margin = (span * 4.0).max(16.0);
+    let margin = (drag_displacement_span(initial, preferences, sketch, anchors) * 4.0).max(16.0);
     if !margin.is_finite() {
         return Err(SketchDragDecline::InvalidInput(format!(
             "drag domain margin {margin:?}: expected finite span"
         )));
     }
-    let mut bounds: Vec<[f64; 2]> = initial
-        .iter()
-        .map(|&value| [value - margin, value + margin])
-        .collect();
-    for &(col, target) in preferences {
-        bounds[col][0] = bounds[col][0].min(target);
-        bounds[col][1] = bounds[col][1].max(target);
-    }
+    let bounds = expand_domain_bounds(initial, preferences, margin);
     if bounds
         .iter()
         .any(|[lo, hi]| !lo.is_finite() || !hi.is_finite() || lo > hi)
@@ -242,6 +249,37 @@ fn drag_domain_box(
         ));
     }
     Ok(bounds)
+}
+
+fn drag_displacement_span(
+    initial: &[f64],
+    preferences: &[(usize, f64)],
+    sketch: &Sketch2D,
+    anchors: &[SketchPoint2D],
+) -> f64 {
+    let pref_span = preferences.iter().fold(0.0_f64, |acc, &(col, target)| {
+        acc.max((target - initial[col]).abs())
+    });
+    anchors.iter().fold(pref_span, |acc, anchor| {
+        let Some(idx) = sketch.points().iter().position(|p| p.id == anchor.id) else {
+            return acc;
+        };
+        acc.max((anchor.position[0] - initial[idx * 2]).abs())
+            .max((anchor.position[1] - initial[idx * 2 + 1]).abs())
+    })
+}
+
+fn expand_domain_bounds(
+    initial: &[f64],
+    preferences: &[(usize, f64)],
+    margin: f64,
+) -> Vec<[f64; 2]> {
+    let mut bounds: Vec<[f64; 2]> = initial.iter().map(|&v| [v - margin, v + margin]).collect();
+    for &(col, target) in preferences {
+        bounds[col][0] = bounds[col][0].min(target);
+        bounds[col][1] = bounds[col][1].max(target);
+    }
+    bounds
 }
 
 fn decline_from_affine(error: SketchAffineError) -> SketchDragDecline {

@@ -168,6 +168,7 @@ pub struct DesktopOwner<O, W, F, G, R, S: DispatchWakeup> {
     datum_fallback_theme: Option<Result<oblikovati_model::theme::ThemeDefinition, String>>,
     datum_bounds_cache: Option<datum_overlay::DatumBoundsCache>,
     transient_brep: oblikovati_martensite::TransientBrepRegistry,
+    unified_ux: oblikovati_automation::UnifiedUxState,
     document_loading: Option<loading::DocumentLoadingOverlay>,
     pending_express_opens: std::collections::VecDeque<oblikovati_api::wire::OpenDocumentArgs>,
     work_plane_overlays_hidden: bool,
@@ -269,7 +270,12 @@ impl<
     S: DispatchWakeup,
 > DesktopOwner<O, W, F, G, R, S>
 {
-    /// Inject document ownership and queue options; example: `DesktopOwner::new(files, guids, factory, version, wake, options)`.
+    /// Inject document ownership and queue options.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn build<O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, F: oblikovati_persistence::file_access::DocumentFiles, G: oblikovati_model::identity::GuidSource, R: oblikovati_automation::DocumentObserverFactory<Observer = O> + oblikovati_head::HeadInvalidation, S: oblikovati_automation::dispatch::DispatchWakeup>(files: oblikovati_session::files::FileWorkspace<O, W, F>, guids: G, factory: R, wake: S, opts: oblikovati_head::DesktopDispatchOptions) { let _ = oblikovati_head::DesktopOwner::new(files, guids, factory, "0.170.0".into(), wake, opts); }
+    /// ```
     pub fn new(
         files: FileWorkspace<O, W, F>,
         guids: G,
@@ -316,6 +322,7 @@ impl<
             datum_fallback_theme: None,
             datum_bounds_cache: None,
             transient_brep: Default::default(),
+            unified_ux: Default::default(),
             document_loading: None,
             pending_express_opens: std::collections::VecDeque::new(),
             work_plane_overlays_hidden: false,
@@ -395,39 +402,6 @@ impl<
             wrapped_cylinder_drag: None,
             rules: Default::default(),
         }
-    }
-    /// Enable view capture with an injected output configuration.
-    /// Example: `owner.with_window_captures(DesktopWindowCaptures::new(directory, namespace))`.
-    pub fn with_window_captures(mut self, captures: crate::DesktopWindowCaptures) -> Self {
-        self.window_captures = Some(captures);
-        self
-    }
-    /// Configure certified extrusion and scene replay; example: `owner.with_extrusion_resolution(resolution)?`.
-    pub fn with_extrusion_resolution(
-        self,
-        resolution: oblikovati_martensite::PrismResolution,
-    ) -> Result<Self, String> {
-        self.with_extrusion_policy(oblikovati_martensite::PrismResolutionPolicy::Fixed(
-            resolution,
-        ))
-    }
-    /// Clone only the queued worker transport; example: `Client::new(owner.caller())` on a worker.
-    pub fn caller(&self) -> QueuedCaller<S> {
-        self.caller.clone()
-    }
-    /// Inspect immutable document ownership; example: `owner.documents().workspace().documents()`.
-    pub fn documents(&self) -> &FileWorkspace<O, W, F> {
-        &self.files
-    }
-    /// Inspect documents that refused the latest native close; example: `owner.refused_close()` for a save prompt.
-    pub fn refused_close(&self) -> &[u64] {
-        &self.refused_close
-    }
-    /// Return document ownership after queue retirement, including a failed window run.
-    /// Example: `let files = owner.into_documents();` lets the caller save or reopen a window explicitly.
-    pub fn into_documents(mut self) -> FileWorkspace<O, W, F> {
-        self.dispatch.close();
-        self.files
     }
 }
 #[path = "owner_themes.rs"]

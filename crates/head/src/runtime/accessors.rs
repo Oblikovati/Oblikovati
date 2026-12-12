@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Read/write state accessors for [`DesktopRuntime`].
+
+use super::DesktopRuntime;
+use oblikovati_command_core::InteractiveTool;
+use oblikovati_gui::{BrowserFeatureRow, GuiFrameEngine};
+use oblikovati_viewport::{ViewportCamera, ViewportScene};
+use oblikovati_workspace::{DocumentFiles, Workspace};
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// Borrow the active [`Workspace`].
+    ///
+    /// # Example
+    /// ```no_run
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.workspace();
+    /// ```
+    pub fn workspace(&self) -> &Workspace<F> {
+        &self.workspace
+    }
+
+    /// Borrow the active [`Workspace`] mutably.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.workspace_mut();
+    /// ```
+    pub fn workspace_mut(&mut self) -> &mut Workspace<F> {
+        &mut self.workspace
+    }
+
+    /// Borrow the declarative [`GuiFrameEngine`] shell.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.shell();
+    /// ```
+    pub fn shell(&self) -> &GuiFrameEngine {
+        &self.shell
+    }
+
+    /// Borrow the declarative [`GuiFrameEngine`] shell mutably.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.shell_mut();
+    /// ```
+    pub fn shell_mut(&mut self) -> &mut GuiFrameEngine {
+        &mut self.shell
+    }
+
+    /// Return the currently active interactive tool in the workspace REPL, if any.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); assert!(rt.active_tool().is_none());
+    /// ```
+    pub fn active_tool(&self) -> Option<&dyn InteractiveTool> {
+        self.workspace.repl().active_tool()
+    }
+
+    /// Borrow the cached [`ViewportScene`] uploaded for the active document.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.current_scene();
+    /// ```
+    pub fn current_scene(&self) -> &ViewportScene {
+        &self.current_scene
+    }
+
+    /// Return the active [`ViewportCamera`] synchronized from the workspace.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.current_camera();
+    /// ```
+    pub fn current_camera(&self) -> ViewportCamera {
+        self.current_camera
+    }
+
+    /// Borrow the current Model Browser rows for the active document.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); assert!(rt.browser_rows().is_empty());
+    /// ```
+    pub fn browser_rows(&self) -> &[BrowserFeatureRow] {
+        &self.browser_rows
+    }
+
+    /// Return the current status-bar text shown at the bottom of the desktop shell.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.status_message();
+    /// ```
+    pub fn status_message(&self) -> &str {
+        &self.status_message
+    }
+
+    /// Return the current desktop window title.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.window_title();
+    /// ```
+    pub fn window_title(&self) -> &str {
+        &self.window_title
+    }
+
+    /// Return the cumulative count of desktop frames stepped by this runtime.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); assert_eq!(rt.frames_rendered(), 0);
+    /// ```
+    pub fn frames_rendered(&self) -> u64 {
+        self.frames_rendered
+    }
+
+    /// Return `true` when window close or exit has been requested.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); assert!(!rt.exit_requested());
+    /// ```
+    pub fn exit_requested(&self) -> bool {
+        self.exit_requested
+    }
+
+    /// Mark the runtime for clean shutdown on the next loop iteration.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); rt.request_exit();
+    /// ```
+    pub fn request_exit(&mut self) {
+        self.exit_requested = true;
+    }
+
+    /// Return whether automatic startup software-update checks are enabled.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.auto_update_check();
+    /// ```
+    pub fn auto_update_check(&self) -> bool {
+        self.auto_update_check
+    }
+
+    /// Enable or disable automatic startup software-update checks.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); rt.set_auto_update_check(false);
+    /// ```
+    pub fn set_auto_update_check(&mut self, enabled: bool) {
+        self.auto_update_check = enabled;
+    }
+
+    /// Return whether surface-normal diagnostic shading is enabled.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); assert!(!rt.normal_debug());
+    /// ```
+    pub fn normal_debug(&self) -> bool {
+        self.normal_debug
+    }
+
+    /// Return the `(face_colors, edge_colors)` mesh diagnostic flags.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.mesh_colors();
+    /// ```
+    pub fn mesh_colors(&self) -> (bool, bool) {
+        self.mesh_colors
+    }
+
+    /// Take and clear the scene-dirty flag indicating a GPU scene upload is required.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.take_scene_dirty();
+    /// ```
+    pub fn take_scene_dirty(&mut self) -> bool {
+        std::mem::take(&mut self.scene_dirty)
+    }
+
+    /// Take and clear the camera-dirty flag indicating a GPU camera upload is required.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.take_camera_dirty();
+    /// ```
+    pub fn take_camera_dirty(&mut self) -> bool {
+        std::mem::take(&mut self.camera_dirty)
+    }
+}

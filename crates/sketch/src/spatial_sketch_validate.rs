@@ -158,6 +158,7 @@ impl SpatialSketch {
                 .all(|(a, b)| a.same_recipe(b))
             && self.same_projected_2d_recipe(other)
             && self.silhouette_curves == other.silhouette_curves
+            && self.planar_point_links == other.planar_point_links
             && self.equation_curves.len() == other.equation_curves.len()
             && self
                 .equation_curves
@@ -231,6 +232,7 @@ impl SpatialSketch {
             projected_curves: self.projected_curves.clone(),
             circles: self.circles.clone(),
             projected_from_2d: self.projected_from_2d.clone(),
+            planar_point_links: self.planar_point_links.clone(),
             silhouette_curves: self.silhouette_curves.clone(),
             equation_curves: self.equation_curves.clone(),
             center_points: self.center_points.clone(),
@@ -284,38 +286,96 @@ impl SpatialSketch {
         built.set_validated_projected_curves(recipe.projected_curves.clone())?;
         built.set_validated_circles(recipe.circles.clone())?;
         built.set_validated_projected_from_2d(recipe.projected_from_2d.clone())?;
+        built.set_validated_planar_point_links(recipe.planar_point_links.clone())?;
         built.set_validated_silhouette_curves(recipe.silhouette_curves.clone())?;
         built.set_validated_equation_curves(recipe.equation_curves.clone())?;
         Ok(built)
     }
 
+    /// Return all 3D Fix constraints authored on this spatial sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_sketch::Sketch3D;
+    /// fn inspect(sketch: &Sketch3D) {
+    ///     let _ = sketch.fix_constraints();
+    /// }
+    /// ```
     pub fn fix_constraints(&self) -> &[SpatialSketchFixConstraint] {
         &self.fix_constraints
     }
 
     /// Return whether `entity` (point, line, or arc) has an active 3D Fix constraint.
-    /// Example: `sketch.is_entity_fixed(line.id)`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_sketch::{Sketch3D, SketchEntityId};
+    /// fn inspect(sketch: &Sketch3D) {
+    ///     let _ = sketch.is_entity_fixed(SketchEntityId(1));
+    /// }
+    /// ```
     pub fn is_entity_fixed(&self, entity: SketchEntityId) -> bool {
         self.fix_constraints.iter().any(|fix| fix.entity == entity)
     }
 
+    /// Return all 3D Colinear constraints authored on this spatial sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_sketch::Sketch3D;
+    /// fn inspect(sketch: &Sketch3D) {
+    ///     let _ = sketch.colinear_constraints();
+    /// }
+    /// ```
     pub fn colinear_constraints(&self) -> &[SpatialSketchColinearConstraint] {
         &self.colinear_constraints
     }
 
+    /// Return all 3D Equal length/radius constraints authored on this spatial sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_sketch::Sketch3D;
+    /// fn inspect(sketch: &Sketch3D) {
+    ///     let _ = sketch.equal_constraints();
+    /// }
+    /// ```
     pub fn equal_constraints(&self) -> &[SpatialSketchEqualConstraint] {
         &self.equal_constraints
     }
 
+    /// Return all 3D Parallel constraints authored on this spatial sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_sketch::Sketch3D;
+    /// fn inspect(sketch: &Sketch3D) {
+    ///     let _ = sketch.parallel_constraints();
+    /// }
+    /// ```
     pub fn parallel_constraints(&self) -> &[SpatialSketchParallelConstraint] {
         &self.parallel_constraints
     }
 
+    /// Return all 3D Perpendicular constraints authored on this spatial sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_sketch::Sketch3D;
+    /// fn inspect(sketch: &Sketch3D) {
+    ///     let _ = sketch.perpendicular_constraints();
+    /// }
+    /// ```
     pub fn perpendicular_constraints(&self) -> &[SpatialSketchPerpendicularConstraint] {
         &self.perpendicular_constraints
     }
 
     /// Replace the sketch's axis-alignment constraints while preserving all other geometry.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: oblikovati_sketch::Sketch3D) { let _ = s.with_axis_constraints(vec![]); }
+    /// ```
     pub fn with_axis_constraints(
         mut self,
         axis_constraints: Vec<SpatialSketchAxisConstraint>,
@@ -325,12 +385,22 @@ impl SpatialSketch {
     }
 
     /// Replace the sketch's helical curves after validating identities and parameters.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: oblikovati_sketch::Sketch3D) { let _ = s.with_helices(vec![]); }
+    /// ```
     pub fn with_helices(mut self, helices: Vec<SpatialSketchHelix>) -> Result<Self, String> {
         self.helices = helices;
         self.rebuild_core_validated()
     }
 
     /// Replace the sketch's fix constraints while preserving all other geometry.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: oblikovati_sketch::Sketch3D) { let _ = s.with_fix_constraints(vec![]); }
+    /// ```
     pub fn with_fix_constraints(
         mut self,
         fix_constraints: Vec<SpatialSketchFixConstraint>,
@@ -340,6 +410,11 @@ impl SpatialSketch {
     }
 
     /// Replace points and colinear constraints while preserving all other sketch geometry.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: oblikovati_sketch::Sketch3D) { let _ = s.with_points_and_colinear_constraints(vec![], vec![]); }
+    /// ```
     pub fn with_points_and_colinear_constraints(
         mut self,
         points: Vec<SpatialSketchPoint>,
@@ -351,6 +426,11 @@ impl SpatialSketch {
     }
 
     /// Replace points, arcs, and equal constraints while preserving all other sketch geometry.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: oblikovati_sketch::Sketch3D) { let _ = s.with_points_arcs_and_equal_constraints(vec![], vec![], vec![]); }
+    /// ```
     pub fn with_points_arcs_and_equal_constraints(
         mut self,
         points: Vec<SpatialSketchPoint>,
@@ -364,6 +444,11 @@ impl SpatialSketch {
     }
 
     /// Replace points and parallel constraints while preserving all other sketch geometry.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: oblikovati_sketch::Sketch3D) { let _ = s.with_points_and_parallel_constraints(vec![], vec![]); }
+    /// ```
     pub fn with_points_and_parallel_constraints(
         mut self,
         points: Vec<SpatialSketchPoint>,

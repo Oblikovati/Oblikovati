@@ -8,7 +8,12 @@ mod documents;
 mod params_assets;
 mod part_body;
 mod sketch;
+mod sketch_dimensions;
+mod sketch_drag;
+mod sketch_placement;
 mod sketch_queries;
+mod sketch_shapes;
+mod sketch_transform;
 mod transactions;
 mod updater;
 
@@ -24,7 +29,16 @@ use oblikovati_storage::DocumentFiles;
 use serde::{Serialize, de::DeserializeOwned};
 use std::{cell::RefCell, collections::BTreeSet};
 
+pub use sketch_drag::CertifiedMovePreview;
+
 /// Decode canonical JSON object or null wire arguments.
+///
+/// # Example
+/// ```no_run
+/// let args: oblikovati_api::wire::CreateDocumentArgs =
+///     oblikovati_workspace::decode_wire_arguments("documents.create", b"{}").unwrap();
+/// let _ = args;
+/// ```
 pub fn decode_wire_arguments<T: DeserializeOwned + Default>(
     method: &str,
     request: &[u8],
@@ -51,6 +65,12 @@ fn parse_object_or_null<T: DeserializeOwned + Default>(
 }
 
 /// Encode a canonical JSON wire response payload.
+///
+/// # Example
+/// ```no_run
+/// let bytes = oblikovati_workspace::encode_wire_reply(&serde_json::json!({"ok": true})).unwrap();
+/// assert!(!bytes.is_empty());
+/// ```
 pub fn encode_wire_reply<T: Serialize>(response: &T) -> Result<Vec<u8>, Error> {
     serde_json::to_vec(response)
         .map_err(|error| Error(format!("wire response: expected canonical JSON: {error}")))
@@ -66,6 +86,13 @@ pub struct WorkspaceHost<'a, F: DocumentFiles> {
 
 impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
     /// Construct a complete [`WorkspaceHost`] over `workspace`, `guids`, and `version`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn attach(ws: &mut oblikovati_workspace::Workspace<oblikovati_workspace::MemoryDocumentFiles>, guids: &mut dyn oblikovati_foundation::GuidSource) {
+    ///     let _host = oblikovati_workspace::WorkspaceHost::new(ws, guids, "0.170.0");
+    /// }
+    /// ```
     pub fn new(
         workspace: &'a mut Workspace<F>,
         guids: &'a mut dyn GuidSource,
@@ -79,6 +106,12 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
     }
 
     /// Return the complete deterministic sorted wire-method inventory supported by [`WorkspaceHost`].
+    ///
+    /// # Example
+    /// ```no_run
+    /// let methods = oblikovati_workspace::WorkspaceHost::<oblikovati_workspace::MemoryDocumentFiles>::supported_methods();
+    /// assert!(!methods.is_empty());
+    /// ```
     pub fn supported_methods() -> Vec<String> {
         let mut methods = BTreeSet::new();
         insert_all(&mut methods, documents::METHODS);

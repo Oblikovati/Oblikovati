@@ -52,6 +52,7 @@ impl<
         .with_keymap(&mut self.keymap)
         .with_color_schemes(&mut self.color_schemes)
         .with_transient_brep(&mut self.transient_brep)
+        .with_unified_ux(&mut self.unified_ux)
         .with_startup_projection(self.sketch_options.auto_project_origin);
         let host = match self.part_store.as_mut() {
             Some(store) => host.with_part_preferences(store.as_mut()),
@@ -77,5 +78,84 @@ impl<
             Some(library) => host.with_themes(library),
             None => host,
         }
+    }
+
+    /// Enable view capture with an injected output configuration.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn configure<O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, F: oblikovati_persistence::file_access::DocumentFiles, G: oblikovati_model::identity::GuidSource, R: oblikovati_automation::DocumentObserverFactory<Observer = O> + oblikovati_head::HeadInvalidation, S: oblikovati_automation::dispatch::DispatchWakeup>(owner: oblikovati_head::DesktopOwner<O, W, F, G, R, S>, cap: oblikovati_head::DesktopWindowCaptures) {
+    ///     let _ = owner.with_window_captures(cap);
+    /// }
+    /// ```
+    pub fn with_window_captures(mut self, captures: crate::DesktopWindowCaptures) -> Self {
+        self.window_captures = Some(captures);
+        self
+    }
+
+    /// Configure certified extrusion and scene replay.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn configure<O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, F: oblikovati_persistence::file_access::DocumentFiles, G: oblikovati_model::identity::GuidSource, R: oblikovati_automation::DocumentObserverFactory<Observer = O> + oblikovati_head::HeadInvalidation, S: oblikovati_automation::dispatch::DispatchWakeup>(owner: oblikovati_head::DesktopOwner<O, W, F, G, R, S>, res: oblikovati_martensite::PrismResolution) {
+    ///     let _ = owner.with_extrusion_resolution(res);
+    /// }
+    /// ```
+    pub fn with_extrusion_resolution(
+        self,
+        resolution: oblikovati_martensite::PrismResolution,
+    ) -> Result<Self, String> {
+        self.with_extrusion_policy(oblikovati_martensite::PrismResolutionPolicy::Fixed(
+            resolution,
+        ))
+    }
+
+    /// Clone only the queued worker transport.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn borrow<O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, F: oblikovati_persistence::file_access::DocumentFiles, G: oblikovati_model::identity::GuidSource, R: oblikovati_automation::DocumentObserverFactory<Observer = O> + oblikovati_head::HeadInvalidation, S: oblikovati_automation::dispatch::DispatchWakeup>(owner: &oblikovati_head::DesktopOwner<O, W, F, G, R, S>) {
+    ///     let _ = owner.caller();
+    /// }
+    /// ```
+    pub fn caller(&self) -> QueuedCaller<S> {
+        self.caller.clone()
+    }
+
+    /// Inspect immutable document ownership.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn borrow<O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, F: oblikovati_persistence::file_access::DocumentFiles, G: oblikovati_model::identity::GuidSource, R: oblikovati_automation::DocumentObserverFactory<Observer = O> + oblikovati_head::HeadInvalidation, S: oblikovati_automation::dispatch::DispatchWakeup>(owner: &oblikovati_head::DesktopOwner<O, W, F, G, R, S>) {
+    ///     let _ = owner.documents();
+    /// }
+    /// ```
+    pub fn documents(&self) -> &FileWorkspace<O, W, F> {
+        &self.files
+    }
+
+    /// Inspect documents that refused the latest native close.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn inspect<O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, F: oblikovati_persistence::file_access::DocumentFiles, G: oblikovati_model::identity::GuidSource, R: oblikovati_automation::DocumentObserverFactory<Observer = O> + oblikovati_head::HeadInvalidation, S: oblikovati_automation::dispatch::DispatchWakeup>(owner: &oblikovati_head::DesktopOwner<O, W, F, G, R, S>) {
+    ///     let _ = owner.refused_close();
+    /// }
+    /// ```
+    pub fn refused_close(&self) -> &[u64] {
+        &self.refused_close
+    }
+
+    /// Return document ownership after queue retirement, including a failed window run.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn take<O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, F: oblikovati_persistence::file_access::DocumentFiles, G: oblikovati_model::identity::GuidSource, R: oblikovati_automation::DocumentObserverFactory<Observer = O> + oblikovati_head::HeadInvalidation, S: oblikovati_automation::dispatch::DispatchWakeup>(owner: oblikovati_head::DesktopOwner<O, W, F, G, R, S>) {
+    ///     let _ = owner.into_documents();
+    /// }
+    /// ```
+    pub fn into_documents(mut self) -> FileWorkspace<O, W, F> {
+        self.dispatch.close();
+        self.files
     }
 }

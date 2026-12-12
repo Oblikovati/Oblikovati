@@ -6,6 +6,9 @@ use oblikovati_model::{
 };
 use oblikovati_persistence::package::DocumentPackage;
 fn sketches() -> DocumentSketches {
+    sketches_on(SketchPlane::xz())
+}
+fn sketches_on(plane: SketchPlane) -> DocumentSketches {
     let mut geometry = Sketch2D::default();
     geometry.add_point(SketchEntityId(2), [0.0, 0.0]).unwrap();
     geometry.add_point(SketchEntityId(4), [4.0, 0.0]).unwrap();
@@ -14,12 +17,7 @@ fn sketches() -> DocumentSketches {
         .unwrap();
     let mut sketches = DocumentSketches::default();
     sketches
-        .add(
-            DocumentSketchId(3),
-            "Mount: 日本語",
-            SketchPlane::xz(),
-            geometry,
-        )
+        .add(DocumentSketchId(3), "Mount: 日本語", plane, geometry)
         .unwrap();
     sketches
 }
@@ -331,7 +329,15 @@ fn fixed_native_schema_fixture_loads_and_invalid_recipe_versions_and_ids_are_ref
     let fixture = include_str!("../fixtures/rust-placed-sketches-v1.yaml");
     let package = DocumentPackage::decode(fixture.as_bytes()).unwrap();
     let restored = package.restore_sketches().unwrap();
-    assert_eq!(restored.sketches, sketches());
+    // Pre-#4346 v1 fixture stores explicit y_axis = +Z; preserve exact deserialized orientation.
+    let v1_plane = SketchPlane::new(
+        [0.0, 0.0, 0.0],
+        [1.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0],
+        oblikovati_model::sketch::SketchPlaneOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(restored.sketches, sketches_on(v1_plane));
     assert_eq!(restored.sketch_ids.high_water(), 9);
     assert_eq!(restored.entity_ids.high_water(), 15);
     for broken in [

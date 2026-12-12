@@ -55,13 +55,28 @@ impl NamedSolid {
     }
 
     /// Run exact B-rep manifold orientation diagnostics (`Find Errors`) on this body.
-    /// Example: `let diag = body.diagnose_repair_errors()?;`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// use oblikovati_part::kernel::NamedSolid;
+    /// fn check(body: &NamedSolid) {
+    ///     let _ = body.diagnose_repair_errors();
+    /// }
+    /// ```
     pub fn diagnose_repair_errors(&self) -> Result<RepairBodyDiagnostic, String> {
         diagnose_shape_orientation(self.repair_native_shape())
     }
 
     /// Resolve the canonical 0-based face index corresponding to a named face reference key.
-    /// Example: `let idx = body.repair_face_index_of_key(&history, doc, &face_key)?`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// use oblikovati_foundation::DocumentGuid;
+    /// use oblikovati_part::kernel::{DocumentEditHistory, NamedSolid};
+    /// fn resolve(body: &NamedSolid, history: &DocumentEditHistory, doc: DocumentGuid, key: &[u8]) {
+    ///     let _ = body.repair_face_index_of_key(history, doc, key);
+    /// }
+    /// ```
     pub fn repair_face_index_of_key(
         &self,
         history: &DocumentEditHistory,
@@ -75,7 +90,15 @@ impl NamedSolid {
     }
 
     /// Compute the 3D anchor and outward unit normal of a named face for Reverse Normal preview.
-    /// Example: `let arrow = body.repair_face_normal_arrow(&history, doc, &face_key)?`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// use oblikovati_foundation::DocumentGuid;
+    /// use oblikovati_part::kernel::{DocumentEditHistory, NamedSolid};
+    /// fn arrow(body: &NamedSolid, history: &DocumentEditHistory, doc: DocumentGuid, key: &[u8]) {
+    ///     let _ = body.repair_face_normal_arrow(history, doc, key);
+    /// }
+    /// ```
     pub fn repair_face_normal_arrow(
         &self,
         history: &DocumentEditHistory,
@@ -87,6 +110,14 @@ impl NamedSolid {
     }
 
     /// Compute the 3D anchor and outward unit normal of a face by canonical 0-based index.
+    ///
+    /// # Example
+    /// ```ignore
+    /// use oblikovati_part::kernel::NamedSolid;
+    /// fn arrow(body: &NamedSolid) {
+    ///     let _ = body.repair_face_normal_arrow_by_index(0);
+    /// }
+    /// ```
     pub fn repair_face_normal_arrow_by_index(
         &self,
         face_index: usize,
@@ -102,7 +133,15 @@ impl NamedSolid {
     }
 
     /// Build a real planar B-rep Boundary Patch preview mesh from selected named edge keys.
-    /// Example: `let tris = body.repair_boundary_patch_triangles(&history, doc, &edges, opts)?`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// use oblikovati_foundation::DocumentGuid;
+    /// use oblikovati_part::kernel::{DocumentEditHistory, NamedSolid, PrismMeshOptions};
+    /// fn patch(body: &NamedSolid, h: &DocumentEditHistory, doc: DocumentGuid, edges: &[Vec<u8>], opts: PrismMeshOptions) {
+    ///     let _ = body.repair_boundary_patch_triangles(h, doc, edges, opts);
+    /// }
+    /// ```
     pub fn repair_boundary_patch_triangles(
         &self,
         history: &DocumentEditHistory,
@@ -201,8 +240,16 @@ fn stitch_shell_to_solid(shape: &Shape, tolerance_cm: f64) -> Result<Shape, Stri
     if faces.is_empty() {
         return Err("repair stitch: expected a body with faces to stitch".into());
     }
-    let mut sewing = BRepBuilderAPISewing::new(tolerance_cm.max(1.0e-4), true, true, true, false);
-    for face in &faces {
+    let sew_tolerance = tolerance_cm.max(crate::tolerances::PLANARITY_SEW_TOL);
+    let shell_shape = sew_faces_to_shell(&faces, sew_tolerance)?;
+    let solid_shape = build_solid_from_sewn_shell(&shell_shape)?;
+    harmonize_stitched_tolerances(&solid_shape, sew_tolerance)?;
+    orient_positive_solid(solid_shape, "repair stitch")
+}
+
+fn sew_faces_to_shell(faces: &[Shape], sew_tolerance: f64) -> Result<Shape, String> {
+    let mut sewing = BRepBuilderAPISewing::new(sew_tolerance, true, true, true, false);
+    for face in faces {
         sewing
             .add(face)
             .map_err(|cause| format!("repair stitch add face: {cause}"))?;
@@ -215,25 +262,42 @@ fn stitch_shell_to_solid(shape: &Shape, tolerance_cm: f64) -> Result<Shape, Stri
         return Err("repair stitch: sewing produced a null shape".into());
     }
     let shells = collect_shapes(&sewn, ShapeEnum::Shell)?;
-    let Some(shell_shape) = shells.into_iter().next() else {
-        return Err("repair stitch: expected a closed shell from sewing".into());
-    };
-    let shell = topods::shell(&shell_shape).map_err(|cause| cause.to_string())?;
-    let solid_shape: Shape =
-        match BRepBuilderAPIMakeSolid::from_shell(&shell).and_then(|maker| maker.solid()) {
-            Ok(solid) => solid.into(),
-            Err(_) => {
-                let mut solid = Solid::default();
-                let builder = Builder;
-                builder.make_solid(&mut solid);
-                let mut s = solid.into_shape();
-                builder
-                    .add(&mut s, &shell_shape)
-                    .map_err(|cause| format!("repair stitch solid build: {cause}"))?;
-                s
-            }
-        };
-    orient_positive_solid(solid_shape, "repair stitch")
+    shells
+        .into_iter()
+        .next()
+        .ok_or_else(|| "repair stitch: expected a closed shell from sewing".into())
+}
+
+fn build_solid_from_sewn_shell(shell_shape: &Shape) -> Result<Shape, String> {
+    let shell = topods::shell(shell_shape).map_err(|cause| cause.to_string())?;
+    if let Ok(solid) = BRepBuilderAPIMakeSolid::from_shell(&shell).and_then(|maker| maker.solid()) {
+        return Ok(solid.into());
+    }
+    let mut solid = Solid::default();
+    let builder = Builder;
+    builder.make_solid(&mut solid);
+    let mut solid_shape = solid.into_shape();
+    builder
+        .add(&mut solid_shape, shell_shape)
+        .map_err(|cause| format!("repair stitch solid build: {cause}"))?;
+    Ok(solid_shape)
+}
+
+fn harmonize_stitched_tolerances(shape: &Shape, tolerance_cap_cm: f64) -> Result<(), String> {
+    // STEP transfer and BRepBuilderAPISewing estimate edge tolerances with 23-point sampling,
+    // which can slightly under-report exact curve-on-surface deviation on BSpline faces (#3918).
+    // Measure exact edge deviations without moving geometry, then harmonize vertex >= edge >= face.
+    martensite_tktopalgo::brep_lib::update_edge_tolerance(
+        shape,
+        crate::tolerances::CONFUSION_TOL,
+        tolerance_cap_cm,
+    )
+    .map_err(|cause| format!("repair stitch edge tolerance update: {cause}"))?;
+    martensite_tktopalgo::brep_lib::update_tolerances(shape, false)
+        .map_err(|cause| format!("repair stitch tolerance harmonize: {cause}"))?;
+    crate::kernel::checked_shape::measured_tolerances(shape, tolerance_cap_cm, "repair stitch")
+        .map_err(|cause| cause.to_string())?;
+    Ok(())
 }
 
 fn orient_positive_solid(shape: Shape, label: &str) -> Result<Shape, String> {

@@ -259,6 +259,53 @@ fn request_skip_if_previewed_tracks_each_platform_independently_and_reuses_night
     assert!(win_text.contains(&format!("version={existing_ver}")));
 }
 
+#[test]
+fn merge_feeds_deduplicates_duplicate_platform_artifacts_keeping_newest_version() {
+    let fixture = ReleaseFixture::new("x86_64-unknown-linux-gnu");
+    let root = fixture.tree.root();
+    fixture.tree.put("signing.key", SEED_HEX);
+    let older = "0.015400.1.0-nightly.26121012";
+    let newer = "0.015400.1.0-nightly.26121018";
+    stage_platform_site_feed(
+        &fixture.tree,
+        "linux",
+        older,
+        1_796_700_000,
+        "linux",
+        "x86_64",
+        "deb",
+    );
+    // Simulate a duplicate entry carrying the same (linux, x86_64, deb) tuple in another feed.
+    stage_platform_site_feed(
+        &fixture.tree,
+        "macos",
+        newer,
+        1_796_721_600,
+        "linux",
+        "x86_64",
+        "deb",
+    );
+    run(
+        root,
+        &fixture,
+        &[
+            "merge-feeds",
+            "nightly",
+            "--site-dir",
+            "dist-site",
+            "--signing-key-file",
+            "signing.key",
+        ],
+    )
+    .unwrap();
+    let merged: UpdateManifest = serde_json::from_str(
+        &read_text(&root.join("dist-site/releases/nightly/update-manifest.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(merged.artifacts.len(), 1);
+    assert_eq!(merged.artifacts[0].product_version.as_deref(), Some(newer));
+}
+
 fn stage_platform_site_feed(
     tree: &FixtureTree,
     sub: &str,

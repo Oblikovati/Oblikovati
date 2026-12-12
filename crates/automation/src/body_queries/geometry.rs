@@ -5,6 +5,7 @@
 use super::brep_wire::{
     brep_body_to_wire, brep_curve_to_wire, brep_loop_to_wire, brep_surface_to_wire,
 };
+use crate::reference_bytes::hex_encode;
 use crate::{PartTopologyAccess, PartUpdateAccess, decode, encode};
 pub use oblikovati_api::wire::{
     METHOD_BODY_EDGE_EVALUATE, METHOD_BODY_EDGE_GEOMETRY, METHOD_BODY_FACE_GEOMETRY,
@@ -101,6 +102,76 @@ struct BodyEdgeEvaluateRequest {
     points: Option<PointInputs>,
 }
 
+type ActivePartEval<'a> = &'a oblikovati_model::feature::part::PartFeatureEvaluation<
+    NamedSolid,
+    oblikovati_martensite::EvaluationFailure,
+>;
+
+fn pick_part_owner<'a, O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    document: u64,
+    part_update: &'a mut Option<&mut dyn PartUpdateAccess<O, W, F>>,
+    part_topology: &'a mut Option<&mut dyn PartTopologyAccess<O, W, F>>,
+) -> Result<&'a mut dyn PartUpdateAccess<O, W, F>, Error> {
+    if let Some(owner) = part_update.as_deref_mut() {
+        return Ok(owner);
+    }
+    if let Some(owner) = part_topology.as_deref_mut() {
+        return Ok(owner);
+    }
+    Err(Error(format!(
+        "body query document {document}: expected an injected part replay or topology owner"
+    )))
+}
+
+/// Resolve the active part document and run `f` against its ensured evaluation.
+pub(crate) fn with_active_part_evaluation<O, W, F, T, Fn>(
+    files: &mut FileWorkspace<O, W, F>,
+    part_update: &mut Option<&mut dyn PartUpdateAccess<O, W, F>>,
+    part_topology: &mut Option<&mut dyn PartTopologyAccess<O, W, F>>,
+    f: Fn,
+) -> Result<T, Error>
+where
+    O: TransactionObserver,
+    W: WorkspaceObserver,
+    F: DocumentFiles,
+    Fn: FnOnce(usize, ActivePartEval<'_>, &DocumentEditHistory, DocumentGuid) -> Result<T, Error>,
+{
+    let document = crate::part_owner::active_part(files)?;
+    let owner = pick_part_owner(document, part_update, part_topology)?;
+    owner.ensure_part(files, document).map_err(Error)?;
+    let workspace = files.workspace();
+    let session = workspace
+        .session(document)
+        .map_err(|cause| Error(cause.to_string()))?;
+    let session_addr = std::ptr::from_ref(session) as usize;
+    let guid = workspace
+        .identity(document)
+        .map_err(|cause| Error(cause.to_string()))?
+        .internal_name;
+    let evaluation = owner.current_part(files, document).map_err(Error)?;
+    f(session_addr, evaluation, session.history(), guid)
+}
+
+fn find_body_by_key<'a>(
+    evaluation: ActivePartEval<'a>,
+    history: &DocumentEditHistory,
+    guid: DocumentGuid,
+    target_key: &str,
+) -> Result<(usize, &'a NamedSolid), Error> {
+    evaluation
+        .ordered_bodies()
+        .enumerate()
+        .find(|(_, body)| {
+            body.body_reference_key(history, guid)
+                .is_ok_and(|raw| hex_encode(raw).eq_ignore_ascii_case(target_key))
+        })
+        .ok_or_else(|| {
+            Error(format!(
+                "body key {target_key:?}: not found in active part document"
+            ))
+        })
+}
+
 /// Resolve an active part body by `body_key` (preferred when non-empty) or `body_index`.
 pub(crate) fn with_active_body_ref<O, W, F, T, Fn>(
     files: &mut FileWorkspace<O, W, F>,
@@ -116,169 +187,161 @@ where
     F: DocumentFiles,
     Fn: FnOnce(usize, usize, &NamedSolid, &DocumentEditHistory, DocumentGuid) -> Result<T, String>,
 {
-    let trimmed_key = body_key.map(str::trim).filter(|k| !k.is_empty());
-    let Some(target_key) = trimmed_key else {
+    let Some(target_key) = body_key.map(str::trim).filter(|k| !k.is_empty()) else {
         return super::with_active_body(files, part_update, part_topology, body_index, f);
     };
-    let document = crate::part_owner::active_part(files)?;
-    let owner: &mut dyn PartUpdateAccess<O, W, F> = match part_update.as_deref_mut() {
-        Some(owner) => owner,
-        None => part_topology.as_deref_mut().ok_or_else(|| {
-            Error(format!(
-                "body query document {document}: expected an injected part replay or topology owner"
-            ))
-        })?,
-    };
-    owner.ensure_part(files, document).map_err(Error)?;
-    let workspace = files.workspace();
-    let session = workspace
-        .session(document)
-        .map_err(|cause| Error(cause.to_string()))?;
-    let session_addr = std::ptr::from_ref(session) as usize;
-    let guid = workspace
-        .identity(document)
-        .map_err(|cause| Error(cause.to_string()))?
-        .internal_name;
-    let history = session.history();
-    let evaluation = owner.current_part(files, document).map_err(Error)?;
-    for (index, body) in evaluation.ordered_bodies().enumerate() {
-        if let Ok(raw_key) = body.body_reference_key(history, guid)
-            && hex_encode(raw_key).eq_ignore_ascii_case(target_key)
-        {
-            return f(session_addr, index, body, history, guid).map_err(Error);
+    with_active_part_evaluation(
+        files,
+        part_update,
+        part_topology,
+        |addr, eval, history, guid| {
+            let (index, body) = find_body_by_key(eval, history, guid, target_key)?;
+            f(addr, index, body, history, guid).map_err(Error)
+        },
+    )
+}
+
+/// Shared dispatch context for body geometry wire handlers.
+pub(super) struct BodyQueryHost<
+    'a,
+    'b,
+    'c,
+    O: TransactionObserver,
+    W: WorkspaceObserver,
+    F: DocumentFiles,
+> {
+    pub(super) files: &'a mut FileWorkspace<O, W, F>,
+    pub(super) part_update: &'a mut Option<&'b mut dyn PartUpdateAccess<O, W, F>>,
+    pub(super) part_topology: &'a mut Option<&'c mut dyn PartTopologyAccess<O, W, F>>,
+}
+
+impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>
+    BodyQueryHost<'_, '_, '_, O, W, F>
+{
+    pub(super) fn dispatch(&mut self, method: &str, encoded: &[u8]) -> Result<Vec<u8>, Error> {
+        match method {
+            METHOD_BODY_RANGE_BOX => self.range_box(encoded),
+            METHOD_BODY_EDGE_EVALUATE => self.edge_evaluate(encoded),
+            METHOD_BODY_EDGE_GEOMETRY => self.edge_geometry(encoded),
+            METHOD_BODY_FACE_GEOMETRY => self.face_geometry(encoded),
+            _ => Err(Error(format!("unsupported body geometry query {method:?}"))),
         }
     }
-    Err(Error(format!(
-        "body key {target_key:?}: not found in active part document {document}"
-    )))
+    fn with_body<T>(
+        &mut self,
+        body_index: i64,
+        body_key: Option<&str>,
+        f: impl FnOnce(
+            usize,
+            usize,
+            &NamedSolid,
+            &DocumentEditHistory,
+            DocumentGuid,
+        ) -> Result<T, String>,
+    ) -> Result<T, Error> {
+        with_active_body_ref(
+            self.files,
+            self.part_update,
+            self.part_topology,
+            body_index,
+            body_key,
+            f,
+        )
+    }
+
+    pub(super) fn range_box(&mut self, encoded: &[u8]) -> Result<Vec<u8>, Error> {
+        let args: BodyRangeBoxArgs = decode(METHOD_BODY_RANGE_BOX, encoded)?;
+        let body_key = (!args.body_key.trim().is_empty()).then_some(args.body_key.as_str());
+        let reply = self.with_body(args.body_index, body_key, |addr, idx, body, hist, guid| {
+            cached_range_box(addr, idx, body, hist, guid, args.precise, args.oriented)
+        })?;
+        encode(&reply)
+    }
+
+    pub(super) fn edge_geometry(&mut self, encoded: &[u8]) -> Result<Vec<u8>, Error> {
+        let args: BodyEdgeGeometryRequest = decode(METHOD_BODY_EDGE_GEOMETRY, encoded)?;
+        let reply = self.with_body(
+            args.body_index,
+            args.body_key.as_deref(),
+            |_, _, body, hist, guid| {
+                let edge_key =
+                    resolve_entity_key(&args.edge_key, args.edge_index, "edge", |idx| {
+                        body.edge_wire_key_at(hist, guid, idx)
+                    })?;
+                body.body_edge_geometry(hist, guid, &edge_key, args.as_nurbs)
+            },
+        )?;
+        encode(&BodyEdgeGeometryResult {
+            curve: brep_curve_to_wire(&reply.curve),
+            param_range: reply.param_range,
+            reversed: reply.reversed,
+            form: reply.form.unwrap_or_default(),
+        })
+    }
+
+    pub(super) fn face_geometry(&mut self, encoded: &[u8]) -> Result<Vec<u8>, Error> {
+        let args: BodyFaceGeometryRequest = decode(METHOD_BODY_FACE_GEOMETRY, encoded)?;
+        let reply = self.with_body(
+            args.body_index,
+            args.body_key.as_deref(),
+            |_, _, body, hist, guid| {
+                let face_key =
+                    resolve_entity_key(&args.face_key, args.face_index, "face", |idx| {
+                        body.face_wire_key_at(hist, guid, idx)
+                    })?;
+                body.body_face_geometry(hist, guid, &face_key, args.as_nurbs)
+            },
+        )?;
+        let loops = reply.loops.and_then(|list| {
+            (!list.is_empty()).then(|| list.iter().map(brep_loop_to_wire).collect())
+        });
+        encode(&BodyFaceGeometryResult {
+            surface: brep_surface_to_wire(&reply.surface),
+            trimmed: reply.trimmed,
+            loops,
+        })
+    }
+
+    pub(super) fn edge_evaluate(&mut self, encoded: &[u8]) -> Result<Vec<u8>, Error> {
+        let args: BodyEdgeEvaluateRequest = decode(METHOD_BODY_EDGE_EVALUATE, encoded)?;
+        let mode = args
+            .mode
+            .as_deref()
+            .map(str::trim)
+            .filter(|m| !m.is_empty())
+            .unwrap_or(EDGE_EVAL_POINT);
+        let inputs = resolve_edge_inputs(args.inputs, args.params, args.points);
+        let reply = self.with_body(
+            args.body_index,
+            args.body_key.as_deref(),
+            |_, _, body, hist, guid| {
+                let edge_key =
+                    resolve_entity_key(&args.edge_key, args.edge_index, "edge", |idx| {
+                        body.edge_wire_key_at(hist, guid, idx)
+                    })?;
+                body.body_edge_evaluate(hist, guid, &edge_key, mode, &inputs)
+            },
+        )?;
+        encode(&edge_evaluate_wire(reply))
+    }
+
+    pub(super) fn brep_to_definition(&mut self, encoded: &[u8]) -> Result<Vec<u8>, Error> {
+        let args: BrepToDefinitionRequest = decode(METHOD_BREP_TO_DEFINITION, encoded)?;
+        let model = self.with_body(
+            args.body_index,
+            args.body_key.as_deref(),
+            |_, _, body, history, guid| body.body_to_definition(history, guid, args.as_nurbs),
+        )?;
+        encode(&BrepToDefinitionResult {
+            definition: brep_body_to_wire(&model),
+        })
+    }
 }
 
-pub(super) fn handle_range_box<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
-    files: &mut FileWorkspace<O, W, F>,
-    part_update: &mut Option<&mut dyn PartUpdateAccess<O, W, F>>,
-    part_topology: &mut Option<&mut dyn PartTopologyAccess<O, W, F>>,
-    encoded: &[u8],
-) -> Result<Vec<u8>, Error> {
-    let args: BodyRangeBoxArgs = decode(METHOD_BODY_RANGE_BOX, encoded)?;
-    let body_key = (!args.body_key.trim().is_empty()).then_some(args.body_key.as_str());
-    let reply = with_active_body_ref(
-        files,
-        part_update,
-        part_topology,
-        args.body_index,
-        body_key,
-        |session_addr, index, body, history, guid| {
-            let key = super::cache_key(session_addr, guid, history, index);
-            if let Some(hit) = super::lock_cache().get_range_box(key, args.precise, args.oriented) {
-                return Ok(hit);
-            }
-            let computed = body.body_range_box(history, guid, args.precise, args.oriented)?;
-            super::lock_cache().insert_range_box(
-                key,
-                args.precise,
-                args.oriented,
-                computed.clone(),
-            );
-            Ok(computed)
-        },
-    )?;
-    encode(&reply)
-}
-
-pub(super) fn handle_edge_geometry<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
->(
-    files: &mut FileWorkspace<O, W, F>,
-    part_update: &mut Option<&mut dyn PartUpdateAccess<O, W, F>>,
-    part_topology: &mut Option<&mut dyn PartTopologyAccess<O, W, F>>,
-    encoded: &[u8],
-) -> Result<Vec<u8>, Error> {
-    let args: BodyEdgeGeometryRequest = decode(METHOD_BODY_EDGE_GEOMETRY, encoded)?;
-    let reply = with_active_body_ref(
-        files,
-        part_update,
-        part_topology,
-        args.body_index,
-        args.body_key.as_deref(),
-        |_, _, body, history, guid| {
-            let edge_key = resolve_edge_key(body, history, guid, &args.edge_key, args.edge_index)?;
-            body.body_edge_geometry(history, guid, &edge_key, args.as_nurbs)
-        },
-    )?;
-    encode(&BodyEdgeGeometryResult {
-        curve: brep_curve_to_wire(&reply.curve),
-        param_range: reply.param_range,
-        reversed: reply.reversed,
-        form: reply.form.unwrap_or_default(),
-    })
-}
-
-pub(super) fn handle_face_geometry<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
->(
-    files: &mut FileWorkspace<O, W, F>,
-    part_update: &mut Option<&mut dyn PartUpdateAccess<O, W, F>>,
-    part_topology: &mut Option<&mut dyn PartTopologyAccess<O, W, F>>,
-    encoded: &[u8],
-) -> Result<Vec<u8>, Error> {
-    let args: BodyFaceGeometryRequest = decode(METHOD_BODY_FACE_GEOMETRY, encoded)?;
-    let reply = with_active_body_ref(
-        files,
-        part_update,
-        part_topology,
-        args.body_index,
-        args.body_key.as_deref(),
-        |_, _, body, history, guid| {
-            let face_key = resolve_face_key(body, history, guid, &args.face_key, args.face_index)?;
-            body.body_face_geometry(history, guid, &face_key, args.as_nurbs)
-        },
-    )?;
-    let surface = brep_surface_to_wire(&reply.surface);
-    let loops = reply
-        .loops
-        .and_then(|list| (!list.is_empty()).then(|| list.iter().map(brep_loop_to_wire).collect()));
-    encode(&BodyFaceGeometryResult {
-        surface,
-        trimmed: reply.trimmed,
-        loops,
-    })
-}
-
-pub(super) fn handle_edge_evaluate<
-    O: TransactionObserver,
-    W: WorkspaceObserver,
-    F: DocumentFiles,
->(
-    files: &mut FileWorkspace<O, W, F>,
-    part_update: &mut Option<&mut dyn PartUpdateAccess<O, W, F>>,
-    part_topology: &mut Option<&mut dyn PartTopologyAccess<O, W, F>>,
-    encoded: &[u8],
-) -> Result<Vec<u8>, Error> {
-    let args: BodyEdgeEvaluateRequest = decode(METHOD_BODY_EDGE_EVALUATE, encoded)?;
-    let mode = args
-        .mode
-        .as_deref()
-        .map(str::trim)
-        .filter(|m| !m.is_empty())
-        .unwrap_or(EDGE_EVAL_POINT)
-        .to_string();
-    let inputs = resolve_edge_inputs(args.inputs, args.params, args.points);
-    let reply = with_active_body_ref(
-        files,
-        part_update,
-        part_topology,
-        args.body_index,
-        args.body_key.as_deref(),
-        |_, _, body, history, guid| {
-            let edge_key = resolve_edge_key(body, history, guid, &args.edge_key, args.edge_index)?;
-            body.body_edge_evaluate(history, guid, &edge_key, &mode, &inputs)
-        },
-    )?;
-    encode(&BodyEdgeEvaluateResult {
+fn edge_evaluate_wire(
+    reply: oblikovati_martensite::BodyEdgeEvaluateOutput,
+) -> BodyEdgeEvaluateResult {
+    BodyEdgeEvaluateResult {
         points: reply.points,
         tangents: reply.tangents,
         second_derivatives: reply.second_derivatives,
@@ -286,7 +349,25 @@ pub(super) fn handle_edge_evaluate<
         curvature_normals: reply.curvature_normals,
         params: reply.params,
         param_range: reply.param_range,
-    })
+    }
+}
+
+fn cached_range_box(
+    session_addr: usize,
+    index: usize,
+    body: &NamedSolid,
+    history: &DocumentEditHistory,
+    guid: DocumentGuid,
+    precise: bool,
+    oriented: bool,
+) -> Result<oblikovati_api::wire::BodyRangeBoxResult, String> {
+    let key = super::cache_key(session_addr, guid, history, index);
+    if let Some(hit) = super::lock_cache().get_range_box(key, precise, oriented) {
+        return Ok(hit);
+    }
+    let computed = body.body_range_box(history, guid, precise, oriented)?;
+    super::lock_cache().insert_range_box(key, precise, oriented, computed.clone());
+    Ok(computed)
 }
 
 pub(crate) fn handle_brep_to_definition<
@@ -299,18 +380,12 @@ pub(crate) fn handle_brep_to_definition<
     part_topology: &mut Option<&mut dyn PartTopologyAccess<O, W, F>>,
     encoded: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    let args: BrepToDefinitionRequest = decode(METHOD_BREP_TO_DEFINITION, encoded)?;
-    let model = with_active_body_ref(
+    BodyQueryHost {
         files,
         part_update,
         part_topology,
-        args.body_index,
-        args.body_key.as_deref(),
-        |_, _, body, history, guid| body.body_to_definition(history, guid, args.as_nurbs),
-    )?;
-    encode(&BrepToDefinitionResult {
-        definition: brep_body_to_wire(&model),
-    })
+    }
+    .brep_to_definition(encoded)
 }
 
 fn resolve_edge_inputs(
@@ -334,43 +409,17 @@ fn resolve_edge_inputs(
     Vec::new()
 }
 
-fn resolve_edge_key(
-    body: &NamedSolid,
-    history: &DocumentEditHistory,
-    guid: DocumentGuid,
-    edge_key: &str,
-    edge_index: Option<usize>,
+fn resolve_entity_key(
+    key: &str,
+    index: Option<usize>,
+    kind: &str,
+    lookup: impl FnOnce(usize) -> Result<String, String>,
 ) -> Result<String, String> {
-    if !edge_key.trim().is_empty() {
-        return Ok(edge_key.trim().to_string());
+    if !key.trim().is_empty() {
+        return Ok(key.trim().to_string());
     }
-    if let Some(idx) = edge_index {
-        return body.edge_wire_key_at(history, guid, idx);
+    if let Some(idx) = index {
+        return lookup(idx);
     }
-    Err("expected non-empty edgeKey or edgeIndex".into())
-}
-
-fn resolve_face_key(
-    body: &NamedSolid,
-    history: &DocumentEditHistory,
-    guid: DocumentGuid,
-    face_key: &str,
-    face_index: Option<usize>,
-) -> Result<String, String> {
-    if !face_key.trim().is_empty() {
-        return Ok(face_key.trim().to_string());
-    }
-    if let Some(idx) = face_index {
-        return body.face_wire_key_at(history, guid, idx);
-    }
-    Err("expected non-empty faceKey or faceIndex".into())
-}
-
-fn hex_encode(bytes: &[u8]) -> String {
-    use std::fmt::Write;
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        let _ = write!(&mut out, "{byte:02x}");
-    }
-    out
+    Err(format!("expected non-empty {kind}Key or {kind}Index"))
 }

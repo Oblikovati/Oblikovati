@@ -27,54 +27,41 @@ fn staged_part_edit_refreshes_an_assembly_parameter_reader() {
         .session_id;
     host.add_derived_table(target, "source", &["width".into()])
         .unwrap();
-    host.run_named_prepared(
-        source,
-        None,
-        |snapshot, _| {
-            snapshot
-                .parameters
-                .set_expression(1, "2 cm")
-                .map_err(|error| error.to_string())
-        },
-        |_, (), _| Ok(()),
-    )
-    .unwrap();
-    assert_eq!(
-        width(host.workspace.session(source).unwrap().snapshot()),
-        2.0
-    );
-    assert_eq!(
-        width(host.workspace.session(target).unwrap().snapshot()),
-        2.0
-    );
-    host.commands(target).unwrap().begin("busy reader").unwrap();
-    let source_generation = host.workspace.session(source).unwrap().generation();
-    assert!(
+    let set_width = |host: &mut FileWorkspace<QuietDocument, _, NativeDocumentFiles>,
+                     expr: &str| {
         host.run_named_prepared(
             source,
             None,
             |snapshot, _| {
                 snapshot
                     .parameters
-                    .set_expression(1, "3 cm")
+                    .set_expression(1, expr)
                     .map_err(|error| error.to_string())
             },
-            |_, (), _| Ok(())
+            |_, (), _| Ok(()),
         )
-        .is_err()
-    );
+    };
+    let assert_widths = |host: &FileWorkspace<QuietDocument, _, NativeDocumentFiles>,
+                         expected: f64| {
+        assert_eq!(
+            width(host.workspace.session(source).unwrap().snapshot()),
+            expected
+        );
+        assert_eq!(
+            width(host.workspace.session(target).unwrap().snapshot()),
+            expected
+        );
+    };
+    set_width(&mut host, "2 cm").unwrap();
+    assert_widths(&host, 2.0);
+    host.commands(target).unwrap().begin("busy reader").unwrap();
+    let source_generation = host.workspace.session(source).unwrap().generation();
+    assert!(set_width(&mut host, "3 cm").is_err());
     assert_eq!(
         host.workspace.session(source).unwrap().generation(),
         source_generation
     );
-    assert_eq!(
-        width(host.workspace.session(source).unwrap().snapshot()),
-        2.0
-    );
-    assert_eq!(
-        width(host.workspace.session(target).unwrap().snapshot()),
-        2.0
-    );
+    assert_widths(&host, 2.0);
     host.commands(target).unwrap().abort().unwrap();
     host.navigate_named_prepared(
         source,
@@ -82,26 +69,12 @@ fn staged_part_edit_refreshes_an_assembly_parameter_reader() {
         oblikovati_model::history::PreparedNavigation::Undo,
     )
     .unwrap();
-    assert_eq!(
-        width(host.workspace.session(source).unwrap().snapshot()),
-        1.0
-    );
-    assert_eq!(
-        width(host.workspace.session(target).unwrap().snapshot()),
-        1.0
-    );
+    assert_widths(&host, 1.0);
     host.navigate_named_prepared(
         source,
         None,
         oblikovati_model::history::PreparedNavigation::Redo,
     )
     .unwrap();
-    assert_eq!(
-        width(host.workspace.session(source).unwrap().snapshot()),
-        2.0
-    );
-    assert_eq!(
-        width(host.workspace.session(target).unwrap().snapshot()),
-        2.0
-    );
+    assert_widths(&host, 2.0);
 }

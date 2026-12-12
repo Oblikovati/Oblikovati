@@ -1,0 +1,209 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Assembly wire-level state (options, constraints, joints, patterns) and occurrence
+//! helper methods on [`AssemblyDocument`] (#4302).
+
+use crate::{
+    assembly::{AssemblyOccurrenceRecipe, assign_open_occurrence_ids},
+    document::{AssemblyDocument, identity_transform},
+};
+use oblikovati_api::wire::{AssemblyConstraintInfo, AssemblyOptions, JointInfo, PatternInfo};
+use oblikovati_foundation::{DocumentBase, DocumentGuid, DocumentId, DomainError};
+use oblikovati_sketch::DocumentSketches;
+
+/// Pattern record pairing wire [`PatternInfo`] with its per-element occurrence IDs.
+#[derive(Clone, Debug)]
+pub(crate) struct StoredWirePattern {
+    pub(crate) info: PatternInfo,
+    pub(crate) element_occurrences: Vec<u64>,
+}
+
+/// Document-scoped Assembly wire collections preserved across transactions & undo/redo.
+#[derive(Clone, Debug)]
+pub(crate) struct AssemblyWireState {
+    pub(crate) options: AssemblyOptions,
+    pub(crate) next_constraint_id: u64,
+    pub(crate) constraints: Vec<AssemblyConstraintInfo>,
+    pub(crate) next_joint_id: u64,
+    pub(crate) joints: Vec<JointInfo>,
+    pub(crate) next_pattern_id: u64,
+    pub(crate) patterns: Vec<StoredWirePattern>,
+}
+
+impl Default for AssemblyWireState {
+    fn default() -> Self {
+        Self {
+            options: AssemblyOptions {
+                place_and_ground_first_component_at_origin: true,
+                enable_constraint_redundancy_analysis: true,
+                ..AssemblyOptions::default()
+            },
+            next_constraint_id: 1,
+            constraints: Vec::new(),
+            next_joint_id: 1,
+            joints: Vec::new(),
+            next_pattern_id: 1,
+            patterns: Vec::new(),
+        }
+    }
+}
+
+impl AssemblyDocument {
+    /// Read the assembly options persisted on this document.
+    pub(crate) fn wire_state(&self) -> &AssemblyWireState {
+        &self.wire_state
+    }
+
+    /// Mutate wire state and bump document generation.
+    pub(crate) fn mutate_wire_state<R>(
+        &mut self,
+        f: impl FnOnce(&mut AssemblyWireState) -> R,
+    ) -> R {
+        let out = f(&mut self.wire_state);
+        self.touch_public();
+        out
+    }
+
+    /// Add a virtual component occurrence and return its assigned `session_id`.
+    pub(crate) fn add_virtual_occurrence(
+        &mut self,
+        name: String,
+        part_number: String,
+        structure: String,
+        transform: Vec<f64>,
+    ) -> Result<u64, DomainError> {
+        let trimmed = name.trim();
+        if trimmed.is_empty() {
+            return Err(DomainError::Validation {
+                subject: "virtual occurrence name".into(),
+                expected: "non-empty string".into(),
+            });
+        }
+        let id = self.allocate_occurrence_id();
+        let recipe =
+            build_virtual_recipe(id, trimmed.to_owned(), part_number, structure, transform);
+        self.push_occurrence_recipe(recipe)?;
+        Ok(id)
+    }
+
+    /// Mutate one occurrence by `session_id` and mark the assembly dirty.
+    pub(crate) fn edit_occurrence_by_id<R>(
+        &mut self,
+        session_id: u64,
+        f: impl FnOnce(&mut AssemblyOccurrenceRecipe) -> R,
+    ) -> Result<R, DomainError> {
+        let out = self.with_occurrence_mut(session_id, f)?;
+        self.touch_public();
+        Ok(out)
+    }
+
+    /// Clone an existing occurrence recipe with a new transform and unique instance name.
+    pub(crate) fn clone_occurrence_with_transform(
+        &mut self,
+        source_id: u64,
+        transform: Vec<f64>,
+        name_override: Option<String>,
+    ) -> Result<u64, DomainError> {
+        let src = self.find_occurrence(source_id)?.clone();
+        let id = self.allocate_occurrence_id();
+        let name =
+            name_override.unwrap_or_else(|| next_instance_name(self.occurrences(), &src.name));
+        let mut copy = src;
+        copy.session_id = id;
+        copy.name = name;
+        copy.transform = transform;
+        copy.relationships.clear();
+        self.push_occurrence_recipe(copy)?;
+        Ok(id)
+    }
+}
+
+/// Generate the next unique `:N` suffixed occurrence name for a copied or patterned instance.
+pub(crate) fn next_instance_name(existing: &[AssemblyOccurrenceRecipe], source: &str) -> String {
+    let base = match source.rsplit_once(':') {
+        Some((stem, suffix)) if suffix.chars().all(|c| c.is_ascii_digit()) => stem,
+        _ => source,
+    };
+    let mut n: u64 = 2;
+    loop {
+        let candidate = format!("{base}:{n}");
+        if !existing.iter().any(|r| r.name == candidate) {
+            return candidate;
+        }
+        n += 1;
+    }
+}
+
+pub(crate) fn next_sketch_after(sketches: &DocumentSketches, floor: u64) -> u64 {
+    let max_existing = sketches.sketch_ids().into_iter().max().unwrap_or(0);
+    floor.max(max_existing + 1)
+}
+
+pub(crate) fn ensure_base_guid(base: &mut DocumentBase) {
+    if base.guid().is_none() {
+        let id = base.id();
+        base.set_guid(default_guid(id));
+    }
+}
+
+pub(crate) fn ensure_occurrence_ids(
+    occurrences: &mut [AssemblyOccurrenceRecipe],
+    high_water: &mut u64,
+) -> Result<(), DomainError> {
+    if occurrences.iter().any(|row| row.session_id == 0) {
+        assign_open_occurrence_ids(occurrences).map_err(|e| doc_err("occurrenceIds", e))?;
+    }
+    let max_id = occurrences.iter().map(|r| r.session_id).max().unwrap_or(0);
+    *high_water = (*high_water).max(max_id);
+    Ok(())
+}
+
+pub(crate) fn init_base(id: DocumentId, name: impl Into<String>) -> DocumentBase {
+    let mut base = DocumentBase::new(id, name);
+    base.set_guid(default_guid(id));
+    base
+}
+
+pub(crate) fn normalize_transform(transform: Vec<f64>) -> Vec<f64> {
+    if transform.is_empty() {
+        identity_transform()
+    } else {
+        transform
+    }
+}
+
+pub(crate) fn default_guid(id: DocumentId) -> DocumentGuid {
+    let mut bytes = [0u8; 16];
+    bytes[..3].copy_from_slice(b"ASM");
+    bytes[8..].copy_from_slice(&id.raw().to_be_bytes());
+    DocumentGuid::from_bytes(bytes)
+}
+
+fn build_virtual_recipe(
+    session_id: u64,
+    name: String,
+    part_number: String,
+    structure: String,
+    transform: Vec<f64>,
+) -> AssemblyOccurrenceRecipe {
+    let cells = if transform.len() == 16 {
+        transform
+    } else {
+        identity_transform()
+    };
+    AssemblyOccurrenceRecipe {
+        session_id,
+        name,
+        transform: cells,
+        virtual_: true,
+        virtual_part_number: part_number,
+        virtual_structure: structure,
+        ..AssemblyOccurrenceRecipe::default()
+    }
+}
+
+pub(crate) fn doc_err(subject: &str, detail: impl std::fmt::Display) -> DomainError {
+    DomainError::Validation {
+        subject: format!("assembly.{subject}"),
+        expected: detail.to_string(),
+    }
+}

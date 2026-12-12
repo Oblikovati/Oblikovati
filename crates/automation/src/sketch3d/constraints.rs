@@ -273,31 +273,20 @@ pub(super) fn delete<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFi
     files: &mut FileWorkspace<O, W, F>,
     request: DeleteSketch3DConstraintArgs,
 ) -> Result<Vec<u8>, Error> {
-    let document = active_host(files)?;
-    let mut commands = files.commands(document).map_err(api_error)?;
-    commands
-        .run_projected(
-            "Delete 3D Sketch Constraint",
-            |snapshot, _ids| {
-                let sketch = spatial_at(snapshot, request.sketch_index)?;
-                let mut recipe = sketch.recipe();
-                let target = usize::try_from(request.constraint_index).map_err(|_| {
-                    Error(format!(
-                        "sketch3d.deleteConstraint: index {} out of range",
-                        request.constraint_index
-                    ))
-                })?;
-                remove_constraint_at(&mut recipe, target)?;
-                let updated = SpatialSketch::from_recipe(&recipe).map_err(Error)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(api_error)?;
-                Ok(())
-            },
-            |_snapshot, ()| encode(&OKResult { ok: true }),
-        )
-        .map_err(api_error)
+    super::run_spatial_recipe_ok(
+        files,
+        "Delete 3D Sketch Constraint",
+        request.sketch_index,
+        |_snapshot, recipe| {
+            let target = usize::try_from(request.constraint_index).map_err(|_| {
+                Error(format!(
+                    "sketch3d.deleteConstraint: index {} out of range",
+                    request.constraint_index
+                ))
+            })?;
+            remove_constraint_at(recipe, target)
+        },
+    )
 }
 
 fn remove_constraint_at(recipe: &mut SpatialSketchRecipe, mut idx: usize) -> Result<(), Error> {

@@ -16,10 +16,24 @@ pub enum InputChannelProvenance {
 }
 
 impl InputChannelProvenance {
+    /// Return `true` when this provenance represents synthetic (non-acceptance) input.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_bdd::InputChannelProvenance;
+    /// assert!(InputChannelProvenance::Synthetic.is_synthetic());
+    /// ```
     pub const fn is_synthetic(self) -> bool {
         matches!(self, Self::Synthetic)
     }
 
+    /// Return `true` when this provenance originates from a native OS input subsystem.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_bdd::InputChannelProvenance;
+    /// assert!(InputChannelProvenance::NativeOsX11XTest.is_native_os());
+    /// ```
     pub const fn is_native_os(self) -> bool {
         matches!(
             self,
@@ -45,6 +59,13 @@ pub struct OsWindowInfo {
 
 impl OsWindowInfo {
     /// Center screen coordinate `[x, y]` of the observed OS window.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_bdd::OsWindowInfo;
+    /// let win = OsWindowInfo { window_id: 1, title: "Oblikovati".into(), bounds: [0, 0, 800, 600] };
+    /// assert_eq!(win.center(), [400, 300]);
+    /// ```
     pub fn center(&self) -> [i16; 2] {
         [
             self.bounds[0].saturating_add(self.bounds[2] / 2),
@@ -61,6 +82,13 @@ pub struct InputProvenanceLedger {
 }
 
 impl InputProvenanceLedger {
+    /// Construct a ledger whose acceptance-mode strictness follows `OBK_BDD_ACCEPTANCE`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_bdd::InputProvenanceLedger;
+    /// let _ledger = InputProvenanceLedger::from_env();
+    /// ```
     pub fn from_env() -> Self {
         let acceptance = std::env::var("OBK_BDD_ACCEPTANCE")
             .ok()
@@ -68,6 +96,13 @@ impl InputProvenanceLedger {
         Self::new(acceptance)
     }
 
+    /// Construct a ledger with explicit acceptance-mode enforcement.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_bdd::InputProvenanceLedger;
+    /// assert!(InputProvenanceLedger::new(true).acceptance_mode());
+    /// ```
     pub fn new(acceptance_mode: bool) -> Self {
         Self {
             acceptance_mode,
@@ -75,18 +110,47 @@ impl InputProvenanceLedger {
         }
     }
 
+    /// Return whether strict acceptance-mode validation is active on this ledger.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_bdd::InputProvenanceLedger;
+    /// assert!(!InputProvenanceLedger::new(false).acceptance_mode());
+    /// ```
     pub fn acceptance_mode(&self) -> bool {
         self.acceptance_mode
     }
 
+    /// Return all recorded input provenance entries in chronological order.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_bdd::InputProvenanceLedger;
+    /// assert!(InputProvenanceLedger::new(true).entries().is_empty());
+    /// ```
     pub fn entries(&self) -> &[RecordedInput] {
         &self.entries
     }
 
+    /// Return `true` when at least one native OS input action has been recorded.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_bdd::InputProvenanceLedger;
+    /// assert!(!InputProvenanceLedger::new(true).has_native_os_input());
+    /// ```
     pub fn has_native_os_input(&self) -> bool {
         self.entries.iter().any(|e| e.provenance.is_native_os())
     }
 
+    /// Record one input action and reject synthetic channels in acceptance mode.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_bdd::{InputChannelProvenance, InputProvenanceLedger};
+    /// let mut ledger = InputProvenanceLedger::new(true);
+    /// assert!(ledger.record("click", InputChannelProvenance::NativeOsX11XTest).is_ok());
+    /// ```
     pub fn record(
         &mut self,
         action: impl Into<String>,
@@ -102,6 +166,13 @@ impl InputProvenanceLedger {
         Ok(())
     }
 
+    /// Verify that no synthetic input actions were recorded when acceptance mode is active.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_bdd::InputProvenanceLedger;
+    /// assert!(InputProvenanceLedger::new(true).verify_acceptance().is_ok());
+    /// ```
     pub fn verify_acceptance(&self) -> Result<(), String> {
         if !self.acceptance_mode {
             return Ok(());
@@ -121,6 +192,12 @@ pub struct NativeOsInput;
 
 impl NativeOsInput {
     /// Locate a mapped X11 window belonging to `pid` (or titled `"Oblikovati"`), reading its title & bounds.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::NativeOsInput;
+    /// let _win = NativeOsInput::find_window_by_pid(std::process::id());
+    /// ```
     #[cfg(target_os = "linux")]
     pub fn find_window_by_pid(pid: u32) -> Result<Option<OsWindowInfo>, String> {
         use x11rb::connection::Connection;
@@ -131,6 +208,12 @@ impl NativeOsInput {
     }
 
     /// Send a real OS `WM_DELETE_WINDOW` close request to `window_id`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::NativeOsInput;
+    /// let _ = NativeOsInput::send_window_close(1);
+    /// ```
     #[cfg(target_os = "linux")]
     pub fn send_window_close(window_id: u32) -> Result<(), String> {
         use x11rb::connection::Connection;
@@ -139,14 +222,21 @@ impl NativeOsInput {
         };
         let (conn, _) = x11_connect()?;
         let atoms = X11Atoms::intern(&conn)?;
-        let data = ClientMessageData::from([atoms.wm_delete, 0, 0, 0, 0]);
-        let event = ClientMessageEvent::new(32, window_id, atoms.wm_protocols, data);
+        let message_payload = ClientMessageData::from([atoms.wm_delete, 0, 0, 0, 0]);
+        let event = ClientMessageEvent::new(32, window_id, atoms.wm_protocols, message_payload);
         conn.send_event(false, window_id, EventMask::NO_EVENT, event)
             .map_err(|e| format!("X11 send WM_DELETE_WINDOW: {e}"))?;
         conn.flush().map_err(|e| format!("X11 flush: {e}"))
     }
 
     /// Send a real left mouse click at screen coordinates `[x, y]` through Linux X11 XTest.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::{InputProvenanceLedger, NativeOsInput};
+    /// let mut ledger = InputProvenanceLedger::new(true);
+    /// let _ = NativeOsInput::x11_click(&mut ledger, [100, 100]);
+    /// ```
     #[cfg(target_os = "linux")]
     pub fn x11_click(ledger: &mut InputProvenanceLedger, position: [i16; 2]) -> Result<(), String> {
         use x11rb::connection::Connection;
@@ -161,6 +251,13 @@ impl NativeOsInput {
     }
 
     /// Send a real mouse wheel scroll at screen coordinates `[x, y]` through Linux X11 XTest.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::{InputProvenanceLedger, NativeOsInput};
+    /// let mut ledger = InputProvenanceLedger::new(true);
+    /// let _ = NativeOsInput::x11_scroll(&mut ledger, [100, 100], 1);
+    /// ```
     #[cfg(target_os = "linux")]
     pub fn x11_scroll(
         ledger: &mut InputProvenanceLedger,
@@ -176,6 +273,12 @@ impl NativeOsInput {
     }
 
     /// Probe whether the desktop AT-SPI / AccessKit accessibility bus is reachable on Linux.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_bdd::NativeOsInput;
+    /// let _available = NativeOsInput::probe_accessibility_bus();
+    /// ```
     pub fn probe_accessibility_bus() -> bool {
         if cfg!(not(target_os = "linux")) {
             return false;
@@ -188,12 +291,12 @@ impl NativeOsInput {
 }
 
 #[cfg(target_os = "linux")]
-fn x11_connect() -> Result<(x11rb::rust_connection::RustConnection, usize), String> {
+pub(crate) fn x11_connect() -> Result<(x11rb::rust_connection::RustConnection, usize), String> {
     x11rb::connect(None).map_err(|e| format!("X11 connect: {e}"))
 }
 
 #[cfg(target_os = "linux")]
-fn xtest_move(
+pub(crate) fn xtest_move(
     conn: &x11rb::rust_connection::RustConnection,
     root: u32,
     pos: [i16; 2],
@@ -207,7 +310,7 @@ fn xtest_move(
 }
 
 #[cfg(target_os = "linux")]
-fn xtest_click_button(
+pub(crate) fn xtest_click_button(
     conn: &x11rb::rust_connection::RustConnection,
     root: u32,
     button: u8,
@@ -277,23 +380,29 @@ fn find_matching_window(
     pid: u32,
     atoms: &X11Atoms,
 ) -> Result<Option<OsWindowInfo>, String> {
-    use x11rb::protocol::xproto::ConnectionExt as _;
     if let Some(info) = inspect_candidate_window(conn, win, pid, atoms)? {
         return Ok(Some(info));
     }
-    let tree = conn
-        .query_tree(win)
-        .map_err(|e| format!("X11 query_tree: {e}"))?;
-    for child in tree
-        .reply()
-        .map_err(|e| format!("X11 query_tree reply: {e}"))?
-        .children
-    {
+    for child in query_child_windows(conn, win)? {
         if let Some(found) = find_matching_window(conn, child, pid, atoms)? {
             return Ok(Some(found));
         }
     }
     Ok(None)
+}
+
+#[cfg(target_os = "linux")]
+fn query_child_windows(
+    conn: &x11rb::rust_connection::RustConnection,
+    win: u32,
+) -> Result<Vec<u32>, String> {
+    use x11rb::protocol::xproto::ConnectionExt as _;
+    let reply = conn
+        .query_tree(win)
+        .map_err(|e| format!("X11 query_tree: {e}"))?
+        .reply()
+        .map_err(|e| format!("X11 query_tree reply: {e}"))?;
+    Ok(reply.children)
 }
 
 #[cfg(target_os = "linux")]
@@ -304,9 +413,9 @@ fn inspect_candidate_window(
     atoms: &X11Atoms,
 ) -> Result<Option<OsWindowInfo>, String> {
     let title = read_window_title(conn, win, atoms)?;
-    let pid_ok = read_window_pid(conn, win, atoms)? == Some(pid);
-    let title_ok = title.as_deref().is_some_and(|t| t.contains("Oblikovati"));
-    if !pid_ok && !title_ok {
+    let is_target = read_window_pid(conn, win, atoms)? == Some(pid)
+        || title.as_deref().is_some_and(|t| t.contains("Oblikovati"));
+    if !is_target {
         return Ok(None);
     }
     let bounds = read_window_bounds(conn, win)?;
@@ -340,24 +449,34 @@ fn read_window_title(
     win: u32,
     atoms: &X11Atoms,
 ) -> Result<Option<String>, String> {
-    use x11rb::protocol::xproto::{AtomEnum, ConnectionExt as _};
+    use x11rb::protocol::xproto::AtomEnum;
     let props = [
         (atoms.net_wm_name, atoms.utf8_string),
         (AtomEnum::WM_NAME.into(), AtomEnum::STRING.into()),
     ];
     for (prop, ty) in props {
-        let cookie = conn
-            .get_property(false, win, prop, ty, 0, 256)
-            .map_err(|e| format!("X11 title: {e}"))?;
-        let val = cookie
-            .reply()
-            .map_err(|e| format!("X11 title reply: {e}"))?
-            .value;
-        if !val.is_empty() {
-            return Ok(Some(String::from_utf8_lossy(&val).into_owned()));
+        if let Some(text) = read_text_property(conn, win, prop, ty)? {
+            return Ok(Some(text));
         }
     }
     Ok(None)
+}
+
+#[cfg(target_os = "linux")]
+fn read_text_property(
+    conn: &x11rb::rust_connection::RustConnection,
+    win: u32,
+    prop: u32,
+    ty: u32,
+) -> Result<Option<String>, String> {
+    use x11rb::protocol::xproto::ConnectionExt as _;
+    let val = conn
+        .get_property(false, win, prop, ty, 0, 256)
+        .map_err(|e| format!("X11 title: {e}"))?
+        .reply()
+        .map_err(|e| format!("X11 title reply: {e}"))?
+        .value;
+    Ok((!val.is_empty()).then(|| String::from_utf8_lossy(&val).into_owned()))
 }
 
 #[cfg(target_os = "linux")]

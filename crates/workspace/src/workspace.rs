@@ -4,32 +4,29 @@
 
 pub use crate::types::{CameraState, WorkspaceError};
 use crate::{
-    events::DomainEventBus,
-    preferences::WorkspacePreferences,
-    project::DesignProject,
-    propagation::WorkspaceDependencies,
-    selection::{SelectionEngine, SelectionItem},
-    session::{OpenDocument, SaveWarning},
+    selection::SelectionItem,
+    session::SaveWarning,
     workspace_io::{commit_bytes, decode_document, encode_for_save},
     workspace_state::{WorkspaceState, save_as_display_name},
 };
-use oblikovati_api::types::DisplayModeEnum;
-use oblikovati_command_core::{CommandCatalog, CommandRepl, KeyboardRouter};
 use oblikovati_foundation::{DocumentId, DocumentKind, GuidSource};
 use oblikovati_storage::DocumentFiles;
-use std::{
-    collections::BTreeMap,
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
 /// Unified Workspace Bounded-Context root coordinating open documents, events, and evaluation.
 pub struct Workspace<F: DocumentFiles> {
-    files: F,
+    pub(crate) files: F,
     pub(crate) state: WorkspaceState,
 }
 
 impl<F: DocumentFiles> Workspace<F> {
     /// Construct an empty workspace over `files` with all vertical-slice commands registered.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// assert!(ws.documents().is_empty());
+    /// ```
     pub fn new(files: F) -> Self {
         Self {
             files,
@@ -37,103 +34,14 @@ impl<F: DocumentFiles> Workspace<F> {
         }
     }
 
-    pub fn files(&self) -> &F {
-        &self.files
-    }
-
-    pub fn files_mut(&mut self) -> &mut F {
-        &mut self.files
-    }
-
-    pub fn project(&self) -> &DesignProject {
-        &self.state.project
-    }
-
-    pub fn project_mut(&mut self) -> &mut DesignProject {
-        &mut self.state.project
-    }
-
-    pub fn preferences(&self) -> &WorkspacePreferences {
-        &self.state.preferences
-    }
-
-    pub fn preferences_mut(&mut self) -> &mut WorkspacePreferences {
-        &mut self.state.preferences
-    }
-
-    pub fn selection(&self) -> &SelectionEngine {
-        &self.state.selection
-    }
-
-    pub fn catalog(&self) -> &CommandCatalog {
-        self.state.catalog()
-    }
-
-    pub fn repl(&self) -> &CommandRepl {
-        &self.state.repl
-    }
-
-    pub fn repl_mut(&mut self) -> &mut CommandRepl {
-        self.state.repl_mut()
-    }
-
-    pub fn router(&self) -> &KeyboardRouter {
-        &self.state.router
-    }
-
-    pub fn events(&self) -> &DomainEventBus {
-        &self.state.events
-    }
-
-    pub fn events_mut(&mut self) -> &mut DomainEventBus {
-        &mut self.state.events
-    }
-
-    pub fn dependencies(&self) -> &WorkspaceDependencies {
-        &self.state.dependencies
-    }
-
-    pub fn dependencies_mut(&mut self) -> &mut WorkspaceDependencies {
-        &mut self.state.dependencies
-    }
-
-    pub fn camera(&self) -> &CameraState {
-        self.state.camera()
-    }
-
-    pub fn camera_mut(&mut self) -> &mut CameraState {
-        self.state.camera_mut()
-    }
-
-    pub fn display_mode(&self) -> DisplayModeEnum {
-        self.state.display_mode()
-    }
-
-    pub fn set_display_mode(&mut self, mode: DisplayModeEnum) {
-        self.state.set_display_mode(mode);
-    }
-
-    pub fn active_document_id(&self) -> Option<DocumentId> {
-        self.state.active_document_id()
-    }
-
-    pub fn documents(&self) -> &BTreeMap<DocumentId, OpenDocument> {
-        self.state.documents()
-    }
-
-    pub fn document(&self, id: DocumentId) -> Option<&OpenDocument> {
-        self.state.document(id)
-    }
-
-    pub fn document_mut(&mut self, id: DocumentId) -> Option<&mut OpenDocument> {
-        self.state.document_mut(id)
-    }
-
-    pub fn active_document(&self) -> Option<&OpenDocument> {
-        self.state.active_document()
-    }
-
-    /// Create and activate a fresh document of `kind` with a stamped [`FileIdentity`].
+    /// Create and activate a fresh document of `kind` with a stamped [`oblikovati_foundation::FileIdentity`].
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn create(ws: &mut oblikovati_workspace::Workspace<oblikovati_workspace::MemoryDocumentFiles>, guids: &mut dyn oblikovati_foundation::GuidSource) {
+    ///     let _ = ws.create_document(oblikovati_foundation::DocumentKind::Part, "Part1", "0.170.0", guids);
+    /// }
+    /// ```
     pub fn create_document(
         &mut self,
         kind: DocumentKind,
@@ -146,6 +54,13 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     /// Open a document from storage, activate it, and automatically link any open references.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn open(ws: &mut oblikovati_workspace::Workspace<oblikovati_workspace::MemoryDocumentFiles>, p: &std::path::Path, g: &mut dyn oblikovati_foundation::GuidSource) {
+    ///     let _ = ws.open_document(p, "0.170.0", g);
+    /// }
+    /// ```
     pub fn open_document(
         &mut self,
         path: &Path,
@@ -163,6 +78,13 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     /// Save an open document back to its current path.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn save(ws: &mut oblikovati_workspace::Workspace<oblikovati_workspace::MemoryDocumentFiles>, id: oblikovati_foundation::DocumentId, g: &mut dyn oblikovati_foundation::GuidSource) {
+    ///     let _ = ws.save_document(id, "0.170.0", g);
+    /// }
+    /// ```
     pub fn save_document(
         &mut self,
         id: DocumentId,
@@ -179,6 +101,13 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     /// Save an open document atomically to `destination`, updating its path and [`FileIdentity`].
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn save_as(ws: &mut oblikovati_workspace::Workspace<oblikovati_workspace::MemoryDocumentFiles>, id: oblikovati_foundation::DocumentId, p: &std::path::Path, g: &mut dyn oblikovati_foundation::GuidSource) {
+    ///     let _ = ws.save_document_as(id, p, "0.170.0", g);
+    /// }
+    /// ```
     pub fn save_document_as(
         &mut self,
         id: DocumentId,
@@ -204,11 +133,23 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     /// Switch active document focus and emit [`DomainEvent::ActiveDocumentChanged`].
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.set_active_document(oblikovati_foundation::DocumentId::new(1).unwrap());
+    /// ```
     pub fn set_active_document(&mut self, id: DocumentId) -> Result<(), WorkspaceError> {
         self.state.set_active_document(id)
     }
 
     /// Close an open document, cleaning selection, dependencies, and updating focus.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.close_document(oblikovati_foundation::DocumentId::new(1).unwrap(), false);
+    /// ```
     pub fn close_document(
         &mut self,
         id: DocumentId,
@@ -218,6 +159,12 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     /// Link upstream document `source` to downstream consumer `consumer` under `reference`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// ws.link_documents(oblikovati_foundation::DocumentId::new(1).unwrap(), oblikovati_foundation::DocumentId::new(2).unwrap(), "part.opd");
+    /// ```
     pub fn link_documents(
         &mut self,
         source: DocumentId,
@@ -229,16 +176,62 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     /// Select one entity through [`SelectionEngine`] and emit [`DomainEvent::SelectionChanged`].
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn pick(ws: &mut oblikovati_workspace::Workspace<oblikovati_workspace::MemoryDocumentFiles>, item: oblikovati_workspace::SelectionItem) {
+    ///     let _ = ws.select_single(item);
+    /// }
+    /// ```
     pub fn select_single(&mut self, item: SelectionItem) -> bool {
         self.state.select_single(item)
     }
 
     /// Clear all selections and emit [`DomainEvent::SelectionChanged`] if non-empty.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.clear_selection();
+    /// ```
     pub fn clear_selection(&mut self) -> bool {
         self.state.clear_selection()
     }
 
-    fn read_canonical(&mut self, path: &Path) -> Result<(PathBuf, Vec<u8>), WorkspaceError> {
+    /// Inspect the certified preview coordinates and residual bounds of an active `sketch.planMove` token (#4171).
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.preview_pending_sketch_move("move-1").is_none());
+    /// ```
+    pub fn preview_pending_sketch_move(&self, token: &str) -> Option<crate::CertifiedMovePreview> {
+        self.state
+            .pending_sketch_moves
+            .get(token)
+            .map(crate::CertifiedMovePreview::from_plan)
+    }
+
+    /// Inspect the preserved certified preview from the most recent `sketch.transform` `"dragPreview"` call (#4171).
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.last_sketch_drag_preview().is_none());
+    /// ```
+    pub fn last_sketch_drag_preview(&self) -> Option<crate::CertifiedMovePreview> {
+        self.state
+            .last_sketch_drag_preview
+            .as_ref()
+            .map(crate::CertifiedMovePreview::from_plan)
+    }
+
+    pub(crate) fn read_canonical(
+        &mut self,
+        path: &Path,
+    ) -> Result<(PathBuf, Vec<u8>), WorkspaceError> {
         let canonical = self
             .files
             .canonical_path(path)

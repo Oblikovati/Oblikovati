@@ -67,6 +67,7 @@ impl FaceVolumeCache {
 pub(crate) struct TargetTopologySnapshot {
     faces: IndexedMapOfShape,
     face_orientations: Vec<Orientation>,
+    face_tolerances: Vec<f64>,
     edges: IndexedMapOfShape,
     edge_tolerances: Vec<f64>,
     vertices: IndexedMapOfShape,
@@ -79,9 +80,14 @@ impl TargetTopologySnapshot {
         topexp::map_shapes_of_type(target, ShapeEnum::Face, &mut faces)
             .map_err(|cause| format!("{context}: map target faces: {cause}"))?;
         let mut face_orientations = Vec::with_capacity(faces.extent());
+        let mut face_tolerances = Vec::with_capacity(faces.extent());
         for idx in 1..=faces.extent() {
             let face = faces.find_key(idx).map_err(|cause| cause.to_string())?;
             face_orientations.push(face.orientation());
+            let tol = topods::face(face)
+                .and_then(|f| BRepTool::face_tolerance(&f))
+                .unwrap_or(f64::NAN);
+            face_tolerances.push(tol);
         }
 
         let mut edges = IndexedMapOfShape::default();
@@ -111,11 +117,33 @@ impl TargetTopologySnapshot {
         Ok(Self {
             faces,
             face_orientations,
+            face_tolerances,
             edges,
             edge_tolerances,
             vertices,
             vertex_tolerances,
         })
+    }
+
+    /// Return `true` iff `entity` existed in the pre-Boolean target and did not widen its tolerance (#4234).
+    pub(crate) fn is_unchanged_entity(
+        &self,
+        kind: ShapeEnum,
+        entity: &Shape,
+        tolerance: f64,
+    ) -> bool {
+        let (map, tolerances) = match kind {
+            ShapeEnum::Vertex => (&self.vertices, &self.vertex_tolerances),
+            ShapeEnum::Edge => (&self.edges, &self.edge_tolerances),
+            ShapeEnum::Face => (&self.faces, &self.face_tolerances),
+            _ => return false,
+        };
+        let idx = map.find_index(entity);
+        if idx == 0 {
+            return false;
+        }
+        let prev = tolerances[idx - 1];
+        prev.is_finite() && tolerance.is_finite() && tolerance <= prev
     }
 }
 
@@ -238,76 +266,67 @@ pub(crate) fn incremental_analytic_properties(
     remapped_cache: Option<&FaceVolumeCache>,
     context: &str,
 ) -> Result<(ReleaseProbeProperties, Arc<FaceVolumeCache>), String> {
-    let mut cached_map = IndexedMapOfShape::default();
-    let cached_entries: &[FaceVolumeEntry] = match remapped_cache {
-        Some(cache) => {
-            for entry in &cache.entries {
-                cached_map.add(entry.shape.clone());
-            }
-            &cache.entries
-        }
-        None => &[],
-    };
-
+    let (cached_map, cached_entries) = build_cached_face_map(remapped_cache);
     let mut result_faces = IndexedMapOfShape::default();
     topexp::map_shapes_of_type(result, ShapeEnum::Face, &mut result_faces)
         .map_err(|cause| format!("{context}: map result faces: {cause}"))?;
-
-    let xy_plane = Plane3::new(
-        Point3::new(0.0, 0.0, 0.0),
-        Direction3::new(0.0, 0.0, 1.0).map_err(|cause| cause.to_string())?,
-    )
-    .map_err(|cause| cause.to_string())?;
+    let xy_plane = world_xy_plane()?;
     let flags = VolumeGKFlags {
         cg_flag: true,
         i_flag: false,
         ..VolumeGKFlags::default()
     };
+    accumulate_incremental_faces(
+        result,
+        &result_faces,
+        &cached_map,
+        cached_entries,
+        xy_plane,
+        flags,
+        context,
+    )
+}
 
+fn build_cached_face_map(
+    remapped_cache: Option<&FaceVolumeCache>,
+) -> (IndexedMapOfShape, &[FaceVolumeEntry]) {
+    let mut cached_map = IndexedMapOfShape::default();
+    let Some(cache) = remapped_cache else {
+        return (cached_map, &[]);
+    };
+    for entry in &cache.entries {
+        cached_map.add(entry.shape.clone());
+    }
+    (cached_map, &cache.entries)
+}
+
+fn world_xy_plane() -> Result<Plane3, String> {
+    let dir = Direction3::new(0.0, 0.0, 1.0).map_err(|cause| cause.to_string())?;
+    Plane3::new(Point3::new(0.0, 0.0, 0.0), dir).map_err(|cause| cause.to_string())
+}
+
+fn accumulate_incremental_faces(
+    result: &Shape,
+    result_faces: &IndexedMapOfShape,
+    cached_map: &IndexedMapOfShape,
+    cached_entries: &[FaceVolumeEntry],
+    xy_plane: Plane3,
+    flags: VolumeGKFlags,
+    context: &str,
+) -> Result<(ReleaseProbeProperties, Arc<FaceVolumeCache>), String> {
     let mut total = GProps::with_location(Point3::new(0.0, 0.0, 0.0));
     let mut next_entries = Vec::with_capacity(result_faces.extent());
-
     for index in 1..=result_faces.extent() {
         let face = result_faces
             .find_key(index)
             .map_err(|cause| format!("{context}: result face {index}: {cause}"))?;
-        let orient = face.orientation();
-        let cached_idx = cached_map.find_index(face);
-        let face_props = if cached_idx > 0
-            && cached_entries
-                .get(cached_idx - 1)
-                .is_some_and(|entry| entry.orientation == orient)
-        {
-            cached_entries[cached_idx - 1].props
-        } else {
-            let mut fp = GProps::new();
-            let status = BRepGProp::volume_properties_gk_plane(
-                face,
-                &mut fp,
-                xy_plane,
-                crate::tolerances::COARSE_SOLVER_TOL,
-                false,
-                flags,
-            );
-            match status {
-                Ok(err) if err >= 0.0 => fp,
-                _ => {
-                    let full = crate::kernel::checked_shape::analytic_properties(result, context)
-                        .map_err(|cause| cause.to_string())?;
-                    return Ok((full, Arc::new(FaceVolumeCache::default())));
-                }
-            }
+        let Some(props) =
+            resolve_face_volume_props(face, cached_map, cached_entries, xy_plane, flags)
+        else {
+            return fallback_full_properties(result, context);
         };
-        total
-            .add(&face_props, 1.0)
-            .map_err(|cause| format!("{context}: accumulate face volume: {cause}"))?;
-        next_entries.push(FaceVolumeEntry {
-            shape: face.clone(),
-            orientation: orient,
-            props: face_props,
-        });
+        record_face_volume(&mut total, &mut next_entries, face, props, context)?;
     }
-
     let properties = crate::kernel::analytic_body::geometry_integrals(&total, context)?;
     Ok((
         properties,
@@ -315,6 +334,59 @@ pub(crate) fn incremental_analytic_properties(
             entries: next_entries,
         }),
     ))
+}
+
+fn record_face_volume(
+    total: &mut GProps,
+    next_entries: &mut Vec<FaceVolumeEntry>,
+    face: &Shape,
+    props: GProps,
+    context: &str,
+) -> Result<(), String> {
+    total
+        .add(&props, 1.0)
+        .map_err(|cause| format!("{context}: accumulate face volume: {cause}"))?;
+    next_entries.push(FaceVolumeEntry {
+        shape: face.clone(),
+        orientation: face.orientation(),
+        props,
+    });
+    Ok(())
+}
+
+fn fallback_full_properties(
+    result: &Shape,
+    context: &str,
+) -> Result<(ReleaseProbeProperties, Arc<FaceVolumeCache>), String> {
+    let full = crate::kernel::checked_shape::analytic_properties(result, context)
+        .map_err(|cause| cause.to_string())?;
+    Ok((full, Arc::new(FaceVolumeCache::default())))
+}
+
+fn resolve_face_volume_props(
+    face: &Shape,
+    cached_map: &IndexedMapOfShape,
+    cached_entries: &[FaceVolumeEntry],
+    xy_plane: Plane3,
+    flags: VolumeGKFlags,
+) -> Option<GProps> {
+    let cached_idx = cached_map.find_index(face);
+    if cached_idx > 0
+        && let Some(entry) = cached_entries.get(cached_idx - 1)
+        && entry.orientation == face.orientation()
+    {
+        return Some(entry.props);
+    }
+    let mut fp = GProps::new();
+    let status = BRepGProp::volume_properties_gk_plane(
+        face,
+        &mut fp,
+        xy_plane,
+        crate::tolerances::COARSE_SOLVER_TOL,
+        false,
+        flags,
+    );
+    matches!(status, Ok(err) if err >= 0.0).then_some(fp)
 }
 
 #[cfg(test)]

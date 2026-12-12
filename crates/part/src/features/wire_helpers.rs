@@ -12,7 +12,7 @@ use crate::{
         work_geometry::{DatumLength, WorkPointReference},
         work_plane::WorkPlaneReference,
     },
-    kernel::{PrismResolution, PrismResolutionPolicy},
+    kernel::PrismResolutionPolicy,
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
 use oblikovati_api::{
@@ -131,14 +131,23 @@ fn parse_length_str_cm(
         .parameters()
         .evaluate_expression(trimmed)
         .map_err(|e| wire_err(key, e))?;
-    match qty.dimension {
-        Dimension::Length => Ok(Some(qty.value)),
-        Dimension::Unitless => Ok(Some(
-            doc.parameters()
-                .units()
-                .from_preferred(qty.value, Dimension::Length)
-                .value,
-        )),
+    length_cm_from_quantity(doc, key, trimmed, qty.dimension, qty.value).map(Some)
+}
+
+fn length_cm_from_quantity(
+    doc: &PartDocument,
+    key: &str,
+    trimmed: &str,
+    dimension: Dimension,
+    value: f64,
+) -> Result<f64, DomainError> {
+    match dimension {
+        Dimension::Length => Ok(value),
+        Dimension::Unitless => Ok(doc
+            .parameters()
+            .units()
+            .from_preferred(value, Dimension::Length)
+            .value),
         other => Err(wire_err(
             key,
             format!("length quantity, got {other:?} for {trimmed:?}"),
@@ -256,7 +265,10 @@ pub(crate) fn resolve_profile(
     doc: &PartDocument,
     v: &Value,
 ) -> Result<(DocumentSketchId, SketchPrismSelection), DomainError> {
-    let sk = DocumentSketchId(json_u64(v, "sketch").ok_or_else(|| wire_err("profile", "sketch"))?);
+    let raw_sk = json_u64(v, "sketchIndex")
+        .or_else(|| json_u64(v, "sketch"))
+        .ok_or_else(|| wire_err("profile", "sketch or sketchIndex"))?;
+    let sk = DocumentSketchId(raw_sk);
     let idx = json_u64(v, "profileIndex").unwrap_or(0) as usize;
     let regions = doc.discover_sketch_profiles(sk, default_policy())?;
     let region = regions
@@ -274,7 +286,15 @@ pub(crate) fn resolve_body_key(
         return STANDARD.decode(raw).map_err(|e| wire_err("bodyKey", e));
     }
     let evaluated = eval.evaluate(doc)?;
-    let fid = FeatureId(json_u64(v, "bodyFeature").unwrap_or_else(|| last_feature_id(doc)));
+    let fid = match json_u64(v, "bodyFeature") {
+        Some(id) => FeatureId(id),
+        None => evaluated
+            .evaluation()
+            .ordered_body_slots()
+            .last()
+            .map(|((id, _), _)| id)
+            .unwrap_or_else(|| FeatureId(last_feature_id(doc))),
+    };
     evaluated.body_reference_key(fid)
 }
 
@@ -335,6 +355,35 @@ pub(crate) fn resolve_body_and_face(
         .ok_or_else(|| wire_err("faceKey", "base64 face reference key"))?;
     let face = STANDARD.decode(raw).map_err(|e| wire_err("faceKey", e))?;
     Ok((body, face))
+}
+
+pub(crate) fn decode_opt_key(
+    v: &Value,
+    b64_field: &str,
+    hex_field: &str,
+) -> Result<Option<Vec<u8>>, DomainError> {
+    if let Some(raw) = v.get(b64_field).and_then(Value::as_str) {
+        return STANDARD
+            .decode(raw)
+            .map(Some)
+            .map_err(|e| wire_err(b64_field, e));
+    }
+    if let Some(raw) = v.get(hex_field).and_then(Value::as_str) {
+        return decode_hex_bytes(hex_field, raw.trim()).map(Some);
+    }
+    Ok(None)
+}
+
+pub(crate) fn decode_ref_keys(
+    v: &Value,
+    b64_field: &str,
+    hex_field: &str,
+) -> Result<Vec<Vec<u8>>, DomainError> {
+    let b64 = decode_key_list(v, b64_field)?;
+    if !b64.is_empty() {
+        return Ok(b64);
+    }
+    decode_hex_key_list(v, hex_field)
 }
 
 fn decode_key_list(v: &Value, field: &str) -> Result<Vec<Vec<u8>>, DomainError> {
@@ -409,19 +458,10 @@ pub(crate) fn vec3_from(raw: Option<&[f64]>, default: [f64; 3]) -> Result<[f64; 
     Ok(arr)
 }
 
+pub(crate) use crate::features::wire_plane_ref::{
+    ResolvedPlaneRef, resolve_origin_or_work_plane, resolve_work_plane_id,
+};
+
 fn default_policy() -> PrismResolutionPolicy {
-    let reference = PrismResolution {
-        version: 1,
-        weld: crate::tolerances::COARSE_SOLVER_TOL,
-        sew: crate::tolerances::COARSE_SOLVER_TOL,
-        angular: crate::tolerances::GEOMETRIC_COINCIDENCE_TOL,
-        display_chordal: 1.0e-2,
-        display_angular: 0.25,
-        maximum_tolerance: 1.0e-2,
-    };
-    PrismResolutionPolicy::ModelRelative {
-        reference,
-        reference_size: 10.0,
-        minimum_size: 1.0e-2,
-    }
+    crate::eval::default_part_policy()
 }

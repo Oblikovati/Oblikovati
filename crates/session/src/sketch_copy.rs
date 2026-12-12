@@ -10,9 +10,46 @@ pub type SketchCopyProjectionInput = Result<SketchCopyReport, SketchCopyError>;
 /// A complete batch of copies or a typed decline before publication.
 /// Example: `let reply: SketchCopyBatchProjectionInput = Ok(reports);`.
 pub type SketchCopyBatchProjectionInput = Result<Vec<SketchCopyReport>, SketchCopyError>;
+fn transform_preview(
+    snapshot: &oblikovati_model::history::DocumentSnapshot,
+    sketch: DocumentSketchId,
+    members: Vec<SketchEntityId>,
+) -> Result<crate::SketchTransformPreview, SketchCopyError> {
+    Ok(crate::SketchTransformPreview {
+        geometry: snapshot
+            .sketches
+            .get(sketch)
+            .map_err(SketchCopyError::Sketch)?
+            .geometry()
+            .clone(),
+        members,
+    })
+}
+
+fn pattern_member_ids(
+    pattern: oblikovati_model::sketch::SketchRectangularPattern,
+) -> Vec<SketchEntityId> {
+    pattern
+        .members
+        .into_iter()
+        .flat_map(|member| member.entities)
+        .collect()
+}
+
+fn report_copy_ids(reports: Vec<SketchCopyReport>) -> Vec<SketchEntityId> {
+    reports
+        .into_iter()
+        .flat_map(|report| report.copies)
+        .collect()
+}
+
 impl<O: TransactionObserver> DocumentSession<O> {
     /// Preview a pattern edit with expression inputs without changing the document.
-    /// Example: `session.preview_pattern_edit_from_expressions(sketch, pattern, request)?;`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f<O: oblikovati_session::TransactionObserver>(s: &oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, pat: oblikovati_model::sketch::SketchEntityId, req: oblikovati_model::history::SketchRectangularPatternRequest) { let _ = s.preview_pattern_edit_from_expressions(sk, pat, req); }
+    /// ```
     pub fn preview_pattern_edit_from_expressions(
         &self,
         sketch: DocumentSketchId,
@@ -23,26 +60,15 @@ impl<O: TransactionObserver> DocumentSession<O> {
             |snapshot, ids| {
                 snapshot.preview_edit_pattern_from_expressions(sketch, pattern, request, ids)
             },
-            |snapshot, edit| {
-                Ok(crate::SketchTransformPreview {
-                    geometry: snapshot
-                        .sketches
-                        .get(sketch)
-                        .map_err(SketchCopyError::Sketch)?
-                        .geometry()
-                        .clone(),
-                    members: edit
-                        .pattern
-                        .members
-                        .into_iter()
-                        .flat_map(|member| member.entities)
-                        .collect(),
-                })
-            },
+            |snapshot, edit| transform_preview(snapshot, sketch, pattern_member_ids(edit.pattern)),
         )
     }
     /// Edit a pattern and its expressions as one undoable command.
-    /// Example: `session.edit_pattern_from_expressions_projected(sketch, pattern, request, |result| result)?;`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f<O: oblikovati_session::TransactionObserver>(s: &mut oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, pat: oblikovati_model::sketch::SketchEntityId, req: oblikovati_model::history::SketchRectangularPatternRequest) { let _ = s.edit_pattern_from_expressions_projected(sk, pat, req, |r| r); }
+    /// ```
     pub fn edit_pattern_from_expressions_projected<R, E>(
         &mut self,
         sketch: DocumentSketchId,
@@ -57,7 +83,11 @@ impl<O: TransactionObserver> DocumentSession<O> {
         })
     }
     /// Preview a pattern with expression inputs without reserving live identities.
-    /// Example: `session.preview_pattern_from_expressions(sketch, request)?;`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f<O: oblikovati_session::TransactionObserver>(s: &oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, req: oblikovati_model::history::SketchRectangularPatternRequest) { let _ = s.preview_pattern_from_expressions(sk, req); }
+    /// ```
     pub fn preview_pattern_from_expressions(
         &self,
         sketch: DocumentSketchId,
@@ -67,25 +97,15 @@ impl<O: TransactionObserver> DocumentSession<O> {
             |snapshot, reservations| {
                 snapshot.preview_create_pattern_from_expressions(sketch, request, reservations)
             },
-            |snapshot, pattern| {
-                Ok(crate::SketchTransformPreview {
-                    geometry: snapshot
-                        .sketches
-                        .get(sketch)
-                        .map_err(SketchCopyError::Sketch)?
-                        .geometry()
-                        .clone(),
-                    members: pattern
-                        .members
-                        .into_iter()
-                        .flat_map(|member| member.entities)
-                        .collect(),
-                })
-            },
+            |snapshot, pattern| transform_preview(snapshot, sketch, pattern_member_ids(pattern)),
         )
     }
     /// Create a pattern with expression inputs as one undoable command.
-    /// Example: `session.create_pattern_from_expressions_projected(sketch, request, |result| result)?;`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f<O: oblikovati_session::TransactionObserver>(s: &mut oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, req: oblikovati_model::history::SketchRectangularPatternRequest) { let _ = s.create_pattern_from_expressions_projected(sk, req, |r| r); }
+    /// ```
     pub fn create_pattern_from_expressions_projected<R, E>(
         &mut self,
         sketch: DocumentSketchId,
@@ -102,7 +122,11 @@ impl<O: TransactionObserver> DocumentSession<O> {
         )
     }
     /// Preview a rectangular pattern edit without changing the document.
-    /// Example: `session.preview_rectangular_pattern_edit(sketch, pattern, definition)?;`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f<O: oblikovati_session::TransactionObserver>(s: &oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, pat: oblikovati_model::sketch::SketchEntityId, def: oblikovati_model::sketch::SketchRectangularPatternDefinition) { let _ = s.preview_rectangular_pattern_edit(sk, pat, def); }
+    /// ```
     pub fn preview_rectangular_pattern_edit(
         &self,
         sketch: DocumentSketchId,
@@ -113,26 +137,15 @@ impl<O: TransactionObserver> DocumentSession<O> {
             |snapshot, reservations| {
                 snapshot.edit_rectangular_pattern(sketch, pattern, definition, reservations)
             },
-            |snapshot, edit| {
-                Ok(crate::SketchTransformPreview {
-                    geometry: snapshot
-                        .sketches
-                        .get(sketch)
-                        .map_err(SketchCopyError::Sketch)?
-                        .geometry()
-                        .clone(),
-                    members: edit
-                        .pattern
-                        .members
-                        .into_iter()
-                        .flat_map(|member| member.entities)
-                        .collect(),
-                })
-            },
+            |snapshot, edit| transform_preview(snapshot, sketch, pattern_member_ids(edit.pattern)),
         )
     }
     /// Publish a rectangular pattern edit as one undoable command.
-    /// Example: `session.edit_rectangular_pattern_projected(sketch, pattern, definition, |result| result)?;`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f<O: oblikovati_session::TransactionObserver>(s: &mut oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, pat: oblikovati_model::sketch::SketchEntityId, def: oblikovati_model::sketch::SketchRectangularPatternDefinition) { let _ = s.edit_rectangular_pattern_projected(sk, pat, def, |r| r); }
+    /// ```
     pub fn edit_rectangular_pattern_projected<R, E>(
         &mut self,
         sketch: DocumentSketchId,
@@ -155,7 +168,11 @@ impl<O: TransactionObserver> DocumentSession<O> {
         )
     }
     /// Preview a recorded rectangular pattern without reserving live identities.
-    /// Example: `session.preview_rectangular_pattern(sketch, definition)?;`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f<O: oblikovati_session::TransactionObserver>(s: &oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, def: oblikovati_model::sketch::SketchRectangularPatternDefinition) { let _ = s.preview_rectangular_pattern(sk, def); }
+    /// ```
     pub fn preview_rectangular_pattern(
         &self,
         sketch: DocumentSketchId,
@@ -165,25 +182,15 @@ impl<O: TransactionObserver> DocumentSession<O> {
             |snapshot, reservations| {
                 snapshot.create_rectangular_pattern(sketch, definition, reservations)
             },
-            |snapshot, pattern| {
-                Ok(crate::SketchTransformPreview {
-                    geometry: snapshot
-                        .sketches
-                        .get(sketch)
-                        .map_err(SketchCopyError::Sketch)?
-                        .geometry()
-                        .clone(),
-                    members: pattern
-                        .members
-                        .into_iter()
-                        .flat_map(|member| member.entities)
-                        .collect(),
-                })
-            },
+            |snapshot, pattern| transform_preview(snapshot, sketch, pattern_member_ids(pattern)),
         )
     }
     /// Create a recorded rectangular pattern as one undoable command.
-    /// Example: `session.create_rectangular_pattern_projected(sketch, definition, |result| result)?;`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f<O: oblikovati_session::TransactionObserver>(s: &mut oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, def: oblikovati_model::sketch::SketchRectangularPatternDefinition) { let _ = s.create_rectangular_pattern_projected(sk, def, |r| r); }
+    /// ```
     pub fn create_rectangular_pattern_projected<R, E>(
         &mut self,
         sketch: DocumentSketchId,
@@ -200,7 +207,11 @@ impl<O: TransactionObserver> DocumentSession<O> {
         )
     }
     /// Preview parameter-driven linked copies without changing the document.
-    /// Example: `session.preview_parametric_translations(sketch, &[circle], &[terms])?;`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f<O: oblikovati_session::TransactionObserver>(s: &oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, e: &[oblikovati_model::sketch::SketchEntityId]) { let _ = s.preview_parametric_translations(sk, e, &[]); }
+    /// ```
     pub fn preview_parametric_translations(
         &self,
         sketch: DocumentSketchId,
@@ -211,24 +222,15 @@ impl<O: TransactionObserver> DocumentSession<O> {
             |snapshot, reservations| {
                 snapshot.copy_parametric_translations(sketch, entities, occurrences, reservations)
             },
-            |snapshot, reports| {
-                Ok(crate::SketchTransformPreview {
-                    geometry: snapshot
-                        .sketches
-                        .get(sketch)
-                        .map_err(SketchCopyError::Sketch)?
-                        .geometry()
-                        .clone(),
-                    members: reports
-                        .into_iter()
-                        .flat_map(|report| report.copies)
-                        .collect(),
-                })
-            },
+            |snapshot, reports| transform_preview(snapshot, sketch, report_copy_ids(reports)),
         )
     }
     /// Publish parameter-driven linked copies as one undoable command.
-    /// Example: `session.copy_parametric_translations_projected(sketch, &[circle], &[terms], |result| result)?;`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f<O: oblikovati_session::TransactionObserver>(s: &mut oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, e: &[oblikovati_model::sketch::SketchEntityId]) { let _ = s.copy_parametric_translations_projected(sk, e, &[], |r| r); }
+    /// ```
     pub fn copy_parametric_translations_projected<R, E>(
         &mut self,
         sketch: DocumentSketchId,
@@ -249,7 +251,11 @@ impl<O: TransactionObserver> DocumentSession<O> {
         )
     }
     /// Preview linked translations without changing live history or identities.
-    /// Example: `session.preview_associative_translations(sketch, &[circle], &[[10.0, 0.0]])?;`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f<O: oblikovati_session::TransactionObserver>(s: &oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, e: &[oblikovati_model::sketch::SketchEntityId]) { let _ = s.preview_associative_translations(sk, e, &[]); }
+    /// ```
     pub fn preview_associative_translations(
         &self,
         sketch: DocumentSketchId,
@@ -260,24 +266,15 @@ impl<O: TransactionObserver> DocumentSession<O> {
             |snapshot, reservations| {
                 snapshot.copy_associative_translations(sketch, entities, offsets, reservations)
             },
-            |snapshot, reports| {
-                Ok(crate::SketchTransformPreview {
-                    geometry: snapshot
-                        .sketches
-                        .get(sketch)
-                        .map_err(SketchCopyError::Sketch)?
-                        .geometry()
-                        .clone(),
-                    members: reports
-                        .into_iter()
-                        .flat_map(|report| report.copies)
-                        .collect(),
-                })
-            },
+            |snapshot, reports| transform_preview(snapshot, sketch, report_copy_ids(reports)),
         )
     }
     /// Publish linked translations as one undoable command after preparing its reply.
-    /// Example: `session.copy_associative_translations_projected(sketch, &[circle], &[[10.0, 0.0]], |result| result)?;`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f<O: oblikovati_session::TransactionObserver>(s: &mut oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, e: &[oblikovati_model::sketch::SketchEntityId]) { let _ = s.copy_associative_translations_projected(sk, e, &[], |r| r); }
+    /// ```
     pub fn copy_associative_translations_projected<R, E>(
         &mut self,
         sketch: DocumentSketchId,
@@ -290,7 +287,11 @@ impl<O: TransactionObserver> DocumentSession<O> {
         })
     }
     /// Preview a batch without changing live geometry, history, or identity reservations.
-    /// Example: `session.preview_selected_sketch_copies(sketch, &[line], &[operation])?;`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f<O: oblikovati_session::TransactionObserver>(s: &oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, e: &[oblikovati_model::sketch::SketchEntityId]) { let _ = s.preview_selected_sketch_copies(sk, e, &[]); }
+    /// ```
     pub fn preview_selected_sketch_copies(
         &self,
         sketch: DocumentSketchId,
@@ -306,20 +307,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
                     reservations,
                 )
             },
-            |snapshot, reports| {
-                Ok(crate::SketchTransformPreview {
-                    geometry: snapshot
-                        .sketches
-                        .get(sketch)
-                        .map_err(SketchCopyError::Sketch)?
-                        .geometry()
-                        .clone(),
-                    members: reports
-                        .into_iter()
-                        .flat_map(|report| report.copies)
-                        .collect(),
-                })
-            },
+            |snapshot, reports| transform_preview(snapshot, sketch, report_copy_ids(reports)),
         )
     }
     /// Publish all copies in one history transaction after preparing the response.

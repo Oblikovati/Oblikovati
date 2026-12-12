@@ -37,6 +37,37 @@ impl std::fmt::Display for BooleanFailure {
     }
 }
 
+pub(super) struct BooleanCandidateSpec<'a> {
+    pub input: BlendInputTopology<'a>,
+    pub history: &'a DocumentEditHistory,
+    pub document: DocumentGuid,
+    pub tools: Vec<BooleanTool>,
+    pub kind: PrismBoolean,
+    pub operation: &'a str,
+    pub cached_before: Option<&'a crate::kernel::ReleaseProbeProperties>,
+    pub cached_face_volumes: Option<&'a incremental_check::FaceVolumeCache>,
+}
+
+struct CheckedBooleanInput<'a> {
+    target: &'a Shape,
+    target_snapshot: &'a incremental_check::TargetTopologySnapshot,
+    boolean: &'a BRepAlgoAPIBooleanOperation,
+    resolution: Option<PrismResolution>,
+    tools: &'a [BooleanTool],
+    kind: PrismBoolean,
+    operation: &'a str,
+    cached_before: Option<&'a crate::kernel::ReleaseProbeProperties>,
+    remapped_face_volumes: Option<&'a incremental_check::FaceVolumeCache>,
+}
+
+#[derive(Debug)]
+struct CheckedBooleanOutput {
+    shape: Shape,
+    achieved_tolerance: PrismAchievedTolerance,
+    after: crate::kernel::ReleaseProbeProperties,
+    next_face_volumes: std::sync::Arc<incremental_check::FaceVolumeCache>,
+}
+
 pub(super) fn build_boolean_candidate(
     input: BlendInputTopology<'_>,
     history: &DocumentEditHistory,
@@ -45,69 +76,91 @@ pub(super) fn build_boolean_candidate(
     kind: PrismBoolean,
     operation: &str,
 ) -> Result<BlendCandidate, BooleanFailure> {
-    build_boolean_candidate_with_properties(
-        input, history, document, tools, kind, operation, None, None,
-    )
+    build_boolean_candidate_with_properties(BooleanCandidateSpec {
+        input,
+        history,
+        document,
+        tools,
+        kind,
+        operation,
+        cached_before: None,
+        cached_face_volumes: None,
+    })
     .map(|(candidate, _)| candidate)
 }
 
-#[allow(clippy::too_many_arguments)]
 pub(super) fn build_boolean_candidate_with_properties(
+    mut spec: BooleanCandidateSpec<'_>,
+) -> Result<(BlendCandidate, crate::kernel::ReleaseProbeProperties), BooleanFailure> {
+    let op = spec.operation;
+    let mut copier =
+        crate::kernel::checked_shape::copy_shape(spec.input.body, &format!("{op} input"))
+            .map_err(|e| e.to_string())?;
+    let source = std::mem::take(&mut spec.input.source);
+    let copied = copy_named_sources(&mut copier, source)?;
+    let remapped = spec
+        .cached_face_volumes
+        .map(|c| c.remap_through_copy(&mut copier));
+    let target = copier.shape().map_err(|e| e.to_string())?;
+    let snapshot =
+        incremental_check::TargetTopologySnapshot::capture(target, &format!("{op} input"))?;
+    let boolean = performed_boolean(target, &spec.tools, spec.kind)
+        .map_err(|e| format!("{op}: expected completed Boolean operation: {e}"))?;
+    let checked = checked_boolean(CheckedBooleanInput {
+        target,
+        target_snapshot: &snapshot,
+        boolean: &boolean,
+        resolution: spec.input.resolution,
+        tools: &spec.tools,
+        kind: spec.kind,
+        operation: op,
+        cached_before: spec.cached_before,
+        remapped_face_volumes: remapped.as_ref(),
+    })?;
+    let records = collect_boolean_history(&boolean, copied, spec.tools)?;
+    let after = checked.after.clone();
+    Ok((
+        assemble_boolean_candidate(spec.input, spec.history, spec.document, checked, records),
+        after,
+    ))
+}
+
+fn collect_boolean_history(
+    boolean: &BRepAlgoAPIBooleanOperation,
+    copied: Vec<(Vec<u8>, Shape)>,
+    tools: Vec<BooleanTool>,
+) -> Result<Vec<BlendHistoryRecord>, BooleanFailure> {
+    let mut records = boolean_history(boolean, copied, false)?;
+    for tool in tools {
+        records.extend(boolean_history(boolean, tool.sources, true)?);
+    }
+    Ok(records)
+}
+
+fn assemble_boolean_candidate(
     input: BlendInputTopology<'_>,
     history: &DocumentEditHistory,
     document: DocumentGuid,
-    tools: Vec<BooleanTool>,
-    kind: PrismBoolean,
-    operation: &str,
-    cached_before: Option<&crate::kernel::ReleaseProbeProperties>,
-    cached_face_volumes: Option<&incremental_check::FaceVolumeCache>,
-) -> Result<(BlendCandidate, crate::kernel::ReleaseProbeProperties), BooleanFailure> {
-    let mut copier =
-        crate::kernel::checked_shape::copy_shape(input.body, &format!("{operation} input"))
-            .map_err(|error| error.to_string())?;
-    let copied = copy_named_sources(&mut copier, input.source)?;
-    let remapped_face_volumes =
-        cached_face_volumes.map(|cache| cache.remap_through_copy(&mut copier));
-    let target = copier.shape().map_err(|error| error.to_string())?;
-    let target_snapshot =
-        incremental_check::TargetTopologySnapshot::capture(target, &format!("{operation} input"))?;
-    let boolean = performed_boolean(target, &tools, kind)
-        .map_err(|error| format!("{operation}: expected completed Boolean operation: {error}"))?;
-    let (shape, achieved_tolerance, after, next_face_volumes) = checked_boolean(
-        target,
-        &target_snapshot,
-        &boolean,
-        input.resolution,
-        &tools,
-        kind,
-        operation,
-        cached_before,
-        remapped_face_volumes.as_ref(),
-    )?;
-    let mut records = boolean_history(&boolean, copied, false)?;
-    for tool in tools {
-        records.extend(boolean_history(&boolean, tool.sources, true)?);
+    checked: CheckedBooleanOutput,
+    records: Vec<BlendHistoryRecord>,
+) -> BlendCandidate {
+    BlendCandidate {
+        resolution: input.resolution,
+        achieved_tolerance: Some(checked.achieved_tolerance),
+        shape: checked.shape,
+        history: records,
+        source_bodies: input.source_bodies,
+        body_parent: input.body_parent,
+        primary_body: input.primary_body,
+        inherited_deleted: input.inherited_deleted,
+        inherited_splits: input.inherited_splits,
+        document,
+        scope: history.evaluation_scope(),
+        cached_properties: Some(incremental_check::CachedBooleanProperties {
+            properties: checked.after,
+            face_volumes: Some(checked.next_face_volumes),
+        }),
     }
-    Ok((
-        BlendCandidate {
-            resolution: input.resolution,
-            achieved_tolerance: Some(achieved_tolerance),
-            shape,
-            history: records,
-            source_bodies: input.source_bodies,
-            body_parent: input.body_parent,
-            primary_body: input.primary_body,
-            inherited_deleted: input.inherited_deleted,
-            inherited_splits: input.inherited_splits,
-            document,
-            scope: history.evaluation_scope(),
-            cached_properties: Some(incremental_check::CachedBooleanProperties {
-                properties: after.clone(),
-                face_volumes: Some(next_face_volumes),
-            }),
-        },
-        after,
-    ))
 }
 
 fn performed_boolean(
@@ -134,84 +187,112 @@ fn performed_boolean(
     Ok(boolean)
 }
 
-#[allow(clippy::too_many_arguments)]
-fn checked_boolean(
-    target: &Shape,
-    target_snapshot: &incremental_check::TargetTopologySnapshot,
-    boolean: &BRepAlgoAPIBooleanOperation,
-    resolution: Option<PrismResolution>,
-    tools: &[BooleanTool],
-    kind: PrismBoolean,
-    operation: &str,
-    cached_before: Option<&crate::kernel::ReleaseProbeProperties>,
-    remapped_face_volumes: Option<&incremental_check::FaceVolumeCache>,
-) -> Result<
-    (
-        Shape,
-        PrismAchievedTolerance,
-        crate::kernel::ReleaseProbeProperties,
-        std::sync::Arc<incremental_check::FaceVolumeCache>,
-    ),
-    BooleanFailure,
-> {
-    if !boolean.is_done() || boolean.has_errors() || boolean.has_warnings() {
-        return Err(format!(
-            "{operation}: expected a completed Boolean without errors or warnings (done={}, errors={}, warnings={})",
-            boolean.is_done(),
-            boolean.has_errors(),
-            boolean.has_warnings()
-        ).into());
-    }
-    let result = single_solid(boolean.shape(), operation)?;
-    incremental_check::validate_boolean_geometry(
-        target_snapshot,
-        &result,
-        &format!("{operation} result"),
+fn checked_boolean(input: CheckedBooleanInput<'_>) -> Result<CheckedBooleanOutput, BooleanFailure> {
+    require_boolean_completed(input.boolean, input.operation)?;
+    let shape = single_solid(input.boolean.shape(), input.operation)?;
+    let label = format!("{} result", input.operation);
+    incremental_check::validate_boolean_geometry(input.target_snapshot, &shape, &label)?;
+    validate_result_faces(input.target, &shape, input.operation)?;
+    let achieved_tolerance = check_boolean_tolerances(&input, &shape)?;
+    let before = resolve_before_properties(input.target, input.cached_before, input.operation)?;
+    let (after, next_face_volumes) = incremental_check::incremental_analytic_properties(
+        &shape,
+        input.remapped_face_volumes,
+        &label,
     )?;
-    validate_result_faces(target, &result, operation)?;
-    let resolved_tools = tools
+    verify_boolean_volume_change(input.target, &before, &after, input.kind, input.operation)?;
+    Ok(CheckedBooleanOutput {
+        shape,
+        achieved_tolerance,
+        after,
+        next_face_volumes,
+    })
+}
+
+fn require_boolean_completed(
+    boolean: &BRepAlgoAPIBooleanOperation,
+    operation: &str,
+) -> Result<(), BooleanFailure> {
+    if boolean.is_done() && !boolean.has_errors() && !boolean.has_warnings() {
+        return Ok(());
+    }
+    Err(format!(
+        "{operation}: expected a completed Boolean without errors or warnings (done={}, errors={}, warnings={})",
+        boolean.is_done(),
+        boolean.has_errors(),
+        boolean.has_warnings()
+    )
+    .into())
+}
+
+fn check_boolean_tolerances(
+    input: &CheckedBooleanInput<'_>,
+    result: &Shape,
+) -> Result<PrismAchievedTolerance, String> {
+    if !input.tools.iter().any(|tool| tool.resolution.is_some()) {
+        return tolerances::check(input.target, result, input.resolution, input.operation);
+    }
+    let resolved_tools = input
+        .tools
         .iter()
         .filter_map(|tool| Some((&tool.shape, tool.resolution?)));
-    let achieved = if tools.iter().any(|tool| tool.resolution.is_some()) {
-        tolerances::check_boolean(target, resolved_tools, &result, resolution, operation)?
-    } else {
-        tolerances::check(target, &result, resolution, operation)?
-    };
-    let before = match cached_before {
-        Some(properties) => properties.clone(),
-        None => {
-            crate::kernel::checked_shape::analytic_properties(target, &format!("{operation} input"))
-                .map_err(|error| error.to_string())?
-        }
-    };
-    let (after, next_face_volumes) = incremental_check::incremental_analytic_properties(
-        &result,
-        remapped_face_volumes,
-        &format!("{operation} result"),
-    )?;
-    let changed = match kind {
-        PrismBoolean::Cut => after.volume > 0. && after.volume < before.volume,
-        PrismBoolean::Join => after.volume > before.volume,
-        PrismBoolean::Intersect => after.volume > 0. && after.volume <= before.volume,
-    };
-    if !changed {
-        let message = format!(
-            "{operation} volume {} from {}: expected a nonempty solid with material changed by {kind}",
-            after.volume, before.volume
-        );
-        if kind == PrismBoolean::Cut
-            && after.volume > 0.
-            && (after.volume - before.volume).abs()
-                <= crate::tolerances::DIRECTION_TOL * before.volume.max(1.)
-        {
-            // A touching tool can imprint edges without removing material. The accepted
-            // target retains its original topology when the candidate is discarded.
-            let faces = entities(target, ShapeEnum::Face)?.len();
-            return Err(BooleanFailure::UnchangedCut { faces, message });
-        }
-        return Err(message.into());
+    tolerances::check_boolean(
+        input.target,
+        input.target_snapshot,
+        resolved_tools,
+        result,
+        input.resolution,
+        input.operation,
+    )
+}
+
+fn resolve_before_properties(
+    target: &Shape,
+    cached_before: Option<&crate::kernel::ReleaseProbeProperties>,
+    operation: &str,
+) -> Result<crate::kernel::ReleaseProbeProperties, BooleanFailure> {
+    if let Some(properties) = cached_before {
+        return Ok(properties.clone());
     }
-    Ok((result, achieved, after, next_face_volumes))
+    crate::kernel::checked_shape::analytic_properties(target, &format!("{operation} input"))
+        .map_err(|error| error.to_string().into())
+}
+
+fn verify_boolean_volume_change(
+    target: &Shape,
+    before: &crate::kernel::ReleaseProbeProperties,
+    after: &crate::kernel::ReleaseProbeProperties,
+    kind: PrismBoolean,
+    operation: &str,
+) -> Result<(), BooleanFailure> {
+    if boolean_volume_changed(before.volume, after.volume, kind) {
+        return Ok(());
+    }
+    let message = format!(
+        "{operation} volume {} from {}: expected a nonempty solid with material changed by {kind}",
+        after.volume, before.volume
+    );
+    if is_touching_unchanged_cut(before.volume, after.volume, kind) {
+        // A touching tool can imprint edges without removing material. The accepted
+        // target retains its original topology when the candidate is discarded.
+        let faces = entities(target, ShapeEnum::Face)?.len();
+        return Err(BooleanFailure::UnchangedCut { faces, message });
+    }
+    Err(message.into())
+}
+
+fn boolean_volume_changed(before: f64, after: f64, kind: PrismBoolean) -> bool {
+    match kind {
+        PrismBoolean::Cut => after > 0. && after < before,
+        PrismBoolean::Join => after > before,
+        PrismBoolean::Intersect => after > 0. && after <= before,
+    }
+}
+
+fn is_touching_unchanged_cut(before: f64, after: f64, kind: PrismBoolean) -> bool {
+    kind == PrismBoolean::Cut
+        && after > 0.
+        && (after - before).abs() <= crate::tolerances::DIRECTION_TOL * before.max(1.)
 }
 
 fn validate_result_faces(target: &Shape, result: &Shape, operation: &str) -> Result<(), String> {

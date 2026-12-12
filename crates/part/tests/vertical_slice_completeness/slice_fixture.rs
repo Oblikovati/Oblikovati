@@ -35,8 +35,8 @@ pub(crate) struct PartFixture {
     rect_sketch: DocumentSketchId,
     base_feature: u64,
     second_body_key_b64: String,
-    body_key_b64: String,
-    face_key_b64: String,
+    pub(crate) body_key_b64: String,
+    pub(crate) face_key_b64: String,
     edge_key_b64: String,
     pt_refs: [String; 4],
 }
@@ -117,6 +117,14 @@ impl PartFixture {
             PartFeatureKind::Loft => req.args = JsonValue(Some(json!({ "swapSections": true }))),
             PartFeatureKind::Fillet => req.scalars = one_scalar("0.35"),
             PartFeatureKind::Chamfer => req.scalars = one_scalar("0.35"),
+            PartFeatureKind::Draft
+            | PartFeatureKind::ThickenOffset
+            | PartFeatureKind::Combine
+            | PartFeatureKind::Split
+            | PartFeatureKind::DirectEdit
+            | PartFeatureKind::DeleteFace
+            | PartFeatureKind::ReplaceFace
+            | PartFeatureKind::Sculpt => self.dressup_edit_args(kind, &mut req),
             PartFeatureKind::Hole => req.scalars = one_scalar("0.8"),
             PartFeatureKind::Shell => req.scalars = one_scalar("0.3"),
             PartFeatureKind::MoveBody => req.scalars = one_scalar("2.5"),
@@ -176,6 +184,14 @@ impl PartFixture {
                 featureargs::KIND_CHAMFER,
                 json!({ "bodyKey": self.body_key_b64, "edgeKeys": [self.edge_key_b64], "distance": 0.25 }),
             ),
+            PartFeatureKind::Draft
+            | PartFeatureKind::ThickenOffset
+            | PartFeatureKind::Combine
+            | PartFeatureKind::Split
+            | PartFeatureKind::DirectEdit
+            | PartFeatureKind::DeleteFace
+            | PartFeatureKind::ReplaceFace
+            | PartFeatureKind::Sculpt => self.dressup_wire_create(kind),
             PartFeatureKind::Hole => self.add_feature(
                 featureargs::KIND_HOLE,
                 json!({ "bodyKey": self.body_key_b64, "faceKey": self.face_key_b64, "diameter": 0.6 }),
@@ -265,7 +281,7 @@ impl PartFixture {
         }
     }
 
-    fn add_feature(&mut self, kind: &str, payload: Value) -> u64 {
+    pub(crate) fn add_feature(&mut self, kind: &str, payload: Value) -> u64 {
         let req = serde_json::to_string(&AddFeatureArgs {
             kind: kind.into(),
             args: JsonValue(Some(payload)),
@@ -387,7 +403,13 @@ impl PartFixture {
         )
     }
 
-    fn create_plane(&mut self, kind: &str, refs: Vec<String>, offset: &str, angle: &str) -> u64 {
+    pub(crate) fn create_plane(
+        &mut self,
+        kind: &str,
+        refs: Vec<String>,
+        offset: &str,
+        angle: &str,
+    ) -> u64 {
         let req = serde_json::to_string(&CreateWorkPlaneArgs {
             kind: kind.into(),
             refs: Some(refs),

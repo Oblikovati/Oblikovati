@@ -20,9 +20,8 @@ impl TransactionObserver for RejectUnexpectedObservation {
     }
 }
 
-#[test]
-fn nesting_overflow_preserves_group_and_is_visible() {
-    let snapshot = DocumentSnapshot {
+pub(crate) fn empty_test_snapshot() -> DocumentSnapshot {
+    DocumentSnapshot {
         work_geometry: Default::default(),
         sketches: Default::default(),
         attributes: Default::default(),
@@ -42,7 +41,12 @@ fn nesting_overflow_preserves_group_and_is_visible() {
         sketch_settings: None,
         parameters: ParameterCollection::new(UnitsOfMeasure::default()),
         properties: DocumentProperties::default(),
-    };
+    }
+}
+
+#[test]
+fn nesting_overflow_preserves_group_and_is_visible() {
+    let snapshot = empty_test_snapshot();
     let history = DocumentEditHistory::new(snapshot, RecipeIdAllocator::default()).unwrap();
     let mut session = DocumentSession::new(1, history, RejectUnexpectedObservation);
     session.begin("outer").unwrap();

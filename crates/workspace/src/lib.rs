@@ -15,9 +15,11 @@ mod session;
 mod types;
 mod update_slice;
 mod workspace;
+mod workspace_accessors;
 mod workspace_catalog;
 mod workspace_desktop;
 mod workspace_edits;
+mod workspace_express;
 mod workspace_io;
 mod workspace_state;
 mod workspace_tool_commit;
@@ -25,7 +27,13 @@ mod workspace_tool_commit;
 #[cfg(test)]
 mod coverage_unit_tests;
 #[cfg(test)]
+mod express_unit_tests;
+#[cfg(test)]
 mod host_unit_tests;
+#[cfg(test)]
+mod sketch_drag_unit_tests;
+#[cfg(test)]
+mod sketch_transform_unit_tests;
 #[cfg(test)]
 mod workspace_unit_tests;
 
@@ -34,7 +42,7 @@ pub use dispatch::{
 };
 
 pub use events::{DomainEvent, DomainEventBus, EventSubscription};
-pub use host::{WorkspaceHost, decode_wire_arguments, encode_wire_reply};
+pub use host::{CertifiedMovePreview, WorkspaceHost, decode_wire_arguments, encode_wire_reply};
 pub use oblikovati_storage::{DocumentFiles, MemoryDocumentFiles, NativeDocumentFiles};
 pub use preferences::{
     ApplicationOptions, ThemeDefinition, ThemeLibrary, UiScale, WorkspacePreferences,
@@ -46,3 +54,4 @@ pub use session::{DocumentSession, OpenDocument, PresentationDocument, SaveWarni
 pub use update_slice::CheckForUpdatesSlice;
 pub use workspace::{CameraState, Workspace, WorkspaceError};
 pub use workspace_desktop::{WorkspaceBrowserItem, WorkspaceDisplaySnapshot, WorkspaceFaceMesh};
+pub use workspace_state::CertifiedMoveScope;

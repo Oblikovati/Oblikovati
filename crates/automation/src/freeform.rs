@@ -22,16 +22,31 @@ pub struct PreparedFreeform {
 
 impl PreparedFreeform {
     /// Inspect the generated feature name (`Form1`, `Form2`, ...).
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(p: &oblikovati_automation::PreparedFreeform) { let _ = p.name(); }
+    /// ```
     pub fn name(&self) -> &str {
         &self.name
     }
 
-    /// Inspect the validated Freeform definition; example: `prepared.definition()`.
+    /// Inspect the validated Freeform definition.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(p: &oblikovati_automation::PreparedFreeform) { let _ = p.definition(); }
+    /// ```
     pub fn definition(&self) -> &FreeformDefinition {
         &self.definition
     }
 
     /// Add the prepared Freeform feature to a private candidate or transaction.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(p: oblikovati_automation::PreparedFreeform, s: &mut oblikovati_model::history::DocumentSnapshot, ids: &mut oblikovati_model::history::RecipeReservations<'_>) { let _ = p.create(s, ids); }
+    /// ```
     pub fn create(
         self,
         snapshot: &mut DocumentSnapshot,
@@ -44,7 +59,11 @@ impl PreparedFreeform {
 }
 
 /// Prepare a new Freeform feature (`Form1`, `Form2`, ...) containing an initial Box primitive.
-/// Example: `prepare_freeform_box(snapshot, spec, false)?`.
+///
+/// # Example
+/// ```no_run
+/// fn f(s: &oblikovati_model::history::DocumentSnapshot, spec: oblikovati_model::feature::freeform::FreeformBoxSpec) { let _ = oblikovati_automation::prepare_freeform_box(s, spec, false); }
+/// ```
 pub fn prepare_freeform_box(
     snapshot: &DocumentSnapshot,
     spec: FreeformBoxSpec,
@@ -58,7 +77,11 @@ pub fn prepare_freeform_box(
 }
 
 /// Prepare a new Freeform feature (`Form1`, `Form2`, ...) containing an initial Sphere primitive.
-/// Example: `prepare_freeform_sphere(snapshot, spec, false)?`.
+///
+/// # Example
+/// ```no_run
+/// fn f(s: &oblikovati_model::history::DocumentSnapshot, spec: oblikovati_model::feature::freeform::FreeformSphereSpec) { let _ = oblikovati_automation::prepare_freeform_sphere(s, spec, false); }
+/// ```
 pub fn prepare_freeform_sphere(
     snapshot: &DocumentSnapshot,
     spec: FreeformSphereSpec,
@@ -72,7 +95,11 @@ pub fn prepare_freeform_sphere(
 }
 
 /// Prepare a new Freeform feature (`Form1`, `Form2`, ...) containing an initial Cylinder primitive.
-/// Example: `prepare_freeform_cylinder(snapshot, spec, false)?`.
+///
+/// # Example
+/// ```no_run
+/// fn f(s: &oblikovati_model::history::DocumentSnapshot, spec: oblikovati_model::feature::freeform::FreeformCylinderSpec) { let _ = oblikovati_automation::prepare_freeform_cylinder(s, spec, false); }
+/// ```
 pub fn prepare_freeform_cylinder(
     snapshot: &DocumentSnapshot,
     spec: FreeformCylinderSpec,
@@ -86,7 +113,11 @@ pub fn prepare_freeform_cylinder(
 }
 
 /// Prepare a new Freeform feature (`Form1`, `Form2`, ...) containing an initial Torus primitive.
-/// Example: `prepare_freeform_torus(snapshot, spec, false)?`.
+///
+/// # Example
+/// ```no_run
+/// fn f(s: &oblikovati_model::history::DocumentSnapshot, spec: oblikovati_model::feature::freeform::FreeformTorusSpec) { let _ = oblikovati_automation::prepare_freeform_torus(s, spec, false); }
+/// ```
 pub fn prepare_freeform_torus(
     snapshot: &DocumentSnapshot,
     spec: FreeformTorusSpec,
@@ -99,9 +130,12 @@ pub fn prepare_freeform_torus(
     })
 }
 
-/// Prepare a new Freeform feature (`Form1`, `Form2`, ...) containing an initial Quadball primitive.
-/// Example: `prepare_freeform_quadball(snapshot, spec, false)?`.
 /// Prepare a new Freeform feature (`Form1`, `Form2`, ...) containing an initial Plane primitive.
+///
+/// # Example
+/// ```no_run
+/// fn f(s: &oblikovati_model::history::DocumentSnapshot, spec: oblikovati_model::feature::freeform::FreeformPlaneSpec) { let _ = oblikovati_automation::prepare_freeform_plane(s, spec, false); }
+/// ```
 pub fn prepare_freeform_plane(
     snapshot: &DocumentSnapshot,
     spec: FreeformPlaneSpec,
@@ -114,6 +148,12 @@ pub fn prepare_freeform_plane(
     })
 }
 
+/// Prepare a new Freeform feature (`Form1`, `Form2`, ...) containing an initial Quadball primitive.
+///
+/// # Example
+/// ```no_run
+/// fn f(s: &oblikovati_model::history::DocumentSnapshot, spec: oblikovati_model::feature::freeform::FreeformQuadballSpec) { let _ = oblikovati_automation::prepare_freeform_quadball(s, spec, false); }
+/// ```
 pub fn prepare_freeform_quadball(
     snapshot: &DocumentSnapshot,
     spec: FreeformQuadballSpec,
@@ -127,7 +167,11 @@ pub fn prepare_freeform_quadball(
 }
 
 /// Replace an existing Freeform feature's definition inside a transaction/preview candidate.
-/// Example: `replace_freeform(candidate, id, definition)?`.
+///
+/// # Example
+/// ```no_run
+/// fn f(s: &mut oblikovati_model::history::DocumentSnapshot, id: oblikovati_model::feature::FeatureId, def: oblikovati_model::feature::freeform::FreeformDefinition) { let _ = oblikovati_automation::replace_freeform(s, id, def); }
+/// ```
 pub fn replace_freeform(
     snapshot: &mut DocumentSnapshot,
     id: FeatureId,
@@ -138,48 +182,51 @@ pub fn replace_freeform(
         .map_err(|cause| Error(cause.to_string()))
 }
 
+fn update_freeform_definition(
+    snapshot: &mut DocumentSnapshot,
+    id: FeatureId,
+    transform: impl FnOnce(&FreeformDefinition) -> Result<FreeformDefinition, String>,
+) -> Result<FreeformDefinition, Error> {
+    let feature = snapshot
+        .work_geometry
+        .get(id)
+        .map_err(|cause| Error(cause.to_string()))?;
+    let oblikovati_model::feature::part::PartFeatureDefinition::Freeform(current) =
+        feature.definition()
+    else {
+        return Err(Error(format!(
+            "feature {id:?}: expected a Freeform feature"
+        )));
+    };
+    let updated = transform(current).map_err(Error)?;
+    replace_freeform(snapshot, id, updated.clone())?;
+    Ok(updated)
+}
+
 /// Append a validated Freeform primitive to an existing Form feature in place.
-/// Example: `append_freeform_primitive(snapshot, id, FreeformPrimitive::Box(spec))?`.
+///
+/// # Example
+/// ```no_run
+/// fn f(s: &mut oblikovati_model::history::DocumentSnapshot, id: oblikovati_model::feature::FeatureId, prim: oblikovati_model::feature::freeform::FreeformPrimitive) { let _ = oblikovati_automation::append_freeform_primitive(s, id, prim); }
+/// ```
 pub fn append_freeform_primitive(
     snapshot: &mut DocumentSnapshot,
     id: FeatureId,
     primitive: FreeformPrimitive,
 ) -> Result<FreeformDefinition, Error> {
-    let feature = snapshot
-        .work_geometry
-        .get(id)
-        .map_err(|cause| Error(cause.to_string()))?;
-    let oblikovati_model::feature::part::PartFeatureDefinition::Freeform(current) =
-        feature.definition()
-    else {
-        return Err(Error(format!(
-            "feature {id:?}: expected a Freeform feature"
-        )));
-    };
-    let updated = current.with_appended_primitive(primitive).map_err(Error)?;
-    replace_freeform(snapshot, id, updated.clone())?;
-    Ok(updated)
+    update_freeform_definition(snapshot, id, |cur| cur.with_appended_primitive(primitive))
 }
 
 /// Append a validated Freeform Thicken operation to an existing Form feature in place.
-/// Example: `append_freeform_thicken(snapshot, id, op)?`.
+///
+/// # Example
+/// ```no_run
+/// fn f(s: &mut oblikovati_model::history::DocumentSnapshot, id: oblikovati_model::feature::FeatureId, op: oblikovati_model::feature::freeform::FreeformThickenOp) { let _ = oblikovati_automation::append_freeform_thicken(s, id, op); }
+/// ```
 pub fn append_freeform_thicken(
     snapshot: &mut DocumentSnapshot,
     id: FeatureId,
     op: FreeformThickenOp,
 ) -> Result<FreeformDefinition, Error> {
-    let feature = snapshot
-        .work_geometry
-        .get(id)
-        .map_err(|cause| Error(cause.to_string()))?;
-    let oblikovati_model::feature::part::PartFeatureDefinition::Freeform(current) =
-        feature.definition()
-    else {
-        return Err(Error(format!(
-            "feature {id:?}: expected a Freeform feature"
-        )));
-    };
-    let updated = current.with_appended_thicken(op).map_err(Error)?;
-    replace_freeform(snapshot, id, updated.clone())?;
-    Ok(updated)
+    update_freeform_definition(snapshot, id, |cur| cur.with_appended_thicken(op))
 }

@@ -17,8 +17,8 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
             let mut changed = false;
             for body in bodies {
                 if let Some(cid) = self
-                    .ext
                     .unified_ux
+                    .as_ref()
                     .collection_id_for_body(doc_id, &body.key)
                 {
                     body.collection_id = cid.to_string();
