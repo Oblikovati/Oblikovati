@@ -145,8 +145,10 @@ pub(super) fn project_freedom_indicators(
                 let tip_px = window.sketch_pixel(plane, tip).ok()?;
                 let dx = (tip_px[0] - origin_px[0]) as f32;
                 let dy = (tip_px[1] - origin_px[1]) as f32;
+                const MIN_SCREEN_AXIS_LEN_PX: f32 = 1e-4; // tol:screen_space minimum projected freedom axis length
+
                 let len = dx.hypot(dy);
-                (len.is_finite() && len > 1e-4).then_some([dx / len, dy / len])
+                (len.is_finite() && len > MIN_SCREEN_AXIS_LEN_PX).then_some([dx / len, dy / len])
             })
             .collect();
     }

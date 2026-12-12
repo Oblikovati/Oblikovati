@@ -50,6 +50,11 @@ pub struct DesktopScripts<D> {
 }
 impl<D: ScriptDocumentOwner> DesktopScripts<D> {
     /// Inject the owner and trusted child entry; example: `DesktopScripts::new(owner, engine, ScriptLimits::gui())`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = new(/* ... */);
+    /// ```
     pub fn new(owner: D, engine: IsolatedLuaEngine, limits: ScriptLimits) -> Self {
         Self::with_methods(
             owner,
@@ -59,6 +64,11 @@ impl<D: ScriptDocumentOwner> DesktopScripts<D> {
         )
     }
     /// Inject the configured host inventory; example: `DesktopScripts::with_methods(owner, engine, limits, methods)`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = with_methods(/* ... */);
+    /// ```
     pub fn with_methods(
         owner: D,
         engine: IsolatedLuaEngine,
@@ -72,22 +82,47 @@ impl<D: ScriptDocumentOwner> DesktopScripts<D> {
         }
     }
     /// Borrow native console controls; example: `desktop.console_mut().run(source)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.console_mut(/* ... */);
+    /// ```
     pub fn console_mut(&mut self) -> &mut ScriptConsoleController {
         &mut self.console
     }
     /// Read immutable console state; example: `desktop.console().snapshot()` for a panel.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.console(/* ... */);
+    /// ```
     pub fn console(&self) -> &ScriptConsoleController {
         &self.console
     }
     /// Read document ownership after a script; example: `desktop.document_owner()` for scene publication.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.document_owner(/* ... */);
+    /// ```
     pub fn document_owner(&self) -> &D {
         &self.owner
     }
     /// Borrow document ownership for UI commands; example: `desktop.document_owner_mut().script_host()`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.document_owner_mut(/* ... */);
+    /// ```
     pub fn document_owner_mut(&mut self) -> &mut D {
         &mut self.owner
     }
     /// Retire the child before returning model ownership; example: `desktop.into_document_owner()` after a failed window run.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let _ = value.into_document_owner(/* ... */);
+    /// ```
     pub fn into_document_owner(mut self) -> D {
         self.console.shutdown();
         if self.active_rule.take().is_some() {

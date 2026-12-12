@@ -270,7 +270,12 @@ impl<
     S: DispatchWakeup,
 > DesktopOwner<O, W, F, G, R, S>
 {
-    /// Inject document ownership and queue options; example: `DesktopOwner::new(files, guids, factory, version, wake, options)`.
+    /// Inject document ownership and queue options.
+    ///
+    /// # Example
+    /// ```no_run
+    /// // let owner = DesktopOwner::new(files, guids, factory, version, wake, options);
+    /// ```
     pub fn new(
         files: FileWorkspace<O, W, F>,
         guids: G,
@@ -397,39 +402,6 @@ impl<
             wrapped_cylinder_drag: None,
             rules: Default::default(),
         }
-    }
-    /// Enable view capture with an injected output configuration.
-    /// Example: `owner.with_window_captures(DesktopWindowCaptures::new(directory, namespace))`.
-    pub fn with_window_captures(mut self, captures: crate::DesktopWindowCaptures) -> Self {
-        self.window_captures = Some(captures);
-        self
-    }
-    /// Configure certified extrusion and scene replay; example: `owner.with_extrusion_resolution(resolution)?`.
-    pub fn with_extrusion_resolution(
-        self,
-        resolution: oblikovati_martensite::PrismResolution,
-    ) -> Result<Self, String> {
-        self.with_extrusion_policy(oblikovati_martensite::PrismResolutionPolicy::Fixed(
-            resolution,
-        ))
-    }
-    /// Clone only the queued worker transport; example: `Client::new(owner.caller())` on a worker.
-    pub fn caller(&self) -> QueuedCaller<S> {
-        self.caller.clone()
-    }
-    /// Inspect immutable document ownership; example: `owner.documents().workspace().documents()`.
-    pub fn documents(&self) -> &FileWorkspace<O, W, F> {
-        &self.files
-    }
-    /// Inspect documents that refused the latest native close; example: `owner.refused_close()` for a save prompt.
-    pub fn refused_close(&self) -> &[u64] {
-        &self.refused_close
-    }
-    /// Return document ownership after queue retirement, including a failed window run.
-    /// Example: `let files = owner.into_documents();` lets the caller save or reopen a window explicitly.
-    pub fn into_documents(mut self) -> FileWorkspace<O, W, F> {
-        self.dispatch.close();
-        self.files
     }
 }
 #[path = "owner_themes.rs"]

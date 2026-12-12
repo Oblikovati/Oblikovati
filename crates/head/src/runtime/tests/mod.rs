@@ -3,6 +3,7 @@
 //! keyboard routing, Model Browser unified edit, `AccessKit`, and zero-Martensite isolation.
 
 mod drawing_canvas_tests;
+mod express_producer_tests;
 mod updater_wire_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod wire_server_tests;
@@ -49,6 +50,13 @@ use oblikovati_viewport::{ViewportInput, ViewportModifiers, ViewportPhysicalKey}
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::{Value, json};
 use std::path::Path;
+use std::sync::{Mutex, MutexGuard};
+
+static GUI_CONTEXT_LOCK: Mutex<()> = Mutex::new(());
+
+pub(super) fn lock_gui_runtime() -> MutexGuard<'static, ()> {
+    GUI_CONTEXT_LOCK.lock().unwrap_or_else(|e| e.into_inner())
+}
 
 pub(super) fn dummy_capture() -> Result<ViewportCapture, String> {
     Ok(ViewportCapture {
