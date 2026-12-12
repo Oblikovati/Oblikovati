@@ -1,141 +1,74 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Declarative `PanelSection` builders for Class-A Surfacing tools (F01-F03).
+//! Declarative `PanelSection` lookup table for Class-A Surfacing tools (F01-F03).
 
 use super::SurfacingPanelKind as K;
-use oblikovati_command_core::{PanelControlSpec, PanelSection, SelectorKind};
+use crate::declarative::property_panel::blueprint::{
+    SectionBlueprint, chc, materialize_sections, qty, sec, sel, tog, txt,
+};
+use oblikovati_command_core::{PanelSection, SelectorKind};
 use oblikovati_foundation::Dimension;
 
-pub(super) fn build_sections(kind: K) -> Vec<PanelSection> {
-    match kind {
-        K::ConstructionPlane
-        | K::ConstructionPoint
-        | K::ConstructionVector
-        | K::PickFilter
-        | K::StudioCamera => build_f01_sections(kind),
-        K::SymmetryPlane
-        | K::CvSculpt
-        | K::MoveCvNormal
-        | K::ProportionalCvMod
-        | K::TransformObject
-        | K::SetPivot
-        | K::SurfaceArray => build_f02_sections(kind),
-        K::CvCurve
-        | K::EditPointCurve
-        | K::KeypointCurve
-        | K::BlendCurve
-        | K::CurveFillet
-        | K::OffsetCurve
-        | K::SectionCurve => build_f03_sections(kind),
-        K::Skin
-        | K::Rail
-        | K::Square
-        | K::SurfaceRevolve
-        | K::SurfacePrimitive
-        | K::SetPlanar
-        | K::SurfaceOffset => super::sections_f04_f07::build_f04_sections(kind),
-        K::SurfaceFillet | K::FreeformBlend | K::Flange | K::BallCorner | K::TubeFlange => {
-            super::sections_f04_f07::build_f05_sections(kind)
-        }
-        K::TrimSurface
-        | K::UntrimSurface
-        | K::ExtendSurface
-        | K::ReverseSurface
-        | K::ShellBoolean => super::sections_f04_f07::build_f06_sections(kind),
-        K::AlignSurface
-        | K::RebuildSurface
-        | K::FairSurface
-        | K::RebuildCurve
-        | K::FairCurve
-        | K::PlanarizeCurve => super::sections_f04_f07::build_f07_sections(kind),
-        K::DiagnosticShading
-        | K::CurvatureComb
-        | K::SurfaceCurvature
-        | K::DraftAnalysis
-        | K::ZebraAnalysis
-        | K::ContinuityCheck => super::sections_f08_f13::build_f08_sections(kind),
-        K::DeviationMap
-        | K::PointLocator
-        | K::CurveCurvatureLocator
-        | K::SurfaceContinuityLocator
-        | K::MeasureDistance
-        | K::MinMaxGap => super::sections_f08_f13::build_f09_sections(kind),
-        K::SubdPrimitive
-        | K::SubdExtrude
-        | K::SubdCrease
-        | K::SubdBridge
-        | K::SubdToNurbs
-        | K::SubdAlignToCurve => super::sections_f08_f13::build_f10_sections(kind),
-        K::NurbsToMesh
-        | K::MeshSmooth
-        | K::MeshReduce
-        | K::MeshHoleFill
-        | K::MeshOffset
-        | K::FitNurbsFromMesh => super::sections_f08_f13::build_f11_sections(kind),
-        K::LatticeFfd
-        | K::BendDeform
-        | K::TwistDeform
-        | K::TaperDeform
-        | K::StretchDeform
-        | K::CanvasMarkup => super::sections_f08_f13::build_f12_sections(kind),
-        K::LayerCollections
-        | K::DisplayStyle
-        | K::StudioLighting
-        | K::StageWorkspace
-        | K::TurntableAnimation => super::sections_f08_f13::build_f13_sections(kind),
-    }
-}
-
-fn build_f01_sections(kind: K) -> Vec<PanelSection> {
-    match kind {
-        K::ConstructionPlane => vec![section(
+const SECTIONS_F01_F03: &[(K, &[SectionBlueprint])] = &[
+    (
+        K::ConstructionPlane,
+        &[sec(
             "plane_ref",
             "Reference",
-            vec![
-                selector(
+            &[
+                sel(
                     "reference",
                     "Reference Plane",
                     SelectorKind::WorkPlane,
                     1,
                     Some(1),
                 ),
-                quantity("offset", "Offset", Dimension::Length, "20 mm"),
-                toggle("flip_normal", "Flip Normal", false),
+                qty("offset", "Offset", Dimension::Length, "20 mm"),
+                tog("flip_normal", "Flip Normal", false),
             ],
         )],
-        K::ConstructionPoint => vec![section(
+    ),
+    (
+        K::ConstructionPoint,
+        &[sec(
             "point_def",
             "Position",
-            vec![
-                choice(
+            &[
+                chc(
                     "mode",
                     "Mode",
                     &["Position", "On Curve", "Intersection"],
                     "Position",
                 ),
-                quantity("x", "X", Dimension::Length, "0 mm"),
-                quantity("y", "Y", Dimension::Length, "0 mm"),
-                quantity("z", "Z", Dimension::Length, "0 mm"),
+                qty("x", "X", Dimension::Length, "0 mm"),
+                qty("y", "Y", Dimension::Length, "0 mm"),
+                qty("z", "Z", Dimension::Length, "0 mm"),
             ],
         )],
-        K::ConstructionVector => vec![section(
+    ),
+    (
+        K::ConstructionVector,
+        &[sec(
             "vector_def",
             "Vector",
-            vec![
-                choice(
+            &[
+                chc(
                     "mode",
                     "Definition",
                     &["Two Points", "Normal to Surface", "Axis"],
                     "Two Points",
                 ),
-                quantity("length", "Length", Dimension::Length, "50 mm"),
-                toggle("reverse", "Reverse Direction", false),
+                qty("length", "Length", Dimension::Length, "50 mm"),
+                tog("reverse", "Reverse Direction", false),
             ],
         )],
-        K::PickFilter => vec![section(
+    ),
+    (
+        K::PickFilter,
+        &[sec(
             "pick_mode",
             "Filter",
-            vec![
-                choice(
+            &[
+                chc(
                     "entity_kind",
                     "Pick Mode",
                     &[
@@ -150,296 +83,276 @@ fn build_f01_sections(kind: K) -> Vec<PanelSection> {
                     ],
                     "Object",
                 ),
-                toggle("pick_chain", "Tangent Chain", false),
-                toggle("pick_visible_only", "Visible Only", true),
+                tog("pick_chain", "Tangent Chain", false),
+                tog("pick_visible_only", "Visible Only", true),
             ],
         )],
-        K::StudioCamera => vec![section(
+    ),
+    (
+        K::StudioCamera,
+        &[sec(
             "camera",
             "Camera",
-            vec![
-                quantity("fov", "Field of View", Dimension::Angle, "45 deg"),
-                quantity("near_clip", "Near Clip", Dimension::Length, "1 mm"),
-                toggle("true_scale", "1:1 True Scale", false),
+            &[
+                qty("fov", "Field of View", Dimension::Angle, "45 deg"),
+                qty("near_clip", "Near Clip", Dimension::Length, "1 mm"),
+                tog("true_scale", "1:1 True Scale", false),
             ],
         )],
-        _ => Vec::new(),
-    }
-}
-
-fn build_f02_sections(kind: K) -> Vec<PanelSection> {
-    match kind {
-        K::SymmetryPlane => vec![section(
+    ),
+    (
+        K::SymmetryPlane,
+        &[sec(
             "symmetry",
             "Symmetry",
-            vec![
-                selector(
+            &[
+                sel(
                     "work_plane",
                     "Work Plane",
                     SelectorKind::WorkPlane,
                     1,
                     Some(1),
                 ),
-                choice(
+                chc(
                     "continuity",
                     "Centerline Continuity",
                     &["None", "G1", "G2"],
                     "G1",
                 ),
-                toggle("enabled", "Show Symmetry Mirror", true),
-                toggle("show_zebra", "Show Zebra Stripes", false),
+                tog("enabled", "Show Symmetry Mirror", true),
+                tog("show_zebra", "Show Zebra Stripes", false),
             ],
         )],
-        K::CvSculpt => vec![section(
+    ),
+    (
+        K::CvSculpt,
+        &[sec(
             "cv_sculpt",
             "CV Displacement",
-            vec![
-                selector("surface", "Target Surface", SelectorKind::Face, 1, Some(1)),
-                choice("frame", "Move Frame", &["NUV", "XYZ", "Slide"], "NUV"),
-                quantity("delta_u", "Delta U", Dimension::Length, "0 mm"),
-                quantity("delta_v", "Delta V", Dimension::Length, "0 mm"),
-                quantity("delta_n", "Delta N", Dimension::Length, "10 mm"),
+            &[
+                sel("surface", "Target Surface", SelectorKind::Face, 1, Some(1)),
+                chc("frame", "Move Frame", &["NUV", "XYZ", "Slide"], "NUV"),
+                qty("delta_u", "Delta U", Dimension::Length, "0 mm"),
+                qty("delta_v", "Delta V", Dimension::Length, "0 mm"),
+                qty("delta_n", "Delta N", Dimension::Length, "10 mm"),
             ],
         )],
-        K::MoveCvNormal => vec![section(
+    ),
+    (
+        K::MoveCvNormal,
+        &[sec(
             "move_cv_normal",
             "Normal Offset",
-            vec![
-                selector("surface", "Target Surface", SelectorKind::Face, 1, Some(1)),
-                quantity("distance", "Normal Distance", Dimension::Length, "5 mm"),
-                toggle("preserve_tangent", "Lock Boundary Tangents", true),
+            &[
+                sel("surface", "Target Surface", SelectorKind::Face, 1, Some(1)),
+                qty("distance", "Normal Distance", Dimension::Length, "5 mm"),
+                tog("preserve_tangent", "Lock Boundary Tangents", true),
             ],
         )],
-        K::ProportionalCvMod => vec![section(
+    ),
+    (
+        K::ProportionalCvMod,
+        &[sec(
             "proportional_cv",
             "Proportional Falloff",
-            vec![
-                selector("surface", "Target Surface", SelectorKind::Face, 1, Some(1)),
-                quantity("radius", "Falloff Radius", Dimension::Length, "40 mm"),
-                choice(
+            &[
+                sel("surface", "Target Surface", SelectorKind::Face, 1, Some(1)),
+                qty("radius", "Falloff Radius", Dimension::Length, "40 mm"),
+                chc(
                     "falloff",
                     "Falloff Profile",
                     &["Linear", "Smooth", "Bell"],
                     "Smooth",
                 ),
-                quantity("delta_n", "Crown Offset", Dimension::Length, "10 mm"),
+                qty("delta_n", "Crown Offset", Dimension::Length, "10 mm"),
             ],
         )],
-        K::TransformObject => vec![section(
+    ),
+    (
+        K::TransformObject,
+        &[sec(
             "transform",
             "Transform",
-            vec![
-                selector("targets", "Objects", SelectorKind::Body, 1, None),
-                choice(
+            &[
+                sel("targets", "Objects", SelectorKind::Body, 1, None),
+                chc(
                     "mode",
                     "Operation",
                     &["Move", "Rotate", "Uniform Scale", "Non-Proportional Scale"],
                     "Move",
                 ),
-                quantity("distance", "Distance", Dimension::Length, "10 mm"),
-                quantity("angle", "Angle", Dimension::Angle, "0 deg"),
+                qty("distance", "Distance", Dimension::Length, "10 mm"),
+                qty("angle", "Angle", Dimension::Angle, "0 deg"),
             ],
         )],
-        K::SetPivot => vec![section(
+    ),
+    (
+        K::SetPivot,
+        &[sec(
             "pivot",
             "Pivot & Local Axes",
-            vec![
-                selector("target", "Object", SelectorKind::Body, 1, Some(1)),
-                choice(
+            &[
+                sel("target", "Object", SelectorKind::Body, 1, Some(1)),
+                chc(
                     "placement",
                     "Placement",
                     &["Center Pivot", "Origin", "Custom Point"],
                     "Center Pivot",
                 ),
-                toggle("align_to_plane", "Align Local Axes to Work Plane", false),
+                tog("align_to_plane", "Align Local Axes to Work Plane", false),
             ],
         )],
-        K::SurfaceArray => vec![section(
+    ),
+    (
+        K::SurfaceArray,
+        &[sec(
             "array",
             "Array Layout",
-            vec![
-                selector("source", "Source Geometry", SelectorKind::Body, 1, None),
-                choice(
+            &[
+                sel("source", "Source Geometry", SelectorKind::Body, 1, None),
+                chc(
                     "kind",
                     "Array Type",
                     &["Linear", "Path", "Surface UV"],
                     "Linear",
                 ),
-                text("count", "Instance Count", "4"),
-                quantity("spacing", "Spacing", Dimension::Length, "25 mm"),
+                txt("count", "Instance Count", "4", true),
+                qty("spacing", "Spacing", Dimension::Length, "25 mm"),
             ],
         )],
-        _ => Vec::new(),
-    }
-}
-
-fn build_f03_sections(kind: K) -> Vec<PanelSection> {
-    match kind {
-        K::CvCurve => vec![section(
+    ),
+    (
+        K::CvCurve,
+        &[sec(
             "cv_curve",
             "CV Curve",
-            vec![
-                choice("degree", "Degree", &["1", "2", "3", "5", "7"], "3"),
-                choice("knots", "Knot Spacing", &["Chord", "Uniform"], "Chord"),
-                toggle("closed", "Closed Periodic", false),
+            &[
+                chc("degree", "Degree", &["1", "2", "3", "5", "7"], "3"),
+                chc("knots", "Knot Spacing", &["Chord", "Uniform"], "Chord"),
+                tog("closed", "Closed Periodic", false),
             ],
         )],
-        K::EditPointCurve => vec![section(
+    ),
+    (
+        K::EditPointCurve,
+        &[sec(
             "ep_curve",
             "Edit-Point Curve",
-            vec![
-                choice("degree", "Degree", &["2", "3", "5"], "3"),
-                choice(
+            &[
+                chc("degree", "Degree", &["2", "3", "5"], "3"),
+                chc(
                     "param",
                     "Parameterization",
                     &["Chord", "Centripetal", "Uniform"],
                     "Chord",
                 ),
-                toggle("show_comb", "Show Curvature Comb", false),
+                tog("show_comb", "Show Curvature Comb", false),
             ],
         )],
-        K::KeypointCurve => vec![section(
+    ),
+    (
+        K::KeypointCurve,
+        &[sec(
             "kp_curve",
             "Keypoint Shape",
-            vec![
-                choice(
+            &[
+                chc(
                     "shape",
                     "Primitive",
                     &["Line", "3-Point Arc", "Circle", "Ellipse"],
                     "3-Point Arc",
                 ),
-                quantity("radius", "Radius", Dimension::Length, "25 mm"),
-                quantity("sweep", "Sweep Angle", Dimension::Angle, "180 deg"),
+                qty("radius", "Radius", Dimension::Length, "25 mm"),
+                qty("sweep", "Sweep Angle", Dimension::Angle, "180 deg"),
             ],
         )],
-        K::BlendCurve => vec![section(
+    ),
+    (
+        K::BlendCurve,
+        &[sec(
             "blend_curve",
             "Class-A Blend",
-            vec![
-                selector("curves", "Input Curves", SelectorKind::Edge, 2, Some(2)),
-                choice(
+            &[
+                sel("curves", "Input Curves", SelectorKind::Edge, 2, Some(2)),
+                chc(
                     "start_continuity",
                     "Start Continuity",
                     &["G0", "G1", "G2", "G3"],
                     "G2",
                 ),
-                choice(
+                chc(
                     "end_continuity",
                     "End Continuity",
                     &["G0", "G1", "G2", "G3"],
                     "G2",
                 ),
-                quantity("start_scale", "Start Scale", Dimension::Unitless, "1.0"),
-                quantity("end_scale", "End Scale", Dimension::Unitless, "1.0"),
+                qty("start_scale", "Start Scale", Dimension::Unitless, "1.0"),
+                qty("end_scale", "End Scale", Dimension::Unitless, "1.0"),
             ],
         )],
-        K::CurveFillet => vec![section(
+    ),
+    (
+        K::CurveFillet,
+        &[sec(
             "curve_fillet",
             "Curve Fillet",
-            vec![
-                selector("curves", "Curves", SelectorKind::Edge, 2, Some(2)),
-                quantity("radius", "Radius", Dimension::Length, "15 mm"),
-                choice(
+            &[
+                sel("curves", "Curves", SelectorKind::Edge, 2, Some(2)),
+                qty("radius", "Radius", Dimension::Length, "15 mm"),
+                chc(
                     "continuity",
                     "Continuity",
                     &["Circular", "G2 Curvature", "G3"],
                     "G2 Curvature",
                 ),
-                toggle("trim_inputs", "Trim Original Curves", true),
+                tog("trim_inputs", "Trim Original Curves", true),
             ],
         )],
-        K::OffsetCurve => vec![section(
+    ),
+    (
+        K::OffsetCurve,
+        &[sec(
             "offset_curve",
             "Offset Curve",
-            vec![
-                selector("curve", "Source Curve", SelectorKind::Edge, 1, Some(1)),
-                quantity("distance", "Offset Distance", Dimension::Length, "10 mm"),
-                toggle("both_sides", "Both Sides", false),
+            &[
+                sel("curve", "Source Curve", SelectorKind::Edge, 1, Some(1)),
+                qty("distance", "Offset Distance", Dimension::Length, "10 mm"),
+                tog("both_sides", "Both Sides", false),
             ],
         )],
-        K::SectionCurve => vec![section(
+    ),
+    (
+        K::SectionCurve,
+        &[sec(
             "section_curve",
             "Section Curve",
-            vec![
-                selector("surface", "Target Surface", SelectorKind::Face, 1, Some(1)),
-                selector(
+            &[
+                sel("surface", "Target Surface", SelectorKind::Face, 1, Some(1)),
+                sel(
                     "plane",
                     "Cutting Plane",
                     SelectorKind::WorkPlane,
                     1,
                     Some(1),
                 ),
-                choice("degree", "Fit Degree", &["2", "3", "5"], "3"),
+                chc("degree", "Fit Degree", &["2", "3", "5"], "3"),
             ],
         )],
-        _ => Vec::new(),
-    }
-}
+    ),
+];
 
-pub(crate) fn section(id: &str, title: &str, controls: Vec<PanelControlSpec>) -> PanelSection {
-    PanelSection {
-        id: id.into(),
-        title: title.into(),
-        collapsed: false,
-        controls,
-    }
-}
+const ALL_SECTION_TABLES: &[&[(K, &[SectionBlueprint])]] = &[
+    SECTIONS_F01_F03,
+    super::sections_f04_f07::SECTIONS_F04_F07,
+    super::sections_f08_f10::SECTIONS_F08_F10,
+    super::sections_f11_f13::SECTIONS_F11_F13,
+];
 
-pub(crate) fn selector(
-    id: &str,
-    label: &str,
-    kind: SelectorKind,
-    min_count: usize,
-    max_count: Option<usize>,
-) -> PanelControlSpec {
-    PanelControlSpec::Selector {
-        id: id.into(),
-        label: label.into(),
-        kind,
-        min_count,
-        max_count,
-        selected_count: 0,
-    }
-}
-
-pub(crate) fn quantity(
-    id: &str,
-    label: &str,
-    dimension: Dimension,
-    expr: &str,
-) -> PanelControlSpec {
-    PanelControlSpec::QuantityInput {
-        id: id.into(),
-        label: label.into(),
-        dimension,
-        expression: expr.into(),
-        parameter_menu: true,
-    }
-}
-
-pub(crate) fn choice(id: &str, label: &str, options: &[&str], selected: &str) -> PanelControlSpec {
-    PanelControlSpec::EnumChoice {
-        id: id.into(),
-        label: label.into(),
-        options: options.iter().map(|s| (*s).to_owned()).collect(),
-        selected: selected.into(),
-        radio: false,
-    }
-}
-
-pub(crate) fn toggle(id: &str, label: &str, checked: bool) -> PanelControlSpec {
-    PanelControlSpec::Toggle {
-        id: id.into(),
-        label: label.into(),
-        checked,
-    }
-}
-
-pub(super) fn text(id: &str, label: &str, value: &str) -> PanelControlSpec {
-    PanelControlSpec::TextInput {
-        id: id.into(),
-        label: label.into(),
-        value: value.into(),
-        required: true,
-    }
+pub(super) fn build_sections(kind: K) -> Vec<PanelSection> {
+    ALL_SECTION_TABLES
+        .iter()
+        .flat_map(|table| table.iter())
+        .find(|(entry, _)| *entry == kind)
+        .map(|(_, sections)| materialize_sections(sections))
+        .unwrap_or_default()
 }

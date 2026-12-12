@@ -10,6 +10,7 @@ pub mod catalog_chrome;
 pub mod catalog_search;
 pub mod command_window;
 pub mod customize;
+pub mod drawing_canvas;
 pub mod drawing_panels;
 pub mod engine_host;
 pub mod icon_bank_cache;

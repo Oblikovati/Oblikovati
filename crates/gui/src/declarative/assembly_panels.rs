@@ -3,7 +3,9 @@
 //! Assembly tools (constraints, joints, BOM, patterns, mirror, copy, in-place edit,
 //! simplify, express mode, and occurrence properties; #4302).
 
-use super::surfacing_panels::{choice, quantity, section, selector, toggle};
+use super::property_panel::blueprint::{
+    SectionBlueprint, chc, materialize_sections, qty, sec, sel, tog,
+};
 use oblikovati_command_core::{PanelSection, PropertyPanelSpec, SelectorKind, ToolLaunchMode};
 use oblikovati_foundation::Dimension;
 
@@ -27,6 +29,101 @@ pub enum AssemblyPanelKind {
     OccurrenceProperties,
 }
 
+const ASSEMBLY_META: &[(AssemblyPanelKind, &str, &str, &str)] = &[
+    (
+        AssemblyPanelKind::PlaceComponent,
+        "Assembly.PlaceComponent",
+        "Place Component",
+        "Select a part or subassembly file and pick placement position",
+    ),
+    (
+        AssemblyPanelKind::FreeMove,
+        "Assembly.FreeMove",
+        "Free Move",
+        "Select a component occurrence and drag to translate in 3D space",
+    ),
+    (
+        AssemblyPanelKind::FreeRotate,
+        "Assembly.FreeRotate",
+        "Free Rotate",
+        "Select a component occurrence and drag to rotate about its center",
+    ),
+    (
+        AssemblyPanelKind::Constraint,
+        "Assembly.Constraint",
+        "Place Constraint",
+        "Select two mating geometries and choose Mate, Flush, Angle, Tangent, or Insert",
+    ),
+    (
+        AssemblyPanelKind::ConstraintSet,
+        "Assembly.ConstraintSet",
+        "Constraint Set",
+        "Select two coordinate systems to lock all six degrees of freedom",
+    ),
+    (
+        AssemblyPanelKind::Joint,
+        "Assembly.Joint",
+        "Place Joint",
+        "Select two joint origins and configure joint type, gap, and limits",
+    ),
+    (
+        AssemblyPanelKind::ComponentPattern,
+        "Assembly.ComponentPattern",
+        "Pattern Components",
+        "Select seed components and specify Associative, Rectangular, or Circular layout",
+    ),
+    (
+        AssemblyPanelKind::ComponentMirror,
+        "Assembly.ComponentMirror",
+        "Mirror Components",
+        "Select components and mirror plane to create mirrored or reused instances",
+    ),
+    (
+        AssemblyPanelKind::ComponentCopy,
+        "Assembly.ComponentCopy",
+        "Copy Components",
+        "Select components and choose copy, reuse, or exclude disposition",
+    ),
+    (
+        AssemblyPanelKind::BillOfMaterials,
+        "Assembly.BillOfMaterials",
+        "Bill of Materials",
+        "Inspect Structured, Parts Only, or Model Data BOM and export CSV",
+    ),
+    (
+        AssemblyPanelKind::Simplify,
+        "Assembly.Simplify",
+        "Simplify Assembly",
+        "Exclude components, fill voids, remove features, and output a simplified part",
+    ),
+    (
+        AssemblyPanelKind::InPlaceEdit,
+        "Assembly.InPlaceEdit",
+        "Create In-Place Component",
+        "Specify new component filename, template, BOM structure, and placement plane",
+    ),
+    (
+        AssemblyPanelKind::ExpressMode,
+        "Assembly.ExpressMode",
+        "Express Mode",
+        "Configure lightweight cached display threshold and Load Full toggle",
+    ),
+    (
+        AssemblyPanelKind::Finish,
+        "Assembly.Finish",
+        "Assembly Finish",
+        "Select component faces and apply appearance, coating, or surface finish",
+    ),
+    (
+        AssemblyPanelKind::OccurrenceProperties,
+        "Assembly.OccurrenceProperties",
+        "Occurrence Properties",
+        "Inspect and edit grounding, visibility, enabled, adaptive, flexible, and BOM structure",
+    ),
+];
+
+const _: () = assert!(ASSEMBLY_META.len() == AssemblyPanelKind::ALL.len());
+
 impl AssemblyPanelKind {
     /// Complete ordered list of every declarative Assembly panel kind.
     pub const ALL: &'static [Self] = &[
@@ -48,175 +145,139 @@ impl AssemblyPanelKind {
     ];
 
     const fn meta(self) -> (&'static str, &'static str, &'static str) {
-        match self {
-            Self::PlaceComponent => (
-                "Assembly.PlaceComponent",
-                "Place Component",
-                "Select a part or subassembly file and pick placement position",
-            ),
-            Self::FreeMove => (
-                "Assembly.FreeMove",
-                "Free Move",
-                "Select a component occurrence and drag to translate in 3D space",
-            ),
-            Self::FreeRotate => (
-                "Assembly.FreeRotate",
-                "Free Rotate",
-                "Select a component occurrence and drag to rotate about its center",
-            ),
-            Self::Constraint => (
-                "Assembly.Constraint",
-                "Place Constraint",
-                "Select two mating geometries and choose Mate, Flush, Angle, Tangent, or Insert",
-            ),
-            Self::ConstraintSet => (
-                "Assembly.ConstraintSet",
-                "Constraint Set",
-                "Select two coordinate systems to lock all six degrees of freedom",
-            ),
-            Self::Joint => (
-                "Assembly.Joint",
-                "Place Joint",
-                "Select two joint origins and configure joint type, gap, and limits",
-            ),
-            Self::ComponentPattern => (
-                "Assembly.ComponentPattern",
-                "Pattern Components",
-                "Select seed components and specify Associative, Rectangular, or Circular layout",
-            ),
-            Self::ComponentMirror => (
-                "Assembly.ComponentMirror",
-                "Mirror Components",
-                "Select components and mirror plane to create mirrored or reused instances",
-            ),
-            Self::ComponentCopy => (
-                "Assembly.ComponentCopy",
-                "Copy Components",
-                "Select components and choose copy, reuse, or exclude disposition",
-            ),
-            Self::BillOfMaterials => (
-                "Assembly.BillOfMaterials",
-                "Bill of Materials",
-                "Inspect Structured, Parts Only, or Model Data BOM and export CSV",
-            ),
-            Self::Simplify => (
-                "Assembly.Simplify",
-                "Simplify Assembly",
-                "Exclude components, fill voids, remove features, and output a simplified part",
-            ),
-            Self::InPlaceEdit => (
-                "Assembly.InPlaceEdit",
-                "Create In-Place Component",
-                "Specify new component filename, template, BOM structure, and placement plane",
-            ),
-            Self::ExpressMode => (
-                "Assembly.ExpressMode",
-                "Express Mode",
-                "Configure lightweight cached display threshold and Load Full toggle",
-            ),
-            Self::Finish => (
-                "Assembly.Finish",
-                "Assembly Finish",
-                "Select component faces and apply appearance, coating, or surface finish",
-            ),
-            Self::OccurrenceProperties => (
-                "Assembly.OccurrenceProperties",
-                "Occurrence Properties",
-                "Inspect and edit grounding, visibility, enabled, adaptive, flexible, and BOM structure",
-            ),
-        }
+        let (_, id, title, prompt) = ASSEMBLY_META[self as usize];
+        (id, title, prompt)
     }
 
     /// Canonical command ID for this assembly panel.
+    ///
+    /// # Example
+    /// ```ignore
+    /// assert_eq!(AssemblyPanelKind::Joint.command_id(), "Assembly.Joint");
+    /// ```
     pub const fn command_id(self) -> &'static str {
         self.meta().0
     }
 
     /// Resolve a canonical command ID back into its [`AssemblyPanelKind`].
+    ///
+    /// # Example
+    /// ```ignore
+    /// assert_eq!(AssemblyPanelKind::from_command_id("Assembly.Joint"), Some(AssemblyPanelKind::Joint));
+    /// ```
     pub fn from_command_id(id: &str) -> Option<Self> {
         Self::ALL.iter().copied().find(|k| k.command_id() == id)
     }
 
     /// Human-readable panel title displayed in the docked `Properties` panel and AccessKit tree.
+    ///
+    /// # Example
+    /// ```ignore
+    /// assert_eq!(AssemblyPanelKind::Joint.title(), "Place Joint");
+    /// ```
     pub const fn title(self) -> &'static str {
         self.meta().1
     }
 
     /// Status-bar and AccessKit prompt shown while the panel awaits viewport picks.
+    ///
+    /// # Example
+    /// ```ignore
+    /// assert!(!AssemblyPanelKind::Joint.prompt().is_empty());
+    /// ```
     pub const fn prompt(self) -> &'static str {
         self.meta().2
     }
 
     /// Build the canonical [`PropertyPanelSpec`] rendered by [`super::GenericPropertyPanel`].
+    ///
+    /// # Example
+    /// ```ignore
+    /// let spec = AssemblyPanelKind::Constraint.panel_spec(ToolLaunchMode::Create);
+    /// assert_eq!(spec.command_id, "Assembly.Constraint");
+    /// ```
     pub fn panel_spec(self, mode: ToolLaunchMode) -> PropertyPanelSpec {
-        let title = match mode {
-            ToolLaunchMode::Create => self.title().to_owned(),
-            ToolLaunchMode::Edit { .. } => format!("Edit {}", self.title()),
-        };
+        let title = super::property_panel::panel_title(&mode, self.title());
         let mut spec = PropertyPanelSpec::new(self.command_id(), title);
         spec.sections = build_sections(self);
         spec
     }
 }
 
-fn build_sections(kind: AssemblyPanelKind) -> Vec<PanelSection> {
-    match kind {
-        AssemblyPanelKind::PlaceComponent => vec![section(
+const ASSEMBLY_SECTIONS: &[(AssemblyPanelKind, &[SectionBlueprint])] = &[
+    (
+        AssemblyPanelKind::PlaceComponent,
+        &[sec(
             "place_comp",
             "Component Placement",
-            vec![
-                toggle("ground_first", "Ground at Origin", true),
-                toggle("place_grounded", "Place Grounded", false),
+            &[
+                tog("ground_first", "Ground at Origin", true),
+                tog("place_grounded", "Place Grounded", false),
             ],
         )],
-        AssemblyPanelKind::FreeMove => vec![section(
+    ),
+    (
+        AssemblyPanelKind::FreeMove,
+        &[sec(
             "free_move",
             "Free Move",
-            vec![
-                selector("occ", "Component", SelectorKind::Body, 1, Some(1)),
-                quantity("dx", "Delta X", Dimension::Length, "0 mm"),
-                quantity("dy", "Delta Y", Dimension::Length, "0 mm"),
-                quantity("dz", "Delta Z", Dimension::Length, "0 mm"),
+            &[
+                sel("occ", "Component", SelectorKind::Body, 1, Some(1)),
+                qty("dx", "Delta X", Dimension::Length, "0 mm"),
+                qty("dy", "Delta Y", Dimension::Length, "0 mm"),
+                qty("dz", "Delta Z", Dimension::Length, "0 mm"),
             ],
         )],
-        AssemblyPanelKind::FreeRotate => vec![section(
+    ),
+    (
+        AssemblyPanelKind::FreeRotate,
+        &[sec(
             "free_rotate",
             "Free Rotate",
-            vec![
-                selector("occ", "Component", SelectorKind::Body, 1, Some(1)),
-                quantity("angle", "Angle", Dimension::Angle, "90 deg"),
+            &[
+                sel("occ", "Component", SelectorKind::Body, 1, Some(1)),
+                qty("angle", "Angle", Dimension::Angle, "90 deg"),
             ],
         )],
-        AssemblyPanelKind::Constraint => vec![section(
+    ),
+    (
+        AssemblyPanelKind::Constraint,
+        &[sec(
             "constraint",
             "Assembly Constraint",
-            vec![
-                choice(
+            &[
+                chc(
                     "type",
                     "Constraint Type",
                     &["Mate", "Flush", "Angle", "Tangent", "Insert", "Symmetry"],
                     "Mate",
                 ),
-                selector("first", "Selection 1", SelectorKind::Face, 1, Some(1)),
-                selector("second", "Selection 2", SelectorKind::Face, 1, Some(1)),
-                quantity("offset", "Offset / Angle", Dimension::Length, "0 mm"),
-                toggle("predict_offset", "Predict Offset and Orientation", false),
+                sel("first", "Selection 1", SelectorKind::Face, 1, Some(1)),
+                sel("second", "Selection 2", SelectorKind::Face, 1, Some(1)),
+                qty("offset", "Offset / Angle", Dimension::Length, "0 mm"),
+                tog("predict_offset", "Predict Offset and Orientation", false),
             ],
         )],
-        AssemblyPanelKind::ConstraintSet => vec![section(
+    ),
+    (
+        AssemblyPanelKind::ConstraintSet,
+        &[sec(
             "constraint_set",
             "UCS Constraint Set",
-            vec![
-                selector("ucs_a", "First UCS", SelectorKind::WorkPlane, 1, Some(1)),
-                selector("ucs_b", "Second UCS", SelectorKind::WorkPlane, 1, Some(1)),
-                toggle("show_preview", "Show Preview", true),
+            &[
+                sel("ucs_a", "First UCS", SelectorKind::WorkPlane, 1, Some(1)),
+                sel("ucs_b", "Second UCS", SelectorKind::WorkPlane, 1, Some(1)),
+                tog("show_preview", "Show Preview", true),
             ],
         )],
-        AssemblyPanelKind::Joint => vec![section(
+    ),
+    (
+        AssemblyPanelKind::Joint,
+        &[sec(
             "joint",
             "Assembly Joint",
-            vec![
-                choice(
+            &[
+                chc(
                     "joint_type",
                     "Type",
                     &[
@@ -230,68 +291,83 @@ fn build_sections(kind: AssemblyPanelKind) -> Vec<PanelSection> {
                     ],
                     "Automatic",
                 ),
-                selector("origin_a", "Origin 1", SelectorKind::Face, 1, Some(1)),
-                selector("origin_b", "Origin 2", SelectorKind::Face, 1, Some(1)),
-                quantity("gap", "Gap", Dimension::Length, "0 mm"),
-                toggle("flip", "Invert Alignment", false),
+                sel("origin_a", "Origin 1", SelectorKind::Face, 1, Some(1)),
+                sel("origin_b", "Origin 2", SelectorKind::Face, 1, Some(1)),
+                qty("gap", "Gap", Dimension::Length, "0 mm"),
+                tog("flip", "Invert Alignment", false),
             ],
         )],
-        AssemblyPanelKind::ComponentPattern => vec![section(
+    ),
+    (
+        AssemblyPanelKind::ComponentPattern,
+        &[sec(
             "comp_pattern",
             "Pattern Components",
-            vec![
-                choice(
+            &[
+                chc(
                     "mode",
                     "Pattern Mode",
                     &["Associative", "Rectangular", "Circular"],
                     "Rectangular",
                 ),
-                selector("seeds", "Components", SelectorKind::Body, 1, None),
-                quantity("count", "Column Count", Dimension::Unitless, "2"),
-                quantity("spacing", "Column Spacing", Dimension::Length, "20 mm"),
+                sel("seeds", "Components", SelectorKind::Body, 1, None),
+                qty("count", "Column Count", Dimension::Unitless, "2"),
+                qty("spacing", "Column Spacing", Dimension::Length, "20 mm"),
             ],
         )],
-        AssemblyPanelKind::ComponentMirror => vec![section(
+    ),
+    (
+        AssemblyPanelKind::ComponentMirror,
+        &[sec(
             "comp_mirror",
             "Mirror Components",
-            vec![
-                selector("components", "Components", SelectorKind::Body, 1, None),
-                selector("plane", "Mirror Plane", SelectorKind::WorkPlane, 1, Some(1)),
-                toggle("reuse_standard", "Reuse Standard Content", true),
+            &[
+                sel("components", "Components", SelectorKind::Body, 1, None),
+                sel("plane", "Mirror Plane", SelectorKind::WorkPlane, 1, Some(1)),
+                tog("reuse_standard", "Reuse Standard Content", true),
             ],
         )],
-        AssemblyPanelKind::ComponentCopy => vec![section(
+    ),
+    (
+        AssemblyPanelKind::ComponentCopy,
+        &[sec(
             "comp_copy",
             "Copy Components",
-            vec![
-                selector("components", "Components", SelectorKind::Body, 1, None),
-                choice(
+            &[
+                sel("components", "Components", SelectorKind::Body, 1, None),
+                chc(
                     "action",
                     "Default Action",
                     &["Copy", "Reuse", "Exclude"],
                     "Copy",
                 ),
-                toggle("preserve_constraints", "Preserve Relationships", true),
+                tog("preserve_constraints", "Preserve Relationships", true),
             ],
         )],
-        AssemblyPanelKind::BillOfMaterials => vec![section(
+    ),
+    (
+        AssemblyPanelKind::BillOfMaterials,
+        &[sec(
             "bom",
             "Bill of Materials",
-            vec![
-                choice(
+            &[
+                chc(
                     "view",
                     "BOM View",
                     &["Model Data", "Structured", "Parts Only"],
                     "Structured",
                 ),
-                toggle("merge_pn", "Enable Row Merge on Part Number", true),
+                tog("merge_pn", "Enable Row Merge on Part Number", true),
             ],
         )],
-        AssemblyPanelKind::Simplify => vec![section(
+    ),
+    (
+        AssemblyPanelKind::Simplify,
+        &[sec(
             "simplify",
             "Simplify Assembly",
-            vec![
-                choice(
+            &[
+                chc(
                     "output",
                     "Output Style",
                     &[
@@ -302,34 +378,40 @@ fn build_sections(kind: AssemblyPanelKind) -> Vec<PanelSection> {
                     ],
                     "Single Solid Body Merging Out Seams",
                 ),
-                toggle("remove_holes", "Remove Holes", false),
-                toggle("remove_fillets", "Remove Fillets", false),
-                toggle("fill_voids", "Fill Internal Voids", true),
+                tog("remove_holes", "Remove Holes", false),
+                tog("remove_fillets", "Remove Fillets", false),
+                tog("fill_voids", "Fill Internal Voids", true),
             ],
         )],
-        AssemblyPanelKind::InPlaceEdit => vec![section(
+    ),
+    (
+        AssemblyPanelKind::InPlaceEdit,
+        &[sec(
             "in_place",
             "Create In-Place Component",
-            vec![
-                choice(
+            &[
+                chc(
                     "bom_struct",
                     "Default BOM Structure",
                     &["Normal", "Phantom", "Reference", "Purchased", "Inseparable"],
                     "Normal",
                 ),
-                toggle(
+                tog(
                     "constrain_sketch",
                     "Constrain Sketch Plane to Selected Face",
                     true,
                 ),
             ],
         )],
-        AssemblyPanelKind::ExpressMode => vec![section(
+    ),
+    (
+        AssemblyPanelKind::ExpressMode,
+        &[sec(
             "express",
             "Express Mode",
-            vec![
-                toggle("enable_express", "Enable Express Mode", true),
-                quantity(
+            &[
+                tog("enable_express", "Enable Express Mode", true),
+                qty(
                     "threshold",
                     "Unique File Threshold",
                     Dimension::Unitless,
@@ -337,12 +419,15 @@ fn build_sections(kind: AssemblyPanelKind) -> Vec<PanelSection> {
                 ),
             ],
         )],
-        AssemblyPanelKind::Finish => vec![section(
+    ),
+    (
+        AssemblyPanelKind::Finish,
+        &[sec(
             "finish",
             "Assembly Finish",
-            vec![
-                selector("faces", "Included Faces", SelectorKind::Face, 1, None),
-                choice(
+            &[
+                sel("faces", "Included Faces", SelectorKind::Face, 1, None),
+                chc(
                     "finish_type",
                     "Finish Type",
                     &["Appearance", "Material Coating", "Surface Texture", "Paint"],
@@ -350,15 +435,18 @@ fn build_sections(kind: AssemblyPanelKind) -> Vec<PanelSection> {
                 ),
             ],
         )],
-        AssemblyPanelKind::OccurrenceProperties => vec![section(
+    ),
+    (
+        AssemblyPanelKind::OccurrenceProperties,
+        &[sec(
             "occ_props",
             "Occurrence State",
-            vec![
-                toggle("grounded", "Grounded", false),
-                toggle("visible", "Visible", true),
-                toggle("enabled", "Enabled", true),
-                toggle("flexible", "Flexible", false),
-                choice(
+            &[
+                tog("grounded", "Grounded", false),
+                tog("visible", "Visible", true),
+                tog("enabled", "Enabled", true),
+                tog("flexible", "Flexible", false),
+                chc(
                     "bom_structure",
                     "BOM Structure",
                     &[
@@ -373,5 +461,13 @@ fn build_sections(kind: AssemblyPanelKind) -> Vec<PanelSection> {
                 ),
             ],
         )],
-    }
+    ),
+];
+
+fn build_sections(kind: AssemblyPanelKind) -> Vec<PanelSection> {
+    ASSEMBLY_SECTIONS
+        .iter()
+        .find(|(entry, _)| *entry == kind)
+        .map(|(_, sections)| materialize_sections(sections))
+        .unwrap_or_default()
 }

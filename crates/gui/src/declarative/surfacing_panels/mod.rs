@@ -3,11 +3,11 @@
 //! Advanced Surfacing tools (F01-F13).
 
 mod metadata;
+mod metadata_f07_f13;
 mod sections;
 mod sections_f04_f07;
-mod sections_f08_f13;
-
-pub(crate) use sections::{choice, quantity, section, selector, toggle};
+mod sections_f08_f10;
+mod sections_f11_f13;
 
 use oblikovati_command_core::{PropertyPanelSpec, ToolLaunchMode};
 
@@ -189,31 +189,54 @@ impl SurfacingPanelKind {
     ];
 
     /// Canonical command ID for this surfacing panel.
+    ///
+    /// # Example
+    /// ```ignore
+    /// assert_eq!(SurfacingPanelKind::Skin.command_id(), "Surfacing.Skin");
+    /// ```
     pub const fn command_id(self) -> &'static str {
         metadata::panel_meta(self).0
     }
 
     /// Resolve a canonical command ID back into its [`SurfacingPanelKind`].
+    ///
+    /// # Example
+    /// ```ignore
+    /// assert_eq!(SurfacingPanelKind::from_command_id("Surfacing.Skin"), Some(SurfacingPanelKind::Skin));
+    /// ```
     pub fn from_command_id(id: &str) -> Option<Self> {
         Self::ALL.iter().copied().find(|k| k.command_id() == id)
     }
 
     /// Human-readable panel title displayed in the docked `Properties` panel and AccessKit tree.
+    ///
+    /// # Example
+    /// ```ignore
+    /// assert_eq!(SurfacingPanelKind::Skin.title(), "Skin Surface");
+    /// ```
     pub const fn title(self) -> &'static str {
         metadata::panel_meta(self).1
     }
 
     /// Status-bar and AccessKit prompt shown while the panel awaits viewport picks.
+    ///
+    /// # Example
+    /// ```ignore
+    /// assert!(!SurfacingPanelKind::Skin.prompt().is_empty());
+    /// ```
     pub const fn prompt(self) -> &'static str {
         metadata::panel_meta(self).2
     }
 
     /// Build the canonical [`PropertyPanelSpec`] rendered by [`super::GenericPropertyPanel`].
+    ///
+    /// # Example
+    /// ```ignore
+    /// let spec = SurfacingPanelKind::Skin.panel_spec(ToolLaunchMode::Create);
+    /// assert_eq!(spec.command_id, "Surfacing.Skin");
+    /// ```
     pub fn panel_spec(self, mode: ToolLaunchMode) -> PropertyPanelSpec {
-        let title = match mode {
-            ToolLaunchMode::Create => self.title().to_owned(),
-            ToolLaunchMode::Edit { .. } => format!("Edit {}", self.title()),
-        };
+        let title = super::property_panel::panel_title(&mode, self.title());
         let mut spec = PropertyPanelSpec::new(self.command_id(), title);
         spec.sections = sections::build_sections(self);
         spec
