@@ -41,23 +41,23 @@ const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     fields: FIELDS,
 }];
 
-pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(
-    "Modify.Draft",
-    "Draft",
-    "DR",
-    "DRAFT",
-    &["TAPER"],
-    "DRAFT (faces) <angle> [FixedEdge|FixedPlane|PartingTool]",
-    "Select faces to draft and enter draft angle",
-    &["FixedEdge", "FixedPlane", "PartingTool"],
-    LARGE_ICON_BUTTON,
-    SECTIONS,
-    Some("angle"),
-    false,
+pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(ModifySliceConfig {
+    command_id: "Modify.Draft",
+    label: "Draft",
+    alias: "DR",
+    primary_word: "DRAFT",
+    aliases: &["TAPER"],
+    syntax: "DRAFT (faces) <angle> [FixedEdge|FixedPlane|PartingTool]",
+    prompt: "Select faces to draft and enter draft angle",
+    options: &["FixedEdge", "FixedPlane", "PartingTool"],
+    button_style: LARGE_ICON_BUTTON,
+    sections: SECTIONS,
+    primary_quantity_id: Some("angle"),
+    require_positive_primary: false,
     hydrate_edit,
     scalars,
     apply_edit,
-);
+});
 
 pub(crate) fn wire_add(
     doc: &mut PartDocument,
@@ -65,12 +65,25 @@ pub(crate) fn wire_add(
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let body = resolve_body_key(doc, eval, v)?;
+    let recipe = build_draft_recipe(doc, body, v)?;
+    let def = DraftDefinition::from_recipe(recipe).map_err(|e| wire_err("draft", e))?;
+    Ok((
+        json_name(v, "Draft"),
+        PartFeatureDefinition::Draft(Box::new(def)),
+    ))
+}
+
+fn build_draft_recipe(
+    doc: &PartDocument,
+    body: Vec<u8>,
+    v: &Value,
+) -> Result<DraftRecipe, DomainError> {
     let faces = decode_ref_keys(v, "faceKeys", "faceRefs")?;
     let pull_direction = decode_opt_key(v, "pullFaceKey", "pullFaceRef")?.unwrap_or_default();
-    let parting_tool = parse_parting_tool(v)?;
+    let parting_tool = parse_parting_tool(doc, v)?;
     let mode = parse_draft_mode(v, pull_direction.is_empty() && parting_tool.is_some())?;
     let angle_deg = json_angle_rad(doc, v, "angleDeg", 5.0)?.to_degrees();
-    let recipe = DraftRecipe {
+    Ok(DraftRecipe {
         version: 1,
         body,
         mode,
@@ -82,12 +95,7 @@ pub(crate) fn wire_add(
         direction_flipped: json_bool(v, "directionFlipped").unwrap_or(false),
         automatic_blending: json_bool(v, "automaticBlending").unwrap_or(false),
         tangent_propagation: json_bool(v, "tangentPropagation").unwrap_or(true),
-    };
-    let def = DraftDefinition::from_recipe(recipe).map_err(|e| wire_err("draft", e))?;
-    Ok((
-        json_name(v, "Draft"),
-        PartFeatureDefinition::Draft(Box::new(def)),
-    ))
+    })
 }
 
 fn parse_draft_mode(v: &Value, fixed_neutral: bool) -> Result<DraftMode, DomainError> {
@@ -109,16 +117,36 @@ fn parse_draft_mode(v: &Value, fixed_neutral: bool) -> Result<DraftMode, DomainE
     }
 }
 
-fn parse_parting_tool(v: &Value) -> Result<Option<DraftPartingTool>, DomainError> {
+fn parse_parting_tool(
+    doc: &PartDocument,
+    v: &Value,
+) -> Result<Option<DraftPartingTool>, DomainError> {
     if let Some(face) = decode_opt_key(v, "partingFaceKey", "partingFaceRef")? {
         return Ok(Some(DraftPartingTool::Face(face)));
     }
-    let Some(raw) = v.get("partingPlane").and_then(Value::as_str) else {
+    if let Some(wp) = parting_work_plane_number(v) {
+        let id = resolve_work_plane_id(doc, wp, "partingPlane")?;
+        return Ok(Some(DraftPartingTool::WorkPlane(id)));
+    }
+    let Some(raw) = v
+        .get("partingPlane")
+        .or_else(|| v.get("workPlaneRef"))
+        .and_then(Value::as_str)
+    else {
         return Ok(None);
     };
-    Ok(Some(DraftPartingTool::OriginPlane(
-        parse_hole_origin_plane(raw, "partingPlane")?,
-    )))
+    Ok(Some(
+        match resolve_origin_or_work_plane(doc, raw, "partingPlane")? {
+            ResolvedPlaneRef::Origin(origin) => DraftPartingTool::OriginPlane(origin),
+            ResolvedPlaneRef::WorkPlane(id) => DraftPartingTool::WorkPlane(id),
+        },
+    ))
+}
+
+fn parting_work_plane_number(v: &Value) -> Option<u64> {
+    json_u64(v, "partingWorkPlane")
+        .or_else(|| json_u64(v, "workPlane"))
+        .or_else(|| json_u64(v, "partingPlane"))
 }
 
 fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {

@@ -32,23 +32,23 @@ const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     fields: FIELDS,
 }];
 
-pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(
-    "Modify.Sculpt",
-    "Sculpt",
-    "SCL",
-    "SCULPT",
-    &[],
-    "SCULPT (surfaces) [Fill|Remove|NewSolid]",
-    "Select bounding surfaces for sculpt operation",
-    &["Fill", "Remove", "NewSolid"],
-    LARGE_ICON_BUTTON,
-    SECTIONS,
-    None,
-    false,
+pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(ModifySliceConfig {
+    command_id: "Modify.Sculpt",
+    label: "Sculpt",
+    alias: "SCL",
+    primary_word: "SCULPT",
+    aliases: &[],
+    syntax: "SCULPT (surfaces) [Fill|Remove|NewSolid]",
+    prompt: "Select bounding surfaces for sculpt operation",
+    options: &["Fill", "Remove", "NewSolid"],
+    button_style: LARGE_ICON_BUTTON,
+    sections: SECTIONS,
+    primary_quantity_id: None,
+    require_positive_primary: false,
     hydrate_edit,
     scalars,
     apply_edit,
-);
+});
 
 pub(crate) fn wire_add(
     doc: &mut PartDocument,
@@ -57,14 +57,7 @@ pub(crate) fn wire_add(
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let operation = parse_operation(v.get("operation").and_then(Value::as_str))?;
     let surfaces = decode_surfaces(v)?;
-    let target_solid = if operation.requires_solid() {
-        Some(match decode_opt_key(v, "targetBodyKey", "targetBodyRef")? {
-            Some(key) => key,
-            None => resolve_body_key(doc, eval, v)?,
-        })
-    } else {
-        None
-    };
+    let target_solid = resolve_sculpt_target(doc, eval, operation, v)?;
     let recipe = SculptRecipe {
         version: 1,
         operation,
@@ -76,6 +69,21 @@ pub(crate) fn wire_add(
         json_name(v, "Sculpt"),
         PartFeatureDefinition::Sculpt(Box::new(def)),
     ))
+}
+
+fn resolve_sculpt_target(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    operation: SculptOperation,
+    v: &Value,
+) -> Result<Option<Vec<u8>>, DomainError> {
+    if !operation.requires_solid() {
+        return Ok(None);
+    }
+    match decode_opt_key(v, "targetBodyKey", "targetBodyRef")? {
+        Some(key) => Ok(Some(key)),
+        None => resolve_body_key(doc, eval, v).map(Some),
+    }
 }
 
 fn parse_operation(raw: Option<&str>) -> Result<SculptOperation, DomainError> {
@@ -167,27 +175,28 @@ fn apply_edit(
         return Err(wire_err("edit sculpt", "Sculpt definition"));
     };
     let mut recipe = d.recipe().clone();
-    if let Some(side_raw) = req
+    if let Some(side) = parse_edit_side(req)?
+        && let Some(first) = recipe.surfaces.first_mut()
+    {
+        first.side = side;
+    }
+    let updated = SculptDefinition::from_recipe(recipe).map_err(|e| wire_err("edit sculpt", e))?;
+    Ok(PartFeatureDefinition::Sculpt(Box::new(updated)))
+}
+
+fn parse_edit_side(req: &EditFeatureArgs) -> Result<Option<SculptSurfaceSide>, DomainError> {
+    if let Some(raw) = req
         .args
         .0
         .as_ref()
         .and_then(|v| v.get("side"))
         .and_then(Value::as_str)
     {
-        let side = parse_side(Some(side_raw))?;
-        if let Some(first) = recipe.surfaces.first_mut() {
-            first.side = side;
-        }
-    } else if let Some(code) = scalar_f64_at(req, 0) {
-        let side = match code.round() as i64 {
-            1 => SculptSurfaceSide::Direction2,
-            2 => SculptSurfaceSide::Both,
-            _ => SculptSurfaceSide::Direction1,
-        };
-        if let Some(first) = recipe.surfaces.first_mut() {
-            first.side = side;
-        }
+        return parse_side(Some(raw)).map(Some);
     }
-    let updated = SculptDefinition::from_recipe(recipe).map_err(|e| wire_err("edit sculpt", e))?;
-    Ok(PartFeatureDefinition::Sculpt(Box::new(updated)))
+    Ok(scalar_f64_at(req, 0).map(|code| match code.round() as i64 {
+        1 => SculptSurfaceSide::Direction2,
+        2 => SculptSurfaceSide::Both,
+        _ => SculptSurfaceSide::Direction1,
+    }))
 }

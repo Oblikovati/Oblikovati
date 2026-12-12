@@ -35,23 +35,23 @@ const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     fields: FIELDS,
 }];
 
-pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(
-    "Modify.ReplaceFace",
-    "Replace Face",
-    "RF",
-    "REPLACEFACE",
-    &["REPFACE"],
-    "REPLACEFACE (existing) (new) [AutoChain]",
-    "Select existing faces and replacement surface faces",
-    &["AutoChain"],
-    SMALL_ICON_BUTTON,
-    SECTIONS,
-    None,
-    false,
+pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(ModifySliceConfig {
+    command_id: "Modify.ReplaceFace",
+    label: "Replace Face",
+    alias: "RF",
+    primary_word: "REPLACEFACE",
+    aliases: &["REPFACE"],
+    syntax: "REPLACEFACE (existing) (new) [AutoChain]",
+    prompt: "Select existing faces and replacement surface faces",
+    options: &["AutoChain"],
+    button_style: SMALL_ICON_BUTTON,
+    sections: SECTIONS,
+    primary_quantity_id: None,
+    require_positive_primary: false,
     hydrate_edit,
     scalars,
     apply_edit,
-);
+});
 
 pub(crate) fn wire_add(
     doc: &mut PartDocument,
@@ -85,15 +85,7 @@ fn decode_existing_faces(v: &Value) -> Result<Vec<Vec<u8>>, DomainError> {
 
 fn decode_new_faces(v: &Value) -> Result<Vec<ReplaceFaceTarget>, DomainError> {
     if let Some(arr) = v.get("newFaces").and_then(Value::as_array) {
-        let mut out = Vec::with_capacity(arr.len());
-        for entry in arr {
-            let body = decode_opt_key(entry, "bodyKey", "bodyRef")?
-                .ok_or_else(|| wire_err("newFaces.bodyKey", "replacement body reference key"))?;
-            let face = decode_opt_key(entry, "faceKey", "faceRef")?
-                .ok_or_else(|| wire_err("newFaces.faceKey", "replacement face reference key"))?;
-            out.push(ReplaceFaceTarget { body, face });
-        }
-        return Ok(out);
+        return arr.iter().map(decode_replace_face_entry).collect();
     }
     let new_body = decode_opt_key(v, "newBodyKey", "newBodyRef")?
         .ok_or_else(|| wire_err("newBodyKey", "replacement surface body reference key"))?;
@@ -105,6 +97,14 @@ fn decode_new_faces(v: &Value) -> Result<Vec<ReplaceFaceTarget>, DomainError> {
             face,
         })
         .collect())
+}
+
+fn decode_replace_face_entry(entry: &Value) -> Result<ReplaceFaceTarget, DomainError> {
+    let body = decode_opt_key(entry, "bodyKey", "bodyRef")?
+        .ok_or_else(|| wire_err("newFaces.bodyKey", "replacement body reference key"))?;
+    let face = decode_opt_key(entry, "faceKey", "faceRef")?
+        .ok_or_else(|| wire_err("newFaces.faceKey", "replacement face reference key"))?;
+    Ok(ReplaceFaceTarget { body, face })
 }
 
 fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {

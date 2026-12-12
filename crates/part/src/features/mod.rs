@@ -28,6 +28,7 @@ mod wire;
 mod wire_cut_edges;
 mod wire_ext;
 mod wire_helpers;
+mod wire_plane_ref;
 mod wire_surfacing;
 mod wire_surfacing_align;
 mod wire_surfacing_curves;
@@ -50,6 +51,8 @@ mod work_point;
 mod edit_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod wire_plane_ref_tests;
 
 use crate::{
     document::PartDocument,
