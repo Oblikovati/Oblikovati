@@ -85,10 +85,9 @@ def require_image_digests(mapping: Mapping[str, object], key: str, label: str) -
     return values
 
 
-def _parse_builder(raw: object) -> BuilderAuthority:
-    if not isinstance(raw, dict) or set(raw) != _BUILDER_KEYS:
-        raise ValueError(f"trust policy builder {raw!r}: expected keys {sorted(_BUILDER_KEYS)}")
-    key_id = require_nonempty_str(raw, "key_id", "builder")
+def _parse_builder_validity(
+    raw: Mapping[str, object], key_id: str
+) -> tuple[str, bool, datetime, datetime]:
     pem = require_nonempty_str(raw, "public_key_pem", f"builder {key_id!r}")
     if "BEGIN PUBLIC KEY" not in pem or "END PUBLIC KEY" not in pem:
         raise ValueError(f"builder {key_id!r} public_key_pem: expected PEM-encoded Ed25519 public key")
@@ -99,30 +98,43 @@ def _parse_builder(raw: object) -> BuilderAuthority:
     not_after = parse_utc_timestamp(raw["not_after"], f"builder {key_id!r} not_after")
     if not_after <= not_before:
         raise ValueError(f"builder {key_id!r} validity: expected not_after > not_before")
+    return pem, revoked, not_before, not_after
+
+
+def _parse_builder(raw: object) -> BuilderAuthority:
+    if not isinstance(raw, dict) or set(raw) != _BUILDER_KEYS:
+        raise ValueError(f"trust policy builder {raw!r}: expected keys {sorted(_BUILDER_KEYS)}")
+    key_id = require_nonempty_str(raw, "key_id", "builder")
+    pem, revoked, not_before, not_after = _parse_builder_validity(raw, key_id)
+    label = f"builder {key_id!r}"
     return BuilderAuthority(
         key_id=key_id,
         public_key_pem=pem,
         revoked=revoked,
         not_before=not_before,
         not_after=not_after,
-        allowed_platforms=require_string_tuple(raw, "allowed_platforms", f"builder {key_id!r}"),
-        allowed_build_images=require_image_digests(raw, "allowed_build_images", f"builder {key_id!r}"),
-        allowed_runtime_images=require_image_digests(raw, "allowed_runtime_images", f"builder {key_id!r}"),
-        allowed_renderers=require_string_tuple(raw, "allowed_renderers", f"builder {key_id!r}"),
+        allowed_platforms=require_string_tuple(raw, "allowed_platforms", label),
+        allowed_build_images=require_image_digests(raw, "allowed_build_images", label),
+        allowed_runtime_images=require_image_digests(raw, "allowed_runtime_images", label),
+        allowed_renderers=require_string_tuple(raw, "allowed_renderers", label),
     )
 
 
-def parse_trust_policy(data: object) -> TrustPolicy:
+def parse_trust_policy(raw_policy: object) -> TrustPolicy:
     """Validate an external trust policy object; example: parse_trust_policy(json.loads(text))."""
-    if not isinstance(data, dict) or set(data) != _POLICY_KEYS:
-        raise ValueError(f"trust policy {data!r}: expected object with keys {sorted(_POLICY_KEYS)}")
-    version = data["version"]
+    if not isinstance(raw_policy, dict) or set(raw_policy) != _POLICY_KEYS:
+        raise ValueError(f"trust policy {raw_policy!r}: expected object with keys {sorted(_POLICY_KEYS)}")
+    version = raw_policy["version"]
     if type(version) is not int or version != POLICY_VERSION:
         raise ValueError(f"trust policy version {version!r}: expected {POLICY_VERSION}")
-    schema = require_nonempty_str(data, "attestation_schema", "trust policy")
+    schema = require_nonempty_str(raw_policy, "attestation_schema", "trust policy")
     if schema != ATTESTATION_SCHEMA_V1:
         raise ValueError(f"trust policy schema {schema!r}: expected {ATTESTATION_SCHEMA_V1!r}")
-    raw_builders = data["builders"]
+    builders = _parse_policy_builders(raw_policy["builders"])
+    return TrustPolicy(version=version, attestation_schema=schema, builders=builders)
+
+
+def _parse_policy_builders(raw_builders: object) -> dict[str, BuilderAuthority]:
     if not isinstance(raw_builders, list) or not raw_builders:
         raise ValueError(f"trust policy builders {raw_builders!r}: expected a nonempty list")
     builders: dict[str, BuilderAuthority] = {}
@@ -131,7 +143,7 @@ def parse_trust_policy(data: object) -> TrustPolicy:
         if authority.key_id in builders:
             raise ValueError(f"trust policy builder {authority.key_id!r}: duplicate key_id")
         builders[authority.key_id] = authority
-    return TrustPolicy(version=version, attestation_schema=schema, builders=builders)
+    return builders
 
 
 def load_trust_policy(path: Path) -> TrustPolicy:
