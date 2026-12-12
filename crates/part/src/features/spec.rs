@@ -157,7 +157,7 @@ pub(crate) fn build_bindings(spec: &PartSliceSpec) -> Vec<BindableOperation> {
     let m = &spec.meta;
     let chord = m
         .default_chord
-        .map(|raw| ShortcutChord::parse(raw).expect("Part slice default chord obeys ADR-0048"));
+        .and_then(|raw| ShortcutChord::parse(raw).ok());
     vec![BindableOperation {
         operation_id: m.command_id.into(),
         command_id: m.command_id.into(),
@@ -228,76 +228,32 @@ fn build_section(sec: &SectionBlueprint, values: &BTreeMap<String, PanelValue>) 
 
 fn build_control(field: FieldBlueprint, values: &BTreeMap<String, PanelValue>) -> PanelControlSpec {
     match field {
-        FieldBlueprint::Selector { .. } => build_selector_field(field, values),
-        FieldBlueprint::Quantity { .. } => build_quantity_field(field, values),
-        FieldBlueprint::Choice { .. } => build_choice_field(field, values),
-        FieldBlueprint::Toggle { .. } => build_toggle_field(field, values),
+        FieldBlueprint::Selector {
+            id,
+            label,
+            kind,
+            min_count,
+            max_count,
+        } => selector_control(id, label, kind, (min_count, max_count), values),
+        FieldBlueprint::Quantity {
+            id,
+            label,
+            dimension,
+            default_expr,
+        } => quantity_control(id, label, dimension, default_expr, values),
+        FieldBlueprint::Choice {
+            id,
+            label,
+            options,
+            default_selected,
+            radio,
+        } => choice_control(id, label, options, default_selected, radio, values),
+        FieldBlueprint::Toggle {
+            id,
+            label,
+            default_checked,
+        } => toggle_control(id, label, default_checked, values),
     }
-}
-
-fn build_selector_field(
-    field: FieldBlueprint,
-    values: &BTreeMap<String, PanelValue>,
-) -> PanelControlSpec {
-    let FieldBlueprint::Selector {
-        id,
-        label,
-        kind,
-        min_count,
-        max_count,
-    } = field
-    else {
-        unreachable!()
-    };
-    selector_control(id, label, kind, (min_count, max_count), values)
-}
-
-fn build_quantity_field(
-    field: FieldBlueprint,
-    values: &BTreeMap<String, PanelValue>,
-) -> PanelControlSpec {
-    let FieldBlueprint::Quantity {
-        id,
-        label,
-        dimension,
-        default_expr,
-    } = field
-    else {
-        unreachable!()
-    };
-    quantity_control(id, label, dimension, default_expr, values)
-}
-
-fn build_choice_field(
-    field: FieldBlueprint,
-    values: &BTreeMap<String, PanelValue>,
-) -> PanelControlSpec {
-    let FieldBlueprint::Choice {
-        id,
-        label,
-        options,
-        default_selected,
-        radio,
-    } = field
-    else {
-        unreachable!()
-    };
-    choice_control(id, label, options, default_selected, radio, values)
-}
-
-fn build_toggle_field(
-    field: FieldBlueprint,
-    values: &BTreeMap<String, PanelValue>,
-) -> PanelControlSpec {
-    let FieldBlueprint::Toggle {
-        id,
-        label,
-        default_checked,
-    } = field
-    else {
-        unreachable!()
-    };
-    toggle_control(id, label, default_checked, values)
 }
 
 fn selector_control(

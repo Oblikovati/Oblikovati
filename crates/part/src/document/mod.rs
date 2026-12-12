@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Encapsulated `PartDocument` aggregate root composing `DocumentBase` with zero `pub` fields.
 
+mod accessors;
+mod feature_mutations;
 mod invariants;
 mod model_states;
 mod mutations;
@@ -77,11 +79,27 @@ pub struct PartDocument {
 
 impl PartDocument {
     /// Construct a fresh Part document with Primary model state and default design views.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::PartDocument;
+    /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert_eq!(doc.generation(), 1);
+    /// ```
     pub fn new(id: DocumentId, display_name: impl Into<String>) -> Self {
         Self::with_units(id, display_name, UnitsOfMeasure::default())
     }
 
     /// Construct a fresh Part document with explicit display units.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::{DocumentId, UnitsOfMeasure};
+    /// use oblikovati_part::PartDocument;
+    /// let doc = PartDocument::with_units(DocumentId::new(1).unwrap(), "Part1", UnitsOfMeasure::default());
+    /// assert_eq!(doc.generation(), 1);
+    /// ```
     pub fn with_units(id: DocumentId, name: impl Into<String>, units: UnitsOfMeasure) -> Self {
         let mut base = DocumentBase::new(id, name);
         base.set_guid(default_guid_for_id(id));
@@ -110,41 +128,16 @@ impl PartDocument {
         }
     }
 
-    pub fn guid(&self) -> DocumentGuid {
-        self.base
-            .guid()
-            .unwrap_or_else(|| default_guid_for_id(self.base.id()))
-    }
-
-    pub fn parameters(&self) -> &ParameterSheet {
-        &self.parameters
-    }
-
-    pub fn sketches(&self) -> &DocumentSketches {
-        &self.sketches
-    }
-
-    pub fn features(&self) -> &PartFeatureGraph {
-        &self.features
-    }
-
-    pub fn assets(&self) -> &DocumentAssets {
-        &self.extras.assets
-    }
-
-    pub fn model_states(&self) -> &ModelStateMembers {
-        &self.extras.model_states
-    }
-
-    pub fn design_views(&self) -> &PartDesignViews {
-        &self.extras.design_views
-    }
-
-    pub fn origin_visibility(&self) -> &OriginVisibility {
-        &self.extras.origin_visibility
-    }
-
     /// Analyze a document sketch's structural degrees of freedom with projected origin/datum anchors grounded.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::PartDocument;
+    /// use oblikovati_sketch::DocumentSketchId;
+    /// fn analyze(doc: &PartDocument, id: DocumentSketchId) {
+    ///     let _ = doc.analyze_sketch_constraints(id, 1e-6);
+    /// }
+    /// ```
     pub fn analyze_sketch_constraints(
         &self,
         id: oblikovati_sketch::DocumentSketchId,
@@ -171,30 +164,6 @@ impl PartDocument {
             equations: structure.equations as i64,
             redundant: structure.redundant_equations as i64,
         })
-    }
-
-    pub fn ipart_factory(&self) -> Option<&IpartFactory> {
-        self.extras.ipart_factory.as_ref()
-    }
-
-    pub fn shape_generator_study(&self) -> Option<&ShapeGeneratorStudy> {
-        self.extras.shape_generator.as_ref()
-    }
-
-    pub fn named_views(&self) -> &NamedViews {
-        &self.extras.named_views
-    }
-
-    pub fn body_names(&self) -> &BTreeMap<String, String> {
-        &self.extras.body_names
-    }
-
-    pub fn preview_picture(&self) -> Option<&[u8]> {
-        self.extras.preview_picture.as_deref()
-    }
-
-    pub const fn generation(&self) -> u64 {
-        self.generation
     }
 
     pub(crate) fn preview_picture_raw(&self) -> Option<&Value> {
@@ -290,8 +259,12 @@ impl Document for PartDocument {
 
 fn default_guid_for_id(id: DocumentId) -> DocumentGuid {
     let raw = id.raw();
-    let hex = format!("{:08x}-0000-4000-8000-{:012x}", raw as u32, raw);
-    hex.parse().expect("formatted document guid is valid")
+    let low = (raw as u32).to_be_bytes();
+    let tail = raw.to_be_bytes();
+    DocumentGuid::from_bytes([
+        low[0], low[1], low[2], low[3], 0x00, 0x00, 0x40, 0x00, 0x80, 0x00, tail[2], tail[3],
+        tail[4], tail[5], tail[6], tail[7],
+    ])
 }
 
 pub(super) fn validation_err(
