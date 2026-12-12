@@ -121,3 +121,53 @@ fn legacy_strangler_floor_rejects_drop_below_frozen_floor() {
     let at_floor = cov_json(&[("/repo/crates/model/src/lib.rs", 68, 100)]);
     assert!(check_packages_coverage(&at_floor, &ws, &pkgs).is_ok());
 }
+
+#[test]
+fn excludes_tests_prefixed_files_and_test_suffix_dirs_while_keeping_production_files() {
+    let pkg = Path::new("/repo/crates/part");
+    for excluded in [
+        "/repo/crates/part/src/feature/surfacing_feature/tests_ext.rs",
+        "/repo/crates/part/src/feature/surfacing_feature/tests_s1_s28.rs",
+        "/repo/crates/part/src/surfacing/trim_extend/tests_uv_notch.rs",
+        "/repo/crates/part/src/part_update/freshness_tests/fakes.rs",
+        "/repo/crates/part/src/kernel/edge_test/helper.rs",
+    ] {
+        assert!(
+            is_test_source(pkg, Path::new(excluded)),
+            "expected {excluded} to be excluded from production coverage"
+        );
+    }
+    for included in [
+        "/repo/crates/part/src/lib.rs",
+        "/repo/crates/part/src/surfacing/trim_extend/mod.rs",
+        "/repo/crates/part/src/contest_solver.rs",
+        "/repo/crates/part/src/attestation.rs",
+    ] {
+        assert!(
+            !is_test_source(pkg, Path::new(included)),
+            "expected production file {included} to be included in coverage"
+        );
+    }
+
+    let root = Path::new("/repo");
+    let ws = make_metadata(root, &[("oblikovati-part", "crates/part")]);
+    let pkgs = vec!["oblikovati-part".into()];
+    let inflated = cov_json(&[
+        ("/repo/crates/part/src/lib.rs", 70, 100),
+        (
+            "/repo/crates/part/src/feature/surfacing_feature/tests_ext.rs",
+            500,
+            500,
+        ),
+        (
+            "/repo/crates/part/src/feature/surfacing_feature/tests_s1_s28.rs",
+            500,
+            500,
+        ),
+    ]);
+    let err = check_packages_coverage(&inflated, &ws, &pkgs).unwrap_err();
+    assert!(
+        err.contains("70/100"),
+        "expected 70/100 without test inflation, got: {err}"
+    );
+}
