@@ -17,11 +17,6 @@ pub enum WorkspaceSaveError<F> {
 impl<O: TransactionObserver, W: WorkspaceObserver> WorkspaceSession<O, W> {
     /// Persist one committed recipe, adopting identity and clean baseline only on success.
     /// Example: `workspace.save(id, "alpha", source, target)?;`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // workspace.save(id, "alpha", source, target)?;
-    /// ```
     pub fn save<T: DocumentSnapshotTarget>(
         &mut self,
         id: u64,
@@ -71,14 +66,15 @@ impl<O: TransactionObserver, W: WorkspaceObserver> WorkspaceSession<O, W> {
             .entries
             .get(&id)
             .ok_or(WorkspaceSaveError::Workspace(WorkspaceError::Missing(id)))?;
+        let h = &entry.session.history;
         target
             .prepare(
                 snapshot,
-                entry.session.history.derived_high_water(),
+                h.derived_high_water(),
                 entry.session.high_water(),
-                entry.session.history.sketch_reservations(),
-                entry.session.history.feature_high_water(),
-                entry.session.history.occurrence_high_water(),
+                h.sketch_reservations(),
+                h.feature_high_water(),
+                h.occurrence_high_water(),
             )
             .map_err(WorkspaceSaveError::Preparation)
     }

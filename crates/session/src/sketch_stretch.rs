@@ -25,11 +25,6 @@ pub struct SketchStretchOptions {
 impl<O: TransactionObserver> DocumentSession<O> {
     /// Preview a 2D Sketch Stretch with the same recompute as commit, without changing history.
     /// Example: `session.preview_sketch_stretch(sketch, &[line], [0.5, 0.0], &SketchStretchOptions::default())?`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // session.preview_sketch_stretch(sketch, &[line], [0.5, 0.0], &SketchStretchOptions::default())?;
-    /// ```
     pub fn preview_sketch_stretch(
         &self,
         sketch: DocumentSketchId,
@@ -56,11 +51,6 @@ impl<O: TransactionObserver> DocumentSession<O> {
 
     /// Commit a 2D Sketch Stretch in one atomic history step.
     /// Example: `session.stretch_sketch_entities(sketch, &[line], [0.5, 0.0], &SketchStretchOptions::default())?`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // session.stretch_sketch_entities(sketch, &[line], [0.5, 0.0], &SketchStretchOptions::default())?;
-    /// ```
     pub fn stretch_sketch_entities(
         &mut self,
         sketch: DocumentSketchId,
@@ -84,11 +74,6 @@ impl<O: TransactionObserver> DocumentSession<O> {
 
     /// Commit a 2D Sketch Move with optional constraint removal and dimension relaxation in one atomic history step.
     /// Example: `session.move_sketch_entities_with_options(sketch, &[line], [0.5, 0.0], &SketchStretchOptions::default())?`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // session.move_sketch_entities_with_options(sketch, &[line], [0.5, 0.0], &SketchStretchOptions::default())?;
-    /// ```
     pub fn move_sketch_entities_with_options(
         &mut self,
         sketch: DocumentSketchId,

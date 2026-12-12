@@ -7,7 +7,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileWorkspa
     ///
     /// # Example
     /// ```no_run
-    /// // files.ensure_owned_checkpoints(id, policy, &mut attempts)?;
+    /// fn ensure<O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, F: oblikovati_persistence::file_access::DocumentFiles>(files: &mut oblikovati_session::files::FileWorkspace<O, W, F>) { let _ = files.ensure_owned_checkpoints(1, None, &mut 0); }
     /// ```
     pub fn ensure_owned_checkpoints(
         &mut self,
@@ -23,7 +23,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileWorkspa
     ///
     /// # Example
     /// ```no_run
-    /// // files.recompute_owned_part(id, policy, &mut attempts)?;
+    /// fn recompute<O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, F: oblikovati_persistence::file_access::DocumentFiles>(files: &mut oblikovati_session::files::FileWorkspace<O, W, F>) { let _ = files.recompute_owned_part(1, None, &mut 0); }
     /// ```
     pub fn recompute_owned_part(
         &mut self,

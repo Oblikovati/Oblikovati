@@ -34,11 +34,6 @@ impl<
 > DesktopOwner<O, W, F, G, R, S>
 {
     /// Borrow the canonical caller for UI commands on this owner; example: `Client::new(owner.document_host())`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = value.document_host(/* ... */);
-    /// ```
     pub fn document_host(&mut self) -> FileHost<'_, O, W, F> {
         self.synchronize_sketch_edit();
         let editing = self.sketch_inspection_edit();
@@ -89,7 +84,9 @@ impl<
     ///
     /// # Example
     /// ```no_run
-    /// // let owner = owner.with_window_captures(captures);
+    /// fn configure<O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, F: oblikovati_persistence::file_access::DocumentFiles, G: oblikovati_model::identity::GuidSource, R: oblikovati_automation::DocumentObserverFactory<Observer = O> + oblikovati_head::HeadInvalidation, S: oblikovati_automation::dispatch::DispatchWakeup>(owner: oblikovati_head::DesktopOwner<O, W, F, G, R, S>, cap: oblikovati_head::DesktopWindowCaptures) {
+    ///     let _ = owner.with_window_captures(cap);
+    /// }
     /// ```
     pub fn with_window_captures(mut self, captures: crate::DesktopWindowCaptures) -> Self {
         self.window_captures = Some(captures);
@@ -100,7 +97,9 @@ impl<
     ///
     /// # Example
     /// ```no_run
-    /// // let owner = owner.with_extrusion_resolution(resolution)?;
+    /// fn configure<O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, F: oblikovati_persistence::file_access::DocumentFiles, G: oblikovati_model::identity::GuidSource, R: oblikovati_automation::DocumentObserverFactory<Observer = O> + oblikovati_head::HeadInvalidation, S: oblikovati_automation::dispatch::DispatchWakeup>(owner: oblikovati_head::DesktopOwner<O, W, F, G, R, S>, res: oblikovati_martensite::PrismResolution) {
+    ///     let _ = owner.with_extrusion_resolution(res);
+    /// }
     /// ```
     pub fn with_extrusion_resolution(
         self,
@@ -115,7 +114,9 @@ impl<
     ///
     /// # Example
     /// ```no_run
-    /// // let caller = owner.caller();
+    /// fn borrow<O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, F: oblikovati_persistence::file_access::DocumentFiles, G: oblikovati_model::identity::GuidSource, R: oblikovati_automation::DocumentObserverFactory<Observer = O> + oblikovati_head::HeadInvalidation, S: oblikovati_automation::dispatch::DispatchWakeup>(owner: &oblikovati_head::DesktopOwner<O, W, F, G, R, S>) {
+    ///     let _ = owner.caller();
+    /// }
     /// ```
     pub fn caller(&self) -> QueuedCaller<S> {
         self.caller.clone()
@@ -125,7 +126,9 @@ impl<
     ///
     /// # Example
     /// ```no_run
-    /// // let docs = owner.documents();
+    /// fn borrow<O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, F: oblikovati_persistence::file_access::DocumentFiles, G: oblikovati_model::identity::GuidSource, R: oblikovati_automation::DocumentObserverFactory<Observer = O> + oblikovati_head::HeadInvalidation, S: oblikovati_automation::dispatch::DispatchWakeup>(owner: &oblikovati_head::DesktopOwner<O, W, F, G, R, S>) {
+    ///     let _ = owner.documents();
+    /// }
     /// ```
     pub fn documents(&self) -> &FileWorkspace<O, W, F> {
         &self.files
@@ -135,7 +138,9 @@ impl<
     ///
     /// # Example
     /// ```no_run
-    /// // let refused = owner.refused_close();
+    /// fn inspect<O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, F: oblikovati_persistence::file_access::DocumentFiles, G: oblikovati_model::identity::GuidSource, R: oblikovati_automation::DocumentObserverFactory<Observer = O> + oblikovati_head::HeadInvalidation, S: oblikovati_automation::dispatch::DispatchWakeup>(owner: &oblikovati_head::DesktopOwner<O, W, F, G, R, S>) {
+    ///     let _ = owner.refused_close();
+    /// }
     /// ```
     pub fn refused_close(&self) -> &[u64] {
         &self.refused_close
@@ -145,7 +150,9 @@ impl<
     ///
     /// # Example
     /// ```no_run
-    /// // let files = owner.into_documents();
+    /// fn take<O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, F: oblikovati_persistence::file_access::DocumentFiles, G: oblikovati_model::identity::GuidSource, R: oblikovati_automation::DocumentObserverFactory<Observer = O> + oblikovati_head::HeadInvalidation, S: oblikovati_automation::dispatch::DispatchWakeup>(owner: oblikovati_head::DesktopOwner<O, W, F, G, R, S>) {
+    ///     let _ = owner.into_documents();
+    /// }
     /// ```
     pub fn into_documents(mut self) -> FileWorkspace<O, W, F> {
         self.dispatch.close();

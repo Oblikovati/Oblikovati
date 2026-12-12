@@ -120,22 +120,31 @@ pub(super) fn collect_part_browser_items(
         .features()
         .iter()
         .filter_map(|feat| {
-            let fid = FeatureId::new(feat.id().0).ok()?;
             let kind = PartFeatureKind::from_definition(feat.definition())
-                .map_or("Feature", PartFeatureKind::label)
-                .to_owned();
-            let (healthy, summary) = feature_health(evaluated, feat.id().0);
-            Some(WorkspaceBrowserItem {
-                id: fid,
-                name: feat.name().to_owned(),
-                kind,
-                editable: true,
-                suppressed: feat.suppressed(),
-                healthy,
-                health_summary: summary,
-            })
+                .map_or("Feature", PartFeatureKind::label);
+            part_browser_item(feat.id().0, feat.name(), kind, feat.suppressed(), evaluated)
         })
         .collect()
+}
+
+fn part_browser_item(
+    raw_id: u64,
+    name: &str,
+    kind: &str,
+    suppressed: bool,
+    evaluated: &EvaluatedPart,
+) -> Option<WorkspaceBrowserItem> {
+    let id = FeatureId::new(raw_id).ok()?;
+    let (healthy, health_summary) = feature_health(evaluated, raw_id);
+    Some(WorkspaceBrowserItem {
+        id,
+        name: name.to_owned(),
+        kind: kind.to_owned(),
+        editable: true,
+        suppressed,
+        healthy,
+        health_summary,
+    })
 }
 
 fn feature_health(evaluated: &EvaluatedPart, raw_id: u64) -> (bool, String) {

@@ -18,11 +18,6 @@ pub type SketchTransformProjectionInput = Result<Vec<SketchEntityId>, SketchErro
 impl<O: TransactionObserver> DocumentSession<O> {
     /// Preview a transform with the same recompute as commit, without changing history.
     /// Example: `session.preview_sketch_transform(sketch, &[line], transform)?`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // session.preview_sketch_transform(sketch, &[line], transform)?;
-    /// ```
     pub fn preview_sketch_transform(
         &self,
         sketch: DocumentSketchId,
@@ -35,7 +30,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
     ///
     /// # Example
     /// ```no_run
-    /// // let preview = session.preview_sketch_transform_without_constraints(sketch, &[line], &[lock], transform)?;
+    /// fn f<O: oblikovati_session::TransactionObserver>(s: &oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, e: &[oblikovati_model::sketch::SketchEntityId]) { let _ = s.preview_sketch_transform_without_constraints(sk, e, &[], oblikovati_model::sketch::SketchSelectionTransform::Move([1.0, 0.0])); }
     /// ```
     pub fn preview_sketch_transform_without_constraints(
         &self,
@@ -55,29 +50,24 @@ impl<O: TransactionObserver> DocumentSession<O> {
         transform: SketchSelectionTransform,
         detach: bool,
     ) -> Result<SketchTransformPreview, CommandError<SketchError>> {
-        let options = self.sketch_options;
+        let opts = self.sketch_options;
         self.preview_projected(
-            |snapshot, reservations| {
+            |snap, res| {
                 apply_pinned_transform_detaching(
-                    snapshot,
+                    snap,
                     sketch,
                     entities,
                     remove_constraints,
                     transform,
-                    options,
-                    detach.then_some(reservations),
+                    opts,
+                    detach.then_some(res),
                 )
             },
-            |snapshot, _| crate::sketch_scale::sketch_transform_preview(snapshot, sketch, entities),
+            |snap, _| crate::sketch_scale::sketch_transform_preview(snap, sketch, entities),
         )
     }
     /// Move selected defining points through history and current constraint/projection recompute.
     /// Example: `session.translate_sketch_entities(sketch, &[line], [2.0, 3.0])?;`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // session.translate_sketch_entities(sketch, &[line], [2.0, 3.0])?;
-    /// ```
     pub fn translate_sketch_entities(
         &mut self,
         sketch: DocumentSketchId,
@@ -88,11 +78,6 @@ impl<O: TransactionObserver> DocumentSession<O> {
     }
     /// Prepare the response before adopting coordinates; reply errors discard the candidate.
     /// Example: `session.translate_sketch_entities_projected(sketch, &[line], [2.0, 3.0], |result| encode(result?))?;`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // session.translate_sketch_entities_projected(sketch, &[line], [2.0, 3.0], |result| encode(result?))?;
-    /// ```
     pub fn translate_sketch_entities_projected<R, E>(
         &mut self,
         sketch: DocumentSketchId,
@@ -108,11 +93,6 @@ impl<O: TransactionObserver> DocumentSession<O> {
         )
     }
     /// Prepare a rigid edit response before adoption; example: `session.transform_sketch_entities_projected(sketch, &entities, transform, |result| result)?;`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // session.transform_sketch_entities_projected(sketch, &entities, transform, |result| result)?;
-    /// ```
     pub fn transform_sketch_entities_projected<R, E>(
         &mut self,
         sketch: DocumentSketchId,
@@ -134,11 +114,6 @@ impl<O: TransactionObserver> DocumentSession<O> {
     }
     /// Remove blocking constraints and apply a rigid edit in one history step.
     /// Example: `session.transform_sketch_entities_without_constraints(sketch, &entities, &locks, transform)?;`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // session.transform_sketch_entities_without_constraints(sketch, &entities, &locks, transform)?;
-    /// ```
     pub fn transform_sketch_entities_without_constraints(
         &mut self,
         sketch: DocumentSketchId,
@@ -162,7 +137,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
     ///
     /// # Example
     /// ```no_run
-    /// // let preview = session.preview_sketch_transform_detaching(sketch, &[line], &[lock], transform)?;
+    /// fn f<O: oblikovati_session::TransactionObserver>(s: &oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, e: &[oblikovati_model::sketch::SketchEntityId]) { let _ = s.preview_sketch_transform_detaching(sk, e, &[], oblikovati_model::sketch::SketchSelectionTransform::Move([1.0, 0.0])); }
     /// ```
     pub fn preview_sketch_transform_detaching(
         &self,
@@ -175,11 +150,6 @@ impl<O: TransactionObserver> DocumentSession<O> {
     }
     /// Remove blocking constraints, detach shared points, and apply a rigid edit in one history step.
     /// Example: `session.transform_sketch_entities_detaching(sketch, &entities, &locks, transform)?;`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // session.transform_sketch_entities_detaching(sketch, &entities, &locks, transform)?;
-    /// ```
     pub fn transform_sketch_entities_detaching(
         &mut self,
         sketch: DocumentSketchId,

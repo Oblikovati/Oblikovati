@@ -69,7 +69,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.router_mut(/* ... */);
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.router_mut();
     /// ```
     pub fn router_mut(&mut self) -> &mut KeyboardRouter {
         &mut self.state.router
@@ -79,7 +80,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.active_environment(/* ... */);
+    /// let ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.active_environment();
     /// ```
     pub fn active_environment(&self) -> Environment {
         self.state.active_environment()
@@ -89,7 +91,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.set_active_environment(/* ... */);
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// ws.set_active_environment(oblikovati_api::types::BASE_ENVIRONMENT);
     /// ```
     pub fn set_active_environment(&mut self, env: Environment) {
         self.state.set_active_environment(env);
@@ -99,7 +102,9 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.route_key(/* ... */);
+    /// fn route(ws: &oblikovati_workspace::Workspace<oblikovati_workspace::MemoryDocumentFiles>, ev: &oblikovati_command_core::KeyInputEvent, ctx: &oblikovati_command_core::RouterContext) {
+    ///     let _ = ws.route_key(ev, ctx);
+    /// }
     /// ```
     pub fn route_key(&self, event: &KeyInputEvent, ctx: &RouterContext) -> RouteDecision {
         self.state.router.route(event, ctx)
@@ -109,7 +114,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.escape_command_line(/* ... */);
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.escape_command_line();
     /// ```
     pub fn escape_command_line(&mut self) -> CommandLineResult {
         self.state.repl.escape()
@@ -119,7 +125,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.search_commands(/* ... */);
+    /// let ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.search_commands("extrude");
     /// ```
     pub fn search_commands(&self, query: &str) -> Vec<CommandInfo> {
         let res = self.state.catalog().search(&SearchCommandsArgs {
@@ -132,7 +139,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.catalog_descriptors(/* ... */);
+    /// let ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// assert!(!ws.catalog_descriptors().is_empty());
     /// ```
     pub fn catalog_descriptors(&self) -> Vec<CommandDescriptor> {
         self.state
@@ -147,7 +155,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.bindable_operations(/* ... */);
+    /// let ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// assert!(!ws.bindable_operations().is_empty());
     /// ```
     pub fn bindable_operations(&self) -> Vec<BindableOperation> {
         self.state
@@ -162,7 +171,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.edit_feature_tool(/* ... */);
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.edit_feature_tool(oblikovati_foundation::DocumentId::new(1).unwrap(), oblikovati_foundation::FeatureId::new(1).unwrap());
     /// ```
     pub fn edit_feature_tool(
         &self,
@@ -176,7 +186,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.start_command_tool(/* ... */);
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.start_command_tool("Part.Extrude", oblikovati_command_core::ToolLaunchMode::Create);
     /// ```
     pub fn start_command_tool(
         &self,
@@ -190,7 +201,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.active_display_snapshot(/* ... */);
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.active_display_snapshot();
     /// ```
     pub fn active_display_snapshot(
         &mut self,
@@ -202,7 +214,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.load_project_file(/* ... */);
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.load_project_file(std::path::Path::new("project.opj"));
     /// ```
     pub fn load_project_file(&mut self, path: &Path) -> Result<(), WorkspaceError> {
         let canonical = self

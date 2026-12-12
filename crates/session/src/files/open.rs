@@ -14,11 +14,6 @@ enum OpenContentMode<'a> {
 impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileWorkspace<O, W, F> {
     /// Reuse an open canonical path or validate and register a new file.
     /// Example: `host.open(path, observer, "alpha", source, OpenActivation::Activate)?;`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // host.open(path, observer, "alpha", source, OpenActivation::Activate)?;
-    /// ```
     pub fn open(
         &mut self,
         path: &Path,
@@ -32,11 +27,6 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileWorkspa
 
     /// Create an observer only for a new canonical document owner.
     /// Example: `host.open_with_factory(path, || factory.create(), "alpha", source, activation)?`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // host.open_with_factory(path, || factory.create(), "alpha", source, activation)?;
-    /// ```
     pub fn open_with_factory(
         &mut self,
         path: &Path,
@@ -57,11 +47,6 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileWorkspa
 
     /// Open an assembly from a validated saved view without loading its components.
     /// Example: `files.open_express_with_factory(path, factory, version, source, (0.05, 0.5), producer)?`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // files.open_express_with_factory(path, factory, version, source, (0.05, 0.5), producer)?;
-    /// ```
     pub fn open_express_with_factory(
         &mut self,
         path: &Path,
@@ -82,11 +67,6 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileWorkspa
     }
 
     /// Open a drawing with its saved views frozen; example: `files.open_deferred_with_factory(path, factory, version, source)?`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // files.open_deferred_with_factory(path, factory, version, source)?;
-    /// ```
     pub fn open_deferred_with_factory(
         &mut self,
         path: &Path,
@@ -321,28 +301,29 @@ struct PreparedOpenParts {
 }
 
 fn split_prepared_package(prepared: PreparedParameterPackage) -> PreparedOpenParts {
+    let snapshot = DocumentSnapshot {
+        work_geometry: prepared.work_geometry.program,
+        sketches: prepared.sketches.sketches,
+        attributes: prepared.attributes,
+        attachments: prepared.attachments,
+        interests: prepared.interests,
+        resources: prepared.resources,
+        assets: prepared.assets,
+        model_states: prepared.model_states,
+        ipart_factory: prepared.ipart_factory,
+        drawing: prepared.drawing,
+        assembly: prepared.assembly,
+        body_names: prepared.body_names,
+        origin_visibility: prepared.origin_visibility,
+        export_objects: prepared.export_objects,
+        design_views: prepared.design_views,
+        part_design_views: prepared.part_design_views,
+        sketch_settings: prepared.sketch_settings,
+        parameters: prepared.restored.parameters,
+        properties: prepared.properties,
+    };
     PreparedOpenParts {
-        snapshot: DocumentSnapshot {
-            work_geometry: prepared.work_geometry.program,
-            sketches: prepared.sketches.sketches,
-            attributes: prepared.attributes,
-            attachments: prepared.attachments,
-            interests: prepared.interests,
-            resources: prepared.resources,
-            assets: prepared.assets,
-            model_states: prepared.model_states,
-            ipart_factory: prepared.ipart_factory,
-            drawing: prepared.drawing,
-            assembly: prepared.assembly,
-            body_names: prepared.body_names,
-            origin_visibility: prepared.origin_visibility,
-            export_objects: prepared.export_objects,
-            design_views: prepared.design_views,
-            part_design_views: prepared.part_design_views,
-            sketch_settings: prepared.sketch_settings,
-            parameters: prepared.restored.parameters,
-            properties: prepared.properties,
-        },
+        snapshot,
         restored_ids: prepared.restored.ids,
         derived_high_water: prepared.restored.derived_high_water,
         occurrence_high_water: prepared.occurrence_high_water,

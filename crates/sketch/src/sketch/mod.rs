@@ -42,7 +42,9 @@ mod construction;
 mod owned_relation;
 mod part_helpers;
 mod wire_shapes;
+mod wire_shapes_helpers;
 pub use owned_relation::SketchOwnedRelation;
+pub use wire_shapes::CreatedShapeIds;
 mod corner_component;
 mod corner_predicate;
 mod corner_setback;
@@ -213,29 +215,14 @@ pub struct Sketch2D {
 }
 impl Sketch2D {
     /// Inspect all points in stable insertion order; example: `sketch.points()`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = value.points(/* ... */);
-    /// ```
     pub fn points(&self) -> &[SketchPoint2D] {
         &self.points
     }
     /// Inspect analytic line endpoints; example: `sketch.lines()`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = value.lines(/* ... */);
-    /// ```
     pub fn lines(&self) -> &[SketchLine2D] {
         &self.lines
     }
     /// Inspect authored constraints without bypassing validation; example: `sketch.constraints()`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = value.constraints(/* ... */);
-    /// ```
     pub fn constraints(&self) -> &[SketchConstraint] {
         &self.constraints
     }
@@ -243,7 +230,7 @@ impl Sketch2D {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.coincident_point_pairs(/* ... */);
+    /// let sketch = oblikovati_sketch::Sketch2D::default(); assert!(sketch.coincident_point_pairs().is_empty());
     /// ```
     pub fn coincident_point_pairs(&self) -> Vec<[SketchEntityId; 2]> {
         self.constraints
@@ -258,7 +245,7 @@ impl Sketch2D {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.add_ellipse_xy(/* ... */);
+    /// let mut s = oblikovati_sketch::Sketch2D::default(); let _ = s.add_ellipse_xy(oblikovati_sketch::SketchEntityId(2), oblikovati_sketch::SketchEntityId(1), [2.0, 0.0], [2.0, 1.0]);
     /// ```
     pub fn add_ellipse_xy(
         &mut self,
@@ -273,7 +260,7 @@ impl Sketch2D {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.add_coincident_points(/* ... */);
+    /// let mut s = oblikovati_sketch::Sketch2D::default(); let _ = s.add_coincident_points(1, oblikovati_sketch::SketchEntityId(1), oblikovati_sketch::SketchEntityId(2));
     /// ```
     pub fn add_coincident_points(
         &mut self,
@@ -290,7 +277,7 @@ impl Sketch2D {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.add_ground_point(/* ... */);
+    /// let mut s = oblikovati_sketch::Sketch2D::default(); let _ = s.add_ground_point(1, oblikovati_sketch::SketchEntityId(1));
     /// ```
     pub fn add_ground_point(
         &mut self,
@@ -307,7 +294,7 @@ impl Sketch2D {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.add_fix_point(/* ... */);
+    /// let mut s = oblikovati_sketch::Sketch2D::default(); let _ = s.add_fix_point(1, oblikovati_sketch::SketchEntityId(1));
     /// ```
     pub fn add_fix_point(
         &mut self,
@@ -327,7 +314,7 @@ impl Sketch2D {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.add_point_on_circular_curve(/* ... */);
+    /// let mut s = oblikovati_sketch::Sketch2D::default(); let _ = s.add_point_on_circular_curve(1, oblikovati_sketch::SketchEntityId(2), oblikovati_sketch::SketchEntityId(10));
     /// ```
     pub fn add_point_on_circular_curve(
         &mut self,
@@ -344,7 +331,7 @@ impl Sketch2D {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.add_distance_parameter(/* ... */);
+    /// let mut s = oblikovati_sketch::Sketch2D::default(); let _ = s.add_distance_parameter(1, oblikovati_sketch::SketchEntityId(1), oblikovati_sketch::SketchEntityId(2), 100);
     /// ```
     pub fn add_distance_parameter(
         &mut self,
@@ -363,11 +350,6 @@ impl Sketch2D {
         )
     }
     /// Resolve a point by local identity; example: `sketch.point(SketchEntityId(7))`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = value.point(/* ... */);
-    /// ```
     pub fn point(&self, id: SketchEntityId) -> Result<&SketchPoint2D, SketchError> {
         self.points
             .iter()
@@ -377,11 +359,6 @@ impl Sketch2D {
             })
     }
     /// Resolve a line by local identity; example: `sketch.line(SketchEntityId(8))`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // let _ = value.line(/* ... */);
-    /// ```
     pub fn line(&self, id: SketchEntityId) -> Result<&SketchLine2D, SketchError> {
         self.lines.iter().find(|line| line.id == id).ok_or_else(|| {
             SketchError::Definition(format!("sketch line {id:?}: expected an existing line"))

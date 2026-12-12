@@ -69,19 +69,14 @@ fn add_slot(
 ) -> Result<AddSketchEntityResult, DomainError> {
     let pts = extract_points(doc, args)?;
     let width_cm = eval_length_cm(doc, &args.width, 1.0)?;
+    let ccw = args.variant != "arc" || args.ccw;
     let sweep_rad = eval_angle_rad(doc, &args.end_angle, std::f64::consts::FRAC_PI_2)?;
-    let ccw = if args.variant == "arc" {
-        args.ccw
-    } else {
-        true
-    };
     let (pt_ids, entity_ids) = geom
         .insert_slot(
             &args.variant,
             &pts,
             width_cm,
-            ccw,
-            sweep_rad,
+            (ccw, sweep_rad),
             args.construction,
             || alloc_sketch_id(doc),
         )
@@ -98,22 +93,14 @@ fn add_equation_curve(
     let (id, pt_ids) = geom
         .insert_equation_curve(
             &args.variant,
-            &args.x_expr,
-            &args.y_expr,
-            args.t0,
-            args.t1,
-            doc.parameters(),
+            (&args.x_expr, &args.y_expr),
+            [args.t0, args.t1],
             args.construction,
+            doc.parameters(),
             || next_reserved(&mut reserved),
         )
         .map_err(sketch_err)?;
-    Ok(AddSketchEntityResult {
-        entity_id: id.0,
-        kind: "equationCurve".into(),
-        point_i_ds: Some(pt_ids.into_iter().map(|p| p.0).collect()),
-        entity_i_ds: Some(vec![id.0]),
-        ..AddSketchEntityResult::default()
-    })
+    Ok(single_curve_reply("equationCurve", id, pt_ids))
 }
 
 fn add_bridge_curve(
@@ -121,32 +108,26 @@ fn add_bridge_curve(
     geom: &mut Sketch2D,
     args: &AddSketchEntityArgs,
 ) -> Result<AddSketchEntityResult, DomainError> {
+    let [ref_a, ref_b] = bridge_curve_refs(args)?;
+    let pts = extract_points(doc, args)?;
+    let pick_a = pts.first().copied().unwrap_or([0.0, 0.0]);
+    let pick_b = pts.get(1).copied().unwrap_or(pick_a);
+    let (id, pt_ids) = geom
+        .insert_bridge_curve(ref_a, ref_b, pick_a, pick_b, args.construction, || {
+            alloc_sketch_id(doc)
+        })
+        .map_err(sketch_err)?;
+    Ok(single_curve_reply("bridgeCurve", id, pt_ids))
+}
+
+fn bridge_curve_refs(args: &AddSketchEntityArgs) -> Result<[SketchEntityId; 2], DomainError> {
     let refs = args.entity_refs.as_deref().unwrap_or_default();
     if refs.len() < 2 {
         return Err(sketch_err(
             "bridgeCurve entityRefs: expected at least 2 existing curve entity IDs",
         ));
     }
-    let pts = extract_points(doc, args)?;
-    let pick_a = pts.first().copied().unwrap_or([0.0, 0.0]);
-    let pick_b = pts.get(1).copied().unwrap_or(pick_a);
-    let (id, pt_ids) = geom
-        .insert_bridge_curve(
-            SketchEntityId(refs[0]),
-            SketchEntityId(refs[1]),
-            pick_a,
-            pick_b,
-            args.construction,
-            || alloc_sketch_id(doc),
-        )
-        .map_err(sketch_err)?;
-    Ok(AddSketchEntityResult {
-        entity_id: id.0,
-        kind: "bridgeCurve".into(),
-        point_i_ds: Some(pt_ids.into_iter().map(|p| p.0).collect()),
-        entity_i_ds: Some(vec![id.0]),
-        ..AddSketchEntityResult::default()
-    })
+    Ok([SketchEntityId(refs[0]), SketchEntityId(refs[1])])
 }
 
 fn add_rectangle(
@@ -175,6 +156,20 @@ fn add_polyline(
         })
         .map_err(sketch_err)?;
     Ok(composite_reply("polyline", pt_ids, entity_ids))
+}
+
+fn single_curve_reply(
+    kind: &str,
+    id: SketchEntityId,
+    pt_ids: Vec<SketchEntityId>,
+) -> AddSketchEntityResult {
+    AddSketchEntityResult {
+        entity_id: id.0,
+        kind: kind.into(),
+        point_i_ds: Some(pt_ids.into_iter().map(|p| p.0).collect()),
+        entity_i_ds: Some(vec![id.0]),
+        ..AddSketchEntityResult::default()
+    }
 }
 
 fn composite_reply(

@@ -296,9 +296,29 @@ fn certify_nonlinear_drag(
         Ok(bounds) => bounds,
         Err(decline) => return Ok(ConstrainedDragOutcome::Declined(decline)),
     };
+    run_nonlinear_component_cert(
+        sketch,
+        parameters,
+        anchors,
+        &raw_prefs,
+        &full_bounds,
+        options,
+        cancelled,
+    )
+}
+
+fn run_nonlinear_component_cert(
+    sketch: &Sketch2D,
+    parameters: &ParameterCollection<u64>,
+    anchors: &[SketchPoint2D],
+    raw_prefs: &[(usize, f64)],
+    full_bounds: &[[f64; 2]],
+    options: SolveOptions,
+    cancelled: impl FnMut() -> bool,
+) -> Result<ConstrainedDragOutcome, SketchError> {
     let prepared = grounded::prepare(sketch, parameters, anchors)?;
     let (active_prefs, active_bounds) =
-        map_active_preferences_and_bounds(&prepared, &raw_prefs, &full_bounds);
+        map_active_preferences_and_bounds(&prepared, raw_prefs, full_bounds);
     if active_prefs.is_empty() {
         return Ok(ConstrainedDragOutcome::Declined(
             SketchDragDecline::UnavailableCoordinate { free_directions: 0 },

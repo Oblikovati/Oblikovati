@@ -8,7 +8,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver> WorkspaceSession<O, W> {
     ///
     /// # Example
     /// ```no_run
-    /// // let identity = workspace.save_copy(id, "alpha", source, target)?;
+    /// fn f<O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, T: oblikovati_model::history::DocumentSnapshotTarget>(ws: &oblikovati_session::workspace::WorkspaceSession<O, W>, guids: &mut dyn oblikovati_model::identity::GuidSource, target: &mut T) { let _ = ws.save_copy(1, "0.170.0", guids, target); }
     /// ```
     pub fn save_copy<T: DocumentSnapshotTarget>(
         &self,

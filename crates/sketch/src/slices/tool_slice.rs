@@ -27,7 +27,7 @@ impl SketchToolSlice {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = new(/* ... */);
+    /// let slice = oblikovati_sketch::SketchToolSlice::new(oblikovati_sketch::SketchToolKind::Line); assert_eq!(slice.kind(), oblikovati_sketch::SketchToolKind::Line);
     /// ```
     pub const fn new(kind: SketchToolKind) -> Self {
         Self { kind }
@@ -37,7 +37,7 @@ impl SketchToolSlice {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.kind(/* ... */);
+    /// let slice = oblikovati_sketch::SketchToolSlice::new(oblikovati_sketch::SketchToolKind::Circle); assert_eq!(slice.kind(), oblikovati_sketch::SketchToolKind::Circle);
     /// ```
     pub const fn kind(&self) -> SketchToolKind {
         self.kind

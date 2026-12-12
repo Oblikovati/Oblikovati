@@ -23,7 +23,7 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.edit_part(/* ... */);
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default()); let _ = ws.edit_part(oblikovati_foundation::DocumentId::new(1).unwrap(), "Edit", |_| Ok(()));
     /// ```
     pub fn edit_part<R>(
         &mut self,
@@ -38,7 +38,7 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.edit_assembly(/* ... */);
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default()); let _ = ws.edit_assembly(oblikovati_foundation::DocumentId::new(1).unwrap(), "Edit", |_| Ok(()));
     /// ```
     pub fn edit_assembly<R>(
         &mut self,
@@ -53,7 +53,7 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.edit_drawing(/* ... */);
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default()); let _ = ws.edit_drawing(oblikovati_foundation::DocumentId::new(1).unwrap(), "Edit", |_| Ok(()));
     /// ```
     pub fn edit_drawing<R>(
         &mut self,
@@ -68,7 +68,7 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.undo(/* ... */);
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default()); let _ = ws.undo(oblikovati_foundation::DocumentId::new(1).unwrap());
     /// ```
     pub fn undo(&mut self, id: DocumentId) -> Result<DownstreamRefreshReport, WorkspaceError> {
         self.state.undo(id)
@@ -78,7 +78,7 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.redo(/* ... */);
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default()); let _ = ws.redo(oblikovati_foundation::DocumentId::new(1).unwrap());
     /// ```
     pub fn redo(&mut self, id: DocumentId) -> Result<DownstreamRefreshReport, WorkspaceError> {
         self.state.redo(id)
@@ -88,7 +88,7 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.evaluate_part(/* ... */);
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default()); let _ = ws.evaluate_part(oblikovati_foundation::DocumentId::new(1).unwrap());
     /// ```
     pub fn evaluate_part(&mut self, id: DocumentId) -> Result<Arc<EvaluatedPart>, WorkspaceError> {
         self.state.evaluate_part(id)
@@ -98,7 +98,7 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.evaluate_assembly(/* ... */);
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default()); let _ = ws.evaluate_assembly(oblikovati_foundation::DocumentId::new(1).unwrap());
     /// ```
     pub fn evaluate_assembly(
         &mut self,
@@ -111,7 +111,7 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.project_drawing(/* ... */);
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default()); let _ = ws.project_drawing(oblikovati_foundation::DocumentId::new(1).unwrap());
     /// ```
     pub fn project_drawing(
         &mut self,
@@ -124,7 +124,7 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = value.sync_downstream(/* ... */);
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default()); let _ = ws.sync_downstream(oblikovati_foundation::DocumentId::new(1).unwrap());
     /// ```
     pub fn sync_downstream(
         &mut self,

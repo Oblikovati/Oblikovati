@@ -27,11 +27,6 @@ pub struct SketchScaleOptions {
 impl<O: TransactionObserver> DocumentSession<O> {
     /// Preview a 2D Sketch Scale with the same recompute as commit, without changing history.
     /// Example: `session.preview_sketch_scale(sketch, &[circle], [0.0, 0.0], 2.0, &SketchScaleOptions::default())?`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // session.preview_sketch_scale(sketch, &[circle], [0.0, 0.0], 2.0, &SketchScaleOptions::default())?;
-    /// ```
     pub fn preview_sketch_scale(
         &self,
         sketch: DocumentSketchId,
@@ -43,16 +38,13 @@ impl<O: TransactionObserver> DocumentSession<O> {
         let solve_options = self.sketch_options;
         self.preview_projected(
             |snapshot, reservations| {
-                apply_sketch_scale(
-                    snapshot,
-                    sketch,
-                    entities,
+                let req = ScaleRequest {
                     base,
                     factor,
-                    scale_options,
+                    options: scale_options,
                     solve_options,
-                    Some(reservations),
-                )
+                };
+                apply_sketch_scale(snapshot, sketch, entities, req, Some(reservations))
             },
             |snapshot, _| sketch_transform_preview(snapshot, sketch, entities),
         )
@@ -60,11 +52,6 @@ impl<O: TransactionObserver> DocumentSession<O> {
 
     /// Commit a 2D Sketch Scale in one atomic history step.
     /// Example: `session.scale_sketch_entities(sketch, &[circle], [0.0, 0.0], 2.0, &SketchScaleOptions::default())?`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // session.scale_sketch_entities(sketch, &[circle], [0.0, 0.0], 2.0, &SketchScaleOptions::default())?;
-    /// ```
     pub fn scale_sketch_entities(
         &mut self,
         sketch: DocumentSketchId,
@@ -75,31 +62,38 @@ impl<O: TransactionObserver> DocumentSession<O> {
     ) -> Result<Vec<SketchEntityId>, CommandError<SketchError>> {
         let solve_options = self.sketch_options;
         self.run("Scale sketch entities", |snapshot, reservations| {
-            apply_sketch_scale(
-                snapshot,
-                sketch,
-                entities,
+            let req = ScaleRequest {
                 base,
                 factor,
-                scale_options,
+                options: scale_options,
                 solve_options,
-                Some(reservations),
-            )
+            };
+            apply_sketch_scale(snapshot, sketch, entities, req, Some(reservations))
         })
     }
 }
 
-#[allow(clippy::too_many_arguments)]
+#[derive(Clone, Copy)]
+struct ScaleRequest<'a> {
+    base: [f64; 2],
+    factor: f64,
+    options: &'a SketchScaleOptions,
+    solve_options: SolveOptions,
+}
+
 fn apply_sketch_scale(
     snapshot: &mut DocumentSnapshot,
     sketch: DocumentSketchId,
     entities: &[SketchEntityId],
-    base: [f64; 2],
-    factor: f64,
-    scale_options: &SketchScaleOptions,
-    solve_options: SolveOptions,
+    req: ScaleRequest<'_>,
     reservations: Option<&mut RecipeReservations<'_>>,
 ) -> Result<Vec<SketchEntityId>, SketchError> {
+    let ScaleRequest {
+        base,
+        factor,
+        options: scale_options,
+        solve_options,
+    } = req;
     if !factor.is_finite() || factor < 0.0 {
         return Err(SketchError::Definition(format!(
             "scale factor {factor:?}: expected a finite non-negative scale factor"
@@ -250,19 +244,28 @@ pub(crate) fn pinned_anchors(
 ) -> Result<Vec<SketchPoint2D>, SketchError> {
     let mut anchors = projected.to_vec();
     for id in selected {
-        let target = *geometry.point(*id)?;
-        if let Some(reference) = anchors.iter().find(|anchor| anchor.id == *id) {
-            if reference.position != target.position {
-                return Err(SketchError::Definition(format!(
-                    "{kind} {transform:?} point {id:?}: expected its projected position {:?}, received {:?}",
-                    reference.position, target.position
-                )));
-            }
-        } else {
-            anchors.push(target);
-        }
+        merge_pinned_anchor(&mut anchors, *geometry.point(*id)?, transform, kind)?;
     }
     Ok(anchors)
+}
+
+fn merge_pinned_anchor(
+    anchors: &mut Vec<SketchPoint2D>,
+    target: SketchPoint2D,
+    transform: SketchSelectionTransform,
+    kind: &str,
+) -> Result<(), SketchError> {
+    let Some(reference) = anchors.iter().find(|anchor| anchor.id == target.id) else {
+        anchors.push(target);
+        return Ok(());
+    };
+    if reference.position != target.position {
+        return Err(SketchError::Definition(format!(
+            "{kind} {transform:?} point {:?}: expected its projected position {:?}, received {:?}",
+            target.id, reference.position, target.position
+        )));
+    }
+    Ok(())
 }
 
 fn driving_length_parameters(geometry: &Sketch2D, entities: &[SketchEntityId]) -> Vec<u64> {

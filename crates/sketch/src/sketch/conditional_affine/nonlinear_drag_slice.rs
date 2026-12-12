@@ -57,25 +57,35 @@ fn build_component_slice(
         .enumerate()
         .map(|(new, &old)| (old, new))
         .collect();
-    let mut block_indices = Vec::new();
-    let mut remapped_vars = Vec::new();
-    for (idx, is_chosen) in chosen.into_iter().enumerate() {
-        if is_chosen {
-            block_indices.push(idx);
-            remapped_vars.push(
-                blocks[idx]
-                    .variables
-                    .iter()
-                    .map(|old| old_to_new[old])
-                    .collect(),
-            );
-        }
-    }
+    let (block_indices, remapped_vars) = collect_remapped_blocks(blocks, &chosen, &old_to_new);
     ComponentSlice {
         active_vars,
         block_indices,
         remapped_vars,
     }
+}
+
+fn collect_remapped_blocks(
+    blocks: &[ResidualBlock<'_>],
+    chosen: &[bool],
+    old_to_new: &BTreeMap<usize, usize>,
+) -> (Vec<usize>, Vec<Vec<usize>>) {
+    let mut block_indices = Vec::new();
+    let mut remapped_vars = Vec::new();
+    for (idx, &is_chosen) in chosen.iter().enumerate() {
+        if !is_chosen {
+            continue;
+        }
+        block_indices.push(idx);
+        remapped_vars.push(
+            blocks[idx]
+                .variables
+                .iter()
+                .map(|old| old_to_new[old])
+                .collect(),
+        );
+    }
+    (block_indices, remapped_vars)
 }
 
 pub(super) fn remap_preferences(
@@ -121,13 +131,7 @@ pub(super) fn finalize_candidate(
     let max_res = max_block_residual(&full_active, full_blocks)?;
     let tolerance = options.relative_tolerance;
     if !max_res.is_finite() || max_res > tolerance {
-        return Ok(ConstrainedDragOutcome::Declined(
-            SketchDragDecline::ToleranceExceeded {
-                coordinate_error_upper: 0.0,
-                residual_upper: max_res,
-                tolerance,
-            },
-        ));
+        return Ok(tolerance_exceeded_decline(max_res, tolerance));
     }
     let candidate = sketch.candidate_values(&prepared.restore(&full_active)?)?;
     Ok(ConstrainedDragOutcome::Certified(Box::new(
@@ -139,6 +143,14 @@ pub(super) fn finalize_candidate(
             tolerance,
         ),
     )))
+}
+
+fn tolerance_exceeded_decline(residual_upper: f64, tolerance: f64) -> ConstrainedDragOutcome {
+    ConstrainedDragOutcome::Declined(SketchDragDecline::ToleranceExceeded {
+        coordinate_error_upper: 0.0,
+        residual_upper,
+        tolerance,
+    })
 }
 
 fn scatter_component_values(base: &[f64], active_vars: &[usize], values: &[f64]) -> Vec<f64> {
@@ -171,25 +183,21 @@ fn map_optimum_kind(cert: &NonlinearPreferenceCertificate) -> CertifiedDragKind 
 }
 
 pub(super) fn map_nonlinear_decline(decline: NonlinearPreferenceDecline) -> SketchDragDecline {
+    use NonlinearPreferenceDecline as N;
+    use SketchDragDecline as S;
     match decline {
-        NonlinearPreferenceDecline::ConstraintFailed => SketchDragDecline::Inconsistent,
-        NonlinearPreferenceDecline::SingularConstraint { rows, rank } => {
-            SketchDragDecline::SingularConstraint { rows, rank }
+        N::ConstraintFailed => S::Inconsistent,
+        N::SingularConstraint { rows, rank } => S::SingularConstraint { rows, rank },
+        N::UnavailableCoordinate { free_directions } => {
+            S::UnavailableCoordinate { free_directions }
         }
-        NonlinearPreferenceDecline::UnavailableCoordinate { free_directions } => {
-            SketchDragDecline::UnavailableCoordinate { free_directions }
+        N::NonMinimalStationary { min_eigenvalue } => S::NonMinimalStationary { min_eigenvalue },
+        N::IndeterminateCurvature { min_eigenvalue } => {
+            S::IndeterminateCurvature { min_eigenvalue }
         }
-        NonlinearPreferenceDecline::NonMinimalStationary { min_eigenvalue } => {
-            SketchDragDecline::NonMinimalStationary { min_eigenvalue }
-        }
-        NonlinearPreferenceDecline::IndeterminateCurvature { min_eigenvalue } => {
-            SketchDragDecline::IndeterminateCurvature { min_eigenvalue }
-        }
-        NonlinearPreferenceDecline::OutsideDomain { .. } => SketchDragDecline::OutsideDomain,
-        NonlinearPreferenceDecline::NotConverged { kkt_residual } => {
-            SketchDragDecline::NotConverged { kkt_residual }
-        }
-        NonlinearPreferenceDecline::Cancelled => SketchDragDecline::Cancelled,
+        N::OutsideDomain { .. } => S::OutsideDomain,
+        N::NotConverged { kkt_residual } => S::NotConverged { kkt_residual },
+        N::Cancelled => S::Cancelled,
     }
 }
 

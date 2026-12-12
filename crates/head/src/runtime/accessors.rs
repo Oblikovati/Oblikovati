@@ -12,7 +12,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let ws = runtime.workspace();
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.workspace();
     /// ```
     pub fn workspace(&self) -> &Workspace<F> {
         &self.workspace
@@ -22,7 +22,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let ws = runtime.workspace_mut();
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.workspace_mut();
     /// ```
     pub fn workspace_mut(&mut self) -> &mut Workspace<F> {
         &mut self.workspace
@@ -32,7 +32,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let shell = runtime.shell();
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.shell();
     /// ```
     pub fn shell(&self) -> &GuiFrameEngine {
         &self.shell
@@ -42,7 +42,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let shell = runtime.shell_mut();
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.shell_mut();
     /// ```
     pub fn shell_mut(&mut self) -> &mut GuiFrameEngine {
         &mut self.shell
@@ -52,7 +52,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let active = runtime.active_tool();
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); assert!(rt.active_tool().is_none());
     /// ```
     pub fn active_tool(&self) -> Option<&dyn InteractiveTool> {
         self.workspace.repl().active_tool()
@@ -62,7 +62,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let scene = runtime.current_scene();
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.current_scene();
     /// ```
     pub fn current_scene(&self) -> &ViewportScene {
         &self.current_scene
@@ -72,7 +72,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let cam = runtime.current_camera();
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.current_camera();
     /// ```
     pub fn current_camera(&self) -> ViewportCamera {
         self.current_camera
@@ -82,7 +82,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let rows = runtime.browser_rows();
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); assert!(rt.browser_rows().is_empty());
     /// ```
     pub fn browser_rows(&self) -> &[BrowserFeatureRow] {
         &self.browser_rows
@@ -92,7 +92,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let msg = runtime.status_message();
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.status_message();
     /// ```
     pub fn status_message(&self) -> &str {
         &self.status_message
@@ -102,7 +102,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let title = runtime.window_title();
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.window_title();
     /// ```
     pub fn window_title(&self) -> &str {
         &self.window_title
@@ -112,7 +112,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let frames = runtime.frames_rendered();
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); assert_eq!(rt.frames_rendered(), 0);
     /// ```
     pub fn frames_rendered(&self) -> u64 {
         self.frames_rendered
@@ -122,7 +122,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // if runtime.exit_requested() { /* stop loop */ }
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); assert!(!rt.exit_requested());
     /// ```
     pub fn exit_requested(&self) -> bool {
         self.exit_requested
@@ -132,7 +132,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // runtime.request_exit();
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); rt.request_exit();
     /// ```
     pub fn request_exit(&mut self) {
         self.exit_requested = true;
@@ -142,7 +142,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let enabled = runtime.auto_update_check();
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.auto_update_check();
     /// ```
     pub fn auto_update_check(&self) -> bool {
         self.auto_update_check
@@ -152,7 +152,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // runtime.set_auto_update_check(false);
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); rt.set_auto_update_check(false);
     /// ```
     pub fn set_auto_update_check(&mut self, enabled: bool) {
         self.auto_update_check = enabled;
@@ -162,7 +162,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let debug = runtime.normal_debug();
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); assert!(!rt.normal_debug());
     /// ```
     pub fn normal_debug(&self) -> bool {
         self.normal_debug
@@ -172,7 +172,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let (faces, edges) = runtime.mesh_colors();
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.mesh_colors();
     /// ```
     pub fn mesh_colors(&self) -> (bool, bool) {
         self.mesh_colors
@@ -182,7 +182,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // if runtime.take_scene_dirty() { /* upload scene */ }
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.take_scene_dirty();
     /// ```
     pub fn take_scene_dirty(&mut self) -> bool {
         std::mem::take(&mut self.scene_dirty)
@@ -192,7 +192,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // if runtime.take_camera_dirty() { /* upload camera */ }
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.take_camera_dirty();
     /// ```
     pub fn take_camera_dirty(&mut self) -> bool {
         std::mem::take(&mut self.camera_dirty)

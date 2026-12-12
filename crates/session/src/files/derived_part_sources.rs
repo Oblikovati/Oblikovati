@@ -25,7 +25,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileWorkspa
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = load_derived_source_snapshot(/* ... */);
+    /// fn load<O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, F: oblikovati_persistence::file_access::DocumentFiles>(files: &mut oblikovati_session::files::FileWorkspace<O, W, F>) { let _ = files.load_derived_source_snapshot("base.opd", Some(1)); }
     /// ```
     pub fn load_derived_source_snapshot(
         &mut self,
@@ -68,7 +68,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileWorkspa
     ///
     /// # Example
     /// ```no_run
-    /// // let _ = sync_derived_sources(/* ... */);
+    /// fn sync<O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, F: oblikovati_persistence::file_access::DocumentFiles>(files: &mut oblikovati_session::files::FileWorkspace<O, W, F>) { let _ = files.sync_derived_sources(1, &[]); }
     /// ```
     pub fn sync_derived_sources(
         &mut self,

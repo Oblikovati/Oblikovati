@@ -10,11 +10,6 @@ use oblikovati_model::{
 impl<O: TransactionObserver> DocumentSession<O> {
     /// Convert owned editor picks in one metadata history step, retaining checked identities.
     /// Example: `session.toggle_editor_curve_format(sketch, SketchCurveFormat::Centerline)?;`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// // session.toggle_editor_curve_format(sketch, SketchCurveFormat::Centerline)?;
-    /// ```
     pub fn toggle_editor_curve_format(
         &mut self,
         sketch: DocumentSketchId,

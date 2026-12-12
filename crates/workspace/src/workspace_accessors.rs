@@ -17,7 +17,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let files = ws.files();
+    /// let ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.files();
     /// ```
     pub fn files(&self) -> &F {
         &self.files
@@ -27,7 +28,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let files = ws.files_mut();
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.files_mut();
     /// ```
     pub fn files_mut(&mut self) -> &mut F {
         &mut self.files
@@ -37,7 +39,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let proj = ws.project();
+    /// let ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.project();
     /// ```
     pub fn project(&self) -> &DesignProject {
         &self.state.project
@@ -47,7 +50,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let proj = ws.project_mut();
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.project_mut();
     /// ```
     pub fn project_mut(&mut self) -> &mut DesignProject {
         &mut self.state.project
@@ -57,7 +61,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let prefs = ws.preferences();
+    /// let ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.preferences();
     /// ```
     pub fn preferences(&self) -> &WorkspacePreferences {
         &self.state.preferences
@@ -67,7 +72,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let prefs = ws.preferences_mut();
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.preferences_mut();
     /// ```
     pub fn preferences_mut(&mut self) -> &mut WorkspacePreferences {
         &mut self.state.preferences
@@ -77,7 +83,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let sel = ws.selection();
+    /// let ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.selection();
     /// ```
     pub fn selection(&self) -> &SelectionEngine {
         &self.state.selection
@@ -87,7 +94,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let catalog = ws.catalog();
+    /// let ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.catalog();
     /// ```
     pub fn catalog(&self) -> &CommandCatalog {
         self.state.catalog()
@@ -97,7 +105,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let repl = ws.repl();
+    /// let ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.repl();
     /// ```
     pub fn repl(&self) -> &CommandRepl {
         &self.state.repl
@@ -107,7 +116,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let repl = ws.repl_mut();
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.repl_mut();
     /// ```
     pub fn repl_mut(&mut self) -> &mut CommandRepl {
         self.state.repl_mut()
@@ -117,7 +127,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let router = ws.router();
+    /// let ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.router();
     /// ```
     pub fn router(&self) -> &KeyboardRouter {
         &self.state.router
@@ -127,7 +138,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let bus = ws.events();
+    /// let ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.events();
     /// ```
     pub fn events(&self) -> &DomainEventBus {
         &self.state.events
@@ -137,7 +149,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let bus = ws.events_mut();
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.events_mut();
     /// ```
     pub fn events_mut(&mut self) -> &mut DomainEventBus {
         &mut self.state.events
@@ -147,7 +160,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let deps = ws.dependencies();
+    /// let ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.dependencies();
     /// ```
     pub fn dependencies(&self) -> &WorkspaceDependencies {
         &self.state.dependencies
@@ -157,7 +171,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let deps = ws.dependencies_mut();
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.dependencies_mut();
     /// ```
     pub fn dependencies_mut(&mut self) -> &mut WorkspaceDependencies {
         &mut self.state.dependencies
@@ -167,7 +182,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let cam = ws.camera();
+    /// let ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.camera();
     /// ```
     pub fn camera(&self) -> &CameraState {
         self.state.camera()
@@ -177,7 +193,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let cam = ws.camera_mut();
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.camera_mut();
     /// ```
     pub fn camera_mut(&mut self) -> &mut CameraState {
         self.state.camera_mut()
@@ -187,7 +204,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let mode = ws.display_mode();
+    /// let ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.display_mode();
     /// ```
     pub fn display_mode(&self) -> DisplayModeEnum {
         self.state.display_mode()
@@ -197,7 +215,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // ws.set_display_mode(mode);
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// ws.set_display_mode(oblikovati_api::types::SHADED_WITH_EDGES_RENDERING);
     /// ```
     pub fn set_display_mode(&mut self, mode: DisplayModeEnum) {
         self.state.set_display_mode(mode);
@@ -207,7 +226,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let active = ws.active_document_id();
+    /// let ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// assert!(ws.active_document_id().is_none());
     /// ```
     pub fn active_document_id(&self) -> Option<DocumentId> {
         self.state.active_document_id()
@@ -217,7 +237,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let docs = ws.documents();
+    /// let ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// assert!(ws.documents().is_empty());
     /// ```
     pub fn documents(&self) -> &BTreeMap<DocumentId, OpenDocument> {
         self.state.documents()
@@ -227,7 +248,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let doc = ws.document(id);
+    /// let ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// assert!(ws.document(oblikovati_foundation::DocumentId::new(1).unwrap()).is_none());
     /// ```
     pub fn document(&self, id: DocumentId) -> Option<&OpenDocument> {
         self.state.document(id)
@@ -237,7 +259,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let doc = ws.document_mut(id);
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// assert!(ws.document_mut(oblikovati_foundation::DocumentId::new(1).unwrap()).is_none());
     /// ```
     pub fn document_mut(&mut self, id: DocumentId) -> Option<&mut OpenDocument> {
         self.state.document_mut(id)
@@ -247,7 +270,8 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// # Example
     /// ```no_run
-    /// // let doc = ws.active_document();
+    /// let ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// assert!(ws.active_document().is_none());
     /// ```
     pub fn active_document(&self) -> Option<&OpenDocument> {
         self.state.active_document()

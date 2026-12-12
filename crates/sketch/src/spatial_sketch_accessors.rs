@@ -11,7 +11,7 @@ impl SpatialSketch {
     ///
     /// # Example
     /// ```no_run
-    /// // let renamed = sketch.with_name(Some("3D Sketch1".into()));
+    /// fn f(s: oblikovati_sketch::Sketch3D) { let _ = s.with_name(Some("S3D".into())); }
     /// ```
     pub fn with_name(mut self, name: Option<String>) -> Self {
         self.name = name;
@@ -22,7 +22,7 @@ impl SpatialSketch {
     ///
     /// # Example
     /// ```no_run
-    /// // let hidden = sketch.with_visible(false);
+    /// fn f(s: oblikovati_sketch::Sketch3D) { let _ = s.with_visible(true); }
     /// ```
     pub fn with_visible(mut self, visible: bool) -> Self {
         self.visible = visible;
@@ -33,7 +33,7 @@ impl SpatialSketch {
     ///
     /// # Example
     /// ```no_run
-    /// // let id = sketch.id();
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.id(); }
     /// ```
     pub fn id(&self) -> DocumentSketchId {
         self.id
@@ -43,7 +43,7 @@ impl SpatialSketch {
     ///
     /// # Example
     /// ```no_run
-    /// // let name = sketch.name();
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.name(); }
     /// ```
     pub fn name(&self) -> Option<&str> {
         self.name.as_deref()
@@ -53,7 +53,7 @@ impl SpatialSketch {
     ///
     /// # Example
     /// ```no_run
-    /// // let pts = sketch.points();
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.points(); }
     /// ```
     pub fn points(&self) -> &[SpatialSketchPoint] {
         &self.points
@@ -63,7 +63,7 @@ impl SpatialSketch {
     ///
     /// # Example
     /// ```no_run
-    /// // let lines = sketch.lines();
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.lines(); }
     /// ```
     pub fn lines(&self) -> &[SpatialSketchLine] {
         &self.lines
@@ -73,7 +73,7 @@ impl SpatialSketch {
     ///
     /// # Example
     /// ```no_run
-    /// // let arcs = sketch.arcs();
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.arcs(); }
     /// ```
     pub fn arcs(&self) -> &[SpatialSketchArc] {
         &self.arcs
@@ -83,7 +83,7 @@ impl SpatialSketch {
     ///
     /// # Example
     /// ```no_run
-    /// // let centers = sketch.center_points();
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.center_points(); }
     /// ```
     pub fn center_points(&self) -> &[SketchEntityId] {
         &self.center_points
@@ -93,7 +93,7 @@ impl SpatialSketch {
     ///
     /// # Example
     /// ```no_run
-    /// // let flag = sketch.is_center_point(id);
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.is_center_point(oblikovati_sketch::SketchEntityId(1)); }
     /// ```
     pub fn is_center_point(&self, id: SketchEntityId) -> bool {
         self.center_points.contains(&id)
@@ -103,7 +103,7 @@ impl SpatialSketch {
     ///
     /// # Example
     /// ```no_run
-    /// // let helices = sketch.helices();
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.helices(); }
     /// ```
     pub fn helices(&self) -> &[SpatialSketchHelix] {
         &self.helices
@@ -113,7 +113,7 @@ impl SpatialSketch {
     ///
     /// # Example
     /// ```no_run
-    /// // let pt = sketch.point(id);
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.point(oblikovati_sketch::SketchEntityId(1)); }
     /// ```
     pub fn point(&self, id: SketchEntityId) -> Option<&SpatialSketchPoint> {
         self.points.iter().find(|point| point.id == id)
@@ -123,7 +123,7 @@ impl SpatialSketch {
     ///
     /// # Example
     /// ```no_run
-    /// // let line = sketch.line(id);
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.line(oblikovati_sketch::SketchEntityId(1)); }
     /// ```
     pub fn line(&self, id: SketchEntityId) -> Option<&SpatialSketchLine> {
         self.lines.iter().find(|line| line.id == id)
@@ -133,7 +133,7 @@ impl SpatialSketch {
     ///
     /// # Example
     /// ```no_run
-    /// // let endpoints = sketch.line_endpoints(line);
+    /// fn f(s: &oblikovati_sketch::Sketch3D, l: &oblikovati_sketch::legacy::spatial_sketch::SpatialSketchLine) { let _ = s.line_endpoints(l); }
     /// ```
     pub fn line_endpoints(&self, line: &SpatialSketchLine) -> Option<([f64; 3], [f64; 3])> {
         let a = self.point(line.endpoints[0])?.position;
@@ -145,7 +145,7 @@ impl SpatialSketch {
     ///
     /// # Example
     /// ```no_run
-    /// // let cs = sketch.constraints();
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.constraints(); }
     /// ```
     pub fn constraints(&self) -> &[SpatialSketchCoincident] {
         &self.constraints
@@ -155,7 +155,7 @@ impl SpatialSketch {
     ///
     /// # Example
     /// ```no_run
-    /// // let axis_cs = sketch.axis_constraints();
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.axis_constraints(); }
     /// ```
     pub fn axis_constraints(&self) -> &[SpatialSketchAxisConstraint] {
         &self.axis_constraints

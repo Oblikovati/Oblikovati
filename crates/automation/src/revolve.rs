@@ -41,7 +41,7 @@ impl PreparedRevolve {
     ///
     /// # Example
     /// ```no_run
-    /// // let id = prepared.create(snapshot, ids)?;
+    /// fn f(p: oblikovati_automation::PreparedRevolve, s: &mut oblikovati_model::history::DocumentSnapshot, ids: &mut oblikovati_model::history::RecipeReservations<'_>) { let _ = p.create(s, ids); }
     /// ```
     pub fn create(
         self,
@@ -90,7 +90,7 @@ impl PreparedRevolve {
     ///
     /// # Example
     /// ```no_run
-    /// // let def = prepared.definition();
+    /// fn f(p: &oblikovati_automation::PreparedRevolve) { let _ = p.definition(); }
     /// ```
     pub fn definition(&self) -> &SketchRevolveDefinition {
         &self.definition
@@ -114,7 +114,7 @@ fn insert_owned_angle(
 ///
 /// # Example
 /// ```no_run
-/// // let expr = canonical_angle_expression(snapshot, "90");
+/// fn f(s: &oblikovati_model::history::DocumentSnapshot) { let _ = oblikovati_automation::canonical_angle_expression(s, "90 deg"); }
 /// ```
 pub fn canonical_angle_expression(snapshot: &DocumentSnapshot, expression: &str) -> String {
     let normalized = expression.trim().replace(',', ".");
@@ -143,7 +143,7 @@ pub struct RevolveInputs<'a> {
 ///
 /// # Example
 /// ```no_run
-/// // let found = automatic_revolve_profile(snapshot, &datums, policy);
+/// fn f(s: &oblikovati_model::history::DocumentSnapshot, d: &oblikovati_model::feature::work_geometry::WorkGeometryEvaluation, p: oblikovati_martensite::PrismResolutionPolicy) { let _ = oblikovati_automation::automatic_revolve_profile(s, d, p); }
 /// ```
 pub fn automatic_revolve_profile(
     snapshot: &DocumentSnapshot,
@@ -193,7 +193,7 @@ pub fn automatic_revolve_profile(
 ///
 /// # Example
 /// ```no_run
-/// // let prepared = prepare_revolve_definition(snapshot, &datums, inputs)?;
+/// fn f(s: &oblikovati_model::history::DocumentSnapshot, d: &oblikovati_model::feature::work_geometry::WorkGeometryEvaluation, i: oblikovati_automation::RevolveInputs<'_>) { let _ = oblikovati_automation::prepare_revolve_definition(s, d, i); }
 /// ```
 pub fn prepare_revolve_definition(
     snapshot: &DocumentSnapshot,
@@ -265,7 +265,7 @@ pub fn prepare_revolve_definition(
 ///
 /// # Example
 /// ```no_run
-/// // let angle = parse_positive_turn_angle(snapshot, "90 deg", "revolve angle")?;
+/// fn f(s: &oblikovati_model::history::DocumentSnapshot) { let _ = oblikovati_automation::parse_positive_turn_angle(s, "180 deg", "angle"); }
 /// ```
 pub fn parse_positive_turn_angle(
     snapshot: &DocumentSnapshot,

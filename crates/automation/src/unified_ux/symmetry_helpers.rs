@@ -263,10 +263,26 @@ pub(super) fn select_mirror_targets<
     requested_keys: &[String],
 ) -> Result<MirrorTargets, Error> {
     let (session, guid) = resolve_doc_session(files, doc_id)?;
-    let history = session.history();
     let evaluation = owner.current_part(files, doc_id).map_err(Error)?;
+    let matched = collect_matching_bodies(session.history(), guid, evaluation, requested_keys)?;
+    if matched.is_empty() {
+        return Err(Error(
+            "symmetry.realize: no matching bodies found in active part".into(),
+        ));
+    }
+    Ok(partition_mirror_targets(matched))
+}
 
-    let mut matched: Vec<(FeatureId, Vec<u8>, bool)> = Vec::new();
+fn collect_matching_bodies(
+    history: &oblikovati_model::history::DocumentEditHistory,
+    guid: oblikovati_model::identity::DocumentGuid,
+    evaluation: &oblikovati_model::feature::part::PartFeatureEvaluation<
+        oblikovati_martensite::NamedSolid,
+        oblikovati_martensite::EvaluationFailure,
+    >,
+    requested_keys: &[String],
+) -> Result<Vec<(FeatureId, Vec<u8>, bool)>, Error> {
+    let mut matched = Vec::new();
     for (fid, body) in evaluation.ordered_body_outputs() {
         let raw = body
             .body_reference_key(history, guid)
@@ -281,27 +297,27 @@ pub(super) fn select_mirror_targets<
             matched.push((fid, raw, body.is_surface()));
         }
     }
-    if matched.is_empty() {
-        return Err(Error(
-            "symmetry.realize: no matching bodies found in active part".into(),
-        ));
-    }
+    Ok(matched)
+}
+
+fn partition_mirror_targets(matched: Vec<(FeatureId, Vec<u8>, bool)>) -> MirrorTargets {
     let primary_key = matched[0].1.clone();
     let mut extra_surfaces = Vec::new();
     let mut source_surfaces = Vec::new();
     for (idx, (fid, raw, is_surface)) in matched.into_iter().enumerate() {
-        if is_surface {
-            source_surfaces.push(raw);
-            if idx > 0 && !extra_surfaces.contains(&fid) {
-                extra_surfaces.push(fid);
-            }
+        if !is_surface {
+            continue;
+        }
+        source_surfaces.push(raw);
+        if idx > 0 && !extra_surfaces.contains(&fid) {
+            extra_surfaces.push(fid);
         }
     }
-    Ok(MirrorTargets {
+    MirrorTargets {
         primary_key,
         extra_surfaces,
         source_surfaces,
-    })
+    }
 }
 
 pub(super) fn feature_body_raw_keys<
