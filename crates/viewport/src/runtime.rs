@@ -11,6 +11,8 @@ use std::{
     rc::Rc,
 };
 mod debug_colors;
+#[cfg(test)]
+mod debug_colors_tests;
 mod fit;
 #[cfg(target_os = "linux")]
 mod preview_capture;

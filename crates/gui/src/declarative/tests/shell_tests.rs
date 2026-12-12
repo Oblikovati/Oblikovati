@@ -272,3 +272,40 @@ fn software_update_dialog_and_status_bar_badge_render_inside_gui_frame_engine() 
         .unwrap();
     assert!(!out3.draws.batches.is_empty());
 }
+
+#[test]
+fn command_window_seed_push_focus_and_history_edge_cases() {
+    let (catalog, _) = sample_catalog_and_router();
+    let mut repl = CommandRepl::new(catalog);
+    let mut cmd_win = DeclarativeCommandWindow::default();
+    cmd_win.set_open(false);
+    assert!(!cmd_win.apply_route_decision(&RouteDecision::ModalTextWidget));
+    cmd_win.request_focus();
+    assert!(!cmd_win.focus_requested());
+    cmd_win.recall_history_up(&repl);
+    cmd_win.recall_history_down(&repl);
+
+    assert!(cmd_win.apply_route_decision(&RouteDecision::BeginCommandTyping { seed: Some('r') }));
+    cmd_win.push_input_char('e');
+    assert_eq!(cmd_win.input(), "re");
+    cmd_win.request_focus();
+    assert!(cmd_win.focus_requested());
+
+    let _ = repl.submit(&SubmitCommandLineArgs {
+        line: "EXTRUDE".into(),
+    });
+    let _ = repl.submit(&SubmitCommandLineArgs {
+        line: "FILLET".into(),
+    });
+    cmd_win.recall_history_up(&repl);
+    let newest = cmd_win.input().to_owned();
+    cmd_win.recall_history_up(&repl);
+    let older = cmd_win.input().to_owned();
+    assert_ne!(newest, older);
+    cmd_win.recall_history_up(&repl);
+    assert_eq!(cmd_win.input(), older);
+    cmd_win.recall_history_down(&repl);
+    assert_eq!(cmd_win.input(), newest);
+    cmd_win.recall_history_down(&repl);
+    assert!(cmd_win.input().is_empty());
+}

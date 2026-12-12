@@ -4,30 +4,46 @@ use super::line_types::{GuiSpatialLastCommand, GuiSpatialLineState};
 use super::types::GuiSpatialSketchAction;
 use crate::{GuiShellAction, application::document_creation::workspaces::WorkspaceArea};
 use imgui::{Ui, WindowFlags};
+use oblikovati_model::document_sketch::DocumentSketchId;
+use oblikovati_model::sketch::SketchEntityId;
 
 const PLUS_COLOR: [f32; 4] = [0.18, 0.90, 0.32, 1.0];
 const PLUS_OFFSET: [f32; 2] = [14.0, 14.0];
 const PLUS_ARM: f32 = 5.0;
+const PLUS_MARGIN: f32 = 12.0;
 
 /// Draw a green `+` marker beside the viewport pointer while Include Geometry is active.
 pub(super) fn draw_plus_marker(ui: &Ui, line: &GuiSpatialLineState, area: WorkspaceArea) {
     if !line.include_geometry.active || !line.include_geometry.plus_marker {
         return;
     }
-    let mouse = ui.io().mouse_pos;
-    let cx = (mouse[0] + PLUS_OFFSET[0])
-        .clamp(area.left + 12.0, (area.right - 12.0).max(area.left + 12.0));
-    let cy = (mouse[1] + PLUS_OFFSET[1])
-        .clamp(area.top + 12.0, (area.bottom - 12.0).max(area.top + 12.0));
-    {
-        let draw = ui.get_foreground_draw_list();
-        draw.add_line([cx - PLUS_ARM, cy], [cx + PLUS_ARM, cy], PLUS_COLOR)
-            .thickness(2.0)
-            .build();
-        draw.add_line([cx, cy - PLUS_ARM], [cx, cy + PLUS_ARM], PLUS_COLOR)
-            .thickness(2.0)
-            .build();
-    }
+    let [cx, cy] = clamped_plus_center(ui.io().mouse_pos, area);
+    draw_plus_crosshair(ui, cx, cy);
+    draw_plus_badge(ui, cx, cy);
+}
+
+fn clamped_plus_center(mouse: [f32; 2], area: WorkspaceArea) -> [f32; 2] {
+    let min_x = area.left + PLUS_MARGIN;
+    let max_x = (area.right - PLUS_MARGIN).max(min_x);
+    let min_y = area.top + PLUS_MARGIN;
+    let max_y = (area.bottom - PLUS_MARGIN).max(min_y);
+    [
+        (mouse[0] + PLUS_OFFSET[0]).clamp(min_x, max_x),
+        (mouse[1] + PLUS_OFFSET[1]).clamp(min_y, max_y),
+    ]
+}
+
+fn draw_plus_crosshair(ui: &Ui, cx: f32, cy: f32) {
+    let draw = ui.get_foreground_draw_list();
+    draw.add_line([cx - PLUS_ARM, cy], [cx + PLUS_ARM, cy], PLUS_COLOR)
+        .thickness(2.0)
+        .build();
+    draw.add_line([cx, cy - PLUS_ARM], [cx, cy + PLUS_ARM], PLUS_COLOR)
+        .thickness(2.0)
+        .build();
+}
+
+fn draw_plus_badge(ui: &Ui, cx: f32, cy: f32) {
     crate::widget_abi::window_position(ui, [cx + 6.0, cy - 8.0], imgui::Condition::Always);
     let flags = WindowFlags::NO_DECORATION
         | WindowFlags::ALWAYS_AUTO_RESIZE
@@ -53,149 +69,176 @@ pub(super) fn draw_included_curve_context_menu(
     let Some((sketch, curve)) = line.include_geometry.selected_curve else {
         return false;
     };
-    // Marking menu entries: Delete, Undo, Construction, Finish 3D Sketch.
-    if ui.menu_item("Delete") {
-        actions.push(GuiShellAction::SpatialSketch(
-            GuiSpatialSketchAction::DeleteSelectedEntity,
-        ));
-    }
-    if ui.menu_item("Undo") {
-        actions.push(GuiShellAction::Undo);
-    }
+    draw_marking_menu_entries(ui, line, actions);
+    ui.separator();
+    draw_curve_context_top_entries(ui, line, actions);
+    draw_curve_context_link_entries(ui, line, sketch, curve, actions);
+    true
+}
+
+fn draw_marking_menu_entries(
+    ui: &Ui,
+    line: &GuiSpatialLineState,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    spatial_menu(
+        ui,
+        "Delete",
+        GuiSpatialSketchAction::DeleteSelectedEntity,
+        actions,
+    );
+    menu_action(ui, "Undo", GuiShellAction::Undo, actions);
+    let construction = line.include_geometry.selected_curve_construction;
     if ui
         .menu_item_config("Construction")
-        .selected(line.include_geometry.selected_curve_construction)
+        .selected(construction)
         .build()
     {
         actions.push(GuiShellAction::SpatialSketch(
             GuiSpatialSketchAction::ToggleConstruction,
         ));
     }
-    if ui.menu_item("Finish 3D Sketch") {
-        actions.push(GuiShellAction::SpatialSketch(
-            GuiSpatialSketchAction::Finish,
-        ));
-    }
-    ui.separator();
-    // Context menu entries.
+    spatial_menu(
+        ui,
+        "Finish 3D Sketch",
+        GuiSpatialSketchAction::Finish,
+        actions,
+    );
+}
+
+fn draw_curve_context_top_entries(
+    ui: &Ui,
+    line: &GuiSpatialLineState,
+    actions: &mut Vec<GuiShellAction>,
+) {
     if matches!(
         line.last_command,
         GuiSpatialLastCommand::IncludeGeometry | GuiSpatialLastCommand::None
-    ) && ui.menu_item("Repeat Include Geometry")
-    {
-        actions.push(GuiShellAction::SpatialSketch(
+    ) {
+        spatial_menu(
+            ui,
+            "Repeat Include Geometry",
             GuiSpatialSketchAction::RepeatIncludeGeometry,
-        ));
+            actions,
+        );
     }
-    let _ = ui.menu_item("Select Other...");
-    let _ = ui.menu_item("Copy");
-    let _ = ui.menu_item("Edit 3D Sketch");
-    if ui.menu_item("Delete Constraints") {
-        actions.push(GuiShellAction::SpatialSketch(
-            GuiSpatialSketchAction::DeleteSelectedConstraints,
-        ));
-    }
+    draw_placeholder_items(ui, &["Select Other...", "Copy", "Edit 3D Sketch"]);
+    spatial_menu(
+        ui,
+        "Delete Constraints",
+        GuiSpatialSketchAction::DeleteSelectedConstraints,
+        actions,
+    );
     let _ = ui.menu_item("Insert Point");
-    if ui.menu_item("Show All Constraints") {
-        actions.push(GuiShellAction::SpatialSketch(
-            GuiSpatialSketchAction::ToggleShowConstraints(true),
-        ));
-    }
-    if ui.menu_item("Show Constraints") {
-        actions.push(GuiShellAction::SpatialSketch(
-            GuiSpatialSketchAction::StartShowConstraints,
-        ));
-    }
-    if ui.menu_item("Properties...") {
-        actions.push(GuiShellAction::SpatialSketch(
-            GuiSpatialSketchAction::OpenIncludedCurveProperties { sketch, curve },
-        ));
-    }
-    if ui.menu_item("Measure") {
-        actions.push(GuiShellAction::Inspect(
-            crate::GuiInspectAction::StartMeasure,
-        ));
-    }
-    if ui
-        .menu_item_config("Break Link")
-        .enabled(!line.include_geometry.selected_curve_link_broken)
-        .build()
-    {
+    spatial_menu(
+        ui,
+        "Show All Constraints",
+        GuiSpatialSketchAction::ToggleShowConstraints(true),
+        actions,
+    );
+    spatial_menu(
+        ui,
+        "Show Constraints",
+        GuiSpatialSketchAction::StartShowConstraints,
+        actions,
+    );
+}
+
+fn draw_curve_context_link_entries(
+    ui: &Ui,
+    line: &GuiSpatialLineState,
+    sketch: DocumentSketchId,
+    curve: SketchEntityId,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    spatial_menu(
+        ui,
+        "Properties...",
+        GuiSpatialSketchAction::OpenIncludedCurveProperties { sketch, curve },
+        actions,
+    );
+    menu_action(
+        ui,
+        "Measure",
+        GuiShellAction::Inspect(crate::GuiInspectAction::StartMeasure),
+        actions,
+    );
+    draw_break_link_item(ui, line, sketch, curve, actions);
+    draw_placeholder_items(ui, &["Export Object", "Find in Browser", "Previous View"]);
+    menu_action(ui, "Home View", GuiShellAction::Home, actions);
+    let _ = ui.menu_item("Help Topics");
+}
+
+fn draw_break_link_item(
+    ui: &Ui,
+    line: &GuiSpatialLineState,
+    sketch: DocumentSketchId,
+    curve: SketchEntityId,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let can_break = !line.include_geometry.selected_curve_link_broken;
+    if ui.menu_item_config("Break Link").enabled(can_break).build() {
         actions.push(GuiShellAction::SpatialSketch(
             GuiSpatialSketchAction::BreakIncludedCurveLink { sketch, curve },
         ));
     }
-    let _ = ui.menu_item("Export Object");
-    let _ = ui.menu_item("Find in Browser");
-    let _ = ui.menu_item("Previous View");
-    if ui.menu_item("Home View") {
-        actions.push(GuiShellAction::Home);
-    }
-    let _ = ui.menu_item("Help Topics");
-    true
 }
 
-/// Draw the Repeat <last command> entry for 3D Sketch context menus.
+fn draw_placeholder_items(ui: &Ui, labels: &[&str]) {
+    for label in labels {
+        let _ = ui.menu_item(label);
+    }
+}
+
+fn spatial_menu(
+    ui: &Ui,
+    label: &str,
+    action: GuiSpatialSketchAction,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    menu_action(ui, label, GuiShellAction::SpatialSketch(action), actions);
+}
+
+fn menu_action(ui: &Ui, label: &str, action: GuiShellAction, actions: &mut Vec<GuiShellAction>) {
+    if ui.menu_item(label) {
+        actions.push(action);
+    }
+}
+
+/// Draw the Repeat `<last command>` entry for 3D Sketch context menus.
 pub(super) fn draw_repeat_action(
     ui: &Ui,
     line: &GuiSpatialLineState,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    match line.last_command {
-        GuiSpatialLastCommand::Line if ui.menu_item("Repeat Line") => {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::RepeatLine,
-            ));
-        }
-        GuiSpatialLastCommand::ArcThreePoint if ui.menu_item("Repeat Three Point Arc") => {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::RepeatArcThreePoint,
-            ));
-        }
-        GuiSpatialLastCommand::ArcCenterPoint if ui.menu_item("Repeat Center Arc") => {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::RepeatArcCenterPoint,
-            ));
-        }
-        GuiSpatialLastCommand::Bend if ui.menu_item("Repeat Bend") => {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::StartBend,
-            ));
-        }
-        GuiSpatialLastCommand::Point if ui.menu_item("Repeat Point") => {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::RepeatPoint,
-            ));
-        }
-        GuiSpatialLastCommand::Mirror if ui.menu_item("Repeat Mirror") => {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::RepeatMirror,
-            ));
-        }
-        GuiSpatialLastCommand::Transform if ui.menu_item("Repeat 3D Transform") => {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::RepeatTransform,
-            ));
-        }
-        GuiSpatialLastCommand::IncludeGeometry if ui.menu_item("Repeat Include Geometry") => {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::RepeatIncludeGeometry,
-            ));
-        }
-        GuiSpatialLastCommand::ControlVertexSpline
-            if ui.menu_item("Repeat Control Vertex Spline") =>
-        {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::RepeatControlVertexSpline,
-            ));
-        }
-        GuiSpatialLastCommand::InterpolationSpline
-            if ui.menu_item("Repeat Interpolation Spline") =>
-        {
-            actions.push(GuiShellAction::SpatialSketch(
-                GuiSpatialSketchAction::StartInterpolationSpline,
-            ));
-        }
-        _ => {}
-    }
+    let Some((label, sketch_action)) = repeat_entry(line.last_command) else {
+        return;
+    };
+    menu_action(
+        ui,
+        label,
+        GuiShellAction::SpatialSketch(sketch_action),
+        actions,
+    );
+}
+
+fn repeat_entry(command: GuiSpatialLastCommand) -> Option<(&'static str, GuiSpatialSketchAction)> {
+    use GuiSpatialLastCommand as Cmd;
+    use GuiSpatialSketchAction as Act;
+    Some(match command {
+        Cmd::Line => ("Repeat Line", Act::RepeatLine),
+        Cmd::ArcThreePoint => ("Repeat Three Point Arc", Act::RepeatArcThreePoint),
+        Cmd::ArcCenterPoint => ("Repeat Center Arc", Act::RepeatArcCenterPoint),
+        Cmd::Bend => ("Repeat Bend", Act::StartBend),
+        Cmd::Point => ("Repeat Point", Act::RepeatPoint),
+        Cmd::Mirror => ("Repeat Mirror", Act::RepeatMirror),
+        Cmd::Transform => ("Repeat 3D Transform", Act::RepeatTransform),
+        Cmd::IncludeGeometry => ("Repeat Include Geometry", Act::RepeatIncludeGeometry),
+        Cmd::ControlVertexSpline => (
+            "Repeat Control Vertex Spline",
+            Act::RepeatControlVertexSpline,
+        ),
+        Cmd::InterpolationSpline => ("Repeat Interpolation Spline", Act::StartInterpolationSpline),
+        Cmd::None => return None,
+    })
 }
