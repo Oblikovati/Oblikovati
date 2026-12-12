@@ -2,12 +2,15 @@
 //! Rank-aware constrained local-optimality certification (KKT + SOSC) for nonlinear preferences (#4171).
 
 use super::{
-    NonlinearResult, SolveError, SolveOptions, SolveTermination,
+    NonlinearResult, SolveError, SolveTermination,
     certificate_descent::{
         DescentStep, descend_to_stationary, try_exact_target_snap, try_negative_curvature_escape,
-        validate_certificate_inputs,
     },
     certificate_hessian::{min_eigenpair_jacobi, reduced_lagrangian_hessian},
+    certificate_types::{
+        DescentProblem, build_augmented_jacobian, check_domain_bounds, max_raw_residual,
+        objective_gradient, preference_gap, validate_certificate_inputs,
+    },
     iteration,
 };
 use crate::{
@@ -15,99 +18,46 @@ use crate::{
     residual::ResidualBlock,
 };
 
-/// Policy for rank-aware nonlinear preference optimization and KKT/SOSC certification.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct CertificateOptions {
-    pub solve: SolveOptions,
-    pub kkt_tolerance: f64,
-    pub curvature_tolerance: f64,
-    pub finite_diff_step: f64,
-    pub max_escape_restarts: usize,
-}
-
-impl Default for CertificateOptions {
-    fn default() -> Self {
-        Self {
-            solve: SolveOptions::default(),
-            kkt_tolerance: 1e-7, // tol:numeric — KKT projected gradient stationarity floor.
-            curvature_tolerance: 1e-7, // tol:numeric — strict positive-definite SOSC margin.
-            finite_diff_step: 1e-6, // tol:numeric — central-difference step for exact AD Jacobians.
-            max_escape_restarts: 8,
-        }
-    }
-}
-
-/// Kind of mathematical optimality certified for a constrained nonlinear preference solve.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PreferenceOptimumKind {
-    /// Preference target reached within tolerance on the feasible manifold (`f(x*) = 0`).
-    ExactFeasibleTarget,
-    /// Strict local constrained minimum verified by LICQ, KKT stationarity, and `H_Z > 0`.
-    /// This is local second-order evidence inside `domain_bounds`, not a global guarantee.
-    LocalStrictMinimum,
-}
-
-/// Certified constrained nonlinear preference solution with explicit local KKT/SOSC evidence.
-#[derive(Clone, Debug)]
-pub struct NonlinearPreferenceCertificate {
-    pub kind: PreferenceOptimumKind,
-    pub values: Vec<f64>,
-    pub residual_upper: f64,
-    pub preference_distance: f64,
-    pub kkt_residual: f64,
-    pub min_reduced_hessian_eigenvalue: Option<f64>,
-    pub constraint_rank: usize,
-    pub free_directions: usize,
-    pub domain_bounds: Vec<[f64; 2]>,
-    pub solution: NonlinearResult,
-}
-
-/// Explicit named decline when nonlinear preference certification cannot guarantee a minimum.
-#[derive(Clone, Debug, PartialEq)]
-pub enum NonlinearPreferenceDecline {
-    ConstraintFailed,
-    SingularConstraint {
-        rows: usize,
-        rank: usize,
-    },
-    UnavailableCoordinate {
-        free_directions: usize,
-    },
-    NonMinimalStationary {
-        min_eigenvalue: f64,
-    },
-    IndeterminateCurvature {
-        min_eigenvalue: f64,
-    },
-    OutsideDomain {
-        index: usize,
-        value: f64,
-        domain: [f64; 2],
-    },
-    NotConverged {
-        kkt_residual: f64,
-    },
-    Cancelled,
-}
-
-/// Outcome of rank-aware nonlinear preference optimization and KKT/SOSC certification.
-#[derive(Clone, Debug)]
-pub enum NonlinearPreferenceOutcome {
-    Certified(Box<NonlinearPreferenceCertificate>),
-    Declined(NonlinearPreferenceDecline),
-}
+pub use super::certificate_types::{
+    CertificateOptions, NonlinearPreferenceCertificate, NonlinearPreferenceDecline,
+    NonlinearPreferenceOutcome, PreferenceOptimumKind,
+};
 
 enum CertStep {
     Done(NonlinearPreferenceOutcome),
     Escaped(Box<NonlinearResult>),
 }
 
+struct KktEvidence {
+    multipliers: Vec<f64>,
+    kkt_res: f64,
+}
+
+struct CurvatureEval<'a> {
+    basis: &'a [Vec<f64>],
+    eigenvec: &'a [f64],
+    dist: f64,
+    kkt_res: f64,
+    rank: usize,
+    free: usize,
+    min_eig: f64,
+}
+
 /// Solve and certify a constrained nonlinear preference optimum with KKT + SOSC evidence.
-/// Example: `certify_nonlinear_preference(&x0, &blocks, &[], &[(0, -1.0)], &bounds, opts, || false)?`.
 ///
 /// # Example
 /// ```no_run
-/// // let _ = certify_nonlinear_preference(/* ... */);
+/// use oblikovati_solve::nonlinear::{CertificateOptions, certify_nonlinear_preference};
+/// let outcome = certify_nonlinear_preference(
+///     &[1.0, 0.0],
+///     &[],
+///     &[],
+///     &[(0, 2.0)],
+///     &[[-10.0, 10.0], [-10.0, 10.0]],
+///     CertificateOptions::default(),
+///     || false,
+/// );
+/// assert!(outcome.is_ok());
 /// ```
 pub fn certify_nonlinear_preference(
     initial: &[f64],
@@ -118,45 +68,29 @@ pub fn certify_nonlinear_preference(
     options: CertificateOptions,
     mut cancelled: impl FnMut() -> bool,
 ) -> Result<NonlinearPreferenceOutcome, SolveError> {
-    validate_certificate_inputs(initial, constants, preferences, domain_bounds, options)?;
-    let mut solution = iteration::run(initial, blocks, constants, options.solve, &mut cancelled)?;
+    let problem = DescentProblem {
+        blocks,
+        constants,
+        preferences,
+        domain_bounds,
+        options,
+    };
+    validate_certificate_inputs(initial, problem)?;
+    let solution = iteration::run(initial, blocks, constants, options.solve, &mut cancelled)?;
     if let Some(decline) = check_feasible_termination(&solution) {
         return Ok(NonlinearPreferenceOutcome::Declined(decline));
     }
-    for escape in 0..=options.max_escape_restarts {
-        let stepped = descend_to_stationary(
-            solution,
-            blocks,
-            constants,
-            preferences,
-            options,
-            &mut cancelled,
-        )?;
-        let candidate = match stepped {
-            DescentStep::Reached(sol) => {
-                return Ok(finalize_exact_target(
-                    sol,
-                    constants,
-                    preferences,
-                    domain_bounds,
-                    options,
-                ));
-            }
-            DescentStep::Stationary(sol) => sol,
-            DescentStep::Declined(decline) => {
-                return Ok(NonlinearPreferenceOutcome::Declined(decline));
-            }
-        };
-        match certify_or_escape(
-            &candidate,
-            blocks,
-            constants,
-            preferences,
-            domain_bounds,
-            options,
-            escape < options.max_escape_restarts,
-            &mut cancelled,
-        )? {
+    run_escape_loop(solution, problem, &mut cancelled)
+}
+
+fn run_escape_loop(
+    mut solution: NonlinearResult,
+    problem: DescentProblem<'_>,
+    cancelled: &mut impl FnMut() -> bool,
+) -> Result<NonlinearPreferenceOutcome, SolveError> {
+    let max_escapes = problem.options.max_escape_restarts;
+    for escape in 0..=max_escapes {
+        match run_single_escape_attempt(solution, problem, escape < max_escapes, cancelled)? {
             CertStep::Done(outcome) => return Ok(outcome),
             CertStep::Escaped(next) => solution = *next,
         }
@@ -168,6 +102,23 @@ pub fn certify_nonlinear_preference(
     ))
 }
 
+fn run_single_escape_attempt(
+    solution: NonlinearResult,
+    problem: DescentProblem<'_>,
+    allow_escape: bool,
+    cancelled: &mut impl FnMut() -> bool,
+) -> Result<CertStep, SolveError> {
+    match descend_to_stationary(solution, problem, cancelled)? {
+        DescentStep::Reached(sol) => Ok(CertStep::Done(finalize_exact_target(sol, problem))),
+        DescentStep::Declined(decline) => Ok(CertStep::Done(NonlinearPreferenceOutcome::Declined(
+            decline,
+        ))),
+        DescentStep::Stationary(candidate) => {
+            certify_or_escape(&candidate, problem, allow_escape, cancelled)
+        }
+    }
+}
+
 fn check_feasible_termination(solution: &NonlinearResult) -> Option<NonlinearPreferenceDecline> {
     match solution.termination {
         SolveTermination::Converged => None,
@@ -176,213 +127,279 @@ fn check_feasible_termination(solution: &NonlinearResult) -> Option<NonlinearPre
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn certify_or_escape(
     candidate: &NonlinearResult,
-    blocks: &[ResidualBlock<'_>],
-    constants: &[(usize, f64)],
-    preferences: &[(usize, f64)],
-    domain_bounds: &[[f64; 2]],
-    options: CertificateOptions,
+    problem: DescentProblem<'_>,
     allow_escape: bool,
     cancelled: &mut impl FnMut() -> bool,
 ) -> Result<CertStep, SolveError> {
-    if let Some(decline) = check_domain_bounds(&candidate.values, domain_bounds) {
+    if let Some(decline) = check_domain_bounds(&candidate.values, problem.domain_bounds) {
         return Ok(CertStep::Done(NonlinearPreferenceOutcome::Declined(
             decline,
         )));
     }
+    let (qr, total_rows) = factor_augmented_jacobian(candidate, problem)?;
+    if qr.rank() < total_rows {
+        return Ok(CertStep::Done(singular_decline(total_rows, qr.rank())));
+    }
+    if let Some(exact) = try_certify_exact_target(candidate, problem, cancelled)? {
+        return Ok(CertStep::Done(exact));
+    }
+    certify_kkt_and_sosc(candidate, &qr, total_rows, problem, allow_escape, cancelled)
+}
+
+fn factor_augmented_jacobian(
+    candidate: &NonlinearResult,
+    problem: DescentProblem<'_>,
+) -> Result<(ColumnPivotedQr, usize), SolveError> {
     let n = candidate.values.len();
-    let authored_rows = candidate.evaluation.jacobian().len();
-    let aug = build_augmented_jacobian(candidate, constants);
+    let aug = build_augmented_jacobian(candidate, problem.constants);
     let total_rows = aug.len();
     let qr = ColumnPivotedQr::factor(
         &DenseMatrix::new(n, aug)?.transpose(),
-        options.solve.rank_tolerance,
+        problem.options.solve.rank_tolerance,
     )?;
-    if qr.rank() < total_rows {
-        return Ok(CertStep::Done(NonlinearPreferenceOutcome::Declined(
-            NonlinearPreferenceDecline::SingularConstraint {
-                rows: total_rows,
-                rank: qr.rank(),
-            },
-        )));
-    }
-    let free = n - qr.rank();
-    let (dist, reached) = preference_gap(
-        &candidate.values,
-        preferences,
-        options.solve.relative_tolerance,
-    );
+    Ok((qr, total_rows))
+}
+
+fn singular_decline(rows: usize, rank: usize) -> NonlinearPreferenceOutcome {
+    NonlinearPreferenceOutcome::Declined(NonlinearPreferenceDecline::SingularConstraint {
+        rows,
+        rank,
+    })
+}
+
+fn try_certify_exact_target(
+    candidate: &NonlinearResult,
+    problem: DescentProblem<'_>,
+    cancelled: &mut impl FnMut() -> bool,
+) -> Result<Option<NonlinearPreferenceOutcome>, SolveError> {
+    let tol = problem.options.solve.relative_tolerance;
+    let (dist, reached) = preference_gap(&candidate.values, problem.preferences, tol);
     if reached {
-        return Ok(CertStep::Done(finalize_exact_target(
-            candidate.clone(),
-            constants,
-            preferences,
-            domain_bounds,
-            options,
-        )));
+        return Ok(Some(finalize_exact_target(candidate.clone(), problem)));
     }
     const EXACT_SNAP_GAP_WINDOW: f64 = 1e-3; // tol:numerical local preference gap window under which exact target snapping is attempted
     if dist < EXACT_SNAP_GAP_WINDOW
-        && let Some(snapped) = try_exact_target_snap(
-            candidate,
-            blocks,
-            constants,
-            preferences,
-            options.solve,
-            cancelled,
-        )?
+        && let Some(snapped) = try_exact_target_snap(candidate, problem, cancelled)?
     {
-        return Ok(CertStep::Done(finalize_exact_target(
-            snapped,
-            constants,
-            preferences,
-            domain_bounds,
-            options,
-        )));
+        return Ok(Some(finalize_exact_target(snapped, problem)));
     }
-    if free == 0 {
+    Ok(None)
+}
+
+fn certify_kkt_and_sosc(
+    candidate: &NonlinearResult,
+    qr: &ColumnPivotedQr,
+    total_rows: usize,
+    problem: DescentProblem<'_>,
+    allow_escape: bool,
+    cancelled: &mut impl FnMut() -> bool,
+) -> Result<CertStep, SolveError> {
+    if candidate.values.len() == qr.rank() {
         return Ok(CertStep::Done(NonlinearPreferenceOutcome::Declined(
             NonlinearPreferenceDecline::UnavailableCoordinate { free_directions: 0 },
         )));
     }
-    let grad = objective_gradient(&candidate.values, preferences);
-    let neg_grad: Vec<f64> = grad.iter().map(|v| -v).collect();
+    let kkt = evaluate_kkt(candidate, qr, total_rows, problem)?;
+    if kkt.kkt_res > problem.options.kkt_tolerance {
+        return Ok(CertStep::Done(NonlinearPreferenceOutcome::Declined(
+            NonlinearPreferenceDecline::NotConverged {
+                kkt_residual: kkt.kkt_res,
+            },
+        )));
+    }
+    evaluate_and_classify_sosc(candidate, qr, &kkt, problem, allow_escape, cancelled)
+}
+
+fn evaluate_kkt(
+    candidate: &NonlinearResult,
+    qr: &ColumnPivotedQr,
+    total_rows: usize,
+    problem: DescentProblem<'_>,
+) -> Result<KktEvidence, SolveError> {
+    let grad = objective_gradient(&candidate.values, problem.preferences);
     let multipliers = if total_rows == 0 {
         Vec::new()
     } else {
+        let neg_grad: Vec<f64> = grad.iter().map(|v| -v).collect();
         qr.least_squares(&neg_grad)?
     };
-    let kkt_res = kkt_stationarity_residual(&grad, candidate, constants, &multipliers);
-    if kkt_res > options.kkt_tolerance {
-        return Ok(CertStep::Done(NonlinearPreferenceOutcome::Declined(
-            NonlinearPreferenceDecline::NotConverged {
-                kkt_residual: kkt_res,
-            },
-        )));
-    }
+    let kkt_res = kkt_stationarity_residual(&grad, candidate, problem.constants, &multipliers);
+    Ok(KktEvidence {
+        multipliers,
+        kkt_res,
+    })
+}
+
+fn evaluate_and_classify_sosc(
+    candidate: &NonlinearResult,
+    qr: &ColumnPivotedQr,
+    kkt: &KktEvidence,
+    problem: DescentProblem<'_>,
+    allow_escape: bool,
+    cancelled: &mut impl FnMut() -> bool,
+) -> Result<CertStep, SolveError> {
     let basis = qr.nullspace_basis()?;
-    let hz = reduced_lagrangian_hessian(
-        &candidate.values,
-        blocks,
-        preferences,
-        &multipliers[..authored_rows],
-        &basis,
-        options.finite_diff_step,
-    )?;
+    let hz = compute_sosc_hessian(candidate, &kkt.multipliers, &basis, problem)?;
     let (min_eig, eigenvec) = min_eigenpair_jacobi(&hz)?;
-    classify_curvature(
+    let eval = build_curvature_eval(
         candidate,
-        blocks,
-        constants,
-        preferences,
-        domain_bounds,
-        options,
-        allow_escape,
-        cancelled,
+        qr,
         &basis,
         &eigenvec,
-        dist,
-        kkt_res,
-        qr.rank(),
-        free,
+        kkt.kkt_res,
         min_eig,
+        problem,
+    );
+    classify_curvature(candidate, problem, &eval, allow_escape, cancelled)
+}
+
+fn compute_sosc_hessian(
+    candidate: &NonlinearResult,
+    multipliers: &[f64],
+    basis: &[Vec<f64>],
+    problem: DescentProblem<'_>,
+) -> Result<Vec<Vec<f64>>, SolveError> {
+    let authored_rows = candidate.evaluation.jacobian().len();
+    reduced_lagrangian_hessian(
+        &candidate.values,
+        problem.blocks,
+        problem.preferences,
+        &multipliers[..authored_rows],
+        basis,
+        problem.options.finite_diff_step,
     )
 }
 
-#[allow(clippy::too_many_arguments)]
+fn build_curvature_eval<'a>(
+    candidate: &NonlinearResult,
+    qr: &ColumnPivotedQr,
+    basis: &'a [Vec<f64>],
+    eigenvec: &'a [f64],
+    kkt_res: f64,
+    min_eig: f64,
+    problem: DescentProblem<'_>,
+) -> CurvatureEval<'a> {
+    let tol = problem.options.solve.relative_tolerance;
+    let (dist, _) = preference_gap(&candidate.values, problem.preferences, tol);
+    CurvatureEval {
+        basis,
+        eigenvec,
+        dist,
+        kkt_res,
+        rank: qr.rank(),
+        free: candidate.values.len() - qr.rank(),
+        min_eig,
+    }
+}
+
 fn classify_curvature(
     candidate: &NonlinearResult,
-    blocks: &[ResidualBlock<'_>],
-    constants: &[(usize, f64)],
-    preferences: &[(usize, f64)],
-    domain_bounds: &[[f64; 2]],
-    options: CertificateOptions,
+    problem: DescentProblem<'_>,
+    eval: &CurvatureEval<'_>,
     allow_escape: bool,
     cancelled: &mut impl FnMut() -> bool,
-    basis: &[Vec<f64>],
-    eigenvec: &[f64],
-    dist: f64,
-    kkt_res: f64,
-    rank: usize,
-    free: usize,
-    min_eig: f64,
 ) -> Result<CertStep, SolveError> {
-    if min_eig > options.curvature_tolerance {
-        return Ok(CertStep::Done(NonlinearPreferenceOutcome::Certified(
-            Box::new(NonlinearPreferenceCertificate {
-                kind: PreferenceOptimumKind::LocalStrictMinimum,
-                values: candidate.values.clone(),
-                residual_upper: max_raw_residual(candidate),
-                preference_distance: dist,
-                kkt_residual: kkt_res,
-                min_reduced_hessian_eigenvalue: Some(min_eig),
-                constraint_rank: rank,
-                free_directions: free,
-                domain_bounds: domain_bounds.to_vec(),
-                solution: candidate.clone(),
-            }),
+    let curv_tol = problem.options.curvature_tolerance;
+    if eval.min_eig > curv_tol {
+        return Ok(CertStep::Done(build_local_minimum_outcome(
+            candidate, problem, eval,
         )));
     }
-    if min_eig < -options.curvature_tolerance {
-        if allow_escape
-            && let Some(escaped) = try_negative_curvature_escape(
-                candidate,
-                basis,
-                eigenvec,
-                dist,
-                blocks,
-                constants,
-                preferences,
-                options.solve,
-                cancelled,
-            )?
-        {
-            return Ok(CertStep::Escaped(Box::new(escaped)));
-        }
-        return Ok(CertStep::Done(NonlinearPreferenceOutcome::Declined(
-            NonlinearPreferenceDecline::NonMinimalStationary {
-                min_eigenvalue: min_eig,
-            },
-        )));
+    if eval.min_eig < -curv_tol {
+        return handle_negative_curvature(candidate, problem, eval, allow_escape, cancelled);
     }
     Ok(CertStep::Done(NonlinearPreferenceOutcome::Declined(
         NonlinearPreferenceDecline::IndeterminateCurvature {
-            min_eigenvalue: min_eig,
+            min_eigenvalue: eval.min_eig,
+        },
+    )))
+}
+
+fn build_local_minimum_outcome(
+    candidate: &NonlinearResult,
+    problem: DescentProblem<'_>,
+    eval: &CurvatureEval<'_>,
+) -> NonlinearPreferenceOutcome {
+    NonlinearPreferenceOutcome::Certified(Box::new(NonlinearPreferenceCertificate {
+        kind: PreferenceOptimumKind::LocalStrictMinimum,
+        values: candidate.values.clone(),
+        residual_upper: max_raw_residual(candidate),
+        preference_distance: eval.dist,
+        kkt_residual: eval.kkt_res,
+        min_reduced_hessian_eigenvalue: Some(eval.min_eig),
+        constraint_rank: eval.rank,
+        free_directions: eval.free,
+        domain_bounds: problem.domain_bounds.to_vec(),
+        solution: candidate.clone(),
+    }))
+}
+
+fn handle_negative_curvature(
+    candidate: &NonlinearResult,
+    problem: DescentProblem<'_>,
+    eval: &CurvatureEval<'_>,
+    allow_escape: bool,
+    cancelled: &mut impl FnMut() -> bool,
+) -> Result<CertStep, SolveError> {
+    if allow_escape
+        && let Some(escaped) = try_negative_curvature_escape(
+            candidate,
+            eval.basis,
+            eval.eigenvec,
+            eval.dist,
+            problem,
+            cancelled,
+        )?
+    {
+        return Ok(CertStep::Escaped(Box::new(escaped)));
+    }
+    Ok(CertStep::Done(NonlinearPreferenceOutcome::Declined(
+        NonlinearPreferenceDecline::NonMinimalStationary {
+            min_eigenvalue: eval.min_eig,
         },
     )))
 }
 
 fn finalize_exact_target(
     solution: NonlinearResult,
-    constants: &[(usize, f64)],
-    preferences: &[(usize, f64)],
-    domain_bounds: &[[f64; 2]],
-    options: CertificateOptions,
+    problem: DescentProblem<'_>,
 ) -> NonlinearPreferenceOutcome {
-    if let Some(decline) = check_domain_bounds(&solution.values, domain_bounds) {
+    if let Some(decline) = check_domain_bounds(&solution.values, problem.domain_bounds) {
         return NonlinearPreferenceOutcome::Declined(decline);
     }
+    let (rank, total_rows) = augmented_jacobian_rank(&solution, problem);
+    if rank < total_rows {
+        return singular_decline(total_rows, rank);
+    }
+    build_exact_target_outcome(solution, problem, rank)
+}
+
+fn augmented_jacobian_rank(
+    solution: &NonlinearResult,
+    problem: DescentProblem<'_>,
+) -> (usize, usize) {
     let n = solution.values.len();
-    let aug = build_augmented_jacobian(&solution, constants);
+    let aug = build_augmented_jacobian(solution, problem.constants);
     let total_rows = aug.len();
     let rank = DenseMatrix::new(n, aug)
-        .and_then(|m| ColumnPivotedQr::factor(&m.transpose(), options.solve.rank_tolerance))
+        .and_then(|m| ColumnPivotedQr::factor(&m.transpose(), problem.options.solve.rank_tolerance))
         .map(|qr| qr.rank())
         .unwrap_or(0);
-    if rank < total_rows {
-        return NonlinearPreferenceOutcome::Declined(
-            NonlinearPreferenceDecline::SingularConstraint {
-                rows: total_rows,
-                rank,
-            },
-        );
-    }
+    (rank, total_rows)
+}
+
+fn build_exact_target_outcome(
+    solution: NonlinearResult,
+    problem: DescentProblem<'_>,
+    rank: usize,
+) -> NonlinearPreferenceOutcome {
+    let n = solution.values.len();
     let (dist, _) = preference_gap(
         &solution.values,
-        preferences,
-        options.solve.relative_tolerance,
+        problem.preferences,
+        problem.options.solve.relative_tolerance,
     );
     NonlinearPreferenceOutcome::Certified(Box::new(NonlinearPreferenceCertificate {
         kind: PreferenceOptimumKind::ExactFeasibleTarget,
@@ -393,31 +410,9 @@ fn finalize_exact_target(
         min_reduced_hessian_eigenvalue: None,
         constraint_rank: rank,
         free_directions: n.saturating_sub(rank),
-        domain_bounds: domain_bounds.to_vec(),
+        domain_bounds: problem.domain_bounds.to_vec(),
         solution,
     }))
-}
-
-pub(super) fn build_augmented_jacobian(
-    solution: &NonlinearResult,
-    constants: &[(usize, f64)],
-) -> Vec<Vec<f64>> {
-    let n = solution.values.len();
-    let mut rows = solution.evaluation.jacobian().to_vec();
-    for &(idx, _) in constants {
-        let mut row = vec![0.0; n];
-        row[idx] = 1.0;
-        rows.push(row);
-    }
-    rows
-}
-
-pub(super) fn objective_gradient(values: &[f64], preferences: &[(usize, f64)]) -> Vec<f64> {
-    let mut grad = vec![0.0; values.len()];
-    for &(idx, target) in preferences {
-        grad[idx] += values[idx] - target;
-    }
-    grad
 }
 
 fn kkt_stationarity_residual(
@@ -429,48 +424,13 @@ fn kkt_stationarity_residual(
     let aug = build_augmented_jacobian(solution, constants);
     let mut res = grad.to_vec();
     for (row, &lam) in aug.iter().zip(multipliers) {
-        for (r, &j) in res.iter_mut().zip(row) {
-            *r += lam * j;
-        }
+        add_scaled_row(&mut res, row, lam);
     }
     res.into_iter().fold(0.0_f64, |m, v| m.max(v.abs()))
 }
 
-pub(super) fn preference_gap(
-    values: &[f64],
-    preferences: &[(usize, f64)],
-    tol: f64,
-) -> (f64, bool) {
-    let mut dist = 0.0_f64;
-    let mut reached = true;
-    for &(idx, target) in preferences {
-        let diff = values[idx] - target;
-        dist = dist.hypot(diff);
-        let scale = target.abs().max(values[idx].abs()).max(1.0);
-        if diff.abs() > tol * scale {
-            reached = false;
-        }
+fn add_scaled_row(res: &mut [f64], row: &[f64], lam: f64) {
+    for (r, &j) in res.iter_mut().zip(row) {
+        *r += lam * j;
     }
-    (dist, reached)
-}
-
-fn max_raw_residual(solution: &NonlinearResult) -> f64 {
-    solution
-        .evaluation
-        .values()
-        .iter()
-        .fold(0.0_f64, |m, v| m.max(v.abs()))
-}
-
-fn check_domain_bounds(values: &[f64], bounds: &[[f64; 2]]) -> Option<NonlinearPreferenceDecline> {
-    for (index, (&value, &domain)) in values.iter().zip(bounds).enumerate() {
-        if !value.is_finite() || value < domain[0] || value > domain[1] {
-            return Some(NonlinearPreferenceDecline::OutsideDomain {
-                index,
-                value,
-                domain,
-            });
-        }
-    }
-    None
 }
