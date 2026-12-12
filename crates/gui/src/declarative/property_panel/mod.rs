@@ -8,16 +8,8 @@ use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
 use imgui::Ui;
 use oblikovati_command_core::{
-    CustomViewId, PanelControlSpec, PanelValue, PropertyPanelSpec, SelectorKind, ToolLaunchMode,
+    CustomViewId, PanelControlSpec, PanelValue, PropertyPanelSpec, SelectorKind,
 };
-
-/// Format a panel title for Create vs Edit launch modes without duplicating prefix logic.
-pub(crate) fn panel_title(mode: &ToolLaunchMode, base: &str) -> String {
-    match mode {
-        ToolLaunchMode::Create => base.to_owned(),
-        ToolLaunchMode::Edit { .. } => format!("Edit {base}"),
-    }
-}
 
 /// Stable ImGui window identity suffix so switching between Create/Edit feature specs preserves dock placement.
 pub const GENERIC_PROPERTY_PANEL_ID: &str = "Properties###generic-property-panel";

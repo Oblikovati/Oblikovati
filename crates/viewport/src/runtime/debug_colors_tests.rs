@@ -24,9 +24,10 @@ fn sample_scene(face_index: Option<usize>) -> ViewportScene {
 }
 
 fn offscreen_view() -> (ViewportRuntime, Viewport) {
-    // Disable Vulkan validation layers so offscreen tests run on macOS MoltenVK CI runners.
+    // ADR-0008 requires Vulkan validation wherever VK_LAYER_KHRONOS_validation is
+    // installed (Linux/Windows CI); macOS MoltenVK runners do not ship the Khronos layer.
     let runtime = ViewportRuntime::new(ViewportOptions {
-        validation: false,
+        validation: !cfg!(target_os = "macos"),
         physical_device: None,
     })
     .expect("viewport runtime");
@@ -34,9 +35,16 @@ fn offscreen_view() -> (ViewportRuntime, Viewport) {
     (runtime, view)
 }
 
+fn assert_clean_validation(runtime: &ViewportRuntime) {
+    if !cfg!(target_os = "macos") {
+        let errors = runtime.validation_errors().expect("validation errors");
+        assert!(errors.is_empty(), "Vulkan validation errors: {errors:?}");
+    }
+}
+
 #[test]
 fn diagnostic_shader_normal_debug_and_mesh_colors_toggle_cleanly() {
-    let (_runtime, mut view) = offscreen_view();
+    let (runtime, mut view) = offscreen_view();
     let indexed = sample_scene(Some(0));
     view.submit(&indexed).expect("submit indexed scene");
     let zebra = ViewportDiagnosticShader::from_mode(DiagnosticShaderMode::Zebra);
@@ -56,22 +64,24 @@ fn diagnostic_shader_normal_debug_and_mesh_colors_toggle_cleanly() {
     view.set_mesh_colors(Some(&indexed), true, false).unwrap();
     view.set_mesh_colors(Some(&indexed), true, true).unwrap();
     view.set_mesh_colors(Some(&indexed), false, false).unwrap();
+    assert_clean_validation(&runtime);
 }
 
 #[test]
 fn face_mesh_colors_refuse_triangles_without_face_indices() {
-    let (_runtime, mut view) = offscreen_view();
+    let (runtime, mut view) = offscreen_view();
     let unindexed = sample_scene(None);
     let err = view
         .set_mesh_colors(Some(&unindexed), true, false)
         .expect_err("expected refusal for missing B-rep face indices");
     assert!(err.contains("B-rep face indices"), "got {err}");
     view.set_mesh_colors(Some(&unindexed), true, true).unwrap();
+    assert_clean_validation(&runtime);
 }
 
 #[test]
 fn spatial_point_hit_resolves_unique_point_and_refuses_overlap() {
-    let (_runtime, mut view) = offscreen_view();
+    let (runtime, mut view) = offscreen_view();
     let scene = sample_scene(Some(0));
     view.submit(&scene).unwrap();
     view.navigate(ViewportNavigation::Home { margin: 0.1 })
@@ -105,11 +115,12 @@ fn spatial_point_hit_resolves_unique_point_and_refuses_overlap() {
         },
     ];
     assert_eq!(view.spatial_point_hit(&overlap, pixel).unwrap(), None);
+    assert_clean_validation(&runtime);
 }
 
 #[test]
 fn offscreen_target_refuses_native_window_title_and_frame_queries() {
-    let (_runtime, mut view) = offscreen_view();
+    let (runtime, mut view) = offscreen_view();
     assert!(view.window_action(ViewportWindowAction::Minimize).is_err());
     assert!(view.request_accessible_focus().is_err());
     assert!(view.window_maximized().is_err());
@@ -122,11 +133,12 @@ fn offscreen_target_refuses_native_window_title_and_frame_queries() {
     assert!(!view.uses_wayland());
     #[cfg(target_os = "linux")]
     assert!(view.wayland_clipboard(1024).is_none());
+    assert_clean_validation(&runtime);
 }
 
 #[test]
 fn datum_axes_overlay_renders_selected_and_unselected_lines_and_coalesces() {
-    let (_runtime, mut view) = offscreen_view();
+    let (runtime, mut view) = offscreen_view();
     let axes = vec![
         ViewportDatumAxis {
             endpoints: [[0.0, 0.0, 0.0], [10.0, 0.0, 0.0]],
@@ -154,11 +166,12 @@ fn datum_axes_overlay_renders_selected_and_unselected_lines_and_coalesces() {
     assert!(view.set_datum_axes(&axes).unwrap());
     assert!(!view.set_datum_axes(&axes).unwrap());
     assert!(view.set_datum_axes(&[]).unwrap());
+    assert_clean_validation(&runtime);
 }
 
 #[test]
 fn offscreen_fit_region_and_document_projection_update_and_validate() {
-    let (_runtime, mut view) = offscreen_view();
+    let (runtime, mut view) = offscreen_view();
     assert!(view.visible_presentation_bounds().unwrap().is_none());
     let scene = sample_scene(Some(0));
     view.submit(&scene).unwrap();
@@ -189,4 +202,5 @@ fn offscreen_fit_region_and_document_projection_update_and_validate() {
         view.navigate_in_region(ViewportNavigation::FitDepth, [4, 4, 60, 60])
             .is_err()
     );
+    assert_clean_validation(&runtime);
 }

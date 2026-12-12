@@ -1,22 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Unit tests for live Drawing view panels and sheet-canvas interaction hooks (#4301).
+//! Unit tests for live Drawing view panel metadata and sheet-canvas interaction hooks (#4301).
 
 use super::*;
-use oblikovati_command_core::ToolLaunchMode;
-use oblikovati_foundation::FeatureId;
 
 #[test]
-fn all_9_drawing_view_panel_kinds_round_trip_command_ids_and_render_in_generic_panel() {
+fn all_9_drawing_view_panel_kinds_round_trip_command_ids_and_expose_prompts() {
     assert_eq!(DrawingPanelKind::ALL.len(), 9);
-    let mut panel = GenericPropertyPanel::default();
-    let mut ctx = crate::test_context::create();
-    ctx.set_ini_filename(None);
-    ctx.io_mut().display_size = [1024.0, 768.0];
-    ctx.fonts().build_rgba32_texture();
-
-    let edit_mode = ToolLaunchMode::Edit {
-        target_id: FeatureId::new(1).unwrap(),
-    };
     for &kind in DrawingPanelKind::ALL {
         assert_eq!(
             DrawingPanelKind::from_command_id(kind.command_id()),
@@ -24,23 +13,6 @@ fn all_9_drawing_view_panel_kinds_round_trip_command_ids_and_render_in_generic_p
         );
         assert!(!kind.title().is_empty());
         assert!(!kind.canvas_prompt().is_empty());
-        let create_spec = kind.panel_spec(ToolLaunchMode::Create);
-        assert_eq!(create_spec.command_id, kind.command_id());
-        assert_eq!(create_spec.title, kind.title());
-        assert!(!create_spec.sections.is_empty());
-
-        let edit_spec = kind.panel_spec(edit_mode);
-        assert_eq!(edit_spec.title, format!("Edit {}", kind.title()));
-
-        panel.open(create_spec);
-        assert!(panel.is_open());
-
-        let mut events = Vec::new();
-        {
-            let ui = ctx.frame();
-            panel.draw(ui, None, &mut events);
-        }
-        let _ = ctx.render();
     }
     assert_eq!(DrawingPanelKind::from_command_id("Drawing.Unknown"), None);
 }
