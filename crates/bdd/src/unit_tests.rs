@@ -205,3 +205,43 @@ fn bdd_run_report_writes_and_roundtrips_json_summary() {
         serde_json::from_str(&std::fs::read_to_string(&out_path).unwrap()).unwrap();
     assert_eq!(decoded, report);
 }
+
+#[test]
+fn step_binding_diagnostic_verifies_real_compiled_cucumber_bindings() {
+    use crate::areas::write_step_binding_diagnostic;
+    let tmp = tempfile::tempdir().unwrap();
+    let feature_path = tmp.path().join("sample.feature");
+    std::fs::write(
+        &feature_path,
+        concat!(
+            "Feature: Step binding diagnostic\n",
+            "  Scenario: Mixed bound and unbound steps\n",
+            "    Given no physical-property update has been requested for the body since this document instance was opened\n",
+            "    When the user chooses Properties\n",
+            "    Then an intentionally nonexistent step should be reported as unbound\n",
+        ),
+    )
+    .unwrap();
+    let report_dir = tmp.path().join("reports");
+    let diag = write_step_binding_diagnostic(
+        BddArea::Application,
+        tmp.path(),
+        &feature_path,
+        Some(&report_dir),
+    )
+    .expect("evaluate step bindings");
+    assert_eq!(diag.scenario_count, 1);
+    assert_eq!(diag.step_count, 3);
+    assert_eq!(diag.bound_steps, 2);
+    assert_eq!(diag.unbound_steps, 1);
+    assert_eq!(diag.ambiguous_steps, 0);
+    assert!(
+        diag.sample_unbound_steps
+            .iter()
+            .any(|s| s.contains("intentionally nonexistent step"))
+    );
+    let json_text = std::fs::read_to_string(report_dir.join("step-bindings.json")).unwrap();
+    let decoded: serde_json::Value = serde_json::from_str(&json_text).unwrap();
+    assert_eq!(decoded["bound_steps"], 2);
+    assert_eq!(decoded["unbound_steps"], 1);
+}

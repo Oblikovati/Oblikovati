@@ -92,6 +92,12 @@ impl fmt::Debug for BddWorld {
 
 impl BddWorld {
     /// Construct a fresh world with default live-window acceptance provenance.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::BddWorld;
+    /// let _world = BddWorld::new();
+    /// ```
     pub fn new() -> Self {
         let checkout_root = crate::snapshot::resolve_verified_root()
             .unwrap_or_else(|e| panic!("pinned MCAD-Scenarios snapshot: {e}"));
@@ -109,6 +115,13 @@ impl BddWorld {
     }
 
     /// Launch a fresh live native `oblikovati` process (or reuse a cleaned pooled live window).
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::BddWorld;
+    /// let mut world = BddWorld::new();
+    /// world.launch_app(&[]).unwrap();
+    /// ```
     pub fn launch_app(&mut self, documents: &[PathBuf]) -> Result<(), String> {
         self.shutdown_app();
         let mode = LaunchMode::from_env();
@@ -132,12 +145,26 @@ impl BddWorld {
     }
 
     /// Resolve a pinned fixture path inside the verified `MCAD-Scenarios` checkout.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::BddWorld;
+    /// let world = BddWorld::new();
+    /// let _path = world.pinned_fixture("fixtures/cad/cube.opd");
+    /// ```
     pub fn pinned_fixture(&self, relative: &str) -> Result<PathBuf, String> {
         crate::snapshot::pinned_fixture_path(&self.checkout_root, relative)
     }
 
     /// Copy a pinned fixture (preserving sibling fixture subdir for multi-file assemblies) into a
     /// disposable per-scenario temporary directory.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::BddWorld;
+    /// let mut world = BddWorld::new();
+    /// let _copy = world.copy_pinned_fixture("fixtures/cad/cube.opd").unwrap();
+    /// ```
     pub fn copy_pinned_fixture(&mut self, relative: &str) -> Result<PathBuf, String> {
         let source = self.pinned_fixture(relative)?;
         let fixtures_cad = self.checkout_root.join("fixtures").join("cad");
@@ -169,11 +196,25 @@ impl BddWorld {
     }
 
     /// Obtain a typed [`oblikovati_api::client::Client`] bound to the live process.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::BddWorld;
+    /// let world = BddWorld::new();
+    /// let _client = world.client();
+    /// ```
     pub fn client(&self) -> Result<Client<&WireCaller>, String> {
         self.app().map(AppProcess::client)
     }
 
     /// Borrow the active black-box [`AppProcess`].
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::BddWorld;
+    /// let world = BddWorld::new();
+    /// let _app = world.app();
+    /// ```
     pub fn app(&self) -> Result<&AppProcess, String> {
         self.process
             .as_ref()
@@ -181,6 +222,13 @@ impl BddWorld {
     }
 
     /// Record an input action into the scenario provenance ledger.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::{BddWorld, InputChannelProvenance};
+    /// let mut world = BddWorld::new();
+    /// world.record_input("click", InputChannelProvenance::NativeOsX11XTest).unwrap();
+    /// ```
     pub fn record_input(
         &mut self,
         action: impl Into<String>,
@@ -190,24 +238,52 @@ impl BddWorld {
     }
 
     /// Click screen coordinate `[x, y]` via real native OS input.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::BddWorld;
+    /// let mut world = BddWorld::new();
+    /// let _ = world.click_at([100, 100]);
+    /// ```
     #[cfg(target_os = "linux")]
     pub fn click_at(&mut self, position: [i16; 2]) -> Result<(), String> {
         crate::input::NativeOsInput::x11_click(&mut self.provenance, position)
     }
 
     /// Double-click screen coordinate `[x, y]` via real native OS input.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::BddWorld;
+    /// let mut world = BddWorld::new();
+    /// let _ = world.double_click_at([100, 100]);
+    /// ```
     #[cfg(target_os = "linux")]
     pub fn double_click_at(&mut self, position: [i16; 2]) -> Result<(), String> {
         crate::input::NativeOsInput::x11_double_click(&mut self.provenance, position)
     }
 
     /// Right-click screen coordinate `[x, y]` via real native OS input.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::BddWorld;
+    /// let mut world = BddWorld::new();
+    /// let _ = world.right_click_at([100, 100]);
+    /// ```
     #[cfg(target_os = "linux")]
     pub fn right_click_at(&mut self, position: [i16; 2]) -> Result<(), String> {
         crate::input::NativeOsInput::x11_right_click(&mut self.provenance, position)
     }
 
     /// Drag pointer from `from` to `to` across `steps` via real native OS input.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::BddWorld;
+    /// let mut world = BddWorld::new();
+    /// let _ = world.drag_between([100, 100], [160, 120], 4);
+    /// ```
     #[cfg(target_os = "linux")]
     pub fn drag_between(
         &mut self,
@@ -219,6 +295,13 @@ impl BddWorld {
     }
 
     /// Tap a named key (`"Return"`, `"Escape"`, `"Tab"`, `"a"`, etc.) via real native OS input.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::BddWorld;
+    /// let mut world = BddWorld::new();
+    /// let _ = world.tap_key("Escape");
+    /// ```
     #[cfg(target_os = "linux")]
     pub fn tap_key(&mut self, key_name: &str) -> Result<(), String> {
         let sym = crate::input_actions::named_key_keysym(key_name)?;
@@ -226,12 +309,26 @@ impl BddWorld {
     }
 
     /// Type printable ASCII text into the focused window via real native OS input.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::BddWorld;
+    /// let mut world = BddWorld::new();
+    /// let _ = world.type_text("10,10");
+    /// ```
     #[cfg(target_os = "linux")]
     pub fn type_text(&mut self, text: &str) -> Result<(), String> {
         crate::input::NativeOsInput::x11_type_text(&mut self.provenance, text)
     }
 
     /// Return the live child process to the thread-local pool for reuse after closing documents.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::BddWorld;
+    /// let mut world = BddWorld::new();
+    /// world.recycle_app();
+    /// ```
     pub fn recycle_app(&mut self) {
         if let Some(proc) = self.process.take() {
             let win = self.shell.os_window.take();
@@ -240,6 +337,13 @@ impl BddWorld {
     }
 
     /// Verify acceptance provenance and gracefully shut down the child process.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::BddWorld;
+    /// let mut world = BddWorld::new();
+    /// world.shutdown_app();
+    /// ```
     pub fn shutdown_app(&mut self) {
         if let Some(mut proc) = self.process.take() {
             proc.shutdown();
@@ -248,14 +352,14 @@ impl BddWorld {
 
     fn ensure_scratch_dir(&mut self) -> Result<&Path, String> {
         if self.scratch_dir.is_none() {
-            self.scratch_dir =
-                Some(tempfile::tempdir().map_err(|e| format!("create scenario scratch dir: {e}"))?);
+            let created =
+                tempfile::tempdir().map_err(|e| format!("create scenario scratch dir: {e}"))?;
+            self.scratch_dir = Some(created);
         }
-        Ok(self
-            .scratch_dir
+        self.scratch_dir
             .as_ref()
-            .expect("scratch dir initialized")
-            .path())
+            .map(tempfile::TempDir::path)
+            .ok_or_else(|| "scenario scratch dir: expected initialized tempdir".to_owned())
     }
 }
 

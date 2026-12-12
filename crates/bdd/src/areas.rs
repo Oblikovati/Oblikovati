@@ -2,6 +2,7 @@
 //! BDD area taxonomy, pinned `MCAD-Scenarios` feature discovery across all six areas
 //! (including `solid-model` with zero legacy sketch allowlists), and step-binding diagnostics.
 
+use crate::step_bindings::{StepBindingSummary, evaluate_step_bindings};
 use serde::Serialize;
 use std::{
     fs,
@@ -38,6 +39,12 @@ impl BddArea {
     ];
 
     /// Parse an area slug (`application`, `sketch`, `solid-model`, `assembly`, `drawing`, `sketch3d`).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_bdd::BddArea;
+    /// assert_eq!(BddArea::parse("sketch").unwrap(), BddArea::Sketch);
+    /// ```
     pub fn parse(raw: &str) -> Result<Self, String> {
         match raw.trim().to_ascii_lowercase().as_str() {
             "application" => Ok(Self::Application),
@@ -52,6 +59,13 @@ impl BddArea {
         }
     }
 
+    /// Return the canonical CLI slug for this BDD area.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_bdd::BddArea;
+    /// assert_eq!(BddArea::SolidModel.as_str(), "solid-model");
+    /// ```
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Application => "application",
@@ -64,6 +78,12 @@ impl BddArea {
     }
 
     /// Pinned `MCAD-Scenarios` scenarios currently ported to strict black-box `crates/bdd` (#4298).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_bdd::BddArea;
+    /// assert!(!BddArea::Application.ported_scenarios().is_empty());
+    /// ```
     pub const fn ported_scenarios(self) -> &'static [PortedScenario] {
         match self {
             Self::Application => &[PortedScenario {
@@ -95,6 +115,14 @@ impl BddArea {
 }
 
 /// Resolve the feature source directory for `area` inside the verified pinned `checkout_root`.
+///
+/// # Example
+/// ```
+/// use oblikovati_bdd::{BddArea, resolve_feature_path};
+/// use std::path::Path;
+/// let path = resolve_feature_path(Path::new("/tmp/missing"), BddArea::Sketch, None);
+/// assert_eq!(path, Path::new("/tmp/missing"));
+/// ```
 pub fn resolve_feature_path(
     checkout_root: &Path,
     area: BddArea,
@@ -132,6 +160,13 @@ fn resolve_filtered_target(base: &Path, filter: &str) -> PathBuf {
 }
 
 /// Recursively discover all `.feature` files under `root` in deterministic sorted order.
+///
+/// # Example
+/// ```no_run
+/// use oblikovati_bdd::discover_features;
+/// use std::path::Path;
+/// let _files = discover_features(Path::new("features")).unwrap();
+/// ```
 pub fn discover_features(root: &Path) -> Result<Vec<PathBuf>, String> {
     let mut files = Vec::new();
     collect_features(root, &mut files)?;
@@ -170,9 +205,27 @@ pub struct StepBindingDiagnostic {
     pub feature_files: Vec<String>,
     pub scenario_count: usize,
     pub step_count: usize,
+    pub bound_steps: usize,
+    pub unbound_steps: usize,
+    pub ambiguous_steps: usize,
+    pub sample_unbound_steps: Vec<String>,
 }
 
-/// Scan `.feature` files under `source` and write `step-bindings.json` when `report_dir` is set.
+/// Scan `.feature` files under `source`, verify step bindings against `BddWorld`, and write
+/// `step-bindings.json` when `report_dir` is set.
+///
+/// # Example
+/// ```no_run
+/// use oblikovati_bdd::{BddArea, areas::write_step_binding_diagnostic};
+/// use std::path::Path;
+/// let _diag = write_step_binding_diagnostic(
+///     BddArea::Sketch,
+///     Path::new("snapshot"),
+///     Path::new("snapshot/features/sketch"),
+///     None,
+/// )
+/// .unwrap();
+/// ```
 pub fn write_step_binding_diagnostic(
     area: BddArea,
     checkout_root: &Path,
@@ -180,8 +233,8 @@ pub fn write_step_binding_diagnostic(
     report_dir: Option<&Path>,
 ) -> Result<StepBindingDiagnostic, String> {
     let files = discover_features(source)?;
-    let (scenario_count, step_count) = count_scenarios_and_steps(&files)?;
-    let report = build_diagnostic(area, checkout_root, &files, scenario_count, step_count);
+    let summary = evaluate_step_bindings(&files)?;
+    let report = build_diagnostic(area, checkout_root, &files, summary);
     if let Some(dir) = report_dir {
         persist_diagnostic_report(dir, &report)?;
     }
@@ -192,8 +245,7 @@ fn build_diagnostic(
     area: BddArea,
     checkout_root: &Path,
     files: &[PathBuf],
-    scenario_count: usize,
-    step_count: usize,
+    summary: StepBindingSummary,
 ) -> StepBindingDiagnostic {
     StepBindingDiagnostic {
         area: area.as_str().to_owned(),
@@ -203,34 +255,13 @@ fn build_diagnostic(
             .iter()
             .map(|p| p.to_string_lossy().into_owned())
             .collect(),
-        scenario_count,
-        step_count,
+        scenario_count: summary.scenario_count,
+        step_count: summary.step_count,
+        bound_steps: summary.bound_steps,
+        unbound_steps: summary.unbound_steps,
+        ambiguous_steps: summary.ambiguous_steps,
+        sample_unbound_steps: summary.sample_unbound_steps,
     }
-}
-
-fn count_scenarios_and_steps(files: &[PathBuf]) -> Result<(usize, usize), String> {
-    let mut scenarios = 0usize;
-    let mut steps = 0usize;
-    for file in files {
-        let text = fs::read_to_string(file)
-            .map_err(|e| format!("read feature {}: {e}", file.display()))?;
-        for line in text.lines().map(str::trim) {
-            if line.starts_with("Scenario:") || line.starts_with("Scenario Outline:") {
-                scenarios += 1;
-            } else if is_gherkin_step(line) {
-                steps += 1;
-            }
-        }
-    }
-    Ok((scenarios, steps))
-}
-
-fn is_gherkin_step(line: &str) -> bool {
-    line.starts_with("Given ")
-        || line.starts_with("When ")
-        || line.starts_with("Then ")
-        || line.starts_with("And ")
-        || line.starts_with("But ")
 }
 
 fn persist_diagnostic_report(dir: &Path, report: &StepBindingDiagnostic) -> Result<(), String> {
