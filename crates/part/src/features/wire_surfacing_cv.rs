@@ -1,11 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Proportional and direct CV-sculpt wire argument parsing for `#4249` (`F02`).
+//! Proportional and direct CV-sculpt wire argument parsing resolving `(FeatureId, ReferenceKey)`
+//! and recording in-place supersession refs for `#4249` (`F02`) and `#4261`.
 
 use crate::{
-    feature::surfacing_feature::{CvSculptOffset, SurfacingOperation},
-    features::wire_helpers::wire_err,
+    document::PartDocument,
+    eval::PartEvaluationService,
+    feature::surfacing_feature::{CvSculptOffset, SurfacingInputRefs, SurfacingOperation},
+    features::{
+        wire_helpers::wire_err,
+        wire_surfacing_refs::{collect_refs, opt_name, resolve_surface_field},
+    },
     surfacing::{cv_edit::ProportionalFalloff, primary_surfaces::NurbsSurfacePatch},
 };
+use oblikovati_api::wire::featureargs::{CvSculptDelta, KIND_CV_SCULPT};
 use oblikovati_foundation::DomainError;
 use serde::Deserialize;
 use serde_json::Value;
@@ -21,42 +28,85 @@ struct ProportionalCvWireArgs {
     falloff: ProportionalFalloff,
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct CvSculptWireArgs {
-    #[serde(default)]
-    name: Option<String>,
-    base_surface: NurbsSurfacePatch,
-    #[serde(default)]
-    offsets: Vec<CvSculptOffset>,
-    #[serde(default)]
-    proportional: Option<ProportionalCvWireArgs>,
+/// Parse `features.add` (`cvSculpt`) resolving target surface via `(FeatureId, ReferenceKey)`.
+pub(super) fn parse_cv_sculpt_args(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    p: &Value,
+) -> Result<(Option<String>, SurfacingOperation, SurfacingInputRefs), DomainError> {
+    let resolved = resolve_surface_field(
+        doc,
+        eval,
+        p,
+        &["baseRef", "targetRef", "baseSurface"],
+        "targetFeatureId",
+        &["targetFaceKey", "targetBodyKey", "referenceKey", "bodyKey"],
+        KIND_CV_SCULPT,
+    )?;
+    let offsets = collect_cv_offsets(p, &resolved.patch)?;
+    let refs = SurfacingInputRefs {
+        body_refs: collect_refs([resolved.geom_ref]),
+        ..Default::default()
+    };
+    Ok((
+        opt_name(p),
+        SurfacingOperation::CvSculpt {
+            base_surface: resolved.patch,
+            offsets,
+        },
+        refs,
+    ))
 }
 
-/// Parse `features.add` (`cvSculpt`) supporting both explicit UVN CV offsets and proportional falloff.
-pub(super) fn parse_cv_sculpt_args(
+fn collect_cv_offsets(
     p: &Value,
-) -> Result<(Option<String>, SurfacingOperation), DomainError> {
-    let args: CvSculptWireArgs =
-        serde_json::from_value(p.clone()).map_err(|e| wire_err("cvSculpt", e))?;
-    let mut offsets = args.offsets;
-    if let Some(prop) = args.proportional {
-        let expanded = expand_proportional_offsets(&args.base_surface, &prop)?;
-        offsets.extend(expanded);
+    patch: &NurbsSurfacePatch,
+) -> Result<Vec<CvSculptOffset>, DomainError> {
+    let mut offsets = parse_explicit_offsets(p)?;
+    if let Some(prop_val) = p.get("proportional").filter(|v| !v.is_null()) {
+        let prop: ProportionalCvWireArgs = serde_json::from_value(prop_val.clone())
+            .map_err(|e| wire_err("cvSculpt.proportional", e))?;
+        offsets.extend(expand_proportional_offsets(patch, &prop)?);
     }
     if offsets.is_empty() {
         return Err(wire_err(
-            "cvSculpt",
-            "at least one CV offset or proportional sculpt anchor",
+            KIND_CV_SCULPT,
+            "at least one CV offset, delta, or proportional sculpt anchor",
         ));
     }
-    Ok((
-        args.name,
-        SurfacingOperation::CvSculpt {
-            base_surface: args.base_surface,
-            offsets,
-        },
-    ))
+    Ok(offsets)
+}
+
+fn parse_explicit_offsets(p: &Value) -> Result<Vec<CvSculptOffset>, DomainError> {
+    if let Some(arr) = p.get("offsets").filter(|v| !v.is_null()) {
+        return serde_json::from_value(arr.clone()).map_err(|e| wire_err("cvSculpt.offsets", e));
+    }
+    let Some(arr) = p.get("deltas").filter(|v| !v.is_null()) else {
+        return Ok(Vec::new());
+    };
+    let deltas: Vec<CvSculptDelta> =
+        serde_json::from_value(arr.clone()).map_err(|e| wire_err("cvSculpt.deltas", e))?;
+    deltas.into_iter().map(delta_to_offset).collect()
+}
+
+fn delta_to_offset(delta: CvSculptDelta) -> Result<CvSculptOffset, DomainError> {
+    let u_index = usize::try_from(delta.u).map_err(|_| {
+        wire_err(
+            "cvSculpt.deltas.u",
+            format!("non-negative u, got {}", delta.u),
+        )
+    })?;
+    let v_index = usize::try_from(delta.v).map_err(|_| {
+        wire_err(
+            "cvSculpt.deltas.v",
+            format!("non-negative v, got {}", delta.v),
+        )
+    })?;
+    Ok(CvSculptOffset {
+        u_index,
+        v_index,
+        delta_uvn: delta.delta,
+    })
 }
 
 fn expand_proportional_offsets(
@@ -69,7 +119,19 @@ fn expand_proportional_offsets(
             format!("positive finite radius, got {:?}", prop.radius),
         ));
     }
-    let anchor = patch
+    let anchor = resolve_anchor_cv(patch, prop)?;
+    let mut out = Vec::new();
+    for (u_index, row) in patch.cv_grid.iter().enumerate() {
+        append_row_proportional_offsets(u_index, row, anchor, prop, &mut out);
+    }
+    Ok(out)
+}
+
+fn resolve_anchor_cv(
+    patch: &NurbsSurfacePatch,
+    prop: &ProportionalCvWireArgs,
+) -> Result<[f64; 3], DomainError> {
+    patch
         .cv_grid
         .get(prop.u_index)
         .and_then(|row| row.get(prop.v_index))
@@ -79,26 +141,33 @@ fn expand_proportional_offsets(
                 "cvSculpt.proportional.anchor",
                 format!("in-range CV ({}, {})", prop.u_index, prop.v_index),
             )
-        })?;
-    let mut out = Vec::new();
-    for (u_index, row) in patch.cv_grid.iter().enumerate() {
-        for (v_index, cv) in row.iter().enumerate() {
-            let dist = euclidean_distance(*cv, anchor);
-            let w = prop.falloff.weight(dist, prop.radius);
-            if w > 0.0 {
-                out.push(CvSculptOffset {
-                    u_index,
-                    v_index,
-                    delta_uvn: [
-                        prop.delta_uvn[0] * w,
-                        prop.delta_uvn[1] * w,
-                        prop.delta_uvn[2] * w,
-                    ],
-                });
-            }
+        })
+}
+
+fn append_row_proportional_offsets(
+    u_index: usize,
+    row: &[[f64; 3]],
+    anchor: [f64; 3],
+    prop: &ProportionalCvWireArgs,
+    out: &mut Vec<CvSculptOffset>,
+) {
+    for (v_index, cv) in row.iter().enumerate() {
+        let w = prop
+            .falloff
+            .weight(euclidean_distance(*cv, anchor), prop.radius);
+        if w <= 0.0 {
+            continue;
         }
+        out.push(CvSculptOffset {
+            u_index,
+            v_index,
+            delta_uvn: [
+                prop.delta_uvn[0] * w,
+                prop.delta_uvn[1] * w,
+                prop.delta_uvn[2] * w,
+            ],
+        });
     }
-    Ok(out)
 }
 
 fn euclidean_distance(a: [f64; 3], b: [f64; 3]) -> f64 {

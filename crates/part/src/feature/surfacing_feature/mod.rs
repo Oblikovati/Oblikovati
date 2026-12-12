@@ -12,6 +12,7 @@ pub mod inputs;
 mod inputs_resolve;
 pub mod kinds;
 mod resolve;
+mod resolve_params;
 mod sketch_curves;
 #[cfg(test)]
 mod tests;
@@ -41,7 +42,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 fn default_planarity_tol() -> f64 {
-    1e-4
+    crate::tolerances::PLANARITY_SEW_TOL
 }
 
 fn default_fair_iterations() -> usize {

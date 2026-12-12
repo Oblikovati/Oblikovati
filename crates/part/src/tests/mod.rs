@@ -65,4 +65,5 @@ mod symmetric_taper_extrude;
 mod taper_apex_extrude;
 mod tilted_arc_profile;
 mod unwrap;
+mod wire_surfacing_provenance_tests;
 mod wrapped_cylinder;
