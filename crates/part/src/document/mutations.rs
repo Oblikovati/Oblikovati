@@ -10,8 +10,11 @@ impl PartDocument {
     /// Attach a named source Part document for Derived Part feature evaluation.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `PartDocument::register_derived_source(...)` on an active `PartDocument` instance.
+    /// ```no_run
+    /// use oblikovati_part::PartDocument;
+    /// fn register(doc: &mut PartDocument, base: &PartDocument) {
+    ///     doc.register_derived_source("base.ipt", base);
+    /// }
     /// ```
     pub fn register_derived_source(&mut self, path: impl Into<String>, source: &PartDocument) {
         self.derived_sources
@@ -22,8 +25,11 @@ impl PartDocument {
     /// Add a user parameter and refresh any dependent sketches transitively.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `PartDocument::add_user_parameter(...)` on an active `PartDocument` instance.
+    /// ```no_run
+    /// use oblikovati_part::PartDocument;
+    /// fn add_param(doc: &mut PartDocument) {
+    ///     let _id = doc.add_user_parameter("Width", "25 mm");
+    /// }
     /// ```
     pub fn add_user_parameter(
         &mut self,
@@ -43,18 +49,17 @@ impl PartDocument {
     /// `(id, name, value_in_working_units)`.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `PartDocument::add_model_parameter(...)` on an active `PartDocument` instance.
+    /// ```no_run
+    /// use oblikovati_part::PartDocument;
+    /// fn add_dim(doc: &mut PartDocument) {
+    ///     let _param = doc.add_model_parameter("10 mm");
+    /// }
     /// ```
     pub fn add_model_parameter(
         &mut self,
         expression: &str,
     ) -> Result<(u64, String, f64), DomainError> {
-        let mut ordinal = 0u64;
-        while self.parameters.find(&format!("d{ordinal}")).is_some() {
-            ordinal += 1;
-        }
-        let name = format!("d{ordinal}");
+        let name = self.next_model_parameter_name();
         let id = self.allocate_id()?;
         self.parameters
             .insert_expression(id, &name, oblikovati_api::types::MODEL_PARAM, expression)
@@ -65,16 +70,26 @@ impl PartDocument {
             .and_then(|p| p.current_value())
             .map(|q| q.value)
             .ok_or_else(|| validation_err(&name, "evaluated numeric dimension value"))?;
-        let pid = ParameterId::new(id)?;
-        self.on_parameters_changed(&[pid])?;
+        self.on_parameters_changed(&[ParameterId::new(id)?])?;
         Ok((id, name, value))
+    }
+
+    fn next_model_parameter_name(&self) -> String {
+        let mut ordinal = 0u64;
+        while self.parameters.find(&format!("d{ordinal}")).is_some() {
+            ordinal += 1;
+        }
+        format!("d{ordinal}")
     }
 
     /// Update a parameter expression by name, syncing the active model state and sketches.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `PartDocument::set_parameter_expression(...)` on an active `PartDocument` instance.
+    /// ```no_run
+    /// use oblikovati_part::PartDocument;
+    /// fn resize(doc: &mut PartDocument) {
+    ///     let _ = doc.set_parameter_expression("Width", "40 mm");
+    /// }
     /// ```
     pub fn set_parameter_expression(
         &mut self,
@@ -105,8 +120,12 @@ impl PartDocument {
     /// Replace the document's parameter sheet after a validated wire mutation.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `PartDocument::replace_parameters(...)` on an active `PartDocument` instance.
+    /// ```no_run
+    /// use oblikovati_parameters::ParameterSheet;
+    /// use oblikovati_part::PartDocument;
+    /// fn swap(doc: &mut PartDocument, sheet: ParameterSheet) {
+    ///     let _ = doc.replace_parameters(sheet);
+    /// }
     /// ```
     pub fn replace_parameters(
         &mut self,
@@ -120,8 +139,12 @@ impl PartDocument {
     /// Replace the document's embedded material/appearance assets after a validated wire edit.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `PartDocument::replace_assets(...)` on an active `PartDocument` instance.
+    /// ```no_run
+    /// use oblikovati_assets::DocumentAssets;
+    /// use oblikovati_part::PartDocument;
+    /// fn apply(doc: &mut PartDocument, assets: DocumentAssets) {
+    ///     doc.replace_assets(assets);
+    /// }
     /// ```
     pub fn replace_assets(&mut self, assets: oblikovati_assets::DocumentAssets) {
         self.extras.assets = assets;
@@ -131,8 +154,11 @@ impl PartDocument {
     /// Remove a user parameter if no feature references it.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `PartDocument::remove_parameter(...)` on an active `PartDocument` instance.
+    /// ```no_run
+    /// use oblikovati_part::PartDocument;
+    /// fn remove(doc: &mut PartDocument) {
+    ///     let _ = doc.remove_parameter("Width");
+    /// }
     /// ```
     pub fn remove_parameter(&mut self, name: &str) -> Result<(), DomainError> {
         let id = self
@@ -155,8 +181,12 @@ impl PartDocument {
     /// Create a planar 2D sketch on `plane` and return its typed ID.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `PartDocument::add_sketch(...)` on an active `PartDocument` instance.
+    /// ```no_run
+    /// use oblikovati_part::PartDocument;
+    /// use oblikovati_sketch::{Sketch2D, SketchPlane};
+    /// fn create(doc: &mut PartDocument) {
+    ///     let _id = doc.add_sketch("Sketch1", SketchPlane::xy(), Sketch2D::default());
+    /// }
     /// ```
     pub fn add_sketch(
         &mut self,
@@ -176,8 +206,13 @@ impl PartDocument {
     /// Create a planar 2D sketch directly on a named planar B-Rep face (`ADR-0042`).
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `PartDocument::add_sketch_on_face(...)` on an active `PartDocument` instance.
+    /// ```no_run
+    /// use oblikovati_foundation::WorkPlaneFaceReference;
+    /// use oblikovati_part::PartDocument;
+    /// use oblikovati_sketch::Sketch2D;
+    /// fn create(doc: &mut PartDocument, face: WorkPlaneFaceReference) {
+    ///     let _id = doc.add_sketch_on_face("FaceSketch", face, Sketch2D::default());
+    /// }
     /// ```
     pub fn add_sketch_on_face(
         &mut self,
@@ -195,11 +230,15 @@ impl PartDocument {
     }
 
     /// Create a developed-coordinate wrapped sketch on a named cylindrical face (#4187, #4189).
-    /// Example: `doc.add_wrapped_cylinder_sketch("Wrapped1", face_ref, 0.25, Sketch2D::default())?`.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `PartDocument::add_wrapped_cylinder_sketch(...)` on an active `PartDocument` instance.
+    /// ```no_run
+    /// use oblikovati_foundation::WorkPlaneFaceReference;
+    /// use oblikovati_part::PartDocument;
+    /// use oblikovati_sketch::Sketch2D;
+    /// fn create(doc: &mut PartDocument, face: WorkPlaneFaceReference) {
+    ///     let _id = doc.add_wrapped_cylinder_sketch("Wrapped1", face, 0.25, Sketch2D::default());
+    /// }
     /// ```
     pub fn add_wrapped_cylinder_sketch(
         &mut self,
@@ -222,8 +261,12 @@ impl PartDocument {
     /// Attach an existing sketch to a WorkPlane feature (`ADR-0042`).
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `PartDocument::attach_sketch_to_work_plane(...)` on an active `PartDocument` instance.
+    /// ```no_run
+    /// use oblikovati_part::{PartDocument, legacy::feature::FeatureId};
+    /// use oblikovati_sketch::DocumentSketchId;
+    /// fn attach(doc: &mut PartDocument, sketch: DocumentSketchId, plane: FeatureId) {
+    ///     let _ = doc.attach_sketch_to_work_plane(sketch, plane);
+    /// }
     /// ```
     pub fn attach_sketch_to_work_plane(
         &mut self,
@@ -241,8 +284,12 @@ impl PartDocument {
     /// Replace a sketch's 2D geometry and solve it against current parameters and datums.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `PartDocument::replace_sketch_geometry(...)` on an active `PartDocument` instance.
+    /// ```no_run
+    /// use oblikovati_part::PartDocument;
+    /// use oblikovati_sketch::{DocumentSketchId, Sketch2D};
+    /// fn update(doc: &mut PartDocument, sketch_id: DocumentSketchId, geom: Sketch2D) {
+    ///     let _ = doc.replace_sketch_geometry(sketch_id, geom);
+    /// }
     /// ```
     pub fn replace_sketch_geometry(
         &mut self,
@@ -304,8 +351,12 @@ impl PartDocument {
     /// Delete a sketch only when no feature references it.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `PartDocument::delete_sketch(...)` on an active `PartDocument` instance.
+    /// ```no_run
+    /// use oblikovati_part::PartDocument;
+    /// use oblikovati_sketch::DocumentSketchId;
+    /// fn remove(doc: &mut PartDocument, sketch_id: DocumentSketchId) {
+    ///     let _ = doc.delete_sketch(sketch_id);
+    /// }
     /// ```
     pub fn delete_sketch(&mut self, sketch_id: DocumentSketchId) -> Result<(), DomainError> {
         invariants::require_sketch_unreferenced(sketch_id.0, &self.features)?;

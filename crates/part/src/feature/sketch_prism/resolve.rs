@@ -21,12 +21,14 @@ pub struct ResolvedSketchPrism<'a> {
     pub flip_side_to_cut: bool,
 }
 impl SketchPrismDefinition {
-    /// Require current converged geometry, placement and finite length inputs without side effects.
-    /// Example: `let input = definition.resolve(&snapshot)?; input.sketch.plane`.
+    /// Require current converged geometry, placement, and finite length inputs without side effects.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `SketchPrismDefinition::resolve(...)` on an active `SketchPrismDefinition` instance.
+    /// ```no_run
+    /// # use oblikovati_part::legacy::{eval_source::PartEvalSnapshot, feature::sketch_prism::SketchPrismDefinition};
+    /// # fn inspect(def: &SketchPrismDefinition, snap: &PartEvalSnapshot) {
+    /// let _resolved = def.resolve(snap);
+    /// # }
     /// ```
     pub fn resolve<'a>(
         &'a self,
@@ -293,32 +295,24 @@ impl SketchPrismDefinition {
         }
         Ok(values)
     }
-    /// Attribute the sketch, placement, dimensions and displacement sources in the current document.
-    /// Example: `definition.reads(&snapshot)?` for the shared feature graph.
+    /// Attribute the sketch, placement, dimensions, and displacement sources in the current document.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `SketchPrismDefinition::reads(...)` on an active `SketchPrismDefinition` instance.
+    /// ```no_run
+    /// # use oblikovati_part::legacy::{eval_source::PartEvalSnapshot, feature::sketch_prism::SketchPrismDefinition};
+    /// # fn footprint(def: &SketchPrismDefinition, snap: &PartEvalSnapshot) {
+    /// let _reads = def.reads(snap);
+    /// # }
     /// ```
     pub fn reads<S: crate::eval_source::PartEvalSource + ?Sized>(
         &self,
         snapshot: &S,
     ) -> Result<FeatureReadFootprint, SketchPrismError> {
         let part = snapshot.to_part_eval_snapshot();
-        let snapshot = &part;
-        if let Some(spatial) = snapshot.sketches.spatial(self.sketch) {
-            let mut keys = self.source_reads().keys().clone();
-            let mut unattributed = false;
-            for parent_id in spatial.linked_planar_sketches() {
-                keys.insert(FeatureReadKey::Sketch(parent_id.0));
-                if let Ok(parent) = snapshot.sketches.get(parent_id) {
-                    keys.extend(parent.read_footprint().keys());
-                    unattributed |= parent.read_footprint().has_unattributed_reads();
-                }
-            }
-            return Ok(FeatureReadFootprint::new(keys, unattributed));
+        if let Some(spatial) = part.sketches.spatial(self.sketch) {
+            return Ok(self.spatial_reads(&part, spatial));
         }
-        let sketch = snapshot
+        let sketch = part
             .sketches
             .get(self.sketch)
             .map_err(|cause| self.decline(SketchPrismCause::Sketch(cause)))?;
@@ -330,14 +324,35 @@ impl SketchPrismDefinition {
             reads.has_unattributed_reads(),
         ))
     }
+
+    fn spatial_reads(
+        &self,
+        snapshot: &DocumentSnapshot,
+        spatial: &crate::spatial_sketch::SpatialSketch,
+    ) -> FeatureReadFootprint {
+        let mut keys = self.source_reads().keys().clone();
+        let mut unattributed = false;
+        for parent_id in spatial.linked_planar_sketches() {
+            keys.insert(FeatureReadKey::Sketch(parent_id.0));
+            let Ok(parent) = snapshot.sketches.get(parent_id) else {
+                continue;
+            };
+            keys.extend(parent.read_footprint().keys());
+            unattributed |= parent.read_footprint().has_unattributed_reads();
+        }
+        FeatureReadFootprint::new(keys, unattributed)
+    }
 }
 
 impl SketchPrismDefinition {
-    /// Attribute direct authored sources without requiring evaluated geometry; example: `definition.source_reads()` before program restore.
+    /// Attribute direct authored sources without requiring evaluated geometry.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `SketchPrismDefinition::source_reads(...)` on an active `SketchPrismDefinition` instance.
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_prism::SketchPrismDefinition;
+    /// # fn inspect(def: &SketchPrismDefinition) {
+    /// let _reads = def.source_reads();
+    /// # }
     /// ```
     pub fn source_reads(&self) -> FeatureReadFootprint {
         let keys = std::iter::once(FeatureReadKey::Sketch(self.sketch.0))

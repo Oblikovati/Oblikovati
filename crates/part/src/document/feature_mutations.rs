@@ -14,8 +14,11 @@ impl PartDocument {
     /// Append a validated feature to the real `PartFeatureGraph` and register with model states.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `PartDocument::append_feature(...)` on an active `PartDocument` instance.
+    /// ```no_run
+    /// use oblikovati_part::{PartDocument, PartFeatureDefinition};
+    /// fn add(doc: &mut PartDocument, def: PartFeatureDefinition) {
+    ///     let _id = doc.append_feature("Extrusion1", def);
+    /// }
     /// ```
     pub fn append_feature(
         &mut self,
@@ -37,8 +40,11 @@ impl PartDocument {
     /// Replace an existing feature's definition after validating its read dependencies.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `PartDocument::replace_feature(...)` on an active `PartDocument` instance.
+    /// ```no_run
+    /// use oblikovati_part::{PartDocument, PartFeatureDefinition, legacy::feature::FeatureId};
+    /// fn edit(doc: &mut PartDocument, id: FeatureId, def: PartFeatureDefinition) {
+    ///     let _ = doc.replace_feature(id, def);
+    /// }
     /// ```
     pub fn replace_feature(
         &mut self,
@@ -58,8 +64,11 @@ impl PartDocument {
     /// Delete a feature if unreferenced by downstream features or sketches, cleaning owned scalars.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `PartDocument::delete_feature(...)` on an active `PartDocument` instance.
+    /// ```no_run
+    /// use oblikovati_part::{PartDocument, legacy::feature::FeatureId};
+    /// fn remove(doc: &mut PartDocument, id: FeatureId) {
+    ///     let _ = doc.delete_feature(id);
+    /// }
     /// ```
     pub fn delete_feature(&mut self, id: FeatureId) -> Result<(), DomainError> {
         invariants::require_feature_unreferenced_by_sketches(id, &self.sketches)?;
@@ -94,8 +103,11 @@ impl PartDocument {
     /// Query effective suppression of `id` in the active model-state and iPart member.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `PartDocument::feature_suppressed(...)` on an active `PartDocument` instance.
+    /// ```no_run
+    /// use oblikovati_part::{PartDocument, legacy::feature::FeatureId};
+    /// fn check(doc: &PartDocument, id: FeatureId) {
+    ///     let _suppressed = doc.feature_suppressed(id);
+    /// }
     /// ```
     pub fn feature_suppressed(&self, id: FeatureId) -> Result<bool, DomainError> {
         let authored = self
@@ -114,8 +126,11 @@ impl PartDocument {
     /// Suppress or unsuppress an existing feature in the active model-state scope.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `PartDocument::set_suppressed(...)` on an active `PartDocument` instance.
+    /// ```no_run
+    /// use oblikovati_part::{PartDocument, legacy::feature::FeatureId};
+    /// fn toggle(doc: &mut PartDocument, id: FeatureId) {
+    ///     let _ = doc.set_suppressed(id, true);
+    /// }
     /// ```
     pub fn set_suppressed(&mut self, id: FeatureId, suppressed: bool) -> Result<(), DomainError> {
         let authored = self
@@ -133,8 +148,11 @@ impl PartDocument {
     /// Move the End-of-Part rollback marker.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `PartDocument::set_end_of_part(...)` on an active `PartDocument` instance.
+    /// ```no_run
+    /// use oblikovati_part::PartDocument;
+    /// fn roll_back(doc: &mut PartDocument) {
+    ///     let _ = doc.set_end_of_part(Some(1));
+    /// }
     /// ```
     pub fn set_end_of_part(&mut self, position: Option<usize>) -> Result<(), DomainError> {
         self.features
@@ -147,8 +165,11 @@ impl PartDocument {
     /// Reorder a feature to `new_index` while enforcing causal dependency ordering.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `PartDocument::reorder_feature(...)` on an active `PartDocument` instance.
+    /// ```no_run
+    /// use oblikovati_part::{PartDocument, legacy::feature::FeatureId};
+    /// fn move_feature(doc: &mut PartDocument, id: FeatureId) {
+    ///     let _ = doc.reorder_feature(id, 0);
+    /// }
     /// ```
     pub fn reorder_feature(&mut self, id: FeatureId, new_index: usize) -> Result<(), DomainError> {
         self.features
@@ -161,8 +182,11 @@ impl PartDocument {
     /// Add a new model-state member inheriting active overrides and return its stable ID.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `PartDocument::add_model_state(...)` on an active `PartDocument` instance.
+    /// ```no_run
+    /// use oblikovati_part::PartDocument;
+    /// fn create_state(doc: &mut PartDocument) {
+    ///     let _member = doc.add_model_state("Simplified");
+    /// }
     /// ```
     pub fn add_model_state(&mut self, name: &str) -> Result<u64, DomainError> {
         let id = self.allocate_id()?;
@@ -177,8 +201,11 @@ impl PartDocument {
     /// Switch the active model-state member, projecting its parameter expressions and re-solving.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `PartDocument::set_active_model_state(...)` on an active `PartDocument` instance.
+    /// ```no_run
+    /// use oblikovati_part::PartDocument;
+    /// fn activate(doc: &mut PartDocument, member_id: u64) {
+    ///     let _ = doc.set_active_model_state(member_id);
+    /// }
     /// ```
     pub fn set_active_model_state(&mut self, member_id: u64) -> Result<(), DomainError> {
         self.extras
@@ -194,8 +221,11 @@ impl PartDocument {
     /// Toggle visibility of an Origin plane, axis, or center point.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `PartDocument::set_origin_visible(...)` on an active `PartDocument` instance.
+    /// ```no_run
+    /// use oblikovati_part::{OriginItem, PartDocument};
+    /// fn show_xy(doc: &mut PartDocument) {
+    ///     doc.set_origin_visible(OriginItem::XyPlane, true);
+    /// }
     /// ```
     pub fn set_origin_visible(&mut self, item: OriginItem, visible: bool) {
         self.extras.origin_visibility.set(item, visible);
@@ -205,8 +235,11 @@ impl PartDocument {
     /// Assign or update a display name for a body reference key.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `PartDocument::set_body_name(...)` on an active `PartDocument` instance.
+    /// ```no_run
+    /// use oblikovati_part::PartDocument;
+    /// fn rename(doc: &mut PartDocument) {
+    ///     doc.set_body_name("body:0", "Housing");
+    /// }
     /// ```
     pub fn set_body_name(&mut self, key: impl Into<String>, name: impl Into<String>) {
         self.extras.body_names.insert(key.into(), name.into());
@@ -216,8 +249,12 @@ impl PartDocument {
     /// Store or update a named camera view.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `PartDocument::set_named_view(...)` on an active `PartDocument` instance.
+    /// ```no_run
+    /// use oblikovati_foundation::NamedViewCamera;
+    /// use oblikovati_part::PartDocument;
+    /// fn save_view(doc: &mut PartDocument, camera: NamedViewCamera) {
+    ///     let _ = doc.set_named_view("IsoFront", camera);
+    /// }
     /// ```
     pub fn set_named_view(
         &mut self,
@@ -235,8 +272,11 @@ impl PartDocument {
     /// Set or replace the document preview picture bytes.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `PartDocument::set_preview_picture(...)` on an active `PartDocument` instance.
+    /// ```no_run
+    /// use oblikovati_part::PartDocument;
+    /// fn clear_preview(doc: &mut PartDocument) {
+    ///     doc.set_preview_picture(None);
+    /// }
     /// ```
     pub fn set_preview_picture(&mut self, bytes: Option<Vec<u8>>) {
         self.extras.preview_picture = bytes;
@@ -247,8 +287,11 @@ impl PartDocument {
     /// Attach or replace the iPart factory definition.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `PartDocument::set_ipart_factory(...)` on an active `PartDocument` instance.
+    /// ```no_run
+    /// use oblikovati_part::{IpartFactory, PartDocument};
+    /// fn attach(doc: &mut PartDocument, factory: Option<IpartFactory>) {
+    ///     doc.set_ipart_factory(factory);
+    /// }
     /// ```
     pub fn set_ipart_factory(&mut self, factory: Option<IpartFactory>) {
         self.extras.ipart_factory = factory;
@@ -258,8 +301,12 @@ impl PartDocument {
     /// Discover all bounded planar regions in `sketch_id` using real ADR-0041 Martensite extraction.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `PartDocument::discover_sketch_profiles(...)` on an active `PartDocument` instance.
+    /// ```no_run
+    /// use oblikovati_part::{PartDocument, PrismResolutionPolicy};
+    /// use oblikovati_sketch::DocumentSketchId;
+    /// fn profiles(doc: &PartDocument, sketch_id: DocumentSketchId, policy: PrismResolutionPolicy) {
+    ///     let _regions = doc.discover_sketch_profiles(sketch_id, policy);
+    /// }
     /// ```
     pub fn discover_sketch_profiles(
         &self,
