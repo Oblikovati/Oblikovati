@@ -100,7 +100,7 @@ fn surfacing_f08_diagnostic_shading_modes_and_sphere_curvature_eval() {
         METHOD_BODY_FACE_EVALUATE,
         json!({ "bodyIndex": 0, "faceIndex": 0, "mode": "pointAtParam" }),
     );
-    let p = pt["point"].as_array().expect("top-level point");
+    let p = pt["points"].as_array().expect("canonical points");
     let r = (p[0].as_f64().unwrap().powi(2)
         + p[1].as_f64().unwrap().powi(2)
         + p[2].as_f64().unwrap().powi(2))
