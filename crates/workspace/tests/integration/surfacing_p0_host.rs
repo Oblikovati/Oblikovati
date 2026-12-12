@@ -219,7 +219,7 @@ fn surfacing_p0_f01_f02_datums_skin_symmetry_cv_sculpt_undo_and_reopen() {
             "args": {
                 "name": "CrownPull",
                 "baseSurface": planar_patch_json(),
-                "offsets": [{ "uIndex": 1, "vIndex": 1, "deltaUvn": [0.0, 0.0, 1.5] }]
+                "deltas": [{ "u": 1, "v": 1, "delta": [0.0, 0.0, 1.5] }]
             }
         }),
     );
@@ -281,9 +281,9 @@ fn surfacing_p0_rejects_invalid_inputs_with_named_declines() {
     let err_cv = call_err(
         &host,
         METHOD_FEATURES_ADD,
-        json!({ "kind": "cvSculpt", "args": { "baseSurface": planar_patch_json(), "offsets": [] } }),
+        json!({ "kind": "cvSculpt", "args": { "baseSurface": planar_patch_json(), "deltas": [] } }),
     );
-    assert!(err_cv.contains("CV offset"), "unexpected: {err_cv}");
+    assert!(err_cv.contains("CV delta"), "unexpected: {err_cv}");
 
     let err_sym = call_err(
         &host,
@@ -309,12 +309,10 @@ fn surfacing_p0_rejects_invalid_inputs_with_named_declines() {
             "kind": "cvSculpt",
             "args": {
                 "baseSurface": planar_patch_json(),
-                "proportional": {
-                    "uIndex": 0,
-                    "vIndex": 0,
-                    "deltaUvn": [0.0, 0.0, 1.0],
-                    "radius": -2.0,
-                    "falloff": "smooth"
+                "deltas": [{ "u": 0, "v": 0, "delta": [0.0, 0.0, 1.0] }],
+                "falloff": {
+                    "radius": "-2 cm",
+                    "shape": "smooth"
                 }
             }
         }),
@@ -340,12 +338,10 @@ fn surfacing_f02_proportional_cv_sculpt_smooth_falloff_persists() {
             "args": {
                 "name": "ProportionalCrown",
                 "baseSurface": planar_patch_json(),
-                "proportional": {
-                    "uIndex": 1,
-                    "vIndex": 1,
-                    "deltaUvn": [0.0, 0.0, 1.5],
-                    "radius": 5.0,
-                    "falloff": "smooth"
+                "deltas": [{ "u": 1, "v": 1, "delta": [0.0, 0.0, 1.5] }],
+                "falloff": {
+                    "radius": "5 cm",
+                    "shape": "smooth"
                 }
             }
         }),

@@ -74,8 +74,8 @@ fn surfacing_f12_lattice_bend_twist_taper_stretch_undo_redo_and_opd_roundtrip() 
             "args": {
                 "name": "CrownFfd",
                 "baseSurface": base,
-                "magnitude": 0.6,
-                "axis": 0,
+                "magnitude": "0.6",
+                "axis": [1.0, 0.0, 0.0],
                 "latticeCounts": [3, 3, 2]
             }
         }),
@@ -88,7 +88,7 @@ fn surfacing_f12_lattice_bend_twist_taper_stretch_undo_redo_and_opd_roundtrip() 
         METHOD_FEATURES_ADD,
         json!({
             "kind": "bendDeform",
-            "args": { "name": "RoofBend", "baseSurface": base, "magnitude": 25.0, "axis": 0 }
+            "args": { "name": "RoofBend", "baseSurface": base, "magnitude": "25.0", "axis": [1.0, 0.0, 0.0] }
         }),
     );
     assert!(bend["health"].as_str().unwrap_or_default().is_empty());
@@ -101,10 +101,10 @@ fn surfacing_f12_lattice_bend_twist_taper_stretch_undo_redo_and_opd_roundtrip() 
             "args": {
                 "name": "BladeTwist",
                 "baseSurface": base,
-                "magnitude": 20.0,
-                "axis": 0,
-                "rangeMin": 0.1,
-                "rangeMax": 0.9
+                "magnitude": "20.0",
+                "axis": [1.0, 0.0, 0.0],
+                "rangeMin": "0.1",
+                "rangeMax": "0.9"
             }
         }),
     );
@@ -115,7 +115,7 @@ fn surfacing_f12_lattice_bend_twist_taper_stretch_undo_redo_and_opd_roundtrip() 
         METHOD_FEATURES_ADD,
         json!({
             "kind": "taperDeform",
-            "args": { "name": "NoseTaper", "baseSurface": base, "magnitude": 0.2, "axis": 0 }
+            "args": { "name": "NoseTaper", "baseSurface": base, "magnitude": "0.2", "axis": [1.0, 0.0, 0.0] }
         }),
     );
     assert!(taper["health"].as_str().unwrap_or_default().is_empty());
@@ -129,8 +129,8 @@ fn surfacing_f12_lattice_bend_twist_taper_stretch_undo_redo_and_opd_roundtrip() 
                 "name": "LongStretch",
                 "mode": "stretch",
                 "baseSurface": base,
-                "magnitude": 1.3,
-                "axis": 0
+                "magnitude": "1.3",
+                "axis": [1.0, 0.0, 0.0]
             }
         }),
     );
@@ -198,10 +198,10 @@ fn surfacing_f12_declines_invalid_axis_range_stretch_and_lattice_counts() {
         METHOD_FEATURES_ADD,
         json!({
             "kind": "bendDeform",
-            "args": { "baseSurface": base, "magnitude": 10.0, "axis": 5 }
+            "args": { "baseSurface": base, "magnitude": "10.0", "axis": [1.0, 1.0, 0.0] }
         }),
     );
-    assert!(bad_axis.contains("0 (X), 1 (Y), or 2 (Z)"), "{bad_axis}");
+    assert!(bad_axis.contains("principal axis"), "{bad_axis}");
 
     let bad_range = call_err(
         &host,
@@ -210,9 +210,9 @@ fn surfacing_f12_declines_invalid_axis_range_stretch_and_lattice_counts() {
             "kind": "twistDeform",
             "args": {
                 "baseSurface": base,
-                "magnitude": 15.0,
-                "rangeMin": 0.8,
-                "rangeMax": 0.2
+                "magnitude": "15.0",
+                "rangeMin": "0.8",
+                "rangeMax": "0.2"
             }
         }),
     );
@@ -223,7 +223,7 @@ fn surfacing_f12_declines_invalid_axis_range_stretch_and_lattice_counts() {
         METHOD_FEATURES_ADD,
         json!({
             "kind": "stretchDeform",
-            "args": { "baseSurface": base, "magnitude": 0.0 }
+            "args": { "baseSurface": base, "magnitude": "0.0" }
         }),
     );
     assert!(bad_stretch.contains("positive stretch"), "{bad_stretch}");
@@ -233,7 +233,7 @@ fn surfacing_f12_declines_invalid_axis_range_stretch_and_lattice_counts() {
         METHOD_FEATURES_ADD,
         json!({
             "kind": "latticeFfd",
-            "args": { "baseSurface": base, "magnitude": 0.5, "latticeCounts": [1, 3, 2] }
+            "args": { "baseSurface": base, "magnitude": "0.5", "latticeCounts": [1, 3, 2] }
         }),
     );
     assert!(bad_lattice.contains("2..=8"), "{bad_lattice}");

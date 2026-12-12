@@ -76,7 +76,7 @@ fn surfacing_f03_curves_keypoint_blend_section_undo_and_opd_roundtrip() {
             "args": {
                 "name": "HoodCharacterLine",
                 "degree": 3,
-                "controlPoints": [
+                "points": [
                     [0.0, 0.0, 0.0],
                     [2.0, 1.0, 0.5],
                     [4.0, 1.5, 0.8],
@@ -95,7 +95,7 @@ fn surfacing_f03_curves_keypoint_blend_section_undo_and_opd_roundtrip() {
             "args": {
                 "name": "BeltlineEP",
                 "degree": 3,
-                "editPoints": [
+                "points": [
                     [0.0, 3.0, 0.0],
                     [2.0, 3.2, 0.4],
                     [4.0, 3.4, 0.6],
@@ -141,12 +141,10 @@ fn surfacing_f03_curves_keypoint_blend_section_undo_and_opd_roundtrip() {
                 "name": "ClassAG2Blend",
                 "curveA": line_nurbs([0.0, 0.0, 0.0], [3.0, 0.0, 0.0]),
                 "curveB": line_nurbs([6.0, 2.0, 0.0], [9.0, 2.0, 0.0]),
-                "options": {
-                    "startContinuity": "g2Curvature",
-                    "endContinuity": "g2Curvature",
-                    "startScale": 1.0,
-                    "endScale": 1.0
-                }
+                "continuityA": "g2",
+                "continuityB": "g2",
+                "scaleA": "1.0",
+                "scaleB": "1.0"
             }
         }),
     );
@@ -210,7 +208,7 @@ fn surfacing_f03_curves_decline_invalid_inputs_cleanly() {
     let err_cv = call_err(
         &host,
         METHOD_FEATURES_ADD,
-        json!({ "kind": "cvCurve", "args": { "controlPoints": [[0.0, 0.0, 0.0]] } }),
+        json!({ "kind": "cvCurve", "args": { "points": [[0.0, 0.0, 0.0]] } }),
     );
     assert!(err_cv.contains("at least 2"), "unexpected: {err_cv}");
 

@@ -106,10 +106,10 @@ fn surfacing_f07_align_rebuild_fair_and_curve_edits_roundtrip() {
             "args": {
                 "name": "RebuildCubic4x4",
                 "baseSurface": cubic_patch(0.0, 0.3),
-                "uDegree": 3,
-                "vDegree": 3,
-                "uSpans": 2,
-                "vSpans": 2
+                "degreeU": 3,
+                "degreeV": 3,
+                "spansU": 2,
+                "spansV": 2
             }
         }),
     );
@@ -123,7 +123,7 @@ fn surfacing_f07_align_rebuild_fair_and_curve_edits_roundtrip() {
             "args": {
                 "name": "FairClassAPatch",
                 "baseSurface": cubic_patch(0.0, 0.5),
-                "smoothingFactor": 0.4,
+                "smoothingFactor": "0.4",
                 "iterations": 8,
                 "lockBoundary": true
             }
@@ -196,17 +196,17 @@ fn surfacing_f07_declines_invalid_rebuild_and_fair_params() {
         METHOD_FEATURES_ADD,
         json!({
             "kind": "rebuildSurface",
-            "args": { "baseSurface": cubic_patch(0.0, 0.2), "uDegree": 3, "vDegree": 3, "uSpans": 0, "vSpans": 2 }
+            "args": { "baseSurface": cubic_patch(0.0, 0.2), "degreeU": 3, "degreeV": 3, "spansU": 0, "spansV": 2 }
         }),
     );
-    assert!(err_spans.contains("uSpans"), "unexpected: {err_spans}");
+    assert!(err_spans.contains("spansU"), "unexpected: {err_spans}");
 
     let err_fair = call_err(
         &host,
         METHOD_FEATURES_ADD,
         json!({
             "kind": "fairSurface",
-            "args": { "baseSurface": cubic_patch(0.0, 0.2), "smoothingFactor": 1.5 }
+            "args": { "baseSurface": cubic_patch(0.0, 0.2), "smoothingFactor": "1.5" }
         }),
     );
     assert!(
