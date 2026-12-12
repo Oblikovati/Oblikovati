@@ -12,7 +12,13 @@ use std::collections::BTreeMap;
 ///
 /// # Example
 /// ```no_run
-/// // Evaluates `"radius" => "5 mm"` against a Part `ParameterCollection` and writes onto `op`.
+/// use std::collections::BTreeMap;
+/// use oblikovati_parameters::ParameterCollection;
+/// use oblikovati_part::legacy::feature::surfacing_feature::{SurfacingOperation, apply_parameter_expressions};
+/// fn resolve(op: &mut SurfacingOperation, params: &ParameterCollection<u64>) {
+///     let exprs = BTreeMap::from([("radius".into(), "5 mm".into())]);
+///     let _ = apply_parameter_expressions(op, &exprs, params);
+/// }
 /// ```
 pub fn apply_parameter_expressions(
     op: &mut SurfacingOperation,
@@ -115,26 +121,11 @@ fn apply_surface_modify_parameter(
     qty: Quantity,
     cm: f64,
 ) -> bool {
+    if apply_extend_parameter(op, key, qty, cm) {
+        return true;
+    }
     match (op, key) {
         (SurfacingOperation::SurfaceOffset { distance, .. }, "distance") => *distance = cm,
-        (
-            SurfacingOperation::ExtendSurface {
-                distance, percent, ..
-            },
-            "distance",
-        ) => {
-            *distance = Some(cm);
-            *percent = None;
-        }
-        (
-            SurfacingOperation::ExtendSurface {
-                distance, percent, ..
-            },
-            "percent",
-        ) => {
-            *percent = Some(qty.value);
-            *distance = None;
-        }
         (SurfacingOperation::AlignSurface { gap, .. }, "gap") => *gap = Some(qty.value),
         (
             SurfacingOperation::FairSurface {
@@ -150,12 +141,39 @@ fn apply_surface_modify_parameter(
     true
 }
 
+fn apply_extend_parameter(op: &mut SurfacingOperation, key: &str, qty: Quantity, cm: f64) -> bool {
+    let SurfacingOperation::ExtendSurface {
+        distance, percent, ..
+    } = op
+    else {
+        return false;
+    };
+    match key {
+        "distance" => (*distance, *percent) = (Some(cm), None),
+        "percent" => (*percent, *distance) = (Some(qty.value), None),
+        _ => return false,
+    }
+    true
+}
+
 fn apply_primitive_parameter(op: &mut SurfacingOperation, key: &str, cm: f64) {
+    if apply_radial_primitive_param(op, key, cm) {
+        return;
+    }
     match (op, key) {
         (SurfacingOperation::PrimitivePlane { width, .. }, "width") => *width = cm,
         (SurfacingOperation::PrimitivePlane { height, .. }, "height")
         | (SurfacingOperation::PrimitiveCylinder { height, .. }, "height")
         | (SurfacingOperation::PrimitiveCone { height, .. }, "height") => *height = cm,
+        (SurfacingOperation::PrimitiveCube { size_x, .. }, "sizeX" | "width") => *size_x = cm,
+        (SurfacingOperation::PrimitiveCube { size_y, .. }, "sizeY" | "depth") => *size_y = cm,
+        (SurfacingOperation::PrimitiveCube { size_z, .. }, "sizeZ" | "height") => *size_z = cm,
+        _ => {}
+    }
+}
+
+fn apply_radial_primitive_param(op: &mut SurfacingOperation, key: &str, cm: f64) -> bool {
+    match (op, key) {
         (SurfacingOperation::PrimitiveCylinder { radius, .. }, "radius")
         | (SurfacingOperation::PrimitiveSphere { radius, .. }, "radius") => *radius = cm,
         (SurfacingOperation::PrimitiveCone { bottom_radius, .. }, "bottomRadius") => {
@@ -168,9 +186,7 @@ fn apply_primitive_parameter(op: &mut SurfacingOperation, key: &str, cm: f64) {
         (SurfacingOperation::PrimitiveTorus { minor_radius, .. }, "minorRadius") => {
             *minor_radius = cm;
         }
-        (SurfacingOperation::PrimitiveCube { size_x, .. }, "sizeX" | "width") => *size_x = cm,
-        (SurfacingOperation::PrimitiveCube { size_y, .. }, "sizeY" | "depth") => *size_y = cm,
-        (SurfacingOperation::PrimitiveCube { size_z, .. }, "sizeZ" | "height") => *size_z = cm,
-        _ => {}
+        _ => return false,
     }
+    true
 }

@@ -1,56 +1,58 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Named geometric, kernel, surfacing, and analytic tolerances for `oblikovati-part` (`ADR-0047`).
+//! Named geometric, kernel, surfacing, and analytic tolerances for `oblikovati-part` (`ADR-0042`, `ADR-0047`).
 
-/// Angular bound tolerance for 3D spatial pipe-shell sweeps (`// tol:sweep-angular`).
-pub(crate) const SWEEP_ANGULAR_TOL: f64 = 1.0e-3;
+use oblikovati_foundation::{ANGULAR_TOLERANCE_RAD, LENGTH_TOLERANCE_CM};
 
-/// Default planarity, spatial sweep cap, and repair-stitch tolerance floor (`// tol:planarity-sew`).
-pub(crate) const PLANARITY_SEW_TOL: f64 = 1.0e-4;
+/// Angular bound tolerance for 3D spatial pipe-shell sweeps.
+pub(crate) const SWEEP_ANGULAR_TOL: f64 = 1.0e-3; // tol:sweep-angular — 3D spatial pipe-shell frame twist bound (rad)
 
-/// Coarse numerical/convergence tolerance in working length units (`// tol:solver-coarse`).
-pub(crate) const COARSE_SOLVER_TOL: f64 = 1.0e-5;
+/// Default planarity, spatial sweep cap, and repair-stitch tolerance floor (`1000 * LENGTH_TOLERANCE_CM`).
+pub(crate) const PLANARITY_SEW_TOL: f64 = LENGTH_TOLERANCE_CM * 1_000.0; // tol:planarity-sew — 1e-4 cm independent-source sew/planarity floor
 
-/// Planar/spatial coincidence and vertex matching tolerance (`// tol:geometric`).
-pub(crate) const GEOMETRIC_COINCIDENCE_TOL: f64 = 1.0e-6;
+/// Coarse numerical/convergence tolerance in working length units (`100 * LENGTH_TOLERANCE_CM`).
+pub(crate) const COARSE_SOLVER_TOL: f64 = LENGTH_TOLERANCE_CM * 100.0; // tol:solver-coarse — 1e-5 cm coarse iterative solver bound
 
-/// Kernel geometric confusion tolerance matching `Precision::confusion()` (`// tol:kernel-confusion`).
-pub(crate) const CONFUSION_TOL: f64 = 1.0e-7;
+/// Planar/spatial coincidence and vertex matching tolerance (`10 * LENGTH_TOLERANCE_CM`).
+pub(crate) const GEOMETRIC_COINCIDENCE_TOL: f64 = LENGTH_TOLERANCE_CM * 10.0; // tol:geometric — 1e-6 cm spatial coincidence window
 
-/// Fine numerical convergence and curve-fitting tolerance (`// tol:fine-numeric`).
-pub(crate) const FINE_NUMERIC_TOL: f64 = 1.0e-8;
+/// Kernel geometric confusion tolerance matching `Precision::confusion()`.
+pub(crate) const CONFUSION_TOL: f64 = LENGTH_TOLERANCE_CM; // tol:kernel-confusion — 1e-7 cm canonical linear confusion
 
-/// Unit-direction, normal, and axis orthogonality tolerance (`// tol:direction-angular`).
-pub(crate) const DIRECTION_TOL: f64 = 1.0e-9;
+/// Fine numerical convergence and curve-fitting tolerance (`0.1 * LENGTH_TOLERANCE_CM`).
+pub(crate) const FINE_NUMERIC_TOL: f64 = 1.0e-8; // tol:fine-numeric — curve-fitting and residual refinement bound
 
-/// Sketch/surfacing nonlinear solver relative displacement target (`// tol:solver-relative`).
-pub(crate) const SOLVER_RELATIVE_TOL: f64 = 1.0e-10;
+/// Unit-direction, normal, and axis orthogonality tolerance.
+pub(crate) const DIRECTION_TOL: f64 = ANGULAR_TOLERANCE_RAD; // tol:direction-angular — 1e-9 rad canonical angular orthogonality
 
-/// Strict geometric equality tolerance (`// tol:strict-geometric`).
-pub(crate) const STRICT_GEOMETRIC_TOL: f64 = 1.0e-11;
+/// Sketch/surfacing nonlinear solver relative displacement target.
+pub(crate) const SOLVER_RELATIVE_TOL: f64 = 1.0e-10; // tol:solver-relative — nonlinear Newton relative step convergence
 
-/// Degenerate length, knot equality, and zero-denominator guard (`// tol:parametric`).
-pub(crate) const SINGULARITY_TOL: f64 = 1.0e-12;
+/// Strict geometric equality tolerance.
+pub(crate) const STRICT_GEOMETRIC_TOL: f64 = 1.0e-11; // tol:strict-geometric — tight analytic coordinate agreement
 
-/// Sub-parametric curve/surface knot derivative guard (`// tol:sub-parametric`).
-pub(crate) const SUB_PARAMETRIC_TOL: f64 = 1.0e-13;
+/// Degenerate length, knot equality, and zero-denominator guard.
+pub(crate) const SINGULARITY_TOL: f64 = 1.0e-12; // tol:parametric — knot/denominator singularity guard
 
-/// Ultra-fine floating-point pivot guard (`// tol:ultra-fine`).
-pub(crate) const ULTRA_FINE_TOL: f64 = 1.0e-14;
+/// Sub-parametric curve/surface knot derivative guard.
+pub(crate) const SUB_PARAMETRIC_TOL: f64 = 1.0e-13; // tol:sub-parametric — spline derivative interval guard
 
-/// Floating-point machine-near singularity guard (`// tol:machine-guard`).
-pub(crate) const MACHINE_GUARD_TOL: f64 = 1.0e-15;
+/// Ultra-fine floating-point pivot guard.
+pub(crate) const ULTRA_FINE_TOL: f64 = 1.0e-14; // tol:ultra-fine — linear-system pivot guard
 
-/// Sub-machine discriminant guard (`// tol:sub-machine`).
-pub(crate) const SUB_MACHINE_TOL: f64 = 1.0e-16;
+/// Floating-point machine-near singularity guard.
+pub(crate) const MACHINE_GUARD_TOL: f64 = 1.0e-15; // tol:machine-guard — near-ULP floating-point stability guard
 
-/// Squared direction length guard corresponding to `DIRECTION_TOL^2` (`// tol:squared-direction`).
-pub(crate) const SQUARED_LENGTH_TOL: f64 = 1.0e-18;
+/// Sub-machine discriminant guard.
+pub(crate) const SUB_MACHINE_TOL: f64 = 1.0e-16; // tol:sub-machine — analytic quadratic discriminant floor
 
-/// Squared solver convergence guard corresponding to `SOLVER_RELATIVE_TOL^2` (`// tol:squared-solver`).
-pub(crate) const SQUARED_SOLVER_TOL: f64 = 1.0e-20;
+/// Squared direction length guard corresponding to `DIRECTION_TOL^2`.
+pub(crate) const SQUARED_LENGTH_TOL: f64 = DIRECTION_TOL * DIRECTION_TOL; // tol:squared-direction — 1e-18 squared norm floor
 
-/// Squared strict geometric guard corresponding to `STRICT_GEOMETRIC_TOL^2` (`// tol:squared-strict`).
-pub(crate) const SQUARED_STRICT_TOL: f64 = 1.0e-22;
+/// Squared solver convergence guard corresponding to `SOLVER_RELATIVE_TOL^2`.
+pub(crate) const SQUARED_SOLVER_TOL: f64 = SOLVER_RELATIVE_TOL * SOLVER_RELATIVE_TOL; // tol:squared-solver — 1e-20 squared step floor
 
-/// Squared parametric guard corresponding to `SINGULARITY_TOL^2` (`// tol:squared-parametric`).
-pub(crate) const SQUARED_PARAMETRIC_TOL: f64 = 1.0e-24;
+/// Squared strict geometric guard corresponding to `STRICT_GEOMETRIC_TOL^2`.
+pub(crate) const SQUARED_STRICT_TOL: f64 = STRICT_GEOMETRIC_TOL * STRICT_GEOMETRIC_TOL; // tol:squared-strict — 1e-22 squared distance floor
+
+/// Squared parametric guard corresponding to `SINGULARITY_TOL^2`.
+pub(crate) const SQUARED_PARAMETRIC_TOL: f64 = SINGULARITY_TOL * SINGULARITY_TOL; // tol:squared-parametric — 1e-24 squared denominator floor

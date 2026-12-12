@@ -11,12 +11,7 @@ use oblikovati_api::{
 pub(super) fn compute_health(doc: &AssemblyDocument) -> AssemblyHealthResult {
     let st = doc.wire_state();
     let active_c = st.constraints.iter().filter(|c| !c.suppressed).count() as i64;
-    let occ_dofs: Vec<OccurrenceDOFInfo> = doc
-        .occurrences()
-        .iter()
-        .filter(|row| !row.suppressed)
-        .map(|row| occurrence_dof_info(row, &st.constraints, &st.joints))
-        .collect();
+    let occ_dofs = collect_occurrence_dofs(doc, &st.constraints, &st.joints);
     let total_dof: i64 = occ_dofs.iter().map(|d| d.degrees_of_freedom).sum();
     let status = if total_dof > 0 {
         "under-constrained"
@@ -31,6 +26,18 @@ pub(super) fn compute_health(doc: &AssemblyDocument) -> AssemblyHealthResult {
         occurrences: (!occ_dofs.is_empty()).then_some(occ_dofs),
         converged: true,
     }
+}
+
+fn collect_occurrence_dofs(
+    doc: &AssemblyDocument,
+    constraints: &[AssemblyConstraintInfo],
+    joints: &[JointInfo],
+) -> Vec<OccurrenceDOFInfo> {
+    doc.occurrences()
+        .iter()
+        .filter(|row| !row.suppressed)
+        .map(|row| occurrence_dof_info(row, constraints, joints))
+        .collect()
 }
 
 fn occurrence_dof_info(

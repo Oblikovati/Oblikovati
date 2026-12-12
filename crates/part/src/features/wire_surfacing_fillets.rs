@@ -14,7 +14,7 @@ use crate::{
         wire_surfacing_refs::{
             ResolvedSurfaceInput, collect_refs, finalize_with_refs, opt_bool, opt_f64, opt_name,
             opt_serde, opt_usize, opt_vec3, parse_scalar_length, parse_scalar_number,
-            resolve_surface_field, resolve_surface_value,
+            resolve_surface_value, resolve_target_surface, single_body_refs,
         },
     },
     surfacing::{
@@ -157,35 +157,16 @@ fn parse_flange(
     p: &Value,
 ) -> Result<ParsedSurfacing, DomainError> {
     if let Some(spec) = opt_serde::<FlangeSpec>(p, "spec") {
-        return Ok((
-            opt_name(p),
-            SurfacingOperation::Flange {
-                spec: Box::new(spec),
-            },
-            SurfacingInputRefs::default(),
-        ));
-    }
-    let base = resolve_surface_field(
-        doc,
-        eval,
-        p,
-        &["baseRef", "targetRef", "baseSurface"],
-        "targetFeatureId",
-        &["targetFaceKey", "targetBodyKey", "referenceKey", "bodyKey"],
-        "flange.baseSurface",
-    )?;
-    let spec = build_flange_spec(p, base.patch);
-    let refs = SurfacingInputRefs {
-        body_refs: collect_refs([base.geom_ref]),
-        ..Default::default()
-    };
-    Ok((
-        opt_name(p),
-        SurfacingOperation::Flange {
+        let op = SurfacingOperation::Flange {
             spec: Box::new(spec),
-        },
-        refs,
-    ))
+        };
+        return Ok((opt_name(p), op, SurfacingInputRefs::default()));
+    }
+    let base = resolve_target_surface(doc, eval, p, "flange.baseSurface")?;
+    let op = SurfacingOperation::Flange {
+        spec: Box::new(build_flange_spec(p, base.patch)),
+    };
+    Ok((opt_name(p), op, single_body_refs(base.geom_ref)))
 }
 
 fn build_flange_spec(

@@ -39,23 +39,23 @@ const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     fields: FIELDS,
 }];
 
-pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(
-    "Modify.DirectEdit",
-    "Direct Edit",
-    "DE",
-    "DIRECTEDIT",
-    &["DIRECT"],
-    "DIRECTEDIT (body) [Move|Size|Scale|Rotate|Delete] <value>",
-    "Select solid or faces for direct edit operation",
-    &["Move", "Size", "Scale", "Rotate", "Delete"],
-    LARGE_ICON_BUTTON,
-    SECTIONS,
-    Some("value"),
-    false,
+pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(ModifySliceConfig {
+    command_id: "Modify.DirectEdit",
+    label: "Direct Edit",
+    alias: "DE",
+    primary_word: "DIRECTEDIT",
+    aliases: &["DIRECT"],
+    syntax: "DIRECTEDIT (body) [Move|Size|Scale|Rotate|Delete] <value>",
+    prompt: "Select solid or faces for direct edit operation",
+    options: &["Move", "Size", "Scale", "Rotate", "Delete"],
+    button_style: LARGE_ICON_BUTTON,
+    sections: SECTIONS,
+    primary_quantity_id: Some("value"),
+    require_positive_primary: false,
     hydrate_edit,
     scalars,
     apply_edit,
-);
+});
 
 pub(crate) fn wire_add(
     doc: &mut PartDocument,
@@ -76,14 +76,9 @@ pub(crate) fn wire_add(
 }
 
 fn parse_operation(doc: &PartDocument, v: &Value) -> Result<DirectEditOperationKind, DomainError> {
-    let mode = v
-        .get("mode")
-        .and_then(Value::as_str)
-        .unwrap_or("scale")
-        .trim()
-        .to_ascii_lowercase();
+    let mode = v.get("mode").and_then(Value::as_str).unwrap_or("scale");
     let faces = decode_ref_keys(v, "faceKeys", "faceRefs")?;
-    match mode.as_str() {
+    match mode.trim().to_ascii_lowercase().as_str() {
         "scale" => parse_scale_op(v),
         "move" => parse_move_op(v, faces),
         "size" => Ok(DirectEditOperationKind::Size {
@@ -198,10 +193,18 @@ fn apply_edit(
     };
     let val = first_scalar_f64(req)?;
     let mut recipe = d.recipe();
-    let Some(first) = recipe.operations.first_mut() else {
-        return Err(wire_err("edit directEdit", "at least one sub-operation"));
-    };
-    match &mut first.kind {
+    let first = recipe
+        .operations
+        .first_mut()
+        .ok_or_else(|| wire_err("edit directEdit", "at least one sub-operation"))?;
+    apply_scalar_to_op(&mut first.kind, val)?;
+    let updated =
+        DirectEditDefinition::from_recipe(recipe).map_err(|e| wire_err("edit directEdit", e))?;
+    Ok(PartFeatureDefinition::DirectEdit(Box::new(updated)))
+}
+
+fn apply_scalar_to_op(kind: &mut DirectEditOperationKind, val: f64) -> Result<(), DomainError> {
+    match kind {
         DirectEditOperationKind::Scale {
             uniform, factors, ..
         } => {
@@ -218,7 +221,5 @@ fn apply_edit(
             ));
         }
     }
-    let updated =
-        DirectEditDefinition::from_recipe(recipe).map_err(|e| wire_err("edit directEdit", e))?;
-    Ok(PartFeatureDefinition::DirectEdit(Box::new(updated)))
+    Ok(())
 }

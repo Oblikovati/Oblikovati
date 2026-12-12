@@ -42,23 +42,23 @@ const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     fields: FIELDS,
 }];
 
-pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(
-    "Modify.Combine",
-    "Combine",
-    "CMB",
-    "COMBINE",
-    &["BOOL"],
-    "COMBINE (base) (tools) [Join|Cut|Intersect]",
-    "Select base body and tool bodies to combine",
-    &["Join", "Cut", "Intersect"],
-    LARGE_ICON_BUTTON,
-    SECTIONS,
-    None,
-    false,
+pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(ModifySliceConfig {
+    command_id: "Modify.Combine",
+    label: "Combine",
+    alias: "CMB",
+    primary_word: "COMBINE",
+    aliases: &["BOOL"],
+    syntax: "COMBINE (base) (tools) [Join|Cut|Intersect]",
+    prompt: "Select base body and tool bodies to combine",
+    options: &["Join", "Cut", "Intersect"],
+    button_style: LARGE_ICON_BUTTON,
+    sections: SECTIONS,
+    primary_quantity_id: None,
+    require_positive_primary: false,
     hydrate_edit,
     scalars,
     apply_edit,
-);
+});
 
 pub(crate) fn wire_add(
     doc: &mut PartDocument,

@@ -73,11 +73,12 @@ pub enum ResolvedSweepPath<'a> {
 }
 
 impl<'a> ResolvedSweepPath<'a> {
-    /// Return the owning document sketch identity; example: `path.sketch_id()`.
+    /// Return the owning document sketch identity for either planar or 3D paths.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `ResolvedSweepPath::sketch_id(...)` on an active `ResolvedSweepPath` instance.
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_sweep::ResolvedSweepPath;
+    /// # fn id(path: &ResolvedSweepPath<'_>) { let _id = path.sketch_id(); }
     /// ```
     pub fn sketch_id(&self) -> DocumentSketchId {
         match self {
@@ -86,11 +87,12 @@ impl<'a> ResolvedSweepPath<'a> {
         }
     }
 
-    /// Borrow the planar sketch when the path lives in a 2D sketch; example: `path.planar()`.
+    /// Borrow the planar sketch when the sweep path lives in a 2D sketch.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `ResolvedSweepPath::planar(...)` on an active `ResolvedSweepPath` instance.
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_sweep::ResolvedSweepPath;
+    /// # fn planar(path: &ResolvedSweepPath<'_>) { let _sk = path.planar(); }
     /// ```
     pub fn planar(&self) -> Option<&ResolvedDocumentSketch<'a>> {
         match self {
@@ -99,11 +101,12 @@ impl<'a> ResolvedSweepPath<'a> {
         }
     }
 
-    /// Consume the path when it lives in a 2D sketch; example: `path.into_planar()`.
+    /// Consume the sweep path when it lives in a 2D sketch.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `ResolvedSweepPath::into_planar(...)` on an active `ResolvedSweepPath` instance.
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_sweep::ResolvedSweepPath;
+    /// # fn into_planar(path: ResolvedSweepPath<'_>) { let _sk = path.into_planar(); }
     /// ```
     pub fn into_planar(self) -> Option<ResolvedDocumentSketch<'a>> {
         match self {
@@ -163,11 +166,15 @@ impl std::error::Error for SketchSweepError {
 }
 
 impl SketchSweepDefinition {
-    /// Store exact curve identities and traversal. Example: `SketchSweepDefinition::new(profile_sketch, boundary, path_sketch, chain)?`.
+    /// Store exact profile and path curve identities for a new Sweep feature.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `SketchSweepDefinition::new(...)` on an active `SketchSweepDefinition` instance.
+    /// ```no_run
+    /// # use oblikovati_part::{SketchDirectedCurve, SketchPrismSelection, legacy::feature::sketch_sweep::SketchSweepDefinition};
+    /// # use oblikovati_sketch::DocumentSketchId;
+    /// # fn build(p: DocumentSketchId, b: SketchPrismSelection, path: DocumentSketchId, chain: Vec<SketchDirectedCurve>) {
+    /// let _sweep = SketchSweepDefinition::new(p, b, path, chain);
+    /// # }
     /// ```
     pub fn new(
         profile_sketch: DocumentSketchId,
@@ -190,11 +197,12 @@ impl SketchSweepDefinition {
         })
     }
 
-    /// Follow the path with the provided taper driver. Example: `untapered.with_taper(angle)?`.
+    /// Follow the sweep path with the provided angular taper driver.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `SketchSweepDefinition::with_taper(...)` on an active `SketchSweepDefinition` instance.
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::{sketch_sweep::SketchSweepDefinition, work_geometry::DatumAngle};
+    /// # fn taper(sweep: SketchSweepDefinition, angle: DatumAngle) { let _t = sweep.with_taper(angle); }
     /// ```
     pub fn with_taper(self, angle: DatumAngle) -> Result<Self, SketchSweepError> {
         Self::from_recipe(SketchSweepRecipe {
@@ -205,11 +213,12 @@ impl SketchSweepDefinition {
         })
     }
 
-    /// Change the angular driver on a Follow Path Sweep. Example: `definition.with_twist(angle)?`.
+    /// Change the angular twist driver on a Follow Path Sweep.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `SketchSweepDefinition::with_twist(...)` on an active `SketchSweepDefinition` instance.
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::{sketch_sweep::SketchSweepDefinition, work_geometry::DatumAngle};
+    /// # fn twist(sweep: SketchSweepDefinition, angle: DatumAngle) { let _t = sweep.with_twist(angle); }
     /// ```
     pub fn with_twist(self, angle: DatumAngle) -> Result<Self, SketchSweepError> {
         if self.0.orientation == SketchSweepOrientation::Fixed {
@@ -225,12 +234,12 @@ impl SketchSweepDefinition {
         })
     }
 
-    /// Keep the source profile orientation while translating it along the path.
-    /// Example: `definition.with_fixed_orientation()`.
+    /// Keep the source profile orientation fixed while translating it along the path.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `SketchSweepDefinition::with_fixed_orientation(...)` on an active `SketchSweepDefinition` instance.
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_sweep::SketchSweepDefinition;
+    /// # fn fixed(sweep: SketchSweepDefinition) -> SketchSweepDefinition { sweep.with_fixed_orientation() }
     /// ```
     pub fn with_fixed_orientation(self) -> Self {
         Self(
@@ -245,11 +254,12 @@ impl SketchSweepDefinition {
         )
     }
 
-    /// Compare exact persisted sources. Example: `old.same_recipe(&candidate)` during replay planning.
+    /// Compare exact persisted sources, including signed-zero angles, during replay planning.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `SketchSweepDefinition::same_recipe(...)` on an active `SketchSweepDefinition` instance.
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_sweep::SketchSweepDefinition;
+    /// # fn same(a: &SketchSweepDefinition, b: &SketchSweepDefinition) -> bool { a.same_recipe(b) }
     /// ```
     pub fn same_recipe(&self, other: &Self) -> bool {
         self == other
@@ -257,11 +267,12 @@ impl SketchSweepDefinition {
             && same_angle(self.0.twist, other.0.twist)
     }
 
-    /// Validate saved sources before use. Example: `SketchSweepDefinition::from_recipe(recipe)?`.
+    /// Validate a persisted Sweep recipe before adopting it into a feature graph.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `SketchSweepDefinition::from_recipe(...)` on an active `SketchSweepDefinition` instance.
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_sweep::{SketchSweepDefinition, SketchSweepRecipe};
+    /// # fn restore(recipe: SketchSweepRecipe) { let _sweep = SketchSweepDefinition::from_recipe(recipe); }
     /// ```
     pub fn from_recipe(recipe: SketchSweepRecipe) -> Result<Self, SketchSweepError> {
         let expected = recipe_version(&recipe)?;
@@ -287,32 +298,35 @@ impl SketchSweepDefinition {
         Ok(Self(recipe, source))
     }
 
-    /// Borrow the versioned source recipe. Example: `serde_json::to_string(sweep.recipe())?`.
+    /// Borrow the versioned persisted Sweep recipe.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `SketchSweepDefinition::recipe(...)` on an active `SketchSweepDefinition` instance.
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_sweep::SketchSweepDefinition;
+    /// # fn inspect(sweep: &SketchSweepDefinition) { let _r = sweep.recipe(); }
     /// ```
     pub fn recipe(&self) -> &SketchSweepRecipe {
         &self.0
     }
 
-    /// Set output topology. Example: `definition.with_surface_output(true)` for a free shell.
+    /// Switch between solid output and open free-surface shell output.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `SketchSweepDefinition::with_surface_output(...)` on an active `SketchSweepDefinition` instance.
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_sweep::SketchSweepDefinition;
+    /// # fn surface(sweep: SketchSweepDefinition) -> SketchSweepDefinition { sweep.with_surface_output(true) }
     /// ```
     pub fn with_surface_output(mut self, surface: bool) -> Self {
         self.0.surface = surface;
         self.without_boolean_target()
     }
 
-    /// Replace the bounded profile on the source sketch. Example: `sweep.with_profile(region)?`.
+    /// Replace the bounded profile selection on the source sketch.
     ///
     /// # Example
-    /// ```ignore
-    /// // Call `SketchSweepDefinition::with_profile(...)` on an active `SketchSweepDefinition` instance.
+    /// ```no_run
+    /// # use oblikovati_part::{SketchPrismSelection, legacy::feature::sketch_sweep::SketchSweepDefinition};
+    /// # fn update(sweep: SketchSweepDefinition, profile: SketchPrismSelection) { let _s = sweep.with_profile(profile); }
     /// ```
     pub fn with_profile(self, profile: SketchPrismSelection) -> Result<Self, SketchSweepError> {
         Self::from_recipe(SketchSweepRecipe { profile, ..self.0 })

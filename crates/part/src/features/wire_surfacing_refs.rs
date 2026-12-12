@@ -412,3 +412,27 @@ fn is_empty_ref(r: &SurfacingEntityRef) -> bool {
         && r.body_key.trim().is_empty()
         && r.sketch_index.is_none()
 }
+
+pub(super) fn resolve_target_surface(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    p: &Value,
+    label: &str,
+) -> Result<ResolvedSurfaceInput, DomainError> {
+    resolve_surface_field(
+        doc,
+        eval,
+        p,
+        &["baseRef", "targetRef", "baseSurface"],
+        "targetFeatureId",
+        &["targetFaceKey", "targetBodyKey", "referenceKey", "bodyKey"],
+        label,
+    )
+}
+
+pub(super) fn single_body_refs(geom_ref: Option<SurfacingGeometryRef>) -> SurfacingInputRefs {
+    SurfacingInputRefs {
+        body_refs: collect_refs([geom_ref]),
+        ..Default::default()
+    }
+}

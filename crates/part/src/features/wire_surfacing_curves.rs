@@ -14,7 +14,7 @@ use crate::{
         wire_helpers::wire_err,
         wire_surfacing_refs::{
             collect_refs, finalize_with_refs, opt_name, opt_usize, resolve_required_curve,
-            resolve_surface_field,
+            resolve_target_surface, single_body_refs,
         },
     },
     surfacing::{
@@ -98,14 +98,11 @@ fn build_cv_curve(p: &Value) -> Result<ParsedSurfacing, DomainError> {
             args.knots,
         )?,
     };
-    Ok((
-        args.name,
-        SurfacingOperation::Curve3D {
-            kind: SurfacingCurveKind::CvCurve,
-            curve,
-        },
-        SurfacingInputRefs::default(),
-    ))
+    let op = SurfacingOperation::Curve3D {
+        kind: SurfacingCurveKind::CvCurve,
+        curve,
+    };
+    Ok((args.name, op, SurfacingInputRefs::default()))
 }
 
 fn build_cv_from_points(
@@ -161,33 +158,18 @@ fn build_section_curve(
     eval: &mut PartEvaluationService,
     p: &Value,
 ) -> Result<ParsedSurfacing, DomainError> {
-    let base = resolve_surface_field(
-        doc,
-        eval,
-        p,
-        &["baseRef", "targetRef", "baseSurface"],
-        "targetFeatureId",
-        &["targetFaceKey", "targetBodyKey", "referenceKey", "bodyKey"],
-        "curve3d (section)",
-    )?;
+    let base = resolve_target_surface(doc, eval, p, "curve3d (section)")?;
     let origin: [f64; 3] = req_serde(p, "planeOrigin", "curve3d (section)")?;
     let normal: [f64; 3] = req_serde(p, "planeNormal", "curve3d (section)")?;
     let degree = opt_usize(p, "degree").unwrap_or(3);
     let samples = opt_usize(p, "samples").unwrap_or(25);
     let curve = surface_plane_section_curve(&base.patch, origin, normal, degree, samples)
         .map_err(|e| wire_err("curve3d (section)", e))?;
-    let refs = SurfacingInputRefs {
-        body_refs: collect_refs([base.geom_ref]),
-        ..Default::default()
+    let op = SurfacingOperation::Curve3D {
+        kind: SurfacingCurveKind::SectionCurve,
+        curve,
     };
-    Ok((
-        opt_name(p),
-        SurfacingOperation::Curve3D {
-            kind: SurfacingCurveKind::SectionCurve,
-            curve,
-        },
-        refs,
-    ))
+    Ok((opt_name(p), op, single_body_refs(base.geom_ref)))
 }
 
 fn parse_keypoint_curve(p: &Value) -> Result<ParsedSurfacing, DomainError> {
@@ -279,18 +261,15 @@ fn parse_blend_curve(
         .unwrap_or_default();
     let built = build_blend_between_curves(&a.curve, &b.curve, &opts)
         .map_err(|e| wire_err(KIND_BLEND_CURVE, e))?;
+    let op = SurfacingOperation::Curve3D {
+        kind: SurfacingCurveKind::BlendCurve,
+        curve: built.curve,
+    };
     let refs = SurfacingInputRefs {
         sketch_curve_refs: collect_refs([a.geom_ref, b.geom_ref]),
         ..Default::default()
     };
-    Ok((
-        opt_name(p),
-        SurfacingOperation::Curve3D {
-            kind: SurfacingCurveKind::BlendCurve,
-            curve: built.curve,
-        },
-        refs,
-    ))
+    Ok((opt_name(p), op, refs))
 }
 
 fn infer_curve_mode(p: &Value) -> &'static str {

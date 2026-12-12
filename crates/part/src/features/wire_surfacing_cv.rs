@@ -8,7 +8,7 @@ use crate::{
     feature::surfacing_feature::{CvSculptOffset, SurfacingInputRefs, SurfacingOperation},
     features::{
         wire_helpers::wire_err,
-        wire_surfacing_refs::{collect_refs, opt_name, resolve_surface_field},
+        wire_surfacing_refs::{opt_name, resolve_target_surface, single_body_refs},
     },
     surfacing::{cv_edit::ProportionalFalloff, primary_surfaces::NurbsSurfacePatch},
 };
@@ -34,28 +34,13 @@ pub(super) fn parse_cv_sculpt_args(
     eval: &mut PartEvaluationService,
     p: &Value,
 ) -> Result<(Option<String>, SurfacingOperation, SurfacingInputRefs), DomainError> {
-    let resolved = resolve_surface_field(
-        doc,
-        eval,
-        p,
-        &["baseRef", "targetRef", "baseSurface"],
-        "targetFeatureId",
-        &["targetFaceKey", "targetBodyKey", "referenceKey", "bodyKey"],
-        KIND_CV_SCULPT,
-    )?;
+    let resolved = resolve_target_surface(doc, eval, p, KIND_CV_SCULPT)?;
     let offsets = collect_cv_offsets(p, &resolved.patch)?;
-    let refs = SurfacingInputRefs {
-        body_refs: collect_refs([resolved.geom_ref]),
-        ..Default::default()
+    let op = SurfacingOperation::CvSculpt {
+        base_surface: resolved.patch,
+        offsets,
     };
-    Ok((
-        opt_name(p),
-        SurfacingOperation::CvSculpt {
-            base_surface: resolved.patch,
-            offsets,
-        },
-        refs,
-    ))
+    Ok((opt_name(p), op, single_body_refs(resolved.geom_ref)))
 }
 
 fn collect_cv_offsets(

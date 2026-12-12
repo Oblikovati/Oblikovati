@@ -39,23 +39,23 @@ const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     fields: FIELDS,
 }];
 
-pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(
-    "Modify.ThickenOffset",
-    "Thicken / Offset",
-    "TH",
-    "THICKEN",
-    &["OFFSETFACE"],
-    "THICKEN (faces) <distance> [Positive|Negative|Symmetric]",
-    "Select faces and enter thicken/offset distance",
-    &["Positive", "Negative", "Symmetric"],
-    LARGE_ICON_BUTTON,
-    SECTIONS,
-    Some("distance"),
-    true,
+pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(ModifySliceConfig {
+    command_id: "Modify.ThickenOffset",
+    label: "Thicken / Offset",
+    alias: "TH",
+    primary_word: "THICKEN",
+    aliases: &["OFFSETFACE"],
+    syntax: "THICKEN (faces) <distance> [Positive|Negative|Symmetric]",
+    prompt: "Select faces and enter thicken/offset distance",
+    options: &["Positive", "Negative", "Symmetric"],
+    button_style: LARGE_ICON_BUTTON,
+    sections: SECTIONS,
+    primary_quantity_id: Some("distance"),
+    require_positive_primary: true,
     hydrate_edit,
     scalars,
     apply_edit,
-);
+});
 
 pub(crate) fn wire_add(
     doc: &mut PartDocument,
@@ -63,14 +63,25 @@ pub(crate) fn wire_add(
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let target_body = resolve_body_key(doc, eval, v)?;
-    let faces = decode_ref_keys(v, "faceKeys", "faceRefs")?;
-    let distance = json_length_cm(doc, v, "distance", 0.2)?;
-    let recipe = ThickenOffsetRecipe {
+    let recipe = build_thicken_recipe(doc, target_body, v)?;
+    let def = ThickenOffsetDefinition::from_recipe(recipe).map_err(|e| wire_err("thicken", e))?;
+    Ok((
+        json_name(v, "Thicken"),
+        PartFeatureDefinition::ThickenOffset(Box::new(def)),
+    ))
+}
+
+fn build_thicken_recipe(
+    doc: &PartDocument,
+    target_body: Vec<u8>,
+    v: &Value,
+) -> Result<ThickenOffsetRecipe, DomainError> {
+    Ok(ThickenOffsetRecipe {
         version: 1,
         target_body,
-        faces,
+        faces: decode_ref_keys(v, "faceKeys", "faceRefs")?,
         output: parse_output(v)?,
-        distance,
+        distance: json_length_cm(doc, v, "distance", 0.2)?,
         direction: parse_direction(v)?,
         boolean: parse_boolean(v)?,
         automatic_face_chain: json_bool(v, "automaticFaceChain").unwrap_or(false),
@@ -79,12 +90,7 @@ pub(crate) fn wire_add(
         approximation_type: ThickenApproximationType::Mean,
         approximation_tolerance: ThickenApproximationTolerance::Optimized,
         approximation_percent: None,
-    };
-    let def = ThickenOffsetDefinition::from_recipe(recipe).map_err(|e| wire_err("thicken", e))?;
-    Ok((
-        json_name(v, "Thicken"),
-        PartFeatureDefinition::ThickenOffset(Box::new(def)),
-    ))
+    })
 }
 
 fn parse_output(v: &Value) -> Result<ThickenOutputMode, DomainError> {

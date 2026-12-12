@@ -49,22 +49,30 @@ fn handle_create(doc: &mut PartDocument, json: &str) -> Result<String, DomainErr
         None,
         METHOD_COLLECTIONS_CREATE,
     )?;
-    let id = doc.allocate_collection_id();
-    let keys = normalize_keys(args.body_keys.unwrap_or_default());
-    let created = BodyCollectionInfo {
-        id,
-        name,
-        visible: args.visible.as_deref().copied().unwrap_or(true),
-        color: args.color,
-        reference_lock: args.reference_lock,
-        body_keys: (!keys.is_empty()).then_some(keys.clone()),
-    };
+    let keys = normalize_keys(args.body_keys.clone().unwrap_or_default());
+    let created = build_collection_info(doc.allocate_collection_id(), name, &args, &keys);
     let wire = created.clone();
     doc.mutate_collections(|items| {
         detach_bodies(items, &keys, None);
         items.push(created);
     });
     encode_json(&CollectionResult { collection: wire })
+}
+
+fn build_collection_info(
+    id: String,
+    name: String,
+    args: &CollectionsCreateArgs,
+    keys: &[String],
+) -> BodyCollectionInfo {
+    BodyCollectionInfo {
+        id,
+        name,
+        visible: args.visible.as_deref().copied().unwrap_or(true),
+        color: args.color.clone(),
+        reference_lock: args.reference_lock,
+        body_keys: (!keys.is_empty()).then(|| keys.to_vec()),
+    }
 }
 
 fn handle_rename(doc: &mut PartDocument, json: &str) -> Result<String, DomainError> {
@@ -112,13 +120,11 @@ fn handle_assign_bodies(doc: &mut PartDocument, json: &str) -> Result<String, Do
             format!("replace|add|remove, got {mode:?}"),
         ));
     }
-    let updated = doc.mutate_collections(|items| {
+    let collection = doc.mutate_collections(|items| {
         apply_assign_mode(items, idx, &args.id, &mode, incoming);
         items[idx].clone()
     });
-    encode_json(&CollectionResult {
-        collection: updated,
-    })
+    encode_json(&CollectionResult { collection })
 }
 
 fn apply_assign_mode(
@@ -172,7 +178,7 @@ fn handle_set_properties(doc: &mut PartDocument, json: &str) -> Result<String, D
         &args.id,
         METHOD_COLLECTIONS_SET_PROPERTIES,
     )?;
-    let updated = doc.mutate_collections(|items| {
+    let collection = doc.mutate_collections(|items| {
         let item = &mut items[idx];
         if let Some(vis) = args.visible.as_deref() {
             item.visible = *vis;
@@ -185,9 +191,7 @@ fn handle_set_properties(doc: &mut PartDocument, json: &str) -> Result<String, D
         }
         item.clone()
     });
-    encode_json(&CollectionResult {
-        collection: updated,
-    })
+    encode_json(&CollectionResult { collection })
 }
 
 fn find_collection_idx(

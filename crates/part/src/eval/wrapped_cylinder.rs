@@ -70,47 +70,32 @@ impl EvaluatedPart {
         flipped: bool,
     ) -> Result<usize, DomainError> {
         let policy = crate::eval::default_part_policy();
-        let regions = doc.discover_sketch_profiles(sketch_id, policy)?;
-        let selection = regions
-            .get(profile_index)
-            .ok_or_else(|| wrapped_err("profileIndex", format!("0..{}", regions.len())))?
-            .selection();
-        let mut def = SketchPrismDefinition::new(
-            sketch_id,
-            selection,
-            [
-                DatumLength::Constant(0.0),
-                DatumLength::Constant(0.0),
-                DatumLength::Constant(depth),
-            ],
-        )
-        .map_err(|e| wrapped_err("wrapped preview definition", e))?;
-        if flipped {
-            def = def
-                .with_direction(SketchPrismDirection::Negative)
-                .map_err(|e| wrapped_err("wrapped preview direction", e))?;
-        }
-        let mut snapshot = doc.to_eval_snapshot();
-        let solved = snapshot.solve_pending_document_sketches_with_datums(
-            Default::default(),
-            || false,
-            &Default::default(),
-        );
-        snapshot.sketches = solved.candidate;
+        let def = build_wrapped_preview_def(doc, sketch_id, profile_index, depth, flipped, policy)?;
+        let snapshot = solved_preview_snapshot(doc);
         let resolved = def
             .resolve_wrapped_cylinder(&snapshot)
             .map_err(|e| wrapped_err("resolve wrapped preview", e))?;
         let support_body = self.find_solid_owning_face(resolved.support.face().key())?;
+        self.count_wrapped_preview_faces(support_body, resolved, policy)
+    }
+
+    fn count_wrapped_preview_faces(
+        &self,
+        support_body: &NamedSolid,
+        resolved: crate::feature::sketch_prism::ResolvedWrappedCylinderPrism<'_>,
+        policy: crate::kernel::PrismResolutionPolicy,
+    ) -> Result<usize, DomainError> {
+        let opts = PrismMeshOptions {
+            chord_error: 0.05,
+            angular_error: 0.25,
+        };
         let preview = preview_wrapped_cylinder_extrusion(
             support_body,
             self.scope(),
             self.document_guid(),
             resolved,
             policy,
-            PrismMeshOptions {
-                chord_error: 0.05,
-                angular_error: 0.25,
-            },
+            opts,
             || false,
         )
         .map_err(|e| wrapped_err("wrapped preview build", e))?;
@@ -134,6 +119,44 @@ impl EvaluatedPart {
             "an active solid face reference key in the evaluated part",
         ))
     }
+}
+
+fn build_wrapped_preview_def(
+    doc: &PartDocument,
+    sketch_id: DocumentSketchId,
+    profile_index: usize,
+    depth: f64,
+    flipped: bool,
+    policy: crate::kernel::PrismResolutionPolicy,
+) -> Result<SketchPrismDefinition, DomainError> {
+    let regions = doc.discover_sketch_profiles(sketch_id, policy)?;
+    let selection = regions
+        .get(profile_index)
+        .ok_or_else(|| wrapped_err("profileIndex", format!("0..{}", regions.len())))?
+        .selection();
+    let disp = [
+        DatumLength::Constant(0.0),
+        DatumLength::Constant(0.0),
+        DatumLength::Constant(depth),
+    ];
+    let def = SketchPrismDefinition::new(sketch_id, selection, disp)
+        .map_err(|e| wrapped_err("wrapped preview definition", e))?;
+    if !flipped {
+        return Ok(def);
+    }
+    def.with_direction(SketchPrismDirection::Negative)
+        .map_err(|e| wrapped_err("wrapped preview direction", e))
+}
+
+fn solved_preview_snapshot(doc: &PartDocument) -> crate::eval_source::PartEvalSnapshot {
+    let mut snapshot = doc.to_eval_snapshot();
+    let solved = snapshot.solve_pending_document_sketches_with_datums(
+        Default::default(),
+        || false,
+        &Default::default(),
+    );
+    snapshot.sketches = solved.candidate;
+    snapshot
 }
 
 fn wrapped_err(subject: impl Into<String>, detail: impl std::fmt::Display) -> DomainError {

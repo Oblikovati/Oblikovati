@@ -241,21 +241,19 @@ fn handle_symmetry_realize(
     let plane_ref = resolve_realize_plane_ref(&args, &active);
     let (origin, normal) = resolve_plane_frame(doc, eval, &plane_ref)?;
     let body_key = resolve_mirror_source_key(doc, eval, &args, &active)?;
-    let (mirror_detail, mirror_outputs) =
+    let (mirror_feature, mirror_outputs) =
         append_symmetry_mirror(doc, eval, &args, body_key.clone(), origin, normal)?;
-    if !args.stitch {
-        return encode_json(&SymmetryRealizeResult {
-            mirror_feature: mirror_detail,
-            stitch_feature: None,
-            outputs: mirror_outputs,
-        });
-    }
-    let (stitch_detail, stitch_outputs) =
-        append_symmetry_stitch(doc, eval, &args, body_key, &mirror_outputs.body_key)?;
+    let (stitch_feature, outputs) = if args.stitch {
+        let (detail, out) =
+            append_symmetry_stitch(doc, eval, &args, body_key, &mirror_outputs.body_key)?;
+        (Some(Box::new(detail)), out)
+    } else {
+        (None, mirror_outputs)
+    };
     encode_json(&SymmetryRealizeResult {
-        mirror_feature: mirror_detail,
-        stitch_feature: Some(Box::new(stitch_detail)),
-        outputs: stitch_outputs,
+        mirror_feature,
+        stitch_feature,
+        outputs,
     })
 }
 
@@ -365,29 +363,33 @@ fn resolve_plane_frame(
     eval: &mut PartEvaluationService,
     plane_ref: &str,
 ) -> Result<([f64; 3], [f64; 3]), DomainError> {
-    match plane_ref {
-        "origin/plane/xy" | "xy" => return Ok(([0.0; 3], [0.0, 0.0, 1.0])),
-        "origin/plane/xz" | "xz" => return Ok(([0.0; 3], [0.0, 1.0, 0.0])),
-        "origin/plane/yz" | "yz" => return Ok(([0.0; 3], [1.0, 0.0, 0.0])),
-        _ => {}
+    if let Some(frame) = origin_plane_frame(plane_ref) {
+        return Ok(frame);
     }
-    let id_str = plane_ref.strip_prefix("plane/").ok_or_else(|| {
-        wire_err(
-            "workPlaneRef",
-            format!("origin/plane/{{xy,xz,yz}} or plane/<id>, got {plane_ref:?}"),
-        )
-    })?;
-    let id = id_str.parse::<u64>().map(FeatureId).map_err(|_| {
-        wire_err(
-            "workPlaneRef",
-            format!("numeric plane id, got {plane_ref:?}"),
-        )
-    })?;
+    let id = plane_ref
+        .strip_prefix("plane/")
+        .and_then(|s| s.parse::<u64>().ok())
+        .map(FeatureId)
+        .ok_or_else(|| {
+            wire_err(
+                "workPlaneRef",
+                format!("origin/plane/{{xy,xz,yz}} or plane/<id>, got {plane_ref:?}"),
+            )
+        })?;
     let evaluated = eval.evaluate(doc)?;
     let datum = evaluated
         .datum_plane(id)
         .map_err(|e| wire_err("workPlaneRef", e))?;
     Ok((datum.recipe().origin, datum.normal()))
+}
+
+fn origin_plane_frame(plane_ref: &str) -> Option<([f64; 3], [f64; 3])> {
+    match plane_ref {
+        "origin/plane/xy" | "xy" => Some(([0.0; 3], [0.0, 0.0, 1.0])),
+        "origin/plane/xz" | "xz" => Some(([0.0; 3], [0.0, 1.0, 0.0])),
+        "origin/plane/yz" | "yz" => Some(([0.0; 3], [1.0, 0.0, 0.0])),
+        _ => None,
+    }
 }
 
 fn parse_continuity(raw: &str) -> Result<&'static str, DomainError> {
@@ -421,14 +423,13 @@ fn build_feature_detail(
 }
 
 fn build_feature_outputs(id: FeatureId, evaluated: &EvaluatedPart) -> FeatureOutputs {
-    let scope = evaluated.scope();
-    let guid = evaluated.document_guid();
-    let Some((index, (_, solid))) = evaluated
+    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
+    let found = evaluated
         .evaluation()
         .ordered_body_slots()
         .enumerate()
-        .find(|(_, ((fid, _), _))| *fid == id)
-    else {
+        .find(|(_, ((fid, _), _))| *fid == id);
+    let Some((index, (_, solid))) = found else {
         return FeatureOutputs::default();
     };
     FeatureOutputs {
@@ -437,14 +438,13 @@ fn build_feature_outputs(id: FeatureId, evaluated: &EvaluatedPart) -> FeatureOut
             .body_reference_key(scope, guid)
             .map(hex_key)
             .unwrap_or_default(),
-        face_keys: solid
-            .face_reference_keys(scope, guid)
-            .ok()
-            .map(|list| list.into_iter().map(|k| hex_key(&k)).collect()),
-        edge_keys: solid
-            .edge_reference_keys(scope, guid)
-            .ok()
-            .map(|list| list.into_iter().map(|k| hex_key(&k)).collect()),
+        face_keys: encode_key_list(solid.face_reference_keys(scope, guid)),
+        edge_keys: encode_key_list(solid.edge_reference_keys(scope, guid)),
         ..FeatureOutputs::default()
     }
+}
+
+fn encode_key_list(res: Result<Vec<Vec<u8>>, String>) -> Option<Vec<String>> {
+    res.ok()
+        .map(|list| list.into_iter().map(|k| hex_key(&k)).collect())
 }

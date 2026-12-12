@@ -12,12 +12,11 @@ use crate::{
 };
 use oblikovati_api::wire::{
     DiagnosticShadingArgs, DiagnosticShadingResult, FACE_EVAL_CURVATURE, FACE_EVAL_POINT_AT_PARAM,
-    FACE_EVAL_SECOND_DERIVATIVES, FaceCurvatureSample as WireFaceCurvatureSample,
+    FACE_EVAL_SECOND_DERIVATIVES, FaceCurvatureSample as WireFaceCurvatureSample, FaceEvaluateArgs,
     FaceEvaluateResult, FaceSecondDerivativeSample as WireFaceSecondDerivativeSample,
     METHOD_BODY_FACE_EVALUATE, METHOD_INSPECT_SET_DIAGNOSTIC_SHADING,
 };
 use oblikovati_foundation::DomainError;
-use serde::{Deserialize, Serialize};
 
 const VALID_SHADING_MODES: [&str; 7] = [
     "off",
@@ -48,6 +47,16 @@ fn handle_set_diagnostic_shading(
     json: &str,
 ) -> Result<String, DomainError> {
     let args: DiagnosticShadingArgs = decode_json(METHOD_INSPECT_SET_DIAGNOSTIC_SHADING, json)?;
+    let mode = validate_shading_args(&args)?.to_owned();
+    let active = mode != "off";
+    doc.set_diagnostic_shading(DiagnosticShadingArgs {
+        mode: mode.clone(),
+        ..args
+    });
+    encode_json(&DiagnosticShadingResult { mode, active })
+}
+
+fn validate_shading_args(args: &DiagnosticShadingArgs) -> Result<&str, DomainError> {
     let mode = args.mode.trim();
     if !VALID_SHADING_MODES.contains(&mode) {
         return Err(wire_err(
@@ -63,14 +72,7 @@ fn handle_set_diagnostic_shading(
     }
     validate_optional_vec3(args.stripe_direction.as_deref(), "stripeDirection")?;
     validate_optional_vec3(args.pull_direction.as_deref(), "pullDirection")?;
-    doc.set_diagnostic_shading(DiagnosticShadingArgs {
-        mode: mode.to_owned(),
-        ..args
-    });
-    encode_json(&DiagnosticShadingResult {
-        mode: mode.to_owned(),
-        active: mode != "off",
-    })
+    Ok(mode)
 }
 
 fn validate_optional_vec3(raw: Option<&[f64]>, label: &str) -> Result<(), DomainError> {
@@ -93,19 +95,18 @@ fn handle_face_evaluate(
     eval: &mut PartEvaluationService,
     json: &str,
 ) -> Result<String, DomainError> {
-    let args: FaceEvaluateRequest = decode_json(METHOD_BODY_FACE_EVALUATE, json)?;
+    let args: FaceEvaluateArgs = decode_json(METHOD_BODY_FACE_EVALUATE, json)?;
     let evaluated = eval.evaluate(doc)?;
-    let solid = resolve_body(&evaluated, args.body_index, args.body_key.as_deref())?;
-    let face_key = resolve_face_key(solid, &evaluated, &args)?;
-    let mode = args
-        .mode
-        .as_deref()
-        .map(str::trim)
-        .filter(|m| !m.is_empty())
-        .unwrap_or(FACE_EVAL_POINT_AT_PARAM);
-    let inputs = resolve_inputs(&args);
-    let response = evaluate_face_mode(solid, &evaluated, &face_key, mode, &inputs)?;
-    encode_json(&response)
+    let body_key = (!args.body_key.trim().is_empty()).then_some(args.body_key.as_str());
+    let solid = resolve_body(&evaluated, args.body_index, body_key)?;
+    let face_key = resolve_face_key(solid, &evaluated, &args.face_key)?;
+    let mode = match args.mode.trim() {
+        "" => FACE_EVAL_POINT_AT_PARAM,
+        other => other,
+    };
+    let inputs = args.inputs.as_deref().unwrap_or_default();
+    let result = evaluate_face_mode(solid, &evaluated, &face_key, mode, inputs)?;
+    encode_json(&result)
 }
 
 fn evaluate_face_mode(
@@ -114,26 +115,14 @@ fn evaluate_face_mode(
     face_key: &str,
     mode: &str,
     inputs: &[f64],
-) -> Result<FaceEvaluateResponse, DomainError> {
+) -> Result<FaceEvaluateResult, DomainError> {
     if matches!(mode, FACE_EVAL_CURVATURE | FACE_EVAL_SECOND_DERIVATIVES) {
         return evaluate_face_differential(solid, evaluated, face_key, mode, inputs);
     }
-    let result = solid
-        .body_face_evaluate(
-            evaluated.scope(),
-            evaluated.document_guid(),
-            face_key,
-            mode,
-            inputs,
-        )
-        .map_err(|e| wire_err(METHOD_BODY_FACE_EVALUATE, e))?;
-    let point = first_vec3(result.points.as_deref());
-    let normal = first_vec3(result.normals.as_deref());
-    Ok(FaceEvaluateResponse {
-        result,
-        point,
-        normal,
-    })
+    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
+    solid
+        .body_face_evaluate(scope, guid, face_key, mode, inputs)
+        .map_err(|e| wire_err(METHOD_BODY_FACE_EVALUATE, e))
 }
 
 fn evaluate_face_differential(
@@ -142,33 +131,20 @@ fn evaluate_face_differential(
     face_key: &str,
     mode: &str,
     inputs: &[f64],
-) -> Result<FaceEvaluateResponse, DomainError> {
+) -> Result<FaceEvaluateResult, DomainError> {
+    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
     let diff = solid
-        .body_face_evaluate_differential(
-            evaluated.scope(),
-            evaluated.document_guid(),
-            face_key,
-            mode,
-            inputs,
-        )
+        .body_face_evaluate_differential(scope, guid, face_key, mode, inputs)
         .map_err(|e| wire_err(METHOD_BODY_FACE_EVALUATE, e))?;
-    let point = first_vec3(diff.points.as_deref());
-    let normal = first_vec3(diff.normals.as_deref());
-    let curvature = diff.curvature.map(map_curvature_samples);
-    let second_derivatives = diff.second_derivatives.map(map_second_derivative_samples);
-    Ok(FaceEvaluateResponse {
-        result: FaceEvaluateResult {
-            points: diff.points,
-            normals: diff.normals,
-            u_tangents: diff.u_tangents,
-            v_tangents: diff.v_tangents,
-            u_vs: None,
-            curvature,
-            second_derivatives,
-            param_range: Some(diff.param_range),
-        },
-        point,
-        normal,
+    Ok(FaceEvaluateResult {
+        points: diff.points,
+        normals: diff.normals,
+        u_tangents: diff.u_tangents,
+        v_tangents: diff.v_tangents,
+        u_vs: None,
+        curvature: diff.curvature.map(map_curvature_samples),
+        second_derivatives: diff.second_derivatives.map(map_second_derivative_samples),
+        param_range: Some(diff.param_range),
     })
 }
 
@@ -212,17 +188,7 @@ pub(super) fn resolve_body<'a>(
         .map(|(_, s)| s)
         .collect();
     if let Some(raw_key) = body_key.map(str::trim).filter(|k| !k.is_empty()) {
-        let target = decode_hex_key(raw_key)?;
-        for solid in &bodies {
-            if solid
-                .body_reference_key(evaluated.scope(), evaluated.document_guid())
-                .ok()
-                == Some(target.as_slice())
-            {
-                return Ok(solid);
-            }
-        }
-        return Err(wire_err("bodyKey", format!("existing body {raw_key:?}")));
+        return find_body_by_key(&bodies, evaluated, raw_key);
     }
     let idx = usize::try_from(body_index)
         .map_err(|_| wire_err("bodyIndex", format!("non-negative index, got {body_index}")))?;
@@ -232,74 +198,29 @@ pub(super) fn resolve_body<'a>(
         .ok_or_else(|| wire_err("bodyIndex", format!("existing body index {idx}")))
 }
 
+fn find_body_by_key<'a>(
+    bodies: &[&'a NamedSolid],
+    evaluated: &EvaluatedPart,
+    raw_key: &str,
+) -> Result<&'a NamedSolid, DomainError> {
+    let target = decode_hex_key(raw_key)?;
+    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
+    bodies
+        .iter()
+        .copied()
+        .find(|solid| solid.body_reference_key(scope, guid).ok() == Some(target.as_slice()))
+        .ok_or_else(|| wire_err("bodyKey", format!("existing body {raw_key:?}")))
+}
+
 fn resolve_face_key(
     solid: &NamedSolid,
     evaluated: &EvaluatedPart,
-    args: &FaceEvaluateRequest,
+    face_key: &str,
 ) -> Result<String, DomainError> {
-    if !args.face_key.trim().is_empty() {
-        return Ok(args.face_key.clone());
+    if !face_key.trim().is_empty() {
+        return Ok(face_key.to_owned());
     }
-    let idx = args.face_index.unwrap_or(0);
     solid
-        .face_wire_key_at(evaluated.scope(), evaluated.document_guid(), idx)
-        .map_err(|e| wire_err("faceIndex", e))
-}
-
-fn resolve_inputs(args: &FaceEvaluateRequest) -> Vec<f64> {
-    if let Some(vals) = &args.inputs
-        && !vals.is_empty()
-    {
-        return vals.clone();
-    }
-    if let (Some(u), Some(v)) = (args.u, args.v) {
-        return vec![u, v];
-    }
-    if let Some([u, v]) = args.uv {
-        return vec![u, v];
-    }
-    if let Some([x, y, z]) = args.point {
-        return vec![x, y, z];
-    }
-    Vec::new()
-}
-
-fn first_vec3(vals: Option<&[f64]>) -> Option<[f64; 3]> {
-    vals.filter(|s| s.len() >= 3).map(|s| [s[0], s[1], s[2]])
-}
-
-#[derive(Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct FaceEvaluateRequest {
-    #[serde(default)]
-    body_index: i64,
-    #[serde(default)]
-    body_key: Option<String>,
-    #[serde(default)]
-    face_key: String,
-    #[serde(default)]
-    face_index: Option<usize>,
-    #[serde(default)]
-    mode: Option<String>,
-    #[serde(default)]
-    inputs: Option<Vec<f64>>,
-    #[serde(default)]
-    u: Option<f64>,
-    #[serde(default)]
-    v: Option<f64>,
-    #[serde(default)]
-    uv: Option<[f64; 2]>,
-    #[serde(default)]
-    point: Option<[f64; 3]>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct FaceEvaluateResponse {
-    #[serde(flatten)]
-    result: FaceEvaluateResult,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    point: Option<[f64; 3]>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    normal: Option<[f64; 3]>,
+        .face_wire_key_at(evaluated.scope(), evaluated.document_guid(), 0)
+        .map_err(|e| wire_err("faceKey", e))
 }

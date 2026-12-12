@@ -103,26 +103,33 @@ fn handle_add_auxiliary(
 ) -> Result<String, DomainError> {
     let args: AddAuxiliaryViewArgs = decode_json(METHOD_DRAWING_VIEWS_ADD_AUXILIARY, json)?;
     let parent = find_view(doc, doc.active_sheet(), &args.parent_view)?.clone();
-    let rad = args.fold_angle_deg.to_radians();
-    let dir = [rad.cos(), rad.sin()];
-    let frame = auxiliary_frame_from_parent_edge(parent.orientation, dir, 1.0)
-        .map_err(|e| wire_err("addAuxiliary", e))?;
     let name = next_view_name(doc, &args.name);
-    let def = DrawingBaseViewDefinition::new_auxiliary(
-        &name,
-        &parent.name,
-        parent.orientation,
-        frame,
-        parent.scale,
-        [args.center_xmm, args.center_ymm],
-    )
-    .map_err(|e| wire_err("addAuxiliary", e))?;
+    let def = build_auxiliary_def(&name, &parent, &args)?;
     let counts = project_counts(&def, src)?;
     doc.add_view_definition(doc.active_sheet(), def.clone())
         .map_err(|e| wire_err("addAuxiliary", e))?;
     encode_json(&ViewResult {
         view: to_view_info(&def, counts),
     })
+}
+
+fn build_auxiliary_def(
+    name: &str,
+    parent: &DrawingBaseViewDefinition,
+    args: &AddAuxiliaryViewArgs,
+) -> Result<DrawingBaseViewDefinition, DomainError> {
+    let rad = args.fold_angle_deg.to_radians();
+    let frame = auxiliary_frame_from_parent_edge(parent.orientation, [rad.cos(), rad.sin()], 1.0)
+        .map_err(|e| wire_err("addAuxiliary", e))?;
+    DrawingBaseViewDefinition::new_auxiliary(
+        name,
+        &parent.name,
+        parent.orientation,
+        frame,
+        parent.scale,
+        [args.center_xmm, args.center_ymm],
+    )
+    .map_err(|e| wire_err("addAuxiliary", e))
 }
 
 fn handle_add_break(
@@ -133,23 +140,19 @@ fn handle_add_break(
     let args: AddBreakViewArgs = decode_json(METHOD_DRAWING_VIEWS_ADD_BREAK, json)?;
     let sheet = doc.active_sheet();
     let parent = find_view(doc, sheet, &args.parent_view)?.clone();
-    let orientation = match args.orientation.trim().to_ascii_lowercase().as_str() {
-        "" | "horizontal" => DrawingBreakOrientation::Horizontal,
-        "vertical" => DrawingBreakOrientation::Vertical,
-        other => {
-            return Err(wire_err(
-                "addBreak",
-                format!("horizontal or vertical orientation, got {other:?}"),
-            ));
-        }
-    };
-    let name = if args.name.trim().is_empty() {
-        next_break_name(&parent.breaks)
-    } else {
-        args.name.clone()
-    };
-    let spec = DrawingBreakSpec {
-        name,
+    let spec = build_break_spec(&parent, &args)?;
+    doc.add_view_break(sheet, &parent.name, spec)
+        .map_err(|e| wire_err("addBreak", e))?;
+    encode_view_reply(doc, sheet, &parent.name, src)
+}
+
+fn build_break_spec(
+    parent: &DrawingBaseViewDefinition,
+    args: &AddBreakViewArgs,
+) -> Result<DrawingBreakSpec, DomainError> {
+    let orientation = parse_break_orientation(&args.orientation)?;
+    Ok(DrawingBreakSpec {
+        name: opt_or_name(&args.name, || next_break_name(&parent.breaks)),
         style: DrawingBreakStyle::Structural,
         orientation,
         start_offset_mm: args.gap_start_mm,
@@ -158,14 +161,18 @@ fn handle_add_break(
         display_amplitude: DEFAULT_BREAK_DISPLAY,
         symbols: DEFAULT_BREAK_SYMBOLS,
         propagate_to_parent: false,
-    };
-    doc.add_view_break(sheet, &parent.name, spec)
-        .map_err(|e| wire_err("addBreak", e))?;
-    let updated = find_view(doc, sheet, &parent.name)?;
-    let counts = project_counts(updated, src)?;
-    encode_json(&ViewResult {
-        view: to_view_info(updated, counts),
     })
+}
+
+fn parse_break_orientation(raw: &str) -> Result<DrawingBreakOrientation, DomainError> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "" | "horizontal" => Ok(DrawingBreakOrientation::Horizontal),
+        "vertical" => Ok(DrawingBreakOrientation::Vertical),
+        other => Err(wire_err(
+            "addBreak",
+            format!("horizontal or vertical orientation, got {other:?}"),
+        )),
+    }
 }
 
 fn handle_add_breakout(
@@ -176,49 +183,55 @@ fn handle_add_breakout(
     let args: AddBreakoutViewArgs = decode_json(METHOD_DRAWING_VIEWS_ADD_BREAKOUT, json)?;
     let sheet = doc.active_sheet();
     let parent = find_view(doc, sheet, &args.parent_view)?.clone();
-    let name = if args.name.trim().is_empty() {
-        next_break_out_name(&parent)
-    } else {
-        args.name.clone()
-    };
     let center_mm = [
         args.boundary_xmm - parent.center_x_mm,
         args.boundary_ymm - parent.center_y_mm,
     ];
-    let sketch_name = doc
-        .add_view_sketch(
-            sheet,
-            &parent.name,
-            DrawingViewSketchSpec {
-                name: String::new(),
-                entities: vec![DrawingViewSketchEntity::Circle {
-                    center_mm,
-                    radius_mm: args.radius_mm,
-                }],
-            },
-        )
+    let sketch_name = add_breakout_sketch(doc, sheet, &parent.name, center_mm, args.radius_mm)?;
+    let spec = build_breakout_spec(&parent, &args, center_mm, sketch_name);
+    doc.add_view_break_out(sheet, &parent.name, spec)
         .map_err(|e| wire_err("addBreakout", e))?;
-    let spec = DrawingBreakOutSpec {
-        name,
+    encode_view_reply(doc, sheet, &parent.name, src)
+}
+
+fn add_breakout_sketch(
+    doc: &mut DrawingDocument,
+    sheet: usize,
+    view_name: &str,
+    center_mm: [f64; 2],
+    radius_mm: f64,
+) -> Result<String, DomainError> {
+    let sketch = DrawingViewSketchSpec {
+        name: String::new(),
+        entities: vec![DrawingViewSketchEntity::Circle {
+            center_mm,
+            radius_mm,
+        }],
+    };
+    doc.add_view_sketch(sheet, view_name, sketch)
+        .map_err(|e| wire_err("addBreakout", e))
+}
+
+fn build_breakout_spec(
+    parent: &DrawingBaseViewDefinition,
+    args: &AddBreakoutViewArgs,
+    center_mm: [f64; 2],
+    source_sketch: String,
+) -> DrawingBreakOutSpec {
+    DrawingBreakOutSpec {
+        name: opt_or_name(&args.name, || next_break_out_name(parent)),
         boundary: DrawingCropBoundary::Circular {
             center_mm,
             radius_mm: args.radius_mm,
         },
-        source_sketch: sketch_name,
+        source_sketch,
         depth_mode: DrawingBreakOutDepthMode::ThroughPart,
         depth_mm: 0.0,
         depth_point_mm: None,
         target_part: None,
         section_all_parts: false,
         components_within_section_cut: false,
-    };
-    doc.add_view_break_out(sheet, &parent.name, spec)
-        .map_err(|e| wire_err("addBreakout", e))?;
-    let updated = find_view(doc, sheet, &parent.name)?;
-    let counts = project_counts(updated, src)?;
-    encode_json(&ViewResult {
-        view: to_view_info(updated, counts),
-    })
+    }
 }
 
 fn handle_add_crop(
@@ -229,25 +242,7 @@ fn handle_add_crop(
     let args: AddViewCropArgs = decode_json(METHOD_DRAWING_VIEWS_ADD_CROP, json)?;
     let sheet = doc.active_sheet();
     let parent = find_view(doc, sheet, &args.view)?;
-    let boundary = match args.shape.trim().to_ascii_lowercase().as_str() {
-        "circle" | "circular" => DrawingCropBoundary::Circular {
-            center_mm: [
-                args.circle_xmm - parent.center_x_mm,
-                args.circle_ymm - parent.center_y_mm,
-            ],
-            radius_mm: args.radius_mm,
-        },
-        "" | "rectangle" | "rectangular" => DrawingCropBoundary::Rectangular {
-            min_mm: [args.x0 - parent.center_x_mm, args.y0 - parent.center_y_mm],
-            max_mm: [args.x1 - parent.center_x_mm, args.y1 - parent.center_y_mm],
-        },
-        other => {
-            return Err(wire_err(
-                "addCrop",
-                format!("rectangle or circle shape, got {other:?}"),
-            ));
-        }
-    };
+    let boundary = parse_crop_boundary(parent, &args)?;
     let spec = DrawingCropSpec {
         name: DEFAULT_CROP_NAME.into(),
         boundary,
@@ -257,6 +252,29 @@ fn handle_add_crop(
     doc.set_view_crop(sheet, &args.view, spec)
         .map_err(|e| wire_err("addCrop", e))?;
     handle_list_views(doc, src)
+}
+
+fn parse_crop_boundary(
+    parent: &DrawingBaseViewDefinition,
+    args: &AddViewCropArgs,
+) -> Result<DrawingCropBoundary, DomainError> {
+    match args.shape.trim().to_ascii_lowercase().as_str() {
+        "circle" | "circular" => Ok(DrawingCropBoundary::Circular {
+            center_mm: [
+                args.circle_xmm - parent.center_x_mm,
+                args.circle_ymm - parent.center_y_mm,
+            ],
+            radius_mm: args.radius_mm,
+        }),
+        "" | "rectangle" | "rectangular" => Ok(DrawingCropBoundary::Rectangular {
+            min_mm: [args.x0 - parent.center_x_mm, args.y0 - parent.center_y_mm],
+            max_mm: [args.x1 - parent.center_x_mm, args.y1 - parent.center_y_mm],
+        }),
+        other => Err(wire_err(
+            "addCrop",
+            format!("rectangle or circle shape, got {other:?}"),
+        )),
+    }
 }
 
 fn handle_remove_crop(
@@ -278,41 +296,14 @@ fn handle_add_slice(
     let args: AddSliceViewArgs = decode_json(METHOD_DRAWING_VIEWS_ADD_SLICE, json)?;
     let sheet = doc.active_sheet();
     let parent = find_view(doc, sheet, &args.parent_view)?.clone();
-    let name = if args.name.trim().is_empty() {
-        next_slice_name(&parent)
-    } else {
-        args.name.clone()
-    };
-    let related = doc.sheets()[sheet]
-        .views
-        .iter()
-        .find(|v| are_related_views(&doc.sheets()[sheet].views, &parent.name, &v.name))
-        .cloned()
-        .ok_or_else(|| {
-            wire_err(
-                "addSlice",
-                format!("related view for slice on {:?}", parent.name),
-            )
-        })?;
+    let related = find_related_slice_view(doc, sheet, &parent.name)?;
     let line = [
         [args.x1 - related.center_x_mm, args.y1 - related.center_y_mm],
         [args.x2 - related.center_x_mm, args.y2 - related.center_y_mm],
     ];
-    let sketch_name = doc
-        .add_view_sketch(
-            sheet,
-            &related.name,
-            DrawingViewSketchSpec {
-                name: String::new(),
-                entities: vec![DrawingViewSketchEntity::Line {
-                    start_mm: line[0],
-                    end_mm: line[1],
-                }],
-            },
-        )
-        .map_err(|e| wire_err("addSlice", e))?;
+    let sketch_name = add_slice_sketch_line(doc, sheet, &related.name, line)?;
     let spec = DrawingSliceSpec {
-        name,
+        name: opt_or_name(&args.name, || next_slice_name(&parent)),
         source_view: related.name,
         source_sketch: sketch_name,
         slice_line_mm: line,
@@ -320,11 +311,63 @@ fn handle_add_slice(
     };
     doc.add_view_slice(sheet, &parent.name, spec)
         .map_err(|e| wire_err("addSlice", e))?;
-    let updated = find_view(doc, sheet, &parent.name)?;
+    encode_view_reply(doc, sheet, &parent.name, src)
+}
+
+fn find_related_slice_view(
+    doc: &DrawingDocument,
+    sheet: usize,
+    parent_name: &str,
+) -> Result<DrawingBaseViewDefinition, DomainError> {
+    let views = &doc.sheets()[sheet].views;
+    views
+        .iter()
+        .find(|v| are_related_views(views, parent_name, &v.name))
+        .cloned()
+        .ok_or_else(|| {
+            wire_err(
+                "addSlice",
+                format!("related view for slice on {parent_name:?}"),
+            )
+        })
+}
+
+fn add_slice_sketch_line(
+    doc: &mut DrawingDocument,
+    sheet: usize,
+    view_name: &str,
+    line: [[f64; 2]; 2],
+) -> Result<String, DomainError> {
+    let sketch = DrawingViewSketchSpec {
+        name: String::new(),
+        entities: vec![DrawingViewSketchEntity::Line {
+            start_mm: line[0],
+            end_mm: line[1],
+        }],
+    };
+    doc.add_view_sketch(sheet, view_name, sketch)
+        .map_err(|e| wire_err("addSlice", e))
+}
+
+fn encode_view_reply(
+    doc: &DrawingDocument,
+    sheet: usize,
+    view_name: &str,
+    src: Option<&EvaluatedPart>,
+) -> Result<String, DomainError> {
+    let updated = find_view(doc, sheet, view_name)?;
     let counts = project_counts(updated, src)?;
     encode_json(&ViewResult {
         view: to_view_info(updated, counts),
     })
+}
+
+fn opt_or_name(raw: &str, fallback: impl FnOnce() -> String) -> String {
+    if raw.trim().is_empty() {
+        fallback()
+    } else {
+        raw.to_owned()
+    }
 }
 
 fn handle_align_view(

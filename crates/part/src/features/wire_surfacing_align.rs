@@ -16,7 +16,8 @@ use crate::{
         wire_helpers::wire_err,
         wire_surfacing_refs::{
             collect_refs, finalize_with_refs, opt_bool, opt_f64, opt_name, opt_serde, opt_usize,
-            resolve_required_curve, resolve_surface_field,
+            resolve_required_curve, resolve_surface_field, resolve_target_surface,
+            single_body_refs,
         },
     },
     surfacing::{
@@ -66,24 +67,8 @@ fn parse_align_surface(
     eval: &mut PartEvaluationService,
     p: &Value,
 ) -> Result<ParsedSurfacing, DomainError> {
-    let master = resolve_surface_field(
-        doc,
-        eval,
-        p,
-        &["masterRef", "masterSurface"],
-        "masterFeatureId",
-        &["masterFaceKey", "masterBodyKey"],
-        "alignSurface.master",
-    )?;
-    let slave = resolve_surface_field(
-        doc,
-        eval,
-        p,
-        &["slaveRef", "slaveSurface"],
-        "slaveFeatureId",
-        &["slaveFaceKey", "slaveBodyKey"],
-        "alignSurface.slave",
-    )?;
+    let master = resolve_align_side(doc, eval, p, true)?;
+    let slave = resolve_align_side(doc, eval, p, false)?;
     let op = SurfacingOperation::AlignSurface {
         master_surface: master.patch,
         master_edge: opt_serde(p, "masterEdge").unwrap_or(SurfaceBoundaryEdge::UMax),
@@ -100,21 +85,37 @@ fn parse_align_surface(
     Ok((opt_name(p), op, refs))
 }
 
+fn resolve_align_side(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    p: &Value,
+    is_master: bool,
+) -> Result<crate::features::wire_surfacing_refs::ResolvedSurfaceInput, DomainError> {
+    let (refs, id_key, keys, label) = if is_master {
+        (
+            &["masterRef", "masterSurface"][..],
+            "masterFeatureId",
+            &["masterFaceKey", "masterBodyKey"][..],
+            "alignSurface.master",
+        )
+    } else {
+        (
+            &["slaveRef", "slaveSurface"][..],
+            "slaveFeatureId",
+            &["slaveFaceKey", "slaveBodyKey"][..],
+            "alignSurface.slave",
+        )
+    };
+    resolve_surface_field(doc, eval, p, refs, id_key, keys, label)
+}
+
 fn parse_rebuild_surface(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     p: &Value,
 ) -> Result<ParsedSurfacing, DomainError> {
     let (u_spans, v_spans) = parse_rebuild_spans(p)?;
-    let base = resolve_surface_field(
-        doc,
-        eval,
-        p,
-        &["baseRef", "targetRef", "baseSurface"],
-        "targetFeatureId",
-        &["targetFaceKey", "targetBodyKey", "referenceKey", "bodyKey"],
-        KIND_REBUILD_SURFACE,
-    )?;
+    let base = resolve_target_surface(doc, eval, p, KIND_REBUILD_SURFACE)?;
     let op = SurfacingOperation::RebuildSurface {
         base_surface: base.patch,
         u_degree: opt_usize(p, "uDegree")
@@ -128,11 +129,7 @@ fn parse_rebuild_surface(
         non_rational: opt_bool(p, "nonRational").unwrap_or(false),
         max_deviation: opt_f64(p, "maxDeviation"),
     };
-    let refs = SurfacingInputRefs {
-        body_refs: collect_refs([base.geom_ref]),
-        ..Default::default()
-    };
-    Ok((opt_name(p), op, refs))
+    Ok((opt_name(p), op, single_body_refs(base.geom_ref)))
 }
 
 fn parse_rebuild_spans(p: &Value) -> Result<(usize, usize), DomainError> {
@@ -157,15 +154,7 @@ fn parse_fair_surface(
     p: &Value,
 ) -> Result<ParsedSurfacing, DomainError> {
     let smoothing_factor = parse_smoothing_factor(p)?;
-    let base = resolve_surface_field(
-        doc,
-        eval,
-        p,
-        &["baseRef", "targetRef", "baseSurface"],
-        "targetFeatureId",
-        &["targetFaceKey", "targetBodyKey", "referenceKey", "bodyKey"],
-        KIND_FAIR_SURFACE,
-    )?;
+    let base = resolve_target_surface(doc, eval, p, KIND_FAIR_SURFACE)?;
     let op = SurfacingOperation::FairSurface {
         base_surface: base.patch,
         smoothing_factor,
@@ -175,11 +164,7 @@ fn parse_fair_surface(
         smooth_v: opt_bool(p, "smoothV").unwrap_or(true),
         edge_influence: opt_f64(p, "edgeInfluence").unwrap_or(1.0),
     };
-    let refs = SurfacingInputRefs {
-        body_refs: collect_refs([base.geom_ref]),
-        ..Default::default()
-    };
-    Ok((opt_name(p), op, refs))
+    Ok((opt_name(p), op, single_body_refs(base.geom_ref)))
 }
 
 fn parse_smoothing_factor(p: &Value) -> Result<f64, DomainError> {

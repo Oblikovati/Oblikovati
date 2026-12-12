@@ -16,7 +16,7 @@ use crate::{
         wire_surfacing_refs::{
             collect_refs, finalize_with_refs, opt_bool, opt_f64, opt_name, opt_str, opt_usize,
             opt_vec3, parse_length_value, resolve_latest_surface_input, resolve_optional_curve,
-            resolve_required_curve, resolve_surface_field,
+            resolve_required_curve, resolve_target_surface, single_body_refs,
         },
     },
     surfacing::ContinuityOrder,
@@ -117,14 +117,12 @@ fn parse_revolve(
         &["profileRef", "profile"],
         "surfaceRevolve.profile",
     )?;
-    let axis_origin = req_vec3(p, "axisOrigin", "surfaceRevolve")?;
-    let axis_dir = req_vec3(p, "axisDir", "surfaceRevolve")?;
     let angle_rad = opt_f64(p, "angleRad")
         .ok_or_else(|| wire_err("surfaceRevolve.angleRad", "finite angle in radians"))?;
     let op = SurfacingOperation::Revolve {
         profile: prof.curve,
-        axis_origin,
-        axis_dir,
+        axis_origin: req_vec3(p, "axisOrigin", "surfaceRevolve")?,
+        axis_dir: req_vec3(p, "axisDir", "surfaceRevolve")?,
         angle_rad,
     };
     let refs = SurfacingInputRefs {
@@ -167,15 +165,7 @@ fn parse_surface_offset(
         .ok_or_else(|| wire_err("surfaceOffset.distance", "numeric or expression distance"))?;
     let distance = parse_length_value(doc, dist_val, "surfaceOffset.distance")?;
     let resolved = if has_surface_selector(p) {
-        resolve_surface_field(
-            doc,
-            eval,
-            p,
-            &["baseRef", "targetRef", "baseSurface"],
-            "targetFeatureId",
-            &["targetFaceKey", "targetBodyKey", "referenceKey", "bodyKey"],
-            KIND_SURFACE_OFFSET,
-        )?
+        resolve_target_surface(doc, eval, p, KIND_SURFACE_OFFSET)?
     } else {
         resolve_latest_surface_input(doc, eval, KIND_SURFACE_OFFSET)?
     };
@@ -183,11 +173,7 @@ fn parse_surface_offset(
         base_surface: resolved.patch,
         distance,
     };
-    let refs = SurfacingInputRefs {
-        body_refs: collect_refs([resolved.geom_ref]),
-        ..Default::default()
-    };
-    Ok((opt_name(p), op, refs))
+    Ok((opt_name(p), op, single_body_refs(resolved.geom_ref)))
 }
 
 fn has_surface_selector(p: &Value) -> bool {

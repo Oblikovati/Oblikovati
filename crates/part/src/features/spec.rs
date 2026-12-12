@@ -380,66 +380,73 @@ pub(crate) const FEATURE_WIRE: &[WireEndpoint] = &[
     ),
 ];
 
+/// Declarative configuration for a `3D Model / Modify` vertical `PartSliceSpec`.
+pub(crate) struct ModifySliceConfig {
+    pub(crate) command_id: &'static str,
+    pub(crate) label: &'static str,
+    pub(crate) alias: &'static str,
+    pub(crate) primary_word: &'static str,
+    pub(crate) aliases: &'static [&'static str],
+    pub(crate) syntax: &'static str,
+    pub(crate) prompt: &'static str,
+    pub(crate) options: &'static [&'static str],
+    pub(crate) button_style: ButtonStyle,
+    pub(crate) sections: &'static [SectionBlueprint],
+    pub(crate) primary_quantity_id: Option<&'static str>,
+    pub(crate) require_positive_primary: bool,
+    pub(crate) hydrate_edit: HydrateEditFn,
+    pub(crate) scalars: FeatureScalarsFn,
+    pub(crate) apply_edit: ApplyEditFn,
+}
+
 /// Compact `PartSliceSpec` constructor for `3D Model / Modify` vertical slices.
-#[allow(clippy::too_many_arguments)]
-pub(crate) const fn modify_slice_spec(
-    command_id: &'static str,
-    label: &'static str,
-    alias: &'static str,
-    primary_word: &'static str,
-    aliases: &'static [&'static str],
-    syntax: &'static str,
-    prompt: &'static str,
-    options: &'static [&'static str],
-    button_style: ButtonStyle,
-    sections: &'static [SectionBlueprint],
-    primary_quantity_id: Option<&'static str>,
-    require_positive_primary: bool,
-    hydrate_edit: HydrateEditFn,
-    scalars: FeatureScalarsFn,
-    apply_edit: ApplyEditFn,
-) -> PartSliceSpec {
+pub(crate) const fn modify_slice_spec(cfg: ModifySliceConfig) -> PartSliceSpec {
     PartSliceSpec {
-        meta: PartSliceMeta {
-            command_id,
-            label,
-            tab: "3D Model",
-            category: "Modify",
-            alias,
-            primary_word,
-            aliases,
-            syntax,
-            prompt,
-            options,
-            default_chord: None,
-            button_style,
-            min_picks: 1,
-            supports_dim_input: primary_quantity_id.is_some(),
-            wire_endpoints: FEATURE_WIRE,
-        },
-        sections,
-        primary_quantity_id,
-        require_positive_primary,
-        hydrate_edit,
-        scalars,
-        apply_edit,
+        meta: modify_slice_meta(&cfg),
+        sections: cfg.sections,
+        primary_quantity_id: cfg.primary_quantity_id,
+        require_positive_primary: cfg.require_positive_primary,
+        hydrate_edit: cfg.hydrate_edit,
+        scalars: cfg.scalars,
+        apply_edit: cfg.apply_edit,
+    }
+}
+
+const fn modify_slice_meta(cfg: &ModifySliceConfig) -> PartSliceMeta {
+    PartSliceMeta {
+        command_id: cfg.command_id,
+        label: cfg.label,
+        tab: "3D Model",
+        category: "Modify",
+        alias: cfg.alias,
+        primary_word: cfg.primary_word,
+        aliases: cfg.aliases,
+        syntax: cfg.syntax,
+        prompt: cfg.prompt,
+        options: cfg.options,
+        default_chord: None,
+        button_style: cfg.button_style,
+        min_picks: 1,
+        supports_dim_input: cfg.primary_quantity_id.is_some(),
+        wire_endpoints: FEATURE_WIRE,
     }
 }
 
 /// Compact shared imports for vertical `crates/part/src/features/<name>/` slices.
 pub(crate) mod prelude {
     pub(crate) use super::{
-        FieldBlueprint, InitialPanelValues, PartSliceSpec, SectionBlueprint, expr_val,
-        modify_slice_spec, panel_map, sel_val,
+        FieldBlueprint, InitialPanelValues, ModifySliceConfig, PartSliceSpec, SectionBlueprint,
+        expr_val, modify_slice_spec, panel_map, sel_val,
     };
     pub(crate) use crate::{
         document::PartDocument,
         eval::PartEvaluationService,
         feature::part::PartFeatureDefinition,
         features::wire_helpers::{
-            decode_opt_key, decode_ref_keys, first_scalar_f64, json_angle_rad, json_bool,
-            json_length_cm, json_name, json_u64, parse_hole_origin_plane, resolve_body_key, scalar,
-            scalar_f64_at, scalar_int, vec3_from, wire_err,
+            ResolvedPlaneRef, decode_opt_key, decode_ref_keys, first_scalar_f64, json_angle_rad,
+            json_bool, json_length_cm, json_name, json_u64, resolve_body_key,
+            resolve_origin_or_work_plane, resolve_work_plane_id, scalar, scalar_f64_at, scalar_int,
+            vec3_from, wire_err,
         },
     };
     pub(crate) use oblikovati_api::{

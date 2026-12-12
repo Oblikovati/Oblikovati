@@ -70,25 +70,33 @@ fn handle_title_block_fields(doc: &DrawingDocument, json: &str) -> Result<String
         .named_or_active_sheet(&args.sheet)
         .map_err(|e| wire_err("titleBlockFields", e))?;
     let sheet = &doc.sheets()[idx];
-    let fields: Vec<TitleBlockField> = sheet
+    let defs = sheet
         .title_block_fields()
         .map_err(|e| wire_err("titleBlockFields", e))?
-        .unwrap_or_default()
+        .unwrap_or_default();
+    let fields = defs
         .iter()
-        .map(|f| TitleBlockField {
-            name: f.label.into(),
-            source: format!("{}.{}", f.property_set, f.property_name),
-            value: if f.label == "Revision" {
-                sheet.revision.clone()
-            } else {
-                String::new()
-            },
-        })
+        .map(|f| map_title_block_field(f, &sheet.revision))
         .collect();
     encode_json(&TitleBlockFieldsResult {
         definition_name: sheet.title_block.clone(),
         fields: Some(fields),
     })
+}
+
+fn map_title_block_field(
+    field: &crate::model::DrawingTitleProperty,
+    revision: &str,
+) -> TitleBlockField {
+    TitleBlockField {
+        name: field.label.into(),
+        source: format!("{}.{}", field.property_set, field.property_name),
+        value: if field.label == "Revision" {
+            revision.to_owned()
+        } else {
+            String::new()
+        },
+    }
 }
 
 fn handle_add_custom_table(doc: &mut DrawingDocument, json: &str) -> Result<String, DomainError> {
@@ -210,33 +218,37 @@ fn handle_add_sketch(doc: &mut DrawingDocument, json: &str) -> Result<String, Do
 
 fn handle_add_sketch_entity(doc: &mut DrawingDocument, json: &str) -> Result<String, DomainError> {
     let args: AddDrawingSketchEntityArgs = decode_json(METHOD_DRAWING_SKETCHES_ADD_ENTITY, json)?;
-    let pts = args.points.unwrap_or_default();
-    let entity = match args.kind.trim().to_ascii_lowercase().as_str() {
-        "line" if pts.len() >= 2 => DrawingSheetSketchEntity::Line {
-            start: pts[0],
-            end: pts[1],
-        },
-        "circle" if !pts.is_empty() => DrawingSheetSketchEntity::Circle {
-            center: pts[0],
-            radius_mm: args.radius,
-        },
-        "rectangle" if pts.len() >= 2 => DrawingSheetSketchEntity::Rectangle {
-            corner_a: pts[0],
-            corner_b: pts[1],
-        },
-        other => {
-            return Err(wire_err(
-                "addDrawingSketchEntity",
-                format!("line|circle|rectangle with points, got {other:?}"),
-            ));
-        }
-    };
+    let entity = parse_sheet_sketch_entity(&args)?;
     let sketch = doc
         .add_sheet_sketch_entity(doc.active_sheet(), &args.sketch_name, entity)
         .map_err(|e| wire_err("addDrawingSketchEntity", e))?;
     encode_json(&DrawingSketchResult {
         sketch: to_sketch_info(&sketch),
     })
+}
+
+fn parse_sheet_sketch_entity(
+    args: &AddDrawingSketchEntityArgs,
+) -> Result<DrawingSheetSketchEntity, DomainError> {
+    let pts = args.points.as_deref().unwrap_or_default();
+    match args.kind.trim().to_ascii_lowercase().as_str() {
+        "line" if pts.len() >= 2 => Ok(DrawingSheetSketchEntity::Line {
+            start: pts[0],
+            end: pts[1],
+        }),
+        "circle" if !pts.is_empty() => Ok(DrawingSheetSketchEntity::Circle {
+            center: pts[0],
+            radius_mm: args.radius,
+        }),
+        "rectangle" if pts.len() >= 2 => Ok(DrawingSheetSketchEntity::Rectangle {
+            corner_a: pts[0],
+            corner_b: pts[1],
+        }),
+        other => Err(wire_err(
+            "addDrawingSketchEntity",
+            format!("line|circle|rectangle with points, got {other:?}"),
+        )),
+    }
 }
 
 fn handle_add_hatch(doc: &mut DrawingDocument, json: &str) -> Result<String, DomainError> {

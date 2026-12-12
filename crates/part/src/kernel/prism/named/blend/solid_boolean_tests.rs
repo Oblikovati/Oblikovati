@@ -35,17 +35,17 @@ fn square_prism_cut_proves_geometry_and_reports_tolerance_growth() {
     let boolean = performed_boolean(&target, &tools, PrismBoolean::Cut).unwrap();
     let result = single_solid(boolean.shape(), "square prism").unwrap();
     crate::kernel::checked_shape::require_geometry(&result, "cut result").unwrap();
-    let decline = checked_boolean(
-        &target,
-        &target_snapshot,
-        &boolean,
-        Some(resolution),
-        &tools,
-        PrismBoolean::Cut,
-        "square prism",
-        None,
-        None,
-    )
+    let decline = checked_boolean(CheckedBooleanInput {
+        target: &target,
+        target_snapshot: &target_snapshot,
+        boolean: &boolean,
+        resolution: Some(resolution),
+        tools: &tools,
+        kind: PrismBoolean::Cut,
+        operation: "square prism",
+        cached_before: None,
+        remapped_face_volumes: None,
+    })
     .unwrap_err();
     assert!(
         decline
@@ -54,35 +54,35 @@ fn square_prism_cut_proves_geometry_and_reports_tolerance_growth() {
         "{decline}"
     );
     tools[0].resolution = Some(resolution);
-    let (_, tolerance, _, _) = checked_boolean(
-        &target,
-        &target_snapshot,
-        &boolean,
-        Some(resolution),
-        &tools,
-        PrismBoolean::Cut,
-        "square prism",
-        None,
-        None,
-    )
+    let checked = checked_boolean(CheckedBooleanInput {
+        target: &target,
+        target_snapshot: &target_snapshot,
+        boolean: &boolean,
+        resolution: Some(resolution),
+        tools: &tools,
+        kind: PrismBoolean::Cut,
+        operation: "square prism",
+        cached_before: None,
+        remapped_face_volumes: None,
+    })
     .unwrap();
-    assert!(tolerance.vertex <= resolution.maximum_tolerance);
+    assert!(checked.achieved_tolerance.vertex <= resolution.maximum_tolerance);
     tools[0].resolution = Some(PrismResolution {
         maximum_tolerance: 1e-7,
         ..resolution
     });
     assert!(
-        checked_boolean(
-            &target,
-            &target_snapshot,
-            &boolean,
-            Some(resolution),
-            &tools,
-            PrismBoolean::Cut,
-            "square prism",
-            None,
-            None,
-        )
+        checked_boolean(CheckedBooleanInput {
+            target: &target,
+            target_snapshot: &target_snapshot,
+            boolean: &boolean,
+            resolution: Some(resolution),
+            tools: &tools,
+            kind: PrismBoolean::Cut,
+            operation: "square prism",
+            cached_before: None,
+            remapped_face_volumes: None,
+        })
         .is_err()
     );
     let properties =
@@ -145,17 +145,22 @@ fn small_tool_tolerance_cap_does_not_reject_untouched_target_vertex() {
         incremental_check::TargetTopologySnapshot::capture(&target, "scoped tol cut").unwrap();
     let boolean = performed_boolean(&target, &tools, PrismBoolean::Cut).unwrap();
 
-    let (result, achieved, props, _) = checked_boolean(
-        &target,
-        &target_snapshot,
-        &boolean,
-        Some(target_res),
-        &tools,
-        PrismBoolean::Cut,
-        "scoped tol cut",
-        None,
-        None,
-    )
+    let CheckedBooleanOutput {
+        shape: result,
+        achieved_tolerance: achieved,
+        after: props,
+        ..
+    } = checked_boolean(CheckedBooleanInput {
+        target: &target,
+        target_snapshot: &target_snapshot,
+        boolean: &boolean,
+        resolution: Some(target_res),
+        tools: &tools,
+        kind: PrismBoolean::Cut,
+        operation: "scoped tol cut",
+        cached_before: None,
+        remapped_face_volumes: None,
+    })
     .expect("untouched 0.87 um target vertex must not be rejected by 0.5 um tool cap");
     assert!((props.volume - 960.).abs() < 1e-6);
     assert!(

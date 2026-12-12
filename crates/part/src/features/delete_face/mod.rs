@@ -33,23 +33,23 @@ const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     fields: FIELDS,
 }];
 
-pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(
-    "Modify.DeleteFace",
-    "Delete Face",
-    "DF",
-    "DELETEFACE",
-    &["DELFACE"],
-    "DELETEFACE (faces) [Heal]",
-    "Select faces to delete from body",
-    &["Heal", "Void"],
-    SMALL_ICON_BUTTON,
-    SECTIONS,
-    None,
-    false,
+pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(ModifySliceConfig {
+    command_id: "Modify.DeleteFace",
+    label: "Delete Face",
+    alias: "DF",
+    primary_word: "DELETEFACE",
+    aliases: &["DELFACE"],
+    syntax: "DELETEFACE (faces) [Heal]",
+    prompt: "Select faces to delete from body",
+    options: &["Heal", "Void"],
+    button_style: SMALL_ICON_BUTTON,
+    sections: SECTIONS,
+    primary_quantity_id: None,
+    require_positive_primary: false,
     hydrate_edit,
     scalars,
     apply_edit,
-);
+});
 
 pub(crate) fn wire_add(
     doc: &mut PartDocument,

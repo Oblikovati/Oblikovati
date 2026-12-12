@@ -131,14 +131,23 @@ fn parse_length_str_cm(
         .parameters()
         .evaluate_expression(trimmed)
         .map_err(|e| wire_err(key, e))?;
-    match qty.dimension {
-        Dimension::Length => Ok(Some(qty.value)),
-        Dimension::Unitless => Ok(Some(
-            doc.parameters()
-                .units()
-                .from_preferred(qty.value, Dimension::Length)
-                .value,
-        )),
+    length_cm_from_quantity(doc, key, trimmed, qty.dimension, qty.value).map(Some)
+}
+
+fn length_cm_from_quantity(
+    doc: &PartDocument,
+    key: &str,
+    trimmed: &str,
+    dimension: Dimension,
+    value: f64,
+) -> Result<f64, DomainError> {
+    match dimension {
+        Dimension::Length => Ok(value),
+        Dimension::Unitless => Ok(doc
+            .parameters()
+            .units()
+            .from_preferred(value, Dimension::Length)
+            .value),
         other => Err(wire_err(
             key,
             format!("length quantity, got {other:?} for {trimmed:?}"),
@@ -277,7 +286,15 @@ pub(crate) fn resolve_body_key(
         return STANDARD.decode(raw).map_err(|e| wire_err("bodyKey", e));
     }
     let evaluated = eval.evaluate(doc)?;
-    let fid = FeatureId(json_u64(v, "bodyFeature").unwrap_or_else(|| last_feature_id(doc)));
+    let fid = match json_u64(v, "bodyFeature") {
+        Some(id) => FeatureId(id),
+        None => evaluated
+            .evaluation()
+            .ordered_body_slots()
+            .last()
+            .map(|((id, _), _)| id)
+            .unwrap_or_else(|| FeatureId(last_feature_id(doc))),
+    };
     evaluated.body_reference_key(fid)
 }
 
@@ -441,18 +458,9 @@ pub(crate) fn vec3_from(raw: Option<&[f64]>, default: [f64; 3]) -> Result<[f64; 
     Ok(arr)
 }
 
-pub(crate) fn parse_hole_origin_plane(
-    raw: &str,
-    subject: &str,
-) -> Result<crate::feature::hole::HoleOriginPlane, DomainError> {
-    use crate::feature::hole::HoleOriginPlane;
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "xy" => Ok(HoleOriginPlane::Xy),
-        "xz" => Ok(HoleOriginPlane::Xz),
-        "yz" => Ok(HoleOriginPlane::Yz),
-        other => Err(wire_err(format!("{subject} {other:?}"), "XY, XZ, or YZ")),
-    }
-}
+pub(crate) use crate::features::wire_plane_ref::{
+    ResolvedPlaneRef, resolve_origin_or_work_plane, resolve_work_plane_id,
+};
 
 fn default_policy() -> PrismResolutionPolicy {
     crate::eval::default_part_policy()

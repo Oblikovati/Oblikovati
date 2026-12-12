@@ -2,9 +2,8 @@
 //! Vertical `FeatureSlice` for `Modify.Split` (alias `"SPL"`) (#3918).
 
 use crate::{
-    feature::{
-        FeatureId,
-        split::{SplitDefinition, SplitKeepSide, SplitMode, SplitRecipe, SplitTarget, SplitTool},
+    feature::split::{
+        SplitDefinition, SplitKeepSide, SplitMode, SplitRecipe, SplitTarget, SplitTool,
     },
     features::spec::prelude::*,
 };
@@ -41,23 +40,23 @@ const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     fields: FIELDS,
 }];
 
-pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(
-    "Modify.Split",
-    "Split",
-    "SPL",
-    "SPLITPART",
-    &["SP"],
-    "SPLITPART (body) [SplitFace|SplitSolid] [Both|SideA|SideB]",
-    "Select splitting tool and target solid or faces",
-    &["SplitFace", "SplitSolid", "Both", "SideA", "SideB"],
-    LARGE_ICON_BUTTON,
-    SECTIONS,
-    None,
-    false,
+pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(ModifySliceConfig {
+    command_id: "Modify.Split",
+    label: "Split",
+    alias: "SPL",
+    primary_word: "SPLITPART",
+    aliases: &["SP"],
+    syntax: "SPLITPART (body) [SplitFace|SplitSolid] [Both|SideA|SideB]",
+    prompt: "Select splitting tool and target solid or faces",
+    options: &["SplitFace", "SplitSolid", "Both", "SideA", "SideB"],
+    button_style: LARGE_ICON_BUTTON,
+    sections: SECTIONS,
+    primary_quantity_id: None,
+    require_positive_primary: false,
     hydrate_edit,
     scalars,
     apply_edit,
-);
+});
 
 pub(crate) fn wire_add(
     doc: &mut PartDocument,
@@ -71,18 +70,11 @@ pub(crate) fn wire_add(
     } else {
         parse_mode(v)?
     };
-    let tool = parse_tool(v)?;
-    let faces = decode_ref_keys(v, "faceKeys", "faceRefs")?;
-    let target = match mode {
-        SplitMode::Solid => SplitTarget::Solid { body },
-        SplitMode::Faces if faces.is_empty() => SplitTarget::AllFaces { body },
-        SplitMode::Faces => SplitTarget::Faces { body, faces },
-    };
     let recipe = SplitRecipe {
         version: 1,
         mode,
-        tool,
-        target,
+        tool: parse_tool(doc, v)?,
+        target: build_split_target(mode, body, decode_ref_keys(v, "faceKeys", "faceRefs")?),
         keep_side: parse_keep_side(v.get("keepSide").and_then(Value::as_str))?,
     };
     let def = SplitDefinition::from_recipe(recipe).map_err(|e| wire_err("split", e))?;
@@ -90,6 +82,14 @@ pub(crate) fn wire_add(
         json_name(v, "Split"),
         PartFeatureDefinition::Split(Box::new(def)),
     ))
+}
+
+fn build_split_target(mode: SplitMode, body: Vec<u8>, faces: Vec<Vec<u8>>) -> SplitTarget {
+    match mode {
+        SplitMode::Solid => SplitTarget::Solid { body },
+        SplitMode::Faces if faces.is_empty() => SplitTarget::AllFaces { body },
+        SplitMode::Faces => SplitTarget::Faces { body, faces },
+    }
 }
 
 fn parse_mode(v: &Value) -> Result<SplitMode, DomainError> {
@@ -107,9 +107,10 @@ fn parse_mode(v: &Value) -> Result<SplitMode, DomainError> {
     }
 }
 
-fn parse_tool(v: &Value) -> Result<SplitTool, DomainError> {
-    if let Some(wp) = json_u64(v, "workPlane") {
-        return Ok(SplitTool::WorkPlane(FeatureId(wp)));
+fn parse_tool(doc: &PartDocument, v: &Value) -> Result<SplitTool, DomainError> {
+    if let Some(wp) = json_u64(v, "workPlane").or_else(|| json_u64(v, "plane")) {
+        let id = resolve_work_plane_id(doc, wp, "split workPlane")?;
+        return Ok(SplitTool::WorkPlane(id));
     }
     if let (Some(sk), Some(ent)) = (json_u64(v, "sketch"), json_u64(v, "entity")) {
         return Ok(SplitTool::SketchCurve {
@@ -117,11 +118,12 @@ fn parse_tool(v: &Value) -> Result<SplitTool, DomainError> {
             entity: SketchEntityId(ent),
         });
     }
-    let raw = v.get("plane").and_then(Value::as_str).unwrap_or("xy");
-    Ok(SplitTool::OriginPlane(parse_hole_origin_plane(
-        raw,
-        "split plane",
-    )?))
+    let raw = v.get("workPlaneRef").or_else(|| v.get("plane"));
+    let name = raw.and_then(Value::as_str).unwrap_or("xy");
+    match resolve_origin_or_work_plane(doc, name, "split plane")? {
+        ResolvedPlaneRef::Origin(origin) => Ok(SplitTool::OriginPlane(origin)),
+        ResolvedPlaneRef::WorkPlane(id) => Ok(SplitTool::WorkPlane(id)),
+    }
 }
 
 fn parse_keep_side(raw: Option<&str>) -> Result<SplitKeepSide, DomainError> {
@@ -179,6 +181,14 @@ fn apply_edit(
         return Err(wire_err("edit split", "Split definition"));
     };
     let mut recipe = d.recipe().clone();
+    if let Some(keep_side) = parse_edit_keep_side(req)? {
+        recipe.keep_side = keep_side;
+    }
+    let updated = SplitDefinition::from_recipe(recipe).map_err(|e| wire_err("edit split", e))?;
+    Ok(PartFeatureDefinition::Split(Box::new(updated)))
+}
+
+fn parse_edit_keep_side(req: &EditFeatureArgs) -> Result<Option<SplitKeepSide>, DomainError> {
     if let Some(side) = req
         .args
         .0
@@ -186,14 +196,11 @@ fn apply_edit(
         .and_then(|v| v.get("keepSide"))
         .and_then(Value::as_str)
     {
-        recipe.keep_side = parse_keep_side(Some(side))?;
-    } else if let Some(code) = scalar_f64_at(req, 0) {
-        recipe.keep_side = match code.round() as i64 {
-            1 => SplitKeepSide::SideA,
-            2 => SplitKeepSide::SideB,
-            _ => SplitKeepSide::Both,
-        };
+        return parse_keep_side(Some(side)).map(Some);
     }
-    let updated = SplitDefinition::from_recipe(recipe).map_err(|e| wire_err("edit split", e))?;
-    Ok(PartFeatureDefinition::Split(Box::new(updated)))
+    Ok(scalar_f64_at(req, 0).map(|code| match code.round() as i64 {
+        1 => SplitKeepSide::SideA,
+        2 => SplitKeepSide::SideB,
+        _ => SplitKeepSide::Both,
+    }))
 }

@@ -134,28 +134,57 @@ pub(super) fn add_constraint(
     if !value.is_finite() {
         return Err(wire_err(kind, "finite numeric offset/angle"));
     }
-    let created = doc.mutate_wire_state(|st| {
-        let id = st.next_constraint_id;
-        st.next_constraint_id = id.saturating_add(1);
-        let ordinal = st.constraints.iter().filter(|c| c.type_ == kind).count() + 1;
-        let info = AssemblyConstraintInfo {
-            id,
-            type_: kind.into(),
-            name: format!("{prefix}:{ordinal}"),
-            a,
-            b,
-            value,
-            solution: solution.into(),
-            limits: None,
-            health: "healthy".into(),
-            suppressed: false,
-        };
-        st.constraints.push(info.clone());
-        info
-    });
-    encode_json(&ConstraintResult {
-        constraint: created,
-    })
+    let constraint =
+        doc.mutate_wire_state(|st| push_constraint_record(st, kind, prefix, a, b, value, solution));
+    encode_json(&ConstraintResult { constraint })
+}
+
+fn push_constraint_record(
+    st: &mut crate::document_ops::AssemblyWireState,
+    kind: &str,
+    prefix: &str,
+    a: ConstraintGeomRef,
+    b: ConstraintGeomRef,
+    value: f64,
+    solution: &str,
+) -> AssemblyConstraintInfo {
+    let id = st.next_constraint_id;
+    st.next_constraint_id = id.saturating_add(1);
+    let ordinal = st.constraints.iter().filter(|c| c.type_ == kind).count() + 1;
+    let info = make_constraint_info(
+        id,
+        kind,
+        format!("{prefix}:{ordinal}"),
+        a,
+        b,
+        value,
+        solution,
+    );
+    st.constraints.push(info.clone());
+    info
+}
+
+fn make_constraint_info(
+    id: u64,
+    kind: &str,
+    name: String,
+    a: ConstraintGeomRef,
+    b: ConstraintGeomRef,
+    value: f64,
+    solution: &str,
+) -> AssemblyConstraintInfo {
+    AssemblyConstraintInfo {
+        id,
+        type_: kind.into(),
+        name,
+        a,
+        b,
+        value,
+        solution: solution.into(),
+        limits: None,
+        health: "healthy".into(),
+        suppressed: false,
+    }
 }
 
 fn handle_constraint_delete(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
@@ -185,18 +214,14 @@ fn handle_constraint_limits(doc: &mut AssemblyDocument, json: &str) -> Result<St
         ));
     }
     let updated = doc.mutate_wire_state(|st| {
-        st.constraints
-            .iter_mut()
-            .find(|c| c.id == args.id)
-            .map(|c| {
-                c.limits = Some(Box::new(args.limits.clone()));
-                c.clone()
-            })
+        let c = st.constraints.iter_mut().find(|c| c.id == args.id)?;
+        c.limits = Some(Box::new(args.limits.clone()));
+        Some(c.clone())
     });
     let constraint = updated.ok_or_else(|| {
         wire_err(
             METHOD_ASSEMBLY_CONSTRAINTS_SET_LIMITS,
-            format!("existing constraint id, got {}", args.id),
+            format!("constraint {}", args.id),
         )
     })?;
     encode_json(&ConstraintResult { constraint })
@@ -233,28 +258,32 @@ fn handle_joint_add(
     let args: AddJointArgs = decode_json(method, json)?;
     validate_geom_ref(doc, &args.a)?;
     validate_geom_ref(doc, &args.b)?;
-    let created = doc.mutate_wire_state(|st| {
+    let joint = doc.mutate_wire_state(|st| {
         let id = st.next_joint_id;
         st.next_joint_id = id.saturating_add(1);
         let ordinal = st.joints.iter().filter(|j| j.type_ == kind).count() + 1;
-        let info = JointInfo {
-            id,
-            type_: kind.into(),
-            name: format!("{prefix}:{ordinal}"),
-            a: args.a,
-            b: args.b,
-            flip: args.flip,
-            degrees_of_freedom: joint_dof(kind, false),
-            limits: None,
-            health: "healthy".into(),
-            suppressed: false,
-            gap: args.gap,
-            ..JointInfo::default()
-        };
+        let info = make_joint_info(id, kind, format!("{prefix}:{ordinal}"), args);
         st.joints.push(info.clone());
         info
     });
-    encode_json(&AssemblyJointResult { joint: created })
+    encode_json(&AssemblyJointResult { joint })
+}
+
+fn make_joint_info(id: u64, kind: &str, name: String, args: AddJointArgs) -> JointInfo {
+    JointInfo {
+        id,
+        type_: kind.into(),
+        name,
+        a: args.a,
+        b: args.b,
+        flip: args.flip,
+        degrees_of_freedom: joint_dof(kind, false),
+        limits: None,
+        health: "healthy".into(),
+        suppressed: false,
+        gap: args.gap,
+        ..JointInfo::default()
+    }
 }
 
 fn handle_joint_delete(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
