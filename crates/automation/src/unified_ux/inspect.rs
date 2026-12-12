@@ -2,6 +2,7 @@
 //! Non-modal viewport diagnostic shading and surface-to-surface deviation map handlers
 //! (`inspect.setDiagnosticShading`, `inspect.deviationMap`) (`Oblikovati.API v0.169.0`, #4254, #4261).
 
+use crate::reference_bytes::hex_encode;
 use crate::{PartTopologyAccess, PartUpdateAccess, decode, encode};
 use oblikovati_api::{
     Error,
@@ -408,13 +409,4 @@ fn compute_deviation_samples(
         });
     }
     Ok(samples)
-}
-
-fn hex_encode(bytes: &[u8]) -> String {
-    use std::fmt::Write;
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        let _ = write!(&mut out, "{byte:02x}");
-    }
-    out
 }

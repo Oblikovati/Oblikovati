@@ -70,45 +70,65 @@ fn add_on_face<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
         .iter()
         .map(|&[u, v]| surface.eval_uv(u, v).0)
         .collect();
+    commit_surface_curve(
+        files,
+        document,
+        "Add 3D Curve On Face",
+        &request.kind,
+        |snapshot, ids| {
+            let sketch = spatial_at(snapshot, request.sketch_index)?;
+            let mut recipe = sketch.recipe();
+            let mut fit_points = Vec::with_capacity(pts.len());
+            for &position in &pts {
+                let pid = ids.allocate_sketch_entity().map_err(api_error)?;
+                recipe.points.push(SpatialSketchPoint { id: pid, position });
+                fit_points.push(pid);
+            }
+            let cid = ids.allocate_sketch_entity().map_err(api_error)?;
+            let ordinal = next_ordinal(recipe.curves_on_face.iter().map(|c| c.ordinal));
+            recipe.curves_on_face.push(SpatialSketchCurveOnFace {
+                id: cid,
+                ordinal,
+                face_index,
+                fit_points,
+                closed: false,
+                link_broken: false,
+                construction: false,
+            });
+            replace_spatial_recipe(snapshot, &recipe, cid)
+        },
+    )
+}
+
+fn replace_spatial_recipe(
+    snapshot: &mut oblikovati_model::history::DocumentSnapshot,
+    recipe: &oblikovati_model::spatial_sketch::SpatialSketchRecipe,
+    cid: oblikovati_model::sketch::SketchEntityId,
+) -> Result<u64, Error> {
+    super::replace_spatial_recipe(snapshot, recipe)?;
+    Ok(cid.0)
+}
+
+fn commit_surface_curve<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &mut FileWorkspace<O, W, F>,
+    document: u64,
+    label: &str,
+    kind: &str,
+    mutate: impl FnOnce(
+        &mut oblikovati_model::history::DocumentSnapshot,
+        &mut oblikovati_model::history::RecipeReservations<'_>,
+    ) -> Result<u64, Error>,
+) -> Result<Vec<u8>, Error> {
+    let kind_owned = kind.to_owned();
     let mut commands = files.commands(document).map_err(api_error)?;
     commands
-        .run_projected(
-            "Add 3D Curve On Face",
-            |snapshot, ids| {
-                let sketch = spatial_at(snapshot, request.sketch_index)?;
-                let mut recipe = sketch.recipe();
-                let mut fit_points = Vec::with_capacity(pts.len());
-                for &position in &pts {
-                    let pid = ids.allocate_sketch_entity().map_err(api_error)?;
-                    recipe.points.push(SpatialSketchPoint { id: pid, position });
-                    fit_points.push(pid);
-                }
-                let cid = ids.allocate_sketch_entity().map_err(api_error)?;
-                let ordinal = next_ordinal(recipe.curves_on_face.iter().map(|c| c.ordinal));
-                recipe.curves_on_face.push(SpatialSketchCurveOnFace {
-                    id: cid,
-                    ordinal,
-                    face_index,
-                    fit_points,
-                    closed: false,
-                    link_broken: false,
-                    construction: false,
-                });
-                let updated = SpatialSketch::from_recipe(&recipe).map_err(Error)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(api_error)?;
-                Ok(cid.0)
-            },
-            |_, entity_id| {
-                encode(&AddSketch3DSurfaceCurveResult {
-                    entity_id,
-                    kind: request.kind.clone(),
-                    healthy: true,
-                })
-            },
-        )
+        .run_projected(label, mutate, move |_, entity_id| {
+            encode(&AddSketch3DSurfaceCurveResult {
+                entity_id,
+                kind: kind_owned.clone(),
+                healthy: true,
+            })
+        })
         .map_err(api_error)
 }
 
@@ -349,43 +369,31 @@ fn add_silhouette<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles
         "[{:.3}, {:.3}, {:.3}]",
         view_dir[0], view_dir[1], view_dir[2]
     );
-    let mut commands = files.commands(document).map_err(api_error)?;
-    commands
-        .run_projected(
-            "Add 3D Silhouette Curve",
-            |snapshot, ids| {
-                let sketch = spatial_at(snapshot, request.sketch_index)?;
-                let mut recipe = sketch.recipe();
-                let cid = ids.allocate_sketch_entity().map_err(api_error)?;
-                let ordinal = next_ordinal(recipe.silhouette_curves.iter().map(|c| c.ordinal));
-                recipe.silhouette_curves.push(SpatialSketchSilhouetteCurve {
-                    id: cid,
-                    ordinal,
-                    body_name: body_name.clone(),
-                    direction_label: dir_label.clone(),
-                    direction: view_dir,
-                    exclude_straight_faces: false,
-                    exclude_internal_faces: false,
-                    excluded_faces: Vec::new(),
-                    segments: segments.clone(),
-                    construction: false,
-                });
-                let updated = SpatialSketch::from_recipe(&recipe).map_err(Error)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(api_error)?;
-                Ok(cid.0)
-            },
-            |_, entity_id| {
-                encode(&AddSketch3DSurfaceCurveResult {
-                    entity_id,
-                    kind: request.kind.clone(),
-                    healthy: true,
-                })
-            },
-        )
-        .map_err(api_error)
+    commit_surface_curve(
+        files,
+        document,
+        "Add 3D Silhouette Curve",
+        &request.kind,
+        |snapshot, ids| {
+            let sketch = spatial_at(snapshot, request.sketch_index)?;
+            let mut recipe = sketch.recipe();
+            let cid = ids.allocate_sketch_entity().map_err(api_error)?;
+            let ordinal = next_ordinal(recipe.silhouette_curves.iter().map(|c| c.ordinal));
+            recipe.silhouette_curves.push(SpatialSketchSilhouetteCurve {
+                id: cid,
+                ordinal,
+                body_name: body_name.clone(),
+                direction_label: dir_label.clone(),
+                direction: view_dir,
+                exclude_straight_faces: false,
+                exclude_internal_faces: false,
+                excluded_faces: Vec::new(),
+                segments: segments.clone(),
+                construction: false,
+            });
+            replace_spatial_recipe(snapshot, &recipe, cid)
+        },
+    )
 }
 
 fn add_offset<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
@@ -427,7 +435,8 @@ fn add_offset<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
                     normal[0] * dir[1] - normal[1] * dir[0],
                 ];
                 let side_len = dot3(side, side).sqrt();
-                if side_len <= 1e-12 {
+                const PARALLEL_CROSS_EPS: f64 = 1e-12; // tol:numeric cross-product norm threshold for parallel normal
+                if side_len <= PARALLEL_CROSS_EPS {
                     return Err(Error(
                         "sketch3d.addSurfaceCurve: offset normal is parallel to source line".into(),
                     ));

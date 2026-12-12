@@ -7,8 +7,9 @@ use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::W
 use std::collections::BTreeSet;
 
 const RAY_OFFSET_CM: f64 = 0.005;
-const HIT_TOL_CM: f64 = 1e-3;
-const CENTER_TOL_CM: f64 = 1e-2;
+const HIT_TOL_CM: f64 = 1e-3; // tol:geom ray-hit proximity threshold in cm
+const CENTER_TOL_CM: f64 = 1e-2; // tol:geom face-center proximity threshold in cm
+const VECTOR_NORM_EPS: f64 = 1e-9; // tol:numeric minimum non-zero vector norm
 const NORMAL_DOT_MIN: f64 = 0.99;
 
 /// Geometric face selector accepting `point` (or `centroid`) in document preferred length units
@@ -206,7 +207,7 @@ pub(super) fn normalize_vector(raw: &[f64], label: &str) -> Result<[f64; 3], Err
         )));
     }
     let norm = (vec[0] * vec[0] + vec[1] * vec[1] + vec[2] * vec[2]).sqrt();
-    if !norm.is_finite() || norm <= 1e-9 {
+    if !norm.is_finite() || norm <= VECTOR_NORM_EPS {
         return Err(Error(format!(
             "{label} {raw:?}: expected a non-zero vector"
         )));
@@ -273,18 +274,29 @@ fn match_point_and_normal(
     for face_key in body.face_reference_keys(history, guid).map_err(Error)? {
         if let Ok(plane) = body.face_plane(history, guid, &face_key)
             && dot(plane.normal(), normal) >= NORMAL_DOT_MIN
-            && let Ok(center) = body.face_bounds_center(history, guid, &face_key)
+            && face_center_within_tol(body, history, guid, &face_key, point)
         {
-            let dist = ((center[0] - point[0]).powi(2)
-                + (center[1] - point[1]).powi(2)
-                + (center[2] - point[2]).powi(2))
-            .sqrt();
-            if dist <= CENTER_TOL_CM {
-                matched.push(face_key);
-            }
+            matched.push(face_key);
         }
     }
     Ok(matched)
+}
+
+fn face_center_within_tol(
+    body: &oblikovati_martensite::NamedSolid,
+    history: &oblikovati_model::history::DocumentEditHistory,
+    guid: DocumentGuid,
+    face_key: &[u8],
+    point: [f64; 3],
+) -> bool {
+    let Ok(center) = body.face_bounds_center(history, guid, face_key) else {
+        return false;
+    };
+    let dist = ((center[0] - point[0]).powi(2)
+        + (center[1] - point[1]).powi(2)
+        + (center[2] - point[2]).powi(2))
+    .sqrt();
+    dist <= CENTER_TOL_CM
 }
 
 fn match_point_only(
@@ -314,14 +326,8 @@ fn match_point_only(
         return Ok(matched);
     }
     for face_key in body.face_reference_keys(history, guid).map_err(Error)? {
-        if let Ok(center) = body.face_bounds_center(history, guid, &face_key) {
-            let dist = ((center[0] - point[0]).powi(2)
-                + (center[1] - point[1]).powi(2)
-                + (center[2] - point[2]).powi(2))
-            .sqrt();
-            if dist <= CENTER_TOL_CM {
-                matched.push(face_key);
-            }
+        if face_center_within_tol(body, history, guid, &face_key, point) {
+            matched.push(face_key);
         }
     }
     Ok(matched)

@@ -275,34 +275,29 @@ fn set_end_of_features<O: TransactionObserver, W: WorkspaceObserver, F: Document
     })
 }
 
+macro_rules! convert_assembly_options {
+    ($target:ident, $src:expr) => {
+        $target {
+            part_features_initially_adaptive: $src.part_features_initially_adaptive,
+            defer_update: $src.defer_update,
+            only_active_component_is_opaque: $src.only_active_component_is_opaque,
+            place_and_ground_first_component_at_origin: $src
+                .place_and_ground_first_component_at_origin,
+            enable_constraint_redundancy_analysis: $src.enable_constraint_redundancy_analysis,
+            delete_component_pattern_sources: $src.delete_component_pattern_sources,
+            section_all_parts: $src.section_all_parts,
+            use_last_occurrence_orientation_for_placement: $src
+                .use_last_occurrence_orientation_for_placement,
+            default_level_of_detail: $src.default_level_of_detail.clone(),
+            default_design_view: $src.default_design_view.clone(),
+        }
+    };
+}
+
 fn options_to_wire(o: &StoredAssemblyOptions) -> AssemblyOptions {
-    AssemblyOptions {
-        part_features_initially_adaptive: o.part_features_initially_adaptive,
-        defer_update: o.defer_update,
-        only_active_component_is_opaque: o.only_active_component_is_opaque,
-        place_and_ground_first_component_at_origin: o.place_and_ground_first_component_at_origin,
-        enable_constraint_redundancy_analysis: o.enable_constraint_redundancy_analysis,
-        delete_component_pattern_sources: o.delete_component_pattern_sources,
-        section_all_parts: o.section_all_parts,
-        use_last_occurrence_orientation_for_placement: o
-            .use_last_occurrence_orientation_for_placement,
-        default_level_of_detail: o.default_level_of_detail.clone(),
-        default_design_view: o.default_design_view.clone(),
-    }
+    convert_assembly_options!(AssemblyOptions, o)
 }
 
 fn options_from_wire(o: &AssemblyOptions) -> StoredAssemblyOptions {
-    StoredAssemblyOptions {
-        part_features_initially_adaptive: o.part_features_initially_adaptive,
-        defer_update: o.defer_update,
-        only_active_component_is_opaque: o.only_active_component_is_opaque,
-        place_and_ground_first_component_at_origin: o.place_and_ground_first_component_at_origin,
-        enable_constraint_redundancy_analysis: o.enable_constraint_redundancy_analysis,
-        delete_component_pattern_sources: o.delete_component_pattern_sources,
-        section_all_parts: o.section_all_parts,
-        use_last_occurrence_orientation_for_placement: o
-            .use_last_occurrence_orientation_for_placement,
-        default_level_of_detail: o.default_level_of_detail.clone(),
-        default_design_view: o.default_design_view.clone(),
-    }
+    convert_assembly_options!(StoredAssemblyOptions, o)
 }

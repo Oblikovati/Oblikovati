@@ -19,7 +19,7 @@ use serde::Deserialize;
 use std::collections::BTreeMap;
 
 fn default_planarity_tol() -> f64 {
-    1e-4
+    1e-4 // tol:geom default wire planarity tolerance in cm
 }
 
 fn default_fair_iterations() -> usize {
@@ -109,39 +109,26 @@ pub(super) struct WireSkinArgs {
     pub name: Option<String>,
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct WireRailArgs {
-    #[serde(default)]
     pub profile: Option<NurbsCurve3D>,
-    #[serde(default)]
     pub rail_1: Option<NurbsCurve3D>,
-    #[serde(default)]
     pub rail_2: Option<NurbsCurve3D>,
-    #[serde(default)]
     pub sketch_curve_refs: Vec<WireCurveRef>,
-    #[serde(default)]
     pub curve_refs: Vec<WireCurveRef>,
-    #[serde(default)]
     pub name: Option<String>,
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub(super) struct WireSquareArgs {
-    #[serde(default)]
     pub c0: Option<NurbsCurve3D>,
-    #[serde(default)]
     pub c1: Option<NurbsCurve3D>,
-    #[serde(default)]
     pub d0: Option<NurbsCurve3D>,
-    #[serde(default)]
     pub d1: Option<NurbsCurve3D>,
-    #[serde(default)]
     pub sketch_curve_refs: Vec<WireCurveRef>,
-    #[serde(default)]
     pub curve_refs: Vec<WireCurveRef>,
-    #[serde(default)]
     pub name: Option<String>,
 }
 

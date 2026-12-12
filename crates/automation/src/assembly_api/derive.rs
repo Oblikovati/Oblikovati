@@ -157,21 +157,24 @@ fn create_derive_feature<O: TransactionObserver, W: WorkspaceObserver, F: Docume
     encode_feature_detail(session.snapshot(), feature_id)
 }
 
+fn snapshot_of<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &FileWorkspace<O, W, F>,
+    part_id: u64,
+) -> Result<&DocumentSnapshot, Error> {
+    Ok(files
+        .workspace()
+        .session(part_id)
+        .map_err(|cause| Error(cause.to_string()))?
+        .snapshot())
+}
+
 fn derive_status<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &FileWorkspace<O, W, F>,
     args: DeriveStatusArgs,
 ) -> Result<Vec<u8>, Error> {
     let part_id = active_part(files, METHOD_ASSEMBLY_DERIVE_STATUS)?;
-    let session = files
-        .workspace()
-        .session(part_id)
-        .map_err(|cause| Error(cause.to_string()))?;
-    let result = build_derive_status(
-        files,
-        session.snapshot(),
-        args.id,
-        METHOD_ASSEMBLY_DERIVE_STATUS,
-    )?;
+    let snapshot = snapshot_of(files, part_id)?;
+    let result = build_derive_status(files, snapshot, args.id, METHOD_ASSEMBLY_DERIVE_STATUS)?;
     encode(&result)
 }
 
@@ -181,12 +184,9 @@ fn derive_update<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>
 ) -> Result<Vec<u8>, Error> {
     let part_id = active_part(files, METHOD_ASSEMBLY_DERIVE_UPDATE)?;
     let source_doc = {
-        let session = files
-            .workspace()
-            .session(part_id)
-            .map_err(|cause| Error(cause.to_string()))?;
-        let def = derived_definition(session.snapshot(), args.id, METHOD_ASSEMBLY_DERIVE_UPDATE)?;
-        let meta = read_derive_meta(session.snapshot())?;
+        let snapshot = snapshot_of(files, part_id)?;
+        let def = derived_definition(snapshot, args.id, METHOD_ASSEMBLY_DERIVE_UPDATE)?;
+        let meta = read_derive_meta(snapshot)?;
         meta.entries
             .get(&args.id)
             .map(|e| e.source_document.clone())
@@ -209,16 +209,8 @@ fn derive_update<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>
             write_derive_meta(snapshot, &meta)
         })
         .map_err(|cause| Error(cause.to_string()))?;
-    let session = files
-        .workspace()
-        .session(part_id)
-        .map_err(|cause| Error(cause.to_string()))?;
-    let result = build_derive_status(
-        files,
-        session.snapshot(),
-        args.id,
-        METHOD_ASSEMBLY_DERIVE_UPDATE,
-    )?;
+    let snapshot = snapshot_of(files, part_id)?;
+    let result = build_derive_status(files, snapshot, args.id, METHOD_ASSEMBLY_DERIVE_UPDATE)?;
     encode(&result)
 }
 
@@ -228,15 +220,8 @@ fn derive_break_link<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFi
 ) -> Result<Vec<u8>, Error> {
     let part_id = active_part(files, METHOD_ASSEMBLY_DERIVE_BREAK_LINK)?;
     let updated_def = {
-        let session = files
-            .workspace()
-            .session(part_id)
-            .map_err(|cause| Error(cause.to_string()))?;
-        let def = derived_definition(
-            session.snapshot(),
-            args.id,
-            METHOD_ASSEMBLY_DERIVE_BREAK_LINK,
-        )?;
+        let snapshot = snapshot_of(files, part_id)?;
+        let def = derived_definition(snapshot, args.id, METHOD_ASSEMBLY_DERIVE_BREAK_LINK)?;
         let mut recipe = def.recipe();
         recipe.linked = false;
         DerivedPartDefinition::from_recipe(&recipe).map_err(Error)?
@@ -248,11 +233,7 @@ fn derive_break_link<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFi
             crate::derive::replace_derived_part(snapshot, FeatureId(args.id), updated_def.clone())
         })
         .map_err(|cause| Error(cause.to_string()))?;
-    let session = files
-        .workspace()
-        .session(part_id)
-        .map_err(|cause| Error(cause.to_string()))?;
-    encode_feature_detail(session.snapshot(), FeatureId(args.id))
+    encode_feature_detail(snapshot_of(files, part_id)?, FeatureId(args.id))
 }
 
 fn build_derive_status<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
