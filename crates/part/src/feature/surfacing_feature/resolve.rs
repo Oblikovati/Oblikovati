@@ -3,22 +3,33 @@
 //! (including parametric expression evaluation) for `SurfacingFeatureDefinition`
 //! (#4248, #4249, #4251, #4252, #4253, #4261).
 
+pub use super::resolve_params::apply_parameter_expressions;
+
 use super::inputs::{
     SurfacingGeometryRef, resolve_curve_ref_before, resolve_surface_body_ref_before,
     resolve_work_plane_ref,
 };
-use super::{SurfaceTrimTool, SurfacingCurveKind, SurfacingFeatureDefinition, SurfacingOperation};
+use super::{
+    SurfaceTrimTool, SurfacingCurveKind, SurfacingFeatureDefinition, SurfacingInputRefs,
+    SurfacingOperation,
+};
 use crate::feature::{FeatureId, FeatureReadFootprint, FeatureReadKey};
 use crate::history::DocumentSnapshot;
-use crate::parameter::ParameterCollection;
-use crate::quantity::{Dimension, Quantity};
 use crate::surfacing::curves::NurbsCurve3D;
-use crate::surfacing::primary_surfaces::{SkinCrownMode, SkinOptions};
+use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
 use crate::surfacing::trim_extend::surface_plane_section_curve;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 impl SurfacingFeatureDefinition {
     /// Upstream dependency footprint read by this surfacing feature (features, sketches, parameters).
+    ///
+    /// # Example
+    /// ```ignore
+    /// use oblikovati_part::feature::surfacing_feature::SurfacingFeatureDefinition;
+    /// fn check_reads(def: &SurfacingFeatureDefinition) {
+    ///     let _footprint = def.reads();
+    /// }
+    /// ```
     pub fn reads(&self) -> FeatureReadFootprint {
         let refs = &self.recipe.input_refs;
         let mut keys = BTreeSet::new();
@@ -43,6 +54,14 @@ impl SurfacingFeatureDefinition {
 
     /// Return a copy of this definition with all `input_refs` bound to stable document IDs
     /// (`FeatureId`, `DocumentSketchId`, `ParameterId`) resolved from `snapshot`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// use oblikovati_part::{feature::surfacing_feature::SurfacingFeatureDefinition, history::DocumentSnapshot};
+    /// fn bind(def: SurfacingFeatureDefinition, snap: &DocumentSnapshot) -> SurfacingFeatureDefinition {
+    ///     def.with_bound_ids(snap)
+    /// }
+    /// ```
     pub fn with_bound_ids(self, snapshot: &DocumentSnapshot) -> Self {
         let mut recipe = (*self.recipe).clone();
         recipe.input_refs.bind_ids(snapshot);
@@ -53,6 +72,14 @@ impl SurfacingFeatureDefinition {
 
     /// Return the referenced upstream feature `FeatureId` whose body this feature supersedes
     /// in place, or `None` when not an in-place edit or when no ID is bound yet.
+    ///
+    /// # Example
+    /// ```ignore
+    /// use oblikovati_part::feature::surfacing_feature::SurfacingFeatureDefinition;
+    /// fn target_id(def: &SurfacingFeatureDefinition) {
+    ///     let _ = def.in_place_target_feature_id();
+    /// }
+    /// ```
     pub fn in_place_target_feature_id(&self) -> Option<FeatureId> {
         if !self.operation().is_in_place_edit() {
             return None;
@@ -63,6 +90,14 @@ impl SurfacingFeatureDefinition {
 
     /// Return the referenced upstream feature name whose body this feature replaces in place,
     /// or `None` for creation operations and unreferenced standalone operations.
+    ///
+    /// # Example
+    /// ```ignore
+    /// use oblikovati_part::feature::surfacing_feature::SurfacingFeatureDefinition;
+    /// fn target_name(def: &SurfacingFeatureDefinition) -> Option<&str> {
+    ///     def.in_place_target_feature_name()
+    /// }
+    /// ```
     pub fn in_place_target_feature_name(&self) -> Option<&str> {
         if !self.operation().is_in_place_edit() {
             return None;
@@ -101,49 +136,83 @@ impl SurfacingFeatureDefinition {
 
     /// Re-resolve referenced upstream curves, surfaces, work planes, and parameter expressions
     /// against `snapshot` (strictly before `self_id`) to produce an up-to-date `SurfacingOperation`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// use oblikovati_part::{feature::surfacing_feature::SurfacingFeatureDefinition, history::DocumentSnapshot};
+    /// fn replay(def: &SurfacingFeatureDefinition, snap: &DocumentSnapshot) {
+    ///     let _ = def.resolve_with_snapshot(snap, None);
+    /// }
+    /// ```
     pub fn resolve_with_snapshot<S: crate::eval_source::PartEvalSource + ?Sized>(
         &self,
         snapshot: &S,
         self_id: Option<FeatureId>,
     ) -> Result<SurfacingOperation, String> {
         let part = snapshot.to_part_eval_snapshot();
-        let snapshot = &part;
         let mut op = self.recipe.operation.clone();
         let refs = &self.recipe.input_refs;
-        if !refs.sketch_curve_refs.is_empty()
-            || !refs.body_refs.is_empty()
-            || !refs.face_refs.is_empty()
-        {
-            refresh_geometry_inputs(&mut op, refs, snapshot, self_id)?;
+        if has_geometry_refs(refs) {
+            let ctx = ResolveCtx {
+                refs,
+                snapshot: &part,
+                self_id,
+            };
+            refresh_geometry_inputs(&mut op, &ctx)?;
         }
         if !refs.parameter_expressions.is_empty() {
-            apply_parameter_expressions(
-                &mut op,
-                &refs.parameter_expressions,
-                &snapshot.parameters,
-            )?;
+            apply_parameter_expressions(&mut op, &refs.parameter_expressions, &part.parameters)?;
         }
         Ok(op)
     }
 }
 
-fn refresh_geometry_inputs(
-    op: &mut SurfacingOperation,
-    refs: &super::SurfacingInputRefs,
-    snapshot: &DocumentSnapshot,
+fn has_geometry_refs(refs: &SurfacingInputRefs) -> bool {
+    !refs.sketch_curve_refs.is_empty() || !refs.body_refs.is_empty() || !refs.face_refs.is_empty()
+}
+
+struct ResolveCtx<'a> {
+    refs: &'a SurfacingInputRefs,
+    snapshot: &'a DocumentSnapshot,
     self_id: Option<FeatureId>,
-) -> Result<(), String> {
-    let first_surf_ref = || refs.body_refs.first().or_else(|| refs.face_refs.first());
-    let two_surf_refs = || {
-        let mut iter = refs
+}
+
+impl<'a> ResolveCtx<'a> {
+    fn first_surf_ref(&self) -> Option<&'a SurfacingGeometryRef> {
+        self.refs
+            .body_refs
+            .first()
+            .or_else(|| self.refs.face_refs.first())
+    }
+
+    fn two_surf_refs(
+        &self,
+    ) -> (
+        Option<&'a SurfacingGeometryRef>,
+        Option<&'a SurfacingGeometryRef>,
+    ) {
+        let mut iter = self
+            .refs
             .body_refs
             .iter()
-            .chain(&refs.face_refs)
+            .chain(&self.refs.face_refs)
             .filter(|r| matches!(r, SurfacingGeometryRef::SurfaceBody { .. }));
         (iter.next(), iter.next())
-    };
-    let resolve_curves = |list: &[SurfacingGeometryRef]| -> Result<Vec<NurbsCurve3D>, String> {
-        list.iter()
+    }
+
+    fn work_plane_ref(&self) -> Option<&'a SurfacingGeometryRef> {
+        self.refs
+            .face_refs
+            .iter()
+            .chain(&self.refs.body_refs)
+            .chain(&self.refs.sketch_curve_refs)
+            .find(|r| matches!(r, SurfacingGeometryRef::WorkPlane { .. }))
+    }
+
+    fn resolve_curves(&self) -> Result<Vec<NurbsCurve3D>, String> {
+        self.refs
+            .sketch_curve_refs
+            .iter()
             .filter(|r| {
                 matches!(
                     r,
@@ -151,284 +220,240 @@ fn refresh_geometry_inputs(
                         | SurfacingGeometryRef::ModelEdge { .. }
                 )
             })
-            .map(|r| resolve_curve_ref_before(snapshot, r, self_id))
+            .map(|r| resolve_curve_ref_before(self.snapshot, r, self.self_id))
             .collect()
-    };
+    }
 
-    match op {
-        SurfacingOperation::Skin { sections, .. } => {
-            let resolved = resolve_curves(&refs.sketch_curve_refs)?;
-            if !resolved.is_empty() {
-                *sections = resolved;
-            }
+    fn first_curve(&self) -> Result<Option<NurbsCurve3D>, String> {
+        Ok(self.resolve_curves()?.into_iter().next())
+    }
+
+    fn resolve_surface_pair(
+        &self,
+        a: &mut NurbsSurfacePatch,
+        b: &mut NurbsSurfacePatch,
+    ) -> Result<(), String> {
+        let (ra, rb) = self.two_surf_refs();
+        if let Some(r) = ra {
+            *a = resolve_surface_body_ref_before(self.snapshot, r, self.self_id)?.0;
         }
+        if let Some(r) = rb {
+            *b = resolve_surface_body_ref_before(self.snapshot, r, self.self_id)?.0;
+        }
+        Ok(())
+    }
+}
+
+fn refresh_geometry_inputs(
+    op: &mut SurfacingOperation,
+    ctx: &ResolveCtx<'_>,
+) -> Result<(), String> {
+    if refresh_primary_inputs(op, ctx)? {
+        return Ok(());
+    }
+    if refresh_surface_op_inputs(op, ctx)? {
+        return Ok(());
+    }
+    refresh_trim_or_curve_inputs(op, ctx)
+}
+
+fn refresh_primary_inputs(
+    op: &mut SurfacingOperation,
+    ctx: &ResolveCtx<'_>,
+) -> Result<bool, String> {
+    match op {
+        SurfacingOperation::Skin { sections, .. } => refresh_skin_sections(sections, ctx)?,
         SurfacingOperation::Rail {
             profile,
             rail_1,
             rail_2,
             ..
-        } => {
-            let resolved = resolve_curves(&refs.sketch_curve_refs)?;
-            if let Some(c) = resolved.first() {
-                *profile = c.clone();
-            }
-            if let Some(c) = resolved.get(1) {
-                *rail_1 = c.clone();
-            }
-            if let Some(c) = resolved.get(2) {
-                *rail_2 = Some(c.clone());
-            }
-        }
+        } => refresh_rail_curves(profile, rail_1, rail_2, ctx)?,
         SurfacingOperation::Square { c0, c1, d0, d1, .. } => {
-            let resolved = resolve_curves(&refs.sketch_curve_refs)?;
-            if let Some(c) = resolved.first() {
-                *c0 = c.clone();
-            }
-            if let Some(c) = resolved.get(1) {
-                *c1 = c.clone();
-            }
-            if let Some(c) = resolved.get(2) {
-                *d0 = c.clone();
-            }
-            if let Some(c) = resolved.get(3) {
-                *d1 = c.clone();
-            }
+            refresh_square_curves(c0, c1, d0, d1, ctx)?;
         }
-        SurfacingOperation::Revolve { profile, .. } => {
-            if let Some(c) = resolve_curves(&refs.sketch_curve_refs)?.into_iter().next() {
-                *profile = c;
-            }
-        }
-        SurfacingOperation::SetPlanar { boundary, .. } => {
-            if let Some(c) = resolve_curves(&refs.sketch_curve_refs)?.into_iter().next() {
-                *boundary = c;
-            }
-        }
+        SurfacingOperation::Revolve { profile, .. } => refresh_single_curve(profile, ctx)?,
+        SurfacingOperation::SetPlanar { boundary, .. } => refresh_single_curve(boundary, ctx)?,
+        _ => return Ok(false),
+    }
+    Ok(true)
+}
+
+fn refresh_skin_sections(
+    sections: &mut Vec<NurbsCurve3D>,
+    ctx: &ResolveCtx<'_>,
+) -> Result<(), String> {
+    let resolved = ctx.resolve_curves()?;
+    if !resolved.is_empty() {
+        *sections = resolved;
+    }
+    Ok(())
+}
+
+fn refresh_rail_curves(
+    profile: &mut NurbsCurve3D,
+    rail_1: &mut NurbsCurve3D,
+    rail_2: &mut Option<NurbsCurve3D>,
+    ctx: &ResolveCtx<'_>,
+) -> Result<(), String> {
+    let resolved = ctx.resolve_curves()?;
+    if let Some(c) = resolved.first() {
+        *profile = c.clone();
+    }
+    if let Some(c) = resolved.get(1) {
+        *rail_1 = c.clone();
+    }
+    if let Some(c) = resolved.get(2) {
+        *rail_2 = Some(c.clone());
+    }
+    Ok(())
+}
+
+fn refresh_square_curves(
+    c0: &mut NurbsCurve3D,
+    c1: &mut NurbsCurve3D,
+    d0: &mut NurbsCurve3D,
+    d1: &mut NurbsCurve3D,
+    ctx: &ResolveCtx<'_>,
+) -> Result<(), String> {
+    let resolved = ctx.resolve_curves()?;
+    let targets = [c0, c1, d0, d1];
+    for (dst, src) in targets.into_iter().zip(resolved.iter()) {
+        *dst = src.clone();
+    }
+    Ok(())
+}
+
+fn refresh_single_curve(target: &mut NurbsCurve3D, ctx: &ResolveCtx<'_>) -> Result<(), String> {
+    if let Some(c) = ctx.first_curve()? {
+        *target = c;
+    }
+    Ok(())
+}
+
+fn refresh_surface_op_inputs(
+    op: &mut SurfacingOperation,
+    ctx: &ResolveCtx<'_>,
+) -> Result<bool, String> {
+    match op {
         SurfacingOperation::SurfaceOffset { base_surface, .. }
         | SurfacingOperation::ExtendSurface { base_surface, .. }
         | SurfacingOperation::RebuildSurface { base_surface, .. }
         | SurfacingOperation::FairSurface { base_surface, .. }
         | SurfacingOperation::DeformSurface { base_surface, .. }
         | SurfacingOperation::CvSculpt { base_surface, .. } => {
-            if let Some(r) = first_surf_ref() {
-                let (patch, _) = resolve_surface_body_ref_before(snapshot, r, self_id)?;
-                *base_surface = patch;
-            }
+            refresh_single_surface(base_surface, ctx)?;
         }
-        SurfacingOperation::Flange { spec } => {
-            if let Some(r) = first_surf_ref() {
-                let (patch, _) = resolve_surface_body_ref_before(snapshot, r, self_id)?;
-                spec.base_surface = patch;
-            }
-        }
+        SurfacingOperation::Flange { spec } => refresh_single_surface(&mut spec.base_surface, ctx)?,
         SurfacingOperation::SurfaceFillet { spec } => {
-            let (ra, rb) = two_surf_refs();
-            if let Some(r) = ra {
-                spec.surface_a = resolve_surface_body_ref_before(snapshot, r, self_id)?.0;
-            }
-            if let Some(r) = rb {
-                spec.surface_b = resolve_surface_body_ref_before(snapshot, r, self_id)?.0;
-            }
+            ctx.resolve_surface_pair(&mut spec.surface_a, &mut spec.surface_b)?;
         }
         SurfacingOperation::FreeformBlend { spec } => {
-            let (ra, rb) = two_surf_refs();
-            if let Some(r) = ra {
-                spec.surface_a = resolve_surface_body_ref_before(snapshot, r, self_id)?.0;
-            }
-            if let Some(r) = rb {
-                spec.surface_b = resolve_surface_body_ref_before(snapshot, r, self_id)?.0;
-            }
+            ctx.resolve_surface_pair(&mut spec.surface_a, &mut spec.surface_b)?;
         }
         SurfacingOperation::AlignSurface {
             master_surface,
             slave_surface,
             ..
-        } => {
-            let (ra, rb) = two_surf_refs();
-            if let Some(r) = ra {
-                *master_surface = resolve_surface_body_ref_before(snapshot, r, self_id)?.0;
-            }
-            if let Some(r) = rb {
-                *slave_surface = resolve_surface_body_ref_before(snapshot, r, self_id)?.0;
-            }
-        }
+        } => ctx.resolve_surface_pair(master_surface, slave_surface)?,
+        _ => return Ok(false),
+    }
+    Ok(true)
+}
+
+fn refresh_single_surface(
+    target: &mut NurbsSurfacePatch,
+    ctx: &ResolveCtx<'_>,
+) -> Result<(), String> {
+    let Some(r) = ctx.first_surf_ref() else {
+        return Ok(());
+    };
+    *target = resolve_surface_body_ref_before(ctx.snapshot, r, ctx.self_id)?.0;
+    Ok(())
+}
+
+fn refresh_trim_or_curve_inputs(
+    op: &mut SurfacingOperation,
+    ctx: &ResolveCtx<'_>,
+) -> Result<(), String> {
+    match op {
         SurfacingOperation::TrimSurface {
             base_surface,
             base_body,
             tool,
             ..
-        } => {
-            if let Some(r) = first_surf_ref() {
-                let (patch, prior_body) = resolve_surface_body_ref_before(snapshot, r, self_id)?;
-                *base_surface = patch;
-                *base_body = prior_body.map(Box::new);
-            }
-            match tool {
-                SurfaceTrimTool::Curve3D { curve, .. } => {
-                    if let Some(c) = resolve_curves(&refs.sketch_curve_refs)?.into_iter().next() {
-                        *curve = c;
-                    }
-                }
-                SurfaceTrimTool::Plane { origin, normal } => {
-                    if let Some(wp) = refs
-                        .face_refs
-                        .iter()
-                        .chain(&refs.body_refs)
-                        .chain(&refs.sketch_curve_refs)
-                        .find(|r| matches!(r, SurfacingGeometryRef::WorkPlane { .. }))
-                    {
-                        let (o, n) = resolve_work_plane_ref(snapshot, wp)?;
-                        *origin = o;
-                        *normal = n;
-                    }
-                }
-                SurfaceTrimTool::UvLoop { .. } => {}
-            }
-        }
-        SurfacingOperation::Curve3D { kind, curve } => {
-            if *kind == SurfacingCurveKind::SectionCurve {
-                if let Some(surf_ref) = first_surf_ref()
-                    && let Some(wp_ref) = refs
-                        .face_refs
-                        .iter()
-                        .chain(&refs.body_refs)
-                        .chain(&refs.sketch_curve_refs)
-                        .find(|r| matches!(r, SurfacingGeometryRef::WorkPlane { .. }))
-                {
-                    let (patch, _) = resolve_surface_body_ref_before(snapshot, surf_ref, self_id)?;
-                    let (origin, normal) = resolve_work_plane_ref(snapshot, wp_ref)?;
-                    *curve = surface_plane_section_curve(
-                        &patch,
-                        origin,
-                        normal,
-                        curve.degree.max(1),
-                        25,
-                    )
-                    .map_err(|e| e.to_string())?;
-                }
-            } else if let Some(c) = resolve_curves(&refs.sketch_curve_refs)?.into_iter().next() {
-                *curve = c;
-            }
-        }
-        _ => {}
+        } => refresh_trim_surface(base_surface, base_body, tool, ctx),
+        SurfacingOperation::Curve3D { kind, curve } => refresh_curve3d(*kind, curve, ctx),
+        _ => Ok(()),
     }
+}
+
+fn refresh_trim_surface(
+    base_surface: &mut NurbsSurfacePatch,
+    base_body: &mut Option<Box<crate::feature::non_parametric_base::BrepBodyModel>>,
+    tool: &mut SurfaceTrimTool,
+    ctx: &ResolveCtx<'_>,
+) -> Result<(), String> {
+    if let Some(r) = ctx.first_surf_ref() {
+        let (patch, prior_body) = resolve_surface_body_ref_before(ctx.snapshot, r, ctx.self_id)?;
+        *base_surface = patch;
+        *base_body = prior_body.map(Box::new);
+    }
+    refresh_trim_tool(tool, ctx)
+}
+
+fn refresh_trim_tool(tool: &mut SurfaceTrimTool, ctx: &ResolveCtx<'_>) -> Result<(), String> {
+    match tool {
+        SurfaceTrimTool::Curve3D { curve, .. } => refresh_single_curve(curve, ctx),
+        SurfaceTrimTool::Plane { origin, normal } => refresh_trim_plane(origin, normal, ctx),
+        SurfaceTrimTool::UvLoop { .. } => Ok(()),
+    }
+}
+
+fn refresh_trim_plane(
+    origin: &mut [f64; 3],
+    normal: &mut [f64; 3],
+    ctx: &ResolveCtx<'_>,
+) -> Result<(), String> {
+    let Some(wp) = ctx.work_plane_ref() else {
+        return Ok(());
+    };
+    let (o, n) = resolve_work_plane_ref(ctx.snapshot, wp)?;
+    *origin = o;
+    *normal = n;
     Ok(())
 }
 
-/// Evaluate `parameter_expressions` against `parameters` and apply each scalar onto `op`.
-pub fn apply_parameter_expressions(
-    op: &mut SurfacingOperation,
-    expressions: &BTreeMap<String, String>,
-    parameters: &ParameterCollection<u64>,
+fn refresh_curve3d(
+    kind: SurfacingCurveKind,
+    curve: &mut NurbsCurve3D,
+    ctx: &ResolveCtx<'_>,
 ) -> Result<(), String> {
-    let scale = parameters.units().working_scale();
-    for (key, expr) in expressions {
-        let qty = parameters
-            .evaluate_expression(expr)
-            .map_err(|e| format!("surfacing parameter expression {key:?} = {expr:?}: {e}"))?;
-        apply_single_parameter(op, key.trim(), qty, scale)?;
+    match kind {
+        SurfacingCurveKind::SectionCurve => refresh_section_curve(curve, ctx),
+        SurfacingCurveKind::ReverseCurve => refresh_reversed_curve(curve, ctx),
+        SurfacingCurveKind::CvCurve
+        | SurfacingCurveKind::EditPointCurve
+        | SurfacingCurveKind::KeypointCurve => refresh_single_curve(curve, ctx),
+        _ => Ok(()),
     }
+}
+
+fn refresh_section_curve(curve: &mut NurbsCurve3D, ctx: &ResolveCtx<'_>) -> Result<(), String> {
+    let (Some(surf_ref), Some(wp_ref)) = (ctx.first_surf_ref(), ctx.work_plane_ref()) else {
+        return Ok(());
+    };
+    let (patch, _) = resolve_surface_body_ref_before(ctx.snapshot, surf_ref, ctx.self_id)?;
+    let (origin, normal) = resolve_work_plane_ref(ctx.snapshot, wp_ref)?;
+    *curve = surface_plane_section_curve(&patch, origin, normal, curve.degree.max(1), 25)
+        .map_err(|e| e.to_string())?;
     Ok(())
 }
 
-fn quantity_to_cm(qty: Quantity, working_scale: f64) -> f64 {
-    match qty.dimension {
-        Dimension::Length => qty.value * working_scale,
-        _ => qty.value,
-    }
-}
-
-fn quantity_to_rad(qty: Quantity) -> f64 {
-    qty.value
-}
-
-fn quantity_to_deg(qty: Quantity) -> f64 {
-    match qty.dimension {
-        Dimension::Angle => qty.value.to_degrees(),
-        _ => qty.value,
-    }
-}
-
-fn apply_single_parameter(
-    op: &mut SurfacingOperation,
-    key: &str,
-    qty: Quantity,
-    scale: f64,
-) -> Result<(), String> {
-    let cm = quantity_to_cm(qty, scale);
-    match (op, key) {
-        (SurfacingOperation::Skin { options, .. }, "crown") => {
-            let opts = options.get_or_insert_with(SkinOptions::default);
-            opts.crown = match (opts.crown, qty.dimension) {
-                (_, Dimension::Length) => SkinCrownMode::Absolute(cm),
-                (SkinCrownMode::Absolute(_), _) => SkinCrownMode::Absolute(cm),
-                _ => SkinCrownMode::Proportional(qty.value),
-            };
-        }
-        (SurfacingOperation::Rail { crown, .. }, "crown")
-        | (SurfacingOperation::Square { crown, .. }, "crown") => *crown = cm,
-        (SurfacingOperation::FreeformBlend { spec }, "crown") => spec.crown = cm,
-        (SurfacingOperation::FreeformBlend { spec }, "scaleA") => spec.scale_a = qty.value,
-        (SurfacingOperation::FreeformBlend { spec }, "scaleB") => spec.scale_b = qty.value,
-        (SurfacingOperation::Flange { spec }, "crown") => spec.crown = cm,
-        (SurfacingOperation::Flange { spec }, "length" | "height") => spec.length = cm,
-        (SurfacingOperation::Flange { spec }, "angle" | "draftAngleDeg" | "draftAngle") => {
-            spec.draft_angle_deg = quantity_to_deg(qty);
-        }
-        (SurfacingOperation::SurfaceFillet { spec }, "radius") => spec.radius = cm,
-        (SurfacingOperation::SurfaceFillet { spec }, "formFactor") => spec.form_factor = qty.value,
-        (SurfacingOperation::SurfaceOffset { distance, .. }, "distance") => *distance = cm,
-        (
-            SurfacingOperation::ExtendSurface {
-                distance, percent, ..
-            },
-            "distance",
-        ) => {
-            *distance = Some(cm);
-            *percent = None;
-        }
-        (
-            SurfacingOperation::ExtendSurface {
-                distance, percent, ..
-            },
-            "percent",
-        ) => {
-            *percent = Some(qty.value);
-            *distance = None;
-        }
-        (SurfacingOperation::Revolve { angle_rad, .. }, "angle" | "angleRad") => {
-            *angle_rad = quantity_to_rad(qty);
-        }
-        (SurfacingOperation::PrimitivePlane { width, .. }, "width") => *width = cm,
-        (SurfacingOperation::PrimitivePlane { height, .. }, "height") => *height = cm,
-        (SurfacingOperation::PrimitiveCylinder { radius, .. }, "radius") => *radius = cm,
-        (SurfacingOperation::PrimitiveCylinder { height, .. }, "height") => *height = cm,
-        (SurfacingOperation::PrimitiveSphere { radius, .. }, "radius") => *radius = cm,
-        (SurfacingOperation::PrimitiveCone { bottom_radius, .. }, "bottomRadius") => {
-            *bottom_radius = cm;
-        }
-        (SurfacingOperation::PrimitiveCone { top_radius, .. }, "topRadius") => *top_radius = cm,
-        (SurfacingOperation::PrimitiveCone { height, .. }, "height") => *height = cm,
-        (SurfacingOperation::PrimitiveTorus { major_radius, .. }, "majorRadius") => {
-            *major_radius = cm;
-        }
-        (SurfacingOperation::PrimitiveTorus { minor_radius, .. }, "minorRadius") => {
-            *minor_radius = cm;
-        }
-        (SurfacingOperation::PrimitiveCube { size_x, .. }, "sizeX" | "width") => *size_x = cm,
-        (SurfacingOperation::PrimitiveCube { size_y, .. }, "sizeY" | "depth") => *size_y = cm,
-        (SurfacingOperation::PrimitiveCube { size_z, .. }, "sizeZ" | "height") => *size_z = cm,
-        (SurfacingOperation::AlignSurface { gap, .. }, "gap") => *gap = Some(qty.value),
-        (
-            SurfacingOperation::FairSurface {
-                smoothing_factor, ..
-            },
-            "smoothingFactor",
-        ) => {
-            *smoothing_factor = qty.value;
-        }
-        (SurfacingOperation::DeformSurface { magnitude, .. }, "magnitude") => *magnitude = cm,
-        _ => {}
-    }
+fn refresh_reversed_curve(curve: &mut NurbsCurve3D, ctx: &ResolveCtx<'_>) -> Result<(), String> {
+    let Some(c) = ctx.first_curve()? else {
+        return Ok(());
+    };
+    *curve = crate::surfacing::curve_tools::reverse_curve(&c);
     Ok(())
 }

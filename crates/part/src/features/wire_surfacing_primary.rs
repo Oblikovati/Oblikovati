@@ -1,35 +1,47 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Wire handlers for F04 primary surface generation: rail, square, surfaceRevolve,
-//! all 6 surface primitives, setPlanar, and surfaceOffset (#4251).
+//! all 6 surface primitives, setPlanar, and surfaceOffset (#4251, #4261).
+//! All curve and surface inputs resolve via canonical `(FeatureId, ReferenceKey)`
+//! / `oblikovati_api::wire::featureargs::SurfacingEntityRef` selectors and record `reads()`.
 
 use crate::{
     document::PartDocument,
-    feature::{part::PartFeatureDefinition, surfacing_feature::SurfacingOperation},
-    features::{wire_helpers::wire_err, wire_surfacing::finalize_surfacing_feature},
-    surfacing::{ContinuityOrder, NurbsCurve3D, primary_surfaces::NurbsSurfacePatch},
+    eval::PartEvaluationService,
+    feature::{
+        part::PartFeatureDefinition,
+        surfacing_feature::{SurfacingInputRefs, SurfacingOperation},
+    },
+    features::{
+        wire_helpers::wire_err,
+        wire_surfacing_refs::{
+            collect_refs, finalize_with_refs, opt_bool, opt_f64, opt_name, opt_str, opt_usize,
+            opt_vec3, parse_length_value, resolve_latest_surface_input, resolve_optional_curve,
+            resolve_required_curve, resolve_surface_field,
+        },
+    },
+    surfacing::ContinuityOrder,
 };
+use oblikovati_api::wire::featureargs::KIND_SURFACE_OFFSET;
 use oblikovati_foundation::DomainError;
-use serde::Deserialize;
 use serde_json::Value;
 
-fn default_planarity_tol() -> f64 {
-    1e-4
-}
+type ParsedSurfacing = (Option<String>, SurfacingOperation, SurfacingInputRefs);
 
 /// Parse `features.add` for F04 primary surfacing kinds (`rail`, `square`, `surfaceRevolve`,
 /// `surfacePrimitive`, `setPlanar`, `surfaceOffset`).
 pub(crate) fn wire_add_surfacing_primary(
-    doc: &PartDocument,
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     kind: &str,
     p: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let (requested, op) = match kind {
-        "rail" => parse_rail(p)?,
-        "square" => parse_square(p)?,
-        "surfaceRevolve" => parse_revolve(p)?,
+    let (requested, op, refs) = match kind {
+        "rail" => parse_rail(doc, eval, p)?,
+        "square" => parse_square(doc, eval, p)?,
+        "surfaceRevolve" => parse_revolve(doc, eval, p)?,
         "surfacePrimitive" => parse_primitive(p)?,
-        "setPlanar" => parse_set_planar(p)?,
-        "surfaceOffset" => parse_surface_offset(p)?,
+        "setPlanar" => parse_set_planar(doc, eval, p)?,
+        KIND_SURFACE_OFFSET => parse_surface_offset(doc, eval, p)?,
         other => {
             return Err(wire_err(
                 "primary surfacing kind",
@@ -39,279 +51,294 @@ pub(crate) fn wire_add_surfacing_primary(
             ));
         }
     };
-    finalize_surfacing_feature(doc, kind, requested, op)
+    finalize_with_refs(doc, kind, requested, op, refs)
 }
 
-fn parse_rail(p: &Value) -> Result<(Option<String>, SurfacingOperation), DomainError> {
-    let args: RailWireArgs = serde_json::from_value(p.clone()).map_err(|e| wire_err("rail", e))?;
-    Ok((
-        args.name,
-        SurfacingOperation::Rail {
-            profile: args.profile,
-            rail_1: args.rail_1,
-            rail_2: args.rail_2,
-            crown: args.crown,
-            continuity: args.continuity,
-            parallel: args.parallel,
-        },
-    ))
+fn parse_rail(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    p: &Value,
+) -> Result<ParsedSurfacing, DomainError> {
+    let prof = resolve_required_curve(doc, eval, p, &["profileRef", "profile"], "rail.profile")?;
+    let rail_1 = resolve_required_curve(doc, eval, p, &["rail1Ref", "rail1"], "rail.rail1")?;
+    let rail_2 = resolve_optional_curve(doc, eval, p, &["rail2Ref", "rail2"], "rail.rail2")?;
+    let (r2_curve, r2_ref) = match rail_2 {
+        Some(r) => (Some(r.curve), r.geom_ref),
+        None => (None, None),
+    };
+    let op = SurfacingOperation::Rail {
+        profile: prof.curve,
+        rail_1: rail_1.curve,
+        rail_2: r2_curve,
+        crown: opt_f64(p, "crown").unwrap_or(0.0),
+        continuity: opt_continuity(p, "continuity")?,
+        parallel: opt_bool(p, "parallel").unwrap_or(false),
+    };
+    let refs = SurfacingInputRefs {
+        sketch_curve_refs: collect_refs([prof.geom_ref, rail_1.geom_ref, r2_ref]),
+        ..Default::default()
+    };
+    Ok((opt_name(p), op, refs))
 }
 
-fn parse_square(p: &Value) -> Result<(Option<String>, SurfacingOperation), DomainError> {
-    let args: SquareWireArgs =
-        serde_json::from_value(p.clone()).map_err(|e| wire_err("square", e))?;
-    Ok((
-        args.name,
-        SurfacingOperation::Square {
-            c0: args.c0,
-            c1: args.c1,
-            d0: args.d0,
-            d1: args.d1,
-            crown: args.crown,
-            boundary_continuity: args.boundary_continuity,
-        },
-    ))
+fn parse_square(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    p: &Value,
+) -> Result<ParsedSurfacing, DomainError> {
+    let c0 = resolve_required_curve(doc, eval, p, &["c0Ref", "c0"], "square.c0")?;
+    let c1 = resolve_required_curve(doc, eval, p, &["c1Ref", "c1"], "square.c1")?;
+    let d0 = resolve_required_curve(doc, eval, p, &["d0Ref", "d0"], "square.d0")?;
+    let d1 = resolve_required_curve(doc, eval, p, &["d1Ref", "d1"], "square.d1")?;
+    let op = SurfacingOperation::Square {
+        c0: c0.curve,
+        c1: c1.curve,
+        d0: d0.curve,
+        d1: d1.curve,
+        crown: opt_f64(p, "crown").unwrap_or(0.0),
+        boundary_continuity: opt_continuity(p, "boundaryContinuity")?,
+    };
+    let refs = SurfacingInputRefs {
+        sketch_curve_refs: collect_refs([c0.geom_ref, c1.geom_ref, d0.geom_ref, d1.geom_ref]),
+        ..Default::default()
+    };
+    Ok((opt_name(p), op, refs))
 }
 
-fn parse_revolve(p: &Value) -> Result<(Option<String>, SurfacingOperation), DomainError> {
-    let args: SurfaceRevolveWireArgs =
-        serde_json::from_value(p.clone()).map_err(|e| wire_err("surfaceRevolve", e))?;
-    Ok((
-        args.name,
-        SurfacingOperation::Revolve {
-            profile: args.profile,
-            axis_origin: args.axis_origin,
-            axis_dir: args.axis_dir,
-            angle_rad: args.angle_rad,
-        },
-    ))
+fn parse_revolve(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    p: &Value,
+) -> Result<ParsedSurfacing, DomainError> {
+    let prof = resolve_required_curve(
+        doc,
+        eval,
+        p,
+        &["profileRef", "profile"],
+        "surfaceRevolve.profile",
+    )?;
+    let axis_origin = req_vec3(p, "axisOrigin", "surfaceRevolve")?;
+    let axis_dir = req_vec3(p, "axisDir", "surfaceRevolve")?;
+    let angle_rad = opt_f64(p, "angleRad")
+        .ok_or_else(|| wire_err("surfaceRevolve.angleRad", "finite angle in radians"))?;
+    let op = SurfacingOperation::Revolve {
+        profile: prof.curve,
+        axis_origin,
+        axis_dir,
+        angle_rad,
+    };
+    let refs = SurfacingInputRefs {
+        sketch_curve_refs: collect_refs([prof.geom_ref]),
+        ..Default::default()
+    };
+    Ok((opt_name(p), op, refs))
 }
 
-fn parse_primitive(p: &Value) -> Result<(Option<String>, SurfacingOperation), DomainError> {
-    let args: PrimitiveWireArgs =
-        serde_json::from_value(p.clone()).map_err(|e| wire_err("surfacePrimitive", e))?;
-    let shape = args
-        .primitive
-        .as_deref()
-        .or(args.shape.as_deref())
+fn parse_set_planar(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    p: &Value,
+) -> Result<ParsedSurfacing, DomainError> {
+    let boundary = resolve_required_curve(
+        doc,
+        eval,
+        p,
+        &["boundaryRef", "boundary"],
+        "setPlanar.boundary",
+    )?;
+    let op = SurfacingOperation::SetPlanar {
+        boundary: boundary.curve,
+        planarity_tol: opt_f64(p, "planarityTol").unwrap_or(crate::tolerances::PLANARITY_SEW_TOL),
+    };
+    let refs = SurfacingInputRefs {
+        sketch_curve_refs: collect_refs([boundary.geom_ref]),
+        ..Default::default()
+    };
+    Ok((opt_name(p), op, refs))
+}
+
+fn parse_surface_offset(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    p: &Value,
+) -> Result<ParsedSurfacing, DomainError> {
+    let dist_val = p
+        .get("distance")
+        .ok_or_else(|| wire_err("surfaceOffset.distance", "numeric or expression distance"))?;
+    let distance = parse_length_value(doc, dist_val, "surfaceOffset.distance")?;
+    let resolved = if has_surface_selector(p) {
+        resolve_surface_field(
+            doc,
+            eval,
+            p,
+            &["baseRef", "targetRef", "baseSurface"],
+            "targetFeatureId",
+            &["targetFaceKey", "targetBodyKey", "referenceKey", "bodyKey"],
+            KIND_SURFACE_OFFSET,
+        )?
+    } else {
+        resolve_latest_surface_input(doc, eval, KIND_SURFACE_OFFSET)?
+    };
+    let op = SurfacingOperation::SurfaceOffset {
+        base_surface: resolved.patch,
+        distance,
+    };
+    let refs = SurfacingInputRefs {
+        body_refs: collect_refs([resolved.geom_ref]),
+        ..Default::default()
+    };
+    Ok((opt_name(p), op, refs))
+}
+
+fn has_surface_selector(p: &Value) -> bool {
+    [
+        "baseRef",
+        "targetRef",
+        "targetFeatureId",
+        "targetBodyKey",
+        "targetFaceKey",
+        "baseSurface",
+    ]
+    .iter()
+    .any(|k| p.get(*k).is_some())
+}
+
+fn parse_primitive(p: &Value) -> Result<ParsedSurfacing, DomainError> {
+    let shape = opt_str(p, "primitive")
+        .or_else(|| opt_str(p, "shape"))
         .unwrap_or("plane")
         .trim()
         .to_ascii_lowercase();
-    let op = match shape.as_str() {
-        "" | "plane" => SurfacingOperation::PrimitivePlane {
-            origin: args.origin.or(args.center).unwrap_or([0.0; 3]),
-            u_axis: args.u_axis.unwrap_or([1.0, 0.0, 0.0]),
-            v_axis: args.v_axis.unwrap_or([0.0, 1.0, 0.0]),
-            width: args.width.unwrap_or(10.0),
-            height: args.height.or(args.depth).unwrap_or(10.0),
-            degree: args.degree,
-            spans: args.spans,
-        },
-        "cylinder" => SurfacingOperation::PrimitiveCylinder {
-            origin: args.origin.or(args.center).unwrap_or([0.0; 3]),
-            axis: args.axis.unwrap_or([0.0, 0.0, 1.0]),
-            radius: args.radius.unwrap_or(5.0),
-            height: args.height.unwrap_or(10.0),
-            degree: args.degree,
-            spans: args.spans,
-            sweep: args.sweep,
-            caps: args.caps.map(|c| c.into_count(2)),
-        },
-        "sphere" => SurfacingOperation::PrimitiveSphere {
-            center: args.center.or(args.origin).unwrap_or([0.0; 3]),
-            radius: args.radius.unwrap_or(5.0),
-            degree: args.degree,
-            spans: args.spans,
-            sweep: args.sweep,
-        },
-        "cone" => SurfacingOperation::PrimitiveCone {
-            origin: args.origin.or(args.center).unwrap_or([0.0; 3]),
-            axis: args.axis.unwrap_or([0.0, 0.0, 1.0]),
-            bottom_radius: args.bottom_radius.or(args.radius).unwrap_or(5.0),
-            top_radius: args.top_radius.unwrap_or(1.0),
-            height: args.height.unwrap_or(10.0),
-            degree: args.degree,
-            spans: args.spans,
-            sweep: args.sweep,
-            caps: args.caps.map(|c| c.into_count(1)),
-        },
-        "torus" => SurfacingOperation::PrimitiveTorus {
-            center: args.center.or(args.origin).unwrap_or([0.0; 3]),
-            axis: args.axis.unwrap_or([0.0, 0.0, 1.0]),
-            major_radius: args.major_radius.unwrap_or(6.0),
-            minor_radius: args.minor_radius.unwrap_or(2.0),
-            degree: args.degree,
-            spans: args.spans,
-            sweep: args.sweep,
-        },
-        "cube" | "box" => SurfacingOperation::PrimitiveCube {
-            origin: args.origin.or(args.center).unwrap_or([0.0; 3]),
-            size_x: args.size_x.or(args.width).unwrap_or(10.0),
-            size_y: args.size_y.or(args.depth).unwrap_or(10.0),
-            size_z: args.size_z.or(args.height).unwrap_or(10.0),
-            degree: args.degree,
-            spans: args.spans,
-        },
-        other => {
-            return Err(wire_err(
-                "surfacePrimitive",
-                format!("plane|cylinder|sphere|cone|torus|cube, got {other:?}"),
-            ));
-        }
-    };
-    Ok((args.name, op))
+    let op = build_primitive_op(&shape, p)?;
+    Ok((opt_name(p), op, SurfacingInputRefs::default()))
 }
 
-fn parse_set_planar(p: &Value) -> Result<(Option<String>, SurfacingOperation), DomainError> {
-    let args: SetPlanarWireArgs =
-        serde_json::from_value(p.clone()).map_err(|e| wire_err("setPlanar", e))?;
-    Ok((
-        args.name,
-        SurfacingOperation::SetPlanar {
-            boundary: args.boundary,
-            planarity_tol: args.planarity_tol,
-        },
-    ))
-}
-
-fn parse_surface_offset(p: &Value) -> Result<(Option<String>, SurfacingOperation), DomainError> {
-    let args: SurfaceOffsetWireArgs =
-        serde_json::from_value(p.clone()).map_err(|e| wire_err("surfaceOffset", e))?;
-    Ok((
-        args.name,
-        SurfacingOperation::SurfaceOffset {
-            base_surface: args.base_surface,
-            distance: args.distance,
-        },
-    ))
-}
-
-#[derive(Clone, Copy, Deserialize)]
-#[serde(untagged)]
-enum WireCaps {
-    Bool(bool),
-    Count(u8),
-}
-
-impl WireCaps {
-    fn into_count(self, default_for_true: u8) -> u8 {
-        match self {
-            Self::Bool(true) => default_for_true,
-            Self::Bool(false) => 0,
-            Self::Count(n) => n,
-        }
+fn build_primitive_op(shape: &str, p: &Value) -> Result<SurfacingOperation, DomainError> {
+    match shape {
+        "" | "plane" => Ok(build_plane_primitive(p)),
+        "cylinder" => Ok(build_cylinder_primitive(p)),
+        "sphere" => Ok(build_sphere_primitive(p)),
+        "cone" => Ok(build_cone_primitive(p)),
+        "torus" => Ok(build_torus_primitive(p)),
+        "cube" | "box" => Ok(build_cube_primitive(p)),
+        other => Err(wire_err(
+            "surfacePrimitive",
+            format!("plane|cylinder|sphere|cone|torus|cube, got {other:?}"),
+        )),
     }
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct RailWireArgs {
-    #[serde(default)]
-    name: Option<String>,
-    profile: NurbsCurve3D,
-    rail_1: NurbsCurve3D,
-    #[serde(default)]
-    rail_2: Option<NurbsCurve3D>,
-    #[serde(default)]
-    crown: f64,
-    #[serde(default)]
-    continuity: Option<ContinuityOrder>,
-    #[serde(default)]
-    parallel: bool,
+fn build_plane_primitive(p: &Value) -> SurfacingOperation {
+    SurfacingOperation::PrimitivePlane {
+        origin: opt_vec3(p, "origin")
+            .or_else(|| opt_vec3(p, "center"))
+            .unwrap_or([0.0; 3]),
+        u_axis: opt_vec3(p, "uAxis").unwrap_or([1.0, 0.0, 0.0]),
+        v_axis: opt_vec3(p, "vAxis").unwrap_or([0.0, 1.0, 0.0]),
+        width: opt_f64(p, "width").unwrap_or(10.0),
+        height: opt_f64(p, "height")
+            .or_else(|| opt_f64(p, "depth"))
+            .unwrap_or(10.0),
+        degree: opt_usize(p, "degree"),
+        spans: opt_usize(p, "spans"),
+    }
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct SquareWireArgs {
-    #[serde(default)]
-    name: Option<String>,
-    c0: NurbsCurve3D,
-    c1: NurbsCurve3D,
-    d0: NurbsCurve3D,
-    d1: NurbsCurve3D,
-    #[serde(default)]
-    crown: f64,
-    #[serde(default)]
-    boundary_continuity: Option<ContinuityOrder>,
+fn build_cylinder_primitive(p: &Value) -> SurfacingOperation {
+    SurfacingOperation::PrimitiveCylinder {
+        origin: opt_vec3(p, "origin")
+            .or_else(|| opt_vec3(p, "center"))
+            .unwrap_or([0.0; 3]),
+        axis: opt_vec3(p, "axis").unwrap_or([0.0, 0.0, 1.0]),
+        radius: opt_f64(p, "radius").unwrap_or(5.0),
+        height: opt_f64(p, "height").unwrap_or(10.0),
+        degree: opt_usize(p, "degree"),
+        spans: opt_usize(p, "spans"),
+        sweep: opt_f64(p, "sweep"),
+        caps: opt_caps(p, 2),
+    }
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct SurfaceRevolveWireArgs {
-    #[serde(default)]
-    name: Option<String>,
-    profile: NurbsCurve3D,
-    axis_origin: [f64; 3],
-    axis_dir: [f64; 3],
-    angle_rad: f64,
+fn build_sphere_primitive(p: &Value) -> SurfacingOperation {
+    SurfacingOperation::PrimitiveSphere {
+        center: opt_vec3(p, "center")
+            .or_else(|| opt_vec3(p, "origin"))
+            .unwrap_or([0.0; 3]),
+        radius: opt_f64(p, "radius").unwrap_or(5.0),
+        degree: opt_usize(p, "degree"),
+        spans: opt_usize(p, "spans"),
+        sweep: opt_f64(p, "sweep"),
+    }
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct PrimitiveWireArgs {
-    #[serde(default)]
-    name: Option<String>,
-    #[serde(default)]
-    primitive: Option<String>,
-    #[serde(default)]
-    shape: Option<String>,
-    #[serde(default)]
-    origin: Option<[f64; 3]>,
-    #[serde(default)]
-    center: Option<[f64; 3]>,
-    #[serde(default)]
-    u_axis: Option<[f64; 3]>,
-    #[serde(default)]
-    v_axis: Option<[f64; 3]>,
-    #[serde(default)]
-    axis: Option<[f64; 3]>,
-    #[serde(default)]
-    width: Option<f64>,
-    #[serde(default)]
-    depth: Option<f64>,
-    #[serde(default)]
-    height: Option<f64>,
-    #[serde(default)]
-    size_x: Option<f64>,
-    #[serde(default)]
-    size_y: Option<f64>,
-    #[serde(default)]
-    size_z: Option<f64>,
-    #[serde(default)]
-    radius: Option<f64>,
-    #[serde(default)]
-    bottom_radius: Option<f64>,
-    #[serde(default)]
-    top_radius: Option<f64>,
-    #[serde(default)]
-    major_radius: Option<f64>,
-    #[serde(default)]
-    minor_radius: Option<f64>,
-    #[serde(default)]
-    degree: Option<usize>,
-    #[serde(default)]
-    spans: Option<usize>,
-    #[serde(default)]
-    sweep: Option<f64>,
-    #[serde(default)]
-    caps: Option<WireCaps>,
+fn build_cone_primitive(p: &Value) -> SurfacingOperation {
+    SurfacingOperation::PrimitiveCone {
+        origin: opt_vec3(p, "origin")
+            .or_else(|| opt_vec3(p, "center"))
+            .unwrap_or([0.0; 3]),
+        axis: opt_vec3(p, "axis").unwrap_or([0.0, 0.0, 1.0]),
+        bottom_radius: opt_f64(p, "bottomRadius")
+            .or_else(|| opt_f64(p, "radius"))
+            .unwrap_or(5.0),
+        top_radius: opt_f64(p, "topRadius").unwrap_or(1.0),
+        height: opt_f64(p, "height").unwrap_or(10.0),
+        degree: opt_usize(p, "degree"),
+        spans: opt_usize(p, "spans"),
+        sweep: opt_f64(p, "sweep"),
+        caps: opt_caps(p, 1),
+    }
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct SetPlanarWireArgs {
-    #[serde(default)]
-    name: Option<String>,
-    boundary: NurbsCurve3D,
-    #[serde(default = "default_planarity_tol")]
-    planarity_tol: f64,
+fn build_torus_primitive(p: &Value) -> SurfacingOperation {
+    SurfacingOperation::PrimitiveTorus {
+        center: opt_vec3(p, "center")
+            .or_else(|| opt_vec3(p, "origin"))
+            .unwrap_or([0.0; 3]),
+        axis: opt_vec3(p, "axis").unwrap_or([0.0, 0.0, 1.0]),
+        major_radius: opt_f64(p, "majorRadius").unwrap_or(6.0),
+        minor_radius: opt_f64(p, "minorRadius").unwrap_or(2.0),
+        degree: opt_usize(p, "degree"),
+        spans: opt_usize(p, "spans"),
+        sweep: opt_f64(p, "sweep"),
+    }
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct SurfaceOffsetWireArgs {
-    #[serde(default)]
-    name: Option<String>,
-    base_surface: NurbsSurfacePatch,
-    distance: f64,
+fn build_cube_primitive(p: &Value) -> SurfacingOperation {
+    SurfacingOperation::PrimitiveCube {
+        origin: opt_vec3(p, "origin")
+            .or_else(|| opt_vec3(p, "center"))
+            .unwrap_or([0.0; 3]),
+        size_x: opt_f64(p, "sizeX")
+            .or_else(|| opt_f64(p, "width"))
+            .unwrap_or(10.0),
+        size_y: opt_f64(p, "sizeY")
+            .or_else(|| opt_f64(p, "depth"))
+            .unwrap_or(10.0),
+        size_z: opt_f64(p, "sizeZ")
+            .or_else(|| opt_f64(p, "height"))
+            .unwrap_or(10.0),
+        degree: opt_usize(p, "degree"),
+        spans: opt_usize(p, "spans"),
+    }
+}
+
+fn req_vec3(p: &Value, key: &str, label: &str) -> Result<[f64; 3], DomainError> {
+    opt_vec3(p, key).ok_or_else(|| wire_err(format!("{label}.{key}"), "[x, y, z] array"))
+}
+
+fn opt_caps(p: &Value, default_for_true: u8) -> Option<u8> {
+    let val = p.get("caps")?;
+    if let Some(b) = val.as_bool() {
+        return Some(if b { default_for_true } else { 0 });
+    }
+    val.as_u64().and_then(|n| u8::try_from(n).ok())
+}
+
+fn opt_continuity(p: &Value, key: &str) -> Result<Option<ContinuityOrder>, DomainError> {
+    let Some(val) = p.get(key).filter(|v| !v.is_null()) else {
+        return Ok(None);
+    };
+    serde_json::from_value(val.clone())
+        .map(Some)
+        .map_err(|e| wire_err(key, e))
 }

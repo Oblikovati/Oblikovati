@@ -133,25 +133,35 @@ fn apply_assign_mode(
             detach_bodies(items, &incoming, Some(id));
             items[idx].body_keys = (!incoming.is_empty()).then_some(incoming);
         }
-        "add" => {
-            detach_bodies(items, &incoming, Some(id));
-            let mut merged = items[idx].body_keys.clone().unwrap_or_default();
-            for k in incoming {
-                if !merged.contains(&k) {
-                    merged.push(k);
-                }
-            }
-            items[idx].body_keys = (!merged.is_empty()).then_some(merged);
-        }
-        "remove" => {
-            if let Some(list) = items[idx].body_keys.as_mut() {
-                list.retain(|k| !incoming.contains(k));
-                if list.is_empty() {
-                    items[idx].body_keys = None;
-                }
-            }
-        }
+        "add" => assign_add_bodies(items, idx, id, incoming),
+        "remove" => remove_keys_from_item(&mut items[idx], &incoming),
         _ => {}
+    }
+}
+
+fn assign_add_bodies(
+    items: &mut [BodyCollectionInfo],
+    idx: usize,
+    id: &str,
+    incoming: Vec<String>,
+) {
+    detach_bodies(items, &incoming, Some(id));
+    let mut merged = items[idx].body_keys.clone().unwrap_or_default();
+    for k in incoming {
+        if !merged.contains(&k) {
+            merged.push(k);
+        }
+    }
+    items[idx].body_keys = (!merged.is_empty()).then_some(merged);
+}
+
+fn remove_keys_from_item(item: &mut BodyCollectionInfo, keys: &[String]) {
+    let Some(list) = item.body_keys.as_mut() else {
+        return;
+    };
+    list.retain(|k| !keys.contains(k));
+    if list.is_empty() {
+        item.body_keys = None;
     }
 }
 
@@ -229,14 +239,8 @@ fn detach_bodies(items: &mut [BodyCollectionInfo], keys: &[String], except_id: O
         return;
     }
     for item in items {
-        if Some(item.id.as_str()) == except_id {
-            continue;
-        }
-        if let Some(list) = item.body_keys.as_mut() {
-            list.retain(|k| !keys.contains(k));
-            if list.is_empty() {
-                item.body_keys = None;
-            }
+        if Some(item.id.as_str()) != except_id {
+            remove_keys_from_item(item, keys);
         }
     }
 }

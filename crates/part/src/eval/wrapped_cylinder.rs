@@ -19,7 +19,14 @@ use oblikovati_sketch::DocumentSketchId;
 impl EvaluatedPart {
     /// Return `Ok(true)` if `face_key` names a cylindrical face on any live solid body,
     /// `Ok(false)` if it names a non-cylindrical face, or an error if the face is not found.
-    /// Example: `evaluated.is_cylindrical_face(&face_key, 0.0)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::EvaluatedPart;
+    /// fn check(evaluated: &EvaluatedPart, face_key: &[u8]) {
+    ///     let _ = evaluated.is_cylindrical_face(face_key, 0.0);
+    /// }
+    /// ```
     pub fn is_cylindrical_face(
         &self,
         face_key: &[u8],
@@ -45,7 +52,15 @@ impl EvaluatedPart {
     }
 
     /// Build a non-mutating wrapped cylindrical Boss or Pocket preview mesh and return its face count.
-    /// Example: `evaluated.preview_wrapped_cylinder_extrusion(&doc, sketch_id, 0, 2.0, false)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::{EvaluatedPart, PartDocument};
+    /// use oblikovati_sketch::DocumentSketchId;
+    /// fn preview(evaluated: &EvaluatedPart, doc: &PartDocument, sketch_id: DocumentSketchId) {
+    ///     let _ = evaluated.preview_wrapped_cylinder_extrusion(doc, sketch_id, 0, 2.0, false);
+    /// }
+    /// ```
     pub fn preview_wrapped_cylinder_extrusion(
         &self,
         doc: &PartDocument,

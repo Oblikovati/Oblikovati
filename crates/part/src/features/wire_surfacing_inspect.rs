@@ -115,50 +115,17 @@ fn evaluate_face_mode(
     mode: &str,
     inputs: &[f64],
 ) -> Result<FaceEvaluateResponse, DomainError> {
-    let scope = evaluated.scope();
-    let guid = evaluated.document_guid();
     if matches!(mode, FACE_EVAL_CURVATURE | FACE_EVAL_SECOND_DERIVATIVES) {
-        let diff = solid
-            .body_face_evaluate_differential(scope, guid, face_key, mode, inputs)
-            .map_err(|e| wire_err(METHOD_BODY_FACE_EVALUATE, e))?;
-        let point = first_vec3(diff.points.as_deref());
-        let normal = first_vec3(diff.normals.as_deref());
-        return Ok(FaceEvaluateResponse {
-            result: FaceEvaluateResult {
-                points: diff.points,
-                normals: diff.normals,
-                u_tangents: diff.u_tangents,
-                v_tangents: diff.v_tangents,
-                u_vs: None,
-                curvature: diff.curvature.map(|v| {
-                    v.into_iter()
-                        .map(|s| WireFaceCurvatureSample {
-                            k1: s.k1,
-                            k2: s.k2,
-                            dir1: s.dir1,
-                            dir2: s.dir2,
-                            gaussian: s.gaussian,
-                            mean: s.mean,
-                        })
-                        .collect()
-                }),
-                second_derivatives: diff.second_derivatives.map(|v| {
-                    v.into_iter()
-                        .map(|s| WireFaceSecondDerivativeSample {
-                            duu: s.duu,
-                            duv: s.duv,
-                            dvv: s.dvv,
-                        })
-                        .collect()
-                }),
-                param_range: Some(diff.param_range),
-            },
-            point,
-            normal,
-        });
+        return evaluate_face_differential(solid, evaluated, face_key, mode, inputs);
     }
     let result = solid
-        .body_face_evaluate(scope, guid, face_key, mode, inputs)
+        .body_face_evaluate(
+            evaluated.scope(),
+            evaluated.document_guid(),
+            face_key,
+            mode,
+            inputs,
+        )
         .map_err(|e| wire_err(METHOD_BODY_FACE_EVALUATE, e))?;
     let point = first_vec3(result.points.as_deref());
     let normal = first_vec3(result.normals.as_deref());
@@ -167,6 +134,71 @@ fn evaluate_face_mode(
         point,
         normal,
     })
+}
+
+fn evaluate_face_differential(
+    solid: &NamedSolid,
+    evaluated: &EvaluatedPart,
+    face_key: &str,
+    mode: &str,
+    inputs: &[f64],
+) -> Result<FaceEvaluateResponse, DomainError> {
+    let diff = solid
+        .body_face_evaluate_differential(
+            evaluated.scope(),
+            evaluated.document_guid(),
+            face_key,
+            mode,
+            inputs,
+        )
+        .map_err(|e| wire_err(METHOD_BODY_FACE_EVALUATE, e))?;
+    let point = first_vec3(diff.points.as_deref());
+    let normal = first_vec3(diff.normals.as_deref());
+    let curvature = diff.curvature.map(map_curvature_samples);
+    let second_derivatives = diff.second_derivatives.map(map_second_derivative_samples);
+    Ok(FaceEvaluateResponse {
+        result: FaceEvaluateResult {
+            points: diff.points,
+            normals: diff.normals,
+            u_tangents: diff.u_tangents,
+            v_tangents: diff.v_tangents,
+            u_vs: None,
+            curvature,
+            second_derivatives,
+            param_range: Some(diff.param_range),
+        },
+        point,
+        normal,
+    })
+}
+
+fn map_curvature_samples(
+    samples: Vec<crate::kernel::FaceCurvatureSample>,
+) -> Vec<WireFaceCurvatureSample> {
+    samples
+        .into_iter()
+        .map(|s| WireFaceCurvatureSample {
+            k1: s.k1,
+            k2: s.k2,
+            dir1: s.dir1,
+            dir2: s.dir2,
+            gaussian: s.gaussian,
+            mean: s.mean,
+        })
+        .collect()
+}
+
+fn map_second_derivative_samples(
+    samples: Vec<crate::kernel::FaceSecondDerivativeSample>,
+) -> Vec<WireFaceSecondDerivativeSample> {
+    samples
+        .into_iter()
+        .map(|s| WireFaceSecondDerivativeSample {
+            duu: s.duu,
+            duv: s.duv,
+            dvv: s.dvv,
+        })
+        .collect()
 }
 
 pub(super) fn resolve_body<'a>(

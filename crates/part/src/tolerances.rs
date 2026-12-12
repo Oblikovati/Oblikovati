@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Named geometric, kernel, surfacing, and analytic tolerances for `oblikovati-part` (`ADR-0047`).
 
+/// Angular bound tolerance for 3D spatial pipe-shell sweeps (`// tol:sweep-angular`).
+pub(crate) const SWEEP_ANGULAR_TOL: f64 = 1.0e-3;
+
+/// Default planarity, spatial sweep cap, and repair-stitch tolerance floor (`// tol:planarity-sew`).
+pub(crate) const PLANARITY_SEW_TOL: f64 = 1.0e-4;
+
 /// Coarse numerical/convergence tolerance in working length units (`// tol:solver-coarse`).
 pub(crate) const COARSE_SOLVER_TOL: f64 = 1.0e-5;
 

@@ -38,6 +38,7 @@ mod wire_surfacing_inspect;
 mod wire_surfacing_locators;
 mod wire_surfacing_mesh;
 mod wire_surfacing_primary;
+mod wire_surfacing_refs;
 mod wire_surfacing_studio;
 mod wire_surfacing_subd;
 mod wire_surfacing_trim;

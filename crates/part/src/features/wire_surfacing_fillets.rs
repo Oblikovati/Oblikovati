@@ -1,33 +1,47 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Wire handlers for F05 Class-A fillets, freeform blends, and automotive flanges (#4252).
+//! Wire handlers for F05 Class-A fillets, freeform blends, and automotive flanges (#4252, #4261).
+//! All surface inputs resolve via canonical `(FeatureId, ReferenceKey)` selectors and record `reads()`.
 
 use crate::{
     document::PartDocument,
-    feature::{part::PartFeatureDefinition, surfacing_feature::SurfacingOperation},
-    features::{wire_helpers::wire_err, wire_surfacing::finalize_surfacing_feature},
+    eval::PartEvaluationService,
+    feature::{
+        part::PartFeatureDefinition,
+        surfacing_feature::{SurfacingInputRefs, SurfacingOperation},
+    },
+    features::{
+        wire_helpers::wire_err,
+        wire_surfacing_refs::{
+            ResolvedSurfaceInput, collect_refs, finalize_with_refs, opt_bool, opt_f64, opt_name,
+            opt_serde, opt_usize, opt_vec3, parse_scalar_length, parse_scalar_number,
+            resolve_surface_field, resolve_surface_value,
+        },
+    },
     surfacing::{
         ContinuityOrder,
         fillets_blends::{
-            FilletTrimType, FlangeDirection, FlangeSpec, FreeformBlendSpec, SurfaceEdgeSide,
-            SurfaceFilletMode, SurfaceFilletSpec,
+            FlangeDirection, FlangeSpec, FreeformBlendSpec, SurfaceEdgeSide, SurfaceFilletMode,
+            SurfaceFilletSpec,
         },
-        primary_surfaces::NurbsSurfacePatch,
     },
 };
+use oblikovati_api::wire::featureargs::KIND_SURFACE_FILLET;
 use oblikovati_foundation::DomainError;
-use serde::Deserialize;
 use serde_json::Value;
+
+type ParsedSurfacing = (Option<String>, SurfacingOperation, SurfacingInputRefs);
 
 /// Parse `features.add` for F05 Class-A fillet/blend/flange kinds (`surfaceFillet`, `freeformBlend`, `flange`).
 pub(crate) fn wire_add_surfacing_fillet(
-    doc: &PartDocument,
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     kind: &str,
     p: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let (requested, op) = match kind {
-        "surfaceFillet" => parse_surface_fillet(p)?,
-        "freeformBlend" => parse_freeform_blend(p)?,
-        "flange" => parse_flange(p)?,
+    let (requested, op, refs) = match kind {
+        KIND_SURFACE_FILLET => parse_surface_fillet(doc, eval, p)?,
+        "freeformBlend" => parse_freeform_blend(doc, eval, p)?,
+        "flange" => parse_flange(doc, eval, p)?,
         other => {
             return Err(wire_err(
                 "surfacing fillet kind",
@@ -35,200 +49,198 @@ pub(crate) fn wire_add_surfacing_fillet(
             ));
         }
     };
-    finalize_surfacing_feature(doc, kind, requested, op)
+    finalize_with_refs(doc, kind, requested, op, refs)
 }
 
-fn parse_surface_fillet(p: &Value) -> Result<(Option<String>, SurfacingOperation), DomainError> {
-    let args: SurfaceFilletWireArgs =
-        serde_json::from_value(p.clone()).map_err(|e| wire_err("surfaceFillet", e))?;
-    let spec = match args.spec {
-        Some(spec) => spec,
-        None => {
-            let surface_a = args
-                .surface_a
-                .ok_or_else(|| wire_err("surfaceFillet", "spec or surfaceA/surfaceB"))?;
-            let surface_b = args
-                .surface_b
-                .ok_or_else(|| wire_err("surfaceFillet", "surfaceB"))?;
-            let radius = args.radius.unwrap_or(1.0);
-            if !radius.is_finite() || radius <= 0.0 {
-                return Err(wire_err("surfaceFillet.radius", "positive finite radius"));
-            }
-            SurfaceFilletSpec {
-                surface_a,
-                surface_b,
-                mode: args.mode.unwrap_or(SurfaceFilletMode::Circular),
-                radius,
-                radius_law: None,
-                form_factor: args.form_factor.unwrap_or(1.0),
-                continuity: args.continuity.unwrap_or(ContinuityOrder::G1Tangent),
-                trim_type: args.trim_type.unwrap_or_default(),
-                flip_normal_a: args.flip_normal_a.unwrap_or(false),
-                flip_normal_b: args.flip_normal_b.unwrap_or(false),
-                u_samples: args.u_samples.unwrap_or(9),
-            }
-        }
+fn parse_surface_fillet(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    p: &Value,
+) -> Result<ParsedSurfacing, DomainError> {
+    if let Some(spec) = opt_serde::<SurfaceFilletSpec>(p, "spec") {
+        let op = SurfacingOperation::SurfaceFillet {
+            spec: Box::new(spec),
+        };
+        return Ok((opt_name(p), op, SurfacingInputRefs::default()));
+    }
+    let (a, b) = resolve_surface_pair(doc, eval, p, KIND_SURFACE_FILLET)?;
+    let spec = build_fillet_spec(doc, p, a.patch, b.patch)?;
+    let refs = SurfacingInputRefs {
+        body_refs: collect_refs([a.geom_ref, b.geom_ref]),
+        ..Default::default()
     };
     Ok((
-        args.name,
+        opt_name(p),
         SurfacingOperation::SurfaceFillet {
             spec: Box::new(spec),
         },
+        refs,
     ))
 }
 
-fn parse_freeform_blend(p: &Value) -> Result<(Option<String>, SurfacingOperation), DomainError> {
-    let args: FreeformBlendWireArgs =
-        serde_json::from_value(p.clone()).map_err(|e| wire_err("freeformBlend", e))?;
-    let spec = match args.spec {
-        Some(spec) => spec,
-        None => {
-            let surface_a = args
-                .surface_a
-                .ok_or_else(|| wire_err("freeformBlend", "spec or surfaceA/surfaceB"))?;
-            let surface_b = args
-                .surface_b
-                .ok_or_else(|| wire_err("freeformBlend", "surfaceB"))?;
-            let default_cont = args.continuity.unwrap_or(ContinuityOrder::G2Curvature);
-            FreeformBlendSpec {
-                surface_a,
-                edge_a: args.edge_a.unwrap_or(SurfaceEdgeSide::UMax),
-                surface_b,
-                edge_b: args.edge_b.unwrap_or(SurfaceEdgeSide::UMin),
-                continuity_a: args.continuity_a.unwrap_or(default_cont),
-                continuity_b: args.continuity_b.unwrap_or(default_cont),
-                scale_a: args.scale_a.unwrap_or(1.0),
-                scale_b: args.scale_b.unwrap_or(1.0),
-                crown: args.crown.unwrap_or(0.0),
-                flip_edge_b: args.flip_edge_b.unwrap_or(false),
-            }
-        }
+fn build_fillet_spec(
+    doc: &PartDocument,
+    p: &Value,
+    surface_a: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
+    surface_b: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
+) -> Result<SurfaceFilletSpec, DomainError> {
+    let radius = parse_scalar_length(doc, p, "radius", 1.0)?;
+    if !radius.is_finite() || radius <= 0.0 {
+        return Err(wire_err("surfaceFillet.radius", "positive finite radius"));
+    }
+    Ok(SurfaceFilletSpec {
+        surface_a,
+        surface_b,
+        mode: opt_serde(p, "mode")
+            .or_else(|| opt_serde(p, "sectionMode"))
+            .unwrap_or(SurfaceFilletMode::Circular),
+        radius,
+        radius_law: None,
+        form_factor: parse_scalar_number(doc, p, "formFactor", 1.0, "formFactor")?,
+        continuity: opt_serde(p, "continuity").unwrap_or(ContinuityOrder::G1Tangent),
+        trim_type: opt_serde(p, "trimType").unwrap_or_default(),
+        flip_normal_a: opt_bool(p, "flipNormalA").unwrap_or(false),
+        flip_normal_b: opt_bool(p, "flipNormalB").unwrap_or(false),
+        u_samples: opt_usize(p, "uSamples").unwrap_or(9),
+    })
+}
+
+fn parse_freeform_blend(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    p: &Value,
+) -> Result<ParsedSurfacing, DomainError> {
+    if let Some(spec) = opt_serde::<FreeformBlendSpec>(p, "spec") {
+        let op = SurfacingOperation::FreeformBlend {
+            spec: Box::new(spec),
+        };
+        return Ok((opt_name(p), op, SurfacingInputRefs::default()));
+    }
+    let (a, b) = resolve_surface_pair(doc, eval, p, "freeformBlend")?;
+    let spec = build_freeform_blend_spec(p, a.patch, b.patch);
+    let refs = SurfacingInputRefs {
+        body_refs: collect_refs([a.geom_ref, b.geom_ref]),
+        ..Default::default()
     };
     Ok((
-        args.name,
+        opt_name(p),
         SurfacingOperation::FreeformBlend {
             spec: Box::new(spec),
         },
+        refs,
     ))
 }
 
-fn parse_flange(p: &Value) -> Result<(Option<String>, SurfacingOperation), DomainError> {
-    let args: FlangeWireArgs =
-        serde_json::from_value(p.clone()).map_err(|e| wire_err("flange", e))?;
-    let spec = match args.spec {
-        Some(spec) => spec,
-        None => {
-            let base_surface = args
-                .base_surface
-                .ok_or_else(|| wire_err("flange", "spec or baseSurface"))?;
-            let direction = args
-                .direction
-                .or_else(|| args.pull_direction.map(FlangeDirection::PullDirection))
-                .unwrap_or(FlangeDirection::SurfaceNormal);
-            FlangeSpec {
-                base_surface,
-                edge: args.edge.unwrap_or(SurfaceEdgeSide::UMax),
-                direction,
-                draft_angle_deg: args.draft_angle_deg.or(args.angle_deg).unwrap_or(0.0),
-                length: args.length.or(args.height).unwrap_or(1.0),
-                crown: args.crown.unwrap_or(0.0),
-                flip: args.flip.unwrap_or(false),
-            }
-        }
+fn build_freeform_blend_spec(
+    p: &Value,
+    surface_a: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
+    surface_b: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
+) -> FreeformBlendSpec {
+    let default_cont = opt_serde(p, "continuity").unwrap_or(ContinuityOrder::G2Curvature);
+    FreeformBlendSpec {
+        surface_a,
+        edge_a: opt_serde(p, "edgeA").unwrap_or(SurfaceEdgeSide::UMax),
+        surface_b,
+        edge_b: opt_serde(p, "edgeB").unwrap_or(SurfaceEdgeSide::UMin),
+        continuity_a: opt_serde(p, "continuityA").unwrap_or(default_cont),
+        continuity_b: opt_serde(p, "continuityB").unwrap_or(default_cont),
+        scale_a: opt_f64(p, "scaleA").unwrap_or(1.0),
+        scale_b: opt_f64(p, "scaleB").unwrap_or(1.0),
+        crown: opt_f64(p, "crown").unwrap_or(0.0),
+        flip_edge_b: opt_bool(p, "flipEdgeB").unwrap_or(false),
+    }
+}
+
+fn parse_flange(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    p: &Value,
+) -> Result<ParsedSurfacing, DomainError> {
+    if let Some(spec) = opt_serde::<FlangeSpec>(p, "spec") {
+        return Ok((
+            opt_name(p),
+            SurfacingOperation::Flange {
+                spec: Box::new(spec),
+            },
+            SurfacingInputRefs::default(),
+        ));
+    }
+    let base = resolve_surface_field(
+        doc,
+        eval,
+        p,
+        &["baseRef", "targetRef", "baseSurface"],
+        "targetFeatureId",
+        &["targetFaceKey", "targetBodyKey", "referenceKey", "bodyKey"],
+        "flange.baseSurface",
+    )?;
+    let spec = build_flange_spec(p, base.patch);
+    let refs = SurfacingInputRefs {
+        body_refs: collect_refs([base.geom_ref]),
+        ..Default::default()
     };
     Ok((
-        args.name,
+        opt_name(p),
         SurfacingOperation::Flange {
             spec: Box::new(spec),
         },
+        refs,
     ))
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct SurfaceFilletWireArgs {
-    #[serde(default)]
-    name: Option<String>,
-    #[serde(default)]
-    spec: Option<SurfaceFilletSpec>,
-    #[serde(default)]
-    surface_a: Option<NurbsSurfacePatch>,
-    #[serde(default)]
-    surface_b: Option<NurbsSurfacePatch>,
-    #[serde(default)]
-    mode: Option<SurfaceFilletMode>,
-    #[serde(default)]
-    radius: Option<f64>,
-    #[serde(default)]
-    form_factor: Option<f64>,
-    #[serde(default)]
-    continuity: Option<ContinuityOrder>,
-    #[serde(default)]
-    trim_type: Option<FilletTrimType>,
-    #[serde(default)]
-    flip_normal_a: Option<bool>,
-    #[serde(default)]
-    flip_normal_b: Option<bool>,
-    #[serde(default)]
-    u_samples: Option<usize>,
+fn build_flange_spec(
+    p: &Value,
+    base_surface: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
+) -> FlangeSpec {
+    let direction = opt_serde(p, "direction")
+        .or_else(|| opt_vec3(p, "pullDirection").map(FlangeDirection::PullDirection))
+        .unwrap_or(FlangeDirection::SurfaceNormal);
+    FlangeSpec {
+        base_surface,
+        edge: opt_serde(p, "edge").unwrap_or(SurfaceEdgeSide::UMax),
+        direction,
+        draft_angle_deg: opt_f64(p, "draftAngleDeg")
+            .or_else(|| opt_f64(p, "angleDeg"))
+            .unwrap_or(0.0),
+        length: opt_f64(p, "length")
+            .or_else(|| opt_f64(p, "height"))
+            .unwrap_or(1.0),
+        crown: opt_f64(p, "crown").unwrap_or(0.0),
+        flip: opt_bool(p, "flip").unwrap_or(false),
+    }
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct FreeformBlendWireArgs {
-    #[serde(default)]
-    name: Option<String>,
-    #[serde(default)]
-    spec: Option<FreeformBlendSpec>,
-    #[serde(default)]
-    surface_a: Option<NurbsSurfacePatch>,
-    #[serde(default)]
-    surface_b: Option<NurbsSurfacePatch>,
-    #[serde(default)]
-    edge_a: Option<SurfaceEdgeSide>,
-    #[serde(default)]
-    edge_b: Option<SurfaceEdgeSide>,
-    #[serde(default)]
-    continuity: Option<ContinuityOrder>,
-    #[serde(default)]
-    continuity_a: Option<ContinuityOrder>,
-    #[serde(default)]
-    continuity_b: Option<ContinuityOrder>,
-    #[serde(default)]
-    scale_a: Option<f64>,
-    #[serde(default)]
-    scale_b: Option<f64>,
-    #[serde(default)]
-    crown: Option<f64>,
-    #[serde(default)]
-    flip_edge_b: Option<bool>,
+fn resolve_surface_pair(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    p: &Value,
+    label: &str,
+) -> Result<(ResolvedSurfaceInput, ResolvedSurfaceInput), DomainError> {
+    let val_a = first_set_or_obj_value(p, "setA", &["surfaceARef", "surfaceA"], label)?;
+    let val_b = first_set_or_obj_value(p, "setB", &["surfaceBRef", "surfaceB"], label)?;
+    let a = resolve_surface_value(doc, eval, val_a, &format!("{label}.surfaceA"))?;
+    let b = resolve_surface_value(doc, eval, val_b, &format!("{label}.surfaceB"))?;
+    Ok((a, b))
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct FlangeWireArgs {
-    #[serde(default)]
-    name: Option<String>,
-    #[serde(default)]
-    spec: Option<FlangeSpec>,
-    #[serde(default)]
-    base_surface: Option<NurbsSurfacePatch>,
-    #[serde(default)]
-    edge: Option<SurfaceEdgeSide>,
-    #[serde(default)]
-    direction: Option<FlangeDirection>,
-    #[serde(default)]
-    pull_direction: Option<[f64; 3]>,
-    #[serde(default)]
-    draft_angle_deg: Option<f64>,
-    #[serde(default)]
-    angle_deg: Option<f64>,
-    #[serde(default)]
-    length: Option<f64>,
-    #[serde(default)]
-    height: Option<f64>,
-    #[serde(default)]
-    crown: Option<f64>,
-    #[serde(default)]
-    flip: Option<bool>,
+fn first_set_or_obj_value<'a>(
+    p: &'a Value,
+    set_key: &str,
+    obj_keys: &[&str],
+    label: &str,
+) -> Result<&'a Value, DomainError> {
+    if let Some(arr) = p.get(set_key).and_then(Value::as_array) {
+        return arr.first().ok_or_else(|| {
+            wire_err(
+                format!("{label}.{set_key}"),
+                "non-empty SurfacingEntityRef array",
+            )
+        });
+    }
+    for &k in obj_keys {
+        if let Some(v) = p.get(k).filter(|v| !v.is_null()) {
+            return Ok(v);
+        }
+    }
+    Err(wire_err(label, format!("{set_key} or {}", obj_keys[0])))
 }

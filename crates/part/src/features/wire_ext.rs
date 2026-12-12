@@ -15,11 +15,15 @@ use crate::{
     kernel::{NamedSolid, body_queries::hex_key},
 };
 use oblikovati_api::wire::{
-    BodyInfo, BodyListResult, BodyTopology, BrepHandleArgs, BrepListResult, CreatePrimitiveArgs,
-    ListWorkSurfacesResult, METHOD_BODY_LIST, METHOD_BREP_CREATE_FROM_DEFINITION,
-    METHOD_BREP_CREATE_PRIMITIVE, METHOD_BREP_DELETE, METHOD_BREP_DESCRIBE, METHOD_BREP_LIST,
-    METHOD_MODEL_REFERENCE_KEYS, METHOD_SKETCH_PROJECT_CUT_EDGES, METHOD_WORK_SURFACES_LIST,
-    ReferenceKeysResult, TopologyRef, WorkSurfaceInfo,
+    BodyInfo, BodyListResult, BodyTopology, BrepCreateFromDefinitionArgs, BrepHandleArgs,
+    BrepListResult, CreatePrimitiveArgs, ListWorkSurfacesResult, METHOD_BODY_LIST,
+    METHOD_BREP_CREATE_FROM_DEFINITION, METHOD_BREP_CREATE_PRIMITIVE, METHOD_BREP_DELETE,
+    METHOD_BREP_DESCRIBE, METHOD_BREP_LIST, METHOD_MODEL_REFERENCE_KEYS,
+    METHOD_SKETCH_PROJECT_CUT_EDGES, METHOD_WORK_SURFACES_LIST, ReferenceKeysResult, TopologyRef,
+    WorkSurfaceInfo,
+    featureargs::{
+        KIND_NON_PARAMETRIC_BASE_FEATURE, KIND_STITCH, NonParametricBaseFeature, Stitch,
+    },
 };
 use oblikovati_foundation::DomainError;
 use serde::{Deserialize, Serialize};
@@ -32,24 +36,7 @@ pub(crate) fn dispatch_extended(
     method: &str,
     json: &str,
 ) -> Result<String, DomainError> {
-    if let Some(reply) =
-        crate::features::wire_surfacing::try_dispatch_surfacing(doc, eval, method, json)
-    {
-        return reply;
-    }
-    if let Some(reply) =
-        crate::features::wire_surfacing_inspect::try_dispatch_inspect(doc, eval, method, json)
-    {
-        return reply;
-    }
-    if let Some(reply) =
-        crate::features::wire_surfacing_locators::try_dispatch_locators(doc, eval, method, json)
-    {
-        return reply;
-    }
-    if let Some(reply) =
-        crate::features::wire_surfacing_studio::try_dispatch_studio(doc, method, json)
-    {
+    if let Some(reply) = try_dispatch_surfacing_family(doc, eval, method, json) {
         return reply;
     }
     match method {
@@ -66,22 +53,40 @@ pub(crate) fn dispatch_extended(
     }
 }
 
+fn try_dispatch_surfacing_family(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    method: &str,
+    json: &str,
+) -> Option<Result<String, DomainError>> {
+    crate::features::wire_surfacing::try_dispatch_surfacing(doc, eval, method, json)
+        .or_else(|| {
+            crate::features::wire_surfacing_inspect::try_dispatch_inspect(doc, eval, method, json)
+        })
+        .or_else(|| {
+            crate::features::wire_surfacing_locators::try_dispatch_locators(doc, eval, method, json)
+        })
+        .or_else(|| crate::features::wire_surfacing_studio::try_dispatch_studio(doc, method, json))
+}
+
 /// Parse `features.add` for `kind = "nonParametricBaseFeature"`.
 pub(crate) fn wire_add_non_parametric(
     doc: &PartDocument,
     eval: &PartEvaluationService,
     p: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let input: NonParametricArgs =
-        serde_json::from_value(p.clone()).map_err(|e| wire_err("nonParametricBaseFeature", e))?;
+    let input: NonParametricBaseFeature = serde_json::from_value(p.clone())
+        .map_err(|e| wire_err(KIND_NON_PARAMETRIC_BASE_FEATURE, e))?;
     let body_def = resolve_npb_body(&input, eval)?;
-    let out_type = parse_output_type(input.output_type.as_deref(), body_def.solid)?;
+    let out_opt = (!input.output_type.trim().is_empty()).then_some(input.output_type.as_str());
+    let out_type = parse_output_type(out_opt, body_def.solid)?;
     let def = NonParametricBaseDefinition::new(body_def, out_type)
-        .map_err(|e| wire_err("nonParametricBaseFeature", e))?;
-    let name = input
-        .name
-        .filter(|n| !n.trim().is_empty())
-        .unwrap_or_else(|| format!("Base{}", doc.features().features().len() + 1));
+        .map_err(|e| wire_err(KIND_NON_PARAMETRIC_BASE_FEATURE, e))?;
+    let name = if input.name.trim().is_empty() {
+        format!("Base{}", doc.features().features().len() + 1)
+    } else {
+        input.name
+    };
     Ok((
         name,
         PartFeatureDefinition::NonParametricBase(Box::new(def)),
@@ -94,18 +99,24 @@ pub(crate) fn wire_add_stitch(
     eval: &mut PartEvaluationService,
     p: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let input: StitchArgs = serde_json::from_value(p.clone()).map_err(|e| wire_err("stitch", e))?;
-    let surfaces = resolve_stitch_surfaces(doc, eval, input.surfaces)?;
-    let tol_mm = parse_tolerance_mm(input.tolerance.as_deref())?;
+    let input: Stitch = serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_STITCH, e))?;
+    let surfaces = resolve_stitch_surfaces(doc, eval, extract_explicit_stitch_surfaces(p))?;
+    let tol_opt = (!input.tolerance.trim().is_empty()).then_some(input.tolerance.as_str());
+    let tol_mm = parse_tolerance_mm(tol_opt)?;
+    let maintain = if p.get("maintainAsSurface").is_some() {
+        input.maintain_as_surface
+    } else {
+        true
+    };
     let recipe = StitchRecipe {
         version: 1,
         surfaces,
-        maintain_as_surface: input.maintain_as_surface.unwrap_or(true),
+        maintain_as_surface: maintain,
         maximum_tolerance_mm: tol_mm,
-        show_edge_conditions: input.show_edge_conditions.unwrap_or(false),
-        show_near_tangent: input.show_near_tangent.unwrap_or(false),
+        show_edge_conditions: false,
+        show_near_tangent: false,
     };
-    let def = StitchDefinition::from_recipe(recipe).map_err(|e| wire_err("stitch", e))?;
+    let def = StitchDefinition::from_recipe(recipe).map_err(|e| wire_err(KIND_STITCH, e))?;
     let name = format!("Stitch Surface{}", doc.features().features().len() + 1);
     Ok((name, PartFeatureDefinition::Stitch(Box::new(def))))
 }
@@ -168,10 +179,11 @@ fn handle_brep_from_def(
     eval: &mut PartEvaluationService,
     json: &str,
 ) -> Result<String, DomainError> {
-    let args: BrepDefArgs = decode_json(METHOD_BREP_CREATE_FROM_DEFINITION, json)?;
+    let args: BrepCreateFromDefinitionArgs = decode_json(METHOD_BREP_CREATE_FROM_DEFINITION, json)?;
+    let model = BrepBodyModel::from(&args.definition);
     let res = eval
         .transient_brep_mut()
-        .create_from_model_definition(&args.definition)
+        .create_from_model_definition(&model)
         .map_err(|e| wire_err(METHOD_BREP_CREATE_FROM_DEFINITION, e))?;
     encode_json(&res)
 }
@@ -212,7 +224,7 @@ fn build_body_info(
     solid: &NamedSolid,
     evaluated: &EvaluatedPart,
 ) -> Result<BodyInfo, DomainError> {
-    let (raw_key, topo) = body_key_and_topo(solid, evaluated, "body.list")?;
+    let (raw_key, topo) = body_key_and_topo(solid, evaluated, METHOD_BODY_LIST)?;
     Ok(BodyInfo {
         index: index as i64,
         name: format!("Body{}", feature_id.0),
@@ -244,7 +256,7 @@ pub(super) fn work_surfaces_snapshot(
     let evaluated = eval.evaluate(doc)?;
     let mut surfaces = Vec::new();
     for (index, ((fid, _), solid)) in evaluated.evaluation().ordered_body_slots().enumerate() {
-        let (raw_key, topo) = body_key_and_topo(solid, &evaluated, "workSurfaces.list")?;
+        let (raw_key, topo) = body_key_and_topo(solid, &evaluated, METHOD_WORK_SURFACES_LIST)?;
         if !topo.solid {
             surfaces.push(work_surface_info(doc, index as i64, fid, raw_key));
         }
@@ -311,21 +323,23 @@ fn to_topo_refs(keys: Vec<Vec<u8>>) -> Vec<TopologyRef> {
 }
 
 fn resolve_npb_body(
-    input: &NonParametricArgs,
+    input: &NonParametricBaseFeature,
     eval: &PartEvaluationService,
 ) -> Result<BrepBodyModel, DomainError> {
-    if let Some(handle) = input.body_handle.filter(|&h| h > 0) {
+    if input.body_handle > 0 {
+        let handle = i64::try_from(input.body_handle)
+            .map_err(|e| wire_err(KIND_NON_PARAMETRIC_BASE_FEATURE, e))?;
         return eval
             .transient_brep()
             .definition_for_handle(handle)
             .cloned()
-            .map_err(|e| wire_err("nonParametricBaseFeature", e));
+            .map_err(|e| wire_err(KIND_NON_PARAMETRIC_BASE_FEATURE, e));
     }
-    let val = input
+    let def = input
         .definition
-        .clone()
-        .ok_or_else(|| wire_err("nonParametricBaseFeature", "bodyHandle or definition"))?;
-    serde_json::from_value(val).map_err(|e| wire_err("nonParametricBaseFeature", e))
+        .as_deref()
+        .ok_or_else(|| wire_err(KIND_NON_PARAMETRIC_BASE_FEATURE, "bodyHandle or definition"))?;
+    Ok(BrepBodyModel::from(def))
 }
 
 fn parse_output_type(
@@ -334,9 +348,20 @@ fn parse_output_type(
 ) -> Result<NonParametricBaseOutputType, DomainError> {
     match raw.map(str::trim).filter(|s| !s.is_empty()) {
         Some(text) => NonParametricBaseOutputType::parse(text)
-            .map_err(|e| wire_err("nonParametricBaseFeature", e)),
+            .map_err(|e| wire_err(KIND_NON_PARAMETRIC_BASE_FEATURE, e)),
         None => Ok(NonParametricBaseOutputType::default_for_solid(solid)),
     }
+}
+
+fn extract_explicit_stitch_surfaces(p: &Value) -> Option<Vec<String>> {
+    p.get("surfaces")?
+        .as_array()
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|v| v.as_str().map(str::to_owned))
+                .collect::<Vec<_>>()
+        })
+        .filter(|list| !list.is_empty())
 }
 
 fn resolve_stitch_surfaces(
@@ -350,7 +375,7 @@ fn resolve_stitch_surfaces(
     let evaluated = eval.evaluate(doc)?;
     let mut keys = Vec::new();
     for (_, solid) in evaluated.evaluation().ordered_body_slots() {
-        if let Ok((raw_key, topo)) = body_key_and_topo(solid, &evaluated, "stitch")
+        if let Ok((raw_key, topo)) = body_key_and_topo(solid, &evaluated, KIND_STITCH)
             && !topo.solid
         {
             keys.push(raw_key.to_vec());
@@ -400,37 +425,4 @@ pub(super) fn decode_json<T: for<'de> Deserialize<'de>>(
 
 pub(super) fn encode_json<T: Serialize>(value: &T) -> Result<String, DomainError> {
     serde_json::to_string(value).map_err(|e| wire_err("wire encode", e))
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct NonParametricArgs {
-    #[serde(default)]
-    body_handle: Option<i64>,
-    #[serde(default)]
-    definition: Option<Value>,
-    #[serde(default)]
-    output_type: Option<String>,
-    #[serde(default)]
-    name: Option<String>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct StitchArgs {
-    #[serde(default)]
-    surfaces: Option<Vec<String>>,
-    #[serde(default)]
-    tolerance: Option<String>,
-    #[serde(default)]
-    maintain_as_surface: Option<bool>,
-    #[serde(default)]
-    show_edge_conditions: Option<bool>,
-    #[serde(default)]
-    show_near_tangent: Option<bool>,
-}
-
-#[derive(Deserialize)]
-struct BrepDefArgs {
-    definition: BrepBodyModel,
 }

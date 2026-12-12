@@ -281,25 +281,47 @@ fn project_onto_target(
             )
             .map_err(|e| wire_err(METHOD_INSPECT_DEVIATION_MAP, e))?;
         let proj_pts = proj.points.unwrap_or_default();
-        for (idx, q) in proj_pts.as_chunks::<3>().0.iter().enumerate() {
-            if idx >= points.len() {
-                break;
-            }
-            let p = points[idx];
-            let (dx, dy, dz) = (p[0] - q[0], p[1] - q[1], p[2] - q[2]);
-            let d = (dx * dx + dy * dy + dz * dz).sqrt();
-            if d < best_dist[idx] {
-                best_dist[idx] = d;
-                let n = normals[idx];
-                best_signed[idx] = if dx * n[0] + dy * n[1] + dz * n[2] < 0.0 {
-                    -d
-                } else {
-                    d
-                };
-            }
-        }
+        update_best_projections(points, normals, &proj_pts, &mut best_dist, &mut best_signed);
     }
-    Ok((0..points.len())
+    Ok(build_deviation_samples(points, &best_dist, &best_signed))
+}
+
+fn update_best_projections(
+    points: &[[f64; 3]],
+    normals: &[[f64; 3]],
+    proj_pts: &[f64],
+    best_dist: &mut [f64],
+    best_signed: &mut [f64],
+) {
+    for (idx, q) in proj_pts
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .take(points.len())
+        .enumerate()
+    {
+        let p = points[idx];
+        let (dx, dy, dz) = (p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+        let d = (dx * dx + dy * dy + dz * dz).sqrt();
+        if d >= best_dist[idx] {
+            continue;
+        }
+        best_dist[idx] = d;
+        let n = normals[idx];
+        best_signed[idx] = if dx * n[0] + dy * n[1] + dz * n[2] < 0.0 {
+            -d
+        } else {
+            d
+        };
+    }
+}
+
+fn build_deviation_samples(
+    points: &[[f64; 3]],
+    best_dist: &[f64],
+    best_signed: &[f64],
+) -> Vec<DeviationSample> {
+    (0..points.len())
         .map(|i| DeviationSample {
             point: points[i],
             distance: if best_dist[i].is_finite() {
@@ -309,7 +331,7 @@ fn project_onto_target(
             },
             signed_distance: best_signed[i],
         })
-        .collect())
+        .collect()
 }
 
 fn handle_edge_evaluate(

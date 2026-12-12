@@ -18,3 +18,6 @@ pub(crate) const SLICE_BOUNDARY_EPS: f64 = 1.0e-5;
 
 /// Annotation, dimension, and auxiliary-view validation epsilon.
 pub(crate) const MODEL_EPS: f64 = 1.0e-9;
+
+/// Drawing projection sewing and maximum-tolerance floor.
+pub(crate) const PROJECTION_SEW_TOL: f64 = 1.0e-4;
