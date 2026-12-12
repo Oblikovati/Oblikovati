@@ -14,7 +14,16 @@ pub struct ViewportSketchPalette {
     pub(crate) curvature: Rgba,
 }
 impl ViewportSketchPalette {
-    /// Copy the same semantic tokens as Go's sketchThemeColors; example: `ViewportSketchPalette::from_theme(library.active())`.
+    /// Copy the same semantic tokens as Go's `sketchThemeColors`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_model::theme::ThemeDefinition;
+    /// use oblikovati_viewport::ViewportSketchPalette;
+    /// let theme = ThemeDefinition::dark().unwrap();
+    /// let palette = ViewportSketchPalette::from_theme(&theme);
+    /// assert!(palette.geometry().a > 0.0);
+    /// ```
     pub fn from_theme(theme: &ThemeDefinition) -> Self {
         let light_bg = is_light_background(&theme.color(&oblikovati_api::types::TOKEN_VIEWPORT_BG));
         Self {
@@ -31,23 +40,68 @@ impl ViewportSketchPalette {
             curvature: curvature_color(light_bg),
         }
     }
+
     /// Colour for under-constrained sketch geometry.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_model::theme::ThemeDefinition;
+    /// use oblikovati_viewport::ViewportSketchPalette;
+    /// let palette = ViewportSketchPalette::from_theme(&ThemeDefinition::dark().unwrap());
+    /// assert!(palette.geometry().a > 0.0);
+    /// ```
     pub fn geometry(&self) -> &Rgba {
         &self.geometry
     }
+
     /// Colour for fully constrained sketch geometry.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_model::theme::ThemeDefinition;
+    /// use oblikovati_viewport::ViewportSketchPalette;
+    /// let palette = ViewportSketchPalette::from_theme(&ThemeDefinition::dark().unwrap());
+    /// assert!(palette.fully_constrained().g > 0.0);
+    /// ```
     pub fn fully_constrained(&self) -> &Rgba {
         &self.fully_constrained
     }
+
     /// Colour for over-constrained or conflicting sketch geometry.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_model::theme::ThemeDefinition;
+    /// use oblikovati_viewport::ViewportSketchPalette;
+    /// let palette = ViewportSketchPalette::from_theme(&ThemeDefinition::dark().unwrap());
+    /// assert!(palette.over_constrained().a > 0.0);
+    /// ```
     pub fn over_constrained(&self) -> &Rgba {
         &self.over_constrained
     }
+
     /// Colour for construction sketch geometry.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_model::theme::ThemeDefinition;
+    /// use oblikovati_viewport::ViewportSketchPalette;
+    /// let palette = ViewportSketchPalette::from_theme(&ThemeDefinition::dark().unwrap());
+    /// assert!(palette.construction().b > 0.0);
+    /// ```
     pub fn construction(&self) -> &Rgba {
         &self.construction
     }
+
     /// Colour for projected sketch geometry.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_model::theme::ThemeDefinition;
+    /// use oblikovati_viewport::ViewportSketchPalette;
+    /// let palette = ViewportSketchPalette::from_theme(&ThemeDefinition::dark().unwrap());
+    /// assert!(palette.projected().a > 0.0);
+    /// ```
     pub fn projected(&self) -> &Rgba {
         &self.projected
     }
@@ -117,49 +171,5 @@ fn projected_color(light_bg: bool) -> Rgba {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn palettes_copy_exact_go_tokens_and_ignore_unrelated_chrome_edits() {
-        for theme in [
-            ThemeDefinition::dark().unwrap(),
-            ThemeDefinition::light().unwrap(),
-        ] {
-            let palette = ViewportSketchPalette::from_theme(&theme);
-            assert_eq!(
-                palette.geometry,
-                theme.color(&oblikovati_api::types::TOKEN_SKETCH_GEOMETRY)
-            );
-            assert_eq!(
-                palette.preview,
-                theme.color(&oblikovati_api::types::TOKEN_SKETCH_PREVIEW)
-            );
-            assert_eq!(
-                palette.selected,
-                theme.color(&oblikovati_api::types::TOKEN_SKETCH_SELECTED)
-            );
-            assert_eq!(
-                palette.candidate,
-                theme.color(&oblikovati_api::types::TOKEN_SKETCH_CANDIDATE)
-            );
-            assert!(
-                palette.curvature.g > palette.curvature.r.max(palette.curvature.b) + 0.15,
-                "expected green curvature comb color, got {:?}",
-                palette.curvature
-            );
-            let mut custom = theme.duplicate("Workshop").unwrap();
-            custom
-                .set_color(
-                    &oblikovati_api::types::TOKEN_CHROME_ACCENT,
-                    Rgba {
-                        r: 1.,
-                        g: 0.,
-                        b: 0.,
-                        a: 0.5,
-                    },
-                )
-                .unwrap();
-            assert_eq!(ViewportSketchPalette::from_theme(&custom), palette);
-        }
-    }
-}
+#[path = "sketch_palette_tests.rs"]
+mod tests;
