@@ -7,16 +7,15 @@ use crate::{
         part::PartFeatureDefinition,
         surfacing_feature::{SubdEdgeCrease, SurfacingOperation, freeform_to_subd_cage},
     },
-    features::{wire_helpers::wire_err, wire_surfacing::finalize_surfacing_feature},
+    features::{
+        wire_helpers::wire_err,
+        wire_surfacing::finalize_surfacing_feature,
+        wire_surfacing_refs::{opt_name, opt_serde, opt_str, opt_usize},
+    },
 };
 use oblikovati_foundation::DomainError;
-use serde::Deserialize;
 use serde_json::Value;
 use std::collections::BTreeMap;
-
-fn default_subdiv_levels() -> usize {
-    1
-}
 
 /// Parse `features.add` for F10 SubD kinds (`subdSurface`, `surfaceFromSubdiv`,
 /// `convertFreeformToNurbs`).
@@ -39,26 +38,9 @@ pub(crate) fn wire_add_surfacing_subd(
 }
 
 fn parse_subd_surface(p: &Value) -> Result<(Option<String>, SurfacingOperation), DomainError> {
-    let args: SubdSurfaceWireArgs =
-        serde_json::from_value(p.clone()).map_err(|e| wire_err("subdSurface", e))?;
-    validate_subd_params(
-        "subdSurface",
-        &args.vertices,
-        &args.faces,
-        args.subdiv_levels,
-        &args.edge_creases,
-        &args.vertex_creases,
-    )?;
-    Ok((
-        args.name,
-        SurfacingOperation::SubdSurface {
-            vertices: args.vertices,
-            faces: args.faces,
-            subdiv_levels: args.subdiv_levels,
-            edge_creases: args.edge_creases,
-            vertex_creases: args.vertex_creases,
-        },
-    ))
+    let vertices: Vec<[f64; 3]> = req_json_field(p, "vertices", "subdSurface")?;
+    let faces: Vec<Vec<usize>> = req_json_field(p, "faces", "subdSurface")?;
+    build_validated_subd_op("subdSurface", p, vertices, faces)
 }
 
 fn parse_convert_freeform(
@@ -66,33 +48,25 @@ fn parse_convert_freeform(
     kind: &str,
     p: &Value,
 ) -> Result<(Option<String>, SurfacingOperation), DomainError> {
-    let args: ConvertFreeformWireArgs =
-        serde_json::from_value(p.clone()).map_err(|e| wire_err(kind, e))?;
-    let (vertices, faces) = if !args.vertices.is_empty() && !args.faces.is_empty() {
-        (args.vertices, args.faces)
+    let vertices: Vec<[f64; 3]> = opt_serde(p, "vertices").unwrap_or_default();
+    let faces: Vec<Vec<usize>> = opt_serde(p, "faces").unwrap_or_default();
+    let (vertices, faces) = if !vertices.is_empty() && !faces.is_empty() {
+        (vertices, faces)
     } else {
-        resolve_freeform_cage(doc, kind, &args)?
+        resolve_freeform_cage(doc, kind, p)?
     };
-    build_validated_subd_op(
-        kind,
-        args.name,
-        vertices,
-        faces,
-        args.subdiv_levels,
-        args.edge_creases,
-        args.vertex_creases,
-    )
+    build_validated_subd_op(kind, p, vertices, faces)
 }
 
 fn build_validated_subd_op(
     kind: &str,
-    name: Option<String>,
+    p: &Value,
     vertices: Vec<[f64; 3]>,
     faces: Vec<Vec<usize>>,
-    subdiv_levels: usize,
-    edge_creases: Vec<SubdEdgeCrease>,
-    vertex_creases: BTreeMap<usize, f64>,
 ) -> Result<(Option<String>, SurfacingOperation), DomainError> {
+    let subdiv_levels = opt_usize(p, "subdivLevels").unwrap_or(1);
+    let edge_creases: Vec<SubdEdgeCrease> = parse_opt_field(p, "edgeCreases", kind)?;
+    let vertex_creases: BTreeMap<usize, f64> = parse_opt_field(p, "vertexCreases", kind)?;
     validate_subd_params(
         kind,
         &vertices,
@@ -101,30 +75,24 @@ fn build_validated_subd_op(
         &edge_creases,
         &vertex_creases,
     )?;
-    Ok((
-        name,
-        SurfacingOperation::SubdSurface {
-            vertices,
-            faces,
-            subdiv_levels,
-            edge_creases,
-            vertex_creases,
-        },
-    ))
+    let op = SurfacingOperation::SubdSurface {
+        vertices,
+        faces,
+        subdiv_levels,
+        edge_creases,
+        vertex_creases,
+    };
+    Ok((opt_name(p), op))
 }
-
-type SubdCageTuple = (Vec<[f64; 3]>, Vec<Vec<usize>>);
 
 fn resolve_freeform_cage(
     doc: &PartDocument,
     kind: &str,
-    args: &ConvertFreeformWireArgs,
-) -> Result<SubdCageTuple, DomainError> {
-    let name = args
-        .freeform_feature
-        .as_deref()
-        .or(args.source_feature.as_deref())
-        .or(args.feature.as_deref())
+    p: &Value,
+) -> Result<(Vec<[f64; 3]>, Vec<Vec<usize>>), DomainError> {
+    let name = opt_str(p, "freeformFeature")
+        .or_else(|| opt_str(p, "sourceFeature"))
+        .or_else(|| opt_str(p, "feature"))
         .ok_or_else(|| wire_err(kind, "freeformFeature name or vertices+faces cage"))?;
     let def = find_freeform_feature(doc, kind, name)?;
     let cage =
@@ -172,6 +140,15 @@ fn validate_subd_params(
     if vertices.iter().flatten().any(|v| !v.is_finite()) {
         return Err(wire_err(kind, "finite vertex coordinates"));
     }
+    validate_creases(kind, vertices.len(), edge_creases, vertex_creases)
+}
+
+fn validate_creases(
+    kind: &str,
+    vert_count: usize,
+    edge_creases: &[SubdEdgeCrease],
+    vertex_creases: &BTreeMap<usize, f64>,
+) -> Result<(), DomainError> {
     for crease in edge_creases {
         if !crease.sharpness.is_finite() || !(0.0..=1.0).contains(&crease.sharpness) {
             return Err(wire_err(
@@ -181,7 +158,7 @@ fn validate_subd_params(
         }
     }
     for (&v, &sharpness) in vertex_creases {
-        if v >= vertices.len() || !sharpness.is_finite() || !(0.0..=1.0).contains(&sharpness) {
+        if v >= vert_count || !sharpness.is_finite() || !(0.0..=1.0).contains(&sharpness) {
             return Err(wire_err(
                 format!("{kind}.vertexCreases"),
                 format!("valid vertex index with sharpness in [0.0, 1.0], got {v}:{sharpness}"),
@@ -191,40 +168,25 @@ fn validate_subd_params(
     Ok(())
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct SubdSurfaceWireArgs {
-    vertices: Vec<[f64; 3]>,
-    faces: Vec<Vec<usize>>,
-    #[serde(default = "default_subdiv_levels")]
-    subdiv_levels: usize,
-    #[serde(default)]
-    edge_creases: Vec<SubdEdgeCrease>,
-    #[serde(default)]
-    vertex_creases: BTreeMap<usize, f64>,
-    #[serde(default)]
-    name: Option<String>,
+fn req_json_field<T: serde::de::DeserializeOwned>(
+    p: &Value,
+    key: &str,
+    kind: &str,
+) -> Result<T, DomainError> {
+    let val = p
+        .get(key)
+        .filter(|v| !v.is_null())
+        .ok_or_else(|| wire_err(kind, key))?;
+    serde_json::from_value(val.clone()).map_err(|e| wire_err(format!("{kind}.{key}"), e))
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct ConvertFreeformWireArgs {
-    #[serde(default)]
-    freeform_feature: Option<String>,
-    #[serde(default)]
-    source_feature: Option<String>,
-    #[serde(default)]
-    feature: Option<String>,
-    #[serde(default)]
-    vertices: Vec<[f64; 3]>,
-    #[serde(default)]
-    faces: Vec<Vec<usize>>,
-    #[serde(default = "default_subdiv_levels")]
-    subdiv_levels: usize,
-    #[serde(default)]
-    edge_creases: Vec<SubdEdgeCrease>,
-    #[serde(default)]
-    vertex_creases: BTreeMap<usize, f64>,
-    #[serde(default)]
-    name: Option<String>,
+fn parse_opt_field<T: Default + serde::de::DeserializeOwned>(
+    p: &Value,
+    key: &str,
+    kind: &str,
+) -> Result<T, DomainError> {
+    let Some(val) = p.get(key).filter(|v| !v.is_null()) else {
+        return Ok(T::default());
+    };
+    serde_json::from_value(val.clone()).map_err(|e| wire_err(format!("{kind}.{key}"), e))
 }
