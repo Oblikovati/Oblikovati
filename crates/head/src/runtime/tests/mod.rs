@@ -4,6 +4,7 @@
 
 mod drawing_canvas_tests;
 mod express_producer_tests;
+mod surfacing_and_drag_wire_tests;
 mod updater_wire_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod wire_server_tests;
