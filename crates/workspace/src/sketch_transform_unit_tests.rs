@@ -195,11 +195,11 @@ fn sketch_transform_preserves_exact_move_rotate_copy_and_mirror() {
         },
     )
     .unwrap_err();
-    assert!(err.0.contains("move, rotate, copy, mirror"), "{err:?}");
+    assert!(err.0.contains("move, rotate, copy, or mirror"), "{err:?}");
 }
 
 #[test]
-fn sketch_transform_drag_preview_preserves_solved_preview_without_mutating_sketch() {
+fn sketch_transform_rejects_non_contract_drag_ops_and_plan_move_preserves_preview() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
     let mut guids = TransformTestGuids(200);
     let (sk, line_id, pts) = setup_sketch_with_line(&mut ws, &mut guids);
@@ -228,21 +228,42 @@ fn sketch_transform_drag_preview_preserves_solved_preview_without_mutating_sketc
     )
     .unwrap();
     let before = read_point_cm(&ws, sk, pts[1]);
-    let _: TransformSketchResult = call_wire(
+    for non_contract in ["drag", "dragPreview"] {
+        let err = call_wire::<_, TransformSketchResult>(
+            &mut ws,
+            &mut guids,
+            METHOD_SKETCH_TRANSFORM,
+            &TransformSketchArgs {
+                sketch_index: sk,
+                op: non_contract.into(),
+                entities: Some(vec![pts[1]]),
+                vector: Some(vec![20.0, 15.0]),
+                ..Default::default()
+            },
+        )
+        .unwrap_err();
+        assert!(
+            err.0.contains("expected move, rotate, copy, or mirror"),
+            "{err:?}"
+        );
+    }
+    let plan: oblikovati_api::wire::PlanSketchMoveResult = call_wire(
         &mut ws,
         &mut guids,
-        METHOD_SKETCH_TRANSFORM,
-        &TransformSketchArgs {
+        oblikovati_api::wire::METHOD_SKETCH_PLAN_MOVE,
+        &oblikovati_api::wire::PlanSketchMoveArgs {
             sketch_index: sk,
-            op: "dragPreview".into(),
             entities: Some(vec![pts[1]]),
             vector: Some(vec![20.0, 15.0]),
-            ..Default::default()
+            dimension_policy: oblikovati_api::types::SKETCH_MOVE_DIMENSION_NEVER,
+            geometric_policy: oblikovati_api::types::SKETCH_MOVE_GEOMETRIC_NEVER,
         },
     )
     .unwrap();
     assert_eq!(read_point_cm(&ws, sk, pts[1]), before);
-    let preview = ws.last_sketch_drag_preview().expect("preserved preview");
+    let preview = ws
+        .preview_pending_sketch_move(&plan.token)
+        .expect("preserved preview");
     assert_eq!(preview.scope, CertifiedMoveScope::GlobalAffine);
     let solved_end = preview
         .preview_points

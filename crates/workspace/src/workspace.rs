@@ -213,21 +213,6 @@ impl<F: DocumentFiles> Workspace<F> {
             .map(crate::CertifiedMovePreview::from_plan)
     }
 
-    /// Inspect the preserved certified preview from the most recent `sketch.transform` `"dragPreview"` call (#4171).
-    ///
-    /// # Example
-    /// ```no_run
-    /// # use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
-    /// let ws = Workspace::new(MemoryDocumentFiles::default());
-    /// assert!(ws.last_sketch_drag_preview().is_none());
-    /// ```
-    pub fn last_sketch_drag_preview(&self) -> Option<crate::CertifiedMovePreview> {
-        self.state
-            .last_sketch_drag_preview
-            .as_ref()
-            .map(crate::CertifiedMovePreview::from_plan)
-    }
-
     pub(crate) fn read_canonical(
         &mut self,
         path: &Path,
