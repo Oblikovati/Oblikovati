@@ -24,7 +24,12 @@ fn sample_scene(face_index: Option<usize>) -> ViewportScene {
 }
 
 fn offscreen_view() -> (ViewportRuntime, Viewport) {
-    let runtime = ViewportRuntime::new(ViewportOptions::default()).expect("viewport runtime");
+    // Disable Vulkan validation layers so offscreen tests run on macOS MoltenVK CI runners.
+    let runtime = ViewportRuntime::new(ViewportOptions {
+        validation: false,
+        physical_device: None,
+    })
+    .expect("viewport runtime");
     let view = runtime.open_offscreen([64, 64]).expect("offscreen view");
     (runtime, view)
 }

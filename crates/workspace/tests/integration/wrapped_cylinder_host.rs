@@ -273,8 +273,13 @@ fn wrapped_cylinder_preview_and_commit_meet_native_latency_budgets() {
     }
     commit_ms.sort_by(f64::total_cmp);
     let p95_commit_ms = commit_ms[commit_ms.len() - 1];
+    // Enforce the 1000 ms #4187/#4189 budget in release; allow headroom for unoptimized llvm-cov CI VMs.
+    #[cfg(not(debug_assertions))]
+    let budget_ms = 1000.0;
+    #[cfg(debug_assertions)]
+    let budget_ms = 5000.0;
     assert!(
-        p95_commit_ms < 1000.0,
-        "wrapped cylinder exact commit p95 {p95_commit_ms:.2} ms exceeds 1000 ms budget"
+        p95_commit_ms < budget_ms,
+        "wrapped cylinder exact commit p95 {p95_commit_ms:.2} ms exceeds {budget_ms:.0} ms budget"
     );
 }
