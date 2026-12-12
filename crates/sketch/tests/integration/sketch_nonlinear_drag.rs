@@ -68,15 +68,19 @@ fn affine_horizontal_drag_certifies_global_affine_optimum() {
     let outcome = sketch
         .certify_constrained_point_drag_default(&parameters, &[], &[target])
         .unwrap();
-    let ConstrainedDragOutcome::Certified(cert) = outcome else {
-        panic!("expected GlobalAffine certification, got {outcome:?}");
+    let ConstrainedDragOutcome::Certified(solution) = outcome else {
+        panic!("expected GlobalAffine certification");
     };
-    assert_eq!(cert.kind(), CertifiedDragKind::GlobalAffine);
+    assert_eq!(solution.kind(), CertifiedDragKind::GlobalAffine);
     assert_eq!(
-        cert.candidate().point(SketchEntityId(2)).unwrap().position,
+        solution
+            .candidate()
+            .point(SketchEntityId(2))
+            .unwrap()
+            .position,
         [6., 0.]
     );
-    assert!(cert.max_constraint_residual() <= cert.tolerance());
+    assert!(solution.max_constraint_residual() <= solution.tolerance());
 }
 
 #[test]
@@ -89,14 +93,18 @@ fn unit_circle_antipodal_drag_escapes_maximum_and_certifies_exact_target() {
     let outcome = sketch
         .certify_constrained_point_drag_default(&parameters, &[], &[target])
         .unwrap();
-    let ConstrainedDragOutcome::Certified(cert) = outcome else {
-        panic!("expected ExactFeasibleTarget certification, got {outcome:?}");
+    let ConstrainedDragOutcome::Certified(solution) = outcome else {
+        panic!("expected ExactFeasibleTarget certification");
     };
-    assert_eq!(cert.kind(), CertifiedDragKind::ExactFeasibleTarget);
-    let pos = cert.candidate().point(SketchEntityId(2)).unwrap().position;
-    assert!((pos[0] + 1.0).abs() < 1e-8, "expected x=-1, got {pos:?}");
-    assert!(pos[1].abs() < 1e-4, "expected y~0, got {pos:?}");
-    assert!(cert.max_constraint_residual() <= 1e-9);
+    assert_eq!(solution.kind(), CertifiedDragKind::ExactFeasibleTarget);
+    let pos = solution
+        .candidate()
+        .point(SketchEntityId(2))
+        .unwrap()
+        .position;
+    assert!((pos[0] + 1.0).abs() < 1e-8);
+    assert!(pos[1].abs() < 1e-4);
+    assert!(solution.max_constraint_residual() <= 1e-9);
 }
 
 #[test]
@@ -109,19 +117,23 @@ fn unit_circle_unreachable_drag_certifies_strict_local_minimum() {
     let outcome = sketch
         .certify_constrained_point_drag_default(&parameters, &[], &[target])
         .unwrap();
-    let ConstrainedDragOutcome::Certified(cert) = outcome else {
-        panic!("expected LocalStrictMinimum certification, got {outcome:?}");
+    let ConstrainedDragOutcome::Certified(solution) = outcome else {
+        panic!("expected LocalStrictMinimum certification");
     };
-    match cert.kind() {
+    match solution.kind() {
         CertifiedDragKind::LocalStrictMinimum {
             min_reduced_eigenvalue,
-        } => assert!(min_reduced_eigenvalue > 1.0, "got {min_reduced_eigenvalue}"),
-        other => panic!("expected LocalStrictMinimum, got {other:?}"),
+        } => assert!(min_reduced_eigenvalue > 1.0),
+        _ => panic!("expected LocalStrictMinimum"),
     }
-    let pos = cert.candidate().point(SketchEntityId(2)).unwrap().position;
-    assert!((pos[0] + 1.0).abs() < 1e-6, "expected (-1,0), got {pos:?}");
-    assert!(pos[1].abs() < 1e-6, "expected (-1,0), got {pos:?}");
-    assert!(cert.kkt_residual() < 1e-6);
+    let pos = solution
+        .candidate()
+        .point(SketchEntityId(2))
+        .unwrap()
+        .position;
+    assert!((pos[0] + 1.0).abs() < 1e-6);
+    assert!(pos[1].abs() < 1e-6);
+    assert!(solution.kkt_residual() < 1e-6);
 }
 
 #[test]
@@ -135,13 +147,21 @@ fn disconnected_free_point_stays_untouched_during_nonlinear_drag() {
     let outcome = sketch
         .certify_constrained_point_drag_default(&parameters, &[], &[target])
         .unwrap();
-    let ConstrainedDragOutcome::Certified(cert) = outcome else {
-        panic!("expected certified nonlinear drag, got {outcome:?}");
+    let ConstrainedDragOutcome::Certified(solution) = outcome else {
+        panic!("expected certified nonlinear drag");
     };
-    let moved = cert.candidate().point(SketchEntityId(2)).unwrap().position;
+    let moved = solution
+        .candidate()
+        .point(SketchEntityId(2))
+        .unwrap()
+        .position;
     assert!(moved[0].abs() < 1e-6 && (moved[1] - 1.0).abs() < 1e-6);
     assert_eq!(
-        cert.candidate().point(SketchEntityId(99)).unwrap().position,
+        solution
+            .candidate()
+            .point(SketchEntityId(99))
+            .unwrap()
+            .position,
         [7.5, -3.25]
     );
 }
@@ -159,13 +179,10 @@ fn singular_duplicate_nonlinear_constraint_and_blocked_anchor_decline_cleanly() 
     let singular = sketch
         .certify_constrained_point_drag_default(&parameters, &[], &[target])
         .unwrap();
-    assert!(
-        matches!(
-            singular,
-            ConstrainedDragOutcome::Declined(SketchDragDecline::SingularConstraint { .. })
-        ),
-        "expected SingularConstraint decline, got {singular:?}"
-    );
+    assert!(matches!(
+        singular,
+        ConstrainedDragOutcome::Declined(SketchDragDecline::SingularConstraint { .. })
+    ));
     let blocked = sketch
         .certify_constrained_point_drag_default(
             &parameters,

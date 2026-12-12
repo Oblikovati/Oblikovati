@@ -75,14 +75,14 @@ fn unit_circle_counterexample_escapes_maximum_and_reaches_exact_target() {
         || false,
     )
     .expect("certify unit circle counterexample");
-    let NonlinearPreferenceOutcome::Certified(cert) = outcome else {
-        panic!("expected ExactFeasibleTarget at (-1, 0), got {outcome:?}");
+    let NonlinearPreferenceOutcome::Certified(solution) = outcome else {
+        panic!("expected ExactFeasibleTarget at (-1, 0)");
     };
-    assert_eq!(cert.kind, PreferenceOptimumKind::ExactFeasibleTarget);
-    assert!((cert.values[0] - (-1.0)).abs() < 1e-9);
+    assert_eq!(solution.kind, PreferenceOptimumKind::ExactFeasibleTarget);
+    assert!((solution.values[0] - (-1.0)).abs() < 1e-9);
     // At a quadratic tangency x^2 + y^2 = 1 with x = -1, |y^2| <= 1e-10 implies |y| <= 1e-5.
-    assert!(cert.values[1].abs() < 1e-4);
-    assert!(cert.residual_upper < 1e-9);
+    assert!(solution.values[1].abs() < 1e-4);
+    assert!(solution.residual_upper < 1e-9);
 }
 
 #[test]
@@ -100,20 +100,17 @@ fn unit_circle_unreachable_target_certifies_strict_local_minimum_with_positive_s
         || false,
     )
     .expect("certify unreachable circle target");
-    let NonlinearPreferenceOutcome::Certified(cert) = outcome else {
-        panic!("expected LocalStrictMinimum at (-1, 0), got {outcome:?}");
+    let NonlinearPreferenceOutcome::Certified(solution) = outcome else {
+        panic!("expected LocalStrictMinimum at (-1, 0)");
     };
-    assert_eq!(cert.kind, PreferenceOptimumKind::LocalStrictMinimum);
-    assert!((cert.values[0] - (-1.0)).abs() < 1e-8);
-    assert!(cert.values[1].abs() < 1e-8);
-    assert!(cert.kkt_residual < 1e-7);
-    let mu_min = cert
+    assert_eq!(solution.kind, PreferenceOptimumKind::LocalStrictMinimum);
+    assert!((solution.values[0] - (-1.0)).abs() < 1e-8);
+    assert!(solution.values[1].abs() < 1e-8);
+    assert!(solution.kkt_residual < 1e-7);
+    let mu_min = solution
         .min_reduced_hessian_eigenvalue
         .expect("SOSC eigenvalue");
-    assert!(
-        (mu_min - 2.0).abs() < 1e-4,
-        "expected H_Z = 2.0 at (-1,0) for target (-2,0), got {mu_min}"
-    );
+    assert!((mu_min - 2.0).abs() < 1e-4);
 }
 
 #[test]
@@ -139,12 +136,9 @@ fn unit_circle_maximum_without_escape_declines_non_minimal_stationary() {
         NonlinearPreferenceOutcome::Declined(
             NonlinearPreferenceDecline::NonMinimalStationary { min_eigenvalue },
         ) => {
-            assert!(
-                (min_eigenvalue - (-2.0)).abs() < 1e-4,
-                "expected H_Z = -2.0 at maximum (1,0), got {min_eigenvalue}"
-            );
+            assert!((min_eigenvalue - (-2.0)).abs() < 1e-4);
         }
-        other => panic!("expected NonMinimalStationary decline, got {other:?}"),
+        _ => panic!("expected NonMinimalStationary decline"),
     }
 }
 
@@ -187,13 +181,13 @@ fn horizontal_line_dragged_diagonally_certifies_local_strict_minimum() {
         || false,
     )
     .expect("certify diagonal drag on horizontal line");
-    let NonlinearPreferenceOutcome::Certified(cert) = outcome else {
-        panic!("expected LocalStrictMinimum at (15, 0), got {outcome:?}");
+    let NonlinearPreferenceOutcome::Certified(solution) = outcome else {
+        panic!("expected LocalStrictMinimum at (15, 0)");
     };
-    assert_eq!(cert.kind, PreferenceOptimumKind::LocalStrictMinimum);
-    assert!((cert.values[0] - 15.0).abs() < 1e-9);
-    assert!(cert.values[1].abs() < 1e-9);
-    assert!((cert.min_reduced_hessian_eigenvalue.unwrap() - 1.0).abs() < 1e-6);
+    assert_eq!(solution.kind, PreferenceOptimumKind::LocalStrictMinimum);
+    assert!((solution.values[0] - 15.0).abs() < 1e-9);
+    assert!(solution.values[1].abs() < 1e-9);
+    assert!((solution.min_reduced_hessian_eigenvalue.unwrap() - 1.0).abs() < 1e-6);
 }
 
 #[test]
