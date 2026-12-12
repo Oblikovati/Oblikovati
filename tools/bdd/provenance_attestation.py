@@ -11,6 +11,20 @@ import subprocess
 import tempfile
 from typing import Mapping
 
+from provenance_host_audit import (
+    FORBIDDEN_ENV_EXACT,
+    FORBIDDEN_ENV_RE,
+    TOOLCHAIN_BINARIES,
+    audit_cargo_configs,
+    audit_path_toolchain,
+    check_clean_build_env,
+    discover_cargo_config_paths,
+    inspect_cargo_config_file,
+    inspect_running_image,
+    inspect_toolchain_binary,
+    record_clean_binary_provenance,
+    verify_running_image_identity,
+)
 from provenance_policy import (
     ATTESTATION_SCHEMA_V1,
     BuilderAuthority,
@@ -22,20 +36,8 @@ from provenance_policy import (
 _DOMAIN_PREFIX = b"oblikovati-bdd-attestation-v1\n"
 _SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
 _ENVELOPE_KEYS = frozenset({"schema", "key_id", "payload", "signature_b64"})
-_FORBIDDEN_ENV_EXACT = frozenset({
-    "RUSTFLAGS",
-    "CARGO_ENCODED_RUSTFLAGS",
-    "RUSTC_WRAPPER",
-    "RUSTC_WORKSPACE_WRAPPER",
-    "RUSTC",
-    "CARGO_BUILD_RUSTFLAGS",
-    "CARGO_BUILD_RUSTC_WRAPPER",
-    "CARGO_BUILD_RUSTC_WORKSPACE_WRAPPER",
-    "CARGO_BUILD_RUSTC",
-    "LD_PRELOAD",
-    "DYLD_INSERT_LIBRARIES",
-})
-_FORBIDDEN_ENV_RE = re.compile(r"^CARGO_TARGET_[A-Z0-9_]+_(RUSTFLAGS|LINKER|RUNNER)$")
+_FORBIDDEN_ENV_EXACT = FORBIDDEN_ENV_EXACT
+_FORBIDDEN_ENV_RE = FORBIDDEN_ENV_RE
 
 
 def canonical_payload_bytes(payload: Mapping[str, object]) -> bytes:
@@ -110,17 +112,38 @@ def _check_authority(
     return authority
 
 
-def _check_build_environment(payload: Mapping[str, object]) -> None:
+def _check_build_environment(root: Path, payload: Mapping[str, object]) -> None:
     env = payload.get("build_env")
-    if not isinstance(env, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in env.items()):
-        raise ValueError(f"attestation build_env {env!r}: expected string-to-string environment mapping")
-    for name in sorted(env):
-        if name in _FORBIDDEN_ENV_EXACT or _FORBIDDEN_ENV_RE.fullmatch(name):
-            raise ValueError(f"attestation build_env {name!r}: forbidden compiler or loader override")
+    check_clean_build_env(env)  # type: ignore[arg-type]
     if payload.get("network_isolated") is not True:
         raise ValueError(f"attestation network_isolated {payload.get('network_isolated')!r}: expected True")
     if payload.get("ignored_files_excluded") is not True:
         raise ValueError(f"attestation ignored_files_excluded {payload.get('ignored_files_excluded')!r}: expected True")
+    if payload.get("clean_env_verified") is not True:
+        raise ValueError(
+            f"attestation clean_env_verified {payload.get('clean_env_verified')!r}: expected True"
+        )
+    audit_cargo_configs(root, env=env)  # type: ignore[arg-type]
+    _check_required_toolchain_audit(payload)
+
+
+def _check_required_toolchain_audit(payload: Mapping[str, object]) -> None:
+    toolchain = payload.get("toolchain")
+    if not isinstance(toolchain, dict) or not toolchain:
+        raise ValueError(
+            f"attestation toolchain {toolchain!r}: expected non-empty tool-to-identity mapping"
+        )
+    for required_tool in ("rustc", "cargo"):
+        if required_tool not in toolchain:
+            raise ValueError(
+                f"attestation toolchain {sorted(toolchain)!r}: missing required {required_tool!r} digest"
+            )
+    for tool, entry in sorted(toolchain.items()):
+        if tool in ("sccache", "distcc"):
+            raise ValueError(f"attestation toolchain {tool!r}: forbidden wrapper binary recorded")
+        if not isinstance(entry, dict):
+            raise ValueError(f"attestation toolchain.{tool} {entry!r}: expected identity object")
+        _require_sha256_hex(entry, "sha256", f"attestation.toolchain.{tool}")
 
 
 def _check_builder_policy_match(
@@ -162,6 +185,26 @@ def _check_build_and_runner_binding(
         raise ValueError(f"attestation execution runner_sha256: mismatch against built runner {runner_sha!r}")
     if execution.get("desktop_sha256") != desktop_sha:
         raise ValueError(f"attestation execution desktop_sha256: mismatch against built desktop {desktop_sha!r}")
+    _check_required_running_image(execution, "runner_running_image", runner_sha)
+    _check_required_running_image(execution, "desktop_running_image", desktop_sha)
+
+
+def _check_required_running_image(
+    execution: Mapping[str, object], key: str, expected_sha256: str
+) -> None:
+    record = execution.get(key)
+    if not isinstance(record, dict) or not record:
+        raise ValueError(
+            f"attestation execution.{key} {record!r}: expected non-empty running-image object"
+        )
+    if record.get("deleted") is not False:
+        raise ValueError(f"attestation execution.{key}.deleted {record.get('deleted')!r}: expected False")
+    if record.get("sha256") != expected_sha256:
+        raise ValueError(f"attestation execution.{key}.sha256 {record.get('sha256')!r}: expected {expected_sha256!r}")
+    for field in ("dev", "inode"):
+        val = record.get(field)
+        if isinstance(val, bool) or not isinstance(val, int) or val < 0:
+            raise ValueError(f"attestation execution.{key}.{field} {val!r}: expected non-negative integer")
 
 
 def _receipt_capture_digests(receipt: Mapping[str, object]) -> list[str]:
@@ -217,7 +260,41 @@ def verify_attestation_envelope(
     check_time = now_utc or datetime.now(timezone.utc)
     authority = _check_authority(policy, key_id, issued_at, check_time)
     _verify_ed25519(authority.public_key_pem, canonical_payload_bytes(payload), signature_b64)
-    _check_build_environment(payload)
+    _check_build_environment(root, payload)
     _check_builder_policy_match(authority, payload, receipt)
     _check_build_and_runner_binding(root, payload, app_commit)
     _check_scenario_and_artifacts(payload, receipt, row, source_revision)
+
+
+def verify_provenance(
+    root: Path,
+    receipt: Mapping[str, object],
+    envelope: object,
+    policy: TrustPolicy,
+    row: Mapping[str, object],
+    source_revision: str,
+    app_commit: str,
+    now_utc: datetime | None = None,
+) -> None:
+    """Fail-closed provenance verification entrypoint (#3978); example: verify_provenance(root, receipt, env, policy, row, rev, commit)."""
+    verify_attestation_envelope(
+        root, receipt, envelope, policy, row, source_revision, app_commit, now_utc
+    )
+
+
+def audit_capture_host_provenance(
+    workspace_root: Path,
+    build_env: Mapping[str, str],
+    allowed_tool_prefixes: tuple[Path, ...] | None = None,
+) -> dict[str, object]:
+    """Audit capture build env, Cargo configs, and PATH toolchain fail-closed (#3978); example: audit_capture_host_provenance(source, env)."""
+    check_clean_build_env(build_env)
+    cargo_configs = audit_cargo_configs(workspace_root, env=build_env)
+    toolchain = audit_path_toolchain(
+        build_env.get("PATH", ""), allowed_prefixes=allowed_tool_prefixes
+    )
+    return {
+        "clean_env_verified": True,
+        "cargo_configs": cargo_configs,
+        "toolchain": toolchain,
+    }
