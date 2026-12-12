@@ -26,13 +26,27 @@ pub(super) fn build_spatial_sweep(
 ) -> Result<SweepCandidate, EvaluationFailure> {
     let profile = path::build_path(input.profile, &input.boundary.outer)?;
     let spine = edges::build_spatial_spine(spatial, input.traversal)?;
-    let mut pipe = BRepOffsetAPIMakePipeShell::new(&spine.wire)
+    let mut pipe = build_spatial_pipe_shell(&profile.wire, &spine.wire, resolution)?;
+    let shape = close_spatial_pipe_solid(&mut pipe)?;
+    let faces = spatial_face_history(&mut pipe, &profile.edges, &spine.edges)?;
+    checked_candidate(shape, faces, 0., resolution)
+}
+
+fn build_spatial_pipe_shell(
+    profile_wire: &martensite_tkbrep::topods::Wire,
+    spine_wire: &martensite_tkbrep::topods::Wire,
+    resolution: PrismResolution,
+) -> Result<BRepOffsetAPIMakePipeShell, EvaluationFailure> {
+    let mut pipe = BRepOffsetAPIMakePipeShell::new(spine_wire)
         .map_err(|cause| sweep_failure("expected pipe shell builder for 3D spatial path", cause))?;
     pipe.set_mode_frenet(false)
         .map_err(|cause| sweep_failure("expected corrected Frenet trihedron", cause))?;
-    let tol3d = (resolution.maximum_tolerance * 0.1).clamp(crate::tolerances::CONFUSION_TOL, 1e-4);
-    pipe.set_tolerance(tol3d, tol3d, 1e-3);
-    pipe.add(profile.wire.as_ref(), false, false)
+    let tol3d = (resolution.maximum_tolerance * 0.1).clamp(
+        crate::tolerances::CONFUSION_TOL,
+        crate::tolerances::PLANARITY_SEW_TOL,
+    );
+    pipe.set_tolerance(tol3d, tol3d, crate::tolerances::SWEEP_ANGULAR_TOL);
+    pipe.add(profile_wire.as_ref(), false, false)
         .map_err(|cause| sweep_failure("expected profile section on 3D spatial path", cause))?;
     pipe.build(&ProgressRange::default())
         .map_err(|cause| sweep_failure("expected completed 3D spatial sweep", cause))?;
@@ -43,6 +57,12 @@ pub(super) fn build_spatial_sweep(
             format!("3D spatial sweep did not complete: {:?}", pipe.get_status()),
         ));
     }
+    Ok(pipe)
+}
+
+fn close_spatial_pipe_solid(
+    pipe: &mut BRepOffsetAPIMakePipeShell,
+) -> Result<Shape, EvaluationFailure> {
     let closed = pipe
         .make_solid()
         .map_err(|cause| sweep_failure("expected closed 3D spatial sweep solid", cause))?;
@@ -53,12 +73,9 @@ pub(super) fn build_spatial_sweep(
             "3D spatial sweep could not close into a solid".into(),
         ));
     }
-    let shape = pipe
-        .shape()
+    pipe.shape()
         .cloned()
-        .map_err(|cause| sweep_failure("expected 3D spatial sweep solid shape", cause))?;
-    let faces = spatial_face_history(&mut pipe, &profile.edges, &spine.edges)?;
-    checked_candidate(shape, faces, 0., resolution)
+        .map_err(|cause| sweep_failure("expected 3D spatial sweep solid shape", cause))
 }
 
 fn spatial_face_history(

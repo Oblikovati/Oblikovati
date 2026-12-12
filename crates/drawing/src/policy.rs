@@ -9,23 +9,27 @@ pub const DISPLAY_MESH: PrismMeshOptions = PrismMeshOptions {
     angular_error: 0.1,
 };
 
-/// Apply the Go ADR-0042 model-relative bounds; example: `modelling_policy().validate()?`.
+/// Apply the Go ADR-0042 model-relative bounds.
+///
+/// # Example
+/// ```
+/// use oblikovati_drawing::modelling_policy;
+/// assert!(modelling_policy().validate().is_ok());
+/// ```
 pub fn modelling_policy() -> PrismResolutionPolicy {
-    const WELD: f64 = 1e-9;
-    const SEW: f64 = 1e-4;
-    const ANGULAR: f64 = 1e-9;
-    const MINIMUM_SIZE: f64 = 1e-9;
+    let model = crate::tolerances::MODEL_EPS;
+    let sew = crate::tolerances::PROJECTION_SEW_TOL;
     PrismResolutionPolicy::ModelRelative {
         reference: PrismResolution {
             version: 1,
-            weld: WELD,
-            sew: SEW,
-            angular: ANGULAR,
+            weld: model,
+            sew,
+            angular: model,
             display_chordal: DISPLAY_MESH.chord_error,
             display_angular: DISPLAY_MESH.angular_error,
-            maximum_tolerance: SEW,
+            maximum_tolerance: sew,
         },
         reference_size: 1.0,
-        minimum_size: MINIMUM_SIZE,
+        minimum_size: model,
     }
 }
