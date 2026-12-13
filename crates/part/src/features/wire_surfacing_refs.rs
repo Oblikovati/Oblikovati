@@ -157,22 +157,24 @@ fn collect_last_surface_selectors(
     label: &str,
 ) -> Result<Vec<SurfacingEntityRef>, DomainError> {
     let evaluated = eval.evaluate(doc)?;
-    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
-    let slots: Vec<SurfacingEntityRef> = evaluated
-        .evaluation()
-        .ordered_body_slots()
-        .filter_map(|((fid, _), solid)| surface_selector_from_slot(fid, solid, scope, guid))
-        .collect();
+    let slots = collect_surface_slots(&evaluated);
     if slots.len() < count {
-        return Err(wire_err(
-            label,
-            format!(
-                "at least {count} existing surface bodies, found {}",
-                slots.len()
-            ),
-        ));
+        let msg = format!(
+            "at least {count} existing surface bodies, found {}",
+            slots.len()
+        );
+        return Err(wire_err(label, msg));
     }
     Ok(slots[slots.len() - count..].to_vec())
+}
+
+fn collect_surface_slots(evaluated: &crate::eval::EvaluatedPart) -> Vec<SurfacingEntityRef> {
+    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
+    evaluated
+        .evaluation()
+        .ordered_body_slots()
+        .filter_map(|((fid, _), s)| surface_selector_from_slot(fid, s, scope, guid))
+        .collect()
 }
 
 fn surface_selector_from_slot(
@@ -252,10 +254,7 @@ pub(super) fn resolve_canonical_surface(
         ..Default::default()
     };
     if is_empty_ref(&sel) {
-        return Err(wire_err(
-            label,
-            "non-empty featureId, referenceKey, or bodyKey",
-        ));
+        return Err(wire_err(label, "non-empty featureId/referenceKey/bodyKey"));
     }
     resolve_surface_input(doc, eval, &sel, label)
 }
@@ -281,4 +280,76 @@ pub(super) fn parse_vec3_slice(
         ));
     }
     Ok(Some([v[0], v[1], v[2]]))
+}
+
+type NamedFeatureSlot = (FeatureId, String, Option<String>);
+
+/// Locate an existing feature in `doc` by exact name, `#<id>`, or evaluated body hex key.
+pub(super) fn locate_named_body_feature(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    query: &str,
+    label: &str,
+) -> Result<NamedFeatureSlot, DomainError> {
+    if let Some((fid, name)) = find_feature_by_name_or_id(doc, query) {
+        let key = eval
+            .evaluate(doc)
+            .ok()
+            .and_then(|e| lookup::body_key_for_feature(&e, fid));
+        return Ok((fid, name, key));
+    }
+    find_feature_by_body_key(doc, eval, query)?.ok_or_else(|| {
+        wire_err(
+            label,
+            format!("existing mesh or surface feature named {query:?}"),
+        )
+    })
+}
+
+fn find_feature_by_name_or_id(doc: &PartDocument, query: &str) -> Option<(FeatureId, String)> {
+    if let Some(f) = doc
+        .features()
+        .features()
+        .iter()
+        .rev()
+        .find(|f| f.name() == query)
+    {
+        return Some((f.id(), f.name().to_owned()));
+    }
+    let id = query
+        .strip_prefix('#')
+        .and_then(|s| s.parse::<u64>().ok())?;
+    let f = doc.features().get(FeatureId(id)).ok()?;
+    Some((f.id(), f.name().to_owned()))
+}
+
+fn find_feature_by_body_key(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    key: &str,
+) -> Result<Option<NamedFeatureSlot>, DomainError> {
+    let evaluated = eval.evaluate(doc)?;
+    let Some(fid) = slot_fid_for_hex_key(&evaluated, key) else {
+        return Ok(None);
+    };
+    let Ok(f) = doc.features().get(fid) else {
+        return Ok(None);
+    };
+    Ok(Some((
+        fid,
+        f.name().to_owned(),
+        Some(key.to_ascii_lowercase()),
+    )))
+}
+
+fn slot_fid_for_hex_key(evaluated: &crate::eval::EvaluatedPart, key: &str) -> Option<FeatureId> {
+    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
+    evaluated
+        .evaluation()
+        .ordered_body_slots()
+        .find(|(_, s)| {
+            s.body_reference_key(scope, guid)
+                .is_ok_and(|k| hex_key(k).eq_ignore_ascii_case(key))
+        })
+        .map(|((fid, _), _)| fid)
 }
