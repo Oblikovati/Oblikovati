@@ -73,6 +73,7 @@ pub(crate) struct WorkspaceState {
     pub(crate) dependencies: WorkspaceDependencies,
     pub(crate) camera: CameraState,
     pub(crate) camera_projection: ProjectionTypeEnum,
+    pub(crate) document_cameras: BTreeMap<DocumentId, (CameraState, ProjectionTypeEnum)>,
     pub(crate) display_mode: DisplayModeEnum,
     pub(crate) shadows: oblikovati_api::wire::ShadowSettings,
     pub(crate) active_environment: Environment,
@@ -99,6 +100,7 @@ impl WorkspaceState {
             dependencies: WorkspaceDependencies::new(),
             camera: CameraState::default(),
             camera_projection: ORTHOGRAPHIC_PROJECTION,
+            document_cameras: BTreeMap::new(),
             display_mode: SHADED_WITH_EDGES_RENDERING,
             shadows: oblikovati_api::wire::ShadowSettings::default(),
             active_environment: BASE_ENVIRONMENT,
@@ -186,6 +188,33 @@ impl WorkspaceState {
         self.camera.orthographic = projection == ORTHOGRAPHIC_PROJECTION;
     }
 
+    pub(crate) fn camera_for_document(&self, id: DocumentId) -> (CameraState, ProjectionTypeEnum) {
+        if self.active_document == Some(id) {
+            return (self.camera.clone(), self.camera_projection);
+        }
+        self.document_cameras
+            .get(&id)
+            .cloned()
+            .unwrap_or_else(|| (CameraState::default(), ORTHOGRAPHIC_PROJECTION))
+    }
+
+    fn save_active_camera(&mut self) {
+        if let Some(active) = self.active_document {
+            self.document_cameras
+                .insert(active, (self.camera.clone(), self.camera_projection));
+        }
+    }
+
+    fn load_camera_for(&mut self, id: DocumentId) {
+        let (cam, proj) = self
+            .document_cameras
+            .get(&id)
+            .cloned()
+            .unwrap_or_else(|| (CameraState::default(), ORTHOGRAPHIC_PROJECTION));
+        self.camera = cam;
+        self.camera_projection = proj;
+    }
+
     pub(crate) fn active_document_id(&self) -> Option<DocumentId> {
         self.active_document
     }
@@ -218,7 +247,7 @@ impl WorkspaceState {
         let id = self.allocate_document_id()?;
         let undo = self.preferences.options.undo_depth;
         let session = new_session(id, kind, display_name, identity, undo);
-        self.insert_opened(id, kind, session);
+        self.insert_opened_with_camera(id, kind, session, None);
         Ok(id)
     }
 
@@ -228,7 +257,9 @@ impl WorkspaceState {
         if previous == Some(id) {
             return Ok(());
         }
+        self.save_active_camera();
         self.active_document = Some(id);
+        self.load_camera_for(id);
         self.sync_catalog_state();
         self.events.publish(DomainEvent::ActiveDocumentChanged {
             previous,
@@ -325,15 +356,22 @@ impl WorkspaceState {
         DocumentId::new(raw).map_err(Into::into)
     }
 
-    pub(crate) fn insert_opened(
+    pub(crate) fn insert_opened_with_camera(
         &mut self,
         id: DocumentId,
         kind: DocumentKind,
         session: OpenDocument,
+        initial_camera: Option<(CameraState, ProjectionTypeEnum)>,
     ) {
+        self.save_active_camera();
         let previous = self.active_document;
+        let camera =
+            initial_camera.unwrap_or_else(|| (CameraState::default(), ORTHOGRAPHIC_PROJECTION));
         self.documents.insert(id, session);
+        self.document_cameras.insert(id, camera.clone());
         self.active_document = Some(id);
+        self.camera = camera.0;
+        self.camera_projection = camera.1;
         self.sync_catalog_state();
         self.events
             .publish(DomainEvent::DocumentOpened { id, kind });
@@ -365,6 +403,7 @@ impl WorkspaceState {
 
     fn after_document_closed(&mut self, id: DocumentId, kind: DocumentKind) {
         self.dependencies.remove_document(id);
+        self.document_cameras.remove(&id);
         if self.selection.remove_document(id) {
             self.events.publish(DomainEvent::SelectionChanged {
                 count: self.selection.items().len(),
@@ -373,14 +412,25 @@ impl WorkspaceState {
         self.events
             .publish(DomainEvent::DocumentClosed { id, kind });
         if self.active_document == Some(id) {
-            let next = self.documents.keys().next_back().copied();
-            self.active_document = next;
-            self.events.publish(DomainEvent::ActiveDocumentChanged {
-                previous: Some(id),
-                current: next,
-            });
+            self.activate_after_close(id);
         }
         self.sync_catalog_state();
+    }
+
+    fn activate_after_close(&mut self, closed: DocumentId) {
+        let next = self.documents.keys().next_back().copied();
+        self.active_document = next;
+        match next {
+            Some(next_id) => self.load_camera_for(next_id),
+            None => {
+                self.camera = CameraState::default();
+                self.camera_projection = ORTHOGRAPHIC_PROJECTION;
+            }
+        }
+        self.events.publish(DomainEvent::ActiveDocumentChanged {
+            previous: Some(closed),
+            current: next,
+        });
     }
 }
 

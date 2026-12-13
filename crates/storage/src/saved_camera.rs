@@ -1,0 +1,241 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Persisted viewport camera codec stored under `displaySettings.camera`.
+
+use crate::{PackageCodecError, RawDocumentPackage};
+use oblikovati_api::types::{
+    ORTHOGRAPHIC_PROJECTION, PERSPECTIVE_PROJECTION, PERSPECTIVE_WITH_ORTHO_FACES_PROJECTION,
+    PartDesignViewCamera, ProjectionTypeEnum,
+};
+use serde::{Deserialize, Serialize};
+use serde_yaml_ng::{Mapping, Value};
+
+const DISPLAY_SETTINGS_SECTION: &str = "displaySettings";
+const CAMERA_KEY: &str = "camera";
+const CAMERA_VEC_NORM_SQ_MIN: f64 = 1.0e-18; // tol:camera-basis minimum squared vector norm
+
+/// Persisted viewport camera frame saved with a 3D document.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SavedDocumentCamera {
+    pub eye: [f64; 3],
+    pub target: [f64; 3],
+    pub up: [f64; 3],
+    pub scale: f64,
+    pub near: f64,
+    pub far: f64,
+    pub projection: i32,
+}
+
+impl SavedDocumentCamera {
+    /// Convert a validated part design-view camera into a persisted document camera.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_api::types::{ORTHOGRAPHIC_PROJECTION, PartDesignViewCamera, Point, Vector};
+    /// use oblikovati_storage::SavedDocumentCamera;
+    /// let p = PartDesignViewCamera {
+    ///     eye: Point { x: 10.0, y: 10.0, z: 10.0 },
+    ///     target: Point { x: 0.0, y: 0.0, z: 0.0 },
+    ///     up: Vector { x: 0.0, y: 1.0, z: 0.0 },
+    ///     scale: 15.0, near: 0.1, far: 100.0, projection: ORTHOGRAPHIC_PROJECTION,
+    /// };
+    /// let saved = SavedDocumentCamera::from_part_view_camera(&p).unwrap();
+    /// assert_eq!(saved.eye, [10.0, 10.0, 10.0]);
+    /// ```
+    pub fn from_part_view_camera(camera: &PartDesignViewCamera) -> Result<Self, PackageCodecError> {
+        let saved = Self {
+            eye: [camera.eye.x, camera.eye.y, camera.eye.z],
+            target: [camera.target.x, camera.target.y, camera.target.z],
+            up: [camera.up.x, camera.up.y, camera.up.z],
+            scale: camera.scale,
+            near: camera.near,
+            far: camera.far,
+            projection: camera.projection.0,
+        };
+        saved.validate()?;
+        Ok(saved)
+    }
+
+    /// Validate that every scalar, basis vector, and projection value is usable for rendering.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_api::types::ORTHOGRAPHIC_PROJECTION;
+    /// use oblikovati_storage::SavedDocumentCamera;
+    /// let cam = SavedDocumentCamera {
+    ///     eye: [10.0, 10.0, 10.0], target: [0.0, 0.0, 0.0], up: [0.0, 1.0, 0.0],
+    ///     scale: 15.0, near: 0.1, far: 100.0, projection: ORTHOGRAPHIC_PROJECTION.0,
+    /// };
+    /// assert!(cam.validate().is_ok());
+    /// ```
+    pub fn validate(&self) -> Result<(), PackageCodecError> {
+        if !valid_scalars(self) || !valid_basis(self) {
+            return Err(PackageCodecError(format!(
+                "saved camera {self:?}: expected finite non-degenerate pose, bounds, and projection"
+            )));
+        }
+        Ok(())
+    }
+}
+
+impl RawDocumentPackage {
+    /// Read the persisted viewport camera from `displaySettings.camera`, if present.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentKind;
+    /// use oblikovati_storage::RawDocumentPackage;
+    /// let pkg = RawDocumentPackage::empty(DocumentKind::Part, "Part1");
+    /// assert_eq!(pkg.restore_saved_camera().unwrap(), None);
+    /// ```
+    pub fn restore_saved_camera(&self) -> Result<Option<SavedDocumentCamera>, PackageCodecError> {
+        let Some(display) = self.section(DISPLAY_SETTINGS_SECTION) else {
+            return Ok(None);
+        };
+        decode_saved_camera_section(display)
+    }
+
+    /// Store or remove `displaySettings.camera` while preserving sibling display settings.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_api::types::ORTHOGRAPHIC_PROJECTION;
+    /// use oblikovati_foundation::DocumentKind;
+    /// use oblikovati_storage::{RawDocumentPackage, SavedDocumentCamera};
+    /// let cam = SavedDocumentCamera {
+    ///     eye: [10.0, 10.0, 10.0], target: [0.0, 0.0, 0.0], up: [0.0, 1.0, 0.0],
+    ///     scale: 15.0, near: 0.1, far: 100.0, projection: ORTHOGRAPHIC_PROJECTION.0,
+    /// };
+    /// let pkg = RawDocumentPackage::empty(DocumentKind::Part, "Part1")
+    ///     .with_saved_camera(Some(&cam)).unwrap();
+    /// assert_eq!(pkg.restore_saved_camera().unwrap(), Some(cam));
+    /// ```
+    pub fn with_saved_camera(
+        &self,
+        camera: Option<&SavedDocumentCamera>,
+    ) -> Result<Self, PackageCodecError> {
+        let mut next = self.clone();
+        write_saved_camera_section(next.root_mut(), camera)?;
+        Ok(next)
+    }
+}
+
+/// Decode `camera` from a `displaySettings` YAML section value.
+///
+/// # Example
+/// ```
+/// use oblikovati_storage::decode_saved_camera_section;
+/// assert_eq!(decode_saved_camera_section(&serde_yaml_ng::Value::Null).unwrap(), None);
+/// ```
+pub fn decode_saved_camera_section(
+    display_settings: &Value,
+) -> Result<Option<SavedDocumentCamera>, PackageCodecError> {
+    if display_settings.is_null() {
+        return Ok(None);
+    }
+    let mapping = display_settings.as_mapping().ok_or_else(|| {
+        PackageCodecError(format!(
+            "{DISPLAY_SETTINGS_SECTION} {display_settings:?}: expected a YAML mapping"
+        ))
+    })?;
+    let Some(raw) = mapping.get(CAMERA_KEY).filter(|value| !value.is_null()) else {
+        return Ok(None);
+    };
+    decode_camera_value(raw).map(Some)
+}
+
+fn decode_camera_value(raw: &Value) -> Result<SavedDocumentCamera, PackageCodecError> {
+    let camera: SavedDocumentCamera = serde_yaml_ng::from_value(raw.clone()).map_err(|err| {
+        PackageCodecError(format!(
+            "{DISPLAY_SETTINGS_SECTION}.{CAMERA_KEY}: expected a valid saved camera: {err}"
+        ))
+    })?;
+    camera.validate()?;
+    Ok(camera)
+}
+
+/// Write or clear `displaySettings.camera` in `root`, preserving sibling keys.
+///
+/// # Example
+/// ```
+/// use oblikovati_storage::write_saved_camera_section;
+/// let mut root = serde_yaml_ng::Mapping::new();
+/// write_saved_camera_section(&mut root, None).unwrap();
+/// assert!(root.is_empty());
+/// ```
+pub fn write_saved_camera_section(
+    root: &mut Mapping,
+    camera: Option<&SavedDocumentCamera>,
+) -> Result<(), PackageCodecError> {
+    let mut display = existing_display_mapping(root)?;
+    match camera {
+        Some(cam) => {
+            cam.validate()?;
+            let encoded = serde_yaml_ng::to_value(cam)
+                .map_err(|err| PackageCodecError(format!("encode saved camera {cam:?}: {err}")))?;
+            display.insert(CAMERA_KEY.into(), encoded);
+            root.insert(DISPLAY_SETTINGS_SECTION.into(), Value::Mapping(display));
+        }
+        None => remove_camera_key(root, display),
+    }
+    Ok(())
+}
+
+fn existing_display_mapping(root: &Mapping) -> Result<Mapping, PackageCodecError> {
+    match root.get(DISPLAY_SETTINGS_SECTION) {
+        None | Some(Value::Null) => Ok(Mapping::new()),
+        Some(Value::Mapping(map)) => Ok(map.clone()),
+        Some(other) => Err(PackageCodecError(format!(
+            "{DISPLAY_SETTINGS_SECTION} {other:?}: expected a YAML mapping"
+        ))),
+    }
+}
+
+fn remove_camera_key(root: &mut Mapping, mut display: Mapping) {
+    display.remove(CAMERA_KEY);
+    if display.is_empty() {
+        root.remove(DISPLAY_SETTINGS_SECTION);
+    } else {
+        root.insert(DISPLAY_SETTINGS_SECTION.into(), Value::Mapping(display));
+    }
+}
+
+fn valid_scalars(cam: &SavedDocumentCamera) -> bool {
+    let proj = ProjectionTypeEnum(cam.projection);
+    let supported_projection = proj == ORTHOGRAPHIC_PROJECTION
+        || proj == PERSPECTIVE_PROJECTION
+        || proj == PERSPECTIVE_WITH_ORTHO_FACES_PROJECTION;
+    [cam.scale, cam.near, cam.far].iter().all(|v| v.is_finite())
+        && cam.scale > 0.0
+        && cam.near > 0.0
+        && cam.far > cam.near
+        && supported_projection
+}
+
+fn valid_basis(cam: &SavedDocumentCamera) -> bool {
+    let finite = cam
+        .eye
+        .iter()
+        .chain(&cam.target)
+        .chain(&cam.up)
+        .all(|v| v.is_finite());
+    let dir = std::array::from_fn(|i| cam.target[i] - cam.eye[i]);
+    let (dir_sq, up_sq) = (dot(dir, dir), dot(cam.up, cam.up));
+    if !finite || dir_sq <= CAMERA_VEC_NORM_SQ_MIN || up_sq <= CAMERA_VEC_NORM_SQ_MIN {
+        return false;
+    }
+    let cross = cross_product(dir, cam.up);
+    dot(cross, cross) > CAMERA_VEC_NORM_SQ_MIN * dir_sq * up_sq
+}
+
+fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn cross_product(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}

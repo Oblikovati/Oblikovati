@@ -10,12 +10,15 @@ mod preview_picture;
 mod probe;
 mod raw_package;
 mod reader;
+mod saved_camera;
 mod stream_file;
 mod yaml_graph;
 mod yaml_write_guard;
 
 #[cfg(test)]
 mod raw_package_tests;
+#[cfg(test)]
+mod saved_camera_tests;
 
 pub use atomic::{
     AtomicFiles, AtomicWriteError, NativeAtomicFiles, NativeStagedFile, StagedFile, create_file,
@@ -37,6 +40,9 @@ pub use raw_package::{
     DocumentPackageCodec, PackageCodecError, PackageManifest, RawDocumentPackage,
 };
 pub use reader::{NativePackageReader, PackageFileReader};
+pub use saved_camera::{
+    SavedDocumentCamera, decode_saved_camera_section, write_saved_camera_section,
+};
 pub use stream_file::{read_stream_file, write_stream_file};
 pub use yaml_graph::parse_package_root;
 pub use yaml_write_guard::{reject_ambiguous_merge_keys, reject_ambiguous_merge_value};

@@ -91,6 +91,20 @@ macro_rules! forward_owner_core_work {
         fn document_camera_slots(&self) -> std::collections::BTreeMap<u64, u64> {
             self.$owner.document_camera_slots()
         }
+        fn take_initial_document_camera(
+            &mut self,
+        ) -> Result<Option<(u64, oblikovati_persistence::package::SavedDocumentCamera)>, String> {
+            self.$owner.take_initial_document_camera()
+        }
+        fn initialized_camera_slots(&self) -> Vec<(u64, u64)> {
+            self.$owner.initialized_camera_slots()
+        }
+        fn keep_document_cameras(
+            &mut self,
+            cameras: &[(u64, oblikovati_persistence::package::SavedDocumentCamera)],
+        ) {
+            self.$owner.keep_document_cameras(cameras);
+        }
         fn document_window_from_gui(&mut self, id: u64, close: bool) -> Result<bool, String> {
             self.$owner.document_window_from_gui(id, close)
         }

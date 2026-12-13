@@ -219,3 +219,5 @@ mod export_objects;
 pub use design_views::{design_view_names_of_file, property_rows_of_file};
 mod preview_picture;
 pub use preview_picture::{SavedPicture, preview_picture_of_file};
+mod saved_camera;
+pub use saved_camera::SavedDocumentCamera;

@@ -305,6 +305,7 @@ fn dispatch_window_caller<D: ScriptDocumentOwner>(
     window: &mut dyn HeadWindow,
     owner: &mut D,
 ) -> WireResponse {
+    crate::camera_automation::stage_document_cameras(window, owner);
     let slots = owner.document_camera_slots();
     let caller = WindowCaller::new(owner, window, slots);
     match caller.call(&req.method, payload) {

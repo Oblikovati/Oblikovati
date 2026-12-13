@@ -442,8 +442,9 @@ fn synchronize_sketch_view(
     owner: &mut dyn HeadWork,
 ) -> Result<bool, String> {
     let switched = window.set_view_slot(owner.view_slot())?;
+    let restored = crate::camera_automation::sync_document_cameras(window, owner)?;
     match window.set_sketch_edit(owner.sketch_edit()) {
-        Ok(changed) => Ok(changed || switched),
+        Ok(changed) => Ok(changed || switched || restored),
         Err(cause) => {
             owner.decline_sketch_edit(cause)?;
             window.set_sketch_edit(None)?;

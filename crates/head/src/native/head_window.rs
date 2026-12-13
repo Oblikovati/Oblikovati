@@ -348,6 +348,19 @@ impl HeadWindow for NativeHeadWindow {
     fn wire_camera(&self, slot: u64) -> Result<oblikovati_api::wire::CameraView, String> {
         self.camera_for_slot(slot)
     }
+    fn saved_camera(
+        &self,
+        slot: u64,
+    ) -> Result<Option<oblikovati_persistence::package::SavedDocumentCamera>, String> {
+        self.saved_camera_for_slot(slot)
+    }
+    fn restore_saved_camera(
+        &mut self,
+        slot: u64,
+        camera: &oblikovati_persistence::package::SavedDocumentCamera,
+    ) -> Result<bool, String> {
+        self.restore_saved_camera_for_slot(slot, camera)
+    }
     fn set_wire_camera(
         &mut self,
         slot: u64,

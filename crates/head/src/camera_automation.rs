@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Camera frames at the native window boundary.
-use crate::HeadWindow;
+use crate::{HeadWindow, HeadWork};
 use oblikovati_api::{
     Error,
     client::Caller,
@@ -9,6 +9,7 @@ use oblikovati_api::{
 };
 use oblikovati_automation::{decode_wire_arguments, encode_wire_reply};
 use oblikovati_gui::GuiViewProjection;
+use oblikovati_persistence::package::SavedDocumentCamera;
 use oblikovati_viewport::ViewportCamera;
 use std::collections::BTreeMap;
 
@@ -90,6 +91,81 @@ pub(crate) fn prepare(
     let mut authored = wire_frame(camera, projection);
     authored.fov = args.fov;
     Ok((camera, projection, authored))
+}
+
+pub(crate) fn saved_camera_from_view(
+    camera: ViewportCamera,
+    mode: GuiViewProjection,
+) -> SavedDocumentCamera {
+    SavedDocumentCamera {
+        eye: camera.eye,
+        target: camera.target,
+        up: camera.up,
+        scale: camera.scale,
+        near: camera.near,
+        far: camera.far,
+        projection: projection_enum(mode).0,
+    }
+}
+
+pub(crate) fn view_from_saved_camera(
+    saved: &SavedDocumentCamera,
+) -> Result<(ViewportCamera, GuiViewProjection), String> {
+    saved.validate().map_err(|err| err.to_string())?;
+    let projection = parse_projection(
+        ProjectionTypeEnum(saved.projection),
+        GuiViewProjection::default(),
+    )?;
+    let mut camera = ViewportCamera {
+        eye: saved.eye,
+        target: saved.target,
+        up: saved.up,
+        scale: saved.scale,
+        near: saved.near,
+        far: saved.far,
+        perspective: false,
+    };
+    camera.perspective = crate::view_orientation::projects_in_perspective(&camera, projection);
+    Ok((camera, projection))
+}
+
+pub(crate) fn sync_document_cameras(
+    window: &mut dyn HeadWindow,
+    owner: &mut dyn HeadWork,
+) -> Result<bool, String> {
+    let mut changed = false;
+    if let Some((slot, saved)) = owner.take_initial_document_camera()? {
+        changed |= window.restore_saved_camera(slot, &saved)?;
+    }
+    stage_document_cameras(window, owner);
+    Ok(changed)
+}
+
+pub(crate) fn stage_for_shell_action(
+    window: &dyn HeadWindow,
+    owner: &mut dyn HeadWork,
+    action: &oblikovati_gui::GuiShellAction,
+) {
+    use oblikovati_gui::GuiShellAction::{CloseDocument, SaveDocumentAs};
+    if matches!(action, SaveDocumentAs(_) | CloseDocument(_)) {
+        stage_document_cameras(window, owner);
+    }
+}
+
+pub(crate) fn stage_document_cameras(window: &dyn HeadWindow, owner: &mut dyn HeadWork) {
+    let slots = owner.initialized_camera_slots();
+    if slots.is_empty() {
+        return;
+    }
+    let mut cameras = Vec::with_capacity(slots.len());
+    for (document, slot) in slots {
+        if let Ok(Some(camera)) = window.saved_camera(slot) {
+            cameras.push((document, camera));
+        }
+    }
+    if !cameras.is_empty() {
+        owner.keep_document_cameras(&cameras);
+    }
 }
 
 pub(crate) fn wire_frame(camera: ViewportCamera, projection: GuiViewProjection) -> CameraView {

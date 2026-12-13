@@ -100,5 +100,19 @@ macro_rules! desktop_document_work {
             });
             Ok(true)
         }
+        fn take_initial_document_camera(
+            &mut self,
+        ) -> Result<Option<(u64, oblikovati_persistence::package::SavedDocumentCamera)>, String> {
+            self.take_initial_document_camera_for_active()
+        }
+        fn initialized_camera_slots(&self) -> Vec<(u64, u64)> {
+            self.initialized_document_camera_slots()
+        }
+        fn keep_document_cameras(
+            &mut self,
+            cameras: &[(u64, oblikovati_persistence::package::SavedDocumentCamera)],
+        ) {
+            self.stage_document_cameras(cameras);
+        }
     };
 }

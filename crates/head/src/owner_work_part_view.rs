@@ -142,6 +142,7 @@ macro_rules! desktop_part_view_work {
             if budget == 0 {
                 return Err("desktop drain budget 0: expected a positive bounded batch".into());
             }
+            crate::camera_automation::stage_document_cameras(window, self);
             let mut display = crate::part_view_display::WindowPartViewDisplay(window);
             let serviced = self.drain_calls(budget, Some(&mut display))?;
             let mut status = self.finish_owner_poll(serviced)?;

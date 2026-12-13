@@ -60,6 +60,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileWorkspa
         let references = self.owned_assembly_references(id);
         let file = self.retained.get_mut(&id).expect("validated binding");
         file.apply_picture();
+        file.apply_saved_camera()?;
         let name = name::saved_name(file, &destination);
         let staged = take_assembly_view(file, &destination)?;
         let mut target =

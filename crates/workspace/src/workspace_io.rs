@@ -3,8 +3,11 @@
 
 use crate::{
     session::{DocumentSession, OpenDocument, PresentationDocument, SaveWarning},
+    types::CameraState,
     workspace::WorkspaceError,
+    workspace_camera::{extract_opened_camera, kind_persists_camera, to_saved_camera},
 };
+use oblikovati_api::types::ProjectionTypeEnum;
 use oblikovati_assembly::AssemblyCodec;
 use oblikovati_drawing::{
     DrawingCodec, DrawingDocument, DrawingProjectionService, SavedDrawingView, SavedDrawingViews,
@@ -17,7 +20,7 @@ use oblikovati_storage::{DocumentFiles, DocumentPackageCodec, RawDocumentPackage
 use serde_yaml_ng::Value;
 use std::path::{Path, PathBuf};
 
-/// Decode a raw package into a typed [`OpenDocument`] and restore its [`FileIdentity`].
+/// Decode a raw package into a typed [`OpenDocument`], restoring its [`FileIdentity`] and saved camera.
 pub(crate) fn decode_document(
     id: DocumentId,
     bytes: &[u8],
@@ -25,7 +28,7 @@ pub(crate) fn decode_document(
     version: &str,
     guids: &mut dyn GuidSource,
     undo_depth: usize,
-) -> Result<OpenDocument, WorkspaceError> {
+) -> Result<(OpenDocument, Option<(CameraState, ProjectionTypeEnum)>), WorkspaceError> {
     let pkg = decode_raw_or_ipt(bytes)?;
     let kind = pkg.manifest().document_kind().map_err(|_| {
         WorkspaceError::Invalid(format!(
@@ -34,7 +37,9 @@ pub(crate) fn decode_document(
         ))
     })?;
     reject_legacy_unported_features(kind, &pkg)?;
-    build_open_session(id, kind, bytes, &pkg, path, version, guids, undo_depth)
+    let session = build_open_session(id, kind, bytes, &pkg, path, version, guids, undo_depth)?;
+    let camera = extract_opened_camera(&pkg, &session);
+    Ok((session, camera))
 }
 
 fn reject_legacy_unported_features(
@@ -165,21 +170,32 @@ fn open_presentation(
 }
 
 /// Encode `doc` into a stamped [`RawDocumentPackage`], returning the next [`FileIdentity`] and bytes.
+pub(crate) struct SaveEncodeContext<'a, F: DocumentFiles> {
+    pub(crate) destination: &'a Path,
+    pub(crate) display_name_override: Option<&'a str>,
+    pub(crate) version: &'a str,
+    pub(crate) guids: &'a mut dyn GuidSource,
+    pub(crate) files: &'a mut F,
+    pub(crate) cached_part: Option<&'a EvaluatedPart>,
+    pub(crate) camera: (&'a CameraState, ProjectionTypeEnum),
+}
+
 pub(crate) fn encode_for_save<F: DocumentFiles>(
     doc: &OpenDocument,
-    destination: &Path,
-    display_name_override: Option<&str>,
-    version: &str,
-    guids: &mut dyn GuidSource,
-    files: &mut F,
-    cached_part: Option<&EvaluatedPart>,
+    ctx: SaveEncodeContext<'_, F>,
 ) -> Result<(FileIdentity, Vec<u8>, Vec<SaveWarning>), WorkspaceError> {
-    let (mut pkg, warnings) = encode_domain_package(doc, destination, files, cached_part)?;
-    apply_display_name(&mut pkg, doc, display_name_override);
+    let (mut pkg, warnings) =
+        encode_domain_package(doc, ctx.destination, ctx.files, ctx.cached_part)?;
+    apply_display_name(&mut pkg, doc, ctx.display_name_override);
+    if kind_persists_camera(doc.kind())
+        && let Some(saved) = to_saved_camera(ctx.camera.0, ctx.camera.1)
+    {
+        pkg = pkg.with_saved_camera(Some(&saved)).map_err(codec_err)?;
+    }
     let digest = recipe_digest(&pkg)?;
     let next = doc
         .identity()
-        .prepare_save(Some(digest), version, guids)
+        .prepare_save(Some(digest), ctx.version, ctx.guids)
         .map_err(id_err)?;
     stamp_identity(&mut pkg, &next)?;
     Ok((next, pkg.encode().map_err(codec_err)?, warnings))
@@ -365,6 +381,7 @@ fn recipe_digest(pkg: &RawDocumentPackage) -> Result<RecipeDigest, WorkspaceErro
     let mut normalized = pkg.clone();
     normalized.root_mut().remove("identity");
     normalized.root_mut().remove("displayName");
+    normalized.root_mut().remove("displaySettings");
     let canonical = normalized.without_caches().map_err(codec_err)?.0;
     let encoded =
         serde_yaml_ng::to_string(&Value::Mapping(canonical.root().clone())).map_err(codec_err)?;

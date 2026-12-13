@@ -145,14 +145,14 @@ impl<F: DocumentFiles> Workspace<F> {
         let (canonical, bytes) = self.read_canonical(path)?;
         let id = self.state.allocate_document_id()?;
         let undo = self.state.preferences.options.undo_depth;
-        let session = decode_document(id, &bytes, canonical, version, guids, undo)?;
+        let (session, camera) = decode_document(id, &bytes, canonical, version, guids, undo)?;
         let (asm_doc, view) = extract_validated_express_view(&session, &expected_producer)?;
         self.state
             .dependencies
             .evaluate_assembly_express(id, &asm_doc, &view)?;
         self.state.mark_express(id);
         self.state
-            .insert_opened(id, DocumentKind::Assembly, session);
+            .insert_opened_with_camera(id, DocumentKind::Assembly, session, camera);
         self.mark_assembly_evaluated(id);
         Ok(id)
     }

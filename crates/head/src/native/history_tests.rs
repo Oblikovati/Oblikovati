@@ -15,6 +15,7 @@ fn native_history_keys_restore_prism_pixels_without_changing_the_camera() {
         &directory.path().join("history.opd"),
     );
     super::scene_tests::apply_application_appearance(&mut owner, &mut window);
+    window.set_view_slot(owner.view_slot()).unwrap();
     let before = publish_native_scene(owner.document_owner_mut(), &mut window);
     native_set(owner.document_owner_mut(), "width", "6 cm");
     let edited = publish_native_scene(owner.document_owner_mut(), &mut window);

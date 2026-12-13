@@ -6,7 +6,7 @@ pub use crate::types::{CameraState, WorkspaceError};
 use crate::{
     selection::SelectionItem,
     session::SaveWarning,
-    workspace_io::{commit_bytes, decode_document, encode_for_save},
+    workspace_io::{SaveEncodeContext, commit_bytes, decode_document, encode_for_save},
     workspace_state::{WorkspaceState, save_as_display_name},
 };
 use oblikovati_foundation::{DocumentId, DocumentKind, GuidSource};
@@ -70,9 +70,10 @@ impl<F: DocumentFiles> Workspace<F> {
         let (canonical, bytes) = self.read_canonical(path)?;
         let id = self.state.allocate_document_id()?;
         let undo = self.state.preferences.options.undo_depth;
-        let session = decode_document(id, &bytes, canonical, version, guids, undo)?;
+        let (session, camera) = decode_document(id, &bytes, canonical, version, guids, undo)?;
         let kind = session.kind();
-        self.state.insert_opened(id, kind, session);
+        self.state
+            .insert_opened_with_camera(id, kind, session, camera);
         self.state.auto_link_references(id);
         Ok(id)
     }
@@ -117,16 +118,18 @@ impl<F: DocumentFiles> Workspace<F> {
     ) -> Result<Vec<SaveWarning>, WorkspaceError> {
         let name = save_as_display_name(self.state.require_document(id)?, destination);
         let snap = self.state.linked_part_snapshot(id);
+        let (camera, projection) = self.state.camera_for_document(id);
         let doc = self.state.require_document(id)?;
-        let (identity, bytes, warnings) = encode_for_save(
-            doc,
+        let ctx = SaveEncodeContext {
             destination,
-            name.as_deref(),
+            display_name_override: name.as_deref(),
             version,
             guids,
-            &mut self.files,
-            snap.as_deref(),
-        )?;
+            files: &mut self.files,
+            cached_part: snap.as_deref(),
+            camera: (&camera, projection),
+        };
+        let (identity, bytes, warnings) = encode_for_save(doc, ctx)?;
         let resolved = commit_bytes(&mut self.files, destination, &bytes)?;
         self.state.finalize_save(id, resolved, identity, name);
         Ok(warnings)
