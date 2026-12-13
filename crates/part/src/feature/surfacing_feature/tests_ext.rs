@@ -21,7 +21,7 @@ fn cubic_plane(x_offset: f64) -> NurbsSurfacePatch {
     NurbsSurfacePatch::new(3, 3, knots.clone(), knots, grid, None).expect("cubic plane")
 }
 
-fn sample_wavy_grid_mesh(n: usize, z_amp: f64) -> TriangleMesh {
+pub(super) fn sample_wavy_grid_mesh(n: usize, z_amp: f64) -> TriangleMesh {
     let mut vertices = Vec::with_capacity(n * n);
     for iy in 0..n {
         for ix in 0..n {
@@ -179,21 +179,23 @@ fn car05_fillet_auto_normal_orientation_handles_pos_and_neg_y_mirrored_corners()
         (top, side)
     };
 
+    let make_spec = |top, side| SurfaceFilletSpec {
+        surface_a: top,
+        surface_b: side,
+        mode: SurfaceFilletMode::Circular,
+        radius: 0.75,
+        radius_law: None,
+        form_factor: 1.0,
+        continuity: ContinuityOrder::G1Tangent,
+        trim_type: FilletTrimType::None,
+        flip_normal_a: false,
+        flip_normal_b: false,
+        u_samples: 7,
+    };
+
     for y_sign in [1.0_f64, -1.0_f64] {
         let (top, side) = build_corner(y_sign);
-        let mut spec = SurfaceFilletSpec {
-            surface_a: top,
-            surface_b: side,
-            mode: SurfaceFilletMode::Circular,
-            radius: 0.75,
-            radius_law: None,
-            form_factor: 1.0,
-            continuity: ContinuityOrder::G1Tangent,
-            trim_type: FilletTrimType::None,
-            flip_normal_a: false,
-            flip_normal_b: false,
-            u_samples: 7,
-        };
+        let mut spec = make_spec(top, side);
         spec.resolve_normal_orientation(None, None)
             .unwrap_or_else(|e| panic!("auto normal resolution failed for y_sign={y_sign}: {e}"));
         let op = SurfacingOperation::SurfaceFillet {
@@ -205,19 +207,7 @@ fn car05_fillet_auto_normal_orientation_handles_pos_and_neg_y_mirrored_corners()
 
     // Explicit flags must still be honored and not overridden.
     let (top_neg, side_neg) = build_corner(-1.0);
-    let mut explicit_spec = SurfaceFilletSpec {
-        surface_a: top_neg,
-        surface_b: side_neg,
-        mode: SurfaceFilletMode::Circular,
-        radius: 0.75,
-        radius_law: None,
-        form_factor: 1.0,
-        continuity: ContinuityOrder::G1Tangent,
-        trim_type: FilletTrimType::None,
-        flip_normal_a: false,
-        flip_normal_b: false,
-        u_samples: 7,
-    };
+    let mut explicit_spec = make_spec(top_neg, side_neg);
     // Find which orientation fails when forced explicitly and verify Gap 24 diagnostic.
     let mut saw_explicit_failure = false;
     for (fa, fb) in [(false, false), (true, true), (true, false), (false, true)] {
@@ -356,29 +346,23 @@ fn deform_axis_origin_measurably_changes_all_deform_modes() {
         (SurfacingDeformKind::Taper, 0.4),
         (SurfacingDeformKind::Stretch, 1.4),
     ];
+    let make_deform = |kind, magnitude, axis_origin| SurfacingOperation::DeformSurface {
+        kind,
+        base_surface: base.clone(),
+        magnitude,
+        axis: 0,
+        axis_origin: Some(axis_origin),
+        range_min: 0.0,
+        range_max: 1.0,
+        lattice_counts: Some([3, 3, 2]),
+    };
     for (kind, magnitude) in cases {
-        let op_a = SurfacingOperation::DeformSurface {
-            kind,
-            base_surface: base.clone(),
-            magnitude,
-            axis: 0,
-            axis_origin: Some([0.0, 0.0, 0.0]),
-            range_min: 0.0,
-            range_max: 1.0,
-            lattice_counts: Some([3, 3, 2]),
-        };
-        let op_b = SurfacingOperation::DeformSurface {
-            kind,
-            base_surface: base.clone(),
-            magnitude,
-            axis: 0,
-            axis_origin: Some([4.0, 3.0, 1.0]),
-            range_min: 0.0,
-            range_max: 1.0,
-            lattice_counts: Some([3, 3, 2]),
-        };
-        let pa = op_a.build_patch().expect("deform origin A");
-        let pb = op_b.build_patch().expect("deform origin B");
+        let pa = make_deform(kind, magnitude, [0.0, 0.0, 0.0])
+            .build_patch()
+            .expect("deform origin A");
+        let pb = make_deform(kind, magnitude, [4.0, 3.0, 1.0])
+            .build_patch()
+            .expect("deform origin B");
         let max_delta = pa
             .cv_grid
             .iter()
@@ -393,36 +377,6 @@ fn deform_axis_origin_measurably_changes_all_deform_modes() {
             "{kind:?}: axisOrigin shift must measurably move CVs (max_delta={max_delta})"
         );
     }
-}
-
-#[test]
-fn nurbs_to_mesh_solid_vs_sheet_produces_distinct_bodies() {
-    let mesh = sample_wavy_grid_mesh(4, 0.25);
-    let sheet_op = SurfacingOperation::MeshSurface {
-        kind: SurfacingMeshKind::NurbsToMesh,
-        mesh: mesh.clone(),
-        iterations: 0,
-        factor: 0.0,
-    };
-    let solid_op = SurfacingOperation::MeshSurface {
-        kind: SurfacingMeshKind::NurbsToMesh,
-        mesh,
-        iterations: 1,
-        factor: 0.0,
-    };
-    let sheet_body = sheet_op.build_body_model().expect("sheet mesh body");
-    let solid_body = solid_op.build_body_model().expect("solid mesh body");
-    assert!(!sheet_body.solid && sheet_body.faces.len() == 1);
-    assert!(solid_body.solid && solid_body.faces.len() == 6);
-    assert!(solid_op.build_patch().is_err());
-
-    let flat_solid = SurfacingOperation::MeshSurface {
-        kind: SurfacingMeshKind::NurbsToMesh,
-        mesh: sample_wavy_grid_mesh(4, 0.0),
-        iterations: 1,
-        factor: 0.0,
-    };
-    assert!(flat_solid.build_body_model().is_err());
 }
 
 #[test]

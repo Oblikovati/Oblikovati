@@ -7,7 +7,11 @@ pub mod cv_sculpt;
 mod eval;
 mod eval_ext;
 mod eval_helpers;
+mod eval_mesh;
+mod eval_ops;
+mod eval_ops_prim;
 mod eval_primitives;
+mod eval_square;
 mod freeform_promote;
 pub mod inputs;
 mod inputs_resolve;
@@ -21,6 +25,8 @@ mod sketch_curves;
 mod tests;
 #[cfg(test)]
 mod tests_ext;
+#[cfg(test)]
+mod tests_mesh_square;
 #[cfg(test)]
 mod tests_s1_s28;
 
@@ -376,7 +382,7 @@ impl SurfacingFeatureDefinition {
     ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_part::feature::surfacing_feature::{
+    /// use oblikovati_part::legacy::feature::surfacing_feature::{
     ///     MeshFeatureOptions, SurfacingFeatureDefinition, SurfacingInputRefs, SurfacingOperation,
     /// };
     /// fn wrap(op: SurfacingOperation) -> Result<SurfacingFeatureDefinition, String> {
@@ -411,7 +417,7 @@ impl SurfacingFeatureDefinition {
     ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_part::feature::surfacing_feature::SurfacingFeatureDefinition;
+    /// use oblikovati_part::legacy::feature::surfacing_feature::SurfacingFeatureDefinition;
     /// fn check(def: &SurfacingFeatureDefinition) { let _ = def.mesh_options(); }
     /// ```
     pub fn mesh_options(&self) -> Option<MeshFeatureOptions> {

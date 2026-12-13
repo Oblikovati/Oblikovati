@@ -1,21 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Evaluation helpers for `Curve3D`, `DeformSurface`, and `MeshSurface` surfacing operations
-//! (#4250, #4258, #4259, #4261).
+//! Evaluation helpers for `Curve3D` and `DeformSurface` surfacing operations (#4250, #4259, #4261).
 
-use super::eval_primitives::body_only_err;
-use super::{SurfacingDeformKind, SurfacingMeshKind};
+use super::SurfacingDeformKind;
 use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::surfacing::NurbsCurve3D;
 use crate::surfacing::deform::{LatticeFfdBox, SpaceDeformer, apply_space_deformer_to_surface};
-use crate::surfacing::mesh::{
-    TriangleMesh, decimate_mesh_shortest_edge, fill_planar_boundary_holes_with_max_size,
-    fit_nurbs_patch_to_points, mesh_offset, taubin_smooth_mesh,
-};
-use crate::surfacing::primary_surfaces::{
-    NurbsSurfacePatch, PrimarySurfaceError, primitive_cube_with_options,
-};
-
-const MAX_FIT_NURBS_DEGREE: usize = 5;
+use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, PrimarySurfaceError};
 
 /// Bundled inputs for evaluating a `DeformSurface` operation (#4259).
 pub(super) struct DeformSurfaceInput<'a> {
@@ -288,7 +278,7 @@ fn mask_cv_grid(
     f: &DeformFrame,
 ) {
     let lo_a = f.lo[f.axis_idx];
-    let span = (f.hi[f.axis_idx] - lo_a).max(crate::tolerances::DIRECTION_TOL);
+    let span = (f.hi[f.axis_idx] - lo_a).max(crate::tolerances::CONFUSION_TOL);
     for (iu, row) in out.iter_mut().enumerate() {
         for (iv, pt) in row.iter_mut().enumerate() {
             let t = ((base[iu][iv][f.axis_idx] - lo_a) / span).clamp(0.0, 1.0);
@@ -297,168 +287,6 @@ fn mask_cv_grid(
             }
         }
     }
-}
-
-/// Return `true` when `NurbsToMesh` carries `wire_add_mesh` solid placement (`iterations > 0`, `factor == 0.0`).
-pub(super) fn is_solid_mesh_mode(iterations: u32, factor: f64) -> bool {
-    iterations > 0 && factor == 0.0
-}
-
-/// Build a closed 6-face solid `BrepBodyModel` over a validated 3D triangle mesh's bounds (#4258).
-pub(super) fn eval_solid_mesh_body(mesh: &TriangleMesh) -> Result<BrepBodyModel, String> {
-    mesh.validate().map_err(|e| e.to_string())?;
-    let (lo, ext) = mesh_solid_bounds(&mesh.vertices)?;
-    let mut body = primitive_cube_with_options(lo, ext[0], ext[1], ext[2], None, None)
-        .map_err(|e| e.to_string())?;
-    body.solid = true;
-    Ok(body)
-}
-
-fn mesh_solid_bounds(vertices: &[[f64; 3]]) -> Result<([f64; 3], [f64; 3]), String> {
-    let Some(&first) = vertices.first() else {
-        return Err("solid mesh requires at least one vertex".into());
-    };
-    let (mut lo, mut hi) = (first, first);
-    for &p in vertices {
-        for k in 0..3 {
-            lo[k] = lo[k].min(p[k]);
-            hi[k] = hi[k].max(p[k]);
-        }
-    }
-    let ext = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
-    let tol = crate::tolerances::DIRECTION_TOL;
-    if ext.iter().any(|&d| !d.is_finite() || d <= tol) {
-        return Err(format!(
-            "solid mesh requires positive 3D extents > {tol}, got {ext:?}"
-        ));
-    }
-    Ok((lo, ext))
-}
-
-/// Evaluate a `MeshSurface` operation via `surfacing::mesh::*` into a `NurbsSurfacePatch`.
-pub(super) fn eval_mesh_surface(
-    kind: SurfacingMeshKind,
-    mesh: &TriangleMesh,
-    iterations: u32,
-    factor: f64,
-) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    validate_mesh_surface(mesh, factor)?;
-    match kind {
-        SurfacingMeshKind::NurbsToMesh if is_solid_mesh_mode(iterations, factor) => body_only_err(
-            "MeshSurface(NurbsToMesh) with solid=true produces a closed solid B-Rep body",
-        ),
-        SurfacingMeshKind::NurbsToMesh => fit_mesh_patch(mesh, 2, 2),
-        SurfacingMeshKind::MeshSmooth => eval_mesh_smooth(mesh, iterations, factor),
-        SurfacingMeshKind::MeshReduce => eval_mesh_reduce(mesh, iterations),
-        SurfacingMeshKind::MeshHoleFill => eval_mesh_hole_fill(mesh, iterations, factor),
-        SurfacingMeshKind::MeshOffset => eval_mesh_offset(mesh, factor),
-        SurfacingMeshKind::FitNurbsFromMesh => eval_mesh_fit_nurbs(mesh, iterations, factor),
-    }
-}
-
-fn validate_mesh_surface(mesh: &TriangleMesh, factor: f64) -> Result<(), PrimarySurfaceError> {
-    mesh.validate()
-        .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?;
-    if !factor.is_finite() {
-        return Err(PrimarySurfaceError::InvalidInput(
-            "meshSurface factor must be finite".into(),
-        ));
-    }
-    Ok(())
-}
-
-fn eval_mesh_smooth(
-    mesh: &TriangleMesh,
-    iterations: u32,
-    factor: f64,
-) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let iters = (iterations as usize).max(1);
-    let lambda = if factor > 0.0 && factor < 1.0 {
-        factor
-    } else {
-        0.5
-    };
-    let smoothed = taubin_smooth_mesh(mesh, lambda, -(lambda + 0.03), iters, true)
-        .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?;
-    fit_mesh_patch(&smoothed, 3, 3)
-}
-
-fn eval_mesh_reduce(
-    mesh: &TriangleMesh,
-    iterations: u32,
-) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let target = (iterations as usize).max(4);
-    let reduced = decimate_mesh_shortest_edge(mesh, target)
-        .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?;
-    fit_mesh_patch(&reduced, 2, 2)
-}
-
-fn eval_mesh_hole_fill(
-    mesh: &TriangleMesh,
-    iterations: u32,
-    factor: f64,
-) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let max_edges = if iterations == 0 {
-        usize::MAX
-    } else {
-        iterations as usize
-    };
-    let filled = fill_planar_boundary_holes_with_max_size(mesh, max_edges)
-        .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?;
-    let final_mesh = match factor.round() as i32 {
-        1 => taubin_smooth_mesh(&filled.mesh, 0.35, -0.38, 2, true),
-        2 => taubin_smooth_mesh(&filled.mesh, 0.5, -0.53, 5, true),
-        _ => Ok(filled.mesh),
-    }
-    .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?;
-    fit_mesh_patch(&final_mesh, 3, 3)
-}
-
-fn eval_mesh_offset(
-    mesh: &TriangleMesh,
-    factor: f64,
-) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let offset =
-        mesh_offset(mesh, factor).map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?;
-    fit_mesh_patch(&offset, 3, 3)
-}
-
-fn eval_mesh_fit_nurbs(
-    mesh: &TriangleMesh,
-    iterations: u32,
-    factor: f64,
-) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let u_deg = resolve_fit_degree_u(iterations)?;
-    let v_deg = resolve_fit_degree_v(factor)?;
-    fit_mesh_patch(mesh, u_deg, v_deg)
-}
-
-fn resolve_fit_degree_u(iterations: u32) -> Result<usize, PrimarySurfaceError> {
-    let deg = iterations as usize;
-    if deg == 0 {
-        return Ok(3);
-    }
-    if deg <= MAX_FIT_NURBS_DEGREE {
-        return Ok(deg);
-    }
-    Err(PrimarySurfaceError::InvalidInput(format!(
-        "fitNurbsFromMesh u_degree ({deg}): expected 0 (default 3) or 1..={MAX_FIT_NURBS_DEGREE}"
-    )))
-}
-
-fn resolve_fit_degree_v(factor: f64) -> Result<usize, PrimarySurfaceError> {
-    if factor == 0.0 {
-        return Ok(3);
-    }
-    let rounded = factor.round();
-    let is_int = (factor - rounded).abs() <= crate::tolerances::DIRECTION_TOL;
-    let in_range = (1.0..=MAX_FIT_NURBS_DEGREE as f64).contains(&rounded);
-    if !is_int || !in_range {
-        return Err(PrimarySurfaceError::InvalidInput(format!(
-            "fitNurbsFromMesh v_degree ({factor}): expected 0 (default 3) or integer in 1..={MAX_FIT_NURBS_DEGREE}"
-        )));
-    }
-    Ok(rounded as usize)
 }
 
 fn patch_bounds(patch: &NurbsSurfacePatch) -> Result<([f64; 3], [f64; 3]), PrimarySurfaceError> {
@@ -476,16 +304,4 @@ fn patch_bounds(patch: &NurbsSurfacePatch) -> Result<([f64; 3], [f64; 3]), Prima
         }
     }
     Ok((lo, hi))
-}
-
-fn fit_mesh_patch(
-    mesh: &TriangleMesh,
-    u_deg: usize,
-    v_deg: usize,
-) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let u_ctrl = (u_deg + 1).max(3);
-    let v_ctrl = (v_deg + 1).max(3);
-    fit_nurbs_patch_to_points(&mesh.vertices, u_deg, v_deg, u_ctrl, v_ctrl)
-        .map(|r| r.patch)
-        .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))
 }
