@@ -157,3 +157,118 @@ fn marked_view_refreshes_depth_for_changed_scene() {
     assert_eq!(capture_native_scene(&mut window).rgba, restored.rgba);
     window.finish().unwrap();
 }
+
+#[test]
+fn large_datum_plane_extending_past_camera_eye_renders_unclipped_across_orbits() {
+    let mut window = NativeHeadWindow::open().unwrap();
+    window.submit_scene(update(2.)).unwrap();
+    let plane = large_orange_workplane();
+    let datum_update = crate::HeadDatumPlaneUpdate {
+        planes: vec![plane.clone()],
+        axes: Vec::new(),
+        declines: Vec::new(),
+    };
+    assert!(window.set_datum_planes(&datum_update).unwrap());
+    assert_corners_unclipped(window.view.camera_state().unwrap(), &plane.corners);
+
+    window
+        .view
+        .navigate(ViewportNavigation::Home { margin: 0.15 })
+        .unwrap();
+    assert_corners_unclipped(window.view.camera_state().unwrap(), &plane.corners);
+
+    for (yaw, pitch) in [(0.35, -0.2), (-0.6, 0.25), (0.25, -0.05)] {
+        window
+            .view
+            .navigate(ViewportNavigation::Orbit { yaw, pitch })
+            .unwrap();
+        assert_corners_unclipped(window.view.camera_state().unwrap(), &plane.corners);
+    }
+
+    window
+        .view
+        .navigate(ViewportNavigation::Fit { margin: 0.15 })
+        .unwrap();
+    assert_corners_unclipped(window.view.camera_state().unwrap(), &plane.corners);
+    let rendered = capture_native_scene(&mut window);
+    assert_workplane_corners_visible(&window, &rendered, &plane.corners);
+    window.finish().unwrap();
+}
+
+fn large_orange_workplane() -> oblikovati_viewport::ViewportDatumPlane {
+    // Extends past default camera eye [0, 0, 20] along +Z and across X/Y (#4348).
+    oblikovati_viewport::ViewportDatumPlane {
+        corners: [
+            [-28., -20., 34.],
+            [36., -20., 34.],
+            [36., 20., -24.],
+            [-28., 20., -24.],
+        ],
+        fill: oblikovati_model::theme::Rgba {
+            r: 0.96,
+            g: 0.52,
+            b: 0.10,
+            a: 0.65,
+        },
+        border: oblikovati_model::theme::Rgba {
+            r: 1.0,
+            g: 0.62,
+            b: 0.15,
+            a: 1.0,
+        },
+    }
+}
+
+fn assert_corners_unclipped(camera: ViewportCamera, corners: &[[f64; 3]; 4]) {
+    assert!(camera.near > 0. && camera.far > camera.near, "{camera:?}");
+    let dir: [f64; 3] = std::array::from_fn(|i| camera.target[i] - camera.eye[i]);
+    let length = dir[0].hypot(dir[1]).hypot(dir[2]);
+    for &corner in corners {
+        let depth: f64 = (0..3)
+            .map(|i| (corner[i] - camera.eye[i]) * (dir[i] / length))
+            .sum();
+        assert!(
+            depth > camera.near && depth < camera.far,
+            "corner {corner:?} depth {depth} outside {}..{} (camera={camera:?})",
+            camera.near,
+            camera.far
+        );
+    }
+}
+
+fn assert_workplane_corners_visible(
+    window: &NativeHeadWindow,
+    capture: &oblikovati_viewport::ViewportCapture,
+    corners: &[[f64; 3]; 4],
+) {
+    let center: [f64; 3] =
+        std::array::from_fn(|axis| corners.iter().map(|corner| corner[axis]).sum::<f64>() * 0.25);
+    for (index, &corner) in corners.iter().enumerate() {
+        // Sample slightly inside each corner to verify fill + border rendered instead of near-clipped background.
+        let sample: [f64; 3] =
+            std::array::from_fn(|axis| corner[axis] + (center[axis] - corner[axis]) * 0.08);
+        let [px, py] = window.view.model_pixel(sample).unwrap();
+        let has_orange = (-4..=4).any(|dy| {
+            (-4..=4).any(|dx| {
+                let x = px + dx;
+                let y = py + dy;
+                if x < 0 || y < 0 || x >= capture.extent[0] as i32 || y >= capture.extent[1] as i32
+                {
+                    return false;
+                }
+                let at = ((y as u32 * capture.extent[0] + x as u32) * 4) as usize;
+                let [r, g, b, _] = [
+                    capture.rgba[at],
+                    capture.rgba[at + 1],
+                    capture.rgba[at + 2],
+                    capture.rgba[at + 3],
+                ];
+                r > b.saturating_add(40) && r > 120 && g > 60
+            })
+        });
+        assert!(
+            has_orange,
+            "workplane corner {index} ({corner:?}) projected at [{px}, {py}] was clipped to background"
+        );
+    }
+}

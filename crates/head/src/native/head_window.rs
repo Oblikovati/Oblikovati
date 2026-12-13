@@ -272,6 +272,9 @@ impl HeadWindow for NativeHeadWindow {
             self.datum_declines.clone_from(&update.declines);
             self.refresh_title()?;
         }
+        if changed || axes_changed {
+            self.update_datum_depth_bounds(&update.planes, &update.axes)?;
+        }
         Ok(changed || axes_changed || declined)
     }
     fn submit_sketch_scene(&mut self, update: crate::HeadSketchSceneUpdate) -> Result<(), String> {
