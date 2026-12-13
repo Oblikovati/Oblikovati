@@ -7,7 +7,7 @@ use oblikovati_api::{
     client::Caller,
     wire::{
         featureargs::{
-            self, BoundaryPatch, BridgeSurface, FillSurface, FitSurface, NetworkSurface,
+            self, BoundaryPatch, BridgeSurface, CvCurve, FillSurface, FitSurface, NetworkSurface,
             RuledSurface, SurfaceOffset,
         },
         *,
@@ -31,6 +31,18 @@ impl GuidSource for PrimaryGuids {
     }
 }
 
+fn with_part_host(name: &str, run: impl FnOnce(&dyn Caller)) {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = PrimaryGuids::default();
+    let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
+    call(
+        &host,
+        METHOD_DOCUMENTS_CREATE,
+        json!({ "type": "part", "name": name }),
+    );
+    run(&host);
+}
+
 fn call(host: &dyn Caller, method: &str, payload: Value) -> Value {
     let raw = serde_json::to_vec(&payload).expect("encode");
     let reply = host
@@ -46,443 +58,437 @@ fn call_err(host: &dyn Caller, method: &str, payload: Value) -> String {
         .to_string()
 }
 
-fn add_dto<T: featureargs::Arg + Serialize>(host: &dyn Caller, dto: &T) -> Value {
-    call(
+fn add_ok<T: featureargs::Arg + Serialize>(host: &dyn Caller, dto: &T) -> Value {
+    let res = call(
         host,
         METHOD_FEATURES_ADD,
         json!({ "kind": dto.kind(), "args": dto }),
+    );
+    assert!(
+        res["health"].as_str().unwrap_or_default().is_empty(),
+        "{res}"
+    );
+    res
+}
+
+fn err_add(host: &dyn Caller, kind: &str, args: Value) -> String {
+    call_err(
+        host,
+        METHOD_FEATURES_ADD,
+        json!({ "kind": kind, "args": args }),
     )
 }
 
-fn network_patch(x0: f64, z0: f64) -> NetworkSurface {
-    let row = |y: f64| {
-        Some(vec![
-            Some(vec![x0, y, z0]),
-            Some(vec![x0 + 2.0, y, z0]),
-            Some(vec![x0 + 4.0, y, z0]),
-            Some(vec![x0 + 6.0, y, z0]),
-        ])
+fn last_body_key(host: &dyn Caller) -> String {
+    call(host, METHOD_BODY_LIST, json!({}))["bodies"]
+        .as_array()
+        .unwrap()
+        .last()
+        .unwrap()["key"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+fn eval_face(host: &dyn Caller, body_key: &str, mode: &str, inputs: Value) -> Value {
+    call(
+        host,
+        METHOD_BODY_FACE_EVALUATE,
+        json!({ "bodyKey": body_key, "mode": mode, "inputs": inputs }),
+    )
+}
+
+fn eval_last_surface_center_z(host: &dyn Caller) -> f64 {
+    let key = last_body_key(host);
+    eval_face(host, &key, FACE_EVAL_POINT_AT_PARAM, json!([0.5, 0.5]))["points"]
+        .as_array()
+        .unwrap()[2]
+        .as_f64()
+        .unwrap()
+}
+
+fn normal_angle_at_point_deg(host: &dyn Caller, key_a: &str, key_b: &str, pt: [f64; 3]) -> f64 {
+    let sample = |key: &str| {
+        let uvs = eval_face(host, key, FACE_EVAL_CLOSEST_POINT, json!(pt))["uvs"]
+            .as_array()
+            .unwrap()
+            .clone();
+        let n = eval_face(
+            host,
+            key,
+            FACE_EVAL_NORMAL_AT_PARAM,
+            json!([uvs[0].as_f64().unwrap(), uvs[1].as_f64().unwrap()]),
+        )["normals"]
+            .as_array()
+            .unwrap()
+            .clone();
+        [
+            n[0].as_f64().unwrap(),
+            n[1].as_f64().unwrap(),
+            n[2].as_f64().unwrap(),
+        ]
     };
+    let (na, nb) = (sample(key_a), sample(key_b));
+    let dot = (na[0] * nb[0] + na[1] * nb[1] + na[2] * nb[2])
+        .abs()
+        .clamp(0.0, 1.0);
+    dot.acos().to_degrees()
+}
+
+fn pt_row(pts: &[[f64; 3]]) -> Option<Vec<Option<Vec<f64>>>> {
+    Some(pts.iter().map(|p| Some(p.to_vec())).collect())
+}
+
+fn net_u(rows: Vec<Option<Vec<Option<Vec<f64>>>>>) -> NetworkSurface {
     NetworkSurface {
-        u_curves: Some(vec![row(0.0), row(1.5), row(3.0), row(4.0)]),
+        u_curves: Some(rows),
         v_curves: None,
     }
+}
+
+fn network_patch(x0: f64, z0: f64) -> NetworkSurface {
+    let r = |y| {
+        pt_row(&[
+            [x0, y, z0],
+            [x0 + 2.0, y, z0],
+            [x0 + 4.0, y, z0],
+            [x0 + 6.0, y, z0],
+        ])
+    };
+    net_u(vec![r(0.0), r(1.5), r(3.0), r(4.0)])
 }
 
 fn create_rect_sketch(host: &dyn Caller) -> i64 {
     let sk = call(host, METHOD_SKETCH_CREATE, json!({ "plane": "xy" }))["sketchIndex"]
         .as_i64()
         .unwrap();
-    for [a, b] in [
-        [[0.0, 0.0], [40.0, 0.0]],
-        [[40.0, 0.0], [40.0, 30.0]],
-        [[40.0, 30.0], [0.0, 30.0]],
-        [[0.0, 30.0], [0.0, 0.0]],
-    ] {
-        call(
-            host,
-            METHOD_SKETCH_ADD_ENTITY,
-            json!({ "sketchIndex": sk, "kind": "line", "points": [a, b] }),
-        );
+    let corners = [[0.0, 0.0], [40.0, 0.0], [40.0, 30.0], [0.0, 30.0]];
+    for i in 0..4 {
+        let pts = [corners[i], corners[(i + 1) % 4]];
+        let p = json!({ "sketchIndex": sk, "kind": "line", "points": pts });
+        call(host, METHOD_SKETCH_ADD_ENTITY, p);
     }
     sk
 }
 
+fn fill_dto(cont: &str, sides: i64) -> FillSurface {
+    FillSurface {
+        continuity: cont.into(),
+        sides,
+    }
+}
+
+fn add_cv_curve_key(host: &dyn Caller, pts: &[[f64; 3]]) -> String {
+    let dto = CvCurve {
+        degree: 3,
+        points: pt_row(pts),
+        ..Default::default()
+    };
+    add_ok(host, &dto);
+    last_body_key(host)
+}
+
 #[test]
 fn surfacing_f04_primary_surfaces_all_canonical_kinds_undo_and_opd_roundtrip() {
-    let mut ws = Workspace::new(MemoryDocumentFiles::default());
-    let mut guids = PrimaryGuids::default();
-    let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
-    call(
-        &host,
-        METHOD_DOCUMENTS_CREATE,
-        json!({ "type": "part", "name": "SurfacingF04Primary" }),
-    );
-    let sk = create_rect_sketch(&host);
-
-    let bp = add_dto(
-        &host,
-        &BoundaryPatch {
+    with_part_host("SurfacingF04Primary", |host| {
+        let sk = create_rect_sketch(host);
+        let bp = BoundaryPatch {
             sketch_index: sk,
-            profile_index: 0,
             condition: "free".into(),
             tangent_weight: 1.0,
             ..Default::default()
-        },
-    );
-    assert!(bp["health"].as_str().unwrap_or_default().is_empty());
-
-    let ruled = add_dto(
-        &host,
-        &RuledSurface {
+        };
+        let ruled = RuledSurface {
             sketch_index: sk,
-            profile_index: 0,
             distance: "2.0 cm".into(),
             direction: Some(vec![0.0, 0.0, 1.0]),
             ..Default::default()
-        },
-    );
-    assert!(ruled["health"].as_str().unwrap_or_default().is_empty());
+        };
+        add_ok(host, &bp);
+        add_ok(host, &ruled);
+        let net_a = add_ok(host, &network_patch(0.0, 0.0));
+        add_ok(host, &network_patch(9.0, 1.0));
+        add_ok(
+            host,
+            &BridgeSurface {
+                continuity_a: "g2".into(),
+                continuity_b: "g2".into(),
+            },
+        );
+        add_ok(host, &fill_dto("g1", 4));
+        let cloud = net_a["name"].as_str().unwrap().to_owned();
+        add_ok(
+            host,
+            &FitSurface {
+                cloud,
+                degree: 3,
+                nu: 4,
+                nv: 4,
+            },
+        );
+        let offset = add_ok(
+            host,
+            &SurfaceOffset {
+                distance: "1.25 cm".into(),
+            },
+        );
+        let id = offset["id"].as_u64().unwrap();
+        assert_eq!(
+            call(host, METHOD_FEATURES_GET, json!({ "id": id }))["feature"]["id"],
+            id
+        );
 
-    let net_a = add_dto(&host, &network_patch(0.0, 0.0));
-    assert!(net_a["health"].as_str().unwrap_or_default().is_empty());
-    let net_b = add_dto(&host, &network_patch(9.0, 1.0));
-    assert!(net_b["health"].as_str().unwrap_or_default().is_empty());
-
-    let bridge = add_dto(
-        &host,
-        &BridgeSurface {
-            continuity_a: "g2".into(),
-            continuity_b: "g2".into(),
-        },
-    );
-    assert!(bridge["health"].as_str().unwrap_or_default().is_empty());
-
-    let fill = add_dto(
-        &host,
-        &FillSurface {
-            continuity: "g1".into(),
-            sides: 4,
-        },
-    );
-    assert!(fill["health"].as_str().unwrap_or_default().is_empty());
-
-    let fit = add_dto(
-        &host,
-        &FitSurface {
-            cloud: net_a["name"].as_str().unwrap().to_owned(),
-            degree: 3,
-            nu: 4,
-            nv: 4,
-        },
-    );
-    assert!(fit["health"].as_str().unwrap_or_default().is_empty());
-
-    let offset = add_dto(
-        &host,
-        &SurfaceOffset {
-            distance: "1.25 cm".into(),
-        },
-    );
-    let offset_id = offset["id"].as_u64().expect("offset id");
-    assert_eq!(
-        call(&host, METHOD_FEATURES_GET, json!({ "id": offset_id }))["feature"]["id"],
-        offset_id
-    );
-
-    call(&host, METHOD_TRANSACTION_UNDO, json!({}));
-    assert!(!call_err(&host, METHOD_FEATURES_GET, json!({ "id": offset_id })).is_empty());
-    call(&host, METHOD_TRANSACTION_REDO, json!({}));
-
-    call(
-        &host,
-        METHOD_DOCUMENTS_SAVE_AS,
-        json!({ "newFullDocumentName": "f04-primary.opd" }),
-    );
-    call(
-        &host,
-        METHOD_DOCUMENTS_OPEN,
-        json!({ "fullDocumentName": "f04-primary.opd" }),
-    );
-    assert_eq!(
-        call(&host, METHOD_FEATURES_GET, json!({ "id": offset_id }))["feature"]["id"],
-        offset_id
-    );
+        call(host, METHOD_TRANSACTION_UNDO, json!({}));
+        assert!(!call_err(host, METHOD_FEATURES_GET, json!({ "id": id })).is_empty());
+        call(host, METHOD_TRANSACTION_REDO, json!({}));
+        call(
+            host,
+            METHOD_DOCUMENTS_SAVE_AS,
+            json!({ "newFullDocumentName": "f04-primary.opd" }),
+        );
+        call(
+            host,
+            METHOD_DOCUMENTS_OPEN,
+            json!({ "fullDocumentName": "f04-primary.opd" }),
+        );
+        assert_eq!(
+            call(host, METHOD_FEATURES_GET, json!({ "id": id }))["feature"]["id"],
+            id
+        );
+    });
 }
 
 #[test]
 fn surfacing_f04_declines_invalid_fill_sides_and_uncontracted_kind() {
-    let mut ws = Workspace::new(MemoryDocumentFiles::default());
-    let mut guids = PrimaryGuids::default();
-    let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
-    call(
-        &host,
-        METHOD_DOCUMENTS_CREATE,
-        json!({ "type": "part", "name": "BadF04" }),
-    );
-    let err_sides = call_err(
-        &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": featureargs::KIND_FILL_SURFACE,
-            "args": FillSurface { continuity: "g1".into(), sides: 2 }
-        }),
-    );
-    assert!(err_sides.contains("3..=8"), "unexpected: {err_sides}");
-
-    let err_legacy = call_err(
-        &host,
-        METHOD_FEATURES_ADD,
-        json!({ "kind": "surfacePrimitive", "args": {} }),
-    );
-    assert!(
-        err_legacy.contains("surfacePrimitive"),
-        "unexpected: {err_legacy}"
-    );
-}
-
-fn eval_last_surface_center_z(host: &dyn Caller) -> f64 {
-    let bodies = call(host, METHOD_BODY_LIST, json!({}))["bodies"]
-        .as_array()
-        .unwrap()
-        .clone();
-    let body_key = bodies.last().unwrap()["key"].as_str().unwrap().to_owned();
-    let res = call(
-        host,
-        METHOD_BODY_FACE_EVALUATE,
-        json!({
-            "bodyKey": body_key,
-            "mode": FACE_EVAL_POINT_AT_PARAM,
-            "inputs": [0.5, 0.5]
-        }),
-    );
-    res["points"].as_array().unwrap()[2].as_f64().unwrap()
-}
-
-fn network_with_v_bump(v_mid_z: f64) -> NetworkSurface {
-    let u_row = |y: f64| {
-        Some(vec![
-            Some(vec![0.0, y, 0.0]),
-            Some(vec![2.0, y, 0.0]),
-            Some(vec![4.0, y, 0.0]),
-            Some(vec![6.0, y, 0.0]),
-        ])
-    };
-    let v_col = |x: f64, z_mid: f64| {
-        Some(vec![
-            Some(vec![x, 0.0, 0.0]),
-            Some(vec![x, 2.0, z_mid]),
-            Some(vec![x, 4.0, z_mid]),
-            Some(vec![x, 6.0, 0.0]),
-        ])
-    };
-    NetworkSurface {
-        u_curves: Some(vec![u_row(0.0), u_row(6.0)]),
-        v_curves: Some(vec![v_col(0.0, 0.0), v_col(3.0, v_mid_z), v_col(6.0, 0.0)]),
-    }
+    with_part_host("BadF04", |host| {
+        let err_sides = err_add(
+            host,
+            featureargs::KIND_FILL_SURFACE,
+            json!(fill_dto("g1", 2)),
+        );
+        assert!(err_sides.contains("3..=8"), "unexpected: {err_sides}");
+        let err_legacy = err_add(host, "surfacePrimitive", json!({}));
+        assert!(
+            err_legacy.contains("surfacePrimitive"),
+            "unexpected: {err_legacy}"
+        );
+    });
 }
 
 #[test]
 fn surfacing_f04_network_surface_honors_v_curves_measurably() {
-    let mut ws = Workspace::new(MemoryDocumentFiles::default());
-    let mut guids = PrimaryGuids::default();
-    let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
-    call(
-        &host,
-        METHOD_DOCUMENTS_CREATE,
-        json!({ "type": "part", "name": "GordonVCurves" }),
-    );
-    let flat = add_dto(&host, &network_with_v_bump(0.0));
-    assert!(flat["health"].as_str().unwrap_or_default().is_empty());
-    let z_flat = eval_last_surface_center_z(&host);
+    with_part_host("GordonVCurves", |host| {
+        let gordon = |z: f64| {
+            let u = |y| pt_row(&[[0.0, y, 0.0], [2.0, y, 0.0], [4.0, y, 0.0], [6.0, y, 0.0]]);
+            let v = |x, zm| pt_row(&[[x, 0.0, 0.0], [x, 2.0, zm], [x, 4.0, zm], [x, 6.0, 0.0]]);
+            NetworkSurface {
+                u_curves: Some(vec![u(0.0), u(6.0)]),
+                v_curves: Some(vec![v(0.0, 0.0), v(3.0, z), v(6.0, 0.0)]),
+            }
+        };
+        add_ok(host, &gordon(0.0));
+        let z_flat = eval_last_surface_center_z(host);
+        add_ok(host, &gordon(2.5));
+        let z_bumped = eval_last_surface_center_z(host);
+        assert!(
+            (z_bumped - z_flat).abs() > 1.0,
+            "flat={z_flat}, bumped={z_bumped}"
+        );
 
-    let bumped = add_dto(&host, &network_with_v_bump(2.5));
-    assert!(bumped["health"].as_str().unwrap_or_default().is_empty());
-    let z_bumped = eval_last_surface_center_z(&host);
-    assert!(
-        (z_bumped - z_flat).abs() > 1.0,
-        "changing vCurves midpoint must measurably lift Gordon surface center: flat={z_flat}, bumped={z_bumped}"
-    );
-
-    // 2x2 Gordon network uses exact Coons Square and honors curved V boundaries.
-    let v_arc = |x: f64, z_mid: f64| {
-        Some(vec![
-            Some(vec![x, 0.0, 0.0]),
-            Some(vec![x, 3.0, z_mid]),
-            Some(vec![x, 6.0, 0.0]),
-        ])
-    };
-    let u_edge = |y: f64| Some(vec![Some(vec![0.0, y, 0.0]), Some(vec![6.0, y, 0.0])]);
-    let sq = add_dto(
-        &host,
-        &NetworkSurface {
-            u_curves: Some(vec![u_edge(0.0), u_edge(6.0)]),
-            v_curves: Some(vec![v_arc(0.0, 2.0), v_arc(6.0, 2.0)]),
-        },
-    );
-    assert!(sq["health"].as_str().unwrap_or_default().is_empty());
-    let z_sq = eval_last_surface_center_z(&host);
-    assert!(
-        z_sq > 0.8,
-        "2x2 Coons networkSurface must honor vCurves: z_sq={z_sq}"
-    );
+        let va = |x, z| pt_row(&[[x, 0.0, 0.0], [x, 3.0, z], [x, 6.0, 0.0]]);
+        let ue = |y| pt_row(&[[0.0, y, 0.0], [6.0, y, 0.0]]);
+        let sq = NetworkSurface {
+            u_curves: Some(vec![ue(0.0), ue(6.0)]),
+            v_curves: Some(vec![va(0.0, 2.0), va(6.0, 2.0)]),
+        };
+        add_ok(host, &sq);
+        assert!(eval_last_surface_center_z(host) > 0.8);
+    });
 }
 
 #[test]
 fn surfacing_f04_fill_surface_honors_sides_and_declines_shortage() {
-    let mut ws = Workspace::new(MemoryDocumentFiles::default());
-    let mut guids = PrimaryGuids::default();
-    let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
-    call(
-        &host,
-        METHOD_DOCUMENTS_CREATE,
-        json!({ "type": "part", "name": "FillSides" }),
-    );
-    let wall = |x0: f64, y0: f64| {
-        let row = |dy: f64| {
-            Some(vec![
-                Some(vec![x0, y0 + dy, 0.0]),
-                Some(vec![x0 + 2.0, y0 + dy, 0.0]),
+    with_part_host("FillSides", |host| {
+        let wall = |x0, y0| {
+            net_u(vec![
+                pt_row(&[[x0, y0, 0.0], [x0 + 2.0, y0, 0.0]]),
+                pt_row(&[[x0, y0 + 2.0, 0.0], [x0 + 2.0, y0 + 2.0, 0.0]]),
             ])
         };
-        NetworkSurface {
-            u_curves: Some(vec![row(0.0), row(2.0)]),
-            v_curves: None,
-        }
-    };
-    add_dto(&host, &wall(0.0, 0.0));
-    add_dto(&host, &wall(6.0, 0.0));
-    add_dto(&host, &wall(3.0, 6.0));
-
-    let err_short = call_err(
-        &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": featureargs::KIND_FILL_SURFACE,
-            "args": FillSurface { continuity: "g1".into(), sides: 4 }
-        }),
-    );
-    assert!(err_short.contains("at least 4"), "unexpected: {err_short}");
-
-    let fill3 = add_dto(
-        &host,
-        &FillSurface {
-            continuity: "g1".into(),
-            sides: 3,
-        },
-    );
-    assert!(fill3["health"].as_str().unwrap_or_default().is_empty());
-
-    add_dto(&host, &wall(0.0, 6.0));
-    let fill4 = add_dto(
-        &host,
-        &FillSurface {
-            continuity: "g1".into(),
-            sides: 4,
-        },
-    );
-    assert!(fill4["health"].as_str().unwrap_or_default().is_empty());
-
-    add_dto(&host, &wall(-4.0, 3.0));
-    let fill5 = add_dto(
-        &host,
-        &FillSurface {
-            continuity: "g1".into(),
-            sides: 5,
-        },
-    );
-    assert!(fill5["health"].as_str().unwrap_or_default().is_empty());
+        add_ok(host, &wall(0.0, 0.0));
+        add_ok(host, &wall(6.0, 0.0));
+        add_ok(host, &wall(3.0, 6.0));
+        let err = err_add(
+            host,
+            featureargs::KIND_FILL_SURFACE,
+            json!(fill_dto("g1", 4)),
+        );
+        assert!(err.contains("at least 4"), "unexpected: {err}");
+        add_ok(host, &fill_dto("g1", 3));
+        add_ok(host, &wall(0.0, 6.0));
+        add_ok(host, &fill_dto("g1", 4));
+        add_ok(host, &wall(-4.0, 3.0));
+        add_ok(host, &fill_dto("g1", 5));
+    });
 }
 
 #[test]
 fn surfacing_f04_fit_surface_declines_unknown_cloud_and_invalid_dims() {
-    let mut ws = Workspace::new(MemoryDocumentFiles::default());
-    let mut guids = PrimaryGuids::default();
-    let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
-    call(
-        &host,
-        METHOD_DOCUMENTS_CREATE,
-        json!({ "type": "part", "name": "FitErrors" }),
-    );
-    let src = add_dto(&host, &network_patch(0.0, 0.0));
-    let src_name = src["name"].as_str().unwrap().to_owned();
+    with_part_host("FitErrors", |host| {
+        let name = add_ok(host, &network_patch(0.0, 0.0))["name"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let k = featureargs::KIND_FIT_SURFACE;
+        let bad_c = json!({ "cloud": "nonexistent_cloud", "degree": 3, "nu": 4, "nv": 4 });
+        assert!(err_add(host, k, bad_c).contains("nonexistent_cloud"));
+        let bad_nu = json!({ "cloud": name, "degree": 3, "nu": 2, "nv": 4 });
+        assert!(err_add(host, k, bad_nu).contains("degree + 1"));
+        let bad_deg = json!({ "cloud": name, "degree": 0, "nu": 4, "nv": 4 });
+        assert!(err_add(host, k, bad_deg).contains("1..=5"));
+    });
+}
 
-    let err_cloud = call_err(
-        &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": featureargs::KIND_FIT_SURFACE,
-            "args": FitSurface { cloud: "nonexistent_cloud".into(), degree: 3, nu: 4, nv: 4 }
-        }),
-    );
-    assert!(err_cloud.contains("nonexistent_cloud"), "{err_cloud}");
+fn dome_z(x: f64, y: f64) -> f64 {
+    10.0 * (1.0 - ((x - 3.0) / 8.0).powi(2)) * (1.0 - ((y - 3.0) / 8.0).powi(2))
+}
 
-    let err_nu = call_err(
-        &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": featureargs::KIND_FIT_SURFACE,
-            "args": { "cloud": src_name, "degree": 3, "nu": 2, "nv": 4 }
-        }),
-    );
-    assert!(err_nu.contains("degree + 1"), "{err_nu}");
-
-    let err_zero = call_err(
-        &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": featureargs::KIND_FIT_SURFACE,
-            "args": { "cloud": src_name, "degree": 0, "nu": 4, "nv": 4 }
-        }),
-    );
-    assert!(err_zero.contains("1..=5"), "{err_zero}");
+fn dome_wall_network(x0: f64, x1: f64, y0: f64, y1: f64) -> NetworkSurface {
+    let row = |y: f64| {
+        let xm = 0.5 * (x0 + x1);
+        let (z0, zm, z1) = (dome_z(x0, y), dome_z(xm, y), dome_z(x1, y));
+        pt_row(&[
+            [x0, y, z0],
+            [xm, y, 2.0 * zm - 0.5 * (z0 + z1)],
+            [x1, y, z1],
+        ])
+    };
+    net_u(vec![row(y0), row(0.5 * (y0 + y1)), row(y1)])
 }
 
 #[test]
-fn surfacing_f04_fill_surface_continuity_changes_interior_measurably() {
-    let mut ws = Workspace::new(MemoryDocumentFiles::default());
-    let mut guids = PrimaryGuids::default();
-    let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
-    call(
-        &host,
-        METHOD_DOCUMENTS_CREATE,
-        json!({ "type": "part", "name": "FillCont" }),
-    );
-    let curved_wall = |p: [[f64; 3]; 4], shift: [f64; 3]| {
-        let row = |s: [f64; 3]| {
-            Some(
-                p.iter()
-                    .map(|q| Some(vec![q[0] + s[0], q[1] + s[1], q[2] + s[2]]))
-                    .collect(),
-            )
+fn surfacing_f04_fill_surface_achieves_real_adjacent_normal_continuity() {
+    with_part_host("FillRealContinuity", |host| {
+        let run = |cont: &str| {
+            let specs = [
+                (0.0, 6.0, -6.0, 0.0, [3.0, 0.0, dome_z(3.0, 0.0)]),
+                (6.0, 12.0, 0.0, 6.0, [6.0, 3.0, dome_z(6.0, 3.0)]),
+                (0.0, 6.0, 6.0, 12.0, [3.0, 6.0, dome_z(3.0, 6.0)]),
+                (-6.0, 0.0, 0.0, 6.0, [0.0, 3.0, dome_z(0.0, 3.0)]),
+            ];
+            let keys: Vec<_> = specs
+                .into_iter()
+                .map(|(x0, x1, y0, y1, pt)| {
+                    add_ok(host, &dome_wall_network(x0, x1, y0, y1));
+                    (last_body_key(host), pt)
+                })
+                .collect();
+            add_ok(host, &fill_dto(cont, 4));
+            let fill_key = last_body_key(host);
+            let max_ang = keys
+                .iter()
+                .map(|(wk, pt)| normal_angle_at_point_deg(host, wk, &fill_key, *pt))
+                .fold(0.0_f64, f64::max);
+            (eval_last_surface_center_z(host), max_ang)
         };
-        NetworkSurface {
-            u_curves: Some(vec![row([0.0; 3]), row(shift)]),
-            v_curves: None,
-        }
-    };
-    let c0 = [
-        [0.0, 0.0, 0.0],
-        [2.0, 0.0, 1.2],
-        [4.0, 0.0, 1.2],
-        [6.0, 0.0, 0.0],
-    ];
-    let c1 = [
-        [0.0, 6.0, 0.0],
-        [2.0, 6.0, 0.2],
-        [4.0, 6.0, 0.2],
-        [6.0, 6.0, 0.0],
-    ];
-    let d0 = [
-        [0.0, 0.0, 0.0],
-        [0.0, 2.0, 0.9],
-        [0.0, 4.0, 0.3],
-        [0.0, 6.0, 0.0],
-    ];
-    let d1 = [
-        [6.0, 0.0, 0.0],
-        [6.0, 2.0, 0.4],
-        [6.0, 4.0, 0.8],
-        [6.0, 6.0, 0.0],
-    ];
-    let fill_z = |cont: &str| {
-        add_dto(&host, &curved_wall(c0, [0.0, -2.0, 0.0]));
-        add_dto(&host, &curved_wall(d1, [2.0, 0.0, 0.0]));
-        add_dto(&host, &curved_wall(c1, [0.0, 2.0, 0.0]));
-        add_dto(&host, &curved_wall(d0, [-2.0, 0.0, 0.0]));
-        let res = add_dto(
-            &host,
-            &FillSurface {
-                continuity: cont.into(),
-                sides: 4,
-            },
+        let ((z_g0, a0), (z_g1, a1), (z_g2, a2)) = (run("g0"), run("g1"), run("g2"));
+        assert!(a0 > 2.0, "G0 must break tangency on curved dome: a0={a0}");
+        assert!(
+            a1 < 0.5,
+            "fillSurface G1 must align adjacent normals: a1={a1}"
         );
-        assert!(res["health"].as_str().unwrap_or_default().is_empty());
-        eval_last_surface_center_z(&host)
-    };
-    let (z_g0, z_g1, z_g2) = (fill_z("g0"), fill_z("g1"), fill_z("g2"));
-    assert!(
-        (z_g0 - z_g1).abs() > 1e-4 && (z_g1 - z_g2).abs() > 1e-4,
-        "G0/G1/G2 continuity must change fillSurface interior: g0={z_g0}, g1={z_g1}, g2={z_g2}"
-    );
+        assert!(
+            a2 < 0.5,
+            "fillSurface G2 must align adjacent normals: a2={a2}"
+        );
+        assert!(
+            (z_g1 - z_g0).abs() > 0.01
+                && (z_g2 - z_g1).abs() > 0.05
+                && (10.0 - z_g2).abs() < (10.0 - z_g1).abs(),
+            "G0/G1/G2 must converge toward dome peak 10.0: g0={z_g0}, g1={z_g1}, g2={z_g2}"
+        );
+    });
+}
+
+#[test]
+fn surfacing_f04_boundary_patch_multi_edge_crown_guides_and_errors() {
+    with_part_host("BoundaryPatchMultiEdge", |host| {
+        let edges = [
+            [
+                [0.0, 0.0, 0.0],
+                [2.0, 0.0, 1.0],
+                [4.0, 0.0, 1.0],
+                [6.0, 0.0, 0.0],
+            ],
+            [
+                [6.0, 0.0, 0.0],
+                [6.0, 2.0, 0.4],
+                [6.0, 4.0, 0.8],
+                [6.0, 6.0, 0.0],
+            ],
+            [
+                [0.0, 6.0, 0.0],
+                [2.0, 6.0, 0.2],
+                [4.0, 6.0, 0.2],
+                [6.0, 6.0, 0.0],
+            ],
+            [
+                [0.0, 0.0, 0.0],
+                [0.0, 2.0, 0.8],
+                [0.0, 4.0, 0.4],
+                [0.0, 6.0, 0.0],
+            ],
+        ];
+        let refs: Vec<String> = edges
+            .iter()
+            .map(|pts| add_cv_curve_key(host, pts))
+            .collect();
+        let rail = add_cv_curve_key(
+            host,
+            &[
+                [3.0, 0.0, 0.75],
+                [3.0, 2.0, 3.2],
+                [3.0, 4.0, 3.2],
+                [3.0, 6.0, 0.15],
+            ],
+        );
+        let mk = |cond: &str| BoundaryPatch {
+            condition: cond.into(),
+            edge_loop_refs: Some(refs.clone()),
+            tangent_weight: 1.0,
+            ..Default::default()
+        };
+        add_ok(host, &mk("tangent"));
+        let z_base = eval_last_surface_center_z(host);
+
+        let mut crowned = mk("");
+        crowned.boundary_continuities = Some(["g1", "g0", "g1", "g0"].map(str::to_owned).to_vec());
+        crowned.crown = "1.5 cm".into();
+        add_ok(host, &crowned);
+        let z_crown = eval_last_surface_center_z(host);
+        assert!(
+            (z_crown - z_base).abs() > 0.5,
+            "base={z_base}, crown={z_crown}"
+        );
+
+        let mut guided = mk("free");
+        guided.guide_rail_refs = Some(vec![rail]);
+        add_ok(host, &guided);
+        let z_guided = eval_last_surface_center_z(host);
+        assert!(
+            (z_guided - z_base).abs() > 1.0,
+            "base={z_base}, guided={z_guided}"
+        );
+
+        assert!(
+            err_add(host, featureargs::KIND_BOUNDARY_PATCH, json!(mk("bogus")))
+                .contains("condition")
+        );
+        let mut bad_len = mk("");
+        bad_len.boundary_continuities = Some(vec!["g1".into(), "g2".into()]);
+        assert!(
+            err_add(host, featureargs::KIND_BOUNDARY_PATCH, json!(bad_len))
+                .contains("boundaryContinuities")
+        );
+    });
 }

@@ -33,6 +33,7 @@ mod wire_helpers;
 mod wire_plane_ref;
 mod wire_surfacing;
 mod wire_surfacing_align;
+mod wire_surfacing_boundary_patch;
 mod wire_surfacing_curves;
 mod wire_surfacing_cv;
 mod wire_surfacing_deform;

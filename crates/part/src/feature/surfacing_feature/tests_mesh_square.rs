@@ -205,3 +205,216 @@ fn square_boundary_continuity_changes_interior_while_interpolating_boundaries() 
         }
     }
 }
+
+fn curved_dome_patch(x0: f64, x1: f64, y0: f64, y1: f64) -> NurbsSurfacePatch {
+    let z_fn = |x: f64, y: f64| {
+        10.0 * (1.0 - ((x - 3.0) / 8.0).powi(2)) * (1.0 - ((y - 3.0) / 8.0).powi(2))
+    };
+    let quad_cv = |a: [f64; 3], m: [f64; 3], b: [f64; 3]| -> [f64; 3] {
+        std::array::from_fn(|k| 2.0 * m[k] - 0.5 * (a[k] + b[k]))
+    };
+    let row_cvs = |y: f64| {
+        let xm = 0.5 * (x0 + x1);
+        let (p0, pm, p1) = (
+            [x0, y, z_fn(x0, y)],
+            [xm, y, z_fn(xm, y)],
+            [x1, y, z_fn(x1, y)],
+        );
+        [p0, quad_cv(p0, pm, p1), p1]
+    };
+    let (r0, rm, r1) = (row_cvs(y0), row_cvs(0.5 * (y0 + y1)), row_cvs(y1));
+    let cv_grid: Vec<Vec<[f64; 3]>> = (0..3)
+        .map(|iu| vec![r0[iu], quad_cv(r0[iu], rm[iu], r1[iu]), r1[iu]])
+        .collect();
+    let knots = vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0];
+    NurbsSurfacePatch::new(2, 2, knots.clone(), knots, cv_grid, None).expect("exact dome patch")
+}
+
+#[test]
+fn square_adjacent_surface_constraints_achieve_real_g1_and_g2_continuity() {
+    use crate::surfacing::align_rebuild::measure_surface_edge_continuity;
+    use crate::surfacing::fillets_blends::{SurfaceEdgeSide, extract_edge_curve};
+    use crate::surfacing::symmetry::SurfaceBoundaryEdge;
+
+    let bottom = curved_dome_patch(0.0, 6.0, -6.0, 0.0);
+    let top = curved_dome_patch(0.0, 6.0, 6.0, 12.0);
+    let left = curved_dome_patch(-6.0, 0.0, 0.0, 6.0);
+    let right = curved_dome_patch(6.0, 12.0, 0.0, 6.0);
+
+    let c0 = extract_edge_curve(&bottom, SurfaceEdgeSide::VMax).expect("c0");
+    let c1 = extract_edge_curve(&top, SurfaceEdgeSide::VMin).expect("c1");
+    let d0 = extract_edge_curve(&left, SurfaceEdgeSide::UMax).expect("d0");
+    let d1 = extract_edge_curve(&right, SurfaceEdgeSide::UMin).expect("d1");
+
+    let pairs = [
+        (
+            SurfaceBoundaryEdge::VMin,
+            &bottom,
+            SurfaceBoundaryEdge::VMax,
+        ),
+        (SurfaceBoundaryEdge::VMax, &top, SurfaceBoundaryEdge::VMin),
+        (SurfaceBoundaryEdge::UMin, &left, SurfaceBoundaryEdge::UMax),
+        (SurfaceBoundaryEdge::UMax, &right, SurfaceBoundaryEdge::UMin),
+    ];
+    let build = |order: ContinuityOrder| {
+        let constraints = pairs
+            .iter()
+            .map(
+                |&(slave_edge, master, master_edge)| SquareBoundaryConstraint {
+                    slave_edge,
+                    master_surface: master.clone(),
+                    master_edge,
+                    continuity: order,
+                    tangent_scale: 1.0,
+                },
+            )
+            .collect();
+        let op = SurfacingOperation::Square {
+            c0: c0.clone(),
+            c1: c1.clone(),
+            d0: d0.clone(),
+            d1: d1.clone(),
+            crown: 0.0,
+            boundary_continuity: Some(order),
+        };
+        let opts = SurfacingEvalOptions {
+            mesh_options: None,
+            boundary_options: Some(SquareBoundaryOptions {
+                constraints,
+                guide_rails: Vec::new(),
+            }),
+        };
+        op.build_patch_with_options(&opts).expect("square patch")
+    };
+
+    let (p_g0, p_g1, p_g2) = (
+        build(ContinuityOrder::G0Position),
+        build(ContinuityOrder::G1Tangent),
+        build(ContinuityOrder::G2Curvature),
+    );
+    assert!(p_g1.poles_u() >= 4 && p_g1.poles_v() >= 4);
+    assert!(p_g2.poles_u() >= 6 && p_g2.poles_v() >= 6);
+
+    for (slave_edge, master, master_edge) in pairs {
+        let r0 = measure_surface_edge_continuity(master, master_edge, &p_g0, slave_edge, 17)
+            .expect("g0 report");
+        let r1 = measure_surface_edge_continuity(master, master_edge, &p_g1, slave_edge, 17)
+            .expect("g1 report");
+        let r2 = measure_surface_edge_continuity(master, master_edge, &p_g2, slave_edge, 17)
+            .expect("g2 report");
+        assert!(r0.max_position_gap_mm < 0.01, "G0 gap: {r0:?}");
+        assert!(
+            r0.max_tangent_angle_deg > 3.0,
+            "G0 should break tangency: {r0:?}"
+        );
+        assert!(
+            r1.max_position_gap_mm < 0.01 && r1.max_tangent_angle_deg < 0.5,
+            "G1 failed on {slave_edge:?}: {r1:?}"
+        );
+        assert!(
+            r2.max_position_gap_mm < 0.01
+                && r2.max_tangent_angle_deg < 0.5
+                && r2.max_curvature_rel_err < 0.05,
+            "G2 failed on {slave_edge:?}: {r2:?}"
+        );
+        assert!(
+            r2.max_curvature_rel_err < r1.max_curvature_rel_err * 0.5 + 1e-4,
+            "G2 should improve curvature vs G1 on {slave_edge:?}: g1={r1:?}, g2={r2:?}"
+        );
+    }
+}
+
+#[test]
+fn square_guide_rails_deflect_interior_while_preserving_boundaries_and_g1() {
+    use crate::surfacing::align_rebuild::measure_surface_edge_continuity;
+    use crate::surfacing::primary_surfaces::primitive_plane;
+    use crate::surfacing::symmetry::SurfaceBoundaryEdge;
+
+    let left = primitive_plane([-6.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 6.0, 6.0)
+        .expect("left wing");
+    let right = primitive_plane([6.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 6.0, 6.0)
+        .expect("right wing");
+    let c0 = NurbsCurve3D::line([0.0, 0.0, 0.0], [6.0, 0.0, 0.0]);
+    let c1 = NurbsCurve3D::line([0.0, 6.0, 0.0], [6.0, 6.0, 0.0]);
+    let d0 = NurbsCurve3D::line([0.0, 0.0, 0.0], [0.0, 6.0, 0.0]);
+    let d1 = NurbsCurve3D::line([6.0, 0.0, 0.0], [6.0, 6.0, 0.0]);
+    let rail = NurbsCurve3D::from_cvs(
+        3,
+        vec![
+            [3.0, 0.0, 0.0],
+            [3.0, 2.0, 2.5],
+            [3.0, 4.0, 2.5],
+            [3.0, 6.0, 0.0],
+        ],
+        None,
+    )
+    .expect("guide rail");
+    let target_mid_z = rail.eval(0.5)[2];
+
+    let op = SurfacingOperation::Square {
+        c0: c0.clone(),
+        c1: c1.clone(),
+        d0: d0.clone(),
+        d1: d1.clone(),
+        crown: 0.0,
+        boundary_continuity: Some(ContinuityOrder::G1Tangent),
+    };
+    let opts = SurfacingEvalOptions {
+        mesh_options: None,
+        boundary_options: Some(SquareBoundaryOptions {
+            constraints: vec![
+                SquareBoundaryConstraint {
+                    slave_edge: SurfaceBoundaryEdge::UMin,
+                    master_surface: left.clone(),
+                    master_edge: SurfaceBoundaryEdge::UMax,
+                    continuity: ContinuityOrder::G1Tangent,
+                    tangent_scale: 1.0,
+                },
+                SquareBoundaryConstraint {
+                    slave_edge: SurfaceBoundaryEdge::UMax,
+                    master_surface: right.clone(),
+                    master_edge: SurfaceBoundaryEdge::UMin,
+                    continuity: ContinuityOrder::G1Tangent,
+                    tangent_scale: 1.0,
+                },
+            ],
+            guide_rails: vec![rail],
+        }),
+    };
+    let patch = op.build_patch_with_options(&opts).expect("guided patch");
+    let center_z = patch.eval(0.5, 0.5)[2];
+    assert!(
+        (center_z - target_mid_z).abs() < 0.15 && center_z > 1.5,
+        "guide rail must lift patch center onto rail: center_z={center_z}, rail={target_mid_z}"
+    );
+    for s in [0.0, 0.25, 0.5, 0.75, 1.0] {
+        assert!(crate::vec3::dist(patch.eval(s, 0.0), c0.eval(s)) < 1e-5);
+        assert!(crate::vec3::dist(patch.eval(s, 1.0), c1.eval(s)) < 1e-5);
+        assert!(crate::vec3::dist(patch.eval(0.0, s), d0.eval(s)) < 1e-5);
+        assert!(crate::vec3::dist(patch.eval(1.0, s), d1.eval(s)) < 1e-5);
+    }
+    let rl = measure_surface_edge_continuity(
+        &left,
+        SurfaceBoundaryEdge::UMax,
+        &patch,
+        SurfaceBoundaryEdge::UMin,
+        17,
+    )
+    .expect("left g1");
+    let rr = measure_surface_edge_continuity(
+        &right,
+        SurfaceBoundaryEdge::UMin,
+        &patch,
+        SurfaceBoundaryEdge::UMax,
+        17,
+    )
+    .expect("right g1");
+    assert!(
+        rl.max_position_gap_mm < 0.01 && rl.max_tangent_angle_deg < 0.5,
+        "left G1: {rl:?}"
+    );
+    assert!(
+        rr.max_position_gap_mm < 0.01 && rr.max_tangent_angle_deg < 0.5,
+        "right G1: {rr:?}"
+    );
+}
