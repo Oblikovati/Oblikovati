@@ -126,17 +126,7 @@ impl SurfacingOperation {
             | PrimitiveCone { .. } => eval_primitive_surface_op(self),
             SurfaceOffset { .. } | FreeformBlend { .. } | Flange { .. } => eval_dressup(self),
             SurfaceFillet { spec } => eval_fillet(spec),
-            ExtendSurface { .. } | AlignSurface { .. } => eval_extend_align(self),
-            RebuildSurface { .. } | FairSurface { .. } => eval_rebuild_fair(self),
-            DeformSurface { .. } | MeshSurface { .. } | CvSculpt { .. } => {
-                eval_deform_mesh_or_sculpt_op(self, opts.mesh_options)
-            }
-            PrimitiveCube { .. }
-            | SetPlanar { .. }
-            | TrimSurface { .. }
-            | UntrimSurface { .. }
-            | SubdSurface { .. }
-            | Curve3D { .. } => eval_body_only(self),
+            _ => eval_secondary_patch_op(self, opts),
         }
     }
 
@@ -262,6 +252,21 @@ impl SurfacingOperation {
             }
             _ => None,
         }
+    }
+}
+
+fn eval_secondary_patch_op(
+    op: &SurfacingOperation,
+    opts: &SurfacingEvalOptions,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    use SurfacingOperation::*;
+    match op {
+        ExtendSurface { .. } | AlignSurface { .. } => eval_extend_align(op),
+        RebuildSurface { .. } | FairSurface { .. } => eval_rebuild_fair(op),
+        DeformSurface { .. } | MeshSurface { .. } | CvSculpt { .. } => {
+            eval_deform_mesh_or_sculpt_op(op, opts.mesh_options)
+        }
+        _ => eval_body_only(op),
     }
 }
 

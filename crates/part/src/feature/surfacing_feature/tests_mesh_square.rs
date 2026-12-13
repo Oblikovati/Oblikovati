@@ -62,35 +62,31 @@ fn nurbs_to_mesh_builds_real_faceted_solid_and_sheet_and_rejects_open_solid() {
 
     let open_mesh = sample_wavy_grid_mesh(4, 0.25);
     let expected_tris = open_mesh.triangles.len();
-    let open_op = SurfacingOperation::MeshSurface {
+    let mesh_op = |mesh, iterations, factor| SurfacingOperation::MeshSurface {
         kind: SurfacingMeshKind::NurbsToMesh,
-        mesh: open_mesh.clone(),
-        iterations: 0,
-        factor: 0.0,
+        mesh,
+        iterations,
+        factor,
     };
+    let open_op = mesh_op(open_mesh.clone(), 0, 0.0);
     let sheet_opts = Some(MeshFeatureOptions {
         solid: false,
         target_spans: None,
     });
     let sheet_body = open_op
         .build_body_model_with_mesh_options(sheet_opts)
-        .expect("open sheet faceted mesh");
+        .expect("open sheet");
     assert!(!sheet_body.solid && sheet_body.faces.len() == expected_tris);
     let err = open_op
         .build_body_model_with_mesh_options(solid_opts)
-        .expect_err("open sheet must fail solid=true");
+        .expect_err("open solid=true");
     assert!(
         err.contains("watertight") || err.contains("open boundary"),
         "{err}"
     );
-
-    let gui_op = SurfacingOperation::MeshSurface {
-        kind: SurfacingMeshKind::NurbsToMesh,
-        mesh: open_mesh,
-        iterations: 4,
-        factor: 0.5,
-    };
-    let gui_body = gui_op.build_body_model().expect("legacy GUI NurbsToMesh");
+    let gui_body = mesh_op(open_mesh, 4, 0.5)
+        .build_body_model()
+        .expect("legacy GUI NurbsToMesh");
     assert!(!gui_body.solid && gui_body.faces.len() == 1);
 }
 
@@ -129,50 +125,31 @@ fn fit_nurbs_honors_target_spans_and_declines_undersized_spans() {
 
 #[test]
 fn square_boundary_continuity_changes_interior_while_interpolating_boundaries() {
-    let c0 = NurbsCurve3D::from_cvs(
-        3,
-        vec![
-            [0.0, 0.0, 0.0],
-            [2.0, 0.0, 1.2],
-            [4.0, 0.0, 1.2],
-            [6.0, 0.0, 0.0],
-        ],
-        None,
-    )
-    .expect("c0");
-    let c1 = NurbsCurve3D::from_cvs(
-        3,
-        vec![
-            [0.0, 6.0, 0.0],
-            [2.0, 6.0, 0.2],
-            [4.0, 6.0, 0.2],
-            [6.0, 6.0, 0.0],
-        ],
-        None,
-    )
-    .expect("c1");
-    let d0 = NurbsCurve3D::from_cvs(
-        3,
-        vec![
-            [0.0, 0.0, 0.0],
-            [0.0, 2.0, 0.9],
-            [0.0, 4.0, 0.3],
-            [0.0, 6.0, 0.0],
-        ],
-        None,
-    )
-    .expect("d0");
-    let d1 = NurbsCurve3D::from_cvs(
-        3,
-        vec![
-            [6.0, 0.0, 0.0],
-            [6.0, 2.0, 0.4],
-            [6.0, 4.0, 0.8],
-            [6.0, 6.0, 0.0],
-        ],
-        None,
-    )
-    .expect("d1");
+    let mk_c = |pts: &[[f64; 3]]| NurbsCurve3D::from_cvs(3, pts.to_vec(), None).expect("cv");
+    let c0 = mk_c(&[
+        [0.0, 0.0, 0.0],
+        [2.0, 0.0, 1.2],
+        [4.0, 0.0, 1.2],
+        [6.0, 0.0, 0.0],
+    ]);
+    let c1 = mk_c(&[
+        [0.0, 6.0, 0.0],
+        [2.0, 6.0, 0.2],
+        [4.0, 6.0, 0.2],
+        [6.0, 6.0, 0.0],
+    ]);
+    let d0 = mk_c(&[
+        [0.0, 0.0, 0.0],
+        [0.0, 2.0, 0.9],
+        [0.0, 4.0, 0.3],
+        [0.0, 6.0, 0.0],
+    ]);
+    let d1 = mk_c(&[
+        [6.0, 0.0, 0.0],
+        [6.0, 2.0, 0.4],
+        [6.0, 4.0, 0.8],
+        [6.0, 6.0, 0.0],
+    ]);
     let build = |bc| {
         SurfacingOperation::Square {
             c0: c0.clone(),
@@ -362,28 +339,21 @@ fn square_guide_rails_deflect_interior_while_preserving_boundaries_and_g1() {
         crown: 0.0,
         boundary_continuity: Some(ContinuityOrder::G1Tangent),
     };
+    let mk_c = |se, m: &NurbsSurfacePatch, me| SquareBoundaryConstraint {
+        slave_edge: se,
+        master_surface: m.clone(),
+        master_edge: me,
+        continuity: ContinuityOrder::G1Tangent,
+        tangent_scale: 1.0,
+        param_range: None,
+        master_ref: None,
+    };
     let opts = SurfacingEvalOptions {
         mesh_options: None,
         boundary_options: Some(SquareBoundaryOptions {
             constraints: vec![
-                SquareBoundaryConstraint {
-                    slave_edge: SurfaceBoundaryEdge::UMin,
-                    master_surface: left.clone(),
-                    master_edge: SurfaceBoundaryEdge::UMax,
-                    continuity: ContinuityOrder::G1Tangent,
-                    tangent_scale: 1.0,
-                    param_range: None,
-                    master_ref: None,
-                },
-                SquareBoundaryConstraint {
-                    slave_edge: SurfaceBoundaryEdge::UMax,
-                    master_surface: right.clone(),
-                    master_edge: SurfaceBoundaryEdge::UMin,
-                    continuity: ContinuityOrder::G1Tangent,
-                    tangent_scale: 1.0,
-                    param_range: None,
-                    master_ref: None,
-                },
+                mk_c(SurfaceBoundaryEdge::UMin, &left, SurfaceBoundaryEdge::UMax),
+                mk_c(SurfaceBoundaryEdge::UMax, &right, SurfaceBoundaryEdge::UMin),
             ],
             guide_rails: vec![rail],
             guide_rail_refs: Vec::new(),
@@ -425,4 +395,105 @@ fn square_guide_rails_deflect_interior_while_preserving_boundaries_and_g1() {
         rr.max_position_gap_mm < 0.01 && rr.max_tangent_angle_deg < 0.5,
         "right G1: {rr:?}"
     );
+}
+
+fn join_two_quadratics(a: &NurbsCurve3D, b: &NurbsCurve3D) -> NurbsCurve3D {
+    let mut cvs = a.control_points.clone();
+    cvs.extend_from_slice(&b.control_points[1..]);
+    let knots = vec![0.0, 0.0, 0.0, 0.5, 0.5, 1.0, 1.0, 1.0];
+    NurbsCurve3D::from_explicit(2, cvs, None, knots).expect("joined quadratic")
+}
+
+fn normal_angle_deg(a: [f64; 3], b: [f64; 3]) -> f64 {
+    crate::vec3::dot(a, b)
+        .abs()
+        .clamp(0.0, 1.0)
+        .acos()
+        .to_degrees()
+}
+
+#[test]
+fn square_six_sided_subrange_constraints_preserve_exact_g0_and_g1() {
+    use crate::surfacing::fillets_blends::{SurfaceEdgeSide, extract_edge_curve};
+    use crate::surfacing::symmetry::SurfaceBoundaryEdge as SBE;
+
+    let (b0, b1) = (
+        curved_dome_patch(0.0, 3.0, -6.0, 0.0),
+        curved_dome_patch(3.0, 6.0, -6.0, 0.0),
+    );
+    let (t0, t1) = (
+        curved_dome_patch(0.0, 3.0, 6.0, 12.0),
+        curved_dome_patch(3.0, 6.0, 6.0, 12.0),
+    );
+    let (l, r) = (
+        curved_dome_patch(-6.0, 0.0, 0.0, 6.0),
+        curved_dome_patch(6.0, 12.0, 0.0, 6.0),
+    );
+    let c0 = join_two_quadratics(
+        &extract_edge_curve(&b0, SurfaceEdgeSide::VMax).unwrap(),
+        &extract_edge_curve(&b1, SurfaceEdgeSide::VMax).unwrap(),
+    );
+    let c1 = join_two_quadratics(
+        &extract_edge_curve(&t0, SurfaceEdgeSide::VMin).unwrap(),
+        &extract_edge_curve(&t1, SurfaceEdgeSide::VMin).unwrap(),
+    );
+    let (d0, d1) = (
+        extract_edge_curve(&l, SurfaceEdgeSide::UMax).unwrap(),
+        extract_edge_curve(&r, SurfaceEdgeSide::UMin).unwrap(),
+    );
+    let mk = |se, ms: &NurbsSurfacePatch, me, pr| SquareBoundaryConstraint {
+        slave_edge: se,
+        master_surface: ms.clone(),
+        master_edge: me,
+        continuity: ContinuityOrder::G1Tangent,
+        tangent_scale: 1.0,
+        param_range: pr,
+        master_ref: None,
+    };
+    let constraints = vec![
+        mk(SBE::VMin, &b0, SBE::VMax, Some([0.0, 0.5])),
+        mk(SBE::VMin, &b1, SBE::VMax, Some([0.5, 1.0])),
+        mk(SBE::VMax, &t0, SBE::VMin, Some([0.0, 0.5])),
+        mk(SBE::VMax, &t1, SBE::VMin, Some([0.5, 1.0])),
+        mk(SBE::UMin, &l, SBE::UMax, None),
+        mk(SBE::UMax, &r, SBE::UMin, None),
+    ];
+    let op = SurfacingOperation::Square {
+        c0: c0.clone(),
+        c1: c1.clone(),
+        d0,
+        d1,
+        crown: 0.0,
+        boundary_continuity: Some(ContinuityOrder::G1Tangent),
+    };
+    let opts = SurfacingEvalOptions {
+        mesh_options: None,
+        boundary_options: Some(SquareBoundaryOptions {
+            constraints,
+            guide_rails: vec![],
+            guide_rail_refs: vec![],
+        }),
+    };
+    let patch = op
+        .build_patch_with_options(&opts)
+        .expect("6-sided G1 square");
+    for s in [0.0, 0.25, 0.5, 0.75, 1.0] {
+        assert!(crate::vec3::dist(patch.eval(s, 0.0), c0.eval(s)) < 1e-5);
+        assert!(crate::vec3::dist(patch.eval(s, 1.0), c1.eval(s)) < 1e-5);
+    }
+    let checks = [
+        (&b0, (0.5, 1.0), (0.25, 0.0)),
+        (&b1, (0.5, 1.0), (0.75, 0.0)),
+        (&t0, (0.5, 0.0), (0.25, 1.0)),
+        (&t1, (0.5, 0.0), (0.75, 1.0)),
+        (&l, (1.0, 0.5), (0.0, 0.5)),
+        (&r, (0.0, 0.5), (1.0, 0.5)),
+    ];
+    for (master, (mu, mv), (su, sv)) in checks {
+        let ang = normal_angle_deg(
+            master.normal(mu, mv).unwrap(),
+            patch.normal(su, sv).unwrap(),
+        );
+        assert!(ang < 1.0, "G1 angle {ang} deg at ({su}, {sv})");
+    }
 }

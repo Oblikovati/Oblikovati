@@ -75,8 +75,8 @@ fn eval_torus_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySu
     let &SurfacingOperation::PrimitiveTorus {
         center,
         axis,
-        major_radius,
-        minor_radius,
+        major_radius: maj,
+        minor_radius: min,
         degree,
         spans,
         sweep,
@@ -84,32 +84,34 @@ fn eval_torus_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySu
     else {
         return unexpected_variant_err("torus");
     };
-    primitive_torus_with_options(
-        center,
-        axis,
-        major_radius,
-        minor_radius,
-        degree,
-        spans,
-        sweep,
-    )
+    primitive_torus_with_options(center, axis, maj, min, degree, spans, sweep)
 }
 
 fn eval_cylinder_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
     let &SurfacingOperation::PrimitiveCylinder {
-        origin,
-        axis,
-        radius,
-        height,
-        degree,
-        spans,
-        sweep,
-        caps,
+        origin: o,
+        axis: a,
+        radius: r,
+        height: h,
+        degree: d,
+        spans: s,
+        sweep: w,
+        caps: c,
     } = op
     else {
         return unexpected_variant_err("cylinder");
     };
-    eval_cylinder_patch(CylinderPatchInput {
+    eval_cylinder_patch(cyl_input((o, a), (r, h), (d, s, w, c)))
+}
+
+type OptDims = (Option<usize>, Option<usize>, Option<f64>, Option<u8>);
+
+fn cyl_input(
+    (origin, axis): ([f64; 3], [f64; 3]),
+    (radius, height): (f64, f64),
+    (degree, spans, sweep, caps): OptDims,
+) -> CylinderPatchInput {
+    CylinderPatchInput {
         origin,
         axis,
         radius,
@@ -118,17 +120,17 @@ fn eval_cylinder_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, Primar
         spans,
         sweep,
         caps,
-    })
+    }
 }
 
 fn eval_cone_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
     let &SurfacingOperation::PrimitiveCone {
         origin,
         axis,
-        bottom_radius,
-        top_radius,
-        height,
-        degree,
+        bottom_radius: r0,
+        top_radius: r1,
+        height: h,
+        degree: deg,
         spans,
         sweep,
         caps,
@@ -136,7 +138,16 @@ fn eval_cone_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySur
     else {
         return unexpected_variant_err("cone");
     };
-    eval_cone_patch(ConePatchInput {
+    let inp = cone_input((origin, axis), (r0, r1, h), (deg, spans, sweep, caps));
+    eval_cone_patch(inp)
+}
+
+fn cone_input(
+    (origin, axis): ([f64; 3], [f64; 3]),
+    (bottom_radius, top_radius, height): (f64, f64, f64),
+    (degree, spans, sweep, caps): OptDims,
+) -> ConePatchInput {
+    ConePatchInput {
         origin,
         axis,
         bottom_radius,
@@ -146,5 +157,5 @@ fn eval_cone_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySur
         spans,
         sweep,
         caps,
-    })
+    }
 }

@@ -144,6 +144,16 @@ fn eval_square_op(
     op: &SurfacingOperation,
     boundary_options: Option<&SquareBoundaryOptions>,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    let Some(input) = extract_square_input(op) else {
+        return unexpected_variant_err("square");
+    };
+    if let Some(opts) = boundary_options.filter(|o| !o.is_empty()) {
+        return eval_square_with_options(&input, opts);
+    }
+    eval_standalone_square(&input)
+}
+
+fn extract_square_input(op: &SurfacingOperation) -> Option<SquarePatchInput<'_>> {
     let SurfacingOperation::Square {
         c0,
         c1,
@@ -153,20 +163,29 @@ fn eval_square_op(
         boundary_continuity,
     } = op
     else {
-        return unexpected_variant_err("square");
+        return None;
     };
-    let input = SquarePatchInput {
+    Some(square_input((c0, c1, d0, d1), *crown, *boundary_continuity))
+}
+
+fn square_input<'a>(
+    (c0, c1, d0, d1): (
+        &'a NurbsCurve3D,
+        &'a NurbsCurve3D,
+        &'a NurbsCurve3D,
+        &'a NurbsCurve3D,
+    ),
+    crown: f64,
+    boundary_continuity: Option<ContinuityOrder>,
+) -> SquarePatchInput<'a> {
+    SquarePatchInput {
         c0,
         c1,
         d0,
         d1,
-        crown: *crown,
-        boundary_continuity: *boundary_continuity,
-    };
-    if let Some(opts) = boundary_options.filter(|o| !o.is_empty()) {
-        return eval_square_with_options(&input, opts);
+        crown,
+        boundary_continuity,
     }
-    eval_standalone_square(&input)
 }
 
 fn eval_standalone_square(
@@ -223,10 +242,8 @@ fn apply_coons_hermite_interior(patch: &mut NurbsSurfacePatch, blend: fn(f64) ->
     if nu < 3 || nv < 3 {
         return;
     }
-    let (xi, eta) = (
-        greville_abscissae(nu, patch.u_degree, &patch.u_knots),
-        greville_abscissae(nv, patch.v_degree, &patch.v_knots),
-    );
+    let xi = greville_abscissae(nu, patch.u_degree, &patch.u_knots);
+    let eta = greville_abscissae(nv, patch.v_degree, &patch.v_knots);
     let ((u0, u1), (v0, v1)) = (patch.u_domain(), patch.v_domain());
     let tol = crate::tolerances::SINGULARITY_TOL;
     let (us, vs) = ((u1 - u0).max(tol), (v1 - v0).max(tol));
@@ -382,27 +399,20 @@ fn eval_extend_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimaryS
 
 fn eval_align_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
     let SurfacingOperation::AlignSurface {
-        master_surface,
-        master_edge,
-        slave_surface,
-        slave_edge,
-        continuity,
+        master_surface: m,
+        master_edge: me,
+        slave_surface: s,
+        slave_edge: se,
+        continuity: c,
         gap,
-        options,
+        options: opts,
     } = op
     else {
         return unexpected_variant_err("align");
     };
     validate_align_gap(*gap)?;
-    align_surface_edge_with_options(
-        master_surface,
-        *master_edge,
-        slave_surface,
-        *slave_edge,
-        *continuity,
-        options.unwrap_or_default(),
-    )
-    .map_err(PrimarySurfaceError::InvalidInput)
+    align_surface_edge_with_options(m, *me, s, *se, *c, opts.unwrap_or_default())
+        .map_err(PrimarySurfaceError::InvalidInput)
 }
 
 fn validate_align_gap(gap: Option<f64>) -> Result<(), PrimarySurfaceError> {
@@ -418,70 +428,64 @@ fn validate_align_gap(gap: Option<f64>) -> Result<(), PrimarySurfaceError> {
 
 fn eval_rebuild_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
     let SurfacingOperation::RebuildSurface {
-        base_surface,
-        u_degree,
-        v_degree,
-        u_spans,
-        v_spans,
-        non_rational,
-        max_deviation,
+        base_surface: b,
+        u_degree: ud,
+        v_degree: vd,
+        u_spans: us,
+        v_spans: vs,
+        non_rational: nr,
+        max_deviation: md,
     } = op
     else {
         return unexpected_variant_err("rebuild");
     };
-    rebuild_surface_with_options(
-        base_surface,
-        *u_degree,
-        *v_degree,
-        *u_spans,
-        *v_spans,
-        *non_rational,
-        *max_deviation,
-    )
-    .map(|res| res.patch)
-    .map_err(PrimarySurfaceError::InvalidInput)
+    rebuild_surface_with_options(b, *ud, *vd, *us, *vs, *nr, *md)
+        .map(|res| res.patch)
+        .map_err(PrimarySurfaceError::InvalidInput)
 }
 
 fn eval_fair_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
     let SurfacingOperation::FairSurface {
-        base_surface,
-        smoothing_factor,
-        iterations,
-        lock_boundary,
-        smooth_u,
-        smooth_v,
-        edge_influence,
+        base_surface: b,
+        smoothing_factor: f,
+        iterations: it,
+        lock_boundary: lb,
+        smooth_u: su,
+        smooth_v: sv,
+        edge_influence: ei,
     } = op
     else {
         return unexpected_variant_err("fair");
     };
-    fair_surface_with_options(
-        base_surface,
-        *smoothing_factor,
-        *iterations,
-        *lock_boundary,
-        *smooth_u,
-        *smooth_v,
-        *edge_influence,
-    )
-    .map_err(PrimarySurfaceError::InvalidInput)
+    fair_surface_with_options(b, *f, *it, *lb, *su, *sv, *ei)
+        .map_err(PrimarySurfaceError::InvalidInput)
 }
 
 fn eval_deform_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
     let &SurfacingOperation::DeformSurface {
         kind,
         ref base_surface,
-        magnitude,
-        axis,
-        axis_origin,
-        range_min,
-        range_max,
-        lattice_counts,
+        magnitude: m,
+        axis: a,
+        axis_origin: o,
+        range_min: r0,
+        range_max: r1,
+        lattice_counts: lc,
     } = op
     else {
         return unexpected_variant_err("deform");
     };
-    eval_deform_surface(&DeformSurfaceInput {
+    let inp = deform_input(kind, base_surface, (m, a, o), (r0, r1, lc));
+    eval_deform_surface(&inp)
+}
+
+fn deform_input(
+    kind: super::SurfacingDeformKind,
+    base_surface: &NurbsSurfacePatch,
+    (magnitude, axis, axis_origin): (f64, u8, Option<[f64; 3]>),
+    (range_min, range_max, lattice_counts): (f64, f64, Option<[usize; 3]>),
+) -> DeformSurfaceInput<'_> {
+    DeformSurfaceInput {
         kind,
         base_surface,
         magnitude,
@@ -490,5 +494,5 @@ fn eval_deform_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimaryS
         range_min,
         range_max,
         lattice_counts,
-    })
+    }
 }
