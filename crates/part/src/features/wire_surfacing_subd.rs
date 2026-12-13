@@ -253,10 +253,12 @@ fn bake_surfacing_model(
     s: &crate::feature::surfacing_feature::SurfacingFeatureDefinition,
 ) -> Result<BrepBodyModel, DomainError> {
     let snap = doc.to_eval_snapshot();
-    let op = s
-        .resolve_with_snapshot(&snap, Some(fid))
-        .unwrap_or_else(|_| s.operation().clone());
-    op.build_body_model_with_options(&s.eval_options())
+    let resolved = s
+        .resolve_full_with_snapshot(&snap, Some(fid))
+        .unwrap_or_else(|_| s.resolve());
+    resolved
+        .operation
+        .build_body_model_with_options(&resolved.eval_options())
         .map_err(|e| wire_err(KIND_CONVERT_TO_BASE_FEATURE, e))
 }
 

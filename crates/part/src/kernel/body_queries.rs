@@ -29,6 +29,7 @@ use oblikovati_api::wire::{
     ProblemEntityInfo, ValidateBodyResult, WireInfo,
 };
 
+mod adjacent_boundary;
 mod differential;
 mod evaluate;
 mod geometry_readback;

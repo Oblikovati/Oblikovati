@@ -18,6 +18,7 @@ pub mod inputs;
 mod inputs_resolve;
 pub mod kinds;
 mod resolve;
+mod resolve_boundary;
 mod resolve_curves;
 mod resolve_mesh_subd;
 mod resolve_params;
@@ -41,8 +42,9 @@ pub use inputs::{
     resolve_surface_body_ref, resolve_surface_ref, resolve_work_plane_ref,
 };
 pub use kinds::{
-    CurveEditRecipe, MeshFeatureOptions, SquareBoundaryConstraint, SquareBoundaryOptions,
-    SurfacingCurveKind, SurfacingDeformKind, SurfacingEvalOptions, SurfacingMeshKind,
+    CurveEditRecipe, CurveSnapAt, CurveSnapRecipe, MeshFeatureOptions, SquareBoundaryConstraint,
+    SquareBoundaryOptions, SurfacingCurveKind, SurfacingDeformKind, SurfacingEvalOptions,
+    SurfacingMeshKind,
 };
 pub use resolve::apply_parameter_expressions;
 pub(crate) use resolve_mesh_subd::patch_to_triangle_mesh;

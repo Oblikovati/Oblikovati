@@ -9,6 +9,15 @@ pub(crate) const SWEEP_ANGULAR_TOL: f64 = 1.0e-3; // tol:sweep-angular — 3D sp
 /// Spatial ray-hit and geometric face-selection distance tolerance in centimeters.
 pub(crate) const PICK_HIT_TOL_CM: f64 = 1.0e-3; // tol:pick-hit — 1e-3 cm spatial ray-hit/face selection distance bound
 
+/// Spatial 3D curve-loop closure and seam tie-break tolerance in centimeters.
+pub(crate) const SPATIAL_CLOSURE_TOL_CM: f64 = 1.0e-3; // tol:spatial-closure — 1e-3 cm 3D curve-loop closure tolerance
+
+/// Minimum positive rational NURBS control-point weight floor (dimensionless).
+pub(crate) const MIN_NURBS_WEIGHT_TOL: f64 = 1.0e-12; // tol:nurbs-weight — minimum positive rational NURBS weight
+
+/// Parameter-space knot coincidence and p-curve UV domain boundary tolerance.
+pub(crate) const CURVE_PARAM_KNOT_TOL: f64 = SINGULARITY_TOL; // tol:curve-knot — parameter-space knot and UV boundary tolerance
+
 /// Ray-cast probe stand-off distance above a face centroid for draft selection in centimeters.
 pub(crate) const DRAFT_RAY_OFFSET_CM: f64 = 5.0 * PICK_HIT_TOL_CM; // tol:draft-ray-offset — 5e-3 cm face-centroid ray-cast stand-off
 

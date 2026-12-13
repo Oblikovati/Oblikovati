@@ -2,14 +2,37 @@
 //! Typed operation kind enums for first-class `Curve3D`, `DeformSurface`, and `MeshSurface`
 //! surfacing features (#4250, #4258, #4259, #4261).
 
+use super::SurfacingGeometryRef;
 use crate::surfacing::{
-    ContinuityOrder, NurbsCurve3D, blend_curve::BlendBetweenCurvesOptions,
+    ContinuityOrder, KnotSpacing, NurbsCurve3D, blend_curve::BlendBetweenCurvesOptions,
     primary_surfaces::NurbsSurfacePatch, symmetry::SurfaceBoundaryEdge,
 };
 use serde::{Deserialize, Serialize};
 
 fn default_one_f64() -> f64 {
     1.0
+}
+
+/// Target location along a parent curve for associative endpoint snapping (#4250).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CurveSnapAt {
+    Start,
+    End,
+    Param(f64),
+}
+
+/// Associative snap configuration persisted on `CurveEditRecipe::Snapped` (#4250).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CurveSnapRecipe {
+    pub target_ref_index: usize,
+    pub at: CurveSnapAt,
+    pub continuity: ContinuityOrder,
+    #[serde(default = "default_one_f64")]
+    pub scale: f64,
+    #[serde(default)]
+    pub flip: bool,
 }
 
 /// Adjacent surface boundary target constraining one edge of a `Square`/`fillSurface`/`boundaryPatch`
@@ -23,6 +46,10 @@ pub struct SquareBoundaryConstraint {
     pub continuity: ContinuityOrder,
     #[serde(default = "default_one_f64")]
     pub tangent_scale: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub param_range: Option<[f64; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub master_ref: Option<SurfacingGeometryRef>,
 }
 
 /// Persisted adjacent-surface continuity constraints and interior guide rails for
@@ -34,6 +61,8 @@ pub struct SquareBoundaryOptions {
     pub constraints: Vec<SquareBoundaryConstraint>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub guide_rails: Vec<NurbsCurve3D>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub guide_rail_refs: Vec<SurfacingGeometryRef>,
 }
 
 impl SquareBoundaryOptions {
@@ -109,6 +138,22 @@ pub enum CurveEditRecipe {
         plane_normal: [f64; 3],
         degree: usize,
         samples: usize,
+    },
+    Snapped {
+        is_edit_point: bool,
+        base_points: Vec<[f64; 3]>,
+        degree: usize,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        weights: Option<Vec<f64>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        knots: Option<Vec<f64>>,
+        spacing: KnotSpacing,
+        #[serde(default)]
+        progressive_degree: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        start_snap: Option<CurveSnapRecipe>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        end_snap: Option<CurveSnapRecipe>,
     },
 }
 

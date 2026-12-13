@@ -266,6 +266,8 @@ fn square_adjacent_surface_constraints_achieve_real_g1_and_g2_continuity() {
                     master_edge,
                     continuity: order,
                     tangent_scale: 1.0,
+                    param_range: None,
+                    master_ref: None,
                 },
             )
             .collect();
@@ -282,6 +284,7 @@ fn square_adjacent_surface_constraints_achieve_real_g1_and_g2_continuity() {
             boundary_options: Some(SquareBoundaryOptions {
                 constraints,
                 guide_rails: Vec::new(),
+                guide_rail_refs: Vec::new(),
             }),
         };
         op.build_patch_with_options(&opts).expect("square patch")
@@ -369,6 +372,8 @@ fn square_guide_rails_deflect_interior_while_preserving_boundaries_and_g1() {
                     master_edge: SurfaceBoundaryEdge::UMax,
                     continuity: ContinuityOrder::G1Tangent,
                     tangent_scale: 1.0,
+                    param_range: None,
+                    master_ref: None,
                 },
                 SquareBoundaryConstraint {
                     slave_edge: SurfaceBoundaryEdge::UMax,
@@ -376,9 +381,12 @@ fn square_guide_rails_deflect_interior_while_preserving_boundaries_and_g1() {
                     master_edge: SurfaceBoundaryEdge::UMin,
                     continuity: ContinuityOrder::G1Tangent,
                     tangent_scale: 1.0,
+                    param_range: None,
+                    master_ref: None,
                 },
             ],
             guide_rails: vec![rail],
+            guide_rail_refs: Vec::new(),
         }),
     };
     let patch = op.build_patch_with_options(&opts).expect("guided patch");

@@ -86,14 +86,16 @@ pub(crate) fn resolve_surface_body_ref_before(
     })?;
     let initial = &slice[start_idx];
     if let Some((latest_record, latest_def)) = follow_surfacing_chain(slice, start_idx) {
-        let eval_opts = latest_def.eval_options();
-        let op = latest_def
-            .resolve_with_snapshot(snapshot, Some(latest_record.id()))
-            .unwrap_or_else(|_| latest_def.operation().clone());
-        if let Ok(patch) = op.build_patch_with_options(&eval_opts) {
+        let resolved = latest_def
+            .resolve_full_with_snapshot(snapshot, Some(latest_record.id()))
+            .unwrap_or_else(|_| latest_def.resolve());
+        let eval_opts = resolved.eval_options();
+        if let Ok(patch) = resolved.operation.build_patch_with_options(&eval_opts) {
             return Ok((patch, None));
         }
-        let body = op.build_body_model_with_options(&eval_opts)?;
+        let body = resolved
+            .operation
+            .build_body_model_with_options(&eval_opts)?;
         let face = body.faces.get(face_index).ok_or_else(|| {
             format!(
                 "referenced feature {:?}: face_index {face_index} out of range 0..{}",

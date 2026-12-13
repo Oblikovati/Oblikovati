@@ -380,13 +380,12 @@ pub(super) fn loop_edges_to_square(
         crown,
         boundary_continuity: Some(max_cont),
     };
-    Ok((
-        op,
-        SquareBoundaryOptions {
-            constraints,
-            guide_rails,
-        },
-    ))
+    let opts = SquareBoundaryOptions {
+        constraints,
+        guide_rails,
+        guide_rail_refs: Vec::new(),
+    };
+    Ok((op, opts))
 }
 
 fn constraint_for(
@@ -400,6 +399,8 @@ fn constraint_for(
         master_edge: *master_edge,
         continuity: edge.continuity,
         tangent_scale: edge.tangent_scale,
+        param_range: None,
+        master_ref: None,
     })
 }
 

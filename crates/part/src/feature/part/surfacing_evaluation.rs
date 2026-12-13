@@ -2,10 +2,7 @@
 //! Evaluate first-class `Surfacing` features during ordered part replay (M49 Step 2, #4251, #4261).
 use super::{PartFeatureEvaluation, PartFeatureFailure, body_lineage::BodySlot};
 use crate::{
-    feature::{
-        FeatureId,
-        surfacing_feature::{ResolvedSurfacingFeature, SurfacingFeatureDefinition},
-    },
+    feature::{FeatureId, surfacing_feature::SurfacingFeatureDefinition},
     history::DocumentSnapshot,
 };
 
@@ -17,19 +14,12 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         feature: FeatureId,
         definition: &SurfacingFeatureDefinition,
     ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
-        let resolved = match definition.resolve_with_snapshot(snapshot, Some(feature)) {
-            Ok(operation) => ResolvedSurfacingFeature {
-                operation,
-                mesh_options: definition.mesh_options(),
-                boundary_options: definition.boundary_options().cloned(),
-            },
-            Err(_) => definition.resolve(),
-        };
+        let resolved = definition
+            .resolve_full_with_snapshot(snapshot, Some(feature))
+            .unwrap_or_else(|_| definition.resolve());
         let result = backend.evaluate_surfacing_feature(feature, resolved)?;
-        if let Some(target_slot) =
-            self.resolve_in_place_surfacing_target(snapshot, feature, definition)
-        {
-            return self.commit_replaced_body(target_slot, feature, result);
+        if let Some(slot) = self.resolve_in_place_surfacing_target(snapshot, feature, definition) {
+            return self.commit_replaced_body(slot, feature, result);
         }
         self.body_lineage
             .register(feature)
