@@ -35,17 +35,14 @@ impl EvaluatedPart {
         if !seam_angle.is_finite() {
             return Err(wrapped_err(
                 format!("seam angle {seam_angle}"),
-                "finite radian value",
+                "finite radians",
             ));
         }
         let body = self.find_solid_owning_face(face_key)?;
+        let policy = crate::eval::default_part_policy();
+        let (scope, guid) = (self.scope(), self.document_guid());
         let info = inspect_named_cylinder_face_with_policy(
-            body,
-            self.scope(),
-            self.document_guid(),
-            face_key,
-            seam_angle,
-            crate::eval::default_part_policy(),
+            body, scope, guid, face_key, seam_angle, policy,
         )
         .map_err(|e| wrapped_err("inspect cylindrical face", e))?;
         Ok(info.is_some())
@@ -82,25 +79,18 @@ impl EvaluatedPart {
 
     fn count_wrapped_preview_faces(
         &self,
-        support_body: &NamedSolid,
+        body: &NamedSolid,
         resolved: crate::feature::sketch_prism::ResolvedWrappedCylinderPrism<'_>,
         policy: crate::kernel::PrismResolutionPolicy,
     ) -> Result<usize, DomainError> {
-        let opts = PrismMeshOptions {
+        const OPTS: PrismMeshOptions = PrismMeshOptions {
             chord_error: 0.05,
             angular_error: 0.25,
         };
-        let preview = preview_wrapped_cylinder_extrusion(
-            support_body,
-            self.scope(),
-            self.document_guid(),
-            resolved,
-            policy,
-            opts,
-            || false,
-        )
-        .map_err(|e| wrapped_err("wrapped preview build", e))?;
-        Ok(preview.faces.len())
+        let (scope, guid) = (self.scope(), self.document_guid());
+        preview_wrapped_cylinder_extrusion(body, scope, guid, resolved, policy, OPTS, || false)
+            .map(|preview| preview.faces.len())
+            .map_err(|e| wrapped_err("wrapped preview build", e))
     }
 
     fn find_solid_owning_face(&self, face_key: &[u8]) -> Result<&NamedSolid, DomainError> {
@@ -130,17 +120,9 @@ fn build_wrapped_preview_def(
     flipped: bool,
     policy: crate::kernel::PrismResolutionPolicy,
 ) -> Result<SketchPrismDefinition, DomainError> {
-    let regions = certified_sketch_regions_with_policy(snapshot, sketch_id, policy)
-        .map_err(|e| wrapped_err("discover wrapped preview profiles", e))?;
-    let selection = regions
-        .get(profile_index)
-        .ok_or_else(|| wrapped_err("profileIndex", format!("0..{}", regions.len())))?
-        .selection();
-    let disp = [
-        DatumLength::Constant(0.0),
-        DatumLength::Constant(0.0),
-        DatumLength::Constant(depth),
-    ];
+    let selection = select_preview_region(snapshot, sketch_id, profile_index, policy)?;
+    let zero = DatumLength::Constant(0.0);
+    let disp = [zero, zero, DatumLength::Constant(depth)];
     let def = SketchPrismDefinition::new(sketch_id, selection, disp)
         .map_err(|e| wrapped_err("wrapped preview definition", e))?;
     if !flipped {
@@ -148,6 +130,20 @@ fn build_wrapped_preview_def(
     }
     def.with_direction(SketchPrismDirection::Negative)
         .map_err(|e| wrapped_err("wrapped preview direction", e))
+}
+
+fn select_preview_region(
+    snapshot: &crate::eval_source::PartEvalSnapshot,
+    sketch_id: DocumentSketchId,
+    profile_index: usize,
+    policy: crate::kernel::PrismResolutionPolicy,
+) -> Result<crate::feature::sketch_prism::SketchPrismSelection, DomainError> {
+    let regions = certified_sketch_regions_with_policy(snapshot, sketch_id, policy)
+        .map_err(|e| wrapped_err("discover wrapped preview profiles", e))?;
+    regions
+        .get(profile_index)
+        .ok_or_else(|| wrapped_err("profileIndex", format!("0..{}", regions.len())))
+        .map(|region| region.selection())
 }
 
 fn solved_preview_snapshot(
