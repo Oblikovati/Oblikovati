@@ -285,20 +285,48 @@ pub(crate) fn resolve_body_key(
     eval: &mut PartEvaluationService,
     v: &Value,
 ) -> Result<Vec<u8>, DomainError> {
-    if let Some(raw) = v.get("bodyKey").and_then(Value::as_str) {
-        return STANDARD.decode(raw).map_err(|e| wire_err("bodyKey", e));
+    let body_feature = parse_opt_body_feature(v)?;
+    if let Some(raw) = v.get("bodyKey").filter(|val| !val.is_null()) {
+        return decode_base64_body_key(raw, "bodyKey");
     }
     let evaluated = eval.evaluate(doc)?;
-    let fid = match json_u64(v, "bodyFeature") {
-        Some(id) => FeatureId(id),
-        None => evaluated
+    let fid = body_feature.unwrap_or_else(|| {
+        evaluated
             .evaluation()
             .ordered_body_slots()
             .last()
             .map(|((id, _), _)| id)
-            .unwrap_or_else(|| FeatureId(last_feature_id(doc))),
-    };
+            .unwrap_or_else(|| FeatureId(last_feature_id(doc)))
+    });
     evaluated.body_reference_key(fid)
+}
+
+pub(crate) fn decode_base64_body_key(raw: &Value, field: &str) -> Result<Vec<u8>, DomainError> {
+    let expected = "non-empty base64 body reference key";
+    let text = raw
+        .as_str()
+        .filter(|s| !s.trim().is_empty())
+        .ok_or_else(|| wire_err(field, format!("got {raw}; expected {expected}")))?;
+    let bytes = STANDARD
+        .decode(text)
+        .map_err(|e| wire_err(field, format!("got {raw} ({e}); expected {expected}")))?;
+    if bytes.is_empty() {
+        return Err(wire_err(field, format!("got {raw}; expected {expected}")));
+    }
+    Ok(bytes)
+}
+
+fn parse_opt_body_feature(v: &Value) -> Result<Option<FeatureId>, DomainError> {
+    let Some(raw) = v.get("bodyFeature").filter(|val| !val.is_null()) else {
+        return Ok(None);
+    };
+    let id = raw.as_u64().ok_or_else(|| {
+        wire_err(
+            "bodyFeature",
+            format!("got {raw}; expected non-negative integer feature id"),
+        )
+    })?;
+    Ok(Some(FeatureId(id)))
 }
 
 pub(crate) fn resolve_body_and_edges(

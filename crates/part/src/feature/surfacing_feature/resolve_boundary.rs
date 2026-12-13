@@ -84,7 +84,9 @@ impl SurfacingFeatureDefinition {
             self_id,
         };
         let mut op = self.resolve_with_snapshot(&part, self_id)?;
-        let boundary_options = refresh_and_sync_boundary(self.boundary_options(), &mut op, &ctx)?;
+        let closers_synthetic = has_synthetic_two_edge_closers(self.operation());
+        let boundary_options =
+            refresh_and_sync_boundary(self.boundary_options(), &mut op, closers_synthetic, &ctx)?;
         Ok(ResolvedSurfacingFeature {
             operation: op,
             mesh_options: self.mesh_options(),
@@ -96,13 +98,14 @@ impl SurfacingFeatureDefinition {
 fn refresh_and_sync_boundary(
     raw: Option<&SquareBoundaryOptions>,
     op: &mut SurfacingOperation,
+    closers_synthetic: bool,
     ctx: &ReplaySnap<'_>,
 ) -> Result<Option<SquareBoundaryOptions>, String> {
     let Some(opts) = raw else {
         return Ok(None);
     };
     let mut refreshed = refresh_boundary_options(opts, ctx)?;
-    sync_square_edges_from_options(op, &mut refreshed, ctx)?;
+    sync_square_edges_from_options(op, &mut refreshed, closers_synthetic, ctx)?;
     Ok(Some(refreshed))
 }
 
@@ -110,16 +113,16 @@ fn refresh_boundary_options(
     opts: &SquareBoundaryOptions,
     ctx: &ReplaySnap<'_>,
 ) -> Result<SquareBoundaryOptions, String> {
-    let mut constraints = Vec::with_capacity(opts.constraints.len());
-    for c in &opts.constraints {
-        constraints.push(refresh_constraint(c, ctx)?);
-    }
+    let constraints = opts
+        .constraints
+        .iter()
+        .map(|c| refresh_constraint(c, ctx))
+        .collect::<Result<Vec<_>, _>>()?;
     let guide_rails = refresh_guide_rails(opts, ctx)?;
     Ok(SquareBoundaryOptions {
         constraints,
         guide_rails,
-        guide_rail_refs: opts.guide_rail_refs.clone(),
-        side_curve_refs: opts.side_curve_refs.clone(),
+        ..opts.clone()
     })
 }
 
@@ -154,6 +157,7 @@ fn refresh_guide_rails(
 fn sync_square_edges_from_options(
     op: &mut SurfacingOperation,
     opts: &mut SquareBoundaryOptions,
+    closers_synthetic: bool,
     ctx: &ReplaySnap<'_>,
 ) -> Result<(), String> {
     let SurfacingOperation::Square { c0, c1, d0, d1, .. } = op else {
@@ -164,18 +168,7 @@ fn sync_square_edges_from_options(
         let target = square_edge_mut(c0, c1, d0, d1, side);
         refreshed[idx] = sync_one_square_side(target, opts, side, ctx)?;
     }
-    regenerate_synthetic_square_edges(c0, c1, d0, d1, opts, refreshed)
-}
-
-fn regenerate_synthetic_square_edges(
-    c0: &NurbsCurve3D,
-    c1: &mut NurbsCurve3D,
-    d0: &mut NurbsCurve3D,
-    d1: &mut NurbsCurve3D,
-    opts: &SquareBoundaryOptions,
-    refreshed: [bool; 4],
-) -> Result<(), String> {
-    if is_two_edge_replay(opts, refreshed) {
+    if is_two_edge_replay(opts, refreshed, closers_synthetic) {
         regenerate_two_edge_closers(c0, c1, d0, d1);
         return Ok(());
     }
@@ -185,8 +178,31 @@ fn regenerate_synthetic_square_edges(
     Ok(())
 }
 
-fn is_two_edge_replay(opts: &SquareBoundaryOptions, refreshed: [bool; 4]) -> bool {
-    refreshed[0]
+fn has_synthetic_two_edge_closers(op: &SurfacingOperation) -> bool {
+    let SurfacingOperation::Square { c0, c1, d0, d1, .. } = op else {
+        return false;
+    };
+    let (c0_s, c0_e) = normalized_endpoints(c0);
+    let (c1_s, c1_e) = normalized_endpoints(c1);
+    is_synthetic_closing_line(d0, c0_s, c1_s) && is_synthetic_closing_line(d1, c0_e, c1_e)
+}
+
+fn is_synthetic_closing_line(curve: &NurbsCurve3D, start: [f64; 3], end: [f64; 3]) -> bool {
+    curve.degree == 1
+        && curve.control_points.len() == 2
+        && curve.weights.is_none()
+        && !curve.periodic
+        && vec3::dist(curve.control_points[0], start) <= CONFUSION_TOL
+        && vec3::dist(curve.control_points[1], end) <= CONFUSION_TOL
+}
+
+fn is_two_edge_replay(
+    opts: &SquareBoundaryOptions,
+    refreshed: [bool; 4],
+    closers_synthetic: bool,
+) -> bool {
+    closers_synthetic
+        && refreshed[0]
         && refreshed[1]
         && !has_side_ref(opts, SurfaceBoundaryEdge::UMin)
         && !has_side_ref(opts, SurfaceBoundaryEdge::UMax)
@@ -470,15 +486,12 @@ fn extract_master_edge_segment(
 }
 
 fn trim_normalized_curve(curve: &NurbsCurve3D, u0: f64, u1: f64) -> Result<NurbsCurve3D, String> {
-    let right_trimmed = if u1 < 1.0 - CURVE_PARAM_KNOT_TOL {
-        detach_curve_at(curve, u1)?.0
-    } else {
-        curve.clone()
-    };
-    let sub = if u0 > CURVE_PARAM_KNOT_TOL {
-        detach_curve_at(&right_trimmed, u0)?.1
-    } else {
-        right_trimmed
-    };
+    let mut sub = curve.clone();
+    if u1 < 1.0 - CURVE_PARAM_KNOT_TOL {
+        sub = detach_curve_at(&sub, u1)?.0;
+    }
+    if u0 > CURVE_PARAM_KNOT_TOL {
+        sub = detach_curve_at(&sub, u0)?.1;
+    }
     Ok(sub.normalized_domain())
 }

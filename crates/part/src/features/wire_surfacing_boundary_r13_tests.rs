@@ -296,3 +296,103 @@ fn three_edge_boundary_patch_replay_regenerates_watertight_degenerate_apex() {
     assert!(vec3::dist(patch.eval(0.5, 1.0), new_apex) < 1e-5);
     assert!(vec3::dist(patch.eval(1.0, 1.0), new_apex) < 1e-5);
 }
+
+#[test]
+fn four_edge_square_with_associative_v_and_curved_u_preserves_curved_u_on_replay() {
+    use crate::feature::surfacing_feature::{
+        SquareBoundaryCurveSegment, SquareBoundaryOptions, SurfacingEvalOptions,
+        SurfacingGeometryRef, SurfacingInputRefs,
+    };
+    use crate::surfacing::{NurbsCurve3D, symmetry::SurfaceBoundaryEdge};
+
+    let (mut doc, mut eval) = new_doc("four-edge-curved-u-replay");
+    let (f0, _) = add_cv(&mut doc, &mut eval, 1, vec![[0., 0., 0.], [6., 0., 0.]]);
+    let (f1, _) = add_cv(&mut doc, &mut eval, 1, vec![[0., 6., 0.], [6., 6., 0.]]);
+    let c0_name = doc.features().get(f0).unwrap().name().to_owned();
+    let c1_name = doc.features().get(f1).unwrap().name().to_owned();
+
+    // Curved unconstrained UMin / UMax boundaries (degree-2 Beziers bowed in X and Z).
+    let d0_curved =
+        NurbsCurve3D::from_cvs(2, vec![[0., 0., 0.], [-1.5, 3., 2.4], [0., 6., 0.]], None)
+            .expect("curved UMin");
+    let d1_curved =
+        NurbsCurve3D::from_cvs(2, vec![[6., 0., 0.], [7.5, 3., -2.0], [6., 6., 0.]], None)
+            .expect("curved UMax");
+    let op = SurfacingOperation::Square {
+        c0: NurbsCurve3D::line([0., 0., 0.], [6., 0., 0.]),
+        c1: NurbsCurve3D::line([0., 6., 0.], [6., 6., 0.]),
+        d0: d0_curved.clone(),
+        d1: d1_curved.clone(),
+        crown: 0.0,
+        boundary_continuity: None,
+    };
+    let opts = SquareBoundaryOptions {
+        side_curve_refs: vec![
+            SquareBoundaryCurveSegment {
+                slave_edge: SurfaceBoundaryEdge::VMin,
+                param_range: None,
+                source_param_range: None,
+                curve_ref: SurfacingGeometryRef::model_edge(c0_name, 0),
+            },
+            SquareBoundaryCurveSegment {
+                slave_edge: SurfaceBoundaryEdge::VMax,
+                param_range: None,
+                source_param_range: None,
+                curve_ref: SurfacingGeometryRef::model_edge(c1_name, 0),
+            },
+        ],
+        ..Default::default()
+    };
+    let def = SurfacingFeatureDefinition::new_with_eval_options(
+        op,
+        SurfacingInputRefs::default(),
+        SurfacingEvalOptions {
+            mesh_options: None,
+            boundary_options: Some(opts),
+        },
+    )
+    .expect("4-edge square definition");
+    let sq_id = doc
+        .append_feature(
+            "CurvedSideSquare",
+            PartFeatureDefinition::Surfacing(Box::new(def)),
+        )
+        .unwrap();
+
+    // Bow the associative VMax parent curve in Z while keeping corner endpoints fixed.
+    replace_cv(
+        &mut doc,
+        &mut eval,
+        f1,
+        2,
+        vec![[0., 6., 0.], [3., 6., 3.2], [6., 6., 0.]],
+    );
+    let stored = as_surf(doc.features().get(sq_id).unwrap().definition());
+    let resolved = stored
+        .resolve_full_with_snapshot(&doc.to_eval_snapshot(), Some(sq_id))
+        .expect("4-edge curved-U square associative replay");
+    let SurfacingOperation::Square { c1, d0, d1, .. } = &resolved.operation else {
+        panic!("expected Square operation");
+    };
+    assert_eq!(
+        d0.degree, 2,
+        "UMin curved degree must not be clobbered to 1"
+    );
+    assert_eq!(
+        d1.degree, 2,
+        "UMax curved degree must not be clobbered to 1"
+    );
+    assert_eq!(d0.control_points, d0_curved.control_points);
+    assert_eq!(d1.control_points, d1_curved.control_points);
+    assert!(
+        vec3::dist(c1.normalized_domain().eval(0.5), [3., 6., 1.6]) < 1e-5,
+        "VMax parent curve edit must still refresh c1"
+    );
+    let patch = resolved
+        .operation
+        .build_patch_with_options(&resolved.eval_options())
+        .expect("4-edge square patch eval");
+    assert!(vec3::dist(patch.eval(0.0, 0.5), d0_curved.eval(0.5)) < 1e-4);
+    assert!(vec3::dist(patch.eval(1.0, 0.5), d1_curved.eval(0.5)) < 1e-4);
+    assert!(vec3::dist(patch.eval(0.5, 1.0), [3., 6., 1.6]) < 1e-4);
+}

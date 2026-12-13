@@ -213,7 +213,7 @@ impl PartFixture {
             PartFeatureKind::CircularPattern => self.create_circular_pattern(),
             PartFeatureKind::Mirror => self.add_feature(
                 featureargs::KIND_MIRROR,
-                json!({ "bodyKey": self.body_key_b64, "planeX": 6.0 }),
+                json!({ "mode": "body", "bodyKey": self.body_key_b64, "planeX": 6.0 }),
             ),
             PartFeatureKind::WorkPlaneOffset => self.create_plane(
                 WORK_PLANE_OFFSET.0.as_ref(),
