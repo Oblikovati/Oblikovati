@@ -2,6 +2,8 @@
 //! Adjacent-surface boundary alignment orchestration, cross-scale estimation, and
 //! multi-side grid merging for `Square` Coons patches (#4251).
 
+#[path = "eval_square_fairing.rs"]
+mod fairing;
 #[path = "eval_square_subrange.rs"]
 mod subrange;
 
@@ -184,29 +186,79 @@ fn merge_aligned_grids(
     slots: &[Option<EdgeSlot>; 4],
 ) -> Vec<Vec<[f64; 3]>> {
     let (nu, nv) = (base.poles_u(), base.poles_v());
-    let mut grid = base.cv_grid.clone();
-    for (iu, row) in grid.iter_mut().enumerate() {
-        for (iv, cv) in row.iter_mut().enumerate() {
-            let u_pt = axis_claim((iu, iv), nu, true, [&slots[0], &slots[1]]);
-            let v_pt = axis_claim((iv, iu), nv, false, [&slots[2], &slots[3]]);
-            *cv = pick_claimed_cv(u_pt, v_pt, *cv);
-        }
-    }
-    grid
+    let mut fixed = vec![vec![false; nv]; nu];
+    let mut delta = vec![vec![[0.0; 3]; nv]; nu];
+    collect_claimed_deltas(base, slots, &mut fixed, &mut delta);
+    fairing::fair_interior_deltas(&fixed, &mut delta, max_slot_rank(slots));
+    apply_grid_deltas(&base.cv_grid, &delta)
 }
 
-fn pick_claimed_cv(
+fn max_slot_rank(slots: &[Option<EdgeSlot>; 4]) -> usize {
+    slots
+        .iter()
+        .flatten()
+        .flat_map(|s| s.ranks.iter().copied().flatten())
+        .max()
+        .unwrap_or(0)
+}
+
+fn collect_claimed_deltas(
+    base: &NurbsSurfacePatch,
+    slots: &[Option<EdgeSlot>; 4],
+    fixed: &mut [Vec<bool>],
+    delta: &mut [Vec<[f64; 3]>],
+) {
+    let nu = base.poles_u();
+    for iu in 0..nu {
+        collect_claimed_row(base, slots, iu, &mut fixed[iu], &mut delta[iu]);
+    }
+}
+
+fn collect_claimed_row(
+    base: &NurbsSurfacePatch,
+    slots: &[Option<EdgeSlot>; 4],
+    iu: usize,
+    fixed_row: &mut [bool],
+    delta_row: &mut [[f64; 3]],
+) {
+    let (nu, nv) = (base.poles_u(), base.poles_v());
+    let u_edge = iu == 0 || iu + 1 == nu;
+    for iv in 0..nv {
+        let u_pt = axis_claim((iu, iv), nu, true, [&slots[0], &slots[1]]);
+        let v_pt = axis_claim((iv, iu), nv, false, [&slots[2], &slots[3]]);
+        if let Some(cv) = claimed_cv(u_pt, v_pt) {
+            fixed_row[iv] = true;
+            delta_row[iv] = vec3::sub(cv, base.cv_grid[iu][iv]);
+        } else if u_edge || iv == 0 || iv + 1 == nv {
+            fixed_row[iv] = true;
+        }
+    }
+}
+
+fn claimed_cv(
     u_pt: Option<(usize, [f64; 3])>,
     v_pt: Option<(usize, [f64; 3])>,
-    fallback: [f64; 3],
-) -> [f64; 3] {
+) -> Option<[f64; 3]> {
     match (u_pt, v_pt) {
-        (Some((du, a)), Some((dv, _))) if du < dv => a,
-        (Some((du, _)), Some((dv, b))) if dv < du => b,
-        (Some((_, a)), Some((_, b))) => vec3::lerp(a, b, 0.5),
-        (Some((_, a)), None) | (None, Some((_, a))) => a,
-        (None, None) => fallback,
+        (Some((du, a)), Some((dv, _))) if du < dv => Some(a),
+        (Some((du, _)), Some((dv, b))) if dv < du => Some(b),
+        (Some((_, a)), Some((_, b))) => Some(vec3::lerp(a, b, 0.5)),
+        (Some((_, a)), None) | (None, Some((_, a))) => Some(a),
+        (None, None) => None,
     }
+}
+
+fn apply_grid_deltas(base: &[Vec<[f64; 3]>], delta: &[Vec<[f64; 3]>]) -> Vec<Vec<[f64; 3]>> {
+    base.iter()
+        .zip(delta)
+        .map(|(b_row, d_row)| {
+            b_row
+                .iter()
+                .zip(d_row)
+                .map(|(&b, &d)| vec3::add(b, d))
+                .collect()
+        })
+        .collect()
 }
 
 fn axis_claim(
