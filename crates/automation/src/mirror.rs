@@ -66,6 +66,7 @@ pub fn build_mirror_definition(inputs: &MirrorInputs) -> Result<MirrorDefinition
         normal: inputs.normal,
         mode: inputs.mode,
         target_body: inputs.target_body.clone(),
+        additional_target_bodies: Vec::new(),
         remove_original: inputs.remove_original,
         solid_operation: inputs.solid_operation,
         compute_method: inputs.compute_method,

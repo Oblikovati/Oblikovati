@@ -50,7 +50,8 @@ impl NamedSolid {
             deleted,
             shape,
             resolution,
-        )?;
+        )?
+        .inherit_splits_from(self);
         Ok(NamedSolid::Derived(Box::new(topology)))
     }
 

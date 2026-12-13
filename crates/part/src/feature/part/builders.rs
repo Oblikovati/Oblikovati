@@ -254,6 +254,7 @@ fn mirror_recipe(body: Vec<u8>, origin: [f64; 3], normal: [f64; 3]) -> MirrorRec
         normal,
         mode: MirrorMode::Solid,
         target_body: Some(body),
+        additional_target_bodies: Vec::new(),
         remove_original: false,
         solid_operation: MirrorSolidOperation::NewSolid,
         compute_method: Default::default(),

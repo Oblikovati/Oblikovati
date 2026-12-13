@@ -9,18 +9,18 @@ use oblikovati_api::{
         },
     },
 };
+use oblikovati_martensite::{EvaluationFailure, NamedSolid};
 use oblikovati_model::{
     feature::{
         FeatureId,
         circular_pattern::{
             CircularPatternDefinition, CircularPatternRecipe, CircularPatternSpacing,
         },
-        mirror::{
-            MirrorComputeMethod, MirrorDefinition, MirrorMode, MirrorRecipe, MirrorSolidOperation,
-        },
+        mirror::{MirrorDefinition, MirrorMode, MirrorRecipe, MirrorSolidOperation},
+        part::PartFeatureEvaluation,
         rectangular_pattern::{RectangularPatternDefinition, RectangularPatternRecipe},
     },
-    history::DocumentSnapshot,
+    history::{DocumentEditHistory, DocumentSnapshot},
 };
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
@@ -43,10 +43,12 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         KIND_MIRROR => (
             "Mirror",
             Pattern::Mirror(prepare_mirror(
-                owner,
-                files,
-                document,
-                guid,
+                &MirrorTargetContext {
+                    owner,
+                    files,
+                    document,
+                    guid,
+                },
                 serde_json::from_value(value).map_err(api_error)?,
                 source_features,
             )?),
@@ -147,79 +149,148 @@ fn extract_source_features(
         .map_err(api_error)
 }
 
-fn prepare_mirror<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
-    owner: &dyn crate::PartUpdateAccess<O, W, F>,
-    files: &FileWorkspace<O, W, F>,
+struct MirrorTargetContext<'a, O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> {
+    owner: &'a dyn crate::PartUpdateAccess<O, W, F>,
+    files: &'a FileWorkspace<O, W, F>,
     document: u64,
     guid: oblikovati_model::identity::DocumentGuid,
-    input: Mirror,
+}
+
+impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>
+    MirrorTargetContext<'_, O, W, F>
+{
+    fn snapshot(&self) -> Result<&DocumentSnapshot, Error> {
+        Ok(self
+            .files
+            .workspace()
+            .session(self.document)
+            .map_err(api_error)?
+            .snapshot())
+    }
+
+    fn history(&self) -> Result<&DocumentEditHistory, Error> {
+        Ok(self
+            .files
+            .workspace()
+            .session(self.document)
+            .map_err(api_error)?
+            .history())
+    }
+
+    fn current_part(&self) -> Result<&PartFeatureEvaluation<NamedSolid, EvaluationFailure>, Error> {
+        self.owner
+            .current_part(self.files, self.document)
+            .map_err(Error)
+    }
+}
+
+fn prepare_mirror<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    ctx: &MirrorTargetContext<'_, O, W, F>,
+    mut input: Mirror,
     source_features: Option<Vec<FeatureRef>>,
 ) -> Result<MirrorDefinition, Error> {
     let origin = input
         .origin
+        .take()
         .map(|value| vector(value, "origin"))
         .transpose()?
         .unwrap_or([0.; 3]);
-    let normal = vector(input.normal.unwrap_or_default(), "normal")?;
+    let normal = vector(input.normal.take().unwrap_or_default(), "normal")?;
     match input.mode.trim() {
-        "" | "features" => {
-            if input.remove_original || !matches!(input.operation.trim(), "" | "newBody") {
-                return Err(Error(format!(
-                    "feature mirror removeOriginal={}, operation {:?}: expected feature replay with the source retained",
-                    input.remove_original, input.operation
-                )));
-            }
-            let snapshot = files
-                .workspace()
-                .session(document)
-                .map_err(api_error)?
-                .snapshot();
-            MirrorDefinition::new(MirrorRecipe::v1_features(
-                source_ids(snapshot, source_features)?,
-                origin,
-                normal,
-            ))
-            .map_err(Error)
-        }
-        "body" => {
-            let solid_operation = match input.operation.trim() {
-                "" | "newBody" => MirrorSolidOperation::NewSolid,
-                "join" => MirrorSolidOperation::Join,
-                other => {
-                    return Err(Error(format!(
-                        "mirror operation {other:?}: expected \"newBody\" or \"join\""
-                    )));
-                }
-            };
-            let session = files.workspace().session(document).map_err(api_error)?;
-            let history = session.history();
-            let current = owner.current_part(files, document).map_err(Error)?;
-            let target_body = current
-                .ordered_bodies()
-                .next()
-                .ok_or_else(|| Error("mirror body mode: no current solid body to mirror".into()))?
-                .body_reference_key(history, guid)
-                .map_err(Error)?
-                .to_vec();
-            MirrorDefinition::new(MirrorRecipe {
-                version: 2,
-                sources: Vec::new(),
-                origin,
-                normal,
-                mode: MirrorMode::Solid,
-                target_body: Some(target_body),
-                remove_original: input.remove_original,
-                solid_operation,
-                compute_method: MirrorComputeMethod::Identical,
-                included_surfaces: Vec::new(),
-                plane_ref: None,
-            })
-            .map_err(Error)
-        }
+        "" | "features" => prepare_mirror_features(ctx, &input, source_features, (origin, normal)),
+        "body" => prepare_mirror_body(ctx, &input, origin, normal),
         other => Err(Error(format!(
             "mirror mode {other:?}: expected \"features\" or \"body\""
         ))),
     }
+}
+
+fn prepare_mirror_features<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    ctx: &MirrorTargetContext<'_, O, W, F>,
+    input: &Mirror,
+    source_features: Option<Vec<FeatureRef>>,
+    (origin, normal): ([f64; 3], [f64; 3]),
+) -> Result<MirrorDefinition, Error> {
+    if input.remove_original || !matches!(input.operation.trim(), "" | "newBody") {
+        return Err(Error(format!(
+            "feature mirror removeOriginal={}, operation {:?}: expected feature replay with the source retained",
+            input.remove_original, input.operation
+        )));
+    }
+    let sources = source_ids(ctx.snapshot()?, source_features)?;
+    MirrorDefinition::new(MirrorRecipe::v1_features(sources, origin, normal)).map_err(Error)
+}
+
+fn prepare_mirror_body<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    ctx: &MirrorTargetContext<'_, O, W, F>,
+    input: &Mirror,
+    origin: [f64; 3],
+    normal: [f64; 3],
+) -> Result<MirrorDefinition, Error> {
+    let solid_operation = parse_mirror_solid_operation(&input.operation)?;
+    let (target_body, additional_target_bodies) = collect_mirror_body_keys(ctx)?;
+    let recipe = MirrorRecipe {
+        version: 2,
+        mode: MirrorMode::Solid,
+        target_body: Some(target_body),
+        additional_target_bodies,
+        remove_original: input.remove_original,
+        solid_operation,
+        ..MirrorRecipe::v1_features(Vec::new(), origin, normal)
+    };
+    MirrorDefinition::new(recipe).map_err(Error)
+}
+
+fn parse_mirror_solid_operation(raw: &str) -> Result<MirrorSolidOperation, Error> {
+    match raw.trim() {
+        "" | "newBody" => Ok(MirrorSolidOperation::NewSolid),
+        "join" => Ok(MirrorSolidOperation::Join),
+        other => Err(Error(format!(
+            "mirror operation {other:?}: expected \"newBody\" or \"join\""
+        ))),
+    }
+}
+
+fn collect_mirror_body_keys<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    ctx: &MirrorTargetContext<'_, O, W, F>,
+) -> Result<(Vec<u8>, Vec<Vec<u8>>), Error> {
+    let bodies = select_mirror_bodies(ctx.current_part()?);
+    let mut keys = encode_mirror_body_keys(bodies, ctx.history()?, ctx.guid)?;
+    if keys.is_empty() {
+        return Err(Error(
+            "mirror body mode: no current solid body to mirror".into(),
+        ));
+    }
+    let primary = keys.remove(0);
+    Ok((primary, keys))
+}
+
+fn select_mirror_bodies(
+    current: &PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
+) -> Vec<&NamedSolid> {
+    let solids: Vec<_> = current
+        .ordered_bodies()
+        .filter(|body| !body.is_surface())
+        .collect();
+    if solids.is_empty() {
+        return current.ordered_bodies().collect();
+    }
+    solids
+}
+
+fn encode_mirror_body_keys(
+    bodies: Vec<&NamedSolid>,
+    history: &DocumentEditHistory,
+    guid: oblikovati_model::identity::DocumentGuid,
+) -> Result<Vec<Vec<u8>>, Error> {
+    bodies
+        .into_iter()
+        .map(|body| {
+            body.body_reference_key(history, guid)
+                .map(<[u8]>::to_vec)
+                .map_err(Error)
+        })
+        .collect()
 }
 
 fn prepare_rectangular(

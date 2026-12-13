@@ -74,7 +74,8 @@ impl NamedSolid {
                     solid,
                     resolution,
                 )
-                .map_err(BooleanFailure::Refused)?;
+                .map_err(BooleanFailure::Refused)?
+                .inherit_splits_from(self);
                 return Ok(NamedSolid::Derived(Box::new(topology)));
             }
         }
@@ -210,7 +211,8 @@ impl NamedSolid {
             deleted,
             current,
             resolution,
-        )?;
+        )?
+        .inherit_splits_from(self);
         Ok(NamedSolid::Derived(Box::new(topology)))
     }
 

@@ -291,12 +291,12 @@ impl PartKernelEvaluator<'_> {
     pub(crate) fn evaluate_mirror_solid(
         &mut self,
         feature: FeatureId,
-        solid: &NamedSolid,
+        solids: &[&NamedSolid],
         surfaces: &[&NamedSolid],
         input: crate::feature::mirror::ResolvedMirrorSolid,
     ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
         self.record_evaluation();
-        self.evaluate_named_mirror_solid(feature, solid, surfaces, input)
+        self.evaluate_named_mirror_solid(feature, solids, surfaces, input)
     }
     pub(crate) fn evaluate_feature_pattern(
         &mut self,

@@ -140,7 +140,8 @@ pub(in crate::kernel::prism::named) fn evaluate_sculpt_result(
         deleted,
         shape,
         resolution,
-    )?;
+    )?
+    .inherit_splits_from(target_body);
     Ok(Some(NamedSolid::Derived(Box::new(topology))))
 }
 

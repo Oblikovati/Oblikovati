@@ -43,7 +43,8 @@ impl CertifiedNamedSolidEvaluator<'_> {
             bent_shape,
             None,
         )
-        .map_err(|msg| failure(EvaluationFailureKind::InvalidReference, msg))?;
+        .map_err(|msg| failure(EvaluationFailureKind::InvalidReference, msg))?
+        .inherit_splits_from(body);
         let result = NamedSolid::Derived(Box::new(topology));
         self.verify_result_lineage(body, &result)
             .map_err(PartFeatureFailure::BodyReference)?;

@@ -40,7 +40,21 @@ impl BlendNamedTopology {
         &self.shape
     }
 
-    fn from_derived_ordinal(
+    pub(crate) fn with_prior_splits(mut self, splits: SplitTopologyNames) -> Self {
+        if !splits.is_empty() {
+            std::sync::Arc::make_mut(&mut self.data).splits = splits;
+        }
+        self
+    }
+
+    pub(crate) fn inherit_splits_from(self, source: &NamedSolid) -> Self {
+        match source.split_topology_keys() {
+            Some(splits) if !splits.is_empty() => self.with_prior_splits(splits.clone()),
+            _ => self,
+        }
+    }
+
+    pub(super) fn from_derived_ordinal(
         history: &DocumentEditHistory,
         document: DocumentGuid,
         feature: FeatureId,
@@ -55,6 +69,7 @@ impl BlendNamedTopology {
             history,
             document,
             feature,
+            ordinal,
             body.clone(),
             body,
             Vec::new(),
@@ -133,6 +148,7 @@ impl BlendNamedTopology {
             history,
             document,
             feature,
+            1,
             primary_body,
             active_body,
             deleted,
@@ -142,10 +158,11 @@ impl BlendNamedTopology {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn from_derived_with_bodies(
+    pub(super) fn from_derived_with_bodies(
         history: &DocumentEditHistory,
         document: DocumentGuid,
         feature: FeatureId,
+        ordinal: u64,
         primary_body: Vec<u8>,
         active_body: Vec<u8>,
         deleted: Vec<Vec<u8>>,
@@ -155,13 +172,14 @@ impl BlendNamedTopology {
         let source_faces = shapes(&shape, ShapeEnum::Face)?;
         let mut faces = Vec::with_capacity(source_faces.len());
         for (index, face) in source_faces.into_iter().enumerate() {
+            let ordinals = entity_ordinals(ordinal, index);
             let name = SemanticReferenceName::new(
                 document,
                 feature.0,
                 1,
                 "derived-part",
                 "face",
-                &[(index + 1) as u64],
+                &ordinals,
             )?
             .encode()?;
             faces.push((name, face));
@@ -261,6 +279,7 @@ impl BlendNamedTopology {
             document,
             feature,
             tag,
+            1,
             primary_body,
             active_body,
             deleted,
@@ -297,25 +316,6 @@ impl BlendNamedTopology {
             tag,
             primary_body,
             Vec::new(),
-            shape,
-            resolution,
-        )
-    }
-
-    pub(crate) fn from_mirror_solid(
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        feature: FeatureId,
-        output_index: u64,
-        shape: Shape,
-        resolution: Option<PrismResolution>,
-    ) -> Result<Self, String> {
-        Self::from_derived_ordinal(
-            history,
-            document,
-            feature,
-            "mirror",
-            output_index,
             shape,
             resolution,
         )
@@ -360,35 +360,6 @@ impl BlendNamedTopology {
         Self::from_tagged_shell(history, document, feature, tag, shape, resolution)
     }
 
-    pub(crate) fn from_mirror_shell(
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        feature: FeatureId,
-        output_index: u64,
-        shape: Shape,
-        resolution: Option<PrismResolution>,
-    ) -> Result<Self, String> {
-        let body = SemanticReferenceName::new(
-            document,
-            feature.0,
-            4,
-            "mirror-surface",
-            "body",
-            &[output_index],
-        )?
-        .encode()?;
-        Self::from_tagged_shell_with_bodies(
-            history,
-            document,
-            feature,
-            "mirror-surface",
-            body.clone(),
-            body,
-            Vec::new(),
-            shape,
-            resolution,
-        )
-    }
     pub(crate) fn from_tagged_shell(
         history: &DocumentEditHistory,
         document: DocumentGuid,
@@ -404,6 +375,7 @@ impl BlendNamedTopology {
             document,
             feature,
             tag,
+            1,
             body.clone(),
             body,
             Vec::new(),
@@ -413,11 +385,12 @@ impl BlendNamedTopology {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn from_tagged_shell_with_bodies(
+    pub(super) fn from_tagged_shell_with_bodies(
         history: &DocumentEditHistory,
         document: DocumentGuid,
         feature: FeatureId,
         tag: &str,
+        ordinal: u64,
         primary_body: Vec<u8>,
         active_body: Vec<u8>,
         deleted: Vec<Vec<u8>>,
@@ -428,15 +401,10 @@ impl BlendNamedTopology {
             .into_iter()
             .enumerate()
             .map(|(index, face)| {
-                let name = SemanticReferenceName::new(
-                    document,
-                    feature.0,
-                    1,
-                    tag,
-                    "face",
-                    &[(index + 1) as u64],
-                )?
-                .encode()?;
+                let ordinals = entity_ordinals(ordinal, index);
+                let name =
+                    SemanticReferenceName::new(document, feature.0, 1, tag, "face", &ordinals)?
+                        .encode()?;
                 Ok((name, face))
             })
             .collect::<Result<Vec<_>, String>>()?;
@@ -444,15 +412,10 @@ impl BlendNamedTopology {
             .into_iter()
             .enumerate()
             .map(|(index, edge)| {
-                let name = SemanticReferenceName::new(
-                    document,
-                    feature.0,
-                    2,
-                    tag,
-                    "edge",
-                    &[(index + 1) as u64],
-                )?
-                .encode()?;
+                let ordinals = entity_ordinals(ordinal, index);
+                let name =
+                    SemanticReferenceName::new(document, feature.0, 2, tag, "edge", &ordinals)?
+                        .encode()?;
                 Ok((name, edge))
             })
             .collect::<Result<Vec<_>, String>>()?;
@@ -468,5 +431,14 @@ impl BlendNamedTopology {
             faces,
             edges,
         )
+    }
+}
+
+fn entity_ordinals(body_ordinal: u64, entity_index: usize) -> Vec<u64> {
+    let index = (entity_index + 1) as u64;
+    if body_ordinal <= 1 {
+        vec![index]
+    } else {
+        vec![body_ordinal, index]
     }
 }

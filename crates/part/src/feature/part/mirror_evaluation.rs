@@ -11,14 +11,13 @@ use crate::{
         extrusion_pattern::PatternPrismSource,
         mirror::{
             MirrorDefinition, MirrorMode, MirrorPlaneRef, ResolvedMirrorFeature,
-            ResolvedMirrorFeatureKind, ResolvedMirrorPlane, ResolvedMirrorSolid,
+            ResolvedMirrorFeatureKind, ResolvedMirrorPlane,
         },
         work_geometry::DatumFaceResolver,
         work_plane::{WorkPlaneFaceReference, WorkPlaneResolver},
     },
     history::DocumentSnapshot,
 };
-use std::collections::BTreeSet;
 
 impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
     pub(super) fn evaluate_mirror(
@@ -65,92 +64,6 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
                 normal: recipe.normal,
             }),
         }
-    }
-
-    fn evaluate_mirror_solid(
-        &mut self,
-        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
-        feature: FeatureId,
-        definition: &MirrorDefinition,
-        plane: ResolvedMirrorPlane,
-    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
-        let recipe = definition.recipe();
-        let target_key = definition.target_body().ok_or_else(|| {
-            PartFeatureFailure::BodyReference("solid mirror: expected a target solid body".into())
-        })?;
-        let body_source = definition.solid_body_source().ok_or_else(|| {
-            PartFeatureFailure::BodyReference(
-                "solid mirror: expected a target solid producer".into(),
-            )
-        })?;
-        let target_slot = resolve_body_slot(
-            &self.bodies,
-            &self.body_lineage,
-            backend,
-            body_source,
-            target_key,
-        )
-        .map_err(PartFeatureFailure::BodyReference)?;
-        let target_body = self.bodies.get(&target_slot).ok_or_else(|| {
-            PartFeatureFailure::BodyReference(format!(
-                "solid mirror target slot {target_slot:?}: expected an active solid body"
-            ))
-        })?;
-        let mut surface_bodies = Vec::with_capacity(recipe.included_surfaces.len());
-        for &surface_id in &recipe.included_surfaces {
-            let Some(surface_slot) = self.body_lineage.candidates(surface_id).next() else {
-                return Err(PartFeatureFailure::BodyReference(format!(
-                    "solid mirror surface {surface_id:?}: expected an active surface body"
-                )));
-            };
-            let surface_body = self.bodies.get(&surface_slot).ok_or_else(|| {
-                PartFeatureFailure::BodyReference(format!(
-                    "solid mirror surface slot {surface_slot:?}: expected an active surface body"
-                ))
-            })?;
-            surface_bodies.push(surface_body);
-        }
-        let input = ResolvedMirrorSolid {
-            plane,
-            remove_original: recipe.remove_original,
-            operation: recipe.solid_operation,
-        };
-        let mut results =
-            backend.evaluate_mirror_solid(feature, target_body, &surface_bodies, input)?;
-        if results.is_empty() {
-            return Err(PartFeatureFailure::BodyReference(
-                "solid mirror: expected at least one mirrored output body".into(),
-            ));
-        }
-        if definition.replaces_target_body() && results.len() == 1 {
-            let result = results.remove(0);
-            return self.commit_mirror_feature_result(
-                backend,
-                feature,
-                target_slot,
-                &[target_key.to_vec()],
-                result,
-            );
-        }
-        let slots: Vec<_> = (0..results.len())
-            .map(|index| BodySlot {
-                feature,
-                output: index as u32,
-            })
-            .collect();
-        let slot_set: BTreeSet<_> = slots.iter().copied().collect();
-        if definition.replaces_target_body() {
-            self.body_lineage
-                .replace_with_outputs(target_slot, feature, slot_set)
-                .map_err(PartFeatureFailure::BodyReference)?;
-            self.bodies.remove(&target_slot);
-        } else {
-            self.body_lineage
-                .register_outputs(feature, slot_set)
-                .map_err(PartFeatureFailure::BodyReference)?;
-        }
-        self.bodies.extend(slots.into_iter().zip(results));
-        Ok(())
     }
 
     fn evaluate_mirror_features(
