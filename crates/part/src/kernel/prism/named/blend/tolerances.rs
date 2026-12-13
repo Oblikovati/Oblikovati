@@ -13,14 +13,14 @@ pub(super) fn check(
     resolution: Option<PrismResolution>,
     operation: &str,
 ) -> Result<PrismAchievedTolerance, String> {
-    let cap = certified_resolution_cap(resolution, operation)?;
+    let cap = resolution_tolerance_cap(resolution, operation)?;
     let before = measure(source, operation)?;
     let after = measure(result, operation)?;
     require_within_source_and_cap(before, after, cap, operation)?;
     Ok(after)
 }
 
-fn certified_resolution_cap(
+fn resolution_tolerance_cap(
     resolution: Option<PrismResolution>,
     operation: &str,
 ) -> Result<f64, String> {
@@ -57,7 +57,7 @@ pub(super) fn check_budget(
     resolution: Option<PrismResolution>,
     operation: &str,
 ) -> Result<PrismAchievedTolerance, String> {
-    let cap = certified_resolution_cap(resolution, operation)?;
+    let cap = resolution_tolerance_cap(resolution, operation)?;
     require_budget(measure(source, operation)?, cap, operation)?;
     let achieved = measure(result, operation)?;
     require_budget(achieved, cap, operation)?;
