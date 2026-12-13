@@ -99,10 +99,25 @@ fn apply_blend_flange_parameter(
     qty: Quantity,
     cm: f64,
 ) -> bool {
+    if apply_flange_or_fillet_parameter(op, key, qty, cm) {
+        return true;
+    }
     match (op, key) {
         (SurfacingOperation::FreeformBlend { spec }, "crown") => spec.crown = cm,
         (SurfacingOperation::FreeformBlend { spec }, "scaleA") => spec.scale_a = qty.value,
         (SurfacingOperation::FreeformBlend { spec }, "scaleB") => spec.scale_b = qty.value,
+        _ => return false,
+    }
+    true
+}
+
+fn apply_flange_or_fillet_parameter(
+    op: &mut SurfacingOperation,
+    key: &str,
+    qty: Quantity,
+    cm: f64,
+) -> bool {
+    match (op, key) {
         (SurfacingOperation::Flange { spec }, "crown") => spec.crown = cm,
         (SurfacingOperation::Flange { spec }, "length" | "height") => spec.length = cm,
         (SurfacingOperation::Flange { spec }, "angle" | "draftAngleDeg" | "draftAngle") => {
@@ -124,18 +139,28 @@ fn apply_surface_modify_parameter(
     if apply_extend_parameter(op, key, qty, cm) {
         return true;
     }
+    apply_offset_or_deform_parameter(op, key, cm)
+        || apply_align_or_fair_parameter(op, key, qty.value)
+}
+
+fn apply_offset_or_deform_parameter(op: &mut SurfacingOperation, key: &str, cm: f64) -> bool {
     match (op, key) {
         (SurfacingOperation::SurfaceOffset { distance, .. }, "distance") => *distance = cm,
-        (SurfacingOperation::AlignSurface { gap, .. }, "gap") => *gap = Some(qty.value),
+        (SurfacingOperation::DeformSurface { magnitude, .. }, "magnitude") => *magnitude = cm,
+        _ => return false,
+    }
+    true
+}
+
+fn apply_align_or_fair_parameter(op: &mut SurfacingOperation, key: &str, val: f64) -> bool {
+    match (op, key) {
+        (SurfacingOperation::AlignSurface { gap, .. }, "gap") => *gap = Some(val),
         (
             SurfacingOperation::FairSurface {
                 smoothing_factor, ..
             },
             "smoothingFactor",
-        ) => {
-            *smoothing_factor = qty.value;
-        }
-        (SurfacingOperation::DeformSurface { magnitude, .. }, "magnitude") => *magnitude = cm,
+        ) => *smoothing_factor = val,
         _ => return false,
     }
     true

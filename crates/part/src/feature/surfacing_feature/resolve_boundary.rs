@@ -151,28 +151,68 @@ fn sync_joined_side(
     side: SurfaceBoundaryEdge,
 ) -> Result<bool, String> {
     let subs = sorted_subrange_indices(constraints, side);
-    if subs.is_empty() || !ranges_cover_unit_interval(&subs) {
+    if !has_associative_subrange(constraints, &subs) || !subranges_ordered_valid(&subs) {
         return Ok(false);
     }
-    let curves = extract_joined_subcurves(&target.normalized_domain(), constraints, &subs)?;
+    let pieces = build_joined_side_pieces(&target.normalized_domain(), constraints, &subs)?;
+    let curves: Vec<NurbsCurve3D> = pieces.iter().map(|(_, c)| c.clone()).collect();
     let (joined, new_ranges) = join_nurbs_curves_exact(&curves)?;
     *target = joined;
-    for ((ci, _), r) in subs.into_iter().zip(new_ranges) {
-        constraints[ci].param_range = Some(r);
-    }
+    update_joined_param_ranges(constraints, &pieces, &new_ranges);
     Ok(true)
 }
 
-fn extract_joined_subcurves(
+fn has_associative_subrange(
+    constraints: &[SquareBoundaryConstraint],
+    subs: &[(usize, [f64; 2])],
+) -> bool {
+    subs.iter()
+        .any(|&(ci, _)| constraints[ci].master_ref.is_some())
+}
+
+fn update_joined_param_ranges(
+    constraints: &mut [SquareBoundaryConstraint],
+    pieces: &[(Option<usize>, NurbsCurve3D)],
+    new_ranges: &[[f64; 2]],
+) {
+    for ((ci, _), &r) in pieces.iter().zip(new_ranges) {
+        if let Some(idx) = ci {
+            constraints[*idx].param_range = Some(r);
+        }
+    }
+}
+
+fn build_joined_side_pieces(
     prev: &NurbsCurve3D,
     constraints: &[SquareBoundaryConstraint],
     subs: &[(usize, [f64; 2])],
-) -> Result<Vec<NurbsCurve3D>, String> {
-    subs.iter()
-        .map(|&(ci, [r0, r1])| {
-            extract_oriented_constraint_edge(&constraints[ci], (prev.eval(r0), prev.eval(r1)))
-        })
-        .collect()
+) -> Result<Vec<(Option<usize>, NurbsCurve3D)>, String> {
+    let mut pieces = Vec::with_capacity(subs.len() * 2 + 1);
+    let mut cursor = 0.0;
+    for &(ci, [r0, r1]) in subs {
+        if r0 > cursor + CURVE_PARAM_KNOT_TOL {
+            pieces.push((None, trim_normalized_curve(prev, cursor, r0)?));
+        }
+        let seg = extract_subrange_piece(prev, &constraints[ci], [r0, r1])?;
+        pieces.push((Some(ci), seg));
+        cursor = r1;
+    }
+    if 1.0 - cursor > CURVE_PARAM_KNOT_TOL {
+        pieces.push((None, trim_normalized_curve(prev, cursor, 1.0)?));
+    }
+    Ok(pieces)
+}
+
+fn extract_subrange_piece(
+    prev: &NurbsCurve3D,
+    c: &SquareBoundaryConstraint,
+    [r0, r1]: [f64; 2],
+) -> Result<NurbsCurve3D, String> {
+    if c.master_ref.is_some() {
+        extract_oriented_constraint_edge(c, (prev.eval(r0), prev.eval(r1)))
+    } else {
+        trim_normalized_curve(prev, r0, r1)
+    }
 }
 
 fn sorted_subrange_indices(
@@ -182,23 +222,25 @@ fn sorted_subrange_indices(
     let mut out: Vec<(usize, [f64; 2])> = constraints
         .iter()
         .enumerate()
-        .filter(|(_, c)| c.slave_edge == side && c.master_ref.is_some())
+        .filter(|(_, c)| c.slave_edge == side)
         .filter_map(|(i, c)| c.param_range.map(|r| (i, r)))
         .collect();
     out.sort_by(|a, b| a.1[0].total_cmp(&b.1[0]));
     out
 }
 
-fn ranges_cover_unit_interval(entries: &[(usize, [f64; 2])]) -> bool {
-    let (Some(first), Some(last)) = (entries.first(), entries.last()) else {
-        return false;
-    };
-    if first.1[0] > CURVE_PARAM_KNOT_TOL || last.1[1] < 1.0 - CURVE_PARAM_KNOT_TOL {
-        return false;
-    }
-    entries
-        .windows(2)
-        .all(|w| (w[1].1[0] - w[0].1[1]).abs() <= CURVE_PARAM_KNOT_TOL)
+fn subranges_ordered_valid(entries: &[(usize, [f64; 2])]) -> bool {
+    let in_bounds = entries.iter().all(|&(_, [r0, r1])| {
+        r0.is_finite()
+            && r1.is_finite()
+            && r0 >= -CURVE_PARAM_KNOT_TOL
+            && r1 <= 1.0 + CURVE_PARAM_KNOT_TOL
+            && r1 > r0 + CURVE_PARAM_KNOT_TOL
+    });
+    in_bounds
+        && entries
+            .windows(2)
+            .all(|w| w[0].1[1] <= w[1].1[0] + CURVE_PARAM_KNOT_TOL)
 }
 
 fn square_edge_mut<'a>(

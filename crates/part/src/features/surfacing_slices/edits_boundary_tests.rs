@@ -345,3 +345,66 @@ fn snapped_edit_point_curve_edit_persists_across_recompute_and_keeps_snap() {
         "edited edit point lost after parent move: max_z={max_z2}"
     );
 }
+
+#[test]
+fn snapped_cv_curve_edit_propagates_broken_parent_snapshot_error() {
+    let (mut doc, mut eval) = empty_doc("snapped-broken-parent");
+    let (_, parent_key) = add_parent_curve(
+        &mut doc,
+        &mut eval,
+        vec![[0., 0., 0.], [1., 0., 0.], [2., 0., 0.], [3., 0., 0.]],
+    );
+    let child_payload = json!({
+        "degree": 3,
+        "points": [[3., 0., 0.], [4., 0., 0.5], [5., 0., 1.0], [6., 0., 0.]],
+        "startSnap": { "target": { "referenceKey": parent_key }, "at": "end", "continuity": "g1" }
+    });
+    let (cname, cdef) = wire_add_cv_curve(&mut doc, &mut eval, &child_payload).expect("snapped cv");
+    let child_id = doc.append_feature(&cname, cdef).expect("append child");
+    let current = doc.features().get(child_id).unwrap().definition().clone();
+
+    // Editing against a document missing the snapped parent must return Err, not swallow it.
+    let (mut empty, mut empty_eval) = empty_doc("missing-parent");
+    let mut req = scalar_edit_args("2.5");
+    req.id = child_id.0;
+    assert!(
+        curve_edit(&mut empty, &mut empty_eval, &current, &req).is_err(),
+        "curve.edit must propagate resolve_with_snapshot failure"
+    );
+}
+
+#[test]
+fn snapped_cv_curve_edit_declines_when_snaps_lock_all_interior_cvs() {
+    let (mut doc, mut eval) = empty_doc("snapped-fully-locked");
+    let (_, start_key) = add_parent_curve(
+        &mut doc,
+        &mut eval,
+        vec![[0., 0., 0.], [1., 0., 0.], [2., 0., 0.], [3., 0., 0.]],
+    );
+    let (_, end_key) = add_parent_curve(
+        &mut doc,
+        &mut eval,
+        vec![[6., 0., 0.], [7., 0., 0.], [8., 0., 0.], [9., 0., 0.]],
+    );
+    let locked_payload = json!({
+        "degree": 3,
+        "points": [[3., 0., 0.], [4., 0., 0.5], [5., 0., 0.5], [6., 0., 0.]],
+        "startSnap": { "target": { "referenceKey": start_key }, "at": "end", "continuity": "g1" },
+        "endSnap": { "target": { "referenceKey": end_key }, "at": "start", "continuity": "g1" }
+    });
+    let (cname, cdef) =
+        wire_add_cv_curve(&mut doc, &mut eval, &locked_payload).expect("dual-snapped cv");
+    let child_id = doc
+        .append_feature(&cname, cdef)
+        .expect("append locked child");
+    let current = doc.features().get(child_id).unwrap().definition().clone();
+
+    let mut req = scalar_edit_args("2.0");
+    req.id = child_id.0;
+    let err = curve_edit(&mut doc, &mut eval, &current, &req)
+        .expect_err("all 4 CVs locked by start+end G1 snaps must decline edit");
+    assert!(
+        err.to_string().contains("unlocked interior CV"),
+        "unexpected error message: {err}"
+    );
+}

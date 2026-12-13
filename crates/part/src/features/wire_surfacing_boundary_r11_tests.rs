@@ -376,3 +376,112 @@ fn non_direct_four_edge_loop_boundary_patch_replays_when_parent_curves_change() 
         "replayed 4-edge boundaryPatch center={mid:?}, expected [25, 14, 3]"
     );
 }
+
+#[test]
+fn missing_associative_face_id_fails_instead_of_positional_fallback() {
+    let (mut doc, _) = new_doc("assoc-face-id-strict");
+    let mut body = two_face_npb_body();
+    body.faces[0].associative_id = 101;
+    body.faces[1].associative_id = 202;
+    let npb = NonParametricBaseDefinition::new(body, NonParametricBaseOutputType::Surface).unwrap();
+    let fid = doc
+        .append_feature(
+            "AssocFaces",
+            PartFeatureDefinition::NonParametricBase(Box::new(npb)),
+        )
+        .unwrap();
+    let mk_ref = |key: &str| SurfacingGeometryRef::SurfaceBody {
+        feature: "AssocFaces".into(),
+        feature_id: Some(fid),
+        face_index: 0,
+        reference_key: Some(key.into()),
+    };
+    let snap = doc.to_eval_snapshot();
+    let (p202, _) = resolve_surface_body_ref(&snap, &mk_ref("face:202")).expect("face:202");
+    assert!((p202.eval(0.5, 0.5)[2] - 7.0).abs() < 1e-6);
+    for missing in ["face:0", "face:1", "face:999"] {
+        assert!(
+            resolve_surface_body_ref(&snap, &mk_ref(missing)).is_err(),
+            "{missing} must fail instead of falling back to positional face index"
+        );
+    }
+}
+
+fn bowed_front_wing(z_bow: f64) -> NurbsSurfacePatch {
+    let mut grid = vec![vec![[0.0; 3]; 3]; 3];
+    for (iu, col) in grid.iter_mut().enumerate() {
+        let x = 3.0 * (iu as f64 / 2.0);
+        for (iv, pt) in col.iter_mut().enumerate() {
+            let y = -4.0 + 4.0 * (iv as f64 / 2.0);
+            let z = if iu == 1 && iv == 2 { z_bow } else { 0.0 };
+            *pt = [x, y, z];
+        }
+    }
+    let knots = vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0];
+    NurbsSurfacePatch::new(2, 2, knots.clone(), knots, grid, None).unwrap()
+}
+
+fn front_edge_key(ev: &crate::eval::EvaluatedPart, fid: FeatureId) -> String {
+    let solid = slot_solid(ev, fid);
+    let (sc, dg) = (ev.scope(), ev.document_guid());
+    solid
+        .edge_reference_keys(sc, dg)
+        .unwrap()
+        .into_iter()
+        .map(|k| hex_key(&k))
+        .find(|ek| {
+            let Ok(Some((p, side, _))) = solid.adjacent_bspline_boundary_for_edge(sc, dg, ek)
+            else {
+                return false;
+            };
+            let s = crate::feature::surfacing_feature::to_edge_side(side);
+            crate::surfacing::fillets_blends::extract_edge_curve(&p, s)
+                .is_ok_and(|c| vec3::dist(c.normalized_domain().eval(0.5), [1.5, 0., 0.]) < 1e-3)
+        })
+        .expect("y=0 edge key on front wing")
+}
+
+#[test]
+fn joined_five_sided_mixed_brep_and_sketch_side_refreshes_brep_segment() {
+    let (mut doc, mut eval) = new_doc("five-sided-mixed");
+    let f_b0 = add_patch_feature(&mut doc, "B0", bowed_front_wing(0.0));
+    let ev0 = eval.evaluate(&mut doc).unwrap();
+    let k_b0 = front_edge_key(&ev0, f_b0);
+    let (_, k1) = add_cv(&mut doc, &mut eval, vec![[3., 0., 0.], [6., 0., 0.]]);
+    let (_, k2) = add_cv(&mut doc, &mut eval, vec![[6., 0., 0.], [6., 6., 0.]]);
+    let (_, k3) = add_cv(&mut doc, &mut eval, vec![[6., 6., 0.], [0., 6., 0.]]);
+    let (_, k4) = add_cv(&mut doc, &mut eval, vec![[0., 6., 0.], [0., 0., 0.]]);
+
+    let bp_p = json!({ "edgeLoopRefs": [k_b0, k1, k2, k3, k4], "condition": "g1" });
+    let (bname, bdef) = wire_add_boundary_patch(&mut doc, &mut eval, &bp_p).unwrap();
+    let bp_id = doc.append_feature(&bname, bdef).unwrap();
+    let init_cs = &as_surf(doc.features().get(bp_id).unwrap().definition())
+        .boundary_options()
+        .expect("mixed 5-sided boundary options")
+        .constraints;
+    assert_eq!(init_cs.len(), 1);
+    let r0 = init_cs[0].param_range.expect("sub-range on joined side");
+    assert!(r0[1] - r0[0] < 0.75, "expected partial range, got {r0:?}");
+
+    // Bow the B-Rep wing's y=0 midpoint upward (z_cv=3.6 => quadratic midpoint z=1.8).
+    replace_patch_feature(&mut doc, f_b0, bowed_front_wing(3.6));
+    let def = as_surf(doc.features().get(bp_id).unwrap().definition());
+    let res = def
+        .resolve_full_with_snapshot(&doc.to_eval_snapshot(), Some(bp_id))
+        .expect("mixed 5-sided replay");
+    let patch = res
+        .operation
+        .build_patch_with_options(&res.eval_options())
+        .expect("mixed 5-sided patch eval");
+    let pts: Vec<[f64; 3]> = (0..=40).map(|i| patch.eval(i as f64 / 40., 0.)).collect();
+    let max_brep = pts
+        .iter()
+        .filter(|p| p[0] < 3.)
+        .fold(0.0_f64, |a, p| a.max(p[2]));
+    let max_sk = pts
+        .iter()
+        .filter(|p| p[0] > 3.5)
+        .fold(0.0_f64, |a, p| a.max(p[2].abs()));
+    assert!((max_brep - 1.8).abs() < 0.15, "max_brep={max_brep}");
+    assert!(max_sk < 1e-4, "max_sk={max_sk}");
+}

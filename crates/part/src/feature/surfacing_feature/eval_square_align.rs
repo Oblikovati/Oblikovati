@@ -172,7 +172,7 @@ fn merge_side_slots(
         return Err(PrimarySurfaceError::InvalidInput(msg));
     }
     let slots = sides.map(|s| s.map(|a| a.slot));
-    let grid = merge_aligned_grids(base, &slots);
+    let grid = merge_aligned_grids(base, &slots)?;
     let (uk, vk, ws) = (
         base.u_knots.clone(),
         base.v_knots.clone(),
@@ -184,13 +184,14 @@ fn merge_side_slots(
 fn merge_aligned_grids(
     base: &NurbsSurfacePatch,
     slots: &[Option<EdgeSlot>; 4],
-) -> Vec<Vec<[f64; 3]>> {
+) -> Result<Vec<Vec<[f64; 3]>>, PrimarySurfaceError> {
     let (nu, nv) = (base.poles_u(), base.poles_v());
     let mut fixed = vec![vec![false; nv]; nu];
     let mut delta = vec![vec![[0.0; 3]; nv]; nu];
     collect_claimed_deltas(base, slots, &mut fixed, &mut delta);
-    fairing::fair_interior_deltas(&fixed, &mut delta, max_slot_rank(slots));
-    apply_grid_deltas(&base.cv_grid, &delta)
+    fairing::fair_interior_deltas(&fixed, &mut delta, max_slot_rank(slots))
+        .map_err(PrimarySurfaceError::DegenerateGeometry)?;
+    Ok(apply_grid_deltas(&base.cv_grid, &delta))
 }
 
 fn max_slot_rank(slots: &[Option<EdgeSlot>; 4]) -> usize {

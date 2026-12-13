@@ -117,14 +117,11 @@ fn prism_role_matches(
 }
 
 fn match_associative_face_key(body: &BrepBodyModel, key: &str) -> Option<usize> {
-    let suffix = key.strip_prefix("face:")?;
-    let id = suffix.parse::<i32>().ok()?;
-    if id != 0
-        && let Some(pos) = body.faces.iter().position(|f| f.associative_id == id)
-    {
-        return Some(pos);
+    let id = key.strip_prefix("face:")?.parse::<i32>().ok()?;
+    if id == 0 {
+        return None;
     }
-    usize::try_from(id).ok().filter(|&i| i < body.faces.len())
+    body.faces.iter().position(|f| f.associative_id == id)
 }
 
 fn resolve_semantic_face_index(

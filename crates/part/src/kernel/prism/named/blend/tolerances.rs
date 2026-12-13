@@ -13,41 +13,54 @@ pub(super) fn check(
     resolution: Option<PrismResolution>,
     operation: &str,
 ) -> Result<PrismAchievedTolerance, String> {
-    let resolution = resolution
-        .ok_or_else(|| format!("{operation} input: expected a certified source resolution"))?
-        .validate()?;
+    let cap = certified_resolution_cap(resolution, operation)?;
     let before = measure(source, operation)?;
     let after = measure(result, operation)?;
-    for (kind, value, source_limit) in [
+    require_within_source_and_cap(before, after, cap, operation)?;
+    Ok(after)
+}
+
+fn certified_resolution_cap(
+    resolution: Option<PrismResolution>,
+    operation: &str,
+) -> Result<f64, String> {
+    Ok(resolution
+        .ok_or_else(|| format!("{operation} input: expected a certified source resolution"))?
+        .validate()?
+        .maximum_tolerance)
+}
+
+fn require_within_source_and_cap(
+    before: PrismAchievedTolerance,
+    after: PrismAchievedTolerance,
+    cap: f64,
+    operation: &str,
+) -> Result<(), String> {
+    for (kind, value, src) in [
         ("vertex", after.vertex, before.vertex),
         ("edge", after.edge, before.edge),
         ("face", after.face, before.face),
     ] {
-        let limit = source_limit.min(resolution.maximum_tolerance);
+        let limit = src.min(cap);
         if !value.is_finite() || value < 0. || value > limit {
             return Err(format!(
                 "{operation} {kind} tolerance {value}: expected finite nonnegative tolerance at most {limit}"
             ));
         }
     }
-    Ok(after)
+    Ok(())
 }
+
 pub(super) fn check_budget(
     source: &Shape,
     result: &Shape,
     resolution: Option<PrismResolution>,
     operation: &str,
 ) -> Result<PrismAchievedTolerance, String> {
-    let resolution = resolution
-        .ok_or_else(|| format!("{operation} input: expected a certified source resolution"))?
-        .validate()?;
-    require_budget(
-        measure(source, operation)?,
-        resolution.maximum_tolerance,
-        operation,
-    )?;
+    let cap = certified_resolution_cap(resolution, operation)?;
+    require_budget(measure(source, operation)?, cap, operation)?;
     let achieved = measure(result, operation)?;
-    require_budget(achieved, resolution.maximum_tolerance, operation)?;
+    require_budget(achieved, cap, operation)?;
     Ok(achieved)
 }
 pub(super) fn check_boolean<'a>(
@@ -101,26 +114,34 @@ fn check_scoped(
     result: &Shape,
     target_snapshot: &TargetTopologySnapshot,
     kind: ShapeEnum,
-    (target_cap, modified_cap): (f64, f64),
+    caps: (f64, f64),
     operation: &str,
 ) -> Result<f64, String> {
-    let label = kind_label(kind);
     let mut max_tol: f64 = 0.;
     for entity in entities(result, kind)? {
-        let tol = entity_tolerance(&entity, kind, operation)?;
-        let cap = if target_snapshot.is_unchanged_entity(kind, &entity, tol) {
-            target_cap
-        } else {
-            modified_cap
-        };
-        if tol > cap {
-            return Err(format!(
-                "{operation} {label} tolerance {tol}: expected at most {cap}"
-            ));
-        }
+        let tol = check_scoped_entity(&entity, target_snapshot, kind, caps, operation)?;
         max_tol = max_tol.max(tol);
     }
     Ok(max_tol)
+}
+
+fn check_scoped_entity(
+    entity: &Shape,
+    target_snapshot: &TargetTopologySnapshot,
+    kind: ShapeEnum,
+    (target_cap, modified_cap): (f64, f64),
+    operation: &str,
+) -> Result<f64, String> {
+    let tol = entity_tolerance(entity, kind, operation)?;
+    let unchanged = target_snapshot.is_unchanged_entity(kind, entity, tol);
+    let cap = if unchanged { target_cap } else { modified_cap };
+    if tol > cap {
+        let label = kind_label(kind);
+        return Err(format!(
+            "{operation} {label} tolerance {tol}: expected at most {cap}"
+        ));
+    }
+    Ok(tol)
 }
 
 fn kind_label(kind: ShapeEnum) -> &'static str {
@@ -148,15 +169,9 @@ fn read_raw_entity_tolerance(
     operation: &str,
 ) -> Result<f64, String> {
     let raw = match kind {
-        ShapeEnum::Vertex => {
-            BRepTool::vertex_tolerance(&topods::vertex(entity).map_err(|e| e.to_string())?)
-        }
-        ShapeEnum::Edge => {
-            BRepTool::edge_tolerance(&topods::edge(entity).map_err(|e| e.to_string())?)
-        }
-        ShapeEnum::Face => {
-            BRepTool::face_tolerance(&topods::face(entity).map_err(|e| e.to_string())?)
-        }
+        ShapeEnum::Vertex => topods::vertex(entity).and_then(|v| BRepTool::vertex_tolerance(&v)),
+        ShapeEnum::Edge => topods::edge(entity).and_then(|e| BRepTool::edge_tolerance(&e)),
+        ShapeEnum::Face => topods::face(entity).and_then(|f| BRepTool::face_tolerance(&f)),
         _ => {
             return Err(format!(
                 "{operation} tolerance kind {kind:?}: expected vertex, edge or face"

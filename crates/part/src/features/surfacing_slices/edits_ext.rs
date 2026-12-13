@@ -70,10 +70,10 @@ fn edit_snapped_curve(
     set_curve_cv_z(&mut op, idx, val);
     let def = build_surfacing_def(s, op, s.eval_options(), Some(recipe.clone()), "curve.edit")?;
     let self_id = (feature_id != 0).then_some(FeatureId(feature_id));
-    let final_def = match def.resolve_with_snapshot(&doc.to_eval_snapshot(), self_id) {
-        Ok(live) => build_surfacing_def(s, live, s.eval_options(), Some(recipe), "curve.edit")?,
-        Err(_) => def,
-    };
+    let live = def
+        .resolve_with_snapshot(&doc.to_eval_snapshot(), self_id)
+        .map_err(|e| wire_err("curve.edit", e))?;
+    let final_def = build_surfacing_def(s, live, s.eval_options(), Some(recipe), "curve.edit")?;
     Ok(PartFeatureDefinition::Surfacing(Box::new(final_def)))
 }
 
@@ -84,8 +84,7 @@ fn update_snapped_recipe_z(
     let mut recipe = current
         .cloned()
         .ok_or_else(|| wire_err("curve.edit", "snapped curve edit recipe"))?;
-    let idx = snapped_recipe_index(&recipe)
-        .ok_or_else(|| wire_err("curve.edit", "non-empty CurveEditRecipe::Snapped"))?;
+    let idx = snapped_recipe_index(&recipe)?;
     if let CurveEditRecipe::Snapped { base_points, .. } = &mut recipe {
         base_points[idx][2] = val;
     }
@@ -94,14 +93,14 @@ fn update_snapped_recipe_z(
 
 fn snapped_scalar_z(recipe: Option<&CurveEditRecipe>) -> Option<f64> {
     let r = recipe?;
-    let idx = snapped_recipe_index(r)?;
+    let idx = snapped_recipe_index(r).ok()?;
     match r {
         CurveEditRecipe::Snapped { base_points, .. } => base_points.get(idx).map(|pt| pt[2]),
         _ => None,
     }
 }
 
-fn snapped_recipe_index(recipe: &CurveEditRecipe) -> Option<usize> {
+fn snapped_recipe_index(recipe: &CurveEditRecipe) -> Result<usize, DomainError> {
     let CurveEditRecipe::Snapped {
         is_edit_point,
         base_points,
@@ -110,7 +109,7 @@ fn snapped_recipe_index(recipe: &CurveEditRecipe) -> Option<usize> {
         ..
     } = recipe
     else {
-        return None;
+        return Err(wire_err("curve.edit", "CurveEditRecipe::Snapped"));
     };
     snapped_edit_index(*is_edit_point, base_points.len(), *start_snap, *end_snap)
 }
@@ -120,20 +119,32 @@ fn snapped_edit_index(
     len: usize,
     start: Option<CurveSnapRecipe>,
     end: Option<CurveSnapRecipe>,
-) -> Option<usize> {
+) -> Result<usize, DomainError> {
     if len == 0 {
-        return None;
+        return Err(wire_err(
+            "curve.edit",
+            "non-empty snapped curve, got 0 points",
+        ));
     }
     if is_edit_point {
-        return Some(1.min(len - 1));
+        return Ok(1.min(len - 1));
     }
-    let candidate = start.map_or(0, snap_cv_lock_count).max(1);
-    let end_lock = end.map_or(0, snap_cv_lock_count);
-    Some(if candidate < len.saturating_sub(end_lock) {
-        candidate
-    } else {
-        1.min(len - 1)
-    })
+    unlocked_cv_index(len, start, end)
+}
+
+fn unlocked_cv_index(
+    len: usize,
+    start: Option<CurveSnapRecipe>,
+    end: Option<CurveSnapRecipe>,
+) -> Result<usize, DomainError> {
+    let s_lock = start.map_or(0, snap_cv_lock_count);
+    let e_lock = end.map_or(0, snap_cv_lock_count);
+    let idx = s_lock.max(1);
+    if idx < len.saturating_sub(e_lock) {
+        return Ok(idx);
+    }
+    let msg = format!("unlocked interior CV; snaps lock {s_lock}+{e_lock} of {len} CVs");
+    Err(wire_err("curve.edit", msg))
 }
 
 fn snap_cv_lock_count(snap: CurveSnapRecipe) -> usize {
