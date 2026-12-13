@@ -9,7 +9,7 @@ use crate::{
         EvaluationEntity, EvaluationFailure, EvaluationFailureKind, EvaluationPhase,
         PrismMeshOptions, PrismPresentation,
     },
-    tolerances::PLANARITY_SEW_TOL,
+    tolerances::PART_POLICY_ANGULAR_TOL,
 };
 use martensite_tkbo::profile_extrusion::{PlanarProofVersion, ProfileCurve, SketchProfile};
 use martensite_tkbrep::{
@@ -45,7 +45,7 @@ fn has_single_full_turn_wire(face_shape: &Shape, face: &Face) -> bool {
     let (Ok(u0), Ok(u1)) = (adaptor.first_u_parameter(), adaptor.last_u_parameter()) else {
         return false;
     };
-    if ((u1 - u0).abs() - TAU).abs() > PLANARITY_SEW_TOL {
+    if ((u1 - u0).abs() - TAU).abs() > PART_POLICY_ANGULAR_TOL {
         return false;
     }
     single_four_edge_wire(face_shape)
@@ -85,16 +85,7 @@ pub(super) fn preview_certified(
     mesh_options: PrismMeshOptions,
     cancelled: impl FnMut() -> bool + Send,
 ) -> Result<PrismPresentation, EvaluationFailure> {
-    let normalized = normalize_certified_request(request);
-    let committed = attachment
-        .apply_certified_wrapped_profile_with_worker_limit(
-            SupportRevision(1),
-            kind,
-            &normalized,
-            certified_planar_proof(),
-            NonZeroUsize::MIN,
-            cancelled,
-        )
+    let committed = apply_certified_wrapped(attachment, kind, request, cancelled)
         .map_err(|cause| prism_err(format!("wrapped cylinder preview: {cause}")))?;
     let detached = committed
         .export_native()
@@ -113,8 +104,24 @@ pub(super) fn commit_certified(
     feature: FeatureId,
     cancelled: impl FnMut() -> bool + Send,
 ) -> Result<Shape, EvaluationFailure> {
+    let committed =
+        apply_certified_wrapped(attachment, kind, request, cancelled).map_err(|cause| {
+            prism_err(format!("wrapped cylinder {kind:?}: {cause}")).for_feature(feature)
+        })?;
+    let detached = committed.export_native().map_err(|cause| {
+        prism_err(format!("wrapped cylinder {kind:?} export: {cause}")).for_feature(feature)
+    })?;
+    Ok(detached.body)
+}
+
+fn apply_certified_wrapped(
+    attachment: &CylinderFaceAttachment,
+    kind: CylinderFeatureKind,
+    request: &WrappedNormalRequest,
+    cancelled: impl FnMut() -> bool + Send,
+) -> Result<CertifiedCylinderFeatureResult, String> {
     let normalized = normalize_certified_request(request);
-    let committed = attachment
+    attachment
         .apply_certified_wrapped_profile_with_worker_limit(
             SupportRevision(1),
             kind,
@@ -123,13 +130,7 @@ pub(super) fn commit_certified(
             NonZeroUsize::MIN,
             cancelled,
         )
-        .map_err(|cause| {
-            prism_err(format!("wrapped cylinder {kind:?}: {cause}")).for_feature(feature)
-        })?;
-    let detached = committed.export_native().map_err(|cause| {
-        prism_err(format!("wrapped cylinder {kind:?} export: {cause}")).for_feature(feature)
-    })?;
-    Ok(detached.body)
+        .map_err(|cause| cause.to_string())
 }
 
 fn certified_planar_proof() -> PlanarProofVersion {
@@ -180,25 +181,29 @@ fn collect_tool_faces(
     committed: &CertifiedCylinderFeatureResult,
     detached: &DetachedCylinderFeature,
 ) -> Result<Shape, String> {
+    let faces = committed
+        .history()
+        .images
+        .iter()
+        .filter_map(|(body_ref, parents)| tool_face_shape(detached, body_ref, parents));
+    Ok(build_face_compound(faces)?.unwrap_or_else(|| detached.body.clone()))
+}
+
+fn build_face_compound<'a>(
+    faces: impl Iterator<Item = &'a Shape>,
+) -> Result<Option<Shape>, String> {
     let builder = Builder;
     let mut compound = Compound::default();
     builder.make_compound(&mut compound);
     let mut result = compound.to_shape().clone();
     let mut added = 0usize;
-    for (body_ref, parents) in &committed.history().images {
-        let Some(shape) = tool_face_shape(detached, body_ref, parents) else {
-            continue;
-        };
+    for shape in faces {
         builder
             .add(&mut result, shape)
             .map_err(|cause| format!("compound add: {cause}"))?;
         added += 1;
     }
-    Ok(if added == 0 {
-        detached.body.clone()
-    } else {
-        result
-    })
+    Ok((added > 0).then_some(result))
 }
 
 fn tool_face_shape<'a>(

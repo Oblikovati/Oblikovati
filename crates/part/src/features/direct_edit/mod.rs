@@ -148,22 +148,30 @@ fn resolve_move_translation(
         return vec3_from(Some(raw), [1.0, 0.0, 0.0]);
     }
     if let Some(dir_raw) = args.direction.as_deref().filter(|v| !v.is_empty()) {
-        let dir = vec3_from(Some(dir_raw), [1.0, 0.0, 0.0])?;
-        let dist = eval_length_expr_cm(doc, &args.distance, "distance", 1.0)?;
-        let len = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt();
-        if len <= crate::tolerances::DIRECTION_TOL {
-            return Err(wire_err(
-                "directEdit direction",
-                "non-zero direction vector",
-            ));
-        }
-        return Ok([
-            dir[0] / len * dist,
-            dir[1] / len * dist,
-            dir[2] / len * dist,
-        ]);
+        return scale_direction_translation(doc, dir_raw, &args.distance);
     }
     Ok([1.0, 0.0, 0.0])
+}
+
+fn scale_direction_translation(
+    doc: &PartDocument,
+    dir_raw: &[f64],
+    distance_expr: &str,
+) -> Result<[f64; 3], DomainError> {
+    let dir = vec3_from(Some(dir_raw), [1.0, 0.0, 0.0])?;
+    let dist = eval_length_expr_cm(doc, distance_expr, "distance", 1.0)?;
+    let len = crate::vec3::norm(dir);
+    if len <= crate::tolerances::DIRECTION_TOL {
+        return Err(wire_err(
+            "directEdit direction",
+            "non-zero direction vector",
+        ));
+    }
+    Ok([
+        dir[0] / len * dist,
+        dir[1] / len * dist,
+        dir[2] / len * dist,
+    ])
 }
 
 fn parse_rotate_op(

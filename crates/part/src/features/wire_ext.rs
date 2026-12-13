@@ -39,12 +39,10 @@ pub(crate) fn dispatch_extended(
     if let Some(reply) = try_dispatch_surfacing_family(doc, eval, method, json) {
         return reply;
     }
+    if let Some(reply) = try_dispatch_brep(eval, method, json) {
+        return reply;
+    }
     match method {
-        METHOD_BREP_LIST
-        | METHOD_BREP_CREATE_PRIMITIVE
-        | METHOD_BREP_CREATE_FROM_DEFINITION
-        | METHOD_BREP_DESCRIBE
-        | METHOD_BREP_DELETE => dispatch_brep(eval, method, json),
         METHOD_BODY_LIST => handle_body_list(doc, eval),
         METHOD_WORK_SURFACES_LIST => handle_work_surfaces_list(doc, eval),
         METHOD_MODEL_REFERENCE_KEYS => handle_reference_keys(doc, eval),
@@ -82,15 +80,19 @@ pub(crate) fn wire_add_non_parametric(
     let out_type = parse_output_type(out_opt, body_def.solid)?;
     let def = NonParametricBaseDefinition::new(body_def, out_type)
         .map_err(|e| wire_err(KIND_NON_PARAMETRIC_BASE_FEATURE, e))?;
-    let name = if input.name.trim().is_empty() {
-        format!("Base{}", doc.features().features().len() + 1)
-    } else {
-        input.name
-    };
+    let name = npb_feature_name(doc, input.name);
     Ok((
         name,
         PartFeatureDefinition::NonParametricBase(Box::new(def)),
     ))
+}
+
+fn npb_feature_name(doc: &PartDocument, raw: String) -> String {
+    if raw.trim().is_empty() {
+        format!("Base{}", doc.features().features().len() + 1)
+    } else {
+        raw
+    }
 }
 
 /// Parse `features.add` for `kind = "stitch"`.
@@ -101,38 +103,42 @@ pub(crate) fn wire_add_stitch(
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let input: Stitch = serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_STITCH, e))?;
     let surfaces = resolve_stitch_surfaces(doc, eval, extract_explicit_stitch_surfaces(p))?;
-    let tol_opt = (!input.tolerance.trim().is_empty()).then_some(input.tolerance.as_str());
-    let tol_mm = parse_tolerance_mm(tol_opt)?;
-    let maintain = if p.get("maintainAsSurface").is_some() {
-        input.maintain_as_surface
-    } else {
-        true
-    };
-    let recipe = StitchRecipe {
-        version: 1,
-        surfaces,
-        maintain_as_surface: maintain,
-        maximum_tolerance_mm: tol_mm,
-        show_edge_conditions: false,
-        show_near_tangent: false,
-    };
+    let recipe = build_stitch_recipe(surfaces, &input, p)?;
     let def = StitchDefinition::from_recipe(recipe).map_err(|e| wire_err(KIND_STITCH, e))?;
     let name = format!("Stitch Surface{}", doc.features().features().len() + 1);
     Ok((name, PartFeatureDefinition::Stitch(Box::new(def))))
 }
 
-fn dispatch_brep(
+fn build_stitch_recipe(
+    surfaces: Vec<Vec<u8>>,
+    input: &Stitch,
+    raw: &Value,
+) -> Result<StitchRecipe, DomainError> {
+    let tol_opt = (!input.tolerance.trim().is_empty()).then_some(input.tolerance.as_str());
+    let maintain = raw.get("maintainAsSurface").is_none() || input.maintain_as_surface;
+    Ok(StitchRecipe {
+        version: 1,
+        surfaces,
+        maintain_as_surface: maintain,
+        maximum_tolerance_mm: parse_tolerance_mm(tol_opt)?,
+        show_edge_conditions: false,
+        show_near_tangent: false,
+    })
+}
+
+fn try_dispatch_brep(
     eval: &mut PartEvaluationService,
     method: &str,
     json: &str,
-) -> Result<String, DomainError> {
-    match method {
+) -> Option<Result<String, DomainError>> {
+    Some(match method {
         METHOD_BREP_LIST => handle_brep_list(eval),
         METHOD_BREP_CREATE_PRIMITIVE => handle_brep_primitive(eval, json),
         METHOD_BREP_CREATE_FROM_DEFINITION => handle_brep_from_def(eval, json),
         METHOD_BREP_DESCRIBE => handle_brep_describe(eval, json),
-        _ => handle_brep_delete(eval, method, json),
-    }
+        METHOD_BREP_DELETE => handle_brep_delete(eval, method, json),
+        _ => return None,
+    })
 }
 
 fn handle_brep_list(eval: &PartEvaluationService) -> Result<String, DomainError> {
@@ -275,12 +281,11 @@ fn work_surface_info(
         .body_name(&key)
         .map(str::to_owned)
         .unwrap_or_else(|| format!("Srf{}", fid.0));
-    let visible = doc.work_surface_visible(&key);
     WorkSurfaceInfo {
         index,
         name,
+        visible: doc.work_surface_visible(&key),
         ref_: key,
-        visible,
         bodies: 1,
         ..WorkSurfaceInfo::default()
     }
