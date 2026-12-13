@@ -64,24 +64,56 @@ pub(crate) fn wire_add(
     v: &Value,
     force_solid: bool,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let body = resolve_body_key(doc, eval, v)?;
-    let mode = if force_solid {
-        SplitMode::Solid
+    let recipe = if force_solid {
+        build_split_solid_recipe(doc, eval, v)?
     } else {
-        parse_mode(v)?
-    };
-    let recipe = SplitRecipe {
-        version: 1,
-        mode,
-        tool: parse_tool(doc, v)?,
-        target: build_split_target(mode, body, decode_ref_keys(v, "faceKeys", "faceRefs")?),
-        keep_side: parse_keep_side(v.get("keepSide").and_then(Value::as_str))?,
+        build_split_faces_recipe(doc, eval, v)?
     };
     let def = SplitDefinition::from_recipe(recipe).map_err(|e| wire_err("split", e))?;
     Ok((
         json_name(v, "Split"),
         PartFeatureDefinition::Split(Box::new(def)),
     ))
+}
+
+fn build_split_solid_recipe(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+) -> Result<SplitRecipe, DomainError> {
+    let args: featureargs::SplitSolid = deserialize_dto(v, featureargs::KIND_SPLIT_SOLID)?;
+    let body = resolve_solid_target_body(doc, eval, v, "splitSolid body")?;
+    let mode = parse_split_type(&args.type_)?;
+    let tool = parse_split_solid_tool(doc, &args)?;
+    let keep_side = parse_keep_side(&args.keep)?;
+    Ok(SplitRecipe {
+        version: 1,
+        mode,
+        tool,
+        target: build_split_target(mode, body, Vec::new()),
+        keep_side,
+    })
+}
+
+fn build_split_faces_recipe(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+) -> Result<SplitRecipe, DomainError> {
+    let args: featureargs::Split = deserialize_dto(v, featureargs::KIND_SPLIT)?;
+    let faces = decode_wire_refs(args.face_refs.as_deref(), "faceRefs")?;
+    let evaluated = eval.evaluate(doc)?;
+    let body = match faces.first() {
+        Some(first) => owner_body_for_face(&evaluated, first, "faceRefs")?,
+        None => primary_solid_body_key(&evaluated, "split body")?,
+    };
+    Ok(SplitRecipe {
+        version: 1,
+        mode: SplitMode::Faces,
+        tool: SplitTool::OriginPlane(crate::feature::hole::HoleOriginPlane::Xy),
+        target: build_split_target(SplitMode::Faces, body, faces),
+        keep_side: SplitKeepSide::Both,
+    })
 }
 
 fn build_split_target(mode: SplitMode, body: Vec<u8>, faces: Vec<Vec<u8>>) -> SplitTarget {
@@ -92,48 +124,58 @@ fn build_split_target(mode: SplitMode, body: Vec<u8>, faces: Vec<Vec<u8>>) -> Sp
     }
 }
 
-fn parse_mode(v: &Value) -> Result<SplitMode, DomainError> {
-    match v
-        .get("mode")
-        .and_then(Value::as_str)
-        .unwrap_or("solid")
-        .trim()
-        .to_ascii_lowercase()
-        .as_str()
-    {
-        "" | "solid" | "splitsolid" => Ok(SplitMode::Solid),
+fn parse_split_type(raw: &str) -> Result<SplitMode, DomainError> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "" | "solid" | "splitsolid" | "trimsolid" => Ok(SplitMode::Solid),
         "faces" | "face" | "splitface" => Ok(SplitMode::Faces),
-        other => Err(wire_err(format!("split mode {other:?}"), "faces or solid")),
-    }
-}
-
-fn parse_tool(doc: &PartDocument, v: &Value) -> Result<SplitTool, DomainError> {
-    if let Some(wp) = json_u64(v, "workPlane").or_else(|| json_u64(v, "plane")) {
-        let id = resolve_work_plane_id(doc, wp, "split workPlane")?;
-        return Ok(SplitTool::WorkPlane(id));
-    }
-    if let (Some(sk), Some(ent)) = (json_u64(v, "sketch"), json_u64(v, "entity")) {
-        return Ok(SplitTool::SketchCurve {
-            sketch: DocumentSketchId(sk),
-            entity: SketchEntityId(ent),
-        });
-    }
-    let raw = v.get("workPlaneRef").or_else(|| v.get("plane"));
-    let name = raw.and_then(Value::as_str).unwrap_or("xy");
-    match resolve_origin_or_work_plane(doc, name, "split plane")? {
-        ResolvedPlaneRef::Origin(origin) => Ok(SplitTool::OriginPlane(origin)),
-        ResolvedPlaneRef::WorkPlane(id) => Ok(SplitTool::WorkPlane(id)),
-    }
-}
-
-fn parse_keep_side(raw: Option<&str>) -> Result<SplitKeepSide, DomainError> {
-    match raw.unwrap_or("both").trim().to_ascii_lowercase().as_str() {
-        "" | "both" => Ok(SplitKeepSide::Both),
-        "sidea" | "side_a" | "a" => Ok(SplitKeepSide::SideA),
-        "sideb" | "side_b" | "b" => Ok(SplitKeepSide::SideB),
         other => Err(wire_err(
-            format!("split keepSide {other:?}"),
-            "both, sideA, or sideB",
+            format!("splitSolid type {other:?}"),
+            "splitSolid, trimSolid, or splitFace",
+        )),
+    }
+}
+
+fn parse_split_solid_tool(
+    doc: &PartDocument,
+    args: &featureargs::SplitSolid,
+) -> Result<SplitTool, DomainError> {
+    match args.tool.trim().to_ascii_lowercase().as_str() {
+        "" | "workplane" => {
+            let wp = u64::try_from(args.work_plane_index)
+                .map_err(|_| wire_err("workPlaneIndex", "non-negative work plane index"))?;
+            Ok(SplitTool::WorkPlane(resolve_work_plane_id(
+                doc,
+                wp,
+                "workPlaneIndex",
+            )?))
+        }
+        "path" => parse_split_path_tool(args),
+        other => Err(wire_err(
+            format!("splitSolid tool {other:?}"),
+            "workPlane or path",
+        )),
+    }
+}
+
+fn parse_split_path_tool(args: &featureargs::SplitSolid) -> Result<SplitTool, DomainError> {
+    let sk = u64::try_from(args.sketch_index)
+        .map_err(|_| wire_err("sketchIndex", "non-negative sketch index"))?;
+    let ent = u64::try_from(args.profile_index)
+        .map_err(|_| wire_err("profileIndex", "non-negative curve entity id"))?;
+    Ok(SplitTool::SketchCurve {
+        sketch: DocumentSketchId(sk),
+        entity: SketchEntityId(ent),
+    })
+}
+
+fn parse_keep_side(raw: &str) -> Result<SplitKeepSide, DomainError> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "" | "both" => Ok(SplitKeepSide::Both),
+        "sidea" | "side_a" | "a" | "positive" => Ok(SplitKeepSide::SideA),
+        "sideb" | "side_b" | "b" | "negative" => Ok(SplitKeepSide::SideB),
+        other => Err(wire_err(
+            format!("split keep {other:?}"),
+            "both, positive, negative, sideA, or sideB",
         )),
     }
 }
@@ -189,14 +231,11 @@ fn apply_edit(
 }
 
 fn parse_edit_keep_side(req: &EditFeatureArgs) -> Result<Option<SplitKeepSide>, DomainError> {
-    if let Some(side) = req
-        .args
-        .0
-        .as_ref()
-        .and_then(|v| v.get("keepSide"))
-        .and_then(Value::as_str)
-    {
-        return parse_keep_side(Some(side)).map(Some);
+    if let Some(raw) = req.args.0.as_ref() {
+        let patch: featureargs::SplitSolid = deserialize_dto(raw, featureargs::KIND_SPLIT_SOLID)?;
+        if !patch.keep.trim().is_empty() {
+            return parse_keep_side(&patch.keep).map(Some);
+        }
     }
     Ok(scalar_f64_at(req, 0).map(|code| match code.round() as i64 {
         1 => SplitKeepSide::SideA,

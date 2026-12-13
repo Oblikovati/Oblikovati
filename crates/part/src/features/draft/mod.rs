@@ -64,8 +64,14 @@ pub(crate) fn wire_add(
     eval: &mut PartEvaluationService,
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let body = resolve_body_key(doc, eval, v)?;
-    let recipe = build_draft_recipe(doc, body, v)?;
+    let args: featureargs::Draft = deserialize_dto(v, featureargs::KIND_DRAFT)?;
+    let faces = decode_wire_refs(args.face_refs.as_deref(), "faceRefs")?;
+    let first_face = faces
+        .first()
+        .ok_or_else(|| wire_err("faceRefs", "at least one face reference key"))?;
+    let evaluated = eval.evaluate(doc)?;
+    let body = owner_body_for_face(&evaluated, first_face, "faceRefs")?;
+    let recipe = build_draft_recipe(doc, body, faces, &args)?;
     let def = DraftDefinition::from_recipe(recipe).map_err(|e| wire_err("draft", e))?;
     Ok((
         json_name(v, "Draft"),
@@ -76,13 +82,12 @@ pub(crate) fn wire_add(
 fn build_draft_recipe(
     doc: &PartDocument,
     body: Vec<u8>,
-    v: &Value,
+    faces: Vec<Vec<u8>>,
+    args: &featureargs::Draft,
 ) -> Result<DraftRecipe, DomainError> {
-    let faces = decode_ref_keys(v, "faceKeys", "faceRefs")?;
-    let pull_direction = decode_opt_key(v, "pullFaceKey", "pullFaceRef")?.unwrap_or_default();
-    let parting_tool = parse_parting_tool(doc, v)?;
-    let mode = parse_draft_mode(v, pull_direction.is_empty() && parting_tool.is_some())?;
-    let angle_deg = json_angle_rad(doc, v, "angleDeg", 5.0)?.to_degrees();
+    let (mode, pull_direction, parting_tool) = parse_neutral_plane(doc, &args.neutral_plane)?;
+    let angle_deg = eval_angle_expr_rad(doc, &args.angle, "angle", 5.0)?.to_degrees();
+    validate_pull_vector(args.pull_direction.as_deref())?;
     Ok(DraftRecipe {
         version: 1,
         body,
@@ -92,61 +97,49 @@ fn build_draft_recipe(
         faces,
         angle_deg,
         angle_mode: DraftAngleMode::Absolute,
-        direction_flipped: json_bool(v, "directionFlipped").unwrap_or(false),
-        automatic_blending: json_bool(v, "automaticBlending").unwrap_or(false),
-        tangent_propagation: json_bool(v, "tangentPropagation").unwrap_or(true),
+        direction_flipped: false,
+        automatic_blending: false,
+        tangent_propagation: true,
     })
 }
 
-fn parse_draft_mode(v: &Value, fixed_neutral: bool) -> Result<DraftMode, DomainError> {
-    let Some(raw) = v.get("mode").and_then(Value::as_str) else {
-        return Ok(if fixed_neutral {
-            DraftMode::FixedPlane
-        } else {
-            DraftMode::FixedEdge
-        });
-    };
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "fixededge" | "fixed_edge" => Ok(DraftMode::FixedEdge),
-        "fixedplane" | "fixed_plane" => Ok(DraftMode::FixedPlane),
-        "partingtool" | "parting_tool" => Ok(DraftMode::PartingTool),
-        other => Err(wire_err(
-            format!("draft mode {other:?}"),
-            "fixedEdge, fixedPlane, or partingTool",
-        )),
-    }
-}
-
-fn parse_parting_tool(
+fn parse_neutral_plane(
     doc: &PartDocument,
-    v: &Value,
-) -> Result<Option<DraftPartingTool>, DomainError> {
-    if let Some(face) = decode_opt_key(v, "partingFaceKey", "partingFaceRef")? {
-        return Ok(Some(DraftPartingTool::Face(face)));
+    raw: &str,
+) -> Result<(DraftMode, Vec<u8>, Option<DraftPartingTool>), DomainError> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(wire_err(
+            "neutralPlane",
+            "planar face reference key, work plane, or origin plane",
+        ));
     }
-    if let Some(wp) = parting_work_plane_number(v) {
-        let id = resolve_work_plane_id(doc, wp, "partingPlane")?;
-        return Ok(Some(DraftPartingTool::WorkPlane(id)));
-    }
-    let Some(raw) = v
-        .get("partingPlane")
-        .or_else(|| v.get("workPlaneRef"))
-        .and_then(Value::as_str)
-    else {
-        return Ok(None);
-    };
-    Ok(Some(
-        match resolve_origin_or_work_plane(doc, raw, "partingPlane")? {
+    if let Ok(resolved) = resolve_origin_or_work_plane(doc, trimmed, "neutralPlane") {
+        let tool = match resolved {
             ResolvedPlaneRef::Origin(origin) => DraftPartingTool::OriginPlane(origin),
             ResolvedPlaneRef::WorkPlane(id) => DraftPartingTool::WorkPlane(id),
-        },
-    ))
+        };
+        return Ok((DraftMode::FixedPlane, Vec::new(), Some(tool)));
+    }
+    let face_key = decode_wire_ref(trimmed, "neutralPlane").map_err(|_| {
+        wire_err(
+            format!("neutralPlane {trimmed:?}"),
+            "origin plane, existing work plane, or planar face reference key",
+        )
+    })?;
+    Ok((DraftMode::FixedEdge, face_key, None))
 }
 
-fn parting_work_plane_number(v: &Value) -> Option<u64> {
-    json_u64(v, "partingWorkPlane")
-        .or_else(|| json_u64(v, "workPlane"))
-        .or_else(|| json_u64(v, "partingPlane"))
+fn validate_pull_vector(raw: Option<&[f64]>) -> Result<(), DomainError> {
+    let Some(vec) = raw.filter(|v| !v.is_empty()) else {
+        return Ok(());
+    };
+    let dir = vec3_from(Some(vec), [0.0, 0.0, 1.0])?;
+    let norm = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt();
+    if !norm.is_finite() || norm <= crate::tolerances::DIRECTION_TOL {
+        return Err(wire_err("pullDirection", "non-zero finite 3D vector"));
+    }
+    Ok(())
 }
 
 fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {

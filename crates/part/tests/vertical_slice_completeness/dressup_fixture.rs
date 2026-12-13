@@ -13,36 +13,16 @@ use oblikovati_api::{
 };
 use oblikovati_foundation::DatumFeatureId as FeatureId;
 use oblikovati_part::{PartFeatureDefinition, PartFeatureKind};
-use serde_json::json;
 
 impl PartFixture {
     pub(crate) fn dressup_wire_create(&mut self, kind: PartFeatureKind) -> u64 {
         match kind {
             PartFeatureKind::Draft => self.create_draft(),
-            PartFeatureKind::ThickenOffset => self.add_feature(
-                featureargs::KIND_THICKEN,
-                json!({
-                    "bodyKey": self.body_key_b64,
-                    "faceKeys": [self.face_key_b64],
-                    "distance": 0.2,
-                    "operation": "newSolid"
-                }),
-            ),
+            PartFeatureKind::ThickenOffset => self.create_thicken(),
             PartFeatureKind::Combine => self.create_combine(),
             PartFeatureKind::Split => self.create_split(),
-            PartFeatureKind::DirectEdit => self.add_feature(
-                featureargs::KIND_DIRECT_EDIT,
-                json!({ "bodyKey": self.body_key_b64, "mode": "scale", "factor": 1.1 }),
-            ),
-            PartFeatureKind::DeleteFace => self.add_feature(
-                featureargs::KIND_DELETE_FACE,
-                json!({
-                    "bodyKey": self.body_key_b64,
-                    "faceKeys": [self.face_key_b64],
-                    "heal": false,
-                    "selectLumpOrVoid": false
-                }),
-            ),
+            PartFeatureKind::DirectEdit => self.create_direct_edit(),
+            PartFeatureKind::DeleteFace => self.create_delete_face(),
             PartFeatureKind::ReplaceFace => self.create_replace_face(),
             PartFeatureKind::Sculpt => self.create_sculpt(),
             other => unreachable!("non-dressup kind {other:?}"),
@@ -63,22 +43,60 @@ impl PartFixture {
         }
     }
 
+    fn top_face_hex(&self) -> String {
+        hex_encode(&STANDARD.decode(&self.face_key_b64).unwrap())
+    }
+
+    fn create_thicken(&mut self) -> u64 {
+        let dto = featureargs::Thicken {
+            thickness: "2 mm".into(),
+            direction: "positive".into(),
+            operation: "newSolid".into(),
+            face_refs: Some(vec![self.top_face_hex()]),
+            ..Default::default()
+        };
+        self.add_feature(
+            featureargs::KIND_THICKEN,
+            serde_json::to_value(dto).unwrap(),
+        )
+    }
+
+    fn create_direct_edit(&mut self) -> u64 {
+        let dto = featureargs::DirectEdit {
+            operation: "scale".into(),
+            scale: 1.1,
+            ..Default::default()
+        };
+        self.add_feature(
+            featureargs::KIND_DIRECT_EDIT,
+            serde_json::to_value(dto).unwrap(),
+        )
+    }
+
+    fn create_delete_face(&mut self) -> u64 {
+        let dto = featureargs::DeleteFace {
+            face_refs: Some(vec![self.top_face_hex()]),
+            heal: false,
+        };
+        self.add_feature(
+            featureargs::KIND_DELETE_FACE,
+            serde_json::to_value(dto).unwrap(),
+        )
+    }
+
     fn create_draft(&mut self) -> u64 {
         let evaluated = self.eval.evaluate(&mut self.doc).unwrap();
         let side_face = evaluated
             .pick_face([-2.0, 2.0, 2.0], [1.0, 0.0, 0.0])
             .unwrap()
             .expect("side face of BaseBox");
-        let side_b64 = STANDARD.encode(&side_face.face_key);
-        self.add_feature(
-            featureargs::KIND_DRAFT,
-            json!({
-                "bodyKey": self.body_key_b64,
-                "pullFaceKey": self.face_key_b64,
-                "faceKeys": [side_b64],
-                "angleDeg": 5.0
-            }),
-        )
+        let dto = featureargs::Draft {
+            face_refs: Some(vec![hex_encode(&side_face.face_key)]),
+            angle: "5 deg".into(),
+            neutral_plane: self.top_face_hex(),
+            ..Default::default()
+        };
+        self.add_feature(featureargs::KIND_DRAFT, serde_json::to_value(dto).unwrap())
     }
 
     fn create_combine(&mut self) -> u64 {
@@ -90,72 +108,99 @@ impl PartFixture {
             .doc
             .discover_sketch_profiles(sk, default_policy())
             .unwrap();
-        let tool_fid = self
-            .doc
+        self.doc
             .append_feature(
                 "OverlapBox",
                 PartFeatureDefinition::extrude_new_body(sk, reg[0].selection(), 4.0, 0.0).unwrap(),
             )
             .unwrap();
         let evaluated = self.eval.evaluate(&mut self.doc).unwrap();
-        let tool_key = STANDARD.encode(evaluated.body_reference_key(tool_fid).unwrap());
+        let tool_idx = (evaluated.body_count() - 1) as i64;
+        let dto = featureargs::Combine {
+            target_index: 0,
+            tool_index: tool_idx,
+            tool_indices: Some(vec![tool_idx]),
+            operation: "join".into(),
+            keep_tool_bodies: false,
+        };
         self.add_feature(
             featureargs::KIND_COMBINE,
-            json!({
-                "baseBodyKey": self.body_key_b64,
-                "toolBodyKeys": [tool_key],
-                "operation": "join",
-                "keepToolbodies": false
-            }),
+            serde_json::to_value(dto).unwrap(),
         )
     }
 
     fn create_split(&mut self) -> u64 {
-        let wp_id = self.create_plane(
+        let _wp_id = self.create_plane(
             WORK_PLANE_OFFSET.0.as_ref(),
             vec![oblikovati_api::types::WORK_REF_XY_PLANE.into()],
             "2.0",
             "",
         );
+        let dto = featureargs::SplitSolid {
+            work_plane_index: 0,
+            keep: "both".into(),
+            type_: "splitSolid".into(),
+            ..Default::default()
+        };
         self.add_feature(
             featureargs::KIND_SPLIT_SOLID,
-            json!({
-                "bodyKey": self.body_key_b64,
-                "workPlane": wp_id,
-                "keepSide": "both"
-            }),
+            serde_json::to_value(dto).unwrap(),
         )
     }
 
     fn create_replace_face(&mut self) -> u64 {
+        let surf_dto = featureargs::Thicken {
+            thickness: "5 mm".into(),
+            direction: "positive".into(),
+            operation: "surface".into(),
+            face_refs: Some(vec![self.top_face_hex()]),
+            ..Default::default()
+        };
         let surf_id = self.add_feature(
             featureargs::KIND_THICKEN,
-            json!({
-                "bodyKey": self.body_key_b64,
-                "faceKeys": [self.face_key_b64],
-                "distance": 0.5,
-                "output": "surface",
-                "direction": "positive"
-            }),
+            serde_json::to_value(surf_dto).unwrap(),
         );
         let evaluated = self.eval.evaluate(&mut self.doc).unwrap();
-        let surf_body = STANDARD.encode(evaluated.body_reference_key(FeatureId(surf_id)).unwrap());
         let surf_faces = evaluated.face_reference_keys(FeatureId(surf_id)).unwrap();
-        let surf_face = STANDARD.encode(&surf_faces[0]);
+        let dto = featureargs::ReplaceFace {
+            face_refs: Some(vec![self.top_face_hex()]),
+            new_face_refs: Some(vec![hex_encode(&surf_faces[0])]),
+            ..Default::default()
+        };
         self.add_feature(
             featureargs::KIND_REPLACE_FACE,
-            json!({
-                "bodyKey": self.body_key_b64,
-                "existingFaceKeys": [self.face_key_b64],
-                "newBodyKey": surf_body,
-                "newFaceKeys": [surf_face],
-                "automaticFaceChain": true
-            }),
+            serde_json::to_value(dto).unwrap(),
         )
     }
 
     fn create_sculpt(&mut self) -> u64 {
-        // Create an oversized planar surface cutting across BaseBox at z = 2.0.
+        let wide_top = self.create_wide_top_face_hex();
+        let surf_dto = featureargs::Thicken {
+            thickness: "20 mm".into(),
+            direction: "negative".into(),
+            operation: "surface".into(),
+            face_refs: Some(vec![wide_top]),
+            ..Default::default()
+        };
+        let _surf_id = self.add_feature(
+            featureargs::KIND_THICKEN,
+            serde_json::to_value(surf_dto).unwrap(),
+        );
+        let after = self.eval.evaluate(&mut self.doc).unwrap();
+        let surf_idx = (after.body_count() - 1) as i64;
+        let dto = featureargs::Sculpt {
+            operation: "remove".into(),
+            surfaces: Some(vec![featureargs::SculptSurface {
+                body_index: surf_idx,
+                direction: "positive".into(),
+            }]),
+            affected_body_index: Some(Box::new(0)),
+            ..Default::default()
+        };
+        self.add_feature(featureargs::KIND_SCULPT, serde_json::to_value(dto).unwrap())
+    }
+
+    fn create_wide_top_face_hex(&mut self) -> String {
         let wide_sk = self
             .doc
             .add_sketch(
@@ -177,7 +222,6 @@ impl PartFixture {
             )
             .unwrap();
         let evaluated = self.eval.evaluate(&mut self.doc).unwrap();
-        let wide_body = STANDARD.encode(evaluated.body_reference_key(wide_fid).unwrap());
         let wide_top = evaluated
             .face_reference_keys(wide_fid)
             .unwrap()
@@ -194,27 +238,7 @@ impl PartFixture {
                     .is_some_and(|o| (o[2] - 4.0).abs() < 0.05)
             })
             .expect("top face of WideRef");
-        let surf_id = self.add_feature(
-            featureargs::KIND_THICKEN,
-            json!({
-                "bodyKey": wide_body,
-                "faceKeys": [STANDARD.encode(&wide_top)],
-                "distance": 2.0,
-                "output": "surface",
-                "direction": "negative"
-            }),
-        );
-        let after = self.eval.evaluate(&mut self.doc).unwrap();
-        let surf_key = STANDARD.encode(after.body_reference_key(FeatureId(surf_id)).unwrap());
-        self.add_feature(
-            featureargs::KIND_SCULPT,
-            json!({
-                "targetBodyKey": self.body_key_b64,
-                "surfaceBodyKeys": [surf_key],
-                "operation": "remove",
-                "side": "direction1"
-            }),
-        )
+        hex_encode(&wide_top)
     }
 }
 

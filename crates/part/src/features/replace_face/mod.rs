@@ -58,15 +58,20 @@ pub(crate) fn wire_add(
     eval: &mut PartEvaluationService,
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let body = resolve_body_key(doc, eval, v)?;
-    let existing_faces = decode_existing_faces(v)?;
-    let new_faces = decode_new_faces(v)?;
+    let args: featureargs::ReplaceFace = deserialize_dto(v, featureargs::KIND_REPLACE_FACE)?;
+    let existing_faces = decode_wire_refs(args.face_refs.as_deref(), "faceRefs")?;
+    let first_face = existing_faces
+        .first()
+        .ok_or_else(|| wire_err("faceRefs", "at least one existing face reference key"))?;
+    let evaluated = eval.evaluate(doc)?;
+    let body = owner_body_for_face(&evaluated, first_face, "faceRefs")?;
+    let new_faces = resolve_replacement_faces(&evaluated, &args)?;
     let recipe = ReplaceFaceRecipe {
         version: 1,
         body,
         existing_faces,
         new_faces,
-        automatic_face_chain: json_bool(v, "automaticFaceChain").unwrap_or(true),
+        automatic_face_chain: true,
     };
     let def = ReplaceFaceDefinition::from_recipe(recipe).map_err(|e| wire_err("replaceFace", e))?;
     Ok((
@@ -75,36 +80,32 @@ pub(crate) fn wire_add(
     ))
 }
 
-fn decode_existing_faces(v: &Value) -> Result<Vec<Vec<u8>>, DomainError> {
-    let primary = decode_ref_keys(v, "existingFaceKeys", "existingFaceRefs")?;
-    if !primary.is_empty() {
-        return Ok(primary);
-    }
-    decode_ref_keys(v, "faceKeys", "faceRefs")
-}
-
-fn decode_new_faces(v: &Value) -> Result<Vec<ReplaceFaceTarget>, DomainError> {
-    if let Some(arr) = v.get("newFaces").and_then(Value::as_array) {
-        return arr.iter().map(decode_replace_face_entry).collect();
-    }
-    let new_body = decode_opt_key(v, "newBodyKey", "newBodyRef")?
-        .ok_or_else(|| wire_err("newBodyKey", "replacement surface body reference key"))?;
-    let faces = decode_ref_keys(v, "newFaceKeys", "newFaceRefs")?;
-    Ok(faces
-        .into_iter()
-        .map(|face| ReplaceFaceTarget {
-            body: new_body.clone(),
-            face,
+fn resolve_replacement_faces(
+    evaluated: &crate::eval::EvaluatedPart,
+    args: &featureargs::ReplaceFace,
+) -> Result<Vec<ReplaceFaceTarget>, DomainError> {
+    let refs = replacement_ref_list(args)?;
+    refs.into_iter()
+        .map(|raw| {
+            let face = decode_wire_ref(raw, "newFaceRefs")?;
+            let body = owner_body_for_face(evaluated, &face, "newFaceRefs")?;
+            Ok(ReplaceFaceTarget { body, face })
         })
-        .collect())
+        .collect()
 }
 
-fn decode_replace_face_entry(entry: &Value) -> Result<ReplaceFaceTarget, DomainError> {
-    let body = decode_opt_key(entry, "bodyKey", "bodyRef")?
-        .ok_or_else(|| wire_err("newFaces.bodyKey", "replacement body reference key"))?;
-    let face = decode_opt_key(entry, "faceKey", "faceRef")?
-        .ok_or_else(|| wire_err("newFaces.faceKey", "replacement face reference key"))?;
-    Ok(ReplaceFaceTarget { body, face })
+fn replacement_ref_list(args: &featureargs::ReplaceFace) -> Result<Vec<&str>, DomainError> {
+    if let Some(list) = args.new_face_refs.as_deref().filter(|l| !l.is_empty()) {
+        return Ok(list.iter().map(String::as_str).collect());
+    }
+    let target = args.target_ref.trim();
+    if !target.is_empty() {
+        return Ok(vec![target]);
+    }
+    Err(wire_err(
+        "newFaceRefs",
+        "non-empty newFaceRefs or targetRef replacement face key",
+    ))
 }
 
 fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {

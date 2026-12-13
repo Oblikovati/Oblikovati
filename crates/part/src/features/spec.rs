@@ -157,7 +157,7 @@ pub(crate) fn build_bindings(spec: &PartSliceSpec) -> Vec<BindableOperation> {
     let m = &spec.meta;
     let chord = m
         .default_chord
-        .and_then(|raw| ShortcutChord::parse(raw).ok());
+        .map(|raw| ShortcutChord::parse(raw).expect("Part slice default chord obeys ADR-0048"));
     vec![BindableOperation {
         operation_id: m.command_id.into(),
         command_id: m.command_id.into(),
@@ -448,18 +448,35 @@ pub(crate) mod prelude {
         eval::PartEvaluationService,
         feature::part::PartFeatureDefinition,
         features::wire_helpers::{
-            ResolvedPlaneRef, decode_opt_key, decode_ref_keys, first_scalar_f64, json_angle_rad,
-            json_bool, json_length_cm, json_name, json_u64, resolve_body_key,
-            resolve_origin_or_work_plane, resolve_work_plane_id, scalar, scalar_f64_at, scalar_int,
-            vec3_from, wire_err,
+            ResolvedPlaneRef,
+            dto::{
+                body_key_in_evaluated, decode_wire_ref, decode_wire_refs, deserialize_dto,
+                eval_angle_expr_rad, eval_length_expr_cm, last_solid_body_key, owner_body_for_face,
+                primary_solid_body_key, resolve_solid_target_body,
+            },
+            first_scalar_f64, json_bool, json_name, resolve_origin_or_work_plane,
+            resolve_work_plane_id, scalar, scalar_f64_at, scalar_int, vec3_from, wire_err,
         },
     };
     pub(crate) use oblikovati_api::{
         types::{LARGE_ICON_BUTTON, SMALL_ICON_BUTTON},
-        wire::{EditFeatureArgs, FeatureScalar},
+        wire::{EditFeatureArgs, FeatureScalar, featureargs},
     };
     pub(crate) use oblikovati_command_core::{PanelValue, SelectorKind};
     pub(crate) use oblikovati_foundation::{Dimension, DomainError};
     pub(crate) use oblikovati_parameters::ParameterSheet;
     pub(crate) use serde_json::Value;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[should_panic(expected = "Part slice default chord obeys ADR-0048")]
+    fn build_bindings_panics_on_invalid_unmodified_default_chord() {
+        let mut spec = crate::features::extrude::SPEC;
+        spec.meta.default_chord = Some("E");
+        let _ = build_bindings(&spec);
+    }
 }
