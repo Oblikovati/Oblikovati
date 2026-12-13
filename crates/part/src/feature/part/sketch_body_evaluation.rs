@@ -29,6 +29,19 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         completed: usize,
         cancelled: &mut impl FnMut() -> bool,
     ) -> Result<(), PartFeatureProgramError> {
+        self.solve_feature_sketch_only(snapshot, id, options, completed, cancelled)?;
+        self.recompute_spatial_planar_links(snapshot, id)
+            .map_err(|cause| PartFeatureProgramError::Prism { feature: id, cause })
+    }
+
+    pub(super) fn solve_feature_sketch_only(
+        &self,
+        snapshot: &mut Cow<'_, DocumentSnapshot>,
+        id: FeatureId,
+        options: crate::eval_source::SketchSolveLimits,
+        completed: usize,
+        cancelled: &mut impl FnMut() -> bool,
+    ) -> Result<(), PartFeatureProgramError> {
         let Some(sketches) = feature_sketches_for(snapshot, id) else {
             return Ok(());
         };
@@ -36,16 +49,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         for sketch in collect_sketch_solve_order(candidate, sketches) {
             self.solve_one_sketch_step(candidate, sketch, options, completed, cancelled)?;
         }
-        self.recompute_spatial_links(candidate);
         Ok(())
-    }
-
-    fn recompute_spatial_links(&self, candidate: &mut DocumentSnapshot) {
-        let _ = candidate.sketches.recompute_spatial_planar_links(|placed| {
-            placed
-                .plane_with_axes(Some(&self.datums), &self.datums)
-                .map_err(|cause| cause.to_string())
-        });
     }
 
     fn solve_one_sketch_step(
