@@ -120,6 +120,15 @@ fn handle_add_symmetry(
     add_constraint(doc, "symmetry", "Symmetry", a.a, a.b, 0.0, "")
 }
 
+struct ConstraintDraft<'a> {
+    kind: &'a str,
+    prefix: &'a str,
+    a: ConstraintGeomRef,
+    b: ConstraintGeomRef,
+    value: f64,
+    solution: &'a str,
+}
+
 pub(super) fn add_constraint(
     doc: &mut AssemblyDocument,
     kind: &str,
@@ -129,58 +138,57 @@ pub(super) fn add_constraint(
     value: f64,
     solution: &str,
 ) -> Result<String, DomainError> {
-    validate_geom_ref(doc, &a)?;
-    validate_geom_ref(doc, &b)?;
-    if !value.is_finite() {
-        return Err(wire_err(kind, "finite numeric offset/angle"));
+    let draft = ConstraintDraft {
+        kind,
+        prefix,
+        a,
+        b,
+        value,
+        solution,
+    };
+    commit_constraint_draft(doc, draft)
+}
+
+fn commit_constraint_draft(
+    doc: &mut AssemblyDocument,
+    draft: ConstraintDraft<'_>,
+) -> Result<String, DomainError> {
+    validate_geom_ref(doc, &draft.a)?;
+    validate_geom_ref(doc, &draft.b)?;
+    if !draft.value.is_finite() {
+        return Err(wire_err(draft.kind, "finite numeric offset/angle"));
     }
-    let constraint =
-        doc.mutate_wire_state(|st| push_constraint_record(st, kind, prefix, a, b, value, solution));
+    let constraint = doc.mutate_wire_state(|st| push_constraint_record(st, draft));
     encode_json(&ConstraintResult { constraint })
 }
 
 fn push_constraint_record(
     st: &mut crate::document_ops::AssemblyWireState,
-    kind: &str,
-    prefix: &str,
-    a: ConstraintGeomRef,
-    b: ConstraintGeomRef,
-    value: f64,
-    solution: &str,
+    draft: ConstraintDraft<'_>,
 ) -> AssemblyConstraintInfo {
     let id = st.next_constraint_id;
     st.next_constraint_id = id.saturating_add(1);
-    let ordinal = st.constraints.iter().filter(|c| c.type_ == kind).count() + 1;
-    let info = make_constraint_info(
-        id,
-        kind,
-        format!("{prefix}:{ordinal}"),
-        a,
-        b,
-        value,
-        solution,
-    );
+    let ordinal = st
+        .constraints
+        .iter()
+        .filter(|c| c.type_ == draft.kind)
+        .count()
+        + 1;
+    let name = format!("{}:{ordinal}", draft.prefix);
+    let info = make_constraint_info(id, name, draft);
     st.constraints.push(info.clone());
     info
 }
 
-fn make_constraint_info(
-    id: u64,
-    kind: &str,
-    name: String,
-    a: ConstraintGeomRef,
-    b: ConstraintGeomRef,
-    value: f64,
-    solution: &str,
-) -> AssemblyConstraintInfo {
+fn make_constraint_info(id: u64, name: String, d: ConstraintDraft<'_>) -> AssemblyConstraintInfo {
     AssemblyConstraintInfo {
         id,
-        type_: kind.into(),
+        type_: d.kind.into(),
         name,
-        a,
-        b,
-        value,
-        solution: solution.into(),
+        a: d.a,
+        b: d.b,
+        value: d.value,
+        solution: d.solution.into(),
         limits: None,
         health: "healthy".into(),
         suppressed: false,
@@ -207,12 +215,7 @@ fn handle_constraint_delete(doc: &mut AssemblyDocument, json: &str) -> Result<St
 
 fn handle_constraint_limits(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
     let args: SetConstraintLimitsArgs = decode_json(METHOD_ASSEMBLY_CONSTRAINTS_SET_LIMITS, json)?;
-    if args.limits.has_min && args.limits.has_max && args.limits.min > args.limits.max {
-        return Err(wire_err(
-            METHOD_ASSEMBLY_CONSTRAINTS_SET_LIMITS,
-            format!("min <= max, got {} > {}", args.limits.min, args.limits.max),
-        ));
-    }
+    validate_constraint_limits(&args.limits)?;
     let updated = doc.mutate_wire_state(|st| {
         let c = st.constraints.iter_mut().find(|c| c.id == args.id)?;
         c.limits = Some(Box::new(args.limits.clone()));
@@ -225,6 +228,16 @@ fn handle_constraint_limits(doc: &mut AssemblyDocument, json: &str) -> Result<St
         )
     })?;
     encode_json(&ConstraintResult { constraint })
+}
+
+fn validate_constraint_limits(limits: &ConstraintLimits) -> Result<(), DomainError> {
+    if limits.has_min && limits.has_max && limits.min > limits.max {
+        return Err(wire_err(
+            METHOD_ASSEMBLY_CONSTRAINTS_SET_LIMITS,
+            format!("min <= max, got {} > {}", limits.min, limits.max),
+        ));
+    }
+    Ok(())
 }
 
 fn try_joint_command(
@@ -330,24 +343,28 @@ fn handle_joint_flip(doc: &mut AssemblyDocument, json: &str) -> Result<String, D
 fn handle_joint_state(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
     let args: SetJointStateArgs = decode_json(METHOD_ASSEMBLY_JOINTS_SET_STATE, json)?;
     let joint = mutate_joint_by_id(doc, args.id, METHOD_ASSEMBLY_JOINTS_SET_STATE, |j| {
-        if let Some(v) = args.gap.as_deref() {
-            j.gap = *v;
-        }
-        if let Some(v) = args.linear_position.as_deref() {
-            j.linear_position = *v;
-        }
-        if let Some(v) = args.angular_position.as_deref() {
-            j.angular_position = *v;
-        }
-        if let Some(v) = args.locked.as_deref() {
-            j.locked = *v;
-        }
-        if let Some(v) = args.protected.as_deref() {
-            j.protected = *v;
-        }
-        j.degrees_of_freedom = joint_dof(&j.type_, j.locked);
+        apply_joint_state(j, &args);
     })?;
     encode_json(&AssemblyJointResult { joint })
+}
+
+fn apply_joint_state(j: &mut JointInfo, args: &SetJointStateArgs) {
+    if let Some(v) = args.gap.as_deref() {
+        j.gap = *v;
+    }
+    if let Some(v) = args.linear_position.as_deref() {
+        j.linear_position = *v;
+    }
+    if let Some(v) = args.angular_position.as_deref() {
+        j.angular_position = *v;
+    }
+    if let Some(v) = args.locked.as_deref() {
+        j.locked = *v;
+    }
+    if let Some(v) = args.protected.as_deref() {
+        j.protected = *v;
+    }
+    j.degrees_of_freedom = joint_dof(&j.type_, j.locked);
 }
 
 fn mutate_joint_by_id(

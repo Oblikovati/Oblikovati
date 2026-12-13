@@ -32,18 +32,22 @@ pub(super) struct DragEvalContext<'a> {
     pub(super) method: &'a str,
 }
 
+impl DragEvalContext<'_> {
+    fn run_drag(
+        &self,
+        params: &oblikovati_parameters::ParameterCollection<u64>,
+        geom: &Sketch2D,
+    ) -> Result<DragCertificateTuple, Error> {
+        run_certified_drag(params, geom, self.anchors, self.targets, self.method)
+    }
+}
+
 pub(super) fn certify_move_with_policies(
     ctx: &DragEvalContext<'_>,
     dim_policy: &SketchMoveDimensionPolicy,
     geom_policy: &SketchMoveGeometricPolicy,
 ) -> Result<PlannedMoveRelaxation, Error> {
-    let strict_err = match run_certified_drag(
-        ctx.doc.parameters(),
-        ctx.geom,
-        ctx.anchors,
-        ctx.targets,
-        ctx.method,
-    ) {
+    let strict_err = match ctx.run_drag(ctx.doc.parameters(), ctx.geom) {
         Ok(cert) => return Ok(unmodified_relaxation(cert)),
         Err(err) => err,
     };
@@ -153,55 +157,71 @@ struct RelaxedDimensionEntry {
     change: SketchMoveDimensionChange,
 }
 
+struct DimRelaxer<'a> {
+    params: oblikovati_parameters::ParameterCollection<u64>,
+    units: oblikovati_foundation::UnitsOfMeasure,
+    seeded: &'a Sketch2D,
+    approval_required: bool,
+}
+
+impl<'a> DimRelaxer<'a> {
+    fn new(doc: &PartDocument, seeded: &'a Sketch2D, approval_required: bool) -> Self {
+        let params = doc.parameters().clone();
+        let units = params.units().clone();
+        Self {
+            params,
+            units,
+            seeded,
+            approval_required,
+        }
+    }
+
+    fn relax_one(
+        &mut self,
+        (idx, cid, pid): (usize, u64, u64),
+    ) -> Result<Option<RelaxedDimensionEntry>, Error> {
+        let Some(param) = self.params.get(pid) else {
+            return Ok(None);
+        };
+        let (name, before) = (param.name.clone(), param.source.clone());
+        let after = self.measure_and_update_param(cid, pid)?;
+        Ok(Some(build_relaxed_dimension_entry(
+            idx,
+            name,
+            before,
+            after,
+            self.approval_required,
+        )))
+    }
+
+    fn measure_and_update_param(&mut self, cid: u64, pid: u64) -> Result<String, Error> {
+        let (val, dim) = self
+            .seeded
+            .measure_dimension_raw(cid)
+            .map_err(|e| Error(e.to_string()))?;
+        let after = format_preferred_expression(&self.units, val, dim);
+        self.params
+            .set_expression(pid, &after)
+            .map_err(|e| Error(e.to_string()))?;
+        Ok(after)
+    }
+}
+
 fn compute_dimension_updates(
     doc: &PartDocument,
     seeded: &Sketch2D,
     candidates: &[(usize, u64, u64)],
     approval_required: bool,
 ) -> Result<DimensionUpdateSet, Error> {
-    let mut params = doc.parameters().clone();
-    let units = params.units().clone();
+    let mut relaxer = DimRelaxer::new(doc, seeded, approval_required);
     let (mut updates, mut changes) = (Vec::new(), Vec::new());
-    for &(idx, cid, pid) in candidates {
-        if let Some(entry) = relax_one_dimension(
-            &mut params,
-            &units,
-            seeded,
-            (idx, cid, pid),
-            approval_required,
-        )? {
+    for &candidate in candidates {
+        if let Some(entry) = relaxer.relax_one(candidate)? {
             updates.push(entry.update);
             changes.push(entry.change);
         }
     }
-    Ok((params, updates, changes))
-}
-
-fn relax_one_dimension(
-    params: &mut oblikovati_parameters::ParameterCollection<u64>,
-    units: &oblikovati_foundation::UnitsOfMeasure,
-    seeded: &Sketch2D,
-    (idx, cid, pid): (usize, u64, u64),
-    approval_required: bool,
-) -> Result<Option<RelaxedDimensionEntry>, Error> {
-    let Some(param) = params.get(pid) else {
-        return Ok(None);
-    };
-    let (name, before) = (param.name.clone(), param.source.clone());
-    let (val, dim) = seeded
-        .measure_dimension_raw(cid)
-        .map_err(|e| Error(e.to_string()))?;
-    let after = format_preferred_expression(units, val, dim);
-    params
-        .set_expression(pid, &after)
-        .map_err(|e| Error(e.to_string()))?;
-    Ok(Some(build_relaxed_dimension_entry(
-        idx,
-        name,
-        before,
-        after,
-        approval_required,
-    )))
+    Ok((relaxer.params, updates, changes))
 }
 
 fn build_relaxed_dimension_entry(
@@ -264,14 +284,7 @@ fn try_remove_subset(
     for &(_, cid, _, _) in subset {
         relaxed.remove_constraint_raw(cid, false).ok()?;
     }
-    let cert = run_certified_drag(
-        ctx.doc.parameters(),
-        &relaxed,
-        ctx.anchors,
-        ctx.targets,
-        ctx.method,
-    )
-    .ok()?;
+    let cert = ctx.run_drag(ctx.doc.parameters(), &relaxed).ok()?;
     let geometric_changes = build_geometric_changes(subset, approval_required);
     let mut plan = unmodified_relaxation(cert);
     plan.requires_geom_approval = approval_required && !geometric_changes.is_empty();

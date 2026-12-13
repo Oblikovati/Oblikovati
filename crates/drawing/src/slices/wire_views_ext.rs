@@ -258,17 +258,15 @@ fn parse_crop_boundary(
     parent: &DrawingBaseViewDefinition,
     args: &AddViewCropArgs,
 ) -> Result<DrawingCropBoundary, DomainError> {
+    let rel = |x, y| [x - parent.center_x_mm, y - parent.center_y_mm];
     match args.shape.trim().to_ascii_lowercase().as_str() {
         "circle" | "circular" => Ok(DrawingCropBoundary::Circular {
-            center_mm: [
-                args.circle_xmm - parent.center_x_mm,
-                args.circle_ymm - parent.center_y_mm,
-            ],
+            center_mm: rel(args.circle_xmm, args.circle_ymm),
             radius_mm: args.radius_mm,
         }),
         "" | "rectangle" | "rectangular" => Ok(DrawingCropBoundary::Rectangular {
-            min_mm: [args.x0 - parent.center_x_mm, args.y0 - parent.center_y_mm],
-            max_mm: [args.x1 - parent.center_x_mm, args.y1 - parent.center_y_mm],
+            min_mm: rel(args.x0, args.y0),
+            max_mm: rel(args.x1, args.y1),
         }),
         other => Err(wire_err(
             "addCrop",
@@ -297,21 +295,38 @@ fn handle_add_slice(
     let sheet = doc.active_sheet();
     let parent = find_view(doc, sheet, &args.parent_view)?.clone();
     let related = find_related_slice_view(doc, sheet, &parent.name)?;
-    let line = [
-        [args.x1 - related.center_x_mm, args.y1 - related.center_y_mm],
-        [args.x2 - related.center_x_mm, args.y2 - related.center_y_mm],
-    ];
+    let line = slice_line_relative(&related, &args);
     let sketch_name = add_slice_sketch_line(doc, sheet, &related.name, line)?;
-    let spec = DrawingSliceSpec {
-        name: opt_or_name(&args.name, || next_slice_name(&parent)),
-        source_view: related.name,
-        source_sketch: sketch_name,
-        slice_line_mm: line,
-        slice_whole_part: false,
-    };
+    let spec = build_slice_spec(&parent, related.name, sketch_name, line, &args.name);
     doc.add_view_slice(sheet, &parent.name, spec)
         .map_err(|e| wire_err("addSlice", e))?;
     encode_view_reply(doc, sheet, &parent.name, src)
+}
+
+fn build_slice_spec(
+    parent: &DrawingBaseViewDefinition,
+    source_view: String,
+    source_sketch: String,
+    slice_line_mm: [[f64; 2]; 2],
+    raw_name: &str,
+) -> DrawingSliceSpec {
+    DrawingSliceSpec {
+        name: opt_or_name(raw_name, || next_slice_name(parent)),
+        source_view,
+        source_sketch,
+        slice_line_mm,
+        slice_whole_part: false,
+    }
+}
+
+fn slice_line_relative(
+    related: &DrawingBaseViewDefinition,
+    args: &AddSliceViewArgs,
+) -> [[f64; 2]; 2] {
+    [
+        [args.x1 - related.center_x_mm, args.y1 - related.center_y_mm],
+        [args.x2 - related.center_x_mm, args.y2 - related.center_y_mm],
+    ]
 }
 
 fn find_related_slice_view(
@@ -376,17 +391,13 @@ fn handle_align_view(
     json: &str,
 ) -> Result<String, DomainError> {
     let args: AlignViewArgs = decode_json(METHOD_DRAWING_VIEWS_ALIGN, json)?;
-    let justification = if args.justification.is_empty() {
-        None
-    } else {
-        Some(args.justification.as_str())
-    };
+    let just = (!args.justification.is_empty()).then_some(args.justification.as_str());
     doc.align_view(
         doc.active_sheet(),
         &args.name,
         &args.anchor_view,
         &args.alignment,
-        justification,
+        just,
     )
     .map_err(|e| wire_err("align", e))?;
     handle_list_views(doc, src)

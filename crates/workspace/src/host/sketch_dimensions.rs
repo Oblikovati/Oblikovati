@@ -42,13 +42,8 @@ fn apply_dimension(
     args: &AddDimensionArgs,
 ) -> Result<AddDimensionResult, DomainError> {
     let sketch_id = resolve_sketch_id(doc, args.sketch_index)?;
-    let mut geom = clone_sketch_geometry(doc, sketch_id)?;
     let (param_id, parameter, value) = bind_dimension_parameter(doc, &args.expression)?;
-    let cid = doc.base_mut().reservations_mut().allocate()?;
-    let entities = args.entities.as_deref().unwrap_or_default();
-    attach_dimension_constraint(&mut geom, cid, param_id, args, entities)?;
-    let index = geom.dimension_parameters().len().saturating_sub(1) as i64;
-    doc.replace_sketch_geometry(sketch_id, geom)?;
+    let index = insert_dimension_constraint(doc, sketch_id, param_id, args)?;
     let dof = doc
         .analyze_sketch_constraints(sketch_id, super::sketch::SKETCH_SOLVE_TOL_CM)
         .map_err(sketch_err)?
@@ -60,6 +55,21 @@ fn apply_dimension(
         value,
         dof,
     })
+}
+
+fn insert_dimension_constraint(
+    doc: &mut PartDocument,
+    sketch_id: oblikovati_sketch::DocumentSketchId,
+    param_id: u64,
+    args: &AddDimensionArgs,
+) -> Result<i64, DomainError> {
+    let mut geom = clone_sketch_geometry(doc, sketch_id)?;
+    let cid = doc.base_mut().reservations_mut().allocate()?;
+    let entities = args.entities.as_deref().unwrap_or_default();
+    attach_dimension_constraint(&mut geom, cid, param_id, args, entities)?;
+    let index = geom.dimension_parameters().len().saturating_sub(1) as i64;
+    doc.replace_sketch_geometry(sketch_id, geom)?;
+    Ok(index)
 }
 
 fn clone_sketch_geometry(
@@ -109,20 +119,17 @@ fn attach_distance_dimension(
     entities: &[u64],
 ) -> Result<(), DomainError> {
     let pair = line_endpoints(geom, entities)?;
-    match orientation.trim().to_ascii_lowercase().as_str() {
-        "horizontal" => geom
-            .add_axis_distance_constraint(cid, pair, param_id, true)
-            .map_err(sketch_err),
-        "vertical" => geom
-            .add_axis_distance_constraint(cid, pair, param_id, false)
-            .map_err(sketch_err),
-        "" | "aligned" => geom
-            .add_aligned_distance_constraint(cid, pair, param_id)
-            .map_err(sketch_err),
-        other => Err(sketch_err(format!(
-            "distance orientation {other:?}: expected aligned, horizontal, or vertical"
-        ))),
-    }
+    let res = match orientation.trim().to_ascii_lowercase().as_str() {
+        "horizontal" => geom.add_axis_distance_constraint(cid, pair, param_id, true),
+        "vertical" => geom.add_axis_distance_constraint(cid, pair, param_id, false),
+        "" | "aligned" => geom.add_aligned_distance_constraint(cid, pair, param_id),
+        other => {
+            return Err(sketch_err(format!(
+                "distance orientation {other:?}: expected aligned, horizontal, or vertical"
+            )));
+        }
+    };
+    res.map_err(sketch_err)
 }
 
 fn attach_radius_dimension(
@@ -143,13 +150,8 @@ fn apply_rectangle(
     args: &SketchRectangleArgs,
 ) -> Result<SketchRectangleResult, DomainError> {
     let sketch_id = resolve_sketch_id(doc, args.sketch_index)?;
-    let (w_param, _, w_cm) = bind_dimension_parameter(doc, &args.width)?;
-    let (h_param, _, h_cm) = bind_dimension_parameter(doc, &args.height)?;
-    if w_cm <= 0.0 || h_cm <= 0.0 {
-        return Err(sketch_err(format!(
-            "rectangle width={w_cm}, height={h_cm}: expected positive dimensions"
-        )));
-    }
+    let (w_param, w_cm) = bind_positive_dim(doc, "width", &args.width)?;
+    let (h_param, h_cm) = bind_positive_dim(doc, "height", &args.height)?;
     let mut geom = clone_sketch_geometry(doc, sketch_id)?;
     let pts = insert_rect_loop(doc, &mut geom, w_cm, h_cm)?;
     constrain_rect_loop(doc, &mut geom, pts, [w_param, h_param])?;
@@ -158,6 +160,20 @@ fn apply_rectangle(
         sketch_index: sketch_id.0 as i64,
         profiles: 1,
     })
+}
+
+fn bind_positive_dim(
+    doc: &mut PartDocument,
+    label: &str,
+    expr: &str,
+) -> Result<(u64, f64), DomainError> {
+    let (param_id, _, cm) = bind_dimension_parameter(doc, expr)?;
+    if cm <= 0.0 {
+        return Err(sketch_err(format!(
+            "rectangle {label}={cm}: expected positive dimension"
+        )));
+    }
+    Ok((param_id, cm))
 }
 
 fn insert_rect_loop(

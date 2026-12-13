@@ -32,12 +32,7 @@ fn add_polygon(
 ) -> Result<AddSketchEntityResult, DomainError> {
     let pts = extract_points(doc, args)?;
     let (center, through) = resolve_polygon_points(doc, &pts, args)?;
-    let sides = usize::try_from(args.sides).map_err(|_| {
-        sketch_err(format!(
-            "polygon sides {}: expected integer >= 3",
-            args.sides
-        ))
-    })?;
+    let sides = parse_polygon_sides(args.sides)?;
     let inscribed = args.variant != "circumscribed";
     let (pt_ids, entity_ids) = geom
         .insert_polygon(center, through, sides, inscribed, args.construction, || {
@@ -45,6 +40,11 @@ fn add_polygon(
         })
         .map_err(sketch_err)?;
     Ok(composite_reply("polygon", pt_ids, entity_ids))
+}
+
+fn parse_polygon_sides(sides: i64) -> Result<usize, DomainError> {
+    usize::try_from(sides)
+        .map_err(|_| sketch_err(format!("polygon sides {sides}: expected integer >= 3")))
 }
 
 fn resolve_polygon_points(
@@ -69,19 +69,26 @@ fn add_slot(
 ) -> Result<AddSketchEntityResult, DomainError> {
     let pts = extract_points(doc, args)?;
     let width_cm = eval_length_cm(doc, &args.width, 1.0)?;
-    let ccw = args.variant != "arc" || args.ccw;
-    let sweep_rad = eval_angle_rad(doc, &args.end_angle, std::f64::consts::FRAC_PI_2)?;
+    let arc_opts = slot_arc_options(doc, args)?;
     let (pt_ids, entity_ids) = geom
         .insert_slot(
             &args.variant,
             &pts,
             width_cm,
-            (ccw, sweep_rad),
+            arc_opts,
             args.construction,
             || alloc_sketch_id(doc),
         )
         .map_err(sketch_err)?;
     Ok(composite_reply("slot", pt_ids, entity_ids))
+}
+
+fn slot_arc_options(
+    doc: &PartDocument,
+    args: &AddSketchEntityArgs,
+) -> Result<(bool, f64), DomainError> {
+    let sweep = eval_angle_rad(doc, &args.end_angle, std::f64::consts::FRAC_PI_2)?;
+    Ok((args.variant != "arc" || args.ccw, sweep))
 }
 
 fn add_equation_curve(
@@ -196,6 +203,14 @@ fn eval_length_cm(doc: &PartDocument, raw: &str, fallback_cm: f64) -> Result<f64
         .parameters()
         .evaluate_expression(trimmed)
         .map_err(|e| sketch_err(format!("length expression {trimmed:?}: {e}")))?;
+    length_quantity_cm(doc, trimmed, qty)
+}
+
+fn length_quantity_cm(
+    doc: &PartDocument,
+    trimmed: &str,
+    qty: oblikovati_foundation::Quantity,
+) -> Result<f64, DomainError> {
     match qty.dimension {
         Dimension::Length => Ok(qty.value),
         Dimension::Unitless => Ok(doc

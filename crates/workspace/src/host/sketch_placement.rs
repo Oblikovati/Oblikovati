@@ -23,21 +23,34 @@ pub(super) fn try_create_face_sketch(
     };
     let is_cylinder = check_face_cylindrical(ws, id, &key, seam_angle, require_cylinder)?;
     let face_ref = WorkPlaneFaceReference::new(key).map_err(Error)?;
+    let sketch_id = commit_face_sketch(ws, id, face_ref, is_cylinder, seam_angle)?;
+    Ok(Some(CreateSketchResult {
+        sketch_index: sketch_id.0 as i64,
+        plane: face_plane_label(is_cylinder).into(),
+    }))
+}
+
+fn face_plane_label(is_cylinder: bool) -> &'static str {
+    if is_cylinder {
+        "wrapped-cylinder"
+    } else {
+        "face"
+    }
+}
+
+fn commit_face_sketch(
+    ws: &mut WorkspaceState,
+    id: DocumentId,
+    face_ref: WorkPlaneFaceReference,
+    is_cylinder: bool,
+    seam_angle: f64,
+) -> Result<DocumentSketchId, Error> {
     let (sketch_id, _) = ws
         .edit_part(id, "Create Sketch", |doc| {
             add_face_or_wrapped_sketch(doc, face_ref, is_cylinder, seam_angle)
         })
         .map_err(|e| Error(e.to_string()))?;
-    let plane = if is_cylinder {
-        "wrapped-cylinder"
-    } else {
-        "face"
-    }
-    .into();
-    Ok(Some(CreateSketchResult {
-        sketch_index: sketch_id.0 as i64,
-        plane,
-    }))
+    Ok(sketch_id)
 }
 
 fn check_face_cylindrical(
