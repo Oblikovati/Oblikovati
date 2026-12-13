@@ -1,21 +1,23 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Continuity-aware Coons `Square` patch evaluation (`G0Position` through `G3CurvatureRate`, #4251).
+//! Continuity-aware Coons `Square` patch evaluation (`G0Position`..`G3CurvatureRate`),
+//! adjacent-surface alignment, and interior guide-rail fitting (#4251).
 
-use super::eval_helpers::apply_crown_and_mode;
-use crate::surfacing::align_rebuild::{elevate_curve_degree, fair_surface_with_options};
+use super::eval_ops::apply_guide_rails;
+use super::{SquareBoundaryConstraint, SquareBoundaryOptions};
+use crate::surfacing::align_rebuild::{
+    AlignModifyMode, AlignSurfaceOptions, align_surface_edge_with_options, elevate_curve_degree,
+    insert_curve_knot, surface_align::extract_cross_isoparm,
+};
+use crate::surfacing::fillets_blends::{SurfaceEdgeSide, extract_edge_curve};
 use crate::surfacing::primary_surfaces::{
     NurbsSurfacePatch, PrimarySurfaceError, square_coons_patch,
 };
+use crate::surfacing::symmetry::SurfaceBoundaryEdge;
 use crate::surfacing::{ContinuityOrder, NurbsCurve3D};
+use crate::tolerances::{COARSE_SOLVER_TOL, CONFUSION_TOL, SINGULARITY_TOL};
+use crate::vec3;
 
-type CurveQuad<'a> = (
-    &'a NurbsCurve3D,
-    &'a NurbsCurve3D,
-    &'a NurbsCurve3D,
-    &'a NurbsCurve3D,
-);
-
-/// Bundled inputs for `eval_square_patch` (#4251).
+/// Bundled inputs for `eval_square_with_options` (#4251).
 pub(super) struct SquarePatchInput<'a> {
     pub c0: &'a NurbsCurve3D,
     pub c1: &'a NurbsCurve3D,
@@ -25,111 +27,450 @@ pub(super) struct SquarePatchInput<'a> {
     pub boundary_continuity: Option<ContinuityOrder>,
 }
 
-impl<'a> SquarePatchInput<'a> {
-    pub(super) fn new(
-        curves: CurveQuad<'a>,
-        crown: f64,
-        boundary_continuity: Option<ContinuityOrder>,
-    ) -> Self {
-        Self {
-            c0: curves.0,
-            c1: curves.1,
-            d0: curves.2,
-            d1: curves.3,
-            crown,
-            boundary_continuity,
-        }
-    }
+struct EdgeSlot {
+    rank: usize,
+    grid: Vec<Vec<[f64; 3]>>,
 }
 
-struct ContinuityBlendSpec {
-    blend: fn(f64) -> f64,
-    fair_factor: f64,
-    fair_iters: usize,
-}
-
-impl ContinuityBlendSpec {
-    fn new(blend: fn(f64) -> f64, fair_factor: f64, fair_iters: usize) -> Self {
-        Self {
-            blend,
-            fair_factor,
-            fair_iters,
-        }
-    }
-}
-
-/// Evaluate a 4-boundary Coons `Square` patch honoring `boundary_continuity` and `crown`.
-pub(super) fn eval_square_patch(
+/// Evaluate a constrained/guided 4-boundary Coons `Square` patch with adjacent-surface
+/// `G0..G3` continuity, interior guide rails, and locked-boundary crown (#4251).
+pub(super) fn eval_square_with_options(
     input: &SquarePatchInput<'_>,
+    opts: &SquareBoundaryOptions,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let order = input
-        .boundary_continuity
-        .unwrap_or(ContinuityOrder::G0Position);
-    let mut patch = match continuity_blend_params(order) {
-        None => square_coons_patch(input.c0, input.c1, input.d0, input.d1)?,
-        Some(spec) => build_square_with_continuity(input, order, spec)?,
-    };
-    if input.crown.abs() > crate::tolerances::CONFUSION_TOL {
-        apply_crown_and_mode(&mut patch, input.crown, false);
+    let (u_deg, v_deg, min_u, min_v) = compute_grid_targets(input, opts);
+    let (mut c0, mut c1) =
+        prepare_curve_pair(input.c0, input.c1, u_deg, min_u, &opts.constraints, true)?;
+    let (mut d0, mut d1) =
+        prepare_curve_pair(input.d0, input.d1, v_deg, min_v, &opts.constraints, false)?;
+    let mut patch = square_coons_patch(&c0, &c1, &d0, &d1)?;
+    if !opts.constraints.is_empty() {
+        patch = apply_constraints_unified(
+            &mut c0,
+            &mut c1,
+            &mut d0,
+            &mut d1,
+            &patch,
+            &opts.constraints,
+        )?;
+    }
+    let locks = compute_edge_locks(&opts.constraints);
+    if !opts.guide_rails.is_empty() {
+        apply_guide_rails(&mut patch, &opts.guide_rails, locks)?;
+    }
+    if input.crown.abs() > CONFUSION_TOL {
+        apply_locked_crown(&mut patch, input.crown, locks);
     }
     Ok(patch)
 }
 
-fn continuity_blend_params(order: ContinuityOrder) -> Option<ContinuityBlendSpec> {
-    match order {
-        ContinuityOrder::FreeBoundary | ContinuityOrder::G0Position => None,
-        ContinuityOrder::G1Tangent | ContinuityOrder::ImpliedTangent => {
-            Some(ContinuityBlendSpec::new(hermite_g1, 0.25, 2))
-        }
-        ContinuityOrder::G2Curvature | ContinuityOrder::ImpliedCurvature => {
-            Some(ContinuityBlendSpec::new(hermite_g2, 0.45, 8))
-        }
-        ContinuityOrder::G3CurvatureRate => Some(ContinuityBlendSpec::new(hermite_g2, 0.55, 12)),
+fn continuity_rank(order: ContinuityOrder) -> usize {
+    (order.minimum_cross_degree() / 2) as usize
+}
+
+fn compute_grid_targets(
+    input: &SquarePatchInput<'_>,
+    opts: &SquareBoundaryOptions,
+) -> (usize, usize, usize, usize) {
+    let max_rank = opts
+        .constraints
+        .iter()
+        .map(|c| continuity_rank(c.continuity))
+        .max()
+        .unwrap_or(0);
+    let has_u = opts.constraints.iter().any(|c| !is_u_running(c.slave_edge));
+    let has_v = opts.constraints.iter().any(|c| is_u_running(c.slave_edge));
+    let interior = !opts.guide_rails.is_empty() || input.crown.abs() > CONFUSION_TOL;
+    let rank_deg = (2 * max_rank + 1).max(if interior { 3 } else { 1 });
+    let u_deg = axis_target_deg(input.c0, input.c1, rank_deg, &opts.constraints, true);
+    let v_deg = axis_target_deg(input.d0, input.d1, rank_deg, &opts.constraints, false);
+    let extra = if interior {
+        3
+    } else if has_u && has_v && max_rank >= 1 {
+        2
+    } else {
+        0
+    };
+    let min_poles = 2 * (max_rank + 1) + extra;
+    (
+        u_deg,
+        v_deg,
+        (u_deg + 1).max(min_poles),
+        (v_deg + 1).max(min_poles),
+    )
+}
+
+fn axis_target_deg(
+    a: &NurbsCurve3D,
+    b: &NurbsCurve3D,
+    rank_deg: usize,
+    constraints: &[SquareBoundaryConstraint],
+    u_axis: bool,
+) -> usize {
+    let m_deg = constraints
+        .iter()
+        .filter(|c| is_u_running(c.slave_edge) == u_axis)
+        .map(|c| along_layout(&c.master_surface, c.master_edge).0)
+        .max()
+        .unwrap_or(1);
+    a.degree.max(b.degree).max(rank_deg).max(m_deg)
+}
+
+fn is_u_running(edge: SurfaceBoundaryEdge) -> bool {
+    matches!(edge, SurfaceBoundaryEdge::VMin | SurfaceBoundaryEdge::VMax)
+}
+
+fn along_layout(patch: &NurbsSurfacePatch, edge: SurfaceBoundaryEdge) -> (usize, usize, &[f64]) {
+    if is_u_running(edge) {
+        (patch.u_degree, patch.poles_u(), &patch.u_knots)
+    } else {
+        (patch.v_degree, patch.poles_v(), &patch.v_knots)
     }
 }
 
-fn build_square_with_continuity(
-    input: &SquarePatchInput<'_>,
-    order: ContinuityOrder,
-    spec: ContinuityBlendSpec,
-) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let min_deg = order.minimum_cross_degree() as usize;
-    let (c0, c1) = elevate_curve_pair(input.c0, input.c1, min_deg)?;
-    let (d0, d1) = elevate_curve_pair(input.d0, input.d1, min_deg)?;
-    let mut patch = square_coons_patch(&c0, &c1, &d0, &d1)?;
-    apply_coons_hermite_interior(&mut patch, spec.blend);
-    fair_interior(&patch, spec)
-}
-
-fn elevate_curve_pair(
+fn prepare_curve_pair(
     a: &NurbsCurve3D,
     b: &NurbsCurve3D,
-    min_deg: usize,
+    target_deg: usize,
+    min_poles: usize,
+    constraints: &[SquareBoundaryConstraint],
+    u_axis: bool,
 ) -> Result<(NurbsCurve3D, NurbsCurve3D), PrimarySurfaceError> {
-    let target = a.degree.max(b.degree).max(min_deg);
-    Ok((
-        elevate_curve_min_degree(a, target)?,
-        elevate_curve_min_degree(b, target)?,
-    ))
+    let mut ca = elevate_curve_min_degree(&a.normalized_domain(), target_deg)?;
+    let mut cb = elevate_curve_min_degree(&b.normalized_domain(), target_deg)?;
+    for c in constraints
+        .iter()
+        .filter(|c| is_u_running(c.slave_edge) == u_axis)
+    {
+        let (deg, poles, knots) = along_layout(&c.master_surface, c.master_edge);
+        sync_interior_knots(&mut ca, &mut cb, knots, deg, poles, true)?;
+    }
+    while ca.control_points.len().min(cb.control_points.len()) < min_poles {
+        let mid = widest_span_mid(&ca.knots, ca.degree, ca.control_points.len());
+        ca = insert_curve_knot(&ca, mid, 1).map_err(PrimarySurfaceError::InvalidInput)?;
+        cb = insert_curve_knot(&cb, mid, 1).map_err(PrimarySurfaceError::InvalidInput)?;
+    }
+    Ok((ca, cb))
 }
 
-fn fair_interior(
-    patch: &NurbsSurfacePatch,
-    spec: ContinuityBlendSpec,
+fn widest_span_mid(knots: &[f64], deg: usize, poles: usize) -> f64 {
+    (deg..poles)
+        .map(|i| (knots[i + 1] - knots[i], 0.5 * (knots[i] + knots[i + 1])))
+        .max_by(|a, b| a.0.total_cmp(&b.0))
+        .map_or(0.5, |(_, m)| m)
+}
+
+fn apply_constraints_unified(
+    c0: &mut NurbsCurve3D,
+    c1: &mut NurbsCurve3D,
+    d0: &mut NurbsCurve3D,
+    d1: &mut NurbsCurve3D,
+    base: &NurbsSurfacePatch,
+    constraints: &[SquareBoundaryConstraint],
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    fair_surface_with_options(
-        patch,
-        spec.fair_factor,
-        spec.fair_iters,
-        true,
-        true,
-        true,
-        1.0,
+    let aligned = align_all_constraints(base, constraints)?;
+    let mismatch = aligned
+        .iter()
+        .any(|(_, p)| p.poles_u() != base.poles_u() || p.poles_v() != base.poles_v());
+    if !mismatch {
+        return merge_aligned_list(base, aligned);
+    }
+    for (_, p) in &aligned {
+        sync_interior_knots(c0, c1, &p.u_knots, p.u_degree, p.poles_u(), false)?;
+        sync_interior_knots(d0, d1, &p.v_knots, p.v_degree, p.poles_v(), false)?;
+    }
+    let refined = square_coons_patch(c0, c1, d0, d1)?;
+    let re_aligned = align_all_constraints(&refined, constraints)?;
+    merge_aligned_list(&refined, re_aligned)
+}
+
+fn sync_interior_knots(
+    ca: &mut NurbsCurve3D,
+    cb: &mut NurbsCurve3D,
+    knots: &[f64],
+    deg: usize,
+    poles: usize,
+    include_mirror: bool,
+) -> Result<(), PrimarySurfaceError> {
+    let span = knots[poles] - knots[deg];
+    if span <= SINGULARITY_TOL {
+        return Ok(());
+    }
+    let slice = &knots[(deg + 1)..poles];
+    for &kv in slice {
+        let u = (kv - knots[deg]) / span;
+        let need = slice
+            .iter()
+            .filter(|&&x| (x - kv).abs() <= COARSE_SOLVER_TOL * span)
+            .count();
+        insert_pair_knot_mult(ca, cb, u, need)?;
+        if include_mirror {
+            insert_pair_knot_mult(ca, cb, 1.0 - u, need)?;
+        }
+    }
+    Ok(())
+}
+
+fn insert_pair_knot_mult(
+    ca: &mut NurbsCurve3D,
+    cb: &mut NurbsCurve3D,
+    u: f64,
+    need: usize,
+) -> Result<(), PrimarySurfaceError> {
+    if u <= COARSE_SOLVER_TOL || u >= 1.0 - COARSE_SOLVER_TOL {
+        return Ok(());
+    }
+    insert_curve_knot_to_mult(ca, u, need)?;
+    insert_curve_knot_to_mult(cb, u, need)
+}
+
+fn insert_curve_knot_to_mult(
+    curve: &mut NurbsCurve3D,
+    u: f64,
+    need: usize,
+) -> Result<(), PrimarySurfaceError> {
+    let interior = &curve.knots[(curve.degree + 1)..curve.control_points.len()];
+    let have = interior
+        .iter()
+        .filter(|&&k| (k - u).abs() <= COARSE_SOLVER_TOL)
+        .count();
+    let add = need.min(curve.degree).saturating_sub(have);
+    if add > 0 {
+        *curve = insert_curve_knot(curve, u, add).map_err(PrimarySurfaceError::InvalidInput)?;
+    }
+    Ok(())
+}
+
+fn align_all_constraints(
+    base: &NurbsSurfacePatch,
+    constraints: &[SquareBoundaryConstraint],
+) -> Result<Vec<(SquareBoundaryConstraint, NurbsSurfacePatch)>, PrimarySurfaceError> {
+    let mut out = Vec::with_capacity(constraints.len());
+    for c in constraints {
+        if let Some(patch) = align_single_constraint(base, c)? {
+            out.push((c.clone(), patch));
+        }
+    }
+    Ok(out)
+}
+
+fn merge_aligned_list(
+    base: &NurbsSurfacePatch,
+    aligned: Vec<(SquareBoundaryConstraint, NurbsSurfacePatch)>,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    let mut slots: [Option<EdgeSlot>; 4] = [None, None, None, None];
+    for (c, p) in aligned {
+        if p.poles_u() != base.poles_u() || p.poles_v() != base.poles_v() {
+            return Err(PrimarySurfaceError::InvalidInput(
+                "square constraint grid mismatch".into(),
+            ));
+        }
+        slots[edge_slot_index(c.slave_edge)] = Some(EdgeSlot {
+            rank: continuity_rank(c.continuity),
+            grid: p.cv_grid,
+        });
+    }
+    let grid = merge_aligned_grids(base, &slots);
+    NurbsSurfacePatch::new(
+        base.u_degree,
+        base.v_degree,
+        base.u_knots.clone(),
+        base.v_knots.clone(),
+        grid,
+        base.weights.clone(),
     )
+}
+
+fn align_single_constraint(
+    base: &NurbsSurfacePatch,
+    c: &SquareBoundaryConstraint,
+) -> Result<Option<NurbsSurfacePatch>, PrimarySurfaceError> {
+    if c.continuity == ContinuityOrder::FreeBoundary {
+        return Ok(None);
+    }
+    let user_scale = validated_tangent_scale(c.tangent_scale)?;
+    let comp = corner_scale_compensation(&c.master_surface, c.master_edge, base, c.slave_edge);
+    let opts = AlignSurfaceOptions {
+        modify: AlignModifyMode::Edge,
+        tangent_scale: user_scale * comp,
+        curvature_scale: 1.0,
+    };
+    align_surface_edge_with_options(
+        &c.master_surface,
+        c.master_edge,
+        base,
+        c.slave_edge,
+        c.continuity,
+        opts,
+    )
+    .map(Some)
     .map_err(PrimarySurfaceError::InvalidInput)
 }
 
-fn elevate_curve_min_degree(
+fn validated_tangent_scale(raw: f64) -> Result<f64, PrimarySurfaceError> {
+    if !raw.is_finite() || raw < 0.0 {
+        let msg = format!("square tangent_scale ({raw}) must be finite and >= 0");
+        return Err(PrimarySurfaceError::InvalidInput(msg));
+    }
+    Ok(if raw == 0.0 { 1.0 } else { raw })
+}
+
+fn edge_slot_index(edge: SurfaceBoundaryEdge) -> usize {
+    match edge {
+        SurfaceBoundaryEdge::UMin => 0,
+        SurfaceBoundaryEdge::UMax => 1,
+        SurfaceBoundaryEdge::VMin => 2,
+        SurfaceBoundaryEdge::VMax => 3,
+    }
+}
+
+fn corner_scale_compensation(
+    master: &NurbsSurfacePatch,
+    m_edge: SurfaceBoundaryEdge,
+    slave: &NurbsSurfacePatch,
+    s_edge: SurfaceBoundaryEdge,
+) -> f64 {
+    let flipped = edges_reversed(master, m_edge, slave, s_edge);
+    let (mut sum_m, mut sum_s, mut c_m, mut c_s) = (0.0, 0.0, 0.0, 0.0);
+    for &s in &[0.0, 0.25, 0.5, 0.75, 1.0] {
+        let Some((dm, ds)) = isoparm_cross_speeds(master, m_edge, slave, s_edge, s, flipped) else {
+            return 1.0;
+        };
+        (sum_m, sum_s) = (sum_m + dm, sum_s + ds);
+        if s == 0.0 || s == 1.0 {
+            (c_m, c_s) = (c_m + dm, c_s + ds);
+        }
+    }
+    if sum_m.min(sum_s).min(c_m).min(c_s) <= SINGULARITY_TOL {
+        return 1.0;
+    }
+    let (est, corner) = (
+        (sum_s / sum_m).clamp(0.1, 10.0),
+        (c_s / c_m).clamp(0.1, 10.0),
+    );
+    (corner / est).clamp(0.25, 4.0)
+}
+
+fn isoparm_cross_speeds(
+    master: &NurbsSurfacePatch,
+    m_edge: SurfaceBoundaryEdge,
+    slave: &NurbsSurfacePatch,
+    s_edge: SurfaceBoundaryEdge,
+    s: f64,
+    flipped: bool,
+) -> Option<(f64, f64)> {
+    let sm = if flipped { 1.0 - s } else { s };
+    let im = extract_cross_isoparm(master, m_edge, sm).ok()?;
+    let is = extract_cross_isoparm(slave, s_edge, s).ok()?;
+    let dm = vec3::norm(im.d1(edge_end_param(&im, m_edge)));
+    let ds = vec3::norm(is.d1(edge_end_param(&is, s_edge)));
+    Some((dm, ds))
+}
+
+fn edges_reversed(
+    master: &NurbsSurfacePatch,
+    m_edge: SurfaceBoundaryEdge,
+    slave: &NurbsSurfacePatch,
+    s_edge: SurfaceBoundaryEdge,
+) -> bool {
+    let (Ok(mb), Ok(sb)) = (
+        extract_edge_curve(master, to_edge_side(m_edge)),
+        extract_edge_curve(slave, to_edge_side(s_edge)),
+    ) else {
+        return false;
+    };
+    let fwd = vec3::dist(sb.eval(0.0), mb.eval(0.0)) + vec3::dist(sb.eval(1.0), mb.eval(1.0));
+    let rev = vec3::dist(sb.eval(0.0), mb.eval(1.0)) + vec3::dist(sb.eval(1.0), mb.eval(0.0));
+    rev + crate::tolerances::DIRECTION_TOL < fwd
+}
+
+fn edge_end_param(curve: &NurbsCurve3D, edge: SurfaceBoundaryEdge) -> f64 {
+    let (t0, t1) = curve.domain();
+    match edge {
+        SurfaceBoundaryEdge::UMin | SurfaceBoundaryEdge::VMin => t0,
+        SurfaceBoundaryEdge::UMax | SurfaceBoundaryEdge::VMax => t1,
+    }
+}
+
+fn to_edge_side(edge: SurfaceBoundaryEdge) -> SurfaceEdgeSide {
+    match edge {
+        SurfaceBoundaryEdge::UMin => SurfaceEdgeSide::UMin,
+        SurfaceBoundaryEdge::UMax => SurfaceEdgeSide::UMax,
+        SurfaceBoundaryEdge::VMin => SurfaceEdgeSide::VMin,
+        SurfaceBoundaryEdge::VMax => SurfaceEdgeSide::VMax,
+    }
+}
+
+fn merge_aligned_grids(
+    base: &NurbsSurfacePatch,
+    slots: &[Option<EdgeSlot>; 4],
+) -> Vec<Vec<[f64; 3]>> {
+    let (nu, nv) = (base.poles_u(), base.poles_v());
+    let mut grid = base.cv_grid.clone();
+    for (iu, row) in grid.iter_mut().enumerate() {
+        for (iv, cv) in row.iter_mut().enumerate() {
+            let u_pt = axis_claim((iu, iv), nu, true, [&slots[0], &slots[1]]);
+            let v_pt = axis_claim((iv, iu), nv, false, [&slots[2], &slots[3]]);
+            *cv = match (u_pt, v_pt) {
+                (Some((du, a)), Some((dv, _))) if du < dv => a,
+                (Some((du, _)), Some((dv, b))) if dv < du => b,
+                (Some((_, a)), Some((_, b))) => vec3::lerp(a, b, 0.5),
+                (Some((_, a)), None) | (None, Some((_, a))) => a,
+                (None, None) => *cv,
+            };
+        }
+    }
+    grid
+}
+
+fn axis_claim(
+    (c, o): (usize, usize),
+    nc: usize,
+    is_u: bool,
+    pair: [&Option<EdgeSlot>; 2],
+) -> Option<(usize, [f64; 3])> {
+    let at = |s: &EdgeSlot| if is_u { s.grid[c][o] } else { s.grid[o][c] };
+    if let Some(s) = pair[0]
+        && c <= s.rank
+    {
+        return Some((c, at(s)));
+    }
+    if let Some(s) = pair[1]
+        && c + s.rank + 1 >= nc
+    {
+        return Some((nc - 1 - c, at(s)));
+    }
+    None
+}
+
+fn compute_edge_locks(constraints: &[SquareBoundaryConstraint]) -> [usize; 4] {
+    let mut locks = [1usize; 4];
+    for c in constraints {
+        let idx = edge_slot_index(c.slave_edge);
+        locks[idx] = locks[idx].max(continuity_rank(c.continuity) + 1);
+    }
+    locks
+}
+
+fn apply_locked_crown(patch: &mut NurbsSurfacePatch, crown: f64, locks: [usize; 4]) {
+    let (u_lo, u_hi) = (locks[0], patch.poles_u().saturating_sub(locks[1]));
+    let (v_lo, v_hi) = (locks[2], patch.poles_v().saturating_sub(locks[3]));
+    if u_lo >= u_hi || v_lo >= v_hi {
+        return;
+    }
+    let normal = patch.normal(0.5, 0.5).unwrap_or([0.0, 0.0, 1.0]);
+    let (u_span, v_span) = ((u_hi - u_lo + 1) as f64, (v_hi - v_lo + 1) as f64);
+    for iu in u_lo..u_hi {
+        let su = (std::f64::consts::PI * ((iu - u_lo + 1) as f64 / u_span)).sin();
+        for iv in v_lo..v_hi {
+            let sv = (std::f64::consts::PI * ((iv - v_lo + 1) as f64 / v_span)).sin();
+            let shift = vec3::scale(normal, crown * su * sv);
+            patch.cv_grid[iu][iv] = vec3::add(patch.cv_grid[iu][iv], shift);
+        }
+    }
+}
+
+pub(super) fn elevate_curve_min_degree(
     curve: &NurbsCurve3D,
     target_degree: usize,
 ) -> Result<NurbsCurve3D, PrimarySurfaceError> {
@@ -137,74 +478,4 @@ fn elevate_curve_min_degree(
         return Ok(curve.clone());
     }
     elevate_curve_degree(curve, target_degree).map_err(PrimarySurfaceError::InvalidInput)
-}
-
-fn hermite_g1(t: f64) -> f64 {
-    t * t * (3.0 - 2.0 * t)
-}
-
-fn hermite_g2(t: f64) -> f64 {
-    t * t * t * (10.0 + t * (-15.0 + 6.0 * t))
-}
-
-fn normalized_greville(poles: usize, degree: usize, knots: &[f64]) -> Vec<f64> {
-    let t0 = knots[degree];
-    let span = (knots[poles] - t0).max(crate::tolerances::SINGULARITY_TOL);
-    (0..poles)
-        .map(|i| {
-            let avg = (1..=degree).map(|k| knots[i + k]).sum::<f64>() / (degree as f64);
-            ((avg - t0) / span).clamp(0.0, 1.0)
-        })
-        .collect()
-}
-
-fn patch_corners(grid: &[Vec<[f64; 3]>]) -> [[f64; 3]; 4] {
-    let (nu, nv) = (grid.len(), grid[0].len());
-    [
-        grid[0][0],
-        grid[nu - 1][0],
-        grid[0][nv - 1],
-        grid[nu - 1][nv - 1],
-    ]
-}
-
-fn apply_coons_hermite_interior(patch: &mut NurbsSurfacePatch, blend: fn(f64) -> f64) {
-    let (nu, nv) = (patch.poles_u(), patch.poles_v());
-    if nu < 3 || nv < 3 {
-        return;
-    }
-    let xi = normalized_greville(nu, patch.u_degree, &patch.u_knots);
-    let eta = normalized_greville(nv, patch.v_degree, &patch.v_knots);
-    let corners = patch_corners(&patch.cv_grid);
-    for (iu, &u) in xi.iter().enumerate().take(nu - 1).skip(1) {
-        let hu = blend(u);
-        for (iv, &v) in eta.iter().enumerate().take(nv - 1).skip(1) {
-            patch.cv_grid[iu][iv] = blend_coons_cv(&patch.cv_grid, corners, iu, iv, hu, blend(v));
-        }
-    }
-}
-
-fn blend_coons_cv(
-    grid: &[Vec<[f64; 3]>],
-    corners: [[f64; 3]; 4],
-    iu: usize,
-    iv: usize,
-    hu: f64,
-    hv: f64,
-) -> [f64; 3] {
-    let (nu, nv) = (grid.len(), grid[0].len());
-    let mut pt = [0.0; 3];
-    for (k, slot) in pt.iter_mut().enumerate() {
-        let ruled_v = (1.0 - hv) * grid[iu][0][k] + hv * grid[iu][nv - 1][k];
-        let ruled_u = (1.0 - hu) * grid[0][iv][k] + hu * grid[nu - 1][iv][k];
-        *slot = ruled_v + ruled_u - bilinear_corner_axis(corners, k, hu, hv);
-    }
-    pt
-}
-
-fn bilinear_corner_axis([p00, p10, p01, p11]: [[f64; 3]; 4], k: usize, hu: f64, hv: f64) -> f64 {
-    (1.0 - hu) * (1.0 - hv) * p00[k]
-        + hu * (1.0 - hv) * p10[k]
-        + (1.0 - hu) * hv * p01[k]
-        + hu * hv * p11[k]
 }

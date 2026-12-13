@@ -16,10 +16,11 @@ use crate::{
     },
     features::{
         wire_helpers::wire_err,
+        wire_surfacing_boundary_patch::{build_edge_loop_patch, parse_tangent_weight},
         wire_surfacing_refs::{
             collect_refs, eval_length_expr, eval_scalar_expr_or, finalize_with_refs,
             next_feature_name, parse_canonical_points, parse_vec3_slice, resolve_canonical_surface,
-            resolve_curve_input, resolve_sketch_curve_input, single_body_refs,
+            resolve_sketch_curve_input, single_body_refs,
         },
     },
     surfacing::{
@@ -30,7 +31,7 @@ use crate::{
 };
 use oblikovati_api::wire::featureargs::{
     BoundaryPatch, KIND_BOUNDARY_PATCH, KIND_NETWORK_SURFACE, KIND_RULED_SURFACE, NetworkSurface,
-    RuledSurface, SurfacingEntityRef,
+    RuledSurface,
 };
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
@@ -44,30 +45,9 @@ pub(crate) fn wire_add_boundary_patch(
     let args: BoundaryPatch =
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_BOUNDARY_PATCH, e))?;
     if let Some(edge_refs) = args.edge_loop_refs.as_deref().filter(|r| !r.is_empty()) {
-        return build_edge_loop_patch(doc, eval, edge_refs);
+        return build_edge_loop_patch(doc, eval, &args, edge_refs);
     }
     build_sketch_boundary_patch(doc, &args)
-}
-
-fn build_edge_loop_patch(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    edge_refs: &[String],
-) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let sel = SurfacingEntityRef {
-        reference_key: edge_refs[0].trim().to_owned(),
-        ..Default::default()
-    };
-    let resolved = resolve_curve_input(doc, eval, &sel, "boundaryPatch.edgeLoopRefs")?;
-    let op = SurfacingOperation::SetPlanar {
-        boundary: resolved.curve,
-        planarity_tol: crate::tolerances::PLANARITY_SEW_TOL,
-    };
-    let refs = SurfacingInputRefs {
-        sketch_curve_refs: collect_refs([resolved.geom_ref]),
-        ..Default::default()
-    };
-    finalize_with_refs(doc, KIND_BOUNDARY_PATCH, None, op, refs)
 }
 
 fn build_sketch_boundary_patch(
@@ -88,11 +68,7 @@ fn build_boundary_recipe(
     sk: &crate::document_sketch::PlacedSketch,
     args: &BoundaryPatch,
 ) -> Result<BoundaryPatchRecipe, DomainError> {
-    let weight = if args.tangent_weight > 0.0 {
-        args.tangent_weight
-    } else {
-        1.0
-    };
+    let weight = parse_tangent_weight(args.tangent_weight)?;
     Ok(BoundaryPatchRecipe {
         version: 1,
         automatic_edge_chain: true,

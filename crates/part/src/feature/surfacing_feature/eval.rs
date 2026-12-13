@@ -6,9 +6,10 @@ use super::eval_ext::eval_curve_3d_body;
 use super::eval_helpers::build_subd_body_model;
 use super::eval_mesh::{eval_faceted_mesh_body, is_legacy_gui_nurbs_to_mesh};
 use super::eval_ops::{
-    eval_dressup, eval_extend_align, eval_fillet, eval_primary, eval_rebuild_fair, ext_op,
+    eval_deform_mesh_or_sculpt_op, eval_dressup, eval_extend_align, eval_fillet, eval_primary,
+    eval_rebuild_fair,
 };
-use super::eval_ops_prim::{eval_body_only, prim_a, prim_b};
+use super::eval_ops_prim::{eval_body_only, eval_primitive_surface_op};
 use super::eval_primitives::eval_primitive_body;
 use super::{
     MeshFeatureOptions, SurfaceTrimTool, SurfacingCurveKind, SurfacingEvalOptions,
@@ -40,7 +41,7 @@ impl SurfacingOperation {
     /// assert!(patch.poles_u() >= 2);
     /// ```
     pub fn build_patch(&self) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-        self.build_patch_with_mesh_options(None)
+        self.build_patch_with_options(&SurfacingEvalOptions::default())
     }
 
     /// Evaluate this operation into an ADR-0044 `BrepBodyModel`.
@@ -93,15 +94,50 @@ impl SurfacingOperation {
     /// Evaluate this operation into its NURBS patch honoring [`SurfacingEvalOptions`].
     ///
     /// # Example
-    /// ```no_run
-    /// use oblikovati_part::legacy::feature::surfacing_feature::{SurfacingEvalOptions, SurfacingOperation};
-    /// fn run(op: &SurfacingOperation) { let _ = op.build_patch_with_options(&SurfacingEvalOptions::default()); }
+    /// ```
+    /// use oblikovati_part::legacy::feature::surfacing_feature::{
+    ///     SurfacingEvalOptions, SurfacingOperation,
+    /// };
+    /// let plane = SurfacingOperation::PrimitivePlane {
+    ///     origin: [0.0, 0.0, 0.0],
+    ///     u_axis: [1.0, 0.0, 0.0],
+    ///     v_axis: [0.0, 1.0, 0.0],
+    ///     width: 4.0,
+    ///     height: 3.0,
+    ///     degree: None,
+    ///     spans: None,
+    /// };
+    /// let patch = plane
+    ///     .build_patch_with_options(&SurfacingEvalOptions::default())
+    ///     .expect("plane patch");
+    /// assert!(patch.poles_u() >= 2);
     /// ```
     pub fn build_patch_with_options(
         &self,
         opts: &SurfacingEvalOptions,
     ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-        self.build_patch_with_mesh_options(opts.mesh_options)
+        use SurfacingOperation::*;
+        match self {
+            Skin { .. } | Rail { .. } | Square { .. } | Revolve { .. } => eval_primary(self, opts),
+            PrimitivePlane { .. }
+            | PrimitiveSphere { .. }
+            | PrimitiveTorus { .. }
+            | PrimitiveCylinder { .. }
+            | PrimitiveCone { .. } => eval_primitive_surface_op(self),
+            SurfaceOffset { .. } | FreeformBlend { .. } | Flange { .. } => eval_dressup(self),
+            SurfaceFillet { spec } => eval_fillet(spec),
+            ExtendSurface { .. } | AlignSurface { .. } => eval_extend_align(self),
+            RebuildSurface { .. } | FairSurface { .. } => eval_rebuild_fair(self),
+            DeformSurface { .. } | MeshSurface { .. } | CvSculpt { .. } => {
+                eval_deform_mesh_or_sculpt_op(self, opts.mesh_options)
+            }
+            PrimitiveCube { .. }
+            | SetPlanar { .. }
+            | TrimSurface { .. }
+            | UntrimSurface { .. }
+            | SubdSurface { .. }
+            | Curve3D { .. } => eval_body_only(self),
+        }
     }
 
     /// Evaluate this operation into a `BrepBodyModel` honoring [`SurfacingEvalOptions`].
@@ -157,25 +193,6 @@ impl SurfacingOperation {
             Self::Curve3D { kind, .. } => is_in_place_curve(*kind),
             Self::MeshSurface { kind, .. } => is_in_place_mesh(*kind),
             _ => false,
-        }
-    }
-
-    fn build_patch_with_mesh_options(
-        &self,
-        opts: Option<MeshFeatureOptions>,
-    ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-        use SurfacingOperation::*;
-        match self {
-            Skin { .. } | Rail { .. } | Square { .. } | Revolve { .. } => eval_primary(self),
-            PrimitivePlane { .. } | PrimitiveSphere { .. } | PrimitiveTorus { .. } => prim_a(self),
-            PrimitiveCylinder { .. } | PrimitiveCone { .. } => prim_b(self),
-            SurfaceOffset { .. } | FreeformBlend { .. } | Flange { .. } => eval_dressup(self),
-            SurfaceFillet { spec } => eval_fillet(spec),
-            ExtendSurface { .. } | AlignSurface { .. } => eval_extend_align(self),
-            RebuildSurface { .. } | FairSurface { .. } => eval_rebuild_fair(self),
-            DeformSurface { .. } | MeshSurface { .. } | CvSculpt { .. } => ext_op(self, opts),
-            PrimitiveCube { .. } | SetPlanar { .. } | TrimSurface { .. } => eval_body_only(self),
-            UntrimSurface { .. } | SubdSurface { .. } | Curve3D { .. } => eval_body_only(self),
         }
     }
 
