@@ -6,29 +6,8 @@ use crate::identity::SemanticReferenceName;
 macro_rules! tagged_shell_ctors {
     (@preserving $($name:ident => $tag:literal),+ $(,)?) => {
         $(
-            #[allow(clippy::too_many_arguments)]
-            pub(crate) fn $name(
-                history: &DocumentEditHistory,
-                document: DocumentGuid,
-                feature: FeatureId,
-                primary_body: Vec<u8>,
-                deleted: Vec<Vec<u8>>,
-                shape: Shape,
-                resolution: Option<PrismResolution>,
-            ) -> Result<Self, String> {
-                let active_body = derived_body_key(document, feature, $tag, 1)?;
-                Self::from_tagged_shell_with_bodies(DerivedNamingSpec {
-                    history,
-                    document,
-                    feature,
-                    tag: $tag,
-                    ordinal: 1,
-                    primary_body,
-                    active_body,
-                    deleted,
-                    shape,
-                    resolution,
-                })
+            pub(crate) fn $name(input: PreservedDerivedBody<'_>) -> Result<Self, String> {
+                Self::from_tagged_shell_preserving_body($tag, input)
             }
         )+
     };
@@ -45,6 +24,35 @@ macro_rules! tagged_shell_ctors {
             }
         )+
     };
+}
+
+/// Inputs for naming a derived body while preserving an existing primary body key.
+pub(crate) struct PreservedDerivedBody<'a> {
+    pub(crate) history: &'a DocumentEditHistory,
+    pub(crate) document: DocumentGuid,
+    pub(crate) feature: FeatureId,
+    pub(crate) primary_body: Vec<u8>,
+    pub(crate) deleted: Vec<Vec<u8>>,
+    pub(crate) shape: Shape,
+    pub(crate) resolution: Option<PrismResolution>,
+}
+
+impl<'a> PreservedDerivedBody<'a> {
+    fn into_spec(self, tag: &'a str) -> Result<DerivedNamingSpec<'a>, String> {
+        let active_body = derived_body_key(self.document, self.feature, tag, 1)?;
+        Ok(DerivedNamingSpec {
+            history: self.history,
+            document: self.document,
+            feature: self.feature,
+            tag,
+            ordinal: 1,
+            primary_body: self.primary_body,
+            active_body,
+            deleted: self.deleted,
+            shape: self.shape,
+            resolution: self.resolution,
+        })
+    }
 }
 
 pub(super) struct DerivedNamingSpec<'a> {
@@ -136,50 +144,25 @@ impl BlendNamedTopology {
     }
 
     pub(crate) fn from_derived_preserving_body(
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        feature: FeatureId,
-        primary_body: Vec<u8>,
-        deleted: Vec<Vec<u8>>,
-        shape: Shape,
-        resolution: Option<PrismResolution>,
+        input: PreservedDerivedBody<'_>,
     ) -> Result<Self, String> {
-        Self::from_tagged_preserving_body(
-            history,
-            document,
-            feature,
-            "thicken-offset",
-            primary_body,
-            deleted,
-            shape,
-            resolution,
-        )
+        Self::from_tagged_preserving_body("thicken-offset", input)
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn from_tagged_preserving_body(
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        feature: FeatureId,
         tag: &str,
-        primary_body: Vec<u8>,
-        deleted: Vec<Vec<u8>>,
-        shape: Shape,
-        resolution: Option<PrismResolution>,
+        input: PreservedDerivedBody<'_>,
     ) -> Result<Self, String> {
-        let active_body = derived_body_key(document, feature, tag, 1)?;
-        Self::from_derived_with_bodies(DerivedNamingSpec {
-            history,
-            document,
-            feature,
-            tag,
-            ordinal: 1,
-            primary_body,
-            active_body,
-            deleted,
-            shape,
-            resolution,
-        })
+        let spec = input.into_spec(tag)?;
+        Self::from_derived_with_bodies(spec)
+    }
+
+    pub(crate) fn from_tagged_shell_preserving_body(
+        tag: &str,
+        input: PreservedDerivedBody<'_>,
+    ) -> Result<Self, String> {
+        let spec = input.into_spec(tag)?;
+        Self::from_tagged_shell_with_bodies(spec)
     }
 
     pub(super) fn from_derived_with_bodies(spec: DerivedNamingSpec<'_>) -> Result<Self, String> {
@@ -235,29 +218,11 @@ impl BlendNamedTopology {
         Self::from_tagged_shell(history, document, feature, tag, shape, resolution)
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn from_copy_object_shell_preserving_body(
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        feature: FeatureId,
         tag: &str,
-        primary_body: Vec<u8>,
-        shape: Shape,
-        resolution: Option<PrismResolution>,
+        input: PreservedDerivedBody<'_>,
     ) -> Result<Self, String> {
-        let active_body = derived_body_key(document, feature, tag, 1)?;
-        Self::from_tagged_shell_with_bodies(DerivedNamingSpec {
-            history,
-            document,
-            feature,
-            tag,
-            ordinal: 1,
-            primary_body,
-            active_body,
-            deleted: Vec::new(),
-            shape,
-            resolution,
-        })
+        Self::from_tagged_shell_preserving_body(tag, input)
     }
 
     pub(crate) fn from_freeform_solid(
@@ -340,7 +305,7 @@ pub(super) fn derived_body_key(
     SemanticReferenceName::new(document, feature.0, 4, tag, "body", &[ordinal])?.encode()
 }
 
-fn bind_derived_entries(
+pub(super) fn bind_derived_entries(
     history: &DocumentEditHistory,
     document: DocumentGuid,
     entries: Vec<(Vec<u8>, Shape)>,

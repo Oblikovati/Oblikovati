@@ -149,16 +149,17 @@ impl NamedSolid {
             Self::Prism(body) => body.certification.as_ref().map(|c| c.resolution),
             Self::Derived(body) => body.resolution(),
         };
-        let topology = BlendNamedTopology::from_extended_shell_preserving_body(
-            history,
-            document,
-            feature,
-            primary_body,
-            deleted,
-            shell_shape,
-            resolution,
-        )?
-        .inherit_splits_from(self);
+        let topology =
+            BlendNamedTopology::from_extended_shell_preserving_body(PreservedDerivedBody {
+                history,
+                document,
+                feature,
+                primary_body,
+                deleted,
+                shape: shell_shape,
+                resolution,
+            })?
+            .inherit_splits_from(self);
         let result = NamedSolid::Derived(Box::new(topology));
         let before_area = self.surface_area_mm2(history, document)?;
         let after_area = result.surface_area_mm2(history, document)?;

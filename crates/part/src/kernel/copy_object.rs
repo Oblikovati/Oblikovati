@@ -7,7 +7,7 @@ use crate::feature::{
 };
 use crate::kernel::{
     BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationFailure, EvaluationFailureKind,
-    NamedSolid, PrismResolution,
+    NamedSolid, PreservedDerivedBody, PrismResolution,
 };
 use martensite_tkbrep::{
     topexp::Explorer,
@@ -65,13 +65,16 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let topology = match (input.method, input.existing_target) {
             (CopyObjectMethod::JoinExisting, Some(primary_body)) => {
                 BlendNamedTopology::from_copy_object_shell_preserving_body(
-                    self.history,
-                    self.document,
-                    feature,
                     tag,
-                    primary_body,
-                    shell_shape,
-                    resolution,
+                    PreservedDerivedBody {
+                        history: self.history,
+                        document: self.document,
+                        feature,
+                        primary_body,
+                        deleted: Vec::new(),
+                        shape: shell_shape,
+                        resolution,
+                    },
                 )
             }
             _ => BlendNamedTopology::from_copy_object_shell(

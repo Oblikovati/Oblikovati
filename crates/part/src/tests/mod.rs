@@ -41,6 +41,7 @@ mod mirror_cuts_replay;
 mod mirror_flip_cut_replay;
 mod mirror_multibody_replay;
 mod mirror_replay;
+mod mirror_surface_body_replay;
 mod offset_from_cone_extrude;
 mod primary_surfaces_m49;
 mod prism;

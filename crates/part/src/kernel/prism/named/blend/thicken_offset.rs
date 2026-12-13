@@ -65,17 +65,18 @@ impl NamedSolid {
                 let deleted = self
                     .prior_non_body_keys(history, document, &primary_body)
                     .map_err(BooleanFailure::Refused)?;
-                let topology = BlendNamedTopology::from_derived_preserving_body(
-                    history,
-                    document,
-                    feature,
-                    primary_body,
-                    deleted,
-                    solid,
-                    resolution,
-                )
-                .map_err(BooleanFailure::Refused)?
-                .inherit_splits_from(self);
+                let topology =
+                    BlendNamedTopology::from_derived_preserving_body(PreservedDerivedBody {
+                        history,
+                        document,
+                        feature,
+                        primary_body,
+                        deleted,
+                        shape: solid,
+                        resolution,
+                    })
+                    .map_err(BooleanFailure::Refused)?
+                    .inherit_splits_from(self);
                 return Ok(NamedSolid::Derived(Box::new(topology)));
             }
         }
@@ -203,15 +204,15 @@ impl NamedSolid {
         }
         let primary_body = self.body_reference_key(history, document)?.to_vec();
         let deleted = self.prior_non_body_keys(history, document, &primary_body)?;
-        let topology = BlendNamedTopology::from_derived_preserving_body(
+        let topology = BlendNamedTopology::from_derived_preserving_body(PreservedDerivedBody {
             history,
             document,
             feature,
             primary_body,
             deleted,
-            current,
+            shape: current,
             resolution,
-        )?
+        })?
         .inherit_splits_from(self);
         Ok(NamedSolid::Derived(Box::new(topology)))
     }

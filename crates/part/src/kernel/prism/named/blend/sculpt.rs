@@ -132,14 +132,16 @@ pub(in crate::kernel::prism::named) fn evaluate_sculpt_result(
     let primary_body = target_body.body_reference_key(history, document)?.to_vec();
     let deleted = target_body.prior_non_body_keys(history, document, &primary_body)?;
     let topology = BlendNamedTopology::from_tagged_preserving_body(
-        history,
-        document,
-        feature,
         "sculpt",
-        primary_body,
-        deleted,
-        shape,
-        resolution,
+        PreservedDerivedBody {
+            history,
+            document,
+            feature,
+            primary_body,
+            deleted,
+            shape,
+            resolution,
+        },
     )?
     .inherit_splits_from(target_body);
     Ok(Some(NamedSolid::Derived(Box::new(topology))))

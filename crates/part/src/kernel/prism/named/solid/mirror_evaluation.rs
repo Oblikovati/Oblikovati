@@ -72,6 +72,21 @@ impl CertifiedNamedSolidEvaluator<'_> {
         self.mirror_new_solid(feature, solid, output_index, transform)
     }
 
+    fn mirror_spec(
+        &self,
+        feature: FeatureId,
+        output_index: u64,
+        transform: martensite_tkmath::gp::Transform3,
+    ) -> MirrorTopologySpec<'_> {
+        MirrorTopologySpec {
+            history: self.history,
+            document: self.document,
+            feature,
+            output_index,
+            transform,
+        }
+    }
+
     fn mirror_primary_surface(
         &mut self,
         feature: FeatureId,
@@ -80,19 +95,20 @@ impl CertifiedNamedSolidEvaluator<'_> {
         transform: martensite_tkmath::gp::Transform3,
         input: ResolvedMirrorSolid,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        if !input.remove_original {
-            return self.mirror_new_surface(feature, solid, output_index, transform);
+        let spec = self.mirror_spec(feature, output_index, transform);
+        if input.remove_original {
+            let topology = solid
+                .mirror_preserving_surface_topology(spec)
+                .map_err(|cause| mirror_failure(feature, cause))?;
+            return self.finalize_preserving_mirror(solid, topology);
         }
-        let topology = solid
-            .mirror_preserving_surface_topology(
-                self.history,
-                self.document,
-                feature,
-                output_index,
-                transform,
-            )
-            .map_err(|cause| mirror_failure(feature, cause))?;
-        self.finalize_preserving_mirror(solid, topology)
+        if input.operation == MirrorSolidOperation::Join {
+            let topology = solid
+                .mirror_join_surface_topology(spec)
+                .map_err(|cause| mirror_failure(feature, cause))?;
+            return self.finalize_preserving_mirror(solid, topology);
+        }
+        self.mirror_new_surface(feature, solid, output_index, transform)
     }
 
     fn mirror_new_surface(
@@ -102,14 +118,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
         output_index: u64,
         transform: martensite_tkmath::gp::Transform3,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let spec = self.mirror_spec(feature, output_index, transform);
         let topology = solid
-            .mirror_new_surface_topology(
-                self.history,
-                self.document,
-                feature,
-                output_index,
-                transform,
-            )
+            .mirror_new_surface_topology(spec)
             .map_err(|cause| mirror_failure(feature, cause))?;
         Ok(NamedSolid::Derived(Box::new(topology)))
     }
@@ -140,14 +151,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
         output_index: u64,
         transform: martensite_tkmath::gp::Transform3,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let spec = self.mirror_spec(feature, output_index, transform);
         let topology = solid
-            .mirror_join_topology(
-                self.history,
-                self.document,
-                feature,
-                output_index,
-                transform,
-            )
+            .mirror_join_topology(spec)
             .map_err(|cause| mirror_failure(feature, cause))?;
         self.finalize_preserving_mirror(solid, topology)
     }
@@ -159,14 +165,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
         output_index: u64,
         transform: martensite_tkmath::gp::Transform3,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let spec = self.mirror_spec(feature, output_index, transform);
         let topology = solid
-            .mirror_new_solid_topology(
-                self.history,
-                self.document,
-                feature,
-                output_index,
-                transform,
-            )
+            .mirror_new_solid_topology(spec)
             .map_err(|cause| mirror_failure(feature, cause))?;
         Ok(NamedSolid::Derived(Box::new(topology)))
     }

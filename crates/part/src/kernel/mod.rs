@@ -51,6 +51,7 @@ pub use evaluation_failure::{
 };
 pub use loft::check_loft_guide_closure;
 pub use oblikovati_sketch::{PlanarSplineDefinition, PlanarSplineSample};
+pub(crate) use prism::PreservedDerivedBody;
 pub use prism::named::CutEdgeCurve2D;
 pub use prism::{
     AnalyticEdgeAxis, AnalyticEdgeAxisKind, BlendCandidate, BlendHistoryRecord, BlendNamedTopology,

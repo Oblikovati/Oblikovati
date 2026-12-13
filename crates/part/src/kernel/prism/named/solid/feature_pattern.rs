@@ -288,16 +288,17 @@ impl CertifiedNamedSolidEvaluator<'_> {
     ) -> Result<NamedSolid, String> {
         let deleted = body.prior_non_body_keys(self.history, self.document, body_parent)?;
         let res = self.resolution.map(policy_resolution);
-        let topology = BlendNamedTopology::from_trimmed_shell_preserving_body(
-            self.history,
-            self.document,
-            feature,
-            body_parent.to_vec(),
-            deleted,
-            combined,
-            res,
-        )?
-        .inherit_splits_from(body);
+        let topology =
+            BlendNamedTopology::from_trimmed_shell_preserving_body(PreservedDerivedBody {
+                history: self.history,
+                document: self.document,
+                feature,
+                primary_body: body_parent.to_vec(),
+                deleted,
+                shape: combined,
+                resolution: res,
+            })?
+            .inherit_splits_from(body);
         Ok(NamedSolid::Derived(Box::new(topology)))
     }
 

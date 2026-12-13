@@ -6,7 +6,7 @@ mod geom;
 use crate::feature::{FeatureId, bend_part::ResolvedBendPart, part::PartFeatureFailure};
 use crate::kernel::{
     BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationFailure, EvaluationFailureKind,
-    NamedSolid,
+    NamedSolid, PreservedDerivedBody,
 };
 
 impl CertifiedNamedSolidEvaluator<'_> {
@@ -34,14 +34,16 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let bent_shape = geom::build_bent_solid(source_shape, &input)
             .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
         let topology = BlendNamedTopology::from_tagged_preserving_body(
-            self.history,
-            self.document,
-            feature,
             "bend-part",
-            primary_body,
-            deleted,
-            bent_shape,
-            None,
+            PreservedDerivedBody {
+                history: self.history,
+                document: self.document,
+                feature,
+                primary_body,
+                deleted,
+                shape: bent_shape,
+                resolution: None,
+            },
         )
         .map_err(|msg| failure(EvaluationFailureKind::InvalidReference, msg))?
         .inherit_splits_from(body);

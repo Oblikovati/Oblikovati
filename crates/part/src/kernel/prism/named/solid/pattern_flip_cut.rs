@@ -20,7 +20,7 @@ use crate::{
     vec3,
 };
 use martensite_tkbrep::topods::Shape;
-use martensite_tkmath::gp::{Point3, Vector3};
+use martensite_tkmath::gp::{Point3, Transform3, Vector3};
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPITransform;
 
 pub(super) enum PatternPrismSeed {
@@ -131,21 +131,24 @@ pub(super) fn transform_sketch_plane(
     let trsf = rigid_motion::compose(&[to_rigid_motion(motion)])?;
     let recipe = plane.recipe();
     let p = Point3::new(recipe.origin[0], recipe.origin[1], recipe.origin[2]).transformed(trsf);
-    let x = Vector3::new(recipe.x_axis[0], recipe.x_axis[1], recipe.x_axis[2]).transformed(trsf);
-    let n = plane.normal();
-    let n = Vector3::new(n[0], n[1], n[2]).transformed(trsf);
-    let unit_n = vec3::normalize([n.x(), n.y(), n.z()], DIRECTION_TOL).ok_or_else(|| {
+    let x_vec = transformed_vec3(recipe.x_axis, trsf);
+    let n_vec = transformed_vec3(plane.normal(), trsf);
+    let unit_n = vec3::normalize(n_vec, DIRECTION_TOL)
+        .ok_or_else(|| format!("transformed normal {n_vec:?}: expected nonzero finite axis"))?;
+    // Choose right-handed `y' = n' x x'` so reflections still keep `x' x y' = R(normal)`.
+    let unit_y = vec3::normalize(vec3::cross(unit_n, x_vec), DIRECTION_TOL).ok_or_else(|| {
         format!(
-            "transformed normal {:?}: expected nonzero finite axis",
-            [n.x(), n.y(), n.z()]
+            "transformed y-axis from normal {unit_n:?} and x {x_vec:?}: expected orthogonal frame"
         )
     })?;
-    // Choose right-handed `y' = n' x x'` so reflections still keep `x' x y' = R(normal)`.
-    let unit_y = vec3::normalize(vec3::cross(unit_n, [x.x(), x.y(), x.z()]), DIRECTION_TOL)
-        .ok_or_else(|| "transformed y-axis: expected orthogonal frame".to_string())?;
     let ortho_x = vec3::cross(unit_y, unit_n);
     SketchPlane::new([p.x(), p.y(), p.z()], ortho_x, unit_y, plane.options())
         .map_err(|cause| cause.to_string())
+}
+
+fn transformed_vec3(v: [f64; 3], trsf: Transform3) -> [f64; 3] {
+    let out = Vector3::new(v[0], v[1], v[2]).transformed(trsf);
+    [out.x(), out.y(), out.z()]
 }
 
 /// Build an inverted outside-the-profile slab cut tool for one mirrored or patterned occurrence (#4350).

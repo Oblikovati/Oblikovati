@@ -372,13 +372,15 @@ fn wrap_committed_solid(
     committed_body: Shape,
 ) -> Result<NamedSolid, EvaluationFailure> {
     let topology = BlendNamedTopology::from_wrapped_cylinder_preserving_body(
-        history,
-        document,
-        feature,
-        primary_body,
-        Vec::new(),
-        committed_body,
-        None,
+        crate::kernel::PreservedDerivedBody {
+            history,
+            document,
+            feature,
+            primary_body,
+            deleted: Vec::new(),
+            shape: committed_body,
+            resolution: None,
+        },
     )
     .map_err(|cause| naming_err(feature, cause))?;
     Ok(NamedSolid::Derived(Box::new(topology)))

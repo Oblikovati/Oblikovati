@@ -59,6 +59,8 @@ mod shell;
 mod source;
 mod sweep;
 pub(in crate::kernel::prism::named) use capture::CapturedBlendTopology;
+pub(crate) use derived::PreservedDerivedBody;
+pub(crate) use mirror::MirrorTopologySpec;
 
 impl BlendNamedTopology {
     pub(super) fn from_derived_bindings(

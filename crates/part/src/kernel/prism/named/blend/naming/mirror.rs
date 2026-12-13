@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Provenance-based topological naming for single- and multi-body mirror outputs (#4351, #4352).
+#[path = "mirror_surface.rs"]
+mod surface;
+
+use self::surface::{build_mirror_join_surface_topology, ensure_surface_shell};
 use super::{
     derived::{DerivedNamingSpec, derived_body_key},
     result_names::require_unique,
@@ -7,7 +11,6 @@ use super::{
     *,
 };
 use martensite_tkbo::{bop_algo::Operation, brep_algo_api::BRepAlgoAPIBooleanOperation};
-use martensite_tkbrep::topods::{Builder, Shell};
 use martensite_tkernel::ncollection::List;
 use martensite_tkmath::gp::Transform3;
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPITransform;
@@ -39,21 +42,21 @@ impl MirrorOutputKind {
     }
 }
 
-struct MirrorJoinSpec<'a> {
-    history: &'a DocumentEditHistory,
-    document: DocumentGuid,
-    feature: FeatureId,
-    output_index: u64,
-    transform: Transform3,
+/// Shared evaluation context and reflection transform for mirror topology naming.
+#[derive(Clone, Copy)]
+pub(crate) struct MirrorTopologySpec<'a> {
+    pub(crate) history: &'a DocumentEditHistory,
+    pub(crate) document: DocumentGuid,
+    pub(crate) feature: FeatureId,
+    pub(crate) output_index: u64,
+    pub(crate) transform: Transform3,
 }
 
-struct MirrorReflectedSpec<'a> {
-    history: &'a DocumentEditHistory,
-    document: DocumentGuid,
-    feature: FeatureId,
-    output_index: u64,
-    transform: Transform3,
-    kind: MirrorOutputKind,
+struct ReflectionRequest<'a> {
+    spec: MirrorTopologySpec<'a>,
+    label: &'a str,
+    role: &'a str,
+    marker: &'a [u8],
 }
 
 struct MirrorBodyKeys {
@@ -93,100 +96,63 @@ impl<'a> ReflectedEntityTag<'a> {
 impl NamedSolid {
     pub(crate) fn mirror_join_topology(
         &self,
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        feature: FeatureId,
-        output_index: u64,
-        transform: Transform3,
+        spec: MirrorTopologySpec<'_>,
     ) -> Result<BlendNamedTopology, String> {
-        let spec = MirrorJoinSpec {
-            history,
-            document,
-            feature,
-            output_index,
-            transform,
-        };
         match self {
-            Self::Prism(prism) => {
-                build_mirror_join_topology(prism.blend_input_topology(history, document)?, spec)
-            }
-            Self::Derived(body) => body.with_blend_input(history, document, |input| {
+            Self::Prism(prism) => build_mirror_join_topology(
+                prism.blend_input_topology(spec.history, spec.document)?,
+                spec,
+            ),
+            Self::Derived(body) => body.with_blend_input(spec.history, spec.document, |input| {
                 build_mirror_join_topology(input, spec)
+            }),
+        }
+    }
+
+    pub(crate) fn mirror_join_surface_topology(
+        &self,
+        spec: MirrorTopologySpec<'_>,
+    ) -> Result<BlendNamedTopology, String> {
+        match self {
+            Self::Prism(prism) => build_mirror_join_surface_topology(
+                prism.blend_input_topology(spec.history, spec.document)?,
+                spec,
+            ),
+            Self::Derived(body) => body.with_blend_input(spec.history, spec.document, |input| {
+                build_mirror_join_surface_topology(input, spec)
             }),
         }
     }
 
     pub(crate) fn mirror_new_solid_topology(
         &self,
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        feature: FeatureId,
-        output_index: u64,
-        transform: Transform3,
+        spec: MirrorTopologySpec<'_>,
     ) -> Result<BlendNamedTopology, String> {
-        build_reflected_topology(
-            self,
-            MirrorReflectedSpec {
-                history,
-                document,
-                feature,
-                output_index,
-                transform,
-                kind: MirrorOutputKind::NewSolid,
-            },
-        )
+        build_reflected_topology(self, spec, MirrorOutputKind::NewSolid)
     }
 
     pub(crate) fn mirror_new_surface_topology(
         &self,
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        feature: FeatureId,
-        output_index: u64,
-        transform: Transform3,
+        spec: MirrorTopologySpec<'_>,
     ) -> Result<BlendNamedTopology, String> {
-        build_reflected_topology(
-            self,
-            MirrorReflectedSpec {
-                history,
-                document,
-                feature,
-                output_index,
-                transform,
-                kind: MirrorOutputKind::NewSurface,
-            },
-        )
+        build_reflected_topology(self, spec, MirrorOutputKind::NewSurface)
     }
 
     pub(crate) fn mirror_preserving_surface_topology(
         &self,
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        feature: FeatureId,
-        output_index: u64,
-        transform: Transform3,
+        spec: MirrorTopologySpec<'_>,
     ) -> Result<BlendNamedTopology, String> {
-        build_reflected_topology(
-            self,
-            MirrorReflectedSpec {
-                history,
-                document,
-                feature,
-                output_index,
-                transform,
-                kind: MirrorOutputKind::PreservingSurface,
-            },
-        )
+        build_reflected_topology(self, spec, MirrorOutputKind::PreservingSurface)
     }
 }
 
 fn build_mirror_join_topology(
     mut input: BlendInputTopology<'_>,
-    spec: MirrorJoinSpec<'_>,
+    spec: MirrorTopologySpec<'_>,
 ) -> Result<BlendNamedTopology, String> {
     let (shape_a, copied_a) = copy_body_with_sources(input.body, &input.source, "mirror join a")?;
     let source_b = std::mem::take(&mut input.source);
-    let (reflected_b, reflected_sources) = reflect_join_tool(input.body, source_b, &spec)?;
+    let (reflected_b, reflected_sources) = reflect_join_tool(input.body, &source_b, spec)?;
     let (boolean, fused) = run_mirror_fuse(&shape_a, &reflected_b)?;
     let records = collect_mirror_fuse_history(&boolean, copied_a, reflected_sources)?;
     let candidate = input.into_candidate(spec.history, spec.document, fused, records, None);
@@ -195,10 +161,11 @@ fn build_mirror_join_topology(
 
 fn build_reflected_topology(
     solid: &NamedSolid,
-    spec: MirrorReflectedSpec<'_>,
+    spec: MirrorTopologySpec<'_>,
+    kind: MirrorOutputKind,
 ) -> Result<BlendNamedTopology, String> {
-    let keys = mirror_body_keys(solid, &spec)?;
-    let (shape, faces) = reflect_and_name_faces(solid, &spec, &keys.active_body)?;
+    let keys = mirror_body_keys(solid, spec, kind)?;
+    let (shape, faces) = reflect_and_name_faces(solid, spec, kind, &keys.active_body)?;
     require_unique(&faces)?;
     let edges = incident_names(
         spec.document,
@@ -208,9 +175,9 @@ fn build_reflected_topology(
         2,
         &faces,
     )?;
-    let naming = reflected_naming_spec(solid, &spec, keys, shape);
+    let naming = reflected_naming_spec(solid, spec, kind, keys, shape);
     let topology = BlendNamedTopology::finalize_derived_with_edges(naming, faces, edges)?;
-    if spec.kind.preserves_body() {
+    if kind.preserves_body() {
         return Ok(topology.inherit_splits_from(solid));
     }
     Ok(topology)
@@ -218,7 +185,8 @@ fn build_reflected_topology(
 
 fn reflected_naming_spec<'a>(
     solid: &NamedSolid,
-    spec: &MirrorReflectedSpec<'a>,
+    spec: MirrorTopologySpec<'a>,
+    kind: MirrorOutputKind,
     keys: MirrorBodyKeys,
     shape: Shape,
 ) -> DerivedNamingSpec<'a> {
@@ -226,7 +194,7 @@ fn reflected_naming_spec<'a>(
         history: spec.history,
         document: spec.document,
         feature: spec.feature,
-        tag: spec.kind.tag(),
+        tag: kind.tag(),
         ordinal: spec.output_index,
         primary_body: keys.primary_body,
         active_body: keys.active_body,
@@ -238,22 +206,24 @@ fn reflected_naming_spec<'a>(
 
 fn reflect_and_name_faces(
     solid: &NamedSolid,
-    spec: &MirrorReflectedSpec<'_>,
+    spec: MirrorTopologySpec<'_>,
+    kind: MirrorOutputKind,
     body_tag: &[u8],
 ) -> Result<ShapeWithSources, String> {
     let (source_shape, source_faces) = named_source_faces(solid, spec.history, spec.document)?;
-    let label = if spec.kind.is_surface() {
+    let label = if kind.is_surface() {
         "mirror surface input"
     } else {
         "mirror solid input"
     };
-    let (detached, copied) = copy_body_with_sources(&source_shape, &source_faces, label)?;
-    let mut moved = BRepBuilderAPITransform::with_shape(&detached, spec.transform, false, false)
-        .map_err(|e| e.to_string())?;
-    let raw = moved.shape().map_err(|e| e.to_string())?.clone();
-    let result_shape = finalize_reflected_shape(raw, spec.kind.is_surface())?;
-    let tag = ReflectedEntityTag::new(spec.document, spec.feature, "mirror-face", body_tag);
-    let faces = map_reflected_entities(&moved, copied, &tag)?;
+    let req = ReflectionRequest {
+        spec,
+        label,
+        role: "mirror-face",
+        marker: body_tag,
+    };
+    let (raw, faces) = reflect_body_with_provenance(&source_shape, &source_faces, &req)?;
+    let result_shape = finalize_reflected_shape(raw, kind.is_surface())?;
     verify_face_coverage(&result_shape, &faces)?;
     Ok((result_shape, faces))
 }
@@ -306,24 +276,40 @@ fn copy_body_with_sources(
     Ok((detached, copied))
 }
 
+fn reflect_body_with_provenance(
+    body: &Shape,
+    sources: &[(Vec<u8>, Shape)],
+    request: &ReflectionRequest<'_>,
+) -> Result<ShapeWithSources, String> {
+    let (detached, copied) = copy_body_with_sources(body, sources, request.label)?;
+    let mut moved =
+        BRepBuilderAPITransform::with_shape(&detached, request.spec.transform, false, false)
+            .map_err(|e| e.to_string())?;
+    let raw = moved.shape().map_err(|e| e.to_string())?.clone();
+    let tag = ReflectedEntityTag::new(
+        request.spec.document,
+        request.spec.feature,
+        request.role,
+        request.marker,
+    );
+    let mapped = map_reflected_entities(&moved, copied, &tag)?;
+    Ok((raw, mapped))
+}
+
 fn reflect_join_tool(
     body: &Shape,
-    sources: NamedShapeList,
-    spec: &MirrorJoinSpec<'_>,
+    sources: &[(Vec<u8>, Shape)],
+    spec: MirrorTopologySpec<'_>,
 ) -> Result<ShapeWithSources, String> {
-    let (detached, copied) = copy_body_with_sources(body, &sources, "mirror solid input")?;
-    let mut moved = BRepBuilderAPITransform::with_shape(&detached, spec.transform, false, false)
-        .map_err(|e| e.to_string())?;
-    let reflected = moved.shape().map_err(|e| e.to_string())?.clone();
-    validate_mirror_solid(&reflected, "mirror solid result")?;
     let marker = derived_body_key(spec.document, spec.feature, "mirror", spec.output_index)?;
-    let tag = ReflectedEntityTag {
-        document: spec.document,
-        feature: spec.feature,
+    let req = ReflectionRequest {
+        spec,
+        label: "mirror solid input",
         role: "mirror-entity",
         marker: &marker,
     };
-    let mapped = map_reflected_entities(&moved, copied, &tag)?;
+    let (reflected, mapped) = reflect_body_with_provenance(body, sources, &req)?;
+    validate_mirror_solid(&reflected, "mirror solid result")?;
     Ok((reflected, mapped))
 }
 
@@ -356,16 +342,18 @@ fn derive_reflected_entity(
 
 fn run_mirror_fuse(a: &Shape, b: &Shape) -> Result<(BRepAlgoAPIBooleanOperation, Shape), String> {
     let mut boolean = BRepAlgoAPIBooleanOperation::new();
-    let mut args = List::default();
+    let (mut args, mut tools) = (List::default(), List::default());
     args.append(a.clone());
-    let mut tools = List::default();
     tools.append(b.clone());
     boolean.set_arguments(&args);
     boolean.set_tools(&tools);
     boolean.set_operation(Operation::Fuse);
     boolean.build().map_err(|e| e.to_string())?;
-    if !boolean.is_done() || boolean.has_errors() {
-        return Err("mirror solid join: Fuse operation failed".into());
+    let (done, errs) = (boolean.is_done(), boolean.has_errors());
+    if !done || errs {
+        return Err(format!(
+            "mirror solid join: Fuse failed (is_done={done}, has_errors={errs}): expected is_done=true, has_errors=false"
+        ));
     }
     let result = boolean.shape().clone();
     validate_mirror_solid(&result, "mirror join result")?;
@@ -402,26 +390,6 @@ fn fuse_history_records(
         .collect()
 }
 
-fn ensure_surface_shell(reflected: Shape) -> Result<Shape, String> {
-    if matches!(reflected.shape_type(), Ok(ShapeEnum::Shell)) {
-        return Ok(reflected);
-    }
-    let faces = shapes(&reflected, ShapeEnum::Face)?;
-    if faces.is_empty() {
-        return Err("mirror surface: reflected shell has no faces".into());
-    }
-    let mut shell = Shell::default();
-    let builder = Builder;
-    builder.make_shell(&mut shell);
-    let mut shell_shape = shell.into_shape();
-    for face in &faces {
-        builder
-            .add(&mut shell_shape, face)
-            .map_err(|e| e.to_string())?;
-    }
-    Ok(shell_shape)
-}
-
 fn validate_mirror_solid(shape: &Shape, label: &str) -> Result<(), String> {
     crate::kernel::checked_shape::require_geometry(shape, label).map_err(|e| e.to_string())?;
     crate::kernel::checked_shape::analytic_properties(shape, label).map_err(|e| e.to_string())?;
@@ -430,11 +398,12 @@ fn validate_mirror_solid(shape: &Shape, label: &str) -> Result<(), String> {
 
 fn mirror_body_keys(
     solid: &NamedSolid,
-    spec: &MirrorReflectedSpec<'_>,
+    spec: MirrorTopologySpec<'_>,
+    kind: MirrorOutputKind,
 ) -> Result<MirrorBodyKeys, String> {
-    let tag = spec.kind.tag();
+    let tag = kind.tag();
     let active_body = derived_body_key(spec.document, spec.feature, tag, spec.output_index)?;
-    if !spec.kind.preserves_body() {
+    if !kind.preserves_body() {
         return Ok(MirrorBodyKeys::fresh(active_body));
     }
     let primary_body = solid

@@ -12,6 +12,7 @@ pub use certified::{
     retain_certified_profile_prisms,
 };
 pub mod named;
+pub(crate) use named::PreservedDerivedBody;
 pub use named::{
     AnalyticEdgeAxis, AnalyticEdgeAxisKind, BlendCandidate, BlendHistoryRecord, BlendNamedTopology,
     CapturedNamedSolid, CertifiedNamedSolidEvaluator, CertifiedPrismEvidence,
