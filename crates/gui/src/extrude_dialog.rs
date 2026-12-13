@@ -169,6 +169,8 @@ impl ExtrudeDialog {
         self.taper = Some(taper::TaperDraft::new("0 deg".into()));
         self.direction = GuiExtrudeDirection::Positive;
         self.reference = Default::default();
+        self.operation = output::default_operation(state);
+        self.target_body = output::default_target_body(state, self.operation);
         self.seed_preset();
     }
 
@@ -196,6 +198,8 @@ impl ExtrudeDialog {
             self.second_distance = "5 mm".into();
             self.direction = GuiExtrudeDirection::Positive;
             self.reference = Default::default();
+            self.operation = output::default_operation(state);
+            self.target_body = output::default_target_body(state, self.operation);
             self.attempted = None;
             self.edit_feature = None;
             self.seed_preset();

@@ -29,7 +29,10 @@ impl ExtrudeDialog {
             if !self.release_sketch_on_apply {
                 self.await_profile_pick(draft.sketch);
             }
-            self.operation = draft.operation;
+            self.operation = draft
+                .operation
+                .or_else(|| super::output::default_operation(state));
+            self.target_body = super::output::default_target_body(state, self.operation);
             self.reference.clear_picks();
         } else {
             self.initialize_fresh_draft(state);
