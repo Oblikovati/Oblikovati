@@ -24,11 +24,8 @@ pub(super) fn build_spatial_spine(
     traversal: &[SketchDirectedCurve],
 ) -> Result<NativePath, EvaluationFailure> {
     if traversal.is_empty() {
-        return Err(Phase::Input.refused(
-            Kind::InvalidInput,
-            Entity::Body,
-            "spatial sweep: expected a nonempty 3D path traversal".into(),
-        ));
+        let msg = "spatial sweep: expected a nonempty 3D path traversal".into();
+        return Err(Phase::Input.refused(Kind::InvalidInput, Entity::Body, msg));
     }
     let mut maker = BRepBuilderAPIMakeWire::new();
     let mut edges = Vec::with_capacity(traversal.len());
@@ -92,24 +89,31 @@ fn try_analytic_edge(
     member: SketchDirectedCurve,
 ) -> Result<Option<Edge>, EvaluationFailure> {
     if let Some(line) = spatial.line(member.curve) {
-        let (a, b) = spatial.line_endpoints(line).ok_or_else(|| {
-            invalid_curve(member.curve, "spatial line endpoints missing in 3D sketch")
-        })?;
+        let (a, b) = spatial
+            .line_endpoints(line)
+            .ok_or_else(|| invalid_curve(member.curve, "spatial line endpoints missing"))?;
         return build_line_edge(member.curve, a, b, member.reversed).map(Some);
     }
     if let Some(arc_idx) = spatial.arcs().iter().position(|arc| arc.id == member.curve) {
         return build_arc_edge(spatial, arc_idx, member.reversed).map(Some);
     }
-    if let Some(inter) = spatial
+    try_intersection_edge(spatial, member)
+}
+
+fn try_intersection_edge(
+    spatial: &SpatialSketch,
+    member: SketchDirectedCurve,
+) -> Result<Option<Edge>, EvaluationFailure> {
+    let Some(inter) = spatial
         .intersection_curves()
         .iter()
-        .find(|curve| curve.id == member.curve)
-    {
-        let a = require_point(spatial, inter.endpoints[0], member.curve)?;
-        let b = require_point(spatial, inter.endpoints[1], member.curve)?;
-        return build_line_edge(member.curve, a, b, member.reversed).map(Some);
-    }
-    Ok(None)
+        .find(|c| c.id == member.curve)
+    else {
+        return Ok(None);
+    };
+    let a = require_point(spatial, inter.endpoints[0], member.curve)?;
+    let b = require_point(spatial, inter.endpoints[1], member.curve)?;
+    build_line_edge(member.curve, a, b, member.reversed).map(Some)
 }
 
 fn build_line_edge(
@@ -178,31 +182,39 @@ fn sample_freeform_curve(
     if let Some(helix) = spatial.helix(id) {
         return helix
             .sample_points(12)
-            .map_err(|cause| invalid_curve(id, &format!("helical sweep spine: {cause}")));
+            .map_err(|c| invalid_curve(id, &format!("helix: {c}")));
     }
-    if let Some(spline) = spatial.spline(id) {
-        let positions = spatial
-            .spline_control_positions(spline)
-            .ok_or_else(|| invalid_curve(id, "3D spline control vertices missing"))?;
-        return Ok(spline.sample_points(&positions, 24));
+    if spatial.spline(id).is_some() {
+        return sample_spline(spatial, id);
     }
     if let Some(eq) = spatial.equation_curves().iter().find(|c| c.id == id) {
         return eq
             .sample_points(32)
-            .map_err(|cause| invalid_curve(id, &format!("3D equation curve: {cause}")));
+            .map_err(|c| invalid_curve(id, &format!("eq: {c}")));
     }
     sample_derived_curve(spatial, id)
+}
+
+fn sample_spline(
+    spatial: &SpatialSketch,
+    id: SketchEntityId,
+) -> Result<Vec<[f64; 3]>, EvaluationFailure> {
+    let spline = spatial
+        .spline(id)
+        .ok_or_else(|| invalid_curve(id, "3D spline missing"))?;
+    let pts = spatial
+        .spline_control_positions(spline)
+        .ok_or_else(|| invalid_curve(id, "3D spline control vertices missing"))?;
+    Ok(spline.sample_points(&pts, 24))
 }
 
 fn sample_derived_curve(
     spatial: &SpatialSketch,
     id: SketchEntityId,
 ) -> Result<Vec<[f64; 3]>, EvaluationFailure> {
-    if let Some(included) = spatial.included_curve(id) {
-        let pts = spatial
-            .included_curve_samples(included)
-            .ok_or_else(|| invalid_curve(id, "included 3D curve endpoints missing"))?;
-        return require_min_samples(id, pts);
+    if let Some(inc) = spatial.included_curve(id) {
+        let pts = spatial.included_curve_samples(inc);
+        return require_min_samples(id, pts.ok_or_else(|| invalid_curve(id, "missing"))?);
     }
     if let Some(proj) = spatial.projected_curves().iter().find(|c| c.id == id) {
         return require_min_samples(id, proj.projected_points.clone());
@@ -210,13 +222,8 @@ fn sample_derived_curve(
     if let Some(pts) = sample_curve_on_face(spatial, id)? {
         return require_min_samples(id, pts);
     }
-    Err(invalid_curve(
-        id,
-        &format!(
-            "spatial sweep curve {id:?}: unsupported curve in {:?}",
-            spatial.id()
-        ),
-    ))
+    let msg = format!("unsupported curve {:?}", spatial.id());
+    Err(invalid_curve(id, &msg))
 }
 
 fn sample_curve_on_face(
@@ -278,6 +285,17 @@ fn build_interpolated_edge(
     if reversed {
         raw.reverse();
     }
+    let arr = build_point_array(id, raw)?;
+    let curve = interpolate_spatial_curve(arr)?;
+    BRepBuilderAPIMakeEdge::from_curve(&curve)
+        .and_then(|maker| maker.edge())
+        .map_err(|cause| sweep_failure("expected spatial spine edge", cause))
+}
+
+fn build_point_array(
+    id: SketchEntityId,
+    raw: Vec<[f64; 3]>,
+) -> Result<Array1<'static, Point3>, EvaluationFailure> {
     let count = i32::try_from(raw.len())
         .map_err(|_| invalid_curve(id, "spatial sweep spine sample overflow"))?;
     let mut arr = Array1::with_bounds(1, count)
@@ -285,6 +303,12 @@ fn build_interpolated_edge(
     for (index, [x, y, z]) in raw.into_iter().enumerate() {
         arr[(index + 1) as i32] = Point3::new(x, y, z);
     }
+    Ok(arr)
+}
+
+fn interpolate_spatial_curve(
+    arr: Array1<'static, Point3>,
+) -> Result<Handle<dyn GeomCurve>, EvaluationFailure> {
     let mut interp = Interpolate::new(
         &Handle::new(HArray1::from_owned(arr)),
         false,
@@ -294,12 +318,9 @@ fn build_interpolated_edge(
     interp
         .perform()
         .map_err(|cause| sweep_failure("expected spatial spine interpolation", cause))?;
-    let curve: Handle<dyn GeomCurve> = interp
+    Ok(interp
         .curve()
         .map_err(|cause| sweep_failure("expected interpolated spatial curve", cause))?
         .clone()
-        .upcast();
-    BRepBuilderAPIMakeEdge::from_curve(&curve)
-        .and_then(|maker| maker.edge())
-        .map_err(|cause| sweep_failure("expected spatial spine edge", cause))
+        .upcast())
 }

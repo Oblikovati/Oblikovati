@@ -87,7 +87,17 @@ impl SketchSweepDefinition {
         validate_curves(&profile, profile_curves(&self.0.profile))?;
         let path = resolve_sweep_path(snapshot, self.0.path_sketch, &self.0.path, &source)?;
         let (taper, twist) = resolve_sweep_angles(self, snapshot)?;
-        Ok(ResolvedSketchSweep {
+        Ok(self.build_resolved_sweep(profile, path, taper, twist))
+    }
+
+    fn build_resolved_sweep<'a>(
+        &'a self,
+        profile: ResolvedDocumentSketch<'a>,
+        path: ResolvedSweepPath<'a>,
+        taper: f64,
+        twist: f64,
+    ) -> ResolvedSketchSweep<'a> {
+        ResolvedSketchSweep {
             profile,
             boundary: &self.0.profile,
             path,
@@ -96,7 +106,7 @@ impl SketchSweepDefinition {
             twist,
             orientation: self.0.orientation,
             surface: self.0.surface,
-        })
+        }
     }
 }
 
@@ -126,16 +136,13 @@ fn extend_path_reads(
         *unattributed |= path.read_footprint().has_unattributed_reads();
         return Ok(());
     }
-    if let Some(spatial_sk) = snapshot.sketches.spatial(owner) {
-        spatial::extend_spatial_reads(snapshot, spatial_sk, keys, unattributed);
-        return Ok(());
-    }
-    Err(SketchSweepError::Sketch {
-        owner,
-        cause: SketchError::Definition(format!(
-            "document sketch ID {owner:?}: expected an existing sketch"
-        )),
-    })
+    let Some(spatial_sk) = snapshot.sketches.spatial(owner) else {
+        let cause =
+            SketchError::Definition(format!("sketch ID {owner:?}: expected existing sketch"));
+        return Err(SketchSweepError::Sketch { owner, cause });
+    };
+    spatial::extend_spatial_reads(snapshot, spatial_sk, keys, unattributed);
+    Ok(())
 }
 
 fn resolve_sweep_path<'a>(
@@ -186,20 +193,17 @@ fn validate_single_curve(
     entity_id: crate::sketch::SketchEntityId,
 ) -> Result<(), SketchSweepError> {
     let owner = source.sketch.id();
-    let index = source.sketch.geometry().read_index();
-    let geometry = index
-        .entity(entity_id)
-        .map_err(|cause| SketchSweepError::Sketch { owner, cause })?;
-    let construction = index
-        .is_construction(entity_id)
-        .map_err(|cause| SketchSweepError::Sketch { owner, cause })?;
+    let idx = source.sketch.geometry().read_index();
+    let map_err = |cause| SketchSweepError::Sketch { owner, cause };
+    let geom = idx.entity(entity_id).map_err(map_err)?;
+    let is_const = idx.is_construction(entity_id).map_err(map_err)?;
     let non_curve = matches!(
-        geometry,
+        geom,
         OwnedSketchGeometry::Point(_) | OwnedSketchGeometry::Text(_)
     );
-    if construction || non_curve {
+    if is_const || non_curve {
         return Err(SketchSweepError::Definition(format!(
-            "sweep sketch {owner:?} entity {entity_id:?}: expected a non-construction curve"
+            "sweep {owner:?} {entity_id:?}: expected non-construction curve"
         )));
     }
     Ok(())

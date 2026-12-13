@@ -73,34 +73,56 @@ fn append_curve_samples(
     id: SketchEntityId,
     points: &mut Vec<[f64; 3]>,
 ) -> Result<(), String> {
-    if let Some(line) = spatial.line(id) {
-        if line.construction {
-            return Err(format!(
-                "spatial sketch line {id:?}: expected non-construction curve"
-            ));
-        }
-        let (a, b) = spatial
-            .line_endpoints(line)
-            .ok_or_else(|| format!("spatial sketch line {id:?}: missing 3D endpoints"))?;
-        points.extend([a, b]);
-        return Ok(());
+    if spatial.line(id).is_some() {
+        return append_line_samples(spatial, id, points);
     }
     if let Some(arc_idx) = spatial.arcs().iter().position(|arc| arc.id == id) {
         return append_arc_samples(spatial, arc_idx, points);
     }
-    if let Some(circle) = spatial.circle(id) {
-        if circle.construction {
-            return Err(format!(
-                "spatial sketch circle {id:?}: expected non-construction circle"
-            ));
-        }
-        points.extend(circle.sample_points(8));
-        return Ok(());
+    if spatial.circle(id).is_some() {
+        return append_circle_samples(spatial, id, points);
     }
     Err(format!(
-        "spatial sketch {:?} entity {id:?}: expected a non-construction 3D line, arc, or circle for coplanar extrusion",
+        "spatial sketch {:?} entity {id:?}: expected a non-construction 3D line, arc, or circle",
         spatial.id()
     ))
+}
+
+fn append_line_samples(
+    spatial: &SpatialSketch,
+    id: SketchEntityId,
+    points: &mut Vec<[f64; 3]>,
+) -> Result<(), String> {
+    let Some(line) = spatial.line(id) else {
+        return Err(format!("spatial sketch line {id:?}: missing line"));
+    };
+    if line.construction {
+        return Err(format!(
+            "spatial sketch line {id:?}: expected non-construction curve"
+        ));
+    }
+    let (a, b) = spatial
+        .line_endpoints(line)
+        .ok_or_else(|| format!("spatial sketch line {id:?}: missing 3D endpoints"))?;
+    points.extend([a, b]);
+    Ok(())
+}
+
+fn append_circle_samples(
+    spatial: &SpatialSketch,
+    id: SketchEntityId,
+    points: &mut Vec<[f64; 3]>,
+) -> Result<(), String> {
+    let Some(circle) = spatial.circle(id) else {
+        return Err(format!("spatial sketch circle {id:?}: missing circle"));
+    };
+    if circle.construction {
+        return Err(format!(
+            "spatial sketch circle {id:?}: expected non-construction circle"
+        ));
+    }
+    points.extend(circle.sample_points(8));
+    Ok(())
 }
 
 fn append_arc_samples(
@@ -148,28 +170,41 @@ fn derive_plane_from_points(
     let origin = *samples
         .first()
         .ok_or_else(|| format!("spatial sketch {sketch_id:?}: expected at least 3 loop points"))?;
-    let x_raw = samples
-        .iter()
-        .map(|&p| sub(p, origin))
-        .find(|v| norm(*v) > crate::tolerances::GEOMETRIC_COINCIDENCE_TOL)
-        .ok_or_else(|| format!("spatial sketch {sketch_id:?}: degenerate zero-length 3D loop"))?;
-    let x_axis = normalize(x_raw)?;
-    let best_normal = samples
-        .iter()
-        .map(|&p| cross(x_axis, sub(p, origin)))
-        .max_by(|a, b| norm(*a).total_cmp(&norm(*b)))
-        .filter(|n| norm(*n) > crate::tolerances::GEOMETRIC_COINCIDENCE_TOL)
-        .ok_or_else(|| {
-            format!(
-                "spatial sketch {sketch_id:?}: collinear 3D loop cannot define an extrusion plane"
-            )
-        })?;
-    let normal = normalize(best_normal)?;
+    let x_axis = find_first_span_axis(sketch_id, origin, samples)?;
+    let normal = find_max_normal_axis(sketch_id, origin, x_axis, samples)?;
     Ok(SketchPlaneRecipe {
         origin,
         x_axis,
         y_axis: cross(normal, x_axis),
     })
+}
+
+fn find_first_span_axis(
+    sketch_id: DocumentSketchId,
+    origin: [f64; 3],
+    samples: &[[f64; 3]],
+) -> Result<[f64; 3], String> {
+    let x_raw = samples
+        .iter()
+        .map(|&p| sub(p, origin))
+        .find(|v| norm(*v) > crate::tolerances::GEOMETRIC_COINCIDENCE_TOL)
+        .ok_or_else(|| format!("spatial sketch {sketch_id:?}: degenerate zero-length 3D loop"))?;
+    normalize(x_raw)
+}
+
+fn find_max_normal_axis(
+    sketch_id: DocumentSketchId,
+    origin: [f64; 3],
+    x_axis: [f64; 3],
+    samples: &[[f64; 3]],
+) -> Result<[f64; 3], String> {
+    let best = samples
+        .iter()
+        .map(|&p| cross(x_axis, sub(p, origin)))
+        .max_by(|a, b| norm(*a).total_cmp(&norm(*b)))
+        .filter(|n| norm(*n) > crate::tolerances::GEOMETRIC_COINCIDENCE_TOL)
+        .ok_or_else(|| format!("spatial sketch {sketch_id:?}: collinear 3D loop has no plane"))?;
+    normalize(best)
 }
 
 fn verify_points_coplanar(
@@ -192,88 +227,95 @@ fn verify_points_coplanar(
     Ok(())
 }
 
+struct ProjectedSketchState {
+    plane: SketchPlane,
+    sketch: Sketch2D,
+    added_pts: BTreeSet<u64>,
+    next_synth_id: u64,
+}
+
 fn build_projected_sketch2d(
     spatial: &SpatialSketch,
     curves: &[SketchDirectedCurve],
     plane: SketchPlane,
 ) -> Result<Sketch2D, String> {
-    let mut sketch = Sketch2D::default();
-    let mut added_pts = BTreeSet::new();
-    let mut next_synth_id = max_entity_id(spatial) + 1;
-    let mut seen_curves = BTreeSet::new();
-    for member in curves {
-        if !seen_curves.insert(member.curve) {
-            continue;
-        }
-        add_projected_curve(
-            spatial,
-            member.curve,
-            plane,
-            &mut sketch,
-            &mut added_pts,
-            &mut next_synth_id,
-        )?;
+    let mut state = ProjectedSketchState {
+        plane,
+        sketch: Sketch2D::default(),
+        added_pts: BTreeSet::new(),
+        next_synth_id: max_entity_id(spatial) + 1,
+    };
+    let mut seen = BTreeSet::new();
+    for member in curves.iter().filter(|m| seen.insert(m.curve)) {
+        add_projected_curve(spatial, member.curve, &mut state)?;
     }
-    Ok(sketch)
+    Ok(state.sketch)
 }
 
 fn add_projected_curve(
     spatial: &SpatialSketch,
     id: SketchEntityId,
-    plane: SketchPlane,
-    sketch: &mut Sketch2D,
-    added_pts: &mut BTreeSet<u64>,
-    next_synth_id: &mut u64,
+    state: &mut ProjectedSketchState,
 ) -> Result<(), String> {
     if let Some(line) = spatial.line(id) {
-        return add_projected_line(spatial, id, line.endpoints, plane, sketch, added_pts);
+        return add_projected_line(spatial, id, line.endpoints, state);
     }
     if let Some(arc_idx) = spatial.arcs().iter().position(|arc| arc.id == id) {
-        return add_projected_arc(spatial, arc_idx, plane, sketch, added_pts);
+        return add_projected_arc(spatial, arc_idx, state);
     }
-    if let Some(circle) = spatial.circle(id) {
-        let center_id = SketchEntityId(*next_synth_id);
-        *next_synth_id += 1;
-        sketch
-            .add_point(center_id, project_2d(circle.center, plane))
-            .map_err(|e| e.to_string())?;
-        return sketch
-            .add_circle(id, center_id, circle.radius)
-            .map_err(|e| e.to_string());
+    if spatial.circle(id).is_some() {
+        return add_projected_circle(spatial, id, state);
     }
     Err(format!(
         "spatial sketch curve {id:?}: unsupported coplanar curve"
     ))
 }
 
+fn add_projected_circle(
+    spatial: &SpatialSketch,
+    id: SketchEntityId,
+    state: &mut ProjectedSketchState,
+) -> Result<(), String> {
+    let Some(circle) = spatial.circle(id) else {
+        return Err(format!("spatial sketch circle {id:?}: missing circle"));
+    };
+    let center_id = SketchEntityId(state.next_synth_id);
+    state.next_synth_id += 1;
+    state
+        .sketch
+        .add_point(center_id, project_2d(circle.center, state.plane))
+        .map_err(|e| e.to_string())?;
+    state
+        .sketch
+        .add_circle(id, center_id, circle.radius)
+        .map_err(|e| e.to_string())
+}
+
 fn add_projected_line(
     spatial: &SpatialSketch,
     id: SketchEntityId,
     [a, b]: [SketchEntityId; 2],
-    plane: SketchPlane,
-    sketch: &mut Sketch2D,
-    added_pts: &mut BTreeSet<u64>,
+    state: &mut ProjectedSketchState,
 ) -> Result<(), String> {
-    ensure_pt(spatial, a, plane, sketch, added_pts)?;
-    ensure_pt(spatial, b, plane, sketch, added_pts)?;
-    sketch.add_line(id, [a, b]).map_err(|e| e.to_string())
+    ensure_pt(spatial, a, state)?;
+    ensure_pt(spatial, b, state)?;
+    state.sketch.add_line(id, [a, b]).map_err(|e| e.to_string())
 }
 
 fn add_projected_arc(
     spatial: &SpatialSketch,
     arc_idx: usize,
-    plane: SketchPlane,
-    sketch: &mut Sketch2D,
-    added_pts: &mut BTreeSet<u64>,
+    state: &mut ProjectedSketchState,
 ) -> Result<(), String> {
     let Some(arc) = spatial.arcs().get(arc_idx) else {
         return Err(format!("spatial sketch arc index {arc_idx} out of range"));
     };
-    ensure_pt(spatial, arc.center, plane, sketch, added_pts)?;
-    ensure_pt(spatial, arc.start, plane, sketch, added_pts)?;
-    ensure_pt(spatial, arc.end, plane, sketch, added_pts)?;
-    let ccw = dot(arc.normal, plane.normal()) >= 0.0;
-    sketch
+    ensure_pt(spatial, arc.center, state)?;
+    ensure_pt(spatial, arc.start, state)?;
+    ensure_pt(spatial, arc.end, state)?;
+    let ccw = dot(arc.normal, state.plane.normal()) >= 0.0;
+    state
+        .sketch
         .add_arc(arc.id, arc.center, [arc.start, arc.end], ccw)
         .map_err(|e| e.to_string())
 }
@@ -281,16 +323,15 @@ fn add_projected_arc(
 fn ensure_pt(
     spatial: &SpatialSketch,
     id: SketchEntityId,
-    plane: SketchPlane,
-    sketch: &mut Sketch2D,
-    added_pts: &mut BTreeSet<u64>,
+    state: &mut ProjectedSketchState,
 ) -> Result<(), String> {
-    if !added_pts.insert(id.0) {
+    if !state.added_pts.insert(id.0) {
         return Ok(());
     }
     let pos = require_pt(spatial, id, id)?;
-    sketch
-        .add_point(id, project_2d(pos, plane))
+    state
+        .sketch
+        .add_point(id, project_2d(pos, state.plane))
         .map_err(|e| e.to_string())
 }
 
@@ -311,16 +352,21 @@ fn replace_spatial_with_projected_planar(
         .sketches
         .add(sketch_id, label, plane, sketch2d)
         .map_err(|e| e.to_string())?;
+    solve_projected_sketch(&mut projected, sketch_id)?;
+    Ok(projected)
+}
+
+fn solve_projected_sketch(
+    projected: &mut DocumentSnapshot,
+    sketch_id: DocumentSketchId,
+) -> Result<(), String> {
+    let limits = crate::eval_source::SketchSolveLimits::default();
+    let datums = crate::feature::work_geometry::WorkGeometryEvaluation::default();
     let solved = projected
-        .solve_one_document_sketch_with_datums(
-            sketch_id,
-            crate::eval_source::SketchSolveLimits::default(),
-            || false,
-            &crate::feature::work_geometry::WorkGeometryEvaluation::default(),
-        )
+        .solve_one_document_sketch_with_datums(sketch_id, limits, || false, &datums)
         .map_err(|e| e.to_string())?;
     projected.sketches = solved.candidate;
-    Ok(projected)
+    Ok(())
 }
 
 fn max_entity_id(spatial: &SpatialSketch) -> u64 {

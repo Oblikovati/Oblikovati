@@ -59,25 +59,32 @@ pub(crate) fn wire_add(
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let args: featureargs::ReplaceFace = deserialize_dto(v, featureargs::KIND_REPLACE_FACE)?;
-    let existing_faces = decode_wire_refs(args.face_refs.as_deref(), "faceRefs")?;
-    let first_face = existing_faces
-        .first()
-        .ok_or_else(|| wire_err("faceRefs", "at least one existing face reference key"))?;
     let evaluated = eval.evaluate(doc)?;
-    let body = owner_body_for_face(&evaluated, first_face, "faceRefs")?;
-    let new_faces = resolve_replacement_faces(&evaluated, &args)?;
-    let recipe = ReplaceFaceRecipe {
-        version: 1,
-        body,
-        existing_faces,
-        new_faces,
-        automatic_face_chain: true,
-    };
+    let recipe = build_replace_face_recipe(&evaluated, &args)?;
     let def = ReplaceFaceDefinition::from_recipe(recipe).map_err(|e| wire_err("replaceFace", e))?;
     Ok((
         json_name(v, "ReplaceFace"),
         PartFeatureDefinition::ReplaceFace(Box::new(def)),
     ))
+}
+
+fn build_replace_face_recipe(
+    evaluated: &crate::eval::EvaluatedPart,
+    args: &featureargs::ReplaceFace,
+) -> Result<ReplaceFaceRecipe, DomainError> {
+    let existing_faces = decode_wire_refs(args.face_refs.as_deref(), "faceRefs")?;
+    let first = existing_faces
+        .first()
+        .ok_or_else(|| wire_err("faceRefs", "at least one existing face reference key"))?;
+    let body = owner_body_for_face(evaluated, first, "faceRefs")?;
+    let new_faces = resolve_replacement_faces(evaluated, args)?;
+    Ok(ReplaceFaceRecipe {
+        version: 1,
+        body,
+        existing_faces,
+        new_faces,
+        automatic_face_chain: true,
+    })
 }
 
 fn resolve_replacement_faces(
@@ -147,17 +154,18 @@ fn apply_edit(
         return Err(wire_err("edit replaceFace", "ReplaceFace definition"));
     };
     let mut recipe = d.recipe().clone();
-    if let Some(flag) = req
-        .args
-        .0
-        .as_ref()
-        .and_then(|v| json_bool(v, "automaticFaceChain"))
-    {
+    if let Some(flag) = edit_auto_chain(req) {
         recipe.automatic_face_chain = flag;
-    } else if let Some(val) = scalar_f64_at(req, 0) {
-        recipe.automatic_face_chain = val != 0.0;
     }
     let updated =
         ReplaceFaceDefinition::from_recipe(recipe).map_err(|e| wire_err("edit replaceFace", e))?;
     Ok(PartFeatureDefinition::ReplaceFace(Box::new(updated)))
+}
+
+fn edit_auto_chain(req: &EditFeatureArgs) -> Option<bool> {
+    req.args
+        .0
+        .as_ref()
+        .and_then(|v| json_bool(v, "automaticFaceChain"))
+        .or_else(|| scalar_f64_at(req, 0).map(|val| val != 0.0))
 }

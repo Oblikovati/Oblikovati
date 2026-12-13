@@ -6,7 +6,9 @@ use crate::{
     eval::PartEvaluationService,
     feature::{
         part::PartFeatureDefinition,
-        sketch_prism::{PrismBoolean, SketchPrismDefinition, SketchPrismDirection},
+        sketch_prism::{
+            PrismBoolean, SketchPrismDefinition, SketchPrismDirection, SketchPrismSelection,
+        },
         work_geometry::{DatumAngle, DatumLength},
     },
     features::{
@@ -15,8 +17,8 @@ use crate::{
             expr_val, panel_map, sel_val,
         },
         wire_helpers::{
-            first_scalar_f64, json_angle_rad, json_datum_length, json_name, resolve_body_key,
-            resolve_profile, scalar, scalar_f64_at, wire_err,
+            dto::{deserialize_dto, eval_angle_expr_rad, eval_length_expr_cm},
+            first_scalar_f64, json_name, resolve_body_key, scalar, scalar_f64_at, wire_err,
         },
     },
 };
@@ -24,12 +26,13 @@ use oblikovati_api::{
     types::LARGE_ICON_BUTTON,
     wire::{
         EditFeatureArgs, FeatureScalar, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT,
-        METHOD_FEATURES_GET,
+        METHOD_FEATURES_GET, featureargs,
     },
 };
 use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
+use oblikovati_sketch::DocumentSketchId;
 use serde_json::Value;
 
 const WIRE: &[WireEndpoint] = &[
@@ -133,28 +136,95 @@ pub(crate) fn wire_add(
     eval: &mut PartEvaluationService,
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let (sk, sel) = resolve_profile(doc, v)?;
+    let args = decode_extrude_dto(v)?;
+    let (sk, sel) = resolve_extrude_profile(doc, &args)?;
+    let taper = eval_angle_expr_rad(doc, &args.taper, "taper", 0.0)?;
+    let dist = extrude_datum_length(doc, &args.distance)?;
+    let prism = build_base_prism(sk, sel, dist, taper)?;
+    let configured = configure_prism(doc, eval, sk, prism, &args, v)?;
+    Ok((
+        json_name(v, "Extrusion"),
+        PartFeatureDefinition::SketchPrism(Box::new(configured)),
+    ))
+}
+
+fn decode_extrude_dto(v: &Value) -> Result<featureargs::Extrude, DomainError> {
+    let mut normalized = v.clone();
+    if let Some(obj) = normalized.as_object_mut() {
+        apply_extrude_compat_aliases(obj);
+    }
+    deserialize_dto(&normalized, featureargs::KIND_EXTRUDE)
+}
+
+fn apply_extrude_compat_aliases(obj: &mut serde_json::Map<String, Value>) {
+    if !obj.contains_key("sketchIndex")
+        && let Some(sk) = obj.get("sketch").cloned()
+    {
+        obj.insert("sketchIndex".into(), sk);
+    }
+    if let Some(n) = obj.get("distance").and_then(Value::as_f64) {
+        obj.insert("distance".into(), Value::String(format!("{n} cm")));
+    }
+    if !obj.contains_key("taper")
+        && let Some(raw) = obj.get("taperDeg").cloned()
+    {
+        let mapped = raw
+            .as_f64()
+            .map_or(raw, |deg| Value::String(format!("{deg} deg")));
+        obj.insert("taper".into(), mapped);
+    }
+}
+
+fn resolve_extrude_profile(
+    doc: &PartDocument,
+    args: &featureargs::Extrude,
+) -> Result<(DocumentSketchId, SketchPrismSelection), DomainError> {
+    let raw_sk = u64::try_from(args.sketch_index)
+        .ok()
+        .filter(|&id| id > 0)
+        .ok_or_else(|| wire_err("sketchIndex", "positive sketch id"))?;
+    let idx = usize::try_from(args.profile_index)
+        .map_err(|_| wire_err("profileIndex", "non-negative profile index"))?;
+    let sk = DocumentSketchId(raw_sk);
+    let regions = doc.discover_sketch_profiles(sk, crate::eval::default_part_policy())?;
+    let region = regions
+        .get(idx)
+        .ok_or_else(|| wire_err("profileIndex", "valid discovered sketch profile"))?;
+    Ok((sk, region.selection()))
+}
+
+fn extrude_datum_length(doc: &PartDocument, raw: &str) -> Result<DatumLength, DomainError> {
+    let trimmed = raw.trim();
+    if !trimmed.is_empty()
+        && let Some(pid) = doc.parameters().find(trimmed)
+    {
+        return Ok(DatumLength::Parameter(pid));
+    }
+    let cm = eval_length_expr_cm(doc, trimmed, "distance", 1.0)?;
+    Ok(DatumLength::Constant(cm))
+}
+
+fn configure_prism(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    sk: DocumentSketchId,
+    prism: SketchPrismDefinition,
+    args: &featureargs::Extrude,
+    raw: &Value,
+) -> Result<SketchPrismDefinition, DomainError> {
     let is_wrapped = doc
         .sketches()
         .get(sk)
         .is_ok_and(|placed| placed.is_wrapped_cylinder());
-    let taper = json_angle_rad(doc, v, "taperDeg", 0.0)?;
-    let dist = json_datum_length(doc, v, "distance", 1.0)?;
-    let mut prism = build_base_prism(sk, sel, dist, taper)?;
     if is_wrapped {
-        prism = configure_wrapped_prism(prism, v)?;
-    } else {
-        prism = configure_planar_prism(doc, eval, prism, v)?;
+        return configure_wrapped_prism(prism, args);
     }
-    Ok((
-        json_name(v, "Extrusion"),
-        PartFeatureDefinition::SketchPrism(Box::new(prism)),
-    ))
+    configure_planar_prism(doc, eval, prism, args, raw)
 }
 
 fn build_base_prism(
-    sk: oblikovati_sketch::DocumentSketchId,
-    sel: crate::feature::sketch_prism::SketchPrismSelection,
+    sk: DocumentSketchId,
+    sel: SketchPrismSelection,
     dist: DatumLength,
     taper: f64,
 ) -> Result<SketchPrismDefinition, DomainError> {
@@ -175,9 +245,9 @@ fn build_base_prism(
 
 fn configure_wrapped_prism(
     mut prism: SketchPrismDefinition,
-    v: &Value,
+    args: &featureargs::Extrude,
 ) -> Result<SketchPrismDefinition, DomainError> {
-    if parse_wrapped_flipped(v)? {
+    if parse_wrapped_flipped(args)? {
         prism = prism
             .with_direction(SketchPrismDirection::Negative)
             .map_err(|e| wire_err("wrapped extrude direction", e))?;
@@ -185,21 +255,12 @@ fn configure_wrapped_prism(
     Ok(prism)
 }
 
-fn parse_wrapped_flipped(v: &Value) -> Result<bool, DomainError> {
-    let dir = v
-        .get("direction")
-        .and_then(Value::as_str)
-        .map(str::to_ascii_lowercase);
-    let op = v
-        .get("operation")
-        .and_then(Value::as_str)
-        .map(str::to_ascii_lowercase);
-    match (dir.as_deref(), op.as_deref()) {
-        (None | Some("positive"), None | Some("join" | "newbody" | "new_body" | "boss")) => {
-            Ok(false)
-        }
-        (Some("negative" | "flipped"), None | Some("cut" | "pocket"))
-        | (None, Some("cut" | "pocket")) => Ok(true),
+fn parse_wrapped_flipped(args: &featureargs::Extrude) -> Result<bool, DomainError> {
+    let dir = args.direction.trim().to_ascii_lowercase();
+    let op = args.operation.trim().to_ascii_lowercase();
+    match (dir.as_str(), op.as_str()) {
+        ("" | "positive", "" | "new" | "join" | "newbody" | "new_body" | "boss") => Ok(false),
+        ("negative" | "flipped", "" | "cut" | "pocket") | ("", "cut" | "pocket") => Ok(true),
         _ => Err(wire_err(
             format!("wrapped cylinder direction {dir:?} operation {op:?}"),
             "positive/join for boss or negative/flipped/cut for pocket",
@@ -211,15 +272,16 @@ fn configure_planar_prism(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     mut prism: SketchPrismDefinition,
-    v: &Value,
+    args: &featureargs::Extrude,
+    raw: &Value,
 ) -> Result<SketchPrismDefinition, DomainError> {
-    if let Some(dir) = parse_planar_direction(v)? {
+    if let Some(dir) = parse_planar_direction(args)? {
         prism = prism
             .with_direction(dir)
             .map_err(|e| wire_err("extrude direction", e))?;
     }
-    if let Some(op) = parse_planar_boolean(v)? {
-        let target_key = resolve_body_key(doc, eval, v)?;
+    if let Some(op) = parse_planar_boolean(args)? {
+        let target_key = resolve_body_key(doc, eval, raw)?;
         prism = prism
             .with_boolean_target(op, target_key)
             .map_err(|e| wire_err("extrude boolean", e))?;
@@ -227,12 +289,12 @@ fn configure_planar_prism(
     Ok(prism)
 }
 
-fn parse_planar_direction(v: &Value) -> Result<Option<SketchPrismDirection>, DomainError> {
-    let Some(raw) = v.get("direction").and_then(Value::as_str) else {
-        return Ok(None);
-    };
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "" | "positive" => Ok(Some(SketchPrismDirection::Positive)),
+fn parse_planar_direction(
+    args: &featureargs::Extrude,
+) -> Result<Option<SketchPrismDirection>, DomainError> {
+    match args.direction.trim().to_ascii_lowercase().as_str() {
+        "" => Ok(None),
+        "positive" => Ok(Some(SketchPrismDirection::Positive)),
         "negative" | "flipped" => Ok(Some(SketchPrismDirection::Negative)),
         "symmetric" => Ok(Some(SketchPrismDirection::Symmetric)),
         other => Err(wire_err(
@@ -242,18 +304,15 @@ fn parse_planar_direction(v: &Value) -> Result<Option<SketchPrismDirection>, Dom
     }
 }
 
-fn parse_planar_boolean(v: &Value) -> Result<Option<PrismBoolean>, DomainError> {
-    let Some(raw) = v.get("operation").and_then(Value::as_str) else {
-        return Ok(None);
-    };
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "" | "newbody" | "new_body" | "newsolid" => Ok(None),
+fn parse_planar_boolean(args: &featureargs::Extrude) -> Result<Option<PrismBoolean>, DomainError> {
+    match args.operation.trim().to_ascii_lowercase().as_str() {
+        "" | "new" | "newbody" | "new_body" | "newsolid" => Ok(None),
         "join" => Ok(Some(PrismBoolean::Join)),
         "cut" => Ok(Some(PrismBoolean::Cut)),
         "intersect" => Ok(Some(PrismBoolean::Intersect)),
         other => Err(wire_err(
             format!("extrude operation {other:?}"),
-            "newBody, join, cut, or intersect",
+            "new, newBody, join, cut, or intersect",
         )),
     }
 }

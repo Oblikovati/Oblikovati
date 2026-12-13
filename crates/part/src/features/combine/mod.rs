@@ -67,20 +67,27 @@ pub(crate) fn wire_add(
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let args: featureargs::Combine = deserialize_dto(v, featureargs::KIND_COMBINE)?;
     let evaluated = eval.evaluate(doc)?;
-    let base_body = body_key_in_evaluated(&evaluated, args.target_index, "targetIndex")?;
-    let tool_bodies = resolve_tool_bodies(&evaluated, &args)?;
-    let recipe = CombineRecipe {
-        version: 1,
-        base_body,
-        tool_bodies,
-        operation: parse_operation(&args.operation)?,
-        keep_toolbodies: args.keep_tool_bodies,
-    };
+    let recipe = build_combine_recipe(&evaluated, &args)?;
     let def = CombineDefinition::from_recipe(recipe).map_err(|e| wire_err("combine", e))?;
     Ok((
         json_name(v, "Combine"),
         PartFeatureDefinition::Combine(Box::new(def)),
     ))
+}
+
+fn build_combine_recipe(
+    evaluated: &crate::eval::EvaluatedPart,
+    args: &featureargs::Combine,
+) -> Result<CombineRecipe, DomainError> {
+    let base_body = body_key_in_evaluated(evaluated, args.target_index, "targetIndex")?;
+    let tool_bodies = resolve_tool_bodies(evaluated, args)?;
+    Ok(CombineRecipe {
+        version: 1,
+        base_body,
+        tool_bodies,
+        operation: parse_operation(&args.operation)?,
+        keep_toolbodies: args.keep_tool_bodies,
+    })
 }
 
 fn resolve_tool_bodies(
@@ -151,6 +158,16 @@ fn apply_edit(
         return Err(wire_err("edit combine", "Combine definition"));
     };
     let mut recipe = d.recipe().clone();
+    apply_combine_patch(&mut recipe, req)?;
+    let updated =
+        CombineDefinition::from_recipe(recipe).map_err(|e| wire_err("edit combine", e))?;
+    Ok(PartFeatureDefinition::Combine(Box::new(updated)))
+}
+
+fn apply_combine_patch(
+    recipe: &mut CombineRecipe,
+    req: &EditFeatureArgs,
+) -> Result<(), DomainError> {
     if let Some(raw) = req.args.0.as_ref() {
         let patch: featureargs::Combine = deserialize_dto(raw, featureargs::KIND_COMBINE)?;
         if !patch.operation.trim().is_empty() {
@@ -163,7 +180,5 @@ fn apply_edit(
     if let Some(flag) = scalar_f64_at(req, 0) {
         recipe.keep_toolbodies = flag != 0.0;
     }
-    let updated =
-        CombineDefinition::from_recipe(recipe).map_err(|e| wire_err("edit combine", e))?;
-    Ok(PartFeatureDefinition::Combine(Box::new(updated)))
+    Ok(())
 }
