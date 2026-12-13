@@ -23,12 +23,20 @@ use crate::{
             resolve_surface_body_ref,
         },
     },
-    features::{wire_helpers::wire_err, wire_surfacing_fill::match_curve_to_patch_edge},
+    features::wire_helpers::wire_err,
     kernel::body_queries::hex_key,
     surfacing::{NurbsCurve3D, primary_surfaces::NurbsSurfacePatch, symmetry::SurfaceBoundaryEdge},
 };
 use oblikovati_api::wire::featureargs::SurfacingEntityRef;
 use oblikovati_foundation::DomainError;
+
+/// Resolved adjacent B-Spline surface patch, natural boundary side, and canonical body ref.
+#[derive(Clone)]
+pub(super) struct AdjacentSurface {
+    pub(super) patch: NurbsSurfacePatch,
+    pub(super) edge: SurfaceBoundaryEdge,
+    pub(super) geom_ref: Option<SurfacingGeometryRef>,
+}
 
 /// Resolved surface input with its bound `(FeatureId, ReferenceKey)` reference.
 pub(super) struct ResolvedSurfaceInput {
@@ -63,15 +71,8 @@ pub(super) fn finalize_with_curve_recipe(
     input_refs: SurfacingInputRefs,
     curve_recipe: Option<CurveEditRecipe>,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    finalize_surfacing_def(
-        doc,
-        kind,
-        requested,
-        op,
-        input_refs,
-        curve_recipe,
-        SurfacingEvalOptions::default(),
-    )
+    let opts = SurfacingEvalOptions::default();
+    finalize_surfacing_def(doc, kind, requested, op, input_refs, curve_recipe, opts)
 }
 
 /// Validate, bind IDs, attach explicit [`MeshFeatureOptions`], and construct a surfacing feature.
@@ -83,15 +84,8 @@ pub(super) fn finalize_with_mesh_options(
     input_refs: SurfacingInputRefs,
     mesh_options: MeshFeatureOptions,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    finalize_surfacing_def(
-        doc,
-        kind,
-        requested,
-        op,
-        input_refs,
-        None,
-        SurfacingEvalOptions::from_mesh(Some(mesh_options)),
-    )
+    let opts = SurfacingEvalOptions::from_mesh(Some(mesh_options));
+    finalize_surfacing_def(doc, kind, requested, op, input_refs, None, opts)
 }
 
 /// Validate, bind IDs, attach [`SurfacingEvalOptions`], and construct a surfacing feature (#4251).
@@ -407,17 +401,14 @@ fn slot_fid_for_hex_key(evaluated: &crate::eval::EvaluatedPart, key: &str) -> Op
         .map(|((fid, _), _)| fid)
 }
 
-/// Refine a resolved model edge to its exact evaluated NURBS curve and optional adjacent surface edge.
+/// Refine a resolved model edge to its exact evaluated NURBS curve and optional adjacent surface edge
+/// via pure B-Rep face-edge topology and 2D p-curve UV domain classification (#4251).
 pub(super) fn resolve_edge_curve_and_surface(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     geom_ref: Option<&SurfacingGeometryRef>,
     fallback: NurbsCurve3D,
-    label: &str,
-) -> (
-    NurbsCurve3D,
-    Option<(NurbsSurfacePatch, SurfaceBoundaryEdge)>,
-) {
+) -> (NurbsCurve3D, Option<AdjacentSurface>) {
     let Some(SurfacingGeometryRef::ModelEdge {
         feature,
         feature_id: Some(fid),
@@ -427,47 +418,82 @@ pub(super) fn resolve_edge_curve_and_surface(
     else {
         return (fallback, None);
     };
-    let curve = extract_evaluated_edge_curve(doc, eval, *fid, rk).unwrap_or(fallback);
-    let adjacent = resolve_adjacent_surface_edge(doc, feature, *fid, &curve, label);
-    (curve, adjacent)
+    let (curve, adjacent) = lookup_evaluated_edge_and_surface(doc, eval, feature, *fid, rk);
+    (curve.unwrap_or(fallback), adjacent)
 }
 
-fn extract_evaluated_edge_curve(
+fn lookup_evaluated_edge_and_surface(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
+    feature: &str,
     fid: FeatureId,
     edge_key: &str,
-) -> Option<NurbsCurve3D> {
-    let evaluated = eval.evaluate(doc).ok()?;
-    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
-    let (_, solid) = evaluated
+) -> (Option<NurbsCurve3D>, Option<AdjacentSurface>) {
+    let Ok(evaluated) = eval.evaluate(doc) else {
+        return (None, None);
+    };
+    let Some(solid) = find_slot_solid(&evaluated, fid) else {
+        return (None, None);
+    };
+    let ctx = (evaluated.scope(), evaluated.document_guid());
+    let curve = extract_edge_nurbs(solid, ctx, edge_key);
+    let adj = adjacent_from_solid(solid, ctx, (feature, fid), edge_key);
+    (curve, adj)
+}
+
+fn find_slot_solid(
+    evaluated: &crate::eval::EvaluatedPart,
+    fid: FeatureId,
+) -> Option<&crate::kernel::NamedSolid> {
+    evaluated
         .evaluation()
         .ordered_body_slots()
-        .find(|((slot_fid, _), _)| *slot_fid == fid)?;
+        .find(|((slot_fid, _), _)| *slot_fid == fid)
+        .map(|(_, solid)| solid)
+}
+
+type EvalCtx<'a> = (
+    &'a oblikovati_foundation::EvaluationScope,
+    oblikovati_foundation::DocumentGuid,
+);
+
+fn extract_edge_nurbs(
+    solid: &crate::kernel::NamedSolid,
+    (scope, guid): EvalCtx<'_>,
+    edge_key: &str,
+) -> Option<NurbsCurve3D> {
     let geom = solid.body_edge_geometry(scope, guid, edge_key, true).ok()?;
     nurbs_from_bspline_curve(geom.curve.bspline.as_ref()?).ok()
+}
+
+fn adjacent_from_solid(
+    solid: &crate::kernel::NamedSolid,
+    (scope, guid): EvalCtx<'_>,
+    (feature, fid): (&str, FeatureId),
+    edge_key: &str,
+) -> Option<AdjacentSurface> {
+    let (patch, edge, face_index) = solid
+        .adjacent_bspline_boundary_for_edge(scope, guid, edge_key)
+        .ok()??;
+    let geom_ref = Some(surface_body_ref(feature, fid, face_index));
+    Some(AdjacentSurface {
+        patch,
+        edge,
+        geom_ref,
+    })
+}
+
+fn surface_body_ref(feature: &str, fid: FeatureId, face_index: usize) -> SurfacingGeometryRef {
+    SurfacingGeometryRef::SurfaceBody {
+        feature: feature.to_owned(),
+        feature_id: Some(fid),
+        face_index,
+        reference_key: None,
+    }
 }
 
 fn nurbs_from_bspline_curve(bs: &BsplineCurveModel) -> Result<NurbsCurve3D, String> {
     let deg = usize::try_from(bs.degree).map_err(|_| "negative curve degree".to_string())?;
     let pts: Vec<[f64; 3]> = bs.poles.iter().map(|p| [p.x, p.y, p.z]).collect();
     NurbsCurve3D::from_explicit(deg, pts, bs.weights.clone(), bs.knots.clone())
-}
-
-fn resolve_adjacent_surface_edge(
-    doc: &PartDocument,
-    feature: &str,
-    fid: FeatureId,
-    curve: &NurbsCurve3D,
-    label: &str,
-) -> Option<(NurbsSurfacePatch, SurfaceBoundaryEdge)> {
-    let surf_ref = SurfacingGeometryRef::SurfaceBody {
-        feature: feature.to_owned(),
-        feature_id: Some(fid),
-        face_index: 0,
-        reference_key: None,
-    };
-    let (patch, _) = resolve_surface_body_ref(&doc.to_eval_snapshot(), &surf_ref).ok()?;
-    let side = match_curve_to_patch_edge(&patch, curve, label)?;
-    Some((patch, side))
 }

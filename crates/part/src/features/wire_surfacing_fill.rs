@@ -18,10 +18,10 @@ use crate::{
         wire_helpers::wire_err,
         wire_surfacing_boundary_patch::{BoundaryLoopEdge, loop_edges_to_square},
         wire_surfacing_refs::{
-            ResolvedSurfaceInput, collect_refs, eval_length_expr, finalize_with_eval_options,
-            finalize_with_mesh_options, finalize_with_refs, locate_named_body_feature,
-            parse_continuity_str, resolve_canonical_surface, resolve_last_n_surfaces,
-            resolve_latest_surface_input, single_body_refs,
+            AdjacentSurface, ResolvedSurfaceInput, collect_refs, eval_length_expr,
+            finalize_with_eval_options, finalize_with_mesh_options, finalize_with_refs,
+            locate_named_body_feature, parse_continuity_str, resolve_canonical_surface,
+            resolve_last_n_surfaces, resolve_latest_surface_input, single_body_refs,
         },
     },
     surfacing::{
@@ -49,18 +49,22 @@ pub(crate) fn wire_add_fill_surface(
     let args: FillSurface =
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_FILL_SURFACE, e))?;
     let cont = parse_continuity_str(&args.continuity, "fillSurface.continuity")?;
-    let n_sides = validate_fill_sides(args.sides)?;
-    let surfaces = resolve_last_n_surfaces(doc, eval, n_sides, KIND_FILL_SURFACE)?;
+    let n = validate_fill_sides(args.sides)?;
+    let surfaces = resolve_last_n_surfaces(doc, eval, n, KIND_FILL_SURFACE)?;
     let (op, b_opts) = build_n_sided_fill_op(&surfaces, cont)?;
-    let refs = SurfacingInputRefs {
-        body_refs: collect_refs(surfaces.into_iter().map(|s| s.geom_ref)),
-        ..Default::default()
-    };
-    let eval_opts = SurfacingEvalOptions {
+    let refs = fill_surface_refs(surfaces);
+    let opts = SurfacingEvalOptions {
         mesh_options: None,
         boundary_options: Some(b_opts),
     };
-    finalize_with_eval_options(doc, KIND_FILL_SURFACE, None, op, refs, eval_opts)
+    finalize_with_eval_options(doc, KIND_FILL_SURFACE, None, op, refs, opts)
+}
+
+fn fill_surface_refs(surfaces: Vec<ResolvedSurfaceInput>) -> SurfacingInputRefs {
+    SurfacingInputRefs {
+        body_refs: collect_refs(surfaces.into_iter().map(|s| s.geom_ref)),
+        ..Default::default()
+    }
 }
 
 fn validate_fill_sides(sides: i64) -> Result<usize, DomainError> {
@@ -98,18 +102,38 @@ fn build_n_sided_fill_op(
     let center = points_centroid(surfaces.iter().map(|s| s.patch.eval(0.5, 0.5)));
     let raw = surfaces
         .iter()
-        .map(|s| facing_boundary_edge(&s.patch, center, cont))
+        .map(|s| facing_boundary_edge(s, center, cont))
         .collect::<Result<Vec<_>, _>>()?;
     let ordered = order_boundary_loop(raw);
     let closed = close_loop_edges(ordered, KIND_FILL_SURFACE)?;
-    loop_edges_to_square(closed, 0.0, Vec::new(), KIND_FILL_SURFACE)
+    loop_edges_to_square(closed, 0.0, Vec::new(), Vec::new(), KIND_FILL_SURFACE)
 }
 
 fn facing_boundary_edge(
-    patch: &NurbsSurfacePatch,
+    surf: &ResolvedSurfaceInput,
     center: [f64; 3],
     continuity: ContinuityOrder,
 ) -> Result<BoundaryLoopEdge, DomainError> {
+    let (edge, curve) = closest_boundary_edge(&surf.patch, center)?;
+    let adjacent = AdjacentSurface {
+        patch: surf.patch.clone(),
+        edge,
+        geom_ref: surf.geom_ref.clone(),
+    };
+    Ok(BoundaryLoopEdge {
+        curve,
+        adjacent: Some(adjacent),
+        continuity,
+        tangent_scale: 1.0,
+        geom_ref: None,
+        reversed: false,
+    })
+}
+
+fn closest_boundary_edge(
+    patch: &NurbsSurfacePatch,
+    center: [f64; 3],
+) -> Result<(SurfaceBoundaryEdge, NurbsCurve3D), DomainError> {
     let mut best: Option<(f64, SurfaceBoundaryEdge, NurbsCurve3D)> = None;
     for side in ALL_BOUNDARY_EDGES {
         let curve = extract_patch_edge_curve(patch, side, KIND_FILL_SURFACE)?;
@@ -118,16 +142,8 @@ fn facing_boundary_edge(
             best = Some((d2, side, curve));
         }
     }
-    let (_, master_edge, curve) =
-        best.ok_or_else(|| wire_err(KIND_FILL_SURFACE, "non-empty surface boundary"))?;
-    Ok(BoundaryLoopEdge {
-        curve,
-        adjacent: Some((patch.clone(), master_edge)),
-        continuity,
-        tangent_scale: 1.0,
-        geom_ref: None,
-        reversed: false,
-    })
+    best.map(|(_, side, curve)| (side, curve))
+        .ok_or_else(|| wire_err(KIND_FILL_SURFACE, "non-empty surface boundary"))
 }
 
 fn order_boundary_loop(edges: Vec<BoundaryLoopEdge>) -> Vec<BoundaryLoopEdge> {
@@ -175,32 +191,6 @@ fn orient_ccw(curve: NurbsCurve3D, center: [f64; 3], ax: usize, ay: usize) -> Nu
     }
 }
 
-/// Match a 3D curve against the 4 natural boundary edges of `patch` within `1e-2` cm.
-pub(super) fn match_curve_to_patch_edge(
-    patch: &NurbsSurfacePatch,
-    curve: &NurbsCurve3D,
-    label: &str,
-) -> Option<SurfaceBoundaryEdge> {
-    let n = curve.normalized_domain();
-    let p = [n.eval(0.0), n.eval(0.5), n.eval(1.0)];
-    ALL_BOUNDARY_EDGES
-        .into_iter()
-        .filter_map(|s| {
-            let e = extract_patch_edge_curve(patch, s, label).ok()?;
-            let (e0, em, e1) = (e.eval(0.0), e.eval(0.5), e.eval(1.0));
-            let fwd = vec3::dist(e0, p[0])
-                .max(vec3::dist(em, p[1]))
-                .max(vec3::dist(e1, p[2]));
-            let rev = vec3::dist(e1, p[0])
-                .max(vec3::dist(em, p[1]))
-                .max(vec3::dist(e0, p[2]));
-            Some((s, fwd.min(rev)))
-        })
-        .min_by(|a, b| a.1.total_cmp(&b.1))
-        .filter(|(_, err)| *err <= 1e-2)
-        .map(|(s, _)| s)
-}
-
 /// Extract the exact normalized boundary `NurbsCurve3D` for `edge` on `patch`.
 pub(super) fn extract_patch_edge_curve(
     patch: &NurbsSurfacePatch,
@@ -244,21 +234,34 @@ pub(super) fn close_loop_edges(
     if n < 3 {
         return Ok(edges);
     }
-    let starts: Vec<_> = (0..n)
-        .map(|k| {
-            vec3::lerp(
-                edges[(k + n - 1) % n].curve.eval(1.0),
-                edges[k].curve.eval(0.0),
-                0.5,
-            )
-        })
-        .collect();
+    let starts = loop_corner_midpoints(&edges);
     edges
         .into_iter()
         .enumerate()
-        .map(|(k, mut e)| {
-            e.curve = blend_curve_endpoints(&e.curve, starts[k], starts[(k + 1) % n], label)?;
-            Ok(e)
+        .map(|(k, e)| close_single_edge(e, starts[k], starts[(k + 1) % n], label))
+        .collect()
+}
+
+fn close_single_edge(
+    mut edge: BoundaryLoopEdge,
+    start: [f64; 3],
+    end: [f64; 3],
+    label: &str,
+) -> Result<BoundaryLoopEdge, DomainError> {
+    let (curve, shifted) = blend_curve_endpoints(&edge.curve, start, end, label)?;
+    edge.curve = curve;
+    if shifted && let Some(adj) = edge.adjacent.as_mut() {
+        adj.geom_ref = None;
+    }
+    Ok(edge)
+}
+
+fn loop_corner_midpoints(edges: &[BoundaryLoopEdge]) -> Vec<[f64; 3]> {
+    let n = edges.len();
+    (0..n)
+        .map(|k| {
+            let prev_end = edges[(k + n - 1) % n].curve.eval(1.0);
+            vec3::lerp(prev_end, edges[k].curve.eval(0.0), 0.5)
         })
         .collect()
 }
@@ -268,29 +271,28 @@ fn blend_curve_endpoints(
     target_start: [f64; 3],
     target_end: [f64; 3],
     label: &str,
-) -> Result<NurbsCurve3D, DomainError> {
+) -> Result<(NurbsCurve3D, bool), DomainError> {
     let ds = vec3::sub(target_start, curve.eval(0.0));
     let de = vec3::sub(target_end, curve.eval(1.0));
     if vec3::norm(ds) <= COONS_CORNER_TOLERANCE && vec3::norm(de) <= COONS_CORNER_TOLERANCE {
-        return Ok(curve.clone());
+        return Ok((curve.clone(), false));
     }
-    let last = curve.control_points.len().saturating_sub(1).max(1) as f64;
-    let pts: Vec<_> = curve
-        .control_points
-        .iter()
+    let pts = linear_shift_cvs(&curve.control_points, ds, de);
+    let (w, k) = (curve.weights.clone(), curve.knots.clone());
+    let blended =
+        NurbsCurve3D::from_explicit(curve.degree, pts, w, k).map_err(|e| wire_err(label, e))?;
+    Ok((blended, true))
+}
+
+fn linear_shift_cvs(cvs: &[[f64; 3]], ds: [f64; 3], de: [f64; 3]) -> Vec<[f64; 3]> {
+    let last = cvs.len().saturating_sub(1).max(1) as f64;
+    cvs.iter()
         .enumerate()
         .map(|(i, &p)| {
             let t = (i as f64) / last;
             vec3::add(p, vec3::add(vec3::scale(ds, 1.0 - t), vec3::scale(de, t)))
         })
-        .collect();
-    NurbsCurve3D::from_explicit(
-        curve.degree,
-        pts,
-        curve.weights.clone(),
-        curve.knots.clone(),
-    )
-    .map_err(|e| wire_err(label, e))
+        .collect()
 }
 
 /// Parse `features.add` for canonical `fitSurface`.

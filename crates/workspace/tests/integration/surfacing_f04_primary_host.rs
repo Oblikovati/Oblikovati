@@ -13,6 +13,9 @@ use oblikovati_api::{
         *,
     },
 };
+
+#[path = "surfacing_f04_multiside_host.rs"]
+mod multiside;
 use oblikovati_foundation::{DocumentGuid, GuidSource, IdentityTransitionError};
 use oblikovati_storage::MemoryDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
@@ -107,18 +110,27 @@ fn eval_last_surface_center_z(host: &dyn Caller) -> f64 {
         .unwrap()
 }
 
+fn closest_pt_dist(host: &dyn Caller, body_key: &str, pt: [f64; 3]) -> f64 {
+    let cp = eval_face(host, body_key, FACE_EVAL_CLOSEST_POINT, json!(pt))["points"]
+        .as_array()
+        .unwrap()
+        .clone();
+    let (dx, dy, dz) = (
+        cp[0].as_f64().unwrap() - pt[0],
+        cp[1].as_f64().unwrap() - pt[1],
+        cp[2].as_f64().unwrap() - pt[2],
+    );
+    (dx * dx + dy * dy + dz * dz).sqrt()
+}
+
 fn normal_angle_at_point_deg(host: &dyn Caller, key_a: &str, key_b: &str, pt: [f64; 3]) -> f64 {
     let sample = |key: &str| {
         let uvs = eval_face(host, key, FACE_EVAL_CLOSEST_POINT, json!(pt))["uvs"]
             .as_array()
             .unwrap()
             .clone();
-        let n = eval_face(
-            host,
-            key,
-            FACE_EVAL_NORMAL_AT_PARAM,
-            json!([uvs[0].as_f64().unwrap(), uvs[1].as_f64().unwrap()]),
-        )["normals"]
+        let p = json!([uvs[0].as_f64().unwrap(), uvs[1].as_f64().unwrap()]);
+        let n = eval_face(host, key, FACE_EVAL_NORMAL_AT_PARAM, p)["normals"]
             .as_array()
             .unwrap()
             .clone();
@@ -237,7 +249,6 @@ fn surfacing_f04_primary_surfaces_all_canonical_kinds_undo_and_opd_roundtrip() {
             call(host, METHOD_FEATURES_GET, json!({ "id": id }))["feature"]["id"],
             id
         );
-
         call(host, METHOD_TRANSACTION_UNDO, json!({}));
         assert!(!call_err(host, METHOD_FEATURES_GET, json!({ "id": id })).is_empty());
         call(host, METHOD_TRANSACTION_REDO, json!({}));
@@ -460,26 +471,15 @@ fn surfacing_f04_boundary_patch_multi_edge_crown_guides_and_errors() {
         };
         add_ok(host, &mk("tangent"));
         let z_base = eval_last_surface_center_z(host);
-
         let mut crowned = mk("");
         crowned.boundary_continuities = Some(["g1", "g0", "g1", "g0"].map(str::to_owned).to_vec());
         crowned.crown = "1.5 cm".into();
         add_ok(host, &crowned);
-        let z_crown = eval_last_surface_center_z(host);
-        assert!(
-            (z_crown - z_base).abs() > 0.5,
-            "base={z_base}, crown={z_crown}"
-        );
-
+        assert!((eval_last_surface_center_z(host) - z_base).abs() > 0.5);
         let mut guided = mk("free");
         guided.guide_rail_refs = Some(vec![rail]);
         add_ok(host, &guided);
-        let z_guided = eval_last_surface_center_z(host);
-        assert!(
-            (z_guided - z_base).abs() > 1.0,
-            "base={z_base}, guided={z_guided}"
-        );
-
+        assert!((eval_last_surface_center_z(host) - z_base).abs() > 1.0);
         assert!(
             err_add(host, featureargs::KIND_BOUNDARY_PATCH, json!(mk("bogus")))
                 .contains("condition")
