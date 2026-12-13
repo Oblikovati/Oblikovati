@@ -105,3 +105,246 @@ fn knot_spacing_and_progressive_degree_affect_cv_and_ep_curves_with_serde_defaul
     assert_eq!(legacy_ep.knot_spacing, KnotSpacing::Chord);
     assert!(!legacy_ep.progressive_degree);
 }
+
+#[test]
+fn rational_and_custom_knot_edit_point_curve_interpolates_every_edit_point() {
+    let pts = [
+        [0.0, 0.0, 0.0],
+        [1.0, 2.0, 0.5],
+        [3.0, 1.0, -0.3],
+        [4.5, 0.2, 0.4],
+    ];
+    let weights = [1.0, 3.0, 2.0, 1.0];
+    let knots = [0.0, 0.0, 0.0, 0.0, 2.0, 2.0, 2.0, 2.0];
+    let curve = NurbsCurve3D::interpolate_edit_points_rational(
+        3,
+        &pts,
+        KnotSpacing::Chord,
+        false,
+        Some(&weights),
+        Some(&knots),
+    )
+    .expect("rational custom-knot edit-point curve");
+    assert_eq!(curve.weights.as_deref(), Some(weights.as_slice()));
+    assert_eq!(curve.knots, knots);
+    let params = edit_point_parameters(&pts, KnotSpacing::Chord).expect("params");
+    for (idx, (&pt, &p)) in pts.iter().zip(params.iter()).enumerate() {
+        let u = p * 2.0;
+        let err = vec3::dist(curve.eval(u), pt);
+        assert!(err < 1e-6, "EP {idx} at u={u} missed by {err}");
+    }
+
+    // Multi-span rational curve with explicit interior knot.
+    let pts5 = [
+        [0.0, 0.0, 0.0],
+        [1.0, 1.8, 0.2],
+        [2.5, 2.2, 0.7],
+        [4.0, 0.6, 0.1],
+        [5.5, 1.2, -0.4],
+    ];
+    let weights5 = [1.0, 2.5, 0.7, 3.0, 1.0];
+    let knots5 = [0.0, 0.0, 0.0, 0.0, 0.45, 1.0, 1.0, 1.0, 1.0];
+    let curve5 = NurbsCurve3D::interpolate_edit_points_rational(
+        3,
+        &pts5,
+        KnotSpacing::Chord,
+        false,
+        Some(&weights5),
+        Some(&knots5),
+    )
+    .expect("5-pt rational custom-knot curve");
+    assert_eq!(curve5.weights.as_deref(), Some(weights5.as_slice()));
+    assert_eq!(curve5.knots, knots5);
+    let params5 = edit_point_parameters(&pts5, KnotSpacing::Chord).expect("params5");
+    for (idx, (&pt, &u)) in pts5.iter().zip(params5.iter()).enumerate() {
+        let err = vec3::dist(curve5.eval(u), pt);
+        assert!(err < 1e-6, "5-pt EP {idx} at u={u} missed by {err}");
+    }
+}
+
+#[test]
+fn rational_edit_point_curve_declines_invalid_weights_and_knots() {
+    let pts = [
+        [0.0, 0.0, 0.0],
+        [1.0, 1.0, 0.0],
+        [2.0, 1.0, 0.0],
+        [3.0, 0.0, 0.0],
+    ];
+    assert!(
+        NurbsCurve3D::interpolate_edit_points_rational(
+            3,
+            &pts,
+            KnotSpacing::Chord,
+            false,
+            Some(&[1.0, 2.0]),
+            None,
+        )
+        .is_err()
+    );
+    assert!(
+        NurbsCurve3D::interpolate_edit_points_rational(
+            3,
+            &pts,
+            KnotSpacing::Chord,
+            false,
+            Some(&[1.0, 0.0, 2.0, 1.0]),
+            None,
+        )
+        .is_err()
+    );
+    assert!(
+        NurbsCurve3D::interpolate_edit_points_rational(
+            3,
+            &pts,
+            KnotSpacing::Chord,
+            false,
+            None,
+            Some(&[0.0, 0.1, 0.2, 0.3, 0.7, 0.8, 0.9, 1.0]),
+        )
+        .is_err()
+    );
+    assert!(
+        NurbsCurve3D::interpolate_edit_points_rational(
+            3,
+            &pts,
+            KnotSpacing::Chord,
+            false,
+            None,
+            Some(&[0.0, 0.0, 0.0, 0.0, 1.0, 0.5, 1.0, 1.0]),
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn cv_curve_and_edit_point_endpoint_snaps_satisfy_g0_g1_g2_g3() {
+    use crate::surfacing::blend_curve::{BlendEndpointState, CurveEnd};
+    use crate::surfacing::tool_contract::ContinuityOrder;
+
+    let parent_a = NurbsCurve3D::from_cvs(
+        3,
+        vec![
+            [-6.0, 0.0, 0.0],
+            [-4.0, 2.0, 0.3],
+            [-2.0, 2.2, 0.7],
+            [0.0, 1.0, 0.5],
+        ],
+        None,
+    )
+    .expect("parent_a");
+    let start_state = BlendEndpointState::from_curve_start(&parent_a, CurveEnd::End).expect("st");
+
+    for order in [
+        ContinuityOrder::G0Position,
+        ContinuityOrder::G1Tangent,
+        ContinuityOrder::G2Curvature,
+        ContinuityOrder::G3CurvatureRate,
+    ] {
+        let snap = CurveSnapConstraint {
+            state: start_state,
+            continuity: order,
+            scale: 1.0,
+        };
+        let cv_base = NurbsCurve3D::from_cvs_with_options(
+            3,
+            vec![
+                [0.5, 0.0, 0.0],
+                [2.0, 0.5, 0.2],
+                [4.0, 1.0, 0.0],
+                [6.0, 0.5, -0.2],
+                [8.0, 0.0, 0.0],
+            ],
+            Some(vec![1.0, 2.0, 1.5, 1.2, 1.0]),
+            KnotSpacing::Chord,
+            false,
+        )
+        .expect("cv_base");
+        let snapped_cv = cv_base
+            .with_endpoint_snaps(Some(&snap), None)
+            .expect("snapped cv");
+        let (t0, _) = snapped_cv.domain();
+        assert!(vec3::dist(snapped_cv.eval(t0), start_state.point) < 1e-10);
+        if order != ContinuityOrder::G0Position {
+            let t_hat = snapped_cv.unit_tangent(t0).expect("cv tangent");
+            assert!(vec3::dist(t_hat, start_state.tangent) < 1e-8);
+        }
+        if matches!(
+            order,
+            ContinuityOrder::G2Curvature | ContinuityOrder::G3CurvatureRate
+        ) {
+            assert!(vec3::dist(snapped_cv.curvature_vector(t0), start_state.curvature) < 1e-7);
+        }
+        if order == ContinuityOrder::G3CurvatureRate {
+            assert!(
+                vec3::dist(
+                    snapped_cv.curvature_rate_vector(t0),
+                    start_state.d3.expect("d3")
+                ) < 1e-6
+            );
+        }
+
+        let ep_pts = [
+            [0.5, 0.0, 0.0],
+            [2.5, 0.5, 0.3],
+            [5.0, -0.4, 0.1],
+            [7.5, 0.2, -0.2],
+        ];
+        let snapped_ep = NurbsCurve3D::interpolate_edit_points_with_snaps(
+            3,
+            &ep_pts,
+            KnotSpacing::Chord,
+            false,
+            None,
+            None,
+            Some(&snap),
+            None,
+        )
+        .expect("snapped ep");
+        let (e0, _) = snapped_ep.domain();
+        assert!(vec3::dist(snapped_ep.eval(e0), start_state.point) < 1e-10);
+        let mut pinned_pts = ep_pts;
+        pinned_pts[0] = start_state.point;
+        let ep_params = edit_point_parameters(&pinned_pts, KnotSpacing::Chord).expect("ep_params");
+        for (i, (&q, &u)) in pinned_pts.iter().zip(ep_params.iter()).enumerate() {
+            let err = vec3::dist(snapped_ep.eval(u), q);
+            assert!(err < 1e-6, "snapped EP {i} ({order:?}) missed by {err}");
+        }
+        if order != ContinuityOrder::G0Position {
+            let t_hat = snapped_ep.unit_tangent(e0).expect("ep tangent");
+            assert!(vec3::dist(t_hat, start_state.tangent) < 1e-8);
+        }
+        if matches!(
+            order,
+            ContinuityOrder::G2Curvature | ContinuityOrder::G3CurvatureRate
+        ) {
+            assert!(vec3::dist(snapped_ep.curvature_vector(e0), start_state.curvature) < 1e-7);
+        }
+        if order == ContinuityOrder::G3CurvatureRate {
+            assert!(
+                vec3::dist(
+                    snapped_ep.curvature_rate_vector(e0),
+                    start_state.d3.expect("d3")
+                ) < 1e-6
+            );
+        }
+    }
+
+    // Declines G3 when CV curve has fewer than 5 CVs.
+    let short_cv = NurbsCurve3D::from_cvs(
+        3,
+        vec![
+            [0.0, 0.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [2.0, 1.0, 0.0],
+            [3.0, 0.0, 0.0],
+        ],
+        None,
+    )
+    .expect("short_cv");
+    let g3_snap = CurveSnapConstraint {
+        state: start_state,
+        continuity: ContinuityOrder::G3CurvatureRate,
+        scale: 1.0,
+    };
+    assert!(short_cv.with_endpoint_snaps(Some(&g3_snap), None).is_err());
+}

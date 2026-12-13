@@ -92,3 +92,67 @@ fn asymmetric_blend_supports_mixed_continuity_and_scales() {
     assert!(ja.satisfies(ContinuityOrder::G1Tangent, tol));
     assert!(jb.satisfies(ContinuityOrder::G2Curvature, tol));
 }
+
+#[test]
+fn blend_between_curves_param_mode_matches_interior_points_and_g1_g2() {
+    let (curve_a, curve_b) = parent_curves();
+    let opts = BlendBetweenCurvesOptions {
+        start_continuity: Some(ContinuityOrder::G2Curvature),
+        end_continuity: Some(ContinuityOrder::G2Curvature),
+        param_a: Some(0.5),
+        param_b: Some(0.25),
+        ..Default::default()
+    };
+    let built = build_blend_between_curves(&curve_a, &curve_b, &opts).expect("param blend");
+    let (b0, b1) = built.curve.domain();
+    assert!(vec3::dist(built.curve.eval(b0), curve_a.eval(0.5)) < 1e-10);
+    assert!(vec3::dist(built.curve.eval(b1), curve_b.eval(0.25)) < 1e-10);
+    assert!(
+        vec3::dist(
+            built.curve.unit_tangent(b0).expect("start tan"),
+            curve_a.unit_tangent(0.5).expect("a tan"),
+        ) < 1e-8
+    );
+    assert!(
+        vec3::dist(
+            built.curve.unit_tangent(b1).expect("end tan"),
+            curve_b.unit_tangent(0.25).expect("b tan"),
+        ) < 1e-8
+    );
+    assert!(
+        vec3::dist(
+            built.curve.curvature_vector(b0),
+            curve_a.curvature_vector(0.5)
+        ) < 1e-7
+    );
+    assert!(
+        vec3::dist(
+            built.curve.curvature_vector(b1),
+            curve_b.curvature_vector(0.25)
+        ) < 1e-7
+    );
+
+    // Flip start reverses the tangent at param_a.
+    let flipped_opts = BlendBetweenCurvesOptions {
+        flip_start: true,
+        ..opts
+    };
+    let flipped =
+        build_blend_between_curves(&curve_a, &curve_b, &flipped_opts).expect("flipped param blend");
+    let t_flip = flipped.curve.unit_tangent(b0).expect("flipped tan");
+    let t_a = curve_a.unit_tangent(0.5).expect("a tan");
+    assert!(vec3::dot(t_flip, t_a) < -0.999_999);
+
+    // Out-of-range parameters are rejected cleanly.
+    let bad_a = BlendBetweenCurvesOptions {
+        param_a: Some(1.25),
+        ..Default::default()
+    };
+    assert!(build_blend_between_curves(&curve_a, &curve_b, &bad_a).is_err());
+    let bad_b = BlendBetweenCurvesOptions {
+        param_b: Some(-0.1),
+        ..Default::default()
+    };
+    assert!(build_blend_between_curves(&curve_a, &curve_b, &bad_b).is_err());
+    assert!(BlendEndpointState::from_curve_at_param(&curve_a, 2.0, false).is_err());
+}
