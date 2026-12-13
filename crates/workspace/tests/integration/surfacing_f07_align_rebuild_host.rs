@@ -1,11 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Headless `WorkspaceHost` integration tests for F07 surface continuity alignment,
-//! rebuild, fairing, and 3D curve editing (#4254, #4261).
+//! Headless `WorkspaceHost` integration tests for canonical F07 surface continuity alignment
+//! (`alignSurface`), rebuild (`rebuildSurface`), fairing (`fairSurface`), and `#4254` explicit
+//! zero validation (#4254, #4261).
 
-use oblikovati_api::{client::Caller, wire::*};
+use oblikovati_api::{
+    client::Caller,
+    wire::{
+        featureargs::{self, AlignSurface, FairSurface, NetworkSurface, RebuildSurface},
+        *,
+    },
+};
 use oblikovati_foundation::{DocumentGuid, GuidSource, IdentityTransitionError};
 use oblikovati_storage::MemoryDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
+use serde::Serialize;
 use serde_json::{Value, json};
 
 #[derive(Default)]
@@ -35,43 +43,43 @@ fn call_err(host: &dyn Caller, method: &str, payload: Value) -> String {
         .to_string()
 }
 
-fn cubic_patch(x0: f64, z_bump: f64) -> Value {
-    let mut rows = Vec::new();
-    for ui in 0..4 {
-        let mut row = Vec::new();
-        for vi in 0..4 {
-            let x = x0 + (ui as f64) * 2.0;
-            let y = (vi as f64) * 2.0;
-            let z = if ui == 1 || ui == 2 { z_bump } else { 0.0 };
-            row.push(json!([x, y, z]));
-        }
-        rows.push(Value::Array(row));
-    }
-    json!({
-        "uDegree": 3,
-        "vDegree": 3,
-        "uKnots": [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0],
-        "vKnots": [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0],
-        "cvGrid": rows
-    })
+fn add_dto<T: featureargs::Arg + Serialize>(host: &dyn Caller, dto: &T) -> Value {
+    call(
+        host,
+        METHOD_FEATURES_ADD,
+        json!({ "kind": dto.kind(), "args": dto }),
+    )
 }
 
-fn sample_cubic_curve() -> Value {
-    json!({
-        "degree": 3,
-        "knots": [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0],
-        "controlPoints": [
-            [0.0, 0.0, 0.0],
-            [2.0, 1.2, 0.4],
-            [4.0, 0.8, 0.9],
-            [6.0, 0.0, 0.1]
-        ],
-        "weights": [1.0, 1.0, 1.0, 1.0]
-    })
+fn add_cubic_patch(host: &dyn Caller, x0: f64, z_bump: f64) -> (u64, String) {
+    let row = |y: f64| {
+        Some(vec![
+            Some(vec![x0, y, 0.0]),
+            Some(vec![x0 + 2.0, y, z_bump]),
+            Some(vec![x0 + 4.0, y, z_bump]),
+            Some(vec![x0 + 6.0, y, 0.0]),
+        ])
+    };
+    let added = add_dto(
+        host,
+        &NetworkSurface {
+            u_curves: Some(vec![row(0.0), row(2.0), row(4.0), row(6.0)]),
+            v_curves: None,
+        },
+    );
+    let key = call(host, METHOD_BODY_LIST, json!({}))["bodies"]
+        .as_array()
+        .unwrap()
+        .last()
+        .unwrap()["key"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    (added["id"].as_u64().unwrap(), key)
 }
 
 #[test]
-fn surfacing_f07_align_rebuild_fair_and_curve_edits_roundtrip() {
+fn surfacing_f07_align_rebuild_fair_roundtrip() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
     let mut guids = AlignGuids::default();
     let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
@@ -80,89 +88,72 @@ fn surfacing_f07_align_rebuild_fair_and_curve_edits_roundtrip() {
         METHOD_DOCUMENTS_CREATE,
         json!({ "type": "part", "name": "SurfacingF07AlignRebuild" }),
     );
+    let (id_m, key_m) = add_cubic_patch(&host, 0.0, 0.2);
+    let (id_s, key_s) = add_cubic_patch(&host, 6.0, 0.6);
 
-    let align = call(
+    let align = add_dto(
         &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "alignSurface",
-            "args": {
-                "name": "G2MasterSlaveAlign",
-                "masterSurface": cubic_patch(0.0, 0.2),
-                "masterEdge": "uMax",
-                "slaveSurface": cubic_patch(6.0, 0.6),
-                "slaveEdge": "uMin",
-                "continuity": "g2Curvature"
-            }
-        }),
+        &AlignSurface {
+            master_feature_id: id_m,
+            master_face_key: key_m,
+            master_edge_key: "uMax".into(),
+            slave_feature_id: id_s,
+            slave_face_key: key_s,
+            slave_edge_key: "uMin".into(),
+            continuity: "g2".into(),
+            modify_mode: "project".into(),
+            tangent_scale: "1.0".into(),
+            curvature_scale: "1.0".into(),
+        },
     );
-    assert_eq!(align["name"], "G2MasterSlaveAlign");
+    let align_id = align["id"].as_u64().unwrap();
+    let align_key = call(&host, METHOD_BODY_LIST, json!({}))["bodies"]
+        .as_array()
+        .unwrap()
+        .last()
+        .unwrap()["key"]
+        .as_str()
+        .unwrap()
+        .to_owned();
 
-    let rebuild = call(
+    let rebuild = add_dto(
         &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "rebuildSurface",
-            "args": {
-                "name": "RebuildCubic4x4",
-                "baseSurface": cubic_patch(0.0, 0.3),
-                "degreeU": 3,
-                "degreeV": 3,
-                "spansU": 2,
-                "spansV": 2
-            }
-        }),
+        &RebuildSurface {
+            target_feature_id: align_id,
+            target_face_key: align_key,
+            degree_u: 3,
+            degree_v: 3,
+            spans_u: 2,
+            spans_v: 2,
+            ..Default::default()
+        },
     );
-    assert_eq!(rebuild["name"], "RebuildCubic4x4");
+    let rebuild_id = rebuild["id"].as_u64().unwrap();
+    let rebuild_key = call(&host, METHOD_BODY_LIST, json!({}))["bodies"]
+        .as_array()
+        .unwrap()
+        .last()
+        .unwrap()["key"]
+        .as_str()
+        .unwrap()
+        .to_owned();
 
-    let fair = call(
+    let fair = add_dto(
         &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "fairSurface",
-            "args": {
-                "name": "FairClassAPatch",
-                "baseSurface": cubic_patch(0.0, 0.5),
-                "smoothingFactor": "0.4",
-                "iterations": 8,
-                "lockBoundary": true
-            }
-        }),
+        &FairSurface {
+            target_feature_id: rebuild_id,
+            target_face_key: rebuild_key,
+            smoothing_factor: "0.4".into(),
+            iterations: 8,
+            lock_boundary: true,
+            ..Default::default()
+        },
     );
-    assert_eq!(fair["name"], "FairClassAPatch");
-
-    for (kind, name, args) in [
-        (
-            "reverseCurve",
-            "ReversedCrv",
-            json!({ "name": "ReversedCrv", "curve": sample_cubic_curve() }),
-        ),
-        (
-            "rebuildCurve",
-            "RebuiltCrv",
-            json!({ "name": "RebuiltCrv", "curve": sample_cubic_curve(), "degree": 3, "spans": 3 }),
-        ),
-        (
-            "fairCurve",
-            "FairedCrv",
-            json!({ "name": "FairedCrv", "curve": sample_cubic_curve(), "smoothingFactor": 0.4, "iterations": 6, "lockEndTangents": true }),
-        ),
-        (
-            "planarizeCurve",
-            "PlanarizedCrv",
-            json!({ "name": "PlanarizedCrv", "curve": sample_cubic_curve(), "planeOrigin": [0.0, 0.0, 0.0], "planeNormal": [0.0, 0.0, 1.0] }),
-        ),
-    ] {
-        let added = call(
-            &host,
-            METHOD_FEATURES_ADD,
-            json!({ "kind": kind, "args": args }),
-        );
-        assert_eq!(added["name"], name);
-    }
-
     let fair_id = fair["id"].as_u64().expect("fair id");
+    assert!(fair["health"].as_str().unwrap_or_default().is_empty());
+
     call(&host, METHOD_TRANSACTION_UNDO, json!({}));
+    assert!(!call_err(&host, METHOD_FEATURES_GET, json!({ "id": fair_id })).is_empty());
     call(&host, METHOD_TRANSACTION_REDO, json!({}));
 
     call(
@@ -176,13 +167,13 @@ fn surfacing_f07_align_rebuild_fair_and_curve_edits_roundtrip() {
         json!({ "fullDocumentName": "f07-align-rebuild.opd" }),
     );
     assert_eq!(
-        call(&host, METHOD_FEATURES_GET, json!({ "id": fair_id }))["feature"]["name"],
-        "FairClassAPatch"
+        call(&host, METHOD_FEATURES_GET, json!({ "id": fair_id }))["feature"]["id"],
+        fair_id
     );
 }
 
 #[test]
-fn surfacing_f07_declines_invalid_rebuild_and_fair_params() {
+fn surfacing_f07_declines_invalid_and_explicit_zero_rebuild_and_fair_params() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
     let mut guids = AlignGuids::default();
     let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
@@ -191,26 +182,72 @@ fn surfacing_f07_declines_invalid_rebuild_and_fair_params() {
         METHOD_DOCUMENTS_CREATE,
         json!({ "type": "part", "name": "BadF07" }),
     );
+    let (fid, key) = add_cubic_patch(&host, 0.0, 0.2);
+
     let err_spans = call_err(
         &host,
         METHOD_FEATURES_ADD,
         json!({
-            "kind": "rebuildSurface",
-            "args": { "baseSurface": cubic_patch(0.0, 0.2), "degreeU": 3, "degreeV": 3, "spansU": 0, "spansV": 2 }
+            "kind": featureargs::KIND_REBUILD_SURFACE,
+            "args": {
+                "targetFeatureId": fid,
+                "targetFaceKey": key,
+                "degreeU": 3,
+                "degreeV": 3,
+                "spansU": 0,
+                "spansV": 2
+            }
         }),
     );
     assert!(err_spans.contains("spansU"), "unexpected: {err_spans}");
+
+    let err_deg_u = call_err(
+        &host,
+        METHOD_FEATURES_ADD,
+        json!({
+            "kind": featureargs::KIND_REBUILD_SURFACE,
+            "args": {
+                "targetFeatureId": fid,
+                "targetFaceKey": key,
+                "degreeU": 0,
+                "degreeV": 3,
+                "spansU": 2,
+                "spansV": 2
+            }
+        }),
+    );
+    assert!(err_deg_u.contains("got 0"), "unexpected: {err_deg_u}");
 
     let err_fair = call_err(
         &host,
         METHOD_FEATURES_ADD,
         json!({
-            "kind": "fairSurface",
-            "args": { "baseSurface": cubic_patch(0.0, 0.2), "smoothingFactor": "1.5" }
+            "kind": featureargs::KIND_FAIR_SURFACE,
+            "args": FairSurface {
+                target_feature_id: fid,
+                target_face_key: key.clone(),
+                smoothing_factor: "1.5".into(),
+                ..Default::default()
+            }
         }),
     );
     assert!(
         err_fair.contains("smoothingFactor"),
         "unexpected: {err_fair}"
     );
+
+    let err_iters = call_err(
+        &host,
+        METHOD_FEATURES_ADD,
+        json!({
+            "kind": featureargs::KIND_FAIR_SURFACE,
+            "args": {
+                "targetFeatureId": fid,
+                "targetFaceKey": key,
+                "smoothingFactor": "0.4",
+                "iterations": 0
+            }
+        }),
+    );
+    assert!(err_iters.contains("got 0"), "unexpected: {err_iters}");
 }

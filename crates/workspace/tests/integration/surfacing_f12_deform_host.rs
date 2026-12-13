@@ -1,11 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Headless `WorkspaceHost` integration tests for `#4259` (F12: Deformation Rigs,
-//! FFD Lattices & Global Space Deformers).
+//! Headless `WorkspaceHost` integration tests for `#4259` (F12: Canonical `deform` covering
+//! Lattice FFD, Bend, Twist, Taper, Stretch, plus `#4259` `axisOrigin` regression proof).
 
-use oblikovati_api::{client::Caller, wire::*};
+use oblikovati_api::{
+    client::Caller,
+    wire::{
+        featureargs::{self, Deform, NetworkSurface},
+        *,
+    },
+};
 use oblikovati_foundation::{DocumentGuid, GuidSource, IdentityTransitionError};
 use oblikovati_storage::MemoryDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
+use serde::Serialize;
 use serde_json::{Value, json};
 
 #[derive(Default)]
@@ -35,23 +42,39 @@ fn call_err(host: &dyn Caller, method: &str, payload: Value) -> String {
         .to_string()
 }
 
-fn flat_patch_json() -> Value {
-    let mut cv_grid = Vec::new();
-    for iu in 0..4 {
-        let mut row = Vec::new();
-        for iv in 0..4 {
-            row.push([iu as f64 * 2.0, iv as f64 * 2.0, 0.0]);
-        }
-        cv_grid.push(row);
-    }
-    json!({
-        "uDegree": 3,
-        "vDegree": 3,
-        "uKnots": [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0],
-        "vKnots": [0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0],
-        "cvGrid": cv_grid,
-        "weights": vec![[1.0_f64; 4]; 4]
-    })
+fn add_dto<T: featureargs::Arg + Serialize>(host: &dyn Caller, dto: &T) -> Value {
+    call(
+        host,
+        METHOD_FEATURES_ADD,
+        json!({ "kind": dto.kind(), "args": dto }),
+    )
+}
+
+fn add_flat_panel(host: &dyn Caller) -> (u64, String) {
+    let row = |y: f64| {
+        Some(vec![
+            Some(vec![0.0, y, 0.0]),
+            Some(vec![2.0, y, 0.0]),
+            Some(vec![4.0, y, 0.0]),
+            Some(vec![6.0, y, 0.0]),
+        ])
+    };
+    let added = add_dto(
+        host,
+        &NetworkSurface {
+            u_curves: Some(vec![row(0.0), row(2.0), row(4.0), row(6.0)]),
+            v_curves: None,
+        },
+    );
+    let key = call(host, METHOD_BODY_LIST, json!({}))["bodies"]
+        .as_array()
+        .unwrap()
+        .last()
+        .unwrap()["key"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    (added["id"].as_u64().unwrap(), key)
 }
 
 #[test]
@@ -64,78 +87,34 @@ fn surfacing_f12_lattice_bend_twist_taper_stretch_undo_redo_and_opd_roundtrip() 
         METHOD_DOCUMENTS_CREATE,
         json!({ "type": "part", "name": "F12Deform" }),
     );
-    let base = flat_patch_json();
 
-    let ffd = call(
-        &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "latticeFfd",
-            "args": {
-                "name": "CrownFfd",
-                "baseSurface": base,
-                "magnitude": "0.6",
-                "axis": [1.0, 0.0, 0.0],
-                "latticeCounts": [3, 3, 2]
-            }
-        }),
-    );
-    assert_eq!(ffd["name"], "CrownFfd");
-    assert!(ffd["health"].as_str().unwrap_or_default().is_empty());
-
-    let bend = call(
-        &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "bendDeform",
-            "args": { "name": "RoofBend", "baseSurface": base, "magnitude": "25.0", "axis": [1.0, 0.0, 0.0] }
-        }),
-    );
-    assert!(bend["health"].as_str().unwrap_or_default().is_empty());
-
-    let twist = call(
-        &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "twistDeform",
-            "args": {
-                "name": "BladeTwist",
-                "baseSurface": base,
-                "magnitude": "20.0",
-                "axis": [1.0, 0.0, 0.0],
-                "rangeMin": "0.1",
-                "rangeMax": "0.9"
-            }
-        }),
-    );
-    assert!(twist["health"].as_str().unwrap_or_default().is_empty());
-
-    let taper = call(
-        &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "taperDeform",
-            "args": { "name": "NoseTaper", "baseSurface": base, "magnitude": "0.2", "axis": [1.0, 0.0, 0.0] }
-        }),
-    );
-    assert!(taper["health"].as_str().unwrap_or_default().is_empty());
-
-    let stretch = call(
-        &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "deformSurface",
-            "args": {
-                "name": "LongStretch",
-                "mode": "stretch",
-                "baseSurface": base,
-                "magnitude": "1.3",
-                "axis": [1.0, 0.0, 0.0]
-            }
-        }),
-    );
-    assert_eq!(stretch["name"], "LongStretch");
-    assert!(stretch["health"].as_str().unwrap_or_default().is_empty());
+    let cases = [
+        ("lattice", "0.6", "0.0", "1.0", [3, 3, 2]),
+        ("bend", "25.0", "0.0", "1.0", [0, 0, 0]),
+        ("twist", "20.0", "0.1", "0.9", [0, 0, 0]),
+        ("taper", "0.2", "0.0", "1.0", [0, 0, 0]),
+        ("stretch", "1.3", "0.0", "1.0", [0, 0, 0]),
+    ];
+    let mut last_id = 0;
+    for (mode, mag, rmin, rmax, counts) in cases {
+        let (fid, key) = add_flat_panel(&host);
+        let res = add_dto(
+            &host,
+            &Deform {
+                mode: mode.into(),
+                target_feature_id: fid,
+                target_body_key: key,
+                axis: Some(vec![1.0, 0.0, 0.0]),
+                axis_origin: Some(vec![0.0, 0.0, 0.0]),
+                magnitude: mag.into(),
+                range_min: rmin.into(),
+                range_max: rmax.into(),
+                lattice_counts: counts,
+            },
+        );
+        assert!(res["health"].as_str().unwrap_or_default().is_empty());
+        last_id = res["id"].as_u64().unwrap();
+    }
     assert_eq!(
         call(&host, METHOD_BODY_LIST, json!({}))["bodies"]
             .as_array()
@@ -146,21 +125,13 @@ fn surfacing_f12_lattice_bend_twist_taper_stretch_undo_redo_and_opd_roundtrip() 
 
     // Undo/redo & .opd persistence round-trip.
     call(&host, METHOD_TRANSACTION_UNDO, json!({}));
-    assert_eq!(
-        call(&host, METHOD_BODY_LIST, json!({}))["bodies"]
-            .as_array()
-            .unwrap()
-            .len(),
-        4
-    );
+    assert!(!call_err(&host, METHOD_FEATURES_GET, json!({ "id": last_id })).is_empty());
     call(&host, METHOD_TRANSACTION_REDO, json!({}));
     assert_eq!(
-        call(&host, METHOD_BODY_LIST, json!({}))["bodies"]
-            .as_array()
-            .unwrap()
-            .len(),
-        5
+        call(&host, METHOD_FEATURES_GET, json!({ "id": last_id }))["feature"]["id"],
+        last_id
     );
+
     let path = "f12-deform.opd";
     call(
         &host,
@@ -182,6 +153,77 @@ fn surfacing_f12_lattice_bend_twist_taper_stretch_undo_redo_and_opd_roundtrip() 
 }
 
 #[test]
+fn surfacing_f12_axis_origin_changes_deformed_surface_measurably() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = DeformGuids::default();
+    let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
+    call(
+        &host,
+        METHOD_DOCUMENTS_CREATE,
+        json!({ "type": "part", "name": "F12AxisOrigin" }),
+    );
+
+    let (fid_a, key_a) = add_flat_panel(&host);
+    add_dto(
+        &host,
+        &Deform {
+            mode: "bend".into(),
+            target_feature_id: fid_a,
+            target_body_key: key_a,
+            axis: Some(vec![1.0, 0.0, 0.0]),
+            axis_origin: Some(vec![0.0, 0.0, 0.0]),
+            magnitude: "25.0".into(),
+            range_min: "0.0".into(),
+            range_max: "1.0".into(),
+            lattice_counts: [0, 0, 0],
+        },
+    );
+
+    let (fid_b, key_b) = add_flat_panel(&host);
+    add_dto(
+        &host,
+        &Deform {
+            mode: "bend".into(),
+            target_feature_id: fid_b,
+            target_body_key: key_b,
+            axis: Some(vec![1.0, 0.0, 0.0]),
+            axis_origin: Some(vec![4.0, 2.0, 0.0]),
+            magnitude: "25.0".into(),
+            range_min: "0.0".into(),
+            range_max: "1.0".into(),
+            lattice_counts: [0, 0, 0],
+        },
+    );
+
+    let pt_a = call(
+        &host,
+        METHOD_BODY_FACE_EVALUATE,
+        json!({ "bodyIndex": 0, "faceIndex": 0, "mode": "pointAtParam" }),
+    )["points"]
+        .as_array()
+        .unwrap()
+        .clone();
+    let pt_b = call(
+        &host,
+        METHOD_BODY_FACE_EVALUATE,
+        json!({ "bodyIndex": 1, "faceIndex": 0, "mode": "pointAtParam" }),
+    )["points"]
+        .as_array()
+        .unwrap()
+        .clone();
+    let dist: f64 = pt_a
+        .iter()
+        .zip(pt_b.iter())
+        .map(|(a, b)| (a.as_f64().unwrap() - b.as_f64().unwrap()).powi(2))
+        .sum::<f64>()
+        .sqrt();
+    assert!(
+        dist > 0.1,
+        "changing axisOrigin must measurably change deformed surface (dist={dist}, a={pt_a:?}, b={pt_b:?})"
+    );
+}
+
+#[test]
 fn surfacing_f12_declines_invalid_axis_range_stretch_and_lattice_counts() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
     let mut guids = DeformGuids::default();
@@ -191,14 +233,21 @@ fn surfacing_f12_declines_invalid_axis_range_stretch_and_lattice_counts() {
         METHOD_DOCUMENTS_CREATE,
         json!({ "type": "part", "name": "F12Errors" }),
     );
-    let base = flat_patch_json();
+    let (fid, key) = add_flat_panel(&host);
 
     let bad_axis = call_err(
         &host,
         METHOD_FEATURES_ADD,
         json!({
-            "kind": "bendDeform",
-            "args": { "baseSurface": base, "magnitude": "10.0", "axis": [1.0, 1.0, 0.0] }
+            "kind": featureargs::KIND_DEFORM,
+            "args": Deform {
+                mode: "bend".into(),
+                target_feature_id: fid,
+                target_body_key: key.clone(),
+                axis: Some(vec![1.0, 1.0, 0.0]),
+                magnitude: "10.0".into(),
+                ..Default::default()
+            }
         }),
     );
     assert!(bad_axis.contains("principal axis"), "{bad_axis}");
@@ -207,12 +256,15 @@ fn surfacing_f12_declines_invalid_axis_range_stretch_and_lattice_counts() {
         &host,
         METHOD_FEATURES_ADD,
         json!({
-            "kind": "twistDeform",
-            "args": {
-                "baseSurface": base,
-                "magnitude": "15.0",
-                "rangeMin": "0.8",
-                "rangeMax": "0.2"
+            "kind": featureargs::KIND_DEFORM,
+            "args": Deform {
+                mode: "twist".into(),
+                target_feature_id: fid,
+                target_body_key: key.clone(),
+                magnitude: "15.0".into(),
+                range_min: "0.8".into(),
+                range_max: "0.2".into(),
+                ..Default::default()
             }
         }),
     );
@@ -222,8 +274,14 @@ fn surfacing_f12_declines_invalid_axis_range_stretch_and_lattice_counts() {
         &host,
         METHOD_FEATURES_ADD,
         json!({
-            "kind": "stretchDeform",
-            "args": { "baseSurface": base, "magnitude": "0.0" }
+            "kind": featureargs::KIND_DEFORM,
+            "args": Deform {
+                mode: "stretch".into(),
+                target_feature_id: fid,
+                target_body_key: key.clone(),
+                magnitude: "0.0".into(),
+                ..Default::default()
+            }
         }),
     );
     assert!(bad_stretch.contains("positive stretch"), "{bad_stretch}");
@@ -232,8 +290,15 @@ fn surfacing_f12_declines_invalid_axis_range_stretch_and_lattice_counts() {
         &host,
         METHOD_FEATURES_ADD,
         json!({
-            "kind": "latticeFfd",
-            "args": { "baseSurface": base, "magnitude": "0.5", "latticeCounts": [1, 3, 2] }
+            "kind": featureargs::KIND_DEFORM,
+            "args": Deform {
+                mode: "lattice".into(),
+                target_feature_id: fid,
+                target_body_key: key,
+                magnitude: "0.5".into(),
+                lattice_counts: [1, 3, 2],
+                ..Default::default()
+            }
         }),
     );
     assert!(bad_lattice.contains("2..=8"), "{bad_lattice}");

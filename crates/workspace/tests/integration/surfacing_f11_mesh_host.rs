@@ -1,11 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Headless `WorkspaceHost` integration tests for `#4258` (F11: Hybrid Mesh Processing,
-//! Scan Repair & Mesh-to-NURBS).
+//! Headless `WorkspaceHost` integration tests for `#4258` (F11: Canonical ASCII STL Mesh
+//! placement `mesh` and Class-A NURBS surface fitting `fitSurface`).
 
-use oblikovati_api::{client::Caller, wire::*};
+use oblikovati_api::{
+    client::Caller,
+    wire::{
+        featureargs::{self, FitSurface, Mesh},
+        *,
+    },
+};
 use oblikovati_foundation::{DocumentGuid, GuidSource, IdentityTransitionError};
 use oblikovati_storage::MemoryDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
+use serde::Serialize;
 use serde_json::{Value, json};
 
 #[derive(Default)]
@@ -35,33 +42,47 @@ fn call_err(host: &dyn Caller, method: &str, payload: Value) -> String {
         .to_string()
 }
 
-fn grid_mesh_json() -> Value {
-    let mut vertices = Vec::new();
-    for iy in 0..4 {
-        for ix in 0..4 {
-            let x = ix as f64;
-            let y = iy as f64;
-            let z = if (ix == 1 || ix == 2) && (iy == 1 || iy == 2) {
-                0.35
-            } else {
-                0.0
-            };
-            vertices.push([x, y, z]);
-        }
-    }
-    let mut triangles = Vec::new();
+fn add_dto<T: featureargs::Arg + Serialize>(host: &dyn Caller, dto: &T) -> Value {
+    call(
+        host,
+        METHOD_FEATURES_ADD,
+        json!({ "kind": dto.kind(), "args": dto }),
+    )
+}
+
+fn sample_grid_stl() -> String {
+    let mut out = String::from("solid scan_grid\n");
+    let pt = |ix: usize, iy: usize| -> [f64; 3] {
+        let z = if (ix == 1 || ix == 2) && (iy == 1 || iy == 2) {
+            0.35
+        } else {
+            0.0
+        };
+        [ix as f64, iy as f64, z]
+    };
     for iy in 0..3 {
         for ix in 0..3 {
-            let a = iy * 4 + ix;
-            triangles.push([a, a + 1, a + 5]);
-            triangles.push([a, a + 5, a + 4]);
+            let (a, b, c, d) = (
+                pt(ix, iy),
+                pt(ix + 1, iy),
+                pt(ix + 1, iy + 1),
+                pt(ix, iy + 1),
+            );
+            for tri in [[a, b, c], [a, c, d]] {
+                out.push_str("  facet normal 0 0 1\n    outer loop\n");
+                for v in tri {
+                    out.push_str(&format!("      vertex {} {} {}\n", v[0], v[1], v[2]));
+                }
+                out.push_str("    endloop\n  endfacet\n");
+            }
         }
     }
-    json!({ "vertices": vertices, "triangles": triangles })
+    out.push_str("endsolid scan_grid\n");
+    out
 }
 
 #[test]
-fn surfacing_f11_mesh_smooth_reduce_hole_fill_offset_fit_nurbs_and_roundtrip() {
+fn surfacing_f11_mesh_placement_and_fit_surface_roundtrip() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
     let mut guids = MeshGuids::default();
     let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
@@ -70,71 +91,47 @@ fn surfacing_f11_mesh_smooth_reduce_hole_fill_offset_fit_nurbs_and_roundtrip() {
         METHOD_DOCUMENTS_CREATE,
         json!({ "type": "part", "name": "F11Mesh" }),
     );
-    let mesh = grid_mesh_json();
+    let stl = sample_grid_stl();
 
-    let smooth = call(
+    let placed = add_dto(
         &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "meshSmooth",
-            "args": { "name": "SmoothScan", "mesh": mesh, "iterations": 3, "factor": 0.45 }
-        }),
+        &Mesh {
+            path: stl.clone(),
+            solid: false,
+        },
     );
-    assert_eq!(smooth["name"], "SmoothScan");
-    assert!(smooth["health"].as_str().unwrap_or_default().is_empty());
+    assert!(placed["health"].as_str().unwrap_or_default().is_empty());
 
-    let reduce = call(
+    let placed_solid = add_dto(
         &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "meshReduce",
-            "args": { "name": "ReducedScan", "mesh": mesh, "iterations": 12 }
-        }),
+        &Mesh {
+            path: stl,
+            solid: true,
+        },
     );
-    assert!(reduce["health"].as_str().unwrap_or_default().is_empty());
+    assert!(
+        placed_solid["health"]
+            .as_str()
+            .unwrap_or_default()
+            .is_empty()
+    );
 
-    let hole_fill = call(
+    let fitted = add_dto(
         &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "meshHoleFill",
-            "args": { "name": "FilledScan", "mesh": mesh, "iterations": 16, "factor": 1.0 }
-        }),
+        &FitSurface {
+            cloud: "scan_grid".into(),
+            degree: 3,
+            nu: 4,
+            nv: 4,
+        },
     );
-    assert!(hole_fill["health"].as_str().unwrap_or_default().is_empty());
-
-    let offset = call(
-        &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "meshOffset",
-            "args": { "name": "OffsetScan", "mesh": mesh, "factor": 0.25 }
-        }),
-    );
-    assert!(offset["health"].as_str().unwrap_or_default().is_empty());
-
-    let fit = call(
-        &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "meshSurface",
-            "args": {
-                "name": "FittedPatch",
-                "mode": "fitNurbsFromMesh",
-                "mesh": mesh,
-                "iterations": 3,
-                "factor": 3.0
-            }
-        }),
-    );
-    assert_eq!(fit["name"], "FittedPatch");
-    assert!(fit["health"].as_str().unwrap_or_default().is_empty());
+    assert!(fitted["health"].as_str().unwrap_or_default().is_empty());
     assert_eq!(
         call(&host, METHOD_BODY_LIST, json!({}))["bodies"]
             .as_array()
             .unwrap()
             .len(),
-        5
+        3
     );
 
     // Undo/redo & .opd persistence round-trip.
@@ -144,7 +141,7 @@ fn surfacing_f11_mesh_smooth_reduce_hole_fill_offset_fit_nurbs_and_roundtrip() {
             .as_array()
             .unwrap()
             .len(),
-        4
+        2
     );
     call(&host, METHOD_TRANSACTION_REDO, json!({}));
     assert_eq!(
@@ -152,7 +149,7 @@ fn surfacing_f11_mesh_smooth_reduce_hole_fill_offset_fit_nurbs_and_roundtrip() {
             .as_array()
             .unwrap()
             .len(),
-        5
+        3
     );
     let path = "f11-mesh.opd";
     call(
@@ -170,12 +167,12 @@ fn surfacing_f11_mesh_smooth_reduce_hole_fill_offset_fit_nurbs_and_roundtrip() {
             .as_array()
             .unwrap()
             .len(),
-        5
+        3
     );
 }
 
 #[test]
-fn surfacing_f11_declines_bad_smooth_factor_and_excessive_iterations() {
+fn surfacing_f11_declines_invalid_stl_path_and_bad_fit_degree() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
     let mut guids = MeshGuids::default();
     let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
@@ -184,25 +181,24 @@ fn surfacing_f11_declines_bad_smooth_factor_and_excessive_iterations() {
         METHOD_DOCUMENTS_CREATE,
         json!({ "type": "part", "name": "F11Errors" }),
     );
-    let mesh = grid_mesh_json();
 
-    let bad_factor = call_err(
+    let bad_mesh = call_err(
         &host,
         METHOD_FEATURES_ADD,
         json!({
-            "kind": "meshSmooth",
-            "args": { "mesh": mesh, "iterations": 2, "factor": 1.5 }
+            "kind": featureargs::KIND_MESH,
+            "args": Mesh { path: String::new(), solid: false }
         }),
     );
-    assert!(bad_factor.contains("smoothing weight"), "{bad_factor}");
+    assert!(bad_mesh.contains("path"), "{bad_mesh}");
 
-    let bad_iters = call_err(
+    let bad_fit = call_err(
         &host,
         METHOD_FEATURES_ADD,
         json!({
-            "kind": "meshSmooth",
-            "args": { "mesh": mesh, "iterations": 999, "factor": 0.4 }
+            "kind": featureargs::KIND_FIT_SURFACE,
+            "args": FitSurface { cloud: "scan".into(), degree: 9, nu: 4, nv: 4 }
         }),
     );
-    assert!(bad_iters.contains("0..=200"), "{bad_iters}");
+    assert!(bad_fit.contains("0..=5"), "{bad_fit}");
 }

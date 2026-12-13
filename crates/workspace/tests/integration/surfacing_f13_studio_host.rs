@@ -5,11 +5,15 @@
 use oblikovati_api::{
     client::Caller,
     types::{GROUND_SHADOW, SHADED_RENDERING},
-    wire::*,
+    wire::{
+        featureargs::{self, NetworkSurface},
+        *,
+    },
 };
 use oblikovati_foundation::{DocumentGuid, GuidSource, IdentityTransitionError};
 use oblikovati_storage::MemoryDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
+use serde::Serialize;
 use serde_json::{Value, json};
 
 #[derive(Default)]
@@ -39,6 +43,24 @@ fn call_err(host: &dyn Caller, method: &str, payload: Value) -> String {
         .to_string()
 }
 
+fn add_dto<T: featureargs::Arg + Serialize>(host: &dyn Caller, dto: &T) -> Value {
+    call(
+        host,
+        METHOD_FEATURES_ADD,
+        json!({ "kind": dto.kind(), "args": dto }),
+    )
+}
+
+fn planar_network(z: f64) -> NetworkSurface {
+    NetworkSurface {
+        u_curves: Some(vec![
+            Some(vec![Some(vec![0.0, 0.0, z]), Some(vec![4.0, 0.0, z])]),
+            Some(vec![Some(vec![0.0, 4.0, z]), Some(vec![4.0, 4.0, z])]),
+        ]),
+        v_curves: None,
+    }
+}
+
 #[test]
 fn surfacing_f13_collections_lifecycle_display_modes_and_shadows() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
@@ -49,28 +71,8 @@ fn surfacing_f13_collections_lifecycle_display_modes_and_shadows() {
         METHOD_DOCUMENTS_CREATE,
         json!({ "type": "part", "name": "F13Studio" }),
     );
-    call(
-        &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "surfacePrimitive",
-            "args": { "name": "Fender", "primitive": "plane", "width": 4.0, "length": 4.0 }
-        }),
-    );
-    call(
-        &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "surfacePrimitive",
-            "args": {
-                "name": "Hood",
-                "primitive": "plane",
-                "origin": [0.0, 0.0, 1.0],
-                "width": 4.0,
-                "length": 4.0
-            }
-        }),
-    );
+    add_dto(&host, &planar_network(0.0));
+    add_dto(&host, &planar_network(1.0));
     let bodies = call(&host, METHOD_BODY_LIST, json!({}));
     let k0 = bodies["bodies"][0]["key"].as_str().unwrap().to_owned();
     let k1 = bodies["bodies"][1]["key"].as_str().unwrap().to_owned();

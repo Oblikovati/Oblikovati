@@ -1,11 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Headless `WorkspaceHost` integration tests for `#4257` (F10: Subdivision (SubD) Modeling
-//! & SubD-to-NURBS Conversion).
+//! Headless `WorkspaceHost` integration tests for `#4257` (F10: Canonical Freeform Primitives
+//! `freeformBox`, `freeformPlane`, `freeformQuadBall`, and `convertToBaseFeature`).
 
-use oblikovati_api::{client::Caller, wire::*};
+use oblikovati_api::{
+    client::Caller,
+    wire::{
+        featureargs::{self, ConvertToBaseFeature, FreeformBox, FreeformPlane, FreeformQuadBall},
+        *,
+    },
+};
 use oblikovati_foundation::{DocumentGuid, GuidSource, IdentityTransitionError};
 use oblikovati_storage::MemoryDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
+use serde::Serialize;
 use serde_json::{Value, json};
 
 #[derive(Default)]
@@ -35,84 +42,79 @@ fn call_err(host: &dyn Caller, method: &str, payload: Value) -> String {
         .to_string()
 }
 
-fn unit_cube_cage() -> (Value, Value) {
-    let vertices = json!([
-        [-1.0, -1.0, -1.0],
-        [1.0, -1.0, -1.0],
-        [1.0, 1.0, -1.0],
-        [-1.0, 1.0, -1.0],
-        [-1.0, -1.0, 1.0],
-        [1.0, -1.0, 1.0],
-        [1.0, 1.0, 1.0],
-        [-1.0, 1.0, 1.0]
-    ]);
-    let faces = json!([
-        [0, 3, 2, 1],
-        [4, 5, 6, 7],
-        [0, 1, 5, 4],
-        [2, 3, 7, 6],
-        [1, 2, 6, 5],
-        [3, 0, 4, 7]
-    ]);
-    (vertices, faces)
+fn add_dto<T: featureargs::Arg + Serialize>(host: &dyn Caller, dto: &T) -> Value {
+    call(
+        host,
+        METHOD_FEATURES_ADD,
+        json!({ "kind": dto.kind(), "args": dto }),
+    )
 }
 
 #[test]
-fn surfacing_f10_subd_surface_with_creases_undo_redo_and_opd_roundtrip() {
+fn surfacing_f10_freeform_primitives_and_convert_to_base_feature_roundtrip() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
     let mut guids = SubdGuids::default();
     let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
     call(
         &host,
         METHOD_DOCUMENTS_CREATE,
-        json!({ "type": "part", "name": "F10SubD" }),
+        json!({ "type": "part", "name": "F10Freeform" }),
     );
 
-    let (vertices, faces) = unit_cube_cage();
-    let subd = call(
+    let ff_box = add_dto(
         &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "subdSurface",
-            "args": {
-                "name": "CreasedSubD",
-                "vertices": vertices,
-                "faces": faces,
-                "subdivLevels": 2,
-                "edgeCreases": [{ "v0": 4, "v1": 5, "sharpness": 0.75 }]
-            }
-        }),
+        &FreeformBox {
+            size_x: "4 cm".into(),
+            size_y: "4 cm".into(),
+            size_z: "3 cm".into(),
+            level: 2,
+        },
     );
-    assert_eq!(subd["name"], "CreasedSubD");
-    assert!(subd["health"].as_str().unwrap_or_default().is_empty());
+    assert!(ff_box["health"].as_str().unwrap_or_default().is_empty());
 
-    let bodies = call(&host, METHOD_BODY_LIST, json!({}));
-    let list = bodies["bodies"].as_array().expect("bodies");
-    assert_eq!(list.len(), 1);
-    assert!(list[0]["faces"].as_i64().unwrap() >= 6, "{list:?}");
-
-    // `surfaceFromSubdiv` inline conversion produces a second multi-patch NURBS body.
-    let converted = call(
+    let ff_plane = add_dto(
         &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "surfaceFromSubdiv",
-            "args": {
-                "name": "SubdNurbs",
-                "vertices": vertices,
-                "faces": faces,
-                "subdivLevels": 2
-            }
-        }),
+        &FreeformPlane {
+            size_x: "6 cm".into(),
+            size_y: "5 cm".into(),
+            level: 2,
+        },
     );
-    assert_eq!(converted["name"], "SubdNurbs");
+    assert!(ff_plane["health"].as_str().unwrap_or_default().is_empty());
+
+    let ff_ball = add_dto(
+        &host,
+        &FreeformQuadBall {
+            radius: "3 cm".into(),
+            level: 2,
+        },
+    );
+    assert!(ff_ball["health"].as_str().unwrap_or_default().is_empty());
+
+    let bodies = call(&host, METHOD_BODY_LIST, json!({}))["bodies"]
+        .as_array()
+        .unwrap()
+        .clone();
+    assert_eq!(bodies.len(), 3);
+    let box_key = bodies[0]["key"].as_str().unwrap().to_owned();
+
+    // Bake the FreeformBox into a persistent NonParametricBaseFeature.
+    let converted = add_dto(
+        &host,
+        &ConvertToBaseFeature {
+            body_key: box_key,
+            body_index: None,
+            name: "BakedFreeformBox".into(),
+        },
+    );
+    assert_eq!(converted["name"], "BakedFreeformBox");
     assert!(converted["health"].as_str().unwrap_or_default().is_empty());
     assert_eq!(
         call(&host, METHOD_BODY_LIST, json!({}))["bodies"]
             .as_array()
             .unwrap()
             .len(),
-        2
+        4
     );
 
     // Undo / redo stability.
@@ -122,7 +124,7 @@ fn surfacing_f10_subd_surface_with_creases_undo_redo_and_opd_roundtrip() {
             .as_array()
             .unwrap()
             .len(),
-        1
+        3
     );
     call(&host, METHOD_TRANSACTION_REDO, json!({}));
     assert_eq!(
@@ -130,11 +132,11 @@ fn surfacing_f10_subd_surface_with_creases_undo_redo_and_opd_roundtrip() {
             .as_array()
             .unwrap()
             .len(),
-        2
+        4
     );
 
     // .opd save & reopen round-trip.
-    let path = "f10-subd.opd";
+    let path = "f10-freeform.opd";
     call(
         &host,
         METHOD_DOCUMENTS_SAVE_AS,
@@ -150,12 +152,12 @@ fn surfacing_f10_subd_surface_with_creases_undo_redo_and_opd_roundtrip() {
             .as_array()
             .unwrap()
             .len(),
-        2
+        4
     );
 }
 
 #[test]
-fn surfacing_f10_declines_excessive_subdiv_levels_and_missing_freeform() {
+fn surfacing_f10_declines_excessive_freeform_level_and_missing_body_key() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
     let mut guids = SubdGuids::default();
     let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
@@ -164,25 +166,33 @@ fn surfacing_f10_declines_excessive_subdiv_levels_and_missing_freeform() {
         METHOD_DOCUMENTS_CREATE,
         json!({ "type": "part", "name": "F10Errors" }),
     );
-    let (vertices, faces) = unit_cube_cage();
 
-    let bad_levels = call_err(
+    let bad_level = call_err(
         &host,
         METHOD_FEATURES_ADD,
         json!({
-            "kind": "subdSurface",
-            "args": { "vertices": vertices, "faces": faces, "subdivLevels": 9 }
+            "kind": featureargs::KIND_FREEFORM_BOX,
+            "args": FreeformBox {
+                size_x: "4 cm".into(),
+                size_y: "4 cm".into(),
+                size_z: "4 cm".into(),
+                level: 9,
+            }
         }),
     );
-    assert!(bad_levels.contains("0..=4"), "{bad_levels}");
+    assert!(bad_level.contains("0..=4"), "{bad_level}");
 
-    let missing_ff = call_err(
+    let missing_body = call_err(
         &host,
         METHOD_FEATURES_ADD,
         json!({
-            "kind": "convertFreeformToNurbs",
-            "args": { "freeformFeature": "NoSuchFreeform" }
+            "kind": featureargs::KIND_CONVERT_TO_BASE_FEATURE,
+            "args": ConvertToBaseFeature {
+                body_key: "deadbeef".into(),
+                body_index: None,
+                name: "Missing".into(),
+            }
         }),
     );
-    assert!(missing_ff.contains("NoSuchFreeform"), "{missing_ff}");
+    assert!(missing_body.contains("deadbeef"), "{missing_body}");
 }

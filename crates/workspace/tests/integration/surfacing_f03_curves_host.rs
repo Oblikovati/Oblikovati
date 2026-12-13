@@ -1,11 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Headless `WorkspaceHost` integration tests for F03 3D NURBS curves, keypoint curves,
-//! section curves, and Class-A G2 blend curves (#4250).
+//! Headless `WorkspaceHost` integration tests for canonical F03 3D NURBS curves
+//! (`cvCurve`, `editPointCurve`, `blendCurve`) (#4250).
 
-use oblikovati_api::{client::Caller, wire::*};
+use oblikovati_api::{
+    client::Caller,
+    wire::{
+        featureargs::{self, BlendCurve, CvCurve, EditPointCurve, SurfacingEntityRef},
+        *,
+    },
+};
 use oblikovati_foundation::{DocumentGuid, GuidSource, IdentityTransitionError};
 use oblikovati_storage::MemoryDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
+use serde::Serialize;
 use serde_json::{Value, json};
 
 #[derive(Default)]
@@ -35,30 +42,16 @@ fn call_err(host: &dyn Caller, method: &str, payload: Value) -> String {
         .to_string()
 }
 
-fn line_nurbs(a: [f64; 3], b: [f64; 3]) -> Value {
-    json!({
-        "degree": 1,
-        "knots": [0.0, 0.0, 1.0, 1.0],
-        "controlPoints": [a, b],
-        "weights": [1.0, 1.0]
-    })
-}
-
-fn planar_patch() -> Value {
-    json!({
-        "uDegree": 1,
-        "vDegree": 1,
-        "uKnots": [0.0, 0.0, 1.0, 1.0],
-        "vKnots": [0.0, 0.0, 1.0, 1.0],
-        "cvGrid": [
-            [[0.0, 0.0, 0.0], [0.0, 6.0, 0.0]],
-            [[8.0, 0.0, 0.0], [8.0, 6.0, 0.0]]
-        ]
-    })
+fn add_dto<T: featureargs::Arg + Serialize>(host: &dyn Caller, dto: &T) -> Value {
+    call(
+        host,
+        METHOD_FEATURES_ADD,
+        json!({ "kind": dto.kind(), "args": dto }),
+    )
 }
 
 #[test]
-fn surfacing_f03_curves_keypoint_blend_section_undo_and_opd_roundtrip() {
+fn surfacing_f03_curves_cv_edit_point_blend_undo_and_opd_roundtrip() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
     let mut guids = CurveGuids::default();
     let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
@@ -68,114 +61,76 @@ fn surfacing_f03_curves_keypoint_blend_section_undo_and_opd_roundtrip() {
         json!({ "type": "part", "name": "SurfacingF03Curves" }),
     );
 
-    let cv = call(
+    let cv = add_dto(
         &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "cvCurve",
-            "args": {
-                "name": "HoodCharacterLine",
-                "degree": 3,
-                "points": [
-                    [0.0, 0.0, 0.0],
-                    [2.0, 1.0, 0.5],
-                    [4.0, 1.5, 0.8],
-                    [6.0, 0.0, 1.0]
-                ]
-            }
-        }),
+        &CvCurve {
+            degree: 3,
+            points: Some(vec![
+                Some(vec![0.0, 0.0, 0.0]),
+                Some(vec![2.0, 1.0, 0.5]),
+                Some(vec![4.0, 1.5, 0.8]),
+                Some(vec![6.0, 0.0, 1.0]),
+            ]),
+            ..Default::default()
+        },
     );
-    assert_eq!(cv["name"], "HoodCharacterLine");
+    let cv_id = cv["id"].as_u64().unwrap();
+    let cv_key = call(&host, METHOD_BODY_LIST, json!({}))["bodies"][0]["key"]
+        .as_str()
+        .unwrap()
+        .to_owned();
 
-    let ep = call(
+    let ep = add_dto(
         &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "editPointCurve",
-            "args": {
-                "name": "BeltlineEP",
-                "degree": 3,
-                "points": [
-                    [0.0, 3.0, 0.0],
-                    [2.0, 3.2, 0.4],
-                    [4.0, 3.4, 0.6],
-                    [6.0, 3.0, 0.8]
-                ]
-            }
-        }),
+        &EditPointCurve {
+            degree: 3,
+            points: Some(vec![
+                Some(vec![9.0, 3.0, 0.0]),
+                Some(vec![11.0, 3.2, 0.4]),
+                Some(vec![13.0, 3.4, 0.6]),
+                Some(vec![15.0, 3.0, 0.8]),
+            ]),
+            ..Default::default()
+        },
     );
-    assert_eq!(ep["name"], "BeltlineEP");
+    let ep_id = ep["id"].as_u64().unwrap();
+    let ep_key = call(&host, METHOD_BODY_LIST, json!({}))["bodies"][1]["key"]
+        .as_str()
+        .unwrap()
+        .to_owned();
 
-    for (name, args) in [
-        (
-            "KpLine",
-            json!({ "name": "KpLine", "shape": "line", "start": [0.0, 0.0, 2.0], "end": [5.0, 0.0, 2.0] }),
-        ),
-        (
-            "KpArc",
-            json!({ "name": "KpArc", "shape": "arc", "start": [3.0, 0.0, 0.0], "mid": [0.0, 3.0, 0.0], "end": [-3.0, 0.0, 0.0] }),
-        ),
-        (
-            "KpCircle",
-            json!({ "name": "KpCircle", "shape": "circle", "center": [0.0, 0.0, 1.0], "normal": [0.0, 0.0, 1.0], "radius": 2.5 }),
-        ),
-        (
-            "KpEllipse",
-            json!({ "name": "KpEllipse", "shape": "ellipse", "center": [0.0, 0.0, 2.0], "majorAxis": [4.0, 0.0, 0.0], "minorAxis": [0.0, 2.0, 0.0] }),
-        ),
-    ] {
-        let added = call(
-            &host,
-            METHOD_FEATURES_ADD,
-            json!({ "kind": "keypointCurve", "args": args }),
-        );
-        assert_eq!(added["name"], name);
-    }
-
-    let blend = call(
+    let blend = add_dto(
         &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "blendCurve",
-            "args": {
-                "name": "ClassAG2Blend",
-                "curveA": line_nurbs([0.0, 0.0, 0.0], [3.0, 0.0, 0.0]),
-                "curveB": line_nurbs([6.0, 2.0, 0.0], [9.0, 2.0, 0.0]),
-                "continuityA": "g2",
-                "continuityB": "g2",
-                "scaleA": "1.0",
-                "scaleB": "1.0"
-            }
-        }),
+        &BlendCurve {
+            curve_a: SurfacingEntityRef {
+                feature_id: cv_id,
+                reference_key: cv_key,
+                ..Default::default()
+            },
+            curve_b: SurfacingEntityRef {
+                feature_id: ep_id,
+                reference_key: ep_key,
+                ..Default::default()
+            },
+            continuity_a: "g2".into(),
+            continuity_b: "g2".into(),
+            scale_a: "1.0".into(),
+            scale_b: "1.0".into(),
+            ..Default::default()
+        },
     );
-    assert_eq!(blend["name"], "ClassAG2Blend");
-
-    let sec = call(
-        &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "sectionCurve",
-            "args": {
-                "name": "MidSection",
-                "baseSurface": planar_patch(),
-                "planeOrigin": [4.0, 0.0, 0.0],
-                "planeNormal": [1.0, 0.0, 0.0]
-            }
-        }),
+    let blend_id = blend["id"].as_u64().expect("blend feature id");
+    assert_eq!(
+        call(&host, METHOD_FEATURES_GET, json!({ "id": blend_id }))["feature"]["id"],
+        blend_id
     );
-    assert_eq!(sec["name"], "MidSection");
-
-    let sec_id = sec["id"].as_u64().expect("section feature id");
-    let got = call(&host, METHOD_FEATURES_GET, json!({ "id": sec_id }));
-    assert_eq!(got["feature"]["name"], "MidSection");
 
     call(&host, METHOD_TRANSACTION_UNDO, json!({}));
-    let undone_err = call_err(&host, METHOD_FEATURES_GET, json!({ "id": sec_id }));
-    assert!(!undone_err.is_empty());
+    assert!(!call_err(&host, METHOD_FEATURES_GET, json!({ "id": blend_id })).is_empty());
     call(&host, METHOD_TRANSACTION_REDO, json!({}));
     assert_eq!(
-        call(&host, METHOD_FEATURES_GET, json!({ "id": sec_id }))["feature"]["name"],
-        "MidSection"
+        call(&host, METHOD_FEATURES_GET, json!({ "id": blend_id }))["feature"]["id"],
+        blend_id
     );
 
     call(
@@ -189,8 +144,8 @@ fn surfacing_f03_curves_keypoint_blend_section_undo_and_opd_roundtrip() {
         json!({ "fullDocumentName": "f03-curves.opd" }),
     );
     assert_eq!(
-        call(&host, METHOD_FEATURES_GET, json!({ "id": sec_id }))["feature"]["name"],
-        "MidSection"
+        call(&host, METHOD_FEATURES_GET, json!({ "id": blend_id }))["feature"]["id"],
+        blend_id
     );
 }
 
@@ -208,14 +163,28 @@ fn surfacing_f03_curves_decline_invalid_inputs_cleanly() {
     let err_cv = call_err(
         &host,
         METHOD_FEATURES_ADD,
-        json!({ "kind": "cvCurve", "args": { "points": [[0.0, 0.0, 0.0]] } }),
+        json!({
+            "kind": featureargs::KIND_CV_CURVE,
+            "args": CvCurve {
+                degree: 3,
+                points: Some(vec![Some(vec![0.0, 0.0, 0.0])]),
+                ..Default::default()
+            }
+        }),
     );
     assert!(err_cv.contains("at least 2"), "unexpected: {err_cv}");
 
-    let err_kp = call_err(
+    let err_blend = call_err(
         &host,
         METHOD_FEATURES_ADD,
-        json!({ "kind": "keypointCurve", "args": { "shape": "spiral" } }),
+        json!({
+            "kind": featureargs::KIND_BLEND_CURVE,
+            "args": BlendCurve {
+                continuity_a: "g2".into(),
+                continuity_b: "g2".into(),
+                ..Default::default()
+            }
+        }),
     );
-    assert!(err_kp.contains("spiral"), "unexpected: {err_kp}");
+    assert!(err_blend.contains("curveA"), "unexpected: {err_blend}");
 }

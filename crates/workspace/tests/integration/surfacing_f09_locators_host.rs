@@ -2,10 +2,17 @@
 //! Headless `WorkspaceHost` integration tests for `#4256` (F09: Precision Locators,
 //! Deviation Maps, Edge Evaluation, Point Containment & Minimum Distance).
 
-use oblikovati_api::{client::Caller, wire::*};
+use oblikovati_api::{
+    client::Caller,
+    wire::{
+        featureargs::{self, NetworkSurface},
+        *,
+    },
+};
 use oblikovati_foundation::{DocumentGuid, GuidSource, IdentityTransitionError};
 use oblikovati_storage::MemoryDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
+use serde::Serialize;
 use serde_json::{Value, json};
 
 #[derive(Default)]
@@ -35,6 +42,27 @@ fn call_err(host: &dyn Caller, method: &str, payload: Value) -> String {
         .to_string()
 }
 
+fn add_dto<T: featureargs::Arg + Serialize>(host: &dyn Caller, dto: &T) -> Value {
+    call(
+        host,
+        METHOD_FEATURES_ADD,
+        json!({ "kind": dto.kind(), "args": dto }),
+    )
+}
+
+fn planar_network(z: f64, size: f64) -> NetworkSurface {
+    NetworkSurface {
+        u_curves: Some(vec![
+            Some(vec![
+                Some(vec![-size, -size, z]),
+                Some(vec![size, -size, z]),
+            ]),
+            Some(vec![Some(vec![-size, size, z]), Some(vec![size, size, z])]),
+        ]),
+        v_curves: None,
+    }
+}
+
 #[test]
 fn surfacing_f09_deviation_map_edge_eval_point_locate_and_min_distance() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
@@ -47,28 +75,8 @@ fn surfacing_f09_deviation_map_edge_eval_point_locate_and_min_distance() {
     );
 
     // Two parallel 4x4 planes separated by exactly 0.5 cm along +Z.
-    call(
-        &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "surfacePrimitive",
-            "args": { "name": "BasePlane", "primitive": "plane", "width": 4.0, "length": 4.0 }
-        }),
-    );
-    call(
-        &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "surfacePrimitive",
-            "args": {
-                "name": "OffsetPlane",
-                "primitive": "plane",
-                "origin": [0.0, 0.0, 0.5],
-                "width": 4.0,
-                "length": 4.0
-            }
-        }),
-    );
+    add_dto(&host, &planar_network(0.0, 2.0));
+    add_dto(&host, &planar_network(0.5, 2.0));
 
     let bodies = call(&host, METHOD_BODY_LIST, json!({}));
     let list = bodies["bodies"].as_array().expect("bodies array");
@@ -149,14 +157,7 @@ fn surfacing_f09_declines_invalid_density_and_malformed_probe_points() {
         METHOD_DOCUMENTS_CREATE,
         json!({ "type": "part", "name": "F09Errors" }),
     );
-    call(
-        &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "surfacePrimitive",
-            "args": { "name": "Plane", "primitive": "plane", "width": 2.0, "length": 2.0 }
-        }),
-    );
+    add_dto(&host, &planar_network(0.0, 1.0));
 
     let err_density = call_err(
         &host,
