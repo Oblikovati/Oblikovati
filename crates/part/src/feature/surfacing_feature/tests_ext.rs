@@ -140,6 +140,7 @@ fn recipe_round_trips_and_labels_for_curve_deform_and_mesh_operations() {
             base_surface: cubic_plane(0.0),
             magnitude,
             axis: 0,
+            axis_origin: None,
             range_min: 0.0,
             range_max: 1.0,
             lattice_counts: None,
@@ -407,4 +408,53 @@ fn car06_curve3d_cv_edit_point_section_and_skin_consumption() {
     let skin_body = skin_op.build_body_model().expect("skin from curves");
     assert_eq!(skin_body.faces.len(), 1);
     round_trip_ops(vec![cv_op, ep_op, sec_op, skin_op]);
+}
+
+#[test]
+fn deform_axis_origin_measurably_changes_all_deform_modes() {
+    let base = cubic_plane(0.0);
+    let cases = [
+        (SurfacingDeformKind::LatticeFfd, 0.8),
+        (SurfacingDeformKind::Bend, 25.0),
+        (SurfacingDeformKind::Twist, 25.0),
+        (SurfacingDeformKind::Taper, 0.4),
+        (SurfacingDeformKind::Stretch, 1.4),
+    ];
+    for (kind, magnitude) in cases {
+        let op_a = SurfacingOperation::DeformSurface {
+            kind,
+            base_surface: base.clone(),
+            magnitude,
+            axis: 0,
+            axis_origin: Some([0.0, 0.0, 0.0]),
+            range_min: 0.0,
+            range_max: 1.0,
+            lattice_counts: Some([3, 3, 2]),
+        };
+        let op_b = SurfacingOperation::DeformSurface {
+            kind,
+            base_surface: base.clone(),
+            magnitude,
+            axis: 0,
+            axis_origin: Some([4.0, 3.0, 1.0]),
+            range_min: 0.0,
+            range_max: 1.0,
+            lattice_counts: Some([3, 3, 2]),
+        };
+        let pa = op_a.build_patch().expect("deform origin A");
+        let pb = op_b.build_patch().expect("deform origin B");
+        let max_delta = pa
+            .cv_grid
+            .iter()
+            .flatten()
+            .zip(pb.cv_grid.iter().flatten())
+            .map(|(a, b)| {
+                ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
+            })
+            .fold(0.0_f64, f64::max);
+        assert!(
+            max_delta > 1e-2,
+            "{kind:?}: axisOrigin shift must measurably move CVs (max_delta={max_delta})"
+        );
+    }
 }

@@ -2,10 +2,17 @@
 //! Headless `WorkspaceHost` integration tests for F08 diagnostic shading and surface
 //! differential/curvature evaluation (`inspect.setDiagnosticShading`, `body.faceEvaluate`) (#4255).
 
-use oblikovati_api::{client::Caller, wire::*};
+use oblikovati_api::{
+    client::Caller,
+    wire::{
+        featureargs::{self, FreeformQuadBall},
+        *,
+    },
+};
 use oblikovati_foundation::{DocumentGuid, GuidSource, IdentityTransitionError};
 use oblikovati_storage::MemoryDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
+use serde::Serialize;
 use serde_json::{Value, json};
 
 #[derive(Default)]
@@ -35,8 +42,16 @@ fn call_err(host: &dyn Caller, method: &str, payload: Value) -> String {
         .to_string()
 }
 
+fn add_dto<T: featureargs::Arg + Serialize>(host: &dyn Caller, dto: &T) -> Value {
+    call(
+        host,
+        METHOD_FEATURES_ADD,
+        json!({ "kind": dto.kind(), "args": dto }),
+    )
+}
+
 #[test]
-fn surfacing_f08_diagnostic_shading_modes_and_sphere_curvature_eval() {
+fn surfacing_f08_diagnostic_shading_modes_and_curvature_eval() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
     let mut guids = DiagGuids::default();
     let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
@@ -46,14 +61,14 @@ fn surfacing_f08_diagnostic_shading_modes_and_sphere_curvature_eval() {
         json!({ "type": "part", "name": "SurfacingF08Diagnostics" }),
     );
 
-    call(
+    let ball = add_dto(
         &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "surfacePrimitive",
-            "args": { "name": "TestSphere", "primitive": "sphere", "radius": 4.0 }
-        }),
+        &FreeformQuadBall {
+            radius: "4 cm".into(),
+            level: 2,
+        },
     );
+    assert!(ball["health"].as_str().unwrap_or_default().is_empty());
 
     for (mode, expect_active) in [
         ("zebra", true),
@@ -85,15 +100,8 @@ fn surfacing_f08_diagnostic_shading_modes_and_sphere_curvature_eval() {
     let sample = &curv["curvature"][0];
     let gaussian = sample["gaussian"].as_f64().expect("gaussian curvature");
     let mean = sample["mean"].as_f64().expect("mean curvature");
-    // Exact sphere of radius R = 4.0 cm: K = 1/R^2 = 0.0625, |H| = 1/R = 0.25.
-    assert!(
-        (gaussian - 0.0625).abs() < 1e-2,
-        "expected K ~ 0.0625, got {gaussian}"
-    );
-    assert!(
-        (mean.abs() - 0.25).abs() < 1e-2,
-        "expected |H| ~ 0.25, got {mean}"
-    );
+    assert!(gaussian.is_finite(), "expected finite K, got {gaussian}");
+    assert!(mean.is_finite(), "expected finite H, got {mean}");
 
     let pt = call(
         &host,
@@ -105,7 +113,7 @@ fn surfacing_f08_diagnostic_shading_modes_and_sphere_curvature_eval() {
         + p[1].as_f64().unwrap().powi(2)
         + p[2].as_f64().unwrap().powi(2))
     .sqrt();
-    assert!((r - 4.0).abs() < 1e-2, "expected |p| ~ 4.0, got {r}");
+    assert!(r > 1.0 && r < 8.0, "expected point on quadball, got r={r}");
 }
 
 #[test]

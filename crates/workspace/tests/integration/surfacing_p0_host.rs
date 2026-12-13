@@ -1,18 +1,24 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Headless `WorkspaceHost` integration tests for Tier P0 Advanced Surfacing (`#4248` F01 &
 //! `#4249` F02): construction datums + `workPlanes.flipNormal`, studio camera `view.{get,set}Camera`,
-//! `workSurfaces.{list,get,rename,setVisible}`, `skin` / `surfacePrimitive` / `cvSculpt`,
-//! Work-Plane-bound `symmetry.{get,set,realize}` (associative Mirror + Stitch), undo/redo,
-//! `.opd` round-trip persistence, and named declines on invalid inputs.
+//! `workSurfaces.{list,get,rename,setVisible}`, canonical `networkSurface` / `freeformPlane` /
+//! `cvSculpt`, Work-Plane-bound `symmetry.{get,set,realize}` (associative Mirror + Stitch),
+//! undo/redo, `.opd` round-trip persistence, and named declines on invalid inputs.
 
 use oblikovati_api::{
     client::Caller,
     types::{WORK_AXIS_LINE, WORK_PLANE_OFFSET},
-    wire::*,
+    wire::{
+        featureargs::{
+            self, CvSculpt, CvSculptDelta, CvSculptFalloff, FreeformPlane, NetworkSurface,
+        },
+        *,
+    },
 };
 use oblikovati_foundation::{DocumentGuid, GuidSource, IdentityTransitionError};
 use oblikovati_storage::MemoryDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
+use serde::Serialize;
 use serde_json::{Value, json};
 
 #[derive(Default)]
@@ -42,26 +48,32 @@ fn call_err(host: &dyn Caller, method: &str, payload: Value) -> String {
         .to_string()
 }
 
-fn line_curve(a: [f64; 3], b: [f64; 3]) -> Value {
-    json!({
-        "degree": 1,
-        "knots": [0.0, 0.0, 1.0, 1.0],
-        "controlPoints": [a, b],
-        "weights": [1.0, 1.0]
-    })
+fn add_dto<T: featureargs::Arg + Serialize>(host: &dyn Caller, dto: &T) -> Value {
+    call(
+        host,
+        METHOD_FEATURES_ADD,
+        json!({ "kind": dto.kind(), "args": dto }),
+    )
 }
 
-fn planar_patch_json() -> Value {
-    json!({
-        "uDegree": 1,
-        "vDegree": 1,
-        "uKnots": [0.0, 0.0, 1.0, 1.0],
-        "vKnots": [0.0, 0.0, 1.0, 1.0],
-        "cvGrid": [
-            [[0.0, 0.0, 0.0], [0.0, 4.0, 0.0]],
-            [[6.0, 0.0, 0.0], [6.0, 4.0, 0.0]]
-        ]
-    })
+fn half_hood_network() -> NetworkSurface {
+    let row = |y: f64, z: f64| {
+        Some(vec![
+            Some(vec![0.0, y, z]),
+            Some(vec![2.0, y, z]),
+            Some(vec![4.0, y, z]),
+            Some(vec![6.0, y, z]),
+        ])
+    };
+    NetworkSurface {
+        u_curves: Some(vec![
+            row(0.0, 0.0),
+            row(1.3, 0.2),
+            row(2.6, 0.35),
+            row(4.0, 0.5),
+        ]),
+        v_curves: None,
+    }
 }
 
 fn verify_f01_construction_datums_and_camera(host: &dyn Caller, doc_id: u64) {
@@ -118,7 +130,7 @@ fn verify_f01_construction_datums_and_camera(host: &dyn Caller, doc_id: u64) {
 }
 
 #[test]
-fn surfacing_p0_f01_f02_datums_skin_symmetry_cv_sculpt_undo_and_reopen() {
+fn surfacing_p0_f01_f02_datums_network_symmetry_cv_sculpt_undo_and_reopen() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
     let mut guids = SurfacingTestGuids::default();
     let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
@@ -130,22 +142,9 @@ fn surfacing_p0_f01_f02_datums_skin_symmetry_cv_sculpt_undo_and_reopen() {
     let doc_id = created["id"].as_u64().unwrap();
     verify_f01_construction_datums_and_camera(&host, doc_id);
 
-    // Author a half-hood Skin NURBS surface on the +Y half (y in [0, 4] cm) touching XZ (y = 0).
-    let skin = call(
-        &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "skin",
-            "args": {
-                "name": "HalfHoodSkin",
-                "sections": [
-                    line_curve([0.0, 0.0, 0.0], [6.0, 0.0, 0.0]),
-                    line_curve([0.0, 4.0, 0.5], [6.0, 4.0, 0.5])
-                ]
-            }
-        }),
-    );
-    assert_eq!(skin["name"], "HalfHoodSkin");
+    // Author a half-hood NURBS surface on the +Y half via canonical `networkSurface`.
+    let hood = add_dto(&host, &half_hood_network());
+    assert!(hood["health"].as_str().unwrap_or_default().is_empty());
 
     // Inspect, rename, and toggle visibility on the created construction surface.
     let surfaces = call(&host, METHOD_WORK_SURFACES_LIST, json!({}));
@@ -200,49 +199,57 @@ fn surfacing_p0_f01_f02_datums_skin_symmetry_cv_sculpt_undo_and_reopen() {
             .is_empty()
     );
 
-    // Author a primitive plane and a CV-sculpted surface (normal CV displacement).
-    let prim = call(
+    // Author a canonical FreeformPlane and a second NetworkSurface, then CV-sculpt it in place.
+    let ff = add_dto(
         &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "surfacePrimitive",
-            "args": { "name": "RefPlane", "shape": "plane", "width": 5.0, "height": 4.0 }
-        }),
+        &FreeformPlane {
+            size_x: "5 cm".into(),
+            size_y: "4 cm".into(),
+            level: 2,
+        },
     );
-    assert_eq!(prim["name"], "RefPlane");
+    assert!(ff["health"].as_str().unwrap_or_default().is_empty());
 
-    let sculpt = call(
-        &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "cvSculpt",
-            "args": {
-                "name": "CrownPull",
-                "baseSurface": planar_patch_json(),
-                "deltas": [{ "u": 1, "v": 1, "delta": [0.0, 0.0, 1.5] }]
-            }
-        }),
-    );
-    assert_eq!(sculpt["name"], "CrownPull");
-
-    // Undo and redo `CrownPull`, then save and reopen `.opd`.
-    let before_undo = call(&host, METHOD_BODY_LIST, json!({}))["bodies"]
+    let panel = add_dto(&host, &half_hood_network());
+    let panel_id = panel["id"].as_u64().unwrap();
+    let bodies = call(&host, METHOD_BODY_LIST, json!({}))["bodies"]
         .as_array()
         .unwrap()
-        .len();
+        .clone();
+    let panel_key = bodies.last().unwrap()["key"].as_str().unwrap().to_owned();
+
+    let sculpt = add_dto(
+        &host,
+        &CvSculpt {
+            target_feature_id: panel_id,
+            target_face_key: panel_key,
+            frame: "uvn".into(),
+            deltas: Some(vec![CvSculptDelta {
+                u: 1,
+                v: 1,
+                delta: [0.0, 0.0, 1.5],
+                delta_expr: [String::new(), String::new(), String::new()],
+                weight: None,
+            }]),
+            ..Default::default()
+        },
+    );
+    let sculpt_id = sculpt["id"].as_u64().unwrap();
+    assert!(sculpt["health"].as_str().unwrap_or_default().is_empty());
+
+    // Undo and redo `CvSculpt`, then save and reopen `.opd`.
     call(&host, METHOD_TRANSACTION_UNDO, json!({}));
-    let after_undo = call(&host, METHOD_BODY_LIST, json!({}))["bodies"]
-        .as_array()
-        .unwrap()
-        .len();
-    assert_eq!(after_undo + 1, before_undo);
+    assert!(!call_err(&host, METHOD_FEATURES_GET, json!({ "id": sculpt_id })).is_empty());
     call(&host, METHOD_TRANSACTION_REDO, json!({}));
-    let after_redo = call(&host, METHOD_BODY_LIST, json!({}))["bodies"]
+    assert_eq!(
+        call(&host, METHOD_FEATURES_GET, json!({ "id": sculpt_id }))["feature"]["id"],
+        sculpt_id
+    );
+
+    let before_save = call(&host, METHOD_BODY_LIST, json!({}))["bodies"]
         .as_array()
         .unwrap()
         .len();
-    assert_eq!(after_redo, before_undo);
-
     call(
         &host,
         METHOD_DOCUMENTS_SAVE_AS,
@@ -257,7 +264,7 @@ fn surfacing_p0_f01_f02_datums_skin_symmetry_cv_sculpt_undo_and_reopen() {
         .as_array()
         .unwrap()
         .len();
-    assert_eq!(reopened, before_undo);
+    assert_eq!(reopened, before_save);
 }
 
 #[test]
@@ -270,18 +277,38 @@ fn surfacing_p0_rejects_invalid_inputs_with_named_declines() {
         METHOD_DOCUMENTS_CREATE,
         json!({ "type": "part", "name": "BadSurfacing" }),
     );
+    let panel = add_dto(&host, &half_hood_network());
+    let panel_id = panel["id"].as_u64().unwrap();
+    let panel_key = call(&host, METHOD_BODY_LIST, json!({}))["bodies"][0]["key"]
+        .as_str()
+        .unwrap()
+        .to_owned();
 
-    let err_skin = call_err(
+    let err_net = call_err(
         &host,
         METHOD_FEATURES_ADD,
-        json!({ "kind": "skin", "args": { "sections": [line_curve([0.0, 0.0, 0.0], [1.0, 0.0, 0.0])] } }),
+        json!({
+            "kind": featureargs::KIND_NETWORK_SURFACE,
+            "args": NetworkSurface {
+                u_curves: Some(vec![Some(vec![Some(vec![0.0, 0.0, 0.0]), Some(vec![1.0, 0.0, 0.0])])]),
+                v_curves: None,
+            }
+        }),
     );
-    assert!(err_skin.contains("at least 2"), "unexpected: {err_skin}");
+    assert!(err_net.contains("at least 2"), "unexpected: {err_net}");
 
     let err_cv = call_err(
         &host,
         METHOD_FEATURES_ADD,
-        json!({ "kind": "cvSculpt", "args": { "baseSurface": planar_patch_json(), "deltas": [] } }),
+        json!({
+            "kind": featureargs::KIND_CV_SCULPT,
+            "args": CvSculpt {
+                target_feature_id: panel_id,
+                target_face_key: panel_key.clone(),
+                deltas: Some(vec![]),
+                ..Default::default()
+            }
+        }),
     );
     assert!(err_cv.contains("CV delta"), "unexpected: {err_cv}");
 
@@ -306,14 +333,22 @@ fn surfacing_p0_rejects_invalid_inputs_with_named_declines() {
         &host,
         METHOD_FEATURES_ADD,
         json!({
-            "kind": "cvSculpt",
-            "args": {
-                "baseSurface": planar_patch_json(),
-                "deltas": [{ "u": 0, "v": 0, "delta": [0.0, 0.0, 1.0] }],
-                "falloff": {
-                    "radius": "-2 cm",
-                    "shape": "smooth"
-                }
+            "kind": featureargs::KIND_CV_SCULPT,
+            "args": CvSculpt {
+                target_feature_id: panel_id,
+                target_face_key: panel_key,
+                deltas: Some(vec![CvSculptDelta {
+                    u: 0,
+                    v: 0,
+                    delta: [0.0, 0.0, 1.0],
+                    delta_expr: [String::new(), String::new(), String::new()],
+                    weight: None,
+                }]),
+                falloff: Some(Box::new(CvSculptFalloff {
+                    radius: "-2 cm".into(),
+                    shape: "smooth".into(),
+                })),
+                ..Default::default()
             }
         }),
     );
@@ -330,28 +365,41 @@ fn surfacing_f02_proportional_cv_sculpt_smooth_falloff_persists() {
         METHOD_DOCUMENTS_CREATE,
         json!({ "type": "part", "name": "PropCvSculpt" }),
     );
-    let added = call(
-        &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "cvSculpt",
-            "args": {
-                "name": "ProportionalCrown",
-                "baseSurface": planar_patch_json(),
-                "deltas": [{ "u": 1, "v": 1, "delta": [0.0, 0.0, 1.5] }],
-                "falloff": {
-                    "radius": "5 cm",
-                    "shape": "smooth"
-                }
-            }
-        }),
-    );
-    assert_eq!(added["name"], "ProportionalCrown");
-    let bodies = call(&host, METHOD_BODY_LIST, json!({}))["bodies"]
-        .as_array()
+    let panel = add_dto(&host, &half_hood_network());
+    let panel_id = panel["id"].as_u64().unwrap();
+    let panel_key = call(&host, METHOD_BODY_LIST, json!({}))["bodies"][0]["key"]
+        .as_str()
         .unwrap()
-        .len();
-    assert_eq!(bodies, 1);
+        .to_owned();
+
+    let added = add_dto(
+        &host,
+        &CvSculpt {
+            target_feature_id: panel_id,
+            target_face_key: panel_key,
+            frame: "uvn".into(),
+            deltas: Some(vec![CvSculptDelta {
+                u: 1,
+                v: 1,
+                delta: [0.0, 0.0, 1.5],
+                delta_expr: [String::new(), String::new(), String::new()],
+                weight: None,
+            }]),
+            falloff: Some(Box::new(CvSculptFalloff {
+                radius: "5 cm".into(),
+                shape: "smooth".into(),
+            })),
+            ..Default::default()
+        },
+    );
+    assert!(added["health"].as_str().unwrap_or_default().is_empty());
+    assert_eq!(
+        call(&host, METHOD_BODY_LIST, json!({}))["bodies"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
     call(
         &host,
         METHOD_DOCUMENTS_SAVE_AS,

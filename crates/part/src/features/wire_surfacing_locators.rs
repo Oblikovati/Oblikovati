@@ -375,19 +375,15 @@ fn handle_edge_evaluate(
     let body_key = (!args.body_key.trim().is_empty()).then_some(args.body_key.as_str());
     let solid = resolve_body(&evaluated, args.body_index, body_key)?;
     let edge_key = resolve_edge_key(solid, &evaluated, &args.edge_key)?;
-    let mode = match args.mode.trim() {
-        "" => EDGE_EVAL_POINT,
-        other => other,
+    let mode = if args.mode.trim().is_empty() {
+        EDGE_EVAL_POINT
+    } else {
+        args.mode.trim()
     };
+    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
     let inputs = args.inputs.as_deref().unwrap_or_default();
     let reply = solid
-        .body_edge_evaluate(
-            evaluated.scope(),
-            evaluated.document_guid(),
-            &edge_key,
-            mode,
-            inputs,
-        )
+        .body_edge_evaluate(scope, guid, &edge_key, mode, inputs)
         .map_err(|e| wire_err(METHOD_BODY_EDGE_EVALUATE, e))?;
     encode_json(&to_edge_eval_result(reply))
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Proportional and direct CV-sculpt wire argument parsing deserializing canonical
 //! `oblikovati_api::wire::featureargs::CvSculpt`, resolving `(FeatureId, ReferenceKey)`,
-//! and recording in-place supersession refs for `#4249` (`F02`) and `#4261`.
+//! and recording in-place supersession refs (#4249, #4261).
 
 use crate::{
     document::PartDocument,
@@ -11,9 +11,7 @@ use crate::{
     },
     features::{
         wire_helpers::wire_err,
-        wire_surfacing_refs::{
-            eval_length_expr, opt_name, resolve_canonical_target_surface, single_body_refs,
-        },
+        wire_surfacing_refs::{eval_length_expr, resolve_canonical_surface, single_body_refs},
     },
     surfacing::{cv_edit::ProportionalFalloff, primary_surfaces::NurbsSurfacePatch},
     vec3,
@@ -27,14 +25,13 @@ pub(super) fn parse_cv_sculpt_args(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     p: &Value,
-) -> Result<(Option<String>, SurfacingOperation, SurfacingInputRefs), DomainError> {
+) -> Result<(SurfacingOperation, SurfacingInputRefs), DomainError> {
     let args: CvSculpt =
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_CV_SCULPT, e))?;
     let world_frame = parse_sculpt_frame(&args.frame)?;
-    let resolved = resolve_canonical_target_surface(
+    let resolved = resolve_canonical_surface(
         doc,
         eval,
-        p,
         args.target_feature_id,
         &args.target_face_key,
         "",
@@ -45,7 +42,7 @@ pub(super) fn parse_cv_sculpt_args(
         base_surface: resolved.patch,
         offsets,
     };
-    Ok((opt_name(p), op, single_body_refs(resolved.geom_ref)))
+    Ok((op, single_body_refs(resolved.geom_ref)))
 }
 
 fn parse_sculpt_frame(raw: &str) -> Result<bool, DomainError> {
@@ -214,13 +211,12 @@ fn append_row_falloff(
 ) {
     for (v_index, cv) in row.iter().enumerate() {
         let w = shape.weight(vec3::dist(*cv, origin), radius);
-        if w <= 0.0 {
-            continue;
+        if w > 0.0 {
+            out.push(CvSculptOffset {
+                u_index,
+                v_index,
+                delta_uvn: vec3::scale(delta_uvn, w),
+            });
         }
-        out.push(CvSculptOffset {
-            u_index,
-            v_index,
-            delta_uvn: vec3::scale(delta_uvn, w),
-        });
     }
 }

@@ -179,19 +179,22 @@ fn handle_set_properties(doc: &mut PartDocument, json: &str) -> Result<String, D
         METHOD_COLLECTIONS_SET_PROPERTIES,
     )?;
     let collection = doc.mutate_collections(|items| {
-        let item = &mut items[idx];
-        if let Some(vis) = args.visible.as_deref() {
-            item.visible = *vis;
-        }
-        if let Some(color) = args.color {
-            item.color = Some(color);
-        }
-        if let Some(locked) = args.reference_lock.as_deref() {
-            item.reference_lock = *locked;
-        }
-        item.clone()
+        apply_collection_props(&mut items[idx], &args);
+        items[idx].clone()
     });
     encode_json(&CollectionResult { collection })
+}
+
+fn apply_collection_props(item: &mut BodyCollectionInfo, args: &CollectionsSetPropertiesArgs) {
+    if let Some(vis) = args.visible.as_deref() {
+        item.visible = *vis;
+    }
+    if let Some(color) = args.color.clone() {
+        item.color = Some(color);
+    }
+    if let Some(locked) = args.reference_lock.as_deref() {
+        item.reference_lock = *locked;
+    }
 }
 
 fn find_collection_idx(

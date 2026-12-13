@@ -287,6 +287,7 @@ fn curve3d_evaluates_as_zero_face_wire_and_deform_mesh_evaluate_as_certified_sur
         base_surface: base,
         magnitude: 20.0,
         axis: 0,
+        axis_origin: None,
         range_min: 0.0,
         range_max: 1.0,
         lattice_counts: None,

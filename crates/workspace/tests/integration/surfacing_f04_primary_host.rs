@@ -1,13 +1,23 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Headless `WorkspaceHost` integration tests for F04 primary surface generation:
-//! rail, square, surfaceRevolve, all 6 primitives, setPlanar, and surfaceOffset (#4251).
+//! Headless `WorkspaceHost` integration tests for canonical F04 primary surface generation:
+//! `boundaryPatch`, `ruledSurface`, `networkSurface`, `fillSurface`, `fitSurface`,
+//! `bridgeSurface`, and `surfaceOffset` (#4251).
 
-use oblikovati_api::{client::Caller, wire::*};
+use oblikovati_api::{
+    client::Caller,
+    wire::{
+        featureargs::{
+            self, BoundaryPatch, BridgeSurface, FillSurface, FitSurface, NetworkSurface,
+            RuledSurface, SurfaceOffset,
+        },
+        *,
+    },
+};
 use oblikovati_foundation::{DocumentGuid, GuidSource, IdentityTransitionError};
 use oblikovati_storage::MemoryDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
+use serde::Serialize;
 use serde_json::{Value, json};
-use std::f64::consts::PI;
 
 #[derive(Default)]
 struct PrimaryGuids(u64);
@@ -36,45 +46,50 @@ fn call_err(host: &dyn Caller, method: &str, payload: Value) -> String {
         .to_string()
 }
 
-fn line_curve(a: [f64; 3], b: [f64; 3]) -> Value {
-    json!({
-        "degree": 1,
-        "knots": [0.0, 0.0, 1.0, 1.0],
-        "controlPoints": [a, b],
-        "weights": [1.0, 1.0]
-    })
+fn add_dto<T: featureargs::Arg + Serialize>(host: &dyn Caller, dto: &T) -> Value {
+    call(
+        host,
+        METHOD_FEATURES_ADD,
+        json!({ "kind": dto.kind(), "args": dto }),
+    )
 }
 
-fn closed_square_curve() -> Value {
-    json!({
-        "degree": 1,
-        "knots": [0.0, 0.0, 0.25, 0.5, 0.75, 1.0, 1.0],
-        "controlPoints": [
-            [0.0, 0.0, 0.0],
-            [4.0, 0.0, 0.0],
-            [4.0, 4.0, 0.0],
-            [0.0, 4.0, 0.0],
-            [0.0, 0.0, 0.0]
-        ],
-        "weights": [1.0, 1.0, 1.0, 1.0, 1.0]
-    })
+fn network_patch(x0: f64, z0: f64) -> NetworkSurface {
+    let row = |y: f64| {
+        Some(vec![
+            Some(vec![x0, y, z0]),
+            Some(vec![x0 + 2.0, y, z0]),
+            Some(vec![x0 + 4.0, y, z0]),
+            Some(vec![x0 + 6.0, y, z0]),
+        ])
+    };
+    NetworkSurface {
+        u_curves: Some(vec![row(0.0), row(1.5), row(3.0), row(4.0)]),
+        v_curves: None,
+    }
 }
 
-fn planar_patch() -> Value {
-    json!({
-        "uDegree": 1,
-        "vDegree": 1,
-        "uKnots": [0.0, 0.0, 1.0, 1.0],
-        "vKnots": [0.0, 0.0, 1.0, 1.0],
-        "cvGrid": [
-            [[0.0, 0.0, 0.0], [0.0, 4.0, 0.0]],
-            [[6.0, 0.0, 0.0], [6.0, 4.0, 0.0]]
-        ]
-    })
+fn create_rect_sketch(host: &dyn Caller) -> i64 {
+    let sk = call(host, METHOD_SKETCH_CREATE, json!({ "plane": "xy" }))["sketchIndex"]
+        .as_i64()
+        .unwrap();
+    for [a, b] in [
+        [[0.0, 0.0], [40.0, 0.0]],
+        [[40.0, 0.0], [40.0, 30.0]],
+        [[40.0, 30.0], [0.0, 30.0]],
+        [[0.0, 30.0], [0.0, 0.0]],
+    ] {
+        call(
+            host,
+            METHOD_SKETCH_ADD_ENTITY,
+            json!({ "sketchIndex": sk, "kind": "line", "points": [a, b] }),
+        );
+    }
+    sk
 }
 
 #[test]
-fn surfacing_f04_primary_surfaces_all_kinds_undo_and_opd_roundtrip() {
+fn surfacing_f04_primary_surfaces_all_canonical_kinds_undo_and_opd_roundtrip() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
     let mut guids = PrimaryGuids::default();
     let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
@@ -83,110 +98,76 @@ fn surfacing_f04_primary_surfaces_all_kinds_undo_and_opd_roundtrip() {
         METHOD_DOCUMENTS_CREATE,
         json!({ "type": "part", "name": "SurfacingF04Primary" }),
     );
+    let sk = create_rect_sketch(&host);
 
-    let rail = call(
+    let bp = add_dto(
         &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "rail",
-            "args": {
-                "name": "BiRail1",
-                "profile": line_curve([0.0, 0.0, 0.0], [0.0, 4.0, 0.0]),
-                "rail1": line_curve([0.0, 0.0, 0.0], [6.0, 0.0, 0.5]),
-                "rail2": line_curve([0.0, 4.0, 0.0], [6.0, 4.0, 0.5])
-            }
-        }),
+        &BoundaryPatch {
+            sketch_index: sk,
+            profile_index: 0,
+            condition: "free".into(),
+            tangent_weight: 1.0,
+            ..Default::default()
+        },
     );
-    assert_eq!(rail["name"], "BiRail1");
+    assert!(bp["health"].as_str().unwrap_or_default().is_empty());
 
-    let sq = call(
+    let ruled = add_dto(
         &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "square",
-            "args": {
-                "name": "SquarePatch1",
-                "c0": line_curve([0.0, 0.0, 0.0], [4.0, 0.0, 0.0]),
-                "c1": line_curve([0.0, 4.0, 0.0], [4.0, 4.0, 0.0]),
-                "d0": line_curve([0.0, 0.0, 0.0], [0.0, 4.0, 0.0]),
-                "d1": line_curve([4.0, 0.0, 0.0], [4.0, 4.0, 0.0])
-            }
-        }),
+        &RuledSurface {
+            sketch_index: sk,
+            profile_index: 0,
+            distance: "2.0 cm".into(),
+            direction: Some(vec![0.0, 0.0, 1.0]),
+            ..Default::default()
+        },
     );
-    assert_eq!(sq["name"], "SquarePatch1");
+    assert!(ruled["health"].as_str().unwrap_or_default().is_empty());
 
-    let rev = call(
+    let net_a = add_dto(&host, &network_patch(0.0, 0.0));
+    assert!(net_a["health"].as_str().unwrap_or_default().is_empty());
+    let net_b = add_dto(&host, &network_patch(9.0, 1.0));
+    assert!(net_b["health"].as_str().unwrap_or_default().is_empty());
+
+    let bridge = add_dto(
         &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "surfaceRevolve",
-            "args": {
-                "name": "Revolve1",
-                "profile": line_curve([2.0, 0.0, 0.0], [3.0, 0.0, 4.0]),
-                "axisOrigin": [0.0, 0.0, 0.0],
-                "axisDir": [0.0, 0.0, 1.0],
-                "angleRad": PI
-            }
-        }),
+        &BridgeSurface {
+            continuity_a: "g2".into(),
+            continuity_b: "g2".into(),
+        },
     );
-    assert_eq!(rev["name"], "Revolve1");
+    assert!(bridge["health"].as_str().unwrap_or_default().is_empty());
 
-    for (name, args) in [
-        (
-            "PrimPlane",
-            json!({ "name": "PrimPlane", "primitive": "plane", "width": 8.0, "height": 6.0 }),
-        ),
-        (
-            "PrimCyl",
-            json!({ "name": "PrimCyl", "primitive": "cylinder", "radius": 3.0, "height": 8.0 }),
-        ),
-        (
-            "PrimSphere",
-            json!({ "name": "PrimSphere", "primitive": "sphere", "radius": 4.0 }),
-        ),
-        (
-            "PrimCone",
-            json!({ "name": "PrimCone", "primitive": "cone", "bottomRadius": 4.0, "topRadius": 1.0, "height": 6.0 }),
-        ),
-        (
-            "PrimTorus",
-            json!({ "name": "PrimTorus", "primitive": "torus", "majorRadius": 6.0, "minorRadius": 1.5 }),
-        ),
-        (
-            "PrimCube",
-            json!({ "name": "PrimCube", "primitive": "cube", "sizeX": 4.0, "sizeY": 4.0, "sizeZ": 4.0 }),
-        ),
-    ] {
-        let added = call(
-            &host,
-            METHOD_FEATURES_ADD,
-            json!({ "kind": "surfacePrimitive", "args": args }),
-        );
-        assert_eq!(added["name"], name);
-    }
-
-    let planar = call(
+    let fill = add_dto(
         &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "setPlanar",
-            "args": { "name": "PlanarCap1", "boundary": closed_square_curve() }
-        }),
+        &FillSurface {
+            continuity: "g1".into(),
+            sides: 4,
+        },
     );
-    assert_eq!(planar["name"], "PlanarCap1");
+    assert!(fill["health"].as_str().unwrap_or_default().is_empty());
 
-    let offset = call(
+    let fit = add_dto(
         &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "surfaceOffset",
-            "args": { "name": "OffsetPatch1", "baseSurface": planar_patch(), "distance": 1.25 }
-        }),
+        &FitSurface {
+            cloud: "hood_scan".into(),
+            degree: 3,
+            nu: 4,
+            nv: 4,
+        },
+    );
+    assert!(fit["health"].as_str().unwrap_or_default().is_empty());
+
+    let offset = add_dto(
+        &host,
+        &SurfaceOffset {
+            distance: "1.25 cm".into(),
+        },
     );
     let offset_id = offset["id"].as_u64().expect("offset id");
     assert_eq!(
-        call(&host, METHOD_FEATURES_GET, json!({ "id": offset_id }))["feature"]["name"],
-        "OffsetPatch1"
+        call(&host, METHOD_FEATURES_GET, json!({ "id": offset_id }))["feature"]["id"],
+        offset_id
     );
 
     call(&host, METHOD_TRANSACTION_UNDO, json!({}));
@@ -204,13 +185,13 @@ fn surfacing_f04_primary_surfaces_all_kinds_undo_and_opd_roundtrip() {
         json!({ "fullDocumentName": "f04-primary.opd" }),
     );
     assert_eq!(
-        call(&host, METHOD_FEATURES_GET, json!({ "id": offset_id }))["feature"]["name"],
-        "OffsetPatch1"
+        call(&host, METHOD_FEATURES_GET, json!({ "id": offset_id }))["feature"]["id"],
+        offset_id
     );
 }
 
 #[test]
-fn surfacing_f04_declines_invalid_primitive_shape() {
+fn surfacing_f04_declines_invalid_fill_sides_and_uncontracted_kind() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
     let mut guids = PrimaryGuids::default();
     let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
@@ -219,10 +200,23 @@ fn surfacing_f04_declines_invalid_primitive_shape() {
         METHOD_DOCUMENTS_CREATE,
         json!({ "type": "part", "name": "BadF04" }),
     );
-    let err = call_err(
+    let err_sides = call_err(
         &host,
         METHOD_FEATURES_ADD,
-        json!({ "kind": "surfacePrimitive", "args": { "primitive": "kleinBottle" } }),
+        json!({
+            "kind": featureargs::KIND_FILL_SURFACE,
+            "args": FillSurface { continuity: "g1".into(), sides: 2 }
+        }),
     );
-    assert!(err.contains("kleinbottle"), "unexpected: {err}");
+    assert!(err_sides.contains("3..=8"), "unexpected: {err_sides}");
+
+    let err_legacy = call_err(
+        &host,
+        METHOD_FEATURES_ADD,
+        json!({ "kind": "surfacePrimitive", "args": {} }),
+    );
+    assert!(
+        err_legacy.contains("surfacePrimitive"),
+        "unexpected: {err_legacy}"
+    );
 }

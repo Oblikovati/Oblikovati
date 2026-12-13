@@ -1,11 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Headless `WorkspaceHost` integration tests for F06 surface trimming, untrimming,
-//! extending, and shell stitch round-trips (#4253).
+//! Headless `WorkspaceHost` integration tests for canonical F06 surface trimming (`trim`) and
+//! extending (`extend`) (#4253).
 
-use oblikovati_api::{client::Caller, wire::*};
+use oblikovati_api::{
+    client::Caller,
+    wire::{
+        featureargs::{self, Extend, NetworkSurface, Trim},
+        *,
+    },
+};
 use oblikovati_foundation::{DocumentGuid, GuidSource, IdentityTransitionError};
 use oblikovati_storage::MemoryDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
+use serde::Serialize;
 use serde_json::{Value, json};
 
 #[derive(Default)]
@@ -35,17 +42,31 @@ fn call_err(host: &dyn Caller, method: &str, payload: Value) -> String {
         .to_string()
 }
 
-fn planar_patch() -> Value {
-    json!({
-        "uDegree": 1,
-        "vDegree": 1,
-        "uKnots": [0.0, 0.0, 1.0, 1.0],
-        "vKnots": [0.0, 0.0, 1.0, 1.0],
-        "cvGrid": [
-            [[0.0, 0.0, 0.0], [0.0, 6.0, 0.0]],
-            [[8.0, 0.0, 0.0], [8.0, 6.0, 0.0]]
-        ]
-    })
+fn add_dto<T: featureargs::Arg + Serialize>(host: &dyn Caller, dto: &T) -> Value {
+    call(
+        host,
+        METHOD_FEATURES_ADD,
+        json!({ "kind": dto.kind(), "args": dto }),
+    )
+}
+
+fn add_planar_panel(host: &dyn Caller) -> String {
+    let row = |y: f64| Some(vec![Some(vec![0.0, y, 0.0]), Some(vec![8.0, y, 0.0])]);
+    let _ = add_dto(
+        host,
+        &NetworkSurface {
+            u_curves: Some(vec![row(0.0), row(6.0)]),
+            v_curves: None,
+        },
+    );
+    call(host, METHOD_BODY_LIST, json!({}))["bodies"]
+        .as_array()
+        .unwrap()
+        .last()
+        .unwrap()["key"]
+        .as_str()
+        .unwrap()
+        .to_owned()
 }
 
 #[test]
@@ -59,88 +80,45 @@ fn surfacing_f06_trim_extend_undo_and_opd_roundtrip() {
         json!({ "type": "part", "name": "SurfacingF06TrimExtend" }),
     );
 
-    let trim_in = call(
+    let key1 = add_planar_panel(&host);
+    let trim_plane = add_dto(
         &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "trimSurface",
-            "args": {
-                "name": "UvTrimKeepInside",
-                "baseSurface": planar_patch(),
-                "tool": {
-                    "kind": "uvLoop",
-                    "params": {
-                        "uvLoop": [
-                            [0.2, 0.2],
-                            [0.8, 0.2],
-                            [0.8, 0.8],
-                            [0.2, 0.8],
-                            [0.2, 0.2]
-                        ]
-                    }
-                },
-                "keep": "keepInside"
-            }
-        }),
+        &Trim {
+            target_body_key: key1,
+            origin: Some(vec![4.0, 0.0, 0.0]),
+            normal: Some(vec![1.0, 0.0, 0.0]),
+            trim_mode: "keepInside".into(),
+            ..Default::default()
+        },
     );
-    assert_eq!(trim_in["name"], "UvTrimKeepInside");
+    assert!(trim_plane["health"].as_str().unwrap_or_default().is_empty());
 
-    let trim_plane = call(
+    let _ = add_planar_panel(&host);
+    let ext_lin = add_dto(
         &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "trimSurface",
-            "args": {
-                "name": "PlaneTrim1",
-                "baseSurface": planar_patch(),
-                "tool": {
-                    "kind": "plane",
-                    "params": {
-                        "origin": [4.0, 0.0, 0.0],
-                        "normal": [1.0, 0.0, 0.0]
-                    }
-                },
-                "keep": "keepInside"
-            }
-        }),
+        &Extend {
+            edge_ref: "uMax".into(),
+            distance: "2.0 cm".into(),
+            extend_mode: "linear".into(),
+            ..Default::default()
+        },
     );
-    assert_eq!(trim_plane["name"], "PlaneTrim1");
+    assert!(ext_lin["health"].as_str().unwrap_or_default().is_empty());
 
-    let ext_lin = call(
+    let ext_extrap = add_dto(
         &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "extendSurface",
-            "args": {
-                "name": "ExtendLinear",
-                "baseSurface": planar_patch(),
-                "edge": "uMax",
-                "distance": 2.0,
-                "mode": "linear"
-            }
-        }),
-    );
-    assert_eq!(ext_lin["name"], "ExtendLinear");
-
-    let ext_extrap = call(
-        &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "extendSurface",
-            "args": {
-                "name": "ExtendExtrapolate",
-                "baseSurface": planar_patch(),
-                "edge": "vMax",
-                "distance": 1.5,
-                "mode": "extrapolate",
-                "merge": true
-            }
-        }),
+        &Extend {
+            edge_ref: "vMax".into(),
+            distance: "1.5 cm".into(),
+            extend_mode: "extrapolate".into(),
+            merge: true,
+            ..Default::default()
+        },
     );
     let ext_id = ext_extrap["id"].as_u64().expect("extend id");
     assert_eq!(
-        call(&host, METHOD_FEATURES_GET, json!({ "id": ext_id }))["feature"]["name"],
-        "ExtendExtrapolate"
+        call(&host, METHOD_FEATURES_GET, json!({ "id": ext_id }))["feature"]["id"],
+        ext_id
     );
 
     call(&host, METHOD_TRANSACTION_UNDO, json!({}));
@@ -158,8 +136,8 @@ fn surfacing_f06_trim_extend_undo_and_opd_roundtrip() {
         json!({ "fullDocumentName": "f06-trim-extend.opd" }),
     );
     assert_eq!(
-        call(&host, METHOD_FEATURES_GET, json!({ "id": ext_id }))["feature"]["name"],
-        "ExtendExtrapolate"
+        call(&host, METHOD_FEATURES_GET, json!({ "id": ext_id }))["feature"]["id"],
+        ext_id
     );
 }
 
@@ -173,12 +151,17 @@ fn surfacing_f06_declines_invalid_extend_distance() {
         METHOD_DOCUMENTS_CREATE,
         json!({ "type": "part", "name": "BadF06" }),
     );
+    let _ = add_planar_panel(&host);
     let err = call_err(
         &host,
         METHOD_FEATURES_ADD,
         json!({
-            "kind": "extendSurface",
-            "args": { "baseSurface": planar_patch(), "edge": "uMax", "distance": -1.0 }
+            "kind": featureargs::KIND_EXTEND,
+            "args": Extend {
+                edge_ref: "uMax".into(),
+                distance: "-1.0 cm".into(),
+                ..Default::default()
+            }
         }),
     );
     assert!(err.contains("distance"), "unexpected: {err}");

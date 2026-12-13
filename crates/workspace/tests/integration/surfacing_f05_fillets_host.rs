@@ -1,11 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Headless `WorkspaceHost` integration tests for F05 Class-A fillets, freeform blends,
-//! and automotive flanges (#4252).
+//! Headless `WorkspaceHost` integration tests for canonical F05 Class-A surface fillets
+//! (`surfaceFillet`), bridges (`bridgeSurface`), and unified flanges (`ruledSurface`) (#4252).
 
-use oblikovati_api::{client::Caller, wire::*};
+use oblikovati_api::{
+    client::Caller,
+    wire::{
+        featureargs::{
+            self, BridgeSurface, NetworkSurface, RuledSurface, SurfaceFillet, SurfacingEntityRef,
+        },
+        *,
+    },
+};
 use oblikovati_foundation::{DocumentGuid, GuidSource, IdentityTransitionError};
 use oblikovati_storage::MemoryDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
+use serde::Serialize;
 use serde_json::{Value, json};
 
 #[derive(Default)]
@@ -35,47 +44,56 @@ fn call_err(host: &dyn Caller, method: &str, payload: Value) -> String {
         .to_string()
 }
 
-fn patch_xy() -> Value {
-    json!({
-        "uDegree": 1,
-        "vDegree": 1,
-        "uKnots": [0.0, 0.0, 1.0, 1.0],
-        "vKnots": [0.0, 0.0, 1.0, 1.0],
-        "cvGrid": [
-            [[0.0, 0.0, 0.0], [0.0, 8.0, 0.0]],
-            [[6.0, 0.0, 0.0], [6.0, 8.0, 0.0]]
-        ]
-    })
+fn add_dto<T: featureargs::Arg + Serialize>(host: &dyn Caller, dto: &T) -> Value {
+    call(
+        host,
+        METHOD_FEATURES_ADD,
+        json!({ "kind": dto.kind(), "args": dto }),
+    )
 }
 
-fn patch_xz() -> Value {
-    json!({
-        "uDegree": 1,
-        "vDegree": 1,
-        "uKnots": [0.0, 0.0, 1.0, 1.0],
-        "vKnots": [0.0, 0.0, 1.0, 1.0],
-        "cvGrid": [
-            [[0.0, 0.0, 0.0], [0.0, 8.0, 0.0]],
-            [[0.0, 0.0, 6.0], [0.0, 8.0, 6.0]]
-        ]
-    })
+fn add_xy_patch(host: &dyn Caller, x0: f64, z0: f64) -> (u64, String) {
+    let row = |y: f64| Some(vec![Some(vec![x0, y, z0]), Some(vec![x0 + 6.0, y, z0])]);
+    let added = add_dto(
+        host,
+        &NetworkSurface {
+            u_curves: Some(vec![row(0.0), row(8.0)]),
+            v_curves: None,
+        },
+    );
+    let key = call(host, METHOD_BODY_LIST, json!({}))["bodies"]
+        .as_array()
+        .unwrap()
+        .last()
+        .unwrap()["key"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    (added["id"].as_u64().unwrap(), key)
 }
 
-fn patch_offset_x() -> Value {
-    json!({
-        "uDegree": 1,
-        "vDegree": 1,
-        "uKnots": [0.0, 0.0, 1.0, 1.0],
-        "vKnots": [0.0, 0.0, 1.0, 1.0],
-        "cvGrid": [
-            [[9.0, 0.0, 1.0], [9.0, 8.0, 1.0]],
-            [[14.0, 0.0, 1.0], [14.0, 8.0, 1.0]]
-        ]
-    })
+fn add_xz_patch(host: &dyn Caller) -> (u64, String) {
+    let row = |y: f64| Some(vec![Some(vec![0.0, y, 0.0]), Some(vec![0.0, y, 6.0])]);
+    let added = add_dto(
+        host,
+        &NetworkSurface {
+            u_curves: Some(vec![row(0.0), row(8.0)]),
+            v_curves: None,
+        },
+    );
+    let key = call(host, METHOD_BODY_LIST, json!({}))["bodies"]
+        .as_array()
+        .unwrap()
+        .last()
+        .unwrap()["key"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    (added["id"].as_u64().unwrap(), key)
 }
 
 #[test]
-fn surfacing_f05_fillet_blend_flange_undo_and_opd_roundtrip() {
+fn surfacing_f05_fillet_bridge_flange_undo_and_opd_roundtrip() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
     let mut guids = FilletGuids::default();
     let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
@@ -84,61 +102,56 @@ fn surfacing_f05_fillet_blend_flange_undo_and_opd_roundtrip() {
         METHOD_DOCUMENTS_CREATE,
         json!({ "type": "part", "name": "SurfacingF05Fillets" }),
     );
+    let (id_a, key_a) = add_xy_patch(&host, 0.0, 0.0);
+    let (id_b, key_b) = add_xz_patch(&host);
 
-    let fillet = call(
+    let fillet = add_dto(
         &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "surfaceFillet",
-            "args": {
-                "name": "G2CornerFillet",
-                "surfaceA": patch_xy(),
-                "surfaceB": patch_xz(),
-                "mode": "g2Curvature",
-                "radius": 1.2,
-                "continuity": "g2Curvature",
-                "formFactor": 1.0,
-                "flipNormalB": true
-            }
-        }),
+        &SurfaceFillet {
+            set_a: Some(vec![SurfacingEntityRef {
+                feature_id: id_a,
+                body_key: key_a.clone(),
+                ..Default::default()
+            }]),
+            set_b: Some(vec![SurfacingEntityRef {
+                feature_id: id_b,
+                body_key: key_b,
+                ..Default::default()
+            }]),
+            radius: "1.2 cm".into(),
+            section_mode: "g2Curvature".into(),
+            continuity: "g2".into(),
+            form_factor: "1.0".into(),
+            flip_normal_b: true,
+            ..Default::default()
+        },
     );
-    assert_eq!(fillet["name"], "G2CornerFillet");
+    assert!(fillet["health"].as_str().unwrap_or_default().is_empty());
 
-    let blend = call(
+    let _ = add_xy_patch(&host, 9.0, 1.0);
+    let bridge = add_dto(
         &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "freeformBlend",
-            "args": {
-                "name": "HoodFenderBlend",
-                "surfaceA": patch_xy(),
-                "edgeA": "uMax",
-                "surfaceB": patch_offset_x(),
-                "edgeB": "uMin",
-                "continuity": "g2Curvature"
-            }
-        }),
+        &BridgeSurface {
+            continuity_a: "g2".into(),
+            continuity_b: "g2".into(),
+        },
     );
-    assert_eq!(blend["name"], "HoodFenderBlend");
+    assert!(bridge["health"].as_str().unwrap_or_default().is_empty());
 
-    let flange = call(
+    let flange = add_dto(
         &host,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": "flange",
-            "args": {
-                "name": "WheelArchFlange",
-                "baseSurface": patch_xy(),
-                "edge": "uMax",
-                "draftAngleDeg": 8.0,
-                "length": 1.5
-            }
-        }),
+        &RuledSurface {
+            edge_refs: Some(vec![key_a]),
+            distance: "1.5 cm".into(),
+            draft_angle: "8.0".into(),
+            flange_mode: "draft".into(),
+            ..Default::default()
+        },
     );
     let flange_id = flange["id"].as_u64().expect("flange id");
     assert_eq!(
-        call(&host, METHOD_FEATURES_GET, json!({ "id": flange_id }))["feature"]["name"],
-        "WheelArchFlange"
+        call(&host, METHOD_FEATURES_GET, json!({ "id": flange_id }))["feature"]["id"],
+        flange_id
     );
 
     call(&host, METHOD_TRANSACTION_UNDO, json!({}));
@@ -156,8 +169,8 @@ fn surfacing_f05_fillet_blend_flange_undo_and_opd_roundtrip() {
         json!({ "fullDocumentName": "f05-fillets.opd" }),
     );
     assert_eq!(
-        call(&host, METHOD_FEATURES_GET, json!({ "id": flange_id }))["feature"]["name"],
-        "WheelArchFlange"
+        call(&host, METHOD_FEATURES_GET, json!({ "id": flange_id }))["feature"]["id"],
+        flange_id
     );
 }
 
@@ -171,12 +184,27 @@ fn surfacing_f05_declines_non_positive_fillet_radius() {
         METHOD_DOCUMENTS_CREATE,
         json!({ "type": "part", "name": "BadF05" }),
     );
+    let (id_a, key_a) = add_xy_patch(&host, 0.0, 0.0);
+    let (id_b, key_b) = add_xz_patch(&host);
     let err = call_err(
         &host,
         METHOD_FEATURES_ADD,
         json!({
-            "kind": "surfaceFillet",
-            "args": { "surfaceA": patch_xy(), "surfaceB": patch_xz(), "radius": 0.0 }
+            "kind": featureargs::KIND_SURFACE_FILLET,
+            "args": SurfaceFillet {
+                set_a: Some(vec![SurfacingEntityRef {
+                    feature_id: id_a,
+                    body_key: key_a,
+                    ..Default::default()
+                }]),
+                set_b: Some(vec![SurfacingEntityRef {
+                    feature_id: id_b,
+                    body_key: key_b,
+                    ..Default::default()
+                }]),
+                radius: "0 cm".into(),
+                ..Default::default()
+            }
         }),
     );
     assert!(err.contains("radius"), "unexpected: {err}");

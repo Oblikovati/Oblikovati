@@ -1,330 +1,335 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Wire handlers for F04 primary surface generation: rail, square, surfaceRevolve,
-//! all 6 surface primitives, setPlanar, and surfaceOffset (#4251, #4261).
-//! All curve and surface inputs resolve via canonical `(FeatureId, ReferenceKey)`
-//! / `oblikovati_api::wire::featureargs::SurfacingEntityRef` selectors and record `reads()`.
+//! Wire handlers for canonical F04 primary surfacing kinds (`boundaryPatch`, `ruledSurface`,
+//! `networkSurface`) deserializing canonical `oblikovati_api::wire::featureargs::*` DTOs
+//! (#4251, #4261).
 
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{
+        boundary_patch::{
+            BoundaryCondition, BoundaryCurveRef, BoundaryEdgeSet, BoundaryPatchDefinition,
+            BoundaryPatchRecipe,
+        },
         part::PartFeatureDefinition,
         surfacing_feature::{SurfacingInputRefs, SurfacingOperation},
     },
     features::{
         wire_helpers::wire_err,
         wire_surfacing_refs::{
-            collect_refs, finalize_with_refs, opt_bool, opt_f64, opt_name, opt_str, opt_usize,
-            opt_vec3, parse_length_value, resolve_latest_surface_input, resolve_optional_curve,
-            resolve_required_curve, resolve_target_surface, single_body_refs,
+            collect_refs, eval_length_expr, eval_scalar_expr_or, finalize_with_refs,
+            next_feature_name, parse_canonical_points, parse_vec3_slice, resolve_canonical_surface,
+            resolve_curve_input, resolve_sketch_curve_input, single_body_refs,
         },
     },
-    surfacing::ContinuityOrder,
+    surfacing::{
+        NurbsCurve3D,
+        fillets_blends::{FlangeDirection, FlangeSpec, SurfaceEdgeSide},
+    },
 };
-use oblikovati_api::wire::featureargs::KIND_SURFACE_OFFSET;
+use oblikovati_api::wire::featureargs::{
+    BoundaryPatch, KIND_BOUNDARY_PATCH, KIND_NETWORK_SURFACE, KIND_RULED_SURFACE, NetworkSurface,
+    RuledSurface, SurfacingEntityRef,
+};
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
 
-type ParsedSurfacing = (Option<String>, SurfacingOperation, SurfacingInputRefs);
-
-/// Parse `features.add` for F04 primary surfacing kinds (`rail`, `square`, `surfaceRevolve`,
-/// `surfacePrimitive`, `setPlanar`, `surfaceOffset`).
-pub(crate) fn wire_add_surfacing_primary(
+/// Parse `features.add` for canonical `boundaryPatch`.
+pub(crate) fn wire_add_boundary_patch(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
-    kind: &str,
     p: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let (requested, op, refs) = match kind {
-        "rail" => parse_rail(doc, eval, p)?,
-        "square" => parse_square(doc, eval, p)?,
-        "surfaceRevolve" => parse_revolve(doc, eval, p)?,
-        "surfacePrimitive" => parse_primitive(p)?,
-        "setPlanar" => parse_set_planar(doc, eval, p)?,
-        KIND_SURFACE_OFFSET => parse_surface_offset(doc, eval, p)?,
-        other => {
-            return Err(wire_err(
-                "primary surfacing kind",
-                format!(
-                    "rail|square|surfaceRevolve|surfacePrimitive|setPlanar|surfaceOffset, got {other:?}"
-                ),
-            ));
-        }
-    };
-    finalize_with_refs(doc, kind, requested, op, refs)
+    let args: BoundaryPatch =
+        serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_BOUNDARY_PATCH, e))?;
+    if let Some(edge_refs) = args.edge_loop_refs.as_deref().filter(|r| !r.is_empty()) {
+        return build_edge_loop_patch(doc, eval, edge_refs);
+    }
+    build_sketch_boundary_patch(doc, &args)
 }
 
-fn parse_rail(
+fn build_edge_loop_patch(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    edge_refs: &[String],
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    let sel = SurfacingEntityRef {
+        reference_key: edge_refs[0].trim().to_owned(),
+        ..Default::default()
+    };
+    let resolved = resolve_curve_input(doc, eval, &sel, "boundaryPatch.edgeLoopRefs")?;
+    let op = SurfacingOperation::SetPlanar {
+        boundary: resolved.curve,
+        planarity_tol: crate::tolerances::PLANARITY_SEW_TOL,
+    };
+    let refs = SurfacingInputRefs {
+        sketch_curve_refs: collect_refs([resolved.geom_ref]),
+        ..Default::default()
+    };
+    finalize_with_refs(doc, KIND_BOUNDARY_PATCH, None, op, refs)
+}
+
+fn build_sketch_boundary_patch(
+    doc: &PartDocument,
+    args: &BoundaryPatch,
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    let sk = find_placed_sketch(doc, args.sketch_index, "boundaryPatch.sketchIndex")?;
+    let recipe = build_boundary_recipe(sk, args)?;
+    let def = BoundaryPatchDefinition::from_recipe(recipe)
+        .map_err(|e| wire_err(KIND_BOUNDARY_PATCH, e))?;
+    Ok((
+        next_feature_name(doc, "BoundaryPatch", None),
+        PartFeatureDefinition::BoundaryPatch(Box::new(def)),
+    ))
+}
+
+fn build_boundary_recipe(
+    sk: &crate::document_sketch::PlacedSketch,
+    args: &BoundaryPatch,
+) -> Result<BoundaryPatchRecipe, DomainError> {
+    let weight = if args.tangent_weight > 0.0 {
+        args.tangent_weight
+    } else {
+        1.0
+    };
+    Ok(BoundaryPatchRecipe {
+        version: 1,
+        automatic_edge_chain: true,
+        edge_sets: vec![BoundaryEdgeSet {
+            edges: collect_sketch_boundary_edges(sk),
+            condition: parse_boundary_condition(&args.condition)?,
+            weight,
+        }],
+        guide_rails: Vec::new(),
+    })
+}
+
+fn find_placed_sketch<'a>(
+    doc: &'a PartDocument,
+    raw_idx: i64,
+    label: &str,
+) -> Result<&'a crate::document_sketch::PlacedSketch, DomainError> {
+    let idx = usize::try_from(raw_idx)
+        .map_err(|_| wire_err(label, format!("non-negative sketch index, got {raw_idx}")))?;
+    let sketches = doc.sketches().sketches();
+    sketches
+        .iter()
+        .find(|s| s.id().0 == idx as u64)
+        .or_else(|| sketches.get(idx))
+        .ok_or_else(|| wire_err(label, format!("existing sketch {idx}")))
+}
+
+fn parse_boundary_condition(raw: &str) -> Result<BoundaryCondition, DomainError> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "" | "free" | "g0" => Ok(BoundaryCondition::Free),
+        "tangent" | "g1" => Ok(BoundaryCondition::Tangent),
+        "curvature" | "continuous" | "smooth" | "g2" => Ok(BoundaryCondition::Smooth),
+        other => Err(wire_err(
+            "boundaryPatch.condition",
+            format!("free|tangent|curvature, got {other:?}"),
+        )),
+    }
+}
+
+fn collect_sketch_boundary_edges(
+    sk: &crate::document_sketch::PlacedSketch,
+) -> Vec<BoundaryCurveRef> {
+    let (sid, g) = (sk.id(), sk.geometry());
+    g.lines()
+        .iter()
+        .map(|e| e.id)
+        .chain(g.arcs().iter().map(|e| e.id))
+        .chain(g.circles().iter().map(|e| e.id))
+        .chain(g.ellipses().iter().map(|e| e.id()))
+        .chain(g.splines().iter().map(|e| e.id()))
+        .map(|entity| BoundaryCurveRef::SketchCurve {
+            sketch: sid,
+            entity,
+        })
+        .collect()
+}
+
+/// Parse `features.add` for canonical `ruledSurface`.
+pub(crate) fn wire_add_ruled_surface(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     p: &Value,
-) -> Result<ParsedSurfacing, DomainError> {
-    let prof = resolve_required_curve(doc, eval, p, &["profileRef", "profile"], "rail.profile")?;
-    let rail_1 = resolve_required_curve(doc, eval, p, &["rail1Ref", "rail1"], "rail.rail1")?;
-    let rail_2 = resolve_optional_curve(doc, eval, p, &["rail2Ref", "rail2"], "rail.rail2")?;
-    let (r2_curve, r2_ref) = match rail_2 {
-        Some(r) => (Some(r.curve), r.geom_ref),
-        None => (None, None),
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    let args: RuledSurface =
+        serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_RULED_SURFACE, e))?;
+    let distance = eval_length_expr(doc, &args.distance, "ruledSurface.distance")?;
+    if !distance.is_finite() || distance <= 0.0 {
+        return Err(wire_err(
+            "ruledSurface.distance",
+            "positive finite distance",
+        ));
+    }
+    if let Some(edge_refs) = args.edge_refs.as_deref().filter(|r| !r.is_empty()) {
+        return build_ruled_flange_from_edge(doc, eval, &args, &edge_refs[0], distance);
+    }
+    build_ruled_from_sketch(doc, &args, distance)
+}
+
+fn build_ruled_flange_from_edge(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    args: &RuledSurface,
+    edge_key: &str,
+    length: f64,
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    let base = resolve_canonical_surface(doc, eval, 0, edge_key, "", "ruledSurface.edgeRefs")?;
+    let spec = build_flange_spec(doc, args, base.patch, length)?;
+    let op = SurfacingOperation::Flange {
+        spec: Box::new(spec),
     };
+    finalize_with_refs(
+        doc,
+        KIND_RULED_SURFACE,
+        None,
+        op,
+        single_body_refs(base.geom_ref),
+    )
+}
+
+fn build_flange_spec(
+    doc: &PartDocument,
+    args: &RuledSurface,
+    base_surface: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
+    length: f64,
+) -> Result<FlangeSpec, DomainError> {
+    let draft_angle_deg =
+        eval_scalar_expr_or(doc, &args.draft_angle, 0.0, "ruledSurface.draftAngle")?;
+    Ok(FlangeSpec {
+        base_surface,
+        edge: SurfaceEdgeSide::UMax,
+        direction: parse_flange_direction(args)?,
+        draft_angle_deg,
+        length,
+        crown: 0.0,
+        flip: args.flip,
+    })
+}
+
+fn parse_flange_direction(args: &RuledSurface) -> Result<FlangeDirection, DomainError> {
+    if let Some(pull) =
+        parse_vec3_slice(args.pull_direction.as_deref(), "ruledSurface.pullDirection")?.or(
+            parse_vec3_slice(args.direction.as_deref(), "ruledSurface.direction")?,
+        )
+    {
+        return Ok(FlangeDirection::PullDirection(pull));
+    }
+    match args.flange_mode.trim().to_ascii_lowercase().as_str() {
+        "" | "none" | "normal" | "draft" | "tangent" => Ok(FlangeDirection::SurfaceNormal),
+        other => Err(wire_err(
+            "ruledSurface.flangeMode",
+            format!("none|draft|normal|tangent, got {other:?}"),
+        )),
+    }
+}
+
+fn build_ruled_from_sketch(
+    doc: &PartDocument,
+    args: &RuledSurface,
+    distance: f64,
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    let prof = resolve_sketch_curve_input(doc, args.sketch_index, 0, "ruledSurface.sketchIndex")?;
+    let dir = ruled_unit_direction(args)?;
+    let rail_1 = ruled_linear_rail(prof.curve.control_points[0], dir, distance, args.flip)?;
     let op = SurfacingOperation::Rail {
         profile: prof.curve,
-        rail_1: rail_1.curve,
-        rail_2: r2_curve,
-        crown: opt_f64(p, "crown").unwrap_or(0.0),
-        continuity: opt_continuity(p, "continuity")?,
-        parallel: opt_bool(p, "parallel").unwrap_or(false),
-    };
-    let refs = SurfacingInputRefs {
-        sketch_curve_refs: collect_refs([prof.geom_ref, rail_1.geom_ref, r2_ref]),
-        ..Default::default()
-    };
-    Ok((opt_name(p), op, refs))
-}
-
-fn parse_square(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    p: &Value,
-) -> Result<ParsedSurfacing, DomainError> {
-    let c0 = resolve_required_curve(doc, eval, p, &["c0Ref", "c0"], "square.c0")?;
-    let c1 = resolve_required_curve(doc, eval, p, &["c1Ref", "c1"], "square.c1")?;
-    let d0 = resolve_required_curve(doc, eval, p, &["d0Ref", "d0"], "square.d0")?;
-    let d1 = resolve_required_curve(doc, eval, p, &["d1Ref", "d1"], "square.d1")?;
-    let op = SurfacingOperation::Square {
-        c0: c0.curve,
-        c1: c1.curve,
-        d0: d0.curve,
-        d1: d1.curve,
-        crown: opt_f64(p, "crown").unwrap_or(0.0),
-        boundary_continuity: opt_continuity(p, "boundaryContinuity")?,
-    };
-    let refs = SurfacingInputRefs {
-        sketch_curve_refs: collect_refs([c0.geom_ref, c1.geom_ref, d0.geom_ref, d1.geom_ref]),
-        ..Default::default()
-    };
-    Ok((opt_name(p), op, refs))
-}
-
-fn parse_revolve(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    p: &Value,
-) -> Result<ParsedSurfacing, DomainError> {
-    let prof = resolve_required_curve(
-        doc,
-        eval,
-        p,
-        &["profileRef", "profile"],
-        "surfaceRevolve.profile",
-    )?;
-    let angle_rad = opt_f64(p, "angleRad")
-        .ok_or_else(|| wire_err("surfaceRevolve.angleRad", "finite angle in radians"))?;
-    let op = SurfacingOperation::Revolve {
-        profile: prof.curve,
-        axis_origin: req_vec3(p, "axisOrigin", "surfaceRevolve")?,
-        axis_dir: req_vec3(p, "axisDir", "surfaceRevolve")?,
-        angle_rad,
+        rail_1,
+        rail_2: None,
+        crown: 0.0,
+        continuity: None,
+        parallel: true,
     };
     let refs = SurfacingInputRefs {
         sketch_curve_refs: collect_refs([prof.geom_ref]),
         ..Default::default()
     };
-    Ok((opt_name(p), op, refs))
+    finalize_with_refs(doc, KIND_RULED_SURFACE, None, op, refs)
 }
 
-fn parse_set_planar(
+fn ruled_linear_rail(
+    start: [f64; 3],
+    dir: [f64; 3],
+    dist: f64,
+    flip: bool,
+) -> Result<NurbsCurve3D, DomainError> {
+    let step = if flip { -dist } else { dist };
+    let end = [
+        start[0] + dir[0] * step,
+        start[1] + dir[1] * step,
+        start[2] + dir[2] * step,
+    ];
+    NurbsCurve3D::from_cvs(1, vec![start, end], None).map_err(|e| wire_err(KIND_RULED_SURFACE, e))
+}
+
+fn ruled_unit_direction(args: &RuledSurface) -> Result<[f64; 3], DomainError> {
+    let raw = parse_vec3_slice(args.direction.as_deref(), "ruledSurface.direction")?
+        .unwrap_or([0.0, 0.0, 1.0]);
+    let norm = (raw[0] * raw[0] + raw[1] * raw[1] + raw[2] * raw[2]).sqrt();
+    if norm <= crate::tolerances::DIRECTION_TOL {
+        return Err(wire_err(
+            "ruledSurface.direction",
+            "non-zero direction vector",
+        ));
+    }
+    Ok([raw[0] / norm, raw[1] / norm, raw[2] / norm])
+}
+
+/// Parse `features.add` for canonical `networkSurface`.
+pub(crate) fn wire_add_network_surface(
     doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
+    _eval: &mut PartEvaluationService,
     p: &Value,
-) -> Result<ParsedSurfacing, DomainError> {
-    let boundary = resolve_required_curve(
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    let args: NetworkSurface =
+        serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_NETWORK_SURFACE, e))?;
+    let sections = parse_network_sections(args)?;
+    let op = SurfacingOperation::Skin {
+        sections,
+        options: None,
+    };
+    finalize_with_refs(
         doc,
-        eval,
-        p,
-        &["boundaryRef", "boundary"],
-        "setPlanar.boundary",
-    )?;
-    let op = SurfacingOperation::SetPlanar {
-        boundary: boundary.curve,
-        planarity_tol: opt_f64(p, "planarityTol").unwrap_or(crate::tolerances::PLANARITY_SEW_TOL),
-    };
-    let refs = SurfacingInputRefs {
-        sketch_curve_refs: collect_refs([boundary.geom_ref]),
-        ..Default::default()
-    };
-    Ok((opt_name(p), op, refs))
+        KIND_NETWORK_SURFACE,
+        None,
+        op,
+        SurfacingInputRefs::default(),
+    )
 }
 
-fn parse_surface_offset(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    p: &Value,
-) -> Result<ParsedSurfacing, DomainError> {
-    let dist_val = p
-        .get("distance")
-        .ok_or_else(|| wire_err("surfaceOffset.distance", "numeric or expression distance"))?;
-    let distance = parse_length_value(doc, dist_val, "surfaceOffset.distance")?;
-    let resolved = if has_surface_selector(p) {
-        resolve_target_surface(doc, eval, p, KIND_SURFACE_OFFSET)?
-    } else {
-        resolve_latest_surface_input(doc, eval, KIND_SURFACE_OFFSET)?
-    };
-    let op = SurfacingOperation::SurfaceOffset {
-        base_surface: resolved.patch,
-        distance,
-    };
-    Ok((opt_name(p), op, single_body_refs(resolved.geom_ref)))
-}
-
-fn has_surface_selector(p: &Value) -> bool {
-    [
-        "baseRef",
-        "targetRef",
-        "targetFeatureId",
-        "targetBodyKey",
-        "targetFaceKey",
-        "baseSurface",
-    ]
-    .iter()
-    .any(|k| p.get(*k).is_some())
-}
-
-fn parse_primitive(p: &Value) -> Result<ParsedSurfacing, DomainError> {
-    let shape = opt_str(p, "primitive")
-        .or_else(|| opt_str(p, "shape"))
-        .unwrap_or("plane")
-        .trim()
-        .to_ascii_lowercase();
-    let op = build_primitive_op(&shape, p)?;
-    Ok((opt_name(p), op, SurfacingInputRefs::default()))
-}
-
-fn build_primitive_op(shape: &str, p: &Value) -> Result<SurfacingOperation, DomainError> {
-    match shape {
-        "" | "plane" => Ok(build_plane_primitive(p)),
-        "cylinder" => Ok(build_cylinder_primitive(p)),
-        "sphere" => Ok(build_sphere_primitive(p)),
-        "cone" => Ok(build_cone_primitive(p)),
-        "torus" => Ok(build_torus_primitive(p)),
-        "cube" | "box" => Ok(build_cube_primitive(p)),
-        other => Err(wire_err(
-            "surfacePrimitive",
-            format!("plane|cylinder|sphere|cone|torus|cube, got {other:?}"),
-        )),
+fn parse_network_sections(args: NetworkSurface) -> Result<Vec<NurbsCurve3D>, DomainError> {
+    let sections = parse_network_curves(args.u_curves, "networkSurface.uCurves")?;
+    if sections.len() < 2 {
+        return Err(wire_err("networkSurface.uCurves", "at least 2 U curves"));
     }
-}
-
-fn build_plane_primitive(p: &Value) -> SurfacingOperation {
-    SurfacingOperation::PrimitivePlane {
-        origin: opt_vec3(p, "origin")
-            .or_else(|| opt_vec3(p, "center"))
-            .unwrap_or([0.0; 3]),
-        u_axis: opt_vec3(p, "uAxis").unwrap_or([1.0, 0.0, 0.0]),
-        v_axis: opt_vec3(p, "vAxis").unwrap_or([0.0, 1.0, 0.0]),
-        width: opt_f64(p, "width").unwrap_or(10.0),
-        height: opt_f64(p, "height")
-            .or_else(|| opt_f64(p, "depth"))
-            .unwrap_or(10.0),
-        degree: opt_usize(p, "degree"),
-        spans: opt_usize(p, "spans"),
+    if let Some(v_raw) = args.v_curves.filter(|v| !v.is_empty()) {
+        let _ = parse_network_curves(Some(v_raw), "networkSurface.vCurves")?;
     }
+    Ok(sections)
 }
 
-fn build_cylinder_primitive(p: &Value) -> SurfacingOperation {
-    SurfacingOperation::PrimitiveCylinder {
-        origin: opt_vec3(p, "origin")
-            .or_else(|| opt_vec3(p, "center"))
-            .unwrap_or([0.0; 3]),
-        axis: opt_vec3(p, "axis").unwrap_or([0.0, 0.0, 1.0]),
-        radius: opt_f64(p, "radius").unwrap_or(5.0),
-        height: opt_f64(p, "height").unwrap_or(10.0),
-        degree: opt_usize(p, "degree"),
-        spans: opt_usize(p, "spans"),
-        sweep: opt_f64(p, "sweep"),
-        caps: opt_caps(p, 2),
+type RawCurvePointList = Option<Vec<Option<Vec<f64>>>>;
+type RawCurveGrid = Option<Vec<RawCurvePointList>>;
+
+fn parse_network_curves(raw: RawCurveGrid, label: &str) -> Result<Vec<NurbsCurve3D>, DomainError> {
+    raw.unwrap_or_default()
+        .into_iter()
+        .enumerate()
+        .map(|(i, curve)| build_polyline_nurbs(curve, &format!("{label}[{i}]")))
+        .collect()
+}
+
+fn build_polyline_nurbs(
+    curve: Option<Vec<Option<Vec<f64>>>>,
+    label: &str,
+) -> Result<NurbsCurve3D, DomainError> {
+    let pts = parse_canonical_points(curve, label)?;
+    if pts.len() < 2 {
+        return Err(wire_err(label, "at least 2 finite 3D points"));
     }
-}
-
-fn build_sphere_primitive(p: &Value) -> SurfacingOperation {
-    SurfacingOperation::PrimitiveSphere {
-        center: opt_vec3(p, "center")
-            .or_else(|| opt_vec3(p, "origin"))
-            .unwrap_or([0.0; 3]),
-        radius: opt_f64(p, "radius").unwrap_or(5.0),
-        degree: opt_usize(p, "degree"),
-        spans: opt_usize(p, "spans"),
-        sweep: opt_f64(p, "sweep"),
-    }
-}
-
-fn build_cone_primitive(p: &Value) -> SurfacingOperation {
-    SurfacingOperation::PrimitiveCone {
-        origin: opt_vec3(p, "origin")
-            .or_else(|| opt_vec3(p, "center"))
-            .unwrap_or([0.0; 3]),
-        axis: opt_vec3(p, "axis").unwrap_or([0.0, 0.0, 1.0]),
-        bottom_radius: opt_f64(p, "bottomRadius")
-            .or_else(|| opt_f64(p, "radius"))
-            .unwrap_or(5.0),
-        top_radius: opt_f64(p, "topRadius").unwrap_or(1.0),
-        height: opt_f64(p, "height").unwrap_or(10.0),
-        degree: opt_usize(p, "degree"),
-        spans: opt_usize(p, "spans"),
-        sweep: opt_f64(p, "sweep"),
-        caps: opt_caps(p, 1),
-    }
-}
-
-fn build_torus_primitive(p: &Value) -> SurfacingOperation {
-    SurfacingOperation::PrimitiveTorus {
-        center: opt_vec3(p, "center")
-            .or_else(|| opt_vec3(p, "origin"))
-            .unwrap_or([0.0; 3]),
-        axis: opt_vec3(p, "axis").unwrap_or([0.0, 0.0, 1.0]),
-        major_radius: opt_f64(p, "majorRadius").unwrap_or(6.0),
-        minor_radius: opt_f64(p, "minorRadius").unwrap_or(2.0),
-        degree: opt_usize(p, "degree"),
-        spans: opt_usize(p, "spans"),
-        sweep: opt_f64(p, "sweep"),
-    }
-}
-
-fn build_cube_primitive(p: &Value) -> SurfacingOperation {
-    SurfacingOperation::PrimitiveCube {
-        origin: opt_vec3(p, "origin")
-            .or_else(|| opt_vec3(p, "center"))
-            .unwrap_or([0.0; 3]),
-        size_x: opt_f64(p, "sizeX")
-            .or_else(|| opt_f64(p, "width"))
-            .unwrap_or(10.0),
-        size_y: opt_f64(p, "sizeY")
-            .or_else(|| opt_f64(p, "depth"))
-            .unwrap_or(10.0),
-        size_z: opt_f64(p, "sizeZ")
-            .or_else(|| opt_f64(p, "height"))
-            .unwrap_or(10.0),
-        degree: opt_usize(p, "degree"),
-        spans: opt_usize(p, "spans"),
-    }
-}
-
-fn req_vec3(p: &Value, key: &str, label: &str) -> Result<[f64; 3], DomainError> {
-    opt_vec3(p, key).ok_or_else(|| wire_err(format!("{label}.{key}"), "[x, y, z] array"))
-}
-
-fn opt_caps(p: &Value, default_for_true: u8) -> Option<u8> {
-    let val = p.get("caps")?;
-    if let Some(b) = val.as_bool() {
-        return Some(if b { default_for_true } else { 0 });
-    }
-    val.as_u64().and_then(|n| u8::try_from(n).ok())
-}
-
-fn opt_continuity(p: &Value, key: &str) -> Result<Option<ContinuityOrder>, DomainError> {
-    let Some(val) = p.get(key).filter(|v| !v.is_null()) else {
-        return Ok(None);
-    };
-    serde_json::from_value(val.clone())
-        .map(Some)
-        .map_err(|e| wire_err(key, e))
+    let deg = 3.min(pts.len() - 1);
+    NurbsCurve3D::from_cvs(deg, pts, None).map_err(|e| wire_err(label, e))
 }

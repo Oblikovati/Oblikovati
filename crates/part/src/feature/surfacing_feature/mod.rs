@@ -7,6 +7,7 @@ pub mod cv_sculpt;
 mod eval;
 mod eval_ext;
 mod eval_helpers;
+mod eval_primitives;
 mod freeform_promote;
 pub mod inputs;
 mod inputs_resolve;
@@ -31,7 +32,7 @@ pub use inputs::{
 };
 pub use kinds::{CurveEditRecipe, SurfacingCurveKind, SurfacingDeformKind, SurfacingMeshKind};
 pub use resolve::apply_parameter_expressions;
-pub(crate) use resolve_mesh_subd::{patch_to_quad_cage, patch_to_triangle_mesh};
+pub(crate) use resolve_mesh_subd::patch_to_triangle_mesh;
 
 use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::surfacing::align_rebuild::AlignSurfaceOptions;
@@ -330,6 +331,8 @@ pub enum SurfacingOperation {
         magnitude: f64,
         #[serde(default, skip_serializing_if = "is_zero_u8")]
         axis: u8,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        axis_origin: Option<[f64; 3]>,
         #[serde(default, skip_serializing_if = "is_zero_f64")]
         range_min: f64,
         #[serde(

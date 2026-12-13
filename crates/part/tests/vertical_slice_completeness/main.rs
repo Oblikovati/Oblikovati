@@ -9,6 +9,7 @@
 mod dressup_fixture;
 mod slice_fixture;
 mod slice_sketches;
+mod surfacing_fixture;
 
 use oblikovati_api::{
     types::BASE_ENVIRONMENT,
@@ -52,7 +53,7 @@ fn setup_command_spine() -> (CommandCatalog, CommandRepl, KeyboardRouter) {
 #[test]
 fn every_part_feature_kind_is_searchable_executable_and_command_bar_driven() {
     let (catalog, mut repl, _) = setup_command_spine();
-    assert_eq!(PartFeatureKind::ALL.len(), 32);
+    assert_eq!(PartFeatureKind::ALL.len(), 55);
 
     for &kind in PartFeatureKind::ALL {
         let slice = PartFeatureSlice::new(kind);

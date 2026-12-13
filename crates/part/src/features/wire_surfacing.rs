@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Surfacing (`skin`, `cvSculpt`), work-surface (`get`, `rename`, `setVisible`),
-//! and Work-Plane-bound Symmetric Modeling (`symmetry.get`, `symmetry.set`, `symmetry.realize`)
-//! wire handlers for `#4248` (`F01`), `#4249` (`F02`), and `#4261`.
+//! Surfacing (`cvSculpt`), work-surface (`get`, `rename`, `setVisible`), and Work-Plane-bound
+//! Symmetric Modeling (`symmetry.{get,set,realize}`) wire handlers (#4248, #4249, #4261).
 
 use crate::{
     document::PartDocument,
@@ -11,7 +10,6 @@ use crate::{
         hole::HoleOriginPlane,
         part::PartFeatureDefinition,
         stitch::{StitchDefinition, StitchRecipe},
-        surfacing_feature::{SurfacingInputRefs, SurfacingOperation},
     },
     features::{
         wire_ext::{
@@ -21,17 +19,16 @@ use crate::{
         wire_helpers::wire_err,
         wire_plane_ref::{ResolvedPlaneRef, resolve_origin_or_work_plane},
         wire_surfacing_cv::parse_cv_sculpt_args,
-        wire_surfacing_refs::{finalize_with_refs, opt_name, resolve_curve_value},
+        wire_surfacing_refs::finalize_with_refs,
     },
     kernel::body_queries::hex_key,
-    surfacing::primary_surfaces::SkinOptions,
 };
 use oblikovati_api::wire::{
     FeatureDetail, FeatureInfo, FeatureOutputs, METHOD_SYMMETRY_GET, METHOD_SYMMETRY_REALIZE,
     METHOD_SYMMETRY_SET, METHOD_WORK_SURFACES_GET, METHOD_WORK_SURFACES_RENAME,
     METHOD_WORK_SURFACES_SET_VISIBLE, RenameWorkSurfaceArgs, SetWorkSurfaceVisibleArgs,
     SymmetryRealizeArgs, SymmetryRealizeResult, SymmetrySetArgs, SymmetryState,
-    WorkSurfaceDetailResult, WorkSurfaceRefArgs,
+    WorkSurfaceDetailResult, WorkSurfaceInfo, WorkSurfaceRefArgs,
     featureargs::{KIND_CV_SCULPT, KIND_MIRROR, KIND_STITCH},
 };
 use oblikovati_foundation::DomainError;
@@ -55,80 +52,14 @@ pub(super) fn try_dispatch_surfacing(
     })
 }
 
-/// Parse `features.add` for P0 surfacing kinds (`skin`, `cvSculpt`).
-pub(crate) fn wire_add_surfacing(
+/// Parse `features.add` for canonical `cvSculpt`.
+pub(crate) fn wire_add_cv_sculpt(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
-    kind: &str,
     p: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let (requested, op, refs) = match kind {
-        "skin" => parse_skin_args(doc, eval, p)?,
-        KIND_CV_SCULPT => parse_cv_sculpt_args(doc, eval, p)?,
-        other => {
-            return Err(wire_err(
-                "surfacing feature kind",
-                format!("skin|cvSculpt, got {other:?}"),
-            ));
-        }
-    };
-    finalize_with_refs(doc, kind, requested, op, refs)
-}
-
-fn parse_skin_args(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    p: &Value,
-) -> Result<(Option<String>, SurfacingOperation, SurfacingInputRefs), DomainError> {
-    let items = p
-        .get("sectionRefs")
-        .or_else(|| p.get("sections"))
-        .and_then(Value::as_array)
-        .ok_or_else(|| wire_err("skin", "at least 2 section curves"))?;
-    if items.len() < 2 {
-        return Err(wire_err("skin", "at least 2 section curves"));
-    }
-    let (sections, curve_refs) = resolve_skin_sections(doc, eval, items)?;
-    let options = parse_skin_options(p)?;
-    let refs = SurfacingInputRefs {
-        sketch_curve_refs: curve_refs,
-        ..Default::default()
-    };
-    Ok((
-        opt_name(p),
-        SurfacingOperation::Skin { sections, options },
-        refs,
-    ))
-}
-
-fn resolve_skin_sections(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    items: &[Value],
-) -> Result<
-    (
-        Vec<crate::surfacing::NurbsCurve3D>,
-        Vec<crate::feature::surfacing_feature::SurfacingGeometryRef>,
-    ),
-    DomainError,
-> {
-    let mut sections = Vec::with_capacity(items.len());
-    let mut curve_refs = Vec::new();
-    for item in items {
-        let resolved = resolve_curve_value(doc, eval, item, "skin.sections")?;
-        sections.push(resolved.curve);
-        if let Some(r) = resolved.geom_ref {
-            curve_refs.push(r);
-        }
-    }
-    Ok((sections, curve_refs))
-}
-
-fn parse_skin_options(p: &Value) -> Result<Option<SkinOptions>, DomainError> {
-    p.get("options")
-        .filter(|v| !v.is_null())
-        .map(|v| serde_json::from_value(v.clone()).map_err(|e| wire_err("skin.options", e)))
-        .transpose()
+    let (op, refs) = parse_cv_sculpt_args(doc, eval, p)?;
+    finalize_with_refs(doc, KIND_CV_SCULPT, None, op, refs)
 }
 
 fn handle_work_surface_get(
@@ -155,11 +86,9 @@ fn handle_work_surface_rename(
             "non-empty surface name",
         ));
     }
-    let surfaces = work_surfaces_snapshot(doc, eval)?;
-    let current = find_surface_by_index(&surfaces, args.index)?;
+    let current = find_surface_by_index(&work_surfaces_snapshot(doc, eval)?, args.index)?;
     doc.set_body_name(current.ref_, trimmed);
-    let refreshed = work_surfaces_snapshot(doc, eval)?;
-    let surface = find_surface_by_index(&refreshed, args.index)?;
+    let surface = find_surface_by_index(&work_surfaces_snapshot(doc, eval)?, args.index)?;
     encode_json(&WorkSurfaceDetailResult { surface })
 }
 
@@ -169,18 +98,16 @@ fn handle_work_surface_visible(
     json: &str,
 ) -> Result<String, DomainError> {
     let args: SetWorkSurfaceVisibleArgs = decode_json(METHOD_WORK_SURFACES_SET_VISIBLE, json)?;
-    let surfaces = work_surfaces_snapshot(doc, eval)?;
-    let current = find_surface_by_index(&surfaces, args.index)?;
+    let current = find_surface_by_index(&work_surfaces_snapshot(doc, eval)?, args.index)?;
     doc.set_work_surface_visible(current.ref_, args.visible);
-    let refreshed = work_surfaces_snapshot(doc, eval)?;
-    let surface = find_surface_by_index(&refreshed, args.index)?;
+    let surface = find_surface_by_index(&work_surfaces_snapshot(doc, eval)?, args.index)?;
     encode_json(&WorkSurfaceDetailResult { surface })
 }
 
 fn find_surface_by_index(
-    surfaces: &[oblikovati_api::wire::WorkSurfaceInfo],
+    surfaces: &[WorkSurfaceInfo],
     index: i64,
-) -> Result<oblikovati_api::wire::WorkSurfaceInfo, DomainError> {
+) -> Result<WorkSurfaceInfo, DomainError> {
     surfaces
         .iter()
         .find(|s| s.index == index)
@@ -225,23 +152,33 @@ fn handle_symmetry_realize(
 ) -> Result<String, DomainError> {
     let args = decode_symmetry_realize_args(json)?;
     let active = doc.symmetry_state();
-    let plane_ref = resolve_realize_plane_ref(&args, &active);
-    let (origin, normal) = resolve_plane_frame(doc, eval, &plane_ref)?;
+    let (origin, normal) =
+        resolve_plane_frame(doc, eval, &resolve_realize_plane_ref(&args, &active))?;
     let body_key = resolve_mirror_source_key(doc, eval, &args, &active)?;
     let (mirror_feature, mirror_outputs) =
         append_symmetry_mirror(doc, eval, &args, body_key.clone(), origin, normal)?;
-    let (stitch_feature, outputs) = if args.stitch {
-        let (detail, out) =
-            append_symmetry_stitch(doc, eval, &args, body_key, &mirror_outputs.body_key)?;
-        (Some(Box::new(detail)), out)
-    } else {
-        (None, mirror_outputs)
-    };
+    let (stitch_feature, outputs) =
+        maybe_stitch_symmetry(doc, eval, &args, body_key, mirror_outputs)?;
     encode_json(&SymmetryRealizeResult {
         mirror_feature,
         stitch_feature,
         outputs,
     })
+}
+
+fn maybe_stitch_symmetry(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    args: &SymmetryRealizeArgs,
+    body_key: Vec<u8>,
+    mirror_outputs: FeatureOutputs,
+) -> Result<(Option<Box<FeatureDetail>>, FeatureOutputs), DomainError> {
+    if !args.stitch {
+        return Ok((None, mirror_outputs));
+    }
+    let (detail, out) =
+        append_symmetry_stitch(doc, eval, args, body_key, &mirror_outputs.body_key)?;
+    Ok((Some(Box::new(detail)), out))
 }
 
 fn decode_symmetry_realize_args(json: &str) -> Result<SymmetryRealizeArgs, DomainError> {
@@ -267,11 +204,7 @@ fn append_symmetry_mirror(
     origin: [f64; 3],
     normal: [f64; 3],
 ) -> Result<(FeatureDetail, FeatureOutputs), DomainError> {
-    let name = if args.name.trim().is_empty() {
-        format!("SymmetryMirror{}", doc.features().features().len() + 1)
-    } else {
-        args.name.trim().to_owned()
-    };
+    let name = symmetry_mirror_name(doc, &args.name);
     let mirror_def = PartFeatureDefinition::mirror_new_solid(body_key, origin, normal)?;
     let mirror_id = doc.append_feature(&name, mirror_def)?;
     let evaluated = eval.evaluate(doc)?;
@@ -281,6 +214,14 @@ fn append_symmetry_mirror(
     ))
 }
 
+fn symmetry_mirror_name(doc: &PartDocument, requested: &str) -> String {
+    if requested.trim().is_empty() {
+        format!("SymmetryMirror{}", doc.features().features().len() + 1)
+    } else {
+        requested.trim().to_owned()
+    }
+}
+
 fn append_symmetry_stitch(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
@@ -288,19 +229,7 @@ fn append_symmetry_stitch(
     body_key: Vec<u8>,
     mirrored_hex: &str,
 ) -> Result<(FeatureDetail, FeatureOutputs), DomainError> {
-    let mirrored_key = decode_hex_key(mirrored_hex)?;
-    let tol_opt =
-        (!args.stitch_tolerance.trim().is_empty()).then_some(args.stitch_tolerance.as_str());
-    let tol_mm = parse_tolerance_mm(tol_opt)?;
-    let stitch_def = StitchDefinition::from_recipe(StitchRecipe {
-        version: 1,
-        surfaces: vec![body_key, mirrored_key],
-        maintain_as_surface: true,
-        maximum_tolerance_mm: tol_mm,
-        show_edge_conditions: false,
-        show_near_tangent: false,
-    })
-    .map_err(|e| wire_err(METHOD_SYMMETRY_REALIZE, e))?;
+    let stitch_def = build_symmetry_stitch_def(args, body_key, mirrored_hex)?;
     let name = format!("SymmetryStitch{}", doc.features().features().len() + 1);
     let id = doc.append_feature(&name, PartFeatureDefinition::Stitch(Box::new(stitch_def)))?;
     let evaluated = eval.evaluate(doc)?;
@@ -310,20 +239,52 @@ fn append_symmetry_stitch(
     ))
 }
 
+fn build_symmetry_stitch_def(
+    args: &SymmetryRealizeArgs,
+    body_key: Vec<u8>,
+    mirrored_hex: &str,
+) -> Result<StitchDefinition, DomainError> {
+    let mirrored_key = decode_hex_key(mirrored_hex)?;
+    let tol_opt =
+        (!args.stitch_tolerance.trim().is_empty()).then_some(args.stitch_tolerance.as_str());
+    let recipe = StitchRecipe {
+        version: 1,
+        surfaces: vec![body_key, mirrored_key],
+        maintain_as_surface: true,
+        maximum_tolerance_mm: parse_tolerance_mm(tol_opt)?,
+        show_edge_conditions: false,
+        show_near_tangent: false,
+    };
+    StitchDefinition::from_recipe(recipe).map_err(|e| wire_err(METHOD_SYMMETRY_REALIZE, e))
+}
+
 fn resolve_mirror_source_key(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     args: &SymmetryRealizeArgs,
     active: &SymmetryState,
 ) -> Result<Vec<u8>, DomainError> {
-    let explicit = args
-        .target_body_keys
+    if let Some(key) = explicit_mirror_key(args, active) {
+        return decode_hex_key(key);
+    }
+    first_live_body_key(doc, eval)
+}
+
+fn explicit_mirror_key<'a>(
+    args: &'a SymmetryRealizeArgs,
+    active: &'a SymmetryState,
+) -> Option<&'a str> {
+    args.target_body_keys
         .as_deref()
         .filter(|list| !list.is_empty())
-        .or_else(|| active.target_body_keys.as_deref().filter(|l| !l.is_empty()));
-    if let Some(keys) = explicit {
-        return decode_hex_key(&keys[0]);
-    }
+        .or_else(|| active.target_body_keys.as_deref().filter(|l| !l.is_empty()))
+        .map(|list| list[0].as_str())
+}
+
+fn first_live_body_key(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+) -> Result<Vec<u8>, DomainError> {
     let evaluated = eval.evaluate(doc)?;
     for (_, solid) in evaluated.evaluation().ordered_body_slots() {
         if let Ok((raw, _)) = body_key_and_topo(solid, &evaluated, METHOD_SYMMETRY_REALIZE) {
@@ -410,12 +371,13 @@ fn build_feature_outputs(id: FeatureId, evaluated: &EvaluatedPart) -> FeatureOut
     let Some((index, (_, solid))) = found else {
         return FeatureOutputs::default();
     };
+    let body_key = solid
+        .body_reference_key(scope, guid)
+        .map(hex_key)
+        .unwrap_or_default();
     FeatureOutputs {
         body_index: Some(Box::new(index as i64)),
-        body_key: solid
-            .body_reference_key(scope, guid)
-            .map(hex_key)
-            .unwrap_or_default(),
+        body_key,
         face_keys: encode_key_list(solid.face_reference_keys(scope, guid)),
         edge_keys: encode_key_list(solid.edge_reference_keys(scope, guid)),
         ..FeatureOutputs::default()

@@ -31,147 +31,228 @@ pub(super) fn eval_curve_3d_body(curve: &NurbsCurve3D) -> Result<BrepBodyModel, 
     Ok(curve.to_brep_body_model())
 }
 
+struct DeformFrame {
+    lo: [f64; 3],
+    hi: [f64; 3],
+    axis_idx: usize,
+    axis_vec: [f64; 3],
+    bend_dir: [f64; 3],
+    origin: [f64; 3],
+    active_span: f64,
+    r_min: f64,
+    r_max: f64,
+}
+
 /// Evaluate a `DeformSurface` operation into its deformed `NurbsSurfacePatch`,
-/// honoring `axis` (0=X, 1=Y, 2=Z), normalized active range `[range_min, range_max]`, and
-/// `lattice_counts` for `LatticeFfd`.
+/// honoring `axis` (0=X, 1=Y, 2=Z), optional `axis_origin`, active range, and `lattice_counts`.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn eval_deform_surface(
     kind: SurfacingDeformKind,
     base_surface: &NurbsSurfacePatch,
     magnitude: f64,
     axis: u8,
+    axis_origin: Option<[f64; 3]>,
     range_min: f64,
     range_max: f64,
     lattice_counts: Option<[usize; 3]>,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    validate_deform_inputs(magnitude, axis_origin)?;
+    let frame = build_deform_frame(base_surface, axis, axis_origin, range_min, range_max)?;
+    let deformed = apply_deform_op(
+        kind,
+        base_surface,
+        magnitude,
+        axis_origin,
+        lattice_counts,
+        &frame,
+    )?;
+    apply_range_mask(base_surface, deformed, &frame)
+}
+
+fn validate_deform_inputs(
+    magnitude: f64,
+    axis_origin: Option<[f64; 3]>,
+) -> Result<(), PrimarySurfaceError> {
     if !magnitude.is_finite() {
         return Err(PrimarySurfaceError::InvalidInput(
             "deformSurface magnitude must be finite".into(),
         ));
     }
+    if let Some(orig) = axis_origin
+        && orig.iter().any(|v| !v.is_finite())
+    {
+        return Err(PrimarySurfaceError::InvalidInput(
+            "deformSurface axis_origin must be finite".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn build_deform_frame(
+    base_surface: &NurbsSurfacePatch,
+    axis: u8,
+    axis_origin: Option<[f64; 3]>,
+    range_min: f64,
+    range_max: f64,
+) -> Result<DeformFrame, PrimarySurfaceError> {
     let (lo, hi) = patch_bounds(base_surface)?;
     let axis_idx = (axis as usize).min(2);
-    let axis_vec = match axis_idx {
-        0 => [1.0, 0.0, 0.0],
-        1 => [0.0, 1.0, 0.0],
-        _ => [0.0, 0.0, 1.0],
-    };
-    let bend_dir = match axis_idx {
-        0 | 1 => [0.0, 0.0, 1.0],
-        _ => [1.0, 0.0, 0.0],
-    };
     let r_min = range_min.clamp(0.0, 0.99);
     let r_max = range_max.clamp(r_min + 0.01, 1.0);
     let axis_span = (hi[axis_idx] - lo[axis_idx]).max(1.0);
-    let active_span = (axis_span * (r_max - r_min)).max(0.1);
-    let mut origin = lo;
-    origin[axis_idx] = lo[axis_idx] + axis_span * r_min;
-
-    let deformed = match kind {
-        SurfacingDeformKind::LatticeFfd => {
-            let [lu, lv, lw] = lattice_counts.unwrap_or([3, 3, 2]);
-            let (lu, lv, lw) = (lu.clamp(2, 8), lv.clamp(2, 8), lw.clamp(2, 8));
-            let mut lattice = LatticeFfdBox::from_bounds(
-                [lo[0] - 0.1, lo[1] - 0.1, lo[2] - 1.0],
-                [hi[0] + 0.1, hi[1] + 0.1, hi[2] + 1.0],
-                lu,
-                lv,
-                lw,
-            )
-            .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?;
-            let disp = [
-                bend_dir[0] * magnitude,
-                bend_dir[1] * magnitude,
-                bend_dir[2] * magnitude,
-            ];
-            let ci = lu / 2;
-            let cj = lv / 2;
-            for ck in 0..lw {
-                lattice
-                    .move_lattice_point(ci, cj, ck, disp)
-                    .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?;
-            }
-            lattice
-                .deform_surface(base_surface)
-                .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?
-        }
-        SurfacingDeformKind::Bend => {
-            let deformer = SpaceDeformer::Bend {
-                axis: axis_vec,
-                bend_dir,
-                origin,
-                angle_rad: magnitude.to_radians() / active_span,
-            };
-            apply_space_deformer_to_surface(base_surface, &deformer)
-                .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?
-        }
-        SurfacingDeformKind::Twist => {
-            let deformer = SpaceDeformer::Twist {
-                axis: axis_vec,
-                origin,
-                rate_rad_per_unit: magnitude.to_radians() / active_span,
-            };
-            apply_space_deformer_to_surface(base_surface, &deformer)
-                .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?
-        }
-        SurfacingDeformKind::Taper => {
-            let deformer = SpaceDeformer::Taper {
-                axis: axis_vec,
-                origin,
-                factor_per_unit: magnitude / active_span,
-            };
-            apply_space_deformer_to_surface(base_surface, &deformer)
-                .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?
-        }
-        SurfacingDeformKind::Stretch => {
-            let deformer = SpaceDeformer::Stretch {
-                axis: axis_vec,
-                origin,
-                scale: magnitude,
-            };
-            apply_space_deformer_to_surface(base_surface, &deformer)
-                .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?
-        }
-    };
-
-    if r_min <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
-        && r_max >= 1.0 - crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
-    {
-        return Ok(deformed);
-    }
-    blend_deform_range(
-        base_surface,
-        &deformed,
+    let origin = axis_origin.unwrap_or_else(|| {
+        let mut o = lo;
+        o[axis_idx] = lo[axis_idx] + axis_span * r_min;
+        o
+    });
+    Ok(DeformFrame {
+        lo,
+        hi,
         axis_idx,
-        lo[axis_idx],
-        hi[axis_idx],
+        axis_vec: principal_axis_vec(axis_idx),
+        bend_dir: default_bend_dir(axis_idx),
+        origin,
+        active_span: (axis_span * (r_max - r_min)).max(0.1),
         r_min,
         r_max,
+    })
+}
+
+fn principal_axis_vec(axis_idx: usize) -> [f64; 3] {
+    match axis_idx {
+        0 => [1.0, 0.0, 0.0],
+        1 => [0.0, 1.0, 0.0],
+        _ => [0.0, 0.0, 1.0],
+    }
+}
+
+fn default_bend_dir(axis_idx: usize) -> [f64; 3] {
+    match axis_idx {
+        0 | 1 => [0.0, 0.0, 1.0],
+        _ => [1.0, 0.0, 0.0],
+    }
+}
+
+fn apply_deform_op(
+    kind: SurfacingDeformKind,
+    base_surface: &NurbsSurfacePatch,
+    magnitude: f64,
+    axis_origin: Option<[f64; 3]>,
+    lattice_counts: Option<[usize; 3]>,
+    frame: &DeformFrame,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    if matches!(kind, SurfacingDeformKind::LatticeFfd) {
+        return apply_lattice_ffd(base_surface, magnitude, axis_origin, lattice_counts, frame);
+    }
+    let deformer = build_space_deformer(kind, magnitude, frame);
+    apply_space_deformer_to_surface(base_surface, &deformer)
+        .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))
+}
+
+fn build_space_deformer(kind: SurfacingDeformKind, mag: f64, f: &DeformFrame) -> SpaceDeformer {
+    let (axis, origin) = (f.axis_vec, f.origin);
+    match kind {
+        SurfacingDeformKind::Bend => SpaceDeformer::Bend {
+            axis,
+            bend_dir: f.bend_dir,
+            origin,
+            angle_rad: mag.to_radians() / f.active_span,
+        },
+        SurfacingDeformKind::Twist => SpaceDeformer::Twist {
+            axis,
+            origin,
+            rate_rad_per_unit: mag.to_radians() / f.active_span,
+        },
+        SurfacingDeformKind::Taper => SpaceDeformer::Taper {
+            axis,
+            origin,
+            factor_per_unit: mag / f.active_span,
+        },
+        SurfacingDeformKind::Stretch | SurfacingDeformKind::LatticeFfd => SpaceDeformer::Stretch {
+            axis,
+            origin,
+            scale: mag,
+        },
+    }
+}
+
+fn apply_lattice_ffd(
+    base_surface: &NurbsSurfacePatch,
+    magnitude: f64,
+    axis_origin: Option<[f64; 3]>,
+    lattice_counts: Option<[usize; 3]>,
+    frame: &DeformFrame,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    let [lu, lv, lw] = lattice_counts.unwrap_or([3, 3, 2]);
+    let (lu, lv, lw) = (lu.clamp(2, 8), lv.clamp(2, 8), lw.clamp(2, 8));
+    let (min_b, max_b) = lattice_bounds(frame.lo, frame.hi, axis_origin);
+    let mut lattice = LatticeFfdBox::from_bounds(min_b, max_b, lu, lv, lw)
+        .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?;
+    let disp = [
+        frame.bend_dir[0] * magnitude,
+        frame.bend_dir[1] * magnitude,
+        frame.bend_dir[2] * magnitude,
+    ];
+    for ck in 0..lw {
+        lattice
+            .move_lattice_point(lu / 2, lv / 2, ck, disp)
+            .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?;
+    }
+    lattice
+        .deform_surface(base_surface)
+        .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))
+}
+
+fn lattice_bounds(
+    lo: [f64; 3],
+    hi: [f64; 3],
+    axis_origin: Option<[f64; 3]>,
+) -> ([f64; 3], [f64; 3]) {
+    let pad = [0.1, 0.1, 1.0];
+    let Some(center) = axis_origin else {
+        return (
+            [lo[0] - pad[0], lo[1] - pad[1], lo[2] - pad[2]],
+            [hi[0] + pad[0], hi[1] + pad[1], hi[2] + pad[2]],
+        );
+    };
+    let half = [
+        0.5 * (hi[0] - lo[0]) + pad[0],
+        0.5 * (hi[1] - lo[1]) + pad[1],
+        0.5 * (hi[2] - lo[2]) + pad[2],
+    ];
+    (
+        [
+            center[0] - half[0],
+            center[1] - half[1],
+            center[2] - half[2],
+        ],
+        [
+            center[0] + half[0],
+            center[1] + half[1],
+            center[2] + half[2],
+        ],
     )
+}
+
+fn apply_range_mask(
+    base_surface: &NurbsSurfacePatch,
+    deformed: NurbsSurfacePatch,
+    frame: &DeformFrame,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    let eps = crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
+    if frame.r_min <= eps && frame.r_max >= 1.0 - eps {
+        return Ok(deformed);
+    }
+    blend_deform_range(base_surface, &deformed, frame)
 }
 
 fn blend_deform_range(
     base: &NurbsSurfacePatch,
     deformed: &NurbsSurfacePatch,
-    axis_idx: usize,
-    lo_a: f64,
-    hi_a: f64,
-    r_min: f64,
-    r_max: f64,
+    f: &DeformFrame,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let span = (hi_a - lo_a).max(crate::tolerances::DIRECTION_TOL);
     let mut cv_grid = base.cv_grid.clone();
-    for (iu, row) in cv_grid.iter_mut().enumerate() {
-        for (iv, pt) in row.iter_mut().enumerate() {
-            let t = ((base.cv_grid[iu][iv][axis_idx] - lo_a) / span).clamp(0.0, 1.0);
-            let w = if t < r_min || t > r_max { 0.0 } else { 1.0 };
-            let d = deformed.cv_grid[iu][iv];
-            *pt = [
-                pt[0] + w * (d[0] - pt[0]),
-                pt[1] + w * (d[1] - pt[1]),
-                pt[2] + w * (d[2] - pt[2]),
-            ];
-        }
-    }
+    mask_cv_grid(&mut cv_grid, &base.cv_grid, &deformed.cv_grid, f);
     NurbsSurfacePatch::new(
         base.u_degree,
         base.v_degree,
@@ -180,6 +261,24 @@ fn blend_deform_range(
         cv_grid,
         base.weights.clone(),
     )
+}
+
+fn mask_cv_grid(
+    out: &mut [Vec<[f64; 3]>],
+    base: &[Vec<[f64; 3]>],
+    def: &[Vec<[f64; 3]>],
+    f: &DeformFrame,
+) {
+    let lo_a = f.lo[f.axis_idx];
+    let span = (f.hi[f.axis_idx] - lo_a).max(crate::tolerances::DIRECTION_TOL);
+    for (iu, row) in out.iter_mut().enumerate() {
+        for (iv, pt) in row.iter_mut().enumerate() {
+            let t = ((base[iu][iv][f.axis_idx] - lo_a) / span).clamp(0.0, 1.0);
+            if (f.r_min..=f.r_max).contains(&t) {
+                *pt = def[iu][iv];
+            }
+        }
+    }
 }
 
 /// Evaluate a `MeshSurface` operation via `surfacing::mesh::*` into a `NurbsSurfacePatch`.
@@ -198,61 +297,86 @@ pub(super) fn eval_mesh_surface(
     }
     match kind {
         SurfacingMeshKind::NurbsToMesh => fit_mesh_patch(mesh, 2, 2),
-        SurfacingMeshKind::MeshSmooth => {
-            let iters = (iterations as usize).max(1);
-            let lambda = if factor > 0.0 && factor < 1.0 {
-                factor
-            } else {
-                0.5
-            };
-            let mu = -(lambda + 0.03);
-            let smoothed = taubin_smooth_mesh(mesh, lambda, mu, iters, true)
-                .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?;
-            fit_mesh_patch(&smoothed, 3, 3)
-        }
-        SurfacingMeshKind::MeshReduce => {
-            let target = (iterations as usize).max(4);
-            let reduced = decimate_mesh_shortest_edge(mesh, target)
-                .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?;
-            fit_mesh_patch(&reduced, 2, 2)
-        }
-        SurfacingMeshKind::MeshHoleFill => {
-            let max_edges = if iterations == 0 {
-                usize::MAX
-            } else {
-                iterations as usize
-            };
-            let filled = fill_planar_boundary_holes_with_max_size(mesh, max_edges)
-                .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?;
-            let mode = factor.round() as i32;
-            let final_mesh = match mode {
-                1 => taubin_smooth_mesh(&filled.mesh, 0.35, -0.38, 2, true)
-                    .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?,
-                2 => taubin_smooth_mesh(&filled.mesh, 0.5, -0.53, 5, true)
-                    .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?,
-                _ => filled.mesh,
-            };
-            fit_mesh_patch(&final_mesh, 3, 3)
-        }
-        SurfacingMeshKind::MeshOffset => {
-            let offset = mesh_offset(mesh, factor)
-                .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?;
-            fit_mesh_patch(&offset, 3, 3)
-        }
-        SurfacingMeshKind::FitNurbsFromMesh => {
-            let u_deg = if iterations == 0 {
-                3
-            } else {
-                (iterations as usize).clamp(1, 3)
-            };
-            let v_deg = if factor <= 0.0 {
-                3
-            } else {
-                (factor.round() as usize).clamp(1, 3)
-            };
-            fit_mesh_patch(mesh, u_deg, v_deg)
-        }
+        SurfacingMeshKind::MeshSmooth => eval_mesh_smooth(mesh, iterations, factor),
+        SurfacingMeshKind::MeshReduce => eval_mesh_reduce(mesh, iterations),
+        SurfacingMeshKind::MeshHoleFill => eval_mesh_hole_fill(mesh, iterations, factor),
+        SurfacingMeshKind::MeshOffset => eval_mesh_offset(mesh, factor),
+        SurfacingMeshKind::FitNurbsFromMesh => eval_mesh_fit_nurbs(mesh, iterations, factor),
     }
+}
+
+fn eval_mesh_smooth(
+    mesh: &TriangleMesh,
+    iterations: u32,
+    factor: f64,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    let iters = (iterations as usize).max(1);
+    let lambda = if factor > 0.0 && factor < 1.0 {
+        factor
+    } else {
+        0.5
+    };
+    let smoothed = taubin_smooth_mesh(mesh, lambda, -(lambda + 0.03), iters, true)
+        .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?;
+    fit_mesh_patch(&smoothed, 3, 3)
+}
+
+fn eval_mesh_reduce(
+    mesh: &TriangleMesh,
+    iterations: u32,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    let target = (iterations as usize).max(4);
+    let reduced = decimate_mesh_shortest_edge(mesh, target)
+        .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?;
+    fit_mesh_patch(&reduced, 2, 2)
+}
+
+fn eval_mesh_hole_fill(
+    mesh: &TriangleMesh,
+    iterations: u32,
+    factor: f64,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    let max_edges = if iterations == 0 {
+        usize::MAX
+    } else {
+        iterations as usize
+    };
+    let filled = fill_planar_boundary_holes_with_max_size(mesh, max_edges)
+        .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?;
+    let final_mesh = match factor.round() as i32 {
+        1 => taubin_smooth_mesh(&filled.mesh, 0.35, -0.38, 2, true),
+        2 => taubin_smooth_mesh(&filled.mesh, 0.5, -0.53, 5, true),
+        _ => Ok(filled.mesh),
+    }
+    .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?;
+    fit_mesh_patch(&final_mesh, 3, 3)
+}
+
+fn eval_mesh_offset(
+    mesh: &TriangleMesh,
+    factor: f64,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    let offset =
+        mesh_offset(mesh, factor).map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))?;
+    fit_mesh_patch(&offset, 3, 3)
+}
+
+fn eval_mesh_fit_nurbs(
+    mesh: &TriangleMesh,
+    iterations: u32,
+    factor: f64,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    let u_deg = if iterations == 0 {
+        3
+    } else {
+        (iterations as usize).clamp(1, 3)
+    };
+    let v_deg = if factor <= 0.0 {
+        3
+    } else {
+        (factor.round() as usize).clamp(1, 3)
+    };
+    fit_mesh_patch(mesh, u_deg, v_deg)
 }
 
 fn patch_bounds(patch: &NurbsSurfacePatch) -> Result<([f64; 3], [f64; 3]), PrimarySurfaceError> {
@@ -262,8 +386,7 @@ fn patch_bounds(patch: &NurbsSurfacePatch) -> Result<([f64; 3], [f64; 3]), Prima
             "deformSurface base_surface has no control points".into(),
         ));
     };
-    let mut lo = first;
-    let mut hi = first;
+    let (mut lo, mut hi) = (first, first);
     for &p in iter {
         for k in 0..3 {
             lo[k] = lo[k].min(p[k]);
