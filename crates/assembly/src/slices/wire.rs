@@ -98,19 +98,15 @@ pub(crate) fn dispatch_query(
     if method == METHOD_ASSEMBLY_OCCURRENCES {
         return handle_list(doc);
     }
-    if let Some(reply) = wire_occurrences::try_dispatch_query(doc, method, request_json) {
-        return reply;
-    }
-    if let Some(reply) = wire_relations::try_dispatch_query(doc, method) {
-        return reply;
-    }
-    if let Some(reply) = wire_patterns::try_dispatch_query(doc, method) {
-        return reply;
-    }
-    Err(wire_err(
-        "query",
-        format!("read-only Assembly wire method, got {method:?}"),
-    ))
+    wire_occurrences::try_dispatch_query(doc, method, request_json)
+        .or_else(|| wire_relations::try_dispatch_query(doc, method))
+        .or_else(|| wire_patterns::try_dispatch_query(doc, method))
+        .unwrap_or_else(|| {
+            Err(wire_err(
+                "query",
+                format!("read-only Assembly wire method, got {method:?}"),
+            ))
+        })
 }
 
 /// Dispatch one canonical Assembly wire request against an [`AssemblyDocument`].
@@ -119,13 +115,7 @@ pub(crate) fn dispatch_wire(
     method: &str,
     request_json: &str,
 ) -> Result<String, DomainError> {
-    if let Some(reply) = wire_occurrences::try_dispatch_command(doc, method, request_json) {
-        return reply;
-    }
-    if let Some(reply) = wire_relations::try_dispatch_command(doc, method, request_json) {
-        return reply;
-    }
-    if let Some(reply) = wire_patterns::try_dispatch_command(doc, method, request_json) {
+    if let Some(reply) = try_dispatch_sub_command(doc, method, request_json) {
         return reply;
     }
     match method {
@@ -135,6 +125,16 @@ pub(crate) fn dispatch_wire(
         METHOD_ASSEMBLY_PLACE_BY_DEFINITION_BATCH => handle_place_batch(doc, request_json),
         _ => dispatch_occurrence_edit(doc, method, request_json),
     }
+}
+
+fn try_dispatch_sub_command(
+    doc: &mut AssemblyDocument,
+    method: &str,
+    request_json: &str,
+) -> Option<Result<String, DomainError>> {
+    wire_occurrences::try_dispatch_command(doc, method, request_json)
+        .or_else(|| wire_relations::try_dispatch_command(doc, method, request_json))
+        .or_else(|| wire_patterns::try_dispatch_command(doc, method, request_json))
 }
 
 fn dispatch_occurrence_edit(

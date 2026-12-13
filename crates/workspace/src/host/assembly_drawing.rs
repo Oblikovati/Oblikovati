@@ -130,14 +130,7 @@ fn dispatch_assembly(
     let id = active_assembly_id(ws)?;
     let json = request_str(request)?;
     if is_assembly_read_only(method) {
-        let doc = ws
-            .document(id)
-            .and_then(OpenDocument::as_assembly)
-            .ok_or_else(|| Error("assembly: active document must be an Assembly".into()))?
-            .document();
-        let reply = AssemblyCommandSlice::dispatch_query(doc, method, json)
-            .map_err(|e| Error(e.to_string()))?;
-        return Ok(reply.into_bytes());
+        return dispatch_assembly_query(ws, id, method, json);
     }
     let (reply, _) = ws
         .edit_assembly(id, method, |doc| {
@@ -150,6 +143,22 @@ fn dispatch_assembly(
     Ok(reply.into_bytes())
 }
 
+fn dispatch_assembly_query(
+    ws: &WorkspaceState,
+    id: DocumentId,
+    method: &str,
+    json: &str,
+) -> Result<Vec<u8>, Error> {
+    let doc = ws
+        .document(id)
+        .and_then(OpenDocument::as_assembly)
+        .ok_or_else(|| Error("assembly: active document must be an Assembly".into()))?
+        .document();
+    AssemblyCommandSlice::dispatch_query(doc, method, json)
+        .map(String::into_bytes)
+        .map_err(|e| Error(e.to_string()))
+}
+
 fn dispatch_drawing(
     ws: &mut WorkspaceState,
     method: &str,
@@ -159,24 +168,44 @@ fn dispatch_drawing(
     let json = request_str(request)?;
     let source_part = resolve_drawing_source_part(ws, id)?;
     if is_drawing_read_only(method) {
-        let doc = ws
-            .document(id)
-            .and_then(OpenDocument::as_drawing)
-            .ok_or_else(|| Error("drawing: active document must be a Drawing".into()))?
-            .document();
-        let reply = DrawingCommandSlice::dispatch_query(doc, source_part.as_deref(), method, json)
-            .map_err(|e| Error(e.to_string()))?;
-        return Ok(reply.into_bytes());
+        return dispatch_drawing_query(ws, id, source_part.as_deref(), method, json);
     }
+    edit_drawing_wire(ws, id, source_part.as_deref(), method, json)
+}
+
+fn edit_drawing_wire(
+    ws: &mut WorkspaceState,
+    id: DocumentId,
+    source_part: Option<&EvaluatedPart>,
+    method: &str,
+    json: &str,
+) -> Result<Vec<u8>, Error> {
     let (reply, _) = ws
         .edit_drawing(id, method, |doc| {
-            DrawingCommandSlice::dispatch_wire(doc, source_part.as_deref(), method, json)
+            DrawingCommandSlice::dispatch_wire(doc, source_part, method, json)
         })
         .map_err(|e| Error(e.to_string()))?;
     if method == METHOD_DRAWING_SET_MODEL_REFERENCE {
         ws.relink_document_references(id);
     }
     Ok(reply.into_bytes())
+}
+
+fn dispatch_drawing_query(
+    ws: &WorkspaceState,
+    id: DocumentId,
+    source_part: Option<&EvaluatedPart>,
+    method: &str,
+    json: &str,
+) -> Result<Vec<u8>, Error> {
+    let doc = ws
+        .document(id)
+        .and_then(OpenDocument::as_drawing)
+        .ok_or_else(|| Error("drawing: active document must be a Drawing".into()))?
+        .document();
+    DrawingCommandSlice::dispatch_query(doc, source_part, method, json)
+        .map(String::into_bytes)
+        .map_err(|e| Error(e.to_string()))
 }
 
 fn resolve_drawing_source_part(

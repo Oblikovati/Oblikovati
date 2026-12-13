@@ -29,6 +29,33 @@ enum IterationOutcome {
     Stop(DescentStep),
 }
 
+pub(super) struct EscapeBasis<'a> {
+    pub(super) basis: &'a [Vec<f64>],
+    pub(super) eigenvec: &'a [f64],
+    pub(super) current_dist: f64,
+}
+
+#[derive(Clone, Copy)]
+struct LineSearchState {
+    current_obj: f64,
+    current_kkt: f64,
+}
+
+#[derive(Clone, Copy)]
+struct EscapeLine<'a> {
+    tangent: &'a [f64],
+    current_obj: f64,
+}
+
+fn run_iteration(
+    values: &[f64],
+    problem: DescentProblem<'_>,
+    opts: SolveOptions,
+    cancelled: &mut impl FnMut() -> bool,
+) -> Result<NonlinearResult, SolveError> {
+    iteration::run(values, problem.blocks, problem.constants, opts, cancelled)
+}
+
 pub(super) fn descend_to_stationary(
     mut solution: NonlinearResult,
     problem: DescentProblem<'_>,
@@ -48,14 +75,8 @@ fn advance_descent_iteration(
     problem: DescentProblem<'_>,
     cancelled: &mut impl FnMut() -> bool,
 ) -> Result<IterationOutcome, SolveError> {
-    if cancelled() {
-        return Ok(IterationOutcome::Stop(DescentStep::Declined(
-            NonlinearPreferenceDecline::Cancelled,
-        )));
-    }
-    let tol = problem.options.solve.relative_tolerance;
-    if preference_gap(&solution.values, problem.preferences, tol).1 {
-        return Ok(IterationOutcome::Stop(DescentStep::Reached(solution)));
+    if let Some(stop) = check_descent_stop(&solution, problem, cancelled) {
+        return Ok(IterationOutcome::Stop(stop));
     }
     let Some(dirs) = tangent_descent_directions(&solution, problem)? else {
         return Ok(IterationOutcome::Stop(DescentStep::Stationary(solution)));
@@ -67,27 +88,36 @@ fn advance_descent_iteration(
     })
 }
 
+fn check_descent_stop(
+    solution: &NonlinearResult,
+    problem: DescentProblem<'_>,
+    cancelled: &mut impl FnMut() -> bool,
+) -> Option<DescentStep> {
+    if cancelled() {
+        return Some(DescentStep::Declined(NonlinearPreferenceDecline::Cancelled));
+    }
+    let tol = problem.options.solve.relative_tolerance;
+    preference_gap(&solution.values, problem.preferences, tol)
+        .1
+        .then(|| DescentStep::Reached(solution.clone()))
+}
+
 fn search_descent_directions(
     solution: &NonlinearResult,
     dirs: &DescentDirections,
     problem: DescentProblem<'_>,
     cancelled: &mut impl FnMut() -> bool,
 ) -> Result<Option<NonlinearResult>, SolveError> {
-    let obj = preference_objective(&solution.values, problem.preferences);
+    let state = LineSearchState {
+        current_obj: preference_objective(&solution.values, problem.preferences),
+        current_kkt: dirs.kkt_norm,
+    };
     if let Some(dir) = dirs.newton.as_deref()
-        && let Some(step) =
-            line_search_tangent(solution, dir, obj, dirs.kkt_norm, problem, cancelled)?
+        && let Some(step) = line_search_tangent(solution, dir, state, problem, cancelled)?
     {
         return Ok(Some(step));
     }
-    line_search_tangent(
-        solution,
-        &dirs.steepest,
-        obj,
-        dirs.kkt_norm,
-        problem,
-        cancelled,
-    )
+    line_search_tangent(solution, &dirs.steepest, state, problem, cancelled)
 }
 
 fn tangent_descent_directions(
@@ -120,16 +150,25 @@ fn build_tangent_directions(
         return Ok(None);
     }
     let steepest = proj_grad.into_iter().map(|v| -v).collect();
-    let newton = if free <= 16 {
-        try_reduced_newton_direction(solution, problem, qr, &grad)?
-    } else {
-        None
-    };
+    let newton = maybe_newton_direction(solution, problem, qr, &grad, free)?;
     Ok(Some(DescentDirections {
         newton,
         steepest,
         kkt_norm,
     }))
+}
+
+fn maybe_newton_direction(
+    solution: &NonlinearResult,
+    problem: DescentProblem<'_>,
+    qr: &ColumnPivotedQr,
+    grad: &[f64],
+    free: usize,
+) -> Result<Option<Vec<f64>>, SolveError> {
+    if free > 16 {
+        return Ok(None);
+    }
+    try_reduced_newton_direction(solution, problem, qr, grad)
 }
 
 fn kkt_stop_tolerance(options: CertificateOptions) -> f64 {
@@ -144,19 +183,28 @@ fn try_reduced_newton_direction(
     grad: &[f64],
 ) -> Result<Option<Vec<f64>>, SolveError> {
     let authored_rows = solution.evaluation.jacobian().len();
-    let multipliers =
-        solve_lagrange_multipliers(qr, grad, authored_rows + problem.constants.len())?;
+    let total_rows = authored_rows + problem.constants.len();
+    let multipliers = solve_lagrange_multipliers(qr, grad, total_rows)?;
     let basis = qr.nullspace_basis()?;
-    let hz = reduced_lagrangian_hessian(
+    let hz = compute_reduced_hessian(solution, problem, &multipliers[..authored_rows], &basis)?;
+    let shifted = regularize_reduced_hessian(hz)?;
+    solve_reduced_newton_step(&shifted, &basis, grad, problem.options.solve.rank_tolerance)
+}
+
+fn compute_reduced_hessian(
+    solution: &NonlinearResult,
+    problem: DescentProblem<'_>,
+    multipliers: &[f64],
+    basis: &[Vec<f64>],
+) -> Result<Vec<Vec<f64>>, SolveError> {
+    reduced_lagrangian_hessian(
         &solution.values,
         problem.blocks,
         problem.preferences,
-        &multipliers[..authored_rows],
-        &basis,
+        multipliers,
+        basis,
         problem.options.finite_diff_step,
-    )?;
-    let shifted = regularize_reduced_hessian(hz)?;
-    solve_reduced_newton_step(&shifted, &basis, grad, problem.options.solve.rank_tolerance)
+    )
 }
 
 fn solve_lagrange_multipliers(
@@ -191,21 +239,22 @@ fn solve_reduced_newton_step(
     grad: &[f64],
     rank_tolerance: f64,
 ) -> Result<Option<Vec<f64>>, SolveError> {
-    let gz: Vec<f64> = basis
-        .iter()
-        .map(|z| -z.iter().zip(grad).map(|(a, b)| a * b).sum::<f64>())
-        .collect();
-    let hz_qr = ColumnPivotedQr::factor(
-        &DenseMatrix::new(basis.len(), shifted.to_vec())?,
-        rank_tolerance,
-    )?;
+    let gz = reduced_neg_gradient(basis, grad);
+    let mat = DenseMatrix::new(basis.len(), shifted.to_vec())?;
+    let hz_qr = ColumnPivotedQr::factor(&mat, rank_tolerance)?;
     if hz_qr.rank() < basis.len() {
         return Ok(None);
     }
-    let pz = hz_qr.least_squares(&gz)?;
-    let dir = combine_basis(basis, &pz, grad.len());
+    let dir = combine_basis(basis, &hz_qr.least_squares(&gz)?, grad.len());
     let directional: f64 = dir.iter().zip(grad).map(|(d, g)| d * g).sum();
     Ok((directional < 0.0).then_some(dir))
+}
+
+fn reduced_neg_gradient(basis: &[Vec<f64>], grad: &[f64]) -> Vec<f64> {
+    basis
+        .iter()
+        .map(|z| -z.iter().zip(grad).map(|(a, b)| a * b).sum::<f64>())
+        .collect()
 }
 
 fn combine_basis(basis: &[Vec<f64>], coeffs: &[f64], n: usize) -> Vec<f64> {
@@ -225,27 +274,35 @@ fn add_scaled_vec(out: &mut [f64], basis_col: &[f64], coeff: f64) {
 fn line_search_tangent(
     current: &NonlinearResult,
     direction: &[f64],
-    current_obj: f64,
-    current_kkt: f64,
+    state: LineSearchState,
     problem: DescentProblem<'_>,
     cancelled: &mut impl FnMut() -> bool,
 ) -> Result<Option<NonlinearResult>, SolveError> {
     let tight_opts = tightened_projection_options(problem.options.solve);
-    let mut alpha = 1.0_f64;
-    for _ in 0..24 {
+    for shift in 0..24 {
         if cancelled() {
             return Ok(None);
         }
+        let alpha = 0.5_f64.powi(shift);
         let trial = step_along(&current.values, direction, alpha, "tangent trial")?;
-        let next = project_trial(&trial, problem, tight_opts, cancelled)?;
-        if next.termination == SolveTermination::Converged
-            && accepts_descent_step(&next, current_obj, current_kkt, problem)?
-        {
+        if let Some(next) = try_tangent_trial(&trial, state, problem, tight_opts, cancelled)? {
             return Ok(Some(next));
         }
-        alpha *= 0.5;
     }
     Ok(None)
+}
+
+fn try_tangent_trial(
+    trial: &[f64],
+    state: LineSearchState,
+    problem: DescentProblem<'_>,
+    tight_opts: SolveOptions,
+    cancelled: &mut impl FnMut() -> bool,
+) -> Result<Option<NonlinearResult>, SolveError> {
+    let next = project_trial(trial, problem, tight_opts, cancelled)?;
+    let accepted = next.termination == SolveTermination::Converged
+        && accepts_descent_step(&next, state.current_obj, state.current_kkt, problem)?;
+    Ok(accepted.then_some(next))
 }
 
 fn tightened_projection_options(solve_opts: SolveOptions) -> SolveOptions {
@@ -272,23 +329,11 @@ fn project_trial(
     tight_opts: SolveOptions,
     cancelled: &mut impl FnMut() -> bool,
 ) -> Result<NonlinearResult, SolveError> {
-    let tight = iteration::run(
-        trial,
-        problem.blocks,
-        problem.constants,
-        tight_opts,
-        cancelled,
-    )?;
+    let tight = run_iteration(trial, problem, tight_opts, cancelled)?;
     if tight.termination == SolveTermination::Converged {
         return Ok(tight);
     }
-    iteration::run(
-        trial,
-        problem.blocks,
-        problem.constants,
-        problem.options.solve,
-        cancelled,
-    )
+    run_iteration(trial, problem, problem.options.solve, cancelled)
 }
 
 fn accepts_descent_step(
@@ -326,25 +371,20 @@ fn projected_grad_norm(
 
 pub(super) fn try_negative_curvature_escape(
     current: &NonlinearResult,
-    basis: &[Vec<f64>],
-    eigenvec: &[f64],
-    current_dist: f64,
+    target: EscapeBasis<'_>,
     problem: DescentProblem<'_>,
     cancelled: &mut impl FnMut() -> bool,
 ) -> Result<Option<NonlinearResult>, SolveError> {
-    let tangent = combine_basis(basis, eigenvec, current.values.len());
+    let tangent = combine_basis(target.basis, target.eigenvec, current.values.len());
     let current_obj = preference_objective(&current.values, problem.preferences);
-    let scale = current_dist.clamp(0.1, 2.0);
+    let line = EscapeLine {
+        tangent: &tangent,
+        current_obj,
+    };
+    let scale = target.current_dist.clamp(0.1, 2.0);
     for sign in [1.0_f64, -1.0_f64] {
-        if let Some(escaped) = try_escape_along_sign(
-            current,
-            &tangent,
-            sign * scale,
-            current_obj,
-            problem,
-            cancelled,
-        )? {
-            return Ok(Some(escaped));
+        if let Some(esc) = try_escape_along_sign(current, line, sign * scale, problem, cancelled)? {
+            return Ok(Some(esc));
         }
     }
     Ok(None)
@@ -352,9 +392,8 @@ pub(super) fn try_negative_curvature_escape(
 
 fn try_escape_along_sign(
     current: &NonlinearResult,
-    tangent: &[f64],
+    line: EscapeLine<'_>,
     signed_scale: f64,
-    current_obj: f64,
     problem: DescentProblem<'_>,
     cancelled: &mut impl FnMut() -> bool,
 ) -> Result<Option<NonlinearResult>, SolveError> {
@@ -362,14 +401,8 @@ fn try_escape_along_sign(
         if cancelled() {
             return Ok(None);
         }
-        if let Some(next) = try_escape_step(
-            current,
-            tangent,
-            signed_scale * mult,
-            current_obj,
-            problem,
-            cancelled,
-        )? {
+        if let Some(next) = try_escape_step(current, line, signed_scale * mult, problem, cancelled)?
+        {
             return Ok(Some(next));
         }
     }
@@ -378,22 +411,15 @@ fn try_escape_along_sign(
 
 fn try_escape_step(
     current: &NonlinearResult,
-    tangent: &[f64],
+    line: EscapeLine<'_>,
     step: f64,
-    current_obj: f64,
     problem: DescentProblem<'_>,
     cancelled: &mut impl FnMut() -> bool,
 ) -> Result<Option<NonlinearResult>, SolveError> {
-    let trial = step_along(&current.values, tangent, step, "escape trial")?;
-    let next = iteration::run(
-        &trial,
-        problem.blocks,
-        problem.constants,
-        problem.options.solve,
-        cancelled,
-    )?;
+    let trial = step_along(&current.values, line.tangent, step, "escape trial")?;
+    let next = run_iteration(&trial, problem, problem.options.solve, cancelled)?;
     let improved = next.termination == SolveTermination::Converged
-        && preference_objective(&next.values, problem.preferences) < current_obj;
+        && preference_objective(&next.values, problem.preferences) < line.current_obj;
     Ok(improved.then_some(next))
 }
 
@@ -408,15 +434,14 @@ pub(super) fn try_exact_target_snap(
     problem: DescentProblem<'_>,
     cancelled: &mut impl FnMut() -> bool,
 ) -> Result<Option<NonlinearResult>, SolveError> {
-    let Some(snapped_seed) = build_snapped_seed(current, problem) else {
+    let Some(s) = build_snapped_seed(current, problem) else {
         return Ok(None);
     };
-    let solve_opts = problem.options.solve;
     let snapped = iteration::run(
-        &snapped_seed.seed,
+        &s.seed,
         problem.blocks,
-        &snapped_seed.combined,
-        solve_opts,
+        &s.combined,
+        problem.options.solve,
         cancelled,
     )?;
     if snapped.termination != SolveTermination::Converged {
@@ -446,20 +471,13 @@ fn verify_snapped_solution(
     problem: DescentProblem<'_>,
     cancelled: &mut impl FnMut() -> bool,
 ) -> Result<Option<NonlinearResult>, SolveError> {
-    let solve_opts = problem.options.solve;
-    let verified = iteration::run(
-        snapped_values,
-        problem.blocks,
-        problem.constants,
-        solve_opts,
-        cancelled,
-    )?;
-    let reached = verified.termination == SolveTermination::Converged
-        && preference_gap(
-            &verified.values,
-            problem.preferences,
-            solve_opts.relative_tolerance,
-        )
-        .1;
+    let opts = problem.options.solve;
+    let verified = run_iteration(snapped_values, problem, opts, cancelled)?;
+    let (_, hit) = preference_gap(
+        &verified.values,
+        problem.preferences,
+        opts.relative_tolerance,
+    );
+    let reached = verified.termination == SolveTermination::Converged && hit;
     Ok(reached.then_some(verified))
 }

@@ -111,22 +111,39 @@ fn store_wire_pattern(
     elements: Vec<PatternElementInfo>,
     elem_occs: Vec<u64>,
 ) -> PatternInfo {
-    doc.mutate_wire_state(|st| {
-        let id = st.next_pattern_id;
-        st.next_pattern_id = id.saturating_add(1);
-        let info = PatternInfo {
-            id,
-            name: format!("Pattern{}", st.patterns.len() + 1),
-            kind,
-            suppression: "none".into(),
-            elements: Some(elements),
-        };
-        st.patterns.push(StoredWirePattern {
-            info: info.clone(),
-            element_occurrences: elem_occs,
-        });
-        info
-    })
+    doc.mutate_wire_state(|st| push_wire_pattern(st, kind, elements, elem_occs))
+}
+
+fn push_wire_pattern(
+    st: &mut crate::document_ops::AssemblyWireState,
+    kind: String,
+    elements: Vec<PatternElementInfo>,
+    elem_occs: Vec<u64>,
+) -> PatternInfo {
+    let id = st.next_pattern_id;
+    st.next_pattern_id = id.saturating_add(1);
+    let name = format!("Pattern{}", st.patterns.len() + 1);
+    let info = make_pattern_info(id, name, kind, elements);
+    st.patterns.push(StoredWirePattern {
+        info: info.clone(),
+        element_occurrences: elem_occs,
+    });
+    info
+}
+
+fn make_pattern_info(
+    id: u64,
+    name: String,
+    kind: String,
+    elements: Vec<PatternElementInfo>,
+) -> PatternInfo {
+    PatternInfo {
+        id,
+        name,
+        kind,
+        suppression: "none".into(),
+        elements: Some(elements),
+    }
 }
 
 fn handle_pattern_delete(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
@@ -201,17 +218,23 @@ fn handle_pattern_element_suppress(
     let el_idx = parse_element_index(args.element)?;
     let occ_id = pattern_element_occurrence(doc, args.pattern, el_idx)?;
     doc.set_occurrence_suppressed(occ_id, args.suppressed)?;
-    let updated = doc
-        .mutate_wire_state(|st| {
-            mark_element_suppressed(st, args.pattern, args.element, args.suppressed)
-        })
-        .ok_or_else(|| {
-            wire_err(
-                METHOD_ASSEMBLY_PATTERN_ELEMENT_SUPPRESS,
-                format!("pattern {}", args.pattern),
-            )
-        })?;
+    let updated = update_element_suppressed_state(doc, &args)?;
     encode_json(&updated)
+}
+
+fn update_element_suppressed_state(
+    doc: &mut AssemblyDocument,
+    args: &SetPatternElementSuppressedArgs,
+) -> Result<PatternInfo, DomainError> {
+    doc.mutate_wire_state(|st| {
+        mark_element_suppressed(st, args.pattern, args.element, args.suppressed)
+    })
+    .ok_or_else(|| {
+        wire_err(
+            METHOD_ASSEMBLY_PATTERN_ELEMENT_SUPPRESS,
+            format!("pattern {}", args.pattern),
+        )
+    })
 }
 
 fn parse_element_index(element: i64) -> Result<usize, DomainError> {

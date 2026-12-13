@@ -111,16 +111,21 @@ pub(crate) fn dispatch_wire(
     if SHEET_WIRE_METHODS.contains(&method) {
         return dispatch_sheet_wire(doc, method, request_json);
     }
-    if let Some(reply) = try_dispatch_views_ext(doc, source_part, method, request_json) {
-        return reply;
-    }
-    if let Some(reply) = try_dispatch_dimensions(doc, method, request_json) {
-        return reply;
-    }
-    if let Some(reply) = try_dispatch_annotations_or_sketches(doc, method, request_json) {
+    if let Some(reply) = try_dispatch_ext_wire(doc, source_part, method, request_json) {
         return reply;
     }
     dispatch_style_or_annotation(doc, source_part, method, request_json)
+}
+
+fn try_dispatch_ext_wire(
+    doc: &mut DrawingDocument,
+    source_part: Option<&EvaluatedPart>,
+    method: &str,
+    request_json: &str,
+) -> Option<Result<String, DomainError>> {
+    try_dispatch_views_ext(doc, source_part, method, request_json)
+        .or_else(|| try_dispatch_dimensions(doc, method, request_json))
+        .or_else(|| try_dispatch_annotations_or_sketches(doc, method, request_json))
 }
 
 fn dispatch_view_wire(

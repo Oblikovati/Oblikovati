@@ -17,23 +17,27 @@ pub(super) fn to_dim_info(
     dim: &DrawingDimensionDefinition,
 ) -> DrawingDimensionInfo {
     let style = doc.resolve_dimension_style(dim.style_name.as_deref());
-    let formatted = dim.format(&style);
-    let (prefix, suffix) = split_template(&dim.text_template);
-    DrawingDimensionInfo {
+    let mut info = DrawingDimensionInfo {
         name: dim.name.clone(),
         type_: dim_kind_str(dim.kind).into(),
         view_name: dim.view_name.clone(),
         value_mm: dim.model_value_mm,
-        text: formatted.primary_text,
+        text: dim.format(&style).primary_text,
         curve_count: 3,
-        prefix: prefix.into(),
-        suffix: suffix.into(),
-        override_text: dim.displayed_value_override.clone(),
-        hide_value: dim.hide_dimension_value,
-        tolerance: tolerance_dto(dim),
-        inspection: inspection_dto(dim),
         ..DrawingDimensionInfo::default()
-    }
+    };
+    populate_dim_style_fields(&mut info, dim);
+    info
+}
+
+fn populate_dim_style_fields(info: &mut DrawingDimensionInfo, dim: &DrawingDimensionDefinition) {
+    let (prefix, suffix) = split_template(&dim.text_template);
+    info.prefix = prefix.into();
+    info.suffix = suffix.into();
+    info.override_text = dim.displayed_value_override.clone();
+    info.hide_value = dim.hide_dimension_value;
+    info.tolerance = tolerance_dto(dim);
+    info.inspection = inspection_dto(dim);
 }
 
 fn split_template(template: &str) -> (&str, &str) {

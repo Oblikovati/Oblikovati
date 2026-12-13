@@ -146,23 +146,35 @@ fn certify_move_plan(
     args: &PlanSketchMoveArgs,
 ) -> Result<PendingSketchMovePlan, Error> {
     let (doc, sketch, placed) = resolve_move_sketch(ws, args.sketch_index)?;
+    let geom = placed.geometry();
     let targets = build_drag_targets(
         doc,
-        placed.geometry(),
+        geom,
         METHOD_SKETCH_PLAN_MOVE,
         args.entities.as_deref(),
         args.vector.as_deref(),
     )?;
     let anchors = collect_projected_anchors(placed);
+    let relaxed = evaluate_move_policies(doc, geom, &anchors, &targets, args)?;
+    let meta = PlanMeta::from_doc(doc, sketch, !relaxed.cert.0.same_recipe(geom));
+    Ok(build_pending_plan(meta, relaxed))
+}
+
+fn evaluate_move_policies(
+    doc: &PartDocument,
+    geom: &Sketch2D,
+    anchors: &[SketchPoint2D],
+    targets: &[SketchPoint2D],
+    args: &PlanSketchMoveArgs,
+) -> Result<PlannedMoveRelaxation, Error> {
     let ctx = DragEvalContext {
         doc,
-        geom: placed.geometry(),
-        anchors: &anchors,
-        targets: &targets,
+        geom,
+        anchors,
+        targets,
         method: METHOD_SKETCH_PLAN_MOVE,
     };
-    let relaxed = certify_move_with_policies(&ctx, &args.dimension_policy, &args.geometric_policy)?;
-    Ok(build_pending_plan(doc, sketch, placed.geometry(), relaxed))
+    certify_move_with_policies(&ctx, &args.dimension_policy, &args.geometric_policy)
 }
 
 fn resolve_move_sketch(
@@ -200,29 +212,40 @@ fn collect_projected_anchors(placed: &PlacedSketch) -> Vec<SketchPoint2D> {
 
 pub(super) type DragCertificateTuple = (Sketch2D, CertifiedMoveScope, f64, f64, f64);
 
-fn build_pending_plan(
-    doc: &PartDocument,
-    sketch: oblikovati_sketch::DocumentSketchId,
-    geom: &Sketch2D,
-    relaxed: PlannedMoveRelaxation,
-) -> PendingSketchMovePlan {
-    let (certified, scope, max_constraint_residual, kkt_residual, tolerance) = relaxed.cert;
-    let changed = !certified.same_recipe(geom);
+struct PlanMeta {
+    doc_id: DocumentId,
+    doc_generation: u64,
+    sketch: DocumentSketchId,
+    changed: bool,
+}
+
+impl PlanMeta {
+    fn from_doc(doc: &PartDocument, sketch: DocumentSketchId, changed: bool) -> Self {
+        Self {
+            doc_id: doc.base().id(),
+            doc_generation: doc.generation(),
+            sketch,
+            changed,
+        }
+    }
+}
+
+fn build_pending_plan(meta: PlanMeta, r: PlannedMoveRelaxation) -> PendingSketchMovePlan {
     PendingSketchMovePlan {
-        doc_id: doc.base().id(),
-        doc_generation: doc.generation(),
-        sketch,
-        certified,
-        changed,
-        scope,
-        max_constraint_residual,
-        kkt_residual,
-        tolerance,
-        parameter_updates: relaxed.parameter_updates,
-        dimension_changes: relaxed.dimension_changes,
-        geometric_changes: relaxed.geometric_changes,
-        requires_dim_approval: relaxed.requires_dim_approval,
-        requires_geom_approval: relaxed.requires_geom_approval,
+        doc_id: meta.doc_id,
+        doc_generation: meta.doc_generation,
+        sketch: meta.sketch,
+        certified: r.cert.0,
+        changed: meta.changed,
+        scope: r.cert.1,
+        max_constraint_residual: r.cert.2,
+        kkt_residual: r.cert.3,
+        tolerance: r.cert.4,
+        parameter_updates: r.parameter_updates,
+        dimension_changes: r.dimension_changes,
+        geometric_changes: r.geometric_changes,
+        requires_dim_approval: r.requires_dim_approval,
+        requires_geom_approval: r.requires_geom_approval,
     }
 }
 
@@ -294,14 +317,18 @@ fn verify_plan_fresh(
             plan.doc_id.raw()
         )));
     }
+    check_plan_generation(ws, plan.doc_generation)?;
+    Ok(id)
+}
+
+fn check_plan_generation(ws: &WorkspaceState, expected: u64) -> Result<(), Error> {
     let generation = active_part(ws)?.generation();
-    if generation != plan.doc_generation {
+    if generation != expected {
         return Err(Error(format!(
-            "sketch.commitMove stale token: document generation {generation} differs from planned generation {}",
-            plan.doc_generation
+            "sketch.commitMove stale token: document generation {generation} differs from planned generation {expected}"
         )));
     }
-    Ok(id)
+    Ok(())
 }
 
 pub(super) fn run_certified_drag(
@@ -311,25 +338,23 @@ pub(super) fn run_certified_drag(
     targets: &[SketchPoint2D],
     method: &str,
 ) -> Result<DragCertificateTuple, Error> {
-    match geom
+    let cert = geom
         .certify_constrained_drag_details(params, anchors, targets)
         .map_err(|e| Error(e.to_string()))?
-    {
-        Ok(cert) => {
-            let scope = parse_move_scope(cert.kind_label(), cert.min_reduced_eigenvalue());
-            let (max_res, kkt_res, tol) = (
-                cert.max_constraint_residual(),
-                cert.kkt_residual(),
-                cert.tolerance(),
-            );
-            Ok((cert.into_candidate(), scope, max_res, kkt_res, tol))
-        }
-        Err(decline) => Err(Error(format!(
-            "{method} certified drag declined [{}]: {}",
-            decline.label(),
-            decline.detail()
-        ))),
-    }
+        .map_err(|d| drag_decline_err(method, d.label(), d.detail()))?;
+    let scope = parse_move_scope(cert.kind_label(), cert.min_reduced_eigenvalue());
+    let (max_res, kkt_res, tol) = (
+        cert.max_constraint_residual(),
+        cert.kkt_residual(),
+        cert.tolerance(),
+    );
+    Ok((cert.into_candidate(), scope, max_res, kkt_res, tol))
+}
+
+fn drag_decline_err(method: &str, label: &str, detail: &str) -> Error {
+    Error(format!(
+        "{method} certified drag declined [{label}]: {detail}"
+    ))
 }
 
 fn parse_move_scope(label: &str, min_eig: Option<f64>) -> CertifiedMoveScope {

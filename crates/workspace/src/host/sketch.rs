@@ -138,6 +138,10 @@ fn resolve_custom_work_plane(
         })?;
         return find_work_plane_by_id(doc, DatumFeatureId(id), spec);
     }
+    find_work_plane_by_name(doc, spec)
+}
+
+fn find_work_plane_by_name(doc: &PartDocument, spec: &str) -> Result<DatumFeatureId, DomainError> {
     doc.features()
         .features()
         .iter()

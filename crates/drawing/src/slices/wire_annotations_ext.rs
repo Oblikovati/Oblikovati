@@ -46,8 +46,10 @@ pub(super) fn try_dispatch_annotations_or_sketches(
     method: &str,
     json: &str,
 ) -> Option<Result<String, DomainError>> {
+    if let Some(reply) = try_dispatch_sketches(doc, method, json) {
+        return Some(reply);
+    }
     Some(match method {
-        METHOD_DRAWING_TITLE_BLOCK_FIELDS => handle_title_block_fields(doc, json),
         METHOD_DRAWING_ANNOTATIONS_ADD_CUSTOM_TABLE => handle_add_custom_table(doc, json),
         METHOD_DRAWING_ANNOTATIONS_ADD_PARTS_LIST => handle_add_parts_list(doc, json),
         METHOD_DRAWING_ANNOTATIONS_ADD_REV_TABLE => handle_add_rev_table(doc, json),
@@ -56,6 +58,17 @@ pub(super) fn try_dispatch_annotations_or_sketches(
         METHOD_DRAWING_ANNOTATIONS_ADD_DATUM => handle_add_datum(doc, json),
         METHOD_DRAWING_ANNOTATIONS_ADD_FCF => handle_add_fcf(doc, json),
         METHOD_DRAWING_ANNOTATIONS_ADD_SURFACE_TEXT => handle_add_surface_texture(doc, json),
+        _ => return None,
+    })
+}
+
+fn try_dispatch_sketches(
+    doc: &mut DrawingDocument,
+    method: &str,
+    json: &str,
+) -> Option<Result<String, DomainError>> {
+    Some(match method {
+        METHOD_DRAWING_TITLE_BLOCK_FIELDS => handle_title_block_fields(doc, json),
         METHOD_DRAWING_SKETCHES_ADD => handle_add_sketch(doc, json),
         METHOD_DRAWING_SKETCHES_ADD_ENTITY => handle_add_sketch_entity(doc, json),
         METHOD_DRAWING_SKETCHES_ADD_HATCH => handle_add_hatch(doc, json),
@@ -231,20 +244,17 @@ fn parse_sheet_sketch_entity(
     args: &AddDrawingSketchEntityArgs,
 ) -> Result<DrawingSheetSketchEntity, DomainError> {
     let pts = args.points.as_deref().unwrap_or_default();
-    match args.kind.trim().to_ascii_lowercase().as_str() {
-        "line" if pts.len() >= 2 => Ok(DrawingSheetSketchEntity::Line {
-            start: pts[0],
-            end: pts[1],
-        }),
-        "circle" if !pts.is_empty() => Ok(DrawingSheetSketchEntity::Circle {
-            center: pts[0],
+    let kind = args.kind.trim().to_ascii_lowercase();
+    match (kind.as_str(), pts) {
+        ("line", &[start, end, ..]) => Ok(DrawingSheetSketchEntity::Line { start, end }),
+        ("circle", &[center, ..]) => Ok(DrawingSheetSketchEntity::Circle {
+            center,
             radius_mm: args.radius,
         }),
-        "rectangle" if pts.len() >= 2 => Ok(DrawingSheetSketchEntity::Rectangle {
-            corner_a: pts[0],
-            corner_b: pts[1],
-        }),
-        other => Err(wire_err(
+        ("rectangle", &[corner_a, corner_b, ..]) => {
+            Ok(DrawingSheetSketchEntity::Rectangle { corner_a, corner_b })
+        }
+        (other, _) => Err(wire_err(
             "addDrawingSketchEntity",
             format!("line|circle|rectangle with points, got {other:?}"),
         )),
@@ -253,25 +263,29 @@ fn parse_sheet_sketch_entity(
 
 fn handle_add_hatch(doc: &mut DrawingDocument, json: &str) -> Result<String, DomainError> {
     let args: AddHatchRegionArgs = decode_json(METHOD_DRAWING_SKETCHES_ADD_HATCH, json)?;
-    let pattern = if args.pattern.trim().is_empty() {
-        "ansi31".to_owned()
-    } else {
-        args.pattern
-    };
-    let entity = DrawingSheetSketchEntity::HatchRegion {
-        x_mm: args.xmm,
-        y_mm: args.ymm,
-        width_mm: args.width_mm,
-        height_mm: args.height_mm,
-        pattern,
-        scale_mm: args.scale_mm,
-    };
+    let entity = build_hatch_entity(&args);
     let sketch = doc
         .add_sheet_sketch_hatch(doc.active_sheet(), &args.sketch_name, entity)
         .map_err(|e| wire_err("addHatchRegion", e))?;
     encode_json(&DrawingSketchResult {
         sketch: to_sketch_info(&sketch),
     })
+}
+
+fn build_hatch_entity(args: &AddHatchRegionArgs) -> DrawingSheetSketchEntity {
+    let pattern = if args.pattern.trim().is_empty() {
+        "ansi31".to_owned()
+    } else {
+        args.pattern.clone()
+    };
+    DrawingSheetSketchEntity::HatchRegion {
+        x_mm: args.xmm,
+        y_mm: args.ymm,
+        width_mm: args.width_mm,
+        height_mm: args.height_mm,
+        pattern,
+        scale_mm: args.scale_mm,
+    }
 }
 
 fn handle_list_sketches(doc: &DrawingDocument) -> Result<String, DomainError> {

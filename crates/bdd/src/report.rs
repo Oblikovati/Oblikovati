@@ -20,39 +20,70 @@ pub struct BddRunReport {
     pub provenance_entries: Vec<RecordedInput>,
 }
 
+/// Input parameters for constructing a [`BddRunReport`] summary.
+///
+/// # Example
+/// ```
+/// use oblikovati_bdd::{BddArea, BddRunReport, BddRunReportInput};
+/// use std::path::Path;
+/// let input = BddRunReportInput {
+///     area: BddArea::Sketch,
+///     feature_path: Path::new("a.feature"),
+///     scenario_filter: None,
+///     passed_steps: 1,
+///     failed_steps: 0,
+///     skipped_steps: 0,
+///     parsing_errors: 0,
+///     binary_path: Path::new("oblikovati"),
+///     provenance_entries: Vec::new(),
+/// };
+/// assert!(BddRunReport::new(input).passed());
+/// ```
+#[derive(Clone, Debug)]
+pub struct BddRunReportInput<'a> {
+    pub area: BddArea,
+    pub feature_path: &'a Path,
+    pub scenario_filter: Option<&'a str>,
+    pub passed_steps: usize,
+    pub failed_steps: usize,
+    pub skipped_steps: usize,
+    pub parsing_errors: usize,
+    pub binary_path: &'a Path,
+    pub provenance_entries: Vec<RecordedInput>,
+}
+
 impl BddRunReport {
-    /// Construct a version-1 black-box run summary report for `area`.
+    /// Construct a version-1 black-box run summary report from `input`.
     ///
     /// # Example
     /// ```
-    /// use oblikovati_bdd::{BddArea, BddRunReport};
+    /// use oblikovati_bdd::{BddArea, BddRunReport, BddRunReportInput};
     /// use std::path::Path;
-    /// let r = BddRunReport::new(BddArea::Sketch, Path::new("a.feature"), None, 1, 0, 0, 0, Path::new("oblikovati"), vec![]);
+    /// let r = BddRunReport::new(BddRunReportInput {
+    ///     area: BddArea::Sketch,
+    ///     feature_path: Path::new("a.feature"),
+    ///     scenario_filter: None,
+    ///     passed_steps: 1,
+    ///     failed_steps: 0,
+    ///     skipped_steps: 0,
+    ///     parsing_errors: 0,
+    ///     binary_path: Path::new("oblikovati"),
+    ///     provenance_entries: vec![],
+    /// });
     /// assert!(r.passed());
     /// ```
-    #[allow(clippy::too_many_arguments)]
-    pub fn new(
-        area: BddArea,
-        feature_path: &Path,
-        scenario_filter: Option<&str>,
-        passed_steps: usize,
-        failed_steps: usize,
-        skipped_steps: usize,
-        parsing_errors: usize,
-        binary_path: &Path,
-        provenance_entries: Vec<RecordedInput>,
-    ) -> Self {
+    pub fn new(input: BddRunReportInput<'_>) -> Self {
         Self {
             schema_version: 1,
-            area: area.as_str().to_owned(),
-            feature_path: feature_path.to_string_lossy().into_owned(),
-            scenario_filter: scenario_filter.map(str::to_owned),
-            passed_steps,
-            failed_steps,
-            skipped_steps,
-            parsing_errors,
-            binary_path: binary_path.to_string_lossy().into_owned(),
-            provenance_entries,
+            area: input.area.as_str().to_owned(),
+            feature_path: input.feature_path.to_string_lossy().into_owned(),
+            scenario_filter: input.scenario_filter.map(str::to_owned),
+            passed_steps: input.passed_steps,
+            failed_steps: input.failed_steps,
+            skipped_steps: input.skipped_steps,
+            parsing_errors: input.parsing_errors,
+            binary_path: input.binary_path.to_string_lossy().into_owned(),
+            provenance_entries: input.provenance_entries,
         }
     }
 
@@ -60,9 +91,19 @@ impl BddRunReport {
     ///
     /// # Example
     /// ```
-    /// use oblikovati_bdd::{BddArea, BddRunReport};
+    /// use oblikovati_bdd::{BddArea, BddRunReport, BddRunReportInput};
     /// use std::path::Path;
-    /// let r = BddRunReport::new(BddArea::Sketch, Path::new("a.feature"), None, 0, 1, 0, 0, Path::new("oblikovati"), vec![]);
+    /// let r = BddRunReport::new(BddRunReportInput {
+    ///     area: BddArea::Sketch,
+    ///     feature_path: Path::new("a.feature"),
+    ///     scenario_filter: None,
+    ///     passed_steps: 0,
+    ///     failed_steps: 1,
+    ///     skipped_steps: 0,
+    ///     parsing_errors: 0,
+    ///     binary_path: Path::new("oblikovati"),
+    ///     provenance_entries: vec![],
+    /// });
     /// assert!(!r.passed());
     /// ```
     pub fn passed(&self) -> bool {
@@ -77,9 +118,19 @@ impl BddRunReport {
 ///
 /// # Example
 /// ```no_run
-/// use oblikovati_bdd::{BddArea, BddRunReport, write_bdd_run_report};
+/// use oblikovati_bdd::{BddArea, BddRunReport, BddRunReportInput, write_bdd_run_report};
 /// use std::path::Path;
-/// let r = BddRunReport::new(BddArea::Sketch, Path::new("a.feature"), None, 1, 0, 0, 0, Path::new("oblikovati"), vec![]);
+/// let r = BddRunReport::new(BddRunReportInput {
+///     area: BddArea::Sketch,
+///     feature_path: Path::new("a.feature"),
+///     scenario_filter: None,
+///     passed_steps: 1,
+///     failed_steps: 0,
+///     skipped_steps: 0,
+///     parsing_errors: 0,
+///     binary_path: Path::new("oblikovati"),
+///     provenance_entries: vec![],
+/// });
 /// let _out = write_bdd_run_report(Path::new("/tmp/reports"), &r).unwrap();
 /// ```
 pub fn write_bdd_run_report(report_dir: &Path, report: &BddRunReport) -> Result<PathBuf, String> {

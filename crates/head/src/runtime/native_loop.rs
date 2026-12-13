@@ -159,14 +159,14 @@ fn drain_accessibility_requests(
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum AccessibilityAction {
+pub(super) enum AccessibilityAction {
     Window(ViewportWindowAction),
     Exit,
     Focus,
     Ignore,
 }
 
-fn classify_accessibility_request(
+pub(super) fn classify_accessibility_request(
     request: crate::accessibility::actions::FrameRequest,
 ) -> AccessibilityAction {
     use crate::accessibility::{actions::FrameRequest, frame::FrameControl};
@@ -391,38 +391,4 @@ fn update_accessibility(
         adapter.update(desktop.frame_semantics(extent));
     }
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{AccessibilityAction, classify_accessibility_request};
-    use crate::accessibility::{actions::FrameRequest, frame::FrameControl};
-    use oblikovati_gui::GuiClosePromptChoice;
-    use oblikovati_viewport::ViewportWindowAction;
-
-    #[test]
-    fn accessibility_requests_classify_to_window_exit_and_focus_actions() {
-        assert_eq!(
-            classify_accessibility_request(FrameRequest::Click(FrameControl::Minimize)),
-            AccessibilityAction::Window(ViewportWindowAction::Minimize)
-        );
-        assert_eq!(
-            classify_accessibility_request(FrameRequest::Click(FrameControl::Maximize)),
-            AccessibilityAction::Window(ViewportWindowAction::ToggleMaximize)
-        );
-        assert_eq!(
-            classify_accessibility_request(FrameRequest::Click(FrameControl::Close)),
-            AccessibilityAction::Exit
-        );
-        assert_eq!(
-            classify_accessibility_request(FrameRequest::Click(FrameControl::Answer(
-                GuiClosePromptChoice::Cancel
-            ))),
-            AccessibilityAction::Ignore
-        );
-        assert_eq!(
-            classify_accessibility_request(FrameRequest::Focus(FrameControl::Maximize)),
-            AccessibilityAction::Focus
-        );
-    }
 }

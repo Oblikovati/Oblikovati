@@ -42,7 +42,7 @@ pub use input_actions::{
     KEYSYM_ALT_L, KEYSYM_BACKSPACE, KEYSYM_CONTROL_L, KEYSYM_DELETE, KEYSYM_ESCAPE, KEYSYM_RETURN,
     KEYSYM_SHIFT_L, KEYSYM_TAB, ascii_to_keysym, interpolate_drag_points, named_key_keysym,
 };
-pub use report::{BddRunReport, write_bdd_run_report};
+pub use report::{BddRunReport, BddRunReportInput, write_bdd_run_report};
 pub use snapshot::{is_strict_pinned, resolve_verified_root};
 pub use step_bindings::{StepBindingSummary, evaluate_step_bindings, evaluate_step_bindings_with};
 pub use wait::{PumpOutcome, PumpTimeoutError, pump_until};
@@ -197,18 +197,28 @@ fn maybe_write_run_report(
         return Ok(());
     };
     let bin = resolve_oblikovati_binary().unwrap_or_default();
-    let summary = BddRunReport::new(
+    let summary = build_run_report(area, feature_path, expected_scenario, writer, &bin);
+    write_bdd_run_report(&report_dir, &summary).map(|_| ())
+}
+
+fn build_run_report(
+    area: BddArea,
+    feature_path: &Path,
+    scenario_filter: Option<&str>,
+    writer: &impl Stats<BddWorld>,
+    binary_path: &Path,
+) -> BddRunReport {
+    BddRunReport::new(BddRunReportInput {
         area,
         feature_path,
-        expected_scenario,
-        writer.passed_steps(),
-        writer.failed_steps(),
-        writer.skipped_steps(),
-        writer.parsing_errors(),
-        &bin,
-        Vec::new(),
-    );
-    write_bdd_run_report(&report_dir, &summary).map(|_| ())
+        scenario_filter,
+        passed_steps: writer.passed_steps(),
+        failed_steps: writer.failed_steps(),
+        skipped_steps: writer.skipped_steps(),
+        parsing_errors: writer.parsing_errors(),
+        binary_path,
+        provenance_entries: Vec::new(),
+    })
 }
 
 fn finalize_world(world: Option<&mut BddWorld>, provenance_err: &Mutex<Option<String>>) {

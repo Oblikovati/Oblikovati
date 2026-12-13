@@ -240,15 +240,20 @@ pub(super) fn drag_domain_box(
         )));
     }
     let bounds = expand_domain_bounds(initial, preferences, margin);
-    if bounds
+    validate_domain_box_bounds(&bounds)?;
+    Ok(bounds)
+}
+
+fn validate_domain_box_bounds(bounds: &[[f64; 2]]) -> Result<(), SketchDragDecline> {
+    let invalid = bounds
         .iter()
-        .any(|[lo, hi]| !lo.is_finite() || !hi.is_finite() || lo > hi)
-    {
+        .any(|[lo, hi]| !lo.is_finite() || !hi.is_finite() || lo > hi);
+    if invalid {
         return Err(SketchDragDecline::InvalidInput(
             "drag domain box: expected finite ordered bounds".into(),
         ));
     }
-    Ok(bounds)
+    Ok(())
 }
 
 fn drag_displacement_span(

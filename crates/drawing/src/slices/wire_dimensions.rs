@@ -61,8 +61,21 @@ fn handle_add_linear(doc: &mut DrawingDocument, json: &str) -> Result<String, Do
     let view = find_view(doc, sheet, &args.view_name)?.clone();
     let kind = parse_linear_kind(&args.type_)?;
     let name = next_dim_name(doc, sheet, &args.name);
-    let a = [args.x1, args.y1];
-    let b = [args.x2, args.y2];
+    let def = build_linear_dim(name, &view, kind, &args);
+    doc.add_drawing_dimension(sheet, def.clone())
+        .map_err(|e| wire_err("addLinear", e))?;
+    encode_json(&DimensionResult {
+        dimension: to_dim_info(doc, &def),
+    })
+}
+
+fn build_linear_dim(
+    name: String,
+    view: &DrawingBaseViewDefinition,
+    kind: DrawingDimensionKind,
+    args: &AddLinearDimensionArgs,
+) -> DrawingDimensionDefinition {
+    let (a, b) = ([args.x1, args.y1], [args.x2, args.y2]);
     let value_mm = measure_linear_mm(kind, a, b, view.scale);
     let offset = if args.offset_mm == 0.0 {
         10.0
@@ -70,12 +83,7 @@ fn handle_add_linear(doc: &mut DrawingDocument, json: &str) -> Result<String, Do
         args.offset_mm
     };
     let text_pos = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5 + offset];
-    let def = DrawingDimensionDefinition::new(name, view.name, kind, a, b, text_pos, value_mm);
-    doc.add_drawing_dimension(sheet, def.clone())
-        .map_err(|e| wire_err("addLinear", e))?;
-    encode_json(&DimensionResult {
-        dimension: to_dim_info(doc, &def),
-    })
+    DrawingDimensionDefinition::new(name, view.name.clone(), kind, a, b, text_pos, value_mm)
 }
 
 fn handle_add_radial(doc: &mut DrawingDocument, json: &str) -> Result<String, DomainError> {
@@ -134,21 +142,37 @@ fn handle_add_dim_set(
     let sheet = doc.active_sheet();
     let view = find_view(doc, sheet, &args.view_name)?.clone();
     let kind = parse_linear_kind(&args.type_)?;
+    let pts = parse_dim_set_points(&args)?;
+    let created = create_dim_set_for_view(doc, sheet, &view, kind, &pts, baseline)?;
+    encode_json(&DimensionSetResult {
+        dimensions: Some(created),
+    })
+}
+
+fn create_dim_set_for_view(
+    doc: &mut DrawingDocument,
+    sheet: usize,
+    view: &DrawingBaseViewDefinition,
+    kind: DrawingDimensionKind,
+    pts: &[[f64; 2]],
+    baseline: bool,
+) -> Result<Vec<DrawingDimensionInfo>, DomainError> {
+    let set_id = baseline.then(|| doc.next_baseline_set_id(sheet));
+    let ctx = DimSetCtx {
+        sheet,
+        view,
+        kind,
+        set_id: set_id.as_deref(),
+    };
+    create_dim_set_items(doc, &ctx, pts, baseline)
+}
+
+fn parse_dim_set_points(args: &AddDimensionSetArgs) -> Result<Vec<[f64; 2]>, DomainError> {
     let pts = extract_point_pairs(args.points.as_deref().unwrap_or_default())?;
     if pts.len() < 2 {
         return Err(wire_err("addDimensionSet", "at least 2 pick points"));
     }
-    let set_id = baseline.then(|| doc.next_baseline_set_id(sheet));
-    let ctx = DimSetCtx {
-        sheet,
-        view: &view,
-        kind,
-        set_id: set_id.as_deref(),
-    };
-    let created = create_dim_set_items(doc, &ctx, &pts, baseline)?;
-    encode_json(&DimensionSetResult {
-        dimensions: Some(created),
-    })
+    Ok(pts)
 }
 
 fn create_dim_set_items(
@@ -192,20 +216,31 @@ fn handle_add_ordinate(doc: &mut DrawingDocument, json: &str) -> Result<String, 
     let sheet = doc.active_sheet();
     let view = find_view(doc, sheet, &args.view_name)?.clone();
     let datum = parse_datum_point(args.datum.as_deref())?;
-    let origin_name = register_ordinate_origin(doc, sheet, &view.name, datum)?;
-    let set_id = doc.next_ordinate_set_id(sheet);
-    let ctx = OrdinateCtx {
-        sheet,
-        view: &view,
-        origin_name: &origin_name,
-        set_id: &set_id,
-        axis: parse_ordinate_axis(&args.axis),
-        datum,
-    };
-    let created = create_ordinate_items(doc, &ctx, args.points.as_deref().unwrap_or_default())?;
+    let created = create_ordinate_set(doc, sheet, &view, datum, &args)?;
     encode_json(&DimensionSetResult {
         dimensions: Some(created),
     })
+}
+
+fn create_ordinate_set(
+    doc: &mut DrawingDocument,
+    sheet: usize,
+    view: &DrawingBaseViewDefinition,
+    datum: [f64; 2],
+    args: &AddOrdinateDimensionsArgs,
+) -> Result<Vec<DrawingDimensionInfo>, DomainError> {
+    let origin_name = register_ordinate_origin(doc, sheet, &view.name, datum)?;
+    let set_id = doc.next_ordinate_set_id(sheet);
+    let axis = parse_ordinate_axis(&args.axis);
+    let ctx = OrdinateCtx {
+        sheet,
+        view,
+        origin_name: &origin_name,
+        set_id: &set_id,
+        axis,
+        datum,
+    };
+    create_ordinate_items(doc, &ctx, args.points.as_deref().unwrap_or_default())
 }
 
 fn create_ordinate_items(
@@ -331,23 +366,25 @@ fn handle_set_text_style(doc: &mut DrawingDocument, json: &str) -> Result<String
     let args: SetDimensionTextStyleArgs =
         decode_json(METHOD_DRAWING_DIMENSIONS_SET_TEXT_STYLE, json)?;
     let sheet = doc.active_sheet();
-    let updated = edit_dimension(doc, sheet, &args.name, |dim| {
-        let prefix = args.prefix.as_deref().map_or("", String::as_str);
-        let suffix = args.suffix.as_deref().map_or("", String::as_str);
-        if args.prefix.is_some() || args.suffix.is_some() {
-            dim.text_template = format!("{prefix}<<>>{suffix}");
-        }
-        if let Some(ov) = args.override_text.as_deref() {
-            dim.override_displayed_value = !ov.is_empty();
-            dim.displayed_value_override = ov.clone();
-        }
-        if let Some(hide) = args.hide_value.as_deref().copied() {
-            dim.hide_dimension_value = hide;
-        }
-    })?;
+    let updated = edit_dimension(doc, sheet, &args.name, |dim| apply_text_style(dim, &args))?;
     encode_json(&DimensionResult {
         dimension: to_dim_info(doc, &updated),
     })
+}
+
+fn apply_text_style(dim: &mut DrawingDimensionDefinition, args: &SetDimensionTextStyleArgs) {
+    let prefix = args.prefix.as_deref().map_or("", String::as_str);
+    let suffix = args.suffix.as_deref().map_or("", String::as_str);
+    if args.prefix.is_some() || args.suffix.is_some() {
+        dim.text_template = format!("{prefix}<<>>{suffix}");
+    }
+    if let Some(ov) = args.override_text.as_deref() {
+        dim.override_displayed_value = !ov.is_empty();
+        dim.displayed_value_override = ov.clone();
+    }
+    if let Some(hide) = args.hide_value.as_deref().copied() {
+        dim.hide_dimension_value = hide;
+    }
 }
 
 fn edit_dimension(

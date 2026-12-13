@@ -132,23 +132,12 @@ fn joint_kind_removed_dof(kind: &str, locked: bool) -> (i64, i64) {
 }
 
 fn basis_axes(count: i64) -> Option<Vec<Vector>> {
-    let basis = [
-        Vector {
-            x: 1.0,
-            y: 0.0,
-            z: 0.0,
-        },
-        Vector {
-            x: 0.0,
-            y: 1.0,
-            z: 0.0,
-        },
-        Vector {
-            x: 0.0,
-            y: 0.0,
-            z: 1.0,
-        },
-    ];
+    let axes = [(1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)];
     let n = usize::try_from(count.clamp(0, 3)).unwrap_or(0);
-    (n > 0).then(|| basis[..n].to_vec())
+    (n > 0).then(|| {
+        axes[..n]
+            .iter()
+            .map(|&(x, y, z)| Vector { x, y, z })
+            .collect()
+    })
 }
