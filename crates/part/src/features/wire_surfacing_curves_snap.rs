@@ -5,26 +5,47 @@
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
-    feature::surfacing_feature::SurfacingGeometryRef,
+    feature::surfacing_feature::{
+        CurveSnapAt, CurveSnapRecipe, SurfacingGeometryRef, SurfacingInputRefs,
+    },
     features::{
         wire_helpers::wire_err,
         wire_surfacing_refs::{
-            eval_scalar_expr_or, is_empty_ref, parse_continuity_str, resolve_curve_input,
+            ResolvedCurveInput, eval_scalar_expr_or, is_empty_ref, parse_continuity_str,
+            resolve_curve_input,
         },
     },
     surfacing::{
         BlendEndpointState, ContinuityOrder, CurveEnd, CurveSnapConstraint, KnotSpacing,
-        NurbsCurve3D,
+        NurbsCurve3D, curves_options::extract_snap_endpoint_state,
     },
     vec3,
 };
-use oblikovati_api::wire::featureargs::CurveEndpointSnap;
+use oblikovati_api::wire::featureargs::{CurveEndpointSnap, SurfacingEntityRef};
 use oblikovati_foundation::DomainError;
 
-/// Resolved curve endpoint snap constraint along with its associative target geometry ref.
+/// Resolved curve endpoint snap constraint along with its associative target geometry ref and recipe.
 pub(super) struct ResolvedCurveSnap {
     pub(super) constraint: CurveSnapConstraint,
     pub(super) geom_ref: Option<SurfacingGeometryRef>,
+    pub(super) at: CurveSnapAt,
+    pub(super) flip: bool,
+}
+
+impl ResolvedCurveSnap {
+    fn new(
+        constraint: CurveSnapConstraint,
+        geom_ref: Option<SurfacingGeometryRef>,
+        at: CurveSnapAt,
+        flip: bool,
+    ) -> Self {
+        Self {
+            constraint,
+            geom_ref,
+            at,
+            flip,
+        }
+    }
 }
 
 /// Parse a canonical parametrization string (`"" | "chord"`, `"uniform"`, `"centripetal"`).
@@ -85,24 +106,56 @@ pub(super) fn resolve_endpoint_snap(
     let Some(snap) = snap_opt else {
         return Ok(None);
     };
-    if is_empty_ref(&snap.target) {
-        return Err(wire_err(
-            format!("{label}.target"),
-            "non-empty SurfacingEntityRef (featureId, referenceKey, or sketchIndex)",
-        ));
-    }
-    let resolved = resolve_curve_input(doc, eval, &snap.target, &format!("{label}.target"))?;
-    let continuity = parse_snap_continuity(&snap.continuity, &format!("{label}.continuity"))?;
-    let scale = parse_snap_scale(doc, &snap.scale, &format!("{label}.scale"))?;
-    let state = resolve_snap_state(&resolved.curve, snap, anchor_pt, is_start, label)?;
-    Ok(Some(ResolvedCurveSnap {
-        constraint: CurveSnapConstraint {
+    let res = resolve_snap_target(doc, eval, &snap.target, label)?;
+    let (c, at) = build_snap_constraint(doc, &res.curve, snap, anchor_pt, is_start, label)?;
+    Ok(Some(ResolvedCurveSnap::new(c, res.geom_ref, at, snap.flip)))
+}
+
+fn build_snap_constraint(
+    doc: &PartDocument,
+    curve: &NurbsCurve3D,
+    snap: &CurveEndpointSnap,
+    anchor: [f64; 3],
+    is_start: bool,
+    label: &str,
+) -> Result<(CurveSnapConstraint, CurveSnapAt), DomainError> {
+    let (continuity, scale) = parse_snap_cont_and_scale(doc, snap, label)?;
+    let at = parse_snap_at(curve, snap, anchor, is_start, label)?;
+    let state = eval_snap_at_state(curve, at, is_start, snap.flip, label)?;
+    Ok((
+        CurveSnapConstraint {
             state,
             continuity,
             scale,
         },
-        geom_ref: resolved.geom_ref,
-    }))
+        at,
+    ))
+}
+
+fn parse_snap_cont_and_scale(
+    doc: &PartDocument,
+    snap: &CurveEndpointSnap,
+    label: &str,
+) -> Result<(ContinuityOrder, f64), DomainError> {
+    let cont = parse_snap_continuity(&snap.continuity, &format!("{label}.continuity"))?;
+    let scale = parse_snap_scale(doc, &snap.scale, &format!("{label}.scale"))?;
+    Ok((cont, scale))
+}
+
+fn resolve_snap_target(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    target: &SurfacingEntityRef,
+    label: &str,
+) -> Result<ResolvedCurveInput, DomainError> {
+    let target_label = format!("{label}.target");
+    if is_empty_ref(target) {
+        return Err(wire_err(
+            target_label,
+            "non-empty SurfacingEntityRef (featureId, referenceKey, or sketchIndex)",
+        ));
+    }
+    resolve_curve_input(doc, eval, target, &target_label)
 }
 
 fn parse_snap_continuity(raw: &str, label: &str) -> Result<ContinuityOrder, DomainError> {
@@ -120,57 +173,60 @@ fn parse_snap_scale(doc: &PartDocument, raw: &str, label: &str) -> Result<f64, D
     Ok(scale)
 }
 
-fn resolve_snap_state(
+fn parse_snap_at(
     target: &NurbsCurve3D,
     snap: &CurveEndpointSnap,
-    anchor_pt: [f64; 3],
+    anchor: [f64; 3],
     is_start: bool,
     label: &str,
-) -> Result<BlendEndpointState, DomainError> {
-    let mut state = match snap.at.trim().to_ascii_lowercase().as_str() {
-        "" => extract_end_state(
-            target,
-            closest_target_end(target, anchor_pt, is_start),
-            is_start,
-        ),
-        "start" => extract_end_state(target, CurveEnd::Start, is_start),
-        "end" => extract_end_state(target, CurveEnd::End, is_start),
-        "param" => {
-            let u = parse_unit_param(snap.t.as_deref(), &format!("{label}.t"))?;
-            let (t0, t1) = target.domain();
-            BlendEndpointState::from_curve_at_param(target, t0 + u * (t1 - t0), false)
-        }
-        other => {
-            return Err(wire_err(
-                format!("{label}.at"),
-                format!("start|end|param, got {other:?}"),
-            ));
-        }
+) -> Result<CurveSnapAt, DomainError> {
+    match snap.at.trim().to_ascii_lowercase().as_str() {
+        "" => Ok(closest_snap_at(target, anchor, is_start)),
+        "start" => Ok(CurveSnapAt::Start),
+        "end" => Ok(CurveSnapAt::End),
+        "param" => parse_snap_param(snap.t.as_deref(), label),
+        other => Err(wire_err(
+            format!("{label}.at"),
+            format!("start|end|param, got {other:?}"),
+        )),
     }
-    .map_err(|e| wire_err(label, e))?;
-    if snap.flip {
-        state = state.flipped_tangent();
-    }
-    Ok(state)
 }
 
-fn extract_end_state(
-    target: &NurbsCurve3D,
-    end: CurveEnd,
-    is_start: bool,
-) -> Result<BlendEndpointState, String> {
-    if is_start {
-        BlendEndpointState::from_curve_start(target, end)
-    } else {
-        BlendEndpointState::from_curve_end(target, end)
+fn closest_snap_at(target: &NurbsCurve3D, anchor: [f64; 3], is_start: bool) -> CurveSnapAt {
+    curve_end_to_snap_at(closest_target_end(target, anchor, is_start))
+}
+
+fn parse_snap_param(t_opt: Option<&f64>, label: &str) -> Result<CurveSnapAt, DomainError> {
+    parse_unit_param(t_opt, &format!("{label}.t")).map(CurveSnapAt::Param)
+}
+
+fn curve_end_to_snap_at(end: CurveEnd) -> CurveSnapAt {
+    match end {
+        CurveEnd::Start => CurveSnapAt::Start,
+        CurveEnd::End => CurveSnapAt::End,
     }
+}
+
+fn eval_snap_at_state(
+    target: &NurbsCurve3D,
+    at: CurveSnapAt,
+    is_start: bool,
+    flip: bool,
+    label: &str,
+) -> Result<BlendEndpointState, DomainError> {
+    let (end, param) = match at {
+        CurveSnapAt::Start => (Some(CurveEnd::Start), None),
+        CurveSnapAt::End => (Some(CurveEnd::End), None),
+        CurveSnapAt::Param(u) => (None, Some(u)),
+    };
+    extract_snap_endpoint_state(target, end, param, is_start, flip).map_err(|e| wire_err(label, e))
 }
 
 fn closest_target_end(target: &NurbsCurve3D, anchor_pt: [f64; 3], is_start: bool) -> CurveEnd {
     let (t0, t1) = target.domain();
     let d_start = vec3::dist(anchor_pt, target.eval(t0));
     let d_end = vec3::dist(anchor_pt, target.eval(t1));
-    let tol = crate::tolerances::SINGULARITY_TOL;
+    let tol = crate::tolerances::CONFUSION_TOL;
     if is_start {
         if d_start + tol < d_end {
             CurveEnd::Start
@@ -182,6 +238,42 @@ fn closest_target_end(target: &NurbsCurve3D, anchor_pt: [f64; 3], is_start: bool
     } else {
         CurveEnd::Start
     }
+}
+
+/// Collect `sketch_curve_refs` and matching [`CurveSnapRecipe`] indices for start/end snaps.
+pub(super) fn collect_snap_refs_and_recipes(
+    start: Option<ResolvedCurveSnap>,
+    end: Option<ResolvedCurveSnap>,
+) -> (
+    SurfacingInputRefs,
+    Option<CurveSnapRecipe>,
+    Option<CurveSnapRecipe>,
+) {
+    let mut curve_refs = Vec::new();
+    let start_recipe = push_snap_ref(&mut curve_refs, start);
+    let end_recipe = push_snap_ref(&mut curve_refs, end);
+    let refs = SurfacingInputRefs {
+        sketch_curve_refs: curve_refs,
+        ..Default::default()
+    };
+    (refs, start_recipe, end_recipe)
+}
+
+fn push_snap_ref(
+    refs: &mut Vec<SurfacingGeometryRef>,
+    snap: Option<ResolvedCurveSnap>,
+) -> Option<CurveSnapRecipe> {
+    let s = snap?;
+    let geom_ref = s.geom_ref?;
+    let target_ref_index = refs.len();
+    refs.push(geom_ref);
+    Some(CurveSnapRecipe {
+        target_ref_index,
+        at: s.at,
+        continuity: s.constraint.continuity,
+        scale: s.constraint.scale,
+        flip: s.flip,
+    })
 }
 
 /// Map a [`ContinuityOrder`] to its derivative count (`0` for G0 .. `3` for G3).

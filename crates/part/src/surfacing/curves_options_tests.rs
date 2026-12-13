@@ -289,17 +289,18 @@ fn cv_curve_and_edit_point_endpoint_snaps_satisfy_g0_g1_g2_g3() {
             [5.0, -0.4, 0.1],
             [7.5, 0.2, -0.2],
         ];
-        let snapped_ep = NurbsCurve3D::interpolate_edit_points_with_snaps(
-            3,
-            &ep_pts,
-            KnotSpacing::Chord,
-            false,
-            None,
-            None,
-            Some(&snap),
-            None,
-        )
-        .expect("snapped ep");
+        let snapped_ep =
+            NurbsCurve3D::interpolate_edit_points_with_snaps(&EditPointInterpRequest {
+                degree: 3,
+                points: &ep_pts,
+                knot_spacing: KnotSpacing::Chord,
+                progressive_degree: false,
+                weights: None,
+                knots: None,
+                start_snap: Some(&snap),
+                end_snap: None,
+            })
+            .expect("snapped ep");
         let (e0, _) = snapped_ep.domain();
         assert!(vec3::dist(snapped_ep.eval(e0), start_state.point) < 1e-10);
         let mut pinned_pts = ep_pts;
@@ -347,4 +348,69 @@ fn cv_curve_and_edit_point_endpoint_snaps_satisfy_g0_g1_g2_g3() {
         scale: 1.0,
     };
     assert!(short_cv.with_endpoint_snaps(Some(&g3_snap), None).is_err());
+}
+
+#[test]
+fn two_and_three_point_degree3_rational_natural_cubic_edit_point_curves_interpolate() {
+    let pts2 = [[0.0, 0.0, 0.0], [4.0, 2.0, 1.0]];
+    let w2 = [1.0, 2.5, 1.5, 1.0];
+    let k2 = [0.0, 0.0, 0.0, 0.0, 2.0, 2.0, 2.0, 2.0];
+    let c2 = NurbsCurve3D::interpolate_edit_points_rational(
+        3,
+        &pts2,
+        KnotSpacing::Chord,
+        false,
+        Some(&w2),
+        Some(&k2),
+    )
+    .expect("2-point degree-3 rational natural cubic");
+    assert_eq!(c2.weights.as_deref(), Some(w2.as_slice()));
+    assert_eq!(c2.knots, k2);
+    assert!(vec3::dist(c2.eval(0.0), pts2[0]) < 1e-6);
+    assert!(vec3::dist(c2.eval(2.0), pts2[1]) < 1e-6);
+    assert!(
+        NurbsCurve3D::interpolate_edit_points_rational(
+            3,
+            &pts2,
+            KnotSpacing::Chord,
+            false,
+            Some(&[1.0, 1.0]),
+            None,
+        )
+        .is_err()
+    );
+
+    let pts3 = [[0.0, 0.0, 0.0], [2.0, 1.8, 0.5], [5.0, 0.4, -0.3]];
+    let w3 = [1.0, 2.0, 3.0, 1.5, 1.0];
+    let params3 = edit_point_parameters(&pts3, KnotSpacing::Chord).expect("params3");
+    let k3 = [0.0, 0.0, 0.0, 0.0, params3[1], 1.0, 1.0, 1.0, 1.0];
+    let c3 = NurbsCurve3D::interpolate_edit_points_rational(
+        3,
+        &pts3,
+        KnotSpacing::Chord,
+        false,
+        Some(&w3),
+        Some(&k3),
+    )
+    .expect("3-point degree-3 rational natural cubic");
+    assert_eq!(c3.weights.as_deref(), Some(w3.as_slice()));
+    assert_eq!(c3.knots, k3);
+    for (idx, (&pt, &u)) in pts3.iter().zip(params3.iter()).enumerate() {
+        let err = vec3::dist(c3.eval(u), pt);
+        assert!(
+            err < 1e-6,
+            "3-pt rational EP {idx} at u={u} missed by {err}"
+        );
+    }
+    assert!(
+        NurbsCurve3D::interpolate_edit_points_rational(
+            3,
+            &pts3,
+            KnotSpacing::Chord,
+            false,
+            Some(&[1.0, 2.0, 1.0]),
+            None,
+        )
+        .is_err()
+    );
 }

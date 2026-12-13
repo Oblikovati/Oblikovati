@@ -160,21 +160,27 @@ pub fn build_blend_between_curves(
     let end_b = options.end_b.unwrap_or(auto_b);
     let start = resolve_blend_state(curve_a, options.param_a, end_a, true, options.flip_start)?;
     let end = resolve_blend_state(curve_b, options.param_b, end_b, false, options.flip_end)?;
+    let curve = build_blend_curve(&blend_spec_from_options(start, end, options))?;
+    Ok(BlendBetweenCurvesResult {
+        curve,
+        end_a,
+        end_b,
+    })
+}
 
-    let spec = BlendCurveSpec {
+fn blend_spec_from_options(
+    start: BlendEndpointState,
+    end: BlendEndpointState,
+    options: &BlendBetweenCurvesOptions,
+) -> BlendCurveSpec {
+    BlendCurveSpec {
         start,
         end,
         continuity_a: options.effective_start_continuity(),
         continuity_b: options.effective_end_continuity(),
         scale_a: options.effective_start_scale(),
         scale_b: options.effective_end_scale(),
-    };
-    let curve = build_blend_curve(&spec)?;
-    Ok(BlendBetweenCurvesResult {
-        curve,
-        end_a,
-        end_b,
-    })
+    }
 }
 
 fn resolve_blend_state(
