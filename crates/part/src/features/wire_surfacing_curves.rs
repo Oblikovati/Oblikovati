@@ -39,19 +39,11 @@ pub(crate) fn wire_add_cv_curve(
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let args: CvCurve =
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_CV_CURVE, e))?;
-    let curve = build_cv_nurbs(args)?;
     let op = SurfacingOperation::Curve3D {
         kind: SurfacingCurveKind::CvCurve,
-        curve,
+        curve: build_cv_nurbs(args)?,
     };
-    finalize_with_curve_recipe(
-        doc,
-        KIND_CV_CURVE,
-        None,
-        op,
-        SurfacingInputRefs::default(),
-        None,
-    )
+    finalize_with_curve_recipe(doc, KIND_CV_CURVE, None, op, Default::default(), None)
 }
 
 fn build_cv_nurbs(args: CvCurve) -> Result<NurbsCurve3D, DomainError> {
@@ -77,17 +69,16 @@ pub(crate) fn wire_add_edit_point_curve(
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let args: EditPointCurve =
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_EDIT_POINT_CURVE, e))?;
-    let curve = build_edit_point_nurbs(args)?;
     let op = SurfacingOperation::Curve3D {
         kind: SurfacingCurveKind::EditPointCurve,
-        curve,
+        curve: build_edit_point_nurbs(args)?,
     };
     finalize_with_curve_recipe(
         doc,
         KIND_EDIT_POINT_CURVE,
         None,
         op,
-        SurfacingInputRefs::default(),
+        Default::default(),
         None,
     )
 }
@@ -122,18 +113,33 @@ pub(crate) fn wire_add_blend_curve(
     let a = resolve_blend_curve_ref(doc, eval, &args.curve_a, "blendCurve.curveA")?;
     let b = resolve_blend_curve_ref(doc, eval, &args.curve_b, "blendCurve.curveB")?;
     let opts = parse_blend_options(doc, &args)?;
-    let built = build_blend_between_curves(&a.curve, &b.curve, &opts)
-        .map_err(|e| wire_err(KIND_BLEND_CURVE, e))?;
-    let op = SurfacingOperation::Curve3D {
-        kind: SurfacingCurveKind::BlendCurve,
-        curve: built.curve,
-    };
-    let refs = SurfacingInputRefs {
-        sketch_curve_refs: collect_refs([a.geom_ref, b.geom_ref]),
-        ..Default::default()
-    };
+    let op = build_blend_curve_op(&a.curve, &b.curve, &opts)?;
+    let refs = curve_pair_refs(a.geom_ref, b.geom_ref);
     let recipe = Some(CurveEditRecipe::Blend { options: opts });
     finalize_with_curve_recipe(doc, KIND_BLEND_CURVE, None, op, refs, recipe)
+}
+
+fn build_blend_curve_op(
+    a: &NurbsCurve3D,
+    b: &NurbsCurve3D,
+    opts: &BlendBetweenCurvesOptions,
+) -> Result<SurfacingOperation, DomainError> {
+    let built =
+        build_blend_between_curves(a, b, opts).map_err(|e| wire_err(KIND_BLEND_CURVE, e))?;
+    Ok(SurfacingOperation::Curve3D {
+        kind: SurfacingCurveKind::BlendCurve,
+        curve: built.curve,
+    })
+}
+
+fn curve_pair_refs(
+    a: Option<crate::feature::surfacing_feature::SurfacingGeometryRef>,
+    b: Option<crate::feature::surfacing_feature::SurfacingGeometryRef>,
+) -> SurfacingInputRefs {
+    SurfacingInputRefs {
+        sketch_curve_refs: collect_refs([a, b]),
+        ..Default::default()
+    }
 }
 
 fn resolve_blend_curve_ref(
@@ -155,14 +161,8 @@ fn parse_blend_options(
     doc: &PartDocument,
     args: &BlendCurve,
 ) -> Result<BlendBetweenCurvesOptions, DomainError> {
-    let (ca, cb) = (
-        parse_continuity_str(&args.continuity_a, "blendCurve.continuityA")?,
-        parse_continuity_str(&args.continuity_b, "blendCurve.continuityB")?,
-    );
-    let (sa, sb) = (
-        eval_scalar_expr_or(doc, &args.scale_a, 1.0, "blendCurve.scaleA")?,
-        eval_scalar_expr_or(doc, &args.scale_b, 1.0, "blendCurve.scaleB")?,
-    );
+    let (ca, cb) = parse_blend_continuities(args)?;
+    let (sa, sb) = parse_blend_scales(doc, args)?;
     Ok(BlendBetweenCurvesOptions {
         continuity: None,
         scale: None,
@@ -175,6 +175,26 @@ fn parse_blend_options(
         end_a: parse_blend_end(&args.at_a, "blendCurve.atA")?,
         end_b: parse_blend_end(&args.at_b, "blendCurve.atB")?,
     })
+}
+
+fn parse_blend_continuities(
+    args: &BlendCurve,
+) -> Result<
+    (
+        crate::surfacing::ContinuityOrder,
+        crate::surfacing::ContinuityOrder,
+    ),
+    DomainError,
+> {
+    let ca = parse_continuity_str(&args.continuity_a, "blendCurve.continuityA")?;
+    let cb = parse_continuity_str(&args.continuity_b, "blendCurve.continuityB")?;
+    Ok((ca, cb))
+}
+
+fn parse_blend_scales(doc: &PartDocument, args: &BlendCurve) -> Result<(f64, f64), DomainError> {
+    let sa = eval_scalar_expr_or(doc, &args.scale_a, 1.0, "blendCurve.scaleA")?;
+    let sb = eval_scalar_expr_or(doc, &args.scale_b, 1.0, "blendCurve.scaleB")?;
+    Ok((sa, sb))
 }
 
 fn parse_blend_end(raw: &str, label: &str) -> Result<Option<CurveEnd>, DomainError> {

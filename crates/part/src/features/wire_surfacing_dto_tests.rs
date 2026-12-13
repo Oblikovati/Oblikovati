@@ -6,7 +6,10 @@
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
-    feature::{FeatureId, part::PartFeatureDefinition, surfacing_feature::SurfacingOperation},
+    feature::{
+        FeatureId, FeatureReadKey, part::PartFeatureDefinition,
+        surfacing_feature::SurfacingOperation,
+    },
     features::{
         PartFeatureSlice,
         wire_surfacing::wire_add_cv_sculpt,
@@ -17,14 +20,15 @@ use crate::{
             wire_add_blend_curve, wire_add_cv_curve, wire_add_edit_point_curve,
         },
         wire_surfacing_deform::wire_add_deform,
+        wire_surfacing_fill::{wire_add_fill_surface, wire_add_fit_surface},
         wire_surfacing_fillets::wire_add_surface_fillet,
         wire_surfacing_primary::wire_add_network_surface,
-        wire_surfacing_subd::wire_add_freeform_box,
+        wire_surfacing_subd::{wire_add_convert_to_base_feature, wire_add_freeform_box},
     },
     kernel::body_queries::hex_key,
 };
 use oblikovati_api::wire::{
-    METHOD_FEATURES_ADD,
+    METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT,
     featureargs::{
         AlignSurface, BlendCurve, CvCurve, CvSculpt, CvSculptDelta, CvSculptFalloff, Deform,
         EditPointCurve, FairSurface, FreeformBox, NetworkSurface, RebuildSurface, SurfaceFillet,
@@ -398,6 +402,84 @@ fn surface_fillet_rejects_inline_spec_bypass_and_uncontracted_kinds_decline() {
             PartFeatureSlice::dispatch_wire(&mut doc, &mut eval, METHOD_FEATURES_ADD, &req)
                 .is_err(),
             "uncontracted kind {legacy:?} must decline"
+        );
+    }
+}
+
+#[test]
+fn network_v_curves_fill_sides_fit_cloud_convert_and_edit_bounds_enforced() {
+    let (mut doc, mut eval) = new_doc();
+    let net_z = |d: &mut PartDocument, e: &mut PartEvaluationService, z: f64| {
+        let p = json!({
+            "uCurves": [[[0.0,0.0,0.0],[3.0,0.0,0.0],[6.0,0.0,0.0]], [[0.0,6.0,0.0],[3.0,6.0,0.0],[6.0,6.0,0.0]]],
+            "vCurves": [[[0.0,0.0,0.0],[0.0,3.0,0.0],[0.0,6.0,0.0]], [[3.0,0.0,0.0],[3.0,3.0,z],[3.0,6.0,0.0]], [[6.0,0.0,0.0],[6.0,3.0,0.0],[6.0,6.0,0.0]]]
+        });
+        let (_, PartFeatureDefinition::Surfacing(s)) = wire_add_network_surface(d, e, &p).unwrap()
+        else {
+            panic!()
+        };
+        s.operation().build_patch().unwrap().eval(0.5, 0.5)[2]
+    };
+    let (z0, z2) = (
+        net_z(&mut doc, &mut eval, 0.0),
+        net_z(&mut doc, &mut eval, 2.0),
+    );
+    assert!(
+        z0.abs() < 1e-6 && (z2 - 1.0).abs() < 1e-4,
+        "z0={z0} z2={z2}"
+    );
+
+    let (f1, _, _) = add_network_patch(&mut doc, &mut eval, 0.0, 0.0);
+    let (f2, _, _) = add_network_patch(&mut doc, &mut eval, 8.0, 0.0);
+    let (f3, _, _) = add_network_patch(&mut doc, &mut eval, 4.0, 6.0);
+    assert!(
+        wire_add_fill_surface(&mut doc, &mut eval, &json!({"continuity":"g1","sides":4})).is_err()
+    );
+    let (_, PartFeatureDefinition::Surfacing(fill3)) =
+        wire_add_fill_surface(&mut doc, &mut eval, &json!({"continuity":"g1","sides":3})).unwrap()
+    else {
+        panic!()
+    };
+    for fid in [f1, f2, f3] {
+        assert!(fill3.reads().keys.contains(&FeatureReadKey::Feature(fid)));
+    }
+
+    let f1_name = doc.features().get(f1).unwrap().name().to_owned();
+    for bad_fit in [
+        json!({"cloud":"no_such","degree":3,"nu":4,"nv":4}),
+        json!({"cloud":f1_name,"degree":3,"nu":2,"nv":4}),
+    ] {
+        assert!(wire_add_fit_surface(&mut doc, &mut eval, &bad_fit).is_err());
+    }
+    let ok_fit = json!({"cloud":f1_name,"degree":3,"nu":4,"nv":4});
+    assert!(wire_add_fit_surface(&mut doc, &mut eval, &ok_fit).is_ok());
+    let bad_conv = json!({"bodyKey":"deadbeef","name":"Bad"});
+    assert!(wire_add_convert_to_base_feature(&mut doc, &mut eval, &bad_conv).is_err());
+
+    let rb = json!({"targetFeatureId":f1.0,"degreeU":3,"degreeV":3,"spansU":2,"spansV":2});
+    let (rname, rdef) = wire_add_rebuild_surface(&mut doc, &mut eval, &rb).unwrap();
+    let rid = doc.append_feature(&rname, rdef).unwrap();
+    let ff_def =
+        crate::feature::freeform::FreeformDefinition::from_box(Default::default(), true).unwrap();
+    let cage =
+        crate::feature::surfacing_feature::freeform_to_subd_cage(&doc.to_eval_snapshot(), &ff_def)
+            .unwrap();
+    let subd = SurfacingOperation::SubdSurface {
+        vertices: cage.vertices,
+        faces: cage.faces,
+        subdiv_levels: 1,
+        edge_creases: Vec::new(),
+        vertex_creases: Default::default(),
+    };
+    let sdef = crate::feature::surfacing_feature::SurfacingFeatureDefinition::new(subd).unwrap();
+    let sid = doc
+        .append_feature("Subd1", PartFeatureDefinition::Surfacing(Box::new(sdef)))
+        .unwrap();
+    for (id, val) in [(rid.0, "0"), (sid.0, "5")] {
+        let req = json!({"id":id,"scalars":[{"index":0,"value":val}]}).to_string();
+        assert!(
+            PartFeatureSlice::dispatch_wire(&mut doc, &mut eval, METHOD_FEATURES_EDIT, &req)
+                .is_err()
         );
     }
 }

@@ -25,6 +25,7 @@ use crate::{
     surfacing::{
         NurbsCurve3D,
         fillets_blends::{FlangeDirection, FlangeSpec, SurfaceEdgeSide},
+        primary_surfaces::{NurbsSurfacePatch, skin_surface},
     },
 };
 use oblikovati_api::wire::featureargs::{
@@ -235,19 +236,28 @@ fn build_ruled_from_sketch(
     let prof = resolve_sketch_curve_input(doc, args.sketch_index, 0, "ruledSurface.sketchIndex")?;
     let dir = ruled_unit_direction(args)?;
     let rail_1 = ruled_linear_rail(prof.curve.control_points[0], dir, distance, args.flip)?;
-    let op = SurfacingOperation::Rail {
-        profile: prof.curve,
+    let refs = SurfacingInputRefs {
+        sketch_curve_refs: collect_refs([prof.geom_ref]),
+        ..Default::default()
+    };
+    finalize_with_refs(
+        doc,
+        KIND_RULED_SURFACE,
+        None,
+        ruled_rail_op(prof.curve, rail_1),
+        refs,
+    )
+}
+
+fn ruled_rail_op(profile: NurbsCurve3D, rail_1: NurbsCurve3D) -> SurfacingOperation {
+    SurfacingOperation::Rail {
+        profile,
         rail_1,
         rail_2: None,
         crown: 0.0,
         continuity: None,
         parallel: true,
-    };
-    let refs = SurfacingInputRefs {
-        sketch_curve_refs: collect_refs([prof.geom_ref]),
-        ..Default::default()
-    };
-    finalize_with_refs(doc, KIND_RULED_SURFACE, None, op, refs)
+    }
 }
 
 fn ruled_linear_rail(
@@ -286,11 +296,7 @@ pub(crate) fn wire_add_network_surface(
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let args: NetworkSurface =
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_NETWORK_SURFACE, e))?;
-    let sections = parse_network_sections(args)?;
-    let op = SurfacingOperation::Skin {
-        sections,
-        options: None,
-    };
+    let op = build_network_surface_op(args)?;
     finalize_with_refs(
         doc,
         KIND_NETWORK_SURFACE,
@@ -300,15 +306,167 @@ pub(crate) fn wire_add_network_surface(
     )
 }
 
-fn parse_network_sections(args: NetworkSurface) -> Result<Vec<NurbsCurve3D>, DomainError> {
-    let sections = parse_network_curves(args.u_curves, "networkSurface.uCurves")?;
-    if sections.len() < 2 {
+fn build_network_surface_op(args: NetworkSurface) -> Result<SurfacingOperation, DomainError> {
+    let u_curves = parse_network_curves(args.u_curves, "networkSurface.uCurves")?;
+    if u_curves.len() < 2 {
         return Err(wire_err("networkSurface.uCurves", "at least 2 U curves"));
     }
-    if let Some(v_raw) = args.v_curves.filter(|v| !v.is_empty()) {
-        let _ = parse_network_curves(Some(v_raw), "networkSurface.vCurves")?;
+    let Some(v_raw) = args.v_curves.filter(|v| !v.is_empty()) else {
+        return Ok(SurfacingOperation::Skin {
+            sections: u_curves,
+            options: None,
+        });
+    };
+    let v_curves = parse_network_curves(Some(v_raw), "networkSurface.vCurves")?;
+    if v_curves.len() < 2 {
+        return Err(wire_err("networkSurface.vCurves", "at least 2 V curves"));
     }
-    Ok(sections)
+    build_gordon_network_op(u_curves, v_curves)
+}
+
+fn build_gordon_network_op(
+    u_curves: Vec<NurbsCurve3D>,
+    v_curves: Vec<NurbsCurve3D>,
+) -> Result<SurfacingOperation, DomainError> {
+    if u_curves.len() == 2 && v_curves.len() == 2 {
+        return Ok(two_by_two_square_op(u_curves, v_curves));
+    }
+    let sections = build_gordon_sections(&u_curves, &v_curves)?;
+    Ok(SurfacingOperation::Skin {
+        sections,
+        options: None,
+    })
+}
+
+fn two_by_two_square_op(u: Vec<NurbsCurve3D>, v: Vec<NurbsCurve3D>) -> SurfacingOperation {
+    let [c0, c1]: [NurbsCurve3D; 2] = u.try_into().expect("2 U curves");
+    let [d0, d1]: [NurbsCurve3D; 2] = v.try_into().expect("2 V curves");
+    SurfacingOperation::Square {
+        c0,
+        c1,
+        d0,
+        d1,
+        crown: 0.0,
+        boundary_continuity: None,
+    }
+}
+
+fn build_gordon_sections(
+    u_curves: &[NurbsCurve3D],
+    v_curves: &[NurbsCurve3D],
+) -> Result<Vec<NurbsCurve3D>, DomainError> {
+    let u_norm: Vec<_> = u_curves
+        .iter()
+        .map(NurbsCurve3D::normalized_domain)
+        .collect();
+    let v_norm: Vec<_> = v_curves
+        .iter()
+        .map(NurbsCurve3D::normalized_domain)
+        .collect();
+    let s_u = skin_surface(&u_norm).map_err(|e| wire_err(KIND_NETWORK_SURFACE, e))?;
+    let s_v = skin_surface(&v_norm).map_err(|e| wire_err(KIND_NETWORK_SURFACE, e))?;
+    let s_uv = build_gordon_intersection_patch(&u_norm, &v_norm)?;
+    let nu = s_u.poles_u().max(v_norm.len()).max(5);
+    let nv = s_v.poles_u().max(u_norm.len()).max(5);
+    sample_gordon_grid(&s_u, &s_v, &s_uv, nu, nv)
+}
+
+fn sample_gordon_grid(
+    s_u: &NurbsSurfacePatch,
+    s_v: &NurbsSurfacePatch,
+    s_uv: &NurbsSurfacePatch,
+    nu: usize,
+    nv: usize,
+) -> Result<Vec<NurbsCurve3D>, DomainError> {
+    let deg = 3.min(nu - 1);
+    (0..nv)
+        .map(|iv| {
+            let v = (iv as f64) / ((nv - 1) as f64);
+            let row: Vec<_> = (0..nu)
+                .map(|iu| gordon_pt(s_u, s_v, s_uv, (iu as f64) / ((nu - 1) as f64), v))
+                .collect();
+            NurbsCurve3D::interpolate_edit_points(deg, &row)
+                .map_err(|e| wire_err(KIND_NETWORK_SURFACE, e))
+        })
+        .collect()
+}
+
+fn gordon_pt(
+    s_u: &NurbsSurfacePatch,
+    s_v: &NurbsSurfacePatch,
+    s_uv: &NurbsSurfacePatch,
+    u: f64,
+    v: f64,
+) -> [f64; 3] {
+    let (a, b, c) = (s_u.eval(u, v), s_v.eval(v, u), s_uv.eval(u, v));
+    [a[0] + b[0] - c[0], a[1] + b[1] - c[1], a[2] + b[2] - c[2]]
+}
+
+fn build_gordon_intersection_patch(
+    u_norm: &[NurbsCurve3D],
+    v_norm: &[NurbsCurve3D],
+) -> Result<NurbsSurfacePatch, DomainError> {
+    let (u_p, v_p) = (chord_params_across(v_norm), chord_params_across(u_norm));
+    let deg_u = (v_norm.len() - 1).min(3);
+    let t_curves = u_norm
+        .iter()
+        .zip(&v_p)
+        .map(|(uc, &vi)| {
+            let pts = intersection_row_points(uc, v_norm, &u_p, vi);
+            NurbsCurve3D::interpolate_edit_points(deg_u, &pts)
+                .map_err(|e| wire_err(KIND_NETWORK_SURFACE, e))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    skin_surface(&t_curves).map_err(|e| wire_err(KIND_NETWORK_SURFACE, e))
+}
+
+fn intersection_row_points(
+    u_curve: &NurbsCurve3D,
+    v_norm: &[NurbsCurve3D],
+    u_params: &[f64],
+    vi: f64,
+) -> Vec<[f64; 3]> {
+    v_norm
+        .iter()
+        .zip(u_params)
+        .map(|(vc, &uj)| {
+            let (a, b) = (u_curve.eval(uj), vc.eval(vi));
+            [
+                0.5 * (a[0] + b[0]),
+                0.5 * (a[1] + b[1]),
+                0.5 * (a[2] + b[2]),
+            ]
+        })
+        .collect()
+}
+
+fn chord_params_across(curves: &[NurbsCurve3D]) -> Vec<f64> {
+    let k = curves.len();
+    let chords: Vec<f64> = (1..k)
+        .map(|s| curve_sep(&curves[s - 1], &curves[s]))
+        .collect();
+    let total: f64 = chords.iter().sum();
+    if total <= crate::tolerances::SINGULARITY_TOL {
+        return (0..k).map(|i| (i as f64) / ((k - 1) as f64)).collect();
+    }
+    let (mut params, mut acc) = (vec![0.0; k], 0.0);
+    for (s, &len) in chords.iter().enumerate() {
+        acc += len;
+        params[s + 1] = acc / total;
+    }
+    params[k - 1] = 1.0;
+    params
+}
+
+fn curve_sep(a: &NurbsCurve3D, b: &NurbsCurve3D) -> f64 {
+    [0.0, 0.5, 1.0]
+        .iter()
+        .map(|&t| {
+            let (p, q) = (a.eval(t), b.eval(t));
+            ((q[0] - p[0]).powi(2) + (q[1] - p[1]).powi(2) + (q[2] - p[2]).powi(2)).sqrt()
+        })
+        .sum::<f64>()
+        / 3.0
 }
 
 type RawCurvePointList = Option<Vec<Option<Vec<f64>>>>;

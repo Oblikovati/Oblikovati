@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Wire handlers for canonical F04 fill, fit, bridge, and offset surfacing kinds
 //! (`fillSurface`, `fitSurface`, `bridgeSurface`, `surfaceOffset`) deserializing canonical
-//! `oblikovati_api::wire::featureargs::*` DTOs (#4251, #4261).
+//! `oblikovati_api::wire::featureargs::*` DTOs (#4251, #4258, #4261).
 
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{
+        FeatureId,
         part::PartFeatureDefinition,
         surfacing_feature::{
             SurfacingGeometryRef, SurfacingInputRefs, SurfacingMeshKind, SurfacingOperation,
@@ -16,7 +17,8 @@ use crate::{
     features::{
         wire_helpers::wire_err,
         wire_surfacing_refs::{
-            collect_refs, eval_length_expr, finalize_with_refs, parse_continuity_str,
+            ResolvedSurfaceInput, collect_refs, eval_length_expr, finalize_with_refs,
+            locate_named_body_feature, parse_continuity_str, resolve_canonical_surface,
             resolve_last_n_surfaces, resolve_latest_surface_input, single_body_refs,
         },
     },
@@ -34,6 +36,8 @@ use oblikovati_api::wire::featureargs::{
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
 
+type QuadBoundaries = (NurbsCurve3D, NurbsCurve3D, NurbsCurve3D, NurbsCurve3D);
+
 /// Parse `features.add` for canonical `fillSurface`.
 pub(crate) fn wire_add_fill_surface(
     doc: &mut PartDocument,
@@ -43,23 +47,40 @@ pub(crate) fn wire_add_fill_surface(
     let args: FillSurface =
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_FILL_SURFACE, e))?;
     let cont = parse_continuity_str(&args.continuity, "fillSurface.continuity")?;
-    validate_fill_sides(args.sides)?;
-    let target = resolve_latest_surface_input(doc, eval, KIND_FILL_SURFACE)?;
-    let op = build_fill_op(&target.patch, cont)?;
-    finalize_with_refs(
-        doc,
-        KIND_FILL_SURFACE,
-        None,
-        op,
-        single_body_refs(target.geom_ref),
-    )
+    let n_sides = validate_fill_sides(args.sides)?;
+    let surfaces = resolve_last_n_surfaces(doc, eval, n_sides, KIND_FILL_SURFACE)?;
+    let op = build_n_sided_fill_op(&surfaces, cont)?;
+    let refs = SurfacingInputRefs {
+        body_refs: collect_refs(surfaces.into_iter().map(|s| s.geom_ref)),
+        ..Default::default()
+    };
+    finalize_with_refs(doc, KIND_FILL_SURFACE, None, op, refs)
 }
 
-fn build_fill_op(
-    patch: &NurbsSurfacePatch,
+fn validate_fill_sides(sides: i64) -> Result<usize, DomainError> {
+    if sides == 0 {
+        return Ok(4);
+    }
+    if !(3..=8).contains(&sides) {
+        return Err(wire_err(
+            "fillSurface.sides",
+            format!("0 (auto 4) or 3..=8, got {sides}"),
+        ));
+    }
+    Ok(sides as usize)
+}
+
+fn build_n_sided_fill_op(
+    surfaces: &[ResolvedSurfaceInput],
     cont: ContinuityOrder,
 ) -> Result<SurfacingOperation, DomainError> {
-    let (c0, c1, d0, d1) = patch_boundary_curves(patch)?;
+    let center = patches_centroid(surfaces);
+    let raw = surfaces
+        .iter()
+        .map(|s| facing_boundary_curve(&s.patch, center))
+        .collect::<Result<Vec<_>, _>>()?;
+    let closed = close_boundary_loop(&order_boundary_loop(raw, center))?;
+    let (c0, c1, d0, d1) = loop_to_square_boundaries(closed)?;
     Ok(SurfacingOperation::Square {
         c0,
         c1,
@@ -70,36 +91,209 @@ fn build_fill_op(
     })
 }
 
-fn validate_fill_sides(sides: i64) -> Result<(), DomainError> {
-    if sides != 0 && !(3..=8).contains(&sides) {
-        return Err(wire_err(
-            "fillSurface.sides",
-            format!("0 (auto 4) or 3..=8, got {sides}"),
-        ));
-    }
-    Ok(())
+fn patches_centroid(surfaces: &[ResolvedSurfaceInput]) -> [f64; 3] {
+    let n = surfaces.len().max(1) as f64;
+    let sum = surfaces.iter().fold([0.0; 3], |acc, s| {
+        let p = s.patch.eval(0.5, 0.5);
+        [acc[0] + p[0], acc[1] + p[1], acc[2] + p[2]]
+    });
+    [sum[0] / n, sum[1] / n, sum[2] / n]
 }
 
-fn patch_boundary_curves(
+fn facing_boundary_curve(
     patch: &NurbsSurfacePatch,
-) -> Result<(NurbsCurve3D, NurbsCurve3D, NurbsCurve3D, NurbsCurve3D), DomainError> {
+    center: [f64; 3],
+) -> Result<NurbsCurve3D, DomainError> {
+    let edges = patch_boundary_curves(patch)?;
+    edges
+        .into_iter()
+        .min_by(|a, b| dist_sq(a.eval(0.5), center).total_cmp(&dist_sq(b.eval(0.5), center)))
+        .ok_or_else(|| wire_err(KIND_FILL_SURFACE, "non-empty surface boundary"))
+}
+
+fn patch_boundary_curves(patch: &NurbsSurfacePatch) -> Result<[NurbsCurve3D; 4], DomainError> {
     let nu = patch.cv_grid.len();
     let nv = patch.cv_grid.first().map_or(0, Vec::len);
-    let c0_pts: Vec<[f64; 3]> = (0..nu).map(|i| patch.cv_grid[i][0]).collect();
-    let c1_pts: Vec<[f64; 3]> = (0..nu).map(|i| patch.cv_grid[i][nv - 1]).collect();
-    let d0_pts: Vec<[f64; 3]> = (0..nv).map(|j| patch.cv_grid[0][j]).collect();
-    let d1_pts: Vec<[f64; 3]> = (0..nv).map(|j| patch.cv_grid[nu - 1][j]).collect();
+    let c0: Vec<_> = (0..nu).map(|i| patch.cv_grid[i][0]).collect();
+    let c1: Vec<_> = (0..nu).map(|i| patch.cv_grid[i][nv - 1]).collect();
+    let d0: Vec<_> = (0..nv).map(|j| patch.cv_grid[0][j]).collect();
+    let d1: Vec<_> = (0..nv).map(|j| patch.cv_grid[nu - 1][j]).collect();
+    Ok([
+        nurbs_from_pts(c0)?,
+        nurbs_from_pts(c1)?,
+        nurbs_from_pts(d0)?,
+        nurbs_from_pts(d1)?,
+    ])
+}
+
+fn order_boundary_loop(curves: Vec<NurbsCurve3D>, center: [f64; 3]) -> Vec<NurbsCurve3D> {
+    let (ax, ay) = dominant_plane_axes(&curves, center);
+    let mut indexed: Vec<(f64, NurbsCurve3D)> = curves
+        .into_iter()
+        .map(|c| {
+            let n = c.normalized_domain();
+            let mid = n.eval(0.5);
+            let ang = (mid[ay] - center[ay]).atan2(mid[ax] - center[ax]);
+            (ang, orient_ccw(n, center, ax, ay))
+        })
+        .collect();
+    indexed.sort_by(|a, b| a.0.total_cmp(&b.0));
+    indexed.into_iter().map(|(_, c)| c).collect()
+}
+
+fn dominant_plane_axes(curves: &[NurbsCurve3D], center: [f64; 3]) -> (usize, usize) {
+    let mut spread = [0.0_f64; 3];
+    for c in curves {
+        let mid = c.normalized_domain().eval(0.5);
+        for k in 0..3 {
+            spread[k] += (mid[k] - center[k]).abs();
+        }
+    }
+    let mut order = [0usize, 1, 2];
+    order.sort_by(|&a, &b| spread[b].total_cmp(&spread[a]));
+    if order[0] < order[1] {
+        (order[0], order[1])
+    } else {
+        (order[1], order[0])
+    }
+}
+
+fn orient_ccw(curve: NurbsCurve3D, center: [f64; 3], ax: usize, ay: usize) -> NurbsCurve3D {
+    let (p0, p1, mid) = (curve.eval(0.0), curve.eval(1.0), curve.eval(0.5));
+    let cross =
+        (mid[ax] - center[ax]) * (p1[ay] - p0[ay]) - (mid[ay] - center[ay]) * (p1[ax] - p0[ax]);
+    if cross < 0.0 {
+        reverse_nurbs(&curve)
+    } else {
+        curve
+    }
+}
+
+fn close_boundary_loop(curves: &[NurbsCurve3D]) -> Result<Vec<NurbsCurve3D>, DomainError> {
+    let n = curves.len();
+    (0..n)
+        .map(|k| {
+            let start = midpoint3(curves[(k + n - 1) % n].eval(1.0), curves[k].eval(0.0));
+            let end = midpoint3(curves[k].eval(1.0), curves[(k + 1) % n].eval(0.0));
+            blend_curve_endpoints(&curves[k], start, end)
+        })
+        .collect()
+}
+
+fn blend_curve_endpoints(
+    curve: &NurbsCurve3D,
+    target_start: [f64; 3],
+    target_end: [f64; 3],
+) -> Result<NurbsCurve3D, DomainError> {
+    let ds = sub3(target_start, curve.eval(0.0));
+    let de = sub3(target_end, curve.eval(1.0));
+    let last = curve.control_points.len().saturating_sub(1).max(1) as f64;
+    let pts = curve
+        .control_points
+        .iter()
+        .enumerate()
+        .map(|(i, &p)| shift_endpoint(p, ds, de, (i as f64) / last))
+        .collect();
+    nurbs_from_pts(pts)
+}
+
+fn shift_endpoint(p: [f64; 3], ds: [f64; 3], de: [f64; 3], t: f64) -> [f64; 3] {
+    [
+        p[0] + (1.0 - t) * ds[0] + t * de[0],
+        p[1] + (1.0 - t) * ds[1] + t * de[1],
+        p[2] + (1.0 - t) * ds[2] + t * de[2],
+    ]
+}
+
+fn loop_to_square_boundaries(
+    loop_curves: Vec<NurbsCurve3D>,
+) -> Result<QuadBoundaries, DomainError> {
+    match loop_curves.len() {
+        3 => triangle_square_boundaries(loop_curves),
+        4 => {
+            let [e0, e1, e2, e3]: [NurbsCurve3D; 4] =
+                loop_curves.try_into().expect("4 loop curves");
+            Ok((e0, reverse_nurbs(&e2), reverse_nurbs(&e3), e1))
+        }
+        _ => partition_n_sided_loop(&loop_curves),
+    }
+}
+
+fn triangle_square_boundaries(curves: Vec<NurbsCurve3D>) -> Result<QuadBoundaries, DomainError> {
+    let [e0, e1, e2]: [NurbsCurve3D; 3] = curves.try_into().expect("3 loop curves");
+    let apex = e1.eval(1.0);
     Ok((
-        nurbs_from_pts(c0_pts)?,
-        nurbs_from_pts(c1_pts)?,
-        nurbs_from_pts(d0_pts)?,
-        nurbs_from_pts(d1_pts)?,
+        e0,
+        nurbs_from_pts(vec![apex, apex])?,
+        reverse_nurbs(&e2),
+        e1,
     ))
+}
+
+fn partition_n_sided_loop(curves: &[NurbsCurve3D]) -> Result<QuadBoundaries, DomainError> {
+    let n = curves.len();
+    let (base, rem) = (n / 4, n % 4);
+    let s0 = base + usize::from(rem > 0);
+    let s1 = s0 + base + usize::from(rem > 1);
+    let s2 = s1 + base + usize::from(rem > 2);
+    let c0 = merge_boundary_chain(&curves[0..s0])?;
+    let d1 = merge_boundary_chain(&curves[s0..s1])?;
+    let c1 = reverse_nurbs(&merge_boundary_chain(&curves[s1..s2])?);
+    let d0 = reverse_nurbs(&merge_boundary_chain(&curves[s2..n])?);
+    Ok((c0, c1, d0, d1))
+}
+
+fn merge_boundary_chain(chain: &[NurbsCurve3D]) -> Result<NurbsCurve3D, DomainError> {
+    if chain.len() == 1 {
+        return Ok(chain[0].clone());
+    }
+    let mut pts = Vec::new();
+    for (idx, curve) in chain.iter().enumerate() {
+        for step in usize::from(idx > 0)..=3 {
+            pts.push(curve.eval((step as f64) / 3.0));
+        }
+    }
+    nurbs_from_pts(pts)
+}
+
+fn reverse_nurbs(curve: &NurbsCurve3D) -> NurbsCurve3D {
+    let mut control_points = curve.control_points.clone();
+    control_points.reverse();
+    let weights = curve
+        .weights
+        .as_ref()
+        .map(|w| w.iter().rev().copied().collect());
+    let (t0, t1) = curve.domain();
+    let knots = curve.knots.iter().rev().map(|&k| t0 + t1 - k).collect();
+    NurbsCurve3D {
+        degree: curve.degree,
+        control_points,
+        weights,
+        knots,
+        periodic: curve.periodic,
+    }
 }
 
 fn nurbs_from_pts(pts: Vec<[f64; 3]>) -> Result<NurbsCurve3D, DomainError> {
     let deg = 3.min(pts.len().saturating_sub(1)).max(1);
     NurbsCurve3D::from_cvs(deg, pts, None).map_err(|e| wire_err(KIND_FILL_SURFACE, e))
+}
+
+fn dist_sq(a: [f64; 3], b: [f64; 3]) -> f64 {
+    let d = sub3(a, b);
+    d[0] * d[0] + d[1] * d[1] + d[2] * d[2]
+}
+
+fn midpoint3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        0.5 * (a[0] + b[0]),
+        0.5 * (a[1] + b[1]),
+        0.5 * (a[2] + b[2]),
+    ]
+}
+
+fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
 
 /// Parse `features.add` for canonical `fitSurface`.
@@ -110,8 +304,8 @@ pub(crate) fn wire_add_fit_surface(
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let args: FitSurface =
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_FIT_SURFACE, e))?;
-    let (deg, nu, nv) = validate_fit_dims(&args)?;
-    let (mesh, geom_ref) = resolve_fit_cloud_mesh(doc, eval, nu, nv);
+    let (deg, nu, nv) = validate_fit_dims(p, &args)?;
+    let (mesh, geom_ref) = resolve_fit_cloud_mesh(doc, eval, args.cloud.trim(), nu, nv)?;
     let op = SurfacingOperation::MeshSurface {
         kind: SurfacingMeshKind::FitNurbsFromMesh,
         mesh,
@@ -121,65 +315,101 @@ pub(crate) fn wire_add_fit_surface(
     finalize_with_refs(doc, KIND_FIT_SURFACE, None, op, single_body_refs(geom_ref))
 }
 
-fn validate_fit_dims(args: &FitSurface) -> Result<(u32, usize, usize), DomainError> {
+fn validate_fit_dims(p: &Value, args: &FitSurface) -> Result<(u32, usize, usize), DomainError> {
     if args.cloud.trim().is_empty() {
-        return Err(wire_err("fitSurface.cloud", "non-empty point cloud name"));
-    }
-    if !(0..=5).contains(&args.degree) {
         return Err(wire_err(
-            "fitSurface.degree",
-            format!("0..=5, got {}", args.degree),
+            "fitSurface.cloud",
+            "non-empty existing mesh or surface feature name",
         ));
     }
-    if args.nu < 0 || args.nv < 0 {
-        return Err(wire_err("fitSurface.spans", "non-negative nu and nv"));
+    let deg = parse_fit_degree(p, args.degree)?;
+    let nu = parse_fit_span(p, "nu", args.nu, deg, "fitSurface.nu")?;
+    let nv = parse_fit_span(p, "nv", args.nv, deg, "fitSurface.nv")?;
+    Ok((deg, nu, nv))
+}
+
+fn parse_fit_degree(p: &Value, raw: i64) -> Result<u32, DomainError> {
+    if !p.get("degree").is_some_and(|v| !v.is_null()) {
+        return Ok(3);
     }
-    let deg = if args.degree == 0 {
-        3
-    } else {
-        args.degree as u32
-    };
-    let clamp_span = |n: i64| if n == 0 { 4 } else { (n as usize).max(3) };
-    Ok((deg, clamp_span(args.nu), clamp_span(args.nv)))
+    if !(1..=3).contains(&raw) {
+        return Err(wire_err(
+            "fitSurface.degree",
+            format!("integer in 1..=3, got {raw}"),
+        ));
+    }
+    Ok(raw as u32)
+}
+
+fn parse_fit_span(
+    p: &Value,
+    key: &str,
+    raw: i64,
+    deg: u32,
+    label: &str,
+) -> Result<usize, DomainError> {
+    let min_ctrl = (deg as usize) + 1;
+    if !p.get(key).is_some_and(|v| !v.is_null()) {
+        return Ok(min_ctrl.max(4));
+    }
+    if raw < min_ctrl as i64 {
+        return Err(wire_err(
+            label,
+            format!("integer >= degree + 1 ({min_ctrl}), got {raw}"),
+        ));
+    }
+    Ok(raw as usize)
 }
 
 fn resolve_fit_cloud_mesh(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
+    cloud: &str,
     nu: usize,
     nv: usize,
-) -> (TriangleMesh, Option<SurfacingGeometryRef>) {
-    if let Ok(surf) = resolve_latest_surface_input(doc, eval, KIND_FIT_SURFACE) {
-        return (patch_to_triangle_mesh(&surf.patch, nu, nv), surf.geom_ref);
+) -> Result<(TriangleMesh, Option<SurfacingGeometryRef>), DomainError> {
+    let (fid, fname, body_key) = locate_named_body_feature(doc, eval, cloud, "fitSurface.cloud")?;
+    if let Some(mesh) = resolve_mesh_op_for_feature(doc, fid)? {
+        return Ok((mesh, Some(surface_body_ref(fname, fid, body_key))));
     }
-    (default_fit_grid_mesh(nu, nv), None)
+    let surf = resolve_canonical_surface(doc, eval, fid.0, "", "", "fitSurface.cloud")?;
+    Ok((
+        patch_to_triangle_mesh(&surf.patch, nu.max(6), nv.max(6)),
+        surf.geom_ref,
+    ))
 }
 
-fn default_fit_grid_mesh(nu: usize, nv: usize) -> TriangleMesh {
-    let vertices = grid_vertices(nu, nv);
-    let mut triangles = Vec::new();
-    for iu in 0..(nu - 1) {
-        for iv in 0..(nv - 1) {
-            let a = iu * nv + iv;
-            triangles.push([a, a + nv, a + nv + 1]);
-            triangles.push([a, a + nv + 1, a + 1]);
-        }
-    }
-    TriangleMesh {
-        vertices,
-        triangles,
+fn surface_body_ref(
+    feature: String,
+    fid: FeatureId,
+    reference_key: Option<String>,
+) -> SurfacingGeometryRef {
+    SurfacingGeometryRef::SurfaceBody {
+        feature,
+        feature_id: Some(fid),
+        face_index: 0,
+        reference_key,
     }
 }
 
-fn grid_vertices(nu: usize, nv: usize) -> Vec<[f64; 3]> {
-    let mut vertices = Vec::with_capacity(nu * nv);
-    for iu in 0..nu {
-        for iv in 0..nv {
-            let interior = iu > 0 && iu + 1 < nu && iv > 0 && iv + 1 < nv;
-            vertices.push([iu as f64, iv as f64, if interior { 0.3 } else { 0.0 }]);
-        }
+fn resolve_mesh_op_for_feature(
+    doc: &PartDocument,
+    fid: FeatureId,
+) -> Result<Option<TriangleMesh>, DomainError> {
+    let feat = doc
+        .features()
+        .get(fid)
+        .map_err(|e| wire_err("fitSurface.cloud", e))?;
+    let PartFeatureDefinition::Surfacing(s) = feat.definition() else {
+        return Ok(None);
+    };
+    let op = s
+        .resolve_with_snapshot(&doc.to_eval_snapshot(), Some(fid))
+        .unwrap_or_else(|_| s.operation().clone());
+    match op {
+        SurfacingOperation::MeshSurface { mesh, .. } => Ok(Some(mesh)),
+        _ => Ok(None),
     }
-    vertices
 }
 
 /// Parse `features.add` for canonical `bridgeSurface`.
@@ -198,9 +428,8 @@ pub(crate) fn wire_add_bridge_surface(
         body_refs: collect_refs([a.geom_ref, b.geom_ref]),
         ..Default::default()
     };
-    let spec = default_bridge_spec(a.patch, b.patch, cont_a, cont_b);
     let op = SurfacingOperation::FreeformBlend {
-        spec: Box::new(spec),
+        spec: Box::new(default_bridge_spec(a.patch, b.patch, cont_a, cont_b)),
     };
     finalize_with_refs(doc, KIND_BRIDGE_SURFACE, None, op, refs)
 }
@@ -239,11 +468,6 @@ pub(crate) fn wire_add_surface_offset(
         base_surface: resolved.patch,
         distance,
     };
-    finalize_with_refs(
-        doc,
-        KIND_SURFACE_OFFSET,
-        None,
-        op,
-        single_body_refs(resolved.geom_ref),
-    )
+    let refs = single_body_refs(resolved.geom_ref);
+    finalize_with_refs(doc, KIND_SURFACE_OFFSET, None, op, refs)
 }

@@ -132,16 +132,15 @@ fn evaluate_face_differential(
     mode: &str,
     inputs: &[f64],
 ) -> Result<FaceEvaluateResult, DomainError> {
+    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
     let diff = solid
-        .body_face_evaluate_differential(
-            evaluated.scope(),
-            evaluated.document_guid(),
-            face_key,
-            mode,
-            inputs,
-        )
+        .body_face_evaluate_differential(scope, guid, face_key, mode, inputs)
         .map_err(|e| wire_err(METHOD_BODY_FACE_EVALUATE, e))?;
-    Ok(FaceEvaluateResult {
+    Ok(differential_to_result(diff))
+}
+
+fn differential_to_result(diff: crate::kernel::FaceDifferentialOutput) -> FaceEvaluateResult {
+    FaceEvaluateResult {
         points: diff.points,
         normals: diff.normals,
         u_tangents: diff.u_tangents,
@@ -150,7 +149,7 @@ fn evaluate_face_differential(
         curvature: diff.curvature.map(map_curvature_samples),
         second_derivatives: diff.second_derivatives.map(map_second_derivative_samples),
         param_range: Some(diff.param_range),
-    })
+    }
 }
 
 fn map_curvature_samples(

@@ -26,14 +26,6 @@ pub(super) fn rebuild_surfacing(
     Ok(PartFeatureDefinition::Surfacing(Box::new(def)))
 }
 
-pub(super) fn edit_scalar_cm(
-    _doc: &PartDocument,
-    req: &EditFeatureArgs,
-    _label: &str,
-) -> Result<f64, DomainError> {
-    first_scalar_f64(req)
-}
-
 pub(super) fn boundary_patch_scalars(
     def: &PartFeatureDefinition,
     _: &ParameterSheet,
@@ -54,12 +46,12 @@ pub(super) fn boundary_patch_scalars(
 }
 
 pub(super) fn boundary_patch_edit(
-    doc: &mut PartDocument,
+    _: &mut PartDocument,
     _: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let val = edit_scalar_cm(doc, req, "boundaryPatch.edit")?;
+    let val = first_scalar_f64(req)?;
     match current {
         PartFeatureDefinition::BoundaryPatch(bp) => edit_native_boundary_patch(bp, val),
         PartFeatureDefinition::Surfacing(s) => edit_planar_surfacing(s, val),
@@ -108,12 +100,12 @@ pub(super) fn ruled_scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> 
 }
 
 pub(super) fn ruled_edit(
-    doc: &mut PartDocument,
+    _: &mut PartDocument,
     _: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let val = edit_scalar_cm(doc, req, "ruledSurface.edit")?;
+    let val = first_scalar_f64(req)?;
     match current {
         PartFeatureDefinition::RuledSurface(r) => {
             let mut recipe = r.recipe();
@@ -162,12 +154,12 @@ pub(super) fn network_scalars(
 }
 
 pub(super) fn network_edit(
-    doc: &mut PartDocument,
+    _: &mut PartDocument,
     _: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let val = edit_scalar_cm(doc, req, "networkSurface.edit")?;
+    let val = first_scalar_f64(req)?;
     let PartFeatureDefinition::Surfacing(s) = current else {
         return Err(wire_err("networkSurface.edit", "NetworkSurface definition"));
     };
@@ -200,12 +192,12 @@ pub(super) fn fill_scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> V
 }
 
 pub(super) fn fill_edit(
-    doc: &mut PartDocument,
+    _: &mut PartDocument,
     _: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let val = edit_scalar_cm(doc, req, "fillSurface.edit")?;
+    let val = first_scalar_f64(req)?;
     let PartFeatureDefinition::Surfacing(s) = current else {
         return Err(wire_err("fillSurface.edit", "FillSurface definition"));
     };
@@ -227,12 +219,12 @@ pub(super) fn fit_scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> Ve
 }
 
 pub(super) fn fit_edit(
-    doc: &mut PartDocument,
+    _: &mut PartDocument,
     _: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let deg = (edit_scalar_cm(doc, req, "fitSurface.edit")?.round() as u32).clamp(1, 3);
+    let deg = parse_bounded_int(first_scalar_f64(req)?, 1, 3, "fitSurface.degree")? as u32;
     let PartFeatureDefinition::Surfacing(s) = current else {
         return Err(wire_err("fitSurface.edit", "FitSurface definition"));
     };
@@ -244,6 +236,23 @@ pub(super) fn fit_edit(
         (*iterations, *factor) = (deg, f64::from(deg));
     }
     rebuild_surfacing(s, op, "fitSurface.edit")
+}
+
+pub(super) fn parse_bounded_int(
+    raw: f64,
+    min: i64,
+    max: i64,
+    label: &str,
+) -> Result<i64, DomainError> {
+    let rounded = raw.round();
+    let is_int = raw.is_finite() && (raw - rounded).abs() <= crate::tolerances::DIRECTION_TOL;
+    if !is_int || !(min..=max).contains(&(rounded as i64)) {
+        return Err(wire_err(
+            label,
+            format!("integer in {min}..={max}, got {raw}"),
+        ));
+    }
+    Ok(rounded as i64)
 }
 
 pub(super) fn bridge_scalars(
@@ -260,12 +269,12 @@ pub(super) fn bridge_scalars(
 }
 
 pub(super) fn bridge_edit(
-    doc: &mut PartDocument,
+    _: &mut PartDocument,
     _: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let val = edit_scalar_cm(doc, req, "bridgeSurface.edit")?;
+    let val = first_scalar_f64(req)?;
     let PartFeatureDefinition::Surfacing(s) = current else {
         return Err(wire_err("bridgeSurface.edit", "BridgeSurface definition"));
     };
@@ -290,12 +299,12 @@ pub(super) fn offset_scalars(
 }
 
 pub(super) fn offset_edit(
-    doc: &mut PartDocument,
+    _: &mut PartDocument,
     _: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let val = edit_scalar_cm(doc, req, "surfaceOffset.edit")?;
+    let val = first_scalar_f64(req)?;
     let PartFeatureDefinition::Surfacing(s) = current else {
         return Err(wire_err("surfaceOffset.edit", "SurfaceOffset definition"));
     };

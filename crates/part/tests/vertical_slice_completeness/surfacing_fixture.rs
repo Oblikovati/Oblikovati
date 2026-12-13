@@ -87,7 +87,7 @@ impl PartFixture {
             PartFeatureKind::BridgeSurface => "1.5",
             PartFeatureKind::SurfaceOffset => "2.5",
             PartFeatureKind::SurfaceFillet => "0.8",
-            PartFeatureKind::Trim => "1",
+            PartFeatureKind::Trim => "keepOutside",
             PartFeatureKind::Extend => "2.5",
             PartFeatureKind::AlignSurface => "1.5",
             PartFeatureKind::RebuildSurface => "3",
@@ -230,6 +230,9 @@ impl PartFixture {
 
     fn create_fill_surface(&mut self) -> u64 {
         let _ = self.create_network_surface(0.0, 0.0);
+        let _ = self.create_network_surface(8.0, 0.0);
+        let _ = self.create_network_surface(8.0, 6.0);
+        let _ = self.create_network_surface(0.0, 6.0);
         self.add_dto(&FillSurface {
             continuity: "g1".into(),
             sides: 4,
@@ -237,9 +240,18 @@ impl PartFixture {
     }
 
     fn create_fit_surface(&mut self) -> u64 {
-        let _ = self.create_network_surface(0.0, 0.0);
+        let fid = self.create_network_surface(0.0, 0.0);
+        let cloud = self
+            .doc
+            .features()
+            .features()
+            .iter()
+            .find(|f| f.id().0 == fid)
+            .expect("source surface feature")
+            .name()
+            .to_owned();
         self.add_dto(&FitSurface {
-            cloud: "scan_patch".into(),
+            cloud,
             degree: 3,
             nu: 4,
             nv: 4,

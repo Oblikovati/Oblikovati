@@ -46,12 +46,19 @@ pub(crate) fn wire_add_trim(
         tool,
         keep: parse_trim_keep(&args)?,
     };
-    let refs = SurfacingInputRefs {
-        body_refs: collect_refs([target.geom_ref]),
-        sketch_curve_refs: curve_refs,
-        ..Default::default()
-    };
+    let refs = trim_input_refs(target.geom_ref, curve_refs);
     finalize_with_refs(doc, KIND_TRIM, None, op, refs)
+}
+
+fn trim_input_refs(
+    body_ref: Option<SurfacingGeometryRef>,
+    sketch_curve_refs: Vec<SurfacingGeometryRef>,
+) -> SurfacingInputRefs {
+    SurfacingInputRefs {
+        body_refs: collect_refs([body_ref]),
+        sketch_curve_refs,
+        ..Default::default()
+    }
 }
 
 fn resolve_trim_target(
@@ -132,22 +139,27 @@ fn resolve_tool_ref(
         let (origin, normal) = plane_frame(doc, eval, plane_ref)?;
         return Ok((SurfaceTrimTool::Plane { origin, normal }, Vec::new()));
     }
-    let dir = parse_vec3_slice(
-        args.projection_direction.as_deref(),
-        "trim.projectionDirection",
-    )?;
+    resolve_curve_tool_ref(doc, eval, args, raw)
+}
+
+fn resolve_curve_tool_ref(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    args: &Trim,
+    raw: &str,
+) -> Result<(SurfaceTrimTool, Vec<SurfacingGeometryRef>), DomainError> {
+    let proj = args.projection_direction.as_deref();
+    let direction = parse_vec3_slice(proj, "trim.projectionDirection")?;
     let sel = SurfacingEntityRef {
         reference_key: raw.to_owned(),
         ..Default::default()
     };
     let c = resolve_curve_input(doc, eval, &sel, "trim.toolRef")?;
-    Ok((
-        SurfaceTrimTool::Curve3D {
-            curve: c.curve,
-            direction: dir,
-        },
-        collect_refs([c.geom_ref]),
-    ))
+    let tool = SurfaceTrimTool::Curve3D {
+        curve: c.curve,
+        direction,
+    };
+    Ok((tool, collect_refs([c.geom_ref])))
 }
 
 fn plane_frame(
@@ -196,21 +208,26 @@ pub(crate) fn wire_add_extend(
     let distance = parse_extend_distance(doc, &args.distance)?;
     let mode = parse_extend_mode(&args.extend_mode, &args.extension_type)?;
     let (target, edge) = resolve_extend_target(doc, eval, &args)?;
-    let op = SurfacingOperation::ExtendSurface {
-        base_surface: target.patch,
+    let op = extend_op(target.patch, edge, distance, mode, args.merge);
+    let refs = single_body_refs(target.geom_ref);
+    finalize_with_refs(doc, KIND_EXTEND, None, op, refs)
+}
+
+fn extend_op(
+    base_surface: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
+    edge: SurfaceBoundaryEdge,
+    distance: f64,
+    mode: ExtendMode,
+    merge: bool,
+) -> SurfacingOperation {
+    SurfacingOperation::ExtendSurface {
+        base_surface,
         edge,
         distance: Some(distance),
         percent: None,
         mode,
-        merge: args.merge,
-    };
-    finalize_with_refs(
-        doc,
-        KIND_EXTEND,
-        None,
-        op,
-        single_body_refs(target.geom_ref),
-    )
+        merge,
+    }
 }
 
 fn parse_extend_distance(doc: &PartDocument, raw: &str) -> Result<f64, DomainError> {
@@ -313,18 +330,27 @@ fn find_edge_owner(
     let evaluated = eval.evaluate(doc)?;
     let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
     for ((fid, _), solid) in evaluated.evaluation().ordered_body_slots() {
-        if let Ok(edges) = solid.edge_reference_keys(scope, guid)
-            && let Some(idx) = edges
-                .iter()
-                .position(|e| hex_key(e).eq_ignore_ascii_case(key))
-        {
-            return Ok((fid, idx));
+        if let Some(i) = edge_key_index(solid, scope, guid, key) {
+            return Ok((fid, i));
         }
     }
     Err(wire_err(
         "extend.edgeRef",
         format!("existing surface or edge key {key:?}"),
     ))
+}
+
+fn edge_key_index(
+    solid: &crate::kernel::NamedSolid,
+    scope: &oblikovati_foundation::EvaluationScope,
+    guid: oblikovati_foundation::DocumentGuid,
+    key: &str,
+) -> Option<usize> {
+    solid
+        .edge_reference_keys(scope, guid)
+        .ok()?
+        .iter()
+        .position(|k| hex_key(k).eq_ignore_ascii_case(key))
 }
 
 fn edge_index_to_side(idx: usize) -> SurfaceBoundaryEdge {

@@ -150,7 +150,7 @@ fn surfacing_f04_primary_surfaces_all_canonical_kinds_undo_and_opd_roundtrip() {
     let fit = add_dto(
         &host,
         &FitSurface {
-            cloud: "hood_scan".into(),
+            cloud: net_a["name"].as_str().unwrap().to_owned(),
             degree: 3,
             nu: 4,
             nv: 4,
@@ -219,4 +219,201 @@ fn surfacing_f04_declines_invalid_fill_sides_and_uncontracted_kind() {
         err_legacy.contains("surfacePrimitive"),
         "unexpected: {err_legacy}"
     );
+}
+
+fn eval_last_surface_center_z(host: &dyn Caller) -> f64 {
+    let bodies = call(host, METHOD_BODY_LIST, json!({}))["bodies"]
+        .as_array()
+        .unwrap()
+        .clone();
+    let body_key = bodies.last().unwrap()["key"].as_str().unwrap().to_owned();
+    let res = call(
+        host,
+        METHOD_BODY_FACE_EVALUATE,
+        json!({
+            "bodyKey": body_key,
+            "mode": FACE_EVAL_POINT_AT_PARAM,
+            "inputs": [0.5, 0.5]
+        }),
+    );
+    res["points"].as_array().unwrap()[2].as_f64().unwrap()
+}
+
+fn network_with_v_bump(v_mid_z: f64) -> NetworkSurface {
+    let u_row = |y: f64| {
+        Some(vec![
+            Some(vec![0.0, y, 0.0]),
+            Some(vec![2.0, y, 0.0]),
+            Some(vec![4.0, y, 0.0]),
+            Some(vec![6.0, y, 0.0]),
+        ])
+    };
+    let v_col = |x: f64, z_mid: f64| {
+        Some(vec![
+            Some(vec![x, 0.0, 0.0]),
+            Some(vec![x, 2.0, z_mid]),
+            Some(vec![x, 4.0, z_mid]),
+            Some(vec![x, 6.0, 0.0]),
+        ])
+    };
+    NetworkSurface {
+        u_curves: Some(vec![u_row(0.0), u_row(6.0)]),
+        v_curves: Some(vec![v_col(0.0, 0.0), v_col(3.0, v_mid_z), v_col(6.0, 0.0)]),
+    }
+}
+
+#[test]
+fn surfacing_f04_network_surface_honors_v_curves_measurably() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = PrimaryGuids::default();
+    let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
+    call(
+        &host,
+        METHOD_DOCUMENTS_CREATE,
+        json!({ "type": "part", "name": "GordonVCurves" }),
+    );
+    let flat = add_dto(&host, &network_with_v_bump(0.0));
+    assert!(flat["health"].as_str().unwrap_or_default().is_empty());
+    let z_flat = eval_last_surface_center_z(&host);
+
+    let bumped = add_dto(&host, &network_with_v_bump(2.5));
+    assert!(bumped["health"].as_str().unwrap_or_default().is_empty());
+    let z_bumped = eval_last_surface_center_z(&host);
+    assert!(
+        (z_bumped - z_flat).abs() > 1.0,
+        "changing vCurves midpoint must measurably lift Gordon surface center: flat={z_flat}, bumped={z_bumped}"
+    );
+
+    // 2x2 Gordon network uses exact Coons Square and honors curved V boundaries.
+    let v_arc = |x: f64, z_mid: f64| {
+        Some(vec![
+            Some(vec![x, 0.0, 0.0]),
+            Some(vec![x, 3.0, z_mid]),
+            Some(vec![x, 6.0, 0.0]),
+        ])
+    };
+    let u_edge = |y: f64| Some(vec![Some(vec![0.0, y, 0.0]), Some(vec![6.0, y, 0.0])]);
+    let sq = add_dto(
+        &host,
+        &NetworkSurface {
+            u_curves: Some(vec![u_edge(0.0), u_edge(6.0)]),
+            v_curves: Some(vec![v_arc(0.0, 2.0), v_arc(6.0, 2.0)]),
+        },
+    );
+    assert!(sq["health"].as_str().unwrap_or_default().is_empty());
+    let z_sq = eval_last_surface_center_z(&host);
+    assert!(
+        z_sq > 0.8,
+        "2x2 Coons networkSurface must honor vCurves: z_sq={z_sq}"
+    );
+}
+
+#[test]
+fn surfacing_f04_fill_surface_honors_sides_and_declines_shortage() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = PrimaryGuids::default();
+    let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
+    call(
+        &host,
+        METHOD_DOCUMENTS_CREATE,
+        json!({ "type": "part", "name": "FillSides" }),
+    );
+    let wall = |x0: f64, y0: f64| {
+        let row = |dy: f64| {
+            Some(vec![
+                Some(vec![x0, y0 + dy, 0.0]),
+                Some(vec![x0 + 2.0, y0 + dy, 0.0]),
+            ])
+        };
+        NetworkSurface {
+            u_curves: Some(vec![row(0.0), row(2.0)]),
+            v_curves: None,
+        }
+    };
+    add_dto(&host, &wall(0.0, 0.0));
+    add_dto(&host, &wall(6.0, 0.0));
+    add_dto(&host, &wall(3.0, 6.0));
+
+    let err_short = call_err(
+        &host,
+        METHOD_FEATURES_ADD,
+        json!({
+            "kind": featureargs::KIND_FILL_SURFACE,
+            "args": FillSurface { continuity: "g1".into(), sides: 4 }
+        }),
+    );
+    assert!(err_short.contains("at least 4"), "unexpected: {err_short}");
+
+    let fill3 = add_dto(
+        &host,
+        &FillSurface {
+            continuity: "g1".into(),
+            sides: 3,
+        },
+    );
+    assert!(fill3["health"].as_str().unwrap_or_default().is_empty());
+
+    add_dto(&host, &wall(0.0, 6.0));
+    let fill4 = add_dto(
+        &host,
+        &FillSurface {
+            continuity: "g1".into(),
+            sides: 4,
+        },
+    );
+    assert!(fill4["health"].as_str().unwrap_or_default().is_empty());
+
+    add_dto(&host, &wall(-4.0, 3.0));
+    let fill5 = add_dto(
+        &host,
+        &FillSurface {
+            continuity: "g1".into(),
+            sides: 5,
+        },
+    );
+    assert!(fill5["health"].as_str().unwrap_or_default().is_empty());
+}
+
+#[test]
+fn surfacing_f04_fit_surface_declines_unknown_cloud_and_invalid_dims() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = PrimaryGuids::default();
+    let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
+    call(
+        &host,
+        METHOD_DOCUMENTS_CREATE,
+        json!({ "type": "part", "name": "FitErrors" }),
+    );
+    let src = add_dto(&host, &network_patch(0.0, 0.0));
+    let src_name = src["name"].as_str().unwrap().to_owned();
+
+    let err_cloud = call_err(
+        &host,
+        METHOD_FEATURES_ADD,
+        json!({
+            "kind": featureargs::KIND_FIT_SURFACE,
+            "args": FitSurface { cloud: "nonexistent_cloud".into(), degree: 3, nu: 4, nv: 4 }
+        }),
+    );
+    assert!(err_cloud.contains("nonexistent_cloud"), "{err_cloud}");
+
+    let err_nu = call_err(
+        &host,
+        METHOD_FEATURES_ADD,
+        json!({
+            "kind": featureargs::KIND_FIT_SURFACE,
+            "args": { "cloud": src_name, "degree": 3, "nu": 2, "nv": 4 }
+        }),
+    );
+    assert!(err_nu.contains("degree + 1"), "{err_nu}");
+
+    let err_zero = call_err(
+        &host,
+        METHOD_FEATURES_ADD,
+        json!({
+            "kind": featureargs::KIND_FIT_SURFACE,
+            "args": { "cloud": src_name, "degree": 0, "nu": 4, "nv": 4 }
+        }),
+    );
+    assert!(err_zero.contains("1..=3"), "{err_zero}");
 }
