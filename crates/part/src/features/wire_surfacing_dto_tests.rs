@@ -282,21 +282,22 @@ fn edit_point_curve_applies_progressive_degree_weights_and_knots() {
 }
 
 fn sample_stl() -> String {
-    let mut s = String::from("solid g\n");
-    for (ix, iy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-        let (x, y) = (ix as f64, iy as f64);
-        let tris = [
-            [[x, y, 0.0], [x + 1.0, y, 0.0], [x + 1.0, y + 1.0, 0.1]],
-            [[x, y, 0.0], [x + 1.0, y + 1.0, 0.1], [x, y + 1.0, 0.0]],
-        ];
-        for [a, b, c] in tris {
-            s.push_str(&format!(
-                "facet normal 0 0 1\nouter loop\nvertex {} {} {}\nvertex {} {} {}\nvertex {} {} {}\nendloop\nendfacet\n",
-                a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]
-            ));
-        }
+    let v = [
+        [0.0, 0.0, 0.0],
+        [4.0, 0.0, 0.0],
+        [0.0, 4.0, 0.0],
+        [0.0, 0.0, 4.0],
+    ];
+    let tris = [[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]];
+    let mut s = String::from("solid tetra\n");
+    for [i, j, k] in tris {
+        let (a, b, c) = (v[i], v[j], v[k]);
+        s.push_str(&format!(
+            "facet normal 0 0 1\nouter loop\nvertex {} {} {}\nvertex {} {} {}\nvertex {} {} {}\nendloop\nendfacet\n",
+            a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]
+        ));
     }
-    s + "endsolid g\n"
+    s + "endsolid tetra\n"
 }
 
 #[test]
