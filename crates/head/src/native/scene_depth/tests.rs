@@ -241,12 +241,12 @@ fn empty_scene_has_no_cached_bounds() {
 
 #[test]
 fn perspective_datum_behind_eye_still_triggers_depth_fit_for_far_or_near_visible_geometry() {
-    let plane = ViewportDatumPlane {
+    let behind_eye_plane = ViewportDatumPlane {
         corners: [
             [-10., -10., 25.],
-            [10., -10., 25.],
-            [10., 10., -120.],
-            [-10., 10., -120.],
+            [10., -10., 19.8],
+            [10., 10., -10.],
+            [-10., 10., -10.],
         ],
         fill: oblikovati_model::theme::Rgba {
             r: 1.,
@@ -261,14 +261,54 @@ fn perspective_datum_behind_eye_still_triggers_depth_fit_for_far_or_near_visible
             a: 1.,
         },
     };
-    let bounds = SceneBounds::with_datums(None, &[plane], &[]).unwrap();
-    let mut target = target();
-    target.camera.perspective = true;
-    target.fitted.perspective = true;
-    target.fitted.far = 200.;
-    refresh_with_bounds(&mut target, &[], &bounds).unwrap();
-    assert_eq!(target.calls, 1);
-    assert_eq!(target.camera.far, 200.);
+    let near_solid = scene(19.5);
+    let near_bounds = SceneBounds::with_datums(
+        SceneBounds::from_scene(&near_solid),
+        std::slice::from_ref(&behind_eye_plane),
+        &[],
+    )
+    .unwrap();
+    let mut near_target = target();
+    near_target.camera.perspective = true;
+    near_target.fitted.perspective = true;
+    // Unclip the solid (depth 0.5 > 0.25) while datum corner at z=19.8 (depth 0.2) stays in (0, near].
+    near_target.fitted.near = 0.25;
+    assert!(
+        geometry_needs_depth_fit(
+            &near_solid.triangles,
+            &near_bounds.datum_points,
+            &[],
+            near_target.camera
+        )
+        .unwrap()
+    );
+    refresh_with_bounds(&mut near_target, &near_solid.triangles, &near_bounds).unwrap();
+    assert_eq!(near_target.calls, 1);
+    assert_eq!(near_target.camera.near, 0.25);
+
+    let far_solid = scene(-120.);
+    let far_bounds = SceneBounds::with_datums(
+        SceneBounds::from_scene(&far_solid),
+        std::slice::from_ref(&behind_eye_plane),
+        &[],
+    )
+    .unwrap();
+    let mut far_target = target();
+    far_target.camera.perspective = true;
+    far_target.fitted.perspective = true;
+    far_target.fitted.far = 200.;
+    assert!(
+        geometry_needs_depth_fit(
+            &far_solid.triangles,
+            &far_bounds.datum_points,
+            &[],
+            far_target.camera
+        )
+        .unwrap()
+    );
+    refresh_with_bounds(&mut far_target, &far_solid.triangles, &far_bounds).unwrap();
+    assert_eq!(far_target.calls, 1);
+    assert_eq!(far_target.camera.far, 200.);
 }
 
 #[test]

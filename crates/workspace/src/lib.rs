@@ -54,5 +54,8 @@ pub use selection::{SelectionEngine, SelectionItem, SelectionKind};
 pub use session::{DocumentSession, OpenDocument, PresentationDocument, SaveWarning};
 pub use update_slice::CheckForUpdatesSlice;
 pub use workspace::{CameraState, Workspace, WorkspaceError};
+pub use workspace_camera::{
+    CameraFrustum, camera_frustum_from_state, camera_state_from_scale, resolve_camera_projection,
+};
 pub use workspace_desktop::{WorkspaceBrowserItem, WorkspaceDisplaySnapshot, WorkspaceFaceMesh};
 pub use workspace_state::CertifiedMoveScope;

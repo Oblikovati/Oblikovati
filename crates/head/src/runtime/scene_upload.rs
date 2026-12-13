@@ -4,14 +4,13 @@
 
 use oblikovati_gui::BrowserFeatureRow;
 use oblikovati_viewport::{ViewportCamera, ViewportScene, ViewportTriangle};
-use oblikovati_workspace::{CameraState, WorkspaceBrowserItem, WorkspaceDisplaySnapshot};
+use oblikovati_workspace::{
+    CameraState, WorkspaceBrowserItem, WorkspaceDisplaySnapshot, camera_frustum_from_state,
+    camera_state_from_scale,
+};
 
 const DEFAULT_BACKGROUND_RGB: [f64; 3] = [0.16, 0.19, 0.23];
 const DEFAULT_PART_RGBA: [f32; 4] = [0.72, 0.76, 0.82, 1.0];
-const CAMERA_DEFAULT_SCALE: f64 = 20.0;
-const CAMERA_MIN_DISTANCE: f64 = 1.0e-3; // tol:camera minimum non-degenerate eye-target distance
-const CAMERA_NEAR_RATIO: f64 = 0.01;
-const CAMERA_FAR_RATIO: f64 = 100.0;
 
 /// Build a validated [`ViewportScene`] directly from [`WorkspaceDisplaySnapshot`].
 pub fn build_viewport_scene(snapshot: &WorkspaceDisplaySnapshot) -> ViewportScene {
@@ -52,16 +51,14 @@ pub fn empty_viewport_scene() -> ViewportScene {
 /// assert!(!vp.perspective);
 /// ```
 pub fn build_viewport_camera(camera: &CameraState) -> ViewportCamera {
-    let distance = eye_target_distance(camera.eye, camera.target);
-    let fov_rad = camera.fov_degrees.clamp(5.0, 120.0).to_radians();
-    let scale = (2.0 * distance * (fov_rad * 0.5).tan()).max(CAMERA_DEFAULT_SCALE * 0.05);
+    let frustum = camera_frustum_from_state(camera);
     ViewportCamera {
         eye: camera.eye,
         target: camera.target,
         up: camera.up,
-        scale,
-        near: (distance * CAMERA_NEAR_RATIO).max(0.01),
-        far: (distance * CAMERA_FAR_RATIO).max(100.0),
+        scale: frustum.scale,
+        near: frustum.near,
+        far: frustum.far,
         perspective: !camera.orthographic,
     }
 }
@@ -74,26 +71,13 @@ pub fn build_viewport_camera(camera: &CameraState) -> ViewportCamera {
 /// assert!(state.orthographic);
 /// ```
 pub fn camera_state_from_viewport(camera: &ViewportCamera) -> CameraState {
-    let distance = eye_target_distance(camera.eye, camera.target);
-    let fov_degrees = (2.0 * (camera.scale / (2.0 * distance)).atan())
-        .to_degrees()
-        .clamp(5.0, 120.0);
-    CameraState {
-        eye: camera.eye,
-        target: camera.target,
-        up: camera.up,
-        fov_degrees,
-        orthographic: !camera.perspective,
-    }
-}
-
-fn eye_target_distance(eye: [f64; 3], target: [f64; 3]) -> f64 {
-    let dx = eye[0] - target[0];
-    let dy = eye[1] - target[1];
-    let dz = eye[2] - target[2];
-    (dx * dx + dy * dy + dz * dz)
-        .sqrt()
-        .max(CAMERA_MIN_DISTANCE)
+    camera_state_from_scale(
+        camera.eye,
+        camera.target,
+        camera.up,
+        camera.scale,
+        !camera.perspective,
+    )
 }
 
 /// Map plain [`WorkspaceBrowserItem`] records to declarative [`BrowserFeatureRow`] entries.

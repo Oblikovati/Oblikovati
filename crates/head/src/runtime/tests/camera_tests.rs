@@ -4,7 +4,9 @@
 use super::{call_wire, lock_gui_runtime};
 use crate::runtime::{DesktopRuntime, scene_upload};
 use oblikovati_api::{
-    types::{ORTHOGRAPHIC_PROJECTION, PERSPECTIVE_PROJECTION},
+    types::{
+        ORTHOGRAPHIC_PROJECTION, PERSPECTIVE_PROJECTION, PERSPECTIVE_WITH_ORTHO_FACES_PROJECTION,
+    },
     wire::{
         METHOD_DOCUMENTS_CLOSE, METHOD_DOCUMENTS_CREATE, METHOD_DOCUMENTS_OPEN,
         METHOD_DOCUMENTS_SAVE_AS, METHOD_VIEW_SET_CAMERA, OpenDocumentArgs, SaveDocumentAsArgs,
@@ -290,4 +292,76 @@ fn desktop_runtime_wire_camera_save_and_reopen_round_trip() {
     assert_vec3_close(rt.current_camera().eye, [21.0, 9.0, 13.0]);
     assert_vec3_close(rt.current_camera().target, [1.0, 1.0, 1.0]);
     assert!(rt.current_camera().perspective);
+}
+
+#[test]
+fn desktop_runtime_preserves_perspective_with_ortho_faces_across_sync_and_reopen() {
+    let _lease = crate::test_context::acquire();
+    let _gui = lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+
+    let _ = call_wire(
+        &mut rt,
+        METHOD_DOCUMENTS_CREATE,
+        json!({"type": "part", "name": "OrthoFacesPart"}),
+    );
+    let _ = call_wire(
+        &mut rt,
+        METHOD_VIEW_SET_CAMERA,
+        json!({
+            "eye": [15.0, 10.0, 20.0],
+            "target": [0.0, 0.0, 0.0],
+            "up": [0.0, 1.0, 0.0],
+            "fov": 0.7,
+            "projection": PERSPECTIVE_WITH_ORTHO_FACES_PROJECTION.0
+        }),
+    );
+    assert!(rt.take_camera_dirty());
+    assert_eq!(
+        rt.workspace().camera_projection(),
+        PERSPECTIVE_WITH_ORTHO_FACES_PROJECTION
+    );
+
+    let orbited_pose = ViewportCamera {
+        eye: [24.0, 8.0, 18.0],
+        target: [1.0, 0.5, -1.0],
+        up: [0.0, 1.0, 0.0],
+        scale: 15.0,
+        near: 0.2,
+        far: 2000.0,
+        perspective: true,
+    };
+    rt.sync_viewport_camera(orbited_pose);
+    assert_eq!(
+        rt.workspace().camera_projection(),
+        PERSPECTIVE_WITH_ORTHO_FACES_PROJECTION
+    );
+
+    let _ = call_wire(
+        &mut rt,
+        METHOD_DOCUMENTS_SAVE_AS,
+        json!({"newFullDocumentName": "/mem/ortho_faces_cam.opd"}),
+    );
+    let _ = call_wire(&mut rt, METHOD_DOCUMENTS_CLOSE, json!({"force": true}));
+    let _ = rt.take_camera_dirty();
+
+    let _ = call_wire(
+        &mut rt,
+        METHOD_DOCUMENTS_OPEN,
+        json!({"fullDocumentName": "/mem/ortho_faces_cam.opd", "visible": true}),
+    );
+    assert!(rt.take_camera_dirty());
+    assert_vec3_close(rt.current_camera().eye, orbited_pose.eye);
+    assert_vec3_close(rt.current_camera().target, orbited_pose.target);
+    assert!(rt.current_camera().perspective);
+    assert_eq!(
+        rt.workspace().camera_projection(),
+        PERSPECTIVE_WITH_ORTHO_FACES_PROJECTION
+    );
+
+    // Explicitly switching to orthographic clears PERSPECTIVE_WITH_ORTHO_FACES_PROJECTION.
+    let mut ortho_pose = rt.current_camera();
+    ortho_pose.perspective = false;
+    rt.sync_viewport_camera(ortho_pose);
+    assert_eq!(rt.workspace().camera_projection(), ORTHOGRAPHIC_PROJECTION);
 }

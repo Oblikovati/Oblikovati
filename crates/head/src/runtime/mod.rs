@@ -251,21 +251,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(false);
         }
         self.last_scene_stamp = stamp;
-        let Some(snapshot) = self
+        let snapshot = self
             .workspace
             .active_display_snapshot()
-            .map_err(|e| e.to_string())?
-        else {
-            self.current_scene = scene_upload::empty_viewport_scene();
-            self.browser_rows.clear();
-            self.window_title = "Oblikovati".into();
-            self.scene_dirty = true;
-            return Ok(true);
-        };
-        self.current_scene = scene_upload::build_viewport_scene(&snapshot);
-        self.browser_rows = scene_upload::build_browser_rows(&snapshot.browser_features);
-        self.window_title = format!("{} - Oblikovati", snapshot.title);
-        self.scene_dirty = true;
+            .map_err(|e| e.to_string())?;
+        self.apply_display_snapshot(snapshot);
         Ok(true)
     }
 
@@ -441,45 +431,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.sync_camera_from_workspace();
         Ok(reply)
     }
-
-    fn call_display_host(
-        &mut self,
-        method: &str,
-        request: &[u8],
-        capture: &mut dyn FnMut() -> Result<ViewportCapture, String>,
-    ) -> Result<Vec<u8>, oblikovati_api::Error> {
-        let has_unsaved = self.has_unsaved_documents();
-        let mut adapter = updater_wire::RuntimeDisplayAdapter::new(
-            capture,
-            &mut self.pending_events,
-            &mut self.normal_debug,
-            &mut self.mesh_colors,
-            &mut self.updater,
-            &mut self.shell,
-            &mut self.exit_requested,
-            has_unsaved,
-        );
-        invoke_display_host(
-            &mut self.workspace,
-            &mut self.guids,
-            &mut adapter,
-            &self.version,
-            method,
-            request,
-        )
-    }
-}
-
-fn invoke_display_host<F: DocumentFiles, S: DisplaySurface>(
-    workspace: &mut Workspace<F>,
-    guids: &mut dyn GuidSource,
-    surface: &mut S,
-    version: &str,
-    method: &str,
-    request: &[u8],
-) -> Result<Vec<u8>, oblikovati_api::Error> {
-    let host = DisplayHost::new(workspace, guids, surface, version);
-    oblikovati_api::client::Caller::call(&host, method, request)
 }
 
 fn active_ribbon_key(kind: Option<DocumentKind>) -> RibbonKey {

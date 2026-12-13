@@ -285,6 +285,29 @@ struct ClipFlags {
     behind_eye: bool,
 }
 
+impl ClipFlags {
+    fn record(&mut self, depth: f64, camera: ViewportCamera) {
+        // Perspective cannot fit points behind eye; orthographic pulls standoff back (#4348).
+        if depth <= 0. {
+            self.behind_eye = true;
+        } else if depth <= camera.near {
+            self.near_clipped = true;
+        } else if depth >= camera.far {
+            self.far_clipped = true;
+        }
+    }
+
+    fn needs_depth_fit(self, perspective: bool) -> bool {
+        if self.far_clipped {
+            return true;
+        }
+        if !perspective {
+            return self.near_clipped || self.behind_eye;
+        }
+        self.near_clipped && !self.behind_eye
+    }
+}
+
 fn geometry_needs_depth_fit(
     triangles: &[ViewportTriangle],
     datum_points: &[[f64; 3]],
@@ -293,17 +316,13 @@ fn geometry_needs_depth_fit(
 ) -> Result<bool, String> {
     let axis = view_axis(camera)?;
     validate_depth_range(camera)?;
-    let points = triangle_points(triangles)
-        .chain(datum_points.iter().copied())
+    let model = scan_point_clip(triangle_points(triangles), camera, axis)?;
+    let overlay_points = datum_points
+        .iter()
+        .copied()
         .chain(sketch_points.iter().copied());
-    let flags = scan_point_clip(points, camera, axis)?;
-    if flags.far_clipped {
-        return Ok(true);
-    }
-    if camera.perspective && flags.behind_eye {
-        return Ok(false);
-    }
-    Ok(flags.near_clipped)
+    let overlays = scan_point_clip(overlay_points, camera, axis)?;
+    Ok(model.needs_depth_fit(camera.perspective) || overlays.needs_depth_fit(camera.perspective))
 }
 
 fn scan_point_clip(
@@ -330,14 +349,7 @@ fn accumulate_point_clip(
             "scene point {point:?}: expected finite camera depth"
         ));
     }
-    // Perspective cannot fit points behind eye; orthographic pulls standoff back (#4348).
-    if camera.perspective && depth <= 0. {
-        flags.behind_eye = true;
-    } else if depth <= camera.near {
-        flags.near_clipped = true;
-    } else if depth >= camera.far {
-        flags.far_clipped = true;
-    }
+    flags.record(depth, camera);
     Ok(())
 }
 

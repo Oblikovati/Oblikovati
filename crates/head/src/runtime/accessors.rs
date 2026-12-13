@@ -222,11 +222,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         let state = super::scene_upload::camera_state_from_viewport(&camera);
-        let projection = if state.orthographic {
-            oblikovati_api::types::ORTHOGRAPHIC_PROJECTION
-        } else {
-            oblikovati_api::types::PERSPECTIVE_PROJECTION
-        };
+        let projection = oblikovati_workspace::resolve_camera_projection(
+            state.orthographic,
+            self.workspace.camera_projection(),
+        );
         *self.workspace.camera_mut() = state;
         self.workspace.set_camera_projection(projection);
         self.current_camera = camera;
