@@ -75,6 +75,7 @@ fn constrained_boundary_options() -> SquareBoundaryOptions {
         }],
         guide_rails: vec![rail],
         guide_rail_refs: Vec::new(),
+        side_curve_refs: Vec::new(),
     }
 }
 
@@ -406,5 +407,84 @@ fn snapped_cv_curve_edit_declines_when_snaps_lock_all_interior_cvs() {
     assert!(
         err.to_string().contains("unlocked interior CV"),
         "unexpected error message: {err}"
+    );
+}
+
+#[test]
+fn snapped_two_point_edit_point_curve_handles_start_end_and_dual_snaps() {
+    let (mut doc, mut eval) = empty_doc("snapped-ep-2pt");
+    let (_, start_key) = add_parent_curve(
+        &mut doc,
+        &mut eval,
+        vec![[0., 0., 0.], [1., 0., 0.], [2., 0., 0.], [3., 0., 0.]],
+    );
+    let (_, end_key) = add_parent_curve(
+        &mut doc,
+        &mut eval,
+        vec![[6., 0., 0.], [7., 0., 0.], [8., 0., 0.], [9., 0., 0.]],
+    );
+
+    // 1. end_snap only -> index 1 is locked, so edit must modify unlocked index 0.
+    let end_only = json!({
+        "degree": 2,
+        "points": [[3., 0., 0.], [6., 0., 0.]],
+        "endSnap": { "target": { "referenceKey": end_key }, "at": "start", "continuity": "g1" }
+    });
+    let (n1, d1) = wire_add_edit_point_curve(&mut doc, &mut eval, &end_only).expect("end-snap ep");
+    let id1 = doc.append_feature(&n1, d1).expect("append end-snap ep");
+    let cur1 = doc.features().get(id1).unwrap().definition().clone();
+    let mut req1 = scalar_edit_args("2.5");
+    req1.id = id1.0;
+    let ed1 = curve_edit(&mut doc, &mut eval, &cur1, &req1).expect("edit end-snapped 2pt ep");
+    assert!((curve_scalars(&ed1, doc.parameters())[0].value - 2.5).abs() < 1e-12);
+    doc.replace_feature(id1, ed1).expect("replace end-snap ep");
+    let c1 = resolve_curve_op(&doc, id1);
+    assert!(
+        (c1.eval(0.0)[2] - 2.5).abs() < 1e-6,
+        "start={:?}",
+        c1.eval(0.0)
+    );
+    assert!(vec3::dist(c1.eval(1.0), [6., 0., 0.]) < 1e-6);
+
+    // 2. start_snap only -> index 0 is locked, so edit must modify unlocked index 1.
+    let start_only = json!({
+        "degree": 2,
+        "points": [[3., 0., 0.], [6., 0., 0.]],
+        "startSnap": { "target": { "referenceKey": start_key }, "at": "end", "continuity": "g1" }
+    });
+    let (n2, d2) =
+        wire_add_edit_point_curve(&mut doc, &mut eval, &start_only).expect("start-snap ep");
+    let id2 = doc.append_feature(&n2, d2).expect("append start-snap ep");
+    let cur2 = doc.features().get(id2).unwrap().definition().clone();
+    let mut req2 = scalar_edit_args("2.5");
+    req2.id = id2.0;
+    let ed2 = curve_edit(&mut doc, &mut eval, &cur2, &req2).expect("edit start-snapped 2pt ep");
+    doc.replace_feature(id2, ed2)
+        .expect("replace start-snap ep");
+    let c2 = resolve_curve_op(&doc, id2);
+    assert!(vec3::dist(c2.eval(0.0), [3., 0., 0.]) < 1e-6);
+    assert!(
+        (c2.eval(1.0)[2] - 2.5).abs() < 1e-6,
+        "end={:?}",
+        c2.eval(1.0)
+    );
+
+    // 3. both start_snap and end_snap -> no unlocked edit point, must return explicit Err.
+    let both = json!({
+        "degree": 3,
+        "points": [[3., 0., 0.], [6., 0., 0.]],
+        "startSnap": { "target": { "referenceKey": start_key }, "at": "end", "continuity": "g1" },
+        "endSnap": { "target": { "referenceKey": end_key }, "at": "start", "continuity": "g1" }
+    });
+    let (n3, d3) = wire_add_edit_point_curve(&mut doc, &mut eval, &both).expect("dual-snap ep");
+    let id3 = doc.append_feature(&n3, d3).expect("append dual-snap ep");
+    let cur3 = doc.features().get(id3).unwrap().definition().clone();
+    let mut req3 = scalar_edit_args("2.5");
+    req3.id = id3.0;
+    let err = curve_edit(&mut doc, &mut eval, &cur3, &req3)
+        .expect_err("dual-snapped 2-point edit-point curve must decline edit");
+    assert!(
+        err.to_string().contains("unlocked edit point"),
+        "unexpected error: {err}"
     );
 }

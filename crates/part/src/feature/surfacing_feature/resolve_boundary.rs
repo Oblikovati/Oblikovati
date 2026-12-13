@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Associative replay resolution of `SquareBoundaryOptions` (`master_surface` constraints and
-//! `guide_rails`) alongside `SurfacingOperation` against a live `DocumentSnapshot` (#4251).
+//! Associative replay resolution of `SquareBoundaryOptions` (`master_surface` constraints,
+//! `side_curve_refs`, and `guide_rails`) alongside `SurfacingOperation` against a live
+//! `DocumentSnapshot` (#4251).
 
 use super::{
-    ResolvedSurfacingFeature, SquareBoundaryConstraint, SquareBoundaryOptions,
-    SurfacingFeatureDefinition, SurfacingOperation,
+    ResolvedSurfacingFeature, SquareBoundaryConstraint, SquareBoundaryCurveSegment,
+    SquareBoundaryOptions, SurfacingFeatureDefinition, SurfacingOperation,
     inputs_resolve::{resolve_curve_ref_before, resolve_surface_body_ref_before},
     to_edge_side,
 };
@@ -30,9 +31,38 @@ const ALL_SIDES: [SurfaceBoundaryEdge; 4] = [
     SurfaceBoundaryEdge::UMax,
 ];
 
+#[derive(Clone, Copy)]
+enum SideSubrangeRef {
+    Constraint(usize),
+    CurveSegment(usize),
+}
+
+struct ReplaySnap<'a> {
+    snapshot: &'a DocumentSnapshot,
+    self_id: Option<FeatureId>,
+}
+
+pub(super) fn bind_boundary_option_ids(
+    opts: &mut SquareBoundaryOptions,
+    snapshot: &DocumentSnapshot,
+) {
+    for c in &mut opts.constraints {
+        if let Some(r) = c.master_ref.as_mut() {
+            r.bind_ids(snapshot);
+        }
+    }
+    for r in &mut opts.guide_rail_refs {
+        r.bind_ids(snapshot);
+    }
+    for seg in &mut opts.side_curve_refs {
+        seg.curve_ref.bind_ids(snapshot);
+    }
+}
+
 impl SurfacingFeatureDefinition {
     /// Re-resolve both the `SurfacingOperation` and persisted `SquareBoundaryOptions`
-    /// (`master_surface` constraints and `guide_rails`) against `snapshot` before `self_id`.
+    /// (`master_surface` constraints, `side_curve_refs`, and `guide_rails`) against `snapshot`
+    /// before `self_id`.
     ///
     /// # Example
     /// ```no_run
@@ -48,14 +78,12 @@ impl SurfacingFeatureDefinition {
         self_id: Option<FeatureId>,
     ) -> Result<ResolvedSurfacingFeature, String> {
         let part = snapshot.to_part_eval_snapshot();
+        let ctx = ReplaySnap {
+            snapshot: &part,
+            self_id,
+        };
         let mut op = self.resolve_with_snapshot(&part, self_id)?;
-        let mut boundary_options = self
-            .boundary_options()
-            .map(|opts| refresh_boundary_options(opts, &part, self_id))
-            .transpose()?;
-        if let Some(opts) = boundary_options.as_mut() {
-            sync_square_edges_from_constraints(&mut op, &mut opts.constraints)?;
-        }
+        let boundary_options = refresh_and_sync_boundary(self.boundary_options(), &mut op, &ctx)?;
         Ok(ResolvedSurfacingFeature {
             operation: op,
             mesh_options: self.mesh_options(),
@@ -64,46 +92,57 @@ impl SurfacingFeatureDefinition {
     }
 }
 
+fn refresh_and_sync_boundary(
+    raw: Option<&SquareBoundaryOptions>,
+    op: &mut SurfacingOperation,
+    ctx: &ReplaySnap<'_>,
+) -> Result<Option<SquareBoundaryOptions>, String> {
+    let Some(opts) = raw else {
+        return Ok(None);
+    };
+    let mut refreshed = refresh_boundary_options(opts, ctx)?;
+    sync_square_edges_from_options(op, &mut refreshed, ctx)?;
+    Ok(Some(refreshed))
+}
+
 fn refresh_boundary_options(
     opts: &SquareBoundaryOptions,
-    snapshot: &DocumentSnapshot,
-    self_id: Option<FeatureId>,
+    ctx: &ReplaySnap<'_>,
 ) -> Result<SquareBoundaryOptions, String> {
     let mut constraints = Vec::with_capacity(opts.constraints.len());
     for c in &opts.constraints {
-        constraints.push(refresh_constraint(c, snapshot, self_id)?);
+        constraints.push(refresh_constraint(c, ctx)?);
     }
-    let guide_rails = refresh_guide_rails(opts, snapshot, self_id)?;
+    let guide_rails = refresh_guide_rails(opts, ctx)?;
     Ok(SquareBoundaryOptions {
         constraints,
         guide_rails,
         guide_rail_refs: opts.guide_rail_refs.clone(),
+        side_curve_refs: opts.side_curve_refs.clone(),
     })
 }
 
 fn refresh_constraint(
     c: &SquareBoundaryConstraint,
-    snapshot: &DocumentSnapshot,
-    self_id: Option<FeatureId>,
+    ctx: &ReplaySnap<'_>,
 ) -> Result<SquareBoundaryConstraint, String> {
     let mut next = c.clone();
     if let Some(r) = c.master_ref.as_ref() {
-        next.master_surface = resolve_surface_body_ref_before(snapshot, r, self_id)?.0;
+        next.master_surface = resolve_surface_body_ref_before(ctx.snapshot, r, ctx.self_id)?.0;
     }
     Ok(next)
 }
 
 fn refresh_guide_rails(
     opts: &SquareBoundaryOptions,
-    snapshot: &DocumentSnapshot,
-    self_id: Option<FeatureId>,
+    ctx: &ReplaySnap<'_>,
 ) -> Result<Vec<NurbsCurve3D>, String> {
     if opts.guide_rail_refs.is_empty() {
         return Ok(opts.guide_rails.clone());
     }
     let mut rails = opts.guide_rails.clone();
     for (idx, r) in opts.guide_rail_refs.iter().enumerate() {
-        let curve = resolve_curve_ref_before(snapshot, r, self_id)?;
+        let curve = resolve_curve_ref_before(ctx.snapshot, r, ctx.self_id)?;
         if let Some(slot) = rails.get_mut(idx) {
             *slot = curve;
         }
@@ -111,125 +150,175 @@ fn refresh_guide_rails(
     Ok(rails)
 }
 
-fn sync_square_edges_from_constraints(
+fn sync_square_edges_from_options(
     op: &mut SurfacingOperation,
-    constraints: &mut [SquareBoundaryConstraint],
+    opts: &mut SquareBoundaryOptions,
+    ctx: &ReplaySnap<'_>,
 ) -> Result<(), String> {
     let SurfacingOperation::Square { c0, c1, d0, d1, .. } = op else {
         return Ok(());
     };
     for side in ALL_SIDES {
         let target = square_edge_mut(c0, c1, d0, d1, side);
-        sync_one_square_side(target, constraints, side)?;
+        sync_one_square_side(target, opts, side, ctx)?;
     }
     Ok(())
 }
 
 fn sync_one_square_side(
     target: &mut NurbsCurve3D,
-    constraints: &mut [SquareBoundaryConstraint],
+    opts: &mut SquareBoundaryOptions,
     side: SurfaceBoundaryEdge,
+    ctx: &ReplaySnap<'_>,
 ) -> Result<(), String> {
-    if sync_joined_side(target, constraints, side)? {
+    if sync_joined_side(target, opts, side, ctx)? {
         return Ok(());
     }
-    let full = constraints
-        .iter()
-        .find(|c| c.slave_edge == side && c.param_range.is_none() && c.master_ref.is_some());
-    let Some(c) = full else {
-        return Ok(());
-    };
     let prev = target.normalized_domain();
     let prev_ends = (prev.eval(0.0), prev.eval(1.0));
-    *target = extract_oriented_constraint_edge(c, prev_ends)?;
+    if let Some(c) = full_side_constraint(&opts.constraints, side) {
+        *target = extract_oriented_constraint_edge(c, prev_ends)?;
+        return Ok(());
+    }
+    if let Some(seg) = full_side_curve_segment(&opts.side_curve_refs, side) {
+        *target = extract_oriented_curve_segment(seg, prev_ends, ctx)?;
+    }
     Ok(())
+}
+
+fn full_side_constraint(
+    constraints: &[SquareBoundaryConstraint],
+    side: SurfaceBoundaryEdge,
+) -> Option<&SquareBoundaryConstraint> {
+    constraints
+        .iter()
+        .find(|c| c.slave_edge == side && c.param_range.is_none() && c.master_ref.is_some())
+}
+
+fn full_side_curve_segment(
+    segments: &[SquareBoundaryCurveSegment],
+    side: SurfaceBoundaryEdge,
+) -> Option<&SquareBoundaryCurveSegment> {
+    segments
+        .iter()
+        .find(|s| s.slave_edge == side && s.param_range.is_none())
 }
 
 fn sync_joined_side(
     target: &mut NurbsCurve3D,
-    constraints: &mut [SquareBoundaryConstraint],
+    opts: &mut SquareBoundaryOptions,
     side: SurfaceBoundaryEdge,
+    ctx: &ReplaySnap<'_>,
 ) -> Result<bool, String> {
-    let subs = sorted_subrange_indices(constraints, side);
-    if !has_associative_subrange(constraints, &subs) || !subranges_ordered_valid(&subs) {
+    let subs = sorted_subrange_entries(opts, side);
+    if !has_associative_subrange(opts, &subs) || !subranges_ordered_valid(&subs) {
         return Ok(false);
     }
-    let pieces = build_joined_side_pieces(&target.normalized_domain(), constraints, &subs)?;
+    let pieces = build_joined_side_pieces(&target.normalized_domain(), opts, &subs, ctx)?;
     let curves: Vec<NurbsCurve3D> = pieces.iter().map(|(_, c)| c.clone()).collect();
     let (joined, new_ranges) = join_nurbs_curves_exact(&curves)?;
     *target = joined;
-    update_joined_param_ranges(constraints, &pieces, &new_ranges);
+    update_joined_param_ranges(opts, &pieces, &new_ranges);
     Ok(true)
 }
 
 fn has_associative_subrange(
-    constraints: &[SquareBoundaryConstraint],
-    subs: &[(usize, [f64; 2])],
+    opts: &SquareBoundaryOptions,
+    subs: &[(SideSubrangeRef, [f64; 2])],
 ) -> bool {
-    subs.iter()
-        .any(|&(ci, _)| constraints[ci].master_ref.is_some())
+    subs.iter().any(|&(kind, _)| match kind {
+        SideSubrangeRef::Constraint(ci) => opts.constraints[ci].master_ref.is_some(),
+        SideSubrangeRef::CurveSegment(_) => true,
+    })
 }
 
 fn update_joined_param_ranges(
-    constraints: &mut [SquareBoundaryConstraint],
-    pieces: &[(Option<usize>, NurbsCurve3D)],
+    opts: &mut SquareBoundaryOptions,
+    pieces: &[(Option<SideSubrangeRef>, NurbsCurve3D)],
     new_ranges: &[[f64; 2]],
 ) {
-    for ((ci, _), &r) in pieces.iter().zip(new_ranges) {
-        if let Some(idx) = ci {
-            constraints[*idx].param_range = Some(r);
+    for ((kind, _), &r) in pieces.iter().zip(new_ranges) {
+        match kind {
+            Some(SideSubrangeRef::Constraint(ci)) => opts.constraints[*ci].param_range = Some(r),
+            Some(SideSubrangeRef::CurveSegment(si)) => {
+                opts.side_curve_refs[*si].param_range = Some(r);
+            }
+            None => {}
         }
     }
 }
 
 fn build_joined_side_pieces(
     prev: &NurbsCurve3D,
-    constraints: &[SquareBoundaryConstraint],
-    subs: &[(usize, [f64; 2])],
-) -> Result<Vec<(Option<usize>, NurbsCurve3D)>, String> {
+    opts: &SquareBoundaryOptions,
+    subs: &[(SideSubrangeRef, [f64; 2])],
+    ctx: &ReplaySnap<'_>,
+) -> Result<Vec<(Option<SideSubrangeRef>, NurbsCurve3D)>, String> {
     let mut pieces = Vec::with_capacity(subs.len() * 2 + 1);
     let mut cursor = 0.0;
-    for &(ci, [r0, r1]) in subs {
-        if r0 > cursor + CURVE_PARAM_KNOT_TOL {
-            pieces.push((None, trim_normalized_curve(prev, cursor, r0)?));
-        }
-        let seg = extract_subrange_piece(prev, &constraints[ci], [r0, r1])?;
-        pieces.push((Some(ci), seg));
+    for &(kind, [r0, r1]) in subs {
+        push_gap_piece(prev, cursor, r0, &mut pieces)?;
+        let seg = extract_subrange_piece(prev, opts, kind, [r0, r1], ctx)?;
+        pieces.push((Some(kind), seg));
         cursor = r1;
     }
-    if 1.0 - cursor > CURVE_PARAM_KNOT_TOL {
-        pieces.push((None, trim_normalized_curve(prev, cursor, 1.0)?));
-    }
+    push_gap_piece(prev, cursor, 1.0, &mut pieces)?;
     Ok(pieces)
+}
+
+fn push_gap_piece(
+    prev: &NurbsCurve3D,
+    t0: f64,
+    t1: f64,
+    out: &mut Vec<(Option<SideSubrangeRef>, NurbsCurve3D)>,
+) -> Result<(), String> {
+    if t1 > t0 + CURVE_PARAM_KNOT_TOL {
+        out.push((None, trim_normalized_curve(prev, t0, t1)?));
+    }
+    Ok(())
 }
 
 fn extract_subrange_piece(
     prev: &NurbsCurve3D,
-    c: &SquareBoundaryConstraint,
+    opts: &SquareBoundaryOptions,
+    kind: SideSubrangeRef,
     [r0, r1]: [f64; 2],
+    ctx: &ReplaySnap<'_>,
 ) -> Result<NurbsCurve3D, String> {
-    if c.master_ref.is_some() {
-        extract_oriented_constraint_edge(c, (prev.eval(r0), prev.eval(r1)))
-    } else {
-        trim_normalized_curve(prev, r0, r1)
+    let prev_ends = (prev.eval(r0), prev.eval(r1));
+    match kind {
+        SideSubrangeRef::Constraint(ci) if opts.constraints[ci].master_ref.is_some() => {
+            extract_oriented_constraint_edge(&opts.constraints[ci], prev_ends)
+        }
+        SideSubrangeRef::Constraint(_) => trim_normalized_curve(prev, r0, r1),
+        SideSubrangeRef::CurveSegment(si) => {
+            extract_oriented_curve_segment(&opts.side_curve_refs[si], prev_ends, ctx)
+        }
     }
 }
 
-fn sorted_subrange_indices(
-    constraints: &[SquareBoundaryConstraint],
+fn sorted_subrange_entries(
+    opts: &SquareBoundaryOptions,
     side: SurfaceBoundaryEdge,
-) -> Vec<(usize, [f64; 2])> {
-    let mut out: Vec<(usize, [f64; 2])> = constraints
+) -> Vec<(SideSubrangeRef, [f64; 2])> {
+    let cs = opts
+        .constraints
         .iter()
         .enumerate()
         .filter(|(_, c)| c.slave_edge == side)
-        .filter_map(|(i, c)| c.param_range.map(|r| (i, r)))
-        .collect();
+        .filter_map(|(i, c)| c.param_range.map(|r| (SideSubrangeRef::Constraint(i), r)));
+    let segs = opts
+        .side_curve_refs
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| s.slave_edge == side)
+        .filter_map(|(i, s)| s.param_range.map(|r| (SideSubrangeRef::CurveSegment(i), r)));
+    let mut out: Vec<(SideSubrangeRef, [f64; 2])> = cs.chain(segs).collect();
     out.sort_by(|a, b| a.1[0].total_cmp(&b.1[0]));
     out
 }
 
-fn subranges_ordered_valid(entries: &[(usize, [f64; 2])]) -> bool {
+fn subranges_ordered_valid(entries: &[(SideSubrangeRef, [f64; 2])]) -> bool {
     let in_bounds = entries.iter().all(|&(_, [r0, r1])| {
         r0.is_finite()
             && r1.is_finite()
@@ -258,17 +347,34 @@ fn square_edge_mut<'a>(
     }
 }
 
+fn orient_to_prev(raw: NurbsCurve3D, prev_ends: ([f64; 3], [f64; 3])) -> NurbsCurve3D {
+    let norm = raw.normalized_domain();
+    let ext_ends = (norm.eval(0.0), norm.eval(1.0));
+    if endpoints_prefer_reversed(prev_ends, ext_ends) {
+        return reverse_curve(&norm);
+    }
+    norm
+}
+
 fn extract_oriented_constraint_edge(
     c: &SquareBoundaryConstraint,
     prev_ends: ([f64; 3], [f64; 3]),
 ) -> Result<NurbsCurve3D, String> {
     let raw = extract_master_edge_segment(&c.master_surface, c.master_edge, c.master_param_range)?;
-    let norm = raw.normalized_domain();
-    let ext_ends = (norm.eval(0.0), norm.eval(1.0));
-    if endpoints_prefer_reversed(prev_ends, ext_ends) {
-        return Ok(reverse_curve(&norm));
-    }
-    Ok(norm)
+    Ok(orient_to_prev(raw, prev_ends))
+}
+
+fn extract_oriented_curve_segment(
+    seg: &SquareBoundaryCurveSegment,
+    prev_ends: ([f64; 3], [f64; 3]),
+    ctx: &ReplaySnap<'_>,
+) -> Result<NurbsCurve3D, String> {
+    let live = resolve_curve_ref_before(ctx.snapshot, &seg.curve_ref, ctx.self_id)?;
+    let trimmed = match seg.source_param_range {
+        Some([u0, u1]) => trim_normalized_curve(&live.normalized_domain(), u0, u1)?,
+        None => live,
+    };
+    Ok(orient_to_prev(trimmed, prev_ends))
 }
 
 fn extract_master_edge_segment(

@@ -110,4 +110,18 @@ fn explicit_invalid_body_key_or_feature_also_fails_when_solid_exists() {
             "explicit invalid target must not silently fall back to existing solid: {payload}"
         );
     }
+    let bad_key = wire_add(
+        &mut doc,
+        &mut eval,
+        &json!({ "sketch": sk_id.0, "distance": "10 mm", "boolean": "Join", "bodyKey": 12345 }),
+    )
+    .expect_err("non-string bodyKey must fail");
+    assert!(bad_key.to_string().contains("12345"), "err={bad_key}");
+    let bad_feat = wire_add(
+        &mut doc,
+        &mut eval,
+        &json!({ "sketch": sk_id.0, "distance": "10 mm", "boolean": "Join", "bodyFeature": "bad" }),
+    )
+    .expect_err("non-integer bodyFeature must fail");
+    assert!(bad_feat.to_string().contains("\"bad\""), "err={bad_feat}");
 }

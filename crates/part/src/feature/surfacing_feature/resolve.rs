@@ -70,6 +70,9 @@ impl SurfacingFeatureDefinition {
     pub fn with_bound_ids(self, snapshot: &DocumentSnapshot) -> Self {
         let mut recipe = (*self.recipe).clone();
         recipe.input_refs.bind_ids(snapshot);
+        if let Some(opts) = recipe.boundary_options.as_mut() {
+            super::resolve_boundary::bind_boundary_option_ids(opts, snapshot);
+        }
         Self {
             recipe: std::sync::Arc::new(recipe),
         }

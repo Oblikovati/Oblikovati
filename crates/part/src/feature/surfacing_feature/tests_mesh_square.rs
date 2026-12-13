@@ -250,8 +250,7 @@ fn square_adjacent_surface_constraints_achieve_real_g1_and_g2_continuity() {
             mesh_options: None,
             boundary_options: Some(SquareBoundaryOptions {
                 constraints,
-                guide_rails: Vec::new(),
-                guide_rail_refs: Vec::new(),
+                ..Default::default()
             }),
         };
         op.build_patch_with_options(&opts).expect("square patch")
@@ -341,7 +340,7 @@ fn square_guide_rails_deflect_interior_while_preserving_boundaries_and_g1() {
                 mk_c(SurfaceBoundaryEdge::UMax, &right, SurfaceBoundaryEdge::UMin),
             ],
             guide_rails: vec![rail],
-            guide_rail_refs: Vec::new(),
+            ..Default::default()
         }),
     };
     let patch = op.build_patch_with_options(&opts).expect("guided patch");
@@ -470,8 +469,7 @@ fn square_six_sided_subrange_constraints_preserve_exact_g0_and_g1() {
         mesh_options: None,
         boundary_options: Some(SquareBoundaryOptions {
             constraints,
-            guide_rails: vec![],
-            guide_rail_refs: vec![],
+            ..Default::default()
         }),
     };
     let patch = op

@@ -45,8 +45,8 @@ pub use inputs::{
 };
 pub use kinds::{
     CurveEditRecipe, CurveSnapAt, CurveSnapRecipe, MeshFeatureOptions, SquareBoundaryConstraint,
-    SquareBoundaryOptions, SurfacingCurveKind, SurfacingDeformKind, SurfacingEvalOptions,
-    SurfacingMeshKind,
+    SquareBoundaryCurveSegment, SquareBoundaryOptions, SurfacingCurveKind, SurfacingDeformKind,
+    SurfacingEvalOptions, SurfacingMeshKind,
 };
 pub use resolve::apply_parameter_expressions;
 pub(crate) use resolve_mesh_subd::patch_to_triangle_mesh;

@@ -54,8 +54,21 @@ pub struct SquareBoundaryConstraint {
     pub master_ref: Option<SurfacingGeometryRef>,
 }
 
-/// Persisted adjacent-surface continuity constraints and interior guide rails for
-/// `Square` / `fillSurface` / `boundaryPatch` evaluation (#4251).
+/// Associative source reference for a non-adjacent curve segment (sketch or 3D curve) on one
+/// side of a `Square`/`boundaryPatch` feature (#4251).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SquareBoundaryCurveSegment {
+    pub slave_edge: SurfaceBoundaryEdge,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub param_range: Option<[f64; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_param_range: Option<[f64; 2]>,
+    pub curve_ref: SurfacingGeometryRef,
+}
+
+/// Persisted adjacent-surface continuity constraints, associative curve-segment references, and
+/// interior guide rails for `Square` / `fillSurface` / `boundaryPatch` evaluation (#4251).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SquareBoundaryOptions {
@@ -65,10 +78,12 @@ pub struct SquareBoundaryOptions {
     pub guide_rails: Vec<NurbsCurve3D>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub guide_rail_refs: Vec<SurfacingGeometryRef>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub side_curve_refs: Vec<SquareBoundaryCurveSegment>,
 }
 
 impl SquareBoundaryOptions {
-    /// Return `true` when neither adjacent constraints nor guide rails are configured.
+    /// Return `true` when no adjacent constraints, guide rails, or curve-segment refs are configured.
     ///
     /// # Example
     /// ```
@@ -76,7 +91,15 @@ impl SquareBoundaryOptions {
     /// assert!(SquareBoundaryOptions::default().is_empty());
     /// ```
     pub fn is_empty(&self) -> bool {
-        self.constraints.is_empty() && self.guide_rails.is_empty()
+        self.constraints.is_empty()
+            && self.guide_rails.is_empty()
+            && self.side_curve_refs.is_empty()
+    }
+
+    /// Return `true` when adjacent-surface continuity constraints or guide rails require
+    /// constrained Coons evaluation rather than standalone square evaluation.
+    pub(crate) fn has_eval_constraints(&self) -> bool {
+        !self.constraints.is_empty() || !self.guide_rails.is_empty()
     }
 }
 

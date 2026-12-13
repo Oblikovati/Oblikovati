@@ -350,19 +350,26 @@ fn resolve_explicit_body_key(
     eval: &mut PartEvaluationService,
     raw: &Value,
 ) -> Result<Vec<u8>, DomainError> {
-    if raw
-        .get("bodyKey")
-        .is_some_and(|v| !v.is_null() && !v.is_string())
-    {
-        return Err(wire_err("bodyKey", "base64 string"));
-    }
-    if raw
-        .get("bodyFeature")
-        .is_some_and(|v| !v.is_null() && v.as_u64().is_none())
-    {
-        return Err(wire_err("bodyFeature", "non-negative feature id"));
-    }
+    validate_explicit_body_fields(raw)?;
     resolve_body_key(doc, eval, raw)
+}
+
+fn validate_explicit_body_fields(raw: &Value) -> Result<(), DomainError> {
+    if let Some(val) = raw
+        .get("bodyKey")
+        .filter(|v| !v.is_null() && !v.is_string())
+    {
+        let msg = format!("got {val}; expected base64 string");
+        return Err(wire_err("bodyKey", msg));
+    }
+    if let Some(val) = raw
+        .get("bodyFeature")
+        .filter(|v| !v.is_null() && v.as_u64().is_none())
+    {
+        let msg = format!("got {val}; expected non-negative integer feature id");
+        return Err(wire_err("bodyFeature", msg));
+    }
+    Ok(())
 }
 
 fn parse_planar_direction(

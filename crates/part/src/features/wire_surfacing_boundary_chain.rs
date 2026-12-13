@@ -5,7 +5,8 @@
 use super::{BoundaryLoopEdge, QuadBoundaries};
 use crate::{
     feature::surfacing_feature::{
-        SquareBoundaryConstraint, SquareBoundaryOptions, SurfacingGeometryRef, SurfacingOperation,
+        SquareBoundaryConstraint, SquareBoundaryCurveSegment, SquareBoundaryOptions,
+        SurfacingGeometryRef, SurfacingOperation,
     },
     features::{wire_helpers::wire_err, wire_surfacing_fill::reverse_nurbs_curve},
     surfacing::{
@@ -18,6 +19,26 @@ use crate::{
 };
 use oblikovati_foundation::DomainError;
 
+struct PartitionedLoop {
+    quad: QuadBoundaries,
+    constraints: Vec<SquareBoundaryConstraint>,
+    side_curve_refs: Vec<SquareBoundaryCurveSegment>,
+}
+
+impl PartitionedLoop {
+    fn new(
+        quad: QuadBoundaries,
+        constraints: Vec<SquareBoundaryConstraint>,
+        side_curve_refs: Vec<SquareBoundaryCurveSegment>,
+    ) -> Self {
+        Self {
+            quad,
+            constraints,
+            side_curve_refs,
+        }
+    }
+}
+
 /// Build a `SurfacingOperation::Square` and `SquareBoundaryOptions` from ordered loop edges.
 pub(in crate::features) fn loop_edges_to_square(
     edges: Vec<BoundaryLoopEdge>,
@@ -27,12 +48,13 @@ pub(in crate::features) fn loop_edges_to_square(
     label: &str,
 ) -> Result<(SurfacingOperation, SquareBoundaryOptions), DomainError> {
     let cont = Some(max_edge_continuity(&edges));
-    let (quad, constraints) = partition_loop_to_quad(edges, label)?;
-    let op = square_op_from_quad(quad, crown, cont);
+    let part = partition_loop_to_quad(edges, label)?;
+    let op = square_op_from_quad(part.quad, crown, cont);
     let opts = SquareBoundaryOptions {
-        constraints,
+        constraints: part.constraints,
         guide_rails,
         guide_rail_refs,
+        side_curve_refs: part.side_curve_refs,
     };
     Ok((op, opts))
 }
@@ -63,7 +85,7 @@ fn max_edge_continuity(edges: &[BoundaryLoopEdge]) -> ContinuityOrder {
 fn partition_loop_to_quad(
     edges: Vec<BoundaryLoopEdge>,
     label: &str,
-) -> Result<(QuadBoundaries, Vec<SquareBoundaryConstraint>), DomainError> {
+) -> Result<PartitionedLoop, DomainError> {
     match edges.len() {
         2 => two_edge_square(edges, label),
         3 => three_edge_square(edges, label),
@@ -89,10 +111,44 @@ fn constraint_for(
     })
 }
 
+fn curve_segment_for(
+    edge: &BoundaryLoopEdge,
+    slave_edge: SurfaceBoundaryEdge,
+    param_range: Option<[f64; 2]>,
+) -> Option<SquareBoundaryCurveSegment> {
+    if edge.adjacent.is_some() {
+        return None;
+    }
+    let curve_ref = edge.geom_ref.clone()?;
+    Some(SquareBoundaryCurveSegment {
+        slave_edge,
+        param_range,
+        source_param_range: edge.master_param_range,
+        curve_ref,
+    })
+}
+
+fn collect_full_side_refs(
+    pairs: &[(&BoundaryLoopEdge, SurfaceBoundaryEdge)],
+) -> (
+    Vec<SquareBoundaryConstraint>,
+    Vec<SquareBoundaryCurveSegment>,
+) {
+    let cs = pairs
+        .iter()
+        .filter_map(|&(e, s)| constraint_for(e, s, None))
+        .collect();
+    let segs = pairs
+        .iter()
+        .filter_map(|&(e, s)| curve_segment_for(e, s, None))
+        .collect();
+    (cs, segs)
+}
+
 fn two_edge_square(
     edges: Vec<BoundaryLoopEdge>,
     label: &str,
-) -> Result<(QuadBoundaries, Vec<SquareBoundaryConstraint>), DomainError> {
+) -> Result<PartitionedLoop, DomainError> {
     let [e0, e1]: [BoundaryLoopEdge; 2] = edges
         .try_into()
         .map_err(|_| wire_err(label, "2 loop curves"))?;
@@ -100,14 +156,11 @@ fn two_edge_square(
     let c1 = orient_opposing_curve(&c0, &e1.curve.normalized_domain());
     let d0 = NurbsCurve3D::line(c0.eval(0.0), c1.eval(0.0));
     let d1 = NurbsCurve3D::line(c0.eval(1.0), c1.eval(1.0));
-    let cs = [
+    let (cs, segs) = collect_full_side_refs(&[
         (&e0, SurfaceBoundaryEdge::VMin),
         (&e1, SurfaceBoundaryEdge::VMax),
-    ]
-    .into_iter()
-    .filter_map(|(e, s)| constraint_for(e, s, None))
-    .collect();
-    Ok(((c0, c1, d0, d1), cs))
+    ]);
+    Ok(PartitionedLoop::new((c0, c1, d0, d1), cs, segs))
 }
 
 fn orient_opposing_curve(c0: &NurbsCurve3D, e1: &NurbsCurve3D) -> NurbsCurve3D {
@@ -123,40 +176,58 @@ fn orient_opposing_curve(c0: &NurbsCurve3D, e1: &NurbsCurve3D) -> NurbsCurve3D {
 fn three_edge_square(
     edges: Vec<BoundaryLoopEdge>,
     label: &str,
-) -> Result<(QuadBoundaries, Vec<SquareBoundaryConstraint>), DomainError> {
+) -> Result<PartitionedLoop, DomainError> {
     let [e0, e1, e2]: [BoundaryLoopEdge; 3] = edges
         .try_into()
         .map_err(|_| wire_err(label, "3 loop curves"))?;
     let apex = e1.curve.eval(1.0);
     let c1 = NurbsCurve3D::from_cvs(1, vec![apex, apex], None).map_err(|e| wire_err(label, e))?;
-    let cs = [
+    let (constraints, side_curve_refs) = collect_full_side_refs(&[
         (&e0, SurfaceBoundaryEdge::VMin),
         (&e1, SurfaceBoundaryEdge::UMax),
         (&e2, SurfaceBoundaryEdge::UMin),
-    ]
-    .into_iter()
-    .filter_map(|(e, s)| constraint_for(e, s, None))
-    .collect();
-    Ok(((e0.curve, c1, reverse_nurbs_curve(&e2.curve), e1.curve), cs))
+    ]);
+    Ok(PartitionedLoop {
+        quad: (e0.curve, c1, reverse_nurbs_curve(&e2.curve), e1.curve),
+        constraints,
+        side_curve_refs,
+    })
 }
 
-fn n_edge_square(
-    edges: &[BoundaryLoopEdge],
-    label: &str,
-) -> Result<(QuadBoundaries, Vec<SquareBoundaryConstraint>), DomainError> {
+fn is_direct_four_sketch_quad(edges: &[BoundaryLoopEdge]) -> bool {
+    edges.len() == 4
+        && edges
+            .iter()
+            .all(|e| e.adjacent.is_none() && e.master_param_range.is_none() && e.geom_ref.is_some())
+}
+
+fn n_edge_square(edges: &[BoundaryLoopEdge], label: &str) -> Result<PartitionedLoop, DomainError> {
     let rotated = rotate_to_sharpest_corners(edges);
     let groups = split_at_corners(&rotated.0, rotated.1);
     let specs = quad_side_specs(groups);
-    let (mut curves, mut cs) = (Vec::with_capacity(4), Vec::new());
+    let track = !is_direct_four_sketch_quad(edges);
+    join_quad_side_specs(specs, track, label)
+}
+
+fn join_quad_side_specs(
+    specs: [(&[&BoundaryLoopEdge], SurfaceBoundaryEdge, bool); 4],
+    track: bool,
+    label: &str,
+) -> Result<PartitionedLoop, DomainError> {
+    let (mut curves, mut cs, mut segs) = (Vec::with_capacity(4), Vec::new(), Vec::new());
     for (g, side, rev) in specs {
         let (crv, ranges) = join_edge_curves_exact(g, label)?;
         curves.push(if rev { reverse_nurbs_curve(&crv) } else { crv });
-        push_group_constraints(g, &ranges, side, rev, &mut cs);
+        push_group_segments(g, &ranges, (side, rev, track), &mut cs, &mut segs);
     }
     let [c0, d1, c1, d0]: [NurbsCurve3D; 4] = curves
         .try_into()
         .map_err(|_| wire_err(label, "4 quad boundary sides"))?;
-    Ok(((c0, c1, d0, d1), cs))
+    Ok(PartitionedLoop {
+        quad: (c0, c1, d0, d1),
+        constraints: cs,
+        side_curve_refs: segs,
+    })
 }
 
 fn quad_side_specs<'a>(
@@ -269,18 +340,20 @@ fn top_four_sharpest(cos_turns: &[f64]) -> [usize; 4] {
     out
 }
 
-fn push_group_constraints(
+fn push_group_segments(
     group: &[&BoundaryLoopEdge],
     ranges: &[[f64; 2]],
-    side: SurfaceBoundaryEdge,
-    reversed: bool,
-    out: &mut Vec<SquareBoundaryConstraint>,
+    (side, reversed, track_curves): (SurfaceBoundaryEdge, bool, bool),
+    cs: &mut Vec<SquareBoundaryConstraint>,
+    curves: &mut Vec<SquareBoundaryCurveSegment>,
 ) {
     let single = group.len() == 1;
     for (edge, &[a, b]) in group.iter().zip(ranges) {
         let range = (!single).then_some(if reversed { [1.0 - b, 1.0 - a] } else { [a, b] });
         if let Some(c) = constraint_for(edge, side, range) {
-            out.push(c);
+            cs.push(c);
+        } else if track_curves && let Some(seg) = curve_segment_for(edge, side, range) {
+            curves.push(seg);
         }
     }
 }

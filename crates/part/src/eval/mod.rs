@@ -43,14 +43,14 @@ pub(crate) fn default_part_policy() -> PrismResolutionPolicy {
         weld: crate::tolerances::COARSE_SOLVER_TOL,
         sew: crate::tolerances::PLANARITY_SEW_TOL,
         angular: crate::tolerances::PART_POLICY_ANGULAR_TOL,
-        display_chordal: 1.0e-2,
+        display_chordal: crate::tolerances::DEFAULT_DISPLAY_CHORDAL_TOL_CM,
         display_angular: 0.25,
-        maximum_tolerance: 1.0e-2,
+        maximum_tolerance: crate::tolerances::DEFAULT_MAX_TOL_CM,
     };
     PrismResolutionPolicy::ModelRelative {
         reference,
         reference_size: 10.0,
-        minimum_size: 1.0e-2,
+        minimum_size: crate::tolerances::PART_POLICY_MIN_MODEL_SIZE_CM,
     }
 }
 

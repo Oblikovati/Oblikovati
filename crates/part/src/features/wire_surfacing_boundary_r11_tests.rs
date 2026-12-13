@@ -215,6 +215,7 @@ fn resolve_full_propagates_broken_master_and_guide_rail_refs() {
         }],
         guide_rails: Vec::new(),
         guide_rail_refs: Vec::new(),
+        side_curve_refs: Vec::new(),
     };
     let def1 = SurfacingFeatureDefinition::new_with_eval_options(
         op.clone(),
@@ -234,6 +235,7 @@ fn resolve_full_propagates_broken_master_and_guide_rail_refs() {
         constraints: Vec::new(),
         guide_rails: vec![NurbsCurve3D::line([2., 0., 0.], [2., 4., 0.])],
         guide_rail_refs: vec![SurfacingGeometryRef::sketch_curve("MissingSketch", Some(0))],
+        side_curve_refs: Vec::new(),
     };
     let def2 = SurfacingFeatureDefinition::new_with_eval_options(
         op,

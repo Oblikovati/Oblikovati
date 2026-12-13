@@ -109,7 +109,10 @@ fn snapped_recipe_index(recipe: &CurveEditRecipe) -> Result<usize, DomainError> 
         ..
     } = recipe
     else {
-        return Err(wire_err("curve.edit", "CurveEditRecipe::Snapped"));
+        return Err(wire_err(
+            "curve.edit",
+            format!("got {recipe:?}; expected CurveEditRecipe::Snapped"),
+        ));
     };
     snapped_edit_index(*is_edit_point, base_points.len(), *start_snap, *end_snap)
 }
@@ -127,9 +130,24 @@ fn snapped_edit_index(
         ));
     }
     if is_edit_point {
-        return Ok(1.min(len - 1));
+        return unlocked_edit_point_index(len, start, end);
     }
     unlocked_cv_index(len, start, end)
+}
+
+fn unlocked_edit_point_index(
+    len: usize,
+    start: Option<CurveSnapRecipe>,
+    end: Option<CurveSnapRecipe>,
+) -> Result<usize, DomainError> {
+    let s_lock = usize::from(start.is_some());
+    let e_lock = usize::from(end.is_some());
+    let hi = len.saturating_sub(e_lock);
+    if s_lock >= hi {
+        let msg = format!("unlocked edit point; snaps lock {s_lock}+{e_lock} of {len} edit points");
+        return Err(wire_err("curve.edit", msg));
+    }
+    Ok(if 1 >= s_lock && 1 < hi { 1 } else { s_lock })
 }
 
 fn unlocked_cv_index(

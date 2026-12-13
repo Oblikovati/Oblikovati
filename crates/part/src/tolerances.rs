@@ -58,6 +58,15 @@ pub(crate) const PLANARITY_SEW_TOL: f64 = LENGTH_TOLERANCE_CM * 1_000.0; // tol:
 /// Default model-relative angular tolerance for Part evaluation policies (`1e-4 rad`, matching wrapped-cylinder and assembly policies).
 pub(crate) const PART_POLICY_ANGULAR_TOL: f64 = 1.0e-4; // tol:part-policy-angular — 1e-4 rad default Part evaluation angular bound
 
+/// Default display tessellation chordal approximation tolerance for Part evaluation policies (`1e-2 cm` = 0.1 mm).
+pub(crate) const DEFAULT_DISPLAY_CHORDAL_TOL_CM: f64 = 1.0e-2; // tol:display-chordal — 1e-2 cm default display tessellation chordal bound
+
+/// Default achieved modeling tolerance ceiling for Part evaluation policies (`1e-2 cm` = 0.1 mm).
+pub(crate) const DEFAULT_MAX_TOL_CM: f64 = 1.0e-2; // tol:max-achieved — 1e-2 cm ceiling on achieved kernel modeling tolerance
+
+/// Default minimum reference body size for model-relative Part evaluation policies (`1e-2 cm` = 0.1 mm).
+pub(crate) const PART_POLICY_MIN_MODEL_SIZE_CM: f64 = 1.0e-2; // tol:model-size-floor — 1e-2 cm floor on model-relative policy reference size
+
 /// Coarse numerical/convergence tolerance in working length units (`100 * LENGTH_TOLERANCE_CM`).
 pub(crate) const COARSE_SOLVER_TOL: f64 = LENGTH_TOLERANCE_CM * 100.0; // tol:solver-coarse — 1e-5 cm coarse iterative solver bound
 
@@ -75,6 +84,12 @@ pub(crate) const DIRECTION_TOL: f64 = ANGULAR_TOLERANCE_RAD; // tol:direction-an
 
 /// Sketch/surfacing nonlinear solver relative displacement target.
 pub(crate) const SOLVER_RELATIVE_TOL: f64 = 1.0e-10; // tol:solver-relative — nonlinear Newton relative step convergence
+
+/// Dimensionless relative residual convergence tolerance for iterative linear solvers.
+pub(crate) const SOLVER_RELATIVE_RESIDUAL_TOL: f64 = 1.0e-10; // tol:solver-relative-residual — dimensionless linear-solver relative residual bound
+
+/// Dimensionless breakdown guard for iterative Krylov solver inner products and step scalars.
+pub(crate) const SOLVER_PIVOT_BREAKDOWN_TOL: f64 = 1.0e-24; // tol:solver-breakdown — dimensionless Krylov breakdown floor
 
 /// Strict geometric equality tolerance.
 pub(crate) const STRICT_GEOMETRIC_TOL: f64 = 1.0e-11; // tol:strict-geometric — tight analytic coordinate agreement

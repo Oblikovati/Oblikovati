@@ -370,7 +370,7 @@ fn quad_sub_edge(
         continuity: edge.continuity,
         tangent_scale: edge.tangent_scale,
         geom_ref: edge.geom_ref.clone(),
-        master_param_range: edge.adjacent.as_ref().map(|_| master_range),
+        master_param_range: Some(master_range),
     }
 }
 

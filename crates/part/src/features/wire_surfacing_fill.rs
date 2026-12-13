@@ -245,8 +245,11 @@ fn close_single_edge(
 ) -> Result<BoundaryLoopEdge, DomainError> {
     let (curve, shifted) = blend_curve_endpoints(&edge.curve, start, end, label)?;
     edge.curve = curve;
-    if shifted && let Some(adj) = edge.adjacent.as_mut() {
-        adj.geom_ref = None;
+    if shifted {
+        if let Some(adj) = edge.adjacent.as_mut() {
+            adj.geom_ref = None;
+        }
+        edge.geom_ref = None;
     }
     Ok(edge)
 }

@@ -147,7 +147,7 @@ fn eval_square_op(
     let Some(input) = extract_square_input(op) else {
         return unexpected_variant_err("square");
     };
-    if let Some(opts) = boundary_options.filter(|o| !o.is_empty()) {
+    if let Some(opts) = boundary_options.filter(|o| o.has_eval_constraints()) {
         return eval_square_with_options(&input, opts);
     }
     eval_standalone_square(&input)

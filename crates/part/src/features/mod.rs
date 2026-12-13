@@ -63,6 +63,8 @@ mod wire_surfacing_assoc_tests;
 #[cfg(test)]
 mod wire_surfacing_boundary_r11_tests;
 #[cfg(test)]
+mod wire_surfacing_boundary_r13_tests;
+#[cfg(test)]
 mod wire_surfacing_dto_tests;
 #[cfg(test)]
 mod wire_surfacing_rim_r11_tests;
@@ -223,6 +225,14 @@ impl PartFeatureKind {
     }
 
     /// Map a concrete [`PartFeatureDefinition`] to its owning [`PartFeatureKind`], when covered.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::{PartFeatureDefinition, PartFeatureKind};
+    /// fn classify(def: &PartFeatureDefinition) -> Option<PartFeatureKind> {
+    ///     PartFeatureKind::from_definition(def)
+    /// }
+    /// ```
     pub fn from_definition(def: &PartFeatureDefinition) -> Option<Self> {
         solid_kind_from_def(def)
             .or_else(|| datum_kind_from_def(def))
