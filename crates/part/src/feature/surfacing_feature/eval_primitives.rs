@@ -7,33 +7,92 @@ use crate::surfacing::advanced_ops::set_planar;
 use crate::surfacing::fillets_blends::build_surface_fillet_with_trim;
 use crate::surfacing::primary_surfaces::{
     NurbsSurfacePatch, PrimarySurfaceError, primitive_cone_with_options,
-    primitive_cube_with_options, primitive_cylinder_with_options, primitive_plane_with_options,
-    primitive_sphere_with_options, primitive_torus_with_options,
+    primitive_cube_with_options, primitive_cylinder_with_options,
 };
 
-pub(super) fn eval_primitive_patch(
-    op: &SurfacingOperation,
-) -> Option<Result<NurbsSurfacePatch, PrimarySurfaceError>> {
-    match op {
-        SurfacingOperation::PrimitivePlane { .. } => Some(eval_plane_patch(op)),
-        SurfacingOperation::PrimitiveCylinder { .. } => Some(eval_cylinder_patch(op)),
-        SurfacingOperation::PrimitiveSphere { .. } => Some(eval_sphere_patch(op)),
-        SurfacingOperation::PrimitiveCone { .. } => Some(eval_cone_patch(op)),
-        SurfacingOperation::PrimitiveTorus { .. } => Some(eval_torus_patch(op)),
-        SurfacingOperation::PrimitiveCube { .. } => {
-            Some(body_only_err("PrimitiveCube produces a 6-face B-Rep body"))
-        }
-        _ => None,
+pub(super) struct CylinderPatchInput {
+    pub origin: [f64; 3],
+    pub axis: [f64; 3],
+    pub radius: f64,
+    pub height: f64,
+    pub degree: Option<usize>,
+    pub spans: Option<usize>,
+    pub sweep: Option<f64>,
+    pub caps: Option<u8>,
+}
+
+pub(super) struct ConePatchInput {
+    pub origin: [f64; 3],
+    pub axis: [f64; 3],
+    pub bottom_radius: f64,
+    pub top_radius: f64,
+    pub height: f64,
+    pub degree: Option<usize>,
+    pub spans: Option<usize>,
+    pub sweep: Option<f64>,
+    pub caps: Option<u8>,
+}
+
+pub(super) fn body_only_err(msg: &str) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    Err(PrimarySurfaceError::InvalidInput(format!(
+        "{msg}; use build_body_model()"
+    )))
+}
+
+fn extract_first_bspline(body: &BrepBodyModel) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    let face = body
+        .faces
+        .first()
+        .cloned()
+        .ok_or_else(|| PrimarySurfaceError::InvalidInput("expected primitive face".into()))?;
+    let bs = face
+        .surface
+        .bspline
+        .as_ref()
+        .ok_or_else(|| PrimarySurfaceError::InvalidInput("missing bspline".into()))?;
+    NurbsSurfacePatch::from_bspline_surface_model(bs)
+}
+
+pub(super) fn eval_cylinder_patch(
+    c: CylinderPatchInput,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    if c.caps.unwrap_or(0) > 0 {
+        return body_only_err("PrimitiveCylinder with caps produces a multi-face B-Rep body");
     }
+    let body = primitive_cylinder_with_options(
+        c.origin, c.axis, c.radius, c.height, c.degree, c.spans, c.sweep, None,
+    )?;
+    extract_first_bspline(&body)
+}
+
+pub(super) fn eval_cone_patch(c: ConePatchInput) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    if c.caps.unwrap_or(0) > 0 {
+        return body_only_err("PrimitiveCone with caps produces a multi-face B-Rep body");
+    }
+    let body = primitive_cone_with_options(
+        c.origin,
+        c.axis,
+        c.bottom_radius,
+        c.top_radius,
+        c.height,
+        c.degree,
+        c.spans,
+        c.sweep,
+        None,
+    )?;
+    extract_first_bspline(&body)
 }
 
 pub(super) fn eval_primitive_body(
     op: &SurfacingOperation,
 ) -> Option<Result<BrepBodyModel, String>> {
+    if let Some(res) = try_eval_cylinder_body(op).or_else(|| try_eval_cone_body(op)) {
+        return Some(res);
+    }
+    if let Some(res) = try_eval_cube_body(op) {
+        return Some(res);
+    }
     match op {
-        SurfacingOperation::PrimitiveCylinder { .. } => Some(eval_cylinder_body(op)),
-        SurfacingOperation::PrimitiveCone { .. } => Some(eval_cone_body(op)),
-        SurfacingOperation::PrimitiveCube { .. } => Some(eval_cube_body(op)),
         SurfacingOperation::SetPlanar {
             boundary,
             planarity_tol,
@@ -45,38 +104,7 @@ pub(super) fn eval_primitive_body(
     }
 }
 
-pub(super) fn body_only_err(msg: &str) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    Err(PrimarySurfaceError::InvalidInput(format!(
-        "{msg}; use build_body_model()"
-    )))
-}
-
-fn extract_first_bspline(body: &BrepBodyModel) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let bs = body.faces[0]
-        .surface
-        .bspline
-        .as_ref()
-        .ok_or_else(|| PrimarySurfaceError::InvalidInput("missing bspline".into()))?;
-    NurbsSurfacePatch::from_bspline_surface_model(bs)
-}
-
-fn eval_plane_patch(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let SurfacingOperation::PrimitivePlane {
-        origin,
-        u_axis,
-        v_axis,
-        width,
-        height,
-        degree,
-        spans,
-    } = op
-    else {
-        unreachable!();
-    };
-    primitive_plane_with_options(*origin, *u_axis, *v_axis, *width, *height, *degree, *spans)
-}
-
-fn eval_cylinder_patch(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+fn try_eval_cylinder_body(op: &SurfacingOperation) -> Option<Result<BrepBodyModel, String>> {
     let SurfacingOperation::PrimitiveCylinder {
         origin,
         axis,
@@ -88,137 +116,34 @@ fn eval_cylinder_patch(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, Pri
         caps,
     } = op
     else {
-        unreachable!();
+        return None;
     };
-    if caps.unwrap_or(0) > 0 {
-        return body_only_err("PrimitiveCylinder with caps produces a multi-face B-Rep body");
-    }
-    let body = primitive_cylinder_with_options(
-        *origin, *axis, *radius, *height, *degree, *spans, *sweep, None,
-    )?;
-    extract_first_bspline(&body)
-}
-
-fn eval_sphere_patch(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let SurfacingOperation::PrimitiveSphere {
-        center,
-        radius,
-        degree,
-        spans,
-        sweep,
-    } = op
-    else {
-        unreachable!();
-    };
-    primitive_sphere_with_options(*center, *radius, *degree, *spans, *sweep)
-}
-
-fn eval_cone_patch(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let SurfacingOperation::PrimitiveCone {
-        origin,
-        axis,
-        bottom_radius,
-        top_radius,
-        height,
-        degree,
-        spans,
-        sweep,
-        caps,
-    } = op
-    else {
-        unreachable!();
-    };
-    if caps.unwrap_or(0) > 0 {
-        return body_only_err("PrimitiveCone with caps produces a multi-face B-Rep body");
-    }
-    let body = primitive_cone_with_options(
-        *origin,
-        *axis,
-        *bottom_radius,
-        *top_radius,
-        *height,
-        *degree,
-        *spans,
-        *sweep,
-        None,
-    )?;
-    extract_first_bspline(&body)
-}
-
-fn eval_torus_patch(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let SurfacingOperation::PrimitiveTorus {
-        center,
-        axis,
-        major_radius,
-        minor_radius,
-        degree,
-        spans,
-        sweep,
-    } = op
-    else {
-        unreachable!();
-    };
-    primitive_torus_with_options(
-        *center,
-        *axis,
-        *major_radius,
-        *minor_radius,
-        *degree,
-        *spans,
-        *sweep,
-    )
-}
-
-fn eval_cylinder_body(op: &SurfacingOperation) -> Result<BrepBodyModel, String> {
-    let SurfacingOperation::PrimitiveCylinder {
-        origin,
-        axis,
-        radius,
-        height,
-        degree,
-        spans,
-        sweep,
-        caps,
-    } = op
-    else {
-        unreachable!();
-    };
-    primitive_cylinder_with_options(
+    let res = primitive_cylinder_with_options(
         *origin, *axis, *radius, *height, *degree, *spans, *sweep, *caps,
-    )
-    .map_err(|e| e.to_string())
+    );
+    Some(res.map_err(|e| e.to_string()))
 }
 
-fn eval_cone_body(op: &SurfacingOperation) -> Result<BrepBodyModel, String> {
+fn try_eval_cone_body(op: &SurfacingOperation) -> Option<Result<BrepBodyModel, String>> {
     let SurfacingOperation::PrimitiveCone {
-        origin,
-        axis,
-        bottom_radius,
-        top_radius,
-        height,
-        degree,
-        spans,
-        sweep,
-        caps,
+        origin: o,
+        axis: a,
+        bottom_radius: r0,
+        top_radius: r1,
+        height: h,
+        degree: d,
+        spans: s,
+        sweep: w,
+        caps: c,
     } = op
     else {
-        unreachable!();
+        return None;
     };
-    primitive_cone_with_options(
-        *origin,
-        *axis,
-        *bottom_radius,
-        *top_radius,
-        *height,
-        *degree,
-        *spans,
-        *sweep,
-        *caps,
-    )
-    .map_err(|e| e.to_string())
+    let res = primitive_cone_with_options(*o, *a, *r0, *r1, *h, *d, *s, *w, *c);
+    Some(res.map_err(|e| e.to_string()))
 }
 
-fn eval_cube_body(op: &SurfacingOperation) -> Result<BrepBodyModel, String> {
+fn try_eval_cube_body(op: &SurfacingOperation) -> Option<Result<BrepBodyModel, String>> {
     let SurfacingOperation::PrimitiveCube {
         origin,
         size_x,
@@ -228,8 +153,8 @@ fn eval_cube_body(op: &SurfacingOperation) -> Result<BrepBodyModel, String> {
         spans,
     } = op
     else {
-        unreachable!();
+        return None;
     };
-    primitive_cube_with_options(*origin, *size_x, *size_y, *size_z, *degree, *spans)
-        .map_err(|e| e.to_string())
+    let res = primitive_cube_with_options(*origin, *size_x, *size_y, *size_z, *degree, *spans);
+    Some(res.map_err(|e| e.to_string()))
 }

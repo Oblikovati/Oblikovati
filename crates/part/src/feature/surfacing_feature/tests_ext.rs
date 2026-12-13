@@ -21,6 +21,28 @@ fn cubic_plane(x_offset: f64) -> NurbsSurfacePatch {
     NurbsSurfacePatch::new(3, 3, knots.clone(), knots, grid, None).expect("cubic plane")
 }
 
+fn sample_wavy_grid_mesh(n: usize, z_amp: f64) -> TriangleMesh {
+    let mut vertices = Vec::with_capacity(n * n);
+    for iy in 0..n {
+        for ix in 0..n {
+            let z = z_amp * ((ix + iy) as f64).sin();
+            vertices.push([ix as f64, iy as f64, z]);
+        }
+    }
+    let mut triangles = Vec::with_capacity(2 * (n - 1) * (n - 1));
+    for iy in 0..(n - 1) {
+        for ix in 0..(n - 1) {
+            let a = iy * n + ix;
+            triangles.push([a, a + 1, a + n + 1]);
+            triangles.push([a, a + n + 1, a + n]);
+        }
+    }
+    TriangleMesh {
+        vertices,
+        triangles,
+    }
+}
+
 fn round_trip_ops(ops: Vec<SurfacingOperation>) {
     for op in ops {
         let label = op.default_feature_prefix();
@@ -52,45 +74,18 @@ fn recipe_round_trips_and_labels_for_curve_deform_and_mesh_operations() {
     )
     .expect("curve");
 
+    use SurfacingCurveKind as Ck;
     let curve_cases = [
-        (SurfacingCurveKind::CvCurve, "CvCurve", "CV Curve"),
-        (
-            SurfacingCurveKind::EditPointCurve,
-            "EditPointCurve",
-            "Edit-Point Curve",
-        ),
-        (SurfacingCurveKind::BlendCurve, "BlendCurve", "Blend Curve"),
-        (
-            SurfacingCurveKind::KeypointCurve,
-            "KeypointCurve",
-            "Keypoint Curve",
-        ),
-        (
-            SurfacingCurveKind::CurveFillet,
-            "CurveFillet",
-            "Curve Fillet",
-        ),
-        (
-            SurfacingCurveKind::ReverseCurve,
-            "ReverseCurve",
-            "Reverse Curve",
-        ),
-        (
-            SurfacingCurveKind::RebuildCurve,
-            "RebuildCurve",
-            "Rebuild Curve",
-        ),
-        (SurfacingCurveKind::FairCurve, "FairCurve", "Fair Curve"),
-        (
-            SurfacingCurveKind::PlanarizeCurve,
-            "PlanarizeCurve",
-            "Planarize Curve",
-        ),
-        (
-            SurfacingCurveKind::OffsetCurve,
-            "OffsetCurve",
-            "Offset Curve",
-        ),
+        (Ck::CvCurve, "CvCurve", "CV Curve"),
+        (Ck::EditPointCurve, "EditPointCurve", "Edit-Point Curve"),
+        (Ck::BlendCurve, "BlendCurve", "Blend Curve"),
+        (Ck::KeypointCurve, "KeypointCurve", "Keypoint Curve"),
+        (Ck::CurveFillet, "CurveFillet", "Curve Fillet"),
+        (Ck::ReverseCurve, "ReverseCurve", "Reverse Curve"),
+        (Ck::RebuildCurve, "RebuildCurve", "Rebuild Curve"),
+        (Ck::FairCurve, "FairCurve", "Fair Curve"),
+        (Ck::PlanarizeCurve, "PlanarizeCurve", "Planarize Curve"),
+        (Ck::OffsetCurve, "OffsetCurve", "Offset Curve"),
     ];
 
     let mut ops = Vec::new();
@@ -107,32 +102,13 @@ fn recipe_round_trips_and_labels_for_curve_deform_and_mesh_operations() {
         ops.push(op);
     }
 
+    use SurfacingDeformKind as Dk;
     let deform_cases = [
-        (
-            SurfacingDeformKind::LatticeFfd,
-            "LatticeFfd",
-            "Lattice FFD",
-            0.5,
-        ),
-        (SurfacingDeformKind::Bend, "BendDeform", "Bend Deform", 20.0),
-        (
-            SurfacingDeformKind::Twist,
-            "TwistDeform",
-            "Twist Deform",
-            15.0,
-        ),
-        (
-            SurfacingDeformKind::Taper,
-            "TaperDeform",
-            "Taper Deform",
-            0.15,
-        ),
-        (
-            SurfacingDeformKind::Stretch,
-            "StretchDeform",
-            "Stretch Deform",
-            1.5,
-        ),
+        (Dk::LatticeFfd, "LatticeFfd", "Lattice FFD", 0.5),
+        (Dk::Bend, "BendDeform", "Bend Deform", 20.0),
+        (Dk::Twist, "TwistDeform", "Twist Deform", 15.0),
+        (Dk::Taper, "TaperDeform", "Taper Deform", 0.15),
+        (Dk::Stretch, "StretchDeform", "Stretch Deform", 1.5),
     ];
     for (kind, prefix, label, magnitude) in deform_cases {
         let op = SurfacingOperation::DeformSurface {
@@ -150,56 +126,16 @@ fn recipe_round_trips_and_labels_for_curve_deform_and_mesh_operations() {
         ops.push(op);
     }
 
-    let mut vertices = Vec::new();
-    for iy in 0..4 {
-        for ix in 0..4 {
-            vertices.push([ix as f64, iy as f64, 0.1 * ((ix + iy) as f64).sin()]);
-        }
-    }
-    let mut triangles = Vec::new();
-    for iy in 0..3 {
-        for ix in 0..3 {
-            let a = iy * 4 + ix;
-            triangles.push([a, a + 1, a + 5]);
-            triangles.push([a, a + 5, a + 4]);
-        }
-    }
-    let grid_mesh = TriangleMesh {
-        vertices,
-        triangles,
-    };
+    let grid_mesh = sample_wavy_grid_mesh(4, 0.1);
 
+    use SurfacingMeshKind as Mk;
     let mesh_cases = [
+        (Mk::MeshSmooth, "MeshSmooth", "Mesh Smooth", 2, 0.5),
+        (Mk::MeshReduce, "MeshReduce", "Mesh Reduce", 8, 0.0),
+        (Mk::MeshHoleFill, "MeshHoleFill", "Mesh Hole Fill", 0, 0.0),
+        (Mk::MeshOffset, "MeshOffset", "Mesh Offset", 0, 0.25),
         (
-            SurfacingMeshKind::MeshSmooth,
-            "MeshSmooth",
-            "Mesh Smooth",
-            2,
-            0.5,
-        ),
-        (
-            SurfacingMeshKind::MeshReduce,
-            "MeshReduce",
-            "Mesh Reduce",
-            8,
-            0.0,
-        ),
-        (
-            SurfacingMeshKind::MeshHoleFill,
-            "MeshHoleFill",
-            "Mesh Hole Fill",
-            0,
-            0.0,
-        ),
-        (
-            SurfacingMeshKind::MeshOffset,
-            "MeshOffset",
-            "Mesh Offset",
-            0,
-            0.25,
-        ),
-        (
-            SurfacingMeshKind::FitNurbsFromMesh,
+            Mk::FitNurbsFromMesh,
             "FitNurbsFromMesh",
             "Fit NURBS from Mesh",
             3,
@@ -457,4 +393,69 @@ fn deform_axis_origin_measurably_changes_all_deform_modes() {
             "{kind:?}: axisOrigin shift must measurably move CVs (max_delta={max_delta})"
         );
     }
+}
+
+#[test]
+fn nurbs_to_mesh_solid_vs_sheet_produces_distinct_bodies() {
+    let mesh = sample_wavy_grid_mesh(4, 0.25);
+    let sheet_op = SurfacingOperation::MeshSurface {
+        kind: SurfacingMeshKind::NurbsToMesh,
+        mesh: mesh.clone(),
+        iterations: 0,
+        factor: 0.0,
+    };
+    let solid_op = SurfacingOperation::MeshSurface {
+        kind: SurfacingMeshKind::NurbsToMesh,
+        mesh,
+        iterations: 1,
+        factor: 0.0,
+    };
+    let sheet_body = sheet_op.build_body_model().expect("sheet mesh body");
+    let solid_body = solid_op.build_body_model().expect("solid mesh body");
+    assert!(!sheet_body.solid && sheet_body.faces.len() == 1);
+    assert!(solid_body.solid && solid_body.faces.len() == 6);
+    assert!(solid_op.build_patch().is_err());
+
+    let flat_solid = SurfacingOperation::MeshSurface {
+        kind: SurfacingMeshKind::NurbsToMesh,
+        mesh: sample_wavy_grid_mesh(4, 0.0),
+        iterations: 1,
+        factor: 0.0,
+    };
+    assert!(flat_solid.build_body_model().is_err());
+}
+
+#[test]
+fn fit_nurbs_from_mesh_preserves_degrees_4_and_5_and_rejects_out_of_range() {
+    let dense = sample_wavy_grid_mesh(6, 0.2);
+    for deg in [4u32, 5u32] {
+        let op = SurfacingOperation::MeshSurface {
+            kind: SurfacingMeshKind::FitNurbsFromMesh,
+            mesh: dense.clone(),
+            iterations: deg,
+            factor: f64::from(deg),
+        };
+        let patch = op.build_patch().expect("degree 4..=5 fit");
+        assert_eq!(patch.u_degree, deg as usize);
+        assert_eq!(patch.v_degree, deg as usize);
+    }
+    for (iters, factor) in [(6, 3.0), (3, 6.0), (3, -1.0)] {
+        let bad = SurfacingOperation::MeshSurface {
+            kind: SurfacingMeshKind::FitNurbsFromMesh,
+            mesh: dense.clone(),
+            iterations: iters,
+            factor,
+        };
+        assert!(
+            bad.build_patch().is_err(),
+            "expected error for ({iters}, {factor})"
+        );
+    }
+    let too_coarse = SurfacingOperation::MeshSurface {
+        kind: SurfacingMeshKind::FitNurbsFromMesh,
+        mesh: sample_wavy_grid_mesh(4, 0.2),
+        iterations: 4,
+        factor: 4.0,
+    };
+    assert!(too_coarse.build_patch().is_err());
 }

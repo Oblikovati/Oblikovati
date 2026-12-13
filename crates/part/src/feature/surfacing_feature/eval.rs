@@ -3,41 +3,215 @@
 //! or ADR-0044 `BrepBodyModel` (#4251, #4252, #4253, #4254, #4257, #4261).
 
 use super::cv_sculpt::eval_cv_sculpt;
-use super::eval_ext::{eval_curve_3d_body, eval_deform_surface, eval_mesh_surface};
+use super::eval_ext::{
+    DeformSurfaceInput, eval_curve_3d_body, eval_deform_surface, eval_mesh_surface,
+    eval_solid_mesh_body, is_solid_mesh_mode,
+};
 use super::eval_helpers::{apply_crown_and_mode, build_subd_body_model, resolve_extend_distance};
-use super::eval_primitives::{body_only_err, eval_primitive_body, eval_primitive_patch};
+use super::eval_primitives::{
+    ConePatchInput, CylinderPatchInput, body_only_err, eval_cone_patch, eval_cylinder_patch,
+    eval_primitive_body,
+};
 use super::{SurfaceTrimTool, SurfacingCurveKind, SurfacingMeshKind, SurfacingOperation};
 use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::surfacing::advanced_ops::offset_surface;
 use crate::surfacing::align_rebuild::{
-    align_surface_edge_with_options, fair_surface_with_options, rebuild_surface_with_options,
+    AlignSurfaceOptions, align_surface_edge_with_options, fair_surface_with_options,
+    rebuild_surface_with_options,
 };
 use crate::surfacing::fillets_blends::{
     FilletTrimType, build_flange, build_freeform_blend, build_surface_fillet,
 };
 use crate::surfacing::primary_surfaces::{
-    NurbsSurfacePatch, PrimarySurfaceError, rail_surface, revolve_nurbs_surface, skin_surface,
-    skin_surface_with_options, square_coons_patch,
+    NurbsSurfacePatch, PrimarySurfaceError, primitive_plane_with_options,
+    primitive_sphere_with_options, primitive_torus_with_options, rail_surface,
+    revolve_nurbs_surface, skin_surface, skin_surface_with_options, square_coons_patch,
 };
+use crate::surfacing::symmetry::SurfaceBoundaryEdge;
 use crate::surfacing::trim_extend::{
     ExtendMode, TrimKeepRegion, extend_surface_edge, trim_body_by_3d_curve, trim_body_by_plane,
     trim_body_with_uv_loop, trim_surface_by_3d_curve, trim_surface_by_plane,
     trim_surface_with_uv_loop, untrim_surface,
 };
+use crate::surfacing::{ContinuityOrder, NurbsCurve3D};
 
 impl SurfacingOperation {
     /// Evaluate this operation into its exact NURBS surface patch (for untrimmed single-patch ops).
     pub fn build_patch(&self) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-        if let Some(res) = self.eval_primary_patch() {
-            return res;
+        use SurfacingOperation as Op;
+        match self {
+            Op::Skin { sections, options } => eval_skin_patch(sections, options.as_ref()),
+            Op::Rail {
+                profile,
+                rail_1,
+                rail_2,
+                crown,
+                parallel,
+                ..
+            } => eval_rail_patch(profile, rail_1, rail_2.as_ref(), *crown, *parallel),
+            Op::Square {
+                c0,
+                c1,
+                d0,
+                d1,
+                crown,
+                ..
+            } => eval_square_patch(c0, c1, d0, d1, *crown),
+            Op::Revolve {
+                profile,
+                axis_origin,
+                axis_dir,
+                angle_rad,
+            } => revolve_nurbs_surface(profile, *axis_origin, *axis_dir, *angle_rad),
+            Op::PrimitivePlane {
+                origin,
+                u_axis,
+                v_axis,
+                width,
+                height,
+                degree,
+                spans,
+            } => primitive_plane_with_options(
+                *origin, *u_axis, *v_axis, *width, *height, *degree, *spans,
+            ),
+            Op::PrimitiveCylinder {
+                origin,
+                axis,
+                radius,
+                height,
+                degree,
+                spans,
+                sweep,
+                caps,
+            } => eval_cylinder_patch(CylinderPatchInput {
+                origin: *origin,
+                axis: *axis,
+                radius: *radius,
+                height: *height,
+                degree: *degree,
+                spans: *spans,
+                sweep: *sweep,
+                caps: *caps,
+            }),
+            Op::PrimitiveSphere {
+                center,
+                radius,
+                degree,
+                spans,
+                sweep,
+            } => primitive_sphere_with_options(*center, *radius, *degree, *spans, *sweep),
+            Op::PrimitiveCone {
+                origin,
+                axis,
+                bottom_radius,
+                top_radius,
+                height,
+                degree,
+                spans,
+                sweep,
+                caps,
+            } => eval_cone_patch(ConePatchInput {
+                origin: *origin,
+                axis: *axis,
+                bottom_radius: *bottom_radius,
+                top_radius: *top_radius,
+                height: *height,
+                degree: *degree,
+                spans: *spans,
+                sweep: *sweep,
+                caps: *caps,
+            }),
+            Op::PrimitiveTorus {
+                center: c,
+                axis: a,
+                major_radius: r_maj,
+                minor_radius: r_min,
+                degree: d,
+                spans: s,
+                sweep: w,
+            } => primitive_torus_with_options(*c, *a, *r_maj, *r_min, *d, *s, *w),
+            Op::PrimitiveCube { .. } => body_only_err("PrimitiveCube produces a 6-face B-Rep body"),
+            Op::SetPlanar { .. } => body_only_err("SetPlanar produces a trimmed B-Rep body"),
+            Op::SurfaceOffset {
+                base_surface,
+                distance,
+            } => offset_surface(base_surface, *distance).map_err(PrimarySurfaceError::InvalidInput),
+            Op::FreeformBlend { spec } => {
+                build_freeform_blend(spec).map_err(PrimarySurfaceError::InvalidInput)
+            }
+            Op::Flange { spec } => build_flange(spec).map_err(PrimarySurfaceError::InvalidInput),
+            Op::SurfaceFillet { spec } => eval_fillet_patch(spec),
+            Op::TrimSurface { .. } => body_only_err("TrimSurface produces a trimmed B-Rep body"),
+            Op::UntrimSurface { .. } => body_only_err("UntrimSurface operates on a B-Rep body"),
+            Op::ExtendSurface {
+                base_surface,
+                edge,
+                distance,
+                percent,
+                mode,
+                merge,
+            } => eval_extend_patch(base_surface, *edge, *distance, *percent, *mode, *merge),
+            Op::AlignSurface {
+                master_surface: m,
+                master_edge: me,
+                slave_surface: s,
+                slave_edge: se,
+                continuity: c,
+                gap: g,
+                options: opt,
+            } => eval_align_patch(m, *me, s, *se, *c, *g, *opt),
+            Op::RebuildSurface {
+                base_surface: b,
+                u_degree: ud,
+                v_degree: vd,
+                u_spans: us,
+                v_spans: vs,
+                non_rational: nr,
+                max_deviation: md,
+            } => eval_rebuild_patch(b, *ud, *vd, *us, *vs, *nr, *md),
+            Op::FairSurface {
+                base_surface: b,
+                smoothing_factor: sf,
+                iterations: it,
+                lock_boundary: lb,
+                smooth_u: su,
+                smooth_v: sv,
+                edge_influence: ei,
+            } => eval_fair_patch(b, *sf, *it, *lb, *su, *sv, *ei),
+            Op::SubdSurface { .. } => {
+                body_only_err("SubdSurface produces a multi-patch NURBS B-Rep body")
+            }
+            Op::Curve3D { .. } => body_only_err("Curve3D produces a 0-face 3D wire B-Rep body"),
+            Op::DeformSurface {
+                kind,
+                base_surface,
+                magnitude,
+                axis,
+                axis_origin,
+                range_min,
+                range_max,
+                lattice_counts,
+            } => eval_deform_surface(&DeformSurfaceInput {
+                kind: *kind,
+                base_surface,
+                magnitude: *magnitude,
+                axis: *axis,
+                axis_origin: *axis_origin,
+                range_min: *range_min,
+                range_max: *range_max,
+                lattice_counts: *lattice_counts,
+            }),
+            Op::MeshSurface {
+                kind,
+                mesh,
+                iterations,
+                factor,
+            } => eval_mesh_surface(*kind, mesh, *iterations, *factor),
+            Op::CvSculpt {
+                base_surface,
+                offsets,
+            } => eval_cv_sculpt(base_surface, offsets),
         }
-        if let Some(res) = eval_primitive_patch(self) {
-            return res;
-        }
-        if let Some(res) = self.eval_modify_patch() {
-            return res;
-        }
-        self.eval_ext_patch()
     }
 
     /// Evaluate this operation into an ADR-0044 `BrepBodyModel`.
@@ -45,7 +219,7 @@ impl SurfacingOperation {
         if let Some(res) = eval_primitive_body(self) {
             return res;
         }
-        if let Some(res) = self.eval_trim_or_subd_body() {
+        if let Some(res) = self.eval_special_body() {
             return res;
         }
         self.build_patch()
@@ -72,64 +246,13 @@ impl SurfacingOperation {
         }
     }
 
-    fn eval_primary_patch(&self) -> Option<Result<NurbsSurfacePatch, PrimarySurfaceError>> {
-        match self {
-            Self::Skin { sections, options } => Some(eval_skin_patch(sections, options.as_ref())),
-            Self::Rail { .. } => Some(eval_rail_op(self)),
-            Self::Square { .. } => Some(eval_square_op(self)),
-            Self::Revolve { .. } => Some(eval_revolve_op(self)),
-            Self::SurfaceOffset {
-                base_surface,
-                distance,
-            } => Some(
-                offset_surface(base_surface, *distance).map_err(PrimarySurfaceError::InvalidInput),
-            ),
-            Self::FreeformBlend { spec } => {
-                Some(build_freeform_blend(spec).map_err(PrimarySurfaceError::InvalidInput))
-            }
-            Self::Flange { spec } => {
-                Some(build_flange(spec).map_err(PrimarySurfaceError::InvalidInput))
-            }
-            _ => None,
-        }
+    fn eval_special_body(&self) -> Option<Result<BrepBodyModel, String>> {
+        self.try_eval_trim_or_untrim_body()
+            .or_else(|| self.try_eval_subd_body())
+            .or_else(|| self.try_eval_curve_or_solid_mesh_body())
     }
 
-    fn eval_modify_patch(&self) -> Option<Result<NurbsSurfacePatch, PrimarySurfaceError>> {
-        match self {
-            Self::SurfaceFillet { spec } => Some(eval_fillet_patch(spec)),
-            Self::ExtendSurface { .. } => Some(eval_extend_op(self)),
-            Self::AlignSurface { .. } => Some(eval_align_op(self)),
-            Self::RebuildSurface { .. } => Some(eval_rebuild_op(self)),
-            Self::FairSurface { .. } => Some(eval_fair_op(self)),
-            _ => None,
-        }
-    }
-
-    fn eval_ext_patch(&self) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-        match self {
-            Self::SetPlanar { .. } => body_only_err("SetPlanar produces a trimmed B-Rep body"),
-            Self::TrimSurface { .. } => body_only_err("TrimSurface produces a trimmed B-Rep body"),
-            Self::UntrimSurface { .. } => body_only_err("UntrimSurface operates on a B-Rep body"),
-            Self::SubdSurface { .. } => {
-                body_only_err("SubdSurface produces a multi-patch NURBS B-Rep body")
-            }
-            Self::Curve3D { .. } => body_only_err("Curve3D produces a 0-face 3D wire B-Rep body"),
-            Self::DeformSurface { .. } => eval_deform_op(self),
-            Self::MeshSurface {
-                kind,
-                mesh,
-                iterations,
-                factor,
-            } => eval_mesh_surface(*kind, mesh, *iterations, *factor),
-            Self::CvSculpt {
-                base_surface,
-                offsets,
-            } => eval_cv_sculpt(base_surface, offsets),
-            _ => unreachable!("handled by earlier patch groups"),
-        }
-    }
-
-    fn eval_trim_or_subd_body(&self) -> Option<Result<BrepBodyModel, String>> {
+    fn try_eval_trim_or_untrim_body(&self) -> Option<Result<BrepBodyModel, String>> {
         match self {
             Self::TrimSurface {
                 base_surface,
@@ -145,15 +268,46 @@ impl SurfacingOperation {
             Self::UntrimSurface { body, face_index } => {
                 Some(untrim_surface(body, *face_index).map_err(|e| e.to_string()))
             }
-            Self::SubdSurface { .. } => Some(eval_subd_op(self)),
+            _ => None,
+        }
+    }
+
+    fn try_eval_subd_body(&self) -> Option<Result<BrepBodyModel, String>> {
+        let Self::SubdSurface {
+            vertices,
+            faces,
+            subdiv_levels,
+            edge_creases,
+            vertex_creases,
+        } = self
+        else {
+            return None;
+        };
+        Some(build_subd_body_model(
+            vertices,
+            faces,
+            *subdiv_levels,
+            edge_creases,
+            vertex_creases,
+        ))
+    }
+
+    fn try_eval_curve_or_solid_mesh_body(&self) -> Option<Result<BrepBodyModel, String>> {
+        match self {
             Self::Curve3D { curve, .. } => Some(eval_curve_3d_body(curve)),
+            Self::MeshSurface {
+                kind: SurfacingMeshKind::NurbsToMesh,
+                mesh,
+                iterations,
+                factor,
+            } if is_solid_mesh_mode(*iterations, *factor) => Some(eval_solid_mesh_body(mesh)),
             _ => None,
         }
     }
 }
 
 fn eval_skin_patch(
-    sections: &[crate::surfacing::NurbsCurve3D],
+    sections: &[NurbsCurve3D],
     options: Option<&crate::surfacing::primary_surfaces::SkinOptions>,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
     match options {
@@ -162,55 +316,32 @@ fn eval_skin_patch(
     }
 }
 
-fn eval_rail_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let SurfacingOperation::Rail {
-        profile,
-        rail_1,
-        rail_2,
-        crown,
-        parallel,
-        ..
-    } = op
-    else {
-        unreachable!();
-    };
-    let mut patch = rail_surface(profile, rail_1, rail_2.as_ref())?;
-    if crown.abs() > crate::tolerances::DIRECTION_TOL || *parallel {
-        apply_crown_and_mode(&mut patch, *crown, *parallel);
+fn eval_rail_patch(
+    profile: &NurbsCurve3D,
+    rail_1: &NurbsCurve3D,
+    rail_2: Option<&NurbsCurve3D>,
+    crown: f64,
+    parallel: bool,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    let mut patch = rail_surface(profile, rail_1, rail_2)?;
+    if crown.abs() > crate::tolerances::DIRECTION_TOL || parallel {
+        apply_crown_and_mode(&mut patch, crown, parallel);
     }
     Ok(patch)
 }
 
-fn eval_square_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let SurfacingOperation::Square {
-        c0,
-        c1,
-        d0,
-        d1,
-        crown,
-        ..
-    } = op
-    else {
-        unreachable!();
-    };
+fn eval_square_patch(
+    c0: &NurbsCurve3D,
+    c1: &NurbsCurve3D,
+    d0: &NurbsCurve3D,
+    d1: &NurbsCurve3D,
+    crown: f64,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
     let mut patch = square_coons_patch(c0, c1, d0, d1)?;
     if crown.abs() > crate::tolerances::DIRECTION_TOL {
-        apply_crown_and_mode(&mut patch, *crown, false);
+        apply_crown_and_mode(&mut patch, crown, false);
     }
     Ok(patch)
-}
-
-fn eval_revolve_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let SurfacingOperation::Revolve {
-        profile,
-        axis_origin,
-        axis_dir,
-        angle_rad,
-    } = op
-    else {
-        unreachable!();
-    };
-    revolve_nurbs_surface(profile, *axis_origin, *axis_dir, *angle_rad)
 }
 
 fn eval_fillet_patch(
@@ -222,155 +353,82 @@ fn eval_fillet_patch(
     build_surface_fillet(spec).map_err(PrimarySurfaceError::InvalidInput)
 }
 
-fn eval_extend_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let SurfacingOperation::ExtendSurface {
-        base_surface,
-        edge,
-        distance,
-        percent,
-        mode,
-        merge,
-    } = op
-    else {
-        unreachable!();
-    };
-    let dist = resolve_extend_distance(base_surface, *edge, *distance, *percent)
+fn eval_extend_patch(
+    base_surface: &NurbsSurfacePatch,
+    edge: SurfaceBoundaryEdge,
+    distance: Option<f64>,
+    percent: Option<f64>,
+    mode: ExtendMode,
+    merge: bool,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    let dist = resolve_extend_distance(base_surface, edge, distance, percent)
         .map_err(PrimarySurfaceError::InvalidInput)?;
-    let effective = if *merge { ExtendMode::Merge } else { *mode };
-    extend_surface_edge(base_surface, *edge, dist, effective)
+    let effective = if merge { ExtendMode::Merge } else { mode };
+    extend_surface_edge(base_surface, edge, dist, effective)
         .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))
 }
 
-fn eval_align_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let SurfacingOperation::AlignSurface {
+fn eval_align_patch(
+    master_surface: &NurbsSurfacePatch,
+    master_edge: SurfaceBoundaryEdge,
+    slave_surface: &NurbsSurfacePatch,
+    slave_edge: SurfaceBoundaryEdge,
+    continuity: ContinuityOrder,
+    gap: Option<f64>,
+    options: Option<AlignSurfaceOptions>,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    validate_align_gap(gap)?;
+    align_surface_edge_with_options(
         master_surface,
         master_edge,
         slave_surface,
         slave_edge,
         continuity,
-        gap,
-        options,
-    } = op
-    else {
-        unreachable!();
-    };
-    if let Some(g) = *gap
+        options.unwrap_or_default(),
+    )
+    .map_err(PrimarySurfaceError::InvalidInput)
+}
+
+fn validate_align_gap(gap: Option<f64>) -> Result<(), PrimarySurfaceError> {
+    if let Some(g) = gap
         && (!g.is_finite() || !(0.0..=100.0).contains(&g))
     {
         return Err(PrimarySurfaceError::InvalidInput(format!(
             "alignSurface: gap ({g}) out of 0..=100"
         )));
     }
-    align_surface_edge_with_options(
-        master_surface,
-        *master_edge,
-        slave_surface,
-        *slave_edge,
-        *continuity,
-        options.unwrap_or_default(),
-    )
-    .map_err(PrimarySurfaceError::InvalidInput)
+    Ok(())
 }
 
-fn eval_rebuild_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let SurfacingOperation::RebuildSurface {
-        base_surface,
-        u_degree,
-        v_degree,
-        u_spans,
-        v_spans,
-        non_rational,
-        max_deviation,
-    } = op
-    else {
-        unreachable!();
-    };
-    rebuild_surface_with_options(
-        base_surface,
-        *u_degree,
-        *v_degree,
-        *u_spans,
-        *v_spans,
-        *non_rational,
-        *max_deviation,
-    )
-    .map(|res| res.patch)
-    .map_err(PrimarySurfaceError::InvalidInput)
+fn eval_rebuild_patch(
+    base: &NurbsSurfacePatch,
+    u_deg: usize,
+    v_deg: usize,
+    u_spans: usize,
+    v_spans: usize,
+    non_rational: bool,
+    max_dev: Option<f64>,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    rebuild_surface_with_options(base, u_deg, v_deg, u_spans, v_spans, non_rational, max_dev)
+        .map(|res| res.patch)
+        .map_err(PrimarySurfaceError::InvalidInput)
 }
 
-fn eval_fair_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let SurfacingOperation::FairSurface {
-        base_surface,
-        smoothing_factor,
-        iterations,
-        lock_boundary,
-        smooth_u,
-        smooth_v,
-        edge_influence,
-    } = op
-    else {
-        unreachable!();
-    };
-    fair_surface_with_options(
-        base_surface,
-        *smoothing_factor,
-        *iterations,
-        *lock_boundary,
-        *smooth_u,
-        *smooth_v,
-        *edge_influence,
-    )
-    .map_err(PrimarySurfaceError::InvalidInput)
-}
-
-fn eval_deform_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let SurfacingOperation::DeformSurface {
-        kind,
-        base_surface,
-        magnitude,
-        axis,
-        axis_origin,
-        range_min,
-        range_max,
-        lattice_counts,
-    } = op
-    else {
-        unreachable!();
-    };
-    eval_deform_surface(
-        *kind,
-        base_surface,
-        *magnitude,
-        *axis,
-        *axis_origin,
-        *range_min,
-        *range_max,
-        *lattice_counts,
-    )
-}
-
-fn eval_subd_op(op: &SurfacingOperation) -> Result<BrepBodyModel, String> {
-    let SurfacingOperation::SubdSurface {
-        vertices,
-        faces,
-        subdiv_levels,
-        edge_creases,
-        vertex_creases,
-    } = op
-    else {
-        unreachable!();
-    };
-    build_subd_body_model(
-        vertices,
-        faces,
-        *subdiv_levels,
-        edge_creases,
-        vertex_creases,
-    )
+fn eval_fair_patch(
+    base: &NurbsSurfacePatch,
+    smooth: f64,
+    iters: usize,
+    lock: bool,
+    smooth_u: bool,
+    smooth_v: bool,
+    edge_inf: f64,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    fair_surface_with_options(base, smooth, iters, lock, smooth_u, smooth_v, edge_inf)
+        .map_err(PrimarySurfaceError::InvalidInput)
 }
 
 fn eval_trim_body(
-    base_surface: &NurbsSurfacePatch,
+    base: &NurbsSurfacePatch,
     base_body: Option<&BrepBodyModel>,
     tool: &SurfaceTrimTool,
     keep: TrimKeepRegion,
@@ -378,18 +436,16 @@ fn eval_trim_body(
     if let Some(body) = base_body {
         return eval_trim_existing_body(body, tool, keep);
     }
-    match tool {
-        SurfaceTrimTool::UvLoop { uv_loop } => {
-            trim_surface_with_uv_loop(base_surface, uv_loop, keep)
-        }
+    let res = match tool {
+        SurfaceTrimTool::UvLoop { uv_loop } => trim_surface_with_uv_loop(base, uv_loop, keep),
         SurfaceTrimTool::Curve3D { curve, direction } => {
-            trim_surface_by_3d_curve(base_surface, curve, *direction, keep)
+            trim_surface_by_3d_curve(base, curve, *direction, keep)
         }
         SurfaceTrimTool::Plane { origin, normal } => {
-            trim_surface_by_plane(base_surface, *origin, *normal, keep)
+            trim_surface_by_plane(base, *origin, *normal, keep)
         }
-    }
-    .map_err(|e| e.to_string())
+    };
+    res.map_err(|e| e.to_string())
 }
 
 fn eval_trim_existing_body(

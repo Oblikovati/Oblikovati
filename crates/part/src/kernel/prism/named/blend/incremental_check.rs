@@ -75,45 +75,12 @@ pub(crate) struct TargetTopologySnapshot {
 }
 
 impl TargetTopologySnapshot {
-    pub(crate) fn capture(target: &Shape, context: &str) -> Result<Self, String> {
-        let mut faces = IndexedMapOfShape::default();
-        topexp::map_shapes_of_type(target, ShapeEnum::Face, &mut faces)
-            .map_err(|cause| format!("{context}: map target faces: {cause}"))?;
-        let mut face_orientations = Vec::with_capacity(faces.extent());
-        let mut face_tolerances = Vec::with_capacity(faces.extent());
-        for idx in 1..=faces.extent() {
-            let face = faces.find_key(idx).map_err(|cause| cause.to_string())?;
-            face_orientations.push(face.orientation());
-            let tol = topods::face(face)
-                .and_then(|f| BRepTool::face_tolerance(&f))
-                .unwrap_or(f64::NAN);
-            face_tolerances.push(tol);
-        }
-
-        let mut edges = IndexedMapOfShape::default();
-        topexp::map_shapes_of_type(target, ShapeEnum::Edge, &mut edges)
-            .map_err(|cause| format!("{context}: map target edges: {cause}"))?;
-        let mut edge_tolerances = Vec::with_capacity(edges.extent());
-        for idx in 1..=edges.extent() {
-            let edge = edges.find_key(idx).map_err(|cause| cause.to_string())?;
-            let tol = topods::edge(edge)
-                .and_then(|e| BRepTool::edge_tolerance(&e))
-                .unwrap_or(f64::NAN);
-            edge_tolerances.push(tol);
-        }
-
-        let mut vertices = IndexedMapOfShape::default();
-        topexp::map_shapes_of_type(target, ShapeEnum::Vertex, &mut vertices)
-            .map_err(|cause| format!("{context}: map target vertices: {cause}"))?;
-        let mut vertex_tolerances = Vec::with_capacity(vertices.extent());
-        for idx in 1..=vertices.extent() {
-            let vertex = vertices.find_key(idx).map_err(|cause| cause.to_string())?;
-            let tol = topods::vertex(vertex)
-                .and_then(|v| BRepTool::vertex_tolerance(&v))
-                .unwrap_or(f64::NAN);
-            vertex_tolerances.push(tol);
-        }
-
+    pub(crate) fn capture(target: &Shape, ctx: &str) -> Result<Self, String> {
+        let (faces, face_orientations, face_tolerances) = capture_face_snapshot(target, ctx)?;
+        let (edges, edge_tolerances) =
+            capture_entity_tolerances(target, ShapeEnum::Edge, "edges", ctx, read_edge_tol)?;
+        let (vertices, vertex_tolerances) =
+            capture_entity_tolerances(target, ShapeEnum::Vertex, "vertices", ctx, read_vertex_tol)?;
         Ok(Self {
             faces,
             face_orientations,
@@ -145,6 +112,59 @@ impl TargetTopologySnapshot {
         let prev = tolerances[idx - 1];
         prev.is_finite() && tolerance.is_finite() && tolerance <= prev
     }
+}
+
+fn capture_face_snapshot(
+    target: &Shape,
+    context: &str,
+) -> Result<(IndexedMapOfShape, Vec<Orientation>, Vec<f64>), String> {
+    let mut faces = IndexedMapOfShape::default();
+    topexp::map_shapes_of_type(target, ShapeEnum::Face, &mut faces)
+        .map_err(|cause| format!("{context}: map target faces: {cause}"))?;
+    let mut orientations = Vec::with_capacity(faces.extent());
+    let mut tolerances = Vec::with_capacity(faces.extent());
+    for idx in 1..=faces.extent() {
+        let face = faces.find_key(idx).map_err(|cause| cause.to_string())?;
+        orientations.push(face.orientation());
+        tolerances.push(read_face_tol(face));
+    }
+    Ok((faces, orientations, tolerances))
+}
+
+fn capture_entity_tolerances(
+    target: &Shape,
+    kind: ShapeEnum,
+    label: &str,
+    context: &str,
+    read_tol: fn(&Shape) -> f64,
+) -> Result<(IndexedMapOfShape, Vec<f64>), String> {
+    let mut map = IndexedMapOfShape::default();
+    topexp::map_shapes_of_type(target, kind, &mut map)
+        .map_err(|cause| format!("{context}: map target {label}: {cause}"))?;
+    let mut tolerances = Vec::with_capacity(map.extent());
+    for idx in 1..=map.extent() {
+        let entity = map.find_key(idx).map_err(|cause| cause.to_string())?;
+        tolerances.push(read_tol(entity));
+    }
+    Ok((map, tolerances))
+}
+
+fn read_face_tol(shape: &Shape) -> f64 {
+    topods::face(shape)
+        .and_then(|f| BRepTool::face_tolerance(&f))
+        .unwrap_or(f64::NAN)
+}
+
+fn read_edge_tol(shape: &Shape) -> f64 {
+    topods::edge(shape)
+        .and_then(|e| BRepTool::edge_tolerance(&e))
+        .unwrap_or(f64::NAN)
+}
+
+fn read_vertex_tol(shape: &Shape) -> f64 {
+    topods::vertex(shape)
+        .and_then(|v| BRepTool::vertex_tolerance(&v))
+        .unwrap_or(f64::NAN)
 }
 
 /// Validate a Boolean result solid incrementally against a pre-Boolean target snapshot.
@@ -259,6 +279,16 @@ fn face_unchanged_from_target(
     Ok(true)
 }
 
+struct IncrementalVolumeContext<'a> {
+    result: &'a Shape,
+    result_faces: &'a IndexedMapOfShape,
+    cached_map: &'a IndexedMapOfShape,
+    cached_entries: &'a [FaceVolumeEntry],
+    xy_plane: Plane3,
+    flags: VolumeGKFlags,
+    context: &'a str,
+}
+
 /// Compute exact analytic volume & centroid incrementally by reusing cached per-face
 /// world-XY-plane Gauss-Kronrod integrals for faces unchanged from `target`.
 pub(crate) fn incremental_analytic_properties(
@@ -270,21 +300,24 @@ pub(crate) fn incremental_analytic_properties(
     let mut result_faces = IndexedMapOfShape::default();
     topexp::map_shapes_of_type(result, ShapeEnum::Face, &mut result_faces)
         .map_err(|cause| format!("{context}: map result faces: {cause}"))?;
-    let xy_plane = world_xy_plane()?;
-    let flags = VolumeGKFlags {
+    let ctx = IncrementalVolumeContext {
+        result,
+        result_faces: &result_faces,
+        cached_map: &cached_map,
+        cached_entries,
+        xy_plane: world_xy_plane()?,
+        flags: volume_gk_flags(),
+        context,
+    };
+    accumulate_incremental_faces(&ctx)
+}
+
+fn volume_gk_flags() -> VolumeGKFlags {
+    VolumeGKFlags {
         cg_flag: true,
         i_flag: false,
         ..VolumeGKFlags::default()
-    };
-    accumulate_incremental_faces(
-        result,
-        &result_faces,
-        &cached_map,
-        cached_entries,
-        xy_plane,
-        flags,
-        context,
-    )
+    }
 }
 
 fn build_cached_face_map(
@@ -306,34 +339,22 @@ fn world_xy_plane() -> Result<Plane3, String> {
 }
 
 fn accumulate_incremental_faces(
-    result: &Shape,
-    result_faces: &IndexedMapOfShape,
-    cached_map: &IndexedMapOfShape,
-    cached_entries: &[FaceVolumeEntry],
-    xy_plane: Plane3,
-    flags: VolumeGKFlags,
-    context: &str,
+    ctx: &IncrementalVolumeContext<'_>,
 ) -> Result<(ReleaseProbeProperties, Arc<FaceVolumeCache>), String> {
     let mut total = GProps::with_location(Point3::new(0.0, 0.0, 0.0));
-    let mut next_entries = Vec::with_capacity(result_faces.extent());
-    for index in 1..=result_faces.extent() {
-        let face = result_faces
+    let mut entries = Vec::with_capacity(ctx.result_faces.extent());
+    for index in 1..=ctx.result_faces.extent() {
+        let face = ctx
+            .result_faces
             .find_key(index)
-            .map_err(|cause| format!("{context}: result face {index}: {cause}"))?;
-        let Some(props) =
-            resolve_face_volume_props(face, cached_map, cached_entries, xy_plane, flags)
-        else {
-            return fallback_full_properties(result, context);
+            .map_err(|c| format!("{}: result face {index}: {c}", ctx.context))?;
+        let Some(props) = resolve_face_volume_props(face, ctx) else {
+            return fallback_full_properties(ctx.result, ctx.context);
         };
-        record_face_volume(&mut total, &mut next_entries, face, props, context)?;
+        record_face_volume(&mut total, &mut entries, face, props, ctx.context)?;
     }
-    let properties = crate::kernel::analytic_body::geometry_integrals(&total, context)?;
-    Ok((
-        properties,
-        Arc::new(FaceVolumeCache {
-            entries: next_entries,
-        }),
-    ))
+    let props = crate::kernel::analytic_body::geometry_integrals(&total, ctx.context)?;
+    Ok((props, Arc::new(FaceVolumeCache { entries })))
 }
 
 fn record_face_volume(
@@ -363,16 +384,10 @@ fn fallback_full_properties(
     Ok((full, Arc::new(FaceVolumeCache::default())))
 }
 
-fn resolve_face_volume_props(
-    face: &Shape,
-    cached_map: &IndexedMapOfShape,
-    cached_entries: &[FaceVolumeEntry],
-    xy_plane: Plane3,
-    flags: VolumeGKFlags,
-) -> Option<GProps> {
-    let cached_idx = cached_map.find_index(face);
+fn resolve_face_volume_props(face: &Shape, ctx: &IncrementalVolumeContext<'_>) -> Option<GProps> {
+    let cached_idx = ctx.cached_map.find_index(face);
     if cached_idx > 0
-        && let Some(entry) = cached_entries.get(cached_idx - 1)
+        && let Some(entry) = ctx.cached_entries.get(cached_idx - 1)
         && entry.orientation == face.orientation()
     {
         return Some(entry.props);
@@ -381,10 +396,10 @@ fn resolve_face_volume_props(
     let status = BRepGProp::volume_properties_gk_plane(
         face,
         &mut fp,
-        xy_plane,
+        ctx.xy_plane,
         crate::tolerances::COARSE_SOLVER_TOL,
         false,
-        flags,
+        ctx.flags,
     );
     matches!(status, Ok(err) if err >= 0.0).then_some(fp)
 }
