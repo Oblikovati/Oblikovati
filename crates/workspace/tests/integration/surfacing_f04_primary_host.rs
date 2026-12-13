@@ -417,3 +417,72 @@ fn surfacing_f04_fit_surface_declines_unknown_cloud_and_invalid_dims() {
     );
     assert!(err_zero.contains("1..=5"), "{err_zero}");
 }
+
+#[test]
+fn surfacing_f04_fill_surface_continuity_changes_interior_measurably() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = PrimaryGuids::default();
+    let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
+    call(
+        &host,
+        METHOD_DOCUMENTS_CREATE,
+        json!({ "type": "part", "name": "FillCont" }),
+    );
+    let curved_wall = |p: [[f64; 3]; 4], shift: [f64; 3]| {
+        let row = |s: [f64; 3]| {
+            Some(
+                p.iter()
+                    .map(|q| Some(vec![q[0] + s[0], q[1] + s[1], q[2] + s[2]]))
+                    .collect(),
+            )
+        };
+        NetworkSurface {
+            u_curves: Some(vec![row([0.0; 3]), row(shift)]),
+            v_curves: None,
+        }
+    };
+    let c0 = [
+        [0.0, 0.0, 0.0],
+        [2.0, 0.0, 1.2],
+        [4.0, 0.0, 1.2],
+        [6.0, 0.0, 0.0],
+    ];
+    let c1 = [
+        [0.0, 6.0, 0.0],
+        [2.0, 6.0, 0.2],
+        [4.0, 6.0, 0.2],
+        [6.0, 6.0, 0.0],
+    ];
+    let d0 = [
+        [0.0, 0.0, 0.0],
+        [0.0, 2.0, 0.9],
+        [0.0, 4.0, 0.3],
+        [0.0, 6.0, 0.0],
+    ];
+    let d1 = [
+        [6.0, 0.0, 0.0],
+        [6.0, 2.0, 0.4],
+        [6.0, 4.0, 0.8],
+        [6.0, 6.0, 0.0],
+    ];
+    let fill_z = |cont: &str| {
+        add_dto(&host, &curved_wall(c0, [0.0, -2.0, 0.0]));
+        add_dto(&host, &curved_wall(d1, [2.0, 0.0, 0.0]));
+        add_dto(&host, &curved_wall(c1, [0.0, 2.0, 0.0]));
+        add_dto(&host, &curved_wall(d0, [-2.0, 0.0, 0.0]));
+        let res = add_dto(
+            &host,
+            &FillSurface {
+                continuity: cont.into(),
+                sides: 4,
+            },
+        );
+        assert!(res["health"].as_str().unwrap_or_default().is_empty());
+        eval_last_surface_center_z(&host)
+    };
+    let (z_g0, z_g1, z_g2) = (fill_z("g0"), fill_z("g1"), fill_z("g2"));
+    assert!(
+        (z_g0 - z_g1).abs() > 1e-4 && (z_g1 - z_g2).abs() > 1e-4,
+        "G0/G1/G2 continuity must change fillSurface interior: g0={z_g0}, g1={z_g1}, g2={z_g2}"
+    );
+}

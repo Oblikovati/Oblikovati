@@ -62,9 +62,29 @@ fn ensure_wire_edges(shape: Shape) -> Result<Shape, String> {
     Ok(shape)
 }
 
+fn classify_surfacing_output(
+    raw_shape: Shape,
+    has_faces: bool,
+    solid: bool,
+) -> Result<(Shape, NonParametricBaseOutputType), String> {
+    if !has_faces {
+        return Ok((
+            ensure_wire_edges(raw_shape)?,
+            NonParametricBaseOutputType::Composite,
+        ));
+    }
+    if solid && matches!(raw_shape.shape_type(), Ok(ShapeEnum::Solid)) {
+        return Ok((raw_shape, NonParametricBaseOutputType::Solid));
+    }
+    Ok((
+        wrap_faces_as_shell(raw_shape)?,
+        NonParametricBaseOutputType::Surface,
+    ))
+}
+
 impl CertifiedNamedSolidEvaluator<'_> {
     /// Evaluate a first-class `Surfacing` feature into a certified Martensite `NamedSolid`
-    /// surface or 3D wire body.
+    /// solid, surface, or 3D wire body.
     pub(super) fn evaluate_named_surfacing_feature(
         &mut self,
         feature: FeatureId,
@@ -77,15 +97,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
             .map_err(|cause| failure(EvaluationFailureKind::InvalidResult, cause))?;
         let (raw_shape, _face_keys, has_faces) = build_model_definition_shape(&body_model)
             .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
-        let (shape, output_type) = if has_faces {
-            let shell = wrap_faces_as_shell(raw_shape)
+        let (shape, output_type) =
+            classify_surfacing_output(raw_shape, has_faces, body_model.solid)
                 .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
-            (shell, NonParametricBaseOutputType::Surface)
-        } else {
-            let wire = ensure_wire_edges(raw_shape)
-                .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
-            (wire, NonParametricBaseOutputType::Composite)
-        };
         certify_shape(&shape, "surfacingFeature")
             .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;
         let topology = BlendNamedTopology::from_non_parametric_base(

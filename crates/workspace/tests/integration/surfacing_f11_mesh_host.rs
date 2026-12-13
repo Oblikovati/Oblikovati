@@ -81,6 +81,27 @@ fn sample_grid_stl() -> String {
     out
 }
 
+fn closed_tetrahedron_stl() -> String {
+    let verts = [
+        [0.0, 0.0, 0.0],
+        [4.0, 0.0, 0.0],
+        [0.0, 4.0, 0.0],
+        [0.0, 0.0, 4.0],
+    ];
+    let tris = [[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]];
+    let mut out = String::from("solid tetra\n");
+    for tri in tris {
+        out.push_str("  facet normal 0 0 1\n    outer loop\n");
+        for idx in tri {
+            let v = verts[idx];
+            out.push_str(&format!("      vertex {} {} {}\n", v[0], v[1], v[2]));
+        }
+        out.push_str("    endloop\n  endfacet\n");
+    }
+    out.push_str("endsolid tetra\n");
+    out
+}
+
 #[test]
 fn surfacing_f11_mesh_placement_and_fit_surface_roundtrip() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
@@ -91,21 +112,35 @@ fn surfacing_f11_mesh_placement_and_fit_surface_roundtrip() {
         METHOD_DOCUMENTS_CREATE,
         json!({ "type": "part", "name": "F11Mesh" }),
     );
-    let stl = sample_grid_stl();
+    let open_stl = sample_grid_stl();
+    let closed_stl = closed_tetrahedron_stl();
 
     let placed = add_dto(
         &host,
         &Mesh {
-            path: stl.clone(),
+            path: open_stl.clone(),
             solid: false,
         },
     );
     assert!(placed["health"].as_str().unwrap_or_default().is_empty());
 
+    let open_solid_err = call_err(
+        &host,
+        METHOD_FEATURES_ADD,
+        json!({
+            "kind": featureargs::KIND_MESH,
+            "args": Mesh { path: open_stl, solid: true }
+        }),
+    );
+    assert!(
+        open_solid_err.contains("watertight"),
+        "open sheet STL must be declined for solid=true: {open_solid_err}"
+    );
+
     let placed_solid = add_dto(
         &host,
         &Mesh {
-            path: stl,
+            path: closed_stl,
             solid: true,
         },
     );
@@ -115,6 +150,15 @@ fn surfacing_f11_mesh_placement_and_fit_surface_roundtrip() {
             .unwrap_or_default()
             .is_empty()
     );
+    let bodies_after_meshes = call(&host, METHOD_BODY_LIST, json!({}));
+    let body_list = bodies_after_meshes["bodies"].as_array().unwrap();
+    assert_eq!(body_list.len(), 2);
+    assert_eq!(body_list[0]["faces"].as_i64(), Some(18));
+    assert_eq!(body_list[0]["solid"].as_bool(), Some(false));
+    assert_eq!(body_list[1]["faces"].as_i64(), Some(4));
+    assert_eq!(body_list[1]["edges"].as_i64(), Some(6));
+    assert_eq!(body_list[1]["vertices"].as_i64(), Some(4));
+    assert_eq!(body_list[1]["solid"].as_bool(), Some(true));
 
     let mesh_name = placed["name"].as_str().unwrap().to_owned();
     let fitted = add_dto(
@@ -213,25 +257,40 @@ fn surfacing_f11_declines_invalid_stl_path_and_bad_fit_degree() {
     );
     assert!(unknown_cloud.contains("missing_mesh"), "{unknown_cloud}");
 
-    let placed = add_dto(
+    let placed_open = add_dto(
         &host,
         &Mesh {
             path: sample_grid_stl(),
             solid: false,
         },
     );
-    let mesh_id = placed["id"].as_u64().unwrap();
+    let open_id = placed_open["id"].as_u64().unwrap();
     let bad_solid = call_err(
         &host,
         METHOD_FEATURES_EDIT,
-        json!({ "id": mesh_id, "scalars": [{ "index": 0, "value": "250" }] }),
+        json!({ "id": open_id, "scalars": [{ "index": 0, "value": "250" }] }),
     );
     assert!(bad_solid.contains("0..=1"), "{bad_solid}");
 
+    let open_toggle_err = call_err(
+        &host,
+        METHOD_FEATURES_EDIT,
+        json!({ "id": open_id, "args": { "solid": true } }),
+    );
+    assert!(open_toggle_err.contains("watertight"), "{open_toggle_err}");
+
+    let placed_closed = add_dto(
+        &host,
+        &Mesh {
+            path: closed_tetrahedron_stl(),
+            solid: false,
+        },
+    );
+    let closed_id = placed_closed["id"].as_u64().unwrap();
     let toggled = call(
         &host,
         METHOD_FEATURES_EDIT,
-        json!({ "id": mesh_id, "args": { "solid": true } }),
+        json!({ "id": closed_id, "args": { "solid": true } }),
     );
     assert_eq!(
         toggled["feature"]["scalars"][0]["value"].as_f64(),
@@ -285,4 +344,65 @@ fn surfacing_f11_fit_surface_supports_degrees_4_and_5() {
     let edit = json!({ "id": fid, "scalars": [{ "index": 0, "value": "5" }] });
     let res = call(&host, METHOD_FEATURES_EDIT, edit);
     assert_eq!(res["feature"]["scalars"][0]["value"].as_f64(), Some(5.0));
+}
+
+fn eval_last_surface_z(host: &dyn Caller, u: f64, v: f64) -> f64 {
+    let bodies = call(host, METHOD_BODY_LIST, json!({}))["bodies"]
+        .as_array()
+        .unwrap()
+        .clone();
+    let body_key = bodies.last().unwrap()["key"].as_str().unwrap().to_owned();
+    let res = call(
+        host,
+        METHOD_BODY_FACE_EVALUATE,
+        json!({
+            "bodyKey": body_key,
+            "mode": FACE_EVAL_POINT_AT_PARAM,
+            "inputs": [u, v]
+        }),
+    );
+    res["points"].as_array().unwrap()[2].as_f64().unwrap()
+}
+
+#[test]
+fn surfacing_f11_fit_surface_honors_nu_nv_measurably() {
+    let (mut ws, mut guids) = (
+        Workspace::new(MemoryDocumentFiles::default()),
+        MeshGuids::default(),
+    );
+    let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
+    call(
+        &host,
+        METHOD_DOCUMENTS_CREATE,
+        json!({ "type": "part", "name": "F11Spans" }),
+    );
+    let m = Mesh {
+        path: dense_grid_stl(),
+        solid: false,
+    };
+    let cloud = add_dto(&host, &m)["name"].as_str().unwrap().to_owned();
+    add_dto(
+        &host,
+        &FitSurface {
+            cloud: cloud.clone(),
+            degree: 3,
+            nu: 4,
+            nv: 4,
+        },
+    );
+    let z_4x4 = eval_last_surface_z(&host, 0.35, 0.35);
+    add_dto(
+        &host,
+        &FitSurface {
+            cloud,
+            degree: 3,
+            nu: 6,
+            nv: 5,
+        },
+    );
+    let z_6x5 = eval_last_surface_z(&host, 0.35, 0.35);
+    assert!(
+        (z_6x5 - z_4x4).abs() > 1e-4,
+        "target_spans nu/nv must measurably change fitted surface: 4x4={z_4x4}, 6x5={z_6x5}"
+    );
 }
