@@ -20,7 +20,7 @@ use crate::{
         },
     },
     surfacing::{
-        NurbsCurve3D,
+        KnotSpacing, NurbsCurve3D,
         blend_curve::{BlendBetweenCurvesOptions, CurveEnd, build_blend_between_curves},
     },
 };
@@ -89,7 +89,42 @@ fn build_edit_point_nurbs(args: EditPointCurve) -> Result<NurbsCurve3D, DomainEr
         return Err(wire_err(KIND_EDIT_POINT_CURVE, "at least 2 points"));
     }
     let deg = resolve_curve_degree(args.degree, pts.len(), "editPointCurve.degree")?;
-    NurbsCurve3D::interpolate_edit_points(deg, &pts).map_err(|e| wire_err(KIND_EDIT_POINT_CURVE, e))
+    let spacing = parse_parametrization(&args.parametrization)?;
+    let curve = NurbsCurve3D::interpolate_edit_points_with_options(
+        deg,
+        &pts,
+        spacing,
+        args.progressive_degree,
+    )
+    .map_err(|e| wire_err(KIND_EDIT_POINT_CURVE, e))?;
+    apply_edit_point_overrides(curve, args.weights, args.knots)
+}
+
+fn parse_parametrization(raw: &str) -> Result<KnotSpacing, DomainError> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "" | "chord" => Ok(KnotSpacing::Chord),
+        "uniform" => Ok(KnotSpacing::Uniform),
+        "centripetal" => Ok(KnotSpacing::Centripetal),
+        other => Err(wire_err(
+            "editPointCurve.parametrization",
+            format!("uniform, chord, or centripetal, got {other:?}"),
+        )),
+    }
+}
+
+fn apply_edit_point_overrides(
+    curve: NurbsCurve3D,
+    weights: Option<Vec<f64>>,
+    knots: Option<Vec<f64>>,
+) -> Result<NurbsCurve3D, DomainError> {
+    let weights = weights.filter(|w| !w.is_empty());
+    let knots = knots.filter(|k| !k.is_empty());
+    if weights.is_none() && knots.is_none() {
+        return Ok(curve);
+    }
+    let final_knots = knots.unwrap_or(curve.knots);
+    NurbsCurve3D::from_explicit(curve.degree, curve.control_points, weights, final_knots)
+        .map_err(|e| wire_err(KIND_EDIT_POINT_CURVE, e))
 }
 
 fn resolve_curve_degree(raw: i64, point_count: usize, label: &str) -> Result<usize, DomainError> {

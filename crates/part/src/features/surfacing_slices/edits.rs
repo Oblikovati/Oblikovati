@@ -7,7 +7,7 @@ use crate::{
     feature::{
         boundary_patch::BoundaryPatchDefinition,
         ruled_surface::RuledSurfaceDefinition,
-        surfacing_feature::{SurfacingFeatureDefinition, SurfacingOperation},
+        surfacing_feature::{MeshFeatureOptions, SurfacingFeatureDefinition, SurfacingOperation},
     },
     features::spec::prelude::*,
     surfacing::primary_surfaces::{SkinCrownMode, SkinOptions},
@@ -18,8 +18,21 @@ pub(super) fn rebuild_surfacing(
     op: SurfacingOperation,
     label: &str,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let mut def = SurfacingFeatureDefinition::new_with_refs(op, base.input_refs().clone())
-        .map_err(|e| wire_err(label, e))?;
+    rebuild_surfacing_with_mesh_options(base, op, base.mesh_options(), label)
+}
+
+pub(super) fn rebuild_surfacing_with_mesh_options(
+    base: &SurfacingFeatureDefinition,
+    op: SurfacingOperation,
+    mesh_options: Option<MeshFeatureOptions>,
+    label: &str,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let mut def = SurfacingFeatureDefinition::new_with_mesh_options(
+        op,
+        base.input_refs().clone(),
+        mesh_options,
+    )
+    .map_err(|e| wire_err(label, e))?;
     if let Some(recipe) = base.curve_edit_recipe() {
         def = def.with_curve_edit_recipe(recipe.clone());
     }
@@ -224,7 +237,7 @@ pub(super) fn fit_edit(
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let deg = parse_bounded_int(first_scalar_f64(req)?, 1, 3, "fitSurface.degree")? as u32;
+    let deg = parse_bounded_int(first_scalar_f64(req)?, 1, 5, "fitSurface.degree")? as u32;
     let PartFeatureDefinition::Surfacing(s) = current else {
         return Err(wire_err("fitSurface.edit", "FitSurface definition"));
     };
@@ -244,15 +257,7 @@ pub(super) fn parse_bounded_int(
     max: i64,
     label: &str,
 ) -> Result<i64, DomainError> {
-    let rounded = raw.round();
-    let is_int = raw.is_finite() && (raw - rounded).abs() <= crate::tolerances::DIRECTION_TOL;
-    if !is_int || !(min..=max).contains(&(rounded as i64)) {
-        return Err(wire_err(
-            label,
-            format!("integer in {min}..={max}, got {raw}"),
-        ));
-    }
-    Ok(rounded as i64)
+    crate::tolerances::checked_bounded_int(raw, min, max).map_err(|e| wire_err(label, e))
 }
 
 pub(super) fn bridge_scalars(

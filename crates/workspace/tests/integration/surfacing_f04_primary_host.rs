@@ -415,5 +415,5 @@ fn surfacing_f04_fit_surface_declines_unknown_cloud_and_invalid_dims() {
             "args": { "cloud": src_name, "degree": 0, "nu": 4, "nv": 4 }
         }),
     );
-    assert!(err_zero.contains("1..=3"), "{err_zero}");
+    assert!(err_zero.contains("1..=5"), "{err_zero}");
 }

@@ -18,8 +18,8 @@ use crate::{
         non_parametric_base::BrepBodyModel,
         part::PartFeatureDefinition,
         surfacing_feature::{
-            CurveEditRecipe, SurfacingFeatureDefinition, SurfacingGeometryRef, SurfacingInputRefs,
-            SurfacingOperation, resolve_curve_ref, resolve_surface_body_ref,
+            CurveEditRecipe, MeshFeatureOptions, SurfacingFeatureDefinition, SurfacingGeometryRef,
+            SurfacingInputRefs, SurfacingOperation, resolve_curve_ref, resolve_surface_body_ref,
         },
     },
     features::wire_helpers::wire_err,
@@ -62,9 +62,41 @@ pub(super) fn finalize_with_curve_recipe(
     input_refs: SurfacingInputRefs,
     curve_recipe: Option<CurveEditRecipe>,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
+    finalize_surfacing_def(doc, kind, requested, op, input_refs, curve_recipe, None)
+}
+
+/// Validate, bind IDs, attach explicit [`MeshFeatureOptions`], and construct a surfacing feature.
+pub(super) fn finalize_with_mesh_options(
+    doc: &PartDocument,
+    kind: &str,
+    requested: Option<String>,
+    op: SurfacingOperation,
+    input_refs: SurfacingInputRefs,
+    mesh_options: MeshFeatureOptions,
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    finalize_surfacing_def(
+        doc,
+        kind,
+        requested,
+        op,
+        input_refs,
+        None,
+        Some(mesh_options),
+    )
+}
+
+fn finalize_surfacing_def(
+    doc: &PartDocument,
+    kind: &str,
+    requested: Option<String>,
+    op: SurfacingOperation,
+    input_refs: SurfacingInputRefs,
+    curve_recipe: Option<CurveEditRecipe>,
+    mesh_options: Option<MeshFeatureOptions>,
+) -> Result<(String, PartFeatureDefinition), DomainError> {
     let prefix = op.default_feature_prefix();
     let snap = doc.to_eval_snapshot();
-    let mut def = SurfacingFeatureDefinition::new_with_refs(op, input_refs)
+    let mut def = SurfacingFeatureDefinition::new_with_mesh_options(op, input_refs, mesh_options)
         .map_err(|e| wire_err(kind, e))?
         .with_bound_ids(&snap);
     if let Some(recipe) = curve_recipe {

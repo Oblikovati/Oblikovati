@@ -2,12 +2,14 @@
 //! Edit hydration, scalar extraction, and non-destructive `features.edit` callbacks for
 //! curves, CV sculpt, deform, Freeform, base-feature conversion, and mesh surfacing slices.
 
-use super::edits::{parse_bounded_int, rebuild_surfacing};
+use super::edits::{parse_bounded_int, rebuild_surfacing, rebuild_surfacing_with_mesh_options};
 use crate::{
     feature::{
         freeform::{FreeformDefinition, FreeformPrimitive},
         non_parametric_base::{NonParametricBaseDefinition, NonParametricBaseOutputType},
-        surfacing_feature::{CurveEditRecipe, SurfacingFeatureDefinition, SurfacingOperation},
+        surfacing_feature::{
+            CurveEditRecipe, SurfacingFeatureDefinition, SurfacingMeshKind, SurfacingOperation,
+        },
     },
     features::spec::prelude::*,
 };
@@ -273,13 +275,26 @@ fn edit_subd_levels(
     rebuild_surfacing(s, op, "convertToBaseFeature.edit")
 }
 
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct MeshEditArgs {
+    solid: Option<bool>,
+}
+
 pub(super) fn mesh_scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> Vec<FeatureScalar> {
     let PartFeatureDefinition::Surfacing(s) = def else {
         return Vec::new();
     };
-    let SurfacingOperation::MeshSurface { iterations, .. } = s.operation() else {
+    let SurfacingOperation::MeshSurface {
+        kind, iterations, ..
+    } = s.operation()
+    else {
         return Vec::new();
     };
+    if *kind == SurfacingMeshKind::NurbsToMesh {
+        let solid = s.mesh_options().is_some_and(|o| o.solid);
+        return vec![scalar(0, "Solid", "ul", f64::from(u8::from(solid)))];
+    }
     vec![scalar(0, "Iterations", "ul", f64::from(*iterations))]
 }
 
@@ -289,15 +304,50 @@ pub(super) fn mesh_edit(
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let iters = parse_bounded_int(first_scalar_f64(req)?, 0, 200, "mesh.iterations")? as u32;
     let PartFeatureDefinition::Surfacing(s) = current else {
         return Err(wire_err("mesh.edit", "Mesh definition"));
     };
+    let SurfacingOperation::MeshSurface { kind, .. } = s.operation() else {
+        return Err(wire_err("mesh.edit", "MeshSurface operation"));
+    };
+    if *kind == SurfacingMeshKind::NurbsToMesh {
+        return edit_mesh_solid_mode(s, req);
+    }
+    edit_mesh_iterations(s, req)
+}
+
+fn edit_mesh_iterations(
+    s: &SurfacingFeatureDefinition,
+    req: &EditFeatureArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let iters = parse_bounded_int(first_scalar_f64(req)?, 0, 200, "mesh.iterations")? as u32;
     let mut op = s.operation().clone();
     if let SurfacingOperation::MeshSurface { iterations, .. } = &mut op {
         *iterations = iters;
     }
     rebuild_surfacing(s, op, "mesh.edit")
+}
+
+fn edit_mesh_solid_mode(
+    s: &SurfacingFeatureDefinition,
+    req: &EditFeatureArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let solid = parse_mesh_solid_edit(req)?;
+    let mut opts = s.mesh_options().unwrap_or_default();
+    opts.solid = solid;
+    rebuild_surfacing_with_mesh_options(s, s.operation().clone(), Some(opts), "mesh.edit")
+}
+
+fn parse_mesh_solid_edit(req: &EditFeatureArgs) -> Result<bool, DomainError> {
+    if let Some(raw) = req.args.0.as_ref().filter(|v| !v.is_null()) {
+        let parsed: MeshEditArgs =
+            serde_json::from_value(raw.clone()).map_err(|e| wire_err("mesh.edit", e))?;
+        if let Some(solid) = parsed.solid {
+            return Ok(solid);
+        }
+    }
+    let flag = parse_bounded_int(first_scalar_f64(req)?, 0, 1, "mesh.solid")?;
+    Ok(flag != 0)
 }
 
 /// Shared panel hydrator for surfacing slices with one selector and one primary scalar quantity.

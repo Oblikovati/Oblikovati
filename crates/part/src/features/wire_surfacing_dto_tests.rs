@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Unit tests verifying canonical `oblikovati_api::wire::featureargs` DTO deserialization,
-//! `#4254` explicit-zero rejection, `#4259` `axisOrigin` persistence, and rejection of
+//! `#4254` explicit-zero rejection, `#4259` `axisOrigin` persistence, `#4250`/`#4258`
+//! edit-point parametrization, fitSurface spans/degrees, mesh solid decoupling, and rejection of
 //! uncontracted surfacing kind strings (#4347).
 
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{
-        FeatureId, FeatureReadKey, part::PartFeatureDefinition,
-        surfacing_feature::SurfacingOperation,
+        FeatureId, FeatureReadKey,
+        part::PartFeatureDefinition,
+        surfacing_feature::{MeshFeatureOptions, SurfacingFeatureDefinition, SurfacingOperation},
     },
     features::{
         PartFeatureSlice,
@@ -22,21 +24,30 @@ use crate::{
         wire_surfacing_deform::wire_add_deform,
         wire_surfacing_fill::{wire_add_fill_surface, wire_add_fit_surface},
         wire_surfacing_fillets::wire_add_surface_fillet,
+        wire_surfacing_mesh::wire_add_mesh,
         wire_surfacing_primary::wire_add_network_surface,
         wire_surfacing_subd::{wire_add_convert_to_base_feature, wire_add_freeform_box},
     },
     kernel::body_queries::hex_key,
+    surfacing::NurbsCurve3D,
 };
-use oblikovati_api::wire::{
-    METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT,
-    featureargs::{
-        AlignSurface, BlendCurve, CvCurve, CvSculpt, CvSculptDelta, CvSculptFalloff, Deform,
-        EditPointCurve, FairSurface, FreeformBox, NetworkSurface, RebuildSurface, SurfaceFillet,
-        SurfacingEntityRef,
-    },
-};
-use oblikovati_foundation::DocumentId;
-use serde_json::json;
+use oblikovati_api::wire::{METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT};
+use oblikovati_foundation::{DocumentId, DomainError};
+use serde_json::{Value, json};
+
+const LEGACY_KINDS: &[&str] = &[
+    "skin",
+    "rail",
+    "square",
+    "surfacePrimitive",
+    "freeformBlend",
+    "flange",
+    "trimSurface",
+    "extendSurface",
+    "subdSurface",
+    "meshSmooth",
+    "bendDeform",
+];
 
 fn new_doc() -> (PartDocument, PartEvaluationService) {
     (
@@ -45,44 +56,54 @@ fn new_doc() -> (PartDocument, PartEvaluationService) {
     )
 }
 
+fn as_surf(def: &PartFeatureDefinition) -> &SurfacingFeatureDefinition {
+    let PartFeatureDefinition::Surfacing(s) = def else {
+        panic!("expected Surfacing");
+    };
+    s
+}
+
+fn edit_wire(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    req: Value,
+) -> Result<String, DomainError> {
+    PartFeatureSlice::dispatch_wire(doc, eval, METHOD_FEATURES_EDIT, &req.to_string())
+}
+
+fn eval_keys(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    fid: FeatureId,
+) -> (String, String) {
+    let ev = eval.evaluate(doc).unwrap();
+    let (sc, g) = (ev.scope(), ev.document_guid());
+    let (_, solid) = ev
+        .evaluation()
+        .ordered_body_slots()
+        .find(|((id, _), _)| *id == fid)
+        .unwrap();
+    let bk = hex_key(solid.body_reference_key(sc, g).unwrap());
+    let fk = solid
+        .face_reference_keys(sc, g)
+        .ok()
+        .and_then(|v| v.first().map(|k| hex_key(k)))
+        .unwrap_or_default();
+    (bk, fk)
+}
+
 fn add_network_patch(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     x0: f64,
     z0: f64,
 ) -> (FeatureId, String, String) {
-    let row = |y: f64| {
-        Some(vec![
-            Some(vec![x0, y, z0]),
-            Some(vec![x0 + 2.0, y, z0]),
-            Some(vec![x0 + 4.0, y, z0]),
-            Some(vec![x0 + 6.0, y, z0]),
-        ])
-    };
-    let dto = NetworkSurface {
-        u_curves: Some(vec![row(0.0), row(1.5), row(3.0), row(4.0)]),
-        v_curves: None,
-    };
-    let (fname, def) =
-        wire_add_network_surface(doc, eval, &serde_json::to_value(&dto).unwrap()).unwrap();
+    let row = |y: f64| -> Vec<[f64; 3]> { (0..4).map(|i| [x0 + 2.0 * i as f64, y, z0]).collect() };
+    let p = json!({ "uCurves": [row(0.0), row(1.5), row(3.0), row(4.0)] });
+    let (fname, def) = wire_add_network_surface(doc, eval, &p).unwrap();
     let fid = doc.append_feature(&fname, def).unwrap();
-    let evaluated = eval.evaluate(doc).unwrap();
-    let (_, solid) = evaluated
-        .evaluation()
-        .ordered_body_slots()
-        .find(|((slot_fid, _), _)| *slot_fid == fid)
-        .unwrap();
-    let body_key = hex_key(
-        solid
-            .body_reference_key(evaluated.scope(), evaluated.document_guid())
-            .unwrap(),
-    );
-    let face_key = hex_key(
-        &solid
-            .face_reference_keys(evaluated.scope(), evaluated.document_guid())
-            .unwrap()[0],
-    );
-    (fid, body_key, face_key)
+    let (bk, fk) = eval_keys(doc, eval, fid);
+    (fid, bk, fk)
 }
 
 fn add_cv_curve(
@@ -90,110 +111,54 @@ fn add_cv_curve(
     eval: &mut PartEvaluationService,
     pts: Vec<[f64; 3]>,
 ) -> (FeatureId, String) {
-    let dto = CvCurve {
-        degree: 3,
-        points: Some(pts.into_iter().map(|p| Some(p.to_vec())).collect()),
-        ..Default::default()
-    };
-    let (fname, def) = wire_add_cv_curve(doc, eval, &serde_json::to_value(&dto).unwrap()).unwrap();
+    let p = json!({ "degree": 3, "points": pts });
+    let (fname, def) = wire_add_cv_curve(doc, eval, &p).unwrap();
     let fid = doc.append_feature(&fname, def).unwrap();
-    let evaluated = eval.evaluate(doc).unwrap();
-    let (_, solid) = evaluated
-        .evaluation()
-        .ordered_body_slots()
-        .find(|((slot_fid, _), _)| *slot_fid == fid)
-        .unwrap();
-    let key = hex_key(
-        solid
-            .body_reference_key(evaluated.scope(), evaluated.document_guid())
-            .unwrap(),
-    );
-    (fid, key)
+    (fid, eval_keys(doc, eval, fid).0)
 }
 
 #[test]
 fn deform_deserializes_canonical_axis_and_preserves_axis_origin() {
     let (mut doc, mut eval) = new_doc();
-    let (fid, body_key, _) = add_network_patch(&mut doc, &mut eval, 0.0, 0.0);
-
+    let (fid, bk, _) = add_network_patch(&mut doc, &mut eval, 0.0, 0.0);
     for (axis_vec, expected_idx) in [
         (vec![1.0, 0.0, 0.0], 0u8),
         (vec![0.0, -2.0, 0.0], 1u8),
         (vec![0.0, 0.0, 1.0], 2u8),
         (vec![1.0, 2.0, 3.0, 0.0, 1.0, 0.0], 1u8),
     ] {
-        let dto = Deform {
-            mode: "bend".into(),
-            target_feature_id: fid.0,
-            target_body_key: body_key.clone(),
-            axis: Some(axis_vec),
-            axis_origin: Some(vec![2.0, 1.0, 0.5]),
-            magnitude: "15".into(),
-            range_min: "0.1".into(),
-            range_max: "0.9".into(),
-            lattice_counts: [3, 3, 2],
-        };
-        let (_, def) =
-            wire_add_deform(&mut doc, &mut eval, &serde_json::to_value(&dto).unwrap()).unwrap();
-        let PartFeatureDefinition::Surfacing(s) = def else {
-            panic!("expected Surfacing");
-        };
+        let p = json!({"mode":"bend","targetFeatureId":fid.0,"targetBodyKey":bk,"axis":axis_vec,"axisOrigin":[2.0,1.0,0.5],"magnitude":"15","rangeMin":"0.1","rangeMax":"0.9","latticeCounts":[3,3,2]});
+        let (_, def) = wire_add_deform(&mut doc, &mut eval, &p).unwrap();
+        let s = as_surf(&def);
         let SurfacingOperation::DeformSurface {
             axis, axis_origin, ..
         } = s.operation()
         else {
             panic!("expected DeformSurface");
         };
-        assert_eq!(*axis, expected_idx);
-        assert_eq!(*axis_origin, Some([2.0, 1.0, 0.5]));
-        assert_eq!(s.in_place_target_feature_id(), Some(fid));
+        assert_eq!(
+            (*axis, *axis_origin, s.in_place_target_feature_id()),
+            (expected_idx, Some([2.0, 1.0, 0.5]), Some(fid))
+        );
     }
-
-    let bad = Deform {
-        mode: "bend".into(),
-        target_feature_id: fid.0,
-        target_body_key: body_key,
-        axis: Some(vec![1.0, 1.0, 0.0]),
-        magnitude: "15".into(),
-        lattice_counts: [3, 3, 2],
-        ..Default::default()
-    };
-    let err = wire_add_deform(&mut doc, &mut eval, &serde_json::to_value(&bad).unwrap())
-        .expect_err("diagonal axis vector must decline");
-    assert!(err.to_string().contains("principal axis"), "{err}");
+    let bad = json!({"mode":"bend","targetFeatureId":fid.0,"targetBodyKey":bk,"axis":[1.0,1.0,0.0],"magnitude":"15","latticeCounts":[3,3,2]});
+    let err = wire_add_deform(&mut doc, &mut eval, &bad)
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("principal axis"), "{err}");
 }
 
 #[test]
 fn cv_sculpt_deserializes_canonical_dto_with_falloff() {
     let (mut doc, mut eval) = new_doc();
-    let (fid, _, face_key) = add_network_patch(&mut doc, &mut eval, 0.0, 0.0);
-    let dto = CvSculpt {
-        target_feature_id: fid.0,
-        target_face_key: face_key,
-        frame: "uvn".into(),
-        deltas: Some(vec![CvSculptDelta {
-            u: 1,
-            v: 1,
-            delta: [0.0, 0.0, 1.2],
-            delta_expr: [String::new(), String::new(), String::new()],
-            weight: None,
-        }]),
-        falloff: Some(Box::new(CvSculptFalloff {
-            radius: "5 cm".into(),
-            shape: "smooth".into(),
-        })),
-        symmetry_work_plane_ref: String::new(),
-    };
-    let (_, def) =
-        wire_add_cv_sculpt(&mut doc, &mut eval, &serde_json::to_value(&dto).unwrap()).unwrap();
-    let PartFeatureDefinition::Surfacing(s) = def else {
-        panic!("expected Surfacing");
-    };
+    let (fid, _, fk) = add_network_patch(&mut doc, &mut eval, 0.0, 0.0);
+    let p = json!({"targetFeatureId":fid.0,"targetFaceKey":fk,"frame":"uvn","deltas":[{"u":1,"v":1,"delta":[0.0,0.0,1.2]}],"falloff":{"radius":"5 cm","shape":"smooth"}});
+    let (_, def) = wire_add_cv_sculpt(&mut doc, &mut eval, &p).unwrap();
+    let s = as_surf(&def);
     assert_eq!(s.in_place_target_feature_id(), Some(fid));
-    let SurfacingOperation::CvSculpt { offsets, .. } = s.operation() else {
-        panic!("expected CvSculpt");
-    };
-    assert!(!offsets.is_empty());
+    assert!(
+        matches!(s.operation(), SurfacingOperation::CvSculpt { offsets, .. } if !offsets.is_empty())
+    );
 }
 
 #[test]
@@ -202,62 +167,23 @@ fn curves_deserialize_canonical_cv_edit_point_and_blend_dtos() {
     let (fid_a, key_a) = add_cv_curve(
         &mut doc,
         &mut eval,
-        vec![
-            [0.0, 0.0, 0.0],
-            [1.0, 0.0, 0.0],
-            [2.0, 0.0, 0.0],
-            [3.0, 0.0, 0.0],
-        ],
+        (0..4).map(|i| [i as f64, 0.0, 0.0]).collect(),
     );
     let (fid_b, key_b) = add_cv_curve(
         &mut doc,
         &mut eval,
-        vec![
-            [6.0, 2.0, 0.0],
-            [7.0, 2.0, 0.0],
-            [8.0, 2.0, 0.0],
-            [9.0, 2.0, 0.0],
-        ],
+        (6..10).map(|i| [i as f64, 2.0, 0.0]).collect(),
     );
-
-    let ep = EditPointCurve {
-        degree: 3,
-        points: Some(vec![
-            Some(vec![0.0, 1.0, 0.0]),
-            Some(vec![2.0, 1.5, 0.3]),
-            Some(vec![4.0, 1.2, 0.6]),
-            Some(vec![6.0, 1.0, 0.0]),
-        ]),
-        ..Default::default()
-    };
-    let (_, ep_def) =
-        wire_add_edit_point_curve(&mut doc, &mut eval, &serde_json::to_value(&ep).unwrap())
-            .unwrap();
-    assert!(matches!(ep_def, PartFeatureDefinition::Surfacing(_)));
-
-    let blend = BlendCurve {
-        curve_a: SurfacingEntityRef {
-            feature_id: fid_a.0,
-            reference_key: key_a,
-            ..Default::default()
-        },
-        curve_b: SurfacingEntityRef {
-            feature_id: fid_b.0,
-            reference_key: key_b,
-            ..Default::default()
-        },
-        continuity_a: "g2".into(),
-        continuity_b: "g2".into(),
-        scale_a: "1.0".into(),
-        scale_b: "1.0".into(),
-        ..Default::default()
-    };
-    let (_, blend_def) =
-        wire_add_blend_curve(&mut doc, &mut eval, &serde_json::to_value(&blend).unwrap()).unwrap();
-    let PartFeatureDefinition::Surfacing(s) = blend_def else {
-        panic!("expected Surfacing");
-    };
-    assert_eq!(s.input_refs().sketch_curve_refs.len(), 2);
+    let ep = json!({"degree":3,"points":[[0.0,1.0,0.0],[2.0,1.5,0.3],[4.0,1.2,0.6],[6.0,1.0,0.0]]});
+    assert!(matches!(
+        wire_add_edit_point_curve(&mut doc, &mut eval, &ep)
+            .unwrap()
+            .1,
+        PartFeatureDefinition::Surfacing(_)
+    ));
+    let blend = json!({"curveA":{"featureId":fid_a.0,"referenceKey":key_a},"curveB":{"featureId":fid_b.0,"referenceKey":key_b},"continuityA":"g2","continuityB":"g2","scaleA":"1.0","scaleB":"1.0"});
+    let (_, blend_def) = wire_add_blend_curve(&mut doc, &mut eval, &blend).unwrap();
+    assert_eq!(as_surf(&blend_def).input_refs().sketch_curve_refs.len(), 2);
 }
 
 #[test]
@@ -265,145 +191,163 @@ fn align_rebuild_fair_and_freeform_deserialize_canonical_dtos_and_reject_explici
     let (mut doc, mut eval) = new_doc();
     let (fid_m, _, face_m) = add_network_patch(&mut doc, &mut eval, 0.0, 0.0);
     let (fid_s, _, face_s) = add_network_patch(&mut doc, &mut eval, 6.0, 0.2);
-
-    let align = AlignSurface {
-        master_feature_id: fid_m.0,
-        master_face_key: face_m,
-        master_edge_key: "uMax".into(),
-        slave_feature_id: fid_s.0,
-        slave_face_key: face_s.clone(),
-        slave_edge_key: "uMin".into(),
-        continuity: "g2".into(),
-        modify_mode: "project".into(),
-        tangent_scale: "1.0".into(),
-        curvature_scale: "1.0".into(),
-    };
-    let (_, align_def) =
-        wire_add_align_surface(&mut doc, &mut eval, &serde_json::to_value(&align).unwrap())
-            .unwrap();
-    let PartFeatureDefinition::Surfacing(s_align) = align_def else {
-        panic!("expected Surfacing");
-    };
-    assert_eq!(s_align.in_place_target_feature_id(), Some(fid_s));
-
-    let rebuild = RebuildSurface {
-        target_feature_id: fid_s.0,
-        target_face_key: face_s.clone(),
-        degree_u: 3,
-        degree_v: 3,
-        spans_u: 2,
-        spans_v: 2,
-        non_rational: false,
-        max_deviation: "0.5 mm".into(),
-    };
-    wire_add_rebuild_surface(
-        &mut doc,
-        &mut eval,
-        &serde_json::to_value(&rebuild).unwrap(),
-    )
-    .expect("canonical RebuildSurface");
-
-    // #4254: explicit degreeU: 0 and degreeV: 0 must be rejected (not silently defaulted to 3).
-    let zero_du = json!({
-        "targetFeatureId": fid_s.0,
-        "targetFaceKey": face_s,
-        "degreeU": 0,
-        "degreeV": 3,
-        "spansU": 2,
-        "spansV": 2
-    });
-    let err_du = wire_add_rebuild_surface(&mut doc, &mut eval, &zero_du)
-        .expect_err("explicit degreeU: 0 must decline");
-    assert!(err_du.to_string().contains("got 0"), "{err_du}");
-
-    let zero_dv = json!({
-        "targetFeatureId": fid_s.0,
-        "targetFaceKey": face_s,
-        "degreeU": 3,
-        "degreeV": 0,
-        "spansU": 2,
-        "spansV": 2
-    });
-    let err_dv = wire_add_rebuild_surface(&mut doc, &mut eval, &zero_dv)
-        .expect_err("explicit degreeV: 0 must decline");
-    assert!(err_dv.to_string().contains("got 0"), "{err_dv}");
-
-    let fair = FairSurface {
-        target_feature_id: fid_s.0,
-        target_face_key: face_s.clone(),
-        smoothing_factor: "0.4".into(),
-        iterations: 6,
-        lock_boundary: true,
-        smooth_u: Some(Box::new(true)),
-        smooth_v: Some(Box::new(true)),
-        edge_influence: "1.0".into(),
-        ..Default::default()
-    };
-    wire_add_fair_surface(&mut doc, &mut eval, &serde_json::to_value(&fair).unwrap())
-        .expect("canonical FairSurface");
-
-    // #4254: explicit iterations: 0 must be rejected (not silently defaulted to 10).
-    let zero_iters = json!({
-        "targetFeatureId": fid_s.0,
-        "targetFaceKey": face_s,
-        "smoothingFactor": "0.4",
-        "iterations": 0
-    });
-    let err_iters = wire_add_fair_surface(&mut doc, &mut eval, &zero_iters)
-        .expect_err("explicit iterations: 0 must decline");
-    assert!(err_iters.to_string().contains("got 0"), "{err_iters}");
-
-    let ff_box = FreeformBox {
-        size_x: "4 cm".into(),
-        size_y: "4 cm".into(),
-        size_z: "4 cm".into(),
-        level: 2,
-    };
-    wire_add_freeform_box(&mut doc, &mut eval, &serde_json::to_value(&ff_box).unwrap())
-        .expect("canonical FreeformBox");
+    let align = json!({"masterFeatureId":fid_m.0,"masterFaceKey":face_m,"masterEdgeKey":"uMax","slaveFeatureId":fid_s.0,"slaveFaceKey":face_s,"slaveEdgeKey":"uMin","continuity":"g2","modifyMode":"project","tangentScale":"1.0","curvatureScale":"1.0"});
+    let (_, adef) = wire_add_align_surface(&mut doc, &mut eval, &align).unwrap();
+    assert_eq!(as_surf(&adef).in_place_target_feature_id(), Some(fid_s));
+    let rb = json!({"targetFeatureId":fid_s.0,"targetFaceKey":face_s,"degreeU":3,"degreeV":3,"spansU":2,"spansV":2,"maxDeviation":"0.5 mm"});
+    wire_add_rebuild_surface(&mut doc, &mut eval, &rb).expect("canonical RebuildSurface");
+    for (du, dv) in [(0, 3), (3, 0)] {
+        let z = json!({"targetFeatureId":fid_s.0,"targetFaceKey":face_s,"degreeU":du,"degreeV":dv,"spansU":2,"spansV":2});
+        assert!(
+            wire_add_rebuild_surface(&mut doc, &mut eval, &z)
+                .unwrap_err()
+                .to_string()
+                .contains("got 0")
+        );
+    }
+    let fair = json!({"targetFeatureId":fid_s.0,"targetFaceKey":face_s,"smoothingFactor":"0.4","iterations":6,"lockBoundary":true,"smoothU":true,"smoothV":true,"edgeInfluence":"1.0"});
+    wire_add_fair_surface(&mut doc, &mut eval, &fair).expect("canonical FairSurface");
+    let zf = json!({"targetFeatureId":fid_s.0,"targetFaceKey":face_s,"smoothingFactor":"0.4","iterations":0});
+    assert!(
+        wire_add_fair_surface(&mut doc, &mut eval, &zf)
+            .unwrap_err()
+            .to_string()
+            .contains("got 0")
+    );
+    let ff = json!({"sizeX":"4 cm","sizeY":"4 cm","sizeZ":"4 cm","level":2});
+    wire_add_freeform_box(&mut doc, &mut eval, &ff).expect("canonical FreeformBox");
 }
 
 #[test]
 fn surface_fillet_rejects_inline_spec_bypass_and_uncontracted_kinds_decline() {
     let (mut doc, mut eval) = new_doc();
-    let inline_spec = json!({ "spec": { "radius": 1.0 } });
-    let err = wire_add_surface_fillet(&mut doc, &mut eval, &inline_spec)
-        .expect_err("inline spec bypass must be rejected");
-    assert!(err.to_string().contains("setA"), "{err}");
-
-    let empty_sets = SurfaceFillet {
-        radius: "1 cm".into(),
-        ..Default::default()
-    };
-    assert!(
-        wire_add_surface_fillet(
-            &mut doc,
-            &mut eval,
-            &serde_json::to_value(&empty_sets).unwrap()
-        )
-        .is_err()
-    );
-
-    for legacy in [
-        "skin",
-        "rail",
-        "square",
-        "surfacePrimitive",
-        "freeformBlend",
-        "flange",
-        "trimSurface",
-        "extendSurface",
-        "subdSurface",
-        "meshSmooth",
-        "bendDeform",
-    ] {
+    let err = wire_add_surface_fillet(&mut doc, &mut eval, &json!({ "spec": { "radius": 1.0 } }))
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("setA"), "{err}");
+    assert!(wire_add_surface_fillet(&mut doc, &mut eval, &json!({"radius":"1 cm"})).is_err());
+    for legacy in LEGACY_KINDS {
         let req = json!({ "kind": legacy, "args": {} }).to_string();
         assert!(
             PartFeatureSlice::dispatch_wire(&mut doc, &mut eval, METHOD_FEATURES_ADD, &req)
-                .is_err(),
-            "uncontracted kind {legacy:?} must decline"
+                .is_err()
         );
     }
+}
+
+fn build_ep_curve(p: Value) -> Result<NurbsCurve3D, DomainError> {
+    let (mut doc, mut eval) = new_doc();
+    let (_, def) = wire_add_edit_point_curve(&mut doc, &mut eval, &p)?;
+    let SurfacingOperation::Curve3D { curve, .. } = as_surf(&def).operation() else {
+        panic!("expected Curve3D");
+    };
+    Ok(curve.clone())
+}
+
+fn ep_pts() -> Value {
+    json!([
+        [0.0, 0.0, 0.0],
+        [0.5, 1.2, 0.0],
+        [5.0, 1.6, 0.4],
+        [6.0, 0.0, 0.0]
+    ])
+}
+
+#[test]
+fn edit_point_curve_honors_parametrization_modes_and_declines_unknown() {
+    let make = |m: &str| build_ep_curve(json!({"degree":3,"points":ep_pts(),"parametrization":m}));
+    let (uni, chd, cen) = (
+        make("uniform").unwrap(),
+        make("chord").unwrap(),
+        make("centripetal").unwrap(),
+    );
+    assert_ne!(uni.knots, chd.knots);
+    assert_ne!(chd.knots, cen.knots);
+    assert_ne!(uni.control_points, chd.control_points);
+    assert_ne!(chd.control_points, cen.control_points);
+    let err = make("bogus").unwrap_err().to_string();
+    assert!(err.contains("uniform, chord, or centripetal"), "{err}");
+}
+
+#[test]
+fn edit_point_curve_applies_progressive_degree_weights_and_knots() {
+    let p2 = json!({"degree":3,"points":[[0.0,0.0,0.0],[2.0,0.0,0.0]],"progressiveDegree":true});
+    assert_eq!(build_ep_curve(p2).unwrap().degree, 1);
+    let w = vec![1.0, 2.0, 1.5, 1.5, 2.0, 1.0];
+    let k = vec![0.0, 0.0, 0.0, 0.0, 0.3, 0.7, 1.0, 1.0, 1.0, 1.0];
+    let c = build_ep_curve(json!({"degree":3,"points":ep_pts(),"weights":w,"knots":k})).unwrap();
+    assert_eq!((c.weights, c.knots), (Some(w), k));
+    assert!(build_ep_curve(json!({"degree":3,"points":ep_pts(),"weights":[1.0]})).is_err());
+    assert!(build_ep_curve(json!({"degree":3,"points":ep_pts(),"knots":[1.0,0.0]})).is_err());
+}
+
+fn sample_stl() -> String {
+    let mut s = String::from("solid g\n");
+    for (ix, iy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+        let (x, y) = (ix as f64, iy as f64);
+        let tris = [
+            [[x, y, 0.0], [x + 1.0, y, 0.0], [x + 1.0, y + 1.0, 0.1]],
+            [[x, y, 0.0], [x + 1.0, y + 1.0, 0.1], [x, y + 1.0, 0.0]],
+        ];
+        for [a, b, c] in tris {
+            s.push_str(&format!(
+                "facet normal 0 0 1\nouter loop\nvertex {} {} {}\nvertex {} {} {}\nvertex {} {} {}\nendloop\nendfacet\n",
+                a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]
+            ));
+        }
+    }
+    s + "endsolid g\n"
+}
+
+#[test]
+fn fit_surface_persists_spans_and_supports_degrees_1_to_5() {
+    let (mut doc, mut eval) = new_doc();
+    let (f1, _, _) = add_network_patch(&mut doc, &mut eval, 0.0, 0.0);
+    let name = doc.features().get(f1).unwrap().name().to_owned();
+    let p = json!({"cloud": name, "degree": 4, "nu": 6, "nv": 7});
+    let (fname, def) = wire_add_fit_surface(&mut doc, &mut eval, &p).unwrap();
+    let want = Some(MeshFeatureOptions {
+        solid: false,
+        target_spans: Some([6, 7]),
+    });
+    assert_eq!(as_surf(&def).mesh_options(), want);
+    let fid = doc.append_feature(&fname, def).unwrap();
+    let e5 = json!({"id": fid.0, "scalars": [{"index": 0, "value": "5"}]});
+    edit_wire(&mut doc, &mut eval, e5).unwrap();
+    let after = as_surf(doc.features().get(fid).unwrap().definition());
+    assert_eq!(after.mesh_options(), want);
+    let bad = json!({"cloud": name, "degree": 6, "nu": 7, "nv": 7});
+    let err = wire_add_fit_surface(&mut doc, &mut eval, &bad).unwrap_err();
+    assert!(err.to_string().contains("1..=5"), "{err}");
+}
+
+fn assert_mesh_state(doc: &PartDocument, fid: FeatureId, solid: bool) {
+    let s = as_surf(doc.features().get(fid).unwrap().definition());
+    let SurfacingOperation::MeshSurface { iterations, .. } = s.operation() else {
+        panic!("expected MeshSurface");
+    };
+    let want = Some(MeshFeatureOptions {
+        solid,
+        target_spans: None,
+    });
+    assert_eq!((*iterations, s.mesh_options()), (0, want));
+}
+
+#[test]
+fn mesh_decouples_solid_from_iterations_on_add_and_edit() {
+    let (mut doc, mut eval) = new_doc();
+    let p = json!({ "path": sample_stl(), "solid": false });
+    let (name, def) = wire_add_mesh(&mut doc, &mut eval, &p).unwrap();
+    let fid = doc.append_feature(&name, def).unwrap();
+    assert_mesh_state(&doc, fid, false);
+    let e_arg = json!({"id": fid.0, "args": {"solid": true}});
+    edit_wire(&mut doc, &mut eval, e_arg).unwrap();
+    assert_mesh_state(&doc, fid, true);
+    let e_sc = json!({"id": fid.0, "scalars": [{"index": 0, "value": "0"}]});
+    edit_wire(&mut doc, &mut eval, e_sc).unwrap();
+    assert_mesh_state(&doc, fid, false);
+    let bad = json!({"id": fid.0, "scalars": [{"index": 0, "value": "2"}]});
+    assert!(edit_wire(&mut doc, &mut eval, bad).is_err());
 }
 
 #[test]
@@ -414,11 +358,11 @@ fn network_v_curves_fill_sides_fit_cloud_convert_and_edit_bounds_enforced() {
             "uCurves": [[[0.0,0.0,0.0],[3.0,0.0,0.0],[6.0,0.0,0.0]], [[0.0,6.0,0.0],[3.0,6.0,0.0],[6.0,6.0,0.0]]],
             "vCurves": [[[0.0,0.0,0.0],[0.0,3.0,0.0],[0.0,6.0,0.0]], [[3.0,0.0,0.0],[3.0,3.0,z],[3.0,6.0,0.0]], [[6.0,0.0,0.0],[6.0,3.0,0.0],[6.0,6.0,0.0]]]
         });
-        let (_, PartFeatureDefinition::Surfacing(s)) = wire_add_network_surface(d, e, &p).unwrap()
-        else {
-            panic!()
-        };
-        s.operation().build_patch().unwrap().eval(0.5, 0.5)[2]
+        as_surf(&wire_add_network_surface(d, e, &p).unwrap().1)
+            .operation()
+            .build_patch()
+            .unwrap()
+            .eval(0.5, 0.5)[2]
     };
     let (z0, z2) = (
         net_z(&mut doc, &mut eval, 0.0),
@@ -428,41 +372,52 @@ fn network_v_curves_fill_sides_fit_cloud_convert_and_edit_bounds_enforced() {
         z0.abs() < 1e-6 && (z2 - 1.0).abs() < 1e-4,
         "z0={z0} z2={z2}"
     );
-
     let (f1, _, _) = add_network_patch(&mut doc, &mut eval, 0.0, 0.0);
     let (f2, _, _) = add_network_patch(&mut doc, &mut eval, 8.0, 0.0);
     let (f3, _, _) = add_network_patch(&mut doc, &mut eval, 4.0, 6.0);
     assert!(
         wire_add_fill_surface(&mut doc, &mut eval, &json!({"continuity":"g1","sides":4})).is_err()
     );
-    let (_, PartFeatureDefinition::Surfacing(fill3)) =
-        wire_add_fill_surface(&mut doc, &mut eval, &json!({"continuity":"g1","sides":3})).unwrap()
-    else {
-        panic!()
-    };
+    let (_, fill_def) =
+        wire_add_fill_surface(&mut doc, &mut eval, &json!({"continuity":"g1","sides":3})).unwrap();
     for fid in [f1, f2, f3] {
-        assert!(fill3.reads().keys.contains(&FeatureReadKey::Feature(fid)));
+        assert!(
+            as_surf(&fill_def)
+                .reads()
+                .keys
+                .contains(&FeatureReadKey::Feature(fid))
+        );
     }
-
     let f1_name = doc.features().get(f1).unwrap().name().to_owned();
-    for bad_fit in [
+    for bad in [
         json!({"cloud":"no_such","degree":3,"nu":4,"nv":4}),
         json!({"cloud":f1_name,"degree":3,"nu":2,"nv":4}),
     ] {
-        assert!(wire_add_fit_surface(&mut doc, &mut eval, &bad_fit).is_err());
+        assert!(wire_add_fit_surface(&mut doc, &mut eval, &bad).is_err());
     }
-    let ok_fit = json!({"cloud":f1_name,"degree":3,"nu":4,"nv":4});
-    assert!(wire_add_fit_surface(&mut doc, &mut eval, &ok_fit).is_ok());
-    let bad_conv = json!({"bodyKey":"deadbeef","name":"Bad"});
-    assert!(wire_add_convert_to_base_feature(&mut doc, &mut eval, &bad_conv).is_err());
-
+    assert!(
+        wire_add_fit_surface(
+            &mut doc,
+            &mut eval,
+            &json!({"cloud":f1_name,"degree":3,"nu":4,"nv":4})
+        )
+        .is_ok()
+    );
+    assert!(
+        wire_add_convert_to_base_feature(
+            &mut doc,
+            &mut eval,
+            &json!({"bodyKey":"deadbeef","name":"Bad"})
+        )
+        .is_err()
+    );
     let rb = json!({"targetFeatureId":f1.0,"degreeU":3,"degreeV":3,"spansU":2,"spansV":2});
     let (rname, rdef) = wire_add_rebuild_surface(&mut doc, &mut eval, &rb).unwrap();
     let rid = doc.append_feature(&rname, rdef).unwrap();
-    let ff_def =
+    let ff =
         crate::feature::freeform::FreeformDefinition::from_box(Default::default(), true).unwrap();
     let cage =
-        crate::feature::surfacing_feature::freeform_to_subd_cage(&doc.to_eval_snapshot(), &ff_def)
+        crate::feature::surfacing_feature::freeform_to_subd_cage(&doc.to_eval_snapshot(), &ff)
             .unwrap();
     let subd = SurfacingOperation::SubdSurface {
         vertices: cage.vertices,
@@ -471,15 +426,18 @@ fn network_v_curves_fill_sides_fit_cloud_convert_and_edit_bounds_enforced() {
         edge_creases: Vec::new(),
         vertex_creases: Default::default(),
     };
-    let sdef = crate::feature::surfacing_feature::SurfacingFeatureDefinition::new(subd).unwrap();
+    let sdef = SurfacingFeatureDefinition::new(subd).unwrap();
     let sid = doc
         .append_feature("Subd1", PartFeatureDefinition::Surfacing(Box::new(sdef)))
         .unwrap();
     for (id, val) in [(rid.0, "0"), (sid.0, "5")] {
-        let req = json!({"id":id,"scalars":[{"index":0,"value":val}]}).to_string();
         assert!(
-            PartFeatureSlice::dispatch_wire(&mut doc, &mut eval, METHOD_FEATURES_EDIT, &req)
-                .is_err()
+            edit_wire(
+                &mut doc,
+                &mut eval,
+                json!({"id":id,"scalars":[{"index":0,"value":val}]})
+            )
+            .is_err()
         );
     }
 }

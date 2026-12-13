@@ -7,9 +7,11 @@ use crate::{
     eval::PartEvaluationService,
     feature::{
         part::PartFeatureDefinition,
-        surfacing_feature::{SurfacingInputRefs, SurfacingMeshKind, SurfacingOperation},
+        surfacing_feature::{
+            MeshFeatureOptions, SurfacingInputRefs, SurfacingMeshKind, SurfacingOperation,
+        },
     },
-    features::{wire_helpers::wire_err, wire_surfacing_refs::finalize_with_refs},
+    features::{wire_helpers::wire_err, wire_surfacing_refs::finalize_with_mesh_options},
     surfacing::mesh::TriangleMesh,
 };
 use oblikovati_api::wire::featureargs::{KIND_MESH, Mesh};
@@ -23,15 +25,30 @@ pub(crate) fn wire_add_mesh(
     p: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let args: Mesh = serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_MESH, e))?;
-    let text = load_ascii_stl(&args.path)?;
-    let mesh = parse_ascii_stl_mesh(&text)?;
+    let mesh = parse_ascii_stl_mesh(&load_ascii_stl(&args.path)?)?;
+    let (op, opts) = placed_mesh_op(mesh, args.solid);
+    finalize_with_mesh_options(
+        doc,
+        KIND_MESH,
+        None,
+        op,
+        SurfacingInputRefs::default(),
+        opts,
+    )
+}
+
+fn placed_mesh_op(mesh: TriangleMesh, solid: bool) -> (SurfacingOperation, MeshFeatureOptions) {
     let op = SurfacingOperation::MeshSurface {
         kind: SurfacingMeshKind::NurbsToMesh,
         mesh,
-        iterations: u32::from(args.solid),
+        iterations: 0,
         factor: 0.0,
     };
-    finalize_with_refs(doc, KIND_MESH, None, op, SurfacingInputRefs::default())
+    let opts = MeshFeatureOptions {
+        solid,
+        target_spans: None,
+    };
+    (op, opts)
 }
 
 fn load_ascii_stl(raw_path: &str) -> Result<String, DomainError> {
