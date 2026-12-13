@@ -5,6 +5,9 @@ mod tools;
 
 use super::{
     extrusion_pattern::{occurrence_name, pattern_failure},
+    pattern_flip_cut::{
+        FlippedCutTarget, FlippedOccurrenceApply, PatternPrismSeed, SeedToolRequest, is_flipped_cut,
+    },
     *,
 };
 use crate::{
@@ -16,8 +19,8 @@ use crate::{
         rectangular_pattern::PatternBoundaryInclusion,
         sketch_prism::PrismBoolean,
     },
-    history::ResolvedDocumentSketch,
     identity::ReferenceEnvelope,
+    kernel::prism::named::blend::extrusion_boolean::BooleanTool,
 };
 use tools::{
     apply_translation, build_chamfer_seed_wedges, dot3, face_vertices, policy_resolution, sub3,
@@ -105,43 +108,74 @@ impl CertifiedNamedSolidEvaluator<'_> {
         occurrences: &[ExtrusionPatternOccurrence],
         body_parent: &[u8],
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let failure = |cause| pattern_failure(feature, cause);
-        let policy = self
-            .resolution
-            .ok_or_else(|| failure("expected certified prism replay".into()))?;
-        let seed = self
-            .evaluate_certified_prism(
-                source.source,
-                policy,
-                ResolvedSketchPrism {
-                    sketch: ResolvedDocumentSketch {
-                        ..source.prism.sketch
-                    },
-                    sweep_start: source.prism.sweep_start,
-                    selection: source.prism.selection,
-                    additional_outputs: source.prism.additional_outputs,
-                    displacement: source.prism.displacement,
-                    taper_radians: source.prism.taper_radians,
-                    symmetric: source.prism.symmetric,
-                    flip_side_to_cut: false,
-                },
-            )
-            .map_err(|cause| PartFeatureFailure::Kernel(cause.for_feature(feature)))?;
-        let mut tools = Vec::with_capacity(occurrences.len());
-        for &occurrence in occurrences {
-            let marker = occurrence_name(self.document, feature, source.source, occurrence)
-                .map_err(failure)?;
-            let tool = seed
-                .transformed_boolean_tool(
-                    self.history,
-                    self.document,
-                    super::move_body_evaluation::to_rigid_motion(&occurrence.motion),
-                    &marker,
-                )
-                .map_err(|cause| failure(format!("cell {:?}: {cause}", occurrence.offset)))?;
-            tools.push(tool);
+        let seed = self.evaluate_pattern_prism_seed(feature, source)?;
+        if is_flipped_cut(source) {
+            let target = FlippedCutTarget::strict(feature, body, body_parent);
+            return self.apply_flipped_feature_prism_pattern(target, source, &seed, occurrences);
         }
+        let tools = self.build_feature_prism_tools(feature, source, &seed, occurrences)?;
         self.apply_pattern_tools(feature, body, tools, source.operation, body_parent)
+    }
+
+    fn build_feature_prism_tools(
+        &self,
+        feature: FeatureId,
+        source: &PatternPrismSource<'_>,
+        seed: &PatternPrismSeed,
+        occurrences: &[ExtrusionPatternOccurrence],
+    ) -> Result<Vec<BooleanTool>, PartFeatureFailure<EvaluationFailure>> {
+        let mut tools = Vec::with_capacity(occurrences.len());
+        for (occ_idx, &occ) in occurrences.iter().enumerate() {
+            self.append_feature_prism_step(feature, source, seed, (occ_idx, occ), &mut tools)?;
+        }
+        Ok(tools)
+    }
+
+    fn append_feature_prism_step(
+        &self,
+        feature: FeatureId,
+        source: &PatternPrismSource<'_>,
+        seed: &PatternPrismSeed,
+        (occ_idx, occ): (usize, ExtrusionPatternOccurrence),
+        tools: &mut Vec<BooleanTool>,
+    ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
+        let marker = occurrence_name(self.document, feature, source.source, occ)
+            .map_err(|cause| pattern_failure(feature, cause))?;
+        let req = SeedToolRequest::new(feature, source, seed, &occ.motion, &marker, occ_idx);
+        self.append_transformed_seed_tools(&req, tools)
+            .map_err(|cause| pattern_failure(feature, format!("cell {:?}: {cause}", occ.offset)))
+    }
+
+    fn apply_flipped_feature_prism_pattern(
+        &self,
+        target: FlippedCutTarget<'_>,
+        source: &PatternPrismSource<'_>,
+        seed: &PatternPrismSeed,
+        occurrences: &[ExtrusionPatternOccurrence],
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let mut current = target.body.clone();
+        for (occ_idx, &occ) in occurrences.iter().enumerate() {
+            let step_target = FlippedCutTarget {
+                body: &current,
+                ..target
+            };
+            current = self.apply_flipped_feature_step(step_target, source, seed, (occ_idx, occ))?;
+        }
+        Ok(current)
+    }
+
+    fn apply_flipped_feature_step(
+        &self,
+        target: FlippedCutTarget<'_>,
+        source: &PatternPrismSource<'_>,
+        seed: &PatternPrismSeed,
+        (occ_idx, occ): (usize, ExtrusionPatternOccurrence),
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let marker = occurrence_name(self.document, target.feature, source.source, occ)
+            .map_err(|cause| pattern_failure(target.feature, cause))?;
+        let tag = format!("flip-cut-s{}-o{}", source.source.0, occ_idx + 1);
+        let req = FlippedOccurrenceApply::new(target, source, seed, &occ.motion, &marker, &tag);
+        self.apply_flipped_pattern_cut_occurrence(req)
     }
 
     fn apply_chamfer_pattern(

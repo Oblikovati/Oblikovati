@@ -1,15 +1,49 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::*;
-use crate::kernel::prism::named::blend::extrusion_boolean::{BooleanFailure, BooleanTool};
+use super::{
+    pattern_flip_cut::{
+        FlippedCutTarget, FlippedOccurrenceApply, PatternPrismSeed, SeedToolRequest, is_flipped_cut,
+    },
+    *,
+};
+use crate::kernel::prism::named::blend::{
+    BlendCandidate,
+    extrusion_boolean::{BooleanFailure, BooleanTool},
+};
 use crate::{
     feature::{
         extrusion_pattern::{ExtrusionPatternOccurrence, PatternPrismSource},
         move_body::ResolvedBodyMotion,
         sketch_prism::PrismBoolean,
     },
-    history::ResolvedDocumentSketch,
     identity::SemanticReferenceName,
 };
+
+struct ExtrusionPatternBatch<'a> {
+    feature: FeatureId,
+    body_parent: &'a [u8],
+    allow_unchanged_cut: bool,
+    current: NamedSolid,
+    tools: Vec<BooleanTool>,
+    operation: PrismBoolean,
+}
+
+impl<'a> ExtrusionPatternBatch<'a> {
+    fn flipped_target(&self) -> FlippedCutTarget<'_> {
+        FlippedCutTarget {
+            feature: self.feature,
+            body: &self.current,
+            body_parent: self.body_parent,
+            allow_unchanged_cut: self.allow_unchanged_cut,
+        }
+    }
+}
+
+struct PatternStep<'a> {
+    source: &'a PatternPrismSource<'a>,
+    seed: &'a PatternPrismSeed,
+    occ_idx: usize,
+    occ: ExtrusionPatternOccurrence,
+}
 
 impl CertifiedNamedSolidEvaluator<'_> {
     pub(super) fn evaluate_named_extrusion_pattern(
@@ -22,87 +56,148 @@ impl CertifiedNamedSolidEvaluator<'_> {
         if occurrences.is_empty() {
             return Ok(body.clone());
         }
-        let body_parent = body
-            .body_reference_key(self.history, self.document)
-            .map_err(PartFeatureFailure::BodyReference)?
-            .to_vec();
-        let failure = |cause| pattern_failure(feature, cause);
-        let policy = self
-            .resolution
-            .ok_or_else(|| failure("expected certified prism replay".into()))?;
-        let seeds = sources
-            .iter()
-            .map(|source| {
-                let seed = &source.prism;
-                self.evaluate_certified_prism(
-                    source.source,
-                    policy,
-                    ResolvedSketchPrism {
-                        sketch: ResolvedDocumentSketch { ..seed.sketch },
-                        sweep_start: seed.sweep_start,
-                        selection: seed.selection,
-                        additional_outputs: seed.additional_outputs,
-                        displacement: seed.displacement,
-                        taper_radians: seed.taper_radians,
-                        symmetric: seed.symmetric,
-                        flip_side_to_cut: false,
-                    },
-                )
-                .map_err(|cause| PartFeatureFailure::Kernel(cause.for_feature(feature)))
-            })
-            .collect::<Result<Vec<_>, _>>()?;
+        let body_parent = self.body_parent_key(body)?;
+        let seeds = self.evaluate_extrusion_pattern_seeds(feature, sources)?;
+        let mut batch = start_pattern_batch(feature, body, sources, occurrences, &body_parent)?;
+        self.run_pattern_occurrences(&mut batch, sources, &seeds, occurrences)?;
+        self.verify_and_return(body, batch.current)
+    }
 
-        let allow_unchanged_cut = occurrences
-            .iter()
-            .all(|occurrence| matches!(occurrence.motion, ResolvedBodyMotion::Reflection { .. }));
-        let mut current = body.clone();
-        let mut tools = Vec::new();
-        let mut operation = sources
-            .first()
-            .ok_or_else(|| failure("expected a source extrusion".into()))?
-            .operation;
-        for occurrence in occurrences {
-            for (source, seed) in sources.iter().zip(&seeds) {
-                if source.operation != operation {
-                    current = self.apply_pattern_tools_with_mode(
-                        feature,
-                        &current,
-                        std::mem::take(&mut tools),
-                        operation,
-                        &body_parent,
-                        allow_unchanged_cut,
-                    )?;
-                    operation = source.operation;
-                }
-                let marker = occurrence_name(self.document, feature, source.source, *occurrence)
-                    .map_err(failure)?;
-                let tool = seed
-                    .transformed_boolean_tool(
-                        self.history,
-                        self.document,
-                        super::move_body_evaluation::to_rigid_motion(&occurrence.motion),
-                        &marker,
-                    )
-                    .map_err(|cause| {
-                        failure(format!(
-                            "source {:?}, cell {:?}: {cause}",
-                            source.source, occurrence.offset
-                        ))
-                    })?;
-                tools.push(tool);
-            }
+    pub(super) fn body_parent_key(
+        &self,
+        body: &NamedSolid,
+    ) -> Result<Vec<u8>, PartFeatureFailure<EvaluationFailure>> {
+        body.body_reference_key(self.history, self.document)
+            .map(<[u8]>::to_vec)
+            .map_err(PartFeatureFailure::BodyReference)
+    }
+
+    fn run_pattern_occurrences(
+        &self,
+        batch: &mut ExtrusionPatternBatch<'_>,
+        sources: &[PatternPrismSource<'_>],
+        seeds: &[PatternPrismSeed],
+        occurrences: &[ExtrusionPatternOccurrence],
+    ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
+        for (occ_idx, &occ) in occurrences.iter().enumerate() {
+            self.apply_occurrence_sources(batch, sources, seeds, occ_idx, occ)?;
         }
-        current = self.apply_pattern_tools_with_mode(
-            feature,
-            &current,
-            tools,
-            operation,
-            &body_parent,
-            allow_unchanged_cut,
+        self.flush_extrusion_pattern_batch(batch)
+    }
+
+    fn evaluate_extrusion_pattern_seeds(
+        &mut self,
+        feature: FeatureId,
+        sources: &[PatternPrismSource<'_>],
+    ) -> Result<Vec<PatternPrismSeed>, PartFeatureFailure<EvaluationFailure>> {
+        sources
+            .iter()
+            .map(|source| self.evaluate_pattern_prism_seed(feature, source))
+            .collect()
+    }
+
+    fn apply_occurrence_sources(
+        &self,
+        batch: &mut ExtrusionPatternBatch<'_>,
+        sources: &[PatternPrismSource<'_>],
+        seeds: &[PatternPrismSeed],
+        occ_idx: usize,
+        occ: ExtrusionPatternOccurrence,
+    ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
+        for (source, seed) in sources.iter().zip(seeds) {
+            let step = PatternStep {
+                source,
+                seed,
+                occ_idx,
+                occ,
+            };
+            self.apply_extrusion_pattern_step(batch, step)?;
+        }
+        Ok(())
+    }
+
+    fn apply_extrusion_pattern_step(
+        &self,
+        batch: &mut ExtrusionPatternBatch<'_>,
+        step: PatternStep<'_>,
+    ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
+        let marker = occurrence_name(self.document, batch.feature, step.source.source, step.occ)
+            .map_err(|cause| pattern_failure(batch.feature, cause))?;
+        if is_flipped_cut(step.source) {
+            return self.apply_flipped_pattern_step(batch, step, &marker);
+        }
+        self.switch_batch_operation(batch, step.source.operation)?;
+        self.append_pattern_step_tools(batch, step, &marker)
+    }
+
+    fn switch_batch_operation(
+        &self,
+        batch: &mut ExtrusionPatternBatch<'_>,
+        operation: PrismBoolean,
+    ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
+        if operation == batch.operation {
+            return Ok(());
+        }
+        self.flush_extrusion_pattern_batch(batch)?;
+        batch.operation = operation;
+        Ok(())
+    }
+
+    fn append_pattern_step_tools(
+        &self,
+        batch: &mut ExtrusionPatternBatch<'_>,
+        step: PatternStep<'_>,
+        marker: &[u8],
+    ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
+        let req = SeedToolRequest::new(
+            batch.feature,
+            step.source,
+            step.seed,
+            &step.occ.motion,
+            marker,
+            step.occ_idx,
+        );
+        self.append_transformed_seed_tools(&req, &mut batch.tools)
+            .map_err(|cause| cell_failure(batch.feature, step.source.source, step.occ, cause))
+    }
+
+    fn apply_flipped_pattern_step(
+        &self,
+        batch: &mut ExtrusionPatternBatch<'_>,
+        step: PatternStep<'_>,
+        marker: &[u8],
+    ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
+        self.flush_extrusion_pattern_batch(batch)?;
+        batch.operation = step.source.operation;
+        let tag = format!("flip-cut-s{}-o{}", step.source.source.0, step.occ_idx + 1);
+        let req = FlippedOccurrenceApply::new(
+            batch.flipped_target(),
+            step.source,
+            step.seed,
+            &step.occ.motion,
+            marker,
+            &tag,
+        );
+        batch.current = self.apply_flipped_pattern_cut_occurrence(req)?;
+        Ok(())
+    }
+
+    fn flush_extrusion_pattern_batch(
+        &self,
+        batch: &mut ExtrusionPatternBatch<'_>,
+    ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
+        if batch.tools.is_empty() {
+            return Ok(());
+        }
+        batch.current = self.apply_pattern_tools_with_mode(
+            batch.feature,
+            &batch.current,
+            std::mem::take(&mut batch.tools),
+            batch.operation,
+            batch.body_parent,
+            batch.allow_unchanged_cut,
         )?;
-        self.verify_result_lineage(body, &current)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        Ok(current)
+        Ok(())
     }
 
     pub(super) fn apply_pattern_tools(
@@ -116,7 +211,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         self.apply_pattern_tools_with_mode(feature, body, tools, operation, body_parent, false)
     }
 
-    fn apply_pattern_tools_with_mode(
+    pub(super) fn apply_pattern_tools_with_mode(
         &self,
         feature: FeatureId,
         body: &NamedSolid,
@@ -128,44 +223,124 @@ impl CertifiedNamedSolidEvaluator<'_> {
         if tools.is_empty() {
             return Ok(body.clone());
         }
-        let size = tools.len();
-        let failure =
-            |cause| pattern_failure(feature, format!("{size} {operation} tools: {cause}"));
         if operation == PrismBoolean::Cut && allow_unchanged_cut {
-            let label = format!("extrude {operation}");
-            let mut current = body.clone();
-            for tool in tools {
-                match current.boolean_tools(
-                    self.history,
-                    self.document,
-                    vec![tool],
-                    operation,
-                    &label,
-                ) {
-                    Ok(candidate) => {
-                        let named = candidate
-                            .with_body_parent(body_parent)
-                            .name_topology(self.history, self.document, feature)
-                            .map_err(failure)?;
-                        let next = NamedSolid::Derived(Box::new(named));
-                        self.verify_result_lineage(&current, &next)
-                            .map_err(PartFeatureFailure::BodyReference)?;
-                        current = next;
-                    }
-                    Err(BooleanFailure::UnchangedCut { .. }) => {}
-                    Err(BooleanFailure::Refused(cause)) => return Err(failure(cause)),
-                }
-            }
-            return Ok(current);
+            return self.apply_tolerant_cut_tools(feature, body, tools, body_parent);
         }
+        self.apply_batch_boolean_tools(feature, body, tools, operation, body_parent)
+    }
+
+    fn apply_batch_boolean_tools(
+        &self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        tools: Vec<BooleanTool>,
+        operation: PrismBoolean,
+        body_parent: &[u8],
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let size = tools.len();
+        let fail = |cause| pattern_failure(feature, format!("{size} {operation} tools: {cause}"));
         let result = body
             .extrusion_boolean_tools(self.history, self.document, tools, operation)
-            .map_err(failure)?
+            .map_err(fail)?
             .with_body_parent(body_parent)
             .name_topology(self.history, self.document, feature)
-            .map_err(failure)?;
+            .map_err(fail)?;
         self.verify_and_return(body, NamedSolid::Derived(Box::new(result)))
     }
+
+    fn apply_tolerant_cut_tools(
+        &self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        tools: Vec<BooleanTool>,
+        body_parent: &[u8],
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let size = tools.len();
+        let mut current = body.clone();
+        for tool in tools {
+            current = self.apply_one_tolerant_cut(feature, &current, tool, size, body_parent)?;
+        }
+        Ok(current)
+    }
+
+    fn apply_one_tolerant_cut(
+        &self,
+        feature: FeatureId,
+        current: &NamedSolid,
+        tool: BooleanTool,
+        size: usize,
+        body_parent: &[u8],
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let op = PrismBoolean::Cut;
+        let label = format!("extrude {op}");
+        let res = current.boolean_tools(self.history, self.document, vec![tool], op, &label);
+        match res {
+            Ok(cand) => self.finalize_tolerant_cut(feature, current, cand, size, body_parent),
+            Err(BooleanFailure::UnchangedCut { .. }) => Ok(current.clone()),
+            Err(BooleanFailure::Refused(cause)) => Err(pattern_failure(
+                feature,
+                format!("{size} {op} tools: {cause}"),
+            )),
+        }
+    }
+
+    fn finalize_tolerant_cut(
+        &self,
+        feature: FeatureId,
+        current: &NamedSolid,
+        candidate: BlendCandidate,
+        size: usize,
+        body_parent: &[u8],
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let op = PrismBoolean::Cut;
+        let named = candidate
+            .with_body_parent(body_parent)
+            .name_topology(self.history, self.document, feature)
+            .map_err(|cause| pattern_failure(feature, format!("{size} {op} tools: {cause}")))?;
+        let next = NamedSolid::Derived(Box::new(named));
+        self.verify_result_lineage(current, &next)
+            .map_err(PartFeatureFailure::BodyReference)?;
+        Ok(next)
+    }
+}
+
+fn start_pattern_batch<'a>(
+    feature: FeatureId,
+    body: &NamedSolid,
+    sources: &[PatternPrismSource<'_>],
+    occurrences: &[ExtrusionPatternOccurrence],
+    body_parent: &'a [u8],
+) -> Result<ExtrusionPatternBatch<'a>, PartFeatureFailure<EvaluationFailure>> {
+    let first = sources
+        .first()
+        .ok_or_else(|| pattern_failure(feature, "expected a source extrusion".into()))?;
+    let allow_unchanged_cut = all_reflections(occurrences);
+    Ok(ExtrusionPatternBatch {
+        feature,
+        body_parent,
+        allow_unchanged_cut,
+        current: body.clone(),
+        tools: Vec::new(),
+        operation: first.operation,
+    })
+}
+
+fn all_reflections(occurrences: &[ExtrusionPatternOccurrence]) -> bool {
+    occurrences
+        .iter()
+        .all(|occ| matches!(occ.motion, ResolvedBodyMotion::Reflection { .. }))
+}
+
+fn cell_failure(
+    feature: FeatureId,
+    source: FeatureId,
+    occ: ExtrusionPatternOccurrence,
+    cause: String,
+) -> PartFeatureFailure<EvaluationFailure> {
+    pattern_failure(
+        feature,
+        format!("source {source:?}, cell {:?}: {cause}", occ.offset),
+    )
 }
 
 pub(super) fn pattern_failure(

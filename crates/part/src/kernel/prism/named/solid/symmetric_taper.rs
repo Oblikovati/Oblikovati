@@ -137,7 +137,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         self.verify_and_return(body, NamedSolid::Derived(Box::new(named)))
     }
 
-    fn build_symmetric_tapered_solid(
+    pub(super) fn build_symmetric_tapered_solid(
         &mut self,
         feature: FeatureId,
         input: &ResolvedSketchPrism<'_>,
