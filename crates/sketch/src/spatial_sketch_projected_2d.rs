@@ -212,13 +212,23 @@ pub fn project_2d_circle_onto_plane(
 
 impl SpatialSketch {
     /// Return all 3D sketch circles in this sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.circles(); }
+    /// ```
     pub fn circles(&self) -> &[SpatialSketchCircle] {
-        &self.circles
+        &self.extended.circles
     }
 
     /// Look up a 3D sketch circle by entity identity.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.circle(oblikovati_sketch::SketchEntityId(1)); }
+    /// ```
     pub fn circle(&self, id: SketchEntityId) -> Option<&SpatialSketchCircle> {
-        self.circles.iter().find(|circle| circle.id == id)
+        self.extended.circles.iter().find(|c| c.id == id)
     }
 
     /// Replace 3D circles while preserving all other sketch geometry.
@@ -241,21 +251,31 @@ impl SpatialSketch {
             }
             circle.validate()?;
         }
-        self.circles = circles;
+        self.extended.circles = circles;
         Ok(())
     }
 
     /// Return all associative 2D-to-3D projection link entries in this sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.projected_from_2d(); }
+    /// ```
     pub fn projected_from_2d(&self) -> &[SpatialSketchProjectedFrom2d] {
-        &self.projected_from_2d
+        &self.extended.projected_from_2d
     }
 
     /// Look up an associative 2D-to-3D projection link by entity identity.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.projected_from_2d_entry(oblikovati_sketch::SketchEntityId(1)); }
+    /// ```
     pub fn projected_from_2d_entry(
         &self,
         id: SketchEntityId,
     ) -> Option<&SpatialSketchProjectedFrom2d> {
-        self.projected_from_2d.iter().find(|entry| entry.id == id)
+        self.extended.projected_from_2d.iter().find(|e| e.id == id)
     }
 
     /// Replace associative 2D-to-3D projection links while preserving all other sketch geometry.
@@ -268,10 +288,16 @@ impl SpatialSketch {
     }
 
     /// Remove a 2D-to-3D projection link while retaining all projected circles, lines, and points.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: oblikovati_sketch::Sketch3D) { let _ = s.without_projected_from_2d(oblikovati_sketch::SketchEntityId(1)); }
+    /// ```
     pub fn without_projected_from_2d(mut self, id: SketchEntityId) -> Result<Self, String> {
-        let before = self.projected_from_2d.len();
-        self.projected_from_2d.retain(|entry| entry.id != id);
-        if self.projected_from_2d.len() == before {
+        let links = &mut self.extended.projected_from_2d;
+        let before = links.len();
+        links.retain(|entry| entry.id != id);
+        if links.len() == before {
             return Err(format!(
                 "projected 2D sketch link {id:?}: not found in spatial sketch {:?}",
                 self.id
@@ -284,9 +310,9 @@ impl SpatialSketch {
         &mut self,
         entries: Vec<SpatialSketchProjectedFrom2d>,
     ) -> Result<(), String> {
-        let circle_ids: BTreeSet<SketchEntityId> = self.circles.iter().map(|c| c.id).collect();
-        let line_ids: BTreeSet<SketchEntityId> = self.lines.iter().map(|l| l.id).collect();
-        let point_ids: BTreeSet<SketchEntityId> = self.points.iter().map(|p| p.id).collect();
+        let circle_ids: BTreeSet<_> = self.extended.circles.iter().map(|c| c.id).collect();
+        let line_ids: BTreeSet<_> = self.lines.iter().map(|l| l.id).collect();
+        let point_ids: BTreeSet<_> = self.points.iter().map(|p| p.id).collect();
         let mut ids = BTreeSet::new();
         for entry in &entries {
             if !ids.insert(entry.id) {
@@ -297,22 +323,23 @@ impl SpatialSketch {
             }
             entry.validate(&circle_ids, &line_ids, &point_ids)?;
         }
-        self.projected_from_2d = entries;
+        self.extended.projected_from_2d = entries;
         Ok(())
     }
 
     pub(super) fn same_projected_2d_recipe(&self, other: &Self) -> bool {
-        self.circles.len() == other.circles.len()
-            && self
+        let (lhs, rhs) = (&self.extended, &other.extended);
+        lhs.circles.len() == rhs.circles.len()
+            && lhs
                 .circles
                 .iter()
-                .zip(&other.circles)
+                .zip(&rhs.circles)
                 .all(|(a, b)| a.same_recipe(b))
-            && self.projected_from_2d.len() == other.projected_from_2d.len()
-            && self
+            && lhs.projected_from_2d.len() == rhs.projected_from_2d.len()
+            && lhs
                 .projected_from_2d
                 .iter()
-                .zip(&other.projected_from_2d)
+                .zip(&rhs.projected_from_2d)
                 .all(|(a, b)| a.same_recipe(b))
     }
 }

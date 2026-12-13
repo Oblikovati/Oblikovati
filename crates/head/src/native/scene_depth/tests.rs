@@ -238,3 +238,46 @@ fn empty_scene_has_no_cached_bounds() {
     empty.triangles.clear();
     assert!(SceneBounds::from_scene(&empty).is_none());
 }
+
+#[test]
+fn perspective_datum_behind_eye_still_triggers_depth_fit_for_far_or_near_visible_geometry() {
+    let plane = ViewportDatumPlane {
+        corners: [
+            [-10., -10., 25.],
+            [10., -10., 25.],
+            [10., 10., -120.],
+            [-10., 10., -120.],
+        ],
+        fill: oblikovati_model::theme::Rgba {
+            r: 1.,
+            g: 0.5,
+            b: 0.,
+            a: 0.5,
+        },
+        border: oblikovati_model::theme::Rgba {
+            r: 1.,
+            g: 0.5,
+            b: 0.,
+            a: 1.,
+        },
+    };
+    let bounds = SceneBounds::with_datums(None, &[plane], &[]).unwrap();
+    let mut target = target();
+    target.camera.perspective = true;
+    target.fitted.perspective = true;
+    target.fitted.far = 200.;
+    refresh_with_bounds(&mut target, &[], &bounds).unwrap();
+    assert_eq!(target.calls, 1);
+    assert_eq!(target.camera.far, 200.);
+}
+
+#[test]
+fn sketch_bounds_outside_camera_depth_trigger_depth_fit() {
+    let bounds =
+        SceneBounds::with_sketch_bounds(None, Some([[-5., -5., -150.], [5., 5., -140.]])).unwrap();
+    let mut target = target();
+    target.fitted.far = 220.;
+    refresh_with_bounds(&mut target, &[], &bounds).unwrap();
+    assert_eq!(target.calls, 1);
+    assert_eq!(target.camera.far, 220.);
+}

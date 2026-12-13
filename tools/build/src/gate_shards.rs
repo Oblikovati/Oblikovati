@@ -80,54 +80,61 @@ pub(crate) fn gate_merge(root: &Path, runner: &dyn Runner, shards_dir: &Path) ->
     let workspaces = inventory(root, runner)?;
     quality::gate_tool_versions(root, runner)?;
     let mut failures = Vec::new();
+    record_global_gate_checks(root, runner, &mut failures);
+    let merged_json = merge_lcov_dir(shards_dir);
+    for (index, workspace) in workspaces.iter().enumerate() {
+        record_workspace_gate_checks(root, runner, workspace, index, &merged_json, &mut failures);
+    }
+    let repo_checks = quality::gate_repository_checks(root, runner);
+    quality::record_gate_failure(&mut failures, "Repository checks", repo_checks);
+    finish_gate_merge(workspaces.len(), &failures)
+}
+
+fn record_global_gate_checks(root: &Path, runner: &dyn Runner, failures: &mut Vec<String>) {
+    quality::record_gate_failure(failures, "Archguard", quality::gate_archguard(root, runner));
+    quality::record_gate_failure(failures, "Slice audit", slice_audit::run(root, runner));
     quality::record_gate_failure(
-        &mut failures,
-        "Archguard",
-        quality::gate_archguard(root, runner),
-    );
-    quality::record_gate_failure(&mut failures, "Slice audit", slice_audit::run(root, runner));
-    quality::record_gate_failure(
-        &mut failures,
+        failures,
         "BDD ledger",
         quality::gate_behavior_ledger(root, runner),
     );
-    let merged_json = merge_lcov_dir(shards_dir);
-    for (index, workspace) in workspaces.iter().enumerate() {
-        let directory = &workspace.workspace_root;
-        quality::record_gate_failure(
-            &mut failures,
-            &format!("Lint {}", directory.display()),
-            quality::workspace_command(runner, directory, "lint"),
-        );
-        quality::record_gate_failure(
-            &mut failures,
-            &format!("Doctests {}", directory.display()),
-            quality::doctests(runner, directory),
-        );
-        let coverage_result = merged_json.as_ref().map_err(Clone::clone).and_then(|json| {
-            let report = root.join(format!("target/quality/coverage-{index}.json"));
-            write_text(&report, json)?;
-            quality::check_coverage(json, workspace)
-        });
-        quality::record_gate_failure(
-            &mut failures,
-            &format!("Coverage {}", directory.display()),
-            coverage_result,
-        );
+}
+
+fn record_workspace_gate_checks(
+    root: &Path,
+    runner: &dyn Runner,
+    workspace: &crate::cargo_tree::Metadata,
+    index: usize,
+    merged_json: &BuildResult<String>,
+    failures: &mut Vec<String>,
+) {
+    let dir = &workspace.workspace_root;
+    let lint = quality::workspace_command(runner, dir, "lint");
+    quality::record_gate_failure(failures, &format!("Lint {}", dir.display()), lint);
+    let docs = quality::doctests(runner, dir);
+    quality::record_gate_failure(failures, &format!("Doctests {}", dir.display()), docs);
+    let cov = check_workspace_coverage(root, workspace, index, merged_json);
+    quality::record_gate_failure(failures, &format!("Coverage {}", dir.display()), cov);
+}
+
+fn check_workspace_coverage(
+    root: &Path,
+    workspace: &crate::cargo_tree::Metadata,
+    index: usize,
+    merged_json: &BuildResult<String>,
+) -> BuildResult<()> {
+    let json = merged_json.as_ref().map_err(Clone::clone)?;
+    let report = root.join(format!("target/quality/coverage-{index}.json"));
+    write_text(&report, json)?;
+    quality::check_coverage(json, workspace)
+}
+
+fn finish_gate_merge(workspace_count: usize, failures: &[String]) -> BuildResult<()> {
+    if !failures.is_empty() {
+        return Err(format!("Gate failed in: {}", failures.join(", ")));
     }
-    quality::record_gate_failure(
-        &mut failures,
-        "Repository checks",
-        quality::gate_repository_checks(root, runner),
-    );
-    if failures.is_empty() {
-        println!(
-            "Merged gate passed for {} discovered Cargo workspace(s).",
-            workspaces.len()
-        );
-        return Ok(());
-    }
-    Err(format!("Gate failed in: {}", failures.join(", ")))
+    println!("Merged gate passed for {workspace_count} discovered Cargo workspace(s).");
+    Ok(())
 }
 
 pub(crate) fn merge_lcov_dir(shards_dir: &Path) -> BuildResult<String> {

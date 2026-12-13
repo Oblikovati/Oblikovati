@@ -99,8 +99,13 @@ pub fn align_spline_cv_smooth_g2(
 
 impl SpatialSketch {
     /// Return all 3D Smooth (G2) constraints in this sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.smooth_constraints(); }
+    /// ```
     pub fn smooth_constraints(&self) -> &[SpatialSketchSmoothConstraint] {
-        &self.smooth_constraints
+        &self.extended.smooth_constraints
     }
 
     /// Replace Smooth (G2) constraints while preserving all other sketch geometry.
@@ -113,13 +118,18 @@ impl SpatialSketch {
     }
 
     /// Replace points and Smooth (G2) constraints while preserving all other sketch geometry.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: oblikovati_sketch::Sketch3D) { let _ = s.with_points_and_smooth_constraints(vec![], vec![]); }
+    /// ```
     pub fn with_points_and_smooth_constraints(
         mut self,
         points: Vec<SpatialSketchPoint>,
         smooth_constraints: Vec<SpatialSketchSmoothConstraint>,
     ) -> Result<Self, String> {
         self.points = points;
-        self.smooth_constraints = smooth_constraints;
+        self.extended.smooth_constraints = smooth_constraints;
         self.rebuild_validated()
     }
 
@@ -127,36 +137,60 @@ impl SpatialSketch {
         &mut self,
         smooth_constraints: Vec<SpatialSketchSmoothConstraint>,
     ) -> Result<(), String> {
-        let line_ids: BTreeSet<SketchEntityId> = self.lines.iter().map(|l| l.id).collect();
-        let arc_ids: BTreeSet<SketchEntityId> = self.arcs.iter().map(|a| a.id).collect();
-        let spline_ids: BTreeSet<SketchEntityId> = self.splines.iter().map(|s| s.id).collect();
-        let mut ids: BTreeSet<SketchEntityId> = BTreeSet::new();
+        let curve_ids = self.smooth_curve_sets();
+        let mut ids = BTreeSet::new();
         for rel in &smooth_constraints {
-            if rel.id.0 == 0 || !ids.insert(rel.id) {
-                return Err(format!(
-                    "spatial smooth constraint {:?}: expected a unique nonzero identity",
-                    rel.id
-                ));
-            }
-            if !spline_ids.contains(&rel.spline) {
-                return Err(format!(
-                    "spatial smooth constraint {:?} spline {:?}: expected a spline in the same sketch",
-                    rel.id, rel.spline
-                ));
-            }
-            let curve_valid = line_ids.contains(&rel.connected_curve)
-                || arc_ids.contains(&rel.connected_curve)
-                || spline_ids.contains(&rel.connected_curve);
-            if !curve_valid || rel.connected_curve == rel.spline {
-                return Err(format!(
-                    "spatial smooth constraint {:?} ({:?}, {:?}): expected a distinct connected curve in the same sketch",
-                    rel.id, rel.spline, rel.connected_curve
-                ));
-            }
+            validate_smooth_constraint(rel, &curve_ids, &mut ids)?;
         }
-        self.smooth_constraints = smooth_constraints;
+        self.extended.smooth_constraints = smooth_constraints;
         Ok(())
     }
+
+    fn smooth_curve_sets(&self) -> (BTreeSet<SketchEntityId>, BTreeSet<SketchEntityId>) {
+        let splines: BTreeSet<_> = self.splines.iter().map(|s| s.id).collect();
+        let all_curves: BTreeSet<_> = self
+            .lines
+            .iter()
+            .map(|l| l.id)
+            .chain(self.arcs.iter().map(|a| a.id))
+            .chain(splines.iter().copied())
+            .collect();
+        (splines, all_curves)
+    }
+}
+
+fn validate_smooth_constraint(
+    rel: &SpatialSketchSmoothConstraint,
+    curve_sets: &(BTreeSet<SketchEntityId>, BTreeSet<SketchEntityId>),
+    ids: &mut BTreeSet<SketchEntityId>,
+) -> Result<(), String> {
+    if rel.id.0 == 0 || !ids.insert(rel.id) {
+        return Err(format!(
+            "spatial smooth constraint {:?}: expected a unique nonzero identity",
+            rel.id
+        ));
+    }
+    validate_smooth_curve_link(rel, &curve_sets.0, &curve_sets.1)
+}
+
+fn validate_smooth_curve_link(
+    rel: &SpatialSketchSmoothConstraint,
+    spline_ids: &BTreeSet<SketchEntityId>,
+    all_curves: &BTreeSet<SketchEntityId>,
+) -> Result<(), String> {
+    if !spline_ids.contains(&rel.spline) {
+        return Err(format!(
+            "spatial smooth constraint {:?} spline {:?}: expected a spline in the same sketch",
+            rel.id, rel.spline
+        ));
+    }
+    if !all_curves.contains(&rel.connected_curve) || rel.connected_curve == rel.spline {
+        return Err(format!(
+            "spatial smooth constraint {:?} ({:?}, {:?}): expected a distinct connected curve in the same sketch",
+            rel.id, rel.spline, rel.connected_curve
+        ));
+    }
+    Ok(())
 }
 
 #[cfg(test)]

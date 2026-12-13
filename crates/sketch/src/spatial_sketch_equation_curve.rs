@@ -195,13 +195,23 @@ pub fn sample_equation_curve(
 
 impl SpatialSketch {
     /// Return all 3D Equation Curves in this sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.equation_curves(); }
+    /// ```
     pub fn equation_curves(&self) -> &[SpatialSketchEquationCurve] {
-        &self.equation_curves
+        &self.extended.equation_curves
     }
 
     /// Look up a 3D Equation Curve by entity identity.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.equation_curve(oblikovati_sketch::SketchEntityId(1)); }
+    /// ```
     pub fn equation_curve(&self, id: SketchEntityId) -> Option<&SpatialSketchEquationCurve> {
-        self.equation_curves.iter().find(|curve| curve.id == id)
+        self.extended.equation_curves.iter().find(|c| c.id == id)
     }
 
     /// Replace Equation Curves while preserving all other sketch geometry.
@@ -214,13 +224,18 @@ impl SpatialSketch {
     }
 
     /// Replace points and Equation Curves while preserving all other sketch geometry.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: oblikovati_sketch::Sketch3D) { let _ = s.with_points_and_equation_curves(vec![], vec![]); }
+    /// ```
     pub fn with_points_and_equation_curves(
         mut self,
         points: Vec<SpatialSketchPoint>,
         equation_curves: Vec<SpatialSketchEquationCurve>,
     ) -> Result<Self, String> {
         self.points = points;
-        self.equation_curves = equation_curves;
+        self.extended.equation_curves = equation_curves;
         self.rebuild_validated()
     }
 
@@ -239,7 +254,7 @@ impl SpatialSketch {
             }
             curve.validate(&point_ids)?;
         }
-        self.equation_curves = equation_curves;
+        self.extended.equation_curves = equation_curves;
         Ok(())
     }
 }

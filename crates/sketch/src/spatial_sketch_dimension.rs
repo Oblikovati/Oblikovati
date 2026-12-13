@@ -356,20 +356,37 @@ impl SpatialSketch {
         self.rebuild_validated()
     }
 
+    /// Return all 3D dimensions in this sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.dimensions(); }
+    /// ```
     pub fn dimensions(&self) -> &[SpatialSketchDimension] {
-        &self.dimensions
+        &self.extended.dimensions
     }
 
+    /// Look up a 3D dimension by entity identity.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.dimension(oblikovati_sketch::SketchEntityId(1)); }
+    /// ```
     pub fn dimension(&self, id: SketchEntityId) -> Option<&SpatialSketchDimension> {
-        self.dimensions.iter().find(|d| d.id == id)
+        self.extended.dimensions.iter().find(|d| d.id == id)
     }
 
     /// Next unused parameter name (`"d0"`, `"d1"`, ...) in this 3D sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.next_dimension_name(); }
+    /// ```
     pub fn next_dimension_name(&self) -> String {
         let mut idx = 0usize;
         loop {
             let candidate = format!("d{idx}");
-            if !self.dimensions.iter().any(|d| d.name == candidate) {
+            if !self.extended.dimensions.iter().any(|d| d.name == candidate) {
                 return candidate;
             }
             idx += 1;
@@ -377,6 +394,11 @@ impl SpatialSketch {
     }
 
     /// Replace points, arcs, and dimensions while preserving all other sketch geometry.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: oblikovati_sketch::Sketch3D) { let _ = s.with_points_arcs_and_dimensions(vec![], vec![], vec![]); }
+    /// ```
     pub fn with_points_arcs_and_dimensions(
         mut self,
         points: Vec<SpatialSketchPoint>,
@@ -385,7 +407,7 @@ impl SpatialSketch {
     ) -> Result<Self, String> {
         self.points = points;
         self.arcs = arcs;
-        self.dimensions = dimensions;
+        self.extended.dimensions = dimensions;
         self.rebuild_validated()
     }
 
@@ -397,7 +419,7 @@ impl SpatialSketch {
         let line_ids: BTreeSet<_> = self.lines.iter().map(|l| l.id).collect();
         let arc_ids: BTreeSet<_> = self.arcs.iter().map(|a| a.id).collect();
         validate_dimensions(&dimensions, &line_ids, &arc_ids, &mut identities)?;
-        self.dimensions = dimensions;
+        self.extended.dimensions = dimensions;
         Ok(())
     }
 
@@ -410,13 +432,18 @@ impl SpatialSketch {
         ids.extend(self.helices.iter().map(|h| h.id));
         ids.extend(self.constraints.iter().map(|c| c.id));
         ids.extend(self.axis_constraints.iter().map(|c| c.id));
-        ids.extend(self.fix_constraints.iter().map(|c| c.id));
-        ids.extend(self.colinear_constraints.iter().map(|c| c.id));
-        ids.extend(self.equal_constraints.iter().map(|c| c.id));
-        ids.extend(self.parallel_constraints.iter().map(|c| c.id));
-        ids.extend(self.perpendicular_constraints.iter().map(|c| c.id));
-        ids.extend(self.tangent_constraints.iter().map(|c| c.id));
+        self.extend_extra_constraint_ids(&mut ids);
         ids.extend(self.radius_annotations.iter().map(|r| r.id));
         ids
+    }
+
+    fn extend_extra_constraint_ids(&self, ids: &mut BTreeSet<SketchEntityId>) {
+        let extra = &self.extra_constraints;
+        ids.extend(extra.fix_constraints.iter().map(|c| c.id));
+        ids.extend(extra.colinear_constraints.iter().map(|c| c.id));
+        ids.extend(extra.equal_constraints.iter().map(|c| c.id));
+        ids.extend(extra.parallel_constraints.iter().map(|c| c.id));
+        ids.extend(extra.perpendicular_constraints.iter().map(|c| c.id));
+        ids.extend(extra.tangent_constraints.iter().map(|c| c.id));
     }
 }

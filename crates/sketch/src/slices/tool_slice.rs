@@ -74,9 +74,9 @@ impl CommandSlice for SketchToolSlice {
             display_name: meta.label.into(),
             scope: BindingScope::Environment(SKETCH_ENVIRONMENT),
             trigger: TriggerMode::PressOnce,
-            default_chord: meta.default_chord.map(|raw| {
-                ShortcutChord::parse(raw).expect("Sketch tool default chord obeys ADR-0048")
-            }),
+            default_chord: meta
+                .default_chord
+                .and_then(|raw| ShortcutChord::parse(raw).ok()),
         }];
         if self.kind == SketchToolKind::Line {
             ops.push(line_tangent_arc_op());
@@ -149,9 +149,7 @@ fn line_tangent_arc_op() -> BindableOperation {
         display_name: "Line Tangent Arc".into(),
         scope: BindingScope::ActiveTool("Sketch.Line".into()),
         trigger: TriggerMode::PressOnce,
-        default_chord: Some(
-            ShortcutChord::parse("Alt+A").expect("Sketch tangent-arc default chord obeys ADR-0048"),
-        ),
+        default_chord: ShortcutChord::parse("Alt+A").ok(),
     }
 }
 

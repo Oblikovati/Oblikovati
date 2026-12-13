@@ -55,6 +55,15 @@ impl super::NativeHeadWindow {
         self.refresh_current_scene_depth()
     }
 
+    pub(super) fn update_sketch_depth_bounds(
+        &mut self,
+        sketch_bounds: Option<[[f64; 3]; 2]>,
+    ) -> Result<(), String> {
+        self.scene_depth_bounds =
+            SceneBounds::with_sketch_bounds(self.scene_depth_bounds.take(), sketch_bounds);
+        self.refresh_current_scene_depth()
+    }
+
     /// Cache display-only bounds when scene geometry changes, not on each GUI frame.
     pub(super) fn refresh_presentation_bounds(&mut self) -> Result<(), String> {
         self.presentation_bounds = self.view.visible_presentation_bounds()?;
@@ -117,18 +126,23 @@ impl BoxBounds {
             maximum: std::array::from_fn(|i| self.maximum[i].max(other.maximum[i])),
         }
     }
+    fn corner(self, mask: usize) -> [f64; 3] {
+        std::array::from_fn(|i| {
+            if mask & (1 << i) == 0 {
+                self.minimum[i]
+            } else {
+                self.maximum[i]
+            }
+        })
+    }
+    fn corners(self) -> [[f64; 3]; 8] {
+        std::array::from_fn(|mask| self.corner(mask))
+    }
     fn fits(self, camera: ViewportCamera) -> Result<bool, String> {
         let axis = view_axis(camera)?;
         validate_depth_range(camera)?;
         for mask in 0..8 {
-            let point = std::array::from_fn(|i| {
-                if mask & (1 << i) == 0 {
-                    self.minimum[i]
-                } else {
-                    self.maximum[i]
-                }
-            });
-            let depth = point_depth_f64(point, camera.eye, axis);
+            let depth = point_depth_f64(self.corner(mask), camera.eye, axis);
             if !depth.is_finite() || depth <= camera.near || depth >= camera.far {
                 return Ok(false);
             }
@@ -141,7 +155,9 @@ impl BoxBounds {
 pub(super) struct SceneBounds {
     model: Option<BoxBounds>,
     datums: Option<BoxBounds>,
+    sketch: Option<BoxBounds>,
     datum_points: Vec<[f64; 3]>,
+    sketch_points: Vec<[f64; 3]>,
 }
 impl SceneBounds {
     #[cfg(test)]
@@ -169,15 +185,25 @@ impl SceneBounds {
         bounds.datums = BoxBounds::from_points(bounds.datum_points.iter().copied());
         bounds.non_empty()
     }
+    fn with_sketch_bounds(
+        existing: Option<Self>,
+        sketch_bounds: Option<[[f64; 3]; 2]>,
+    ) -> Option<Self> {
+        let mut bounds = existing.unwrap_or_default();
+        bounds.sketch = sketch_bounds.map(|[minimum, maximum]| BoxBounds { minimum, maximum });
+        bounds.sketch_points = bounds
+            .sketch
+            .map_or_else(Vec::new, |box_bounds| box_bounds.corners().to_vec());
+        bounds.non_empty()
+    }
     fn non_empty(self) -> Option<Self> {
-        (self.model.is_some() || self.datums.is_some()).then_some(self)
+        (self.model.is_some() || self.datums.is_some() || self.sketch.is_some()).then_some(self)
     }
     fn combined(&self) -> Option<BoxBounds> {
-        match (self.model, self.datums) {
-            (Some(model), Some(datums)) => Some(model.union(datums)),
-            (Some(box_bounds), None) | (None, Some(box_bounds)) => Some(box_bounds),
-            (None, None) => None,
-        }
+        [self.model, self.datums, self.sketch]
+            .into_iter()
+            .flatten()
+            .reduce(BoxBounds::union)
     }
     fn fits(&self, camera: ViewportCamera) -> Result<bool, String> {
         match self.combined() {
@@ -206,27 +232,39 @@ fn refresh_with_bounds(
     if bounds.fits(target.depth_camera()?)? {
         return Ok(());
     }
-    refresh_geometry_if_clipped(target, triangles, &bounds.datum_points)
+    refresh_geometry_if_clipped(
+        target,
+        triangles,
+        &bounds.datum_points,
+        &bounds.sketch_points,
+    )
 }
 
 #[cfg(test)]
 fn refresh_if_clipped(target: &mut impl DepthTarget, scene: &ViewportScene) -> Result<(), String> {
-    refresh_geometry_if_clipped(target, &scene.triangles, &[])
+    refresh_geometry_if_clipped(target, &scene.triangles, &[], &[])
 }
 
 fn refresh_geometry_if_clipped(
     target: &mut impl DepthTarget,
     triangles: &[ViewportTriangle],
     datum_points: &[[f64; 3]],
+    sketch_points: &[[f64; 3]],
 ) -> Result<(), String> {
-    if (triangles.is_empty() && datum_points.is_empty())
-        || !geometry_needs_depth_fit(triangles, datum_points, target.depth_camera()?)?
+    let empty = triangles.is_empty() && datum_points.is_empty() && sketch_points.is_empty();
+    if empty
+        || !geometry_needs_depth_fit(
+            triangles,
+            datum_points,
+            sketch_points,
+            target.depth_camera()?,
+        )?
     {
         return Ok(());
     }
     target.fit_depth()?;
     let fitted = target.depth_camera()?;
-    if geometry_needs_depth_fit(triangles, datum_points, fitted)? {
+    if geometry_needs_depth_fit(triangles, datum_points, sketch_points, fitted)? {
         return Err(format!(
             "scene remains outside camera depth {:?}..{:?}: expected visible model geometry",
             fitted.near, fitted.far
@@ -237,46 +275,57 @@ fn refresh_geometry_if_clipped(
 
 #[cfg(test)]
 fn scene_needs_depth_fit(scene: &ViewportScene, camera: ViewportCamera) -> Result<bool, String> {
-    geometry_needs_depth_fit(&scene.triangles, &[], camera)
+    geometry_needs_depth_fit(&scene.triangles, &[], &[], camera)
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum PointClip {
-    Inside,
-    Clipped,
-    BehindPerspectiveEye,
+#[derive(Clone, Copy, Default)]
+struct ClipFlags {
+    near_clipped: bool,
+    far_clipped: bool,
+    behind_eye: bool,
 }
 
 fn geometry_needs_depth_fit(
     triangles: &[ViewportTriangle],
     datum_points: &[[f64; 3]],
+    sketch_points: &[[f64; 3]],
     camera: ViewportCamera,
 ) -> Result<bool, String> {
     let axis = view_axis(camera)?;
     validate_depth_range(camera)?;
-    let mut clipped = false;
-    for point in triangle_points(triangles).chain(datum_points.iter().copied()) {
-        match point_clip_status(point, camera, axis)? {
-            PointClip::BehindPerspectiveEye => return Ok(false),
-            PointClip::Clipped => clipped = true,
-            PointClip::Inside => {}
-        }
+    let model = scan_point_clip(triangle_points(triangles), camera, axis)?;
+    let overlays = scan_point_clip(
+        datum_points.iter().chain(sketch_points.iter()).copied(),
+        camera,
+        axis,
+    )?;
+    if model.far_clipped || overlays.far_clipped {
+        return Ok(true);
     }
-    Ok(clipped)
+    if camera.perspective && model.behind_eye {
+        return Ok(false);
+    }
+    Ok(model.near_clipped || overlays.near_clipped)
 }
 
-fn triangle_points(triangles: &[ViewportTriangle]) -> impl Iterator<Item = [f64; 3]> + '_ {
-    triangles
-        .iter()
-        .flat_map(|triangle| triangle.positions)
-        .map(|point| point.map(f64::from))
+fn scan_point_clip(
+    points: impl Iterator<Item = [f64; 3]>,
+    camera: ViewportCamera,
+    axis: [f64; 3],
+) -> Result<ClipFlags, String> {
+    let mut flags = ClipFlags::default();
+    for point in points {
+        accumulate_point_clip(&mut flags, point, camera, axis)?;
+    }
+    Ok(flags)
 }
 
-fn point_clip_status(
+fn accumulate_point_clip(
+    flags: &mut ClipFlags,
     point: [f64; 3],
     camera: ViewportCamera,
     axis: [f64; 3],
-) -> Result<PointClip, String> {
+) -> Result<(), String> {
     let depth = point_depth_f64(point, camera.eye, axis);
     if !depth.is_finite() {
         return Err(format!(
@@ -285,12 +334,20 @@ fn point_clip_status(
     }
     // Perspective cannot fit points behind eye; orthographic pulls standoff back (#4348).
     if camera.perspective && depth <= 0. {
-        return Ok(PointClip::BehindPerspectiveEye);
+        flags.behind_eye = true;
+    } else if depth <= camera.near {
+        flags.near_clipped = true;
+    } else if depth >= camera.far {
+        flags.far_clipped = true;
     }
-    if depth <= camera.near || depth >= camera.far {
-        return Ok(PointClip::Clipped);
-    }
-    Ok(PointClip::Inside)
+    Ok(())
+}
+
+fn triangle_points(triangles: &[ViewportTriangle]) -> impl Iterator<Item = [f64; 3]> + '_ {
+    triangles
+        .iter()
+        .flat_map(|triangle| triangle.positions)
+        .map(|point| point.map(f64::from))
 }
 
 fn validate_depth_range(camera: ViewportCamera) -> Result<(), String> {

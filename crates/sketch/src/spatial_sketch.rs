@@ -154,35 +154,19 @@ pub struct SpatialSketch {
     lines: Vec<SpatialSketchLine>,
     arcs: Vec<SpatialSketchArc>,
     splines: Vec<SpatialSketchControlVertexSpline>,
-    curves_on_face: Vec<SpatialSketchCurveOnFace>,
-    included_curves: Vec<SpatialSketchIncludedCurve>,
-    intersection_curves: Vec<SpatialSketchIntersectionCurve>,
-    projected_curves: Vec<SpatialSketchProjectedCurve>,
-    circles: Vec<SpatialSketchCircle>,
-    projected_from_2d: Vec<SpatialSketchProjectedFrom2d>,
-    planar_point_links: Vec<SpatialSketchPlanarPointLink>,
-    silhouette_curves: Vec<SpatialSketchSilhouetteCurve>,
-    equation_curves: Vec<SpatialSketchEquationCurve>,
     center_points: Vec<SketchEntityId>,
     helices: Vec<SpatialSketchHelix>,
     constraints: Vec<SpatialSketchCoincident>,
     axis_constraints: Vec<SpatialSketchAxisConstraint>,
-    fix_constraints: Vec<SpatialSketchFixConstraint>,
-    colinear_constraints: Vec<SpatialSketchColinearConstraint>,
-    equal_constraints: Vec<SpatialSketchEqualConstraint>,
-    parallel_constraints: Vec<SpatialSketchParallelConstraint>,
-    perpendicular_constraints: Vec<SpatialSketchPerpendicularConstraint>,
-    tangent_constraints: Vec<SpatialSketchTangentConstraint>,
-    on_face_constraints: Vec<SpatialSketchOnFaceConstraint>,
-    smooth_constraints: Vec<SpatialSketchSmoothConstraint>,
+    extra_constraints: edit_helpers::SpatialSketchExtraConstraints,
     length_annotations: Vec<SpatialSketchLengthAnnotation>,
     radius_annotations: Vec<SpatialSketchRadiusAnnotation>,
-    dimensions: Vec<SpatialSketchDimension>,
+    extended: edit_helpers::SpatialSketchExtended,
     visible: bool,
 }
 
 /// Serialized spatial geometry, validated when restored into a document.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SpatialSketchRecipe {
     pub id: DocumentSketchId,
@@ -326,85 +310,118 @@ impl SpatialSketch {
         )
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn build_validated(
-        id: DocumentSketchId,
-        name: Option<String>,
-        points: Vec<SpatialSketchPoint>,
-        lines: Vec<SpatialSketchLine>,
-        arcs: Vec<SpatialSketchArc>,
-        splines: Vec<SpatialSketchControlVertexSpline>,
-        center_points: Vec<SketchEntityId>,
-        helices: Vec<SpatialSketchHelix>,
-        constraints: Vec<SpatialSketchCoincident>,
-        axis_constraints: Vec<SpatialSketchAxisConstraint>,
-        fix_constraints: Vec<SpatialSketchFixConstraint>,
-        colinear_constraints: Vec<SpatialSketchColinearConstraint>,
-        equal_constraints: Vec<SpatialSketchEqualConstraint>,
-        parallel_constraints: Vec<SpatialSketchParallelConstraint>,
-        perpendicular_constraints: Vec<SpatialSketchPerpendicularConstraint>,
-        tangent_constraints: Vec<SpatialSketchTangentConstraint>,
-        length_annotations: Vec<SpatialSketchLengthAnnotation>,
-        radius_annotations: Vec<SpatialSketchRadiusAnnotation>,
-        visible: bool,
-    ) -> Result<Self, String> {
-        if id.0 == 0 {
-            return Err(format!(
-                "spatial sketch {id:?}: expected a nonzero identity"
-            ));
-        }
-        validate::validate_geometry(
-            &points,
-            &lines,
-            &arcs,
-            &splines,
-            &center_points,
-            &helices,
-            &constraints,
-            &axis_constraints,
-            &fix_constraints,
-            &colinear_constraints,
-            &equal_constraints,
-            &parallel_constraints,
-            &perpendicular_constraints,
-            &tangent_constraints,
-            &length_annotations,
-            &radius_annotations,
-        )?;
-        Ok(Self {
-            id,
-            name,
-            points,
-            lines,
-            arcs,
-            splines,
-            curves_on_face: Vec::new(),
-            included_curves: Vec::new(),
-            intersection_curves: Vec::new(),
-            projected_curves: Vec::new(),
-            circles: Vec::new(),
-            projected_from_2d: Vec::new(),
-            planar_point_links: Vec::new(),
-            silhouette_curves: Vec::new(),
-            equation_curves: Vec::new(),
-            center_points,
-            helices,
-            constraints,
-            axis_constraints,
-            fix_constraints,
-            colinear_constraints,
-            equal_constraints,
-            parallel_constraints,
-            perpendicular_constraints,
-            tangent_constraints,
-            on_face_constraints: Vec::new(),
-            smooth_constraints: Vec::new(),
-            length_annotations,
-            radius_annotations,
-            dimensions: Vec::new(),
-            visible,
-        })
+    fn build_validated(core: edit_helpers::SpatialSketchCoreInput) -> Result<Self, String> {
+        validate_sketch_id(core.id)?;
+        validate::validate_core_geometry(&core)?;
+        Ok(Self::from_validated_core(core))
     }
+
+    fn from_validated_core(core: edit_helpers::SpatialSketchCoreInput) -> Self {
+        Self {
+            id: core.id,
+            name: core.name,
+            points: core.points,
+            lines: core.lines,
+            arcs: core.arcs,
+            splines: core.splines,
+            center_points: core.center_points,
+            helices: core.helices,
+            constraints: core.constraints,
+            axis_constraints: core.axis_constraints,
+            extra_constraints: core.extra_constraints,
+            length_annotations: core.length_annotations,
+            radius_annotations: core.radius_annotations,
+            extended: edit_helpers::SpatialSketchExtended::default(),
+            visible: core.visible,
+        }
+    }
+
+    /// Capture validated geometry into a serializable [`SpatialSketchRecipe`].
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_sketch::Sketch3D;
+    /// fn snapshot(sketch: &Sketch3D) {
+    ///     let _ = sketch.recipe();
+    /// }
+    /// ```
+    pub fn recipe(&self) -> SpatialSketchRecipe {
+        let mut recipe = self.core_recipe();
+        self.fill_extra_constraint_recipe(&mut recipe);
+        self.fill_extended_recipe(&mut recipe);
+        recipe
+    }
+
+    fn core_recipe(&self) -> SpatialSketchRecipe {
+        SpatialSketchRecipe {
+            id: self.id,
+            name: self.name.clone(),
+            points: self.points.clone(),
+            lines: self.lines.clone(),
+            arcs: self.arcs.clone(),
+            splines: self.splines.clone(),
+            center_points: self.center_points.clone(),
+            helices: self.helices.clone(),
+            constraints: self.constraints.clone(),
+            axis_constraints: self.axis_constraints.clone(),
+            length_annotations: self.length_annotations.clone(),
+            radius_annotations: self.radius_annotations.clone(),
+            visible: self.visible,
+            ..SpatialSketchRecipe::default()
+        }
+    }
+
+    fn fill_extra_constraint_recipe(&self, recipe: &mut SpatialSketchRecipe) {
+        let extra = &self.extra_constraints;
+        recipe.fix_constraints = extra.fix_constraints.clone();
+        recipe.colinear_constraints = extra.colinear_constraints.clone();
+        recipe.equal_constraints = extra.equal_constraints.clone();
+        recipe.parallel_constraints = extra.parallel_constraints.clone();
+        recipe.perpendicular_constraints = extra.perpendicular_constraints.clone();
+        recipe.tangent_constraints = extra.tangent_constraints.clone();
+    }
+
+    fn fill_extended_recipe(&self, recipe: &mut SpatialSketchRecipe) {
+        let ext = &self.extended;
+        recipe.curves_on_face = ext.curves_on_face.clone();
+        recipe.included_curves = ext.included_curves.clone();
+        recipe.intersection_curves = ext.intersection_curves.clone();
+        recipe.projected_curves = ext.projected_curves.clone();
+        recipe.circles = ext.circles.clone();
+        recipe.projected_from_2d = ext.projected_from_2d.clone();
+        recipe.planar_point_links = ext.planar_point_links.clone();
+        recipe.silhouette_curves = ext.silhouette_curves.clone();
+        recipe.equation_curves = ext.equation_curves.clone();
+        recipe.on_face_constraints = ext.on_face_constraints.clone();
+        recipe.smooth_constraints = ext.smooth_constraints.clone();
+        recipe.dimensions = ext.dimensions.clone();
+    }
+
+    /// Validate saved geometry and construct a [`SpatialSketch`].
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_sketch::Sketch3D;
+    /// fn roundtrip(sketch: &Sketch3D) -> Result<Sketch3D, String> {
+    ///     let recipe = sketch.recipe();
+    ///     Sketch3D::from_recipe(&recipe)
+    /// }
+    /// ```
+    pub fn from_recipe(recipe: &SpatialSketchRecipe) -> Result<Self, String> {
+        let core = edit_helpers::SpatialSketchCoreInput::from_recipe(recipe);
+        let mut built = Self::build_validated(core)?;
+        built.apply_validated_extended(edit_helpers::SpatialSketchExtended::from_recipe(recipe))?;
+        Ok(built)
+    }
+}
+
+fn validate_sketch_id(id: DocumentSketchId) -> Result<(), String> {
+    if id.0 == 0 {
+        return Err(format!(
+            "spatial sketch {id:?}: expected a nonzero identity"
+        ));
+    }
+    Ok(())
 }
 
 /// Geometry creation mode when importing tabular point data into a 3D sketch.

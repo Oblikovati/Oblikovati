@@ -35,19 +35,28 @@ impl SpatialSketchPlanarPointLink {
 
 impl SpatialSketch {
     /// Return all associative planar-to-spatial endpoint links in this 3D sketch.
-    /// Example: `sketch.planar_point_links()`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.planar_point_links(); }
+    /// ```
     pub fn planar_point_links(&self) -> &[SpatialSketchPlanarPointLink] {
-        &self.planar_point_links
+        &self.extended.planar_point_links
     }
 
     /// Return distinct parent 2D sketch identities referenced by planar links or 2D projections.
-    /// Example: `sketch.linked_planar_sketches()`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.linked_planar_sketches(); }
+    /// ```
     pub fn linked_planar_sketches(&self) -> Vec<DocumentSketchId> {
-        let ids: BTreeSet<u64> = self
+        let ext = &self.extended;
+        let ids: BTreeSet<u64> = ext
             .planar_point_links
             .iter()
             .map(|link| link.source_sketch.0)
-            .chain(self.projected_from_2d.iter().map(|p| p.source_sketch.0))
+            .chain(ext.projected_from_2d.iter().map(|p| p.source_sketch.0))
             .collect();
         ids.into_iter().map(DocumentSketchId).collect()
     }
@@ -63,11 +72,16 @@ impl SpatialSketch {
     }
 
     /// Remove one planar-to-spatial endpoint link by link identity.
-    /// Example: `sketch.without_planar_point_link(link_id)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: oblikovati_sketch::Sketch3D) { let _ = s.without_planar_point_link(oblikovati_sketch::SketchEntityId(1)); }
+    /// ```
     pub fn without_planar_point_link(mut self, id: SketchEntityId) -> Result<Self, String> {
-        let before = self.planar_point_links.len();
-        self.planar_point_links.retain(|entry| entry.id != id);
-        if self.planar_point_links.len() == before {
+        let links = &mut self.extended.planar_point_links;
+        let before = links.len();
+        links.retain(|entry| entry.id != id);
+        if links.len() == before {
             return Err(format!(
                 "planar-to-spatial link {id:?}: expected an existing link in sketch {:?}",
                 self.id
@@ -77,16 +91,20 @@ impl SpatialSketch {
     }
 
     /// Recompute linked 3D endpoint coordinates from their parent 2D sketch points.
-    /// Example: `sketch.recompute_planar_point_links(|sk, pt| resolve_3d(sk, pt))?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.recompute_planar_point_links(|_, _| Ok([0.0; 3])); }
+    /// ```
     pub fn recompute_planar_point_links(
         &self,
         mut resolve_point: impl FnMut(DocumentSketchId, SketchEntityId) -> Result<[f64; 3], String>,
     ) -> Result<Self, String> {
-        if self.planar_point_links.is_empty() {
+        if self.extended.planar_point_links.is_empty() {
             return Ok(self.clone());
         }
         let mut updated = self.clone();
-        for link in &self.planar_point_links {
+        for link in &self.extended.planar_point_links {
             let target = resolve_point(link.source_sketch, link.source_point)?;
             updated = updated.with_moved_point(link.spatial_point, target)?;
         }
@@ -104,7 +122,7 @@ impl SpatialSketch {
             link.validate(&point_ids)?;
             check_unique_link(&mut seen_ids, &mut seen_points, link)?;
         }
-        self.planar_point_links = links;
+        self.extended.planar_point_links = links;
         Ok(())
     }
 }

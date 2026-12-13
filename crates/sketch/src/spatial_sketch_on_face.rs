@@ -60,8 +60,13 @@ pub fn project_point_onto_plane(
 
 impl SpatialSketch {
     /// Return all 3D On Face constraints in this sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.on_face_constraints(); }
+    /// ```
     pub fn on_face_constraints(&self) -> &[SpatialSketchOnFaceConstraint] {
-        &self.on_face_constraints
+        &self.extended.on_face_constraints
     }
 
     /// Replace On Face constraints while preserving all other sketch geometry.
@@ -88,25 +93,34 @@ impl SpatialSketch {
         &mut self,
         on_face_constraints: Vec<SpatialSketchOnFaceConstraint>,
     ) -> Result<(), String> {
-        let point_ids: BTreeSet<SketchEntityId> = self.points.iter().map(|p| p.id).collect();
-        let mut ids: BTreeSet<SketchEntityId> = BTreeSet::new();
+        let point_ids: BTreeSet<_> = self.points.iter().map(|p| p.id).collect();
+        let mut ids = BTreeSet::new();
         for c in &on_face_constraints {
-            if c.id.0 == 0 || !ids.insert(c.id) {
-                return Err(format!(
-                    "spatial on-face constraint {:?}: expected a unique nonzero identity",
-                    c.id
-                ));
-            }
-            if !point_ids.contains(&c.point) {
-                return Err(format!(
-                    "spatial on-face constraint {:?} point {:?}: expected a point in the same sketch",
-                    c.id, c.point
-                ));
-            }
+            validate_on_face_constraint(c, &point_ids, &mut ids)?;
         }
-        self.on_face_constraints = on_face_constraints;
+        self.extended.on_face_constraints = on_face_constraints;
         Ok(())
     }
+}
+
+fn validate_on_face_constraint(
+    c: &SpatialSketchOnFaceConstraint,
+    point_ids: &BTreeSet<SketchEntityId>,
+    ids: &mut BTreeSet<SketchEntityId>,
+) -> Result<(), String> {
+    if c.id.0 == 0 || !ids.insert(c.id) {
+        return Err(format!(
+            "spatial on-face constraint {:?}: expected a unique nonzero identity",
+            c.id
+        ));
+    }
+    if !point_ids.contains(&c.point) {
+        return Err(format!(
+            "spatial on-face constraint {:?} point {:?}: expected a point in the same sketch",
+            c.id, c.point
+        ));
+    }
+    Ok(())
 }
 
 #[cfg(test)]

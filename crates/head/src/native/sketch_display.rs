@@ -96,10 +96,14 @@ impl NativeHeadWindow {
             self.tool_hover = None;
         }
         self.view.set_sketch_display(&update.sketches)?;
+        let has_sketches = !update.sketches.is_empty();
+        self.sketch_scene = Some(update);
         if changed {
             self.refresh_presentation_bounds()?;
+            self.update_sketch_depth_bounds(
+                has_sketches.then_some(self.presentation_bounds).flatten(),
+            )?;
         }
-        self.sketch_scene = Some(update);
         self.refresh_title()
     }
     pub(super) fn update_glyph_hover(

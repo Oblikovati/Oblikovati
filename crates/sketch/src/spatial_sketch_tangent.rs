@@ -131,18 +131,28 @@ pub fn align_spline_cv_tangent_to_line(
 
 impl SpatialSketch {
     /// Return all 3D Tangent constraints in this sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.tangent_constraints(); }
+    /// ```
     pub fn tangent_constraints(&self) -> &[SpatialSketchTangentConstraint] {
-        &self.tangent_constraints
+        &self.extra_constraints.tangent_constraints
     }
 
     /// Replace points and tangent constraints while preserving all other sketch geometry.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: oblikovati_sketch::Sketch3D) { let _ = s.with_points_and_tangent_constraints(vec![], vec![]); }
+    /// ```
     pub fn with_points_and_tangent_constraints(
         mut self,
         points: Vec<SpatialSketchPoint>,
         tangent_constraints: Vec<SpatialSketchTangentConstraint>,
     ) -> Result<Self, String> {
         self.points = points;
-        self.tangent_constraints = tangent_constraints;
+        self.extra_constraints.tangent_constraints = tangent_constraints;
         self.rebuild_core_validated()
     }
 }
