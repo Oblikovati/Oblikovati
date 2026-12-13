@@ -71,6 +71,10 @@ impl RenderView {
             })?;
         parse_world_bounds(count, values)
     }
+    /// Presentation-only bounds for committed sketch geometry, excluding solids and datums.
+    pub(crate) fn visible_sketch_bounds(&self) -> Result<Option<[[f64; 3]; 2]>, String> {
+        self.sketches.world_bounds()
+    }
     fn has_visible_geometry(&self) -> bool {
         !self.structures.is_empty() || !self.sketches.is_empty() || !self.datums.is_empty()
     }

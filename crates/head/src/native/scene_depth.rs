@@ -293,19 +293,17 @@ fn geometry_needs_depth_fit(
 ) -> Result<bool, String> {
     let axis = view_axis(camera)?;
     validate_depth_range(camera)?;
-    let model = scan_point_clip(triangle_points(triangles), camera, axis)?;
-    let overlays = scan_point_clip(
-        datum_points.iter().chain(sketch_points.iter()).copied(),
-        camera,
-        axis,
-    )?;
-    if model.far_clipped || overlays.far_clipped {
+    let points = triangle_points(triangles)
+        .chain(datum_points.iter().copied())
+        .chain(sketch_points.iter().copied());
+    let flags = scan_point_clip(points, camera, axis)?;
+    if flags.far_clipped {
         return Ok(true);
     }
-    if camera.perspective && model.behind_eye {
+    if camera.perspective && flags.behind_eye {
         return Ok(false);
     }
-    Ok(model.near_clipped || overlays.near_clipped)
+    Ok(flags.near_clipped)
 }
 
 fn scan_point_clip(

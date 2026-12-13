@@ -355,3 +355,44 @@ fn fit_bounds_follow_displayed_sketch_geometry_and_clear_with_it() {
     );
     close_display(&runtime, &mut view);
 }
+
+#[test]
+fn visible_sketch_bounds_exclude_solid_and_datum_geometry() {
+    let (runtime, mut view) = open_display("Pure sketch bounds");
+    assert_eq!(view.visible_sketch_bounds().unwrap(), None);
+    let solid = oblikovati_viewport::ViewportScene {
+        background: [0.1, 0.1, 0.1],
+        triangles: vec![oblikovati_viewport::ViewportTriangle {
+            face_index: None,
+            positions: [[-50., -50., -100.], [50., -50., -100.], [0., 50., -100.]],
+            normals: None,
+            color: [0.7, 0.7, 0.7, 1.],
+        }],
+    };
+    view.submit(&solid).unwrap();
+    assert_eq!(
+        view.visible_sketch_bounds().unwrap(),
+        None,
+        "solid-only scene has no sketch bounds"
+    );
+    view.set_sketch_display(&[packet()]).unwrap();
+    let sketch_bounds = view
+        .visible_sketch_bounds()
+        .unwrap()
+        .expect("displayed sketch must report bounds");
+    assert!(
+        sketch_bounds[0][2] >= -1e-6 && sketch_bounds[1][2] <= 1e-6,
+        "pure sketch bounds must exclude solid Z=-100, got {sketch_bounds:?}"
+    );
+    assert!(
+        sketch_bounds[0][0] >= -6. && sketch_bounds[1][0] <= 6.,
+        "pure sketch bounds must exclude solid X=+/-50, got {sketch_bounds:?}"
+    );
+    view.set_sketch_display(&[]).unwrap();
+    assert_eq!(
+        view.visible_sketch_bounds().unwrap(),
+        None,
+        "clearing sketch must clear pure sketch bounds even while solid remains"
+    );
+    close_display(&runtime, &mut view);
+}

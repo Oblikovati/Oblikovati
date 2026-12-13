@@ -78,6 +78,16 @@ impl NativeHeadWindow {
         self.tool_hover = next;
         Ok(changed)
     }
+    fn clear_transient_sketch_feedback(&mut self) -> Result<(), String> {
+        self.view.set_spatial_preview(None)?;
+        self.presented_spatial_source = None;
+        self.view.set_sketch_feedback(None)?;
+        self.glyph_hover = None;
+        self.glyph_target = None;
+        self.glyph_candidates = None;
+        self.tool_hover = None;
+        Ok(())
+    }
     pub(super) fn update_sketch_scene(
         &mut self,
         update: crate::HeadSketchSceneUpdate,
@@ -87,22 +97,13 @@ impl NativeHeadWindow {
             .as_ref()
             .is_none_or(|scene| scene.source != update.source || scene.sketches != update.sketches);
         if changed {
-            self.view.set_spatial_preview(None)?;
-            self.presented_spatial_source = None;
-            self.view.set_sketch_feedback(None)?;
-            self.glyph_hover = None;
-            self.glyph_target = None;
-            self.glyph_candidates = None;
-            self.tool_hover = None;
+            self.clear_transient_sketch_feedback()?;
         }
         self.view.set_sketch_display(&update.sketches)?;
-        let has_sketches = !update.sketches.is_empty();
         self.sketch_scene = Some(update);
         if changed {
             self.refresh_presentation_bounds()?;
-            self.update_sketch_depth_bounds(
-                has_sketches.then_some(self.presentation_bounds).flatten(),
-            )?;
+            self.update_sketch_depth_bounds(self.view.visible_sketch_bounds()?)?;
         }
         self.refresh_title()
     }

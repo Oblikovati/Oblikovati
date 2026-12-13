@@ -206,3 +206,115 @@ fn add_offset_spline(owner: &mut NativeDesktopOwner, parent: u64) {
         })
         .unwrap();
 }
+
+fn small_line_sketch_update(source: (u64, u64)) -> crate::HeadSketchSceneUpdate {
+    let mut geometry = Sketch2D::default();
+    geometry.add_point(SketchEntityId(1), [0., 0.]).unwrap();
+    geometry.add_point(SketchEntityId(2), [2., 0.]).unwrap();
+    geometry
+        .add_line(SketchEntityId(3), [SketchEntityId(1), SketchEntityId(2)])
+        .unwrap();
+    let packet = oblikovati_viewport::ViewportSketchDisplay {
+        text_declines: Vec::new(),
+        working_scale: 1.,
+        sketch: DocumentSketchId(1),
+        plane: SketchPlane::xy(),
+        geometry,
+        blocks: vec![],
+        curvature: Vec::new(),
+        line_color: None,
+        entity_states: Default::default(),
+        wrapped_cylinder: None,
+    };
+    crate::HeadSketchSceneUpdate {
+        source: Some(source),
+        sketches: vec![packet],
+        plane_declines: vec![],
+        block_declines: vec![],
+    }
+}
+
+fn model_scene_at_z(z: f32) -> crate::HeadSceneUpdate {
+    crate::HeadSceneUpdate {
+        scene: oblikovati_viewport::ViewportScene {
+            background: [0.1, 0.1, 0.1],
+            triangles: vec![oblikovati_viewport::ViewportTriangle {
+                face_index: None,
+                positions: [[0., 0., z], [2., 0., z], [0., 2., z]],
+                normals: None,
+                color: [0.8, 0.8, 0.8, 1.],
+            }],
+        },
+        status: crate::HeadSceneStatus {
+            source: None,
+            cached_assembly: false,
+            visible_bodies: 1,
+            health: vec![],
+            presentation_declines: vec![],
+            scene_errors: vec![],
+        },
+    }
+}
+
+#[test]
+fn sketch_depth_bounds_do_not_retain_stale_solid_or_datum_bounds() {
+    let mut window = NativeHeadWindow::open().unwrap();
+    window.submit_model_scene(model_scene_at_z(-150.)).unwrap();
+    let far_plane = oblikovati_viewport::ViewportDatumPlane {
+        corners: [
+            [-5., -5., -160.],
+            [5., -5., -160.],
+            [5., 5., -160.],
+            [-5., 5., -160.],
+        ],
+        fill: oblikovati_model::theme::Rgba {
+            r: 1.,
+            g: 0.5,
+            b: 0.,
+            a: 0.4,
+        },
+        border: oblikovati_model::theme::Rgba {
+            r: 1.,
+            g: 0.5,
+            b: 0.,
+            a: 1.,
+        },
+    };
+    window
+        .set_datum_planes(&crate::HeadDatumPlaneUpdate {
+            planes: vec![far_plane],
+            axes: vec![],
+            declines: vec![],
+        })
+        .unwrap();
+    window
+        .submit_sketch_scene(small_line_sketch_update((1, 1)))
+        .unwrap();
+    let sketch_bounds = window
+        .view
+        .visible_sketch_bounds()
+        .unwrap()
+        .expect("displayed sketch must report pure sketch bounds");
+    assert!(
+        sketch_bounds[0][2] >= -1e-6 && sketch_bounds[1][2] <= 1e-6,
+        "sketch bounds must exclude solid/datum Z extent, got {sketch_bounds:?}"
+    );
+    // Shrink the solid back to z=0 and clear datums; reset camera to default depth range.
+    window.submit_model_scene(model_scene_at_z(0.)).unwrap();
+    window
+        .set_datum_planes(&crate::HeadDatumPlaneUpdate {
+            planes: vec![],
+            axes: vec![],
+            declines: vec![],
+        })
+        .unwrap();
+    let default_camera = oblikovati_viewport::ViewportCamera::default();
+    window.view.set_camera(default_camera).unwrap();
+    window.refresh_current_scene_depth().unwrap();
+    assert_eq!(
+        window.view.camera_state().unwrap().far,
+        default_camera.far,
+        "stale solid/datum bounds must not remain in sketch depth bounds"
+    );
+    window.finish().unwrap();
+}

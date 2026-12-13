@@ -290,19 +290,27 @@ fn apply_planar_boolean(
     args: &featureargs::Extrude,
     raw: &Value,
 ) -> Result<SketchPrismDefinition, DomainError> {
-    let target = if let Some(op) = parse_planar_boolean(args)? {
-        Some((op, resolve_body_key(doc, eval, raw)?))
-    } else if let Some(op) = parse_panel_boolean_choice(raw)? {
-        resolve_panel_boolean_target(doc, eval, raw, op)?.map(|key| (op, key))
-    } else {
-        None
+    let Some((op, key)) = resolve_planar_boolean_target(doc, eval, args, raw)? else {
+        return Ok(prism);
     };
-    match target {
-        Some((op, key)) => prism
-            .with_boolean_target(op, key)
-            .map_err(|e| wire_err("extrude boolean", e)),
-        None => Ok(prism),
+    prism
+        .with_boolean_target(op, key)
+        .map_err(|e| wire_err("extrude boolean", e))
+}
+
+fn resolve_planar_boolean_target(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    args: &featureargs::Extrude,
+    raw: &Value,
+) -> Result<Option<(PrismBoolean, Vec<u8>)>, DomainError> {
+    if let Some(op) = parse_planar_boolean(args)? {
+        return resolve_explicit_body_key(doc, eval, raw).map(|key| Some((op, key)));
     }
+    let Some(op) = parse_panel_boolean_choice(raw)? else {
+        return Ok(None);
+    };
+    Ok(resolve_panel_boolean_target(doc, eval, raw, op)?.map(|key| (op, key)))
 }
 
 fn parse_panel_boolean_choice(raw: &Value) -> Result<Option<PrismBoolean>, DomainError> {
@@ -318,11 +326,43 @@ fn resolve_panel_boolean_target(
     raw: &Value,
     op: PrismBoolean,
 ) -> Result<Option<Vec<u8>>, DomainError> {
-    match resolve_body_key(doc, eval, raw) {
-        Ok(key) => Ok(Some(key)),
-        Err(_) if op == PrismBoolean::Join && raw.get("targetBodyKey").is_none() => Ok(None),
-        Err(err) => Err(err),
+    if has_explicit_body_target(raw) || op != PrismBoolean::Join {
+        return resolve_explicit_body_key(doc, eval, raw).map(Some);
     }
+    let evaluated = eval.evaluate(doc)?;
+    let bodies = evaluated.evaluation().ordered_bodies();
+    let Some(solid) = bodies.filter(|body| !body.is_surface()).last() else {
+        return Ok(None);
+    };
+    solid
+        .body_reference_key(evaluated.scope(), evaluated.document_guid())
+        .map(|key| Some(key.to_vec()))
+        .map_err(|err| wire_err("extrude boolean", err))
+}
+
+fn has_explicit_body_target(raw: &Value) -> bool {
+    raw.get("bodyKey").is_some_and(|v| !v.is_null())
+        || raw.get("bodyFeature").is_some_and(|v| !v.is_null())
+}
+
+fn resolve_explicit_body_key(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    raw: &Value,
+) -> Result<Vec<u8>, DomainError> {
+    if raw
+        .get("bodyKey")
+        .is_some_and(|v| !v.is_null() && !v.is_string())
+    {
+        return Err(wire_err("bodyKey", "base64 string"));
+    }
+    if raw
+        .get("bodyFeature")
+        .is_some_and(|v| !v.is_null() && v.as_u64().is_none())
+    {
+        return Err(wire_err("bodyFeature", "non-negative feature id"));
+    }
+    resolve_body_key(doc, eval, raw)
 }
 
 fn parse_planar_direction(
@@ -437,3 +477,6 @@ fn unit_displacement(d: &SketchPrismDefinition, params: &ParameterSheet) -> [f64
     }
     [0.0, 0.0, 1.0]
 }
+
+#[cfg(test)]
+mod tests;

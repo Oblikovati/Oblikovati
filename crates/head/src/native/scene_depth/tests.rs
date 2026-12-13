@@ -281,3 +281,82 @@ fn sketch_bounds_outside_camera_depth_trigger_depth_fit() {
     assert_eq!(target.calls, 1);
     assert_eq!(target.camera.far, 220.);
 }
+
+#[test]
+fn perspective_datum_crossing_eye_with_near_corner_does_not_fail_depth_check() {
+    // Eye at z=20 looking toward z=0 with near=1.0:
+    // z=25 -> depth=-5 (behind eye), z=19.5 -> depth=0.5 in (0, near], z=-10 -> depth=30.
+    let plane = ViewportDatumPlane {
+        corners: [
+            [-10., -10., 25.],
+            [10., -10., 19.5],
+            [10., 10., -10.],
+            [-10., 10., -10.],
+        ],
+        fill: oblikovati_model::theme::Rgba {
+            r: 1.,
+            g: 0.5,
+            b: 0.,
+            a: 0.5,
+        },
+        border: oblikovati_model::theme::Rgba {
+            r: 1.,
+            g: 0.5,
+            b: 0.,
+            a: 1.,
+        },
+    };
+    let bounds = SceneBounds::with_datums(None, &[plane], &[]).unwrap();
+    let mut target = target();
+    target.camera.perspective = true;
+    target.failure = true;
+    refresh_with_bounds(&mut target, &[], &bounds).unwrap();
+    assert_eq!(target.calls, 0);
+}
+
+#[test]
+fn perspective_datum_crossing_eye_with_near_and_far_corners_fits_far_cleanly() {
+    // z=25 -> behind eye, z=19.5 -> depth=0.5 in (0, near], z=-120 -> far-clipped (> 100).
+    let plane = ViewportDatumPlane {
+        corners: [
+            [-10., -10., 25.],
+            [10., -10., 19.5],
+            [10., 10., -120.],
+            [-10., 10., -120.],
+        ],
+        fill: oblikovati_model::theme::Rgba {
+            r: 1.,
+            g: 0.5,
+            b: 0.,
+            a: 0.5,
+        },
+        border: oblikovati_model::theme::Rgba {
+            r: 1.,
+            g: 0.5,
+            b: 0.,
+            a: 1.,
+        },
+    };
+    let bounds = SceneBounds::with_datums(None, &[plane], &[]).unwrap();
+    let mut target = target();
+    target.camera.perspective = true;
+    target.fitted.perspective = true;
+    // Perspective z_fit_all clamps near above 0.5, so the near corner stays in (0, near].
+    target.fitted.near = 0.8;
+    target.fitted.far = 200.;
+    refresh_with_bounds(&mut target, &[], &bounds).unwrap();
+    assert_eq!(target.calls, 1);
+    assert_eq!(target.camera.far, 200.);
+}
+
+#[test]
+fn perspective_sketch_crossing_eye_with_near_corner_does_not_fail_depth_check() {
+    // Sketch AABB spanning z=19.5 (depth=0.5 in (0, near]) to z=25 (depth=-5 behind eye).
+    let bounds =
+        SceneBounds::with_sketch_bounds(None, Some([[-5., -5., 19.5], [5., 5., 25.]])).unwrap();
+    let mut target = target();
+    target.camera.perspective = true;
+    target.failure = true;
+    refresh_with_bounds(&mut target, &[], &bounds).unwrap();
+    assert_eq!(target.calls, 0);
+}
