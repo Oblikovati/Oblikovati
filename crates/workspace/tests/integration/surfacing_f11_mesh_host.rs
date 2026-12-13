@@ -116,10 +116,11 @@ fn surfacing_f11_mesh_placement_and_fit_surface_roundtrip() {
             .is_empty()
     );
 
+    let mesh_name = placed["name"].as_str().unwrap().to_owned();
     let fitted = add_dto(
         &host,
         &FitSurface {
-            cloud: "scan_grid".into(),
+            cloud: mesh_name,
             degree: 3,
             nu: 4,
             nv: 4,
@@ -200,5 +201,30 @@ fn surfacing_f11_declines_invalid_stl_path_and_bad_fit_degree() {
             "args": FitSurface { cloud: "scan".into(), degree: 9, nu: 4, nv: 4 }
         }),
     );
-    assert!(bad_fit.contains("0..=5"), "{bad_fit}");
+    assert!(bad_fit.contains("1..=3"), "{bad_fit}");
+
+    let unknown_cloud = call_err(
+        &host,
+        METHOD_FEATURES_ADD,
+        json!({
+            "kind": featureargs::KIND_FIT_SURFACE,
+            "args": FitSurface { cloud: "missing_mesh".into(), degree: 3, nu: 4, nv: 4 }
+        }),
+    );
+    assert!(unknown_cloud.contains("missing_mesh"), "{unknown_cloud}");
+
+    let placed = add_dto(
+        &host,
+        &Mesh {
+            path: sample_grid_stl(),
+            solid: false,
+        },
+    );
+    let mesh_id = placed["id"].as_u64().unwrap();
+    let bad_iters = call_err(
+        &host,
+        METHOD_FEATURES_EDIT,
+        json!({ "id": mesh_id, "scalars": [{ "index": 0, "value": "250" }] }),
+    );
+    assert!(bad_iters.contains("0..=200"), "{bad_iters}");
 }

@@ -165,4 +165,34 @@ fn surfacing_f06_declines_invalid_extend_distance() {
         }),
     );
     assert!(err.contains("distance"), "unexpected: {err}");
+
+    let key = add_planar_panel(&host);
+    let trim = add_dto(
+        &host,
+        &Trim {
+            target_body_key: key,
+            origin: Some(vec![4.0, 0.0, 0.0]),
+            normal: Some(vec![1.0, 0.0, 0.0]),
+            trim_mode: "keepInside".into(),
+            ..Default::default()
+        },
+    );
+    let trim_id = trim["id"].as_u64().unwrap();
+    let bad_mode = call_err(
+        &host,
+        METHOD_FEATURES_EDIT,
+        json!({ "id": trim_id, "scalars": [{ "index": 0, "value": "99" }] }),
+    );
+    assert!(bad_mode.contains("trimMode"), "unexpected: {bad_mode}");
+    let ok_args = call(
+        &host,
+        METHOD_FEATURES_EDIT,
+        json!({ "id": trim_id, "args": { "trimMode": "divide" } }),
+    );
+    assert!(
+        ok_args["feature"]["health"]
+            .as_str()
+            .unwrap_or_default()
+            .is_empty()
+    );
 }

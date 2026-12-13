@@ -227,7 +227,7 @@ fn rebuild_and_fit_surface_record_reads_and_freeform_converts_to_base_feature() 
     );
 
     let fit = FitSurface {
-        cloud: "panel_scan".into(),
+        cloud: rname.clone(),
         degree: 3,
         nu: 4,
         nv: 4,

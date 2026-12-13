@@ -195,4 +195,34 @@ fn surfacing_f10_declines_excessive_freeform_level_and_missing_body_key() {
         }),
     );
     assert!(missing_body.contains("deadbeef"), "{missing_body}");
+
+    let ff = add_dto(
+        &host,
+        &FreeformBox {
+            size_x: "4 cm".into(),
+            size_y: "4 cm".into(),
+            size_z: "3 cm".into(),
+            level: 2,
+        },
+    );
+    assert!(ff["health"].as_str().unwrap_or_default().is_empty());
+    let key = call(&host, METHOD_BODY_LIST, json!({}))["bodies"][0]["key"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let baked = add_dto(
+        &host,
+        &ConvertToBaseFeature {
+            body_key: key,
+            body_index: None,
+            name: "BakedCheck".into(),
+        },
+    );
+    let baked_id = baked["id"].as_u64().unwrap();
+    let bad_edit = call_err(
+        &host,
+        METHOD_FEATURES_EDIT,
+        json!({ "id": baked_id, "scalars": [{ "index": 0, "value": "9" }] }),
+    );
+    assert!(bad_edit.contains("0..=2"), "{bad_edit}");
 }
