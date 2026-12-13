@@ -329,7 +329,7 @@ fn build_gordon_network_op(
     v_curves: Vec<NurbsCurve3D>,
 ) -> Result<SurfacingOperation, DomainError> {
     if u_curves.len() == 2 && v_curves.len() == 2 {
-        return Ok(two_by_two_square_op(u_curves, v_curves));
+        return two_by_two_square_op(u_curves, v_curves);
     }
     let sections = build_gordon_sections(&u_curves, &v_curves)?;
     Ok(SurfacingOperation::Skin {
@@ -338,17 +338,21 @@ fn build_gordon_network_op(
     })
 }
 
-fn two_by_two_square_op(u: Vec<NurbsCurve3D>, v: Vec<NurbsCurve3D>) -> SurfacingOperation {
-    let [c0, c1]: [NurbsCurve3D; 2] = u.try_into().expect("2 U curves");
-    let [d0, d1]: [NurbsCurve3D; 2] = v.try_into().expect("2 V curves");
-    SurfacingOperation::Square {
+fn two_by_two_square_op(
+    u: Vec<NurbsCurve3D>,
+    v: Vec<NurbsCurve3D>,
+) -> Result<SurfacingOperation, DomainError> {
+    let err = |k| wire_err(k, "exactly 2 curves");
+    let [c0, c1] = u.try_into().map_err(|_| err("networkSurface.uCurves"))?;
+    let [d0, d1] = v.try_into().map_err(|_| err("networkSurface.vCurves"))?;
+    Ok(SurfacingOperation::Square {
         c0,
         c1,
         d0,
         d1,
         crown: 0.0,
         boundary_continuity: None,
-    }
+    })
 }
 
 fn build_gordon_sections(

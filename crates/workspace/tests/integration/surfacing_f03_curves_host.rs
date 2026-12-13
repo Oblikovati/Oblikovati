@@ -187,4 +187,57 @@ fn surfacing_f03_curves_decline_invalid_inputs_cleanly() {
         }),
     );
     assert!(err_blend.contains("curveA"), "unexpected: {err_blend}");
+
+    let err_param = call_err(
+        &host,
+        METHOD_FEATURES_ADD,
+        json!({
+            "kind": featureargs::KIND_EDIT_POINT_CURVE,
+            "args": EditPointCurve {
+                degree: 3,
+                points: Some(vec![Some(vec![0.0, 0.0, 0.0]), Some(vec![1.0, 1.0, 0.0])]),
+                parametrization: "invalidMode".into(),
+                ..Default::default()
+            }
+        }),
+    );
+    assert!(
+        err_param.contains("uniform, chord, or centripetal"),
+        "unexpected: {err_param}"
+    );
+}
+
+fn add_param_ep_scalar(host: &dyn Caller, mode: &str) -> f64 {
+    let pts = Some(vec![
+        Some(vec![0.0, 0.0, 0.0]),
+        Some(vec![0.5, 1.5, 0.2]),
+        Some(vec![5.0, 2.0, 0.9]),
+        Some(vec![6.0, 0.0, 0.0]),
+    ]);
+    let dto = EditPointCurve {
+        degree: 3,
+        points: pts,
+        parametrization: mode.into(),
+        ..Default::default()
+    };
+    let id = add_dto(host, &dto)["id"].as_u64().unwrap();
+    let detail = call(host, METHOD_FEATURES_GET, json!({ "id": id }));
+    detail["feature"]["scalars"][0]["value"].as_f64().unwrap()
+}
+
+#[test]
+fn surfacing_f03_edit_point_parametrizations_produce_distinct_curves() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = CurveGuids::default();
+    let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
+    call(
+        &host,
+        METHOD_DOCUMENTS_CREATE,
+        json!({ "type": "part", "name": "F03Param" }),
+    );
+    let uni = add_param_ep_scalar(&host, "uniform");
+    let chd = add_param_ep_scalar(&host, "chord");
+    let cen = add_param_ep_scalar(&host, "centripetal");
+    assert!((uni - chd).abs() > 1e-4, "uni={uni} chd={chd}");
+    assert!((chd - cen).abs() > 1e-4, "chd={chd} cen={cen}");
 }

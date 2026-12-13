@@ -10,16 +10,17 @@ use crate::{
         FeatureId,
         part::PartFeatureDefinition,
         surfacing_feature::{
-            SurfacingGeometryRef, SurfacingInputRefs, SurfacingMeshKind, SurfacingOperation,
-            patch_to_triangle_mesh,
+            MeshFeatureOptions, SurfacingGeometryRef, SurfacingInputRefs, SurfacingMeshKind,
+            SurfacingOperation, patch_to_triangle_mesh,
         },
     },
     features::{
         wire_helpers::wire_err,
         wire_surfacing_refs::{
-            ResolvedSurfaceInput, collect_refs, eval_length_expr, finalize_with_refs,
-            locate_named_body_feature, parse_continuity_str, resolve_canonical_surface,
-            resolve_last_n_surfaces, resolve_latest_surface_input, single_body_refs,
+            ResolvedSurfaceInput, collect_refs, eval_length_expr, finalize_with_mesh_options,
+            finalize_with_refs, locate_named_body_feature, parse_continuity_str,
+            resolve_canonical_surface, resolve_last_n_surfaces, resolve_latest_surface_input,
+            single_body_refs,
         },
     },
     surfacing::{
@@ -211,8 +212,9 @@ fn loop_to_square_boundaries(
     match loop_curves.len() {
         3 => triangle_square_boundaries(loop_curves),
         4 => {
-            let [e0, e1, e2, e3]: [NurbsCurve3D; 4] =
-                loop_curves.try_into().expect("4 loop curves");
+            let [e0, e1, e2, e3]: [NurbsCurve3D; 4] = loop_curves
+                .try_into()
+                .map_err(|_| wire_err(KIND_FILL_SURFACE, "exactly 4 loop curves"))?;
             Ok((e0, reverse_nurbs(&e2), reverse_nurbs(&e3), e1))
         }
         _ => partition_n_sided_loop(&loop_curves),
@@ -220,7 +222,9 @@ fn loop_to_square_boundaries(
 }
 
 fn triangle_square_boundaries(curves: Vec<NurbsCurve3D>) -> Result<QuadBoundaries, DomainError> {
-    let [e0, e1, e2]: [NurbsCurve3D; 3] = curves.try_into().expect("3 loop curves");
+    let [e0, e1, e2]: [NurbsCurve3D; 3] = curves
+        .try_into()
+        .map_err(|_| wire_err(KIND_FILL_SURFACE, "exactly 3 loop curves"))?;
     let apex = e1.eval(1.0);
     Ok((
         e0,
@@ -306,13 +310,34 @@ pub(crate) fn wire_add_fit_surface(
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_FIT_SURFACE, e))?;
     let (deg, nu, nv) = validate_fit_dims(p, &args)?;
     let (mesh, geom_ref) = resolve_fit_cloud_mesh(doc, eval, args.cloud.trim(), nu, nv)?;
+    let (op, opts) = fit_surface_mesh_op(mesh, deg, nu, nv);
+    finalize_with_mesh_options(
+        doc,
+        KIND_FIT_SURFACE,
+        None,
+        op,
+        single_body_refs(geom_ref),
+        opts,
+    )
+}
+
+fn fit_surface_mesh_op(
+    mesh: TriangleMesh,
+    deg: u32,
+    nu: usize,
+    nv: usize,
+) -> (SurfacingOperation, MeshFeatureOptions) {
     let op = SurfacingOperation::MeshSurface {
         kind: SurfacingMeshKind::FitNurbsFromMesh,
         mesh,
         iterations: deg,
         factor: f64::from(deg),
     };
-    finalize_with_refs(doc, KIND_FIT_SURFACE, None, op, single_body_refs(geom_ref))
+    let opts = MeshFeatureOptions {
+        solid: false,
+        target_spans: Some([nu, nv]),
+    };
+    (op, opts)
 }
 
 fn validate_fit_dims(p: &Value, args: &FitSurface) -> Result<(u32, usize, usize), DomainError> {
@@ -332,10 +357,10 @@ fn parse_fit_degree(p: &Value, raw: i64) -> Result<u32, DomainError> {
     if !p.get("degree").is_some_and(|v| !v.is_null()) {
         return Ok(3);
     }
-    if !(1..=3).contains(&raw) {
+    if !(1..=5).contains(&raw) {
         return Err(wire_err(
             "fitSurface.degree",
-            format!("integer in 1..=3, got {raw}"),
+            format!("integer in 1..=5, got {raw}"),
         ));
     }
     Ok(raw as u32)

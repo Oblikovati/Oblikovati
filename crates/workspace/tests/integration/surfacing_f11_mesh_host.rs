@@ -201,7 +201,7 @@ fn surfacing_f11_declines_invalid_stl_path_and_bad_fit_degree() {
             "args": FitSurface { cloud: "scan".into(), degree: 9, nu: 4, nv: 4 }
         }),
     );
-    assert!(bad_fit.contains("1..=3"), "{bad_fit}");
+    assert!(bad_fit.contains("1..=5"), "{bad_fit}");
 
     let unknown_cloud = call_err(
         &host,
@@ -221,10 +221,68 @@ fn surfacing_f11_declines_invalid_stl_path_and_bad_fit_degree() {
         },
     );
     let mesh_id = placed["id"].as_u64().unwrap();
-    let bad_iters = call_err(
+    let bad_solid = call_err(
         &host,
         METHOD_FEATURES_EDIT,
         json!({ "id": mesh_id, "scalars": [{ "index": 0, "value": "250" }] }),
     );
-    assert!(bad_iters.contains("0..=200"), "{bad_iters}");
+    assert!(bad_solid.contains("0..=1"), "{bad_solid}");
+
+    let toggled = call(
+        &host,
+        METHOD_FEATURES_EDIT,
+        json!({ "id": mesh_id, "args": { "solid": true } }),
+    );
+    assert_eq!(
+        toggled["feature"]["scalars"][0]["value"].as_f64(),
+        Some(1.0)
+    );
+}
+
+fn dense_grid_stl() -> String {
+    let mut out = String::from("solid dense6x6\n");
+    for iy in 0..6 {
+        for ix in 0..6 {
+            let p = |x: usize, y: usize| [x as f64, y as f64, 0.1 * ((x + y) as f64).sin()];
+            let (a, b, c, d) = (p(ix, iy), p(ix + 1, iy), p(ix + 1, iy + 1), p(ix, iy + 1));
+            for tri in [[a, b, c], [a, c, d]] {
+                out.push_str("  facet normal 0 0 1\n    outer loop\n");
+                for v in tri {
+                    out.push_str(&format!("      vertex {} {} {}\n", v[0], v[1], v[2]));
+                }
+                out.push_str("    endloop\n  endfacet\n");
+            }
+        }
+    }
+    out.push_str("endsolid dense6x6\n");
+    out
+}
+
+#[test]
+fn surfacing_f11_fit_surface_supports_degrees_4_and_5() {
+    let (mut ws, mut guids) = (
+        Workspace::new(MemoryDocumentFiles::default()),
+        MeshGuids::default(),
+    );
+    let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
+    call(
+        &host,
+        METHOD_DOCUMENTS_CREATE,
+        json!({ "type": "part", "name": "F11Deg5" }),
+    );
+    let m = Mesh {
+        path: dense_grid_stl(),
+        solid: false,
+    };
+    let cloud = add_dto(&host, &m)["name"].as_str().unwrap().to_owned();
+    let fit = FitSurface {
+        cloud,
+        degree: 4,
+        nu: 6,
+        nv: 6,
+    };
+    let fid = add_dto(&host, &fit)["id"].as_u64().unwrap();
+    let edit = json!({ "id": fid, "scalars": [{ "index": 0, "value": "5" }] });
+    let res = call(&host, METHOD_FEATURES_EDIT, edit);
+    assert_eq!(res["feature"]["scalars"][0]["value"].as_f64(), Some(5.0));
 }
