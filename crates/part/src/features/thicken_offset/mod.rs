@@ -62,8 +62,14 @@ pub(crate) fn wire_add(
     eval: &mut PartEvaluationService,
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let target_body = resolve_body_key(doc, eval, v)?;
-    let recipe = build_thicken_recipe(doc, target_body, v)?;
+    let args: featureargs::Thicken = deserialize_dto(v, featureargs::KIND_THICKEN)?;
+    let faces = decode_wire_refs(args.face_refs.as_deref(), "faceRefs")?;
+    let evaluated = eval.evaluate(doc)?;
+    let target_body = match faces.first() {
+        Some(first) => owner_body_for_face(&evaluated, first, "faceRefs")?,
+        None => last_solid_body_key(&evaluated, "thicken target")?,
+    };
+    let recipe = build_thicken_recipe(doc, target_body, faces, &args)?;
     let def = ThickenOffsetDefinition::from_recipe(recipe).map_err(|e| wire_err("thicken", e))?;
     Ok((
         json_name(v, "Thicken"),
@@ -74,18 +80,20 @@ pub(crate) fn wire_add(
 fn build_thicken_recipe(
     doc: &PartDocument,
     target_body: Vec<u8>,
-    v: &Value,
+    faces: Vec<Vec<u8>>,
+    args: &featureargs::Thicken,
 ) -> Result<ThickenOffsetRecipe, DomainError> {
+    let (output, boolean) = parse_operation(&args.operation)?;
     Ok(ThickenOffsetRecipe {
         version: 1,
         target_body,
-        faces: decode_ref_keys(v, "faceKeys", "faceRefs")?,
-        output: parse_output(v)?,
-        distance: json_length_cm(doc, v, "distance", 0.2)?,
-        direction: parse_direction(v)?,
-        boolean: parse_boolean(v)?,
-        automatic_face_chain: json_bool(v, "automaticFaceChain").unwrap_or(false),
-        automatic_blending: json_bool(v, "automaticBlending").unwrap_or(false),
+        faces,
+        output,
+        distance: eval_length_expr_cm(doc, &args.thickness, "thickness", 0.2)?,
+        direction: parse_direction(&args.direction)?,
+        boolean,
+        automatic_face_chain: args.automatic_face_chain,
+        automatic_blending: args.automatic_blending,
         allow_approximation: false,
         approximation_type: ThickenApproximationType::Mean,
         approximation_tolerance: ThickenApproximationTolerance::Optimized,
@@ -93,33 +101,8 @@ fn build_thicken_recipe(
     })
 }
 
-fn parse_output(v: &Value) -> Result<ThickenOutputMode, DomainError> {
-    match v
-        .get("output")
-        .and_then(Value::as_str)
-        .unwrap_or("solid")
-        .trim()
-        .to_ascii_lowercase()
-        .as_str()
-    {
-        "" | "solid" => Ok(ThickenOutputMode::Solid),
-        "surface" => Ok(ThickenOutputMode::Surface),
-        other => Err(wire_err(
-            format!("thicken output {other:?}"),
-            "solid or surface",
-        )),
-    }
-}
-
-fn parse_direction(v: &Value) -> Result<ThickenDirection, DomainError> {
-    match v
-        .get("direction")
-        .and_then(Value::as_str)
-        .unwrap_or("positive")
-        .trim()
-        .to_ascii_lowercase()
-        .as_str()
-    {
+fn parse_direction(raw: &str) -> Result<ThickenDirection, DomainError> {
+    match raw.trim().to_ascii_lowercase().as_str() {
         "" | "positive" => Ok(ThickenDirection::Positive),
         "negative" => Ok(ThickenDirection::Negative),
         "symmetric" => Ok(ThickenDirection::Symmetric),
@@ -130,22 +113,18 @@ fn parse_direction(v: &Value) -> Result<ThickenDirection, DomainError> {
     }
 }
 
-fn parse_boolean(v: &Value) -> Result<ThickenBoolean, DomainError> {
-    match v
-        .get("operation")
-        .and_then(Value::as_str)
-        .unwrap_or("join")
-        .trim()
-        .to_ascii_lowercase()
-        .as_str()
-    {
-        "" | "join" => Ok(ThickenBoolean::Join),
-        "cut" => Ok(ThickenBoolean::Cut),
-        "intersect" => Ok(ThickenBoolean::Intersect),
-        "newsolid" | "newbody" | "new_solid" => Ok(ThickenBoolean::NewSolid),
+fn parse_operation(raw: &str) -> Result<(ThickenOutputMode, ThickenBoolean), DomainError> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "" | "join" => Ok((ThickenOutputMode::Solid, ThickenBoolean::Join)),
+        "cut" => Ok((ThickenOutputMode::Solid, ThickenBoolean::Cut)),
+        "intersect" => Ok((ThickenOutputMode::Solid, ThickenBoolean::Intersect)),
+        "newsolid" | "newbody" | "new_solid" => {
+            Ok((ThickenOutputMode::Solid, ThickenBoolean::NewSolid))
+        }
+        "surface" => Ok((ThickenOutputMode::Surface, ThickenBoolean::Join)),
         other => Err(wire_err(
             format!("thicken operation {other:?}"),
-            "join, cut, intersect, or newSolid",
+            "join, cut, intersect, newSolid, or surface",
         )),
     }
 }

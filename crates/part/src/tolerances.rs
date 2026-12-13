@@ -9,6 +9,9 @@ pub(crate) const SWEEP_ANGULAR_TOL: f64 = 1.0e-3; // tol:sweep-angular — 3D sp
 /// Default planarity, spatial sweep cap, and repair-stitch tolerance floor (`1000 * LENGTH_TOLERANCE_CM`).
 pub(crate) const PLANARITY_SEW_TOL: f64 = LENGTH_TOLERANCE_CM * 1_000.0; // tol:planarity-sew — 1e-4 cm independent-source sew/planarity floor
 
+/// Default model-relative angular tolerance for Part evaluation policies (`1e-4 rad`, matching wrapped-cylinder and assembly policies).
+pub(crate) const PART_POLICY_ANGULAR_TOL: f64 = 1.0e-4; // tol:part-policy-angular — 1e-4 rad default Part evaluation angular bound
+
 /// Coarse numerical/convergence tolerance in working length units (`100 * LENGTH_TOLERANCE_CM`).
 pub(crate) const COARSE_SOLVER_TOL: f64 = LENGTH_TOLERANCE_CM * 100.0; // tol:solver-coarse — 1e-5 cm coarse iterative solver bound
 

@@ -65,17 +65,16 @@ pub(crate) fn wire_add(
     eval: &mut PartEvaluationService,
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let base_body = match decode_opt_key(v, "baseBodyKey", "baseBodyRef")? {
-        Some(key) => key,
-        None => resolve_body_key(doc, eval, v)?,
-    };
-    let tool_bodies = decode_ref_keys(v, "toolBodyKeys", "toolBodyRefs")?;
+    let args: featureargs::Combine = deserialize_dto(v, featureargs::KIND_COMBINE)?;
+    let evaluated = eval.evaluate(doc)?;
+    let base_body = body_key_in_evaluated(&evaluated, args.target_index, "targetIndex")?;
+    let tool_bodies = resolve_tool_bodies(&evaluated, &args)?;
     let recipe = CombineRecipe {
         version: 1,
         base_body,
         tool_bodies,
-        operation: parse_operation(v.get("operation").and_then(Value::as_str))?,
-        keep_toolbodies: json_bool(v, "keepToolbodies").unwrap_or(false),
+        operation: parse_operation(&args.operation)?,
+        keep_toolbodies: args.keep_tool_bodies,
     };
     let def = CombineDefinition::from_recipe(recipe).map_err(|e| wire_err("combine", e))?;
     Ok((
@@ -84,8 +83,22 @@ pub(crate) fn wire_add(
     ))
 }
 
-fn parse_operation(raw: Option<&str>) -> Result<CombineOperation, DomainError> {
-    match raw.unwrap_or("join").trim().to_ascii_lowercase().as_str() {
+fn resolve_tool_bodies(
+    evaluated: &crate::eval::EvaluatedPart,
+    args: &featureargs::Combine,
+) -> Result<Vec<Vec<u8>>, DomainError> {
+    let indices = match args.tool_indices.as_deref() {
+        Some(list) if !list.is_empty() => list.to_vec(),
+        _ => vec![args.tool_index],
+    };
+    indices
+        .into_iter()
+        .map(|idx| body_key_in_evaluated(evaluated, idx, "toolIndices"))
+        .collect()
+}
+
+fn parse_operation(raw: &str) -> Result<CombineOperation, DomainError> {
+    match raw.trim().to_ascii_lowercase().as_str() {
         "" | "join" => Ok(CombineOperation::Join),
         "cut" => Ok(CombineOperation::Cut),
         "intersect" => Ok(CombineOperation::Intersect),
@@ -138,12 +151,13 @@ fn apply_edit(
         return Err(wire_err("edit combine", "Combine definition"));
     };
     let mut recipe = d.recipe().clone();
-    if let Some(args) = req.args.0.as_ref() {
-        if let Some(op) = args.get("operation").and_then(Value::as_str) {
-            recipe.operation = parse_operation(Some(op))?;
+    if let Some(raw) = req.args.0.as_ref() {
+        let patch: featureargs::Combine = deserialize_dto(raw, featureargs::KIND_COMBINE)?;
+        if !patch.operation.trim().is_empty() {
+            recipe.operation = parse_operation(&patch.operation)?;
         }
-        if let Some(keep) = json_bool(args, "keepToolbodies") {
-            recipe.keep_toolbodies = keep;
+        if raw.get("keepToolBodies").is_some() {
+            recipe.keep_toolbodies = patch.keep_tool_bodies;
         }
     }
     if let Some(flag) = scalar_f64_at(req, 0) {

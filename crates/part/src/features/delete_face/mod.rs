@@ -56,16 +56,19 @@ pub(crate) fn wire_add(
     eval: &mut PartEvaluationService,
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let body = resolve_body_key(doc, eval, v)?;
-    let faces = decode_ref_keys(v, "faceKeys", "faceRefs")?;
+    let args: featureargs::DeleteFace = deserialize_dto(v, featureargs::KIND_DELETE_FACE)?;
+    let faces = decode_wire_refs(args.face_refs.as_deref(), "faceRefs")?;
+    let first_face = faces
+        .first()
+        .ok_or_else(|| wire_err("faceRefs", "at least one face reference key"))?;
+    let evaluated = eval.evaluate(doc)?;
+    let body = owner_body_for_face(&evaluated, first_face, "faceRefs")?;
     let recipe = DeleteFaceRecipe {
         version: 1,
         body,
         faces,
-        heal_remaining_faces: json_bool(v, "heal")
-            .or_else(|| json_bool(v, "healRemainingFaces"))
-            .unwrap_or(false),
-        select_lump_or_void: json_bool(v, "selectLumpOrVoid").unwrap_or(false),
+        heal_remaining_faces: args.heal,
+        select_lump_or_void: false,
     };
     let def = DeleteFaceDefinition::from_recipe(recipe).map_err(|e| wire_err("deleteFace", e))?;
     Ok((
@@ -110,14 +113,10 @@ fn apply_edit(
         return Err(wire_err("edit deleteFace", "DeleteFace definition"));
     };
     let mut recipe = d.recipe().clone();
-    if let Some(args) = req.args.0.as_ref() {
-        if let Some(heal) =
-            json_bool(args, "heal").or_else(|| json_bool(args, "healRemainingFaces"))
-        {
-            recipe.heal_remaining_faces = heal;
-        }
-        if let Some(lump) = json_bool(args, "selectLumpOrVoid") {
-            recipe.select_lump_or_void = lump;
+    if let Some(raw) = req.args.0.as_ref() {
+        let patch: featureargs::DeleteFace = deserialize_dto(raw, featureargs::KIND_DELETE_FACE)?;
+        if raw.get("heal").is_some() {
+            recipe.heal_remaining_faces = patch.heal;
         }
     }
     if let Some(flag) = scalar_f64_at(req, 0) {

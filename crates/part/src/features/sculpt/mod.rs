@@ -55,9 +55,11 @@ pub(crate) fn wire_add(
     eval: &mut PartEvaluationService,
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let operation = parse_operation(v.get("operation").and_then(Value::as_str))?;
-    let surfaces = decode_surfaces(v)?;
-    let target_solid = resolve_sculpt_target(doc, eval, operation, v)?;
+    let args: featureargs::Sculpt = deserialize_dto(v, featureargs::KIND_SCULPT)?;
+    let operation = parse_operation(&args.operation)?;
+    let evaluated = eval.evaluate(doc)?;
+    let surfaces = resolve_sculpt_surfaces(&evaluated, &args)?;
+    let target_solid = resolve_sculpt_target(&evaluated, operation, &args)?;
     let recipe = SculptRecipe {
         version: 1,
         operation,
@@ -72,22 +74,21 @@ pub(crate) fn wire_add(
 }
 
 fn resolve_sculpt_target(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
+    evaluated: &crate::eval::EvaluatedPart,
     operation: SculptOperation,
-    v: &Value,
+    args: &featureargs::Sculpt,
 ) -> Result<Option<Vec<u8>>, DomainError> {
     if !operation.requires_solid() {
         return Ok(None);
     }
-    match decode_opt_key(v, "targetBodyKey", "targetBodyRef")? {
-        Some(key) => Ok(Some(key)),
-        None => resolve_body_key(doc, eval, v).map(Some),
+    if let Some(idx) = args.affected_body_index.as_deref() {
+        return body_key_in_evaluated(evaluated, *idx, "affectedBodyIndex").map(Some);
     }
+    last_solid_body_key(evaluated, "sculpt target").map(Some)
 }
 
-fn parse_operation(raw: Option<&str>) -> Result<SculptOperation, DomainError> {
-    match raw.unwrap_or("fill").trim().to_ascii_lowercase().as_str() {
+fn parse_operation(raw: &str) -> Result<SculptOperation, DomainError> {
+    match raw.trim().to_ascii_lowercase().as_str() {
         "" | "fill" => Ok(SculptOperation::Fill),
         "remove" => Ok(SculptOperation::Remove),
         "newsolid" | "new_solid" | "newbody" => Ok(SculptOperation::NewSolid),
@@ -98,40 +99,56 @@ fn parse_operation(raw: Option<&str>) -> Result<SculptOperation, DomainError> {
     }
 }
 
-fn parse_side(raw: Option<&str>) -> Result<SculptSurfaceSide, DomainError> {
-    match raw
-        .unwrap_or("direction1")
-        .trim()
-        .to_ascii_lowercase()
-        .as_str()
-    {
-        "" | "direction1" | "dir1" => Ok(SculptSurfaceSide::Direction1),
-        "direction2" | "dir2" => Ok(SculptSurfaceSide::Direction2),
+fn parse_side(raw: &str) -> Result<SculptSurfaceSide, DomainError> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "" | "positive" | "direction1" | "dir1" => Ok(SculptSurfaceSide::Direction1),
+        "negative" | "direction2" | "dir2" => Ok(SculptSurfaceSide::Direction2),
         "both" => Ok(SculptSurfaceSide::Both),
         other => Err(wire_err(
-            format!("sculpt side {other:?}"),
-            "direction1, direction2, or both",
+            format!("sculpt direction {other:?}"),
+            "positive, negative, direction1, direction2, or both",
         )),
     }
 }
 
-fn decode_surfaces(v: &Value) -> Result<Vec<SculptSurfaceSelection>, DomainError> {
-    if let Some(arr) = v.get("surfaces").and_then(Value::as_array) {
-        let mut out = Vec::with_capacity(arr.len());
-        for entry in arr {
-            let body = decode_opt_key(entry, "bodyKey", "bodyRef")?
-                .ok_or_else(|| wire_err("surfaces.bodyKey", "surface body reference key"))?;
-            let side = parse_side(entry.get("side").and_then(Value::as_str))?;
-            out.push(SculptSurfaceSelection { body, side });
-        }
-        return Ok(out);
+fn resolve_sculpt_surfaces(
+    evaluated: &crate::eval::EvaluatedPart,
+    args: &featureargs::Sculpt,
+) -> Result<Vec<SculptSurfaceSelection>, DomainError> {
+    if let Some(entries) = args.surfaces.as_deref().filter(|s| !s.is_empty()) {
+        return entries
+            .iter()
+            .map(|entry| {
+                let body =
+                    body_key_in_evaluated(evaluated, entry.body_index, "surfaces.bodyIndex")?;
+                let side = parse_side(&entry.direction)?;
+                Ok(SculptSurfaceSelection { body, side })
+            })
+            .collect();
     }
-    let keys = decode_ref_keys(v, "surfaceBodyKeys", "surfaceBodyRefs")?;
-    let side = parse_side(v.get("side").and_then(Value::as_str))?;
-    Ok(keys
-        .into_iter()
-        .map(|body| SculptSurfaceSelection { body, side })
-        .collect())
+    collect_all_surface_bodies(evaluated)
+}
+
+fn collect_all_surface_bodies(
+    evaluated: &crate::eval::EvaluatedPart,
+) -> Result<Vec<SculptSurfaceSelection>, DomainError> {
+    let scope = evaluated.scope();
+    let guid = evaluated.document_guid();
+    evaluated
+        .evaluation()
+        .ordered_bodies()
+        .filter(|body| body.is_surface())
+        .map(|body| {
+            let key = body
+                .body_reference_key(scope, guid)
+                .map(<[u8]>::to_vec)
+                .map_err(|e| wire_err("sculpt surfaces", e))?;
+            Ok(SculptSurfaceSelection {
+                body: key,
+                side: SculptSurfaceSide::Direction1,
+            })
+        })
+        .collect()
 }
 
 fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
@@ -189,10 +206,10 @@ fn parse_edit_side(req: &EditFeatureArgs) -> Result<Option<SculptSurfaceSide>, D
         .args
         .0
         .as_ref()
-        .and_then(|v| v.get("side"))
+        .and_then(|v| v.get("direction").or_else(|| v.get("side")))
         .and_then(Value::as_str)
     {
-        return parse_side(Some(raw)).map(Some);
+        return parse_side(raw).map(Some);
     }
     Ok(scalar_f64_at(req, 0).map(|code| match code.round() as i64 {
         1 => SculptSurfaceSide::Direction2,

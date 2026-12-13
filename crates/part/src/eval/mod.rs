@@ -41,8 +41,8 @@ pub(crate) fn default_part_policy() -> PrismResolutionPolicy {
     let reference = PrismResolution {
         version: 1,
         weld: crate::tolerances::COARSE_SOLVER_TOL,
-        sew: crate::tolerances::COARSE_SOLVER_TOL,
-        angular: crate::tolerances::GEOMETRIC_COINCIDENCE_TOL,
+        sew: crate::tolerances::PLANARITY_SEW_TOL,
+        angular: crate::tolerances::PART_POLICY_ANGULAR_TOL,
         display_chordal: 1.0e-2,
         display_angular: 0.25,
         maximum_tolerance: 1.0e-2,

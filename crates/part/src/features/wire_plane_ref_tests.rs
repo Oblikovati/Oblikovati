@@ -74,24 +74,20 @@ fn sample_doc_with_box_and_plane() -> (
 
 #[test]
 fn draft_accepts_origin_and_custom_work_planes_and_rejects_unknown() {
-    let (mut doc, mut eval, plane_id, pull_b64, face_b64) = sample_doc_with_box_and_plane();
-    for parting in [
-        json!(format!("plane/{}", plane_id.0)),
-        json!("MidPlane"),
-        json!(0),
+    let (mut doc, mut eval, plane_id, _, face_b64) = sample_doc_with_box_and_plane();
+    for neutral in [
+        format!("plane/{}", plane_id.0),
+        "MidPlane".into(),
+        "0".into(),
     ] {
-        let (_, def) = draft::wire_add(
-            &mut doc,
-            &mut eval,
-            &json!({
-                "faceKeys": [face_b64],
-                "pullFaceKey": pull_b64,
-                "mode": "partingTool",
-                "partingPlane": parting,
-                "angleDeg": 3.0
-            }),
-        )
-        .unwrap_or_else(|e| panic!("draft with partingPlane={parting}: {e}"));
+        let dto = oblikovati_api::wire::featureargs::Draft {
+            face_refs: Some(vec![face_b64.clone()]),
+            angle: "3 deg".into(),
+            neutral_plane: neutral.clone(),
+            ..Default::default()
+        };
+        let (_, def) = draft::wire_add(&mut doc, &mut eval, &serde_json::to_value(dto).unwrap())
+            .unwrap_or_else(|e| panic!("draft with neutralPlane={neutral}: {e}"));
         let PartFeatureDefinition::Draft(d) = def else {
             panic!("expected Draft");
         };
@@ -101,16 +97,16 @@ fn draft_accepts_origin_and_custom_work_planes_and_rejects_unknown() {
         );
     }
 
+    let orig_dto = oblikovati_api::wire::featureargs::Draft {
+        face_refs: Some(vec![face_b64.clone()]),
+        angle: "3 deg".into(),
+        neutral_plane: "origin/plane/xy".into(),
+        ..Default::default()
+    };
     let (_, orig_def) = draft::wire_add(
         &mut doc,
         &mut eval,
-        &json!({
-            "faceKeys": [face_b64],
-            "pullFaceKey": pull_b64,
-            "mode": "partingTool",
-            "partingPlane": "origin/plane/xy",
-            "angleDeg": 3.0
-        }),
+        &serde_json::to_value(orig_dto).unwrap(),
     )
     .expect("draft with origin/plane/xy");
     let PartFeatureDefinition::Draft(d_orig) = orig_def else {
@@ -121,30 +117,28 @@ fn draft_accepts_origin_and_custom_work_planes_and_rejects_unknown() {
         Some(DraftPartingTool::OriginPlane(HoleOriginPlane::Xy))
     );
 
-    let err = draft::wire_add(
-        &mut doc,
-        &mut eval,
-        &json!({
-            "faceKeys": [face_b64],
-            "pullFaceKey": pull_b64,
-            "mode": "partingTool",
-            "partingPlane": "NoSuchPlane",
-            "angleDeg": 3.0
-        }),
-    )
-    .expect_err("unknown work plane must fail");
+    let bad_dto = oblikovati_api::wire::featureargs::Draft {
+        face_refs: Some(vec![face_b64]),
+        angle: "3 deg".into(),
+        neutral_plane: "NoSuchPlane".into(),
+        ..Default::default()
+    };
+    let err = draft::wire_add(&mut doc, &mut eval, &serde_json::to_value(bad_dto).unwrap())
+        .expect_err("unknown work plane must fail");
     assert!(err.to_string().contains("NoSuchPlane"), "{err}");
 }
 
 #[test]
 fn split_accepts_origin_and_custom_work_planes_and_rejects_unknown() {
     let (mut doc, mut eval, plane_id, _, _) = sample_doc_with_box_and_plane();
-    for payload in [
-        json!({ "plane": format!("plane/{}", plane_id.0) }),
-        json!({ "plane": "MidPlane" }),
-        json!({ "plane": 0 }),
-        json!({ "workPlane": plane_id.0 }),
-    ] {
+    for wp_idx in [0i64, plane_id.0 as i64] {
+        let dto = oblikovati_api::wire::featureargs::SplitSolid {
+            work_plane_index: wp_idx,
+            keep: "both".into(),
+            type_: "splitSolid".into(),
+            ..Default::default()
+        };
+        let payload = serde_json::to_value(dto).unwrap();
         let (_, def) = split::wire_add(&mut doc, &mut eval, &payload, true)
             .unwrap_or_else(|e| panic!("split with {payload}: {e}"));
         let PartFeatureDefinition::Split(s) = def else {
@@ -153,33 +147,32 @@ fn split_accepts_origin_and_custom_work_planes_and_rejects_unknown() {
         assert_eq!(s.recipe().tool, SplitTool::WorkPlane(plane_id));
     }
 
-    let (_, orig_def) = split::wire_add(
-        &mut doc,
-        &mut eval,
-        &json!({ "plane": "origin/plane/xz" }),
-        true,
-    )
-    .expect("split with origin/plane/xz");
-    let PartFeatureDefinition::Split(s_orig) = orig_def else {
-        panic!("expected Split");
+    let bad_id = oblikovati_api::wire::featureargs::SplitSolid {
+        work_plane_index: 999,
+        ..Default::default()
     };
-    assert_eq!(
-        s_orig.recipe().tool,
-        SplitTool::OriginPlane(HoleOriginPlane::Xz)
-    );
-
-    let err = split::wire_add(
+    let err_id = split::wire_add(
         &mut doc,
         &mut eval,
-        &json!({ "plane": "MissingPlane" }),
+        &serde_json::to_value(bad_id).unwrap(),
         true,
     )
-    .expect_err("unknown split plane must fail");
-    assert!(err.to_string().contains("MissingPlane"), "{err}");
-
-    let err_id = split::wire_add(&mut doc, &mut eval, &json!({ "workPlane": 999 }), true)
-        .expect_err("unknown workPlane id must fail");
+    .expect_err("unknown workPlaneIndex must fail");
     assert!(err_id.to_string().contains("999"), "{err_id}");
+
+    let neg = oblikovati_api::wire::featureargs::SplitSolid {
+        work_plane_index: -1,
+        ..Default::default()
+    };
+    assert!(
+        split::wire_add(
+            &mut doc,
+            &mut eval,
+            &serde_json::to_value(neg).unwrap(),
+            true
+        )
+        .is_err()
+    );
 }
 
 #[test]

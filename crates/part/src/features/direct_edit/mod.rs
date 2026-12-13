@@ -62,8 +62,10 @@ pub(crate) fn wire_add(
     eval: &mut PartEvaluationService,
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let body = resolve_body_key(doc, eval, v)?;
-    let kind = parse_operation(doc, v)?;
+    let args: featureargs::DirectEdit = deserialize_dto(v, featureargs::KIND_DIRECT_EDIT)?;
+    let faces = decode_wire_refs(args.face_refs.as_deref(), "faceRefs")?;
+    let body = resolve_direct_edit_body(doc, eval, v, &faces)?;
+    let kind = parse_operation(doc, &args, faces)?;
     let op = DirectEditOperation {
         name: format!("{}1", kind.mode().label()),
         kind,
@@ -75,31 +77,48 @@ pub(crate) fn wire_add(
     ))
 }
 
-fn parse_operation(doc: &PartDocument, v: &Value) -> Result<DirectEditOperationKind, DomainError> {
-    let mode = v.get("mode").and_then(Value::as_str).unwrap_or("scale");
-    let faces = decode_ref_keys(v, "faceKeys", "faceRefs")?;
-    match mode.trim().to_ascii_lowercase().as_str() {
-        "scale" => parse_scale_op(v),
-        "move" => parse_move_op(v, faces),
+fn resolve_direct_edit_body(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+    faces: &[Vec<u8>],
+) -> Result<Vec<u8>, DomainError> {
+    if let Some(first) = faces.first() {
+        let evaluated = eval.evaluate(doc)?;
+        return owner_body_for_face(&evaluated, first, "faceRefs");
+    }
+    resolve_solid_target_body(doc, eval, v, "directEdit body")
+}
+
+fn parse_operation(
+    doc: &PartDocument,
+    args: &featureargs::DirectEdit,
+    faces: Vec<Vec<u8>>,
+) -> Result<DirectEditOperationKind, DomainError> {
+    match args.operation.trim().to_ascii_lowercase().as_str() {
+        "" | "scale" => parse_scale_op(args.scale),
+        "move" => parse_move_op(doc, args, faces),
         "size" => Ok(DirectEditOperationKind::Size {
             faces,
-            offset: json_length_cm(doc, v, "offset", 0.2)?,
+            offset: eval_length_expr_cm(doc, &args.distance, "distance", 0.2)?,
         }),
-        "rotate" => parse_rotate_op(doc, v, faces),
+        "rotate" => parse_rotate_op(doc, args, faces),
         "delete" => Ok(DirectEditOperationKind::Delete { faces }),
         other => Err(wire_err(
-            format!("directEdit mode {other:?}"),
+            format!("directEdit operation {other:?}"),
             "scale, move, size, rotate, or delete",
         )),
     }
 }
 
-fn parse_scale_op(v: &Value) -> Result<DirectEditOperationKind, DomainError> {
-    let uniform = v
-        .get("factor")
-        .and_then(Value::as_f64)
-        .filter(|val| val.is_finite() && *val > 0.0)
-        .unwrap_or(1.1);
+fn parse_scale_op(raw_scale: f64) -> Result<DirectEditOperationKind, DomainError> {
+    let uniform = if raw_scale == 0.0 {
+        1.1
+    } else if raw_scale.is_finite() && raw_scale > 0.0 {
+        raw_scale
+    } else {
+        return Err(wire_err("directEdit scale", "positive finite scale factor"));
+    };
     Ok(DirectEditOperationKind::Scale {
         mode: DirectEditScaleMode::Uniform,
         uniform,
@@ -107,17 +126,13 @@ fn parse_scale_op(v: &Value) -> Result<DirectEditOperationKind, DomainError> {
     })
 }
 
-fn parse_move_op(v: &Value, faces: Vec<Vec<u8>>) -> Result<DirectEditOperationKind, DomainError> {
-    let raw = v
-        .get("translation")
-        .and_then(Value::as_array)
-        .map(|arr| arr.iter().filter_map(Value::as_f64).collect::<Vec<_>>());
-    let translation = vec3_from(raw.as_deref(), [1.0, 0.0, 0.0])?;
-    let filter = if faces.is_empty() {
-        DirectEditSelectionFilter::Solids
-    } else {
-        DirectEditSelectionFilter::Faces
-    };
+fn parse_move_op(
+    doc: &PartDocument,
+    args: &featureargs::DirectEdit,
+    faces: Vec<Vec<u8>>,
+) -> Result<DirectEditOperationKind, DomainError> {
+    let translation = resolve_move_translation(doc, args)?;
+    let filter = selection_filter(&faces);
     Ok(DirectEditOperationKind::Move {
         filter,
         faces,
@@ -125,25 +140,57 @@ fn parse_move_op(v: &Value, faces: Vec<Vec<u8>>) -> Result<DirectEditOperationKi
     })
 }
 
+fn resolve_move_translation(
+    doc: &PartDocument,
+    args: &featureargs::DirectEdit,
+) -> Result<[f64; 3], DomainError> {
+    if let Some(raw) = args.translation.as_deref().filter(|v| !v.is_empty()) {
+        return vec3_from(Some(raw), [1.0, 0.0, 0.0]);
+    }
+    if let Some(dir_raw) = args.direction.as_deref().filter(|v| !v.is_empty()) {
+        let dir = vec3_from(Some(dir_raw), [1.0, 0.0, 0.0])?;
+        let dist = eval_length_expr_cm(doc, &args.distance, "distance", 1.0)?;
+        let len = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).sqrt();
+        if len <= crate::tolerances::DIRECTION_TOL {
+            return Err(wire_err(
+                "directEdit direction",
+                "non-zero direction vector",
+            ));
+        }
+        return Ok([
+            dir[0] / len * dist,
+            dir[1] / len * dist,
+            dir[2] / len * dist,
+        ]);
+    }
+    Ok([1.0, 0.0, 0.0])
+}
+
 fn parse_rotate_op(
     doc: &PartDocument,
-    v: &Value,
+    args: &featureargs::DirectEdit,
     faces: Vec<Vec<u8>>,
 ) -> Result<DirectEditOperationKind, DomainError> {
-    let angle_deg = json_angle_rad(doc, v, "angleDeg", 15.0)?.to_degrees();
-    let filter = if faces.is_empty() {
-        DirectEditSelectionFilter::Solids
-    } else {
-        DirectEditSelectionFilter::Faces
-    };
+    let angle_deg = eval_angle_expr_rad(doc, &args.angle, "angle", 15.0)?.to_degrees();
+    let origin = vec3_from(args.axis_point.as_deref(), [0.0, 0.0, 0.0])?;
+    let axis = vec3_from(args.axis_dir.as_deref(), [0.0, 0.0, 1.0])?;
+    let filter = selection_filter(&faces);
     Ok(DirectEditOperationKind::Rotate {
         filter,
         faces,
         coordinate: DirectEditCoordinateMode::World,
-        origin: [0.0, 0.0, 0.0],
-        axis: [0.0, 0.0, 1.0],
+        origin,
+        axis,
         angle_deg,
     })
+}
+
+fn selection_filter(faces: &[Vec<u8>]) -> DirectEditSelectionFilter {
+    if faces.is_empty() {
+        DirectEditSelectionFilter::Solids
+    } else {
+        DirectEditSelectionFilter::Faces
+    }
 }
 
 fn primary_scalar(kind: &DirectEditOperationKind) -> (&'static str, &'static str, f64) {

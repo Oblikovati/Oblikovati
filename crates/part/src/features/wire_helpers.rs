@@ -26,6 +26,9 @@ use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_sketch::{DocumentSketchId, WorkPlaneOrigin};
 use serde_json::Value;
 
+#[path = "wire_dto_helpers.rs"]
+pub(crate) mod dto;
+
 pub(crate) fn wire_err(subject: impl Into<String>, detail: impl std::fmt::Display) -> DomainError {
     DomainError::Validation {
         subject: subject.into(),
@@ -118,7 +121,7 @@ pub(crate) fn json_opt_length_cm(
     parse_length_str_cm(doc, key, text)
 }
 
-fn parse_length_str_cm(
+pub(super) fn parse_length_str_cm(
     doc: &PartDocument,
     key: &str,
     raw: &str,
@@ -207,7 +210,7 @@ pub(crate) fn json_opt_angle_rad(
     parse_angle_str_rad(doc, key, text)
 }
 
-fn parse_angle_str_rad(
+pub(super) fn parse_angle_str_rad(
     doc: &PartDocument,
     key: &str,
     raw: &str,
@@ -333,7 +336,7 @@ fn decode_hex_key_list(v: &Value, field: &str) -> Result<Vec<Vec<u8>>, DomainErr
         .collect()
 }
 
-fn decode_hex_bytes(field: &str, s: &str) -> Result<Vec<u8>, DomainError> {
+pub(super) fn decode_hex_bytes(field: &str, s: &str) -> Result<Vec<u8>, DomainError> {
     if !s.len().is_multiple_of(2) {
         return Err(wire_err(field, "even-length hex string"));
     }
@@ -355,35 +358,6 @@ pub(crate) fn resolve_body_and_face(
         .ok_or_else(|| wire_err("faceKey", "base64 face reference key"))?;
     let face = STANDARD.decode(raw).map_err(|e| wire_err("faceKey", e))?;
     Ok((body, face))
-}
-
-pub(crate) fn decode_opt_key(
-    v: &Value,
-    b64_field: &str,
-    hex_field: &str,
-) -> Result<Option<Vec<u8>>, DomainError> {
-    if let Some(raw) = v.get(b64_field).and_then(Value::as_str) {
-        return STANDARD
-            .decode(raw)
-            .map(Some)
-            .map_err(|e| wire_err(b64_field, e));
-    }
-    if let Some(raw) = v.get(hex_field).and_then(Value::as_str) {
-        return decode_hex_bytes(hex_field, raw.trim()).map(Some);
-    }
-    Ok(None)
-}
-
-pub(crate) fn decode_ref_keys(
-    v: &Value,
-    b64_field: &str,
-    hex_field: &str,
-) -> Result<Vec<Vec<u8>>, DomainError> {
-    let b64 = decode_key_list(v, b64_field)?;
-    if !b64.is_empty() {
-        return Ok(b64);
-    }
-    decode_hex_key_list(v, hex_field)
 }
 
 fn decode_key_list(v: &Value, field: &str) -> Result<Vec<Vec<u8>>, DomainError> {
