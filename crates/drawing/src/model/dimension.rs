@@ -280,11 +280,7 @@ impl DrawingDimensionDefinition {
     /// assert!(!dim.format(&DrawingDimensionStyle::default()).primary_text.is_empty());
     /// ```
     pub fn format(&self, style: &DrawingDimensionStyle) -> FormattedDrawingDimension {
-        let inspection_shape = if self.inspection_enabled {
-            self.inspection_shape
-        } else {
-            DrawingInspectionShape::None
-        };
+        let inspection_shape = self.effective_inspection_shape();
         if self.hide_dimension_value {
             return self.format_hidden(inspection_shape);
         }
@@ -299,10 +295,23 @@ impl DrawingDimensionDefinition {
             inspection_shape,
         };
         let mut out = self.apply_tolerance(ctx);
-        if self.text_template != "<<>>" && !self.text_template.is_empty() {
-            out.primary_text = self.text_template.replace("<<>>", &out.primary_text);
-        }
+        out.primary_text = self.apply_text_template(out.primary_text);
         out
+    }
+
+    fn effective_inspection_shape(&self) -> DrawingInspectionShape {
+        if self.inspection_enabled {
+            self.inspection_shape
+        } else {
+            DrawingInspectionShape::None
+        }
+    }
+
+    fn apply_text_template(&self, primary_text: String) -> String {
+        if self.text_template == "<<>>" || self.text_template.is_empty() {
+            return primary_text;
+        }
+        self.text_template.replace("<<>>", &primary_text)
     }
 
     fn format_hidden(&self, inspection_shape: DrawingInspectionShape) -> FormattedDrawingDimension {

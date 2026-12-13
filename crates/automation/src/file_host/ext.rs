@@ -44,6 +44,7 @@ pub(super) struct FileHostExtState {
     views_styles: crate::views_styles_api::ViewsStylesState,
     pub(super) shell_ui: crate::shell_ui_api::ShellUiState,
     pub(super) w3a: crate::w3a::Wave3aState,
+    pub(super) unified_ux: crate::unified_ux::UnifiedUxState,
     sub_types: Vec<DocumentSubTypeInfo>,
     browser_panes: Vec<BrowserPaneSpec>,
     replaced_refs: BTreeMap<(String, String), String>,
@@ -57,6 +58,7 @@ impl Default for FileHostExtState {
             views_styles: Default::default(),
             shell_ui: Default::default(),
             w3a: Default::default(),
+            unified_ux: Default::default(),
             sub_types: documents_ext::default_sub_types(),
             browser_panes: Vec::new(),
             replaced_refs: BTreeMap::new(),
@@ -70,7 +72,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
         let reply = crate::part_view_display::activate(
             self.files,
             &mut self.part_topology,
-            &mut self.aux.part_view_display,
+            &mut self.part_view_display,
             decode(METHOD_PART_DESIGN_VIEWS_ACTIVATE, request)?,
         )?;
         if let Ok(doc_id) = crate::part_owner::active_part(self.files)
@@ -81,9 +83,8 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
                 .as_ref()
                 .and_then(|v| v.active())
         {
-            self.aux
+            self.ext
                 .unified_ux
-                .as_mut()
                 .sync_active_view_collections(doc_id, active.hidden_collection_ids());
         }
         Ok(reply)
@@ -189,9 +190,8 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
                 Some(crate::assembly_reps_api::apply(self.files, method, request))
             }
             _ => self
-                .aux
+                .ext
                 .unified_ux
-                .as_mut()
                 .dispatch(
                     self.files,
                     &mut self.part_update,
@@ -214,10 +214,10 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
                         self.files,
                         self.source,
                         self.version,
-                        &mut self.aux.transient_brep,
-                        self.aux.keymap.as_deref(),
-                        self.aux.sketch_preferences.is_some(),
-                        self.aux.part_preferences.is_some(),
+                        &mut self.transient_brep,
+                        self.keymap.as_deref(),
+                        self.sketch_preferences.is_some(),
+                        self.part_preferences.is_some(),
                         method,
                         request,
                     )

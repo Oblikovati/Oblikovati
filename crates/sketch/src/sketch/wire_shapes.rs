@@ -114,7 +114,7 @@ impl Sketch2D {
         range: [f64; 2],
         construction: bool,
         parameters: &ParameterCollection<u64>,
-        mut alloc: impl FnMut() -> Result<SketchEntityId, SketchError>,
+        alloc: impl FnMut() -> Result<SketchEntityId, SketchError>,
     ) -> Result<(SketchEntityId, Vec<SketchEntityId>), SketchError> {
         let spec = EquationCurveInsertSpec {
             variant,
@@ -127,18 +127,23 @@ impl Sketch2D {
         let input = build_equation_input(spec)?;
         let eval = evaluate_sketch_equation_curve(&input, parameters);
         validate_equation_eval(spec, &eval)?;
+        self.register_equation_curve(input, eval, spec.construction, alloc)
+    }
+
+    fn register_equation_curve(
+        &mut self,
+        input: super::equation_curve::SketchEquationCurveInput,
+        eval: super::equation_curve::SketchEquationCurveEvaluation,
+        construction: bool,
+        mut alloc: impl FnMut() -> Result<SketchEntityId, SketchError>,
+    ) -> Result<(SketchEntityId, Vec<SketchEntityId>), SketchError> {
         let (endpoints, pt_ids) =
             self.equation_endpoints(&eval.samples, eval.closed, &mut alloc)?;
         let id = alloc()?;
-        let curve = build_equation_curve(
-            id,
-            self.next_equation_curve_ordinal(),
-            input,
-            endpoints,
-            eval.samples,
-        );
+        let ordinal = self.next_equation_curve_ordinal();
+        let curve = build_equation_curve(id, ordinal, input, endpoints, eval.samples);
         self.add_equation_curve(curve)?;
-        if spec.construction {
+        if construction {
             self.set_curve_construction(&[id], true)?;
         }
         Ok((id, pt_ids))

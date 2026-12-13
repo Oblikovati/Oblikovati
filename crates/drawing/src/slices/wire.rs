@@ -309,7 +309,7 @@ pub(super) fn to_view_info(
     view: &DrawingBaseViewDefinition,
     counts: [usize; 2],
 ) -> DrawingViewInfo {
-    DrawingViewInfo {
+    let mut info = DrawingViewInfo {
         name: view.name.clone(),
         type_: view_type_name(view.kind).into(),
         projected: view.kind == DRAWING_VIEW_PROJECTED,
@@ -322,14 +322,22 @@ pub(super) fn to_view_info(
         rotation_deg: view.rotation_deg,
         visible_count: counts[0] as i64,
         hidden_count: counts[1] as i64,
-        crop_count: i64::from(view.crop.is_some()),
-        display_tangent_edges: view.display_tangent_edges,
-        aligned: view.aligned_to.is_some(),
-        aligned_to: view.aligned_to.clone().unwrap_or_default(),
-        alignment: view.alignment.clone().unwrap_or_default(),
-        justification: view.justification.clone().unwrap_or_default(),
         ..DrawingViewInfo::default()
-    }
+    };
+    populate_view_display_and_alignment(&mut info, view);
+    info
+}
+
+fn populate_view_display_and_alignment(
+    info: &mut DrawingViewInfo,
+    view: &DrawingBaseViewDefinition,
+) {
+    info.crop_count = i64::from(view.crop.is_some());
+    info.display_tangent_edges = view.display_tangent_edges;
+    info.aligned = view.aligned_to.is_some();
+    info.aligned_to = view.aligned_to.clone().unwrap_or_default();
+    info.alignment = view.alignment.clone().unwrap_or_default();
+    info.justification = view.justification.clone().unwrap_or_default();
 }
 
 fn view_type_name(kind: DrawingViewType) -> &'static str {

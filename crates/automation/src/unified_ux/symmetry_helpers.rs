@@ -2,7 +2,6 @@
 //! Plane resolution, target body selection, and feature detail helpers for `symmetry.*`.
 
 use super::collections::CollectionsStore;
-use crate::reference_bytes::hex_encode;
 use crate::{
     PartTopologyAccess, PartUpdateAccess,
     feature_lifecycle::surfacing_detail::{
@@ -231,27 +230,6 @@ pub(super) struct MirrorTargets {
     pub(super) source_surfaces: Vec<Vec<u8>>,
 }
 
-fn resolve_doc_session<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
-    files: &FileWorkspace<O, W, F>,
-    doc_id: u64,
-) -> Result<
-    (
-        &oblikovati_session::DocumentSession<O>,
-        oblikovati_model::identity::DocumentGuid,
-    ),
-    Error,
-> {
-    let workspace = files.workspace();
-    let session = workspace
-        .session(doc_id)
-        .map_err(|cause| Error(cause.to_string()))?;
-    let guid = workspace
-        .identity(doc_id)
-        .map_err(|cause| Error(cause.to_string()))?
-        .internal_name;
-    Ok((session, guid))
-}
-
 pub(super) fn select_mirror_targets<
     O: TransactionObserver,
     W: WorkspaceObserver,
@@ -262,27 +240,18 @@ pub(super) fn select_mirror_targets<
     doc_id: u64,
     requested_keys: &[String],
 ) -> Result<MirrorTargets, Error> {
-    let (session, guid) = resolve_doc_session(files, doc_id)?;
+    let workspace = files.workspace();
+    let session = workspace
+        .session(doc_id)
+        .map_err(|cause| Error(cause.to_string()))?;
+    let guid = workspace
+        .identity(doc_id)
+        .map_err(|cause| Error(cause.to_string()))?
+        .internal_name;
+    let history = session.history();
     let evaluation = owner.current_part(files, doc_id).map_err(Error)?;
-    let matched = collect_matching_bodies(session.history(), guid, evaluation, requested_keys)?;
-    if matched.is_empty() {
-        return Err(Error(
-            "symmetry.realize: no matching bodies found in active part".into(),
-        ));
-    }
-    Ok(partition_mirror_targets(matched))
-}
 
-fn collect_matching_bodies(
-    history: &oblikovati_model::history::DocumentEditHistory,
-    guid: oblikovati_model::identity::DocumentGuid,
-    evaluation: &oblikovati_model::feature::part::PartFeatureEvaluation<
-        oblikovati_martensite::NamedSolid,
-        oblikovati_martensite::EvaluationFailure,
-    >,
-    requested_keys: &[String],
-) -> Result<Vec<(FeatureId, Vec<u8>, bool)>, Error> {
-    let mut matched = Vec::new();
+    let mut matched: Vec<(FeatureId, Vec<u8>, bool)> = Vec::new();
     for (fid, body) in evaluation.ordered_body_outputs() {
         let raw = body
             .body_reference_key(history, guid)
@@ -297,27 +266,27 @@ fn collect_matching_bodies(
             matched.push((fid, raw, body.is_surface()));
         }
     }
-    Ok(matched)
-}
-
-fn partition_mirror_targets(matched: Vec<(FeatureId, Vec<u8>, bool)>) -> MirrorTargets {
+    if matched.is_empty() {
+        return Err(Error(
+            "symmetry.realize: no matching bodies found in active part".into(),
+        ));
+    }
     let primary_key = matched[0].1.clone();
     let mut extra_surfaces = Vec::new();
     let mut source_surfaces = Vec::new();
     for (idx, (fid, raw, is_surface)) in matched.into_iter().enumerate() {
-        if !is_surface {
-            continue;
-        }
-        source_surfaces.push(raw);
-        if idx > 0 && !extra_surfaces.contains(&fid) {
-            extra_surfaces.push(fid);
+        if is_surface {
+            source_surfaces.push(raw);
+            if idx > 0 && !extra_surfaces.contains(&fid) {
+                extra_surfaces.push(fid);
+            }
         }
     }
-    MirrorTargets {
+    Ok(MirrorTargets {
         primary_key,
         extra_surfaces,
         source_surfaces,
-    }
+    })
 }
 
 pub(super) fn feature_body_raw_keys<
@@ -330,7 +299,14 @@ pub(super) fn feature_body_raw_keys<
     doc_id: u64,
     feature_id: FeatureId,
 ) -> Result<Vec<Vec<u8>>, Error> {
-    let (session, guid) = resolve_doc_session(files, doc_id)?;
+    let workspace = files.workspace();
+    let session = workspace
+        .session(doc_id)
+        .map_err(|cause| Error(cause.to_string()))?;
+    let guid = workspace
+        .identity(doc_id)
+        .map_err(|cause| Error(cause.to_string()))?
+        .internal_name;
     let evaluation = owner.current_part(files, doc_id).map_err(Error)?;
     let mut out = Vec::new();
     for (fid, body) in evaluation.ordered_body_outputs() {
@@ -390,7 +366,14 @@ pub(super) fn build_feature_detail<
     doc_id: u64,
     id: FeatureId,
 ) -> Result<FeatureDetail, Error> {
-    let (session, guid) = resolve_doc_session(files, doc_id)?;
+    let workspace = files.workspace();
+    let session = workspace
+        .session(doc_id)
+        .map_err(|cause| Error(cause.to_string()))?;
+    let guid = workspace
+        .identity(doc_id)
+        .map_err(|cause| Error(cause.to_string()))?
+        .internal_name;
     let snapshot = session.snapshot();
     let index = snapshot
         .work_geometry
@@ -423,7 +406,23 @@ pub(super) fn build_feature_outputs<
     doc_id: u64,
     id: FeatureId,
 ) -> Result<FeatureOutputs, Error> {
-    let (session, guid) = resolve_doc_session(files, doc_id)?;
+    let workspace = files.workspace();
+    let session = workspace
+        .session(doc_id)
+        .map_err(|cause| Error(cause.to_string()))?;
+    let guid = workspace
+        .identity(doc_id)
+        .map_err(|cause| Error(cause.to_string()))?
+        .internal_name;
     let evaluation = owner.current_part(files, doc_id).map_err(Error)?;
     Ok(collect_outputs(evaluation, id, session.history(), guid).unwrap_or_default())
+}
+
+fn hex_encode(bytes: &[u8]) -> String {
+    use std::fmt::Write;
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        let _ = write!(&mut out, "{byte:02x}");
+    }
+    out
 }

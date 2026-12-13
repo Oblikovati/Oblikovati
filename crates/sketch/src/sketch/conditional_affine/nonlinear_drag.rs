@@ -14,13 +14,11 @@ use crate::{
 };
 use oblikovati_solve::{
     affine_preference::AffineLimits,
-    nonlinear::{
-        CertificateOptions, NonlinearPreferenceOutcome, SolveOptions, certify_nonlinear_preference,
-    },
+    nonlinear::{NonlinearPreferenceOutcome, SolveOptions},
 };
 use slice::{
-    build_sub_blocks, drag_decline_label, extract_connected_component, finalize_candidate,
-    map_nonlinear_decline, remap_preferences,
+    ActiveComponentSpec, certify_component_slice, drag_decline_label, extract_connected_component,
+    finalize_candidate, map_nonlinear_decline,
 };
 
 /// Mathematical certification strength achieved for a constrained 2D sketch drag.
@@ -313,15 +311,30 @@ impl Sketch2D {
             limits,
             &mut cancelled,
         )?;
-        match affine {
-            SketchDragOutcome::Certified(opt) => Ok(ConstrainedDragOutcome::Certified(Box::new(
-                CertifiedConstrainedDrag::from_affine(*opt),
-            ))),
-            SketchDragOutcome::Declined(decline) if promotes_to_nonlinear(&decline) => {
-                certify_nonlinear_drag(self, parameters, anchors, targets, options, cancelled)
-            }
-            SketchDragOutcome::Declined(decline) => Ok(ConstrainedDragOutcome::Declined(decline)),
+        let ctx = NonlinearDragContext {
+            sketch: self,
+            parameters,
+            anchors,
+            options,
+        };
+        resolve_affine_or_nonlinear(&ctx, affine, targets, cancelled)
+    }
+}
+
+fn resolve_affine_or_nonlinear(
+    ctx: &NonlinearDragContext<'_>,
+    affine: SketchDragOutcome,
+    targets: &[SketchPoint2D],
+    cancelled: impl FnMut() -> bool,
+) -> Result<ConstrainedDragOutcome, SketchError> {
+    match affine {
+        SketchDragOutcome::Certified(opt) => Ok(ConstrainedDragOutcome::Certified(Box::new(
+            CertifiedConstrainedDrag::from_affine(*opt),
+        ))),
+        SketchDragOutcome::Declined(decline) if promotes_to_nonlinear(&decline) => {
+            certify_nonlinear_drag(ctx, targets, cancelled)
         }
+        SketchDragOutcome::Declined(decline) => Ok(ConstrainedDragOutcome::Declined(decline)),
     }
 }
 
@@ -334,60 +347,54 @@ fn promotes_to_nonlinear(decline: &SketchDragDecline) -> bool {
     )
 }
 
-fn certify_nonlinear_drag(
-    sketch: &Sketch2D,
-    parameters: &ParameterCollection<u64>,
-    anchors: &[SketchPoint2D],
-    targets: &[SketchPoint2D],
+struct NonlinearDragContext<'a> {
+    sketch: &'a Sketch2D,
+    parameters: &'a ParameterCollection<u64>,
+    anchors: &'a [SketchPoint2D],
     options: SolveOptions,
+}
+
+fn certify_nonlinear_drag(
+    ctx: &NonlinearDragContext<'_>,
+    targets: &[SketchPoint2D],
     mut cancelled: impl FnMut() -> bool,
 ) -> Result<ConstrainedDragOutcome, SketchError> {
-    let raw_prefs = validate_drag_targets(sketch, targets)?;
-    validate_drag_anchors(sketch, anchors)?;
-    if let Some(decline) = check_pre_solve_decline(anchors, targets, &mut cancelled) {
+    let raw_prefs = validate_drag_targets(ctx.sketch, targets)?;
+    validate_drag_anchors(ctx.sketch, ctx.anchors)?;
+    if let Some(decline) = check_pre_solve_decline(ctx.anchors, targets, &mut cancelled) {
         return Ok(ConstrainedDragOutcome::Declined(decline));
     }
-    let full_bounds = match drag_domain_box(&sketch.variable_values(), &raw_prefs, sketch, anchors)
-    {
+    let full_bounds = match drag_domain_box(
+        &ctx.sketch.variable_values(),
+        &raw_prefs,
+        ctx.sketch,
+        ctx.anchors,
+    ) {
         Ok(bounds) => bounds,
         Err(decline) => return Ok(ConstrainedDragOutcome::Declined(decline)),
     };
-    run_nonlinear_component_cert(
-        sketch,
-        parameters,
-        anchors,
-        &raw_prefs,
-        &full_bounds,
-        options,
-        cancelled,
-    )
+    run_nonlinear_component_cert(ctx, &raw_prefs, &full_bounds, cancelled)
 }
 
 fn run_nonlinear_component_cert(
-    sketch: &Sketch2D,
-    parameters: &ParameterCollection<u64>,
-    anchors: &[SketchPoint2D],
+    ctx: &NonlinearDragContext<'_>,
     raw_prefs: &[(usize, f64)],
     full_bounds: &[[f64; 2]],
-    options: SolveOptions,
     cancelled: impl FnMut() -> bool,
 ) -> Result<ConstrainedDragOutcome, SketchError> {
-    let prepared = grounded::prepare(sketch, parameters, anchors)?;
-    let (active_prefs, active_bounds) =
-        map_active_preferences_and_bounds(&prepared, raw_prefs, full_bounds);
-    if active_prefs.is_empty() {
+    let prepared = grounded::prepare(ctx.sketch, ctx.parameters, ctx.anchors)?;
+    let (prefs, bounds) = map_active_preferences_and_bounds(&prepared, raw_prefs, full_bounds);
+    if prefs.is_empty() {
         return Ok(ConstrainedDragOutcome::Declined(
             SketchDragDecline::UnavailableCoordinate { free_directions: 0 },
         ));
     }
-    solve_component_and_verify(
-        sketch,
-        &prepared,
-        &active_prefs,
-        &active_bounds,
-        options,
-        cancelled,
-    )
+    let spec = ActiveComponentSpec {
+        prepared: &prepared,
+        prefs: &prefs,
+        bounds: &bounds,
+    };
+    solve_component_and_verify(ctx, &spec, cancelled)
 }
 
 fn check_pre_solve_decline(
@@ -425,51 +432,24 @@ fn map_active_preferences_and_bounds(
 }
 
 fn solve_component_and_verify(
-    sketch: &Sketch2D,
-    prepared: &grounded::GroundedSketch,
-    active_prefs: &[(usize, f64)],
-    active_bounds: &[[f64; 2]],
-    options: SolveOptions,
+    ctx: &NonlinearDragContext<'_>,
+    spec: &ActiveComponentSpec<'_>,
     cancelled: impl FnMut() -> bool,
 ) -> Result<ConstrainedDragOutcome, SketchError> {
-    let full_blocks = prepared.blocks();
-    let slice = extract_connected_component(&full_blocks, active_prefs);
-    let (sub_initial, sub_bounds, sub_prefs) =
-        gather_component_inputs(prepared, &slice.active_vars, active_bounds, active_prefs);
-    let sub_blocks = build_sub_blocks(&full_blocks, &slice);
-    let cert_opts = CertificateOptions {
-        solve: options,
-        ..CertificateOptions::default()
-    };
-    let outcome = certify_nonlinear_preference(
-        &sub_initial,
-        &sub_blocks,
-        &[],
-        &sub_prefs,
-        &sub_bounds,
-        cert_opts,
-        cancelled,
-    )?;
+    let full_blocks = spec.prepared.blocks();
+    let slice = extract_connected_component(&full_blocks, spec.prefs);
+    let outcome = certify_component_slice(spec, &full_blocks, &slice, ctx.options, cancelled)?;
     match outcome {
         NonlinearPreferenceOutcome::Declined(decline) => Ok(ConstrainedDragOutcome::Declined(
             map_nonlinear_decline(decline),
         )),
-        NonlinearPreferenceOutcome::Certified(cert) => {
-            finalize_candidate(sketch, prepared, &full_blocks, &slice, *cert, options)
-        }
+        NonlinearPreferenceOutcome::Certified(cert) => finalize_candidate(
+            ctx.sketch,
+            spec.prepared,
+            &full_blocks,
+            &slice,
+            *cert,
+            ctx.options,
+        ),
     }
-}
-
-type ComponentInputs = (Vec<f64>, Vec<[f64; 2]>, Vec<(usize, f64)>);
-
-fn gather_component_inputs(
-    prepared: &grounded::GroundedSketch,
-    active_vars: &[usize],
-    active_bounds: &[[f64; 2]],
-    active_prefs: &[(usize, f64)],
-) -> ComponentInputs {
-    let sub_initial = active_vars.iter().map(|&i| prepared.values[i]).collect();
-    let sub_bounds = active_vars.iter().map(|&i| active_bounds[i]).collect();
-    let sub_prefs = remap_preferences(active_vars, active_prefs);
-    (sub_initial, sub_bounds, sub_prefs)
 }

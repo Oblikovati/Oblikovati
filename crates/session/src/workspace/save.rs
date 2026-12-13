@@ -31,20 +31,26 @@ impl<O: TransactionObserver, W: WorkspaceObserver> WorkspaceSession<O, W> {
                 document: id,
                 reason,
             })?;
-        let digest = self.prepare_snapshot_target(id, &snapshot, target)?;
+        let digest = target
+            .prepare(
+                &snapshot,
+                self.entries[&id].session.history.derived_high_water(),
+                self.entries[&id].session.high_water(),
+                self.entries[&id].session.history.sketch_reservations(),
+                self.entries[&id].session.history.feature_high_water(),
+                self.entries[&id].session.history.occurrence_high_water(),
+            )
+            .map_err(WorkspaceSaveError::Preparation)?;
         self.identities
             .save(id, digest, version, source, target)
             .map_err(WorkspaceSaveError::Save)?;
-        let entry = self
-            .entries
-            .get_mut(&id)
-            .ok_or(WorkspaceSaveError::Workspace(WorkspaceError::Missing(id)))?;
+        let entry = self.entries.get_mut(&id).expect("validated document");
         // Save preparation requires a closed history; the synchronous save cannot open it.
         entry
             .session
             .history
             .mark_saved()
-            .map_err(|_| WorkspaceSaveError::OpenTransaction(id))?;
+            .expect("validated closed history");
         entry.baseline = snapshot;
         entry.baseline_parameter_high_water = entry.session.high_water();
         entry.baseline_feature_high_water = entry.session.history.feature_high_water();
@@ -53,30 +59,6 @@ impl<O: TransactionObserver, W: WorkspaceObserver> WorkspaceSession<O, W> {
         entry.identity_dirty = false;
         self.observer.saved(id);
         Ok(())
-    }
-
-    pub(super) fn prepare_snapshot_target<T: DocumentSnapshotTarget>(
-        &self,
-        id: u64,
-        snapshot: &DocumentSnapshot,
-        target: &mut T,
-    ) -> Result<Option<oblikovati_model::identity::RecipeDigest>, WorkspaceSaveError<T::Failure>>
-    {
-        let entry = self
-            .entries
-            .get(&id)
-            .ok_or(WorkspaceSaveError::Workspace(WorkspaceError::Missing(id)))?;
-        let h = &entry.session.history;
-        target
-            .prepare(
-                snapshot,
-                h.derived_high_water(),
-                entry.session.high_water(),
-                h.sketch_reservations(),
-                h.feature_high_water(),
-                h.occurrence_high_water(),
-            )
-            .map_err(WorkspaceSaveError::Preparation)
     }
 
     pub(super) fn save_snapshot<F>(

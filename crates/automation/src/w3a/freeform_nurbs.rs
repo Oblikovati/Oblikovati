@@ -2,7 +2,6 @@
 //! SubD-to-NURBS conversion handler (`freeform.convertToNurbs`) (`Oblikovati.API v0.169.0`, #4258, #4261).
 
 use super::{freeform_api::FreeformCageState, freeform_cage::build_get_cage_result};
-use crate::reference_bytes::hex_encode;
 use crate::{
     PartTopologyAccess, PartUpdateAccess,
     feature_lifecycle::surfacing_detail::{
@@ -323,4 +322,13 @@ fn cage_to_nurbs_body(
             wires: Vec::new(),
         }],
     }
+}
+
+fn hex_encode(bytes: &[u8]) -> String {
+    use std::fmt::Write;
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        let _ = write!(&mut out, "{byte:02x}");
+    }
+    out
 }

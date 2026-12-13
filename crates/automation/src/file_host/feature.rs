@@ -46,7 +46,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
                     .as_deref_mut()
                     .map(|owner| owner as &mut dyn crate::PartUpdateAccess<O, W, F>),
             };
-        crate::extrusion::apply(self.files, self.aux.extrusion, replay, request)
+        crate::extrusion::apply(self.files, self.extrusion, replay, request)
     }
     fn add_part_feature(&mut self, args: AddFeatureArgs) -> Result<Vec<u8>, Error> {
         let replay: Option<&mut dyn crate::PartUpdateAccess<O, W, F>> =
@@ -70,7 +70,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
                 crate::non_parametric_base::apply(
                     self.files,
                     replay,
-                    self.aux.transient_brep.as_ref(),
+                    self.transient_brep.as_ref(),
                     args,
                 )
             }

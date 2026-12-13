@@ -9,7 +9,7 @@ use super::{
 use crate::{HeadOptions, HeadSummary};
 use oblikovati_viewport::{
     GuiFrameCompiler, Viewport, ViewportGuiSubmission, ViewportOptions, ViewportPresentation,
-    ViewportRuntime, ViewportWake,
+    ViewportRuntime, ViewportWake, ViewportWindowAction,
 };
 use oblikovati_workspace::NativeDocumentFiles;
 use std::{io::Write, path::PathBuf, time::Instant};
@@ -133,7 +133,7 @@ fn drain_automation_rpc(
 fn pump_window_events(
     desktop: &mut DesktopRuntime<NativeDocumentFiles>,
     view: &mut Viewport,
-    #[allow(unused_variables)] accessibility: &mut PlatformAccessibility,
+    accessibility: &mut PlatformAccessibility,
 ) -> Result<(), String> {
     for event in view.poll_events(EVENT_POLL_LIMIT)? {
         #[cfg(target_os = "macos")]
@@ -144,7 +144,59 @@ fn pump_window_events(
         }
         desktop.push_viewport_event(event);
     }
+    drain_accessibility_requests(desktop, view, accessibility)
+}
+
+fn drain_accessibility_requests(
+    desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+    view: &mut Viewport,
+    accessibility: &PlatformAccessibility,
+) -> Result<(), String> {
+    while let Some(request) = next_accessibility_request(accessibility) {
+        apply_accessibility_request(desktop, view, request)?;
+    }
     Ok(())
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AccessibilityAction {
+    Window(ViewportWindowAction),
+    Exit,
+    Focus,
+    Ignore,
+}
+
+fn classify_accessibility_request(
+    request: crate::accessibility::actions::FrameRequest,
+) -> AccessibilityAction {
+    use crate::accessibility::{actions::FrameRequest, frame::FrameControl};
+    match request {
+        FrameRequest::Click(FrameControl::Minimize) => {
+            AccessibilityAction::Window(ViewportWindowAction::Minimize)
+        }
+        FrameRequest::Click(FrameControl::Maximize) => {
+            AccessibilityAction::Window(ViewportWindowAction::ToggleMaximize)
+        }
+        FrameRequest::Click(FrameControl::Close) => AccessibilityAction::Exit,
+        FrameRequest::Click(FrameControl::Answer(_)) => AccessibilityAction::Ignore,
+        FrameRequest::Focus(_) => AccessibilityAction::Focus,
+    }
+}
+
+fn apply_accessibility_request(
+    desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+    view: &mut Viewport,
+    request: crate::accessibility::actions::FrameRequest,
+) -> Result<(), String> {
+    match classify_accessibility_request(request) {
+        AccessibilityAction::Window(action) => view.window_action(action),
+        AccessibilityAction::Exit => {
+            desktop.request_exit();
+            Ok(())
+        }
+        AccessibilityAction::Focus => view.request_accessible_focus(),
+        AccessibilityAction::Ignore => Ok(()),
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -312,6 +364,22 @@ fn update_accessibility(
     Ok(())
 }
 
+#[cfg(target_os = "linux")]
+fn next_accessibility_request(
+    accessibility: &PlatformAccessibility,
+) -> Option<crate::accessibility::actions::FrameRequest> {
+    accessibility.next_request()
+}
+
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+fn next_accessibility_request(
+    accessibility: &PlatformAccessibility,
+) -> Option<crate::accessibility::actions::FrameRequest> {
+    accessibility
+        .as_ref()
+        .and_then(|adapter| adapter.next_request())
+}
+
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 fn update_accessibility(
     accessibility: &mut PlatformAccessibility,
@@ -323,4 +391,38 @@ fn update_accessibility(
         adapter.update(desktop.frame_semantics(extent));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{AccessibilityAction, classify_accessibility_request};
+    use crate::accessibility::{actions::FrameRequest, frame::FrameControl};
+    use oblikovati_gui::GuiClosePromptChoice;
+    use oblikovati_viewport::ViewportWindowAction;
+
+    #[test]
+    fn accessibility_requests_classify_to_window_exit_and_focus_actions() {
+        assert_eq!(
+            classify_accessibility_request(FrameRequest::Click(FrameControl::Minimize)),
+            AccessibilityAction::Window(ViewportWindowAction::Minimize)
+        );
+        assert_eq!(
+            classify_accessibility_request(FrameRequest::Click(FrameControl::Maximize)),
+            AccessibilityAction::Window(ViewportWindowAction::ToggleMaximize)
+        );
+        assert_eq!(
+            classify_accessibility_request(FrameRequest::Click(FrameControl::Close)),
+            AccessibilityAction::Exit
+        );
+        assert_eq!(
+            classify_accessibility_request(FrameRequest::Click(FrameControl::Answer(
+                GuiClosePromptChoice::Cancel
+            ))),
+            AccessibilityAction::Ignore
+        );
+        assert_eq!(
+            classify_accessibility_request(FrameRequest::Focus(FrameControl::Maximize)),
+            AccessibilityAction::Focus
+        );
+    }
 }

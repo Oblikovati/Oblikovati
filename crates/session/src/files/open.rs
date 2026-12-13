@@ -204,33 +204,57 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileWorkspa
             None
         };
         let feature_mark = prepared.work_geometry.ids.high_water();
+        let snapshot = DocumentSnapshot {
+            work_geometry: prepared.work_geometry.program,
+            sketches: prepared.sketches.sketches,
+            attributes: prepared.attributes,
+            attachments: prepared.attachments,
+            interests: prepared.interests,
+            resources: prepared.resources,
+            assets: prepared.assets,
+            model_states: prepared.model_states,
+            ipart_factory: prepared.ipart_factory,
+            drawing: prepared.drawing,
+            assembly: prepared.assembly,
+            body_names: prepared.body_names,
+            origin_visibility: prepared.origin_visibility,
+            export_objects: prepared.export_objects,
+            design_views: prepared.design_views,
+            part_design_views: prepared.part_design_views,
+            sketch_settings: prepared.sketch_settings,
+            parameters: prepared.restored.parameters,
+            properties: prepared.properties,
+        };
         let sketch_marks = oblikovati_model::history::SketchReservationMarks {
             sketch: prepared.sketches.sketch_ids.high_water(),
             entity: prepared.sketches.entity_ids.high_water(),
             constraints: prepared.sketches.constraint_ids.marks(),
             dimension_names: prepared.sketches.dimension_names.marks(),
         };
-        let parts = split_prepared_package(prepared);
         let history = super::history_restore::restore_history(
-            parts.snapshot,
-            parts.restored_ids,
+            snapshot,
+            prepared.restored.ids,
             feature_mark,
             sketch_marks,
-            parts.derived_high_water,
-            parts.occurrence_high_water,
+            prepared.restored.derived_high_water,
+            prepared.occurrence_high_water,
         )?;
         let registration = self
             .workspace
-            .register(history, parts.identity, observer, source, activation)
+            .register(history, prepared.identity, observer, source, activation)
             .map_err(FileWorkspaceError::Workspace)?;
-        let outcome = self.install_file(path, parts.package, registration);
-        if let Some(slot) = self.retained.get_mut(&registration.session_id) {
-            if let Some(view) = express_view {
-                slot.express_view = Some(view);
-            }
-            if let Some(views) = views {
-                slot.deferred_views = Some(views);
-            }
+        let outcome = self.install_file(path, prepared.package, registration);
+        if let Some(view) = express_view {
+            self.retained
+                .get_mut(&registration.session_id)
+                .expect("installed file")
+                .express_view = Some(view);
+        }
+        if let Some(views) = views {
+            self.retained
+                .get_mut(&registration.session_id)
+                .expect("installed file")
+                .deferred_views = Some(views);
         }
         self.workspace
             .notify_unavailable_interest_clients(registration.session_id);
@@ -289,59 +313,4 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileWorkspa
         self.refresh_display_name(registration.session_id);
         FileOpenOutcome::Opened(registration)
     }
-}
-
-struct PreparedOpenParts {
-    snapshot: DocumentSnapshot,
-    restored_ids: oblikovati_model::identity::RecipeIdAllocator,
-    derived_high_water: i64,
-    occurrence_high_water: u64,
-    identity: oblikovati_model::identity::FileIdentity,
-    package: DocumentPackage,
-}
-
-fn split_prepared_package(mut prepared: PreparedParameterPackage) -> PreparedOpenParts {
-    let mut snapshot = DocumentSnapshot::from_part_eval_snapshot(&Default::default());
-    take_prepared_views(&mut snapshot, &mut prepared);
-    take_prepared_metadata(&mut snapshot, &mut prepared);
-    snapshot.work_geometry = prepared.work_geometry.program;
-    snapshot.sketches = prepared.sketches.sketches;
-    snapshot.parameters = prepared.restored.parameters;
-    PreparedOpenParts {
-        snapshot,
-        restored_ids: prepared.restored.ids,
-        derived_high_water: prepared.restored.derived_high_water,
-        occurrence_high_water: prepared.occurrence_high_water,
-        identity: prepared.identity,
-        package: prepared.package,
-    }
-}
-
-fn take_prepared_views(snapshot: &mut DocumentSnapshot, prepared: &mut PreparedParameterPackage) {
-    snapshot.model_states = prepared.model_states.take();
-    snapshot.ipart_factory = prepared.ipart_factory.take();
-    snapshot.drawing = prepared.drawing.take();
-    snapshot.assembly = prepared.assembly.take();
-    snapshot.body_names = std::mem::take(&mut prepared.body_names);
-    snapshot.origin_visibility = std::mem::take(&mut prepared.origin_visibility);
-    snapshot.export_objects = std::mem::take(&mut prepared.export_objects);
-    snapshot.design_views = std::mem::take(&mut prepared.design_views);
-    snapshot.part_design_views = prepared.part_design_views.take();
-    snapshot.sketch_settings = prepared.sketch_settings.take();
-}
-
-fn take_prepared_metadata(
-    snapshot: &mut DocumentSnapshot,
-    prepared: &mut PreparedParameterPackage,
-) {
-    snapshot.attributes = std::mem::take(&mut prepared.attributes);
-    snapshot.attachments = std::mem::take(&mut prepared.attachments);
-    snapshot.interests = std::mem::take(&mut prepared.interests);
-    snapshot.resources = std::mem::take(&mut prepared.resources);
-    snapshot.assets = std::mem::take(&mut prepared.assets);
-    snapshot.properties = std::mem::take(&mut prepared.properties);
-}
-
-pub(super) fn snapshot_from_prepared(prepared: PreparedParameterPackage) -> DocumentSnapshot {
-    split_prepared_package(prepared).snapshot
 }

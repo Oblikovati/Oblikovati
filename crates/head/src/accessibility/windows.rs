@@ -20,7 +20,6 @@ impl ActivationHandler for Activation {
 pub(crate) struct WindowsFrameAccessibility {
     adapter: accesskit_windows::SubclassingAdapter,
     snapshot: Arc<Mutex<Option<FrameSemantics>>>,
-    #[allow(dead_code)]
     requests: Receiver<FrameRequest>,
 }
 impl WindowsFrameAccessibility {
@@ -54,7 +53,6 @@ impl WindowsFrameAccessibility {
     }
 
     /// Pop the next queued accessibility action request emitted by UI Automation, if any.
-    #[allow(dead_code)]
     pub(crate) fn next_request(&self) -> Option<FrameRequest> {
         self.requests.try_recv().ok()
     }

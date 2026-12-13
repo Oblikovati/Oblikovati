@@ -22,22 +22,22 @@ impl<O: TransactionObserver> DocumentSession<O> {
         if report.changed.is_empty() {
             return Ok(report);
         }
-        self.adopt_editor_sketch_candidate(sketch, format.label(), candidate, report)
+        self.adopt_editor_curve_format(sketch, format, candidate, report)
     }
-    pub(crate) fn adopt_editor_sketch_candidate<R>(
+    fn adopt_editor_curve_format(
         &mut self,
         sketch: DocumentSketchId,
-        label: &str,
+        format: SketchCurveFormat,
         candidate: DocumentSketches,
-        output: R,
-    ) -> Result<R, CommandError<SketchError>> {
+        report: SketchCurveFormatChange,
+    ) -> Result<SketchCurveFormatChange, CommandError<SketchError>> {
         let before = EditorSelectionBaseline::capture(self.snapshot(), self.generation());
         let picks = self.editor_selection.clone();
         let result = self.run_with_recompute(
-            label,
+            format.label(),
             |snapshot, _| {
                 snapshot.sketches = candidate;
-                Ok(output)
+                Ok(report)
             },
             SketchUpdateMode::Explicit,
         );

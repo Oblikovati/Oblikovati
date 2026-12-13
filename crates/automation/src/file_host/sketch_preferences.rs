@@ -8,13 +8,13 @@ impl<'a, O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileHos
         mut self,
         preferences: &'a mut dyn SketchPreferenceAccess,
     ) -> Self {
-        self.context.get_mut().aux.sketch_preferences = Some(preferences);
+        self.context.get_mut().sketch_preferences = Some(preferences);
         self
     }
 }
 impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext<'_, O, W, F> {
     pub(super) fn hud_options(&mut self, method: &str, request: &[u8]) -> Result<Vec<u8>, Error> {
-        let preferences = self.aux.sketch_preferences.as_deref_mut().ok_or_else(|| {
+        let preferences = self.sketch_preferences.as_deref_mut().ok_or_else(|| {
             Error(format!(
                 "HUD option call {method:?}: expected an injected application preference owner"
             ))
@@ -39,34 +39,30 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
             return crate::sketches::offset::apply(
                 self.files,
                 crate::decode(method, request)?,
-                self.aux
-                    .extrusion
-                    .and_then(|backend| backend.replay_policy()),
+                self.extrusion.and_then(|backend| backend.replay_policy()),
             );
         }
         if method == METHOD_SKETCH_RECTANGLE {
             return crate::sketches::profiles::rectangle(
                 self.files,
                 crate::decode(method, request)?,
-                self.aux
-                    .extrusion
-                    .and_then(|backend| backend.replay_policy()),
+                self.extrusion.and_then(|backend| backend.replay_policy()),
             );
         }
         if method == METHOD_SKETCH_ADD_ENTITY {
             return crate::sketches::add_entity::apply(
                 self.files,
                 crate::decode(method, request)?,
-                self.aux.sketch_construction,
-                self.aux.sketch_corner_construction,
+                self.sketch_construction,
+                self.sketch_corner_construction,
             );
         }
         if method == METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY {
             return crate::sketches::add_entity::apply(
                 self.files,
                 crate::decode(method, request)?,
-                self.aux.sketch_construction,
-                self.aux.sketch_corner_construction,
+                self.sketch_construction,
+                self.sketch_corner_construction,
             );
         }
         if method == METHOD_SKETCH_PROJECT {
@@ -116,14 +112,12 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
         }
         if method != METHOD_SKETCH_CREATE {
             let editing = self
-                .aux
                 .sketch_edit
                 .as_ref()
                 .and_then(|edit| edit.current(self.files.workspace()));
             return crate::sketches::apply(self.files, method, request, editing);
         }
         let project_origin = self
-            .aux
             .sketch_preferences
             .as_deref()
             .map(|preferences| preferences.sketch_options().auto_project_origin)
@@ -188,7 +182,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
         if self.is_part_option_request(method, request)? {
             return self.part_option_command(method, request);
         }
-        let preferences = self.aux.sketch_preferences.as_deref_mut().ok_or_else(|| {
+        let preferences = self.sketch_preferences.as_deref_mut().ok_or_else(|| {
             Error(format!("application option call {method:?}: expected an injected application preference owner"))
         })?;
         crate::options::apply(preferences, method, request)
