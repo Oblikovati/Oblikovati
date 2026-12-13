@@ -10,7 +10,10 @@ use crate::{
     feature::{
         FeatureId, FeatureReadKey,
         part::PartFeatureDefinition,
-        surfacing_feature::{MeshFeatureOptions, SurfacingFeatureDefinition, SurfacingOperation},
+        surfacing_feature::{
+            MeshFeatureOptions, SurfacingFeatureDefinition, SurfacingGeometryRef,
+            SurfacingOperation, resolve_surface_body_ref,
+        },
     },
     features::{
         PartFeatureSlice,
@@ -349,6 +352,8 @@ fn mesh_decouples_solid_from_iterations_on_add_and_edit() {
     assert_mesh_state(&doc, fid, false);
     let bad = json!({"id": fid.0, "scalars": [{"index": 0, "value": "2"}]});
     assert!(edit_wire(&mut doc, &mut eval, bad).is_err());
+    let unk = json!({"id": fid.0, "args": {"bogus": true}});
+    assert!(edit_wire(&mut doc, &mut eval, unk).is_err());
 }
 
 #[test]
@@ -441,4 +446,46 @@ fn network_v_curves_fill_sides_fit_cloud_convert_and_edit_bounds_enforced() {
             .is_err()
         );
     }
+}
+
+#[test]
+fn convert_to_base_and_surface_resolve_preserve_fit_spans_and_mesh_solid() {
+    let (mut doc, mut eval) = new_doc();
+    let (f1, _, _) = add_network_patch(&mut doc, &mut eval, 0.0, 0.0);
+    let src = doc.features().get(f1).unwrap().name().to_owned();
+    let fit_p = json!({"cloud": src, "degree": 3, "nu": 6, "nv": 5});
+    let (fit_name, fit_def) = wire_add_fit_surface(&mut doc, &mut eval, &fit_p).unwrap();
+    let fit_fid = doc.append_feature(&fit_name, fit_def).unwrap();
+    let (fit_bk, _) = eval_keys(&mut doc, &mut eval, fit_fid);
+    let r = SurfacingGeometryRef::SurfaceBody {
+        feature: fit_name,
+        feature_id: Some(fit_fid),
+        face_index: 0,
+        reference_key: None,
+    };
+    let (patch, _) = resolve_surface_body_ref(&doc.to_eval_snapshot(), &r).unwrap();
+    assert_eq!((patch.poles_u(), patch.poles_v()), (6, 5));
+    let (_, fit_base) =
+        wire_add_convert_to_base_feature(&mut doc, &mut eval, &json!({"bodyKey": fit_bk})).unwrap();
+    let PartFeatureDefinition::NonParametricBase(fit_npb) = fit_base else {
+        panic!("expected NonParametricBase for fitSurface");
+    };
+    let bs = fit_npb.body_definition().faces[0]
+        .surface
+        .bspline
+        .as_ref()
+        .unwrap();
+    assert_eq!((bs.poles_u, bs.poles_v), (6, 5));
+    let mesh_p = json!({"path": sample_stl(), "solid": true});
+    let (mesh_name, mesh_def) = wire_add_mesh(&mut doc, &mut eval, &mesh_p).unwrap();
+    let mesh_fid = doc.append_feature(&mesh_name, mesh_def).unwrap();
+    let (mesh_bk, _) = eval_keys(&mut doc, &mut eval, mesh_fid);
+    let (_, mesh_base) =
+        wire_add_convert_to_base_feature(&mut doc, &mut eval, &json!({"bodyKey": mesh_bk}))
+            .unwrap();
+    let PartFeatureDefinition::NonParametricBase(mesh_npb) = mesh_base else {
+        panic!("expected NonParametricBase for mesh");
+    };
+    let body = mesh_npb.body_definition();
+    assert!(body.solid && body.faces.len() == 4, "body={body:?}");
 }

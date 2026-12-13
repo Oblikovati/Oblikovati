@@ -6,20 +6,12 @@ use crate::kernel::{
     EvaluationPhase, NamedSolid, PrismMeshOptions, PrismPresentation, PrismResolutionPolicy,
 };
 use crate::{
-    feature::{
-        FeatureId,
-        sketch_prism::{
-            ResolvedWrappedCylinderPrism, SketchDirectedCurve, SketchPrismSelection,
-            WrappedCylinderExtrudeKind,
-        },
-    },
+    feature::{FeatureId, sketch_prism::ResolvedWrappedCylinderPrism},
     history::DocumentEditHistory,
     identity::DocumentGuid,
-    sketch::SketchPlane,
 };
-use martensite_tkbo::profile_extrusion::{
-    LoopUse, PlanarProofWorkLimit, ProfileCurveId, ProfileLoop, Resolution,
-};
+use helpers::{build_wrapped_request, feature_kind, invalid_ref, prism_err, wrapped_resolution};
+use martensite_tkbo::profile_extrusion::Resolution;
 use martensite_tkbrep::{
     brep_adaptor::BRepAdaptorSurface,
     topods::{self, Face, Shape},
@@ -30,18 +22,31 @@ use martensite_tkg3d::{
 };
 use martensite_tkmath::geom_abs::SurfaceType;
 use martensite_tksketch::surface_sketch::{
-    CylinderFeatureKind, CylinderSupport, SurfaceRegionId, WrappedNormalOptions,
-    WrappedNormalRequest, WrappedRegionSelection, WrappedVolumePolicy,
+    CylinderFeatureKind, WrappedNormalRequest,
     attachment::{CylinderFaceAttachment, FaceAttachmentId, OutOfSupportPolicy, SupportRevision},
 };
 
 #[path = "wrapped_cylinder_certified.rs"]
 mod certified;
+#[path = "wrapped_cylinder_helpers.rs"]
+mod helpers;
 #[path = "wrapped_cylinder_support.rs"]
 mod support;
 pub use support::WrappedCylinderSupportInfo;
 
 /// Inspect a named face using a `PrismResolutionPolicy`; returns `Ok(Some(_))` for a cylindrical face.
+///
+/// # Example
+/// ```no_run
+/// # use oblikovati_foundation::{DocumentGuid, HasEvaluationScope};
+/// # use oblikovati_part::legacy::kernel::{
+/// #     NamedSolid, PrismResolutionPolicy, WrappedCylinderSupportInfo,
+/// #     inspect_named_cylinder_face_with_policy,
+/// # };
+/// # fn demo(b: &NamedSolid, h: &(dyn HasEvaluationScope + 'static), d: DocumentGuid, k: &[u8], p: PrismResolutionPolicy) -> Result<Option<WrappedCylinderSupportInfo>, String> {
+/// inspect_named_cylinder_face_with_policy(b, h, d, k, 0.0, p)
+/// # }
+/// ```
 pub fn inspect_named_cylinder_face_with_policy(
     body: &NamedSolid,
     history: &DocumentEditHistory,
@@ -55,6 +60,18 @@ pub fn inspect_named_cylinder_face_with_policy(
 }
 
 /// Inspect a named face on `body`; returns `Ok(Some(_))` for a cylindrical face and `Ok(None)` for non-cylindrical faces.
+///
+/// # Example
+/// ```no_run
+/// # use martensite_tkbo::profile_extrusion::Resolution;
+/// # use oblikovati_foundation::{DocumentGuid, HasEvaluationScope};
+/// # use oblikovati_part::legacy::kernel::{
+/// #     NamedSolid, WrappedCylinderSupportInfo, inspect_named_cylinder_face,
+/// # };
+/// # fn demo(b: &NamedSolid, h: &(dyn HasEvaluationScope + 'static), d: DocumentGuid, k: &[u8], r: Resolution) -> Result<Option<WrappedCylinderSupportInfo>, String> {
+/// inspect_named_cylinder_face(b, h, d, k, 0.0, r)
+/// # }
+/// ```
 pub fn inspect_named_cylinder_face(
     body: &NamedSolid,
     history: &DocumentEditHistory,
@@ -190,6 +207,15 @@ fn cylinder_outward_normal_forward(face: &Face, reflected: bool) -> Result<bool,
 }
 
 /// Map native `(u, v)` on a captured `CylinderFaceAttachment` into developed `(s, z)` with revision checks.
+///
+/// # Example
+/// ```no_run
+/// # use martensite_tksketch::surface_sketch::attachment::CylinderFaceAttachment;
+/// # use oblikovati_part::legacy::kernel::develop_cylinder_uv;
+/// # fn demo(att: &CylinderFaceAttachment) -> Result<([f64; 2], bool), String> {
+/// let (_sz, _inside) = develop_cylinder_uv(att, 1, 0.0, [0.5, 1.0], false)?;
+/// # Ok((_sz, _inside)) }
+/// ```
 pub fn develop_cylinder_uv(
     att: &CylinderFaceAttachment,
     revision: u64,
@@ -385,110 +411,4 @@ impl crate::kernel::CertifiedNamedSolidEvaluator<'_> {
         evaluate_wrapped_cylinder_extrusion(body, h, doc, feature, input, policy, || false)
             .map_err(crate::feature::part::PartFeatureFailure::Kernel)
     }
-}
-
-fn build_wrapped_request(
-    info: &WrappedCylinderSupportInfo,
-    input: &ResolvedWrappedCylinderPrism<'_>,
-    policy: PrismResolutionPolicy,
-) -> Result<WrappedNormalRequest, EvaluationFailure> {
-    let (profile, _) = crate::kernel::sketch_prism::regions::input::profile(
-        input.sketch.geometry(),
-        SketchPlane::xy(),
-    )?;
-    Ok(WrappedNormalRequest {
-        profile,
-        selections: collect_wrapped_selections(input),
-        support: cylinder_support_for(info, input.kind),
-        depths: [0.0, input.depth],
-        options: wrapped_normal_options(policy),
-    })
-}
-
-fn cylinder_support_for(
-    info: &WrappedCylinderSupportInfo,
-    kind: WrappedCylinderExtrudeKind,
-) -> CylinderSupport {
-    CylinderSupport {
-        origin: info.origin,
-        axis: info.axis,
-        radial: info.radial,
-        radius: info.radius,
-        chart_origin: info.seam_angle,
-        normal: info.normal_sense(kind),
-    }
-}
-
-fn collect_wrapped_selections(
-    input: &ResolvedWrappedCylinderPrism<'_>,
-) -> Vec<WrappedRegionSelection> {
-    let mut selections = Vec::with_capacity(1 + input.additional_outputs.len());
-    selections.push(convert_selection(1, input.selection));
-    for (idx, extra) in input.additional_outputs.iter().enumerate() {
-        selections.push(convert_selection((idx + 2) as u64, &extra.selection));
-    }
-    selections
-}
-
-fn wrapped_normal_options(policy: PrismResolutionPolicy) -> WrappedNormalOptions {
-    let base = policy_reference(policy);
-    let spatial_error = (base.weld * 10.0).clamp(
-        crate::tolerances::COARSE_SOLVER_TOL,
-        crate::tolerances::WRAPPED_SPATIAL_ERROR_CAP_CM,
-    );
-    WrappedNormalOptions {
-        spatial_error,
-        planar_work: PlanarProofWorkLimit::CurrentDefault,
-        maximum_fit_level: 8,
-        volume: WrappedVolumePolicy::Refuse(crate::tolerances::WRAPPED_VOLUME_RATIO_TOL),
-    }
-}
-
-fn feature_kind(kind: WrappedCylinderExtrudeKind) -> CylinderFeatureKind {
-    match kind {
-        WrappedCylinderExtrudeKind::Boss => CylinderFeatureKind::Boss,
-        WrappedCylinderExtrudeKind::Pocket => CylinderFeatureKind::Pocket,
-    }
-}
-
-fn convert_selection(region_id: u64, selection: &SketchPrismSelection) -> WrappedRegionSelection {
-    WrappedRegionSelection {
-        region: SurfaceRegionId(region_id),
-        outer: convert_loop(&selection.outer),
-        holes: selection.holes.iter().map(|h| convert_loop(h)).collect(),
-    }
-}
-
-fn convert_loop(curves: &[SketchDirectedCurve]) -> ProfileLoop {
-    let uses = curves
-        .iter()
-        .map(|u| LoopUse {
-            curve: ProfileCurveId(u.curve.0),
-            reversed: u.reversed,
-        })
-        .collect();
-    ProfileLoop { uses }
-}
-
-fn policy_reference(policy: PrismResolutionPolicy) -> crate::kernel::PrismResolution {
-    match policy {
-        PrismResolutionPolicy::Fixed(resolution) => resolution,
-        PrismResolutionPolicy::ModelRelative { reference, .. } => reference,
-    }
-}
-
-fn wrapped_resolution(policy: PrismResolutionPolicy) -> Resolution {
-    policy_reference(policy).kernel()
-}
-
-fn invalid_ref(msg: String) -> EvaluationFailure {
-    EvaluationPhase::Input.refused(
-        EvaluationFailureKind::InvalidReference,
-        EvaluationEntity::Body,
-        msg,
-    )
-}
-
-fn prism_err(msg: String) -> EvaluationFailure {
-    EvaluationPhase::Prism.refused(EvaluationFailureKind::Kernel, EvaluationEntity::Body, msg)
 }

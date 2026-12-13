@@ -10,10 +10,10 @@ use crate::{
 };
 use std::collections::BTreeSet;
 
-const RAY_OFFSET_CM: f64 = 0.005;
+const RAY_OFFSET_CM: f64 = crate::tolerances::DRAFT_RAY_OFFSET_CM;
 const HIT_TOL_CM: f64 = crate::tolerances::PICK_HIT_TOL_CM;
-const CENTER_TOL_CM: f64 = 0.01;
-const NORMAL_DOT_MIN: f64 = 0.99;
+const CENTER_TOL_CM: f64 = crate::tolerances::DRAFT_CENTER_MATCH_TOL_CM;
+const NORMAL_DOT_MIN: f64 = crate::tolerances::DRAFT_NORMAL_ALIGN_DOT_MIN;
 
 type BodyFaceKey = (Vec<u8>, Vec<u8>);
 type AlignedFacePair = (Vec<Vec<u8>>, Vec<Vec<u8>>);

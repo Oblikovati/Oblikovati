@@ -275,12 +275,6 @@ fn edit_subd_levels(
     rebuild_surfacing(s, op, "convertToBaseFeature.edit")
 }
 
-#[derive(serde::Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct MeshEditArgs {
-    solid: Option<bool>,
-}
-
 pub(super) fn mesh_scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> Vec<FeatureScalar> {
     let PartFeatureDefinition::Surfacing(s) = def else {
         return Vec::new();
@@ -340,14 +334,28 @@ fn edit_mesh_solid_mode(
 
 fn parse_mesh_solid_edit(req: &EditFeatureArgs) -> Result<bool, DomainError> {
     if let Some(raw) = req.args.0.as_ref().filter(|v| !v.is_null()) {
-        let parsed: MeshEditArgs =
+        reject_unknown_mesh_keys(raw)?;
+        let parsed: featureargs::Mesh =
             serde_json::from_value(raw.clone()).map_err(|e| wire_err("mesh.edit", e))?;
-        if let Some(solid) = parsed.solid {
-            return Ok(solid);
+        if raw.get("solid").is_some_and(|v| !v.is_null()) {
+            return Ok(parsed.solid);
         }
     }
     let flag = parse_bounded_int(first_scalar_f64(req)?, 0, 1, "mesh.solid")?;
     Ok(flag != 0)
+}
+
+fn reject_unknown_mesh_keys(raw: &Value) -> Result<(), DomainError> {
+    let Some(obj) = raw.as_object() else {
+        return Ok(());
+    };
+    if let Some(bad) = obj.keys().find(|k| !matches!(k.as_str(), "path" | "solid")) {
+        return Err(wire_err(
+            "mesh.edit",
+            format!("featureargs::Mesh fields (path, solid), got unknown key {bad:?}"),
+        ));
+    }
+    Ok(())
 }
 
 /// Shared panel hydrator for surfacing slices with one selector and one primary scalar quantity.
