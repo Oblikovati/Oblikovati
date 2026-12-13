@@ -45,13 +45,14 @@ pub fn empty_viewport_scene() -> ViewportScene {
 }
 
 /// Convert [`Workspace`]'s headless [`CameraState`] to [`ViewportCamera`].
+///
+/// # Example
+/// ```no_run
+/// let vp = oblikovati_head::runtime::scene_upload::build_viewport_camera(&oblikovati_workspace::CameraState::default());
+/// assert!(!vp.perspective);
+/// ```
 pub fn build_viewport_camera(camera: &CameraState) -> ViewportCamera {
-    let dx = camera.eye[0] - camera.target[0];
-    let dy = camera.eye[1] - camera.target[1];
-    let dz = camera.eye[2] - camera.target[2];
-    let distance = (dx * dx + dy * dy + dz * dz)
-        .sqrt()
-        .max(CAMERA_MIN_DISTANCE);
+    let distance = eye_target_distance(camera.eye, camera.target);
     let fov_rad = camera.fov_degrees.clamp(5.0, 120.0).to_radians();
     let scale = (2.0 * distance * (fov_rad * 0.5).tan()).max(CAMERA_DEFAULT_SCALE * 0.05);
     ViewportCamera {
@@ -63,6 +64,36 @@ pub fn build_viewport_camera(camera: &CameraState) -> ViewportCamera {
         far: (distance * CAMERA_FAR_RATIO).max(100.0),
         perspective: !camera.orthographic,
     }
+}
+
+/// Convert a live [`ViewportCamera`] back into headless workspace [`CameraState`].
+///
+/// # Example
+/// ```no_run
+/// let state = oblikovati_head::runtime::scene_upload::camera_state_from_viewport(&oblikovati_viewport::ViewportCamera::default());
+/// assert!(state.orthographic);
+/// ```
+pub fn camera_state_from_viewport(camera: &ViewportCamera) -> CameraState {
+    let distance = eye_target_distance(camera.eye, camera.target);
+    let fov_degrees = (2.0 * (camera.scale / (2.0 * distance)).atan())
+        .to_degrees()
+        .clamp(5.0, 120.0);
+    CameraState {
+        eye: camera.eye,
+        target: camera.target,
+        up: camera.up,
+        fov_degrees,
+        orthographic: !camera.perspective,
+    }
+}
+
+fn eye_target_distance(eye: [f64; 3], target: [f64; 3]) -> f64 {
+    let dx = eye[0] - target[0];
+    let dy = eye[1] - target[1];
+    let dz = eye[2] - target[2];
+    (dx * dx + dy * dy + dz * dz)
+        .sqrt()
+        .max(CAMERA_MIN_DISTANCE)
 }
 
 /// Map plain [`WorkspaceBrowserItem`] records to declarative [`BrowserFeatureRow`] entries.

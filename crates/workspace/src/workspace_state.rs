@@ -365,13 +365,9 @@ impl WorkspaceState {
     ) {
         self.save_active_camera();
         let previous = self.active_document;
-        let camera =
-            initial_camera.unwrap_or_else(|| (CameraState::default(), ORTHOGRAPHIC_PROJECTION));
         self.documents.insert(id, session);
-        self.document_cameras.insert(id, camera.clone());
         self.active_document = Some(id);
-        self.camera = camera.0;
-        self.camera_projection = camera.1;
+        self.apply_active_camera(id, initial_camera);
         self.sync_catalog_state();
         self.events
             .publish(DomainEvent::DocumentOpened { id, kind });
@@ -379,6 +375,18 @@ impl WorkspaceState {
             previous,
             current: Some(id),
         });
+    }
+
+    fn apply_active_camera(
+        &mut self,
+        id: DocumentId,
+        initial: Option<(CameraState, ProjectionTypeEnum)>,
+    ) {
+        let (cam, proj) =
+            initial.unwrap_or_else(|| (CameraState::default(), ORTHOGRAPHIC_PROJECTION));
+        self.document_cameras.insert(id, (cam.clone(), proj));
+        self.camera = cam;
+        self.camera_projection = proj;
     }
 
     pub(crate) fn finalize_save(

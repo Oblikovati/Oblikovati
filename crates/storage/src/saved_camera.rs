@@ -23,7 +23,7 @@ pub struct SavedDocumentCamera {
     pub scale: f64,
     pub near: f64,
     pub far: f64,
-    pub projection: i32,
+    pub projection: ProjectionTypeEnum,
 }
 
 impl SavedDocumentCamera {
@@ -50,10 +50,36 @@ impl SavedDocumentCamera {
             scale: camera.scale,
             near: camera.near,
             far: camera.far,
-            projection: camera.projection.0,
+            projection: camera.projection,
         };
         saved.validate()?;
         Ok(saved)
+    }
+
+    /// Resolve the initial camera for an opened document: prefer a valid persisted
+    /// `displaySettings.camera`, otherwise fall back to the active part design-view camera.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_api::types::{ORTHOGRAPHIC_PROJECTION, PartDesignViewCamera, Point, Vector};
+    /// use oblikovati_storage::SavedDocumentCamera;
+    /// let fallback = PartDesignViewCamera {
+    ///     eye: Point { x: 10.0, y: 10.0, z: 10.0 },
+    ///     target: Point { x: 0.0, y: 0.0, z: 0.0 },
+    ///     up: Vector { x: 0.0, y: 1.0, z: 0.0 },
+    ///     scale: 15.0, near: 0.1, far: 100.0, projection: ORTHOGRAPHIC_PROJECTION,
+    /// };
+    /// assert!(SavedDocumentCamera::resolve_opened(None, Some(&fallback)).is_some());
+    /// assert_eq!(SavedDocumentCamera::resolve_opened(None, None), None);
+    /// ```
+    pub fn resolve_opened(
+        persisted: Option<Self>,
+        fallback_part_camera: Option<&PartDesignViewCamera>,
+    ) -> Option<Self> {
+        if let Some(camera) = persisted.filter(|cam| cam.validate().is_ok()) {
+            return Some(camera);
+        }
+        fallback_part_camera.and_then(|cam| Self::from_part_view_camera(cam).ok())
     }
 
     /// Validate that every scalar, basis vector, and projection value is usable for rendering.
@@ -64,7 +90,7 @@ impl SavedDocumentCamera {
     /// use oblikovati_storage::SavedDocumentCamera;
     /// let cam = SavedDocumentCamera {
     ///     eye: [10.0, 10.0, 10.0], target: [0.0, 0.0, 0.0], up: [0.0, 1.0, 0.0],
-    ///     scale: 15.0, near: 0.1, far: 100.0, projection: ORTHOGRAPHIC_PROJECTION.0,
+    ///     scale: 15.0, near: 0.1, far: 100.0, projection: ORTHOGRAPHIC_PROJECTION,
     /// };
     /// assert!(cam.validate().is_ok());
     /// ```
@@ -104,7 +130,7 @@ impl RawDocumentPackage {
     /// use oblikovati_storage::{RawDocumentPackage, SavedDocumentCamera};
     /// let cam = SavedDocumentCamera {
     ///     eye: [10.0, 10.0, 10.0], target: [0.0, 0.0, 0.0], up: [0.0, 1.0, 0.0],
-    ///     scale: 15.0, near: 0.1, far: 100.0, projection: ORTHOGRAPHIC_PROJECTION.0,
+    ///     scale: 15.0, near: 0.1, far: 100.0, projection: ORTHOGRAPHIC_PROJECTION,
     /// };
     /// let pkg = RawDocumentPackage::empty(DocumentKind::Part, "Part1")
     ///     .with_saved_camera(Some(&cam)).unwrap();
@@ -201,7 +227,7 @@ fn remove_camera_key(root: &mut Mapping, mut display: Mapping) {
 }
 
 fn valid_scalars(cam: &SavedDocumentCamera) -> bool {
-    let proj = ProjectionTypeEnum(cam.projection);
+    let proj = cam.projection;
     let supported_projection = proj == ORTHOGRAPHIC_PROJECTION
         || proj == PERSPECTIVE_PROJECTION
         || proj == PERSPECTIVE_WITH_ORTHO_FACES_PROJECTION;

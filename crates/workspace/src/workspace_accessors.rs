@@ -6,7 +6,7 @@ use crate::{
     propagation::WorkspaceDependencies, selection::SelectionEngine, session::OpenDocument,
     types::CameraState, workspace::Workspace,
 };
-use oblikovati_api::types::DisplayModeEnum;
+use oblikovati_api::types::{DisplayModeEnum, ProjectionTypeEnum};
 use oblikovati_command_core::{CommandCatalog, CommandRepl, KeyboardRouter};
 use oblikovati_foundation::DocumentId;
 use oblikovati_storage::DocumentFiles;
@@ -198,6 +198,28 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn camera_mut(&mut self) -> &mut CameraState {
         self.state.camera_mut()
+    }
+
+    /// Return the active viewport [`ProjectionTypeEnum`].
+    ///
+    /// # Example
+    /// ```no_run
+    /// let ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// assert_eq!(ws.camera_projection(), oblikovati_api::types::ORTHOGRAPHIC_PROJECTION);
+    /// ```
+    pub fn camera_projection(&self) -> ProjectionTypeEnum {
+        self.state.camera_projection()
+    }
+
+    /// Update the active viewport [`ProjectionTypeEnum`] and synchronize `camera().orthographic`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// ws.set_camera_projection(oblikovati_api::types::PERSPECTIVE_PROJECTION);
+    /// ```
+    pub fn set_camera_projection(&mut self, projection: ProjectionTypeEnum) {
+        self.state.set_camera_projection(projection);
     }
 
     /// Return the current studio [`DisplayModeEnum`].

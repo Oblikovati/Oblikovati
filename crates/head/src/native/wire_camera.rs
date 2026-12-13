@@ -56,7 +56,8 @@ impl NativeHeadWindow {
         if slot == self.view_slot {
             return self.restore_active_saved_camera(camera, projection);
         }
-        Ok(self.restore_background_saved_camera(slot, camera, projection))
+        self.restore_background_saved_camera(slot, camera, projection);
+        Ok(false)
     }
 
     fn restore_active_saved_camera(
@@ -79,23 +80,23 @@ impl NativeHeadWindow {
         slot: u64,
         camera: oblikovati_viewport::ViewportCamera,
         projection: oblikovati_gui::GuiViewProjection,
-    ) -> bool {
-        let has_authored = self
-            .saved_views
-            .get(&slot)
-            .is_some_and(|view| view.authored.is_some());
-        if !has_authored {
-            self.saved_views.insert(
-                slot,
-                SavedWindowView {
-                    camera,
-                    projection,
-                    authored: None,
-                    sketch: None,
-                },
-            );
+    ) {
+        if self.has_authored_view(slot) {
+            return;
         }
-        false
+        let view = SavedWindowView {
+            camera,
+            projection,
+            authored: None,
+            sketch: None,
+        };
+        self.saved_views.insert(slot, view);
+    }
+
+    fn has_authored_view(&self, slot: u64) -> bool {
+        self.saved_views
+            .get(&slot)
+            .is_some_and(|view| view.authored.is_some())
     }
 
     pub(super) fn assign_camera(

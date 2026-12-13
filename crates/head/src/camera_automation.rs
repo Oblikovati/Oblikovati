@@ -104,7 +104,7 @@ pub(crate) fn saved_camera_from_view(
         scale: camera.scale,
         near: camera.near,
         far: camera.far,
-        projection: projection_enum(mode).0,
+        projection: projection_enum(mode),
     }
 }
 
@@ -112,10 +112,7 @@ pub(crate) fn view_from_saved_camera(
     saved: &SavedDocumentCamera,
 ) -> Result<(ViewportCamera, GuiViewProjection), String> {
     saved.validate().map_err(|err| err.to_string())?;
-    let projection = parse_projection(
-        ProjectionTypeEnum(saved.projection),
-        GuiViewProjection::default(),
-    )?;
+    let projection = parse_projection(saved.projection, GuiViewProjection::default())?;
     let mut camera = ViewportCamera {
         eye: saved.eye,
         target: saved.target,

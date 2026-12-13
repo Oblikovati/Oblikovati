@@ -58,7 +58,8 @@ mod validation;
 pub(crate) mod yaml_write_guard;
 pub use oblikovati_model::resource::{DocumentResource as PackageResource, ResourceContents};
 pub use oblikovati_storage::{
-    PackageCodecError, PackageManifest, RawDocumentPackage, is_ole_compound_file,
+    PackageCodecError, PackageManifest, RawDocumentPackage, SavedDocumentCamera,
+    is_ole_compound_file,
 };
 pub use save::{PackageSaveError, PackageSaveTarget};
 
@@ -106,7 +107,16 @@ impl DocumentPackage {
         &self.raw
     }
 
-    pub(super) fn with_raw(&self, raw: RawDocumentPackage) -> Self {
+    /// Replace the underlying [`RawDocumentPackage`] while preserving decoded resources.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_api::types::DOCUMENT_PART;
+    /// use oblikovati_persistence::package::DocumentPackage;
+    /// let pkg = DocumentPackage::empty(DOCUMENT_PART, "Part1");
+    /// assert_eq!(pkg.with_raw(pkg.raw().clone()), pkg);
+    /// ```
+    pub fn with_raw(&self, raw: RawDocumentPackage) -> Self {
         Self {
             raw,
             resources: self.resources.clone(),
@@ -219,5 +229,3 @@ mod export_objects;
 pub use design_views::{design_view_names_of_file, property_rows_of_file};
 mod preview_picture;
 pub use preview_picture::{SavedPicture, preview_picture_of_file};
-mod saved_camera;
-pub use saved_camera::SavedDocumentCamera;

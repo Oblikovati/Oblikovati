@@ -98,10 +98,12 @@ impl RetainedFile {
         let Some(camera) = self.saved_camera.clone() else {
             return Ok(());
         };
-        self.package = self
+        let raw = self
             .package
+            .raw()
             .with_saved_camera(Some(&camera))
             .map_err(FileWorkspaceError::Package)?;
+        self.package = self.package.with_raw(raw);
         Ok(())
     }
 }
@@ -259,6 +261,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileWorkspa
             return Ok(Some(camera.clone()));
         }
         file.package
+            .raw()
             .restore_saved_camera()
             .map_err(FileWorkspaceError::Package)
     }

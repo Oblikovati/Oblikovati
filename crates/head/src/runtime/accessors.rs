@@ -188,6 +188,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         std::mem::take(&mut self.scene_dirty)
     }
 
+    /// Return `true` when a pending workspace camera update has not yet been uploaded to the GPU.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    /// assert!(rt.camera_dirty());
+    /// ```
+    pub fn camera_dirty(&self) -> bool {
+        self.camera_dirty
+    }
+
     /// Take and clear the camera-dirty flag indicating a GPU camera upload is required.
     ///
     /// # Example
@@ -196,5 +207,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn take_camera_dirty(&mut self) -> bool {
         std::mem::take(&mut self.camera_dirty)
+    }
+
+    /// Stage a live [`ViewportCamera`] pose back into the active workspace document so saves persist it.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    /// let _ = rt.take_camera_dirty();
+    /// rt.sync_viewport_camera(oblikovati_viewport::ViewportCamera::default().isometric());
+    /// ```
+    pub fn sync_viewport_camera(&mut self, camera: ViewportCamera) {
+        if self.camera_dirty || camera == self.current_camera {
+            return;
+        }
+        let state = super::scene_upload::camera_state_from_viewport(&camera);
+        let projection = if state.orthographic {
+            oblikovati_api::types::ORTHOGRAPHIC_PROJECTION
+        } else {
+            oblikovati_api::types::PERSPECTIVE_PROJECTION
+        };
+        *self.workspace.camera_mut() = state;
+        self.workspace.set_camera_projection(projection);
+        self.current_camera = camera;
     }
 }

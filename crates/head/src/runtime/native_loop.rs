@@ -101,18 +101,31 @@ fn step_desktop_iteration(
     options: HeadOptions,
     state: &mut LoopState,
 ) -> Result<(), String> {
+    sync_live_viewport_camera(desktop, view);
     drain_automation_rpc(desktop, view, automation);
     pump_window_events(desktop, view, accessibility)?;
     #[cfg(target_os = "macos")]
     drain_macos_lifecycle(desktop);
-    if desktop.exit_requested() {
-        return Ok(());
+    if !desktop.exit_requested() {
+        render_frame_step(desktop, view, accessibility, compiler, state)?;
+        sleep_if_interactive(options);
     }
-    render_frame_step(desktop, view, accessibility, compiler, state)?;
+    Ok(())
+}
+
+fn sleep_if_interactive(options: HeadOptions) {
     if options.frames.is_none() {
         std::thread::sleep(std::time::Duration::from_millis(IDLE_SLEEP_MS));
     }
-    Ok(())
+}
+
+fn sync_live_viewport_camera(desktop: &mut DesktopRuntime<NativeDocumentFiles>, view: &Viewport) {
+    if desktop.camera_dirty() {
+        return;
+    }
+    if let Ok(camera) = view.camera_state() {
+        desktop.sync_viewport_camera(camera);
+    }
 }
 
 fn drain_automation_rpc(

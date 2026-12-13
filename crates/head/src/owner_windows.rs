@@ -225,22 +225,20 @@ impl_desktop_owner! {
         &self,
         document: u64,
     ) -> Result<Option<oblikovati_persistence::package::SavedDocumentCamera>, String> {
-        if let Some(camera) = self
+        let persisted = self
             .files
             .saved_camera(document)
-            .map_err(|cause| cause.to_string())?
-        {
-            return Ok(Some(camera));
-        }
-        Ok(self.part_view_fallback_camera(document))
-    }
-
-    fn part_view_fallback_camera(
-        &self,
-        document: u64,
-    ) -> Option<oblikovati_persistence::package::SavedDocumentCamera> {
-        let session = self.files.workspace().session(document).ok()?;
-        let cam = session.snapshot().part_design_views.as_ref()?.active()?.camera()?;
-        oblikovati_persistence::package::SavedDocumentCamera::from_part_view_camera(cam).ok()
+            .map_err(|cause| cause.to_string())?;
+        let part_cam = self
+            .files
+            .workspace()
+            .session(document)
+            .ok()
+            .and_then(|s| s.snapshot().part_design_views.as_ref()?.active()?.camera());
+        Ok(
+            oblikovati_persistence::package::SavedDocumentCamera::resolve_opened(
+                persisted, part_cam,
+            ),
+        )
     }
 }

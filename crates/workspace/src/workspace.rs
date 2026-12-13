@@ -9,7 +9,7 @@ use crate::{
     workspace_io::{SaveEncodeContext, commit_bytes, decode_document, encode_for_save},
     workspace_state::{WorkspaceState, save_as_display_name},
 };
-use oblikovati_foundation::{DocumentId, DocumentKind, GuidSource};
+use oblikovati_foundation::{DocumentId, DocumentKind, FileIdentity, GuidSource};
 use oblikovati_storage::DocumentFiles;
 use std::path::{Path, PathBuf};
 
@@ -117,22 +117,31 @@ impl<F: DocumentFiles> Workspace<F> {
         guids: &mut dyn GuidSource,
     ) -> Result<Vec<SaveWarning>, WorkspaceError> {
         let name = save_as_display_name(self.state.require_document(id)?, destination);
+        let target = (destination, name.as_deref(), version);
+        let (identity, bytes, warnings) = self.encode_document_for_save(id, target, guids)?;
+        let resolved = commit_bytes(&mut self.files, destination, &bytes)?;
+        self.state.finalize_save(id, resolved, identity, name);
+        Ok(warnings)
+    }
+
+    fn encode_document_for_save(
+        &mut self,
+        id: DocumentId,
+        (destination, display_name_override, version): (&Path, Option<&str>, &str),
+        guids: &mut dyn GuidSource,
+    ) -> Result<(FileIdentity, Vec<u8>, Vec<SaveWarning>), WorkspaceError> {
         let snap = self.state.linked_part_snapshot(id);
-        let (camera, projection) = self.state.camera_for_document(id);
-        let doc = self.state.require_document(id)?;
+        let (cam, proj) = self.state.camera_for_document(id);
         let ctx = SaveEncodeContext {
             destination,
-            display_name_override: name.as_deref(),
+            display_name_override,
             version,
             guids,
             files: &mut self.files,
             cached_part: snap.as_deref(),
-            camera: (&camera, projection),
+            camera: (&cam, proj),
         };
-        let (identity, bytes, warnings) = encode_for_save(doc, ctx)?;
-        let resolved = commit_bytes(&mut self.files, destination, &bytes)?;
-        self.state.finalize_save(id, resolved, identity, name);
-        Ok(warnings)
+        encode_for_save(self.state.require_document(id)?, ctx)
     }
 
     /// Switch active document focus and emit [`DomainEvent::ActiveDocumentChanged`].

@@ -4,7 +4,7 @@
 use crate::{session::OpenDocument, types::CameraState};
 use oblikovati_api::types::{
     ORTHOGRAPHIC_PROJECTION, PERSPECTIVE_PROJECTION, PERSPECTIVE_WITH_ORTHO_FACES_PROJECTION,
-    ProjectionTypeEnum,
+    PartDesignViewCamera, ProjectionTypeEnum,
 };
 use oblikovati_foundation::DocumentKind;
 use oblikovati_storage::{RawDocumentPackage, SavedDocumentCamera};
@@ -27,22 +27,27 @@ pub(crate) fn to_saved_camera(
     projection: ProjectionTypeEnum,
 ) -> Option<SavedDocumentCamera> {
     let distance = eye_target_distance(camera.eye, camera.target);
-    let fov_rad = camera
-        .fov_degrees
-        .clamp(MIN_FOV_DEGREES, MAX_FOV_DEGREES)
-        .to_radians();
-    let scale = (2.0 * distance * (fov_rad * 0.5).tan()).max(CAMERA_MIN_SCALE);
-    let near = (distance * CAMERA_NEAR_RATIO).max(0.01);
+    let (scale, near, far) = frustum_bounds(distance, camera.fov_degrees);
     let saved = SavedDocumentCamera {
         eye: camera.eye,
         target: camera.target,
         up: camera.up,
         scale,
         near,
-        far: (distance * CAMERA_FAR_RATIO).max(near + 100.0),
-        projection: resolve_projection(camera, projection).0,
+        far,
+        projection: resolve_projection(camera, projection),
     };
     saved.validate().ok().map(|()| saved)
+}
+
+fn frustum_bounds(distance: f64, fov_degrees: f64) -> (f64, f64, f64) {
+    let fov_rad = fov_degrees
+        .clamp(MIN_FOV_DEGREES, MAX_FOV_DEGREES)
+        .to_radians();
+    let scale = (2.0 * distance * (fov_rad * 0.5).tan()).max(CAMERA_MIN_SCALE);
+    let near = (distance * CAMERA_NEAR_RATIO).max(0.01);
+    let far = (distance * CAMERA_FAR_RATIO).max(near + 100.0);
+    (scale, near, far)
 }
 
 /// Convert a validated [`SavedDocumentCamera`] into workspace camera state and projection.
@@ -54,18 +59,17 @@ pub(crate) fn from_saved_camera(
     let fov_degrees = (2.0 * (saved.scale / (2.0 * distance)).atan())
         .to_degrees()
         .clamp(MIN_FOV_DEGREES, MAX_FOV_DEGREES);
-    let projection = ProjectionTypeEnum(saved.projection);
     let state = CameraState {
         eye: saved.eye,
         target: saved.target,
         up: saved.up,
         fov_degrees,
-        orthographic: projection == ORTHOGRAPHIC_PROJECTION,
+        orthographic: saved.projection == ORTHOGRAPHIC_PROJECTION,
     };
-    Some((state, projection))
+    Some((state, saved.projection))
 }
 
-/// Extract a persisted camera from `pkg`, falling back to a Part's active design-view camera.
+/// Extract a persisted camera from `pkg`, delegating fallback resolution to [`SavedDocumentCamera`].
 pub(crate) fn extract_opened_camera(
     pkg: &RawDocumentPackage,
     doc: &OpenDocument,
@@ -73,21 +77,16 @@ pub(crate) fn extract_opened_camera(
     if !kind_persists_camera(doc.kind()) {
         return None;
     }
-    if let Ok(Some(saved)) = pkg.restore_saved_camera() {
-        return from_saved_camera(&saved);
-    }
-    extract_part_design_view_camera(doc)
+    let persisted = pkg.restore_saved_camera().ok().flatten();
+    let saved = SavedDocumentCamera::resolve_opened(persisted, active_part_view_camera(doc))?;
+    from_saved_camera(&saved)
 }
 
-fn extract_part_design_view_camera(
-    doc: &OpenDocument,
-) -> Option<(CameraState, ProjectionTypeEnum)> {
+fn active_part_view_camera(doc: &OpenDocument) -> Option<&PartDesignViewCamera> {
     let OpenDocument::Part(session) = doc else {
         return None;
     };
-    let part_cam = session.document().design_views().active()?.camera()?;
-    let saved = SavedDocumentCamera::from_part_view_camera(part_cam).ok()?;
-    from_saved_camera(&saved)
+    session.document().design_views().active()?.camera()
 }
 
 fn resolve_projection(camera: &CameraState, projection: ProjectionTypeEnum) -> ProjectionTypeEnum {

@@ -368,6 +368,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// rt.handle_shell_action(&GuiShellAction::StartSketchOn(GuiOriginPlaneKind::Xy));
     /// ```
     pub fn handle_shell_action(&mut self, action: &GuiShellAction) {
+        if self.try_document_shell_action(action) {
+            return;
+        }
         if let Some(plane) = sketch_plane_from_shell_action(action) {
             if let Err(err) = self.start_sketch_on_plane(&plane) {
                 self.status_message = err;

@@ -5,6 +5,7 @@
 
 mod accessors;
 pub mod display_host;
+mod document_camera;
 mod drawing_canvas;
 pub use drawing_canvas::DrawingViewEditTarget;
 mod events;
@@ -241,11 +242,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.sync_display_from_workspace();
     /// ```
     pub fn sync_display_from_workspace(&mut self) -> Result<bool, String> {
-        let next_cam = scene_upload::build_viewport_camera(self.workspace.camera());
-        if next_cam != self.current_camera {
-            self.current_camera = next_cam;
-            self.camera_dirty = true;
-        }
+        self.sync_camera_from_workspace();
         let stamp = self
             .workspace
             .active_document()
@@ -440,6 +437,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         request: &[u8],
         capture: &mut dyn FnMut() -> Result<ViewportCapture, String>,
     ) -> Result<Vec<u8>, oblikovati_api::Error> {
+        let reply = self.call_display_host(method, request, capture)?;
+        self.sync_camera_from_workspace();
+        Ok(reply)
+    }
+
+    fn call_display_host(
+        &mut self,
+        method: &str,
+        request: &[u8],
+        capture: &mut dyn FnMut() -> Result<ViewportCapture, String>,
+    ) -> Result<Vec<u8>, oblikovati_api::Error> {
         let has_unsaved = self.has_unsaved_documents();
         let mut adapter = updater_wire::RuntimeDisplayAdapter::new(
             capture,
@@ -451,14 +459,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             &mut self.exit_requested,
             has_unsaved,
         );
-        let host = DisplayHost::new(
+        invoke_display_host(
             &mut self.workspace,
             &mut self.guids,
             &mut adapter,
             &self.version,
-        );
-        oblikovati_api::client::Caller::call(&host, method, request)
+            method,
+            request,
+        )
     }
+}
+
+fn invoke_display_host<F: DocumentFiles, S: DisplaySurface>(
+    workspace: &mut Workspace<F>,
+    guids: &mut dyn GuidSource,
+    surface: &mut S,
+    version: &str,
+    method: &str,
+    request: &[u8],
+) -> Result<Vec<u8>, oblikovati_api::Error> {
+    let host = DisplayHost::new(workspace, guids, surface, version);
+    oblikovati_api::client::Caller::call(&host, method, request)
 }
 
 fn active_ribbon_key(kind: Option<DocumentKind>) -> RibbonKey {

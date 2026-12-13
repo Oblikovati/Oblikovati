@@ -38,9 +38,11 @@ fn copy_package(
     let name = name::saved_name(file, file.path.as_deref().unwrap_or(Path::new("")));
     let mut package = file.package.with_display_name(&name);
     if let Some(camera) = &file.saved_camera {
-        package = package
+        let raw = package
+            .raw()
             .with_saved_camera(Some(camera))
             .map_err(FileWorkspaceError::Package)?;
+        package = package.with_raw(raw);
     }
     Ok(metadata.map_or_else(
         || package.clone(),
