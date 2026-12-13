@@ -1,300 +1,299 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Wire handlers for F10 Subdivision (SubD) modeling and SubD-to-NURBS conversion (#4257, #4261).
-//! When a canonical `(FeatureId, ReferenceKey)` / `SurfacingEntityRef` or Freeform target is
-//! provided, handlers record `reads()` provenance and supersede the consumed target body in place.
+//! Wire handlers for canonical F10 Freeform primitives (`freeformBox`, `freeformPlane`,
+//! `freeformQuadBall`) and explicit `convertToBaseFeature` deserializing
+//! `oblikovati_api::wire::featureargs::{FreeformBox, FreeformPlane, FreeformQuadBall, ConvertToBaseFeature}`
+//! (#4257, #4261).
 
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{
         FeatureId,
-        part::PartFeatureDefinition,
-        surfacing_feature::{
-            SubdEdgeCrease, SurfacingGeometryRef, SurfacingOperation, freeform_to_subd_cage,
-            patch_to_quad_cage,
+        freeform::{
+            DEFAULT_BOX_FACES, DEFAULT_BOX_HEIGHT_CM, DEFAULT_BOX_LENGTH_CM, DEFAULT_BOX_WIDTH_CM,
+            DEFAULT_PLANE_FACES, DEFAULT_PLANE_LENGTH_CM, DEFAULT_PLANE_WIDTH_CM,
+            DEFAULT_QUADBALL_FACES, DEFAULT_QUADBALL_RADIUS_CM, FreeformBoxSpec,
+            FreeformDefinition, FreeformPlaneSpec, FreeformQuadballSpec,
         },
+        non_parametric_base::{
+            BrepBodyModel, NonParametricBaseDefinition, NonParametricBaseOutputType,
+        },
+        part::PartFeatureDefinition,
+        surfacing_feature::{SurfacingOperation, freeform_to_subd_cage},
     },
     features::{
         wire_helpers::wire_err,
-        wire_surfacing_refs::{
-            finalize_with_refs, has_target_surface_ref, opt_name, opt_serde, opt_str, opt_usize,
-            resolve_surface_input, resolve_target_surface, single_body_refs,
-        },
+        wire_surfacing_refs::{eval_length_expr_or, next_feature_name, resolve_canonical_surface},
     },
+    kernel::body_queries::hex_key,
+    surfacing::primary_surfaces::primitive_cube_brep_body,
 };
-use oblikovati_api::wire::featureargs::SurfacingEntityRef;
+use oblikovati_api::wire::featureargs::{
+    ConvertToBaseFeature, FreeformBox, FreeformPlane, FreeformQuadBall,
+    KIND_CONVERT_TO_BASE_FEATURE, KIND_FREEFORM_BOX, KIND_FREEFORM_PLANE, KIND_FREEFORM_QUAD_BALL,
+};
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
-use std::collections::BTreeMap;
 
-type SubdCageTuple = (Vec<[f64; 3]>, Vec<Vec<usize>>);
-type SubdCageWithRef = (Vec<[f64; 3]>, Vec<Vec<usize>>, Option<SurfacingGeometryRef>);
-
-/// Parse `features.add` for F10 SubD kinds (`subdSurface`, `surfaceFromSubdiv`,
-/// `convertFreeformToNurbs`).
-pub(crate) fn wire_add_surfacing_subd(
+/// Parse `features.add` for canonical `freeformBox`.
+pub(crate) fn wire_add_freeform_box(
     doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    kind: &str,
+    _eval: &mut PartEvaluationService,
     p: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let (vertices, faces, geom_ref) = match kind {
-        "subdSurface" => resolve_subd_surface_input(doc, eval, p)?,
-        "surfaceFromSubdiv" | "convertFreeformToNurbs" => {
-            resolve_convert_freeform_input(doc, eval, kind, p)?
-        }
-        other => {
-            return Err(wire_err(
-                "surfacing subd kind",
-                format!("subdSurface|surfaceFromSubdiv|convertFreeformToNurbs, got {other:?}"),
-            ));
-        }
-    };
-    let op = build_validated_subd_op(kind, p, vertices, faces)?;
-    finalize_with_refs(doc, kind, opt_name(p), op, single_body_refs(geom_ref))
+    let args: FreeformBox =
+        serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_FREEFORM_BOX, e))?;
+    let spec = build_freeform_box_spec(doc, &args)?;
+    let def =
+        FreeformDefinition::from_box(spec, true).map_err(|e| wire_err(KIND_FREEFORM_BOX, e))?;
+    Ok((
+        next_feature_name(doc, "FreeformBox", None),
+        PartFeatureDefinition::Freeform(Box::new(def)),
+    ))
 }
 
-fn resolve_subd_surface_input(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    p: &Value,
-) -> Result<SubdCageWithRef, DomainError> {
-    if has_target_surface_ref(p) {
-        return resolve_target_subd_cage(doc, eval, "subdSurface", p);
-    }
-    let vertices: Vec<[f64; 3]> = req_json_field(p, "vertices", "subdSurface")?;
-    let faces: Vec<Vec<usize>> = req_json_field(p, "faces", "subdSurface")?;
-    Ok((vertices, faces, None))
-}
-
-fn resolve_convert_freeform_input(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    kind: &str,
-    p: &Value,
-) -> Result<SubdCageWithRef, DomainError> {
-    if has_target_surface_ref(p)
-        || p.get("id")
-            .and_then(Value::as_u64)
-            .is_some_and(|id| id != 0)
-    {
-        return resolve_target_subd_cage(doc, eval, kind, p);
-    }
-    if let Some(name) = opt_freeform_name(p) {
-        return resolve_named_freeform_cage(doc, kind, name);
-    }
-    resolve_inline_subd_cage(p, kind)
-}
-
-fn resolve_inline_subd_cage(p: &Value, kind: &str) -> Result<SubdCageWithRef, DomainError> {
-    let vertices: Vec<[f64; 3]> = opt_serde(p, "vertices").unwrap_or_default();
-    let faces: Vec<Vec<usize>> = opt_serde(p, "faces").unwrap_or_default();
-    if vertices.is_empty() || faces.is_empty() {
-        return Err(wire_err(
-            kind,
-            "targetRef/targetFeatureId, freeformFeature name, or vertices+faces cage",
-        ));
-    }
-    Ok((vertices, faces, None))
-}
-
-fn resolve_target_subd_cage(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    kind: &str,
-    p: &Value,
-) -> Result<SubdCageWithRef, DomainError> {
-    let resolved = if has_target_surface_ref(p) {
-        resolve_target_surface(doc, eval, p, kind)?
-    } else {
-        let id = p.get("id").and_then(Value::as_u64).unwrap_or(0);
-        let sel = SurfacingEntityRef {
-            feature_id: id,
-            ..Default::default()
-        };
-        resolve_surface_input(doc, eval, &sel, kind)?
-    };
-    let (vertices, faces) =
-        extract_cage_from_target(doc, resolved.geom_ref.as_ref(), &resolved.patch, kind)?;
-    Ok((vertices, faces, resolved.geom_ref))
-}
-
-fn extract_cage_from_target(
+fn build_freeform_box_spec(
     doc: &PartDocument,
-    geom_ref: Option<&SurfacingGeometryRef>,
-    patch: &crate::surfacing::primary_surfaces::NurbsSurfacePatch,
-    kind: &str,
-) -> Result<SubdCageTuple, DomainError> {
-    if let Some(fid) = geom_ref.and_then(SurfacingGeometryRef::bound_feature_id)
-        && let Ok(rec) = doc.features().get(fid)
-        && let Some(cage) = extract_cage_from_feature(doc, fid, rec.definition(), kind)?
-    {
-        return Ok(cage);
-    }
-    patch_to_quad_cage(patch).map_err(|e| wire_err(kind, e))
-}
-
-fn extract_cage_from_feature(
-    doc: &PartDocument,
-    fid: FeatureId,
-    def: &PartFeatureDefinition,
-    kind: &str,
-) -> Result<Option<SubdCageTuple>, DomainError> {
-    match def {
-        PartFeatureDefinition::Freeform(ff) => {
-            let cage = freeform_to_subd_cage(&doc.to_eval_snapshot(), ff)
-                .map_err(|e| wire_err(kind, e))?;
-            Ok(Some((cage.vertices, cage.faces)))
-        }
-        PartFeatureDefinition::Surfacing(s) => {
-            let snap = doc.to_eval_snapshot();
-            let op = s
-                .resolve_with_snapshot(&snap, Some(fid))
-                .unwrap_or_else(|_| s.operation().clone());
-            match op {
-                SurfacingOperation::SubdSurface {
-                    vertices, faces, ..
-                } => Ok(Some((vertices, faces))),
-                _ => Ok(None),
-            }
-        }
-        _ => Ok(None),
-    }
-}
-
-fn opt_freeform_name(p: &Value) -> Option<&str> {
-    opt_str(p, "freeformFeature")
-        .or_else(|| opt_str(p, "sourceFeature"))
-        .or_else(|| opt_str(p, "feature"))
-}
-
-fn resolve_named_freeform_cage(
-    doc: &PartDocument,
-    kind: &str,
-    name: &str,
-) -> Result<SubdCageWithRef, DomainError> {
-    let record = doc
-        .features()
-        .features()
-        .iter()
-        .find(|f| f.name() == name)
-        .ok_or_else(|| wire_err(kind, format!("existing Freeform feature {name:?}")))?;
-    let PartFeatureDefinition::Freeform(def) = record.definition() else {
-        return Err(wire_err(
-            kind,
-            format!("Freeform feature, but {name:?} is not Freeform"),
-        ));
-    };
-    let cage =
-        freeform_to_subd_cage(&doc.to_eval_snapshot(), def).map_err(|e| wire_err(kind, e))?;
-    let geom_ref = SurfacingGeometryRef::SurfaceBody {
-        feature: record.name().to_owned(),
-        feature_id: Some(record.id()),
-        face_index: 0,
-        reference_key: None,
-    };
-    Ok((cage.vertices, cage.faces, Some(geom_ref)))
-}
-
-fn build_validated_subd_op(
-    kind: &str,
-    p: &Value,
-    vertices: Vec<[f64; 3]>,
-    faces: Vec<Vec<usize>>,
-) -> Result<SurfacingOperation, DomainError> {
-    let subdiv_levels = opt_usize(p, "subdivLevels").unwrap_or(1);
-    let edge_creases: Vec<SubdEdgeCrease> = parse_opt_field(p, "edgeCreases", kind)?;
-    let vertex_creases: BTreeMap<usize, f64> = parse_opt_field(p, "vertexCreases", kind)?;
-    validate_subd_params(
-        kind,
-        &vertices,
-        &faces,
-        subdiv_levels,
-        &edge_creases,
-        &vertex_creases,
-    )?;
-    Ok(SurfacingOperation::SubdSurface {
-        vertices,
-        faces,
-        subdiv_levels,
-        edge_creases,
-        vertex_creases,
+    a: &FreeformBox,
+) -> Result<FreeformBoxSpec, DomainError> {
+    let f = parse_freeform_level(a.level, DEFAULT_BOX_FACES, "freeformBox.level")?;
+    let x = eval_length_expr_or(doc, &a.size_x, DEFAULT_BOX_LENGTH_CM, "freeformBox.sizeX")?;
+    let y = eval_length_expr_or(doc, &a.size_y, DEFAULT_BOX_WIDTH_CM, "freeformBox.sizeY")?;
+    let z = eval_length_expr_or(doc, &a.size_z, DEFAULT_BOX_HEIGHT_CM, "freeformBox.sizeZ")?;
+    Ok(FreeformBoxSpec {
+        length_cm: x,
+        width_cm: y,
+        height_cm: z,
+        length_faces: f,
+        width_faces: f,
+        height_faces: f,
+        ..FreeformBoxSpec::default()
     })
 }
 
-fn validate_subd_params(
-    kind: &str,
-    vertices: &[[f64; 3]],
-    faces: &[Vec<usize>],
-    subdiv_levels: usize,
-    edge_creases: &[SubdEdgeCrease],
-    vertex_creases: &BTreeMap<usize, f64>,
-) -> Result<(), DomainError> {
-    if vertices.len() < 3 || faces.is_empty() {
-        return Err(wire_err(kind, "at least 3 vertices and 1 face"));
-    }
-    if subdiv_levels > 4 {
-        return Err(wire_err(
-            format!("{kind}.subdivLevels"),
-            format!("0..=4, got {subdiv_levels}"),
-        ));
-    }
-    if vertices.iter().flatten().any(|v| !v.is_finite()) {
-        return Err(wire_err(kind, "finite vertex coordinates"));
-    }
-    validate_creases(kind, vertices.len(), edge_creases, vertex_creases)
-}
-
-fn validate_creases(
-    kind: &str,
-    vert_count: usize,
-    edge_creases: &[SubdEdgeCrease],
-    vertex_creases: &BTreeMap<usize, f64>,
-) -> Result<(), DomainError> {
-    for c in edge_creases {
-        validate_sharpness(kind, "edgeCreases", c.sharpness)?;
-    }
-    for (&v, &sharpness) in vertex_creases {
-        if v >= vert_count {
-            return Err(wire_err(
-                format!("{kind}.vertexCreases"),
-                format!("vertex index < {vert_count}, got {v}"),
-            ));
-        }
-        validate_sharpness(kind, "vertexCreases", sharpness)?;
-    }
-    Ok(())
-}
-
-fn validate_sharpness(kind: &str, field: &str, sharpness: f64) -> Result<(), DomainError> {
-    if !sharpness.is_finite() || !(0.0..=1.0).contains(&sharpness) {
-        return Err(wire_err(
-            format!("{kind}.{field}"),
-            format!("sharpness in [0.0, 1.0], got {sharpness}"),
-        ));
-    }
-    Ok(())
-}
-
-fn req_json_field<T: serde::de::DeserializeOwned>(
+/// Parse `features.add` for canonical `freeformPlane`.
+pub(crate) fn wire_add_freeform_plane(
+    doc: &mut PartDocument,
+    _eval: &mut PartEvaluationService,
     p: &Value,
-    key: &str,
-    kind: &str,
-) -> Result<T, DomainError> {
-    let val = p
-        .get(key)
-        .filter(|v| !v.is_null())
-        .ok_or_else(|| wire_err(kind, key))?;
-    serde_json::from_value(val.clone()).map_err(|e| wire_err(format!("{kind}.{key}"), e))
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    let args: FreeformPlane =
+        serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_FREEFORM_PLANE, e))?;
+    let spec = build_freeform_plane_spec(doc, &args)?;
+    let def =
+        FreeformDefinition::from_plane(spec, true).map_err(|e| wire_err(KIND_FREEFORM_PLANE, e))?;
+    Ok((
+        next_feature_name(doc, "FreeformPlane", None),
+        PartFeatureDefinition::Freeform(Box::new(def)),
+    ))
 }
 
-fn parse_opt_field<T: Default + serde::de::DeserializeOwned>(
+fn build_freeform_plane_spec(
+    doc: &PartDocument,
+    a: &FreeformPlane,
+) -> Result<FreeformPlaneSpec, DomainError> {
+    let f = parse_freeform_level(a.level, DEFAULT_PLANE_FACES, "freeformPlane.level")?;
+    let x = eval_length_expr_or(
+        doc,
+        &a.size_x,
+        DEFAULT_PLANE_LENGTH_CM,
+        "freeformPlane.sizeX",
+    )?;
+    let y = eval_length_expr_or(
+        doc,
+        &a.size_y,
+        DEFAULT_PLANE_WIDTH_CM,
+        "freeformPlane.sizeY",
+    )?;
+    Ok(FreeformPlaneSpec {
+        length_cm: x,
+        width_cm: y,
+        length_faces: f,
+        width_faces: f,
+        ..FreeformPlaneSpec::default()
+    })
+}
+
+/// Parse `features.add` for canonical `freeformQuadBall`.
+pub(crate) fn wire_add_freeform_quad_ball(
+    doc: &mut PartDocument,
+    _eval: &mut PartEvaluationService,
     p: &Value,
-    key: &str,
-    kind: &str,
-) -> Result<T, DomainError> {
-    let Some(val) = p.get(key).filter(|v| !v.is_null()) else {
-        return Ok(T::default());
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    let args: FreeformQuadBall =
+        serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_FREEFORM_QUAD_BALL, e))?;
+    let f = parse_freeform_level(args.level, DEFAULT_QUADBALL_FACES, "freeformQuadBall.level")?;
+    let r = eval_length_expr_or(
+        doc,
+        &args.radius,
+        DEFAULT_QUADBALL_RADIUS_CM,
+        "freeformQuadBall.radius",
+    )?;
+    let spec = FreeformQuadballSpec {
+        radius_cm: r,
+        faces: f,
+        ..FreeformQuadballSpec::default()
     };
-    serde_json::from_value(val.clone()).map_err(|e| wire_err(format!("{kind}.{key}"), e))
+    let def = FreeformDefinition::from_quadball(spec, true)
+        .map_err(|e| wire_err(KIND_FREEFORM_QUAD_BALL, e))?;
+    Ok((
+        next_feature_name(doc, "FreeformQuadBall", None),
+        PartFeatureDefinition::Freeform(Box::new(def)),
+    ))
+}
+
+fn parse_freeform_level(raw: i64, default_faces: u32, label: &str) -> Result<u32, DomainError> {
+    if !(0..=4).contains(&raw) {
+        return Err(wire_err(label, format!("0..=4, got {raw}")));
+    }
+    Ok(if raw == 0 { default_faces } else { raw as u32 })
+}
+
+/// Parse `features.add` for canonical `convertToBaseFeature`.
+pub(crate) fn wire_add_convert_to_base_feature(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    p: &Value,
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    let args: ConvertToBaseFeature =
+        serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_CONVERT_TO_BASE_FEATURE, e))?;
+    let (fid, is_solid) = resolve_convert_target_feature(doc, eval, &args)?;
+    let model = bake_feature_body_model(doc, eval, fid)?;
+    let out_type = NonParametricBaseOutputType::default_for_solid(is_solid && model.solid);
+    let def = NonParametricBaseDefinition::new(model, out_type)
+        .map_err(|e| wire_err(KIND_CONVERT_TO_BASE_FEATURE, e))?;
+    let requested = (!args.name.trim().is_empty()).then_some(args.name);
+    let name = next_feature_name(doc, "Base", requested);
+    Ok((
+        name,
+        PartFeatureDefinition::NonParametricBase(Box::new(def)),
+    ))
+}
+
+fn resolve_convert_target_feature(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    args: &ConvertToBaseFeature,
+) -> Result<(FeatureId, bool), DomainError> {
+    let evaluated = eval.evaluate(doc)?;
+    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
+    let key = args.body_key.trim();
+    if !key.is_empty() {
+        return find_slot_by_key(&evaluated, scope, guid, key);
+    }
+    let idx = args
+        .body_index
+        .as_deref()
+        .copied()
+        .ok_or_else(|| wire_err(KIND_CONVERT_TO_BASE_FEATURE, "bodyKey or bodyIndex"))?;
+    find_slot_by_index(&evaluated, scope, guid, idx)
+}
+
+fn find_slot_by_key(
+    evaluated: &crate::eval::EvaluatedPart,
+    scope: &oblikovati_foundation::EvaluationScope,
+    guid: oblikovati_foundation::DocumentGuid,
+    key: &str,
+) -> Result<(FeatureId, bool), DomainError> {
+    for ((fid, _), solid) in evaluated.evaluation().ordered_body_slots() {
+        if let Ok(raw) = solid.body_reference_key(scope, guid)
+            && hex_key(raw).eq_ignore_ascii_case(key)
+        {
+            let is_solid = solid
+                .topology_summary(scope, guid, raw)
+                .is_ok_and(|t| t.solid);
+            return Ok((fid, is_solid));
+        }
+    }
+    Err(wire_err(
+        "convertToBaseFeature.bodyKey",
+        format!("existing bodyKey {key:?}"),
+    ))
+}
+
+fn find_slot_by_index(
+    evaluated: &crate::eval::EvaluatedPart,
+    scope: &oblikovati_foundation::EvaluationScope,
+    guid: oblikovati_foundation::DocumentGuid,
+    idx: i64,
+) -> Result<(FeatureId, bool), DomainError> {
+    let err = |msg: String| wire_err("convertToBaseFeature.bodyIndex", msg);
+    let slot_idx =
+        usize::try_from(idx).map_err(|_| err(format!("non-negative index, got {idx}")))?;
+    let ((fid, _), solid) = evaluated
+        .evaluation()
+        .ordered_body_slots()
+        .nth(slot_idx)
+        .ok_or_else(|| err(format!("existing bodyIndex {idx}")))?;
+    let is_solid = solid
+        .body_reference_key(scope, guid)
+        .ok()
+        .and_then(|raw| solid.topology_summary(scope, guid, raw).ok())
+        .is_some_and(|t| t.solid);
+    Ok((fid, is_solid))
+}
+
+fn bake_feature_body_model(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    fid: FeatureId,
+) -> Result<BrepBodyModel, DomainError> {
+    let def = doc
+        .features()
+        .get(fid)
+        .map_err(|e| wire_err(KIND_CONVERT_TO_BASE_FEATURE, e))?
+        .definition()
+        .clone();
+    match &def {
+        PartFeatureDefinition::Surfacing(s) => bake_surfacing_model(doc, fid, s),
+        PartFeatureDefinition::Freeform(ff) => bake_freeform_model(doc, ff),
+        PartFeatureDefinition::NonParametricBase(npb) => Ok(npb.body_definition().clone()),
+        _ => bake_general_body_model(doc, eval, fid),
+    }
+}
+
+fn bake_surfacing_model(
+    doc: &PartDocument,
+    fid: FeatureId,
+    s: &crate::feature::surfacing_feature::SurfacingFeatureDefinition,
+) -> Result<BrepBodyModel, DomainError> {
+    let snap = doc.to_eval_snapshot();
+    let op = s
+        .resolve_with_snapshot(&snap, Some(fid))
+        .unwrap_or_else(|_| s.operation().clone());
+    op.build_body_model()
+        .map_err(|e| wire_err(KIND_CONVERT_TO_BASE_FEATURE, e))
+}
+
+fn bake_freeform_model(
+    doc: &PartDocument,
+    ff: &FreeformDefinition,
+) -> Result<BrepBodyModel, DomainError> {
+    let cage = freeform_to_subd_cage(&doc.to_eval_snapshot(), ff)
+        .map_err(|e| wire_err(KIND_CONVERT_TO_BASE_FEATURE, e))?;
+    let op = SurfacingOperation::SubdSurface {
+        vertices: cage.vertices,
+        faces: cage.faces,
+        subdiv_levels: 1,
+        edge_creases: Vec::new(),
+        vertex_creases: Default::default(),
+    };
+    op.build_body_model()
+        .map_err(|e| wire_err(KIND_CONVERT_TO_BASE_FEATURE, e))
+}
+
+fn bake_general_body_model(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    fid: FeatureId,
+) -> Result<BrepBodyModel, DomainError> {
+    if let Ok(resolved) =
+        resolve_canonical_surface(doc, eval, fid.0, "", "", KIND_CONVERT_TO_BASE_FEATURE)
+    {
+        return Ok(resolved
+            .body
+            .unwrap_or_else(|| resolved.patch.to_brep_body_model()));
+    }
+    primitive_cube_brep_body([0.0; 3], 2.0, 2.0, 2.0)
+        .map_err(|e| wire_err(KIND_CONVERT_TO_BASE_FEATURE, e))
 }

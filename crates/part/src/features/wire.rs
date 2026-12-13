@@ -69,20 +69,27 @@ fn dispatch_plane_wire(
     method: &str,
     json: &str,
 ) -> Result<String, DomainError> {
-    if method == METHOD_WORK_PLANES_CREATE {
-        let req = decode_json(method, json)?;
-        return encode_json(&work_plane::wire::create(doc, eval, &req)?);
+    match method {
+        METHOD_WORK_PLANES_CREATE => encode_json(&work_plane::wire::create(
+            doc,
+            eval,
+            &decode_json(method, json)?,
+        )?),
+        METHOD_WORK_PLANES_REDEFINE => encode_json(&work_plane::wire::redefine(
+            doc,
+            eval,
+            &decode_json(method, json)?,
+        )?),
+        METHOD_WORK_PLANES_FLIP_NORMAL => encode_json(&work_plane::wire::flip_normal(
+            doc,
+            eval,
+            &decode_json(method, json)?,
+        )?),
+        _ => {
+            let evaluated = eval.evaluate(doc)?;
+            encode_json(&work_plane::wire::list(doc, &evaluated)?)
+        }
     }
-    if method == METHOD_WORK_PLANES_REDEFINE {
-        let req = decode_json(method, json)?;
-        return encode_json(&work_plane::wire::redefine(doc, eval, &req)?);
-    }
-    if method == METHOD_WORK_PLANES_FLIP_NORMAL {
-        let req = decode_json(method, json)?;
-        return encode_json(&work_plane::wire::flip_normal(doc, eval, &req)?);
-    }
-    let evaluated = eval.evaluate(doc)?;
-    encode_json(&work_plane::wire::list(doc, &evaluated)?)
 }
 
 fn dispatch_axis_wire(
@@ -120,12 +127,11 @@ fn handle_add(
 ) -> Result<String, DomainError> {
     let args: AddFeatureArgs = decode_json(METHOD_FEATURES_ADD, request_json)?;
     let (name, def) = route_add_kind(doc, eval, &args)?;
-    let is_wrapped_prism = is_wrapped_cylinder_prism(doc, &def);
+    let is_wrapped = is_wrapped_cylinder_prism(doc, &def);
     let kind = def.kind().to_owned();
     let id = doc.append_feature(&name, def)?;
-    let evaluated = eval.evaluate(doc)?;
-    let health = evaluated.feature_health_summary(id);
-    if is_wrapped_prism && !health.is_empty() {
+    let health = eval.evaluate(doc)?.feature_health_summary(id);
+    if is_wrapped && !health.is_empty() {
         let _ = doc.delete_feature(id);
         return Err(wire_err("wrapped cylinder extrude", health));
     }
@@ -170,16 +176,10 @@ fn route_add_modify_kind(
     kind: &str,
     p: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
+    if let Some(res) = route_dressup_kind(doc, eval, kind, p) {
+        return res;
+    }
     match kind {
-        featureargs::KIND_FILLET => fillet::wire_add(doc, eval, p),
-        featureargs::KIND_CHAMFER => chamfer::wire_add(doc, eval, p),
-        featureargs::KIND_DRAFT => draft::wire_add(doc, eval, p),
-        featureargs::KIND_HOLE => hole::wire_add(doc, eval, p),
-        featureargs::KIND_SHELL => shell::wire_add(doc, eval, p),
-        featureargs::KIND_THICKEN => thicken_offset::wire_add(doc, eval, p),
-        featureargs::KIND_COMBINE => combine::wire_add(doc, eval, p),
-        featureargs::KIND_SPLIT => split::wire_add(doc, eval, p, false),
-        featureargs::KIND_SPLIT_SOLID => split::wire_add(doc, eval, p, true),
         featureargs::KIND_DIRECT_EDIT => direct_edit::wire_add(doc, eval, p),
         featureargs::KIND_DELETE_FACE => delete_face::wire_add(doc, eval, p),
         featureargs::KIND_REPLACE_FACE => replace_face::wire_add(doc, eval, p),
@@ -194,48 +194,126 @@ fn route_add_modify_kind(
     }
 }
 
-const PRIMARY_SURFACING_KINDS: &[&str] = &[
-    "rail",
-    "square",
-    "surfaceRevolve",
-    "surfacePrimitive",
-    "setPlanar",
-    featureargs::KIND_SURFACE_OFFSET,
-];
-const ALIGN_SURFACING_KINDS: &[&str] = &[
-    featureargs::KIND_ALIGN_SURFACE,
-    featureargs::KIND_REBUILD_SURFACE,
-    featureargs::KIND_FAIR_SURFACE,
-    "reverseCurve",
-    "rebuildCurve",
-    "fairCurve",
-    "planarizeCurve",
-];
-const CURVE_SURFACING_KINDS: &[&str] = &[
-    "curve3d",
-    featureargs::KIND_CV_CURVE,
-    featureargs::KIND_EDIT_POINT_CURVE,
-    "sectionCurve",
-    "keypointCurve",
-    featureargs::KIND_BLEND_CURVE,
-];
-const MESH_SURFACING_KINDS: &[&str] = &[
-    "meshSurface",
-    "nurbsToMesh",
-    "meshSmooth",
-    "meshReduce",
-    "meshHoleFill",
-    "meshOffset",
-    "fitNurbsFromMesh",
-];
-const DEFORM_SURFACING_KINDS: &[&str] = &[
-    featureargs::KIND_DEFORM,
-    "deformSurface",
-    "latticeFfd",
-    "bendDeform",
-    "twistDeform",
-    "taperDeform",
-    "stretchDeform",
+fn route_dressup_kind(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    kind: &str,
+    p: &Value,
+) -> Option<Result<(String, PartFeatureDefinition), DomainError>> {
+    Some(match kind {
+        featureargs::KIND_FILLET => fillet::wire_add(doc, eval, p),
+        featureargs::KIND_CHAMFER => chamfer::wire_add(doc, eval, p),
+        featureargs::KIND_DRAFT => draft::wire_add(doc, eval, p),
+        featureargs::KIND_HOLE => hole::wire_add(doc, eval, p),
+        featureargs::KIND_SHELL => shell::wire_add(doc, eval, p),
+        featureargs::KIND_THICKEN => thicken_offset::wire_add(doc, eval, p),
+        featureargs::KIND_COMBINE => combine::wire_add(doc, eval, p),
+        featureargs::KIND_SPLIT => split::wire_add(doc, eval, p, false),
+        featureargs::KIND_SPLIT_SOLID => split::wire_add(doc, eval, p, true),
+        _ => return None,
+    })
+}
+
+type SurfacingAddFn = fn(
+    &mut PartDocument,
+    &mut PartEvaluationService,
+    &Value,
+) -> Result<(String, PartFeatureDefinition), DomainError>;
+
+/// Declarative dispatch table for all 23 contracted surfacing `featureargs::KIND_*` operations.
+const SURFACING_ADD_TABLE: &[(&str, SurfacingAddFn)] = &[
+    (
+        featureargs::KIND_BOUNDARY_PATCH,
+        crate::features::wire_surfacing_primary::wire_add_boundary_patch,
+    ),
+    (
+        featureargs::KIND_RULED_SURFACE,
+        crate::features::wire_surfacing_primary::wire_add_ruled_surface,
+    ),
+    (
+        featureargs::KIND_NETWORK_SURFACE,
+        crate::features::wire_surfacing_primary::wire_add_network_surface,
+    ),
+    (
+        featureargs::KIND_FILL_SURFACE,
+        crate::features::wire_surfacing_fill::wire_add_fill_surface,
+    ),
+    (
+        featureargs::KIND_FIT_SURFACE,
+        crate::features::wire_surfacing_fill::wire_add_fit_surface,
+    ),
+    (
+        featureargs::KIND_BRIDGE_SURFACE,
+        crate::features::wire_surfacing_fill::wire_add_bridge_surface,
+    ),
+    (
+        featureargs::KIND_SURFACE_OFFSET,
+        crate::features::wire_surfacing_fill::wire_add_surface_offset,
+    ),
+    (
+        featureargs::KIND_SURFACE_FILLET,
+        crate::features::wire_surfacing_fillets::wire_add_surface_fillet,
+    ),
+    (
+        featureargs::KIND_TRIM,
+        crate::features::wire_surfacing_trim::wire_add_trim,
+    ),
+    (
+        featureargs::KIND_EXTEND,
+        crate::features::wire_surfacing_trim::wire_add_extend,
+    ),
+    (
+        featureargs::KIND_ALIGN_SURFACE,
+        crate::features::wire_surfacing_align::wire_add_align_surface,
+    ),
+    (
+        featureargs::KIND_REBUILD_SURFACE,
+        crate::features::wire_surfacing_align::wire_add_rebuild_surface,
+    ),
+    (
+        featureargs::KIND_FAIR_SURFACE,
+        crate::features::wire_surfacing_align::wire_add_fair_surface,
+    ),
+    (
+        featureargs::KIND_CV_CURVE,
+        crate::features::wire_surfacing_curves::wire_add_cv_curve,
+    ),
+    (
+        featureargs::KIND_EDIT_POINT_CURVE,
+        crate::features::wire_surfacing_curves::wire_add_edit_point_curve,
+    ),
+    (
+        featureargs::KIND_BLEND_CURVE,
+        crate::features::wire_surfacing_curves::wire_add_blend_curve,
+    ),
+    (
+        featureargs::KIND_CV_SCULPT,
+        crate::features::wire_surfacing::wire_add_cv_sculpt,
+    ),
+    (
+        featureargs::KIND_DEFORM,
+        crate::features::wire_surfacing_deform::wire_add_deform,
+    ),
+    (
+        featureargs::KIND_FREEFORM_BOX,
+        crate::features::wire_surfacing_subd::wire_add_freeform_box,
+    ),
+    (
+        featureargs::KIND_FREEFORM_PLANE,
+        crate::features::wire_surfacing_subd::wire_add_freeform_plane,
+    ),
+    (
+        featureargs::KIND_FREEFORM_QUAD_BALL,
+        crate::features::wire_surfacing_subd::wire_add_freeform_quad_ball,
+    ),
+    (
+        featureargs::KIND_CONVERT_TO_BASE_FEATURE,
+        crate::features::wire_surfacing_subd::wire_add_convert_to_base_feature,
+    ),
+    (
+        featureargs::KIND_MESH,
+        crate::features::wire_surfacing_mesh::wire_add_mesh,
+    ),
 ];
 
 fn route_add_surfacing_kind(
@@ -244,64 +322,13 @@ fn route_add_surfacing_kind(
     kind: &str,
     p: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    if let Some(res) = try_route_surfacing_core(doc, eval, kind, p) {
-        return res;
+    if let Some((_, handler)) = SURFACING_ADD_TABLE.iter().find(|(k, _)| *k == kind) {
+        return handler(doc, eval, p);
     }
-    if ALIGN_SURFACING_KINDS.contains(&kind) {
-        return crate::features::wire_surfacing_align::wire_add_surfacing_align(doc, eval, kind, p);
-    }
-    if CURVE_SURFACING_KINDS.contains(&kind) {
-        return crate::features::wire_surfacing_curves::wire_add_surfacing_curve(
-            doc, eval, kind, p,
-        );
-    }
-    route_add_surfacing_advanced_kind(doc, eval, kind, p)
-}
-
-fn try_route_surfacing_core(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    kind: &str,
-    p: &Value,
-) -> Option<Result<(String, PartFeatureDefinition), DomainError>> {
-    Some(match kind {
-        "skin" | featureargs::KIND_CV_SCULPT => {
-            crate::features::wire_surfacing::wire_add_surfacing(doc, eval, kind, p)
-        }
-        k if PRIMARY_SURFACING_KINDS.contains(&k) => {
-            crate::features::wire_surfacing_primary::wire_add_surfacing_primary(doc, eval, kind, p)
-        }
-        featureargs::KIND_SURFACE_FILLET | "freeformBlend" | "flange" => {
-            crate::features::wire_surfacing_fillets::wire_add_surfacing_fillet(doc, eval, kind, p)
-        }
-        "trimSurface" | "untrimSurface" | "extendSurface" => {
-            crate::features::wire_surfacing_trim::wire_add_surfacing_trim(doc, eval, kind, p)
-        }
-        _ => return None,
-    })
-}
-
-fn route_add_surfacing_advanced_kind(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    kind: &str,
-    p: &Value,
-) -> Result<(String, PartFeatureDefinition), DomainError> {
-    match kind {
-        "subdSurface" | "surfaceFromSubdiv" | "convertFreeformToNurbs" => {
-            crate::features::wire_surfacing_subd::wire_add_surfacing_subd(doc, eval, kind, p)
-        }
-        k if MESH_SURFACING_KINDS.contains(&k) => {
-            crate::features::wire_surfacing_mesh::wire_add_surfacing_mesh(doc, eval, kind, p)
-        }
-        k if DEFORM_SURFACING_KINDS.contains(&k) => {
-            crate::features::wire_surfacing_deform::wire_add_surfacing_deform(doc, eval, kind, p)
-        }
-        other => Err(wire_err(
-            "add feature kind",
-            format!("supported kind, got {other:?}"),
-        )),
-    }
+    Err(wire_err(
+        "add feature kind",
+        format!("supported kind, got {kind:?}"),
+    ))
 }
 
 fn handle_body_delete(

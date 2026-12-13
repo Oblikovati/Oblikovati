@@ -1,156 +1,100 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Wire handlers for F11 hybrid triangle mesh processing, scan repair, and Mesh-to-NURBS
-//! surface fitting (#4258, #4261).
-//! When a canonical `(FeatureId, ReferenceKey)` / `SurfacingEntityRef` target is supplied,
-//! handlers record `reads()` provenance and supersede the consumed target body in place.
+//! Wire handler for canonical F11 ASCII STL mesh placement (`mesh`) deserializing
+//! `oblikovati_api::wire::featureargs::Mesh` (#4258, #4261).
 
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{
         part::PartFeatureDefinition,
-        surfacing_feature::{
-            SurfacingGeometryRef, SurfacingMeshKind, SurfacingOperation, patch_to_triangle_mesh,
-        },
+        surfacing_feature::{SurfacingInputRefs, SurfacingMeshKind, SurfacingOperation},
     },
-    features::{
-        wire_helpers::wire_err,
-        wire_surfacing_refs::{
-            finalize_with_refs, has_target_surface_ref, opt_name, opt_serde,
-            resolve_target_surface, single_body_refs,
-        },
-    },
+    features::{wire_helpers::wire_err, wire_surfacing_refs::finalize_with_refs},
     surfacing::mesh::TriangleMesh,
 };
+use oblikovati_api::wire::featureargs::{KIND_MESH, Mesh};
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
 
-/// Parse `features.add` for F11 mesh surfacing kinds (`meshSurface`, `nurbsToMesh`,
-/// `meshSmooth`, `meshReduce`, `meshHoleFill`, `meshOffset`, `fitNurbsFromMesh`).
-pub(crate) fn wire_add_surfacing_mesh(
+/// Parse `features.add` for canonical `mesh` using `featureargs::Mesh`.
+pub(crate) fn wire_add_mesh(
     doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    kind: &str,
+    _eval: &mut PartEvaluationService,
     p: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let mode = p
-        .get("mode")
-        .or_else(|| p.get("operation"))
-        .and_then(Value::as_str);
-    let mesh_kind = resolve_mesh_kind(kind, mode)?;
-    let (mesh, geom_ref) = resolve_mesh_input(doc, eval, p, kind)?;
-    let iterations = opt_serde::<u32>(p, "iterations").unwrap_or(0);
-    let factor = opt_serde::<f64>(p, "factor").unwrap_or(0.0);
-    validate_mesh_args(kind, mesh_kind, &mesh, iterations, factor)?;
+    let args: Mesh = serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_MESH, e))?;
+    let text = load_ascii_stl(&args.path)?;
+    let mesh = parse_ascii_stl_mesh(&text)?;
     let op = SurfacingOperation::MeshSurface {
-        kind: mesh_kind,
+        kind: SurfacingMeshKind::NurbsToMesh,
         mesh,
-        iterations,
-        factor,
+        iterations: u32::from(args.solid),
+        factor: 0.0,
     };
-    finalize_with_refs(doc, kind, opt_name(p), op, single_body_refs(geom_ref))
+    finalize_with_refs(doc, KIND_MESH, None, op, SurfacingInputRefs::default())
 }
 
-fn resolve_mesh_kind(kind: &str, mode: Option<&str>) -> Result<SurfacingMeshKind, DomainError> {
-    let raw = match kind {
-        "meshSurface" => mode.map(str::trim).unwrap_or("fitNurbsFromMesh"),
-        other => other,
-    };
-    match raw {
-        "nurbsToMesh" => Ok(SurfacingMeshKind::NurbsToMesh),
-        "meshSmooth" | "smooth" => Ok(SurfacingMeshKind::MeshSmooth),
-        "meshReduce" | "reduce" => Ok(SurfacingMeshKind::MeshReduce),
-        "meshHoleFill" | "holeFill" => Ok(SurfacingMeshKind::MeshHoleFill),
-        "meshOffset" | "offset" => Ok(SurfacingMeshKind::MeshOffset),
-        "fitNurbsFromMesh" | "fitNurbs" => Ok(SurfacingMeshKind::FitNurbsFromMesh),
-        other => Err(wire_err(
-            "meshSurface mode",
-            format!(
-                "nurbsToMesh|meshSmooth|meshReduce|meshHoleFill|meshOffset|fitNurbsFromMesh, got {other:?}"
-            ),
-        )),
+fn load_ascii_stl(raw_path: &str) -> Result<String, DomainError> {
+    let trimmed = raw_path.trim();
+    if trimmed.is_empty() {
+        return Err(wire_err("mesh.path", "non-empty ASCII STL file path"));
     }
-}
-
-fn resolve_mesh_input(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    p: &Value,
-    kind: &str,
-) -> Result<(TriangleMesh, Option<SurfacingGeometryRef>), DomainError> {
-    if has_target_surface_ref(p) {
-        let resolved = resolve_target_surface(doc, eval, p, kind)?;
-        let mesh = extract_target_mesh(doc, resolved.geom_ref.as_ref())
-            .unwrap_or_else(|| patch_to_triangle_mesh(&resolved.patch, 8, 8));
-        return Ok((mesh, resolved.geom_ref));
+    if trimmed.starts_with("solid ") || trimmed.starts_with("solid\n") {
+        return Ok(trimmed.to_owned());
     }
-    Ok((resolve_standalone_mesh(p)?, None))
-}
-
-fn extract_target_mesh(
-    doc: &PartDocument,
-    geom_ref: Option<&SurfacingGeometryRef>,
-) -> Option<TriangleMesh> {
-    let fid = geom_ref?.bound_feature_id()?;
-    let rec = doc.features().get(fid).ok()?;
-    let PartFeatureDefinition::Surfacing(def) = rec.definition() else {
-        return None;
-    };
-    let snap = doc.to_eval_snapshot();
-    let op = def
-        .resolve_with_snapshot(&snap, Some(fid))
-        .unwrap_or_else(|_| def.operation().clone());
-    match op {
-        SurfacingOperation::MeshSurface { mesh, .. } => Some(mesh),
-        _ => None,
-    }
-}
-
-fn resolve_standalone_mesh(p: &Value) -> Result<TriangleMesh, DomainError> {
-    if let Some(mesh) = opt_serde::<TriangleMesh>(p, "mesh") {
-        return Ok(mesh);
-    }
-    let vertices = opt_serde::<Vec<[f64; 3]>>(p, "vertices")
-        .ok_or_else(|| wire_err("meshSurface", "targetRef, mesh, or vertices+triangles"))?;
-    let triangles = opt_serde::<Vec<[usize; 3]>>(p, "triangles")
-        .ok_or_else(|| wire_err("meshSurface", "triangles array"))?;
-    Ok(TriangleMesh {
-        vertices,
-        triangles,
+    std::fs::read_to_string(trimmed).map_err(|e| {
+        wire_err(
+            "mesh.path",
+            format!("readable ASCII STL at {trimmed:?}: {e}"),
+        )
     })
 }
 
-fn validate_mesh_args(
-    kind: &str,
-    mesh_kind: SurfacingMeshKind,
-    mesh: &TriangleMesh,
-    iterations: u32,
-    factor: f64,
-) -> Result<(), DomainError> {
-    mesh.validate().map_err(|e| wire_err(kind, e))?;
-    if !factor.is_finite() {
-        return Err(wire_err(format!("{kind}.factor"), "finite number"));
+fn parse_ascii_stl_mesh(text: &str) -> Result<TriangleMesh, DomainError> {
+    let mut vertices = Vec::new();
+    let mut triangles = Vec::new();
+    let mut facet = Vec::with_capacity(3);
+    for line in text.lines() {
+        if let Some(pt) = parse_stl_vertex_line(line)? {
+            push_stl_vertex(pt, &mut vertices, &mut facet, &mut triangles);
+        }
     }
-    validate_mesh_bounds(kind, mesh_kind, iterations, factor)
+    if triangles.is_empty() {
+        return Err(wire_err(KIND_MESH, "ASCII STL with at least one triangle"));
+    }
+    TriangleMesh::new(vertices, triangles).map_err(|e| wire_err(KIND_MESH, e))
 }
 
-fn validate_mesh_bounds(
-    kind: &str,
-    mesh_kind: SurfacingMeshKind,
-    iterations: u32,
-    factor: f64,
-) -> Result<(), DomainError> {
-    if iterations > 200 {
+fn push_stl_vertex(
+    pt: [f64; 3],
+    vertices: &mut Vec<[f64; 3]>,
+    facet: &mut Vec<usize>,
+    triangles: &mut Vec<[usize; 3]>,
+) {
+    let idx = vertices.len();
+    vertices.push(pt);
+    facet.push(idx);
+    if facet.len() == 3 {
+        triangles.push([facet[0], facet[1], facet[2]]);
+        facet.clear();
+    }
+}
+
+fn parse_stl_vertex_line(line: &str) -> Result<Option<[f64; 3]>, DomainError> {
+    let trimmed = line.trim();
+    let Some(rest) = trimmed.strip_prefix("vertex ") else {
+        return Ok(None);
+    };
+    let coords: Vec<f64> = rest
+        .split_whitespace()
+        .map(|tok| tok.parse::<f64>())
+        .collect::<Result<_, _>>()
+        .map_err(|e| wire_err(KIND_MESH, format!("valid STL vertex coordinates: {e}")))?;
+    if coords.len() != 3 || coords.iter().any(|v| !v.is_finite()) {
         return Err(wire_err(
-            format!("{kind}.iterations"),
-            format!("0..=200, got {iterations}"),
+            KIND_MESH,
+            format!("3 finite vertex coordinates, got {coords:?}"),
         ));
     }
-    if matches!(mesh_kind, SurfacingMeshKind::MeshSmooth) && !(0.0..1.0).contains(&factor) {
-        return Err(wire_err(
-            format!("{kind}.factor"),
-            format!("smoothing weight in [0.0, 1.0), got {factor}"),
-        ));
-    }
-    Ok(())
+    Ok(Some([coords[0], coords[1], coords[2]]))
 }

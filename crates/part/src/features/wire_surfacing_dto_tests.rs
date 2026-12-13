@@ -1,28 +1,38 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Unit tests verifying canonical `oblikovati_api::wire::featureargs` DTO deserialization
-//! across F02/F03/F07/F10/F12 surfacing wire handlers (#4347).
+//! Unit tests verifying canonical `oblikovati_api::wire::featureargs` DTO deserialization,
+//! `#4254` explicit-zero rejection, `#4259` `axisOrigin` persistence, and rejection of
+//! uncontracted surfacing kind strings (#4347).
 
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{FeatureId, part::PartFeatureDefinition, surfacing_feature::SurfacingOperation},
     features::{
-        wire_surfacing::wire_add_surfacing, wire_surfacing_align::wire_add_surfacing_align,
-        wire_surfacing_curves::wire_add_surfacing_curve,
-        wire_surfacing_deform::wire_add_surfacing_deform,
-        wire_surfacing_primary::wire_add_surfacing_primary,
-        wire_surfacing_subd::wire_add_surfacing_subd,
+        PartFeatureSlice,
+        wire_surfacing::wire_add_cv_sculpt,
+        wire_surfacing_align::{
+            wire_add_align_surface, wire_add_fair_surface, wire_add_rebuild_surface,
+        },
+        wire_surfacing_curves::{
+            wire_add_blend_curve, wire_add_cv_curve, wire_add_edit_point_curve,
+        },
+        wire_surfacing_deform::wire_add_deform,
+        wire_surfacing_fillets::wire_add_surface_fillet,
+        wire_surfacing_primary::wire_add_network_surface,
+        wire_surfacing_subd::wire_add_freeform_box,
     },
     kernel::body_queries::hex_key,
 };
-use oblikovati_api::wire::featureargs::{
-    AlignSurface, BlendCurve, CvCurve, CvSculpt, CvSculptDelta, CvSculptFalloff, Deform,
-    EditPointCurve, FairSurface, KIND_ALIGN_SURFACE, KIND_BLEND_CURVE, KIND_CV_CURVE,
-    KIND_CV_SCULPT, KIND_DEFORM, KIND_EDIT_POINT_CURVE, KIND_FAIR_SURFACE, KIND_REBUILD_SURFACE,
-    RebuildSurface, SurfacingEntityRef,
+use oblikovati_api::wire::{
+    METHOD_FEATURES_ADD,
+    featureargs::{
+        AlignSurface, BlendCurve, CvCurve, CvSculpt, CvSculptDelta, CvSculptFalloff, Deform,
+        EditPointCurve, FairSurface, FreeformBox, NetworkSurface, RebuildSurface, SurfaceFillet,
+        SurfacingEntityRef,
+    },
 };
 use oblikovati_foundation::DocumentId;
-use serde_json::{Value, json};
+use serde_json::json;
 
 fn new_doc() -> (PartDocument, PartEvaluationService) {
     (
@@ -31,21 +41,26 @@ fn new_doc() -> (PartDocument, PartEvaluationService) {
     )
 }
 
-fn add_plane_surface(
+fn add_network_patch(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
-    name: &str,
-    origin: [f64; 3],
+    x0: f64,
+    z0: f64,
 ) -> (FeatureId, String, String) {
-    let payload = json!({
-        "name": name,
-        "shape": "plane",
-        "origin": origin,
-        "width": 6.0,
-        "height": 4.0,
-        "degree": 3
-    });
-    let (fname, def) = wire_add_surfacing_primary(doc, eval, "surfacePrimitive", &payload).unwrap();
+    let row = |y: f64| {
+        Some(vec![
+            Some(vec![x0, y, z0]),
+            Some(vec![x0 + 2.0, y, z0]),
+            Some(vec![x0 + 4.0, y, z0]),
+            Some(vec![x0 + 6.0, y, z0]),
+        ])
+    };
+    let dto = NetworkSurface {
+        u_curves: Some(vec![row(0.0), row(1.5), row(3.0), row(4.0)]),
+        v_curves: None,
+    };
+    let (fname, def) =
+        wire_add_network_surface(doc, eval, &serde_json::to_value(&dto).unwrap()).unwrap();
     let fid = doc.append_feature(&fname, def).unwrap();
     let evaluated = eval.evaluate(doc).unwrap();
     let (_, solid) = evaluated
@@ -69,7 +84,6 @@ fn add_plane_surface(
 fn add_cv_curve(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
-    name: &str,
     pts: Vec<[f64; 3]>,
 ) -> (FeatureId, String) {
     let dto = CvCurve {
@@ -77,9 +91,7 @@ fn add_cv_curve(
         points: Some(pts.into_iter().map(|p| Some(p.to_vec())).collect()),
         ..Default::default()
     };
-    let mut payload = serde_json::to_value(&dto).unwrap();
-    payload["name"] = json!(name);
-    let (fname, def) = wire_add_surfacing_curve(doc, eval, KIND_CV_CURVE, &payload).unwrap();
+    let (fname, def) = wire_add_cv_curve(doc, eval, &serde_json::to_value(&dto).unwrap()).unwrap();
     let fid = doc.append_feature(&fname, def).unwrap();
     let evaluated = eval.evaluate(doc).unwrap();
     let (_, solid) = evaluated
@@ -96,9 +108,9 @@ fn add_cv_curve(
 }
 
 #[test]
-fn deform_deserializes_canonical_axis_vectors_and_rejects_non_axis() {
+fn deform_deserializes_canonical_axis_and_preserves_axis_origin() {
     let (mut doc, mut eval) = new_doc();
-    let (fid, body_key, _) = add_plane_surface(&mut doc, &mut eval, "Base", [0.0, 0.0, 0.0]);
+    let (fid, body_key, _) = add_network_patch(&mut doc, &mut eval, 0.0, 0.0);
 
     for (axis_vec, expected_idx) in [
         (vec![1.0, 0.0, 0.0], 0u8),
@@ -111,22 +123,25 @@ fn deform_deserializes_canonical_axis_vectors_and_rejects_non_axis() {
             target_feature_id: fid.0,
             target_body_key: body_key.clone(),
             axis: Some(axis_vec),
+            axis_origin: Some(vec![2.0, 1.0, 0.5]),
             magnitude: "15".into(),
             range_min: "0.1".into(),
             range_max: "0.9".into(),
             lattice_counts: [3, 3, 2],
-            ..Default::default()
         };
-        let payload = serde_json::to_value(&dto).unwrap();
-        let (_, def) = wire_add_surfacing_deform(&mut doc, &mut eval, KIND_DEFORM, &payload)
-            .expect("canonical Deform must succeed");
+        let (_, def) =
+            wire_add_deform(&mut doc, &mut eval, &serde_json::to_value(&dto).unwrap()).unwrap();
         let PartFeatureDefinition::Surfacing(s) = def else {
             panic!("expected Surfacing");
         };
-        let SurfacingOperation::DeformSurface { axis, .. } = s.operation() else {
+        let SurfacingOperation::DeformSurface {
+            axis, axis_origin, ..
+        } = s.operation()
+        else {
             panic!("expected DeformSurface");
         };
         assert_eq!(*axis, expected_idx);
+        assert_eq!(*axis_origin, Some([2.0, 1.0, 0.5]));
         assert_eq!(s.in_place_target_feature_id(), Some(fid));
     }
 
@@ -139,20 +154,15 @@ fn deform_deserializes_canonical_axis_vectors_and_rejects_non_axis() {
         lattice_counts: [3, 3, 2],
         ..Default::default()
     };
-    let err = wire_add_surfacing_deform(
-        &mut doc,
-        &mut eval,
-        KIND_DEFORM,
-        &serde_json::to_value(&bad).unwrap(),
-    )
-    .expect_err("diagonal axis vector must decline");
+    let err = wire_add_deform(&mut doc, &mut eval, &serde_json::to_value(&bad).unwrap())
+        .expect_err("diagonal axis vector must decline");
     assert!(err.to_string().contains("principal axis"), "{err}");
 }
 
 #[test]
 fn cv_sculpt_deserializes_canonical_dto_with_falloff() {
     let (mut doc, mut eval) = new_doc();
-    let (fid, _, face_key) = add_plane_surface(&mut doc, &mut eval, "Hood", [0.0, 0.0, 0.0]);
+    let (fid, _, face_key) = add_network_patch(&mut doc, &mut eval, 0.0, 0.0);
     let dto = CvSculpt {
         target_feature_id: fid.0,
         target_face_key: face_key,
@@ -170,9 +180,8 @@ fn cv_sculpt_deserializes_canonical_dto_with_falloff() {
         })),
         symmetry_work_plane_ref: String::new(),
     };
-    let payload = serde_json::to_value(&dto).unwrap();
-    let (_, def) = wire_add_surfacing(&mut doc, &mut eval, KIND_CV_SCULPT, &payload)
-        .expect("canonical CvSculpt must succeed");
+    let (_, def) =
+        wire_add_cv_sculpt(&mut doc, &mut eval, &serde_json::to_value(&dto).unwrap()).unwrap();
     let PartFeatureDefinition::Surfacing(s) = def else {
         panic!("expected Surfacing");
     };
@@ -189,7 +198,6 @@ fn curves_deserialize_canonical_cv_edit_point_and_blend_dtos() {
     let (fid_a, key_a) = add_cv_curve(
         &mut doc,
         &mut eval,
-        "CrvA",
         vec![
             [0.0, 0.0, 0.0],
             [1.0, 0.0, 0.0],
@@ -200,7 +208,6 @@ fn curves_deserialize_canonical_cv_edit_point_and_blend_dtos() {
     let (fid_b, key_b) = add_cv_curve(
         &mut doc,
         &mut eval,
-        "CrvB",
         vec![
             [6.0, 2.0, 0.0],
             [7.0, 2.0, 0.0],
@@ -219,13 +226,9 @@ fn curves_deserialize_canonical_cv_edit_point_and_blend_dtos() {
         ]),
         ..Default::default()
     };
-    let (_, ep_def) = wire_add_surfacing_curve(
-        &mut doc,
-        &mut eval,
-        KIND_EDIT_POINT_CURVE,
-        &serde_json::to_value(&ep).unwrap(),
-    )
-    .expect("canonical EditPointCurve must succeed");
+    let (_, ep_def) =
+        wire_add_edit_point_curve(&mut doc, &mut eval, &serde_json::to_value(&ep).unwrap())
+            .unwrap();
     assert!(matches!(ep_def, PartFeatureDefinition::Surfacing(_)));
 
     let blend = BlendCurve {
@@ -245,13 +248,8 @@ fn curves_deserialize_canonical_cv_edit_point_and_blend_dtos() {
         scale_b: "1.0".into(),
         ..Default::default()
     };
-    let (_, blend_def) = wire_add_surfacing_curve(
-        &mut doc,
-        &mut eval,
-        KIND_BLEND_CURVE,
-        &serde_json::to_value(&blend).unwrap(),
-    )
-    .expect("canonical BlendCurve must succeed");
+    let (_, blend_def) =
+        wire_add_blend_curve(&mut doc, &mut eval, &serde_json::to_value(&blend).unwrap()).unwrap();
     let PartFeatureDefinition::Surfacing(s) = blend_def else {
         panic!("expected Surfacing");
     };
@@ -259,10 +257,10 @@ fn curves_deserialize_canonical_cv_edit_point_and_blend_dtos() {
 }
 
 #[test]
-fn align_rebuild_fair_and_subd_deserialize_canonical_dtos() {
+fn align_rebuild_fair_and_freeform_deserialize_canonical_dtos_and_reject_explicit_zeros() {
     let (mut doc, mut eval) = new_doc();
-    let (fid_m, _, face_m) = add_plane_surface(&mut doc, &mut eval, "Master", [0.0, 0.0, 0.0]);
-    let (fid_s, _, face_s) = add_plane_surface(&mut doc, &mut eval, "Slave", [6.0, 0.0, 0.2]);
+    let (fid_m, _, face_m) = add_network_patch(&mut doc, &mut eval, 0.0, 0.0);
+    let (fid_s, _, face_s) = add_network_patch(&mut doc, &mut eval, 6.0, 0.2);
 
     let align = AlignSurface {
         master_feature_id: fid_m.0,
@@ -276,13 +274,9 @@ fn align_rebuild_fair_and_subd_deserialize_canonical_dtos() {
         tangent_scale: "1.0".into(),
         curvature_scale: "1.0".into(),
     };
-    let (_, align_def) = wire_add_surfacing_align(
-        &mut doc,
-        &mut eval,
-        KIND_ALIGN_SURFACE,
-        &serde_json::to_value(&align).unwrap(),
-    )
-    .expect("canonical AlignSurface");
+    let (_, align_def) =
+        wire_add_align_surface(&mut doc, &mut eval, &serde_json::to_value(&align).unwrap())
+            .unwrap();
     let PartFeatureDefinition::Surfacing(s_align) = align_def else {
         panic!("expected Surfacing");
     };
@@ -298,19 +292,41 @@ fn align_rebuild_fair_and_subd_deserialize_canonical_dtos() {
         non_rational: false,
         max_deviation: "0.5 mm".into(),
     };
-    assert!(
-        wire_add_surfacing_align(
-            &mut doc,
-            &mut eval,
-            KIND_REBUILD_SURFACE,
-            &serde_json::to_value(&rebuild).unwrap(),
-        )
-        .is_ok()
-    );
+    wire_add_rebuild_surface(
+        &mut doc,
+        &mut eval,
+        &serde_json::to_value(&rebuild).unwrap(),
+    )
+    .expect("canonical RebuildSurface");
+
+    // #4254: explicit degreeU: 0 and degreeV: 0 must be rejected (not silently defaulted to 3).
+    let zero_du = json!({
+        "targetFeatureId": fid_s.0,
+        "targetFaceKey": face_s,
+        "degreeU": 0,
+        "degreeV": 3,
+        "spansU": 2,
+        "spansV": 2
+    });
+    let err_du = wire_add_rebuild_surface(&mut doc, &mut eval, &zero_du)
+        .expect_err("explicit degreeU: 0 must decline");
+    assert!(err_du.to_string().contains("got 0"), "{err_du}");
+
+    let zero_dv = json!({
+        "targetFeatureId": fid_s.0,
+        "targetFaceKey": face_s,
+        "degreeU": 3,
+        "degreeV": 0,
+        "spansU": 2,
+        "spansV": 2
+    });
+    let err_dv = wire_add_rebuild_surface(&mut doc, &mut eval, &zero_dv)
+        .expect_err("explicit degreeV: 0 must decline");
+    assert!(err_dv.to_string().contains("got 0"), "{err_dv}");
 
     let fair = FairSurface {
         target_feature_id: fid_s.0,
-        target_face_key: face_s,
+        target_face_key: face_s.clone(),
         smoothing_factor: "0.4".into(),
         iterations: 6,
         lock_boundary: true,
@@ -319,28 +335,69 @@ fn align_rebuild_fair_and_subd_deserialize_canonical_dtos() {
         edge_influence: "1.0".into(),
         ..Default::default()
     };
+    wire_add_fair_surface(&mut doc, &mut eval, &serde_json::to_value(&fair).unwrap())
+        .expect("canonical FairSurface");
+
+    // #4254: explicit iterations: 0 must be rejected (not silently defaulted to 10).
+    let zero_iters = json!({
+        "targetFeatureId": fid_s.0,
+        "targetFaceKey": face_s,
+        "smoothingFactor": "0.4",
+        "iterations": 0
+    });
+    let err_iters = wire_add_fair_surface(&mut doc, &mut eval, &zero_iters)
+        .expect_err("explicit iterations: 0 must decline");
+    assert!(err_iters.to_string().contains("got 0"), "{err_iters}");
+
+    let ff_box = FreeformBox {
+        size_x: "4 cm".into(),
+        size_y: "4 cm".into(),
+        size_z: "4 cm".into(),
+        level: 2,
+    };
+    wire_add_freeform_box(&mut doc, &mut eval, &serde_json::to_value(&ff_box).unwrap())
+        .expect("canonical FreeformBox");
+}
+
+#[test]
+fn surface_fillet_rejects_inline_spec_bypass_and_uncontracted_kinds_decline() {
+    let (mut doc, mut eval) = new_doc();
+    let inline_spec = json!({ "spec": { "radius": 1.0 } });
+    let err = wire_add_surface_fillet(&mut doc, &mut eval, &inline_spec)
+        .expect_err("inline spec bypass must be rejected");
+    assert!(err.to_string().contains("setA"), "{err}");
+
+    let empty_sets = SurfaceFillet {
+        radius: "1 cm".into(),
+        ..Default::default()
+    };
     assert!(
-        wire_add_surfacing_align(
+        wire_add_surface_fillet(
             &mut doc,
             &mut eval,
-            KIND_FAIR_SURFACE,
-            &serde_json::to_value(&fair).unwrap(),
+            &serde_json::to_value(&empty_sets).unwrap()
         )
-        .is_ok()
+        .is_err()
     );
 
-    let subd_payload: Value = json!({
-        "name": "CubeSubd",
-        "vertices": [
-            [-1.0, -1.0, -1.0], [1.0, -1.0, -1.0], [1.0, 1.0, -1.0], [-1.0, 1.0, -1.0],
-            [-1.0, -1.0, 1.0], [1.0, -1.0, 1.0], [1.0, 1.0, 1.0], [-1.0, 1.0, 1.0]
-        ],
-        "faces": [
-            [0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4],
-            [2, 3, 7, 6], [1, 2, 6, 5], [3, 0, 4, 7]
-        ],
-        "subdivLevels": 2
-    });
-    wire_add_surfacing_subd(&mut doc, &mut eval, "subdSurface", &subd_payload)
-        .expect("subdSurface must succeed");
+    for legacy in [
+        "skin",
+        "rail",
+        "square",
+        "surfacePrimitive",
+        "freeformBlend",
+        "flange",
+        "trimSurface",
+        "extendSurface",
+        "subdSurface",
+        "meshSmooth",
+        "bendDeform",
+    ] {
+        let req = json!({ "kind": legacy, "args": {} }).to_string();
+        assert!(
+            PartFeatureSlice::dispatch_wire(&mut doc, &mut eval, METHOD_FEATURES_ADD, &req)
+                .is_err(),
+            "uncontracted kind {legacy:?} must decline"
+        );
+    }
 }
