@@ -69,27 +69,32 @@ fn dispatch_plane_wire(
     method: &str,
     json: &str,
 ) -> Result<String, DomainError> {
+    use work_plane::wire as wp;
     match method {
-        METHOD_WORK_PLANES_CREATE => encode_json(&work_plane::wire::create(
-            doc,
-            eval,
-            &decode_json(method, json)?,
-        )?),
-        METHOD_WORK_PLANES_REDEFINE => encode_json(&work_plane::wire::redefine(
-            doc,
-            eval,
-            &decode_json(method, json)?,
-        )?),
-        METHOD_WORK_PLANES_FLIP_NORMAL => encode_json(&work_plane::wire::flip_normal(
-            doc,
-            eval,
-            &decode_json(method, json)?,
-        )?),
-        _ => {
-            let evaluated = eval.evaluate(doc)?;
-            encode_json(&work_plane::wire::list(doc, &evaluated)?)
-        }
+        METHOD_WORK_PLANES_CREATE => call_typed_wire(doc, eval, method, json, wp::create),
+        METHOD_WORK_PLANES_REDEFINE => call_typed_wire(doc, eval, method, json, wp::redefine),
+        METHOD_WORK_PLANES_FLIP_NORMAL => call_typed_wire(doc, eval, method, json, wp::flip_normal),
+        _ => list_work_planes(doc, eval),
     }
+}
+
+fn list_work_planes(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+) -> Result<String, DomainError> {
+    let evaluated = eval.evaluate(doc)?;
+    encode_json(&work_plane::wire::list(doc, &evaluated)?)
+}
+
+fn call_typed_wire<Req: DeserializeOwned, Res: Serialize>(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    method: &str,
+    json: &str,
+    handler: fn(&mut PartDocument, &mut PartEvaluationService, &Req) -> Result<Res, DomainError>,
+) -> Result<String, DomainError> {
+    let req: Req = decode_json(method, json)?;
+    encode_json(&handler(doc, eval, &req)?)
 }
 
 fn dispatch_axis_wire(
@@ -135,13 +140,17 @@ fn handle_add(
         let _ = doc.delete_feature(id);
         return Err(wire_err("wrapped cylinder extrude", health));
     }
-    encode_json(&FeatureInfo {
+    encode_json(&active_feature_info(id, name, kind, health))
+}
+
+fn active_feature_info(id: FeatureId, name: String, kind: String, health: String) -> FeatureInfo {
+    FeatureInfo {
         id: id.0,
         name,
         kind,
         suppressed: false,
         health,
-    })
+    }
 }
 
 fn is_wrapped_cylinder_prism(doc: &PartDocument, def: &PartFeatureDefinition) -> bool {
@@ -186,6 +195,17 @@ fn route_add_modify_kind(
         featureargs::KIND_SCULPT => sculpt::wire_add(doc, eval, p),
         featureargs::KIND_MOVE_BODY => move_body::wire_add(doc, eval, p),
         featureargs::KIND_MIRROR => mirror::wire_add(doc, eval, p),
+        _ => route_add_ext_or_surfacing_kind(doc, eval, kind, p),
+    }
+}
+
+fn route_add_ext_or_surfacing_kind(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    kind: &str,
+    p: &Value,
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    match kind {
         featureargs::KIND_NON_PARAMETRIC_BASE_FEATURE => {
             crate::features::wire_ext::wire_add_non_parametric(doc, eval, p)
         }

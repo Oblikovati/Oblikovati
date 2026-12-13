@@ -57,24 +57,31 @@ pub(crate) fn wire_add(
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let args: featureargs::DeleteFace = deserialize_dto(v, featureargs::KIND_DELETE_FACE)?;
-    let faces = decode_wire_refs(args.face_refs.as_deref(), "faceRefs")?;
-    let first_face = faces
-        .first()
-        .ok_or_else(|| wire_err("faceRefs", "at least one face reference key"))?;
-    let evaluated = eval.evaluate(doc)?;
-    let body = owner_body_for_face(&evaluated, first_face, "faceRefs")?;
-    let recipe = DeleteFaceRecipe {
-        version: 1,
-        body,
-        faces,
-        heal_remaining_faces: args.heal,
-        select_lump_or_void: false,
-    };
+    let recipe = build_delete_face_recipe(doc, eval, &args)?;
     let def = DeleteFaceDefinition::from_recipe(recipe).map_err(|e| wire_err("deleteFace", e))?;
     Ok((
         json_name(v, "DeleteFace"),
         PartFeatureDefinition::DeleteFace(Box::new(def)),
     ))
+}
+
+fn build_delete_face_recipe(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    args: &featureargs::DeleteFace,
+) -> Result<DeleteFaceRecipe, DomainError> {
+    let faces = decode_wire_refs(args.face_refs.as_deref(), "faceRefs")?;
+    let first_face = faces
+        .first()
+        .ok_or_else(|| wire_err("faceRefs", "at least one face reference key"))?;
+    let body = owner_body_for_face(&eval.evaluate(doc)?, first_face, "faceRefs")?;
+    Ok(DeleteFaceRecipe {
+        version: 1,
+        body,
+        faces,
+        heal_remaining_faces: args.heal,
+        select_lump_or_void: false,
+    })
 }
 
 fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
@@ -113,6 +120,16 @@ fn apply_edit(
         return Err(wire_err("edit deleteFace", "DeleteFace definition"));
     };
     let mut recipe = d.recipe().clone();
+    patch_delete_face_recipe(&mut recipe, req)?;
+    let updated =
+        DeleteFaceDefinition::from_recipe(recipe).map_err(|e| wire_err("edit deleteFace", e))?;
+    Ok(PartFeatureDefinition::DeleteFace(Box::new(updated)))
+}
+
+fn patch_delete_face_recipe(
+    recipe: &mut DeleteFaceRecipe,
+    req: &EditFeatureArgs,
+) -> Result<(), DomainError> {
     if let Some(raw) = req.args.0.as_ref() {
         let patch: featureargs::DeleteFace = deserialize_dto(raw, featureargs::KIND_DELETE_FACE)?;
         if raw.get("heal").is_some() {
@@ -122,7 +139,5 @@ fn apply_edit(
     if let Some(flag) = scalar_f64_at(req, 0) {
         recipe.select_lump_or_void = flag != 0.0;
     }
-    let updated =
-        DeleteFaceDefinition::from_recipe(recipe).map_err(|e| wire_err("edit deleteFace", e))?;
-    Ok(PartFeatureDefinition::DeleteFace(Box::new(updated)))
+    Ok(())
 }

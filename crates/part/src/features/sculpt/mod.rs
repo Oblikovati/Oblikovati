@@ -264,20 +264,11 @@ fn apply_edit_scalar_side(
 }
 
 fn parse_strict_side_code(code: f64) -> Result<SculptSurfaceSide, DomainError> {
-    let rounded = code.round();
-    if (code - rounded).abs() > crate::tolerances::DIRECTION_TOL {
-        return Err(wire_err(
-            format!("sculpt side code {code}"),
-            "integer code 0 (direction1), 1 (direction2), or 2 (both)",
-        ));
-    }
-    match rounded as i64 {
+    match crate::tolerances::checked_bounded_int(code, 0, 2)
+        .map_err(|msg| wire_err("sculpt side code", msg))?
+    {
         0 => Ok(SculptSurfaceSide::Direction1),
         1 => Ok(SculptSurfaceSide::Direction2),
-        2 => Ok(SculptSurfaceSide::Both),
-        other => Err(wire_err(
-            format!("sculpt side code {other}"),
-            "0 (direction1), 1 (direction2), or 2 (both)",
-        )),
+        _ => Ok(SculptSurfaceSide::Both),
     }
 }

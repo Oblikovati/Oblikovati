@@ -11,7 +11,7 @@ use crate::{
 use std::collections::BTreeSet;
 
 const RAY_OFFSET_CM: f64 = 0.005;
-const HIT_TOL_CM: f64 = crate::tolerances::SWEEP_ANGULAR_TOL;
+const HIT_TOL_CM: f64 = crate::tolerances::PICK_HIT_TOL_CM;
 const CENTER_TOL_CM: f64 = 0.01;
 const NORMAL_DOT_MIN: f64 = 0.99;
 
