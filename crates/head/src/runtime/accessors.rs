@@ -222,7 +222,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         let state = super::scene_upload::camera_state_from_viewport(&camera);
-        let projection = oblikovati_workspace::resolve_camera_projection(
+        let projection = oblikovati_workspace::CameraState::resolve_projection(
             state.orthographic,
             self.workspace.camera_projection(),
         );

@@ -4,10 +4,7 @@
 
 use oblikovati_gui::BrowserFeatureRow;
 use oblikovati_viewport::{ViewportCamera, ViewportScene, ViewportTriangle};
-use oblikovati_workspace::{
-    CameraState, WorkspaceBrowserItem, WorkspaceDisplaySnapshot, camera_frustum_from_state,
-    camera_state_from_scale,
-};
+use oblikovati_workspace::{CameraState, WorkspaceBrowserItem, WorkspaceDisplaySnapshot};
 
 const DEFAULT_BACKGROUND_RGB: [f64; 3] = [0.16, 0.19, 0.23];
 const DEFAULT_PART_RGBA: [f32; 4] = [0.72, 0.76, 0.82, 1.0];
@@ -51,14 +48,14 @@ pub fn empty_viewport_scene() -> ViewportScene {
 /// assert!(!vp.perspective);
 /// ```
 pub fn build_viewport_camera(camera: &CameraState) -> ViewportCamera {
-    let frustum = camera_frustum_from_state(camera);
+    let (scale, near, far) = camera.frustum_bounds();
     ViewportCamera {
         eye: camera.eye,
         target: camera.target,
         up: camera.up,
-        scale: frustum.scale,
-        near: frustum.near,
-        far: frustum.far,
+        scale,
+        near,
+        far,
         perspective: !camera.orthographic,
     }
 }
@@ -71,7 +68,7 @@ pub fn build_viewport_camera(camera: &CameraState) -> ViewportCamera {
 /// assert!(state.orthographic);
 /// ```
 pub fn camera_state_from_viewport(camera: &ViewportCamera) -> CameraState {
-    camera_state_from_scale(
+    CameraState::from_scale(
         camera.eye,
         camera.target,
         camera.up,
