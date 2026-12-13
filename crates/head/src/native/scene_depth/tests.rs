@@ -141,8 +141,9 @@ fn scene_depth_rejects_invalid_ranges() {
 }
 
 #[test]
-fn geometry_crossing_the_eye_keeps_the_user_camera() {
+fn geometry_crossing_the_eye_keeps_the_user_camera_in_perspective_mode() {
     let mut target = target();
+    target.camera.perspective = true;
     target.failure = true;
     let mut across_eye = scene(19.5);
     across_eye.triangles[0].positions[1][2] = 21.;
@@ -151,12 +152,62 @@ fn geometry_crossing_the_eye_keeps_the_user_camera() {
 }
 
 #[test]
+fn orthographic_geometry_crossing_the_eye_triggers_depth_fit() {
+    let mut target = target();
+    target.fitted.eye = [0., 0., 30.];
+    target.fitted.near = 1.;
+    target.fitted.far = 40.;
+    let mut across_eye = scene(19.5);
+    across_eye.triangles[0].positions[1][2] = 25.;
+    refresh_if_clipped(&mut target, &across_eye).unwrap();
+    assert_eq!(target.calls, 1);
+    assert_eq!(target.camera.eye, [0., 0., 30.]);
+}
+
+#[test]
+fn orthographic_datum_plane_and_axis_crossing_eye_trigger_depth_fit() {
+    let plane = ViewportDatumPlane {
+        corners: [
+            [-20., -20., 25.],
+            [20., -20., 25.],
+            [20., 20., -5.],
+            [-20., 20., -5.],
+        ],
+        fill: oblikovati_model::theme::Rgba {
+            r: 1.,
+            g: 0.5,
+            b: 0.,
+            a: 0.5,
+        },
+        border: oblikovati_model::theme::Rgba {
+            r: 1.,
+            g: 0.5,
+            b: 0.,
+            a: 1.,
+        },
+    };
+    let axis = ViewportDatumAxis {
+        endpoints: [[0., 0., -5.], [0., 0., 26.]],
+        color: plane.border.clone(),
+        width: 1.5,
+        selected: false,
+    };
+    let bounds = SceneBounds::with_datums(None, &[plane], &[axis]).unwrap();
+    let mut target = target();
+    target.fitted.eye = [0., 0., 35.];
+    target.fitted.near = 1.;
+    target.fitted.far = 50.;
+    refresh_with_bounds(&mut target, &[], &bounds).unwrap();
+    assert_eq!(target.calls, 1);
+}
+
+#[test]
 fn cached_bounds_skip_scene_scan_when_fully_visible() {
     let scene = scene(0.);
     let bounds = SceneBounds::from_scene(&scene).unwrap();
     let mut target = target();
     target.failure = true;
-    refresh_with_bounds(&mut target, &scene, bounds).unwrap();
+    refresh_with_bounds(&mut target, &scene.triangles, &bounds).unwrap();
     assert_eq!(target.calls, 0);
     assert_eq!(target.camera_reads.get(), 1);
 }
@@ -176,7 +227,7 @@ fn conservative_bounds_fall_back_to_exact_vertices() {
     let mut target = target();
     target.camera = camera;
     target.failure = true;
-    refresh_with_bounds(&mut target, &scene, bounds).unwrap();
+    refresh_with_bounds(&mut target, &scene.triangles, &bounds).unwrap();
     assert_eq!(target.calls, 0);
     assert_eq!(target.camera_reads.get(), 2);
 }

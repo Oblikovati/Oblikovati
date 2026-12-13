@@ -47,6 +47,9 @@ impl RenderView {
 }
 
 impl DatumOverlay {
+    pub(super) fn is_empty(&self) -> bool {
+        self.structures.is_empty() && self.axis_structures.is_empty()
+    }
     pub(super) fn clear(&mut self) {
         self.structures.clear();
         self.axis_structures.clear();
