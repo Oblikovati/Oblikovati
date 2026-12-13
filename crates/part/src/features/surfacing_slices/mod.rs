@@ -4,6 +4,8 @@
 
 mod curves;
 mod edits;
+#[cfg(test)]
+mod edits_boundary_tests;
 mod edits_ext;
 mod edits_modify;
 mod freeform_mesh;

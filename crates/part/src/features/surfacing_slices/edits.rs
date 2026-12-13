@@ -7,7 +7,10 @@ use crate::{
     feature::{
         boundary_patch::BoundaryPatchDefinition,
         ruled_surface::RuledSurfaceDefinition,
-        surfacing_feature::{MeshFeatureOptions, SurfacingFeatureDefinition, SurfacingOperation},
+        surfacing_feature::{
+            MeshFeatureOptions, SurfacingEvalOptions, SurfacingFeatureDefinition,
+            SurfacingOperation,
+        },
     },
     features::spec::prelude::*,
     surfacing::primary_surfaces::{SkinCrownMode, SkinOptions},
@@ -18,7 +21,7 @@ pub(super) fn rebuild_surfacing(
     op: SurfacingOperation,
     label: &str,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    rebuild_surfacing_with_mesh_options(base, op, base.mesh_options(), label)
+    rebuild_surfacing_with_eval_options(base, op, base.eval_options(), label)
 }
 
 pub(super) fn rebuild_surfacing_with_mesh_options(
@@ -27,10 +30,23 @@ pub(super) fn rebuild_surfacing_with_mesh_options(
     mesh_options: Option<MeshFeatureOptions>,
     label: &str,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let mut def = SurfacingFeatureDefinition::new_with_mesh_options(
+    let eval_options = SurfacingEvalOptions {
+        mesh_options,
+        boundary_options: base.boundary_options().cloned(),
+    };
+    rebuild_surfacing_with_eval_options(base, op, eval_options, label)
+}
+
+fn rebuild_surfacing_with_eval_options(
+    base: &SurfacingFeatureDefinition,
+    op: SurfacingOperation,
+    eval_options: SurfacingEvalOptions,
+    label: &str,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let mut def = SurfacingFeatureDefinition::new_with_eval_options(
         op,
         base.input_refs().clone(),
-        mesh_options,
+        eval_options,
     )
     .map_err(|e| wire_err(label, e))?;
     if let Some(recipe) = base.curve_edit_recipe() {
@@ -48,12 +64,17 @@ pub(super) fn boundary_patch_scalars(
             let w = bp.edge_sets().first().map_or(1.0, |s| s.weight);
             vec![scalar(0, "Tangent Weight", "ul", w)]
         }
-        PartFeatureDefinition::Surfacing(s) => match s.operation() {
-            SurfacingOperation::SetPlanar { planarity_tol, .. } => {
-                vec![scalar(0, "Tolerance", "cm", *planarity_tol)]
-            }
-            _ => Vec::new(),
-        },
+        PartFeatureDefinition::Surfacing(s) => surfacing_boundary_patch_scalars(s.operation()),
+        _ => Vec::new(),
+    }
+}
+
+fn surfacing_boundary_patch_scalars(op: &SurfacingOperation) -> Vec<FeatureScalar> {
+    match op {
+        SurfacingOperation::SetPlanar { planarity_tol, .. } => {
+            vec![scalar(0, "Tolerance", "cm", *planarity_tol)]
+        }
+        SurfacingOperation::Square { crown, .. } => vec![scalar(0, "Crown", "cm", *crown)],
         _ => Vec::new(),
     }
 }
@@ -67,7 +88,7 @@ pub(super) fn boundary_patch_edit(
     let val = first_scalar_f64(req)?;
     match current {
         PartFeatureDefinition::BoundaryPatch(bp) => edit_native_boundary_patch(bp, val),
-        PartFeatureDefinition::Surfacing(s) => edit_planar_surfacing(s, val),
+        PartFeatureDefinition::Surfacing(s) => edit_surfacing_boundary_patch(s, val),
         _ => Err(wire_err("boundaryPatch.edit", "BoundaryPatch definition")),
     }
 }
@@ -83,15 +104,38 @@ fn edit_native_boundary_patch(
     Ok(PartFeatureDefinition::BoundaryPatch(Box::new(updated)))
 }
 
-fn edit_planar_surfacing(
+fn edit_surfacing_boundary_patch(
     s: &SurfacingFeatureDefinition,
-    tol: f64,
+    val: f64,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let mut op = s.operation().clone();
-    if let SurfacingOperation::SetPlanar { planarity_tol, .. } = &mut op {
-        *planarity_tol = tol;
+    match &mut op {
+        SurfacingOperation::SetPlanar { planarity_tol, .. } => {
+            *planarity_tol = positive_finite(val, "boundaryPatch.edit", "tolerance")?;
+        }
+        SurfacingOperation::Square { crown, .. } => {
+            *crown = finite_scalar(val, "boundaryPatch.edit", "crown")?;
+        }
+        _ => return Err(wire_err("boundaryPatch.edit", "SetPlanar or Square op")),
     }
     rebuild_surfacing(s, op, "boundaryPatch.edit")
+}
+
+fn positive_finite(val: f64, subject: &str, name: &str) -> Result<f64, DomainError> {
+    if !val.is_finite() || val <= 0.0 {
+        return Err(wire_err(
+            subject,
+            format!("positive finite {name}, got {val}"),
+        ));
+    }
+    Ok(val)
+}
+
+fn finite_scalar(val: f64, subject: &str, name: &str) -> Result<f64, DomainError> {
+    if !val.is_finite() {
+        return Err(wire_err(subject, format!("finite {name}, got {val}")));
+    }
+    Ok(val)
 }
 
 pub(super) fn ruled_scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> Vec<FeatureScalar> {
@@ -210,7 +254,7 @@ pub(super) fn fill_edit(
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let val = first_scalar_f64(req)?;
+    let val = finite_scalar(first_scalar_f64(req)?, "fillSurface.edit", "crown")?;
     let PartFeatureDefinition::Surfacing(s) = current else {
         return Err(wire_err("fillSurface.edit", "FillSurface definition"));
     };
