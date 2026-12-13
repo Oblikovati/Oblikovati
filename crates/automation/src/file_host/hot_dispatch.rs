@@ -12,10 +12,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
             METHOD_PARAMETERS_SET => Some(command_owner::edit(self.files, method, request)),
             METHOD_SKETCH_SOLVE => Some(crate::sketches::solve_command(self.files, request)),
             METHOD_SKETCH_PROFILES => {
-                let policy = self
-                    .aux
-                    .extrusion
-                    .and_then(|backend| backend.replay_policy());
+                let policy = self.extrusion.and_then(|backend| backend.replay_policy());
                 Some(
                     decode(method, request).and_then(|args| {
                         crate::sketches::profiles::query(self.files, args, policy)

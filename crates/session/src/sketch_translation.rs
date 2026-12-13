@@ -3,7 +3,10 @@ use crate::{CommandError, DocumentSession, TransactionObserver};
 use oblikovati_model::{
     document_sketch::DocumentSketchId,
     history::DocumentSnapshot,
-    sketch::{Sketch2D, SketchConstraintId, SketchEntityId, SketchError, SketchSelectionTransform},
+    sketch::{
+        Sketch2D, SketchConstraintId, SketchEntityId, SketchError, SketchPoint2D,
+        SketchSelectionTransform,
+    },
 };
 use oblikovati_solve::nonlinear::{SolveOptions, SolveTermination};
 /// Solved private geometry and the selected entities for a transform preview.
@@ -27,11 +30,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
         self.preview_sketch_transform_without_constraints(sketch, entities, &[], transform)
     }
     /// Preview a transform after dropping blocking constraints, without changing history.
-    ///
-    /// # Example
-    /// ```no_run
-    /// fn f<O: oblikovati_session::TransactionObserver>(s: &oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, e: &[oblikovati_model::sketch::SketchEntityId]) { let _ = s.preview_sketch_transform_without_constraints(sk, e, &[], oblikovati_model::sketch::SketchSelectionTransform::Move([1.0, 0.0])); }
-    /// ```
+    /// Example: `session.preview_sketch_transform_without_constraints(sketch, &[line], &[lock], transform)?`.
     pub fn preview_sketch_transform_without_constraints(
         &self,
         sketch: DocumentSketchId,
@@ -39,31 +38,24 @@ impl<O: TransactionObserver> DocumentSession<O> {
         remove_constraints: &[SketchConstraintId],
         transform: SketchSelectionTransform,
     ) -> Result<SketchTransformPreview, CommandError<SketchError>> {
-        self.preview_transform_impl(sketch, entities, remove_constraints, transform, false)
-    }
-
-    fn preview_transform_impl(
-        &self,
-        sketch: DocumentSketchId,
-        entities: &[SketchEntityId],
-        remove_constraints: &[SketchConstraintId],
-        transform: SketchSelectionTransform,
-        detach: bool,
-    ) -> Result<SketchTransformPreview, CommandError<SketchError>> {
-        let opts = self.sketch_options;
+        let options = self.sketch_options;
         self.preview_projected(
-            |snap, res| {
-                apply_pinned_transform_detaching(
-                    snap,
+            |snapshot, _| {
+                apply_pinned_transform(
+                    snapshot,
                     sketch,
                     entities,
                     remove_constraints,
                     transform,
-                    opts,
-                    detach.then_some(res),
+                    options,
                 )
             },
-            |snap, _| crate::sketch_scale::sketch_transform_preview(snap, sketch, entities),
+            |snapshot, _| {
+                Ok(SketchTransformPreview {
+                    geometry: snapshot.sketches.get(sketch)?.geometry().clone(),
+                    members: entities.to_vec(),
+                })
+            },
         )
     }
     /// Move selected defining points through history and current constraint/projection recompute.
@@ -134,11 +126,7 @@ impl<O: TransactionObserver> DocumentSession<O> {
         })
     }
     /// Preview a transform after dropping blocking constraints and detaching shared points.
-    ///
-    /// # Example
-    /// ```no_run
-    /// fn f<O: oblikovati_session::TransactionObserver>(s: &oblikovati_session::DocumentSession<O>, sk: oblikovati_model::document_sketch::DocumentSketchId, e: &[oblikovati_model::sketch::SketchEntityId]) { let _ = s.preview_sketch_transform_detaching(sk, e, &[], oblikovati_model::sketch::SketchSelectionTransform::Move([1.0, 0.0])); }
-    /// ```
+    /// Example: `session.preview_sketch_transform_detaching(sketch, &[line], &[lock], transform)?`.
     pub fn preview_sketch_transform_detaching(
         &self,
         sketch: DocumentSketchId,
@@ -146,7 +134,26 @@ impl<O: TransactionObserver> DocumentSession<O> {
         remove_constraints: &[SketchConstraintId],
         transform: SketchSelectionTransform,
     ) -> Result<SketchTransformPreview, CommandError<SketchError>> {
-        self.preview_transform_impl(sketch, entities, remove_constraints, transform, true)
+        let options = self.sketch_options;
+        self.preview_projected(
+            |snapshot, reservations| {
+                apply_pinned_transform_detaching(
+                    snapshot,
+                    sketch,
+                    entities,
+                    remove_constraints,
+                    transform,
+                    options,
+                    Some(reservations),
+                )
+            },
+            |snapshot, _| {
+                Ok(SketchTransformPreview {
+                    geometry: snapshot.sketches.get(sketch)?.geometry().clone(),
+                    members: entities.to_vec(),
+                })
+            },
+        )
     }
     /// Remove blocking constraints, detach shared points, and apply a rigid edit in one history step.
     /// Example: `session.transform_sketch_entities_detaching(sketch, &entities, &locks, transform)?;`.
@@ -208,14 +215,7 @@ fn apply_pinned_transform_detaching(
         geometry.detach_shared_points(entities, &mut || ids.allocate_sketch_entity())?;
     }
     let selected = geometry.transform_entities(entities, transform)?;
-    let projected = snapshot.resolve_sketch_projected_points(sketch)?;
-    let anchors = crate::sketch_scale::pinned_anchors(
-        &projected,
-        &geometry,
-        &selected,
-        transform,
-        "transform",
-    )?;
+    let anchors = transform_anchors(snapshot, sketch, &geometry, &selected, transform)?;
     let solved =
         geometry.solve_with_grounded_points(&snapshot.parameters, &anchors, options, || false)?;
     if solved.numerical().termination != SolveTermination::Converged {
@@ -228,4 +228,27 @@ fn apply_pinned_transform_detaching(
         .sketches
         .replace_geometry(sketch, solved.into_candidate())?;
     Ok(selected)
+}
+fn transform_anchors(
+    snapshot: &DocumentSnapshot,
+    sketch: DocumentSketchId,
+    geometry: &Sketch2D,
+    selected: &[SketchEntityId],
+    transform: SketchSelectionTransform,
+) -> Result<Vec<SketchPoint2D>, SketchError> {
+    let mut anchors = snapshot.resolve_sketch_projected_points(sketch)?;
+    for id in selected {
+        let target = *geometry.point(*id)?;
+        if let Some(reference) = anchors.iter().find(|anchor| anchor.id == *id) {
+            if reference.position != target.position {
+                return Err(SketchError::Definition(format!(
+                    "transform {transform:?} point {id:?}: expected its projected position {:?}, received {:?}",
+                    reference.position, target.position
+                )));
+            }
+        } else {
+            anchors.push(target);
+        }
+    }
+    Ok(anchors)
 }

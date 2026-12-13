@@ -256,7 +256,12 @@ pub(super) fn drive<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
                         }
                     }
                 }
-                super::replace_spatial_recipe(snapshot, &recipe)
+                let updated = SpatialSketch::from_recipe(&recipe).map_err(Error)?;
+                snapshot
+                    .sketches
+                    .replace_spatial(updated)
+                    .map_err(api_error)?;
+                Ok(())
             },
             |_snapshot, ()| encode(&OKResult { ok: true }),
         )
