@@ -309,10 +309,10 @@ fn chain_link_three_extrude_body_mirror_retains_prior_splits_and_doubles_volume(
         (pre_vol - 0.41055).abs() < 1e-4,
         "expected pre-mirror volume ~0.41055 cm^3, saw {pre_vol:.6}"
     );
+    let pre_faces = pre_body.face_reference_keys(&history, doc).unwrap();
+    let pre_splits = pre_body.split_topology_keys().unwrap().clone();
     assert!(
-        pre_body
-            .split_topology_keys()
-            .is_some_and(|splits| !splits.is_empty()),
+        !pre_splits.is_empty(),
         "expected prior split keys from Extrude3 joining onto Extrude2 (#4352)"
     );
 
@@ -353,5 +353,37 @@ fn chain_link_three_extrude_body_mirror_retains_prior_splits_and_doubles_volume(
     assert!(
         (post_vol - 2.0 * pre_vol).abs() < 1e-4,
         "expected post-mirror volume ~0.82110 cm^3, saw {post_vol:.6}"
+    );
+    let post_faces = post_body.face_reference_keys(&history, doc).unwrap();
+    assert_eq!(
+        post_faces.len(),
+        2 * pre_faces.len(),
+        "disjoint mirror join should preserve original faces and add reflected faces"
+    );
+    let pre_set: std::collections::BTreeSet<&[u8]> = pre_faces.iter().map(Vec::as_slice).collect();
+    for orig in &pre_faces {
+        assert!(
+            post_faces.contains(orig),
+            "expected pre-mirror face key to remain live after disjoint mirror join"
+        );
+    }
+    for reflected in post_faces
+        .iter()
+        .filter(|k| !pre_set.contains(k.as_slice()))
+    {
+        let derived = crate::identity::DerivedReferenceName::decode(reflected)
+            .expect("reflected mirror face must be provenance-derived, not enumerated");
+        assert!(
+            derived
+                .parents()
+                .iter()
+                .any(|p| pre_set.contains(p.as_slice())),
+            "reflected mirror face must reference its source face key"
+        );
+    }
+    assert_eq!(
+        post_body.split_topology_keys(),
+        Some(&pre_splits),
+        "expected prior split keys to be retained verbatim after mirror join"
     );
 }

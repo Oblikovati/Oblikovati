@@ -20,6 +20,7 @@ use crate::{
     vec3,
 };
 use martensite_tkbrep::topods::Shape;
+use martensite_tkmath::gp::{Point3, Vector3};
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPITransform;
 
 pub(super) enum PatternPrismSeed {
@@ -127,16 +128,24 @@ pub(super) fn transform_sketch_plane(
     plane: SketchPlane,
     motion: &ResolvedBodyMotion,
 ) -> Result<SketchPlane, String> {
+    let trsf = rigid_motion::compose(&[to_rigid_motion(motion)])?;
     let recipe = plane.recipe();
-    let origin = transform_point(recipe.origin, motion)?;
-    let raw_x = transform_vector(recipe.x_axis, motion)?;
-    let raw_n = transform_vector(plane.normal(), motion)?;
-    let unit_x = normalize_unit(raw_x, "transformed x-axis")?;
-    let unit_n = normalize_unit(raw_n, "transformed normal")?;
+    let p = Point3::new(recipe.origin[0], recipe.origin[1], recipe.origin[2]).transformed(trsf);
+    let x = Vector3::new(recipe.x_axis[0], recipe.x_axis[1], recipe.x_axis[2]).transformed(trsf);
+    let n = plane.normal();
+    let n = Vector3::new(n[0], n[1], n[2]).transformed(trsf);
+    let unit_n = vec3::normalize([n.x(), n.y(), n.z()], DIRECTION_TOL).ok_or_else(|| {
+        format!(
+            "transformed normal {:?}: expected nonzero finite axis",
+            [n.x(), n.y(), n.z()]
+        )
+    })?;
     // Choose right-handed `y' = n' x x'` so reflections still keep `x' x y' = R(normal)`.
-    let unit_y = normalize_unit(vec3::cross(unit_n, unit_x), "transformed y-axis")?;
-    let ortho_x = normalize_unit(vec3::cross(unit_y, unit_n), "orthogonalized x-axis")?;
-    SketchPlane::new(origin, ortho_x, unit_y, plane.options()).map_err(|cause| cause.to_string())
+    let unit_y = vec3::normalize(vec3::cross(unit_n, [x.x(), x.y(), x.z()]), DIRECTION_TOL)
+        .ok_or_else(|| "transformed y-axis: expected orthogonal frame".to_string())?;
+    let ortho_x = vec3::cross(unit_y, unit_n);
+    SketchPlane::new([p.x(), p.y(), p.z()], ortho_x, unit_y, plane.options())
+        .map_err(|cause| cause.to_string())
 }
 
 /// Build an inverted outside-the-profile slab cut tool for one mirrored or patterned occurrence (#4350).
@@ -425,61 +434,6 @@ fn prism_profile_selections<'a>(
 
 fn symmetric_tool_tag(source: FeatureId, occ_idx: usize, part_idx: usize) -> String {
     format!("sym-pat-s{}-o{}-p{}", source.0, occ_idx + 1, part_idx + 1)
-}
-
-fn transform_point(point: [f64; 3], motion: &ResolvedBodyMotion) -> Result<[f64; 3], String> {
-    let origin = match motion {
-        ResolvedBodyMotion::Translation(delta) => return Ok(vec3::add(point, *delta)),
-        ResolvedBodyMotion::Rotation { origin, .. }
-        | ResolvedBodyMotion::Reflection { origin, .. } => *origin,
-    };
-    let offset = transform_vector(vec3::sub(point, origin), motion)?;
-    Ok(vec3::add(origin, offset))
-}
-
-fn transform_vector(vector: [f64; 3], motion: &ResolvedBodyMotion) -> Result<[f64; 3], String> {
-    match motion {
-        ResolvedBodyMotion::Translation(_) => Ok(vector),
-        ResolvedBodyMotion::Rotation {
-            direction, radians, ..
-        } => {
-            let axis = normalize_unit(*direction, "rotation direction")?;
-            rotate_vector(vector, axis, *radians)
-        }
-        ResolvedBodyMotion::Reflection { normal, .. } => {
-            let unit_n = normalize_unit(*normal, "reflection normal")?;
-            Ok(reflect_vector(vector, unit_n))
-        }
-    }
-}
-
-fn rotate_vector(vector: [f64; 3], unit_axis: [f64; 3], radians: f64) -> Result<[f64; 3], String> {
-    if !radians.is_finite() {
-        return Err(format!(
-            "rotation angle {radians:?}: expected finite radians"
-        ));
-    }
-    let (sin_a, cos_a) = radians.sin_cos();
-    let k_dot_v = vec3::dot(unit_axis, vector);
-    let k_cross_v = vec3::cross(unit_axis, vector);
-    let parallel = vec3::scale(unit_axis, k_dot_v * (1.0 - cos_a));
-    Ok(vec3::add(
-        vec3::add(vec3::scale(vector, cos_a), vec3::scale(k_cross_v, sin_a)),
-        parallel,
-    ))
-}
-
-fn reflect_vector(vector: [f64; 3], unit_normal: [f64; 3]) -> [f64; 3] {
-    let twice_proj = 2.0 * vec3::dot(vector, unit_normal);
-    vec3::sub(vector, vec3::scale(unit_normal, twice_proj))
-}
-
-fn normalize_unit(vector: [f64; 3], label: &str) -> Result<[f64; 3], String> {
-    if !vector.iter().all(|value| value.is_finite()) {
-        return Err(format!("{label} {vector:?}: expected finite coordinates"));
-    }
-    vec3::normalize(vector, DIRECTION_TOL)
-        .ok_or_else(|| format!("{label} {vector:?}: expected a nonzero finite direction"))
 }
 
 #[cfg(test)]

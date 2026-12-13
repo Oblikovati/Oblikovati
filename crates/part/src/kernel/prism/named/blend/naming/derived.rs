@@ -16,7 +16,19 @@ macro_rules! tagged_shell_ctors {
                 shape: Shape,
                 resolution: Option<PrismResolution>,
             ) -> Result<Self, String> {
-                Self::from_preserving_body(history, document, feature, $tag, primary_body, deleted, shape, resolution)
+                let active_body = derived_body_key(document, feature, $tag, 1)?;
+                Self::from_tagged_shell_with_bodies(DerivedNamingSpec {
+                    history,
+                    document,
+                    feature,
+                    tag: $tag,
+                    ordinal: 1,
+                    primary_body,
+                    active_body,
+                    deleted,
+                    shape,
+                    resolution,
+                })
             }
         )+
     };
@@ -33,6 +45,19 @@ macro_rules! tagged_shell_ctors {
             }
         )+
     };
+}
+
+pub(super) struct DerivedNamingSpec<'a> {
+    pub(super) history: &'a DocumentEditHistory,
+    pub(super) document: DocumentGuid,
+    pub(super) feature: FeatureId,
+    pub(super) tag: &'a str,
+    pub(super) ordinal: u64,
+    pub(super) primary_body: Vec<u8>,
+    pub(super) active_body: Vec<u8>,
+    pub(super) deleted: Vec<Vec<u8>>,
+    pub(super) shape: Shape,
+    pub(super) resolution: Option<PrismResolution>,
 }
 
 impl BlendNamedTopology {
@@ -63,19 +88,19 @@ impl BlendNamedTopology {
         shape: Shape,
         resolution: Option<PrismResolution>,
     ) -> Result<Self, String> {
-        let body = SemanticReferenceName::new(document, feature.0, 4, tag, "body", &[ordinal])?
-            .encode()?;
-        Self::from_derived_with_bodies(
+        let body = derived_body_key(document, feature, tag, ordinal)?;
+        Self::from_derived_with_bodies(DerivedNamingSpec {
             history,
             document,
             feature,
+            tag,
             ordinal,
-            body.clone(),
-            body,
-            Vec::new(),
+            primary_body: body.clone(),
+            active_body: body,
+            deleted: Vec::new(),
             shape,
             resolution,
-        )
+        })
     }
 
     pub(crate) fn from_derived(
@@ -142,106 +167,44 @@ impl BlendNamedTopology {
         shape: Shape,
         resolution: Option<PrismResolution>,
     ) -> Result<Self, String> {
-        let active_body =
-            SemanticReferenceName::new(document, feature.0, 4, tag, "body", &[1])?.encode()?;
-        Self::from_derived_with_bodies(
+        let active_body = derived_body_key(document, feature, tag, 1)?;
+        Self::from_derived_with_bodies(DerivedNamingSpec {
             history,
             document,
             feature,
-            1,
+            tag,
+            ordinal: 1,
             primary_body,
             active_body,
             deleted,
             shape,
             resolution,
-        )
+        })
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn from_derived_with_bodies(
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        feature: FeatureId,
-        ordinal: u64,
-        primary_body: Vec<u8>,
-        active_body: Vec<u8>,
-        deleted: Vec<Vec<u8>>,
-        shape: Shape,
-        resolution: Option<PrismResolution>,
-    ) -> Result<Self, String> {
-        let source_faces = shapes(&shape, ShapeEnum::Face)?;
-        let mut faces = Vec::with_capacity(source_faces.len());
-        for (index, face) in source_faces.into_iter().enumerate() {
-            let ordinals = entity_ordinals(ordinal, index);
-            let name = SemanticReferenceName::new(
-                document,
-                feature.0,
-                1,
-                "derived-part",
-                "face",
-                &ordinals,
-            )?
-            .encode()?;
-            faces.push((name, face));
-        }
+    pub(super) fn from_derived_with_bodies(spec: DerivedNamingSpec<'_>) -> Result<Self, String> {
+        let faces = tag_derived_entities(&spec, "derived-part", ShapeEnum::Face)?;
         require_unique(&faces)?;
-        let edges = incident_names(document, feature, &shape, ShapeEnum::Edge, 2, &faces)?;
-        Self::finalize_derived_with_edges(
-            history,
-            document,
-            feature,
-            active_body,
-            primary_body,
-            deleted,
-            shape,
-            resolution,
-            faces,
-            edges,
-        )
+        let edges = derived_incident(&spec, ShapeEnum::Edge, 2, &faces)?;
+        Self::finalize_derived_with_edges(spec, faces, edges)
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn finalize_derived_with_edges(
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        feature: FeatureId,
-        active_body: Vec<u8>,
-        primary_body: Vec<u8>,
-        deleted: Vec<Vec<u8>>,
-        shape: Shape,
-        resolution: Option<PrismResolution>,
+    pub(super) fn finalize_derived_with_edges(
+        spec: DerivedNamingSpec<'_>,
         faces: Vec<(Vec<u8>, Shape)>,
         edges: Vec<(Vec<u8>, Shape)>,
     ) -> Result<Self, String> {
-        let vertices = incident_names(document, feature, &shape, ShapeEnum::Vertex, 3, &edges)?;
-        let mut body_entries = vec![(active_body.clone(), shape.clone())];
-        if primary_body != active_body {
-            body_entries.push((primary_body.clone(), shape.clone()));
-        }
-        let entries: Vec<_> = body_entries
-            .into_iter()
-            .chain(faces)
-            .chain(edges)
-            .chain(vertices)
-            .collect();
-        let bindings = ExactReferenceBindings::from_entries(
-            document,
-            history.evaluation_scope(),
-            entries.clone(),
-        )?;
-        verify_round_trip(&bindings, history, document, &entries)?;
-        let live = bindings
-            .encoded_keys(history, document)?
-            .map(<[u8]>::to_vec)
-            .collect();
+        let vertices = derived_incident(&spec, ShapeEnum::Vertex, 3, &edges)?;
+        let entries = collect_derived_entries(&spec, faces, edges, vertices);
+        let (bindings, live) = bind_derived_entries(spec.history, spec.document, entries)?;
         Ok(Self::from_derived_bindings(
-            resolution,
+            spec.resolution,
             live,
-            deleted,
+            spec.deleted,
             bindings,
-            active_body,
-            primary_body,
-            shape,
+            spec.active_body,
+            spec.primary_body,
+            spec.shape,
         ))
     }
 
@@ -260,33 +223,6 @@ impl BlendNamedTopology {
         from_trimmed_shell_preserving_body => "surface-trim",
         from_repair_shape_preserving_body => "repair-bodies",
     );
-
-    #[allow(clippy::too_many_arguments)]
-    fn from_preserving_body(
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        feature: FeatureId,
-        tag: &str,
-        primary_body: Vec<u8>,
-        deleted: Vec<Vec<u8>>,
-        shape: Shape,
-        resolution: Option<PrismResolution>,
-    ) -> Result<Self, String> {
-        let active_body =
-            SemanticReferenceName::new(document, feature.0, 4, tag, "body", &[1])?.encode()?;
-        Self::from_tagged_shell_with_bodies(
-            history,
-            document,
-            feature,
-            tag,
-            1,
-            primary_body,
-            active_body,
-            deleted,
-            shape,
-            resolution,
-        )
-    }
 
     pub(crate) fn from_copy_object_shell(
         history: &DocumentEditHistory,
@@ -309,16 +245,19 @@ impl BlendNamedTopology {
         shape: Shape,
         resolution: Option<PrismResolution>,
     ) -> Result<Self, String> {
-        Self::from_preserving_body(
+        let active_body = derived_body_key(document, feature, tag, 1)?;
+        Self::from_tagged_shell_with_bodies(DerivedNamingSpec {
             history,
             document,
             feature,
             tag,
+            ordinal: 1,
             primary_body,
-            Vec::new(),
+            active_body,
+            deleted: Vec::new(),
             shape,
             resolution,
-        )
+        })
     }
 
     pub(crate) fn from_freeform_solid(
@@ -368,70 +307,116 @@ impl BlendNamedTopology {
         shape: Shape,
         resolution: Option<PrismResolution>,
     ) -> Result<Self, String> {
-        let body =
-            SemanticReferenceName::new(document, feature.0, 4, tag, "body", &[1])?.encode()?;
-        Self::from_tagged_shell_with_bodies(
+        let body = derived_body_key(document, feature, tag, 1)?;
+        Self::from_tagged_shell_with_bodies(DerivedNamingSpec {
             history,
             document,
             feature,
             tag,
-            1,
-            body.clone(),
-            body,
-            Vec::new(),
+            ordinal: 1,
+            primary_body: body.clone(),
+            active_body: body,
+            deleted: Vec::new(),
             shape,
             resolution,
-        )
+        })
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn from_tagged_shell_with_bodies(
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        feature: FeatureId,
-        tag: &str,
-        ordinal: u64,
-        primary_body: Vec<u8>,
-        active_body: Vec<u8>,
-        deleted: Vec<Vec<u8>>,
-        shape: Shape,
-        resolution: Option<PrismResolution>,
+        spec: DerivedNamingSpec<'_>,
     ) -> Result<Self, String> {
-        let faces = shapes(&shape, ShapeEnum::Face)?
-            .into_iter()
-            .enumerate()
-            .map(|(index, face)| {
-                let ordinals = entity_ordinals(ordinal, index);
-                let name =
-                    SemanticReferenceName::new(document, feature.0, 1, tag, "face", &ordinals)?
-                        .encode()?;
-                Ok((name, face))
-            })
-            .collect::<Result<Vec<_>, String>>()?;
-        let edges = shapes(&shape, ShapeEnum::Edge)?
-            .into_iter()
-            .enumerate()
-            .map(|(index, edge)| {
-                let ordinals = entity_ordinals(ordinal, index);
-                let name =
-                    SemanticReferenceName::new(document, feature.0, 2, tag, "edge", &ordinals)?
-                        .encode()?;
-                Ok((name, edge))
-            })
-            .collect::<Result<Vec<_>, String>>()?;
-        Self::finalize_derived_with_edges(
-            history,
-            document,
-            feature,
-            active_body,
-            primary_body,
-            deleted,
-            shape,
-            resolution,
-            faces,
-            edges,
-        )
+        let faces = tag_derived_entities(&spec, spec.tag, ShapeEnum::Face)?;
+        let edges = tag_derived_entities(&spec, spec.tag, ShapeEnum::Edge)?;
+        Self::finalize_derived_with_edges(spec, faces, edges)
     }
+}
+
+pub(super) fn derived_body_key(
+    document: DocumentGuid,
+    feature: FeatureId,
+    tag: &str,
+    ordinal: u64,
+) -> Result<Vec<u8>, String> {
+    SemanticReferenceName::new(document, feature.0, 4, tag, "body", &[ordinal])?.encode()
+}
+
+fn bind_derived_entries(
+    history: &DocumentEditHistory,
+    document: DocumentGuid,
+    entries: Vec<(Vec<u8>, Shape)>,
+) -> Result<(ExactReferenceBindings<Shape>, Vec<Vec<u8>>), String> {
+    let bindings = ExactReferenceBindings::from_entries(
+        document,
+        history.evaluation_scope(),
+        entries.clone(),
+    )?;
+    verify_round_trip(&bindings, history, document, &entries)?;
+    let live = bindings
+        .encoded_keys(history, document)?
+        .map(<[u8]>::to_vec)
+        .collect();
+    Ok((bindings, live))
+}
+
+fn collect_derived_entries(
+    spec: &DerivedNamingSpec<'_>,
+    faces: Vec<(Vec<u8>, Shape)>,
+    edges: Vec<(Vec<u8>, Shape)>,
+    vertices: Vec<(Vec<u8>, Shape)>,
+) -> Vec<(Vec<u8>, Shape)> {
+    let mut entries = vec![(spec.active_body.clone(), spec.shape.clone())];
+    if spec.primary_body != spec.active_body {
+        entries.push((spec.primary_body.clone(), spec.shape.clone()));
+    }
+    entries.extend(faces);
+    entries.extend(edges);
+    entries.extend(vertices);
+    entries
+}
+
+fn tag_derived_entities(
+    spec: &DerivedNamingSpec<'_>,
+    tag: &str,
+    kind: ShapeEnum,
+) -> Result<Vec<(Vec<u8>, Shape)>, String> {
+    let (ref_kind, role) = derived_kind_role(kind)?;
+    let (doc, fid) = (spec.document, spec.feature.0);
+    shapes(&spec.shape, kind)?
+        .into_iter()
+        .enumerate()
+        .map(|(index, entity)| {
+            let ordinals = entity_ordinals(spec.ordinal, index);
+            let name =
+                SemanticReferenceName::new(doc, fid, ref_kind, tag, role, &ordinals)?.encode()?;
+            Ok((name, entity))
+        })
+        .collect()
+}
+
+fn derived_kind_role(kind: ShapeEnum) -> Result<(u32, &'static str), String> {
+    match kind {
+        ShapeEnum::Face => Ok((1, "face")),
+        ShapeEnum::Edge => Ok((2, "edge")),
+        _ => Err(format!(
+            "derived entity kind {kind:?}: expected face or edge"
+        )),
+    }
+}
+
+fn derived_incident(
+    spec: &DerivedNamingSpec<'_>,
+    kind: ShapeEnum,
+    ref_kind: u32,
+    parents: &[(Vec<u8>, Shape)],
+) -> Result<Vec<(Vec<u8>, Shape)>, String> {
+    incident_names(
+        spec.document,
+        spec.feature,
+        &spec.shape,
+        kind,
+        ref_kind,
+        parents,
+    )
 }
 
 fn entity_ordinals(body_ordinal: u64, entity_index: usize) -> Vec<u64> {
