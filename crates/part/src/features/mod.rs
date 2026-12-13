@@ -34,6 +34,7 @@ mod wire_plane_ref;
 mod wire_surfacing;
 mod wire_surfacing_align;
 mod wire_surfacing_curves;
+mod wire_surfacing_curves_snap;
 mod wire_surfacing_cv;
 mod wire_surfacing_deform;
 mod wire_surfacing_fill;

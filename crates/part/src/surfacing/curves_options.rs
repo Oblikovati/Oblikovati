@@ -3,9 +3,12 @@
 //! and chord-length natural cubic B-spline interpolation (M49, #4250, UI-COMPARE §§1, 4).
 
 use super::curves::NurbsCurve3D;
+use super::curves_interp_rational::interpolate_edit_points_rational_with_snaps;
 use super::curves_math::{
     averaged_knots, basis_funs_ders, clamped_uniform_knots, find_span, solve_linear_system_3d,
 };
+pub use super::curves_snap::CurveSnapConstraint;
+use super::curves_snap::snap_cv_curve_endpoints;
 use crate::vec3;
 use serde::{Deserialize, Serialize};
 
@@ -192,6 +195,94 @@ impl NurbsCurve3D {
                 build_global_edit_point_curve(resolved_deg, points, &params)
             }
         }
+    }
+
+    /// Construct an Edit-Point curve passing through every point in `points` while honoring
+    /// explicit rational `weights` and/or explicit clamped `knots` by solving the exact rational
+    /// B-spline collocation system `sum_i R_{i,p}(t_k) P_i = Q_k`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_part::legacy::surfacing::{KnotSpacing, NurbsCurve3D};
+    /// let pts = [[0., 0., 0.], [1., 2., 0.], [3., 1., 0.], [4., 0., 0.]];
+    /// let w = [1.0, 3.0, 2.0, 1.0];
+    /// let curve = NurbsCurve3D::interpolate_edit_points_rational(
+    ///     3, &pts, KnotSpacing::Chord, false, Some(&w), None,
+    /// ).unwrap();
+    /// assert_eq!(curve.weights.as_deref(), Some(w.as_slice()));
+    /// ```
+    pub fn interpolate_edit_points_rational(
+        degree: usize,
+        points: &[[f64; 3]],
+        knot_spacing: KnotSpacing,
+        progressive_degree: bool,
+        weights: Option<&[f64]>,
+        knots: Option<&[f64]>,
+    ) -> Result<Self, String> {
+        interpolate_edit_points_rational_with_snaps(
+            degree,
+            points,
+            knot_spacing,
+            progressive_degree,
+            weights,
+            knots,
+            None,
+            None,
+        )
+    }
+
+    /// Construct an Edit-Point curve interpolating `points` with optional rational `weights`,
+    /// custom `knots`, and G0-G3 `start_snap` / `end_snap` endpoint constraints.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_part::legacy::surfacing::{KnotSpacing, NurbsCurve3D};
+    /// let pts = [[0., 0., 0.], [1., 1., 0.], [2., 0., 0.]];
+    /// let curve = NurbsCurve3D::interpolate_edit_points_with_snaps(
+    ///     2, &pts, KnotSpacing::Chord, false, None, None, None, None,
+    /// ).unwrap();
+    /// assert_eq!(curve.degree, 2);
+    /// ```
+    #[allow(clippy::too_many_arguments)]
+    pub fn interpolate_edit_points_with_snaps(
+        degree: usize,
+        points: &[[f64; 3]],
+        knot_spacing: KnotSpacing,
+        progressive_degree: bool,
+        weights: Option<&[f64]>,
+        knots: Option<&[f64]>,
+        start_snap: Option<&CurveSnapConstraint>,
+        end_snap: Option<&CurveSnapConstraint>,
+    ) -> Result<Self, String> {
+        interpolate_edit_points_rational_with_snaps(
+            degree,
+            points,
+            knot_spacing,
+            progressive_degree,
+            weights,
+            knots,
+            start_snap,
+            end_snap,
+        )
+    }
+
+    /// Apply G0-G3 endpoint snap constraints directly to this clamped CV curve's control points.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_part::legacy::surfacing::NurbsCurve3D;
+    /// let curve = NurbsCurve3D::from_cvs(
+    ///     3, vec![[0., 0., 0.], [1., 1., 0.], [2., 1., 0.], [3., 0., 0.]], None,
+    /// ).unwrap();
+    /// let unchanged = curve.clone().with_endpoint_snaps(None, None).unwrap();
+    /// assert_eq!(unchanged, curve);
+    /// ```
+    pub fn with_endpoint_snaps(
+        self,
+        start_snap: Option<&CurveSnapConstraint>,
+        end_snap: Option<&CurveSnapConstraint>,
+    ) -> Result<Self, String> {
+        snap_cv_curve_endpoints(self, start_snap, end_snap)
     }
 }
 

@@ -26,9 +26,9 @@ pub(super) fn refresh_curve3d(
         SurfacingCurveKind::RebuildCurve => refresh_rebuilt_curve(curve, ctx),
         SurfacingCurveKind::FairCurve => refresh_faired_curve(curve, ctx),
         SurfacingCurveKind::PlanarizeCurve => refresh_planarized_curve(curve, ctx),
-        SurfacingCurveKind::CvCurve
-        | SurfacingCurveKind::EditPointCurve
-        | SurfacingCurveKind::KeypointCurve => refresh_direct_curve(curve, ctx),
+        // CvCurve and EditPointCurve store optional endpoint-snap targets in `sketch_curve_refs`,
+        // not a replacement parent curve, so only KeypointCurve refreshes directly from `first_curve`.
+        SurfacingCurveKind::KeypointCurve => refresh_direct_curve(curve, ctx),
         _ => Ok(()),
     }
 }

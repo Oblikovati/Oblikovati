@@ -37,6 +37,8 @@ pub(in super::super) fn blend_curve_options_from_session(
         flip_end,
         end_a: None,
         end_b: None,
+        param_a: None,
+        param_b: None,
     })
 }
 
