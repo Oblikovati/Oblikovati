@@ -56,21 +56,28 @@ pub(crate) fn wire_add(
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let args: featureargs::Sculpt = deserialize_dto(v, featureargs::KIND_SCULPT)?;
-    let operation = parse_operation(&args.operation)?;
     let evaluated = eval.evaluate(doc)?;
-    let surfaces = resolve_sculpt_surfaces(&evaluated, &args)?;
-    let target_solid = resolve_sculpt_target(&evaluated, operation, &args)?;
-    let recipe = SculptRecipe {
-        version: 1,
-        operation,
-        surfaces,
-        target_solid,
-    };
+    let recipe = build_sculpt_recipe(&evaluated, &args)?;
     let def = SculptDefinition::from_recipe(recipe).map_err(|e| wire_err("sculpt", e))?;
     Ok((
         json_name(v, "Sculpt"),
         PartFeatureDefinition::Sculpt(Box::new(def)),
     ))
+}
+
+fn build_sculpt_recipe(
+    evaluated: &crate::eval::EvaluatedPart,
+    args: &featureargs::Sculpt,
+) -> Result<SculptRecipe, DomainError> {
+    let operation = parse_operation(&args.operation)?;
+    let surfaces = resolve_sculpt_surfaces(evaluated, args)?;
+    let target_solid = resolve_sculpt_target(evaluated, operation, args)?;
+    Ok(SculptRecipe {
+        version: 1,
+        operation,
+        surfaces,
+        target_solid,
+    })
 }
 
 fn resolve_sculpt_target(
@@ -132,23 +139,26 @@ fn resolve_sculpt_surfaces(
 fn collect_all_surface_bodies(
     evaluated: &crate::eval::EvaluatedPart,
 ) -> Result<Vec<SculptSurfaceSelection>, DomainError> {
-    let scope = evaluated.scope();
-    let guid = evaluated.document_guid();
     evaluated
         .evaluation()
         .ordered_bodies()
         .filter(|body| body.is_surface())
-        .map(|body| {
-            let key = body
-                .body_reference_key(scope, guid)
-                .map(<[u8]>::to_vec)
-                .map_err(|e| wire_err("sculpt surfaces", e))?;
-            Ok(SculptSurfaceSelection {
-                body: key,
-                side: SculptSurfaceSide::Direction1,
-            })
-        })
+        .map(|body| surface_selection_for_body(evaluated, body))
         .collect()
+}
+
+fn surface_selection_for_body(
+    evaluated: &crate::eval::EvaluatedPart,
+    body: &crate::kernel::NamedSolid,
+) -> Result<SculptSurfaceSelection, DomainError> {
+    let key = body
+        .body_reference_key(evaluated.scope(), evaluated.document_guid())
+        .map(<[u8]>::to_vec)
+        .map_err(|e| wire_err("sculpt surfaces", e))?;
+    Ok(SculptSurfaceSelection {
+        body: key,
+        side: SculptSurfaceSide::Direction1,
+    })
 }
 
 fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
@@ -170,16 +180,8 @@ fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Initia
     ])
 }
 
-fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<FeatureScalar> {
-    let PartFeatureDefinition::Sculpt(d) = def else {
-        return Vec::new();
-    };
-    let code = d.recipe().surfaces.first().map_or(0.0, |s| match s.side {
-        SculptSurfaceSide::Direction1 => 0.0,
-        SculptSurfaceSide::Direction2 => 1.0,
-        SculptSurfaceSide::Both => 2.0,
-    });
-    vec![scalar_int(0, "Surface Side", code)]
+fn scalars(_def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<FeatureScalar> {
+    Vec::new()
 }
 
 fn apply_edit(
@@ -192,28 +194,90 @@ fn apply_edit(
         return Err(wire_err("edit sculpt", "Sculpt definition"));
     };
     let mut recipe = d.recipe().clone();
-    if let Some(side) = parse_edit_side(req)?
-        && let Some(first) = recipe.surfaces.first_mut()
-    {
-        first.side = side;
+    if !apply_sculpt_edit(&mut recipe, req)? {
+        return Err(wire_err("edit sculpt", "Sculpt patch or side code 0..=2"));
     }
     let updated = SculptDefinition::from_recipe(recipe).map_err(|e| wire_err("edit sculpt", e))?;
     Ok(PartFeatureDefinition::Sculpt(Box::new(updated)))
 }
 
-fn parse_edit_side(req: &EditFeatureArgs) -> Result<Option<SculptSurfaceSide>, DomainError> {
-    if let Some(raw) = req
-        .args
-        .0
-        .as_ref()
-        .and_then(|v| v.get("direction").or_else(|| v.get("side")))
-        .and_then(Value::as_str)
-    {
-        return parse_side(raw).map(Some);
+fn apply_sculpt_edit(
+    recipe: &mut SculptRecipe,
+    req: &EditFeatureArgs,
+) -> Result<bool, DomainError> {
+    let from_dto = apply_edit_dto_patch(recipe, req.args.0.as_ref())?;
+    let from_scalar = apply_edit_scalar_side(recipe, req)?;
+    Ok(from_dto || from_scalar)
+}
+
+fn apply_edit_dto_patch(
+    recipe: &mut SculptRecipe,
+    raw: Option<&Value>,
+) -> Result<bool, DomainError> {
+    let Some(val) = raw.filter(|v| !v.is_null()) else {
+        return Ok(false);
+    };
+    let patch: featureargs::Sculpt = deserialize_dto(val, featureargs::KIND_SCULPT)?;
+    let mut mutated = false;
+    if !patch.operation.trim().is_empty() {
+        recipe.operation = parse_operation(&patch.operation)?;
+        mutated = true;
     }
-    Ok(scalar_f64_at(req, 0).map(|code| match code.round() as i64 {
-        1 => SculptSurfaceSide::Direction2,
-        2 => SculptSurfaceSide::Both,
-        _ => SculptSurfaceSide::Direction1,
-    }))
+    if let Some(entries) = patch.surfaces.as_deref().filter(|s| !s.is_empty()) {
+        apply_surface_side_patch(&mut recipe.surfaces, entries)?;
+        mutated = true;
+    }
+    Ok(mutated)
+}
+
+fn apply_surface_side_patch(
+    surfaces: &mut [SculptSurfaceSelection],
+    entries: &[featureargs::SculptSurface],
+) -> Result<(), DomainError> {
+    let count = surfaces.len();
+    for (idx, entry) in entries.iter().enumerate() {
+        let target = surfaces.get_mut(idx).ok_or_else(|| {
+            wire_err(
+                format!("sculpt surfaces[{idx}]"),
+                format!("index in 0..{count}"),
+            )
+        })?;
+        target.side = parse_side(&entry.direction)?;
+    }
+    Ok(())
+}
+
+fn apply_edit_scalar_side(
+    recipe: &mut SculptRecipe,
+    req: &EditFeatureArgs,
+) -> Result<bool, DomainError> {
+    let Some(code) = scalar_f64_at(req, 0) else {
+        return Ok(false);
+    };
+    let side = parse_strict_side_code(code)?;
+    let first = recipe
+        .surfaces
+        .first_mut()
+        .ok_or_else(|| wire_err("edit sculpt", "at least one sculpt surface"))?;
+    first.side = side;
+    Ok(true)
+}
+
+fn parse_strict_side_code(code: f64) -> Result<SculptSurfaceSide, DomainError> {
+    let rounded = code.round();
+    if (code - rounded).abs() > crate::tolerances::DIRECTION_TOL {
+        return Err(wire_err(
+            format!("sculpt side code {code}"),
+            "integer code 0 (direction1), 1 (direction2), or 2 (both)",
+        ));
+    }
+    match rounded as i64 {
+        0 => Ok(SculptSurfaceSide::Direction1),
+        1 => Ok(SculptSurfaceSide::Direction2),
+        2 => Ok(SculptSurfaceSide::Both),
+        other => Err(wire_err(
+            format!("sculpt side code {other}"),
+            "0 (direction1), 1 (direction2), or 2 (both)",
+        )),
+    }
 }

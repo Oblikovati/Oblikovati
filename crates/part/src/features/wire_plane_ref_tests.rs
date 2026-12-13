@@ -231,3 +231,198 @@ fn surfacing_symmetry_accepts_origin_and_custom_work_planes_and_rejects_unknown(
     .expect_err("unknown symmetry work plane must fail");
     assert!(err.to_string().contains("MissingSymPlane"), "{err}");
 }
+
+fn solid_volume(doc: &mut PartDocument, eval: &mut PartEvaluationService) -> f64 {
+    let ev = eval.evaluate(doc).expect("evaluate drafted solid");
+    ev.solid_body_properties(0)
+        .expect("solid properties")
+        .geometry
+        .volume
+}
+
+#[test]
+fn draft_pull_direction_flips_direction_and_changes_evaluated_volume() {
+    let (mut doc_pos, mut eval_pos, _, _, _) = sample_doc_with_box_and_plane();
+    let (mut doc_neg, mut eval_neg, _, _, _) = sample_doc_with_box_and_plane();
+    let side_geom = oblikovati_api::wire::featureargs::GeomFaceSel {
+        centroid: Some(vec![4.0, 2.0, 2.0]),
+        normal: Some(vec![1.0, 0.0, 0.0]),
+    };
+    let dto_pos = oblikovati_api::wire::featureargs::Draft {
+        faces_geom: Some(vec![side_geom.clone()]),
+        angle: "10 deg".into(),
+        neutral_plane: "origin/plane/xy".into(),
+        pull_direction: Some(vec![0.0, 0.0, 1.0]),
+        ..Default::default()
+    };
+    let dto_neg = oblikovati_api::wire::featureargs::Draft {
+        faces_geom: Some(vec![side_geom]),
+        angle: "10 deg".into(),
+        neutral_plane: "origin/plane/xy".into(),
+        pull_direction: Some(vec![0.0, 0.0, -1.0]),
+        ..Default::default()
+    };
+    let (_, def_pos) = draft::wire_add(
+        &mut doc_pos,
+        &mut eval_pos,
+        &serde_json::to_value(dto_pos).unwrap(),
+    )
+    .expect("draft +Z pullDirection with facesGeom");
+    let (_, def_neg) = draft::wire_add(
+        &mut doc_neg,
+        &mut eval_neg,
+        &serde_json::to_value(dto_neg).unwrap(),
+    )
+    .expect("draft -Z pullDirection with facesGeom");
+    let PartFeatureDefinition::Draft(dp) = &def_pos else {
+        panic!("expected Draft");
+    };
+    let PartFeatureDefinition::Draft(dn) = &def_neg else {
+        panic!("expected Draft");
+    };
+    assert!(!dp.recipe().direction_flipped);
+    assert!(dn.recipe().direction_flipped);
+    doc_pos.append_feature("DraftPos", def_pos).unwrap();
+    doc_neg.append_feature("DraftNeg", def_neg).unwrap();
+    let vol_pos = solid_volume(&mut doc_pos, &mut eval_pos);
+    let vol_neg = solid_volume(&mut doc_neg, &mut eval_neg);
+    assert!(
+        (vol_pos - vol_neg).abs() > 1.0,
+        "opposite pullDirection vectors must produce distinct drafted volumes: +Z={vol_pos}, -Z={vol_neg}"
+    );
+}
+
+#[test]
+fn draft_pull_direction_without_neutral_plane_and_unmatched_faces_geom() {
+    let (mut doc, mut eval, _, _, _) = sample_doc_with_box_and_plane();
+    let side_geom = oblikovati_api::wire::featureargs::GeomFaceSel {
+        centroid: Some(vec![4.0, 2.0, 2.0]),
+        normal: Some(vec![1.0, 0.0, 0.0]),
+    };
+    let dto_up = oblikovati_api::wire::featureargs::Draft {
+        faces_geom: Some(vec![side_geom.clone()]),
+        angle: "6 deg".into(),
+        pull_direction: Some(vec![0.0, 0.0, 1.0]),
+        ..Default::default()
+    };
+    let dto_down = oblikovati_api::wire::featureargs::Draft {
+        faces_geom: Some(vec![side_geom]),
+        angle: "6 deg".into(),
+        pull_direction: Some(vec![0.0, 0.0, -1.0]),
+        ..Default::default()
+    };
+    let (_, def_up) = draft::wire_add(&mut doc, &mut eval, &serde_json::to_value(dto_up).unwrap())
+        .expect("draft +Z pullDirection without neutralPlane");
+    let (_, def_down) = draft::wire_add(
+        &mut doc,
+        &mut eval,
+        &serde_json::to_value(dto_down).unwrap(),
+    )
+    .expect("draft -Z pullDirection without neutralPlane");
+    let (PartFeatureDefinition::Draft(du), PartFeatureDefinition::Draft(dd)) = (def_up, def_down)
+    else {
+        panic!("expected Draft");
+    };
+    assert_ne!(
+        du.recipe().pull_direction,
+        dd.recipe().pull_direction,
+        "pullDirection +Z vs -Z must resolve distinct opposite planar faces"
+    );
+
+    let bad_geom = oblikovati_api::wire::featureargs::Draft {
+        faces_geom: Some(vec![oblikovati_api::wire::featureargs::GeomFaceSel {
+            centroid: Some(vec![99.0, 99.0, 99.0]),
+            normal: Some(vec![1.0, 0.0, 0.0]),
+        }]),
+        angle: "5 deg".into(),
+        neutral_plane: "origin/plane/xy".into(),
+        ..Default::default()
+    };
+    let err = draft::wire_add(
+        &mut doc,
+        &mut eval,
+        &serde_json::to_value(bad_geom).unwrap(),
+    )
+    .expect_err("unmatched facesGeom must return DomainError");
+    assert!(err.to_string().contains("facesGeom[0]"), "{err}");
+}
+
+#[test]
+fn extrude_wire_add_uses_typed_dto_and_rejects_malformed_direction() {
+    let (mut doc, mut eval, _, _, _) = sample_doc_with_box_and_plane();
+    let dto = oblikovati_api::wire::featureargs::Extrude {
+        sketch_index: 1,
+        profile_index: 0,
+        distance: "2 cm".into(),
+        operation: "new".into(),
+        direction: "symmetric".into(),
+        taper: "3 deg".into(),
+        ..Default::default()
+    };
+    let (_, def) = crate::features::extrude::wire_add(
+        &mut doc,
+        &mut eval,
+        &serde_json::to_value(dto).unwrap(),
+    )
+    .expect("canonical featureargs::Extrude must succeed");
+    assert!(matches!(def, PartFeatureDefinition::SketchPrism(_)));
+
+    let bad = json!({ "sketchIndex": 1, "distance": "2 cm", "direction": 123 });
+    assert!(crate::features::extrude::wire_add(&mut doc, &mut eval, &bad).is_err());
+}
+
+#[test]
+fn sculpt_edit_rejects_invalid_direction_and_invalid_scalar_side_code() {
+    let (mut doc, mut eval, _, _, _) = sample_doc_with_box_and_plane();
+    let evaluated = eval.evaluate(&mut doc).unwrap();
+    let body_key = evaluated
+        .evaluation()
+        .ordered_bodies()
+        .next()
+        .unwrap()
+        .body_reference_key(evaluated.scope(), evaluated.document_guid())
+        .unwrap()
+        .to_vec();
+    let def = PartFeatureDefinition::Sculpt(Box::new(
+        crate::feature::sculpt::SculptDefinition::from_recipe(
+            crate::feature::sculpt::SculptRecipe {
+                version: 1,
+                operation: crate::feature::sculpt::SculptOperation::NewSolid,
+                surfaces: vec![crate::feature::sculpt::SculptSurfaceSelection {
+                    body: body_key,
+                    side: crate::feature::sculpt::SculptSurfaceSide::Direction1,
+                }],
+                target_solid: None,
+            },
+        )
+        .unwrap(),
+    ));
+    let bad_scalar = oblikovati_api::wire::EditFeatureArgs {
+        id: 1,
+        scalars: Some(vec![oblikovati_api::wire::ScalarEdit {
+            index: 0,
+            value: "9".into(),
+        }]),
+        ..Default::default()
+    };
+    assert!(
+        (crate::features::sculpt::SPEC.apply_edit)(&mut doc, &mut eval, &def, &bad_scalar).is_err()
+    );
+    let bad_dir = oblikovati_api::wire::EditFeatureArgs {
+        id: 1,
+        args: oblikovati_api::json::JsonValue(Some(
+            serde_json::to_value(oblikovati_api::wire::featureargs::Sculpt {
+                surfaces: Some(vec![oblikovati_api::wire::featureargs::SculptSurface {
+                    body_index: 0,
+                    direction: "sideways".into(),
+                }]),
+                ..Default::default()
+            })
+            .unwrap(),
+        )),
+        ..Default::default()
+    };
+    assert!(
+        (crate::features::sculpt::SPEC.apply_edit)(&mut doc, &mut eval, &def, &bad_dir).is_err()
+    );
+}

@@ -8,6 +8,7 @@ use crate::{
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
 use oblikovati_api::{
+    json::JsonValue,
     types::WORK_PLANE_OFFSET,
     wire::{EditFeatureArgs, ScalarEdit, featureargs},
 };
@@ -38,7 +39,16 @@ impl PartFixture {
             PartFeatureKind::DirectEdit => req.scalars = single_scalar("1.25"),
             PartFeatureKind::DeleteFace => req.scalars = single_scalar("1"),
             PartFeatureKind::ReplaceFace => req.scalars = single_scalar("0"),
-            PartFeatureKind::Sculpt => req.scalars = single_scalar("1"),
+            PartFeatureKind::Sculpt => {
+                let patch = featureargs::Sculpt {
+                    surfaces: Some(vec![featureargs::SculptSurface {
+                        body_index: 0,
+                        direction: "negative".into(),
+                    }]),
+                    ..Default::default()
+                };
+                req.args = JsonValue(Some(serde_json::to_value(patch).unwrap()));
+            }
             other => unreachable!("non-dressup kind {other:?}"),
         }
     }
