@@ -131,6 +131,47 @@ impl SurfacingDeformKind {
     }
 }
 
+pub(super) fn default_planarity_tol() -> f64 {
+    crate::tolerances::PLANARITY_SEW_TOL
+}
+pub(super) fn default_fair_iterations() -> usize {
+    10
+}
+pub(super) fn default_lock_boundary() -> bool {
+    true
+}
+pub(super) fn default_subd_levels() -> usize {
+    2
+}
+pub(super) fn default_true() -> bool {
+    true
+}
+pub(super) fn default_edge_influence() -> f64 {
+    1.0
+}
+pub(super) fn is_true(v: &bool) -> bool {
+    *v
+}
+pub(super) fn is_default_edge_influence(v: &f64) -> bool {
+    (*v - 1.0).abs() <= crate::tolerances::SINGULARITY_TOL
+}
+pub(super) fn is_zero_f64(v: &f64) -> bool {
+    v.abs() <= crate::tolerances::SINGULARITY_TOL
+}
+pub(super) fn is_zero_u8(v: &u8) -> bool {
+    *v == 0
+}
+
+/// Persisted mesh/fit surfacing options (`solid` body mode and explicit `fitSurface` UV counts).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MeshFeatureOptions {
+    #[serde(default)]
+    pub solid: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_spans: Option<[usize; 2]>,
+}
+
 /// Mesh processing / reverse-engineering tool kind stored on `SurfacingOperation::MeshSurface`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

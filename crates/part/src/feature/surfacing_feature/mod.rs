@@ -30,7 +30,9 @@ pub use inputs::{
     ParameterId, SurfacingGeometryRef, SurfacingInputRefs, resolve_curve_ref,
     resolve_surface_body_ref, resolve_surface_ref, resolve_work_plane_ref,
 };
-pub use kinds::{CurveEditRecipe, SurfacingCurveKind, SurfacingDeformKind, SurfacingMeshKind};
+pub use kinds::{
+    CurveEditRecipe, MeshFeatureOptions, SurfacingCurveKind, SurfacingDeformKind, SurfacingMeshKind,
+};
 pub use resolve::apply_parameter_expressions;
 pub(crate) use resolve_mesh_subd::patch_to_triangle_mesh;
 
@@ -45,45 +47,10 @@ use crate::surfacing::{ContinuityOrder, NurbsCurve3D};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-fn default_planarity_tol() -> f64 {
-    crate::tolerances::PLANARITY_SEW_TOL
-}
-
-fn default_fair_iterations() -> usize {
-    10
-}
-
-fn default_lock_boundary() -> bool {
-    true
-}
-
-fn default_subd_levels() -> usize {
-    2
-}
-
-fn default_true() -> bool {
-    true
-}
-
-fn default_edge_influence() -> f64 {
-    1.0
-}
-
-fn is_true(v: &bool) -> bool {
-    *v
-}
-
-fn is_default_edge_influence(v: &f64) -> bool {
-    (*v - 1.0).abs() <= crate::tolerances::SINGULARITY_TOL
-}
-
-fn is_zero_f64(v: &f64) -> bool {
-    v.abs() <= crate::tolerances::SINGULARITY_TOL
-}
-
-fn is_zero_u8(v: &u8) -> bool {
-    *v == 0
-}
+use kinds::{
+    default_edge_influence, default_fair_iterations, default_lock_boundary, default_planarity_tol,
+    default_subd_levels, default_true, is_default_edge_influence, is_true, is_zero_f64, is_zero_u8,
+};
 
 /// Trimming boundary tool for a first-class `TrimSurface` feature.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -368,6 +335,8 @@ pub struct SurfacingFeatureRecipe {
     pub input_refs: SurfacingInputRefs,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub curve_edit_recipe: Option<CurveEditRecipe>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mesh_options: Option<MeshFeatureOptions>,
 }
 
 /// Validated owned definition of a first-class `Surfacing` feature in part history.
@@ -386,6 +355,7 @@ impl PartialEq for SurfacingFeatureDefinition {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ResolvedSurfacingFeature {
     pub operation: SurfacingOperation,
+    pub mesh_options: Option<MeshFeatureOptions>,
 }
 
 impl SurfacingFeatureDefinition {
@@ -399,18 +369,53 @@ impl SurfacingFeatureDefinition {
         operation: SurfacingOperation,
         input_refs: SurfacingInputRefs,
     ) -> Result<Self, String> {
+        Self::new_with_mesh_options(operation, input_refs, None)
+    }
+
+    /// Construct a validated surfacing feature definition with explicit mesh/fit options.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::feature::surfacing_feature::{
+    ///     MeshFeatureOptions, SurfacingFeatureDefinition, SurfacingInputRefs, SurfacingOperation,
+    /// };
+    /// fn wrap(op: SurfacingOperation) -> Result<SurfacingFeatureDefinition, String> {
+    ///     SurfacingFeatureDefinition::new_with_mesh_options(
+    ///         op,
+    ///         SurfacingInputRefs::default(),
+    ///         Some(MeshFeatureOptions { solid: true, target_spans: None }),
+    ///     )
+    /// }
+    /// ```
+    pub fn new_with_mesh_options(
+        operation: SurfacingOperation,
+        input_refs: SurfacingInputRefs,
+        mesh_options: Option<MeshFeatureOptions>,
+    ) -> Result<Self, String> {
         operation
-            .build_body_model()
+            .build_body_model_with_mesh_options(mesh_options)
             .map_err(|cause| format!("surfacing feature validation: {cause}"))?;
         let recipe = SurfacingFeatureRecipe {
             version: 1,
             operation,
             input_refs,
             curve_edit_recipe: None,
+            mesh_options,
         };
         Ok(Self {
             recipe: std::sync::Arc::new(recipe),
         })
+    }
+
+    /// Return the persisted [`MeshFeatureOptions`] on this feature, if any.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::feature::surfacing_feature::SurfacingFeatureDefinition;
+    /// fn check(def: &SurfacingFeatureDefinition) { let _ = def.mesh_options(); }
+    /// ```
+    pub fn mesh_options(&self) -> Option<MeshFeatureOptions> {
+        self.recipe.mesh_options
     }
 
     /// Attach an associative [`CurveEditRecipe`] so curve edits recompute from upstream parents.
@@ -447,7 +452,7 @@ impl SurfacingFeatureDefinition {
         }
         recipe
             .operation
-            .build_body_model()
+            .build_body_model_with_mesh_options(recipe.mesh_options)
             .map_err(|cause| format!("surfacing feature validation: {cause}"))?;
         Ok(Self {
             recipe: std::sync::Arc::new(recipe.clone()),
@@ -473,6 +478,7 @@ impl SurfacingFeatureDefinition {
     pub fn resolve(&self) -> ResolvedSurfacingFeature {
         ResolvedSurfacingFeature {
             operation: self.recipe.operation.clone(),
+            mesh_options: self.recipe.mesh_options,
         }
     }
 }

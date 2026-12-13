@@ -73,7 +73,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let failure = |kind, msg| prism_failure_kind(feature, kind, msg);
         let body_model = input
             .operation
-            .build_body_model()
+            .build_body_model_with_mesh_options(input.mesh_options)
             .map_err(|cause| failure(EvaluationFailureKind::InvalidResult, cause))?;
         let (raw_shape, _face_keys, has_faces) = build_model_definition_shape(&body_model)
             .map_err(|msg| failure(EvaluationFailureKind::InvalidResult, msg))?;

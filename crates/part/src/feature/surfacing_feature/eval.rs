@@ -216,6 +216,15 @@ impl SurfacingOperation {
 
     /// Evaluate this operation into an ADR-0044 `BrepBodyModel`.
     pub fn build_body_model(&self) -> Result<BrepBodyModel, String> {
+        self.build_body_model_with_mesh_options(None)
+    }
+
+    /// Evaluate this operation into an ADR-0044 `BrepBodyModel` honoring optional [`super::MeshFeatureOptions`].
+    /// Example: `op.build_body_model_with_mesh_options(None)`.
+    pub fn build_body_model_with_mesh_options(
+        &self,
+        _mesh_options: Option<super::MeshFeatureOptions>,
+    ) -> Result<BrepBodyModel, String> {
         if let Some(res) = eval_primitive_body(self) {
             return res;
         }

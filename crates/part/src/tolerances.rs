@@ -6,6 +6,34 @@ use oblikovati_foundation::{ANGULAR_TOLERANCE_RAD, LENGTH_TOLERANCE_CM};
 /// Angular bound tolerance for 3D spatial pipe-shell sweeps.
 pub(crate) const SWEEP_ANGULAR_TOL: f64 = 1.0e-3; // tol:sweep-angular — 3D spatial pipe-shell frame twist bound (rad)
 
+/// Spatial ray-hit and geometric face-selection distance tolerance in centimeters.
+pub(crate) const PICK_HIT_TOL_CM: f64 = 1.0e-3; // tol:pick-hit — 1e-3 cm spatial ray-hit/face selection distance bound
+
+/// Upper spatial chordal fit cap for wrapped cylindrical normal extrusion in centimeters.
+pub(crate) const WRAPPED_SPATIAL_ERROR_CAP_CM: f64 = 1.0e-3; // tol:wrapped-spatial-cap — 1e-3 cm wrapped extrusion spatial fit ceiling
+
+/// Dimensionless relative volume agreement cap for wrapped cylindrical normal extrusion.
+pub(crate) const WRAPPED_VOLUME_RATIO_TOL: f64 = 1.0e-3; // tol:volume-ratio — 1e-3 dimensionless relative volume agreement cap
+
+/// Dimensionless float-to-integer closeness tolerance for discrete wire scalar parameters.
+pub(crate) const INTEGER_ROUND_TOL: f64 = 1.0e-9; // tol:integer-round — dimensionless float-to-integer roundness tolerance
+
+/// Validate that `value` is finite, integral within `INTEGER_ROUND_TOL`, and inside `min..=max`.
+pub(crate) fn checked_bounded_int(value: f64, min: i64, max: i64) -> Result<i64, String> {
+    if !value.is_finite() {
+        return Err(format!("finite integer in {min}..={max}, got {value}"));
+    }
+    let rounded = value.round();
+    if (value - rounded).abs() > INTEGER_ROUND_TOL {
+        return Err(format!("integer in {min}..={max}, got {value}"));
+    }
+    let int_val = rounded as i64;
+    if !(min..=max).contains(&int_val) {
+        return Err(format!("integer in {min}..={max}, got {int_val}"));
+    }
+    Ok(int_val)
+}
+
 /// Default planarity, spatial sweep cap, and repair-stitch tolerance floor (`1000 * LENGTH_TOLERANCE_CM`).
 pub(crate) const PLANARITY_SEW_TOL: f64 = LENGTH_TOLERANCE_CM * 1_000.0; // tol:planarity-sew — 1e-4 cm independent-source sew/planarity floor
 

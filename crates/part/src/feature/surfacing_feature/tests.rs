@@ -316,6 +316,7 @@ fn recipe_rejects_unknown_fields_and_invalid_version() {
         },
         input_refs: SurfacingInputRefs::default(),
         curve_edit_recipe: None,
+        mesh_options: None,
     };
     assert!(
         SurfacingFeatureDefinition::from_recipe(&bad_version)

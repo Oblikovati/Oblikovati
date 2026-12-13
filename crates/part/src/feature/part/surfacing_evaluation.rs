@@ -18,7 +18,10 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         definition: &SurfacingFeatureDefinition,
     ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let resolved = match definition.resolve_with_snapshot(snapshot, Some(feature)) {
-            Ok(operation) => ResolvedSurfacingFeature { operation },
+            Ok(operation) => ResolvedSurfacingFeature {
+                operation,
+                mesh_options: definition.mesh_options(),
+            },
             Err(_) => definition.resolve(),
         };
         let result = backend.evaluate_surfacing_feature(feature, resolved)?;
