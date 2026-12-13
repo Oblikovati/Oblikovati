@@ -89,9 +89,9 @@ impl CommandSlice for SketchConstraintSlice {
             display_name: meta.label.into(),
             scope: BindingScope::Environment(SKETCH_ENVIRONMENT),
             trigger: TriggerMode::PressOnce,
-            default_chord: meta
-                .default_chord
-                .and_then(|raw| ShortcutChord::parse(raw).ok()),
+            default_chord: meta.default_chord.map(|raw| {
+                ShortcutChord::parse(raw).expect("Sketch constraint default chord obeys ADR-0048")
+            }),
         }])
     }
 

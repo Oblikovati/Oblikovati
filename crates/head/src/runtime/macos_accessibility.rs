@@ -75,7 +75,6 @@ impl MacosFrameAccessibility {
     }
 
     /// Drain one pending assistive-technology action request without blocking.
-    #[allow(dead_code)]
     pub fn next_request(&self) -> Option<FrameRequest> {
         self.requests.try_recv().ok()
     }
