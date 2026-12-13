@@ -3,6 +3,8 @@
 use crate::tests::connecting_rod_draft::fixture;
 #[allow(unused_imports)]
 use crate::tests::harness::TestSnapshotExt as _;
+#[path = "connecting_rod_fillet/hex_cone_seam_fillet.rs"]
+mod hex_cone_seam_fillet;
 #[path = "connecting_rod_fillet/rod_setup.rs"]
 mod rod_setup;
 #[path = "connecting_rod_fillet/tolerance_budget.rs"]
