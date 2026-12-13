@@ -11,7 +11,8 @@ use super::eval_ops::{
 use super::eval_ops_prim::{eval_body_only, prim_a, prim_b};
 use super::eval_primitives::eval_primitive_body;
 use super::{
-    MeshFeatureOptions, SurfaceTrimTool, SurfacingCurveKind, SurfacingMeshKind, SurfacingOperation,
+    MeshFeatureOptions, SurfaceTrimTool, SurfacingCurveKind, SurfacingEvalOptions,
+    SurfacingMeshKind, SurfacingOperation,
 };
 use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, PrimarySurfaceError};
@@ -86,13 +87,41 @@ impl SurfacingOperation {
         &self,
         mesh_options: Option<MeshFeatureOptions>,
     ) -> Result<BrepBodyModel, String> {
+        self.build_body_model_with_options(&SurfacingEvalOptions::from_mesh(mesh_options))
+    }
+
+    /// Evaluate this operation into its NURBS patch honoring [`SurfacingEvalOptions`].
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::legacy::feature::surfacing_feature::{SurfacingEvalOptions, SurfacingOperation};
+    /// fn run(op: &SurfacingOperation) { let _ = op.build_patch_with_options(&SurfacingEvalOptions::default()); }
+    /// ```
+    pub fn build_patch_with_options(
+        &self,
+        opts: &SurfacingEvalOptions,
+    ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+        self.build_patch_with_mesh_options(opts.mesh_options)
+    }
+
+    /// Evaluate this operation into a `BrepBodyModel` honoring [`SurfacingEvalOptions`].
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::legacy::feature::surfacing_feature::{SurfacingEvalOptions, SurfacingOperation};
+    /// fn run(op: &SurfacingOperation) { let _ = op.build_body_model_with_options(&SurfacingEvalOptions::default()); }
+    /// ```
+    pub fn build_body_model_with_options(
+        &self,
+        opts: &SurfacingEvalOptions,
+    ) -> Result<BrepBodyModel, String> {
         if let Some(res) = eval_primitive_body(self) {
             return res;
         }
-        if let Some(res) = self.eval_special_body(mesh_options) {
+        if let Some(res) = self.eval_special_body(opts.mesh_options) {
             return res;
         }
-        self.build_patch_with_mesh_options(mesh_options)
+        self.build_patch_with_options(opts)
             .map(|patch| patch.to_brep_body_model())
             .map_err(|cause| cause.to_string())
     }

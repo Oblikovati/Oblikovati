@@ -4,6 +4,7 @@
 
 pub mod analytic_promote;
 pub mod cv_sculpt;
+mod definition;
 mod eval;
 mod eval_ext;
 mod eval_helpers;
@@ -31,13 +32,17 @@ mod tests_mesh_square;
 mod tests_s1_s28;
 
 pub use cv_sculpt::{CvSculptOffset, local_cv_uvn_frame};
+pub use definition::{
+    ResolvedSurfacingFeature, SurfacingFeatureDefinition, SurfacingFeatureRecipe,
+};
 pub use freeform_promote::freeform_to_subd_cage;
 pub use inputs::{
     ParameterId, SurfacingGeometryRef, SurfacingInputRefs, resolve_curve_ref,
     resolve_surface_body_ref, resolve_surface_ref, resolve_work_plane_ref,
 };
 pub use kinds::{
-    CurveEditRecipe, MeshFeatureOptions, SurfacingCurveKind, SurfacingDeformKind, SurfacingMeshKind,
+    CurveEditRecipe, MeshFeatureOptions, SquareBoundaryConstraint, SquareBoundaryOptions,
+    SurfacingCurveKind, SurfacingDeformKind, SurfacingEvalOptions, SurfacingMeshKind,
 };
 pub use resolve::apply_parameter_expressions;
 pub(crate) use resolve_mesh_subd::patch_to_triangle_mesh;
@@ -329,162 +334,4 @@ pub enum SurfacingOperation {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         offsets: Vec<CvSculptOffset>,
     },
-}
-
-/// Strict versioned `.opd` persistence recipe for a first-class `Surfacing` part feature.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct SurfacingFeatureRecipe {
-    pub version: u32,
-    pub operation: SurfacingOperation,
-    #[serde(default, skip_serializing_if = "SurfacingInputRefs::is_empty")]
-    pub input_refs: SurfacingInputRefs,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub curve_edit_recipe: Option<CurveEditRecipe>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub mesh_options: Option<MeshFeatureOptions>,
-}
-
-/// Validated owned definition of a first-class `Surfacing` feature in part history.
-#[derive(Clone, Debug)]
-pub struct SurfacingFeatureDefinition {
-    recipe: std::sync::Arc<SurfacingFeatureRecipe>,
-}
-
-impl PartialEq for SurfacingFeatureDefinition {
-    fn eq(&self, other: &Self) -> bool {
-        std::sync::Arc::ptr_eq(&self.recipe, &other.recipe) || self.recipe == other.recipe
-    }
-}
-
-/// Resolved surfacing inputs passed to the Martensite evaluator during deterministic part replay.
-#[derive(Clone, Debug, PartialEq)]
-pub struct ResolvedSurfacingFeature {
-    pub operation: SurfacingOperation,
-    pub mesh_options: Option<MeshFeatureOptions>,
-}
-
-impl SurfacingFeatureDefinition {
-    /// Construct a validated surfacing feature definition (`version: 1`).
-    pub fn new(operation: SurfacingOperation) -> Result<Self, String> {
-        Self::new_with_refs(operation, SurfacingInputRefs::default())
-    }
-
-    /// Construct a validated surfacing feature definition with associative document geometry refs.
-    pub fn new_with_refs(
-        operation: SurfacingOperation,
-        input_refs: SurfacingInputRefs,
-    ) -> Result<Self, String> {
-        Self::new_with_mesh_options(operation, input_refs, None)
-    }
-
-    /// Construct a validated surfacing feature definition with explicit mesh/fit options.
-    ///
-    /// # Example
-    /// ```no_run
-    /// use oblikovati_part::legacy::feature::surfacing_feature::{
-    ///     MeshFeatureOptions, SurfacingFeatureDefinition, SurfacingInputRefs, SurfacingOperation,
-    /// };
-    /// fn wrap(op: SurfacingOperation) -> Result<SurfacingFeatureDefinition, String> {
-    ///     SurfacingFeatureDefinition::new_with_mesh_options(
-    ///         op,
-    ///         SurfacingInputRefs::default(),
-    ///         Some(MeshFeatureOptions { solid: true, target_spans: None }),
-    ///     )
-    /// }
-    /// ```
-    pub fn new_with_mesh_options(
-        operation: SurfacingOperation,
-        input_refs: SurfacingInputRefs,
-        mesh_options: Option<MeshFeatureOptions>,
-    ) -> Result<Self, String> {
-        operation
-            .build_body_model_with_mesh_options(mesh_options)
-            .map_err(|cause| format!("surfacing feature validation: {cause}"))?;
-        let recipe = SurfacingFeatureRecipe {
-            version: 1,
-            operation,
-            input_refs,
-            curve_edit_recipe: None,
-            mesh_options,
-        };
-        Ok(Self {
-            recipe: std::sync::Arc::new(recipe),
-        })
-    }
-
-    /// Return the persisted [`MeshFeatureOptions`] on this feature, if any.
-    ///
-    /// # Example
-    /// ```no_run
-    /// use oblikovati_part::legacy::feature::surfacing_feature::SurfacingFeatureDefinition;
-    /// fn check(def: &SurfacingFeatureDefinition) { let _ = def.mesh_options(); }
-    /// ```
-    pub fn mesh_options(&self) -> Option<MeshFeatureOptions> {
-        self.recipe.mesh_options
-    }
-
-    /// Attach an associative [`CurveEditRecipe`] so curve edits recompute from upstream parents.
-    ///
-    /// # Example
-    /// ```ignore
-    /// let def = def.with_curve_edit_recipe(CurveEditRecipe::Rebuild { degree: 3, spans: 4 });
-    /// ```
-    pub fn with_curve_edit_recipe(self, edit: CurveEditRecipe) -> Self {
-        let mut recipe = (*self.recipe).clone();
-        recipe.curve_edit_recipe = Some(edit);
-        Self {
-            recipe: std::sync::Arc::new(recipe),
-        }
-    }
-
-    /// Return the associative [`CurveEditRecipe`] persisted on this feature, if any.
-    ///
-    /// # Example
-    /// ```ignore
-    /// let _recipe = def.curve_edit_recipe();
-    /// ```
-    pub fn curve_edit_recipe(&self) -> Option<&CurveEditRecipe> {
-        self.recipe.curve_edit_recipe.as_ref()
-    }
-
-    /// Validate and restore a surfacing feature from a persisted `.opd` recipe.
-    pub fn from_recipe(recipe: &SurfacingFeatureRecipe) -> Result<Self, String> {
-        if recipe.version != 1 {
-            return Err(format!(
-                "surfacing feature recipe version {}: expected 1",
-                recipe.version
-            ));
-        }
-        recipe
-            .operation
-            .build_body_model_with_mesh_options(recipe.mesh_options)
-            .map_err(|cause| format!("surfacing feature validation: {cause}"))?;
-        Ok(Self {
-            recipe: std::sync::Arc::new(recipe.clone()),
-        })
-    }
-
-    /// Return the serializable `.opd` recipe.
-    pub fn recipe(&self) -> SurfacingFeatureRecipe {
-        (*self.recipe).clone()
-    }
-
-    /// Return the validated surfacing operation.
-    pub fn operation(&self) -> &SurfacingOperation {
-        &self.recipe.operation
-    }
-
-    /// Return any associative document geometry references recorded on this feature.
-    pub fn input_refs(&self) -> &SurfacingInputRefs {
-        &self.recipe.input_refs
-    }
-
-    /// Resolve this definition for deterministic kernel evaluation.
-    pub fn resolve(&self) -> ResolvedSurfacingFeature {
-        ResolvedSurfacingFeature {
-            operation: self.recipe.operation.clone(),
-            mesh_options: self.recipe.mesh_options,
-        }
-    }
 }

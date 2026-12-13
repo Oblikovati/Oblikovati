@@ -21,6 +21,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             Ok(operation) => ResolvedSurfacingFeature {
                 operation,
                 mesh_options: definition.mesh_options(),
+                boundary_options: definition.boundary_options().cloned(),
             },
             Err(_) => definition.resolve(),
         };

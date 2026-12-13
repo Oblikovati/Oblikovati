@@ -9,6 +9,15 @@ pub(crate) const SWEEP_ANGULAR_TOL: f64 = 1.0e-3; // tol:sweep-angular — 3D sp
 /// Spatial ray-hit and geometric face-selection distance tolerance in centimeters.
 pub(crate) const PICK_HIT_TOL_CM: f64 = 1.0e-3; // tol:pick-hit — 1e-3 cm spatial ray-hit/face selection distance bound
 
+/// Ray-cast probe stand-off distance above a face centroid for draft selection in centimeters.
+pub(crate) const DRAFT_RAY_OFFSET_CM: f64 = 5.0 * PICK_HIT_TOL_CM; // tol:draft-ray-offset — 5e-3 cm face-centroid ray-cast stand-off
+
+/// Geometric face-centroid matching tolerance for `Draft.facesGeom` resolution in centimeters.
+pub(crate) const DRAFT_CENTER_MATCH_TOL_CM: f64 = 10.0 * PICK_HIT_TOL_CM; // tol:draft-center-match — 1e-2 cm face-centroid geometric match bound
+
+/// Minimum unit-normal cosine alignment for `Draft.facesGeom` face matching (~8.1 deg).
+pub(crate) const DRAFT_NORMAL_ALIGN_DOT_MIN: f64 = 0.99; // tol:draft-normal-align — minimum unit-normal dot product for face matching
+
 /// Upper spatial chordal fit cap for wrapped cylindrical normal extrusion in centimeters.
 pub(crate) const WRAPPED_SPATIAL_ERROR_CAP_CM: f64 = 1.0e-3; // tol:wrapped-spatial-cap — 1e-3 cm wrapped extrusion spatial fit ceiling
 

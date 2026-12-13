@@ -2,8 +2,77 @@
 //! Typed operation kind enums for first-class `Curve3D`, `DeformSurface`, and `MeshSurface`
 //! surfacing features (#4250, #4258, #4259, #4261).
 
-use crate::surfacing::blend_curve::BlendBetweenCurvesOptions;
+use crate::surfacing::{
+    ContinuityOrder, NurbsCurve3D, blend_curve::BlendBetweenCurvesOptions,
+    primary_surfaces::NurbsSurfacePatch, symmetry::SurfaceBoundaryEdge,
+};
 use serde::{Deserialize, Serialize};
+
+fn default_one_f64() -> f64 {
+    1.0
+}
+
+/// Adjacent surface boundary target constraining one edge of a `Square`/`fillSurface`/`boundaryPatch`
+/// to match real cross-boundary derivatives (`G0`/`G1`/`G2`/`G3`) (#4251).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SquareBoundaryConstraint {
+    pub slave_edge: SurfaceBoundaryEdge,
+    pub master_surface: NurbsSurfacePatch,
+    pub master_edge: SurfaceBoundaryEdge,
+    pub continuity: ContinuityOrder,
+    #[serde(default = "default_one_f64")]
+    pub tangent_scale: f64,
+}
+
+/// Persisted adjacent-surface continuity constraints and interior guide rails for
+/// `Square` / `fillSurface` / `boundaryPatch` evaluation (#4251).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SquareBoundaryOptions {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub constraints: Vec<SquareBoundaryConstraint>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub guide_rails: Vec<NurbsCurve3D>,
+}
+
+impl SquareBoundaryOptions {
+    /// Return `true` when neither adjacent constraints nor guide rails are configured.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_part::legacy::feature::surfacing_feature::SquareBoundaryOptions;
+    /// assert!(SquareBoundaryOptions::default().is_empty());
+    /// ```
+    pub fn is_empty(&self) -> bool {
+        self.constraints.is_empty() && self.guide_rails.is_empty()
+    }
+}
+
+/// Evaluation options persisted on a `SurfacingFeatureRecipe` alongside `SurfacingOperation`
+/// (`MeshFeatureOptions` for `#4258` and `SquareBoundaryOptions` for `#4251`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SurfacingEvalOptions {
+    pub mesh_options: Option<MeshFeatureOptions>,
+    pub boundary_options: Option<SquareBoundaryOptions>,
+}
+
+impl SurfacingEvalOptions {
+    /// Wrap optional [`MeshFeatureOptions`] with no boundary constraints.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_part::legacy::feature::surfacing_feature::{MeshFeatureOptions, SurfacingEvalOptions};
+    /// let opts = SurfacingEvalOptions::from_mesh(Some(MeshFeatureOptions::default()));
+    /// assert!(opts.mesh_options.is_some());
+    /// ```
+    pub fn from_mesh(mesh_options: Option<MeshFeatureOptions>) -> Self {
+        Self {
+            mesh_options,
+            boundary_options: None,
+        }
+    }
+}
 
 /// Associative recompute recipe persisted alongside `SurfacingOperation::Curve3D` so
 /// `resolve_with_snapshot` recomputes `blendCurve`, `rebuildCurve`, `fairCurve`,
