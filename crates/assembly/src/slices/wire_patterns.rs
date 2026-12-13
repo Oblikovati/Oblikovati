@@ -70,32 +70,39 @@ fn clone_pattern_occurrences(
     seed: &crate::assembly::AssemblyOccurrenceRecipe,
     transforms: Vec<[f64; 16]>,
 ) -> Result<ClonedPatternOccurrences, DomainError> {
-    let mut elements = vec![PatternElementInfo {
-        index: 0,
-        suppressed: seed.suppressed,
-        repositioned: false,
-    }];
-    let mut elem_occs = vec![seed.session_id];
-    let mut created = Vec::with_capacity(transforms.len());
+    let mut out = ClonedPatternOccurrences {
+        elements: vec![pattern_element(0, seed.suppressed)],
+        elem_occs: vec![seed.session_id],
+        created: Vec::with_capacity(transforms.len()),
+    };
     for (idx, cells) in transforms.into_iter().enumerate() {
-        let occ_id = doc.clone_occurrence_with_transform(
-            seed_id,
-            cells.to_vec(),
-            Some(format!("{}:{}", seed.name, idx + 2)),
-        )?;
-        elements.push(PatternElementInfo {
-            index: (idx + 1) as i64,
-            suppressed: false,
-            repositioned: false,
-        });
-        elem_occs.push(occ_id);
-        created.push(to_occurrence_info(doc.find_occurrence(occ_id)?)?);
+        let (occ_id, info) = clone_single_pattern_element(doc, seed_id, &seed.name, idx, cells)?;
+        out.elements.push(pattern_element((idx + 1) as i64, false));
+        out.elem_occs.push(occ_id);
+        out.created.push(info);
     }
-    Ok(ClonedPatternOccurrences {
-        elements,
-        elem_occs,
-        created,
-    })
+    Ok(out)
+}
+
+fn pattern_element(index: i64, suppressed: bool) -> PatternElementInfo {
+    PatternElementInfo {
+        index,
+        suppressed,
+        repositioned: false,
+    }
+}
+
+fn clone_single_pattern_element(
+    doc: &mut AssemblyDocument,
+    seed_id: u64,
+    seed_name: &str,
+    idx: usize,
+    cells: [f64; 16],
+) -> Result<(u64, OccurrenceInfo), DomainError> {
+    let name = format!("{seed_name}:{}", idx + 2);
+    let occ_id = doc.clone_occurrence_with_transform(seed_id, cells.to_vec(), Some(name))?;
+    let info = to_occurrence_info(doc.find_occurrence(occ_id)?)?;
+    Ok((occ_id, info))
 }
 
 fn store_wire_pattern(

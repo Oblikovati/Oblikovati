@@ -431,9 +431,7 @@ fn picker_extent(
     bounds: Option<[[f64; 3]; 2]>,
 ) -> Option<[[f64; 2]; 2]> {
     let [low, high] = bounds?;
-    if (0..3)
-        .any(|axis| !low[axis].is_finite() || !high[axis].is_finite() || high[axis] < low[axis])
-    {
+    if !bounds_3d_valid(low, high) {
         return None;
     }
     // Origin planes are axis-aligned, but XZ uses -Z for local Y so projected bounds can invert.
@@ -441,6 +439,14 @@ fn picker_extent(
     let second = plane.to_sketch(high).ok()?;
     let minimum: [f64; 2] = std::array::from_fn(|i| first[i].min(second[i]));
     let maximum: [f64; 2] = std::array::from_fn(|i| first[i].max(second[i]));
+    padded_sketch_bounds(minimum, maximum)
+}
+
+fn bounds_3d_valid(low: [f64; 3], high: [f64; 3]) -> bool {
+    !(0..3).any(|axis| !low[axis].is_finite() || !high[axis].is_finite() || high[axis] < low[axis])
+}
+
+fn padded_sketch_bounds(minimum: [f64; 2], maximum: [f64; 2]) -> Option<[[f64; 2]; 2]> {
     let span: [f64; 2] = std::array::from_fn(|i| maximum[i] - minimum[i]);
     let longest = span[0].max(span[1]);
     if longest <= 0. || span.iter().any(|s| !s.is_finite() || *s < 0.) {

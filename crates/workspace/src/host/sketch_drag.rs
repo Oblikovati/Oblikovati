@@ -25,7 +25,7 @@ use oblikovati_api::{
 use oblikovati_foundation::{Dimension, Document, DocumentId, DomainError};
 use oblikovati_parameters::ParameterCollection;
 use oblikovati_part::PartDocument;
-use oblikovati_sketch::{PlacedSketch, Sketch2D, SketchEntityId, SketchPoint2D};
+use oblikovati_sketch::{DocumentSketchId, PlacedSketch, Sketch2D, SketchEntityId, SketchPoint2D};
 
 /// Certified preview snapshot stored for an active `sketch.planMove` token (#4171).
 #[derive(Clone, Debug, PartialEq)]
@@ -145,12 +145,7 @@ fn certify_move_plan(
     ws: &WorkspaceState,
     args: &PlanSketchMoveArgs,
 ) -> Result<PendingSketchMovePlan, Error> {
-    let doc = active_part(ws)?;
-    let sketch = resolve_sketch_id(doc, args.sketch_index).map_err(domain_err)?;
-    let placed = doc
-        .sketches()
-        .get(sketch)
-        .map_err(|e| Error(e.to_string()))?;
+    let (doc, sketch, placed) = resolve_move_sketch(ws, args.sketch_index)?;
     let targets = build_drag_targets(
         doc,
         placed.geometry(),
@@ -168,6 +163,19 @@ fn certify_move_plan(
     };
     let relaxed = certify_move_with_policies(&ctx, &args.dimension_policy, &args.geometric_policy)?;
     Ok(build_pending_plan(doc, sketch, placed.geometry(), relaxed))
+}
+
+fn resolve_move_sketch(
+    ws: &WorkspaceState,
+    sketch_index: i64,
+) -> Result<(&PartDocument, DocumentSketchId, &PlacedSketch), Error> {
+    let doc = active_part(ws)?;
+    let sketch = resolve_sketch_id(doc, sketch_index).map_err(domain_err)?;
+    let placed = doc
+        .sketches()
+        .get(sketch)
+        .map_err(|e| Error(e.to_string()))?;
+    Ok((doc, sketch, placed))
 }
 
 fn collect_projected_anchors(placed: &PlacedSketch) -> Vec<SketchPoint2D> {

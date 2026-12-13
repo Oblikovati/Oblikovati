@@ -195,16 +195,32 @@ fn relax_one_dimension(
     params
         .set_expression(pid, &after)
         .map_err(|e| Error(e.to_string()))?;
+    Ok(Some(build_relaxed_dimension_entry(
+        idx,
+        name,
+        before,
+        after,
+        approval_required,
+    )))
+}
+
+fn build_relaxed_dimension_entry(
+    idx: usize,
+    name: String,
+    before_expression: String,
+    after_expression: String,
+    approval_required: bool,
+) -> RelaxedDimensionEntry {
     let change = SketchMoveDimensionChange {
         index: idx as i64,
-        before_expression: before,
-        after_expression: after.clone(),
+        before_expression,
+        after_expression: after_expression.clone(),
         approval_required,
     };
-    Ok(Some(RelaxedDimensionEntry {
-        update: (name, after),
+    RelaxedDimensionEntry {
+        update: (name, after_expression),
         change,
-    }))
+    }
 }
 
 fn format_preferred_expression(

@@ -7,8 +7,9 @@ use super::{
 use crate::sketch::{Sketch2D, SketchError, grounded};
 use oblikovati_solve::{
     nonlinear::{
-        NonlinearPreferenceCertificate, NonlinearPreferenceDecline, PreferenceOptimumKind,
-        SolveOptions,
+        CertificateOptions, NonlinearPreferenceCertificate, NonlinearPreferenceDecline,
+        NonlinearPreferenceOutcome, PreferenceOptimumKind, SolveOptions,
+        certify_nonlinear_preference,
     },
     residual::{ResidualBlock, evaluate_residuals},
 };
@@ -199,6 +200,51 @@ pub(super) fn map_nonlinear_decline(decline: NonlinearPreferenceDecline) -> Sket
         N::NotConverged { kkt_residual } => S::NotConverged { kkt_residual },
         N::Cancelled => S::Cancelled,
     }
+}
+
+pub(super) struct ActiveComponentSpec<'a> {
+    pub(super) prepared: &'a grounded::GroundedSketch,
+    pub(super) prefs: &'a [(usize, f64)],
+    pub(super) bounds: &'a [[f64; 2]],
+}
+
+pub(super) fn certify_component_slice(
+    spec: &ActiveComponentSpec<'_>,
+    full_blocks: &[ResidualBlock<'_>],
+    slice: &ComponentSlice,
+    options: SolveOptions,
+    cancelled: impl FnMut() -> bool,
+) -> Result<NonlinearPreferenceOutcome, SketchError> {
+    let (sub_initial, sub_bounds, sub_prefs) =
+        gather_component_inputs(spec.prepared, &slice.active_vars, spec.bounds, spec.prefs);
+    let sub_blocks = build_sub_blocks(full_blocks, slice);
+    let cert_opts = CertificateOptions {
+        solve: options,
+        ..CertificateOptions::default()
+    };
+    Ok(certify_nonlinear_preference(
+        &sub_initial,
+        &sub_blocks,
+        &[],
+        &sub_prefs,
+        &sub_bounds,
+        cert_opts,
+        cancelled,
+    )?)
+}
+
+type ComponentInputs = (Vec<f64>, Vec<[f64; 2]>, Vec<(usize, f64)>);
+
+fn gather_component_inputs(
+    prepared: &grounded::GroundedSketch,
+    active_vars: &[usize],
+    active_bounds: &[[f64; 2]],
+    active_prefs: &[(usize, f64)],
+) -> ComponentInputs {
+    let sub_initial = active_vars.iter().map(|&i| prepared.values[i]).collect();
+    let sub_bounds = active_vars.iter().map(|&i| active_bounds[i]).collect();
+    let sub_prefs = remap_preferences(active_vars, active_prefs);
+    (sub_initial, sub_bounds, sub_prefs)
 }
 
 pub(super) fn drag_decline_label(decline: &SketchDragDecline) -> &'static str {
