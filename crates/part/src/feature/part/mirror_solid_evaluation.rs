@@ -177,9 +177,11 @@ fn mirror_target_pairs(
     let keys = definition.target_bodies();
     let sources = definition.solid_body_sources();
     if keys.is_empty() || keys.len() != sources.len() {
-        return Err(PartFeatureFailure::BodyReference(
-            "solid mirror: expected at least one target solid body".into(),
-        ));
+        return Err(PartFeatureFailure::BodyReference(format!(
+            "solid mirror target_bodies={} solid_body_sources={}: expected matching non-empty target body keys and sources",
+            keys.len(),
+            sources.len()
+        )));
     }
     Ok(sources.iter().copied().zip(keys).collect())
 }

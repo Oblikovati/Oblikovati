@@ -12,23 +12,14 @@ use super::{
 };
 use std::collections::BTreeSet;
 
-fn default_mirror_version() -> u32 {
+fn v1() -> u32 {
     1
 }
-fn is_version_one(version: &u32) -> bool {
+fn is_v1(version: &u32) -> bool {
     *version == 1
 }
-fn is_default_mode(mode: &MirrorMode) -> bool {
-    *mode == MirrorMode::Features
-}
-fn is_default_compute(method: &MirrorComputeMethod) -> bool {
-    *method == MirrorComputeMethod::Identical
-}
-fn is_default_solid_op(op: &MirrorSolidOperation) -> bool {
-    *op == MirrorSolidOperation::NewSolid
-}
-fn is_false(value: &bool) -> bool {
-    !*value
+fn is_default<T: Default + PartialEq>(value: &T) -> bool {
+    *value == T::default()
 }
 
 /// Mirror target mode: individual features or an entire solid body.
@@ -68,6 +59,46 @@ pub enum MirrorSolidOperation {
     #[default]
     NewSolid,
     Join,
+}
+
+impl MirrorSolidOperation {
+    /// Parse a wire solid-mirror operation name (`""`, `"newBody"`, `"newSolid"`, `"new"`, `"join"`).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_part::legacy::feature::mirror::MirrorSolidOperation;
+    /// assert_eq!(MirrorSolidOperation::from_wire("join"), Ok(MirrorSolidOperation::Join));
+    /// assert_eq!(MirrorSolidOperation::from_wire("newBody"), Ok(MirrorSolidOperation::NewSolid));
+    /// ```
+    pub fn from_wire(raw: &str) -> Result<Self, String> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "" | "newbody" | "newsolid" | "new" => Ok(Self::NewSolid),
+            "join" => Ok(Self::Join),
+            _ => Err(format!(
+                "mirror operation {raw:?}: expected \"newBody\", \"newSolid\", \"new\", or \"join\""
+            )),
+        }
+    }
+}
+
+/// Prefer solid bodies when present; otherwise retain all surface bodies (#4351).
+///
+/// # Example
+/// ```
+/// use oblikovati_part::legacy::feature::mirror::select_solid_or_surface_bodies;
+/// let items = [(1, false), (2, true)];
+/// let refs: Vec<_> = items.iter().collect();
+/// assert_eq!(select_solid_or_surface_bodies(&refs, |x| x.1), vec![&items[0]]);
+/// ```
+pub fn select_solid_or_surface_bodies<'a, T>(
+    bodies: &[&'a T],
+    is_surface: impl Fn(&T) -> bool,
+) -> Vec<&'a T> {
+    let solids: Vec<_> = bodies.iter().copied().filter(|b| !is_surface(b)).collect();
+    if solids.is_empty() {
+        return bodies.to_vec();
+    }
+    solids
 }
 
 /// Built-in origin plane shortcut for a mirror plane.
@@ -121,26 +152,23 @@ pub enum MirrorPlaneRef {
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MirrorRecipe {
-    #[serde(
-        default = "default_mirror_version",
-        skip_serializing_if = "is_version_one"
-    )]
+    #[serde(default = "v1", skip_serializing_if = "is_v1")]
     pub version: u32,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sources: Vec<FeatureId>,
     pub origin: [f64; 3],
     pub normal: [f64; 3],
-    #[serde(default, skip_serializing_if = "is_default_mode")]
+    #[serde(default, skip_serializing_if = "is_default")]
     pub mode: MirrorMode,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target_body: Option<Vec<u8>>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub additional_target_bodies: Vec<Vec<u8>>,
-    #[serde(default, skip_serializing_if = "is_false")]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub remove_original: bool,
-    #[serde(default, skip_serializing_if = "is_default_solid_op")]
+    #[serde(default, skip_serializing_if = "is_default")]
     pub solid_operation: MirrorSolidOperation,
-    #[serde(default, skip_serializing_if = "is_default_compute")]
+    #[serde(default, skip_serializing_if = "is_default")]
     pub compute_method: MirrorComputeMethod,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub included_surfaces: Vec<FeatureId>,
@@ -150,6 +178,13 @@ pub struct MirrorRecipe {
 
 impl MirrorRecipe {
     /// Construct a backward-compatible v1 feature-mirror recipe.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_part::legacy::feature::{FeatureId, mirror::MirrorRecipe};
+    /// let r = MirrorRecipe::v1_features(vec![FeatureId(1)], [0.0; 3], [1.0, 0.0, 0.0]);
+    /// assert_eq!(r.version, 1);
+    /// ```
     pub fn v1_features(sources: Vec<FeatureId>, origin: [f64; 3], normal: [f64; 3]) -> Self {
         Self {
             version: 1,
@@ -168,6 +203,13 @@ impl MirrorRecipe {
     }
 
     /// True when any v2-only field is populated.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_part::legacy::feature::{FeatureId, mirror::MirrorRecipe};
+    /// let r = MirrorRecipe::v1_features(vec![FeatureId(1)], [0.0; 3], [1.0, 0.0, 0.0]);
+    /// assert!(!r.uses_v2_fields());
+    /// ```
     pub fn uses_v2_fields(&self) -> bool {
         self.mode != MirrorMode::Features
             || self.target_body.is_some()
@@ -241,13 +283,9 @@ impl MirrorDefinition {
     ///
     /// # Example
     /// ```
-    /// use oblikovati_part::legacy::feature::{
-    ///     FeatureId,
-    ///     mirror::{MirrorDefinition, MirrorRecipe},
-    /// };
-    /// let recipe = MirrorRecipe::v1_features(vec![FeatureId(1)], [0.0; 3], [1.0, 0.0, 0.0]);
-    /// let def = MirrorDefinition::new(recipe).unwrap();
-    /// assert!(def.target_bodies().is_empty());
+    /// use oblikovati_part::legacy::feature::{FeatureId, mirror::{MirrorDefinition, MirrorRecipe}};
+    /// let r = MirrorRecipe::v1_features(vec![FeatureId(1)], [0.0; 3], [1.0, 0.0, 0.0]);
+    /// assert!(MirrorDefinition::new(r).unwrap().target_bodies().is_empty());
     /// ```
     pub fn new(mut recipe: MirrorRecipe) -> Result<Self, String> {
         normalize_mirror_version(&mut recipe)?;
@@ -279,41 +317,23 @@ impl MirrorDefinition {
     ///
     /// # Example
     /// ```
-    /// use oblikovati_part::legacy::feature::{
-    ///     FeatureId,
-    ///     mirror::{MirrorDefinition, MirrorRecipe},
-    /// };
-    /// let def = MirrorDefinition::new(
-    ///     MirrorRecipe::v1_features(vec![FeatureId(1)], [0.0; 3], [1.0, 0.0, 0.0]),
-    /// ).unwrap();
-    /// assert!(def.target_bodies().is_empty());
+    /// use oblikovati_part::legacy::feature::{FeatureId, mirror::{MirrorDefinition, MirrorRecipe}};
+    /// let r = MirrorRecipe::v1_features(vec![FeatureId(1)], [0.0; 3], [1.0, 0.0, 0.0]);
+    /// assert!(MirrorDefinition::new(r).unwrap().target_bodies().is_empty());
     /// ```
     pub fn target_bodies(&self) -> Vec<&[u8]> {
-        self.recipe
-            .target_body
-            .as_deref()
-            .into_iter()
-            .chain(
-                self.recipe
-                    .additional_target_bodies
-                    .iter()
-                    .map(Vec::as_slice),
-            )
-            .collect()
+        let head = self.recipe.target_body.as_deref().into_iter();
+        let tail = self.recipe.additional_target_bodies.iter();
+        head.chain(tail.map(Vec::as_slice)).collect()
     }
 
     /// Producer feature of the primary target solid body in Solid mode.
     ///
     /// # Example
     /// ```
-    /// use oblikovati_part::legacy::feature::{
-    ///     FeatureId,
-    ///     mirror::{MirrorDefinition, MirrorRecipe},
-    /// };
-    /// let def = MirrorDefinition::new(
-    ///     MirrorRecipe::v1_features(vec![FeatureId(1)], [0.0; 3], [1.0, 0.0, 0.0]),
-    /// ).unwrap();
-    /// assert_eq!(def.solid_body_source(), None);
+    /// use oblikovati_part::legacy::feature::{FeatureId, mirror::{MirrorDefinition, MirrorRecipe}};
+    /// let r = MirrorRecipe::v1_features(vec![FeatureId(1)], [0.0; 3], [1.0, 0.0, 0.0]);
+    /// assert_eq!(MirrorDefinition::new(r).unwrap().solid_body_source(), None);
     /// ```
     pub fn solid_body_source(&self) -> Option<FeatureId> {
         self.solid_body_sources.first().copied()
@@ -323,14 +343,9 @@ impl MirrorDefinition {
     ///
     /// # Example
     /// ```
-    /// use oblikovati_part::legacy::feature::{
-    ///     FeatureId,
-    ///     mirror::{MirrorDefinition, MirrorRecipe},
-    /// };
-    /// let def = MirrorDefinition::new(
-    ///     MirrorRecipe::v1_features(vec![FeatureId(1)], [0.0; 3], [1.0, 0.0, 0.0]),
-    /// ).unwrap();
-    /// assert!(def.solid_body_sources().is_empty());
+    /// use oblikovati_part::legacy::feature::{FeatureId, mirror::{MirrorDefinition, MirrorRecipe}};
+    /// let r = MirrorRecipe::v1_features(vec![FeatureId(1)], [0.0; 3], [1.0, 0.0, 0.0]);
+    /// assert!(MirrorDefinition::new(r).unwrap().solid_body_sources().is_empty());
     /// ```
     pub fn solid_body_sources(&self) -> &[FeatureId] {
         &self.solid_body_sources
@@ -364,18 +379,22 @@ impl MirrorDefinition {
     }
 
     /// Attribute reads to all source features, target solids, included surfaces, and work plane.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_part::legacy::feature::{FeatureId, mirror::{MirrorDefinition, MirrorRecipe}};
+    /// let r = MirrorRecipe::v1_features(vec![FeatureId(1)], [0.0; 3], [1.0, 0.0, 0.0]);
+    /// assert!(!MirrorDefinition::new(r).unwrap().reads().keys().is_empty());
+    /// ```
     pub fn reads(&self) -> FeatureReadFootprint {
-        let mut keys = BTreeSet::new();
-        for source in &self.recipe.sources {
-            keys.insert(FeatureReadKey::Feature(*source));
-        }
-        for &body_source in &self.solid_body_sources {
-            keys.insert(FeatureReadKey::Feature(body_source));
-        }
-        for surface in &self.recipe.included_surfaces {
-            keys.insert(FeatureReadKey::Feature(*surface));
-        }
-        if let Some(MirrorPlaneRef::WorkPlane(plane_id)) = self.recipe.plane_ref {
+        let r = &self.recipe;
+        let ids = r
+            .sources
+            .iter()
+            .chain(&self.solid_body_sources)
+            .chain(&r.included_surfaces);
+        let mut keys: BTreeSet<_> = ids.map(|&id| FeatureReadKey::Feature(id)).collect();
+        if let Some(MirrorPlaneRef::WorkPlane(plane_id)) = r.plane_ref {
             keys.insert(FeatureReadKey::Feature(plane_id));
         }
         FeatureReadFootprint::new(keys, false)
@@ -394,22 +413,18 @@ impl MirrorDefinition {
 }
 
 fn normalize_mirror_version(recipe: &mut MirrorRecipe) -> Result<(), String> {
-    if recipe.version != 1 && recipe.version != 2 {
-        return Err(format!(
-            "mirror recipe version {}: expected 1 or 2",
-            recipe.version
-        ));
+    let ver = recipe.version;
+    if ver != 1 && ver != 2 {
+        return Err(format!("mirror recipe version {ver}: expected 1 or 2"));
     }
-    if recipe.version == 1 && recipe.uses_v2_fields() {
+    if ver == 1 && recipe.uses_v2_fields() {
         recipe.version = 2;
     }
     Ok(())
 }
 
 fn validate_plane_ref(plane_ref: Option<MirrorPlaneRef>) -> Result<(), String> {
-    if let Some(MirrorPlaneRef::WorkPlane(id)) = plane_ref
-        && id == FeatureId(0)
-    {
+    if let Some(MirrorPlaneRef::WorkPlane(FeatureId(0))) = plane_ref {
         return Err("mirror work plane FeatureId(0): expected a nonzero work plane".into());
     }
     Ok(())
@@ -417,18 +432,24 @@ fn validate_plane_ref(plane_ref: Option<MirrorPlaneRef>) -> Result<(), String> {
 
 fn validate_mirror_mode(recipe: &MirrorRecipe) -> Result<Vec<FeatureId>, String> {
     match recipe.mode {
-        MirrorMode::Features => {
-            validate_sources(&recipe.sources)?;
-            if recipe.target_body.is_some() || !recipe.additional_target_bodies.is_empty() {
-                return Err("feature mirror: unexpected solid target_body".into());
-            }
-            if !recipe.included_surfaces.is_empty() {
-                return Err("feature mirror: included_surfaces requires solid mirror mode".into());
-            }
-            Ok(Vec::new())
-        }
+        MirrorMode::Features => validate_feature_targets(recipe),
         MirrorMode::Solid => validate_solid_targets(recipe),
     }
+}
+
+fn validate_feature_targets(recipe: &MirrorRecipe) -> Result<Vec<FeatureId>, String> {
+    validate_sources(&recipe.sources)?;
+    let count = usize::from(recipe.target_body.is_some()) + recipe.additional_target_bodies.len();
+    if count > 0 {
+        return Err(format!("feature mirror target bodies {count}: expected 0"));
+    }
+    let surfaces = &recipe.included_surfaces;
+    if !surfaces.is_empty() {
+        return Err(format!(
+            "feature mirror included_surfaces {surfaces:?}: expected empty"
+        ));
+    }
+    Ok(Vec::new())
 }
 
 fn validate_solid_targets(recipe: &MirrorRecipe) -> Result<Vec<FeatureId>, String> {
@@ -439,9 +460,7 @@ fn validate_solid_targets(recipe: &MirrorRecipe) -> Result<Vec<FeatureId>, Strin
     let mut sources = Vec::with_capacity(1 + recipe.additional_target_bodies.len());
     for key in std::iter::once(primary).chain(&recipe.additional_target_bodies) {
         if !seen.insert(key.as_slice()) {
-            return Err(format!(
-                "solid mirror target body {key:?}: expected distinct body keys"
-            ));
+            return Err(format!("solid mirror body {key:?}: expected distinct keys"));
         }
         let (_, source) = reference_identity(key, 4, "mirror solid body")?;
         sources.push(source);
@@ -451,14 +470,9 @@ fn validate_solid_targets(recipe: &MirrorRecipe) -> Result<Vec<FeatureId>, Strin
 }
 
 fn validate_plane(origin: [f64; 3], normal: [f64; 3]) -> Result<(), String> {
-    if normal == [0.; 3]
-        || origin
-            .into_iter()
-            .chain(normal)
-            .any(|value| !value.is_finite())
-    {
+    if normal == [0.; 3] || origin.into_iter().chain(normal).any(|v| !v.is_finite()) {
         return Err(format!(
-            "mirror plane origin {origin:?}, normal {normal:?}: expected a finite origin and nonzero finite normal"
+            "mirror plane origin {origin:?}, normal {normal:?}: expected finite origin and nonzero finite normal"
         ));
     }
     Ok(())

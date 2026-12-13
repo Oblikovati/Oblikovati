@@ -317,12 +317,10 @@ fn geometry_needs_depth_fit(
     let axis = view_axis(camera)?;
     validate_depth_range(camera)?;
     let model = scan_point_clip(triangle_points(triangles), camera, axis)?;
-    let overlay_points = datum_points
-        .iter()
-        .copied()
-        .chain(sketch_points.iter().copied());
-    let overlays = scan_point_clip(overlay_points, camera, axis)?;
-    Ok(model.needs_depth_fit(camera.perspective) || overlays.needs_depth_fit(camera.perspective))
+    let datums = scan_point_clip(datum_points.iter().copied(), camera, axis)?;
+    let sketches = scan_point_clip(sketch_points.iter().copied(), camera, axis)?;
+    let p = camera.perspective;
+    Ok(model.needs_depth_fit(p) || datums.needs_depth_fit(p) || sketches.needs_depth_fit(p))
 }
 
 fn scan_point_clip(

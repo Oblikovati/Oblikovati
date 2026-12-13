@@ -16,7 +16,10 @@ use oblikovati_model::{
         circular_pattern::{
             CircularPatternDefinition, CircularPatternRecipe, CircularPatternSpacing,
         },
-        mirror::{MirrorDefinition, MirrorMode, MirrorRecipe, MirrorSolidOperation},
+        mirror::{
+            MirrorDefinition, MirrorMode, MirrorRecipe, MirrorSolidOperation,
+            select_solid_or_surface_bodies,
+        },
         part::PartFeatureEvaluation,
         rectangular_pattern::{RectangularPatternDefinition, RectangularPatternRecipe},
     },
@@ -227,7 +230,7 @@ fn prepare_mirror_body<O: TransactionObserver, W: WorkspaceObserver, F: Document
     origin: [f64; 3],
     normal: [f64; 3],
 ) -> Result<MirrorDefinition, Error> {
-    let solid_operation = parse_mirror_solid_operation(&input.operation)?;
+    let solid_operation = MirrorSolidOperation::from_wire(&input.operation).map_err(Error)?;
     let (target_body, additional_target_bodies) = collect_mirror_body_keys(ctx)?;
     let recipe = MirrorRecipe {
         version: 2,
@@ -241,20 +244,11 @@ fn prepare_mirror_body<O: TransactionObserver, W: WorkspaceObserver, F: Document
     MirrorDefinition::new(recipe).map_err(Error)
 }
 
-fn parse_mirror_solid_operation(raw: &str) -> Result<MirrorSolidOperation, Error> {
-    match raw.trim() {
-        "" | "newBody" => Ok(MirrorSolidOperation::NewSolid),
-        "join" => Ok(MirrorSolidOperation::Join),
-        other => Err(Error(format!(
-            "mirror operation {other:?}: expected \"newBody\" or \"join\""
-        ))),
-    }
-}
-
 fn collect_mirror_body_keys<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     ctx: &MirrorTargetContext<'_, O, W, F>,
 ) -> Result<(Vec<u8>, Vec<Vec<u8>>), Error> {
-    let bodies = select_mirror_bodies(ctx.current_part()?);
+    let ordered: Vec<_> = ctx.current_part()?.ordered_bodies().collect();
+    let bodies = select_solid_or_surface_bodies(&ordered, |body| body.is_surface());
     let mut keys = encode_mirror_body_keys(bodies, ctx.history()?, ctx.guid)?;
     if keys.is_empty() {
         return Err(Error(
@@ -263,19 +257,6 @@ fn collect_mirror_body_keys<O: TransactionObserver, W: WorkspaceObserver, F: Doc
     }
     let primary = keys.remove(0);
     Ok((primary, keys))
-}
-
-fn select_mirror_bodies(
-    current: &PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
-) -> Vec<&NamedSolid> {
-    let solids: Vec<_> = current
-        .ordered_bodies()
-        .filter(|body| !body.is_surface())
-        .collect();
-    if solids.is_empty() {
-        return current.ordered_bodies().collect();
-    }
-    solids
 }
 
 fn encode_mirror_body_keys(

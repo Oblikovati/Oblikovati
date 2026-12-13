@@ -400,3 +400,50 @@ fn perspective_sketch_crossing_eye_with_near_corner_does_not_fail_depth_check() 
     refresh_with_bounds(&mut target, &[], &bounds).unwrap();
     assert_eq!(target.calls, 0);
 }
+
+#[test]
+fn perspective_datum_behind_eye_still_triggers_depth_fit_for_near_visible_sketch() {
+    // Datum plane crosses behind eye (z=25 -> depth=-5) while sketch lies strictly in front
+    // of the eye and inside (0, near=1.0] (z in 19.4..=19.5 -> depth 0.5..=0.6).
+    let behind_eye_plane = ViewportDatumPlane {
+        corners: [
+            [-10., -10., 25.],
+            [10., -10., 19.8],
+            [10., 10., -10.],
+            [-10., 10., -10.],
+        ],
+        fill: oblikovati_model::theme::Rgba {
+            r: 1.,
+            g: 0.5,
+            b: 0.,
+            a: 0.5,
+        },
+        border: oblikovati_model::theme::Rgba {
+            r: 1.,
+            g: 0.5,
+            b: 0.,
+            a: 1.,
+        },
+    };
+    let with_datum = SceneBounds::with_datums(None, &[behind_eye_plane], &[]);
+    let bounds =
+        SceneBounds::with_sketch_bounds(with_datum, Some([[-5., -5., 19.4], [5., 5., 19.5]]))
+            .unwrap();
+    let mut target = target();
+    target.camera.perspective = true;
+    target.fitted.perspective = true;
+    // Unclip the sketch (depth 0.5..=0.6 > 0.25) while datum corner at z=19.8 stays in (0, near].
+    target.fitted.near = 0.25;
+    assert_eq!(
+        geometry_needs_depth_fit(
+            &[],
+            &bounds.datum_points,
+            &bounds.sketch_points,
+            target.camera
+        ),
+        Ok(true)
+    );
+    refresh_with_bounds(&mut target, &[], &bounds).unwrap();
+    assert_eq!(target.calls, 1);
+    assert_eq!(target.camera.near, 0.25);
+}

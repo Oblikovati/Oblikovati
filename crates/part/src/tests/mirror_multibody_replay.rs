@@ -246,6 +246,17 @@ fn multibody_solid_mirror_mirrors_every_cylinder_in_join_new_solid_and_remove_or
         .map(|b| b.volume(&history_new, doc).unwrap())
         .sum();
     assert!((new_vol - 4.0 * single_cyl_vol).abs() < 1e-4);
+    let orig_faces: std::collections::BTreeSet<Vec<u8>> = new_solids[..2]
+        .iter()
+        .flat_map(|b| b.face_reference_keys(&history_new, doc).unwrap())
+        .collect();
+    for mirrored in &new_solids[2..] {
+        for key in mirrored.face_reference_keys(&history_new, doc).unwrap() {
+            let derived = crate::identity::DerivedReferenceName::decode(&key)
+                .expect("mirrored NewSolid face must derive from source face provenance");
+            assert!(derived.parents().iter().any(|p| orig_faces.contains(p)));
+        }
+    }
 
     // 2 cylinders remove_original => 2 bodies total, original volume, all centroids at z <= 0.
     let mut history_rm = build_cylinders_part(&[[0.0, 0.0], [1.0, 0.0]], r, h);
@@ -338,5 +349,144 @@ fn canonical_wire_add_mirror_mirrors_all_active_solids_when_body_keys_omitted() 
     assert!(
         (total - expected).abs() < 1e-4,
         "expected {expected:.5} cm^3, got {total:.5}"
+    );
+}
+
+fn build_wire_two_cylinder_doc() -> (
+    crate::document::PartDocument,
+    crate::eval::PartEvaluationService,
+) {
+    use oblikovati_api::wire::METHOD_FEATURES_ADD;
+    use oblikovati_foundation::DocumentId;
+
+    let mut doc =
+        crate::document::PartDocument::new(DocumentId::new(2).unwrap(), "MirrorWireValidation");
+    let mut eval = crate::eval::PartEvaluationService::new();
+    for (idx, cx) in [1.0f64, 3.0].into_iter().enumerate() {
+        let mut sk = Sketch2D::default();
+        let base = (idx as u64 + 1) * 10;
+        sk.add_point(SketchEntityId(base + 1), [cx, 0.0]).unwrap();
+        sk.add_circle(SketchEntityId(base + 2), SketchEntityId(base + 1), 0.3)
+            .unwrap();
+        let sk_id = doc
+            .add_sketch(&format!("Sk{}", idx + 1), SketchPlane::xy(), sk)
+            .unwrap();
+        let req = serde_json::json!({
+            "kind": "extrude",
+            "args": { "sketchIndex": sk_id.0, "profileIndex": 0, "distance": 0.5, "operation": "new" }
+        });
+        crate::features::PartFeatureSlice::dispatch_wire(
+            &mut doc,
+            &mut eval,
+            METHOD_FEATURES_ADD,
+            &req.to_string(),
+        )
+        .unwrap();
+    }
+    (doc, eval)
+}
+
+#[test]
+fn wire_add_mirror_handles_features_mode_and_validates_mode_and_body_keys() {
+    use crate::feature::part::PartFeatureDefinition;
+    use oblikovati_api::wire::METHOD_FEATURES_ADD;
+
+    // 1. Invalid mode must be rejected with offending value.
+    let (mut doc, mut eval) = build_wire_two_cylinder_doc();
+    let bad_mode = serde_json::json!({
+        "kind": "mirror",
+        "args": { "mode": "bogus", "origin": [0.0, 0.0, 0.0], "normal": [1.0, 0.0, 0.0] }
+    });
+    let err = crate::features::PartFeatureSlice::dispatch_wire(
+        &mut doc,
+        &mut eval,
+        METHOD_FEATURES_ADD,
+        &bad_mode.to_string(),
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(err.contains("bogus"), "expected offending mode in {err}");
+
+    // 2. Non-array or empty bodyKeys must be rejected (never fall through to all bodies).
+    for bad_keys in [
+        serde_json::json!("not-an-array"),
+        serde_json::json!([]),
+        serde_json::json!([42]),
+    ] {
+        let req = serde_json::json!({
+            "kind": "mirror",
+            "args": {
+                "mode": "body",
+                "bodyKeys": bad_keys,
+                "origin": [0.0, 0.0, 0.0],
+                "normal": [1.0, 0.0, 0.0],
+            }
+        });
+        let res = crate::features::PartFeatureSlice::dispatch_wire(
+            &mut doc,
+            &mut eval,
+            METHOD_FEATURES_ADD,
+            &req.to_string(),
+        );
+        assert!(res.is_err(), "bad bodyKeys {bad_keys} must fail");
+    }
+
+    // 3. Features mode resolves sourceFeatures by name and builds MirrorMode::Features.
+    let first = doc.features().features()[0].clone();
+    let feat_req = serde_json::json!({
+        "kind": "mirror",
+        "args": {
+            "mode": "features",
+            "sourceFeatures": [first.name()],
+            "origin": [0.0, 0.0, 0.0],
+            "normal": [1.0, 0.0, 0.0],
+        }
+    });
+    crate::features::PartFeatureSlice::dispatch_wire(
+        &mut doc,
+        &mut eval,
+        METHOD_FEATURES_ADD,
+        &feat_req.to_string(),
+    )
+    .unwrap();
+    let added = doc.features().features().last().unwrap();
+    let PartFeatureDefinition::Mirror(mirror_def) = added.definition() else {
+        panic!("expected Mirror definition");
+    };
+    assert_eq!(mirror_def.mode(), MirrorMode::Features);
+    assert_eq!(mirror_def.recipe().sources, vec![first.id()]);
+
+    // 4. Explicit null bodyKey / bodyFeature is ignored and falls through to all active solids.
+    let (mut doc2, mut eval2) = build_wire_two_cylinder_doc();
+    let null_key_req = serde_json::json!({
+        "kind": "mirror",
+        "args": {
+            "mode": "body",
+            "bodyKey": null,
+            "bodyFeature": null,
+            "operation": "join",
+            "origin": [0.0, 0.0, 0.0],
+            "normal": [0.0, 0.0, 1.0],
+        }
+    });
+    crate::features::PartFeatureSlice::dispatch_wire(
+        &mut doc2,
+        &mut eval2,
+        METHOD_FEATURES_ADD,
+        &null_key_req.to_string(),
+    )
+    .unwrap();
+    let ev2 = eval2.evaluate(&mut doc2).unwrap();
+    let vols = ev2.all_body_volumes().unwrap();
+    assert_eq!(
+        vols.len(),
+        2,
+        "expected both solids mirrored with null bodyKey"
+    );
+    let total: f64 = vols.iter().map(|(_, _, v)| *v).sum();
+    let expected = 4.0 * PI * 0.3 * 0.3 * 0.5;
+    assert!(
+        (total - expected).abs() < 1e-4,
+        "expected {expected:.5}, got {total:.5}"
     );
 }

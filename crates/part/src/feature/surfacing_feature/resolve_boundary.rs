@@ -21,7 +21,8 @@ use crate::{
         primary_surfaces::NurbsSurfacePatch,
         symmetry::SurfaceBoundaryEdge,
     },
-    tolerances::CURVE_PARAM_KNOT_TOL,
+    tolerances::{CONFUSION_TOL, CURVE_PARAM_KNOT_TOL},
+    vec3,
 };
 
 const ALL_SIDES: [SurfaceBoundaryEdge; 4] = [
@@ -158,10 +159,84 @@ fn sync_square_edges_from_options(
     let SurfacingOperation::Square { c0, c1, d0, d1, .. } = op else {
         return Ok(());
     };
-    for side in ALL_SIDES {
+    let mut refreshed = [false; 4];
+    for (idx, side) in ALL_SIDES.into_iter().enumerate() {
         let target = square_edge_mut(c0, c1, d0, d1, side);
-        sync_one_square_side(target, opts, side, ctx)?;
+        refreshed[idx] = sync_one_square_side(target, opts, side, ctx)?;
     }
+    regenerate_synthetic_square_edges(c0, c1, d0, d1, opts, refreshed)
+}
+
+fn regenerate_synthetic_square_edges(
+    c0: &NurbsCurve3D,
+    c1: &mut NurbsCurve3D,
+    d0: &mut NurbsCurve3D,
+    d1: &mut NurbsCurve3D,
+    opts: &SquareBoundaryOptions,
+    refreshed: [bool; 4],
+) -> Result<(), String> {
+    if is_two_edge_replay(opts, refreshed) {
+        regenerate_two_edge_closers(c0, c1, d0, d1);
+        return Ok(());
+    }
+    if is_three_edge_replay(opts, refreshed, c1) {
+        regenerate_three_edge_apex(c1, d0, d1)?;
+    }
+    Ok(())
+}
+
+fn is_two_edge_replay(opts: &SquareBoundaryOptions, refreshed: [bool; 4]) -> bool {
+    refreshed[0]
+        && refreshed[1]
+        && !has_side_ref(opts, SurfaceBoundaryEdge::UMin)
+        && !has_side_ref(opts, SurfaceBoundaryEdge::UMax)
+}
+
+fn is_three_edge_replay(
+    opts: &SquareBoundaryOptions,
+    refreshed: [bool; 4],
+    c1: &NurbsCurve3D,
+) -> bool {
+    refreshed[0]
+        && refreshed[2]
+        && refreshed[3]
+        && !has_side_ref(opts, SurfaceBoundaryEdge::VMax)
+        && is_degenerate_edge(c1)
+}
+
+fn has_side_ref(opts: &SquareBoundaryOptions, side: SurfaceBoundaryEdge) -> bool {
+    opts.constraints.iter().any(|c| c.slave_edge == side)
+        || opts.side_curve_refs.iter().any(|s| s.slave_edge == side)
+}
+
+fn is_degenerate_edge(curve: &NurbsCurve3D) -> bool {
+    let norm = curve.normalized_domain();
+    let p0 = norm.eval(0.0);
+    vec3::dist(p0, norm.eval(1.0)) <= CONFUSION_TOL
+        && vec3::dist(p0, norm.eval(0.5)) <= CONFUSION_TOL
+}
+
+fn regenerate_two_edge_closers(
+    c0: &NurbsCurve3D,
+    c1: &mut NurbsCurve3D,
+    d0: &mut NurbsCurve3D,
+    d1: &mut NurbsCurve3D,
+) {
+    let n0 = c0.normalized_domain();
+    *c1 = orient_to_prev(c1.clone(), (n0.eval(0.0), n0.eval(1.0)));
+    *d0 = NurbsCurve3D::line(n0.eval(0.0), c1.eval(0.0));
+    *d1 = NurbsCurve3D::line(n0.eval(1.0), c1.eval(1.0));
+}
+
+fn regenerate_three_edge_apex(
+    c1: &mut NurbsCurve3D,
+    d0: &NurbsCurve3D,
+    d1: &NurbsCurve3D,
+) -> Result<(), String> {
+    let a = d0.normalized_domain().eval(1.0);
+    let b = d1.normalized_domain().eval(1.0);
+    let apex = vec3::lerp(a, b, 0.5);
+    *c1 = NurbsCurve3D::from_cvs(1, vec![apex, apex], None)?;
     Ok(())
 }
 
@@ -170,20 +245,25 @@ fn sync_one_square_side(
     opts: &mut SquareBoundaryOptions,
     side: SurfaceBoundaryEdge,
     ctx: &ReplaySnap<'_>,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     if sync_joined_side(target, opts, side, ctx)? {
-        return Ok(());
+        return Ok(true);
     }
-    let prev = target.normalized_domain();
-    let prev_ends = (prev.eval(0.0), prev.eval(1.0));
+    let prev_ends = normalized_endpoints(target);
     if let Some(c) = full_side_constraint(&opts.constraints, side) {
         *target = extract_oriented_constraint_edge(c, prev_ends)?;
-        return Ok(());
+        return Ok(true);
     }
     if let Some(seg) = full_side_curve_segment(&opts.side_curve_refs, side) {
         *target = extract_oriented_curve_segment(seg, prev_ends, ctx)?;
+        return Ok(true);
     }
-    Ok(())
+    Ok(false)
+}
+
+fn normalized_endpoints(curve: &NurbsCurve3D) -> ([f64; 3], [f64; 3]) {
+    let norm = curve.normalized_domain();
+    (norm.eval(0.0), norm.eval(1.0))
 }
 
 fn full_side_constraint(

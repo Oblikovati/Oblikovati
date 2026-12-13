@@ -210,3 +210,89 @@ fn joined_five_sided_mixed_brep_and_sketch_side_refreshes_edited_sketch_segment(
     assert!((max_brep2 - 1.8).abs() < 0.15, "max_brep2={max_brep2}");
     assert!((min_sk2 + 1.8).abs() < 0.15, "min_sk2={min_sk2}");
 }
+
+fn assert_square_corners_watertight(op: &SurfacingOperation) {
+    let SurfacingOperation::Square { c0, c1, d0, d1, .. } = op else {
+        panic!("expected Square operation");
+    };
+    let (c0, c1, d0, d1) = (
+        c0.normalized_domain(),
+        c1.normalized_domain(),
+        d0.normalized_domain(),
+        d1.normalized_domain(),
+    );
+    let tol = crate::tolerances::CONFUSION_TOL;
+    let corners = [
+        ("c0(0)-d0(0)", vec3::dist(c0.eval(0.0), d0.eval(0.0))),
+        ("c0(1)-d1(0)", vec3::dist(c0.eval(1.0), d1.eval(0.0))),
+        ("c1(0)-d0(1)", vec3::dist(c1.eval(0.0), d0.eval(1.0))),
+        ("c1(1)-d1(1)", vec3::dist(c1.eval(1.0), d1.eval(1.0))),
+    ];
+    for (label, gap) in corners {
+        assert!(gap < tol, "corner {label} gap {gap} >= {tol}");
+    }
+}
+
+#[test]
+fn two_edge_boundary_patch_replay_regenerates_watertight_closing_edges() {
+    let (mut doc, mut eval) = new_doc("two-edge-square-replay");
+    let (_, k0) = add_cv(&mut doc, &mut eval, 1, vec![[0., 0., 0.], [6., 0., 0.]]);
+    let (f1, k1) = add_cv(&mut doc, &mut eval, 1, vec![[0., 6., 0.], [6., 6., 0.]]);
+    let (bname, bdef) =
+        wire_add_boundary_patch(&mut doc, &mut eval, &json!({ "edgeLoopRefs": [k0, k1] })).unwrap();
+    let bp_id = doc.append_feature(&bname, bdef).unwrap();
+
+    // Move the second curve in Y and bow its midpoint in Z.
+    replace_cv(
+        &mut doc,
+        &mut eval,
+        f1,
+        2,
+        vec![[0., 9., 2.], [3., 9., 5.], [6., 9., 2.]],
+    );
+    let def = as_surf(doc.features().get(bp_id).unwrap().definition());
+    let res = def
+        .resolve_full_with_snapshot(&doc.to_eval_snapshot(), Some(bp_id))
+        .expect("2-edge square associative replay");
+    assert_square_corners_watertight(&res.operation);
+    let patch = res
+        .operation
+        .build_patch_with_options(&res.eval_options())
+        .expect("2-edge square patch eval");
+    assert!(vec3::dist(patch.eval(0.0, 1.0), [0., 9., 2.]) < 1e-5);
+    assert!(vec3::dist(patch.eval(1.0, 1.0), [6., 9., 2.]) < 1e-5);
+    assert!(vec3::dist(patch.eval(0.5, 1.0), [3., 9., 3.5]) < 1e-5);
+}
+
+#[test]
+fn three_edge_boundary_patch_replay_regenerates_watertight_degenerate_apex() {
+    let (mut doc, mut eval) = new_doc("three-edge-square-replay");
+    let (_, k0) = add_cv(&mut doc, &mut eval, 1, vec![[0., 0., 0.], [6., 0., 0.]]);
+    let (f1, k1) = add_cv(&mut doc, &mut eval, 1, vec![[6., 0., 0.], [3., 6., 0.]]);
+    let (f2, k2) = add_cv(&mut doc, &mut eval, 1, vec![[3., 6., 0.], [0., 0., 0.]]);
+    let (bname, bdef) = wire_add_boundary_patch(
+        &mut doc,
+        &mut eval,
+        &json!({ "edgeLoopRefs": [k0, k1, k2] }),
+    )
+    .unwrap();
+    let bp_id = doc.append_feature(&bname, bdef).unwrap();
+
+    // Move the shared apex from [3, 6, 0] to [4, 9, 3].
+    let new_apex = [4., 9., 3.];
+    replace_cv(&mut doc, &mut eval, f1, 1, vec![[6., 0., 0.], new_apex]);
+    replace_cv(&mut doc, &mut eval, f2, 1, vec![new_apex, [0., 0., 0.]]);
+
+    let def = as_surf(doc.features().get(bp_id).unwrap().definition());
+    let res = def
+        .resolve_full_with_snapshot(&doc.to_eval_snapshot(), Some(bp_id))
+        .expect("3-edge square associative replay");
+    assert_square_corners_watertight(&res.operation);
+    let patch = res
+        .operation
+        .build_patch_with_options(&res.eval_options())
+        .expect("3-edge square patch eval");
+    assert!(vec3::dist(patch.eval(0.0, 1.0), new_apex) < 1e-5);
+    assert!(vec3::dist(patch.eval(0.5, 1.0), new_apex) < 1e-5);
+    assert!(vec3::dist(patch.eval(1.0, 1.0), new_apex) < 1e-5);
+}
