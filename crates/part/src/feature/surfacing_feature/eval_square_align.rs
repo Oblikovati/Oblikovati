@@ -5,18 +5,20 @@
 #[path = "eval_square_subrange.rs"]
 mod subrange;
 
+use super::super::to_edge_side;
 use super::{SquareBoundaryConstraint, along_layout, continuity_rank, sync_interior_knots};
 use crate::surfacing::align_rebuild::{
     AlignModifyMode, AlignSurfaceOptions, align_surface_edge_with_options,
     surface_align::extract_cross_isoparm,
 };
-use crate::surfacing::fillets_blends::{SurfaceEdgeSide, extract_edge_curve};
+use crate::surfacing::curves_math::endpoints_prefer_reversed;
+use crate::surfacing::fillets_blends::extract_edge_curve;
 use crate::surfacing::primary_surfaces::{
     NurbsSurfacePatch, PrimarySurfaceError, square_coons_patch,
 };
 use crate::surfacing::symmetry::SurfaceBoundaryEdge;
 use crate::surfacing::{ContinuityOrder, NurbsCurve3D};
-use crate::tolerances::{CONFUSION_TOL, SINGULARITY_TOL};
+use crate::tolerances::SINGULARITY_TOL;
 use crate::vec3;
 
 const ALL_SIDES: [SurfaceBoundaryEdge; 4] = [
@@ -114,7 +116,10 @@ fn align_one_side(
     if active.is_empty() {
         return Ok(None);
     }
-    if active.len() == 1 && active[0].param_range.is_none() {
+    if active.len() == 1
+        && active[0].param_range.is_none()
+        && active[0].master_param_range.is_none()
+    {
         return align_full_edge_constraint(base, active[0]).map(Some);
     }
     subrange::align_subrange_side(base, side, active).map(Some)
@@ -242,28 +247,28 @@ fn corner_scale_compensation(
     slave: &NurbsSurfacePatch,
     s_edge: SurfaceBoundaryEdge,
 ) -> f64 {
-    let flipped = subrange_edges_reversed(master, m_edge, slave, s_edge, [0.0, 1.0]);
-    let sums = sample_cross_sums((master, m_edge), (slave, s_edge), [0.0, 1.0], flipped);
-    let Some((sum_m, sum_s, c_m, c_s)) = sums else {
+    let u = [0.0, 1.0];
+    let flip = subrange_edges_reversed(master, m_edge, slave, s_edge, u, u);
+    let Some((sm, ss, cm, cs)) = sample_cross_sums((master, m_edge), (slave, s_edge), u, u, flip)
+    else {
         return 1.0;
     };
-    if sum_m.min(sum_s).min(c_m).min(c_s) <= SINGULARITY_TOL {
+    if sm.min(ss).min(cm).min(cs) <= SINGULARITY_TOL {
         return 1.0;
     }
-    let (est, corner) = (
-        (sum_s / sum_m).clamp(0.1, 10.0),
-        (c_s / c_m).clamp(0.1, 10.0),
-    );
-    (corner / est).clamp(0.25, 4.0)
+    ((cs / cm).clamp(0.1, 10.0) / (ss / sm).clamp(0.1, 10.0)).clamp(0.25, 4.0)
 }
 
 pub(super) fn subrange_cross_scale(
     master: (&NurbsSurfacePatch, SurfaceBoundaryEdge),
     slave: (&NurbsSurfacePatch, SurfaceBoundaryEdge),
-    range: [f64; 2],
+    slave_range: [f64; 2],
+    master_range: [f64; 2],
     flipped: bool,
 ) -> f64 {
-    let Some((sum_m, sum_s, _, _)) = sample_cross_sums(master, slave, range, flipped) else {
+    let Some((sum_m, sum_s, _, _)) =
+        sample_cross_sums(master, slave, slave_range, master_range, flipped)
+    else {
         return 1.0;
     };
     if sum_m <= SINGULARITY_TOL || sum_s <= SINGULARITY_TOL {
@@ -276,13 +281,15 @@ fn sample_cross_sums(
     (master, m_edge): (&NurbsSurfacePatch, SurfaceBoundaryEdge),
     (slave, s_edge): (&NurbsSurfacePatch, SurfaceBoundaryEdge),
     [t0, t1]: [f64; 2],
+    [u0, u1]: [f64; 2],
     flipped: bool,
 ) -> Option<(f64, f64, f64, f64)> {
     let (mut sum_m, mut sum_s, mut c_m, mut c_s) = (0.0, 0.0, 0.0, 0.0);
     for &f in &[0.0, 0.25, 0.5, 0.75, 1.0] {
-        let s_m = if flipped { 1.0 - f } else { f };
-        let (dm, ds) =
-            isoparm_cross_speeds(master, m_edge, slave, s_edge, s_m, t0 + f * (t1 - t0))?;
+        let fm = if flipped { 1.0 - f } else { f };
+        let s_m = u0 + fm * (u1 - u0);
+        let s_s = t0 + f * (t1 - t0);
+        let (dm, ds) = isoparm_cross_speeds(master, m_edge, slave, s_edge, s_m, s_s)?;
         (sum_m, sum_s) = (sum_m + dm, sum_s + ds);
         if f == 0.0 || f == 1.0 {
             (c_m, c_s) = (c_m + dm, c_s + ds);
@@ -312,6 +319,7 @@ pub(super) fn subrange_edges_reversed(
     slave: &NurbsSurfacePatch,
     s_edge: SurfaceBoundaryEdge,
     [t0, t1]: [f64; 2],
+    [u0, u1]: [f64; 2],
 ) -> bool {
     let (Ok(mb), Ok(sb)) = (
         extract_edge_curve(master, to_edge_side(m_edge)),
@@ -319,11 +327,7 @@ pub(super) fn subrange_edges_reversed(
     ) else {
         return false;
     };
-    let (sb0, sb1) = (sb.eval(t0), sb.eval(t1));
-    let (mb0, mb1) = (mb.eval(0.0), mb.eval(1.0));
-    let fwd = vec3::dist(sb0, mb0) + vec3::dist(sb1, mb1);
-    let rev = vec3::dist(sb0, mb1) + vec3::dist(sb1, mb0);
-    rev + CONFUSION_TOL < fwd
+    endpoints_prefer_reversed((sb.eval(t0), sb.eval(t1)), (mb.eval(u0), mb.eval(u1)))
 }
 
 pub(super) fn edge_end_param(curve: &NurbsCurve3D, edge: SurfaceBoundaryEdge) -> f64 {
@@ -331,14 +335,5 @@ pub(super) fn edge_end_param(curve: &NurbsCurve3D, edge: SurfaceBoundaryEdge) ->
     match edge {
         SurfaceBoundaryEdge::UMin | SurfaceBoundaryEdge::VMin => t0,
         SurfaceBoundaryEdge::UMax | SurfaceBoundaryEdge::VMax => t1,
-    }
-}
-
-fn to_edge_side(edge: SurfaceBoundaryEdge) -> SurfaceEdgeSide {
-    match edge {
-        SurfaceBoundaryEdge::UMin => SurfaceEdgeSide::UMin,
-        SurfaceBoundaryEdge::UMax => SurfaceEdgeSide::UMax,
-        SurfaceBoundaryEdge::VMin => SurfaceEdgeSide::VMin,
-        SurfaceBoundaryEdge::VMax => SurfaceEdgeSide::VMax,
     }
 }

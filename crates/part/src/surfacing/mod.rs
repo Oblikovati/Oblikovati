@@ -12,7 +12,7 @@ pub mod curve_tools;
 pub mod curves;
 mod curves_interp_layout;
 mod curves_interp_rational;
-mod curves_math;
+pub(crate) mod curves_math;
 pub mod curves_options;
 mod curves_snap;
 pub mod cv_edit;

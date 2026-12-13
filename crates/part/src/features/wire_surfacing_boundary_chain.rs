@@ -9,10 +9,11 @@ use crate::{
     },
     features::{wire_helpers::wire_err, wire_surfacing_fill::reverse_nurbs_curve},
     surfacing::{
-        ContinuityOrder, NurbsCurve3D, align_rebuild::elevate_curve_degree,
+        ContinuityOrder, NurbsCurve3D,
+        curves_math::{endpoints_prefer_reversed, join_nurbs_curves_exact},
         symmetry::SurfaceBoundaryEdge,
     },
-    tolerances::{CONFUSION_TOL, DIRECTION_TOL, MIN_NURBS_WEIGHT_TOL, SINGULARITY_TOL},
+    tolerances::DIRECTION_TOL,
     vec3,
 };
 use oblikovati_foundation::DomainError;
@@ -83,6 +84,7 @@ fn constraint_for(
         continuity: edge.continuity,
         tangent_scale: edge.tangent_scale,
         param_range,
+        master_param_range: edge.master_param_range,
         master_ref: adj.geom_ref.clone(),
     })
 }
@@ -109,9 +111,9 @@ fn two_edge_square(
 }
 
 fn orient_opposing_curve(c0: &NurbsCurve3D, e1: &NurbsCurve3D) -> NurbsCurve3D {
-    let fwd = vec3::dist(c0.eval(0.0), e1.eval(0.0)) + vec3::dist(c0.eval(1.0), e1.eval(1.0));
-    let rev = vec3::dist(c0.eval(0.0), e1.eval(1.0)) + vec3::dist(c0.eval(1.0), e1.eval(0.0));
-    if rev + CONFUSION_TOL < fwd {
+    let a = (c0.eval(0.0), c0.eval(1.0));
+    let b = (e1.eval(0.0), e1.eval(1.0));
+    if endpoints_prefer_reversed(a, b) {
         reverse_nurbs_curve(e1)
     } else {
         e1.clone()
@@ -151,7 +153,9 @@ fn n_edge_square(
         curves.push(if rev { reverse_nurbs_curve(&crv) } else { crv });
         push_group_constraints(g, &ranges, side, rev, &mut cs);
     }
-    let [c0, d1, c1, d0]: [NurbsCurve3D; 4] = curves.try_into().expect("4 sides");
+    let [c0, d1, c1, d0]: [NurbsCurve3D; 4] = curves
+        .try_into()
+        .map_err(|_| wire_err(label, "4 quad boundary sides"))?;
     Ok(((c0, c1, d0, d1), cs))
 }
 
@@ -214,21 +218,37 @@ fn vertex_turn_cosines(edges: &[BoundaryLoopEdge]) -> Vec<f64> {
 }
 
 fn best_corner_quadruple(cos_turns: &[f64]) -> [usize; 4] {
-    let n = cos_turns.len();
     let mut best = (f64::INFINITY, [0, 1, 2, 3]);
-    for c0 in 0..n {
-        for c1 in (c0 + 1)..n {
-            for c2 in (c1 + 1)..n {
-                for c3 in (c2 + 1)..n {
-                    let score = quadruple_score(cos_turns, [c0, c1, c2, c3]);
-                    if score < best.0 {
-                        best = (score, [c0, c1, c2, c3]);
-                    }
-                }
-            }
-        }
+    for c0 in 0..cos_turns.len() {
+        search_quadruples_from(cos_turns, c0, &mut best);
     }
     best.1
+}
+
+fn search_quadruples_from(cos_turns: &[f64], c0: usize, best: &mut (f64, [usize; 4])) {
+    for c1 in (c0 + 1)..cos_turns.len() {
+        search_quadruples_tail(cos_turns, [c0, c1], best);
+    }
+}
+
+fn search_quadruples_tail(cos_turns: &[f64], [c0, c1]: [usize; 2], best: &mut (f64, [usize; 4])) {
+    for c2 in (c1 + 1)..cos_turns.len() {
+        consider_quadruple_end(cos_turns, [c0, c1, c2], best);
+    }
+}
+
+fn consider_quadruple_end(
+    cos_turns: &[f64],
+    [c0, c1, c2]: [usize; 3],
+    best: &mut (f64, [usize; 4]),
+) {
+    for c3 in (c2 + 1)..cos_turns.len() {
+        let quad = [c0, c1, c2, c3];
+        let score = quadruple_score(cos_turns, quad);
+        if score < best.0 {
+            *best = (score, quad);
+        }
+    }
 }
 
 fn quadruple_score(cos_turns: &[f64], [c0, c1, c2, c3]: [usize; 4]) -> f64 {
@@ -271,113 +291,6 @@ pub(super) fn join_edge_curves_exact(
     edges: &[&BoundaryLoopEdge],
     label: &str,
 ) -> Result<(NurbsCurve3D, Vec<[f64; 2]>), DomainError> {
-    if edges.len() == 1 {
-        return Ok((edges[0].curve.normalized_domain(), vec![[0.0, 1.0]]));
-    }
-    let max_deg = edges.iter().map(|e| e.curve.degree).max().unwrap_or(1);
-    let elevated = elevate_chain_to_degree(edges, max_deg, label)?;
-    let ranges = arc_length_ranges(&elevated);
-    let cvs = concat_chain_cvs(&elevated);
-    let weights = concat_chain_weights(&elevated);
-    let knots = concat_chain_knots(&elevated, &ranges, max_deg);
-    let curve = NurbsCurve3D::from_explicit(max_deg, cvs, weights, knots)
-        .map_err(|e| wire_err(label, e))?;
-    Ok((curve, ranges))
-}
-
-fn elevate_chain_to_degree(
-    edges: &[&BoundaryLoopEdge],
-    target_deg: usize,
-    label: &str,
-) -> Result<Vec<NurbsCurve3D>, DomainError> {
-    edges
-        .iter()
-        .map(|e| {
-            let norm = e.curve.normalized_domain();
-            if norm.degree < target_deg {
-                elevate_curve_degree(&norm, target_deg).map_err(|err| wire_err(label, err))
-            } else {
-                Ok(norm)
-            }
-        })
-        .collect()
-}
-
-fn arc_length_ranges(curves: &[NurbsCurve3D]) -> Vec<[f64; 2]> {
-    let lens: Vec<f64> = curves.iter().map(approx_curve_length).collect();
-    let total: f64 = lens.iter().sum();
-    let k = curves.len();
-    if total <= SINGULARITY_TOL || lens.iter().any(|&l| l <= SINGULARITY_TOL) {
-        return (0..k)
-            .map(|j| [j as f64 / k as f64, (j + 1) as f64 / k as f64])
-            .collect();
-    }
-    let mut acc = 0.0;
-    lens.iter()
-        .enumerate()
-        .map(|(j, &len)| {
-            let t0 = acc / total;
-            acc += len;
-            let t1 = if j + 1 == k { 1.0 } else { acc / total };
-            [t0, t1]
-        })
-        .collect()
-}
-
-fn approx_curve_length(curve: &NurbsCurve3D) -> f64 {
-    let (a, b) = curve.domain();
-    let steps = 16usize;
-    let mut prev = curve.eval(a);
-    let mut sum = 0.0;
-    for i in 1..=steps {
-        let cur = curve.eval(a + (b - a) * (i as f64 / steps as f64));
-        sum += vec3::dist(prev, cur);
-        prev = cur;
-    }
-    sum
-}
-
-fn concat_chain_cvs(curves: &[NurbsCurve3D]) -> Vec<[f64; 3]> {
-    let mut cvs = curves[0].control_points.clone();
-    for c in &curves[1..] {
-        cvs.extend_from_slice(&c.control_points[1..]);
-    }
-    cvs
-}
-
-fn concat_chain_weights(curves: &[NurbsCurve3D]) -> Option<Vec<f64>> {
-    if !curves.iter().any(|c| c.weights.is_some()) {
-        return None;
-    }
-    let mut ws = curve_weights(&curves[0]);
-    for c in &curves[1..] {
-        let cw = curve_weights(c);
-        let prev = *ws.last().unwrap_or(&1.0);
-        let scale = if cw[0].abs() > MIN_NURBS_WEIGHT_TOL {
-            prev / cw[0]
-        } else {
-            1.0
-        };
-        ws.extend(cw[1..].iter().map(|&w| w * scale));
-    }
-    Some(ws)
-}
-
-fn curve_weights(c: &NurbsCurve3D) -> Vec<f64> {
-    c.weights
-        .clone()
-        .unwrap_or_else(|| vec![1.0; c.control_points.len()])
-}
-
-fn concat_chain_knots(curves: &[NurbsCurve3D], ranges: &[[f64; 2]], deg: usize) -> Vec<f64> {
-    let mut knots = vec![0.0; deg + 1];
-    for (j, (c, &[t0, t1])) in curves.iter().zip(ranges).enumerate() {
-        let (a, b) = c.domain();
-        let span = (b - a).max(SINGULARITY_TOL);
-        let interior = &c.knots[(deg + 1)..c.control_points.len()];
-        knots.extend(interior.iter().map(|&u| t0 + ((u - a) / span) * (t1 - t0)));
-        let mult = if j + 1 < curves.len() { deg } else { deg + 1 };
-        knots.extend(std::iter::repeat_n(t1, mult));
-    }
-    knots
+    let curves: Vec<NurbsCurve3D> = edges.iter().map(|e| e.curve.clone()).collect();
+    join_nurbs_curves_exact(&curves).map_err(|e| wire_err(label, e))
 }

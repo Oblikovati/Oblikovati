@@ -339,14 +339,7 @@ pub fn fair_curve_with_tangent_lock(
     )
 }
 
-pub(crate) fn greville_abscissae(n: usize, degree: usize, knots: &[f64]) -> Vec<f64> {
-    (0..n)
-        .map(|i| {
-            let sum: f64 = knots[(i + 1)..=(i + degree)].iter().sum();
-            sum / degree as f64
-        })
-        .collect()
-}
+pub(crate) use crate::surfacing::curves_math::greville_abscissae;
 
 pub(crate) fn collocation_matrix(params: &[f64], degree: usize, knots: &[f64]) -> Vec<Vec<f64>> {
     let n = params.len();

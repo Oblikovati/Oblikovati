@@ -17,8 +17,12 @@ use super::{
 };
 use crate::feature::{FeatureId, FeatureReadFootprint, FeatureReadKey};
 use crate::history::DocumentSnapshot;
+use crate::surfacing::curve_tools::reverse_curve;
 use crate::surfacing::curves::NurbsCurve3D;
+use crate::surfacing::curves_math::endpoints_prefer_reversed;
 use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
+use crate::tolerances::{CONFUSION_TOL, SPATIAL_CLOSURE_TOL_CM};
+use crate::vec3;
 use std::collections::BTreeSet;
 
 impl SurfacingFeatureDefinition {
@@ -320,11 +324,47 @@ fn refresh_square_curves(
     ctx: &ResolveCtx<'_>,
 ) -> Result<(), String> {
     let resolved = ctx.resolve_curves()?;
-    let targets = [c0, c1, d0, d1];
-    for (dst, src) in targets.into_iter().zip(resolved.iter()) {
+    if resolved.len() >= 4 {
+        let quad = [&resolved[0], &resolved[1], &resolved[2], &resolved[3]];
+        (*c0, *c1, *d0, *d1) = orient_square_quad_curves(quad);
+        return Ok(());
+    }
+    for (dst, src) in [c0, c1, d0, d1].into_iter().zip(resolved.iter()) {
         *dst = src.clone();
     }
     Ok(())
+}
+
+fn orient_square_quad_curves(
+    [r0, r1, r2, r3]: [&NurbsCurve3D; 4],
+) -> (NurbsCurve3D, NurbsCurve3D, NurbsCurve3D, NurbsCurve3D) {
+    let [c0, c1, d0, d1] = [r0, r1, r2, r3].map(NurbsCurve3D::normalized_domain);
+    let Some((fc0, fd0)) = best_shared_corner(&c0, &d0) else {
+        return (r0.clone(), r1.clone(), r2.clone(), r3.clone());
+    };
+    let (c0, d0) = (maybe_reverse(c0, fc0), maybe_reverse(d0, fd0));
+    let end = c0.eval(1.0);
+    let fd1 = vec3::dist(d1.eval(1.0), end) + CONFUSION_TOL < vec3::dist(d1.eval(0.0), end);
+    let d1 = maybe_reverse(d1, fd1);
+    let fc1 = endpoints_prefer_reversed((d0.eval(1.0), d1.eval(1.0)), (c1.eval(0.0), c1.eval(1.0)));
+    (c0, maybe_reverse(c1, fc1), d0, d1)
+}
+
+fn maybe_reverse(curve: NurbsCurve3D, flip: bool) -> NurbsCurve3D {
+    if flip { reverse_curve(&curve) } else { curve }
+}
+
+fn best_shared_corner(c0: &NurbsCurve3D, d0: &NurbsCurve3D) -> Option<(bool, bool)> {
+    let (a0, a1) = (c0.eval(0.0), c0.eval(1.0));
+    let (b0, b1) = (d0.eval(0.0), d0.eval(1.0));
+    let pairs = [
+        ((false, false), vec3::dist(a0, b0)),
+        ((false, true), vec3::dist(a0, b1)),
+        ((true, false), vec3::dist(a1, b0)),
+        ((true, true), vec3::dist(a1, b1)),
+    ];
+    let (flips, dist) = pairs.into_iter().min_by(|x, y| x.1.total_cmp(&y.1))?;
+    (dist <= SPATIAL_CLOSURE_TOL_CM).then_some(flips)
 }
 
 fn refresh_single_curve(target: &mut NurbsCurve3D, ctx: &ResolveCtx<'_>) -> Result<(), String> {

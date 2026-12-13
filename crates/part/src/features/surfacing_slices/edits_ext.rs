@@ -2,16 +2,22 @@
 //! Edit hydration, scalar extraction, and non-destructive `features.edit` callbacks for
 //! curves, CV sculpt, deform, Freeform, base-feature conversion, and mesh surfacing slices.
 
-use super::edits::{parse_bounded_int, rebuild_surfacing, rebuild_surfacing_with_mesh_options};
+use super::edits::{
+    build_surfacing_def, parse_bounded_int, rebuild_surfacing, rebuild_surfacing_with_curve_recipe,
+    rebuild_surfacing_with_mesh_options,
+};
 use crate::{
     feature::{
+        FeatureId,
         freeform::{FreeformDefinition, FreeformPrimitive},
         non_parametric_base::{NonParametricBaseDefinition, NonParametricBaseOutputType},
         surfacing_feature::{
-            CurveEditRecipe, SurfacingFeatureDefinition, SurfacingMeshKind, SurfacingOperation,
+            CurveEditRecipe, CurveSnapRecipe, SurfacingFeatureDefinition, SurfacingMeshKind,
+            SurfacingOperation,
         },
     },
     features::spec::prelude::*,
+    surfacing::ContinuityOrder,
 };
 
 pub(super) fn curve_scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> Vec<FeatureScalar> {
@@ -21,12 +27,14 @@ pub(super) fn curve_scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> 
     let SurfacingOperation::Curve3D { curve, .. } = s.operation() else {
         return Vec::new();
     };
-    let z = curve.control_points.get(1).map_or(0.0, |pt| pt[2]);
+    let z = snapped_scalar_z(s.curve_edit_recipe())
+        .or_else(|| curve.control_points.get(1).map(|pt| pt[2]))
+        .unwrap_or(0.0);
     vec![scalar(0, "Control Z", "cm", z)]
 }
 
 pub(super) fn curve_edit(
-    _: &mut PartDocument,
+    doc: &mut PartDocument,
     _: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
@@ -35,13 +43,104 @@ pub(super) fn curve_edit(
     let PartFeatureDefinition::Surfacing(s) = current else {
         return Err(wire_err("curve.edit", "Curve3D definition"));
     };
+    if matches!(s.curve_edit_recipe(), Some(CurveEditRecipe::Snapped { .. })) {
+        return edit_snapped_curve(doc, s, req.id, val);
+    }
     let mut op = s.operation().clone();
-    if let SurfacingOperation::Curve3D { curve, .. } = &mut op
-        && let Some(pt) = curve.control_points.get_mut(1)
+    set_curve_cv_z(&mut op, 1, val);
+    rebuild_surfacing(s, op, "curve.edit")
+}
+
+fn set_curve_cv_z(op: &mut SurfacingOperation, idx: usize, val: f64) {
+    if let SurfacingOperation::Curve3D { curve, .. } = op
+        && let Some(pt) = curve.control_points.get_mut(idx)
     {
         pt[2] = val;
     }
-    rebuild_surfacing(s, op, "curve.edit")
+}
+
+fn edit_snapped_curve(
+    doc: &PartDocument,
+    s: &SurfacingFeatureDefinition,
+    feature_id: u64,
+    val: f64,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let (recipe, idx) = update_snapped_recipe_z(s.curve_edit_recipe(), val)?;
+    let mut op = s.operation().clone();
+    set_curve_cv_z(&mut op, idx, val);
+    let def = build_surfacing_def(s, op, s.eval_options(), Some(recipe.clone()), "curve.edit")?;
+    let self_id = (feature_id != 0).then_some(FeatureId(feature_id));
+    let final_def = match def.resolve_with_snapshot(&doc.to_eval_snapshot(), self_id) {
+        Ok(live) => build_surfacing_def(s, live, s.eval_options(), Some(recipe), "curve.edit")?,
+        Err(_) => def,
+    };
+    Ok(PartFeatureDefinition::Surfacing(Box::new(final_def)))
+}
+
+fn update_snapped_recipe_z(
+    current: Option<&CurveEditRecipe>,
+    val: f64,
+) -> Result<(CurveEditRecipe, usize), DomainError> {
+    let mut recipe = current
+        .cloned()
+        .ok_or_else(|| wire_err("curve.edit", "snapped curve edit recipe"))?;
+    let idx = snapped_recipe_index(&recipe)
+        .ok_or_else(|| wire_err("curve.edit", "non-empty CurveEditRecipe::Snapped"))?;
+    if let CurveEditRecipe::Snapped { base_points, .. } = &mut recipe {
+        base_points[idx][2] = val;
+    }
+    Ok((recipe, idx))
+}
+
+fn snapped_scalar_z(recipe: Option<&CurveEditRecipe>) -> Option<f64> {
+    let r = recipe?;
+    let idx = snapped_recipe_index(r)?;
+    match r {
+        CurveEditRecipe::Snapped { base_points, .. } => base_points.get(idx).map(|pt| pt[2]),
+        _ => None,
+    }
+}
+
+fn snapped_recipe_index(recipe: &CurveEditRecipe) -> Option<usize> {
+    let CurveEditRecipe::Snapped {
+        is_edit_point,
+        base_points,
+        start_snap,
+        end_snap,
+        ..
+    } = recipe
+    else {
+        return None;
+    };
+    snapped_edit_index(*is_edit_point, base_points.len(), *start_snap, *end_snap)
+}
+
+fn snapped_edit_index(
+    is_edit_point: bool,
+    len: usize,
+    start: Option<CurveSnapRecipe>,
+    end: Option<CurveSnapRecipe>,
+) -> Option<usize> {
+    if len == 0 {
+        return None;
+    }
+    if is_edit_point {
+        return Some(1.min(len - 1));
+    }
+    let candidate = start.map_or(0, snap_cv_lock_count).max(1);
+    let end_lock = end.map_or(0, snap_cv_lock_count);
+    Some(if candidate < len.saturating_sub(end_lock) {
+        candidate
+    } else {
+        1.min(len - 1)
+    })
+}
+
+fn snap_cv_lock_count(snap: CurveSnapRecipe) -> usize {
+    if snap.continuity == ContinuityOrder::FreeBoundary {
+        return 0;
+    }
+    (snap.continuity.minimum_cross_degree() / 2) as usize + 1
 }
 
 pub(super) fn blend_curve_scalars(
@@ -72,11 +171,7 @@ pub(super) fn blend_curve_edit(
     if let Some(CurveEditRecipe::Blend { options }) = &mut recipe {
         options.start_scale = Some(val);
     }
-    let base =
-        SurfacingFeatureDefinition::new_with_refs(s.operation().clone(), s.input_refs().clone())
-            .map_err(|e| wire_err("blendCurve.edit", e))?;
-    let def = recipe.map_or(base.clone(), |r| base.with_curve_edit_recipe(r));
-    Ok(PartFeatureDefinition::Surfacing(Box::new(def)))
+    rebuild_surfacing_with_curve_recipe(s, s.operation().clone(), recipe, "blendCurve.edit")
 }
 
 pub(super) fn cv_sculpt_scalars(

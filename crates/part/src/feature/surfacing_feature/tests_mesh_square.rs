@@ -236,17 +236,7 @@ fn square_adjacent_surface_constraints_achieve_real_g1_and_g2_continuity() {
     let build = |order: ContinuityOrder| {
         let constraints = pairs
             .iter()
-            .map(
-                |&(slave_edge, master, master_edge)| SquareBoundaryConstraint {
-                    slave_edge,
-                    master_surface: master.clone(),
-                    master_edge,
-                    continuity: order,
-                    tangent_scale: 1.0,
-                    param_range: None,
-                    master_ref: None,
-                },
-            )
+            .map(|&(se, m, me)| mk_constraint(se, m, me, order, None))
             .collect();
         let op = SurfacingOperation::Square {
             c0: c0.clone(),
@@ -314,10 +304,12 @@ fn square_guide_rails_deflect_interior_while_preserving_boundaries_and_g1() {
         .expect("left wing");
     let right = primitive_plane([6.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 6.0, 6.0)
         .expect("right wing");
-    let c0 = NurbsCurve3D::line([0.0, 0.0, 0.0], [6.0, 0.0, 0.0]);
-    let c1 = NurbsCurve3D::line([0.0, 6.0, 0.0], [6.0, 6.0, 0.0]);
-    let d0 = NurbsCurve3D::line([0.0, 0.0, 0.0], [0.0, 6.0, 0.0]);
-    let d1 = NurbsCurve3D::line([6.0, 0.0, 0.0], [6.0, 6.0, 0.0]);
+    let (c0, c1, d0, d1) = (
+        NurbsCurve3D::line([0.0, 0.0, 0.0], [6.0, 0.0, 0.0]),
+        NurbsCurve3D::line([0.0, 6.0, 0.0], [6.0, 6.0, 0.0]),
+        NurbsCurve3D::line([0.0, 0.0, 0.0], [0.0, 6.0, 0.0]),
+        NurbsCurve3D::line([6.0, 0.0, 0.0], [6.0, 6.0, 0.0]),
+    );
     let rail = NurbsCurve3D::from_cvs(
         3,
         vec![
@@ -339,15 +331,8 @@ fn square_guide_rails_deflect_interior_while_preserving_boundaries_and_g1() {
         crown: 0.0,
         boundary_continuity: Some(ContinuityOrder::G1Tangent),
     };
-    let mk_c = |se, m: &NurbsSurfacePatch, me| SquareBoundaryConstraint {
-        slave_edge: se,
-        master_surface: m.clone(),
-        master_edge: me,
-        continuity: ContinuityOrder::G1Tangent,
-        tangent_scale: 1.0,
-        param_range: None,
-        master_ref: None,
-    };
+    let mk_c =
+        |se, m: &NurbsSurfacePatch, me| mk_constraint(se, m, me, ContinuityOrder::G1Tangent, None);
     let opts = SurfacingEvalOptions {
         mesh_options: None,
         boundary_options: Some(SquareBoundaryOptions {
@@ -371,22 +356,24 @@ fn square_guide_rails_deflect_interior_while_preserving_boundaries_and_g1() {
         assert!(crate::vec3::dist(patch.eval(0.0, s), d0.eval(s)) < 1e-5);
         assert!(crate::vec3::dist(patch.eval(1.0, s), d1.eval(s)) < 1e-5);
     }
-    let rl = measure_surface_edge_continuity(
-        &left,
-        SurfaceBoundaryEdge::UMax,
-        &patch,
-        SurfaceBoundaryEdge::UMin,
-        17,
-    )
-    .expect("left g1");
-    let rr = measure_surface_edge_continuity(
-        &right,
-        SurfaceBoundaryEdge::UMin,
-        &patch,
-        SurfaceBoundaryEdge::UMax,
-        17,
-    )
-    .expect("right g1");
+    let (rl, rr) = (
+        measure_surface_edge_continuity(
+            &left,
+            SurfaceBoundaryEdge::UMax,
+            &patch,
+            SurfaceBoundaryEdge::UMin,
+            17,
+        )
+        .expect("left g1"),
+        measure_surface_edge_continuity(
+            &right,
+            SurfaceBoundaryEdge::UMin,
+            &patch,
+            SurfaceBoundaryEdge::UMax,
+            17,
+        )
+        .expect("right g1"),
+    );
     assert!(
         rl.max_position_gap_mm < 0.01 && rl.max_tangent_angle_deg < 0.5,
         "left G1: {rl:?}"
@@ -395,6 +382,25 @@ fn square_guide_rails_deflect_interior_while_preserving_boundaries_and_g1() {
         rr.max_position_gap_mm < 0.01 && rr.max_tangent_angle_deg < 0.5,
         "right G1: {rr:?}"
     );
+}
+
+fn mk_constraint(
+    slave_edge: crate::surfacing::symmetry::SurfaceBoundaryEdge,
+    master: &NurbsSurfacePatch,
+    master_edge: crate::surfacing::symmetry::SurfaceBoundaryEdge,
+    continuity: ContinuityOrder,
+    param_range: Option<[f64; 2]>,
+) -> SquareBoundaryConstraint {
+    SquareBoundaryConstraint {
+        slave_edge,
+        master_surface: master.clone(),
+        master_edge,
+        continuity,
+        tangent_scale: 1.0,
+        param_range,
+        master_param_range: None,
+        master_ref: None,
+    }
 }
 
 fn join_two_quadratics(a: &NurbsCurve3D, b: &NurbsCurve3D) -> NurbsCurve3D {
@@ -441,14 +447,8 @@ fn square_six_sided_subrange_constraints_preserve_exact_g0_and_g1() {
         extract_edge_curve(&l, SurfaceEdgeSide::UMax).unwrap(),
         extract_edge_curve(&r, SurfaceEdgeSide::UMin).unwrap(),
     );
-    let mk = |se, ms: &NurbsSurfacePatch, me, pr| SquareBoundaryConstraint {
-        slave_edge: se,
-        master_surface: ms.clone(),
-        master_edge: me,
-        continuity: ContinuityOrder::G1Tangent,
-        tangent_scale: 1.0,
-        param_range: pr,
-        master_ref: None,
+    let mk = |se, ms: &NurbsSurfacePatch, me, pr| {
+        mk_constraint(se, ms, me, ContinuityOrder::G1Tangent, pr)
     };
     let constraints = vec![
         mk(SBE::VMin, &b0, SBE::VMax, Some([0.0, 0.5])),

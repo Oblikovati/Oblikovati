@@ -4,12 +4,23 @@
 use std::collections::BTreeMap;
 
 use crate::feature::non_parametric_base::BrepBodyModel;
+use crate::surfacing::fillets_blends::SurfaceEdgeSide;
 use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
 use crate::surfacing::subd::{SubdCage, canonical_edge, subd_to_nurbs_patches};
 use crate::surfacing::symmetry::SurfaceBoundaryEdge;
 use crate::vec3;
 
 use super::SubdEdgeCrease;
+
+/// Map a surfacing [`SurfaceBoundaryEdge`] to the corresponding [`SurfaceEdgeSide`].
+pub(crate) fn to_edge_side(edge: SurfaceBoundaryEdge) -> SurfaceEdgeSide {
+    match edge {
+        SurfaceBoundaryEdge::UMin => SurfaceEdgeSide::UMin,
+        SurfaceBoundaryEdge::UMax => SurfaceEdgeSide::UMax,
+        SurfaceBoundaryEdge::VMin => SurfaceEdgeSide::VMin,
+        SurfaceBoundaryEdge::VMax => SurfaceEdgeSide::VMax,
+    }
+}
 
 pub(super) fn resolve_extend_distance(
     base: &NurbsSurfacePatch,

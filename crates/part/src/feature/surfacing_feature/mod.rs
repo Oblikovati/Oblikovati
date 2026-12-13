@@ -15,6 +15,7 @@ mod eval_primitives;
 mod eval_square;
 mod freeform_promote;
 pub mod inputs;
+mod inputs_face_key;
 mod inputs_resolve;
 pub mod kinds;
 mod resolve;
@@ -36,6 +37,7 @@ pub use cv_sculpt::{CvSculptOffset, local_cv_uvn_frame};
 pub use definition::{
     ResolvedSurfacingFeature, SurfacingFeatureDefinition, SurfacingFeatureRecipe,
 };
+pub(crate) use eval_helpers::to_edge_side;
 pub use freeform_promote::freeform_to_subd_cage;
 pub use inputs::{
     ParameterId, SurfacingGeometryRef, SurfacingInputRefs, resolve_curve_ref,

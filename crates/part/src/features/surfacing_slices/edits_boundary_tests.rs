@@ -5,10 +5,12 @@
 use super::edits::{
     boundary_patch_edit, boundary_patch_scalars, fill_edit, rebuild_surfacing_with_mesh_options,
 };
+use super::edits_ext::{curve_edit, curve_scalars};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{
+        FeatureId,
         part::PartFeatureDefinition,
         surfacing_feature::{
             CurveEditRecipe, MeshFeatureOptions, SquareBoundaryConstraint, SquareBoundaryOptions,
@@ -16,13 +18,17 @@ use crate::{
             SurfacingOperation,
         },
     },
+    features::wire_surfacing_curves::{wire_add_cv_curve, wire_add_edit_point_curve},
+    kernel::body_queries::hex_key,
     surfacing::{
         ContinuityOrder, NurbsCurve3D, keypoint_circle, primary_surfaces::primitive_plane,
         symmetry::SurfaceBoundaryEdge,
     },
+    vec3,
 };
 use oblikovati_api::wire::{EditFeatureArgs, ScalarEdit};
 use oblikovati_foundation::DocumentId;
+use serde_json::json;
 
 fn empty_doc(name: &str) -> (PartDocument, PartEvaluationService) {
     (
@@ -64,6 +70,7 @@ fn constrained_boundary_options() -> SquareBoundaryOptions {
             continuity: ContinuityOrder::G1Tangent,
             tangent_scale: 1.0,
             param_range: None,
+            master_param_range: None,
             master_ref: None,
         }],
         guide_rails: vec![rail],
@@ -202,4 +209,139 @@ fn rebuild_surfacing_with_mesh_options_preserves_boundary_and_curve_recipe() {
     assert_eq!(after.mesh_options(), mesh_opts);
     assert_eq!(after.boundary_options(), Some(&opts));
     assert_eq!(after.curve_edit_recipe(), Some(&recipe));
+}
+
+fn add_parent_curve(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    pts: Vec<[f64; 3]>,
+) -> (FeatureId, String) {
+    let payload = json!({ "degree": 3, "points": pts });
+    let (name, def) = wire_add_cv_curve(doc, eval, &payload).expect("parent cvCurve");
+    let fid = doc.append_feature(&name, def).expect("append parent");
+    let evaluated = eval.evaluate(doc).expect("eval parent");
+    let (_, solid) = evaluated
+        .evaluation()
+        .ordered_body_slots()
+        .find(|((slot_fid, _), _)| *slot_fid == fid)
+        .expect("parent slot");
+    let key = hex_key(
+        solid
+            .body_reference_key(evaluated.scope(), evaluated.document_guid())
+            .expect("body key"),
+    );
+    (fid, key)
+}
+
+fn resolve_curve_op(doc: &PartDocument, fid: FeatureId) -> NurbsCurve3D {
+    let PartFeatureDefinition::Surfacing(s) = doc.features().get(fid).unwrap().definition() else {
+        panic!("expected Surfacing");
+    };
+    let SurfacingOperation::Curve3D { curve, .. } = s
+        .resolve_with_snapshot(&doc.to_eval_snapshot(), Some(fid))
+        .expect("resolve curve")
+    else {
+        panic!("expected Curve3D");
+    };
+    curve
+}
+
+#[test]
+fn snapped_cv_curve_edit_persists_across_recompute_and_keeps_parent_snap_associative() {
+    let (mut doc, mut eval) = empty_doc("snapped-cv-edit");
+    let (parent_id, parent_key) = add_parent_curve(
+        &mut doc,
+        &mut eval,
+        vec![[0., 0., 0.], [1., 0., 0.], [2., 0., 0.], [3., 0., 0.]],
+    );
+    let child_payload = json!({
+        "degree": 3,
+        "points": [[3., 0., 0.], [4., 0., 0.5], [5., 0., 1.0], [6., 0., 0.]],
+        "startSnap": { "target": { "referenceKey": parent_key }, "at": "end", "continuity": "g1" }
+    });
+    let (cname, cdef) = wire_add_cv_curve(&mut doc, &mut eval, &child_payload).expect("snapped cv");
+    let child_id = doc.append_feature(&cname, cdef).expect("append child");
+
+    let current = doc.features().get(child_id).unwrap().definition().clone();
+    let mut req = scalar_edit_args("4.25");
+    req.id = child_id.0;
+    let edited = curve_edit(&mut doc, &mut eval, &current, &req).expect("curve_edit");
+    assert!((curve_scalars(&edited, doc.parameters())[0].value - 4.25).abs() < 1e-12);
+    doc.replace_feature(child_id, edited)
+        .expect("replace child");
+
+    // Recompute immediately preserves the edited interior CV Z = 4.25.
+    let after_edit = resolve_curve_op(&doc, child_id);
+    assert!((after_edit.control_points[2][2] - 4.25).abs() < 1e-9);
+    assert!(vec3::dist(after_edit.eval(0.0), [3.0, 0.0, 0.0]) < 1e-6);
+
+    // Move parent endpoint Z from 0.0 to 2.0 and recompute: snap follows parent while edit stays!
+    let moved_payload = json!({
+        "degree": 3,
+        "points": [[0., 0., 2.], [1., 0., 2.], [2., 0., 2.], [3., 0., 2.]]
+    });
+    let (_, moved_def) = wire_add_cv_curve(&mut doc, &mut eval, &moved_payload).expect("moved");
+    doc.replace_feature(parent_id, moved_def)
+        .expect("replace parent");
+
+    let after_parent_move = resolve_curve_op(&doc, child_id);
+    assert!(vec3::dist(after_parent_move.eval(0.0), [3.0, 0.0, 2.0]) < 1e-6);
+    assert!(
+        (after_parent_move.control_points[2][2] - 4.25).abs() < 1e-9,
+        "edited interior CV Z must survive parent recompute: {:?}",
+        after_parent_move.control_points
+    );
+}
+
+#[test]
+fn snapped_edit_point_curve_edit_persists_across_recompute_and_keeps_snap() {
+    let (mut doc, mut eval) = empty_doc("snapped-ep-edit");
+    let (parent_id, parent_key) = add_parent_curve(
+        &mut doc,
+        &mut eval,
+        vec![[0., 0., 0.], [1., 0., 0.], [2., 0., 0.], [3., 0., 0.]],
+    );
+    let ep_payload = json!({
+        "degree": 3,
+        "points": [[3., 0., 0.], [4.5, 0., 0.5], [6., 0., 0.]],
+        "startSnap": { "target": { "referenceKey": parent_key }, "at": "end", "continuity": "g1" }
+    });
+    let (ename, edef) =
+        wire_add_edit_point_curve(&mut doc, &mut eval, &ep_payload).expect("snapped ep");
+    let child_id = doc.append_feature(&ename, edef).expect("append ep");
+
+    let current = doc.features().get(child_id).unwrap().definition().clone();
+    let mut req = scalar_edit_args("3.5");
+    req.id = child_id.0;
+    let edited = curve_edit(&mut doc, &mut eval, &current, &req).expect("ep curve_edit");
+    doc.replace_feature(child_id, edited).expect("replace ep");
+
+    // Recompute passes through the edited edit point Z = 3.5.
+    let c1 = resolve_curve_op(&doc, child_id);
+    let max_z1 = (0..=40)
+        .map(|i| c1.eval(i as f64 / 40.0)[2])
+        .fold(f64::NEG_INFINITY, f64::max);
+    assert!(
+        max_z1 >= 3.4,
+        "edited edit point must lift curve: max_z={max_z1}"
+    );
+
+    // Move parent endpoint Y from 0.0 to 1.5: start snap follows while Z edit survives.
+    let moved_payload = json!({
+        "degree": 3,
+        "points": [[0., 1.5, 0.], [1., 1.5, 0.], [2., 1.5, 0.], [3., 1.5, 0.]]
+    });
+    let (_, moved_def) = wire_add_cv_curve(&mut doc, &mut eval, &moved_payload).expect("moved");
+    doc.replace_feature(parent_id, moved_def)
+        .expect("replace parent");
+
+    let c2 = resolve_curve_op(&doc, child_id);
+    assert!(vec3::dist(c2.eval(0.0), [3.0, 1.5, 0.0]) < 1e-6);
+    let max_z2 = (0..=40)
+        .map(|i| c2.eval(i as f64 / 40.0)[2])
+        .fold(f64::NEG_INFINITY, f64::max);
+    assert!(
+        max_z2 >= 3.4,
+        "edited edit point lost after parent move: max_z={max_z2}"
+    );
 }

@@ -49,6 +49,8 @@ pub struct SquareBoundaryConstraint {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub param_range: Option<[f64; 2]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub master_param_range: Option<[f64; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub master_ref: Option<SurfacingGeometryRef>,
 }
 

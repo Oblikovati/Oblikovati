@@ -16,13 +16,21 @@ use crate::surfacing::primary_surfaces::{
     NurbsSurfacePatch, PrimarySurfaceError, basis::solve_linear_system,
 };
 use crate::surfacing::symmetry::SurfaceBoundaryEdge;
-use crate::tolerances::{COARSE_SOLVER_TOL, SINGULARITY_TOL};
+use crate::tolerances::{CURVE_PARAM_KNOT_TOL, SINGULARITY_TOL};
 use crate::vec3;
 
 struct SubrangeAccum {
     sums: Vec<Vec<[f64; 3]>>,
     counts: Vec<Vec<usize>>,
     ranks: Vec<Option<usize>>,
+}
+
+#[derive(Clone, Copy)]
+struct SubrangeCrossFlow {
+    sign: f64,
+    scale: f64,
+    flipped: bool,
+    master_range: [f64; 2],
 }
 
 pub(super) fn align_subrange_side(
@@ -101,38 +109,53 @@ fn accum_subrange_constraint(
     acc: &mut SubrangeAccum,
 ) -> Result<(), PrimarySurfaceError> {
     let range = validated_param_range(c.param_range)?;
-    let (m, me, se) = (&c.master_surface, c.master_edge, c.slave_edge);
-    let flipped = subrange_edges_reversed(m, me, base, se, range);
-    let scale = validated_tangent_scale(c.tangent_scale)?;
-    let lambda = super::subrange_cross_scale((m, me), (base, se), range, flipped) * scale;
-    let flow = (cross_flow_sign(me, se), lambda, flipped);
+    let flow = compute_subrange_flow(base, c, range)?;
     accum_stations(c, range, flow, s_vals, d_mat, acc)
+}
+
+fn compute_subrange_flow(
+    base: &NurbsSurfacePatch,
+    c: &SquareBoundaryConstraint,
+    range: [f64; 2],
+) -> Result<SubrangeCrossFlow, PrimarySurfaceError> {
+    let master_range = validated_param_range(c.master_param_range)?;
+    let (m, me, se) = (&c.master_surface, c.master_edge, c.slave_edge);
+    let flipped = subrange_edges_reversed(m, me, base, se, range, master_range);
+    let scale = super::subrange_cross_scale((m, me), (base, se), range, master_range, flipped)
+        * validated_tangent_scale(c.tangent_scale)?;
+    Ok(SubrangeCrossFlow {
+        sign: cross_flow_sign(me, se),
+        scale,
+        flipped,
+        master_range,
+    })
 }
 
 fn accum_stations(
     c: &SquareBoundaryConstraint,
     range: [f64; 2],
-    flow: (f64, f64, bool),
+    flow: SubrangeCrossFlow,
     s_vals: &[f64],
     d_mat: &[Vec<f64>],
     acc: &mut SubrangeAccum,
 ) -> Result<(), PrimarySurfaceError> {
     let rank = continuity_rank(c.continuity);
     for (k, &s_k) in s_vals.iter().enumerate() {
-        if s_k < range[0] - COARSE_SOLVER_TOL || s_k > range[1] + COARSE_SOLVER_TOL {
+        if s_k < range[0] - CURVE_PARAM_KNOT_TOL || s_k > range[1] + CURVE_PARAM_KNOT_TOL {
             continue;
         }
-        let s_m = map_station_param(s_k, range, flow.2);
-        let q = solve_station_targets(c, s_m, rank, (flow.0, flow.1), d_mat)?;
+        let s_m = map_station_param(s_k, range, flow.master_range, flow.flipped);
+        let q = solve_station_targets(c, s_m, rank, (flow.sign, flow.scale), d_mat)?;
         acc.ranks[k] = Some(acc.ranks[k].map_or(rank, |prev| prev.max(rank)));
         record_station(acc, k, &q);
     }
     Ok(())
 }
 
-fn map_station_param(s_k: f64, [t0, t1]: [f64; 2], flipped: bool) -> f64 {
+fn map_station_param(s_k: f64, [t0, t1]: [f64; 2], [u0, u1]: [f64; 2], flipped: bool) -> f64 {
     let u = ((s_k - t0) / (t1 - t0)).clamp(0.0, 1.0);
-    if flipped { 1.0 - u } else { u }
+    let fm = if flipped { 1.0 - u } else { u };
+    u0 + fm * (u1 - u0)
 }
 
 fn record_station(acc: &mut SubrangeAccum, k: usize, q: &[[f64; 3]]) {

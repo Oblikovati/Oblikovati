@@ -37,30 +37,29 @@ impl NamedSolid {
         history: &DocumentEditHistory,
         document: DocumentGuid,
         edge_key: &str,
-    ) -> Result<Option<(NurbsSurfacePatch, SurfaceBoundaryEdge, usize)>, String> {
+    ) -> Result<Option<(NurbsSurfacePatch, SurfaceBoundaryEdge, String)>, String> {
         let edge_shape = self.resolve_edge_by_wire_key(history, document, edge_key)?;
         let edge = topods::edge(edge_shape).map_err(|cause| cause.to_string())?;
-        let root = self.native_shape(history, document)?;
-        let faces = collect_unique_shapes(root, ShapeEnum::Face, ShapeEnum::Shape)?;
-        find_incident_bspline_boundary(&edge, edge_shape, &faces)
+        for key in self.face_reference_keys(history, document)? {
+            let face_shape = self.native_face(history, document, &key)?;
+            if let Some((patch, side)) = match_incident_face(&edge, edge_shape, face_shape)? {
+                return Ok(Some((patch, side, super::hex_key(&key))));
+            }
+        }
+        Ok(None)
     }
 }
 
-fn find_incident_bspline_boundary(
+fn match_incident_face(
     edge: &Edge,
     edge_shape: &Shape,
-    faces: &[Shape],
-) -> Result<Option<(NurbsSurfacePatch, SurfaceBoundaryEdge, usize)>, String> {
-    for (face_idx, face_shape) in faces.iter().enumerate() {
-        if !face_contains_edge(face_shape, edge_shape)? {
-            continue;
-        }
-        let face = topods::face(face_shape).map_err(|cause| cause.to_string())?;
-        if let Some((patch, side)) = classify_edge_on_face(edge, &face) {
-            return Ok(Some((patch, side, face_idx)));
-        }
+    face_shape: &Shape,
+) -> Result<Option<(NurbsSurfacePatch, SurfaceBoundaryEdge)>, String> {
+    if !face_contains_edge(face_shape, edge_shape)? {
+        return Ok(None);
     }
-    Ok(None)
+    let face = topods::face(face_shape).map_err(|cause| cause.to_string())?;
+    Ok(classify_edge_on_face(edge, &face))
 }
 
 fn face_contains_edge(face_shape: &Shape, target_edge: &Shape) -> Result<bool, String> {

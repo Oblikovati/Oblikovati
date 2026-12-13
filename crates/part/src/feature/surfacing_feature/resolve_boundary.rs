@@ -6,18 +6,29 @@ use super::{
     ResolvedSurfacingFeature, SquareBoundaryConstraint, SquareBoundaryOptions,
     SurfacingFeatureDefinition, SurfacingOperation,
     inputs_resolve::{resolve_curve_ref_before, resolve_surface_body_ref_before},
+    to_edge_side,
 };
 use crate::{
     feature::FeatureId,
     history::DocumentSnapshot,
     surfacing::{
         NurbsCurve3D,
+        align_rebuild::detach_curve_at,
         curve_tools::reverse_curve,
-        fillets_blends::{SurfaceEdgeSide, extract_edge_curve},
+        curves_math::{endpoints_prefer_reversed, join_nurbs_curves_exact},
+        fillets_blends::extract_edge_curve,
         primary_surfaces::NurbsSurfacePatch,
         symmetry::SurfaceBoundaryEdge,
     },
+    tolerances::CURVE_PARAM_KNOT_TOL,
 };
+
+const ALL_SIDES: [SurfaceBoundaryEdge; 4] = [
+    SurfaceBoundaryEdge::VMin,
+    SurfaceBoundaryEdge::VMax,
+    SurfaceBoundaryEdge::UMin,
+    SurfaceBoundaryEdge::UMax,
+];
 
 impl SurfacingFeatureDefinition {
     /// Re-resolve both the `SurfacingOperation` and persisted `SquareBoundaryOptions`
@@ -38,12 +49,12 @@ impl SurfacingFeatureDefinition {
     ) -> Result<ResolvedSurfacingFeature, String> {
         let part = snapshot.to_part_eval_snapshot();
         let mut op = self.resolve_with_snapshot(&part, self_id)?;
-        let boundary_options = self
+        let mut boundary_options = self
             .boundary_options()
             .map(|opts| refresh_boundary_options(opts, &part, self_id))
             .transpose()?;
-        if let Some(opts) = boundary_options.as_ref() {
-            sync_square_edges_from_constraints(&mut op, &opts.constraints);
+        if let Some(opts) = boundary_options.as_mut() {
+            sync_square_edges_from_constraints(&mut op, &mut opts.constraints)?;
         }
         Ok(ResolvedSurfacingFeature {
             operation: op,
@@ -76,10 +87,8 @@ fn refresh_constraint(
     self_id: Option<FeatureId>,
 ) -> Result<SquareBoundaryConstraint, String> {
     let mut next = c.clone();
-    if let Some(r) = c.master_ref.as_ref()
-        && let Ok((patch, _)) = resolve_surface_body_ref_before(snapshot, r, self_id)
-    {
-        next.master_surface = patch;
+    if let Some(r) = c.master_ref.as_ref() {
+        next.master_surface = resolve_surface_body_ref_before(snapshot, r, self_id)?.0;
     }
     Ok(next)
 }
@@ -94,9 +103,8 @@ fn refresh_guide_rails(
     }
     let mut rails = opts.guide_rails.clone();
     for (idx, r) in opts.guide_rail_refs.iter().enumerate() {
-        if let Ok(curve) = resolve_curve_ref_before(snapshot, r, self_id)
-            && let Some(slot) = rails.get_mut(idx)
-        {
+        let curve = resolve_curve_ref_before(snapshot, r, self_id)?;
+        if let Some(slot) = rails.get_mut(idx) {
             *slot = curve;
         }
     }
@@ -105,20 +113,92 @@ fn refresh_guide_rails(
 
 fn sync_square_edges_from_constraints(
     op: &mut SurfacingOperation,
-    constraints: &[SquareBoundaryConstraint],
-) {
+    constraints: &mut [SquareBoundaryConstraint],
+) -> Result<(), String> {
     let SurfacingOperation::Square { c0, c1, d0, d1, .. } = op else {
-        return;
+        return Ok(());
     };
-    for c in constraints
-        .iter()
-        .filter(|c| c.param_range.is_none() && c.master_ref.is_some())
-    {
-        let target = square_edge_mut(c0, c1, d0, d1, c.slave_edge);
-        if let Some(live) = extract_oriented_master_edge(&c.master_surface, c.master_edge, target) {
-            *target = live;
-        }
+    for side in ALL_SIDES {
+        let target = square_edge_mut(c0, c1, d0, d1, side);
+        sync_one_square_side(target, constraints, side)?;
     }
+    Ok(())
+}
+
+fn sync_one_square_side(
+    target: &mut NurbsCurve3D,
+    constraints: &mut [SquareBoundaryConstraint],
+    side: SurfaceBoundaryEdge,
+) -> Result<(), String> {
+    if sync_joined_side(target, constraints, side)? {
+        return Ok(());
+    }
+    let full = constraints
+        .iter()
+        .find(|c| c.slave_edge == side && c.param_range.is_none() && c.master_ref.is_some());
+    let Some(c) = full else {
+        return Ok(());
+    };
+    let prev = target.normalized_domain();
+    let prev_ends = (prev.eval(0.0), prev.eval(1.0));
+    *target = extract_oriented_constraint_edge(c, prev_ends)?;
+    Ok(())
+}
+
+fn sync_joined_side(
+    target: &mut NurbsCurve3D,
+    constraints: &mut [SquareBoundaryConstraint],
+    side: SurfaceBoundaryEdge,
+) -> Result<bool, String> {
+    let subs = sorted_subrange_indices(constraints, side);
+    if subs.is_empty() || !ranges_cover_unit_interval(&subs) {
+        return Ok(false);
+    }
+    let curves = extract_joined_subcurves(&target.normalized_domain(), constraints, &subs)?;
+    let (joined, new_ranges) = join_nurbs_curves_exact(&curves)?;
+    *target = joined;
+    for ((ci, _), r) in subs.into_iter().zip(new_ranges) {
+        constraints[ci].param_range = Some(r);
+    }
+    Ok(true)
+}
+
+fn extract_joined_subcurves(
+    prev: &NurbsCurve3D,
+    constraints: &[SquareBoundaryConstraint],
+    subs: &[(usize, [f64; 2])],
+) -> Result<Vec<NurbsCurve3D>, String> {
+    subs.iter()
+        .map(|&(ci, [r0, r1])| {
+            extract_oriented_constraint_edge(&constraints[ci], (prev.eval(r0), prev.eval(r1)))
+        })
+        .collect()
+}
+
+fn sorted_subrange_indices(
+    constraints: &[SquareBoundaryConstraint],
+    side: SurfaceBoundaryEdge,
+) -> Vec<(usize, [f64; 2])> {
+    let mut out: Vec<(usize, [f64; 2])> = constraints
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c.slave_edge == side && c.master_ref.is_some())
+        .filter_map(|(i, c)| c.param_range.map(|r| (i, r)))
+        .collect();
+    out.sort_by(|a, b| a.1[0].total_cmp(&b.1[0]));
+    out
+}
+
+fn ranges_cover_unit_interval(entries: &[(usize, [f64; 2])]) -> bool {
+    let (Some(first), Some(last)) = (entries.first(), entries.last()) else {
+        return false;
+    };
+    if first.1[0] > CURVE_PARAM_KNOT_TOL || last.1[1] < 1.0 - CURVE_PARAM_KNOT_TOL {
+        return false;
+    }
+    entries
+        .windows(2)
+        .all(|w| (w[1].1[0] - w[0].1[1]).abs() <= CURVE_PARAM_KNOT_TOL)
 }
 
 fn square_edge_mut<'a>(
@@ -136,30 +216,41 @@ fn square_edge_mut<'a>(
     }
 }
 
-fn to_edge_side(side: SurfaceBoundaryEdge) -> SurfaceEdgeSide {
-    match side {
-        SurfaceBoundaryEdge::UMin => SurfaceEdgeSide::UMin,
-        SurfaceBoundaryEdge::UMax => SurfaceEdgeSide::UMax,
-        SurfaceBoundaryEdge::VMin => SurfaceEdgeSide::VMin,
-        SurfaceBoundaryEdge::VMax => SurfaceEdgeSide::VMax,
+fn extract_oriented_constraint_edge(
+    c: &SquareBoundaryConstraint,
+    prev_ends: ([f64; 3], [f64; 3]),
+) -> Result<NurbsCurve3D, String> {
+    let raw = extract_master_edge_segment(&c.master_surface, c.master_edge, c.master_param_range)?;
+    let norm = raw.normalized_domain();
+    let ext_ends = (norm.eval(0.0), norm.eval(1.0));
+    if endpoints_prefer_reversed(prev_ends, ext_ends) {
+        return Ok(reverse_curve(&norm));
     }
+    Ok(norm)
 }
 
-fn extract_oriented_master_edge(
+fn extract_master_edge_segment(
     master: &NurbsSurfacePatch,
     side: SurfaceBoundaryEdge,
-    prev: &NurbsCurve3D,
-) -> Option<NurbsCurve3D> {
-    let extracted = extract_edge_curve(master, to_edge_side(side)).ok()?;
-    let (p0, p1) = (prev.eval(prev.domain().0), prev.eval(prev.domain().1));
-    let (e0, e1) = (
-        extracted.eval(extracted.domain().0),
-        extracted.eval(extracted.domain().1),
-    );
-    let direct = crate::vec3::dist(e0, p0) + crate::vec3::dist(e1, p1);
-    let flipped = crate::vec3::dist(e0, p1) + crate::vec3::dist(e1, p0);
-    if flipped + crate::tolerances::CONFUSION_TOL < direct {
-        return Some(reverse_curve(&extracted));
-    }
-    Some(extracted)
+    master_range: Option<[f64; 2]>,
+) -> Result<NurbsCurve3D, String> {
+    let full = extract_edge_curve(master, to_edge_side(side))?;
+    let Some([u0, u1]) = master_range else {
+        return Ok(full);
+    };
+    trim_normalized_curve(&full.normalized_domain(), u0, u1)
+}
+
+fn trim_normalized_curve(curve: &NurbsCurve3D, u0: f64, u1: f64) -> Result<NurbsCurve3D, String> {
+    let right_trimmed = if u1 < 1.0 - CURVE_PARAM_KNOT_TOL {
+        detach_curve_at(curve, u1)?.0
+    } else {
+        curve.clone()
+    };
+    let sub = if u0 > CURVE_PARAM_KNOT_TOL {
+        detach_curve_at(&right_trimmed, u0)?.1
+    } else {
+        right_trimmed
+    };
+    Ok(sub.normalized_domain())
 }

@@ -8,7 +8,7 @@ use crate::{
         boundary_patch::BoundaryPatchDefinition,
         ruled_surface::RuledSurfaceDefinition,
         surfacing_feature::{
-            MeshFeatureOptions, SurfacingEvalOptions, SurfacingFeatureDefinition,
+            CurveEditRecipe, MeshFeatureOptions, SurfacingEvalOptions, SurfacingFeatureDefinition,
             SurfacingOperation,
         },
     },
@@ -37,22 +37,49 @@ pub(super) fn rebuild_surfacing_with_mesh_options(
     rebuild_surfacing_with_eval_options(base, op, eval_options, label)
 }
 
+pub(super) fn rebuild_surfacing_with_curve_recipe(
+    base: &SurfacingFeatureDefinition,
+    op: SurfacingOperation,
+    curve_recipe: Option<CurveEditRecipe>,
+    label: &str,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let def = build_surfacing_def(base, op, base.eval_options(), curve_recipe, label)?;
+    Ok(PartFeatureDefinition::Surfacing(Box::new(def)))
+}
+
 fn rebuild_surfacing_with_eval_options(
     base: &SurfacingFeatureDefinition,
     op: SurfacingOperation,
     eval_options: SurfacingEvalOptions,
     label: &str,
 ) -> Result<PartFeatureDefinition, DomainError> {
+    let def = build_surfacing_def(
+        base,
+        op,
+        eval_options,
+        base.curve_edit_recipe().cloned(),
+        label,
+    )?;
+    Ok(PartFeatureDefinition::Surfacing(Box::new(def)))
+}
+
+pub(super) fn build_surfacing_def(
+    base: &SurfacingFeatureDefinition,
+    op: SurfacingOperation,
+    eval_options: SurfacingEvalOptions,
+    curve_recipe: Option<CurveEditRecipe>,
+    label: &str,
+) -> Result<SurfacingFeatureDefinition, DomainError> {
     let mut def = SurfacingFeatureDefinition::new_with_eval_options(
         op,
         base.input_refs().clone(),
         eval_options,
     )
     .map_err(|e| wire_err(label, e))?;
-    if let Some(recipe) = base.curve_edit_recipe() {
-        def = def.with_curve_edit_recipe(recipe.clone());
+    if let Some(recipe) = curve_recipe {
+        def = def.with_curve_edit_recipe(recipe);
     }
-    Ok(PartFeatureDefinition::Surfacing(Box::new(def)))
+    Ok(def)
 }
 
 pub(super) fn boundary_patch_scalars(

@@ -153,7 +153,7 @@ pub(super) fn resolve_surface_input(
         feature: feat_name,
         feature_id: Some(fid),
         face_index,
-        reference_key: Some(resolved_key),
+        reference_key: (!resolved_key.is_empty()).then_some(resolved_key),
     };
     build_resolved_surface(doc, geom_ref, label)
 }
@@ -472,10 +472,10 @@ fn adjacent_from_solid(
     (feature, fid): (&str, FeatureId),
     edge_key: &str,
 ) -> Option<AdjacentSurface> {
-    let (patch, edge, face_index) = solid
+    let (patch, edge, face_key) = solid
         .adjacent_bspline_boundary_for_edge(scope, guid, edge_key)
         .ok()??;
-    let geom_ref = Some(surface_body_ref(feature, fid, face_index));
+    let geom_ref = Some(surface_body_ref(feature, fid, face_key));
     Some(AdjacentSurface {
         patch,
         edge,
@@ -483,12 +483,12 @@ fn adjacent_from_solid(
     })
 }
 
-fn surface_body_ref(feature: &str, fid: FeatureId, face_index: usize) -> SurfacingGeometryRef {
+fn surface_body_ref(feature: &str, fid: FeatureId, face_key: String) -> SurfacingGeometryRef {
     SurfacingGeometryRef::SurfaceBody {
         feature: feature.to_owned(),
         feature_id: Some(fid),
-        face_index,
-        reference_key: None,
+        face_index: 0,
+        reference_key: Some(face_key),
     }
 }
 

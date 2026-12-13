@@ -2,7 +2,7 @@
 //! Knot layout, degree/CV-count resolution, weight/knot validation, and collocation parameter
 //! selection for rational and Hermite-snapped Edit-Point curve interpolation (#4250).
 
-use super::curves_math::averaged_knots;
+use super::curves_math::{averaged_knots, greville_abscissae};
 use super::curves_options::EditPointInterpRequest;
 use crate::tolerances::{CURVE_PARAM_KNOT_TOL, MIN_NURBS_WEIGHT_TOL};
 
@@ -242,7 +242,7 @@ pub(super) fn choose_collocation_params(
     if !allow_greville || schoenberg_whitney_ok(&mapped, knots, degree) {
         return Ok(mapped);
     }
-    let grev = greville_abscissae(knots, degree, n_cvs);
+    let grev = greville_abscissae(n_cvs, degree, knots);
     if grev.windows(2).all(|w| w[1] > w[0] + CURVE_PARAM_KNOT_TOL) {
         return Ok(grev);
     }
@@ -273,10 +273,4 @@ fn schoenberg_whitney_ok(params: &[f64], knots: &[f64], degree: usize) -> bool {
         }
     }
     true
-}
-
-fn greville_abscissae(knots: &[f64], degree: usize, n_cvs: usize) -> Vec<f64> {
-    (0..n_cvs)
-        .map(|i| knots[(i + 1)..=(i + degree)].iter().sum::<f64>() / degree as f64)
-        .collect()
 }

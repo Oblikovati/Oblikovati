@@ -13,6 +13,7 @@ use crate::{
         part::PartFeatureDefinition,
         surfacing_feature::{
             SurfacingEvalOptions, SurfacingGeometryRef, SurfacingInputRefs, SurfacingOperation,
+            to_edge_side,
         },
     },
     features::{
@@ -23,7 +24,10 @@ use crate::{
             finalize_with_refs, resolve_curve_input, resolve_edge_curve_and_surface,
         },
     },
-    surfacing::{ContinuityOrder, NurbsCurve3D, align_rebuild::detach_curve_at},
+    surfacing::{
+        ContinuityOrder, NurbsCurve3D, align_rebuild::detach_curve_at,
+        fillets_blends::extract_edge_curve,
+    },
     tolerances::{CONFUSION_TOL, DIRECTION_TOL, PLANARITY_SEW_TOL, SPATIAL_CLOSURE_TOL_CM},
     vec3,
 };
@@ -40,7 +44,7 @@ pub(super) struct BoundaryLoopEdge {
     pub(super) continuity: ContinuityOrder,
     pub(super) tangent_scale: f64,
     pub(super) geom_ref: Option<SurfacingGeometryRef>,
-    pub(super) reversed: bool,
+    pub(super) master_param_range: Option<[f64; 2]>,
 }
 
 /// Resolve multi-edge `boundaryPatch.edgeLoopRefs`, continuity options, crown, and guide rails.
@@ -73,15 +77,22 @@ fn finalize_edge_loop_patch(
     if is_single_planar_g0(&edges, crown, &guide_rails) {
         return finalize_planar_edge_patch(doc, &edges[0]);
     }
+    let single = edges.len() == 1;
     let ordered = order_loop_for_patch(edges)?;
     let rrefs = collect_refs(rail_refs);
-    let refs = build_square_input_refs(&ordered, &rrefs);
+    let refs = build_square_input_refs(&ordered, &rrefs, single);
     let (op, b) = loop_edges_to_square(ordered, crown, guide_rails, rrefs, KIND_BOUNDARY_PATCH)?;
-    let opts = SurfacingEvalOptions {
+    let opts = boundary_eval_options(b);
+    finalize_with_eval_options(doc, KIND_BOUNDARY_PATCH, None, op, refs, opts)
+}
+
+fn boundary_eval_options(
+    b: crate::feature::surfacing_feature::SquareBoundaryOptions,
+) -> SurfacingEvalOptions {
+    SurfacingEvalOptions {
         mesh_options: None,
         boundary_options: Some(b),
-    };
-    finalize_with_eval_options(doc, KIND_BOUNDARY_PATCH, None, op, refs, opts)
+    }
 }
 
 fn finalize_planar_edge_patch(
@@ -112,8 +123,9 @@ fn order_loop_for_patch(
 fn build_square_input_refs(
     ordered: &[BoundaryLoopEdge],
     rail_refs: &[SurfacingGeometryRef],
+    single_closed: bool,
 ) -> SurfacingInputRefs {
-    if let Some(curves) = direct_quad_sketch_refs(ordered, rail_refs) {
+    if let Some(curves) = quad_sketch_curve_refs(ordered, rail_refs, single_closed) {
         return SurfacingInputRefs {
             sketch_curve_refs: curves,
             ..Default::default()
@@ -127,11 +139,12 @@ fn build_square_input_refs(
     }
 }
 
-fn direct_quad_sketch_refs(
+fn quad_sketch_curve_refs(
     ordered: &[BoundaryLoopEdge],
     rail_refs: &[SurfacingGeometryRef],
+    single_closed: bool,
 ) -> Option<Vec<SurfacingGeometryRef>> {
-    if !is_direct_quad_order(ordered) {
+    if single_closed || ordered.len() != 4 || ordered.iter().any(|e| e.adjacent.is_some()) {
         return None;
     }
     let mut curves = collect_refs([
@@ -145,14 +158,6 @@ fn direct_quad_sketch_refs(
     }
     curves.extend(rail_refs.iter().cloned());
     Some(curves)
-}
-
-fn is_direct_quad_order(ordered: &[BoundaryLoopEdge]) -> bool {
-    ordered.len() == 4
-        && !ordered[0].reversed
-        && !ordered[1].reversed
-        && ordered[2].reversed
-        && ordered[3].reversed
 }
 
 fn is_single_planar_g0(
@@ -256,7 +261,7 @@ fn resolve_one_loop_edge(
         continuity,
         tangent_scale,
         geom_ref: r.geom_ref,
-        reversed: false,
+        master_param_range: None,
     })
 }
 
@@ -293,16 +298,19 @@ fn best_plane_normal(pts: &[[f64; 3]]) -> Option<[f64; 3]> {
     let p0 = *pts.first()?;
     let mut best = ([0.0; 3], 0.0_f64);
     for (i, &p1) in pts.iter().enumerate().skip(1) {
-        let v1 = vec3::sub(p1, p0);
-        for &p2 in pts.iter().skip(i + 1) {
-            let cross = vec3::cross(v1, vec3::sub(p2, p0));
-            let area = vec3::norm(cross);
-            if area > best.1 {
-                best = (cross, area);
-            }
-        }
+        update_best_cross(p0, vec3::sub(p1, p0), &pts[(i + 1)..], &mut best);
     }
     vec3::normalize(best.0, DIRECTION_TOL)
+}
+
+fn update_best_cross(p0: [f64; 3], v1: [f64; 3], rest: &[[f64; 3]], best: &mut ([f64; 3], f64)) {
+    for &p2 in rest {
+        let cross = vec3::cross(v1, vec3::sub(p2, p0));
+        let area = vec3::norm(cross);
+        if area > best.1 {
+            *best = (cross, area);
+        }
+    }
 }
 
 fn split_closed_curve_into_quad(
@@ -315,25 +323,54 @@ fn split_closed_curve_into_quad(
             "single-edge boundaryPatch requires a closed curve",
         ));
     }
-    let split =
-        |c: &NurbsCurve3D| detach_curve_at(c, 0.5).map_err(|e| wire_err(KIND_BOUNDARY_PATCH, e));
-    let (h0, h1) = split(&norm)?;
-    let (q0, q1) = split(&h0.normalized_domain())?;
-    let (q2, q3) = split(&h1.normalized_domain())?;
-    Ok([q0, q1, q2, q3]
+    let quarters = split_curve_quarters(&norm)?;
+    let ranges = closed_quarter_master_ranges(&norm, edge.adjacent.as_ref());
+    Ok(quarters
         .into_iter()
-        .map(|c| quad_sub_edge(edge, c))
+        .zip(ranges)
+        .map(|(c, r)| quad_sub_edge(edge, c, r))
         .collect())
 }
 
-fn quad_sub_edge(edge: &BoundaryLoopEdge, curve: NurbsCurve3D) -> BoundaryLoopEdge {
+fn split_curve_quarters(norm: &NurbsCurve3D) -> Result<[NurbsCurve3D; 4], DomainError> {
+    let split =
+        |c: &NurbsCurve3D| detach_curve_at(c, 0.5).map_err(|e| wire_err(KIND_BOUNDARY_PATCH, e));
+    let (h0, h1) = split(norm)?;
+    let (q0, q1) = split(&h0.normalized_domain())?;
+    let (q2, q3) = split(&h1.normalized_domain())?;
+    Ok([q0, q1, q2, q3])
+}
+
+fn closed_quarter_master_ranges(
+    norm: &NurbsCurve3D,
+    adjacent: Option<&AdjacentSurface>,
+) -> [[f64; 2]; 4] {
+    let fwd = [[0.0, 0.25], [0.25, 0.5], [0.5, 0.75], [0.75, 1.0]];
+    let Some(adj) = adjacent else {
+        return fwd;
+    };
+    let Ok(mb) = extract_edge_curve(&adj.patch, to_edge_side(adj.edge)) else {
+        return fwd;
+    };
+    let q = norm.eval(0.25);
+    if vec3::dist(q, mb.eval(0.75)) + CONFUSION_TOL < vec3::dist(q, mb.eval(0.25)) {
+        return [[0.75, 1.0], [0.5, 0.75], [0.25, 0.5], [0.0, 0.25]];
+    }
+    fwd
+}
+
+fn quad_sub_edge(
+    edge: &BoundaryLoopEdge,
+    curve: NurbsCurve3D,
+    master_range: [f64; 2],
+) -> BoundaryLoopEdge {
     BoundaryLoopEdge {
         curve: curve.normalized_domain(),
         adjacent: edge.adjacent.clone(),
         continuity: edge.continuity,
         tangent_scale: edge.tangent_scale,
         geom_ref: edge.geom_ref.clone(),
-        reversed: true,
+        master_param_range: edge.adjacent.as_ref().map(|_| master_range),
     }
 }
 
@@ -351,7 +388,6 @@ fn chain_edges_head_to_tail(mut edges: Vec<BoundaryLoopEdge>) -> Vec<BoundaryLoo
         let mut next = edges.remove(idx);
         if rev {
             next.curve = reverse_nurbs_curve(&next.curve);
-            next.reversed = !next.reversed;
         }
         ordered.push(next);
     }
@@ -367,7 +403,6 @@ fn orient_seed_edge(edges: &mut [BoundaryLoopEdge]) {
     };
     if min_d(edges[0].curve.eval(0.0)) + CONFUSION_TOL < min_d(edges[0].curve.eval(1.0)) {
         edges[0].curve = reverse_nurbs_curve(&edges[0].curve);
-        edges[0].reversed = !edges[0].reversed;
     }
 }
 

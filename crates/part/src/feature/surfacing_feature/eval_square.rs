@@ -15,7 +15,7 @@ use crate::surfacing::primary_surfaces::{
 };
 use crate::surfacing::symmetry::SurfaceBoundaryEdge;
 use crate::surfacing::{ContinuityOrder, NurbsCurve3D};
-use crate::tolerances::{COARSE_SOLVER_TOL, CONFUSION_TOL, SINGULARITY_TOL};
+use crate::tolerances::{COARSE_SOLVER_TOL, CONFUSION_TOL, CURVE_PARAM_KNOT_TOL, SINGULARITY_TOL};
 use crate::vec3;
 
 /// Bundled inputs for `eval_square_with_options` (#4251).
@@ -95,12 +95,15 @@ fn min_axis_poles(
 ) -> usize {
     let has_u = constraints.iter().any(|c| !is_u_running(c.slave_edge));
     let has_v = constraints.iter().any(|c| is_u_running(c.slave_edge));
-    let extra = if interior {
-        3
-    } else if has_u && has_v && max_rank >= 1 {
-        2
+    let cross_extra = if has_u && has_v && max_rank >= 1 {
+        2 * max_rank + 1
     } else {
         0
+    };
+    let extra = if interior {
+        cross_extra.max(3)
+    } else {
+        cross_extra
     };
     2 * (max_rank + 1) + extra
 }
@@ -148,8 +151,8 @@ fn prepare_curve_pair(
     sync_axis_constraints(&mut ca, &mut cb, constraints, u_axis)?;
     while ca.control_points.len().min(cb.control_points.len()) < min_poles {
         let mid = widest_span_mid(&ca.knots, ca.degree, ca.control_points.len(), [0.0, 1.0]);
-        ca = insert_curve_knot(&ca, mid, 1).map_err(PrimarySurfaceError::InvalidInput)?;
-        cb = insert_curve_knot(&cb, mid, 1).map_err(PrimarySurfaceError::InvalidInput)?;
+        let mirror = (mid - 0.5).abs() > CURVE_PARAM_KNOT_TOL;
+        insert_knot_with_mirror(&mut ca, &mut cb, mid, 1, mirror)?;
     }
     Ok((ca, cb))
 }
@@ -164,11 +167,54 @@ fn sync_axis_constraints(
         .iter()
         .filter(|c| is_u_running(c.slave_edge) == u_axis)
     {
-        if let Some(range) = c.param_range {
-            refine_subrange_knots(ca, cb, c, range)?;
-        } else {
-            let (deg, poles, knots) = along_layout(&c.master_surface, c.master_edge);
-            sync_interior_knots(ca, cb, knots, (deg, poles, true))?;
+        sync_one_constraint_knots(ca, cb, c)?;
+    }
+    Ok(())
+}
+
+fn sync_one_constraint_knots(
+    ca: &mut NurbsCurve3D,
+    cb: &mut NurbsCurve3D,
+    c: &SquareBoundaryConstraint,
+) -> Result<(), PrimarySurfaceError> {
+    if let Some(range) = c.param_range {
+        return refine_subrange_knots(ca, cb, c, range);
+    }
+    if let Some(m_range) = c.master_param_range {
+        return sync_master_subrange_knots(ca, cb, c, m_range);
+    }
+    let (deg, poles, knots) = along_layout(&c.master_surface, c.master_edge);
+    sync_interior_knots(ca, cb, knots, (deg, poles, true))
+}
+
+fn sync_master_subrange_knots(
+    ca: &mut NurbsCurve3D,
+    cb: &mut NurbsCurve3D,
+    c: &SquareBoundaryConstraint,
+    range: [f64; 2],
+) -> Result<(), PrimarySurfaceError> {
+    let layout = along_layout(&c.master_surface, c.master_edge);
+    insert_master_subrange_knots(ca, cb, layout, range)?;
+    let need_interior = 2 * (continuity_rank(c.continuity) + 1);
+    ensure_subrange_greville_density(ca, cb, [0.0, 1.0], need_interior)
+}
+
+fn insert_master_subrange_knots(
+    ca: &mut NurbsCurve3D,
+    cb: &mut NurbsCurve3D,
+    (deg, poles, knots): (usize, usize, &[f64]),
+    [u0, u1]: [f64; 2],
+) -> Result<(), PrimarySurfaceError> {
+    let span = knots[poles] - knots[deg];
+    if span <= SINGULARITY_TOL || u1 <= u0 + SINGULARITY_TOL {
+        return Ok(());
+    }
+    let slice = &knots[(deg + 1)..poles];
+    for &kv in slice {
+        let u = (kv - knots[deg]) / span;
+        if u > u0 + CURVE_PARAM_KNOT_TOL && u < u1 - CURVE_PARAM_KNOT_TOL {
+            let need = knot_mult_in(slice, kv, CURVE_PARAM_KNOT_TOL * span);
+            insert_knot_with_mirror(ca, cb, (u - u0) / (u1 - u0), need, true)?;
         }
     }
     Ok(())
@@ -197,15 +243,31 @@ fn ensure_subrange_greville_density(
 ) -> Result<(), PrimarySurfaceError> {
     for _ in 0..16 {
         let xi = greville_abscissae(ca.control_points.len(), ca.degree, &ca.knots);
-        let inside = xi
-            .iter()
-            .filter(|&&u| u > t0 + COARSE_SOLVER_TOL && u < t1 - COARSE_SOLVER_TOL)
-            .count();
-        if inside >= need_interior {
+        if count_interior_stations(&xi, [t0, t1]) >= need_interior {
             break;
         }
         let mid = widest_span_mid(&ca.knots, ca.degree, ca.control_points.len(), [t0, t1]);
-        insert_pair_knot_mult(ca, cb, mid, 1)?;
+        insert_symmetric_subrange_knot(ca, cb, mid, [t0, t1])?;
+    }
+    Ok(())
+}
+
+fn count_interior_stations(xi: &[f64], [t0, t1]: [f64; 2]) -> usize {
+    xi.iter()
+        .filter(|&&u| u > t0 + CURVE_PARAM_KNOT_TOL && u < t1 - CURVE_PARAM_KNOT_TOL)
+        .count()
+}
+
+fn insert_symmetric_subrange_knot(
+    ca: &mut NurbsCurve3D,
+    cb: &mut NurbsCurve3D,
+    mid: f64,
+    [t0, t1]: [f64; 2],
+) -> Result<(), PrimarySurfaceError> {
+    insert_pair_knot_mult(ca, cb, mid, 1)?;
+    let mirror = t0 + t1 - mid;
+    if (mirror - mid).abs() > CURVE_PARAM_KNOT_TOL {
+        insert_pair_knot_mult(ca, cb, mirror, 1)?;
     }
     Ok(())
 }

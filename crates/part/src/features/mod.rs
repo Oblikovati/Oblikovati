@@ -61,7 +61,11 @@ mod wire_plane_ref_tests;
 #[cfg(test)]
 mod wire_surfacing_assoc_tests;
 #[cfg(test)]
+mod wire_surfacing_boundary_r11_tests;
+#[cfg(test)]
 mod wire_surfacing_dto_tests;
+#[cfg(test)]
+mod wire_surfacing_rim_r11_tests;
 
 use crate::{
     document::PartDocument,

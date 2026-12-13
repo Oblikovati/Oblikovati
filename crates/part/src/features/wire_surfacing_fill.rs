@@ -126,7 +126,7 @@ fn facing_boundary_edge(
         continuity,
         tangent_scale: 1.0,
         geom_ref: None,
-        reversed: false,
+        master_param_range: None,
     })
 }
 
@@ -197,12 +197,7 @@ pub(super) fn extract_patch_edge_curve(
     edge: SurfaceBoundaryEdge,
     label: &str,
 ) -> Result<NurbsCurve3D, DomainError> {
-    let side = match edge {
-        SurfaceBoundaryEdge::UMin => SurfaceEdgeSide::UMin,
-        SurfaceBoundaryEdge::UMax => SurfaceEdgeSide::UMax,
-        SurfaceBoundaryEdge::VMin => SurfaceEdgeSide::VMin,
-        SurfaceBoundaryEdge::VMax => SurfaceEdgeSide::VMax,
-    };
+    let side = crate::feature::surfacing_feature::to_edge_side(edge);
     extract_edge_curve(patch, side).map_err(|e| wire_err(label, e))
 }
 
