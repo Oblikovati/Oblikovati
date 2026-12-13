@@ -182,23 +182,23 @@ fn a11y_tree_parsing_widget_lookup_and_text_collection_work_deterministically() 
 
 #[test]
 fn bdd_run_report_writes_and_roundtrips_json_summary() {
-    use crate::report::{BddRunReport, write_bdd_run_report};
+    use crate::report::{BddRunReport, BddRunReportInput, write_bdd_run_report};
     let tmp = tempfile::tempdir().unwrap();
     let mut ledger = InputProvenanceLedger::new(true);
     ledger
         .record("x11_click(10,20)", InputChannelProvenance::NativeOsX11XTest)
         .unwrap();
-    let report = BddRunReport::new(
-        BddArea::Drawing,
-        Path::new("features/drawing/sheets/sheets.feature"),
-        Some("Add a new sheet"),
-        6,
-        0,
-        0,
-        0,
-        Path::new("/usr/bin/oblikovati"),
-        ledger.entries().to_vec(),
-    );
+    let report = BddRunReport::new(BddRunReportInput {
+        area: BddArea::Drawing,
+        feature_path: Path::new("features/drawing/sheets/sheets.feature"),
+        scenario_filter: Some("Add a new sheet"),
+        passed_steps: 6,
+        failed_steps: 0,
+        skipped_steps: 0,
+        parsing_errors: 0,
+        binary_path: Path::new("/usr/bin/oblikovati"),
+        provenance_entries: ledger.entries().to_vec(),
+    });
     assert!(report.passed());
     let out_path = write_bdd_run_report(tmp.path(), &report).expect("write report");
     let decoded: BddRunReport =

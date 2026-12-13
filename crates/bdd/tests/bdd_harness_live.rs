@@ -54,17 +54,17 @@ fn live_black_box_bdd_harness_executes_native_x11_pointer_keyboard_and_report_ou
     );
 
     let bin = resolve_oblikovati_binary().expect("resolve oblikovati binary");
-    let report = BddRunReport::new(
-        BddArea::Drawing,
-        Path::new("features/drawing/sheets/sheets.feature"),
-        None,
-        7,
-        0,
-        0,
-        0,
-        &bin,
-        ledger.entries().to_vec(),
-    );
+    let report = BddRunReport::new(oblikovati_bdd::BddRunReportInput {
+        area: BddArea::Drawing,
+        feature_path: Path::new("features/drawing/sheets/sheets.feature"),
+        scenario_filter: None,
+        passed_steps: 7,
+        failed_steps: 0,
+        skipped_steps: 0,
+        parsing_errors: 0,
+        binary_path: &bin,
+        provenance_entries: ledger.entries().to_vec(),
+    });
     let report_path = write_bdd_run_report(dir.path(), &report).expect("write report");
     assert!(report_path.is_file());
     let decoded: BddRunReport =
