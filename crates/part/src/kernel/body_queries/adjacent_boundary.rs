@@ -89,16 +89,14 @@ fn classify_pcurve_side(
         return None;
     }
     let tol = CURVE_PARAM_KNOT_TOL;
-    let all_u = |target: f64| pcurve.poles.iter().all(|p| (p.x - target).abs() <= tol);
-    let all_v = |target: f64| pcurve.poles.iter().all(|p| (p.y - target).abs() <= tol);
-    if all_v(v0) {
-        return Some(SurfaceBoundaryEdge::VMin);
-    }
-    if all_v(v1) {
-        return Some(SurfaceBoundaryEdge::VMax);
-    }
-    if all_u(u0) {
-        return Some(SurfaceBoundaryEdge::UMin);
-    }
-    all_u(u1).then_some(SurfaceBoundaryEdge::UMax)
+    let on_u = |t: f64| pcurve.poles.iter().all(|p| (p.x - t).abs() <= tol);
+    let on_v = |t: f64| pcurve.poles.iter().all(|p| (p.y - t).abs() <= tol);
+    [
+        (on_v(v0), SurfaceBoundaryEdge::VMin),
+        (on_v(v1), SurfaceBoundaryEdge::VMax),
+        (on_u(u0), SurfaceBoundaryEdge::UMin),
+        (on_u(u1), SurfaceBoundaryEdge::UMax),
+    ]
+    .into_iter()
+    .find_map(|(hit, side)| hit.then_some(side))
 }

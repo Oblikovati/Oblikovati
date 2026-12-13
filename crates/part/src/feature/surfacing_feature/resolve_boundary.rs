@@ -110,19 +110,29 @@ fn sync_square_edges_from_constraints(
     let SurfacingOperation::Square { c0, c1, d0, d1, .. } = op else {
         return;
     };
-    for c in constraints {
-        if c.param_range.is_some() || c.master_ref.is_none() {
-            continue;
-        }
-        let target = match c.slave_edge {
-            SurfaceBoundaryEdge::VMin => &mut *c0,
-            SurfaceBoundaryEdge::VMax => &mut *c1,
-            SurfaceBoundaryEdge::UMin => &mut *d0,
-            SurfaceBoundaryEdge::UMax => &mut *d1,
-        };
+    for c in constraints
+        .iter()
+        .filter(|c| c.param_range.is_none() && c.master_ref.is_some())
+    {
+        let target = square_edge_mut(c0, c1, d0, d1, c.slave_edge);
         if let Some(live) = extract_oriented_master_edge(&c.master_surface, c.master_edge, target) {
             *target = live;
         }
+    }
+}
+
+fn square_edge_mut<'a>(
+    c0: &'a mut NurbsCurve3D,
+    c1: &'a mut NurbsCurve3D,
+    d0: &'a mut NurbsCurve3D,
+    d1: &'a mut NurbsCurve3D,
+    side: SurfaceBoundaryEdge,
+) -> &'a mut NurbsCurve3D {
+    match side {
+        SurfaceBoundaryEdge::VMin => c0,
+        SurfaceBoundaryEdge::VMax => c1,
+        SurfaceBoundaryEdge::UMin => d0,
+        SurfaceBoundaryEdge::UMax => d1,
     }
 }
 
