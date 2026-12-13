@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-only
 """Host Cargo config, PATH shim, and running-image provenance audits (#3978, #3966)."""
 
+from collections import deque
 from pathlib import Path
 import hashlib
 import os
@@ -8,7 +9,7 @@ import re
 import stat
 import sys
 import tomllib
-from typing import Mapping
+from typing import Callable, Mapping
 
 FORBIDDEN_ENV_EXACT = frozenset({
     "RUSTFLAGS",
@@ -387,28 +388,67 @@ def verify_running_image_identity(
     return running
 
 
+def _enqueue_new_children(
+    children: list[int], seen: set[int], descendants: list[int], queue: deque[int]
+) -> None:
+    for child_pid in children:
+        if isinstance(child_pid, bool) or not isinstance(child_pid, int) or child_pid <= 0:
+            continue
+        if child_pid in seen:
+            continue
+        seen.add(child_pid)
+        descendants.append(child_pid)
+        queue.append(child_pid)
+
+
+def descendant_process_ids(
+    root_pid: int,
+    proc_root: Path = Path("/proc"),
+    children_of: Callable[[int], list[int]] | None = None,
+) -> list[int]:
+    """List all live descendant PIDs of root_pid via breadth-first traversal (#3966); example: descendant_process_ids(os.getpid())."""
+    if isinstance(root_pid, bool) or not isinstance(root_pid, int) or root_pid <= 0:
+        return []
+    fetch = children_of if children_of is not None else lambda pid: child_process_ids(pid, proc_root=proc_root)
+    seen: set[int] = {root_pid}
+    descendants: list[int] = []
+    queue: deque[int] = deque([root_pid])
+    while queue:
+        _enqueue_new_children(fetch(queue.popleft()), seen, descendants, queue)
+    return descendants
+
+
 def verify_desktop_binary_image(
     desktop_binary: Path,
     expected_sha256: str,
     desktop_pid: int | None = None,
     proc_root: Path = Path("/proc"),
 ) -> dict[str, object]:
-    """Verify desktop binary on disk and, when live, its /proc/<pid>/exe identity (#3966); example: verify_desktop_binary_image(Path('oblikovati'), sha, desktop_pid=pid)."""
-    disk = verify_on_disk_binary_identity(desktop_binary, expected_sha256)
-    if desktop_pid is None:
-        return {"path": str(desktop_binary), "pid": None, "deleted": False, **disk}
+    """Verify live desktop binary /proc/<pid>/exe identity against expected SHA-256 (#3966); example: verify_desktop_binary_image(Path('oblikovati'), sha, desktop_pid=pid)."""
+    if isinstance(desktop_pid, bool) or not isinstance(desktop_pid, int) or desktop_pid <= 0:
+        raise ValueError(
+            f"desktop_pid {desktop_pid!r}: expected positive integer PID for live /proc/<pid>/exe verification"
+        )
     return verify_running_image_identity(desktop_pid, desktop_binary, expected_sha256, proc_root=proc_root)
 
 
 def find_live_desktop_child_pid(
-    runner_pid: int, desktop_binary: Path, proc_root: Path = Path("/proc")
+    runner_pid: int,
+    desktop_binary: Path,
+    proc_root: Path = Path("/proc"),
+    descendants_of: Callable[[int], list[int]] | None = None,
 ) -> int | None:
-    """Find a live child PID spawned for desktop_binary (#3966); example: find_live_desktop_child_pid(pid, Path('oblikovati'))."""
+    """Find a live descendant PID spawned for desktop_binary (#3966); example: find_live_desktop_child_pid(pid, Path('oblikovati'))."""
     expected_real = str(desktop_binary.resolve())
     expected_name = desktop_binary.name
-    for child_pid in child_process_ids(runner_pid, proc_root=proc_root):
-        if _child_matches_desktop(child_pid, expected_real, expected_name, proc_root):
-            return child_pid
+    pids = (
+        descendants_of(runner_pid)
+        if descendants_of is not None
+        else descendant_process_ids(runner_pid, proc_root=proc_root)
+    )
+    for descendant_pid in pids:
+        if _child_matches_desktop(descendant_pid, expected_real, expected_name, proc_root):
+            return descendant_pid
     return None
 
 

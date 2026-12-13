@@ -249,22 +249,29 @@ def _check_build_and_runner_binding(
     _check_execution_binding(payload, runner_sha, desktop_sha)
 
 
+def _require_nonneg_int(record: Mapping[str, object], key: str, field: str) -> None:
+    val = record.get(field)
+    if isinstance(val, bool) or not isinstance(val, int) or val < 0:
+        raise ValueError(f"attestation execution.{key}.{field} {val!r}: expected non-negative integer")
+
+
 def _check_required_running_image(
     execution: Mapping[str, object], key: str, expected_sha256: str
 ) -> None:
     record = execution.get(key)
     if not isinstance(record, dict) or not record:
+        raise ValueError(f"attestation execution.{key} {record!r}: expected non-empty running-image object")
+    pid = record.get("pid")
+    if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0:
         raise ValueError(
-            f"attestation execution.{key} {record!r}: expected non-empty running-image object"
+            f"attestation execution.{key}.pid {pid!r}: expected positive integer PID from /proc/<pid>/exe verification"
         )
     if record.get("deleted") is not False:
         raise ValueError(f"attestation execution.{key}.deleted {record.get('deleted')!r}: expected False")
     if record.get("sha256") != expected_sha256:
         raise ValueError(f"attestation execution.{key}.sha256 {record.get('sha256')!r}: expected {expected_sha256!r}")
-    for field in ("dev", "inode"):
-        val = record.get(field)
-        if isinstance(val, bool) or not isinstance(val, int) or val < 0:
-            raise ValueError(f"attestation execution.{key}.{field} {val!r}: expected non-negative integer")
+    _require_nonneg_int(record, key, "dev")
+    _require_nonneg_int(record, key, "inode")
 
 
 def _receipt_capture_digests(receipt: Mapping[str, object]) -> list[str]:

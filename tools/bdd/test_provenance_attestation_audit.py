@@ -15,8 +15,11 @@ from behavior_evidence import verify_receipt
 from provenance_host_audit import (
     audit_cargo_configs,
     audit_path_toolchain,
+    descendant_process_ids,
+    find_live_desktop_child_pid,
     inspect_running_image,
     record_clean_binary_provenance,
+    verify_desktop_binary_image,
     verify_running_image_identity,
 )
 from test_provenance_attestation import AttestedFixture, NOW, generate_ed25519_keypair
@@ -247,8 +250,8 @@ class RunningImageAndReplacementRaceTests(unittest.TestCase):
         priv, pub = generate_ed25519_keypair()
         with tempfile.TemporaryDirectory() as folder:
             fx = AttestedFixture(Path(folder), priv, pub)
-            good_runner = {"dev": 42, "inode": 1001, "sha256": "e" * 64, "deleted": False}
-            good_desktop = {"dev": 42, "inode": 1002, "sha256": "f" * 64, "deleted": False}
+            good_runner = {"pid": 10001, "dev": 42, "inode": 1001, "sha256": "e" * 64, "deleted": False}
+            good_desktop = {"pid": 10002, "dev": 42, "inode": 1002, "sha256": "f" * 64, "deleted": False}
             ok = fx.write_attested_receipt(
                 payload_overrides={
                     "clean_env_verified": True,
@@ -275,6 +278,36 @@ class RunningImageAndReplacementRaceTests(unittest.TestCase):
             )
             with self.assertRaisesRegex(ValueError, "deleted"):
                 verify_receipt(fx.root, bad, fx.evidence.row, "source", "app", trust_policy=fx.policy(), now_utc=NOW)
+
+    def test_descendant_process_ids_walks_full_tree_and_guards_cycles(self) -> None:
+        graph = {100: [200, 201], 200: [300], 300: [400, 100], 400: [200]}
+        found = descendant_process_ids(100, children_of=lambda pid: graph.get(pid, []))
+        self.assertEqual(found, [200, 201, 300, 400])
+        self.assertEqual(descendant_process_ids(0, children_of=lambda pid: [1]), [])
+        self.assertEqual(descendant_process_ids(True, children_of=lambda pid: [1]), [])  # type: ignore[arg-type]
+
+    def test_find_live_desktop_child_pid_discovers_grandchild_in_fake_proc_root(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            desktop_bin = _make_executable(root / "oblikovati", _fake_elf(b"desktop"))
+            helper_bin = _make_executable(root / "helper", _fake_elf(b"helper"))
+            proc_root = root / "proc"
+            (proc_root / "200").mkdir(parents=True)
+            (proc_root / "300").mkdir(parents=True)
+            (proc_root / "200" / "exe").symlink_to(helper_bin)
+            (proc_root / "300" / "exe").symlink_to(desktop_bin)
+            pid = find_live_desktop_child_pid(
+                100, desktop_bin, proc_root=proc_root, descendants_of=lambda _: [200, 300]
+            )
+            self.assertEqual(pid, 300)
+
+    def test_verify_desktop_binary_image_rejects_missing_or_invalid_pid(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            desktop_bin = _make_executable(Path(folder) / "oblikovati", _fake_elf(b"desktop"))
+            desktop_sha = hashlib.sha256(desktop_bin.read_bytes()).hexdigest()
+            for bad_pid in (None, 0, -3, True, False):
+                with self.assertRaisesRegex(ValueError, "expected positive integer PID"):
+                    verify_desktop_binary_image(desktop_bin, desktop_sha, desktop_pid=bad_pid)  # type: ignore[arg-type]
 
 
 if __name__ == "__main__":

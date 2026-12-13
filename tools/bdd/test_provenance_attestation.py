@@ -88,12 +88,14 @@ class AttestedFixture:
                 "runner_sha256": "e" * 64,
                 "desktop_sha256": "f" * 64,
                 "runner_running_image": {
+                    "pid": 10001,
                     "dev": 42,
                     "inode": 1001,
                     "sha256": "e" * 64,
                     "deleted": False,
                 },
                 "desktop_running_image": {
+                    "pid": 10002,
                     "dev": 42,
                     "inode": 1002,
                     "sha256": "f" * 64,
@@ -380,6 +382,40 @@ class ProvenanceAttestationTests(unittest.TestCase):
                         fx.root, fx.receipt_data, opaque_env, fx.policy(), fx.evidence.row, "source", "app", NOW
                     )
                 )
+
+    def _assert_bad_running_image_pid_rejected(self, image_key: str, bad_pid: object, omit: bool = False) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            fx = AttestedFixture(Path(folder), self.priv_pem, self.pub_pem)
+            payload = fx.payload()
+            execution = copy.deepcopy(payload["execution"])
+            assert isinstance(execution, dict)
+            record = execution[image_key]
+            assert isinstance(record, dict)
+            if omit:
+                record.pop("pid", None)
+            else:
+                record["pid"] = bad_pid
+            payload["execution"] = execution
+            envelope = sign_attestation(payload, self.priv_pem, "ci-builder-linux-1")
+            check = AttestationCheckInput(
+                fx.root, fx.receipt_data, envelope, fx.policy(), fx.evidence.row, "source", "app", NOW
+            )
+            with self.assertRaisesRegex(ValueError, rf"execution\.{image_key}\.pid.*expected positive integer PID"):
+                verify_attestation_envelope(check)
+
+    def test_running_image_requires_positive_integer_pid_and_rejects_static_fallback(self) -> None:
+        for image_key in ("runner_running_image", "desktop_running_image"):
+            self._assert_bad_running_image_pid_rejected(image_key, None, omit=True)
+            for bad_pid in (None, 0, -5, True, False, "1234"):
+                self._assert_bad_running_image_pid_rejected(image_key, bad_pid)
+        with tempfile.TemporaryDirectory() as folder:
+            fx = AttestedFixture(Path(folder), self.priv_pem, self.pub_pem)
+            envelope = sign_attestation(fx.payload(), self.priv_pem, "ci-builder-linux-1")
+            verify_attestation_envelope(
+                AttestationCheckInput(
+                    fx.root, fx.receipt_data, envelope, fx.policy(), fx.evidence.row, "source", "app", NOW
+                )
+            )
 
 
 if __name__ == "__main__":

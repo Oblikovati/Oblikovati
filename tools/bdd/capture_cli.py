@@ -3,6 +3,7 @@
 """Run one pinned native scenario and prepare evidence for visual review."""
 
 import argparse
+import contextlib
 from dataclasses import dataclass
 from datetime import datetime
 from functools import partial
@@ -34,6 +35,7 @@ from capture_inventory import isolated_inventory
 from capture_manifest_check import read_capture_manifests, require_same_manifests
 from capture_source_config import read_capture_source_config, require_same_source_config
 from committed_build_source import materialize_source
+from desktop_image_watcher import DesktopImageWatcher
 from provenance_attestation import (
     AttestationCheckInput,
     audit_capture_host_provenance,
@@ -42,7 +44,6 @@ from provenance_attestation import (
 )
 from provenance_host_audit import (
     find_live_desktop_child_pid,
-    verify_desktop_binary_image,
     verify_on_disk_binary_identity,
     verify_running_image_identity,
 )
@@ -122,13 +123,13 @@ class NativeCargoRun:
         require_same_capture_lock(source, lock)
 
     def _prepare_launch(self, source: Path, environment: dict[str, str]) -> tuple[list[str], dict[str, str]]:
+        self.last_running_image = None
+        self.last_desktop_image = None
         if self.attested_binaries is None:
             return native_command(self.area, source), environment
         bindings = self.attested_binaries
         verify_on_disk_binary_identity(bindings.runner_binary, bindings.runner_sha256)
-        self.last_desktop_image = verify_desktop_binary_image(
-            bindings.desktop_binary, bindings.desktop_sha256
-        )
+        verify_on_disk_binary_identity(bindings.desktop_binary, bindings.desktop_sha256)
         run_env = dict(environment, OBK_BDD_BIN=str(bindings.desktop_binary))
         return direct_runner_command(bindings.runner_binary, self.area), run_env
 
@@ -144,37 +145,43 @@ class NativeCargoRun:
         )
         return pid
 
-    def _inspect_live_desktop_image(self, runner_pid: int | None) -> None:
+    def _make_desktop_watcher(self, runner_pid: int | None) -> DesktopImageWatcher | None:
         if runner_pid is None or self.attested_binaries is None:
-            return
-        if self.last_desktop_image is not None and self.last_desktop_image.get("pid") is not None:
-            return
+            return None
         bindings = self.attested_binaries
-        desktop_pid = (
-            self.desktop_pid_observer(runner_pid)
+        observe = (
+            self.desktop_pid_observer
             if self.desktop_pid_observer is not None
-            else find_live_desktop_child_pid(runner_pid, bindings.desktop_binary)
+            else partial(find_live_desktop_child_pid, desktop_binary=bindings.desktop_binary)
         )
-        if desktop_pid is not None:
-            self.last_desktop_image = self.verify_running_image(
-                desktop_pid, bindings.desktop_binary, bindings.desktop_sha256
-            )
+        return DesktopImageWatcher(
+            runner_pid, bindings.desktop_binary, bindings.desktop_sha256, self.verify_running_image, observe
+        )
+
+    def _drain_child_output(
+        self, child: subprocess.Popen[str], output: TextIO, watcher: DesktopImageWatcher | None
+    ) -> int:
+        if child.stdout is None:
+            raise ValueError("native runner stdout: expected a readable pipe")
+        for line in child.stdout:
+            if watcher is not None:
+                watcher.poll_once()
+            output.write(line)
+            print(line, end="", flush=True)
+        if watcher is not None:
+            watcher.poll_once()
+        return child.wait()
 
     def _stream_native(self, source: Path, environment: dict[str, str], output: TextIO) -> int:
         command, run_env = self._prepare_launch(source, environment)
         with self.launch(
             command, cwd=source, env=run_env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
         ) as child:
-            runner_pid = self._verify_child_running_image(child)
-            if child.stdout is None:
-                raise ValueError("native runner stdout: expected a readable pipe")
-            for line in child.stdout:
-                self._inspect_live_desktop_image(runner_pid)
-                output.write(line)
-                print(line, end="", flush=True)
-            self._inspect_live_desktop_image(runner_pid)
-            status = child.wait()
-        if self.attested_binaries is not None:
+            watcher = self._make_desktop_watcher(self._verify_child_running_image(child))
+            with watcher if watcher is not None else contextlib.nullcontext():
+                status = self._drain_child_output(child, output, watcher)
+        if watcher is not None and self.attested_binaries is not None:
+            self.last_desktop_image = watcher.finalize(status)
             verify_on_disk_binary_identity(
                 self.attested_binaries.desktop_binary, self.attested_binaries.desktop_sha256
             )
