@@ -9,6 +9,9 @@ use super::curves_math::{
 };
 pub use super::curves_snap::CurveSnapConstraint;
 use super::curves_snap::snap_cv_curve_endpoints;
+pub(crate) use super::curves_snap::{
+    build_cv_base_curve_opts, extract_snap_endpoint_state, pin_endpoint_points,
+};
 use crate::vec3;
 use serde::{Deserialize, Serialize};
 
@@ -98,6 +101,19 @@ impl EditPointCurveSpec {
             self.progressive_degree,
         )
     }
+}
+
+/// Request bundle for rational, custom-knot, and/or endpoint-snapped Edit-Point curve interpolation.
+#[derive(Clone, Copy, Debug)]
+pub struct EditPointInterpRequest<'a> {
+    pub degree: usize,
+    pub points: &'a [[f64; 3]],
+    pub knot_spacing: KnotSpacing,
+    pub progressive_degree: bool,
+    pub weights: Option<&'a [f64]>,
+    pub knots: Option<&'a [f64]>,
+    pub start_snap: Option<&'a CurveSnapConstraint>,
+    pub end_snap: Option<&'a CurveSnapConstraint>,
 }
 
 impl NurbsCurve3D {
@@ -219,51 +235,45 @@ impl NurbsCurve3D {
         weights: Option<&[f64]>,
         knots: Option<&[f64]>,
     ) -> Result<Self, String> {
-        interpolate_edit_points_rational_with_snaps(
+        let req = EditPointInterpRequest {
             degree,
             points,
             knot_spacing,
             progressive_degree,
             weights,
             knots,
-            None,
-            None,
-        )
+            start_snap: None,
+            end_snap: None,
+        };
+        interpolate_edit_points_rational_with_snaps(&req)
     }
 
-    /// Construct an Edit-Point curve interpolating `points` with optional rational `weights`,
+    /// Construct an Edit-Point curve interpolating `req.points` with optional rational `weights`,
     /// custom `knots`, and G0-G3 `start_snap` / `end_snap` endpoint constraints.
     ///
     /// # Example
     /// ```
-    /// use oblikovati_part::legacy::surfacing::{KnotSpacing, NurbsCurve3D};
+    /// use oblikovati_part::legacy::surfacing::{
+    ///     EditPointInterpRequest, KnotSpacing, NurbsCurve3D,
+    /// };
     /// let pts = [[0., 0., 0.], [1., 1., 0.], [2., 0., 0.]];
-    /// let curve = NurbsCurve3D::interpolate_edit_points_with_snaps(
-    ///     2, &pts, KnotSpacing::Chord, false, None, None, None, None,
-    /// ).unwrap();
+    /// let req = EditPointInterpRequest {
+    ///     degree: 2,
+    ///     points: &pts,
+    ///     knot_spacing: KnotSpacing::Chord,
+    ///     progressive_degree: false,
+    ///     weights: None,
+    ///     knots: None,
+    ///     start_snap: None,
+    ///     end_snap: None,
+    /// };
+    /// let curve = NurbsCurve3D::interpolate_edit_points_with_snaps(&req).unwrap();
     /// assert_eq!(curve.degree, 2);
     /// ```
-    #[allow(clippy::too_many_arguments)]
     pub fn interpolate_edit_points_with_snaps(
-        degree: usize,
-        points: &[[f64; 3]],
-        knot_spacing: KnotSpacing,
-        progressive_degree: bool,
-        weights: Option<&[f64]>,
-        knots: Option<&[f64]>,
-        start_snap: Option<&CurveSnapConstraint>,
-        end_snap: Option<&CurveSnapConstraint>,
+        req: &EditPointInterpRequest<'_>,
     ) -> Result<Self, String> {
-        interpolate_edit_points_rational_with_snaps(
-            degree,
-            points,
-            knot_spacing,
-            progressive_degree,
-            weights,
-            knots,
-            start_snap,
-            end_snap,
-        )
+        interpolate_edit_points_rational_with_snaps(req)
     }
 
     /// Apply G0-G3 endpoint snap constraints directly to this clamped CV curve's control points.

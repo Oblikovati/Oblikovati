@@ -75,13 +75,7 @@ impl BlendEndpointState {
         t: f64,
         reverse: bool,
     ) -> Result<Self, String> {
-        let (t0, t1) = curve.domain();
-        if !t.is_finite() || t < t0 - GEOM_EPS || t > t1 + GEOM_EPS {
-            return Err(format!(
-                "curve parameter {t} outside curve domain [{t0}, {t1}]"
-            ));
-        }
-        let u = t.clamp(t0, t1);
+        let u = clamp_curve_param(curve, t)?;
         let sign = if reverse { -1.0 } else { 1.0 };
         let tangent = curve.unit_tangent(u).ok_or_else(|| {
             "cannot extract blend endpoint state from degenerate tangent".to_string()
@@ -345,6 +339,17 @@ fn fill_end_poles(
     let base = vec3::add(vec3::sub(vec3::scale(pn2, 3.0), vec3::scale(pn1, 3.0)), pn);
     poles[degree - 3] = vec3::sub(base, d3_term);
     Ok(())
+}
+
+fn clamp_curve_param(curve: &NurbsCurve3D, t: f64) -> Result<f64, String> {
+    let (t0, t1) = curve.domain();
+    let tol = crate::tolerances::CURVE_PARAM_KNOT_TOL;
+    if !t.is_finite() || t < t0 - tol || t > t1 + tol {
+        return Err(format!(
+            "curve parameter {t} outside curve domain [{t0}, {t1}]"
+        ));
+    }
+    Ok(t.clamp(t0, t1))
 }
 
 fn extract_endpoint_state(

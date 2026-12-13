@@ -103,11 +103,7 @@ fn eval_edge_vec(
         json!({ "bodyIndex": idx, "edgeKey": "", "mode": mode, "inputs": inputs }),
     );
     let vals = res[field].as_array().expect(field);
-    [
-        vals[0].as_f64().unwrap(),
-        vals[1].as_f64().unwrap(),
-        vals[2].as_f64().unwrap(),
-    ]
+    std::array::from_fn(|i| vals[i].as_f64().unwrap())
 }
 
 fn eval_edge_point(host: &dyn Caller, idx: usize, param: f64) -> [f64; 3] {
@@ -128,6 +124,15 @@ fn dist3(a: [f64; 3], b: [f64; 3]) -> f64 {
     ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
 }
 
+fn assert_g1_start_matches_end(host: &dyn Caller, child: usize, parent: usize) {
+    let p0 = eval_edge_point(host, child, 0.0);
+    let pe = eval_edge_point(host, parent, 1.0);
+    let t0 = eval_edge_tangent(host, child, 0.0);
+    let te = eval_edge_tangent(host, parent, 1.0);
+    assert!(dist3(p0, pe) < 1e-6, "body {child} p0={p0:?} vs {pe:?}");
+    assert!(dist3(t0, te) < 1e-5, "body {child} t0={t0:?} vs {te:?}");
+}
+
 fn with_part_host(name: &str, body: impl FnOnce(&dyn Caller)) {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
     let mut guids = CurveGuids::default();
@@ -144,6 +149,27 @@ fn add_cv(host: &dyn Caller, degree: i64, pts: &[[f64; 3]]) -> Value {
     add_dto(
         host,
         &CvCurve {
+            degree,
+            points: pts_opt(pts),
+            ..Default::default()
+        },
+    )
+}
+
+fn add_cv_param(host: &dyn Caller, pts: &[[f64; 3]], param: &str) -> Value {
+    let mut dto = CvCurve {
+        degree: 3,
+        points: pts_opt(pts),
+        ..Default::default()
+    };
+    dto.parametrization = param.into();
+    add_dto(host, &dto)
+}
+
+fn add_ep(host: &dyn Caller, degree: i64, pts: &[[f64; 3]]) -> Value {
+    add_dto(
+        host,
+        &EditPointCurve {
             degree,
             points: pts_opt(pts),
             ..Default::default()
@@ -182,18 +208,15 @@ fn surfacing_f03_curves_cv_edit_point_blend_undo_and_opd_roundtrip() {
                 [6.0, 0.0, 1.0],
             ],
         );
-        let ep = add_dto(
+        let ep = add_ep(
             host,
-            &EditPointCurve {
-                degree: 3,
-                points: pts_opt(&[
-                    [9.0, 3.0, 0.0],
-                    [11.0, 3.2, 0.4],
-                    [13.0, 3.4, 0.6],
-                    [15.0, 3.0, 0.8],
-                ]),
-                ..Default::default()
-            },
+            3,
+            &[
+                [9.0, 3.0, 0.0],
+                [11.0, 3.2, 0.4],
+                [13.0, 3.4, 0.6],
+                [15.0, 3.0, 0.8],
+            ],
         );
         let blend = add_dto(
             host,
@@ -233,37 +256,25 @@ fn surfacing_f03_curves_cv_edit_point_blend_undo_and_opd_roundtrip() {
 #[test]
 fn surfacing_f03_curves_decline_invalid_inputs_cleanly() {
     with_part_host("BadF03", |host| {
-        let err_cv = add_dto_err(
-            host,
-            &CvCurve {
-                degree: 3,
-                points: pts_opt(&[[0.0; 3]]),
-                ..Default::default()
-            },
-        );
-        assert!(err_cv.contains("at least 2"), "unexpected: {err_cv}");
-        let err_blend = add_dto_err(
-            host,
-            &BlendCurve {
-                continuity_a: "g2".into(),
-                continuity_b: "g2".into(),
-                ..Default::default()
-            },
-        );
-        assert!(err_blend.contains("curveA"), "unexpected: {err_blend}");
-        let err_param = add_dto_err(
-            host,
-            &EditPointCurve {
-                degree: 3,
-                points: pts_opt(&[[0.0; 3], [1.0, 1.0, 0.0]]),
-                parametrization: "invalidMode".into(),
-                ..Default::default()
-            },
-        );
-        assert!(
-            err_param.contains("uniform, chord, or centripetal"),
-            "unexpected: {err_param}"
-        );
+        let bad_cv = CvCurve {
+            degree: 3,
+            points: pts_opt(&[[0.0; 3]]),
+            ..Default::default()
+        };
+        assert!(add_dto_err(host, &bad_cv).contains("at least 2"));
+        let bad_blend = BlendCurve {
+            continuity_a: "g2".into(),
+            continuity_b: "g2".into(),
+            ..Default::default()
+        };
+        assert!(add_dto_err(host, &bad_blend).contains("curveA"));
+        let bad_param = EditPointCurve {
+            degree: 3,
+            points: pts_opt(&[[0.0; 3], [1.0, 1.0, 0.0]]),
+            parametrization: "invalidMode".into(),
+            ..Default::default()
+        };
+        assert!(add_dto_err(host, &bad_param).contains("uniform, chord, or centripetal"));
     });
 }
 
@@ -303,24 +314,8 @@ fn surfacing_f03_cv_curve_parametrization_progressive_degree_and_snaps() {
             [6.0, 0.5, 0.2],
             [12.0, 2.0, 0.0],
         ];
-        add_dto(
-            host,
-            &CvCurve {
-                degree: 3,
-                points: pts_opt(&pts5),
-                parametrization: "uniform".into(),
-                ..Default::default()
-            },
-        );
-        add_dto(
-            host,
-            &CvCurve {
-                degree: 3,
-                points: pts_opt(&pts5),
-                parametrization: "chord".into(),
-                ..Default::default()
-            },
-        );
+        add_cv_param(host, &pts5, "uniform");
+        add_cv_param(host, &pts5, "chord");
         assert!(dist3(eval_edge_point(host, 0, 0.5), eval_edge_point(host, 1, 0.5)) > 1e-2);
 
         let seg = [[0.0, 0.0, 0.0], [3.0, 0.0, 0.0]];
@@ -370,14 +365,8 @@ fn surfacing_f03_cv_curve_parametrization_progressive_degree_and_snaps() {
                 ..Default::default()
             },
         );
-        assert!(dist3(eval_edge_point(host, 5, 0.0), eval_edge_point(host, 3, 1.0)) < 1e-6);
+        assert_g1_start_matches_end(host, 5, 3);
         assert!(dist3(eval_edge_point(host, 5, 1.0), eval_edge_point(host, 4, 0.0)) < 1e-6);
-        assert!(
-            dist3(
-                eval_edge_tangent(host, 5, 0.0),
-                eval_edge_tangent(host, 3, 1.0)
-            ) < 1e-5
-        );
     });
 }
 
@@ -416,13 +405,7 @@ fn surfacing_f03_edit_point_rational_knots_and_snaps() {
                 ..Default::default()
             },
         );
-        assert!(dist3(eval_edge_point(host, 2, 0.0), eval_edge_point(host, 1, 1.0)) < 1e-6);
-        assert!(
-            dist3(
-                eval_edge_tangent(host, 2, 0.0),
-                eval_edge_tangent(host, 1, 1.0)
-            ) < 1e-5
-        );
+        assert_g1_start_matches_end(host, 2, 1);
         assert!(dist3(closest_edge_point(host, 2, interior), interior) < 1e-4);
     });
 }
@@ -439,35 +422,76 @@ fn surfacing_f03_blend_curve_param_mode_and_validation() {
             continuity_b: "g2".into(),
             ..Default::default()
         };
-        add_dto(
-            host,
-            &BlendCurve {
-                at_a: "param".into(),
-                at_b: "param".into(),
-                ta: Some(Box::new(0.5)),
-                tb: Some(Box::new(0.5)),
-                ..base.clone()
-            },
-        );
+        let mid = BlendCurve {
+            at_a: "param".into(),
+            at_b: "param".into(),
+            ta: Some(Box::new(0.5)),
+            tb: Some(Box::new(0.5)),
+            ..base.clone()
+        };
+        add_dto(host, &mid);
         assert!(dist3(eval_edge_point(host, 2, 0.0), eval_edge_point(host, 0, 0.5)) < 1e-6);
         assert!(dist3(eval_edge_point(host, 2, 1.0), eval_edge_point(host, 1, 0.5)) < 1e-6);
+        assert!(
+            add_dto_err(
+                host,
+                &BlendCurve {
+                    at_a: "param".into(),
+                    ..base.clone()
+                }
+            )
+            .contains("tA")
+        );
+        let bad = BlendCurve {
+            at_b: "param".into(),
+            tb: Some(Box::new(1.5)),
+            ..base
+        };
+        assert!(add_dto_err(host, &bad).contains("tB"));
+    });
+}
 
-        let err_missing = add_dto_err(
+#[test]
+fn surfacing_f03_snapped_cv_and_ep_curves_recompute_associatively_on_parent_edit() {
+    with_part_host("F03AssocSnap", |host| {
+        let parent = add_cv(host, 1, &[[0.0, 0.0, 0.0], [4.0, 0.0, 0.0]]);
+        let pref = entity_ref(host, &parent, 0);
+        let cv_pts = [
+            [4.0, 0.0, 0.0],
+            [6.0, 1.0, 0.0],
+            [8.0, 1.0, 0.0],
+            [10.0, 0.0, 0.0],
+        ];
+        let ep_pts = [[4.0, 0.0, 0.0], [7.0, 1.5, 0.0], [10.0, 0.0, 0.0]];
+        add_dto(
             host,
-            &BlendCurve {
-                at_a: "param".into(),
-                ..base.clone()
+            &CvCurve {
+                degree: 3,
+                points: pts_opt(&cv_pts),
+                start_snap: snap_at(pref.clone(), "g1", "end"),
+                ..Default::default()
             },
         );
-        assert!(err_missing.contains("tA"), "{err_missing}");
-        let err_range = add_dto_err(
+        add_dto(
             host,
-            &BlendCurve {
-                at_b: "param".into(),
-                tb: Some(Box::new(1.5)),
-                ..base
+            &EditPointCurve {
+                degree: 3,
+                points: pts_opt(&ep_pts),
+                start_snap: snap_at(pref, "g1", "end"),
+                ..Default::default()
             },
         );
-        assert!(err_range.contains("tB"), "{err_range}");
+        assert!(dist3(eval_edge_point(host, 1, 0.0), [4.0, 0.0, 0.0]) < 1e-6);
+        assert!(dist3(eval_edge_point(host, 2, 0.0), [4.0, 0.0, 0.0]) < 1e-6);
+
+        let edit = json!({ "id": parent["id"], "scalars": [{ "index": 0, "value": "3.0" }] });
+        call(host, METHOD_FEATURES_EDIT, edit);
+        let moved_end = eval_edge_point(host, 0, 1.0);
+        assert!(
+            dist3(moved_end, [4.0, 0.0, 3.0]) < 1e-6,
+            "parent end={moved_end:?}"
+        );
+        assert_g1_start_matches_end(host, 1, 0);
+        assert_g1_start_matches_end(host, 2, 0);
     });
 }

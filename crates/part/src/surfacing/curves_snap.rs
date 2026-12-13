@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Rational B-spline basis derivative evaluation and G0-G3 CV-curve endpoint snapping (#4250).
 
-use super::blend_curve::BlendEndpointState;
+use super::blend_curve::{BlendEndpointState, CurveEnd};
 use super::curves::NurbsCurve3D;
 use super::curves_math::{basis_funs_ders, binomial, find_span};
+use super::curves_options::EditPointInterpRequest;
 use super::tool_contract::ContinuityOrder;
+use crate::tolerances::{
+    CONFUSION_TOL, CURVE_PARAM_KNOT_TOL, MIN_NURBS_WEIGHT_TOL, SINGULARITY_TOL,
+};
 use crate::vec3;
-
-const MIN_WEIGHT: f64 = 1e-12;
-const GEOM_EPS: f64 = 1e-12;
 
 /// Target differential state, continuity order, and tangent scale for snapping one curve endpoint.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -16,6 +17,76 @@ pub struct CurveSnapConstraint {
     pub state: BlendEndpointState,
     pub continuity: ContinuityOrder,
     pub scale: f64,
+}
+
+/// Pin the start and/or end points of `pts` to the target positions of `start_snap` / `end_snap`.
+pub(crate) fn pin_endpoint_points(
+    pts: &mut [[f64; 3]],
+    start_snap: Option<&CurveSnapConstraint>,
+    end_snap: Option<&CurveSnapConstraint>,
+) {
+    if let Some(s) = start_snap
+        && let Some(first) = pts.first_mut()
+    {
+        *first = s.state.point;
+    }
+    if let Some(e) = end_snap
+        && let Some(last) = pts.last_mut()
+    {
+        *last = e.state.point;
+    }
+}
+
+/// Extract a snapped endpoint state at a curve end or normalized parameter `u` in `0.0..=1.0`.
+pub(crate) fn extract_snap_endpoint_state(
+    target: &NurbsCurve3D,
+    end: Option<CurveEnd>,
+    unit_param: Option<f64>,
+    is_start: bool,
+    flip: bool,
+) -> Result<BlendEndpointState, String> {
+    let state = extract_raw_snap_state(target, end, unit_param, is_start)?;
+    Ok(if flip { state.flipped_tangent() } else { state })
+}
+
+fn extract_raw_snap_state(
+    target: &NurbsCurve3D,
+    end: Option<CurveEnd>,
+    unit_param: Option<f64>,
+    is_start: bool,
+) -> Result<BlendEndpointState, String> {
+    if let Some(u) = unit_param {
+        let (t0, t1) = target.domain();
+        return BlendEndpointState::from_curve_at_param(target, t0 + u * (t1 - t0), false);
+    }
+    let e = end.ok_or_else(|| "snap requires curve end or normalized parameter".to_string())?;
+    if is_start {
+        BlendEndpointState::from_curve_start(target, e)
+    } else {
+        BlendEndpointState::from_curve_end(target, e)
+    }
+}
+
+/// Build an unsnapped base CV curve from pinned `pts` and [`EditPointInterpRequest`] options.
+pub(crate) fn build_cv_base_curve_opts(
+    pts: Vec<[f64; 3]>,
+    req: &EditPointInterpRequest<'_>,
+) -> Result<NurbsCurve3D, String> {
+    let weights = req.weights.map(ToOwned::to_owned);
+    if let Some(k) = req.knots {
+        let deg = cv_eff_degree(req.degree, pts.len(), req.progressive_degree);
+        return NurbsCurve3D::from_explicit(deg, pts, weights, k.to_vec());
+    }
+    let (deg, sp, prog) = (req.degree, req.knot_spacing, req.progressive_degree);
+    NurbsCurve3D::from_cvs_with_options(deg, pts, weights, sp, prog)
+}
+
+fn cv_eff_degree(degree: usize, n_pts: usize, progressive: bool) -> usize {
+    if progressive {
+        degree.min(n_pts.saturating_sub(1)).max(1)
+    } else {
+        degree
+    }
 }
 
 /// Evaluate rational B-spline basis functions and derivatives `R_{span-p+j,p}^{(k)}(u)` up to
@@ -33,15 +104,17 @@ pub(crate) fn rational_basis_ders(
         return Ok(basis);
     };
     let w_ders = rational_weight_ders(&basis, span, degree, ws);
-    if !w_ders[0].is_finite() || w_ders[0].abs() <= MIN_WEIGHT {
-        return Err(format!(
-            "degenerate rational weight sum {} at u={u}",
-            w_ders[0]
-        ));
-    }
+    check_weight_sum(w_ders[0], u)?;
     Ok(solve_rational_basis_table(
         &basis, &w_ders, span, degree, ws,
     ))
+}
+
+fn check_weight_sum(w0: f64, u: f64) -> Result<(), String> {
+    if !w0.is_finite() || w0.abs() <= MIN_NURBS_WEIGHT_TOL {
+        return Err(format!("degenerate rational weight sum {w0} at u={u}"));
+    }
+    Ok(())
 }
 
 fn rational_weight_ders(
@@ -159,13 +232,23 @@ fn apply_cv_snap_side(
     is_start: bool,
 ) -> Result<(), String> {
     let n = cvs.len();
-    let deg = curve.degree;
-    check_side_clamping(&curve.knots, n, deg, is_start)?;
+    check_side_clamping(&curve.knots, n, curve.degree, is_start)?;
     cvs[if is_start { 0 } else { n - 1 }] = snap.state.point;
     let rank = continuity_rank(snap.continuity);
     if rank == 0 {
         return Ok(());
     }
+    apply_cv_snap_derivatives(cvs, curve, snap, rank, is_start)
+}
+
+fn apply_cv_snap_derivatives(
+    cvs: &mut [[f64; 3]],
+    curve: &NurbsCurve3D,
+    snap: &CurveSnapConstraint,
+    rank: usize,
+    is_start: bool,
+) -> Result<(), String> {
+    let (n, deg) = (cvs.len(), curve.degree);
     let u = if is_start {
         curve.knots[deg]
     } else {
@@ -178,18 +261,16 @@ fn apply_cv_snap_side(
     back_substitute_cvs(cvs, &r_ders, &targets, deg, rank, is_start)
 }
 
-fn check_side_clamping(
-    knots: &[f64],
-    n_cvs: usize,
-    degree: usize,
-    is_start: bool,
-) -> Result<(), String> {
+fn check_side_clamping(knots: &[f64], n: usize, deg: usize, is_start: bool) -> Result<(), String> {
     let (slice, target, side) = if is_start {
-        (&knots[..=degree], knots[degree], "start")
+        (&knots[..=deg], knots[deg], "start")
     } else {
-        (&knots[n_cvs..], knots[n_cvs], "end")
+        (&knots[n..], knots[n], "end")
     };
-    if slice.iter().any(|&k| (k - target).abs() > GEOM_EPS) {
+    let clamped = slice
+        .iter()
+        .all(|&k| (k - target).abs() <= CURVE_PARAM_KNOT_TOL);
+    if !clamped {
         return Err(format!(
             "CV curve snap requires clamped knot vector at {side}"
         ));
@@ -197,26 +278,20 @@ fn check_side_clamping(
     Ok(())
 }
 
-fn cv_snap_speed(
-    cvs: &[[f64; 3]],
-    degree: usize,
-    r1_row: &[f64],
-    scale: f64,
-    is_start: bool,
-) -> f64 {
+fn cv_snap_speed(cvs: &[[f64; 3]], deg: usize, r1: &[f64], scale: f64, is_start: bool) -> f64 {
     let n = cvs.len();
-    let (idx0, idx1, j1) = if is_start {
+    let (i0, i1, j1) = if is_start {
         (0, 1, 1)
     } else {
-        (n - 1, n - 2, degree - 1)
+        (n - 1, n - 2, deg - 1)
     };
-    let adj = vec3::dist(cvs[idx0], cvs[idx1]);
-    let leg = if adj > GEOM_EPS {
+    let adj = vec3::dist(cvs[i0], cvs[i1]);
+    let leg = if adj > CONFUSION_TOL {
         adj
     } else {
-        (vec3::dist(cvs[0], cvs[n - 1]) / degree as f64).max(1.0)
+        (vec3::dist(cvs[0], cvs[n - 1]) / deg as f64).max(1.0)
     };
-    leg * scale * r1_row[j1].abs()
+    leg * scale * r1[j1].abs()
 }
 
 fn back_substitute_cvs(
@@ -227,23 +302,37 @@ fn back_substitute_cvs(
     rank: usize,
     is_start: bool,
 ) -> Result<(), String> {
-    let n = cvs.len();
     for k in 1..=rank {
-        let mut rem = targets[k - 1];
-        for s in 0..k {
-            let (cv_idx, j) = side_index(n, degree, s, is_start);
-            rem = vec3::sub(rem, vec3::scale(cvs[cv_idx], r_ders[k][j]));
-        }
-        let (target_cv, diag_j) = side_index(n, degree, k, is_start);
-        let diag = r_ders[k][diag_j];
-        if !diag.is_finite() || diag.abs() <= GEOM_EPS {
-            return Err(format!(
-                "degenerate basis derivative at order {k} (pivot {diag})"
-            ));
-        }
-        cvs[target_cv] = vec3::scale(rem, 1.0 / diag);
+        back_substitute_cv_order(cvs, &r_ders[k], targets[k - 1], degree, k, is_start)?;
     }
     Ok(())
+}
+
+fn back_substitute_cv_order(
+    cvs: &mut [[f64; 3]],
+    rk_row: &[f64],
+    mut rem: [f64; 3],
+    deg: usize,
+    k: usize,
+    is_start: bool,
+) -> Result<(), String> {
+    let n = cvs.len();
+    for s in 0..k {
+        let (cv_idx, j) = side_index(n, deg, s, is_start);
+        rem = vec3::sub(rem, vec3::scale(cvs[cv_idx], rk_row[j]));
+    }
+    let (target_cv, diag_j) = side_index(n, deg, k, is_start);
+    cvs[target_cv] = divide_by_pivot(rem, rk_row[diag_j], k)?;
+    Ok(())
+}
+
+fn divide_by_pivot(rem: [f64; 3], diag: f64, order: usize) -> Result<[f64; 3], String> {
+    if !diag.is_finite() || diag.abs() <= SINGULARITY_TOL {
+        return Err(format!(
+            "degenerate basis derivative at order {order} (pivot {diag})"
+        ));
+    }
+    Ok(vec3::scale(rem, 1.0 / diag))
 }
 
 fn side_index(n: usize, degree: usize, step: usize, is_start: bool) -> (usize, usize) {
@@ -258,7 +347,7 @@ pub(crate) fn snap_target_derivatives(
     state: &BlendEndpointState,
     speed: f64,
 ) -> Result<[[f64; 3]; 3], String> {
-    let t_hat = vec3::normalize(state.tangent, GEOM_EPS)
+    let t_hat = vec3::normalize(state.tangent, SINGULARITY_TOL)
         .ok_or_else(|| "snap target tangent vector must be non-zero".to_string())?;
     let k_perp = reject_along(state.curvature, t_hat);
     let g3_perp = reject_along(state.d3.unwrap_or([0.0; 3]), t_hat);
@@ -276,7 +365,7 @@ pub(crate) fn validate_snap_scale(
     let Some(s) = snap else {
         return Ok(());
     };
-    if !s.scale.is_finite() || s.scale <= GEOM_EPS {
+    if !s.scale.is_finite() || s.scale <= SINGULARITY_TOL {
         return Err(format!(
             "{label}.scale ({}) must be finite and > 0",
             s.scale
