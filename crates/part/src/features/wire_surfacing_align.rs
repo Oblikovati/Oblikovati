@@ -12,9 +12,9 @@ use crate::{
     features::{
         wire_helpers::wire_err,
         wire_surfacing_refs::{
-            collect_refs, eval_length_expr, eval_scalar_expr, eval_scalar_expr_or,
-            finalize_with_refs, parse_continuity_str, resolve_canonical_surface,
-            resolve_latest_surface_input, single_body_refs,
+            ResolvedSurfaceInput, collect_refs, eval_length_expr, eval_scalar_expr,
+            eval_scalar_expr_or, finalize_with_refs, parse_continuity_str,
+            resolve_canonical_surface, resolve_latest_surface_input, single_body_refs,
         },
     },
     surfacing::{
@@ -46,34 +46,28 @@ pub(crate) fn wire_add_align_surface(
     finalize_with_refs(doc, KIND_ALIGN_SURFACE, None, op, refs)
 }
 
+type AlignSurfacePair = (ResolvedSurfaceInput, ResolvedSurfaceInput);
+
 fn resolve_align_pair(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     args: &AlignSurface,
-) -> Result<
-    (
-        crate::features::wire_surfacing_refs::ResolvedSurfaceInput,
-        crate::features::wire_surfacing_refs::ResolvedSurfaceInput,
-    ),
-    DomainError,
-> {
-    let master = resolve_canonical_surface(
-        doc,
-        eval,
-        args.master_feature_id,
-        &args.master_face_key,
-        "",
-        "alignSurface.master",
-    )?;
-    let slave = resolve_canonical_surface(
-        doc,
-        eval,
-        args.slave_feature_id,
-        &args.slave_face_key,
-        "",
-        "alignSurface.slave",
-    )?;
-    Ok((master, slave))
+) -> Result<AlignSurfacePair, DomainError> {
+    let (mf, mk) = (args.master_feature_id, args.master_face_key.as_str());
+    let (sf, sk) = (args.slave_feature_id, args.slave_face_key.as_str());
+    let m = resolve_align_side(doc, eval, mf, mk, "alignSurface.master")?;
+    let s = resolve_align_side(doc, eval, sf, sk, "alignSurface.slave")?;
+    Ok((m, s))
+}
+
+fn resolve_align_side(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    fid: u64,
+    face_key: &str,
+    label: &str,
+) -> Result<ResolvedSurfaceInput, DomainError> {
+    resolve_canonical_surface(doc, eval, fid, face_key, "", label)
 }
 
 fn build_align_op(
@@ -107,14 +101,11 @@ fn parse_align_options(
     doc: &PartDocument,
     args: &AlignSurface,
 ) -> Result<Option<AlignSurfaceOptions>, DomainError> {
-    let empty = args.modify_mode.trim().is_empty()
-        && args.tangent_scale.trim().is_empty()
-        && args.curvature_scale.trim().is_empty();
-    if empty {
+    if align_options_blank(args) {
         return Ok(None);
     }
-    let t = eval_scalar_expr_or(doc, &args.tangent_scale, 1.0, "alignSurface.tangentScale")?;
-    let c = eval_scalar_expr_or(
+    let ts = eval_scalar_expr_or(doc, &args.tangent_scale, 1.0, "alignSurface.tangentScale")?;
+    let cs = eval_scalar_expr_or(
         doc,
         &args.curvature_scale,
         1.0,
@@ -122,9 +113,15 @@ fn parse_align_options(
     )?;
     Ok(Some(AlignSurfaceOptions {
         modify: parse_modify_mode(&args.modify_mode)?,
-        tangent_scale: t,
-        curvature_scale: c,
+        tangent_scale: ts,
+        curvature_scale: cs,
     }))
+}
+
+fn align_options_blank(args: &AlignSurface) -> bool {
+    args.modify_mode.trim().is_empty()
+        && args.tangent_scale.trim().is_empty()
+        && args.curvature_scale.trim().is_empty()
 }
 
 fn parse_modify_mode(raw: &str) -> Result<AlignModifyMode, DomainError> {
@@ -146,22 +143,16 @@ pub(crate) fn wire_add_rebuild_surface(
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let args: RebuildSurface =
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_REBUILD_SURFACE, e))?;
-    let base = resolve_canonical_surface(
+    let base = resolve_align_side(
         doc,
         eval,
         args.target_feature_id,
         &args.target_face_key,
-        "",
         KIND_REBUILD_SURFACE,
     )?;
     let op = build_rebuild_op(doc, p, &args, base.patch)?;
-    finalize_with_refs(
-        doc,
-        KIND_REBUILD_SURFACE,
-        None,
-        op,
-        single_body_refs(base.geom_ref),
-    )
+    let refs = single_body_refs(base.geom_ref);
+    finalize_with_refs(doc, KIND_REBUILD_SURFACE, None, op, refs)
 }
 
 fn build_rebuild_op(
@@ -257,24 +248,23 @@ fn build_fair_op(
     args: &FairSurface,
     base_surface: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
 ) -> Result<SurfacingOperation, DomainError> {
-    let lock_boundary = p
-        .get("lockBoundary")
-        .filter(|v| !v.is_null())
-        .is_none_or(|_| args.lock_boundary);
+    let edge_infl =
+        eval_scalar_expr_or(doc, &args.edge_influence, 1.0, "fairSurface.edgeInfluence")?;
     Ok(SurfacingOperation::FairSurface {
         base_surface,
         smoothing_factor: parse_fair_smoothing(doc, args, p)?,
         iterations: parse_fair_iterations(p, args.iterations)?,
-        lock_boundary,
+        lock_boundary: parse_fair_lock(p, args.lock_boundary),
         smooth_u: args.smooth_u.as_deref().copied().unwrap_or(true),
         smooth_v: args.smooth_v.as_deref().copied().unwrap_or(true),
-        edge_influence: eval_scalar_expr_or(
-            doc,
-            &args.edge_influence,
-            1.0,
-            "fairSurface.edgeInfluence",
-        )?,
+        edge_influence: edge_infl,
     })
+}
+
+fn parse_fair_lock(p: &Value, raw: bool) -> bool {
+    p.get("lockBoundary")
+        .filter(|v| !v.is_null())
+        .is_none_or(|_| raw)
 }
 
 fn parse_fair_smoothing(

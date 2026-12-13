@@ -3,7 +3,7 @@
 //! surfacing slices (`SurfaceFillet`, `Trim`, `Extend`, `AlignSurface`, `RebuildSurface`,
 //! `FairSurface`).
 
-use super::edits::{edit_scalar_cm, rebuild_surfacing};
+use super::edits::{parse_bounded_int, rebuild_surfacing};
 use crate::{
     feature::{
         extend_surface::{ExtendSurfaceDefinition, ExtendSurfaceExtent},
@@ -28,12 +28,12 @@ pub(super) fn fillet_scalars(
 }
 
 pub(super) fn fillet_edit(
-    doc: &mut PartDocument,
+    _: &mut PartDocument,
     _: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let val = edit_scalar_cm(doc, req, "surfaceFillet.edit")?;
+    let val = first_scalar_f64(req)?;
     let PartFeatureDefinition::Surfacing(s) = current else {
         return Err(wire_err("surfaceFillet.edit", "SurfaceFillet definition"));
     };
@@ -48,10 +48,9 @@ pub(super) fn trim_scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> V
     match def {
         PartFeatureDefinition::Surfacing(s) => surfacing_trim_scalars(s.operation()),
         PartFeatureDefinition::SurfaceTrim(t) => {
-            let code = if t.recipe().remove_side == SurfaceTrimSide::Positive {
-                0.0
-            } else {
-                1.0
+            let code = match t.recipe().remove_side {
+                SurfaceTrimSide::Positive => 0.0,
+                SurfaceTrimSide::Negative => 1.0,
             };
             vec![scalar(0, "Remove Side", "ul", code)]
         }
@@ -63,46 +62,118 @@ fn surfacing_trim_scalars(op: &SurfacingOperation) -> Vec<FeatureScalar> {
     let SurfacingOperation::TrimSurface { keep, .. } = op else {
         return Vec::new();
     };
-    let code = match keep {
+    vec![scalar(0, "Trim Mode", "ul", trim_keep_to_scalar(*keep))]
+}
+
+const fn trim_keep_to_scalar(keep: TrimKeepRegion) -> f64 {
+    match keep {
         TrimKeepRegion::KeepInside => 0.0,
         TrimKeepRegion::KeepOutside => 1.0,
         TrimKeepRegion::Divide => 2.0,
-    };
-    vec![scalar(0, "Trim Mode", "ul", code)]
+    }
 }
 
 pub(super) fn trim_edit(
-    doc: &mut PartDocument,
+    _: &mut PartDocument,
     _: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let code = edit_scalar_cm(doc, req, "trim.edit")?.round() as i64;
     match current {
-        PartFeatureDefinition::Surfacing(s) => edit_trim_surfacing(s, code),
-        PartFeatureDefinition::SurfaceTrim(t) => edit_native_trim(t),
+        PartFeatureDefinition::Surfacing(s) => edit_trim_surfacing(s, parse_trim_keep_edit(req)?),
+        PartFeatureDefinition::SurfaceTrim(t) => edit_native_trim(t, parse_trim_side_edit(req)?),
         _ => Err(wire_err("trim.edit", "Trim definition")),
+    }
+}
+
+fn parse_trim_keep_edit(req: &EditFeatureArgs) -> Result<TrimKeepRegion, DomainError> {
+    if let Some(raw) = req
+        .args
+        .0
+        .as_ref()
+        .and_then(|v| v.get("trimMode"))
+        .and_then(Value::as_str)
+    {
+        return parse_trim_keep_token(raw);
+    }
+    let raw = req
+        .scalars
+        .as_deref()
+        .and_then(|s| s.first())
+        .map(|s| s.value.trim())
+        .ok_or_else(|| wire_err("trim.trimMode", "trimMode string or scalar in 0..=2"))?;
+    parse_trim_keep_token(raw)
+}
+
+fn parse_trim_keep_token(raw: &str) -> Result<TrimKeepRegion, DomainError> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "keepinside" | "inside" => Ok(TrimKeepRegion::KeepInside),
+        "keepoutside" | "outside" => Ok(TrimKeepRegion::KeepOutside),
+        "divide" | "both" => Ok(TrimKeepRegion::Divide),
+        token => parse_trim_keep_index(token),
+    }
+}
+
+fn parse_trim_keep_index(token: &str) -> Result<TrimKeepRegion, DomainError> {
+    let val = token.parse::<f64>().map_err(|_| {
+        wire_err(
+            "trim.trimMode",
+            format!("keepInside|keepOutside|divide (or 0..=2), got {token:?}"),
+        )
+    })?;
+    match parse_bounded_int(val, 0, 2, "trim.trimMode")? {
+        0 => Ok(TrimKeepRegion::KeepInside),
+        1 => Ok(TrimKeepRegion::KeepOutside),
+        2 => Ok(TrimKeepRegion::Divide),
+        other => Err(wire_err("trim.trimMode", format!("0..=2, got {other}"))),
+    }
+}
+
+fn parse_trim_side_edit(req: &EditFeatureArgs) -> Result<SurfaceTrimSide, DomainError> {
+    let raw = req
+        .scalars
+        .as_deref()
+        .and_then(|s| s.first())
+        .map(|s| s.value.trim())
+        .ok_or_else(|| wire_err("trim.removeSide", "positive|negative or 0|1"))?;
+    match raw.to_ascii_lowercase().as_str() {
+        "positive" => Ok(SurfaceTrimSide::Positive),
+        "negative" => Ok(SurfaceTrimSide::Negative),
+        token => parse_trim_side_index(token),
+    }
+}
+
+fn parse_trim_side_index(token: &str) -> Result<SurfaceTrimSide, DomainError> {
+    let val = token.parse::<f64>().map_err(|_| {
+        wire_err(
+            "trim.removeSide",
+            format!("positive|negative or 0|1, got {token:?}"),
+        )
+    })?;
+    match parse_bounded_int(val, 0, 1, "trim.removeSide")? {
+        0 => Ok(SurfaceTrimSide::Positive),
+        1 => Ok(SurfaceTrimSide::Negative),
+        other => Err(wire_err("trim.removeSide", format!("0|1, got {other}"))),
     }
 }
 
 fn edit_trim_surfacing(
     s: &crate::feature::surfacing_feature::SurfacingFeatureDefinition,
-    code: i64,
+    new_keep: TrimKeepRegion,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let mut op = s.operation().clone();
     if let SurfacingOperation::TrimSurface { keep, .. } = &mut op {
-        *keep = match code {
-            0 => TrimKeepRegion::KeepInside,
-            2 => TrimKeepRegion::Divide,
-            _ => TrimKeepRegion::KeepOutside,
-        };
+        *keep = new_keep;
     }
     rebuild_surfacing(s, op, "trim.edit")
 }
 
-fn edit_native_trim(t: &SurfaceTrimDefinition) -> Result<PartFeatureDefinition, DomainError> {
+fn edit_native_trim(
+    t: &SurfaceTrimDefinition,
+    side: SurfaceTrimSide,
+) -> Result<PartFeatureDefinition, DomainError> {
     let mut recipe = t.recipe();
-    recipe.remove_side = recipe.remove_side.opposite();
+    recipe.remove_side = side;
     let def = SurfaceTrimDefinition::from_recipe(recipe).map_err(|e| wire_err("trim.edit", e))?;
     Ok(PartFeatureDefinition::SurfaceTrim(Box::new(def)))
 }
@@ -127,12 +198,12 @@ pub(super) fn extend_scalars(
 }
 
 pub(super) fn extend_edit(
-    doc: &mut PartDocument,
+    _: &mut PartDocument,
     _: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let val = edit_scalar_cm(doc, req, "extend.edit")?;
+    let val = first_scalar_f64(req)?;
     match current {
         PartFeatureDefinition::Surfacing(s) => edit_extend_surfacing(s, val),
         PartFeatureDefinition::ExtendSurface(e) => edit_native_extend(e, val),
@@ -177,12 +248,12 @@ pub(super) fn align_scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> 
 }
 
 pub(super) fn align_edit(
-    doc: &mut PartDocument,
+    _: &mut PartDocument,
     _: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let val = edit_scalar_cm(doc, req, "alignSurface.edit")?;
+    let val = first_scalar_f64(req)?;
     let PartFeatureDefinition::Surfacing(s) = current else {
         return Err(wire_err("alignSurface.edit", "AlignSurface definition"));
     };
@@ -208,12 +279,12 @@ pub(super) fn rebuild_scalars(
 }
 
 pub(super) fn rebuild_edit(
-    doc: &mut PartDocument,
+    _: &mut PartDocument,
     _: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let spans = (edit_scalar_cm(doc, req, "rebuildSurface.edit")?.round() as usize).max(1);
+    let spans = parse_positive_spans(first_scalar_f64(req)?)?;
     let PartFeatureDefinition::Surfacing(s) = current else {
         return Err(wire_err("rebuildSurface.edit", "RebuildSurface definition"));
     };
@@ -222,6 +293,17 @@ pub(super) fn rebuild_edit(
         *u_spans = spans;
     }
     rebuild_surfacing(s, op, "rebuildSurface.edit")
+}
+
+fn parse_positive_spans(raw: f64) -> Result<usize, DomainError> {
+    if !raw.is_finite() || raw < 1.0 || (raw - raw.round()).abs() > crate::tolerances::DIRECTION_TOL
+    {
+        return Err(wire_err(
+            "rebuildSurface.spans",
+            format!("positive integer >= 1, got {raw}"),
+        ));
+    }
+    Ok(raw.round() as usize)
 }
 
 pub(super) fn fair_scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> Vec<FeatureScalar> {
@@ -238,12 +320,12 @@ pub(super) fn fair_scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> V
 }
 
 pub(super) fn fair_edit(
-    doc: &mut PartDocument,
+    _: &mut PartDocument,
     _: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let val = edit_scalar_cm(doc, req, "fairSurface.edit")?;
+    let val = first_scalar_f64(req)?;
     let PartFeatureDefinition::Surfacing(s) = current else {
         return Err(wire_err("fairSurface.edit", "FairSurface definition"));
     };

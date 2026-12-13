@@ -2,7 +2,7 @@
 //! Edit hydration, scalar extraction, and non-destructive `features.edit` callbacks for
 //! curves, CV sculpt, deform, Freeform, base-feature conversion, and mesh surfacing slices.
 
-use super::edits::{edit_scalar_cm, rebuild_surfacing};
+use super::edits::{parse_bounded_int, rebuild_surfacing};
 use crate::{
     feature::{
         freeform::{FreeformDefinition, FreeformPrimitive},
@@ -24,12 +24,12 @@ pub(super) fn curve_scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> 
 }
 
 pub(super) fn curve_edit(
-    doc: &mut PartDocument,
+    _: &mut PartDocument,
     _: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let val = edit_scalar_cm(doc, req, "curve.edit")?;
+    let val = first_scalar_f64(req)?;
     let PartFeatureDefinition::Surfacing(s) = current else {
         return Err(wire_err("curve.edit", "Curve3D definition"));
     };
@@ -57,12 +57,12 @@ pub(super) fn blend_curve_scalars(
 }
 
 pub(super) fn blend_curve_edit(
-    doc: &mut PartDocument,
+    _: &mut PartDocument,
     _: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let val = edit_scalar_cm(doc, req, "blendCurve.edit")?;
+    let val = first_scalar_f64(req)?;
     let PartFeatureDefinition::Surfacing(s) = current else {
         return Err(wire_err("blendCurve.edit", "BlendCurve definition"));
     };
@@ -92,12 +92,12 @@ pub(super) fn cv_sculpt_scalars(
 }
 
 pub(super) fn cv_sculpt_edit(
-    doc: &mut PartDocument,
+    _: &mut PartDocument,
     _: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let val = edit_scalar_cm(doc, req, "cvSculpt.edit")?;
+    let val = first_scalar_f64(req)?;
     let PartFeatureDefinition::Surfacing(s) = current else {
         return Err(wire_err("cvSculpt.edit", "CvSculpt definition"));
     };
@@ -124,12 +124,12 @@ pub(super) fn deform_scalars(
 }
 
 pub(super) fn deform_edit(
-    doc: &mut PartDocument,
+    _: &mut PartDocument,
     _: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let val = edit_scalar_cm(doc, req, "deform.edit")?;
+    let val = first_scalar_f64(req)?;
     let PartFeatureDefinition::Surfacing(s) = current else {
         return Err(wire_err("deform.edit", "Deform definition"));
     };
@@ -162,12 +162,12 @@ pub(super) fn freeform_scalars(
 }
 
 pub(super) fn freeform_edit(
-    doc: &mut PartDocument,
+    _: &mut PartDocument,
     _: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let val = edit_scalar_cm(doc, req, "freeform.edit")?;
+    let val = first_scalar_f64(req)?;
     let PartFeatureDefinition::Freeform(ff) = current else {
         return Err(wire_err("freeform.edit", "Freeform definition"));
     };
@@ -197,33 +197,43 @@ pub(super) fn convert_base_scalars(
 ) -> Vec<FeatureScalar> {
     match def {
         PartFeatureDefinition::NonParametricBase(npb) => {
-            let code = match npb.output_type() {
-                NonParametricBaseOutputType::Surface => 0.0,
-                NonParametricBaseOutputType::Solid => 1.0,
-                NonParametricBaseOutputType::Composite => 2.0,
-            };
-            vec![scalar(0, "Output Type", "ul", code)]
+            vec![scalar(
+                0,
+                "Output Type",
+                "ul",
+                npb_output_code(npb.output_type()),
+            )]
         }
-        PartFeatureDefinition::Surfacing(s) => match s.operation() {
-            SurfacingOperation::SubdSurface { subdiv_levels, .. } => {
-                vec![scalar(0, "Subdiv Levels", "ul", *subdiv_levels as f64)]
-            }
-            _ => Vec::new(),
-        },
+        PartFeatureDefinition::Surfacing(s) => subd_level_scalars(s.operation()),
         _ => Vec::new(),
     }
 }
 
+fn subd_level_scalars(op: &SurfacingOperation) -> Vec<FeatureScalar> {
+    let SurfacingOperation::SubdSurface { subdiv_levels, .. } = op else {
+        return Vec::new();
+    };
+    vec![scalar(0, "Subdiv Levels", "ul", *subdiv_levels as f64)]
+}
+
+const fn npb_output_code(out: NonParametricBaseOutputType) -> f64 {
+    match out {
+        NonParametricBaseOutputType::Surface => 0.0,
+        NonParametricBaseOutputType::Solid => 1.0,
+        NonParametricBaseOutputType::Composite => 2.0,
+    }
+}
+
 pub(super) fn convert_base_edit(
-    doc: &mut PartDocument,
+    _: &mut PartDocument,
     _: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let val = edit_scalar_cm(doc, req, "convertToBaseFeature.edit")?.round() as usize;
+    let raw = first_scalar_f64(req)?;
     match current {
-        PartFeatureDefinition::NonParametricBase(npb) => edit_npb_output(npb, val),
-        PartFeatureDefinition::Surfacing(s) => edit_subd_levels(s, val),
+        PartFeatureDefinition::NonParametricBase(npb) => edit_npb_output(npb, raw),
+        PartFeatureDefinition::Surfacing(s) => edit_subd_levels(s, raw),
         _ => Err(wire_err(
             "convertToBaseFeature.edit",
             "NonParametricBase or SubD",
@@ -233,12 +243,18 @@ pub(super) fn convert_base_edit(
 
 fn edit_npb_output(
     npb: &NonParametricBaseDefinition,
-    val: usize,
+    raw: f64,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let out = match val {
+    let out = match parse_bounded_int(raw, 0, 2, "convertToBaseFeature.outputType")? {
+        0 => NonParametricBaseOutputType::Surface,
         1 => NonParametricBaseOutputType::Solid,
         2 => NonParametricBaseOutputType::Composite,
-        _ => NonParametricBaseOutputType::Surface,
+        other => {
+            return Err(wire_err(
+                "convertToBaseFeature.outputType",
+                format!("integer in 0..=2, got {other}"),
+            ));
+        }
     };
     let def = NonParametricBaseDefinition::new(npb.body_definition().clone(), out)
         .map_err(|e| wire_err("convertToBaseFeature.edit", e))?;
@@ -247,11 +263,12 @@ fn edit_npb_output(
 
 fn edit_subd_levels(
     s: &SurfacingFeatureDefinition,
-    val: usize,
+    raw: f64,
 ) -> Result<PartFeatureDefinition, DomainError> {
+    let level = parse_bounded_int(raw, 0, 4, "convertToBaseFeature.level")? as usize;
     let mut op = s.operation().clone();
     if let SurfacingOperation::SubdSurface { subdiv_levels, .. } = &mut op {
-        *subdiv_levels = val.clamp(0, 4);
+        *subdiv_levels = level;
     }
     rebuild_surfacing(s, op, "convertToBaseFeature.edit")
 }
@@ -267,12 +284,12 @@ pub(super) fn mesh_scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> V
 }
 
 pub(super) fn mesh_edit(
-    doc: &mut PartDocument,
+    _: &mut PartDocument,
     _: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let iters = (edit_scalar_cm(doc, req, "mesh.edit")?.round() as u32).clamp(0, 200);
+    let iters = parse_bounded_int(first_scalar_f64(req)?, 0, 200, "mesh.iterations")? as u32;
     let PartFeatureDefinition::Surfacing(s) = current else {
         return Err(wire_err("mesh.edit", "Mesh definition"));
     };
