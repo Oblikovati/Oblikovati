@@ -12,28 +12,14 @@ use crate::vec3;
 use super::SubdEdgeCrease;
 
 pub(super) fn resolve_extend_distance(
-    base_surface: &NurbsSurfacePatch,
+    base: &NurbsSurfacePatch,
     edge: SurfaceBoundaryEdge,
     distance: Option<f64>,
     percent: Option<f64>,
 ) -> Result<f64, String> {
     match (distance, percent) {
         (Some(d), None) => Ok(d),
-        (None, Some(pct)) => {
-            if !pct.is_finite() || pct <= 0.0 {
-                return Err(format!(
-                    "extendSurface percent ({pct}) must be finite and > 0"
-                ));
-            }
-            let span = average_surface_span_length(base_surface, edge);
-            if !span.is_finite() || span <= crate::tolerances::DIRECTION_TOL {
-                return Err(
-                    "extendSurface percent: base surface has degenerate span length along extend direction"
-                        .into(),
-                );
-            }
-            Ok(span * (pct / 100.0))
-        }
+        (None, Some(pct)) => resolve_extend_percent(base, edge, pct),
         (Some(_), Some(_)) => {
             Err("extendSurface: specify either distance or percent, not both".into())
         }
@@ -41,25 +27,42 @@ pub(super) fn resolve_extend_distance(
     }
 }
 
+fn resolve_extend_percent(
+    base: &NurbsSurfacePatch,
+    edge: SurfaceBoundaryEdge,
+    pct: f64,
+) -> Result<f64, String> {
+    if !pct.is_finite() || pct <= 0.0 {
+        return Err(format!(
+            "extendSurface percent ({pct}) must be finite and > 0"
+        ));
+    }
+    let span = average_surface_span_length(base, edge);
+    if !span.is_finite() || span <= crate::tolerances::DIRECTION_TOL {
+        return Err("extendSurface percent: base surface has degenerate span length".into());
+    }
+    Ok(span * (pct / 100.0))
+}
+
 fn average_surface_span_length(patch: &NurbsSurfacePatch, edge: SurfaceBoundaryEdge) -> f64 {
     let (u0, u1) = patch.u_domain();
     let (v0, v1) = patch.v_domain();
     let samples = 5usize;
-    let mut total = 0.0;
-    for i in 0..samples {
-        let s = i as f64 / (samples - 1) as f64;
-        let len = match edge {
-            SurfaceBoundaryEdge::UMin | SurfaceBoundaryEdge::UMax => {
-                let v = v0 + s * (v1 - v0);
-                vec3::dist(patch.eval(u0, v), patch.eval(u1, v))
+    let total: f64 = (0..samples)
+        .map(|i| {
+            let s = i as f64 / (samples - 1) as f64;
+            match edge {
+                SurfaceBoundaryEdge::UMin | SurfaceBoundaryEdge::UMax => {
+                    let v = v0 + s * (v1 - v0);
+                    vec3::dist(patch.eval(u0, v), patch.eval(u1, v))
+                }
+                SurfaceBoundaryEdge::VMin | SurfaceBoundaryEdge::VMax => {
+                    let u = u0 + s * (u1 - u0);
+                    vec3::dist(patch.eval(u, v0), patch.eval(u, v1))
+                }
             }
-            SurfaceBoundaryEdge::VMin | SurfaceBoundaryEdge::VMax => {
-                let u = u0 + s * (u1 - u0);
-                vec3::dist(patch.eval(u, v0), patch.eval(u, v1))
-            }
-        };
-        total += len;
-    }
+        })
+        .sum();
     total / samples as f64
 }
 
@@ -82,36 +85,38 @@ pub(super) fn build_subd_body_model(
 }
 
 pub(super) fn apply_crown_and_mode(patch: &mut NurbsSurfacePatch, crown: f64, parallel: bool) {
-    let nu = patch.poles_u();
-    let nv = patch.poles_v();
+    let (nu, nv) = (patch.poles_u(), patch.poles_v());
     if nu < 2 || nv < 2 {
         return;
     }
     let normal = patch.normal(0.5, 0.5).unwrap_or([0.0, 0.0, 1.0]);
     for iu in 0..nu {
-        let su = if nu > 1 {
-            (std::f64::consts::PI * (iu as f64 / (nu - 1) as f64)).sin()
-        } else {
-            1.0
-        };
+        let su = (std::f64::consts::PI * (iu as f64 / (nu - 1) as f64)).sin();
         for iv in 0..nv {
-            let sv = if nv > 1 {
-                (std::f64::consts::PI * (iv as f64 / (nv - 1) as f64)).sin()
-            } else {
-                1.0
-            };
-            if crown.abs() > crate::tolerances::DIRECTION_TOL {
-                let offset = crown * su * sv;
-                patch.cv_grid[iu][iv] =
-                    vec3::add(patch.cv_grid[iu][iv], vec3::scale(normal, offset));
-            }
-            if parallel && iu > 0 && iu + 1 < nu {
-                let p0 = patch.cv_grid[0][iv];
-                let p1 = patch.cv_grid[nu - 1][iv];
-                let t = iu as f64 / (nu - 1) as f64;
-                let linear = vec3::lerp(p0, p1, t);
-                patch.cv_grid[iu][iv] = vec3::lerp(patch.cv_grid[iu][iv], linear, 0.5);
-            }
+            let sv = (std::f64::consts::PI * (iv as f64 / (nv - 1) as f64)).sin();
+            adjust_crown_cv(patch, iu, iv, normal, crown * su * sv, parallel);
         }
+    }
+}
+
+fn adjust_crown_cv(
+    patch: &mut NurbsSurfacePatch,
+    iu: usize,
+    iv: usize,
+    normal: [f64; 3],
+    offset: f64,
+    parallel: bool,
+) {
+    let nu = patch.poles_u();
+    if offset.abs() > crate::tolerances::DIRECTION_TOL {
+        patch.cv_grid[iu][iv] = vec3::add(patch.cv_grid[iu][iv], vec3::scale(normal, offset));
+    }
+    if parallel && iu > 0 && iu + 1 < nu {
+        let linear = vec3::lerp(
+            patch.cv_grid[0][iv],
+            patch.cv_grid[nu - 1][iv],
+            iu as f64 / (nu - 1) as f64,
+        );
+        patch.cv_grid[iu][iv] = vec3::lerp(patch.cv_grid[iu][iv], linear, 0.5);
     }
 }

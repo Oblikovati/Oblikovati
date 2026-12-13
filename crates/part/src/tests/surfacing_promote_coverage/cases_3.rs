@@ -344,6 +344,7 @@ fn surfacing_inputs_resolve_chains_parameters_and_end_to_end_evaluation() {
         base_surface: sample_patch(0.0),
         magnitude: 1.0,
         axis: 0,
+        axis_origin: None,
         range_min: 0.0,
         range_max: 1.0,
         lattice_counts: None,
