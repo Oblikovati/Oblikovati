@@ -23,7 +23,7 @@ use martensite_tksketch::surface_sketch::{
     DetachedCylinderFeature, WrappedNormalRequest, WrappedVolumePolicy,
     attachment::{CylinderFaceAttachment, SupportRevision},
 };
-use std::f64::consts::TAU;
+use std::{f64::consts::TAU, num::NonZeroUsize};
 
 /// Classify whether `face_shape` and `support` satisfy Martensite's direct certified
 /// full-cylinder stock preconditions (full 2π turn, single 4-edge wire, no holes, canonical Z axis).
@@ -87,11 +87,12 @@ pub(super) fn preview_certified(
 ) -> Result<PrismPresentation, EvaluationFailure> {
     let normalized = normalize_certified_request(request);
     let committed = attachment
-        .apply_certified_wrapped_profile_with_cancel(
+        .apply_certified_wrapped_profile_with_worker_limit(
             SupportRevision(1),
             kind,
             &normalized,
             certified_planar_proof(),
+            NonZeroUsize::MIN,
             cancelled,
         )
         .map_err(|cause| prism_err(format!("wrapped cylinder preview: {cause}")))?;
@@ -114,11 +115,12 @@ pub(super) fn commit_certified(
 ) -> Result<Shape, EvaluationFailure> {
     let normalized = normalize_certified_request(request);
     let committed = attachment
-        .apply_certified_wrapped_profile_with_cancel(
+        .apply_certified_wrapped_profile_with_worker_limit(
             SupportRevision(1),
             kind,
             &normalized,
             certified_planar_proof(),
+            NonZeroUsize::MIN,
             cancelled,
         )
         .map_err(|cause| {

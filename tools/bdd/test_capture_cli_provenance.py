@@ -162,7 +162,7 @@ class CaptureCliProvenanceTests(unittest.TestCase):
 
             runner = NativeCargoRun(
                 Path(self.repo.name), "application", self.commit,
-                launch=lambda cmd, **kw: FakeAttestedRunnerProcess(cmd, **kw),
+                launch=FakeAttestedRunnerProcess,
                 attested_binaries=bindings, verify_running_image=fake_verify, desktop_pid_observer=lambda _: None,
             )
             with contextlib.redirect_stdout(io.StringIO()):
@@ -187,7 +187,7 @@ class CaptureCliProvenanceTests(unittest.TestCase):
 
             runner = NativeCargoRun(
                 Path(self.repo.name), "application", self.commit,
-                launch=lambda cmd, **kw: FakeAttestedRunnerProcess(cmd, **kw),
+                launch=FakeAttestedRunnerProcess,
                 attested_binaries=bindings, verify_running_image=fake_verify, desktop_pid_observer=lambda _: 9001,
             )
             with contextlib.redirect_stdout(io.StringIO()):
