@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Session-level certified 2D sketch drag: preview/commit parity, undo/redo, and explicit declines.
-use oblikovati_api::{types::USER_PARAM, wire::TransactionEventPayload};
+use oblikovati_api::wire::TransactionEventPayload;
 use oblikovati_model::{
     document_sketch::{DocumentSketchId, DocumentSketches},
     history::{DocumentEditHistory, DocumentSnapshot},
@@ -8,8 +8,8 @@ use oblikovati_model::{
     parameter::ParameterCollection,
     property::DocumentProperties,
     sketch::{
-        CertifiedDragKind, PlanarConstraint, Sketch2D, SketchConstraintId, SketchDragDecline,
-        SketchEntityId, SketchPlane, SketchPoint2D,
+        PlanarConstraint, Sketch2D, SketchConstraintId, SketchDragDecline, SketchEntityId,
+        SketchPlane, SketchPoint2D, SketchRelationId,
     },
     units::UnitsOfMeasure,
 };
@@ -53,11 +53,7 @@ fn session_with_sketch(geometry: Sketch2D) -> (DocumentSession<NoopObserver>, Do
         parameters: ParameterCollection::new(UnitsOfMeasure::default()),
         properties: DocumentProperties::default(),
     };
-    let mut ids = RecipeIdAllocator::default();
-    for _ in 0..20 {
-        let _ = ids.allocate().unwrap();
-    }
-    let history = DocumentEditHistory::new(snapshot, ids).unwrap();
+    let history = DocumentEditHistory::new(snapshot, RecipeIdAllocator::default()).unwrap();
     (DocumentSession::new(1, history, NoopObserver), id)
 }
 
@@ -159,13 +155,8 @@ fn fixed_horizontal_line_drag_has_preview_commit_parity_and_undo_redo() {
     );
 }
 
-fn session_with_circle_sketch(
-    duplicate_constraint: bool,
-) -> (DocumentSession<NoopObserver>, DocumentSketchId) {
-    let mut parameters = ParameterCollection::new(UnitsOfMeasure::default());
-    parameters
-        .insert_expression(1, "r", USER_PARAM, "1 cm")
-        .unwrap();
+#[test]
+fn unit_circle_counterexample_declines_without_mutating_geometry_or_history() {
     let mut sketch = Sketch2D::default();
     sketch.add_point(SketchEntityId(1), [0., 0.]).unwrap();
     sketch.add_point(SketchEntityId(2), [1., 0.]).unwrap();
@@ -182,143 +173,33 @@ fn session_with_circle_sketch(
         )
         .unwrap();
     sketch
-        .add_radius_constraint(2, SketchEntityId(10), 1)
-        .unwrap();
-    sketch
         .add_constraint(
-            SketchConstraintId(3),
+            SketchConstraintId(2),
             PlanarConstraint::PointOnCircularCurve {
                 point: SketchEntityId(2),
                 curve: SketchEntityId(10),
             },
         )
         .unwrap();
-    if duplicate_constraint {
-        sketch
-            .add_constraint(
-                SketchConstraintId(4),
-                PlanarConstraint::PointOnCircularCurve {
-                    point: SketchEntityId(2),
-                    curve: SketchEntityId(10),
-                },
-            )
-            .unwrap();
-    }
-    let mut sketches = DocumentSketches::default();
-    let id = DocumentSketchId(1);
-    sketches
-        .add(id, "Sketch1", SketchPlane::xy(), sketch)
-        .unwrap();
-    let snapshot = DocumentSnapshot {
-        work_geometry: Default::default(),
-        sketches,
-        attributes: Default::default(),
-        attachments: Default::default(),
-        interests: Default::default(),
-        resources: Default::default(),
-        assets: Default::default(),
-        model_states: None,
-        ipart_factory: None,
-        assembly: None,
-        drawing: None,
-        body_names: Default::default(),
-        origin_visibility: Default::default(),
-        export_objects: Default::default(),
-        design_views: Default::default(),
-        part_design_views: None,
-        sketch_settings: None,
-        parameters,
-        properties: DocumentProperties::default(),
-    };
-    let mut ids = RecipeIdAllocator::default();
-    for _ in 0..20 {
-        let _ = ids.allocate().unwrap();
-    }
-    let history = DocumentEditHistory::new(snapshot, ids).unwrap();
-    (DocumentSession::new(1, history, NoopObserver), id)
-}
-
-#[test]
-fn nonlinear_circle_drag_certifies_preview_commit_parity_and_undo_redo() {
-    let (mut session, id) = session_with_circle_sketch(false);
+    let (mut session, id) = session_with_sketch(sketch);
     let initial_gen = session.generation();
     let target = SketchPoint2D {
         id: SketchEntityId(2),
-        position: [0., 2.],
-    };
-    let SessionSketchDragPreview::Certified(preview) = session
-        .preview_certified_sketch_drag(id, &[target])
-        .unwrap()
-    else {
-        panic!("expected nonlinear certified preview");
-    };
-    assert_eq!(session.generation(), initial_gen);
-    assert!(matches!(
-        preview.certificate.kind(),
-        CertifiedDragKind::LocalStrictMinimum { .. }
-    ));
-    let preview_pos = preview.geometry.point(SketchEntityId(2)).unwrap().position;
-    assert!(preview_pos[0].abs() < 1e-6 && (preview_pos[1] - 1.0).abs() < 1e-6);
-
-    let SessionSketchDragCommit::Certified {
-        changed,
-        certificate,
-        ..
-    } = session.commit_certified_sketch_drag(id, &[target]).unwrap()
-    else {
-        panic!("expected nonlinear certified commit");
-    };
-    assert!(changed);
-    assert_eq!(certificate.kind(), preview.certificate.kind());
-    assert_eq!(session.generation(), initial_gen + 1);
-    let committed = session.snapshot().sketches.get(id).unwrap().geometry();
-    assert!(committed.same_recipe(&preview.geometry));
-
-    session.undo().unwrap();
-    assert_eq!(
-        session
-            .snapshot()
-            .sketches
-            .get(id)
-            .unwrap()
-            .geometry()
-            .point(SketchEntityId(2))
-            .unwrap()
-            .position,
-        [1., 0.]
-    );
-    session.redo().unwrap();
-    assert_eq!(
-        session
-            .snapshot()
-            .sketches
-            .get(id)
-            .unwrap()
-            .geometry()
-            .point(SketchEntityId(2))
-            .unwrap()
-            .position,
-        preview_pos
-    );
-}
-
-#[test]
-fn singular_nonlinear_constraint_declines_without_mutating_geometry_or_history() {
-    let (mut session, id) = session_with_circle_sketch(true);
-    let initial_gen = session.generation();
-    let target = SketchPoint2D {
-        id: SketchEntityId(2),
-        position: [0., 1.],
+        position: [-1., 0.],
     };
     assert!(matches!(
         session
             .preview_certified_sketch_drag(id, &[target])
             .unwrap(),
-        SessionSketchDragPreview::Declined(SketchDragDecline::SingularConstraint { .. })
+        SessionSketchDragPreview::Declined(SketchDragDecline::UncertifiedRelation {
+            relation: SketchRelationId::Authored(SketchConstraintId(2)),
+        })
     ));
     assert!(matches!(
         session.commit_certified_sketch_drag(id, &[target]).unwrap(),
-        SessionSketchDragCommit::Declined(SketchDragDecline::SingularConstraint { .. })
+        SessionSketchDragCommit::Declined(SketchDragDecline::UncertifiedRelation {
+            relation: SketchRelationId::Authored(SketchConstraintId(2)),
+        })
     ));
     assert_eq!(session.generation(), initial_gen);
     assert_eq!(
