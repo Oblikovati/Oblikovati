@@ -9,8 +9,8 @@ use crate::{
         work_geometry::DatumLength,
     },
     kernel::{
-        NamedSolid, PrismMeshOptions, inspect_named_cylinder_face_with_policy,
-        preview_wrapped_cylinder_extrusion,
+        NamedSolid, PrismMeshOptions, certified_sketch_regions_with_policy,
+        inspect_named_cylinder_face_with_policy, preview_wrapped_cylinder_extrusion,
     },
 };
 use oblikovati_foundation::DomainError;
@@ -70,8 +70,9 @@ impl EvaluatedPart {
         flipped: bool,
     ) -> Result<usize, DomainError> {
         let policy = crate::eval::default_part_policy();
-        let def = build_wrapped_preview_def(doc, sketch_id, profile_index, depth, flipped, policy)?;
-        let snapshot = solved_preview_snapshot(doc);
+        let snapshot = solved_preview_snapshot(doc)?;
+        let def =
+            build_wrapped_preview_def(&snapshot, sketch_id, profile_index, depth, flipped, policy)?;
         let resolved = def
             .resolve_wrapped_cylinder(&snapshot)
             .map_err(|e| wrapped_err("resolve wrapped preview", e))?;
@@ -122,14 +123,15 @@ impl EvaluatedPart {
 }
 
 fn build_wrapped_preview_def(
-    doc: &PartDocument,
+    snapshot: &crate::eval_source::PartEvalSnapshot,
     sketch_id: DocumentSketchId,
     profile_index: usize,
     depth: f64,
     flipped: bool,
     policy: crate::kernel::PrismResolutionPolicy,
 ) -> Result<SketchPrismDefinition, DomainError> {
-    let regions = doc.discover_sketch_profiles(sketch_id, policy)?;
+    let regions = certified_sketch_regions_with_policy(snapshot, sketch_id, policy)
+        .map_err(|e| wrapped_err("discover wrapped preview profiles", e))?;
     let selection = regions
         .get(profile_index)
         .ok_or_else(|| wrapped_err("profileIndex", format!("0..{}", regions.len())))?
@@ -148,15 +150,18 @@ fn build_wrapped_preview_def(
         .map_err(|e| wrapped_err("wrapped preview direction", e))
 }
 
-fn solved_preview_snapshot(doc: &PartDocument) -> crate::eval_source::PartEvalSnapshot {
+fn solved_preview_snapshot(
+    doc: &PartDocument,
+) -> Result<crate::eval_source::PartEvalSnapshot, DomainError> {
     let mut snapshot = doc.to_eval_snapshot();
-    let solved = snapshot.solve_pending_document_sketches_with_datums(
-        Default::default(),
-        || false,
-        &Default::default(),
-    );
+    let datums = snapshot
+        .effective_work_geometry()
+        .evaluate_work_geometry(&snapshot.parameters)
+        .map_err(|e| wrapped_err("evaluate datums", e))?;
+    let solved =
+        snapshot.solve_pending_document_sketches_with_datums(Default::default(), || false, &datums);
     snapshot.sketches = solved.candidate;
-    snapshot
+    Ok(snapshot)
 }
 
 fn wrapped_err(subject: impl Into<String>, detail: impl std::fmt::Display) -> DomainError {

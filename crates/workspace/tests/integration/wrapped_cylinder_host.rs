@@ -278,8 +278,8 @@ fn wrapped_cylinder_preview_and_commit_meet_native_latency_budgets() {
     let preview_ms = t_prev.elapsed().as_secs_f64() * 1000.0;
     assert!(preview_faces > 0, "expected non-empty wrapped preview mesh");
     assert!(
-        preview_ms < 1000.0,
-        "wrapped cylinder preview {preview_ms:.2} ms exceeds 1000 ms budget"
+        preview_ms < 100.0,
+        "wrapped cylinder preview {preview_ms:.2} ms exceeds 100 ms budget"
     );
 
     // Measure 5 exact Boss commit cycles and enforce the strict 1000 ms p95 budget (#4187, #4189).
