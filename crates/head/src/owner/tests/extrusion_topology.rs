@@ -368,7 +368,7 @@ fn overlapping_rectangles_3_profile_extrude_viewport_face_selection_4364() {
     assert!(owner.extrusion_preview_from_gui(Some(&draft)).unwrap());
     assert!(owner.commit_extrusion_draft(&draft, None, false).unwrap());
     let scene = owner.take_scene().unwrap().unwrap();
-    assert_eq!(scene.status.visible_bodies, 3);
+    assert_eq!(scene.status.visible_bodies, 1);
     assert!(scene.status.scene_errors.is_empty());
 
     let bodies = Client::new(owner.document_host())
@@ -377,46 +377,42 @@ fn overlapping_rectangles_3_profile_extrude_viewport_face_selection_4364() {
         .unwrap()
         .bodies
         .unwrap();
-    assert_eq!(bodies.len(), 3, "expected 3 solid bodies from 3 profiles");
+    assert_eq!(
+        bodies.len(),
+        1,
+        "expected 1 merged solid body from 3 touching profiles"
+    );
 
-    // Click interior points on the top face (z = 1.0 cm) of EVERY resulting solid body:
+    // Click interior points across all three merged regions on the top face (z = 1.0 cm):
     // lower-left L (1, 1), overlap square (3, 3), and upper-right L (5, 5).
-    let mut picked_face_keys = BTreeSet::new();
-    for (body_idx, [x, y]) in [[1.0, 1.0], [3.0, 3.0], [5.0, 5.0]].into_iter().enumerate() {
+    for (idx, [x, y]) in [[1.0, 1.0], [3.0, 3.0], [5.0, 5.0]].into_iter().enumerate() {
         let ray = [[x, y, 10.0], [0.0, 0.0, -1.0]];
         assert!(
             owner.click_model(document, ray).unwrap(),
-            "body {body_idx}: expected viewport face click to succeed"
+            "pick {idx}: expected viewport face click to succeed"
         );
         let chosen = owner
             .chosen_model_face(document)
-            .unwrap_or_else(|| panic!("body {body_idx}: expected a chosen model face"));
-        assert!(
-            picked_face_keys.insert(chosen.key.clone()),
-            "body {body_idx}: expected a distinct top face reference key"
-        );
+            .unwrap_or_else(|| panic!("pick {idx}: expected a chosen model face"));
+        assert!(!chosen.key.is_empty(), "pick {idx}: non-empty face key");
         let state = owner.gui_command_state().unwrap_or_else(|err| {
-            panic!("body {body_idx}: gui_command_state failed after top-face click: {err}")
+            panic!("pick {idx}: gui_command_state failed after top-face click: {err}")
         });
-        assert!(state.model_face_chosen, "body {body_idx}: face chosen");
-        assert!(
-            state.look_at_available,
-            "body {body_idx}: look-at available"
-        );
+        assert!(state.model_face_chosen, "pick {idx}: face chosen");
+        assert!(state.look_at_available, "pick {idx}: look-at available");
         assert!(
             owner.look_at_plane().unwrap().is_some(),
-            "body {body_idx}: look_at_plane must resolve"
+            "pick {idx}: look_at_plane must resolve"
         );
         assert!(
             owner.orientation_pivot().unwrap().is_some(),
-            "body {body_idx}: orientation_pivot must resolve"
+            "pick {idx}: orientation_pivot must resolve"
         );
         let refreshed = owner.take_scene().unwrap().unwrap();
         assert!(
             refreshed.status.scene_errors.is_empty(),
-            "body {body_idx}: unexpected scene errors {:?}",
+            "pick {idx}: unexpected scene errors {:?}",
             refreshed.status.scene_errors
         );
     }
-    assert_eq!(picked_face_keys.len(), 3);
 }

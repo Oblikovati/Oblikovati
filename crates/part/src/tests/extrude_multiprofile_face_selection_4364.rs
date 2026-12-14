@@ -90,7 +90,11 @@ fn overlapping_rectangles_3_profile_extrude_every_face_resolves_uniquely_4364() 
         evaluation.health()
     );
     let bodies: Vec<&NamedSolid> = evaluation.ordered_bodies().collect();
-    assert_eq!(bodies.len(), 3, "expected 3 solid bodies from 3 profiles");
+    assert_eq!(
+        bodies.len(),
+        1,
+        "expected 1 merged solid body from 3 touching profiles"
+    );
 
     let mut all_body_keys = BTreeSet::new();
     let mut all_face_keys = BTreeSet::new();

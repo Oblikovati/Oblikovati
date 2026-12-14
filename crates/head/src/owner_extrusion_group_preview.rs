@@ -30,7 +30,7 @@ impl_desktop_owner! {
                         .evaluation;
                     let mut presentations = evaluated
                         .bodies_for_feature(feature)
-                        .map(|body| extrusion_preview_presentation(body, feature));
+                        .map(extrusion_preview_presentation);
                     let primary = presentations.next().ok_or_else(|| {
                         Error(format!(
                             "Extrude preview {feature:?}: expected named bodies, health {:?}",

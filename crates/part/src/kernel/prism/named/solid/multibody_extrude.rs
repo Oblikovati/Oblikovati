@@ -223,7 +223,10 @@ impl CertifiedNamedSolidEvaluator<'_> {
     }
 }
 
-fn prism_failure(feature: FeatureId, message: String) -> PartFeatureFailure<EvaluationFailure> {
+pub(super) fn prism_failure(
+    feature: FeatureId,
+    message: String,
+) -> PartFeatureFailure<EvaluationFailure> {
     PartFeatureFailure::Kernel(
         Phase::Prism
             .refused(Kind::InvalidResult, Entity::Body, message)
@@ -262,7 +265,7 @@ fn merge_bboxes(a: [f64; 6], b: [f64; 6]) -> [f64; 6] {
     ]
 }
 
-fn bboxes_overlap(a: [f64; 6], b: [f64; 6], tol: f64) -> bool {
+pub(super) fn bboxes_overlap(a: [f64; 6], b: [f64; 6], tol: f64) -> bool {
     a[3] + tol >= b[0]
         && b[3] + tol >= a[0]
         && a[4] + tol >= b[1]
@@ -301,7 +304,7 @@ fn exact_common_has_volume(body: &Shape, tool: &Shape) -> Result<bool, String> {
     Ok(props.volume > 0.0)
 }
 
-fn exact_fuse_merges_solids(body: &Shape, tool: &Shape) -> Result<bool, String> {
+pub(super) fn exact_fuse_merges_solids(body: &Shape, tool: &Shape) -> Result<bool, String> {
     let Some(shape) = run_exact_probe_boolean(body, tool, Operation::Fuse)? else {
         return Ok(false);
     };
