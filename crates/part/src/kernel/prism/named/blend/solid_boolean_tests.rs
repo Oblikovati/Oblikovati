@@ -33,8 +33,7 @@ fn square_prism_cut_proves_geometry_and_reports_tolerance_growth() {
     let target_snapshot =
         incremental_check::TargetTopologySnapshot::capture(&target, "square prism").unwrap();
     let boolean = performed_boolean(&target, &tools, PrismBoolean::Cut).unwrap();
-    let result =
-        extract_boolean_solid(&target, boolean.shape(), PrismBoolean::Cut, "square prism").unwrap();
+    let result = extract_boolean_solid(&target, boolean.shape(), true, "square prism").unwrap();
     crate::kernel::checked_shape::require_geometry(&result, "cut result").unwrap();
     let decline = checked_boolean(CheckedBooleanInput {
         target: &target,
@@ -46,6 +45,7 @@ fn square_prism_cut_proves_geometry_and_reports_tolerance_growth() {
         operation: "square prism",
         cached_before: None,
         remapped_face_volumes: None,
+        allow_split: true,
     })
     .unwrap_err();
     assert!(
@@ -65,6 +65,7 @@ fn square_prism_cut_proves_geometry_and_reports_tolerance_growth() {
         operation: "square prism",
         cached_before: None,
         remapped_face_volumes: None,
+        allow_split: true,
     })
     .unwrap();
     assert!(checked.achieved_tolerance.vertex <= resolution.maximum_tolerance);
@@ -83,6 +84,7 @@ fn square_prism_cut_proves_geometry_and_reports_tolerance_growth() {
             operation: "square prism",
             cached_before: None,
             remapped_face_volumes: None,
+            allow_split: true,
         })
         .is_err()
     );
@@ -161,6 +163,7 @@ fn small_tool_tolerance_cap_does_not_reject_untouched_target_vertex() {
         operation: "scoped tol cut",
         cached_before: None,
         remapped_face_volumes: None,
+        allow_split: true,
     })
     .expect("untouched 0.87 um target vertex must not be rejected by 0.5 um tool cap");
     assert!((props.volume - 960.).abs() < 1e-6);

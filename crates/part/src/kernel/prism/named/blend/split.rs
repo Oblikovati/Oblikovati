@@ -186,6 +186,7 @@ fn build_face_split_candidate(
         document: input.document,
         scope: history.evaluation_scope(),
         cached_properties: None,
+        allow_split: false,
     })
 }
 
@@ -282,6 +283,7 @@ fn build_solid_split_candidates(
             document: input.document,
             scope: history.evaluation_scope(),
             cached_properties: None,
+            allow_split: false,
         });
     }
     Ok(candidates)

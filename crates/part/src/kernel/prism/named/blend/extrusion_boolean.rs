@@ -102,6 +102,7 @@ fn run_boolean_tools_with_properties(
         operation: run.operation,
         cached_before,
         cached_face_volumes,
+        allow_split: matches!(run.kind, PrismBoolean::Cut | PrismBoolean::Intersect),
     })
 }
 

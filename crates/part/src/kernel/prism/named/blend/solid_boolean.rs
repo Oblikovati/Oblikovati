@@ -46,6 +46,7 @@ pub(super) struct BooleanCandidateSpec<'a> {
     pub operation: &'a str,
     pub cached_before: Option<&'a crate::kernel::ReleaseProbeProperties>,
     pub cached_face_volumes: Option<&'a incremental_check::FaceVolumeCache>,
+    pub allow_split: bool,
 }
 
 struct CheckedBooleanInput<'a> {
@@ -58,6 +59,7 @@ struct CheckedBooleanInput<'a> {
     operation: &'a str,
     cached_before: Option<&'a crate::kernel::ReleaseProbeProperties>,
     remapped_face_volumes: Option<&'a incremental_check::FaceVolumeCache>,
+    allow_split: bool,
 }
 
 #[derive(Debug)]
@@ -85,6 +87,7 @@ pub(super) fn build_boolean_candidate(
         operation,
         cached_before: None,
         cached_face_volumes: None,
+        allow_split: false,
     })
     .map(|(candidate, _)| candidate)
 }
@@ -103,7 +106,8 @@ pub(super) fn build_boolean_candidate_with_properties(
     let (boolean, checked) = run_checked_boolean(&spec, &prep)?;
     let records = collect_boolean_history(&boolean, prep.copied, spec.tools)?;
     let after = checked.after.clone();
-    let ctx = (spec.document, spec.history.evaluation_scope());
+    let scope = spec.history.evaluation_scope();
+    let ctx = (spec.document, scope, spec.allow_split);
     let candidate = assemble_boolean_candidate(spec.input, ctx, (checked, records));
     Ok((candidate, after))
 }
@@ -146,6 +150,7 @@ fn run_checked_boolean(
         operation: op,
         cached_before: spec.cached_before,
         remapped_face_volumes: prep.remapped.as_ref(),
+        allow_split: spec.allow_split,
     })?;
     Ok((boolean, checked))
 }
@@ -164,7 +169,7 @@ fn collect_boolean_history(
 
 fn assemble_boolean_candidate(
     input: BlendInputTopology<'_>,
-    ctx: (DocumentGuid, crate::history::EvaluationScope),
+    ctx: (DocumentGuid, crate::history::EvaluationScope, bool),
     (checked, history): (CheckedBooleanOutput, Vec<BlendHistoryRecord>),
 ) -> BlendCandidate {
     BlendCandidate {
@@ -180,6 +185,7 @@ fn assemble_boolean_candidate(
         document: ctx.0,
         scope: ctx.1,
         cached_properties: Some(cached_props(checked.after, checked.next_face_volumes)),
+        allow_split: ctx.2,
     }
 }
 
@@ -242,7 +248,7 @@ fn validate_boolean_solid(
     let shape = extract_boolean_solid(
         input.target,
         input.boolean.shape(),
-        input.kind,
+        input.allow_split,
         input.operation,
     )?;
     let label = format!("{} result", input.operation);
@@ -365,11 +371,11 @@ fn validate_result_faces(target: &Shape, result: &Shape, operation: &str) -> Res
 fn extract_boolean_solid(
     target: &Shape,
     result: &Shape,
-    kind: PrismBoolean,
+    allow_split: bool,
     operation: &str,
 ) -> Result<Shape, String> {
     let solids = entities(result, ShapeEnum::Solid)?;
-    check_boolean_solid_count(target, solids.len(), kind, operation)?;
+    check_boolean_solid_count(target, solids.len(), allow_split, operation)?;
     verify_all_entities_in_solids(result, &solids, operation)?;
     if solids.len() > 1 {
         validate_split_lump_volumes(&solids, operation)?;
@@ -383,10 +389,9 @@ fn extract_boolean_solid(
 fn check_boolean_solid_count(
     target: &Shape,
     count: usize,
-    kind: PrismBoolean,
+    allows_split: bool,
     operation: &str,
 ) -> Result<(), String> {
-    let allows_split = matches!(kind, PrismBoolean::Cut | PrismBoolean::Intersect);
     if allows_split && count >= 1 {
         return Ok(());
     }

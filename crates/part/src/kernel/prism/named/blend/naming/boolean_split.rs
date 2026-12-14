@@ -13,7 +13,7 @@ impl BlendCandidate {
         feature: FeatureId,
     ) -> Result<Vec<BlendNamedTopology>, String> {
         let solids = shapes(&self.shape, ShapeEnum::Solid)?;
-        if solids.len() <= 1 {
+        if !self.allow_split || solids.len() <= 1 {
             return self
                 .name_topology(history, document, feature)
                 .map(|named| vec![named]);

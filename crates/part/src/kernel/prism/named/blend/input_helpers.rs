@@ -59,6 +59,7 @@ impl BlendInputTopology<'_> {
             document,
             scope: history.evaluation_scope(),
             cached_properties: None,
+            allow_split: false,
         }
     }
 }
