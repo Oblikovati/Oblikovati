@@ -4,8 +4,7 @@
 mod helpers;
 
 use self::helpers::{
-    body_resolution, build_reflected_draft, find_reflected_blend_edges, fuse_shapes,
-    mirror_failure, mirror_transform, reflect_solid_shape, reflect_surface_shell,
+    build_reflected_draft, find_reflected_blend_edges, mirror_failure, mirror_transform,
 };
 use super::*;
 use crate::{
@@ -26,131 +25,178 @@ impl CertifiedNamedSolidEvaluator<'_> {
     pub(super) fn evaluate_named_mirror_solid(
         &mut self,
         feature: FeatureId,
-        solid: &NamedSolid,
+        solids: &[&NamedSolid],
         surfaces: &[&NamedSolid],
         input: ResolvedMirrorSolid,
     ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
-        let failure = |cause: String| mirror_failure(feature, cause);
-        let transform = mirror_transform(input.plane).map_err(failure)?;
-        let resolution = body_resolution(solid);
-        let source_shape = solid
-            .native_shape(self.history, self.document)
-            .map_err(failure)?;
+        require_mirror_targets(feature, solids)?;
+        let transform = mirror_transform(input.plane).map_err(|e| mirror_failure(feature, e))?;
+        let mut outputs = self.mirror_primary_bodies(feature, solids, transform, input)?;
+        let offset = mirror_surface_offset(solids);
+        outputs.extend(self.mirror_included_surfaces(feature, surfaces, offset, transform)?);
+        Ok(outputs)
+    }
 
-        let primary_output = if solid.is_surface() {
-            let reflected_shell =
-                reflect_surface_shell(source_shape, transform).map_err(failure)?;
-            if input.remove_original {
-                let primary_body = solid
-                    .body_reference_key(self.history, self.document)
-                    .map_err(PartFeatureFailure::BodyReference)?
-                    .to_vec();
-                let deleted = solid
-                    .prior_non_body_keys(self.history, self.document, &primary_body)
-                    .map_err(failure)?;
-                let topology = BlendNamedTopology::from_trimmed_shell_preserving_body(
-                    self.history,
-                    self.document,
-                    feature,
-                    primary_body,
-                    deleted,
-                    reflected_shell,
-                    resolution,
-                )
-                .map_err(failure)?;
-                let result = NamedSolid::Derived(Box::new(topology));
-                self.verify_result_lineage(solid, &result)
-                    .map_err(PartFeatureFailure::BodyReference)?;
-                result
-            } else {
-                let topology = BlendNamedTopology::from_mirror_shell(
-                    self.history,
-                    self.document,
-                    feature,
-                    1,
-                    reflected_shell,
-                    resolution,
-                )
-                .map_err(failure)?;
-                NamedSolid::Derived(Box::new(topology))
-            }
-        } else {
-            let reflected_solid = reflect_solid_shape(source_shape, transform).map_err(failure)?;
-            if input.remove_original {
-                let candidate = solid
-                    .rigid_candidate(
-                        self.history,
-                        self.document,
-                        &[crate::kernel::RigidMotion::Reflection {
-                            origin: input.plane.origin,
-                            normal: input.plane.normal,
-                        }],
-                    )
-                    .map_err(failure)?;
-                let named = candidate
-                    .name_topology(self.history, self.document, feature)
-                    .map_err(PartFeatureFailure::BodyReference)?;
-                let result = NamedSolid::Derived(Box::new(named));
-                self.verify_result_lineage(solid, &result)
-                    .map_err(PartFeatureFailure::BodyReference)?;
-                result
-            } else if input.operation == MirrorSolidOperation::Join {
-                let fused = fuse_shapes(source_shape, &reflected_solid).map_err(failure)?;
-                let primary_body = solid
-                    .body_reference_key(self.history, self.document)
-                    .map_err(PartFeatureFailure::BodyReference)?
-                    .to_vec();
-                let deleted = solid
-                    .prior_non_body_keys(self.history, self.document, &primary_body)
-                    .map_err(failure)?;
-                let topology = BlendNamedTopology::from_derived_preserving_body(
-                    self.history,
-                    self.document,
-                    feature,
-                    primary_body,
-                    deleted,
-                    fused,
-                    resolution,
-                )
-                .map_err(failure)?;
-                let result = NamedSolid::Derived(Box::new(topology));
-                self.verify_result_lineage(solid, &result)
-                    .map_err(PartFeatureFailure::BodyReference)?;
-                result
-            } else {
-                let topology = BlendNamedTopology::from_mirror_solid(
-                    self.history,
-                    self.document,
-                    feature,
-                    1,
-                    reflected_solid,
-                    resolution,
-                )
-                .map_err(failure)?;
-                NamedSolid::Derived(Box::new(topology))
-            }
-        };
-
-        let mut outputs = Vec::with_capacity(1 + surfaces.len());
-        outputs.push(primary_output);
-        let surface_id_offset = if solid.is_surface() { 2 } else { 1 };
-        for (idx, surface) in surfaces.iter().enumerate() {
-            let surf_shape = surface
-                .native_shape(self.history, self.document)
-                .map_err(failure)?;
-            let reflected_shell = reflect_surface_shell(surf_shape, transform).map_err(failure)?;
-            let surf_topology = BlendNamedTopology::from_mirror_shell(
-                self.history,
-                self.document,
-                feature,
-                (idx + surface_id_offset) as u64,
-                reflected_shell,
-                body_resolution(surface),
-            )
-            .map_err(failure)?;
-            outputs.push(NamedSolid::Derived(Box::new(surf_topology)));
+    fn mirror_primary_bodies(
+        &mut self,
+        feature: FeatureId,
+        solids: &[&NamedSolid],
+        transform: martensite_tkmath::gp::Transform3,
+        input: ResolvedMirrorSolid,
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
+        let mut outputs = Vec::with_capacity(solids.len());
+        for (idx, solid) in solids.iter().enumerate() {
+            let ordinal = (idx + 1) as u64;
+            outputs.push(self.mirror_primary_body(feature, solid, ordinal, transform, input)?);
         }
         Ok(outputs)
+    }
+
+    fn mirror_primary_body(
+        &mut self,
+        feature: FeatureId,
+        solid: &NamedSolid,
+        output_index: u64,
+        transform: martensite_tkmath::gp::Transform3,
+        input: ResolvedMirrorSolid,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        if solid.is_surface() {
+            return self.mirror_primary_surface(feature, solid, output_index, transform, input);
+        }
+        if input.remove_original {
+            return self.mirror_replace_solid(feature, solid, input.plane);
+        }
+        if input.operation == MirrorSolidOperation::Join {
+            return self.mirror_join_solid(feature, solid, output_index, transform);
+        }
+        self.mirror_new_solid(feature, solid, output_index, transform)
+    }
+
+    fn mirror_spec(
+        &self,
+        feature: FeatureId,
+        output_index: u64,
+        transform: martensite_tkmath::gp::Transform3,
+    ) -> MirrorTopologySpec<'_> {
+        MirrorTopologySpec {
+            history: self.history,
+            document: self.document,
+            feature,
+            output_index,
+            transform,
+        }
+    }
+
+    fn mirror_primary_surface(
+        &mut self,
+        feature: FeatureId,
+        solid: &NamedSolid,
+        output_index: u64,
+        transform: martensite_tkmath::gp::Transform3,
+        input: ResolvedMirrorSolid,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let spec = self.mirror_spec(feature, output_index, transform);
+        if input.remove_original {
+            let topology = solid
+                .mirror_preserving_surface_topology(spec)
+                .map_err(|cause| mirror_failure(feature, cause))?;
+            return self.finalize_preserving_mirror(solid, topology);
+        }
+        if input.operation == MirrorSolidOperation::Join {
+            let topology = solid
+                .mirror_join_surface_topology(spec)
+                .map_err(|cause| mirror_failure(feature, cause))?;
+            return self.finalize_preserving_mirror(solid, topology);
+        }
+        self.mirror_new_surface(feature, solid, output_index, transform)
+    }
+
+    fn mirror_new_surface(
+        &self,
+        feature: FeatureId,
+        solid: &NamedSolid,
+        output_index: u64,
+        transform: martensite_tkmath::gp::Transform3,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let spec = self.mirror_spec(feature, output_index, transform);
+        let topology = solid
+            .mirror_new_surface_topology(spec)
+            .map_err(|cause| mirror_failure(feature, cause))?;
+        Ok(NamedSolid::Derived(Box::new(topology)))
+    }
+
+    fn mirror_replace_solid(
+        &mut self,
+        feature: FeatureId,
+        solid: &NamedSolid,
+        plane: ResolvedMirrorPlane,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let motion = crate::kernel::RigidMotion::Reflection {
+            origin: plane.origin,
+            normal: plane.normal,
+        };
+        let candidate = solid
+            .rigid_candidate(self.history, self.document, &[motion])
+            .map_err(|cause| mirror_failure(feature, cause))?;
+        let named = candidate
+            .name_topology(self.history, self.document, feature)
+            .map_err(PartFeatureFailure::BodyReference)?;
+        self.finalize_preserving_mirror(solid, named)
+    }
+
+    fn mirror_join_solid(
+        &mut self,
+        feature: FeatureId,
+        solid: &NamedSolid,
+        output_index: u64,
+        transform: martensite_tkmath::gp::Transform3,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let spec = self.mirror_spec(feature, output_index, transform);
+        let topology = solid
+            .mirror_join_topology(spec)
+            .map_err(|cause| mirror_failure(feature, cause))?;
+        self.finalize_preserving_mirror(solid, topology)
+    }
+
+    fn mirror_new_solid(
+        &mut self,
+        feature: FeatureId,
+        solid: &NamedSolid,
+        output_index: u64,
+        transform: martensite_tkmath::gp::Transform3,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let spec = self.mirror_spec(feature, output_index, transform);
+        let topology = solid
+            .mirror_new_solid_topology(spec)
+            .map_err(|cause| mirror_failure(feature, cause))?;
+        Ok(NamedSolid::Derived(Box::new(topology)))
+    }
+
+    fn mirror_included_surfaces(
+        &mut self,
+        feature: FeatureId,
+        surfaces: &[&NamedSolid],
+        offset: u64,
+        transform: martensite_tkmath::gp::Transform3,
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
+        let mut outputs = Vec::with_capacity(surfaces.len());
+        for (idx, surface) in surfaces.iter().enumerate() {
+            let named =
+                self.mirror_new_surface(feature, surface, offset + idx as u64, transform)?;
+            outputs.push(named);
+        }
+        Ok(outputs)
+    }
+
+    fn finalize_preserving_mirror(
+        &self,
+        solid: &NamedSolid,
+        topology: BlendNamedTopology,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let result = NamedSolid::Derived(Box::new(topology));
+        self.verify_result_lineage(solid, &result)
+            .map_err(PartFeatureFailure::BodyReference)?;
+        Ok(result)
     }
 
     pub(super) fn evaluate_named_mirror_feature(
@@ -159,62 +205,34 @@ impl CertifiedNamedSolidEvaluator<'_> {
         body: &NamedSolid,
         input: ResolvedMirrorFeature<'_>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        use ResolvedMirrorFeatureKind as K;
+        let (p, m) = (input.plane, input.compute_method);
         match input.target {
-            ResolvedMirrorFeatureKind::Emboss { source, emboss } => self.evaluate_mirror_emboss(
-                feature,
-                body,
-                source,
-                emboss,
-                input.plane,
-                input.compute_method,
-            ),
-            ResolvedMirrorFeatureKind::Chamfer {
-                source, chamfer, ..
-            } => self.evaluate_mirror_chamfer(
-                feature,
-                body,
-                source,
-                &chamfer,
-                input.plane,
-                input.compute_method,
-            ),
-            ResolvedMirrorFeatureKind::Fillet { source, fillet, .. } => self
-                .evaluate_mirror_fillet(
-                    feature,
-                    body,
-                    source,
-                    &fillet,
-                    input.plane,
-                    input.compute_method,
-                ),
-            ResolvedMirrorFeatureKind::Draft { source, draft } => self.evaluate_mirror_draft(
-                feature,
-                body,
-                source,
-                &draft,
-                input.plane,
-                input.compute_method,
-            ),
-            ResolvedMirrorFeatureKind::Surfacing { source } => {
-                let failure = |cause: String| mirror_failure(feature, cause);
-                let transform = mirror_transform(input.plane).map_err(failure)?;
-                let source_shape = body
-                    .native_shape(self.history, self.document)
-                    .map_err(failure)?;
-                let reflected_shell =
-                    reflect_surface_shell(source_shape, transform).map_err(failure)?;
-                let topology = BlendNamedTopology::from_mirror_shell(
-                    self.history,
-                    self.document,
-                    feature,
-                    source.0,
-                    reflected_shell,
-                    body_resolution(body),
-                )
-                .map_err(failure)?;
-                Ok(NamedSolid::Derived(Box::new(topology)))
+            K::Emboss { source, emboss } => {
+                self.evaluate_mirror_emboss(feature, body, source, emboss, p, m)
             }
+            K::Chamfer {
+                source, chamfer, ..
+            } => self.evaluate_mirror_chamfer(feature, body, source, &chamfer, p, m),
+            K::Fillet { source, fillet, .. } => {
+                self.evaluate_mirror_fillet(feature, body, source, &fillet, p, m)
+            }
+            K::Draft { source, draft } => {
+                self.evaluate_mirror_draft(feature, body, source, &draft, p, m)
+            }
+            K::Surfacing { source } => self.evaluate_mirror_surfacing(feature, body, source, p),
         }
+    }
+
+    fn evaluate_mirror_surfacing(
+        &mut self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        source: FeatureId,
+        plane: ResolvedMirrorPlane,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let transform = mirror_transform(plane).map_err(|cause| mirror_failure(feature, cause))?;
+        self.mirror_new_surface(feature, body, source.0, transform)
     }
 
     fn evaluate_mirror_emboss(
@@ -336,5 +354,26 @@ impl CertifiedNamedSolidEvaluator<'_> {
             return Err(mirror_failure(feature, ADJUST_FAILURE_MSG.into()));
         }
         self.preserve_body_identity(feature, body)
+    }
+}
+
+fn require_mirror_targets(
+    feature: FeatureId,
+    solids: &[&NamedSolid],
+) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
+    if solids.is_empty() {
+        return Err(mirror_failure(
+            feature,
+            "solid mirror: expected at least one target body".into(),
+        ));
+    }
+    Ok(())
+}
+
+fn mirror_surface_offset(solids: &[&NamedSolid]) -> u64 {
+    if solids.iter().any(|s| s.is_surface()) {
+        (solids.len() + 1) as u64
+    } else {
+        1
     }
 }

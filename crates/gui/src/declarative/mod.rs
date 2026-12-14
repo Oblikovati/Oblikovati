@@ -9,6 +9,8 @@ pub mod catalog_chrome;
 pub mod catalog_search;
 pub mod command_window;
 pub mod customize;
+pub mod drawing_canvas;
+pub mod drawing_panels;
 pub mod engine_host;
 pub mod icon_bank_cache;
 pub mod model_browser;
@@ -23,6 +25,9 @@ pub use catalog_search::{CatalogCommandSearch, CatalogSearchMatch};
 pub use command_window::DeclarativeCommandWindow;
 pub use customize::{
     CustomizeRow, DeclarativeCustomize, DeclarativeMarkingMenu, MarkingSectorEntry,
+};
+pub use drawing_panels::{
+    DrawingCanvasAction, DrawingCanvasInteraction, DrawingPanelKind, DrawingViewHitBox,
 };
 pub use engine_host::DeclarativeFrameContext;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};

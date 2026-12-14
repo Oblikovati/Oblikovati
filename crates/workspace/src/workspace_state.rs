@@ -22,10 +22,42 @@ use oblikovati_drawing::DrawingDocument;
 use oblikovati_foundation::{Document, DocumentId, DocumentKind, FileIdentity, GuidSource};
 use oblikovati_part::{EvaluatedPart, PartDocument};
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
     sync::Arc,
 };
+
+pub(crate) type ProducerDigestProvider = Box<dyn FnMut() -> Result<String, String>>;
+
+/// Certification scope achieved by the `#4171` affine + nonlinear drag solver.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum CertifiedMoveScope {
+    /// Exact rational affine KKT optimum with interval-verified rounded residuals.
+    GlobalAffine,
+    /// Nonlinear feasible target reached within tolerance.
+    ExactFeasibleTarget,
+    /// Strict local constrained minimum verified by LICQ, KKT stationarity, and positive reduced Hessian.
+    LocalStrictMinimum { min_reduced_eigenvalue: f64 },
+}
+
+/// Read-only certified sketch move plan stored between `sketch.planMove` and `sketch.commitMove` (#4171).
+#[derive(Clone, Debug)]
+pub(crate) struct PendingSketchMovePlan {
+    pub(crate) doc_id: DocumentId,
+    pub(crate) doc_generation: u64,
+    pub(crate) sketch: oblikovati_sketch::DocumentSketchId,
+    pub(crate) certified: oblikovati_sketch::Sketch2D,
+    pub(crate) changed: bool,
+    pub(crate) scope: CertifiedMoveScope,
+    pub(crate) max_constraint_residual: f64,
+    pub(crate) kkt_residual: f64,
+    pub(crate) tolerance: f64,
+    pub(crate) parameter_updates: Vec<(String, String)>,
+    pub(crate) dimension_changes: Vec<oblikovati_api::wire::SketchMoveDimensionChange>,
+    pub(crate) geometric_changes: Vec<oblikovati_api::wire::SketchMoveGeometricChange>,
+    pub(crate) requires_dim_approval: bool,
+    pub(crate) requires_geom_approval: bool,
+}
 
 /// Non-generic core state backing [`crate::Workspace`].
 pub(crate) struct WorkspaceState {
@@ -41,9 +73,15 @@ pub(crate) struct WorkspaceState {
     pub(crate) dependencies: WorkspaceDependencies,
     pub(crate) camera: CameraState,
     pub(crate) camera_projection: ProjectionTypeEnum,
+    pub(crate) document_cameras: BTreeMap<DocumentId, (CameraState, ProjectionTypeEnum)>,
     pub(crate) display_mode: DisplayModeEnum,
+    pub(crate) shadows: oblikovati_api::wire::ShadowSettings,
     pub(crate) active_environment: Environment,
     pub(crate) update_channel: UpdateChannel,
+    pub(crate) express_documents: BTreeSet<DocumentId>,
+    pub(crate) producer_digest_provider: Option<ProducerDigestProvider>,
+    pub(crate) pending_sketch_moves: BTreeMap<String, PendingSketchMovePlan>,
+    pub(crate) next_move_token: u64,
 }
 
 impl WorkspaceState {
@@ -62,9 +100,15 @@ impl WorkspaceState {
             dependencies: WorkspaceDependencies::new(),
             camera: CameraState::default(),
             camera_projection: ORTHOGRAPHIC_PROJECTION,
+            document_cameras: BTreeMap::new(),
             display_mode: SHADED_WITH_EDGES_RENDERING,
+            shadows: oblikovati_api::wire::ShadowSettings::default(),
             active_environment: BASE_ENVIRONMENT,
             update_channel: UPDATE_CHANNEL_STABLE,
+            express_documents: BTreeSet::new(),
+            producer_digest_provider: None,
+            pending_sketch_moves: BTreeMap::new(),
+            next_move_token: 0,
         };
         state.sync_catalog_state();
         state
@@ -127,6 +171,14 @@ impl WorkspaceState {
         self.display_mode = mode;
     }
 
+    pub(crate) fn shadows(&self) -> &oblikovati_api::wire::ShadowSettings {
+        &self.shadows
+    }
+
+    pub(crate) fn set_shadows(&mut self, shadows: oblikovati_api::wire::ShadowSettings) {
+        self.shadows = shadows;
+    }
+
     pub(crate) fn camera_projection(&self) -> ProjectionTypeEnum {
         self.camera_projection
     }
@@ -134,6 +186,33 @@ impl WorkspaceState {
     pub(crate) fn set_camera_projection(&mut self, projection: ProjectionTypeEnum) {
         self.camera_projection = projection;
         self.camera.orthographic = projection == ORTHOGRAPHIC_PROJECTION;
+    }
+
+    pub(crate) fn camera_for_document(&self, id: DocumentId) -> (CameraState, ProjectionTypeEnum) {
+        if self.active_document == Some(id) {
+            return (self.camera.clone(), self.camera_projection);
+        }
+        self.document_cameras
+            .get(&id)
+            .cloned()
+            .unwrap_or_else(|| (CameraState::default(), ORTHOGRAPHIC_PROJECTION))
+    }
+
+    fn save_active_camera(&mut self) {
+        if let Some(active) = self.active_document {
+            self.document_cameras
+                .insert(active, (self.camera.clone(), self.camera_projection));
+        }
+    }
+
+    fn load_camera_for(&mut self, id: DocumentId) {
+        let (cam, proj) = self
+            .document_cameras
+            .get(&id)
+            .cloned()
+            .unwrap_or_else(|| (CameraState::default(), ORTHOGRAPHIC_PROJECTION));
+        self.camera = cam;
+        self.camera_projection = proj;
     }
 
     pub(crate) fn active_document_id(&self) -> Option<DocumentId> {
@@ -168,7 +247,7 @@ impl WorkspaceState {
         let id = self.allocate_document_id()?;
         let undo = self.preferences.options.undo_depth;
         let session = new_session(id, kind, display_name, identity, undo);
-        self.insert_opened(id, kind, session);
+        self.insert_opened_with_camera(id, kind, session, None);
         Ok(id)
     }
 
@@ -178,7 +257,9 @@ impl WorkspaceState {
         if previous == Some(id) {
             return Ok(());
         }
+        self.save_active_camera();
         self.active_document = Some(id);
+        self.load_camera_for(id);
         self.sync_catalog_state();
         self.events.publish(DomainEvent::ActiveDocumentChanged {
             previous,
@@ -199,10 +280,41 @@ impl WorkspaceState {
                 id.raw()
             )));
         }
-        let removed = self.documents.remove(&id).expect("checked present");
+        let removed = self.documents.remove(&id).ok_or_else(|| {
+            WorkspaceError::NotFound(format!("close document {}: not open", id.raw()))
+        })?;
+        self.express_documents.remove(&id);
         let kind = removed.kind();
         self.after_document_closed(id, kind);
         Ok(kind)
+    }
+
+    pub(crate) fn set_producer_digest_provider(
+        &mut self,
+        provider: impl FnMut() -> Result<String, String> + 'static,
+    ) {
+        self.producer_digest_provider = Some(Box::new(provider));
+    }
+
+    pub(crate) fn resolve_producer_digest(&mut self) -> Result<String, WorkspaceError> {
+        let provider = self.producer_digest_provider.as_mut().ok_or_else(|| {
+            WorkspaceError::Invalid(
+                "express open: no verified assembly producer digest provider configured".into(),
+            )
+        })?;
+        provider().map_err(WorkspaceError::Invalid)
+    }
+
+    pub(crate) fn is_express_document(&self, id: DocumentId) -> bool {
+        self.express_documents.contains(&id)
+    }
+
+    pub(crate) fn mark_express(&mut self, id: DocumentId) {
+        self.express_documents.insert(id);
+    }
+
+    pub(crate) fn clear_express(&mut self, id: DocumentId) {
+        self.express_documents.remove(&id);
     }
 
     pub(crate) fn link_documents(
@@ -244,15 +356,18 @@ impl WorkspaceState {
         DocumentId::new(raw).map_err(Into::into)
     }
 
-    pub(crate) fn insert_opened(
+    pub(crate) fn insert_opened_with_camera(
         &mut self,
         id: DocumentId,
         kind: DocumentKind,
         session: OpenDocument,
+        initial_camera: Option<(CameraState, ProjectionTypeEnum)>,
     ) {
+        self.save_active_camera();
         let previous = self.active_document;
         self.documents.insert(id, session);
         self.active_document = Some(id);
+        self.apply_active_camera(id, initial_camera);
         self.sync_catalog_state();
         self.events
             .publish(DomainEvent::DocumentOpened { id, kind });
@@ -260,6 +375,18 @@ impl WorkspaceState {
             previous,
             current: Some(id),
         });
+    }
+
+    fn apply_active_camera(
+        &mut self,
+        id: DocumentId,
+        initial: Option<(CameraState, ProjectionTypeEnum)>,
+    ) {
+        let (cam, proj) =
+            initial.unwrap_or_else(|| (CameraState::default(), ORTHOGRAPHIC_PROJECTION));
+        self.document_cameras.insert(id, (cam.clone(), proj));
+        self.camera = cam;
+        self.camera_projection = proj;
     }
 
     pub(crate) fn finalize_save(
@@ -284,6 +411,7 @@ impl WorkspaceState {
 
     fn after_document_closed(&mut self, id: DocumentId, kind: DocumentKind) {
         self.dependencies.remove_document(id);
+        self.document_cameras.remove(&id);
         if self.selection.remove_document(id) {
             self.events.publish(DomainEvent::SelectionChanged {
                 count: self.selection.items().len(),
@@ -292,14 +420,25 @@ impl WorkspaceState {
         self.events
             .publish(DomainEvent::DocumentClosed { id, kind });
         if self.active_document == Some(id) {
-            let next = self.documents.keys().next_back().copied();
-            self.active_document = next;
-            self.events.publish(DomainEvent::ActiveDocumentChanged {
-                previous: Some(id),
-                current: next,
-            });
+            self.activate_after_close(id);
         }
         self.sync_catalog_state();
+    }
+
+    fn activate_after_close(&mut self, closed: DocumentId) {
+        let next = self.documents.keys().next_back().copied();
+        self.active_document = next;
+        match next {
+            Some(next_id) => self.load_camera_for(next_id),
+            None => {
+                self.camera = CameraState::default();
+                self.camera_projection = ORTHOGRAPHIC_PROJECTION;
+            }
+        }
+        self.events.publish(DomainEvent::ActiveDocumentChanged {
+            previous: Some(closed),
+            current: next,
+        });
     }
 }
 

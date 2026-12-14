@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Pattern.Mirror` (alias `"MIR"`).
 
+mod wire_parse;
+
+use self::wire_parse::{
+    build_feature_mirror_recipe, build_solid_mirror_from_wire, parse_mirror_mode,
+    parse_mirror_plane,
+};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -13,9 +19,7 @@ use crate::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             panel_map, sel_val,
         },
-        wire_helpers::{
-            first_scalar_f64, json_length_cm, json_name, resolve_body_key, scalar, wire_err,
-        },
+        wire_helpers::{first_scalar_f64, json_name, scalar, wire_err},
     },
 };
 use oblikovati_api::{
@@ -105,10 +109,16 @@ pub(crate) fn wire_add(
     eval: &mut PartEvaluationService,
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let body = resolve_body_key(doc, eval, v)?;
-    let offset = json_length_cm(doc, v, "planeX", 6.0)?;
-    let def = PartFeatureDefinition::mirror_new_solid(body, [offset, 0.0, 0.0], [1.0, 0.0, 0.0])?;
-    Ok((json_name(v, "Mirror"), def))
+    let plane = parse_mirror_plane(doc, v)?;
+    let recipe = match parse_mirror_mode(v)? {
+        MirrorMode::Features => build_feature_mirror_recipe(doc, v, plane)?,
+        MirrorMode::Solid => build_solid_mirror_from_wire(doc, eval, v, plane)?,
+    };
+    let def = MirrorDefinition::new(recipe).map_err(|e| wire_err("mirror", e))?;
+    Ok((
+        json_name(v, "Mirror"),
+        PartFeatureDefinition::Mirror(Box::new(def)),
+    ))
 }
 
 fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
@@ -146,10 +156,11 @@ fn mirror_labels(mode: MirrorMode, op: MirrorSolidOperation) -> (&'static str, &
 fn mirror_source_tags(d: &MirrorDefinition) -> Vec<String> {
     let r = d.recipe();
     if r.sources.is_empty() {
-        return vec![format!(
-            "body:{}",
-            d.solid_body_source().map_or(0, |id| id.0)
-        )];
+        let sources = d.solid_body_sources();
+        if sources.is_empty() {
+            return vec!["body:0".into()];
+        }
+        return sources.iter().map(|id| format!("body:{}", id.0)).collect();
     }
     r.sources
         .iter()

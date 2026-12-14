@@ -39,10 +39,17 @@ struct LineCount {
 /// inflate production library line coverage.
 pub(crate) fn is_test_source(package_dir: &Path, path: &Path) -> bool {
     let relative = path.strip_prefix(package_dir).unwrap_or(path);
-    let in_test_dir = relative
-        .components()
-        .any(|component| matches!(component.as_os_str().to_str(), Some("tests" | "unit_tests")));
+    let in_test_dir = relative.components().any(is_test_dir_component);
     in_test_dir || has_test_filename(relative)
+}
+
+fn is_test_dir_component(component: std::path::Component<'_>) -> bool {
+    component.as_os_str().to_str().is_some_and(|name| {
+        name == "tests"
+            || name == "unit_tests"
+            || name.ends_with("_tests")
+            || name.ends_with("_test")
+    })
 }
 
 fn has_test_filename(path: &Path) -> bool {
@@ -53,6 +60,7 @@ fn has_test_filename(path: &Path) -> bool {
                 || name.ends_with("_tests.rs")
                 || name.ends_with("_test.rs")
                 || name.starts_with("test_")
+                || name.starts_with("tests_")
         })
 }
 

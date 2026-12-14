@@ -4,7 +4,7 @@
 use super::tool_meta::ToolMeta;
 use oblikovati_api::wire::*;
 
-pub(crate) const EXT_TOOL_META: [ToolMeta; 22] = [
+pub(crate) const EXT_TOOL_META: [ToolMeta; 23] = [
     ToolMeta {
         command_id: "Sketch.Rotate",
         label: "Rotate",
@@ -332,6 +332,21 @@ pub(crate) const EXT_TOOL_META: [ToolMeta; 22] = [
         default_chord: None,
         wire_method: METHOD_SKETCH_ADD_PATTERN,
         wire_desc: "Create circular sketch pattern",
+        supports_dim_input: true,
+        min_picks: 0,
+    },
+    ToolMeta {
+        command_id: "Sketch.EquationCurve",
+        label: "Equation Curve",
+        category: "Create",
+        primary_word: "EQUATIONCURVE",
+        aliases: &["EQC"],
+        syntax: "EQUATIONCURVE <x(t)> <y(t)> <t0> <t1>",
+        prompt: "Specify parametric x(t), y(t) equations and bounds",
+        options: &["Parametric", "Explicit", "Cartesian", "Polar"],
+        default_chord: None,
+        wire_method: METHOD_SKETCH_ADD_ENTITY,
+        wire_desc: "Create 2D parametric or explicit equation curve",
         supports_dim_input: true,
         min_picks: 0,
     },

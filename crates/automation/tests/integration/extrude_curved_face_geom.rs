@@ -299,8 +299,8 @@ fn extrude_to_cylindrical_face_and_from_to_both_directions_match_analytic_volume
     assert!((fx.feature_volume_cm3(cyl_id) - cyl_vol).abs() < 1e-4);
 
     // 1. Extrude a 20x20 mm profile on XY up to the +Z cylindrical wall via toFaceGeom (in mm).
-    // Note: XZ plane normal is -Y, so extruding +40 mm spans y in [-40, 0].
-    let sk_to = fx.add_rect_sketch("XY", None, [-10.0, -30.0], [10.0, -10.0]);
+    // XZ plane normal is +Y, so extruding +40 mm spans y in [0, 40].
+    let sk_to = fx.add_rect_sketch("XY", None, [-10.0, 10.0], [10.0, 30.0]);
     let to_res = fx
         .add_feature(
             "extrude",
@@ -309,7 +309,7 @@ fn extrude_to_cylindrical_face_and_from_to_both_directions_match_analytic_volume
                 "profileIndex": 0,
                 "operation": "new",
                 "extent": "to-face",
-                "toFaceGeom": { "point": [0.0, -20.0, 20.0], "normal": [0.0, 0.0, 1.0] },
+                "toFaceGeom": { "point": [0.0, 20.0, 20.0], "normal": [0.0, 0.0, 1.0] },
             }),
         )
         .expect("to-face cylindrical extrude should succeed");
@@ -322,7 +322,7 @@ fn extrude_to_cylindrical_face_and_from_to_both_directions_match_analytic_volume
     );
 
     // 2. Extrude from-to in BOTH directions between -Z and +Z sides of the cylinder.
-    let sk_ft = fx.add_rect_sketch("XY", None, [-10.0, -30.0], [10.0, -10.0]);
+    let sk_ft = fx.add_rect_sketch("XY", None, [-10.0, 10.0], [10.0, 30.0]);
     let ft_res = fx
         .add_feature(
             "extrude",
@@ -331,8 +331,8 @@ fn extrude_to_cylindrical_face_and_from_to_both_directions_match_analytic_volume
                 "profileIndex": 0,
                 "operation": "new",
                 "extent": "from-to",
-                "fromFaceGeom": { "point": [0.0, -20.0, -20.0], "normal": [0.0, 0.0, -1.0] },
-                "toFaceGeom": { "point": [0.0, -20.0, 20.0], "normal": [0.0, 0.0, 1.0] },
+                "fromFaceGeom": { "point": [0.0, 20.0, -20.0], "normal": [0.0, 0.0, -1.0] },
+                "toFaceGeom": { "point": [0.0, 20.0, 20.0], "normal": [0.0, 0.0, 1.0] },
             }),
         )
         .expect("from-to cylindrical extrude should succeed");
@@ -372,7 +372,7 @@ fn extrude_join_boss_from_outside_plane_up_to_cylindrical_face_matches_volume() 
         })
         .expect("offset plane at z = 30 mm");
 
-    let sk_boss = fx.add_rect_sketch("", Some(plane.index), [-10.0, -30.0], [10.0, -10.0]);
+    let sk_boss = fx.add_rect_sketch("", Some(plane.index), [-10.0, 10.0], [10.0, 30.0]);
     let joined = fx
         .add_feature(
             "extrude",
@@ -381,7 +381,7 @@ fn extrude_join_boss_from_outside_plane_up_to_cylindrical_face_matches_volume() 
                 "profileIndex": 0,
                 "operation": "join",
                 "extent": "to-face",
-                "toFaceGeom": { "point": [0.0, -20.0, 20.0], "normal": [0.0, 0.0, 1.0] },
+                "toFaceGeom": { "point": [0.0, 20.0, 20.0], "normal": [0.0, 0.0, 1.0] },
             }),
         )
         .expect("join boss up to cylindrical face should succeed");

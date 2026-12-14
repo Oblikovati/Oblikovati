@@ -304,6 +304,16 @@ fn centerline_curve_count(
         .map_or(0, |b| DrawingCenterlines::from_view_bounds(b).curve_count())
 }
 
+pub(super) fn annotation_reply(
+    doc: &DrawingDocument,
+    src: Option<&EvaluatedPart>,
+    annotation: &DrawingAnnotationDefinition,
+) -> Result<String, DomainError> {
+    encode_json(&AnnotationResult {
+        annotation: to_annotation_info(annotation, annotation_cl_count(doc, annotation, src)),
+    })
+}
+
 fn to_annotation_info(
     annotation: &DrawingAnnotationDefinition,
     centerline_count: usize,

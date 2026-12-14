@@ -78,13 +78,23 @@ impl SpatialSketchIncludedCurve {
 
 impl SpatialSketch {
     /// Return all included associative curves in this 3D sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.included_curves(); }
+    /// ```
     pub fn included_curves(&self) -> &[SpatialSketchIncludedCurve] {
-        &self.included_curves
+        &self.extended.included_curves
     }
 
     /// Look up an included curve by entity identity.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.included_curve(oblikovati_sketch::SketchEntityId(1)); }
+    /// ```
     pub fn included_curve(&self, id: SketchEntityId) -> Option<&SpatialSketchIncludedCurve> {
-        self.included_curves.iter().find(|curve| curve.id == id)
+        self.extended.included_curves.iter().find(|c| c.id == id)
     }
 
     /// Return ordered 3D polyline points for rendering and hit-testing an included curve.
@@ -110,13 +120,18 @@ impl SpatialSketch {
     }
 
     /// Replace points and included curves while preserving all other sketch geometry.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: oblikovati_sketch::Sketch3D) { let _ = s.with_points_and_included_curves(vec![], vec![]); }
+    /// ```
     pub fn with_points_and_included_curves(
         mut self,
         points: Vec<SpatialSketchPoint>,
         included_curves: Vec<SpatialSketchIncludedCurve>,
     ) -> Result<Self, String> {
         self.points = points;
-        self.included_curves = included_curves;
+        self.extended.included_curves = included_curves;
         self.rebuild_validated()
     }
 
@@ -135,7 +150,7 @@ impl SpatialSketch {
             }
             curve.validate(&point_ids)?;
         }
-        self.included_curves = included_curves;
+        self.extended.included_curves = included_curves;
         Ok(())
     }
 }

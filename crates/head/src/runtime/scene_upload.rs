@@ -8,10 +8,6 @@ use oblikovati_workspace::{CameraState, WorkspaceBrowserItem, WorkspaceDisplaySn
 
 const DEFAULT_BACKGROUND_RGB: [f64; 3] = [0.16, 0.19, 0.23];
 const DEFAULT_PART_RGBA: [f32; 4] = [0.72, 0.76, 0.82, 1.0];
-const CAMERA_DEFAULT_SCALE: f64 = 20.0;
-const CAMERA_MIN_DISTANCE: f64 = 1.0e-3; // tol:camera minimum non-degenerate eye-target distance
-const CAMERA_NEAR_RATIO: f64 = 0.01;
-const CAMERA_FAR_RATIO: f64 = 100.0;
 
 /// Build a validated [`ViewportScene`] directly from [`WorkspaceDisplaySnapshot`].
 pub fn build_viewport_scene(snapshot: &WorkspaceDisplaySnapshot) -> ViewportScene {
@@ -45,24 +41,40 @@ pub fn empty_viewport_scene() -> ViewportScene {
 }
 
 /// Convert [`Workspace`]'s headless [`CameraState`] to [`ViewportCamera`].
+///
+/// # Example
+/// ```no_run
+/// let vp = oblikovati_head::runtime::scene_upload::build_viewport_camera(&oblikovati_workspace::CameraState::default());
+/// assert!(!vp.perspective);
+/// ```
 pub fn build_viewport_camera(camera: &CameraState) -> ViewportCamera {
-    let dx = camera.eye[0] - camera.target[0];
-    let dy = camera.eye[1] - camera.target[1];
-    let dz = camera.eye[2] - camera.target[2];
-    let distance = (dx * dx + dy * dy + dz * dz)
-        .sqrt()
-        .max(CAMERA_MIN_DISTANCE);
-    let fov_rad = camera.fov_degrees.clamp(5.0, 120.0).to_radians();
-    let scale = (2.0 * distance * (fov_rad * 0.5).tan()).max(CAMERA_DEFAULT_SCALE * 0.05);
+    let (scale, near, far) = camera.frustum_bounds();
     ViewportCamera {
         eye: camera.eye,
         target: camera.target,
         up: camera.up,
         scale,
-        near: (distance * CAMERA_NEAR_RATIO).max(0.01),
-        far: (distance * CAMERA_FAR_RATIO).max(100.0),
+        near,
+        far,
         perspective: !camera.orthographic,
     }
+}
+
+/// Convert a live [`ViewportCamera`] back into headless workspace [`CameraState`].
+///
+/// # Example
+/// ```no_run
+/// let state = oblikovati_head::runtime::scene_upload::camera_state_from_viewport(&oblikovati_viewport::ViewportCamera::default());
+/// assert!(state.orthographic);
+/// ```
+pub fn camera_state_from_viewport(camera: &ViewportCamera) -> CameraState {
+    CameraState::from_scale(
+        camera.eye,
+        camera.target,
+        camera.up,
+        camera.scale,
+        !camera.perspective,
+    )
 }
 
 /// Map plain [`WorkspaceBrowserItem`] records to declarative [`BrowserFeatureRow`] entries.

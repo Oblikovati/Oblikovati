@@ -62,6 +62,7 @@ pub(super) use slot::{SlotRequest, build_slot_tools};
 mod queries;
 pub use naming::BlendNamedTopology;
 pub(super) use naming::CapturedBlendTopology;
+pub(crate) use naming::{MirrorTopologySpec, PreservedDerivedBody};
 type SplitTopologyNames = std::collections::BTreeMap<Vec<u8>, Vec<Vec<u8>>>;
 
 /// A validated detached result and its input history, before assigning result names.

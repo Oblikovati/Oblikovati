@@ -48,7 +48,12 @@ impl GuiSurfacePickFilter {
     ];
 
     /// Visible ribbon label matching `RIBBON-DESIGN.md` / `ribbon-map.json`.
-    /// Example: `GuiSurfacePickFilter::Cv.label() == "CV"`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::GuiSurfacePickFilter;
+    /// assert_eq!(GuiSurfacePickFilter::Cv.label(), "CV");
+    /// ```
     pub fn label(self) -> &'static str {
         match self {
             Self::All => "Select",
@@ -62,6 +67,12 @@ impl GuiSurfacePickFilter {
     }
 
     /// Canonical command ID matching `crates/automation/src/ribbon/ribbon_advanced_surfacing.rs`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::GuiSurfacePickFilter;
+    /// assert_eq!(GuiSurfacePickFilter::Cv.command_id(), "Surfacing.PickCv");
+    /// ```
     pub fn command_id(self) -> &'static str {
         match self {
             Self::All => "Surfacing.PickObject",
@@ -99,6 +110,12 @@ impl GuiConstructionPlaneMode {
     ];
 
     /// Visible ribbon label for this construction plane mode.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::GuiConstructionPlaneMode;
+    /// assert_eq!(GuiConstructionPlaneMode::World.label(), "World Plane");
+    /// ```
     pub fn label(self) -> &'static str {
         match self {
             Self::World => "World Plane",
@@ -124,6 +141,12 @@ pub enum GuiSymmetryPlanePreset {
 
 impl GuiSymmetryPlanePreset {
     /// Visible ribbon label for this symmetry plane preset.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::GuiSymmetryPlanePreset;
+    /// assert_eq!(GuiSymmetryPlanePreset::Xz.label(), "XZ Plane");
+    /// ```
     pub fn label(self) -> &'static str {
         match self {
             Self::Xz => "XZ Plane",
@@ -145,7 +168,9 @@ pub use control_panel::{
 /// Snapshot of Advanced Surfacing workspace, P0 foundation, and Studio shell state on `GuiCommandState`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GuiAdvancedSurfacingState {
-    /// Exposes the `Advanced Surfaces` ribbon tab on Part documents (enabled by default; G1, #4248).
+    /// Retained legacy workspace flag kept for host/test compatibility (#4248); surfacing
+    /// pick filters and tools are always gated on active Part authoring context rather than
+    /// this toggle.
     pub workspace_enabled: bool,
     /// Active surface/NURBS pick filter mode.
     pub pick_filter: GuiSurfacePickFilter,
@@ -356,20 +381,35 @@ pub enum GuiAdvancedSurfacingAction {
 
 impl GuiAdvancedSurfacingAction {
     /// Determine whether an Advanced Surfacing action is enabled for the active document.
+    ///
+    /// Surfacing pick filters and tool actions depend directly on the active Part document
+    /// and non-Sketch authoring context without legacy `workspace_enabled` gating (#4248).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_api::types::DOCUMENT_PART;
+    /// use oblikovati_gui::{GuiAdvancedSurfacingAction, GuiCommandState, GuiSurfacePickFilter};
+    /// let state = GuiCommandState {
+    ///     document: Some(1),
+    ///     document_type: Some(DOCUMENT_PART),
+    ///     ..Default::default()
+    /// };
+    /// assert!(GuiAdvancedSurfacingAction::SetPickFilter(GuiSurfacePickFilter::Cv).enabled(&state));
+    /// ```
     pub fn enabled(&self, state: &GuiCommandState) -> bool {
         use oblikovati_api::types::DOCUMENT_PART;
+        if state.document.is_none() || state.document_type != Some(DOCUMENT_PART) {
+            return false;
+        }
         if matches!(
             self,
             Self::SetWorkspaceEnabled(_)
                 | Self::SetSurfacingControlPanelOpen(false)
                 | Self::SetSymmetryOptionsOpen(false)
         ) {
-            return state.document.is_some() && state.document_type == Some(DOCUMENT_PART);
+            return true;
         }
-        state.document.is_some()
-            && !state.transaction_open
-            && state.authoring != crate::GuiAuthoringContext::Sketch
-            && state.document_type == Some(DOCUMENT_PART)
+        !state.transaction_open && state.authoring != crate::GuiAuthoringContext::Sketch
     }
 }
 

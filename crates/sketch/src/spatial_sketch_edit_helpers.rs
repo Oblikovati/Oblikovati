@@ -2,13 +2,119 @@
 //! Shared validation rebuild and 3D geometry helpers for spatial sketch editing.
 
 use super::{
-    SketchEntityId, SpatialSketch, SpatialSketchCoincident, SpatialSketchLine, SpatialSketchPoint,
+    DocumentSketchId, SketchEntityId, SpatialSketch, SpatialSketchArc, SpatialSketchAxisConstraint,
+    SpatialSketchCircle, SpatialSketchCoincident, SpatialSketchColinearConstraint,
+    SpatialSketchControlVertexSpline, SpatialSketchCurveOnFace, SpatialSketchDimension,
+    SpatialSketchEqualConstraint, SpatialSketchEquationCurve, SpatialSketchFixConstraint,
+    SpatialSketchHelix, SpatialSketchIncludedCurve, SpatialSketchIntersectionCurve,
+    SpatialSketchLengthAnnotation, SpatialSketchLine, SpatialSketchOnFaceConstraint,
+    SpatialSketchParallelConstraint, SpatialSketchPerpendicularConstraint,
+    SpatialSketchPlanarPointLink, SpatialSketchPoint, SpatialSketchProjectedCurve,
+    SpatialSketchProjectedFrom2d, SpatialSketchRadiusAnnotation, SpatialSketchRecipe,
+    SpatialSketchSilhouetteCurve, SpatialSketchSmoothConstraint, SpatialSketchTangentConstraint,
 };
 
-pub(super) const POINT_MERGE_TOL: f64 = 1e-5;
-pub(super) const PARALLEL_DENOM_EPS: f64 = 1e-12;
-const PARAM_EPS: f64 = 1e-5;
-const BOUND_EPS: f64 = 1e-6;
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct SpatialSketchExtraConstraints {
+    pub(super) fix_constraints: Vec<SpatialSketchFixConstraint>,
+    pub(super) colinear_constraints: Vec<SpatialSketchColinearConstraint>,
+    pub(super) equal_constraints: Vec<SpatialSketchEqualConstraint>,
+    pub(super) parallel_constraints: Vec<SpatialSketchParallelConstraint>,
+    pub(super) perpendicular_constraints: Vec<SpatialSketchPerpendicularConstraint>,
+    pub(super) tangent_constraints: Vec<SpatialSketchTangentConstraint>,
+}
+
+impl SpatialSketchExtraConstraints {
+    pub(super) fn from_recipe(recipe: &SpatialSketchRecipe) -> Self {
+        Self {
+            fix_constraints: recipe.fix_constraints.clone(),
+            colinear_constraints: recipe.colinear_constraints.clone(),
+            equal_constraints: recipe.equal_constraints.clone(),
+            parallel_constraints: recipe.parallel_constraints.clone(),
+            perpendicular_constraints: recipe.perpendicular_constraints.clone(),
+            tangent_constraints: recipe.tangent_constraints.clone(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct SpatialSketchExtended {
+    pub(super) curves_on_face: Vec<SpatialSketchCurveOnFace>,
+    pub(super) included_curves: Vec<SpatialSketchIncludedCurve>,
+    pub(super) intersection_curves: Vec<SpatialSketchIntersectionCurve>,
+    pub(super) projected_curves: Vec<SpatialSketchProjectedCurve>,
+    pub(super) circles: Vec<SpatialSketchCircle>,
+    pub(super) projected_from_2d: Vec<SpatialSketchProjectedFrom2d>,
+    pub(super) planar_point_links: Vec<SpatialSketchPlanarPointLink>,
+    pub(super) silhouette_curves: Vec<SpatialSketchSilhouetteCurve>,
+    pub(super) equation_curves: Vec<SpatialSketchEquationCurve>,
+    pub(super) on_face_constraints: Vec<SpatialSketchOnFaceConstraint>,
+    pub(super) smooth_constraints: Vec<SpatialSketchSmoothConstraint>,
+    pub(super) dimensions: Vec<SpatialSketchDimension>,
+}
+
+impl SpatialSketchExtended {
+    pub(super) fn from_recipe(recipe: &SpatialSketchRecipe) -> Self {
+        Self {
+            curves_on_face: recipe.curves_on_face.clone(),
+            included_curves: recipe.included_curves.clone(),
+            intersection_curves: recipe.intersection_curves.clone(),
+            projected_curves: recipe.projected_curves.clone(),
+            circles: recipe.circles.clone(),
+            projected_from_2d: recipe.projected_from_2d.clone(),
+            planar_point_links: recipe.planar_point_links.clone(),
+            silhouette_curves: recipe.silhouette_curves.clone(),
+            equation_curves: recipe.equation_curves.clone(),
+            on_face_constraints: recipe.on_face_constraints.clone(),
+            smooth_constraints: recipe.smooth_constraints.clone(),
+            dimensions: recipe.dimensions.clone(),
+        }
+    }
+}
+
+#[derive(Default)]
+pub(super) struct SpatialSketchCoreInput {
+    pub(super) id: DocumentSketchId,
+    pub(super) name: Option<String>,
+    pub(super) points: Vec<SpatialSketchPoint>,
+    pub(super) lines: Vec<SpatialSketchLine>,
+    pub(super) arcs: Vec<SpatialSketchArc>,
+    pub(super) splines: Vec<SpatialSketchControlVertexSpline>,
+    pub(super) center_points: Vec<SketchEntityId>,
+    pub(super) helices: Vec<SpatialSketchHelix>,
+    pub(super) constraints: Vec<SpatialSketchCoincident>,
+    pub(super) axis_constraints: Vec<SpatialSketchAxisConstraint>,
+    pub(super) extra_constraints: SpatialSketchExtraConstraints,
+    pub(super) length_annotations: Vec<SpatialSketchLengthAnnotation>,
+    pub(super) radius_annotations: Vec<SpatialSketchRadiusAnnotation>,
+    pub(super) visible: bool,
+}
+
+impl SpatialSketchCoreInput {
+    pub(super) fn from_recipe(recipe: &SpatialSketchRecipe) -> Self {
+        Self {
+            id: recipe.id,
+            name: recipe.name.clone(),
+            points: recipe.points.clone(),
+            lines: recipe.lines.clone(),
+            arcs: recipe.arcs.clone(),
+            splines: recipe.splines.clone(),
+            center_points: recipe.center_points.clone(),
+            helices: recipe.helices.clone(),
+            constraints: recipe.constraints.clone(),
+            axis_constraints: recipe.axis_constraints.clone(),
+            extra_constraints: SpatialSketchExtraConstraints::from_recipe(recipe),
+            length_annotations: recipe.length_annotations.clone(),
+            radius_annotations: recipe.radius_annotations.clone(),
+            visible: recipe.visible,
+        }
+    }
+}
+
+pub(super) const POINT_MERGE_TOL: f64 = 1e-5; // tol:geometric 3D sketch point weld window (cm)
+pub(super) const PARALLEL_DENOM_EPS: f64 = 1e-12; // tol:numerical cross-product parallel denominator floor
+const PARAM_EPS: f64 = 1e-5; // tol:parametric segment parameter interior margin
+const BOUND_EPS: f64 = 1e-6; // tol:parametric segment endpoint clamp margin
 
 pub(super) fn line_segment_intersection_3d(
     a0: [f64; 3],
@@ -106,58 +212,63 @@ pub(super) fn dedup_param_hits(mut hits: Vec<(f64, [f64; 3])>) -> Vec<(f64, [f64
 impl SpatialSketch {
     /// Re-validate core geometry and constraint fields, leaving extended curve/constraint lists empty.
     pub(super) fn rebuild_core_validated(self) -> Result<Self, String> {
-        Self::build_validated(
-            self.id,
-            self.name,
-            self.points,
-            self.lines,
-            self.arcs,
-            self.splines,
-            self.center_points,
-            self.helices,
-            self.constraints,
-            self.axis_constraints,
-            self.fix_constraints,
-            self.colinear_constraints,
-            self.equal_constraints,
-            self.parallel_constraints,
-            self.perpendicular_constraints,
-            self.tangent_constraints,
-            self.length_annotations,
-            self.radius_annotations,
-            self.visible,
-        )
+        Self::build_validated(SpatialSketchCoreInput {
+            id: self.id,
+            name: self.name,
+            points: self.points,
+            lines: self.lines,
+            arcs: self.arcs,
+            splines: self.splines,
+            center_points: self.center_points,
+            helices: self.helices,
+            constraints: self.constraints,
+            axis_constraints: self.axis_constraints,
+            extra_constraints: self.extra_constraints,
+            length_annotations: self.length_annotations,
+            radius_annotations: self.radius_annotations,
+            visible: self.visible,
+        })
     }
 
     /// Re-validate all core and extended fields on a mutated spatial sketch.
     pub(super) fn rebuild_validated(mut self) -> Result<Self, String> {
-        let on_face = std::mem::take(&mut self.on_face_constraints);
-        let smooth = std::mem::take(&mut self.smooth_constraints);
-        let dimensions = std::mem::take(&mut self.dimensions);
-        let curves_on_face = std::mem::take(&mut self.curves_on_face);
-        let included_curves = std::mem::take(&mut self.included_curves);
-        let intersection_curves = std::mem::take(&mut self.intersection_curves);
-        let projected_curves = std::mem::take(&mut self.projected_curves);
-        let circles = std::mem::take(&mut self.circles);
-        let projected_from_2d = std::mem::take(&mut self.projected_from_2d);
-        let silhouette_curves = std::mem::take(&mut self.silhouette_curves);
-        let equation_curves = std::mem::take(&mut self.equation_curves);
+        let extended = std::mem::take(&mut self.extended);
         let mut built = self.rebuild_core_validated()?;
-        built.set_validated_on_face_constraints(on_face)?;
-        built.set_validated_smooth_constraints(smooth)?;
-        built.set_validated_dimensions(dimensions)?;
-        built.set_validated_curves_on_face(curves_on_face)?;
-        built.set_validated_included_curves(included_curves)?;
-        built.set_validated_intersection_curves(intersection_curves)?;
-        built.set_validated_projected_curves(projected_curves)?;
-        built.set_validated_circles(circles)?;
-        built.set_validated_projected_from_2d(projected_from_2d)?;
-        built.set_validated_silhouette_curves(silhouette_curves)?;
-        built.set_validated_equation_curves(equation_curves)?;
+        built.apply_validated_extended(extended)?;
         Ok(built)
     }
 
+    pub(super) fn apply_validated_extended(
+        &mut self,
+        mut ext: SpatialSketchExtended,
+    ) -> Result<(), String> {
+        self.set_validated_on_face_constraints(std::mem::take(&mut ext.on_face_constraints))?;
+        self.set_validated_smooth_constraints(std::mem::take(&mut ext.smooth_constraints))?;
+        self.set_validated_dimensions(std::mem::take(&mut ext.dimensions))?;
+        self.apply_validated_extended_curves(ext)
+    }
+
+    fn apply_validated_extended_curves(
+        &mut self,
+        ext: SpatialSketchExtended,
+    ) -> Result<(), String> {
+        self.set_validated_curves_on_face(ext.curves_on_face)?;
+        self.set_validated_included_curves(ext.included_curves)?;
+        self.set_validated_intersection_curves(ext.intersection_curves)?;
+        self.set_validated_projected_curves(ext.projected_curves)?;
+        self.set_validated_circles(ext.circles)?;
+        self.set_validated_projected_from_2d(ext.projected_from_2d)?;
+        self.set_validated_planar_point_links(ext.planar_point_links)?;
+        self.set_validated_silhouette_curves(ext.silhouette_curves)?;
+        self.set_validated_equation_curves(ext.equation_curves)
+    }
+
     /// Move an existing spatial point to a new validated 3D position.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: oblikovati_sketch::Sketch3D) { let _ = s.with_moved_point(oblikovati_sketch::SketchEntityId(1), [1.0, 2.0, 3.0]); }
+    /// ```
     pub fn with_moved_point(
         mut self,
         point: SketchEntityId,
@@ -184,17 +295,24 @@ impl SpatialSketch {
         constraints: &[SpatialSketchCoincident],
     ) -> bool {
         lines.iter().any(|l| l.endpoints.contains(&pt_id))
+            || self.is_point_in_curves(pt_id)
+            || self.center_points.contains(&pt_id)
+            || constraints.iter().any(|c| c.point == pt_id)
             || self
-                .arcs
+                .extra_constraints
+                .fix_constraints
                 .iter()
-                .any(|a| a.center == pt_id || a.start == pt_id || a.end == pt_id)
+                .any(|c| c.entity == pt_id)
+    }
+
+    fn is_point_in_curves(&self, pt_id: SketchEntityId) -> bool {
+        self.arcs
+            .iter()
+            .any(|a| a.center == pt_id || a.start == pt_id || a.end == pt_id)
             || self
                 .splines
                 .iter()
                 .any(|s| s.control_vertices.contains(&pt_id))
-            || self.center_points.contains(&pt_id)
-            || constraints.iter().any(|c| c.point == pt_id)
-            || self.fix_constraints.iter().any(|c| c.entity == pt_id)
     }
 }
 

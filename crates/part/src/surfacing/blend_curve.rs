@@ -56,6 +56,38 @@ impl BlendEndpointState {
         };
         extract_endpoint_state(curve, end, sign)
     }
+    /// Extract a differential endpoint state from `curve` at domain parameter `t`, optionally
+    /// reversing tangent and G3 curvature-rate orientation when `reverse` is `true`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_part::legacy::surfacing::{BlendEndpointState, NurbsCurve3D};
+    /// let curve = NurbsCurve3D::from_cvs(
+    ///     3,
+    ///     vec![[0., 0., 0.], [1., 1., 0.], [2., 1., 0.], [3., 0., 0.]],
+    ///     None,
+    /// ).unwrap();
+    /// let mid = BlendEndpointState::from_curve_at_param(&curve, 0.5, false).unwrap();
+    /// assert!((mid.point[0] - 1.5).abs() < 1e-9);
+    /// ```
+    pub fn from_curve_at_param(
+        curve: &NurbsCurve3D,
+        t: f64,
+        reverse: bool,
+    ) -> Result<Self, String> {
+        let u = clamp_curve_param(curve, t)?;
+        let sign = if reverse { -1.0 } else { 1.0 };
+        let tangent = curve.unit_tangent(u).ok_or_else(|| {
+            "cannot extract blend endpoint state from degenerate tangent".to_string()
+        })?;
+        Ok(Self {
+            point: curve.eval(u),
+            tangent: vec3::scale(tangent, sign),
+            curvature: curve.curvature_vector(u),
+            d3: Some(vec3::scale(curve.curvature_rate_vector(u), sign)),
+        })
+    }
+
     /// Return a copy of this endpoint state with its tangent (and G3 curvature-rate) direction flipped.
     pub fn flipped_tangent(mut self) -> Self {
         self.tangent = vec3::scale(self.tangent, -1.0);
@@ -309,21 +341,23 @@ fn fill_end_poles(
     Ok(())
 }
 
+fn clamp_curve_param(curve: &NurbsCurve3D, t: f64) -> Result<f64, String> {
+    let (t0, t1) = curve.domain();
+    let tol = crate::tolerances::CURVE_PARAM_KNOT_TOL;
+    if !t.is_finite() || t < t0 - tol || t > t1 + tol {
+        return Err(format!(
+            "curve parameter {t} outside curve domain [{t0}, {t1}]"
+        ));
+    }
+    Ok(t.clamp(t0, t1))
+}
+
 fn extract_endpoint_state(
     curve: &NurbsCurve3D,
     end: CurveEnd,
     sign: f64,
 ) -> Result<BlendEndpointState, String> {
-    let t = end_param(curve, end);
-    let tangent = curve
-        .unit_tangent(t)
-        .ok_or_else(|| "cannot extract blend endpoint state from degenerate tangent".to_string())?;
-    Ok(BlendEndpointState {
-        point: curve.eval(t),
-        tangent: vec3::scale(tangent, sign),
-        curvature: curve.curvature_vector(t),
-        d3: Some(vec3::scale(curve.curvature_rate_vector(t), sign)),
-    })
+    BlendEndpointState::from_curve_at_param(curve, end_param(curve, end), sign < 0.0)
 }
 
 fn continuity_rank(order: ContinuityOrder) -> usize {

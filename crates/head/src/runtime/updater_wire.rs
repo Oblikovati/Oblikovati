@@ -205,9 +205,11 @@ fn set_channel_wire(
     Ok((Some(snap), false))
 }
 
+type CaptureFn<'a> = dyn FnMut() -> Result<oblikovati_viewport::ViewportCapture, String> + 'a;
+
 /// Bridges [`DesktopRuntime`] display + updater fields into [`super::display_host::DisplayHost`].
-pub(crate) struct RuntimeDisplayAdapter<'a> {
-    capture: &'a mut dyn FnMut() -> Result<oblikovati_viewport::ViewportCapture, String>,
+struct RuntimeDisplayAdapter<'a> {
+    capture: &'a mut CaptureFn<'a>,
     pending_events: &'a mut Vec<oblikovati_viewport::ViewportEvent>,
     normal_debug: &'a mut bool,
     mesh_colors: &'a mut (bool, bool),
@@ -217,28 +219,43 @@ pub(crate) struct RuntimeDisplayAdapter<'a> {
     has_unsaved: bool,
 }
 
-impl<'a> RuntimeDisplayAdapter<'a> {
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn new(
-        capture: &'a mut dyn FnMut() -> Result<oblikovati_viewport::ViewportCapture, String>,
-        pending_events: &'a mut Vec<oblikovati_viewport::ViewportEvent>,
-        normal_debug: &'a mut bool,
-        mesh_colors: &'a mut (bool, bool),
-        updater: &'a mut super::RuntimeUpdater,
-        engine: &'a mut oblikovati_gui::GuiFrameEngine,
-        exit_requested: &'a mut bool,
+struct DisplayHostParts<'a, F: oblikovati_workspace::DocumentFiles>(
+    &'a mut oblikovati_workspace::Workspace<F>,
+    &'a mut super::DesktopGuidSource,
+    &'a str,
+    RuntimeDisplayAdapter<'a>,
+);
+
+impl<F: oblikovati_workspace::DocumentFiles> super::DesktopRuntime<F> {
+    pub(super) fn call_display_host(
+        &mut self,
+        method: &str,
+        request: &[u8],
+        capture: &mut CaptureFn<'_>,
+    ) -> Result<Vec<u8>, oblikovati_api::Error> {
+        let has_unsaved = self.has_unsaved_documents();
+        let DisplayHostParts(workspace, guids, version, mut surface) =
+            self.display_host_parts(has_unsaved, capture);
+        let host = super::DisplayHost::new(workspace, guids, &mut surface, version);
+        oblikovati_api::client::Caller::call(&host, method, request)
+    }
+
+    fn display_host_parts<'a>(
+        &'a mut self,
         has_unsaved: bool,
-    ) -> Self {
-        Self {
+        capture: &'a mut CaptureFn<'a>,
+    ) -> DisplayHostParts<'a, F> {
+        let surface = RuntimeDisplayAdapter {
             capture,
-            pending_events,
-            normal_debug,
-            mesh_colors,
-            updater,
-            engine,
-            exit_requested,
+            pending_events: &mut self.pending_events,
+            normal_debug: &mut self.normal_debug,
+            mesh_colors: &mut self.mesh_colors,
+            updater: &mut self.updater,
+            engine: &mut self.shell,
+            exit_requested: &mut self.exit_requested,
             has_unsaved,
-        }
+        };
+        DisplayHostParts(&mut self.workspace, &mut self.guids, &self.version, surface)
     }
 }
 

@@ -149,13 +149,5 @@ wayland_client::delegate_noop!(WindowState: ignore wp_viewporter::WpViewporter);
 wayland_client::delegate_noop!(WindowState: ignore wp_viewport::WpViewport);
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn fractional_scale_rounds_drawable_pixels_on_half_boundaries() {
-        assert_eq!(scale_dimension(641, 180), 962);
-        assert_eq!(scale_dimension(479, 150), 599);
-        assert_eq!(scale_dimension(u32::MAX, u32::MAX), i32::MAX as u32);
-    }
-}
+#[path = "geometry_tests.rs"]
+mod tests;

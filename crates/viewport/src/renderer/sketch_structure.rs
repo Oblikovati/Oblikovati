@@ -167,3 +167,48 @@ fn srgb_rgba(value: &oblikovati_model::theme::Rgba) -> Result<ColorRgba, String>
     })?;
     Ok(ColorRgba::from_rgb(color, value.a))
 }
+
+pub(super) fn structures_world_bounds(
+    structures: &[SketchStructure],
+    hidden: Option<usize>,
+) -> Result<Option<[[f64; 3]; 2]>, String> {
+    let mut combined: Option<[[f64; 3]; 2]> = None;
+    for (index, structure) in structures.iter().enumerate() {
+        if Some(index) == hidden || structure.0.is_infinite() {
+            continue;
+        }
+        let Some(box_bounds) = structure_world_bounds(&structure.0)? else {
+            continue;
+        };
+        combined = Some(merge_optional_bounds(combined, box_bounds));
+    }
+    Ok(combined)
+}
+
+fn structure_world_bounds(
+    structure: &Handle<Graphic3dStructure>,
+) -> Result<Option<[[f64; 3]; 2]>, String> {
+    let bbox = structure.min_max_values(false);
+    if bbox.is_void() || bbox.is_whole() {
+        return Ok(None);
+    }
+    let low = bbox.corner_min().map_err(|cause| cause.to_string())?;
+    let high = bbox.corner_max().map_err(|cause| cause.to_string())?;
+    let bounds = [[low.x(), low.y(), low.z()], [high.x(), high.y(), high.z()]];
+    if bounds.iter().flatten().any(|v| !v.is_finite()) {
+        return Err(format!(
+            "sketch display bounds {bounds:?}: expected finite bounds"
+        ));
+    }
+    Ok(Some(bounds))
+}
+
+fn merge_optional_bounds(current: Option<[[f64; 3]; 2]>, next: [[f64; 3]; 2]) -> [[f64; 3]; 2] {
+    let Some([low, high]) = current else {
+        return next;
+    };
+    [
+        std::array::from_fn(|axis| low[axis].min(next[0][axis])),
+        std::array::from_fn(|axis| high[axis].max(next[1][axis])),
+    ]
+}

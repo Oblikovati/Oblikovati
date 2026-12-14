@@ -226,115 +226,91 @@ fn build_section(sec: &SectionBlueprint, values: &BTreeMap<String, PanelValue>) 
     }
 }
 
-fn build_control(field: FieldBlueprint, values: &BTreeMap<String, PanelValue>) -> PanelControlSpec {
-    match field {
-        FieldBlueprint::Selector { .. } => build_selector_field(field, values),
-        FieldBlueprint::Quantity { .. } => build_quantity_field(field, values),
-        FieldBlueprint::Choice { .. } => build_choice_field(field, values),
-        FieldBlueprint::Toggle { .. } => build_toggle_field(field, values),
+#[derive(Clone, Copy)]
+struct FieldHeader {
+    id: &'static str,
+    label: &'static str,
+}
+
+impl FieldBlueprint {
+    fn header(self) -> FieldHeader {
+        let (id, label) = match self {
+            Self::Selector { id, label, .. }
+            | Self::Quantity { id, label, .. }
+            | Self::Choice { id, label, .. }
+            | Self::Toggle { id, label, .. } => (id, label),
+        };
+        FieldHeader { id, label }
+    }
+
+    fn bounds(self) -> (usize, Option<usize>) {
+        match self {
+            Self::Selector {
+                min_count,
+                max_count,
+                ..
+            } => (min_count, max_count),
+            _ => (0, None),
+        }
+    }
+
+    fn default_str(self) -> &'static str {
+        match self {
+            Self::Quantity { default_expr, .. } => default_expr,
+            Self::Choice {
+                default_selected, ..
+            } => default_selected,
+            _ => "",
+        }
     }
 }
 
-fn build_selector_field(
-    field: FieldBlueprint,
-    values: &BTreeMap<String, PanelValue>,
-) -> PanelControlSpec {
-    let FieldBlueprint::Selector {
-        id,
-        label,
-        kind,
-        min_count,
-        max_count,
-    } = field
-    else {
-        unreachable!()
-    };
-    selector_control(id, label, kind, (min_count, max_count), values)
-}
-
-fn build_quantity_field(
-    field: FieldBlueprint,
-    values: &BTreeMap<String, PanelValue>,
-) -> PanelControlSpec {
-    let FieldBlueprint::Quantity {
-        id,
-        label,
-        dimension,
-        default_expr,
-    } = field
-    else {
-        unreachable!()
-    };
-    quantity_control(id, label, dimension, default_expr, values)
-}
-
-fn build_choice_field(
-    field: FieldBlueprint,
-    values: &BTreeMap<String, PanelValue>,
-) -> PanelControlSpec {
-    let FieldBlueprint::Choice {
-        id,
-        label,
-        options,
-        default_selected,
-        radio,
-    } = field
-    else {
-        unreachable!()
-    };
-    choice_control(id, label, options, default_selected, radio, values)
-}
-
-fn build_toggle_field(
-    field: FieldBlueprint,
-    values: &BTreeMap<String, PanelValue>,
-) -> PanelControlSpec {
-    let FieldBlueprint::Toggle {
-        id,
-        label,
-        default_checked,
-    } = field
-    else {
-        unreachable!()
-    };
-    toggle_control(id, label, default_checked, values)
+fn build_control(field: FieldBlueprint, v: &BTreeMap<String, PanelValue>) -> PanelControlSpec {
+    use FieldBlueprint::*;
+    let h = field.header();
+    match field {
+        Selector { kind, .. } => selector_control(h, kind, field.bounds(), v),
+        Quantity { dimension, .. } => quantity_control(h, dimension, field.default_str(), v),
+        Choice { options, radio, .. } => choice_control(h, options, field.default_str(), radio, v),
+        Toggle {
+            default_checked, ..
+        } => toggle_control(h, default_checked, v),
+    }
 }
 
 fn selector_control(
-    id: &str,
-    label: &str,
+    h: FieldHeader,
     kind: SelectorKind,
-    bounds: (usize, Option<usize>),
+    (min_count, max_count): (usize, Option<usize>),
     values: &BTreeMap<String, PanelValue>,
 ) -> PanelControlSpec {
-    let selected_count = match values.get(id) {
+    let selected_count = match values.get(h.id) {
         Some(PanelValue::Selection(items)) => items.len(),
         _ => 0,
     };
     PanelControlSpec::Selector {
-        id: id.into(),
-        label: label.into(),
+        id: h.id.into(),
+        label: h.label.into(),
         kind,
-        min_count: bounds.0,
-        max_count: bounds.1,
+        min_count,
+        max_count,
         selected_count,
     }
 }
 
 fn quantity_control(
-    id: &str,
-    label: &str,
+    h: FieldHeader,
     dimension: Dimension,
-    default_expr: &str,
+    default_expr: &'static str,
     values: &BTreeMap<String, PanelValue>,
 ) -> PanelControlSpec {
-    let expression = match values.get(id) {
+    let expression = match values.get(h.id) {
         Some(PanelValue::Expression(expr)) => expr.clone(),
         _ => default_expr.into(),
     };
     PanelControlSpec::QuantityInput {
-        id: id.into(),
-        label: label.into(),
+        id: h.id.into(),
+        label: h.label.into(),
         dimension,
         expression,
         parameter_menu: true,
@@ -342,39 +318,38 @@ fn quantity_control(
 }
 
 fn choice_control(
-    id: &str,
-    label: &str,
-    options: &[&str],
-    default_selected: &str,
+    h: FieldHeader,
+    options: &'static [&'static str],
+    default_selected: &'static str,
     radio: bool,
     values: &BTreeMap<String, PanelValue>,
 ) -> PanelControlSpec {
-    let selected = match values.get(id) {
+    let selected = match values.get(h.id) {
         Some(PanelValue::Choice(choice)) => choice.clone(),
         _ => default_selected.into(),
     };
+    let options = options.iter().map(|s| (*s).into()).collect();
     PanelControlSpec::EnumChoice {
-        id: id.into(),
-        label: label.into(),
-        options: options.iter().map(|s| (*s).into()).collect(),
+        id: h.id.into(),
+        label: h.label.into(),
+        options,
         selected,
         radio,
     }
 }
 
 fn toggle_control(
-    id: &str,
-    label: &str,
+    h: FieldHeader,
     default_checked: bool,
     values: &BTreeMap<String, PanelValue>,
 ) -> PanelControlSpec {
-    let checked = match values.get(id) {
+    let checked = match values.get(h.id) {
         Some(PanelValue::Toggle(flag)) => *flag,
         _ => default_checked,
     };
     PanelControlSpec::Toggle {
-        id: id.into(),
-        label: label.into(),
+        id: h.id.into(),
+        label: h.label.into(),
         checked,
     }
 }
@@ -407,3 +382,106 @@ fn decode_part_definition(bytes: &[u8]) -> Result<PartFeatureDefinition, DomainE
         expected: err.to_string(),
     })
 }
+
+/// Shared CRUD wire endpoints for Part `FeatureSlice` modules (`features.{add,edit,get}`).
+pub(crate) const FEATURE_WIRE: &[WireEndpoint] = &[
+    WireEndpoint::host_command(
+        oblikovati_api::wire::METHOD_FEATURES_ADD,
+        "Add a Part feature",
+    ),
+    WireEndpoint::host_command(
+        oblikovati_api::wire::METHOD_FEATURES_EDIT,
+        "Edit a Part feature",
+    ),
+    WireEndpoint::host_query(
+        oblikovati_api::wire::METHOD_FEATURES_GET,
+        "Inspect a Part feature",
+    ),
+];
+
+/// Declarative configuration for a `3D Model / Modify` vertical `PartSliceSpec`.
+pub(crate) struct ModifySliceConfig {
+    pub(crate) command_id: &'static str,
+    pub(crate) label: &'static str,
+    pub(crate) alias: &'static str,
+    pub(crate) primary_word: &'static str,
+    pub(crate) aliases: &'static [&'static str],
+    pub(crate) syntax: &'static str,
+    pub(crate) prompt: &'static str,
+    pub(crate) options: &'static [&'static str],
+    pub(crate) button_style: ButtonStyle,
+    pub(crate) sections: &'static [SectionBlueprint],
+    pub(crate) primary_quantity_id: Option<&'static str>,
+    pub(crate) require_positive_primary: bool,
+    pub(crate) hydrate_edit: HydrateEditFn,
+    pub(crate) scalars: FeatureScalarsFn,
+    pub(crate) apply_edit: ApplyEditFn,
+}
+
+/// Compact `PartSliceSpec` constructor for `3D Model / Modify` vertical slices.
+pub(crate) const fn modify_slice_spec(cfg: ModifySliceConfig) -> PartSliceSpec {
+    PartSliceSpec {
+        meta: modify_slice_meta(&cfg),
+        sections: cfg.sections,
+        primary_quantity_id: cfg.primary_quantity_id,
+        require_positive_primary: cfg.require_positive_primary,
+        hydrate_edit: cfg.hydrate_edit,
+        scalars: cfg.scalars,
+        apply_edit: cfg.apply_edit,
+    }
+}
+
+const fn modify_slice_meta(cfg: &ModifySliceConfig) -> PartSliceMeta {
+    PartSliceMeta {
+        command_id: cfg.command_id,
+        label: cfg.label,
+        tab: "3D Model",
+        category: "Modify",
+        alias: cfg.alias,
+        primary_word: cfg.primary_word,
+        aliases: cfg.aliases,
+        syntax: cfg.syntax,
+        prompt: cfg.prompt,
+        options: cfg.options,
+        default_chord: None,
+        button_style: cfg.button_style,
+        min_picks: 1,
+        supports_dim_input: cfg.primary_quantity_id.is_some(),
+        wire_endpoints: FEATURE_WIRE,
+    }
+}
+
+/// Compact shared imports for vertical `crates/part/src/features/<name>/` slices.
+pub(crate) mod prelude {
+    pub(crate) use super::{
+        FieldBlueprint, InitialPanelValues, ModifySliceConfig, PartSliceSpec, SectionBlueprint,
+        expr_val, modify_slice_spec, panel_map, sel_val,
+    };
+    pub(crate) use crate::{
+        document::PartDocument,
+        eval::PartEvaluationService,
+        feature::part::PartFeatureDefinition,
+        features::wire_helpers::{
+            ResolvedPlaneRef,
+            dto::{
+                body_key_in_evaluated, decode_wire_ref, decode_wire_refs, deserialize_dto,
+                eval_angle_expr_rad, eval_length_expr_cm, last_solid_body_key, owner_body_for_face,
+                primary_solid_body_key, resolve_solid_target_body,
+            },
+            first_scalar_f64, json_bool, json_name, resolve_origin_or_work_plane,
+            resolve_work_plane_id, scalar, scalar_f64_at, scalar_int, vec3_from, wire_err,
+        },
+    };
+    pub(crate) use oblikovati_api::{
+        types::{LARGE_ICON_BUTTON, SMALL_ICON_BUTTON},
+        wire::{EditFeatureArgs, FeatureScalar, featureargs},
+    };
+    pub(crate) use oblikovati_command_core::{PanelValue, SelectorKind};
+    pub(crate) use oblikovati_foundation::{Dimension, DomainError};
+    pub(crate) use oblikovati_parameters::ParameterSheet;
+    pub(crate) use serde_json::Value;
+}
+
+#[cfg(test)]
+#[path = "spec_tests.rs"]
+mod tests;

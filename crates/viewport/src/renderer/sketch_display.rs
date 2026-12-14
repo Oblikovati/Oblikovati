@@ -42,6 +42,13 @@ impl SketchDisplayOverlay {
         self.structures.is_empty()
     }
 
+    pub(super) fn world_bounds(&self) -> Result<Option<[[f64; 3]; 2]>, String> {
+        let hidden = self
+            .replaced_text
+            .and_then(|id| self.text_structure_index(id));
+        sketch_structure::structures_world_bounds(&self.structures, hidden)
+    }
+
     pub(super) fn submit(
         &mut self,
         viewer: &V3dViewer,

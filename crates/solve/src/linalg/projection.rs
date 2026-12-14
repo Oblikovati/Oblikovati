@@ -2,7 +2,16 @@
 use super::{ColumnPivotedQr, DenseMatrix, LinearAlgebraError, finite, reflector};
 impl ColumnPivotedQr {
     /// Find the least motion that satisfies preference rows without moving along constraint rows.
-    /// Example: `qr.minimum_norm_free_motion(&preference_transpose, &targets, 1e-9)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_solve::linalg::{ColumnPivotedQr, DenseMatrix};
+    /// let constraints = DenseMatrix::new(1, vec![vec![1.0], vec![0.0]]).unwrap();
+    /// let qr = ColumnPivotedQr::factor(&constraints, 1e-9).unwrap();
+    /// let pref = DenseMatrix::new(1, vec![vec![0.0], vec![1.0]]).unwrap();
+    /// let motion = qr.minimum_norm_free_motion(&pref, &[2.0], 1e-9).unwrap();
+    /// assert_eq!(motion.len(), 2);
+    /// ```
     pub fn minimum_norm_free_motion(
         &self,
         preference: &DenseMatrix,
@@ -84,7 +93,15 @@ impl ColumnPivotedQr {
             .collect()
     }
     /// Project a vector orthogonal to the factored column space.
-    /// Example: `let free_motion = qr.project_orthogonal(&motion)?;`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_solve::linalg::{ColumnPivotedQr, DenseMatrix};
+    /// let matrix = DenseMatrix::new(1, vec![vec![1.0], vec![0.0]]).unwrap();
+    /// let qr = ColumnPivotedQr::factor(&matrix, 1e-9).unwrap();
+    /// let free_motion = qr.project_orthogonal(&[3.0, 4.0]).unwrap();
+    /// assert_eq!(free_motion.len(), 2);
+    /// ```
     pub fn project_orthogonal(&self, values: &[f64]) -> Result<Vec<f64>, LinearAlgebraError> {
         if values.len() != self.triangular.len() {
             return Err(LinearAlgebraError(format!(
@@ -106,8 +123,42 @@ impl ColumnPivotedQr {
         }
         Ok(projected)
     }
+
+    /// Build an orthonormal basis for the nullspace of the transposed factor (`Q[:, rank..rows]`).
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_solve::linalg::{ColumnPivotedQr, DenseMatrix};
+    /// let matrix = DenseMatrix::new(1, vec![vec![1.0], vec![0.0]]).unwrap();
+    /// let qr = ColumnPivotedQr::factor(&matrix, 1e-9).unwrap();
+    /// let basis = qr.nullspace_basis().unwrap();
+    /// assert_eq!(basis.len(), 1);
+    /// ```
+    pub fn nullspace_basis(&self) -> Result<Vec<Vec<f64>>, LinearAlgebraError> {
+        let rows = self.triangular.len();
+        (self.rank()..rows)
+            .map(|col| self.nullspace_column(rows, col))
+            .collect()
+    }
+
+    fn nullspace_column(&self, rows: usize, col: usize) -> Result<Vec<f64>, LinearAlgebraError> {
+        let mut vec = vec![0.0; rows];
+        vec[col] = 1.0;
+        for (pivot, reflector) in self.reflectors.iter().enumerate().rev() {
+            reflector::apply(&mut vec[pivot..], reflector)?;
+        }
+        Ok(vec)
+    }
     /// Measure each unit coordinate's squared distance from the factored column space.
-    /// Example: `let freedom = qr.coordinate_projection_residuals()?;`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_solve::linalg::{ColumnPivotedQr, DenseMatrix};
+    /// let matrix = DenseMatrix::new(1, vec![vec![1.0], vec![0.0]]).unwrap();
+    /// let qr = ColumnPivotedQr::factor(&matrix, 1e-9).unwrap();
+    /// let freedom = qr.coordinate_projection_residuals().unwrap();
+    /// assert_eq!(freedom.len(), 2);
+    /// ```
     pub fn coordinate_projection_residuals(&self) -> Result<Vec<f64>, LinearAlgebraError> {
         (0..self.triangular.len())
             .map(|coordinate| self.coordinate_tail_squared(coordinate))

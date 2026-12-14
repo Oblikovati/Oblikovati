@@ -65,8 +65,8 @@ fn eval_doc(
         .unwrap()
 }
 
-/// Build a 4x4x2.5 cm centered block (X,Z in [-2,2], Y in [-2.5,0]) with a 0.1 cm raised circular
-/// Emboss1 (radius 0.1 cm) centered at (0, -1.25, 2.0) on the Z = 2.0 cm face — matching
+/// Build a 4x4x2.5 cm centered block (X,Z in [-2,2], Y in [0,2.5]) with a 0.1 cm raised circular
+/// Emboss1 (radius 0.1 cm) centered at (0, 1.25, 2.0) on the Z = 2.0 cm face — matching
 /// `centered-emboss-current-candidate.opd`.
 fn centered_emboss_part() -> (DocumentEditHistory, FeatureId, Vec<u8>) {
     let doc: DocumentGuid = DOC.parse().unwrap();
@@ -92,7 +92,7 @@ fn centered_emboss_part() -> (DocumentEditHistory, FeatureId, Vec<u8>) {
 
     let mut emboss_sketch = Sketch2D::default();
     emboss_sketch
-        .add_point(SketchEntityId(21), [0.0, -1.25])
+        .add_point(SketchEntityId(21), [0.0, 1.25])
         .unwrap();
     emboss_sketch
         .add_circle(SketchEntityId(22), SketchEntityId(21), 0.1)
@@ -160,9 +160,8 @@ fn centered_emboss_part() -> (DocumentEditHistory, FeatureId, Vec<u8>) {
     let top_face = face_keys
         .into_iter()
         .find(|key| {
-            body.face_plane(&history, doc, key).is_ok_and(|plane| {
-                plane.normal()[1].abs() > 0.99 && plane.recipe().origin[1] > -0.1
-            })
+            body.face_plane(&history, doc, key)
+                .is_ok_and(|plane| plane.normal()[1].abs() > 0.99 && plane.recipe().origin[1] > 2.0)
         })
         .expect("top planar face");
 

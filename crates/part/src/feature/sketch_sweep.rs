@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Authored sources for a Sweep, with current geometry resolved during replay.
 mod boolean;
+#[path = "sketch_sweep_resolve.rs"]
+mod resolve;
+#[path = "sketch_sweep_spatial.rs"]
+pub(crate) mod spatial;
 use super::{
     FeatureId, FeatureReadFootprint, FeatureReadKey,
     sketch_prism::{SketchDirectedCurve, SketchPrismSelection, validation::validate_selection},
-    work_geometry::{DatumAngle, DatumLength, WorkGeometryEvaluation},
+    work_geometry::{DatumAngle, DatumLength},
 };
 use crate::{
     document_sketch::DocumentSketchId,
-    history::{DocumentSketchPlacementError, DocumentSnapshot, ResolvedDocumentSketch},
-    sketch::{OwnedSketchGeometry, SketchError},
+    history::{DocumentSketchPlacementError, ResolvedDocumentSketch},
+    sketch::SketchError,
 };
 pub use boolean::SweepBooleanRecipe;
 use boolean::target_version;
@@ -69,7 +73,13 @@ pub enum ResolvedSweepPath<'a> {
 }
 
 impl<'a> ResolvedSweepPath<'a> {
-    /// Return the owning document sketch identity; example: `path.sketch_id()`.
+    /// Return the owning document sketch identity for either planar or 3D paths.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_sweep::ResolvedSweepPath;
+    /// # fn id(path: &ResolvedSweepPath<'_>) { let _id = path.sketch_id(); }
+    /// ```
     pub fn sketch_id(&self) -> DocumentSketchId {
         match self {
             Self::Planar(resolved) => resolved.sketch.id(),
@@ -77,7 +87,13 @@ impl<'a> ResolvedSweepPath<'a> {
         }
     }
 
-    /// Borrow the planar sketch when the path lives in a 2D sketch; example: `path.planar()`.
+    /// Borrow the planar sketch when the sweep path lives in a 2D sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_sweep::ResolvedSweepPath;
+    /// # fn planar(path: &ResolvedSweepPath<'_>) { let _sk = path.planar(); }
+    /// ```
     pub fn planar(&self) -> Option<&ResolvedDocumentSketch<'a>> {
         match self {
             Self::Planar(resolved) => Some(resolved),
@@ -85,7 +101,13 @@ impl<'a> ResolvedSweepPath<'a> {
         }
     }
 
-    /// Consume the path when it lives in a 2D sketch; example: `path.into_planar()`.
+    /// Consume the sweep path when it lives in a 2D sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_sweep::ResolvedSweepPath;
+    /// # fn into_planar(path: ResolvedSweepPath<'_>) { let _sk = path.into_planar(); }
+    /// ```
     pub fn into_planar(self) -> Option<ResolvedDocumentSketch<'a>> {
         match self {
             Self::Planar(resolved) => Some(resolved),
@@ -144,7 +166,16 @@ impl std::error::Error for SketchSweepError {
 }
 
 impl SketchSweepDefinition {
-    /// Store exact curve identities and traversal. Example: `SketchSweepDefinition::new(profile_sketch, boundary, path_sketch, chain)?`.
+    /// Store exact profile and path curve identities for a new Sweep feature.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::{SketchDirectedCurve, SketchPrismSelection, legacy::feature::sketch_sweep::SketchSweepDefinition};
+    /// # use oblikovati_sketch::DocumentSketchId;
+    /// # fn build(p: DocumentSketchId, b: SketchPrismSelection, path: DocumentSketchId, chain: Vec<SketchDirectedCurve>) {
+    /// let _sweep = SketchSweepDefinition::new(p, b, path, chain);
+    /// # }
+    /// ```
     pub fn new(
         profile_sketch: DocumentSketchId,
         profile: SketchPrismSelection,
@@ -166,7 +197,13 @@ impl SketchSweepDefinition {
         })
     }
 
-    /// Follow the path with the provided taper driver. Example: `untapered.with_taper(angle)?`.
+    /// Follow the sweep path with the provided angular taper driver.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::{sketch_sweep::SketchSweepDefinition, work_geometry::DatumAngle};
+    /// # fn taper(sweep: SketchSweepDefinition, angle: DatumAngle) { let _t = sweep.with_taper(angle); }
+    /// ```
     pub fn with_taper(self, angle: DatumAngle) -> Result<Self, SketchSweepError> {
         Self::from_recipe(SketchSweepRecipe {
             version: target_version(&self.0, follow_path_version(Some(angle), self.0.twist)),
@@ -176,7 +213,13 @@ impl SketchSweepDefinition {
         })
     }
 
-    /// Change the angular driver on a Follow Path Sweep. Example: `definition.with_twist(angle)?`.
+    /// Change the angular twist driver on a Follow Path Sweep.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::{sketch_sweep::SketchSweepDefinition, work_geometry::DatumAngle};
+    /// # fn twist(sweep: SketchSweepDefinition, angle: DatumAngle) { let _t = sweep.with_twist(angle); }
+    /// ```
     pub fn with_twist(self, angle: DatumAngle) -> Result<Self, SketchSweepError> {
         if self.0.orientation == SketchSweepOrientation::Fixed {
             return Err(twist_error("Fixed orientation does not take a twist"));
@@ -191,8 +234,13 @@ impl SketchSweepDefinition {
         })
     }
 
-    /// Keep the source profile orientation while translating it along the path.
-    /// Example: `definition.with_fixed_orientation()`.
+    /// Keep the source profile orientation fixed while translating it along the path.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_sweep::SketchSweepDefinition;
+    /// # fn fixed(sweep: SketchSweepDefinition) -> SketchSweepDefinition { sweep.with_fixed_orientation() }
+    /// ```
     pub fn with_fixed_orientation(self) -> Self {
         Self(
             SketchSweepRecipe {
@@ -206,14 +254,26 @@ impl SketchSweepDefinition {
         )
     }
 
-    /// Compare exact persisted sources. Example: `old.same_recipe(&candidate)` during replay planning.
+    /// Compare exact persisted sources, including signed-zero angles, during replay planning.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_sweep::SketchSweepDefinition;
+    /// # fn same(a: &SketchSweepDefinition, b: &SketchSweepDefinition) -> bool { a.same_recipe(b) }
+    /// ```
     pub fn same_recipe(&self, other: &Self) -> bool {
         self == other
             && same_angle(self.0.taper, other.0.taper)
             && same_angle(self.0.twist, other.0.twist)
     }
 
-    /// Validate saved sources before use. Example: `SketchSweepDefinition::from_recipe(recipe)?`.
+    /// Validate a persisted Sweep recipe before adopting it into a feature graph.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_sweep::{SketchSweepDefinition, SketchSweepRecipe};
+    /// # fn restore(recipe: SketchSweepRecipe) { let _sweep = SketchSweepDefinition::from_recipe(recipe); }
+    /// ```
     pub fn from_recipe(recipe: SketchSweepRecipe) -> Result<Self, SketchSweepError> {
         let expected = recipe_version(&recipe)?;
         if recipe.version != expected || recipe.profile_sketch.0 == 0 || recipe.path_sketch.0 == 0 {
@@ -238,18 +298,36 @@ impl SketchSweepDefinition {
         Ok(Self(recipe, source))
     }
 
-    /// Borrow the versioned source recipe. Example: `serde_json::to_string(sweep.recipe())?`.
+    /// Borrow the versioned persisted Sweep recipe.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_sweep::SketchSweepDefinition;
+    /// # fn inspect(sweep: &SketchSweepDefinition) { let _r = sweep.recipe(); }
+    /// ```
     pub fn recipe(&self) -> &SketchSweepRecipe {
         &self.0
     }
 
-    /// Set output topology. Example: `definition.with_surface_output(true)` for a free shell.
+    /// Switch between solid output and open free-surface shell output.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_sweep::SketchSweepDefinition;
+    /// # fn surface(sweep: SketchSweepDefinition) -> SketchSweepDefinition { sweep.with_surface_output(true) }
+    /// ```
     pub fn with_surface_output(mut self, surface: bool) -> Self {
         self.0.surface = surface;
         self.without_boolean_target()
     }
 
-    /// Replace the bounded profile on the source sketch. Example: `sweep.with_profile(region)?`.
+    /// Replace the bounded profile selection on the source sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::{SketchPrismSelection, legacy::feature::sketch_sweep::SketchSweepDefinition};
+    /// # fn update(sweep: SketchSweepDefinition, profile: SketchPrismSelection) { let _s = sweep.with_profile(profile); }
+    /// ```
     pub fn with_profile(self, profile: SketchPrismSelection) -> Result<Self, SketchSweepError> {
         Self::from_recipe(SketchSweepRecipe { profile, ..self.0 })
     }
@@ -269,102 +347,6 @@ impl SketchSweepDefinition {
                 .chain(self.1.map(FeatureReadKey::Feature)),
             false,
         )
-    }
-
-    /// Read both sketches and their upstream dependencies. Example: `sweep.reads(&snapshot)?`.
-    pub fn reads<S: crate::eval_source::PartEvalSource + ?Sized>(
-        &self,
-        snapshot: &S,
-    ) -> Result<FeatureReadFootprint, SketchSweepError> {
-        let part = snapshot.to_part_eval_snapshot();
-        let snapshot = &part;
-        let mut keys = self.source_reads().keys().clone();
-        let mut unattributed = false;
-        let profile = snapshot
-            .sketches
-            .get(self.0.profile_sketch)
-            .map_err(|cause| SketchSweepError::Sketch {
-                owner: self.0.profile_sketch,
-                cause,
-            })?;
-        keys.extend(profile.read_footprint().keys());
-        unattributed |= profile.read_footprint().has_unattributed_reads();
-        if let Ok(path) = snapshot.sketches.get(self.0.path_sketch) {
-            keys.extend(path.read_footprint().keys());
-            unattributed |= path.read_footprint().has_unattributed_reads();
-        } else if snapshot.sketches.spatial(self.0.path_sketch).is_none() {
-            return Err(SketchSweepError::Sketch {
-                owner: self.0.path_sketch,
-                cause: SketchError::Definition(format!(
-                    "document sketch ID {:?}: expected an existing sketch",
-                    self.0.path_sketch
-                )),
-            });
-        }
-        Ok(FeatureReadFootprint::new(keys, unattributed))
-    }
-
-    /// Resolve source geometry against the current Part datums. Example: `sweep.resolve(&snapshot, &datums)?`.
-    pub fn resolve<'a>(
-        &'a self,
-        snapshot: &'a DocumentSnapshot,
-        datums: &WorkGeometryEvaluation,
-    ) -> Result<ResolvedSketchSweep<'a>, SketchSweepError> {
-        self.resolve_sources(snapshot, |owner| {
-            snapshot.require_converged_resolved_sketch_with_datums(owner, datums)
-        })
-    }
-
-    pub(super) fn resolve_for_replay<'a>(
-        &'a self,
-        snapshot: &'a DocumentSnapshot,
-        datums: &WorkGeometryEvaluation,
-    ) -> Result<ResolvedSketchSweep<'a>, SketchSweepError> {
-        self.resolve_sources(snapshot, |owner| {
-            snapshot.require_converged_sketch_with_datums(owner, datums)
-        })
-    }
-
-    fn resolve_sources<'a>(
-        &'a self,
-        snapshot: &'a DocumentSnapshot,
-        resolve: impl Fn(
-            DocumentSketchId,
-        ) -> Result<ResolvedDocumentSketch<'a>, DocumentSketchPlacementError>,
-    ) -> Result<ResolvedSketchSweep<'a>, SketchSweepError> {
-        let source = |owner| {
-            resolve(owner).map_err(|cause| SketchSweepError::Placement {
-                owner,
-                cause: Box::new(cause),
-            })
-        };
-        let profile = source(self.0.profile_sketch)?;
-        validate_curves(&profile, profile_curves(&self.0.profile))?;
-        let path = if let Some(spatial) = snapshot.sketches.spatial(self.0.path_sketch) {
-            validate_spatial_path(spatial, &self.0.path)?;
-            ResolvedSweepPath::Spatial(spatial)
-        } else {
-            let planar = source(self.0.path_sketch)?;
-            validate_curves(&planar, self.0.path.iter())?;
-            ResolvedSweepPath::Planar(planar)
-        };
-        let taper = self.0.taper.map_or(Ok(0.), |angle| {
-            angle.resolve(&snapshot.parameters).map_err(taper_error)
-        })?;
-        require_taper_range(taper)?;
-        let twist = self.0.twist.map_or(Ok(0.), |angle| {
-            angle.resolve(&snapshot.parameters).map_err(twist_error)
-        })?;
-        Ok(ResolvedSketchSweep {
-            profile,
-            boundary: &self.0.profile,
-            path,
-            traversal: &self.0.path,
-            taper,
-            twist,
-            orientation: self.0.orientation,
-            surface: self.0.surface,
-        })
     }
 }
 
@@ -425,56 +407,6 @@ fn require_path(path: &[SketchDirectedCurve]) -> Result<(), SketchSweepError> {
         return Err(SketchSweepError::Definition(format!(
             "sweep path {path:?}: expected a nonempty traversal with unique nonzero curve IDs"
         )));
-    }
-    Ok(())
-}
-
-fn profile_curves(profile: &SketchPrismSelection) -> impl Iterator<Item = &SketchDirectedCurve> {
-    profile.outer.iter().chain(profile.holes.iter().flatten())
-}
-
-fn validate_spatial_path(
-    spatial: &crate::spatial_sketch::SpatialSketch,
-    curves: &[SketchDirectedCurve],
-) -> Result<(), SketchSweepError> {
-    for member in curves {
-        let found = spatial.helix(member.curve).is_some()
-            || spatial.lines().iter().any(|line| line.id == member.curve);
-        if !found {
-            return Err(SketchSweepError::Definition(format!(
-                "sweep spatial sketch {:?} entity {:?}: expected a helical curve or spatial line",
-                spatial.id(),
-                member.curve
-            )));
-        }
-    }
-    Ok(())
-}
-
-fn validate_curves<'a>(
-    source: &ResolvedDocumentSketch<'_>,
-    curves: impl Iterator<Item = &'a SketchDirectedCurve>,
-) -> Result<(), SketchSweepError> {
-    let owner = source.sketch.id();
-    let index = source.sketch.geometry().read_index();
-    for curve in curves {
-        let geometry = index
-            .entity(curve.curve)
-            .map_err(|cause| SketchSweepError::Sketch { owner, cause })?;
-        let construction = index
-            .is_construction(curve.curve)
-            .map_err(|cause| SketchSweepError::Sketch { owner, cause })?;
-        if construction
-            || matches!(
-                geometry,
-                OwnedSketchGeometry::Point(_) | OwnedSketchGeometry::Text(_)
-            )
-        {
-            return Err(SketchSweepError::Definition(format!(
-                "sweep sketch {owner:?} entity {:?}: expected a non-construction curve",
-                curve.curve
-            )));
-        }
     }
     Ok(())
 }

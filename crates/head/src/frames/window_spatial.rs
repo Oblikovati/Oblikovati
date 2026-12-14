@@ -31,6 +31,21 @@ macro_rules! spatial_window_methods {
         ) -> Result<bool, String> {
             Ok(false)
         }
+        /// Read one visited view slot's camera for document persistence; unseen slots return `None`.
+        fn saved_camera(
+            &self,
+            _slot: u64,
+        ) -> Result<Option<oblikovati_persistence::package::SavedDocumentCamera>, String> {
+            Ok(None)
+        }
+        /// Restore a persisted document camera into one view slot without overwriting authored wire cameras.
+        fn restore_saved_camera(
+            &mut self,
+            _slot: u64,
+            _camera: &oblikovati_persistence::package::SavedDocumentCamera,
+        ) -> Result<bool, String> {
+            Ok(false)
+        }
     };
 }
 pub(super) use spatial_window_methods;

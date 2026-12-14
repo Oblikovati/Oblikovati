@@ -12,7 +12,7 @@ use crate::{
         work_geometry::{DatumLength, WorkPointReference},
         work_plane::WorkPlaneReference,
     },
-    kernel::{PrismResolution, PrismResolutionPolicy},
+    kernel::PrismResolutionPolicy,
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
 use oblikovati_api::{
@@ -25,6 +25,9 @@ use oblikovati_api::{
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_sketch::{DocumentSketchId, WorkPlaneOrigin};
 use serde_json::Value;
+
+#[path = "wire_dto_helpers.rs"]
+pub(crate) mod dto;
 
 pub(crate) fn wire_err(subject: impl Into<String>, detail: impl std::fmt::Display) -> DomainError {
     DomainError::Validation {
@@ -118,7 +121,7 @@ pub(crate) fn json_opt_length_cm(
     parse_length_str_cm(doc, key, text)
 }
 
-fn parse_length_str_cm(
+pub(super) fn parse_length_str_cm(
     doc: &PartDocument,
     key: &str,
     raw: &str,
@@ -131,14 +134,23 @@ fn parse_length_str_cm(
         .parameters()
         .evaluate_expression(trimmed)
         .map_err(|e| wire_err(key, e))?;
-    match qty.dimension {
-        Dimension::Length => Ok(Some(qty.value)),
-        Dimension::Unitless => Ok(Some(
-            doc.parameters()
-                .units()
-                .from_preferred(qty.value, Dimension::Length)
-                .value,
-        )),
+    length_cm_from_quantity(doc, key, trimmed, qty.dimension, qty.value).map(Some)
+}
+
+fn length_cm_from_quantity(
+    doc: &PartDocument,
+    key: &str,
+    trimmed: &str,
+    dimension: Dimension,
+    value: f64,
+) -> Result<f64, DomainError> {
+    match dimension {
+        Dimension::Length => Ok(value),
+        Dimension::Unitless => Ok(doc
+            .parameters()
+            .units()
+            .from_preferred(value, Dimension::Length)
+            .value),
         other => Err(wire_err(
             key,
             format!("length quantity, got {other:?} for {trimmed:?}"),
@@ -198,7 +210,7 @@ pub(crate) fn json_opt_angle_rad(
     parse_angle_str_rad(doc, key, text)
 }
 
-fn parse_angle_str_rad(
+pub(super) fn parse_angle_str_rad(
     doc: &PartDocument,
     key: &str,
     raw: &str,
@@ -256,7 +268,10 @@ pub(crate) fn resolve_profile(
     doc: &PartDocument,
     v: &Value,
 ) -> Result<(DocumentSketchId, SketchPrismSelection), DomainError> {
-    let sk = DocumentSketchId(json_u64(v, "sketch").ok_or_else(|| wire_err("profile", "sketch"))?);
+    let raw_sk = json_u64(v, "sketchIndex")
+        .or_else(|| json_u64(v, "sketch"))
+        .ok_or_else(|| wire_err("profile", "sketch or sketchIndex"))?;
+    let sk = DocumentSketchId(raw_sk);
     let idx = json_u64(v, "profileIndex").unwrap_or(0) as usize;
     let regions = doc.discover_sketch_profiles(sk, default_policy())?;
     let region = regions
@@ -270,12 +285,48 @@ pub(crate) fn resolve_body_key(
     eval: &mut PartEvaluationService,
     v: &Value,
 ) -> Result<Vec<u8>, DomainError> {
-    if let Some(raw) = v.get("bodyKey").and_then(Value::as_str) {
-        return STANDARD.decode(raw).map_err(|e| wire_err("bodyKey", e));
+    let body_feature = parse_opt_body_feature(v)?;
+    if let Some(raw) = v.get("bodyKey").filter(|val| !val.is_null()) {
+        return decode_base64_body_key(raw, "bodyKey");
     }
     let evaluated = eval.evaluate(doc)?;
-    let fid = FeatureId(json_u64(v, "bodyFeature").unwrap_or_else(|| last_feature_id(doc)));
+    let fid = body_feature.unwrap_or_else(|| {
+        evaluated
+            .evaluation()
+            .ordered_body_slots()
+            .last()
+            .map(|((id, _), _)| id)
+            .unwrap_or_else(|| FeatureId(last_feature_id(doc)))
+    });
     evaluated.body_reference_key(fid)
+}
+
+pub(crate) fn decode_base64_body_key(raw: &Value, field: &str) -> Result<Vec<u8>, DomainError> {
+    let expected = "non-empty base64 body reference key";
+    let text = raw
+        .as_str()
+        .filter(|s| !s.trim().is_empty())
+        .ok_or_else(|| wire_err(field, format!("got {raw}; expected {expected}")))?;
+    let bytes = STANDARD
+        .decode(text)
+        .map_err(|e| wire_err(field, format!("got {raw} ({e}); expected {expected}")))?;
+    if bytes.is_empty() {
+        return Err(wire_err(field, format!("got {raw}; expected {expected}")));
+    }
+    Ok(bytes)
+}
+
+fn parse_opt_body_feature(v: &Value) -> Result<Option<FeatureId>, DomainError> {
+    let Some(raw) = v.get("bodyFeature").filter(|val| !val.is_null()) else {
+        return Ok(None);
+    };
+    let id = raw.as_u64().ok_or_else(|| {
+        wire_err(
+            "bodyFeature",
+            format!("got {raw}; expected non-negative integer feature id"),
+        )
+    })?;
+    Ok(Some(FeatureId(id)))
 }
 
 pub(crate) fn resolve_body_and_edges(
@@ -313,7 +364,7 @@ fn decode_hex_key_list(v: &Value, field: &str) -> Result<Vec<Vec<u8>>, DomainErr
         .collect()
 }
 
-fn decode_hex_bytes(field: &str, s: &str) -> Result<Vec<u8>, DomainError> {
+pub(super) fn decode_hex_bytes(field: &str, s: &str) -> Result<Vec<u8>, DomainError> {
     if !s.len().is_multiple_of(2) {
         return Err(wire_err(field, "even-length hex string"));
     }
@@ -409,19 +460,10 @@ pub(crate) fn vec3_from(raw: Option<&[f64]>, default: [f64; 3]) -> Result<[f64; 
     Ok(arr)
 }
 
+pub(crate) use crate::features::wire_plane_ref::{
+    ResolvedPlaneRef, resolve_origin_or_work_plane, resolve_work_plane_id,
+};
+
 fn default_policy() -> PrismResolutionPolicy {
-    let reference = PrismResolution {
-        version: 1,
-        weld: crate::tolerances::COARSE_SOLVER_TOL,
-        sew: crate::tolerances::COARSE_SOLVER_TOL,
-        angular: crate::tolerances::GEOMETRIC_COINCIDENCE_TOL,
-        display_chordal: 1.0e-2,
-        display_angular: 0.25,
-        maximum_tolerance: 1.0e-2,
-    };
-    PrismResolutionPolicy::ModelRelative {
-        reference,
-        reference_size: 10.0,
-        minimum_size: 1.0e-2,
-    }
+    crate::eval::default_part_policy()
 }

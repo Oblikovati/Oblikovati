@@ -4,6 +4,14 @@ use super::*;
 use crate::feature::sketch_prism::PrismBoolean;
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPITransform;
 
+struct BooleanRunContext<'a> {
+    history: &'a DocumentEditHistory,
+    document: DocumentGuid,
+    tools: Vec<BooleanTool>,
+    kind: PrismBoolean,
+    operation: &'a str,
+}
+
 impl NamedSolid {
     pub(in crate::kernel::prism::named) fn extrusion_boolean_candidate_with_properties(
         &self,
@@ -14,15 +22,15 @@ impl NamedSolid {
     ) -> Result<(BlendCandidate, crate::kernel::ReleaseProbeProperties), String> {
         let tools = vec![tool.boolean_tool(history, document)?];
         let operation = format!("extrude {kind}");
-        match self {
-            Self::Prism(body) => {
-                body.boolean_tools_with_properties(history, document, tools, kind, &operation)
-            }
-            Self::Derived(body) => {
-                body.boolean_tools_with_properties(history, document, tools, kind, &operation)
-            }
-        }
-        .map_err(|failure| failure.to_string())
+        let run = BooleanRunContext {
+            history,
+            document,
+            tools,
+            kind,
+            operation: &operation,
+        };
+        self.boolean_tools_with_properties(run)
+            .map_err(|failure| failure.to_string())
     }
 
     pub(in crate::kernel::prism::named) fn extrusion_boolean_tools(
@@ -44,54 +52,76 @@ impl NamedSolid {
         kind: PrismBoolean,
         operation: &str,
     ) -> Result<BlendCandidate, BooleanFailure> {
-        match self {
-            Self::Prism(body) => body.boolean_tools(history, document, tools, kind, operation),
-            Self::Derived(body) => body.boolean_tools(history, document, tools, kind, operation),
-        }
-    }
-}
-
-impl NamedPrismSnapshot {
-    fn boolean_tools(
-        &self,
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        tools: Vec<BooleanTool>,
-        kind: PrismBoolean,
-        operation: &str,
-    ) -> Result<BlendCandidate, BooleanFailure> {
-        self.boolean_tools_with_properties(history, document, tools, kind, operation)
-            .map(|(candidate, _)| candidate)
-    }
-
-    fn boolean_tools_with_properties(
-        &self,
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        tools: Vec<BooleanTool>,
-        kind: PrismBoolean,
-        operation: &str,
-    ) -> Result<(BlendCandidate, crate::kernel::ReleaseProbeProperties), BooleanFailure> {
-        let body = self.body_reference_key(history, document)?.to_vec();
-        super::solid_boolean::build_boolean_candidate_with_properties(
-            BlendInputTopology {
-                body: &self.snapshot.shape,
-                source: self.blend_sources(history, document)?,
-                source_bodies: vec![body.clone()],
-                body_parent: body.clone(),
-                primary_body: body,
-                inherited_deleted: Vec::new(),
-                inherited_splits: Default::default(),
-                resolution: self.certification.as_ref().map(|value| value.resolution),
-            },
+        let run = BooleanRunContext {
             history,
             document,
             tools,
             kind,
             operation,
-            None,
-            None,
-        )
+        };
+        self.boolean_tools_with_properties(run)
+            .map(|(candidate, _)| candidate)
+    }
+
+    fn boolean_tools_with_properties(
+        &self,
+        run: BooleanRunContext<'_>,
+    ) -> Result<(BlendCandidate, crate::kernel::ReleaseProbeProperties), BooleanFailure> {
+        match self {
+            Self::Prism(body) => {
+                let input = body.boolean_input_topology(run.history, run.document)?;
+                run_boolean_tools_with_properties(input, (None, None), run)
+            }
+            Self::Derived(body) => {
+                let mut source = body.source_topology(run.history, run.document)?;
+                let input = body.boolean_input_topology(&mut source);
+                let cached = (body.cached_properties(), body.cached_face_volumes());
+                run_boolean_tools_with_properties(input, cached, run)
+            }
+        }
+    }
+}
+
+type BooleanCaches<'a> = (
+    Option<&'a crate::kernel::ReleaseProbeProperties>,
+    Option<&'a incremental_check::FaceVolumeCache>,
+);
+
+fn run_boolean_tools_with_properties(
+    input: BlendInputTopology<'_>,
+    (cached_before, cached_face_volumes): BooleanCaches<'_>,
+    run: BooleanRunContext<'_>,
+) -> Result<(BlendCandidate, crate::kernel::ReleaseProbeProperties), BooleanFailure> {
+    use super::solid_boolean::{BooleanCandidateSpec, build_boolean_candidate_with_properties};
+    build_boolean_candidate_with_properties(BooleanCandidateSpec {
+        input,
+        history: run.history,
+        document: run.document,
+        tools: run.tools,
+        kind: run.kind,
+        operation: run.operation,
+        cached_before,
+        cached_face_volumes,
+    })
+}
+
+impl NamedPrismSnapshot {
+    fn boolean_input_topology(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+    ) -> Result<BlendInputTopology<'_>, BooleanFailure> {
+        let body = self.body_reference_key(history, document)?.to_vec();
+        Ok(BlendInputTopology {
+            body: &self.snapshot.shape,
+            source: self.blend_sources(history, document)?,
+            source_bodies: vec![body.clone()],
+            body_parent: body.clone(),
+            primary_body: body,
+            inherited_deleted: Vec::new(),
+            inherited_splits: Default::default(),
+            resolution: self.certification.as_ref().map(|value| value.resolution),
+        })
     }
     pub(in crate::kernel::prism::named) fn boolean_tool(
         &self,

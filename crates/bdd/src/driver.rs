@@ -3,25 +3,19 @@
 //! executable over loopback TCP (`--automation-listen`, default) or headless `--wire-stdio`.
 
 pub use crate::binary_locator::resolve_oblikovati_binary;
+pub use crate::driver_transport::WireCaller;
+use crate::driver_transport::{TransportIo, connect_tcp_io};
 #[cfg(target_os = "linux")]
 use crate::input::{NativeOsInput, OsWindowInfo};
 use crate::wait::{PumpOutcome, pump_until};
-use oblikovati_api::{
-    Error as ApiError,
-    client::{Caller, Client},
-};
-use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use oblikovati_api::client::{Caller, Client};
+#[cfg(target_os = "linux")]
+use std::cell::RefCell;
 use std::{
-    cell::RefCell,
-    io::{BufRead, BufReader, Write},
-    net::{SocketAddr, TcpStream},
+    io::{BufRead, BufReader},
     path::{Path, PathBuf},
-    process::{Child, ChildStdin, ChildStdout, Command, Stdio},
-    sync::{
-        atomic::{AtomicU64, Ordering},
-        mpsc,
-    },
+    process::{Child, Command, Stdio},
+    sync::mpsc,
     time::{Duration, Instant},
 };
 use tempfile::TempDir;
@@ -29,7 +23,6 @@ use tempfile::TempDir;
 const CLEAN_EXIT_TIMEOUT: Duration = Duration::from_secs(2);
 const CLEAN_EXIT_POLL: Duration = Duration::from_millis(25);
 const STARTUP_ADDR_TIMEOUT: Duration = Duration::from_secs(60);
-const WIRE_RPC_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// Launch transport mode for the black-box `oblikovati` child process.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,6 +36,12 @@ pub enum LaunchMode {
 impl LaunchMode {
     /// Default to live native window (`LiveWindowTcp`). Only explicit `OBK_BDD_HEADLESS=1`
     /// outside acceptance/pinned runs selects `WireStdio`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_bdd::LaunchMode;
+    /// let _mode = LaunchMode::from_env();
+    /// ```
     pub fn from_env() -> Self {
         let headless = std::env::var("OBK_BDD_HEADLESS")
             .ok()
@@ -59,105 +58,6 @@ impl LaunchMode {
     }
 }
 
-#[derive(Serialize)]
-struct WireEnvelope<'a> {
-    id: u64,
-    method: &'a str,
-    params: Value,
-}
-
-#[derive(Deserialize)]
-struct WireReply {
-    #[allow(dead_code)]
-    id: u64,
-    ok: Option<Value>,
-    error: Option<String>,
-}
-
-enum TransportIo {
-    Stdio {
-        writer: ChildStdin,
-        reader: BufReader<ChildStdout>,
-    },
-    Tcp {
-        writer: TcpStream,
-        reader: BufReader<TcpStream>,
-    },
-}
-
-impl TransportIo {
-    fn round_trip(&mut self, method: &str, request_line: &str) -> Result<String, String> {
-        let (writer, reader): (&mut dyn Write, &mut dyn BufRead) = match self {
-            Self::Stdio { writer, reader } => (writer, reader),
-            Self::Tcp { writer, reader } => (writer, reader),
-        };
-        write_line(method, writer, request_line)?;
-        read_line(method, reader)
-    }
-}
-
-fn write_line(method: &str, writer: &mut dyn Write, line: &str) -> Result<(), String> {
-    writer
-        .write_all(line.as_bytes())
-        .and_then(|()| writer.write_all(b"\n"))
-        .and_then(|()| writer.flush())
-        .map_err(|e| format!("wire write for {method:?}: {e}"))
-}
-
-fn read_line(method: &str, reader: &mut dyn BufRead) -> Result<String, String> {
-    let mut line = String::new();
-    let n = reader
-        .read_line(&mut line)
-        .map_err(|e| format!("wire read for {method:?}: {e}"))?;
-    if n == 0 {
-        return Err(format!(
-            "wire EOF for {method:?}: oblikovati process closed connection"
-        ));
-    }
-    Ok(line)
-}
-
-/// [`Caller`] implementation talking to the spawned `oblikovati` process via public wire JSON lines.
-pub struct WireCaller {
-    next_id: AtomicU64,
-    io: RefCell<TransportIo>,
-}
-
-impl WireCaller {
-    fn call_public(&self, method: &str, params: Value) -> Result<Value, String> {
-        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
-        let line = serde_json::to_string(&WireEnvelope { id, method, params })
-            .map_err(|e| format!("wire encode: {e}"))?;
-        let raw_reply = self.io.borrow_mut().round_trip(method, &line)?;
-        decode_reply(method, &raw_reply)
-    }
-}
-
-fn decode_reply(method: &str, raw_reply: &str) -> Result<Value, String> {
-    let reply: WireReply =
-        serde_json::from_str(raw_reply).map_err(|e| format!("wire decode reply: {e}"))?;
-    if let Some(err) = reply.error {
-        return Err(err);
-    }
-    reply
-        .ok
-        .ok_or_else(|| format!("wire reply for {method:?}: missing `ok` payload"))
-}
-
-impl Caller for &WireCaller {
-    fn call(&self, method: &str, request: &[u8]) -> Result<Vec<u8>, ApiError> {
-        let params = if request.is_empty() {
-            json!({})
-        } else {
-            serde_json::from_slice(request)
-                .map_err(|e| ApiError(format!("wire request JSON for {method:?}: {e}")))?
-        };
-        let value = self.call_public(method, params).map_err(ApiError)?;
-        serde_json::to_vec(&value)
-            .map_err(|e| ApiError(format!("wire encode reply for {method:?}: {e}")))
-    }
-}
-
 /// Running black-box `oblikovati` application process owned by a BDD scenario.
 pub struct AppProcess {
     mode: LaunchMode,
@@ -171,11 +71,28 @@ pub struct AppProcess {
 
 impl AppProcess {
     /// Spawn the compiled `oblikovati` binary in `mode` with optional initial document paths.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::{AppProcess, LaunchMode};
+    /// let _app = AppProcess::spawn(LaunchMode::LiveWindowTcp, &[]).unwrap();
+    /// ```
     pub fn spawn(mode: LaunchMode, documents: &[PathBuf]) -> Result<Self, String> {
         Self::spawn_with_env(mode, documents, &[])
     }
 
     /// Spawn the compiled `oblikovati` binary with explicit environment variables.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::{AppProcess, LaunchMode};
+    /// let _app = AppProcess::spawn_with_env(
+    ///     LaunchMode::LiveWindowTcp,
+    ///     &[],
+    ///     &[("OBLIKOVATI_DISABLE_AUTO_UPDATE", "1")],
+    /// )
+    /// .unwrap();
+    /// ```
     pub fn spawn_with_env(
         mode: LaunchMode,
         documents: &[PathBuf],
@@ -197,27 +114,10 @@ impl AppProcess {
         extra_env: &[(&str, &str)],
         config_dir: Option<TempDir>,
     ) -> Result<Self, String> {
-        let dir_path = config_dir.as_ref().map(TempDir::path);
-        let mut child = spawn_child(
-            bin,
-            &["--wire-stdio"],
-            documents,
-            dir_path,
-            extra_env,
-            Stdio::piped(),
-        )?;
-        let writer = child
-            .stdin
-            .take()
-            .ok_or_else(|| "spawn --wire-stdio: missing stdin pipe".to_owned())?;
-        let stdout = child
-            .stdout
-            .take()
-            .ok_or_else(|| "spawn --wire-stdio: missing stdout pipe".to_owned())?;
-        let io = TransportIo::Stdio {
-            writer,
-            reader: BufReader::new(stdout),
-        };
+        let dir = config_dir.as_ref().map(TempDir::path);
+        let flags = &["--wire-stdio"];
+        let mut child = spawn_child(bin, flags, documents, dir, extra_env, Stdio::piped())?;
+        let io = take_stdio_transport(&mut child)?;
         Ok(Self::from_io(
             LaunchMode::WireStdio,
             child,
@@ -236,18 +136,7 @@ impl AppProcess {
         let dir_path = config_dir.as_ref().map(TempDir::path);
         let flags = &["--automation-listen", "127.0.0.1:0"];
         let mut child = spawn_child(bin, flags, documents, dir_path, extra_env, Stdio::null())?;
-        let stdout = match child.stdout.take() {
-            Some(out) => out,
-            None => return abort_spawn(&mut child, "spawn --automation-listen: missing stdout"),
-        };
-        let (addr, drain) = match await_automation_addr(stdout, STARTUP_ADDR_TIMEOUT) {
-            Ok(pair) => pair,
-            Err(err) => return abort_spawn(&mut child, &err),
-        };
-        let io = match connect_tcp_io(&addr) {
-            Ok(io) => io,
-            Err(err) => return abort_spawn(&mut child, &err),
-        };
+        let (io, drain) = connect_live_automation(&mut child)?;
         Ok(Self::from_io(
             LaunchMode::LiveWindowTcp,
             child,
@@ -267,10 +156,7 @@ impl AppProcess {
         Self {
             mode,
             child,
-            caller: WireCaller {
-                next_id: AtomicU64::new(1),
-                io: RefCell::new(io),
-            },
+            caller: WireCaller::new(io),
             #[cfg(target_os = "linux")]
             window_id: RefCell::new(None),
             _stdout_drain: stdout_drain,
@@ -278,20 +164,66 @@ impl AppProcess {
         }
     }
 
+    /// Return the launch transport mode used to spawn this process.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::{AppProcess, LaunchMode};
+    /// let app = AppProcess::spawn(LaunchMode::LiveWindowTcp, &[]).unwrap();
+    /// assert_eq!(app.mode(), LaunchMode::LiveWindowTcp);
+    /// ```
     pub fn mode(&self) -> LaunchMode {
         self.mode
     }
 
+    /// Return the OS process identifier of the spawned `oblikovati` child.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::{AppProcess, LaunchMode};
+    /// let app = AppProcess::spawn(LaunchMode::LiveWindowTcp, &[]).unwrap();
+    /// assert!(app.pid() > 0);
+    /// ```
     pub fn pid(&self) -> u32 {
         self.child.id()
     }
 
     /// Return a typed [`oblikovati_api::client::Client`] bound to this process's wire transport.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::{AppProcess, LaunchMode};
+    /// let app = AppProcess::spawn(LaunchMode::LiveWindowTcp, &[]).unwrap();
+    /// let _ver = app.client().application().api_version().unwrap();
+    /// ```
     pub fn client(&self) -> Client<&WireCaller> {
         Client::new(&self.caller)
     }
 
+    /// Invoke one canonical wire method with raw JSON bytes against this live process.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::{AppProcess, LaunchMode};
+    /// let app = AppProcess::spawn(LaunchMode::LiveWindowTcp, &[]).unwrap();
+    /// let _reply = app.call_wire("documents.list", b"{}").unwrap();
+    /// ```
+    pub fn call_wire(
+        &self,
+        method: &str,
+        request: &[u8],
+    ) -> Result<Vec<u8>, oblikovati_api::Error> {
+        (&self.caller).call(method, request)
+    }
+
     /// Wait with bounded retries until the live OS window is mapped and return its metadata.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::{AppProcess, LaunchMode};
+    /// let app = AppProcess::spawn(LaunchMode::LiveWindowTcp, &[]).unwrap();
+    /// let _win = app.wait_for_os_window(150).unwrap();
+    /// ```
     #[cfg(target_os = "linux")]
     pub fn wait_for_os_window(&self, max_frames: usize) -> Result<OsWindowInfo, String> {
         let mut observed = None;
@@ -306,6 +238,13 @@ impl AppProcess {
     }
 
     /// Wait with bounded frame polling until `predicate(&self)` returns `Ok(true)`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::{AppProcess, LaunchMode};
+    /// let app = AppProcess::spawn(LaunchMode::LiveWindowTcp, &[]).unwrap();
+    /// let _ = app.pump_until("ready", 10, |_| Ok(true)).unwrap();
+    /// ```
     pub fn pump_until<P>(
         &self,
         label: impl Into<String>,
@@ -320,6 +259,13 @@ impl AppProcess {
     }
 
     /// Gracefully shut down the spawned `oblikovati` process (OS close + bounded wait before kill).
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::{AppProcess, LaunchMode};
+    /// let mut app = AppProcess::spawn(LaunchMode::LiveWindowTcp, &[]).unwrap();
+    /// app.shutdown();
+    /// ```
     pub fn shutdown(&mut self) {
         self.request_graceful_exit();
         if !wait_for_clean_exit(&mut self.child, CLEAN_EXIT_TIMEOUT) {
@@ -329,32 +275,23 @@ impl AppProcess {
     }
 
     fn request_graceful_exit(&mut self) {
+        if self.mode != LaunchMode::LiveWindowTcp {
+            return;
+        }
         #[cfg(target_os = "linux")]
-        if self.mode == LaunchMode::LiveWindowTcp {
-            if let Some(win_id) = *self.window_id.borrow() {
-                let _ = NativeOsInput::send_window_close(win_id);
-                if wait_for_clean_exit(&mut self.child, Duration::from_millis(300)) {
-                    return;
-                }
-            }
-            if self.child.try_wait().ok().flatten().is_none() {
-                let _ = Command::new("kill")
-                    .args(["-TERM", &self.child.id().to_string()])
-                    .status();
-            }
+        if self.try_close_x11_window() {
+            return;
         }
-        #[cfg(target_os = "macos")]
-        if self.mode == LaunchMode::LiveWindowTcp && self.child.try_wait().ok().flatten().is_none()
-        {
-            let _ = Command::new("kill")
-                .args(["-TERM", &self.child.id().to_string()])
-                .status();
-        }
-        #[cfg(target_os = "windows")]
-        if self.mode == LaunchMode::LiveWindowTcp && self.child.try_wait().ok().flatten().is_none()
-        {
-            let _ = self.child.kill();
-        }
+        terminate_running_child(&mut self.child);
+    }
+
+    #[cfg(target_os = "linux")]
+    fn try_close_x11_window(&mut self) -> bool {
+        let Some(win_id) = *self.window_id.borrow() else {
+            return false;
+        };
+        let _ = NativeOsInput::send_window_close(win_id);
+        wait_for_clean_exit(&mut self.child, Duration::from_millis(300))
     }
 }
 
@@ -362,6 +299,49 @@ impl Drop for AppProcess {
     fn drop(&mut self) {
         self.shutdown();
     }
+}
+
+fn take_stdio_transport(child: &mut Child) -> Result<TransportIo, String> {
+    let writer = child
+        .stdin
+        .take()
+        .ok_or_else(|| "spawn --wire-stdio: missing stdin pipe".to_owned())?;
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| "spawn --wire-stdio: missing stdout pipe".to_owned())?;
+    Ok(TransportIo::Stdio {
+        writer,
+        reader: BufReader::new(stdout),
+    })
+}
+
+fn connect_live_automation(
+    child: &mut Child,
+) -> Result<(TransportIo, std::thread::JoinHandle<()>), String> {
+    let Some(stdout) = child.stdout.take() else {
+        return abort_spawn(child, "spawn --automation-listen: missing stdout");
+    };
+    let (addr, drain) = match await_automation_addr(stdout, STARTUP_ADDR_TIMEOUT) {
+        Ok(pair) => pair,
+        Err(err) => return abort_spawn(child, &err),
+    };
+    match connect_tcp_io(&addr) {
+        Ok(io) => Ok((io, drain)),
+        Err(err) => abort_spawn(child, &err),
+    }
+}
+
+fn terminate_running_child(child: &mut Child) {
+    if child.try_wait().ok().flatten().is_some() {
+        return;
+    }
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    let _ = Command::new("kill")
+        .args(["-TERM", &child.id().to_string()])
+        .status();
+    #[cfg(target_os = "windows")]
+    let _ = child.kill();
 }
 
 fn abort_spawn<T>(child: &mut Child, err: &str) -> Result<T, String> {
@@ -417,32 +397,10 @@ fn spawn_child(
         .map_err(|e| format!("spawn {} {:?}: {e}", bin.display(), flags))
 }
 
-fn connect_tcp_io(addr: &str) -> Result<TransportIo, String> {
-    let sock_addr: SocketAddr = addr
-        .parse()
-        .map_err(|e| format!("parse automation TCP {addr:?}: {e}"))?;
-    let stream = TcpStream::connect_timeout(&sock_addr, WIRE_RPC_TIMEOUT)
-        .map_err(|e| format!("connect automation TCP {addr:?}: {e}"))?;
-    let _ = stream.set_nonblocking(false);
-    let _ = stream.set_nodelay(true);
-    let _ = stream.set_read_timeout(Some(WIRE_RPC_TIMEOUT));
-    let _ = stream.set_write_timeout(Some(WIRE_RPC_TIMEOUT));
-    let writer = stream
-        .try_clone()
-        .map_err(|e| format!("clone automation TCP stream: {e}"))?;
-    Ok(TransportIo::Tcp {
-        writer,
-        reader: BufReader::new(stream),
-    })
-}
-
-pub(crate) fn await_automation_addr<R>(
+pub(crate) fn await_automation_addr<R: std::io::Read + Send + 'static>(
     reader_src: R,
     timeout: Duration,
-) -> Result<(String, std::thread::JoinHandle<()>), String>
-where
-    R: std::io::Read + Send + 'static,
-{
+) -> Result<(String, std::thread::JoinHandle<()>), String> {
     let (tx, rx) = mpsc::sync_channel(1);
     let drain = std::thread::Builder::new()
         .name("obk-bdd-stdout".into())

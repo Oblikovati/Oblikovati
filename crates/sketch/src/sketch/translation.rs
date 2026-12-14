@@ -14,6 +14,19 @@ impl Sketch2D {
     ) -> Result<Vec<SketchEntityId>, SketchError> {
         self.transform_entities(entities, SketchSelectionTransform::Move(vector))
     }
+    /// Rotate each defining point and intrinsic frame about `center` by `radians` atomically.
+    /// Example: `let points = sketch.rotate_entities(&[line], [0.0, 0.0], 1.0)?;`.
+    pub fn rotate_entities(
+        &mut self,
+        entities: &[SketchEntityId],
+        center: [f64; 2],
+        radians: f64,
+    ) -> Result<Vec<SketchEntityId>, SketchError> {
+        self.transform_entities(
+            entities,
+            SketchSelectionTransform::Rotate { center, radians },
+        )
+    }
     /// Transform unique defining points and selected intrinsic axes atomically.
     /// Example: `sketch.transform_entities(&[line], SketchSelectionTransform::Rotate { center: [0.0; 2], radians: 1.0 })?;`.
     pub fn transform_entities(

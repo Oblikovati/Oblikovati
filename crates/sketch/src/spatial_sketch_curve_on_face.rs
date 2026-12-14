@@ -142,13 +142,23 @@ fn catmull_rom(p0: [f64; 3], p1: [f64; 3], p2: [f64; 3], p3: [f64; 3], t: f64) -
 
 impl SpatialSketch {
     /// Return all 3D Curves On Face in this sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.curves_on_face(); }
+    /// ```
     pub fn curves_on_face(&self) -> &[SpatialSketchCurveOnFace] {
-        &self.curves_on_face
+        &self.extended.curves_on_face
     }
 
     /// Look up a 3D Curve On Face by entity identity.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.curve_on_face(oblikovati_sketch::SketchEntityId(1)); }
+    /// ```
     pub fn curve_on_face(&self, id: SketchEntityId) -> Option<&SpatialSketchCurveOnFace> {
-        self.curves_on_face.iter().find(|curve| curve.id == id)
+        self.extended.curves_on_face.iter().find(|c| c.id == id)
     }
 
     /// Resolve all fit point positions for a Curve On Face in order.
@@ -173,13 +183,18 @@ impl SpatialSketch {
     }
 
     /// Replace points and Curves On Face while preserving all other sketch geometry.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: oblikovati_sketch::Sketch3D) { let _ = s.with_points_and_curves_on_face(vec![], vec![]); }
+    /// ```
     pub fn with_points_and_curves_on_face(
         mut self,
         points: Vec<SpatialSketchPoint>,
         curves_on_face: Vec<SpatialSketchCurveOnFace>,
     ) -> Result<Self, String> {
         self.points = points;
-        self.curves_on_face = curves_on_face;
+        self.extended.curves_on_face = curves_on_face;
         self.rebuild_validated()
     }
 
@@ -266,7 +281,7 @@ impl SpatialSketch {
             }
             curve.validate(&point_ids)?;
         }
-        self.curves_on_face = curves_on_face;
+        self.extended.curves_on_face = curves_on_face;
         Ok(())
     }
 }

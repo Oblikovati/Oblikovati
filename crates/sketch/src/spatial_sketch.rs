@@ -21,6 +21,8 @@ pub use dimension::{
     format_rounded_mm, included_angle_deg, parse_spatial_dimension_angle_deg,
     parse_spatial_dimension_length_mm, rotate_connected_endpoint_to_angle,
 };
+#[path = "spatial_sketch_accessors.rs"]
+mod accessors;
 #[path = "spatial_sketch_edit_helpers.rs"]
 mod edit_helpers;
 #[path = "spatial_sketch_equal.rs"]
@@ -48,6 +50,9 @@ mod projected_2d;
 pub use projected_2d::{
     SpatialSketchCircle, SpatialSketchProjectedFrom2d, project_2d_circle_onto_plane,
 };
+#[path = "spatial_sketch_planar_link.rs"]
+mod planar_link;
+pub use planar_link::SpatialSketchPlanarPointLink;
 #[path = "spatial_sketch_silhouette.rs"]
 mod silhouette;
 pub use silhouette::{
@@ -149,34 +154,19 @@ pub struct SpatialSketch {
     lines: Vec<SpatialSketchLine>,
     arcs: Vec<SpatialSketchArc>,
     splines: Vec<SpatialSketchControlVertexSpline>,
-    curves_on_face: Vec<SpatialSketchCurveOnFace>,
-    included_curves: Vec<SpatialSketchIncludedCurve>,
-    intersection_curves: Vec<SpatialSketchIntersectionCurve>,
-    projected_curves: Vec<SpatialSketchProjectedCurve>,
-    circles: Vec<SpatialSketchCircle>,
-    projected_from_2d: Vec<SpatialSketchProjectedFrom2d>,
-    silhouette_curves: Vec<SpatialSketchSilhouetteCurve>,
-    equation_curves: Vec<SpatialSketchEquationCurve>,
     center_points: Vec<SketchEntityId>,
     helices: Vec<SpatialSketchHelix>,
     constraints: Vec<SpatialSketchCoincident>,
     axis_constraints: Vec<SpatialSketchAxisConstraint>,
-    fix_constraints: Vec<SpatialSketchFixConstraint>,
-    colinear_constraints: Vec<SpatialSketchColinearConstraint>,
-    equal_constraints: Vec<SpatialSketchEqualConstraint>,
-    parallel_constraints: Vec<SpatialSketchParallelConstraint>,
-    perpendicular_constraints: Vec<SpatialSketchPerpendicularConstraint>,
-    tangent_constraints: Vec<SpatialSketchTangentConstraint>,
-    on_face_constraints: Vec<SpatialSketchOnFaceConstraint>,
-    smooth_constraints: Vec<SpatialSketchSmoothConstraint>,
+    extra_constraints: edit_helpers::SpatialSketchExtraConstraints,
     length_annotations: Vec<SpatialSketchLengthAnnotation>,
     radius_annotations: Vec<SpatialSketchRadiusAnnotation>,
-    dimensions: Vec<SpatialSketchDimension>,
+    extended: edit_helpers::SpatialSketchExtended,
     visible: bool,
 }
 
 /// Serialized spatial geometry, validated when restored into a document.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SpatialSketchRecipe {
     pub id: DocumentSketchId,
@@ -199,6 +189,8 @@ pub struct SpatialSketchRecipe {
     pub circles: Vec<SpatialSketchCircle>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub projected_from_2d: Vec<SpatialSketchProjectedFrom2d>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub planar_point_links: Vec<SpatialSketchPlanarPointLink>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub silhouette_curves: Vec<SpatialSketchSilhouetteCurve>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -239,6 +231,11 @@ pub struct SpatialSketchRecipe {
 
 impl SpatialSketch {
     /// Construct a validated spatial sketch from raw point `(id, xyz)` and line `(id, [p0, p1])` tuples.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let s = oblikovati_sketch::Sketch3D::from_point_line_coords(oblikovati_sketch::DocumentSketchId(1), None, [(oblikovati_sketch::SketchEntityId(1), [0.0; 3])], []).unwrap(); assert_eq!(s.points().len(), 1);
+    /// ```
     pub fn from_point_line_coords(
         id: DocumentSketchId,
         name: Option<String>,
@@ -283,6 +280,11 @@ impl SpatialSketch {
         Self::with_full_geometry(id, name, points, lines, helices, vec![], vec![], visible)
     }
     /// Validate a sketch including constraints, length annotations, helices, and visibility.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let s = oblikovati_sketch::Sketch3D::with_full_geometry(oblikovati_sketch::DocumentSketchId(1), None, vec![], vec![], vec![], vec![], vec![], true).unwrap(); assert!(s.points().is_empty());
+    /// ```
     #[allow(clippy::too_many_arguments)]
     pub fn with_full_geometry(
         id: DocumentSketchId,
@@ -308,136 +310,118 @@ impl SpatialSketch {
         )
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn build_validated(
-        id: DocumentSketchId,
-        name: Option<String>,
-        points: Vec<SpatialSketchPoint>,
-        lines: Vec<SpatialSketchLine>,
-        arcs: Vec<SpatialSketchArc>,
-        splines: Vec<SpatialSketchControlVertexSpline>,
-        center_points: Vec<SketchEntityId>,
-        helices: Vec<SpatialSketchHelix>,
-        constraints: Vec<SpatialSketchCoincident>,
-        axis_constraints: Vec<SpatialSketchAxisConstraint>,
-        fix_constraints: Vec<SpatialSketchFixConstraint>,
-        colinear_constraints: Vec<SpatialSketchColinearConstraint>,
-        equal_constraints: Vec<SpatialSketchEqualConstraint>,
-        parallel_constraints: Vec<SpatialSketchParallelConstraint>,
-        perpendicular_constraints: Vec<SpatialSketchPerpendicularConstraint>,
-        tangent_constraints: Vec<SpatialSketchTangentConstraint>,
-        length_annotations: Vec<SpatialSketchLengthAnnotation>,
-        radius_annotations: Vec<SpatialSketchRadiusAnnotation>,
-        visible: bool,
-    ) -> Result<Self, String> {
-        if id.0 == 0 {
-            return Err(format!(
-                "spatial sketch {id:?}: expected a nonzero identity"
-            ));
-        }
-        validate::validate_geometry(
-            &points,
-            &lines,
-            &arcs,
-            &splines,
-            &center_points,
-            &helices,
-            &constraints,
-            &axis_constraints,
-            &fix_constraints,
-            &colinear_constraints,
-            &equal_constraints,
-            &parallel_constraints,
-            &perpendicular_constraints,
-            &tangent_constraints,
-            &length_annotations,
-            &radius_annotations,
-        )?;
-        Ok(Self {
-            id,
-            name,
-            points,
-            lines,
-            arcs,
-            splines,
-            curves_on_face: Vec::new(),
-            included_curves: Vec::new(),
-            intersection_curves: Vec::new(),
-            projected_curves: Vec::new(),
-            circles: Vec::new(),
-            projected_from_2d: Vec::new(),
-            silhouette_curves: Vec::new(),
-            equation_curves: Vec::new(),
-            center_points,
-            helices,
-            constraints,
-            axis_constraints,
-            fix_constraints,
-            colinear_constraints,
-            equal_constraints,
-            parallel_constraints,
-            perpendicular_constraints,
-            tangent_constraints,
-            on_face_constraints: Vec::new(),
-            smooth_constraints: Vec::new(),
-            length_annotations,
-            radius_annotations,
-            dimensions: Vec::new(),
-            visible,
-        })
+    fn build_validated(core: edit_helpers::SpatialSketchCoreInput) -> Result<Self, String> {
+        validate_sketch_id(core.id)?;
+        validate::validate_core_geometry(&core)?;
+        Ok(Self::from_validated_core(core))
     }
 
-    /// Rename the sketch without modifying geometry.
-    pub fn with_name(mut self, name: Option<String>) -> Self {
-        self.name = name;
-        self
+    fn from_validated_core(core: edit_helpers::SpatialSketchCoreInput) -> Self {
+        Self {
+            id: core.id,
+            name: core.name,
+            points: core.points,
+            lines: core.lines,
+            arcs: core.arcs,
+            splines: core.splines,
+            center_points: core.center_points,
+            helices: core.helices,
+            constraints: core.constraints,
+            axis_constraints: core.axis_constraints,
+            extra_constraints: core.extra_constraints,
+            length_annotations: core.length_annotations,
+            radius_annotations: core.radius_annotations,
+            extended: edit_helpers::SpatialSketchExtended::default(),
+            visible: core.visible,
+        }
     }
-    /// Set visibility without modifying geometry; example: `sketch.with_visible(false)`.
-    pub fn with_visible(mut self, visible: bool) -> Self {
-        self.visible = visible;
-        self
+
+    /// Capture validated geometry into a serializable [`SpatialSketchRecipe`].
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_sketch::Sketch3D;
+    /// fn snapshot(sketch: &Sketch3D) {
+    ///     let _ = sketch.recipe();
+    /// }
+    /// ```
+    pub fn recipe(&self) -> SpatialSketchRecipe {
+        let mut recipe = self.core_recipe();
+        self.fill_extra_constraint_recipe(&mut recipe);
+        self.fill_extended_recipe(&mut recipe);
+        recipe
     }
-    pub fn id(&self) -> DocumentSketchId {
-        self.id
+
+    fn core_recipe(&self) -> SpatialSketchRecipe {
+        SpatialSketchRecipe {
+            id: self.id,
+            name: self.name.clone(),
+            points: self.points.clone(),
+            lines: self.lines.clone(),
+            arcs: self.arcs.clone(),
+            splines: self.splines.clone(),
+            center_points: self.center_points.clone(),
+            helices: self.helices.clone(),
+            constraints: self.constraints.clone(),
+            axis_constraints: self.axis_constraints.clone(),
+            length_annotations: self.length_annotations.clone(),
+            radius_annotations: self.radius_annotations.clone(),
+            visible: self.visible,
+            ..SpatialSketchRecipe::default()
+        }
     }
-    pub fn name(&self) -> Option<&str> {
-        self.name.as_deref()
+
+    fn fill_extra_constraint_recipe(&self, recipe: &mut SpatialSketchRecipe) {
+        let extra = &self.extra_constraints;
+        recipe.fix_constraints = extra.fix_constraints.clone();
+        recipe.colinear_constraints = extra.colinear_constraints.clone();
+        recipe.equal_constraints = extra.equal_constraints.clone();
+        recipe.parallel_constraints = extra.parallel_constraints.clone();
+        recipe.perpendicular_constraints = extra.perpendicular_constraints.clone();
+        recipe.tangent_constraints = extra.tangent_constraints.clone();
     }
-    pub fn points(&self) -> &[SpatialSketchPoint] {
-        &self.points
+
+    fn fill_extended_recipe(&self, recipe: &mut SpatialSketchRecipe) {
+        let ext = &self.extended;
+        recipe.curves_on_face = ext.curves_on_face.clone();
+        recipe.included_curves = ext.included_curves.clone();
+        recipe.intersection_curves = ext.intersection_curves.clone();
+        recipe.projected_curves = ext.projected_curves.clone();
+        recipe.circles = ext.circles.clone();
+        recipe.projected_from_2d = ext.projected_from_2d.clone();
+        recipe.planar_point_links = ext.planar_point_links.clone();
+        recipe.silhouette_curves = ext.silhouette_curves.clone();
+        recipe.equation_curves = ext.equation_curves.clone();
+        recipe.on_face_constraints = ext.on_face_constraints.clone();
+        recipe.smooth_constraints = ext.smooth_constraints.clone();
+        recipe.dimensions = ext.dimensions.clone();
     }
-    pub fn lines(&self) -> &[SpatialSketchLine] {
-        &self.lines
+
+    /// Validate saved geometry and construct a [`SpatialSketch`].
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_sketch::Sketch3D;
+    /// fn roundtrip(sketch: &Sketch3D) -> Result<Sketch3D, String> {
+    ///     let recipe = sketch.recipe();
+    ///     Sketch3D::from_recipe(&recipe)
+    /// }
+    /// ```
+    pub fn from_recipe(recipe: &SpatialSketchRecipe) -> Result<Self, String> {
+        let core = edit_helpers::SpatialSketchCoreInput::from_recipe(recipe);
+        let mut built = Self::build_validated(core)?;
+        built.apply_validated_extended(edit_helpers::SpatialSketchExtended::from_recipe(recipe))?;
+        Ok(built)
     }
-    pub fn arcs(&self) -> &[SpatialSketchArc] {
-        &self.arcs
+}
+
+fn validate_sketch_id(id: DocumentSketchId) -> Result<(), String> {
+    if id.0 == 0 {
+        return Err(format!(
+            "spatial sketch {id:?}: expected a nonzero identity"
+        ));
     }
-    pub fn center_points(&self) -> &[SketchEntityId] {
-        &self.center_points
-    }
-    pub fn is_center_point(&self, id: SketchEntityId) -> bool {
-        self.center_points.contains(&id)
-    }
-    pub fn helices(&self) -> &[SpatialSketchHelix] {
-        &self.helices
-    }
-    pub fn point(&self, id: SketchEntityId) -> Option<&SpatialSketchPoint> {
-        self.points.iter().find(|point| point.id == id)
-    }
-    pub fn line(&self, id: SketchEntityId) -> Option<&SpatialSketchLine> {
-        self.lines.iter().find(|line| line.id == id)
-    }
-    pub fn line_endpoints(&self, line: &SpatialSketchLine) -> Option<([f64; 3], [f64; 3])> {
-        let a = self.point(line.endpoints[0])?.position;
-        let b = self.point(line.endpoints[1])?.position;
-        Some((a, b))
-    }
-    pub fn constraints(&self) -> &[SpatialSketchCoincident] {
-        &self.constraints
-    }
-    pub fn axis_constraints(&self) -> &[SpatialSketchAxisConstraint] {
-        &self.axis_constraints
-    }
+    Ok(())
 }
 
 /// Geometry creation mode when importing tabular point data into a 3D sketch.
@@ -454,6 +438,11 @@ impl SpatialPointImportMode {
     pub const ALL: [Self; 3] = [Self::CreatePoints, Self::CreateLines, Self::CreateSpline];
 
     /// User-facing radio label for this import mode.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let label = oblikovati_sketch::legacy::spatial_sketch::SpatialPointImportMode::CreatePoints.label(); assert!(!label.is_empty());
+    /// ```
     pub fn label(self) -> &'static str {
         match self {
             Self::CreatePoints => "Create points",

@@ -29,7 +29,10 @@ pub(crate) fn run_cli(root: &Path, runner: &dyn Runner, action: &str) -> BuildRe
         root,
         python,
         &["-B", "tools/bdd/behavior_cli.py", action],
-        &[("OBK_SCENARIO_LEDGER_TOOL", &executable)],
+        &[
+            ("OBK_SCENARIO_LEDGER_TOOL", &executable),
+            ("PYTHONUTF8", "1"),
+        ],
     )?;
     write_stdout(&output)
 }

@@ -5,6 +5,9 @@ mod tools;
 
 use super::{
     extrusion_pattern::{occurrence_name, pattern_failure},
+    pattern_flip_cut::{
+        FlippedCutTarget, FlippedOccurrenceApply, PatternPrismSeed, SeedToolRequest, is_flipped_cut,
+    },
     *,
 };
 use crate::{
@@ -16,8 +19,8 @@ use crate::{
         rectangular_pattern::PatternBoundaryInclusion,
         sketch_prism::PrismBoolean,
     },
-    history::ResolvedDocumentSketch,
     identity::ReferenceEnvelope,
+    kernel::prism::named::blend::extrusion_boolean::BooleanTool,
 };
 use tools::{
     apply_translation, build_chamfer_seed_wedges, dot3, face_vertices, policy_resolution, sub3,
@@ -105,43 +108,74 @@ impl CertifiedNamedSolidEvaluator<'_> {
         occurrences: &[ExtrusionPatternOccurrence],
         body_parent: &[u8],
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let failure = |cause| pattern_failure(feature, cause);
-        let policy = self
-            .resolution
-            .ok_or_else(|| failure("expected certified prism replay".into()))?;
-        let seed = self
-            .evaluate_certified_prism(
-                source.source,
-                policy,
-                ResolvedSketchPrism {
-                    sketch: ResolvedDocumentSketch {
-                        ..source.prism.sketch
-                    },
-                    sweep_start: source.prism.sweep_start,
-                    selection: source.prism.selection,
-                    additional_outputs: source.prism.additional_outputs,
-                    displacement: source.prism.displacement,
-                    taper_radians: source.prism.taper_radians,
-                    symmetric: source.prism.symmetric,
-                    flip_side_to_cut: false,
-                },
-            )
-            .map_err(|cause| PartFeatureFailure::Kernel(cause.for_feature(feature)))?;
-        let mut tools = Vec::with_capacity(occurrences.len());
-        for &occurrence in occurrences {
-            let marker = occurrence_name(self.document, feature, source.source, occurrence)
-                .map_err(failure)?;
-            let tool = seed
-                .transformed_boolean_tool(
-                    self.history,
-                    self.document,
-                    super::move_body_evaluation::to_rigid_motion(&occurrence.motion),
-                    &marker,
-                )
-                .map_err(|cause| failure(format!("cell {:?}: {cause}", occurrence.offset)))?;
-            tools.push(tool);
+        let seed = self.evaluate_pattern_prism_seed(feature, source)?;
+        if is_flipped_cut(source) {
+            let target = FlippedCutTarget::strict(feature, body, body_parent);
+            return self.apply_flipped_feature_prism_pattern(target, source, &seed, occurrences);
         }
+        let tools = self.build_feature_prism_tools(feature, source, &seed, occurrences)?;
         self.apply_pattern_tools(feature, body, tools, source.operation, body_parent)
+    }
+
+    fn build_feature_prism_tools(
+        &self,
+        feature: FeatureId,
+        source: &PatternPrismSource<'_>,
+        seed: &PatternPrismSeed,
+        occurrences: &[ExtrusionPatternOccurrence],
+    ) -> Result<Vec<BooleanTool>, PartFeatureFailure<EvaluationFailure>> {
+        let mut tools = Vec::with_capacity(occurrences.len());
+        for (occ_idx, &occ) in occurrences.iter().enumerate() {
+            self.append_feature_prism_step(feature, source, seed, (occ_idx, occ), &mut tools)?;
+        }
+        Ok(tools)
+    }
+
+    fn append_feature_prism_step(
+        &self,
+        feature: FeatureId,
+        source: &PatternPrismSource<'_>,
+        seed: &PatternPrismSeed,
+        (occ_idx, occ): (usize, ExtrusionPatternOccurrence),
+        tools: &mut Vec<BooleanTool>,
+    ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
+        let marker = occurrence_name(self.document, feature, source.source, occ)
+            .map_err(|cause| pattern_failure(feature, cause))?;
+        let req = SeedToolRequest::new(feature, source, seed, &occ.motion, &marker, occ_idx);
+        self.append_transformed_seed_tools(&req, tools)
+            .map_err(|cause| pattern_failure(feature, format!("cell {:?}: {cause}", occ.offset)))
+    }
+
+    fn apply_flipped_feature_prism_pattern(
+        &self,
+        target: FlippedCutTarget<'_>,
+        source: &PatternPrismSource<'_>,
+        seed: &PatternPrismSeed,
+        occurrences: &[ExtrusionPatternOccurrence],
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let mut current = target.body.clone();
+        for (occ_idx, &occ) in occurrences.iter().enumerate() {
+            let step_target = FlippedCutTarget {
+                body: &current,
+                ..target
+            };
+            current = self.apply_flipped_feature_step(step_target, source, seed, (occ_idx, occ))?;
+        }
+        Ok(current)
+    }
+
+    fn apply_flipped_feature_step(
+        &self,
+        target: FlippedCutTarget<'_>,
+        source: &PatternPrismSource<'_>,
+        seed: &PatternPrismSeed,
+        (occ_idx, occ): (usize, ExtrusionPatternOccurrence),
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let marker = occurrence_name(self.document, target.feature, source.source, occ)
+            .map_err(|cause| pattern_failure(target.feature, cause))?;
+        let tag = format!("flip-cut-s{}-o{}", source.source.0, occ_idx + 1);
+        let req = FlippedOccurrenceApply::new(target, source, seed, &occ.motion, &marker, &tag);
+        self.apply_flipped_pattern_cut_occurrence(req)
     }
 
     fn apply_chamfer_pattern(
@@ -187,114 +221,104 @@ impl CertifiedNamedSolidEvaluator<'_> {
         occurrences: &[ExtrusionPatternOccurrence],
         body_parent: &[u8],
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let failure = |cause| pattern_failure(feature, cause);
-        let base_shape = body
-            .native_shape(self.history, self.document)
-            .map_err(failure)?;
-        let resolution = self.resolution.map(policy_resolution);
         if body.is_surface() {
             return self.apply_surface_body_pattern(
                 feature,
                 body,
-                base_shape,
                 solid_source,
                 occurrences,
                 body_parent,
-                resolution,
             );
         }
-        let mut tools = Vec::with_capacity(occurrences.len());
-        for &occurrence in occurrences {
-            let marker = occurrence_name(self.document, feature, solid_source, occurrence)
-                .map_err(failure)?;
-            let tool = transform_shape_to_tool(
-                self.document,
-                feature,
-                base_shape,
-                &occurrence.motion,
-                &marker,
-                0,
-                resolution,
-            )
+        let failure = |cause| pattern_failure(feature, cause);
+        let tools = self
+            .build_body_pattern_tools(feature, body, solid_source, occurrences)
             .map_err(failure)?;
-            tools.push(tool);
-        }
         self.apply_pattern_tools(feature, body, tools, PrismBoolean::Join, body_parent)
     }
 
-    #[allow(clippy::too_many_arguments)]
+    fn build_body_pattern_tools(
+        &self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        solid_source: FeatureId,
+        occurrences: &[ExtrusionPatternOccurrence],
+    ) -> Result<Vec<BooleanTool>, String> {
+        let base_shape = body.native_shape(self.history, self.document)?;
+        let resolution = self.resolution.map(policy_resolution);
+        occurrences
+            .iter()
+            .map(|&occ| {
+                let marker = occurrence_name(self.document, feature, solid_source, occ)?;
+                transform_shape_to_tool(
+                    self.document,
+                    feature,
+                    base_shape,
+                    &occ.motion,
+                    &marker,
+                    0,
+                    resolution,
+                )
+            })
+            .collect()
+    }
+
     fn apply_surface_body_pattern(
         &self,
         feature: FeatureId,
         body: &NamedSolid,
-        base_shape: &Shape,
         solid_source: FeatureId,
         occurrences: &[ExtrusionPatternOccurrence],
         body_parent: &[u8],
-        resolution: Option<PrismResolution>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        use martensite_tkbrep::{
-            topexp::Explorer,
-            topods::{Builder, Shell},
-        };
-        use martensite_tkg3d::top_abs::ShapeEnum;
+        let fail = |cause| pattern_failure(feature, cause);
+        let combined = self
+            .build_surface_pattern_shell(feature, body, solid_source, occurrences)
+            .map_err(fail)?;
+        self.name_surface_pattern_shell(feature, body, body_parent, combined)
+            .map_err(fail)
+    }
 
-        let failure = |cause| pattern_failure(feature, cause);
-        let builder = Builder;
-        let mut shell = Shell::default();
-        builder.make_shell(&mut shell);
-        let mut combined = shell.into_shape();
+    fn name_surface_pattern_shell(
+        &self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        body_parent: &[u8],
+        combined: Shape,
+    ) -> Result<NamedSolid, String> {
+        let deleted = body.prior_non_body_keys(self.history, self.document, body_parent)?;
+        let res = self.resolution.map(policy_resolution);
+        let topology =
+            BlendNamedTopology::from_trimmed_shell_preserving_body(PreservedDerivedBody {
+                history: self.history,
+                document: self.document,
+                feature,
+                primary_body: body_parent.to_vec(),
+                deleted,
+                shape: combined,
+                resolution: res,
+            })?
+            .inherit_splits_from(body);
+        Ok(NamedSolid::Derived(Box::new(topology)))
+    }
 
-        let add_faces = |src: &Shape, dst: &mut Shape| -> Result<(), String> {
-            let mut exp = Explorer::new(src, ShapeEnum::Face, ShapeEnum::Shape)
-                .map_err(|e| format!("surface pattern face explorer: {e}"))?;
-            for face in &mut exp {
-                builder
-                    .add(dst, &face)
-                    .map_err(|e| format!("surface pattern add face: {e}"))?;
-            }
-            Ok(())
-        };
-
+    fn build_surface_pattern_shell(
+        &self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        solid_source: FeatureId,
+        occurrences: &[ExtrusionPatternOccurrence],
+    ) -> Result<Shape, String> {
+        let base_shape = body.native_shape(self.history, self.document)?;
+        let mut combined = empty_surface_shell();
         let mut base_copy =
             crate::kernel::checked_shape::copy_shape(base_shape, "surface pattern seed")
-                .map_err(|e| failure(e.to_string()))?;
-        add_faces(
-            base_copy.shape().map_err(|e| failure(e.to_string()))?,
-            &mut combined,
-        )
-        .map_err(failure)?;
-
-        for &occurrence in occurrences {
-            let marker = occurrence_name(self.document, feature, solid_source, occurrence)
-                .map_err(failure)?;
-            let tool = transform_shape_to_tool(
-                self.document,
-                feature,
-                base_shape,
-                &occurrence.motion,
-                &marker,
-                0,
-                resolution,
-            )
-            .map_err(failure)?;
-            add_faces(&tool.shape, &mut combined).map_err(failure)?;
+                .map_err(|e| e.to_string())?;
+        append_shell_faces(base_copy.shape().map_err(|e| e.to_string())?, &mut combined)?;
+        for tool in self.build_body_pattern_tools(feature, body, solid_source, occurrences)? {
+            append_shell_faces(&tool.shape, &mut combined)?;
         }
-
-        let deleted = body
-            .prior_non_body_keys(self.history, self.document, body_parent)
-            .map_err(failure)?;
-        let topology = BlendNamedTopology::from_trimmed_shell_preserving_body(
-            self.history,
-            self.document,
-            feature,
-            body_parent.to_vec(),
-            deleted,
-            combined,
-            resolution,
-        )
-        .map_err(failure)?;
-        Ok(NamedSolid::Derived(Box::new(topology)))
+        Ok(combined)
     }
 
     fn pattern_seed_centroid(
@@ -399,4 +423,24 @@ fn filter_occurrences_by_boundary(
         }
     }
     Ok(kept)
+}
+
+fn empty_surface_shell() -> Shape {
+    use martensite_tkbrep::topods::{Builder, Shell};
+    let mut shell = Shell::default();
+    Builder.make_shell(&mut shell);
+    shell.into_shape()
+}
+
+fn append_shell_faces(src: &Shape, dst: &mut Shape) -> Result<(), String> {
+    use martensite_tkbrep::{topexp::Explorer, topods::Builder};
+    use martensite_tkg3d::top_abs::ShapeEnum;
+    let mut exp = Explorer::new(src, ShapeEnum::Face, ShapeEnum::Shape)
+        .map_err(|e| format!("surface pattern face explorer: {e}"))?;
+    for face in &mut exp {
+        Builder
+            .add(dst, &face)
+            .map_err(|e| format!("surface pattern add face: {e}"))?;
+    }
+    Ok(())
 }

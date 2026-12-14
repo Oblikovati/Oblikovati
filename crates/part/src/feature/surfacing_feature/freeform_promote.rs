@@ -130,17 +130,28 @@ pub fn freeform_to_subd_cage<S: crate::eval_source::PartEvalSource + ?Sized>(
 pub(crate) fn promote_freeform_face(
     snapshot: &DocumentSnapshot,
     def: &FreeformDefinition,
-    face_index: usize,
+    target: (usize, Option<&str>),
+    owner_name: (crate::feature::FeatureId, &str),
 ) -> Result<(NurbsSurfacePatch, Option<BrepBodyModel>), String> {
     let cage = freeform_to_subd_cage(snapshot, def)?;
     let conv = subd_to_nurbs_patches(&cage, 1).map_err(|e| e.to_string())?;
-    let patch = conv.patches.get(face_index).cloned().ok_or_else(|| {
-        format!(
-            "freeform face_index {face_index} out of range 0..{}",
-            conv.patches.len()
-        )
-    })?;
+    let idx = resolve_freeform_face_idx(conv.patches.len(), target, owner_name)?;
+    let n = conv.patches.len();
+    let patch = conv
+        .patches
+        .get(idx)
+        .cloned()
+        .ok_or_else(|| format!("freeform face {idx} out of 0..{n}"))?;
     Ok((patch, Some(conv.brep_body)))
+}
+
+fn resolve_freeform_face_idx(
+    len: usize,
+    (face_index, ref_key): (usize, Option<&str>),
+    (owner, name): (crate::feature::FeatureId, &str),
+) -> Result<usize, String> {
+    let tags = &["freeform-surface", "freeform"];
+    super::inputs_face_key::resolve_tagged_face_index(len, tags, name, face_index, ref_key, owner)
 }
 
 pub(crate) fn promote_brep_body_face(

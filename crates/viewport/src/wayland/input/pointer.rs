@@ -18,7 +18,10 @@ impl PointerHandler for WindowState {
         pointer: &wl_pointer::WlPointer,
         events: &[PointerEvent],
     ) {
-        let Some(seat) = pointer.data::<PointerData>().map(|data| data.seat()) else {
+        let Some(seat) = pointer
+            .data::<PointerData>()
+            .map(|pointer_state| pointer_state.seat())
+        else {
             return;
         };
         for event in events {
@@ -38,10 +41,7 @@ impl WindowState {
     ) {
         let position = self.scale.surface_point(event.position);
         match event.kind {
-            PointerEventKind::Enter { .. } => {
-                self.input.cursor = None;
-                self.point_at(connection, position);
-            }
+            PointerEventKind::Enter { .. } => self.handle_enter(connection, position),
             PointerEventKind::Motion { .. } => self.point_at(connection, position),
             PointerEventKind::Leave { .. } => self.input.scroll_remainder = 0.,
             PointerEventKind::Press { serial, button, .. } => {
@@ -50,12 +50,19 @@ impl WindowState {
             PointerEventKind::Release { serial, button, .. } => {
                 self.pointer_button(seat, serial, button, false, position);
             }
-            PointerEventKind::Axis { vertical, .. } => {
-                let notches = scroll_steps(vertical, &mut self.input.scroll_remainder);
-                if notches != 0 {
-                    self.send_input(ViewportInput::Wheel { notches, position });
-                }
-            }
+            PointerEventKind::Axis { vertical, .. } => self.handle_axis(vertical, position),
+        }
+    }
+
+    fn handle_enter(&mut self, connection: &Connection, position: [i32; 2]) {
+        self.input.cursor = None;
+        self.point_at(connection, position);
+    }
+
+    fn handle_axis(&mut self, vertical: AxisScroll, position: [i32; 2]) {
+        let notches = scroll_steps(vertical, &mut self.input.scroll_remainder);
+        if notches != 0 {
+            self.send_input(ViewportInput::Wheel { notches, position });
         }
     }
 
@@ -191,27 +198,5 @@ fn scroll_steps(scroll: AxisScroll, carry: &mut f64) -> i32 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn resize_corners_take_priority_and_inside_title_is_a_control() {
-        assert_eq!(
-            resize_edge([638, 2], [640, 480], 6),
-            Some((ResizeEdge::TopRight, CursorIcon::NeResize))
-        );
-        assert_eq!(resize_edge([570, 16], [640, 480], 6), None);
-    }
-
-    #[test]
-    fn high_resolution_scroll_accumulates_fractional_notches() {
-        let mut carry = 0.;
-        let tick = AxisScroll {
-            absolute: 2.,
-            value120: -60,
-            ..Default::default()
-        };
-        assert_eq!(scroll_steps(tick, &mut carry), 0);
-        assert_eq!(scroll_steps(tick, &mut carry), 1);
-    }
-}
+#[path = "pointer_tests.rs"]
+mod tests;

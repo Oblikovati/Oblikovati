@@ -307,3 +307,100 @@ fn owner_dispatch_enforces_worker_thread_queue_timeout_deferral_and_panic_contai
     owner.close();
     let _ = PollingDispatchWakeup.wake();
 }
+
+#[test]
+fn new_documents_default_to_isometric_and_saved_documents_restore_latest_camera() {
+    use crate::CameraState;
+    use oblikovati_api::types::{ORTHOGRAPHIC_PROJECTION, PERSPECTIVE_PROJECTION};
+    use oblikovati_storage::{PackageFileReader as _, RawDocumentPackage};
+
+    let mut guids = SeqGuids(900);
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+
+    // New Part defaults to isometric camera.
+    let part_id = ws
+        .create_document(DocumentKind::Part, "PartA", "0.170.0", &mut guids)
+        .unwrap();
+    assert_eq!(*ws.camera(), CameraState::default());
+
+    // Move camera on PartA and save it.
+    let custom_part = CameraState {
+        eye: [18.0, 5.0, 22.0],
+        target: [1.0, 2.0, 3.0],
+        up: [0.0, 1.0, 0.0],
+        fov_degrees: 35.0,
+        orthographic: false,
+    };
+    *ws.camera_mut() = custom_part.clone();
+    ws.state.set_camera_projection(PERSPECTIVE_PROJECTION);
+    ws.save_document_as(part_id, Path::new("/cam_part.opd"), "0.170.0", &mut guids)
+        .unwrap();
+
+    // Creating a new Assembly resets the active camera to isometric default.
+    let asm_id = ws
+        .create_document(DocumentKind::Assembly, "AsmA", "0.170.0", &mut guids)
+        .unwrap();
+    assert_eq!(*ws.camera(), CameraState::default());
+    assert_eq!(ws.state.camera_projection(), ORTHOGRAPHIC_PROJECTION);
+
+    // Move camera on Assembly and save it.
+    let custom_asm = CameraState {
+        eye: [-14.0, 19.0, 7.0],
+        target: [0.0, -1.0, 2.0],
+        up: [0.0, 1.0, 0.0],
+        fov_degrees: 50.0,
+        orthographic: true,
+    };
+    *ws.camera_mut() = custom_asm.clone();
+    ws.save_document_as(asm_id, Path::new("/cam_asm.oad"), "0.170.0", &mut guids)
+        .unwrap();
+
+    // Close both, then re-open saved Part and Assembly: each restores its latest saved camera.
+    ws.close_document(asm_id, true).unwrap();
+    ws.close_document(part_id, true).unwrap();
+
+    let reopened_part = ws
+        .open_document(Path::new("/cam_part.opd"), "0.170.0", &mut guids)
+        .unwrap();
+    assert_eq!(ws.camera().eye, custom_part.eye);
+    assert_eq!(ws.camera().target, custom_part.target);
+    assert_eq!(ws.camera().up, custom_part.up);
+    assert!((ws.camera().fov_degrees - custom_part.fov_degrees).abs() < 1e-9);
+    assert!(!ws.camera().orthographic);
+    assert_eq!(ws.state.camera_projection(), PERSPECTIVE_PROJECTION);
+
+    let reopened_asm = ws
+        .open_document(Path::new("/cam_asm.oad"), "0.170.0", &mut guids)
+        .unwrap();
+    assert_eq!(ws.camera().eye, custom_asm.eye);
+    assert_eq!(ws.camera().target, custom_asm.target);
+    assert!((ws.camera().fov_degrees - custom_asm.fov_degrees).abs() < 1e-9);
+    assert!(ws.camera().orthographic);
+    assert_eq!(ws.state.camera_projection(), ORTHOGRAPHIC_PROJECTION);
+    ws.close_document(reopened_asm, true).unwrap();
+    ws.close_document(reopened_part, true).unwrap();
+
+    // Opening a pre-existing file with NO saved camera defaults to isometric.
+    let legacy = RawDocumentPackage::empty(DocumentKind::Part, "LegacyNoCam")
+        .encode()
+        .unwrap();
+    ws.files_mut()
+        .insert(Path::new("/legacy_no_cam.opd"), legacy)
+        .unwrap();
+    let legacy_id = ws
+        .open_document(Path::new("/legacy_no_cam.opd"), "0.170.0", &mut guids)
+        .unwrap();
+    assert_eq!(*ws.camera(), CameraState::default());
+    assert_eq!(ws.state.camera_projection(), ORTHOGRAPHIC_PROJECTION);
+    ws.close_document(legacy_id, true).unwrap();
+
+    // Drawings do not persist a 3D viewport camera.
+    let drawing_id = ws
+        .create_document(DocumentKind::Drawing, "Sheet1", "0.170.0", &mut guids)
+        .unwrap();
+    ws.save_document_as(drawing_id, Path::new("/sheet.odd"), "0.170.0", &mut guids)
+        .unwrap();
+    let drawing_bytes = ws.files.read(Path::new("/sheet.odd")).unwrap();
+    let drawing_pkg = RawDocumentPackage::decode(&drawing_bytes).unwrap();
+    assert_eq!(drawing_pkg.restore_saved_camera().unwrap(), None);
+}

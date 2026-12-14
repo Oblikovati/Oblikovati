@@ -32,6 +32,7 @@ mod hole_evaluation;
 mod incremental;
 mod mark_evaluation;
 mod mirror_evaluation;
+mod mirror_solid_evaluation;
 mod move_body_evaluation;
 pub use checkpoints::{CheckpointedPart, PartReplayCheckpoints};
 pub use incremental::IncrementalPartReplay;

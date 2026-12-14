@@ -168,3 +168,17 @@ fn windows_ci_disables_kache_caps_build_jobs_and_bounds_nextest_timeouts() {
         3
     );
 }
+
+#[test]
+fn non_linux_ci_avoids_extra_ubuntu_ledger_job_and_publish_stages_per_platform_feeds() {
+    let ci = include_str!("../../../.github/workflows/ci.yml");
+    assert!(
+        !ci.contains("behavior-ledger:"),
+        "Windows and macOS workflow runs must run only their own native jobs (#4343)"
+    );
+
+    let publish = include_str!("../../../.github/workflows/publish.yml");
+    assert!(publish.contains("cp \"dist/update-manifest-$PLATFORM.json\""));
+    assert!(publish.contains("cp \"dist/update-manifest-$PLATFORM.json.sig\""));
+    assert!(publish.contains("cp \"dist/release-manifest-$PLATFORM.json\""));
+}

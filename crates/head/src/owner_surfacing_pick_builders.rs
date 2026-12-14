@@ -360,6 +360,7 @@ impl SurfacingToolSession {
                         base_surface,
                         magnitude,
                         axis,
+                        axis_origin: None,
                         range_min,
                         range_max,
                         lattice_counts,

@@ -1,0 +1,303 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Wire handlers for canonical F07 surface alignment, rebuild, and fairing deserializing
+//! `oblikovati_api::wire::featureargs::{AlignSurface, RebuildSurface, FairSurface}` (#4254, #4261).
+
+use crate::{
+    document::PartDocument,
+    eval::PartEvaluationService,
+    feature::{
+        part::PartFeatureDefinition,
+        surfacing_feature::{SurfacingInputRefs, SurfacingOperation},
+    },
+    features::{
+        wire_helpers::wire_err,
+        wire_surfacing_refs::{
+            ResolvedSurfaceInput, collect_refs, eval_length_expr, eval_scalar_expr,
+            eval_scalar_expr_or, finalize_with_refs, parse_continuity_str,
+            resolve_canonical_surface, resolve_latest_surface_input, single_body_refs,
+        },
+    },
+    surfacing::{
+        align_rebuild::{AlignModifyMode, AlignSurfaceOptions},
+        symmetry::SurfaceBoundaryEdge,
+    },
+};
+use oblikovati_api::wire::featureargs::{
+    AlignSurface, FairSurface, KIND_ALIGN_SURFACE, KIND_FAIR_SURFACE, KIND_REBUILD_SURFACE,
+    RebuildSurface,
+};
+use oblikovati_foundation::DomainError;
+use serde_json::Value;
+
+/// Parse `features.add` for canonical `alignSurface`.
+pub(crate) fn wire_add_align_surface(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    p: &Value,
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    let args: AlignSurface =
+        serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_ALIGN_SURFACE, e))?;
+    let (master, slave) = resolve_align_pair(doc, eval, &args)?;
+    let op = build_align_op(doc, &args, master.patch, slave.patch)?;
+    let refs = SurfacingInputRefs {
+        body_refs: collect_refs([master.geom_ref, slave.geom_ref]),
+        ..Default::default()
+    };
+    finalize_with_refs(doc, KIND_ALIGN_SURFACE, None, op, refs)
+}
+
+type AlignSurfacePair = (ResolvedSurfaceInput, ResolvedSurfaceInput);
+
+fn resolve_align_pair(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    args: &AlignSurface,
+) -> Result<AlignSurfacePair, DomainError> {
+    let (mf, mk) = (args.master_feature_id, args.master_face_key.as_str());
+    let (sf, sk) = (args.slave_feature_id, args.slave_face_key.as_str());
+    let m = resolve_align_side(doc, eval, mf, mk, "alignSurface.master")?;
+    let s = resolve_align_side(doc, eval, sf, sk, "alignSurface.slave")?;
+    Ok((m, s))
+}
+
+fn resolve_align_side(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    fid: u64,
+    face_key: &str,
+    label: &str,
+) -> Result<ResolvedSurfaceInput, DomainError> {
+    resolve_canonical_surface(doc, eval, fid, face_key, "", label)
+}
+
+fn build_align_op(
+    doc: &PartDocument,
+    args: &AlignSurface,
+    master_surface: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
+    slave_surface: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
+) -> Result<SurfacingOperation, DomainError> {
+    Ok(SurfacingOperation::AlignSurface {
+        master_surface,
+        master_edge: parse_boundary_edge(&args.master_edge_key, SurfaceBoundaryEdge::UMax),
+        slave_surface,
+        slave_edge: parse_boundary_edge(&args.slave_edge_key, SurfaceBoundaryEdge::UMin),
+        continuity: parse_continuity_str(&args.continuity, "alignSurface.continuity")?,
+        gap: None,
+        options: parse_align_options(doc, args)?,
+    })
+}
+
+fn parse_boundary_edge(key: &str, default: SurfaceBoundaryEdge) -> SurfaceBoundaryEdge {
+    match key.trim().to_ascii_lowercase().as_str() {
+        "umin" => SurfaceBoundaryEdge::UMin,
+        "umax" => SurfaceBoundaryEdge::UMax,
+        "vmin" => SurfaceBoundaryEdge::VMin,
+        "vmax" => SurfaceBoundaryEdge::VMax,
+        _ => default,
+    }
+}
+
+fn parse_align_options(
+    doc: &PartDocument,
+    args: &AlignSurface,
+) -> Result<Option<AlignSurfaceOptions>, DomainError> {
+    if align_options_blank(args) {
+        return Ok(None);
+    }
+    let ts = eval_scalar_expr_or(doc, &args.tangent_scale, 1.0, "alignSurface.tangentScale")?;
+    let cs = eval_scalar_expr_or(
+        doc,
+        &args.curvature_scale,
+        1.0,
+        "alignSurface.curvatureScale",
+    )?;
+    Ok(Some(AlignSurfaceOptions {
+        modify: parse_modify_mode(&args.modify_mode)?,
+        tangent_scale: ts,
+        curvature_scale: cs,
+    }))
+}
+
+fn align_options_blank(args: &AlignSurface) -> bool {
+    args.modify_mode.trim().is_empty()
+        && args.tangent_scale.trim().is_empty()
+        && args.curvature_scale.trim().is_empty()
+}
+
+fn parse_modify_mode(raw: &str) -> Result<AlignModifyMode, DomainError> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "" | "edge" => Ok(AlignModifyMode::Edge),
+        "project" | "interior" => Ok(AlignModifyMode::Project),
+        other => Err(wire_err(
+            "alignSurface.modifyMode",
+            format!("edge|project|interior, got {other:?}"),
+        )),
+    }
+}
+
+/// Parse `features.add` for canonical `rebuildSurface`.
+pub(crate) fn wire_add_rebuild_surface(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    p: &Value,
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    let args: RebuildSurface =
+        serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_REBUILD_SURFACE, e))?;
+    let base = resolve_align_side(
+        doc,
+        eval,
+        args.target_feature_id,
+        &args.target_face_key,
+        KIND_REBUILD_SURFACE,
+    )?;
+    let op = build_rebuild_op(doc, p, &args, base.patch)?;
+    let refs = single_body_refs(base.geom_ref);
+    finalize_with_refs(doc, KIND_REBUILD_SURFACE, None, op, refs)
+}
+
+fn build_rebuild_op(
+    doc: &PartDocument,
+    p: &Value,
+    args: &RebuildSurface,
+    base_surface: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
+) -> Result<SurfacingOperation, DomainError> {
+    let (u_spans, v_spans) = validate_rebuild_spans(args.spans_u, args.spans_v)?;
+    Ok(SurfacingOperation::RebuildSurface {
+        base_surface,
+        u_degree: parse_rebuild_degree(p, "degreeU", args.degree_u, "rebuildSurface.degreeU")?,
+        v_degree: parse_rebuild_degree(p, "degreeV", args.degree_v, "rebuildSurface.degreeV")?,
+        u_spans,
+        v_spans,
+        non_rational: args.non_rational,
+        max_deviation: parse_opt_length(doc, &args.max_deviation, "rebuildSurface.maxDeviation")?,
+    })
+}
+
+fn validate_rebuild_spans(spans_u: i64, spans_v: i64) -> Result<(usize, usize), DomainError> {
+    if spans_u < 1 || spans_v < 1 {
+        return Err(wire_err(
+            "rebuildSurface.spans",
+            format!("spansU >= 1 and spansV >= 1, got ({spans_u}, {spans_v})"),
+        ));
+    }
+    Ok((spans_u as usize, spans_v as usize))
+}
+
+fn parse_rebuild_degree(p: &Value, key: &str, raw: i64, label: &str) -> Result<usize, DomainError> {
+    let explicit = p.get(key).is_some_and(|v| !v.is_null());
+    if !explicit {
+        return Ok(3);
+    }
+    if raw <= 0 {
+        return Err(wire_err(label, format!("positive degree >= 1, got {raw}")));
+    }
+    Ok(raw as usize)
+}
+
+fn parse_opt_length(
+    doc: &PartDocument,
+    raw: &str,
+    label: &str,
+) -> Result<Option<f64>, DomainError> {
+    if raw.trim().is_empty() {
+        return Ok(None);
+    }
+    eval_length_expr(doc, raw, label).map(Some)
+}
+
+/// Parse `features.add` for canonical `fairSurface`.
+pub(crate) fn wire_add_fair_surface(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    p: &Value,
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    let args: FairSurface =
+        serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_FAIR_SURFACE, e))?;
+    let base = resolve_fair_target(doc, eval, &args)?;
+    let op = build_fair_op(doc, p, &args, base.patch)?;
+    finalize_with_refs(
+        doc,
+        KIND_FAIR_SURFACE,
+        None,
+        op,
+        single_body_refs(base.geom_ref),
+    )
+}
+
+fn resolve_fair_target(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    args: &FairSurface,
+) -> Result<crate::features::wire_surfacing_refs::ResolvedSurfaceInput, DomainError> {
+    if args.target_feature_id == 0 && args.target_face_key.trim().is_empty() {
+        return resolve_latest_surface_input(doc, eval, KIND_FAIR_SURFACE);
+    }
+    resolve_canonical_surface(
+        doc,
+        eval,
+        args.target_feature_id,
+        &args.target_face_key,
+        "",
+        KIND_FAIR_SURFACE,
+    )
+}
+
+fn build_fair_op(
+    doc: &PartDocument,
+    p: &Value,
+    args: &FairSurface,
+    base_surface: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
+) -> Result<SurfacingOperation, DomainError> {
+    let edge_infl =
+        eval_scalar_expr_or(doc, &args.edge_influence, 1.0, "fairSurface.edgeInfluence")?;
+    Ok(SurfacingOperation::FairSurface {
+        base_surface,
+        smoothing_factor: parse_fair_smoothing(doc, args, p)?,
+        iterations: parse_fair_iterations(p, args.iterations)?,
+        lock_boundary: parse_fair_lock(p, args.lock_boundary),
+        smooth_u: args.smooth_u.as_deref().copied().unwrap_or(true),
+        smooth_v: args.smooth_v.as_deref().copied().unwrap_or(true),
+        edge_influence: edge_infl,
+    })
+}
+
+fn parse_fair_lock(p: &Value, raw: bool) -> bool {
+    p.get("lockBoundary")
+        .filter(|v| !v.is_null())
+        .is_none_or(|_| raw)
+}
+
+fn parse_fair_smoothing(
+    doc: &PartDocument,
+    args: &FairSurface,
+    p: &Value,
+) -> Result<f64, DomainError> {
+    let factor = if !args.smoothing_factor.trim().is_empty() {
+        eval_scalar_expr(doc, &args.smoothing_factor, "fairSurface.smoothingFactor")?
+    } else if p.get("strength").is_some_and(|v| !v.is_null()) {
+        args.strength
+    } else {
+        0.5
+    };
+    if !factor.is_finite() || factor <= 0.0 || factor > 1.0 {
+        return Err(wire_err(
+            "fairSurface.smoothingFactor",
+            format!("finite value in (0.0, 1.0], got {factor}"),
+        ));
+    }
+    Ok(factor)
+}
+
+fn parse_fair_iterations(p: &Value, raw: i64) -> Result<usize, DomainError> {
+    let explicit = p.get("iterations").is_some_and(|v| !v.is_null());
+    if !explicit {
+        return Ok(10);
+    }
+    if raw <= 0 {
+        return Err(wire_err(
+            "fairSurface.iterations",
+            format!("positive integer >= 1, got {raw}"),
+        ));
+    }
+    Ok(raw as usize)
+}

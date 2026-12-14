@@ -6,8 +6,12 @@ import hashlib
 import json
 import re
 import tomllib
+from datetime import datetime
 from pathlib import Path
 from typing import Callable, Mapping
+
+from provenance_attestation import AttestationCheckInput, verify_attestation_envelope
+from provenance_policy import TrustPolicy
 
 
 class StaleEvidence(ValueError):
@@ -438,6 +442,25 @@ def check_capture_receipt(
         )
 
 
+def _verify_receipt_attestation(
+    root: Path,
+    artifact: object,
+    row: Mapping[str, object],
+    source_revision: str,
+    app_commit: str,
+    trust_policy: TrustPolicy,
+    now_utc: datetime | None,
+) -> None:
+    receipt = load_object(check_artifact(root, artifact))
+    attestation_ref = receipt.get("attestation")
+    if attestation_ref is None:
+        raise StaleEvidence("native runner build provenance is unproven (issue #3978)")
+    envelope = load_object(check_artifact(root, attestation_ref))
+    verify_attestation_envelope(
+        AttestationCheckInput(root, receipt, envelope, trust_policy, row, source_revision, app_commit, now_utc)
+    )
+
+
 def verify_receipt(
     root: Path,
     artifact: object,
@@ -445,8 +468,12 @@ def verify_receipt(
     source_revision: str,
     app_commit: str,
     compatible: Callable[[Path, str, str], bool] | None = None,
+    trust_policy: TrustPolicy | None = None,
+    now_utc: datetime | None = None,
 ) -> None:
     """Require acceptance evidence; for example, verify_receipt(root, receipt, row, source, commit)."""
     check_capture_receipt(root, artifact, row, source_revision, app_commit, compatible)
-    # Issue #3978: a clean commit does not bound the inputs used to build the runner.
-    raise StaleEvidence("native runner build provenance is unproven (issue #3978)")
+    if trust_policy is None:
+        # Issue #3978: without an external builder trust policy, native receipts stay historical.
+        raise StaleEvidence("native runner build provenance is unproven (issue #3978)")
+    _verify_receipt_attestation(root, artifact, row, source_revision, app_commit, trust_policy, now_utc)

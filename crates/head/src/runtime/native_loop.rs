@@ -9,7 +9,7 @@ use super::{
 use crate::{HeadOptions, HeadSummary};
 use oblikovati_viewport::{
     GuiFrameCompiler, Viewport, ViewportGuiSubmission, ViewportOptions, ViewportPresentation,
-    ViewportRuntime, ViewportWake,
+    ViewportRuntime, ViewportWake, ViewportWindowAction,
 };
 use oblikovati_workspace::NativeDocumentFiles;
 use std::{io::Write, path::PathBuf, time::Instant};
@@ -101,18 +101,31 @@ fn step_desktop_iteration(
     options: HeadOptions,
     state: &mut LoopState,
 ) -> Result<(), String> {
+    sync_live_viewport_camera(desktop, view);
     drain_automation_rpc(desktop, view, automation);
     pump_window_events(desktop, view, accessibility)?;
     #[cfg(target_os = "macos")]
     drain_macos_lifecycle(desktop);
-    if desktop.exit_requested() {
-        return Ok(());
+    if !desktop.exit_requested() {
+        render_frame_step(desktop, view, accessibility, compiler, state)?;
+        sleep_if_interactive(options);
     }
-    render_frame_step(desktop, view, accessibility, compiler, state)?;
+    Ok(())
+}
+
+fn sleep_if_interactive(options: HeadOptions) {
     if options.frames.is_none() {
         std::thread::sleep(std::time::Duration::from_millis(IDLE_SLEEP_MS));
     }
-    Ok(())
+}
+
+fn sync_live_viewport_camera(desktop: &mut DesktopRuntime<NativeDocumentFiles>, view: &Viewport) {
+    if desktop.camera_dirty() {
+        return;
+    }
+    if let Ok(camera) = view.camera_state() {
+        desktop.sync_viewport_camera(camera);
+    }
 }
 
 fn drain_automation_rpc(
@@ -133,7 +146,7 @@ fn drain_automation_rpc(
 fn pump_window_events(
     desktop: &mut DesktopRuntime<NativeDocumentFiles>,
     view: &mut Viewport,
-    #[allow(unused_variables)] accessibility: &mut PlatformAccessibility,
+    accessibility: &mut PlatformAccessibility,
 ) -> Result<(), String> {
     for event in view.poll_events(EVENT_POLL_LIMIT)? {
         #[cfg(target_os = "macos")]
@@ -144,7 +157,59 @@ fn pump_window_events(
         }
         desktop.push_viewport_event(event);
     }
+    drain_accessibility_requests(desktop, view, accessibility)
+}
+
+fn drain_accessibility_requests(
+    desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+    view: &mut Viewport,
+    accessibility: &PlatformAccessibility,
+) -> Result<(), String> {
+    while let Some(request) = next_accessibility_request(accessibility) {
+        apply_accessibility_request(desktop, view, request)?;
+    }
     Ok(())
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum AccessibilityAction {
+    Window(ViewportWindowAction),
+    Exit,
+    Focus,
+    Ignore,
+}
+
+pub(super) fn classify_accessibility_request(
+    request: crate::accessibility::actions::FrameRequest,
+) -> AccessibilityAction {
+    use crate::accessibility::{actions::FrameRequest, frame::FrameControl};
+    match request {
+        FrameRequest::Click(FrameControl::Minimize) => {
+            AccessibilityAction::Window(ViewportWindowAction::Minimize)
+        }
+        FrameRequest::Click(FrameControl::Maximize) => {
+            AccessibilityAction::Window(ViewportWindowAction::ToggleMaximize)
+        }
+        FrameRequest::Click(FrameControl::Close) => AccessibilityAction::Exit,
+        FrameRequest::Click(FrameControl::Answer(_)) => AccessibilityAction::Ignore,
+        FrameRequest::Focus(_) => AccessibilityAction::Focus,
+    }
+}
+
+fn apply_accessibility_request(
+    desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+    view: &mut Viewport,
+    request: crate::accessibility::actions::FrameRequest,
+) -> Result<(), String> {
+    match classify_accessibility_request(request) {
+        AccessibilityAction::Window(action) => view.window_action(action),
+        AccessibilityAction::Exit => {
+            desktop.request_exit();
+            Ok(())
+        }
+        AccessibilityAction::Focus => view.request_accessible_focus(),
+        AccessibilityAction::Ignore => Ok(()),
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -310,6 +375,22 @@ fn update_accessibility(
     );
     accessibility.update(desktop.frame_semantics(extent), rect, true);
     Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn next_accessibility_request(
+    accessibility: &PlatformAccessibility,
+) -> Option<crate::accessibility::actions::FrameRequest> {
+    accessibility.next_request()
+}
+
+#[cfg(any(target_os = "windows", target_os = "macos"))]
+fn next_accessibility_request(
+    accessibility: &PlatformAccessibility,
+) -> Option<crate::accessibility::actions::FrameRequest> {
+    accessibility
+        .as_ref()
+        .and_then(|adapter| adapter.next_request())
 }
 
 #[cfg(any(target_os = "windows", target_os = "macos"))]

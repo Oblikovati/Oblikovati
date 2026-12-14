@@ -3,9 +3,9 @@
 
 import contextlib
 import io
-import subprocess
 import os
 import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path

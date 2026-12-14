@@ -47,3 +47,39 @@ fn v2_solid_mirror_validates_target_and_surfaces() {
             .contains(&FeatureReadKey::Feature(FeatureId(4)))
     );
 }
+
+#[test]
+fn v2_multibody_solid_mirror_validates_additional_targets_and_rejects_duplicates() {
+    let doc: DocumentGuid = "11111111-2222-3333-4444-555555555555".parse().unwrap();
+    let k1 = body_key(doc, 1);
+    let k2 = body_key(doc, 2);
+    let mut recipe = MirrorRecipe::v1_features(Vec::new(), [0.0; 3], [0.0, 0.0, 1.0]);
+    recipe.version = 2;
+    recipe.mode = MirrorMode::Solid;
+    recipe.target_body = Some(k1.clone());
+    recipe.additional_target_bodies = vec![k2.clone()];
+    recipe.solid_operation = MirrorSolidOperation::Join;
+    let def = MirrorDefinition::new(recipe.clone()).unwrap();
+    assert_eq!(def.target_bodies(), vec![k1.as_slice(), k2.as_slice()]);
+    assert_eq!(def.solid_body_sources(), &[FeatureId(1), FeatureId(2)]);
+    assert_eq!(def.solid_body_source(), Some(FeatureId(1)));
+    assert!(def.replaces_target_body());
+    assert!(
+        def.reads()
+            .keys()
+            .contains(&FeatureReadKey::Feature(FeatureId(1)))
+    );
+    assert!(
+        def.reads()
+            .keys()
+            .contains(&FeatureReadKey::Feature(FeatureId(2)))
+    );
+
+    let mut dup = recipe.clone();
+    dup.additional_target_bodies = vec![k1.clone()];
+    assert!(MirrorDefinition::new(dup).is_err());
+
+    let mut feat = MirrorRecipe::v1_features(vec![FeatureId(1)], [0.0; 3], [1.0, 0.0, 0.0]);
+    feat.additional_target_bodies = vec![k2];
+    assert!(MirrorDefinition::new(feat).is_err());
+}

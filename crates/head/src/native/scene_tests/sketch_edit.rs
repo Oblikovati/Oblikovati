@@ -115,6 +115,7 @@ fn native_unframeable_sketch_declines_edit_and_keeps_created_document() {
     let mut window = NativeHeadWindow::open().unwrap();
     let mut owner = native_owner(window.wake.clone()).unwrap();
     let document = open_native_part(&mut owner, &directory.path().join("far-edit.opd"));
+    window.set_view_slot(owner.view_slot()).unwrap();
     publish_native_scene(&mut owner, &mut window);
     let original = window.view.camera_state().unwrap();
     let plane = SketchPlane::new(

@@ -12,32 +12,31 @@ use oblikovati_model::surfacing::{
 pub(in super::super) fn blend_curve_options_from_session(
     session: &SurfacingToolSession,
 ) -> Result<BlendBetweenCurvesOptions, String> {
-    let parse_cont = |key: &str| -> Result<ContinuityOrder, String> {
-        Ok(match session.usize_param(key, 0, 3)? {
-            0 => ContinuityOrder::G0Position,
-            1 => ContinuityOrder::G1Tangent,
-            2 => ContinuityOrder::G2Curvature,
-            _ => ContinuityOrder::G3CurvatureRate,
-        })
-    };
-    let start_continuity = parse_cont("start_continuity")?;
-    let end_continuity = parse_cont("end_continuity")?;
-    let start_scale = session.positive("start_scale")?;
-    let end_scale = session.positive("end_scale")?;
-    let flip_start = session.params.get("flip_start").copied().unwrap_or(0.0) != 0.0;
-    let flip_end = session.params.get("flip_end").copied().unwrap_or(0.0) != 0.0;
     Ok(BlendBetweenCurvesOptions {
-        continuity: None,
-        scale: None,
-        start_continuity: Some(start_continuity),
-        end_continuity: Some(end_continuity),
-        start_scale: Some(start_scale),
-        end_scale: Some(end_scale),
-        flip_start,
-        flip_end,
-        end_a: None,
-        end_b: None,
+        start_continuity: Some(session_continuity_param(session, "start_continuity")?),
+        end_continuity: Some(session_continuity_param(session, "end_continuity")?),
+        start_scale: Some(session.positive("start_scale")?),
+        end_scale: Some(session.positive("end_scale")?),
+        flip_start: session_bool_param(session, "flip_start"),
+        flip_end: session_bool_param(session, "flip_end"),
+        ..BlendBetweenCurvesOptions::default()
     })
+}
+
+fn session_continuity_param(
+    session: &SurfacingToolSession,
+    key: &str,
+) -> Result<ContinuityOrder, String> {
+    Ok(match session.usize_param(key, 0, 3)? {
+        0 => ContinuityOrder::G0Position,
+        1 => ContinuityOrder::G1Tangent,
+        2 => ContinuityOrder::G2Curvature,
+        _ => ContinuityOrder::G3CurvatureRate,
+    })
+}
+
+fn session_bool_param(session: &SurfacingToolSession, key: &str) -> bool {
+    session.params.get(key).copied().unwrap_or(0.0) != 0.0
 }
 
 pub(super) fn build_keypoint_from_points(

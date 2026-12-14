@@ -43,8 +43,8 @@ fn setup_registry() -> (CommandCatalog, CommandRepl, KeyboardRouter) {
 }
 
 #[test]
-fn all_45_tools_and_13_constraints_are_searchable_executable_and_wire_honest() {
-    assert_eq!(SketchToolKind::ALL.len(), 45);
+fn all_46_tools_and_13_constraints_are_searchable_executable_and_wire_honest() {
+    assert_eq!(SketchToolKind::ALL.len(), 46);
     assert_eq!(SketchConstraintKind::ALL.len(), 13);
     let (catalog, _, _) = setup_registry();
     let required_ids = [
@@ -63,6 +63,7 @@ fn all_45_tools_and_13_constraints_are_searchable_executable_and_wire_honest() {
         "Sketch.Spline",
         "Sketch.Spline.ControlVertex",
         "Sketch.BridgeCurve",
+        "Sketch.EquationCurve",
         "Sketch.Offset",
         "Sketch.Split",
         "Sketch.Trim",

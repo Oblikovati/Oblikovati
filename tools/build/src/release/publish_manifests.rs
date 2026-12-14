@@ -118,11 +118,21 @@ fn build_update_artifact(
         platform: platform.into(),
         arch: arch.into(),
         install_kind: install_kind.into(),
-        url: format!("{url_base}/{name}"),
+        url: github_release_asset_url(url_base, name),
         size_bytes,
         sha256: digest.to_owned(),
         product_version: None,
     })
+}
+
+/// GitHub Releases rewrites `~` in uploaded filenames (e.g. Debian/RPM `~nightly.`) to `.`.
+fn github_release_asset_url(url_base: &str, filename: &str) -> String {
+    let asset = if url_base.starts_with("https://github.com/") {
+        filename.replace('~', ".")
+    } else {
+        filename.to_owned()
+    };
+    format!("{url_base}/{asset}")
 }
 
 fn classify_artifact(name: &str) -> (&'static str, &'static str, &'static str) {
@@ -217,9 +227,9 @@ fn emit_aur_manifest(
         channel,
         version: version.to_owned(),
         out_dir: manifests.join("aur"),
-        x86_64_url: format!("{url_base}/{x86}"),
+        x86_64_url: github_release_asset_url(url_base, &x86),
         x86_64_sha256: sha256(&out_dir.join(&x86))?,
-        aarch64_url: format!("{url_base}/{arm}"),
+        aarch64_url: github_release_asset_url(url_base, &arm),
         aarch64_sha256: sha256(&out_dir.join(&arm))?,
     })
 }
@@ -351,5 +361,21 @@ mod tests {
         assert_eq!(kind_of("linux-amd64.tar.gz"), "tar.gz");
         assert_eq!(kind_of("macos-universal.zip"), "zip");
         assert_eq!(kind_of("windows-amd64.zip"), "zip");
+    }
+
+    #[test]
+    fn github_release_asset_url_rewrites_debian_and_rpm_tildes_to_dots() {
+        let gh = "https://github.com/Oblikovati/Oblikovati/releases/download/tag";
+        assert_eq!(
+            github_release_asset_url(
+                gh,
+                "oblikovati-nightly_0.0017000.1.0~nightly.26121016_amd64.deb"
+            ),
+            format!("{gh}/oblikovati-nightly_0.0017000.1.0.nightly.26121016_amd64.deb")
+        );
+        assert_eq!(
+            github_release_asset_url("https://packages.oblikovati.org/apt", "a~b.deb"),
+            "https://packages.oblikovati.org/apt/a~b.deb"
+        );
     }
 }

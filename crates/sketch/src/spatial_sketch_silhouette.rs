@@ -180,13 +180,23 @@ use crate::vec3::norm as norm3;
 
 impl SpatialSketch {
     /// Return all 3D Silhouette Curves in this sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.silhouette_curves(); }
+    /// ```
     pub fn silhouette_curves(&self) -> &[SpatialSketchSilhouetteCurve] {
-        &self.silhouette_curves
+        &self.extended.silhouette_curves
     }
 
     /// Look up a 3D Silhouette Curve by entity identity.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.silhouette_curve(oblikovati_sketch::SketchEntityId(1)); }
+    /// ```
     pub fn silhouette_curve(&self, id: SketchEntityId) -> Option<&SpatialSketchSilhouetteCurve> {
-        self.silhouette_curves.iter().find(|curve| curve.id == id)
+        self.extended.silhouette_curves.iter().find(|c| c.id == id)
     }
 
     /// Replace Silhouette Curves while preserving all other sketch geometry.
@@ -212,7 +222,7 @@ impl SpatialSketch {
             }
             curve.validate()?;
         }
-        self.silhouette_curves = silhouette_curves;
+        self.extended.silhouette_curves = silhouette_curves;
         Ok(())
     }
 }

@@ -464,3 +464,6 @@ mod gui_tests;
 
 #[path = "text_health_recorded.rs"]
 mod text_health_tests;
+
+#[path = "clipping_recorded.rs"]
+mod clipping_tests;

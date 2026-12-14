@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Exhaustive vertical `FeatureSlice` specifications for all 23 contracted Advanced Surfacing
+//! `PartFeatureKind` operations (#4248-#4261, ADR-0048).
+
+mod curves;
+mod edits;
+#[cfg(test)]
+mod edits_boundary_tests;
+mod edits_ext;
+mod edits_modify;
+mod freeform_mesh;
+mod modify;
+mod primary;
+
+pub(crate) use curves::{
+    BLEND_CURVE_SPEC, CV_CURVE_SPEC, CV_SCULPT_SPEC, DEFORM_SPEC, EDIT_POINT_CURVE_SPEC,
+};
+pub(crate) use freeform_mesh::{
+    CONVERT_TO_BASE_SPEC, FREEFORM_BOX_SPEC, FREEFORM_PLANE_SPEC, FREEFORM_QUAD_BALL_SPEC,
+    MESH_SPEC,
+};
+pub(crate) use modify::{
+    ALIGN_SURFACE_SPEC, EXTEND_SPEC, FAIR_SURFACE_SPEC, REBUILD_SURFACE_SPEC, SURFACE_FILLET_SPEC,
+    TRIM_SPEC,
+};
+pub(crate) use primary::{
+    BOUNDARY_PATCH_SPEC, BRIDGE_SURFACE_SPEC, FILL_SURFACE_SPEC, FIT_SURFACE_SPEC,
+    NETWORK_SURFACE_SPEC, RULED_SURFACE_SPEC, SURFACE_OFFSET_SPEC,
+};
+
+use crate::{
+    feature::{
+        freeform::FreeformPrimitive,
+        part::PartFeatureDefinition,
+        surfacing_feature::{SurfacingCurveKind, SurfacingMeshKind, SurfacingOperation},
+    },
+    features::{
+        PartFeatureKind,
+        spec::{
+            ApplyEditFn, FEATURE_WIRE, FeatureScalarsFn, HydrateEditFn, PartSliceMeta,
+            PartSliceSpec, SectionBlueprint,
+        },
+    },
+};
+use oblikovati_api::types::ButtonStyle;
+
+/// Declarative configuration for a `Surface` / `Freeform` vertical `PartSliceSpec`.
+pub(super) struct SurfacingSliceConfig {
+    pub(super) command_id: &'static str,
+    pub(super) label: &'static str,
+    pub(super) tab: &'static str,
+    pub(super) category: &'static str,
+    pub(super) alias: &'static str,
+    pub(super) primary_word: &'static str,
+    pub(super) aliases: &'static [&'static str],
+    pub(super) syntax: &'static str,
+    pub(super) prompt: &'static str,
+    pub(super) options: &'static [&'static str],
+    pub(super) button_style: ButtonStyle,
+    pub(super) min_picks: usize,
+    pub(super) sections: &'static [SectionBlueprint],
+    pub(super) primary_quantity_id: Option<&'static str>,
+    pub(super) require_positive_primary: bool,
+    pub(super) hydrate_edit: HydrateEditFn,
+    pub(super) scalars: FeatureScalarsFn,
+    pub(super) apply_edit: ApplyEditFn,
+}
+
+/// Compact `PartSliceSpec` constructor for Surfacing and Freeform vertical slices.
+pub(super) const fn surfacing_slice_spec(cfg: SurfacingSliceConfig) -> PartSliceSpec {
+    PartSliceSpec {
+        meta: surfacing_slice_meta(&cfg),
+        sections: cfg.sections,
+        primary_quantity_id: cfg.primary_quantity_id,
+        require_positive_primary: cfg.require_positive_primary,
+        hydrate_edit: cfg.hydrate_edit,
+        scalars: cfg.scalars,
+        apply_edit: cfg.apply_edit,
+    }
+}
+
+const fn surfacing_slice_meta(cfg: &SurfacingSliceConfig) -> PartSliceMeta {
+    PartSliceMeta {
+        command_id: cfg.command_id,
+        label: cfg.label,
+        tab: cfg.tab,
+        category: cfg.category,
+        alias: cfg.alias,
+        primary_word: cfg.primary_word,
+        aliases: cfg.aliases,
+        syntax: cfg.syntax,
+        prompt: cfg.prompt,
+        options: cfg.options,
+        default_chord: None,
+        button_style: cfg.button_style,
+        min_picks: cfg.min_picks,
+        supports_dim_input: cfg.primary_quantity_id.is_some(),
+        wire_endpoints: FEATURE_WIRE,
+    }
+}
+
+/// Map any surfacing, freeform, or base-feature [`PartFeatureDefinition`] to its owning
+/// [`PartFeatureKind`].
+pub(crate) fn surfacing_kind_from_def(def: &PartFeatureDefinition) -> Option<PartFeatureKind> {
+    match def {
+        PartFeatureDefinition::BoundaryPatch(_) => Some(PartFeatureKind::BoundaryPatch),
+        PartFeatureDefinition::RuledSurface(_) => Some(PartFeatureKind::RuledSurface),
+        PartFeatureDefinition::SurfaceTrim(_) => Some(PartFeatureKind::Trim),
+        PartFeatureDefinition::ExtendSurface(_) => Some(PartFeatureKind::Extend),
+        PartFeatureDefinition::FitMeshFace(_) => Some(PartFeatureKind::FitSurface),
+        PartFeatureDefinition::NonParametricBase(_) => Some(PartFeatureKind::ConvertToBaseFeature),
+        PartFeatureDefinition::Freeform(ff) => freeform_kind_from_def(ff),
+        PartFeatureDefinition::Surfacing(s) => Some(surfacing_op_kind(s.operation())),
+        _ => None,
+    }
+}
+
+fn freeform_kind_from_def(
+    ff: &crate::feature::freeform::FreeformDefinition,
+) -> Option<PartFeatureKind> {
+    match ff.primitives().first()? {
+        FreeformPrimitive::Box(_) => Some(PartFeatureKind::FreeformBox),
+        FreeformPrimitive::Plane(_) => Some(PartFeatureKind::FreeformPlane),
+        FreeformPrimitive::Quadball(_)
+        | FreeformPrimitive::Sphere(_)
+        | FreeformPrimitive::Cylinder(_)
+        | FreeformPrimitive::Torus(_) => Some(PartFeatureKind::FreeformQuadBall),
+    }
+}
+
+const fn surfacing_op_kind(op: &SurfacingOperation) -> PartFeatureKind {
+    if let Some(k) = primary_surfacing_op_kind(op) {
+        return k;
+    }
+    modify_surfacing_op_kind(op)
+}
+
+const fn primary_surfacing_op_kind(op: &SurfacingOperation) -> Option<PartFeatureKind> {
+    use SurfacingOperation as O;
+    match op {
+        O::SetPlanar { .. } => Some(PartFeatureKind::BoundaryPatch),
+        O::Flange { .. } | O::Rail { .. } => Some(PartFeatureKind::RuledSurface),
+        O::Square { .. } => Some(PartFeatureKind::FillSurface),
+        O::FreeformBlend { .. } => Some(PartFeatureKind::BridgeSurface),
+        O::SurfaceOffset { .. } => Some(PartFeatureKind::SurfaceOffset),
+        O::Skin { .. }
+        | O::Revolve { .. }
+        | O::PrimitivePlane { .. }
+        | O::PrimitiveCylinder { .. }
+        | O::PrimitiveSphere { .. }
+        | O::PrimitiveCone { .. }
+        | O::PrimitiveTorus { .. }
+        | O::PrimitiveCube { .. } => Some(PartFeatureKind::NetworkSurface),
+        _ => None,
+    }
+}
+
+const fn modify_surfacing_op_kind(op: &SurfacingOperation) -> PartFeatureKind {
+    use SurfacingOperation as O;
+    match op {
+        O::SurfaceFillet { .. } => PartFeatureKind::SurfaceFillet,
+        O::TrimSurface { .. } | O::UntrimSurface { .. } => PartFeatureKind::Trim,
+        O::ExtendSurface { .. } => PartFeatureKind::Extend,
+        O::AlignSurface { .. } => PartFeatureKind::AlignSurface,
+        O::RebuildSurface { .. } => PartFeatureKind::RebuildSurface,
+        O::FairSurface { .. } => PartFeatureKind::FairSurface,
+        O::CvSculpt { .. } => PartFeatureKind::CvSculpt,
+        O::DeformSurface { .. } => PartFeatureKind::Deform,
+        O::SubdSurface { .. } => PartFeatureKind::ConvertToBaseFeature,
+        O::Curve3D { kind, .. } => curve_kind(*kind),
+        O::MeshSurface { kind, .. } => mesh_kind(*kind),
+        _ => PartFeatureKind::NetworkSurface,
+    }
+}
+
+const fn curve_kind(kind: SurfacingCurveKind) -> PartFeatureKind {
+    match kind {
+        SurfacingCurveKind::EditPointCurve => PartFeatureKind::EditPointCurve,
+        SurfacingCurveKind::BlendCurve => PartFeatureKind::BlendCurve,
+        _ => PartFeatureKind::CvCurve,
+    }
+}
+
+const fn mesh_kind(kind: SurfacingMeshKind) -> PartFeatureKind {
+    match kind {
+        SurfacingMeshKind::FitNurbsFromMesh => PartFeatureKind::FitSurface,
+        _ => PartFeatureKind::Mesh,
+    }
+}

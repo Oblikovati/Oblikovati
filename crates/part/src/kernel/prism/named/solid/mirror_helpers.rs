@@ -9,16 +9,7 @@ use crate::{
     },
     identity::ReferenceEnvelope,
 };
-use martensite_tkbo::{bop_algo::Operation, brep_algo_api::BRepAlgoAPIBooleanOperation};
-use martensite_tkbrep::{
-    topexp,
-    topods::{Builder, Shape, Shell},
-    toptools::IndexedMapOfShape,
-};
-use martensite_tkernel::ncollection::List;
-use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkmath::gp::{Axis2, Direction3, Point3, Transform3};
-use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPITransform};
 
 pub(super) fn mirror_failure(
     feature: FeatureId,
@@ -29,13 +20,6 @@ pub(super) fn mirror_failure(
             .refused(Kind::InvalidResult, Entity::Body, cause)
             .for_feature(feature),
     )
-}
-
-pub(super) fn body_resolution(body: &NamedSolid) -> Option<PrismResolution> {
-    match body {
-        NamedSolid::Prism(prism) => prism.certification().map(|item| item.resolution),
-        NamedSolid::Derived(derived) => derived.resolution(),
-    }
 }
 
 pub(super) fn mirror_transform(plane: ResolvedMirrorPlane) -> Result<Transform3, String> {
@@ -54,78 +38,6 @@ pub(super) fn mirror_transform(plane: ResolvedMirrorPlane) -> Result<Transform3,
     )
     .map_err(|e| e.to_string())?;
     Ok(Transform3::mirror_plane(axis))
-}
-
-pub(super) fn reflect_solid_shape(source: &Shape, transform: Transform3) -> Result<Shape, String> {
-    let mut copier = crate::kernel::checked_shape::copy_shape(source, "mirror solid input")
-        .map_err(|e| e.to_string())?;
-    let copied = copier.shape().map_err(|e| e.to_string())?.clone();
-    let mut moved = BRepBuilderAPITransform::with_shape(&copied, transform, true, false)
-        .map_err(|e| e.to_string())?;
-    let reflected = moved.shape().map_err(|e| e.to_string())?.clone();
-    crate::kernel::checked_shape::require_geometry(&reflected, "mirror solid result")
-        .map_err(|e| e.to_string())?;
-    crate::kernel::checked_shape::analytic_properties(&reflected, "mirror solid result")
-        .map_err(|e| e.to_string())?;
-    Ok(reflected)
-}
-
-pub(super) fn reflect_surface_shell(
-    source: &Shape,
-    transform: Transform3,
-) -> Result<Shape, String> {
-    let mut copier = crate::kernel::checked_shape::copy_shape(source, "mirror surface input")
-        .map_err(|e| e.to_string())?;
-    let copied = copier.shape().map_err(|e| e.to_string())?.clone();
-    let mut moved = BRepBuilderAPITransform::with_shape(&copied, transform, true, false)
-        .map_err(|e| e.to_string())?;
-    let reflected = moved.shape().map_err(|e| e.to_string())?.clone();
-    if matches!(reflected.shape_type(), Ok(ShapeEnum::Shell)) {
-        return Ok(reflected);
-    }
-    let mut face_map = IndexedMapOfShape::default();
-    topexp::map_shapes_of_type(&reflected, ShapeEnum::Face, &mut face_map)
-        .map_err(|e| e.to_string())?;
-    let faces = (1..=face_map.extent())
-        .map(|index| face_map.find_key(index).cloned().map_err(|e| e.to_string()))
-        .collect::<Result<Vec<_>, _>>()?;
-    if faces.is_empty() {
-        return Err("mirror surface: reflected shell has no faces".into());
-    }
-    let mut shell = Shell::default();
-    let builder = Builder;
-    builder.make_shell(&mut shell);
-    let mut shell_shape = shell.into_shape();
-    for face in &faces {
-        builder
-            .add(&mut shell_shape, face)
-            .map_err(|e| e.to_string())?;
-    }
-    Ok(shell_shape)
-}
-
-pub(super) fn fuse_shapes(a: &Shape, b: &Shape) -> Result<Shape, String> {
-    let mut copy_a =
-        crate::kernel::checked_shape::copy_shape(a, "mirror fuse a").map_err(|e| e.to_string())?;
-    let shape_a = copy_a.shape().map_err(|e| e.to_string())?.clone();
-    let mut boolean = BRepAlgoAPIBooleanOperation::new();
-    let mut args = List::default();
-    args.append(shape_a);
-    let mut tools = List::default();
-    tools.append(b.clone());
-    boolean.set_arguments(&args);
-    boolean.set_tools(&tools);
-    boolean.set_operation(Operation::Fuse);
-    boolean.build().map_err(|e| e.to_string())?;
-    if !boolean.is_done() || boolean.has_errors() {
-        return Err("mirror solid join: Fuse operation failed".into());
-    }
-    let result = boolean.shape().clone();
-    crate::kernel::checked_shape::require_geometry(&result, "mirror join result")
-        .map_err(|e| e.to_string())?;
-    crate::kernel::checked_shape::analytic_properties(&result, "mirror join result")
-        .map_err(|e| e.to_string())?;
-    Ok(result)
 }
 
 /// Locate live unblended edges opposite a source Chamfer/Fillet feature's generated faces.

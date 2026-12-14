@@ -2,7 +2,185 @@
 //! Typed operation kind enums for first-class `Curve3D`, `DeformSurface`, and `MeshSurface`
 //! surfacing features (#4250, #4258, #4259, #4261).
 
+use super::SurfacingGeometryRef;
+use crate::surfacing::{
+    ContinuityOrder, KnotSpacing, NurbsCurve3D, blend_curve::BlendBetweenCurvesOptions,
+    primary_surfaces::NurbsSurfacePatch, symmetry::SurfaceBoundaryEdge,
+};
 use serde::{Deserialize, Serialize};
+
+fn default_one_f64() -> f64 {
+    1.0
+}
+
+/// Target location along a parent curve for associative endpoint snapping (#4250).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CurveSnapAt {
+    Start,
+    End,
+    Param(f64),
+}
+
+/// Associative snap configuration persisted on `CurveEditRecipe::Snapped` (#4250).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CurveSnapRecipe {
+    pub target_ref_index: usize,
+    pub at: CurveSnapAt,
+    pub continuity: ContinuityOrder,
+    #[serde(default = "default_one_f64")]
+    pub scale: f64,
+    #[serde(default)]
+    pub flip: bool,
+}
+
+/// Adjacent surface boundary target constraining one edge of a `Square`/`fillSurface`/`boundaryPatch`
+/// to match real cross-boundary derivatives (`G0`/`G1`/`G2`/`G3`) (#4251).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SquareBoundaryConstraint {
+    pub slave_edge: SurfaceBoundaryEdge,
+    pub master_surface: NurbsSurfacePatch,
+    pub master_edge: SurfaceBoundaryEdge,
+    pub continuity: ContinuityOrder,
+    #[serde(default = "default_one_f64")]
+    pub tangent_scale: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub param_range: Option<[f64; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub master_param_range: Option<[f64; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub master_ref: Option<SurfacingGeometryRef>,
+}
+
+/// Associative source reference for a non-adjacent curve segment (sketch or 3D curve) on one
+/// side of a `Square`/`boundaryPatch` feature (#4251).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SquareBoundaryCurveSegment {
+    pub slave_edge: SurfaceBoundaryEdge,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub param_range: Option<[f64; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_param_range: Option<[f64; 2]>,
+    pub curve_ref: SurfacingGeometryRef,
+}
+
+/// Persisted adjacent-surface continuity constraints, associative curve-segment references, and
+/// interior guide rails for `Square` / `fillSurface` / `boundaryPatch` evaluation (#4251).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SquareBoundaryOptions {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub constraints: Vec<SquareBoundaryConstraint>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub guide_rails: Vec<NurbsCurve3D>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub guide_rail_refs: Vec<SurfacingGeometryRef>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub side_curve_refs: Vec<SquareBoundaryCurveSegment>,
+}
+
+impl SquareBoundaryOptions {
+    /// Return `true` when no adjacent constraints, guide rails, or curve-segment refs are configured.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_part::legacy::feature::surfacing_feature::SquareBoundaryOptions;
+    /// assert!(SquareBoundaryOptions::default().is_empty());
+    /// ```
+    pub fn is_empty(&self) -> bool {
+        self.constraints.is_empty()
+            && self.guide_rails.is_empty()
+            && self.side_curve_refs.is_empty()
+    }
+
+    /// Return `true` when adjacent-surface continuity constraints or guide rails require
+    /// constrained Coons evaluation rather than standalone square evaluation.
+    pub(crate) fn has_eval_constraints(&self) -> bool {
+        !self.constraints.is_empty() || !self.guide_rails.is_empty()
+    }
+}
+
+/// Evaluation options persisted on a `SurfacingFeatureRecipe` alongside `SurfacingOperation`
+/// (`MeshFeatureOptions` for `#4258` and `SquareBoundaryOptions` for `#4251`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SurfacingEvalOptions {
+    pub mesh_options: Option<MeshFeatureOptions>,
+    pub boundary_options: Option<SquareBoundaryOptions>,
+}
+
+impl SurfacingEvalOptions {
+    /// Wrap optional [`MeshFeatureOptions`] with no boundary constraints.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_part::legacy::feature::surfacing_feature::{MeshFeatureOptions, SurfacingEvalOptions};
+    /// let opts = SurfacingEvalOptions::from_mesh(Some(MeshFeatureOptions::default()));
+    /// assert!(opts.mesh_options.is_some());
+    /// ```
+    pub fn from_mesh(mesh_options: Option<MeshFeatureOptions>) -> Self {
+        Self {
+            mesh_options,
+            boundary_options: None,
+        }
+    }
+}
+
+/// Associative recompute recipe persisted alongside `SurfacingOperation::Curve3D` so
+/// `resolve_with_snapshot` recomputes `blendCurve`, `rebuildCurve`, `fairCurve`,
+/// `planarizeCurve`, and `sectionCurve` from live upstream parent geometry (#4250, #4254).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(
+    tag = "op",
+    content = "params",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+pub enum CurveEditRecipe {
+    Blend {
+        options: BlendBetweenCurvesOptions,
+    },
+    Rebuild {
+        degree: usize,
+        spans: usize,
+    },
+    Fair {
+        smoothing_factor: f64,
+        iterations: usize,
+        lock_end_tangents: bool,
+    },
+    Planarize {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        plane_origin: Option<[f64; 3]>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        plane_normal: Option<[f64; 3]>,
+    },
+    Section {
+        plane_origin: [f64; 3],
+        plane_normal: [f64; 3],
+        degree: usize,
+        samples: usize,
+    },
+    Snapped {
+        is_edit_point: bool,
+        base_points: Vec<[f64; 3]>,
+        degree: usize,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        weights: Option<Vec<f64>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        knots: Option<Vec<f64>>,
+        spacing: KnotSpacing,
+        #[serde(default)]
+        progressive_degree: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        start_snap: Option<CurveSnapRecipe>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        end_snap: Option<CurveSnapRecipe>,
+    },
+}
 
 /// Curve authoring / editing tool kind stored on `SurfacingOperation::Curve3D`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -90,6 +268,47 @@ impl SurfacingDeformKind {
             Self::Stretch => "Stretch Deform",
         }
     }
+}
+
+pub(super) fn default_planarity_tol() -> f64 {
+    crate::tolerances::PLANARITY_SEW_TOL
+}
+pub(super) fn default_fair_iterations() -> usize {
+    10
+}
+pub(super) fn default_lock_boundary() -> bool {
+    true
+}
+pub(super) fn default_subd_levels() -> usize {
+    2
+}
+pub(super) fn default_true() -> bool {
+    true
+}
+pub(super) fn default_edge_influence() -> f64 {
+    1.0
+}
+pub(super) fn is_true(v: &bool) -> bool {
+    *v
+}
+pub(super) fn is_default_edge_influence(v: &f64) -> bool {
+    (*v - 1.0).abs() <= crate::tolerances::SINGULARITY_TOL
+}
+pub(super) fn is_zero_f64(v: &f64) -> bool {
+    v.abs() <= crate::tolerances::SINGULARITY_TOL
+}
+pub(super) fn is_zero_u8(v: &u8) -> bool {
+    *v == 0
+}
+
+/// Persisted mesh/fit surfacing options (`solid` body mode and explicit `fitSurface` UV counts).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MeshFeatureOptions {
+    #[serde(default)]
+    pub solid: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_spans: Option<[usize; 2]>,
 }
 
 /// Mesh processing / reverse-engineering tool kind stored on `SurfacingOperation::MeshSurface`.

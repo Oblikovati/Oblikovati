@@ -5,8 +5,10 @@ use crate::sketch::{SketchPlaneOptions, SketchPlaneRecipe};
 #[path = "recipe_helpers.rs"]
 mod recipe_helpers;
 use recipe_helpers::{
-    fixed_frame_recipe, offset_source_recipe, restore_frame, restore_line_angle, restore_line_axis,
-    restore_prism_inputs,
+    datum_source_recipe, fixed_frame_recipe, model_feature_source_recipe, offset_source_recipe,
+    pattern_sketch_source_recipe, restore_frame, restore_line_angle, restore_line_axis,
+    restore_prism_inputs, sketch_import_source_recipe, solid_edit_source_recipe,
+    surface_body_source_recipe,
 };
 
 /// Versioned authored construction data; no evaluated caches are stored.
@@ -49,7 +51,7 @@ pub enum WorkPlaneDefinitionRecipe {
     BendPart(crate::feature::bend_part::BendPartRecipe),
     Freeform(crate::feature::freeform::FreeformRecipe),
     NonParametricBase(crate::feature::non_parametric_base::NonParametricBaseRecipe),
-    Surfacing(crate::feature::surfacing_feature::SurfacingFeatureRecipe),
+    Surfacing(Box<crate::feature::surfacing_feature::SurfacingFeatureRecipe>),
     RepairBodies(crate::feature::repair_bodies::RepairBodiesRecipe),
     Simplify(crate::feature::simplify::SimplifyRecipe),
     MoveBody(crate::feature::move_body::MoveBodyRecipe),
@@ -102,76 +104,22 @@ impl WorkPlaneDefinition {
     }
 
     fn source_recipe(&self) -> WorkPlaneDefinitionRecipe {
-        use WorkPlaneDefinitionRecipe as Source;
+        if let Some(recipe) = solid_edit_source_recipe(self)
+            .or_else(|| surface_body_source_recipe(self))
+            .or_else(|| model_feature_source_recipe(self))
+            .or_else(|| pattern_sketch_source_recipe(self))
+            .or_else(|| sketch_import_source_recipe(self))
+            .or_else(|| datum_source_recipe(self))
+        {
+            return recipe;
+        }
         match self {
-            Self::DeleteBody(definition) => Source::DeleteBody(definition.key().to_vec()),
-            Self::Chamfer(definition) => Source::Chamfer(definition.recipe()),
-            Self::Fillet(definition) => Source::Fillet(definition.recipe()),
-            Self::Hole(definition) => Source::Hole(definition.recipe()),
-            Self::Slot(definition) => Source::Slot(definition.recipe()),
-            Self::Combine(definition) => Source::Combine(definition.recipe()),
-            Self::CopyObject(definition) => Source::CopyObject(definition.recipe()),
-            Self::DirectEdit(definition) => Source::DirectEdit(definition.recipe()),
-            Self::Draft(definition) => Source::Draft(definition.recipe()),
-            Self::Thread(definition) => Source::Thread(definition.recipe()),
-            Self::DeleteFace(definition) => Source::DeleteFace(definition.recipe()),
-            Self::ReplaceFace(definition) => Source::ReplaceFace(definition.recipe()),
-            Self::ThickenOffset(definition) => Source::ThickenOffset(definition.recipe()),
-            Self::Stitch(definition) => Source::Stitch(definition.recipe()),
-            Self::Sculpt(definition) => Source::Sculpt(definition.recipe()),
-            Self::Split(definition) => Source::Split(definition.recipe()),
-            Self::SurfaceTrim(definition) => Source::SurfaceTrim(definition.recipe()),
-            Self::Mark(definition) => Source::Mark(definition.recipe()),
-            Self::Finish(definition) => Source::Finish(definition.recipe()),
-            Self::IMate(definition) => Source::IMate(definition.recipe()),
-            Self::RuledSurface(definition) => Source::RuledSurface(definition.recipe()),
-            Self::Ucs(definition) => Source::Ucs(definition.recipe()),
-            Self::ExtendSurface(definition) => Source::ExtendSurface(definition.recipe()),
-            Self::BoundaryPatch(definition) => Source::BoundaryPatch(definition.recipe()),
-            Self::FitMeshFace(definition) => Source::FitMeshFace(definition.recipe()),
-            Self::BendPart(definition) => Source::BendPart(definition.recipe()),
-            Self::Freeform(definition) => Source::Freeform(definition.recipe()),
-            Self::NonParametricBase(definition) => Source::NonParametricBase(definition.recipe()),
-            Self::Surfacing(definition) => Source::Surfacing(definition.recipe()),
-            Self::RepairBodies(definition) => Source::RepairBodies(definition.recipe()),
-            Self::Simplify(definition) => Source::Simplify(definition.recipe()),
-            Self::MoveBody(definition) => Source::MoveBody(definition.recipe()),
-            Self::Shell(definition) => Source::Shell(definition.recipe()),
-            Self::Mirror(mirror) => Source::Mirror(mirror.recipe().clone()),
-            Self::CircularPattern(pattern) => Source::CircularPattern(pattern.recipe().clone()),
-            Self::RectangularPattern(pattern) => {
-                Source::RectangularPattern(pattern.recipe().clone())
-            }
-            Self::SketchDrivenPattern(pattern) => {
-                Source::SketchDrivenPattern(pattern.recipe().clone())
-            }
-            Self::SketchLoft(definition) => Source::SketchLoft(definition.recipe().clone()),
-            Self::SketchRevolve(definition) => Source::SketchRevolve(definition.recipe()),
-            Self::SketchCoil(definition) => Source::SketchCoil(definition.recipe()),
-            Self::SketchEmboss(definition) => Source::SketchEmboss(definition.recipe()),
-            Self::SketchRib(definition) => Source::SketchRib(definition.recipe()),
-            Self::SketchDecal(definition) => Source::SketchDecal(definition.recipe()),
-            Self::DerivedPart(definition) => Source::DerivedPart(definition.recipe()),
-            Self::ImportedModel(definition) => Source::ImportedModel(definition.recipe()),
-            Self::Unwrap(definition) => Source::Unwrap(definition.recipe()),
-            Self::SketchSweep(definition) => Source::SketchSweep(definition.recipe().clone()),
-            Self::SketchPrism(definition) => Source::SketchPrism(definition.recipe()),
-            Self::AtAngleAboutAxis(source) => Source::AtAngleAboutAxis(source.clone()),
-            Self::ThroughTwoAxes(axes) => Source::ThroughTwoAxes(*axes),
-            Self::NormalToAxis(source) => Source::NormalToAxis(*source),
-            Self::LineThroughPoint(source) => Source::LineThroughPoint(*source),
-            Self::ThroughThreePoints(points) => Source::ThroughThreePoints(*points),
-            Self::ParallelThroughPoint(source) => Source::ParallelThroughPoint(source.clone()),
-            Self::WorkPlaneExtended(definition) => {
-                Source::WorkPlaneExtended(Box::new(definition.recipe()))
-            }
-            Self::Axis(axis) => Source::Axis(axis.recipe()),
-            Self::Point(coordinates) => Source::Point(*coordinates),
-            Self::PointAtReference(reference) => Source::PointAtReference(*reference),
-            Self::WorkPoint(definition) => Source::WorkPoint(definition.recipe()),
-            Self::AxisThroughPoints(points) => Source::AxisThroughPoints(*points),
             Self::Fixed(plane) => fixed_frame_recipe(*plane),
             Self::Offset { base, distance } => offset_source_recipe(base.clone(), *distance),
+            _ => {
+                debug_assert!(false, "unhandled WorkPlaneDefinition variant");
+                fixed_frame_recipe(super::WorkPlaneOrigin::XY.plane())
+            }
         }
     }
 

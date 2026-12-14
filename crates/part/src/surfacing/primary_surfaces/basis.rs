@@ -212,15 +212,7 @@ fn basis_functions_and_deriv_heap(
     (vals, derivs)
 }
 
-/// Compute Greville abscissae `xi_i = (1/p) * sum_{r=1..=p} knots[i + r]` for `i = 0..n`.
-pub(crate) fn greville_abscissae(n: usize, degree: usize, knots: &[f64]) -> Vec<f64> {
-    (0..n)
-        .map(|i| {
-            let sum: f64 = knots[i + 1..=i + degree].iter().sum();
-            sum / (degree as f64)
-        })
-        .collect()
-}
+pub(crate) use crate::surfacing::curves_math::greville_abscissae;
 
 /// Build an open clamped knot vector by averaging parameters (Piegl & Tiller eq. 9.8).
 pub(crate) fn averaged_clamped_knots(params: &[f64], degree: usize) -> Vec<f64> {

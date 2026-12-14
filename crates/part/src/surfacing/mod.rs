@@ -10,8 +10,11 @@ pub mod canvas;
 pub mod construction;
 pub mod curve_tools;
 pub mod curves;
-mod curves_math;
+mod curves_interp_layout;
+mod curves_interp_rational;
+pub(crate) mod curves_math;
 pub mod curves_options;
+mod curves_snap;
 pub mod cv_edit;
 #[cfg(test)]
 mod cv_edit_tests;
@@ -42,7 +45,9 @@ pub use construction::{
     ConstructionVectorAid,
 };
 pub use curves::NurbsCurve3D;
-pub use curves_options::{CvCurveSpec, EditPointCurveSpec, KnotSpacing};
+pub use curves_options::{
+    CurveSnapConstraint, CvCurveSpec, EditPointCurveSpec, EditPointInterpRequest, KnotSpacing,
+};
 pub use cv_edit::{
     CvMoveMode, CvWeightEdit, CvWeightTarget, ProportionalFalloff, ProportionalFalloffConfig,
     move_curve_cv, move_hull_column, move_hull_row, move_surface_cv,

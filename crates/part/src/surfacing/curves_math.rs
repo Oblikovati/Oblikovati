@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Internal B-spline basis, knot-vector, and linear-solver math for 3D NURBS curves (#4250).
 
+use super::align_rebuild::elevate_curve_degree;
 use super::curves::NurbsCurve3D;
+use crate::tolerances::{CONFUSION_TOL, MIN_NURBS_WEIGHT_TOL, SINGULARITY_TOL};
+use crate::vec3;
 use serde::Deserialize;
 
 const KNOT_EPS: f64 = 1e-12;
@@ -269,4 +272,139 @@ fn find_pivot_row(a: &[Vec<f64>], col: usize) -> usize {
         }
     }
     best_row
+}
+
+/// Compute Greville abscissae `xi_i = (1/p) * sum_{r=1..=p} knots[i + r]` for `i = 0..n`.
+pub(crate) fn greville_abscissae(n: usize, degree: usize, knots: &[f64]) -> Vec<f64> {
+    (0..n)
+        .map(|i| {
+            let sum: f64 = knots[(i + 1)..=(i + degree)].iter().sum();
+            sum / degree as f64
+        })
+        .collect()
+}
+
+/// Return `true` when matching endpoint pair `b` in reverse against `a` is strictly closer
+/// by more than `CONFUSION_TOL`.
+pub(crate) fn endpoints_prefer_reversed(a: ([f64; 3], [f64; 3]), b: ([f64; 3], [f64; 3])) -> bool {
+    let fwd = vec3::dist(a.0, b.0) + vec3::dist(a.1, b.1);
+    let rev = vec3::dist(a.0, b.1) + vec3::dist(a.1, b.0);
+    rev + CONFUSION_TOL < fwd
+}
+
+/// Join one or more head-to-tail NURBS curves into an exact `C^0` piecewise NURBS curve,
+/// returning the joined curve and each segment's normalized parameter sub-interval `[t_j, t_{j+1}]`.
+pub(crate) fn join_nurbs_curves_exact(
+    curves: &[NurbsCurve3D],
+) -> Result<(NurbsCurve3D, Vec<[f64; 2]>), String> {
+    if curves.is_empty() {
+        return Err("join_nurbs_curves_exact requires at least one curve".into());
+    }
+    if curves.len() == 1 {
+        return Ok((curves[0].normalized_domain(), vec![[0.0, 1.0]]));
+    }
+    let max_deg = curves.iter().map(|c| c.degree).max().unwrap_or(1);
+    let elevated = elevate_chain_to_degree(curves, max_deg)?;
+    let ranges = arc_length_ranges(&elevated);
+    let cvs = concat_chain_cvs(&elevated);
+    let weights = concat_chain_weights(&elevated);
+    let knots = concat_chain_knots(&elevated, &ranges, max_deg);
+    let curve = NurbsCurve3D::from_explicit(max_deg, cvs, weights, knots)?;
+    Ok((curve, ranges))
+}
+
+fn elevate_chain_to_degree(
+    curves: &[NurbsCurve3D],
+    target_deg: usize,
+) -> Result<Vec<NurbsCurve3D>, String> {
+    curves
+        .iter()
+        .map(|c| {
+            let norm = c.normalized_domain();
+            if norm.degree < target_deg {
+                elevate_curve_degree(&norm, target_deg)
+            } else {
+                Ok(norm)
+            }
+        })
+        .collect()
+}
+
+fn arc_length_ranges(curves: &[NurbsCurve3D]) -> Vec<[f64; 2]> {
+    let lens: Vec<f64> = curves.iter().map(approx_curve_length).collect();
+    let total: f64 = lens.iter().sum();
+    let k = curves.len();
+    if total <= CONFUSION_TOL || lens.iter().any(|&l| l <= CONFUSION_TOL) {
+        return (0..k)
+            .map(|j| [j as f64 / k as f64, (j + 1) as f64 / k as f64])
+            .collect();
+    }
+    let mut acc = 0.0;
+    lens.iter()
+        .enumerate()
+        .map(|(j, &len)| {
+            let t0 = acc / total;
+            acc += len;
+            let t1 = if j + 1 == k { 1.0 } else { acc / total };
+            [t0, t1]
+        })
+        .collect()
+}
+
+fn approx_curve_length(curve: &NurbsCurve3D) -> f64 {
+    let (a, b) = curve.domain();
+    let steps = 16usize;
+    let mut prev = curve.eval(a);
+    let mut sum = 0.0;
+    for i in 1..=steps {
+        let cur = curve.eval(a + (b - a) * (i as f64 / steps as f64));
+        sum += vec3::dist(prev, cur);
+        prev = cur;
+    }
+    sum
+}
+
+fn concat_chain_cvs(curves: &[NurbsCurve3D]) -> Vec<[f64; 3]> {
+    let mut cvs = curves[0].control_points.clone();
+    for c in &curves[1..] {
+        cvs.extend_from_slice(&c.control_points[1..]);
+    }
+    cvs
+}
+
+fn concat_chain_weights(curves: &[NurbsCurve3D]) -> Option<Vec<f64>> {
+    if !curves.iter().any(|c| c.weights.is_some()) {
+        return None;
+    }
+    let mut ws = curve_weights(&curves[0]);
+    for c in &curves[1..] {
+        let cw = curve_weights(c);
+        let prev = *ws.last().unwrap_or(&1.0);
+        let scale = if cw[0].abs() > MIN_NURBS_WEIGHT_TOL {
+            prev / cw[0]
+        } else {
+            1.0
+        };
+        ws.extend(cw[1..].iter().map(|&w| w * scale));
+    }
+    Some(ws)
+}
+
+fn curve_weights(c: &NurbsCurve3D) -> Vec<f64> {
+    c.weights
+        .clone()
+        .unwrap_or_else(|| vec![1.0; c.control_points.len()])
+}
+
+fn concat_chain_knots(curves: &[NurbsCurve3D], ranges: &[[f64; 2]], deg: usize) -> Vec<f64> {
+    let mut knots = vec![0.0; deg + 1];
+    for (j, (c, &[t0, t1])) in curves.iter().zip(ranges).enumerate() {
+        let (a, b) = c.domain();
+        let span = (b - a).max(SINGULARITY_TOL);
+        let interior = &c.knots[(deg + 1)..c.control_points.len()];
+        knots.extend(interior.iter().map(|&u| t0 + ((u - a) / span) * (t1 - t0)));
+        let mult = if j + 1 < curves.len() { deg } else { deg + 1 };
+        knots.extend(std::iter::repeat_n(t1, mult));
+    }
+    knots
 }

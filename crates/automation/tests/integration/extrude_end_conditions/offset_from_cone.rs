@@ -155,7 +155,7 @@ fn cylinder_offset_from_surface_reverse_offset_moves_in_opposite_directions() {
         }))
         .expect("base cylinder");
 
-        let sk_off = fx.rect_sketch(None, &[([-10.0, -30.0], [10.0, -10.0])]);
+        let sk_off = fx.rect_sketch(None, &[([-10.0, 10.0], [10.0, 30.0])]);
         let off = fx
             .extrude(json!({
                 "sketchIndex": sk_off,
@@ -164,7 +164,7 @@ fn cylinder_offset_from_surface_reverse_offset_moves_in_opposite_directions() {
                 "extent": "offset-from-surface",
                 "offset": "3 mm",
                 "reverseOffset": reverse_offset,
-                "toFaceGeom": { "point": [0.0, -20.0, 20.0], "normal": [0.0, 0.0, 1.0] },
+                "toFaceGeom": { "point": [0.0, 20.0, 20.0], "normal": [0.0, 0.0, 1.0] },
             }))
             .expect("cylinder offset-from-surface");
         volumes.push(fx.volume_cm3(off["id"].as_u64().unwrap()));

@@ -62,6 +62,8 @@ struct RetainedFile {
     package: DocumentPackage,
     /// What the next save stores as the file's picture; nothing asked leaves it as it is.
     picture: Option<FilePicture>,
+    /// Latest viewport camera captured for the next save; none leaves the package untouched.
+    saved_camera: Option<oblikovati_persistence::package::SavedDocumentCamera>,
     drawing_views: Option<oblikovati_persistence::package::SavedDrawingViews>,
     assembly_view: Option<(PathBuf, oblikovati_persistence::package::SavedAssemblyView)>,
     express_view: Option<oblikovati_persistence::package::SavedAssemblyView>,
@@ -90,6 +92,19 @@ impl RetainedFile {
             Some(FilePicture::Remove) => self.package = self.package.with_preview_picture(None),
             None => {}
         }
+    }
+
+    fn apply_saved_camera(&mut self) -> Result<(), FileWorkspaceError> {
+        let Some(camera) = self.saved_camera.clone() else {
+            return Ok(());
+        };
+        let raw = self
+            .package
+            .raw()
+            .with_saved_camera(Some(&camera))
+            .map_err(FileWorkspaceError::Package)?;
+        self.package = self.package.with_raw(raw);
+        Ok(())
     }
 }
 
@@ -203,6 +218,52 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileWorkspa
         if let Some(file) = self.retained.get_mut(&id) {
             file.picture = Some(picture);
         }
+    }
+
+    /// Stage the latest viewport camera for the document's next save.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn stage<O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, F: oblikovati_persistence::file_access::DocumentFiles>(
+    ///     host: &mut oblikovati_session::files::FileWorkspace<O, W, F>,
+    ///     cam: oblikovati_persistence::package::SavedDocumentCamera,
+    /// ) {
+    ///     host.keep_saved_camera(1, cam);
+    /// }
+    /// ```
+    pub fn keep_saved_camera(
+        &mut self,
+        id: u64,
+        camera: oblikovati_persistence::package::SavedDocumentCamera,
+    ) {
+        if let Some(file) = self.retained.get_mut(&id) {
+            file.saved_camera = Some(camera);
+        }
+    }
+
+    /// Read the persisted viewport camera stored with `id`, if present.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn read<O: oblikovati_session::TransactionObserver, W: oblikovati_session::workspace::WorkspaceObserver, F: oblikovati_persistence::file_access::DocumentFiles>(
+    ///     host: &oblikovati_session::files::FileWorkspace<O, W, F>,
+    /// ) {
+    ///     let _ = host.saved_camera(1);
+    /// }
+    /// ```
+    pub fn saved_camera(
+        &self,
+        id: u64,
+    ) -> Result<Option<oblikovati_persistence::package::SavedDocumentCamera>, FileWorkspaceError>
+    {
+        let file = self.retained_file(id)?;
+        if let Some(camera) = &file.saved_camera {
+            return Ok(Some(camera.clone()));
+        }
+        file.package
+            .raw()
+            .restore_saved_camera()
+            .map_err(FileWorkspaceError::Package)
     }
     /// Supply a drawing presentation for its next save; example: `files.keep_drawing_views(id, views)?`.
     pub fn keep_drawing_views(
@@ -396,6 +457,7 @@ fn bound_target<'a, F: DocumentFiles>(
         .ok_or(FileWorkspaceError::MissingFile(id))?;
     file.require_full_content(id)?;
     file.apply_picture();
+    file.apply_saved_camera()?;
     let path = file
         .path
         .as_deref()

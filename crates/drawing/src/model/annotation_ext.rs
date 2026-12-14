@@ -19,6 +19,12 @@ pub enum DrawingMarkupKind {
 
 impl DrawingMarkupKind {
     /// Canonical Go/API wire spelling for `DrawingAnnotationInfo.kind`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// use oblikovati_drawing::model::DrawingMarkupKind;
+    /// assert_eq!(DrawingMarkupKind::Balloon.wire_spelling(), "balloon");
+    /// ```
     pub fn wire_spelling(self) -> &'static str {
         match self {
             Self::CoG => "cog",
@@ -37,6 +43,9 @@ impl DrawingMarkupKind {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DrawingMarkupAnnotation {
     pub name: String,
+    // Renamed to avoid colliding with `DrawingAnnotationDefinition`'s `#[serde(tag = "kind")]`
+    // during `.odd` YAML/JSON round-trip serialization (#4301).
+    #[serde(rename = "markupKind")]
     pub kind: DrawingMarkupKind,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub view_name: String,
@@ -58,6 +67,14 @@ pub struct DrawingMarkupAnnotation {
 
 impl DrawingMarkupAnnotation {
     /// Validate finite coordinates and nonempty name.
+    ///
+    /// # Example
+    /// ```ignore
+    /// use oblikovati_drawing::model::DrawingMarkupAnnotation;
+    /// fn check(ann: &DrawingMarkupAnnotation) {
+    ///     let _ = ann.validate();
+    /// }
+    /// ```
     pub fn validate(&self) -> Result<(), DrawingError> {
         require_label("annotation name", &self.name)?;
         for value in self

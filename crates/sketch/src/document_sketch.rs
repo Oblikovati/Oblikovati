@@ -69,7 +69,7 @@ pub struct SketchLineStyle {
     pub dimensions_hidden: bool,
 }
 /// Saved sketch identity, in a namespace distinct from entity and constraint IDs.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct DocumentSketchId(pub u64);
 /// A placed planar sketch with private edit boundaries.
 #[derive(Clone, Debug)]

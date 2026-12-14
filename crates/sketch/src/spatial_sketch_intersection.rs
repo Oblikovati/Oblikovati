@@ -107,8 +107,13 @@ pub fn intersect_planar_face_with_plane(
 
 impl SpatialSketch {
     /// Return all 3D intersection curves stored in this sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.intersection_curves(); }
+    /// ```
     pub fn intersection_curves(&self) -> &[SpatialSketchIntersectionCurve] {
-        &self.intersection_curves
+        &self.extended.intersection_curves
     }
 
     /// Resolve the two 3D endpoint coordinates of an intersection curve.
@@ -122,13 +127,18 @@ impl SpatialSketch {
     }
 
     /// Replace points and intersection curves while preserving all other sketch geometry.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: oblikovati_sketch::Sketch3D) { let _ = s.with_points_and_intersection_curves(vec![], vec![]); }
+    /// ```
     pub fn with_points_and_intersection_curves(
         mut self,
         points: Vec<SpatialSketchPoint>,
         intersection_curves: Vec<SpatialSketchIntersectionCurve>,
     ) -> Result<Self, String> {
         self.points = points;
-        self.intersection_curves = intersection_curves;
+        self.extended.intersection_curves = intersection_curves;
         self.rebuild_validated()
     }
 
@@ -147,7 +157,7 @@ impl SpatialSketch {
             }
             curve.validate(&point_ids)?;
         }
-        self.intersection_curves = intersection_curves;
+        self.extended.intersection_curves = intersection_curves;
         Ok(())
     }
 }

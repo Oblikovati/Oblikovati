@@ -371,6 +371,7 @@ pub(super) fn dispatch_action(
         let event = ViewportEvent::Input(ViewportInput::Key { key, pressed: true });
         return dispatch_frame_input(window, owner, &event);
     }
+    crate::camera_automation::stage_for_shell_action(window, owner, action);
     let result = authoring::apply(owner, action);
     if let Err(cause) = &result {
         match action {
@@ -462,6 +463,7 @@ pub(super) fn dispatch_frame_input(
     let event = semantic_command_event(*event);
     let event = &event;
     let mut changed = window.process_view_input(event)?;
+    crate::camera_automation::stage_document_cameras(window, owner);
     changed |= owner.process_live_window_inputs(&[*event], window)?;
     changed |= synchronize_sketch_view(window, owner)?;
     changed |= update_tool_candidate(window, owner, event)?;

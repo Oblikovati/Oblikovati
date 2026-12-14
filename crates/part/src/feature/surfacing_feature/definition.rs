@@ -1,0 +1,297 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Versioned `.opd` recipe, validated owned definition, and resolved evaluation payload for
+//! first-class `Surfacing` part features (#4251, #4258, #4261).
+
+use super::{
+    CurveEditRecipe, MeshFeatureOptions, SquareBoundaryOptions, SurfacingEvalOptions,
+    SurfacingInputRefs, SurfacingOperation,
+};
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+
+/// Strict versioned `.opd` persistence recipe for a first-class `Surfacing` part feature.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SurfacingFeatureRecipe {
+    pub version: u32,
+    pub operation: SurfacingOperation,
+    #[serde(default, skip_serializing_if = "SurfacingInputRefs::is_empty")]
+    pub input_refs: SurfacingInputRefs,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub curve_edit_recipe: Option<CurveEditRecipe>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mesh_options: Option<MeshFeatureOptions>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub boundary_options: Option<SquareBoundaryOptions>,
+}
+
+/// Validated owned definition of a first-class `Surfacing` feature in part history.
+#[derive(Clone, Debug)]
+pub struct SurfacingFeatureDefinition {
+    pub(super) recipe: Arc<SurfacingFeatureRecipe>,
+}
+
+impl PartialEq for SurfacingFeatureDefinition {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.recipe, &other.recipe) || self.recipe == other.recipe
+    }
+}
+
+/// Resolved surfacing inputs passed to the Martensite evaluator during deterministic part replay.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ResolvedSurfacingFeature {
+    pub operation: SurfacingOperation,
+    pub mesh_options: Option<MeshFeatureOptions>,
+    pub boundary_options: Option<SquareBoundaryOptions>,
+}
+
+impl ResolvedSurfacingFeature {
+    /// Bundle the persisted evaluation options on this resolved feature.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::legacy::feature::surfacing_feature::ResolvedSurfacingFeature;
+    /// fn inspect(r: &ResolvedSurfacingFeature) { let _ = r.eval_options(); }
+    /// ```
+    pub fn eval_options(&self) -> SurfacingEvalOptions {
+        SurfacingEvalOptions {
+            mesh_options: self.mesh_options,
+            boundary_options: self.boundary_options.clone(),
+        }
+    }
+}
+
+impl SurfacingFeatureDefinition {
+    /// Construct a validated surfacing feature definition (`version: 1`).
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::legacy::feature::surfacing_feature::{SurfacingFeatureDefinition, SurfacingOperation};
+    /// fn wrap(op: SurfacingOperation) -> Result<SurfacingFeatureDefinition, String> {
+    ///     SurfacingFeatureDefinition::new(op)
+    /// }
+    /// ```
+    pub fn new(operation: SurfacingOperation) -> Result<Self, String> {
+        Self::new_with_refs(operation, SurfacingInputRefs::default())
+    }
+
+    /// Construct a validated surfacing feature definition with associative document geometry refs.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::legacy::feature::surfacing_feature::{
+    ///     SurfacingFeatureDefinition, SurfacingInputRefs, SurfacingOperation,
+    /// };
+    /// fn wrap(op: SurfacingOperation) -> Result<SurfacingFeatureDefinition, String> {
+    ///     SurfacingFeatureDefinition::new_with_refs(op, SurfacingInputRefs::default())
+    /// }
+    /// ```
+    pub fn new_with_refs(
+        operation: SurfacingOperation,
+        input_refs: SurfacingInputRefs,
+    ) -> Result<Self, String> {
+        Self::new_with_mesh_options(operation, input_refs, None)
+    }
+
+    /// Construct a validated surfacing feature definition with explicit mesh/fit options.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::legacy::feature::surfacing_feature::{
+    ///     MeshFeatureOptions, SurfacingFeatureDefinition, SurfacingInputRefs, SurfacingOperation,
+    /// };
+    /// fn wrap(op: SurfacingOperation) -> Result<SurfacingFeatureDefinition, String> {
+    ///     SurfacingFeatureDefinition::new_with_mesh_options(
+    ///         op, SurfacingInputRefs::default(), Some(MeshFeatureOptions { solid: true, target_spans: None }),
+    ///     )
+    /// }
+    /// ```
+    pub fn new_with_mesh_options(
+        operation: SurfacingOperation,
+        input_refs: SurfacingInputRefs,
+        mesh_options: Option<MeshFeatureOptions>,
+    ) -> Result<Self, String> {
+        Self::new_with_eval_options(
+            operation,
+            input_refs,
+            SurfacingEvalOptions::from_mesh(mesh_options),
+        )
+    }
+
+    /// Construct a validated surfacing feature definition with mesh and boundary options.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::legacy::feature::surfacing_feature::{
+    ///     SurfacingEvalOptions, SurfacingFeatureDefinition, SurfacingInputRefs, SurfacingOperation,
+    /// };
+    /// fn wrap(op: SurfacingOperation) -> Result<SurfacingFeatureDefinition, String> {
+    ///     SurfacingFeatureDefinition::new_with_eval_options(
+    ///         op, SurfacingInputRefs::default(), SurfacingEvalOptions::default(),
+    ///     )
+    /// }
+    /// ```
+    pub fn new_with_eval_options(
+        operation: SurfacingOperation,
+        input_refs: SurfacingInputRefs,
+        eval_options: SurfacingEvalOptions,
+    ) -> Result<Self, String> {
+        operation
+            .build_body_model_with_options(&eval_options)
+            .map_err(|cause| format!("surfacing feature validation: {cause}"))?;
+        let recipe = SurfacingFeatureRecipe {
+            version: 1,
+            operation,
+            input_refs,
+            curve_edit_recipe: None,
+            mesh_options: eval_options.mesh_options,
+            boundary_options: eval_options.boundary_options.filter(|b| !b.is_empty()),
+        };
+        Ok(Self {
+            recipe: Arc::new(recipe),
+        })
+    }
+
+    /// Return the persisted [`MeshFeatureOptions`] on this feature, if any.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::legacy::feature::surfacing_feature::SurfacingFeatureDefinition;
+    /// fn check(def: &SurfacingFeatureDefinition) { let _ = def.mesh_options(); }
+    /// ```
+    pub fn mesh_options(&self) -> Option<MeshFeatureOptions> {
+        self.recipe.mesh_options
+    }
+
+    /// Return the persisted [`SquareBoundaryOptions`] on this feature, if any.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::legacy::feature::surfacing_feature::SurfacingFeatureDefinition;
+    /// fn check(def: &SurfacingFeatureDefinition) { let _ = def.boundary_options(); }
+    /// ```
+    pub fn boundary_options(&self) -> Option<&SquareBoundaryOptions> {
+        self.recipe.boundary_options.as_ref()
+    }
+
+    /// Return all persisted evaluation options for this surfacing feature.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::legacy::feature::surfacing_feature::SurfacingFeatureDefinition;
+    /// fn check(def: &SurfacingFeatureDefinition) { let _ = def.eval_options(); }
+    /// ```
+    pub fn eval_options(&self) -> SurfacingEvalOptions {
+        SurfacingEvalOptions {
+            mesh_options: self.recipe.mesh_options,
+            boundary_options: self.recipe.boundary_options.clone(),
+        }
+    }
+
+    /// Attach an associative [`CurveEditRecipe`] so curve edits recompute from upstream parents.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::legacy::feature::surfacing_feature::{CurveEditRecipe, SurfacingFeatureDefinition};
+    /// fn attach(def: SurfacingFeatureDefinition) -> SurfacingFeatureDefinition {
+    ///     def.with_curve_edit_recipe(CurveEditRecipe::Rebuild { degree: 3, spans: 4 })
+    /// }
+    /// ```
+    pub fn with_curve_edit_recipe(self, edit: CurveEditRecipe) -> Self {
+        let mut recipe = (*self.recipe).clone();
+        recipe.curve_edit_recipe = Some(edit);
+        Self {
+            recipe: Arc::new(recipe),
+        }
+    }
+
+    /// Return the associative [`CurveEditRecipe`] persisted on this feature, if any.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::legacy::feature::surfacing_feature::SurfacingFeatureDefinition;
+    /// fn check(def: &SurfacingFeatureDefinition) { let _ = def.curve_edit_recipe(); }
+    /// ```
+    pub fn curve_edit_recipe(&self) -> Option<&CurveEditRecipe> {
+        self.recipe.curve_edit_recipe.as_ref()
+    }
+
+    /// Validate and restore a surfacing feature from a persisted `.opd` recipe.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::legacy::feature::surfacing_feature::{
+    ///     SurfacingFeatureDefinition, SurfacingFeatureRecipe,
+    /// };
+    /// fn restore(r: &SurfacingFeatureRecipe) -> Result<SurfacingFeatureDefinition, String> {
+    ///     SurfacingFeatureDefinition::from_recipe(r)
+    /// }
+    /// ```
+    pub fn from_recipe(recipe: &SurfacingFeatureRecipe) -> Result<Self, String> {
+        if recipe.version != 1 {
+            return Err(format!(
+                "surfacing feature recipe version {}: expected 1",
+                recipe.version
+            ));
+        }
+        let opts = SurfacingEvalOptions {
+            mesh_options: recipe.mesh_options,
+            boundary_options: recipe.boundary_options.clone(),
+        };
+        recipe
+            .operation
+            .build_body_model_with_options(&opts)
+            .map_err(|cause| format!("surfacing feature validation: {cause}"))?;
+        Ok(Self {
+            recipe: Arc::new(recipe.clone()),
+        })
+    }
+
+    /// Return the serializable `.opd` recipe.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::legacy::feature::surfacing_feature::SurfacingFeatureDefinition;
+    /// fn inspect(def: &SurfacingFeatureDefinition) { let _ = def.recipe(); }
+    /// ```
+    pub fn recipe(&self) -> SurfacingFeatureRecipe {
+        (*self.recipe).clone()
+    }
+
+    /// Return the validated surfacing operation.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::legacy::feature::surfacing_feature::SurfacingFeatureDefinition;
+    /// fn inspect(def: &SurfacingFeatureDefinition) { let _ = def.operation(); }
+    /// ```
+    pub fn operation(&self) -> &SurfacingOperation {
+        &self.recipe.operation
+    }
+
+    /// Return any associative document geometry references recorded on this feature.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::legacy::feature::surfacing_feature::SurfacingFeatureDefinition;
+    /// fn inspect(def: &SurfacingFeatureDefinition) { let _ = def.input_refs(); }
+    /// ```
+    pub fn input_refs(&self) -> &SurfacingInputRefs {
+        &self.recipe.input_refs
+    }
+
+    /// Resolve this definition for deterministic kernel evaluation.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::legacy::feature::surfacing_feature::SurfacingFeatureDefinition;
+    /// fn inspect(def: &SurfacingFeatureDefinition) { let _ = def.resolve(); }
+    /// ```
+    pub fn resolve(&self) -> ResolvedSurfacingFeature {
+        ResolvedSurfacingFeature {
+            operation: self.recipe.operation.clone(),
+            mesh_options: self.recipe.mesh_options,
+            boundary_options: self.recipe.boundary_options.clone(),
+        }
+    }
+}

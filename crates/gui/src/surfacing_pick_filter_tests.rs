@@ -46,6 +46,26 @@ fn surfacing_actions_are_enabled_only_on_idle_part_documents() {
 }
 
 #[test]
+fn pick_filter_and_surfacing_actions_ignore_legacy_workspace_enabled_toggle() {
+    let mut state = GuiCommandState {
+        document: Some(1),
+        document_type: Some(DOCUMENT_PART),
+        authoring: crate::GuiAuthoringContext::Part,
+        ..Default::default()
+    };
+    state.advanced_surfacing.workspace_enabled = false;
+    for preset in GuiSurfacePickFilter::ALL {
+        assert!(GuiAdvancedSurfacingAction::SetPickFilter(preset).enabled(&state));
+    }
+    assert!(GuiAdvancedSurfacingAction::ClearSelection.enabled(&state));
+    assert!(GuiAdvancedSurfacingAction::CreateSkin.enabled(&state));
+
+    state.transaction_open = true;
+    assert!(!GuiAdvancedSurfacingAction::SetPickFilter(GuiSurfacePickFilter::Cv).enabled(&state));
+    assert!(GuiAdvancedSurfacingAction::SetSymmetryOptionsOpen(false).enabled(&state));
+}
+
+#[test]
 fn studio_shell_state_defaults_and_actions_enablement() {
     let defaults = GuiAdvancedSurfacingState::default();
     assert!(defaults.workspace_enabled);

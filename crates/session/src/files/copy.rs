@@ -20,7 +20,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileWorkspa
         let references = self.owned_assembly_references(id);
         let original = self.retained.get_mut(&id).expect("validated binding");
         let staged = take_assembly_view(original, &destination)?;
-        let mut package = copy_package(original, metadata);
+        let mut package = copy_package(original, metadata)?;
         let mut target = ParameterPackageTarget::new(&mut package, &destination, &mut self.files)
             .with_assembly_references(references)
             .with_drawing_views(original.drawing_views.clone())
@@ -31,11 +31,21 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileWorkspa
     }
 }
 
-fn copy_package(file: &RetainedFile, metadata: Option<&NewFileMetadata>) -> DocumentPackage {
+fn copy_package(
+    file: &RetainedFile,
+    metadata: Option<&NewFileMetadata>,
+) -> Result<DocumentPackage, FileWorkspaceError> {
     let name = name::saved_name(file, file.path.as_deref().unwrap_or(Path::new("")));
-    let package = file.package.with_display_name(&name);
-    metadata.map_or_else(
+    let mut package = file.package.with_display_name(&name);
+    if let Some(camera) = &file.saved_camera {
+        let raw = package
+            .raw()
+            .with_saved_camera(Some(camera))
+            .map_err(FileWorkspaceError::Package)?;
+        package = package.with_raw(raw);
+    }
+    Ok(metadata.map_or_else(
         || package.clone(),
         |metadata| package.with_copy_metadata(metadata),
-    )
+    ))
 }

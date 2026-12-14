@@ -272,6 +272,9 @@ impl HeadWindow for NativeHeadWindow {
             self.datum_declines.clone_from(&update.declines);
             self.refresh_title()?;
         }
+        if changed || axes_changed {
+            self.update_datum_depth_bounds(&update.planes, &update.axes)?;
+        }
         Ok(changed || axes_changed || declined)
     }
     fn submit_sketch_scene(&mut self, update: crate::HeadSketchSceneUpdate) -> Result<(), String> {
@@ -344,6 +347,19 @@ impl HeadWindow for NativeHeadWindow {
     }
     fn wire_camera(&self, slot: u64) -> Result<oblikovati_api::wire::CameraView, String> {
         self.camera_for_slot(slot)
+    }
+    fn saved_camera(
+        &self,
+        slot: u64,
+    ) -> Result<Option<oblikovati_persistence::package::SavedDocumentCamera>, String> {
+        self.saved_camera_for_slot(slot)
+    }
+    fn restore_saved_camera(
+        &mut self,
+        slot: u64,
+        camera: &oblikovati_persistence::package::SavedDocumentCamera,
+    ) -> Result<bool, String> {
+        self.restore_saved_camera_for_slot(slot, camera)
     }
     fn set_wire_camera(
         &mut self,

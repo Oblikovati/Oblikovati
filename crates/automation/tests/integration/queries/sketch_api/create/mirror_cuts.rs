@@ -379,3 +379,73 @@ fn features_add_mirror_symmetric_cut_is_clean_noop() {
     // Expected: 1.20 - 0.08 = 1.12 cm^3 (mirror of symmetric cut is a clean no-op).
     assert!((vol - 1.12).abs() < 1e-6, "expected 1.12, got {vol}");
 }
+
+#[test]
+fn features_add_mirror_body_join_mirrors_all_active_solids() {
+    let (mut files, doc, mut guids) = configured_files(DOCUMENT_PART, Default::default());
+    let mut replay = replay_service();
+
+    // Two disjoint blocks in Z >= 0: each 10x10 mm = 1x1 cm base, 0.5 cm tall => 0.5 cm^3 each.
+    let s1 = add_rect_sketch(
+        &mut files,
+        &mut guids,
+        &mut replay,
+        "XY",
+        [0.0, 10.0, 0.0, 10.0],
+    );
+    add_extrude(&mut files, &mut guids, &mut replay, s1, "5 mm", "new");
+
+    let s2 = add_rect_sketch(
+        &mut files,
+        &mut guids,
+        &mut replay,
+        "XY",
+        [20.0, 30.0, 0.0, 10.0],
+    );
+    add_extrude(&mut files, &mut guids, &mut replay, s2, "5 mm", "new");
+
+    let client =
+        Client::new(FileHost::new(&mut files, &mut guids, "test").with_part_update(&mut replay));
+    client
+        .features()
+        .add(&AddFeatureArgs {
+            kind: "mirror".into(),
+            args: serde_json::from_value(json!({
+                "mode": "body",
+                "operation": "join",
+                "origin": [0.0, 0.0, 0.0],
+                "normal": [0.0, 0.0, 1.0],
+            }))
+            .unwrap(),
+        })
+        .expect("add multibody mirror");
+
+    let guid = files.workspace().identity(doc).unwrap().internal_name;
+    let session = files.workspace().session(doc).unwrap();
+    let slot = replay.slot(&files, doc).expect("replayed part slot");
+    let latest = slot.latest().expect("latest evaluation");
+    assert!(
+        latest
+            .evaluation
+            .health()
+            .iter()
+            .all(|h| h.status == oblikovati_model::feature::FeatureEvaluationStatus::Healthy),
+        "expected all features healthy, got {:?}",
+        latest.evaluation.health()
+    );
+    let solids: Vec<_> = latest
+        .evaluation
+        .ordered_bodies()
+        .filter(|body| !body.is_surface())
+        .collect();
+    assert_eq!(solids.len(), 2, "expected 2 joined mirrored solids");
+    let total_vol: f64 = solids
+        .iter()
+        .map(|body| body.volume(session.history(), guid).unwrap())
+        .sum();
+    // 2 blocks * 0.5 cm^3 * 2 (mirrored across Z=0) = 2.0 cm^3.
+    assert!(
+        (total_vol - 2.0).abs() < 1e-4,
+        "expected total volume 2.0 cm^3, got {total_vol:.6}"
+    );
+}

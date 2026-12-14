@@ -167,5 +167,78 @@ impl_desktop_owner! {
             .retain(|window| window.document != document);
         self.parked_sketch_edits.remove(&document);
         self.selected_document_windows.remove(&document);
+        self.initialized_camera_documents.remove(&document);
+    }
+
+    pub(super) fn take_initial_document_camera_for_active(
+        &mut self,
+    ) -> Result<Option<(u64, oblikovati_persistence::package::SavedDocumentCamera)>, String> {
+        let Some(document) = self.files.workspace().active_document() else {
+            return Ok(None);
+        };
+        if !self.initialized_camera_documents.insert(document) {
+            return Ok(None);
+        }
+        if !self.document_uses_3d_camera(document) {
+            return Ok(None);
+        }
+        let Some(camera) = self.persisted_camera_for_document(document)? else {
+            return Ok(None);
+        };
+        Ok(Some((self.selected_window(document), camera)))
+    }
+
+    pub(super) fn initialized_document_camera_slots(&self) -> Vec<(u64, u64)> {
+        self.files
+            .workspace()
+            .documents()
+            .iter()
+            .copied()
+            .filter(|id| {
+                self.initialized_camera_documents.contains(id) && self.document_uses_3d_camera(*id)
+            })
+            .map(|id| (id, self.selected_window(id)))
+            .collect()
+    }
+
+    pub(super) fn stage_document_cameras(
+        &mut self,
+        cameras: &[(u64, oblikovati_persistence::package::SavedDocumentCamera)],
+    ) {
+        for (document, camera) in cameras {
+            if self.initialized_camera_documents.contains(document)
+                && self.document_uses_3d_camera(*document)
+            {
+                self.files.keep_saved_camera(*document, camera.clone());
+            }
+        }
+    }
+
+    fn document_uses_3d_camera(&self, document: u64) -> bool {
+        self.files
+            .workspace()
+            .session(document)
+            .is_ok_and(|session| session.snapshot().drawing.is_none())
+    }
+
+    fn persisted_camera_for_document(
+        &self,
+        document: u64,
+    ) -> Result<Option<oblikovati_persistence::package::SavedDocumentCamera>, String> {
+        let persisted = self
+            .files
+            .saved_camera(document)
+            .map_err(|cause| cause.to_string())?;
+        let part_cam = self
+            .files
+            .workspace()
+            .session(document)
+            .ok()
+            .and_then(|s| s.snapshot().part_design_views.as_ref()?.active()?.camera());
+        Ok(
+            oblikovati_persistence::package::SavedDocumentCamera::resolve_opened(
+                persisted, part_cam,
+            ),
+        )
     }
 }

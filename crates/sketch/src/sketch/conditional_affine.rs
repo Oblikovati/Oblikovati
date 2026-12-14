@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Derive conditional affine rows from shared sketch interval equations.
 mod drag;
+mod nonlinear_drag;
+mod rounded;
 mod rows;
 use super::{Sketch2D, SketchIntervalError, SketchIntervalTarget, SketchPoint2D, SketchRelationId};
 use crate::parameter::ParameterCollection;
 pub use drag::{DEFAULT_AFFINE_DRAG_LIMITS, SketchDragDecline, SketchDragOutcome};
+pub use nonlinear_drag::{CertifiedConstrainedDrag, CertifiedDragKind, ConstrainedDragOutcome};
 use oblikovati_solve::affine_preference::{
     AffineLimits, AffinePreferenceCertificate, AffinePreferenceError, AffinePreferenceInput,
     CertifiedCoordinate, certify_affine_preference,
@@ -96,6 +99,11 @@ impl ConditionalSketchAffineOptimum {
         self.certificate.coordinate_error_upper()
     }
     /// Guaranteed binary64 upper bound on max affine equation residual at rounded coordinates.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn inspect(opt: &oblikovati_sketch::legacy::sketch::ConditionalSketchAffineOptimum) { let _ = opt.residual_upper(); }
+    /// ```
     pub fn residual_upper(&self) -> f64 {
         self.certificate.residual_upper()
     }
@@ -167,36 +175,6 @@ pub struct CertifiedRoundedSketchOptimum {
     residual_upper: f64,
     sketch_residual_upper: f64,
     tolerance: f64,
-}
-impl CertifiedRoundedSketchOptimum {
-    /// Read the verified candidate sketch; example: `rounded.candidate()`.
-    pub fn candidate(&self) -> &Sketch2D {
-        &self.candidate
-    }
-    /// Take the verified candidate sketch; example: `rounded.into_candidate()`.
-    pub fn into_candidate(self) -> Sketch2D {
-        self.candidate
-    }
-    /// Read the underlying exact affine certificate; example: `rounded.certificate()`.
-    pub fn certificate(&self) -> &ConditionalSketchAffineOptimum {
-        &self.certificate
-    }
-    /// Guaranteed upper bound on max |rounded - exact| coordinate error.
-    pub fn coordinate_error_upper(&self) -> f64 {
-        self.coordinate_error_upper
-    }
-    /// Guaranteed upper bound on max exact affine equation residual at rounded coordinates.
-    pub fn residual_upper(&self) -> f64 {
-        self.residual_upper
-    }
-    /// Outward-rounded interval upper bound on max sketch equation residual at rounded coordinates.
-    pub fn sketch_residual_upper(&self) -> f64 {
-        self.sketch_residual_upper
-    }
-    /// Sketch tolerance used to certify the rounded coordinates.
-    pub fn tolerance(&self) -> f64 {
-        self.tolerance
-    }
 }
 
 fn verify_rounded_in_domain(bounds: &[[f64; 2]], rounded: &[f64]) -> Result<(), SketchAffineError> {

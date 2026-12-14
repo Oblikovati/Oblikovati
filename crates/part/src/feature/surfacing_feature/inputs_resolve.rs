@@ -2,8 +2,9 @@
 //! Rename-resilient geometry/surface/work-plane resolvers for associative Class-A surfacing
 //! features (Section 1 / S14; #4248, #4251, #4252, #4253, #4261).
 
-use super::analytic_promote::promote_feature_face;
+use super::analytic_promote::promote_feature_face_by_ref;
 use super::inputs::SurfacingGeometryRef;
+use super::inputs_face_key::{resolve_body_face_index, validate_single_patch_ref_key};
 use super::sketch_curves::{extract_sketch2d_curves, extract_spatial_sketch_curves};
 use crate::document_sketch::DocumentSketchId;
 use crate::feature::{
@@ -60,6 +61,13 @@ pub fn resolve_surface_body_ref<S: crate::eval_source::PartEvalSource + ?Sized>(
     resolve_surface_body_ref_before(&snapshot.to_part_eval_snapshot(), r, None)
 }
 
+struct SurfaceBodyTarget<'a> {
+    name: &'a str,
+    feature_id: Option<FeatureId>,
+    face_index: usize,
+    reference_key: Option<&'a str>,
+}
+
 /// Resolve a `SurfacingGeometryRef` strictly before `before_feature` (used during deterministic replay),
 /// supporting both `Surfacing` features (following in-place edits by ID or name) and analytic/solid features.
 pub(crate) fn resolve_surface_body_ref_before(
@@ -67,51 +75,83 @@ pub(crate) fn resolve_surface_body_ref_before(
     r: &SurfacingGeometryRef,
     before_feature: Option<FeatureId>,
 ) -> Result<(NurbsSurfacePatch, Option<BrepBodyModel>), String> {
-    let (feature_name, feature_id, face_index) = match r {
+    let t = unpack_surface_body_ref(r)?;
+    let slice = feature_prefix_slice(snapshot, before_feature);
+    let idx = find_feature_index(slice, t.name, t.feature_id)
+        .ok_or_else(|| format!("referenced surface feature {:?} not found", t.name))?;
+    let init = &slice[idx];
+    if let Some((rec, def)) = follow_surfacing_chain(slice, idx) {
+        return resolve_surfacing_chain_face(snapshot, (rec.id(), init.id()), rec.name(), def, &t);
+    }
+    let id = Some(init.id());
+    promote_feature_face_by_ref(snapshot, init, t.face_index, t.reference_key, id)
+}
+
+fn unpack_surface_body_ref(r: &SurfacingGeometryRef) -> Result<SurfaceBodyTarget<'_>, String> {
+    match r {
         SurfacingGeometryRef::SurfaceBody {
             feature,
             feature_id,
             face_index,
-            ..
-        } => (feature.as_str(), *feature_id, *face_index),
-        other => {
-            return Err(format!("expected surfaceBody reference, got {other:?}"));
-        }
-    };
-    let slice = feature_prefix_slice(snapshot, before_feature);
-    let start_idx = find_feature_index(slice, feature_name, feature_id).ok_or_else(|| {
-        format!(
-            "referenced surface feature {feature_name:?} (id={feature_id:?}) not found in document"
-        )
-    })?;
-    let initial = &slice[start_idx];
-    if let Some((latest_record, latest_def)) = follow_surfacing_chain(slice, start_idx) {
-        let op = latest_def
-            .resolve_with_snapshot(snapshot, Some(latest_record.id()))
-            .unwrap_or_else(|_| latest_def.operation().clone());
-        if let Ok(patch) = op.build_patch() {
-            return Ok((patch, None));
-        }
-        let body = op.build_body_model()?;
-        let face = body.faces.get(face_index).ok_or_else(|| {
-            format!(
-                "referenced feature {:?}: face_index {face_index} out of range 0..{}",
-                latest_record.name(),
-                body.faces.len()
-            )
-        })?;
-        let bspline = face.surface.bspline.as_ref().ok_or_else(|| {
-            format!(
-                "referenced feature {:?}: face[{face_index}] has no NURBS surface",
-                latest_record.name()
-            )
-        })?;
-        let patch =
-            NurbsSurfacePatch::from_bspline_surface_model(bspline).map_err(|e| e.to_string())?;
-        let has_trims = body.faces.iter().any(|f| !f.loops.is_empty());
-        return Ok((patch, has_trims.then_some(body)));
+            reference_key,
+        } => Ok(SurfaceBodyTarget {
+            name: feature.as_str(),
+            feature_id: *feature_id,
+            face_index: *face_index,
+            reference_key: reference_key.as_deref(),
+        }),
+        other => Err(format!("expected surfaceBody reference, got {other:?}")),
     }
-    promote_feature_face(snapshot, initial, face_index, Some(initial.id()))
+}
+
+fn resolve_surfacing_chain_face(
+    snapshot: &DocumentSnapshot,
+    owners: (FeatureId, FeatureId),
+    name: &str,
+    def: &super::SurfacingFeatureDefinition,
+    target: &SurfaceBodyTarget<'_>,
+) -> Result<(NurbsSurfacePatch, Option<BrepBodyModel>), String> {
+    let resolved = def
+        .resolve_full_with_snapshot(snapshot, Some(owners.0))
+        .unwrap_or_else(|_| def.resolve());
+    let eval_opts = resolved.eval_options();
+    if let Ok(patch) = resolved.operation.build_patch_with_options(&eval_opts) {
+        validate_single_patch_ref_key(name, target.reference_key, owners)?;
+        return Ok((patch, None));
+    }
+    let body = resolved
+        .operation
+        .build_body_model_with_options(&eval_opts)?;
+    extract_body_face_patch(name, body, target, owners)
+}
+
+fn extract_body_face_patch(
+    name: &str,
+    body: BrepBodyModel,
+    t: &SurfaceBodyTarget<'_>,
+    owners: (FeatureId, FeatureId),
+) -> Result<(NurbsSurfacePatch, Option<BrepBodyModel>), String> {
+    let i = resolve_body_face_index(&body, name, t.face_index, t.reference_key, owners)?;
+    let bs = body_face_bspline(&body, name, i)?;
+    let patch = NurbsSurfacePatch::from_bspline_surface_model(bs).map_err(|e| e.to_string())?;
+    let has_trims = body.faces.iter().any(|f| !f.loops.is_empty());
+    Ok((patch, has_trims.then_some(body)))
+}
+
+fn body_face_bspline<'a>(
+    body: &'a BrepBodyModel,
+    name: &str,
+    idx: usize,
+) -> Result<&'a crate::feature::non_parametric_base::BsplineSurfaceModel, String> {
+    let n = body.faces.len();
+    let face = body
+        .faces
+        .get(idx)
+        .ok_or_else(|| format!("{name:?}: face {idx} out of 0..{n}"))?;
+    face.surface
+        .bspline
+        .as_ref()
+        .ok_or_else(|| format!("{name:?}: face[{idx}] not NURBS"))
 }
 
 /// Resolve a `SurfacingGeometryRef` (surface body/face) into a `NurbsSurfacePatch`

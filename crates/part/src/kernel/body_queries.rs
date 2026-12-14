@@ -29,6 +29,7 @@ use oblikovati_api::wire::{
     ProblemEntityInfo, ValidateBodyResult, WireInfo,
 };
 
+mod adjacent_boundary;
 mod differential;
 mod evaluate;
 mod geometry_readback;
@@ -45,7 +46,7 @@ pub use differential::{
     FaceSecondDerivativeSample, compute_surface_curvature, curve_curvature_and_normal,
 };
 pub use geometry_readback::{BodyEdgeGeometryOutput, BodyFaceGeometryOutput, shape_to_brep_model};
-pub(crate) use strokes::sample_edge_polyline;
+pub(crate) use strokes::{decode_hex_key, sample_edge_polyline};
 
 impl NamedSolid {
     /// Compute axis-aligned, optimal, or oriented bounding box for this body.

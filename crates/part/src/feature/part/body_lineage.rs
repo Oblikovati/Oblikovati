@@ -241,6 +241,7 @@ impl BodyLineageIndex {
         next: FeatureId,
         new_slots: BTreeSet<BodySlot>,
     ) -> Result<(), String> {
+        self.validate_replacements(replacements, &new_slots)?;
         self.register_outputs(next, new_slots)?;
         let owners = std::sync::Arc::make_mut(&mut self.owners);
         for &(current, replacement) in replacements {
@@ -252,4 +253,25 @@ impl BodyLineageIndex {
         }
         Ok(())
     }
+
+    fn validate_replacements(
+        &self,
+        replacements: &[(BodySlot, BodySlot)],
+        new_slots: &BTreeSet<BodySlot>,
+    ) -> Result<(), String> {
+        let mut seen = BTreeSet::new();
+        for &(current, replacement) in replacements {
+            let live = self.owners.values().any(|o| o.slots.contains(&current));
+            if !live || !seen.insert(current) || !new_slots.contains(&replacement) {
+                return Err(format!(
+                    "body replacement {current:?} -> {replacement:?}: expected distinct live source and registered output slot"
+                ));
+            }
+        }
+        Ok(())
+    }
 }
+
+#[cfg(test)]
+#[path = "body_lineage_tests.rs"]
+mod tests;

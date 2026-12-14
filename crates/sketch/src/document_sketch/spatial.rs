@@ -111,6 +111,31 @@ impl DocumentSketches {
         Ok(self.spatial_sketches.remove(index))
     }
 
+    /// Recompute all spatial sketch endpoints linked associatively to 2D sketches (#4190).
+    /// Example: `sketches.recompute_spatial_planar_links(|p| resolve_plane(p))?`.
+    pub fn recompute_spatial_planar_links(
+        &mut self,
+        mut resolve_plane: impl FnMut(
+            &super::PlacedSketch,
+        ) -> Result<crate::sketch::SketchPlane, String>,
+    ) -> Result<usize, SketchError> {
+        let mut updated_count = 0;
+        let snapshot = self.sketches.clone();
+        for spatial in &mut self.spatial_sketches {
+            if spatial.planar_point_links().is_empty() {
+                continue;
+            }
+            let recomputed = spatial
+                .recompute_planar_point_links(|sk_id, pt_id| {
+                    resolve_linked_2d_point(&snapshot, sk_id, pt_id, &mut resolve_plane)
+                })
+                .map_err(SketchError::Definition)?;
+            *spatial = recomputed;
+            updated_count += 1;
+        }
+        Ok(updated_count)
+    }
+
     pub(super) fn spatial_entity_ids(&self) -> impl Iterator<Item = u64> + '_ {
         self.spatial_sketches.iter().flat_map(spatial_ids)
     }
@@ -127,6 +152,29 @@ impl DocumentSketches {
     }
 }
 
+fn resolve_linked_2d_point(
+    sketches: &[super::PlacedSketch],
+    source_sketch: DocumentSketchId,
+    source_point: crate::sketch::SketchEntityId,
+    resolve_plane: &mut impl FnMut(&super::PlacedSketch) -> Result<crate::sketch::SketchPlane, String>,
+) -> Result<[f64; 3], String> {
+    let placed = sketches
+        .iter()
+        .find(|sk| sk.id() == source_sketch)
+        .ok_or_else(|| {
+            format!(
+                "planar-to-spatial link source {source_sketch:?}: expected an existing 2D sketch"
+            )
+        })?;
+    let point = placed
+        .geometry()
+        .point(source_point)
+        .map_err(|cause| cause.to_string())?;
+    resolve_plane(placed)?
+        .to_model(point.position)
+        .map_err(|cause| cause.to_string())
+}
+
 fn spatial_ids(sketch: &SpatialSketch) -> impl Iterator<Item = u64> + '_ {
     sketch
         .points()
@@ -136,4 +184,5 @@ fn spatial_ids(sketch: &SpatialSketch) -> impl Iterator<Item = u64> + '_ {
         .chain(sketch.arcs().iter().map(|arc| arc.id.0))
         .chain(sketch.helices().iter().map(|helix| helix.id.0))
         .chain(sketch.constraints().iter().map(|c| c.id.0))
+        .chain(sketch.planar_point_links().iter().map(|l| l.id.0))
 }

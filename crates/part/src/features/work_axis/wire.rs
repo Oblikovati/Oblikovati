@@ -22,7 +22,7 @@ use oblikovati_api::{
 use oblikovati_foundation::DomainError;
 use oblikovati_parameters::ParameterSheet;
 
-/// Handle `METHOD_WORK_AXES_CREATE` with real evaluated datum geometry and health.
+/// Create a datum work axis feature and return its evaluated geometric health.
 pub(crate) fn create(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
@@ -42,7 +42,7 @@ pub(crate) fn create(
     })
 }
 
-/// Handle `METHOD_WORK_AXES_LIST` with real evaluated origins, directions, kinds, and health.
+/// Collect evaluated origins, unit directions, constructor kinds, and health for all work axes.
 pub(crate) fn list(doc: &PartDocument, eval: &EvaluatedPart) -> ListWorkAxesResult {
     let axes = doc
         .features()

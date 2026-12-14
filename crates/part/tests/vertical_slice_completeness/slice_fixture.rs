@@ -35,8 +35,8 @@ pub(crate) struct PartFixture {
     rect_sketch: DocumentSketchId,
     base_feature: u64,
     second_body_key_b64: String,
-    body_key_b64: String,
-    face_key_b64: String,
+    pub(crate) body_key_b64: String,
+    pub(crate) face_key_b64: String,
     edge_key_b64: String,
     pt_refs: [String; 4],
 }
@@ -117,6 +117,14 @@ impl PartFixture {
             PartFeatureKind::Loft => req.args = JsonValue(Some(json!({ "swapSections": true }))),
             PartFeatureKind::Fillet => req.scalars = one_scalar("0.35"),
             PartFeatureKind::Chamfer => req.scalars = one_scalar("0.35"),
+            PartFeatureKind::Draft
+            | PartFeatureKind::ThickenOffset
+            | PartFeatureKind::Combine
+            | PartFeatureKind::Split
+            | PartFeatureKind::DirectEdit
+            | PartFeatureKind::DeleteFace
+            | PartFeatureKind::ReplaceFace
+            | PartFeatureKind::Sculpt => self.dressup_edit_args(kind, &mut req),
             PartFeatureKind::Hole => req.scalars = one_scalar("0.8"),
             PartFeatureKind::Shell => req.scalars = one_scalar("0.3"),
             PartFeatureKind::MoveBody => req.scalars = one_scalar("2.5"),
@@ -155,6 +163,7 @@ impl PartFixture {
             PartFeatureKind::WorkPointAtReference => {
                 req.args = JsonValue(Some(json!({ "refs": [self.pt_refs[1]] })));
             }
+            surfacing => self.surfacing_edit_args(surfacing, &mut req),
         }
         req
     }
@@ -176,6 +185,14 @@ impl PartFixture {
                 featureargs::KIND_CHAMFER,
                 json!({ "bodyKey": self.body_key_b64, "edgeKeys": [self.edge_key_b64], "distance": 0.25 }),
             ),
+            PartFeatureKind::Draft
+            | PartFeatureKind::ThickenOffset
+            | PartFeatureKind::Combine
+            | PartFeatureKind::Split
+            | PartFeatureKind::DirectEdit
+            | PartFeatureKind::DeleteFace
+            | PartFeatureKind::ReplaceFace
+            | PartFeatureKind::Sculpt => self.dressup_wire_create(kind),
             PartFeatureKind::Hole => self.add_feature(
                 featureargs::KIND_HOLE,
                 json!({ "bodyKey": self.body_key_b64, "faceKey": self.face_key_b64, "diameter": 0.6 }),
@@ -196,7 +213,7 @@ impl PartFixture {
             PartFeatureKind::CircularPattern => self.create_circular_pattern(),
             PartFeatureKind::Mirror => self.add_feature(
                 featureargs::KIND_MIRROR,
-                json!({ "bodyKey": self.body_key_b64, "planeX": 6.0 }),
+                json!({ "mode": "body", "bodyKey": self.body_key_b64, "planeX": 6.0 }),
             ),
             PartFeatureKind::WorkPlaneOffset => self.create_plane(
                 WORK_PLANE_OFFSET.0.as_ref(),
@@ -262,10 +279,11 @@ impl PartFixture {
                 None,
                 Some(vec![self.pt_refs[0].clone()]),
             ),
+            surfacing => self.surfacing_wire_create(surfacing),
         }
     }
 
-    fn add_feature(&mut self, kind: &str, payload: Value) -> u64 {
+    pub(crate) fn add_feature(&mut self, kind: &str, payload: Value) -> u64 {
         let req = serde_json::to_string(&AddFeatureArgs {
             kind: kind.into(),
             args: JsonValue(Some(payload)),
@@ -387,25 +405,30 @@ impl PartFixture {
         )
     }
 
-    fn create_plane(&mut self, kind: &str, refs: Vec<String>, offset: &str, angle: &str) -> u64 {
-        let req = serde_json::to_string(&CreateWorkPlaneArgs {
+    fn dispatch_work_create(&mut self, method: &str, req: &impl serde::Serialize) -> u64 {
+        let json = serde_json::to_string(req).unwrap();
+        let resp = PartFeatureSlice::dispatch_wire(&mut self.doc, &mut self.eval, method, &json)
+            .unwrap_or_else(|e| panic!("{method} failed: {e}"));
+        let val: Value = serde_json::from_str(&resp).unwrap();
+        assert_eq!(val["healthy"].as_bool(), Some(true));
+        val["index"].as_u64().unwrap()
+    }
+
+    pub(crate) fn create_plane(
+        &mut self,
+        kind: &str,
+        refs: Vec<String>,
+        offset: &str,
+        angle: &str,
+    ) -> u64 {
+        let req = CreateWorkPlaneArgs {
             kind: kind.into(),
             refs: Some(refs),
             offset: offset.into(),
             angle: angle.into(),
             ..CreateWorkPlaneArgs::default()
-        })
-        .unwrap();
-        let resp = PartFeatureSlice::dispatch_wire(
-            &mut self.doc,
-            &mut self.eval,
-            METHOD_WORK_PLANES_CREATE,
-            &req,
-        )
-        .unwrap_or_else(|e| panic!("workPlanes.create({kind}) failed: {e}"));
-        let val: Value = serde_json::from_str(&resp).unwrap();
-        assert_eq!(val["healthy"].as_bool(), Some(true));
-        val["index"].as_u64().unwrap()
+        };
+        self.dispatch_work_create(METHOD_WORK_PLANES_CREATE, &req)
     }
 
     fn create_axis(
@@ -415,44 +438,24 @@ impl PartFixture {
         direction: Option<Vec<f64>>,
         refs: Option<Vec<String>>,
     ) -> u64 {
-        let req = serde_json::to_string(&CreateWorkAxisArgs {
+        let req = CreateWorkAxisArgs {
             kind: kind.into(),
             origin,
             direction,
             refs,
             ..CreateWorkAxisArgs::default()
-        })
-        .unwrap();
-        let resp = PartFeatureSlice::dispatch_wire(
-            &mut self.doc,
-            &mut self.eval,
-            METHOD_WORK_AXES_CREATE,
-            &req,
-        )
-        .unwrap_or_else(|e| panic!("workAxes.create({kind}) failed: {e}"));
-        let val: Value = serde_json::from_str(&resp).unwrap();
-        assert_eq!(val["healthy"].as_bool(), Some(true));
-        val["index"].as_u64().unwrap()
+        };
+        self.dispatch_work_create(METHOD_WORK_AXES_CREATE, &req)
     }
 
     fn create_point(&mut self, kind: &str, at: Option<Vec<f64>>, refs: Option<Vec<String>>) -> u64 {
-        let req = serde_json::to_string(&CreateWorkPointArgs {
+        let req = CreateWorkPointArgs {
             kind: kind.into(),
             at,
             refs,
             ..CreateWorkPointArgs::default()
-        })
-        .unwrap();
-        let resp = PartFeatureSlice::dispatch_wire(
-            &mut self.doc,
-            &mut self.eval,
-            METHOD_WORK_POINTS_CREATE,
-            &req,
-        )
-        .unwrap_or_else(|e| panic!("workPoints.create({kind}) failed: {e}"));
-        let val: Value = serde_json::from_str(&resp).unwrap();
-        assert_eq!(val["healthy"].as_bool(), Some(true));
-        val["index"].as_u64().unwrap()
+        };
+        self.dispatch_work_create(METHOD_WORK_POINTS_CREATE, &req)
     }
 }
 
@@ -464,13 +467,15 @@ fn one_scalar(val: &str) -> Option<Vec<ScalarEdit>> {
 }
 
 fn add_point(doc: &mut PartDocument, eval: &mut PartEvaluationService, at: [f64; 3]) -> String {
-    let req = serde_json::to_string(&CreateWorkPointArgs {
+    let args = CreateWorkPointArgs {
         kind: WORK_POINT_POSITION.0.into_owned(),
         at: Some(at.to_vec()),
         ..CreateWorkPointArgs::default()
-    })
-    .unwrap();
+    };
+    let req = serde_json::to_string(&args).unwrap();
     let resp = PartFeatureSlice::dispatch_wire(doc, eval, METHOD_WORK_POINTS_CREATE, &req).unwrap();
-    let val: Value = serde_json::from_str(&resp).unwrap();
-    val["ref"].as_str().unwrap().into()
+    serde_json::from_str::<Value>(&resp).unwrap()["ref"]
+        .as_str()
+        .unwrap()
+        .into()
 }

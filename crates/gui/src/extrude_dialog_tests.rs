@@ -162,6 +162,57 @@ fn multibody_boolean_preview_requires_explicit_target_body() {
 }
 
 #[test]
+fn extrude_defaults_to_join_when_solid_body_exists() {
+    use crate::GuiBrowserBody;
+    use oblikovati_model::feature::{FeatureId, sketch_prism::PrismBoolean};
+
+    let mut state = part();
+    let mut dialog = ExtrudeDialog {
+        requested: true,
+        ..Default::default()
+    };
+    dialog.synchronize(&state);
+    assert_eq!(dialog.operation, None);
+    assert_eq!(dialog.target_body, None);
+
+    state.browser.as_mut().unwrap().bodies.push(GuiBrowserBody {
+        feature: FeatureId(1),
+        name: "Solid1".into(),
+        key: "aa01".into(),
+        index: 0,
+        faces: 6,
+        visible: true,
+        appearance: String::new(),
+        physical: None,
+    });
+    let mut dialog_with_body = ExtrudeDialog {
+        requested: true,
+        ..Default::default()
+    };
+    dialog_with_body.synchronize(&state);
+    assert_eq!(dialog_with_body.operation, Some(PrismBoolean::Join));
+    assert_eq!(dialog_with_body.target_body, None);
+
+    state.browser.as_mut().unwrap().bodies.push(GuiBrowserBody {
+        feature: FeatureId(2),
+        name: "Solid2".into(),
+        key: "bb02".into(),
+        index: 1,
+        faces: 6,
+        visible: true,
+        appearance: String::new(),
+        physical: None,
+    });
+    let mut dialog_multibody = ExtrudeDialog {
+        requested: true,
+        ..Default::default()
+    };
+    dialog_multibody.synchronize(&state);
+    assert_eq!(dialog_multibody.operation, Some(PrismBoolean::Join));
+    assert_eq!(dialog_multibody.target_body.as_deref(), Some("aa01"));
+}
+
+#[test]
 fn symmetric_extrude_retains_taper_in_dialog_and_preview() {
     let mut state = part();
     state.document_generation = Some(4);

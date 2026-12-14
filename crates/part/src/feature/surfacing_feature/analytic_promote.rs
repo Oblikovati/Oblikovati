@@ -6,6 +6,7 @@
 
 use super::freeform_promote::{first_bspline_patch, promote_brep_body_face, promote_freeform_face};
 use super::inputs::SurfacingGeometryRef;
+use super::inputs_face_key::{resolve_body_face_index, resolve_prism_face_index};
 use super::inputs_resolve::resolve_surface_body_ref_before;
 use super::sketch_curves::{
     exact_rational_circle_3d, extract_sketch2d_entity_curve, extract_spatial_sketch_curves,
@@ -37,42 +38,72 @@ use crate::vec3;
 use std::f64::consts::TAU;
 
 /// Promote `face_index` of any non-`Surfacing` surface/solid Part feature into an exact NURBS patch.
+#[cfg(test)]
 pub(crate) fn promote_feature_face(
     snapshot: &DocumentSnapshot,
     record: &AuthoredFeature<WorkGeometryDefinition>,
     face_index: usize,
     before_feature: Option<FeatureId>,
 ) -> Result<(NurbsSurfacePatch, Option<BrepBodyModel>), String> {
-    let name = record.name();
-    match record.definition() {
-        WorkGeometryDefinition::NonParametricBase(def) => {
-            promote_brep_body_face(def.body_definition(), face_index, name)
+    promote_feature_face_by_ref(snapshot, record, face_index, None, before_feature)
+}
+
+/// Promote a face of any non-`Surfacing` surface/solid Part feature into an exact NURBS patch,
+/// resolving persistent `reference_key` before legacy `face_index`.
+pub(crate) fn promote_feature_face_by_ref(
+    snap: &DocumentSnapshot,
+    rec: &AuthoredFeature<WorkGeometryDefinition>,
+    face_index: usize,
+    ref_key: Option<&str>,
+    before: Option<FeatureId>,
+) -> Result<(NurbsSurfacePatch, Option<BrepBodyModel>), String> {
+    use WorkGeometryDefinition as Def;
+    let (id, n) = (rec.id(), rec.name());
+    match rec.definition() {
+        Def::NonParametricBase(d) => {
+            promote_npb_by_ref(d.body_definition(), (face_index, ref_key), (id, n))
         }
-        WorkGeometryDefinition::SketchPrism(def) => {
-            promote_sketch_prism_face(snapshot, def, face_index, name).map(|p| (p, None))
-        }
-        WorkGeometryDefinition::SketchRevolve(def) => {
-            promote_sketch_revolve_face(snapshot, def, face_index, name).map(|p| (p, None))
-        }
-        WorkGeometryDefinition::SketchLoft(def) => {
-            promote_sketch_loft_face(snapshot, def, name).map(|p| (p, None))
-        }
-        WorkGeometryDefinition::SketchSweep(def) => {
-            promote_sketch_sweep_face(snapshot, def, face_index, name).map(|p| (p, None))
-        }
-        WorkGeometryDefinition::BoundaryPatch(def) => {
-            promote_boundary_patch_face(snapshot, def, name)
-        }
-        WorkGeometryDefinition::RuledSurface(def) => {
-            promote_ruled_surface_face(snapshot, def, before_feature, name).map(|p| (p, None))
-        }
-        WorkGeometryDefinition::Freeform(def) => promote_freeform_face(snapshot, def, face_index),
-        WorkGeometryDefinition::Stitch(def) => {
-            promote_stitch_face(snapshot, def, face_index, before_feature, name)
-        }
-        _ => Err(format!(
-            "referenced feature {name:?} does not produce a promotable surface or solid face"
-        )),
+        Def::SketchPrism(d) => promote_prism_by_ref(snap, d, (face_index, ref_key), (id, n)),
+        Def::Freeform(d) => promote_freeform_face(snap, d, (face_index, ref_key), (id, n)),
+        _ => promote_other_analytic_face(snap, rec, face_index, before),
+    }
+}
+
+fn promote_npb_by_ref(
+    body: &BrepBodyModel,
+    (face_index, ref_key): (usize, Option<&str>),
+    (id, name): (FeatureId, &str),
+) -> Result<(NurbsSurfacePatch, Option<BrepBodyModel>), String> {
+    let idx = resolve_body_face_index(body, name, face_index, ref_key, (id, id))?;
+    promote_brep_body_face(body, idx, name)
+}
+
+fn promote_prism_by_ref(
+    snap: &DocumentSnapshot,
+    def: &SketchPrismDefinition,
+    (face_index, ref_key): (usize, Option<&str>),
+    (id, name): (FeatureId, &str),
+) -> Result<(NurbsSurfacePatch, Option<BrepBodyModel>), String> {
+    let idx = resolve_prism_face_index(def, name, face_index, ref_key, id)?;
+    promote_sketch_prism_face(snap, def, idx, name).map(|p| (p, None))
+}
+
+fn promote_other_analytic_face(
+    snap: &DocumentSnapshot,
+    rec: &AuthoredFeature<WorkGeometryDefinition>,
+    fi: usize,
+    before: Option<FeatureId>,
+) -> Result<(NurbsSurfacePatch, Option<BrepBodyModel>), String> {
+    use WorkGeometryDefinition as Def;
+    let n = rec.name();
+    match rec.definition() {
+        Def::SketchRevolve(d) => promote_sketch_revolve_face(snap, d, fi, n).map(|p| (p, None)),
+        Def::SketchLoft(d) => promote_sketch_loft_face(snap, d, n).map(|p| (p, None)),
+        Def::SketchSweep(d) => promote_sketch_sweep_face(snap, d, fi, n).map(|p| (p, None)),
+        Def::BoundaryPatch(d) => promote_boundary_patch_face(snap, d, n),
+        Def::RuledSurface(d) => promote_ruled_surface_face(snap, d, before, n).map(|p| (p, None)),
+        Def::Stitch(d) => promote_stitch_face(snap, d, fi, before, n),
+        _ => Err(format!("referenced feature {n:?} has no promotable face")),
     }
 }
 

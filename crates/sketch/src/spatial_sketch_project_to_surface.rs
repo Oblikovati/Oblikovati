@@ -198,13 +198,23 @@ fn same_vec3(a: [f64; 3], b: [f64; 3]) -> bool {
 
 impl SpatialSketch {
     /// Return all 3D Project to Surface features in this sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.projected_curves(); }
+    /// ```
     pub fn projected_curves(&self) -> &[SpatialSketchProjectedCurve] {
-        &self.projected_curves
+        &self.extended.projected_curves
     }
 
     /// Look up a 3D Project to Surface feature by entity identity.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) { let _ = s.projected_curve(oblikovati_sketch::SketchEntityId(1)); }
+    /// ```
     pub fn projected_curve(&self, id: SketchEntityId) -> Option<&SpatialSketchProjectedCurve> {
-        self.projected_curves.iter().find(|curve| curve.id == id)
+        self.extended.projected_curves.iter().find(|c| c.id == id)
     }
 
     /// Replace projected curves while preserving all other sketch geometry.
@@ -231,7 +241,7 @@ impl SpatialSketch {
             }
             curve.validate(&line_ids)?;
         }
-        self.projected_curves = projected_curves;
+        self.extended.projected_curves = projected_curves;
         Ok(())
     }
 }

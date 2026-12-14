@@ -6,6 +6,7 @@ mod error;
 mod extent;
 mod recipe;
 mod resolve;
+pub(crate) mod spatial_coplanar;
 pub(crate) mod validation;
 mod wrapped;
 use super::work_geometry::{DatumAngle, DatumLength};
@@ -66,7 +67,15 @@ pub enum SketchPrismDirection {
 }
 impl SketchPrismDefinition {
     /// Validate authored identities and scalar sources before adoption.
-    /// Example: `SketchPrismDefinition::new(sketch_id, selection, [DatumLength::Constant(0.), DatumLength::Constant(0.), DatumLength::Parameter(3)])?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::{SketchPrismSelection, legacy::feature::{sketch_prism::SketchPrismDefinition, work_geometry::DatumLength}};
+    /// # use oblikovati_sketch::DocumentSketchId;
+    /// # fn build(sketch: DocumentSketchId, sel: SketchPrismSelection) {
+    /// let _def = SketchPrismDefinition::new(sketch, sel, [DatumLength::Constant(0.0), DatumLength::Constant(0.0), DatumLength::Constant(2.0)]);
+    /// # }
+    /// ```
     pub fn new(
         sketch: DocumentSketchId,
         selection: SketchPrismSelection,
@@ -87,20 +96,45 @@ impl SketchPrismDefinition {
         validation::validate_sources(&definition).map_err(|cause| definition.decline(cause))?;
         Ok(definition)
     }
-    /// Inspect the stable source sketch; example: `definition.sketch()` for owner incidence queries.
+    /// Inspect the stable source sketch identity for owner incidence queries.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_prism::SketchPrismDefinition;
+    /// # fn inspect(def: &SketchPrismDefinition) { let _id = def.sketch(); }
+    /// ```
     pub fn sketch(&self) -> DocumentSketchId {
         self.sketch
     }
-    /// Inspect source traversal without derived coordinates; example: `definition.selection().outer`.
+    /// Inspect the source profile loop traversal without derived coordinates.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_prism::SketchPrismDefinition;
+    /// # fn inspect(def: &SketchPrismDefinition) { let _outer = &def.selection().outer; }
+    /// ```
     pub fn selection(&self) -> &SketchPrismSelection {
         &self.selection
     }
-    /// Inspect each authored sibling by stable slot, e.g. `definition.additional_outputs()`.
+    /// Inspect each authored sibling extrusion output by stable slot.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_prism::SketchPrismDefinition;
+    /// # fn inspect(def: &SketchPrismDefinition) { let _outs = def.additional_outputs(); }
+    /// ```
     pub fn additional_outputs(&self) -> &[SketchPrismOutput] {
         &self.additional_outputs
     }
-    /// Add independently named solids to the primary selection for a New Solid extrusion.
-    /// Example: `definition.with_additional_outputs(vec![SketchPrismOutput { slot: 1, selection }])?`.
+    /// Add independently named sibling solids to the primary selection for a New Solid extrusion.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::{SketchPrismSelection, legacy::feature::sketch_prism::{SketchPrismDefinition, SketchPrismOutput}};
+    /// # fn add(def: SketchPrismDefinition, selection: SketchPrismSelection) {
+    /// let _multi = def.with_additional_outputs(vec![SketchPrismOutput { slot: 1, selection }]);
+    /// # }
+    /// ```
     pub fn with_additional_outputs(
         mut self,
         mut outputs: Vec<SketchPrismOutput>,
@@ -121,11 +155,23 @@ impl SketchPrismDefinition {
         self.additional_outputs = outputs;
         Ok(self)
     }
-    /// Inspect local X, Y and normal scalar sources; example: `definition.displacement()[2]`.
+    /// Inspect local X, Y, and normal scalar displacement sources.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_prism::SketchPrismDefinition;
+    /// # fn inspect(def: &SketchPrismDefinition) { let _z = def.displacement()[2]; }
+    /// ```
     pub fn displacement(&self) -> [DatumLength; 3] {
         self.displacement
     }
-    /// Set how a positive authored depth is placed; example: `definition.with_direction(SketchPrismDirection::Symmetric)?`.
+    /// Set how a positive authored depth is placed relative to the sketch plane.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_prism::{SketchPrismDefinition, SketchPrismDirection};
+    /// # fn update(def: SketchPrismDefinition) { let _sym = def.with_direction(SketchPrismDirection::Symmetric); }
+    /// ```
     pub fn with_direction(
         mut self,
         direction: SketchPrismDirection,
@@ -134,16 +180,34 @@ impl SketchPrismDefinition {
         validation::validate_sources(&self).map_err(|cause| self.decline(cause))?;
         Ok(self)
     }
-    /// Read the span placement; example: `definition.direction()` when opening Edit Feature.
+    /// Read the span placement direction when hydrating the Edit Feature panel.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_prism::SketchPrismDefinition;
+    /// # fn inspect(def: &SketchPrismDefinition) { let _dir = def.direction(); }
+    /// ```
     pub fn direction(&self) -> SketchPrismDirection {
         self.direction
     }
-    /// Inspect the authored takeoff angle. Example: `definition.taper()`.
+    /// Inspect the authored draft taper angle, if present.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_prism::SketchPrismDefinition;
+    /// # fn inspect(def: &SketchPrismDefinition) { let _angle = def.taper(); }
+    /// ```
     pub fn taper(&self) -> Option<DatumAngle> {
         self.taper
     }
 
-    /// Set the takeoff angle of a single-sided extrusion. Example: `definition.with_taper(Some(angle))?`.
+    /// Set the draft taper angle of a single-sided extrusion.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::{sketch_prism::SketchPrismDefinition, work_geometry::DatumAngle};
+    /// # fn update(def: SketchPrismDefinition, angle: DatumAngle) { let _tapered = def.with_taper(Some(angle)); }
+    /// ```
     pub fn with_taper(mut self, angle: Option<DatumAngle>) -> Result<Self, SketchPrismError> {
         self.taper = angle.filter(
             |source| !matches!(source.source(), DatumLength::Constant(value) if value == 0.),
@@ -152,21 +216,44 @@ impl SketchPrismDefinition {
         Ok(self)
     }
 
-    /// Read Distance B when present; example: `definition.second_depth()` for the edit panel.
+    /// Read the second asymmetric extrusion depth when present.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_prism::SketchPrismDefinition;
+    /// # fn inspect(def: &SketchPrismDefinition) { let _b = def.second_depth(); }
+    /// ```
     pub fn second_depth(&self) -> Option<DatumLength> {
         self.second_depth
     }
-    /// Return the authored plane bounds, if any. Example: `definition.extent()` before exposing distance edits.
+    /// Return the authored plane or directional extent bounds, if any.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_prism::SketchPrismDefinition;
+    /// # fn inspect(def: &SketchPrismDefinition) { let _ext = def.extent(); }
+    /// ```
     pub fn extent(&self) -> Option<&SketchPrismExtent> {
         self.extent.as_ref()
     }
-    /// Set the opposite-side depth; example: `definition.with_second_depth(DatumLength::Constant(0.5))?`.
+    /// Set the opposite-side depth and switch direction to `Asymmetric`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::{sketch_prism::SketchPrismDefinition, work_geometry::DatumLength};
+    /// # fn update(def: SketchPrismDefinition) { let _asym = def.with_second_depth(DatumLength::Constant(0.5)); }
+    /// ```
     pub fn with_second_depth(mut self, depth: DatumLength) -> Result<Self, SketchPrismError> {
         self.second_depth = Some(depth);
         self.with_direction(SketchPrismDirection::Asymmetric)
     }
-    /// Replace the authored depth without changing its direction.
-    /// Example: `definition.with_normal_source(DatumLength::Parameter(3))?`.
+    /// Replace the authored normal depth without changing its direction.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::{sketch_prism::SketchPrismDefinition, work_geometry::DatumLength};
+    /// # fn update(def: &SketchPrismDefinition) { let _next = def.with_normal_source(DatumLength::Parameter(3)); }
+    /// ```
     pub fn with_normal_source(&self, depth: DatumLength) -> Result<Self, SketchPrismError> {
         let mut next = self.clone();
         next.displacement[2] = depth;
@@ -174,11 +261,22 @@ impl SketchPrismDefinition {
         Ok(next)
     }
     /// Inspect whether a Cut extrusion keeps material inside the profile and cuts outside (#4228).
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_prism::SketchPrismDefinition;
+    /// # fn inspect(def: &SketchPrismDefinition) { let _flip = def.flip_side_to_cut(); }
+    /// ```
     pub fn flip_side_to_cut(&self) -> bool {
         self.flip_side_to_cut
     }
     /// Set whether a Cut extrusion cuts outside the profile instead of inside (#4228).
-    /// Example: `definition.with_flip_side_to_cut(true)?`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_prism::SketchPrismDefinition;
+    /// # fn flip(def: SketchPrismDefinition) { let _cut = def.with_flip_side_to_cut(true); }
+    /// ```
     pub fn with_flip_side_to_cut(mut self, flip: bool) -> Result<Self, SketchPrismError> {
         if flip
             && !matches!(
@@ -196,6 +294,12 @@ impl SketchPrismDefinition {
         Ok(self)
     }
     /// Replace directional extent scalar sources when owned parameters are allocated (#4228).
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::{sketch_prism::SketchPrismDefinition, work_geometry::DatumLength};
+    /// # fn bind(def: SketchPrismDefinition) { let _bound = def.with_directional_length_sources(Some(DatumLength::Parameter(1)), None); }
+    /// ```
     pub fn with_directional_length_sources(
         mut self,
         first_source: Option<DatumLength>,
@@ -212,7 +316,13 @@ impl SketchPrismDefinition {
         validation::validate_sources(&self).map_err(|cause| self.decline(cause))?;
         Ok(self)
     }
-    /// Compare exact authored values, including signed zero; example: `before.same_recipe(&after)`.
+    /// Compare exact authored recipe values, including signed zero.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_prism::SketchPrismDefinition;
+    /// # fn eq(a: &SketchPrismDefinition, b: &SketchPrismDefinition) -> bool { a.same_recipe(b) }
+    /// ```
     pub fn same_recipe(&self, other: &Self) -> bool {
         self.sketch == other.sketch
             && self.selection == other.selection

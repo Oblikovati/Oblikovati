@@ -23,6 +23,19 @@ pub(crate) fn has_solid_body(state: &GuiCommandState) -> bool {
         .is_some_and(|browser| !browser.bodies.is_empty())
 }
 
+pub(super) fn default_operation(state: &GuiCommandState) -> Option<PrismBoolean> {
+    has_solid_body(state).then_some(PrismBoolean::Join)
+}
+
+pub(super) fn default_target_body(
+    state: &GuiCommandState,
+    operation: Option<PrismBoolean>,
+) -> Option<String> {
+    operation?;
+    let bodies = &state.browser.as_ref()?.bodies;
+    (bodies.len() > 1).then(|| bodies[0].key.clone())
+}
+
 pub(crate) fn boolean_target_available(state: &GuiCommandState, target_body: Option<&str>) -> bool {
     let Some(browser) = &state.browser else {
         return false;

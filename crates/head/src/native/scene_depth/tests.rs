@@ -141,8 +141,9 @@ fn scene_depth_rejects_invalid_ranges() {
 }
 
 #[test]
-fn geometry_crossing_the_eye_keeps_the_user_camera() {
+fn geometry_crossing_the_eye_keeps_the_user_camera_in_perspective_mode() {
     let mut target = target();
+    target.camera.perspective = true;
     target.failure = true;
     let mut across_eye = scene(19.5);
     across_eye.triangles[0].positions[1][2] = 21.;
@@ -151,12 +152,62 @@ fn geometry_crossing_the_eye_keeps_the_user_camera() {
 }
 
 #[test]
+fn orthographic_geometry_crossing_the_eye_triggers_depth_fit() {
+    let mut target = target();
+    target.fitted.eye = [0., 0., 30.];
+    target.fitted.near = 1.;
+    target.fitted.far = 40.;
+    let mut across_eye = scene(19.5);
+    across_eye.triangles[0].positions[1][2] = 25.;
+    refresh_if_clipped(&mut target, &across_eye).unwrap();
+    assert_eq!(target.calls, 1);
+    assert_eq!(target.camera.eye, [0., 0., 30.]);
+}
+
+#[test]
+fn orthographic_datum_plane_and_axis_crossing_eye_trigger_depth_fit() {
+    let plane = ViewportDatumPlane {
+        corners: [
+            [-20., -20., 25.],
+            [20., -20., 25.],
+            [20., 20., -5.],
+            [-20., 20., -5.],
+        ],
+        fill: oblikovati_model::theme::Rgba {
+            r: 1.,
+            g: 0.5,
+            b: 0.,
+            a: 0.5,
+        },
+        border: oblikovati_model::theme::Rgba {
+            r: 1.,
+            g: 0.5,
+            b: 0.,
+            a: 1.,
+        },
+    };
+    let axis = ViewportDatumAxis {
+        endpoints: [[0., 0., -5.], [0., 0., 26.]],
+        color: plane.border.clone(),
+        width: 1.5,
+        selected: false,
+    };
+    let bounds = SceneBounds::with_datums(None, &[plane], &[axis]).unwrap();
+    let mut target = target();
+    target.fitted.eye = [0., 0., 35.];
+    target.fitted.near = 1.;
+    target.fitted.far = 50.;
+    refresh_with_bounds(&mut target, &[], &bounds).unwrap();
+    assert_eq!(target.calls, 1);
+}
+
+#[test]
 fn cached_bounds_skip_scene_scan_when_fully_visible() {
     let scene = scene(0.);
     let bounds = SceneBounds::from_scene(&scene).unwrap();
     let mut target = target();
     target.failure = true;
-    refresh_with_bounds(&mut target, &scene, bounds).unwrap();
+    refresh_with_bounds(&mut target, &scene.triangles, &bounds).unwrap();
     assert_eq!(target.calls, 0);
     assert_eq!(target.camera_reads.get(), 1);
 }
@@ -176,7 +227,7 @@ fn conservative_bounds_fall_back_to_exact_vertices() {
     let mut target = target();
     target.camera = camera;
     target.failure = true;
-    refresh_with_bounds(&mut target, &scene, bounds).unwrap();
+    refresh_with_bounds(&mut target, &scene.triangles, &bounds).unwrap();
     assert_eq!(target.calls, 0);
     assert_eq!(target.camera_reads.get(), 2);
 }
@@ -186,4 +237,213 @@ fn empty_scene_has_no_cached_bounds() {
     let mut empty = scene(0.);
     empty.triangles.clear();
     assert!(SceneBounds::from_scene(&empty).is_none());
+}
+
+#[test]
+fn perspective_datum_behind_eye_still_triggers_depth_fit_for_far_or_near_visible_geometry() {
+    let behind_eye_plane = ViewportDatumPlane {
+        corners: [
+            [-10., -10., 25.],
+            [10., -10., 19.8],
+            [10., 10., -10.],
+            [-10., 10., -10.],
+        ],
+        fill: oblikovati_model::theme::Rgba {
+            r: 1.,
+            g: 0.5,
+            b: 0.,
+            a: 0.5,
+        },
+        border: oblikovati_model::theme::Rgba {
+            r: 1.,
+            g: 0.5,
+            b: 0.,
+            a: 1.,
+        },
+    };
+    let near_solid = scene(19.5);
+    let near_bounds = SceneBounds::with_datums(
+        SceneBounds::from_scene(&near_solid),
+        std::slice::from_ref(&behind_eye_plane),
+        &[],
+    )
+    .unwrap();
+    let mut near_target = target();
+    near_target.camera.perspective = true;
+    near_target.fitted.perspective = true;
+    // Unclip the solid (depth 0.5 > 0.25) while datum corner at z=19.8 (depth 0.2) stays in (0, near].
+    near_target.fitted.near = 0.25;
+    assert!(
+        geometry_needs_depth_fit(
+            &near_solid.triangles,
+            &near_bounds.datum_points,
+            &[],
+            near_target.camera
+        )
+        .unwrap()
+    );
+    refresh_with_bounds(&mut near_target, &near_solid.triangles, &near_bounds).unwrap();
+    assert_eq!(near_target.calls, 1);
+    assert_eq!(near_target.camera.near, 0.25);
+
+    let far_solid = scene(-120.);
+    let far_bounds = SceneBounds::with_datums(
+        SceneBounds::from_scene(&far_solid),
+        std::slice::from_ref(&behind_eye_plane),
+        &[],
+    )
+    .unwrap();
+    let mut far_target = target();
+    far_target.camera.perspective = true;
+    far_target.fitted.perspective = true;
+    far_target.fitted.far = 200.;
+    assert!(
+        geometry_needs_depth_fit(
+            &far_solid.triangles,
+            &far_bounds.datum_points,
+            &[],
+            far_target.camera
+        )
+        .unwrap()
+    );
+    refresh_with_bounds(&mut far_target, &far_solid.triangles, &far_bounds).unwrap();
+    assert_eq!(far_target.calls, 1);
+    assert_eq!(far_target.camera.far, 200.);
+}
+
+#[test]
+fn sketch_bounds_outside_camera_depth_trigger_depth_fit() {
+    let bounds =
+        SceneBounds::with_sketch_bounds(None, Some([[-5., -5., -150.], [5., 5., -140.]])).unwrap();
+    let mut target = target();
+    target.fitted.far = 220.;
+    refresh_with_bounds(&mut target, &[], &bounds).unwrap();
+    assert_eq!(target.calls, 1);
+    assert_eq!(target.camera.far, 220.);
+}
+
+#[test]
+fn perspective_datum_crossing_eye_with_near_corner_does_not_fail_depth_check() {
+    // Eye at z=20 looking toward z=0 with near=1.0:
+    // z=25 -> depth=-5 (behind eye), z=19.5 -> depth=0.5 in (0, near], z=-10 -> depth=30.
+    let plane = ViewportDatumPlane {
+        corners: [
+            [-10., -10., 25.],
+            [10., -10., 19.5],
+            [10., 10., -10.],
+            [-10., 10., -10.],
+        ],
+        fill: oblikovati_model::theme::Rgba {
+            r: 1.,
+            g: 0.5,
+            b: 0.,
+            a: 0.5,
+        },
+        border: oblikovati_model::theme::Rgba {
+            r: 1.,
+            g: 0.5,
+            b: 0.,
+            a: 1.,
+        },
+    };
+    let bounds = SceneBounds::with_datums(None, &[plane], &[]).unwrap();
+    let mut target = target();
+    target.camera.perspective = true;
+    target.failure = true;
+    refresh_with_bounds(&mut target, &[], &bounds).unwrap();
+    assert_eq!(target.calls, 0);
+}
+
+#[test]
+fn perspective_datum_crossing_eye_with_near_and_far_corners_fits_far_cleanly() {
+    // z=25 -> behind eye, z=19.5 -> depth=0.5 in (0, near], z=-120 -> far-clipped (> 100).
+    let plane = ViewportDatumPlane {
+        corners: [
+            [-10., -10., 25.],
+            [10., -10., 19.5],
+            [10., 10., -120.],
+            [-10., 10., -120.],
+        ],
+        fill: oblikovati_model::theme::Rgba {
+            r: 1.,
+            g: 0.5,
+            b: 0.,
+            a: 0.5,
+        },
+        border: oblikovati_model::theme::Rgba {
+            r: 1.,
+            g: 0.5,
+            b: 0.,
+            a: 1.,
+        },
+    };
+    let bounds = SceneBounds::with_datums(None, &[plane], &[]).unwrap();
+    let mut target = target();
+    target.camera.perspective = true;
+    target.fitted.perspective = true;
+    // Perspective z_fit_all clamps near above 0.5, so the near corner stays in (0, near].
+    target.fitted.near = 0.8;
+    target.fitted.far = 200.;
+    refresh_with_bounds(&mut target, &[], &bounds).unwrap();
+    assert_eq!(target.calls, 1);
+    assert_eq!(target.camera.far, 200.);
+}
+
+#[test]
+fn perspective_sketch_crossing_eye_with_near_corner_does_not_fail_depth_check() {
+    // Sketch AABB spanning z=19.5 (depth=0.5 in (0, near]) to z=25 (depth=-5 behind eye).
+    let bounds =
+        SceneBounds::with_sketch_bounds(None, Some([[-5., -5., 19.5], [5., 5., 25.]])).unwrap();
+    let mut target = target();
+    target.camera.perspective = true;
+    target.failure = true;
+    refresh_with_bounds(&mut target, &[], &bounds).unwrap();
+    assert_eq!(target.calls, 0);
+}
+
+#[test]
+fn perspective_datum_behind_eye_still_triggers_depth_fit_for_near_visible_sketch() {
+    // Datum plane crosses behind eye (z=25 -> depth=-5) while sketch lies strictly in front
+    // of the eye and inside (0, near=1.0] (z in 19.4..=19.5 -> depth 0.5..=0.6).
+    let behind_eye_plane = ViewportDatumPlane {
+        corners: [
+            [-10., -10., 25.],
+            [10., -10., 19.8],
+            [10., 10., -10.],
+            [-10., 10., -10.],
+        ],
+        fill: oblikovati_model::theme::Rgba {
+            r: 1.,
+            g: 0.5,
+            b: 0.,
+            a: 0.5,
+        },
+        border: oblikovati_model::theme::Rgba {
+            r: 1.,
+            g: 0.5,
+            b: 0.,
+            a: 1.,
+        },
+    };
+    let with_datum = SceneBounds::with_datums(None, &[behind_eye_plane], &[]);
+    let bounds =
+        SceneBounds::with_sketch_bounds(with_datum, Some([[-5., -5., 19.4], [5., 5., 19.5]]))
+            .unwrap();
+    let mut target = target();
+    target.camera.perspective = true;
+    target.fitted.perspective = true;
+    // Unclip the sketch (depth 0.5..=0.6 > 0.25) while datum corner at z=19.8 stays in (0, near].
+    target.fitted.near = 0.25;
+    assert_eq!(
+        geometry_needs_depth_fit(
+            &[],
+            &bounds.datum_points,
+            &bounds.sketch_points,
+            target.camera
+        ),
+        Ok(true)
+    );
+    refresh_with_bounds(&mut target, &[], &bounds).unwrap();
+    assert_eq!(target.calls, 1);
+    assert_eq!(target.camera.near, 0.25);
 }

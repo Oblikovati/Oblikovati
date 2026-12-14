@@ -47,6 +47,18 @@ impl Viewport {
         self.live()?.visible_presentation_bounds()
     }
 
+    /// Read visible committed sketch bounds only, excluding solids, datums, and previews.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn inspect(view: &oblikovati_viewport::Viewport) -> Result<Option<[[f64; 3]; 2]>, String> {
+    ///     view.visible_sketch_bounds()
+    /// }
+    /// ```
+    pub fn visible_sketch_bounds(&self) -> Result<Option<[[f64; 3]; 2]>, String> {
+        self.live()?.visible_sketch_bounds()
+    }
+
     /// Fit or orient displayed geometry inside an unobstructed framebuffer rectangle.
     /// Example: `view.navigate_in_region(ViewportNavigation::Home { margin: 0.1 }, [200, 100, 800, 600])?`.
     pub fn navigate_in_region(

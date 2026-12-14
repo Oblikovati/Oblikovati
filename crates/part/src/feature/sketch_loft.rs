@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The ordered authored circle sections of an independent Loft solid.
 use super::{FeatureReadFootprint, FeatureReadKey, work_geometry::WorkGeometryEvaluation};
-use crate::{
-    document_sketch::DocumentSketchId,
-    history::{DocumentSnapshot, ResolvedDocumentSketch},
-    sketch::SketchEntityId,
-};
+#[path = "sketch_loft_spatial.rs"]
+mod spatial;
+use crate::{document_sketch::DocumentSketchId, history::DocumentSnapshot, sketch::SketchEntityId};
 
 /// An exact authored circle in its source sketch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -47,7 +45,14 @@ pub struct LoftTakeoffCondition {
 }
 
 impl LoftTakeoffCondition {
-    /// Validate a weighted tangent. Example: `LoftTakeoffCondition::new(90., 1.)?`.
+    /// Validate a weighted tangent.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_part::legacy::feature::sketch_loft::LoftTakeoffCondition;
+    /// let cond = LoftTakeoffCondition::new(90.0, 1.0).unwrap();
+    /// assert_eq!(cond.angle_degrees, 90.0);
+    /// ```
     pub fn new(angle_degrees: f64, weight: f64) -> Result<Self, String> {
         if !angle_degrees.is_finite()
             || !(0. ..=180.).contains(&angle_degrees)
@@ -74,7 +79,14 @@ pub struct SketchLoftPlacedSection {
 }
 
 impl SketchLoftPlacedSection {
-    /// Validate one intermediate section. Example: `SketchLoftPlacedSection::new(0.5, 1.0)?`.
+    /// Validate one intermediate section.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_part::legacy::feature::sketch_loft::SketchLoftPlacedSection;
+    /// let sec = SketchLoftPlacedSection::new(0.5, 1.0).unwrap();
+    /// assert_eq!(sec.position, 0.5);
+    /// ```
     pub fn new(position: f64, area_scale: f64) -> Result<Self, String> {
         if !position.is_finite()
             || position <= 0.
@@ -145,7 +157,15 @@ pub struct ResolvedSketchLoft {
 }
 
 impl ResolvedSketchLoft {
-    /// Compute the section sent to the builder. Example: `input.placed_circle()`.
+    /// Compute the interpolated intermediate circular section sent to the Loft builder.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_loft::ResolvedSketchLoft;
+    /// # fn inspect(input: &ResolvedSketchLoft) {
+    /// let _mid = input.placed_circle();
+    /// # }
+    /// ```
     pub fn placed_circle(&self) -> Option<LoftPlacedCircle> {
         let dimensions = self.placed?;
         let [first, last] = &self.sections;
@@ -164,7 +184,15 @@ impl ResolvedSketchLoft {
 }
 
 impl SketchLoftDefinition {
-    /// Validate the authored section pair. Example: `SketchLoftDefinition::new([base, tip])?`.
+    /// Validate the authored section pair.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_loft::{SketchLoftDefinition, SketchLoftSection};
+    /// # fn build(base: SketchLoftSection, tip: SketchLoftSection) {
+    /// let _loft = SketchLoftDefinition::new([base, tip]);
+    /// # }
+    /// ```
     pub fn new(sections: [SketchLoftSection; 2]) -> Result<Self, String> {
         if sections[0].sketch == sections[1].sketch
             || sections
@@ -184,7 +212,15 @@ impl SketchLoftDefinition {
         }))
     }
 
-    /// Restore ordered section IDs. Example: `SketchLoftDefinition::from_recipe(recipe)?`.
+    /// Restore ordered section IDs from a persisted recipe.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_loft::{SketchLoftDefinition, SketchLoftRecipe};
+    /// # fn restore(recipe: SketchLoftRecipe) {
+    /// let _loft = SketchLoftDefinition::from_recipe(recipe);
+    /// # }
+    /// ```
     pub fn from_recipe(recipe: SketchLoftRecipe) -> Result<Self, String> {
         let mut loft = Self::new(recipe.sections)?.with_output(recipe.output);
         if let Some(path) = recipe.center_line {
@@ -194,13 +230,29 @@ impl SketchLoftDefinition {
             .with_takeoff(recipe.takeoff)
     }
 
-    /// Choose the result kind over the same sections. Example: `loft.with_output(SketchLoftOutput::Surface)`.
+    /// Choose the result kind (solid or open surface) over the same sections.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_loft::{SketchLoftDefinition, SketchLoftOutput};
+    /// # fn as_surface(loft: SketchLoftDefinition) -> SketchLoftDefinition {
+    /// loft.with_output(SketchLoftOutput::Surface)
+    /// # }
+    /// ```
     pub fn with_output(mut self, output: SketchLoftOutput) -> Self {
         self.0.output = output;
         self
     }
 
-    /// Bind the guide by authored identity. Example: `loft.with_center_line(path)?`.
+    /// Bind a center-line guide curve by authored sketch and entity identity.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_loft::{SketchLoftCenterLine, SketchLoftDefinition};
+    /// # fn guide(loft: SketchLoftDefinition, path: SketchLoftCenterLine) {
+    /// let _guided = loft.with_center_line(path);
+    /// # }
+    /// ```
     pub fn with_center_line(mut self, path: SketchLoftCenterLine) -> Result<Self, String> {
         if path.sketch.0 == 0
             || path.line.0 == 0
@@ -218,7 +270,15 @@ impl SketchLoftDefinition {
         Ok(self)
     }
 
-    /// Set the intermediate section. Example: `loft.with_placed_section(Some(section))?`.
+    /// Set the optional intermediate placed section along the center line.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_loft::{SketchLoftDefinition, SketchLoftPlacedSection};
+    /// # fn place(loft: SketchLoftDefinition, sec: SketchLoftPlacedSection) {
+    /// let _updated = loft.with_placed_section(Some(sec));
+    /// # }
+    /// ```
     pub fn with_placed_section(
         mut self,
         placed: Option<SketchLoftPlacedSection>,
@@ -233,7 +293,15 @@ impl SketchLoftDefinition {
         Ok(self)
     }
 
-    /// Set the first section condition. Example: `loft.with_takeoff(Some(condition))?`.
+    /// Set the weighted tangent takeoff condition on the first section.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_loft::{LoftTakeoffCondition, SketchLoftDefinition};
+    /// # fn apply(loft: SketchLoftDefinition, cond: LoftTakeoffCondition) {
+    /// let _updated = loft.with_takeoff(Some(cond));
+    /// # }
+    /// ```
     pub fn with_takeoff(mut self, takeoff: Option<LoftTakeoffCondition>) -> Result<Self, String> {
         if let Some(condition) = takeoff {
             if self.0.output != SketchLoftOutput::Surface || self.0.center_line.is_some() {
@@ -248,7 +316,15 @@ impl SketchLoftDefinition {
         Ok(self)
     }
 
-    /// Visit the sketches the definition consumes. Example: `loft.source_sketches().count()`.
+    /// Visit the source sketches consumed by this Loft definition.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_loft::SketchLoftDefinition;
+    /// # fn count(loft: &SketchLoftDefinition) -> usize {
+    /// loft.source_sketches().count()
+    /// # }
+    /// ```
     pub fn source_sketches(&self) -> impl Iterator<Item = DocumentSketchId> + '_ {
         self.0
             .sections
@@ -257,7 +333,15 @@ impl SketchLoftDefinition {
             .chain(self.0.center_line.map(|path| path.sketch))
     }
 
-    /// Read the authored sources without geometry. Example: `loft.recipe().sections`.
+    /// Borrow the versioned source recipe without resolved geometry.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_loft::SketchLoftDefinition;
+    /// # fn inspect(loft: &SketchLoftDefinition) {
+    /// let _sections = loft.recipe().sections;
+    /// # }
+    /// ```
     pub fn recipe(&self) -> &SketchLoftRecipe {
         &self.0
     }
@@ -270,117 +354,57 @@ impl SketchLoftDefinition {
         )
     }
 
-    /// Collect source sketches and their datum dependencies. Example: `loft.reads(snapshot)?`.
+    /// Collect source sketches and their transitive datum dependencies.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::{eval_source::PartEvalSnapshot, feature::sketch_loft::SketchLoftDefinition};
+    /// # fn footprint(loft: &SketchLoftDefinition, snap: &PartEvalSnapshot) {
+    /// let _reads = loft.reads(snap);
+    /// # }
+    /// ```
     pub fn reads<S: crate::eval_source::PartEvalSource + ?Sized>(
         &self,
         snapshot: &S,
     ) -> Result<FeatureReadFootprint, String> {
         let part = snapshot.to_part_eval_snapshot();
-        let snapshot = &part;
         let mut keys = self.source_reads().keys().clone();
         let mut unattributed = false;
         for source in self.source_sketches() {
-            let sketch = snapshot
-                .sketches
-                .get(source)
-                .map_err(|cause| cause.to_string())?;
-            keys.extend(sketch.read_footprint().keys());
-            unattributed |= sketch.read_footprint().has_unattributed_reads();
+            spatial::extend_source_sketch_reads(&part, source, &mut keys, &mut unattributed)?;
         }
         Ok(FeatureReadFootprint::new(keys, unattributed))
     }
 
-    /// Resolve the current geometry for preview or replay. Example: `loft.resolve(snapshot, datums)?`.
+    /// Resolve current circle sections and optional center-line guide for preview or replay.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::{eval_source::PartEvalSnapshot, feature::{sketch_loft::SketchLoftDefinition, work_geometry::WorkGeometryEvaluation}};
+    /// # fn resolve(loft: &SketchLoftDefinition, snap: &PartEvalSnapshot, datums: &WorkGeometryEvaluation) {
+    /// let _resolved = loft.resolve(snap, datums);
+    /// # }
+    /// ```
     pub fn resolve(
         &self,
         snapshot: &DocumentSnapshot,
         datums: &WorkGeometryEvaluation,
     ) -> Result<ResolvedSketchLoft, String> {
-        let resolve = |section: SketchLoftSection| {
-            let source = snapshot
-                .require_converged_sketch_with_datums(section.sketch, datums)
-                .map_err(|cause| cause.to_string())?;
-            circle_in_part(&source, section)
-        };
         let [first, last] = self.0.sections;
         let center_line = self
             .0
             .center_line
-            .map(|path| {
-                let source = snapshot
-                    .require_converged_sketch_with_datums(path.sketch, datums)
-                    .map_err(|cause| cause.to_string())?;
-                path_in_part(&source, path)
-            })
+            .map(|path| spatial::resolve_center_line(snapshot, datums, path))
             .transpose()?;
         Ok(ResolvedSketchLoft {
-            sections: [resolve(first)?, resolve(last)?],
+            sections: [
+                spatial::resolve_section(snapshot, datums, first)?,
+                spatial::resolve_section(snapshot, datums, last)?,
+            ],
             output: self.0.output,
             center_line,
             placed: self.0.placed,
             takeoff: self.0.takeoff,
         })
     }
-}
-
-fn circle_in_part(
-    source: &ResolvedDocumentSketch<'_>,
-    section: SketchLoftSection,
-) -> Result<ResolvedLoftCircle, String> {
-    let geometry = source.sketch.geometry();
-    if geometry
-        .is_construction(section.circle)
-        .map_err(|cause| cause.to_string())?
-    {
-        return Err(format!(
-            "Loft section {section:?}: expected a regular circle"
-        ));
-    }
-    let circle = geometry
-        .circle(section.circle)
-        .map_err(|cause| cause.to_string())?;
-    let center = geometry
-        .point(circle.center)
-        .map_err(|cause| cause.to_string())?;
-    Ok(ResolvedLoftCircle {
-        source: section,
-        center: source
-            .plane
-            .to_model(center.position)
-            .map_err(|cause| cause.to_string())?,
-        normal: source.plane.normal(),
-        x_direction: source.plane.recipe().x_axis,
-        radius: circle.radius,
-    })
-}
-
-fn path_in_part(
-    source: &ResolvedDocumentSketch<'_>,
-    path: SketchLoftCenterLine,
-) -> Result<ResolvedLoftCenterLine, String> {
-    let geometry = source.sketch.geometry();
-    if geometry
-        .is_construction(path.line)
-        .map_err(|cause| cause.to_string())?
-    {
-        return Err(format!(
-            "Loft center line {path:?}: expected a regular straight curve"
-        ));
-    }
-    let line = geometry
-        .line(path.line)
-        .map_err(|cause| cause.to_string())?;
-    let project = |endpoint| {
-        let point = geometry
-            .point(endpoint)
-            .map_err(|cause| cause.to_string())?;
-        source
-            .plane
-            .to_model(point.position)
-            .map_err(|cause| cause.to_string())
-    };
-    Ok(ResolvedLoftCenterLine {
-        source: path,
-        endpoints: [project(line.endpoints[0])?, project(line.endpoints[1])?],
-    })
 }

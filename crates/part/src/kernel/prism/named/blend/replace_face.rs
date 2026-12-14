@@ -64,15 +64,18 @@ impl NamedSolid {
         let primary_body = self.body_reference_key(history, document)?.to_vec();
         let deleted = self.prior_non_body_keys(history, document, &primary_body)?;
         let topology = BlendNamedTopology::from_tagged_preserving_body(
-            history,
-            document,
-            feature,
             "replace-face",
-            primary_body,
-            deleted,
-            result_shape,
-            resolution,
-        )?;
+            PreservedDerivedBody {
+                history,
+                document,
+                feature,
+                primary_body,
+                deleted,
+                shape: result_shape,
+                resolution,
+            },
+        )?
+        .inherit_splits_from(self);
         Ok(NamedSolid::Derived(Box::new(topology)))
     }
 }

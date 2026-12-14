@@ -304,6 +304,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileWorkspa
                 package,
                 display_override,
                 picture: None,
+                saved_camera: None,
                 drawing_views: None,
                 assembly_view: None,
                 express_view: None,

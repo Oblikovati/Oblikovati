@@ -58,6 +58,28 @@ impl PreparedMirror {
 }
 
 /// Build a validated v2 Mirror definition from desktop/automation inputs.
+///
+/// # Example
+/// ```no_run
+/// use oblikovati_automation::{MirrorInputs, build_mirror_definition};
+/// use oblikovati_model::feature::{
+///     FeatureId,
+///     mirror::{MirrorComputeMethod, MirrorMode, MirrorSolidOperation},
+/// };
+/// let inputs = MirrorInputs {
+///     mode: MirrorMode::Features,
+///     sources: vec![FeatureId(1)],
+///     target_body: None,
+///     origin: [0.0; 3],
+///     normal: [1.0, 0.0, 0.0],
+///     plane_ref: None,
+///     remove_original: false,
+///     solid_operation: MirrorSolidOperation::NewSolid,
+///     compute_method: MirrorComputeMethod::Identical,
+///     included_surfaces: Vec::new(),
+/// };
+/// let _ = build_mirror_definition(&inputs);
+/// ```
 pub fn build_mirror_definition(inputs: &MirrorInputs) -> Result<MirrorDefinition, Error> {
     let recipe = MirrorRecipe {
         version: 2,
@@ -66,6 +88,7 @@ pub fn build_mirror_definition(inputs: &MirrorInputs) -> Result<MirrorDefinition
         normal: inputs.normal,
         mode: inputs.mode,
         target_body: inputs.target_body.clone(),
+        additional_target_bodies: Vec::new(),
         remove_original: inputs.remove_original,
         solid_operation: inputs.solid_operation,
         compute_method: inputs.compute_method,

@@ -3,7 +3,7 @@
 
 use crate::{session::OpenDocument, workspace_state::WorkspaceState};
 use oblikovati_api::{Error, wire::*};
-use oblikovati_assembly::{ASSEMBLY_COMMAND_METHODS, AssemblyCommandSlice};
+use oblikovati_assembly::{ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS, AssemblyCommandSlice};
 use oblikovati_drawing::{DRAWING_COMMAND_METHODS, DrawingCommandSlice};
 use oblikovati_foundation::DocumentId;
 use oblikovati_part::EvaluatedPart;
@@ -16,17 +16,49 @@ pub(super) const EXTRA_METHODS: &[&str] = &[
     METHOD_DRAWING_REMOVE_SHEET,
     METHOD_DRAWING_SET_ACTIVE_SHEET,
     METHOD_DRAWING_SET_TITLE_BLOCK,
+    METHOD_DRAWING_TITLE_BLOCK_FIELDS,
     METHOD_DRAWING_SET_SHEET_REVISION,
     METHOD_DRAWING_ADD_DEFAULT_BORDER,
     METHOD_DRAWING_VIEWS_LIST,
+    METHOD_DRAWING_VIEWS_ADD_AUXILIARY,
+    METHOD_DRAWING_VIEWS_ADD_BREAK,
+    METHOD_DRAWING_VIEWS_ADD_BREAKOUT,
+    METHOD_DRAWING_VIEWS_ADD_CROP,
+    METHOD_DRAWING_VIEWS_REMOVE_CROP,
+    METHOD_DRAWING_VIEWS_ADD_SLICE,
+    METHOD_DRAWING_VIEWS_ALIGN,
+    METHOD_DRAWING_VIEWS_SET_DISPLAY,
+    METHOD_DRAWING_VIEWS_CURVES,
     METHOD_DRAWING_SET_MODEL_REFERENCE,
+    METHOD_DRAWING_DIMENSIONS_ADD_LINEAR,
+    METHOD_DRAWING_DIMENSIONS_ADD_RADIAL,
+    METHOD_DRAWING_DIMENSIONS_ADD_BASELINE,
+    METHOD_DRAWING_DIMENSIONS_ADD_CHAIN,
+    METHOD_DRAWING_DIMENSIONS_ADD_ORDINATE,
+    METHOD_DRAWING_DIMENSIONS_LIST,
+    METHOD_DRAWING_DIMENSIONS_DELETE,
+    METHOD_DRAWING_DIMENSIONS_SET_TOLERANCE,
+    METHOD_DRAWING_DIMENSIONS_SET_INSPECTION,
+    METHOD_DRAWING_DIMENSIONS_SET_TEXT_STYLE,
     METHOD_DRAWING_STYLES_LIST_STANDARDS,
     METHOD_DRAWING_STYLES_GET_ACTIVE_STYLE,
     METHOD_DRAWING_STYLES_SET_STANDARD,
     METHOD_DRAWING_ANNOTATIONS_ADD_NOTE,
     METHOD_DRAWING_ANNOTATIONS_ADD_CENTERLINES,
+    METHOD_DRAWING_ANNOTATIONS_ADD_CUSTOM_TABLE,
+    METHOD_DRAWING_ANNOTATIONS_ADD_PARTS_LIST,
+    METHOD_DRAWING_ANNOTATIONS_ADD_REV_TABLE,
+    METHOD_DRAWING_ANNOTATIONS_ADD_REV_TAG,
+    METHOD_DRAWING_ANNOTATIONS_ADD_REVISION_CLOUD,
+    METHOD_DRAWING_ANNOTATIONS_ADD_DATUM,
+    METHOD_DRAWING_ANNOTATIONS_ADD_FCF,
+    METHOD_DRAWING_ANNOTATIONS_ADD_SURFACE_TEXT,
     METHOD_DRAWING_ANNOTATIONS_LIST,
     METHOD_DRAWING_ANNOTATIONS_DELETE,
+    METHOD_DRAWING_SKETCHES_ADD,
+    METHOD_DRAWING_SKETCHES_ADD_ENTITY,
+    METHOD_DRAWING_SKETCHES_ADD_HATCH,
+    METHOD_DRAWING_SKETCHES_LIST,
 ];
 
 pub(super) fn try_dispatch(
@@ -34,7 +66,10 @@ pub(super) fn try_dispatch(
     method: &str,
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
-    if method == METHOD_ASSEMBLY_OCCURRENCES || ASSEMBLY_COMMAND_METHODS.contains(&method) {
+    if method == METHOD_ASSEMBLY_OCCURRENCES
+        || ASSEMBLY_COMMAND_METHODS.contains(&method)
+        || ASSEMBLY_EXTRA_METHODS.contains(&method)
+    {
         return Some(dispatch_assembly(ws, method, request));
     }
     if DRAWING_COMMAND_METHODS.contains(&method) || is_drawing_extra(method) {
@@ -44,33 +79,19 @@ pub(super) fn try_dispatch(
 }
 
 fn is_drawing_extra(method: &str) -> bool {
-    matches!(
-        method,
-        METHOD_DRAWING_LIST_SHEETS
-            | METHOD_DRAWING_ADD_SHEET
-            | METHOD_DRAWING_REMOVE_SHEET
-            | METHOD_DRAWING_SET_ACTIVE_SHEET
-            | METHOD_DRAWING_SET_TITLE_BLOCK
-            | METHOD_DRAWING_SET_SHEET_REVISION
-            | METHOD_DRAWING_ADD_DEFAULT_BORDER
-            | METHOD_DRAWING_VIEWS_LIST
-            | METHOD_DRAWING_SET_MODEL_REFERENCE
-            | METHOD_DRAWING_STYLES_LIST_STANDARDS
-            | METHOD_DRAWING_STYLES_GET_ACTIVE_STYLE
-            | METHOD_DRAWING_STYLES_SET_STANDARD
-            | METHOD_DRAWING_ANNOTATIONS_ADD_NOTE
-            | METHOD_DRAWING_ANNOTATIONS_ADD_CENTERLINES
-            | METHOD_DRAWING_ANNOTATIONS_LIST
-            | METHOD_DRAWING_ANNOTATIONS_DELETE
-    )
+    method != METHOD_ASSEMBLY_OCCURRENCES && EXTRA_METHODS.contains(&method)
 }
 
 fn is_drawing_read_only(method: &str) -> bool {
     matches!(
         method,
         METHOD_DRAWING_LIST_SHEETS
+            | METHOD_DRAWING_TITLE_BLOCK_FIELDS
             | METHOD_DRAWING_VIEWS_LIST
+            | METHOD_DRAWING_VIEWS_CURVES
+            | METHOD_DRAWING_DIMENSIONS_LIST
             | METHOD_DRAWING_ANNOTATIONS_LIST
+            | METHOD_DRAWING_SKETCHES_LIST
             | METHOD_DRAWING_STYLES_LIST_STANDARDS
             | METHOD_DRAWING_STYLES_GET_ACTIVE_STYLE
     )
@@ -87,6 +108,20 @@ fn assembly_mutates_references(method: &str) -> bool {
     )
 }
 
+fn is_assembly_read_only(method: &str) -> bool {
+    matches!(
+        method,
+        METHOD_ASSEMBLY_OCCURRENCES
+            | METHOD_ASSEMBLY_OPTIONS_GET
+            | METHOD_ASSEMBLY_BOM_VIEW
+            | METHOD_ASSEMBLY_BOM_EXPORT
+            | METHOD_ASSEMBLY_CONSTRAINTS_LIST
+            | METHOD_ASSEMBLY_CONSTRAINTS_HEALTH
+            | METHOD_ASSEMBLY_JOINTS_LIST
+            | METHOD_ASSEMBLY_PATTERN_LIST
+    )
+}
+
 fn dispatch_assembly(
     ws: &mut WorkspaceState,
     method: &str,
@@ -94,15 +129,8 @@ fn dispatch_assembly(
 ) -> Result<Vec<u8>, Error> {
     let id = active_assembly_id(ws)?;
     let json = request_str(request)?;
-    if method == METHOD_ASSEMBLY_OCCURRENCES {
-        let doc = ws
-            .document(id)
-            .and_then(OpenDocument::as_assembly)
-            .expect("checked assembly")
-            .document();
-        let reply = AssemblyCommandSlice::dispatch_query(doc, method, json)
-            .map_err(|e| Error(e.to_string()))?;
-        return Ok(reply.into_bytes());
+    if is_assembly_read_only(method) {
+        return dispatch_assembly_query(ws, id, method, json);
     }
     let (reply, _) = ws
         .edit_assembly(id, method, |doc| {
@@ -115,6 +143,22 @@ fn dispatch_assembly(
     Ok(reply.into_bytes())
 }
 
+fn dispatch_assembly_query(
+    ws: &WorkspaceState,
+    id: DocumentId,
+    method: &str,
+    json: &str,
+) -> Result<Vec<u8>, Error> {
+    let doc = ws
+        .document(id)
+        .and_then(OpenDocument::as_assembly)
+        .ok_or_else(|| Error("assembly: active document must be an Assembly".into()))?
+        .document();
+    AssemblyCommandSlice::dispatch_query(doc, method, json)
+        .map(String::into_bytes)
+        .map_err(|e| Error(e.to_string()))
+}
+
 fn dispatch_drawing(
     ws: &mut WorkspaceState,
     method: &str,
@@ -124,24 +168,44 @@ fn dispatch_drawing(
     let json = request_str(request)?;
     let source_part = resolve_drawing_source_part(ws, id)?;
     if is_drawing_read_only(method) {
-        let doc = ws
-            .document(id)
-            .and_then(OpenDocument::as_drawing)
-            .expect("checked drawing")
-            .document();
-        let reply = DrawingCommandSlice::dispatch_query(doc, source_part.as_deref(), method, json)
-            .map_err(|e| Error(e.to_string()))?;
-        return Ok(reply.into_bytes());
+        return dispatch_drawing_query(ws, id, source_part.as_deref(), method, json);
     }
+    edit_drawing_wire(ws, id, source_part.as_deref(), method, json)
+}
+
+fn edit_drawing_wire(
+    ws: &mut WorkspaceState,
+    id: DocumentId,
+    source_part: Option<&EvaluatedPart>,
+    method: &str,
+    json: &str,
+) -> Result<Vec<u8>, Error> {
     let (reply, _) = ws
         .edit_drawing(id, method, |doc| {
-            DrawingCommandSlice::dispatch_wire(doc, source_part.as_deref(), method, json)
+            DrawingCommandSlice::dispatch_wire(doc, source_part, method, json)
         })
         .map_err(|e| Error(e.to_string()))?;
     if method == METHOD_DRAWING_SET_MODEL_REFERENCE {
         ws.relink_document_references(id);
     }
     Ok(reply.into_bytes())
+}
+
+fn dispatch_drawing_query(
+    ws: &WorkspaceState,
+    id: DocumentId,
+    source_part: Option<&EvaluatedPart>,
+    method: &str,
+    json: &str,
+) -> Result<Vec<u8>, Error> {
+    let doc = ws
+        .document(id)
+        .and_then(OpenDocument::as_drawing)
+        .ok_or_else(|| Error("drawing: active document must be a Drawing".into()))?
+        .document();
+    DrawingCommandSlice::dispatch_query(doc, source_part, method, json)
+        .map(String::into_bytes)
+        .map_err(|e| Error(e.to_string()))
 }
 
 fn resolve_drawing_source_part(
