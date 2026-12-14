@@ -225,10 +225,7 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     replay: Option<&mut dyn crate::PartUpdateAccess<O, W, F>>,
     request: AddFeatureArgs,
 ) -> Result<Vec<u8>, Error> {
-    let raw_args = request.args.0.clone().unwrap_or_default();
-    let input: Coil =
-        crate::part_feature_transaction::decode_feature_args(request, "coil", "Coil")?;
-    let axis_reversed = parse_axis_reversed(&raw_args)?;
+    let (input, axis_reversed) = decode_wire_coil_args(request)?;
     let (document, owner, policy, datums, guid) =
         crate::part_feature_transaction::prepare_certified_part(files, replay, "coil")?;
     let target = resolve_coil_boolean_target(files, owner, document, &input.operation)?;
@@ -255,6 +252,14 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         "Coil",
         |snapshot, ids| prepared.create(snapshot, ids),
     )
+}
+
+fn decode_wire_coil_args(request: AddFeatureArgs) -> Result<(Coil, bool), Error> {
+    let raw_args = request.args.0.clone().unwrap_or_default();
+    let input: Coil =
+        crate::part_feature_transaction::decode_feature_args(request, "coil", "Coil")?;
+    let axis_reversed = parse_axis_reversed(&raw_args)?;
+    Ok((input, axis_reversed))
 }
 
 fn resolve_coil_boolean_target<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
@@ -288,30 +293,42 @@ fn prepare_wire_coil(
         input.profile_index,
         "coil",
     )?;
-    let axis = parse_axis_ref(guid, snapshot, &input.axis_ref)?;
-    let method = parse_method(input)?;
-    let handedness = parse_handedness(&input.handedness)?;
-    let start_end = optional_end(&input.start_flat_angle, &input.start_transition_angle);
-    let end_end = optional_end(&input.end_flat_angle, &input.end_transition_angle);
-    prepare_coil_definition(
+    let inputs = build_wire_coil_inputs(
         snapshot,
-        datums,
-        CoilInputs {
-            sketch,
-            selection,
-            axis,
-            axis_reversed,
-            method,
-            pitch: &input.pitch,
-            revolutions: &input.revolutions,
-            height: &input.height,
-            taper: &input.taper,
-            handedness,
-            start_end,
-            end_end,
-            boolean_target: target,
-        },
-    )
+        guid,
+        sketch,
+        selection,
+        input,
+        axis_reversed,
+        target,
+    )?;
+    prepare_coil_definition(snapshot, datums, inputs)
+}
+
+fn build_wire_coil_inputs<'a>(
+    snapshot: &DocumentSnapshot,
+    guid: DocumentGuid,
+    sketch: DocumentSketchId,
+    selection: SketchPrismSelection,
+    input: &'a Coil,
+    axis_reversed: bool,
+    boolean_target: Option<(PrismBoolean, Vec<u8>)>,
+) -> Result<CoilInputs<'a>, Error> {
+    Ok(CoilInputs {
+        sketch,
+        selection,
+        axis: parse_axis_ref(guid, snapshot, &input.axis_ref)?,
+        axis_reversed,
+        method: parse_method(input)?,
+        pitch: &input.pitch,
+        revolutions: &input.revolutions,
+        height: &input.height,
+        taper: &input.taper,
+        handedness: parse_handedness(&input.handedness)?,
+        start_end: optional_end(&input.start_flat_angle, &input.start_transition_angle),
+        end_end: optional_end(&input.end_flat_angle, &input.end_transition_angle),
+        boolean_target,
+    })
 }
 
 fn optional_end<'a>(flat: &'a str, transition: &'a str) -> Option<(&'a str, &'a str)> {

@@ -295,7 +295,12 @@ impl_desktop_owner! {
                 self.apply_resolved_part_hit(document, line, Some(hit), toggle)
             }
             Ok(crate::part_scene::pick_candidates::PickResolution::Ambiguous(hits)) => {
-                self.open_part_select_other(document, line, toggle, hits);
+                let snapshot = self.workspace_snapshot(document).ok();
+                self.create_features.assembly_selection.part_select_other = Some(
+                    crate::runtime::part_select_other::open_session(
+                        document, line, toggle, hits, snapshot,
+                    ),
+                );
                 Ok(true)
             }
             Err(cause) => {

@@ -13,7 +13,8 @@ use super::thin_feature::{ResolvedThinFeature, ThinFeatureSpec};
 use super::work_geometry::{DatumAngle, DatumLength};
 use crate::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
 pub use boolean::{
-    PrismBoolean, SketchPrismTarget, parse_target_body_selectors, resolve_body_selector_index,
+    NamedSolidBodyRef, PrismBoolean, SketchPrismTarget, collect_named_solid_body_refs,
+    parse_target_body_selectors, resolve_body_selector_index, resolve_named_solid_ref_index,
 };
 pub use end_condition::ExtrudeEndCondition;
 pub use error::{SketchPrismCause, SketchPrismError};

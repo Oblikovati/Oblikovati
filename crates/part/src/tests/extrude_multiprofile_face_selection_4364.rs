@@ -6,7 +6,7 @@ use crate::{
     feature::{
         FeatureEvaluationStatus,
         part::PartFeatureDefinition,
-        sketch_prism::{SketchPrismDefinition, SketchPrismOutput},
+        sketch_prism::{PrismBoolean, SketchPrismDefinition, SketchPrismOutput},
         work_geometry::DatumLength,
     },
     identity::ReferenceEnvelope,
@@ -158,4 +158,78 @@ fn overlapping_rectangles_3_profile_extrude_every_face_resolves_uniquely_4364() 
         (total_volume - 28.0).abs() < 1.0e-5,
         "total volume {total_volume}: expected 28.0 cm^3"
     );
+}
+
+fn add_disjoint_two_lump_body(doc: &mut PartDocument) {
+    let mut sk = Sketch2D::default();
+    add_rectangle(&mut sk, 300, [0.0, 0.0], [2.0, 2.0]);
+    add_rectangle(&mut sk, 400, [5.0, 0.0], [7.0, 2.0]);
+    let sketch_id = doc
+        .add_sketch("DisjointLumps", SketchPlane::xy(), sk)
+        .unwrap();
+    let profiles = doc
+        .discover_sketch_profiles(sketch_id, default_part_policy())
+        .unwrap();
+    assert_eq!(profiles.len(), 2);
+    let extra = vec![SketchPrismOutput {
+        slot: 1,
+        selection: profiles[1].selection(),
+    }];
+    let depth = [0.0, 0.0, 2.0].map(DatumLength::Constant);
+    let def = SketchPrismDefinition::new(sketch_id, profiles[0].selection(), depth)
+        .unwrap()
+        .with_additional_outputs(extra)
+        .unwrap();
+    doc.append_feature(
+        "TwoLumps",
+        PartFeatureDefinition::SketchPrism(Box::new(def)),
+    )
+    .unwrap();
+}
+
+fn add_auto_join_boss(doc: &mut PartDocument, min: [f64; 2], max: [f64; 2]) {
+    let mut join_sk = Sketch2D::default();
+    add_rectangle(&mut join_sk, 500, min, max);
+    let join_id = doc
+        .add_sketch("JoinBoss", SketchPlane::xy(), join_sk)
+        .unwrap();
+    let join_sel = doc
+        .discover_sketch_profiles(join_id, default_part_policy())
+        .unwrap()[0]
+        .selection();
+    let depth = [0.0, 0.0, 2.0].map(DatumLength::Constant);
+    let join_def = SketchPrismDefinition::new(join_id, join_sel, depth)
+        .unwrap()
+        .with_auto_boolean(PrismBoolean::Join)
+        .unwrap();
+    doc.append_feature(
+        "AutoJoinLump",
+        PartFeatureDefinition::SketchPrism(Box::new(join_def)),
+    )
+    .unwrap();
+}
+
+#[test]
+fn auto_scoped_join_merges_into_multi_lump_solid_body() {
+    let mut doc = PartDocument::new(DocumentId::new(4365).unwrap(), "MultiLumpAutoJoin");
+    let mut eval = PartEvaluationService::new();
+    add_disjoint_two_lump_body(&mut doc);
+    add_auto_join_boss(&mut doc, [1.0, 0.0], [3.0, 2.0]);
+    let evaluated = eval.evaluate(&mut doc).unwrap();
+    let evaluation = evaluated.evaluation();
+    let all_healthy = evaluation
+        .health()
+        .iter()
+        .all(|r| r.status == FeatureEvaluationStatus::Healthy);
+    assert!(all_healthy, "health={:?}", evaluation.health());
+    let bodies: Vec<&NamedSolid> = evaluation.ordered_bodies().collect();
+    assert_eq!(bodies.len(), 1);
+    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
+    let key = bodies[0].body_reference_key(scope, guid).unwrap().to_vec();
+    let vol = bodies[0]
+        .physical_properties(scope, guid, &key)
+        .unwrap()
+        .geometry
+        .volume;
+    assert!((vol - 20.0).abs() < 1.0e-3, "volume={vol}, expected 20.0");
 }

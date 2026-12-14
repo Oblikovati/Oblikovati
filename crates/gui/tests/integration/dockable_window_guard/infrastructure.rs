@@ -311,7 +311,7 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "SELECT_OTHER_WINDOW",
     ),
     (
-        "assembly_placement/occurrence_menu.rs",
+        "declarative/part_select_other.rs",
         "PART_SELECT_OTHER_WINDOW",
     ),
     ("browser_occurrence_suppression.rs", "modal:TITLE"),

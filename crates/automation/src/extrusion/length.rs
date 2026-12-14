@@ -120,57 +120,27 @@ pub(crate) fn parse_thin_feature_fields(
     thin_direction: &str,
     thin_thickness2: &str,
 ) -> Result<Option<oblikovati_model::feature::thin_feature::ThinFeatureSpec>, Error> {
-    use oblikovati_model::feature::thin_feature::{ThinFeatureDirection, ThinFeatureSpec};
-    let primary_raw = if !thin_thickness.trim().is_empty() {
-        thin_thickness.trim()
-    } else {
-        wall_thickness.trim()
-    };
-    if primary_raw.is_empty() {
-        return validate_no_orphan_thin_fields(thin_direction, thin_thickness2);
-    }
-    let thickness = extrusion_length(snapshot, primary_raw, "thinThickness")?;
-    let direction = ThinFeatureDirection::parse(thin_direction).map_err(Error)?;
-    let thickness2 = (!thin_thickness2.trim().is_empty())
-        .then(|| extrusion_length(snapshot, thin_thickness2.trim(), "thinThickness2"))
-        .transpose()?;
-    let spec = ThinFeatureSpec {
-        thickness,
-        direction,
-        thickness2,
-    };
-    spec.validate_sources().map_err(Error)?;
-    Ok(Some(spec))
-}
-
-fn validate_no_orphan_thin_fields(
-    thin_direction: &str,
-    thin_thickness2: &str,
-) -> Result<Option<oblikovati_model::feature::thin_feature::ThinFeatureSpec>, Error> {
-    if !thin_direction.trim().is_empty() || !thin_thickness2.trim().is_empty() {
-        return Err(Error(
-            "thinDirection/thinThickness2: expected thinThickness to be specified".into(),
-        ));
-    }
-    Ok(None)
+    oblikovati_model::feature::thin_feature::ThinFeatureSpec::parse_fields(
+        thin_thickness,
+        wall_thickness,
+        thin_direction,
+        thin_thickness2,
+        |key, raw| extrusion_length(snapshot, raw, key).map_err(|e| e.0),
+    )
+    .map_err(Error)
 }
 
 pub(crate) fn parse_thin_feature_json(
     snapshot: &DocumentSnapshot,
     raw: Option<&serde_json::Value>,
 ) -> Result<Option<oblikovati_model::feature::thin_feature::ThinFeatureSpec>, Error> {
-    let field = |key: &str| {
-        raw.and_then(|v| v.get(key))
-            .and_then(serde_json::Value::as_str)
-            .unwrap_or("")
+    let Some(value) = raw else {
+        return Ok(None);
     };
-    parse_thin_feature_fields(
-        snapshot,
-        field("thinThickness"),
-        field("wallThickness"),
-        field("thinDirection"),
-        field("thinThickness2"),
-    )
+    oblikovati_model::feature::thin_feature::ThinFeatureSpec::parse_json(value, |key, expr| {
+        extrusion_length(snapshot, expr, key).map_err(|e| e.0)
+    })
+    .map_err(Error)
 }
 
 pub(super) fn apply_thin_feature(

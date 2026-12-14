@@ -42,7 +42,7 @@ pub(crate) enum PickCoverage {
     VisiblePlanesAndNearestFaces,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(crate) struct PickCandidate {
     pub(crate) target: PickTarget,
     pub(crate) line_parameter: f64,
@@ -201,6 +201,22 @@ impl PickCandidates {
     }
 }
 
+fn best_rank_in_window(
+    candidates: &[PickCandidate],
+    ambient: &oblikovati_session::selection::AmbientSelectionFilter,
+    depth: f64,
+    window: f64,
+) -> Result<usize, String> {
+    candidates
+        .iter()
+        .filter(|hit| hit.line_parameter - depth <= window)
+        .map(|hit| ambient.rank(hit.target.kind()))
+        .min()
+        .ok_or_else(|| {
+            format!("pick depth {depth}, window {window}: expected a candidate in range")
+        })
+}
+
 fn select_ranked(
     candidates: Vec<PickCandidate>,
     ambient: &oblikovati_session::selection::AmbientSelectionFilter,
@@ -208,14 +224,7 @@ fn select_ranked(
     window: f64,
     coverage: PickCoverage,
 ) -> Result<Option<PickCandidate>, String> {
-    let rank = candidates
-        .iter()
-        .filter(|hit| hit.line_parameter - depth <= window)
-        .map(|hit| ambient.rank(hit.target.kind()))
-        .min()
-        .ok_or_else(|| {
-            format!("pick depth {depth}, window {window}: expected a candidate in range")
-        })?;
+    let rank = best_rank_in_window(&candidates, ambient, depth, window)?;
     let top: Vec<_> = candidates
         .into_iter()
         .filter(|hit| {
@@ -251,20 +260,23 @@ fn nearest_ranked(
     Ok(Some(first))
 }
 
+fn is_nearest_ambiguous(sorted_top: &[&PickCandidate]) -> bool {
+    let Some(first) = sorted_top.first() else {
+        return false;
+    };
+    sorted_top
+        .iter()
+        .take_while(|hit| hit.line_parameter == first.line_parameter)
+        .any(|hit| hit.target != first.target)
+}
+
 fn select_ranked_or_ambiguous(
     candidates: Vec<PickCandidate>,
     ambient: &oblikovati_session::selection::AmbientSelectionFilter,
     depth: f64,
     window: f64,
 ) -> Result<PickResolution, String> {
-    let rank = candidates
-        .iter()
-        .filter(|hit| hit.line_parameter - depth <= window)
-        .map(|hit| ambient.rank(hit.target.kind()))
-        .min()
-        .ok_or_else(|| {
-            format!("pick depth {depth}, window {window}: expected a candidate in range")
-        })?;
+    let rank = best_rank_in_window(&candidates, ambient, depth, window)?;
     let mut top: Vec<_> = candidates
         .iter()
         .filter(|hit| {
@@ -275,18 +287,10 @@ fn select_ranked_or_ambiguous(
     let Some(first) = top.first() else {
         return Ok(PickResolution::Empty);
     };
-    let nearest = first.line_parameter;
-    let ambiguous = top
-        .iter()
-        .take_while(|hit| hit.line_parameter == nearest)
-        .any(|hit| hit.target != first.target);
-    if !ambiguous {
-        return Ok(PickResolution::Hit(PickCandidate {
-            target: first.target.clone(),
-            line_parameter: first.line_parameter,
-        }));
+    if is_nearest_ambiguous(&top) {
+        return Ok(PickResolution::Ambiguous(dedup_sorted_hits(candidates)));
     }
-    Ok(PickResolution::Ambiguous(dedup_sorted_hits(candidates)))
+    Ok(PickResolution::Hit((*first).clone()))
 }
 
 fn dedup_sorted_hits(mut candidates: Vec<PickCandidate>) -> Vec<PickCandidate> {

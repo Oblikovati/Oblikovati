@@ -17,14 +17,12 @@ impl CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         bodies: Vec<NamedSolid>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        if bodies.is_empty() {
-            return Err(prism_failure(
-                feature,
-                "multi-profile extrude []: expected at least one solid".into(),
-            ));
-        }
-        if bodies.len() == 1 {
-            return Ok(bodies.into_iter().next().expect("checked len 1"));
+        if bodies.len() <= 1 {
+            let msg = "multi-profile extrude []: expected at least one solid".into();
+            return bodies
+                .into_iter()
+                .next()
+                .ok_or_else(|| prism_failure(feature, msg));
         }
         let bboxes = self.collect_output_bboxes(feature, &bodies)?;
         let groups = self.group_touching_outputs(feature, &bodies, &bboxes)?;
@@ -33,10 +31,10 @@ impl CertifiedNamedSolidEvaluator<'_> {
             .into_iter()
             .map(|group| self.merge_output_group(feature, &group, &mut pool))
             .collect::<Result<_, _>>()?;
-        if components.len() == 1 {
-            return Ok(components.into_iter().next().expect("checked len 1"));
+        match <[NamedSolid; 1]>::try_from(components) {
+            Ok([single]) => Ok(single),
+            Err(lumps) => self.combine_disjoint_lumps(feature, lumps),
         }
-        self.combine_disjoint_lumps(feature, components)
     }
 
     fn collect_output_bboxes(

@@ -300,3 +300,85 @@ fn format_candidate_list(candidates: &[(String, String)]) -> String {
         .collect::<Vec<_>>()
         .join(", ")
 }
+
+/// Named solid body reference collected from an evaluated part (#4356, #4362).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NamedSolidBodyRef {
+    pub display_name: String,
+    pub hex_key: String,
+    pub raw_key: Vec<u8>,
+}
+
+/// Collect named non-surface solid body references from an evaluated part (#4356, #4362).
+///
+/// # Example
+/// ```ignore
+/// let refs = collect_named_solid_body_refs(eval, None, scope, guid)?;
+/// ```
+pub fn collect_named_solid_body_refs<E>(
+    evaluation: &crate::feature::part::PartFeatureEvaluation<crate::kernel::NamedSolid, E>,
+    body_names: Option<&std::collections::BTreeMap<String, String>>,
+    scope: &(dyn oblikovati_foundation::HasEvaluationScope + 'static),
+    guid: oblikovati_foundation::DocumentGuid,
+) -> Result<Vec<NamedSolidBodyRef>, String> {
+    evaluation
+        .ordered_bodies()
+        .filter(|body| !body.is_surface())
+        .enumerate()
+        .map(|(index, body)| build_named_solid_ref(index, body, body_names, scope, guid))
+        .collect()
+}
+
+fn build_named_solid_ref(
+    index: usize,
+    body: &crate::kernel::NamedSolid,
+    body_names: Option<&std::collections::BTreeMap<String, String>>,
+    scope: &(dyn oblikovati_foundation::HasEvaluationScope + 'static),
+    guid: oblikovati_foundation::DocumentGuid,
+) -> Result<NamedSolidBodyRef, String> {
+    let raw_key = body.body_reference_key(scope, guid)?.to_vec();
+    let hex_key = encode_hex_key(&raw_key);
+    let display_name = body_names
+        .and_then(|names| names.get(&hex_key).cloned())
+        .unwrap_or_else(|| format!("Solid{}", index + 1));
+    Ok(NamedSolidBodyRef {
+        display_name,
+        hex_key,
+        raw_key,
+    })
+}
+
+/// Resolve one body selector string against collected `NamedSolidBodyRef` entries (#4356, #4362).
+///
+/// # Example
+/// ```
+/// use oblikovati_part::legacy::feature::sketch_prism::{
+///     NamedSolidBodyRef, resolve_named_solid_ref_index,
+/// };
+/// let refs = vec![NamedSolidBodyRef {
+///     display_name: "Solid1".into(),
+///     hex_key: "aa".into(),
+///     raw_key: vec![0xaa],
+/// }];
+/// assert_eq!(resolve_named_solid_ref_index("Solid1", &refs, "targetBodies").unwrap(), 0);
+/// ```
+pub fn resolve_named_solid_ref_index(
+    selector: &str,
+    bodies: &[NamedSolidBodyRef],
+    field: &str,
+) -> Result<usize, String> {
+    let pairs: Vec<(String, String)> = bodies
+        .iter()
+        .map(|body| (body.display_name.clone(), body.hex_key.clone()))
+        .collect();
+    resolve_body_selector_index(selector, &pairs, field)
+}
+
+fn encode_hex_key(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        use std::fmt::Write;
+        let _ = write!(&mut out, "{byte:02x}");
+    }
+    out
+}

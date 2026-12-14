@@ -308,7 +308,7 @@ pub(super) fn exact_fuse_merges_solids(body: &Shape, tool: &Shape) -> Result<boo
     let Some(shape) = run_exact_probe_boolean(body, tool, Operation::Fuse)? else {
         return Ok(false);
     };
-    Ok(solid_count(&shape)? == 1)
+    Ok(solid_count(&shape)? < solid_count(body)? + solid_count(tool)?)
 }
 
 fn run_exact_probe_boolean(

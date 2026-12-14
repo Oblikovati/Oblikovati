@@ -1,8 +1,46 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exact 2D analytic segment offsetting and corner joining for thin features (#4361).
-use martensite_tkbo::profile_extrusion::Resolution;
+use super::{
+    thin_profile_intersect::{corner_turn, intersect_pair},
+    thin_profile_spline::{offset_spline_segments, reverse_spline, spline_signed_area},
+};
+use martensite_tkbo::profile_extrusion::{ProfileCurveId, Resolution};
 
-#[derive(Clone, Copy, Debug)]
+/// Deterministic provenance role of each generated curve in a thin-feature profile.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum ThinCurveRole {
+    OuterOffset,
+    InnerOffset,
+    PositiveOffset,
+    NegativeOffset,
+    OuterCornerArc,
+    InnerCornerArc,
+    PositiveCornerArc,
+    NegativeCornerArc,
+    StartCap,
+    EndCap,
+}
+
+#[derive(Clone, Debug)]
+pub(super) struct TaggedSeg {
+    pub(super) seg: Seg2D,
+    pub(super) parent: ProfileCurveId,
+    pub(super) role: ThinCurveRole,
+    pub(super) sub_index: u32,
+}
+
+impl TaggedSeg {
+    pub(super) fn reversed(&self) -> Self {
+        Self {
+            seg: self.seg.reversed(),
+            parent: self.parent,
+            role: self.role,
+            sub_index: self.sub_index,
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
 pub(super) enum Seg2D {
     Line {
         start: [f64; 2],
@@ -15,48 +53,101 @@ pub(super) enum Seg2D {
         ccw: bool,
         radius: f64,
     },
+    Spline {
+        start: [f64; 2],
+        end: [f64; 2],
+        degree: u32,
+        poles: Vec<[f64; 2]>,
+        weights: Option<Vec<f64>>,
+        knots: Vec<f64>,
+    },
 }
 
 impl Seg2D {
-    pub(super) fn start(self) -> [f64; 2] {
+    pub(super) fn start(&self) -> [f64; 2] {
         match self {
-            Self::Line { start, .. } | Self::Arc { start, .. } => start,
+            Self::Line { start, .. } | Self::Arc { start, .. } | Self::Spline { start, .. } => {
+                *start
+            }
         }
     }
 
-    pub(super) fn end(self) -> [f64; 2] {
+    pub(super) fn end(&self) -> [f64; 2] {
         match self {
-            Self::Line { end, .. } | Self::Arc { end, .. } => end,
+            Self::Line { end, .. } | Self::Arc { end, .. } | Self::Spline { end, .. } => *end,
         }
     }
 
     pub(super) fn set_start(&mut self, pt: [f64; 2]) {
         match self {
-            Self::Line { start, .. } | Self::Arc { start, .. } => *start = pt,
+            Self::Line { start, .. } | Self::Arc { start, .. } | Self::Spline { start, .. } => {
+                *start = pt;
+            }
         }
     }
 
     pub(super) fn set_end(&mut self, pt: [f64; 2]) {
         match self {
-            Self::Line { end, .. } | Self::Arc { end, .. } => *end = pt,
+            Self::Line { end, .. } | Self::Arc { end, .. } | Self::Spline { end, .. } => *end = pt,
         }
     }
 
-    pub(super) fn reversed(mut self) -> Self {
-        let (s, e) = (self.start(), self.end());
-        self.set_start(e);
-        self.set_end(s);
-        if let Self::Arc { ccw, .. } = &mut self {
-            *ccw = !*ccw;
-        }
-        self
-    }
-
-    fn arc_circle(self) -> Option<([f64; 2], f64)> {
+    pub(super) fn reversed(&self) -> Self {
         match self {
-            Self::Arc { center, radius, .. } => Some((center, radius)),
-            Self::Line { .. } => None,
+            Self::Line { start, end } => Self::Line {
+                start: *end,
+                end: *start,
+            },
+            Self::Arc {
+                start,
+                end,
+                center,
+                ccw,
+                radius,
+            } => Self::Arc {
+                start: *end,
+                end: *start,
+                center: *center,
+                ccw: !*ccw,
+                radius: *radius,
+            },
+            Self::Spline {
+                start,
+                end,
+                degree,
+                poles,
+                weights,
+                knots,
+            } => reverse_spline(
+                *start,
+                *end,
+                *degree,
+                poles.clone(),
+                weights.clone(),
+                knots.clone(),
+            ),
         }
+    }
+
+    pub(super) fn tangent_at(&self, pt: [f64; 2], weld: f64) -> Option<[f64; 2]> {
+        match self {
+            Self::Line { start, end } => unit_vec([end[0] - start[0], end[1] - start[1]], weld),
+            Self::Arc {
+                center,
+                ccw,
+                radius,
+                ..
+            } => arc_tangent_at(pt, *center, *ccw, *radius, weld),
+            Self::Spline { .. } => None,
+        }
+    }
+
+    pub(super) fn end_tangent(&self, weld: f64) -> Option<[f64; 2]> {
+        self.tangent_at(self.end(), weld)
+    }
+
+    pub(super) fn start_tangent(&self, weld: f64) -> Option<[f64; 2]> {
+        self.tangent_at(self.start(), weld)
     }
 }
 
@@ -64,29 +155,36 @@ pub(super) fn dist2d(a: [f64; 2], b: [f64; 2]) -> f64 {
     (a[0] - b[0]).hypot(a[1] - b[1])
 }
 
-pub(super) fn reverse_chain(segs: &[Seg2D]) -> Vec<Seg2D> {
-    segs.iter().rev().map(|s| s.reversed()).collect()
+pub(super) fn reverse_chain(segs: &[TaggedSeg]) -> Vec<TaggedSeg> {
+    segs.iter().rev().map(TaggedSeg::reversed).collect()
 }
 
-pub(super) fn signed_area(segs: &[Seg2D]) -> f64 {
-    segs.iter().copied().map(segment_signed_area).sum()
+pub(super) fn signed_area(segs: &[TaggedSeg]) -> f64 {
+    segs.iter().map(|t| segment_signed_area(&t.seg)).sum()
 }
 
-fn segment_signed_area(seg: Seg2D) -> f64 {
-    let a = seg.start();
-    let b = seg.end();
-    let chord = 0.5 * (a[0] * b[1] - b[0] * a[1]);
-    let Seg2D::Arc {
-        center,
-        ccw,
-        radius,
-        ..
-    } = seg
-    else {
-        return chord;
-    };
-    let delta = arc_sweep(a, b, center, ccw);
-    chord + 0.5 * radius * radius * (delta - delta.sin())
+fn segment_signed_area(seg: &Seg2D) -> f64 {
+    match seg {
+        Seg2D::Line { start, end } => 0.5 * (start[0] * end[1] - end[0] * start[1]),
+        Seg2D::Arc {
+            start,
+            end,
+            center,
+            ccw,
+            radius,
+        } => {
+            let chord = 0.5 * (start[0] * end[1] - end[0] * start[1]);
+            let delta = arc_sweep(*start, *end, *center, *ccw);
+            chord + 0.5 * radius * radius * (delta - delta.sin())
+        }
+        Seg2D::Spline {
+            degree,
+            poles,
+            weights,
+            knots,
+            ..
+        } => spline_signed_area(*degree, poles, weights.as_deref(), knots),
+    }
 }
 
 fn arc_sweep(start: [f64; 2], end: [f64; 2], center: [f64; 2], ccw: bool) -> f64 {
@@ -106,31 +204,94 @@ fn arc_sweep(start: [f64; 2], end: [f64; 2], center: [f64; 2], ccw: bool) -> f64
 }
 
 pub(super) fn offset_chain(
-    segs: &[Seg2D],
+    segs: &[TaggedSeg],
     signed_dist: f64,
     closed: bool,
+    offset_role: ThinCurveRole,
+    corner_role: ThinCurveRole,
     resolution: Resolution,
-) -> Result<Vec<Seg2D>, String> {
-    if signed_dist.abs() <= resolution.weld {
-        return Ok(segs.to_vec());
+) -> Result<Vec<TaggedSeg>, String> {
+    let has_spline = segs.iter().any(|t| matches!(t.seg, Seg2D::Spline { .. }));
+    if signed_dist.abs() <= resolution.weld && !has_spline {
+        return Ok(retag_chain(segs, offset_role));
     }
     let mut shifted = Vec::with_capacity(segs.len());
-    for &seg in segs {
-        shifted.push(offset_segment(seg, signed_dist, resolution)?);
+    let mut expanded = Vec::with_capacity(segs.len());
+    for item in segs {
+        let pieces = offset_tagged_segment(item, signed_dist, offset_role, resolution)?;
+        expanded.extend(std::iter::repeat_n(item.clone(), pieces.len()));
+        shifted.extend(pieces);
     }
-    join_offset_segments(segs, shifted, signed_dist, closed, resolution)
+    Ok(join_offset_segments(
+        &expanded,
+        shifted,
+        signed_dist,
+        closed,
+        corner_role,
+        resolution,
+    ))
 }
 
-fn offset_segment(seg: Seg2D, d: f64, resolution: Resolution) -> Result<Seg2D, String> {
+fn retag_chain(segs: &[TaggedSeg], role: ThinCurveRole) -> Vec<TaggedSeg> {
+    segs.iter()
+        .map(|item| TaggedSeg {
+            seg: item.seg.clone(),
+            parent: item.parent,
+            role,
+            sub_index: item.sub_index,
+        })
+        .collect()
+}
+
+fn offset_tagged_segment(
+    item: &TaggedSeg,
+    d: f64,
+    role: ThinCurveRole,
+    resolution: Resolution,
+) -> Result<Vec<TaggedSeg>, String> {
+    if let Seg2D::Spline {
+        degree,
+        poles,
+        weights,
+        knots,
+        ..
+    } = &item.seg
+    {
+        return offset_spline_segments(
+            item.parent,
+            role,
+            *degree,
+            poles,
+            weights.as_deref(),
+            knots,
+            d,
+            resolution,
+        );
+    }
+    let seg = if d.abs() <= resolution.weld {
+        item.seg.clone()
+    } else {
+        offset_analytic_segment(&item.seg, d, resolution)?
+    };
+    Ok(vec![TaggedSeg {
+        seg,
+        parent: item.parent,
+        role,
+        sub_index: item.sub_index,
+    }])
+}
+
+fn offset_analytic_segment(seg: &Seg2D, d: f64, resolution: Resolution) -> Result<Seg2D, String> {
     match seg {
-        Seg2D::Line { start, end } => offset_line(start, end, d, resolution),
+        Seg2D::Line { start, end } => offset_line(*start, *end, d, resolution),
         Seg2D::Arc {
             start,
             end,
             center,
             ccw,
             radius,
-        } => offset_arc(start, end, center, ccw, radius, d, resolution),
+        } => offset_arc(*start, *end, *center, *ccw, *radius, d, resolution),
+        Seg2D::Spline { .. } => Err("thin feature: unexpected spline in analytic offset".into()),
     }
 }
 
@@ -144,7 +305,10 @@ fn offset_line(
     let dy = end[1] - start[1];
     let len = dx.hypot(dy);
     if len <= resolution.weld {
-        return Err("thin profile contains a degenerate zero-length line segment".into());
+        return Err(format!(
+            "thin profile line length {len}: expected > {}",
+            resolution.weld
+        ));
     }
     let nx = -dy / len;
     let ny = dx / len;
@@ -186,26 +350,43 @@ fn offset_arc(
 }
 
 fn join_offset_segments(
-    orig: &[Seg2D],
-    mut shifted: Vec<Seg2D>,
+    orig: &[TaggedSeg],
+    mut shifted: Vec<TaggedSeg>,
     d: f64,
     closed: bool,
+    corner_role: ThinCurveRole,
     resolution: Resolution,
-) -> Result<Vec<Seg2D>, String> {
+) -> Vec<TaggedSeg> {
     let n = shifted.len();
     let pairs = if closed { n } else { n.saturating_sub(1) };
-    let mut connectors: Vec<Option<Seg2D>> = vec![None; n];
+    let mut connectors: Vec<Option<TaggedSeg>> = vec![None; n];
     for i in 0..pairs {
         let j = (i + 1) % n;
-        let (prev, next, filler) = join_pair(shifted[i], shifted[j], orig[i].end(), d, resolution)?;
-        shifted[i] = prev;
-        shifted[j] = next;
-        connectors[i] = filler;
+        let orig_turn = corner_turn(&orig[i].seg, &orig[j].seg, resolution.weld);
+        let (prev, next, filler) = join_pair(
+            shifted[i].seg.clone(),
+            shifted[j].seg.clone(),
+            orig[i].seg.end(),
+            orig_turn,
+            d,
+            resolution,
+        );
+        shifted[i].seg = prev;
+        shifted[j].seg = next;
+        connectors[i] = filler.map(|seg| TaggedSeg {
+            seg,
+            parent: orig[i].parent,
+            role: corner_role,
+            sub_index: orig[i].sub_index,
+        });
     }
-    Ok(interleave_connectors(shifted, connectors))
+    interleave_connectors(shifted, connectors)
 }
 
-fn interleave_connectors(shifted: Vec<Seg2D>, connectors: Vec<Option<Seg2D>>) -> Vec<Seg2D> {
+fn interleave_connectors(
+    shifted: Vec<TaggedSeg>,
+    connectors: Vec<Option<TaggedSeg>>,
+) -> Vec<TaggedSeg> {
     let mut out = Vec::with_capacity(shifted.len() * 2);
     for (seg, filler) in shifted.into_iter().zip(connectors) {
         out.push(seg);
@@ -220,22 +401,20 @@ fn join_pair(
     mut prev: Seg2D,
     mut next: Seg2D,
     corner: [f64; 2],
+    orig_turn: Option<f64>,
     d: f64,
     resolution: Resolution,
-) -> Result<(Seg2D, Seg2D, Option<Seg2D>), String> {
+) -> (Seg2D, Seg2D, Option<Seg2D>) {
     if dist2d(prev.end(), next.start()) <= resolution.weld {
-        let mid = [
-            0.5 * (prev.end()[0] + next.start()[0]),
-            0.5 * (prev.end()[1] + next.start()[1]),
-        ];
+        let mid = midpoint(prev.end(), next.start());
         prev.set_end(mid);
         next.set_start(mid);
-        return Ok((prev, next, None));
+        return (prev, next, None);
     }
-    if let Some(pt) = intersect_pair(prev, next, corner, resolution) {
+    if let Some(pt) = intersect_pair(&prev, &next, orig_turn, resolution) {
         prev.set_end(pt);
         next.set_start(pt);
-        return Ok((prev, next, None));
+        return (prev, next, None);
     }
     let filler = Seg2D::Arc {
         start: prev.end(),
@@ -244,97 +423,29 @@ fn join_pair(
         ccw: d < 0.0,
         radius: d.abs(),
     };
-    Ok((prev, next, Some(filler)))
+    (prev, next, Some(filler))
 }
 
-fn intersect_pair(a: Seg2D, b: Seg2D, corner: [f64; 2], res: Resolution) -> Option<[f64; 2]> {
-    match (a.arc_circle(), b.arc_circle()) {
-        (None, None) => intersect_lines(a.start(), a.end(), b.start(), b.end(), res),
-        (None, Some((c, r))) => intersect_line_circle(a.start(), a.end(), c, r, corner, res),
-        (Some((c, r)), None) => intersect_line_circle(b.start(), b.end(), c, r, corner, res),
-        (Some((c1, r1)), Some((c2, r2))) => intersect_circles(c1, r1, c2, r2, corner, res),
-    }
+fn midpoint(a: [f64; 2], b: [f64; 2]) -> [f64; 2] {
+    [0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])]
 }
 
-fn intersect_lines(
-    a0: [f64; 2],
-    a1: [f64; 2],
-    b0: [f64; 2],
-    b1: [f64; 2],
-    res: Resolution,
-) -> Option<[f64; 2]> {
-    let ua = [a1[0] - a0[0], a1[1] - a0[1]];
-    let ub = [b1[0] - b0[0], b1[1] - b0[1]];
-    let la = ua[0].hypot(ua[1]);
-    let lb = ub[0].hypot(ub[1]);
-    let det = ua[0] * ub[1] - ua[1] * ub[0];
-    if la <= res.weld || lb <= res.weld || det.abs() <= res.angular * la * lb {
-        return None;
-    }
-    let dp = [b0[0] - a0[0], b0[1] - a0[1]];
-    let t = (dp[0] * ub[1] - dp[1] * ub[0]) / det;
-    Some([a0[0] + t * ua[0], a0[1] + t * ua[1]])
-}
-
-fn intersect_line_circle(
-    a0: [f64; 2],
-    a1: [f64; 2],
+fn arc_tangent_at(
+    pt: [f64; 2],
     center: [f64; 2],
+    ccw: bool,
     radius: f64,
-    corner: [f64; 2],
-    res: Resolution,
+    weld: f64,
 ) -> Option<[f64; 2]> {
-    let dx = a1[0] - a0[0];
-    let dy = a1[1] - a0[1];
-    let len = dx.hypot(dy);
-    if len <= res.weld {
+    if radius <= weld {
         return None;
     }
-    let ux = dx / len;
-    let uy = dy / len;
-    let fx = a0[0] - center[0];
-    let fy = a0[1] - center[1];
-    let b = fx * ux + fy * uy;
-    let c = fx * fx + fy * fy - radius * radius;
-    let disc = b * b - c;
-    if disc < 0.0 {
-        return None;
-    }
-    let s = disc.sqrt();
-    let p1 = [a0[0] + (-b - s) * ux, a0[1] + (-b - s) * uy];
-    let p2 = [a0[0] + (-b + s) * ux, a0[1] + (-b + s) * uy];
-    Some(closest_point(p1, p2, corner))
+    let rx = (pt[0] - center[0]) / radius;
+    let ry = (pt[1] - center[1]) / radius;
+    Some(if ccw { [-ry, rx] } else { [ry, -rx] })
 }
 
-fn intersect_circles(
-    c1: [f64; 2],
-    r1: f64,
-    c2: [f64; 2],
-    r2: f64,
-    corner: [f64; 2],
-    res: Resolution,
-) -> Option<[f64; 2]> {
-    let d = dist2d(c1, c2);
-    if d <= res.weld || d > r1 + r2 + res.weld || d < (r1 - r2).abs() - res.weld {
-        return None;
-    }
-    let a = (r1 * r1 - r2 * r2 + d * d) / (2.0 * d);
-    let h = (r1 * r1 - a * a).max(0.0).sqrt();
-    let mx = c1[0] + a * (c2[0] - c1[0]) / d;
-    let my = c1[1] + a * (c2[1] - c1[1]) / d;
-    let rx = -(c2[1] - c1[1]) * (h / d);
-    let ry = (c2[0] - c1[0]) * (h / d);
-    Some(closest_point(
-        [mx + rx, my + ry],
-        [mx - rx, my - ry],
-        corner,
-    ))
-}
-
-fn closest_point(p1: [f64; 2], p2: [f64; 2], target: [f64; 2]) -> [f64; 2] {
-    if dist2d(p1, target) <= dist2d(p2, target) {
-        p1
-    } else {
-        p2
-    }
+fn unit_vec(v: [f64; 2], weld: f64) -> Option<[f64; 2]> {
+    let len = v[0].hypot(v[1]);
+    (len > weld).then(|| [v[0] / len, v[1] / len])
 }

@@ -201,24 +201,8 @@ fn prepare_sweep_for_target_with_thin(
     thin: Option<oblikovati_model::feature::thin_feature::ThinFeatureSpec>,
 ) -> Result<PreparedSweep, Error> {
     validate_options(input)?;
-    let profile_sketch = sketch_index(snapshot, input.sketch_index)?;
-    let selection = resolve_sweep_profile_selection(
-        snapshot,
-        datums,
-        policy,
-        profile_sketch,
-        input.profile_index,
-        thin.is_some(),
-    )?;
-    let (path_sketch, traversal) = resolve_sweep_path_by_index(
-        &snapshot.part_eval_snapshot(),
-        input.path_sketch_index,
-        input.path_index,
-    )
-    .map_err(api_error)?;
-    let definition = SketchSweepDefinition::new(profile_sketch, selection, path_sketch, traversal)
-        .map_err(api_error)?;
-    let definition = apply_sweep_modifiers(snapshot, definition, input, target, thin)?;
+    let base = build_sweep_definition(snapshot, datums, policy, input, thin.is_some())?;
+    let definition = apply_sweep_modifiers(snapshot, base, input, target, thin)?;
     definition
         .resolve(&snapshot.part_eval_snapshot(), datums)
         .map_err(api_error)?;
@@ -226,6 +210,31 @@ fn prepare_sweep_for_target_with_thin(
         name: crate::fillet::next_name(snapshot, "Sweep")?,
         definition,
     })
+}
+
+fn build_sweep_definition(
+    snapshot: &DocumentSnapshot,
+    datums: &WorkGeometryEvaluation,
+    policy: PrismResolutionPolicy,
+    input: &Sweep,
+    allow_open: bool,
+) -> Result<SketchSweepDefinition, Error> {
+    let profile_sketch = sketch_index(snapshot, input.sketch_index)?;
+    let selection = resolve_sweep_profile_selection(
+        snapshot,
+        datums,
+        policy,
+        profile_sketch,
+        input.profile_index,
+        allow_open,
+    )?;
+    let (path_sketch, traversal) = resolve_sweep_path_by_index(
+        &snapshot.part_eval_snapshot(),
+        input.path_sketch_index,
+        input.path_index,
+    )
+    .map_err(api_error)?;
+    SketchSweepDefinition::new(profile_sketch, selection, path_sketch, traversal).map_err(api_error)
 }
 
 fn resolve_sweep_profile_selection(

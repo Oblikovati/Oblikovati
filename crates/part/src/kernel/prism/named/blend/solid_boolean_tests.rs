@@ -33,7 +33,7 @@ fn square_prism_cut_proves_geometry_and_reports_tolerance_growth() {
     let target_snapshot =
         incremental_check::TargetTopologySnapshot::capture(&target, "square prism").unwrap();
     let boolean = performed_boolean(&target, &tools, PrismBoolean::Cut).unwrap();
-    let result = single_solid(boolean.shape(), "square prism").unwrap();
+    let result = extract_boolean_solid(&target, boolean.shape(), "square prism").unwrap();
     crate::kernel::checked_shape::require_geometry(&result, "cut result").unwrap();
     let decline = checked_boolean(CheckedBooleanInput {
         target: &target,

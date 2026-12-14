@@ -67,6 +67,33 @@ struct CoilRailSpec {
     end_end: Option<(f64, f64)>,
 }
 
+#[derive(Clone, Copy)]
+struct HelixFrame {
+    origin: [f64; 3],
+    axis: [f64; 3],
+    radial_u: [f64; 3],
+    radial_v: [f64; 3],
+}
+
+impl HelixFrame {
+    fn point(self, r: f64, theta: f64, rise: f64) -> Point3 {
+        let (c, s) = (theta.cos(), theta.sin());
+        let [o, u, v, a] = [self.origin, self.radial_u, self.radial_v, self.axis];
+        Point3::new(
+            o[0] + r * (c * u[0] + s * v[0]) + rise * a[0],
+            o[1] + r * (c * u[1] + s * v[1]) + rise * a[1],
+            o[2] + r * (c * u[2] + s * v[2]) + rise * a[2],
+        )
+    }
+}
+
+#[derive(Clone, Copy)]
+struct HelixSampleParams {
+    radius: f64,
+    sense: f64,
+    tolerance: f64,
+}
+
 const RAIL_STEPS_PER_TURN: f64 = 48.0;
 const MIN_RAIL_STEPS: usize = 16;
 const PIPE_SEGMENTS_PER_TURN: f64 = 32.0;
@@ -224,23 +251,11 @@ fn build_spine_wire(
     centroid: [f64; 3],
     tolerance: f64,
 ) -> Result<Wire, EvaluationFailure> {
-    let a = spec.axis_direction;
-    let rel = [
-        centroid[0] - spec.axis_origin[0],
-        centroid[1] - spec.axis_origin[1],
-        centroid[2] - spec.axis_origin[2],
-    ];
-    let along = rel[0] * a[0] + rel[1] * a[1] + rel[2] * a[2];
-    let foot = [
-        spec.axis_origin[0] + along * a[0],
-        spec.axis_origin[1] + along * a[1],
-        spec.axis_origin[2] + along * a[2],
-    ];
-    let radial = [
-        centroid[0] - foot[0],
-        centroid[1] - foot[1],
-        centroid[2] - foot[2],
-    ];
+    let (origin, axis) = (spec.axis_origin, spec.axis_direction);
+    let rel: [f64; 3] = std::array::from_fn(|i| centroid[i] - origin[i]);
+    let along = rel[0] * axis[0] + rel[1] * axis[1] + rel[2] * axis[2];
+    let foot: [f64; 3] = std::array::from_fn(|i| origin[i] + along * axis[i]);
+    let radial: [f64; 3] = std::array::from_fn(|i| centroid[i] - foot[i]);
     let r0 = (radial[0] * radial[0] + radial[1] * radial[1] + radial[2] * radial[2]).sqrt();
     if !r0.is_finite() || r0 <= tolerance {
         return Err(Phase::Input.refused(
@@ -249,17 +264,28 @@ fn build_spine_wire(
             "coil profile centroid lies on the coil axis".into(),
         ));
     }
-    let u = [radial[0] / r0, radial[1] / r0, radial[2] / r0];
-    let v = [
-        a[1] * u[2] - a[2] * u[1],
-        a[2] * u[0] - a[0] * u[2],
-        a[0] * u[1] - a[1] * u[0],
+    let radial_u: [f64; 3] = std::array::from_fn(|i| radial[i] / r0);
+    let radial_v = [
+        axis[1] * radial_u[2] - axis[2] * radial_u[1],
+        axis[2] * radial_u[0] - axis[0] * radial_u[2],
+        axis[0] * radial_u[1] - axis[1] * radial_u[0],
     ];
     let sense = match spec.handedness {
         CoilHandedness::Right => 1.0,
         CoilHandedness::Left => -1.0,
     };
-    let points = sample_rail_points(spec, (foot, u, v, a), (r0, sense, tolerance))?;
+    let frame = HelixFrame {
+        origin: foot,
+        axis,
+        radial_u,
+        radial_v,
+    };
+    let params = HelixSampleParams {
+        radius: r0,
+        sense,
+        tolerance,
+    };
+    let points = sample_rail_points(spec, frame, params)?;
     let n = i32::try_from(points.len()).map_err(|_| {
         Phase::Input.refused(
             Kind::InvalidInput,
@@ -301,8 +327,8 @@ fn build_spine_wire(
 
 fn sample_rail_points(
     spec: &CoilRailSpec,
-    frame: ([f64; 3], [f64; 3], [f64; 3], [f64; 3]),
-    (r0, sense, tolerance): (f64, f64, f64),
+    frame: HelixFrame,
+    params: HelixSampleParams,
 ) -> Result<Vec<Point3>, EvaluationFailure> {
     let total_turns = total_coil_turns(spec);
     let steps = ((total_turns * RAIL_STEPS_PER_TURN).ceil() as usize).max(MIN_RAIL_STEPS);
@@ -311,13 +337,7 @@ fn sample_rail_points(
     for i in 0..=steps {
         let t = i as f64 * dt;
         let advance = exact_advance_at(spec, t);
-        points.push(rail_point_at(
-            spec,
-            frame,
-            (r0, sense, tolerance),
-            t,
-            advance,
-        )?);
+        points.push(rail_point_at(spec, frame, params, t, advance)?);
     }
     Ok(points)
 }
@@ -346,31 +366,26 @@ fn transition_ramp(pitch: f64, dt: f64, span: f64, rising: bool) -> f64 {
 
 fn rail_point_at(
     spec: &CoilRailSpec,
-    (foot, u, v, a): ([f64; 3], [f64; 3], [f64; 3], [f64; 3]),
-    (r0, sense, tolerance): (f64, f64, f64),
+    frame: HelixFrame,
+    params: HelixSampleParams,
     t: f64,
     advance: f64,
 ) -> Result<Point3, EvaluationFailure> {
-    let theta = sense * TAU * t;
+    let theta = params.sense * TAU * t;
     let (rise, radial_delta) = if spec.spiral {
         (0.0, advance)
     } else {
         (advance, advance * spec.taper.tan())
     };
-    let r = r0 + radial_delta;
-    if !r.is_finite() || r <= tolerance {
+    let r = params.radius + radial_delta;
+    if !r.is_finite() || r <= params.tolerance {
         return Err(Phase::Input.refused(
             Kind::InvalidInput,
             Entity::Body,
             format!("coil taper collapses radius at turn {t:.2}"),
         ));
     }
-    let (c, s) = (theta.cos(), theta.sin());
-    Ok(Point3::new(
-        foot[0] + r * (c * u[0] + s * v[0]) + rise * a[0],
-        foot[1] + r * (c * u[1] + s * v[1]) + rise * a[1],
-        foot[2] + r * (c * u[2] + s * v[2]) + rise * a[2],
-    ))
+    Ok(frame.point(r, theta, rise))
 }
 
 fn selected_region<'a>(

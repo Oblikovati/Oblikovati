@@ -17,6 +17,7 @@ pub(crate) mod macos_accessibility;
 pub(crate) mod native_automation;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod native_loop;
+pub(crate) mod part_select_other;
 pub mod scene_upload;
 #[cfg(test)]
 mod tests;

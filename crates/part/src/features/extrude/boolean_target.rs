@@ -4,8 +4,8 @@ use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::sketch_prism::{
-        PrismBoolean, SketchPrismDefinition, parse_target_body_selectors,
-        resolve_body_selector_index,
+        NamedSolidBodyRef, PrismBoolean, SketchPrismDefinition, collect_named_solid_body_refs,
+        parse_target_body_selectors, resolve_named_solid_ref_index,
     },
     features::wire_helpers::{resolve_body_key, wire_err},
 };
@@ -71,8 +71,8 @@ fn apply_implicit_boolean_scope(
             "extrude boolean",
             format!("got 0 solid bodies; expected at least one active solid body for {op}"),
         )),
-        [(_, _, only_key)] => prism
-            .with_boolean_target(op, only_key.clone())
+        [only] => prism
+            .with_boolean_target(op, only.raw_key.clone())
             .map_err(|e| wire_err("extrude boolean", e)),
         _ => prism
             .with_auto_boolean(op)
@@ -115,15 +115,11 @@ fn resolve_target_bodies_array(
 
 fn match_selectors_to_keys(
     selectors: &[String],
-    solids: &[(String, String, Vec<u8>)],
+    solids: &[NamedSolidBodyRef],
 ) -> Result<Vec<Vec<u8>>, DomainError> {
-    let pairs: Vec<(String, String)> = solids
-        .iter()
-        .map(|(name, hex, _)| (name.clone(), hex.clone()))
-        .collect();
     let mut keys = Vec::with_capacity(selectors.len());
     for sel in selectors {
-        let key = match_one_selector(sel, solids, &pairs)?;
+        let key = match_one_selector(sel, solids)?;
         if keys.contains(&key) {
             return Err(wire_err(
                 "targetBodies",
@@ -137,49 +133,30 @@ fn match_selectors_to_keys(
 
 fn match_one_selector(
     selector: &str,
-    solids: &[(String, String, Vec<u8>)],
-    pairs: &[(String, String)],
+    solids: &[NamedSolidBodyRef],
 ) -> Result<Vec<u8>, DomainError> {
     if let Ok(decoded) = STANDARD.decode(selector)
-        && let Some((_, _, key)) = solids.iter().find(|(_, _, k)| *k == decoded)
+        && let Some(found) = solids.iter().find(|body| body.raw_key == decoded)
     {
-        return Ok(key.clone());
+        return Ok(found.raw_key.clone());
     }
-    let idx = resolve_body_selector_index(selector, pairs, "targetBodies")
+    let idx = resolve_named_solid_ref_index(selector, solids, "targetBodies")
         .map_err(|e| wire_err("targetBodies", e))?;
-    Ok(solids[idx].2.clone())
+    Ok(solids[idx].raw_key.clone())
 }
 
 fn collect_evaluated_solid_keys(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
-) -> Result<Vec<(String, String, Vec<u8>)>, DomainError> {
+) -> Result<Vec<NamedSolidBodyRef>, DomainError> {
     let evaluated = eval.evaluate(doc)?;
-    let mut out = Vec::new();
-    for (index, body) in evaluated
-        .evaluation()
-        .ordered_bodies()
-        .filter(|body| !body.is_surface())
-        .enumerate()
-    {
-        let key = body
-            .body_reference_key(evaluated.scope(), evaluated.document_guid())
-            .map_err(|err| wire_err("extrude boolean", err))?
-            .to_vec();
-        let hex = encode_hex(&key);
-        let name = format!("Solid{}", index + 1);
-        out.push((name, hex, key));
-    }
-    Ok(out)
-}
-
-fn encode_hex(bytes: &[u8]) -> String {
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        use std::fmt::Write;
-        let _ = write!(&mut out, "{byte:02x}");
-    }
-    out
+    collect_named_solid_body_refs(
+        evaluated.evaluation(),
+        None,
+        evaluated.scope(),
+        evaluated.document_guid(),
+    )
+    .map_err(|err| wire_err("extrude boolean", err))
 }
 
 fn parse_panel_boolean_choice(raw: &Value) -> Result<Option<PrismBoolean>, DomainError> {

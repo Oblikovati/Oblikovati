@@ -86,10 +86,27 @@ pub fn build_sweep(
         taper::require_coaxial_twist(&input, resolution)?;
     }
     if input.taper != 0. {
-        let (shape, faces) = taper::build(input, resolution)?;
-        return checked_candidate(shape, faces, 0., resolution);
+        return build_tapered_sweep(input, resolution);
     }
     build_planar_sweep(input, resolution)
+}
+
+fn build_tapered_sweep(
+    input: ResolvedSketchSweep<'_>,
+    resolution: PrismResolution,
+) -> Result<SweepCandidate, EvaluationFailure> {
+    if input.thin_feature.is_some() {
+        return Err(Phase::Input.refused(
+            Kind::Unsupported,
+            Entity::Body,
+            format!(
+                "sweep taper {} with thin_feature: expected zero taper for thin-feature sweeps",
+                input.taper
+            ),
+        ));
+    }
+    let (shape, faces) = taper::build(input, resolution)?;
+    checked_candidate(shape, faces, 0., resolution)
 }
 
 fn build_planar_sweep(
@@ -112,13 +129,22 @@ fn build_planar_sweep(
     if let Some(thin) = input.thin_feature {
         return build_thin_planar_sweep(&profile_copy, input.boundary, thin, &path, resolution);
     }
-    if input.boundary.holes.is_empty() {
-        let profile = path::build_path(profile_copy, &input.boundary.outer)?;
-        return spatial::build_planar_pipe_shell(&profile, &path, resolution);
+    build_solid_planar_sweep(profile_copy, input.boundary, &path, resolution)
+}
+
+fn build_solid_planar_sweep(
+    profile: crate::history::ResolvedDocumentSketch<'_>,
+    boundary: &SketchPrismSelection,
+    path: &path::NativePath,
+    resolution: PrismResolution,
+) -> Result<SweepCandidate, EvaluationFailure> {
+    if boundary.holes.is_empty() {
+        let profile_path = path::build_path(profile, &boundary.outer)?;
+        return spatial::build_planar_pipe_shell(&profile_path, path, resolution);
     }
-    let regions = resolved_regions(profile_copy, PrismResolutionPolicy::Fixed(resolution))?;
-    let region = selected_region(regions.as_ref(), input.boundary)?;
-    sweep_region_pipe(&path, region, resolution)
+    let regions = resolved_regions(profile, PrismResolutionPolicy::Fixed(resolution))?;
+    let region = selected_region(regions.as_ref(), boundary)?;
+    sweep_region_pipe(path, region, resolution)
 }
 
 fn build_thin_planar_sweep(

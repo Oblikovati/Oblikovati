@@ -256,8 +256,22 @@ fn extract_explicit_recipe_target(
         (None, Some(key), None) => Ok(Some((PrismBoolean::Join, key.clone()))),
         (None, None, Some(key)) => Ok(Some((PrismBoolean::Intersect, key.clone()))),
         (None, None, None) => Ok(None),
-        _ => Err("extrude recipe: expected only one Boolean target".into()),
+        _ => Err(format!(
+            "extrude recipe targets [{}]: expected only one Boolean target",
+            populated_target_fields(recipe).join(", ")
+        )),
     }
+}
+
+fn populated_target_fields(recipe: &SketchPrismRecipe) -> Vec<&'static str> {
+    [
+        (recipe.cut_target.is_some(), "cut_target"),
+        (recipe.join_target.is_some(), "join_target"),
+        (recipe.intersection_target.is_some(), "intersection_target"),
+    ]
+    .into_iter()
+    .filter_map(|(set, name)| set.then_some(name))
+    .collect()
 }
 
 #[allow(clippy::too_many_arguments)]

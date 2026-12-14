@@ -4,7 +4,9 @@
 use super::*;
 use oblikovati_model::{
     sketch::SketchEntityId,
-    spatial_sketch::{SpatialSketch, SpatialSketchIncludedCurve, SpatialSketchPoint},
+    spatial_sketch::{
+        SpatialSketch, SpatialSketchHelix, SpatialSketchIncludedCurve, SpatialSketchPoint,
+    },
 };
 
 pub(super) struct EditHelixExtras {
@@ -55,92 +57,134 @@ pub(super) fn edit_helix<O: TransactionObserver, W: WorkspaceObserver, F: Docume
     commands
         .run_projected(
             "Edit Helix",
-            |snapshot, _ids| {
-                let sketch = spatial_at(snapshot, request.sketch_index)?;
-                let mut recipe = sketch.recipe();
-                let helix = recipe
-                    .helices
-                    .iter_mut()
-                    .find(|h| h.id.0 == request.entity)
-                    .ok_or_else(|| {
-                        Error(format!(
-                            "sketch3d.editHelix: entity {} is not a helix in 3D sketch {}",
-                            request.entity, request.sketch_index
-                        ))
-                    })?;
-                let mode = if request.mode.is_empty() {
-                    "pitchRevolution"
-                } else {
-                    match request.mode.as_str() {
-                        "pitchRevolution" | "pitchHeight" | "revolutionHeight" | "spiral" => {
-                            request.mode.as_str()
-                        }
-                        other => {
-                            return Err(Error(format!(
-                                "sketch3d.editHelix: unknown helix mode {other:?} (want pitchRevolution|pitchHeight|revolutionHeight|spiral)"
-                            )));
-                        }
-                    }
-                };
-                if !request.pitch.trim().is_empty() {
-                    helix.pitch = eval_length_cm(snapshot, "pitch", &request.pitch)?;
-                }
-                if request.revolutions > 0.0 {
-                    helix.revolutions = request.revolutions;
-                }
-                if !request.height.trim().is_empty() {
-                    let h = eval_length_cm(snapshot, "height", &request.height)?;
-                    if h <= 0.0 {
-                        return Err(Error("sketch3d.editHelix: height must be positive".into()));
-                    }
-                    match mode {
-                        "pitchHeight" => {
-                            helix.revolutions = h / helix.pitch.max(1e-9);
-                        }
-                        "revolutionHeight" => {
-                            helix.pitch = h / helix.revolutions.max(1e-9);
-                        }
-                        _ => {
-                            if request.revolutions == 0.0 && helix.pitch > 0.0 {
-                                helix.revolutions = h / helix.pitch;
-                            }
-                        }
-                    }
-                }
-                if !request.taper.trim().is_empty() {
-                    helix.taper_radians = eval_angle_rad(snapshot, "taper", &request.taper)?;
-                }
-                if extras.clockwise_present || request.clockwise {
-                    helix.clockwise = request.clockwise;
-                }
-                if let Some(ref raw_angle) = extras.start_angle
-                    && let Some(rad) = eval_start_angle_extra(snapshot, raw_angle)?
-                {
-                    helix.start_angle_radians = rad;
-                }
-                helix.validate().map_err(Error)?;
-                let view = HelixDefinitionView {
-                    shape_kind: mode.into(),
-                    variable: request.rows.as_ref().is_some_and(|rows| !rows.is_empty()),
-                    pitch: helix.pitch,
-                    height: helix.pitch * helix.revolutions,
-                    revolutions: helix.revolutions,
-                    taper: helix.taper_radians,
-                    clockwise: helix.clockwise,
-                    rows: request.rows.clone(),
-                    start: request.start.clone(),
-                    end: request.end.clone(),
-                };
-                let updated = SpatialSketch::from_recipe(&recipe).map_err(Error)?;
-                snapshot
-                    .sketches
-                    .replace_spatial(updated)
-                    .map_err(api_error)?;
-                Ok(view)
-            },
+            |snapshot, _ids| apply_edit_helix(snapshot, &request, &extras),
             |_snapshot, view| encode(&view),
         )
         .map_err(api_error)
+}
+
+fn apply_edit_helix(
+    snapshot: &mut DocumentSnapshot,
+    request: &EditHelixArgs,
+    extras: &EditHelixExtras,
+) -> Result<HelixDefinitionView, Error> {
+    let sketch = spatial_at(snapshot, request.sketch_index)?;
+    let mut recipe = sketch.recipe();
+    let mode = validate_helix_mode(&request.mode)?;
+    let helix = find_helix_mut(&mut recipe.helices, request)?;
+    apply_helix_dimensions(snapshot, helix, request, mode)?;
+    apply_helix_orientation(snapshot, helix, request, extras)?;
+    helix.validate().map_err(Error)?;
+    let view = build_helix_view(helix, request, mode);
+    let updated = SpatialSketch::from_recipe(&recipe).map_err(Error)?;
+    snapshot
+        .sketches
+        .replace_spatial(updated)
+        .map_err(api_error)?;
+    Ok(view)
+}
+
+fn find_helix_mut<'a>(
+    helices: &'a mut [SpatialSketchHelix],
+    request: &EditHelixArgs,
+) -> Result<&'a mut SpatialSketchHelix, Error> {
+    helices
+        .iter_mut()
+        .find(|h| h.id.0 == request.entity)
+        .ok_or_else(|| {
+            Error(format!(
+                "sketch3d.editHelix: entity {} is not a helix in 3D sketch {}",
+                request.entity, request.sketch_index
+            ))
+        })
+}
+
+fn validate_helix_mode(raw: &str) -> Result<&str, Error> {
+    match raw {
+        "" => Ok("pitchRevolution"),
+        "pitchRevolution" | "pitchHeight" | "revolutionHeight" | "spiral" => Ok(raw),
+        other => Err(Error(format!(
+            "sketch3d.editHelix: unknown helix mode {other:?} (want pitchRevolution|pitchHeight|revolutionHeight|spiral)"
+        ))),
+    }
+}
+
+fn apply_helix_dimensions(
+    snapshot: &DocumentSnapshot,
+    helix: &mut SpatialSketchHelix,
+    request: &EditHelixArgs,
+    mode: &str,
+) -> Result<(), Error> {
+    if !request.pitch.trim().is_empty() {
+        helix.pitch = eval_length_cm(snapshot, "pitch", &request.pitch)?;
+    }
+    if request.revolutions > 0.0 {
+        helix.revolutions = request.revolutions;
+    }
+    if !request.height.trim().is_empty() {
+        let h = eval_length_cm(snapshot, "height", &request.height)?;
+        apply_helix_height(helix, h, mode, request.revolutions)?;
+    }
+    Ok(())
+}
+
+fn apply_helix_height(
+    helix: &mut SpatialSketchHelix,
+    height_cm: f64,
+    mode: &str,
+    requested_revs: f64,
+) -> Result<(), Error> {
+    if height_cm <= 0.0 {
+        return Err(Error("sketch3d.editHelix: height must be positive".into()));
+    }
+    match mode {
+        "pitchHeight" => helix.revolutions = height_cm / helix.pitch.max(1e-9),
+        "revolutionHeight" => helix.pitch = height_cm / helix.revolutions.max(1e-9),
+        _ if requested_revs == 0.0 && helix.pitch > 0.0 => {
+            helix.revolutions = height_cm / helix.pitch;
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+fn apply_helix_orientation(
+    snapshot: &DocumentSnapshot,
+    helix: &mut SpatialSketchHelix,
+    request: &EditHelixArgs,
+    extras: &EditHelixExtras,
+) -> Result<(), Error> {
+    if !request.taper.trim().is_empty() {
+        helix.taper_radians = eval_angle_rad(snapshot, "taper", &request.taper)?;
+    }
+    if extras.clockwise_present || request.clockwise {
+        helix.clockwise = request.clockwise;
+    }
+    if let Some(ref raw_angle) = extras.start_angle
+        && let Some(rad) = eval_start_angle_extra(snapshot, raw_angle)?
+    {
+        helix.start_angle_radians = rad;
+    }
+    Ok(())
+}
+
+fn build_helix_view(
+    helix: &SpatialSketchHelix,
+    request: &EditHelixArgs,
+    mode: &str,
+) -> HelixDefinitionView {
+    HelixDefinitionView {
+        shape_kind: mode.into(),
+        variable: request.rows.as_ref().is_some_and(|rows| !rows.is_empty()),
+        pitch: helix.pitch,
+        height: helix.pitch * helix.revolutions,
+        revolutions: helix.revolutions,
+        taper: helix.taper_radians,
+        clockwise: helix.clockwise,
+        rows: request.rows.clone(),
+        start: request.start.clone(),
+        end: request.end.clone(),
+    }
 }
 
 pub(super) fn include<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(

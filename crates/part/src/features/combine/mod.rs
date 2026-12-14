@@ -2,7 +2,10 @@
 //! Vertical `FeatureSlice` for `Modify.Combine` (alias `"CMB"`) (#3918).
 
 use crate::{
-    feature::combine::{CombineDefinition, CombineOperation, CombineRecipe},
+    feature::{
+        combine::{CombineDefinition, CombineOperation, CombineRecipe},
+        sketch_prism::collect_named_solid_body_refs,
+    },
     features::spec::prelude::*,
 };
 
@@ -65,119 +68,21 @@ pub(crate) fn wire_add(
     eval: &mut PartEvaluationService,
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let args: featureargs::Combine = deserialize_dto(v, featureargs::KIND_COMBINE)?;
+    let _args: featureargs::Combine = deserialize_dto(v, featureargs::KIND_COMBINE)?;
     let evaluated = eval.evaluate(doc)?;
-    let recipe = build_combine_recipe(&evaluated, &args, v)?;
+    let bodies = collect_named_solid_body_refs(
+        evaluated.evaluation(),
+        None,
+        evaluated.scope(),
+        evaluated.document_guid(),
+    )
+    .map_err(|e| wire_err("combine", e))?;
+    let recipe = CombineRecipe::from_wire_json(v, &bodies).map_err(|e| wire_err("combine", e))?;
     let def = CombineDefinition::from_recipe(recipe).map_err(|e| wire_err("combine", e))?;
     Ok((
         json_name(v, "Combine"),
         PartFeatureDefinition::Combine(Box::new(def)),
     ))
-}
-
-fn build_combine_recipe(
-    evaluated: &crate::eval::EvaluatedPart,
-    args: &featureargs::Combine,
-    raw: &Value,
-) -> Result<CombineRecipe, DomainError> {
-    let base_body = resolve_base_body(evaluated, args, raw)?;
-    let tool_bodies = resolve_tool_bodies(evaluated, args, raw)?;
-    Ok(CombineRecipe {
-        version: 1,
-        base_body,
-        tool_bodies,
-        operation: parse_operation(&args.operation)?,
-        keep_toolbodies: args.keep_tool_bodies,
-    })
-}
-
-fn resolve_base_body(
-    evaluated: &crate::eval::EvaluatedPart,
-    args: &featureargs::Combine,
-    raw: &Value,
-) -> Result<Vec<u8>, DomainError> {
-    let named = raw
-        .get("baseBody")
-        .or_else(|| raw.get("targetBody"))
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|s| !s.is_empty());
-    if let Some(selector) = named {
-        return resolve_named_body_in_evaluated(evaluated, selector, "combine baseBody");
-    }
-    body_key_in_evaluated(evaluated, args.target_index, "targetIndex")
-}
-
-fn resolve_tool_bodies(
-    evaluated: &crate::eval::EvaluatedPart,
-    args: &featureargs::Combine,
-    raw: &Value,
-) -> Result<Vec<Vec<u8>>, DomainError> {
-    if let Some(entries) = raw.get("toolBodies").and_then(Value::as_array)
-        && !entries.is_empty()
-    {
-        return entries
-            .iter()
-            .map(|entry| resolve_tool_entry(evaluated, entry))
-            .collect();
-    }
-    let indices = match args.tool_indices.as_deref() {
-        Some(list) if !list.is_empty() => list.to_vec(),
-        _ => vec![args.tool_index],
-    };
-    indices
-        .into_iter()
-        .map(|idx| body_key_in_evaluated(evaluated, idx, "toolIndices"))
-        .collect()
-}
-
-fn resolve_tool_entry(
-    evaluated: &crate::eval::EvaluatedPart,
-    entry: &Value,
-) -> Result<Vec<u8>, DomainError> {
-    if let Some(idx) = entry.as_i64() {
-        return body_key_in_evaluated(evaluated, idx, "toolBodies");
-    }
-    if let Some(selector) = entry.as_str() {
-        return resolve_named_body_in_evaluated(evaluated, selector.trim(), "combine toolBodies");
-    }
-    Err(wire_err(
-        format!("combine toolBodies entry {entry}"),
-        "body index, name, or reference key",
-    ))
-}
-
-fn resolve_named_body_in_evaluated(
-    evaluated: &crate::eval::EvaluatedPart,
-    selector: &str,
-    context: &str,
-) -> Result<Vec<u8>, DomainError> {
-    let mut keys = Vec::new();
-    let mut labels = Vec::new();
-    for (index, (_, solid)) in evaluated.evaluation().ordered_body_slots().enumerate() {
-        let key = solid
-            .body_reference_key(evaluated.scope(), evaluated.document_guid())
-            .map(<[u8]>::to_vec)
-            .map_err(|e| wire_err(context, e))?;
-        let hex: String = key.iter().map(|b| format!("{b:02x}")).collect();
-        labels.push((format!("Solid{}", index + 1), hex));
-        keys.push(key);
-    }
-    let idx = crate::feature::sketch_prism::resolve_body_selector_index(selector, &labels, context)
-        .map_err(|e| wire_err(context, e))?;
-    Ok(keys[idx].clone())
-}
-
-fn parse_operation(raw: &str) -> Result<CombineOperation, DomainError> {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "" | "join" => Ok(CombineOperation::Join),
-        "cut" => Ok(CombineOperation::Cut),
-        "intersect" => Ok(CombineOperation::Intersect),
-        other => Err(wire_err(
-            format!("combine operation {other:?}"),
-            "join, cut, or intersect",
-        )),
-    }
 }
 
 fn hydrate_edit(def: &PartFeatureDefinition, _params: &ParameterSheet) -> InitialPanelValues {
@@ -235,7 +140,8 @@ fn apply_combine_patch(
     if let Some(raw) = req.args.0.as_ref() {
         let patch: featureargs::Combine = deserialize_dto(raw, featureargs::KIND_COMBINE)?;
         if !patch.operation.trim().is_empty() {
-            recipe.operation = parse_operation(&patch.operation)?;
+            recipe.operation =
+                CombineOperation::parse(&patch.operation).map_err(|e| wire_err("combine", e))?;
         }
         if raw.get("keepToolBodies").is_some() {
             recipe.keep_toolbodies = patch.keep_tool_bodies;

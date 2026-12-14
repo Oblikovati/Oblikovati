@@ -396,3 +396,48 @@ fn thin_extrude_open_polyline_and_closed_profiles_via_add_feature() {
     assert_eq!(vols.len(), 1);
     assert_close(vols[0], 800.0 * PI, "thin extrude circle");
 }
+
+#[test]
+fn thin_feature_rejects_numeric_thin_thickness() {
+    let (mut files, _doc, mut guids, mut replay, extrude) = part_workspace_mm();
+    let client = Client::new(
+        FileHost::new(&mut files, &mut guids, "test")
+            .with_extrusion(&extrude)
+            .with_part_update(&mut replay),
+    );
+    let sk = client
+        .sketch()
+        .create(&CreateSketchArgs {
+            plane: "xy".into(),
+            ..Default::default()
+        })
+        .expect("sketch");
+    client
+        .sketch()
+        .add_entity(&AddSketchEntityArgs {
+            sketch_index: sk.sketch_index,
+            kind: "rectangle".into(),
+            points: Some(vec![Some(vec![5.0, 0.0]), Some(vec![10.0, 10.0])]),
+            ..Default::default()
+        })
+        .expect("rect");
+    let err = client
+        .features()
+        .add(&AddFeatureArgs {
+            kind: "revolve".into(),
+            args: JsonValue(Some(json!({
+                "sketchIndex": sk.sketch_index,
+                "profileIndex": 0,
+                "axisRef": "origin/axis/y",
+                "angle": "360 deg",
+                "operation": "new",
+                "thinThickness": 2.0
+            }))),
+        })
+        .expect_err("numeric thinThickness must fail");
+    let msg = err.to_string();
+    assert!(
+        msg.contains("thinThickness") && msg.contains("2.0"),
+        "expected error naming thinThickness and 2.0, got: {msg}"
+    );
+}

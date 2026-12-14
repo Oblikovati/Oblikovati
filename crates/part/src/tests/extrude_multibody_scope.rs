@@ -419,7 +419,24 @@ fn recipe_rejects_conflicting_auto_and_explicit_targets() {
             .is_err()
     );
 
-    let mut bad: SketchPrismRecipe = base.with_auto_boolean(PrismBoolean::Cut).unwrap().recipe();
-    bad.cut_target = Some(k1);
+    let mut bad: SketchPrismRecipe = base
+        .clone()
+        .with_auto_boolean(PrismBoolean::Cut)
+        .unwrap()
+        .recipe();
+    bad.cut_target = Some(k1.clone());
     assert!(SketchPrismDefinition::from_recipe(&bad).is_err());
+
+    let mut multi_target = base
+        .with_boolean_target(PrismBoolean::Cut, k1.clone())
+        .unwrap()
+        .recipe();
+    multi_target.join_target = Some(k1);
+    let err = SketchPrismDefinition::from_recipe(&multi_target)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        err.contains("cut_target") && err.contains("join_target"),
+        "err={err}"
+    );
 }

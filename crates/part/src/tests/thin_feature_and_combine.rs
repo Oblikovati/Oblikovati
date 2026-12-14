@@ -368,3 +368,113 @@ fn thin_feature_rejects_non_positive_thickness() {
         );
     }
 }
+
+#[test]
+fn thin_extrude_closed_profile_with_hole_declines_explicitly() {
+    let mut sketch = Sketch2D::default();
+    let mut nid = 10u64;
+    add_polyline_mm(
+        &mut sketch,
+        &mut nid,
+        &[[0.0, 0.0], [40.0, 0.0], [40.0, 40.0], [0.0, 40.0]],
+        true,
+    );
+    sketch.add_point(SketchEntityId(50), [2.0, 2.0]).unwrap();
+    sketch
+        .add_circle(SketchEntityId(51), SketchEntityId(50), 0.5)
+        .unwrap();
+    let (mut history, sk_id) = history_with_sketch(sketch);
+    let regions =
+        certified_sketch_regions_with_policy(history.snapshot(), sk_id, policy()).unwrap();
+    let annular = regions
+        .iter()
+        .find(|r| !r.selection().holes.is_empty())
+        .expect("expected outer region with interior hole");
+    let def = SketchPrismDefinition::new(
+        sk_id,
+        annular.selection(),
+        [
+            DatumLength::Constant(0.0),
+            DatumLength::Constant(0.0),
+            DatumLength::Constant(1.0),
+        ],
+    )
+    .unwrap()
+    .with_thin_feature(Some(ThinFeatureSpec {
+        thickness: DatumLength::Constant(0.2),
+        direction: ThinFeatureDirection::OneSide,
+        thickness2: None,
+    }))
+    .unwrap();
+    let token = history.begin("ThinHoleDecline").unwrap();
+    history
+        .edit(&token, |snap, ids| {
+            snap.create_sketch_prism("ThinHoleDecline", def.clone(), ids)
+        })
+        .unwrap();
+    history.commit(&token, false).unwrap();
+    let mut evaluator = CertifiedNamedSolidEvaluator::with_policy(&history, doc_guid(), policy());
+    let eval = evaluator
+        .evaluate_private_candidate(history.snapshot())
+        .unwrap();
+    let rec = eval
+        .health()
+        .first()
+        .expect("expected feature health record");
+    assert_ne!(rec.status, FeatureEvaluationStatus::Healthy);
+    let diag = format!("{:?}", rec.status);
+    assert!(
+        diag.contains("interior hole"),
+        "expected explicit interior-hole decline, got: {diag}"
+    );
+}
+
+#[test]
+fn thin_extrude_open_spline_chain_produces_valid_solid() {
+    let mut sketch = Sketch2D::default();
+    let pts = [[0.0, 0.0], [1.5, 1.0], [3.0, 0.0]];
+    for (i, pos) in pts.iter().enumerate() {
+        let id = SketchEntityId((i + 1) as u64);
+        sketch.add_point(id, *pos).unwrap();
+        sketch.add_fix_constraint(100 + id.0, id, *pos).unwrap();
+    }
+    sketch
+        .add_control_spline(
+            20,
+            vec![SketchEntityId(1), SketchEntityId(2), SketchEntityId(3)],
+            false,
+        )
+        .unwrap();
+    let chains = discover_open_sketch_chains(&sketch, None);
+    assert_eq!(chains.len(), 1, "expected 1 open spline chain");
+    let (mut history, sk_id) = history_with_sketch(sketch);
+    let def = SketchPrismDefinition::new(
+        sk_id,
+        chains[0].clone(),
+        [
+            DatumLength::Constant(0.0),
+            DatumLength::Constant(0.0),
+            DatumLength::Constant(1.0),
+        ],
+    )
+    .unwrap()
+    .with_thin_feature(Some(ThinFeatureSpec {
+        thickness: DatumLength::Constant(0.2),
+        direction: ThinFeatureDirection::MidPlane,
+        thickness2: None,
+    }))
+    .unwrap();
+    let token = history.begin("ThinSpline").unwrap();
+    history
+        .edit(&token, |snap, ids| {
+            snap.create_sketch_prism("ThinSpline", def.clone(), ids)
+        })
+        .unwrap();
+    history.commit(&token, false).unwrap();
+    let vol_mm3 = eval_single_body_volume_mm3(&history);
+    // Chord is 30 mm, quadratic Bezier length ~32.5 mm, t=2 mm, h=10 mm -> ~650 mm³.
+    assert!(
+        (600.0..=720.0).contains(&vol_mm3),
+        "thin spline extrude volume {vol_mm3:.2} mm³ outside expected range 600..=720"
+    );
+}

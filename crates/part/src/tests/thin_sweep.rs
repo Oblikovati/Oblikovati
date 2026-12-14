@@ -3,16 +3,20 @@
 #[allow(unused_imports)]
 use crate::tests::harness::TestSnapshotExt as _;
 use crate::tests::harness::{
-    oblikovati_martensite::{certified_sketch_regions_with_policy, discover_open_sketch_chains},
+    oblikovati_martensite::{
+        CertifiedNamedSolidEvaluator, certified_sketch_regions_with_policy,
+        discover_open_sketch_chains,
+    },
     oblikovati_model::{
         document_sketch::DocumentSketchId,
         feature::{
+            FeatureEvaluationStatus,
             sketch_sweep::{SketchSweepDefinition, planar_sweep_paths},
             thin_feature::{ThinFeatureDirection, ThinFeatureSpec},
-            work_geometry::DatumLength,
+            work_geometry::{DatumAngle, DatumLength},
         },
         history::{DocumentEditHistory, DocumentSnapshot},
-        identity::RecipeIdAllocator,
+        identity::{DocumentGuid, RecipeIdAllocator},
         sketch::{Sketch2D, SketchEntityId, SketchPlane},
     },
 };
@@ -222,4 +226,75 @@ fn thin_sweep_closed_circle_line_arc_and_open_l_exact_volumes() {
             "thin sweep open L profile",
         );
     }
+}
+
+#[test]
+fn thin_sweep_tapered_declines_explicitly() {
+    let mut prof = Sketch2D::default();
+    prof.add_point(SketchEntityId(10), [0.0, 0.0]).unwrap();
+    prof.add_circle(SketchEntityId(11), SketchEntityId(10), 1.0)
+        .unwrap();
+    let mut path_sk = Sketch2D::default();
+    let mut nid = 20u64;
+    add_polyline_mm(&mut path_sk, &mut nid, &[[0.0, 0.0], [0.0, 50.0]], false);
+    let mut snapshot = DocumentSnapshot::default();
+    snapshot
+        .sketches
+        .add(DocumentSketchId(1), "Profile", SketchPlane::xy(), prof)
+        .unwrap();
+    snapshot
+        .sketches
+        .add(DocumentSketchId(2), "Path", SketchPlane::yz(), path_sk)
+        .unwrap();
+    solve(&mut snapshot);
+    let mut history = DocumentEditHistory::new(
+        snapshot,
+        RecipeIdAllocator::restore(Some(200), &[1, 2]).unwrap(),
+    )
+    .unwrap();
+    let regions =
+        certified_sketch_regions_with_policy(history.snapshot(), DocumentSketchId(1), policy())
+            .unwrap();
+    let paths = planar_sweep_paths(
+        history
+            .snapshot()
+            .sketches
+            .get(DocumentSketchId(2))
+            .unwrap()
+            .geometry(),
+    );
+    let def = SketchSweepDefinition::new(
+        DocumentSketchId(1),
+        regions[0].selection(),
+        DocumentSketchId(2),
+        paths[0].clone(),
+    )
+    .unwrap()
+    .with_taper(DatumAngle::constant(0.05).unwrap())
+    .unwrap()
+    .with_thin_feature(Some(ThinFeatureSpec {
+        thickness: DatumLength::Constant(0.2),
+        direction: ThinFeatureDirection::MidPlane,
+        thickness2: None,
+    }))
+    .unwrap();
+    let token = history.begin("TaperedThinSweep").unwrap();
+    history
+        .edit(&token, |snap, ids| {
+            snap.create_sketch_sweep("TaperedThinSweep", def.clone(), ids)
+        })
+        .unwrap();
+    history.commit(&token, false).unwrap();
+    let guid = DocumentGuid::from_bytes([0x43; 16]);
+    let mut evaluator = CertifiedNamedSolidEvaluator::with_policy(&history, guid, policy());
+    let eval = evaluator
+        .evaluate_private_candidate(history.snapshot())
+        .unwrap();
+    let rec = eval.health().first().expect("expected sweep health record");
+    assert_ne!(rec.status, FeatureEvaluationStatus::Healthy);
+    let diag = format!("{:?}", rec.status);
+    assert!(
+        diag.contains("taper") && diag.contains("thin_feature"),
+        "expected explicit tapered-thin decline, got: {diag}"
+    );
 }

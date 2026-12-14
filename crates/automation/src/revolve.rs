@@ -346,20 +346,25 @@ fn resolve_revolve_profile(
     ) {
         Ok(found) => Ok(found),
         Err(err) if !has_thin => Err(err),
-        Err(_) => {
-            let sketch = resolve_revolve_sketch_id(snapshot, input.sketch_index)?;
-            let idx = usize::try_from(input.profile_index).map_err(|_| {
-                Error(format!(
-                    "revolve profileIndex {}: expected a nonnegative index",
-                    input.profile_index
-                ))
-            })?;
-            let sel = crate::extrusion::resolve_open_sketch_profile(
-                snapshot, sketch, idx, axis, "revolve",
-            )?;
-            Ok((sketch, sel))
-        }
+        Err(_) => resolve_open_revolve_profile(snapshot, input, axis),
     }
+}
+
+fn resolve_open_revolve_profile(
+    snapshot: &DocumentSnapshot,
+    input: &Revolve,
+    axis: Option<SketchEntityId>,
+) -> Result<(DocumentSketchId, SketchPrismSelection), Error> {
+    let sketch = resolve_revolve_sketch_id(snapshot, input.sketch_index)?;
+    let idx = usize::try_from(input.profile_index).map_err(|_| {
+        Error(format!(
+            "revolve profileIndex {}: expected a nonnegative index",
+            input.profile_index
+        ))
+    })?;
+    let sel =
+        crate::extrusion::resolve_open_sketch_profile(snapshot, sketch, idx, axis, "revolve")?;
+    Ok((sketch, sel))
 }
 
 fn resolve_revolve_sketch_id(

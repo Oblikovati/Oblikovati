@@ -127,6 +127,70 @@ impl ThinFeatureSpec {
         })
     }
 
+    /// Parse optional thin-feature string fields using `parse_length` (#4361).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_part::legacy::feature::{
+    ///     thin_feature::{ThinFeatureDirection, ThinFeatureSpec},
+    ///     work_geometry::DatumLength,
+    /// };
+    /// let spec = ThinFeatureSpec::parse_fields("2 mm", "", "mid-plane", "", |_, _| {
+    ///     Ok(DatumLength::Constant(0.2))
+    /// })
+    /// .unwrap()
+    /// .unwrap();
+    /// assert_eq!(spec.direction, ThinFeatureDirection::MidPlane);
+    /// ```
+    pub fn parse_fields<F>(
+        thin_thickness: &str,
+        wall_thickness: &str,
+        thin_direction: &str,
+        thin_thickness2: &str,
+        mut parse_length: F,
+    ) -> Result<Option<Self>, String>
+    where
+        F: FnMut(&str, &str) -> Result<DatumLength, String>,
+    {
+        let primary = primary_thin_str(thin_thickness, wall_thickness);
+        if primary.is_empty() {
+            return reject_orphan_thin_fields(thin_direction, thin_thickness2);
+        }
+        let thickness = parse_length("thinThickness", primary)?;
+        let direction = ThinFeatureDirection::parse(thin_direction)?;
+        let thickness2 = parse_optional_thin_length(thin_thickness2, &mut parse_length)?;
+        let spec = Self {
+            thickness,
+            direction,
+            thickness2,
+        };
+        spec.validate_sources()?;
+        Ok(Some(spec))
+    }
+
+    /// Parse optional thin-feature JSON fields, rejecting non-string, non-null values (#4361).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_part::legacy::feature::{
+    ///     thin_feature::ThinFeatureSpec, work_geometry::DatumLength,
+    /// };
+    /// let err = ThinFeatureSpec::parse_json(&serde_json::json!({"thinThickness": 2.0}), |_, _| {
+    ///     Ok(DatumLength::Constant(0.2))
+    /// })
+    /// .unwrap_err();
+    /// assert!(err.contains("thinThickness") && err.contains("2.0"));
+    /// ```
+    pub fn parse_json<F>(v: &serde_json::Value, parse_length: F) -> Result<Option<Self>, String>
+    where
+        F: FnMut(&str, &str) -> Result<DatumLength, String>,
+    {
+        let raw_t = extract_primary_thin_str(v)?;
+        let raw_dir = extract_optional_json_str(v, "thinDirection", "a direction string")?;
+        let raw_t2 = extract_optional_json_str(v, "thinThickness2", "a length expression string")?;
+        Self::parse_fields(raw_t, "", raw_dir, raw_t2, parse_length)
+    }
+
     /// Collect parameter read dependencies referenced by this thin-feature spec.
     ///
     /// # Example
@@ -216,4 +280,56 @@ fn resolve_positive(
         .resolve(parameters)
         .map_err(|cause| format!("{label}: {cause}"))?;
     require_positive(value, label)
+}
+
+fn primary_thin_str<'a>(thin_thickness: &'a str, wall_thickness: &'a str) -> &'a str {
+    let t = thin_thickness.trim();
+    if !t.is_empty() {
+        return t;
+    }
+    wall_thickness.trim()
+}
+
+fn extract_primary_thin_str(v: &serde_json::Value) -> Result<&str, String> {
+    let primary = extract_optional_json_str(v, "thinThickness", "a length expression string")?;
+    if !primary.is_empty() {
+        return Ok(primary);
+    }
+    extract_optional_json_str(v, "wallThickness", "a length expression string")
+}
+
+fn extract_optional_json_str<'a>(
+    v: &'a serde_json::Value,
+    key: &str,
+    expected: &str,
+) -> Result<&'a str, String> {
+    match v.get(key) {
+        None | Some(serde_json::Value::Null) => Ok(""),
+        Some(serde_json::Value::String(s)) => Ok(s.trim()),
+        Some(other) => Err(format!("{key} {other}: expected {expected}")),
+    }
+}
+
+fn reject_orphan_thin_fields(
+    thin_direction: &str,
+    thin_thickness2: &str,
+) -> Result<Option<ThinFeatureSpec>, String> {
+    if !thin_direction.trim().is_empty() || !thin_thickness2.trim().is_empty() {
+        return Err("thinDirection/thinThickness2: expected thinThickness to be specified".into());
+    }
+    Ok(None)
+}
+
+fn parse_optional_thin_length<F>(
+    raw: &str,
+    parse_length: &mut F,
+) -> Result<Option<DatumLength>, String>
+where
+    F: FnMut(&str, &str) -> Result<DatumLength, String>,
+{
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    parse_length("thinThickness2", trimmed).map(Some)
 }

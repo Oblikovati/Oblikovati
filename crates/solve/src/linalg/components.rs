@@ -142,11 +142,9 @@ fn attach_anchor_rows(
             continue;
         };
         let root = find(parents, col);
-        groups
-            .get_mut(&root)
-            .expect("active column root")
-            .rows
-            .push(row);
+        if let Some(group) = groups.get_mut(&root) {
+            group.rows.push(row);
+        }
     }
 }
 

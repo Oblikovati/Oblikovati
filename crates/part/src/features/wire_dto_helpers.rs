@@ -161,66 +161,13 @@ pub(crate) fn parse_thin_feature_value(
     doc: &PartDocument,
     v: &Value,
 ) -> Result<Option<crate::feature::thin_feature::ThinFeatureSpec>, DomainError> {
-    use crate::feature::thin_feature::{ThinFeatureDirection, ThinFeatureSpec};
-    use crate::feature::work_geometry::DatumLength;
-    let (raw_t, raw_dir, raw_t2) = raw_thin_fields(v);
-    if raw_t.is_empty() {
-        return reject_orphan_thin_fields(raw_dir, raw_t2);
-    }
-    let thickness = DatumLength::Constant(parse_positive_thin_cm(doc, raw_t, "thinThickness")?);
-    let direction =
-        ThinFeatureDirection::parse(raw_dir).map_err(|e| wire_err("thinDirection", e))?;
-    let thickness2 = parse_optional_thin_length(doc, raw_t2, "thinThickness2")?;
-    let spec = ThinFeatureSpec {
-        thickness,
-        direction,
-        thickness2,
-    };
-    spec.validate_sources()
-        .map_err(|e| wire_err("thinFeature", e))?;
-    Ok(Some(spec))
-}
-
-fn parse_optional_thin_length(
-    doc: &PartDocument,
-    raw: &str,
-    key: &str,
-) -> Result<Option<crate::feature::work_geometry::DatumLength>, DomainError> {
-    if raw.is_empty() {
-        return Ok(None);
-    }
-    parse_positive_thin_cm(doc, raw, key)
-        .map(crate::feature::work_geometry::DatumLength::Constant)
-        .map(Some)
-}
-
-fn raw_thin_fields(v: &Value) -> (&str, &str, &str) {
-    let raw_t = v
-        .get("thinThickness")
-        .or_else(|| v.get("wallThickness"))
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .unwrap_or("");
-    let raw_dir = v.get("thinDirection").and_then(Value::as_str).unwrap_or("");
-    let raw_t2 = v
-        .get("thinThickness2")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .unwrap_or("");
-    (raw_t, raw_dir, raw_t2)
-}
-
-fn reject_orphan_thin_fields(
-    raw_dir: &str,
-    raw_t2: &str,
-) -> Result<Option<crate::feature::thin_feature::ThinFeatureSpec>, DomainError> {
-    if !raw_dir.trim().is_empty() || !raw_t2.is_empty() {
-        return Err(wire_err(
-            "thinDirection/thinThickness2",
-            "thinThickness to be specified",
-        ));
-    }
-    Ok(None)
+    use crate::feature::{thin_feature::ThinFeatureSpec, work_geometry::DatumLength};
+    ThinFeatureSpec::parse_json(v, |key, raw| {
+        parse_positive_thin_cm(doc, raw, key)
+            .map(DatumLength::Constant)
+            .map_err(|e| e.to_string())
+    })
+    .map_err(|e| wire_err("thinFeature", e))
 }
 
 fn parse_positive_thin_cm(doc: &PartDocument, raw: &str, key: &str) -> Result<f64, DomainError> {
