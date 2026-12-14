@@ -221,3 +221,143 @@ fn coil_builds_certified_helix_spiral_taper_reversed_closed_ends_and_reopens() {
         .unwrap();
     assert_eq!(part.ordered_bodies().count(), 1, "{:?}", part.health());
 }
+
+fn model_relative_policy() -> PrismResolutionPolicy {
+    PrismResolutionPolicy::ModelRelative {
+        reference: PrismResolution {
+            version: 1,
+            weld: 1e-7,
+            sew: 1e-7,
+            angular: 1e-9,
+            display_chordal: 0.01,
+            display_angular: 0.1,
+            maximum_tolerance: 1e-4,
+        },
+        reference_size: 1.0,
+        minimum_size: 1e-4,
+    }
+}
+
+fn build_xz_coil(
+    r_cm: f64,
+    major_r_cm: f64,
+    pitch_cm: f64,
+    revs: f64,
+    axis_reversed: bool,
+    handedness: CoilHandedness,
+) -> Result<(f64, [f64; 3]), String> {
+    let mut snapshot = document_snapshot::empty_snapshot();
+    let mut sketch = Sketch2D::default();
+    sketch
+        .add_point(SketchEntityId(2), [major_r_cm, 0.0])
+        .unwrap();
+    sketch
+        .add_circle(CIRCLE_ID, SketchEntityId(2), r_cm)
+        .unwrap();
+    snapshot
+        .sketches
+        .add(SKETCH_ID, "Sketch1", SketchPlane::xz(), sketch)
+        .unwrap();
+    solve(&mut snapshot);
+    let selection = SketchPrismSelection {
+        outer: vec![SketchDirectedCurve {
+            curve: CIRCLE_ID,
+            reversed: false,
+        }],
+        holes: Vec::new(),
+    };
+    let def = SketchCoilDefinition::from_recipe(&SketchCoilRecipe {
+        version: 1,
+        sketch: SKETCH_ID,
+        selection,
+        axis: CoilAxisSource::WorkAxis(WorkAxisReference::OriginZ),
+        axis_reversed,
+        method: CoilMethod::PitchAndRevolution,
+        pitch: Some(DatumLength::Constant(pitch_cm)),
+        revolutions: Some(revs),
+        height: None,
+        taper: DatumAngle::constant(0.0).unwrap(),
+        handedness,
+        start_end: None,
+        end_end: None,
+        boolean_target: None,
+    })
+    .unwrap();
+    let mut history = DocumentEditHistory::new(snapshot, RecipeIdAllocator::default()).unwrap();
+    let token = history.begin("Coil1").unwrap();
+    let feature = history
+        .edit(&token, |snap, ids| {
+            snap.create_sketch_coil("Coil1", def, ids)
+        })
+        .unwrap();
+    history.commit(&token, false).unwrap();
+    let document: DocumentGuid = DOC.parse().unwrap();
+    let mut backend =
+        CertifiedNamedSolidEvaluator::with_policy(&history, document, model_relative_policy());
+    let part = backend
+        .evaluate_private_candidate(history.snapshot())
+        .map_err(|err| format!("{err:?}"))?;
+    let body = part
+        .body(feature)
+        .ok_or_else(|| format!("coil body missing: {:?}", part.health()))?;
+    let key = body
+        .body_reference_key(&history, document)
+        .map_err(|err| format!("{err:?}"))?;
+    let props = body
+        .physical_properties(&history, document, key)
+        .map_err(|err| format!("{err:?}"))?;
+    Ok((props.geometry.volume, props.geometry.centroid))
+}
+
+#[test]
+fn coil_issue_4359_thin_profiles_centroid_and_steep_groove() {
+    let cases = [
+        ("case1_r0.3_R2.4_p1_rev6", 0.03, 0.24, 0.1, 6.0),
+        ("case2_r0.5_R10_p8_rev1", 0.05, 1.0, 0.8, 1.0),
+        ("case3_r0.8_R5.7_p4_rev9.5", 0.08, 0.57, 0.4, 9.5),
+        ("case4_r1.0_R5_p2.4_rev5", 0.10, 0.5, 0.24, 5.0),
+        ("case5a_r2.0_R10_p8_rev1", 0.20, 1.0, 0.8, 1.0),
+        ("case5b_r2.0_R10_p8_rev0.25", 0.20, 1.0, 0.8, 0.25),
+        ("case6_r2.0_R10_p409_rev0.11", 0.20, 1.0, 40.9, 0.11),
+    ];
+    for (name, r, major_r, pitch, revs) in cases {
+        let (vol, com) = build_xz_coil(r, major_r, pitch, revs, false, CoilHandedness::Right)
+            .unwrap_or_else(|err| panic!("{name}: coil failed: {err}"));
+        let expected_z = 0.5 * pitch * revs;
+        let expected_vol = std::f64::consts::TAU * major_r * std::f64::consts::PI * r * r * revs;
+        assert!(
+            (com[2] - expected_z).abs() < 1e-3,
+            "{name}: centroid Z expected {expected_z:.6} cm, got {:.6} cm",
+            com[2]
+        );
+        let rel_vol = (vol - expected_vol).abs() / expected_vol;
+        assert!(
+            rel_vol < 1e-3,
+            "{name}: volume expected {expected_vol:.6} cm^3, got {vol:.6} cm^3 (rel {rel_vol:.6})"
+        );
+    }
+}
+
+#[test]
+fn coil_issue_4360_negative_direction_independent_of_handedness() {
+    for handedness in [CoilHandedness::Right, CoilHandedness::Left] {
+        let (pos_vol, pos_com) =
+            build_xz_coil(0.20, 1.0, 0.8, 1.0, false, handedness).expect("positive coil");
+        let (neg_vol, neg_com) =
+            build_xz_coil(0.20, 1.0, 0.8, 1.0, true, handedness).expect("negative coil");
+        assert!(
+            (pos_com[2] - 0.4).abs() < 1e-3,
+            "{handedness:?}: positive centroid Z expected 0.4 cm, got {:.6}",
+            pos_com[2]
+        );
+        assert!(
+            (neg_com[2] - (-0.4)).abs() < 1e-3,
+            "{handedness:?}: negative centroid Z expected -0.4 cm, got {:.6}",
+            neg_com[2]
+        );
+        assert!(
+            ((pos_vol - neg_vol).abs() / pos_vol) < 1e-3,
+            "{handedness:?}: volume mismatch pos={pos_vol} neg={neg_vol}"
+        );
+    }
+}
