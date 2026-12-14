@@ -186,12 +186,13 @@ impl_desktop_owner! {
                     return Ok(None);
                 };
                 let (session, guid) = self.workspace_session_and_guid(document)?;
-                let body = self
+                let body_key = self
                     .part_scenes
                     .current(session)?
-                    .body(feature)
-                    .ok_or("chamfer face pick: expected a current body")?;
-                let body_key = body.body_reference_key(session.history(), guid)?.to_vec();
+                    .inspect_body_reference(feature, &face_key, |body| {
+                        body.face_topology(session.history(), guid, &face_key)?;
+                        Ok(body.body_reference_key(session.history(), guid)?.to_vec())
+                    })?;
                 self.create_features.chamfer_v2.pick_seq += 1;
                 self.create_features.chamfer_v2.pick = Some(GuiChamferV2Pick {
                     document,

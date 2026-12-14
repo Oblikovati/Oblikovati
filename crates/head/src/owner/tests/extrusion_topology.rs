@@ -307,3 +307,116 @@ fn boss_crossing_cylinder_seam_publishes_expected_volume_and_replays_both_split_
         assert!(joined.contains(session.history(), guid, child, 2).unwrap());
     }
 }
+
+fn add_overlap_rect_sketch(owner: &mut TestOwner, document: u64) {
+    owner
+        .files
+        .commands(document)
+        .unwrap()
+        .run("Replace overlapping rectangles", |snapshot, ids| {
+            let mut geom = oblikovati_model::sketch::Sketch2D::default();
+            let rects = [(0.0, 0.0, 4.0, 4.0), (2.0, 2.0, 6.0, 6.0)];
+            for (x0, y0, x1, y1) in rects {
+                let coords = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+                let mut corners = Vec::with_capacity(4);
+                for pos in coords {
+                    let id = ids.allocate_sketch_entity().map_err(|e| e.to_string())?;
+                    geom.add_point(id, pos).map_err(|e| e.to_string())?;
+                    corners.push(id);
+                }
+                for i in 0..4 {
+                    let line = ids.allocate_sketch_entity().map_err(|e| e.to_string())?;
+                    geom.add_line(line, [corners[i], corners[(i + 1) % 4]])
+                        .map_err(|e| e.to_string())?;
+                }
+            }
+            snapshot
+                .sketches
+                .replace_geometry(crate::scene_fixture::SKETCH, geom)
+                .map_err(|e| e.to_string())
+        })
+        .unwrap();
+}
+
+#[test]
+fn overlapping_rectangles_3_profile_extrude_viewport_face_selection_4364() {
+    let (owner, _) = owner();
+    let mut owner = owner.with_extrusion_resolution(resolution()).unwrap();
+    let document = open_sketch(&mut owner);
+    add_overlap_rect_sketch(&mut owner, document);
+    let generation = owner
+        .documents()
+        .workspace()
+        .session(document)
+        .unwrap()
+        .generation();
+    let draft = oblikovati_gui::GuiExtrudePreview {
+        generation: Some(generation),
+        document,
+        sketch: crate::scene_fixture::SKETCH,
+        profile: 0,
+        additional_profiles: vec![1, 2],
+        distance: "10 mm".into(),
+        second_distance: None,
+        operation: None,
+        target_body: None,
+        reference_extent: None,
+        flip_side_to_cut: false,
+        taper: None,
+        direction: Default::default(),
+    };
+    assert!(owner.extrusion_preview_from_gui(Some(&draft)).unwrap());
+    assert!(owner.commit_extrusion_draft(&draft, None, false).unwrap());
+    let scene = owner.take_scene().unwrap().unwrap();
+    assert_eq!(scene.status.visible_bodies, 3);
+    assert!(scene.status.scene_errors.is_empty());
+
+    let bodies = Client::new(owner.document_host())
+        .model()
+        .reference_keys()
+        .unwrap()
+        .bodies
+        .unwrap();
+    assert_eq!(bodies.len(), 3, "expected 3 solid bodies from 3 profiles");
+
+    // Click interior points on the top face (z = 1.0 cm) of EVERY resulting solid body:
+    // lower-left L (1, 1), overlap square (3, 3), and upper-right L (5, 5).
+    let mut picked_face_keys = BTreeSet::new();
+    for (body_idx, [x, y]) in [[1.0, 1.0], [3.0, 3.0], [5.0, 5.0]].into_iter().enumerate() {
+        let ray = [[x, y, 10.0], [0.0, 0.0, -1.0]];
+        assert!(
+            owner.click_model(document, ray).unwrap(),
+            "body {body_idx}: expected viewport face click to succeed"
+        );
+        let chosen = owner
+            .chosen_model_face(document)
+            .unwrap_or_else(|| panic!("body {body_idx}: expected a chosen model face"));
+        assert!(
+            picked_face_keys.insert(chosen.key.clone()),
+            "body {body_idx}: expected a distinct top face reference key"
+        );
+        let state = owner.gui_command_state().unwrap_or_else(|err| {
+            panic!("body {body_idx}: gui_command_state failed after top-face click: {err}")
+        });
+        assert!(state.model_face_chosen, "body {body_idx}: face chosen");
+        assert!(
+            state.look_at_available,
+            "body {body_idx}: look-at available"
+        );
+        assert!(
+            owner.look_at_plane().unwrap().is_some(),
+            "body {body_idx}: look_at_plane must resolve"
+        );
+        assert!(
+            owner.orientation_pivot().unwrap().is_some(),
+            "body {body_idx}: orientation_pivot must resolve"
+        );
+        let refreshed = owner.take_scene().unwrap().unwrap();
+        assert!(
+            refreshed.status.scene_errors.is_empty(),
+            "body {body_idx}: unexpected scene errors {:?}",
+            refreshed.status.scene_errors
+        );
+    }
+    assert_eq!(picked_face_keys.len(), 3);
+}

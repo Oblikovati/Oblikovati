@@ -79,30 +79,9 @@ impl_desktop_owner! {
     ) -> Result<ResolvedModeEdges, String> {
         let (session, guid) = self.workspace_session_and_guid(document)?;
         let evaluation = self.part_scenes.current(session)?;
-        let body = evaluation
-            .body(feature)
-            .ok_or_else(|| format!("fillet body {feature:?}: expected a current body"))?;
-        let body_key = body.body_reference_key(session.history(), guid)?.to_vec();
-        let groups = match mode {
-            GuiFilletSelectionMode::Feature => {
-                vec![body.edge_reference_keys(session.history(), guid)?]
-            }
-            GuiFilletSelectionMode::Loop => {
-                let mut loop_edges = body.face_loop_edges(session.history(), guid, face_key)?;
-                let all_edges = body.edge_reference_keys(session.history(), guid)?;
-                // On a rounded body with 5 distinct edges (e.g. filleted cylinder), the boundary loop spans all 5 edges.
-                if all_edges.len() == 5 && loop_edges.len() < 5 {
-                    loop_edges = all_edges;
-                }
-                vec![loop_edges]
-            }
-            GuiFilletSelectionMode::Solid => {
-                body.solid_fillet_edge_groups(session.history(), guid, 0.2)?
-                    .groups
-            }
-            _ => Vec::new(),
-        };
-        Ok((body_key, groups))
+        evaluation.inspect_body_reference(feature, face_key, |body| {
+            fillet_mode_edges_for_body(body, session.history(), guid, face_key, mode)
+        })
     }
 
     pub(super) fn shared_vertices_for_request(
@@ -255,6 +234,32 @@ impl_desktop_owner! {
             self.model_edges = expanded;
         }
     }
+}
+
+fn fillet_mode_edges_for_body(
+    body: &oblikovati_martensite::NamedSolid,
+    history: &oblikovati_model::history::DocumentEditHistory,
+    guid: oblikovati_model::identity::DocumentGuid,
+    face_key: &[u8],
+    mode: GuiFilletSelectionMode,
+) -> Result<ResolvedModeEdges, String> {
+    body.face_topology(history, guid, face_key)?;
+    let body_key = body.body_reference_key(history, guid)?.to_vec();
+    let groups = match mode {
+        GuiFilletSelectionMode::Feature => vec![body.edge_reference_keys(history, guid)?],
+        GuiFilletSelectionMode::Loop => {
+            let mut loop_edges = body.face_loop_edges(history, guid, face_key)?;
+            let all_edges = body.edge_reference_keys(history, guid)?;
+            // On a rounded body with 5 distinct edges (e.g. filleted cylinder), the boundary loop spans all 5 edges.
+            if all_edges.len() == 5 && loop_edges.len() < 5 {
+                loop_edges = all_edges;
+            }
+            vec![loop_edges]
+        }
+        GuiFilletSelectionMode::Solid => body.solid_fillet_edge_groups(history, guid, 0.2)?.groups,
+        _ => Vec::new(),
+    };
+    Ok((body_key, groups))
 }
 
 fn nearest_vertex_to_ray(
