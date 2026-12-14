@@ -4,7 +4,10 @@ use super::{
     SolveError, checked,
     metrics::{ScaledEvaluation, norm},
 };
-use crate::linalg::{ColumnPivotedQr, DenseMatrix};
+use crate::linalg::{
+    ColumnPivotedQr, DenseMatrix,
+    components::{MatrixComponent, partition_sparse_components},
+};
 
 pub(super) const INITIAL_DAMPING: f64 = 1e-3; // tol:numeric — Go LM warm start (#3703).
 pub(super) const MAX_DAMPING: f64 = 1e15; // tol:numeric — finite trust budget from Go.
@@ -18,40 +21,38 @@ pub(super) fn damped_delta(
     constants: &std::collections::BTreeSet<usize>,
 ) -> Result<Vec<f64>, SolveError> {
     // #3808: fixed coordinates never enter QR. Their zero step also preserves signed-zero bits.
-    let observed: Vec<usize> = (0..columns)
-        .filter(|&column| {
-            !constants.contains(&column) && scaled.jacobian.iter().any(|row| row[column] != 0.0)
-        })
-        .collect();
+    let components = partition_sparse_components(&scaled.jacobian, columns, constants);
     let mut delta = vec![0.0; columns];
-    if observed.is_empty() {
-        return Ok(delta);
-    }
-    for (&column, value) in observed
-        .iter()
-        .zip(observed_step(scaled, &observed, damping)?)
-    {
-        delta[column] = value;
+    for component in &components {
+        if component
+            .rows
+            .iter()
+            .all(|&row| scaled.residuals[row] == 0.0)
+        {
+            continue;
+        }
+        let step = component_step(scaled, component, damping)?;
+        for (&column, value) in component.columns.iter().zip(step) {
+            delta[column] = value;
+        }
     }
     Ok(delta)
 }
 
-fn observed_step(
+fn component_step(
     scaled: &ScaledEvaluation,
-    columns: &[usize],
+    component: &MatrixComponent,
     damping: f64,
 ) -> Result<Vec<f64>, SolveError> {
-    // A zero working-Jacobian column has only its damping equation, whose unique step is zero.
-    // Eliminate it before QR so roundoff cannot move a free coordinate or radius (#3707).
-    let mut rows: Vec<Vec<f64>> = scaled
-        .jacobian
+    let mut rows = component.extract_sparse(&scaled.jacobian)?.rows().to_vec();
+    let mut rhs: Vec<f64> = component
+        .rows
         .iter()
-        .map(|row| columns.iter().map(|&column| row[column]).collect())
+        .map(|&row| -scaled.residuals[row])
         .collect();
-    let mut rhs: Vec<f64> = scaled.residuals.iter().map(|value| -value).collect();
-    append_damping(&mut rows, columns.len(), damping)?;
+    append_damping(&mut rows, component.columns.len(), damping)?;
     rhs.resize(rows.len(), 0.0);
-    let matrix = DenseMatrix::new(columns.len(), rows)?;
+    let matrix = DenseMatrix::new(component.columns.len(), rows)?;
     Ok(ColumnPivotedQr::factor(&matrix, STEP_RANK_TOLERANCE)?.least_squares(&rhs)?)
 }
 
@@ -115,8 +116,7 @@ fn predicted_norm(scaled: &ScaledEvaluation, delta: &[f64]) -> Result<f64, Solve
         .zip(&scaled.residuals)
         .map(|(row, residual)| {
             row.iter()
-                .zip(delta)
-                .fold(*residual, |sum, (entry, change)| sum + entry * change)
+                .fold(*residual, |sum, &(col, entry)| sum + entry * delta[col])
         })
         .collect();
     norm(&predicted)
@@ -151,7 +151,7 @@ mod tests {
     fn unused_column_has_an_exact_zero_regularized_step() {
         let scaled = ScaledEvaluation {
             residuals: vec![3.0],
-            jacobian: vec![vec![1.0, 0.0]],
+            jacobian: vec![vec![(0, 1.0)]],
             weights: vec![],
             model_scale: 1.0,
             domains: vec![],

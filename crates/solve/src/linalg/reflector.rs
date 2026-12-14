@@ -22,14 +22,62 @@ pub(super) fn apply_matrix(
     rows: &mut [Vec<f64>],
     pivot: usize,
     vector: &[f64],
+    dirty: &mut [bool],
 ) -> Result<(), LinearAlgebraError> {
-    for column in pivot..rows[pivot].len() {
-        let mut values: Vec<f64> = rows.iter().skip(pivot).map(|row| row[column]).collect();
-        apply(&mut values, vector)?;
-        for (row, value) in rows.iter_mut().skip(pivot).zip(values) {
-            row[column] = value;
+    let nonzero: Vec<(usize, f64)> = vector
+        .iter()
+        .enumerate()
+        .filter_map(|(offset, &coeff)| (coeff != 0.0).then_some((pivot + offset, coeff)))
+        .collect();
+    if nonzero.is_empty() {
+        return Ok(());
+    }
+    let width = rows[pivot].len();
+    for (column, modified) in dirty.iter_mut().enumerate().take(width).skip(pivot) {
+        if apply_column(rows, column, &nonzero)? {
+            *modified = true;
         }
     }
+    Ok(())
+}
+
+fn apply_column(
+    rows: &mut [Vec<f64>],
+    column: usize,
+    nonzero: &[(usize, f64)],
+) -> Result<bool, LinearAlgebraError> {
+    let scale = column_scale(rows, column, nonzero);
+    if scale == 0.0 {
+        return Ok(false);
+    }
+    let dot: f64 = nonzero
+        .iter()
+        .map(|&(row, coeff)| (rows[row][column] / scale) * coeff)
+        .sum();
+    if dot == 0.0 {
+        return Ok(false);
+    }
+    for &(row, coeff) in nonzero {
+        reflect_entry(&mut rows[row][column], dot, coeff, scale)?;
+    }
+    Ok(true)
+}
+
+fn column_scale(rows: &[Vec<f64>], column: usize, nonzero: &[(usize, f64)]) -> f64 {
+    nonzero.iter().fold(0.0_f64, |largest, &(row, _)| {
+        largest.max(rows[row][column].abs())
+    })
+}
+
+fn reflect_entry(
+    entry: &mut f64,
+    dot: f64,
+    coeff: f64,
+    scale: f64,
+) -> Result<(), LinearAlgebraError> {
+    // Two subtractions avoid overflowing 2*projection when the result is finite.
+    let projection = finite((dot * coeff) * scale, "Householder projection")?;
+    *entry = finite((*entry - projection) - projection, "Householder update")?;
     Ok(())
 }
 
@@ -45,10 +93,8 @@ pub(super) fn apply(values: &mut [f64], vector: &[f64]) -> Result<(), LinearAlge
         .zip(vector)
         .map(|(value, coefficient)| (value / scale) * coefficient)
         .sum();
-    for (value, coefficient) in values.iter_mut().zip(vector) {
-        // Two subtractions avoid overflowing 2*projection when the result is finite.
-        let projection = finite((dot * coefficient) * scale, "Householder projection")?;
-        *value = finite((*value - projection) - projection, "Householder update")?;
+    for (value, &coefficient) in values.iter_mut().zip(vector) {
+        reflect_entry(value, dot, coefficient, scale)?;
     }
     Ok(())
 }

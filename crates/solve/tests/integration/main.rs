@@ -6,5 +6,6 @@ mod diagnostics;
 mod linalg;
 mod nonlinear;
 mod residuals;
+mod scaling;
 mod sparse_residual_benchmark;
 mod vectors;

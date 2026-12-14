@@ -8,18 +8,27 @@ impl ColumnPivotedQr {
         matrix: &DenseMatrix,
         relative_tolerance: f64,
     ) -> Result<Self, LinearAlgebraError> {
-        if !relative_tolerance.is_finite() || relative_tolerance <= 0.0 || relative_tolerance >= 1.0
-        {
-            return Err(LinearAlgebraError(format!(
-                "rank tolerance {relative_tolerance:?}: expected a finite value strictly between 0 and 1"
-            )));
-        }
-        let scale = matrix
-            .rows
-            .iter()
-            .flatten()
-            .fold(0.0_f64, |largest, entry| largest.max(entry.abs()));
-        let scale = if scale == 0.0 { 1.0 } else { scale };
+        let scale = matrix_scale(&matrix.rows);
+        Self::factor_scaled(matrix, relative_tolerance, scale, None)
+    }
+
+    /// Factor a block-diagonal component using the parent matrix's global scale and leading pivot norm.
+    pub(crate) fn factor_with_reference(
+        matrix: &DenseMatrix,
+        relative_tolerance: f64,
+        scale: f64,
+        reference_first: f64,
+    ) -> Result<Self, LinearAlgebraError> {
+        Self::factor_scaled(matrix, relative_tolerance, scale, Some(reference_first))
+    }
+
+    fn factor_scaled(
+        matrix: &DenseMatrix,
+        relative_tolerance: f64,
+        scale: f64,
+        reference_first: Option<f64>,
+    ) -> Result<Self, LinearAlgebraError> {
+        validate_rank_tolerance(relative_tolerance)?;
         let triangular = matrix
             .rows
             .iter()
@@ -31,50 +40,106 @@ impl ColumnPivotedQr {
             reflectors: vec![],
             scale,
         };
-        factor.reduce(relative_tolerance)?;
+        factor.reduce(relative_tolerance, reference_first)?;
         Ok(factor)
     }
 
-    fn reduce(&mut self, tolerance: f64) -> Result<(), LinearAlgebraError> {
-        let mut first = 0.0;
-        for pivot in 0..self.triangular.len().min(self.permutation.len()) {
-            let norm = self.pivot_column(pivot);
-            if pivot == 0 {
+    fn reduce(
+        &mut self,
+        tolerance: f64,
+        reference_first: Option<f64>,
+    ) -> Result<(), LinearAlgebraError> {
+        let columns = self.permutation.len();
+        let mut norms: Vec<f64> = (0..columns)
+            .map(|col| column_norm(&self.triangular, 0, col))
+            .collect();
+        let mut dirty = vec![false; columns];
+        let mut first = reference_first.unwrap_or(0.0);
+        for pivot in 0..self.triangular.len().min(columns) {
+            let norm = self.pivot_column(pivot, &mut norms);
+            if reference_first.is_none() && pivot == 0 {
                 first = norm;
             }
-            if norm == 0.0 || norm / first < tolerance {
+            if norm == 0.0 || first == 0.0 || norm / first < tolerance {
                 break;
             }
-            let vector = reflector::build(&self.triangular, pivot, norm);
-            reflector::apply_matrix(&mut self.triangular, pivot, &vector)?;
-            for row in self.triangular.iter_mut().skip(pivot + 1) {
-                row[pivot] = 0.0;
-            }
-            self.reflectors.push(vector);
+            self.eliminate_pivot(pivot, norm, &mut norms, &mut dirty)?;
         }
         Ok(())
     }
 
-    fn pivot_column(&mut self, pivot: usize) -> f64 {
+    fn eliminate_pivot(
+        &mut self,
+        pivot: usize,
+        norm: f64,
+        norms: &mut [f64],
+        dirty: &mut [bool],
+    ) -> Result<(), LinearAlgebraError> {
+        let vector = reflector::build(&self.triangular, pivot, norm);
+        reflector::apply_matrix(&mut self.triangular, pivot, &vector, dirty)?;
+        for row in self.triangular.iter_mut().skip(pivot + 1) {
+            row[pivot] = 0.0;
+        }
+        self.reflectors.push(vector);
+        refresh_norms(&self.triangular, pivot, norms, dirty);
+        Ok(())
+    }
+
+    fn pivot_column(&mut self, pivot: usize, norms: &mut [f64]) -> f64 {
         let mut best = pivot;
-        let mut norm = column_norm(&self.triangular, pivot, pivot);
-        for column in pivot + 1..self.permutation.len() {
-            let candidate = column_norm(&self.triangular, pivot, column);
+        let mut norm = norms[pivot];
+        for (column, &candidate) in norms.iter().enumerate().skip(pivot + 1) {
             if candidate > norm {
                 best = column;
                 norm = candidate;
             }
         }
-        for row in &mut self.triangular {
-            row.swap(pivot, best);
+        if best != pivot {
+            for row in &mut self.triangular {
+                row.swap(pivot, best);
+            }
+            self.permutation.swap(pivot, best);
+            norms.swap(pivot, best);
         }
-        self.permutation.swap(pivot, best);
         norm
     }
 }
 
+fn matrix_scale(rows: &[Vec<f64>]) -> f64 {
+    let scale = rows
+        .iter()
+        .flatten()
+        .fold(0.0_f64, |largest, entry| largest.max(entry.abs()));
+    if scale == 0.0 { 1.0 } else { scale }
+}
+
+fn validate_rank_tolerance(relative_tolerance: f64) -> Result<(), LinearAlgebraError> {
+    if !relative_tolerance.is_finite() || relative_tolerance <= 0.0 || relative_tolerance >= 1.0 {
+        return Err(LinearAlgebraError(format!(
+            "rank tolerance {relative_tolerance:?}: expected a finite value strictly between 0 and 1"
+        )));
+    }
+    Ok(())
+}
+
+fn refresh_norms(rows: &[Vec<f64>], pivot: usize, norms: &mut [f64], dirty: &mut [bool]) {
+    let pivot_row = &rows[pivot];
+    for column in pivot + 1..norms.len() {
+        if dirty[column] || pivot_row[column] != 0.0 {
+            norms[column] = column_norm(rows, pivot + 1, column);
+            dirty[column] = false;
+        }
+    }
+    dirty[pivot] = false;
+}
+
 fn column_norm(rows: &[Vec<f64>], start: usize, column: usize) -> f64 {
-    rows.iter()
-        .skip(start)
-        .fold(0.0_f64, |norm, row| norm.hypot(row[column]))
+    let mut norm = 0.0_f64;
+    for row in &rows[start..] {
+        let value = row[column];
+        if value != 0.0 {
+            norm = norm.hypot(value);
+        }
+    }
+    norm
 }

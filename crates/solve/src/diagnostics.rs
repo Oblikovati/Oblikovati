@@ -2,10 +2,15 @@
 
 //! Local Jacobian structure; these results do not establish nonlinear convergence.
 use crate::{
-    linalg::{ColumnPivotedQr, DenseMatrix, LinearAlgebraError},
+    linalg::{
+        ColumnPivotedQr, DenseMatrix, LinearAlgebraError,
+        components::{
+            partition_sparse_components, sparse_leading_column_norm, sparse_matrix_scale,
+        },
+    },
     residual::ResidualEvaluation,
 };
-use std::fmt;
+use std::{collections::BTreeSet, fmt};
 mod freedom;
 pub use freedom::coordinate_freedoms;
 
@@ -43,8 +48,8 @@ pub fn analyze_structure(
     evaluation: &ResidualEvaluation,
     tolerance: f64,
 ) -> Result<ConstraintStructure, LinearAlgebraError> {
-    let normalized = normalized_jacobian(evaluation)?;
-    let rank = ColumnPivotedQr::factor(&normalized, tolerance)?.rank();
+    let normalized = normalized_sparse_jacobian(evaluation);
+    let rank = sparse_block_rank(&normalized, evaluation.variable_count(), tolerance)?;
     Ok(structure(
         evaluation.variable_count(),
         evaluation.values().len(),
@@ -59,38 +64,62 @@ pub fn redundant_sources(
     evaluation: &ResidualEvaluation,
     tolerance: f64,
 ) -> Result<Vec<usize>, LinearAlgebraError> {
-    let normalized = normalized_jacobian(evaluation)?;
-    let rank = ColumnPivotedQr::factor(&normalized, tolerance)?.rank();
-    if normalized.rows().len() == rank {
+    let columns = evaluation.variable_count();
+    let normalized = normalized_sparse_jacobian(evaluation);
+    let rank = sparse_block_rank(&normalized, columns, tolerance)?;
+    if normalized.len() == rank {
         return Ok(vec![]);
     }
     let mut candidates = Vec::new();
     for (source, range) in evaluation.source_rows().iter().enumerate() {
-        if range.is_empty() {
-            continue;
-        }
-        let retained = normalized
-            .rows()
-            .iter()
-            .enumerate()
-            .filter(|(row, _)| !range.contains(row))
-            .map(|(_, row)| row.clone())
-            .collect();
-        let reduced = DenseMatrix::new(normalized.columns(), retained)?;
-        if ColumnPivotedQr::factor(&reduced, tolerance)?.rank() == rank {
+        if !range.is_empty() && source_is_redundant(&normalized, columns, range, rank, tolerance)? {
             candidates.push(source);
         }
     }
     Ok(candidates)
 }
 
-fn normalized_jacobian(evaluation: &ResidualEvaluation) -> Result<DenseMatrix, LinearAlgebraError> {
-    let rows = evaluation
-        .jacobian()
+fn source_is_redundant(
+    normalized: &[Vec<(usize, f64)>],
+    columns: usize,
+    range: &std::ops::Range<usize>,
+    full_rank: usize,
+    tolerance: f64,
+) -> Result<bool, LinearAlgebraError> {
+    let retained: Vec<Vec<(usize, f64)>> = normalized
         .iter()
-        .map(|row| crate::row_scaling::RowScale::new(row).row(row))
+        .enumerate()
+        .filter(|(row, _)| !range.contains(row))
+        .map(|(_, row)| row.clone())
         .collect();
-    DenseMatrix::new(evaluation.variable_count(), rows)
+    Ok(sparse_block_rank(&retained, columns, tolerance)? == full_rank)
+}
+
+fn sparse_block_rank(
+    rows: &[Vec<(usize, f64)>],
+    columns: usize,
+    tolerance: f64,
+) -> Result<usize, LinearAlgebraError> {
+    let components = partition_sparse_components(rows, columns, &BTreeSet::new());
+    if components.is_empty() {
+        return Ok(ColumnPivotedQr::factor(&DenseMatrix::new(0, vec![])?, tolerance)?.rank());
+    }
+    let scale = sparse_matrix_scale(rows);
+    let first = sparse_leading_column_norm(rows, columns, scale);
+    let mut rank = 0;
+    for component in &components {
+        let sub = component.extract_sparse(rows)?;
+        rank += ColumnPivotedQr::factor_with_reference(&sub, tolerance, scale, first)?.rank();
+    }
+    Ok(rank)
+}
+
+fn normalized_sparse_jacobian(evaluation: &ResidualEvaluation) -> Vec<Vec<(usize, f64)>> {
+    evaluation
+        .sparse_jacobian()
+        .iter()
+        .map(|row| crate::row_scaling::RowScale::new_sparse(row).sparse_row(row))
+        .collect()
 }
 
 fn structure(variables: usize, equations: usize, rank: usize) -> ConstraintStructure {

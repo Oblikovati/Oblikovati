@@ -6,7 +6,7 @@ use crate::residual::{ResidualBlock, ResidualEvaluation, ResidualTolerance, Resi
 use crate::row_scaling::RowScale;
 pub(super) struct ScaledEvaluation {
     pub residuals: Vec<f64>,
-    pub jacobian: Vec<Vec<f64>>,
+    pub jacobian: Vec<Vec<(usize, f64)>>,
     pub weights: Vec<RowScale>,
     pub model_scale: f64,
     pub domains: Vec<ResidualTolerance>,
@@ -25,9 +25,9 @@ pub(super) fn scale_evaluation(
     blocks: &[ResidualBlock<'_>],
 ) -> Result<ScaledEvaluation, SolveError> {
     let weights: Vec<RowScale> = evaluation
-        .jacobian()
+        .sparse_jacobian()
         .iter()
-        .map(|row| RowScale::new(row))
+        .map(|row| RowScale::new_sparse(row))
         .collect();
     let domains = equation_domains(evaluation, blocks);
     let residuals = scaled_residuals(evaluation, &weights, model_scale, &domains)?;
@@ -67,9 +67,13 @@ pub(super) fn scaled_residuals(
 
 pub(super) fn norm(values: &[f64]) -> Result<f64, SolveError> {
     checked(
-        values
-            .iter()
-            .fold(0.0_f64, |norm, value| norm.hypot(*value)),
+        values.iter().fold(0.0_f64, |norm, &value| {
+            if value == 0.0 {
+                norm
+            } else {
+                norm.hypot(value)
+            }
+        }),
         "residual norm",
     )
 }
@@ -140,19 +144,31 @@ fn working_jacobian(
     weights: &[RowScale],
     model_scale: f64,
     domains: &[ResidualTolerance],
-) -> Result<Vec<Vec<f64>>, SolveError> {
+) -> Result<Vec<Vec<(usize, f64)>>, SolveError> {
     evaluation
-        .jacobian()
+        .sparse_jacobian()
         .iter()
         .zip(weights)
         .zip(domains)
-        .map(|((row, weight), domain)| match domain {
-            ResidualTolerance::ModelRelative => Ok(weight.row(row)),
-            ResidualTolerance::ModelLength => Ok(row.clone()),
-            ResidualTolerance::Unitless => row
-                .iter()
-                .map(|value| checked(value * model_scale, "unitless working derivative"))
-                .collect(),
-        })
+        .map(|((row, weight), &domain)| working_jacobian_row(row, weight, model_scale, domain))
         .collect()
+}
+
+fn working_jacobian_row(
+    row: &[(usize, f64)],
+    weight: &RowScale,
+    model_scale: f64,
+    domain: ResidualTolerance,
+) -> Result<Vec<(usize, f64)>, SolveError> {
+    match domain {
+        ResidualTolerance::ModelRelative => Ok(weight.sparse_row(row)),
+        ResidualTolerance::ModelLength => Ok(row.to_vec()),
+        ResidualTolerance::Unitless => row
+            .iter()
+            .map(|&(col, value)| {
+                let scaled = checked(value * model_scale, "unitless working derivative")?;
+                Ok((col, scaled))
+            })
+            .collect(),
+    }
 }

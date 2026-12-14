@@ -61,6 +61,7 @@ pub struct ResidualBlock<'a> {
 pub struct ResidualEvaluation {
     values: Vec<f64>,
     jacobian: Vec<Vec<f64>>,
+    sparse_jacobian: Vec<Vec<(usize, f64)>>,
     source_rows: Vec<Range<usize>>,
     variables: usize,
 }
@@ -72,6 +73,10 @@ impl ResidualEvaluation {
     /// Inspect partial derivatives in global variable order; example: `evaluation.jacobian()`.
     pub fn jacobian(&self) -> &[Vec<f64>] {
         &self.jacobian
+    }
+    /// Inspect non-zero `(column, partial)` entries per row in ascending column order.
+    pub(crate) fn sparse_jacobian(&self) -> &[Vec<(usize, f64)>] {
+        &self.sparse_jacobian
     }
     /// Map diagnostics back to source blocks, including empty sources; example: `evaluation.source_rows()[0].clone()`.
     pub fn source_rows(&self) -> &[Range<usize>] {
@@ -90,39 +95,38 @@ pub fn evaluate_residuals(
     blocks: &[ResidualBlock<'_>],
 ) -> Result<ResidualEvaluation, EvaluationError> {
     validate_indices(values.len(), blocks)?;
-    let seeded = seed_referenced_variables(values, blocks)?;
+    validate_values(values)?;
     let mut result = ResidualEvaluation {
         values: vec![],
         jacobian: vec![],
+        sparse_jacobian: vec![],
         source_rows: vec![],
         variables: values.len(),
     };
     for (index, block) in blocks.iter().enumerate() {
-        evaluate_block(&seeded, block, index, &mut result)?;
+        evaluate_block(values, block, index, &mut result)?;
     }
     Ok(result)
 }
 
-fn seed_referenced_variables(
-    values: &[f64],
-    blocks: &[ResidualBlock<'_>],
-) -> Result<Vec<DualNumber>, EvaluationError> {
-    let mut referenced = vec![false; values.len()];
-    for block in blocks {
-        for &index in block.variables {
-            referenced[index] = true;
-        }
+fn validate_values(values: &[f64]) -> Result<(), EvaluationError> {
+    for &value in values {
+        DualNumber::constant(value).map_err(EvaluationError::Input)?;
     }
-    values
+    Ok(())
+}
+
+fn seed_local_variables(
+    values: &[f64],
+    variables: &[usize],
+) -> Result<Vec<DualNumber>, EvaluationError> {
+    // Extra trailing slot stays 0.0 in every seed so untouched columns retain exact signed-zero bits.
+    let width = variables.len() + 1;
+    variables
         .iter()
         .enumerate()
-        .map(|(index, &value)| {
-            if referenced[index] {
-                DualNumber::variable(value, index, values.len())
-            } else {
-                DualNumber::constant(value)
-            }
-            .map_err(EvaluationError::Input)
+        .map(|(local, &global)| {
+            DualNumber::variable(values[global], local, width).map_err(EvaluationError::Input)
         })
         .collect()
 }
@@ -147,16 +151,26 @@ fn validate_indices(count: usize, blocks: &[ResidualBlock<'_>]) -> Result<(), Ev
 }
 
 fn evaluate_block(
-    seeded: &[DualNumber],
+    values: &[f64],
     block: &ResidualBlock<'_>,
     index: usize,
     result: &mut ResidualEvaluation,
 ) -> Result<(), EvaluationError> {
-    let local: Vec<DualNumber> = block
-        .variables
-        .iter()
-        .map(|&global| seeded[global].clone())
-        .collect();
+    let equations = evaluate_source_equations(values, block, index)?;
+    let start = result.values.len();
+    for (row, value) in equations.iter().enumerate() {
+        append_equation(result, value, block.variables, index, row)?;
+    }
+    result.source_rows.push(start..result.values.len());
+    Ok(())
+}
+
+fn evaluate_source_equations(
+    values: &[f64],
+    block: &ResidualBlock<'_>,
+    index: usize,
+) -> Result<Vec<DualNumber>, EvaluationError> {
+    let local = seed_local_variables(values, block.variables)?;
     let equations = block
         .source
         .evaluate(&local)
@@ -171,22 +185,19 @@ fn evaluate_block(
             actual: equations.len(),
         });
     }
-    let start = result.values.len();
-    for (row, value) in equations.iter().enumerate() {
-        append_equation(result, value, index, row)?;
-    }
-    result.source_rows.push(start..result.values.len());
-    Ok(())
+    Ok(equations)
 }
 
 fn append_equation(
     result: &mut ResidualEvaluation,
     value: &DualNumber,
+    variables: &[usize],
     block: usize,
     row: usize,
 ) -> Result<(), EvaluationError> {
     let gradient = value.gradient();
-    if !gradient.is_empty() && gradient.len() != result.variables {
+    let expected_local = expected_local_width(variables);
+    if !gradient.is_empty() && gradient.len() != expected_local {
         return Err(EvaluationError::Columns {
             block,
             row,
@@ -195,10 +206,47 @@ fn append_equation(
         });
     }
     result.values.push(value.value());
-    result.jacobian.push(if gradient.is_empty() {
-        vec![0.0; result.variables]
-    } else {
-        gradient.to_vec()
-    });
+    let (dense, sparse) = scatter_gradient(gradient, variables, result.variables);
+    result.jacobian.push(dense);
+    result.sparse_jacobian.push(sparse);
     Ok(())
+}
+
+fn expected_local_width(variables: &[usize]) -> usize {
+    if variables.is_empty() {
+        0
+    } else {
+        variables.len() + 1
+    }
+}
+
+fn scatter_gradient(
+    gradient: &[f64],
+    variables: &[usize],
+    total: usize,
+) -> (Vec<f64>, Vec<(usize, f64)>) {
+    if gradient.is_empty() {
+        return (vec![0.0; total], Vec::new());
+    }
+    let mut row = vec![gradient[variables.len()]; total];
+    let mut touched = accumulate_local_gradient(gradient, variables, &mut row);
+    touched.sort_unstable();
+    let sparse = touched
+        .into_iter()
+        .filter_map(|col| (row[col] != 0.0).then_some((col, row[col])))
+        .collect();
+    (row, sparse)
+}
+
+fn accumulate_local_gradient(gradient: &[f64], variables: &[usize], row: &mut [f64]) -> Vec<usize> {
+    let mut touched = Vec::with_capacity(variables.len());
+    for (local, &global) in variables.iter().enumerate() {
+        if variables[..local].contains(&global) {
+            row[global] += gradient[local];
+        } else {
+            row[global] = gradient[local];
+            touched.push(global);
+        }
+    }
+    touched
 }

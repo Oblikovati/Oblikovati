@@ -16,10 +16,38 @@ impl RowScale {
             };
         }
         // Normalize scaled coordinates, not an overflowing norm or reciprocal (#3702).
-        let norm = row
-            .iter()
-            .fold(0.0_f64, |norm, value| norm.hypot(value / maximum));
+        let norm = row.iter().fold(0.0_f64, |norm, &value| {
+            if value == 0.0 {
+                norm
+            } else {
+                norm.hypot(value / maximum)
+            }
+        });
         Self { maximum, norm }
+    }
+    pub(crate) fn new_sparse(row: &[(usize, f64)]) -> Self {
+        let maximum = row
+            .iter()
+            .fold(0.0_f64, |largest, &(_, value)| largest.max(value.abs()));
+        if maximum == 0.0 {
+            return Self {
+                maximum: 1.0,
+                norm: 1.0,
+            };
+        }
+        let norm = row.iter().fold(0.0_f64, |norm, &(_, value)| {
+            if value == 0.0 {
+                norm
+            } else {
+                norm.hypot(value / maximum)
+            }
+        });
+        Self { maximum, norm }
+    }
+    pub(crate) fn sparse_row(&self, row: &[(usize, f64)]) -> Vec<(usize, f64)> {
+        row.iter()
+            .map(|&(col, value)| (col, self.normalize(value)))
+            .collect()
     }
     pub(crate) fn normalize(&self, value: f64) -> f64 {
         (value / self.maximum) / self.norm
