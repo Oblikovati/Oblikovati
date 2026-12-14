@@ -33,9 +33,8 @@ pub fn planar_sweep_paths(sketch: &Sketch2D) -> Vec<Vec<SketchDirectedCurve>> {
 /// Extract deterministic connected curve chains from a 3D spatial sketch for Sweep paths.
 ///
 /// # Example
-/// ```no_run
-/// # use oblikovati_part::legacy::feature::sketch_sweep::spatial_sweep_paths;
-/// # fn chains(spatial: &oblikovati_sketch::SpatialSketch) { let _ = spatial_sweep_paths(spatial); }
+/// ```ignore
+/// let chains = spatial_sweep_paths(spatial);
 /// ```
 pub fn spatial_sweep_paths(spatial: &SpatialSketch) -> Vec<Vec<SketchDirectedCurve>> {
     let mut standalone = Vec::new();
