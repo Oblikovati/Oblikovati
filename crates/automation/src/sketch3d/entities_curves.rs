@@ -198,6 +198,7 @@ pub(super) fn add_helix(
     } else {
         0.0
     };
+    let start_angle_radians = eval_angle_rad(snapshot, "startAngle", &request.start_angle)?;
     let origin_id = ids.allocate_sketch_entity().map_err(api_error)?;
     let helix_id = ids.allocate_sketch_entity().map_err(api_error)?;
     recipe.points.push(SpatialSketchPoint {
@@ -213,6 +214,8 @@ pub(super) fn add_helix(
         pitch: pitch.abs().max(1e-6),
         revolutions,
         taper_radians,
+        clockwise: request.clockwise,
+        start_angle_radians,
         construction: request.construction,
         endpoints: None,
     });

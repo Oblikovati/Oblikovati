@@ -87,6 +87,8 @@ pub(in crate::owner) fn build_helix_from_request(
         pitch,
         revolutions,
         taper_radians,
+        clockwise: false,
+        start_angle_radians: 0.0,
         construction: false,
         endpoints: None,
     };

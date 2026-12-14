@@ -7,9 +7,48 @@ use oblikovati_model::{
     spatial_sketch::{SpatialSketch, SpatialSketchIncludedCurve, SpatialSketchPoint},
 };
 
+pub(super) struct EditHelixExtras {
+    clockwise_present: bool,
+    start_angle: Option<serde_json::Value>,
+}
+
+pub(super) fn parse_edit_helix_extras(raw: &[u8]) -> Result<EditHelixExtras, Error> {
+    let value: serde_json::Value =
+        serde_json::from_slice(raw).map_err(|e| Error(format!("sketch3d.editHelix: {e}")))?;
+    Ok(EditHelixExtras {
+        clockwise_present: value.get("clockwise").is_some(),
+        start_angle: value.get("startAngle").cloned(),
+    })
+}
+
+fn eval_start_angle_extra(
+    snapshot: &DocumentSnapshot,
+    raw: &serde_json::Value,
+) -> Result<Option<f64>, Error> {
+    match raw {
+        serde_json::Value::Null => Ok(None),
+        serde_json::Value::Number(n) => {
+            n.as_f64()
+                .filter(|v| v.is_finite())
+                .map(Some)
+                .ok_or_else(|| {
+                    Error(format!(
+                        "sketch3d.editHelix startAngle {raw}: expected finite radians"
+                    ))
+                })
+        }
+        serde_json::Value::String(s) if s.trim().is_empty() => Ok(None),
+        serde_json::Value::String(s) => eval_angle_rad(snapshot, "startAngle", s).map(Some),
+        other => Err(Error(format!(
+            "sketch3d.editHelix startAngle {other}: expected angle expression or radians"
+        ))),
+    }
+}
+
 pub(super) fn edit_helix<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &mut FileWorkspace<O, W, F>,
     request: EditHelixArgs,
+    extras: EditHelixExtras,
 ) -> Result<Vec<u8>, Error> {
     let document = active_host(files)?;
     let mut commands = files.commands(document).map_err(api_error)?;
@@ -71,6 +110,14 @@ pub(super) fn edit_helix<O: TransactionObserver, W: WorkspaceObserver, F: Docume
                 if !request.taper.trim().is_empty() {
                     helix.taper_radians = eval_angle_rad(snapshot, "taper", &request.taper)?;
                 }
+                if extras.clockwise_present || request.clockwise {
+                    helix.clockwise = request.clockwise;
+                }
+                if let Some(ref raw_angle) = extras.start_angle
+                    && let Some(rad) = eval_start_angle_extra(snapshot, raw_angle)?
+                {
+                    helix.start_angle_radians = rad;
+                }
                 helix.validate().map_err(Error)?;
                 let view = HelixDefinitionView {
                     shape_kind: mode.into(),
@@ -79,7 +126,7 @@ pub(super) fn edit_helix<O: TransactionObserver, W: WorkspaceObserver, F: Docume
                     height: helix.pitch * helix.revolutions,
                     revolutions: helix.revolutions,
                     taper: helix.taper_radians,
-                    clockwise: request.clockwise,
+                    clockwise: helix.clockwise,
                     rows: request.rows.clone(),
                     start: request.start.clone(),
                     end: request.end.clone(),
