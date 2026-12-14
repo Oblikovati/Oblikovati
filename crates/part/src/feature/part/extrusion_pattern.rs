@@ -70,25 +70,20 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
                 boundary.as_ref(),
             );
         }
-        let (slot, sources, target_keys) =
-            self.resolve_pattern_sources(snapshot, backend, source_ids, solid_mode)?;
-        let result = evaluate_pattern_backend(
+        self.evaluate_tool_pattern_sources(
+            snapshot,
             backend,
-            feature,
-            &self.bodies[&slot],
-            &sources,
-            &occurrences,
-            boundary.as_ref(),
-        )?;
-        for key in target_keys {
-            backend
-                .verify_body_reference(&result, key)
-                .map_err(PartFeatureFailure::BodyReference)?;
-        }
-        self.commit_replaced_body(slot, feature, result)
+            super::pattern_tool_sources::ToolPatternEvalRequest {
+                feature,
+                source_ids,
+                occurrences: &occurrences,
+                boundary: boundary.as_ref(),
+                solid_mode,
+            },
+        )
     }
 
-    fn resolve_pattern_sources<'a>(
+    pub(super) fn resolve_pattern_sources<'a>(
         &self,
         snapshot: &'a DocumentSnapshot,
         backend: &crate::kernel::PartKernelEvaluator<'_>,
@@ -178,13 +173,30 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
                     sources.push(PatternFeatureSource::Chamfer { source, distance });
                     target_keys.push(chamfer.body());
                 }
+                PartFeatureDefinition::SketchRevolve(_)
+                | PartFeatureDefinition::SketchSweep(_)
+                | PartFeatureDefinition::Mirror(_) => {
+                    let mut acc = self.tool_slot_acc(
+                        snapshot,
+                        backend,
+                        &mut slot,
+                        &mut target_keys,
+                        solid_mode,
+                    );
+                    self.resolve_non_prism_tool_source(
+                        &mut acc,
+                        source,
+                        authored.definition(),
+                        &mut sources,
+                    )?;
+                }
                 _ => {
                     if solid_mode {
                         self.require_source_owner(&mut slot, source)?;
                         sources.push(PatternFeatureSource::SolidBody { source });
                     } else {
                         return Err(PartFeatureFailure::Unsupported(format!(
-                            "pattern source {source:?}: expected an extrusion, emboss, or chamfer"
+                            "pattern source {source:?}: expected an extrusion, revolve, sweep, mirror, emboss, or chamfer"
                         )));
                     }
                 }
@@ -196,7 +208,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         Ok((slot, sources, target_keys))
     }
 
-    fn require_common_slot(
+    pub(super) fn require_common_slot(
         &self,
         backend: &crate::kernel::PartKernelEvaluator<'_>,
         slot: &mut Option<super::body_lineage::BodySlot>,
@@ -224,7 +236,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         Ok(current)
     }
 
-    fn require_source_owner(
+    pub(super) fn require_source_owner(
         &self,
         slot: &mut Option<super::body_lineage::BodySlot>,
         source: FeatureId,
@@ -261,7 +273,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
                 self.resolve_prism_sources_for_slot(snapshot, backend, source_ids, slot)?;
             let body = &self.bodies[&slot];
             let result =
-                evaluate_pattern_backend(backend, feature, body, &sources, occurrences, boundary)?;
+                evaluate_pattern_backend(backend, feature, body, sources, occurrences, boundary)?;
             results.push(result);
         }
         if slots.len() == 1 {
@@ -448,11 +460,11 @@ fn resolve_boundary(
     })
 }
 
-fn evaluate_pattern_backend(
+pub(super) fn evaluate_pattern_backend(
     backend: &mut crate::kernel::PartKernelEvaluator<'_>,
     feature: FeatureId,
     body: &crate::kernel::NamedSolid,
-    sources: &[PatternFeatureSource<'_>],
+    sources: Vec<PatternFeatureSource<'_>>,
     occurrences: &[ExtrusionPatternOccurrence],
     boundary: Option<&ResolvedPatternBoundary>,
 ) -> Result<crate::kernel::NamedSolid, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
@@ -461,35 +473,13 @@ fn evaluate_pattern_backend(
         .all(|source| matches!(source, PatternFeatureSource::Prism(_)));
     if all_prisms && boundary.is_none() {
         let prisms: Vec<_> = sources
-            .iter()
+            .into_iter()
             .filter_map(|source| match source {
-                PatternFeatureSource::Prism(prism) => Some(clone_pattern_prism_source(prism)),
+                PatternFeatureSource::Prism(prism) => Some(*prism),
                 _ => None,
             })
             .collect();
         return backend.evaluate_extrusion_pattern(feature, body, &prisms, occurrences);
     }
     backend.evaluate_feature_pattern(feature, body, sources, occurrences, boundary)
-}
-
-fn clone_pattern_prism_source<'a>(prism: &PatternPrismSource<'a>) -> PatternPrismSource<'a> {
-    PatternPrismSource {
-        source: prism.source,
-        prism: ResolvedSketchPrism {
-            sketch: ResolvedDocumentSketch {
-                sketch: prism.prism.sketch.sketch,
-                plane: prism.prism.sketch.plane,
-                verification: prism.prism.sketch.verification,
-            },
-            sweep_start: prism.prism.sweep_start,
-            selection: prism.prism.selection,
-            additional_outputs: prism.prism.additional_outputs,
-            displacement: prism.prism.displacement,
-            taper_radians: prism.prism.taper_radians,
-            symmetric: prism.prism.symmetric,
-            flip_side_to_cut: prism.prism.flip_side_to_cut,
-            thin_feature: prism.prism.thin_feature,
-        },
-        operation: prism.operation,
-    }
 }

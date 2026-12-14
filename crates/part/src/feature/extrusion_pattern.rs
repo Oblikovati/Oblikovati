@@ -18,9 +18,25 @@ pub struct PatternPrismSource<'a> {
     pub operation: super::sketch_prism::PrismBoolean,
 }
 
+/// Resolved tool geometry kind for generalized feature pattern and mirror replay (#4367).
+pub enum PatternToolKind<'a> {
+    Prism(Box<super::sketch_prism::ResolvedSketchPrism<'a>>),
+    Revolve(Box<super::sketch_revolve::ResolvedSketchRevolve<'a>>),
+    Sweep(Box<super::sketch_sweep::ResolvedSketchSweep<'a>>),
+}
+
+/// A resolved boolean tool feature with optional upstream mirror reflections (#4367).
+pub struct PatternToolSource<'a> {
+    pub source: FeatureId,
+    pub kind: PatternToolKind<'a>,
+    pub operation: super::sketch_prism::PrismBoolean,
+    pub pre_motions: Vec<ResolvedBodyMotion>,
+}
+
 /// A resolved feature or solid tool input for generalized pattern evaluation (#3918).
 pub enum PatternFeatureSource<'a> {
     Prism(Box<PatternPrismSource<'a>>),
+    Tool(Box<PatternToolSource<'a>>),
     Chamfer { source: FeatureId, distance: f64 },
     SolidBody { source: FeatureId },
 }

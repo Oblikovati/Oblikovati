@@ -44,13 +44,32 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             .work_geometry
             .get(first_id)
             .map_err(|cause| PartFeatureFailure::Unsupported(cause.to_string()))?;
-        if matches!(first.definition(), PartFeatureDefinition::SketchPrism(_)) {
+        if all_sources_match(snapshot, &recipe.sources, |d| {
+            matches!(d, PartFeatureDefinition::SketchPrism(_))
+        }) {
             return self.evaluate_circular_prisms(
                 snapshot,
                 backend,
                 feature,
                 definition,
                 &occurrences,
+            );
+        }
+        if all_sources_match(
+            snapshot,
+            &recipe.sources,
+            super::pattern_tool_sources::is_tool_pattern_source,
+        ) {
+            return self.evaluate_tool_pattern_sources(
+                snapshot,
+                backend,
+                super::pattern_tool_sources::ToolPatternEvalRequest {
+                    feature,
+                    source_ids: &recipe.sources,
+                    occurrences: &occurrences,
+                    boundary: None,
+                    solid_mode: false,
+                },
             );
         }
         if recipe.sources.len() != 1 {
@@ -295,4 +314,18 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         })?;
         Ok((slot, target_keys, sources))
     }
+}
+
+fn all_sources_match(
+    snapshot: &DocumentSnapshot,
+    sources: &[FeatureId],
+    predicate: fn(&PartFeatureDefinition) -> bool,
+) -> bool {
+    !sources.is_empty()
+        && sources.iter().all(|id| {
+            snapshot
+                .work_geometry
+                .get(*id)
+                .is_ok_and(|f| predicate(f.definition()))
+        })
 }

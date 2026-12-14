@@ -36,7 +36,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         }
     }
 
-    fn resolve_mirror_plane(
+    pub(super) fn resolve_mirror_plane(
         &self,
         definition: &MirrorDefinition,
     ) -> Result<ResolvedMirrorPlane, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
@@ -98,6 +98,26 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         if all_surfacing {
             return self.evaluate_mirror_surfacing(backend, feature, definition, plane);
         }
+        let all_tools = recipe.sources.iter().all(|id| {
+            snapshot
+                .work_geometry
+                .get(*id)
+                .is_ok_and(|f| super::pattern_tool_sources::is_tool_pattern_source(f.definition()))
+        });
+        if all_tools {
+            let occurrences = [reflection_occurrence(plane)];
+            return self.evaluate_tool_pattern_sources(
+                snapshot,
+                backend,
+                super::pattern_tool_sources::ToolPatternEvalRequest {
+                    feature,
+                    source_ids: &recipe.sources,
+                    occurrences: &occurrences,
+                    boundary: None,
+                    solid_mode: false,
+                },
+            );
+        }
         self.evaluate_mirror_mixed_features(snapshot, backend, feature, definition, plane)
     }
 
@@ -121,7 +141,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
                 .get(source_id)
                 .map_err(|cause| PartFeatureFailure::Unsupported(cause.to_string()))?;
             let (source_slot, key) =
-                self.mirror_source_slot(backend, source_id, authored.definition())?;
+                self.mirror_source_slot(snapshot, backend, source_id, authored.definition())?;
             if slot.is_some_and(|existing| existing != source_slot) {
                 return Err(PartFeatureFailure::BodyReference(format!(
                     "mirror source {source_id:?}: expected all mirrored features on the same body"
@@ -153,6 +173,17 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
                         &[occurrence],
                     )?
                 }
+                PartFeatureDefinition::SketchRevolve(_)
+                | PartFeatureDefinition::SketchSweep(_)
+                | PartFeatureDefinition::Mirror(_) => self.evaluate_mixed_mirror_tool(
+                    snapshot,
+                    backend,
+                    feature,
+                    source_id,
+                    authored.definition(),
+                    active_body,
+                    occurrence,
+                )?,
                 other => {
                     let kind = self.resolve_non_prism_mirror_kind(snapshot, source_id, other)?;
                     let input = ResolvedMirrorFeature {
@@ -192,6 +223,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
 
     fn mirror_source_slot(
         &self,
+        snapshot: &DocumentSnapshot,
         backend: &crate::kernel::PartKernelEvaluator<'_>,
         source_id: FeatureId,
         definition: &PartFeatureDefinition,
@@ -205,6 +237,25 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
                 })?;
                 (target.source(), target.key().to_vec())
             }
+            PartFeatureDefinition::SketchRevolve(revolve) => {
+                let (_, key, source) = revolve.boolean_target().ok_or_else(|| {
+                    PartFeatureFailure::Unsupported(format!(
+                        "mirror source {source_id:?}: expected a Join, Cut, or Intersect revolve"
+                    ))
+                })?;
+                (source, key.to_vec())
+            }
+            PartFeatureDefinition::SketchSweep(sweep) => {
+                let (_, key, source) = sweep.boolean_target().ok_or_else(|| {
+                    PartFeatureFailure::Unsupported(format!(
+                        "mirror source {source_id:?}: expected a Join, Cut, or Intersect sweep"
+                    ))
+                })?;
+                (source, key.to_vec())
+            }
+            PartFeatureDefinition::Mirror(mirror) if mirror.mode() == MirrorMode::Features => {
+                super::pattern_tool_sources::mirror_target_body_ref(snapshot, source_id, mirror, 0)?
+            }
             PartFeatureDefinition::SketchEmboss(emboss) => {
                 let (key, source) = emboss.target_body();
                 (source, key.to_vec())
@@ -216,7 +267,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             PartFeatureDefinition::Draft(draft) => (draft.body_source(), draft.body().to_vec()),
             other => {
                 return Err(PartFeatureFailure::Unsupported(format!(
-                    "mirror source {source_id:?} ({}): expected an extrusion, draft, emboss, chamfer, or fillet",
+                    "mirror source {source_id:?} ({}): expected an extrusion, revolve, sweep, mirror, draft, emboss, chamfer, or fillet",
                     other.kind()
                 )));
             }
@@ -357,7 +408,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
                 )));
             };
             let (current, key) =
-                self.mirror_source_slot(backend, *source, authored.definition())?;
+                self.mirror_source_slot(snapshot, backend, *source, authored.definition())?;
             if slot.is_some_and(|other| current != other)
                 || !self
                     .body_lineage

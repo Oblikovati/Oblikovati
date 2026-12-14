@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Generalized B-rep rectangular pattern evaluation for prisms, embosses, chamfers, solids, and boundaries (#3918).
 #[path = "feature_pattern_tools.rs"]
-mod tools;
+pub(super) mod tools;
 
 use super::{
     extrusion_pattern::{occurrence_name, pattern_failure},
@@ -32,7 +32,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         &mut self,
         feature: FeatureId,
         body: &NamedSolid,
-        sources: &[PatternFeatureSource<'_>],
+        sources: Vec<PatternFeatureSource<'_>>,
         occurrences: &[ExtrusionPatternOccurrence],
         boundary: Option<&ResolvedPatternBoundary>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
@@ -41,7 +41,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
         }
         let failure = |cause| pattern_failure(feature, cause);
         let filtered = if let Some(boundary) = boundary {
-            let centroid = self.pattern_seed_centroid(body, sources).map_err(failure)?;
+            let centroid = self
+                .pattern_seed_centroid(body, &sources)
+                .map_err(failure)?;
             filter_occurrences_by_boundary(
                 self.history,
                 self.document,
@@ -65,12 +67,20 @@ impl CertifiedNamedSolidEvaluator<'_> {
             .map_err(PartFeatureFailure::BodyReference)?
             .to_vec();
         let mut current = body.clone();
-        for source in sources {
+        for (source_idx, source) in sources.into_iter().enumerate() {
             current = match source {
                 PatternFeatureSource::Prism(prism_source) => self.apply_single_prism_pattern(
                     feature,
                     &current,
-                    prism_source,
+                    &prism_source,
+                    &filtered,
+                    &body_parent,
+                )?,
+                PatternFeatureSource::Tool(tool_source) => self.apply_tool_source_pattern(
+                    feature,
+                    &current,
+                    *tool_source,
+                    source_idx,
                     &filtered,
                     &body_parent,
                 )?,
@@ -80,8 +90,8 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 } => self.apply_chamfer_pattern(
                     feature,
                     &current,
-                    *chamfer_id,
-                    *distance,
+                    chamfer_id,
+                    distance,
                     &filtered,
                     &body_parent,
                 )?,
@@ -89,7 +99,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
                     .apply_solid_body_pattern(
                         feature,
                         &current,
-                        *solid_id,
+                        solid_id,
                         &filtered,
                         &body_parent,
                     )?,
@@ -332,6 +342,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         for source in sources {
             let source_id = match source {
                 PatternFeatureSource::Prism(p) => p.source,
+                PatternFeatureSource::Tool(t) => t.source,
                 PatternFeatureSource::Chamfer { source, .. }
                 | PatternFeatureSource::SolidBody { source } => *source,
             };
