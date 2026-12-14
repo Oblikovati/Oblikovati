@@ -31,7 +31,7 @@ pub use browser::{
     GuiBrowserCurveOnFace, GuiBrowserEquationCurve, GuiBrowserFeature, GuiBrowserKind,
     GuiBrowserLayer, GuiBrowserOccurrence, GuiBrowserProjectedCurve, GuiBrowserRectangularPattern,
     GuiBrowserSilhouetteCurve, GuiBrowserSketch, GuiExtrudeEditSeed, GuiFilletEditSeed,
-    GuiMaterialChoice, GuiModelBrowser, GuiOccurrencePath,
+    GuiMaterialChoice, GuiModelBrowser, GuiOccurrencePath, GuiPartSelectOther,
 };
 mod clipboard;
 pub use activity::GuiFrameActivity;

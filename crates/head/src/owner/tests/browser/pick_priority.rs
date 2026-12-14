@@ -13,8 +13,14 @@ fn ambiguous_part_pick_reports_the_failure_without_losing_the_prior_selection() 
             .click_model_with_window(document, [[1., 1., 10.], [0., 0., -1.]], Some(0.1))
             .unwrap()
     );
+    let browser = owner.gui_command_state().unwrap().browser.unwrap();
+    let select_other = browser
+        .part_select_other
+        .expect("ambiguous pick must open Precision Selection (Select Other)");
     assert!(
-        matches!(owner.take_command_notice(), Some(crate::DesktopCommandNotice::SelectionFailed { cause }) if cause.contains("unambiguous"))
+        select_other.candidates.len() >= 2,
+        "expected >= 2 overlapping candidates, got {:?}",
+        select_other.candidates
     );
     assert_eq!(
         owner
@@ -24,6 +30,24 @@ fn ambiguous_part_pick_reports_the_failure_without_losing_the_prior_selection() 
             .unwrap()
             .selected_browser_feature(),
         Some(feature)
+    );
+    // Choosing a candidate from Precision Selection applies it and closes the box.
+    assert!(
+        owner
+            .browser_choice(
+                document,
+                &oblikovati_gui::GuiBrowserChoice::PartSelectOtherChoose(0)
+            )
+            .unwrap()
+    );
+    assert!(
+        owner
+            .gui_command_state()
+            .unwrap()
+            .browser
+            .unwrap()
+            .part_select_other
+            .is_none()
     );
 }
 
@@ -343,9 +367,14 @@ fn overlapping_planes_are_ambiguous_and_preserve_selection() {
     owner
         .click_model_with_window(document, [[4., 4., 10.], [0., 0., -1.]], Some(0.1))
         .unwrap();
-    assert!(
-        matches!(owner.take_command_notice(), Some(crate::DesktopCommandNotice::SelectionFailed { cause }) if cause.contains("unambiguous"))
-    );
+    let select_other = owner
+        .gui_command_state()
+        .unwrap()
+        .browser
+        .unwrap()
+        .part_select_other
+        .expect("ambiguous plane pick must open Precision Selection");
+    assert!(select_other.candidates.len() >= 2);
     assert_eq!(chosen_feature(&owner, document), Some(plane));
 }
 

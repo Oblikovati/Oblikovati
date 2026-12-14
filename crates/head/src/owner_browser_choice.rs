@@ -15,7 +15,8 @@ impl_desktop_owner! {
             HoverDatumFeature, LockPartView, Nothing, Occurrence, OriginVisible,
             PartViewAnnotationScale,
             PartViewAutosave, PartViewBodyVisibility, PublishPartView, RenameModelState,
-            RenamePartView, RestorePartViewCamera, Root, SavePartViewCamera, SelectOtherChoose,
+            RenamePartView, RestorePartViewCamera, Root, SavePartViewCamera,
+            PartSelectOtherChoose, PartSelectOtherDismiss, SelectOtherChoose,
             SelectOtherOpen, SelectOtherToggleList, SetOccurrenceEnabled, SetOccurrenceGrounded,
             SetOccurrenceSuppressed, SetOccurrenceVisible, ShowFeatureDimensions,
             SketchDimensionsShown, ToggleFeatureSelection, ToggleModelStateEditScope,
@@ -81,6 +82,12 @@ impl_desktop_owner! {
         }
         if let SelectOtherChoose(path) = choice {
             return self.handle_select_other_choose(document, path);
+        }
+        if let PartSelectOtherChoose(index) = choice {
+            return self.handle_part_select_other_choose(document, *index);
+        }
+        if matches!(choice, PartSelectOtherDismiss) {
+            return self.handle_part_select_other_dismiss(document);
         }
         if let SetOccurrenceVisible { path, visible } = choice {
             self.document_host()
@@ -313,6 +320,8 @@ impl_desktop_owner! {
             | SelectOtherOpen
             | SelectOtherToggleList
             | SelectOtherChoose(_)
+            | PartSelectOtherChoose(_)
+            | PartSelectOtherDismiss
             | SetOccurrenceSuppressed { .. }
             | SetOccurrenceVisible { .. }
             | Occurrence(_) => {}

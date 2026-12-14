@@ -236,6 +236,7 @@ impl_desktop_owner! {
         if !preserve_on_miss {
             self.model_pick_cue = None;
             self.create_features.spatial_sketch.part_overlap.clear();
+            self.create_features.assembly_selection.part_select_other = None;
         }
         let Some(allowed) = self.part_pick_filter(document, depth_window.is_some()) else {
             return Ok(false);
@@ -272,7 +273,7 @@ impl_desktop_owner! {
         if allowed.accepts(oblikovati_session::selection::SelectionKind::WorkPlane) {
             self.append_visible_plane_hits(document, line, &mut candidates)?;
         }
-        let picked = candidates.resolve_hit(
+        let resolved = candidates.resolve_with_ambiguity(
             &allowed,
             &self.ambient_selection,
             depth_window.unwrap_or(0.),
@@ -283,24 +284,25 @@ impl_desktop_owner! {
         {
             return Ok(true);
         }
-        let picked = match picked {
-            Ok(picked) => picked,
+        match resolved {
+            Ok(crate::part_scene::pick_candidates::PickResolution::Empty) => {
+                if preserve_on_miss {
+                    return Ok(false);
+                }
+                self.apply_resolved_part_hit(document, line, None, toggle)
+            }
+            Ok(crate::part_scene::pick_candidates::PickResolution::Hit(hit)) => {
+                self.apply_resolved_part_hit(document, line, Some(hit), toggle)
+            }
+            Ok(crate::part_scene::pick_candidates::PickResolution::Ambiguous(hits)) => {
+                self.open_part_select_other(document, line, toggle, hits);
+                Ok(true)
+            }
             Err(cause) => {
                 self.command_notice = Some(crate::DesktopCommandNotice::SelectionFailed { cause });
-                return Ok(true);
+                Ok(true)
             }
-        };
-        if preserve_on_miss && picked.is_none() {
-            return Ok(false);
         }
-        let cue = if toggle {
-            None
-        } else {
-            self.face_cue_from_hit(document, line, picked.as_ref())?
-        };
-        let changed = self.apply_part_candidate(document, picked.map(|hit| hit.target), toggle)?;
-        self.model_pick_cue = cue;
-        Ok(changed)
     }
     fn part_pick_filter(
         &self,
@@ -333,7 +335,7 @@ impl_desktop_owner! {
             || allowed.accepts(SelectionKind::WorkPlane))
         .then_some(allowed)
     }
-    fn apply_part_candidate(
+    pub(in crate::owner) fn apply_part_candidate(
         &mut self,
         document: u64,
         picked: Option<crate::part_scene::pick_candidates::PickTarget>,

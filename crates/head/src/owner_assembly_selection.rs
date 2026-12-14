@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Assembly occurrence viewport selection, browser focus retention, and Select Other cycling.
 
-use oblikovati_gui::{GuiAssemblySelectOther, GuiBrowserChoice, GuiOccurrencePath};
+use oblikovati_gui::{
+    GuiAssemblySelectOther, GuiBrowserChoice, GuiOccurrencePath, GuiPartSelectOther,
+};
 use std::collections::BTreeMap;
 
 /// Teal-green highlight color for viewport-picked assembly occurrences.
@@ -12,6 +14,17 @@ pub(in crate::owner) struct AssemblySelectionState {
     pub(in crate::owner) focused_occurrence: Option<(u64, GuiOccurrencePath)>,
     pub(in crate::owner) viewport_picked: bool,
     pub(in crate::owner) select_other: Option<AssemblySelectOtherSession>,
+    pub(in crate::owner) part_select_other: Option<PartSelectOtherSession>,
+}
+
+#[derive(Clone, Debug)]
+pub(in crate::owner) struct PartSelectOtherSession {
+    pub(in crate::owner) document: u64,
+    pub(in crate::owner) toggle: bool,
+    pub(in crate::owner) line: [[f64; 3]; 2],
+    pub(in crate::owner) candidates:
+        Vec<(String, crate::part_scene::pick_candidates::PickTarget, f64)>,
+    pub(in crate::owner) active_index: usize,
 }
 
 #[derive(Clone, Debug)]
@@ -70,6 +83,22 @@ impl_desktop_owner! {
                     .min(session.candidates.len().saturating_sub(1)),
                 control_open: session.control_open,
                 list_open: session.list_open,
+            });
+        browser.part_select_other = self
+            .create_features
+            .assembly_selection
+            .part_select_other
+            .as_ref()
+            .filter(|session| session.document == document && !session.candidates.is_empty())
+            .map(|session| GuiPartSelectOther {
+                candidates: session
+                    .candidates
+                    .iter()
+                    .map(|(label, _, _)| label.clone())
+                    .collect(),
+                active_index: session
+                    .active_index
+                    .min(session.candidates.len().saturating_sub(1)),
             });
     }
 
@@ -249,5 +278,116 @@ impl_desktop_owner! {
                 (name, path.clone())
             })
             .collect())
+    }
+
+    pub(in crate::owner) fn open_part_select_other(
+        &mut self,
+        document: u64,
+        line: [[f64; 3]; 2],
+        toggle: bool,
+        hits: Vec<crate::part_scene::pick_candidates::PickCandidate>,
+    ) {
+        let snapshot = self.workspace_snapshot(document).ok();
+        let candidates = hits
+            .into_iter()
+            .enumerate()
+            .map(|(idx, hit)| {
+                let label = format_part_pick_label(idx + 1, &hit.target, snapshot);
+                (label, hit.target, hit.line_parameter)
+            })
+            .collect();
+        self.create_features.assembly_selection.part_select_other = Some(PartSelectOtherSession {
+            document,
+            toggle,
+            line,
+            candidates,
+            active_index: 0,
+        });
+    }
+
+    pub(in crate::owner) fn apply_resolved_part_hit(
+        &mut self,
+        document: u64,
+        line: [[f64; 3]; 2],
+        picked: Option<crate::part_scene::pick_candidates::PickCandidate>,
+        toggle: bool,
+    ) -> Result<bool, String> {
+        let cue = if toggle {
+            None
+        } else {
+            self.face_cue_from_hit(document, line, picked.as_ref())
+                .unwrap_or(None)
+        };
+        match self.apply_part_candidate(document, picked.map(|hit| hit.target), toggle) {
+            Ok(changed) => {
+                self.model_pick_cue = cue;
+                Ok(changed)
+            }
+            Err(cause) => {
+                self.command_notice = Some(crate::DesktopCommandNotice::SelectionFailed { cause });
+                Ok(true)
+            }
+        }
+    }
+
+    pub(in crate::owner) fn handle_part_select_other_choose(
+        &mut self,
+        document: u64,
+        index: usize,
+    ) -> Result<bool, String> {
+        let Some(session) = self
+            .create_features
+            .assembly_selection
+            .part_select_other
+            .take()
+            .filter(|s| s.document == document)
+        else {
+            return Ok(false);
+        };
+        let Some((_, target, depth)) = session.candidates.get(index).cloned() else {
+            return Ok(false);
+        };
+        let hit = crate::part_scene::pick_candidates::PickCandidate {
+            target,
+            line_parameter: depth,
+        };
+        self.apply_resolved_part_hit(document, session.line, Some(hit), session.toggle)
+    }
+
+    pub(in crate::owner) fn handle_part_select_other_dismiss(
+        &mut self,
+        document: u64,
+    ) -> Result<bool, String> {
+        let cleared = self
+            .create_features
+            .assembly_selection
+            .part_select_other
+            .as_ref()
+            .is_some_and(|s| s.document == document);
+        if cleared {
+            self.create_features.assembly_selection.part_select_other = None;
+        }
+        Ok(cleared)
+    }
+}
+
+fn format_part_pick_label(
+    ordinal: usize,
+    target: &crate::part_scene::pick_candidates::PickTarget,
+    snapshot: Option<&oblikovati_model::history::DocumentSnapshot>,
+) -> String {
+    use crate::part_scene::pick_candidates::PickTarget;
+    let feature_name = |id| {
+        snapshot
+            .and_then(|snap| snap.work_geometry.get(id).ok())
+            .map(|entry| entry.name().to_owned())
+            .unwrap_or_else(|| format!("Feature {}", id.0))
+    };
+    match target {
+        PickTarget::Face(feature, _) => format!("Face {ordinal} ({})", feature_name(*feature)),
+        PickTarget::Edge(feature, _) => format!("Edge {ordinal} ({})", feature_name(*feature)),
+        PickTarget::Body(feature, _) => format!("Solid {ordinal} ({})", feature_name(*feature)),
+        PickTarget::WorkPlane(feature) => format!("Work Plane ({})", feature_name(*feature)),
+        PickTarget::Occurrence(_) => format!("Component {ordinal}"),
     }
 }

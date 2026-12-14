@@ -198,20 +198,8 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             let msg = format!("extrude outputs: {} != {}", bodies.len(), slots.len());
             return Err(PartFeatureFailure::BodyReference(msg));
         }
-        let merged: Vec<(BodySlot, _)> = backend
-            .merge_touching_prism_outputs(id, bodies)?
-            .into_iter()
-            .map(|(idx, body)| (slots[idx], body))
-            .collect();
-        if merged.len() == 1 && merged[0].0 == BodySlot::from(id) {
-            let (_, body) = merged.into_iter().next().expect("checked single body");
-            return self.register_single_body(id, body);
-        }
-        self.body_lineage
-            .register_outputs(id, merged.iter().map(|(slot, _)| *slot).collect())
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.bodies.extend(merged);
-        Ok(())
+        let solid = backend.merge_prism_outputs_into_single_solid(id, bodies)?;
+        self.register_single_body(id, solid)
     }
 
     fn register_single_body(

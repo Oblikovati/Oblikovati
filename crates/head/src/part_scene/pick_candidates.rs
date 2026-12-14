@@ -48,6 +48,14 @@ pub(crate) struct PickCandidate {
     pub(crate) line_parameter: f64,
 }
 
+/// Resolution outcome for a viewport pick batch (#4364).
+#[derive(Debug)]
+pub(crate) enum PickResolution {
+    Empty,
+    Hit(PickCandidate),
+    Ambiguous(Vec<PickCandidate>),
+}
+
 pub(crate) struct PickCandidates {
     coverage: PickCoverage,
     candidates: Vec<PickCandidate>,
@@ -159,6 +167,33 @@ impl PickCandidates {
         select_ranked(accepted, ambient, depth, window, self.coverage)
     }
 
+    /// Resolve the batch, returning all distinct hit entities when the nearest pick is ambiguous (#4364).
+    pub(crate) fn resolve_with_ambiguity(
+        self,
+        allowed: &oblikovati_session::selection::SelectionFilter,
+        ambient: &oblikovati_session::selection::AmbientSelectionFilter,
+        window: f64,
+    ) -> Result<PickResolution, String> {
+        if !window.is_finite() || window < 0. {
+            return Err(format!(
+                "pick depth window {window}: expected a finite nonnegative distance"
+            ));
+        }
+        let accepted: Vec<_> = self
+            .candidates
+            .into_iter()
+            .filter(|hit| allowed.accepts(hit.target.kind()))
+            .collect();
+        let Some(depth) = accepted
+            .iter()
+            .map(|hit| hit.line_parameter)
+            .min_by(f64::total_cmp)
+        else {
+            return Ok(PickResolution::Empty);
+        };
+        select_ranked_or_ambiguous(accepted, ambient, depth, window)
+    }
+
     pub(crate) fn into_sorted_targets(mut self) -> Vec<PickTarget> {
         self.candidates
             .sort_by(|a, b| a.line_parameter.total_cmp(&b.line_parameter));
@@ -214,6 +249,55 @@ fn nearest_ranked(
         ));
     }
     Ok(Some(first))
+}
+
+fn select_ranked_or_ambiguous(
+    candidates: Vec<PickCandidate>,
+    ambient: &oblikovati_session::selection::AmbientSelectionFilter,
+    depth: f64,
+    window: f64,
+) -> Result<PickResolution, String> {
+    let rank = candidates
+        .iter()
+        .filter(|hit| hit.line_parameter - depth <= window)
+        .map(|hit| ambient.rank(hit.target.kind()))
+        .min()
+        .ok_or_else(|| {
+            format!("pick depth {depth}, window {window}: expected a candidate in range")
+        })?;
+    let mut top: Vec<_> = candidates
+        .iter()
+        .filter(|hit| {
+            hit.line_parameter - depth <= window && ambient.rank(hit.target.kind()) == rank
+        })
+        .collect();
+    top.sort_by(|a, b| a.line_parameter.total_cmp(&b.line_parameter));
+    let Some(first) = top.first() else {
+        return Ok(PickResolution::Empty);
+    };
+    let nearest = first.line_parameter;
+    let ambiguous = top
+        .iter()
+        .take_while(|hit| hit.line_parameter == nearest)
+        .any(|hit| hit.target != first.target);
+    if !ambiguous {
+        return Ok(PickResolution::Hit(PickCandidate {
+            target: first.target.clone(),
+            line_parameter: first.line_parameter,
+        }));
+    }
+    Ok(PickResolution::Ambiguous(dedup_sorted_hits(candidates)))
+}
+
+fn dedup_sorted_hits(mut candidates: Vec<PickCandidate>) -> Vec<PickCandidate> {
+    candidates.sort_by(|a, b| a.line_parameter.total_cmp(&b.line_parameter));
+    let mut unique: Vec<PickCandidate> = Vec::with_capacity(candidates.len());
+    for hit in candidates {
+        if !unique.iter().any(|existing| existing.target == hit.target) {
+            unique.push(hit);
+        }
+    }
+    unique
 }
 
 #[cfg(test)]

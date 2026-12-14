@@ -1,27 +1,40 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Merge touching solid prisms from a multi-profile New Solid extrusion (#4364).
+//! Merge all solid prisms from a multi-profile New Solid extrusion into a single solid body (#4364).
 use super::multibody_extrude::{bboxes_overlap, exact_fuse_merges_solids, prism_failure};
 use super::*;
 use crate::feature::combine::CombineOperation;
+use crate::identity::ReferenceEnvelope;
+use martensite_tkbrep::{brep::BRepBuilder, topods::Compound};
 
 impl CertifiedNamedSolidEvaluator<'_> {
-    /// Merge connected components of touching solids into single bodies while keeping disjoint
-    /// components separate. Each returned entry carries the lowest input index of its component.
-    pub(crate) fn merge_touching_prism_outputs(
+    /// Merge all profiles of a multi-profile New Solid extrusion into one solid body:
+    /// touching profiles are Boolean-unioned into clean single solids, and any remaining
+    /// disjoint lumps are combined into one multi-lump solid body.
+    pub(crate) fn merge_prism_outputs_into_single_solid(
         &self,
         feature: FeatureId,
         bodies: Vec<NamedSolid>,
-    ) -> Result<Vec<(usize, NamedSolid)>, PartFeatureFailure<EvaluationFailure>> {
-        if bodies.len() <= 1 {
-            return Ok(bodies.into_iter().enumerate().collect());
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        if bodies.is_empty() {
+            return Err(prism_failure(
+                feature,
+                "multi-profile extrude []: expected at least one solid".into(),
+            ));
+        }
+        if bodies.len() == 1 {
+            return Ok(bodies.into_iter().next().expect("checked len 1"));
         }
         let bboxes = self.collect_output_bboxes(feature, &bodies)?;
         let groups = self.group_touching_outputs(feature, &bodies, &bboxes)?;
         let mut pool: Vec<Option<NamedSolid>> = bodies.into_iter().map(Some).collect();
-        groups
+        let components: Vec<NamedSolid> = groups
             .into_iter()
             .map(|group| self.merge_output_group(feature, &group, &mut pool))
-            .collect()
+            .collect::<Result<_, _>>()?;
+        if components.len() == 1 {
+            return Ok(components.into_iter().next().expect("checked len 1"));
+        }
+        self.combine_disjoint_lumps(feature, components)
     }
 
     fn collect_output_bboxes(
@@ -132,19 +145,17 @@ impl CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         group: &[usize],
         pool: &mut [Option<NamedSolid>],
-    ) -> Result<(usize, NamedSolid), PartFeatureFailure<EvaluationFailure>> {
-        let base_idx = group[0];
-        let base = take_pool_body(feature, pool, base_idx)?;
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let base = take_pool_body(feature, pool, group[0])?;
         if group.len() == 1 {
-            return Ok((base_idx, base));
+            return Ok(base);
         }
         let extras: Vec<NamedSolid> = group[1..]
             .iter()
             .map(|&idx| take_pool_body(feature, pool, idx))
             .collect::<Result<_, _>>()?;
         let extra_refs: Vec<&NamedSolid> = extras.iter().collect();
-        let merged = self.union_group_solids(feature, &base, &extra_refs)?;
-        Ok((base_idx, merged))
+        self.union_group_solids(feature, &base, &extra_refs)
     }
 
     fn union_group_solids(
@@ -160,6 +171,68 @@ impl CertifiedNamedSolidEvaluator<'_> {
             .name_topology(self.history, self.document, feature)
             .map_err(|msg| prism_failure(feature, msg))?;
         Ok(NamedSolid::Derived(Box::new(named)))
+    }
+
+    fn combine_disjoint_lumps(
+        &self,
+        feature: FeatureId,
+        lumps: Vec<NamedSolid>,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+        let primary_key = lumps[0]
+            .body_reference_key(self.history, self.document)
+            .map_err(|msg| prism_failure(feature, msg))?
+            .to_vec();
+        let (compound, resolution, subentities) = self.collect_lump_compound(feature, &lumps)?;
+        let named = BlendNamedTopology::from_lump_entries(
+            self.history,
+            self.document,
+            primary_key,
+            compound,
+            resolution,
+            subentities,
+        )
+        .map_err(|msg| prism_failure(feature, msg))?;
+        Ok(NamedSolid::Derived(Box::new(named)))
+    }
+
+    fn collect_lump_compound(
+        &self,
+        feature: FeatureId,
+        lumps: &[NamedSolid],
+    ) -> Result<
+        (Shape, PrismResolution, Vec<(Vec<u8>, Shape)>),
+        PartFeatureFailure<EvaluationFailure>,
+    > {
+        let builder = BRepBuilder::default();
+        let mut compound = Compound::default();
+        builder.make_compound(&mut compound);
+        let mut subentities = Vec::new();
+        let mut resolution = None;
+        for lump in lumps {
+            let tool = lump
+                .combine_boolean_tool(self.history, self.document)
+                .map_err(|msg| prism_failure(feature, msg))?;
+            builder
+                .add(&mut compound, &tool.shape)
+                .map_err(|err| prism_failure(feature, format!("multi-lump compound: {err}")))?;
+            resolution = resolution.or(tool.resolution);
+            append_non_body_sources(&mut subentities, tool.sources);
+        }
+        let resolved = resolution.ok_or_else(|| {
+            prism_failure(
+                feature,
+                "multi-lump extrude: expected certified resolution".into(),
+            )
+        })?;
+        Ok((Shape::from(compound), resolved, subentities))
+    }
+}
+
+fn append_non_body_sources(target: &mut Vec<(Vec<u8>, Shape)>, sources: Vec<(Vec<u8>, Shape)>) {
+    for (key, shape) in sources {
+        if ReferenceEnvelope::decode(&key).is_ok_and(|env| env.kind != 4) {
+            target.push((key, shape));
+        }
     }
 }
 

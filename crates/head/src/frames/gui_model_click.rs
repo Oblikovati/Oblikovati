@@ -131,7 +131,14 @@ pub(super) fn dispatch(
             return Ok(true);
         }
     }
-    let result = select(window, owner, document, pixel, toggle);
+    let result = match select(window, owner, document, pixel, toggle) {
+        Ok(changed) => Ok(changed),
+        Err(cause) => {
+            let _ =
+                window.show_command_notice(crate::DesktopCommandNotice::SelectionFailed { cause });
+            Ok(false)
+        }
+    };
     if !toggle && matches!(result, Ok(true)) {
         window.resolve_extrusion_model_pick(&mut || {
             let state = owner.gui_command_state().ok()?;

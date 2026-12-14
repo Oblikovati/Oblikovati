@@ -269,3 +269,64 @@ fn draw_select_other_body(
         }
     }
 }
+
+const PART_SELECT_OTHER_WINDOW: &str = "##part-select-other-control";
+
+/// Draw the floating Precision Selection ("Select Other") box when a part click hits overlapping entities (#4364).
+pub(crate) fn draw_part_select_other_control(
+    ui: &Ui,
+    state: &GuiCommandState,
+    area: WorkspaceArea,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let Some(select_other) = state
+        .browser
+        .as_ref()
+        .and_then(|browser| browser.part_select_other.as_ref())
+        .filter(|so| !so.candidates.is_empty())
+    else {
+        return;
+    };
+    let document = state.document.unwrap_or(0);
+    let pos = [
+        (area.left + area.right) * 0.5 - 100.0,
+        (area.top + area.bottom) * 0.5 - 90.0,
+    ];
+    let flags = WindowFlags::NO_TITLE_BAR
+        | WindowFlags::NO_RESIZE
+        | WindowFlags::NO_MOVE
+        | WindowFlags::NO_SAVED_SETTINGS
+        | WindowFlags::ALWAYS_AUTO_RESIZE;
+    let _bg = ui.push_style_color(StyleColor::WindowBg, [0.16, 0.17, 0.20, 0.96]);
+    ui.window(PART_SELECT_OTHER_WINDOW)
+        .position(pos, Condition::Always)
+        .flags(flags)
+        .build(|| draw_part_select_other_body(ui, document, select_other, actions));
+}
+
+fn draw_part_select_other_body(
+    ui: &Ui,
+    document: u64,
+    select_other: &crate::GuiPartSelectOther,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    ui.text_disabled("Select Other");
+    ui.same_line();
+    if ui.small_button("X##part-select-other-close") {
+        actions.push(GuiShellAction::BrowserChoice {
+            document,
+            choice: GuiBrowserChoice::PartSelectOtherDismiss,
+        });
+    }
+    ui.separator();
+    for (index, label) in select_other.candidates.iter().enumerate() {
+        let selected = index == select_other.active_index;
+        let row_label = format!("{label}##part-select-other-{index}");
+        if ui.selectable_config(&row_label).selected(selected).build() {
+            actions.push(GuiShellAction::BrowserChoice {
+                document,
+                choice: GuiBrowserChoice::PartSelectOtherChoose(index),
+            });
+        }
+    }
+}
