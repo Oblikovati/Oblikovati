@@ -194,34 +194,81 @@ fn multibody_intersect_targets_only_selected_body() {
 }
 
 #[test]
-fn multibody_without_target_body_lists_available_bodies_and_guidance() {
-    let (mut fx, _, _) = two_separate_blocks();
-    let keys = fx.solid_body_keys_hex();
-    let sk = fx.rect_sketch(None, &[([5.0, 5.0], [15.0, 15.0])]);
+fn multibody_auto_scope_cut_join_and_explicit_target_bodies() {
+    // 3 disjoint 20x20x20 mm boxes at x=[0,20], [40,60], [80,100] (8.0 cm^3 each).
+    let (mut fx, _b1, _b2) = two_separate_blocks();
+    let sk3 = fx.rect_sketch(None, &[([80.0, 0.0], [100.0, 20.0])]);
+    let b3 = fx
+        .extrude(json!({
+            "sketchIndex": sk3,
+            "profileIndex": 0,
+            "distance": "20 mm",
+            "operation": "new",
+        }))
+        .expect("body 3");
+    let b3_id = b3["id"].as_u64().expect("body 3 id");
+    let initial_keys = fx.solid_body_keys_hex();
+    assert_eq!(initial_keys.len(), 3);
 
+    // 1) Default auto-scope Cut passing through Solid1 & Solid2 leaves Solid3 untouched.
+    let sk_cut = fx.rect_sketch(None, &[([5.0, 5.0], [55.0, 15.0])]);
+    fx.extrude(json!({
+        "sketchIndex": sk_cut,
+        "profileIndex": 0,
+        "distance": "10 mm",
+        "operation": "cut",
+    }))
+    .expect("auto-scope cut through 2 of 3 bodies");
+    assert_eq!(fx.solid_body_keys_hex().len(), 3);
+    assert!((fx.volume_cm3(b3_id) - 8.0).abs() < 1e-4);
+
+    // 2) Explicit targetBodies cuts only Body 1 & Body 2 even when overlapping Body 3.
+    let sk_sub = fx.rect_sketch(None, &[([15.0, 2.0], [95.0, 5.0])]);
+    fx.extrude(json!({
+        "sketchIndex": sk_sub,
+        "profileIndex": 0,
+        "distance": "10 mm",
+        "operation": "cut",
+        "targetBodies": [initial_keys[0], initial_keys[1]],
+    }))
+    .expect("explicit targetBodies subset cut");
+    assert_eq!(fx.solid_body_keys_hex().len(), 3);
+    assert!((fx.volume_cm3(b3_id) - 8.0).abs() < 1e-4);
+
+    // 3) Default auto-scope Join bridging Solid1 & Solid2 merges them into 1 solid; Solid3 stays separate.
+    let sk_join = fx.rect_sketch(None, &[([10.0, 5.0], [50.0, 15.0])]);
+    fx.extrude(json!({
+        "sketchIndex": sk_join,
+        "profileIndex": 0,
+        "distance": "10 mm",
+        "operation": "join",
+    }))
+    .expect("auto-scope join bridging 2 bodies");
+    assert_eq!(fx.solid_body_keys_hex().len(), 2);
+    assert!((fx.volume_cm3(b3_id) - 8.0).abs() < 1e-4);
+}
+
+#[test]
+fn multibody_target_validation_rejects_non_intersecting_and_malformed_selectors() {
+    let (mut fx, _, _) = two_separate_blocks();
+    // Non-intersecting auto-scope profile fails with a clear count error.
+    let miss_sk = fx.rect_sketch(None, &[([200.0, 200.0], [210.0, 210.0])]);
     for op in ["join", "cut", "intersect"] {
         let err = fx
             .extrude(json!({
-                "sketchIndex": sk,
+                "sketchIndex": miss_sk,
                 "profileIndex": 0,
                 "distance": "10 mm",
                 "operation": op,
             }))
-            .expect_err("omitting targetBody on 2-body part must fail");
+            .expect_err("non-intersecting auto-scope must fail");
         assert!(
-            err.contains("Solid1") && err.contains("Solid2"),
-            "error for {op} should list body names: {err}"
-        );
-        assert!(
-            err.contains(&keys[0]) && err.contains(&keys[1]),
-            "error for {op} should list body keys: {err}"
-        );
-        assert!(
-            err.contains("targetBody") && err.contains("targetBodyGeom"),
-            "error for {op} should explain how to choose target body: {err}"
+            err.contains("0 of 2"),
+            "error for {op} should report 0 of 2 bodies: {err}"
         );
     }
 
+    let sk = fx.rect_sketch(None, &[([5.0, 5.0], [15.0, 15.0])]);
     // Specifying both targetBody and targetBodyGeom is rejected.
     let both_err = fx
         .extrude(json!({
@@ -237,6 +284,26 @@ fn multibody_without_target_body_lists_available_bodies_and_guidance() {
         both_err.contains("not both"),
         "unexpected error: {both_err}"
     );
+
+    // Malformed targetBodies is rejected.
+    for bad in [
+        json!([]),
+        json!([123]),
+        json!(["Solid1", "Solid1"]),
+        json!(["Solid99"]),
+    ] {
+        assert!(
+            fx.extrude(json!({
+                "sketchIndex": sk,
+                "profileIndex": 0,
+                "distance": "10 mm",
+                "operation": "cut",
+                "targetBodies": bad,
+            }))
+            .is_err(),
+            "malformed targetBodies must fail: {bad}"
+        );
+    }
 
     // Specifying targetBody on operation="new" is rejected.
     let new_err = fx

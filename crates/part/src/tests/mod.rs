@@ -25,6 +25,7 @@ mod connecting_rod_fillet;
 mod decal;
 mod derive;
 mod emboss;
+mod extrude_multibody_scope;
 mod fillet_history_probe;
 mod freeform_box_replay;
 mod freeform_cylinder_replay;

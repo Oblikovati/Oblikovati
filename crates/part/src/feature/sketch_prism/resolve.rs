@@ -356,23 +356,21 @@ impl SketchPrismDefinition {
     /// ```
     pub fn source_reads(&self) -> FeatureReadFootprint {
         let keys = std::iter::once(FeatureReadKey::Sketch(self.sketch.0))
-            .chain(
-                self.displacement
-                    .into_iter()
-                    .chain(self.second_depth)
-                    .filter_map(DatumLength::parameter)
-                    .map(FeatureReadKey::Parameter),
-            )
-            .chain(
-                self.taper
-                    .and_then(DatumAngle::parameter_id)
-                    .map(FeatureReadKey::Parameter),
-            )
+            .chain(self.parameter_read_keys())
             .chain(self.extent.iter().flat_map(SketchPrismExtent::reads))
             .chain(
-                self.boolean_target()
+                self.all_boolean_targets()
                     .map(|target| FeatureReadKey::Feature(target.source())),
             );
-        FeatureReadFootprint::new(keys, false)
+        FeatureReadFootprint::new(keys, self.is_auto_boolean())
+    }
+
+    fn parameter_read_keys(&self) -> impl Iterator<Item = FeatureReadKey> + '_ {
+        self.displacement
+            .into_iter()
+            .chain(self.second_depth)
+            .filter_map(DatumLength::parameter)
+            .chain(self.taper.and_then(DatumAngle::parameter_id))
+            .map(FeatureReadKey::Parameter)
     }
 }

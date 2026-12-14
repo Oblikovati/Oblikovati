@@ -143,6 +143,8 @@ fn centered_emboss_part() -> (DocumentEditHistory, FeatureId, Vec<u8>) {
         cut_target: None,
         join_target: None,
         intersection_target: None,
+        additional_target_bodies: Vec::new(),
+        auto_boolean_operation: None,
     })
     .unwrap();
     let tok = history.begin("Extrusion1").unwrap();

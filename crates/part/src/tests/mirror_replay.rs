@@ -106,6 +106,8 @@ fn box_part(x0: f64, x1: f64, y0: f64, y1: f64, height: f64) -> DocumentEditHist
         cut_target: None,
         join_target: None,
         intersection_target: None,
+        additional_target_bodies: Vec::new(),
+        auto_boolean_operation: None,
     })
     .unwrap();
     let token = history.begin("Extrude1").unwrap();

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Create.Extrude` (alias `"E"`, shortcut `"Shift+E"`).
 
+mod boolean_target;
+
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{
         part::PartFeatureDefinition,
-        sketch_prism::{
-            PrismBoolean, SketchPrismDefinition, SketchPrismDirection, SketchPrismSelection,
-        },
+        sketch_prism::{SketchPrismDefinition, SketchPrismDirection, SketchPrismSelection},
         work_geometry::{DatumAngle, DatumLength},
     },
     features::{
@@ -18,7 +18,7 @@ use crate::{
         },
         wire_helpers::{
             dto::{deserialize_dto, eval_angle_expr_rad, eval_length_expr_cm},
-            first_scalar_f64, json_name, resolve_body_key, scalar, scalar_f64_at, wire_err,
+            first_scalar_f64, json_name, scalar, scalar_f64_at, wire_err,
         },
     },
 };
@@ -280,96 +280,7 @@ fn configure_planar_prism(
             .with_direction(dir)
             .map_err(|e| wire_err("extrude direction", e))?;
     }
-    apply_planar_boolean(doc, eval, prism, args, raw)
-}
-
-fn apply_planar_boolean(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    prism: SketchPrismDefinition,
-    args: &featureargs::Extrude,
-    raw: &Value,
-) -> Result<SketchPrismDefinition, DomainError> {
-    let Some((op, key)) = resolve_planar_boolean_target(doc, eval, args, raw)? else {
-        return Ok(prism);
-    };
-    prism
-        .with_boolean_target(op, key)
-        .map_err(|e| wire_err("extrude boolean", e))
-}
-
-fn resolve_planar_boolean_target(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    args: &featureargs::Extrude,
-    raw: &Value,
-) -> Result<Option<(PrismBoolean, Vec<u8>)>, DomainError> {
-    if let Some(op) = parse_planar_boolean(args)? {
-        return resolve_explicit_body_key(doc, eval, raw).map(|key| Some((op, key)));
-    }
-    let Some(op) = parse_panel_boolean_choice(raw)? else {
-        return Ok(None);
-    };
-    Ok(resolve_panel_boolean_target(doc, eval, raw, op)?.map(|key| (op, key)))
-}
-
-fn parse_panel_boolean_choice(raw: &Value) -> Result<Option<PrismBoolean>, DomainError> {
-    let Some(choice) = raw.get("boolean").and_then(Value::as_str) else {
-        return Ok(None);
-    };
-    parse_boolean_name(choice)
-}
-
-fn resolve_panel_boolean_target(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    raw: &Value,
-    op: PrismBoolean,
-) -> Result<Option<Vec<u8>>, DomainError> {
-    if has_explicit_body_target(raw) || op != PrismBoolean::Join {
-        return resolve_explicit_body_key(doc, eval, raw).map(Some);
-    }
-    let evaluated = eval.evaluate(doc)?;
-    let bodies = evaluated.evaluation().ordered_bodies();
-    let Some(solid) = bodies.filter(|body| !body.is_surface()).last() else {
-        return Ok(None);
-    };
-    solid
-        .body_reference_key(evaluated.scope(), evaluated.document_guid())
-        .map(|key| Some(key.to_vec()))
-        .map_err(|err| wire_err("extrude boolean", err))
-}
-
-fn has_explicit_body_target(raw: &Value) -> bool {
-    raw.get("bodyKey").is_some_and(|v| !v.is_null())
-        || raw.get("bodyFeature").is_some_and(|v| !v.is_null())
-}
-
-fn resolve_explicit_body_key(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    raw: &Value,
-) -> Result<Vec<u8>, DomainError> {
-    validate_explicit_body_fields(raw)?;
-    resolve_body_key(doc, eval, raw)
-}
-
-fn validate_explicit_body_fields(raw: &Value) -> Result<(), DomainError> {
-    if let Some(val) = raw
-        .get("bodyKey")
-        .filter(|v| !v.is_null() && !v.is_string())
-    {
-        let msg = format!("got {val}; expected base64 string");
-        return Err(wire_err("bodyKey", msg));
-    }
-    if let Some(val) = raw
-        .get("bodyFeature")
-        .filter(|v| !v.is_null() && v.as_u64().is_none())
-    {
-        let msg = format!("got {val}; expected non-negative integer feature id");
-        return Err(wire_err("bodyFeature", msg));
-    }
-    Ok(())
+    boolean_target::apply_planar_boolean(doc, eval, prism, args, raw)
 }
 
 fn parse_planar_direction(
@@ -383,23 +294,6 @@ fn parse_planar_direction(
         other => Err(wire_err(
             format!("extrude direction {other:?}"),
             "positive, negative, flipped, or symmetric",
-        )),
-    }
-}
-
-fn parse_planar_boolean(args: &featureargs::Extrude) -> Result<Option<PrismBoolean>, DomainError> {
-    parse_boolean_name(&args.operation)
-}
-
-fn parse_boolean_name(raw: &str) -> Result<Option<PrismBoolean>, DomainError> {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "" | "new" | "newbody" | "new_body" | "newsolid" => Ok(None),
-        "join" => Ok(Some(PrismBoolean::Join)),
-        "cut" => Ok(Some(PrismBoolean::Cut)),
-        "intersect" => Ok(Some(PrismBoolean::Intersect)),
-        other => Err(wire_err(
-            format!("extrude operation {other:?}"),
-            "new, newBody, join, cut, or intersect",
         )),
     }
 }

@@ -122,6 +122,8 @@ fn block_with_top_circle() -> (DocumentEditHistory, Vec<u8>, Vec<u8>, SketchPris
         cut_target: None,
         join_target: None,
         intersection_target: None,
+        additional_target_bodies: Vec::new(),
+        auto_boolean_operation: None,
     })
     .unwrap();
     let token = history.begin("Extrusion1").unwrap();

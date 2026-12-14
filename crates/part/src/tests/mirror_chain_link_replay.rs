@@ -174,6 +174,8 @@ fn commit_extrude(
         cut_target: None,
         join_target,
         intersection_target: None,
+        additional_target_bodies: Vec::new(),
+        auto_boolean_operation: None,
     })
     .unwrap();
     let tok = history.begin(name).unwrap();

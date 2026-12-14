@@ -122,6 +122,8 @@ fn decal_validates_image_and_face_refuses_planar_wrap_and_reopens_v49() {
         cut_target: None,
         join_target: None,
         intersection_target: None,
+        additional_target_bodies: Vec::new(),
+        auto_boolean_operation: None,
     })
     .unwrap();
     let token = history.begin("Extrusion1").unwrap();

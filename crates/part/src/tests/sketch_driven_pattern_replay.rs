@@ -157,6 +157,8 @@ fn emboss_with_points_part(
         cut_target: None,
         join_target: None,
         intersection_target: None,
+        additional_target_bodies: Vec::new(),
+        auto_boolean_operation: None,
     })
     .unwrap();
     let tok = history.begin("Extrude1").unwrap();

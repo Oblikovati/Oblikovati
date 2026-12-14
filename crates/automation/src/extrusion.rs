@@ -312,7 +312,7 @@ fn prepare_extrusion_for_target(
     backend: &dyn ExtrudeRegionAccess,
     input: &ExtrudeArgs,
     additional: &[i64],
-    target: Option<(PrismBoolean, Vec<u8>)>,
+    target: Option<(PrismBoolean, boolean::BooleanTargetScope)>,
     datums: Option<&WorkGeometryEvaluation>,
     geom: &face_geom::ResolvedGeomTargets,
 ) -> Result<PreparedExtrusion, Error> {
@@ -323,11 +323,8 @@ fn prepare_extrusion_for_target(
         )));
     }
     let mut prepared = prepare_prism(guid, snapshot, backend, input, additional, datums, geom)?;
-    if let Some((operation, key)) = target {
-        prepared.definition = prepared
-            .definition
-            .with_boolean_target(operation, key)
-            .map_err(api_error)?;
+    if let Some((operation, scope)) = target {
+        prepared.definition = scope.apply(prepared.definition, operation)?;
     }
     if input.flip_side_to_cut {
         prepared.definition = prepared

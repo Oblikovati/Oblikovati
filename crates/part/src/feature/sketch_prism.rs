@@ -11,7 +11,9 @@ pub(crate) mod validation;
 mod wrapped;
 use super::work_geometry::{DatumAngle, DatumLength};
 use crate::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
-pub use boolean::{PrismBoolean, SketchPrismTarget};
+pub use boolean::{
+    PrismBoolean, SketchPrismTarget, parse_target_body_selectors, resolve_body_selector_index,
+};
 pub use end_condition::ExtrudeEndCondition;
 pub use error::{SketchPrismCause, SketchPrismError};
 pub use extent::{
@@ -54,6 +56,8 @@ pub struct SketchPrismDefinition {
     taper: Option<DatumAngle>,
     extent: Option<SketchPrismExtent>,
     boolean_target: Option<SketchPrismTarget>,
+    additional_boolean_targets: Vec<SketchPrismTarget>,
+    auto_boolean: Option<PrismBoolean>,
     flip_side_to_cut: bool,
 }
 /// Placement of the extrusion span relative to the source sketch plane.
@@ -91,6 +95,8 @@ impl SketchPrismDefinition {
             taper: None,
             extent: None,
             boolean_target: None,
+            additional_boolean_targets: Vec::new(),
+            auto_boolean: None,
             flip_side_to_cut: false,
         };
         validation::validate_sources(&definition).map_err(|cause| definition.decline(cause))?;
@@ -278,14 +284,7 @@ impl SketchPrismDefinition {
     /// # fn flip(def: SketchPrismDefinition) { let _cut = def.with_flip_side_to_cut(true); }
     /// ```
     pub fn with_flip_side_to_cut(mut self, flip: bool) -> Result<Self, SketchPrismError> {
-        if flip
-            && !matches!(
-                self.boolean_target
-                    .as_ref()
-                    .map(SketchPrismTarget::operation),
-                Some(PrismBoolean::Cut)
-            )
-        {
+        if flip && self.boolean_operation() != Some(PrismBoolean::Cut) {
             return Err(self.decline(SketchPrismCause::Definition(
                 "extrude flip side to cut: expected operation Cut".into(),
             )));
@@ -334,6 +333,8 @@ impl SketchPrismDefinition {
                 _ => false,
             }
             && self.boolean_target == other.boolean_target
+            && self.additional_boolean_targets == other.additional_boolean_targets
+            && self.auto_boolean == other.auto_boolean
             && self.flip_side_to_cut == other.flip_side_to_cut
             && match (self.taper, other.taper) {
                 (None, None) => true,

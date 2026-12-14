@@ -49,35 +49,166 @@ impl SketchPrismDefinition {
         self.with_boolean_target(PrismBoolean::Cut, key)
     }
 
-    /// Set the operation and exact body name. Example: `definition.with_boolean_target(PrismBoolean::Join, key)?`.
+    /// Set the operation and exact body name.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_prism::{PrismBoolean, SketchPrismDefinition};
+    /// # fn set(def: SketchPrismDefinition, key: Vec<u8>) { let _ = def.with_boolean_target(PrismBoolean::Join, key); }
+    /// ```
     pub fn with_boolean_target(
         mut self,
         operation: PrismBoolean,
         key: Vec<u8>,
     ) -> Result<Self, SketchPrismError> {
-        let (_, source) = reference_identity(&key, 4, &format!("extrude {operation} target"))
-            .map_err(|cause| self.decline(SketchPrismCause::Definition(cause)))?;
+        self.validate_boolean_operation(operation)?;
+        let target = self.build_prism_target(operation, key)?;
+        self.boolean_target = Some(target);
+        self.additional_boolean_targets.clear();
+        self.auto_boolean = None;
+        Ok(self)
+    }
+
+    /// Set the operation and one or more distinct target body keys (#4356).
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_prism::{PrismBoolean, SketchPrismDefinition};
+    /// # fn set(def: SketchPrismDefinition, keys: Vec<Vec<u8>>) { let _ = def.with_boolean_targets(PrismBoolean::Cut, keys); }
+    /// ```
+    pub fn with_boolean_targets(
+        mut self,
+        operation: PrismBoolean,
+        keys: Vec<Vec<u8>>,
+    ) -> Result<Self, SketchPrismError> {
+        self.validate_boolean_operation(operation)?;
+        let targets = self.build_unique_targets(operation, keys)?;
+        let mut iter = targets.into_iter();
+        self.boolean_target = iter.next();
+        self.additional_boolean_targets = iter.collect();
+        self.auto_boolean = None;
+        Ok(self)
+    }
+
+    /// Set an auto-scoped Boolean that affects every intersected solid body (#4356).
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_prism::{PrismBoolean, SketchPrismDefinition};
+    /// # fn set(def: SketchPrismDefinition) { let _ = def.with_auto_boolean(PrismBoolean::Cut); }
+    /// ```
+    pub fn with_auto_boolean(mut self, operation: PrismBoolean) -> Result<Self, SketchPrismError> {
+        self.validate_boolean_operation(operation)?;
+        self.boolean_target = None;
+        self.additional_boolean_targets.clear();
+        self.auto_boolean = Some(operation);
+        Ok(self)
+    }
+
+    /// Read the effective Boolean operation across explicit or auto-scoped targets (#4356).
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_prism::SketchPrismDefinition;
+    /// # fn inspect(def: &SketchPrismDefinition) { let _op = def.boolean_operation(); }
+    /// ```
+    pub fn boolean_operation(&self) -> Option<PrismBoolean> {
+        self.boolean_target
+            .as_ref()
+            .map(SketchPrismTarget::operation)
+            .or(self.auto_boolean)
+    }
+
+    /// Read additional explicit target bodies beyond the primary target (#4356).
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_prism::SketchPrismDefinition;
+    /// # fn inspect(def: &SketchPrismDefinition) { let _extra = def.additional_boolean_targets(); }
+    /// ```
+    pub fn additional_boolean_targets(&self) -> &[SketchPrismTarget] {
+        &self.additional_boolean_targets
+    }
+
+    /// Return whether the extrusion auto-scopes to all intersected solid bodies (#4356).
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_prism::SketchPrismDefinition;
+    /// # fn inspect(def: &SketchPrismDefinition) { let _auto = def.is_auto_boolean(); }
+    /// ```
+    pub fn is_auto_boolean(&self) -> bool {
+        self.auto_boolean.is_some()
+    }
+
+    /// Iterate all explicit Boolean targets in authored order (#4356).
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_prism::SketchPrismDefinition;
+    /// # fn inspect(def: &SketchPrismDefinition) { let _count = def.all_boolean_targets().count(); }
+    /// ```
+    pub fn all_boolean_targets(&self) -> impl Iterator<Item = &SketchPrismTarget> {
+        self.boolean_target
+            .iter()
+            .chain(self.additional_boolean_targets.iter())
+    }
+
+    fn validate_boolean_operation(&self, operation: PrismBoolean) -> Result<(), SketchPrismError> {
         if operation != PrismBoolean::Cut
             && matches!(
                 self.extent(),
                 Some(super::SketchPrismExtent::ThroughAll { .. })
             )
         {
-            return Err(self.decline(SketchPrismCause::Definition(
-                "through-all extent: expected operation Cut".into(),
-            )));
+            return Err(self.decline(SketchPrismCause::Definition(format!(
+                "through-all extent with {operation}: expected operation Cut"
+            ))));
         }
         if self.flip_side_to_cut && operation != PrismBoolean::Cut {
-            return Err(self.decline(SketchPrismCause::Definition(
-                "extrude flip side to cut: expected operation Cut".into(),
-            )));
+            return Err(self.decline(SketchPrismCause::Definition(format!(
+                "extrude flip side to cut with {operation}: expected operation Cut"
+            ))));
         }
-        self.boolean_target = Some(SketchPrismTarget {
+        Ok(())
+    }
+
+    fn build_prism_target(
+        &self,
+        operation: PrismBoolean,
+        key: Vec<u8>,
+    ) -> Result<SketchPrismTarget, SketchPrismError> {
+        let (_, source) = reference_identity(&key, 4, &format!("extrude {operation} target"))
+            .map_err(|cause| self.decline(SketchPrismCause::Definition(cause)))?;
+        Ok(SketchPrismTarget {
             operation,
             key,
             source,
-        });
-        Ok(self)
+        })
+    }
+
+    fn build_unique_targets(
+        &self,
+        operation: PrismBoolean,
+        keys: Vec<Vec<u8>>,
+    ) -> Result<Vec<SketchPrismTarget>, SketchPrismError> {
+        if keys.is_empty() {
+            return Err(self.decline(SketchPrismCause::Definition(format!(
+                "extrude {operation} targets []: expected at least one target body key"
+            ))));
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        let mut targets = Vec::with_capacity(keys.len());
+        for key in keys {
+            if !seen.insert(key.clone()) {
+                return Err(self.decline(SketchPrismCause::Definition(format!(
+                    "extrude {operation} target duplicate ({} bytes): expected distinct body keys",
+                    key.len()
+                ))));
+            }
+            targets.push(self.build_prism_target(operation, key)?);
+        }
+        Ok(targets)
     }
     /// Read the target for Cut. Example: `definition.cut_target()` before resolving Through All.
     pub fn cut_target(&self) -> Option<&SketchPrismTarget> {
@@ -88,4 +219,84 @@ impl SketchPrismDefinition {
     pub fn boolean_target(&self) -> Option<&SketchPrismTarget> {
         self.boolean_target.as_ref()
     }
+}
+
+/// Validate a JSON array of target body selectors (`targetBodies`) into trimmed non-empty strings (#4356).
+///
+/// # Example
+/// ```
+/// use oblikovati_part::legacy::feature::sketch_prism::parse_target_body_selectors;
+/// let vals = vec![serde_json::json!("Solid1"), serde_json::json!("Solid2")];
+/// assert_eq!(parse_target_body_selectors(&vals).unwrap(), vec!["Solid1", "Solid2"]);
+/// ```
+pub fn parse_target_body_selectors(values: &[serde_json::Value]) -> Result<Vec<String>, String> {
+    if values.is_empty() {
+        return Err(
+            "extrude targetBodies []: expected a non-empty array of body names or keys".into(),
+        );
+    }
+    values
+        .iter()
+        .enumerate()
+        .map(|(idx, item)| parse_one_target_body_selector(idx, item))
+        .collect()
+}
+
+fn parse_one_target_body_selector(idx: usize, item: &serde_json::Value) -> Result<String, String> {
+    let trimmed = item.as_str().map(str::trim).filter(|s| !s.is_empty());
+    trimmed.map(str::to_owned).ok_or_else(|| {
+        format!(
+            "extrude targetBodies[{idx}] got {item}: expected a non-empty body name or key string"
+        )
+    })
+}
+
+/// Resolve one body selector string against `(name, key_hex)` candidates (#4356).
+///
+/// # Example
+/// ```
+/// use oblikovati_part::legacy::feature::sketch_prism::resolve_body_selector_index;
+/// let cands = vec![("Solid1".to_owned(), "aa".to_owned()), ("Solid2".to_owned(), "bb".to_owned())];
+/// assert_eq!(resolve_body_selector_index("Solid2", &cands, "targetBodies").unwrap(), 1);
+/// ```
+pub fn resolve_body_selector_index(
+    selector: &str,
+    candidates: &[(String, String)],
+    field: &str,
+) -> Result<usize, String> {
+    let matched = candidates
+        .iter()
+        .position(|(_, hex)| hex.eq_ignore_ascii_case(selector))
+        .or_else(|| candidates.iter().position(|(name, _)| name == selector))
+        .or_else(|| find_unique_ci_name(selector, candidates));
+    matched.ok_or_else(|| {
+        let available = format_candidate_list(candidates);
+        format!(
+            "extrude {field} {selector:?}: no matching solid body found; available bodies: {available}"
+        )
+    })
+}
+
+fn find_unique_ci_name(selector: &str, candidates: &[(String, String)]) -> Option<usize> {
+    let ci: Vec<usize> = candidates
+        .iter()
+        .enumerate()
+        .filter(|(_, (name, _))| name.eq_ignore_ascii_case(selector))
+        .map(|(i, _)| i)
+        .collect();
+    match ci.as_slice() {
+        [only] => Some(*only),
+        _ => None,
+    }
+}
+
+fn format_candidate_list(candidates: &[(String, String)]) -> String {
+    if candidates.is_empty() {
+        return "none".into();
+    }
+    candidates
+        .iter()
+        .map(|(name, hex)| format!("{name} (key={hex})"))
+        .collect::<Vec<_>>()
+        .join(", ")
 }

@@ -67,13 +67,10 @@ fn track_replacement(
     definition: &PartFeatureDefinition,
 ) {
     let source = match definition {
-        PartFeatureDefinition::SketchPrism(prism) => match prism.boolean_target() {
-            Some(target) => target.source(),
-            None => {
-                owners.insert(id, id);
-                return;
-            }
-        },
+        PartFeatureDefinition::SketchPrism(prism) => {
+            track_prism_replacement(owners, id, prism);
+            return;
+        }
         PartFeatureDefinition::SketchLoft(_) => {
             owners.insert(id, id);
             return;
@@ -200,6 +197,31 @@ fn track_replacement(
         PartFeatureDefinition::DeleteBody(delete) => delete.source(),
         _ => return,
     };
+    reassign_owner(owners, source, id);
+}
+
+fn track_prism_replacement(
+    owners: &mut BTreeMap<FeatureId, FeatureId>,
+    id: FeatureId,
+    prism: &crate::feature::sketch_prism::SketchPrismDefinition,
+) {
+    if prism.is_auto_boolean() {
+        for owner in owners.values_mut() {
+            *owner = id;
+        }
+        owners.insert(id, id);
+        return;
+    }
+    if prism.boolean_target().is_none() {
+        owners.insert(id, id);
+        return;
+    }
+    for target in prism.all_boolean_targets() {
+        reassign_owner(owners, target.source(), id);
+    }
+}
+
+fn reassign_owner(owners: &mut BTreeMap<FeatureId, FeatureId>, source: FeatureId, id: FeatureId) {
     let Some(previous) = owners.get(&source).copied() else {
         return;
     };
