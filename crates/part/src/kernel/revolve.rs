@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exact planar-profile revolutions backed by Martensite construction history.
+mod placement;
 mod solid;
 
 fn matches_selection(

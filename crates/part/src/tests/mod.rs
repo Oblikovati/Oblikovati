@@ -50,6 +50,8 @@ mod profile_regions;
 mod release_probe;
 mod repair_bodies;
 mod revolve;
+mod revolve_mirrored_circle_4353;
+mod revolve_stepped_cut_4355;
 mod rib;
 mod sketch3d_downstream_features;
 mod sketch3d_loft_extrude;
