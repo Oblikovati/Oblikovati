@@ -106,7 +106,7 @@ impl SpatialSketchHelix {
     ///
     /// # Example
     /// ```no_run
-    /// # use oblikovati_sketch::spatial_sketch::SpatialSketchHelix;
+    /// # use oblikovati_sketch::legacy::spatial_sketch::SpatialSketchHelix;
     /// # fn cmp(a: &SpatialSketchHelix, b: &SpatialSketchHelix) -> bool { a.same_recipe(b) }
     /// ```
     pub fn same_recipe(&self, other: &Self) -> bool {
@@ -214,7 +214,7 @@ impl SpatialSketchHelix {
     ///
     /// # Example
     /// ```no_run
-    /// # use oblikovati_sketch::spatial_sketch::SpatialSketchHelix;
+    /// # use oblikovati_sketch::legacy::spatial_sketch::SpatialSketchHelix;
     /// # fn tan(h: &SpatialSketchHelix) { let _ = h.tangent_at(0.0); }
     /// ```
     pub fn tangent_at(&self, turn: f64) -> Result<[f64; 3], String> {
