@@ -105,6 +105,7 @@ impl SketchPrismDefinition {
             additional_boolean_targets: Vec::new(),
             auto_boolean: None,
             flip_side_to_cut: false,
+            thin_feature: None,
         };
         validation::validate_sources(&definition).map_err(|cause| definition.decline(cause))?;
         Ok(definition)
@@ -132,6 +133,7 @@ impl SketchPrismDefinition {
             additional_boolean_targets: Vec::new(),
             auto_boolean: None,
             flip_side_to_cut: false,
+            thin_feature: None,
         };
         validation::validate_sources(&definition).map_err(|cause| definition.decline(cause))?;
         Ok(definition)

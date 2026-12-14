@@ -12,7 +12,7 @@ use crate::feature::{
 use crate::kernel::{
     EvaluationEntity as Entity, EvaluationFailure, EvaluationFailureKind as Kind,
     EvaluationPhase as Phase, PrismAchievedTolerance, PrismResolution, PrismResolutionPolicy,
-    sketch_prism::{intersecting::ResolvedRegionList, regions::resolved_region_list},
+    sketch_prism::intersecting::ResolvedRegionList,
 };
 use crate::sketch::SketchPlane;
 use martensite_tkbo::profile_extrusion::PlanarRegion;
@@ -80,8 +80,11 @@ pub fn build_revolve(
     let plane = input.sketch.plane;
     let resolution = policy.for_sketch(&input.sketch)?;
     let span = resolve_canonical_span(&input)?;
-    let regions = canonical_regions(input.sketch, resolution)?;
-    let region = selected_region(regions.as_deref(), input.selection)?;
+    let (regions, selection) =
+        crate::kernel::sketch_prism::thin_profile::resolve_canonical_revolve_regions(
+            &input, resolution,
+        )?;
+    let region = selected_region(regions.as_deref(), &selection)?;
     let edges = region_edges(region);
     let (profile, edges) =
         rotate_source(region.face().as_ref(), &edges, span.axis, span.start_offset)?;
@@ -103,8 +106,11 @@ pub fn build_surface_revolve(
     let plane = input.sketch.plane;
     let resolution = policy.for_sketch(&input.sketch)?;
     let span = resolve_canonical_span(&input)?;
-    let regions = canonical_regions(input.sketch, resolution)?;
-    let region = selected_region(regions.as_deref(), input.selection)?;
+    let (regions, selection) =
+        crate::kernel::sketch_prism::thin_profile::resolve_canonical_revolve_regions(
+            &input, resolution,
+        )?;
+    let region = selected_region(regions.as_deref(), &selection)?;
     let wire = outer_wire(region.face()).map_err(|cause| {
         Phase::Profile.native(
             Entity::Body,
@@ -118,15 +124,6 @@ pub fn build_surface_revolve(
     let (shell, faces, start_trim, end_trim) =
         place_surface_revolve(plane, shell, faces, start_trim, end_trim)?;
     checked_surface_candidate(shell, faces, start_trim, end_trim, resolution)
-}
-
-fn canonical_regions(
-    mut sketch: crate::history::ResolvedDocumentSketch<'_>,
-    resolution: PrismResolution,
-) -> Result<Option<std::sync::Arc<ResolvedRegionList>>, EvaluationFailure> {
-    // Certify in canonical XY so tilted-plane profiles avoid self-join declines (#4212, #4355).
-    sketch.plane = SketchPlane::xy();
-    resolved_region_list(sketch, PrismResolutionPolicy::Fixed(resolution))
 }
 
 fn resolve_canonical_span(

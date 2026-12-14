@@ -16,6 +16,7 @@ pub struct ResolvedSketchRevolve<'a> {
     pub full: bool,
     pub direction: SketchRevolveDirection,
     pub surface: bool,
+    pub thin_feature: Option<ResolvedThinFeature>,
 }
 
 impl SketchRevolveDefinition {
@@ -79,6 +80,11 @@ impl SketchRevolveDefinition {
                 .transpose()?;
             (primary, secondary)
         };
+        let thin_feature = self
+            .thin_feature
+            .map(|spec| spec.resolve(&snapshot.parameters))
+            .transpose()
+            .map_err(|cause| self.decline(SketchRevolveCause::Definition(cause)))?;
         Ok(ResolvedSketchRevolve {
             sketch,
             selection: &self.selection,
@@ -88,6 +94,7 @@ impl SketchRevolveDefinition {
             full: self.full,
             direction: self.direction,
             surface: self.surface,
+            thin_feature,
         })
     }
 
@@ -112,6 +119,9 @@ impl SketchRevolveDefinition {
         );
         if let Some((_, _, source)) = self.boolean_target() {
             keys.insert(FeatureReadKey::Feature(source));
+        }
+        if let Some(thin) = self.thin_feature {
+            thin.collect_reads(&mut keys);
         }
         Ok(FeatureReadFootprint::new(
             keys,

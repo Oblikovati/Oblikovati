@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Authored sources for a Sweep, with current geometry resolved during replay.
 mod boolean;
+mod paths;
 #[path = "sketch_sweep_resolve.rs"]
 mod resolve;
 #[path = "sketch_sweep_spatial.rs"]
@@ -8,6 +9,7 @@ pub(crate) mod spatial;
 use super::{
     FeatureId, FeatureReadFootprint, FeatureReadKey,
     sketch_prism::{SketchDirectedCurve, SketchPrismSelection, validation::validate_selection},
+    thin_feature::{ResolvedThinFeature, ThinFeatureSpec},
     work_geometry::{DatumAngle, DatumLength},
 };
 use crate::{
@@ -17,6 +19,7 @@ use crate::{
 };
 pub use boolean::SweepBooleanRecipe;
 use boolean::target_version;
+pub use paths::{planar_sweep_paths, resolve_sweep_path_by_index, spatial_sweep_paths};
 use std::{collections::BTreeSet, fmt};
 
 const VERSION: u32 = 1;
@@ -24,6 +27,7 @@ const TAPER_VERSION: u32 = 2;
 const FIXED_VERSION: u32 = 3;
 const TWIST_VERSION: u32 = 4;
 const SURFACE_VERSION: u32 = 7;
+const THIN_VERSION: u32 = 8;
 
 /// How the source profile is transported along a Sweep path.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -59,6 +63,8 @@ pub struct SketchSweepRecipe {
     pub boolean_target: Option<SweepBooleanRecipe>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub surface: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thin_feature: Option<ThinFeatureSpec>,
 }
 
 /// A validated Sweep recipe without evaluated or cached geometry.
@@ -127,6 +133,7 @@ pub struct ResolvedSketchSweep<'a> {
     pub twist: f64,
     pub orientation: SketchSweepOrientation,
     pub surface: bool,
+    pub thin_feature: Option<ResolvedThinFeature>,
 }
 
 /// Source and placement failures have different remedies when editing a Sweep.
@@ -194,6 +201,7 @@ impl SketchSweepDefinition {
             join_target: None,
             boolean_target: None,
             surface: false,
+            thin_feature: None,
         })
     }
 
@@ -285,17 +293,39 @@ impl SketchSweepDefinition {
         validate_selection(&recipe.profile)
             .map_err(|cause| SketchSweepError::Definition(format!("sweep profile: {cause}")))?;
         require_path(&recipe.path)?;
-        if let Some(taper) = recipe.taper {
-            taper.validate_source().map_err(taper_error)?;
-            if let DatumLength::Constant(angle) = taper.source() {
-                require_taper_range(angle)?;
-            }
-        }
-        if let Some(twist) = recipe.twist {
-            twist.validate_source().map_err(twist_error)?;
-        }
+        validate_optional_drivers(&recipe)?;
         let source = boolean::target_source(&recipe)?;
         Ok(Self(recipe, source))
+    }
+
+    /// Attach or clear thin-feature wall thickness on this Sweep (#4361).
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_sweep::SketchSweepDefinition;
+    /// # fn clear(sweep: SketchSweepDefinition) { let _s = sweep.with_thin_feature(None); }
+    /// ```
+    pub fn with_thin_feature(
+        self,
+        thin_feature: Option<ThinFeatureSpec>,
+    ) -> Result<Self, SketchSweepError> {
+        let mut recipe = SketchSweepRecipe {
+            thin_feature,
+            ..self.0
+        };
+        recipe.version = recipe_version(&recipe)?;
+        Self::from_recipe(recipe)
+    }
+
+    /// Read the optional thin-feature wall specification (#4361).
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_sweep::SketchSweepDefinition;
+    /// # fn inspect(sweep: &SketchSweepDefinition) { let _t = sweep.thin_feature(); }
+    /// ```
+    pub fn thin_feature(&self) -> Option<ThinFeatureSpec> {
+        self.0.thin_feature
     }
 
     /// Borrow the versioned persisted Sweep recipe.
@@ -333,21 +363,45 @@ impl SketchSweepDefinition {
     }
 
     pub(super) fn source_reads(&self) -> FeatureReadFootprint {
-        FeatureReadFootprint::new(
-            [self.0.profile_sketch, self.0.path_sketch]
-                .into_iter()
-                .map(|owner| FeatureReadKey::Sketch(owner.0))
-                .chain(
-                    [self.0.taper, self.0.twist]
-                        .into_iter()
-                        .flatten()
-                        .filter_map(DatumAngle::parameter_id)
-                        .map(FeatureReadKey::Parameter),
-                )
-                .chain(self.1.map(FeatureReadKey::Feature)),
-            false,
-        )
+        let mut keys: BTreeSet<FeatureReadKey> = [self.0.profile_sketch, self.0.path_sketch]
+            .into_iter()
+            .map(|owner| FeatureReadKey::Sketch(owner.0))
+            .chain(
+                [self.0.taper, self.0.twist]
+                    .into_iter()
+                    .flatten()
+                    .filter_map(DatumAngle::parameter_id)
+                    .map(FeatureReadKey::Parameter),
+            )
+            .chain(self.1.map(FeatureReadKey::Feature))
+            .collect();
+        if let Some(thin) = self.0.thin_feature {
+            thin.collect_reads(&mut keys);
+        }
+        FeatureReadFootprint::new(keys, false)
     }
+}
+
+fn validate_optional_drivers(recipe: &SketchSweepRecipe) -> Result<(), SketchSweepError> {
+    if let Some(taper) = recipe.taper {
+        taper.validate_source().map_err(taper_error)?;
+        if let DatumLength::Constant(angle) = taper.source() {
+            require_taper_range(angle)?;
+        }
+    }
+    if let Some(twist) = recipe.twist {
+        twist.validate_source().map_err(twist_error)?;
+    }
+    if let Some(thin) = recipe.thin_feature {
+        if recipe.surface {
+            return Err(SketchSweepError::Definition(
+                "surface Sweep: expected no thin_feature on a surface output".into(),
+            ));
+        }
+        thin.validate_sources()
+            .map_err(|cause| SketchSweepError::Definition(format!("sweep thin: {cause}")))?;
+    }
+    Ok(())
 }
 
 fn recipe_version(recipe: &SketchSweepRecipe) -> Result<u32, SketchSweepError> {

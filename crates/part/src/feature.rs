@@ -59,6 +59,7 @@ mod suppression;
 pub mod surface_trim;
 pub mod surfacing_feature;
 pub mod thicken_offset;
+pub mod thin_feature;
 pub mod thread;
 pub mod ucs;
 pub mod unwrap;

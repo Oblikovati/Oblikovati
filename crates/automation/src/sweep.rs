@@ -9,12 +9,14 @@ use oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::{
         FeatureId,
-        sketch_prism::{PrismBoolean, SketchDirectedCurve},
-        sketch_sweep::SketchSweepDefinition,
+        sketch_prism::PrismBoolean,
+        sketch_sweep::{
+            SketchSweepDefinition, planar_sweep_paths, resolve_sweep_path_by_index,
+            spatial_sweep_paths,
+        },
         work_geometry::WorkGeometryEvaluation,
     },
     history::{DocumentSnapshot, RecipeReservations},
-    sketch::{OwnedSketchGeometry, Sketch2D, SketchEntityId},
 };
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
@@ -24,6 +26,7 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     replay: Option<&mut dyn crate::PartUpdateAccess<O, W, F>>,
     request: AddFeatureArgs,
 ) -> Result<Vec<u8>, Error> {
+    let raw_args = request.args.0.clone();
     let input: Sweep =
         crate::part_feature_transaction::decode_feature_args(request, "sweep", "Sweep")?;
     let (document, owner, policy, datums, guid) =
@@ -36,7 +39,9 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         .session(document)
         .map_err(api_error)?
         .snapshot();
-    let prepared = prepare_sweep_for_target(snapshot, &datums, policy, &input, target)?;
+    let thin = crate::extrusion::parse_thin_feature_json(snapshot, raw_args.as_ref())?;
+    let prepared =
+        prepare_sweep_for_target_with_thin(snapshot, &datums, policy, &input, target, thin)?;
     crate::part_feature_transaction::commit_blend_feature(
         files,
         owner,
@@ -128,14 +133,14 @@ pub fn automatic_sweep(
         .enumerate()
         .filter(|(_, sketch)| sketch.visible())
     {
-        if straight_path(sketch.geometry()).is_some() {
-            paths.push(i64::try_from(index).ok()?);
-        } else if let Ok(regions) =
-            certified_sketch_regions_with_datums(snapshot, sketch.id(), policy, datums)
-        {
+        let regions = certified_sketch_regions_with_datums(snapshot, sketch.id(), policy, datums)
+            .unwrap_or_default();
+        if !regions.is_empty() {
             for region in 0..regions.len() {
                 profiles.push((i64::try_from(index).ok()?, i64::try_from(region).ok()?));
             }
+        } else if planar_sweep_paths(sketch.geometry()).len() == 1 {
+            paths.push(i64::try_from(index).ok()?);
         }
     }
     let planar_count = snapshot.sketches.sketches().len();
@@ -146,7 +151,7 @@ pub fn automatic_sweep(
         .enumerate()
         .filter(|(_, sketch)| sketch.visible())
     {
-        if spatial.helices().len() == 1 {
+        if spatial_sweep_paths(spatial).len() == 1 {
             paths.push(i64::try_from(planar_count + index).ok()?);
         }
     }
@@ -184,32 +189,82 @@ pub fn prepare_sweep_for_target(
     input: &Sweep,
     target: Option<Vec<u8>>,
 ) -> Result<PreparedSweep, Error> {
+    prepare_sweep_for_target_with_thin(snapshot, datums, policy, input, target, None)
+}
+
+fn prepare_sweep_for_target_with_thin(
+    snapshot: &DocumentSnapshot,
+    datums: &WorkGeometryEvaluation,
+    policy: PrismResolutionPolicy,
+    input: &Sweep,
+    target: Option<Vec<u8>>,
+    thin: Option<oblikovati_model::feature::thin_feature::ThinFeatureSpec>,
+) -> Result<PreparedSweep, Error> {
     validate_options(input)?;
     let profile_sketch = sketch_index(snapshot, input.sketch_index)?;
-    let regions = certified_sketch_regions_with_datums(snapshot, profile_sketch, policy, datums)
-        .map_err(api_error)?;
-    let profile = usize::try_from(input.profile_index)
-        .ok()
-        .and_then(|index| regions.get(index))
-        .ok_or_else(|| {
-            Error(format!(
-                "sweep profile index {}: expected one of {} closed regions",
-                input.profile_index,
-                regions.len()
-            ))
-        })?;
-    let (path_sketch, curve) =
-        resolve_path_source(snapshot, input.path_sketch_index, input.path_index)?;
-    let definition = SketchSweepDefinition::new(
+    let selection = resolve_sweep_profile_selection(
+        snapshot,
+        datums,
+        policy,
         profile_sketch,
-        profile.selection(),
-        path_sketch,
-        vec![SketchDirectedCurve {
-            curve,
-            reversed: false,
-        }],
+        input.profile_index,
+        thin.is_some(),
+    )?;
+    let (path_sketch, traversal) = resolve_sweep_path_by_index(
+        &snapshot.part_eval_snapshot(),
+        input.path_sketch_index,
+        input.path_index,
     )
     .map_err(api_error)?;
+    let definition = SketchSweepDefinition::new(profile_sketch, selection, path_sketch, traversal)
+        .map_err(api_error)?;
+    let definition = apply_sweep_modifiers(snapshot, definition, input, target, thin)?;
+    definition
+        .resolve(&snapshot.part_eval_snapshot(), datums)
+        .map_err(api_error)?;
+    Ok(PreparedSweep {
+        name: crate::fillet::next_name(snapshot, "Sweep")?,
+        definition,
+    })
+}
+
+fn resolve_sweep_profile_selection(
+    snapshot: &DocumentSnapshot,
+    datums: &WorkGeometryEvaluation,
+    policy: PrismResolutionPolicy,
+    profile_sketch: DocumentSketchId,
+    profile_index: i64,
+    allow_open: bool,
+) -> Result<oblikovati_model::feature::sketch_prism::SketchPrismSelection, Error> {
+    let idx = usize::try_from(profile_index).map_err(|_| {
+        Error(format!(
+            "sweep profile index {profile_index}: expected non-negative index"
+        ))
+    })?;
+    match certified_sketch_regions_with_datums(snapshot, profile_sketch, policy, datums) {
+        Ok(regions) if idx < regions.len() => Ok(regions[idx].selection()),
+        Err(err) if !allow_open => Err(api_error(err)),
+        Ok(regions) if !allow_open => Err(Error(format!(
+            "sweep profile index {profile_index}: expected one of {} closed regions",
+            regions.len()
+        ))),
+        _ => crate::extrusion::resolve_open_sketch_profile(
+            snapshot,
+            profile_sketch,
+            idx,
+            None,
+            "sweep",
+        ),
+    }
+}
+
+fn apply_sweep_modifiers(
+    snapshot: &DocumentSnapshot,
+    definition: SketchSweepDefinition,
+    input: &Sweep,
+    target: Option<Vec<u8>>,
+    thin: Option<oblikovati_model::feature::thin_feature::ThinFeatureSpec>,
+) -> Result<SketchSweepDefinition, Error> {
     let definition = if input.orientation == "parallelToOriginalProfile" {
         definition.with_fixed_orientation()
     } else if input.taper.trim().is_empty() {
@@ -222,25 +277,28 @@ pub fn prepare_sweep_for_target(
     } else {
         prepare_sweep_twist(snapshot, definition, &input.twist)?
     };
-    let definition = match (input.operation.as_str(), target) {
+    let definition = apply_sweep_boolean(definition, input.operation.as_str(), target)?;
+    if thin.is_some() {
+        return definition.with_thin_feature(thin).map_err(api_error);
+    }
+    Ok(definition)
+}
+
+fn apply_sweep_boolean(
+    definition: SketchSweepDefinition,
+    operation: &str,
+    target: Option<Vec<u8>>,
+) -> Result<SketchSweepDefinition, Error> {
+    match (operation, target) {
         ("join", Some(key)) => definition
             .with_boolean_target(PrismBoolean::Join, key)
-            .map_err(api_error)?,
+            .map_err(api_error),
         ("cut", Some(key)) => definition
             .with_boolean_target(PrismBoolean::Cut, key)
-            .map_err(api_error)?,
-        ("join" | "cut", None) => {
-            return Err(Error("sweep Boolean: expected a named target body".into()));
-        }
-        (_, _) => definition,
-    };
-    definition
-        .resolve(&snapshot.part_eval_snapshot(), datums)
-        .map_err(api_error)?;
-    Ok(PreparedSweep {
-        name: crate::fillet::next_name(snapshot, "Sweep")?,
-        definition,
-    })
+            .map_err(api_error),
+        ("join" | "cut", None) => Err(Error("sweep Boolean: expected a named target body".into())),
+        _ => Ok(definition),
+    }
 }
 
 /// Resolve a taper expression for a Sweep draft. Example: `prepare_sweep_taper(snapshot, definition, "5 deg")?`.
@@ -303,67 +361,6 @@ fn validate_options(input: &Sweep) -> Result<(), Error> {
         return Err(Error("sweep options: expected New Solid, Join or Cut with Follow Path or Fixed orientation, without a guide or station overrides".into()));
     }
     Ok(())
-}
-
-fn straight_path(geometry: &Sketch2D) -> Option<SketchEntityId> {
-    let index = geometry.read_index();
-    let mut curves = index.entity_ids().iter().copied().filter_map(|id| {
-        if index.is_construction(id).ok()? {
-            return None;
-        }
-        let entity = index.entity(id).ok()?;
-        (!matches!(entity, OwnedSketchGeometry::Point(_))).then_some((id, entity))
-    });
-    let (id, OwnedSketchGeometry::Line(_)) = curves.next()? else {
-        return None;
-    };
-    curves.next().is_none().then_some(id)
-}
-
-fn resolve_path_source(
-    snapshot: &DocumentSnapshot,
-    path_sketch_index: i64,
-    path_index: i64,
-) -> Result<(DocumentSketchId, SketchEntityId), Error> {
-    let planar_len = snapshot.sketches.sketches().len();
-    let idx = usize::try_from(path_sketch_index).map_err(|_| {
-        Error(format!(
-            "sweep path sketch index {path_sketch_index}: expected a non-negative index"
-        ))
-    })?;
-    if idx < planar_len {
-        let path_sketch = snapshot.sketches.sketches()[idx].id();
-        let path = snapshot.sketches.get(path_sketch).map_err(api_error)?;
-        let curve = straight_path(path.geometry())
-            .filter(|_| path_index == 0)
-            .ok_or_else(|| {
-                Error(format!(
-                    "sweep path index {path_index}: expected index 0 on a sketch containing one non-construction line"
-                ))
-            })?;
-        return Ok((path_sketch, curve));
-    }
-    let spatial_idx = idx - planar_len;
-    let spatial = snapshot
-        .sketches
-        .spatial_sketches()
-        .get(spatial_idx)
-        .ok_or_else(|| {
-            Error(format!(
-                "sweep path sketch index {path_sketch_index}: expected an index in 0..{}",
-                planar_len + snapshot.sketches.spatial_sketches().len()
-            ))
-        })?;
-    let curve = usize::try_from(path_index)
-        .ok()
-        .and_then(|i| spatial.helices().get(i))
-        .map(|helix| helix.id)
-        .ok_or_else(|| {
-            Error(format!(
-                "sweep spatial path index {path_index}: expected an existing helical curve"
-            ))
-        })?;
-    Ok((spatial.id(), curve))
 }
 
 fn sketch_index(snapshot: &DocumentSnapshot, index: i64) -> Result<DocumentSketchId, Error> {

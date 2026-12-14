@@ -32,6 +32,8 @@ pub struct SketchPrismRecipe {
     pub auto_boolean_operation: Option<PrismBoolean>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub flip_side_to_cut: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thin_feature: Option<ThinFeatureSpec>,
 }
 impl SketchPrismDefinition {
     /// Capture only authored inputs; example: `serde_json::to_string(&definition.recipe())?`.
@@ -58,6 +60,7 @@ impl SketchPrismDefinition {
                 has_boolean,
                 self.flip_side_to_cut,
                 has_multibody,
+                self.thin_feature.is_some(),
             ),
             sketch: self.sketch,
             selection: self.selection.clone(),
@@ -74,6 +77,7 @@ impl SketchPrismDefinition {
             additional_target_bodies,
             auto_boolean_operation: self.auto_boolean,
             flip_side_to_cut: self.flip_side_to_cut,
+            thin_feature: self.thin_feature,
         }
     }
     /// Validate the saved version and sources before adoption; example: `SketchPrismDefinition::from_recipe(&recipe)?`.
@@ -92,6 +96,7 @@ impl SketchPrismDefinition {
             has_boolean,
             recipe.flip_side_to_cut,
             has_multibody,
+            recipe.thin_feature.is_some(),
         );
         if recipe.version != expected {
             return Err(SketchPrismError {
@@ -116,7 +121,8 @@ impl SketchPrismDefinition {
         definition
             .with_additional_outputs(recipe.additional_outputs.clone())?
             .with_saved_target(recipe)?
-            .with_flip_side_to_cut(recipe.flip_side_to_cut)
+            .with_flip_side_to_cut(recipe.flip_side_to_cut)?
+            .with_thin_feature(recipe.thin_feature)
     }
     fn with_saved_target(self, recipe: &SketchPrismRecipe) -> Result<Self, SketchPrismError> {
         let explicit = extract_explicit_recipe_target(recipe)
@@ -254,6 +260,7 @@ fn extract_explicit_recipe_target(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn prism_recipe_version(
     extent: Option<&SketchPrismExtent>,
     tapered: bool,
@@ -262,12 +269,14 @@ fn prism_recipe_version(
     has_boolean: bool,
     flip_side_to_cut: bool,
     has_multibody: bool,
+    has_thin: bool,
 ) -> u32 {
     let v6 = flip_side_to_cut
         || matches!(extent, Some(SketchPrismExtent::Directional { .. }))
         || (has_additional_outputs && has_boolean);
     let from_plane = matches!(extent, Some(SketchPrismExtent::DistanceFromPlane { .. }));
     [
+        (has_thin, 8),
         (has_multibody, 7),
         (v6, 6),
         (has_additional_outputs, 5),

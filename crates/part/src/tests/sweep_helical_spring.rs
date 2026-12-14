@@ -98,6 +98,7 @@ fn build_spring_volume(diameter: f64, wire_radius: f64) -> f64 {
             twist: 0.0,
             orientation: SketchSweepOrientation::FollowPath,
             surface: false,
+            thin_feature: None,
         },
         policy(),
     )

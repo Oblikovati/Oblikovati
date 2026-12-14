@@ -17,7 +17,10 @@ use crate::{
             expr_val, panel_map, sel_val,
         },
         wire_helpers::{
-            dto::{deserialize_dto, eval_angle_expr_rad, eval_length_expr_cm},
+            dto::{
+                deserialize_dto, eval_angle_expr_rad, eval_length_expr_cm,
+                parse_thin_feature_value, resolve_open_or_closed_profile,
+            },
             first_scalar_f64, json_name, scalar, scalar_f64_at, wire_err,
         },
     },
@@ -137,10 +140,13 @@ pub(crate) fn wire_add(
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let args = decode_extrude_dto(v)?;
-    let (sk, sel) = resolve_extrude_profile(doc, &args)?;
+    let thin = parse_thin_feature_value(doc, v)?;
+    let (sk, sel) = resolve_extrude_profile(doc, &args, thin.is_some())?;
     let taper = eval_angle_expr_rad(doc, &args.taper, "taper", 0.0)?;
     let dist = extrude_datum_length(doc, &args.distance)?;
-    let prism = build_base_prism(sk, sel, dist, taper)?;
+    let prism = build_base_prism(sk, sel, dist, taper)?
+        .with_thin_feature(thin)
+        .map_err(|e| wire_err("extrude thin", e))?;
     let configured = configure_prism(doc, eval, sk, prism, &args, v)?;
     Ok((
         json_name(v, "Extrusion"),
@@ -178,6 +184,7 @@ fn apply_extrude_compat_aliases(obj: &mut serde_json::Map<String, Value>) {
 fn resolve_extrude_profile(
     doc: &PartDocument,
     args: &featureargs::Extrude,
+    allow_open: bool,
 ) -> Result<(DocumentSketchId, SketchPrismSelection), DomainError> {
     let raw_sk = u64::try_from(args.sketch_index)
         .ok()
@@ -186,11 +193,8 @@ fn resolve_extrude_profile(
     let idx = usize::try_from(args.profile_index)
         .map_err(|_| wire_err("profileIndex", "non-negative profile index"))?;
     let sk = DocumentSketchId(raw_sk);
-    let regions = doc.discover_sketch_profiles(sk, crate::eval::default_part_policy())?;
-    let region = regions
-        .get(idx)
-        .ok_or_else(|| wire_err("profileIndex", "valid discovered sketch profile"))?;
-    Ok((sk, region.selection()))
+    let sel = resolve_open_or_closed_profile(doc, sk, idx, None, allow_open)?;
+    Ok((sk, sel))
 }
 
 fn extrude_datum_length(doc: &PartDocument, raw: &str) -> Result<DatumLength, DomainError> {

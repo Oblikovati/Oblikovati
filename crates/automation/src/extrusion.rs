@@ -30,7 +30,10 @@ mod face_geom;
 mod length;
 use length::distance;
 pub use length::{evaluated_extrude_distance, validate_extrude_distance};
-pub(crate) use length::{extrusion_length, finite_length, positive_length};
+pub(crate) use length::{
+    extrusion_length, finite_length, parse_thin_feature_json, positive_length,
+    resolve_open_sketch_profile,
+};
 mod region_access;
 pub use region_access::ExtrudeRegionAccess;
 mod replay;
@@ -332,6 +335,7 @@ fn prepare_extrusion_for_target(
             .with_flip_side_to_cut(true)
             .map_err(api_error)?;
     }
+    prepared.definition = length::apply_thin_feature(snapshot, input, prepared.definition)?;
     Ok(prepared)
 }
 
@@ -347,9 +351,10 @@ fn prepare_prism(
     let parsed_extent = extent::reference_extent(guid, snapshot, input, geom)?;
     let sketch = sketch_index(snapshot, input.sketch_index)?;
     let indices = input.resolved_profile_indices(additional)?;
-    let selections = backend
-        .regions(snapshot, sketch, &indices, datums)
-        .map_err(Error)?;
+    let has_thin =
+        !input.thin_thickness.trim().is_empty() || !input.wall_thickness.trim().is_empty();
+    let selections =
+        length::resolve_extrude_selections(snapshot, backend, sketch, &indices, datums, has_thin)?;
     if selections.len() != indices.len() {
         return Err(Error(format!(
             "extrude profiles: expected {} resolved regions, got {}",

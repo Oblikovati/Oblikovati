@@ -79,6 +79,14 @@ pub struct ExtrudeArgs {
     pub target_body_geom: Option<Value>,
     #[serde(default)]
     pub target_bodies: Option<Vec<Value>>,
+    #[serde(default)]
+    pub thin_thickness: String,
+    #[serde(default)]
+    pub wall_thickness: String,
+    #[serde(default)]
+    pub thin_direction: String,
+    #[serde(default)]
+    pub thin_thickness2: String,
 }
 
 impl From<&Extrude> for ExtrudeArgs {
@@ -175,8 +183,9 @@ pub(super) fn parse_request(
     request: oblikovati_api::wire::AddFeatureArgs,
 ) -> Result<ExtrudeArgs, Error> {
     if request.kind != oblikovati_api::wire::featureargs::KIND_EXTRUDE {
+        let supported = crate::feature_args_schema::supported_feature_kinds();
         return Err(Error(format!(
-            "feature kind {:?}: expected extrude",
+            "feature kind {:?}: unsupported feature kind; expected one of {supported:?}",
             request.kind
         )));
     }

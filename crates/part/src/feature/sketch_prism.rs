@@ -9,6 +9,7 @@ mod resolve;
 pub(crate) mod spatial_coplanar;
 pub(crate) mod validation;
 mod wrapped;
+use super::thin_feature::{ResolvedThinFeature, ThinFeatureSpec};
 use super::work_geometry::{DatumAngle, DatumLength};
 use crate::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
 pub use boolean::{
@@ -59,6 +60,7 @@ pub struct SketchPrismDefinition {
     additional_boolean_targets: Vec<SketchPrismTarget>,
     auto_boolean: Option<PrismBoolean>,
     flip_side_to_cut: bool,
+    thin_feature: Option<ThinFeatureSpec>,
 }
 /// Placement of the extrusion span relative to the source sketch plane.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -98,6 +100,7 @@ impl SketchPrismDefinition {
             additional_boolean_targets: Vec::new(),
             auto_boolean: None,
             flip_side_to_cut: false,
+            thin_feature: None,
         };
         validation::validate_sources(&definition).map_err(|cause| definition.decline(cause))?;
         Ok(definition)
@@ -292,6 +295,34 @@ impl SketchPrismDefinition {
         self.flip_side_to_cut = flip;
         Ok(self)
     }
+    /// Attach or clear an authored thin-feature wall specification (#4361).
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_prism::SketchPrismDefinition;
+    /// # fn clear(def: SketchPrismDefinition) { let _ = def.with_thin_feature(None); }
+    /// ```
+    pub fn with_thin_feature(
+        mut self,
+        thin_feature: Option<ThinFeatureSpec>,
+    ) -> Result<Self, SketchPrismError> {
+        if let Some(spec) = thin_feature {
+            spec.validate_sources()
+                .map_err(|cause| self.decline(SketchPrismCause::Definition(cause)))?;
+        }
+        self.thin_feature = thin_feature;
+        Ok(self)
+    }
+    /// Inspect the optional authored thin-feature wall specification (#4361).
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_prism::SketchPrismDefinition;
+    /// # fn inspect(def: &SketchPrismDefinition) { let _ = def.thin_feature(); }
+    /// ```
+    pub fn thin_feature(&self) -> Option<ThinFeatureSpec> {
+        self.thin_feature
+    }
     /// Replace directional extent scalar sources when owned parameters are allocated (#4228).
     ///
     /// # Example
@@ -336,6 +367,7 @@ impl SketchPrismDefinition {
             && self.additional_boolean_targets == other.additional_boolean_targets
             && self.auto_boolean == other.auto_boolean
             && self.flip_side_to_cut == other.flip_side_to_cut
+            && self.thin_feature == other.thin_feature
             && match (self.taper, other.taper) {
                 (None, None) => true,
                 (Some(a), Some(b)) => a.same_recipe(b),

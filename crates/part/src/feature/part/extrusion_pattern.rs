@@ -407,6 +407,7 @@ fn push_emboss_sources<'a>(
                 taper_radians: resolved.taper,
                 symmetric: false,
                 flip_side_to_cut: false,
+                thin_feature: None,
             },
             operation,
         }))
@@ -487,6 +488,7 @@ fn clone_pattern_prism_source<'a>(prism: &PatternPrismSource<'a>) -> PatternPris
             taper_radians: prism.prism.taper_radians,
             symmetric: prism.prism.symmetric,
             flip_side_to_cut: prism.prism.flip_side_to_cut,
+            thin_feature: prism.prism.thin_feature,
         },
         operation: prism.operation,
     }

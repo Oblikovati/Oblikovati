@@ -91,6 +91,11 @@ pub fn accepted_keys(kind: &str) -> Option<&'static [&'static str]> {
         .map(|entry| entry.accepted)
 }
 
+/// Return the canonical list of supported feature kind names for error messages (#4362).
+pub(crate) fn supported_feature_kinds() -> Vec<&'static str> {
+    registry::SCHEMAS.iter().map(|entry| entry.kind).collect()
+}
+
 /// Reject unknown top-level argument keys before any model mutation occurs (#4215).
 pub(crate) fn validate_feature_args(kind: &str, args: &Option<Value>) -> Result<(), Error> {
     let Some(accepted) = accepted_keys(kind) else {

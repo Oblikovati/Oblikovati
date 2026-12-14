@@ -29,6 +29,8 @@ pub struct SketchRevolveRecipe {
     pub surface: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub boolean_target: Option<RevolveBooleanRecipe>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thin_feature: Option<ThinFeatureSpec>,
 }
 
 impl SketchRevolveDefinition {
@@ -39,7 +41,8 @@ impl SketchRevolveDefinition {
             && !self.full
             && self.direction == SketchRevolveDirection::Positive
             && !self.surface
-            && self.boolean_target.is_none();
+            && self.boolean_target.is_none()
+            && self.thin_feature.is_none();
         SketchRevolveRecipe {
             version: if is_v1 { 1 } else { 2 },
             sketch: self.sketch,
@@ -54,6 +57,7 @@ impl SketchRevolveDefinition {
                 .boolean_target
                 .as_ref()
                 .map(|(recipe, _)| recipe.clone()),
+            thin_feature: self.thin_feature,
         }
     }
 
@@ -64,7 +68,8 @@ impl SketchRevolveDefinition {
             && !recipe.full
             && recipe.direction == SketchRevolveDirection::Positive
             && !recipe.surface
-            && recipe.boolean_target.is_none();
+            && recipe.boolean_target.is_none()
+            && recipe.thin_feature.is_none();
         match recipe.version {
             1 if is_v1_shape => Self::new(recipe.sketch, recipe.selection.clone(), recipe.angle),
             2 => {
@@ -95,7 +100,7 @@ impl SketchRevolveDefinition {
                     definition =
                         definition.with_boolean_target(target.operation, target.key.clone())?;
                 }
-                Ok(definition)
+                definition.with_thin_feature(recipe.thin_feature)
             }
             _ => Err(SketchRevolveError {
                 sketch: recipe.sketch,

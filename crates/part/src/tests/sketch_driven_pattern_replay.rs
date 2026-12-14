@@ -152,6 +152,7 @@ fn emboss_with_points_part(
         reversed_normal: false,
         centered_normal: false,
         flip_side_to_cut: false,
+        thin_feature: None,
         second_depth: None,
         extent: None,
         cut_target: None,

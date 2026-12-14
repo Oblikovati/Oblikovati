@@ -87,7 +87,15 @@ impl SketchSweepDefinition {
         validate_curves(&profile, profile_curves(&self.0.profile))?;
         let path = resolve_sweep_path(snapshot, self.0.path_sketch, &self.0.path, &source)?;
         let (taper, twist) = resolve_sweep_angles(self, snapshot)?;
-        Ok(self.build_resolved_sweep(profile, path, taper, twist))
+        let thin_feature = self
+            .0
+            .thin_feature
+            .map(|spec| {
+                spec.resolve(&snapshot.parameters)
+                    .map_err(|cause| SketchSweepError::Definition(format!("sweep thin: {cause}")))
+            })
+            .transpose()?;
+        Ok(self.build_resolved_sweep(profile, path, taper, twist, thin_feature))
     }
 
     fn build_resolved_sweep<'a>(
@@ -96,6 +104,7 @@ impl SketchSweepDefinition {
         path: ResolvedSweepPath<'a>,
         taper: f64,
         twist: f64,
+        thin_feature: Option<crate::feature::thin_feature::ResolvedThinFeature>,
     ) -> ResolvedSketchSweep<'a> {
         ResolvedSketchSweep {
             profile,
@@ -106,6 +115,7 @@ impl SketchSweepDefinition {
             twist,
             orientation: self.0.orientation,
             surface: self.0.surface,
+            thin_feature,
         }
     }
 }

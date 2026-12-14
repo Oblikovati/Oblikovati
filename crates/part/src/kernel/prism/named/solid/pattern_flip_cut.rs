@@ -410,6 +410,7 @@ fn non_flipped_prism<'a>(prism: &ResolvedSketchPrism<'a>) -> ResolvedSketchPrism
         taper_radians: prism.taper_radians,
         symmetric: prism.symmetric,
         flip_side_to_cut: false,
+        thin_feature: prism.thin_feature,
     }
 }
 

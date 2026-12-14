@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Regression tests for issue #4212: two-arc, two-line closed profile on a tilted work plane
 //! (Cut positive/negative, Join, New Solid) and contextual join-pair refusal diagnostics.
-#[allow(unused_imports)]
-use crate::tests::harness::TestSnapshotExt as _;
-use crate::tests::harness::document_snapshot;
-
 use crate::tests::harness::oblikovati_martensite::{
     CertifiedNamedSolidEvaluator, PrismResolution, PrismResolutionPolicy,
     certified_sketch_region_measures, certified_sketch_regions_with_policy,
@@ -23,6 +19,8 @@ use crate::tests::harness::oblikovati_model::{
     identity::{DocumentGuid, RecipeIdAllocator},
     sketch::{Sketch2D, SketchEntityId, SketchPlane},
 };
+#[allow(unused_imports)]
+use crate::tests::harness::{TestSnapshotExt as _, document_snapshot};
 use martensite_tkbo::profile_extrusion::{
     DisplayTolerance, ProfileCurve, ProfileCurveId, ProfilePlane, ProfileVertex, ProfileVertexId,
     Resolution, SketchProfile, ToleranceCap,
@@ -194,6 +192,7 @@ fn build_part_with_cylinder(
         reversed_normal: false,
         centered_normal: false,
         flip_side_to_cut: false,
+        thin_feature: None,
         second_depth: None,
         extent: None,
         cut_target: None,
@@ -307,6 +306,7 @@ fn add_extrude(
         reversed_normal,
         centered_normal: false,
         flip_side_to_cut: false,
+        thin_feature: None,
         second_depth: None,
         extent: None,
         cut_target,

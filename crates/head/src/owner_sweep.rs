@@ -30,7 +30,7 @@ pub(in crate::owner) use picking::{ray_hits_segment, ray_segment_fraction};
 enum SweepCommit {
     Create(Box<Sweep>),
     CreateSurface(Box<PreparedSweep>),
-    Edit(FeatureId, SketchSweepDefinition),
+    Edit(FeatureId, Box<SketchSweepDefinition>),
 }
 
 enum SweepOutcome {
@@ -291,7 +291,7 @@ impl_desktop_owner! {
         match projection {
             Ok(scene) => {
                 self.set_replacement_preview(request.document, request.generation, scene);
-                Ok(SweepOutcome::Ready(SweepCommit::Edit(id, edited)))
+                Ok(SweepOutcome::Ready(SweepCommit::Edit(id, Box::new(edited))))
             }
             Err(FeatureEditPreviewError::UnchangedCut(cause)) => {
                 Ok(SweepOutcome::UnchangedCut(cause))
@@ -312,7 +312,7 @@ impl_desktop_owner! {
                 self.commit_part_feature_edit(document, "Surface Sweep", |snapshot, ids| prepared.create(snapshot, ids))?;
             }
             SweepCommit::Edit(id, definition) => {
-                self.commit_part_feature_edit(document, "Edit Sweep", |snapshot, _| replace_sweep(snapshot, id, definition))?;
+                self.commit_part_feature_edit(document, "Edit Sweep", |snapshot, _| replace_sweep(snapshot, id, *definition))?;
             }
         }
         Ok(())

@@ -59,6 +59,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
             taper_radians: input.taper,
             symmetric: false,
             flip_side_to_cut: false,
+            thin_feature: None,
         };
         match input.emboss_type {
             EmbossType::EmbossFromFace => {

@@ -180,7 +180,7 @@ impl_desktop_owner! {
                 }
                 Ok(RevolveOutcome::Ready(RevolveCommit::Edit(
                     id,
-                    edited,
+                    Box::new(edited),
                     param_updates,
                 )))
             }
@@ -213,7 +213,7 @@ impl_desktop_owner! {
                 .map_err(|cause| cause.to_string())?;
             }
             RevolveCommit::Edit(id, definition, param_updates) => {
-                self.commit_part_feature_edit(document, "Edit Revolution", |snapshot, _| apply_revolve_edit(snapshot, id, definition, &param_updates))?;
+                self.commit_part_feature_edit(document, "Edit Revolution", |snapshot, _| apply_revolve_edit(snapshot, id, *definition, &param_updates))?;
             }
         }
         Ok(())
