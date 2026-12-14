@@ -9,7 +9,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         body: &NamedSolid,
         input: ResolvedSketchPrism<'_>,
         kind: PrismBoolean,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
         if input.symmetric && input.taper_radians != 0.0 {
             return self.evaluate_symmetric_tapered_boolean(feature, body, input, kind);
         }
@@ -43,14 +43,13 @@ impl CertifiedNamedSolidEvaluator<'_> {
                     kind,
                 )
                 .map_err(boolean_failure)?;
-            let mut named = candidate
-                .name_topology(self.history, self.document, feature)
-                .map_err(boolean_failure)?;
-            named.set_cached_properties(properties);
-            let result = NamedSolid::Derived(Box::new(named));
-            self.verify_result_lineage(body, &result)
-                .map_err(PartFeatureFailure::BodyReference)?;
-            return Ok(result);
+            return self.finalize_boolean_candidate(
+                feature,
+                body,
+                candidate,
+                Some(properties),
+                boolean_failure,
+            );
         }
 
         let snapshots = {
@@ -110,9 +109,6 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let candidate = body
             .extrusion_boolean_tools(self.history, self.document, tools, kind)
             .map_err(boolean_failure)?;
-        let named = candidate
-            .name_topology(self.history, self.document, feature)
-            .map_err(boolean_failure)?;
-        self.verify_and_return(body, NamedSolid::Derived(Box::new(named)))
+        self.finalize_boolean_candidate(feature, body, candidate, None, boolean_failure)
     }
 }

@@ -196,7 +196,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         tool: &BlendNamedTopology,
         operation: crate::feature::sketch_prism::PrismBoolean,
         label: &str,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
         use super::super::blend::extrusion_boolean::BooleanFailure;
         let failure = |kind, message| {
             PartFeatureFailure::Kernel(
@@ -227,11 +227,8 @@ impl CertifiedNamedSolidEvaluator<'_> {
                     failure(crate::kernel::EvaluationFailureKind::InvalidResult, message)
                 }
             })?;
-        let named = candidate
-            .name_topology(self.history, self.document, feature)
-            .map_err(|message| {
-                failure(crate::kernel::EvaluationFailureKind::InvalidResult, message)
-            })?;
-        self.verify_and_return(body, NamedSolid::Derived(Box::new(named)))
+        self.finalize_boolean_candidate(feature, body, candidate, None, |message| {
+            failure(crate::kernel::EvaluationFailureKind::InvalidResult, message)
+        })
     }
 }

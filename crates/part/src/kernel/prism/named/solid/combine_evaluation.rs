@@ -11,7 +11,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         base: &NamedSolid,
         tools: &[&NamedSolid],
         input: ResolvedCombine,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
         let failure = |kind, message| {
             PartFeatureFailure::Kernel(
                 crate::kernel::EvaluationPhase::Prism
@@ -32,11 +32,8 @@ impl CertifiedNamedSolidEvaluator<'_> {
                     failure(crate::kernel::EvaluationFailureKind::InvalidResult, message)
                 }
             })?;
-        let named = candidate
-            .name_topology(self.history, self.document, feature)
-            .map_err(|message| {
-                failure(crate::kernel::EvaluationFailureKind::InvalidResult, message)
-            })?;
-        self.verify_and_return(base, NamedSolid::Derived(Box::new(named)))
+        self.finalize_boolean_candidate(feature, base, candidate, None, |message| {
+            failure(crate::kernel::EvaluationFailureKind::InvalidResult, message)
+        })
     }
 }

@@ -140,15 +140,16 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         feature: FeatureId,
         op: PrismBoolean,
         slots: &[BodySlot],
-        mut results: Vec<NamedSolid>,
+        mut results: Vec<Vec<NamedSolid>>,
     ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
         if op == PrismBoolean::Join {
-            return self.commit_joined_multibody_prism(feature, slots, results);
+            let flat = results.into_iter().flatten().collect();
+            return self.commit_joined_multibody_prism(feature, slots, flat);
         }
-        if slots.len() == 1 && results.len() == 1 {
-            return self.commit_replaced_body(slots[0], feature, results.remove(0));
+        if slots.len() == 1 && results.len() == 1 && results[0].len() == 1 {
+            return self.commit_replaced_body(slots[0], feature, results.remove(0).remove(0));
         }
-        self.commit_replaced_many_bodies(feature, slots, results)
+        self.commit_replaced_grouped_bodies(feature, slots, results)
     }
 
     fn commit_joined_multibody_prism(
@@ -169,6 +170,24 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
             self.bodies.remove(&absorbed);
             self.body_lineage.retire(absorbed);
         }
+        Ok(())
+    }
+
+    fn commit_replaced_grouped_bodies(
+        &mut self,
+        feature: FeatureId,
+        old_slots: &[BodySlot],
+        groups: Vec<Vec<NamedSolid>>,
+    ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
+        let (new_slots, replacements, flat) =
+            allocate_grouped_replacement_slots(feature, old_slots, groups)?;
+        self.body_lineage
+            .replace_many_with_outputs(&replacements, feature, new_slots.iter().copied().collect())
+            .map_err(PartFeatureFailure::BodyReference)?;
+        for &old_slot in old_slots {
+            self.bodies.remove(&old_slot);
+        }
+        self.bodies.extend(new_slots.into_iter().zip(flat));
         Ok(())
     }
 
@@ -195,20 +214,22 @@ fn verify_multibody_refs(
     backend: &PartKernelEvaluator<'_>,
     op: PrismBoolean,
     targets: &[(BodySlot, Vec<u8>)],
-    results: &[NamedSolid],
+    results: &[Vec<NamedSolid>],
 ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
     if op == PrismBoolean::Join {
-        let Some(joined) = results.first() else {
+        let Some(joined) = results.first().and_then(|group| group.first()) else {
             return Ok(());
         };
         return backend
             .verify_body_reference(joined, &targets[0].1)
             .map_err(PartFeatureFailure::BodyReference);
     }
-    for (result, (_, key)) in results.iter().zip(targets) {
-        backend
-            .verify_body_reference(result, key)
-            .map_err(PartFeatureFailure::BodyReference)?;
+    for (group, (_, key)) in results.iter().zip(targets) {
+        if let [single] = group.as_slice() {
+            backend
+                .verify_body_reference(single, key)
+                .map_err(PartFeatureFailure::BodyReference)?;
+        }
     }
     Ok(())
 }
@@ -233,6 +254,39 @@ fn combined_through_all_span(
 }
 
 type SlotReplacements = (Vec<BodySlot>, Vec<(BodySlot, BodySlot)>);
+
+type GroupedSlotReplacements = (
+    Vec<BodySlot>,
+    Vec<(BodySlot, BTreeSet<BodySlot>)>,
+    Vec<NamedSolid>,
+);
+
+fn allocate_grouped_replacement_slots(
+    feature: FeatureId,
+    old_slots: &[BodySlot],
+    groups: Vec<Vec<NamedSolid>>,
+) -> Result<GroupedSlotReplacements, PartFeatureFailure<EvaluationFailure>> {
+    if old_slots.len() != groups.len() {
+        return Err(PartFeatureFailure::BodyReference(format!(
+            "extrude output groups {} for {} targets: expected 1 group per target",
+            groups.len(),
+            old_slots.len()
+        )));
+    }
+    let total: usize = groups.iter().map(Vec::len).sum();
+    let new_slots = allocate_output_slots(feature, total)?;
+    let mut cursor = 0usize;
+    let mut replacements = Vec::with_capacity(old_slots.len());
+    let mut flat = Vec::with_capacity(total);
+    for (&old_slot, group) in old_slots.iter().zip(groups) {
+        let end = cursor + group.len();
+        let target_set: BTreeSet<BodySlot> = new_slots[cursor..end].iter().copied().collect();
+        replacements.push((old_slot, target_set));
+        flat.extend(group);
+        cursor = end;
+    }
+    Ok((new_slots, replacements, flat))
+}
 
 fn allocate_replacement_slots(
     feature: FeatureId,

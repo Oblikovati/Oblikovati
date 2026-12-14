@@ -42,6 +42,7 @@ impl std::ops::Deref for BlendNamedTopology {
     }
 }
 
+mod boolean_split;
 mod capture;
 mod coil;
 mod derived;

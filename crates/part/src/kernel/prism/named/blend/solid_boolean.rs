@@ -239,7 +239,12 @@ fn validate_boolean_solid(
     input: &CheckedBooleanInput<'_>,
 ) -> Result<(Shape, String, PrismAchievedTolerance), BooleanFailure> {
     require_boolean_completed(input.boolean, input.operation)?;
-    let shape = extract_boolean_solid(input.target, input.boolean.shape(), input.operation)?;
+    let shape = extract_boolean_solid(
+        input.target,
+        input.boolean.shape(),
+        input.kind,
+        input.operation,
+    )?;
     let label = format!("{} result", input.operation);
     incremental_check::validate_boolean_geometry(input.target_snapshot, &shape, &label)?;
     validate_result_faces(input.target, &shape, input.operation)?;
@@ -357,25 +362,61 @@ fn validate_result_faces(target: &Shape, result: &Shape, operation: &str) -> Res
     Ok(())
 }
 
-fn extract_boolean_solid(target: &Shape, result: &Shape, operation: &str) -> Result<Shape, String> {
+fn extract_boolean_solid(
+    target: &Shape,
+    result: &Shape,
+    kind: PrismBoolean,
+    operation: &str,
+) -> Result<Shape, String> {
     let solids = entities(result, ShapeEnum::Solid)?;
-    let max_solids = entities(target, ShapeEnum::Solid)?.len().max(1);
-    if solids.is_empty() || solids.len() > max_solids {
-        let expected = if max_solids == 1 {
-            "expected exactly one".to_owned()
-        } else {
-            format!("expected 1..={max_solids}")
-        };
-        return Err(format!(
-            "{operation} result has {} solids: {expected}",
-            solids.len()
-        ));
-    }
+    check_boolean_solid_count(target, solids.len(), kind, operation)?;
     verify_all_entities_in_solids(result, &solids, operation)?;
+    if solids.len() > 1 {
+        validate_split_lump_volumes(&solids, operation)?;
+    }
     match <[Shape; 1]>::try_from(solids) {
         Ok([single]) => Ok(single),
         Err(_) => Ok(result.clone()),
     }
+}
+
+fn check_boolean_solid_count(
+    target: &Shape,
+    count: usize,
+    kind: PrismBoolean,
+    operation: &str,
+) -> Result<(), String> {
+    let allows_split = matches!(kind, PrismBoolean::Cut | PrismBoolean::Intersect);
+    if allows_split && count >= 1 {
+        return Ok(());
+    }
+    let max_solids = entities(target, ShapeEnum::Solid)?.len().max(1);
+    if !allows_split && count >= 1 && count <= max_solids {
+        return Ok(());
+    }
+    let expected = if allows_split {
+        "expected at least one solid".to_owned()
+    } else if max_solids == 1 {
+        "expected exactly one".to_owned()
+    } else {
+        format!("expected 1..={max_solids}")
+    };
+    Err(format!("{operation} result has {count} solids: {expected}"))
+}
+
+fn validate_split_lump_volumes(solids: &[Shape], operation: &str) -> Result<(), String> {
+    for (index, solid) in solids.iter().enumerate() {
+        let label = format!("{operation} split solid {}", index + 1);
+        let props = crate::kernel::checked_shape::analytic_properties(solid, &label)
+            .map_err(|error| error.to_string())?;
+        if !props.volume.is_finite() || props.volume <= 0.0 {
+            return Err(format!(
+                "{label} volume {}: expected positive finite volume",
+                props.volume
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn verify_all_entities_in_solids(

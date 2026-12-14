@@ -11,6 +11,8 @@ use martensite_tkbrep::{topexp, toptools::IndexedMapOfShape};
 use martensite_tkernel::ncollection::List;
 use martensite_tkg3d::top_abs::ShapeEnum;
 
+pub(crate) type AutoPrismBooleanOutput = (Vec<usize>, Vec<Vec<NamedSolid>>);
+
 impl CertifiedNamedSolidEvaluator<'_> {
     pub(crate) fn evaluate_multibody_prism_boolean(
         &mut self,
@@ -18,7 +20,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         targets: &[&NamedSolid],
         input: ResolvedSketchPrism<'_>,
         kind: PrismBoolean,
-    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
+    ) -> Result<Vec<Vec<NamedSolid>>, PartFeatureFailure<EvaluationFailure>> {
         self.record_evaluation();
         if targets.is_empty() {
             return Err(prism_failure(
@@ -36,7 +38,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         candidates: &[&NamedSolid],
         input: ResolvedSketchPrism<'_>,
         kind: PrismBoolean,
-    ) -> Result<(Vec<usize>, Vec<NamedSolid>), PartFeatureFailure<EvaluationFailure>> {
+    ) -> Result<AutoPrismBooleanOutput, PartFeatureFailure<EvaluationFailure>> {
         self.record_evaluation();
         if candidates.is_empty() {
             return Err(prism_failure(
@@ -166,7 +168,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         targets: &[&NamedSolid],
         tools: &[BooleanTool],
         kind: PrismBoolean,
-    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
+    ) -> Result<Vec<Vec<NamedSolid>>, PartFeatureFailure<EvaluationFailure>> {
         if kind == PrismBoolean::Join {
             let joined = self.apply_multibody_join(feature, targets, tools)?;
             return Ok(vec![joined]);
@@ -182,7 +184,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         targets: &[&NamedSolid],
         tools: &[BooleanTool],
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
         let mut combined_tools =
             clone_tools(tools, "extrude Join tool").map_err(|msg| prism_failure(feature, msg))?;
         for secondary in &targets[1..] {
@@ -200,7 +202,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         body: &NamedSolid,
         tools: &[BooleanTool],
         kind: PrismBoolean,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
         let cloned = clone_tools(tools, &format!("extrude {kind} tool"))
             .map_err(|msg| prism_failure(feature, msg))?;
         self.execute_prism_boolean_tools(feature, body, cloned, kind)
@@ -212,14 +214,13 @@ impl CertifiedNamedSolidEvaluator<'_> {
         body: &NamedSolid,
         tools: Vec<BooleanTool>,
         kind: PrismBoolean,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
         let candidate = body
             .extrusion_boolean_tools(self.history, self.document, tools, kind)
             .map_err(|msg| prism_failure(feature, msg))?;
-        let named = candidate
-            .name_topology(self.history, self.document, feature)
-            .map_err(|msg| prism_failure(feature, msg))?;
-        self.verify_and_return(body, NamedSolid::Derived(Box::new(named)))
+        self.finalize_boolean_candidate(feature, body, candidate, None, |msg| {
+            prism_failure(feature, msg)
+        })
     }
 }
 

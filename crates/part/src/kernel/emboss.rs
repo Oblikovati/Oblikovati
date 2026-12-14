@@ -68,12 +68,13 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 } else {
                     input.depth
                 };
-                self.evaluate_named_prism_boolean(
+                let solids = self.evaluate_named_prism_boolean(
                     feature,
                     body,
                     make_prism(signed),
                     PrismBoolean::Join,
-                )
+                )?;
+                single_emboss_solid(feature, solids)
             }
             EmbossType::EngraveFromFace => {
                 let signed = if input.direction_reversed {
@@ -81,12 +82,13 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 } else {
                     -input.depth
                 };
-                self.evaluate_named_prism_boolean(
+                let solids = self.evaluate_named_prism_boolean(
                     feature,
                     body,
                     make_prism(signed),
                     PrismBoolean::Cut,
-                )
+                )?;
+                single_emboss_solid(feature, solids)
             }
             EmbossType::EmbossEngraveFromPlane => {
                 let (min_t, max_t) = self
@@ -97,19 +99,44 @@ impl CertifiedNamedSolidEvaluator<'_> {
                         "Edit Emboss Feature Failed: Emboss/Engrave from Plane requires the sketch plane to intersect the solid interior".into(),
                     ));
                 }
-                let raised = self.evaluate_named_prism_boolean(
+                let raised = single_emboss_solid(
                     feature,
-                    body,
-                    make_prism(input.depth),
-                    PrismBoolean::Join,
+                    self.evaluate_named_prism_boolean(
+                        feature,
+                        body,
+                        make_prism(input.depth),
+                        PrismBoolean::Join,
+                    )?,
                 )?;
-                self.evaluate_named_prism_boolean(
+                let solids = self.evaluate_named_prism_boolean(
                     feature,
                     &raised,
                     make_prism(-input.depth),
                     PrismBoolean::Cut,
-                )
+                )?;
+                single_emboss_solid(feature, solids)
             }
         }
+    }
+}
+
+fn single_emboss_solid(
+    feature: FeatureId,
+    solids: Vec<NamedSolid>,
+) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+    match <[NamedSolid; 1]>::try_from(solids) {
+        Ok([only]) => Ok(only),
+        Err(solids) => Err(PartFeatureFailure::Kernel(
+            EvaluationPhase::Prism
+                .refused(
+                    EvaluationFailureKind::InvalidResult,
+                    EvaluationEntity::Body,
+                    format!(
+                        "emboss produced {} solids: expected exactly one",
+                        solids.len()
+                    ),
+                )
+                .for_feature(feature),
+        )),
     }
 }

@@ -66,7 +66,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         body: &NamedSolid,
         input: ResolvedSketchPrism<'_>,
         kind: PrismBoolean,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
         let boolean_failure = |message| {
             PartFeatureFailure::Kernel(
                 Phase::Prism
@@ -131,10 +131,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let candidate = body
             .extrusion_boolean_tools(self.history, self.document, tools, kind)
             .map_err(boolean_failure)?;
-        let named = candidate
-            .name_topology(self.history, self.document, feature)
-            .map_err(boolean_failure)?;
-        self.verify_and_return(body, NamedSolid::Derived(Box::new(named)))
+        self.finalize_boolean_candidate(feature, body, candidate, None, boolean_failure)
     }
 
     pub(super) fn build_symmetric_tapered_solid(
