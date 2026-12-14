@@ -361,8 +361,13 @@ fn extract_boolean_solid(target: &Shape, result: &Shape, operation: &str) -> Res
     let solids = entities(result, ShapeEnum::Solid)?;
     let max_solids = entities(target, ShapeEnum::Solid)?.len().max(1);
     if solids.is_empty() || solids.len() > max_solids {
+        let expected = if max_solids == 1 {
+            "expected exactly one".to_owned()
+        } else {
+            format!("expected 1..={max_solids}")
+        };
         return Err(format!(
-            "{operation} result has {} solids: expected 1..={max_solids}",
+            "{operation} result has {} solids: {expected}",
             solids.len()
         ));
     }
