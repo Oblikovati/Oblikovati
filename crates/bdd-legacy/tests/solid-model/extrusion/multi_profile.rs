@@ -202,13 +202,13 @@ fn native_extrude_commits_multiple_bodies_in_one_feature_and_reopens() {
     let state = world.state();
     assert_eq!(state.undo_labels.len(), 1);
     let browser = state.browser.unwrap();
-    assert_eq!(browser.bodies.len(), 2);
+    assert_eq!(browser.bodies.len(), 1);
     let keys = browser
         .bodies
         .into_iter()
         .map(|body| body.key)
         .collect::<Vec<_>>();
-    assert_ne!(keys[0], keys[1]);
+    assert_eq!(keys.len(), 1);
     let directory = world.scratch_folder();
     super::super::acceptance::save_and_reopen(&mut world, &directory.join("grouped-extrusion.opd"));
     world.pump(Vec::new());

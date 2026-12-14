@@ -179,6 +179,8 @@ pub struct GuiModelBrowser {
     pub focused_occurrence: Option<GuiOccurrencePath>,
     /// Active assembly viewport Select Other candidate list, when overlapping occurrences were picked.
     pub assembly_select_other: Option<GuiAssemblySelectOther>,
+    /// Active part viewport Precision Selection ("Select Other") list when overlapping entities were hit.
+    pub part_select_other: Option<GuiPartSelectOther>,
     pub selected_sketches: Vec<DocumentSketchId>,
     /// The feature row a press chose, when exactly one is selected.
     pub selected_feature: Option<FeatureId>,
@@ -371,4 +373,13 @@ pub struct GuiAssemblySelectOther {
     pub control_open: bool,
     /// Whether the dropdown candidate list is expanded.
     pub list_open: bool,
+}
+
+/// Active part viewport Precision Selection ("Select Other") candidate state (#4364).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuiPartSelectOther {
+    /// Human-readable labels for every overlapping entity hit at the last viewport pick.
+    pub candidates: Vec<String>,
+    /// Index of the currently highlighted candidate in `candidates`.
+    pub active_index: usize,
 }

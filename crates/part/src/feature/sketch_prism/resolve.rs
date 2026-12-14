@@ -19,6 +19,7 @@ pub struct ResolvedSketchPrism<'a> {
     pub taper_radians: f64,
     pub symmetric: bool,
     pub flip_side_to_cut: bool,
+    pub thin_feature: Option<ResolvedThinFeature>,
 }
 impl SketchPrismDefinition {
     /// Require current converged geometry, placement, and finite length inputs without side effects.
@@ -85,6 +86,11 @@ impl SketchPrismDefinition {
             .map_err(|cause| self.decline(SketchPrismCause::Definition(cause.to_string())))?
             .unwrap_or_default();
         validation::require_taper_angle(taper_radians).map_err(|cause| self.decline(cause))?;
+        let thin_feature = self
+            .thin_feature
+            .map(|spec| spec.resolve(&snapshot.parameters))
+            .transpose()
+            .map_err(|cause| self.decline(SketchPrismCause::Definition(cause)))?;
         let sweep_start = sketch.plane;
         Ok(ResolvedSketchPrism {
             sketch,
@@ -95,6 +101,7 @@ impl SketchPrismDefinition {
             taper_radians,
             symmetric: false,
             flip_side_to_cut: self.flip_side_to_cut,
+            thin_feature,
         })
     }
     fn resolve_current_sketch<'a>(
@@ -127,6 +134,11 @@ impl SketchPrismDefinition {
                 self.extent,
                 None | Some(SketchPrismExtent::DistanceFromPlane { .. })
             );
+        let thin_feature = self
+            .thin_feature
+            .map(|spec| spec.resolve(&snapshot.parameters))
+            .transpose()
+            .map_err(|cause| self.decline(SketchPrismCause::Definition(cause)))?;
         Ok(ResolvedSketchPrism {
             sketch,
             sweep_start,
@@ -136,6 +148,7 @@ impl SketchPrismDefinition {
             taper_radians,
             symmetric,
             flip_side_to_cut: self.flip_side_to_cut,
+            thin_feature,
         })
     }
     fn resolve_span(
@@ -356,23 +369,23 @@ impl SketchPrismDefinition {
     /// ```
     pub fn source_reads(&self) -> FeatureReadFootprint {
         let keys = std::iter::once(FeatureReadKey::Sketch(self.sketch.0))
-            .chain(
-                self.displacement
-                    .into_iter()
-                    .chain(self.second_depth)
-                    .filter_map(DatumLength::parameter)
-                    .map(FeatureReadKey::Parameter),
-            )
-            .chain(
-                self.taper
-                    .and_then(DatumAngle::parameter_id)
-                    .map(FeatureReadKey::Parameter),
-            )
+            .chain(self.parameter_read_keys())
             .chain(self.extent.iter().flat_map(SketchPrismExtent::reads))
             .chain(
-                self.boolean_target()
+                self.all_boolean_targets()
                     .map(|target| FeatureReadKey::Feature(target.source())),
             );
-        FeatureReadFootprint::new(keys, false)
+        FeatureReadFootprint::new(keys, self.is_auto_boolean())
+    }
+
+    fn parameter_read_keys(&self) -> impl Iterator<Item = FeatureReadKey> + '_ {
+        self.displacement
+            .into_iter()
+            .chain(self.second_depth)
+            .chain(self.thin_feature.map(|spec| spec.thickness))
+            .chain(self.thin_feature.and_then(|spec| spec.thickness2))
+            .filter_map(DatumLength::parameter)
+            .chain(self.taper.and_then(DatumAngle::parameter_id))
+            .map(FeatureReadKey::Parameter)
     }
 }

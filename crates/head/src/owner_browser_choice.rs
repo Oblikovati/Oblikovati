@@ -15,7 +15,8 @@ impl_desktop_owner! {
             HoverDatumFeature, LockPartView, Nothing, Occurrence, OriginVisible,
             PartViewAnnotationScale,
             PartViewAutosave, PartViewBodyVisibility, PublishPartView, RenameModelState,
-            RenamePartView, RestorePartViewCamera, Root, SavePartViewCamera, SelectOtherChoose,
+            RenamePartView, RestorePartViewCamera, Root, SavePartViewCamera,
+            PartSelectOtherChoose, PartSelectOtherDismiss, SelectOtherChoose,
             SelectOtherOpen, SelectOtherToggleList, SetOccurrenceEnabled, SetOccurrenceGrounded,
             SetOccurrenceSuppressed, SetOccurrenceVisible, ShowFeatureDimensions,
             SketchDimensionsShown, ToggleFeatureSelection, ToggleModelStateEditScope,
@@ -81,6 +82,27 @@ impl_desktop_owner! {
         }
         if let SelectOtherChoose(path) = choice {
             return self.handle_select_other_choose(document, path);
+        }
+        if let PartSelectOtherChoose(index) = choice {
+            let Some(chosen) = crate::runtime::part_select_other::choose_candidate(
+                &mut self.create_features.assembly_selection.part_select_other,
+                document,
+                *index,
+            ) else {
+                return Ok(false);
+            };
+            return self.apply_resolved_part_hit(
+                document,
+                chosen.line,
+                Some(chosen.candidate),
+                chosen.toggle,
+            );
+        }
+        if matches!(choice, PartSelectOtherDismiss) {
+            return Ok(crate::runtime::part_select_other::dismiss_session(
+                &mut self.create_features.assembly_selection.part_select_other,
+                document,
+            ));
         }
         if let SetOccurrenceVisible { path, visible } = choice {
             self.document_host()
@@ -313,6 +335,8 @@ impl_desktop_owner! {
             | SelectOtherOpen
             | SelectOtherToggleList
             | SelectOtherChoose(_)
+            | PartSelectOtherChoose(_)
+            | PartSelectOtherDismiss
             | SetOccurrenceSuppressed { .. }
             | SetOccurrenceVisible { .. }
             | Occurrence(_) => {}
@@ -357,5 +381,30 @@ impl_desktop_owner! {
             }
         }
         Ok(true)
+    }
+
+    pub(in crate::owner) fn apply_resolved_part_hit(
+        &mut self,
+        document: u64,
+        line: [[f64; 3]; 2],
+        picked: Option<crate::part_scene::pick_candidates::PickCandidate>,
+        toggle: bool,
+    ) -> Result<bool, String> {
+        let cue = if toggle {
+            None
+        } else {
+            self.face_cue_from_hit(document, line, picked.as_ref())
+                .unwrap_or(None)
+        };
+        match self.apply_part_candidate(document, picked.map(|hit| hit.target), toggle) {
+            Ok(changed) => {
+                self.model_pick_cue = cue;
+                Ok(changed)
+            }
+            Err(cause) => {
+                self.command_notice = Some(crate::DesktopCommandNotice::SelectionFailed { cause });
+                Ok(true)
+            }
+        }
     }
 }

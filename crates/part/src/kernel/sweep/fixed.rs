@@ -31,11 +31,25 @@ pub(super) fn build(
             "sweep Fixed orientation requires a straight path starting in and leaving the profile plane".into(),
         ));
     }
+    if let Some(thin) = input.thin_feature {
+        let (regions, thin_sel) =
+            super::resolve_thin_region(&input.profile, input.boundary, thin, resolution)?;
+        let region = super::selected_region_from_list(&regions, &thin_sel)?;
+        return build_prism_from_region(region, path, delta);
+    }
     let regions = resolved_regions(
         input.profile,
         crate::kernel::PrismResolutionPolicy::Fixed(resolution),
     )?;
     let region = selected_region(regions.as_ref(), input.boundary)?;
+    build_prism_from_region(region, path, delta)
+}
+
+fn build_prism_from_region(
+    region: &martensite_tkbo::profile_extrusion::PlanarRegion,
+    path: crate::sketch::SketchEntityId,
+    delta: [f64; 3],
+) -> Result<(Shape, Vec<(SweepFaceRole, Shape)>), EvaluationFailure> {
     let [x, y, z] = delta;
     let mut maker =
         BRepPrimAPIMakePrism::new(region.face().as_ref(), Vector3::new(x, y, z), true, true)
@@ -44,6 +58,15 @@ pub(super) fn build(
         .shape()
         .cloned()
         .map_err(|cause| sweep_failure("expected a completed fixed-orientation Sweep", cause))?;
+    let faces = collect_prism_faces(&mut maker, region, path)?;
+    Ok((shape, faces))
+}
+
+fn collect_prism_faces(
+    maker: &mut BRepPrimAPIMakePrism,
+    region: &martensite_tkbo::profile_extrusion::PlanarRegion,
+    path: crate::sketch::SketchEntityId,
+) -> Result<Vec<(SweepFaceRole, Shape)>, EvaluationFailure> {
     let cap_error = |cause| history_failure(Entity::Body, cause);
     let mut faces = vec![
         (
@@ -74,5 +97,5 @@ pub(super) fn build(
             side.clone(),
         ));
     }
-    Ok((shape, faces))
+    Ok(faces)
 }

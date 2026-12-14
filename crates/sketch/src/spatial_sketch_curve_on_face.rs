@@ -246,6 +246,8 @@ impl SpatialSketch {
             pitch,
             revolutions,
             taper_radians: 0.0,
+            clockwise: false,
+            start_angle_radians: 0.0,
             construction: false,
             endpoints: None,
         };

@@ -1,13 +1,72 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Typed Part Modify Combine creation and editing through the certified part replay owner (#3918).
-use oblikovati_api::Error;
+//! Typed Part Modify Combine creation and editing through the certified part replay owner (#3918, #4362).
+use oblikovati_api::{Error, wire::AddFeatureArgs};
 use oblikovati_model::{
     feature::{
         FeatureId,
         combine::{CombineDefinition, CombineOperation, CombineRecipe},
+        sketch_prism::collect_named_solid_body_refs,
     },
     history::{DocumentSnapshot, RecipeReservations},
 };
+use oblikovati_persistence::file_access::DocumentFiles;
+use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
+
+pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &mut FileWorkspace<O, W, F>,
+    replay: Option<&mut dyn crate::PartUpdateAccess<O, W, F>>,
+    request: AddFeatureArgs,
+) -> Result<Vec<u8>, Error> {
+    let raw = request
+        .args
+        .0
+        .ok_or_else(|| Error("combine args: expected JSON object".into()))?;
+    let (document, owner, policy, guid) =
+        crate::part_feature_transaction::prepare_certified_part_base(files, replay, "combine")?;
+    let prepared = prepare_combine_from_wire(files, owner, document, guid, &raw)?;
+    crate::part_feature_transaction::commit_blend_feature(
+        files,
+        owner,
+        document,
+        guid,
+        policy,
+        "Combine",
+        |candidate, ids| prepared.create(candidate, ids),
+    )
+}
+
+fn prepare_combine_from_wire<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &FileWorkspace<O, W, F>,
+    owner: &mut dyn crate::PartUpdateAccess<O, W, F>,
+    document: u64,
+    guid: oblikovati_model::identity::DocumentGuid,
+    raw: &serde_json::Value,
+) -> Result<PreparedCombine, Error> {
+    let session = files.workspace().session(document).map_err(api_error)?;
+    let evaluation = owner.current_part(files, document).map_err(Error)?;
+    let bodies = collect_named_solid_body_refs(
+        evaluation,
+        Some(&session.snapshot().body_names),
+        session.history(),
+        guid,
+    )
+    .map_err(Error)?;
+    let recipe = CombineRecipe::from_wire_json(raw, &bodies).map_err(Error)?;
+    prepare_combine_definition(session.snapshot(), &inputs_from_recipe(recipe))
+}
+
+fn inputs_from_recipe(recipe: CombineRecipe) -> CombineInputs {
+    CombineInputs {
+        base_body: recipe.base_body,
+        tool_bodies: recipe.tool_bodies,
+        operation: recipe.operation,
+        keep_toolbodies: recipe.keep_toolbodies,
+    }
+}
+
+fn api_error(error: impl std::fmt::Display) -> Error {
+    Error(error.to_string())
+}
 
 /// Typed desktop/automation inputs for creating or editing a Part Modify Combine feature.
 #[derive(Clone, Debug, PartialEq, Eq)]

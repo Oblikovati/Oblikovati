@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 use oblikovati_martensite::NamedSolid;
-use oblikovati_model::history::DocumentEditHistory;
+use oblikovati_model::{
+    feature::sketch_prism::{
+        NamedSolidBodyRef, collect_named_solid_body_refs, parse_target_body_selectors,
+        resolve_named_solid_ref_index,
+    },
+    history::DocumentEditHistory,
+};
 use serde_json::Value;
 
 pub(super) fn operation(input: &ExtrudeArgs) -> Option<PrismBoolean> {
@@ -13,11 +19,30 @@ pub(super) fn operation(input: &ExtrudeArgs) -> Option<PrismBoolean> {
     }
 }
 
+pub(super) enum BooleanTargetScope {
+    Single(Vec<u8>),
+    Multiple(Vec<Vec<u8>>),
+    AutoIntersected,
+}
+
+impl BooleanTargetScope {
+    pub(super) fn apply(
+        self,
+        definition: SketchPrismDefinition,
+        operation: PrismBoolean,
+    ) -> Result<SketchPrismDefinition, Error> {
+        match self {
+            Self::Single(key) => definition.with_boolean_target(operation, key),
+            Self::Multiple(keys) => definition.with_boolean_targets(operation, keys),
+            Self::AutoIntersected => definition.with_auto_boolean(operation),
+        }
+        .map_err(api_error)
+    }
+}
+
 struct SolidCandidate<'a> {
     body: &'a NamedSolid,
-    key_bytes: Vec<u8>,
-    key_hex: String,
-    name: String,
+    body_ref: NamedSolidBodyRef,
 }
 
 pub(super) fn target<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
@@ -26,80 +51,121 @@ pub(super) fn target<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFi
     replay: Option<&mut dyn crate::PartUpdateAccess<O, W, F>>,
     operation: PrismBoolean,
     input: &ExtrudeArgs,
-) -> Result<Vec<u8>, Error> {
-    let has_target_body = !input.target_body.trim().is_empty();
-    let has_target_geom = input.target_body_geom.is_some();
-    if has_target_body && has_target_geom {
-        return Err(Error(
-            "extrude targetBody: specify either targetBody or targetBodyGeom, not both".into(),
-        ));
-    }
+) -> Result<BooleanTargetScope, Error> {
+    super::wire_args::ensure_single_target_selector(input)?;
     let owner = replay.ok_or_else(|| {
         Error(format!(
             "extrude {operation}: expected an active part replay owner"
         ))
     })?;
     owner.ensure_part(files, document).map_err(Error)?;
-    let session = files.workspace().session(document).map_err(api_error)?;
-    let snapshot = session.snapshot();
-    let history = session.history();
+    let current = owner.current_part(files, document).map_err(Error)?;
+    resolve_session_scope(files, document, current, operation, input)
+}
+
+fn resolve_session_scope<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &FileWorkspace<O, W, F>,
+    document: u64,
+    current: &oblikovati_model::feature::part::PartFeatureEvaluation<
+        NamedSolid,
+        oblikovati_martensite::EvaluationFailure,
+    >,
+    operation: PrismBoolean,
+    input: &ExtrudeArgs,
+) -> Result<BooleanTargetScope, Error> {
     let guid = files
         .workspace()
         .identity(document)
         .map_err(api_error)?
         .internal_name;
-    let current = owner.current_part(files, document).map_err(Error)?;
-    let mut candidates = Vec::new();
-    for (index, body) in current
+    let session = files.workspace().session(document).map_err(api_error)?;
+    let (snapshot, history) = (session.snapshot(), session.history());
+    let candidates = pair_solid_candidates(current, snapshot, history, guid)?;
+    resolve_scope_from_candidates(
+        operation,
+        input,
+        &candidates,
+        snapshot.parameters.units(),
+        history,
+        guid,
+    )
+}
+
+fn pair_solid_candidates<'a>(
+    current: &'a oblikovati_model::feature::part::PartFeatureEvaluation<
+        NamedSolid,
+        oblikovati_martensite::EvaluationFailure,
+    >,
+    snapshot: &DocumentSnapshot,
+    history: &DocumentEditHistory,
+    guid: DocumentGuid,
+) -> Result<Vec<SolidCandidate<'a>>, Error> {
+    let refs = collect_named_solid_body_refs(current, Some(&snapshot.body_names), history, guid)
+        .map_err(Error)?;
+    Ok(current
         .ordered_bodies()
         .filter(|body| !body.is_surface())
-        .enumerate()
-    {
-        let key_bytes = body
-            .body_reference_key(history, guid)
-            .map_err(Error)?
-            .to_vec();
-        let key_hex = encode_hex(&key_bytes);
-        let name = snapshot
-            .body_names
-            .get(&key_hex)
-            .cloned()
-            .unwrap_or_else(|| format!("Solid{}", index + 1));
-        candidates.push(SolidCandidate {
-            body,
-            key_bytes,
-            key_hex,
-            name,
-        });
-    }
+        .zip(refs)
+        .map(|(body, body_ref)| SolidCandidate { body, body_ref })
+        .collect())
+}
 
+fn resolve_scope_from_candidates(
+    operation: PrismBoolean,
+    input: &ExtrudeArgs,
+    candidates: &[SolidCandidate<'_>],
+    units: &oblikovati_model::units::UnitsOfMeasure,
+    history: &DocumentEditHistory,
+    guid: DocumentGuid,
+) -> Result<BooleanTargetScope, Error> {
+    if let Some(entries) = input.target_bodies.as_deref() {
+        return resolve_target_bodies_list(operation, entries, candidates);
+    }
     if let Some(geom) = input.target_body_geom.as_ref() {
-        return resolve_target_body_geom(
-            operation,
-            geom,
-            &candidates,
-            snapshot.parameters.units(),
-            history,
-            guid,
-        );
+        return resolve_target_body_geom(operation, geom, candidates, units, history, guid)
+            .map(BooleanTargetScope::Single);
     }
-
     let trimmed = input.target_body.trim();
     if !trimmed.is_empty() {
-        return resolve_target_body_name_or_key(operation, trimmed, &candidates);
+        return resolve_target_body_name_or_key(operation, trimmed, candidates)
+            .map(BooleanTargetScope::Single);
     }
+    default_target_scope(operation, candidates)
+}
 
-    match candidates.as_slice() {
-        [only] => Ok(only.key_bytes.clone()),
+fn default_target_scope(
+    operation: PrismBoolean,
+    candidates: &[SolidCandidate<'_>],
+) -> Result<BooleanTargetScope, Error> {
+    match candidates {
         [] => Err(Error(format!(
-            "extrude {operation} target: expected one current body, found 0"
+            "extrude {operation} target: expected at least one current solid body, found 0"
         ))),
-        many => Err(Error(format!(
-            "extrude {operation} target: part has {} solid bodies ({}); specify targetBody (name or key) or targetBodyGeom ({{point}} or {{point, normal}}) to choose which body to {operation}",
-            many.len(),
-            format_available_bodies(many)
-        ))),
+        [only] => Ok(BooleanTargetScope::Single(only.body_ref.raw_key.clone())),
+        _ => Ok(BooleanTargetScope::AutoIntersected),
     }
+}
+
+fn resolve_target_bodies_list(
+    operation: PrismBoolean,
+    entries: &[Value],
+    candidates: &[SolidCandidate<'_>],
+) -> Result<BooleanTargetScope, Error> {
+    let selectors = parse_target_body_selectors(entries).map_err(Error)?;
+    let mut keys = Vec::with_capacity(selectors.len());
+    for selector in &selectors {
+        let key = resolve_target_body_name_or_key(operation, selector, candidates)?;
+        if keys.contains(&key) {
+            return Err(Error(format!(
+                "extrude {operation} targetBodies duplicate {selector:?}: expected distinct solid bodies"
+            )));
+        }
+        keys.push(key);
+    }
+    if keys.len() == 1 {
+        return Ok(BooleanTargetScope::Single(keys.remove(0)));
+    }
+    Ok(BooleanTargetScope::Multiple(keys))
 }
 
 fn resolve_target_body_name_or_key(
@@ -107,29 +173,10 @@ fn resolve_target_body_name_or_key(
     selector: &str,
     candidates: &[SolidCandidate<'_>],
 ) -> Result<Vec<u8>, Error> {
-    if let Some(found) = candidates
-        .iter()
-        .find(|candidate| candidate.key_hex.eq_ignore_ascii_case(selector))
-    {
-        return Ok(found.key_bytes.clone());
-    }
-    if let Some(found) = candidates
-        .iter()
-        .find(|candidate| candidate.name == selector)
-    {
-        return Ok(found.key_bytes.clone());
-    }
-    let ci_matches: Vec<_> = candidates
-        .iter()
-        .filter(|candidate| candidate.name.eq_ignore_ascii_case(selector))
-        .collect();
-    if let [only] = ci_matches.as_slice() {
-        return Ok(only.key_bytes.clone());
-    }
-    Err(Error(format!(
-        "extrude {operation} targetBody {selector:?}: no matching solid body found; available bodies: {}",
-        format_available_bodies(candidates)
-    )))
+    let refs: Vec<NamedSolidBodyRef> = candidates.iter().map(|c| c.body_ref.clone()).collect();
+    let idx = resolve_named_solid_ref_index(selector, &refs, &format!("{operation} targetBody"))
+        .map_err(Error)?;
+    Ok(candidates[idx].body_ref.raw_key.clone())
 }
 
 fn resolve_target_body_geom(
@@ -202,7 +249,7 @@ fn resolve_target_body_geom(
                     .as_ref()
                     .is_none_or(|(pf, pc, pd, _)| (bf, bc, bd) < (*pf, *pc, *pd));
                 if replace {
-                    best = Some((bf, bc, bd, candidate.key_bytes.clone()));
+                    best = Some((bf, bc, bd, candidate.body_ref.raw_key.clone()));
                 }
             }
             Ok(best)
@@ -225,7 +272,7 @@ fn resolve_target_body_geom(
     for candidate in candidates {
         let props = candidate
             .body
-            .physical_properties(history, guid, &candidate.key_bytes)
+            .physical_properties(history, guid, &candidate.body_ref.raw_key)
             .map_err(Error)?;
         let c = props.geometry.centroid;
         let dist = ((c[0] - pref_point[0]).powi(2)
@@ -233,7 +280,7 @@ fn resolve_target_body_geom(
             + (c[2] - pref_point[2]).powi(2))
         .sqrt();
         if best_any.as_ref().is_none_or(|(d, _)| dist < *d) {
-            best_any = Some((dist, candidate.key_bytes.clone()));
+            best_any = Some((dist, candidate.body_ref.raw_key.clone()));
         }
         if let Ok([xmin, ymin, zmin, xmax, ymax, zmax]) = candidate.body.bounding_box(history, guid)
             && pref_point[0] >= xmin - dist_tol
@@ -244,7 +291,7 @@ fn resolve_target_body_geom(
             && pref_point[2] <= zmax + dist_tol
             && best_inside.as_ref().is_none_or(|(d, _)| dist < *d)
         {
-            best_inside = Some((dist, candidate.key_bytes.clone()));
+            best_inside = Some((dist, candidate.body_ref.raw_key.clone()));
         }
     }
 
@@ -288,16 +335,7 @@ fn format_available_bodies(candidates: &[SolidCandidate<'_>]) -> String {
     }
     candidates
         .iter()
-        .map(|c| format!("{} (key={})", c.name, c.key_hex))
+        .map(|c| format!("{} (key={})", c.body_ref.display_name, c.body_ref.hex_key))
         .collect::<Vec<_>>()
         .join(", ")
-}
-
-fn encode_hex(bytes: &[u8]) -> String {
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        use std::fmt::Write;
-        let _ = write!(&mut out, "{byte:02x}");
-    }
-    out
 }

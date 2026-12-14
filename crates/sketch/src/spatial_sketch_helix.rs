@@ -20,6 +20,12 @@ pub struct SpatialSketchHelix {
     /// Cone half-angle in radians (`0.0` for a cylindrical helix).
     #[serde(default)]
     pub taper_radians: f64,
+    /// When `true`, winds clockwise around `+axis` (left-handed); default `false` is CCW.
+    #[serde(default)]
+    pub clockwise: bool,
+    /// Azimuth offset in radians around `+axis` from `start_point`'s radial direction.
+    #[serde(default)]
+    pub start_angle_radians: f64,
     /// Whether the helical curve is toggled to construction geometry.
     #[serde(default)]
     pub construction: bool,
@@ -87,10 +93,22 @@ impl SpatialSketchHelix {
                 self.id
             ));
         }
+        if !self.start_angle_radians.is_finite() {
+            return Err(format!(
+                "spatial helix {:?} start_angle {}: expected a finite angle in radians",
+                self.id, self.start_angle_radians
+            ));
+        }
         self.frame().map(|_| ())
     }
 
-    /// Compare authored fields by exact bit representation; example: `a.same_recipe(&b)`.
+    /// Compare authored fields by exact bit representation.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_sketch::legacy::spatial_sketch::SpatialSketchHelix;
+    /// # fn cmp(a: &SpatialSketchHelix, b: &SpatialSketchHelix) -> bool { a.same_recipe(b) }
+    /// ```
     pub fn same_recipe(&self, other: &Self) -> bool {
         self.id == other.id
             && same_vec3(self.axis_start, other.axis_start)
@@ -100,6 +118,8 @@ impl SpatialSketchHelix {
             && self.pitch.to_bits() == other.pitch.to_bits()
             && self.revolutions.to_bits() == other.revolutions.to_bits()
             && self.taper_radians.to_bits() == other.taper_radians.to_bits()
+            && self.clockwise == other.clockwise
+            && self.start_angle_radians.to_bits() == other.start_angle_radians.to_bits()
             && self.construction == other.construction
             && self.endpoints == other.endpoints
     }
@@ -191,21 +211,15 @@ impl SpatialSketchHelix {
     }
 
     /// Evaluate the unit tangent vector at turn parameter `turn`.
-    /// Example: `let tangent = helix.tangent_at(0.0)?;`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_sketch::legacy::spatial_sketch::SpatialSketchHelix;
+    /// # fn tan(h: &SpatialSketchHelix) { let _ = h.tangent_at(0.0); }
+    /// ```
     pub fn tangent_at(&self, turn: f64) -> Result<[f64; 3], String> {
         let f = self.frame()?;
-        let theta = TAU * turn;
-        let (c, s) = (theta.cos(), theta.sin());
-        let rise = self.pitch * turn;
-        let dr_dt = self.pitch * self.taper_radians.tan();
-        let r = self.diameter * 0.5 + rise * self.taper_radians.tan();
-        let cu = dr_dt * c - r * TAU * s;
-        let cv = dr_dt * s + r * TAU * c;
-        let raw = [
-            cu * f.u[0] + cv * f.v[0] + self.pitch * f.axis[0],
-            cu * f.u[1] + cv * f.v[1] + self.pitch * f.axis[1],
-            cu * f.u[2] + cv * f.v[2] + self.pitch * f.axis[2],
-        ];
+        let raw = tangent_in_frame(self, &f, turn);
         let len = norm3(raw);
         if !len.is_finite() || len <= crate::tolerances::PARAMETRIC_TOL {
             return Err(format!(
@@ -238,8 +252,29 @@ impl SpatialSketchHelix {
     }
 }
 
+fn winding_sign(helix: &SpatialSketchHelix) -> f64 {
+    if helix.clockwise { -1.0 } else { 1.0 }
+}
+
+fn tangent_in_frame(helix: &SpatialSketchHelix, f: &HelixFrame, turn: f64) -> [f64; 3] {
+    let sign = winding_sign(helix);
+    let theta = helix.start_angle_radians + sign * TAU * turn;
+    let (c, s) = (theta.cos(), theta.sin());
+    let rise = helix.pitch * turn;
+    let dr_dt = helix.pitch * helix.taper_radians.tan();
+    let r = helix.diameter * 0.5 + rise * helix.taper_radians.tan();
+    let dtheta = sign * TAU;
+    let cu = dr_dt * c - r * dtheta * s;
+    let cv = dr_dt * s + r * dtheta * c;
+    [
+        cu * f.u[0] + cv * f.v[0] + helix.pitch * f.axis[0],
+        cu * f.u[1] + cv * f.v[1] + helix.pitch * f.axis[1],
+        cu * f.u[2] + cv * f.v[2] + helix.pitch * f.axis[2],
+    ]
+}
+
 fn point_in_frame(helix: &SpatialSketchHelix, f: &HelixFrame, turn: f64) -> [f64; 3] {
-    let theta = TAU * turn;
+    let theta = helix.start_angle_radians + winding_sign(helix) * TAU * turn;
     let (c, s) = (theta.cos(), theta.sin());
     let rise = helix.pitch * turn;
     let r = helix.diameter * 0.5 + rise * helix.taper_radians.tan();

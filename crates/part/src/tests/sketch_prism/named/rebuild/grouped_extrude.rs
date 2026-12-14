@@ -82,43 +82,40 @@ fn verify_pair(
             .all(|item| item.status == FeatureEvaluationStatus::Healthy)
     );
     let bodies: Vec<_> = result.ordered_bodies().collect();
-    let [rect, circle] = bodies.as_slice() else {
-        panic!("expected two bodies, got {}", bodies.len());
+    let [body] = bodies.as_slice() else {
+        panic!("expected one merged solid body, got {}", bodies.len());
     };
-    let mut all_names = BTreeSet::new();
-    for (body, sources, volume) in [
-        (*rect, vec![1], 12. * depth),
-        (*circle, vec![1, 7], 9. * PI * depth),
-    ] {
-        let body_key = key("body", &sources);
-        assert_eq!(
-            body.body_reference_key(history, document()).unwrap(),
-            body_key
-        );
-        assert_analytic_scalar(
-            body.physical_properties(history, document(), &body_key)
-                .unwrap()
-                .geometry
-                .volume,
-            volume,
-        );
+    let body_key = key("body", &[1]);
+    assert_eq!(
+        body.body_reference_key(history, document()).unwrap(),
+        body_key
+    );
+    assert_analytic_scalar(
+        body.physical_properties(history, document(), &body_key)
+            .unwrap()
+            .geometry
+            .volume,
+        (12. + 9. * PI) * depth,
+    );
+    for (sources, area) in [(vec![1], 12.), (vec![1, 7], 9. * PI)] {
         let cap_area = body
             .face_area(history, document(), &key("end", &sources))
             .unwrap();
-        assert_analytic_scalar(cap_area, volume / depth);
-        for name in body
-            .reference_keys(history, document())
-            .unwrap()
-            .into_iter()
-            .chain(body.subentity_reference_keys(history, document()).unwrap())
-        {
-            assert!(
-                all_names.insert(name),
-                "sibling topology names must be distinct"
-            );
-        }
+        assert_analytic_scalar(cap_area, area);
     }
-    assert!(result.body_from_source(FeatureId(1)).is_err());
+    let mut all_names = BTreeSet::new();
+    for name in body
+        .reference_keys(history, document())
+        .unwrap()
+        .into_iter()
+        .chain(body.subentity_reference_keys(history, document()).unwrap())
+    {
+        assert!(
+            all_names.insert(name),
+            "lump topology names must be distinct"
+        );
+    }
+    assert!(result.body_from_source(FeatureId(1)).is_ok());
     all_names
 }
 
@@ -164,15 +161,15 @@ fn grouped_extrude_names_survive_depth_changes_package_replay_and_deletion() {
     assert_eq!(verify_pair(&reopened, checkpoints.result(), 3.), names);
 
     let mut candidate = reopened.snapshot().clone();
-    let second = key("body", &[1, 7]);
+    let body_key = key("body", &[1]);
     let delete =
-        PartFeatureDefinition::DeleteBody(DeleteBodyDefinition::new(second.clone()).unwrap());
+        PartFeatureDefinition::DeleteBody(DeleteBodyDefinition::new(body_key.clone()).unwrap());
     let reads = delete.reads();
     candidate
         .work_geometry
         .append(AuthoredFeature::new(
             FeatureId(2),
-            "Delete circle",
+            "Delete solid",
             delete,
             reads,
         ))
@@ -185,22 +182,8 @@ fn grouped_extrude_names_survive_depth_changes_package_replay_and_deletion() {
         )
         .unwrap();
     let result = result.result();
-    assert_eq!(result.deleted_body(FeatureId(2)), Some(second.as_slice()));
-    assert_eq!(result.ordered_bodies().count(), 1);
-    let remaining = result.body_from_source(FeatureId(1)).unwrap();
-    let first = key("body", &[1]);
-    assert_eq!(
-        remaining.body_reference_key(&reopened, document()).unwrap(),
-        first
-    );
-    assert_analytic_scalar(
-        remaining
-            .physical_properties(&reopened, document(), &first)
-            .unwrap()
-            .geometry
-            .volume,
-        36.,
-    );
+    assert_eq!(result.deleted_body(FeatureId(2)), Some(body_key.as_slice()));
+    assert_eq!(result.ordered_bodies().count(), 0);
 }
 
 #[test]

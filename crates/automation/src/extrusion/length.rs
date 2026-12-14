@@ -112,3 +112,85 @@ fn require_finite_length(
     }
     Ok(())
 }
+
+pub(crate) fn parse_thin_feature_fields(
+    snapshot: &DocumentSnapshot,
+    thin_thickness: &str,
+    wall_thickness: &str,
+    thin_direction: &str,
+    thin_thickness2: &str,
+) -> Result<Option<oblikovati_model::feature::thin_feature::ThinFeatureSpec>, Error> {
+    oblikovati_model::feature::thin_feature::ThinFeatureSpec::parse_fields(
+        thin_thickness,
+        wall_thickness,
+        thin_direction,
+        thin_thickness2,
+        |key, raw| extrusion_length(snapshot, raw, key).map_err(|e| e.0),
+    )
+    .map_err(Error)
+}
+
+pub(crate) fn parse_thin_feature_json(
+    snapshot: &DocumentSnapshot,
+    raw: Option<&serde_json::Value>,
+) -> Result<Option<oblikovati_model::feature::thin_feature::ThinFeatureSpec>, Error> {
+    let Some(value) = raw else {
+        return Ok(None);
+    };
+    oblikovati_model::feature::thin_feature::ThinFeatureSpec::parse_json(value, |key, expr| {
+        extrusion_length(snapshot, expr, key).map_err(|e| e.0)
+    })
+    .map_err(Error)
+}
+
+pub(super) fn apply_thin_feature(
+    snapshot: &DocumentSnapshot,
+    input: &ExtrudeArgs,
+    definition: SketchPrismDefinition,
+) -> Result<SketchPrismDefinition, Error> {
+    let Some(thin) = parse_thin_feature_fields(
+        snapshot,
+        &input.thin_thickness,
+        &input.wall_thickness,
+        &input.thin_direction,
+        &input.thin_thickness2,
+    )?
+    else {
+        return Ok(definition);
+    };
+    definition.with_thin_feature(Some(thin)).map_err(api_error)
+}
+
+pub(super) fn resolve_extrude_selections(
+    snapshot: &DocumentSnapshot,
+    backend: &dyn ExtrudeRegionAccess,
+    sketch: DocumentSketchId,
+    indices: &[usize],
+    datums: Option<&WorkGeometryEvaluation>,
+    has_thin: bool,
+) -> Result<Vec<SketchPrismSelection>, Error> {
+    match backend.regions(snapshot, sketch, indices, datums) {
+        Ok(selections) => Ok(selections),
+        Err(err) if !has_thin => Err(Error(err)),
+        Err(_) => indices
+            .iter()
+            .map(|&idx| resolve_open_sketch_profile(snapshot, sketch, idx, None, "extrude"))
+            .collect(),
+    }
+}
+
+pub(crate) fn resolve_open_sketch_profile(
+    snapshot: &DocumentSnapshot,
+    sketch: DocumentSketchId,
+    profile_index: usize,
+    exclude: Option<oblikovati_model::sketch::SketchEntityId>,
+    label: &str,
+) -> Result<SketchPrismSelection, Error> {
+    let sk = snapshot.sketches.get(sketch).map_err(api_error)?;
+    let chains = oblikovati_martensite::discover_open_sketch_chains(sk.geometry(), exclude);
+    chains.into_iter().nth(profile_index).ok_or_else(|| {
+        Error(format!(
+            "{label} profileIndex {profile_index}: expected a closed region or open sketch chain"
+        ))
+    })
+}

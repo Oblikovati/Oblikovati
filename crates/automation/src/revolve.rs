@@ -266,6 +266,7 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     replay: Option<&mut dyn crate::PartUpdateAccess<O, W, F>>,
     request: AddFeatureArgs,
 ) -> Result<Vec<u8>, Error> {
+    let raw_args = request.args.0.clone();
     let input: Revolve =
         crate::part_feature_transaction::decode_feature_args(request, "revolve", "Revolve")?;
     let (document, owner, policy, datums, guid) =
@@ -282,25 +283,20 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         .session(document)
         .map_err(api_error)?
         .snapshot();
-    let (sketch, selection) = crate::part_feature_transaction::resolve_sketch_profile(
-        snapshot,
-        &datums,
-        policy,
-        input.sketch_index,
-        input.profile_index,
-        "revolve",
-    )?;
+    let thin = crate::extrusion::parse_thin_feature_json(snapshot, raw_args.as_ref())?;
     let axis = if input.about_centerline || input.axis_ref.trim().is_empty() {
         None
     } else {
         Some(parse_axis_entity(&input.axis_ref)?)
     };
+    let (sketch, selection) =
+        resolve_revolve_profile(snapshot, &datums, policy, &input, axis, thin.is_some())?;
     let (direction, second_angle) = parse_direction(&input.direction, &input.angle2)?;
     let full = input.angle.trim().is_empty()
         || parse_positive_turn_angle(snapshot, &input.angle, "revolve angle")
             .and_then(|a| a.resolve(&snapshot.parameters).map_err(api_error))
             .is_ok_and(|rad| (rad - TAU).abs() <= ANGLE_EPSILON && second_angle.is_none());
-    let prepared = prepare_revolve_definition(
+    let mut prepared = prepare_revolve_definition(
         snapshot,
         &datums,
         RevolveInputs {
@@ -315,6 +311,12 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
             boolean_target: target,
         },
     )?;
+    if thin.is_some() {
+        prepared.definition = prepared
+            .definition
+            .with_thin_feature(thin)
+            .map_err(api_error)?;
+    }
     crate::part_feature_transaction::commit_blend_feature(
         files,
         owner,
@@ -324,6 +326,67 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
         "Revolution",
         |snapshot, ids| prepared.create(snapshot, ids),
     )
+}
+
+fn resolve_revolve_profile(
+    snapshot: &DocumentSnapshot,
+    datums: &WorkGeometryEvaluation,
+    policy: PrismResolutionPolicy,
+    input: &Revolve,
+    axis: Option<SketchEntityId>,
+    has_thin: bool,
+) -> Result<(DocumentSketchId, SketchPrismSelection), Error> {
+    match crate::part_feature_transaction::resolve_sketch_profile(
+        snapshot,
+        datums,
+        policy,
+        input.sketch_index,
+        input.profile_index,
+        "revolve",
+    ) {
+        Ok(found) => Ok(found),
+        Err(err) if !has_thin => Err(err),
+        Err(_) => resolve_open_revolve_profile(snapshot, input, axis),
+    }
+}
+
+fn resolve_open_revolve_profile(
+    snapshot: &DocumentSnapshot,
+    input: &Revolve,
+    axis: Option<SketchEntityId>,
+) -> Result<(DocumentSketchId, SketchPrismSelection), Error> {
+    let sketch = resolve_revolve_sketch_id(snapshot, input.sketch_index)?;
+    let idx = usize::try_from(input.profile_index).map_err(|_| {
+        Error(format!(
+            "revolve profileIndex {}: expected a nonnegative index",
+            input.profile_index
+        ))
+    })?;
+    let sel =
+        crate::extrusion::resolve_open_sketch_profile(snapshot, sketch, idx, axis, "revolve")?;
+    Ok((sketch, sel))
+}
+
+fn resolve_revolve_sketch_id(
+    snapshot: &DocumentSnapshot,
+    sketch_index: i64,
+) -> Result<DocumentSketchId, Error> {
+    let idx = usize::try_from(sketch_index).map_err(|_| {
+        Error(format!(
+            "revolve sketchIndex {sketch_index}: expected a nonnegative sketch index"
+        ))
+    })?;
+    snapshot
+        .sketches
+        .sketches()
+        .get(idx)
+        .map(|sk| sk.id())
+        .ok_or_else(|| {
+            Error(format!(
+                "revolve sketchIndex {sketch_index}: expected an index in 0..{}",
+                snapshot.sketches.sketches().len()
+            ))
+        })
 }
 
 fn parse_direction<'a>(

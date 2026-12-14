@@ -86,10 +86,30 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         if is_wrapped_sketch(snapshot, sk) {
             return self.evaluate_wrapped_cylinder_prism(snapshot, backend, id, def);
         }
-        if let Some(target) = def.boolean_target() {
-            return self.replace_with_prism(snapshot, backend, id, target, def);
+        if let Some(op) = def.boolean_operation() {
+            return self.evaluate_boolean_prism(snapshot, backend, id, op, def);
         }
         self.evaluate_standalone_prism(snapshot, backend, id, def)
+    }
+
+    fn evaluate_boolean_prism(
+        &mut self,
+        snapshot: &DocumentSnapshot,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
+        id: FeatureId,
+        op: crate::feature::sketch_prism::PrismBoolean,
+        def: &SketchPrismDefinition,
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+        if def.is_auto_boolean() {
+            return self.replace_with_auto_prism(snapshot, backend, id, op, def);
+        }
+        if !def.additional_boolean_targets().is_empty() {
+            return self.replace_with_multibody_prism(snapshot, backend, id, op, def);
+        }
+        let target = def.boolean_target().ok_or_else(|| {
+            PartFeatureFailure::BodyReference(format!("extrude {op}: expected target body"))
+        })?;
+        self.replace_with_prism(snapshot, backend, id, target, def)
     }
 
     fn evaluate_spatial_prism(
@@ -178,11 +198,8 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             let msg = format!("extrude outputs: {} != {}", bodies.len(), slots.len());
             return Err(PartFeatureFailure::BodyReference(msg));
         }
-        self.body_lineage
-            .register_outputs(id, slots.iter().copied().collect())
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.bodies.extend(slots.into_iter().zip(bodies));
-        Ok(())
+        let solid = backend.merge_prism_outputs_into_single_solid(id, bodies)?;
+        self.register_single_body(id, solid)
     }
 
     fn register_single_body(

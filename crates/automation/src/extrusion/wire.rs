@@ -77,6 +77,16 @@ pub struct ExtrudeArgs {
     pub target_body: String,
     #[serde(default)]
     pub target_body_geom: Option<Value>,
+    #[serde(default)]
+    pub target_bodies: Option<Vec<Value>>,
+    #[serde(default)]
+    pub thin_thickness: String,
+    #[serde(default)]
+    pub wall_thickness: String,
+    #[serde(default)]
+    pub thin_direction: String,
+    #[serde(default)]
+    pub thin_thickness2: String,
 }
 
 impl From<&Extrude> for ExtrudeArgs {
@@ -173,8 +183,9 @@ pub(super) fn parse_request(
     request: oblikovati_api::wire::AddFeatureArgs,
 ) -> Result<ExtrudeArgs, Error> {
     if request.kind != oblikovati_api::wire::featureargs::KIND_EXTRUDE {
+        let supported = crate::feature_args_schema::supported_feature_kinds();
         return Err(Error(format!(
-            "feature kind {:?}: expected extrude",
+            "feature kind {:?}: unsupported feature kind; expected one of {supported:?}",
             request.kind
         )));
     }
@@ -190,29 +201,10 @@ pub(super) fn parse_request(
 }
 
 pub(super) fn require_supported(input: &ExtrudeArgs) -> Result<(), Error> {
-    for (field, value, supported) in [
-        (
-            "operation",
-            input.operation.as_str(),
-            &["new", "newbody", "new-body", "cut", "join", "intersect"][..],
-        ),
-        (
-            "direction",
-            input.direction.as_str(),
-            &["positive", "negative", "symmetric"][..],
-        ),
-    ] {
-        let normalized = value.trim();
-        if !normalized.is_empty()
-            && !supported
-                .iter()
-                .any(|allowed| normalized.eq_ignore_ascii_case(allowed))
-        {
-            return Err(Error(format!(
-                "extrude {field} {value:?}: expected one of {supported:?}"
-            )));
-        }
-    }
+    const OPS: &[&str] = &["new", "newbody", "new-body", "cut", "join", "intersect"];
+    const DIRS: &[&str] = &["positive", "negative", "symmetric"];
+    validate_supported_keyword("operation", &input.operation, OPS)?;
+    validate_supported_keyword("direction", &input.direction, DIRS)?;
     if input
         .profile_seeds
         .as_ref()
@@ -222,17 +214,45 @@ pub(super) fn require_supported(input: &ExtrudeArgs) -> Result<(), Error> {
             "extrude extent inputs: profileSeeds are not yet supported".into(),
         ));
     }
-    let has_target_body = !input.target_body.trim().is_empty();
-    let has_target_geom = input.target_body_geom.is_some();
-    if has_target_body && has_target_geom {
+    validate_target_body_args(input)
+}
+
+fn validate_supported_keyword(field: &str, value: &str, supported: &[&str]) -> Result<(), Error> {
+    let normalized = value.trim();
+    if normalized.is_empty()
+        || supported
+            .iter()
+            .any(|allowed| normalized.eq_ignore_ascii_case(allowed))
+    {
+        return Ok(());
+    }
+    Err(Error(format!(
+        "extrude {field} {value:?}: expected one of {supported:?}"
+    )))
+}
+
+pub(super) fn ensure_single_target_selector(input: &ExtrudeArgs) -> Result<usize, Error> {
+    let specified = usize::from(!input.target_body.trim().is_empty())
+        + usize::from(input.target_body_geom.is_some())
+        + usize::from(input.target_bodies.is_some());
+    if specified > 1 {
         return Err(Error(
-            "extrude targetBody: specify either targetBody or targetBodyGeom, not both".into(),
+            "extrude targetBody: specify only one of targetBody, targetBodyGeom, or targetBodies, not both".into(),
         ));
     }
-    if (has_target_body || has_target_geom) && super::boolean::operation(input).is_none() {
+    Ok(specified)
+}
+
+fn validate_target_body_args(input: &ExtrudeArgs) -> Result<(), Error> {
+    let specified = ensure_single_target_selector(input)?;
+    if specified > 0 && super::boolean::operation(input).is_none() {
         return Err(Error(
             "extrude targetBody: only applies to join, cut, or intersect operations".into(),
         ));
+    }
+    if let Some(entries) = input.target_bodies.as_deref() {
+        oblikovati_model::feature::sketch_prism::parse_target_body_selectors(entries)
+            .map_err(Error)?;
     }
     Ok(())
 }

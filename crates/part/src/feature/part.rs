@@ -48,6 +48,7 @@ pub use evaluate::{
 pub use perf::{FeaturePerfRecord, definition_input_cv_count, surfacing_input_cv_count};
 mod extrusion_pattern;
 mod prefix_replay;
+mod prism_multibody_replacement;
 mod prism_replacement;
 mod reads;
 mod replace_face_evaluation;

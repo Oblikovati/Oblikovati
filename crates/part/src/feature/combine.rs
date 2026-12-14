@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Authored Part Modify Combine feature recipe, validation, and resolution (#3918).
 use super::{
-    FeatureId, FeatureReadFootprint, FeatureReadKey, fillet::reference_identity,
-    sketch_prism::PrismBoolean,
+    FeatureId, FeatureReadFootprint, FeatureReadKey,
+    fillet::reference_identity,
+    sketch_prism::{NamedSolidBodyRef, PrismBoolean, resolve_named_solid_ref_index},
 };
+use serde_json::Value;
 use std::{collections::BTreeSet, fmt};
 
 /// Boolean operation selected for a Part Modify Combine feature.
@@ -22,6 +24,19 @@ impl CombineOperation {
             Self::Join => PrismBoolean::Join,
             Self::Cut => PrismBoolean::Cut,
             Self::Intersect => PrismBoolean::Intersect,
+        }
+    }
+
+    /// Parse a Combine operation keyword (`""`/`"join"`, `"cut"`, `"intersect"`).
+    /// Example: `CombineOperation::parse("cut")?`.
+    pub fn parse(raw: &str) -> Result<Self, String> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "" | "join" => Ok(Self::Join),
+            "cut" => Ok(Self::Cut),
+            "intersect" => Ok(Self::Intersect),
+            other => Err(format!(
+                "combine operation {other:?}: expected \"join\", \"cut\", or \"intersect\""
+            )),
         }
     }
 }
@@ -47,6 +62,119 @@ pub struct CombineRecipe {
     pub operation: CombineOperation,
     #[serde(default)]
     pub keep_toolbodies: bool,
+}
+
+impl CombineRecipe {
+    /// Resolve canonical Combine wire JSON against evaluated solid body references (#4362).
+    /// Example: `CombineRecipe::from_wire_json(&raw, &bodies)?`.
+    pub fn from_wire_json(raw: &Value, bodies: &[NamedSolidBodyRef]) -> Result<Self, String> {
+        let base_body = resolve_wire_base_body(raw, bodies)?;
+        let tool_bodies = resolve_wire_tool_bodies(raw, bodies)?;
+        let op_raw = raw.get("operation").and_then(Value::as_str).unwrap_or("");
+        let keep_toolbodies = raw
+            .get("keepToolBodies")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        Ok(Self {
+            version: 1,
+            base_body,
+            tool_bodies,
+            operation: CombineOperation::parse(op_raw)?,
+            keep_toolbodies,
+        })
+    }
+}
+
+fn resolve_wire_base_body(raw: &Value, bodies: &[NamedSolidBodyRef]) -> Result<Vec<u8>, String> {
+    let named = raw
+        .get("baseBody")
+        .or_else(|| raw.get("targetBody"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    if let Some(selector) = named {
+        return resolve_wire_named_body(selector, bodies, "combine baseBody");
+    }
+    let idx = raw.get("targetIndex").and_then(Value::as_i64).unwrap_or(0);
+    resolve_wire_body_index(idx, bodies, "targetIndex")
+}
+
+fn resolve_wire_tool_bodies(
+    raw: &Value,
+    bodies: &[NamedSolidBodyRef],
+) -> Result<Vec<Vec<u8>>, String> {
+    if let Some(entries) = raw
+        .get("toolBodies")
+        .and_then(Value::as_array)
+        .filter(|list| !list.is_empty())
+    {
+        return entries
+            .iter()
+            .map(|entry| resolve_wire_tool_entry(entry, bodies))
+            .collect();
+    }
+    if let Some(indices) = raw
+        .get("toolIndices")
+        .and_then(Value::as_array)
+        .filter(|list| !list.is_empty())
+    {
+        return indices
+            .iter()
+            .map(|entry| resolve_wire_tool_index(entry, bodies))
+            .collect();
+    }
+    let idx = raw
+        .get("toolIndex")
+        .and_then(Value::as_i64)
+        .ok_or_else(|| {
+            "combine toolIndex: expected toolIndex, toolIndices, or toolBodies".to_string()
+        })?;
+    Ok(vec![resolve_wire_body_index(idx, bodies, "toolIndex")?])
+}
+
+fn resolve_wire_tool_entry(entry: &Value, bodies: &[NamedSolidBodyRef]) -> Result<Vec<u8>, String> {
+    if let Some(idx) = entry.as_i64() {
+        return resolve_wire_body_index(idx, bodies, "toolBodies");
+    }
+    if let Some(selector) = entry.as_str() {
+        return resolve_wire_named_body(selector.trim(), bodies, "combine toolBodies");
+    }
+    Err(format!(
+        "combine toolBodies entry {entry}: expected a body index, name, or reference key"
+    ))
+}
+
+fn resolve_wire_tool_index(entry: &Value, bodies: &[NamedSolidBodyRef]) -> Result<Vec<u8>, String> {
+    let idx = entry.as_i64().ok_or_else(|| {
+        format!("combine toolIndices entry {entry}: expected a solid body index integer")
+    })?;
+    resolve_wire_body_index(idx, bodies, "toolIndices")
+}
+
+fn resolve_wire_body_index(
+    index: i64,
+    bodies: &[NamedSolidBodyRef],
+    field: &str,
+) -> Result<Vec<u8>, String> {
+    usize::try_from(index)
+        .ok()
+        .and_then(|idx| bodies.get(idx))
+        .map(|body| body.raw_key.clone())
+        .ok_or_else(|| {
+            format!(
+                "combine {field} {index}: expected a current solid body index in 0..{}",
+                bodies.len()
+            )
+        })
+}
+
+fn resolve_wire_named_body(
+    selector: &str,
+    bodies: &[NamedSolidBodyRef],
+    context: &str,
+) -> Result<Vec<u8>, String> {
+    let idx = resolve_named_solid_ref_index(selector, bodies, context)?;
+    Ok(bodies[idx].raw_key.clone())
 }
 
 /// Validated authored Combine definition.

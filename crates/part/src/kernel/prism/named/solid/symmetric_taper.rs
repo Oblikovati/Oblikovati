@@ -229,6 +229,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
             taper_radians: input.taper_radians,
             symmetric: false,
             flip_side_to_cut: false,
+            thin_feature: input.thin_feature,
         };
         let snap = match self.resolution {
             Some(policy) => self.evaluate_certified_prism(feature, policy, half_input)?,

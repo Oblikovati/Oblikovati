@@ -372,6 +372,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
             taper_radians: input.taper_radians,
             symmetric: false,
             flip_side_to_cut: false,
+            thin_feature: input.thin_feature,
         };
         let policy = self.resolution.ok_or_else(|| {
             PartFeatureFailure::Unsupported(

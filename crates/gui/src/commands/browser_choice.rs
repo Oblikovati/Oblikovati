@@ -100,6 +100,10 @@ pub enum GuiBrowserChoice {
     SelectOtherToggleList,
     /// Choose a specific occurrence from the assembly Select Other candidate list.
     SelectOtherChoose(crate::GuiOccurrencePath),
+    /// Choose a specific hit entity from the part Precision Selection ("Select Other") popup (#4364).
+    PartSelectOtherChoose(usize),
+    /// Dismiss the part Precision Selection ("Select Other") popup (#4364).
+    PartSelectOtherDismiss,
     Body {
         key: String,
         feature: oblikovati_model::feature::FeatureId,

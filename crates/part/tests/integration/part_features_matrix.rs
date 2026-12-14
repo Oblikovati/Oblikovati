@@ -255,13 +255,11 @@ fn multi_body_extrude_and_rectangular_pattern_preserve_all_body_slots() {
 
     let mut svc = PartEvaluationService::new();
     let eval = svc.evaluate(&mut doc).unwrap();
-    assert_eq!(eval.body_count(), 3);
-    assert_eq!(eval.live_body_slots().len(), 3);
+    assert_eq!(eval.body_count(), 1);
+    assert_eq!(eval.live_body_slots().len(), 1);
     let vols = eval.all_body_volumes().unwrap();
-    assert_eq!(vols.len(), 3);
-    for (_, _, v) in vols {
-        assert!((v - 2.0).abs() < VOLUME_TOL);
-    }
+    assert_eq!(vols.len(), 1);
+    assert!((vols[0].2 - 6.0).abs() < VOLUME_TOL);
 
     let mut pat_doc = part_doc(25, "PatternPart");
     let (s, sel) = rect_sketch(0.0, 0.0, 1.0, 1.0);

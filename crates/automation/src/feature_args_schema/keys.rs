@@ -36,6 +36,11 @@ pub(super) const EXTRUDE_KEYS: &[&str] = &[
     "toBodyGeom2",
     "targetBody",
     "targetBodyGeom",
+    "targetBodies",
+    "thinThickness",
+    "wallThickness",
+    "thinDirection",
+    "thinThickness2",
 ];
 
 pub(super) const EXTRUDE_FIELDS: &[FieldSpec] = &[
@@ -122,6 +127,26 @@ pub(super) const EXTRUDE_FIELDS: &[FieldSpec] = &[
     field("toBodyGeom2", "object"),
     field("targetBody", "string"),
     field("targetBodyGeom", "object"),
+    field("targetBodies", "array"),
+    field("thinThickness", "string"),
+    field("wallThickness", "string"),
+    enum_field(
+        "thinDirection",
+        "string",
+        &[
+            "one-side",
+            "oneSide",
+            "outside",
+            "reverse",
+            "inside",
+            "mid-plane",
+            "midPlane",
+            "symmetric",
+            "two-sides",
+            "twoSides",
+        ],
+    ),
+    field("thinThickness2", "string"),
 ];
 
 pub(super) const DRAFT_KEYS: &[&str] = &[
@@ -278,21 +303,12 @@ pub(super) const SHELL_KEYS: &[&str] = &[
     "faceThicknesses",
 ];
 
+#[rustfmt::skip]
 pub(super) const COIL_KEYS: &[&str] = &[
-    "sketchIndex",
-    "profileIndex",
-    "axisRef",
-    "pitch",
-    "revolutions",
-    "height",
-    "taper",
-    "operation",
-    "startTransitionAngle",
-    "startFlatAngle",
-    "endTransitionAngle",
-    "endFlatAngle",
-    "handedness",
-    "type",
+    "sketchIndex", "profileIndex", "axisRef", "flipDirection", "axisReversed", "direction",
+    "pitch", "revolutions", "height", "taper", "operation",
+    "startTransitionAngle", "startFlatAngle", "endTransitionAngle", "endFlatAngle",
+    "handedness", "type",
 ];
 
 pub(super) const EMBOSS_KEYS: &[&str] = &[
@@ -374,26 +390,18 @@ pub(super) const REVOLVE_KEYS: &[&str] = &[
     "fromFace",
     "fromFaceGeom",
     "profileSeed",
+    "thinThickness",
+    "wallThickness",
+    "thinDirection",
+    "thinThickness2",
 ];
 
+#[rustfmt::skip]
 pub(super) const SWEEP_KEYS: &[&str] = &[
-    "sketchIndex",
-    "profileIndex",
-    "pathSketchIndex",
-    "pathIndex",
-    "twist",
-    "operation",
-    "definitionType",
-    "orientation",
-    "alignVector",
-    "taper",
-    "twistStations",
-    "railSketchIndex",
-    "railIndex",
-    "scaling",
-    "guideFaceKey",
-    "toolBodyIndex",
-    "pathPoints",
+    "sketchIndex", "profileIndex", "pathSketchIndex", "pathIndex", "twist", "operation",
+    "definitionType", "orientation", "alignVector", "taper", "twistStations",
+    "railSketchIndex", "railIndex", "scaling", "guideFaceKey", "toolBodyIndex", "pathPoints",
+    "thinThickness", "wallThickness", "thinDirection", "thinThickness2",
 ];
 
 pub(super) const PATTERN_RECT_KEYS: &[&str] = &[

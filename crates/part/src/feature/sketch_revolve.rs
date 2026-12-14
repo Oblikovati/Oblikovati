@@ -10,6 +10,7 @@ use crate::{
         FeatureId, FeatureReadFootprint, FeatureReadKey,
         fillet::reference_identity,
         sketch_prism::{PrismBoolean, SketchPrismSelection},
+        thin_feature::{ResolvedThinFeature, ThinFeatureSpec},
         work_geometry::DatumAngle,
     },
     sketch::SketchEntityId,
@@ -47,6 +48,7 @@ pub struct SketchRevolveDefinition {
     direction: SketchRevolveDirection,
     surface: bool,
     boolean_target: Option<(RevolveBooleanRecipe, FeatureId)>,
+    thin_feature: Option<ThinFeatureSpec>,
 }
 
 impl SketchRevolveDefinition {
@@ -67,6 +69,7 @@ impl SketchRevolveDefinition {
             direction: SketchRevolveDirection::Positive,
             surface: false,
             boolean_target: None,
+            thin_feature: None,
         };
         validation::validate_sources(&definition).map_err(|cause| definition.decline(cause))?;
         Ok(definition)
@@ -146,6 +149,36 @@ impl SketchRevolveDefinition {
         self
     }
 
+    /// Attach or clear an authored thin-feature wall specification (#4361).
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_revolve::SketchRevolveDefinition;
+    /// # fn clear(def: SketchRevolveDefinition) { let _ = def.with_thin_feature(None); }
+    /// ```
+    pub fn with_thin_feature(
+        mut self,
+        thin_feature: Option<ThinFeatureSpec>,
+    ) -> Result<Self, SketchRevolveError> {
+        if let Some(spec) = thin_feature {
+            spec.validate_sources()
+                .map_err(|cause| self.decline(SketchRevolveCause::Definition(cause)))?;
+        }
+        self.thin_feature = thin_feature;
+        Ok(self)
+    }
+
+    /// Inspect the optional authored thin-feature wall specification (#4361).
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_part::legacy::feature::sketch_revolve::SketchRevolveDefinition;
+    /// # fn inspect(def: &SketchRevolveDefinition) { let _ = def.thin_feature(); }
+    /// ```
+    pub fn thin_feature(&self) -> Option<ThinFeatureSpec> {
+        self.thin_feature
+    }
+
     /// Inspect the stable source sketch; example: `definition.sketch()` before dependency analysis.
     pub fn sketch(&self) -> DocumentSketchId {
         self.sketch
@@ -205,7 +238,11 @@ impl SketchRevolveDefinition {
         if let Some((_, _, source)) = self.boolean_target() {
             keys.push(FeatureReadKey::Feature(source));
         }
-        FeatureReadFootprint::new(keys, false)
+        let mut key_set: std::collections::BTreeSet<_> = keys.into_iter().collect();
+        if let Some(thin) = self.thin_feature {
+            thin.collect_reads(&mut key_set);
+        }
+        FeatureReadFootprint::new(key_set, false)
     }
 
     /// Compare only authored sources, including exact scalar representation.
@@ -223,6 +260,7 @@ impl SketchRevolveDefinition {
             && self.direction == other.direction
             && self.surface == other.surface
             && self.boolean_target == other.boolean_target
+            && self.thin_feature == other.thin_feature
             && self.angle.same_recipe(other.angle)
             && same_second
     }

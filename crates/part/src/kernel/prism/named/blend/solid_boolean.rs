@@ -239,7 +239,7 @@ fn validate_boolean_solid(
     input: &CheckedBooleanInput<'_>,
 ) -> Result<(Shape, String, PrismAchievedTolerance), BooleanFailure> {
     require_boolean_completed(input.boolean, input.operation)?;
-    let shape = single_solid(input.boolean.shape(), input.operation)?;
+    let shape = extract_boolean_solid(input.target, input.boolean.shape(), input.operation)?;
     let label = format!("{} result", input.operation);
     incremental_check::validate_boolean_geometry(input.target_snapshot, &shape, &label)?;
     validate_result_faces(input.target, &shape, input.operation)?;
@@ -357,34 +357,56 @@ fn validate_result_faces(target: &Shape, result: &Shape, operation: &str) -> Res
     Ok(())
 }
 
-fn single_solid(result: &Shape, operation: &str) -> Result<Shape, String> {
+fn extract_boolean_solid(target: &Shape, result: &Shape, operation: &str) -> Result<Shape, String> {
     let solids = entities(result, ShapeEnum::Solid)?;
-    if solids.len() != 1 {
+    let max_solids = entities(target, ShapeEnum::Solid)?.len().max(1);
+    if solids.is_empty() || solids.len() > max_solids {
+        let expected = if max_solids == 1 {
+            "expected exactly one".to_owned()
+        } else {
+            format!("expected 1..={max_solids}")
+        };
         return Err(format!(
-            "{operation} result has {} solids: expected exactly one",
+            "{operation} result has {} solids: {expected}",
             solids.len()
         ));
     }
-    let solid = solids[0].clone();
+    verify_all_entities_in_solids(result, &solids, operation)?;
+    match <[Shape; 1]>::try_from(solids) {
+        Ok([single]) => Ok(single),
+        Err(_) => Ok(result.clone()),
+    }
+}
+
+fn verify_all_entities_in_solids(
+    result: &Shape,
+    solids: &[Shape],
+    operation: &str,
+) -> Result<(), String> {
     for kind in [ShapeEnum::Face, ShapeEnum::Edge, ShapeEnum::Vertex] {
         let mut all = IndexedMapOfShape::default();
         topexp::map_shapes_of_type(result, kind, &mut all).map_err(|error| error.to_string())?;
         let mut retained = IndexedMapOfShape::default();
-        topexp::map_shapes_of_type(&solid, kind, &mut retained)
-            .map_err(|error| error.to_string())?;
-        if all.extent() != retained.extent()
-            || (1..=all.extent()).any(|index| {
-                all.find_key(index)
-                    .map(|item| retained.find_index(item) == 0)
-                    .unwrap_or(true)
-            })
-        {
+        for solid in solids {
+            topexp::map_shapes_of_type(solid, kind, &mut retained)
+                .map_err(|error| error.to_string())?;
+        }
+        if !maps_match(&all, &retained) {
             return Err(format!(
-                "{operation} result {kind:?}: expected all result entities in the single solid"
+                "{operation} result {kind:?}: expected all result entities in result solids"
             ));
         }
     }
-    Ok(solid)
+    Ok(())
+}
+
+fn maps_match(all: &IndexedMapOfShape, retained: &IndexedMapOfShape) -> bool {
+    all.extent() == retained.extent()
+        && (1..=all.extent()).all(|index| {
+            all.find_key(index)
+                .map(|item| retained.find_index(item) > 0)
+                .unwrap_or(false)
+        })
 }
 pub(super) fn entities(shape: &Shape, kind: ShapeEnum) -> Result<Vec<Shape>, String> {
     let mut map = IndexedMapOfShape::default();

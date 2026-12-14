@@ -30,7 +30,7 @@ impl NamedSolid {
         )
     }
 
-    fn combine_boolean_tool(
+    pub(in crate::kernel::prism::named) fn combine_boolean_tool(
         &self,
         history: &DocumentEditHistory,
         document: DocumentGuid,
@@ -39,16 +39,23 @@ impl NamedSolid {
             Self::Prism(body) => body.combine_boolean_tool(history, document)?,
             Self::Derived(body) => body.sweep_boolean_tool(history, document)?,
         };
-        let mut copier = crate::kernel::checked_shape::copy_shape(&raw.shape, "combine tool")
-            .map_err(|cause| cause.to_string())?;
-        let sources = copy_named_sources(&mut copier, raw.sources)?;
-        let shape = copier.shape().map_err(|cause| cause.to_string())?.clone();
-        Ok(BooleanTool {
-            shape,
-            sources,
-            resolution: raw.resolution,
-        })
+        clone_boolean_tool(&raw, "combine tool")
     }
+}
+
+pub(in crate::kernel::prism::named) fn clone_boolean_tool(
+    raw: &BooleanTool,
+    label: &str,
+) -> Result<BooleanTool, String> {
+    let mut copier = crate::kernel::checked_shape::copy_shape(&raw.shape, label)
+        .map_err(|cause| cause.to_string())?;
+    let sources = copy_named_sources(&mut copier, raw.sources.clone())?;
+    let shape = copier.shape().map_err(|cause| cause.to_string())?.clone();
+    Ok(BooleanTool {
+        shape,
+        sources,
+        resolution: raw.resolution,
+    })
 }
 
 impl NamedPrismSnapshot {

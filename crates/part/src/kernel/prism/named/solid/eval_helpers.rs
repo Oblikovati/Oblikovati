@@ -132,6 +132,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
                     taper_radians: emboss.taper,
                     symmetric: false,
                     flip_side_to_cut: false,
+                    thin_feature: None,
                 },
             )
             .map_err(|cause| PartFeatureFailure::Kernel(cause.for_feature(feature)))?;

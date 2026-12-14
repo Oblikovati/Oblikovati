@@ -108,6 +108,7 @@ mod sketch_line_inference;
 mod sketch_nonlinear_drag;
 mod sketch_orientation;
 mod sketch_point_preference;
+mod sketch_polygon_scaling;
 mod sketch_projection;
 mod sketch_read_index;
 mod sketch_spline;

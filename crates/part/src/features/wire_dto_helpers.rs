@@ -156,6 +156,55 @@ pub(crate) fn eval_angle_expr_rad(
     Ok(parse_angle_str_rad(doc, key, raw)?.unwrap_or_else(|| default_deg.to_radians()))
 }
 
+/// Parse optional thin-feature JSON fields (`thinThickness`/`wallThickness`, `thinDirection`, `thinThickness2`) (#4361).
+pub(crate) fn parse_thin_feature_value(
+    doc: &PartDocument,
+    v: &Value,
+) -> Result<Option<crate::feature::thin_feature::ThinFeatureSpec>, DomainError> {
+    use crate::feature::{thin_feature::ThinFeatureSpec, work_geometry::DatumLength};
+    ThinFeatureSpec::parse_json(v, |key, raw| {
+        parse_positive_thin_cm(doc, raw, key)
+            .map(DatumLength::Constant)
+            .map_err(|e| e.to_string())
+    })
+    .map_err(|e| wire_err("thinFeature", e))
+}
+
+fn parse_positive_thin_cm(doc: &PartDocument, raw: &str, key: &str) -> Result<f64, DomainError> {
+    let cm = parse_length_str_cm(doc, key, raw)?
+        .ok_or_else(|| wire_err(format!("{key} {raw:?}"), "finite positive length"))?;
+    if !cm.is_finite() || cm <= 0.0 {
+        return Err(wire_err(format!("{key} {raw:?}"), "finite positive length"));
+    }
+    Ok(cm)
+}
+
+/// Resolve a closed profile or, when `allow_open` is true, an open sketch chain (#4361).
+pub(crate) fn resolve_open_or_closed_profile(
+    doc: &PartDocument,
+    sk: oblikovati_sketch::DocumentSketchId,
+    idx: usize,
+    exclude: Option<crate::sketch::SketchEntityId>,
+    allow_open: bool,
+) -> Result<crate::feature::sketch_prism::SketchPrismSelection, DomainError> {
+    if let Ok(regions) = doc.discover_sketch_profiles(sk, crate::eval::default_part_policy())
+        && let Some(region) = regions.get(idx)
+    {
+        return Ok(region.selection());
+    }
+    if !allow_open {
+        return Err(wire_err("profileIndex", "valid discovered sketch profile"));
+    }
+    let placed = doc
+        .sketches()
+        .get(sk)
+        .map_err(|e| wire_err("sketchIndex", e))?;
+    crate::kernel::sketch_prism::discover_open_sketch_chains(placed.geometry(), exclude)
+        .into_iter()
+        .nth(idx)
+        .ok_or_else(|| wire_err("profileIndex", "closed region or open sketch chain"))
+}
+
 #[cfg(test)]
 #[path = "wire_dto_helpers_tests.rs"]
 mod tests;

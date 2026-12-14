@@ -9,10 +9,8 @@ use martensite_tkbo::{
     bop_algo::BuilderFace,
     brep_algo_api::BRepAlgoAPIBuilderAlgo,
     profile_extrusion::{
-        ArcSense, DeclineCause, PlanarProofVersion, PlanarProofWorkLimit, PlanarRegion,
-        PlanarRegionSet, ProfileCurve, ProfileVertexId, Resolution, SketchProfile,
-        build_planar_line_regions_with_work_and_cancel, build_planar_regions,
-        build_planar_regions_with_proof_and_cancel,
+        ArcSense, DeclineCause, PlanarRegion, PlanarRegionSet, ProfileCurve, ProfileVertexId,
+        Resolution, SketchProfile, build_planar_regions,
     },
 };
 use martensite_tkbrep::{
@@ -55,29 +53,7 @@ impl ResolvedRegionList {
         profile: &SketchProfile,
         resolution: Resolution,
     ) -> Result<Self, EvaluationFailure> {
-        let all_lines = profile
-            .curves
-            .iter()
-            .all(|curve| matches!(curve, ProfileCurve::Line { .. }));
-        let res = if all_lines {
-            build_planar_line_regions_with_work_and_cancel(
-                profile,
-                resolution,
-                PlanarProofWorkLimit::CurrentDefault,
-                || false,
-            )
-        } else {
-            build_planar_regions_with_proof_and_cancel(
-                profile,
-                resolution,
-                PlanarProofWorkLimit::CurrentDefault,
-                PlanarProofVersion::GeometricCompositeV6 {
-                    max_components: 64,
-                    max_total_subintervals: 65536,
-                },
-                || false,
-            )
-        };
+        let res = super::profile_decline::build_planar_regions_raw(profile, resolution);
         match res {
             Ok(regions) => Ok(Self::Standard(Box::new(regions))),
             Err(failure)

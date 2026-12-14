@@ -161,7 +161,14 @@ fn select(
 ) -> Result<bool, String> {
     let line = window.view_line(pixel)?;
     let depth = depth_window(window)?;
-    owner.click_model_with_modifiers(document, line, depth, toggle)
+    match owner.click_model_with_modifiers(document, line, depth, toggle) {
+        Ok(changed) => Ok(changed),
+        Err(cause) => {
+            let _ =
+                window.show_command_notice(crate::DesktopCommandNotice::SelectionFailed { cause });
+            Ok(false)
+        }
+    }
 }
 pub(super) fn depth_window(window: &mut dyn HeadWindow) -> Result<Option<f64>, String> {
     let Some([_, height]) = window.window_capture_extent()? else {

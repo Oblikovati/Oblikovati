@@ -279,6 +279,7 @@ impl GuiFrameEngine {
                     self.workspace.marking_menu_enabled,
                     &self.icons.presentation,
                 );
+            crate::declarative::part_select_other::draw(ui, &request.commands, area, &mut selected);
             if repeat_wheel == Some(true) {
                 self.orientation.repeat_wheel();
             }

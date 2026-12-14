@@ -12,6 +12,8 @@ pub(in crate::owner) struct AssemblySelectionState {
     pub(in crate::owner) focused_occurrence: Option<(u64, GuiOccurrencePath)>,
     pub(in crate::owner) viewport_picked: bool,
     pub(in crate::owner) select_other: Option<AssemblySelectOtherSession>,
+    pub(in crate::owner) part_select_other:
+        Option<crate::runtime::part_select_other::PartSelectOtherSession>,
 }
 
 #[derive(Clone, Debug)]
@@ -71,6 +73,13 @@ impl_desktop_owner! {
                 control_open: session.control_open,
                 list_open: session.list_open,
             });
+        browser.part_select_other = crate::runtime::part_select_other::gui_state(
+            self.create_features
+                .assembly_selection
+                .part_select_other
+                .as_ref(),
+            document,
+        );
     }
 
     pub(in crate::owner) fn active_occurrence_highlights(

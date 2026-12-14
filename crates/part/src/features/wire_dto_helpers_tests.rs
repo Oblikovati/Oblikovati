@@ -35,3 +35,36 @@ fn deserialize_dto_accepts_canonical_solid_modify_payloads() {
     assert_eq!(draft.angle, "7 deg");
     assert_eq!(draft.neutral_plane, "origin/plane/xy");
 }
+
+#[test]
+fn parse_thin_feature_value_rejects_non_string_fields() {
+    let doc = PartDocument::new(oblikovati_foundation::DocumentId::new(1).unwrap(), "Test");
+    let err = parse_thin_feature_value(&doc, &json!({"thinThickness": 2.0})).unwrap_err();
+    let msg = err.to_string();
+    assert!(
+        msg.contains("thinThickness") && msg.contains("2.0"),
+        "expected error naming thinThickness and 2.0, got: {msg}"
+    );
+
+    let err_t2 = parse_thin_feature_value(
+        &doc,
+        &json!({"thinThickness": "2 mm", "thinDirection": "two-sides", "thinThickness2": 3.5}),
+    )
+    .unwrap_err();
+    let msg_t2 = err_t2.to_string();
+    assert!(
+        msg_t2.contains("thinThickness2") && msg_t2.contains("3.5"),
+        "expected error naming thinThickness2 and 3.5, got: {msg_t2}"
+    );
+
+    let err_dir = parse_thin_feature_value(
+        &doc,
+        &json!({"thinThickness": "2 mm", "thinDirection": true}),
+    )
+    .unwrap_err();
+    let msg_dir = err_dir.to_string();
+    assert!(
+        msg_dir.contains("thinDirection") && msg_dir.contains("true"),
+        "expected error naming thinDirection and true, got: {msg_dir}"
+    );
+}

@@ -14,6 +14,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
             || [
                 featureargs::KIND_DRAFT,
                 featureargs::KIND_MOVE_BODY,
+                featureargs::KIND_COMBINE,
                 featureargs::KIND_HOLE,
                 featureargs::KIND_SHELL,
                 featureargs::KIND_COIL,
@@ -60,6 +61,7 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileContext
         match args.kind.as_str() {
             featureargs::KIND_DRAFT => crate::draft::apply(self.files, replay, args),
             featureargs::KIND_MOVE_BODY => crate::move_body::apply(self.files, replay, args),
+            featureargs::KIND_COMBINE => crate::combine::apply(self.files, replay, args),
             featureargs::KIND_COIL => crate::coil::apply(self.files, replay, args),
             featureargs::KIND_EMBOSS => crate::emboss::apply(self.files, replay, args),
             featureargs::KIND_RIB => crate::rib::apply(self.files, replay, args),

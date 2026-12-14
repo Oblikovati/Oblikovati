@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Build certified solid and surface revolutions from a resolved sketch region and axis.
 use super::{
-    RevolveFaceRole, cap_lineage, model_axis, require_completed, require_face,
-    require_face_coverage,
+    RevolveFaceRole, cap_lineage, model_axis,
+    placement::{place_solid_revolve, place_surface_revolve, rotate_source},
+    require_completed, require_face, require_face_coverage,
 };
 use crate::feature::{
     sketch_prism::SketchPrismSelection,
@@ -11,23 +12,21 @@ use crate::feature::{
 use crate::kernel::{
     EvaluationEntity as Entity, EvaluationFailure, EvaluationFailureKind as Kind,
     EvaluationPhase as Phase, PrismAchievedTolerance, PrismResolution, PrismResolutionPolicy,
-    sketch_prism::regions::resolved_regions,
+    sketch_prism::intersecting::ResolvedRegionList,
 };
-use martensite_tkbo::profile_extrusion::{PlanarRegion, PlanarRegionSet};
+use crate::sketch::SketchPlane;
+use martensite_tkbo::profile_extrusion::PlanarRegion;
 use martensite_tkbrep::{brep_tools::outer_wire, topods::Shape};
 use martensite_tkg3d::top_abs::ShapeEnum;
-use martensite_tkmath::gp::{Axis1, Transform3};
+use martensite_tkmath::gp::Axis1;
 use martensite_tkprim::{
     brep_prim_api::{BRepPrimAPIMakeRevol, BRepPrimAPIMakeSweep},
     brep_sweep::BRepSweepRevol,
 };
-use martensite_tktopalgo::{
-    brep_builder_api::{BRepBuilderAPIMakeShape, BRepBuilderAPITransform},
-    brep_lib,
-};
+use martensite_tktopalgo::{brep_builder_api::BRepBuilderAPIMakeShape, brep_lib};
 use std::f64::consts::TAU;
 
-const FULL_TURN_EPSILON: f64 = 1e-9;
+pub(super) const FULL_TURN_EPSILON: f64 = 1e-9;
 
 /// A privately constructed revolved solid with verified face lineage.
 pub struct RevolveCandidate {
@@ -69,56 +68,49 @@ struct RevolveSpan {
 }
 
 /// Build a checked solid revolution from a resolved sketch profile, axis, and extent.
-/// Example: `build_revolve(input, policy)?`.
+///
+/// # Example
+/// ```ignore
+/// let candidate = build_revolve(input, policy)?;
+/// ```
 pub fn build_revolve(
     input: ResolvedSketchRevolve<'_>,
     policy: PrismResolutionPolicy,
 ) -> Result<RevolveCandidate, EvaluationFailure> {
     let plane = input.sketch.plane;
     let resolution = policy.for_sketch(&input.sketch)?;
-    let regions = resolved_regions(input.sketch, PrismResolutionPolicy::Fixed(resolution))?;
-    let region = selected_region(regions.as_ref(), input.selection)?;
-    let span = resolve_span(
-        plane,
-        input.axis,
-        input.angle,
-        input.second_angle,
-        input.full,
-        input.direction,
-    )?;
-    let edges: Vec<_> = region
-        .edges()
-        .iter()
-        .map(|(id, edge)| (id.0, edge.as_ref().clone()))
-        .collect();
+    let span = resolve_canonical_span(&input)?;
+    let (regions, selection) =
+        crate::kernel::sketch_prism::thin_profile::resolve_canonical_revolve_regions(
+            &input, resolution,
+        )?;
+    let region = selected_region(regions.as_deref(), &selection)?;
+    let edges = region_edges(region);
     let (profile, edges) =
         rotate_source(region.face().as_ref(), &edges, span.axis, span.start_offset)?;
-    let (shape, faces) = if span.full {
-        build_full_shape(&profile, &edges, span.axis, true)?
-    } else {
-        build_partial_solid(&profile, &edges, span.axis, span.total_angle)?
-    };
+    let (shape, faces) = build_solid_shape(&profile, &edges, &span)?;
+    let (shape, faces) = place_solid_revolve(plane, shape, faces)?;
     checked_candidate(shape, faces, resolution)
 }
 
 /// Build a checked surface revolution shell from the profile's outer wire.
-/// Example: `build_surface_revolve(input, policy)?`.
+///
+/// # Example
+/// ```ignore
+/// let candidate = build_surface_revolve(input, policy)?;
+/// ```
 pub fn build_surface_revolve(
     input: ResolvedSketchRevolve<'_>,
     policy: PrismResolutionPolicy,
 ) -> Result<SurfaceRevolveCandidate, EvaluationFailure> {
     let plane = input.sketch.plane;
     let resolution = policy.for_sketch(&input.sketch)?;
-    let regions = resolved_regions(input.sketch, PrismResolutionPolicy::Fixed(resolution))?;
-    let region = selected_region(regions.as_ref(), input.selection)?;
-    let span = resolve_span(
-        plane,
-        input.axis,
-        input.angle,
-        input.second_angle,
-        input.full,
-        input.direction,
-    )?;
+    let span = resolve_canonical_span(&input)?;
+    let (regions, selection) =
+        crate::kernel::sketch_prism::thin_profile::resolve_canonical_revolve_regions(
+            &input, resolution,
+        )?;
+    let region = selected_region(regions.as_deref(), &selection)?;
     let wire = outer_wire(region.face()).map_err(|cause| {
         Phase::Profile.native(
             Entity::Body,
@@ -126,25 +118,66 @@ pub fn build_surface_revolve(
             cause,
         )
     })?;
-    let edges: Vec<_> = region
+    let edges = region_edges(region);
+    let (profile, edges) = rotate_source(wire.as_ref(), &edges, span.axis, span.start_offset)?;
+    let (shell, faces, start_trim, end_trim) = build_surface_shape(&profile, &edges, &span)?;
+    let (shell, faces, start_trim, end_trim) =
+        place_surface_revolve(plane, shell, faces, start_trim, end_trim)?;
+    checked_surface_candidate(shell, faces, start_trim, end_trim, resolution)
+}
+
+fn resolve_canonical_span(
+    input: &ResolvedSketchRevolve<'_>,
+) -> Result<RevolveSpan, EvaluationFailure> {
+    resolve_span(
+        SketchPlane::xy(),
+        input.axis,
+        input.angle,
+        input.second_angle,
+        input.full,
+        input.direction,
+    )
+}
+
+fn region_edges(region: &PlanarRegion) -> Vec<(u64, Shape)> {
+    region
         .edges()
         .iter()
         .map(|(id, edge)| (id.0, edge.as_ref().clone()))
-        .collect();
-    let (profile, edges) = rotate_source(wire.as_ref(), &edges, span.axis, span.start_offset)?;
-    let (shell, faces, start_trim, end_trim) = if span.full {
-        let (shape, faces) = build_full_shape(&profile, &edges, span.axis, false)?;
-        (shape, faces, None, None)
-    } else {
-        build_partial_surface(&profile, &edges, span.axis, span.total_angle)?
-    };
-    let kind = shell.shape_type().map_err(|cause| {
-        Phase::Prism.native(
-            Entity::Body,
-            "surface revolve: expected shell type".into(),
-            cause,
-        )
-    })?;
+        .collect()
+}
+
+fn build_solid_shape(
+    profile: &Shape,
+    edges: &[(u64, Shape)],
+    span: &RevolveSpan,
+) -> Result<(Shape, Vec<(RevolveFaceRole, Shape)>), EvaluationFailure> {
+    if span.full {
+        return build_full_shape(profile, edges, span.axis, true);
+    }
+    build_partial_solid(profile, edges, span.axis, span.total_angle)
+}
+
+fn build_surface_shape(
+    profile: &Shape,
+    edges: &[(u64, Shape)],
+    span: &RevolveSpan,
+) -> Result<PartialSurfaceParts, EvaluationFailure> {
+    if span.full {
+        let (shape, faces) = build_full_shape(profile, edges, span.axis, false)?;
+        return Ok((shape, faces, None, None));
+    }
+    build_partial_surface(profile, edges, span.axis, span.total_angle)
+}
+
+fn checked_surface_candidate(
+    shell: Shape,
+    faces: Vec<(RevolveFaceRole, Shape)>,
+    start_trim: Option<Shape>,
+    end_trim: Option<Shape>,
+    resolution: PrismResolution,
+) -> Result<SurfaceRevolveCandidate, EvaluationFailure> {
+    let kind = shape_kind(&shell, "surface revolve", "shell")?;
     if !matches!(kind, ShapeEnum::Shell | ShapeEnum::Face) {
         return Err(Phase::Prism.refused(
             Kind::InvalidResult,
@@ -152,12 +185,7 @@ pub fn build_surface_revolve(
             format!("surface revolve result {kind:?}: expected a shell"),
         ));
     }
-    crate::kernel::checked_shape::require_geometry(&shell, "surface revolve")?;
-    let achieved = crate::kernel::checked_shape::measured_tolerances(
-        &shell,
-        resolution.maximum_tolerance,
-        "surface revolve",
-    )?;
+    let achieved = validate_revolve_geometry(&shell, resolution, "surface revolve")?;
     Ok(SurfaceRevolveCandidate {
         shell,
         faces,
@@ -166,6 +194,29 @@ pub fn build_surface_revolve(
         resolution,
         achieved,
     })
+}
+
+fn shape_kind(
+    shape: &Shape,
+    context: &str,
+    expected: &str,
+) -> Result<ShapeEnum, EvaluationFailure> {
+    shape.shape_type().map_err(|cause| {
+        Phase::Prism.native(
+            Entity::Body,
+            format!("{context}: expected {expected} type"),
+            cause,
+        )
+    })
+}
+
+fn validate_revolve_geometry(
+    shape: &Shape,
+    resolution: PrismResolution,
+    label: &str,
+) -> Result<PrismAchievedTolerance, EvaluationFailure> {
+    crate::kernel::checked_shape::require_geometry(shape, label)?;
+    crate::kernel::checked_shape::measured_tolerances(shape, resolution.maximum_tolerance, label)
 }
 
 fn resolve_span(
@@ -239,41 +290,6 @@ fn span_from_total(axis: Axis1, start_offset: f64, total_angle: f64) -> RevolveS
         total_angle: if full { TAU } else { total_angle },
         full,
     }
-}
-
-fn rotate_source(
-    source: &Shape,
-    edges: &[(u64, Shape)],
-    axis: Axis1,
-    offset: f64,
-) -> Result<(Shape, Vec<(u64, Shape)>), EvaluationFailure> {
-    if offset.abs() <= FULL_TURN_EPSILON {
-        return Ok((source.clone(), edges.to_vec()));
-    }
-    let mut transform = Transform3::default();
-    transform.set_rotation(axis, offset).map_err(|cause| {
-        Phase::Placement.native(Entity::Body, "revolve offset rotation".into(), cause)
-    })?;
-    let mut moved =
-        BRepBuilderAPITransform::with_shape(source, transform, true, false).map_err(|cause| {
-            Phase::Placement.native(Entity::Body, "revolve profile rotation".into(), cause)
-        })?;
-    let rotated = moved
-        .shape()
-        .map_err(|cause| Phase::Placement.native(Entity::Body, "rotated profile".into(), cause))?
-        .clone();
-    let mut rotated_edges = Vec::with_capacity(edges.len());
-    for (id, edge) in edges {
-        let mapped = moved.modified_shape(edge).map_err(|cause| {
-            Phase::History.native(
-                Entity::Edge(*id),
-                format!("revolve rotated edge {id}: expected transformed edge"),
-                cause,
-            )
-        })?;
-        rotated_edges.push((*id, mapped));
-    }
-    Ok((rotated, rotated_edges))
 }
 
 fn build_full_shape(
@@ -431,13 +447,7 @@ fn checked_candidate(
     faces: Vec<(RevolveFaceRole, Shape)>,
     resolution: PrismResolution,
 ) -> Result<RevolveCandidate, EvaluationFailure> {
-    let kind = shape.shape_type().map_err(|cause| {
-        Phase::Prism.native(
-            Entity::Body,
-            "revolve result: expected body type".into(),
-            cause,
-        )
-    })?;
+    let kind = shape_kind(&shape, "revolve result", "body")?;
     if kind != ShapeEnum::Solid {
         return Err(Phase::Prism.refused(
             Kind::InvalidResult,
@@ -460,12 +470,12 @@ fn checked_candidate(
 }
 
 fn selected_region<'a>(
-    regions: Option<&'a PlanarRegionSet>,
+    regions: Option<&'a ResolvedRegionList>,
     selection: &SketchPrismSelection,
 ) -> Result<&'a PlanarRegion, EvaluationFailure> {
     let mut matches = regions
         .into_iter()
-        .flat_map(|regions| regions.regions())
+        .flat_map(ResolvedRegionList::iter_regions)
         .filter(|region| super::matches_selection(region, selection));
     if let (Some(region), None) = (matches.next(), matches.next()) {
         return Ok(region);

@@ -457,6 +457,8 @@ mod loft_revolve;
 mod mark_evaluation;
 mod mirror_evaluation;
 mod move_body_evaluation;
+mod multibody_extrude;
+mod multibody_merge;
 mod pattern_flip_cut;
 mod prism_naming;
 pub use prism_naming::{PartEvalCounts, retain_certified_named_sketch_prism};

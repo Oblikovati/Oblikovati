@@ -18,7 +18,9 @@ use oblikovati_model::{
         work_geometry::{DatumAngle, DatumLength, WorkGeometryEvaluation},
     },
     history::{DocumentSnapshot, RecipeReservations},
+    identity::{DatumReference, DocumentGuid},
     quantity::Dimension,
+    sketch::SketchEntityId,
 };
 use oblikovati_persistence::file_access::DocumentFiles;
 use oblikovati_session::{TransactionObserver, files::FileWorkspace, workspace::WorkspaceObserver};
@@ -223,63 +225,23 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     replay: Option<&mut dyn crate::PartUpdateAccess<O, W, F>>,
     request: AddFeatureArgs,
 ) -> Result<Vec<u8>, Error> {
-    let input: Coil =
-        crate::part_feature_transaction::decode_feature_args(request, "coil", "Coil")?;
+    let (input, axis_reversed) = decode_wire_coil_args(request)?;
     let (document, owner, policy, datums, guid) =
         crate::part_feature_transaction::prepare_certified_part(files, replay, "coil")?;
-    let boolean_op =
-        crate::part_feature_transaction::parse_prism_boolean(&input.operation, "coil")?;
-    let target = boolean_op
-        .map(|op| {
-            crate::sweep::sweep_boolean_target(files, owner, document, None).map(|key| (op, key))
-        })
-        .transpose()?;
+    let target = resolve_coil_boolean_target(files, owner, document, &input.operation)?;
     let snapshot = files
         .workspace()
         .session(document)
         .map_err(api_error)?
         .snapshot();
-    let (sketch, selection) = crate::part_feature_transaction::resolve_sketch_profile(
+    let prepared = prepare_wire_coil(
         snapshot,
         &datums,
         policy,
-        input.sketch_index,
-        input.profile_index,
-        "coil",
-    )?;
-    let axis = parse_axis_ref(&input.axis_ref)?;
-    let method = parse_method(&input)?;
-    let handedness = parse_handedness(&input.handedness)?;
-    let start_end = (!input.start_flat_angle.trim().is_empty()
-        || !input.start_transition_angle.trim().is_empty())
-    .then_some((
-        input.start_flat_angle.as_str(),
-        input.start_transition_angle.as_str(),
-    ));
-    let end_end = (!input.end_flat_angle.trim().is_empty()
-        || !input.end_transition_angle.trim().is_empty())
-    .then_some((
-        input.end_flat_angle.as_str(),
-        input.end_transition_angle.as_str(),
-    ));
-    let prepared = prepare_coil_definition(
-        snapshot,
-        &datums,
-        CoilInputs {
-            sketch,
-            selection,
-            axis,
-            axis_reversed: false,
-            method,
-            pitch: &input.pitch,
-            revolutions: &input.revolutions,
-            height: &input.height,
-            taper: &input.taper,
-            handedness,
-            start_end,
-            end_end,
-            boolean_target: target,
-        },
+        guid,
+        &input,
+        axis_reversed,
+        target,
     )?;
     crate::part_feature_transaction::commit_blend_feature(
         files,
@@ -292,15 +254,178 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
     )
 }
 
-fn parse_axis_ref(axis_ref: &str) -> Result<CoilAxisSource, Error> {
-    match axis_ref.trim().to_ascii_lowercase().as_str() {
-        "" | "origin/axis/z" | "z" => Ok(CoilAxisSource::WorkAxis(WorkAxisReference::OriginZ)),
-        "origin/axis/x" | "x" => Ok(CoilAxisSource::WorkAxis(WorkAxisReference::OriginX)),
-        "origin/axis/y" | "y" => Ok(CoilAxisSource::WorkAxis(WorkAxisReference::OriginY)),
+fn decode_wire_coil_args(request: AddFeatureArgs) -> Result<(Coil, bool), Error> {
+    let raw_args = request.args.0.clone().unwrap_or_default();
+    let input: Coil =
+        crate::part_feature_transaction::decode_feature_args(request, "coil", "Coil")?;
+    let axis_reversed = parse_axis_reversed(&raw_args)?;
+    Ok((input, axis_reversed))
+}
+
+fn resolve_coil_boolean_target<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &mut FileWorkspace<O, W, F>,
+    owner: &mut dyn crate::PartUpdateAccess<O, W, F>,
+    document: u64,
+    operation: &str,
+) -> Result<Option<(PrismBoolean, Vec<u8>)>, Error> {
+    let boolean_op = crate::part_feature_transaction::parse_prism_boolean(operation, "coil")?;
+    boolean_op
+        .map(|op| {
+            crate::sweep::sweep_boolean_target(files, owner, document, None).map(|key| (op, key))
+        })
+        .transpose()
+}
+
+fn prepare_wire_coil(
+    snapshot: &DocumentSnapshot,
+    datums: &WorkGeometryEvaluation,
+    policy: oblikovati_martensite::PrismResolutionPolicy,
+    guid: DocumentGuid,
+    input: &Coil,
+    axis_reversed: bool,
+    target: Option<(PrismBoolean, Vec<u8>)>,
+) -> Result<PreparedCoil, Error> {
+    let (sketch, selection) = crate::part_feature_transaction::resolve_sketch_profile(
+        snapshot,
+        datums,
+        policy,
+        input.sketch_index,
+        input.profile_index,
+        "coil",
+    )?;
+    let inputs = build_wire_coil_inputs(
+        snapshot,
+        guid,
+        sketch,
+        selection,
+        input,
+        axis_reversed,
+        target,
+    )?;
+    prepare_coil_definition(snapshot, datums, inputs)
+}
+
+fn build_wire_coil_inputs<'a>(
+    snapshot: &DocumentSnapshot,
+    guid: DocumentGuid,
+    sketch: DocumentSketchId,
+    selection: SketchPrismSelection,
+    input: &'a Coil,
+    axis_reversed: bool,
+    boolean_target: Option<(PrismBoolean, Vec<u8>)>,
+) -> Result<CoilInputs<'a>, Error> {
+    Ok(CoilInputs {
+        sketch,
+        selection,
+        axis: parse_axis_ref(guid, snapshot, &input.axis_ref)?,
+        axis_reversed,
+        method: parse_method(input)?,
+        pitch: &input.pitch,
+        revolutions: &input.revolutions,
+        height: &input.height,
+        taper: &input.taper,
+        handedness: parse_handedness(&input.handedness)?,
+        start_end: optional_end(&input.start_flat_angle, &input.start_transition_angle),
+        end_end: optional_end(&input.end_flat_angle, &input.end_transition_angle),
+        boolean_target,
+    })
+}
+
+fn optional_end<'a>(flat: &'a str, transition: &'a str) -> Option<(&'a str, &'a str)> {
+    (!flat.trim().is_empty() || !transition.trim().is_empty()).then_some((flat, transition))
+}
+
+fn parse_axis_reversed(raw_args: &serde_json::Value) -> Result<bool, Error> {
+    let flip = parse_optional_bool(raw_args, "flipDirection")?;
+    let reversed = parse_optional_bool(raw_args, "axisReversed")?;
+    let negative = parse_optional_direction(raw_args)?;
+    Ok(flip ^ reversed ^ negative)
+}
+
+fn parse_optional_bool(raw_args: &serde_json::Value, key: &str) -> Result<bool, Error> {
+    match raw_args.get(key) {
+        None | Some(serde_json::Value::Null) => Ok(false),
+        Some(serde_json::Value::Bool(value)) => Ok(*value),
+        Some(other) => Err(Error(format!("coil {key} {other}: expected a boolean"))),
+    }
+}
+
+fn parse_optional_direction(raw_args: &serde_json::Value) -> Result<bool, Error> {
+    let Some(value) = raw_args.get("direction") else {
+        return Ok(false);
+    };
+    if value.is_null() {
+        return Ok(false);
+    }
+    let text = value.as_str().ok_or_else(|| {
+        Error(format!(
+            "coil direction {value}: expected \"positive\" or \"negative\""
+        ))
+    })?;
+    match text.trim().to_ascii_lowercase().as_str() {
+        "" | "positive" => Ok(false),
+        "negative" => Ok(true),
         other => Err(Error(format!(
-            "coil axisRef {other:?}: expected origin/axis/x, origin/axis/y, or origin/axis/z"
+            "coil direction {other:?}: expected \"positive\" or \"negative\""
         ))),
     }
+}
+
+fn parse_axis_ref(
+    guid: DocumentGuid,
+    snapshot: &DocumentSnapshot,
+    axis_ref: &str,
+) -> Result<CoilAxisSource, Error> {
+    let trimmed = axis_ref.trim();
+    if let Some(origin) = parse_origin_axis_ref(trimmed) {
+        return Ok(CoilAxisSource::WorkAxis(origin));
+    }
+    if let Some(raw_id) = trimmed.strip_prefix("entity/") {
+        return parse_sketch_axis_entity(axis_ref, raw_id);
+    }
+    if let Some(raw_id) = trimmed.strip_prefix("axis/") {
+        return parse_work_axis_id(guid, snapshot, axis_ref, raw_id);
+    }
+    if trimmed.starts_with("datum/") {
+        return crate::datums::axis_reference(guid, snapshot, trimmed)
+            .map(CoilAxisSource::WorkAxis);
+    }
+    Err(Error(format!(
+        "coil axisRef {trimmed:?}: expected origin/axis/x, origin/axis/y, origin/axis/z, axis/<id>, datum/v2/<guid>/<id>, or entity/<id>"
+    )))
+}
+
+fn parse_origin_axis_ref(trimmed: &str) -> Option<WorkAxisReference> {
+    match trimmed.to_ascii_lowercase().as_str() {
+        "" | "origin/axis/z" | "z" => Some(WorkAxisReference::OriginZ),
+        "origin/axis/x" | "x" => Some(WorkAxisReference::OriginX),
+        "origin/axis/y" | "y" => Some(WorkAxisReference::OriginY),
+        _ => None,
+    }
+}
+
+fn parse_sketch_axis_entity(axis_ref: &str, raw_id: &str) -> Result<CoilAxisSource, Error> {
+    let id = raw_id.parse::<u64>().map_err(|_| {
+        Error(format!(
+            "coil axisRef {axis_ref:?}: expected a sketch line entity id (entity/<u64>)"
+        ))
+    })?;
+    Ok(CoilAxisSource::SketchLine(SketchEntityId(id)))
+}
+
+fn parse_work_axis_id(
+    guid: DocumentGuid,
+    snapshot: &DocumentSnapshot,
+    axis_ref: &str,
+    raw_id: &str,
+) -> Result<CoilAxisSource, Error> {
+    let id = raw_id.parse::<u64>().map_err(|_| {
+        Error(format!(
+            "coil axisRef {axis_ref:?}: expected a work axis id (axis/<u64>)"
+        ))
+    })?;
+    let datum = DatumReference::new(guid, FeatureId(id)).map_err(Error)?;
+    crate::datums::axis_reference(guid, snapshot, &datum.to_string()).map(CoilAxisSource::WorkAxis)
 }
 
 fn parse_method(input: &Coil) -> Result<CoilMethod, Error> {

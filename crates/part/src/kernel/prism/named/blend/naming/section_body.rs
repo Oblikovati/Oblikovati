@@ -1,6 +1,27 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{result_names::require_unique, *};
 
+impl BlendNamedTopology {
+    pub(in crate::kernel::prism::named) fn from_lump_entries(
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        body: Vec<u8>,
+        shape: Shape,
+        resolution: PrismResolution,
+        subentities: Vec<(Vec<u8>, Shape)>,
+    ) -> Result<Self, String> {
+        bind_section_body(
+            history,
+            document,
+            body,
+            shape,
+            resolution,
+            None,
+            subentities,
+        )
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn bind_named_faces_and_edges_section_body(
     history: &DocumentEditHistory,

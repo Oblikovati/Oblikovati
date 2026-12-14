@@ -267,7 +267,7 @@ fn add_entity_to_recipe(
         || kind == SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE.0.as_ref()
     {
         entities_curves::add_spline(recipe, ids, request)
-    } else if kind == SKETCH3_D_ENTITY_HELICAL.0.as_ref() {
+    } else if kind == SKETCH3_D_ENTITY_HELICAL.0.as_ref() || kind == "helix" {
         entities_curves::add_helix(snapshot, recipe, ids, request)
     } else if kind == SKETCH3_D_ENTITY_EQUATION_CURVE.0.as_ref() {
         entities_curves::add_equation_curve(recipe, ids, request)

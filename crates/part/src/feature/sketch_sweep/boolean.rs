@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{
     FIXED_VERSION, FeatureId, SURFACE_VERSION, SketchSweepDefinition, SketchSweepError,
-    SketchSweepOrientation, SketchSweepRecipe, follow_path_version,
+    SketchSweepOrientation, SketchSweepRecipe, THIN_VERSION, follow_path_version,
 };
 use crate::feature::{fillet::reference_identity, sketch_prism::PrismBoolean};
 
@@ -19,8 +19,13 @@ pub struct SweepBooleanRecipe {
 impl SketchSweepDefinition {
     /// Join this Sweep to a named body. Example: `sweep.with_join_target(body_key)?`.
     pub fn with_join_target(self, key: Vec<u8>) -> Result<Self, SketchSweepError> {
+        let version = if self.0.thin_feature.is_some() {
+            THIN_VERSION
+        } else {
+            JOIN_VERSION
+        };
         Self::from_recipe(SketchSweepRecipe {
-            version: JOIN_VERSION,
+            version,
             join_target: Some(key),
             boolean_target: None,
             surface: false,
@@ -42,8 +47,13 @@ impl SketchSweepDefinition {
         if operation == PrismBoolean::Join {
             return self.with_join_target(key);
         }
+        let version = if self.0.thin_feature.is_some() {
+            THIN_VERSION
+        } else {
+            BOOLEAN_VERSION
+        };
         Self::from_recipe(SketchSweepRecipe {
-            version: BOOLEAN_VERSION,
+            version,
             join_target: None,
             boolean_target: Some(SweepBooleanRecipe { operation, key }),
             surface: false,
@@ -64,28 +74,25 @@ impl SketchSweepDefinition {
 
     /// Clear the named target. Example: `sweep.without_boolean_target()`.
     pub fn without_boolean_target(self) -> Self {
-        let version = match self.0.orientation {
+        let base = match self.0.orientation {
             SketchSweepOrientation::Fixed => FIXED_VERSION,
             SketchSweepOrientation::FollowPath => follow_path_version(self.0.taper, self.0.twist),
         };
-        Self(
-            SketchSweepRecipe {
-                version: if self.0.surface {
-                    SURFACE_VERSION
-                } else {
-                    version
-                },
-                join_target: None,
-                boolean_target: None,
-                ..self.0
-            },
-            None,
-        )
+        let mut recipe = SketchSweepRecipe {
+            version: base,
+            join_target: None,
+            boolean_target: None,
+            ..self.0
+        };
+        recipe.version = target_version(&recipe, base);
+        Self(recipe, None)
     }
 }
 
 pub(super) fn target_version(recipe: &SketchSweepRecipe, base: u32) -> u32 {
-    if recipe.surface {
+    if recipe.thin_feature.is_some() {
+        THIN_VERSION
+    } else if recipe.surface {
         SURFACE_VERSION
     } else if recipe.boolean_target.is_some() {
         BOOLEAN_VERSION

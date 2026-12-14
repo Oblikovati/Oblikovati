@@ -3,12 +3,44 @@
 use super::*;
 use crate::sketch::SketchEntityId;
 use martensite_tkbo::profile_extrusion::{
-    ArcSense, DeclineCause, PlanarProofWorkLimit, PlanarRegionSet, PlanarRegionWorkFailure,
-    ProfileCurve, ProfileCurveId, ProfileVertexId, Resolution, SketchProfile,
-    build_planar_regions_with_work,
+    ArcSense, DeclineCause, PlanarProofVersion, PlanarProofWorkLimit, PlanarRegionSet,
+    PlanarRegionWorkFailure, PlanarRegionWorkResult, ProfileCurve, ProfileCurveId, ProfileVertexId,
+    Resolution, SketchProfile, build_planar_line_regions_with_work_and_cancel,
+    build_planar_regions_with_proof_and_cancel,
 };
 use std::collections::BTreeMap;
 use std::f64::consts::{FRAC_PI_2, TAU};
+
+const COMPOSITE_MAX_COMPONENTS: u16 = 64;
+const COMPOSITE_MAX_SUBINTERVALS: u64 = 65536;
+const COMPOSITE_PROOF_VERSION: PlanarProofVersion = PlanarProofVersion::GeometricCompositeV6 {
+    max_components: COMPOSITE_MAX_COMPONENTS,
+    max_total_subintervals: COMPOSITE_MAX_SUBINTERVALS,
+};
+
+/// Build planar regions using the scoped-line or geometric-composite V6 proof route.
+pub(crate) fn build_planar_regions_raw(
+    profile: &SketchProfile,
+    resolution: Resolution,
+) -> PlanarRegionWorkResult {
+    let all_lines = profile
+        .curves
+        .iter()
+        .all(|curve| matches!(curve, ProfileCurve::Line { .. }));
+    let limit = PlanarProofWorkLimit::CurrentDefault;
+    if all_lines {
+        return build_planar_line_regions_with_work_and_cancel(profile, resolution, limit, || {
+            false
+        });
+    }
+    build_planar_regions_with_proof_and_cancel(
+        profile,
+        resolution,
+        limit,
+        COMPOSITE_PROOF_VERSION,
+        || false,
+    )
+}
 
 /// Build planar regions and enrich unavailable-join or open-profile declines with sketch
 /// entity IDs and 2D positions.
@@ -16,7 +48,7 @@ pub(crate) fn build_regions_with_context(
     profile: &SketchProfile,
     resolution: Resolution,
 ) -> Result<PlanarRegionSet, EvaluationFailure> {
-    build_planar_regions_with_work(profile, resolution, PlanarProofWorkLimit::CurrentDefault)
+    build_planar_regions_raw(profile, resolution)
         .map_err(|failure| enrich_work_failure(profile, failure))
 }
 

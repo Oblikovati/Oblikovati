@@ -81,27 +81,13 @@ impl_desktop_owner! {
             return Ok(None);
         };
         let (session, guid) = self.workspace_session_and_guid(document)?;
-        let Some(body) = self.part_scenes.current(session)?.body(*feature) else {
-            return Ok(None);
-        };
-        if body.face_topology(session.history(), guid, face)?.surface
-            != oblikovati_martensite::PrismSurfaceKind::Plane
-        {
+        let evaluation = self.part_scenes.current(session)?;
+        if evaluation.bodies_for_feature(*feature).next().is_none() {
             return Ok(None);
         }
-        let plane = match body {
-            oblikovati_martensite::NamedSolid::Prism(body) => {
-                body.face_plane(session.history(), guid, face)?
-            }
-            oblikovati_martensite::NamedSolid::Derived(body) => {
-                body.face_plane(session.history(), guid, face)?
-            }
-        };
-        let frame = plane.recipe();
-        let center = body.face_bounds_center(session.history(), guid, face)?;
-        SketchPlane::new(center, frame.x_axis, frame.y_axis, plane.options())
-            .map(Some)
-            .map_err(|cause| cause.to_string())
+        evaluation.inspect_body_reference(*feature, face, |body| {
+            planar_face_look_at_plane(body, session.history(), guid, face)
+        })
     }
     /// Attach the saved orientation preference; example: `owner.with_orientation_preferences(store)`.
     pub fn with_orientation_preferences(
@@ -151,4 +137,26 @@ impl_desktop_owner! {
             .selection_center(&mut self.files, document, feature, None, Some(&key))
             .map(Some)
     }
+}
+
+fn planar_face_look_at_plane(
+    body: &oblikovati_martensite::NamedSolid,
+    history: &oblikovati_model::history::DocumentEditHistory,
+    guid: oblikovati_model::identity::DocumentGuid,
+    face: &[u8],
+) -> Result<Option<SketchPlane>, String> {
+    if body.face_topology(history, guid, face)?.surface
+        != oblikovati_martensite::PrismSurfaceKind::Plane
+    {
+        return Ok(None);
+    }
+    let plane = match body {
+        oblikovati_martensite::NamedSolid::Prism(body) => body.face_plane(history, guid, face)?,
+        oblikovati_martensite::NamedSolid::Derived(body) => body.face_plane(history, guid, face)?,
+    };
+    let frame = plane.recipe();
+    let center = body.face_bounds_center(history, guid, face)?;
+    SketchPlane::new(center, frame.x_axis, frame.y_axis, plane.options())
+        .map(Some)
+        .map_err(|cause| cause.to_string())
 }

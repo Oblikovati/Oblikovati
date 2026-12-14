@@ -333,6 +333,16 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         plane: ResolvedMirrorPlane,
     ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let recipe = definition.recipe();
+        if super::extrusion_pattern::has_multibody_prism_source(snapshot, &recipe.sources) {
+            return self.evaluate_multibody_prism_pattern(
+                snapshot,
+                backend,
+                feature,
+                &recipe.sources,
+                &[reflection_occurrence(plane)],
+                None,
+            );
+        }
         let mut slot = None;
         let mut sources = Vec::new();
         let mut target_keys = Vec::new();

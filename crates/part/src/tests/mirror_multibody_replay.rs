@@ -119,11 +119,14 @@ fn build_cylinders_part(centers: &[[f64; 2]], radius: f64, height: f64) -> Docum
             reversed_normal: false,
             centered_normal: false,
             flip_side_to_cut: false,
+            thin_feature: None,
             second_depth: None,
             extent: None,
             cut_target: None,
             join_target: None,
             intersection_target: None,
+            additional_target_bodies: Vec::new(),
+            auto_boolean_operation: None,
         })
         .unwrap();
         let name = format!("Extrude{}", idx + 1);

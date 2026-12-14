@@ -26,8 +26,14 @@ pub struct SketchPrismRecipe {
     pub join_target: Option<Vec<u8>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub intersection_target: Option<Vec<u8>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub additional_target_bodies: Vec<Vec<u8>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_boolean_operation: Option<PrismBoolean>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub flip_side_to_cut: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thin_feature: Option<ThinFeatureSpec>,
 }
 impl SketchPrismDefinition {
     /// Capture only authored inputs; example: `serde_json::to_string(&definition.recipe())?`.
@@ -38,7 +44,13 @@ impl SketchPrismDefinition {
                 .map(|target| target.key().to_vec())
         };
         let intersection_target = target_key(PrismBoolean::Intersect);
-        let has_boolean = self.boolean_target().is_some();
+        let additional_target_bodies: Vec<Vec<u8>> = self
+            .additional_boolean_targets
+            .iter()
+            .map(|target| target.key().to_vec())
+            .collect();
+        let has_boolean = self.boolean_operation().is_some();
+        let has_multibody = !additional_target_bodies.is_empty() || self.auto_boolean.is_some();
         SketchPrismRecipe {
             version: prism_recipe_version(
                 self.extent.as_ref(),
@@ -47,6 +59,8 @@ impl SketchPrismDefinition {
                 !self.additional_outputs.is_empty(),
                 has_boolean,
                 self.flip_side_to_cut,
+                has_multibody,
+                self.thin_feature.is_some(),
             ),
             sketch: self.sketch,
             selection: self.selection.clone(),
@@ -60,14 +74,20 @@ impl SketchPrismDefinition {
             cut_target: target_key(PrismBoolean::Cut),
             join_target: target_key(PrismBoolean::Join),
             intersection_target,
+            additional_target_bodies,
+            auto_boolean_operation: self.auto_boolean,
             flip_side_to_cut: self.flip_side_to_cut,
+            thin_feature: self.thin_feature,
         }
     }
     /// Validate the saved version and sources before adoption; example: `SketchPrismDefinition::from_recipe(&recipe)?`.
     pub fn from_recipe(recipe: &SketchPrismRecipe) -> Result<Self, SketchPrismError> {
         let has_boolean = recipe.cut_target.is_some()
             || recipe.join_target.is_some()
-            || recipe.intersection_target.is_some();
+            || recipe.intersection_target.is_some()
+            || recipe.auto_boolean_operation.is_some();
+        let has_multibody =
+            !recipe.additional_target_bodies.is_empty() || recipe.auto_boolean_operation.is_some();
         let expected = prism_recipe_version(
             recipe.extent.as_ref(),
             recipe.taper.is_some(),
@@ -75,6 +95,8 @@ impl SketchPrismDefinition {
             !recipe.additional_outputs.is_empty(),
             has_boolean,
             recipe.flip_side_to_cut,
+            has_multibody,
+            recipe.thin_feature.is_some(),
         );
         if recipe.version != expected {
             return Err(SketchPrismError {
@@ -99,31 +121,65 @@ impl SketchPrismDefinition {
         definition
             .with_additional_outputs(recipe.additional_outputs.clone())?
             .with_saved_target(recipe)?
-            .with_flip_side_to_cut(recipe.flip_side_to_cut)
+            .with_flip_side_to_cut(recipe.flip_side_to_cut)?
+            .with_thin_feature(recipe.thin_feature)
     }
     fn with_saved_target(self, recipe: &SketchPrismRecipe) -> Result<Self, SketchPrismError> {
-        match (
-            &recipe.cut_target,
-            &recipe.join_target,
-            &recipe.intersection_target,
-        ) {
-            (Some(key), None, None) => self.with_cut_target(key.clone()),
-            (None, Some(key), None) => self.with_boolean_target(PrismBoolean::Join, key.clone()),
-            (None, None, Some(key)) => {
-                self.with_boolean_target(PrismBoolean::Intersect, key.clone())
-            }
-            (None, None, None)
-                if matches!(self.extent(), Some(SketchPrismExtent::ThroughAll { .. })) =>
-            {
-                Err(self.decline(SketchPrismCause::Definition(
-                    "through-all extent: expected a saved target body".into(),
-                )))
-            }
-            (None, None, None) => Ok(self),
-            _ => Err(self.decline(SketchPrismCause::Definition(
-                "extrude recipe: expected only one Boolean target".into(),
-            ))),
+        let explicit = extract_explicit_recipe_target(recipe)
+            .map_err(|msg| self.decline(SketchPrismCause::Definition(msg)))?;
+        if let Some(op) = recipe.auto_boolean_operation {
+            return self.apply_saved_auto_boolean(op, explicit.is_some(), recipe);
         }
+        if let Some((op, primary)) = explicit {
+            return self.apply_saved_explicit_targets(
+                op,
+                primary,
+                &recipe.additional_target_bodies,
+            );
+        }
+        self.validate_no_saved_target(recipe)?;
+        Ok(self)
+    }
+    fn validate_no_saved_target(&self, recipe: &SketchPrismRecipe) -> Result<(), SketchPrismError> {
+        if !recipe.additional_target_bodies.is_empty() {
+            return Err(self.decline(SketchPrismCause::Definition(format!(
+                "extrude recipe additional_target_bodies ({}): expected a primary target body",
+                recipe.additional_target_bodies.len()
+            ))));
+        }
+        if matches!(self.extent(), Some(SketchPrismExtent::ThroughAll { .. })) {
+            return Err(self.decline(SketchPrismCause::Definition(
+                "through-all extent: expected a saved target body or auto boolean".into(),
+            )));
+        }
+        Ok(())
+    }
+    fn apply_saved_auto_boolean(
+        self,
+        op: PrismBoolean,
+        has_explicit: bool,
+        recipe: &SketchPrismRecipe,
+    ) -> Result<Self, SketchPrismError> {
+        if has_explicit || !recipe.additional_target_bodies.is_empty() {
+            return Err(self.decline(SketchPrismCause::Definition(format!(
+                "extrude recipe auto_boolean_operation {op}: expected no explicit target bodies"
+            ))));
+        }
+        self.with_auto_boolean(op)
+    }
+    fn apply_saved_explicit_targets(
+        self,
+        op: PrismBoolean,
+        primary: Vec<u8>,
+        additional: &[Vec<u8>],
+    ) -> Result<Self, SketchPrismError> {
+        if additional.is_empty() {
+            return self.with_boolean_target(op, primary);
+        }
+        let mut keys = Vec::with_capacity(1 + additional.len());
+        keys.push(primary);
+        keys.extend(additional.iter().cloned());
+        self.with_boolean_targets(op, keys)
     }
     fn from_distance_recipe(recipe: &SketchPrismRecipe) -> Result<Self, SketchPrismError> {
         let definition = Self::new(recipe.sketch, recipe.selection.clone(), recipe.displacement)?;
@@ -188,6 +244,37 @@ impl SketchPrismDefinition {
     }
 }
 
+fn extract_explicit_recipe_target(
+    recipe: &SketchPrismRecipe,
+) -> Result<Option<(PrismBoolean, Vec<u8>)>, String> {
+    match (
+        &recipe.cut_target,
+        &recipe.join_target,
+        &recipe.intersection_target,
+    ) {
+        (Some(key), None, None) => Ok(Some((PrismBoolean::Cut, key.clone()))),
+        (None, Some(key), None) => Ok(Some((PrismBoolean::Join, key.clone()))),
+        (None, None, Some(key)) => Ok(Some((PrismBoolean::Intersect, key.clone()))),
+        (None, None, None) => Ok(None),
+        _ => Err(format!(
+            "extrude recipe targets [{}]: expected only one Boolean target",
+            populated_target_fields(recipe).join(", ")
+        )),
+    }
+}
+
+fn populated_target_fields(recipe: &SketchPrismRecipe) -> Vec<&'static str> {
+    [
+        (recipe.cut_target.is_some(), "cut_target"),
+        (recipe.join_target.is_some(), "join_target"),
+        (recipe.intersection_target.is_some(), "intersection_target"),
+    ]
+    .into_iter()
+    .filter_map(|(set, name)| set.then_some(name))
+    .collect()
+}
+
+#[allow(clippy::too_many_arguments)]
 fn prism_recipe_version(
     extent: Option<&SketchPrismExtent>,
     tapered: bool,
@@ -195,22 +282,23 @@ fn prism_recipe_version(
     has_additional_outputs: bool,
     has_boolean: bool,
     flip_side_to_cut: bool,
+    has_multibody: bool,
+    has_thin: bool,
 ) -> u32 {
-    if flip_side_to_cut
+    let v6 = flip_side_to_cut
         || matches!(extent, Some(SketchPrismExtent::Directional { .. }))
-        || (has_additional_outputs && has_boolean)
-    {
-        return 6;
-    }
-    if has_additional_outputs {
-        return 5;
-    }
-    if matches!(extent, Some(SketchPrismExtent::DistanceFromPlane { .. })) {
-        return 4;
-    }
-    match (intersects, tapered) {
-        (true, _) => 3,
-        (false, true) => 2,
-        (false, false) => 1,
-    }
+        || (has_additional_outputs && has_boolean);
+    let from_plane = matches!(extent, Some(SketchPrismExtent::DistanceFromPlane { .. }));
+    [
+        (has_thin, 8),
+        (has_multibody, 7),
+        (v6, 6),
+        (has_additional_outputs, 5),
+        (from_plane, 4),
+        (intersects, 3),
+        (tapered, 2),
+    ]
+    .into_iter()
+    .find_map(|(flag, version)| flag.then_some(version))
+    .unwrap_or(1)
 }

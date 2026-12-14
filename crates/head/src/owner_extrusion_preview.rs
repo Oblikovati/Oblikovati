@@ -403,7 +403,7 @@ impl_desktop_owner! {
                         .files
                         .workspace()
                         .inspect_owned_append(document, Some(backend.0), candidate, id, |body| {
-                            extrusion_preview_presentation(body, id)
+                            extrusion_preview_presentation(body)
                         })
                         .map_err(|error| oblikovati_api::Error(error.to_string()))?;
                     #[cfg(test)]
@@ -427,14 +427,24 @@ use handle::{fallback_handle_axes, handle_axis};
 
 fn extrusion_preview_presentation(
     body: &oblikovati_martensite::NamedSolid,
-    id: oblikovati_model::feature::FeatureId,
 ) -> Result<oblikovati_martensite::PrismPresentation, oblikovati_api::Error> {
-    body.as_prism()
-        .ok_or_else(|| {
-            oblikovati_api::Error(format!("preview feature {id:?}: expected a prism result"))
-        })?
-        .presentation(crate::part_scene::DISPLAY_MESH)
-        .map_err(oblikovati_api::Error)
+    if let Some(prism) = body.as_prism() {
+        return prism
+            .presentation(crate::part_scene::DISPLAY_MESH)
+            .map_err(oblikovati_api::Error);
+    }
+    use oblikovati_martensite::BodyPresentationSource;
+    let faces = body
+        .body_face_triangles(crate::part_scene::DISPLAY_MESH)
+        .map_err(oblikovati_api::Error)?
+        .into_iter()
+        .map(|triangles| oblikovati_martensite::PrismFaceMesh {
+            role: oblikovati_martensite::PrismFaceRole::End,
+            triangles,
+            normals: Vec::new(),
+        })
+        .collect();
+    Ok(oblikovati_martensite::PrismPresentation { faces })
 }
 pub(super) fn feature_distance_request(
     feature: u64,

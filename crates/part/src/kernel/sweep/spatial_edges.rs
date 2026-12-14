@@ -181,7 +181,7 @@ fn sample_freeform_curve(
 ) -> Result<Vec<[f64; 3]>, EvaluationFailure> {
     if let Some(helix) = spatial.helix(id) {
         return helix
-            .sample_points(12)
+            .sample_points(24)
             .map_err(|c| invalid_curve(id, &format!("helix: {c}")));
     }
     if spatial.spline(id).is_some() {

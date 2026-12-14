@@ -102,7 +102,10 @@ impl SketchPrismDefinition {
             taper: None,
             extent: Some(extent),
             boolean_target: None,
+            additional_boolean_targets: Vec::new(),
+            auto_boolean: None,
             flip_side_to_cut: false,
+            thin_feature: None,
         };
         validation::validate_sources(&definition).map_err(|cause| definition.decline(cause))?;
         Ok(definition)
@@ -127,7 +130,10 @@ impl SketchPrismDefinition {
             taper: None,
             extent: Some(SketchPrismExtent::Directional { first, second }),
             boolean_target: None,
+            additional_boolean_targets: Vec::new(),
+            auto_boolean: None,
             flip_side_to_cut: false,
+            thin_feature: None,
         };
         validation::validate_sources(&definition).map_err(|cause| definition.decline(cause))?;
         Ok(definition)

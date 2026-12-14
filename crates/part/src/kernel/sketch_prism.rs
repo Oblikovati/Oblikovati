@@ -2,12 +2,19 @@
 mod boundary;
 pub(crate) mod intersecting;
 mod intersecting_cells;
+mod open_chains;
 mod prefetch;
 pub(crate) mod profile_decline;
 mod profile_offset;
 mod profile_pick;
 mod region_cache;
 pub mod regions;
+pub(crate) mod thin_profile;
+mod thin_profile_emit;
+mod thin_profile_geom;
+mod thin_profile_intersect;
+mod thin_profile_spline;
+pub use open_chains::discover_open_sketch_chains;
 pub use prefetch::with_prewarmed_sketch_regions;
 pub use profile_offset::offset_sketch_profile;
 pub use profile_pick::{

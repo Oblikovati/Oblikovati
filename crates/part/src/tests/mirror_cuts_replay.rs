@@ -105,11 +105,14 @@ fn base_part(x0: f64, x1: f64, y0: f64, y1: f64, height: f64) -> DocumentEditHis
         reversed_normal: false,
         centered_normal: false,
         flip_side_to_cut: false,
+        thin_feature: None,
         second_depth: None,
         extent: None,
         cut_target: None,
         join_target: None,
         intersection_target: None,
+        additional_target_bodies: Vec::new(),
+        auto_boolean_operation: None,
     })
     .unwrap();
     let token = history.begin("Extrude1").unwrap();
@@ -188,11 +191,14 @@ fn add_boolean_extrude(
                 reversed_normal: false,
                 centered_normal: false,
                 flip_side_to_cut: false,
+                thin_feature: None,
                 second_depth: None,
                 extent: None,
                 cut_target: is_cut.then_some(target_key.clone()),
                 join_target: (!is_cut).then_some(target_key.clone()),
                 intersection_target: None,
+                additional_target_bodies: Vec::new(),
+                auto_boolean_operation: None,
             })
             .unwrap();
             let id = snap.create_sketch_prism(name, prism, ids)?;

@@ -26,8 +26,9 @@ fn wxs_declares_dual_scope_upgrade_codes_progids_icons_shortcuts_and_com_thumbna
         &tree.root().join("packaging/resources"),
     )
     .unwrap();
-    assert!(stable.contains("ALLUSERS\" Value=\"2\""));
-    assert!(stable.contains("MSIINSTALLPERUSER\" Value=\"1\""));
+    assert!(stable.contains("Scope=\"perUserOrMachine\""));
+    assert!(!stable.contains("Property Id=\"ALLUSERS\""));
+    assert!(!stable.contains("Property Id=\"MSIINSTALLPERUSER\""));
     assert!(stable.contains("{8A4F2C1E-6B3D-4E91-9A02-7D1F5B8C4E01}"));
     assert!(stable.contains("Oblikovati.Part.1"));
     assert!(stable.contains("oblikovati_thumbnailer.dll"));

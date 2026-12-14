@@ -166,12 +166,6 @@ impl_desktop_owner! {
             .identity(document)
             .map_err(|cause| cause.to_string())?
             .internal_name;
-        let body = self
-            .part_scenes
-            .current(session)?
-            .body(feature)
-            .ok_or("shell face pick: expected a current body")?;
-        let body_key = body.body_reference_key(session.history(), guid)?.to_vec();
         let editing_feature = self
             .create_features
             .shell_v2
@@ -179,13 +173,21 @@ impl_desktop_owner! {
             .as_ref()
             .and_then(|p| p.request.feature);
         let resolved_face = unwrap_edited_shell_face(&face_key, editing_feature);
-        let faces = match mode {
-            GuiShellPickMode::Remove => body
-                .shell_tangent_face_chain(session.history(), guid, &resolved_face)
-                .unwrap_or_else(|_| vec![resolved_face]),
-            GuiShellPickMode::Override(_) => vec![resolved_face],
-            GuiShellPickMode::None => Vec::new(),
-        };
+        let (body_key, faces) = self
+            .part_scenes
+            .current(session)?
+            .inspect_body_reference(feature, &face_key, |body| {
+                body.face_topology(session.history(), guid, &face_key)?;
+                let body_key = body.body_reference_key(session.history(), guid)?.to_vec();
+                let faces = match mode {
+                    GuiShellPickMode::Remove => body
+                        .shell_tangent_face_chain(session.history(), guid, &resolved_face)
+                        .unwrap_or_else(|_| vec![resolved_face.clone()]),
+                    GuiShellPickMode::Override(_) => vec![resolved_face.clone()],
+                    GuiShellPickMode::None => Vec::new(),
+                };
+                Ok((body_key, faces))
+            })?;
         self.create_features.shell_v2.pick_seq += 1;
         self.create_features.shell_v2.pick = Some(GuiShellV2Pick {
             document,

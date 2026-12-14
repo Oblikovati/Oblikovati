@@ -8,6 +8,7 @@ impl WorkPlaneDefinition {
         use WorkPlaneDefinition::*;
         match (self, other) {
             (DeleteBody(first), DeleteBody(second)) => first == second,
+            (Combine(first), Combine(second)) => first == second,
             (Fillet(first), Fillet(second)) => first == second,
             (Chamfer(first), Chamfer(second)) => first == second,
             (Hole(first), Hole(second)) => first.same_recipe(second),

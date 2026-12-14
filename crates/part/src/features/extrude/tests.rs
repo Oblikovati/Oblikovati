@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use crate::feature::FeatureId;
+use crate::feature::{FeatureId, sketch_prism::PrismBoolean};
 use oblikovati_foundation::DocumentId;
 use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};
 use serde_json::json;

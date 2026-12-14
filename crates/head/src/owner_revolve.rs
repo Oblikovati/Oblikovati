@@ -24,7 +24,7 @@ use std::collections::BTreeMap;
 #[derive(Clone)]
 enum RevolveCommit {
     Create(Box<PreparedRevolve>),
-    Edit(FeatureId, SketchRevolveDefinition, Vec<(u64, String)>),
+    Edit(FeatureId, Box<SketchRevolveDefinition>, Vec<(u64, String)>),
 }
 
 enum RevolveOutcome {

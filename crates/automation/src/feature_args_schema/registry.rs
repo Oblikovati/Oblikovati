@@ -1,7 +1,29 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Canonical feature-kind schema registry for `features.list` and `features.add` (#4213, #4218).
-use super::{KindSchema, keys::*, surfacing_keys::*};
+use super::{FieldSpec, KindSchema, enum_field, field, keys::*, surfacing_keys::*};
 use oblikovati_api::wire::featureargs;
+
+const COMBINE_KEYS: &[&str] = &[
+    "targetIndex",
+    "baseBody",
+    "targetBody",
+    "toolIndex",
+    "toolIndices",
+    "toolBodies",
+    "operation",
+    "keepToolBodies",
+];
+
+const COMBINE_FIELDS: &[FieldSpec] = &[
+    field("targetIndex", "integer"),
+    field("baseBody", "string"),
+    field("targetBody", "string"),
+    field("toolIndex", "integer"),
+    field("toolIndices", "array"),
+    field("toolBodies", "array"),
+    enum_field("operation", "string", &["join", "cut", "intersect"]),
+    field("keepToolBodies", "boolean"),
+];
 
 pub(super) const SCHEMAS: &[KindSchema] = &[
     KindSchema {
@@ -33,6 +55,12 @@ pub(super) const SCHEMAS: &[KindSchema] = &[
         summary: "Translate or rotate a solid body within a part.",
         accepted: MOVE_BODY_KEYS,
         fields: &[],
+    },
+    KindSchema {
+        kind: featureargs::KIND_COMBINE,
+        summary: "Combine a base solid body with one or more tool bodies using join, cut, or intersect.",
+        accepted: COMBINE_KEYS,
+        fields: COMBINE_FIELDS,
     },
     KindSchema {
         kind: featureargs::KIND_HOLE,

@@ -60,6 +60,16 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         let solid_mode = rect_def.is_some_and(|pattern| {
             pattern.recipe().options.pattern_mode == PatternTargetMode::Solid
         });
+        if !solid_mode && has_multibody_prism_source(snapshot, source_ids) {
+            return self.evaluate_multibody_prism_pattern(
+                snapshot,
+                backend,
+                feature,
+                source_ids,
+                &occurrences,
+                boundary.as_ref(),
+            );
+        }
         let (slot, sources, target_keys) =
             self.resolve_pattern_sources(snapshot, backend, source_ids, solid_mode)?;
         let result = evaluate_pattern_backend(
@@ -234,6 +244,146 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         *slot = Some(*current);
         Ok(*current)
     }
+
+    pub(super) fn evaluate_multibody_prism_pattern(
+        &mut self,
+        snapshot: &DocumentSnapshot,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
+        feature: FeatureId,
+        source_ids: &[FeatureId],
+        occurrences: &[ExtrusionPatternOccurrence],
+        boundary: Option<&ResolvedPatternBoundary>,
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+        let slots = self.collect_multibody_pattern_slots(source_ids)?;
+        let mut results = Vec::with_capacity(slots.len());
+        for &slot in &slots {
+            let sources =
+                self.resolve_prism_sources_for_slot(snapshot, backend, source_ids, slot)?;
+            let body = &self.bodies[&slot];
+            let result =
+                evaluate_pattern_backend(backend, feature, body, &sources, occurrences, boundary)?;
+            results.push(result);
+        }
+        if slots.len() == 1 {
+            return self.commit_replaced_body(slots[0], feature, results.remove(0));
+        }
+        self.commit_replaced_many_bodies(feature, &slots, results)
+    }
+
+    fn collect_multibody_pattern_slots(
+        &self,
+        source_ids: &[FeatureId],
+    ) -> Result<
+        Vec<super::body_lineage::BodySlot>,
+        PartFeatureFailure<crate::kernel::EvaluationFailure>,
+    > {
+        let mut slots = Vec::new();
+        for &source in source_ids {
+            for slot in self.body_lineage.candidates(source) {
+                if !slots.contains(&slot) {
+                    slots.push(slot);
+                }
+            }
+        }
+        if slots.is_empty() {
+            return Err(PartFeatureFailure::BodyReference(
+                "extrusion pattern: expected at least one live target body".into(),
+            ));
+        }
+        Ok(slots)
+    }
+
+    fn resolve_prism_sources_for_slot<'a>(
+        &self,
+        snapshot: &'a DocumentSnapshot,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
+        source_ids: &[FeatureId],
+        slot: super::body_lineage::BodySlot,
+    ) -> Result<Vec<PatternFeatureSource<'a>>, PartFeatureFailure<crate::kernel::EvaluationFailure>>
+    {
+        let resolver = DatumFaceResolver {
+            datums: &self.datums,
+            resolve_face: &|reference: &WorkPlaneFaceReference| {
+                resolve_body_face(&self.bodies, &self.body_lineage, backend, reference)
+            },
+        };
+        source_ids
+            .iter()
+            .map(|&source| {
+                self.resolve_one_multibody_prism_source(
+                    snapshot,
+                    backend,
+                    &resolver,
+                    source,
+                    &self.bodies[&slot],
+                )
+            })
+            .collect()
+    }
+
+    fn resolve_one_multibody_prism_source<'a>(
+        &self,
+        snapshot: &'a DocumentSnapshot,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
+        resolver: &impl crate::feature::work_plane::WorkPlaneResolver,
+        source: FeatureId,
+        body: &crate::kernel::NamedSolid,
+    ) -> Result<PatternFeatureSource<'a>, PartFeatureFailure<crate::kernel::EvaluationFailure>>
+    {
+        let (prism, operation) = lookup_multibody_prism_source(snapshot, source)?;
+        let input = prism
+            .resolve_with_datums(snapshot, &self.datums, resolver, |plane, direction| {
+                backend.prism_through_all_span(body, plane, direction)
+            })
+            .map_err(PartFeatureFailure::Inputs)?;
+        Ok(PatternFeatureSource::Prism(Box::new(PatternPrismSource {
+            source,
+            prism: input,
+            operation,
+        })))
+    }
+}
+
+fn lookup_multibody_prism_source(
+    snapshot: &DocumentSnapshot,
+    source: FeatureId,
+) -> Result<
+    (
+        &crate::feature::sketch_prism::SketchPrismDefinition,
+        PrismBoolean,
+    ),
+    PartFeatureFailure<crate::kernel::EvaluationFailure>,
+> {
+    let authored = snapshot
+        .work_geometry
+        .get(source)
+        .map_err(|cause| PartFeatureFailure::Unsupported(cause.to_string()))?;
+    let PartFeatureDefinition::SketchPrism(prism) = authored.definition() else {
+        return Err(PartFeatureFailure::Unsupported(format!(
+            "multibody pattern source {source:?}: expected a SketchPrism Boolean feature"
+        )));
+    };
+    let op = prism.boolean_operation().ok_or_else(|| {
+        PartFeatureFailure::Unsupported(format!(
+            "multibody pattern source {source:?}: expected a Join or Cut extrusion"
+        ))
+    })?;
+    Ok((prism, op))
+}
+
+pub(super) fn has_multibody_prism_source(
+    snapshot: &DocumentSnapshot,
+    source_ids: &[FeatureId],
+) -> bool {
+    source_ids.iter().any(|&id| {
+        snapshot.work_geometry.get(id).ok().is_some_and(|feat| {
+            matches!(
+                feat.definition(),
+                PartFeatureDefinition::SketchPrism(prism)
+                    if prism.is_auto_boolean() || !prism.additional_boolean_targets().is_empty()
+            )
+        })
+    })
 }
 
 fn push_emboss_sources<'a>(
@@ -257,6 +407,7 @@ fn push_emboss_sources<'a>(
                 taper_radians: resolved.taper,
                 symmetric: false,
                 flip_side_to_cut: false,
+                thin_feature: None,
             },
             operation,
         }))
@@ -337,6 +488,7 @@ fn clone_pattern_prism_source<'a>(prism: &PatternPrismSource<'a>) -> PatternPris
             taper_radians: prism.prism.taper_radians,
             symmetric: prism.prism.symmetric,
             flip_side_to_cut: prism.prism.flip_side_to_cut,
+            thin_feature: prism.prism.thin_feature,
         },
         operation: prism.operation,
     }

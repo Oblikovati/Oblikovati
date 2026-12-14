@@ -8,7 +8,7 @@ use martensite_tkfillet::{
 };
 use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPICopy, BRepBuilderAPIMakeShape};
 mod chamfer_v2;
-mod combine;
+pub(super) mod combine;
 mod delete_face;
 mod diagnostics;
 mod direct_edit;

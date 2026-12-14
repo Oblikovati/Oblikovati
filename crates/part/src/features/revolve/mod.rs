@@ -14,6 +14,7 @@ use crate::{
             expr_val, panel_map, sel_val,
         },
         wire_helpers::{
+            dto::{parse_thin_feature_value, resolve_open_or_closed_profile},
             first_scalar_f64, json_angle_rad, json_bool, json_name, json_u64, resolve_profile,
             scalar, wire_err,
         },
@@ -121,14 +122,42 @@ pub(crate) fn wire_add(
     doc: &PartDocument,
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let (sk, sel) = resolve_profile(doc, v)?;
+    let thin = parse_thin_feature_value(doc, v)?;
+    let (sk, sel) = resolve_revolve_profile(doc, v, thin.is_some())?;
     let rad = json_angle_rad(doc, v, "angleDeg", 360.0)?;
     let angle = DatumAngle::constant(rad).map_err(|e| wire_err("revolve angle", e))?;
-    let def = build_revolve_def(sk, sel, angle, v)?;
+    let def = build_revolve_def(sk, sel, angle, v)?
+        .with_thin_feature(thin)
+        .map_err(|e| wire_err("revolve thin", e))?;
     Ok((
         json_name(v, "Revolution"),
         PartFeatureDefinition::SketchRevolve(Box::new(def)),
     ))
+}
+
+fn resolve_revolve_profile(
+    doc: &PartDocument,
+    v: &Value,
+    allow_open: bool,
+) -> Result<
+    (
+        oblikovati_sketch::DocumentSketchId,
+        crate::feature::sketch_prism::SketchPrismSelection,
+    ),
+    DomainError,
+> {
+    if !allow_open {
+        return resolve_profile(doc, v);
+    }
+    let raw_sk = json_u64(v, "sketch")
+        .or_else(|| json_u64(v, "sketchIndex"))
+        .filter(|&id| id > 0)
+        .ok_or_else(|| wire_err("sketch", "positive sketch id"))?;
+    let idx = json_u64(v, "profileIndex").unwrap_or(0) as usize;
+    let axis = json_u64(v, "axisEntity").map(SketchEntityId);
+    let sk = oblikovati_sketch::DocumentSketchId(raw_sk);
+    let sel = resolve_open_or_closed_profile(doc, sk, idx, axis, true)?;
+    Ok((sk, sel))
 }
 
 fn build_revolve_def(

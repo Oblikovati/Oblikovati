@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 
 //! Checked dense numerical linear algebra; rank is relative to an explicit tolerance.
+pub(crate) mod components;
 mod factor;
 mod projection;
 mod reflector;

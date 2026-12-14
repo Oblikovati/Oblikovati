@@ -59,11 +59,17 @@ pub(crate) fn evaluate(
     }
     let plane = input.sweep_start;
     let (profile, sources) = super::regions::input::profile(input.sketch.sketch.geometry(), plane)?;
+    let (profile, selection) = match input.thin_feature {
+        Some(thin) => {
+            super::thin_profile::build_thin_profile(&profile, input.selection, thin, resolution)?
+        }
+        None => (profile, input.selection.clone()),
+    };
     let vector = crate::kernel::prism::placement::model_displacement(plane, input.displacement)?;
     let taper = crate::kernel::prism::PrismTaper::new(plane, vector, input.taper_radians);
     let mut result = crate::kernel::prism::retain_certified_tapered_prism(
         &profile,
-        input.selection,
+        &selection,
         [vector.x(), vector.y(), vector.z()],
         resolution,
         taper,
@@ -93,6 +99,27 @@ pub(crate) fn evaluate_feature_outputs(
     let vector = crate::kernel::prism::placement::model_displacement(plane, input.displacement)
         .map_err(failure)?;
     let taper = crate::kernel::prism::PrismTaper::new(plane, vector, input.taper_radians);
+    if let Some(thin) = input.thin_feature {
+        let mut bodies = Vec::with_capacity(1 + input.additional_outputs.len());
+        for sel in std::iter::once(input.selection)
+            .chain(input.additional_outputs.iter().map(|o| &o.selection))
+        {
+            let (thin_prof, thin_sel) =
+                super::thin_profile::build_thin_profile(&profile, sel, thin, resolution.kernel())
+                    .map_err(failure)?;
+            let mut body = crate::kernel::prism::retain_certified_tapered_prism(
+                &thin_prof,
+                &thin_sel,
+                [vector.x(), vector.y(), vector.z()],
+                resolution.kernel(),
+                taper,
+            )
+            .map_err(failure)?;
+            body.vertex_sources = sources.clone();
+            bodies.push(body);
+        }
+        return Ok((bodies, resolution));
+    }
     let selections = std::iter::once(input.selection).chain(
         input
             .additional_outputs
