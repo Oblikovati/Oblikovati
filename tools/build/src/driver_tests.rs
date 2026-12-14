@@ -151,7 +151,7 @@ fn universal_app_plan_checks_merged_package_and_preserves_source_metadata() {
             .calls
             .borrow()
             .iter()
-            .any(|call| call.starts_with("lipo -verify_arch"))
+            .any(|call| call.starts_with("lipo ") && call.ends_with(" -verify_arch x86_64 arm64"))
     );
     assert!(
         mac_bundle(root, &fixture, VERSION, false)

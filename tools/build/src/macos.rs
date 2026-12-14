@@ -349,7 +349,7 @@ fn lipo_universal(
     execute(
         runner,
         root,
-        &["lipo", "-verify_arch", "x86_64", "arm64", &o],
+        &["lipo", &o, "-verify_arch", "x86_64", "arm64"],
     )
 }
 

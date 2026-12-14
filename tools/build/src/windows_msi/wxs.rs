@@ -85,7 +85,6 @@ pub(crate) fn render_wxs(
 
 const WIX_STATIC_PROPS: &str = "\
     <MediaTemplate EmbedCab=\"yes\" />\n\
-    <Property Id=\"ALLUSERS\" Value=\"2\" /><Property Id=\"MSIINSTALLPERUSER\" Value=\"1\" />\n\
     <Property Id=\"ARPPRODUCTICON\" Value=\"OblikovatiAppIcon\" />\n\
     <Property Id=\"ARPURLINFOABOUT\" Value=\"https://github.com/Oblikovati/Oblikovati\" />\n\
     <Property Id=\"ARPHELPLINK\" Value=\"https://github.com/Oblikovati/Oblikovati/issues\" />\n";
