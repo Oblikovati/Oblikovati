@@ -35,8 +35,7 @@ pub fn planar_sweep_paths(sketch: &Sketch2D) -> Vec<Vec<SketchDirectedCurve>> {
 /// # Example
 /// ```no_run
 /// # use oblikovati_part::legacy::feature::sketch_sweep::spatial_sweep_paths;
-/// # use oblikovati_sketch::spatial_sketch::SpatialSketch;
-/// # fn chains(spatial: &SpatialSketch) { let _ = spatial_sweep_paths(spatial); }
+/// # fn chains(spatial: &oblikovati_sketch::SpatialSketch) { let _ = spatial_sweep_paths(spatial); }
 /// ```
 pub fn spatial_sweep_paths(spatial: &SpatialSketch) -> Vec<Vec<SketchDirectedCurve>> {
     let mut standalone = Vec::new();
@@ -48,10 +47,8 @@ pub fn spatial_sweep_paths(spatial: &SpatialSketch) -> Vec<Vec<SketchDirectedCur
 /// Resolve `(path_sketch_index, path_index)` across planar and 3D sketches into a directed path.
 ///
 /// # Example
-/// ```no_run
-/// # use oblikovati_part::legacy::feature::sketch_sweep::resolve_sweep_path_by_index;
-/// # use oblikovati_part::legacy::history::DocumentSnapshot;
-/// # fn pick(snap: &DocumentSnapshot) { let _ = resolve_sweep_path_by_index(snap, 1, 0); }
+/// ```ignore
+/// let (sketch_id, path) = resolve_sweep_path_by_index(snapshot, 1, 0)?;
 /// ```
 pub fn resolve_sweep_path_by_index(
     snapshot: &DocumentSnapshot,

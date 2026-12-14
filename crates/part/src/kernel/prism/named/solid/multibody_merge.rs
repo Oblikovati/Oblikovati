@@ -6,6 +6,8 @@ use crate::feature::combine::CombineOperation;
 use crate::identity::ReferenceEnvelope;
 use martensite_tkbrep::{brep::BRepBuilder, topods::Compound};
 
+type LumpCompound = (Shape, PrismResolution, Vec<(Vec<u8>, Shape)>);
+
 impl CertifiedNamedSolidEvaluator<'_> {
     /// Merge all profiles of a multi-profile New Solid extrusion into one solid body:
     /// touching profiles are Boolean-unioned into clean single solids, and any remaining
@@ -199,10 +201,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         &self,
         feature: FeatureId,
         lumps: &[NamedSolid],
-    ) -> Result<
-        (Shape, PrismResolution, Vec<(Vec<u8>, Shape)>),
-        PartFeatureFailure<EvaluationFailure>,
-    > {
+    ) -> Result<LumpCompound, PartFeatureFailure<EvaluationFailure>> {
         let builder = BRepBuilder::default();
         let mut compound = Compound::default();
         builder.make_compound(&mut compound);
