@@ -124,7 +124,9 @@ fn effective_mesh_options(shape: &Shape, options: PrismMeshOptions) -> PrismMesh
         return options;
     };
     let chord_error = options.chord_error.max(diag * DISPLAY_RELATIVE_CHORD_RATIO);
-    let angular_error = if diag > DISPLAY_LARGE_MODEL_DIAGONAL {
+    let angular_error = if diag > DISPLAY_LARGE_MODEL_DIAGONAL
+        || crate::kernel::checked_shape::has_high_span_bspline(shape)
+    {
         options.angular_error.max(DISPLAY_LARGE_MODEL_ANGULAR_ERROR)
     } else {
         options.angular_error
