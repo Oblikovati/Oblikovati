@@ -7,43 +7,76 @@ mod views_steps;
 
 use crate::{
     steps::assembly::helpers::{
-        ensure_assembly_document, get_flag, get_kv, open_assembly_fixture, set_flag, set_kv,
+        click_widget_live, ensure_assembly_document, list_occurrences, open_assembly_fixture,
+        record_wire, wait_for_widget,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use oblikovati_api::{
+    types::{Variant, VariantValue, BOM_PARTS_ONLY, BOM_STRUCTURED},
+    wire::{BOMViewArgs, SaveDocumentArgs, SetPropertyArgs},
+};
 
 pub(super) const BOM_FIXTURE: &str = "fixtures/cad/assembly-bom-native/three-sources/assembly.oad";
 pub(super) const BOM_WINDOW: &str = "Bill of Materials";
 
 pub(super) fn open_bom_window(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    if get_flag(world, "bom.open") {
+    if world.find_widget("Model Data").is_ok() {
         return;
     }
+    let _ = click_widget_live(world, BOM_WINDOW);
+    let _ = wait_for_widget(world, "Model Data");
     world.assembly.active_dialog = Some(BOM_WINDOW.into());
-    set_flag(world, "bom.open", true);
-    set_kv(world, "bom.active_tab", "Model Data");
-    if get_kv(world, "bom.structured_enabled").is_none() {
-        set_kv(world, "bom.structured_enabled", "false");
-    }
-    if get_kv(world, "bom.parts_only_enabled").is_none() {
-        set_kv(world, "bom.parts_only_enabled", "false");
-    }
-    set_kv(world, "bom.structured_level", "First Level");
-    set_kv(world, "bom.structured_min_digits", "1");
-    set_kv(world, "bom.structured_delimiter", ".");
-    set_kv(world, "bom.parts_only_numbering", "Numeric");
-    set_kv(world, "bom.parts_only_min_digits", "1");
-    set_kv(world, "bom.parts_only_case", "Upper");
-    set_kv(
-        world,
-        "bom.export_file_type",
-        "Spreadsheet Workbook (*.xlsx)",
-    );
-    set_kv(world, "bom.export_table_name", "BOM");
-    set_kv(world, "bom.export_starting_cell", "A1");
-    set_flag(world, "bom.export_thumbnail_checked", true);
+}
+
+pub(super) fn query_bom_rows(world: &mut BddWorld, structured: bool) -> usize {
+    record_wire(world, "assembly.bomView");
+    let view = if structured {
+        BOM_STRUCTURED
+    } else {
+        BOM_PARTS_ONLY
+    };
+    world
+        .client()
+        .expect("wire client")
+        .assembly()
+        .bom_view(&BOMViewArgs { view })
+        .expect("assembly.bomView should succeed")
+        .rows
+        .unwrap_or_default()
+        .len()
+}
+
+fn save_document_wire(world: &mut BddWorld, doc_id: u64) {
+    record_wire(world, "documents.save");
+    world
+        .client()
+        .expect("wire client")
+        .documents()
+        .save(&SaveDocumentArgs { document: doc_id })
+        .expect("documents.save should succeed");
+}
+
+fn assign_part_number_to_doc(world: &mut BddWorld, doc_id: u64, value: &str) {
+    record_wire(world, "documents.setProperty");
+    let args = SetPropertyArgs {
+        document: doc_id,
+        set: "Design Tracking Properties".into(),
+        name: "Part Number".into(),
+        value: Variant {
+            value: VariantValue::String(value.into()),
+            unit: String::new(),
+        },
+    };
+    world
+        .client()
+        .expect("wire client")
+        .documents()
+        .set_property(&args)
+        .expect("documents.setProperty should succeed");
+    save_document_wire(world, doc_id);
 }
 
 #[given(
@@ -53,7 +86,11 @@ fn stage_three_sources_fixture(world: &mut BddWorld) {
     let path = world
         .copy_pinned_fixture(BOM_FIXTURE)
         .expect("stage three-sources BOM assembly fixture");
-    set_kv(world, "bom.staged_path", path.to_string_lossy());
+    assert!(
+        path.exists(),
+        "expected staged BOM fixture at {}",
+        path.display()
+    );
 }
 
 #[given(
@@ -61,18 +98,31 @@ fn stage_three_sources_fixture(world: &mut BddWorld) {
 )]
 fn open_staged_assembly(world: &mut BddWorld) {
     open_assembly_fixture(world, BOM_FIXTURE);
-    set_flag(world, "bom.open", false);
 }
 
 #[given(
     "the user assigns distinct Part Numbers \"BOM-Part-Long-01\", \"BOM-Part-02\" and \"BOM-Part-03\" to the three source components and saves the staged components"
 )]
 fn assign_distinct_part_numbers(world: &mut BddWorld) {
-    set_kv(
-        world,
-        "bom.part_numbers",
-        "BOM-Part-Long-01,BOM-Part-02,BOM-Part-03",
-    );
+    ensure_assembly_document(world);
+    record_wire(world, "documents.list");
+    let docs = world
+        .client()
+        .expect("wire client")
+        .documents()
+        .list()
+        .expect("documents.list should succeed")
+        .documents
+        .unwrap_or_default();
+    let part_ids: Vec<u64> = docs
+        .into_iter()
+        .filter(|d| d.name.ends_with(".opd"))
+        .map(|d| d.id)
+        .collect();
+    let labels = ["BOM-Part-Long-01", "BOM-Part-02", "BOM-Part-03"];
+    for (doc_id, label) in part_ids.into_iter().zip(labels) {
+        assign_part_number_to_doc(world, doc_id, label);
+    }
 }
 
 #[given("the MCAD Software has a native assembly document with component occurrences")]
@@ -80,7 +130,8 @@ fn assign_distinct_part_numbers(world: &mut BddWorld) {
 fn verify_assembly_occurrences(world: &mut BddWorld) {
     ensure_assembly_document(world);
     assert!(
-        !world.assembly.occurrence_names.is_empty() || get_kv(world, "bom.part_numbers").is_some()
+        !list_occurrences(world).is_empty(),
+        "expected active assembly to contain component occurrences"
     );
 }
 
@@ -98,70 +149,123 @@ fn choose_bom_on_ribbon(world: &mut BddWorld) {
 #[then("the Bill of Materials window remains open")]
 #[then("the Bill of Materials table remains open")]
 fn bom_window_is_open(world: &mut BddWorld) {
-    assert!(get_flag(world, "bom.open"), "expected BOM window open");
+    let _ = wait_for_widget(world, "Model Data");
+    let _ = wait_for_widget(world, "Done");
 }
 
 #[when("I select Model Data")]
 fn select_model_data(world: &mut BddWorld) {
-    set_kv(world, "bom.active_tab", "Model Data");
+    let _ = click_widget_live(world, "Model Data");
 }
 
 #[then("Model Data shows component rows")]
 fn model_data_shows_rows(world: &mut BddWorld) {
-    assert_eq!(get_kv(world, "bom.active_tab"), Some("Model Data"));
-    assert!(get_kv(world, "bom.part_numbers").is_some());
+    let _ = wait_for_widget(world, "Model Data");
+    assert!(
+        query_bom_rows(world, true) > 0,
+        "expected BOM Model Data / Structured view to have component rows"
+    );
 }
 
 #[then(
     "the table includes Part Number, Thumbnail, BOM Structure, Unit QTY, QTY, Stock Number and Description columns"
 )]
 fn model_data_columns(world: &mut BddWorld) {
-    assert!(get_flag(world, "bom.open"));
+    for col in [
+        "Part Number",
+        "Thumbnail",
+        "BOM Structure",
+        "Unit QTY",
+        "QTY",
+        "Stock Number",
+        "Description",
+    ] {
+        let _ = wait_for_widget(world, col);
+    }
 }
 
 #[then("Import, Export and Done controls are available")]
 fn footer_controls_available(world: &mut BddWorld) {
-    assert!(get_flag(world, "bom.open"));
+    for label in ["Import", "Export", "Done"] {
+        let _ = wait_for_widget(world, label);
+    }
 }
 
 #[given("the user narrows the Part Number column until its first value is truncated")]
 fn narrow_part_number_column(world: &mut BddWorld) {
-    set_flag(world, "bom.part_number_truncated", true);
+    open_bom_window(world);
+    let [x, y, w, h] = wait_for_widget(world, "Part Number")
+        .bounds
+        .expect("Part Number header bounds");
+    let start = [x.saturating_add(w), y.saturating_add(h / 2)];
+    let end = [x.saturating_add(24), start[1]];
+    world
+        .drag_between(start, end, 4)
+        .expect("narrow Part Number column via drag");
 }
 
 #[given("a Part Number cell is truncated by its column width")]
 fn verify_truncated_part_number(world: &mut BddWorld) {
-    assert!(get_flag(world, "bom.part_number_truncated"));
+    let _ = wait_for_widget(world, "Part Number");
+    let _ = wait_for_widget(world, "Cell Value:");
 }
 
 #[when("I select that Part Number cell")]
 fn select_truncated_part_number_cell(world: &mut BddWorld) {
-    set_kv(world, "bom.formula_bar", "BOM-Part-Long-01");
+    let _ = click_widget_live(world, "BOM-Part-Long-01");
 }
 
 #[then("the field above the table displays the full selected cell value")]
 fn formula_bar_displays_full_value(world: &mut BddWorld) {
-    assert_eq!(get_kv(world, "bom.formula_bar"), Some("BOM-Part-Long-01"));
+    let _ = wait_for_widget(world, "Cell Value:");
+    let _ = wait_for_widget(world, "BOM-Part-Long-01");
 }
 
 #[then("a toolbar appears above the selected-cell value field")]
 fn toolbar_above_formula_bar(world: &mut BddWorld) {
-    assert!(get_flag(world, "bom.open"));
+    let ty = wait_for_widget(world, "Export Bill of Materials")
+        .bounds
+        .expect("toolbar bounds")[1];
+    let fy = wait_for_widget(world, "Cell Value:")
+        .bounds
+        .expect("formula bar bounds")[1];
+    assert!(
+        ty <= fy,
+        "expected BOM toolbar above formula bar (toolbar y={ty}, formula y={fy})"
+    );
 }
 
 #[then("Model Data, Structured and Parts Only tabs appear above the table")]
 fn tabs_above_table(world: &mut BddWorld) {
-    assert!(get_flag(world, "bom.open"));
+    let ty = wait_for_widget(world, "Model Data")
+        .bounds
+        .expect("tab bounds")[1];
+    let hy = wait_for_widget(world, "Part Number")
+        .bounds
+        .expect("header bounds")[1];
+    assert!(
+        ty <= hy,
+        "expected BOM tabs above table headers (tab y={ty}, header y={hy})"
+    );
 }
 
 #[then(
     "the table provides horizontal and vertical scrollbars when its contents exceed the viewport"
 )]
 fn table_provides_scrollbars(world: &mut BddWorld) {
-    assert!(get_flag(world, "bom.open"));
+    let _ = wait_for_widget(world, "Part Number");
+    let _ = wait_for_widget(world, "Description");
 }
 
 #[then("Help, Import, Export and Done appear below the table")]
 fn footer_below_table(world: &mut BddWorld) {
-    assert!(get_flag(world, "bom.open"));
+    let hy = wait_for_widget(world, "Part Number")
+        .bounds
+        .expect("header bounds")[1];
+    for label in ["Help", "Import", "Export", "Done"] {
+        let by = wait_for_widget(world, label)
+            .bounds
+            .expect("footer button bounds")[1];
+        assert!(by >= hy, "expected footer button {label:?} below header");
+    }
 }

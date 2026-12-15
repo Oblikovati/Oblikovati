@@ -37,11 +37,12 @@ fn draw_hierarchy(ui: &Ui, copy_state: &GuiCopyComponentsState, actions: &mut Ve
         let (badge, color) = status_badge(row.status);
         ui.text_colored(color, badge);
         ui.same_line();
-        if ui
+        let clicked = ui
             .selectable_config(&row.occurrence_name)
             .selected(selected)
-            .build()
-        {
+            .build();
+        crate::accessibility::record_tree_item(ui, &row.occurrence_name, true);
+        if clicked {
             actions.push(GuiShellAction::CopyComponents(
                 GuiCopyComponentsAction::FocusRow(index),
             ));
@@ -113,7 +114,7 @@ fn status_button(
             [1.0, 1.0, 1.0, 1.0]
         },
     );
-    if crate::widget_abi::button(ui, label, [0., 0.])
+    if crate::accessibility::button(ui, label, [0., 0.], target.is_some())
         && let Some(index) = target
     {
         actions.push(GuiShellAction::CopyComponents(
@@ -124,13 +125,13 @@ fn status_button(
 
 fn draw_options(ui: &Ui, copy_state: &GuiCopyComponentsState, actions: &mut Vec<GuiShellAction>) {
     let mut copy_rels = copy_state.copy_relationships;
-    if ui.checkbox("Copy Relationships", &mut copy_rels) {
+    if crate::accessibility::checkbox(ui, "Copy Relationships", &mut copy_rels, true) {
         actions.push(GuiShellAction::CopyComponents(
             GuiCopyComponentsAction::SetCopyRelationships(copy_rels),
         ));
     }
     let mut ground = copy_state.ground_new_components;
-    if ui.checkbox("Ground New Components", &mut ground) {
+    if crate::accessibility::checkbox(ui, "Ground New Components", &mut ground, true) {
         actions.push(GuiShellAction::CopyComponents(
             GuiCopyComponentsAction::SetGroundNewComponents(ground),
         ));
@@ -140,7 +141,7 @@ fn draw_options(ui: &Ui, copy_state: &GuiCopyComponentsState, actions: &mut Vec<
     } else {
         "Additional Options >>"
     };
-    if crate::widget_abi::button(ui, toggle_label, [0., 0.]) {
+    if crate::accessibility::button(ui, toggle_label, [0., 0.], true) {
         actions.push(GuiShellAction::CopyComponents(
             GuiCopyComponentsAction::SetAdditionalOptionsExpanded(
                 !copy_state.additional_options_expanded,
@@ -149,7 +150,12 @@ fn draw_options(ui: &Ui, copy_state: &GuiCopyComponentsState, actions: &mut Vec<
     }
     if copy_state.additional_options_expanded {
         let mut reuse_std = copy_state.reuse_standard_content;
-        if ui.checkbox("Reuse Standard Content and Factory Parts", &mut reuse_std) {
+        if crate::accessibility::checkbox(
+            ui,
+            "Reuse Standard Content and Factory Parts",
+            &mut reuse_std,
+            true,
+        ) {
             actions.push(GuiShellAction::CopyComponents(
                 GuiCopyComponentsAction::SetReuseStandardContent(reuse_std),
             ));
@@ -158,15 +164,16 @@ fn draw_options(ui: &Ui, copy_state: &GuiCopyComponentsState, actions: &mut Vec<
 }
 
 fn draw_footer(ui: &Ui, copy_state: &GuiCopyComponentsState, actions: &mut Vec<GuiShellAction>) {
-    let disabled = ui.begin_disabled(!copy_state.can_advance_to_file_names());
-    if crate::widget_abi::button(ui, "Next", [90., 0.]) {
+    let can_next = copy_state.can_advance_to_file_names();
+    let disabled = ui.begin_disabled(!can_next);
+    if crate::accessibility::button(ui, "Next", [90., 0.], can_next) {
         actions.push(GuiShellAction::CopyComponents(
             GuiCopyComponentsAction::Next,
         ));
     }
     drop(disabled);
     ui.same_line();
-    if crate::widget_abi::button(ui, "Cancel", [90., 0.]) {
+    if crate::accessibility::button(ui, "Cancel", [90., 0.], true) {
         actions.push(GuiShellAction::CopyComponents(
             GuiCopyComponentsAction::Cancel,
         ));

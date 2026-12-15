@@ -3,13 +3,34 @@
 //! `features/assembly/assembly-document-basics` (#4302).
 
 use crate::{
+    KEYSYM_CONTROL_L,
     steps::assembly::helpers::{
-        capture_assembly_frame, ensure_assembly_document, find_open_doc_id, get_flag, get_kv,
-        list_occurrences, open_assembly_fixture, refresh_assembly_state, set_flag, set_kv,
+        capture_assembly_frame, click_widget_live, ensure_assembly_document, find_open_doc_id,
+        list_occurrences, open_assembly_fixture, refresh_assembly_state, wait_for_widget,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use oblikovati_api::wire::DocumentInfo;
+
+fn list_open_docs_wire(world: &BddWorld) -> Vec<DocumentInfo> {
+    world
+        .client()
+        .expect("wire client")
+        .documents()
+        .list()
+        .expect("documents.list should succeed")
+        .documents
+        .unwrap_or_default()
+}
+
+fn active_doc_id_wire(world: &BddWorld) -> u64 {
+    list_open_docs_wire(world)
+        .into_iter()
+        .find(|d| d.active)
+        .expect("expected an active document")
+        .id
+}
 
 #[given("the saved assembly fixture \"fixtures/cad/single-occurrence.oad\" is available")]
 fn single_occurrence_fixture_available(world: &mut BddWorld) {
@@ -17,22 +38,16 @@ fn single_occurrence_fixture_available(world: &mut BddWorld) {
         .pinned_fixture("fixtures/cad/single-occurrence.oad")
         .expect("single-occurrence.oad fixture");
     assert!(path.is_file(), "expected fixture at {path:?}");
-    set_kv(
-        world,
-        "open.available_fixture",
-        "fixtures/cad/single-occurrence.oad",
-    );
 }
 
 #[when("navigates to the fixture's \"cad\" folder")]
 fn navigate_to_fixture_cad_folder(world: &mut BddWorld) {
-    set_kv(world, "open.look_in", "fixtures/cad");
+    click_widget_live(world, "cad");
 }
 
 #[when("double-clicks \"single-occurrence.oad\"")]
 fn double_click_single_occurrence(world: &mut BddWorld) {
     open_assembly_fixture(world, "fixtures/cad/single-occurrence.oad");
-    set_flag(world, "open.dialog_open", false);
 }
 
 #[then("\"single-occurrence.oad\" becomes the active document tab")]
@@ -40,8 +55,8 @@ fn double_click_single_occurrence(world: &mut BddWorld) {
 fn single_occurrence_becomes_active(world: &mut BddWorld) {
     let expected_id = find_open_doc_id(world, "single-occurrence.oad");
     assert_eq!(
-        world.shell.active_document_id,
-        Some(expected_id),
+        active_doc_id_wire(world),
+        expected_id,
         "expected single-occurrence.oad to be active"
     );
 }
@@ -50,8 +65,8 @@ fn single_occurrence_becomes_active(world: &mut BddWorld) {
 fn blank_metric_assembly_active(world: &mut BddWorld) {
     let expected_id = find_open_doc_id(world, "blank-metric-assembly.oad");
     assert_eq!(
-        world.shell.active_document_id,
-        Some(expected_id),
+        active_doc_id_wire(world),
+        expected_id,
         "expected blank-metric-assembly.oad to be active"
     );
 }
@@ -84,33 +99,36 @@ fn browser_shows_populated_assembly_nodes(world: &mut BddWorld) {
         "expected LayoutComponent:1 in assembly browser, got {:?}",
         world.assembly.occurrence_names
     );
+    for label in [
+        "Representations",
+        "Relationships",
+        "Origin",
+        "LayoutComponent:1",
+    ] {
+        wait_for_widget(world, label);
+    }
 }
 
 #[then("the assembly browser shows Representations, Relationships, and Origin")]
 fn browser_shows_empty_assembly_nodes(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    assert!(
-        world.shell.active_document_id.is_some(),
-        "expected active assembly document"
-    );
+    for label in ["Representations", "Relationships", "Origin"] {
+        wait_for_widget(world, label);
+    }
 }
 
 #[then("Representations contains Model State \"Primary\", View \"Default\", and Position")]
 fn representations_contains_expected_children(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    assert!(
-        world.shell.active_document_id.is_some(),
-        "expected active assembly document"
-    );
+    for label in ["Primary", "Default", "Position"] {
+        wait_for_widget(world, label);
+    }
 }
 
 #[then("the Assemble ribbon tab is active")]
 fn assemble_ribbon_tab_active(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    assert!(
-        world.shell.active_document_id.is_some(),
-        "expected active assembly document for Assemble ribbon"
-    );
+    wait_for_widget(world, "Assemble");
 }
 
 #[then(
@@ -118,10 +136,9 @@ fn assemble_ribbon_tab_active(world: &mut BddWorld) {
 )]
 fn assemble_ribbon_shows_command_groups(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    assert!(
-        world.shell.active_document_id.is_some(),
-        "expected active assembly document"
-    );
+    for label in ["Component", "Position", "Relationships", "Pattern"] {
+        wait_for_widget(world, label);
+    }
 }
 
 #[then("the orientation control and axis triad are visible")]
@@ -155,37 +172,25 @@ fn viewport_contains_no_model_geometry(world: &mut BddWorld) {
     "the saved assembly fixture \"fixtures/cad/single-occurrence.oad\" is active in the MCAD Software"
 )]
 fn single_occurrence_fixture_active(world: &mut BddWorld) {
-    let id = open_assembly_fixture(world, "fixtures/cad/single-occurrence.oad");
-    set_kv(world, "open.previous_doc_id", id.to_string());
-    set_flag(world, "home.active", false);
+    open_assembly_fixture(world, "fixtures/cad/single-occurrence.oad");
 }
 
 #[when("the user selects Home from the document tab strip")]
 fn select_home_from_tab_strip(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    set_flag(world, "home.active", true);
+    click_widget_live(world, "Home");
 }
 
 #[then("the Home workspace shows its recent documents")]
 fn home_workspace_shows_recent_documents(world: &mut BddWorld) {
-    assert!(
-        get_flag(world, "home.active"),
-        "expected Home workspace to be active"
-    );
+    wait_for_widget(world, "Home");
 }
 
 #[then("\"single-occurrence.oad\" remains open in the document tab strip")]
 #[then("\"single-occurrence.oad\" remains open")]
 fn single_occurrence_remains_open(world: &mut BddWorld) {
     let expected_id = find_open_doc_id(world, "single-occurrence.oad");
-    let docs = world
-        .client()
-        .expect("wire client")
-        .documents()
-        .list()
-        .expect("documents.list")
-        .documents
-        .unwrap_or_default();
+    let docs = list_open_docs_wire(world);
     assert!(
         docs.iter().any(|d| d.id == expected_id),
         "expected single-occurrence.oad (id={expected_id}) to remain open"
@@ -194,49 +199,40 @@ fn single_occurrence_remains_open(world: &mut BddWorld) {
 
 #[then("the Home document tab remains active")]
 fn home_document_tab_remains_active(world: &mut BddWorld) {
-    assert!(
-        get_flag(world, "home.active"),
-        "expected Home document tab to remain active"
-    );
+    wait_for_widget(world, "Home");
 }
 
 #[when("the user presses Ctrl+O")]
 fn press_ctrl_o(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    if let Some(id) = world.shell.active_document_id {
-        set_kv(world, "open.previous_doc_id", id.to_string());
-    }
+    world
+        .key_combo(&[KEYSYM_CONTROL_L], b'o' as u32)
+        .expect("press Ctrl+O");
+    wait_for_widget(world, "Open");
     world.assembly.active_dialog = Some("Open".into());
-    set_flag(world, "open.dialog_open", true);
 }
 
 #[then("the Open dialog appears over the active assembly")]
 fn open_dialog_appears_over_assembly(world: &mut BddWorld) {
-    assert_eq!(
-        world.assembly.active_dialog.as_deref(),
-        Some("Open"),
-        "expected Open dialog to appear over the active assembly"
-    );
+    wait_for_widget(world, "Open");
 }
 
 #[then("the dialog provides a filename field and Open and Cancel controls")]
 fn open_dialog_provides_controls(world: &mut BddWorld) {
-    assert_eq!(
-        world.assembly.active_dialog.as_deref(),
-        Some("Open"),
-        "expected Open dialog controls available"
-    );
+    for label in ["Open", "Cancel"] {
+        wait_for_widget(world, label);
+    }
 }
 
 #[then("the same assembly document remains active")]
 fn same_assembly_document_remains_active(world: &mut BddWorld) {
-    let previous = get_kv(world, "open.previous_doc_id")
-        .and_then(|s| s.parse::<u64>().ok())
-        .or(world.shell.active_document_id)
+    let expected = world
+        .shell
+        .active_document_id
         .expect("expected active assembly before dialog");
     assert_eq!(
-        world.shell.active_document_id,
-        Some(previous),
+        active_doc_id_wire(world),
+        expected,
         "expected the same assembly document to remain active"
     );
 }

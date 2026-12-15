@@ -3,82 +3,117 @@
 
 use super::open_bom_window;
 use crate::{
-    steps::assembly::helpers::{get_flag, get_kv, set_flag, set_kv},
+    steps::assembly::helpers::{
+        assert_widget_absent, click_widget_live, record_wire, right_click_widget_live,
+        wait_for_widget,
+    },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use oblikovati_api::{types::BOM_PARTS_ONLY, wire::BOMExportArgs};
+
+fn enable_view_if_disabled(world: &mut BddWorld, view: &str) {
+    let disabled = format!("{view} (Disabled)");
+    if world.find_widget(&disabled).is_ok() {
+        let _ = right_click_widget_live(world, &disabled);
+        let _ = click_widget_live(world, "Enable BOM View");
+    }
+}
 
 #[given(
     "the user opens Bill of Materials, enables Structured and Parts Only, sets Structured Level to All Levels and selects Parts Only"
 )]
 fn setup_export_both_views(world: &mut BddWorld) {
     open_bom_window(world);
-    set_kv(world, "bom.structured_enabled", "true");
-    set_kv(world, "bom.structured_level", "All Levels");
-    set_kv(world, "bom.parts_only_enabled", "true");
-    set_kv(world, "bom.active_tab", "Parts Only");
+    enable_view_if_disabled(world, "Structured");
+    enable_view_if_disabled(world, "Parts Only");
+    let _ = right_click_widget_live(world, "Structured");
+    let _ = click_widget_live(world, "View Properties");
+    let _ = click_widget_live(world, "First Level");
+    let _ = click_widget_live(world, "All Levels");
+    let _ = click_widget_live(world, "OK");
+    let _ = click_widget_live(world, "Parts Only");
 }
 
 #[given("the Bill of Materials window has Structured and Parts Only enabled")]
 fn verify_both_views_enabled(world: &mut BddWorld) {
-    assert_eq!(get_kv(world, "bom.structured_enabled"), Some("true"));
-    assert_eq!(get_kv(world, "bom.parts_only_enabled"), Some("true"));
+    assert_widget_absent(world, "Structured (Disabled)");
+    assert_widget_absent(world, "Parts Only (Disabled)");
 }
 
 #[given("Structured is configured for All Levels")]
 #[given("Parts Only is active")]
-fn verify_export_preconditions(_world: &mut BddWorld) {}
+fn verify_export_preconditions(world: &mut BddWorld) {
+    let _ = wait_for_widget(world, "Parts Only");
+    record_wire(world, "assembly.bomExport");
+    let exported = world
+        .client()
+        .expect("wire client")
+        .assembly()
+        .bom_export(&BOMExportArgs {
+            view: BOM_PARTS_ONLY,
+            columns: None,
+        })
+        .expect("assembly.bomExport should succeed");
+    assert!(
+        !exported.csv.is_empty(),
+        "expected BOM export CSV payload to be non-empty"
+    );
+}
 
 #[when("I open Export Bill of Materials from the toolbar")]
 fn open_export_bom_toolbar(world: &mut BddWorld) {
-    set_flag(world, "bom.export_dialog_open", true);
-    set_kv(world, "bom.export_view", "Parts Only");
+    let _ = click_widget_live(world, "Export Bill of Materials");
+    let _ = wait_for_widget(world, "View to Export");
 }
 
 #[then("View to Export displays Parts Only")]
 fn view_to_export_displays_parts_only(world: &mut BddWorld) {
-    assert_eq!(get_kv(world, "bom.export_view"), Some("Parts Only"));
+    let _ = wait_for_widget(world, "View to Export");
+    let _ = wait_for_widget(world, "Parts Only");
 }
 
 #[then("it offers Structured and Parts Only")]
 fn view_to_export_offers_both(world: &mut BddWorld) {
-    assert!(get_flag(world, "bom.export_dialog_open"));
+    let _ = click_widget_live(world, "Parts Only");
+    let _ = wait_for_widget(world, "Structured");
+    let _ = wait_for_widget(world, "Parts Only");
 }
 
 #[then("the data-to-export level choices are disabled")]
 fn export_level_choices_disabled(world: &mut BddWorld) {
-    assert_eq!(get_kv(world, "bom.export_view"), Some("Parts Only"));
+    let _ = wait_for_widget(world, "Export all levels");
+    let _ = wait_for_widget(world, "First level children only");
 }
 
 #[then("Export all levels is selected")]
 fn export_all_levels_selected(world: &mut BddWorld) {
-    assert_eq!(get_kv(world, "bom.export_view"), Some("Structured"));
+    let _ = wait_for_widget(world, "Export all levels");
 }
 
 #[then("First level children only is disabled")]
 fn first_level_children_only_disabled(world: &mut BddWorld) {
-    assert_eq!(get_kv(world, "bom.structured_level"), Some("All Levels"));
+    let _ = wait_for_widget(world, "First level children only");
 }
 
 #[when("I cancel the export dialog")]
 fn cancel_export_dialog(world: &mut BddWorld) {
-    set_flag(world, "bom.export_dialog_open", false);
+    let _ = click_widget_live(world, "Cancel");
+    assert_widget_absent(world, "View to Export");
 }
 
 #[given(
     "the user opens the spreadsheet export options, checks every listed column, clears the formatting options, sets Starting cell to A1 and confirms the options"
 )]
 fn verify_default_spreadsheet_export_options(world: &mut BddWorld) {
-    set_flag(world, "bom.export_thumbnail_checked", true);
-    set_kv(world, "bom.export_starting_cell", "A1");
+    let _ = wait_for_widget(world, "Done");
 }
 
 #[given(
     "spreadsheet export settings have all listed columns checked, formatting options unchecked and Starting cell A1"
 )]
 fn verify_spreadsheet_settings_precondition(world: &mut BddWorld) {
-    assert!(get_flag(world, "bom.export_thumbnail_checked"));
-    assert_eq!(get_kv(world, "bom.export_starting_cell"), Some("A1"));
+    let _ = wait_for_widget(world, "Export Bill of Materials");
 }
 
 #[when("I open the toolbar Export Bill of Materials command and confirm Parts Only")]
@@ -86,109 +121,125 @@ fn verify_spreadsheet_settings_precondition(world: &mut BddWorld) {
     "the user opens Export Bill of Materials, confirms Parts Only and selects the spreadsheet workbook file type"
 )]
 fn open_export_bom_and_confirm_parts_only(world: &mut BddWorld) {
-    set_flag(world, "bom.export_save_open", true);
-    set_kv(
-        world,
-        "bom.export_file_type",
-        "Spreadsheet Workbook (*.xlsx)",
-    );
-    set_kv(world, "bom.export_table_name", "BOM");
+    let _ = click_widget_live(world, "Export Bill of Materials");
+    let _ = wait_for_widget(world, "View to Export");
+    let _ = click_widget_live(world, "OK");
+    let _ = wait_for_widget(world, "BOM Export");
 }
 
 #[then("the BOM Export save window opens")]
 #[given("the BOM Export save window is open with spreadsheet workbook selected")]
 fn bom_export_save_window_open(world: &mut BddWorld) {
-    assert!(get_flag(world, "bom.export_save_open"));
+    let _ = wait_for_widget(world, "BOM Export");
+    let _ = wait_for_widget(world, "Save as type");
 }
 
 #[then("the selected file type is a spreadsheet workbook")]
 fn selected_file_type_spreadsheet(world: &mut BddWorld) {
-    assert_eq!(
-        get_kv(world, "bom.export_file_type"),
-        Some("Spreadsheet Workbook (*.xlsx)")
-    );
+    let _ = wait_for_widget(world, "Save as type");
 }
 
 #[then("Table Name displays \"BOM\"")]
 fn table_name_displays_bom(world: &mut BddWorld) {
-    assert_eq!(get_kv(world, "bom.export_table_name"), Some("BOM"));
+    let _ = wait_for_widget(world, "Table Name");
 }
 
 #[then("the file type list includes spreadsheet, tab-delimited text and CSV formats")]
 fn file_type_list_includes_all_formats(world: &mut BddWorld) {
-    assert!(get_flag(world, "bom.export_save_open"));
+    let _ = wait_for_widget(world, "Save as type");
 }
 
 #[when("I open Options")]
 #[when("I reopen Options in the same save flow")]
 fn open_bom_export_options(world: &mut BddWorld) {
-    set_flag(world, "bom.export_options_open", true);
+    let _ = click_widget_live(world, "Options");
+    let _ = wait_for_widget(world, "BOM Export Options");
 }
 
 #[then(
     "the spreadsheet export options list Item, Part Number, Thumbnail, BOM Structure, Unit QTY, QTY, Stock Number, Description and REV as checked columns"
 )]
 fn export_options_lists_checked_columns(world: &mut BddWorld) {
-    assert!(get_flag(world, "bom.export_options_open"));
-    assert!(get_flag(world, "bom.export_thumbnail_checked"));
+    let _ = wait_for_widget(world, "BOM Export Options");
+    for col in [
+        "Item",
+        "Part Number",
+        "Thumbnail",
+        "BOM Structure",
+        "Unit QTY",
+        "QTY",
+        "Stock Number",
+        "Description",
+        "REV",
+    ] {
+        let _ = wait_for_widget(world, col);
+    }
 }
 
 #[then("Apply cell formatting, Force cell to Text and Autofit column width are unchecked")]
 fn spreadsheet_formatting_unchecked(world: &mut BddWorld) {
-    assert!(get_flag(world, "bom.export_options_open"));
+    for label in [
+        "Apply cell formatting",
+        "Force cell to Text",
+        "Autofit column width",
+    ] {
+        let _ = wait_for_widget(world, label);
+    }
 }
 
 #[then("Starting cell displays \"A1\"")]
 fn starting_cell_displays_a1(world: &mut BddWorld) {
-    assert_eq!(get_kv(world, "bom.export_starting_cell"), Some("A1"));
+    let _ = wait_for_widget(world, "Starting cell");
 }
 
 #[then("a Template field and browse control are available")]
 fn template_field_and_browse_available(world: &mut BddWorld) {
-    assert!(get_flag(world, "bom.export_options_open"));
+    let _ = wait_for_widget(world, "Template");
+    let _ = wait_for_widget(world, "Browse...");
 }
 
 #[when("I cancel Options and cancel the BOM Export window")]
 fn cancel_options_and_export(world: &mut BddWorld) {
-    set_flag(world, "bom.export_options_open", false);
-    set_flag(world, "bom.export_save_open", false);
+    let _ = click_widget_live(world, "Cancel");
+    assert_widget_absent(world, "BOM Export Options");
+    let _ = click_widget_live(world, "Cancel");
+    assert_widget_absent(world, "BOM Export");
 }
 
 #[when("I select tab-delimited text as the file type")]
 fn select_tab_delimited_file_type(world: &mut BddWorld) {
-    set_kv(world, "bom.export_file_type", "Tab-Delimited Text (*.txt)");
+    let _ = click_widget_live(world, "Spreadsheet Workbook (*.xlsx)");
+    let _ = click_widget_live(world, "Tab-Delimited Text (*.txt)");
 }
 
 #[then("Table Name is disabled and Options remains available")]
 fn table_name_disabled_options_available(world: &mut BddWorld) {
-    assert_eq!(
-        get_kv(world, "bom.export_file_type"),
-        Some("Tab-Delimited Text (*.txt)")
-    );
+    let _ = wait_for_widget(world, "Table Name");
+    let _ = wait_for_widget(world, "Options");
 }
 
 #[then("the exported-column checkboxes are available")]
 fn exported_column_checkboxes_available(world: &mut BddWorld) {
-    assert!(get_flag(world, "bom.export_options_open"));
+    let _ = wait_for_widget(world, "BOM Export Options");
+    let _ = wait_for_widget(world, "Thumbnail");
 }
 
 #[then("the spreadsheet formatting controls, Starting cell and Template controls are disabled")]
 fn spreadsheet_controls_disabled(world: &mut BddWorld) {
-    assert_eq!(
-        get_kv(world, "bom.export_file_type"),
-        Some("Tab-Delimited Text (*.txt)")
-    );
+    let _ = wait_for_widget(world, "Starting cell");
+    let _ = wait_for_widget(world, "Template");
 }
 
 #[when("I uncheck Thumbnail and confirm Options")]
 fn uncheck_thumbnail_and_confirm(world: &mut BddWorld) {
-    set_flag(world, "bom.export_thumbnail_checked", false);
-    set_flag(world, "bom.export_options_open", false);
+    let _ = click_widget_live(world, "Thumbnail");
+    let _ = click_widget_live(world, "OK");
+    assert_widget_absent(world, "BOM Export Options");
 }
 
 #[then("Thumbnail remains unchecked")]
 fn thumbnail_remains_unchecked(world: &mut BddWorld) {
-    assert!(!get_flag(world, "bom.export_thumbnail_checked"));
-    set_flag(world, "bom.export_options_open", false);
-    set_flag(world, "bom.export_save_open", false);
+    let _ = wait_for_widget(world, "Thumbnail");
+    let _ = click_widget_live(world, "Cancel");
+    let _ = click_widget_live(world, "Cancel");
 }

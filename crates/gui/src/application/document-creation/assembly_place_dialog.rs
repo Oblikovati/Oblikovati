@@ -96,6 +96,7 @@ impl AssemblyPlaceDialog {
         let Some(_chooser) = ui.begin_modal_popup(FILE_CHOOSER) else {
             return;
         };
+        crate::accessibility::record_dialog(ui, FILE_CHOOSER);
         self.contents(ui, state, assembly, actions);
     }
     fn contents(
@@ -203,7 +204,7 @@ impl AssemblyPlaceDialog {
         {
             self.design_view = row;
         }
-        ui.checkbox("Associative", &mut self.associative);
+        crate::accessibility::checkbox(ui, "Associative", &mut self.associative, true);
     }
 }
 

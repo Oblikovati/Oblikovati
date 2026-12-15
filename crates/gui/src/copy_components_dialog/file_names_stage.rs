@@ -54,6 +54,7 @@ fn draw_rule_controls(
         .input_text("File Name", &mut buffers.file_name_rule)
         .enter_returns_true(true)
         .build();
+    crate::accessibility::record_input(ui, "File Name", true);
     if file_enter || ui.is_item_deactivated_after_edit() {
         buffers.synced_file_rule.clone_from(&buffers.file_name_rule);
         actions.push(GuiShellAction::CopyComponents(
@@ -65,6 +66,7 @@ fn draw_rule_controls(
         .input_text("Display Name", &mut buffers.display_name_rule)
         .enter_returns_true(true)
         .build();
+    crate::accessibility::record_input(ui, "Display Name", true);
     if display_enter || ui.is_item_deactivated_after_edit() {
         buffers
             .synced_display_rule
@@ -76,11 +78,16 @@ fn draw_rule_controls(
 
     let mut increment = copy_state.increment_checked && copy_state.increment_enabled;
     let inc_disabled = ui.begin_disabled(!copy_state.increment_enabled);
-    let _ = ui.checkbox("Increment", &mut increment);
+    let _ = crate::accessibility::checkbox(
+        ui,
+        "Increment",
+        &mut increment,
+        copy_state.increment_enabled,
+    );
     drop(inc_disabled);
 
     let mut create_asm = copy_state.create_new_assembly;
-    if ui.checkbox("Create New Assembly", &mut create_asm) {
+    if crate::accessibility::checkbox(ui, "Create New Assembly", &mut create_asm, true) {
         actions.push(GuiShellAction::CopyComponents(
             GuiCopyComponentsAction::SetCreateNewAssembly(create_asm),
         ));
@@ -114,19 +121,19 @@ fn draw_table(ui: &Ui, copy_state: &GuiCopyComponentsState) {
 }
 
 fn draw_footer(ui: &Ui, actions: &mut Vec<GuiShellAction>) {
-    if crate::widget_abi::button(ui, "Return to Selection", [150., 0.]) {
+    if crate::accessibility::button(ui, "Return to Selection", [150., 0.], true) {
         actions.push(GuiShellAction::CopyComponents(
             GuiCopyComponentsAction::ReturnToSelection,
         ));
     }
     ui.same_line();
-    if crate::widget_abi::button(ui, "OK", [80., 0.]) {
+    if crate::accessibility::button(ui, "OK", [80., 0.], true) {
         actions.push(GuiShellAction::CopyComponents(
             GuiCopyComponentsAction::AcceptFileNames,
         ));
     }
     ui.same_line();
-    if crate::widget_abi::button(ui, "Cancel", [80., 0.]) {
+    if crate::accessibility::button(ui, "Cancel", [80., 0.], true) {
         actions.push(GuiShellAction::CopyComponents(
             GuiCopyComponentsAction::Cancel,
         ));

@@ -80,7 +80,10 @@ impl AssemblyConstraintDialog {
             Self::dockable_window(ui, title, &mut keep_open)
                 .position(pos, Condition::FirstUseEver)
                 .size(size, Condition::FirstUseEver)
-                .build(|| controls::draw_dialog_body(ui, dialog, actions));
+                .build(|| {
+                    crate::accessibility::record_dialog(ui, title);
+                    controls::draw_dialog_body(ui, dialog, actions);
+                });
             if !keep_open {
                 actions.push(GuiShellAction::AssemblyConstraint(
                     GuiAssemblyConstraintAction::Close,

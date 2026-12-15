@@ -55,9 +55,6 @@ pub struct AssemblyBddState {
     pub selected_occurrence: Option<String>,
     pub active_dialog: Option<String>,
     pub last_error: Option<String>,
-    pub flags: std::collections::BTreeMap<String, bool>,
-    pub kv: std::collections::BTreeMap<String, String>,
-    pub counters: std::collections::BTreeMap<String, usize>,
 }
 
 /// Drawing sheet, view, dimension, table, and annotation state tracked across drawing BDD steps.

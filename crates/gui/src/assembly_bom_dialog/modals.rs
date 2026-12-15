@@ -120,20 +120,23 @@ fn draw_structured_props(ui: &Ui, dialog: &mut AssemblyBomDialog) {
     ui.modal_popup_config(STRUCTURED_PROPS_TITLE)
         .always_auto_resize(true)
         .build(|| {
+            crate::accessibility::record_dialog(ui, STRUCTURED_PROPS_TITLE);
             ui.text("Level");
             ui.same_line();
             ui.set_next_item_width(140.);
             if let Some(_combo) = ui.begin_combo("##structured-level", state.draft.level.label()) {
                 for level in [StructuredLevel::FirstLevel, StructuredLevel::AllLevels] {
-                    if ui
+                    let chosen = ui
                         .selectable_config(level.label())
                         .selected(state.draft.level == level)
-                        .build()
-                    {
+                        .build();
+                    crate::accessibility::record_list_item(ui, level.label(), true);
+                    if chosen {
                         state.draft.level = level;
                     }
                 }
             }
+            crate::accessibility::record_list_item(ui, "Level", true);
             if state.draft.level == StructuredLevel::FirstLevel {
                 ui.text("Min. Digits");
                 ui.same_line();
@@ -142,21 +145,24 @@ fn draw_structured_props(ui: &Ui, dialog: &mut AssemblyBomDialog) {
                 if let Some(_combo) = ui.begin_combo("##structured-min-digits", &current) {
                     for digit in 1..=8u8 {
                         let label = digit.to_string();
-                        if ui
+                        let chosen = ui
                             .selectable_config(&label)
                             .selected(state.draft.min_digits == digit)
-                            .build()
-                        {
+                            .build();
+                        crate::accessibility::record_list_item(ui, &label, true);
+                        if chosen {
                             state.draft.min_digits = digit;
                         }
                     }
                 }
+                crate::accessibility::record_list_item(ui, "Min. Digits", true);
             } else {
                 ui.text("Delimiter");
                 ui.same_line();
                 ui.set_next_item_width(90.);
                 ui.input_text("##structured-delimiter", &mut state.draft.delimiter)
                     .build();
+                crate::accessibility::record_input(ui, "Delimiter", true);
             }
             draw_modal_ok_cancel(ui, &mut confirm, &mut cancel);
         });
@@ -181,6 +187,7 @@ fn draw_parts_only_props(ui: &Ui, dialog: &mut AssemblyBomDialog) {
     ui.modal_popup_config(PARTS_ONLY_PROPS_TITLE)
         .always_auto_resize(true)
         .build(|| {
+            crate::accessibility::record_dialog(ui, PARTS_ONLY_PROPS_TITLE);
             ui.text("Numbering");
             ui.same_line();
             ui.set_next_item_width(140.);
@@ -188,15 +195,17 @@ fn draw_parts_only_props(ui: &Ui, dialog: &mut AssemblyBomDialog) {
                 ui.begin_combo("##parts-only-numbering", state.draft.numbering.label())
             {
                 for kind in [BomNumberingKind::Numeric, BomNumberingKind::Alpha] {
-                    if ui
+                    let chosen = ui
                         .selectable_config(kind.label())
                         .selected(state.draft.numbering == kind)
-                        .build()
-                    {
+                        .build();
+                    crate::accessibility::record_list_item(ui, kind.label(), true);
+                    if chosen {
                         state.draft.numbering = kind;
                     }
                 }
             }
+            crate::accessibility::record_list_item(ui, "Numbering", true);
             if state.draft.numbering == BomNumberingKind::Numeric {
                 ui.text("Min. Digits");
                 ui.same_line();
@@ -205,15 +214,17 @@ fn draw_parts_only_props(ui: &Ui, dialog: &mut AssemblyBomDialog) {
                 if let Some(_combo) = ui.begin_combo("##parts-only-min-digits", &current) {
                     for digit in 1..=8u8 {
                         let label = digit.to_string();
-                        if ui
+                        let chosen = ui
                             .selectable_config(&label)
                             .selected(state.draft.min_digits == digit)
-                            .build()
-                        {
+                            .build();
+                        crate::accessibility::record_list_item(ui, &label, true);
+                        if chosen {
                             state.draft.min_digits = digit;
                         }
                     }
                 }
+                crate::accessibility::record_list_item(ui, "Min. Digits", true);
             } else {
                 ui.text("Case");
                 ui.same_line();
@@ -222,15 +233,17 @@ fn draw_parts_only_props(ui: &Ui, dialog: &mut AssemblyBomDialog) {
                     ui.begin_combo("##parts-only-case", state.draft.alpha_case.label())
                 {
                     for case in [BomAlphaCase::Upper, BomAlphaCase::Lower] {
-                        if ui
+                        let chosen = ui
                             .selectable_config(case.label())
                             .selected(state.draft.alpha_case == case)
-                            .build()
-                        {
+                            .build();
+                        crate::accessibility::record_list_item(ui, case.label(), true);
+                        if chosen {
                             state.draft.alpha_case = case;
                         }
                     }
                 }
+                crate::accessibility::record_list_item(ui, "Case", true);
             }
             draw_modal_ok_cancel(ui, &mut confirm, &mut cancel);
         });
@@ -244,12 +257,16 @@ fn draw_parts_only_props(ui: &Ui, dialog: &mut AssemblyBomDialog) {
 
 pub(super) fn draw_modal_ok_cancel(ui: &Ui, confirm: &mut bool, cancel: &mut bool) {
     ui.separator();
-    if ui.button("OK") {
+    let ok = ui.button("OK");
+    crate::accessibility::record_button(ui, "OK", true);
+    if ok {
         *confirm = true;
         ui.close_current_popup();
     }
     ui.same_line();
-    if ui.button("Cancel") {
+    let cancel_btn = ui.button("Cancel");
+    crate::accessibility::record_button(ui, "Cancel", true);
+    if cancel_btn {
         *cancel = true;
         ui.close_current_popup();
     }
@@ -268,11 +285,22 @@ fn draw_renumber(ui: &Ui, dialog: &mut AssemblyBomDialog) {
     ui.modal_popup_config(RENUMBER_TITLE)
         .always_auto_resize(true)
         .build(|| {
-            if ui.radio_button_bool("All Rows", !state.draft.selected_rows_only) {
+            crate::accessibility::record_dialog(ui, RENUMBER_TITLE);
+            if crate::accessibility::radio_button_bool(
+                ui,
+                "All Rows",
+                !state.draft.selected_rows_only,
+                true,
+            ) {
                 state.draft.selected_rows_only = false;
             }
             ui.same_line();
-            if ui.radio_button_bool("Selected Rows", state.draft.selected_rows_only) {
+            if crate::accessibility::radio_button_bool(
+                ui,
+                "Selected Rows",
+                state.draft.selected_rows_only,
+                true,
+            ) {
                 state.draft.selected_rows_only = true;
             }
             ui.text("Start value");
@@ -280,11 +308,13 @@ fn draw_renumber(ui: &Ui, dialog: &mut AssemblyBomDialog) {
             ui.set_next_item_width(100.);
             ui.input_text("##renumber-start", &mut state.draft.start_value)
                 .build();
+            crate::accessibility::record_input(ui, "Start value", true);
             ui.text("Increment");
             ui.same_line();
             ui.set_next_item_width(100.);
             ui.input_text("##renumber-increment", &mut state.draft.increment)
                 .build();
+            crate::accessibility::record_input(ui, "Increment", true);
             draw_modal_ok_cancel(ui, &mut confirm, &mut cancel);
         });
     if confirm && let Some(done) = dialog.modals.renumber.take() {
@@ -323,9 +353,12 @@ fn draw_renumber_warning(ui: &Ui, dialog: &mut AssemblyBomDialog) {
     ui.modal_popup_config(RENUMBER_WARNING_TITLE)
         .always_auto_resize(true)
         .build(|| {
+            crate::accessibility::record_dialog(ui, RENUMBER_WARNING_TITLE);
             ui.text_wrapped(&state.draft);
             ui.separator();
-            if ui.button("OK") {
+            let ok = ui.button("OK");
+            crate::accessibility::record_button(ui, "OK", true);
+            if ok {
                 ack = true;
                 ui.close_current_popup();
             }

@@ -11,7 +11,7 @@ use super::{
         drive_redo, drive_set_end, drive_set_expanded, drive_set_start, drive_undo, modify_accept,
         modify_cancel, modify_set_text, open_drive_for, open_drive_last, open_modify_last,
         open_recover_last, recover_finish_edit, recover_next, recover_toggle_highlight,
-        set_suppressed_last,
+        toggle_suppress_last,
     },
 };
 use crate::world::BddWorld;
@@ -218,7 +218,7 @@ fn when_drive_cancel(world: &mut BddWorld) {
 #[when("the user cancels Drive and clears Suppress from the relationship context menu")]
 fn when_drive_cancel_and_unsuppress(world: &mut BddWorld) {
     drive_cancel(world);
-    set_suppressed_last(world, false);
+    toggle_suppress_last(world);
 }
 
 #[when("the user undoes the accepted Drive change")]

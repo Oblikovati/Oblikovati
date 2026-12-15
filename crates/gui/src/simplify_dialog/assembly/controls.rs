@@ -25,15 +25,17 @@ impl AssemblySimplifyDialogState {
         ui.set_next_item_width(-1.0);
         if let Some(_combo) = ui.begin_combo("##asm-simplify-preset", self.preset.label()) {
             for preset in AssemblySimplifyPreset::ALL {
-                if ui
+                let chosen = ui
                     .selectable_config(preset.label())
                     .selected(self.preset == preset)
-                    .build()
-                {
+                    .build();
+                crate::accessibility::record_list_item(ui, preset.label(), true);
+                if chosen {
                     self.apply_preset(preset);
                 }
             }
         }
+        crate::accessibility::record_list_item(ui, "Preset", true);
     }
 
     pub(super) fn draw_all_sections(
@@ -93,7 +95,10 @@ impl AssemblySimplifyDialogState {
                 ui.same_line_with_spacing(0.0, 4.0);
             }
             let label = format!("{}##asm-simplify-env-{idx}", captions[idx]);
-            if widget_abi::toggle_button(ui, &label, [btn_w, 22.0], self.envelope_mode == mode) {
+            let toggled =
+                widget_abi::toggle_button(ui, &label, [btn_w, 22.0], self.envelope_mode == mode);
+            crate::accessibility::record_button(ui, &label, true);
+            if toggled {
                 let was_envelope = self.envelope_mode != SimplifyEnvelopeMode::None;
                 self.envelope_mode = mode;
                 if mode == SimplifyEnvelopeMode::None && was_envelope {
@@ -112,15 +117,17 @@ impl AssemblySimplifyDialogState {
         if let Some(_combo) = ui.begin_combo("##asm-simplify-env-type", self.envelope_type.label())
         {
             for kind in SimplifyEnvelopeType::ALL {
-                if ui
+                let chosen = ui
                     .selectable_config(kind.label())
                     .selected(self.envelope_type == kind)
-                    .build()
-                {
+                    .build();
+                crate::accessibility::record_list_item(ui, kind.label(), true);
+                if chosen {
                     self.envelope_type = kind;
                 }
             }
         }
+        crate::accessibility::record_list_item(ui, "Type", true);
         if self.envelope_mode == SimplifyEnvelopeMode::AllInOne {
             let [a, b, c] = summary.envelope_edges_cm.unwrap_or([0.0, 0.0, 0.0]);
             let vol = summary.envelope_volume_cm3.unwrap_or(0.0);
@@ -137,7 +144,13 @@ impl AssemblySimplifyDialogState {
         summary: &GuiAssemblySimplifySummary,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        if ui.checkbox("Exclude parts by size", &mut self.exclude_by_size) && self.exclude_by_size {
+        if crate::accessibility::checkbox(
+            ui,
+            "Exclude parts by size",
+            &mut self.exclude_by_size,
+            true,
+        ) && self.exclude_by_size
+        {
             self.had_size_or_manual_exclusion = true;
         }
         if self.exclude_by_size {
@@ -145,6 +158,7 @@ impl AssemblySimplifyDialogState {
             ui.set_next_item_width(-1.0);
             ui.input_text("##asm-simplify-max-diagonal", &mut self.max_diagonal_text)
                 .build();
+            crate::accessibility::record_input(ui, "Max. Diagonal", true);
         }
         let total = summary.total();
         let excluded = summary.excluded_count(
@@ -165,26 +179,33 @@ impl AssemblySimplifyDialogState {
         row_label(ui, "Exclude");
         let avail = ui.content_region_avail()[0];
         let pill_label = format!("{pill_text}##asm-simplify-exclude-pill");
-        if widget_abi::toggle_button(ui, &pill_label, [avail, 22.0], self.manual_pick_active) {
+        let pill_clicked =
+            widget_abi::toggle_button(ui, &pill_label, [avail, 22.0], self.manual_pick_active);
+        crate::accessibility::record_button(ui, &pill_label, true);
+        if pill_clicked {
             self.activate_manual_pick(actions);
         }
         row_label(ui, "");
         let half = ((ui.content_region_avail()[0] - 4.0) * 0.5).max(52.0);
-        if widget_abi::toggle_button(
+        let left_clicked = widget_abi::toggle_button(
             ui,
             "Exclude Parts##asm-simplify-pick-left",
             [half, 22.0],
             self.manual_pick_active,
-        ) {
+        );
+        crate::accessibility::record_button(ui, "Exclude Parts", true);
+        if left_clicked {
             self.activate_manual_pick(actions);
         }
         ui.same_line_with_spacing(0.0, 4.0);
-        if widget_abi::toggle_button(
+        let right_clicked = widget_abi::toggle_button(
             ui,
             "All Occurrences##asm-simplify-pick-right",
             [half, 22.0],
             false,
-        ) {
+        );
+        crate::accessibility::record_button(ui, "All Occurrences", true);
+        if right_clicked {
             self.manual_pick_active = false;
             actions.push(GuiShellAction::Simplify(
                 GuiSimplifyAction::AssemblySetPickMode(false),
@@ -259,10 +280,15 @@ impl AssemblySimplifyDialogState {
             || self.remove_tunnels_mode != SimplifyRemovalMode::None;
         let avail = ui.content_region_avail()[0];
         let half = ((avail - 6.0) * 0.5).max(60.0);
-        let _ = widget_abi::button(ui, "Preserve feature selection##asm-preserve", [half, 22.0]);
+        let _ = crate::accessibility::button(
+            ui,
+            "Preserve feature selection##asm-preserve",
+            [half, 22.0],
+            true,
+        );
         ui.same_line_with_spacing(0.0, 6.0);
         let _disabled = ui.begin_disabled(!any_active);
-        let _ = widget_abi::button(ui, "Highlight##asm-highlight", [half, 22.0]);
+        let _ = crate::accessibility::button(ui, "Highlight##asm-highlight", [half, 22.0], any_active);
     }
 
     fn draw_output_section(&mut self, ui: &Ui) {
@@ -277,14 +303,17 @@ impl AssemblySimplifyDialogState {
         ui.set_next_item_width(-1.0);
         ui.input_text("##asm-simplify-out-template", &mut self.output_template)
             .build();
+        crate::accessibility::record_input(ui, "Template", true);
         row_label(ui, "Name");
         ui.set_next_item_width(-1.0);
         ui.input_text("##asm-simplify-out-name", &mut self.output_name)
             .build();
+        crate::accessibility::record_input(ui, "Name", true);
         row_label(ui, "Location");
         ui.set_next_item_width(-1.0);
         ui.input_text("##asm-simplify-out-loc", &mut self.output_location)
             .build();
+        crate::accessibility::record_input(ui, "Location", true);
         draw_string_combo(
             ui,
             "BOM Structure",
@@ -302,20 +331,34 @@ impl AssemblySimplifyDialogState {
     }
 
     fn draw_advanced_section(&mut self, ui: &Ui) {
-        ui.checkbox("Break link", &mut self.break_link);
-        ui.checkbox("Suppress link", &mut self.suppress_link);
-        ui.checkbox("Rename", &mut self.rename);
-        ui.checkbox("Fill internal voids", &mut self.fill_internal_voids);
-        ui.checkbox("Remove internal parts", &mut self.remove_internal_parts);
-        ui.checkbox(
+        crate::accessibility::checkbox(ui, "Break link", &mut self.break_link, true);
+        crate::accessibility::checkbox(ui, "Suppress link", &mut self.suppress_link, true);
+        crate::accessibility::checkbox(ui, "Rename", &mut self.rename, true);
+        crate::accessibility::checkbox(
+            ui,
+            "Fill internal voids",
+            &mut self.fill_internal_voids,
+            true,
+        );
+        crate::accessibility::checkbox(
+            ui,
+            "Remove internal parts",
+            &mut self.remove_internal_parts,
+            true,
+        );
+        crate::accessibility::checkbox(
+            ui,
             "Use color override from source component",
             &mut self.use_color_override,
+            true,
         );
         let mut independent_bodies = false;
         let _disabled = ui.begin_disabled(true);
-        ui.checkbox(
+        crate::accessibility::checkbox(
+            ui,
             "Make independent bodies on failed Boolean",
             &mut independent_bodies,
+            false,
         );
     }
 
@@ -334,7 +377,7 @@ impl AssemblySimplifyDialogState {
         let half = ((ui.content_region_avail()[0] - 6.0) * 0.5).max(60.0);
         {
             let _disabled = ui.begin_disabled(!can_commit);
-            if widget_abi::button(ui, "OK##asm-simplify-ok", [half, 24.0])
+            if crate::accessibility::button(ui, "OK##asm-simplify-ok", [half, 24.0], can_commit)
                 && let Some(action) = commit_action
             {
                 if let GuiShellAction::Simplify(GuiSimplifyAction::AssemblyCommit(ref req)) = action
@@ -345,7 +388,7 @@ impl AssemblySimplifyDialogState {
             }
         }
         ui.same_line_with_spacing(0.0, 6.0);
-        if widget_abi::button(ui, "Cancel##asm-simplify-cancel", [half, 24.0]) {
+        if crate::accessibility::button(ui, "Cancel##asm-simplify-cancel", [half, 24.0], true) {
             self.close(actions);
         }
     }
@@ -354,7 +397,7 @@ impl AssemblySimplifyDialogState {
 fn section_header(ui: &Ui, title: &str, open: &mut bool) -> bool {
     let prefix = if *open { "v " } else { "> " };
     let label = format!("{prefix}{title}##asm-section-{title}");
-    if widget_abi::button(ui, &label, [ui.content_region_avail()[0], 22.0]) {
+    if crate::accessibility::button(ui, &label, [ui.content_region_avail()[0], 22.0], true) {
         *open = !*open;
     }
     *open
@@ -380,15 +423,17 @@ fn draw_string_combo(ui: &Ui, label: &str, id: &str, current: &mut String, optio
     ui.set_next_item_width(-1.0);
     if let Some(_combo) = ui.begin_combo(id, current.as_str()) {
         for &option in options {
-            if ui
+            let chosen = ui
                 .selectable_config(option)
                 .selected(current == option)
-                .build()
-            {
+                .build();
+            crate::accessibility::record_list_item(ui, option, true);
+            if chosen {
                 *current = option.to_string();
             }
         }
     }
+    crate::accessibility::record_list_item(ui, label, true);
 }
 
 fn draw_removal_row(

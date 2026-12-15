@@ -26,6 +26,7 @@ pub(super) fn draw_sort(ui: &Ui, dialog: &mut AssemblyBomDialog) {
     ui.modal_popup_config(SORT_TITLE)
         .always_auto_resize(true)
         .build(|| {
+            crate::accessibility::record_dialog(ui, SORT_TITLE);
             let labels = ["Sort by", "Then by", "Then by"];
             for (index, label) in labels.iter().enumerate() {
                 ui.text(*label);
@@ -42,38 +43,46 @@ pub(super) fn draw_sort(ui: &Ui, dialog: &mut AssemblyBomDialog) {
                     current,
                     imgui::ComboBoxFlags::HEIGHT_LARGE,
                 ) {
-                    if ui
+                    let none_chosen = ui
                         .selectable_config("None")
                         .selected(state.draft.keys[index].column.is_none())
-                        .build()
-                    {
+                        .build();
+                    crate::accessibility::record_list_item(ui, "None", true);
+                    if none_chosen {
                         state.draft.keys[index].column = None;
                     }
                     for col in &columns {
-                        if ui
+                        let chosen = ui
                             .selectable_config(col.label())
                             .selected(state.draft.keys[index].column.as_ref() == Some(col))
-                            .build()
-                        {
+                            .build();
+                        crate::accessibility::record_list_item(ui, col.label(), true);
+                        if chosen {
                             state.draft.keys[index].column = Some(col.clone());
                             state.draft.keys[index].direction = BomSortDirection::Ascending;
                         }
                     }
                 }
+                crate::accessibility::record_list_item(ui, label, true);
                 ui.same_line();
-                let disabled = ui.begin_disabled(state.draft.keys[index].column.is_none());
+                let key_en = state.draft.keys[index].column.is_some();
+                let disabled = ui.begin_disabled(!key_en);
                 let asc_id = format!("Ascending##bom-sort-asc-{index}");
                 let desc_id = format!("Descending##bom-sort-desc-{index}");
-                if ui.radio_button_bool(
+                if crate::accessibility::radio_button_bool(
+                    ui,
                     &asc_id,
                     state.draft.keys[index].direction == BomSortDirection::Ascending,
+                    key_en,
                 ) {
                     state.draft.keys[index].direction = BomSortDirection::Ascending;
                 }
                 ui.same_line();
-                if ui.radio_button_bool(
+                if crate::accessibility::radio_button_bool(
+                    ui,
                     &desc_id,
                     state.draft.keys[index].direction == BomSortDirection::Descending,
+                    key_en,
                 ) {
                     state.draft.keys[index].direction = BomSortDirection::Descending;
                 }
@@ -102,6 +111,7 @@ pub(super) fn draw_custom_props(ui: &Ui, dialog: &mut AssemblyBomDialog) {
     ui.modal_popup_config(CUSTOM_PROPS_TITLE)
         .always_auto_resize(true)
         .build(|| {
+            crate::accessibility::record_dialog(ui, CUSTOM_PROPS_TITLE);
             ui.text("Property Name");
             ui.same_line_with_pos(200.);
             ui.text("Data Type");
@@ -110,36 +120,46 @@ pub(super) fn draw_custom_props(ui: &Ui, dialog: &mut AssemblyBomDialog) {
                 ui.set_next_item_width(180.);
                 let name_id = format!("##custom-prop-name-{index}");
                 ui.input_text(&name_id, &mut row.name).build();
+                crate::accessibility::record_input(ui, "Property Name", true);
                 ui.same_line_with_pos(200.);
                 ui.set_next_item_width(110.);
                 let type_id = format!("##custom-prop-type-{index}");
                 if let Some(_combo) = ui.begin_combo(&type_id, row.data_type.label()) {
                     for kind in BomCustomPropertyType::ALL {
-                        if ui
+                        let chosen = ui
                             .selectable_config(kind.label())
                             .selected(row.data_type == kind)
-                            .build()
-                        {
+                            .build();
+                        crate::accessibility::record_list_item(ui, kind.label(), true);
+                        if chosen {
                             row.data_type = kind;
                         }
                     }
                 }
+                crate::accessibility::record_list_item(ui, "Data Type", true);
             }
-            if ui.button("<Click to add iProperty Column>") {
+            let add_clicked = ui.button("<Click to add iProperty Column>");
+            crate::accessibility::record_button(ui, "<Click to add iProperty Column>", true);
+            if add_clicked {
                 state.draft.push(BomCustomPropertyColumn::default());
             }
             ui.separator();
-            if ui.button("OK") {
+            let ok = ui.button("OK");
+            crate::accessibility::record_button(ui, "OK", true);
+            if ok {
                 confirm = true;
                 ui.close_current_popup();
             }
             ui.same_line();
-            if ui.button("Cancel") {
+            let cancel_btn = ui.button("Cancel");
+            crate::accessibility::record_button(ui, "Cancel", true);
+            if cancel_btn {
                 cancel = true;
                 ui.close_current_popup();
             }
             ui.same_line();
             let _ = ui.button("Help");
+            crate::accessibility::record_button(ui, "Help", true);
         });
     if confirm && let Some(done) = dialog.modals.custom_props.take() {
         dialog.custom_columns = done
@@ -169,18 +189,24 @@ pub(super) fn draw_customization_chooser(
     ui.modal_popup_config(title)
         .always_auto_resize(true)
         .build(|| {
+            crate::accessibility::record_dialog(ui, title);
             ui.text("File name:");
             ui.same_line();
             ui.set_next_item_width(240.);
             ui.input_text("##bom-xml-file", &mut state.draft).build();
+            crate::accessibility::record_input(ui, "File name", true);
             ui.text("Files of type: XML Files (*.xml)");
             ui.separator();
-            if ui.button(confirm_label) {
+            let confirm_btn = ui.button(confirm_label);
+            crate::accessibility::record_button(ui, confirm_label, true);
+            if confirm_btn {
                 close = true;
                 ui.close_current_popup();
             }
             ui.same_line();
-            if ui.button("Cancel") {
+            let cancel_btn = ui.button("Cancel");
+            crate::accessibility::record_button(ui, "Cancel", true);
+            if cancel_btn {
                 close = true;
                 ui.close_current_popup();
             }

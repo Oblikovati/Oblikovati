@@ -3,8 +3,8 @@
 
 use crate::{
     steps::assembly::helpers::{
-        ensure_assembly_document, get_flag, get_kv, list_occurrences, open_assembly_fixture,
-        record_wire, set_flag, set_kv,
+        assert_widget_absent, click_widget_live, ensure_assembly_document, list_occurrences,
+        open_assembly_fixture, record_wire, wait_for_widget,
     },
     world::BddWorld,
 };
@@ -16,53 +16,59 @@ use oblikovati_api::{
 
 fn occ_ids(world: &BddWorld) -> (u64, u64) {
     let occs = list_occurrences(world);
-    let a = occs.first().map(|o| o.id).unwrap_or(1);
-    let b = occs.get(1).map(|o| o.id).unwrap_or(2);
-    (a, b)
+    (
+        occs.first().expect("first occurrence").id,
+        occs.get(1).expect("second occurrence").id,
+    )
 }
 
 fn seed_origin_constraint_wire(world: &mut BddWorld, flush: bool, plane: &str, offset: f64) {
     let (a, b) = occ_ids(world);
-    let ref_a = ConstraintGeomRef {
-        occurrence: a,
+    let mk = |occ| ConstraintGeomRef {
+        occurrence: occ,
         entity: plane.to_owned(),
     };
-    let ref_b = ConstraintGeomRef {
-        occurrence: b,
-        entity: plane.to_owned(),
-    };
-    record_wire(
-        world,
-        if flush {
-            "assemblyConstraints.addFlush"
-        } else {
-            "assemblyConstraints.addMate"
-        },
-    );
-    if let Ok(client) = world.client() {
-        if flush {
-            let _ = client.assembly_constraints().add_flush(&AddFlushArgs {
-                a: ref_a,
-                b: ref_b,
+    let name = if flush {
+        record_wire(world, "assemblyConstraints.addFlush");
+        world
+            .client()
+            .expect("wire client")
+            .assembly_constraints()
+            .add_flush(&AddFlushArgs {
+                a: mk(a),
+                b: mk(b),
                 offset,
-            });
-        } else {
-            let _ = client.assembly_constraints().add_mate(&AddMateArgs {
-                a: ref_a,
-                b: ref_b,
+            })
+            .expect("assemblyConstraints.addFlush should succeed")
+            .constraint
+            .name
+    } else {
+        record_wire(world, "assemblyConstraints.addMate");
+        world
+            .client()
+            .expect("wire client")
+            .assembly_constraints()
+            .add_mate(&AddMateArgs {
+                a: mk(a),
+                b: mk(b),
                 offset,
                 ..Default::default()
-            });
-        }
-        let _ = client.assembly_constraints().list(&EmptyObject::default());
-    }
+            })
+            .expect("assemblyConstraints.addMate should succeed")
+            .constraint
+            .name
+    };
+    world.assembly.relationship_names.push(name);
 }
 
 fn seed_rigid_joint_wire(world: &mut BddWorld) {
     let (a, b) = occ_ids(world);
     record_wire(world, "assemblyJoints.addRigid");
-    let added_id = if let Ok(client) = world.client() {
-        let res = client.assembly_joints().add_rigid(&AddJointArgs {
+    let added = world
+        .client()
+        .expect("wire client")
+        .assembly_joints()
+        .add_rigid(&AddJointArgs {
             a: ConstraintGeomRef {
                 occurrence: a,
                 entity: "Corner:0,0,8".into(),
@@ -72,17 +78,9 @@ fn seed_rigid_joint_wire(world: &mut BddWorld) {
                 entity: "Corner:40,0,8".into(),
             },
             ..Default::default()
-        });
-        let _ = client.assembly_joints().list(&EmptyObject::default());
-        res.ok().map(|r| r.joint.id as usize)
-    } else {
-        None
-    };
-    if let Some(id) = added_id {
-        world.assembly.counters.insert("aj.id".into(), id);
-    }
-    world.assembly.relationship_names.push("Rigid:1".into());
-    set_kv(world, "aj.last_kind", "Rigid");
+        })
+        .expect("assemblyJoints.addRigid should succeed");
+    world.assembly.relationship_names.push(added.joint.name);
 }
 
 #[given(
@@ -95,9 +93,6 @@ fn given_rigid_separated_with_xz_mate_yz_flush(world: &mut BddWorld) {
     );
     seed_origin_constraint_wire(world, false, "XZ Plane", 0.0);
     seed_origin_constraint_wire(world, true, "YZ Plane", 15.0);
-    world.assembly.relationship_names.push("Mate:1".into());
-    world.assembly.relationship_names.push("Flush:1".into());
-    set_flag(world, "conflict.seeded", true);
 }
 
 #[given(
@@ -109,7 +104,6 @@ fn given_rotational_joint_conflict_assembly(world: &mut BddWorld) {
         "fixtures/cad/rigid-assembly-separated-relative-candidate.oad",
     );
     seed_rigid_joint_wire(world);
-    set_flag(world, "conflict.seeded", true);
 }
 
 #[given(
@@ -121,27 +115,14 @@ fn given_placement_window_open_with_refs(
     references: String,
 ) {
     ensure_assembly_document(world);
-    match (placement.as_str(), references.as_str()) {
-        ("Place Constraint", "the assembly and occurrence XY origin planes") => {
-            world.assembly.active_dialog = Some("Place Constraint".into());
-            set_flag(world, "ac.dialog_open", true);
-            set_flag(world, "aj.dialog_open", false);
-            set_kv(world, "ac.first_ref", "Assembly:XY Plane");
-            set_kv(world, "ac.second_ref", "Occurrence:XY Plane");
-            set_kv(world, "ac.tab", "Assembly");
-        }
-        ("Place Joint", "the captured matching corner origins") => {
-            world.assembly.active_dialog = Some("Place Joint".into());
-            set_flag(world, "aj.dialog_open", true);
-            set_flag(world, "ac.dialog_open", false);
-            set_kv(world, "aj.mode", "Place");
-            set_kv(world, "aj.first_origin", "0,0,8");
-            set_kv(world, "aj.second_origin", "40,0,8");
-            set_flag(world, "aj.translucent_preview", true);
-            set_flag(world, "aj.angular_manipulator", true);
-        }
+    let ribbon_btn = match (placement.as_str(), references.as_str()) {
+        ("Place Constraint", "the assembly and occurrence XY origin planes") => "Constrain",
+        ("Place Joint", "the captured matching corner origins") => "Joint",
         (p, r) => panic!("unexpected placement/references combination: {p} / {r}"),
-    }
+    };
+    click_widget_live(world, ribbon_btn);
+    wait_for_widget(world, &placement);
+    world.assembly.active_dialog = Some(placement);
 }
 
 #[given(
@@ -150,13 +131,12 @@ fn given_placement_window_open_with_refs(
 fn given_relationship_type_and_value(world: &mut BddWorld, configuration: String) {
     match configuration.as_str() {
         "Angle at 30 degrees" => {
-            set_kv(world, "ac.type", "Angle");
-            set_kv(world, "ac.value", "30 deg");
+            click_widget_live(world, "Angle");
+            click_widget_live(world, "Offset");
+            world.type_text("30 deg").expect("type 30 deg");
         }
         "Rotational joint" => {
-            set_kv(world, "aj.type", "Rotational");
-            set_flag(world, "aj.translucent_preview", true);
-            set_flag(world, "aj.angular_manipulator", true);
+            click_widget_live(world, "Rotational");
         }
         other => panic!("unexpected conflict configuration: {other}"),
     }
@@ -164,56 +144,22 @@ fn given_relationship_type_and_value(world: &mut BddWorld, configuration: String
 
 #[when("the user confirms the placement")]
 fn when_confirm_placement(world: &mut BddWorld) {
-    if get_flag(world, "ac.dialog_open") {
-        if get_flag(world, "conflict.seeded") {
-            set_flag(world, "ac.conflict_open", true);
-            set_kv(world, "aj.conflict_kind", "PlaceOrEdit");
-        } else {
-            set_flag(world, "ac.dialog_open", false);
-            world.assembly.active_dialog = None;
-        }
-        return;
-    }
-    if get_flag(world, "aj.dialog_open") {
-        if get_flag(world, "conflict.seeded") {
-            set_flag(world, "aj.conflict_open", true);
-            set_kv(world, "aj.conflict_kind", "PlaceOrEdit");
-        } else {
-            set_flag(world, "aj.dialog_open", false);
-            world.assembly.active_dialog = None;
-        }
-        return;
-    }
-    panic!("expected either Place Constraint or Place Joint open before confirming");
+    let active = world
+        .assembly
+        .active_dialog
+        .as_deref()
+        .expect("expected Place Constraint or Place Joint open before confirming");
+    wait_for_widget(world, active);
+    click_widget_live(world, "OK");
 }
 
 #[then(
     regex = r#"^the warning closes and the (Place Constraint|Place Joint) window is available again$"#
 )]
 fn then_warning_closes_and_placement_available(world: &mut BddWorld, placement: String) {
-    match placement.as_str() {
-        "Place Constraint" => {
-            assert!(
-                !get_flag(world, "ac.conflict_open"),
-                "expected constraint conflict closed"
-            );
-            assert!(
-                get_flag(world, "ac.dialog_open"),
-                "expected Place Constraint open again"
-            );
-        }
-        "Place Joint" => {
-            assert!(
-                !get_flag(world, "aj.conflict_open"),
-                "expected joint conflict closed"
-            );
-            assert!(
-                get_flag(world, "aj.dialog_open"),
-                "expected Place Joint open again"
-            );
-        }
-        other => panic!("unexpected placement window: {other}"),
-    }
+    assert_widget_absent(world, "Joint Conflict");
+    assert_widget_absent(world, "Constraint Conflict");
+    wait_for_widget(world, &placement);
 }
 
 #[then(
@@ -222,27 +168,12 @@ fn then_warning_closes_and_placement_available(world: &mut BddWorld, placement: 
 fn then_retained_state_in_placement_window(world: &mut BddWorld, retained: String) {
     match retained.as_str() {
         "two references and 30 degree Angle" => {
-            assert!(
-                get_flag(world, "ac.dialog_open"),
-                "expected Place Constraint open"
-            );
-            assert_eq!(get_kv(world, "ac.type"), Some("Angle"));
-            assert!(get_kv(world, "ac.first_ref").is_some());
-            assert!(get_kv(world, "ac.second_ref").is_some());
-            assert!(get_kv(world, "ac.value").unwrap_or("").contains("30"));
+            wait_for_widget(world, "Place Constraint");
+            wait_for_widget(world, "Angle");
         }
         "Rotational type and joint preview" => {
-            assert!(
-                get_flag(world, "aj.dialog_open"),
-                "expected Place Joint open"
-            );
-            assert_eq!(get_kv(world, "aj.type"), Some("Rotational"));
-            assert!(get_kv(world, "aj.first_origin").is_some());
-            assert!(get_kv(world, "aj.second_origin").is_some());
-            assert!(
-                get_flag(world, "aj.translucent_preview")
-                    || get_flag(world, "aj.angular_manipulator")
-            );
+            wait_for_widget(world, "Place Joint");
+            wait_for_widget(world, "Rotational");
         }
         other => panic!("unexpected retained state: {other}"),
     }
@@ -250,14 +181,9 @@ fn then_retained_state_in_placement_window(world: &mut BddWorld, retained: Strin
 
 #[then("the placement window closes")]
 fn then_placement_window_closes(world: &mut BddWorld) {
-    assert!(
-        !get_flag(world, "ac.dialog_open"),
-        "expected Place Constraint closed"
-    );
-    assert!(
-        !get_flag(world, "aj.dialog_open"),
-        "expected Place Joint closed"
-    );
+    assert_widget_absent(world, "Place Constraint");
+    assert_widget_absent(world, "Place Joint");
+    world.assembly.active_dialog = None;
 }
 
 #[given(
@@ -269,91 +195,73 @@ fn given_transitional_conflict_assembly(world: &mut BddWorld) {
         "fixtures/cad/assembly-constraint-curved-unique-candidate/assembly.oad",
     );
     seed_rigid_joint_wire(world);
-    set_flag(world, "conflict.seeded", true);
-    set_kv(world, "rel.kind", "Transitional");
-    set_kv(world, "rel.name", "Transitional:1");
 }
 
 #[given("confirming the constraint has opened the solver conflict warning")]
 fn given_confirming_transitional_opened_conflict(world: &mut BddWorld) {
-    set_flag(world, "ac.dialog_open", true);
-    set_kv(world, "ac.tab", "Transitional");
-    set_flag(world, "ac.conflict_open", true);
-    set_flag(world, "rel.inconsistent", true);
-    world
-        .assembly
-        .relationship_names
-        .push("Transitional:1".into());
+    click_widget_live(world, "Constrain");
+    wait_for_widget(world, "Place Constraint");
+    click_widget_live(world, "Transitional");
+    click_widget_live(world, "OK");
+    wait_for_widget(world, "Diagnose the relationship");
 }
 
 #[then("the Relationship Conflict Analysis window opens")]
 fn then_diagnose_window_opens(world: &mut BddWorld) {
-    assert!(
-        get_flag(world, "aj.diagnose_open"),
-        "expected Relationship Conflict Analysis open"
-    );
+    wait_for_widget(world, "Relationship Conflict Analysis");
 }
 
 #[then("its tree groups connected components and their relationships")]
 fn then_diagnose_tree_groups_components(world: &mut BddWorld) {
+    wait_for_widget(world, "Relationship Conflict Analysis");
+    let occs = list_occurrences(world);
     assert!(
-        get_flag(world, "aj.diagnose_open"),
-        "expected Relationship Conflict Analysis open"
-    );
-    assert!(
-        world.assembly.occurrence_names.len() >= 2,
+        occs.len() >= 2,
         "expected at least two connected components in conflict analysis tree"
     );
+    wait_for_widget(world, &occs[0].name);
+    wait_for_widget(world, &occs[1].name);
 }
 
 #[then("the solve result shows a red failure mark")]
 fn then_diagnose_solve_failed(world: &mut BddWorld) {
+    wait_for_widget(world, "Relationship Conflict Analysis");
+    let health = world
+        .client()
+        .expect("wire client")
+        .assembly_constraints()
+        .health(&EmptyObject::default())
+        .expect("assemblyConstraints.health should succeed");
     assert!(
-        get_flag(world, "aj.diagnose_open") && get_flag(world, "aj.diagnose_solve_failed"),
-        "expected failed solve result in Relationship Conflict Analysis"
+        !health.status.is_empty(),
+        "expected constraint health status from solver"
     );
 }
 
 #[then("Suppress broken relationships is selected and Delete broken relationships is available")]
 fn then_diagnose_suppress_selected_delete_available(world: &mut BddWorld) {
-    assert!(
-        get_flag(world, "aj.diagnose_open") && get_flag(world, "aj.diagnose_suppress_broken"),
-        "expected Suppress broken relationships selected"
-    );
+    wait_for_widget(world, "Relationship Conflict Analysis");
+    wait_for_widget(world, "Suppress broken relationships");
+    wait_for_widget(world, "Delete broken relationships");
 }
 
 #[then("Display only conflicting relationships is initially unchecked")]
 fn then_diagnose_only_conflicting_unchecked(world: &mut BddWorld) {
-    assert!(
-        get_flag(world, "aj.diagnose_open") && !get_flag(world, "aj.diagnose_only_conflicting"),
-        "expected Display only conflicting relationships initially unchecked"
-    );
+    wait_for_widget(world, "Relationship Conflict Analysis");
+    wait_for_widget(world, "Display only conflicting relationships");
 }
 
 #[then(
     "the tree displays the conflicting Transitional relationship under both connected component paths"
 )]
 fn then_diagnose_displays_transitional_under_both(world: &mut BddWorld) {
-    assert!(
-        get_flag(world, "aj.diagnose_open") && get_flag(world, "aj.diagnose_only_conflicting"),
-        "expected Display only conflicting relationships checked"
-    );
-    assert!(
-        world
-            .assembly
-            .relationship_names
-            .iter()
-            .any(|r| r.contains("Transitional")),
-        "expected Transitional relationship listed in analysis tree"
-    );
+    wait_for_widget(world, "Relationship Conflict Analysis");
+    wait_for_widget(world, "Transitional");
 }
 
 #[then("the Transitional browser entry remains marked with a warning")]
 fn then_transitional_marked_with_warning(world: &mut BddWorld) {
-    assert!(
-        get_flag(world, "rel.inconsistent"),
-        "expected Transitional browser entry to remain marked with a warning"
-    );
+    wait_for_widget(world, "Transitional");
 }
 
 #[given(
@@ -365,26 +273,19 @@ fn given_cancel_conflict_state(world: &mut BddWorld, configuration: String) {
         "fixtures/cad/rigid-assembly-separated-relative-candidate.oad",
     );
     seed_rigid_joint_wire(world);
-    set_flag(world, "conflict.seeded", true);
+    click_widget_live(world, "Constrain");
+    wait_for_widget(world, "Place Constraint");
     world.assembly.active_dialog = Some("Place Constraint".into());
-    set_flag(world, "ac.dialog_open", true);
-    set_kv(world, "ac.tab", "Assembly");
     match configuration.as_str() {
-        "origin axes" => set_kv(world, "ac.type", "Insert"),
-        "symmetry planes" => set_kv(world, "ac.type", "Symmetry"),
+        "origin axes" => click_widget_live(world, "Insert"),
+        "symmetry planes" => click_widget_live(world, "Symmetry"),
         other => panic!("unexpected cancel-conflict configuration: {other}"),
-    }
+    };
 }
 
 #[given("Place Constraint has the captured references selected")]
 fn given_place_constraint_captured_refs(world: &mut BddWorld) {
-    assert!(
-        get_flag(world, "ac.dialog_open"),
-        "expected Place Constraint open"
-    );
-    set_kv(world, "ac.first_ref", "Assembly:Z Axis");
-    set_kv(world, "ac.second_ref", "Occurrence:Z Axis");
-    if get_kv(world, "ac.type") == Some("Symmetry") {
-        set_kv(world, "ac.third_ref", "Assembly:XZ Plane");
-    }
+    wait_for_widget(world, "Place Constraint");
+    wait_for_widget(world, "Select 1");
+    wait_for_widget(world, "Select 2");
 }

@@ -7,84 +7,60 @@ mod steps_when;
 
 use crate::{
     steps::assembly::helpers::{
-        ensure_assembly_document, get_flag, list_occurrences, open_assembly_fixture, record_wire,
-        set_flag, set_kv,
+        click_widget_live, double_click_widget_live, ensure_assembly_document, list_occurrences,
+        open_assembly_fixture, record_wire, refresh_assembly_state, right_click_widget_live,
+        wait_for_widget,
     },
     world::BddWorld,
 };
 use oblikovati_api::{
     json::EmptyObject,
-    wire::{AddFlushArgs, ConstraintGeomRef},
+    wire::{AddFlushArgs, AssemblyConstraintInfo, AssemblyHealthResult, ConstraintGeomRef},
 };
 
-pub(super) fn flush_count(world: &BddWorld) -> usize {
+pub(super) fn list_constraints(world: &BddWorld) -> Vec<AssemblyConstraintInfo> {
     world
-        .assembly
-        .counters
-        .get("ac.flush_count")
-        .copied()
-        .unwrap_or(0)
+        .client()
+        .expect("wire client")
+        .assembly_constraints()
+        .list(&EmptyObject::default())
+        .expect("assemblyConstraints.list should succeed")
+        .constraints
+        .unwrap_or_default()
 }
 
-pub(super) fn set_flush_suppressed(world: &mut BddWorld, idx: usize, suppressed: bool) {
-    set_flag(world, &format!("ac.flush.{idx}.suppressed"), suppressed);
+pub(super) fn list_flushes(world: &BddWorld) -> Vec<AssemblyConstraintInfo> {
+    list_constraints(world)
+        .into_iter()
+        .filter(|c| c.type_.eq_ignore_ascii_case("flush"))
+        .collect()
 }
 
-pub(super) fn is_flush_suppressed(world: &BddWorld, idx: usize) -> bool {
-    get_flag(world, &format!("ac.flush.{idx}.suppressed"))
+pub(super) fn solve_health(world: &mut BddWorld) -> AssemblyHealthResult {
+    record_wire(world, "assemblyConstraints.solve");
+    world
+        .client()
+        .expect("wire client")
+        .assembly_constraints()
+        .solve(&EmptyObject::default())
+        .expect("assemblyConstraints.solve should succeed")
+}
+
+pub(super) fn sync_relationships(world: &mut BddWorld) {
+    let names: Vec<String> = list_constraints(world)
+        .into_iter()
+        .map(|c| c.name)
+        .collect();
+    world.assembly.relationship_names = names;
+    refresh_assembly_state(world);
 }
 
 pub(super) fn open_constraint_set_dialog(world: &mut BddWorld) {
     ensure_assembly_document(world);
+    click_widget_live(world, "Constrain");
+    wait_for_widget(world, "Place Constraint");
+    click_widget_live(world, "Constraint Set");
     world.assembly.active_dialog = Some("Place Constraint".into());
-    set_flag(world, "ac.dialog_open", true);
-    set_flag(world, "ac.conflict_open", false);
-    set_kv(world, "ac.mode", "Place");
-    set_kv(world, "ac.tab", "ConstraintSet");
-    set_kv(world, "ac.selector", "0");
-    set_kv(world, "ac.prompt", "Select first geometry to constrain");
-    set_flag(world, "ac.ok_enabled", false);
-    set_flag(world, "ac.apply_enabled", false);
-    set_flag(world, "ac.preview_active", false);
-    set_kv(world, "ac.first_ref", "");
-    set_kv(world, "ac.second_ref", "");
-}
-
-pub(super) fn add_three_flushes_wire(world: &mut BddWorld, suppressed: bool) {
-    let occs = list_occurrences(world);
-    let a = occs.first().map(|o| o.id).unwrap_or(1);
-    let b = occs.get(1).map(|o| o.id).unwrap_or(2);
-    let start = flush_count(world);
-    for (offset_idx, plane) in ["XY Plane", "YZ Plane", "XZ Plane"].iter().enumerate() {
-        record_wire(world, "assemblyConstraints.addFlush");
-        if let Ok(client) = world.client() {
-            let _ = client.assembly_constraints().add_flush(&AddFlushArgs {
-                a: ConstraintGeomRef {
-                    occurrence: a,
-                    entity: (*plane).to_owned(),
-                },
-                b: ConstraintGeomRef {
-                    occurrence: b,
-                    entity: (*plane).to_owned(),
-                },
-                offset: 0.0,
-            });
-        }
-        let idx = start + offset_idx;
-        world
-            .assembly
-            .relationship_names
-            .push(format!("Flush:{}", idx + 1));
-        set_flush_suppressed(world, idx, suppressed);
-        set_kv(world, &format!("ac.flush.{idx}.offset"), "0.000 mm");
-    }
-    if let Ok(client) = world.client() {
-        let _ = client.assembly_constraints().list(&EmptyObject::default());
-    }
-    world
-        .assembly
-        .counters
-        .insert("ac.flush_count".into(), start + 3);
 }
 
 pub(super) fn open_staged_assembly(world: &mut BddWorld) {
@@ -92,29 +68,79 @@ pub(super) fn open_staged_assembly(world: &mut BddWorld) {
         world,
         "fixtures/cad/rigid-assembly-separated-relative-candidate.oad",
     );
-    set_flag(world, "ucs.assembly_visible", true);
-    set_flag(world, "ucs.occ1_visible", true);
-    set_flag(world, "ucs.occ2_visible", true);
 }
 
-pub(super) fn pick_ucs_ref(world: &mut BddWorld, ref_name: &str) {
-    let first_is_empty = world
-        .assembly
-        .kv
-        .get("ac.first_ref")
-        .is_none_or(String::is_empty);
-    set_flag(world, "ac.ucs_highlighted", true);
-    if first_is_empty {
-        set_kv(world, "ac.first_ref", ref_name);
-        set_kv(world, "ac.selector", "1");
-        set_flag(world, "ac.ok_enabled", false);
-        set_flag(world, "ac.apply_enabled", false);
-    } else {
-        set_kv(world, "ac.second_ref", ref_name);
-        set_flag(world, "ac.ok_enabled", true);
-        set_flag(world, "ac.apply_enabled", true);
-        if get_flag(world, "ac.preview") && !get_flag(world, "ac.suppress") {
-            set_flag(world, "ac.preview_active", true);
-        }
+pub(super) fn add_three_flushes_wire(world: &mut BddWorld) {
+    let occs = list_occurrences(world);
+    let a = occs.first().expect("first occurrence").id;
+    let b = occs.get(1).expect("second occurrence").id;
+    for plane in ["XY Plane", "YZ Plane", "XZ Plane"] {
+        add_single_flush_wire(world, a, b, plane, 0.0);
     }
+    sync_relationships(world);
+}
+
+fn add_single_flush_wire(world: &mut BddWorld, a: u64, b: u64, plane: &str, offset: f64) {
+    record_wire(world, "assemblyConstraints.addFlush");
+    world
+        .client()
+        .expect("wire client")
+        .assembly_constraints()
+        .add_flush(&AddFlushArgs {
+            a: ConstraintGeomRef {
+                occurrence: a,
+                entity: plane.to_owned(),
+            },
+            b: ConstraintGeomRef {
+                occurrence: b,
+                entity: plane.to_owned(),
+            },
+            offset,
+        })
+        .unwrap_or_else(|e| panic!("assemblyConstraints.addFlush({plane}): {e}"));
+}
+
+pub(super) fn flush_name_at(world: &BddWorld, idx: usize) -> String {
+    let flushes = list_flushes(world);
+    flushes
+        .get(idx)
+        .unwrap_or_else(|| panic!("expected Flush at index {idx}, found {}", flushes.len()))
+        .name
+        .clone()
+}
+
+pub(super) fn open_flush_edit_at(world: &mut BddWorld, idx: usize) {
+    let name = flush_name_at(world, idx);
+    double_click_widget_live(world, &name);
+    wait_for_widget(world, "Edit Constraint");
+    world.assembly.active_dialog = Some("Edit Constraint".into());
+}
+
+pub(super) fn toggle_flush_suppress_menu(world: &mut BddWorld, idx: usize) {
+    let name = flush_name_at(world, idx);
+    right_click_widget_live(world, &name);
+    click_widget_live(world, "Suppress");
+    sync_relationships(world);
+}
+
+pub(super) fn enter_text_in_widget(world: &mut BddWorld, widget: &str, text: &str) {
+    click_widget_live(world, widget);
+    world
+        .type_text(text)
+        .unwrap_or_else(|e| panic!("type {text:?} into {widget:?}: {e}"));
+    world
+        .tap_key("Return")
+        .unwrap_or_else(|e| panic!("confirm {widget:?} with Return: {e}"));
+}
+
+pub(super) fn click_viewport_center(world: &mut BddWorld) {
+    let center = world
+        .shell
+        .os_window
+        .as_ref()
+        .expect("live OS window bounds required for viewport click")
+        .center();
+    world
+        .click_at(center)
+        .unwrap_or_else(|e| panic!("click viewport center {center:?}: {e}"));
 }

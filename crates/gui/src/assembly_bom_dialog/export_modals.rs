@@ -82,47 +82,69 @@ fn draw_export_bom(ui: &Ui, dialog: &mut AssemblyBomDialog) {
     ui.modal_popup_config(EXPORT_BOM_TITLE)
         .always_auto_resize(true)
         .build(|| {
+            crate::accessibility::record_dialog(ui, EXPORT_BOM_TITLE);
             ui.text("View to Export");
             ui.same_line();
             ui.set_next_item_width(150.);
             if let Some(_combo) = ui.begin_combo("##bom-export-view", state.view.base_label()) {
-                if structured_enabled
-                    && ui
+                if structured_enabled {
+                    let chosen = ui
                         .selectable_config("Structured")
                         .selected(state.view == BomViewTab::Structured)
-                        .build()
-                {
-                    state.view = BomViewTab::Structured;
-                    state.export_all_levels = structured_all_levels;
+                        .build();
+                    crate::accessibility::record_list_item(ui, "Structured", true);
+                    if chosen {
+                        state.view = BomViewTab::Structured;
+                        state.export_all_levels = structured_all_levels;
+                    }
                 }
-                if parts_only_enabled
-                    && ui
+                if parts_only_enabled {
+                    let chosen = ui
                         .selectable_config("Parts Only")
                         .selected(state.view == BomViewTab::PartsOnly)
-                        .build()
-                {
-                    state.view = BomViewTab::PartsOnly;
+                        .build();
+                    crate::accessibility::record_list_item(ui, "Parts Only", true);
+                    if chosen {
+                        state.view = BomViewTab::PartsOnly;
+                    }
                 }
             }
+            crate::accessibility::record_list_item(ui, "View to Export", true);
             ui.separator();
             let levels_disabled = state.view != BomViewTab::Structured;
-            let all_disabled = ui.begin_disabled(levels_disabled || !structured_all_levels);
-            if ui.radio_button_bool("Export all levels", state.export_all_levels) {
+            let all_en = !levels_disabled && structured_all_levels;
+            let all_disabled = ui.begin_disabled(!all_en);
+            if crate::accessibility::radio_button_bool(
+                ui,
+                "Export all levels",
+                state.export_all_levels,
+                all_en,
+            ) {
                 state.export_all_levels = true;
             }
             drop(all_disabled);
-            let first_disabled = ui.begin_disabled(levels_disabled || structured_all_levels);
-            if ui.radio_button_bool("First level children only", !state.export_all_levels) {
+            let first_en = !levels_disabled && !structured_all_levels;
+            let first_disabled = ui.begin_disabled(!first_en);
+            if crate::accessibility::radio_button_bool(
+                ui,
+                "First level children only",
+                !state.export_all_levels,
+                first_en,
+            ) {
                 state.export_all_levels = false;
             }
             drop(first_disabled);
             ui.separator();
-            if ui.button("OK") {
+            let ok = ui.button("OK");
+            crate::accessibility::record_button(ui, "OK", true);
+            if ok {
                 confirm = true;
                 ui.close_current_popup();
             }
             ui.same_line();
-            if ui.button("Cancel") {
+            let cancel_btn = ui.button("Cancel");
+            crate::accessibility::record_button(ui, "Cancel", true);
+            if cancel_btn {
                 cancel = true;
                 ui.close_current_popup();
             }
@@ -155,26 +177,30 @@ fn draw_save_window(ui: &Ui, dialog: &mut AssemblyBomDialog) {
     ui.modal_popup_config(BOM_EXPORT_SAVE_TITLE)
         .always_auto_resize(true)
         .build(|| {
+            crate::accessibility::record_dialog(ui, BOM_EXPORT_SAVE_TITLE);
             ui.text("File name");
             ui.same_line();
             ui.set_next_item_width(240.);
             ui.input_text("##bom-export-filename", &mut file_name)
                 .build();
+            crate::accessibility::record_input(ui, "File name", true);
 
             ui.text("Save as type");
             ui.same_line();
             ui.set_next_item_width(240.);
             if let Some(_combo) = ui.begin_combo("##bom-export-type", format.label()) {
                 for candidate in BomExportFileFormat::ALL {
-                    if ui
+                    let chosen = ui
                         .selectable_config(candidate.label())
                         .selected(format == candidate)
-                        .build()
-                    {
+                        .build();
+                    crate::accessibility::record_list_item(ui, candidate.label(), true);
+                    if chosen {
                         format = candidate;
                     }
                 }
             }
+            crate::accessibility::record_list_item(ui, "Save as type", true);
 
             let is_spreadsheet = format.supports_spreadsheet_options();
             let table_disabled = ui.begin_disabled(!is_spreadsheet);
@@ -183,22 +209,29 @@ fn draw_save_window(ui: &Ui, dialog: &mut AssemblyBomDialog) {
             ui.set_next_item_width(140.);
             ui.input_text("##bom-export-table-name", &mut table_name)
                 .build();
+            crate::accessibility::record_input(ui, "Table Name", is_spreadsheet);
             drop(table_disabled);
 
             ui.separator();
-            if ui.button("Options") {
+            let opts = ui.button("Options");
+            crate::accessibility::record_button(ui, "Options", true);
+            if opts {
                 dialog.export_modals.options = Some(BomExportOptionsState {
                     just_opened: true,
                     draft: dialog.export_options_saved.clone(),
                 });
             }
             ui.same_line();
-            if ui.button("Save") {
+            let save = ui.button("Save");
+            crate::accessibility::record_button(ui, "Save", true);
+            if save {
                 close_save = true;
                 ui.close_current_popup();
             }
             ui.same_line();
-            if ui.button("Cancel") {
+            let cancel_btn = ui.button("Cancel");
+            crate::accessibility::record_button(ui, "Cancel", true);
+            if cancel_btn {
                 close_save = true;
                 ui.close_current_popup();
             }
@@ -228,41 +261,58 @@ fn draw_export_options(ui: &Ui, dialog: &mut AssemblyBomDialog, is_spreadsheet: 
     ui.modal_popup_config(BOM_EXPORT_OPTIONS_TITLE)
         .always_auto_resize(true)
         .build(|| {
+            crate::accessibility::record_dialog(ui, BOM_EXPORT_OPTIONS_TITLE);
             ui.text("Columns to Export");
             for (column, checked) in &mut state.draft.columns {
-                ui.checkbox(column.label(), checked);
+                crate::accessibility::checkbox(ui, column.label(), checked, true);
             }
             ui.separator();
             let sheet_disabled = ui.begin_disabled(!is_spreadsheet);
-            ui.checkbox(
+            crate::accessibility::checkbox(
+                ui,
                 "Apply cell formatting",
                 &mut state.draft.apply_cell_formatting,
+                is_spreadsheet,
             );
-            ui.checkbox("Force cell to Text", &mut state.draft.force_cell_to_text);
-            ui.checkbox(
+            crate::accessibility::checkbox(
+                ui,
+                "Force cell to Text",
+                &mut state.draft.force_cell_to_text,
+                is_spreadsheet,
+            );
+            crate::accessibility::checkbox(
+                ui,
                 "Autofit column width",
                 &mut state.draft.autofit_column_width,
+                is_spreadsheet,
             );
             ui.text("Starting cell");
             ui.same_line();
             ui.set_next_item_width(80.);
             ui.input_text("##bom-starting-cell", &mut state.draft.starting_cell)
                 .build();
+            crate::accessibility::record_input(ui, "Starting cell", is_spreadsheet);
             ui.text("Template");
             ui.same_line();
             ui.set_next_item_width(180.);
             ui.input_text("##bom-template-path", &mut state.draft.template_path)
                 .build();
+            crate::accessibility::record_input(ui, "Template", is_spreadsheet);
             ui.same_line();
             let _ = ui.button("Browse...");
+            crate::accessibility::record_button(ui, "Browse...", is_spreadsheet);
             drop(sheet_disabled);
             ui.separator();
-            if ui.button("OK") {
+            let ok = ui.button("OK");
+            crate::accessibility::record_button(ui, "OK", true);
+            if ok {
                 confirm = true;
                 ui.close_current_popup();
             }
             ui.same_line();
-            if ui.button("Cancel") {
+            let cancel_btn = ui.button("Cancel");
+            crate::accessibility::record_button(ui, "Cancel", true);
+            if cancel_btn {
                 cancel = true;
                 ui.close_current_popup();
             }

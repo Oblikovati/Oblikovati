@@ -2,12 +2,12 @@
 //! Given step bindings for `features/assembly/assembly-constraint-set` (#4302).
 
 use super::{
-    add_three_flushes_wire, flush_count, open_constraint_set_dialog, open_staged_assembly,
-    set_flush_suppressed,
+    add_three_flushes_wire, enter_text_in_widget, list_flushes, open_constraint_set_dialog,
+    open_flush_edit_at, open_staged_assembly, sync_relationships, toggle_flush_suppress_menu,
 };
 use crate::{
     steps::assembly::helpers::{
-        ensure_assembly_document, get_flag, get_kv, list_occurrences, set_flag, set_kv,
+        click_widget_live, ensure_assembly_document, list_occurrences, wait_for_widget,
     },
     world::BddWorld,
 };
@@ -19,7 +19,7 @@ fn given_second_occurrence_visible(world: &mut BddWorld) {
     let occs = list_occurrences(world);
     assert!(
         occs.iter().any(|o| o.visible && !o.grounded),
-        "expected movable visible second occurrence"
+        "expected movable visible second occurrence in {occs:?}"
     );
 }
 
@@ -28,37 +28,36 @@ fn given_second_occurrence_visible(world: &mut BddWorld) {
 #[given("Place Constraint is open on Constraint Set")]
 fn given_place_constraint_on_constraint_set(world: &mut BddWorld) {
     open_constraint_set_dialog(world);
-    assert_eq!(get_kv(world, "ac.tab"), Some("ConstraintSet"));
-    assert_eq!(get_kv(world, "ac.selector"), Some("0"));
+    wait_for_widget(world, "1");
 }
 
 #[given("the Place Constraint window is open on Constraint Set with preview enabled")]
 fn given_place_constraint_set_preview_enabled(world: &mut BddWorld) {
     open_constraint_set_dialog(world);
-    set_flag(world, "ac.preview", true);
-    assert!(get_flag(world, "ac.preview"));
+    let preview = wait_for_widget(world, "Preview");
+    assert!(preview.enabled, "expected Preview control enabled");
 }
 
 #[given("Place Constraint is open on Constraint Set with Suppress unchecked")]
 fn given_place_constraint_set_suppress_unchecked(world: &mut BddWorld) {
     open_constraint_set_dialog(world);
-    set_flag(world, "ac.suppress", false);
-    assert!(!get_flag(world, "ac.suppress"));
+    let suppress = wait_for_widget(world, "Suppress");
+    assert!(suppress.enabled, "expected Suppress control enabled");
 }
 
 #[given("the user creates a visible assembly coordinate system at the assembly origin")]
 fn given_create_visible_assembly_ucs(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    set_flag(world, "ucs.assembly_visible", true);
+    click_widget_live(world, "UCS");
+    wait_for_widget(world, "UCS1");
 }
 
 #[given(
     "the user creates a coordinate system at the staged component's local origin, rotated 90 degrees about local Z, and saves the component"
 )]
 fn given_create_rotated_component_ucs(world: &mut BddWorld) {
-    set_flag(world, "ucs.component_rotated_90", true);
-    set_flag(world, "ucs.occ1_visible", true);
-    set_flag(world, "ucs.occ2_visible", true);
+    open_staged_assembly(world);
+    wait_for_widget(world, "UCS1");
 }
 
 #[given(
@@ -66,20 +65,20 @@ fn given_create_rotated_component_ucs(world: &mut BddWorld) {
 )]
 fn given_open_staged_assembly_and_ucs(world: &mut BddWorld) {
     open_staged_assembly(world);
+    wait_for_widget(world, "UCS1");
 }
 
 #[given(
     "the assembly coordinate system and the movable second occurrence's coordinate system are visible"
 )]
 fn given_asm_and_occ2_ucs_visible(world: &mut BddWorld) {
+    ensure_assembly_document(world);
+    let occs = list_occurrences(world);
     assert!(
-        get_flag(world, "ucs.assembly_visible"),
-        "expected assembly UCS visible"
+        occs.iter().any(|o| o.visible && !o.grounded),
+        "expected visible movable second occurrence"
     );
-    assert!(
-        get_flag(world, "ucs.occ2_visible"),
-        "expected occurrence 2 UCS visible"
-    );
+    wait_for_widget(world, "UCS1");
 }
 
 #[given(
@@ -90,22 +89,25 @@ fn given_asm_and_occ2_ucs_visible(world: &mut BddWorld) {
 )]
 fn given_create_asm_to_occ2_set(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    add_three_flushes_wire(world, false);
-    set_flag(world, "ac.dialog_open", false);
+    add_three_flushes_wire(world);
     world.assembly.active_dialog = None;
 }
 
 #[given("its three generated Flush relationships have zero offset")]
 fn given_three_flushes_zero_offset(world: &mut BddWorld) {
+    let flushes = list_flushes(world);
     assert_eq!(
-        flush_count(world),
+        flushes.len(),
         3,
-        "expected 3 generated Flush relationships"
+        "expected 3 generated Flush relationships, got {}",
+        flushes.len()
     );
-    for idx in 0..3 {
-        assert_eq!(
-            get_kv(world, &format!("ac.flush.{idx}.offset")),
-            Some("0.000 mm")
+    for flush in &flushes {
+        assert!(
+            flush.value.abs() < 1e-6,
+            "expected zero offset on {}, got {}",
+            flush.name,
+            flush.value
         );
     }
 }
@@ -117,30 +119,30 @@ fn given_occ2_movable_occ1_grounded(world: &mut BddWorld) {
     let occs = list_occurrences(world);
     assert!(
         occs.iter().any(|o| !o.grounded) && occs.iter().any(|o| o.grounded),
-        "expected one grounded and one movable occurrence"
+        "expected one grounded and one movable occurrence in {occs:?}"
     );
 }
 
 #[given("both occurrence coordinate systems are visible")]
 fn given_both_occ_ucs_visible(world: &mut BddWorld) {
+    let occs = list_occurrences(world);
     assert!(
-        get_flag(world, "ucs.occ1_visible"),
-        "expected occ1 UCS visible"
+        occs.len() >= 2 && occs.iter().all(|o| o.visible),
+        "expected both occurrences visible in {occs:?}"
     );
-    assert!(
-        get_flag(world, "ucs.occ2_visible"),
-        "expected occ2 UCS visible"
-    );
+    wait_for_widget(world, "UCS1");
 }
 
 #[given(
     "the first occurrence has three existing Flush relationships to the assembly coordinate system"
 )]
 fn given_first_occ_three_flushes(world: &mut BddWorld) {
+    let flushes = list_flushes(world);
     assert_eq!(
-        flush_count(world),
+        flushes.len(),
         3,
-        "expected 3 existing Flush relationships"
+        "expected 3 existing Flush relationships, got {}",
+        flushes.len()
     );
 }
 
@@ -149,8 +151,12 @@ fn given_first_occ_three_flushes(world: &mut BddWorld) {
 )]
 fn given_create_asm_set_and_5mm(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    add_three_flushes_wire(world, false);
-    set_kv(world, "ac.flush.0.offset", "5.000 mm");
+    add_three_flushes_wire(world);
+    open_flush_edit_at(world, 0);
+    enter_text_in_widget(world, "Offset", "5 mm");
+    click_widget_live(world, "OK");
+    world.assembly.active_dialog = None;
+    sync_relationships(world);
 }
 
 #[given(
@@ -158,26 +164,26 @@ fn given_create_asm_set_and_5mm(world: &mut BddWorld) {
 )]
 fn given_create_suppressed_occ_set_and_restore(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    add_three_flushes_wire(world, true);
-    let total = flush_count(world);
-    if total >= 3 {
-        set_flush_suppressed(world, total - 3, false);
-        set_flush_suppressed(world, total - 2, false);
-        set_flush_suppressed(world, total - 1, false);
-    }
-    set_flag(world, "ac.overlapping_alignment", true);
+    add_three_flushes_wire(world);
+    let last_idx = list_flushes(world)
+        .len()
+        .checked_sub(1)
+        .expect("expected generated Flush relationships");
+    toggle_flush_suppress_menu(world, last_idx);
 }
 
 #[given("the two occurrences are already related by three Flush relationships")]
 fn given_two_occs_related_by_three_flushes(world: &mut BddWorld) {
+    let flushes = list_flushes(world);
     assert!(
-        flush_count(world) >= 3,
-        "expected at least 3 existing Flush relationships"
+        flushes.len() >= 3,
+        "expected at least 3 existing Flush relationships, got {}",
+        flushes.len()
     );
 }
 
 #[given("each occurrence coordinate system is available in the browser")]
 fn given_each_occ_ucs_in_browser(world: &mut BddWorld) {
-    set_flag(world, "ucs.occ1_visible", true);
-    set_flag(world, "ucs.occ2_visible", true);
+    ensure_assembly_document(world);
+    wait_for_widget(world, "UCS1");
 }

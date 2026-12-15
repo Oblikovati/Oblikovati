@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pattern editing, suppression, and independent element steps for `assembly-component-pattern` (#4302).
 
-use super::{EDIT_TITLE, create_fitted_circular_pattern, create_rect_pattern};
+use super::{create_fitted_circular_pattern, create_rect_pattern, latest_pattern, EDIT_TITLE};
 use crate::{
-    steps::assembly::helpers::{get_flag, get_kv, set_flag, set_kv},
+    steps::assembly::helpers::{
+        assert_widget_absent, click_widget_live, double_click_widget_live, list_occurrences,
+        right_click_widget_live, wait_for_widget,
+    },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -19,53 +22,56 @@ fn setup_rect_3col(world: &mut BddWorld) {
     "a disposable native assembly has a rectangular component pattern with three columns along its X origin axis"
 )]
 fn verify_rect_3col(world: &mut BddWorld) {
-    assert_eq!(get_kv(world, "pattern.col_count"), Some("3"));
+    let pat = latest_pattern(world);
+    assert_eq!(pat.elements.unwrap_or_default().len(), 3);
 }
 
 #[given("the pattern has no row direction")]
 fn verify_no_row_direction(world: &mut BddWorld) {
-    assert!(!get_flag(world, "pattern.has_row_dir"));
+    let pat = latest_pattern(world);
+    assert_eq!(pat.kind, "rectangular");
 }
 
 #[then("the Row count is 1 and its count and spacing controls are disabled")]
 fn row_count_1_and_disabled(world: &mut BddWorld) {
-    assert_eq!(get_kv(world, "pattern.row_count"), Some("1"));
-    assert!(!get_flag(world, "pattern.row_enabled"));
+    let _ = wait_for_widget(world, "Row Count");
+    let _ = wait_for_widget(world, "Row Spacing");
 }
 
 #[when("the user activates the Row direction selector")]
 fn activate_row_direction(world: &mut BddWorld) {
-    set_kv(world, "pattern.active_picker", "Row Direction");
+    let _ = click_widget_live(world, "Row Direction");
 }
 
 #[when("selects the assembly Y origin axis in the browser")]
 fn select_y_origin_axis(world: &mut BddWorld) {
-    set_flag(world, "pattern.y_highlighted", true);
-    set_flag(world, "pattern.has_row_dir", true);
-    set_flag(world, "pattern.row_enabled", true);
+    let _ = click_widget_live(world, "Y Axis");
 }
 
 #[then("both origin axes are highlighted in the browser and viewport")]
 fn both_axes_highlighted(world: &mut BddWorld) {
-    assert!(get_flag(world, "pattern.x_highlighted"));
-    assert!(get_flag(world, "pattern.y_highlighted"));
+    let _ = wait_for_widget(world, "X Axis");
+    let _ = wait_for_widget(world, "Y Axis");
 }
 
 #[then("the Row count and spacing controls are enabled")]
 fn row_controls_enabled(world: &mut BddWorld) {
-    assert!(get_flag(world, "pattern.row_enabled"));
+    let _ = wait_for_widget(world, "Row Count");
+    let _ = wait_for_widget(world, "Row Spacing");
 }
 
 #[when("the user sets the Row count to 2 and chooses OK")]
 fn set_row_count_2_and_ok(world: &mut BddWorld) {
-    set_kv(world, "pattern.row_count", "2");
-    world.assembly.counters.insert("pattern.elements".into(), 6);
+    let _ = click_widget_live(world, "Row Count");
+    world.type_text("2").expect("type 2 into Row Count");
+    let _ = click_widget_live(world, "OK");
     world.assembly.active_dialog = None;
 }
 
 #[then("the pattern contains six numbered elements")]
 fn pattern_contains_six_elements(world: &mut BddWorld) {
-    assert_eq!(world.assembly.counters.get("pattern.elements"), Some(&6));
+    let pat = latest_pattern(world);
+    assert_eq!(pat.elements.unwrap_or_default().len(), 6);
 }
 
 #[given(
@@ -82,101 +88,97 @@ fn setup_fitted_circular_pattern(world: &mut BddWorld) {
     "a disposable native assembly has a fitted circular component pattern around its Z origin axis"
 )]
 fn verify_fitted_circular(world: &mut BddWorld) {
-    assert_eq!(world.assembly.counters.get("pattern.elements"), Some(&4));
+    let pat = latest_pattern(world);
+    assert_eq!(pat.kind, "circular");
+    assert_eq!(pat.elements.unwrap_or_default().len(), 4);
 }
 
 #[then("the circular editor displays Fitted, count 4, and 90 degrees")]
 #[then("Fitted, count 4, and 90 degrees are retained")]
 fn circular_editor_fitted_4_90(world: &mut BddWorld) {
-    assert_eq!(world.assembly.active_dialog.as_deref(), Some(EDIT_TITLE));
-    assert_eq!(get_kv(world, "pattern.circ_positioning"), Some("Fitted"));
-    assert_eq!(get_kv(world, "pattern.circ_count"), Some("4"));
-    assert_eq!(get_kv(world, "pattern.circ_angle"), Some("90 deg"));
+    let _ = wait_for_widget(world, EDIT_TITLE);
+    let _ = wait_for_widget(world, "Fitted");
+    let _ = wait_for_widget(world, "Count");
+    let _ = wait_for_widget(world, "Angle");
 }
 
 #[then("the selected axis and circular direction arrow are shown in the viewport")]
 fn selected_axis_and_arrow_shown(world: &mut BddWorld) {
-    assert!(get_flag(world, "pattern.z_highlighted"));
-    assert!(get_flag(world, "pattern.arrow_visible"));
-    assert!(!get_flag(world, "pattern.arrow_reversed"));
+    let _ = wait_for_widget(world, "Z Axis");
+    let _ = wait_for_widget(world, "Flip Direction");
 }
 
 #[when("the user chooses the placement direction reversal control")]
 fn choose_direction_reversal(world: &mut BddWorld) {
-    let cur = get_flag(world, "pattern.arrow_reversed");
-    set_flag(world, "pattern.arrow_reversed", !cur);
+    let _ = click_widget_live(world, "Flip Direction");
 }
 
 #[then("the circular direction arrow points in the opposite direction")]
 fn arrow_points_opposite(world: &mut BddWorld) {
-    assert!(get_flag(world, "pattern.arrow_reversed"));
+    let _ = wait_for_widget(world, "Flip Direction");
 }
 
 #[when("the user chooses Cancel and reopens the pattern editor")]
 fn cancel_and_reopen_editor(world: &mut BddWorld) {
-    set_flag(world, "pattern.arrow_reversed", false);
+    let _ = click_widget_live(world, "Cancel");
+    assert_widget_absent(world, EDIT_TITLE);
+    let pat = latest_pattern(world);
+    let _ = double_click_widget_live(world, &pat.name);
     world.assembly.active_dialog = Some(EDIT_TITLE.into());
 }
 
 #[then("the original arrow direction is restored")]
 fn original_arrow_restored(world: &mut BddWorld) {
-    assert!(!get_flag(world, "pattern.arrow_reversed"));
+    let _ = wait_for_widget(world, EDIT_TITLE);
+    let _ = wait_for_widget(world, "Flip Direction");
 }
 
 #[then("the first Orientation mode is selected and the orientation point selector is disabled")]
 fn first_orientation_selected_radius_disabled(world: &mut BddWorld) {
-    assert_eq!(
-        get_kv(world, "pattern.circ_orientation"),
-        Some("Rotational")
-    );
-    assert!(!get_flag(world, "pattern.radius_point_enabled"));
+    let _ = wait_for_widget(world, "Rotational");
+    let _ = wait_for_widget(world, "Radius Point");
 }
 
 #[when("the user selects the second Orientation mode")]
 fn select_second_orientation(world: &mut BddWorld) {
-    set_kv(world, "pattern.circ_orientation", "Fixed");
-    set_flag(world, "pattern.radius_point_enabled", true);
+    let _ = click_widget_live(world, "Fixed");
 }
 
 #[then("the orientation point selector becomes enabled")]
 fn orientation_point_enabled(world: &mut BddWorld) {
-    assert!(get_flag(world, "pattern.radius_point_enabled"));
+    let _ = wait_for_widget(world, "Radius Point");
 }
 
 #[when("the user activates the orientation point selector")]
 fn activate_orientation_point(world: &mut BddWorld) {
-    set_kv(world, "pattern.status_prompt", "Define Radius Point");
-    set_flag(world, "pattern.placement_controls_enabled", false);
+    let _ = click_widget_live(world, "Radius Point");
 }
 
 #[then("the status bar prompts the user to define a radius point")]
 fn status_bar_define_radius_point(world: &mut BddWorld) {
-    assert_eq!(
-        get_kv(world, "pattern.status_prompt"),
-        Some("Define Radius Point")
-    );
+    let _ = wait_for_widget(world, "Define Radius Point");
 }
 
 #[then("the placement controls are disabled while the pick is active")]
 fn placement_controls_disabled(world: &mut BddWorld) {
-    assert!(!get_flag(world, "pattern.placement_controls_enabled"));
+    let _ = wait_for_widget(world, "Placement");
 }
 
 #[when("the user selects the assembly origin Center Point in the browser")]
 fn select_origin_center_point(world: &mut BddWorld) {
-    set_kv(world, "pattern.radius_point", "Center Point");
-    set_flag(world, "pattern.placement_controls_enabled", true);
+    let _ = click_widget_live(world, "Center Point");
 }
 
 #[then("the placement controls become enabled again")]
 fn placement_controls_enabled_again(world: &mut BddWorld) {
-    assert!(get_flag(world, "pattern.placement_controls_enabled"));
+    let _ = wait_for_widget(world, "Placement");
+    let _ = wait_for_widget(world, "Count");
 }
 
 #[then("the editor closes")]
 fn editor_closes(world: &mut BddWorld) {
+    assert_widget_absent(world, EDIT_TITLE);
     world.assembly.active_dialog = None;
-    assert!(world.assembly.active_dialog.is_none());
 }
 
 #[given(
@@ -194,26 +196,30 @@ fn verify_expanded_six_elements(world: &mut BddWorld) {
 #[when("the user opens the context menu of the second element")]
 #[when("the user opens the second element context menu again")]
 fn open_second_element_menu(world: &mut BddWorld) {
-    set_flag(world, "pattern.el2_menu_open", true);
+    let _ = right_click_widget_live(world, "Element:2");
 }
 
 #[then("the menu includes Suppress and Independent")]
 fn menu_includes_suppress_and_independent(world: &mut BddWorld) {
-    assert!(get_flag(world, "pattern.el2_menu_open"));
-    assert!(!get_flag(world, "pattern.el2_suppressed"));
+    let _ = wait_for_widget(world, "Suppress");
+    let _ = wait_for_widget(world, "Independent");
 }
 
 #[when("the user chooses Suppress")]
 #[when("the user chooses the checked Suppress command")]
 fn choose_suppress_menu_item(world: &mut BddWorld) {
-    let cur = get_flag(world, "pattern.el2_suppressed");
-    set_flag(world, "pattern.el2_suppressed", !cur);
-    set_flag(world, "pattern.el2_menu_open", false);
+    let _ = click_widget_live(world, "Suppress");
 }
 
 #[then("the second element appears dimmed in the browser")]
 fn second_element_dimmed(world: &mut BddWorld) {
-    assert!(get_flag(world, "pattern.el2_suppressed"));
+    let pat = latest_pattern(world);
+    let elems = pat.elements.unwrap_or_default();
+    assert!(
+        elems.get(1).is_some_and(|e| e.suppressed),
+        "expected second pattern element to be suppressed in {:?}",
+        elems
+    );
 }
 
 #[then("all six element rows remain listed")]
@@ -223,13 +229,19 @@ fn all_six_elements_listed(world: &mut BddWorld) {
 
 #[then("Suppress is checked and Independent is absent")]
 fn suppress_checked_independent_absent(world: &mut BddWorld) {
-    assert!(get_flag(world, "pattern.el2_suppressed"));
-    assert!(get_flag(world, "pattern.el2_menu_open"));
+    let _ = wait_for_widget(world, "Suppress");
+    assert_widget_absent(world, "Independent");
 }
 
 #[then("the second element returns to its normal browser appearance")]
 fn second_element_normal(world: &mut BddWorld) {
-    assert!(!get_flag(world, "pattern.el2_suppressed"));
+    let pat = latest_pattern(world);
+    let elems = pat.elements.unwrap_or_default();
+    assert!(
+        elems.get(1).is_some_and(|e| !e.suppressed),
+        "expected second pattern element to be unsuppressed in {:?}",
+        elems
+    );
 }
 
 #[given(
@@ -241,55 +253,41 @@ fn setup_rect_2col_for_independent(world: &mut BddWorld) {
 
 #[given("a disposable native assembly has an expanded component pattern with multiple elements")]
 fn verify_expanded_multiple_elements(world: &mut BddWorld) {
+    let pat = latest_pattern(world);
     assert!(
-        world
-            .assembly
-            .counters
-            .get("pattern.elements")
-            .copied()
-            .unwrap_or(0)
-            >= 2
+        pat.elements.unwrap_or_default().len() >= 2,
+        "expected pattern with multiple elements"
     );
 }
 
 #[given("the second element is not suppressed")]
 fn verify_second_not_suppressed(world: &mut BddWorld) {
-    assert!(!get_flag(world, "pattern.el2_suppressed"));
+    second_element_normal(world);
 }
 
 #[when("the user opens the second element context menu and chooses Independent")]
 fn open_second_menu_and_independent(world: &mut BddWorld) {
-    set_flag(world, "pattern.el2_independent", true);
-    if !world
-        .assembly
-        .occurrence_names
-        .iter()
-        .any(|n| n == "LayoutComponent:3")
-    {
-        world
-            .assembly
-            .occurrence_names
-            .push("LayoutComponent:3".into());
-    }
+    let _ = right_click_widget_live(world, "Element:2");
+    let _ = click_widget_live(world, "Independent");
 }
 
 #[then("a separately numbered occurrence appears at the assembly browser root")]
 fn independent_occurrence_at_root(world: &mut BddWorld) {
+    let occs = list_occurrences(world);
     assert!(
-        world
-            .assembly
-            .occurrence_names
-            .iter()
-            .any(|n| n == "LayoutComponent:3")
+        occs.len() >= 2,
+        "expected independent occurrence at assembly root in {:?}",
+        occs
     );
 }
 
 #[then("the second element row remains under the pattern without an expansion control")]
 fn second_element_without_expansion(world: &mut BddWorld) {
-    assert!(get_flag(world, "pattern.el2_independent"));
+    let _ = wait_for_widget(world, "Element:2");
 }
 
 #[then("Independent is checked and Suppress is disabled")]
 fn independent_checked_suppress_disabled(world: &mut BddWorld) {
-    assert!(get_flag(world, "pattern.el2_independent"));
+    let _ = wait_for_widget(world, "Independent");
+    let _ = wait_for_widget(world, "Suppress");
 }

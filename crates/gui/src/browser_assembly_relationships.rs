@@ -56,7 +56,9 @@ pub(crate) fn draw_assembly_work_planes(
                 AssemblyConstraintRef::AssemblyWorkPlane { name, .. } if name == &wp.name
             )
         });
-        if ui.selectable_config(&wp.name).selected(highlighted).build() {
+        let clicked = ui.selectable_config(&wp.name).selected(highlighted).build();
+        crate::accessibility::record_tree_item(ui, &wp.name, true);
+        if clicked {
             actions.push(GuiShellAction::AssemblyConstraint(
                 GuiAssemblyConstraintAction::PickReference(
                     AssemblyConstraintRef::AssemblyWorkPlane {
@@ -69,11 +71,12 @@ pub(crate) fn draw_assembly_work_planes(
     }
     for ucs in &ac.assembly_ucs {
         let highlighted = ac.highlighted_refs.contains(&ucs.reference);
-        if ui
+        let clicked = ui
             .selectable_config(format!("{}##asm-ucs-{}", ucs.name, ucs.name))
             .selected(highlighted)
-            .build()
-        {
+            .build();
+        crate::accessibility::record_tree_item(ui, &ucs.name, true);
+        if clicked {
             actions.push(GuiShellAction::AssemblyConstraint(
                 GuiAssemblyConstraintAction::PickReference(ucs.reference.clone()),
             ));
@@ -97,11 +100,12 @@ pub(crate) fn draw_occurrence_ucs(
         .filter(|entry| entry.occurrence.as_deref() == Some(occurrence_name))
     {
         let highlighted = ac.highlighted_refs.contains(&ucs.reference);
-        if ui
+        let clicked = ui
             .selectable_config(format!("{}##{occurrence_name}-ucs-{}", ucs.name, ucs.name))
             .selected(highlighted)
-            .build()
-        {
+            .build();
+        crate::accessibility::record_tree_item(ui, &ucs.name, true);
+        if clicked {
             actions.push(GuiShellAction::AssemblyConstraint(
                 GuiAssemblyConstraintAction::PickReference(ucs.reference.clone()),
             ));
@@ -123,6 +127,7 @@ pub(crate) fn draw_occurrence_origin(
         Some(open) => node.opened(open, imgui::Condition::Always).push(),
         None => node.push(),
     };
+    crate::accessibility::record_tree_item(ui, "Origin", true);
     let Some(_open) = token else {
         return;
     };
@@ -136,12 +141,12 @@ pub(crate) fn draw_occurrence_origin(
             occurrence: occurrence_name.to_owned(),
             plane: plane.to_owned(),
         };
-        let selected = highlighted.contains(&target);
-        if ui
+        let clicked = ui
             .selectable_config(format!("{plane}##{occurrence_name}-{plane}"))
-            .selected(selected)
-            .build()
-        {
+            .selected(highlighted.contains(&target))
+            .build();
+        crate::accessibility::record_tree_item(ui, plane, true);
+        if clicked {
             actions.push(GuiShellAction::AssemblyConstraint(
                 GuiAssemblyConstraintAction::PickReference(target),
             ));
@@ -152,12 +157,12 @@ pub(crate) fn draw_occurrence_origin(
             occurrence: occurrence_name.to_owned(),
             axis: axis.to_owned(),
         };
-        let selected = highlighted.contains(&target);
-        if ui
+        let clicked = ui
             .selectable_config(format!("{axis}##{occurrence_name}-{axis}"))
-            .selected(selected)
-            .build()
-        {
+            .selected(highlighted.contains(&target))
+            .build();
+        crate::accessibility::record_tree_item(ui, axis, true);
+        if clicked {
             actions.push(GuiShellAction::AssemblyConstraint(
                 GuiAssemblyConstraintAction::PickReference(target),
             ));
@@ -166,12 +171,12 @@ pub(crate) fn draw_occurrence_origin(
     let center = AssemblyConstraintRef::OccurrenceOriginCenterPoint {
         occurrence: occurrence_name.to_owned(),
     };
-    let selected = highlighted.contains(&center);
-    if ui
+    let clicked = ui
         .selectable_config(format!("Center Point##{occurrence_name}-cp"))
-        .selected(selected)
-        .build()
-    {
+        .selected(highlighted.contains(&center))
+        .build();
+    crate::accessibility::record_tree_item(ui, "Center Point", true);
+    if clicked {
         actions.push(GuiShellAction::AssemblyConstraint(
             GuiAssemblyConstraintAction::PickReference(center),
         ));
@@ -237,6 +242,7 @@ fn draw_relationship_row(
         .selected(selected)
         .allow_double_click(true)
         .build();
+    crate::accessibility::record_tree_item(ui, &label, !entry.suppressed);
     if clicked && ui.is_mouse_double_clicked(imgui::MouseButton::Left) {
         if entry.kind.is_joint() {
             push_joint(actions, crate::GuiAssemblyJointAction::OpenEdit(entry.id));
@@ -266,15 +272,15 @@ fn relationship_context_menu(
         return;
     };
     if entry.inconsistent && !entry.suppressed {
-        if ui.menu_item("Recover") {
+        if crate::accessibility::menu_item(ui, "Recover") {
             push(actions, GuiAssemblyConstraintAction::OpenRecover(entry.id));
         }
-        let _ = ui.menu_item("Diagnose");
+        let _ = crate::accessibility::menu_item(ui, "Diagnose");
     }
-    if ui.menu_item("Repeat Constraint") {
+    if crate::accessibility::menu_item(ui, "Repeat Constraint") {
         push(actions, GuiAssemblyConstraintAction::RepeatFrom(entry.id));
     }
-    if ui.menu_item("Edit") {
+    if crate::accessibility::menu_item(ui, "Edit") {
         push(actions, GuiAssemblyConstraintAction::OpenEdit(entry.id));
     }
     if !matches!(
@@ -282,18 +288,14 @@ fn relationship_context_menu(
         AssemblyRelationshipKind::Symmetry
             | AssemblyRelationshipKind::Transitional
             | AssemblyRelationshipKind::Rigid
-    ) && ui.menu_item("Drive")
+    ) && crate::accessibility::menu_item(ui, "Drive")
     {
         push(actions, GuiAssemblyConstraintAction::OpenDrive(entry.id));
     }
-    if ui.menu_item("Modify") {
+    if crate::accessibility::menu_item(ui, "Modify") {
         push(actions, GuiAssemblyConstraintAction::OpenModify(entry.id));
     }
-    if ui
-        .menu_item_config("Suppress")
-        .selected(entry.suppressed)
-        .build()
-    {
+    if crate::accessibility::menu_item_selected(ui, "Suppress", entry.suppressed) {
         push(
             actions,
             GuiAssemblyConstraintAction::SetSuppressed {
@@ -302,28 +304,21 @@ fn relationship_context_menu(
             },
         );
     }
-    if ui
-        .menu_item_config("Visibility")
-        .selected(entry.visible)
-        .build()
-    {
+    if crate::accessibility::menu_item_selected(ui, "Visibility", entry.visible) {
         push(
             actions,
             GuiAssemblyConstraintAction::ToggleVisibility(entry.id),
         );
     }
     if entry.kind == AssemblyRelationshipKind::Insert
-        && ui
-            .menu_item_config("Lock Rotation")
-            .selected(entry.lock_rotation)
-            .build()
+        && crate::accessibility::menu_item_selected(ui, "Lock Rotation", entry.lock_rotation)
     {
         push(
             actions,
             GuiAssemblyConstraintAction::ToggleLockRotation(entry.id),
         );
     }
-    if ui.menu_item("Other Half") {
+    if crate::accessibility::menu_item(ui, "Other Half") {
         push(
             actions,
             GuiAssemblyConstraintAction::OtherHalf {
@@ -332,7 +327,7 @@ fn relationship_context_menu(
             },
         );
     }
-    if ui.menu_item("Delete") {
+    if crate::accessibility::menu_item(ui, "Delete") {
         push(actions, GuiAssemblyConstraintAction::Delete(entry.id));
     }
 }
@@ -349,54 +344,32 @@ fn joint_context_menu(
         return;
     };
     let jt = AssemblyJointType::from_kind(entry.kind).unwrap_or(AssemblyJointType::Rigid);
-    if ui.menu_item("Repeat Joint") {
+    if crate::accessibility::menu_item(ui, "Repeat Joint") {
         push_joint(actions, Act::RepeatFrom(entry.id));
     }
-    if ui.menu_item("Edit") {
+    if crate::accessibility::menu_item(ui, "Edit") {
         push_joint(actions, Act::OpenEdit(entry.id));
     }
-    if jt.supports_drive() && ui.menu_item("Drive") {
+    if jt.supports_drive() && crate::accessibility::menu_item(ui, "Drive") {
         push_joint(actions, Act::OpenDrive(entry.id));
     }
-    if ui
-        .menu_item_config("Modify")
-        .enabled(jt.supports_modify())
-        .build()
-    {
+    if crate::accessibility::menu_item_enabled(ui, "Modify", jt.supports_modify()) {
         push_joint(actions, Act::OpenModify(entry.id));
     }
     let lp_enabled = jt.supports_lock_protect() && !entry.suppressed;
-    if ui
-        .menu_item_config("Lock")
-        .selected(entry.locked)
-        .enabled(lp_enabled)
-        .build()
-    {
+    if menu_item_sel_en(ui, "Lock", entry.locked, lp_enabled) {
         push_joint(actions, Act::ToggleLock(entry.id));
     }
-    if ui
-        .menu_item_config("Protect")
-        .selected(entry.protected)
-        .enabled(lp_enabled)
-        .build()
-    {
+    if menu_item_sel_en(ui, "Protect", entry.protected, lp_enabled) {
         push_joint(actions, Act::ToggleProtect(entry.id));
     }
-    if ui
-        .menu_item_config("Suppress")
-        .selected(entry.suppressed)
-        .build()
-    {
+    if crate::accessibility::menu_item_selected(ui, "Suppress", entry.suppressed) {
         push_joint(actions, Act::ToggleSuppress(entry.id));
     }
-    if ui
-        .menu_item_config("Visibility")
-        .selected(entry.visible)
-        .build()
-    {
+    if crate::accessibility::menu_item_selected(ui, "Visibility", entry.visible) {
         push_joint(actions, Act::ToggleVisibility(entry.id));
     }
-    if ui.menu_item("Other Half") {
+    if crate::accessibility::menu_item(ui, "Other Half") {
         push_joint(
             actions,
             Act::OtherHalf {
@@ -405,9 +378,19 @@ fn joint_context_menu(
             },
         );
     }
-    if ui.menu_item("Delete") {
+    if crate::accessibility::menu_item(ui, "Delete") {
         push(actions, GuiAssemblyConstraintAction::Delete(entry.id));
     }
+}
+
+fn menu_item_sel_en(ui: &Ui, label: &str, selected: bool, enabled: bool) -> bool {
+    let clicked = ui
+        .menu_item_config(label)
+        .selected(selected)
+        .enabled(enabled)
+        .build();
+    crate::accessibility::record_list_item(ui, label, enabled);
+    clicked
 }
 
 fn push_joint(actions: &mut Vec<GuiShellAction>, action: crate::GuiAssemblyJointAction) {

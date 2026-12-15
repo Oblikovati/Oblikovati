@@ -2,7 +2,7 @@
 //! Status and File Names stage UI controls for Assembly Mirror Components.
 use super::{AssemblyMirrorDialog, AssemblyMirrorRow};
 use crate::{
-    GuiAssemblyMirrorAction, GuiAssemblyMirrorStage, GuiCommandState, GuiShellAction, widget_abi,
+    GuiAssemblyMirrorAction, GuiAssemblyMirrorStage, GuiCommandState, GuiShellAction,
 };
 use imgui::{Condition, StyleColor, Ui};
 use oblikovati_model::assembly_mirror::{
@@ -42,8 +42,18 @@ impl AssemblyMirrorDialog {
         ui.separator();
         self.draw_mirror_plane(ui, actions);
         ui.separator();
-        ui.checkbox("Mirror Relationships", &mut self.mirror_relationships);
-        ui.checkbox("Ground New Components", &mut self.ground_new_components);
+        crate::accessibility::checkbox(
+            ui,
+            "Mirror Relationships",
+            &mut self.mirror_relationships,
+            true,
+        );
+        crate::accessibility::checkbox(
+            ui,
+            "Ground New Components",
+            &mut self.ground_new_components,
+            true,
+        );
         self.draw_additional_options(ui);
         ui.separator();
         self.draw_status_footer(ui, actions);
@@ -52,7 +62,9 @@ impl AssemblyMirrorDialog {
     fn draw_hierarchy(&mut self, ui: &Ui, state: &GuiCommandState) {
         ui.text("Components");
         let root_name = self.assembly_display_name(state);
-        if let Some(_root) = ui.tree_node_config(&root_name).default_open(true).push() {
+        let token = ui.tree_node_config(&root_name).default_open(true).push();
+        crate::accessibility::record_tree_item(ui, &root_name, true);
+        if let Some(_root) = token {
             if self.rows.is_empty() {
                 ui.text_disabled("(select components in browser)");
             } else {
@@ -72,7 +84,9 @@ impl AssemblyMirrorDialog {
         ui.text_colored(color, marker);
         ui.same_line_with_spacing(0.0, 6.0);
         let label = format!("{}##asm-mirror-row-{idx}", row.occurrence_name);
-        if ui.selectable_config(&label).selected(selected).build() {
+        let clicked = ui.selectable_config(&label).selected(selected).build();
+        crate::accessibility::record_tree_item(ui, &row.occurrence_name, true);
+        if clicked {
             self.selected_row = Some(idx);
         }
     }
@@ -110,7 +124,7 @@ impl AssemblyMirrorDialog {
             }
             let is_current = active_status == Some(status);
             let _tint = is_current.then(|| ui.push_style_color(StyleColor::Button, color));
-            if widget_abi::button(ui, label, [btn_w, 22.0])
+            if crate::accessibility::button(ui, label, [btn_w, 22.0], has_selection)
                 && let Some(row_idx) = self.selected_row
                 && let Some(row) = self.rows.get_mut(row_idx)
             {
@@ -142,7 +156,7 @@ impl AssemblyMirrorDialog {
             let active_bg = ui.style_color(StyleColor::ButtonActive);
             let _tint = selected.then(|| ui.push_style_color(StyleColor::Button, active_bg));
             let label = format!("{}##asm-mirror-plane-{idx}", plane.label());
-            if widget_abi::button(ui, &label, [btn_w, 22.0]) {
+            if crate::accessibility::button(ui, &label, [btn_w, 22.0], true) {
                 self.select_plane(plane, actions);
             }
         }
@@ -154,32 +168,39 @@ impl AssemblyMirrorDialog {
         } else {
             "Options >>##asm-mirror-more"
         };
-        if widget_abi::button(ui, toggle_label, [100.0, 22.0]) {
+        if crate::accessibility::button(ui, toggle_label, [100.0, 22.0], true) {
             self.options_expanded = !self.options_expanded;
         }
         if !self.options_expanded {
             return;
         }
-        ui.checkbox(
+        crate::accessibility::checkbox(
+            ui,
             "Reuse Standard Content and Factory Parts",
             &mut self.reuse_standard_content,
+            true,
         );
         ui.text("Preview");
-        ui.checkbox("Mirrored", &mut self.preview_mirrored);
-        ui.checkbox("Reused", &mut self.preview_reused);
-        ui.checkbox("Standard Content", &mut self.preview_standard_content);
+        crate::accessibility::checkbox(ui, "Mirrored", &mut self.preview_mirrored, true);
+        crate::accessibility::checkbox(ui, "Reused", &mut self.preview_reused, true);
+        crate::accessibility::checkbox(
+            ui,
+            "Standard Content",
+            &mut self.preview_standard_content,
+            true,
+        );
     }
 
     fn draw_status_footer(&mut self, ui: &Ui, actions: &mut Vec<GuiShellAction>) {
         let can_next = self.can_advance_to_file_names();
         {
             let _disabled = ui.begin_disabled(!can_next);
-            if widget_abi::button(ui, "Next", [72.0, 24.0]) && can_next {
+            if crate::accessibility::button(ui, "Next", [72.0, 24.0], can_next) && can_next {
                 self.stage = GuiAssemblyMirrorStage::FileNames;
             }
         }
         ui.same_line_with_spacing(0.0, 6.0);
-        if widget_abi::button(ui, "Cancel", [72.0, 24.0]) {
+        if crate::accessibility::button(ui, "Cancel", [72.0, 24.0], true) {
             self.close(actions);
         }
     }
@@ -192,7 +213,12 @@ impl AssemblyMirrorDialog {
     ) {
         ui.text("File Names");
         ui.separator();
-        ui.checkbox("Create New Assembly", &mut self.create_new_assembly);
+        crate::accessibility::checkbox(
+            ui,
+            "Create New Assembly",
+            &mut self.create_new_assembly,
+            true,
+        );
         self.draw_file_name_rule(ui);
         ui.spacing();
         self.draw_file_names_table(ui, state);
@@ -210,6 +236,7 @@ impl AssemblyMirrorDialog {
         ui.set_next_item_width(input_w);
         ui.input_text("##asm-mirror-file-name-rule", &mut self.file_name_rule)
             .build();
+        crate::accessibility::record_input(ui, "File Name", true);
         if empty_rule {
             ui.same_line_with_spacing(0.0, 4.0);
             ui.text_colored(WARNING_COLOR, "!");
@@ -218,7 +245,7 @@ impl AssemblyMirrorDialog {
             }
         }
         ui.same_line_with_spacing(0.0, 4.0);
-        if widget_abi::button(ui, "Tokens##asm-mirror-tokens", [token_w, 22.0]) {
+        if crate::accessibility::button(ui, "Tokens##asm-mirror-tokens", [token_w, 22.0], true) {
             ui.open_popup(TOKEN_POPUP);
         }
         self.draw_token_menu(ui);
@@ -237,12 +264,12 @@ impl AssemblyMirrorDialog {
             ("Source File Name", "<Source File Name>"),
             ("Unique Number", "<Unique Number>"),
         ] {
-            if ui.menu_item(label) {
+            if crate::accessibility::menu_item(ui, label) {
                 self.file_name_rule.push_str(token);
             }
         }
         ui.separator();
-        if ui.menu_item("Reset") {
+        if crate::accessibility::menu_item(ui, "Reset") {
             self.file_name_rule = DEFAULT_MIRROR_FILE_NAME_RULE.to_owned();
         }
     }
@@ -300,14 +327,14 @@ impl AssemblyMirrorDialog {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        if widget_abi::button(ui, "Return to Selection", [130.0, 24.0]) {
+        if crate::accessibility::button(ui, "Return to Selection", [130.0, 24.0], true) {
             self.stage = GuiAssemblyMirrorStage::Status;
         }
         ui.same_line_with_spacing(0.0, 6.0);
         let can_ok = self.can_accept(state);
         {
             let _disabled = ui.begin_disabled(!can_ok);
-            if widget_abi::button(ui, "OK", [64.0, 24.0])
+            if crate::accessibility::button(ui, "OK", [64.0, 24.0], can_ok)
                 && can_ok
                 && let Some(request) = self.build_commit_request(state)
             {
@@ -319,7 +346,7 @@ impl AssemblyMirrorDialog {
             }
         }
         ui.same_line_with_spacing(0.0, 6.0);
-        if widget_abi::button(ui, "Cancel", [64.0, 24.0]) {
+        if crate::accessibility::button(ui, "Cancel", [64.0, 24.0], true) {
             self.close(actions);
         }
     }

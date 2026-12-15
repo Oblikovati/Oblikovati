@@ -51,6 +51,7 @@ fn occurrence_leaf(
     if ui.selectable_config(&row.name).selected(selected).build() {
         select_occurrence(state, row, actions);
     }
+    crate::accessibility::record_tree_item(ui, &row.name, !row.suppressed);
     occurrence_menu(ui, state, row, view, actions);
     occurrence_badges(ui, row);
 }
@@ -90,6 +91,7 @@ fn occurrence_branch(
         None if force_open => node.opened(true, imgui::Condition::Always).push(),
         None => node.push(),
     };
+    crate::accessibility::record_tree_item(ui, &row.name, !row.suppressed);
     if ui.is_item_hovered() && ui.is_mouse_double_clicked(MouseButton::Left) {
         actions.push(GuiShellAction::AssemblyInPlace(
             GuiAssemblyInPlaceAction::EnterInPlaceEdit {
@@ -222,51 +224,28 @@ fn occurrence_menu(
         draw_virtual_occurrence_menu(ui, state, row, top_level_ready, view, actions);
         return;
     }
-    let _ = ui
-        .menu_item_config("Open File Location")
-        .enabled(top_level_ready)
-        .build();
-    let _ = ui
-        .menu_item_config("Copy File Path")
-        .enabled(top_level_ready)
-        .build();
-    let _ = ui
-        .menu_item_config("Delete")
-        .enabled(top_level_ready)
-        .build();
-    let _ = ui.menu_item_config("Undo Isolate").enabled(false).build();
-    let _ = ui
-        .menu_item_config("Show Relationships")
-        .enabled(false)
-        .build();
+    let _ = crate::accessibility::menu_item_enabled(ui, "Open File Location", top_level_ready);
+    let _ = crate::accessibility::menu_item_enabled(ui, "Copy File Path", top_level_ready);
+    let _ = crate::accessibility::menu_item_enabled(ui, "Delete", top_level_ready);
+    let _ = crate::accessibility::menu_item_enabled(ui, "Undo Isolate", false);
+    let _ = crate::accessibility::menu_item_enabled(ui, "Show Relationships", false);
     ui.separator();
     let free_move = GuiShellAction::AssemblyPlacement(crate::GuiAssemblyPlacementAction::FreeMove(
         crate::GuiAssemblyFreeMoveAction::StartForOccurrence(row.path.clone()),
     ));
-    if ui
-        .menu_item_config("Free Move")
-        .enabled(top_level_ready && free_move.enabled(state))
-        .build()
-    {
+    if crate::accessibility::menu_item_enabled(
+        ui,
+        "Free Move",
+        top_level_ready && free_move.enabled(state),
+    ) {
         actions.push(free_move);
     }
-    let _ = ui
-        .menu_item_config("Free Rotate")
-        .enabled(top_level_ready)
-        .build();
-    let _ = ui
-        .menu_item_config("Representation")
-        .enabled(top_level_ready)
-        .build();
-    let _ = ui.menu_item_config("Substitute").enabled(false).build();
+    let _ = crate::accessibility::menu_item_enabled(ui, "Free Rotate", top_level_ready);
+    let _ = crate::accessibility::menu_item_enabled(ui, "Representation", top_level_ready);
+    let _ = crate::accessibility::menu_item_enabled(ui, "Substitute", false);
     draw_bom_structure_submenu(ui, row, top_level_ready, actions);
     ui.separator();
-    if ui
-        .menu_item_config("Visibility")
-        .selected(!row.hidden)
-        .enabled(top_level_ready)
-        .build()
-    {
+    if menu_item_sel_en(ui, "Visibility", !row.hidden, top_level_ready) {
         actions.push(GuiShellAction::BrowserChoice {
             document: state.document.unwrap_or(0),
             choice: crate::GuiBrowserChoice::SetOccurrenceVisible {
@@ -275,12 +254,7 @@ fn occurrence_menu(
             },
         });
     }
-    if ui
-        .menu_item_config("Grounded")
-        .selected(row.grounded)
-        .enabled(top_level_ready)
-        .build()
-    {
+    if menu_item_sel_en(ui, "Grounded", row.grounded, top_level_ready) {
         actions.push(GuiShellAction::BrowserChoice {
             document: state.document.unwrap_or(0),
             choice: crate::GuiBrowserChoice::SetOccurrenceGrounded {
@@ -289,12 +263,7 @@ fn occurrence_menu(
             },
         });
     }
-    if ui
-        .menu_item_config("Enabled")
-        .selected(!row.disabled)
-        .enabled(top_level_ready)
-        .build()
-    {
+    if menu_item_sel_en(ui, "Enabled", !row.disabled, top_level_ready) {
         actions.push(GuiShellAction::BrowserChoice {
             document: state.document.unwrap_or(0),
             choice: crate::GuiBrowserChoice::SetOccurrenceEnabled {
@@ -303,12 +272,7 @@ fn occurrence_menu(
             },
         });
     }
-    if ui
-        .menu_item_config("Suppress")
-        .selected(row.suppressed)
-        .enabled(top_level_ready)
-        .build()
-    {
+    if menu_item_sel_en(ui, "Suppress", row.suppressed, top_level_ready) {
         view.occurrence_suppression.request(
             state.document.unwrap_or(0),
             row.path.clone(),
@@ -316,32 +280,32 @@ fn occurrence_menu(
         );
     }
     ui.separator();
-    if ui
-        .menu_item_config("Properties")
-        .enabled(top_level_ready)
-        .build()
-    {
+    if crate::accessibility::menu_item_enabled(ui, "Properties", top_level_ready) {
         actions.push(GuiShellAction::AssemblyInPlace(
             GuiAssemblyInPlaceAction::OpenOccurrenceProperties {
                 path: row.path.clone(),
             },
         ));
     }
-    let _ = ui
-        .menu_item_config("Instance Properties")
-        .enabled(top_level_ready)
-        .build();
-    if ui
-        .menu_item_config("iProperties")
-        .enabled(GuiShellAction::OpenIProperties.enabled(state))
-        .build()
-    {
+    let _ = crate::accessibility::menu_item_enabled(ui, "Instance Properties", top_level_ready);
+    if crate::accessibility::menu_item_enabled(
+        ui,
+        "iProperties",
+        GuiShellAction::OpenIProperties.enabled(state),
+    ) {
         actions.push(GuiShellAction::OpenIProperties);
     }
-    let _ = ui
-        .menu_item_config("AEC Properties")
-        .enabled(top_level_ready)
+    let _ = crate::accessibility::menu_item_enabled(ui, "AEC Properties", top_level_ready);
+}
+
+fn menu_item_sel_en(ui: &Ui, label: &str, selected: bool, enabled: bool) -> bool {
+    let clicked = ui
+        .menu_item_config(label)
+        .selected(selected)
+        .enabled(enabled)
         .build();
+    crate::accessibility::record_list_item(ui, label, enabled);
+    clicked
 }
 
 fn draw_virtual_occurrence_menu(
@@ -352,38 +316,24 @@ fn draw_virtual_occurrence_menu(
     view: &mut BrowserView,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let _ = ui.menu_item_config("Open").enabled(false).build();
-    let _ = ui.menu_item_config("Copy").enabled(top_level_ready).build();
-    let _ = ui
-        .menu_item_config("Add to New Folder")
-        .enabled(top_level_ready)
-        .build();
+    let _ = crate::accessibility::menu_item_enabled(ui, "Open", false);
+    let _ = crate::accessibility::menu_item_enabled(ui, "Copy", top_level_ready);
+    let _ = crate::accessibility::menu_item_enabled(ui, "Add to New Folder", top_level_ready);
     if let Some(_comp) = ui.begin_menu("Component") {
-        let _ = ui.menu_item_config("Substitute").enabled(false).build();
+        let _ = crate::accessibility::menu_item_enabled(ui, "Substitute", false);
     }
-    let _ = ui.menu_item_config("Substitute").enabled(false).build();
+    crate::accessibility::record_list_item(ui, "Component", true);
+    let _ = crate::accessibility::menu_item_enabled(ui, "Substitute", false);
     draw_bom_structure_submenu(ui, row, top_level_ready, actions);
-    let _ = ui
-        .menu_item_config("Component Settings")
-        .enabled(top_level_ready)
-        .build();
-    if ui
-        .menu_item_config("Suppress")
-        .selected(row.suppressed)
-        .enabled(top_level_ready)
-        .build()
-    {
+    let _ = crate::accessibility::menu_item_enabled(ui, "Component Settings", top_level_ready);
+    if menu_item_sel_en(ui, "Suppress", row.suppressed, top_level_ready) {
         view.occurrence_suppression.request(
             state.document.unwrap_or(0),
             row.path.clone(),
             !row.suppressed,
         );
     }
-    if ui
-        .menu_item_config("Properties")
-        .enabled(top_level_ready)
-        .build()
-    {
+    if crate::accessibility::menu_item_enabled(ui, "Properties", top_level_ready) {
         actions.push(GuiShellAction::AssemblyInPlace(
             GuiAssemblyInPlaceAction::OpenOccurrenceProperties {
                 path: row.path.clone(),
@@ -398,7 +348,9 @@ fn draw_bom_structure_submenu(
     enabled: bool,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let Some(_sub) = ui.begin_menu_with_enabled("BOM Structure", enabled) else {
+    let sub = ui.begin_menu_with_enabled("BOM Structure", enabled);
+    crate::accessibility::record_list_item(ui, "BOM Structure", enabled);
+    let Some(_sub) = sub else {
         return;
     };
     let overridden =
@@ -413,11 +365,7 @@ fn draw_bom_structure_submenu(
     } else {
         format!("Default ({default_name})")
     };
-    if ui
-        .menu_item_config(&default_label)
-        .selected(!overridden)
-        .build()
-    {
+    if crate::accessibility::menu_item_selected(ui, &default_label, !overridden) {
         actions.push(GuiShellAction::AssemblyInPlace(
             GuiAssemblyInPlaceAction::SetOccurrenceBomStructure {
                 path: row.path.clone(),
@@ -425,11 +373,11 @@ fn draw_bom_structure_submenu(
             },
         ));
     }
-    if ui
-        .menu_item_config("Reference")
-        .selected(overridden && row.bom_override.eq_ignore_ascii_case("Reference"))
-        .build()
-    {
+    if crate::accessibility::menu_item_selected(
+        ui,
+        "Reference",
+        overridden && row.bom_override.eq_ignore_ascii_case("Reference"),
+    ) {
         actions.push(GuiShellAction::AssemblyInPlace(
             GuiAssemblyInPlaceAction::SetOccurrenceBomStructure {
                 path: row.path.clone(),

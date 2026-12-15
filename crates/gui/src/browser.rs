@@ -129,10 +129,12 @@ impl BrowserTree<'_> {
     }
     fn branch(&self, label: &str, default_open: bool) -> Option<imgui::TreeNodeToken<'_>> {
         let node = self.ui.tree_node_config(label).default_open(default_open);
-        match self.expansion {
+        let token = match self.expansion {
             Some(open) => node.opened(open, imgui::Condition::Always).push(),
             None => node.push(),
-        }
+        };
+        crate::accessibility::record_tree_item(self.ui, label, true);
+        token
     }
     fn modeling(
         &self,
@@ -179,14 +181,12 @@ impl BrowserTree<'_> {
             crate::shape_generator::browser::promoted_part_row(self.ui, sg);
         }
         if self.browser.kind == GuiBrowserKind::Assembly {
-            self.occurrences(&self.browser.occurrences, view, actions);
-            browser_assembly_patterns::draw_component_patterns(
-                self.ui,
-                self.state,
-                self.browser,
-                &self.browser.component_patterns,
-                view,
+            browser_occurrences::draw_occurrences(
+                self.ui, self.state, self.browser, &self.browser.occurrences, self.expansion, view,
                 actions,
+            );
+            browser_assembly_patterns::draw_component_patterns(
+                self.ui, self.state, self.browser, &self.browser.component_patterns, view, actions,
             );
         }
         if self.browser.has_origin {
@@ -205,7 +205,9 @@ impl BrowserTree<'_> {
         } else {
             reps_node.opened(view.auto_expand_representations(), imgui::Condition::Once)
         };
-        if let Some(_reps) = reps_node.push() {
+        let reps_token = reps_node.push();
+        crate::accessibility::record_tree_item(self.ui, "Representations", true);
+        if let Some(_reps) = reps_token {
             self.ui.text_disabled("Model State: Primary");
             self.ui.text_disabled("View: Default");
             self.ui.text_disabled("Position");
@@ -228,22 +230,6 @@ impl BrowserTree<'_> {
             self.ui, self.state, actions,
         );
         self.modeling("End of Assembly", view, actions);
-    }
-    fn occurrences(
-        &self,
-        rows: &[GuiBrowserOccurrence],
-        view: &mut BrowserView,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        browser_occurrences::draw_occurrences(
-            self.ui,
-            self.state,
-            self.browser,
-            rows,
-            self.expansion,
-            view,
-            actions,
-        );
     }
     fn drawing(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
         let drawing = self
@@ -356,6 +342,7 @@ impl BrowserTree<'_> {
             (None, false, false, None) => node,
         };
         let token = node.push();
+        crate::accessibility::record_tree_item(self.ui, "Origin", true);
         view.origin_open = token.is_some();
         browser_origin::origin_branch_menu(self.ui, view);
         if let Some(_origin) = token {

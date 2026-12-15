@@ -53,6 +53,7 @@ fn draw_header_row(
         }
         let header_id = format!("{}##bom-col-hdr-{index}", col.label());
         let _ = ui.button_with_size(&header_id, [width, ROW_HEIGHT]);
+        crate::accessibility::record_button(ui, col.label(), true);
         if ui.is_item_clicked_with_button(imgui::MouseButton::Right) {
             dialog.context_column = Some(col.clone());
             ui.open_popup("##bom-col-header-menu");
@@ -103,12 +104,13 @@ fn draw_body_rows(
                 .as_ref()
                 .is_some_and(|(r, c)| *r == row_index && c == col);
             let cell_id = format!("{display_text}##bom-cell-{row_index}-{col_index}");
-            if ui
+            let chosen = ui
                 .selectable_config(&cell_id)
                 .selected(selected)
                 .size([width, ROW_HEIGHT])
-                .build()
-            {
+                .build();
+            crate::accessibility::record_list_item(ui, &full_text, true);
+            if chosen {
                 clicked_cell = Some((row_index, col.clone(), full_text));
             }
         }
@@ -124,7 +126,7 @@ fn draw_column_header_menu(ui: &Ui, dialog: &mut AssemblyBomDialog) {
         return;
     };
     let target = dialog.context_column.clone();
-    if ui.menu_item("Sort Ascending")
+    if crate::accessibility::menu_item(ui, "Sort Ascending")
         && let Some(col) = target.clone()
     {
         dialog.sort_spec.clear();
@@ -134,7 +136,7 @@ fn draw_column_header_menu(ui: &Ui, dialog: &mut AssemblyBomDialog) {
         };
         dialog.apply_sort_to_active();
     }
-    if ui.menu_item("Sort Descending")
+    if crate::accessibility::menu_item(ui, "Sort Descending")
         && let Some(col) = target.clone()
     {
         dialog.sort_spec.clear();
@@ -144,23 +146,23 @@ fn draw_column_header_menu(ui: &Ui, dialog: &mut AssemblyBomDialog) {
         };
         dialog.apply_sort_to_active();
     }
-    let _ = ui.menu_item("Runtime Column Customization");
-    if ui.menu_item("Clear Sort") {
+    let _ = crate::accessibility::menu_item(ui, "Runtime Column Customization");
+    if crate::accessibility::menu_item(ui, "Clear Sort") {
         dialog.sort_spec.clear();
     }
     ui.separator();
-    if ui
-        .menu_item_config("Best Fit (all columns)")
-        .selected(dialog.best_fit_all)
-        .build()
-    {
+    if crate::accessibility::menu_item_selected(
+        ui,
+        "Best Fit (all columns)",
+        dialog.best_fit_all,
+    ) {
         dialog.best_fit_all = !dialog.best_fit_all;
         if dialog.best_fit_all {
             dialog.column_widths.clear();
         }
     }
     let best_fit_disabled = ui.begin_disabled(dialog.best_fit_all);
-    if ui.menu_item("Best Fit")
+    if crate::accessibility::menu_item_enabled(ui, "Best Fit", !dialog.best_fit_all)
         && let Some(col) = target
     {
         dialog
@@ -169,10 +171,10 @@ fn draw_column_header_menu(ui: &Ui, dialog: &mut AssemblyBomDialog) {
     }
     drop(best_fit_disabled);
     ui.separator();
-    if ui.menu_item("Add Custom iProperty Columns") {
+    if crate::accessibility::menu_item(ui, "Add Custom iProperty Columns") {
         dialog.modals.open_custom_props(&dialog.custom_columns);
     }
-    let _ = ui.menu_item("Add Instance Property Columns");
+    let _ = crate::accessibility::menu_item(ui, "Add Instance Property Columns");
 }
 
 fn truncate_to_width(ui: &Ui, text: &str, max_width: f32) -> String {

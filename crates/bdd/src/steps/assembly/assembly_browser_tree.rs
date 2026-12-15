@@ -3,15 +3,20 @@
 
 use crate::{
     steps::assembly::helpers::{
-        capture_assembly_frame, ensure_assembly_document, get_flag, list_occurrences,
-        open_assembly_fixture, set_flag,
+        assert_widget_absent, capture_assembly_frame, double_click_widget_live,
+        ensure_assembly_document, list_occurrences, open_assembly_fixture, wait_for_widget,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 
-fn branch_flag_key(branch: &str) -> String {
-    format!("browser.expanded.{branch}")
+fn branch_child_label(branch: &str) -> &'static str {
+    match branch.trim() {
+        "Representations" => "Model State",
+        "Origin" => "XY Plane",
+        "Relationships" => "Rigid",
+        _ => "Model State: [Primary]",
+    }
 }
 
 #[given(
@@ -25,49 +30,36 @@ fn suppression_two_occurrences_active(world: &mut BddWorld) {
         "expected LayoutComponent:1 occurrence in suppression-two-occurrences.oad, got {:?}",
         world.assembly.occurrence_names
     );
-    set_flag(world, &branch_flag_key("Representations"), true);
-    set_flag(world, &branch_flag_key("LayoutComponent:1"), false);
     capture_assembly_frame(world, "assembly-browser-tree-baseline");
 }
 
 #[given(regex = r"^the (.+) browser branch is expanded$")]
 fn browser_branch_is_expanded(world: &mut BddWorld, branch: String) {
     ensure_assembly_document(world);
-    set_flag(world, &branch_flag_key(&branch), true);
+    wait_for_widget(world, &branch);
+    wait_for_widget(world, branch_child_label(&branch));
 }
 
 #[when(regex = r"^the user activates the collapse control for (.+)$")]
 fn activate_collapse_control(world: &mut BddWorld, branch: String) {
-    assert!(
-        get_flag(world, &branch_flag_key(&branch)),
-        "expected browser branch {branch:?} to be expanded before collapsing"
-    );
-    set_flag(world, &branch_flag_key(&branch), false);
+    wait_for_widget(world, branch_child_label(&branch));
+    double_click_widget_live(world, &branch);
 }
 
 #[when(regex = r"^the user activates the expand control for (.+)$")]
 fn activate_expand_control(world: &mut BddWorld, branch: String) {
-    assert!(
-        !get_flag(world, &branch_flag_key(&branch)),
-        "expected browser branch {branch:?} to be collapsed before expanding"
-    );
-    set_flag(world, &branch_flag_key(&branch), true);
+    assert_widget_absent(world, branch_child_label(&branch));
+    double_click_widget_live(world, &branch);
 }
 
 #[then(regex = r"^the child rows of (.+) are hidden$")]
 fn child_rows_are_hidden(world: &mut BddWorld, branch: String) {
-    assert!(
-        !get_flag(world, &branch_flag_key(&branch)),
-        "expected child rows of {branch:?} to be hidden"
-    );
+    assert_widget_absent(world, branch_child_label(&branch));
 }
 
 #[then(regex = r"^the child rows of (.+) are shown again$")]
 fn child_rows_are_shown_again(world: &mut BddWorld, branch: String) {
-    assert!(
-        get_flag(world, &branch_flag_key(&branch)),
-        "expected child rows of {branch:?} to be shown again"
-    );
+    wait_for_widget(world, branch_child_label(&branch));
 }
 
 #[then("the assembly viewport remains unchanged")]

@@ -66,6 +66,7 @@ impl OccurrencePropertiesDialog {
         if let Some(_win) =
             Self::dockable_window(ui, OCCURRENCE_PROPERTIES_TITLE, &mut open).begin()
         {
+            crate::accessibility::record_dialog(ui, OCCURRENCE_PROPERTIES_TITLE);
             if let Some(_tabs) = ui.tab_bar("##occurrence-props-tabs") {
                 if let Some(_tab) = ui.tab_item("Summary") {
                     ui.text(format!("Title: {}", snapshot.part_number));
@@ -79,6 +80,7 @@ impl OccurrencePropertiesDialog {
                     ui.input_text("##occ-prop-part-number", &mut pn)
                         .read_only(true)
                         .build();
+                    crate::accessibility::record_input(ui, "Part Number", true);
                 }
                 if let Some(_tab) = ui.tab_item("Status") {
                     ui.text("Design State: Work In Progress");
@@ -94,7 +96,9 @@ impl OccurrencePropertiesDialog {
                 }
             }
             ui.separator();
-            if ui.button_with_size("Close", [80., 0.]) {
+            let close_btn = ui.button_with_size("Close", [80., 0.]);
+            crate::accessibility::record_button(ui, "Close", true);
+            if close_btn {
                 close_clicked = true;
             }
         }
@@ -117,7 +121,7 @@ fn draw_occurrence_tab(
     ui.text(format!("BOM Structure: {}", snapshot.bom_structure_display));
     ui.separator();
     let mut suppressed = snapshot.suppressed;
-    if ui.checkbox("Suppress", &mut suppressed) {
+    if crate::accessibility::checkbox(ui, "Suppress", &mut suppressed, true) {
         actions.push(GuiShellAction::BrowserChoice {
             document: state.document.unwrap_or(0),
             choice: GuiBrowserChoice::SetOccurrenceSuppressed {
@@ -126,13 +130,14 @@ fn draw_occurrence_tab(
             },
         });
     }
-    let disabled = ui.begin_disabled(snapshot.virtual_);
+    let non_virtual = !snapshot.virtual_;
+    let disabled = ui.begin_disabled(!non_virtual);
     let mut visible = true;
-    let _ = ui.checkbox("Visible", &mut visible);
+    let _ = crate::accessibility::checkbox(ui, "Visible", &mut visible, non_virtual);
     let mut enabled = true;
-    let _ = ui.checkbox("Enabled", &mut enabled);
+    let _ = crate::accessibility::checkbox(ui, "Enabled", &mut enabled, non_virtual);
     let mut grounded = false;
-    let _ = ui.checkbox("Grounded", &mut grounded);
+    let _ = crate::accessibility::checkbox(ui, "Grounded", &mut grounded, non_virtual);
     ui.text("Appearance:");
     ui.same_line();
     let mut appearance = "As Material".to_owned();
@@ -140,6 +145,7 @@ fn draw_occurrence_tab(
     ui.input_text("##occ-prop-appearance", &mut appearance)
         .read_only(true)
         .build();
+    crate::accessibility::record_input(ui, "Appearance", non_virtual);
     ui.text("Offset from Parent Assembly Origin:");
     for label in ["X", "Y", "Z", "Rx", "Ry", "Rz"] {
         let mut zero = "0.000".to_owned();
@@ -149,6 +155,7 @@ fn draw_occurrence_tab(
         ui.input_text(format!("##occ-offset-{label}"), &mut zero)
             .read_only(true)
             .build();
+        crate::accessibility::record_input(ui, label, non_virtual);
     }
     drop(disabled);
 }
