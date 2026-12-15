@@ -2,10 +2,7 @@
 use super::{Sketch2D, SketchError};
 
 /// Persistent local entity identity supplied by the owning document, never by solver order.
-#[derive(
-    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
-)]
-pub struct SketchEntityId(pub u64);
+pub use oblikovati_foundation::SketchLocalEntityId as SketchEntityId;
 /// Planar coordinates in the owning document's working length unit.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]

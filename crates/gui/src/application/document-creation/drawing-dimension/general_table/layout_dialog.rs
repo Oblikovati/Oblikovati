@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dockable Table Layout dialog for title, text styles, heading band, direction, and wrapping.
+use crate::declarative::view_models::drawing::{
+    GuiDrawingGeneralTableDefinition as DrawingGeneralTableDefinition,
+    GuiTableAutoWrapMode as TableAutoWrapMode, GuiTableDirection as TableDirection,
+    GuiTableHeadingPlacement as TableHeadingPlacement, GuiTableWrapDirection as TableWrapDirection,
+};
 use crate::dockable_lifecycle::DockableState;
 use crate::dockable_window::DockableWindow;
 use imgui::Ui;
-use oblikovati_model::drawing::{
-    DrawingGeneralTableDefinition, TableAutoWrapMode, TableDirection, TableHeadingPlacement,
-    TableWrapDirection,
-};
 
 pub(crate) const TABLE_LAYOUT_WINDOW: &str = "Table Layout###drawing-general-table-layout";
 

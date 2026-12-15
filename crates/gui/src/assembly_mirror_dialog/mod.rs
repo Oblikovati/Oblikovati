@@ -8,6 +8,11 @@ pub use types::{
     GuiAssemblyMirrorRequest, GuiAssemblyMirrorStage,
 };
 
+use crate::declarative::view_models::assembly_dialogs::{
+    DEFAULT_MIRROR_FILE_NAME_RULE, GuiAssemblyMirrorPlane as AssemblyMirrorPlane,
+    GuiAssemblyMirrorStatus as AssemblyMirrorStatus,
+    GuiMirrorFileNameTokens as MirrorFileNameTokens, evaluate_file_name_rule,
+};
 use crate::{
     GuiCommandState, GuiShellAction,
     application::document_creation::workspaces::WorkspaceArea,
@@ -15,10 +20,6 @@ use crate::{
     dockable_window::DockableWindow,
 };
 use imgui::{Condition, Ui};
-use oblikovati_model::assembly_mirror::{
-    AssemblyMirrorPlane, AssemblyMirrorStatus, DEFAULT_MIRROR_FILE_NAME_RULE, MirrorFileNameTokens,
-    evaluate_file_name_rule,
-};
 use std::path::Path;
 
 const DIALOG_TITLE: &str = "Mirror Components";

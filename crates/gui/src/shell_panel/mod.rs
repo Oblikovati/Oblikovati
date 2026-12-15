@@ -3,15 +3,12 @@
 mod controls;
 pub mod types;
 
+use crate::declarative::view_models::feature::{
+    ShellApproximationTolerance, ShellApproximationType, ShellDirection, ShellOptions, ShellType,
+};
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::{
-    FeatureId,
-    shell::{
-        ShellApproximationTolerance, ShellApproximationType, ShellDirection, ShellOptions,
-        ShellType,
-    },
-};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 pub use types::{
     GuiShellOverrideSet, GuiShellPickMode, GuiShellV2Action, GuiShellV2EditSeed, GuiShellV2Pick,
     GuiShellV2Preview, GuiShellV2PreviewState, GuiShellV2Request,

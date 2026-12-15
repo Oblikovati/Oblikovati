@@ -7,7 +7,7 @@ use oblikovati_api::types::{
     MODEL_VALUE_NOMINAL, ModelValueType, TOLERANCE_DEFAULT, TOLERANCE_DEVIATION,
     TOLERANCE_LIMITS_FITS_SHOW_SIZE, TOLERANCE_SYMMETRIC, Tolerance, ToleranceType,
 };
-use oblikovati_model::parameter::standard_tolerance_for_precision;
+use oblikovati_foundation::ToleranceFormat;
 
 mod doc_settings_tab;
 mod fields;
@@ -121,7 +121,7 @@ impl GuiDimensionPropertiesDialog {
             &snap.document_settings.linear_standard_tolerance
         };
         self.committed_std_tol_display = if snap.document_settings.use_standard_tolerances {
-            standard_tolerance_for_precision(std_raw, eff_prec)
+            ToleranceFormat::standard_tolerance_for_precision(std_raw, eff_prec)
         } else {
             None
         };
@@ -147,7 +147,8 @@ impl GuiDimensionPropertiesDialog {
             } else {
                 &snap.document_settings.linear_standard_tolerance
             };
-            self.committed_std_tol_display = standard_tolerance_for_precision(std_raw, eff_prec);
+            self.committed_std_tol_display =
+                ToleranceFormat::standard_tolerance_for_precision(std_raw, eff_prec);
             if self.committed_std_tol_display.is_some() {
                 self.sync_bound_texts(snap);
                 self.dim_dirty = false;

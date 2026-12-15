@@ -5,10 +5,12 @@ use super::types::{
     GuiShapeGeneratorState, GuiSymmetryPlaneDraft,
 };
 use crate::GuiShellAction;
-use imgui::Ui;
-use oblikovati_model::shape_generator::{
-    MassTargetMode, PreserveRegionShape, ShapeGeneratorMeshSettings, ShapeGeneratorSettings,
+use crate::declarative::view_models::shape_generator::{
+    GuiMassTargetMode as MassTargetMode, GuiPreserveRegionShape as PreserveRegionShape,
+    GuiShapeGeneratorMeshSettings as ShapeGeneratorMeshSettings,
+    GuiShapeGeneratorSettings as ShapeGeneratorSettings,
 };
+use imgui::Ui;
 
 #[derive(Clone, Debug)]
 pub(super) struct SettingsDialogState {

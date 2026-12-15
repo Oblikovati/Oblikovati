@@ -6,10 +6,10 @@ use super::catalog::{
     on_thread_type_changed, sizes_for_type, validate_fields,
 };
 use super::types::{GuiThreadAction, GuiThreadPreview};
+use crate::declarative::view_models::feature::ThreadHandedness;
 use crate::feature_properties::draw_pick_pill;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::thread::ThreadHandedness;
 
 impl ThreadDialog {
     pub(super) fn draw_location_section(&mut self, ui: &Ui, local_error: Option<&str>) -> bool {

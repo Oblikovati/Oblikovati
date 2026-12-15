@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Part Modify Combine Properties panel (#3918).
-use oblikovati_model::feature::{FeatureId, combine::CombineOperation};
+use crate::declarative::view_models::feature::CombineOperation;
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// Active solid selector in the Combine Properties panel.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -8,7 +8,7 @@ use oblikovati_api::{
     types,
     wire::{MarkingMenuItem, MarkingMenuView},
 };
-use oblikovati_model::marking_menu::{MarkingMenuOverflow, MarkingMenus};
+use oblikovati_command_core::{MarkingMenuOverflow, MarkingMenus};
 
 const POPUP: &str = "##part-canvas-menu";
 const FACE_EXPORT: &str = "Export Face As...";

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Controls for the Part Modify Copy Object Properties and Redefine panels (#3918).
 use super::types::{GuiCopyObjectAction, GuiCopyObjectPickMode};
+use crate::declarative::view_models::feature::{CopyObjectMethod, CopyObjectOutput};
 use crate::{GuiShellAction, widget_abi};
 use imgui::Ui;
-use oblikovati_model::feature::copy_object::{CopyObjectMethod, CopyObjectOutput};
 
 const ACTIVE_PILL: [f32; 4] = [0.24, 0.44, 0.78, 1.0];
 const INACTIVE_PILL: [f32; 4] = [0.20, 0.22, 0.27, 1.0];

@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::declarative::view_models::sketch::{
+    GuiSketchCurveFormat, GuiSketchRectangularPatternRequest,
+};
 #[path = "commands/action.rs"]
 mod action;
 #[path = "commands/asset_kind.rs"]

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Translate native text editor offsets to authored linked field markers.
-use oblikovati_model::sketch::SketchTextFieldProjection;
+use crate::declarative::view_models::sketch::GuiSketchTextFieldProjection as SketchTextFieldProjection;
 use std::ops::Range;
 
 pub(super) struct ProjectedFieldEdit<'a> {
@@ -35,7 +35,9 @@ fn authored_boundary(view: &SketchTextFieldProjection, byte: usize, toward_end: 
 fn remap_boundary(
     view: &SketchTextFieldProjection,
     byte: usize,
-    intervals: impl Fn(&oblikovati_model::sketch::SketchTextFieldSpan) -> (&Range<usize>, &Range<usize>),
+    intervals: impl Fn(
+        &crate::declarative::view_models::sketch::GuiSketchTextFieldSpan,
+    ) -> (&Range<usize>, &Range<usize>),
     toward_end: bool,
 ) -> usize {
     let index = view

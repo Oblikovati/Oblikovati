@@ -8,7 +8,7 @@ use self::footer::{format_degrees, format_mm, parse_number_prefix};
 
 use crate::feature_properties::SessionPresets;
 use crate::{GuiCommandState, GuiShellAction};
-use oblikovati_model::feature::FeatureId;
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 pub use types::{
     GuiCircularPatternAction, GuiCircularPatternAxisRef, GuiCircularPatternComputeMethod,
     GuiCircularPatternEditSeed, GuiCircularPatternInclusion, GuiCircularPatternIrregularMember,

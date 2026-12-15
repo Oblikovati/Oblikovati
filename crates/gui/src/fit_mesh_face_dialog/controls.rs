@@ -2,10 +2,10 @@
 //! Controls for Part Surface Fit Mesh Face: Mesh Facets, Face Type, Brush Size, Tolerance, and OK/Apply/Cancel (#3918).
 use super::types::{GuiFitMeshFaceAction, GuiFitMeshFacePreview};
 use super::{FitMeshFaceDialog, sliders};
+use crate::declarative::view_models::feature::FitMeshFaceType;
 use crate::widget_abi;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::fit_mesh_face::FitMeshFaceType;
 
 const TOL_MENU_POPUP: &str = "##fit-mesh-tol-menu";
 

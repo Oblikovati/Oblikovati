@@ -85,6 +85,22 @@ impl Sketch2D {
         })
     }
 
+    /// Add an authored text entity by ID, anchor point, and style without exposing `SketchText2D`.
+    pub fn add_styled_text(
+        &mut self,
+        id: SketchEntityId,
+        anchor: SketchEntityId,
+        style: SketchTextStyle,
+    ) -> Result<(), SketchError> {
+        self.add_text(SketchText2D {
+            id,
+            anchor,
+            style,
+            parameter_bindings: Vec::new(),
+            geometry_path: None,
+        })
+    }
+
     /// Add an authored text entity after its anchor, for example `sketch.add_text(text)?`.
     pub fn add_text(&mut self, mut text: SketchText2D) -> Result<(), SketchError> {
         self.require_new_entity(text.id)?;

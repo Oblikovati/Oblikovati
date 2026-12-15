@@ -8,7 +8,7 @@ use crate::icons::GuiRibbonIcons;
 use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState};
 use imgui::Ui;
-use oblikovati_model::feature::FeatureId;
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PartDialogSync {
@@ -223,7 +223,7 @@ pub(crate) fn run_simple_part_properties_panel<W: DockableWindow>(
     slug: &str,
     size: [f32; 2],
     min_body_h: f32,
-    feature: Option<oblikovati_model::feature::FeatureId>,
+    feature: Option<oblikovati_foundation::DatumFeatureId>,
     presets_shown: &mut bool,
     preview_hidden: &mut bool,
     popup_was_open: &mut bool,

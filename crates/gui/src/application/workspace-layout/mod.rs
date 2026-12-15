@@ -138,7 +138,7 @@ impl WorkspaceLayout {
     }
     pub(crate) fn take_picked_axis_reference(
         &mut self,
-    ) -> Option<oblikovati_model::feature::work_axis::WorkAxisReference> {
+    ) -> Option<oblikovati_foundation::WorkAxisReference> {
         self.view.picked_axis_reference.take()
     }
     /// Open the Model Browser's tree filter; example: `layout.request_browser_search()`.
@@ -308,7 +308,7 @@ impl WorkspaceLayout {
     pub(crate) fn draw_selected_origin(&mut self, ui: &Ui, request: &crate::GuiFrameRequest) {
         self.view.layout_scale = request.layout_scale();
         let (vis, obj) = (&request.commands.origin_visibility, &self.object_visibility);
-        let shown = oblikovati_model::origin_visibility::OriginItem::ALL
+        let shown = oblikovati_command_core::OriginItem::ALL
             .into_iter()
             .enumerate()
             .filter(|(row, item)| vis.is_visible(*item) && obj.shows_origin_row(*row))

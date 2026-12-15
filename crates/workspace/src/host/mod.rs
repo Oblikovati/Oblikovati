@@ -2,21 +2,33 @@
 //! Unified headless `WorkspaceHost` implementing `oblikovati_api::client::Caller`
 //! with zero optional modeling builders.
 
+mod assembly_derive;
 mod assembly_drawing;
+mod clients_and_exchange;
+pub(crate) use assembly_derive::DerivedLinksState;
+pub(crate) use documents_lifecycle::HostExtState;
 mod commands_camera;
 mod documents;
+mod documents_files;
+mod documents_lifecycle;
+mod documents_metadata;
 mod params_assets;
 mod part_body;
 mod sketch;
+mod sketch_blocks_and_media;
 mod sketch_dimensions;
 mod sketch_drag;
 mod sketch_drag_policy;
+mod sketch_format_and_prefs;
+mod sketch_lifecycle;
 mod sketch_placement;
 mod sketch_queries;
 mod sketch_shapes;
+mod sketch_text_and_spline;
 mod sketch_transform;
 mod transactions;
 mod updater;
+mod wire_shell;
 
 use crate::workspace::Workspace;
 use oblikovati_api::{Error, client::Caller, wire::*};
@@ -116,6 +128,9 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
     pub fn supported_methods() -> Vec<String> {
         let mut methods = BTreeSet::new();
         insert_all(&mut methods, documents::METHODS);
+        insert_all(&mut methods, documents_metadata::METHODS);
+        insert_all(&mut methods, documents_lifecycle::METHODS);
+        insert_all(&mut methods, clients_and_exchange::METHODS);
         insert_all(&mut methods, updater::METHODS);
         insert_all(&mut methods, ParameterWireService::QUERY_METHODS);
         insert_all(&mut methods, params_assets::MUTATION_METHODS);
@@ -124,24 +139,71 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         insert_all(&mut methods, &AssetWireService::ASSIGNMENT_METHODS);
         insert_all(&mut methods, &AssetWireService::COLOR_SCHEME_METHODS);
         insert_all(&mut methods, sketch::METHODS);
+        insert_all(&mut methods, sketch_lifecycle::METHODS);
+        insert_all(&mut methods, sketch_format_and_prefs::METHODS);
+        insert_all(&mut methods, sketch_blocks_and_media::METHODS);
+        insert_all(&mut methods, sketch_text_and_spline::METHODS);
         insert_all(&mut methods, part_body::METHODS);
         insert_all(&mut methods, &ASSEMBLY_COMMAND_METHODS);
         insert_all(&mut methods, &ASSEMBLY_EXTRA_METHODS);
+        insert_all(&mut methods, assembly_derive::METHODS);
         insert_all(&mut methods, &DRAWING_COMMAND_METHODS);
         insert_all(&mut methods, assembly_drawing::EXTRA_METHODS);
         insert_all(&mut methods, CATALOG_WIRE_METHODS);
         methods.insert(REPL_WIRE_METHOD.into());
         insert_all(&mut methods, commands_camera::METHODS);
+        crate::wire_extensions::WorkspaceWireExtensions::extend_supported_methods(&mut methods);
+        insert_all(
+            &mut methods,
+            crate::wire_extensions::WorkspaceWireExtensions::KEYMAP_METHODS,
+        );
+        insert_all(
+            &mut methods,
+            crate::wire_extensions::WorkspaceWireExtensions::MARKING_MENU_METHODS,
+        );
+        insert_all(
+            &mut methods,
+            &crate::wire_extensions::WorkspaceWireExtensions::THEME_QUERY_METHODS,
+        );
         methods.into_iter().collect()
     }
 
     fn dispatch(&self, method: &str, request: &[u8]) -> Result<Vec<u8>, Error> {
         let mut ws = self.workspace.borrow_mut();
         let mut guids = self.guids.borrow_mut();
-        if let Some(res) = documents::try_dispatch(&mut ws, *guids, self.version, method, request) {
-            return res;
+        let reply = if let Some(res) =
+            documents::try_dispatch(&mut ws, *guids, self.version, method, request)
+        {
+            res
+        } else if let Some(res) =
+            documents_metadata::try_dispatch(&mut ws.state, *guids, method, request)
+        {
+            res
+        } else if let Some(res) =
+            documents_lifecycle::try_dispatch(&mut ws, *guids, self.version, method, request)
+        {
+            res
+        } else if let Some(res) = clients_and_exchange::try_dispatch(&mut ws.state, method, request)
+        {
+            res
+        } else if let Some(res) =
+            assembly_derive::try_dispatch(&mut ws.state, *guids, self.version, method, request)
+        {
+            res
+        } else {
+            dispatch_state(&mut ws.state, method, request)
+        };
+        match &reply {
+            Ok(_) => ws
+                .state
+                .wire_extensions
+                .record_log("info", method, true, String::new()),
+            Err(err) => ws
+                .state
+                .wire_extensions
+                .record_log("error", method, false, err.0.clone()),
         }
-        dispatch_state(&mut ws.state, method, request)
+        reply
     }
 }
 
@@ -165,9 +227,69 @@ fn dispatch_state(
     if let Some(res) = commands_camera::try_dispatch(ws, method, request) {
         return res;
     }
+    if let Some(res) = wire_shell::try_dispatch(ws, method, request) {
+        return res;
+    }
+    let docs = WorkspaceDocView {
+        documents: &ws.documents,
+        active_document: ws.active_document,
+        sub_types: &ws.document_sub_types,
+    };
+    if let Some(res) = ws.wire_extensions.dispatch_all(&docs, method, request) {
+        return res;
+    }
     Err(Error(format!(
         "unsupported workspace wire method {method:?}"
     )))
+}
+
+struct WorkspaceDocView<'a> {
+    documents: &'a std::collections::BTreeMap<
+        oblikovati_foundation::DocumentId,
+        crate::session::OpenDocument,
+    >,
+    active_document: Option<oblikovati_foundation::DocumentId>,
+    sub_types: &'a std::collections::BTreeMap<oblikovati_foundation::DocumentId, String>,
+}
+
+impl crate::wire_extensions::WorkspaceWireDocAccess for WorkspaceDocView<'_> {
+    fn active_document(&self) -> Option<u64> {
+        self.active_document.map(|id| id.raw())
+    }
+
+    fn has_open_document(&self, id: u64) -> bool {
+        oblikovati_foundation::DocumentId::new(id)
+            .is_ok_and(|doc_id| self.documents.contains_key(&doc_id))
+    }
+
+    fn active_part_document(&self) -> Result<u64, Error> {
+        let id = self
+            .active_document
+            .ok_or_else(|| Error("no active document".into()))?;
+        match self.documents.get(&id) {
+            Some(crate::session::OpenDocument::Part(_)) => Ok(id.raw()),
+            _ => Err(Error("active document: expected a part document".into())),
+        }
+    }
+
+    fn active_sheet_metal_part(
+        &self,
+    ) -> Result<(u64, &oblikovati_parameters::ParameterSheet), Error> {
+        let id = self
+            .active_document
+            .ok_or_else(|| Error("no active document".into()))?;
+        let Some(crate::session::OpenDocument::Part(session)) = self.documents.get(&id) else {
+            return Err(Error("active document: expected a part document".into()));
+        };
+        let sub_type = self.sub_types.get(&id).map(String::as_str).unwrap_or("");
+        if sub_type != oblikovati_api::types::SUB_TYPE_SHEET_METAL_PART.0 {
+            return Err(Error(format!(
+                "sheetMetal: the active part is not a sheet-metal part (create it with subType {:?})",
+                oblikovati_api::types::SUB_TYPE_SHEET_METAL_PART.0
+            )));
+        }
+        Ok((id.raw(), session.document().parameters()))
+    }
 }
 
 impl<F: DocumentFiles> Caller for WorkspaceHost<'_, F> {

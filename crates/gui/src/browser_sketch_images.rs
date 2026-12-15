@@ -2,7 +2,7 @@
 //! Model browser child rows and context menus for placed 2D sketch images.
 use crate::{GuiCommandState, GuiShellAction, GuiSketchImageAction};
 use imgui::{StyleColor, Ui};
-use oblikovati_model::document_sketch::DocumentSketchId;
+use oblikovati_foundation::DocumentSketchId;
 
 pub(crate) fn sketch_images(
     ui: &Ui,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI action, filter, request, pick, preview, and annotation types for Freeform Add Distance (#3918).
 use crate::{GuiCommandState, GuiOriginPlaneKind};
-use oblikovati_model::feature::work_plane::WorkPlaneReference;
+use oblikovati_foundation::WorkPlaneReference;
 
 /// Active picking target inside the Freeform Add Distance dialog.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

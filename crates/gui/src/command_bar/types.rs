@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI state and actions for the dockable Command Bar (ADR-0037).
 use crate::GuiShellAction;
-use oblikovati_model::cmdline::{CommandLineEntry, CommandSeverity};
+use oblikovati_command_core::{CommandLineEntry, CommandSeverity};
 
 /// One severity-tagged transcript line displayed by the Command Bar.
 #[derive(Clone, Debug, PartialEq, Eq)]

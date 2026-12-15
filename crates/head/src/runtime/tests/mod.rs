@@ -4,9 +4,9 @@
 
 mod camera_tests;
 mod drawing_canvas_tests;
-mod express_producer_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod native_loop_tests;
+mod shell_parity_tests;
 mod updater_wire_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod wire_server_tests;
@@ -49,7 +49,7 @@ use oblikovati_api::wire::{
     METHOD_VIEWPORT_SCROLL, METHOD_VIEWPORT_SET_MESH_COLORS, METHOD_VIEWPORT_SET_NORMAL_DEBUG,
 };
 use oblikovati_gui::{DeclarativeGuiEvent, PropertyPanelEvent};
-use oblikovati_viewport::{ViewportInput, ViewportModifiers, ViewportPhysicalKey};
+use oblikovati_viewport::{ViewportCapture, ViewportInput, ViewportModifiers, ViewportPhysicalKey};
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::{Value, json};
 use std::path::Path;
@@ -242,16 +242,19 @@ fn desktop_runtime_module_has_zero_martensite_or_legacy_desktop_owner_references
             continue;
         }
         let source = std::fs::read_to_string(&path).unwrap();
-        assert!(
-            !source.contains("oblikovati_martensite"),
-            "{} must not import oblikovati_martensite",
-            path.display()
-        );
-        assert!(
-            !source.contains("DesktopOwner"),
-            "{} must not reference legacy DesktopOwner",
-            path.display()
-        );
+        for forbidden in [
+            "oblikovati_martensite",
+            "oblikovati_automation",
+            "oblikovati_session",
+            "oblikovati_persistence",
+            "DesktopOwner",
+        ] {
+            assert!(
+                !source.contains(forbidden),
+                "{} must not reference legacy {forbidden}",
+                path.display()
+            );
+        }
     }
 }
 

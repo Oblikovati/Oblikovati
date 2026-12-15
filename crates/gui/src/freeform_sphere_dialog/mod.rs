@@ -3,10 +3,10 @@
 mod controls;
 pub mod types;
 
+use crate::declarative::view_models::feature::MAX_SPHERE_SUBDIVISIONS;
 use crate::feature_properties::freeform::{FreeformDialogShell, FreeformPlanePlacement};
 use crate::feature_properties::freeform_macros::impl_freeform_primitive_dialog;
 use crate::freeform_box_dialog::parse_length_cm;
-use oblikovati_model::feature::freeform::MAX_SPHERE_SUBDIVISIONS;
 pub use types::{
     GuiFreeformSphereAction, GuiFreeformSpherePick, GuiFreeformSpherePickTarget,
     GuiFreeformSpherePreview, GuiFreeformSpherePreviewState, GuiFreeformSphereRequest,

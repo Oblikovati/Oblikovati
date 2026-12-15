@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use crate::legacy::eval_source::PartEvalSnapshot;
+use crate::eval_source::PartEvalSnapshot;
 use crate::tests::harness::oblikovati_persistence::package::{
     LegacyCapStageVerifier, LegacyExtrusionFaceRole, LegacyStagedFeatureIdentity,
 };
@@ -18,7 +18,7 @@ fn apply_staged(mut base: DocumentSnapshot, staged: PartEvalSnapshot) -> Documen
 struct CurrentBodyVerifier;
 impl LegacyCapStageVerifier for CurrentBodyVerifier {
     fn solve(&self, snapshot: &mut PartEvalSnapshot) -> Result<(), String> {
-        let limits = crate::legacy::eval_source::SketchSolveLimits::default();
+        let limits = crate::eval_source::SketchSolveLimits::default();
         snapshot.sketches = snapshot
             .sketches
             .solve_pending_with_limits(
@@ -42,7 +42,7 @@ impl LegacyCapStageVerifier for CurrentBodyVerifier {
         role: LegacyExtrusionFaceRole,
     ) -> Result<(), String> {
         let replay =
-            crate::legacy::eval_source::SnapshotReplay::new(snapshot).map_err(|e| e.to_string())?;
+            crate::eval_source::SnapshotReplay::new(snapshot).map_err(|e| e.to_string())?;
         let body =
             retain_certified_named_sketch_prism(&replay, document, feature, app_resolution())?;
         let actual = body.face_report(replay.history(), document, key)?.role;
@@ -172,7 +172,7 @@ fn go_cap_fixture_replays_with_test_only_assumed_precision() {
         .edit(&token, |snapshot, _| {
             let id = snapshot.parameters.find("size").unwrap();
             snapshot.parameters.set_expression(id, "20 mm")?;
-            let limits = crate::legacy::eval_source::SketchSolveLimits::default();
+            let limits = crate::eval_source::SketchSolveLimits::default();
             snapshot.sketches = snapshot
                 .sketches
                 .solve_pending_with_limits(

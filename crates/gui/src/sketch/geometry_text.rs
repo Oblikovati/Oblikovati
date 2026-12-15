@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Geometry-Text dialog: path-bound sketch text controls, validation modals, and nested Format Text.
+use crate::declarative::view_models::sketch::{
+    GuiGeometryTextCharacterRun as GeometryTextCharacterRun,
+    GuiGeometryTextDirection as GeometryTextDirection,
+    GuiGeometryTextPosition as GeometryTextPosition,
+};
 use crate::{
     GuiCommandState, GuiShellAction, GuiSketchTextDraft, GuiSketchTextFormatting,
     dockable_lifecycle::DockableState, dockable_window::DockableWindow,
 };
 use imgui::{Key, Ui};
 use oblikovati_api::types::{TEXT_ALIGN_LEFT, TextHorizontalAlign};
-use oblikovati_model::sketch::{
-    GeometryTextCharacterRun, GeometryTextDirection, GeometryTextPosition,
-};
 use std::cell::{Cell, RefCell};
 
 #[path = "geometry_text_content.rs"]

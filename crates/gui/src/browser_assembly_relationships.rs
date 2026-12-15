@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Model browser rendering for assembly relationships, occurrence origin branches, and work planes.
 use crate::assembly_constraint_dialog::{GuiAssemblyConstraintAction, GuiRelationshipEntry};
+use crate::declarative::view_models::GuiAssemblyRelationshipKind as AssemblyRelationshipKind;
+use crate::declarative::view_models::assembly_dialogs::GuiAssemblyConstraintRef as AssemblyConstraintRef;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{StyleColor, Ui};
-use oblikovati_model::assembly::AssemblyRelationshipKind;
-use oblikovati_model::assembly_constraint::AssemblyConstraintRef;
 
 const WARN_COLOR: [f32; 4] = [0.95, 0.72, 0.15, 1.0];
 
@@ -344,7 +344,7 @@ fn joint_context_menu(
     actions: &mut Vec<GuiShellAction>,
 ) {
     use crate::GuiAssemblyJointAction as Act;
-    use oblikovati_model::assembly_joint::AssemblyJointType;
+    use crate::declarative::view_models::GuiAssemblyJointType as AssemblyJointType;
     let Some(_menu) = ui.begin_popup_context_item() else {
         return;
     };

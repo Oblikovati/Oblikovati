@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Status and File Names stage UI controls for Assembly Mirror Components.
 use super::{AssemblyMirrorDialog, AssemblyMirrorRow};
+use crate::declarative::view_models::assembly_dialogs::{
+    DEFAULT_MIRROR_FILE_NAME_RULE, GuiAssemblyMirrorPlane as AssemblyMirrorPlane,
+    GuiAssemblyMirrorStatus as AssemblyMirrorStatus,
+};
 use crate::{
     GuiAssemblyMirrorAction, GuiAssemblyMirrorStage, GuiCommandState, GuiShellAction, widget_abi,
 };
 use imgui::{Condition, StyleColor, Ui};
-use oblikovati_model::assembly_mirror::{
-    AssemblyMirrorPlane, AssemblyMirrorStatus, DEFAULT_MIRROR_FILE_NAME_RULE,
-};
 
 const TOKEN_POPUP: &str = "##asm-mirror-token-menu";
 const GREEN_MARKER: [f32; 4] = [0.18, 0.72, 0.30, 1.0];

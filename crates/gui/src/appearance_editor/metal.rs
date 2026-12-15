@@ -3,8 +3,11 @@
 use super::AppearanceDraft;
 use super::image_chooser::{HeightMapTarget, ImageChooser};
 use super::optional_effects::{choice, edit_effect_color, section};
+use crate::declarative::view_models::assets::{
+    GuiAppearanceHeightMap as AppearanceHeightMap, GuiMetalAppearance as MetalAppearance,
+    GuiMetalFinish as MetalFinish, GuiMetalKind as MetalKind,
+};
 use imgui::Ui;
-use oblikovati_model::assets::{AppearanceHeightMap, MetalAppearance, MetalFinish, MetalKind};
 
 const ALLOYS: [(MetalKind, &str); 8] = [
     (MetalKind::Aluminum, "Aluminum"),

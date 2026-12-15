@@ -9,7 +9,7 @@ use crate::{
     assembly_pattern::AssemblyPatternRecipe,
     document_ops::{
         default_guid, doc_err, ensure_base_guid, ensure_occurrence_ids, init_base,
-        next_sketch_after,
+        next_sketch_after, normalize_transform,
     },
     express::SavedAssemblyView,
 };
@@ -418,6 +418,14 @@ impl AssemblyDocument {
     ) -> Result<R, DomainError> {
         let row = self.find_occurrence_mut(session_id)?;
         Ok(f(row))
+    }
+    pub(crate) fn occurrences_and_wire_mut(
+        &mut self,
+    ) -> (
+        &mut Vec<AssemblyOccurrenceRecipe>,
+        &mut crate::document_ops::AssemblyWireState,
+    ) {
+        (&mut self.occurrences, &mut self.wire_state)
     }
 }
 

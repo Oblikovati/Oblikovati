@@ -6,21 +6,21 @@
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 pub(crate) mod accessibility_ui;
 mod accessors;
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+#[allow(unsafe_code)]
+mod addin_bridge;
+mod command_state;
 pub mod display_host;
 mod document_camera;
 mod drawing_canvas;
-pub use drawing_canvas::DrawingViewEditTarget;
 mod events;
-mod express_producer;
 pub mod input_routing;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos_accessibility;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
-pub(crate) mod native_automation;
-#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod native_loop;
-pub(crate) mod part_select_other;
 pub mod scene_upload;
+mod shell_actions;
 #[cfg(test)]
 mod tests;
 pub mod updater_bridge;
@@ -39,19 +39,16 @@ pub use wire_server::run_wire_stdio;
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 use crate::accessibility::frame::FrameSemantics;
-use oblikovati_api::types::{
-    ASSEMBLY_RIBBON, DRAWING_RIBBON, PART_RIBBON, PRESENTATION_RIBBON, PROJECT_FILE_EXTENSION,
-    RibbonKey, ZERO_DOC_RIBBON,
-};
-use oblikovati_command_core::ToolLaunchMode;
+use oblikovati_api::types::PROJECT_FILE_EXTENSION;
+use oblikovati_command_core::{ThemeLibrary, ToolLaunchMode};
 use oblikovati_foundation::{
-    DocumentGuid, DocumentId, DocumentKind, FeatureId, GuidSource, IdentityTransitionError,
+    DocumentGuid, DocumentId, DocumentSketchId, FeatureId, GuidSource, IdentityTransitionError,
 };
 use oblikovati_gui::{
-    BrowserFeatureRow, DeclarativeFrameContext, GuiFrameEngine, GuiFrameOutput,
+    BrowserFeatureRow, GuiFrameEngine, GuiFrameOutput, GuiFrameRequest, GuiWindowChrome,
     SoftwareUpdateSnapshot,
 };
-use oblikovati_viewport::{ViewportCamera, ViewportCapture, ViewportEvent, ViewportScene};
+use oblikovati_viewport::{ViewportCamera, ViewportEvent, ViewportScene};
 use oblikovati_workspace::{DocumentFiles, Workspace};
 use std::path::{Path, PathBuf};
 
@@ -103,8 +100,11 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     startup_update_checked: bool,
     updater: RuntimeUpdater,
     drawing_canvas: oblikovati_gui::DrawingCanvasInteraction,
-    last_drawing_click: Option<([i32; 2], std::time::Instant)>,
-    producer_digest: express_producer::SharedProducerDigest,
+    window_chrome: GuiWindowChrome,
+    window_maximized: bool,
+    active_sketch: Option<DocumentSketchId>,
+    show_home: bool,
+    theme_library: ThemeLibrary,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -115,8 +115,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let _rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap();
     /// ```
     pub fn new(files: F, version: impl Into<String>) -> Result<Self, String> {
-        let mut workspace = Workspace::new(files);
-        let producer_digest = express_producer::attach_producer_digest(&mut workspace);
+        let workspace = Workspace::new(files);
         let camera = scene_upload::build_viewport_camera(workspace.camera());
         let version = version.into();
         let updater = RuntimeUpdater::for_runtime(&version);
@@ -148,11 +147,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             startup_update_checked: false,
             updater,
             drawing_canvas: oblikovati_gui::DrawingCanvasInteraction::default(),
-            last_drawing_click: None,
-            producer_digest,
+            window_chrome: command_state::desktop_window_chrome(),
+            window_maximized: false,
+            active_sketch: None,
+            show_home: false,
+            theme_library: ThemeLibrary::new(Vec::new(), "Dark").map_err(|e| e.to_string())?,
         })
     }
 
+    /// Set the window chrome owner (e.g. [`GuiWindowChrome::Browser`] for WASM hosts).
+    #[allow(dead_code)]
+    pub fn set_window_chrome(&mut self, chrome: GuiWindowChrome) {
+        self.window_chrome = chrome;
+    }
     /// Replace the runtime updater backend (e.g. for custom feed URLs or hermetic testing).
     ///
     /// # Example
@@ -269,9 +276,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.open_feature_edit(oblikovati_foundation::FeatureId::new(1).unwrap());
     /// ```
     pub fn open_feature_edit(&mut self, feature_id: FeatureId) -> Result<(), String> {
-        if self.edit_drawing_view_by_feature_id(feature_id)? {
-            return Ok(());
-        }
         let doc_id = self
             .workspace
             .active_document_id()
@@ -354,35 +358,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let gui_events = self.route_viewport_events(&raw_events);
         self.sync_panel_visibility_from_repl();
         let _ = self.sync_display_from_workspace()?;
-        let ribbon_key = active_ribbon_key(self.workspace.active_document().map(|d| d.kind()));
-        let doc_title = self
-            .workspace
-            .active_document()
-            .map(|d| d.display_name().to_owned())
-            .unwrap_or_else(|| "Home".into());
-        let output = self.shell.frame_with_declarative(
+        let commands = self.build_command_state();
+        let request = GuiFrameRequest {
             extent,
-            framebuffer_scale,
+            events: gui_events,
+            commands,
+            status: Some(self.status_message.clone()),
             delta_seconds,
-            &gui_events,
-            Some(&self.status_message),
-            &DeclarativeFrameContext {
-                document_title: &doc_title,
-                ribbon_key: &ribbon_key,
-                catalog: self.workspace.catalog(),
-                repl: self.workspace.repl(),
-                router: self.workspace.router(),
-                browser_rows: &self.browser_rows,
-            },
-        )?;
+            framebuffer_scale,
+        };
+        let output = self.shell.frame(&request)?;
         self.want_text_input = output.capture.text;
         self.popup_open = output.capture.popup;
         self.frames_rendered = self.frames_rendered.saturating_add(1);
-        for event in &output.declarative_events {
-            self.handle_gui_event(event);
-        }
         for action in &output.actions {
             self.handle_shell_action(action);
+        }
+        for param_action in &output.parameter_actions {
+            self.handle_parameter_action(param_action);
+        }
+        for event in &output.declarative_events {
+            self.handle_gui_event(event);
         }
         Ok(output)
     }
@@ -411,6 +407,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
+    /// Update the status bar text shown at the bottom of the desktop shell.
+    pub(crate) fn set_status_message(&mut self, message: String) {
+        self.status_message = message;
+    }
+
+    /// Borrow a canonical [`oblikovati_workspace::WorkspaceHost`] backed by this runtime.
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+    pub(crate) fn workspace_host(&mut self) -> oblikovati_workspace::WorkspaceHost<'_, F> {
+        oblikovati_workspace::WorkspaceHost::new(
+            &mut self.workspace,
+            &mut self.guids,
+            &self.version,
+        )
+    }
+
     /// Build a live `AccessKit` [`accesskit::TreeUpdate`] for this runtime.
     ///
     /// # Example
@@ -422,33 +433,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut tree = self.frame_semantics(extent).tree();
         self.append_drawing_accessibility_nodes(&mut tree, extent);
         tree
-    }
-
-    /// Dispatch any canonical wire method via [`DisplayHost`] (complete [`WorkspaceHost`] + viewport methods).
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.dispatch_wire("documents.list", b"{}", &mut || Err("none".into()));
-    /// ```
-    pub fn dispatch_wire(
-        &mut self,
-        method: &str,
-        request: &[u8],
-        capture: &mut dyn FnMut() -> Result<ViewportCapture, String>,
-    ) -> Result<Vec<u8>, oblikovati_api::Error> {
-        let reply = self.call_display_host(method, request, capture)?;
-        self.sync_camera_from_workspace();
-        Ok(reply)
-    }
-}
-
-fn active_ribbon_key(kind: Option<DocumentKind>) -> RibbonKey {
-    match kind {
-        Some(DocumentKind::Part) => PART_RIBBON,
-        Some(DocumentKind::Assembly) => ASSEMBLY_RIBBON,
-        Some(DocumentKind::Drawing) => DRAWING_RIBBON,
-        Some(DocumentKind::Presentation) => PRESENTATION_RIBBON,
-        None => ZERO_DOC_RIBBON,
     }
 }
 

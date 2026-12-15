@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public state and action types for the dockable Unwrap Properties panel.
-use oblikovati_model::feature::{FeatureId, unwrap::UnwrapAlignment};
+use crate::declarative::view_models::feature::UnwrapAlignment;
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// Active edge-selection sub-tool inside the Unwrap Properties panel.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

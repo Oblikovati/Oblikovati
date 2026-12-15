@@ -29,6 +29,7 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_TRANSACTION_REDO,
     METHOD_TRANSACTION_STATE,
     METHOD_TRANSACTION_HISTORY,
+    METHOD_TRANSACTION_JUMP_TO,
 ];
 
 pub(super) fn try_dispatch<F: DocumentFiles>(
@@ -112,6 +113,10 @@ fn doc_create(
     let id = ws
         .create_document(kind, name, version, guids)
         .map_err(|e| Error(e.to_string()))?;
+    if !args.sub_type.trim().is_empty() {
+        ws.document_sub_types
+            .insert(id, args.sub_type.trim().to_owned());
+    }
     encode_wire_reply(&document_info(ws, id)?)
 }
 
@@ -320,7 +325,7 @@ pub(super) fn resolve_doc_id(ws: &WorkspaceState, raw: u64) -> Result<DocumentId
     DocumentId::new(raw).map_err(|e| Error(e.to_string()))
 }
 
-fn document_info(ws: &WorkspaceState, id: DocumentId) -> Result<DocumentInfo, Error> {
+pub(super) fn document_info(ws: &WorkspaceState, id: DocumentId) -> Result<DocumentInfo, Error> {
     let doc = ws
         .document(id)
         .ok_or_else(|| Error(format!("document {}: not found", id.raw())))?;
@@ -328,11 +333,11 @@ fn document_info(ws: &WorkspaceState, id: DocumentId) -> Result<DocumentInfo, Er
         id: id.raw(),
         name: doc.display_name().to_owned(),
         type_: doc_kind_label(doc.kind()).to_owned(),
+        sub_type: ws.document_sub_types.get(&id).cloned().unwrap_or_default(),
         dirty: doc.is_dirty(),
         visible: true,
         active: ws.active_document_id() == Some(id),
         express: ws.is_express_document(id),
-        ..DocumentInfo::default()
     })
 }
 

@@ -21,12 +21,14 @@ pub(crate) struct StoredWirePattern {
 #[derive(Clone, Debug)]
 pub(crate) struct AssemblyWireState {
     pub(crate) options: AssemblyOptions,
+    pub(crate) end_of_features: i64,
     pub(crate) next_constraint_id: u64,
     pub(crate) constraints: Vec<AssemblyConstraintInfo>,
     pub(crate) next_joint_id: u64,
     pub(crate) joints: Vec<JointInfo>,
     pub(crate) next_pattern_id: u64,
     pub(crate) patterns: Vec<StoredWirePattern>,
+    pub(crate) reps: crate::slices::wire_reps::AssemblyRepsState,
 }
 
 impl Default for AssemblyWireState {
@@ -37,12 +39,14 @@ impl Default for AssemblyWireState {
                 enable_constraint_redundancy_analysis: true,
                 ..AssemblyOptions::default()
             },
+            end_of_features: -1,
             next_constraint_id: 1,
             constraints: Vec::new(),
             next_joint_id: 1,
             joints: Vec::new(),
             next_pattern_id: 1,
             patterns: Vec::new(),
+            reps: crate::slices::wire_reps::AssemblyRepsState::default(),
         }
     }
 }
@@ -61,6 +65,55 @@ impl AssemblyDocument {
         let out = f(&mut self.wire_state);
         self.touch_public();
         out
+    }
+
+    /// Mutate Wave 3B reps/features/contact/DS-joint state together with occurrences and relations.
+    pub(crate) fn mutate_reps_state<R>(
+        &mut self,
+        f: impl FnOnce(
+            &mut crate::slices::wire_reps::AssemblyRepsState,
+            &mut [AssemblyOccurrenceRecipe],
+            i64,
+            &mut [(u64, f64)],
+            &mut [(u64, String, u64, f64, f64)],
+        ) -> Result<R, DomainError>,
+    ) -> Result<R, DomainError> {
+        let (occurrences, wire_state) = self.occurrences_and_wire_mut();
+        let mut constraints: Vec<(u64, f64)> = wire_state
+            .constraints
+            .iter()
+            .map(|c| (c.id, c.value))
+            .collect();
+        let mut joints: Vec<(u64, String, u64, f64, f64)> = wire_state
+            .joints
+            .iter()
+            .map(|j| {
+                (
+                    j.id,
+                    j.type_.clone(),
+                    j.b.occurrence,
+                    j.linear_position,
+                    j.angular_position,
+                )
+            })
+            .collect();
+        let eof = wire_state.end_of_features;
+        let out = f(
+            &mut wire_state.reps,
+            occurrences.as_mut_slice(),
+            eof,
+            constraints.as_mut_slice(),
+            joints.as_mut_slice(),
+        )?;
+        for (c, (_, value)) in wire_state.constraints.iter_mut().zip(constraints.iter()) {
+            c.value = *value;
+        }
+        for (j, (_, _, _, linear, angular)) in wire_state.joints.iter_mut().zip(joints.iter()) {
+            j.linear_position = *linear;
+            j.angular_position = *angular;
+        }
+        self.touch_public();
+        Ok(out)
     }
 
     /// Add a virtual component occurrence and return its assigned `session_id`.

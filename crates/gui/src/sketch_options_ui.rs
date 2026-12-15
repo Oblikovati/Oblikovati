@@ -2,7 +2,7 @@
 //! Edit sketch preferences through the application preference owner.
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::application_options::SketchApplicationOptions;
+use oblikovati_command_core::SketchApplicationOptions;
 
 type ToggleField = fn(&mut SketchApplicationOptions) -> &mut bool;
 const TOGGLES: [(&str, ToggleField); 16] = [

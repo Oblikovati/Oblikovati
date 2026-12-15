@@ -7,16 +7,14 @@ pub use types::{
     GuiCopyObjectPreview, GuiCopyObjectPreviewState, GuiCopyObjectRequest,
 };
 
+use crate::declarative::view_models::feature::{CopyObjectMethod, CopyObjectOutput};
 use crate::dockable_window::DockableWindow;
 use crate::feature_properties::draw_properties_header;
 use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use controls::{CopyObjectControlsState, draw_controls};
 use imgui::Ui;
-use oblikovati_model::feature::{
-    FeatureId,
-    copy_object::{CopyObjectMethod, CopyObjectOutput},
-};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 const WINDOW_TITLE: &str = "Copy Object";
 

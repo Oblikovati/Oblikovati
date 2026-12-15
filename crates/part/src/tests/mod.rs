@@ -17,6 +17,8 @@ mod surfacing_promote_coverage;
 mod transient_brep_coverage;
 mod wave4_feature_coverage;
 mod wave4_surfacing_coverage;
+mod wire_wave8d6a_tests;
+mod wire_wave8d7_tests;
 
 mod circular_pattern_replay;
 mod coil;

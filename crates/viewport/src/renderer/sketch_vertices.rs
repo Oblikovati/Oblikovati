@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::ViewportPlaneFrame;
 use martensite_tkernel::standard::Handle;
 use martensite_tkservice::graphic3d::*;
-use oblikovati_model::sketch::SketchPlane;
+
 pub(super) fn polylines<P: AsRef<[[f64; 2]]>>(
-    plane: SketchPlane,
+    plane: ViewportPlaneFrame,
     paths: &[P],
 ) -> Result<Handle<Graphic3dArrayOfPrimitives>, String> {
     let bounds = i32::try_from(paths.len())
@@ -33,7 +34,7 @@ pub(super) fn polylines<P: AsRef<[[f64; 2]]>>(
 
 fn append_path(
     vertices: &Graphic3dArrayOfPrimitives,
-    plane: SketchPlane,
+    plane: ViewportPlaneFrame,
     points: &[[f64; 2]],
 ) -> Result<(), String> {
     vertices
@@ -105,43 +106,11 @@ pub(super) fn point_3d(position: [f64; 3]) -> Result<Handle<Graphic3dArrayOfPrim
     Ok(vertices)
 }
 
-pub(super) fn wrapped_display_point(
-    cyl: oblikovati_martensite::WrappedCylinderSupportInfo,
+pub(super) fn render_position(
+    plane: ViewportPlaneFrame,
     point: [f64; 2],
-) -> [f64; 3] {
-    let (pt, normal) = cyl.evaluate_developed(point[0], point[1]);
-    let lift = (cyl.radius * 1e-3).clamp(1e-4, 5e-2);
-    [
-        pt[0] + normal[0] * lift,
-        pt[1] + normal[1] * lift,
-        pt[2] + normal[2] * lift,
-    ]
-}
-
-pub(super) fn wrapped_display_polyline(
-    cyl: oblikovati_martensite::WrappedCylinderSupportInfo,
-    points: &[[f64; 2]],
-) -> Vec<[f64; 3]> {
-    if points.is_empty() {
-        return Vec::new();
-    }
-    let mut out = Vec::with_capacity(points.len());
-    out.push(wrapped_display_point(cyl, points[0]));
-    for pair in points.windows(2) {
-        let [a, b] = [pair[0], pair[1]];
-        let d_angle = ((b[0] - a[0]) / cyl.radius.max(1e-6)).abs();
-        let steps = ((d_angle / 0.05).ceil() as usize).clamp(1, 64);
-        for step in 1..=steps {
-            let t = step as f64 / steps as f64;
-            let p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-            out.push(wrapped_display_point(cyl, p));
-        }
-    }
-    out
-}
-
-pub(super) fn render_position(plane: SketchPlane, point: [f64; 2]) -> Result<[f64; 3], String> {
-    let position = plane.to_model(point).map_err(|cause| cause.to_string())?;
+) -> Result<[f64; 3], String> {
+    let position = plane.to_model(point)?;
     if position.iter().any(|value| !(*value as f32).is_finite()) {
         return Err(format!(
             "preview position {position:?}: expected finite f32 render coordinates"
@@ -151,16 +120,16 @@ pub(super) fn render_position(plane: SketchPlane, point: [f64; 2]) -> Result<[f6
 }
 
 pub(super) fn point(
-    plane: SketchPlane,
+    plane: ViewportPlaneFrame,
     point: [f64; 2],
 ) -> Result<Handle<Graphic3dArrayOfPrimitives>, String> {
     let vertices = Handle::new(
         Graphic3dArrayOfPrimitives::new(Graphic3dTypeOfPrimitiveArray::Points, 1, 0, 0, 0)
             .map_err(|cause| cause.to_string())?,
     );
-    let position = render_position(plane, point)?;
+    let [x, y, z] = render_position(plane, point)?;
     vertices
-        .add_vertex_f64(position[0], position[1], position[2])
+        .add_vertex_f64(x, y, z)
         .map_err(|cause| cause.to_string())?;
     Ok(vertices)
 }

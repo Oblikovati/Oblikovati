@@ -4,7 +4,7 @@ use crate::browser::ORIGIN_ROWS;
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiModelBrowser, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::{document_sketch::DocumentSketchId, feature::FeatureId};
+use oblikovati_foundation::{DatumFeatureId as FeatureId, DocumentSketchId};
 
 const TITLE: &str = "Relationships";
 const SIZE: [f32; 2] = [420., 380.];

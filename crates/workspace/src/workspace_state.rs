@@ -82,6 +82,10 @@ pub(crate) struct WorkspaceState {
     pub(crate) producer_digest_provider: Option<ProducerDigestProvider>,
     pub(crate) pending_sketch_moves: BTreeMap<String, PendingSketchMovePlan>,
     pub(crate) next_move_token: u64,
+    pub(crate) document_sub_types: BTreeMap<DocumentId, String>,
+    pub(crate) derived_links: crate::host::DerivedLinksState,
+    pub(crate) host_ext: crate::host::HostExtState,
+    pub(crate) wire_extensions: crate::wire_extensions::WorkspaceWireExtensions,
 }
 
 impl WorkspaceState {
@@ -109,6 +113,10 @@ impl WorkspaceState {
             producer_digest_provider: None,
             pending_sketch_moves: BTreeMap::new(),
             next_move_token: 0,
+            document_sub_types: BTreeMap::new(),
+            derived_links: crate::host::DerivedLinksState::default(),
+            host_ext: crate::host::HostExtState::default(),
+            wire_extensions: crate::wire_extensions::WorkspaceWireExtensions::default(),
         };
         state.sync_catalog_state();
         state

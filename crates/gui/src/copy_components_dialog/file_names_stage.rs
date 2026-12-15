@@ -2,8 +2,8 @@
 //! File Names stage UI for Copy Components: naming rules, table, and output options.
 use super::types::{GuiCopyComponentsAction, GuiCopyComponentsState};
 use crate::GuiShellAction;
+use crate::declarative::view_models::GuiCopyComponentStatus as CopyComponentStatus;
 use imgui::Ui;
-use oblikovati_model::assembly_copy::CopyComponentStatus;
 
 #[derive(Default)]
 pub(super) struct FileNameBuffers {

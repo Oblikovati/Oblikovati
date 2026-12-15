@@ -8,7 +8,7 @@ use martensite_tkernel::{
 };
 use martensite_tkservice::{aspect::AspectTypeOfLine, graphic3d::*};
 use martensite_tkv3d::v3d::V3dViewer;
-use oblikovati_model::theme::Rgba;
+use oblikovati_api::types::Rgba;
 
 #[derive(Default)]
 pub(super) struct DatumOverlay {

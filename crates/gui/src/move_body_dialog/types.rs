@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI types for the dockable Move Bodies dialog (#3918).
-use oblikovati_model::feature::FeatureId;
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// One of the three Move Bodies entry types in the move list.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -53,10 +53,8 @@ impl GuiMoveBodyAxisRef {
     }
 
     /// Convert a browser Origin axis pick into a Move Bodies axis reference.
-    pub fn from_work_axis_ref(
-        reference: oblikovati_model::feature::work_axis::WorkAxisReference,
-    ) -> Option<Self> {
-        use oblikovati_model::feature::work_axis::WorkAxisReference;
+    pub fn from_work_axis_ref(reference: oblikovati_foundation::WorkAxisReference) -> Option<Self> {
+        use oblikovati_foundation::WorkAxisReference;
         match reference {
             WorkAxisReference::OriginX => Some(Self::OriginX),
             WorkAxisReference::OriginY => Some(Self::OriginY),

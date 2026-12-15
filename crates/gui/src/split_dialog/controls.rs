@@ -2,10 +2,10 @@
 //! Selector pills, mode switch, All Faces, Keep Side controls, and footer for Split (#3918).
 use super::SplitDialog;
 use super::types::{GuiSplitAction, GuiSplitPickMode};
+use crate::declarative::view_models::feature::{SplitKeepSide, SplitMode, SplitTool};
 use crate::widget_abi;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::split::{SplitKeepSide, SplitMode, SplitTool};
 
 impl SplitDialog {
     pub(super) fn draw_input_geometry(
@@ -229,22 +229,21 @@ fn side_toggle_button(ui: &Ui, label: &str, selected: bool, size: [f32; 2]) -> b
 
 pub(super) fn parse_browser_plane_tool(reference: &str) -> Option<SplitTool> {
     let trimmed = reference.trim();
-    if let Some(id) = oblikovati_model::identity::DatumReference::parse_browser_feature_id(trimmed)
-    {
+    if let Some(id) = oblikovati_foundation::DatumReference::parse_browser_feature_id(trimmed) {
         return Some(SplitTool::WorkPlane(id));
     }
     let lower = trimmed.to_ascii_lowercase();
     if lower.contains("xy") {
         Some(SplitTool::OriginPlane(
-            oblikovati_model::feature::hole::HoleOriginPlane::Xy,
+            crate::declarative::view_models::feature::HoleOriginPlane::Xy,
         ))
     } else if lower.contains("xz") {
         Some(SplitTool::OriginPlane(
-            oblikovati_model::feature::hole::HoleOriginPlane::Xz,
+            crate::declarative::view_models::feature::HoleOriginPlane::Xz,
         ))
     } else if lower.contains("yz") {
         Some(SplitTool::OriginPlane(
-            oblikovati_model::feature::hole::HoleOriginPlane::Yz,
+            crate::declarative::view_models::feature::HoleOriginPlane::Yz,
         ))
     } else {
         None

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dockable Table / CSV Table editor with toolbar, editable grid, column/row context menus, and OK/Cancel/Apply.
 use crate::GuiCommandState;
+use crate::declarative::view_models::drawing::GuiDrawingGeneralTableDefinition as DrawingGeneralTableDefinition;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
 use imgui::Ui;
-use oblikovati_model::drawing::DrawingGeneralTableDefinition;
 
 pub(crate) const TABLE_EDITOR_WINDOW: &str = "Table Editor###drawing-general-table-editor";
 const COL_HEADER_MENU: &str = "##general-table-col-header-menu";

@@ -2,7 +2,7 @@
 //! Interactive finished-sketch Edit Coordinate System triad, menu, and prompts (#3907).
 use crate::{GuiAuthoringContext, GuiCommandState, GuiFrameRequest, GuiShellAction};
 use imgui::{MouseButton, Ui};
-use oblikovati_model::{document_sketch::DocumentSketchId, feature::work_axis::WorkAxisReference};
+use oblikovati_foundation::{DocumentSketchId, WorkAxisReference};
 
 const X_COLOR: [f32; 4] = [0.94, 0.27, 0.27, 1.0];
 const Y_COLOR: [f32; 4] = [0.20, 0.84, 0.36, 1.0];

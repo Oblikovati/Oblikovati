@@ -99,8 +99,8 @@ fn selection_menu(
     }
 }
 fn selection_entry(id: &str) -> Option<crate::marking_menu::MarkingEntry> {
+    use crate::declarative::view_models::sketch::GuiSketchCurveFormat::{Centerline, Construction};
     use crate::marking_menu::MarkingEntry;
-    use oblikovati_model::sketch::SketchCurveFormat::{Centerline, Construction};
     Some(match id {
         "Sketch.Selection.Construction" => MarkingEntry::command((
             "Construction",

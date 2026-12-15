@@ -2,7 +2,7 @@
 use crate::dockable_window::DockableWindow;
 use crate::{GuiAtlas, GuiCommandState, GuiFrameRequest, GuiShellAction};
 use imgui::{Context, FontConfig, FontGlyphRanges, FontId, FontSource, TextureId, Ui};
-use oblikovati_model::ui_scale::UiScaleOptions;
+use oblikovati_command_core::UiScaleOptions;
 
 // ImGui's default font is 13 pixels. Refuse unbounded atlas allocations at the input boundary.
 const DEFAULT_FONT_PIXELS: f32 = 13.;

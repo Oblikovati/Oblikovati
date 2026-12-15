@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Multiline text editor, selection-aware formatting, color swatch, and symbol insertion for Geometry Text.
 use super::GuiSketchGeometryTextDraft;
+use crate::declarative::view_models::sketch::{
+    GuiGeometryTextCharacterRun as GeometryTextCharacterRun, uniform_sketch_text_color,
+};
 use crate::{
     application::model_browser::color_dialog::{ColorAnswer, ColorDialog, TITLE as COLOR_TITLE},
     widget_abi::MultilineCallbackData,
 };
 use imgui::{StyleColor, Ui};
 use oblikovati_api::types::{Color, OVERRIDE_COLOR_SOURCE, SketchTextRun};
-use oblikovati_model::sketch::{GeometryTextCharacterRun, uniform_sketch_text_color};
 use std::ops::Range;
 
 use super::super::text::text_content::character_ranges::{

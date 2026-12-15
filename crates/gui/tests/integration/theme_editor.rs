@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use crate::{drawn_text, view_tab};
+use oblikovati_command_core::ThemeLibrary;
 use oblikovati_gui::*;
-use oblikovati_model::theme::ThemeLibrary;
 fn editor_request(library: &ThemeLibrary) -> GuiFrameRequest {
     GuiFrameRequest {
         extent: [1440, 900],

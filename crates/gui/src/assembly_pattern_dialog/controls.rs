@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! UI controls for the Pattern Component / Edit Component Pattern dialog.
 use super::{ActiveSelector, AssemblyPatternDialog};
+use crate::declarative::view_models::assembly_dialogs::{
+    GuiAssemblyCircularOrientation as AssemblyCircularOrientation,
+    GuiAssemblyCircularPositioning as AssemblyCircularPositioning,
+    GuiAssemblyPatternMode as AssemblyPatternMode,
+};
 use crate::widget_abi;
 use imgui::Ui;
-use oblikovati_model::assembly_pattern::{
-    AssemblyCircularOrientation, AssemblyCircularPositioning, AssemblyPatternMode,
-};
 
 impl AssemblyPatternDialog {
     pub(super) fn draw_contents(
@@ -227,7 +229,7 @@ impl AssemblyPatternDialog {
 
 pub(crate) fn forward_origin_pick(
     state: &crate::GuiCommandState,
-    picked_axis: Option<oblikovati_model::feature::work_axis::WorkAxisReference>,
+    picked_axis: Option<oblikovati_foundation::WorkAxisReference>,
     row: usize,
     actions: &mut Vec<crate::GuiShellAction>,
 ) {
@@ -235,8 +237,8 @@ pub(crate) fn forward_origin_pick(
     if !state.assembly_pattern_active {
         return;
     }
-    use oblikovati_model::assembly_pattern::AssemblyPatternAxis;
-    use oblikovati_model::feature::work_axis::WorkAxisReference::{OriginX, OriginY, OriginZ};
+    use crate::declarative::view_models::assembly_dialogs::GuiAssemblyPatternAxis as AssemblyPatternAxis;
+    use oblikovati_foundation::WorkAxisReference::{OriginX, OriginY, OriginZ};
     if let Some(axis) = picked_axis {
         let pattern_axis = match axis {
             OriginX => Some(AssemblyPatternAxis::X),

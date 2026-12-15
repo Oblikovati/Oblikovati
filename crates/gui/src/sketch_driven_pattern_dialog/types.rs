@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Part Pattern Sketch Driven Pattern Properties panel (#3918).
-pub use oblikovati_model::feature::sketch_driven_pattern::{
+pub use crate::declarative::view_models::feature::{
     SketchDrivenPatternBasePoint as GuiSketchDrivenPatternBasePoint,
     SketchDrivenPatternComputeMethod as GuiSketchDrivenPatternComputeMethod,
     SketchDrivenPatternOrientation as GuiSketchDrivenPatternOrientation,
 };
-use oblikovati_model::{
-    document_sketch::DocumentSketchId, feature::FeatureId, sketch::SketchEntityId,
+use oblikovati_foundation::{
+    DatumFeatureId as FeatureId, DocumentSketchId, SketchLocalEntityId as SketchEntityId,
 };
 
 /// Active selection target inside the Sketch Driven Pattern Properties panel.

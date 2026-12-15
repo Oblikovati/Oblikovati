@@ -4,8 +4,8 @@ use std::collections::BTreeSet;
 /// Numeric source and document units for evaluating an engineering tolerance draft.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GuiParameterEngineering {
-    pub nominal: oblikovati_model::quantity::Quantity,
-    pub units: std::sync::Arc<oblikovati_model::units::UnitsOfMeasure>,
+    pub nominal: oblikovati_foundation::Quantity,
+    pub units: std::sync::Arc<oblikovati_foundation::UnitsOfMeasure>,
     pub default_precision: u8,
 }
 /// Owned model identity with the canonical parameter presentation contract.
@@ -20,7 +20,7 @@ pub struct GuiParameterRow {
     /// Whether this parameter can supply a length expression.
     pub is_length: bool,
     /// Current model features that read this parameter.
-    pub feature_consumers: Vec<(oblikovati_model::feature::FeatureId, String)>,
+    pub feature_consumers: Vec<(oblikovati_foundation::DatumFeatureId, String)>,
     pub engineering: Option<GuiParameterEngineering>,
 }
 impl PartialEq for GuiParameterRow {

@@ -400,7 +400,6 @@ fn collect_sorted_target_points(
     point_ids.dedup();
     Ok(point_ids)
 }
-
 fn collect_entity_points(
     geom: &Sketch2D,
     id: SketchEntityId,

@@ -2,11 +2,14 @@
 //! Draw chooser sheet thumbnails from authored page settings and layout positions.
 use super::workspaces::{LINE_COLOR as INK, SHEET_COLOR as PAPER};
 use super::{DrawingLayout, TemplateChoice};
+use crate::declarative::view_models::drawing::{
+    GuiDrawingAnnotationDefinition as DrawingAnnotationDefinition,
+    GuiDrawingSheetRecipe as DrawingSheetRecipe,
+};
 use imgui::{DrawListMut, SelectableFlags, StyleColor, Ui};
 use oblikovati_api::types::{
     BOTTOM_LEFT_TITLE_BLOCK, TOP_LEFT_TITLE_BLOCK, TOP_RIGHT_TITLE_BLOCK, TitleBlockLocation,
 };
-use oblikovati_model::drawing::{DrawingAnnotationDefinition, DrawingSheetRecipe};
 use std::sync::LazyLock;
 
 /// Settings and authored positions needed for a drawing template thumbnail.
@@ -61,7 +64,7 @@ impl GuiTemplateSheet {
                     | DrawingAnnotationDefinition::OrdinateDimension(_)
                     | DrawingAnnotationDefinition::LeaderText(_)
                     | DrawingAnnotationDefinition::TextNote(_)
-                    | DrawingAnnotationDefinition::Markup(_) => None,
+                    | DrawingAnnotationDefinition::Markup { .. } => None,
                 })
                 .collect(),
         })

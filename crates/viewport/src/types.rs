@@ -125,7 +125,7 @@ impl ViewportCamera {
         2. * (self.scale / 2. / distance).atan().to_degrees()
     }
     pub(crate) fn validate(&self) -> Result<(), String> {
-        oblikovati_model::part_design_view::validate_part_camera(&self.part_view_camera())
+        validate_part_camera(&self.part_view_camera())
             .map_err(|cause| format!("viewport camera {self:?}: {cause}"))
     }
     /// Copy the complete viewport into a part view; example: `camera.part_view_camera()`.
@@ -163,7 +163,7 @@ impl ViewportCamera {
     pub fn from_part_view_camera(
         camera: &oblikovati_api::types::PartDesignViewCamera,
     ) -> Result<Self, String> {
-        oblikovati_model::part_design_view::validate_part_camera(camera)?;
+        validate_part_camera(camera)?;
         Ok(Self {
             eye: [camera.eye.x, camera.eye.y, camera.eye.z],
             target: [camera.target.x, camera.target.y, camera.target.z],
@@ -174,6 +174,53 @@ impl ViewportCamera {
             perspective: camera.projection == oblikovati_api::types::PERSPECTIVE_PROJECTION,
         })
     }
+}
+
+fn validate_part_camera(
+    camera: &oblikovati_api::types::PartDesignViewCamera,
+) -> Result<(), String> {
+    if !valid_camera_scalars(camera) || !valid_camera_vectors(camera) {
+        return Err(format!(
+            "part view camera {camera:?}: expected a finite usable viewport frame and supported projection"
+        ));
+    }
+    Ok(())
+}
+
+fn valid_camera_scalars(camera: &oblikovati_api::types::PartDesignViewCamera) -> bool {
+    use oblikovati_api::types::{ORTHOGRAPHIC_PROJECTION, PERSPECTIVE_PROJECTION};
+    [camera.scale, camera.near, camera.far]
+        .iter()
+        .all(|v| v.is_finite())
+        && camera.scale > 0.
+        && camera.near > 0.
+        && camera.far > camera.near
+        && (camera.projection == ORTHOGRAPHIC_PROJECTION
+            || camera.projection == PERSPECTIVE_PROJECTION)
+}
+
+fn valid_camera_vectors(camera: &oblikovati_api::types::PartDesignViewCamera) -> bool {
+    let eye = [camera.eye.x, camera.eye.y, camera.eye.z];
+    let target = [camera.target.x, camera.target.y, camera.target.z];
+    let up = [camera.up.x, camera.up.y, camera.up.z];
+    if eye.iter().chain(&target).chain(&up).any(|v| !v.is_finite()) {
+        return false;
+    }
+    let dir = [target[0] - eye[0], target[1] - eye[1], target[2] - eye[2]];
+    let dir_sq: f64 = dir.iter().map(|v| v * v).sum();
+    let up_sq: f64 = up.iter().map(|v| v * v).sum();
+    if !dir_sq.is_finite() || dir_sq == 0. || !up_sq.is_finite() || up_sq == 0. {
+        return false;
+    }
+    let d = dir.map(|v| v / dir_sq.sqrt());
+    let u = up.map(|v| v / up_sq.sqrt());
+    let cross = [
+        d[1] * u[2] - d[2] * u[1],
+        d[2] * u[0] - d[0] * u[2],
+        d[0] * u[1] - d[1] * u[0],
+    ];
+    let mag: f64 = cross.iter().map(|v| v * v).sum();
+    mag.is_finite() && mag != 0.
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ViewportCapture {

@@ -15,7 +15,7 @@ pub(crate) struct InferenceScopeDialog {
     pub(crate) draft: Option<SketchInferenceScopeView>,
     dock_state: crate::dockable_lifecycle::DockableState,
     pending: Option<SketchInferenceScopeView>,
-    owner: Option<(u64, oblikovati_model::document_sketch::DocumentSketchId)>,
+    owner: Option<(u64, oblikovati_foundation::DocumentSketchId)>,
     pub(crate) constraint_dialog: crate::sketch::constraint_dialog::ConstraintDialogUi,
 }
 impl DockableWindow for InferenceScopeDialog {}
@@ -69,7 +69,7 @@ mod tests {
     use super::*;
     #[test]
     fn stale_selection_waits_for_a_successful_replacement() {
-        let sketch = oblikovati_model::document_sketch::DocumentSketchId(1);
+        let sketch = oblikovati_foundation::DocumentSketchId(1);
         let replacement = SketchInferenceScopeView {
             sketch_index: 0,
             scope: INFERENCE_SCOPE_CURRENT_COMMAND,

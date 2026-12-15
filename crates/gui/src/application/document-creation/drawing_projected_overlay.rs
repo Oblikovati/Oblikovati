@@ -2,8 +2,8 @@
 //! Projected-view overlays: staged preview boundaries, selected-view outline, and broken-alignment indicators.
 use super::drawing_lines::screen_point;
 use crate::GuiDrawingProjection;
+use crate::declarative::view_models::drawing::GuiDrawingBaseViewDefinition as DrawingBaseViewDefinition;
 use oblikovati_api::types::DRAWING_VIEW_PROJECTED;
-use oblikovati_model::drawing::DrawingBaseViewDefinition;
 
 const STAGED_BOUNDARY_COLOR: [f32; 4] = [0.12, 0.56, 0.24, 1.];
 const SELECTED_OUTLINE_COLOR: [f32; 4] = [0.16, 0.48, 0.88, 0.9];

@@ -5,7 +5,7 @@ use crate::dockable_window::DockableWindow;
 mod breadcrumb;
 use crate::{GuiCommandState, GuiExtrudeDirection, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::document_sketch::DocumentSketchId;
+use oblikovati_foundation::DocumentSketchId;
 #[path = "extrude_direction.rs"]
 mod direction;
 #[path = "extrude_distance_editor.rs"]
@@ -54,7 +54,7 @@ pub(crate) struct ExtrudeDialog {
     manual_boolean: bool,
     presets: presets::ExtrudePresets,
     reference: reference::ReferenceDraft,
-    operation: Option<oblikovati_model::feature::sketch_prism::PrismBoolean>,
+    operation: Option<crate::declarative::view_models::feature::PrismBoolean>,
     target_body: Option<String>,
     flip_side_to_cut: bool,
     body_name: String,
@@ -67,7 +67,7 @@ pub(crate) struct ExtrudeDialog {
     pending: pending::PendingExtrude,
     submitted: Option<crate::GuiExtrudePreview>,
     commit_error: Option<String>,
-    edit_feature: Option<oblikovati_model::feature::FeatureId>,
+    edit_feature: Option<oblikovati_foundation::DatumFeatureId>,
     submitted_edit: Option<crate::GuiExtrudeEditRequest>,
 }
 pub(crate) fn start_action(state: &GuiCommandState) -> GuiShellAction {
@@ -109,7 +109,7 @@ impl ExtrudeDialog {
     pub(crate) fn open_edit(
         &mut self,
         state: &GuiCommandState,
-        feature: oblikovati_model::feature::FeatureId,
+        feature: oblikovati_foundation::DatumFeatureId,
     ) {
         let Some(seed) = state
             .browser

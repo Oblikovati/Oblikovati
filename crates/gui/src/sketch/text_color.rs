@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{GuiSketchTextDraft, all_scalars, character_ranges::revise_runs};
 use crate::application::model_browser::color_dialog::{ColorAnswer, ColorDialog, TITLE};
+use crate::declarative::view_models::sketch::uniform_sketch_text_color;
 use imgui::{StyleColor, Ui};
 use oblikovati_api::types::{Color, OVERRIDE_COLOR_SOURCE};
-use oblikovati_model::sketch::uniform_sketch_text_color;
 use std::ops::Range;
 
 pub(super) fn draw(

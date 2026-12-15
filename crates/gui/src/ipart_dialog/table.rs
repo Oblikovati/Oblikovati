@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Member table grid and row menu for iPart Author.
-use imgui::{MouseButton, TableColumnFlags, TableFlags, Ui};
-use oblikovati_model::ipart_factory::{
-    IPART_COMPUTE, IPART_SUPPRESS, IpartColumnKind, IpartFactory,
+use crate::declarative::view_models::ipart::{
+    GuiIpartColumnKind as IpartColumnKind, GuiIpartFactory as IpartFactory, IPART_COMPUTE,
+    IPART_SUPPRESS,
 };
+use imgui::{MouseButton, TableColumnFlags, TableFlags, Ui};
 
 pub(super) fn draw_member_table(ui: &Ui, draft: &mut IpartFactory) {
     let column_count = 2 + draft.columns.len();

@@ -3,14 +3,14 @@
 mod controls;
 pub mod types;
 
+use crate::declarative::view_models::feature::{
+    SculptOperation, SculptSurfaceSelection, SculptSurfaceSide,
+};
 use crate::dockable_window::DockableWindow;
 use crate::widget_abi;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::{
-    FeatureId,
-    sculpt::{SculptOperation, SculptSurfaceSelection, SculptSurfaceSide},
-};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 pub use types::{
     GuiSculptAction, GuiSculptEditSeed, GuiSculptPick, GuiSculptPickKind, GuiSculptPickMode,
     GuiSculptPreview, GuiSculptPreviewState, GuiSculptRequest,

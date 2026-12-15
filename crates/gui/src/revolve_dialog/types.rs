@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public state and action types for the dockable Revolution Properties panel.
+use crate::declarative::view_models::feature::SketchRevolveDirection;
 use crate::{GuiAuthoringContext, GuiCommandState, feature_properties::FeatureOutputMode};
-use oblikovati_model::{
-    feature::{FeatureId, sketch_revolve::SketchRevolveDirection},
-    sketch::SketchEntityId,
-};
+use oblikovati_foundation::{DatumFeatureId as FeatureId, SketchLocalEntityId as SketchEntityId};
 
 /// Extent mode selectable in the Revolution Properties panel.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

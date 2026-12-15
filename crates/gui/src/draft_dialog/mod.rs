@@ -3,14 +3,13 @@
 mod controls;
 pub mod types;
 
+use crate::declarative::view_models::feature::{
+    DraftAngleMode, DraftMode, DraftPartingTool, HoleOriginPlane,
+};
 use crate::icons::GuiRibbonIcons;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::{
-    FeatureId,
-    draft::{DraftAngleMode, DraftMode, DraftPartingTool},
-    hole::HoleOriginPlane,
-};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 pub use types::{
     GuiDraftAction, GuiDraftEditSeed, GuiDraftPick, GuiDraftPickTarget, GuiDraftPreview,
     GuiDraftPreviewState, GuiDraftRequest,
@@ -268,8 +267,7 @@ pub(super) fn parting_tool_label(tool: &DraftPartingTool) -> &'static str {
 
 fn parse_browser_parting_plane(reference: &str) -> Option<DraftPartingTool> {
     let trimmed = reference.trim();
-    if let Some(id) = oblikovati_model::identity::DatumReference::parse_browser_feature_id(trimmed)
-    {
+    if let Some(id) = oblikovati_foundation::DatumReference::parse_browser_feature_id(trimmed) {
         return Some(DraftPartingTool::WorkPlane(id));
     }
     let lower = trimmed.to_ascii_lowercase();

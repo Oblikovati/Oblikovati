@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Project the authored border grid into the sheet canvas.
+use crate::declarative::view_models::drawing::{
+    GuiDrawingSheetRecipe as DrawingSheetRecipe, border_zone_label,
+};
 use imgui::{DrawListMut, Ui};
 use oblikovati_api::types::{BorderLabelMode, NO_BORDER_LABEL};
-use oblikovati_model::drawing::{DrawingSheetRecipe, border_zone_label};
 
 const DIVISION_COLOR: [f32; 4] = [0.1, 0.1, 0.12, 0.23];
 const LABEL_COLOR: [f32; 4] = super::LINE_COLOR;

@@ -39,7 +39,7 @@ fn request(count: usize, overlap: bool) -> GuiFrameRequest {
         framebuffer_scale: [1., 1.],
         commands: GuiCommandState {
             document: Some(1),
-            active_sketch: Some(oblikovati_model::document_sketch::DocumentSketchId(1)),
+            active_sketch: Some(oblikovati_foundation::DocumentSketchId(1)),
             authoring: GuiAuthoringContext::Sketch,
             sketch_at_ready: true,
             dimension_labels: labels,

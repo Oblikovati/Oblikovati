@@ -4,8 +4,8 @@ use super::{
     text_content::apply_text_width,
     text_number::{TextNumberInput, WIDTH},
 };
+use crate::declarative::view_models::sketch::uniform_sketch_text_width;
 use imgui::Ui;
-use oblikovati_model::sketch::uniform_sketch_text_width;
 
 pub(super) fn draw(ui: &Ui, draft: &mut GuiSketchTextDraft, input: &mut TextNumberInput) -> bool {
     let mut value = current_width(draft);

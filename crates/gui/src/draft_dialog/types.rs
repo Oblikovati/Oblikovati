@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Part Modify Draft Properties panel (#3918).
-use oblikovati_model::feature::{
-    FeatureId,
-    draft::{DraftAngleMode, DraftMode, DraftPartingTool},
-};
+use crate::declarative::view_models::feature::{DraftAngleMode, DraftMode, DraftPartingTool};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// Which input selector in the Draft panel receives the next viewport or browser pick.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

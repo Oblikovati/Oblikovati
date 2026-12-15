@@ -145,7 +145,6 @@ fn make_pattern_info(
         elements: Some(elements),
     }
 }
-
 fn handle_pattern_delete(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
     let args: DeletePatternArgs = decode_json(METHOD_ASSEMBLY_PATTERN_DELETE, json)?;
     let occs = doc.mutate_wire_state(|st| {

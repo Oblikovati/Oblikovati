@@ -7,11 +7,13 @@ use super::draw_primitives::{
 };
 use super::pick::{build_dimension_from_edges, hit_test_drawing_edge, hit_test_placed_dimension};
 use super::tool::{GeneralDimensionStage, GeneralDimensionTool};
+use crate::declarative::view_models::drawing::{
+    GuiDrawingDimensionDefinition as DrawingDimensionDefinition,
+    GuiDrawingDimensionKind as DrawingDimensionKind,
+    GuiDrawingDimensionStyle as DrawingDimensionStyle, GuiDrawingDocument as DrawingDocument,
+};
 use crate::{GuiCommandState, GuiDrawingProjection, GuiShellAction};
 use imgui::{MouseButton, Ui};
-use oblikovati_model::drawing::{
-    DrawingDimensionDefinition, DrawingDimensionKind, DrawingDimensionStyle, DrawingDocument,
-};
 
 const EDGE_HIGHLIGHT: [f32; 4] = [0.10, 0.45, 0.95, 1.0];
 const DIM_INK: [f32; 4] = [0.10, 0.12, 0.16, 1.0];

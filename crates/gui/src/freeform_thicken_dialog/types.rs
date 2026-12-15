@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI action, request, pick, and preview types for Part Freeform Thicken (#3918).
 use crate::GuiCommandState;
-use oblikovati_model::feature::{
-    FeatureId,
-    freeform::{FreeformThickenDirection, FreeformThickenType},
-    work_axis::WorkAxisReference,
-};
+use crate::declarative::view_models::feature::{FreeformThickenDirection, FreeformThickenType};
+use oblikovati_foundation::{DatumFeatureId as FeatureId, WorkAxisReference};
 
 /// Active picking target inside the Freeform Thicken dialog.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

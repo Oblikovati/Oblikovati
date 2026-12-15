@@ -5,9 +5,9 @@ use super::super::drawing_sheet_hit_test::screen_to_sheet_mm;
 use super::baseline_tool::{BaselineDimensionStage, BaselineDimensionTool};
 use super::overlay::draw_dimension;
 use super::pick::hit_test_drawing_edge;
+use crate::declarative::view_models::drawing::GuiDrawingDocument as DrawingDocument;
 use crate::{GuiCommandState, GuiDrawingProjection, GuiShellAction};
 use imgui::{MouseButton, Ui};
-use oblikovati_model::drawing::DrawingDocument;
 
 const EDGE_HIGHLIGHT: [f32; 4] = [0.10, 0.45, 0.95, 1.0];
 const DIM_PREVIEW: [f32; 4] = [0.12, 0.42, 0.85, 1.0];

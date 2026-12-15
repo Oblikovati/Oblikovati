@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_model::document_sketch::DocumentSketchId;
+use oblikovati_foundation::DocumentSketchId;
 
 pub(super) fn open(state: &GuiCommandState) -> bool {
     let available_context = state.authoring == GuiAuthoringContext::Part
@@ -55,7 +55,7 @@ pub(super) fn preview(state: &GuiCommandState, request: &GuiExtrudePreview) -> b
         return false;
     }
     if request.flip_side_to_cut
-        && request.operation != Some(oblikovati_model::feature::sketch_prism::PrismBoolean::Cut)
+        && request.operation != Some(crate::declarative::view_models::feature::PrismBoolean::Cut)
     {
         return false;
     }
@@ -64,7 +64,7 @@ pub(super) fn preview(state: &GuiCommandState, request: &GuiExtrudePreview) -> b
         Some(GuiExtrudeReferenceExtent::ThroughAll)
     );
     if through_all
-        && request.operation != Some(oblikovati_model::feature::sketch_prism::PrismBoolean::Cut)
+        && request.operation != Some(crate::declarative::view_models::feature::PrismBoolean::Cut)
     {
         return false;
     }
@@ -108,7 +108,7 @@ pub(super) fn commit_draft(
 
 pub(super) fn open_edit(
     state: &GuiCommandState,
-    feature: oblikovati_model::feature::FeatureId,
+    feature: oblikovati_foundation::DatumFeatureId,
 ) -> bool {
     state.extrude_available
         && state.document.is_some()

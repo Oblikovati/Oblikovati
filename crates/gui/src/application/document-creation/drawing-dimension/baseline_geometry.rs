@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Geometry synthesis for drawing Baseline Dimension sets and added baseline members.
 use super::pick::{PickedDrawingEdge, PickedEdgeGeometry};
-use oblikovati_model::drawing::{DrawingDimensionDefinition, DrawingDimensionKind};
+use crate::declarative::view_models::drawing::{
+    GuiDrawingDimensionDefinition as DrawingDimensionDefinition,
+    GuiDrawingDimensionKind as DrawingDimensionKind,
+};
 
 /// Default sheet-space horizontal offset between stepped vertical baseline dimensions (mm).
 pub(crate) const BASELINE_STEP_MM: f64 = 12.0;

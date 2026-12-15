@@ -224,7 +224,7 @@ fn handle_constraint_limits(doc: &mut AssemblyDocument, json: &str) -> Result<St
     let constraint = updated.ok_or_else(|| {
         wire_err(
             METHOD_ASSEMBLY_CONSTRAINTS_SET_LIMITS,
-            format!("constraint {}", args.id),
+            format!("existing constraint id, got {}", args.id),
         )
     })?;
     encode_json(&ConstraintResult { constraint })
@@ -239,7 +239,6 @@ fn validate_constraint_limits(limits: &ConstraintLimits) -> Result<(), DomainErr
     }
     Ok(())
 }
-
 fn try_joint_command(
     doc: &mut AssemblyDocument,
     method: &str,
@@ -366,7 +365,6 @@ fn apply_joint_state(j: &mut JointInfo, args: &SetJointStateArgs) {
     }
     j.degrees_of_freedom = joint_dof(&j.type_, j.locked);
 }
-
 fn mutate_joint_by_id(
     doc: &mut AssemblyDocument,
     id: u64,

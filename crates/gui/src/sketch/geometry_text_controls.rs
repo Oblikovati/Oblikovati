@@ -5,9 +5,12 @@ use super::{
     geometry_text_content::GeometryTextContentEditor,
     text_number::{TextNumberInput, TextNumberSpec},
 };
+use crate::declarative::view_models::sketch::{
+    GuiGeometryTextDirection as GeometryTextDirection,
+    GuiGeometryTextPosition as GeometryTextPosition,
+};
 use imgui::Ui;
 use oblikovati_api::types::{TEXT_ALIGN_CENTER, TEXT_ALIGN_LEFT, TEXT_ALIGN_RIGHT};
-use oblikovati_model::sketch::{GeometryTextDirection, GeometryTextPosition};
 
 const SIZE_PRESETS_MM: [&str; 6] = ["1.50", "2.50", "3.05", "4.00", "5.00", "6.10"];
 
@@ -22,7 +25,7 @@ pub(super) const STRETCH_SPEC: TextNumberSpec = TextNumberSpec {
     label: "Stretch",
     title: "Geometry Text Stretch",
     message: "The expression evaluates out of the expected range.",
-    accepts: |pct| oblikovati_model::sketch::sketch_text_width_factor(pct).is_some(),
+    accepts: |pct| crate::declarative::view_models::sketch::sketch_text_width_factor(pct).is_some(),
 };
 
 pub(super) struct GeometryTextControlResult {

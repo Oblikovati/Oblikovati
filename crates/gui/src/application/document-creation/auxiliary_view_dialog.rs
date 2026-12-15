@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive dockable Auxiliary View workflow: parent pick -> linear edge pick -> location placement.
 use super::base_view_dialog::{SCALE_PRESETS, STYLES};
+use crate::declarative::view_models::drawing::format_scale;
 use crate::dockable_window::DockableWindow;
 use crate::{GuiAuxiliaryViewRequest, GuiCommandState, GuiShellAction};
 use imgui::{Key, Ui};
-use oblikovati_model::drawing::format_scale;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(super) enum AuxiliaryStage {

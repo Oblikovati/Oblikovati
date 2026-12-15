@@ -4,7 +4,10 @@ use super::baseline_geometry::{
     BASELINE_STEP_MM, BaselinePlacementState, build_additional_baseline_dimension,
 };
 use super::pick::PickedDrawingEdge;
-use oblikovati_model::drawing::{DrawingDimensionDefinition, DrawingDimensionKind};
+use crate::declarative::view_models::drawing::{
+    GuiDrawingDimensionDefinition as DrawingDimensionDefinition,
+    GuiDrawingDimensionKind as DrawingDimensionKind,
+};
 
 /// Recalculate a baseline dimension set when `origin_member_name` becomes the new baseline origin.
 /// Preserves per-member annotations such as Reference tolerance, precision, and text templates.
@@ -172,7 +175,7 @@ fn infer_placement_axis(members: &[DrawingDimensionDefinition], is_horizontal: b
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oblikovati_model::drawing::DrawingToleranceMethod;
+    use crate::declarative::view_models::drawing::GuiDrawingToleranceMethod as DrawingToleranceMethod;
 
     fn sample_set() -> Vec<DrawingDimensionDefinition> {
         let mut d1 = DrawingDimensionDefinition::new(

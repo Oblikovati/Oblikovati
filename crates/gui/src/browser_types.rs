@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Browser snapshots and their identity validation.
-use oblikovati_model::{document_sketch::DocumentSketchId, feature::FeatureId};
+use oblikovati_foundation::{DatumFeatureId as FeatureId, DocumentSketchId};
 
 #[path = "browser_types_validate.rs"]
 mod validate;
@@ -21,16 +21,16 @@ pub struct GuiModelBrowser {
     pub name: String,
     pub kind: GuiBrowserKind,
     /// Persistent document identity used to emit document-qualified datum references (#3983).
-    pub document_guid: Option<oblikovati_model::identity::DocumentGuid>,
+    pub document_guid: Option<oblikovati_foundation::DocumentGuid>,
     pub has_origin: bool,
     /// Part members owned by the document, including its active member.
-    pub model_states: Option<oblikovati_model::model_state::ModelStateMembers>,
+    pub model_states: Option<crate::declarative::view_models::part_views::GuiModelStateMembers>,
     /// Authored iPart factory table, if present on this part document.
-    pub ipart_factory: Option<oblikovati_model::ipart_factory::IpartFactory>,
+    pub ipart_factory: Option<crate::declarative::view_models::ipart::GuiIpartFactory>,
     /// Document parameters offered in the iPart Author Parameters tab.
     pub ipart_parameters: Vec<crate::GuiIpartParameterCandidate>,
     /// Persisted part views, including the active row and stored display settings.
-    pub part_design_views: Option<oblikovati_model::part_design_view::PartDesignViews>,
+    pub part_design_views: Option<crate::declarative::view_models::part_views::GuiPartDesignViews>,
     pub sketches: Vec<GuiBrowserSketch>,
     pub analyses: Vec<crate::GuiBrowserAnalysis>,
     /// Definitions and their placed instances, in authored order.
@@ -240,7 +240,7 @@ pub struct GuiBrowserOccurrence {
     pub virtual_: bool,
     pub bom_default: String,
     pub bom_override: String,
-    pub component_kind: oblikovati_model::assembly_in_place::InPlaceComponentKind,
+    pub component_kind: crate::declarative::view_models::assembly_dialogs::GuiInPlaceComponentKind,
     pub deferred: bool,
     pub error: Option<String>,
     pub relationships: Vec<String>,
@@ -251,7 +251,7 @@ pub struct GuiBrowserOccurrence {
 pub struct GuiBrowserRectangularPattern {
     pub sketch: DocumentSketchId,
     pub ordinal: usize,
-    pub pattern: oblikovati_model::sketch::SketchRectangularPattern,
+    pub pattern: crate::declarative::view_models::sketch::GuiSketchRectangularPattern,
     pub spacing: Result<[String; 2], String>,
 }
 /// Circular sketch pattern identity and browser ordinal.
@@ -259,13 +259,13 @@ pub struct GuiBrowserRectangularPattern {
 pub struct GuiBrowserCircularPattern {
     pub sketch: DocumentSketchId,
     pub ordinal: usize,
-    pub pattern: oblikovati_model::sketch::SketchCircularPattern,
+    pub pattern: crate::declarative::view_models::sketch::GuiSketchCircularPattern,
 }
 /// A placed block's document identity and browser caption.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GuiBrowserBlockInstance {
     pub sketch: DocumentSketchId,
-    pub id: oblikovati_model::sketch::SketchEntityId,
+    pub id: oblikovati_foundation::SketchLocalEntityId,
     pub definition: String,
     pub ordinal: u64,
     pub style: crate::GuiSketchLineStyle,
@@ -274,7 +274,7 @@ pub struct GuiBrowserBlockInstance {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuiBrowserCurveOnFace {
     pub sketch: DocumentSketchId,
-    pub id: oblikovati_model::sketch::SketchEntityId,
+    pub id: oblikovati_foundation::SketchLocalEntityId,
     pub ordinal: u64,
     pub closed: bool,
     pub link_broken: bool,
@@ -283,14 +283,14 @@ pub struct GuiBrowserCurveOnFace {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuiBrowserProjectedCurve {
     pub sketch: DocumentSketchId,
-    pub id: oblikovati_model::sketch::SketchEntityId,
+    pub id: oblikovati_foundation::SketchLocalEntityId,
     pub ordinal: u64,
 }
 /// One associative 2D-to-3D projection child listed under its owning 3D sketch (e.g. `Project from Sketch3`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuiBrowserProjected2dSketch {
     pub sketch: DocumentSketchId,
-    pub id: oblikovati_model::sketch::SketchEntityId,
+    pub id: oblikovati_foundation::SketchLocalEntityId,
     pub label: String,
     pub selected: bool,
 }
@@ -298,14 +298,14 @@ pub struct GuiBrowserProjected2dSketch {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuiBrowserSilhouetteCurve {
     pub sketch: DocumentSketchId,
-    pub id: oblikovati_model::sketch::SketchEntityId,
+    pub id: oblikovati_foundation::SketchLocalEntityId,
     pub ordinal: u64,
 }
 /// One 2D sketch Equation Curve child row in the Model browser.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GuiBrowserEquationCurve {
     pub sketch: DocumentSketchId,
-    pub id: oblikovati_model::sketch::SketchEntityId,
+    pub id: oblikovati_foundation::SketchLocalEntityId,
     pub ordinal: u64,
 }
 /// Stable sketch identity paired with its current canonical API inspection or local decline.

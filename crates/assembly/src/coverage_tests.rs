@@ -2,7 +2,6 @@
 //! Focused unit tests for constraint/joint solvers, recipes, patterns, BOM, and tools.
 
 use crate::assembly::{AssemblyRelationshipKind as K, AssemblyRelationshipRecipe as Rel, *};
-use crate::assembly_bom::*;
 use crate::assembly_constraint::{
     self as ac, AssemblyConstraintRef as R, AssemblyConstraintUnit as U, solver as cs, *,
 };
@@ -293,9 +292,8 @@ fn assembly_recipes_and_patterns() {
 }
 
 #[test]
-fn constraint_refs_limits_bom_and_interactive_tool() {
+fn constraint_refs_limits_and_interactive_tool() {
     use AssemblyConstraintTab::*;
-    use BomColumnId as Col;
     use LimitViolationField as LVF;
     let (o, x, y, z) = ([0.; 3], [1., 0., 0.], [0., 1., 0.], [0., 0., 1.]);
     let (a, b) = (String::from("A"), String::from("B"));
@@ -408,42 +406,6 @@ fn constraint_refs_limits_bom_and_interactive_tool() {
     assert_eq!(format_constraint_value(-1e-12, U::Millimeters), "0.000 mm");
     assert_eq!(format_constraint_value(1., U::None), "");
     assert_eq!(constraint_unit(ConstraintSet, 0), U::None);
-
-    use BomViewTab::*;
-    let tabs = [ModelData, Structured, PartsOnly].map(BomViewTab::base_label);
-    assert_eq!(tabs, ["Model Data", "Structured", "Parts Only"]);
-    let sl = [StructuredLevel::FirstLevel, StructuredLevel::AllLevels];
-    assert_eq!(
-        sl.map(StructuredLevel::label),
-        ["First Level", "All Levels"]
-    );
-    let bn = [BomNumberingKind::Numeric, BomNumberingKind::Alpha];
-    assert_eq!(bn.map(BomNumberingKind::label), ["Numeric", "Alpha"]);
-    assert!(BomAlphaCase::Upper.label() == "Upper" && BomAlphaCase::Lower.label() == "Lower");
-    assert_eq!(Col::model_data_columns().len(), 8);
-    assert_eq!(Col::numbered_view_columns().len(), 9);
-    let props = BomCustomPropertyType::ALL;
-    assert!(props.iter().all(|ty| !ty.label().is_empty()));
-    for f in BomExportFileFormat::ALL {
-        let is_wb = f == BomExportFileFormat::SpreadsheetWorkbook;
-        assert!(!f.label().is_empty() && f.supports_spreadsheet_options() == is_wb);
-    }
-    let mut sort = BomSortSpec::default();
-    sort.keys[0].column = Some(Col::Qty);
-    sort.clear();
-    assert_eq!(sort, BomSortSpec::default());
-    let mut row = BomRow {
-        qty: 4,
-        ..Default::default()
-    };
-    row.custom_values.insert("V".into(), "A".into());
-    for c in Col::numbered_view_columns() {
-        assert!(!c.label().is_empty() && c.default_width() > 0.0);
-        let _ = row.cell_text(&c);
-    }
-    let (cv, cx) = (Col::Custom("V".into()), Col::Custom("X".into()));
-    assert!(row.cell_text(&Col::Qty) == "4" && row.cell_text(&cv) == "A");
-    assert!(cv.label() == "V" && cv.default_width() == 110.0 && row.cell_text(&cx).is_empty());
 
     let rej = |o| matches!(o, Out::Rejected { .. });
     let cont = |o| matches!(o, Out::Continue { .. });

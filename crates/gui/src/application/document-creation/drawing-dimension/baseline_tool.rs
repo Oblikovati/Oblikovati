@@ -6,9 +6,12 @@ use super::baseline_geometry::{
 };
 use super::baseline_set_ops::build_member_for_placed_set;
 use super::pick::PickedDrawingEdge;
+use crate::declarative::view_models::drawing::{
+    GuiDrawingDimensionDefinition as DrawingDimensionDefinition,
+    GuiDrawingDocument as DrawingDocument,
+};
 use crate::{GuiCommandState, GuiDrawingDimensionAction, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::drawing::{DrawingDimensionDefinition, DrawingDocument};
 
 pub(crate) const BASELINE_CONTEXT_MENU: &str = "##drawing-baseline-dim-context-menu";
 

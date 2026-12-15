@@ -1,11 +1,55 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Split native sketch redraw and readback timings for the frame-budget investigation (#4031).
 use super::*;
-use oblikovati_model::{
-    document_sketch::DocumentSketchId,
-    sketch::{Sketch2D, SketchEntityId, SketchPlane},
+use crate::{
+    ViewportLineStyle, ViewportPlaneFrame, ViewportSketchOverlay, ViewportSketchOverlaySource,
+    ViewportSketchPalette, ViewportSketchPrimitive, ViewportSketchRenderItem,
 };
 use std::time::{Duration, Instant};
+
+struct BenchOverlaySource;
+
+impl ViewportSketchOverlaySource for BenchOverlaySource {
+    fn revision(&self) -> u64 {
+        1
+    }
+
+    fn sample_display(
+        &self,
+        _deflection: f64,
+        palette: &ViewportSketchPalette,
+    ) -> Result<ViewportSketchOverlay, String> {
+        let items = (0..200_u64)
+            .map(|index| {
+                let x = index as f64 * 0.04 - 4.;
+                ViewportSketchRenderItem {
+                    entity_key: Some((1, index + 1001)),
+                    is_text: false,
+                    primitive: ViewportSketchPrimitive::Paths2D {
+                        plane: ViewportPlaneFrame::xy(),
+                        paths: vec![vec![[x, -2.], [x, 2.]]],
+                        color: palette.geometry().clone(),
+                        line_style: ViewportLineStyle::Solid,
+                        width: 1.0,
+                        transient: false,
+                    },
+                }
+            })
+            .collect();
+        Ok(ViewportSketchOverlay {
+            items,
+            declines: Vec::new(),
+        })
+    }
+
+    fn sample_hover(
+        &self,
+        _deflection: f64,
+        _palette: &ViewportSketchPalette,
+    ) -> Result<Vec<ViewportSketchPrimitive>, String> {
+        Ok(Vec::new())
+    }
+}
 
 #[test]
 #[ignore = "measure native sketch redraw and capture on the selected GPU"]
@@ -20,7 +64,8 @@ fn measure_native_sketch_redraw_and_capture() {
         .unwrap();
     view.poll_events(64).unwrap();
     assert_eq!(view.drawable_extent().unwrap(), [1440, 900]);
-    view.set_sketch_display(&[sketch_display()]).unwrap();
+    view.set_sketch_overlay_source(Some(Box::new(BenchOverlaySource)))
+        .unwrap();
     eprintln!(
         "device={} extent=1440x900 lines=200 warmup=20 samples=120",
         runtime.device_name()
@@ -29,31 +74,7 @@ fn measure_native_sketch_redraw_and_capture() {
     report_samples(&samples);
     view.close();
 }
-fn sketch_display() -> crate::ViewportSketchDisplay {
-    let mut geometry = Sketch2D::default();
-    for index in 0..200_u64 {
-        let a = SketchEntityId(index * 2 + 1);
-        let b = SketchEntityId(index * 2 + 2);
-        let x = index as f64 * 0.04 - 4.;
-        geometry.add_point(a, [x, -2.]).unwrap();
-        geometry.add_point(b, [x, 2.]).unwrap();
-        geometry
-            .add_line(SketchEntityId(index + 1001), [a, b])
-            .unwrap();
-    }
-    crate::ViewportSketchDisplay {
-        text_declines: Vec::new(),
-        working_scale: 1.,
-        sketch: DocumentSketchId(1),
-        plane: SketchPlane::xy(),
-        geometry,
-        blocks: vec![],
-        curvature: Vec::new(),
-        line_color: None,
-        entity_states: Default::default(),
-        wrapped_cylinder: None,
-    }
-}
+
 fn measure_frames(view: &mut Viewport) -> Vec<(Duration, Duration)> {
     let mut samples = Vec::with_capacity(120);
     for index in 0..140 {
@@ -74,6 +95,7 @@ fn measure_frames(view: &mut Viewport) -> Vec<(Duration, Duration)> {
     }
     samples
 }
+
 fn report_samples(samples: &[(Duration, Duration)]) {
     for (index, (draw, capture)) in samples.iter().enumerate() {
         eprintln!(

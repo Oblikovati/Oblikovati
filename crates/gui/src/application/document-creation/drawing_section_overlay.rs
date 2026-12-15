@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Draw section cutting lines, end stubs, arrowheads, letter callouts, and sketch-edit highlights.
 use super::drawing_lines::screen_point;
-use oblikovati_api::types::DRAWING_VIEW_SECTION;
-use oblikovati_model::drawing::{
-    DrawingBaseViewDefinition, DrawingSectionSpec, SectionArrowheadStyle,
+use crate::declarative::view_models::drawing::{
+    GuiDrawingBaseViewDefinition as DrawingBaseViewDefinition,
+    GuiDrawingSectionSpec as DrawingSectionSpec, GuiSectionArrowheadStyle as SectionArrowheadStyle,
 };
+use oblikovati_api::types::DRAWING_VIEW_SECTION;
 
 const CUT_LINE_COLOR: [f32; 4] = [0.08, 0.08, 0.12, 1.0];
 const PREVIEW_LINE_COLOR: [f32; 4] = [0.10, 0.36, 0.86, 1.0];

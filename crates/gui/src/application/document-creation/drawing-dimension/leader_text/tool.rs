@@ -3,10 +3,10 @@
 use super::arrowhead_palette::LeaderChangeArrowheadPalette;
 use super::format_text_dialog::{LeaderFormatOutcome, LeaderFormatTextDialog};
 use super::unit_attributes_dialog::LeaderUnitAttributesDialog;
+use crate::declarative::view_models::drawing::GuiDrawingLeaderTextDefinition as DrawingLeaderTextDefinition;
 use crate::dockable_lifecycle::DockRegistry;
 use crate::{GuiCommandState, GuiDrawingDimensionAction, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::drawing::DrawingLeaderTextDefinition;
 
 pub(crate) const PLACEMENT_LEADER_MENU: &str = "##drawing-leader-placement-menu";
 pub(crate) const PLACED_LEADER_MENU: &str = "##drawing-leader-placed-menu";

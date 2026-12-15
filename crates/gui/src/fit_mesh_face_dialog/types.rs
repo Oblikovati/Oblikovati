@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI action, request, pick, preview, and edit-seed types for Part Surface Fit Mesh Face (#3918).
+use crate::declarative::view_models::feature::FitMeshFaceType;
 use crate::{GuiAuthoringContext, GuiCommandState};
-use oblikovati_model::feature::{FeatureId, fit_mesh_face::FitMeshFaceType};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// Live or committed Fit Mesh Face request sent from the Properties panel to `DesktopOwner`.
 #[derive(Clone, Debug, PartialEq)]

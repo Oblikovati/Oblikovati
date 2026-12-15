@@ -2,7 +2,7 @@
 //! Contextual 3D Sketch ribbon Constrain panel controls.
 use super::super::*;
 use crate::GuiSpatialSketchAction;
-use oblikovati_model::spatial_sketch::SpatialAxis;
+use crate::declarative::view_models::GuiSpatialAxis as SpatialAxis;
 
 pub(crate) fn constrain_controls(
     ui: &Ui,

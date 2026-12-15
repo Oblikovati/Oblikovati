@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Part Modify Hole Properties panel.
-use crate::{GuiAuthoringContext, GuiCommandState};
-use oblikovati_model::feature::{
-    FeatureId,
-    hole::{HoleFastenerSpec, HoleKind, HoleTerminationSurface, HoleThreadSpec},
+use crate::declarative::view_models::feature::{
+    HoleFastenerSpec, HoleKind, HoleTerminationSurface, HoleThreadSpec,
 };
+use crate::{GuiAuthoringContext, GuiCommandState};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// Termination mode selected in the Hole Properties panel.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

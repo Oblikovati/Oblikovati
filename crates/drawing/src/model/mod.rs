@@ -38,7 +38,6 @@ mod dimension_tests;
 mod dimension_tolerance;
 mod general_table;
 mod general_table_csv;
-mod general_table_layout;
 mod general_table_types;
 mod leader_text;
 mod ordinate_dimension;
@@ -56,7 +55,6 @@ pub use general_table::{
     TableWrapDirection,
 };
 pub use general_table_csv::parse_csv_rows;
-pub use general_table_layout::{GeneralTableLayout, GeneralTableSectionLayout};
 pub use leader_text::{DrawingLeaderTextDefinition, DrawingLeaderUnitAttributes};
 pub use ordinate_dimension::{
     DrawingOrdinateAxis, DrawingOrdinateDimension, DrawingOrdinateOrigin, DrawingOrdinateSetOptions,

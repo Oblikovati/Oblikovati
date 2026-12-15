@@ -3,7 +3,7 @@
 use crate::{GuiCommandState, GuiShellAction, dockable_window::DockableWindow};
 use imgui::Ui;
 use oblikovati_api::types::*;
-use oblikovati_model::application_options::SketchApplicationOptions;
+use oblikovati_command_core::SketchApplicationOptions;
 
 #[path = "constraint_settings_grid.rs"]
 mod grid;
@@ -388,7 +388,7 @@ mod tests {
     use super::*;
     #[test]
     fn disabling_inference_clears_persistence_without_restoring_it() {
-        let mut settings = oblikovati_model::sketch_settings::default_sketch_settings();
+        let mut settings = oblikovati_command_core::default_sketch_settings();
         set_inference(&mut settings, false);
         assert!(!settings.infer_constraints && !settings.persist_inferred_constraints);
         set_inference(&mut settings, true);
@@ -396,7 +396,7 @@ mod tests {
     }
     #[test]
     fn document_acknowledgement_controls_parent_option_staging() {
-        let settings = oblikovati_model::sketch_settings::default_sketch_settings();
+        let settings = oblikovati_command_core::default_sketch_settings();
         let mut parent = SketchApplicationOptions::default();
         let original = parent.create_dimensions_on_value_input;
         let mut child = ConstraintSettingsWindow::default();
@@ -421,7 +421,7 @@ mod tests {
     }
     #[test]
     fn parent_draft_change_is_rejected_before_document_write() {
-        let settings = oblikovati_model::sketch_settings::default_sketch_settings();
+        let settings = oblikovati_command_core::default_sketch_settings();
         let mut parent = SketchApplicationOptions::default();
         let mut child = ConstraintSettingsWindow::default();
         child.request(7, &settings, &parent);
@@ -436,7 +436,7 @@ mod tests {
     }
     #[test]
     fn stale_acknowledgements_cannot_change_parent_drafts() {
-        let settings = oblikovati_model::sketch_settings::default_sketch_settings();
+        let settings = oblikovati_command_core::default_sketch_settings();
         let mut parent = SketchApplicationOptions::default();
         let original = parent.create_dimensions_on_value_input;
         let mut child = ConstraintSettingsWindow::default();

@@ -4,15 +4,12 @@
 use crate::accessibility::frame::UiAccessibleNode;
 use accesskit::Role;
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
-use oblikovati_gui::{BrowserFeatureRow, GuiCommandState, GuiFrameEngine, GuiModelBrowser};
+use oblikovati_gui::{BrowserFeatureRow, GuiFrameEngine};
 use std::collections::BTreeSet;
 
 /// Upper bound on published UI accessibility nodes so AT-SPI updates remain responsive.
 pub(crate) const MAX_UI_ACCESSIBLE_NODES: usize = 512;
 
-const TAB_TOP: f64 = 32.0;
-const TAB_HEIGHT: f64 = 24.0;
-const TAB_WIDTH: f64 = 140.0;
 const BROWSER_LEFT: f64 = 8.0;
 const BROWSER_RIGHT: f64 = 240.0;
 const BROWSER_TOP: f64 = 96.0;
@@ -55,22 +52,6 @@ impl UiNodeCollector {
     }
 }
 
-/// Extract visible UI controls from `NativeHeadWindow`'s `GuiCommandState` snapshot.
-pub(crate) fn collect_command_state_ui_nodes(
-    commands: &GuiCommandState,
-    window_width: f64,
-) -> Vec<UiAccessibleNode> {
-    let mut out = UiNodeCollector::new();
-    push_document_tabs(&mut out, commands, window_width.max(1.0));
-    let mut row_y = BROWSER_TOP;
-    if let Some(browser) = &commands.browser {
-        push_browser_nodes(&mut out, browser, &mut row_y);
-    }
-    push_drawing_nodes(&mut out, commands, &mut row_y);
-    push_dimension_labels(&mut out, commands);
-    out.finish()
-}
-
 /// Extract visible declarative UI controls from `DesktopRuntime` (`GuiFrameEngine` + rows + status).
 pub(crate) fn collect_runtime_ui_nodes(
     shell: &GuiFrameEngine,
@@ -98,64 +79,6 @@ pub(crate) fn collect_runtime_ui_nodes(
         [8.0, height - 24.0, width - 8.0, height],
     );
     out.finish()
-}
-
-fn push_document_tabs(out: &mut UiNodeCollector, commands: &GuiCommandState, window_width: f64) {
-    let mut x = 8.0;
-    for doc in &commands.documents {
-        if !doc.visible {
-            continue;
-        }
-        let right = (x + TAB_WIDTH).min(window_width);
-        out.push(
-            &doc.name,
-            Role::Tab,
-            [x, TAB_TOP, right, TAB_TOP + TAB_HEIGHT],
-        );
-        x = right + 4.0;
-    }
-}
-
-fn push_browser_nodes(out: &mut UiNodeCollector, browser: &GuiModelBrowser, row_y: &mut f64) {
-    push_browser_row(out, &browser.name, row_y);
-    for sketch in &browser.sketches {
-        push_browser_row(out, &sketch.name, row_y);
-    }
-    for feature in &browser.features {
-        push_browser_row(out, &feature.name, row_y);
-    }
-    for body in &browser.bodies {
-        push_browser_row(out, &body.name, row_y);
-    }
-    for occ in &browser.occurrences {
-        push_browser_row(out, &occ.name, row_y);
-    }
-    for layer in &browser.layers {
-        push_browser_row(out, &layer.name, row_y);
-    }
-}
-
-fn push_drawing_nodes(out: &mut UiNodeCollector, commands: &GuiCommandState, row_y: &mut f64) {
-    for doc in commands.drawing_documents.values() {
-        for sheet in doc.sheets() {
-            push_browser_row(out, &sheet.name, row_y);
-            for view in &sheet.views {
-                push_browser_row(out, &view.name, row_y);
-            }
-        }
-    }
-}
-
-fn push_dimension_labels(out: &mut UiNodeCollector, commands: &GuiCommandState) {
-    for label in &commands.dimension_labels {
-        let x = f64::from(label.pixel[0]);
-        let y = f64::from(label.pixel[1]);
-        out.push(
-            &label.text,
-            Role::Label,
-            [x - 24.0, y - 10.0, x + 24.0, y + 10.0],
-        );
-    }
 }
 
 fn push_property_panel_nodes(
@@ -211,8 +134,6 @@ mod tests {
     use super::*;
     use oblikovati_command_core::{CustomViewId, PanelSection, SelectorKind};
     use oblikovati_foundation::{Dimension, FeatureId};
-    use oblikovati_gui::{GuiDimensionLabel, GuiDimensionLabelRole};
-
     #[test]
     fn collector_filters_empty_deduplicates_and_caps_at_max_nodes() {
         let mut out = UiNodeCollector::new();
@@ -228,54 +149,6 @@ mod tests {
         assert_eq!(nodes.len(), MAX_UI_ACCESSIBLE_NODES);
         assert_eq!(nodes[0].name, "Apply");
         assert_eq!(nodes[0].role, Role::Button);
-    }
-
-    #[test]
-    fn command_state_collects_tabs_browser_drawing_and_dimension_labels() {
-        let mut commands = GuiCommandState::default();
-        commands.documents.push(oblikovati_api::wire::DocumentInfo {
-            id: 1,
-            name: "Part1.opd".into(),
-            type_: "Part".into(),
-            sub_type: String::new(),
-            active: true,
-            visible: true,
-            dirty: false,
-            express: false,
-        });
-        commands.documents.push(oblikovati_api::wire::DocumentInfo {
-            id: 2,
-            name: "Hidden.opd".into(),
-            type_: "Part".into(),
-            sub_type: String::new(),
-            active: false,
-            visible: false,
-            dirty: false,
-            express: false,
-        });
-        commands.browser = Some(GuiModelBrowser {
-            name: "Part1".into(),
-            ..Default::default()
-        });
-        commands
-            .drawing_documents
-            .insert(1, oblikovati_model::drawing::DrawingDocument::default());
-        commands.dimension_labels.push(GuiDimensionLabel {
-            pixel: [200, 150],
-            line: None,
-            witnesses: None,
-            unit: Some("mm".into()),
-            text: "25.00 mm".into(),
-            basic_box: false,
-            role: GuiDimensionLabelRole::Driving,
-            edit: None,
-        });
-        let nodes = collect_command_state_ui_nodes(&commands, 1280.0);
-        let names: Vec<&str> = nodes.iter().map(|n| n.name.as_str()).collect();
-        assert!(names.contains(&"Part1.opd"));
-        assert!(!names.contains(&"Hidden.opd"));
-        assert!(names.contains(&"Part1"));
-        assert!(names.contains(&"25.00 mm"));
     }
 
     #[test]

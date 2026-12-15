@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for Part Modify Fillet v2 (variable radius, continuity, corner setbacks, selection modes).
-use crate::{GuiAuthoringContext, GuiCommandState};
-use oblikovati_model::feature::{
-    FeatureId,
-    fillet_options::{FilletAdvancedOptions, FilletContinuity, FilletMode},
+use crate::declarative::view_models::feature::{
+    FilletAdvancedOptions, FilletContinuity, FilletMode,
 };
+use crate::{GuiAuthoringContext, GuiCommandState};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// Viewport selection mode inside the Fillet Properties panel.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

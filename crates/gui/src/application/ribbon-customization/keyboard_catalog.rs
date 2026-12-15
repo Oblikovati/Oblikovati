@@ -308,7 +308,7 @@ mod tests {
     }
     #[test]
     fn filters_and_clipboard_use_real_catalog_values() {
-        let bindings = oblikovati_model::keymap::Keymap::desktop_defaults().catalog();
+        let bindings = oblikovati_command_core::Keymap::desktop_defaults().catalog();
         assert_eq!(filtered(&bindings, "home", 2, 1).len(), 1);
         assert!(filtered(&bindings, "home", 1, 1).is_empty());
         assert_eq!(filtered(&bindings, "rectangle", 3, 2).len(), 4);
@@ -329,7 +329,7 @@ mod tests {
     }
     #[test]
     fn binding_edits_are_staged_and_acknowledged_by_owner_state() {
-        let original = oblikovati_model::keymap::Keymap::desktop_defaults();
+        let original = oblikovati_command_core::Keymap::desktop_defaults();
         let mut dialog = RibbonCustomization::default();
         dialog.open.set_open(true);
         let mut state = crate::GuiCommandState {
@@ -342,7 +342,7 @@ mod tests {
         dialog.stage_binding("edit.undo").unwrap();
         assert!(dialog.keyboard_changed());
         assert_eq!(
-            original.resolve_chord(&oblikovati_model::keymap::parse_chord("Ctrl+Z").unwrap()),
+            original.resolve_chord(&oblikovati_command_core::parse_chord("Ctrl+Z").unwrap()),
             Some("edit.undo")
         );
         let mut actions = Vec::new();
@@ -361,7 +361,7 @@ mod tests {
     }
     #[test]
     fn shortcut_edit_preserves_a_saved_alias() {
-        let mut original = oblikovati_model::keymap::Keymap::desktop_defaults();
+        let mut original = oblikovati_command_core::Keymap::desktop_defaults();
         original.set_alias("view.pan", "move").unwrap();
         let mut dialog = RibbonCustomization {
             keyboard_draft: Some(original),
@@ -377,7 +377,7 @@ mod tests {
     }
     #[test]
     fn concurrent_keymap_change_refuses_to_submit_stale_draft() {
-        let original = oblikovati_model::keymap::Keymap::desktop_defaults();
+        let original = oblikovati_command_core::Keymap::desktop_defaults();
         let mut state = crate::GuiCommandState {
             keymap: Some(original.clone()),
             ..Default::default()

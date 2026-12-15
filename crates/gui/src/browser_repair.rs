@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Model Browser child rows and health badges (`green check` / `warning`) for `Repaired Geometry` (#3918).
+use crate::declarative::view_models::feature::RepairBodyStatus;
 use crate::{GuiBrowserFeature, GuiCommandState, GuiModelBrowser, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::repair_bodies::RepairBodyStatus;
 
 const GREEN_CHECK_COLOR: [f32; 4] = [0.20, 0.80, 0.36, 1.0];
 const WARNING_COLOR: [f32; 4] = [0.96, 0.72, 0.16, 1.0];

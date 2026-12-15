@@ -5,15 +5,14 @@ mod controls;
 mod diagram;
 pub mod types;
 
+use crate::declarative::view_models::feature::{
+    HoleFastenerSpec, HoleKind, HoleTerminationSurface, SlotCenterMarks, SlotShape,
+};
 use crate::feature_properties::SessionPresets;
 use crate::{GuiCommandState, GuiHoleSeatKind, GuiHoleTermination};
 use catalog::{clearance_dimensions, validate_fields};
 use imgui::Ui;
-use oblikovati_model::feature::{
-    FeatureId,
-    hole::{HoleFastenerSpec, HoleKind, HoleTerminationSurface},
-    slot::{SlotCenterMarks, SlotShape},
-};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 pub use types::{
     GuiSlotAction, GuiSlotEditSeed, GuiSlotPick, GuiSlotPreview, GuiSlotPreviewState,
     GuiSlotRequest,

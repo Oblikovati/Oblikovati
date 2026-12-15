@@ -122,7 +122,7 @@ pub(crate) fn paint_preview(
 
 fn preview_effect_color(
     base: [f32; 3],
-    effects: &oblikovati_model::assets::GenericAppearanceEffects,
+    effects: &crate::declarative::view_models::assets::GuiGenericAppearanceEffects,
 ) -> [f32; 3] {
     let tint = if effects.tint.enabled {
         effects.tint.color

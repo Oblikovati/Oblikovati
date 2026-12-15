@@ -97,8 +97,8 @@ impl BrowserTree<'_> {
     }
     fn part_view_menu(
         &self,
-        entry: &oblikovati_model::part_design_view::PartDesignView,
-        views: &oblikovati_model::part_design_view::PartDesignViews,
+        entry: &crate::declarative::view_models::part_views::GuiPartDesignView,
+        views: &crate::declarative::view_models::part_views::GuiPartDesignViews,
         view: &mut BrowserView,
         actions: &mut Vec<GuiShellAction>,
     ) {

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Browser rows and context menus for drawing Break Out operations.
 use crate::application::workspace_layout::browser_view::BrowserView;
+use crate::declarative::view_models::drawing::GuiDrawingBreakOutSpec as DrawingBreakOutSpec;
 use crate::{GuiDrawingBreakOutAction, GuiDrawingBreakOutDeleteRequest, GuiShellAction};
-use oblikovati_model::drawing::DrawingBreakOutSpec;
 
 /// Draw Break Out entries nested under a drawing view in the Model browser.
 #[allow(clippy::too_many_arguments)]

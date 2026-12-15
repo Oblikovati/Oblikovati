@@ -1,12 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public state and action types for the dockable Rib Properties panel.
-use oblikovati_model::{
-    document_sketch::DocumentSketchId,
-    feature::{
-        FeatureId,
-        sketch_rib::{RibDirection, RibThickenSide, RibThicknessPlane},
-    },
-    sketch::SketchEntityId,
+use crate::declarative::view_models::feature::{RibDirection, RibThickenSide, RibThicknessPlane};
+use oblikovati_foundation::{
+    DatumFeatureId as FeatureId, DocumentSketchId, SketchLocalEntityId as SketchEntityId,
 };
 
 /// Visible unconsumed sketch offering open line curves for a Rib profile.

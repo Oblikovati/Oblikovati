@@ -4,10 +4,7 @@ use super::types::{
     DISPLAY_MODES, GuiDocumentDimensionSettings, PRECISION_CHOICES, display_mode_label,
 };
 use imgui::{Key, Ui};
-use oblikovati_model::parameter::{
-    StandardToleranceRow, format_standard_tolerance_rows, parse_standard_tolerance_rows,
-    precision_label,
-};
+use oblikovati_foundation::{StandardToleranceRow, ToleranceFormat};
 
 #[derive(Clone, Debug, Default)]
 pub(super) struct DocSettingsDraft {
@@ -22,8 +19,10 @@ pub(super) struct DocSettingsDraft {
 impl DocSettingsDraft {
     pub(super) fn load(&mut self, settings: &GuiDocumentDimensionSettings) {
         self.settings = settings.clone();
-        self.linear_rows = parse_standard_tolerance_rows(&settings.linear_standard_tolerance);
-        self.angular_rows = parse_standard_tolerance_rows(&settings.angular_standard_tolerance);
+        self.linear_rows =
+            ToleranceFormat::parse_standard_tolerance_rows(&settings.linear_standard_tolerance);
+        self.angular_rows =
+            ToleranceFormat::parse_standard_tolerance_rows(&settings.angular_standard_tolerance);
         self.selected_linear = None;
         self.selected_angular = None;
         self.dirty = false;
@@ -31,8 +30,10 @@ impl DocSettingsDraft {
 
     pub(super) fn to_settings(&self) -> GuiDocumentDimensionSettings {
         let mut out = self.settings.clone();
-        out.linear_standard_tolerance = format_standard_tolerance_rows(&self.linear_rows);
-        out.angular_standard_tolerance = format_standard_tolerance_rows(&self.angular_rows);
+        out.linear_standard_tolerance =
+            ToleranceFormat::format_standard_tolerance_rows(&self.linear_rows);
+        out.angular_standard_tolerance =
+            ToleranceFormat::format_standard_tolerance_rows(&self.angular_rows);
         out
     }
 
@@ -96,7 +97,7 @@ impl DocSettingsDraft {
     }
 
     fn draw_precisions(&mut self, ui: &Ui) {
-        let lin_label = precision_label(self.settings.linear_dimension_precision);
+        let lin_label = ToleranceFormat::precision_label(self.settings.linear_dimension_precision);
         if let Some(_combo) = ui.begin_combo("Linear Precision", &lin_label) {
             for (digits, label) in PRECISION_CHOICES {
                 if crate::widget_abi::selectable(
@@ -111,7 +112,7 @@ impl DocSettingsDraft {
                 }
             }
         }
-        let ang_label = precision_label(self.settings.angular_dimension_precision);
+        let ang_label = ToleranceFormat::precision_label(self.settings.angular_dimension_precision);
         if let Some(_combo) = ui.begin_combo("Angular Precision", &ang_label) {
             for (digits, label) in PRECISION_CHOICES {
                 if crate::widget_abi::selectable(
@@ -154,7 +155,7 @@ fn draw_tolerance_table(
         }
         ui.same_line();
         ui.set_next_item_width(80.);
-        let current_prec = precision_label(row.precision);
+        let current_prec = ToleranceFormat::precision_label(row.precision);
         if let Some(_combo) = ui.begin_combo("##prec", &current_prec) {
             for (digits, label) in PRECISION_CHOICES {
                 if crate::widget_abi::selectable(ui, label, row.precision == digits, false)

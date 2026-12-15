@@ -6,15 +6,15 @@ mod modals;
 mod table;
 
 use crate::application::document_creation::workspaces::WorkspaceArea;
-use crate::dockable_window::DockableWindow;
-use crate::{GuiCommandState, GuiShellAction};
-use imgui::Ui;
-use oblikovati_api::types::DOCUMENT_ASSEMBLY;
-use oblikovati_model::assembly_bom::{
+use crate::declarative::view_models::assembly_bom::{
     BomColumnId, BomCustomPropertyColumn, BomExportOptions, BomRow, BomSortSpec,
     BomSourceComponent, BomViewTab, PartsOnlyViewProperties, StructuredViewProperties,
     build_model_data_rows, build_parts_only_rows, build_structured_rows, sort_rows,
 };
+use crate::dockable_window::DockableWindow;
+use crate::{GuiCommandState, GuiShellAction};
+use imgui::Ui;
+use oblikovati_api::types::DOCUMENT_ASSEMBLY;
 use std::collections::BTreeMap;
 
 pub(crate) const BOM_WINDOW_TITLE: &str = "Bill of Materials";

@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dockable Column Chooser, Format Column, and Column Width dialogs for drawing general tables.
+use crate::declarative::view_models::drawing::{
+    GuiDrawingGeneralTableDefinition as DrawingGeneralTableDefinition,
+    GuiTableColumnDefinition as TableColumnDefinition,
+    GuiTableColumnUnitFormat as TableColumnUnitFormat, GuiTableDecimalMarker as TableDecimalMarker,
+    GuiTableJustification as TableJustification, GuiTableLengthUnit as TableLengthUnit,
+    GuiTableNumberFormat as TableNumberFormat, GuiTableUnitType as TableUnitType,
+};
 use crate::dockable_lifecycle::DockableState;
 use crate::dockable_window::DockableWindow;
 use imgui::Ui;
-use oblikovati_model::drawing::{
-    DrawingGeneralTableDefinition, TableColumnDefinition, TableColumnUnitFormat,
-    TableDecimalMarker, TableJustification, TableLengthUnit, TableNumberFormat, TableUnitType,
-};
 
 pub(crate) const COLUMN_CHOOSER_WINDOW: &str = "Column Chooser###drawing-general-table-columns";
 pub(crate) const FORMAT_COLUMN_WINDOW: &str = "Format Column###drawing-general-table-format-col";

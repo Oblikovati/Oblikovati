@@ -33,7 +33,6 @@ pub(crate) struct SavedViewCamera {
 pub(crate) struct RenderView {
     pub background: Option<crate::ViewportBackground>,
     sketch_palette: crate::ViewportSketchPalette,
-    sketch_selection: crate::ViewportSketchSelection,
     pub viewer: Handle<V3dViewer>,
     pub view: Handle<dyn V3dViewSource>,
     pub renderer: Handle<Graphic3dRenderView>,
@@ -66,10 +65,7 @@ impl RenderView {
             view,
             renderer,
             background: None,
-            sketch_selection: Default::default(),
-            sketch_palette: crate::ViewportSketchPalette::from_theme(
-                &oblikovati_model::theme::ThemeDefinition::dark()?,
-            ),
+            sketch_palette: crate::ViewportSketchPalette::dark_default(),
             structures: Vec::new(),
             mesh_debug: Default::default(),
             diagnostic_shader: None,
@@ -284,35 +280,6 @@ fn configure_projection(
 impl RenderView {
     pub(crate) fn status_text(&mut self, text: &str) -> Result<bool, String> {
         self.status.submit(&self.viewer, text)
-    }
-}
-
-impl RenderView {
-    pub(crate) fn sketch_preview(
-        &mut self,
-        preview: Option<&crate::ViewportSketchPreview>,
-    ) -> Result<bool, String> {
-        let deflection = self.sketch_deflection()?;
-        let changed = self.preview.submit(
-            &self.viewer,
-            preview,
-            deflection,
-            &self.sketch_palette.preview,
-        )?;
-        let replacement = match preview {
-            Some(crate::ViewportSketchPreview::Text { replaces, .. }) => *replaces,
-            _ => None,
-        };
-        Ok(self.sketches.replace_text(replacement) || changed)
-    }
-}
-
-impl RenderView {
-    pub(crate) fn preview_source(&self) -> Option<crate::ViewportSketchPreview> {
-        self.preview
-            .source
-            .as_ref()
-            .map(|(source, _)| source.clone())
     }
 }
 

@@ -1,13 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Part Modify Mark Properties panel (#3918).
+use crate::declarative::view_models::feature::{MarkDirection, MarkMethod, MarkType};
 use crate::{GuiAuthoringContext, GuiCommandState};
-use oblikovati_model::{
-    document_sketch::DocumentSketchId,
-    feature::{
-        FeatureId,
-        mark::{MarkDirection, MarkMethod, MarkType},
-    },
-    sketch::SketchEntityId,
+use oblikovati_foundation::{
+    DatumFeatureId as FeatureId, DocumentSketchId, SketchLocalEntityId as SketchEntityId,
 };
 
 /// Mark command eligibility reported by the desktop owner from exact solid counts and volumes.

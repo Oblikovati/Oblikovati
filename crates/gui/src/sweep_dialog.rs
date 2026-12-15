@@ -10,8 +10,9 @@ mod orientation;
 mod output;
 #[path = "sweep_presets.rs"]
 mod presets;
+use crate::declarative::view_models::feature::SketchPrismSelection;
 use crate::icons::GuiRibbonIcons;
-use oblikovati_model::feature::{FeatureId, sketch_prism::SketchPrismSelection};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 pub use output::GuiSweepOutput;
 pub use presets::GuiSweepPresetStore;
 

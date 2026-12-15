@@ -426,6 +426,7 @@ fn validate_sketch_id(id: DocumentSketchId) -> Result<(), String> {
 
 /// Geometry creation mode when importing tabular point data into a 3D sketch.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[allow(clippy::enum_variant_names)]
 pub enum SpatialPointImportMode {
     #[default]
     CreatePoints,

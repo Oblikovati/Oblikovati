@@ -4,9 +4,9 @@ use super::{
     DraftDialog, GuiDraftAction, GuiDraftPickTarget, GuiDraftPreview, parse_angle_deg,
     parting_tool_label,
 };
+use crate::declarative::view_models::feature::{DraftAngleMode, DraftMode};
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{StyleColor, StyleVar, Ui};
-use oblikovati_model::feature::draft::{DraftAngleMode, DraftMode};
 
 const ACTIVE_BLUE: [f32; 4] = [0.24, 0.45, 0.78, 1.0];
 const PICK_TEAL: [f32; 4] = [0.18, 0.56, 0.62, 1.0];

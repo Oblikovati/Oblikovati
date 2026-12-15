@@ -219,7 +219,7 @@ pub struct GuiAdvancedSurfacingState {
     /// Parametric scalar expressions attached to parameters on the active tool session.
     pub active_tool_param_expressions: std::collections::BTreeMap<String, String>,
     /// Existing feature ID being edited in place when opened from Model Browser `Edit Feature`.
-    pub active_tool_editing_feature: Option<oblikovati_model::feature::FeatureId>,
+    pub active_tool_editing_feature: Option<oblikovati_foundation::DatumFeatureId>,
     /// Whether the active surfacing tool session requires picked document inputs before Accept.
     pub active_tool_pick_mode: bool,
     /// Display labels of currently picked document geometry inputs on the active tool session.
@@ -335,7 +335,7 @@ pub enum GuiAdvancedSurfacingAction {
         delta_world: [f64; 3],
         axis_lock: Option<u8>,
     },
-    EditSurfacingFeature(oblikovati_model::feature::FeatureId),
+    EditSurfacingFeature(oblikovati_foundation::DatumFeatureId),
     SetSurfacingToolParam {
         key: String,
         value: f64,

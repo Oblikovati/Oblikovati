@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Command requests and actions for creating, editing, and deleting drawing view breaks.
-use oblikovati_model::drawing::{DrawingBreakOrientation, DrawingBreakStyle};
+use crate::declarative::view_models::drawing::{
+    GuiDrawingBreakOrientation as DrawingBreakOrientation,
+    GuiDrawingBreakStyle as DrawingBreakStyle,
+};
 
 /// Request to add a break operation to a drawing view.
 #[derive(Clone, Debug, PartialEq)]

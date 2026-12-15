@@ -4,16 +4,16 @@ mod controls;
 pub mod types;
 pub(crate) mod validation;
 
+use crate::declarative::view_models::sketch::{
+    GuiSketchPatternBoundaryInclusion as SketchPatternBoundaryInclusion,
+    GuiSketchRectangularPatternBoundary as SketchRectangularPatternBoundary,
+    GuiSketchRectangularPatternOptions as SketchRectangularPatternOptions,
+    GuiSketchRectangularPatternRequest as SketchRectangularPatternRequest, axis_factor,
+};
 use crate::dockable_window::DockableWindow;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::{
-    history::SketchRectangularPatternRequest,
-    sketch::{
-        SketchEntityId, SketchPatternBoundaryInclusion, SketchRectangularPatternBoundary,
-        SketchRectangularPatternOptions, axis_factor,
-    },
-};
+use oblikovati_foundation::SketchLocalEntityId as SketchEntityId;
 use std::collections::BTreeSet;
 use types::{GuiSketchPatternPickMode, GuiSketchPatternPickPayload};
 use validation::{
@@ -124,7 +124,7 @@ impl RectangularPatternDialog {
     pub(crate) fn open_edit(
         &mut self,
         state: &GuiCommandState,
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
+        sketch: oblikovati_foundation::DocumentSketchId,
         pattern: SketchEntityId,
     ) {
         let Some(row) = state.browser.as_ref().and_then(|browser| {

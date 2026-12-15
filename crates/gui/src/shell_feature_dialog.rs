@@ -4,7 +4,7 @@ use crate::dockable_window::DockableWindow;
 use crate::shell_panel::{GuiShellV2Action, GuiShellV2Request, ShellV2State};
 use crate::{GuiCommandState, GuiShellAction, GuiShellFeatureRequest};
 use imgui::Ui;
-use oblikovati_model::feature::FeatureId;
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 #[derive(Default)]
 pub(crate) struct ShellFeatureDialog {

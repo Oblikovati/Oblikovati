@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Snapshot of command availability and validation.
 use super::*;
+use crate::declarative::view_models::drawing::GuiDrawingDocument;
 pub use methods::{GuiAuthoringContext, GuiWindowChrome};
-use oblikovati_model::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
+use oblikovati_foundation::{DocumentSketchId, SketchLocalEntityId as SketchEntityId};
 /// Command availability derived from the active document owner.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiCommandState {
@@ -14,15 +15,15 @@ pub struct GuiCommandState {
     pub histories: Vec<oblikovati_api::wire::TransactionHistory>,
     pub selection_filter: Option<crate::GuiSelectionFilter>,
     /// Per-environment marking-menu settings owned by the desktop.
-    pub marking_menus: Option<oblikovati_model::marking_menu::MarkingMenus>,
+    pub marking_menus: Option<oblikovati_command_core::MarkingMenus>,
     /// Marking menu for the current sketch environment.
     pub sketch_marking_menu: Option<oblikovati_api::wire::MarkingMenuView>,
     /// Render sketch marking commands as a classic linear menu.
     pub sketch_classic_menu: bool,
     /// Saved presentation of canvas marking-menu commands.
-    pub marking_menu_display: oblikovati_model::marking_menu::MarkingMenuDisplay,
+    pub marking_menu_display: oblikovati_command_core::MarkingMenuDisplay,
     /// The owner's effective shortcut state for a customization draft.
-    pub keymap: Option<oblikovati_model::keymap::Keymap>,
+    pub keymap: Option<oblikovati_command_core::Keymap>,
     /// Bindable commands currently provided by the desktop owner.
     pub keymap_bindings: Vec<oblikovati_api::wire::BindingInfo>,
     /// Pointer coordinates in the current document’s displayed length unit.
@@ -30,10 +31,10 @@ pub struct GuiCommandState {
     /// Camera magnification as a percentage of the default camera scale.
     pub viewport_zoom_percent: Option<u64>,
     pub document_units: Option<oblikovati_api::wire::DocumentUnitsInfo>,
-    pub ui_scale: Option<oblikovati_model::ui_scale::UiScaleOptions>,
+    pub ui_scale: Option<oblikovati_command_core::UiScaleOptions>,
     pub dimension_labels: Vec<crate::GuiDimensionLabel>,
     pub dimension_draft: Option<crate::GuiDimensionDraft>,
-    pub sketch_selection: oblikovati_viewport::ViewportSketchSelection,
+    pub sketch_selection: oblikovati_command_core::ViewportSketchSelection,
     /// Selected sketch dimensional constraints `(sketch_id, constraint_id)` for highlight and menus.
     pub selected_sketch_dimensions: Vec<(u64, u64)>,
     /// Effective sketch authoring settings for the active document.
@@ -56,9 +57,9 @@ pub struct GuiCommandState {
     pub sketch_pattern_created: Option<(u64, bool)>,
     /// The host provides the rectangular sketch-pattern command.
     pub sketch_pattern_available: bool,
-    pub active_sketch: Option<oblikovati_model::document_sketch::DocumentSketchId>,
+    pub active_sketch: Option<oblikovati_foundation::DocumentSketchId>,
     /// The current sketch plane, used to project display-only axes.
-    pub active_sketch_plane: Option<oblikovati_model::sketch::SketchPlane>,
+    pub active_sketch_plane: Option<oblikovati_viewport::ViewportPlaneFrame>,
     /// Sketch axes projected into framebuffer pixels by the desktop frame.
     pub sketch_axes: Vec<[[i32; 2]; 2]>,
     /// Projected active-sketch minor and major grid lines.
@@ -77,12 +78,11 @@ pub struct GuiCommandState {
     pub document_model_states: std::collections::BTreeMap<u64, String>,
     pub document_storage: std::collections::BTreeMap<u64, GuiDocumentStorage>,
     /// Current drawing recipes, including drawings in detached windows.
-    pub drawing_documents:
-        std::collections::BTreeMap<u64, oblikovati_model::drawing::DrawingDocument>,
+    pub drawing_documents: std::collections::BTreeMap<u64, GuiDrawingDocument>,
     pub drawing_projections: std::collections::BTreeMap<u64, GuiDrawingProjection>,
     /// Whether the active drawing uses frozen saved views.
     pub drawing_updates_deferred: bool,
-    pub prompts: oblikovati_model::application_prompts::PromptPreferences,
+    pub prompts: oblikovati_command_core::PromptPreferences,
     pub projects: Vec<GuiProject>,
     /// Completion of a specific project file request, with the registered location or error.
     pub project_file_result: Option<(u64, Result<String, String>)>,
@@ -109,7 +109,7 @@ pub struct GuiCommandState {
     /// Active document's sketch dimension display mode.
     pub dimension_display_type: oblikovati_api::types::DimensionDisplayType,
     /// Component occurrence tree projected for the Assembly Bill of Materials window.
-    pub assembly_bom_components: Vec<oblikovati_model::assembly_bom::BomSourceComponent>,
+    pub assembly_bom_components: Vec<crate::declarative::view_models::BomSourceComponent>,
     /// The active part model-state property table.
     pub model_state_table: Option<std::sync::Arc<oblikovati_api::wire::ModelStateTableView>>,
     /// Completion of a specific table edit request, including host failures.
@@ -289,8 +289,8 @@ pub struct GuiCommandState {
     /// The command the canvas menu offers to run again.
     pub repeat_command: Option<crate::GuiSketchRepeat>,
     pub line_command: Option<crate::GuiLineCommandMenu>,
-    pub sketch_options: Option<oblikovati_model::application_options::SketchApplicationOptions>,
-    pub part_options: Option<oblikovati_model::application_options::PartApplicationOptions>,
+    pub sketch_options: Option<oblikovati_command_core::SketchApplicationOptions>,
+    pub part_options: Option<oblikovati_command_core::PartApplicationOptions>,
     /// A sketch is open with no command running: the canvas offers its own menu.
     pub sketch_at_ready: bool,
     /// Whether all 2D sketch constraint glyphs are currently shown (F8 / Show Constraints).
@@ -325,7 +325,7 @@ pub struct GuiCommandState {
     pub sketch_text_field_sources: Option<std::sync::Arc<crate::GuiSketchTextFieldSources>>,
     pub sketch_text_editor_fields: Option<std::sync::Arc<crate::GuiSketchTextEditorFields>>,
     pub origin_planes: Vec<crate::GuiOriginPlane>,
-    pub origin_visibility: oblikovati_model::origin_visibility::OriginVisibility,
+    pub origin_visibility: oblikovati_command_core::OriginVisibility,
     /// Active Work Point construction workflow state and grounded triad projection.
     pub work_point: Option<crate::GuiWorkPointState>,
     /// Visible evaluated Work Points projected into framebuffer pixels.
@@ -378,7 +378,7 @@ pub struct GuiCommandState {
     pub sketch_geometry_format: crate::GuiSketchGeometryFormatState,
     pub sketch_entity_format: crate::GuiSketchEntityFormatState,
     /// Active Freeform feature being edited in the Freeform environment, if any.
-    pub active_freeform_feature: Option<oblikovati_model::feature::FeatureId>,
+    pub active_freeform_feature: Option<oblikovati_foundation::DatumFeatureId>,
     /// True when Toggle Smooth has switched the active Freeform display to faceted control-cage view.
     pub freeform_faceted_display: bool,
     /// Whether the active Freeform editing display is currently translucent (#3918).
@@ -481,7 +481,7 @@ pub struct GuiCommandState {
     pub assembly_pattern_pick: Option<crate::GuiAssemblyPatternPick>,
     pub assembly_pattern_origin_pick: Option<(u64, crate::GuiAssemblyPatternOriginPick)>,
     pub assembly_pattern_preview: Option<crate::GuiAssemblyPatternPreview>,
-    pub active_spatial_sketch: Option<oblikovati_model::document_sketch::DocumentSketchId>,
+    pub active_spatial_sketch: Option<oblikovati_foundation::DocumentSketchId>,
     pub helical_curve_preview: Option<crate::GuiHelicalCurvePreviewState>,
     pub helical_curve_pick: Option<crate::GuiHelicalCurveViewportPick>,
     pub context_helix: Option<(DocumentSketchId, SketchEntityId)>,

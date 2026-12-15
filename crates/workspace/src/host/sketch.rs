@@ -39,6 +39,18 @@ pub(super) fn try_dispatch(
     method: &str,
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
+    if let Some(res) = super::sketch_lifecycle::try_dispatch(ws, method, request) {
+        return Some(res);
+    }
+    if let Some(res) = super::sketch_format_and_prefs::try_dispatch(ws, method, request) {
+        return Some(res);
+    }
+    if let Some(res) = super::sketch_blocks_and_media::try_dispatch(ws, method, request) {
+        return Some(res);
+    }
+    if let Some(res) = super::sketch_text_and_spline::try_dispatch(ws, method, request) {
+        return Some(res);
+    }
     Some(match method {
         METHOD_SKETCH_CREATE => sketch_create(ws, request),
         METHOD_SKETCH_ADD_ENTITY => sketch_add_entity(ws, request),
@@ -172,7 +184,7 @@ fn find_work_plane_by_id(
         })
 }
 
-fn sketch_add_entity(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
+pub(super) fn sketch_add_entity(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: AddSketchEntityArgs = decode_wire_arguments(METHOD_SKETCH_ADD_ENTITY, request)?;
     let id = active_part_id(ws)?;
     let (res, _) = ws

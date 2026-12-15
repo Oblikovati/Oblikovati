@@ -10,6 +10,9 @@ use crate::{
         wire_derived_views::{handle_add_detail, handle_add_projected, handle_add_section},
         wire_dimensions::{handle_list_dimensions, try_dispatch_dimensions},
         wire_dimensions_ext::{handle_list_retrievable, try_dispatch_dimensions_ext},
+        wire_parity::{
+            try_dispatch_query as try_parity_query, try_dispatch_wire as try_parity_wire,
+        },
         wire_sheet_formats::{try_dispatch_sheet_format_query, try_dispatch_sheet_formats},
         wire_sheets::{dispatch_sheet_wire, dispatch_style_or_annotation},
         wire_views_ext::{handle_view_curves, try_dispatch_views_ext},
@@ -97,6 +100,12 @@ pub(crate) fn dispatch_query(
     {
         return reply;
     }
+    if method == METHOD_DRAWING_DIMENSIONS_LIST_RETRIEVABLE && !source_params.is_empty() {
+        return handle_list_retrievable(doc, source_params, request_json);
+    }
+    if let Some(reply) = try_parity_query(doc, source_part, method, request_json) {
+        return reply;
+    }
     match method {
         METHOD_DRAWING_VIEWS_LIST => handle_list_views(doc, source_part),
         METHOD_DRAWING_VIEWS_CURVES => handle_view_curves(doc, source_part, request_json),
@@ -125,6 +134,9 @@ pub(crate) fn dispatch_wire(
     if let Some(reply) =
         try_dispatch_ext_wire(doc, source_part, source_params, method, request_json)
     {
+        return reply;
+    }
+    if let Some(reply) = try_parity_wire(doc, source_part, method, request_json) {
         return reply;
     }
     dispatch_style_or_annotation(doc, source_part, method, request_json)

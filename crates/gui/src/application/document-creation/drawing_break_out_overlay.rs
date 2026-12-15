@@ -4,9 +4,12 @@ use super::break_out_dialog::{BreakOutDialog, BreakOutPreviewOverlay, BreakOutSt
 use super::drawing_lines::screen_point;
 use super::drawing_sheet_hit_test::{hit_test_view, screen_to_sheet_mm};
 use super::drawing_sketch_tool::DrawingSketchTool;
+use crate::declarative::view_models::drawing::{
+    GuiDrawingBaseViewDefinition as DrawingBaseViewDefinition,
+    GuiDrawingCropBoundary as DrawingCropBoundary, GuiDrawingDocument as DrawingDocument,
+};
 use crate::{GuiCommandState, GuiDrawingProjection};
 use imgui::{MouseButton, Ui};
-use oblikovati_model::drawing::{DrawingBaseViewDefinition, DrawingCropBoundary, DrawingDocument};
 use std::f64::consts::TAU;
 
 const PROFILE_HIGHLIGHT_BLUE: [f32; 4] = [0.10, 0.48, 0.96, 1.0];

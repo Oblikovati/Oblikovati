@@ -10,8 +10,8 @@ pub use types::{
 use crate::{GuiCommandState, GuiShellAction, widget_abi};
 use imgui::Ui;
 use modals::DecalModals;
-use oblikovati_model::{
-    document_sketch::DocumentSketchId, feature::FeatureId, sketch::SketchEntityId,
+use oblikovati_foundation::{
+    DatumFeatureId as FeatureId, DocumentSketchId, SketchLocalEntityId as SketchEntityId,
 };
 
 #[derive(Default)]

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Searchable command catalog for the application-bar Command Search popup.
 use crate::GuiShellAction;
-use oblikovati_model::spatial_sketch::SpatialAxis;
+use crate::declarative::view_models::GuiSpatialAxis as SpatialAxis;
 
 pub(super) struct SearchableCommand {
     pub label: &'static str,
@@ -362,7 +362,7 @@ pub(super) const COMMANDS: &[SearchableCommand] = &[
         keywords: "",
         action: || {
             GuiShellAction::ToggleSketchFormat(
-                oblikovati_model::sketch::SketchCurveFormat::Construction,
+                crate::declarative::view_models::sketch::GuiSketchCurveFormat::Construction,
             )
         },
     },

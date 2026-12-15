@@ -4,11 +4,11 @@ use super::types::{
     GuiFilletCornerSetback, GuiFilletSelectionMode, GuiFilletV2Action, GuiFilletVariablePoint,
 };
 use super::{FilletV2State, parse_positive_length};
+use crate::declarative::view_models::feature::{FilletContinuity, FilletMode};
 use crate::feature_properties::draw_pick_pill;
 use crate::widget_abi;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::fillet_options::{FilletContinuity, FilletMode};
 
 pub(super) fn draw_fillet_body(
     v2: &mut FilletV2State,

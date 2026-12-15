@@ -126,8 +126,8 @@ impl WorkPlaneDialog {
         area: WorkspaceArea,
         browser_picks: (
             Option<crate::GuiOriginPlaneKind>,
-            Option<oblikovati_model::feature::work_axis::WorkAxisReference>,
-            Option<oblikovati_model::feature::FeatureId>,
+            Option<oblikovati_foundation::WorkAxisReference>,
+            Option<oblikovati_foundation::DatumFeatureId>,
         ),
         actions: &mut Vec<GuiShellAction>,
     ) {
@@ -170,8 +170,8 @@ impl WorkPlaneDialog {
         mode: GuiWorkPlaneMode,
         (origin_plane, origin_axis, work_plane): (
             Option<crate::GuiOriginPlaneKind>,
-            Option<oblikovati_model::feature::work_axis::WorkAxisReference>,
-            Option<oblikovati_model::feature::FeatureId>,
+            Option<oblikovati_foundation::WorkAxisReference>,
+            Option<oblikovati_foundation::DatumFeatureId>,
         ),
     ) {
         if let Some(plane) = origin_plane {

@@ -170,6 +170,14 @@ impl SketchPlane {
     pub fn yz() -> Self {
         basis_plane([0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0])
     }
+    /// Use the validated origin frame for `origin`; example: `SketchPlane::from_origin(WorkPlaneOrigin::XZ)`.
+    pub fn from_origin(origin: oblikovati_foundation::WorkPlaneOrigin) -> Self {
+        match origin {
+            oblikovati_foundation::WorkPlaneOrigin::XY => Self::xy(),
+            oblikovati_foundation::WorkPlaneOrigin::XZ => Self::xz(),
+            oblikovati_foundation::WorkPlaneOrigin::YZ => Self::yz(),
+        }
+    }
     /// Map a sketch point into model working units; example: `plane.to_model([2.0,3.0])?`.
     pub fn to_model(self, point: [f64; 2]) -> Result<[f64; 3], SketchError> {
         require_finite(&point, "sketch point")?;

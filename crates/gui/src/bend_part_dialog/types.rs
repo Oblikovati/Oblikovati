@@ -1,13 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI action, pick, preview, and edit-seed types for Part Modify Bend Part (#3918).
+use crate::declarative::view_models::feature::{BendDirection, BendMethod, BendSide};
 use crate::{GuiAuthoringContext, GuiCommandState};
-use oblikovati_model::{
-    document_sketch::DocumentSketchId,
-    feature::{
-        FeatureId,
-        bend_part::{BendDirection, BendMethod, BendSide},
-    },
-    sketch::SketchEntityId,
+use oblikovati_foundation::{
+    DatumFeatureId as FeatureId, DocumentSketchId, SketchLocalEntityId as SketchEntityId,
 };
 
 /// Active viewport selection mode for the Bend Part Properties panel.

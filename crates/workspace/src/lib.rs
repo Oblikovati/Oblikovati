@@ -14,6 +14,7 @@ mod selection;
 mod session;
 mod types;
 mod update_slice;
+mod wire_extensions;
 mod workspace;
 mod workspace_accessors;
 mod workspace_camera;
@@ -22,6 +23,7 @@ mod workspace_desktop;
 mod workspace_edits;
 mod workspace_express;
 mod workspace_io;
+mod workspace_sample;
 mod workspace_state;
 mod workspace_tool_commit;
 
@@ -36,7 +38,13 @@ mod sketch_drag_unit_tests;
 #[cfg(test)]
 mod sketch_transform_unit_tests;
 #[cfg(test)]
+mod wave8d5_tests;
+#[cfg(test)]
+mod wave8d6b_tests;
+#[cfg(test)]
 mod workspace_camera_tests;
+#[cfg(test)]
+mod workspace_sample_tests;
 #[cfg(test)]
 mod workspace_unit_tests;
 
@@ -45,7 +53,7 @@ pub use dispatch::{
 };
 
 pub use events::{DomainEvent, DomainEventBus, EventSubscription};
-pub use host::{CertifiedMovePreview, WorkspaceHost, decode_wire_arguments, encode_wire_reply};
+pub use host::{WorkspaceHost, decode_wire_arguments, encode_wire_reply};
 pub use oblikovati_storage::{DocumentFiles, MemoryDocumentFiles, NativeDocumentFiles};
 pub use preferences::{
     ApplicationOptions, ThemeDefinition, ThemeLibrary, UiScale, WorkspacePreferences,
@@ -55,6 +63,7 @@ pub use propagation::{DependencyEdge, DownstreamRefreshReport, WorkspaceDependen
 pub use selection::{SelectionEngine, SelectionItem, SelectionKind};
 pub use session::{DocumentSession, OpenDocument, PresentationDocument, SaveWarning};
 pub use update_slice::CheckForUpdatesSlice;
+pub use wire_extensions::WorkspaceWireExtensions;
 pub use workspace::{CameraState, Workspace, WorkspaceError};
 pub use workspace_desktop::{WorkspaceBrowserItem, WorkspaceDisplaySnapshot, WorkspaceFaceMesh};
-pub use workspace_state::CertifiedMoveScope;
+pub use workspace_sample::WorkspaceParameterRow;

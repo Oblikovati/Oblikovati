@@ -5,7 +5,7 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GuiOffsetPlaneBase {
     Origin(crate::GuiOriginPlaneKind),
-    WorkPlane(oblikovati_model::feature::FeatureId),
+    WorkPlane(oblikovati_foundation::DatumFeatureId),
     SelectedFace,
 }
 

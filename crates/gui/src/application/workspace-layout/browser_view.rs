@@ -23,7 +23,7 @@ const LISTED_DISPLAY_PREFERENCES: [&str; 4] = [
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum BrowserBranch {
     Origin,
-    Feature(oblikovati_model::feature::FeatureId),
+    Feature(oblikovati_foundation::DatumFeatureId),
 }
 #[derive(Debug, Default)]
 pub(crate) struct BrowserView {
@@ -80,8 +80,8 @@ pub(crate) struct BrowserView {
     pub edit_drawing_table: Option<String>,
     /// The drawing sheet index selected in the drawing browser.
     pub selected_drawing_sheet: Option<usize>,
-    /// A copied drawing sheet recipe held for Paste on the drawing browser root.
-    pub copied_drawing_sheet: Option<oblikovati_model::drawing::DrawingSheetRecipe>,
+    /// Whether a drawing sheet has been copied for Paste on the drawing browser root.
+    pub copied_drawing_sheet: bool,
     /// Pending Edit Sheet modal request for the given sheet index.
     pub open_edit_sheet: Option<usize>,
     /// Pending Create Sheet Format modal request for the given sheet index.
@@ -93,20 +93,19 @@ pub(crate) struct BrowserView {
     /// The origin row currently hovered by the pointer for viewport highlighting (#4194).
     pub hovered_origin_row: Option<usize>,
     /// The Work Plane / Work Axis / Work Point feature currently hovered in the browser (#4194).
-    pub hovered_datum_feature: Option<oblikovati_model::feature::FeatureId>,
-    last_sent_hovered_datum: Option<oblikovati_model::feature::FeatureId>,
+    pub hovered_datum_feature: Option<oblikovati_foundation::DatumFeatureId>,
+    last_sent_hovered_datum: Option<oblikovati_foundation::DatumFeatureId>,
     /// Additional origin rows highlighted by active multi-axis dialogs (e.g. Component Pattern).
     pub extra_origin_highlights: Vec<usize>,
     pub(super) picked_plane_reference: Option<String>,
-    pub(super) picked_axis_reference:
-        Option<oblikovati_model::feature::work_axis::WorkAxisReference>,
+    pub(super) picked_axis_reference: Option<oblikovati_foundation::WorkAxisReference>,
     /// The last origin row retains a focus outline after viewport selection clears.
     pub focused_origin_row: Option<usize>,
     pub arrow_consumed: bool,
     pub feature_keyboard_focus: bool,
     pub feature_rows: Vec<crate::application::model_browser::feature_keys::FeatureRow>,
-    pub feature_open: std::collections::BTreeMap<oblikovati_model::feature::FeatureId, bool>,
-    pub feature_expansion: Option<(oblikovati_model::feature::FeatureId, bool)>,
+    pub feature_open: std::collections::BTreeMap<oblikovati_foundation::DatumFeatureId, bool>,
+    pub feature_expansion: Option<(oblikovati_foundation::DatumFeatureId, bool)>,
     pub model_state_edit: crate::browser::browser_model_state::ModelStateEdit,
     pub part_view_edit: crate::browser::browser_part_view_edit::PartViewEdit,
     pub part_view_scale: crate::browser::browser_part_view_scale::PartViewScaleDialog,
@@ -361,7 +360,7 @@ impl BrowserView {
     }
     pub(crate) fn take_feature_expansion(
         &mut self,
-        feature: oblikovati_model::feature::FeatureId,
+        feature: oblikovati_foundation::DatumFeatureId,
     ) -> Option<bool> {
         if self.feature_expansion.is_some_and(|(id, _)| id == feature) {
             return self.feature_expansion.take().map(|(_, open)| open);

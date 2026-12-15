@@ -212,11 +212,11 @@ mod tests {
             .iter()
             .map(|row| row.token.clone())
             .collect();
-        let expected = oblikovati_model::theme::theme_tokens().cloned().collect();
+        let expected = oblikovati_command_core::theme_tokens().cloned().collect();
         assert_eq!(actual, expected);
         assert_eq!(actual.len(), THEME_COLOR_ROWS.len());
         assert!(
-            oblikovati_model::theme::theme_tokens()
+            oblikovati_command_core::theme_tokens()
                 .eq(THEME_COLOR_ROWS.iter().map(|row| &row.token))
         );
         assert!(

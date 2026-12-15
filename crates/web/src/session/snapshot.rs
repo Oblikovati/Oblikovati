@@ -2,86 +2,47 @@
 //! Serializable UI snapshot extraction from the active `WebSession`.
 
 use super::WebSession;
-use crate::{
-    WebCameraSnapshot, WebDocumentSummary, WebFeatureSummary, WebParameterSummary, WebStateSnapshot,
-};
-use oblikovati_model::quantity::Dimension;
+use crate::{WebCameraSnapshot, WebDocumentSummary, WebParameterSummary, WebStateSnapshot};
 use oblikovati_viewport::web::web_worker_pool_size;
 
 impl WebSession {
     /// Build a serializable UI state snapshot for the browser shell.
     /// Example: `let state = session.snapshot();`.
     pub fn snapshot(&self) -> WebStateSnapshot {
-        let ws = self.workspace.workspace();
-        let active = ws.active_document();
-        let documents = ws
+        let active = self.workspace.active_document_id();
+        let documents = self
+            .workspace
             .documents()
             .iter()
-            .map(|&id| WebDocumentSummary {
-                id,
-                name: ws.display_name(id).unwrap_or("Document").to_owned(),
+            .map(|(&id, doc)| WebDocumentSummary {
+                id: id.raw(),
+                name: doc.display_name().to_owned(),
                 active: active == Some(id),
-                dirty: ws.needs_save(id).unwrap_or(false),
+                dirty: doc.is_dirty(),
             })
             .collect();
-        let (features, parameters, can_undo, can_redo) = active
-            .and_then(|id| ws.session(id).ok())
-            .map(|session| {
-                let snap = session.snapshot();
-                let features = snap
-                    .work_geometry
-                    .features()
-                    .iter()
-                    .map(|feat| WebFeatureSummary {
-                        id: feat.id().0,
-                        name: feat.name().to_owned(),
-                        kind: "Feature".into(),
-                        status: if feat.suppressed() {
-                            "Suppressed".into()
-                        } else {
-                            "Active".into()
-                        },
-                    })
-                    .collect();
-                let unit = snap
-                    .parameters
-                    .units()
-                    .preferred_name(Dimension::Length)
-                    .to_owned();
-                let parameters = snap
-                    .parameters
-                    .ids()
-                    .iter()
-                    .filter_map(|&pid| {
-                        let state = snap.parameters.get(pid)?;
-                        let value = state.current_value().map(|q| q.value);
-                        Some(WebParameterSummary {
-                            id: pid,
-                            name: state.name.clone(),
-                            expression: state.source.clone(),
-                            value,
-                            unit: unit.clone(),
-                        })
-                    })
-                    .collect();
-                (
-                    features,
-                    parameters,
-                    session.history().committed_undo_label().is_some(),
-                    session.history().committed_redo_label().is_some(),
-                )
+        let parameters = self
+            .workspace
+            .active_parameter_rows()
+            .into_iter()
+            .map(|row| WebParameterSummary {
+                id: row.id,
+                name: row.name,
+                expression: row.expression,
+                value: row.value,
+                unit: row.unit,
             })
-            .unwrap_or_default();
+            .collect();
+        let (can_undo, can_redo) = self
+            .workspace
+            .active_document()
+            .map_or((false, false), |doc| (doc.can_undo(), doc.can_redo()));
         let camera = self.viewport.camera_state().unwrap_or_default();
-        let validation_errors = self
-            .runtime
-            .validation_errors()
-            .map(|v| v.len())
-            .unwrap_or(0);
+        let validation_errors = self.runtime.validation_errors().map_or(0, |v| v.len());
         WebStateSnapshot {
-            active_document: active,
+            active_document: active.map(|id| id.raw()),
             documents,
-            features,
+            features: self.cached_features.clone(),
             parameters,
             visible_bodies: self.visible_bodies,
             triangle_count: self

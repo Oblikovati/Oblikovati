@@ -4,18 +4,14 @@ mod controls;
 pub mod types;
 
 use crate::application::document_creation::workspaces::WorkspaceArea;
+use crate::declarative::view_models::feature::{BendDirection, BendMethod, BendSide};
 use crate::dockable_window::DockableWindow;
 use crate::feature_properties::draw_properties_header;
 use crate::icons::GuiRibbonIcons;
 use crate::{GuiAuthoringContext, GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::{
-    document_sketch::DocumentSketchId,
-    feature::{
-        FeatureId,
-        bend_part::{BendDirection, BendMethod, BendSide},
-    },
-    sketch::SketchEntityId,
+use oblikovati_foundation::{
+    DatumFeatureId as FeatureId, DocumentSketchId, SketchLocalEntityId as SketchEntityId,
 };
 use std::f64::consts::FRAC_PI_2;
 pub use types::{

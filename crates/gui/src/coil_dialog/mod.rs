@@ -6,6 +6,7 @@ pub use types::{
     GuiCoilAction, GuiCoilEditSeed, GuiCoilPreview, GuiCoilPreviewState, GuiCoilRequest,
 };
 
+use crate::declarative::view_models::feature::{CoilAxisSource, CoilHandedness, CoilMethod};
 use crate::{
     GuiCommandState, GuiShellAction,
     dockable_window::DockableWindow,
@@ -16,11 +17,7 @@ use crate::{
     icons::GuiRibbonIcons,
 };
 use imgui::Ui;
-use oblikovati_model::feature::{
-    FeatureId,
-    sketch_coil::{CoilAxisSource, CoilHandedness, CoilMethod},
-    work_axis::WorkAxisReference,
-};
+use oblikovati_foundation::{DatumFeatureId as FeatureId, WorkAxisReference};
 
 #[derive(Clone)]
 struct CoilPresetFields {

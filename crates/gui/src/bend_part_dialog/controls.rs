@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! UI controls for the Part Modify Bend Part Properties panel (#3918).
 use super::{BendPartDialog, GuiBendPartAction, GuiBendPartPickMode};
+use crate::declarative::view_models::feature::{BendDirection, BendMethod, BendSide};
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::{StyleColor, Ui};
-use oblikovati_model::feature::bend_part::{BendDirection, BendMethod, BendSide};
 
 pub(super) fn draw_selectors(
     dialog: &mut BendPartDialog,

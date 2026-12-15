@@ -462,10 +462,10 @@ fn feature_index(doc: &PartDocument, id: FeatureId) -> Result<usize, DomainError
         .ok_or_else(|| wire_err(METHOD_FEATURES_GET, "existing feature id"))
 }
 
-fn decode_json<T: DeserializeOwned>(subject: &str, raw: &str) -> Result<T, DomainError> {
+pub(super) fn decode_json<T: DeserializeOwned>(subject: &str, raw: &str) -> Result<T, DomainError> {
     serde_json::from_str(raw).map_err(|e| wire_err(subject, e))
 }
 
-fn encode_json<T: Serialize>(value: &T) -> Result<String, DomainError> {
+pub(super) fn encode_json<T: Serialize>(value: &T) -> Result<String, DomainError> {
     serde_json::to_string(value).map_err(|e| wire_err("wire encode", e))
 }

@@ -6,9 +6,9 @@ use super::ordinate_tool::{
     PRECISION_MENU_LABELS,
 };
 use super::style_editor::DimensionStyleEditorDialog;
+use crate::declarative::view_models::drawing::GuiDrawingOrdinateDimension as DrawingOrdinateDimension;
 use crate::{GuiCommandState, GuiDrawingDimensionAction, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::drawing::DrawingOrdinateDimension;
 
 pub(super) fn draw_context_menus(
     tool: &mut OrdinateDimensionTool,

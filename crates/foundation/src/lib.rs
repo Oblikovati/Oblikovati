@@ -6,13 +6,16 @@ mod allocation;
 mod attachment;
 mod attribute;
 mod clock;
+mod datum_ref;
 mod datum_refs;
 mod dependency;
+mod diagnostic_shading;
 mod diagnostics;
 mod document;
 mod enclosure;
 mod evaluation;
 mod exact_bindings;
+mod fits;
 mod guid;
 mod identity;
 mod ids;
@@ -22,10 +25,17 @@ mod named_view;
 mod property;
 mod quantity;
 mod resource;
+mod tolerance_format;
+#[cfg(test)]
+mod tolerance_format_tests;
 mod tolerances;
 mod units;
 mod vec3;
 
+#[cfg(test)]
+mod datum_ref_tests;
+#[cfg(test)]
+mod diagnostic_shading_tests;
 #[cfg(test)]
 mod document_tests;
 #[cfg(test)]
@@ -41,11 +51,18 @@ pub use attribute::{
     ObjectAttribute, ObjectAttributeSet,
 };
 pub use clock::{Instant, system_time_now};
+pub use datum_ref::{DATUM_REF_V2_PREFIX, DatumReference};
 pub use datum_refs::{
-    DatumFeatureId, FeatureReadFootprint, FeatureReadKey, SharedCause, WorkAxisReference,
-    WorkPlaneFaceReference, WorkPointReference,
+    DatumFeatureId, DocumentSketchId, FeatureReadFootprint, FeatureReadKey, SharedCause,
+    SketchConstraintId, SketchLocalEntityId, WorkAxisReference, WorkPlaneFaceReference,
+    WorkPlaneOrigin, WorkPlaneReference, WorkPointReference,
 };
 pub use dependency::{DependencyError, DependencyGraph};
+pub use diagnostic_shading::{
+    ClayAoConfig, CurvatureColorConfig, DiagnosticShaderMode, DraftAngleConfig, DraftAngleSample,
+    DraftClassification, IsophoteConfig, LightTunnelConfig, OrientationConfig, ZebraColorScheme,
+    ZebraDirection, ZebraShaderConfig,
+};
 pub use diagnostics::{Defect, Diagnostic, DomainError, Severity};
 pub use document::{
     CheckpointId, Document, DocumentBase, DocumentKind, DocumentMetadata, EditHistory,
@@ -57,6 +74,7 @@ pub use evaluation::{
     SealedCandidate,
 };
 pub use exact_bindings::{ExactReferenceBindings, PreparedExactReferenceBindings};
+pub use fits::{FitBand, FitError};
 pub use guid::{DocumentGuid, DocumentGuidError, SketchReferenceUuid};
 pub use identity::{
     DerivedReferenceName, DocumentIdentityIndex, DocumentSaveError, DocumentSaveTarget,
@@ -81,6 +99,7 @@ pub use property::{
 };
 pub use quantity::{Dimension, Quantity, QuantityError};
 pub use resource::{DocumentResource, ResourceContents};
+pub use tolerance_format::{StandardToleranceRow, ToleranceFormat};
 pub use tolerances::{ANGULAR_TOLERANCE_RAD, LENGTH_TOLERANCE_CM};
 pub use units::{
     AngleFormat, DisplayOptions, UnitError, UnitsOfMeasure, angle_ticks, category_name,

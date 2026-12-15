@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Surface Boundary Patch Properties panel (#3918).
-use oblikovati_model::feature::FeatureId;
-pub use oblikovati_model::feature::boundary_patch::{
+pub use crate::declarative::view_models::feature::{
     BoundaryCondition as GuiBoundaryCondition, BoundaryCurveRef as GuiBoundaryCurveRef,
     BoundaryEdgeSet as GuiBoundaryEdgeSet,
 };
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// Active viewport curve-picking target inside the Boundary Patch Properties panel.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

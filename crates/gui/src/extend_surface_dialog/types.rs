@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Part Surface Extend Properties panel (#3918).
-use oblikovati_model::feature::{
-    FeatureId,
-    extend_surface::{ExtendSurfaceExtent, ExtendSurfaceMethod, ExtendSurfaceTermination},
+use crate::declarative::view_models::feature::{
+    ExtendSurfaceExtent, ExtendSurfaceMethod, ExtendSurfaceTermination,
 };
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// Active extent mode selected in the Extend Surface Properties panel.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI action, request, pick, and preview types for Part Freeform Quadball (#3918).
 use crate::GuiOriginPlaneKind;
-use oblikovati_model::feature::{
-    FeatureId, freeform::MIN_QUADBALL_FACES, work_plane::WorkPlaneReference,
-};
+use crate::declarative::view_models::feature::MIN_QUADBALL_FACES;
+use oblikovati_foundation::DatumFeatureId as FeatureId;
+use oblikovati_foundation::WorkPlaneReference;
 
 /// Active picking target inside the Freeform Quadball dialog.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -5,11 +5,11 @@ use super::action_modals::{
     EXPORT_CUSTOMIZATION_TITLE, IMPORT_CUSTOMIZATION_TITLE, draw_custom_props,
     draw_customization_chooser, draw_sort,
 };
-use imgui::Ui;
-use oblikovati_model::assembly_bom::{
+use crate::declarative::view_models::assembly_bom::{
     BomAlphaCase, BomCustomPropertyColumn, BomNumberingKind, BomSortSpec, PartsOnlyViewProperties,
     StructuredLevel, StructuredViewProperties, renumber_rows,
 };
+use imgui::Ui;
 
 pub(super) const STRUCTURED_PROPS_TITLE: &str = "Structured Properties";
 pub(super) const PARTS_ONLY_PROPS_TITLE: &str = "Parts Only Properties";

@@ -1,15 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Calibrated viewport diagnostic shader consuming `oblikovati-model::surfacing::diagnostics`
+//! Calibrated viewport diagnostic shader consuming `oblikovati-foundation` diagnostic shading
 //! (`VISUAL-ANALYSIS-MATH.md`, Milestone M49 P3, #4255 / #4261).
 
 use crate::{ViewportCamera, ViewportTriangle};
-use oblikovati_model::surfacing::diagnostics::{
+use oblikovati_foundation::{
     ClayAoConfig, CurvatureColorConfig, DiagnosticShaderMode, DraftAngleConfig, IsophoteConfig,
-    LightTunnelConfig, OrientationConfig, ZebraShaderConfig, eval_clay_ao_rgba,
-    eval_curvature_color_rgba, eval_draft_angle_rgba, eval_isophote_rgba, eval_light_tunnel_rgba,
-    eval_orientation_rgba, eval_zebra_screen_coord, zebra_band_rgba,
+    LightTunnelConfig, OrientationConfig, ZebraColorScheme, ZebraShaderConfig,
 };
-use oblikovati_model::vec3;
 
 const GEOM_EPS: f64 = 1e-12;
 const ZEBRA_CYCLES_PER_REPEAT: f64 = 8.0;
@@ -83,37 +80,39 @@ impl ViewportDiagnosticShader {
         let normal = centroid_normal(tri);
         match self.mode {
             DiagnosticShaderMode::Zebra => tri.color,
-            DiagnosticShaderMode::HighlightLines | DiagnosticShaderMode::LightTunnel => {
-                eval_light_tunnel_rgba(normal, view_dir, &self.light_tunnel).unwrap_or(tri.color)
-            }
-            DiagnosticShaderMode::Isophote => {
-                eval_isophote_rgba(normal, view_dir, &self.isophote).unwrap_or(tri.color)
-            }
+            DiagnosticShaderMode::HighlightLines | DiagnosticShaderMode::LightTunnel => self
+                .light_tunnel
+                .eval_rgba(normal, view_dir)
+                .unwrap_or(tri.color),
+            DiagnosticShaderMode::Isophote => self
+                .isophote
+                .eval_rgba(normal, view_dir)
+                .unwrap_or(tri.color),
             DiagnosticShaderMode::GaussianCurvature => {
                 let (_, _, _, k) = discrete_triangle_curvature(tri);
-                eval_curvature_color_rgba(k, true, &self.curvature)
+                self.curvature.eval_rgba(k, true)
             }
             DiagnosticShaderMode::MeanCurvature => {
                 let (_, _, h, _) = discrete_triangle_curvature(tri);
-                eval_curvature_color_rgba(h, false, &self.curvature)
+                self.curvature.eval_rgba(h, false)
             }
             DiagnosticShaderMode::MinCurvature => {
                 let (k1, _, _, _) = discrete_triangle_curvature(tri);
-                eval_curvature_color_rgba(k1, false, &self.curvature)
+                self.curvature.eval_rgba(k1, false)
             }
             DiagnosticShaderMode::MaxCurvature => {
                 let (_, k2, _, _) = discrete_triangle_curvature(tri);
-                eval_curvature_color_rgba(k2, false, &self.curvature)
+                self.curvature.eval_rgba(k2, false)
             }
-            DiagnosticShaderMode::DraftAngle => {
-                eval_draft_angle_rgba(normal, &self.draft).unwrap_or(tri.color)
-            }
-            DiagnosticShaderMode::Orientation => {
-                eval_orientation_rgba(normal, view_dir, &self.orientation).unwrap_or(tri.color)
-            }
-            DiagnosticShaderMode::ClayAo => {
-                eval_clay_ao_rgba(normal, view_dir, None, &self.clay_ao).unwrap_or(tri.color)
-            }
+            DiagnosticShaderMode::DraftAngle => self.draft.eval_rgba(normal).unwrap_or(tri.color),
+            DiagnosticShaderMode::Orientation => self
+                .orientation
+                .eval_rgba(normal, view_dir)
+                .unwrap_or(tri.color),
+            DiagnosticShaderMode::ClayAo => self
+                .clay_ao
+                .eval_rgba(normal, view_dir, None)
+                .unwrap_or(tri.color),
         }
     }
 
@@ -134,7 +133,9 @@ impl ViewportDiagnosticShader {
             }
             let normals = vertex_normals(tri);
             let coords = [0, 1, 2].map(|i| {
-                eval_zebra_screen_coord(normals[i], view_dir, view_up, &self.zebra).unwrap_or(0.0)
+                self.zebra
+                    .eval_screen_coord(normals[i], view_dir, view_up)
+                    .unwrap_or(0.0)
                     * ZEBRA_CYCLES_PER_REPEAT
                     * repeats
             });
@@ -167,7 +168,7 @@ fn slice_zebra_triangle(
     tri: &ViewportTriangle,
     cycle_coords: [f32; 3],
     duty: f32,
-    scheme: oblikovati_model::surfacing::diagnostics::ZebraColorScheme,
+    scheme: ZebraColorScheme,
     out: &mut Vec<ViewportTriangle>,
 ) {
     let verts = [0, 1, 2].map(|i| BandVertex {
@@ -185,7 +186,7 @@ fn slice_zebra_triangle(
     let cyc_max = max_c.floor() as i64;
     if (cyc_max - cyc_min) * 2 > MAX_BANDS_PER_TRIANGLE {
         let phase = min_c.rem_euclid(1.0);
-        let color = zebra_band_rgba(phase < duty, scheme);
+        let color = scheme.band_rgba(phase < duty);
         out.push(ViewportTriangle { color, ..*tri });
         return;
     }
@@ -197,7 +198,7 @@ fn slice_zebra_triangle(
             &verts,
             base,
             split,
-            zebra_band_rgba(true, scheme),
+            scheme.band_rgba(true),
             tri.face_index,
             out,
         );
@@ -205,7 +206,7 @@ fn slice_zebra_triangle(
             &verts,
             split,
             next,
-            zebra_band_rgba(false, scheme),
+            scheme.band_rgba(false),
             tri.face_index,
             out,
         );
@@ -332,7 +333,7 @@ fn centroid_normal(tri: &ViewportTriangle) -> [f64; 3] {
         ns[0][1] + ns[1][1] + ns[2][1],
         ns[0][2] + ns[1][2] + ns[2][2],
     ];
-    vec3::normalize(sum, GEOM_EPS).unwrap_or(ns[0])
+    vec3_normalize(sum, GEOM_EPS).unwrap_or(ns[0])
 }
 
 /// Estimate discrete `(k1, k2, mean_H, gaussian_K)` on a triangle using its first and second
@@ -340,20 +341,20 @@ fn centroid_normal(tri: &ViewportTriangle) -> [f64; 3] {
 fn discrete_triangle_curvature(tri: &ViewportTriangle) -> (f64, f64, f64, f64) {
     let p = tri.positions.map(|v| v.map(f64::from));
     let n = vertex_normals(tri);
-    let e1 = vec3::sub(p[1], p[0]);
-    let e2 = vec3::sub(p[2], p[0]);
-    let dn1 = vec3::sub(n[1], n[0]);
-    let dn2 = vec3::sub(n[2], n[0]);
-    let first_e = vec3::dot(e1, e1);
-    let first_f = vec3::dot(e1, e2);
-    let first_g = vec3::dot(e2, e2);
+    let e1 = vec3_sub(p[1], p[0]);
+    let e2 = vec3_sub(p[2], p[0]);
+    let dn1 = vec3_sub(n[1], n[0]);
+    let dn2 = vec3_sub(n[2], n[0]);
+    let first_e = vec3_dot(e1, e1);
+    let first_f = vec3_dot(e1, e2);
+    let first_g = vec3_dot(e2, e2);
     let det_i = first_e * first_g - first_f * first_f;
     if !det_i.is_finite() || det_i <= GEOM_EPS {
         return (0.0, 0.0, 0.0, 0.0);
     }
-    let sec_l = -vec3::dot(e1, dn1);
-    let sec_m = -0.5 * (vec3::dot(e1, dn2) + vec3::dot(e2, dn1));
-    let sec_n = -vec3::dot(e2, dn2);
+    let sec_l = -vec3_dot(e1, dn1);
+    let sec_m = -0.5 * (vec3_dot(e1, dn2) + vec3_dot(e2, dn1));
+    let sec_n = -vec3_dot(e2, dn2);
     let gaussian = (sec_l * sec_n - sec_m * sec_m) / det_i;
     let mean = (first_e * sec_n - 2.0 * first_f * sec_m + first_g * sec_l) / (2.0 * det_i);
     let disc = (mean * mean - gaussian).max(0.0).sqrt();
@@ -364,12 +365,12 @@ fn discrete_triangle_curvature(tri: &ViewportTriangle) -> (f64, f64, f64, f64) {
 
 fn camera_view_dir(camera: ViewportCamera) -> [f64; 3] {
     let delta = std::array::from_fn(|i| camera.eye[i] - camera.target[i]);
-    vec3::normalize(delta, GEOM_EPS).unwrap_or([0.0, 0.0, 1.0])
+    vec3_normalize(delta, GEOM_EPS).unwrap_or([0.0, 0.0, 1.0])
 }
 
 fn camera_view_up(camera: ViewportCamera, view_dir: [f64; 3]) -> [f64; 3] {
-    if let Some(up) = vec3::normalize(camera.up, GEOM_EPS)
-        && vec3::cross(up, view_dir).iter().map(|v| v * v).sum::<f64>() > GEOM_EPS
+    if let Some(up) = vec3_normalize(camera.up, GEOM_EPS)
+        && vec3_cross(up, view_dir).iter().map(|v| v * v).sum::<f64>() > GEOM_EPS
     {
         return up;
     }
@@ -378,4 +379,25 @@ fn camera_view_up(camera: ViewportCamera, view_dir: [f64; 3]) -> [f64; 3] {
     } else {
         [0.0, 0.0, 1.0]
     }
+}
+
+fn vec3_sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn vec3_dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn vec3_cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+fn vec3_normalize(v: [f64; 3], tol: f64) -> Option<[f64; 3]> {
+    let len = vec3_dot(v, v).sqrt();
+    (len.is_finite() && len > tol).then(|| [v[0] / len, v[1] / len, v[2] / len])
 }

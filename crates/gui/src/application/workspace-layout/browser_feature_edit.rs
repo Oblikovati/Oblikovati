@@ -227,7 +227,7 @@ pub(super) fn datum_visibility_menu_item(
 
 pub(super) fn is_feature_selected(
     browser: &GuiModelBrowser,
-    feature: oblikovati_model::feature::FeatureId,
+    feature: oblikovati_foundation::DatumFeatureId,
 ) -> bool {
     browser.selected_feature == Some(feature) || browser.selected_features.contains(&feature)
 }
@@ -235,7 +235,7 @@ pub(super) fn is_feature_selected(
 pub(super) fn feature_click_action(
     ui: &imgui::Ui,
     document: u64,
-    feature: oblikovati_model::feature::FeatureId,
+    feature: oblikovati_foundation::DatumFeatureId,
     asks_menu: bool,
 ) -> GuiShellAction {
     let toggle = !asks_menu

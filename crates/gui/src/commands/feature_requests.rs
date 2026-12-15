@@ -69,8 +69,8 @@ pub struct GuiDetailViewRequest {
     pub identifier: String,
     pub scale: f64,
     pub style: String,
-    pub fence_shape: oblikovati_model::drawing::DetailFenceShape,
-    pub cutout_shape: oblikovati_model::drawing::DetailCutoutShape,
+    pub fence_shape: crate::declarative::view_models::drawing::GuiDetailFenceShape,
+    pub cutout_shape: crate::declarative::view_models::drawing::GuiDetailCutoutShape,
     pub fence_center_mm: [f64; 2],
     pub fence_extents_mm: [f64; 2],
     pub center: [f64; 2],
@@ -84,8 +84,8 @@ pub struct GuiDetailViewRequest {
 pub struct GuiDetailPropertiesEditRequest {
     pub drawing: u64,
     pub view_name: String,
-    pub fence_shape: oblikovati_model::drawing::DetailFenceShape,
-    pub cutout_shape: oblikovati_model::drawing::DetailCutoutShape,
+    pub fence_shape: crate::declarative::view_models::drawing::GuiDetailFenceShape,
+    pub cutout_shape: crate::declarative::view_models::drawing::GuiDetailCutoutShape,
     pub attach_fence: bool,
     pub full_boundary: bool,
     pub connection_line: bool,
@@ -95,13 +95,13 @@ pub struct GuiDetailPropertiesEditRequest {
 pub struct GuiExtrudePreview {
     pub generation: Option<u64>,
     pub document: u64,
-    pub sketch: oblikovati_model::document_sketch::DocumentSketchId,
+    pub sketch: oblikovati_foundation::DocumentSketchId,
     pub profile: i64,
     pub additional_profiles: Vec<i64>,
     pub distance: String,
     pub second_distance: Option<String>,
     pub direction: crate::GuiExtrudeDirection,
-    pub operation: Option<oblikovati_model::feature::sketch_prism::PrismBoolean>,
+    pub operation: Option<crate::declarative::view_models::feature::PrismBoolean>,
     pub target_body: Option<String>,
     pub reference_extent: Option<GuiExtrudeReferenceExtent>,
     pub flip_side_to_cut: bool,
@@ -113,7 +113,7 @@ pub struct GuiExtrudeProfilePick {
     pub request: u64,
     pub document: u64,
     pub generation: u64,
-    pub sketch: oblikovati_model::document_sketch::DocumentSketchId,
+    pub sketch: oblikovati_foundation::DocumentSketchId,
 }
 /// One certified viewport pick result for Extrude profile selection.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -127,7 +127,7 @@ pub struct GuiExtrudeProfileHit {
 pub struct GuiExtrudeProfileHover {
     pub document: u64,
     pub generation: u64,
-    pub sketch: oblikovati_model::document_sketch::DocumentSketchId,
+    pub sketch: oblikovati_foundation::DocumentSketchId,
     pub pixel: [i32; 2],
     pub regions: Vec<i32>,
     pub is_loop: bool,
@@ -187,7 +187,7 @@ pub struct GuiShellFeatureRequest {
 pub struct GuiMoveBodyRequest {
     pub document: u64,
     pub generation: u64,
-    pub feature: Option<oblikovati_model::feature::FeatureId>,
+    pub feature: Option<oblikovati_foundation::DatumFeatureId>,
     pub body_key: Vec<u8>,
     pub active_entry: usize,
     pub entries_meta: Vec<crate::GuiMoveBodyEntryOverlay>,
@@ -206,7 +206,7 @@ pub struct GuiFilletRequest {
 pub struct GuiFilletEditRequest {
     pub document: u64,
     pub generation: u64,
-    pub feature: oblikovati_model::feature::FeatureId,
+    pub feature: oblikovati_foundation::DatumFeatureId,
     pub radius: String,
 }
 /// A document-scoped extrusion distance draft.
@@ -214,7 +214,7 @@ pub struct GuiFilletEditRequest {
 pub struct GuiExtrudeEditRequest {
     pub generation: Option<u64>,
     pub document: u64,
-    pub feature: oblikovati_model::feature::FeatureId,
+    pub feature: oblikovati_foundation::DatumFeatureId,
     pub distance: String,
     pub second_distance: Option<String>,
     pub taper: Option<String>,
@@ -233,8 +233,8 @@ pub struct GuiAuxiliaryGuide {
 pub struct GuiDrawingBreakBoundary {
     pub view_name: String,
     pub break_name: String,
-    pub style: oblikovati_model::drawing::DrawingBreakStyle,
-    pub orientation: oblikovati_model::drawing::DrawingBreakOrientation,
+    pub style: crate::declarative::view_models::drawing::GuiDrawingBreakStyle,
+    pub orientation: crate::declarative::view_models::drawing::GuiDrawingBreakOrientation,
     pub polylines: Vec<Vec<[f64; 2]>>,
 }
 /// Sheet-space closed polyline describing a view's authored Break Out boundary.
@@ -295,7 +295,7 @@ pub struct GuiDrawingProjection {
     pub staged_preview_bounds_mm: Vec<[[f64; 2]; 2]>,
     pub preview_scale: Option<f64>,
     pub auxiliary_guide: Option<GuiAuxiliaryGuide>,
-    pub parts_lists: Vec<oblikovati_model::drawing::DrawingPartsListPresentation>,
+    pub parts_lists: Vec<crate::declarative::view_models::drawing::GuiDrawingPartsListPresentation>,
     pub model_sources: Vec<GuiDrawingModelSource>,
     pub error: Option<String>,
 }

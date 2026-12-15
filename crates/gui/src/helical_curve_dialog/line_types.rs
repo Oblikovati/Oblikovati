@@ -2,7 +2,7 @@
 //! Public GUI state types for interactive 3D Sketch Line authoring.
 use super::types::GuiSpatialConstraintFilter;
 use crate::GuiOriginPlaneKind;
-use oblikovati_model::{document_sketch::DocumentSketchId, sketch::SketchEntityId};
+use oblikovati_foundation::{DocumentSketchId, SketchLocalEntityId as SketchEntityId};
 
 /// Enabled constraint-type filter checkboxes in the 3D Sketch Constraint Visibility dialog.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -281,7 +281,7 @@ pub struct GuiSpatialProjectToSurfaceState {
     pub output_mode: GuiSpatialProjectOutputMode,
     pub face_selected: bool,
     pub curve_selected: bool,
-    pub direction: Option<oblikovati_model::spatial_sketch::SpatialProjectDirection>,
+    pub direction: Option<crate::declarative::view_models::GuiSpatialProjectDirection>,
     pub direction_enabled: bool,
     pub can_ok: bool,
     pub can_apply: bool,
@@ -385,7 +385,7 @@ pub struct GuiSpatialLineState {
     pub fix_active: bool,
     pub parallel_active: bool,
     pub parallel_has_first: bool,
-    pub parallel_axis: Option<oblikovati_model::spatial_sketch::SpatialAxis>,
+    pub parallel_axis: Option<crate::declarative::view_models::GuiSpatialAxis>,
     pub parallel_highlighted_plane: Option<crate::GuiOriginPlaneKind>,
     pub perpendicular_active: bool,
     pub perpendicular_has_first: bool,

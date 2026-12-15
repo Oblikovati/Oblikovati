@@ -8,6 +8,7 @@ pub use types::{
     GuiRibSketchCandidate,
 };
 
+use crate::declarative::view_models::feature::{RibDirection, RibThickenSide, RibThicknessPlane};
 use crate::{
     GuiCommandState, GuiShellAction,
     dockable_window::DockableWindow,
@@ -16,13 +17,8 @@ use crate::{
 };
 use imgui::Ui;
 use modals::{RibModalOutcome, RibModals};
-use oblikovati_model::{
-    document_sketch::DocumentSketchId,
-    feature::{
-        FeatureId,
-        sketch_rib::{RibDirection, RibThickenSide, RibThicknessPlane},
-    },
-    sketch::SketchEntityId,
+use oblikovati_foundation::{
+    DatumFeatureId as FeatureId, DocumentSketchId, SketchLocalEntityId as SketchEntityId,
 };
 
 pub(super) const ERROR_TEXT_RED: [f32; 4] = [0.92, 0.25, 0.25, 1.0];

@@ -454,7 +454,7 @@ mod tests {
                 ..Default::default()
             },
         ];
-        let mut drawing = oblikovati_model::drawing::DrawingDocument::new();
+        let mut drawing = crate::declarative::view_models::drawing::GuiDrawingDocument::new();
         drawing.set_model_reference("/parts/second.opd").unwrap();
         state.drawing_documents.insert(3, drawing);
         state.document_storage.insert(

@@ -50,7 +50,7 @@ impl BaseViewDialog {
         } else {
             view.scale
         };
-        self.scale_text = oblikovati_model::drawing::format_scale(self.scale);
+        self.scale_text = crate::declarative::view_models::drawing::format_scale(self.scale);
         self.center = [view.center_x_mm, view.center_y_mm];
         self.show_label = view.show_label();
         self.label_format = None;
@@ -90,7 +90,8 @@ impl BaseViewDialog {
         if has_parent && ui.checkbox("Scale from Base", &mut self.scale_from_base) {
             if self.scale_from_base {
                 self.scale = self.parent_scale;
-                self.scale_text = oblikovati_model::drawing::format_scale(self.parent_scale);
+                self.scale_text =
+                    crate::declarative::view_models::drawing::format_scale(self.parent_scale);
             }
             edited = true;
         }
@@ -253,9 +254,9 @@ pub(super) fn active_sheet_view<'a>(
     view_name: &str,
 ) -> Option<(
     u64,
-    &'a oblikovati_model::drawing::DrawingDocument,
-    &'a oblikovati_model::drawing::DrawingSheetRecipe,
-    &'a oblikovati_model::drawing::DrawingBaseViewDefinition,
+    &'a crate::declarative::view_models::drawing::GuiDrawingDocument,
+    &'a crate::declarative::view_models::drawing::GuiDrawingSheetRecipe,
+    &'a crate::declarative::view_models::drawing::GuiDrawingBaseViewDefinition,
 )> {
     let drawing_id = state.document?;
     let drawing = state.drawing_documents.get(&drawing_id)?;

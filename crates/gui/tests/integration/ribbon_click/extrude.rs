@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_model::document_sketch::DocumentSketchId;
+use oblikovati_foundation::DocumentSketchId;
 const DEFAULT_DISTANCE: &str = "10.00 mm";
 
 fn request_with_profile() -> GuiFrameRequest {

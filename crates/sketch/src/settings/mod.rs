@@ -5,8 +5,8 @@ mod inference;
 
 pub use inference::SketchInferenceError;
 pub use oblikovati_api::types::SketchSettings;
-use oblikovati_api::types::{OVER_CONSTRAINED_APPLY_DRIVEN, PRIORITY_HORIZONTAL_VERTICAL};
 use oblikovati_api::wire::InferenceOptionsView;
+use oblikovati_command_core::default_sketch_settings;
 
 /// Service facade for per-document sketch settings and inference preference projection.
 pub struct SketchSettingsService;
@@ -33,28 +33,5 @@ impl SketchSettingsService {
         request: &InferenceOptionsView,
     ) -> Result<SketchSettings, SketchInferenceError> {
         inference::with_inference_options(settings, request)
-    }
-}
-
-/// Match the Go document defaults, rather than the API DTO's zero-value default (#3772).
-fn default_sketch_settings() -> SketchSettings {
-    SketchSettings {
-        infer_constraints: true,
-        auto_apply_constraints: true,
-        constraint_priority: PRIORITY_HORIZONTAL_VERTICAL,
-        x_snap_spacing: 0.1,
-        y_snap_spacing: 0.1,
-        snaps_per_minor_grid: 1,
-        minor_lines_per_major_grid_line: 10,
-        persist_inferred_constraints: true,
-        display_constraints_on_creation: true,
-        edit_dimensions_when_created: true,
-        over_constrained_behavior: OVER_CONSTRAINED_APPLY_DRIVEN,
-        enable_relax_mode: false,
-        keep_dimensions_with_equation_in_relax_mode: true,
-        custom_inference_types: false,
-        inference_types: Default::default(),
-        custom_relax_types: false,
-        relax_types: Default::default(),
     }
 }

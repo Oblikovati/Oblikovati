@@ -263,7 +263,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
                 Ok(SurfaceExtrudeBound::Face(body, face.key()))
             }
             WorkPlaneReference::Origin(origin) => {
-                let frame = origin.plane();
+                let frame = crate::sketch::SketchPlane::from_origin(*origin);
                 Ok(SurfaceExtrudeBound::Plane(
                     frame.recipe().origin,
                     frame.normal(),

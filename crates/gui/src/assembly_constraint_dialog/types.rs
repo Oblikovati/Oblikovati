@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI state and action types for Assembly Constraints, Drive, Modify, Conflict, and Recover.
-use oblikovati_model::assembly::AssemblyRelationshipKind;
-use oblikovati_model::assembly_constraint::{
-    AssemblyConstraintRef, AssemblyConstraintTab, AssemblyConstraintUnit, AssemblyWorkPlane,
-    DriveIncrementMode, DriveRepetitionMode, LimitViolationField,
+use crate::declarative::view_models::GuiAssemblyRelationshipKind as AssemblyRelationshipKind;
+use crate::declarative::view_models::assembly_dialogs::{
+    GuiAssemblyConstraintRef as AssemblyConstraintRef,
+    GuiAssemblyConstraintTab as AssemblyConstraintTab,
+    GuiAssemblyConstraintUnit as AssemblyConstraintUnit, GuiAssemblyWorkPlane as AssemblyWorkPlane,
+    GuiDriveIncrementMode as DriveIncrementMode, GuiDriveRepetitionMode as DriveRepetitionMode,
+    GuiLimitViolationField as LimitViolationField,
 };
 
 /// Whether the constraint dialog is creating a new relationship or editing an existing one.

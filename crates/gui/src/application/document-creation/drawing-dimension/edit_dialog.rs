@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dockable Edit Dimension dialog for drawing general dimensions (Text, Precision and Tolerance, Inspection Dimension).
+use crate::declarative::view_models::drawing::{
+    GuiDrawingDimensionDefinition as DrawingDimensionDefinition,
+    GuiDrawingDimensionStyle as DrawingDimensionStyle,
+    GuiDrawingInspectionShape as DrawingInspectionShape,
+    GuiDrawingTextAlignment as DrawingTextAlignment,
+    GuiDrawingToleranceMethod as DrawingToleranceMethod, iso_hole_fit_deviations_mm,
+};
 use crate::dockable_lifecycle::DockableState;
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiDrawingDimensionAction, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::drawing::{
-    DrawingDimensionDefinition, DrawingDimensionStyle, DrawingInspectionShape,
-    DrawingTextAlignment, DrawingToleranceMethod, iso_hole_fit_deviations_mm,
-};
 
 pub(crate) const EDIT_DIMENSION_WINDOW: &str = "Edit Dimension###drawing-edit-dimension";
 const WINDOW_WIDTH: f32 = 380.0;

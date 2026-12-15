@@ -2,13 +2,13 @@
 //! Controls for Part Modify Thicken/Offset: Output, Faces, Distance, Direction, Boolean, Blending, and Approximation (#3918).
 use super::types::{GuiThickenOffsetAction, GuiThickenOffsetPreview};
 use super::{EDIT_ERROR_TITLE, ThickenOffsetDialog};
-use crate::widget_abi;
-use crate::{GuiCommandState, GuiShellAction};
-use imgui::Ui;
-use oblikovati_model::feature::thicken_offset::{
+use crate::declarative::view_models::feature::{
     ThickenApproximationTolerance, ThickenApproximationType, ThickenBoolean, ThickenDirection,
     ThickenOutputMode,
 };
+use crate::widget_abi;
+use crate::{GuiCommandState, GuiShellAction};
+use imgui::Ui;
 
 impl ThickenOffsetDialog {
     pub(super) fn draw_input_geometry(&mut self, ui: &Ui, actions: &mut Vec<GuiShellAction>) {

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Browser rows and context menus for drawing Overlay views nested beneath their parent view.
 use crate::application::workspace_layout::browser_view::BrowserView;
+use crate::declarative::view_models::drawing::GuiDrawingOverlaySpec as DrawingOverlaySpec;
 use crate::{GuiDrawingOverlayAction, GuiDrawingOverlayDeleteRequest, GuiShellAction};
-use oblikovati_model::drawing::DrawingOverlaySpec;
 
 /// Draw Overlay view entries nested under a parent drawing view in the Model browser.
 #[allow(clippy::too_many_arguments)]

@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Shared fastener clearance tables, parsers, and cross-section diagram helpers for Hole and Slot dialogs.
 
+use crate::declarative::view_models::feature::{
+    HoleFastenerFit, HoleOriginPlane, HoleTerminationSurface,
+};
 use crate::{GuiHoleSeatKind, GuiHoleTermination};
 use imgui::{DrawListMut, Ui};
-use oblikovati_model::feature::hole::{HoleFastenerFit, HoleOriginPlane, HoleTerminationSurface};
 
 pub(crate) const CLEARANCE_STANDARDS: &[&str] =
     &["ANSI Unified Screw Threads", "ISO Metric profile"];
@@ -46,8 +48,7 @@ pub(crate) fn surface_label(surface: &HoleTerminationSurface) -> &'static str {
 
 pub(crate) fn parse_browser_plane(reference: &str) -> Option<HoleTerminationSurface> {
     let trimmed = reference.trim();
-    if let Some(id) = oblikovati_model::identity::DatumReference::parse_browser_feature_id(trimmed)
-    {
+    if let Some(id) = oblikovati_foundation::DatumReference::parse_browser_feature_id(trimmed) {
         return Some(HoleTerminationSurface::WorkPlane(id));
     }
     let lower = trimmed.to_ascii_lowercase();
@@ -393,8 +394,8 @@ pub(crate) fn draw_seat_selector(
 pub(crate) fn draw_clearance_fastener_controls(
     ui: &Ui,
     id_prefix: &str,
-    fastener: &mut Option<oblikovati_model::feature::hole::HoleFastenerSpec>,
-    default_spec: fn() -> oblikovati_model::feature::hole::HoleFastenerSpec,
+    fastener: &mut Option<crate::declarative::view_models::feature::HoleFastenerSpec>,
+    default_spec: fn() -> crate::declarative::view_models::feature::HoleFastenerSpec,
 ) -> bool {
     use crate::feature_properties::feature_controls::draw_combo_row;
     let mut spec = fastener.clone().unwrap_or_else(default_spec);

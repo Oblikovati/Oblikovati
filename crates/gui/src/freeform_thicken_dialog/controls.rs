@@ -5,13 +5,13 @@ use super::types::{
     GuiFreeformThickenAction, GuiFreeformThickenDirectionMode, GuiFreeformThickenPickTarget,
     GuiFreeformThickenPreview,
 };
+use crate::declarative::view_models::feature::FreeformThickenType;
 use crate::feature_properties::freeform::{
     draw_failed_preview, draw_length_row, draw_two_way_toggle, selector_pill, toggle_button,
 };
 use crate::widget_abi;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::feature::freeform::FreeformThickenType;
 
 const LABEL_COL_WIDTH: f32 = 88.0;
 

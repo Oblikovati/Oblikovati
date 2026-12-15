@@ -4,8 +4,8 @@ use super::types::{
     GuiConstraintDraft, GuiShapeGeneratorAction, GuiShapeGeneratorPickMode, GuiShapeGeneratorState,
 };
 use crate::GuiShellAction;
+use crate::declarative::view_models::shape_generator::GuiStudyConstraintKind as StudyConstraintKind;
 use imgui::Ui;
-use oblikovati_model::shape_generator::StudyConstraintKind;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum ConstraintDialogKind {

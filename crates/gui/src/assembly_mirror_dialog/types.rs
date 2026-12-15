@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI action, pick, and request types for Assembly Mirror Components.
 use crate::GuiCommandState;
+use crate::declarative::view_models::assembly_dialogs::{
+    GuiAssemblyMirrorPlane as AssemblyMirrorPlane, GuiAssemblyMirrorStatus as AssemblyMirrorStatus,
+};
 use oblikovati_api::types::DOCUMENT_ASSEMBLY;
-use oblikovati_model::assembly_mirror::{AssemblyMirrorPlane, AssemblyMirrorStatus};
 
 /// Active wizard stage inside the Mirror Components dialog.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

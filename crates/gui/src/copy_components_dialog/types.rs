@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI state and actions for Assembly Copy Components.
+use crate::declarative::view_models::GuiCopyComponentStatus as CopyComponentStatus;
 use crate::{GuiCommandState, GuiOccurrencePath};
 use oblikovati_api::types::DOCUMENT_ASSEMBLY;
-use oblikovati_model::assembly_copy::CopyComponentStatus;
 
 /// Active stage of the Copy Components command.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

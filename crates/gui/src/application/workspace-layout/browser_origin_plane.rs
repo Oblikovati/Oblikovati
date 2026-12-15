@@ -103,7 +103,7 @@ pub(super) fn record_work_feature_pick(
             .as_ref()
             .and_then(|browser| browser.document_guid)
             .and_then(|guid| {
-                oblikovati_model::identity::DatumReference::new(guid, feature.id)
+                oblikovati_foundation::DatumReference::new(guid, feature.id)
                     .ok()
                     .map(|datum| datum.to_string())
             })
@@ -111,14 +111,15 @@ pub(super) fn record_work_feature_pick(
         view.picked_plane_reference = Some(reference);
         forward_work_plane_picks(state, feature.id, actions);
     } else if feature.kind == "Work Axis" {
-        view.picked_axis_reference =
-            Some(oblikovati_model::feature::work_axis::WorkAxisReference::Feature(feature.id));
+        view.picked_axis_reference = Some(oblikovati_foundation::WorkAxisReference::Feature(
+            feature.id,
+        ));
     }
 }
 
 pub(super) fn forward_work_plane_picks(
     state: &GuiCommandState,
-    feature: oblikovati_model::feature::FeatureId,
+    feature: oblikovati_foundation::DatumFeatureId,
     actions: &mut Vec<GuiShellAction>,
 ) {
     if state.section_view.awaiting_plane() {
@@ -135,7 +136,7 @@ mod tests {
         GuiSectionManipulationMode, GuiSectionStage, GuiSectionViewAction, GuiSectionViewMode,
         GuiSectionViewSession,
     };
-    use oblikovati_model::feature::FeatureId;
+    use oblikovati_foundation::DatumFeatureId as FeatureId;
 
     #[test]
     fn forward_work_plane_picks_routes_to_section_view_when_awaiting_plane() {

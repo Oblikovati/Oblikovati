@@ -6,10 +6,11 @@ pub use types::{
     GuiEmbossAction, GuiEmbossEditSeed, GuiEmbossPreview, GuiEmbossPreviewState, GuiEmbossRequest,
 };
 
+use crate::declarative::view_models::feature::EmbossType;
 use crate::{GuiCommandState, GuiShellAction, feature_properties::draw_error_badge, widget_abi};
 use imgui::Ui;
 use modals::{EmbossModals, ModalOutcome};
-use oblikovati_model::feature::{FeatureId, sketch_emboss::EmbossType};
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 const OPERATIONS: [(EmbossType, &str); 3] = [
     (EmbossType::EmbossFromFace, "Emboss from Face"),

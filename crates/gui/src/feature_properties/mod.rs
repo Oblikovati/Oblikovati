@@ -11,10 +11,10 @@ pub(crate) mod part_dialog_macros;
 pub(crate) mod presets;
 pub(crate) mod selector;
 
+use crate::declarative::view_models::feature::PrismBoolean;
 use crate::icons::{GuiRibbonIcons, IconGlyph, IconSize};
 use crate::widget_abi::{self, IconButtonPresentation};
 use imgui::{StyleColor, Ui};
-use oblikovati_model::feature::sketch_prism::PrismBoolean;
 pub(crate) use presets::SessionPresets;
 pub(crate) use selector::SelectorStyle;
 
@@ -54,7 +54,7 @@ pub(crate) fn draw_part_output_section(
     ui: &Ui,
     icons: &GuiRibbonIcons,
     state: &crate::GuiCommandState,
-    feature: Option<oblikovati_model::feature::FeatureId>,
+    feature: Option<oblikovati_foundation::DatumFeatureId>,
     saved_boolean: bool,
     boolean_style: &mut SelectorStyle,
     id_prefix: &str,
@@ -461,8 +461,8 @@ pub(crate) fn fillet_generation_changed(state: &crate::GuiCommandState, generati
 
 pub(crate) fn poll_selected_work_plane(
     state: &crate::GuiCommandState,
-    last_feature: &mut Option<oblikovati_model::feature::FeatureId>,
-) -> Option<oblikovati_model::feature::FeatureId> {
+    last_feature: &mut Option<oblikovati_foundation::DatumFeatureId>,
+) -> Option<oblikovati_foundation::DatumFeatureId> {
     let browser = state.browser.as_ref()?;
     if browser.selected_feature == *last_feature {
         return None;

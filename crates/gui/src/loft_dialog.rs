@@ -14,14 +14,12 @@ mod section_dimensions;
 use edit_warning::LoftEditWarning;
 #[path = "loft_conditions.rs"]
 mod conditions;
+use crate::declarative::view_models::feature::{
+    LoftTakeoffCondition, SketchLoftOutput, SketchLoftPlacedSection,
+};
 use conditions::LoftConditions;
-use oblikovati_model::{
-    document_sketch::DocumentSketchId,
-    feature::{
-        FeatureId,
-        sketch_loft::{LoftTakeoffCondition, SketchLoftOutput, SketchLoftPlacedSection},
-    },
-    sketch::SketchEntityId,
+use oblikovati_foundation::{
+    DatumFeatureId as FeatureId, DocumentSketchId, SketchLocalEntityId as SketchEntityId,
 };
 use section_dimensions::SectionDimensions;
 pub(crate) use section_dimensions::placed_point_press;

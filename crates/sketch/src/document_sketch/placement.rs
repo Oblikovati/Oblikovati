@@ -7,24 +7,7 @@ use crate::{
 use oblikovati_foundation::{SharedCause, WorkPlaneFaceReference};
 use std::{error::Error, fmt};
 
-/// Origin construction frames, independent of collection positions or wire strings.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
-pub enum WorkPlaneOrigin {
-    XY,
-    XZ,
-    YZ,
-}
-
-impl WorkPlaneOrigin {
-    /// Use the validated origin frame; example: `WorkPlaneOrigin::XZ.plane()`.
-    pub fn plane(self) -> SketchPlane {
-        match self {
-            Self::XY => SketchPlane::xy(),
-            Self::XZ => SketchPlane::xz(),
-            Self::YZ => SketchPlane::yz(),
-        }
-    }
-}
+pub use oblikovati_foundation::WorkPlaneOrigin;
 
 /// Failure resolving a sketch's datum plane or named face support.
 #[derive(Clone, Debug, PartialEq)]
@@ -293,7 +276,7 @@ impl PlacedSketch {
     ) -> Result<SketchPlane, SketchPlaneLookupError> {
         match &self.placement {
             SketchPlacement::Fixed(plane) => Ok(*plane),
-            SketchPlacement::OriginPlane(origin) => Ok(origin.plane()),
+            SketchPlacement::OriginPlane(origin) => Ok(SketchPlane::from_origin(*origin)),
             SketchPlacement::WorkPlane(id) => planes
                 .ok_or(SketchPlaneLookupError::Unavailable {
                     feature: *id,

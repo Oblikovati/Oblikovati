@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edge classification, sheet hit testing, and geometry synthesis for drawing General Dimension.
 use super::super::drawing_lines::screen_point;
-use crate::{GuiDrawingLine, GuiDrawingProjection};
-use oblikovati_model::drawing::{
-    DrawingDimensionDefinition, DrawingDimensionKind, DrawingDocument,
+use crate::declarative::view_models::drawing::{
+    GuiDrawingDimensionDefinition as DrawingDimensionDefinition,
+    GuiDrawingDimensionKind as DrawingDimensionKind, GuiDrawingDocument as DrawingDocument,
 };
+use crate::{GuiDrawingLine, GuiDrawingProjection};
 
 /// Orientation of a projected straight edge on the drawing sheet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

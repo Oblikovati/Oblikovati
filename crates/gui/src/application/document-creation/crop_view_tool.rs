@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Interactive drawing Crop tool: rectangular two-corner crop and preselected view-sketch crop.
+use crate::declarative::view_models::drawing::{
+    GuiDrawingBaseViewDefinition as DrawingBaseViewDefinition,
+    GuiDrawingCropBoundary as DrawingCropBoundary,
+};
 use crate::{GuiCommandState, GuiDrawingCropAction, GuiDrawingCropCreateRequest, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::drawing::{DrawingBaseViewDefinition, DrawingCropBoundary};
 
 const NOTICE_TITLE: &str = "Crop";
 const NO_CLOSED_PROFILE_MESSAGE: &str = "The view does not contain a sketch with a closed profile.";

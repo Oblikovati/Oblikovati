@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{decode, encode};
-use crate::color_scheme::{ColorScheme, ColorSchemeRegistry};
 use oblikovati_api::{Error, wire::*};
+use oblikovati_command_core::{ColorScheme, ColorSchemeRegistry};
 
 /// Application palettes are independent of document transactions.
 pub const COLOR_SCHEME_METHODS: [&str; 3] = [

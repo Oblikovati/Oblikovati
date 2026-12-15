@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Unit tests for sketch context-menu Delete and Model Browser Delete key (#4226).
 use super::*;
-use oblikovati_model::feature::FeatureId;
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 fn delete_menu_position(engine: &GuiFrameEngine) -> [f32; 2] {
     bounds_center(

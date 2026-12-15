@@ -7,9 +7,7 @@ use crate::{
     ViewportTriangle, ViewportWindowAction,
 };
 use oblikovati_api::types::Rgba;
-use oblikovati_model::sketch::SketchEntityId;
-use oblikovati_model::spatial_sketch::SpatialSketchPoint;
-use oblikovati_model::surfacing::diagnostics::DiagnosticShaderMode;
+use oblikovati_foundation::DiagnosticShaderMode;
 
 fn sample_scene(face_index: Option<usize>) -> ViewportScene {
     ViewportScene {
@@ -95,26 +93,20 @@ fn spatial_point_hit_resolves_unique_point_and_refuses_overlap() {
     assert!(view.set_spatial_preview(Some(&preview)).unwrap());
     assert!(view.set_spatial_preview(None).unwrap());
     let pixel = view.model_pixel([0.5, 0.5, 0.0]).expect("projected pixel");
-    let unique = [SpatialSketchPoint {
-        id: SketchEntityId(1),
-        position: [0.5, 0.5, 0.0],
-    }];
+    let unique = [(1u64, [0.5, 0.5, 0.0])];
     assert_eq!(
-        view.spatial_point_hit(&unique, pixel).unwrap(),
+        view.spatial_point_hit(&unique, |p| p.1, pixel).unwrap(),
         Some(unique[0])
     );
-    assert_eq!(view.spatial_point_hit(&unique, [-5, -5]).unwrap(), None);
-    let overlap = [
-        SpatialSketchPoint {
-            id: SketchEntityId(1),
-            position: [0.5, 0.5, 0.0],
-        },
-        SpatialSketchPoint {
-            id: SketchEntityId(2),
-            position: [0.5, 0.5, 0.0],
-        },
-    ];
-    assert_eq!(view.spatial_point_hit(&overlap, pixel).unwrap(), None);
+    assert_eq!(
+        view.spatial_point_hit(&unique, |p| p.1, [-5, -5]).unwrap(),
+        None
+    );
+    let overlap = [(1u64, [0.5, 0.5, 0.0]), (2u64, [0.5, 0.5, 0.0])];
+    assert_eq!(
+        view.spatial_point_hit(&overlap, |p| p.1, pixel).unwrap(),
+        None
+    );
     assert_clean_validation(&runtime);
 }
 

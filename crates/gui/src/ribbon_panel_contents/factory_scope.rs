@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit Factory Scope dropdown in Manage > Author for iPart factory documents (#3918).
+use crate::declarative::view_models::ipart::GuiIpartEditScope as IpartEditScope;
 use crate::{
     GuiCommandState, GuiIpartAction, GuiShellAction,
     icons::{GuiRibbonIcons, IconGlyph, IconSize},
     widget_abi::{self, IconButtonPresentation},
 };
 use imgui::{StyleColor, Ui};
-use oblikovati_model::ipart_factory::IpartEditScope;
 
 const SCOPE_POPUP: &str = "##factory-scope-menu";
 const POPUP_WIDTH: f32 = 200.;

@@ -164,7 +164,7 @@ pub(crate) fn draw_viewport_overlays(
     ui: &Ui,
     request: &GuiFrameRequest,
     show_user_points: bool,
-    hovered: Option<oblikovati_model::feature::FeatureId>,
+    hovered: Option<oblikovati_foundation::DatumFeatureId>,
 ) {
     let scale = request.layout_scale();
     let logical = |pixel: [i32; 2]| [pixel[0] as f32 / scale[0], pixel[1] as f32 / scale[1]];

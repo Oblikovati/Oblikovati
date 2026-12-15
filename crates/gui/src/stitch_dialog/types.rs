@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Public GUI contract types for the Part Surface Stitch dialog (#3918).
 use crate::{GuiAuthoringContext, GuiCommandState};
-use oblikovati_model::feature::FeatureId;
+use oblikovati_foundation::DatumFeatureId as FeatureId;
 
 /// Saved authored settings of an existing Stitch feature for browser Edit Feature hydration.
 #[derive(Clone, Debug, PartialEq)]

@@ -225,7 +225,7 @@ impl GuiFrameEngine {
         Ok(engine)
     }
     /// Apply semantic chrome colours on the GUI thread; example: `engine.apply_theme(library.active())`.
-    pub fn apply_theme(&mut self, theme: &oblikovati_model::theme::ThemeDefinition) {
+    pub fn apply_theme(&mut self, theme: &oblikovati_command_core::ThemeDefinition) {
         self.icons.set_theme(theme);
         crate::theme::apply_chrome_theme(&mut self.context.style_mut().colors, theme.palette());
     }

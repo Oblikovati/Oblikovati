@@ -7,11 +7,13 @@ use super::ordinate_geometry::{
 use super::ordinate_tool::{OrdinateDimensionTool, PRECISION_MENU_LABELS};
 use super::pick::PickedDrawingEdge;
 use super::style_editor::{DimensionStyleEditorDialog, StyleEditorTab};
+use crate::declarative::view_models::drawing::{
+    GuiDrawingDocument as DrawingDocument, GuiDrawingOrdinateAxis as DrawingOrdinateAxis,
+    GuiDrawingOrdinateDimension as DrawingOrdinateDimension,
+    GuiDrawingOrdinateSetOptions as DrawingOrdinateSetOptions,
+};
 use crate::{GuiCommandState, GuiDrawingDimensionAction, GuiShellAction};
 use imgui::Ui;
-use oblikovati_model::drawing::{
-    DrawingDocument, DrawingOrdinateAxis, DrawingOrdinateDimension, DrawingOrdinateSetOptions,
-};
 
 /// Synthesize ordinate set members (always including the zero origin label) with signed deltas.
 #[allow(clippy::too_many_arguments)]
@@ -366,8 +368,8 @@ fn placement_from_set(
 mod tests {
     use super::super::pick::{PickedEdgeGeometry, StraightEdgeOrientation};
     use super::*;
+    use crate::declarative::view_models::drawing::GuiDrawingDimensionStyle as DrawingDimensionStyle;
     use oblikovati_api::types::DRAFTING_ISO;
-    use oblikovati_model::drawing::DrawingDimensionStyle;
 
     #[test]
     fn ordinate_set_includes_zero_and_opposite_side_signed_deltas() {

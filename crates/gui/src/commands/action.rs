@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 use oblikovati_api::wire::MarkingMenuView;
-use oblikovati_model::marking_menu::MarkingMenuDisplay;
+use oblikovati_command_core::MarkingMenuDisplay;
 #[derive(Clone, Debug, PartialEq)]
 pub enum GuiShellAction {
     OpenTeamWebInBrowser(&'static str),
     OpenDocumentFolder(u64),
     SetMarkingMenu(oblikovati_api::wire::SetMarkingMenuArgs),
     SetMarkingMenuPreferences(Vec<MarkingMenuView>, MarkingMenuDisplay),
-    SetKeymap(oblikovati_model::keymap::KeymapPreferences),
+    SetKeymap(oblikovati_command_core::KeymapPreferences),
     PlaceSketchBlock(String),
     SketchBlock(crate::GuiSketchBlockAction),
     SelectBlockGeometry(bool),
@@ -18,12 +18,12 @@ pub enum GuiShellAction {
     CreateSketchBlock(String),
     ExplodeSketchBlock {
         document: u64,
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
-        instance: oblikovati_model::sketch::SketchEntityId,
+        sketch: oblikovati_foundation::DocumentSketchId,
+        instance: oblikovati_foundation::SketchLocalEntityId,
     },
     ExplodeSketchContext {
         token: u64,
-        instance: oblikovati_model::sketch::SketchEntityId,
+        instance: oblikovati_foundation::SketchLocalEntityId,
     },
     SetDocumentUnits {
         document: u64,
@@ -62,12 +62,12 @@ pub enum GuiShellAction {
     PreviewDrawingBaseView(Option<Box<GuiBaseViewRequest>>),
     PreviewDrawingProjectedViews(Option<Box<GuiProjectedViewsCreateRequest>>),
     PreviewDrawingAuxiliaryView(Option<Box<GuiAuxiliaryViewRequest>>),
-    SetUiScale(oblikovati_model::ui_scale::UiScaleOptions),
+    SetUiScale(oblikovati_command_core::UiScaleOptions),
     SetPromptFrequency {
-        prompt: oblikovati_model::application_prompts::ApplicationPrompt,
-        frequency: oblikovati_model::application_prompts::PromptFrequency,
+        prompt: oblikovati_command_core::ApplicationPrompt,
+        frequency: oblikovati_command_core::PromptFrequency,
     },
-    SetSketchOptions(oblikovati_model::application_options::SketchApplicationOptions),
+    SetSketchOptions(oblikovati_command_core::SketchApplicationOptions),
     /// Accept the edited constraint settings for a specific document.
     SetDocumentSketchSettings {
         request_id: u64,
@@ -80,7 +80,7 @@ pub enum GuiShellAction {
     SetOverlayVisibility(crate::GuiOverlayCategory, bool),
     ViewVisibility(crate::GuiViewVisibilityAction),
     SectionView(crate::GuiSectionViewAction),
-    SetPartOptions(oblikovati_model::application_options::PartApplicationOptions),
+    SetPartOptions(oblikovati_command_core::PartApplicationOptions),
     SketchMove(crate::GuiSketchMoveAction),
     SketchCopy(crate::GuiSketchCopyAction),
     SketchRotate(crate::GuiSketchRotateAction),
@@ -107,20 +107,20 @@ pub enum GuiShellAction {
     SketchSpline(crate::GuiSplineAction),
     SketchText(crate::GuiSketchTextAction),
     SketchGeometryText(crate::GuiSketchGeometryTextAction),
-    PreviewSketchPattern(Option<oblikovati_model::history::SketchRectangularPatternRequest>),
+    PreviewSketchPattern(Option<GuiSketchRectangularPatternRequest>),
     SketchPatternPickMode(Option<crate::GuiSketchPatternPickMode>),
-    CreateSketchPattern(oblikovati_model::history::SketchRectangularPatternRequest),
+    CreateSketchPattern(GuiSketchRectangularPatternRequest),
     OpenSketchPattern {
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
-        pattern: oblikovati_model::sketch::SketchEntityId,
+        sketch: oblikovati_foundation::DocumentSketchId,
+        pattern: oblikovati_foundation::SketchLocalEntityId,
     },
     PreviewSketchPatternEdit {
-        pattern: oblikovati_model::sketch::SketchEntityId,
-        request: oblikovati_model::history::SketchRectangularPatternRequest,
+        pattern: oblikovati_foundation::SketchLocalEntityId,
+        request: GuiSketchRectangularPatternRequest,
     },
     EditSketchPattern {
-        pattern: oblikovati_model::sketch::SketchEntityId,
-        request: oblikovati_model::history::SketchRectangularPatternRequest,
+        pattern: oblikovati_foundation::SketchLocalEntityId,
+        request: GuiSketchRectangularPatternRequest,
     },
     LineCommand(crate::GuiLineCommand),
     PrecisePoint(crate::GuiPrecisePoint),
@@ -135,23 +135,23 @@ pub enum GuiShellAction {
     DismissConstraintDialog,
     DeleteContextConstraintGlyph {
         token: u64,
-        glyph: oblikovati_model::sketch::SketchConstraintId,
+        glyph: oblikovati_foundation::SketchConstraintId,
     },
     SelectSketchContextCandidate {
         token: u64,
-        entity: oblikovati_model::sketch::SketchEntityId,
+        entity: oblikovati_foundation::SketchLocalEntityId,
     },
     SelectSketchContextDimension {
         token: u64,
-        dimension: oblikovati_model::sketch::SketchConstraintId,
+        dimension: oblikovati_foundation::SketchConstraintId,
     },
     SelectContextConstraintGlyph {
         token: u64,
-        glyph: oblikovati_model::sketch::SketchConstraintId,
+        glyph: oblikovati_foundation::SketchConstraintId,
     },
     HideContextConstraintGlyph {
         token: u64,
-        glyph: oblikovati_model::sketch::SketchConstraintId,
+        glyph: oblikovati_foundation::SketchConstraintId,
     },
     SetContextConstraintGlyphs {
         token: u64,
@@ -187,7 +187,7 @@ pub enum GuiShellAction {
     SaveDocumentAs(oblikovati_api::wire::SaveDocumentAsArgs),
     SelectBrowserFeature {
         document: u64,
-        feature: oblikovati_model::feature::FeatureId,
+        feature: oblikovati_foundation::DatumFeatureId,
     },
     EditFeature {
         document: u64,
@@ -195,7 +195,7 @@ pub enum GuiShellAction {
     },
     SetSketchLineStyle {
         document: u64,
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
+        sketch: oblikovati_foundation::DocumentSketchId,
         style: GuiSketchLineStyle,
     },
     BrowserChoice {
@@ -260,23 +260,23 @@ pub enum GuiShellAction {
     },
     SelectBrowserSketch {
         document: u64,
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
+        sketch: oblikovati_foundation::DocumentSketchId,
         toggle: bool,
     },
     SelectBrowserBlock {
         document: u64,
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
-        instance: oblikovati_model::sketch::SketchEntityId,
+        sketch: oblikovati_foundation::DocumentSketchId,
+        instance: oblikovati_foundation::SketchLocalEntityId,
         toggle: bool,
     },
     SetSketchVisibility {
         document: u64,
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
+        sketch: oblikovati_foundation::DocumentSketchId,
         visible: bool,
     },
     EditSketch {
         document: u64,
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
+        sketch: oblikovati_foundation::DocumentSketchId,
     },
     Parameter {
         mutation: GuiParameterMutation,
@@ -325,7 +325,7 @@ pub enum GuiShellAction {
         key: String,
     },
     StartSketchOn(crate::GuiOriginPlaneKind),
-    StartSketchOnWorkPlane(oblikovati_model::feature::FeatureId),
+    StartSketchOnWorkPlane(oblikovati_foundation::DatumFeatureId),
     SpatialSketch(crate::GuiSpatialSketchAction),
     OpenOffsetPlane,
     WorkAxis(crate::GuiWorkAxisAction),
@@ -376,7 +376,7 @@ pub enum GuiShellAction {
     Unwrap(crate::GuiUnwrapAction),
     OpenFillet,
     OpenMoveBody,
-    OpenMoveBodyEdit(oblikovati_model::feature::FeatureId),
+    OpenMoveBodyEdit(oblikovati_foundation::DatumFeatureId),
     SetMoveBodyPickTarget(crate::GuiMoveBodyPickTarget),
     PreviewMoveBody(Option<GuiMoveBodyRequest>),
     CreateMoveBody(GuiMoveBodyRequest),
@@ -421,12 +421,12 @@ pub enum GuiShellAction {
     ChamferV2(crate::GuiChamferV2Action),
     ShellV2(crate::GuiShellV2Action),
     OpenShellFeature,
-    OpenShellEdit(oblikovati_model::feature::FeatureId),
+    OpenShellEdit(oblikovati_foundation::DatumFeatureId),
     PreviewShellFeature(Option<GuiShellFeatureRequest>),
     CreateShellFeature(GuiShellFeatureRequest),
     OpenChamfer,
-    OpenFilletEdit(oblikovati_model::feature::FeatureId),
-    OpenChamferEdit(oblikovati_model::feature::FeatureId),
+    OpenFilletEdit(oblikovati_foundation::DatumFeatureId),
+    OpenChamferEdit(oblikovati_foundation::DatumFeatureId),
     PreviewFilletEdit(GuiFilletEditRequest),
     EditFilletRadius(GuiFilletEditRequest),
     PreviewChamferEdit(GuiFilletEditRequest),
@@ -438,7 +438,7 @@ pub enum GuiShellAction {
     CreateFillet(GuiFilletRequest),
     CreateChamfer(GuiFilletRequest),
     /// Reopen an existing extrusion's distance draft.
-    OpenExtrudeEdit(oblikovati_model::feature::FeatureId),
+    OpenExtrudeEdit(oblikovati_foundation::DatumFeatureId),
     /// Commit an existing extrusion's distance through the typed lifecycle operation.
     EditExtrudeDistance(GuiExtrudeEditRequest),
     /// Preview an existing extrusion on a private candidate.
@@ -446,7 +446,7 @@ pub enum GuiShellAction {
     /// Commit the chosen sketch profile through the document owner.
     Extrude {
         document: u64,
-        sketch: oblikovati_model::document_sketch::DocumentSketchId,
+        sketch: oblikovati_foundation::DocumentSketchId,
         profile: i64,
         distance: String,
         second_distance: Option<String>,
@@ -460,7 +460,7 @@ pub enum GuiShellAction {
         second_distance: Option<String>,
     },
     DeleteSketchSelection,
-    ToggleSketchFormat(oblikovati_model::sketch::SketchCurveFormat),
+    ToggleSketchFormat(GuiSketchCurveFormat),
     SketchGeometryFormat(crate::GuiSketchGeometryFormatAction),
     SketchPointsImport(crate::GuiSketchPointsImportAction),
     SetSketchEntityFormat(GuiSketchEntityFormatPatch),

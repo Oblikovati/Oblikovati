@@ -2,7 +2,10 @@
 //! Sheet-space temporary break boundary guide and highlighted existing break boundaries.
 use super::drawing_lines::screen_point;
 use crate::GuiDrawingProjection;
-use oblikovati_model::drawing::{DrawingBaseViewDefinition, DrawingBreakOrientation};
+use crate::declarative::view_models::drawing::{
+    GuiDrawingBaseViewDefinition as DrawingBaseViewDefinition,
+    GuiDrawingBreakOrientation as DrawingBreakOrientation,
+};
 
 const GUIDE_COLOR: [f32; 4] = [0.10, 0.45, 0.90, 0.95];
 const HIGHLIGHT_COLOR: [f32; 4] = [0.95, 0.45, 0.08, 1.0];
@@ -135,7 +138,7 @@ pub(super) struct SheetOverlays<'a> {
     pub(super) detail_fence: Option<(
         [f64; 2],
         [f64; 2],
-        oblikovati_model::drawing::DetailFenceShape,
+        crate::declarative::view_models::drawing::GuiDetailFenceShape,
         &'a str,
     )>,
     pub(super) section_line: Option<super::drawing_section_overlay::SectionLinePreview<'a>>,
@@ -155,7 +158,7 @@ pub(super) fn sheet_on_list(
     list: &imgui::DrawListMut<'_>,
     name: &str,
     area: super::WorkspaceArea,
-    drawing: &oblikovati_model::drawing::DrawingDocument,
+    drawing: &crate::declarative::view_models::drawing::GuiDrawingDocument,
     projection: Option<&GuiDrawingProjection>,
     paper: [f32; 4],
     overlays: SheetOverlays<'_>,
@@ -236,8 +239,8 @@ pub(super) fn sheet_on_list(
 pub(super) fn draw_sheet_overlays(
     ui: &imgui::Ui,
     list: &imgui::DrawListMut<'_>,
-    drawing: &oblikovati_model::drawing::DrawingDocument,
-    sheet: &oblikovati_model::drawing::DrawingSheetRecipe,
+    drawing: &crate::declarative::view_models::drawing::GuiDrawingDocument,
+    sheet: &crate::declarative::view_models::drawing::GuiDrawingSheetRecipe,
     projection: Option<&GuiDrawingProjection>,
     overlays: SheetOverlays<'_>,
     [area_clip, bounds]: [[[f32; 2]; 2]; 2],
@@ -303,7 +306,7 @@ pub(super) fn draw_sheet_overlays(
     }
     list.with_clip_rect_intersect(bounds[0], bounds[1], || {
         for table in sheet.annotations.iter().filter_map(
-            oblikovati_model::drawing::DrawingAnnotationDefinition::authored_table_presentation,
+            crate::declarative::view_models::drawing::GuiDrawingAnnotationDefinition::authored_table_presentation,
         ) {
             super::drawing_lines::draw_table(ui, list, &table, bounds, dimensions);
         }

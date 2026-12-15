@@ -173,6 +173,7 @@ mod widget_abi;
 pub use application::ribbon_customization::GuiRibbonSettingsStore;
 mod extrude_handle;
 mod ucs_tool;
+pub use crate::declarative::view_models::feature::SketchPrismDirection as GuiExtrudeDirection;
 pub use commands::{
     drawing_break::*, drawing_break_out::*, drawing_crop::*, drawing_overlay::*, drawing_slice::*,
     *,
@@ -181,7 +182,6 @@ pub use engine::{
     GuiFrameEngine, GuiFrameOutput, GuiFrameRequest, GuiWindowAction, GuiWindowControls,
 };
 pub use extrude_handle::GuiExtrudeHandle;
-pub use oblikovati_model::feature::sketch_prism::SketchPrismDirection as GuiExtrudeDirection;
 pub use sketch::spline::{
     GuiCloseLoopMessagePref, GuiCvSplineCurveContext, GuiCvSplinePointContext, GuiSplineAction,
     GuiSplineContext, GuiSplineCurveContext, GuiSplineCvState, GuiSplinePlacementOverlay,

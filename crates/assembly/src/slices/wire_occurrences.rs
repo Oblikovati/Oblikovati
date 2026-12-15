@@ -102,7 +102,6 @@ fn apply_occurrence_state(row: &mut AssemblyOccurrenceRecipe, args: &SetOccurren
         row.contact_set = *v;
     }
 }
-
 fn handle_set_flexible(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
     let args: SetFlexibleOccurrenceArgs = decode_json(METHOD_ASSEMBLY_SET_FLEXIBLE, json)?;
     doc.edit_occurrence_by_id(args.id, |row| row.flexible = args.flexible)?;

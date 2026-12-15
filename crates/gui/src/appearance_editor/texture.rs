@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Generic Image menu and separate Checker texture editor.
+use crate::declarative::view_models::assets::{
+    GuiAppearanceChecker as AppearanceChecker, GuiTextureRepeat as TextureRepeat,
+};
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
 use imgui::{Condition, Ui};
-use oblikovati_model::assets::{AppearanceChecker, TextureRepeat};
 #[path = "texture/sample.rs"]
 mod sample;
 pub(crate) use sample::CheckerSampler;

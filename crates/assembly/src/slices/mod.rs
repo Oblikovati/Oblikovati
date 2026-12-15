@@ -2,12 +2,16 @@
 //! Exhaustive Assembly `FeatureSlice` / `CommandSlice` registry and wire entrypoint.
 
 mod spec;
+mod specs_ext;
+use specs_ext::{GROUND_SPEC, TRANSFORM_SPEC};
 mod tool;
 mod wire;
 mod wire_occurrences;
+mod wire_parity;
 mod wire_patterns;
 mod wire_relations;
 mod wire_relations_health;
+pub(crate) mod wire_reps;
 
 pub use wire::{ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS};
 
@@ -126,6 +130,37 @@ impl AssemblyCommandSlice {
         request_json: &str,
     ) -> Result<String, DomainError> {
         wire::dispatch_wire(doc, method, request_json)
+    }
+
+    /// Return the transaction label for a mutating Wave 3B reps method, or `None` for read queries.
+    pub fn reps_tx_label(method: &str) -> Option<&'static str> {
+        wire_reps::tx_label(method)
+    }
+
+    /// Report whether `method` belongs to Wave 3B assembly features, reps, contact sets, or drive.
+    pub fn handles_reps_method(method: &str) -> bool {
+        wire_reps::handles(method)
+    }
+
+    /// Dispatch a Wave 3B assembly feature, rep, contact, DS-joint, or drive method over raw JSON state.
+    pub fn dispatch_reps_json(
+        state_json: &mut Option<String>,
+        occurrences: &mut [AssemblyOccurrenceRecipe],
+        end_of_features: i64,
+        constraints: &mut [(u64, f64)],
+        joints: &mut [(u64, String, u64, f64, f64)],
+        method: &str,
+        request_json: &str,
+    ) -> Result<String, DomainError> {
+        wire_reps::dispatch_reps_json(
+            state_json,
+            occurrences,
+            end_of_features,
+            constraints,
+            joints,
+            method,
+            request_json,
+        )
     }
 
     /// Dispatch a read-only Assembly wire query without mutating the document.
@@ -447,52 +482,4 @@ const REPLACE_SPEC: AssemblySliceSpec = AssemblySliceSpec {
     },
     sections: OCC_SECTIONS,
     primary_quantity_id: None,
-};
-
-const GROUND_SPEC: AssemblySliceSpec = AssemblySliceSpec {
-    meta: AssemblySliceMeta {
-        command_id: "Assembly.Ground",
-        label: "Ground Occurrence",
-        tab: "Assemble",
-        category: "Relationships",
-        alias: "GND",
-        primary_word: "GROUND",
-        aliases: &["UNGROUND"],
-        syntax: "GROUND <occurrence>",
-        prompt: "Select occurrence to ground or unground",
-        options: &["ON", "OFF", "DONE"],
-        default_chord: None,
-        button_style: SMALL_ICON_BUTTON,
-        min_picks: 1,
-        wire_endpoints: &[WireEndpoint::host_command(
-            METHOD_ASSEMBLY_GROUND,
-            "Toggle occurrence grounded flag",
-        )],
-    },
-    sections: OCC_SECTIONS,
-    primary_quantity_id: None,
-};
-
-const TRANSFORM_SPEC: AssemblySliceSpec = AssemblySliceSpec {
-    meta: AssemblySliceMeta {
-        command_id: "Assembly.Transform",
-        label: "Move Component",
-        tab: "Assemble",
-        category: "Position",
-        alias: "ATR",
-        primary_word: "TRANSFORM",
-        aliases: &["MOVECOMP"],
-        syntax: "TRANSFORM <occurrence> <offset>",
-        prompt: "Select occurrence to transform",
-        options: &["DONE"],
-        default_chord: None,
-        button_style: SMALL_ICON_BUTTON,
-        min_picks: 1,
-        wire_endpoints: &[WireEndpoint::host_command(
-            METHOD_ASSEMBLY_TRANSFORM,
-            "Update occurrence transform",
-        )],
-    },
-    sections: TRANSFORM_SECTIONS,
-    primary_quantity_id: Some("offset"),
 };

@@ -145,8 +145,8 @@ fn return_cannot_finish_while_a_transaction_is_open() {
 
 #[test]
 fn return_supports_nested_in_place_assembly_levels_and_disables_unavailable_targets() {
+    use crate::declarative::view_models::assembly_dialogs::GuiInPlaceComponentKind as InPlaceComponentKind;
     use crate::{GuiAssemblyInPlaceAction, GuiAssemblyInPlaceState, GuiInPlaceEditState};
-    use oblikovati_model::assembly_in_place::InPlaceComponentKind;
 
     let mut toolbar = QuickAccessToolbar::default();
     let mut state = GuiCommandState {
