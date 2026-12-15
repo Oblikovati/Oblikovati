@@ -119,7 +119,13 @@ fn right_click_break_entry_in_browser(world: &mut BddWorld) {
     if world.find_widget("Break1").is_err() {
         expand_sheet_browser(world);
     }
+    let _ = click_widget_live(world, "Break1");
+    std::thread::sleep(std::time::Duration::from_millis(80));
     let _ = right_click_widget_live(world, "Break1");
+    if world.find_widget("Edit Break").is_err() {
+        std::thread::sleep(std::time::Duration::from_millis(120));
+        let _ = right_click_widget_live(world, "Break1");
+    }
 }
 
 #[then("its break boundaries highlight in the drawing")]

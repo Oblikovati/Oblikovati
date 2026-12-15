@@ -178,11 +178,26 @@ fn given_two_sheets_first_active(world: &mut BddWorld) {
 
 #[when("I press Control and Page Down")]
 fn when_ctrl_page_down(world: &mut BddWorld) {
-    world.click_at([700, 450]).expect("focus drawing canvas");
-    std::thread::sleep(std::time::Duration::from_millis(80));
-    world
-        .key_combo(&[KEYSYM_CONTROL_L], KEYSYM_PAGE_DOWN)
-        .expect("press Ctrl+Page Down via OS input");
+    if world.find_widget("Cancel").is_ok() {
+        let _ = world.tap_key("Escape");
+        std::thread::sleep(std::time::Duration::from_millis(80));
+    }
+    let center = world
+        .find_widget("Oblikovati")
+        .ok()
+        .and_then(|n| n.center())
+        .unwrap_or([700, 450]);
+    world.click_at(center).expect("focus drawing canvas");
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    for _ in 0..3 {
+        world
+            .key_combo(&[KEYSYM_CONTROL_L], KEYSYM_PAGE_DOWN)
+            .expect("press Ctrl+Page Down via OS input");
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        if list_sheets(world).get(1).is_some_and(|s| s.active) {
+            break;
+        }
+    }
     refresh_drawing_state(world);
 }
 
