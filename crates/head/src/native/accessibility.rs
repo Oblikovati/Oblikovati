@@ -61,6 +61,11 @@ impl NativeHeadWindow {
         while let Some(request) = accessibility.next_request() {
             context.apply(request);
         }
+        let window_width = f64::from(controls.bounds[2][2]).max(1.0);
+        let ui_nodes = crate::runtime::accessibility_ui::collect_command_state_ui_nodes(
+            commands,
+            window_width,
+        );
         let semantics = FrameSemantics {
             title: self.accessibility_title.clone(),
             maximized: commands.window_maximized,
@@ -68,6 +73,7 @@ impl NativeHeadWindow {
             bounds: controls.bounds.map(|bounds| bounds.map(f64::from)),
             focused: controls.focused.and_then(frame_control),
             prompt,
+            ui_nodes,
         };
         #[cfg(target_os = "linux")]
         {

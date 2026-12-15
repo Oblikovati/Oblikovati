@@ -245,3 +245,142 @@ fn step_binding_diagnostic_verifies_real_compiled_cucumber_bindings() {
     assert_eq!(decoded["bound_steps"], 2);
     assert_eq!(decoded["unbound_steps"], 1);
 }
+
+#[test]
+fn bdd_run_report_aggregates_targets_and_writes_source_revision_and_cucumber_json() {
+    use crate::report::{
+        BddRunReport, BddRunReportInput, BddScenarioOutcome, read_pinned_snapshot_commit,
+        write_bdd_run_report, write_cucumber_json, write_source_revision,
+    };
+    let tmp = tempfile::tempdir().unwrap();
+    let mut first_ledger = InputProvenanceLedger::new(true);
+    first_ledger
+        .record("x11_click(10,20)", InputChannelProvenance::NativeOsX11XTest)
+        .unwrap();
+    let mut second_ledger = InputProvenanceLedger::new(true);
+    second_ledger
+        .record(
+            "x11_scroll(10,20,1)",
+            InputChannelProvenance::NativeOsX11XTest,
+        )
+        .unwrap();
+    let mut aggregate = BddRunReport::new(BddRunReportInput {
+        area: BddArea::Drawing,
+        feature_path: Path::new("features/drawing"),
+        scenario_filter: None,
+        passed_steps: 0,
+        failed_steps: 0,
+        skipped_steps: 0,
+        parsing_errors: 0,
+        binary_path: Path::new("/usr/bin/oblikovati"),
+        provenance_entries: Vec::new(),
+    });
+    let r1 = BddRunReport::new(BddRunReportInput {
+        area: BddArea::Drawing,
+        feature_path: Path::new("features/drawing/sheets/sheets.feature"),
+        scenario_filter: Some("Add a new sheet"),
+        passed_steps: 4,
+        failed_steps: 0,
+        skipped_steps: 0,
+        parsing_errors: 0,
+        binary_path: Path::new("/usr/bin/oblikovati"),
+        provenance_entries: first_ledger.entries().to_vec(),
+    });
+    let r2 = BddRunReport::new(BddRunReportInput {
+        area: BddArea::Drawing,
+        feature_path: Path::new("features/drawing/views/views.feature"),
+        scenario_filter: Some("Place base view"),
+        passed_steps: 5,
+        failed_steps: 0,
+        skipped_steps: 0,
+        parsing_errors: 0,
+        binary_path: Path::new("/usr/bin/oblikovati"),
+        provenance_entries: second_ledger.entries().to_vec(),
+    });
+    aggregate.merge_target(&r1);
+    aggregate.merge_target(&r2);
+    assert_eq!(aggregate.passed_steps, 9);
+    assert_eq!(aggregate.provenance_entries.len(), 2);
+    assert!(aggregate.passed());
+
+    let summary_path = write_bdd_run_report(tmp.path(), &aggregate).unwrap();
+    assert!(summary_path.is_file());
+
+    let commit = read_pinned_snapshot_commit();
+    assert_eq!(commit.len(), 40);
+    let rev_path = write_source_revision(
+        tmp.path(),
+        BddArea::Drawing,
+        Path::new("/scenario"),
+        &commit,
+    )
+    .unwrap();
+    let rev_json: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(rev_path).unwrap()).unwrap();
+    assert_eq!(rev_json["area"], "drawing");
+    assert_eq!(rev_json["snapshot_commit"], commit);
+    assert_eq!(rev_json["source_changed"], false);
+
+    let outcomes = vec![
+        BddScenarioOutcome {
+            feature_path: "features/drawing/sheets/sheets.feature".into(),
+            scenario_name: "Add a new sheet".into(),
+            passed_steps: 4,
+            failed_steps: 0,
+            skipped_steps: 0,
+            parsing_errors: 0,
+        },
+        BddScenarioOutcome {
+            feature_path: "features/drawing/views/views.feature".into(),
+            scenario_name: "Place base view".into(),
+            passed_steps: 5,
+            failed_steps: 0,
+            skipped_steps: 0,
+            parsing_errors: 0,
+        },
+    ];
+    let cuc_path = write_cucumber_json(tmp.path(), BddArea::Drawing, &outcomes).unwrap();
+    let cuc_json: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(cuc_path).unwrap()).unwrap();
+    assert_eq!(cuc_json.as_array().unwrap().len(), 2);
+    assert_eq!(cuc_json[0]["elements"][0]["name"], "Add a new sheet");
+    assert_eq!(
+        cuc_json[0]["elements"][0]["steps"]
+            .as_array()
+            .unwrap()
+            .len(),
+        4
+    );
+    assert_eq!(
+        cuc_json[1]["elements"][0]["steps"]
+            .as_array()
+            .unwrap()
+            .len(),
+        5
+    );
+}
+
+#[test]
+fn bdd_world_widget_helpers_fail_closed_without_process_and_validate_bounds() {
+    use crate::{a11y::A11yNode, world::BddWorld, world_widgets::widget_center};
+    let mut world = BddWorld::new();
+    assert!(world.query_widgets().is_err());
+    assert!(world.find_widget("OK").is_err());
+    assert!(world.click_widget("OK").is_err());
+    assert!(world.double_click_widget("OK").is_err());
+    assert!(world.right_click_widget("OK").is_err());
+    assert!(world.scroll_at(100, 100, 0).is_err());
+
+    let ok = A11yNode {
+        name: "OK".into(),
+        role: "push button".into(),
+        bounds: Some([10, 20, 40, 20]),
+    };
+    assert_eq!(widget_center(&ok, "OK").unwrap(), [30, 30]);
+    let missing = A11yNode {
+        name: "Hidden".into(),
+        role: "panel".into(),
+        bounds: None,
+    };
+    assert!(widget_center(&missing, "Hidden").is_err());
+}

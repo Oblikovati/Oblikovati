@@ -3,6 +3,8 @@
 //! `KeyboardRouter`, active `InteractiveTool` / `PropertyPanelSpec`, scene upload, `AccessKit`,
 //! and `DisplayHost` with zero kernel or legacy owner dependencies.
 
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+pub(crate) mod accessibility_ui;
 mod accessors;
 pub mod display_host;
 mod document_camera;
@@ -400,6 +402,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ],
             focused: None,
             prompt: None,
+            ui_nodes: accessibility_ui::collect_runtime_ui_nodes(
+                &self.shell,
+                &self.browser_rows,
+                &self.status_message,
+                extent,
+            ),
         }
     }
 
