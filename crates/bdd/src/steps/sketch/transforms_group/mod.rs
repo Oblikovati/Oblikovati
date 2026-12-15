@@ -22,6 +22,7 @@ mod move_precise_b;
 mod move_rectangle_a;
 mod move_rectangle_b;
 mod move_reset;
+mod ops;
 mod rotate_constraint_a;
 mod rotate_constraint_b;
 mod rotate_core_a;

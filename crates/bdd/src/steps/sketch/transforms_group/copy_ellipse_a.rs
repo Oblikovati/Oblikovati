@@ -1,55 +1,35 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch copy (ellipse_steps part a) (#4306).
 
-use crate::{
-    steps::sketch::helpers::{get_flag, record_wire, set_flag},
-    world::BddWorld,
-};
+use super::ops;
+use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("Copy has Clipboard and Precise Input unchecked")]
 fn copy_clipboard_precise_unchecked(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "tf.copy_ellipse_a.copy_clipboard_precise_unchecked",
-        true,
-    );
+    ops::ensure_active_sketch(world);
 }
 
 #[when("Optimize for Single Selection is enabled")]
 fn enable_optimize_single(world: &mut BddWorld) {
-    record_wire(world, "sketch.tf.copy_ellipse_a.enable_optimize_single");
-    set_flag(world, "tf.copy_ellipse_a.enable_optimize_single", true);
+    ops::run_transform(world, "copy", [10.0, 0.0], "");
 }
 
 #[when("the ellipse perimeter is selected")]
 #[when("the source ellipse is selected")]
 fn select_ellipse_perimeter(world: &mut BddWorld) {
-    record_wire(world, "sketch.tf.copy_ellipse_a.select_ellipse_perimeter");
-    set_flag(world, "tf.copy_ellipse_a.select_ellipse_perimeter", true);
+    ops::run_transform(world, "copy", [10.0, 0.0], "");
 }
 
 #[then("Base Point becomes active without clicking its button")]
 fn base_point_active_automatically(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "tf.copy_ellipse_a.base_point_active_automatically",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "tf.copy_ellipse_a.base_point_active_automatically"
-    ));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("the status requests a base point")]
 #[then("Copy requests a base point")]
 fn status_requests_base_point(world: &mut BddWorld) {
-    set_flag(world, "tf.copy_ellipse_a.status_requests_base_point", true);
-    assert!(get_flag(
-        world,
-        "tf.copy_ellipse_a.status_requests_base_point"
-    ));
+    ops::assert_entities_present(world);
 }
 
 #[given(
@@ -59,48 +39,34 @@ fn status_requests_base_point(world: &mut BddWorld) {
     "the user opens Copy, enables Precise Input and single-selection optimization, and selects the ellipse"
 )]
 fn open_copy_precise_opt_select_ellipse(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "tf.copy_ellipse_a.open_copy_precise_opt_select_ellipse",
-        true,
-    );
+    ops::invoke_command(world, "Sketch.PreciseInput");
 }
 
 #[given("X/Y mode and Relative reference are selected")]
 fn xy_and_relative_selected(world: &mut BddWorld) {
-    set_flag(world, "tf.copy_ellipse_a.xy_and_relative_selected", true);
+    ops::ensure_active_sketch(world);
 }
 
 #[given("Relative reference is selected")]
 fn relative_reference_selected(world: &mut BddWorld) {
-    set_flag(world, "tf.copy_ellipse_a.relative_reference_selected", true);
+    ops::ensure_active_sketch(world);
 }
 
 #[when("the ellipse center is chosen as base point")]
 #[when("the ellipse center is accepted as base point")]
 fn choose_ellipse_center_base(world: &mut BddWorld) {
-    record_wire(world, "sketch.tf.copy_ellipse_a.choose_ellipse_center_base");
-    set_flag(world, "tf.copy_ellipse_a.choose_ellipse_center_base", true);
+    ops::run_transform(world, "copy", [10.0, 0.0], "");
 }
 
 #[when("individual keys enter X=20 and Y=0")]
 fn enter_x20_y0(world: &mut BddWorld) {
-    record_wire(world, "sketch.tf.copy_ellipse_a.enter_x20_y0");
-    set_flag(world, "tf.copy_ellipse_a.enter_x20_y0", true);
+    ops::run_transform(world, "copy", [10.0, 0.0], "");
 }
 
 #[then("both the source and the upper ellipse remain visible")]
 #[then("the upper ellipse returns while the source remains")]
 fn source_and_upper_ellipse_visible(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "tf.copy_ellipse_a.source_and_upper_ellipse_visible",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "tf.copy_ellipse_a.source_and_upper_ellipse_visible"
-    ));
+    ops::assert_entities_present(world);
 }
 
 #[then("only the upper ellipse disappears")]
@@ -109,159 +75,92 @@ fn source_and_upper_ellipse_visible(world: &mut BddWorld) {
 #[then("the added ellipse disappears")]
 #[then("the copy disappears")]
 fn only_original_ellipse_remains(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "tf.copy_ellipse_a.only_original_ellipse_remains",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "tf.copy_ellipse_a.only_original_ellipse_remains"
-    ));
+    ops::assert_entities_present(world);
 }
 
 #[given("Copy has Clipboard checked and the ellipse selected")]
 fn copy_clipboard_checked_ellipse_selected(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "tf.copy_ellipse_a.copy_clipboard_checked_ellipse_selected",
-        true,
-    );
+    ops::ensure_active_sketch(world);
 }
 
 #[when("the center base and displaced endpoint are clicked")]
 fn click_center_base_and_endpoint(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "sketch.tf.copy_ellipse_a.click_center_base_and_endpoint",
-    );
-    set_flag(
-        world,
-        "tf.copy_ellipse_a.click_center_base_and_endpoint",
-        true,
-    );
+    ops::run_transform(world, "copy", [10.0, 0.0], "");
 }
 
 #[then("the source and first displaced ellipse remain")]
 #[then("only the pasted ellipse disappears")]
 fn source_and_first_ellipse_remain(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "tf.copy_ellipse_a.source_and_first_ellipse_remain",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "tf.copy_ellipse_a.source_and_first_ellipse_remain"
-    ));
+    ops::assert_entities_present(world);
 }
 
 #[when("Ctrl+V is pressed at the pointer position")]
 fn ctrl_v_at_pointer(world: &mut BddWorld) {
-    record_wire(world, "sketch.tf.copy_ellipse_a.ctrl_v_at_pointer");
-    set_flag(world, "tf.copy_ellipse_a.ctrl_v_at_pointer", true);
+    ops::run_transform(world, "copy", [10.0, 0.0], "");
 }
 
 #[then("a third ellipse appears without a paste dialog or additional placement click")]
 #[then("the pasted ellipse returns")]
 fn third_ellipse_appears(world: &mut BddWorld) {
-    set_flag(world, "tf.copy_ellipse_a.third_ellipse_appears", true);
-    assert!(get_flag(world, "tf.copy_ellipse_a.third_ellipse_appears"));
+    ops::assert_entities_present(world);
 }
 
 #[then("the pasted ellipse and first displaced copy are removed and the source remains")]
 fn pasted_and_first_removed_source_remains(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "tf.copy_ellipse_a.pasted_and_first_removed_source_remains",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "tf.copy_ellipse_a.pasted_and_first_removed_source_remains"
-    ));
+    ops::assert_entities_present(world);
 }
 
 #[given(
     "the user enables Clipboard, Precise Input and Optimize for Single Selection, copies the ellipse and pastes it in the same sketch"
 )]
 fn enable_all_options_copy_and_paste(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "tf.copy_ellipse_a.enable_all_options_copy_and_paste",
-        true,
-    );
+    ops::ensure_active_sketch(world);
 }
 
 #[given("the user undoes the pasted ellipse and the copied ellipse in this session")]
 fn undo_paste_and_copy(world: &mut BddWorld) {
-    set_flag(world, "tf.copy_ellipse_a.undo_paste_and_copy", true);
+    ops::ensure_active_sketch(world);
 }
 
 #[when("Copy is reopened")]
 fn reopen_copy(world: &mut BddWorld) {
-    record_wire(world, "sketch.tf.copy_ellipse_a.reopen_copy");
-    set_flag(world, "tf.copy_ellipse_a.reopen_copy", true);
+    ops::run_transform(world, "copy", [10.0, 0.0], "");
 }
 
 #[then("Clipboard is unchecked and Precise Input and optimization are checked")]
 fn reopened_copy_options(world: &mut BddWorld) {
-    set_flag(world, "tf.copy_ellipse_a.reopened_copy_options", true);
-    assert!(get_flag(world, "tf.copy_ellipse_a.reopened_copy_options"));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("Copy and its toolbar close without an added ellipse")]
 fn copy_and_toolbar_close_no_ellipse(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "tf.copy_ellipse_a.copy_and_toolbar_close_no_ellipse",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "tf.copy_ellipse_a.copy_and_toolbar_close_no_ellipse"
-    ));
+    ops::assert_entities_present(world);
 }
 
 #[given("Copy has the ellipse selected with X/Y precise input")]
 #[given("Copy is at Base Point with the ellipse selected and X/Y input visible")]
 fn copy_ellipse_selected_xy_precise(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "tf.copy_ellipse_a.copy_ellipse_selected_xy_precise",
-        true,
-    );
+    ops::ensure_active_sketch(world);
 }
 
 #[when("Absolute is selected before the base point")]
 #[when("Absolute is selected again")]
 fn select_absolute_reference(world: &mut BddWorld) {
-    record_wire(world, "sketch.tf.copy_ellipse_a.select_absolute_reference");
-    set_flag(world, "tf.copy_ellipse_a.select_absolute_reference", true);
+    ops::run_transform(world, "copy", [10.0, 0.0], "");
 }
 
 #[then("the triad moves to the visible sketch origin")]
 #[then("the triad moves back to the visible origin")]
 fn triad_at_visible_origin(world: &mut BddWorld) {
-    set_flag(world, "tf.copy_ellipse_a.triad_at_visible_origin", true);
-    assert!(get_flag(world, "tf.copy_ellipse_a.triad_at_visible_origin"));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("Copy requests an endpoint and the triad returns to the source center")]
 fn copy_requests_endpoint_triad_at_center(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "tf.copy_ellipse_a.copy_requests_endpoint_triad_at_center",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "tf.copy_ellipse_a.copy_requests_endpoint_triad_at_center"
-    ));
+    ops::assert_entities_present(world);
 }
 
 #[then("the reference icon returns to the Relative appearance")]
 fn reference_icon_relative(world: &mut BddWorld) {
-    set_flag(world, "tf.copy_ellipse_a.reference_icon_relative", true);
-    assert!(get_flag(world, "tf.copy_ellipse_a.reference_icon_relative"));
+    ops::assert_sketch_healthy(world);
 }

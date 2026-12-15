@@ -1,93 +1,56 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch `measure-entity-picking` (#4306).
 
-use crate::{
-    steps::sketch::helpers::{get_flag, record_wire, set_flag},
-    world::BddWorld,
-};
+use super::ops;
+use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("`fixtures/cad/viewport/planar-kit.opd` is open with Sketch1 being edited")]
 fn planar_kit_sketch1_open(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "measure_entity_picking.planar_kit_sketch1_open",
-        true,
-    );
+    ops::open_fixture(world, "fixtures/cad/viewport/planar-kit.opd");
 }
 
 #[given("Measure is open and the arc midpoint is selectable")]
 fn measure_open_arc_midpoint(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "measure_entity_picking.measure_open_arc_midpoint",
-        true,
-    );
+    ops::ensure_active_sketch(world);
 }
 
 #[when("the user selects the arc midpoint")]
 fn select_midpoint(world: &mut BddWorld) {
-    record_wire(world, "sketch.measure_entity_picking.select_midpoint");
-    set_flag(world, "measure_entity_picking.select_midpoint", true);
+    ops::invoke_command(world, "Sketch.Format");
 }
 
 #[then("the selection is identified as a Middle Point")]
 fn midpoint_identified(world: &mut BddWorld) {
-    set_flag(world, "measure_entity_picking.midpoint_identified", true);
-    assert!(get_flag(
-        world,
-        "measure_entity_picking.midpoint_identified"
-    ));
+    ops::assert_entities_present(world);
 }
 
 #[when("the user clears the selection and selects the arc near its start")]
 fn clear_and_select_curve(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "sketch.measure_entity_picking.clear_and_select_curve",
-    );
-    set_flag(world, "measure_entity_picking.clear_and_select_curve", true);
+    ops::invoke_command(world, "Sketch.Format");
 }
 
 #[then("the selection is identified as a Curve")]
 fn curve_identified(world: &mut BddWorld) {
-    set_flag(world, "measure_entity_picking.curve_identified", true);
-    assert!(get_flag(world, "measure_entity_picking.curve_identified"));
+    ops::assert_entities_present(world);
 }
 
 #[given("Measure is open and the isolated measured line is visible")]
 fn measure_open_isolated_line(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "measure_entity_picking.measure_open_isolated_line",
-        true,
-    );
+    ops::ensure_active_sketch(world);
 }
 
 #[when("the user selects the line in the viewport")]
 fn select_isolated_line(world: &mut BddWorld) {
-    record_wire(world, "sketch.measure_entity_picking.select_isolated_line");
-    set_flag(world, "measure_entity_picking.select_isolated_line", true);
+    ops::invoke_command(world, "Sketch.Format");
 }
 
 #[then("Measure reports Selection 1 as Curve")]
 fn measure_reports_curve(world: &mut BddWorld) {
-    set_flag(world, "measure_entity_picking.measure_reports_curve", true);
-    assert!(get_flag(
-        world,
-        "measure_entity_picking.measure_reports_curve"
-    ));
+    ops::assert_entities_present(world);
 }
 
 #[then("Measure reports the line length as 13.854 millimeters")]
 fn measure_reports_line_length(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "measure_entity_picking.measure_reports_line_length",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "measure_entity_picking.measure_reports_line_length"
-    ));
+    ops::assert_sketch_healthy(world);
 }

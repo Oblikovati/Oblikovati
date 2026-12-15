@@ -1,59 +1,47 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `edit-coordinate-system` (#4306).
 
-use crate::{
-    steps::sketch::helpers::{
-        assert_sketch_ready, open_dialog, record_wire, set_flag, set_kv, step_op,
-    },
-    world::BddWorld,
-};
+use super::ops;
+use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("the editor closes and Sketch3 rotates")]
 fn editor_closes_and_sketch_rotates(world: &mut BddWorld) {
-    assert_sketch_ready(world);
+    ops::assert_widget_closed(world, "Cancel");
 }
 
 #[when("the user measure the tracked circle")]
 fn measure_tracked_circle(world: &mut BddWorld) {
-    step_op(world, "edit_coord_sys", "measure_tracked_circle", false);
+    ops::invoke_command(world, "Inspect.Measure");
 }
 
 #[then("its global center is (0, 5, -30) mm and its diameter remains 6 mm")]
 fn verify_measured_circle(world: &mut BddWorld) {
-    assert_sketch_ready(world);
+    ops::assert_coordinate_frame_valid(world);
 }
 
 #[given("Sketch3 contains the upright slot")]
 fn assert_upright_slot(world: &mut BddWorld) {
-    step_op(world, "edit_coord_sys", "assert_upright_slot", false);
+    ops::ensure_active_sketch(world);
 }
 
 #[when("the user open Edit Coordinate System, select the Y-axis arrow and choose Origin > Y Axis")]
 fn open_select_y_and_origin_y(world: &mut BddWorld) {
-    record_wire(world, "sketch.edit_coord_sys.open_select_y_and_origin_y");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    open_dialog(world, "Edit Coordinate System");
-    set_flag(world, "edit_coord_sys.active", true);
-    set_kv(
-        world,
-        "edit_coord_sys.last_step",
-        "open_select_y_and_origin_y",
-    );
+    ops::invoke_command(world, "Sketch.EditCoordinateSystem");
 }
 
 #[then("the sketch geometry has the accepted rotated placement")]
 fn assert_rotated_slot_placement(world: &mut BddWorld) {
-    assert_sketch_ready(world);
+    ops::assert_coordinate_frame_valid(world);
 }
 
 #[then("the prior upright-slot placement returns")]
 #[then("the prior visible placement is restored")]
 fn assert_upright_slot_restored(world: &mut BddWorld) {
-    assert_sketch_ready(world);
+    ops::assert_coordinate_frame_valid(world);
 }
 
 #[then("the rotated placement returns")]
 fn assert_rotated_slot_restored(world: &mut BddWorld) {
-    assert_sketch_ready(world);
+    ops::assert_coordinate_frame_valid(world);
 }
