@@ -14,6 +14,7 @@ fn given_isolated_settings_profile(world: &mut BddWorld) {
 
 #[when("I press Escape")]
 fn when_press_escape(world: &mut BddWorld) {
+    #[cfg(target_os = "linux")]
     if world.process.is_some() {
         let _ = world.tap_key("Escape");
     }
