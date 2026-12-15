@@ -53,12 +53,22 @@ pub struct AssemblyBddState {
     pub grounded_occurrences: Vec<String>,
 }
 
-/// Drawing sheet & view state tracked across drawing BDD steps.
+/// Drawing sheet, view, dimension, table, and annotation state tracked across drawing BDD steps.
 #[derive(Clone, Debug, Default)]
 pub struct DrawingBddState {
     pub sheet_names: Vec<String>,
     pub active_sheet: Option<String>,
     pub view_names: Vec<String>,
+    pub dimension_names: Vec<String>,
+    pub annotation_names: Vec<String>,
+    pub selected_view: Option<String>,
+    pub selected_entity: Option<String>,
+    pub active_dialog: Option<String>,
+    pub last_error: Option<String>,
+    pub model_reference: Option<String>,
+    pub flags: std::collections::BTreeMap<String, bool>,
+    pub kv: std::collections::BTreeMap<String, String>,
+    pub counters: std::collections::BTreeMap<String, usize>,
 }
 
 /// Strictly black-box Cucumber world decomposed by bounded context.

@@ -89,12 +89,14 @@ fn build_angular_dim(
     def
 }
 
+const MIN_RAY_LEN_MM: f64 = 1.0e-6; // tol:geometric
+
 fn compute_angle_deg(view: &DrawingBaseViewDefinition, p1: [f64; 2], p2: [f64; 2]) -> f64 {
     let a = [p1[0] - view.center_x_mm, p1[1] - view.center_y_mm];
     let b = [p2[0] - view.center_x_mm, p2[1] - view.center_y_mm];
     let len_a = a[0].hypot(a[1]);
     let len_b = b[0].hypot(b[1]);
-    if len_a > 1e-6 && len_b > 1e-6 {
+    if len_a > MIN_RAY_LEN_MM && len_b > MIN_RAY_LEN_MM {
         let cos = ((a[0] * b[0] + a[1] * b[1]) / (len_a * len_b)).clamp(-1.0, 1.0);
         cos.acos().to_degrees()
     } else {
