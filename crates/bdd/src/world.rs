@@ -449,26 +449,26 @@ fn join_normalized(root: &Path, relative: &str) -> PathBuf {
 
 #[cfg(not(target_os = "linux"))]
 fn probe_non_linux_window(proc: &AppProcess) -> OsWindowInfo {
-    let frame = crate::a11y::query_widgets(proc.pid())
-        .ok()
-        .and_then(|nodes| {
-            nodes
-                .into_iter()
-                .find(|n| matches!(n.role.as_str(), "frame" | "window") && n.bounds.is_some())
-        });
-    let (x, y, width, height, title) = match frame {
+    let nodes = crate::a11y::query_accessible_widgets(proc.pid()).unwrap_or_default();
+    window_info_from_a11y_nodes(proc.pid(), &nodes)
+}
+
+#[allow(dead_code)] // Called from non-Linux target branch and unit tests.
+fn window_info_from_a11y_nodes(pid: u32, nodes: &[crate::a11y::A11yNode]) -> OsWindowInfo {
+    let frame = nodes.iter().find(|n| {
+        let role = n.role.to_ascii_lowercase();
+        (role.contains("window") || role == "frame") && n.bounds.is_some()
+    });
+    let (bounds, title) = match frame {
         Some(node) => {
-            let [bx, by, bw, bh] = node.bounds.unwrap_or([0.0, 0.0, 1440.0, 900.0]);
-            (bx as i16, by as i16, bw as u16, bh as u16, node.name)
+            let [x, y, w, h] = node.bounds.unwrap_or([0, 0, 1440, 900]);
+            ([x, y, w.max(64), h.max(64)], node.name.clone())
         }
-        None => (0, 0, 1440, 900, "Oblikovati".to_owned()),
+        None => ([0, 0, 1440, 900], "Oblikovati".to_owned()),
     };
     OsWindowInfo {
-        window_id: proc.pid(),
+        window_id: pid,
         title,
-        x,
-        y,
-        width: width.max(64),
-        height: height.max(64),
+        bounds,
     }
 }
