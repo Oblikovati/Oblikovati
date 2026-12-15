@@ -30,7 +30,7 @@ pub(crate) const MIN_BDD_STEP_BINDINGS: usize = 30_000;
 pub(crate) const MAX_LEGACY_BDD_STEP_BINDINGS: usize = 7_627;
 
 /// Non-increasing frozen ceiling on `crates/bdd-legacy` compiled Rust files (#4298, #4301..#4306 Waves 1-6).
-pub(crate) const MAX_LEGACY_BDD_FILES: usize = 506;
+pub(crate) const MAX_LEGACY_BDD_FILES: usize = 505;
 
 /// Non-increasing production `.rs` file-count ceilings on frozen `#4298` legacy surfaces.
 /// Prevents adding new production files under a `<80%` legacy coverage floor; all new work
