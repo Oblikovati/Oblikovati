@@ -6,6 +6,7 @@
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 pub(crate) mod accessibility_ui;
 mod accessors;
+mod assembly_panels;
 pub mod display_host;
 mod document_camera;
 mod drawing_canvas;
@@ -102,6 +103,7 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     auto_update_check: bool,
     startup_update_checked: bool,
     updater: RuntimeUpdater,
+    assembly_viewport: oblikovati_gui::AssemblyViewportInteraction,
     drawing_canvas: oblikovati_gui::DrawingCanvasInteraction,
     last_drawing_click: Option<([i32; 2], std::time::Instant)>,
     producer_digest: express_producer::SharedProducerDigest,
@@ -147,6 +149,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .unwrap_or(true),
             startup_update_checked: false,
             updater,
+            assembly_viewport: oblikovati_gui::AssemblyViewportInteraction::default(),
             drawing_canvas: oblikovati_gui::DrawingCanvasInteraction::default(),
             last_drawing_click: None,
             producer_digest,
@@ -302,6 +305,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         if let Some(kind) = oblikovati_gui::DrawingPanelKind::from_command_id(command_id) {
             self.open_drawing_panel(kind, ToolLaunchMode::Create);
+            return Ok(());
+        }
+        if let Some(kind) = oblikovati_gui::AssemblyPanelKind::from_command_id(command_id) {
+            self.open_assembly_panel(kind, ToolLaunchMode::Create);
             return Ok(());
         }
         if let Ok(spec) = self
