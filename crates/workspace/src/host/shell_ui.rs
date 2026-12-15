@@ -1,0 +1,288 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Ribbon, status-bar, UI environments, marking menu, object visibility, workspace layout,
+//! and context-menu wire handlers for [`crate::WorkspaceHost`].
+
+use super::{decode_wire_arguments, encode_wire_reply, ok_reply};
+use crate::workspace_state::WorkspaceState;
+use oblikovati_api::{
+    Error,
+    types::{
+        ASSEMBLY_RIBBON, DRAWING_RIBBON, PART_RIBBON, PRESENTATION_RIBBON, RibbonKey,
+        ZERO_DOC_RIBBON,
+    },
+    wire::*,
+};
+use oblikovati_foundation::DocumentKind;
+use std::collections::BTreeMap;
+
+pub(super) const METHODS: &[&str] = &[
+    METHOD_RIBBON_LIST,
+    METHOD_STATUS_GET_TEXT,
+    METHOD_STATUS_SET_TEXT,
+    METHOD_UI_LIST_ENVIRONMENTS,
+    METHOD_UI_ACTIVATE_ENVIRONMENT,
+    METHOD_UI_REGISTER_ENVIRONMENT,
+    METHOD_UI_REGISTER_PARALLEL_ENVIRONMENT,
+    METHOD_UI_ACTIVATE_PARALLEL_ENVIRONMENT,
+    METHOD_UI_EXIT_PARALLEL_ENVIRONMENT,
+    METHOD_UI_GET_MARKING_MENU,
+    METHOD_UI_SET_MARKING_MENU,
+    METHOD_UI_GET_OBJECT_VISIBILITY,
+    METHOD_UI_SET_OBJECT_VISIBILITY,
+    METHOD_UI_GET_WORKSPACE_LAYOUT,
+    METHOD_UI_SET_WORKSPACE_LAYOUT,
+    METHOD_UI_SET_CONTEXT_MENU,
+];
+
+pub(super) fn try_dispatch(
+    ws: &mut WorkspaceState,
+    method: &str,
+    request: &[u8],
+) -> Option<Result<Vec<u8>, Error>> {
+    if method == METHOD_RIBBON_LIST {
+        return Some(ribbon_list(ws));
+    }
+    if method == METHOD_STATUS_GET_TEXT {
+        return Some(encode_wire_reply(&StatusTextResult {
+            text: ws.shell.status_text.clone(),
+        }));
+    }
+    if method == METHOD_STATUS_SET_TEXT {
+        return Some(status_set_text(ws, request));
+    }
+    if method.starts_with("ui.") {
+        return try_ui(ws, method, request);
+    }
+    None
+}
+
+fn try_ui(
+    ws: &mut WorkspaceState,
+    method: &str,
+    request: &[u8],
+) -> Option<Result<Vec<u8>, Error>> {
+    Some(match method {
+        METHOD_UI_LIST_ENVIRONMENTS => list_environments(ws),
+        METHOD_UI_ACTIVATE_ENVIRONMENT => activate_environment(ws, request),
+        METHOD_UI_REGISTER_ENVIRONMENT => register_environment(ws, request),
+        METHOD_UI_REGISTER_PARALLEL_ENVIRONMENT => register_parallel_env(ws, request),
+        METHOD_UI_ACTIVATE_PARALLEL_ENVIRONMENT => activate_parallel_env(ws, request),
+        METHOD_UI_EXIT_PARALLEL_ENVIRONMENT => exit_parallel_env(ws),
+        METHOD_UI_GET_MARKING_MENU => get_marking_menu(ws, request),
+        METHOD_UI_SET_MARKING_MENU => set_marking_menu(ws, request),
+        METHOD_UI_GET_OBJECT_VISIBILITY => encode_wire_reply(&ws.shell.object_visibility),
+        METHOD_UI_SET_OBJECT_VISIBILITY => set_object_visibility(ws, request),
+        METHOD_UI_GET_WORKSPACE_LAYOUT => encode_wire_reply(&ws.shell.workspace_layout),
+        METHOD_UI_SET_WORKSPACE_LAYOUT => set_workspace_layout(ws, request),
+        METHOD_UI_SET_CONTEXT_MENU => set_context_menu(ws, request),
+        _ => return None,
+    })
+}
+
+fn ribbon_list(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
+    let key = active_ribbon_key(ws);
+    let mut tabs: BTreeMap<String, BTreeMap<String, Vec<RibbonControlInfo>>> = BTreeMap::new();
+    for cmd in ws.catalog().list().commands.unwrap_or_default() {
+        let tab = if cmd.category.is_empty() {
+            "Tools".to_owned()
+        } else {
+            cmd.category.clone()
+        };
+        let panel = cmd
+            .id
+            .split('.')
+            .next()
+            .filter(|s| !s.is_empty())
+            .unwrap_or("General")
+            .to_owned();
+        tabs.entry(tab)
+            .or_default()
+            .entry(panel)
+            .or_default()
+            .push(ribbon_control_from_cmd(&cmd));
+    }
+    let tab_infos = collect_ribbon_tabs(tabs);
+    encode_wire_reply(&ListRibbonResult {
+        key,
+        tabs: Some(tab_infos),
+    })
+}
+
+fn active_ribbon_key(ws: &WorkspaceState) -> RibbonKey {
+    match ws.active_document().map(|doc| doc.kind()) {
+        Some(DocumentKind::Part) => PART_RIBBON,
+        Some(DocumentKind::Assembly) => ASSEMBLY_RIBBON,
+        Some(DocumentKind::Drawing) => DRAWING_RIBBON,
+        Some(DocumentKind::Presentation) => PRESENTATION_RIBBON,
+        None => ZERO_DOC_RIBBON,
+    }
+}
+
+fn ribbon_control_from_cmd(cmd: &CommandInfo) -> RibbonControlInfo {
+    RibbonControlInfo {
+        command_id: cmd.id.clone(),
+        display_name: cmd.display_name.clone(),
+        tooltip: cmd.tooltip.clone(),
+        enabled: cmd.enabled,
+        ..Default::default()
+    }
+}
+
+fn collect_ribbon_tabs(
+    tabs: BTreeMap<String, BTreeMap<String, Vec<RibbonControlInfo>>>,
+) -> Vec<RibbonTabInfo> {
+    tabs.into_iter()
+        .map(|(name, panels)| RibbonTabInfo {
+            name,
+            panels: Some(
+                panels
+                    .into_iter()
+                    .map(|(panel_name, controls)| RibbonPanelInfo {
+                        name: panel_name,
+                        controls: Some(controls),
+                        selector: None,
+                    })
+                    .collect(),
+            ),
+        })
+        .collect()
+}
+
+fn status_set_text(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
+    let args: SetStatusTextArgs = decode_wire_arguments(METHOD_STATUS_SET_TEXT, request)?;
+    ws.shell.status_text = args.text;
+    ok_reply()
+}
+
+fn list_environments(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
+    let environments = ws.shell.environment_infos(ws.active_environment());
+    encode_wire_reply(&ListEnvironmentsResult {
+        environments: Some(environments),
+    })
+}
+
+fn activate_environment(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
+    let args: ActivateEnvironmentArgs =
+        decode_wire_arguments(METHOD_UI_ACTIVATE_ENVIRONMENT, request)?;
+    ws.shell.active_parallel_env = None;
+    ws.set_active_environment(args.environment);
+    ok_reply()
+}
+
+fn register_environment(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
+    let args: RegisterEnvironmentArgs =
+        decode_wire_arguments(METHOD_UI_REGISTER_ENVIRONMENT, request)?;
+    if args.name.trim().is_empty() {
+        return Err(Error(
+            "ui.registerEnvironment: expected non-empty environment name".into(),
+        ));
+    }
+    if let Some((_, existing)) = ws
+        .shell
+        .registered_environments
+        .iter_mut()
+        .find(|(env, _)| *env == args.environment)
+    {
+        *existing = args.name;
+    } else {
+        ws.shell
+            .registered_environments
+            .push((args.environment, args.name));
+    }
+    ok_reply()
+}
+
+fn register_parallel_env(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
+    let args: RegisterParallelEnvironmentArgs =
+        decode_wire_arguments(METHOD_UI_REGISTER_PARALLEL_ENVIRONMENT, request)?;
+    let spec = args.environment;
+    if spec.id.trim().is_empty() || spec.display_name.trim().is_empty() {
+        return Err(Error(
+            "ui.registerParallelEnvironment: id and displayName are required".into(),
+        ));
+    }
+    if let Some(existing) = ws
+        .shell
+        .parallel_environments
+        .iter_mut()
+        .find(|e| e.id == spec.id)
+    {
+        *existing = spec;
+    } else {
+        ws.shell.parallel_environments.push(spec);
+    }
+    ok_reply()
+}
+
+fn activate_parallel_env(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
+    let args: ActivateParallelEnvironmentArgs =
+        decode_wire_arguments(METHOD_UI_ACTIVATE_PARALLEL_ENVIRONMENT, request)?;
+    let id = args.id.trim();
+    if id.is_empty() {
+        return exit_parallel_env(ws);
+    }
+    let spec = ws
+        .shell
+        .parallel_environments
+        .iter()
+        .find(|e| e.id == id)
+        .cloned()
+        .ok_or_else(|| {
+            Error(format!(
+                "ui.activateParallelEnvironment: unknown parallel environment {id:?}"
+            ))
+        })?;
+    if ws.shell.active_parallel_env.is_none() {
+        ws.shell.saved_layout_before_env = Some(ws.shell.workspace_layout.clone());
+    }
+    ws.shell.active_parallel_env = Some(spec.id);
+    if let Some(layout) = spec.layout {
+        ws.shell.workspace_layout = *layout;
+    }
+    ok_reply()
+}
+
+fn exit_parallel_env(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
+    if ws.shell.active_parallel_env.take().is_some()
+        && let Some(prior) = ws.shell.saved_layout_before_env.take()
+    {
+        ws.shell.workspace_layout = prior;
+    }
+    ok_reply()
+}
+
+fn get_marking_menu(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
+    let args: GetMarkingMenuArgs = decode_wire_arguments(METHOD_UI_GET_MARKING_MENU, request)?;
+    encode_wire_reply(&ws.preferences().marking_menus.get(args.environment))
+}
+
+fn set_marking_menu(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
+    let args: SetMarkingMenuArgs = decode_wire_arguments(METHOD_UI_SET_MARKING_MENU, request)?;
+    ws.preferences_mut()
+        .marking_menus
+        .set(args.menu)
+        .map_err(Error)?;
+    ok_reply()
+}
+
+fn set_object_visibility(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
+    let args: SetObjectVisibilityArgs =
+        decode_wire_arguments(METHOD_UI_SET_OBJECT_VISIBILITY, request)?;
+    ws.shell.object_visibility = args.visibility;
+    ok_reply()
+}
+
+fn set_workspace_layout(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
+    let args: SetWorkspaceLayoutArgs =
+        decode_wire_arguments(METHOD_UI_SET_WORKSPACE_LAYOUT, request)?;
+    ws.shell.workspace_layout = args.layout;
+    ok_reply()
+}
+
+fn set_context_menu(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
+    let args: SetContextMenuArgs = decode_wire_arguments(METHOD_UI_SET_CONTEXT_MENU, request)?;
+    ws.shell
+        .context_menus
+        .insert((args.add_in, args.kind), args.items.unwrap_or_default());
+    ok_reply()
+}

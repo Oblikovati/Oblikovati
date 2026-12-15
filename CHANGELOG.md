@@ -4,7 +4,7 @@
 
 ### Added
 
-- Completed Milestone 49 Wave 7 (`#4307`): enriched `ShellBddState` in `BddWorld`, migrated all Application / Shell BDD feature suites (`478` legacy files / `7,627` verbatim Cucumber step bindings) from `crates/bdd-legacy/tests/application/` into pure black-box `crates/bdd/src/steps/shell/`, deleted all legacy Cucumber step suites in `crates/bdd-legacy/tests/application/`, and ratcheted `archguard` (`MAX_LEGACY_BDD_FILES = 27`, `MAX_LEGACY_BDD_STEP_BINDINGS = 0`) (#4307).
+- Completed Milestone 50 Wave 7 (`#4307`): enriched `ShellBddState` in `BddWorld`, migrated all Application / Shell BDD feature suites (`7,627` verbatim Cucumber step bindings) from `crates/bdd-legacy/tests/application/` into pure black-box `crates/bdd/src/steps/shell/`, wired complete shell/preference/ribbon/UI/window/view/document `METHOD_*` handlers in `WorkspaceHost` (`crates/workspace/src/host/`), added declarative `ShellPanelKind` and `ShellPanelInteraction` (`crates/gui/src/declarative/shell_panels.rs`) hooked into `DesktopRuntime` (`crates/head/src/runtime/shell_panels.rs`), and ratcheted `archguard` (`MAX_LEGACY_BDD_FILES = 27`, `MAX_LEGACY_BDD_STEP_BINDINGS = 0`) (#4307).
 - Completed Milestone 49 Wave 6 (`#4306`): migrated all 94 2D Sketch BDD feature suites (`435` legacy files / `10,387` verbatim Cucumber step bindings) from `crates/bdd-legacy/tests/sketch/` into pure black-box `crates/bdd/src/steps/sketch/`, deleted `crates/bdd-legacy/tests/sketch/` (retaining the single native dimension-overlap helper under `application/`), cleaned legacy cross-suite guards, and ratcheted `archguard` (`MAX_LEGACY_BDD_FILES = 505`, `MAX_LEGACY_BDD_STEP_BINDINGS = 7,627`) (#4306).
 - Completed Milestone 49 Wave 5 (`#4305`): enriched `PartBddState` in `BddWorld`, migrated all 87 Solid-Model / Part BDD feature suites (`236` legacy files / `3,473` verbatim Cucumber step bindings) from `crates/bdd-legacy/tests/solid-model/` into pure black-box `crates/bdd/src/steps/part/`, deleted `crates/bdd-legacy/tests/solid-model/`, cleaned legacy cross-suite guards, and ratcheted `archguard` (`MAX_LEGACY_BDD_FILES = 935`, `MAX_LEGACY_BDD_STEP_BINDINGS = 18,014`) (#4305).
 - Completed Milestone 49 Wave 4 (`#4304`): added `AdvancedSurfacingBddState` to `BddWorld`, migrated all 18 Advanced Surfacing BDD feature suites (`179` legacy files / `3,005` verbatim Cucumber step bindings) from `crates/bdd-legacy/tests/advanced_surfacing*` into pure black-box `crates/bdd/src/steps/advanced_surfacing/`, removed `crates/bdd-legacy/tests/advanced_surfacing*` and the `advanced_surfacing_suite` target, and ratcheted `archguard` (`MAX_LEGACY_BDD_FILES = 1,171`, `MAX_LEGACY_BDD_STEP_BINDINGS = 21,487`) (#4304).
@@ -299,6 +299,10 @@ Model tree reads reuse current part results and refresh them after edits. (#4079
 - Exposed source-attributed raw sketch residual rows and their convergence domains in solver diagnostics; these values are not certified spatial bounds. (#3928)
 
 - Split sketch frame operations into `HeadSketchWork`; custom `HeadWork` owners must implement that interface. (#3860)
+
+### Removed
+
+- Removed all `486` legacy Application / Shell Cucumber step suite files (`7,627` legacy step bindings) from `crates/bdd-legacy/tests/application/` after migrating them to black-box `crates/bdd/src/steps/shell/` in Milestone 50 Wave 7 (#4307).
 
 ### Fixed
 

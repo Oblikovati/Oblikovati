@@ -9,6 +9,7 @@ use crate::{
     propagation::WorkspaceDependencies,
     selection::{SelectionEngine, SelectionItem},
     session::{DocumentSession, OpenDocument, PresentationDocument},
+    shell_state::ShellHostState,
     types::{CameraState, WorkspaceError},
     workspace_catalog::build_command_runtime,
 };
@@ -82,6 +83,7 @@ pub(crate) struct WorkspaceState {
     pub(crate) producer_digest_provider: Option<ProducerDigestProvider>,
     pub(crate) pending_sketch_moves: BTreeMap<String, PendingSketchMovePlan>,
     pub(crate) next_move_token: u64,
+    pub(crate) shell: ShellHostState,
 }
 
 impl WorkspaceState {
@@ -109,6 +111,7 @@ impl WorkspaceState {
             producer_digest_provider: None,
             pending_sketch_moves: BTreeMap::new(),
             next_move_token: 0,
+            shell: ShellHostState::default(),
         };
         state.sync_catalog_state();
         state

@@ -376,3 +376,15 @@ pub(super) fn annotation_shown(frame: &RenderedFrame, expected: &str) -> bool {
         .iter()
         .any(|run| annotation_run_matches(&run.text, expected))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::squeezed;
+
+    #[test]
+    fn squeezed_strips_all_unicode_whitespace() {
+        assert_eq!(squeezed("  XY \t Plane\n1 "), "XYPlane1");
+        assert_eq!(squeezed(""), "");
+        assert_eq!(squeezed("25\u{00a0}mm"), "25mm");
+    }
+}

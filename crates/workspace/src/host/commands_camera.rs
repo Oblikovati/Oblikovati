@@ -243,7 +243,7 @@ fn verify_view_document(ws: &WorkspaceState, raw: u64, method: &str) -> Result<(
     Ok(())
 }
 
-fn camera_view_from(ws: &WorkspaceState) -> CameraView {
+pub(super) fn camera_view_from(ws: &WorkspaceState) -> CameraView {
     let cam = ws.camera();
     CameraView {
         eye: Point {
@@ -266,7 +266,7 @@ fn camera_view_from(ws: &WorkspaceState) -> CameraView {
     }
 }
 
-fn apply_camera_view(ws: &mut WorkspaceState, view: &CameraView) {
+pub(super) fn apply_camera_view(ws: &mut WorkspaceState, view: &CameraView) {
     let cam = ws.camera_mut();
     cam.eye = [view.eye.x, view.eye.y, view.eye.z];
     cam.target = [view.target.x, view.target.y, view.target.z];

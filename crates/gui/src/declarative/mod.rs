@@ -16,6 +16,7 @@ pub mod icon_bank_cache;
 pub mod model_browser;
 pub(crate) mod part_select_other;
 pub mod property_panel;
+pub mod shell_panels;
 pub mod software_update;
 
 pub use catalog_chrome::{
@@ -33,6 +34,7 @@ pub use drawing_panels::{
 pub use engine_host::DeclarativeFrameContext;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
 pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer};
+pub use shell_panels::{ShellPanelAction, ShellPanelInteraction, ShellPanelKind};
 pub use software_update::{
     DECLARATIVE_SOFTWARE_UPDATE_TITLE, DeclarativeSoftwareUpdate, SoftwareUpdateSnapshot,
 };

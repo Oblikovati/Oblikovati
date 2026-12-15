@@ -7,6 +7,10 @@ mod commands_camera;
 mod documents;
 mod params_assets;
 mod part_body;
+mod shell_documents;
+mod shell_prefs;
+mod shell_ui;
+mod shell_views;
 mod sketch;
 mod sketch_dimensions;
 mod sketch_drag;
@@ -132,6 +136,10 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         insert_all(&mut methods, CATALOG_WIRE_METHODS);
         methods.insert(REPL_WIRE_METHOD.into());
         insert_all(&mut methods, commands_camera::METHODS);
+        insert_all(&mut methods, shell_prefs::METHODS);
+        insert_all(&mut methods, shell_ui::METHODS);
+        insert_all(&mut methods, shell_views::METHODS);
+        insert_all(&mut methods, shell_documents::METHODS);
         methods.into_iter().collect()
     }
 
@@ -139,6 +147,11 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         let mut ws = self.workspace.borrow_mut();
         let mut guids = self.guids.borrow_mut();
         if let Some(res) = documents::try_dispatch(&mut ws, *guids, self.version, method, request) {
+            return res;
+        }
+        if let Some(res) =
+            shell_documents::try_dispatch(&mut ws, *guids, self.version, method, request)
+        {
             return res;
         }
         dispatch_state(&mut ws.state, method, request)
@@ -162,7 +175,24 @@ fn dispatch_state(
     if let Some(res) = assembly_drawing::try_dispatch(ws, method, request) {
         return res;
     }
+    dispatch_shell_state(ws, method, request)
+}
+
+fn dispatch_shell_state(
+    ws: &mut crate::workspace_state::WorkspaceState,
+    method: &str,
+    request: &[u8],
+) -> Result<Vec<u8>, Error> {
     if let Some(res) = commands_camera::try_dispatch(ws, method, request) {
+        return res;
+    }
+    if let Some(res) = shell_prefs::try_dispatch(ws, method, request) {
+        return res;
+    }
+    if let Some(res) = shell_ui::try_dispatch(ws, method, request) {
+        return res;
+    }
+    if let Some(res) = shell_views::try_dispatch(ws, method, request) {
         return res;
     }
     Err(Error(format!(
