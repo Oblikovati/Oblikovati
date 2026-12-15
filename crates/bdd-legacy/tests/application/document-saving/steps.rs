@@ -99,6 +99,7 @@ fn dialog_contents(world: &mut ApplicationWorld) {
 fn cancel_dialog(world: &mut ApplicationWorld) {
     click_dialog_cancel(world);
 }
+pub(super) use dialog_navigation::click_dialog_cancel;
 #[then("the Save As dialog closes")]
 fn save_as_closed(world: &mut ApplicationWorld) {
     world.expect_no_text(SAVE_IN);

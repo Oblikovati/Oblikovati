@@ -474,3 +474,4 @@ fn new_unsaved_remains(world: &mut ApplicationWorld) {
 
 #[path = "save_as_commands.rs"]
 mod save_as_commands;
+pub(crate) use save_as_commands::click_dialog_cancel;
