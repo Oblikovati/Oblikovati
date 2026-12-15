@@ -126,13 +126,52 @@ pub(super) fn transform_shape_to_tool(
     sub_index: usize,
     resolution: Option<PrismResolution>,
 ) -> Result<BooleanTool, String> {
-    let rigid = super::super::move_body_evaluation::to_rigid_motion(motion);
-    let trsf = crate::kernel::prism::named::blend::rigid_motion::compose(&[rigid])?;
+    transform_shape_with_motions_to_tool(
+        document,
+        feature,
+        shape,
+        std::slice::from_ref(motion),
+        marker,
+        sub_index,
+        resolution,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(in super::super) fn transform_shape_with_motions_to_tool(
+    document: DocumentGuid,
+    feature: FeatureId,
+    shape: &Shape,
+    motions: &[ResolvedBodyMotion],
+    marker: &[u8],
+    sub_index: usize,
+    resolution: Option<PrismResolution>,
+) -> Result<BooleanTool, String> {
+    let rigids: Vec<_> = motions
+        .iter()
+        .map(super::super::move_body_evaluation::to_rigid_motion)
+        .collect();
+    let trsf = crate::kernel::prism::named::blend::rigid_motion::compose(&rigids)?;
     let mut moved = BRepBuilderAPITransform::with_shape(shape, trsf, true, false)
         .map_err(|cause| cause.to_string())?;
     let transformed = moved.shape().map_err(|cause| cause.to_string())?.clone();
+    let sources = name_transformed_tool_faces(document, feature, &transformed, marker, sub_index)?;
+    Ok(BooleanTool {
+        shape: transformed,
+        sources,
+        resolution,
+    })
+}
+
+fn name_transformed_tool_faces(
+    document: DocumentGuid,
+    feature: FeatureId,
+    transformed: &Shape,
+    marker: &[u8],
+    sub_index: usize,
+) -> Result<Vec<(Vec<u8>, Shape)>, String> {
     let mut faces = IndexedMapOfShape::default();
-    topexp::map_shapes_of_type(&transformed, ShapeEnum::Face, &mut faces)
+    topexp::map_shapes_of_type(transformed, ShapeEnum::Face, &mut faces)
         .map_err(|cause| cause.to_string())?;
     let mut sources = Vec::with_capacity(faces.extent());
     for index in 1..=faces.extent() {
@@ -151,11 +190,7 @@ pub(super) fn transform_shape_to_tool(
         .encode()?;
         sources.push((name, face));
     }
-    Ok(BooleanTool {
-        shape: transformed,
-        sources,
-        resolution,
-    })
+    Ok(sources)
 }
 
 pub(super) fn face_vertices(face: &Shape) -> Result<Vec<[f64; 3]>, String> {
@@ -192,7 +227,7 @@ pub(super) fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 }
 use crate::vec3::scale as scale3;
 
-pub(super) fn policy_resolution(policy: PrismResolutionPolicy) -> PrismResolution {
+pub(in super::super) fn policy_resolution(policy: PrismResolutionPolicy) -> PrismResolution {
     match policy {
         PrismResolutionPolicy::Fixed(resolution)
         | PrismResolutionPolicy::ModelRelative {

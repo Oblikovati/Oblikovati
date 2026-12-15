@@ -20,7 +20,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         target: Option<(&NamedSolid, PrismBoolean)>,
         input: ResolvedSketchPrism<'_>,
         bounds: SurfaceExtrudeBounds<'_, NamedSolid>,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
         let fail = |message: String| prism_refusal(feature, message);
         let sketch_id = input.sketch.sketch.id();
         let sketch_plane = input.sketch.plane;
@@ -132,7 +132,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 let named = candidate
                     .name_topology(self.history, self.document, feature)
                     .map_err(fail)?;
-                Ok(NamedSolid::Derived(Box::new(named)))
+                Ok(vec![NamedSolid::Derived(Box::new(named))])
             }
             Some((body, kind)) => {
                 let mut tools = Vec::with_capacity(final_tools.len());
@@ -150,10 +150,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 let candidate = body
                     .extrusion_boolean_tools(self.history, self.document, tools, kind)
                     .map_err(fail)?;
-                let named = candidate
-                    .name_topology(self.history, self.document, feature)
-                    .map_err(fail)?;
-                self.verify_and_return(body, NamedSolid::Derived(Box::new(named)))
+                self.finalize_boolean_candidate(feature, body, candidate, None, fail)
             }
         }
     }

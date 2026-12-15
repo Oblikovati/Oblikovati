@@ -54,6 +54,31 @@ impl CertifiedNamedSolidEvaluator<'_> {
         Ok(result)
     }
 
+    pub(super) fn finalize_boolean_candidate(
+        &self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        candidate: BlendCandidate,
+        properties: Option<crate::kernel::ReleaseProbeProperties>,
+        fail: impl FnOnce(String) -> PartFeatureFailure<EvaluationFailure>,
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
+        let mut named = candidate
+            .name_boolean_topologies(self.history, self.document, feature)
+            .map_err(fail)?;
+        if named.len() == 1 {
+            let mut single = named.remove(0);
+            if let Some(props) = properties {
+                single.set_cached_properties(props);
+            }
+            let solid = NamedSolid::Derived(Box::new(single));
+            return self.verify_and_return(body, solid).map(|s| vec![s]);
+        }
+        Ok(named
+            .into_iter()
+            .map(|topology| NamedSolid::Derived(Box::new(topology)))
+            .collect())
+    }
+
     pub(super) fn finalize_candidate_with_ref_error(
         &self,
         feature: FeatureId,

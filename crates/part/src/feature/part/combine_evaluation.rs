@@ -50,11 +50,14 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             })?;
             tools.push(body);
         }
-        let result = backend.evaluate_combine(feature, base, &tools, definition.resolve())?;
-        backend
-            .verify_body_reference(&result, definition.base_body())
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.commit_replaced_body(base_slot, feature, result)?;
+        let results = backend.evaluate_combine(feature, base, &tools, definition.resolve())?;
+        self.accept_body_replacements(
+            backend,
+            feature,
+            base_slot,
+            definition.base_body(),
+            results,
+        )?;
         if !definition.keep_toolbodies() {
             for slot in tool_slots {
                 self.bodies.remove(&slot);

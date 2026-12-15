@@ -202,3 +202,37 @@ pub fn surface_integral(shape: &Shape) -> Result<f64, String> {
         .map_err(|cause| cause.to_string())?;
     Ok(surface.mass())
 }
+
+/// Compose cached per-body analytic properties into one unit-density system using the
+/// parallel-axis theorem; preserves a single-body result bit-for-bit (#4366).
+/// Example: `compose_body_properties(&[body_a, body_b])?`.
+pub fn compose_body_properties(
+    items: &[AnalyticBodyProperties],
+) -> Result<Option<AnalyticBodyProperties>, String> {
+    let Some((first, rest)) = items.split_first() else {
+        return Ok(None);
+    };
+    if rest.is_empty() {
+        return Ok(Some(first.clone()));
+    }
+    let mut total = body_as_gprops(first);
+    let mut area = first.area;
+    for (index, item) in rest.iter().enumerate() {
+        total.add(&body_as_gprops(item), 1.0).map_err(|cause| {
+            format!(
+                "part body {}: expected composable analytic integrals: {cause}",
+                index + 1
+            )
+        })?;
+        area += item.area;
+    }
+    completed_integrals(&total, area).map(Some)
+}
+
+fn body_as_gprops(item: &AnalyticBodyProperties) -> GProps {
+    let [cx, cy, cz] = item.geometry.centroid;
+    let mut props = GProps::with_location(martensite_tkmath::gp::Point3::new(cx, cy, cz));
+    props.dim = item.geometry.volume;
+    props.inertia = martensite_tkmath::gp::Matrix3::new(item.inertia);
+    props
+}

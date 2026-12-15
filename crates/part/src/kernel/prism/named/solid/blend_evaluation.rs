@@ -80,7 +80,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         body: &NamedSolid,
         tool: &BlendNamedTopology,
         operation: crate::feature::sketch_prism::PrismBoolean,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
         let fail = |kind, message| {
             PartFeatureFailure::Kernel(
                 crate::kernel::EvaluationPhase::Sweep
@@ -110,12 +110,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
                     fail(crate::kernel::EvaluationFailureKind::InvalidResult, message)
                 }
             })?;
-        let named = candidate
-            .name_topology(self.history, self.document, feature)
-            .map_err(|message| {
-                fail(crate::kernel::EvaluationFailureKind::InvalidResult, message)
-            })?;
-        self.verify_and_return(body, NamedSolid::Derived(Box::new(named)))
+        self.finalize_boolean_candidate(feature, body, candidate, None, |message| {
+            fail(crate::kernel::EvaluationFailureKind::InvalidResult, message)
+        })
     }
 
     pub(super) fn evaluate_fillet(

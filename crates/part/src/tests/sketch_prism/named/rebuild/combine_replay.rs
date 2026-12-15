@@ -190,7 +190,7 @@ fn combine_join_keep_toolbodies_and_multi_tool_cut_match_analytic_volumes() {
         "Multi-tool Cut volume {actual_cut}, expected {expected_cut}"
     );
 
-    // 3. Intersect block with two disjoint cylinders -> cleanly fails (not a single solid)
+    // 3. Intersect block with two disjoint cylinders -> splits into 2 solid bodies (#4365)
     let mut history = owner(three_body_combine_document());
     let intersect_def = CombineDefinition::from_recipe(CombineRecipe {
         version: 1,
@@ -214,17 +214,23 @@ fn combine_join_keep_toolbodies_and_multi_tool_cut_match_analytic_volumes() {
         .evaluate_part_features(&mut backend)
         .unwrap();
     assert!(
-        matches!(
-            intersect_eval
-                .health()
-                .iter()
-                .find(|record| record.feature == intersect_id)
-                .map(|record| &record.status),
-            Some(FeatureEvaluationStatus::Failed(_))
-        ),
-        "expected Intersect with two disjoint cylinders to fail cleanly: {:?}",
+        intersect_eval
+            .health()
+            .iter()
+            .all(|record| record.status == FeatureEvaluationStatus::Healthy),
+        "expected Intersect with two disjoint cylinders to succeed (#4365): {:?} (feature={intersect_id:?})",
         intersect_eval.health()
     );
+    let split_bodies: Vec<_> = intersect_eval.ordered_bodies().collect();
+    assert_eq!(split_bodies.len(), 2);
+    let expected_cyl = pi * 0.25 * 2.0;
+    for body in split_bodies {
+        let vol = body.volume(&history, document()).unwrap();
+        assert!(
+            (vol - expected_cyl).abs() < 1e-4,
+            "Intersect split cylinder volume {vol}, expected {expected_cyl}"
+        );
+    }
 
     // 4. Single-tool Cut(block, cyl1) with keep_toolbodies = true -> exact volume 24 - 0.5*pi and cyl1 retained
     let mut history = owner(three_body_combine_document());

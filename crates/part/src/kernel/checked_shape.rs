@@ -112,8 +112,53 @@ fn require_detached_copy(
     }
     Ok(())
 }
+/// Knot-count threshold above which a BSpline face uses adaptive Gauss-Legendre volume
+/// integration and relaxed display angular deflection (#4366).
+const HIGH_SPAN_BSPLINE_KNOTS: i32 = 32;
+
+/// Report whether `shape` contains a high-span BSpline face whose knot grid causes
+/// nested 2D Gauss-Kronrod or fine-angle NURBS meshing to blow up (#4366).
+pub(crate) fn has_high_span_bspline(shape: &Shape) -> bool {
+    let Ok(explorer) =
+        martensite_tkbrep::topexp::Explorer::new(shape, ShapeEnum::Face, ShapeEnum::Shape)
+    else {
+        return false;
+    };
+    explorer
+        .into_iter()
+        .any(|face| face_is_high_span_bspline(&face))
+}
+
+fn face_is_high_span_bspline(face_shape: &Shape) -> bool {
+    let Ok(face) = martensite_tkbrep::topods::face(face_shape) else {
+        return false;
+    };
+    let Ok((surface, _)) = BRepTool::surface_with_location(&face) else {
+        return false;
+    };
+    let handle = surface.downcast::<martensite_tkg3d::geom::GeomBSplineSurface>();
+    handle
+        .get()
+        .is_some_and(|bs| bs.nb_u_knots().max(bs.nb_v_knots()) >= HIGH_SPAN_BSPLINE_KNOTS)
+}
+
+fn try_high_span_volume_properties(shape: &Shape) -> Option<GProps> {
+    if !has_high_span_bspline(shape) {
+        return None;
+    }
+    let mut fast = GProps::new();
+    let eps = crate::tolerances::ANALYTIC_VOLUME_EPS;
+    let achieved = BRepGProp::volume_properties_eps(shape, &mut fast, eps, true, false).ok()?;
+    let converged =
+        achieved.is_finite() && achieved <= eps && fast.mass().is_finite() && fast.mass() > 0.0;
+    converged.then_some(fast)
+}
+
 /// Retain native analytic integration causes; example: `volume_properties(shape, "prism")?`.
 pub fn volume_properties(shape: &Shape, context: &str) -> Result<GProps, EvaluationFailure> {
+    if let Some(fast) = try_high_span_volume_properties(shape) {
+        return Ok(fast);
+    }
     let mut properties = GProps::new();
     // Analytic integration explicitly disables the kernel's triangulation path.
     BRepGProp::volume_properties(shape, &mut properties, true, false, false).map_err(|cause| {

@@ -381,18 +381,20 @@ impl NamedSolid {
     }
 }
 
-/// Integrate current named solids as one unit-density system.
+/// Integrate current named solids as one unit-density system, reusing cached per-body
+/// analytic integrals (#4366).
 /// Example: `named_solid_part_properties(&history, document, replay.ordered_bodies())?`.
 pub fn named_solid_part_properties<'a>(
     history: &'a DocumentEditHistory,
     document: DocumentGuid,
     bodies: impl IntoIterator<Item = &'a NamedSolid>,
 ) -> Result<Option<crate::kernel::AnalyticBodyProperties>, String> {
-    let shapes = bodies
-        .into_iter()
-        .map(|body| body.native_shape(history, document))
-        .collect::<Result<Vec<_>, _>>()?;
-    crate::kernel::analytic_body::integrate_system(shapes)
+    let mut properties = Vec::new();
+    for body in bodies {
+        let key = body.body_reference_key(history, document)?;
+        properties.push(body.physical_properties(history, document, key)?);
+    }
+    crate::kernel::analytic_body::compose_body_properties(&properties)
 }
 
 impl crate::kernel::BodyPresentationSource for NamedSolid {
@@ -449,6 +451,7 @@ mod extrusion_boolean;
 mod extrusion_pattern;
 mod extrusion_span;
 mod feature_pattern;
+mod feature_pattern_tool_eval;
 mod finish_evaluation;
 mod hole_evaluation;
 mod hole_placement;

@@ -25,6 +25,8 @@ pub struct PrismProbeSnapshot {
     pub(super) shape: Shape,
     pub(super) faces: Vec<(PrismFaceRole, Shape)>,
     report: PrismProbeReport,
+    cached_body_properties:
+        std::sync::Arc<std::sync::OnceLock<crate::kernel::AnalyticBodyProperties>>,
     owner: PhantomData<Rc<()>>,
 }
 /// Construct and retain the same checked prism path; example: `retain_planar_prism(&definition)?`.
@@ -135,6 +137,7 @@ pub(super) fn capture_prism(
         shape,
         faces,
         report,
+        cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
         owner: PhantomData,
     })
 }
@@ -150,6 +153,7 @@ pub(super) fn capture_prism_with_subentities(
             shape,
             faces,
             report,
+            cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
             owner: PhantomData,
         },
         copied,
@@ -168,6 +172,7 @@ pub(super) fn capture_certified_prism_with_subentities(
             shape,
             faces,
             report,
+            cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
             owner: PhantomData,
         },
         subentities,
@@ -335,7 +340,12 @@ fn ray_intersects_face_bounds(
 impl PrismProbeSnapshot {
     /// Integrate this retained diagnostic solid; example: `snapshot.physical_properties()?` uses no display mesh.
     pub fn physical_properties(&self) -> Result<crate::kernel::AnalyticBodyProperties, String> {
-        crate::kernel::analytic_body::integrate_body(&self.shape)
+        if let Some(cached) = self.cached_body_properties.get() {
+            return Ok(cached.clone());
+        }
+        let properties = crate::kernel::analytic_body::integrate_body(&self.shape)?;
+        let _ = self.cached_body_properties.set(properties.clone());
+        Ok(properties)
     }
 }
 

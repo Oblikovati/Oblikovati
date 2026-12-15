@@ -325,7 +325,7 @@ fn start_pattern_batch<'a>(
     })
 }
 
-fn all_reflections(occurrences: &[ExtrusionPatternOccurrence]) -> bool {
+pub(super) fn all_reflections(occurrences: &[ExtrusionPatternOccurrence]) -> bool {
     occurrences
         .iter()
         .all(|occ| matches!(occ.motion, ResolvedBodyMotion::Reflection { .. }))

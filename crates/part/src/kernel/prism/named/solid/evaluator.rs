@@ -151,7 +151,7 @@ impl PartKernelEvaluator<'_> {
         body: &NamedSolid,
         input: crate::feature::sketch_revolve::ResolvedSketchRevolve<'_>,
         operation: PrismBoolean,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
         let NamedSolid::Derived(tool) = self.evaluate_revolve(feature, input)? else {
             return Err(PartFeatureFailure::Unsupported(
                 "revolve Boolean: expected a named Revolve tool".into(),
@@ -173,7 +173,7 @@ impl PartKernelEvaluator<'_> {
         body: &NamedSolid,
         input: crate::feature::sketch_coil::ResolvedSketchCoil<'_>,
         operation: PrismBoolean,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
         let NamedSolid::Derived(tool) = self.evaluate_coil(feature, input)? else {
             return Err(PartFeatureFailure::Unsupported(
                 "coil Boolean: expected a named Coil tool".into(),
@@ -195,7 +195,7 @@ impl PartKernelEvaluator<'_> {
         body: &NamedSolid,
         input: crate::feature::sketch_sweep::ResolvedSketchSweep<'_>,
         operation: crate::feature::sketch_prism::PrismBoolean,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
         let NamedSolid::Derived(tool) = self.evaluate_sweep(feature, input)? else {
             return Err(PartFeatureFailure::Unsupported(
                 "sweep Boolean: expected a named Sweep tool".into(),
@@ -263,7 +263,7 @@ impl PartKernelEvaluator<'_> {
         target: Option<(&NamedSolid, crate::feature::sketch_prism::PrismBoolean)>,
         input: ResolvedSketchPrism<'_>,
         bounds: crate::feature::sketch_prism::SurfaceExtrudeBounds<'_, NamedSolid>,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
         self.record_evaluation();
         self.evaluate_named_prism_to_surface(feature, target, input, bounds)
     }
@@ -273,7 +273,7 @@ impl PartKernelEvaluator<'_> {
         body: &NamedSolid,
         input: ResolvedSketchPrism<'_>,
         kind: crate::feature::sketch_prism::PrismBoolean,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
         self.record_evaluation();
         self.evaluate_named_prism_boolean(feature, body, input, kind)
     }
@@ -302,7 +302,7 @@ impl PartKernelEvaluator<'_> {
         &mut self,
         feature: FeatureId,
         body: &NamedSolid,
-        sources: &[crate::feature::extrusion_pattern::PatternFeatureSource<'_>],
+        sources: Vec<crate::feature::extrusion_pattern::PatternFeatureSource<'_>>,
         occurrences: &[crate::feature::extrusion_pattern::ExtrusionPatternOccurrence],
         boundary: Option<&crate::feature::extrusion_pattern::ResolvedPatternBoundary>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
@@ -366,7 +366,7 @@ impl PartKernelEvaluator<'_> {
         base: &NamedSolid,
         tools: &[&NamedSolid],
         input: crate::feature::combine::ResolvedCombine,
-    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
         self.record_evaluation();
         self.evaluate_named_combine(feature, base, tools, input)
     }

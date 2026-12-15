@@ -332,7 +332,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
                 }
             }
         };
-        self.accept_body_replacement(backend, feature, slot, target.key(), result)
+        self.accept_body_replacements(backend, feature, slot, target.key(), result)
     }
 
     pub(super) fn accept_body_replacement(
@@ -347,5 +347,69 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             .verify_body_reference(&result, key)
             .map_err(PartFeatureFailure::BodyReference)?;
         self.commit_replaced_body(slot, feature, result)
+    }
+
+    pub(super) fn apply_multi_boolean_replacement(
+        &mut self,
+        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
+        feature: FeatureId,
+        source: FeatureId,
+        key: &[u8],
+        evaluate: impl FnOnce(
+            &mut crate::kernel::PartKernelEvaluator<'_>,
+            &crate::kernel::NamedSolid,
+        ) -> Result<
+            Vec<crate::kernel::NamedSolid>,
+            PartFeatureFailure<crate::kernel::EvaluationFailure>,
+        >,
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+        let slot = resolve_body_slot(&self.bodies, &self.body_lineage, backend, source, key)
+            .map_err(PartFeatureFailure::BodyReference)?;
+        let results = evaluate(backend, &self.bodies[&slot])?;
+        self.accept_body_replacements(backend, feature, slot, key, results)
+    }
+
+    pub(super) fn accept_body_replacements(
+        &mut self,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
+        feature: FeatureId,
+        slot: super::body_lineage::BodySlot,
+        key: &[u8],
+        mut results: Vec<crate::kernel::NamedSolid>,
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+        if results.is_empty() {
+            return Err(PartFeatureFailure::BodyReference(format!(
+                "body replacement {feature:?}: expected at least one output solid"
+            )));
+        }
+        if results.len() == 1 {
+            return self.accept_body_replacement(backend, feature, slot, key, results.remove(0));
+        }
+        self.commit_split_replaced_body(slot, feature, results)
+    }
+
+    fn commit_split_replaced_body(
+        &mut self,
+        slot: super::body_lineage::BodySlot,
+        feature: FeatureId,
+        results: Vec<crate::kernel::NamedSolid>,
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
+        let slots: Vec<super::body_lineage::BodySlot> = (0..results.len())
+            .map(|index| {
+                let output = u32::try_from(index).map_err(|_| {
+                    PartFeatureFailure::BodyReference(format!(
+                        "split output index {index}: expected u32 slot index"
+                    ))
+                })?;
+                Ok(super::body_lineage::BodySlot { feature, output })
+            })
+            .collect::<Result<_, _>>()?;
+        let slot_set = slots.iter().copied().collect();
+        self.body_lineage
+            .replace_with_outputs(slot, feature, slot_set)
+            .map_err(PartFeatureFailure::BodyReference)?;
+        self.bodies.remove(&slot);
+        self.bodies.extend(slots.into_iter().zip(results));
+        Ok(())
     }
 }

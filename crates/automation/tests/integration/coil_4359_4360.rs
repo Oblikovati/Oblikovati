@@ -210,3 +210,112 @@ fn coil_wire_api_accepts_sketch_line_work_axis_and_direction_flip_4360() {
         com_cm[2]
     );
 }
+
+#[test]
+fn coil_multiturn_wire_perf_4366() {
+    use oblikovati_api::wire::BodyPhysicalPropertiesArgs;
+    use std::time::{Duration, Instant};
+
+    let cases = [
+        ("r0.3_d2.4_p1_rev6", 0.3, 2.4, 1.0, 6.0),
+        ("r0.8_d5.7_p4_rev9.5", 0.8, 5.7, 4.0, 9.5),
+        ("r1.0_d5.0_p2.4_rev5", 1.0, 5.0, 2.4, 5.0),
+    ];
+    for (name, r_mm, d_mm, p_mm, revs) in cases {
+        let (mut files, doc, mut guids, mut replay, _extrude) = part_workspace_mm();
+        create_xz_circle_sketch(&mut files, &mut guids, &mut replay, d_mm, r_mm);
+
+        let t_add = Instant::now();
+        let reply = Client::new(
+            FileHost::new(&mut files, &mut guids, "test").with_part_update(&mut replay),
+        )
+        .features()
+        .add(&AddFeatureArgs {
+            kind: "coil".into(),
+            args: JsonValue(Some(json!({
+                "sketchIndex": 0,
+                "profileIndex": 0,
+                "type": "helical",
+                "axisRef": "origin/axis/z",
+                "pitch": format!("{p_mm} mm"),
+                "revolutions": format!("{revs}"),
+                "operation": "new",
+            }))),
+        })
+        .unwrap_or_else(|err| panic!("{name}: coil failed: {err:?}"));
+        let add_ms = t_add.elapsed().as_secs_f64() * 1000.0;
+        assert_eq!(reply.0.expect("coil reply")["healthy"], true, "{name}");
+
+        let t_m1 = Instant::now();
+        let m1 = Client::new(
+            FileHost::new(&mut files, &mut guids, "test").with_part_topology(&mut replay),
+        )
+        .materials()
+        .physical_properties()
+        .expect("model.physicalProperties #1");
+        let m1_dt = t_m1.elapsed();
+
+        let t_m2 = Instant::now();
+        let m2 = Client::new(
+            FileHost::new(&mut files, &mut guids, "test").with_part_topology(&mut replay),
+        )
+        .materials()
+        .physical_properties()
+        .expect("model.physicalProperties #2");
+        let m2_dt = t_m2.elapsed();
+
+        let t_b1 = Instant::now();
+        let b1 = Client::new(
+            FileHost::new(&mut files, &mut guids, "test").with_part_topology(&mut replay),
+        )
+        .body()
+        .physical_properties(&BodyPhysicalPropertiesArgs::default())
+        .expect("body.physicalProperties #1");
+        let b1_dt = t_b1.elapsed();
+
+        let expected_vol_cm3 = std::f64::consts::TAU
+            * (d_mm * 0.1)
+            * std::f64::consts::PI
+            * (r_mm * 0.1)
+            * (r_mm * 0.1)
+            * revs;
+        let rel_err = (m1.volume - expected_vol_cm3).abs() / expected_vol_cm3;
+
+        let eval = replay.current_part(&files, doc).unwrap();
+        let body = eval.ordered_bodies().next().unwrap();
+        let t_mesh = Instant::now();
+        let tris = oblikovati_martensite::BodyPresentationSource::body_face_display_triangles(
+            body,
+            oblikovati_martensite::PrismMeshOptions {
+                chord_error: 0.002,
+                angular_error: 0.1,
+            },
+        )
+        .expect("display mesh");
+        let mesh_ms = t_mesh.elapsed().as_secs_f64() * 1000.0;
+        let tri_count: usize = tris.iter().map(Vec::len).sum();
+
+        eprintln!(
+            "{name}: add={add_ms:.1}ms, model1={:.1}ms, model2={:.2}ms, body1={:.2}ms, mesh={mesh_ms:.1}ms ({tri_count} tris), vol={:.6}cm3 (rel={rel_err:.2e})",
+            m1_dt.as_secs_f64() * 1000.0,
+            m2_dt.as_secs_f64() * 1000.0,
+            b1_dt.as_secs_f64() * 1000.0,
+            m1.volume
+        );
+        assert_eq!(m1.volume, m2.volume);
+        assert!((m1.volume * 1000.0 - b1.volume_mm3).abs() < 1e-9);
+        assert!(rel_err < 1e-4, "{name}: rel_err={rel_err}");
+        assert!(
+            m2_dt < Duration::from_millis(10),
+            "{name}: repeated model.physicalProperties took {m2_dt:?}"
+        );
+        assert!(
+            b1_dt < Duration::from_millis(10),
+            "{name}: cached body.physicalProperties took {b1_dt:?}"
+        );
+        assert!(
+            tri_count < 60_000,
+            "{name}: display mesh triangle count {tri_count} exceeded bound"
+        );
+    }
+}

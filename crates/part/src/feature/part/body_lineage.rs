@@ -254,6 +254,45 @@ impl BodyLineageIndex {
         Ok(())
     }
 
+    pub(super) fn replace_many_with_outputs(
+        &mut self,
+        replacements: &[(BodySlot, BTreeSet<BodySlot>)],
+        next: FeatureId,
+        new_slots: BTreeSet<BodySlot>,
+    ) -> Result<(), String> {
+        self.validate_grouped_replacements(replacements, &new_slots)?;
+        self.register_outputs(next, new_slots)?;
+        let owners = std::sync::Arc::make_mut(&mut self.owners);
+        for (current, target_slots) in replacements {
+            for (owner, outputs) in owners.iter_mut() {
+                if *owner != next && outputs.slots.remove(current) {
+                    outputs.slots.extend_from_set(target_slots);
+                    outputs.grouped |= target_slots.len() > 1 || outputs.slots.len() > 1;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn validate_grouped_replacements(
+        &self,
+        replacements: &[(BodySlot, BTreeSet<BodySlot>)],
+        new_slots: &BTreeSet<BodySlot>,
+    ) -> Result<(), String> {
+        let mut seen = BTreeSet::new();
+        for (current, target_slots) in replacements {
+            let live = self.owners.values().any(|o| o.slots.contains(current));
+            let valid_targets =
+                !target_slots.is_empty() && target_slots.iter().all(|s| new_slots.contains(s));
+            if !live || !seen.insert(*current) || !valid_targets {
+                return Err(format!(
+                    "body replacement {current:?} -> {target_slots:?}: expected distinct live source and registered output slots"
+                ));
+            }
+        }
+        Ok(())
+    }
+
     fn validate_replacements(
         &self,
         replacements: &[(BodySlot, BodySlot)],

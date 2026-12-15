@@ -6,6 +6,9 @@ use oblikovati_foundation::{ANGULAR_TOLERANCE_RAD, LENGTH_TOLERANCE_CM};
 /// Angular bound tolerance for 3D spatial pipe-shell sweeps.
 pub(crate) const SWEEP_ANGULAR_TOL: f64 = 1.0e-3; // tol:sweep-angular — 3D spatial pipe-shell frame twist bound (rad)
 
+/// Relative quadrature error bound for adaptive Gauss-Legendre volume integration on high-span BSpline faces (#4366).
+pub(crate) const ANALYTIC_VOLUME_EPS: f64 = 1.0e-5; // tol:quadrature — adaptive Gauss-Legendre relative volume error bound
+
 /// Spatial ray-hit and geometric face-selection distance tolerance in centimeters.
 pub(crate) const PICK_HIT_TOL_CM: f64 = 1.0e-3; // tol:pick-hit — 1e-3 cm spatial ray-hit/face selection distance bound
 

@@ -20,8 +20,10 @@ mod wave4_surfacing_coverage;
 
 mod circular_pattern_replay;
 mod coil;
+mod coil_perf_4366;
 mod connecting_rod_draft;
 mod connecting_rod_fillet;
+mod cut_split_multibody_4365;
 mod decal;
 mod derive;
 mod emboss;
@@ -46,6 +48,7 @@ mod mirror_replay;
 mod mirror_surface_body_replay;
 mod mirror_wire_validation;
 mod offset_from_cone_extrude;
+mod pattern_mirror_sources_4367;
 mod primary_surfaces_m49;
 mod prism;
 mod profile_regions;

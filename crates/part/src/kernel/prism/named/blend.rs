@@ -79,6 +79,7 @@ pub struct BlendCandidate {
     document: DocumentGuid,
     scope: EvaluationScope,
     cached_properties: Option<incremental_check::CachedBooleanProperties>,
+    allow_split: bool,
 }
 
 /// The kernel history for one exact named input entity.
@@ -124,6 +125,7 @@ impl BlendCandidate {
             document,
             scope,
             cached_properties: None,
+            allow_split: false,
         }
     }
 
@@ -339,6 +341,7 @@ fn build_candidate(
         document,
         scope: history.evaluation_scope(),
         cached_properties: None,
+        allow_split: false,
     })
 }
 
