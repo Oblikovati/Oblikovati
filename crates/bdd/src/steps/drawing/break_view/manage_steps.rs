@@ -116,7 +116,9 @@ fn verify_projected_has_second_style(world: &mut BddWorld) {
 
 #[when("I right-click its Break entry in the drawing browser")]
 fn right_click_break_entry_in_browser(world: &mut BddWorld) {
-    expand_sheet_browser(world);
+    if world.find_widget("Break1").is_err() {
+        expand_sheet_browser(world);
+    }
     let _ = right_click_widget_live(world, "Break1");
 }
 

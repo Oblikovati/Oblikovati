@@ -179,6 +179,7 @@ fn given_two_sheets_first_active(world: &mut BddWorld) {
 #[when("I press Control and Page Down")]
 fn when_ctrl_page_down(world: &mut BddWorld) {
     world.click_at([700, 450]).expect("focus drawing canvas");
+    std::thread::sleep(std::time::Duration::from_millis(80));
     world
         .key_combo(&[KEYSYM_CONTROL_L], KEYSYM_PAGE_DOWN)
         .expect("press Ctrl+Page Down via OS input");

@@ -169,11 +169,19 @@ fn verify_preview_repeated_jagged(world: &mut BddWorld) {
 
 #[then("the Symbols control is disabled")]
 fn verify_symbols_control_disabled(world: &mut BddWorld) {
-    let sym = wait_for_widget(world, "1");
-    assert!(
-        !sym.enabled,
-        "expected Symbols button disabled in Rectangular style"
-    );
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    loop {
+        if let Ok(sym) = world.find_widget("1")
+            && !sym.enabled
+        {
+            return;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "expected Symbols button disabled in Rectangular style"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
 }
 
 #[given(

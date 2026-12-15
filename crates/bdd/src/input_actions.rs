@@ -308,10 +308,10 @@ fn send_key_sequence(
         send_xtest_key(conn, root, KEY_PRESS_EVENT, m, "mod press")?;
     }
     conn.flush().map_err(|e| format!("X11 flush: {e}"))?;
-    std::thread::sleep(std::time::Duration::from_millis(25));
+    std::thread::sleep(std::time::Duration::from_millis(60));
     send_xtest_key(conn, root, KEY_PRESS_EVENT, keycode, "key press")?;
     conn.flush().map_err(|e| format!("X11 flush: {e}"))?;
-    std::thread::sleep(std::time::Duration::from_millis(40));
+    std::thread::sleep(std::time::Duration::from_millis(80));
     send_xtest_key(conn, root, KEY_RELEASE_EVENT, keycode, "key release")?;
     for &m in modifiers.iter().rev() {
         send_xtest_key(conn, root, KEY_RELEASE_EVENT, m, "mod release")?;
