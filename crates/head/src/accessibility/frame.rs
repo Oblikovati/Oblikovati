@@ -232,11 +232,13 @@ mod tests {
                     name: "Sheet:1".into(),
                     role: Role::TreeItem,
                     bounds: [10., 40., 190., 62.],
+                    enabled: true,
                 },
                 UiAccessibleNode {
                     name: "OK".into(),
                     role: Role::Button,
                     bounds: [200., 300., 260., 326.],
+                    enabled: false,
                 },
             ],
         };
