@@ -5,13 +5,36 @@ mod edit_steps;
 mod steps;
 
 use crate::{
-    steps::drawing::helpers::{
-        ensure_drawing_document, get_kv, record_wire, refresh_drawing_state, set_flag, set_kv,
-        set_model_reference,
+    steps::drawing::{
+        drawing_view_shared::{sheet_mm_to_screen, view_center_screen},
+        helpers::{
+            click_widget_live, ensure_drawing_document, list_views, record_wire,
+            refresh_drawing_state, set_model_reference, wait_for_widget,
+        },
     },
     world::BddWorld,
 };
-use oblikovati_api::wire::{AddBaseViewArgs, AddProjectedViewArgs, SetViewLabelArgs};
+use oblikovati_api::wire::{
+    AddBaseViewArgs, AddProjectedViewArgs, DrawingViewInfo, SetViewLabelArgs,
+};
+
+pub(super) fn find_base_view(world: &BddWorld) -> DrawingViewInfo {
+    list_views(world)
+        .into_iter()
+        .find(|v| v.type_ == "base")
+        .expect("expected placed base view on active sheet")
+}
+
+pub(super) fn find_projected_views(world: &BddWorld) -> Vec<DrawingViewInfo> {
+    list_views(world)
+        .into_iter()
+        .filter(|v| v.type_ == "projected")
+        .collect()
+}
+
+pub(super) fn sheet_point(world: &BddWorld, x_mm: f64, y_mm: f64) -> [i16; 2] {
+    sheet_mm_to_screen(world, x_mm, y_mm)
+}
 
 pub(super) fn add_base_view_wire(
     world: &mut BddWorld,
@@ -27,7 +50,7 @@ pub(super) fn add_base_view_wire(
         set_model_reference(world, "fixtures/cad/cylinder-boss.opd");
     }
     record_wire(world, "drawingViews.addBase");
-    let res = world
+    let added = world
         .client()
         .expect("wire client")
         .drawing_views()
@@ -38,22 +61,16 @@ pub(super) fn add_base_view_wire(
             scale,
             center_xmm,
             center_ymm,
-        });
-    let actual = res.map(|r| r.view.name).unwrap_or_else(|_| name.into());
+        })
+        .expect("drawingViews.addBase should succeed");
     refresh_drawing_state(world);
-    if !world.drawing.view_names.iter().any(|v| v == &actual) {
-        world.drawing.view_names.push(actual.clone());
-    }
-    world.drawing.selected_view = Some(actual.clone());
-    set_kv(world, "base_view.name", actual.clone());
-    set_kv(world, "base_view.orientation", orientation);
-    set_kv(world, "base_view.style", style);
-    actual
+    world.drawing.selected_view = Some(added.view.name.clone());
+    added.view.name
 }
 
 pub(super) fn add_projected_below_wire(world: &mut BddWorld, base_name: &str) -> String {
     record_wire(world, "drawingViews.addProjected");
-    let res = world
+    let added = world
         .client()
         .expect("wire client")
         .drawing_views()
@@ -63,20 +80,15 @@ pub(super) fn add_projected_below_wire(world: &mut BddWorld, base_name: &str) ->
             direction: "bottom".into(),
             center_xmm: 120.0,
             center_ymm: 55.0,
-        });
-    let actual = res.map(|r| r.view.name).unwrap_or_else(|_| "VIEW:2".into());
+        })
+        .expect("drawingViews.addProjected should succeed");
     refresh_drawing_state(world);
-    if !world.drawing.view_names.iter().any(|v| v == &actual) {
-        world.drawing.view_names.push(actual.clone());
-    }
-    set_kv(world, "projected_view.last", actual.clone());
-    set_kv(world, "projected_view.parent", base_name);
-    actual
+    added.view.name
 }
 
 pub(super) fn set_view_label_visible_wire(world: &mut BddWorld, name: &str, show: bool) {
     record_wire(world, "drawingViews.setLabel");
-    let _ = world
+    world
         .client()
         .expect("wire client")
         .drawing_views()
@@ -86,22 +98,73 @@ pub(super) fn set_view_label_visible_wire(world: &mut BddWorld, name: &str, show
             show_name: Some(Box::new(show)),
             show_scale: Some(Box::new(show)),
             ..Default::default()
-        });
+        })
+        .expect("drawingViews.setLabel should succeed");
     refresh_drawing_state(world);
-    set_flag(world, "base_view.label_visible", show);
 }
 
-pub(super) fn start_base_view_dialog_with_source(world: &mut BddWorld) {
+pub(super) fn dismiss_stale_base_modals(world: &mut BddWorld) {
+    for title in [
+        "Format Text",
+        "Dependent Views",
+        "Save Source Document",
+        "Drawing View",
+    ] {
+        if world.find_widget(title).is_ok() {
+            click_last_widget(world, "Cancel");
+        }
+    }
+    world.drawing.active_dialog = None;
+}
+
+pub(super) fn click_last_widget(world: &mut BddWorld, query: &str) {
+    let nodes = world.query_widgets().expect("query widgets");
+    let target = nodes
+        .into_iter()
+        .rev()
+        .find(|n| n.name == query && n.enabled)
+        .unwrap_or_else(|| panic!("expected enabled widget {query:?}"));
+    let center = target
+        .center()
+        .unwrap_or_else(|| panic!("widget {query:?} missing bounds"));
+    world
+        .click_at(center)
+        .unwrap_or_else(|e| panic!("click {query:?} at {center:?}: {e}"));
+}
+
+pub(super) fn click_drawing_view_tab(world: &mut BddWorld, dx: i16) {
+    let dlg = wait_for_widget(world, "Drawing View");
+    let b = dlg.bounds.expect("Drawing View bounds");
+    let pt = [b[0].saturating_add(dx), b[1].saturating_add(34)];
+    world
+        .click_at(pt)
+        .unwrap_or_else(|e| panic!("click Drawing View tab at {pt:?}: {e}"));
+}
+
+pub(super) fn open_base_view_dialog_with_source(world: &mut BddWorld) {
+    dismiss_stale_base_modals(world);
     ensure_drawing_document(world);
     if world.drawing.model_reference.is_none() {
-        let relative = get_kv(world, "base_view.source_relative")
-            .unwrap_or("fixtures/cad/cylinder-boss.opd")
-            .to_owned();
-        set_model_reference(world, &relative);
+        set_model_reference(world, "fixtures/cad/cylinder-boss.opd");
+    }
+    let _ = click_widget_live(world, "Base View");
+    let _ = wait_for_widget(world, "Drawing View");
+    if world.find_widget("File").is_err() {
+        click_drawing_view_tab(world, 45);
     }
     world.drawing.active_dialog = Some("Drawing View".into());
-    set_flag(world, "base_view.preview_visible", true);
-    set_flag(world, "base_view.source_disabled", false);
-    set_kv(world, "base_view.scale", "1:1");
-    set_kv(world, "base_view.orientation", "front");
+}
+
+pub(super) fn open_base_view_for_edit(world: &mut BddWorld) {
+    let base = find_base_view(world);
+    world.drawing.selected_view = Some(base.name.clone());
+    let pt = view_center_screen(world, &base);
+    world
+        .double_click_at(pt)
+        .unwrap_or_else(|e| panic!("double-click base view {} at {pt:?}: {e}", base.name));
+    let _ = wait_for_widget(world, "Drawing View");
+    if world.find_widget("File").is_err() {
+        click_drawing_view_tab(world, 45);
+    }
+    world.drawing.active_dialog = Some("Drawing View".into());
 }

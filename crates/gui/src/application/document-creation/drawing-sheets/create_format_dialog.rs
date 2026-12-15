@@ -42,8 +42,14 @@ impl CreateSheetFormatDialog {
             ui.set_next_item_width(-1.0);
             ui.input_text("##sheet-format-name", &mut self.format_name)
                 .build();
+            crate::accessibility::record_input(ui, "Format Name", true);
             ui.spacing();
-            ui.checkbox("Fit views to sheet", &mut self.fit_views_to_sheet);
+            crate::accessibility::checkbox(
+                ui,
+                "Fit views to sheet",
+                &mut self.fit_views_to_sheet,
+                true,
+            );
             ui.separator();
 
             let can_confirm = !self.format_name.trim().is_empty() && state.document.is_some();

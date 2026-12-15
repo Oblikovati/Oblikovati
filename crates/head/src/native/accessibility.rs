@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Synchronize the native AT-SPI tree with the actual application bar.
+//! Synchronize the native AT-SPI tree with the application bar and rendered GUI widgets.
 use super::NativeHeadWindow;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 use crate::accessibility::{
     actions::FrameRequest,
-    frame::{FrameControl, FrameSemantics},
+    frame::{FrameControl, FrameSemantics, UiAccessibleNode},
 };
 use oblikovati_viewport::ViewportEvent;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
@@ -29,25 +29,58 @@ impl NativeHeadWindow {
         commands: &oblikovati_gui::GuiCommandState,
         update: &mut crate::HeadGuiUpdate,
     ) -> Result<(), String> {
-        #[cfg(target_os = "linux")]
-        if matches!(event, Some(ViewportEvent::Resized(_))) {
-            self.accessibility_bounds = self.view.window_screen_bounds()?;
-        }
+        self.sync_accessibility_bounds(event)?;
         let Some((controls, popup, focused, prompt)) =
             self.gui.as_ref().and_then(|gui| gui.frame_controls())
         else {
             return Ok(());
         };
-        #[cfg(any(target_os = "windows", target_os = "macos"))]
-        let Some(accessibility) = self.accessibility.as_mut() else {
-            return Ok(());
-        };
+        let widgets = self
+            .gui
+            .as_ref()
+            .map(|gui| gui.accessible_widgets.clone())
+            .unwrap_or_default();
+        self.drain_accessibility_requests(event, update, (popup, focused), prompt.as_ref());
+        let semantics = build_frame_semantics(
+            self.accessibility_title.clone(),
+            commands,
+            (&controls, popup, prompt),
+            &widgets,
+        );
+        self.publish_accessibility_semantics(semantics, focused);
+        Ok(())
+    }
+
+    #[cfg(target_os = "linux")]
+    fn sync_accessibility_bounds(&mut self, event: Option<&ViewportEvent>) -> Result<(), String> {
+        if matches!(event, Some(ViewportEvent::Resized(_))) {
+            self.accessibility_bounds = self.view.window_screen_bounds()?;
+        }
+        Ok(())
+    }
+
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
+    fn sync_accessibility_bounds(&mut self, _event: Option<&ViewportEvent>) -> Result<(), String> {
+        Ok(())
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+    fn drain_accessibility_requests(
+        &mut self,
+        event: Option<&ViewportEvent>,
+        update: &mut crate::HeadGuiUpdate,
+        state: (bool, bool),
+        prompt: Option<&oblikovati_gui::GuiClosePrompt>,
+    ) {
         #[cfg(target_os = "macos")]
-        if let Some(ViewportEvent::Focus(is_focused)) = event {
+        if let (Some(accessibility), Some(ViewportEvent::Focus(is_focused))) =
+            (self.accessibility.as_mut(), event)
+        {
             accessibility.set_focus(*is_focused);
         }
-        #[cfg(target_os = "linux")]
-        let accessibility = &mut self.accessibility;
+        #[cfg(not(target_os = "macos"))]
+        let _ = event;
+        let (popup, focused) = state;
         let mut context = requests::RequestContext {
             view: &mut self.view,
             gui: &mut self.gui,
@@ -55,39 +88,87 @@ impl NativeHeadWindow {
             update,
             popup,
             focused,
-            prompt: prompt.as_ref(),
+            prompt,
             answered: false,
         };
-        while let Some(request) = accessibility.next_request() {
+        while let Some(request) = next_platform_request(&mut self.accessibility) {
             context.apply(request);
         }
-        let window_width = f64::from(controls.bounds[2][2]).max(1.0);
-        let ui_nodes = crate::runtime::accessibility_ui::collect_command_state_ui_nodes(
-            commands,
-            window_width,
-        );
-        let semantics = FrameSemantics {
-            title: self.accessibility_title.clone(),
-            maximized: commands.window_maximized,
-            enabled: !popup,
-            bounds: controls.bounds.map(|bounds| bounds.map(f64::from)),
-            focused: controls.focused.and_then(frame_control),
-            prompt,
-            ui_nodes,
-        };
-        #[cfg(target_os = "linux")]
-        {
-            let [x1, y1, x2, y2] = self.accessibility_bounds.map(f64::from);
-            accessibility.update(semantics, accesskit::Rect::new(x1, y1, x2, y2), focused);
-        }
-        #[cfg(any(target_os = "windows", target_os = "macos"))]
-        {
-            let _ = (event, focused);
+    }
+
+    #[cfg(target_os = "linux")]
+    fn publish_accessibility_semantics(&mut self, semantics: FrameSemantics, focused: bool) {
+        let [x1, y1, x2, y2] = self.accessibility_bounds.map(f64::from);
+        self.accessibility
+            .update(semantics, accesskit::Rect::new(x1, y1, x2, y2), focused);
+    }
+
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
+    fn publish_accessibility_semantics(&mut self, semantics: FrameSemantics, _focused: bool) {
+        if let Some(accessibility) = self.accessibility.as_mut() {
             accessibility.update(semantics);
         }
-        Ok(())
     }
 }
+
+#[cfg(target_os = "linux")]
+fn next_platform_request(
+    accessibility: &mut crate::accessibility::unix::UnixFrameAccessibility,
+) -> Option<FrameRequest> {
+    accessibility.next_request()
+}
+
+#[cfg(target_os = "windows")]
+fn next_platform_request(
+    accessibility: &mut Option<crate::accessibility::windows::WindowsFrameAccessibility>,
+) -> Option<FrameRequest> {
+    accessibility.as_mut()?.next_request()
+}
+
+#[cfg(target_os = "macos")]
+fn next_platform_request(
+    accessibility: &mut Option<crate::runtime::macos_accessibility::MacosFrameAccessibility>,
+) -> Option<FrameRequest> {
+    accessibility.as_mut()?.next_request()
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+fn build_frame_semantics(
+    title: String,
+    commands: &oblikovati_gui::GuiCommandState,
+    frame: (
+        &oblikovati_gui::GuiWindowControls,
+        bool,
+        Option<oblikovati_gui::GuiClosePrompt>,
+    ),
+    widgets: &[oblikovati_gui::GuiAccessibleWidget],
+) -> FrameSemantics {
+    let (controls, popup, prompt) = frame;
+    let window_width = f64::from(controls.bounds[2][2]).max(1.0);
+    let ui_nodes = collect_native_ui_nodes(widgets, commands, window_width);
+    FrameSemantics {
+        title,
+        maximized: commands.window_maximized,
+        enabled: !popup,
+        bounds: controls.bounds.map(|bounds| bounds.map(f64::from)),
+        focused: controls.focused.and_then(frame_control),
+        prompt,
+        ui_nodes,
+    }
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+fn collect_native_ui_nodes(
+    widgets: &[oblikovati_gui::GuiAccessibleWidget],
+    commands: &oblikovati_gui::GuiCommandState,
+    window_width: f64,
+) -> Vec<UiAccessibleNode> {
+    if !widgets.is_empty() {
+        return crate::runtime::accessibility_ui::collect_gui_widgets_ui_nodes(widgets);
+    }
+    crate::runtime::accessibility_legacy::collect_command_state_ui_nodes(commands, window_width)
+}
+
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 fn focus_target(control: FrameControl) -> oblikovati_gui::GuiAccessibleFocus {
     match control {
@@ -97,6 +178,7 @@ fn focus_target(control: FrameControl) -> oblikovati_gui::GuiAccessibleFocus {
         FrameControl::Answer(choice) => oblikovati_gui::GuiAccessibleFocus::ClosePrompt(choice),
     }
 }
+
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 fn frame_control(index: usize) -> Option<FrameControl> {
     match index {
@@ -106,6 +188,7 @@ fn frame_control(index: usize) -> Option<FrameControl> {
         _ => None,
     }
 }
+
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 fn dispatch_control(control: FrameControl, update: &mut crate::HeadGuiUpdate) {
     match control {
@@ -123,6 +206,11 @@ fn dispatch_control(control: FrameControl, update: &mut crate::HeadGuiUpdate) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use accesskit::Role;
+    use oblikovati_command_core::{PanelControlSpec, PanelSection, PropertyPanelSpec};
+    use oblikovati_foundation::Dimension;
+    use oblikovati_gui::{GuiFrameEngine, GuiFrameRequest};
+
     #[test]
     fn control_actions_use_the_gui_close_and_window_paths() {
         let mut update = crate::HeadGuiUpdate::default();
@@ -151,5 +239,72 @@ mod tests {
                 oblikovati_gui::GuiClosePromptChoice::Cancel
             )
         );
+    }
+
+    #[test]
+    fn native_frame_semantics_publishes_rendered_dialog_ribbon_and_status_bar() {
+        let _lease = crate::test_context::acquire();
+        let mut engine = GuiFrameEngine::new().expect("gui frame engine");
+        let mut spec = PropertyPanelSpec::new("Part.Extrude", "Extrude");
+        spec.sections.push(PanelSection {
+            id: "shape".into(),
+            title: "Shape".into(),
+            collapsed: false,
+            controls: vec![PanelControlSpec::QuantityInput {
+                id: "distance".into(),
+                label: "Distance".into(),
+                dimension: Dimension::Length,
+                expression: "10 mm".into(),
+                parameter_menu: false,
+            }],
+        });
+        engine.open_property_panel(spec);
+        let request = GuiFrameRequest {
+            extent: [1280, 800],
+            events: Vec::new(),
+            commands: oblikovati_gui::GuiCommandState::default(),
+            status: Some("Ready".into()),
+            delta_seconds: 1.0 / 60.0,
+            framebuffer_scale: [1.0, 1.0],
+        };
+        let _ = engine.frame(&request).expect("warm-up frame");
+        let output = engine.frame(&request).expect("rendered frame");
+        let semantics = build_frame_semantics(
+            "Oblikovati".into(),
+            &request.commands,
+            (&output.window_controls, false, None),
+            &output.accessible_widgets,
+        );
+        let tree = semantics.tree();
+        let has_ribbon = tree.nodes.iter().any(|(_, node)| {
+            node.role() == Role::Toolbar
+                && node.label() == Some("Ribbon")
+                && node.bounds().is_some_and(|r| r.x1 > r.x0 && r.y1 > r.y0)
+        });
+        let has_dialog = tree.nodes.iter().any(|(_, node)| {
+            node.role() == Role::Dialog
+                && node.label() == Some("Extrude")
+                && node.bounds().is_some_and(|r| r.x1 > r.x0 && r.y1 > r.y0)
+        });
+        let has_ok = tree.nodes.iter().any(|(_, node)| {
+            node.role() == Role::Button
+                && node.label() == Some("OK")
+                && node.bounds().is_some_and(|r| r.x1 > r.x0 && r.y1 > r.y0)
+        });
+        let has_cancel = tree.nodes.iter().any(|(_, node)| {
+            node.role() == Role::Button
+                && node.label() == Some("Cancel")
+                && node.bounds().is_some_and(|r| r.x1 > r.x0 && r.y1 > r.y0)
+        });
+        let has_status = tree.nodes.iter().any(|(_, node)| {
+            node.role() == Role::Status
+                && node.label() == Some("Ready")
+                && node.bounds().is_some_and(|r| r.x1 > r.x0 && r.y1 > r.y0)
+        });
+        assert!(has_ribbon, "expected Ribbon Toolbar node in native tree");
+        assert!(has_dialog, "expected Extrude Dialog node in native tree");
+        assert!(has_ok, "expected OK Button node in native tree");
+        assert!(has_cancel, "expected Cancel Button node in native tree");
+        assert!(has_status, "expected Ready StatusBar node in native tree");
     }
 }

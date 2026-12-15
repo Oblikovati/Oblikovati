@@ -35,7 +35,7 @@ impl SectionViewDialog {
         let Some(_popup) = ui.begin_popup(LINE_MENU_POPUP) else {
             return;
         };
-        if ui.menu_item("Continue")
+        if crate::accessibility::menu_item(ui, "Continue")
             && let SectionStage::DrawCuttingLine { points_mm } = self.stage.clone()
             && points_mm.len() >= 2
         {
@@ -47,7 +47,7 @@ impl SectionViewDialog {
             self.dock_state.set_open(true);
             self.preview_dirty = true;
         }
-        if ui.menu_item("Cancel") {
+        if crate::accessibility::menu_item(ui, "Cancel") {
             self.cancel(actions);
         }
     }
@@ -61,37 +61,62 @@ impl SectionViewDialog {
         let mut cancelled = false;
         let mut changed = false;
         Self::dockable_window(ui, "Section View", &mut open).build(|| {
+            crate::accessibility::record_dialog(ui, "Section View");
             ui.input_text("View Identifier", &mut self.identifier)
                 .build();
-            if ui.checkbox("Scale from Base", &mut self.scale_from_base) {
+            crate::accessibility::record_input(ui, "View Identifier", true);
+            if crate::accessibility::checkbox(
+                ui,
+                "Scale from Base",
+                &mut self.scale_from_base,
+                true,
+            ) {
                 if self.scale_from_base {
                     self.scale = self.parent_scale;
                     self.scale_text = format_scale(self.scale);
                 }
                 changed = true;
             }
-            let scale_disabled = ui.begin_disabled(self.scale_from_base);
-            changed |= self.scale_combo(ui);
+            let scale_enabled = !self.scale_from_base;
+            let scale_disabled = ui.begin_disabled(!scale_enabled);
+            changed |= self.scale_combo(ui, scale_enabled);
             drop(scale_disabled);
-            if ui.checkbox("Style from Base", &mut self.style_from_base) {
+            if crate::accessibility::checkbox(
+                ui,
+                "Style from Base",
+                &mut self.style_from_base,
+                true,
+            ) {
                 changed = true;
             }
             ui.text("Style");
-            let style_disabled = ui.begin_disabled(self.style_from_base);
+            let style_enabled = !self.style_from_base;
+            let style_disabled = ui.begin_disabled(!style_enabled);
             for (idx, (label, _)) in STYLES.iter().enumerate() {
                 if idx > 0 {
                     ui.same_line();
                 }
-                if ui.radio_button(label, &mut self.style, idx) {
+                if crate::accessibility::radio_button(
+                    ui,
+                    label,
+                    &mut self.style,
+                    idx,
+                    style_enabled,
+                ) {
                     changed = true;
                 }
             }
             drop(style_disabled);
-            ui.checkbox("Toggle Label Visibility", &mut self.show_label);
+            crate::accessibility::checkbox(
+                ui,
+                "Toggle Label Visibility",
+                &mut self.show_label,
+                true,
+            );
             ui.separator();
             changed |= self.section_option_controls(ui, true);
             ui.separator();
-            if crate::widget_abi::button(ui, "Cancel", [80., 0.])
+            if crate::accessibility::button(ui, "Cancel", [80., 0.], true)
                 || (ui.is_window_focused() && ui.is_key_pressed_no_repeat(Key::Escape))
             {
                 cancelled = true;
@@ -119,13 +144,14 @@ impl SectionViewDialog {
         let mut confirm = false;
         let mut cancel = false;
         Self::dockable_window(ui, "Edit Section Properties", &mut open).build(|| {
+            crate::accessibility::record_dialog(ui, "Edit Section Properties");
             self.section_option_controls(ui, false);
             ui.separator();
-            if crate::widget_abi::button(ui, "OK", [80., 0.]) {
+            if crate::accessibility::button(ui, "OK", [80., 0.], true) {
                 confirm = true;
             }
             ui.same_line();
-            if crate::widget_abi::button(ui, "Cancel", [80., 0.])
+            if crate::accessibility::button(ui, "Cancel", [80., 0.], true)
                 || (ui.is_window_focused() && ui.is_key_pressed_no_repeat(Key::Escape))
             {
                 cancel = true;
@@ -175,23 +201,25 @@ impl SectionViewDialog {
         let mut confirm = false;
         let mut cancel = false;
         Self::dockable_window(ui, "Change Arrowhead", &mut open).build(|| {
+            crate::accessibility::record_dialog(ui, "Change Arrowhead");
             ui.text("Arrowhead Style");
             for style in SectionArrowheadStyle::ALL {
                 let selected = self.arrowhead_choice == style;
-                if ui
+                let picked = ui
                     .selectable_config(style.label())
                     .selected(selected)
-                    .build()
-                {
+                    .build();
+                crate::accessibility::record_list_item(ui, style.label(), true);
+                if picked {
                     self.arrowhead_choice = style;
                 }
             }
             ui.separator();
-            if crate::widget_abi::button(ui, "OK", [80., 0.]) {
+            if crate::accessibility::button(ui, "OK", [80., 0.], true) {
                 confirm = true;
             }
             ui.same_line();
-            if crate::widget_abi::button(ui, "Cancel", [80., 0.])
+            if crate::accessibility::button(ui, "Cancel", [80., 0.], true)
                 || (ui.is_window_focused() && ui.is_key_pressed_no_repeat(Key::Escape))
             {
                 cancel = true;
@@ -223,9 +251,10 @@ impl SectionViewDialog {
         let mut open = true;
         let mut finish = false;
         Self::dockable_window(ui, "Drawing Sketch", &mut open).build(|| {
+            crate::accessibility::record_dialog(ui, "Drawing Sketch");
             ui.text(format!("Cutting Line Sketch: {sketch_name}"));
             ui.separator();
-            if crate::widget_abi::button(ui, "Finish Sketch", [130., 0.]) {
+            if crate::accessibility::button(ui, "Finish Sketch", [130., 0.], true) {
                 finish = true;
             }
         });
@@ -242,23 +271,37 @@ impl SectionViewDialog {
             .position(|(_, m)| *m == self.depth_mode)
             .unwrap_or(0);
         let depth_labels = DEPTH_MODES.map(|(l, _)| l);
-        if ui.combo_simple_string("Section Depth", &mut depth_idx, &depth_labels) {
+        if crate::accessibility::combo_simple_string(
+            ui,
+            "Section Depth",
+            &mut depth_idx,
+            &depth_labels,
+            true,
+        ) {
             self.depth_mode = DEPTH_MODES[depth_idx].1;
             changed = true;
         }
-        let dist_disabled = ui.begin_disabled(self.depth_mode == SectionDepthMode::Full);
+        let dist_enabled = self.depth_mode != SectionDepthMode::Full;
+        let dist_disabled = ui.begin_disabled(!dist_enabled);
         if ui.input_text("Distance", &mut self.depth_text).build() {
             changed = true;
         }
+        crate::accessibility::record_input(ui, "Distance", dist_enabled);
         drop(dist_disabled);
-        if ui.checkbox("Include Slice", &mut self.include_slice) {
+        if crate::accessibility::checkbox(ui, "Include Slice", &mut self.include_slice, true) {
             if !self.include_slice {
                 self.slice_whole_part = false;
             }
             changed = true;
         }
-        let slice_disabled = ui.begin_disabled(!self.include_slice);
-        if ui.checkbox("Slice The Whole Part", &mut self.slice_whole_part) {
+        let slice_enabled = self.include_slice;
+        let slice_disabled = ui.begin_disabled(!slice_enabled);
+        if crate::accessibility::checkbox(
+            ui,
+            "Slice The Whole Part",
+            &mut self.slice_whole_part,
+            slice_enabled,
+        ) {
             changed = true;
         }
         drop(slice_disabled);
@@ -267,7 +310,13 @@ impl SectionViewDialog {
             .position(|(_, m)| *m == self.method)
             .unwrap_or(0);
         let method_labels = METHODS.map(|(l, _)| l);
-        if ui.combo_simple_string("Method", &mut method_idx, &method_labels) {
+        if crate::accessibility::combo_simple_string(
+            ui,
+            "Method",
+            &mut method_idx,
+            &method_labels,
+            true,
+        ) {
             self.method = METHODS[method_idx].1;
             changed = true;
         }
@@ -276,7 +325,13 @@ impl SectionViewDialog {
             .position(|(_, c)| *c == self.cut_edges)
             .unwrap_or(0);
         let cut_labels = CUT_EDGES.map(|(l, _)| l);
-        if ui.combo_simple_string("Cut Edges", &mut cut_idx, &cut_labels) {
+        if crate::accessibility::combo_simple_string(
+            ui,
+            "Cut Edges",
+            &mut cut_idx,
+            &cut_labels,
+            true,
+        ) {
             self.cut_edges = CUT_EDGES[cut_idx].1;
             changed = true;
         }
@@ -285,7 +340,13 @@ impl SectionViewDialog {
                 .iter()
                 .position(|(_, m)| *m == self.view_projection)
                 .unwrap_or(0);
-            if ui.combo_simple_string("View Projection", &mut proj_idx, &method_labels) {
+            if crate::accessibility::combo_simple_string(
+                ui,
+                "View Projection",
+                &mut proj_idx,
+                &method_labels,
+                true,
+            ) {
                 self.view_projection = METHODS[proj_idx].1;
                 changed = true;
             }
@@ -293,14 +354,14 @@ impl SectionViewDialog {
         changed
     }
 
-    fn scale_combo(&mut self, ui: &Ui) -> bool {
+    fn scale_combo(&mut self, ui: &Ui, enabled: bool) -> bool {
         let mut changed = false;
         let mut preset = SCALE_PRESETS
             .iter()
             .position(|(_, value)| (*value - self.scale).abs() < 1e-6)
             .unwrap_or(2);
         let labels = SCALE_PRESETS.map(|(label, _)| label);
-        if ui.combo_simple_string("Scale", &mut preset, &labels) {
+        if crate::accessibility::combo_simple_string(ui, "Scale", &mut preset, &labels, enabled) {
             self.scale = SCALE_PRESETS[preset].1;
             self.scale_text = format_scale(self.scale);
             changed = true;
@@ -326,7 +387,7 @@ impl SectionViewDialog {
         let Some((drawing, spec)) = super::find_section_spec(state, view_name) else {
             return;
         };
-        if ui.menu_item("Reverse Direction") {
+        if crate::accessibility::menu_item(ui, "Reverse Direction") {
             let mut req = empty_props_edit(drawing, view_name.to_owned());
             req.reversed = Some(!spec.reversed);
             let action =
@@ -335,11 +396,7 @@ impl SectionViewDialog {
                 actions.push(action);
             }
         }
-        if ui
-            .menu_item_config("Show Entire Line")
-            .selected(spec.show_entire_line)
-            .build()
-        {
+        if crate::accessibility::menu_item_selected(ui, "Show Entire Line", spec.show_entire_line) {
             let mut req = empty_props_edit(drawing, view_name.to_owned());
             req.show_entire_line = Some(!spec.show_entire_line);
             let action =
@@ -349,19 +406,19 @@ impl SectionViewDialog {
             }
         }
         ui.separator();
-        if ui.menu_item("Edit Section Properties") {
+        if crate::accessibility::menu_item(ui, "Edit Section Properties") {
             self.open_edit_properties(state, view_name);
         }
-        if ui.menu_item("Edit 1st Arrowhead") {
+        if crate::accessibility::menu_item(ui, "Edit 1st Arrowhead") {
             self.open_change_arrowhead(state, view_name, ArrowheadEnd::First);
         }
-        if ui.menu_item("Edit 2nd Arrowhead") {
+        if crate::accessibility::menu_item(ui, "Edit 2nd Arrowhead") {
             self.open_change_arrowhead(state, view_name, ArrowheadEnd::Second);
         }
-        if ui.menu_item("Edit") {
+        if crate::accessibility::menu_item(ui, "Edit") {
             self.open_edit_sketch(state, view_name);
         }
-        if ui.menu_item("Edit View") {
+        if crate::accessibility::menu_item(ui, "Edit View") {
             base_view.open_edit(state, view_name);
         }
     }

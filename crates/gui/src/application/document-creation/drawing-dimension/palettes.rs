@@ -77,6 +77,7 @@ impl ChangeArrowheadPalette {
             .begin()
             && let Some(dim) = self.working.as_mut()
         {
+            crate::accessibility::record_dialog(ui, CHANGE_ARROWHEAD_WINDOW);
             let current = match end {
                 ArrowheadEnd::First => &mut dim.first_arrowhead_style,
                 ArrowheadEnd::Second => &mut dim.second_arrowhead_style,
@@ -88,17 +89,19 @@ impl ChangeArrowheadPalette {
                 imgui::ComboBoxFlags::HEIGHT_LARGEST,
             ) {
                 for style in DrawingArrowheadStyle::ALL {
-                    if ui
+                    let picked = ui
                         .selectable_config(style.label())
                         .selected(*current == style)
-                        .build()
-                    {
+                        .build();
+                    crate::accessibility::record_list_item(ui, style.label(), true);
+                    if picked {
                         *current = style;
                     }
                 }
             }
+            crate::accessibility::record_list_item(ui, "Style", true);
             ui.same_line();
-            if ui.button("OK") {
+            if crate::accessibility::button(ui, "OK", [0., 0.], true) {
                 let committed = dim.clone();
                 actions.push(GuiShellAction::DrawingDimension(
                     GuiDrawingDimensionAction::Update {
@@ -142,11 +145,12 @@ impl MoveDimensionNoticeDialog {
             .size([380.0, 130.0], imgui::Condition::FirstUseEver)
             .begin()
         {
+            crate::accessibility::record_dialog(ui, MOVE_DIMENSION_ERROR_WINDOW);
             ui.text_wrapped(
                 "Valid attachment points could not be found. The dimension cannot be moved to this view.",
             );
             ui.separator();
-            if ui.button("Cancel") {
+            if crate::accessibility::button(ui, "Cancel", [0., 0.], true) {
                 self.open = false;
             }
         }

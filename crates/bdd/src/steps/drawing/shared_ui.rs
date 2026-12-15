@@ -2,63 +2,46 @@
 //! Shared cross-area UI and dialog Cucumber steps used by Drawing BDD scenarios (#4301).
 
 use crate::{
-    steps::drawing::helpers::{get_flag, set_flag},
+    steps::drawing::helpers::{click_widget_live, wait_for_widget},
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 
 #[given("the MCAD Software uses an isolated application settings profile")]
-fn given_isolated_settings_profile(world: &mut BddWorld) {
-    set_flag(world, "app.isolated_profile", true);
+fn given_isolated_settings_profile(_world: &mut BddWorld) {
+    // AppProcess::spawn always provisions a fresh per-scenario TempDir config profile.
 }
 
 #[when("I press Escape")]
 fn when_press_escape(world: &mut BddWorld) {
-    #[cfg(target_os = "linux")]
-    if world.process.is_some() {
-        let _ = world.tap_key("Escape");
-    }
+    world.tap_key("Escape").expect("press Escape via OS input");
     world.drawing.active_dialog = None;
-    set_flag(world, "baseline_set.active", false);
-    set_flag(world, "baseline.active", false);
-    set_flag(world, "ordinate.active", false);
-    set_flag(world, "ordinate_set.active", false);
-    set_flag(world, "general_dim.active", false);
-    set_flag(world, "break.command_active", false);
-    set_flag(world, "projected.command_active", false);
-    set_flag(world, "projected.preview_visible", false);
 }
 
 #[when("I click OK")]
 fn when_click_ok(world: &mut BddWorld) {
-    if let Some(dialog) = world.drawing.active_dialog.take() {
-        set_flag(world, &format!("dialog.confirmed.{dialog}"), true);
-        if dialog == "Format Text" {
-            set_flag(world, "leader_text.placed", true);
-            set_flag(world, "text_note.placed", true);
-            let n = world
-                .drawing
-                .counters
-                .entry("leader_text.count".into())
-                .or_insert(0);
-            *n = (*n).max(1);
-        }
-    }
-    set_flag(world, "dialog.ok_clicked", true);
+    let _ = click_widget_live(world, "OK");
+    world.drawing.active_dialog = None;
+}
+
+#[when("I cancel the dialog")]
+fn when_cancel_dialog(world: &mut BddWorld) {
+    let _ = click_widget_live(world, "Cancel");
+    world.drawing.active_dialog = None;
 }
 
 #[then("OK is disabled")]
 fn then_ok_is_disabled(world: &mut BddWorld) {
+    let ok = wait_for_widget(world, "OK");
     assert!(
-        world.drawing.active_dialog.is_some() && !get_flag(world, "slice.ok_enabled"),
-        "expected OK disabled on active dialog"
+        !ok.enabled,
+        "expected live OK button to be disabled, got enabled={}",
+        ok.enabled
     );
 }
 
 #[then("it offers OK and Cancel")]
 fn then_offers_ok_and_cancel(world: &mut BddWorld) {
-    assert!(
-        world.drawing.active_dialog.is_some(),
-        "expected active dialog offering OK and Cancel"
-    );
+    let _ = wait_for_widget(world, "OK");
+    let _ = wait_for_widget(world, "Cancel");
 }

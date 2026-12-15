@@ -105,6 +105,7 @@ impl DimensionFormatTextDialog {
             )
             .begin();
         if let Some(_win) = _token {
+            crate::accessibility::record_dialog(ui, DIM_FORMAT_TEXT_WINDOW);
             super::leader_text::format_text_dialog::draw_format_text_toolbar(
                 ui,
                 &mut self.preset,
@@ -125,9 +126,10 @@ impl DimensionFormatTextDialog {
                     [396.0, 92.0],
                 )
                 .build();
+                crate::accessibility::record_input(ui, "Format Text Body", true);
             }
             ui.separator();
-            if ui.button("OK") {
+            if crate::accessibility::button(ui, "OK", [0., 0.], true) {
                 if let Some(dim) = self.working.clone() {
                     actions.push(GuiShellAction::DrawingDimension(
                         GuiDrawingDimensionAction::Update {
@@ -140,7 +142,7 @@ impl DimensionFormatTextDialog {
                 closed = true;
             }
             ui.same_line();
-            if ui.button("Cancel")
+            if crate::accessibility::button(ui, "Cancel", [0., 0.], true)
                 || (!ui.io().want_capture_keyboard && ui.is_key_pressed(imgui::Key::Escape))
             {
                 self.close();

@@ -4,6 +4,7 @@
 use oblikovati_api::wire::*;
 use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
 use serde_json::{Value, json};
+use std::f64::consts::TAU;
 
 fn call(
     doc: &mut DrawingDocument,
@@ -31,8 +32,16 @@ fn call_err(doc: &mut DrawingDocument, method: &str, payload: Value) -> String {
         .to_string()
 }
 
+fn temp_dxf_path(tag: &str) -> std::path::PathBuf {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("clock")
+        .as_nanos();
+    std::env::temp_dir().join(format!("obk_drawing_{tag}_{nanos}.dxf"))
+}
+
 #[test]
-fn sheet_formats_and_dxf_decline_work_over_drawing_slice() {
+fn sheet_formats_and_real_dxf_export_work_over_drawing_slice() {
     let mut doc = DrawingDocument::new();
     let listed = call(
         &mut doc,
@@ -71,16 +80,73 @@ fn sheet_formats_and_dxf_decline_work_over_drawing_slice() {
     );
     assert!(missing_fmt.contains("NoSuchFormat"), "{missing_fmt}");
 
-    let dxf_err = DrawingCommandSlice::dispatch_query_with_params(
+    // Add a draft view + circular breakout sketch + dimension + note, then export real DXF.
+    call(
+        &mut doc,
+        &[],
+        METHOD_DRAWING_VIEWS_ADD_DRAFT,
+        json!({ "name": "DraftDxf", "centerXmm": 120.0, "centerYmm": 100.0, "widthMm": 60.0, "heightMm": 40.0 }),
+    );
+    call(
+        &mut doc,
+        &[],
+        METHOD_DRAWING_VIEWS_ADD_BREAKOUT,
+        json!({ "parentView": "DraftDxf", "boundaryXmm": 125.0, "boundaryYmm": 95.0, "radiusMm": 6.0 }),
+    );
+    call(
+        &mut doc,
+        &[],
+        METHOD_DRAWING_DIMENSIONS_ADD_LINEAR,
+        json!({ "name": "D1", "viewName": "DraftDxf", "type": "horizontal", "x1": 90.0, "y1": 80.0, "x2": 150.0, "y2": 80.0 }),
+    );
+    call(
+        &mut doc,
+        &[],
+        METHOD_DRAWING_ANNOTATIONS_ADD_NOTE,
+        json!({ "name": "N1", "xmm": 200.0, "ymm": 200.0, "text": "BREAK SHARP EDGES" }),
+    );
+
+    // Empty path must fail with offending value.
+    let empty_err = DrawingCommandSlice::dispatch_query_with_params(
         &doc,
         None,
         &[],
         METHOD_DRAWING_EXPORT_DXF,
-        r#"{"path":"out.dxf"}"#,
+        r#"{"path":"   "}"#,
     )
-    .expect_err("expected DXF decline")
+    .expect_err("expected empty path error")
     .to_string();
-    assert!(dxf_err.contains("out.dxf"), "{dxf_err}");
+    assert!(empty_err.contains("non-empty DXF file path"), "{empty_err}");
+
+    // Duplicate mutation dispatch must not exist; exportDXF is query-only.
+    let dup_err = call_err(
+        &mut doc,
+        METHOD_DRAWING_EXPORT_DXF,
+        json!({ "path": "x.dxf" }),
+    );
+    assert!(dup_err.contains("supported drawing.* method"), "{dup_err}");
+
+    let out_path = temp_dxf_path("sheet");
+    let res = query(
+        &doc,
+        &[],
+        METHOD_DRAWING_EXPORT_DXF,
+        json!({ "path": out_path.to_string_lossy(), "version": "R2010" }),
+    );
+    assert_eq!(res["path"], out_path.to_string_lossy().as_ref());
+    // 4 border lines + 4 draft lines + 1 circle + 2 dim entities + 1 note text = 12 entities.
+    assert_eq!(res["entities"].as_i64().unwrap(), 12);
+
+    let dxf = std::fs::read_to_string(&out_path).expect("read exported DXF");
+    let _ = std::fs::remove_file(&out_path);
+    assert!(dxf.contains("0\nSECTION\n2\nHEADER\n"));
+    assert!(dxf.contains("AC1024"));
+    assert!(dxf.contains("0\nSECTION\n2\nENTITIES\n"));
+    assert!(dxf.contains("0\nLINE\n8\nBORDER\n"));
+    assert!(dxf.contains("0\nCIRCLE\n8\nVISIBLE\n"));
+    assert!(dxf.contains("0\nTEXT\n8\nANNOTATIONS\n"));
+    assert!(dxf.contains("BREAK SHARP EDGES"));
+    assert!(dxf.ends_with("0\nENDSEC\n0\nEOF\n"));
 }
 
 #[test]
@@ -103,16 +169,32 @@ fn draft_view_and_extended_dimensions_round_trip() {
     );
     assert_eq!(curves["segments"].as_array().unwrap().len(), 4);
 
+    // 90° between right edge (x=130) and top edge (y=140).
     let ang = call(
         &mut doc,
         &[],
         METHOD_DRAWING_DIMENSIONS_ADD_ANGULAR,
-        json!({ "name": "Ang1", "viewName": "Draft1", "x1": 120.0, "y1": 120.0, "x2": 100.0, "y2": 140.0 }),
+        json!({ "name": "Ang1", "viewName": "Draft1", "x1": 130.0, "y1": 120.0, "x2": 100.0, "y2": 140.0 }),
     );
     assert_eq!(ang["dimension"]["type"], "angular");
     assert!((ang["dimension"]["valueDeg"].as_f64().unwrap() - 90.0).abs() < 1e-6);
     assert_eq!(ang["dimension"]["text"], "90.00°");
 
+    // Without any circular/arc curve, addArcLength must return a clear error with offending pick.
+    let no_arc_err = call_err(
+        &mut doc,
+        METHOD_DRAWING_DIMENSIONS_ADD_ARC_LENGTH,
+        json!({ "name": "NoArc", "viewName": "Draft1", "pickXmm": 110.0, "pickYmm": 120.0 }),
+    );
+    assert!(no_arc_err.contains("110.0"), "{no_arc_err}");
+
+    // Add a circular sketch (r=10 mm) via breakout and verify full circumference 2*pi*10.
+    call(
+        &mut doc,
+        &[],
+        METHOD_DRAWING_VIEWS_ADD_BREAKOUT,
+        json!({ "parentView": "Draft1", "boundaryXmm": 100.0, "boundaryYmm": 120.0, "radiusMm": 10.0 }),
+    );
     let arc = call(
         &mut doc,
         &[],
@@ -120,8 +202,8 @@ fn draft_view_and_extended_dimensions_round_trip() {
         json!({ "name": "Arc1", "viewName": "Draft1", "pickXmm": 110.0, "pickYmm": 120.0 }),
     );
     assert_eq!(arc["dimension"]["type"], "arcLength");
-    let expected_arc = std::f64::consts::FRAC_PI_2 * 10.0;
-    assert!((arc["dimension"]["valueMm"].as_f64().unwrap() - expected_arc).abs() < 1e-6);
+    let expected_circ = TAU * 10.0;
+    assert!((arc["dimension"]["valueMm"].as_f64().unwrap() - expected_circ).abs() < 1e-6);
 
     let params = vec![("Width".to_owned(), 40.0), ("Height".to_owned(), 30.0)];
     let retr_list = query(
@@ -160,6 +242,20 @@ fn markup_annotations_handle_valid_and_invalid_inputs() {
         METHOD_DRAWING_VIEWS_ADD_DRAFT,
         json!({ "name": "Front", "centerXmm": 100.0, "centerYmm": 100.0, "widthMm": 50.0, "heightMm": 50.0 }),
     );
+    // Add two distinct circles via breakouts (r=8 at (112,106) and r=4 at (90,96)).
+    call(
+        &mut doc,
+        &[],
+        METHOD_DRAWING_VIEWS_ADD_BREAKOUT,
+        json!({ "parentView": "Front", "boundaryXmm": 112.0, "boundaryYmm": 106.0, "radiusMm": 8.0 }),
+    );
+    call(
+        &mut doc,
+        &[],
+        METHOD_DRAWING_VIEWS_ADD_BREAKOUT,
+        json!({ "parentView": "Front", "boundaryXmm": 90.0, "boundaryYmm": 96.0, "radiusMm": 4.0 }),
+    );
+
     let cog = call(
         &mut doc,
         &[],
@@ -175,6 +271,7 @@ fn markup_annotations_handle_valid_and_invalid_inputs() {
         METHOD_DRAWING_ANNOTATIONS_ADD_CENTER_MARKS,
         json!({ "viewName": "Front" }),
     );
+    assert_eq!(cm["annotations"].as_array().unwrap().len(), 2);
     assert_eq!(cm["annotations"][0]["kind"], "centerMark");
 
     let bal = call(
@@ -194,16 +291,17 @@ fn markup_annotations_handle_valid_and_invalid_inputs() {
         json!({ "viewName": "Front", "xmm": 200.0, "ymm": 180.0 }),
     );
     assert_eq!(ht["annotation"]["kind"], "holeTable");
-    assert_eq!(ht["annotation"]["rowCount"], 1);
+    assert_eq!(ht["annotation"]["rowCount"], 2);
+    assert!(ht["annotation"]["tag"].as_str().unwrap().contains("Ø16.00"));
 
     let hn = call(
         &mut doc,
         &[],
         METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_NOTES,
-        json!({ "viewName": "Front", "quantity": "combined", "format": "2x Ø8 THRU" }),
+        json!({ "viewName": "Front", "quantity": "combined" }),
     );
     assert_eq!(hn["annotation"]["kind"], "holeNote");
-    assert_eq!(hn["annotation"]["tag"], "2x Ø8 THRU");
+    assert_eq!(hn["annotation"]["tag"], "2x Ø16.00");
 
     let ch = call(
         &mut doc,
@@ -212,6 +310,7 @@ fn markup_annotations_handle_valid_and_invalid_inputs() {
         json!({ "viewName": "Front", "edgeA": "e1", "edgeB": "e2" }),
     );
     assert_eq!(ch["annotation"]["kind"], "chamferNote");
+    assert_eq!(ch["annotation"]["tag"], "50.00 x 90.0°");
 
     let bn = call(
         &mut doc,
@@ -220,6 +319,7 @@ fn markup_annotations_handle_valid_and_invalid_inputs() {
         json!({ "viewName": "Front", "bendEdge": "b1" }),
     );
     assert_eq!(bn["annotation"]["kind"], "bendNote");
+    assert!(bn["annotation"]["tag"].as_str().unwrap().contains("R8.00"));
 
     assert!(
         call_err(
@@ -237,20 +337,22 @@ fn markup_annotations_handle_valid_and_invalid_inputs() {
         )
         .contains("perHole|combined")
     );
-    assert!(
-        call_err(
-            &mut doc,
-            METHOD_DRAWING_ANNOTATIONS_ADD_CHAMFER_NOTE,
-            json!({ "viewName": "Front", "edgeA": "e1", "edgeB": "" })
-        )
-        .contains("edgeA")
+    let ch_err = call_err(
+        &mut doc,
+        METHOD_DRAWING_ANNOTATIONS_ADD_CHAMFER_NOTE,
+        json!({ "viewName": "Front", "edgeA": "e1", "edgeB": "" }),
     );
     assert!(
-        call_err(
-            &mut doc,
-            METHOD_DRAWING_ANNOTATIONS_ADD_BEND_NOTE,
-            json!({ "viewName": "Front", "bendEdge": "" })
-        )
-        .contains("bendEdge")
+        ch_err.contains("edgeA=\"e1\"") && ch_err.contains("edgeB=\"\""),
+        "{ch_err}"
+    );
+    let bn_err = call_err(
+        &mut doc,
+        METHOD_DRAWING_ANNOTATIONS_ADD_BEND_NOTE,
+        json!({ "viewName": "Front", "bendEdge": "" }),
+    );
+    assert!(
+        bn_err.contains("bendEdge") && bn_err.contains("\"\""),
+        "{bn_err}"
     );
 }

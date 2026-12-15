@@ -328,24 +328,22 @@ impl BaselineDimensionTool {
         match self.stage {
             BaselineDimensionStage::SelectGeometry => {
                 let can_continue = self.selected_edges.len() >= 2;
-                if ui
-                    .menu_item_config("Continue")
-                    .enabled(can_continue)
-                    .build()
-                {
+                if crate::accessibility::menu_item_enabled(ui, "Continue", can_continue) {
                     self.continue_to_location();
                 }
-                if ui.menu_item("Cancel") {
+                if crate::accessibility::menu_item(ui, "Cancel") {
                     self.cancel();
                 }
             }
             BaselineDimensionStage::PickLocation => {
-                if ui.menu_item("Cancel") {
+                if crate::accessibility::menu_item(ui, "Cancel") {
                     self.cancel();
                 }
             }
             BaselineDimensionStage::AddGeometry | BaselineDimensionStage::AddMemberToSet { .. } => {
-                if ui.menu_item("Done") || ui.menu_item("Cancel") {
+                let done = crate::accessibility::menu_item(ui, "Done");
+                let cancel = crate::accessibility::menu_item(ui, "Cancel");
+                if done || cancel {
                     self.cancel();
                 }
             }
@@ -353,7 +351,7 @@ impl BaselineDimensionTool {
         }
         ui.separator();
         for item in ["Zoom", "Pan", "Previous View", "How To"] {
-            let _ = ui.menu_item(item);
+            let _ = crate::accessibility::menu_item(ui, item);
         }
     }
 }

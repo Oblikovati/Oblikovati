@@ -1,0 +1,267 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Windows Win32 (`user32.dll`) and macOS CoreGraphics (`CGEvent`) native input script builders
+//! for cross-platform `crates/bdd` dispatch (#4301).
+
+#[cfg(any(target_os = "windows", test))]
+pub(crate) mod win32_scripts {
+    use crate::{
+        input_actions::{
+            KEYSYM_ALT_L, KEYSYM_BACKSPACE, KEYSYM_CONTROL_L, KEYSYM_DELETE, KEYSYM_ESCAPE,
+            KEYSYM_RETURN, KEYSYM_SHIFT_L, KEYSYM_TAB, interpolate_drag_points,
+        },
+        input_platform::PointerAction,
+    };
+
+    const WIN32_USER32_PREAMBLE: &str = r#"Add-Type -TypeDefinition '
+using System;
+using System.Runtime.InteropServices;
+public static class ObkWin32Input {
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, int d, UIntPtr e);
+  [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint f, UIntPtr e);
+}'; "#;
+
+    pub(crate) fn win32_pointer_script(action: PointerAction, pos: [i16; 2]) -> String {
+        let (x, y) = (pos[0], pos[1]);
+        let body = match action {
+            PointerAction::Click => {
+                "[ObkWin32Input]::mouse_event(2,0,0,0,[UIntPtr]::Zero); [ObkWin32Input]::mouse_event(4,0,0,0,[UIntPtr]::Zero)"
+            }
+            PointerAction::DoubleClick => {
+                "[ObkWin32Input]::mouse_event(2,0,0,0,[UIntPtr]::Zero); [ObkWin32Input]::mouse_event(4,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 40; [ObkWin32Input]::mouse_event(2,0,0,0,[UIntPtr]::Zero); [ObkWin32Input]::mouse_event(4,0,0,0,[UIntPtr]::Zero)"
+            }
+            PointerAction::RightClick => {
+                "[ObkWin32Input]::mouse_event(8,0,0,0,[UIntPtr]::Zero); [ObkWin32Input]::mouse_event(16,0,0,0,[UIntPtr]::Zero)"
+            }
+        };
+        format!("{WIN32_USER32_PREAMBLE}[ObkWin32Input]::SetCursorPos({x},{y}) | Out-Null; {body}")
+    }
+
+    pub(crate) fn win32_scroll_script(pos: [i16; 2], notches: i32) -> String {
+        let wheel_delta = notches.saturating_mul(120);
+        format!(
+            "{WIN32_USER32_PREAMBLE}[ObkWin32Input]::SetCursorPos({},{}) | Out-Null; [ObkWin32Input]::mouse_event(2048,0,0,{wheel_delta},[UIntPtr]::Zero)",
+            pos[0], pos[1]
+        )
+    }
+
+    pub(crate) fn win32_drag_script(from: [i16; 2], to: [i16; 2], steps: usize) -> String {
+        let mut cmds = vec![
+            format!(
+                "[ObkWin32Input]::SetCursorPos({},{}) | Out-Null",
+                from[0], from[1]
+            ),
+            "[ObkWin32Input]::mouse_event(2,0,0,0,[UIntPtr]::Zero)".into(),
+        ];
+        for pt in interpolate_drag_points(from, to, steps) {
+            cmds.push(format!(
+                "[ObkWin32Input]::SetCursorPos({},{}) | Out-Null; Start-Sleep -Milliseconds 5",
+                pt[0], pt[1]
+            ));
+        }
+        cmds.push("[ObkWin32Input]::mouse_event(4,0,0,0,[UIntPtr]::Zero)".into());
+        format!("{WIN32_USER32_PREAMBLE}{}", cmds.join("; "))
+    }
+
+    pub(crate) fn win32_key_combo_script(modifiers: &[u32], keysym: u32) -> Result<String, String> {
+        let mod_vks: Vec<u8> = modifiers
+            .iter()
+            .map(|&s| win32_vk_code(s))
+            .collect::<Result<_, _>>()?;
+        let main_vk = win32_vk_code(keysym)?;
+        let mut cmds = Vec::new();
+        for &vk in &mod_vks {
+            cmds.push(format!(
+                "[ObkWin32Input]::keybd_event({vk},0,0,[UIntPtr]::Zero)"
+            ));
+        }
+        cmds.push(format!(
+            "[ObkWin32Input]::keybd_event({main_vk},0,0,[UIntPtr]::Zero)"
+        ));
+        cmds.push(format!(
+            "[ObkWin32Input]::keybd_event({main_vk},0,2,[UIntPtr]::Zero)"
+        ));
+        for &vk in mod_vks.iter().rev() {
+            cmds.push(format!(
+                "[ObkWin32Input]::keybd_event({vk},0,2,[UIntPtr]::Zero)"
+            ));
+        }
+        Ok(format!("{WIN32_USER32_PREAMBLE}{}", cmds.join("; ")))
+    }
+
+    const WIN32_SPECIAL_VKS: &[(u32, u8)] = &[
+        (KEYSYM_RETURN, 0x0D),
+        (KEYSYM_ESCAPE, 0x1B),
+        (KEYSYM_TAB, 0x09),
+        (KEYSYM_BACKSPACE, 0x08),
+        (KEYSYM_DELETE, 0x2E),
+        (KEYSYM_SHIFT_L, 0x10),
+        (KEYSYM_CONTROL_L, 0x11),
+        (KEYSYM_ALT_L, 0x12),
+        (0x20, 0x20),
+        (0x2C, 0xBC),
+        (0x2D, 0xBD),
+        (0x2E, 0xBE),
+    ];
+
+    pub(crate) fn win32_vk_code(keysym: u32) -> Result<u8, String> {
+        if let Some(&(_, vk)) = WIN32_SPECIAL_VKS.iter().find(|&&(k, _)| k == keysym) {
+            return Ok(vk);
+        }
+        match keysym {
+            0x30..=0x39 | 0x41..=0x5A => Ok(keysym as u8),
+            0x61..=0x7A => Ok((keysym - 0x20) as u8),
+            other => Err(format!(
+                "Win32 virtual-key code not mapped for keysym {other:#x}"
+            )),
+        }
+    }
+}
+
+#[cfg(any(target_os = "macos", test))]
+pub(crate) mod macos_scripts {
+    use crate::{
+        input_actions::{
+            KEYSYM_ALT_L, KEYSYM_BACKSPACE, KEYSYM_CONTROL_L, KEYSYM_DELETE, KEYSYM_ESCAPE,
+            KEYSYM_RETURN, KEYSYM_SHIFT_L, KEYSYM_TAB, interpolate_drag_points,
+        },
+        input_platform::PointerAction,
+    };
+
+    const MACOS_CG_PREAMBLE: &str = "ObjC.import('CoreGraphics'); ";
+
+    pub(crate) fn macos_pointer_script(action: PointerAction, pos: [i16; 2]) -> String {
+        let (x, y) = (pos[0], pos[1]);
+        let (down, up, btn, clicks) = match action {
+            PointerAction::Click => (
+                "$.kCGEventLeftMouseDown",
+                "$.kCGEventLeftMouseUp",
+                "$.kCGMouseButtonLeft",
+                1,
+            ),
+            PointerAction::DoubleClick => (
+                "$.kCGEventLeftMouseDown",
+                "$.kCGEventLeftMouseUp",
+                "$.kCGMouseButtonLeft",
+                2,
+            ),
+            PointerAction::RightClick => (
+                "$.kCGEventRightMouseDown",
+                "$.kCGEventRightMouseUp",
+                "$.kCGMouseButtonRight",
+                1,
+            ),
+        };
+        format!(
+            "{MACOS_CG_PREAMBLE}var pt={{x:{x},y:{y}}}; for(var i=1;i<={clicks};i++){{var d=$.CGEventCreateMouseEvent(null,{down},pt,{btn}); $.CGEventSetIntegerValueField(d,$.kCGMouseEventClickState,i); $.CGEventPost($.kCGHIDEventTap,d); var u=$.CGEventCreateMouseEvent(null,{up},pt,{btn}); $.CGEventSetIntegerValueField(u,$.kCGMouseEventClickState,i); $.CGEventPost($.kCGHIDEventTap,u);}}"
+        )
+    }
+
+    pub(crate) fn macos_scroll_script(pos: [i16; 2], notches: i32) -> String {
+        format!(
+            "{MACOS_CG_PREAMBLE}var mv=$.CGEventCreateMouseEvent(null,$.kCGEventMouseMoved,{{x:{},y:{}}},$.kCGMouseButtonLeft); $.CGEventPost($.kCGHIDEventTap,mv); var ev=$.CGEventCreateScrollWheelEvent(null,$.kCGScrollEventUnitLine,1,{notches}); $.CGEventPost($.kCGHIDEventTap,ev);",
+            pos[0], pos[1]
+        )
+    }
+
+    pub(crate) fn macos_drag_script(from: [i16; 2], to: [i16; 2], steps: usize) -> String {
+        let pts: Vec<String> = interpolate_drag_points(from, to, steps)
+            .into_iter()
+            .map(|p| format!("{{x:{},y:{}}}", p[0], p[1]))
+            .collect();
+        format!(
+            "{MACOS_CG_PREAMBLE}var s={{x:{},y:{}}}; $.CGEventPost($.kCGHIDEventTap,$.CGEventCreateMouseEvent(null,$.kCGEventLeftMouseDown,s,$.kCGMouseButtonLeft)); [{}].forEach(function(p){{$.CGEventPost($.kCGHIDEventTap,$.CGEventCreateMouseEvent(null,$.kCGEventLeftMouseDragged,p,$.kCGMouseButtonLeft)); delay(0.005);}}); $.CGEventPost($.kCGHIDEventTap,$.CGEventCreateMouseEvent(null,$.kCGEventLeftMouseUp,{{x:{},y:{}}},$.kCGMouseButtonLeft));",
+            from[0],
+            from[1],
+            pts.join(","),
+            to[0],
+            to[1]
+        )
+    }
+
+    pub(crate) fn macos_key_combo_script(modifiers: &[u32], keysym: u32) -> Result<String, String> {
+        let code = macos_keycode(keysym)?;
+        let flags = macos_modifier_flags(modifiers)?;
+        Ok(format!(
+            "{MACOS_CG_PREAMBLE}var d=$.CGEventCreateKeyboardEvent(null,{code},true); $.CGEventSetFlags(d,{flags}); $.CGEventPost($.kCGHIDEventTap,d); var u=$.CGEventCreateKeyboardEvent(null,{code},false); $.CGEventSetFlags(u,{flags}); $.CGEventPost($.kCGHIDEventTap,u);"
+        ))
+    }
+
+    fn macos_modifier_flags(modifiers: &[u32]) -> Result<u64, String> {
+        let mut flags = 0u64;
+        for &sym in modifiers {
+            flags |= match sym {
+                KEYSYM_SHIFT_L => 0x0002_0000,
+                KEYSYM_CONTROL_L => 0x0004_0000,
+                KEYSYM_ALT_L => 0x0008_0000,
+                other => {
+                    return Err(format!(
+                        "macOS modifier flag not mapped for keysym {other:#x}"
+                    ));
+                }
+            };
+        }
+        Ok(flags)
+    }
+
+    const MACOS_KEYCODES: &[(u32, u16)] = &[
+        (KEYSYM_RETURN, 36),
+        (KEYSYM_TAB, 48),
+        (0x20, 49),
+        (KEYSYM_BACKSPACE, 51),
+        (KEYSYM_ESCAPE, 53),
+        (KEYSYM_DELETE, 117),
+        (b'a' as u32, 0),
+        (b's' as u32, 1),
+        (b'd' as u32, 2),
+        (b'f' as u32, 3),
+        (b'h' as u32, 4),
+        (b'g' as u32, 5),
+        (b'z' as u32, 6),
+        (b'x' as u32, 7),
+        (b'c' as u32, 8),
+        (b'v' as u32, 9),
+        (b'b' as u32, 11),
+        (b'q' as u32, 12),
+        (b'w' as u32, 13),
+        (b'e' as u32, 14),
+        (b'r' as u32, 15),
+        (b'y' as u32, 16),
+        (b't' as u32, 17),
+        (b'1' as u32, 18),
+        (b'2' as u32, 19),
+        (b'3' as u32, 20),
+        (b'4' as u32, 21),
+        (b'6' as u32, 22),
+        (b'5' as u32, 23),
+        (b'9' as u32, 25),
+        (b'7' as u32, 26),
+        (b'-' as u32, 27),
+        (b'8' as u32, 28),
+        (b'0' as u32, 29),
+        (b'o' as u32, 31),
+        (b'u' as u32, 32),
+        (b'i' as u32, 34),
+        (b'p' as u32, 35),
+        (b'l' as u32, 37),
+        (b'j' as u32, 38),
+        (b'k' as u32, 40),
+        (b',' as u32, 43),
+        (b'n' as u32, 45),
+        (b'm' as u32, 46),
+        (b'.' as u32, 47),
+    ];
+
+    pub(crate) fn macos_keycode(keysym: u32) -> Result<u16, String> {
+        let normalized = if (0x41..=0x5A).contains(&keysym) {
+            keysym + 0x20
+        } else {
+            keysym
+        };
+        MACOS_KEYCODES
+            .iter()
+            .find(|&&(k, _)| k == normalized)
+            .map(|&(_, code)| code)
+            .ok_or_else(|| format!("macOS CGKeyCode not mapped for keysym {keysym:#x}"))
+    }
+}

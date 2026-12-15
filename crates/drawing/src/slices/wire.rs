@@ -93,7 +93,7 @@ pub(crate) fn dispatch_query(
     request_json: &str,
 ) -> Result<String, DomainError> {
     if let Some(reply) = try_dispatch_read_only_ext(doc, method, request_json)
-        .or_else(|| try_dispatch_sheet_format_query(method, request_json))
+        .or_else(|| try_dispatch_sheet_format_query(doc, source_part, method, request_json))
     {
         return reply;
     }
@@ -140,9 +140,11 @@ fn try_dispatch_ext_wire(
     try_dispatch_sheet_formats(doc, method, request_json)
         .or_else(|| try_dispatch_views_ext(doc, source_part, method, request_json))
         .or_else(|| try_dispatch_dimensions(doc, method, request_json))
-        .or_else(|| try_dispatch_dimensions_ext(doc, source_params, method, request_json))
+        .or_else(|| {
+            try_dispatch_dimensions_ext(doc, source_part, source_params, method, request_json)
+        })
         .or_else(|| try_dispatch_annotations_or_sketches(doc, method, request_json))
-        .or_else(|| try_dispatch_markup_annotations(doc, method, request_json))
+        .or_else(|| try_dispatch_markup_annotations(doc, source_part, method, request_json))
 }
 
 fn dispatch_view_wire(

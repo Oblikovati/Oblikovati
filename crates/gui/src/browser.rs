@@ -307,6 +307,7 @@ impl BrowserTree<'_> {
                         .selectable_config(format!("     {name}###draw-row-{branch}-{row}"))
                         .selected(selected)
                         .build();
+                    crate::accessibility::record_tree_item(self.ui, raw_name, true);
                     let min = self.ui.item_rect_min();
                     browser_art::prefix(
                         self.ui,
