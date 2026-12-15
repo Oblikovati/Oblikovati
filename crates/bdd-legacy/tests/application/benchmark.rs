@@ -58,6 +58,8 @@ mod application_closing;
 mod asset_browser_shared;
 #[path = "body-properties/steps.rs"]
 mod body_properties;
+#[cfg(target_os = "linux")]
+mod dimension_label_overlap;
 #[path = "document-creation/steps.rs"]
 mod document_creation;
 #[path = "document-opening/steps.rs"]
@@ -107,8 +109,8 @@ mod ribbon_panel_expansion;
 mod ribbon_panel_visibility;
 #[path = "section-view/steps.rs"]
 mod section_view;
-#[path = "../sketch/benchmark.rs"]
-mod sketch;
+#[path = "sketch_fixtures/mod.rs"]
+mod sketch_fixtures;
 #[path = "viewport-entity-selection/steps.rs"]
 mod viewport_entity_selection;
 #[path = "viewport-navigation-wheel/steps.rs"]

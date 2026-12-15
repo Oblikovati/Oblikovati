@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Black-box 2D Sketch spline, equation-curve, and ellipse Cucumber steps (#4306).
+
+mod ellipse_alias;
+mod ellipse_curvature;
+mod ellipse_curvature_settings;
+mod ellipse_dimension_lifecycle;
+mod ellipse_dimension_major;
+mod ellipse_fixture;
+mod ellipse_measure;
+mod ellipse_selection_a;
+mod ellipse_selection_b;
+mod ellipse_steps;
+mod equation_curve_creation_steps_a;
+mod equation_curve_creation_steps_b;
+mod equation_curve_editing_steps_a;
+mod equation_curve_editing_steps_b;
+mod equation_curve_polar_steps_a;
+mod equation_curve_polar_steps_b;
+mod equation_curve_selection_context_steps_a;
+mod equation_curve_selection_context_steps_b;
+mod equation_curve_selection_steps;
+mod spline_cv_creation_a;
+mod spline_cv_creation_b;
+mod spline_cv_fixtures;
+mod spline_cv_insert_vertex_a;
+mod spline_cv_insert_vertex_b;
+mod spline_cv_menu_and_visibility_a;
+mod spline_cv_menu_and_visibility_b;
+mod spline_cv_move_steps;
+mod spline_cv_region_steps;
+mod spline_cv_selection_a;
+mod spline_cv_selection_b;
+mod spline_interp_creation_a;
+mod spline_interp_creation_b;
+mod spline_interp_editing_a;
+mod spline_interp_editing_b;
+mod spline_interp_endpoint_drag_a;
+mod spline_interp_endpoint_drag_b;
+mod spline_interp_fixtures;
+mod spline_interp_handle_selection;
+mod spline_interp_handles_a;
+mod spline_interp_handles_b;
+mod spline_interp_selection_a;
+mod spline_interp_selection_b;
+mod spline_interp_tension_a;
+mod spline_interp_tension_b;

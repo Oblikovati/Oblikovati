@@ -131,7 +131,7 @@ fn text27_prepare_centered_uppercase_strikethrough(world: &mut ApplicationWorld)
         wire::AddTextArgs,
     };
     world.start_sketch_on("YZ Plane");
-    super::super::super::sketch::dimension_label_overlap::place_midpoint_dimensions(world, "10");
+    super::super::super::dimension_label_overlap::place_midpoint_dimensions(world, "10");
     let [left, top, right, bottom] = world.viewport_bounds();
     let ab_px =
         [left + (right - left) * 2 / 3, top + (bottom - top) * 3 / 4].map(|value| value as i32);
