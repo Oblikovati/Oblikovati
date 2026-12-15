@@ -245,6 +245,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let _ = self.cancel_drawing_panel();
             return;
         }
+        if self.part_panel.active_panel().is_some() {
+            let _ = self.cancel_part_panel();
+            return;
+        }
         let res = self.workspace.escape_command_line();
         self.shell.close_property_panel();
         self.status_message = if res.prompt.is_empty() {

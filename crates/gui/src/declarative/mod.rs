@@ -14,6 +14,7 @@ pub mod drawing_panels;
 pub mod engine_host;
 pub mod icon_bank_cache;
 pub mod model_browser;
+pub mod part_panels;
 pub(crate) mod part_select_other;
 pub mod property_panel;
 pub mod software_update;
@@ -32,6 +33,7 @@ pub use drawing_panels::{
 };
 pub use engine_host::DeclarativeFrameContext;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
+pub use part_panels::{PartPanelInteraction, PartPanelKind};
 pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer};
 pub use software_update::{
     DECLARATIVE_SOFTWARE_UPDATE_TITLE, DeclarativeSoftwareUpdate, SoftwareUpdateSnapshot,
