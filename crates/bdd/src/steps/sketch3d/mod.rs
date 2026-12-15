@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 3D Sketch Cucumber step modules covering all 38 `features/sketch3d/*` suites (#4303).
 
-pub(crate) mod helpers;
 mod shared_live;
 
 mod arc;
