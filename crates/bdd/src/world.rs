@@ -157,7 +157,10 @@ impl BddWorld {
                 crate::input::NativeOsInput::probe_accessibility_bus();
         }
         #[cfg(not(target_os = "linux"))]
-        let _ = (mode, proc);
+        if mode == LaunchMode::LiveWindowTcp {
+            self.shell.os_window = Some(probe_non_linux_window(proc));
+            self.shell.accessibility_bus_available = true;
+        }
         Ok(())
     }
 
@@ -191,7 +194,7 @@ impl BddWorld {
         {
             return Ok(staged);
         }
-        let dest = dir.join(relative);
+        let dest = join_normalized(dir, relative);
         copy_single_fixture(&source, &dest)?;
         Ok(dest)
     }
@@ -438,4 +441,38 @@ fn copy_dir_entry(src: &Path, target: &Path) -> Result<(), String> {
     std::fs::copy(src, target)
         .map_err(|e| format!("copy {} -> {}: {e}", src.display(), target.display()))?;
     Ok(())
+}
+
+fn join_normalized(root: &Path, relative: &str) -> PathBuf {
+    let mut out = root.to_path_buf();
+    for segment in relative.split(['/', '\\']).filter(|s| !s.is_empty()) {
+        out.push(segment);
+    }
+    out
+}
+
+#[cfg(not(target_os = "linux"))]
+fn probe_non_linux_window(proc: &AppProcess) -> OsWindowInfo {
+    let nodes = crate::a11y::query_accessible_widgets(proc.pid()).unwrap_or_default();
+    window_info_from_a11y_nodes(proc.pid(), &nodes)
+}
+
+#[allow(dead_code)] // Called from non-Linux target branch and unit tests.
+fn window_info_from_a11y_nodes(pid: u32, nodes: &[crate::a11y::A11yNode]) -> OsWindowInfo {
+    let frame = nodes.iter().find(|n| {
+        let role = n.role.to_ascii_lowercase();
+        (role.contains("window") || role == "frame") && n.bounds.is_some()
+    });
+    let (bounds, title) = match frame {
+        Some(node) => {
+            let [x, y, w, h] = node.bounds.unwrap_or([0, 0, 1440, 900]);
+            ([x, y, w.max(64), h.max(64)], node.name.clone())
+        }
+        None => ([0, 0, 1440, 900], "Oblikovati".to_owned()),
+    };
+    OsWindowInfo {
+        window_id: pid,
+        title,
+        bounds,
+    }
 }

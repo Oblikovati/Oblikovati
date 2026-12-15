@@ -98,10 +98,22 @@ public static class ObkWin32Input {
         (KEYSYM_SHIFT_L, 0x10),
         (KEYSYM_CONTROL_L, 0x11),
         (KEYSYM_ALT_L, 0x12),
+        (0xFF50, 0x24), // Home
+        (0xFF51, 0x25), // Left
+        (0xFF52, 0x26), // Up
+        (0xFF53, 0x27), // Right
+        (0xFF54, 0x28), // Down
+        (0xFF55, 0x21), // PageUp
+        (0xFF56, 0x22), // PageDown
+        (0xFF57, 0x23), // End
+        (0xFF63, 0x2D), // Insert
         (0x20, 0x20),
         (0x2C, 0xBC),
         (0x2D, 0xBD),
         (0x2E, 0xBE),
+        (0x2F, 0xBF),
+        (0x3B, 0xBA),
+        (0x3D, 0xBB),
     ];
 
     pub(crate) fn win32_vk_code(keysym: u32) -> Result<u8, String> {
@@ -211,6 +223,17 @@ pub(crate) mod macos_scripts {
         (KEYSYM_BACKSPACE, 51),
         (KEYSYM_ESCAPE, 53),
         (KEYSYM_DELETE, 117),
+        (0xFF50, 115), // Home
+        (0xFF51, 123), // Left
+        (0xFF52, 126), // Up
+        (0xFF53, 124), // Right
+        (0xFF54, 125), // Down
+        (0xFF55, 116), // PageUp
+        (0xFF56, 121), // PageDown
+        (0xFF57, 119), // End
+        (b'/' as u32, 44),
+        (b';' as u32, 41),
+        (b'=' as u32, 24),
         (b'a' as u32, 0),
         (b's' as u32, 1),
         (b'd' as u32, 2),

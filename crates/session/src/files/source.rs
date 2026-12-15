@@ -71,7 +71,12 @@ impl<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles> FileWorkspa
 
 fn source_matches(file: &RetainedFile, name: &str) -> bool {
     match &file.path {
-        Some(path) => path == Path::new(name),
+        Some(path) => {
+            path == Path::new(name)
+                || std::fs::canonicalize(path)
+                    .ok()
+                    .is_some_and(|a| std::fs::canonicalize(name).ok().as_ref() == Some(&a))
+        }
         None => file.display_override.as_deref() == Some(name),
     }
 }
