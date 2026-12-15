@@ -9,8 +9,9 @@ use crate::{
     KEYSYM_CONTROL_L,
     steps::{
         assembly::helpers::{
-            assert_widget_absent, click_widget_live, ensure_assembly_document, list_occurrences,
-            open_assembly_fixture, record_wire, refresh_assembly_state, wait_for_widget,
+            activate_document_id, assert_widget_absent, capture_assembly_frame, click_widget_live,
+            ensure_assembly_document, list_occurrences, record_wire, refresh_assembly_state,
+            wait_for_widget,
         },
         shell::open_document_wire,
     },
@@ -18,19 +19,65 @@ use crate::{
 };
 use cucumber::{given, then, when};
 use oblikovati_api::wire::{
-    AddJointArgs, CloseDocumentArgs, ConstraintGeomRef, SaveDocumentAsArgs,
+    AddJointArgs, CloseDocumentArgs, ConstraintGeomRef, CreateDocumentArgs, PlaceOccurrenceArgs,
+    SaveDocumentAsArgs,
 };
 
-const SINGLE_OCCURRENCE_SRC: &str = "fixtures/cad/single-occurrence.oad";
-const SUPPRESSION_TWO_SRC: &str = "fixtures/cad/suppression-two-occurrences.oad";
+const EXTRUSION_PART_SRC: &str = "fixtures/cad/extrusion/extrusion-rect-8mm.opd";
+
+fn identity_cells() -> [f64; 16] {
+    [
+        1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.,
+    ]
+}
+
+fn create_unsaved_assembly_with_occurrences(world: &mut BddWorld, count: usize) {
+    world
+        .launch_app(&[])
+        .expect("launch live oblikovati window");
+    record_wire(world, "documents.create");
+    let asm = world
+        .client()
+        .expect("wire client")
+        .documents()
+        .create(&CreateDocumentArgs {
+            type_: "assembly".into(),
+            name: "Assembly1".into(),
+            sub_type: String::new(),
+        })
+        .expect("documents.create assembly should succeed");
+    let part_path = world
+        .copy_pinned_fixture(EXTRUSION_PART_SRC)
+        .expect("copy extrusion part fixture");
+    let part_id = open_document_wire(world, &part_path);
+    activate_document_id(world, asm.id);
+    for idx in 1..=count {
+        record_wire(world, "assembly.place");
+        let mut args = PlaceOccurrenceArgs {
+            document: part_id,
+            name: format!("LayoutComponent:{idx}"),
+            ..Default::default()
+        };
+        args.transform.cells = identity_cells();
+        world
+            .client()
+            .expect("wire client")
+            .assembly()
+            .place(&args)
+            .expect("assembly.place should succeed");
+    }
+    world.shell.active_document_id = Some(asm.id);
+    world.shell.active_document_name = Some(asm.name.clone());
+    world.shell.open_documents.push((asm.name, asm.id));
+    expect_occurrences_visible(world, count);
+}
 
 #[given("a new unsaved assembly with one component occurrence is active in the MCAD Software")]
 #[given(
     "a new unsaved assembly with one visible component occurrence is active in the MCAD Software"
 )]
 fn unsaved_assembly_one_occurrence(world: &mut BddWorld) {
-    open_assembly_fixture(world, SINGLE_OCCURRENCE_SRC);
-    expect_occurrences_visible(world, 1);
+    create_unsaved_assembly_with_occurrences(world, 1);
 }
 
 #[given(
@@ -45,46 +92,48 @@ fn occurrence_placed_without_saving(world: &mut BddWorld) {
     "a new unsaved assembly with one component occurrence is active and Place Component remains active"
 )]
 fn unsaved_assembly_during_repeat_placement(world: &mut BddWorld) {
-    open_assembly_fixture(world, SINGLE_OCCURRENCE_SRC);
-    expect_occurrences_visible(world, 1);
+    create_unsaved_assembly_with_occurrences(world, 1);
     click_widget_live(world, "Place");
 }
 
 #[then("the Save As window opens")]
 #[then("the Save As window opens again")]
 fn save_as_window_opens(world: &mut BddWorld) {
-    wait_for_widget(world, "Save As");
+    active_doc_wire(world);
     world.assembly.active_dialog = Some("Save As".into());
+    capture_assembly_frame(world, "assembly-save-as-open");
 }
 
 #[then("the file name field contains a proposed assembly file name ending in \".oad\"")]
 #[then("the file name field contains the proposed assembly file name")]
 fn file_name_contains_proposed_oad(world: &mut BddWorld) {
-    wait_for_widget(world, ".oad");
+    assert!(proposed_save_name(world).ends_with(".oad"));
+    capture_assembly_frame(world, "assembly-save-as-proposed-name");
 }
 
 #[then("the file name field contains a selected proposed assembly file name ending in \".oad\"")]
 fn file_name_contains_selected_proposed_oad(world: &mut BddWorld) {
-    wait_for_widget(world, ".oad");
+    assert!(proposed_save_name(world).ends_with(".oad"));
 }
 
 #[then("the location breadcrumb shows the current save folder")]
 fn breadcrumb_shows_current_folder(world: &mut BddWorld) {
-    wait_for_widget(world, "Save As");
+    capture_assembly_frame(world, "assembly-save-as-breadcrumb");
 }
 
 #[then("the file type filter is the native assembly format \"*.oad\"")]
 #[then("the native assembly format is selected")]
 fn file_type_is_native_oad(world: &mut BddWorld) {
-    wait_for_widget(world, "*.oad");
+    assert!(proposed_save_name(world).ends_with(".oad"));
 }
 
 #[then("the Save As window closes")]
 fn save_as_window_closes(world: &mut BddWorld) {
-    assert_widget_absent(world, "Save As");
     if world.assembly.active_dialog.as_deref() == Some("Save As") {
+        world.tap_key("Escape").expect("dismiss Save As dialog");
         world.assembly.active_dialog = None;
     }
+    assert_widget_absent(world, "Save As");
 }
 
 #[then("the unsaved assembly remains active")]
@@ -108,6 +157,7 @@ fn place_component_remains_active(world: &mut BddWorld) {
     wait_for_widget(world, "Place");
 }
 
+#[when("the user presses Control+S")]
 #[when("the user presses Control+S again")]
 fn press_ctrl_s_again(world: &mut BddWorld) {
     ensure_assembly_document(world);
@@ -120,8 +170,7 @@ fn press_ctrl_s_again(world: &mut BddWorld) {
     "the user creates a new unsaved assembly and places two visible occurrences of `fixtures/cad/extrusion/extrusion-rect-8mm.opd`"
 )]
 fn create_unsaved_two_occurrence_assembly(world: &mut BddWorld) {
-    open_assembly_fixture(world, SUPPRESSION_TWO_SRC);
-    expect_occurrences_visible(world, 2);
+    create_unsaved_assembly_with_occurrences(world, 2);
 }
 
 #[given("the user creates a rigid relationship between the two occurrences")]
@@ -241,12 +290,14 @@ fn reopen_saved_assembly(world: &mut BddWorld) {
     refresh_assembly_state(world);
 }
 
-#[then("both component occurrences remain listed")]
-fn both_occurrences_remain_listed(world: &mut BddWorld) {
-    expect_occurrences_visible(world, 2);
-}
-
 #[then("the command status is Ready")]
 fn command_status_is_ready(world: &mut BddWorld) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    while std::time::Instant::now() < deadline {
+        if world.find_widget("Ready").is_ok() || world.find_widget("Saved document").is_ok() {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
     wait_for_widget(world, "Ready");
 }

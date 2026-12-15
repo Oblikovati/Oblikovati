@@ -272,6 +272,7 @@ impl AssemblyBomDialog {
 
     fn draw_formula_bar(&mut self, ui: &Ui) {
         ui.text("Cell Value:");
+        crate::accessibility::record_list_item(ui, "Cell Value:", true);
         ui.same_line();
         let width = ui.content_region_avail()[0].max(160.);
         ui.set_next_item_width(width);

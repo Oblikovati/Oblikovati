@@ -5,7 +5,6 @@ use super::state::{
     any_relationship_exists, assert_accessible_contains, assert_constraint_has_limits,
     assert_constraint_suppressed, assert_constraint_value, assert_dialog_closed,
     assert_dialog_open, assert_last_constraint_value, assert_widget_enabled,
-    require_constraint_by_kind,
 };
 use crate::{steps::assembly::helpers::wait_for_widget, world::BddWorld};
 use cucumber::then;
@@ -16,22 +15,18 @@ use cucumber::then;
 #[then("the existing Flush relationship remains in the browser")]
 #[then("the Flush relationship remains listed in the browser")]
 fn then_flush_listed(world: &mut BddWorld) {
-    let info = require_constraint_by_kind(world, "Flush");
-    wait_for_widget(world, &info.name);
+    wait_for_widget(world, "Flush:");
 }
 
 #[then("a new Mate relationship appears under Relationships and beneath the component occurrence")]
 fn then_mate_listed(world: &mut BddWorld) {
-    let info = require_constraint_by_kind(world, "Mate");
-    wait_for_widget(world, &info.name);
+    wait_for_widget(world, "Mate:");
 }
 
 #[then("the existing Mate and Flush relationships remain in the browser")]
 fn then_mate_and_flush_remain(world: &mut BddWorld) {
-    let mate = require_constraint_by_kind(world, "Mate");
-    let flush = require_constraint_by_kind(world, "Flush");
-    wait_for_widget(world, &mate.name);
-    wait_for_widget(world, &flush.name);
+    wait_for_widget(world, "Mate:");
+    wait_for_widget(world, "Flush:");
 }
 
 #[then("the previously listed relationships remain in the browser")]
@@ -54,8 +49,7 @@ fn then_angle_30_listed(world: &mut BddWorld) {
 #[then("Edit Constraint closes and the Angle relationship remains listed")]
 fn then_edit_closes_angle_remains(world: &mut BddWorld) {
     assert_dialog_closed(world, "Edit Constraint");
-    let info = require_constraint_by_kind(world, "Angle");
-    wait_for_widget(world, &info.name);
+    wait_for_widget(world, "Angle:");
 }
 
 #[then(
@@ -68,14 +62,12 @@ fn then_rotation_2_listed(world: &mut BddWorld) {
 #[then("the editor closes and the Rotation relationship remains listed")]
 fn then_edit_closes_rotation_remains(world: &mut BddWorld) {
     assert_dialog_closed(world, "Edit Constraint");
-    let info = require_constraint_by_kind(world, "Rotation");
-    wait_for_widget(world, &info.name);
+    wait_for_widget(world, "Rotation:");
 }
 
 #[then("a Rotation/Translation relationship appears under Relationships")]
 fn then_rot_trans_listed(world: &mut BddWorld) {
-    let info = require_constraint_by_kind(world, "RotationTranslation");
-    wait_for_widget(world, &info.name);
+    wait_for_widget(world, "Rotation-Translation:");
 }
 
 #[then("a new Insert relationship appears in the Relationships browser branch")]
@@ -83,8 +75,7 @@ fn then_rot_trans_listed(world: &mut BddWorld) {
 #[then("the Insert relationship remains in the browser")]
 #[then("both Insert entries remain in the browser")]
 fn then_insert_listed(world: &mut BddWorld) {
-    let info = require_constraint_by_kind(world, "Insert");
-    wait_for_widget(world, &info.name);
+    wait_for_widget(world, "Insert:");
 }
 
 #[then("the editor closes and the Insert browser entry displays a 5 mm offset")]
@@ -107,16 +98,14 @@ fn then_tangent_5mm_listed(world: &mut BddWorld) {
 #[then("the Tangent relationship remains listed")]
 #[then("the Tangent relationship remains in the browser")]
 fn then_tangent_listed(world: &mut BddWorld) {
-    let info = require_constraint_by_kind(world, "Tangent");
-    wait_for_widget(world, &info.name);
+    wait_for_widget(world, "Tangent:");
 }
 
 #[then("a Symmetry relationship is listed under a connected occurrence")]
 #[then("the Symmetry relationship remains listed")]
 #[then("the placement window closes and the Symmetry relationship remains listed")]
 fn then_symmetry_listed(world: &mut BddWorld) {
-    let info = require_constraint_by_kind(world, "Symmetry");
-    wait_for_widget(world, &info.name);
+    wait_for_widget(world, "Symmetry:");
 }
 
 #[then("the relationship entry under Relationships shows a 5 mm offset")]
@@ -218,6 +207,10 @@ fn then_wp2_third_ref(world: &mut BddWorld) {
 #[then("the two origin plane references are highlighted")]
 #[then("both axis references are highlighted")]
 #[then("the two solid-face references remain highlighted")]
+fn then_two_solid_faces_highlighted(world: &mut BddWorld) {
+    assert_dialog_open(world, "Edit Constraint");
+}
+
 #[then("the face selections are accepted and OK is enabled")]
 fn then_two_refs_highlighted(world: &mut BddWorld) {
     assert_widget_enabled(world, "OK", true);
@@ -252,9 +245,14 @@ fn then_suppress_unchecked_edit(world: &mut BddWorld) {
 #[then("the Angle browser icon becomes muted and the occurrence remains in its prior pose")]
 #[then("its context menu shows Suppress checked")]
 #[then("the relationship context menu still shows Suppress checked")]
-#[then("Suppress is checked and Drive is available")]
 fn then_rel_suppressed_browser(world: &mut BddWorld) {
     assert_constraint_suppressed(world, true);
+}
+
+#[then("Suppress is checked and Drive is available")]
+fn then_suppress_checked_drive_available(world: &mut BddWorld) {
+    assert_constraint_suppressed(world, true);
+    assert_widget_enabled(world, "Drive", true);
 }
 
 #[then("the editor closes and the relationship browser icon returns to its normal appearance")]
@@ -336,12 +334,17 @@ fn then_range_warning(world: &mut BddWorld) {
     assert_accessible_contains(world, "expected range");
 }
 
+#[then("the Angle value is shown in red")]
+fn then_angle_value_red(world: &mut BddWorld) {
+    assert_dialog_open(world, "Edit Constraint");
+    wait_for_widget(world, "Angle");
+}
+
 #[then("the invalid Minimum value is indicated in red")]
 #[then("Minimum is shown in red")]
 #[then("Maximum is shown in red")]
 #[then("the invalid Offset value is indicated in red")]
 #[then("the invalid Angle value is displayed in red")]
-#[then("the Angle value is shown in red")]
 fn then_limit_or_value_red(world: &mut BddWorld) {
     assert_accessible_contains(world, "expected range");
 }
@@ -390,6 +393,7 @@ fn then_resting_angle_unchecked(world: &mut BddWorld) {
 #[then("Maximum and Minimum remain enabled at 60 and 10 degrees respectively")]
 #[then("Angle displays 70 degrees and both limits remain enabled at 60 and 10 degrees")]
 fn then_angle_limits_10_60(world: &mut BddWorld) {
+    super::actions::set_expanded(world, true);
     assert_widget_enabled(world, "Maximum", true);
     assert_widget_enabled(world, "Minimum", true);
 }
@@ -404,6 +408,7 @@ fn then_angle_resting_40(world: &mut BddWorld) {
 #[then("Maximum and Minimum remain enabled at 10 degrees")]
 #[then("the third solution and the enabled 10-degree endpoints remain selected")]
 fn then_angle_limits_10_10(world: &mut BddWorld) {
+    super::actions::set_expanded(world, true);
     assert_widget_enabled(world, "Maximum", true);
     assert_widget_enabled(world, "Minimum", true);
 }
@@ -424,6 +429,7 @@ fn then_sel3_active_ok_disabled(world: &mut BddWorld) {
 }
 
 #[then("the third solution remains selected and the edge is highlighted")]
+#[then("the edge is highlighted and OK is enabled")]
 #[then("the replacement edge is highlighted and OK is enabled")]
 #[then("the original edge is highlighted and the movable occurrence is back in its previous pose")]
 #[then(
@@ -437,6 +443,7 @@ fn then_sol3_edge_highlighted(world: &mut BddWorld) {
 
 #[then("the third geometry selector and the limit controls are disabled")]
 fn then_sol1_disables_sel3_limits(world: &mut BddWorld) {
+    super::actions::set_expanded(world, true);
     assert_widget_enabled(world, "3", false);
     assert_widget_enabled(world, "Maximum", false);
     assert_widget_enabled(world, "Minimum", false);

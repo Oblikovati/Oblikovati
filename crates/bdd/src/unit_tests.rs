@@ -339,6 +339,7 @@ fn cucumber_tee_writers_emit_real_cucumber_json_and_junit_xml() {
     let stats = crate::run_cucumber_targets(
         &feature_path,
         &targets,
+        None,
         Some(&report_dir),
         &provenance_err,
         &recorded_provenance,

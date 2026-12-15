@@ -86,7 +86,8 @@ fn draw_export_bom(ui: &Ui, dialog: &mut AssemblyBomDialog) {
             ui.text("View to Export");
             ui.same_line();
             ui.set_next_item_width(150.);
-            if let Some(_combo) = ui.begin_combo("##bom-export-view", state.view.base_label()) {
+            let view_label = state.view.base_label();
+            if let Some(_combo) = ui.begin_combo("##bom-export-view", view_label) {
                 if structured_enabled {
                     let chosen = ui
                         .selectable_config("Structured")
@@ -108,6 +109,8 @@ fn draw_export_bom(ui: &Ui, dialog: &mut AssemblyBomDialog) {
                         state.view = BomViewTab::PartsOnly;
                     }
                 }
+            } else {
+                crate::accessibility::record_list_item(ui, view_label, true);
             }
             crate::accessibility::record_list_item(ui, "View to Export", true);
             ui.separator();
@@ -188,7 +191,8 @@ fn draw_save_window(ui: &Ui, dialog: &mut AssemblyBomDialog) {
             ui.text("Save as type");
             ui.same_line();
             ui.set_next_item_width(240.);
-            if let Some(_combo) = ui.begin_combo("##bom-export-type", format.label()) {
+            let format_label = format.label();
+            if let Some(_combo) = ui.begin_combo("##bom-export-type", format_label) {
                 for candidate in BomExportFileFormat::ALL {
                     let chosen = ui
                         .selectable_config(candidate.label())
@@ -199,6 +203,8 @@ fn draw_save_window(ui: &Ui, dialog: &mut AssemblyBomDialog) {
                         format = candidate;
                     }
                 }
+            } else {
+                crate::accessibility::record_list_item(ui, format_label, true);
             }
             crate::accessibility::record_list_item(ui, "Save as type", true);
 

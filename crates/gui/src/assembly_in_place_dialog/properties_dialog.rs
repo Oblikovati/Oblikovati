@@ -68,11 +68,15 @@ impl OccurrencePropertiesDialog {
         {
             crate::accessibility::record_dialog(ui, OCCURRENCE_PROPERTIES_TITLE);
             if let Some(_tabs) = ui.tab_bar("##occurrence-props-tabs") {
-                if let Some(_tab) = ui.tab_item("Summary") {
+                let tab = ui.tab_item("Summary");
+                record_tab(ui, "Summary");
+                if let Some(_tab) = tab {
                     ui.text(format!("Title: {}", snapshot.part_number));
                     ui.text("Author: ");
                 }
-                if let Some(_tab) = ui.tab_item("Project") {
+                let tab = ui.tab_item("Project");
+                record_tab(ui, "Project");
+                if let Some(_tab) = tab {
                     ui.text("Part Number:");
                     ui.same_line();
                     let mut pn = snapshot.part_number.clone();
@@ -82,16 +86,24 @@ impl OccurrencePropertiesDialog {
                         .build();
                     crate::accessibility::record_input(ui, "Part Number", true);
                 }
-                if let Some(_tab) = ui.tab_item("Status") {
+                let tab = ui.tab_item("Status");
+                record_tab(ui, "Status");
+                if let Some(_tab) = tab {
                     ui.text("Design State: Work In Progress");
                 }
-                if let Some(_tab) = ui.tab_item("Custom") {
+                let tab = ui.tab_item("Custom");
+                record_tab(ui, "Custom");
+                if let Some(_tab) = tab {
                     ui.text_disabled("No custom properties defined.");
                 }
-                if let Some(_tab) = ui.tab_item("Occurrence") {
+                let tab = ui.tab_item("Occurrence");
+                record_tab(ui, "Occurrence");
+                if let Some(_tab) = tab {
                     draw_occurrence_tab(ui, state, &snapshot, actions);
                 }
-                if let Some(_tab) = ui.tab_item("Physical") {
+                let tab = ui.tab_item("Physical");
+                record_tab(ui, "Physical");
+                if let Some(_tab) = tab {
                     draw_physical_tab(ui, &snapshot);
                 }
             }
@@ -111,14 +123,27 @@ impl OccurrencePropertiesDialog {
     }
 }
 
+fn record_tab(ui: &Ui, label: &str) {
+    crate::accessibility::record_last_item(
+        ui,
+        crate::accessibility::GuiAccessibleRole::Tab,
+        label,
+        true,
+    );
+}
+
 fn draw_occurrence_tab(
     ui: &Ui,
     state: &GuiCommandState,
     snapshot: &GuiOccurrencePropertiesSnapshot,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    ui.text(format!("Name: {}", snapshot.name));
-    ui.text(format!("BOM Structure: {}", snapshot.bom_structure_display));
+    let name_line = format!("Name: {}", snapshot.name);
+    ui.text(&name_line);
+    crate::accessibility::record_list_item(ui, &name_line, true);
+    let bom_line = format!("BOM Structure: {}", snapshot.bom_structure_display);
+    ui.text(&bom_line);
+    crate::accessibility::record_list_item(ui, &bom_line, true);
     ui.separator();
     let mut suppressed = snapshot.suppressed;
     if crate::accessibility::checkbox(ui, "Suppress", &mut suppressed, true) {
@@ -161,19 +186,19 @@ fn draw_occurrence_tab(
 }
 
 fn draw_physical_tab(ui: &Ui, snapshot: &GuiOccurrencePropertiesSnapshot) {
-    ui.text(format!("Material: {}", snapshot.material));
-    ui.separator();
-    ui.text(format!("Mass: {}", snapshot.mass));
-    ui.text(format!("Area: {}", snapshot.area));
-    ui.text(format!("Volume: {}", snapshot.volume));
-    ui.separator();
-    ui.text("Center of Gravity:");
-    ui.text(format!("X: {}", snapshot.center_of_gravity[0]));
-    ui.text(format!("Y: {}", snapshot.center_of_gravity[1]));
-    ui.text(format!("Z: {}", snapshot.center_of_gravity[2]));
-    ui.separator();
-    ui.text("Principal Moments:");
-    ui.text(format!("Ixx: {}", snapshot.principal_moments[0]));
-    ui.text(format!("Iyy: {}", snapshot.principal_moments[1]));
-    ui.text(format!("Izz: {}", snapshot.principal_moments[2]));
+    for line in [
+        format!("Material: {}", snapshot.material),
+        format!("Mass: {}", snapshot.mass),
+        format!("Area: {}", snapshot.area),
+        format!("Volume: {}", snapshot.volume),
+        format!("X: {}", snapshot.center_of_gravity[0]),
+        format!("Y: {}", snapshot.center_of_gravity[1]),
+        format!("Z: {}", snapshot.center_of_gravity[2]),
+        format!("Ixx: {}", snapshot.principal_moments[0]),
+        format!("Iyy: {}", snapshot.principal_moments[1]),
+        format!("Izz: {}", snapshot.principal_moments[2]),
+    ] {
+        ui.text(&line);
+        crate::accessibility::record_list_item(ui, &line, true);
+    }
 }

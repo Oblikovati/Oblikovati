@@ -51,6 +51,7 @@ fn open_relationship_editor(world: &mut BddWorld) {
 }
 
 fn seed_ball_joint(world: &mut BddWorld, a: u64, b: u64) -> String {
+    let label = super::assembly_joint_dialog::create_joint_gui(world, "Ball", None, None);
     record_wire(world, "assemblyJoints.addBall");
     let added = world
         .client()
@@ -68,10 +69,22 @@ fn seed_ball_joint(world: &mut BddWorld, a: u64, b: u64) -> String {
             ..Default::default()
         })
         .expect("assemblyJoints.addBall should succeed");
-    added.joint.name
+    assert!(!added.joint.name.is_empty());
+    label
 }
 
 fn seed_flush_constraint(world: &mut BddWorld, a: u64, b: u64) -> String {
+    let occs = list_occurrences(world);
+    let occ_yz = format!("YZ Plane ({})", occs[1].name);
+    let label = super::assembly_joint_dialog::create_constraint_gui(
+        world,
+        None,
+        "Mate",
+        Some("Flush"),
+        &["YZ Plane", &occ_yz],
+        None,
+        "Flush:1",
+    );
     record_wire(world, "assemblyConstraints.addFlush");
     let added = world
         .client()
@@ -89,7 +102,8 @@ fn seed_flush_constraint(world: &mut BddWorld, a: u64, b: u64) -> String {
             offset: 0.0,
         })
         .expect("assemblyConstraints.addFlush should succeed");
-    added.constraint.name
+    assert!(!added.constraint.name.is_empty());
+    label
 }
 
 #[given("the first occurrence is grounded and the second occurrence is movable")]

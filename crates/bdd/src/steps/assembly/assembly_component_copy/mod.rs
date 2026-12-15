@@ -35,6 +35,29 @@ pub(super) fn open_copy_dialog(world: &mut BddWorld) {
     world.assembly.active_dialog = Some(COPY_DIALOG.into());
 }
 
+pub(super) fn click_dialog_widget(world: &mut BddWorld, query: &str) {
+    let _ = wait_for_widget(world, query);
+    let needle = query.trim().to_ascii_lowercase();
+    let nodes = world.query_widgets().expect("query accessible widgets");
+    let target = nodes
+        .iter()
+        .rev()
+        .find(|n| n.name.trim().to_ascii_lowercase() == needle)
+        .or_else(|| {
+            nodes
+                .iter()
+                .rev()
+                .find(|n| n.name.to_ascii_lowercase().contains(&needle))
+        })
+        .unwrap_or_else(|| panic!("dialog widget {query:?} not found"));
+    let pt = target
+        .center()
+        .unwrap_or_else(|| panic!("dialog widget {query:?} has no bounds"));
+    world
+        .click_at(pt)
+        .unwrap_or_else(|e| panic!("click dialog widget {query:?}: {e}"));
+}
+
 pub(super) fn select_copy_occurrence(world: &mut BddWorld, name: &str) {
     let _ = click_widget_live(world, name);
     let _ = wait_for_widget(world, "[Blue Copy]");
@@ -50,10 +73,12 @@ pub(super) fn viewport_center(world: &BddWorld) -> [i16; 2] {
 }
 
 pub(super) fn finish_viewport_placement(world: &mut BddWorld) {
+    let _ = wait_for_widget(world, "Place components");
     let pt = viewport_center(world);
     world
         .click_at(pt)
         .expect("click viewport to place copied components");
+    let _ = wait_for_widget(world, "Ready");
     refresh_assembly_state(world);
     world.assembly.active_dialog = None;
 }

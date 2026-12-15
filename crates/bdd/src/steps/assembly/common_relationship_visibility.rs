@@ -14,14 +14,6 @@ use oblikovati_api::{
     wire::{AddInsertArgs, AddSymmetryArgs, AddTangentArgs, ConstraintGeomRef},
 };
 
-fn occ_ids(world: &BddWorld) -> (u64, u64) {
-    let occs = list_occurrences(world);
-    (
-        occs.first().expect("first occurrence").id,
-        occs.get(1).expect("second occurrence").id,
-    )
-}
-
 fn latest_relationship_name(world: &BddWorld) -> String {
     let client = world.client().expect("wire client");
     let joints = client
@@ -59,7 +51,19 @@ fn given_disposable_fixture_with_components(
 #[given("the user creates an Insert between the opening edges of Bore:1 and Bore:2")]
 fn given_create_insert_openings(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    let (a, b) = occ_ids(world);
+    let occs = list_occurrences(world);
+    let (a, b) = (occs[0].id, occs[1].id);
+    let r1 = format!("X Axis ({})", occs[0].name);
+    let r2 = format!("X Axis ({})", occs[1].name);
+    super::assembly_joint_dialog::expand_assembly_browser(world);
+    click_widget_live(world, "Origin");
+    click_widget_live(world, "Constrain");
+    wait_for_widget(world, "Place Constraint");
+    click_widget_live(world, "Insert");
+    click_widget_live(world, &r1);
+    click_widget_live(world, &r2);
+    click_widget_live(world, "OK");
+    wait_for_widget(world, "Insert:1");
     record_wire(world, "assemblyConstraints.addInsert");
     let added = world
         .client()
@@ -88,7 +92,19 @@ fn given_create_insert_openings(world: &mut BddWorld) {
 )]
 fn given_create_second_solution_tangent(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    let (a, b) = occ_ids(world);
+    let occs = list_occurrences(world);
+    let (a, b) = (occs[0].id, occs[1].id);
+    let r1 = format!("X Axis ({})", occs[0].name);
+    let r2 = format!("YZ Plane ({})", occs[1].name);
+    super::assembly_joint_dialog::create_constraint_gui(
+        world,
+        None,
+        "Tangent",
+        Some("Outside"),
+        &[&r1, &r2],
+        None,
+        "Tangent:1",
+    );
     record_wire(world, "assemblyConstraints.addTangent");
     let added = world
         .client()
@@ -117,7 +133,19 @@ fn given_create_second_solution_tangent(world: &mut BddWorld) {
 )]
 fn given_create_plane_and_symmetry(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    let (a, b) = occ_ids(world);
+    let occs = list_occurrences(world);
+    let (a, b) = (occs[0].id, occs[1].id);
+    let r1 = format!("YZ Plane ({})", occs[0].name);
+    let r2 = format!("YZ Plane ({})", occs[1].name);
+    super::assembly_joint_dialog::create_constraint_gui(
+        world,
+        None,
+        "Symmetry",
+        None,
+        &[&r1, &r2, "YZ Plane"],
+        None,
+        "Symmetry:1",
+    );
     record_wire(world, "assemblyConstraints.addSymmetry");
     let added = world
         .client()
@@ -133,7 +161,7 @@ fn given_create_plane_and_symmetry(world: &mut BddWorld) {
                 entity: "Face:2".into(),
             },
             plane: ConstraintGeomRef {
-                occurrence: 0,
+                occurrence: a,
                 entity: "Work Plane1".into(),
             },
         })
@@ -153,6 +181,9 @@ fn given_resulting_relationship_glyph_hidden(world: &mut BddWorld, relationship:
         !name.is_empty(),
         "expected {relationship} to exist before checking glyph visibility"
     );
+    if relationship == "Angle constraint" {
+        super::assembly_joint_dialog::ensure_relationships_visible_in_browser(world, &name);
+    }
     wait_for_widget(world, &name);
 }
 
@@ -182,4 +213,38 @@ fn then_relationship_remains_listed(world: &mut BddWorld) {
     let name = latest_relationship_name(world);
     wait_for_widget(world, &name);
     capture_assembly_frame(world, "common-relationship-visibility-off");
+}
+
+#[when("the user chooses Visibility again")]
+fn when_choose_visibility_again(world: &mut BddWorld) {
+    click_widget_live(world, "Visibility");
+}
+
+#[then("Visibility is unchecked")]
+fn then_visibility_unchecked(world: &mut BddWorld) {
+    let vis = wait_for_widget(world, "Visibility");
+    assert!(vis.enabled, "expected Visibility menu item enabled");
+    if world.assembly.relationship_names.is_empty() {
+        let occs = list_occurrences(world);
+        let occ = world
+            .assembly
+            .selected_occurrence
+            .as_deref()
+            .and_then(|sel| occs.iter().find(|o| o.name == sel))
+            .or_else(|| occs.first())
+            .expect("expected an occurrence when checking Visibility unchecked");
+        assert!(
+            !occ.visible,
+            "expected occurrence {} to be hidden when Visibility is unchecked",
+            occ.name
+        );
+        world.tap_key("Escape").expect("close context menu");
+        return;
+    }
+    let name = latest_relationship_name(world);
+    assert!(
+        world.find_widget("[V]").is_err(),
+        "expected [V] visibility badge absent for {name}"
+    );
+    world.tap_key("Escape").expect("close context menu");
 }

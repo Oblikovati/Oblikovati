@@ -9,15 +9,6 @@ use crate::{
 };
 use cucumber::{given, then, when};
 
-fn viewport_center(world: &BddWorld) -> [i16; 2] {
-    world
-        .shell
-        .os_window
-        .as_ref()
-        .expect("live OS window required for viewport pick")
-        .center()
-}
-
 #[then(
     "the selected preset is \"Remove moderate detail (medium sized parts and all listed features)\""
 )]
@@ -92,16 +83,20 @@ fn input_selectors_shown(world: &mut BddWorld) {
 #[when("the user expands Replace with Envelopes")]
 #[when("the user expands Replace with Envelopes if it is collapsed")]
 fn expand_envelopes(world: &mut BddWorld) {
-    if world.find_widget("Replace").is_err() {
+    if world.find_widget("Top").is_err() {
         let _ = click_widget_live(world, "Replace with Envelopes");
     }
 }
 
 #[then("the panel shows a Replace control with multiple icon choices")]
 fn replace_control_shown(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Replace");
+    if world.find_widget("Top").is_err() {
+        let _ = click_widget_live(world, "Replace with Envelopes");
+    }
     let _ = wait_for_widget(world, "None");
     let _ = wait_for_widget(world, "All");
+    let _ = wait_for_widget(world, "Top");
+    let _ = wait_for_widget(world, "Parts");
 }
 
 #[when("the user expands Exclude Components")]
@@ -152,6 +147,9 @@ fn independent_bodies_unavailable(world: &mut BddWorld) {
 
 #[then("Exclude parts by size is unchecked")]
 fn exclude_by_size_unchecked(world: &mut BddWorld) {
+    if world.find_widget("Exclude parts by size").is_err() {
+        let _ = click_widget_live(world, "Exclude Components");
+    }
     let _ = wait_for_widget(world, "Exclude parts by size");
     assert_widget_absent(world, "Max. Diagonal");
 }
@@ -170,6 +168,9 @@ fn exclude_offers_select_parts(world: &mut BddWorld) {
 
 #[then("the Exclude control offers \"Select Components\"")]
 fn exclude_offers_select_components(world: &mut BddWorld) {
+    if world.find_widget("Select Components").is_err() {
+        let _ = click_widget_live(world, "Exclude Components");
+    }
     let _ = wait_for_widget(world, "Select Components");
 }
 
@@ -203,9 +204,53 @@ fn max_diagonal_400(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Max. Diagonal");
 }
 
+#[when("the user opens the preset list")]
+fn user_opens_preset_list(world: &mut BddWorld) {
+    let _ = click_widget_live(world, "Preset");
+}
+
+#[when("the user selects \"No Preset\"")]
+fn user_selects_no_preset(world: &mut BddWorld) {
+    if world.find_widget("No Preset").is_err() {
+        let _ = click_widget_live(world, "Preset");
+    }
+    super::click_last_widget(world, "No Preset");
+}
+
+#[when("the user selects \"Remove the least detail (small parts and features)\"")]
+fn user_selects_least_detail_preset(world: &mut BddWorld) {
+    let label = "Remove the least detail (small parts and features)";
+    if world.find_widget(label).is_err() {
+        let _ = click_widget_live(world, "Preset");
+    }
+    super::click_last_widget(world, label);
+}
+
+#[when("the user selects \"Remove the most detail (replace all parts with envelopes)\"")]
+fn user_selects_most_detail_preset(world: &mut BddWorld) {
+    let label = "Remove the most detail (replace all parts with envelopes)";
+    if world.find_widget(label).is_err() {
+        let _ = click_widget_live(world, "Preset");
+    }
+    super::click_last_widget(world, label);
+}
+
+#[when("the user selects \"No Simplification\"")]
+fn user_selects_no_simplification_preset(world: &mut BddWorld) {
+    let label = "No Simplification";
+    if world.find_widget(label).is_err() {
+        let _ = click_widget_live(world, "Preset");
+    }
+    super::click_last_widget(world, label);
+}
+
 #[when("the user sets Max. Diagonal to \"10 mm\"")]
 fn set_max_diagonal_10(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Max. Diagonal");
+    let _ = world.tap_key("End");
+    for _ in 0..12 {
+        let _ = world.tap_key("BackSpace");
+    }
     world
         .type_text("10 mm")
         .expect("type 10 mm into Max. Diagonal");
@@ -236,10 +281,33 @@ fn activate_leftmost_selection_button(world: &mut BddWorld) {
 #[when("the user picks the overlapping component in the viewport")]
 #[when("the user picks the same viewport location again")]
 fn pick_overlapping_component_in_viewport(world: &mut BddWorld) {
-    let pt = viewport_center(world);
-    world
-        .click_at(pt)
-        .expect("pick overlapping component in viewport");
+    let wb = world
+        .shell
+        .os_window
+        .as_ref()
+        .expect("live OS window required for viewport pick")
+        .bounds;
+    let dlg = world.find_widget("Simplify").ok().and_then(|n| n.bounds);
+    let was_one = world.find_widget("1 / 2 Parts").is_ok();
+    for fy in [0.50_f32, 0.44, 0.56, 0.38, 0.62] {
+        for fx in [0.64_f32, 0.58, 0.70, 0.52, 0.76, 0.46, 0.82] {
+            let pt = [
+                wb[0] + (wb[2] as f32 * fx) as i16,
+                wb[1] + (wb[3] as f32 * fy) as i16,
+            ];
+            if dlg.is_some_and(|b| {
+                pt[0] >= b[0] && pt[0] <= b[0] + b[2] && pt[1] >= b[1] && pt[1] <= b[1] + b[3]
+            }) {
+                continue;
+            }
+            world.click_at(pt).expect("pick component in viewport");
+            if (!was_one && world.find_widget("1 / 2 Parts").is_ok())
+                || (was_one && world.find_widget("2 / 2 Parts").is_ok())
+            {
+                return;
+            }
+        }
+    }
 }
 
 #[given("the assembly geometry is visible in the viewport")]

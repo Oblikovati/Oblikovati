@@ -80,6 +80,12 @@ impl AssemblyModifyDialog {
                 if let Some(warning) = &snap.warning {
                     ui.separator();
                     ui.text_colored(RED_TEXT, warning);
+                    crate::accessibility::record_last_item(
+                        ui,
+                        crate::GuiAccessibleRole::StatusBar,
+                        warning,
+                        true,
+                    );
                     let warn_ok = ui.button("OK##modify-warn-ok");
                     crate::accessibility::record_button(ui, "OK", true);
                     if warn_ok {
@@ -116,6 +122,12 @@ impl AssemblyConflictDialog {
             .build(|| {
                 crate::accessibility::record_dialog(ui, CONFLICT_TITLE);
                 ui.text_wrapped(&snap.message);
+                crate::accessibility::record_last_item(
+                    ui,
+                    crate::GuiAccessibleRole::StatusBar,
+                    &snap.message,
+                    true,
+                );
                 ui.separator();
                 let choices: &[(&str, GuiConflictChoice)] = match snap.kind {
                     GuiConflictKind::SingleRelationship => &[
@@ -190,10 +202,20 @@ fn draw_recover_body(ui: &Ui, snap: &GuiRecoverDialogSnapshot, actions: &mut Vec
     match snap.stage {
         GuiRecoverStage::Identify => {
             ui.text("Identify");
-            ui.text(format!(
-                "Inconsistent relationship: {}",
-                snap.relationship_name
-            ));
+            crate::accessibility::record_last_item(
+                ui,
+                crate::GuiAccessibleRole::StatusBar,
+                "Identify",
+                true,
+            );
+            let rel_label = format!("Inconsistent relationship: {}", snap.relationship_name);
+            ui.text(&rel_label);
+            crate::accessibility::record_last_item(
+                ui,
+                crate::GuiAccessibleRole::StatusBar,
+                &rel_label,
+                true,
+            );
             for occ in &snap.occurrences {
                 ui.text(format!("Occurrence: {occ}"));
             }
@@ -212,8 +234,19 @@ fn draw_recover_body(ui: &Ui, snap: &GuiRecoverDialogSnapshot, actions: &mut Vec
         }
         GuiRecoverStage::Examine => {
             ui.text("Examine");
-            ui.text_wrapped(
-                "This relationship is inconsistent with another relationship. One of the relationships must be edited, deleted, or suppressed.",
+            crate::accessibility::record_last_item(
+                ui,
+                crate::GuiAccessibleRole::StatusBar,
+                "Examine",
+                true,
+            );
+            let diag = "This relationship is inconsistent with another relationship. One of the relationships must be edited, deleted, or suppressed.";
+            ui.text_wrapped(diag);
+            crate::accessibility::record_last_item(
+                ui,
+                crate::GuiAccessibleRole::StatusBar,
+                diag,
+                true,
             );
             let highlight_label = if snap.problem_highlighted {
                 "Unhighlight Problem"
@@ -240,6 +273,12 @@ fn draw_recover_body(ui: &Ui, snap: &GuiRecoverDialogSnapshot, actions: &mut Vec
         }
         GuiRecoverStage::Treat => {
             ui.text("Treat");
+            crate::accessibility::record_last_item(
+                ui,
+                crate::GuiAccessibleRole::StatusBar,
+                "Treat",
+                true,
+            );
             let treatments = [
                 ("Edit", GuiRecoverTreatment::Edit),
                 ("Delete", GuiRecoverTreatment::Delete),

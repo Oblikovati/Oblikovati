@@ -81,7 +81,7 @@ use std::{
 /// ```
 pub fn run_area_scenarios(area: BddArea) -> Result<(), String> {
     let feature_filter = std::env::var("OBK_BDD_FEATURE").ok();
-    run_area_scenarios_for(area, feature_filter.as_deref())
+    run_area_scenarios_for(area, feature_filter.as_deref(), None)
 }
 
 /// Run all scenarios in one pinned `feature_rel` file under `area` against the live `oblikovati` binary.
@@ -91,17 +91,58 @@ pub fn run_area_scenarios(area: BddArea) -> Result<(), String> {
 /// use oblikovati_bdd::{BddArea, run_area_feature_scenarios};
 /// run_area_feature_scenarios(BddArea::Drawing, "sheets/sheets.feature").unwrap();
 /// ```
-pub fn run_area_feature_scenarios(area: BddArea, feature_rel: &str) -> Result<(), String> {
-    if let Ok(explicit) = std::env::var("OBK_BDD_FEATURE")
-        && !explicit.trim().is_empty()
-        && explicit.trim() != feature_rel
-    {
-        return Ok(());
-    }
-    run_area_scenarios_for(area, Some(feature_rel))
+fn explicit_feature_mismatch(feature_rel: &str) -> bool {
+    std::env::var("OBK_BDD_FEATURE")
+        .ok()
+        .is_some_and(|v| !v.trim().is_empty() && v.trim() != feature_rel)
 }
 
-fn run_area_scenarios_for(area: BddArea, feature_filter: Option<&str>) -> Result<(), String> {
+pub fn run_area_feature_scenarios(area: BddArea, feature_rel: &str) -> Result<(), String> {
+    if explicit_feature_mismatch(feature_rel) {
+        return Ok(());
+    }
+    run_area_scenarios_for(area, Some(feature_rel), None)
+}
+
+/// Run one deterministic `shard_index` of `shard_total` (`0..shard_total`) scenarios in `feature_rel`.
+///
+/// # Example
+/// ```no_run
+/// use oblikovati_bdd::{BddArea, run_area_feature_scenarios_shard};
+/// run_area_feature_scenarios_shard(BddArea::Assembly, "assembly-constraint-dialog/assembly-constraint-dialog.feature", 0, 3).unwrap();
+/// ```
+pub fn run_area_feature_scenarios_shard(
+    area: BddArea,
+    feature_rel: &str,
+    shard_index: usize,
+    shard_total: usize,
+) -> Result<(), String> {
+    if shard_total == 0 || shard_index >= shard_total {
+        return Err(format!(
+            "invalid BDD shard {shard_index}/{shard_total}: expected 0 <= index < total"
+        ));
+    }
+    if explicit_feature_mismatch(feature_rel) {
+        return Ok(());
+    }
+    let has_filter = std::env::var("OBK_BDD_SCENARIO")
+        .ok()
+        .is_some_and(|s| !s.trim().is_empty());
+    if has_filter && shard_index > 0 {
+        return Ok(());
+    }
+    run_area_scenarios_for(
+        area,
+        Some(feature_rel),
+        (!has_filter).then_some((shard_index, shard_total)),
+    )
+}
+
+fn run_area_scenarios_for(
+    area: BddArea,
+    feature_filter: Option<&str>,
+    shard: Option<(usize, usize)>,
+) -> Result<(), String> {
     let checkout_root = snapshot::resolve_verified_root()?;
     let before = inspect_checkout_revision(&checkout_root);
     let scenario_filter = std::env::var("OBK_BDD_SCENARIO").ok();
@@ -115,6 +156,7 @@ fn run_area_scenarios_for(area: BddArea, feature_filter: Option<&str>) -> Result
         &area_dir,
         scenario_filter.as_deref(),
         &targets,
+        shard,
         report_dir.as_deref(),
         &bin,
     )?;
@@ -226,6 +268,7 @@ fn execute_area_run(
     area_dir: &Path,
     scenario_filter: Option<&str>,
     targets: &[(PathBuf, String)],
+    shard: Option<(usize, usize)>,
     report_dir: Option<&Path>,
     binary_path: &Path,
 ) -> Result<AreaRunResult, String> {
@@ -234,20 +277,30 @@ fn execute_area_run(
     let stats = run_cucumber_targets(
         area_dir,
         targets,
+        shard,
         report_dir,
         &provenance_err,
         &recorded_provenance,
     )?;
-    let entries = take_recorded_provenance(&recorded_provenance);
-    let report = build_run_report(
+    let entries = recorded_provenance
+        .lock()
+        .map(|mut g| std::mem::take(&mut *g))
+        .unwrap_or_default();
+    let report = BddRunReport::new(BddRunReportInput {
         area,
-        area_dir,
+        feature_path: area_dir,
         scenario_filter,
-        &stats,
+        passed_steps: stats.passed_steps,
+        failed_steps: stats.failed_steps,
+        skipped_steps: stats.skipped_steps,
+        parsing_errors: stats.parsing_errors,
         binary_path,
-        entries,
-    );
-    let error = take_provenance_error(&provenance_err)
+        provenance_entries: entries,
+    });
+    let error = provenance_err
+        .lock()
+        .ok()
+        .and_then(|mut g| g.take())
         .or_else(|| validate_cucumber_outcome(area, &stats).err());
     Ok(AreaRunResult { report, error })
 }
@@ -255,6 +308,7 @@ fn execute_area_run(
 pub(crate) fn run_cucumber_targets(
     feature_root: &Path,
     targets: &[(PathBuf, String)],
+    shard: Option<(usize, usize)>,
     report_dir: Option<&Path>,
     provenance_err: &Arc<Mutex<Option<String>>>,
     recorded_provenance: &Arc<Mutex<Vec<RecordedInput>>>,
@@ -268,6 +322,7 @@ pub(crate) fn run_cucumber_targets(
             feature_root,
             dir,
             target_list,
+            shard,
             provenance_err,
             recorded_provenance,
         );
@@ -276,6 +331,7 @@ pub(crate) fn run_cucumber_targets(
     Ok(run_cucumber_with_writer(
         feature_root,
         target_list,
+        shard,
         writer,
         provenance_err,
         recorded_provenance,
@@ -286,6 +342,7 @@ fn run_cucumber_with_report_files(
     feature_root: &Path,
     report_dir: &Path,
     targets: Vec<(PathBuf, String)>,
+    shard: Option<(usize, usize)>,
     provenance_err: &Arc<Mutex<Option<String>>>,
     recorded_provenance: &Arc<Mutex<Vec<RecordedInput>>>,
 ) -> Result<CucumberRunStats, String> {
@@ -301,6 +358,7 @@ fn run_cucumber_with_report_files(
     Ok(run_cucumber_with_writer(
         feature_root,
         targets,
+        shard,
         writer,
         provenance_err,
         recorded_provenance,
@@ -310,6 +368,7 @@ fn run_cucumber_with_report_files(
 fn run_cucumber_with_writer<W>(
     feature_root: &Path,
     targets: Vec<(PathBuf, String)>,
+    shard: Option<(usize, usize)>,
     writer: W,
     provenance_err: &Arc<Mutex<Option<String>>>,
     recorded_provenance: &Arc<Mutex<Vec<RecordedInput>>>,
@@ -328,9 +387,13 @@ where
         .after(move |_, _, _, _, world| {
             finalize_world_fut(world, Arc::clone(&err_slot), Arc::clone(&prov_slot))
         });
+    let seq = std::sync::atomic::AtomicUsize::new(0);
     let result =
         futures::executor::block_on(runner.filter_run(feature_root, move |feature, _, sc| {
             target_matches(&targets, feature, sc)
+                && shard.is_none_or(|(idx, total)| {
+                    seq.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % total == idx
+                })
         }));
     CucumberRunStats::from_writer(&result)
 }
@@ -391,27 +454,6 @@ fn maybe_write_area_reports(
     Ok(())
 }
 
-fn build_run_report(
-    area: BddArea,
-    feature_path: &Path,
-    scenario_filter: Option<&str>,
-    stats: &CucumberRunStats,
-    binary_path: &Path,
-    provenance_entries: Vec<RecordedInput>,
-) -> BddRunReport {
-    BddRunReport::new(BddRunReportInput {
-        area,
-        feature_path,
-        scenario_filter,
-        passed_steps: stats.passed_steps,
-        failed_steps: stats.failed_steps,
-        skipped_steps: stats.skipped_steps,
-        parsing_errors: stats.parsing_errors,
-        binary_path,
-        provenance_entries,
-    })
-}
-
 fn finalize_world(
     world: Option<&mut BddWorld>,
     provenance_err: &Mutex<Option<String>>,
@@ -429,16 +471,6 @@ fn finalize_world(
         *guard = Some(err);
     }
     w.recycle_app();
-}
-
-fn take_recorded_provenance(slot: &Mutex<Vec<RecordedInput>>) -> Vec<RecordedInput> {
-    slot.lock()
-        .map(|mut guard| std::mem::take(&mut *guard))
-        .unwrap_or_default()
-}
-
-fn take_provenance_error(slot: &Mutex<Option<String>>) -> Option<String> {
-    slot.lock().ok().and_then(|mut guard| guard.take())
 }
 
 fn validate_cucumber_outcome(area: BddArea, stats: &CucumberRunStats) -> Result<(), String> {

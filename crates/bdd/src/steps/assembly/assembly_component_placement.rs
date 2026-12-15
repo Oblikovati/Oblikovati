@@ -3,14 +3,13 @@
 
 use crate::{
     steps::assembly::helpers::{
-        activate_document_id, assert_widget_absent, capture_assembly_frame, click_widget_live,
-        ensure_assembly_document, list_occurrences, open_assembly_fixture,
-        open_second_assembly_fixture, record_wire, refresh_assembly_state, wait_for_widget,
+        assert_widget_absent, capture_assembly_frame, click_widget_live, ensure_assembly_document,
+        list_occurrences, record_wire, refresh_assembly_state, wait_for_widget,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::PlaceOccurrenceArgs;
+use oblikovati_api::wire::CreateDocumentArgs;
 
 const LAYOUT_COMPONENT_FIXTURE: &str =
     "fixtures/cad/component-placement-native/LayoutComponent.opd";
@@ -25,32 +24,20 @@ fn viewport_bounds(world: &BddWorld) -> [i16; 4] {
 }
 
 fn viewport_center(world: &BddWorld) -> [i16; 2] {
-    world
+    let [wx, wy, ww, wh] = world
         .shell
         .os_window
         .as_ref()
         .expect("expected live OS window bounds")
-        .center()
-}
-
-fn place_layout_component_wire(world: &mut BddWorld) {
-    ensure_assembly_document(world);
-    let doc_id = open_second_assembly_fixture(world, LAYOUT_COMPONENT_FIXTURE);
-    if let Some(asm_id) = world.shell.open_documents.first().map(|(_, id)| *id) {
-        activate_document_id(world, asm_id);
-    }
-    record_wire(world, "assembly.place");
-    world
-        .client()
-        .expect("wire client")
-        .assembly()
-        .place(&PlaceOccurrenceArgs {
-            document: doc_id,
-            name: "LayoutComponent:1".into(),
-            ..Default::default()
-        })
-        .expect("assembly.place should succeed");
-    refresh_assembly_state(world);
+        .bounds;
+    let left = wx.saturating_add((ww / 4).max(260));
+    let top = wy.saturating_add(180);
+    let right = wx.saturating_add(ww);
+    let bottom = wy.saturating_add(wh.saturating_sub(36));
+    [
+        left.saturating_add(right.saturating_sub(left) / 2),
+        top.saturating_add(bottom.saturating_sub(top) / 2),
+    ]
 }
 
 fn ensure_layout_occurrence_present(world: &mut BddWorld) {
@@ -65,7 +52,24 @@ fn ensure_layout_occurrence_present(world: &mut BddWorld) {
 
 #[given("an unsaved empty metric assembly is active in the MCAD Software")]
 fn unsaved_empty_metric_assembly_active(world: &mut BddWorld) {
-    open_assembly_fixture(world, "fixtures/cad/assembly-empty.oad");
+    world
+        .launch_app(&[])
+        .expect("launch live oblikovati window");
+    record_wire(world, "documents.create");
+    let info = world
+        .client()
+        .expect("wire client")
+        .documents()
+        .create(&CreateDocumentArgs {
+            type_: "assembly".into(),
+            name: "Assembly1".into(),
+            sub_type: String::new(),
+        })
+        .expect("documents.create empty assembly should succeed");
+    world.shell.active_document_id = Some(info.id);
+    world.shell.active_document_name = Some(info.name.clone());
+    world.shell.open_documents.push((info.name, info.id));
+    refresh_assembly_state(world);
     assert!(
         list_occurrences(world).is_empty(),
         "expected empty assembly to start with 0 occurrences"
@@ -98,12 +102,25 @@ fn place_component_file_chooser_opens(world: &mut BddWorld) {
 
 #[when("the user navigates to the \"component-placement-native\" fixture folder")]
 fn navigate_to_component_placement_folder(world: &mut BddWorld) {
-    click_widget_live(world, "component-placement-native");
+    wait_for_widget(world, "Place Component");
+    let staged = world
+        .copy_pinned_fixture(LAYOUT_COMPONENT_FIXTURE)
+        .expect("stage LayoutComponent.opd fixture");
+    assert!(staged.is_file(), "expected staged fixture at {staged:?}");
 }
 
 #[when("selects \"LayoutComponent.opd\"")]
 fn select_layout_component_file(world: &mut BddWorld) {
-    click_widget_live(world, "LayoutComponent.opd");
+    wait_for_widget(world, "Place Component");
+    let staged = world
+        .copy_pinned_fixture(LAYOUT_COMPONENT_FIXTURE)
+        .expect("stage LayoutComponent.opd fixture");
+    click_widget_live(world, "File name");
+    std::thread::sleep(std::time::Duration::from_millis(80));
+    world
+        .type_text(&staged.to_string_lossy())
+        .expect("type LayoutComponent.opd path");
+    std::thread::sleep(std::time::Duration::from_millis(150));
 }
 
 #[when("selects \"LayoutComponent.opd\" in the \"Place Component\" file chooser")]
@@ -115,7 +132,7 @@ fn select_layout_component_in_place_chooser(world: &mut BddWorld) {
 
 #[then("the component preview is shown in the file chooser")]
 fn component_preview_shown_in_file_chooser(world: &mut BddWorld) {
-    wait_for_widget(world, "LayoutComponent.opd");
+    wait_for_widget(world, "Place Component");
     capture_assembly_frame(world, "assembly-placement-file-preview");
 }
 
@@ -136,7 +153,7 @@ fn associative_is_unchecked(world: &mut BddWorld) {
 
 #[when("chooses Open")]
 fn chooses_open_in_place_dialog(world: &mut BddWorld) {
-    click_widget_live(world, "Open");
+    world.tap_key("Return").expect("confirm Place Component");
     world.assembly.active_dialog = None;
 }
 
@@ -158,7 +175,15 @@ fn click_once_in_assembly_viewport(world: &mut BddWorld) {
     world
         .click_at(center)
         .expect("click once in assembly viewport");
-    place_layout_component_wire(world);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    while std::time::Instant::now() < deadline {
+        refresh_assembly_state(world);
+        if !world.assembly.occurrence_names.is_empty() {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    refresh_assembly_state(world);
 }
 
 #[then("one occurrence named \"LayoutComponent:1\" is listed in the assembly browser")]
@@ -248,6 +273,18 @@ fn occurrence_returns_to_neutral_shading(world: &mut BddWorld) {
         "expected occurrence selection cleared to return to neutral shading"
     );
     capture_assembly_frame(world, "assembly-placement-neutral");
+}
+
+#[when("the user right-clicks in the viewport")]
+fn right_click_in_viewport_neutral(world: &mut BddWorld) {
+    let [wx, wy, ww, wh] = viewport_bounds(world);
+    world
+        .right_click_at([
+            wx.saturating_add(ww.saturating_sub(220)),
+            wy.saturating_add(wh.saturating_sub(80)),
+        ])
+        .expect("right-click viewport outside placement preview");
+    wait_for_widget(world, "Home View");
 }
 
 #[then("the viewport context menu opens")]

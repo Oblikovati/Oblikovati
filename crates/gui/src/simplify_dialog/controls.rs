@@ -316,7 +316,8 @@ fn draw_mode_combo(
     let mut changed = false;
     row_label(ui, label);
     ui.set_next_item_width(-1.0);
-    if let Some(_combo) = ui.begin_combo(id, mode.label()) {
+    let preview = mode.label();
+    if let Some(_combo) = ui.begin_combo(id, preview) {
         for &option in options {
             let chosen = ui
                 .selectable_config(option.label())
@@ -328,6 +329,8 @@ fn draw_mode_combo(
                 changed = true;
             }
         }
+    } else {
+        crate::accessibility::record_list_item(ui, preview, true);
     }
     crate::accessibility::record_list_item(ui, label, true);
     changed

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Export Bill of Materials, BOM Export save window, and Export Options steps for `assembly-bill-of-materials` (#4302).
 
-use super::open_bom_window;
+use super::{click_last_widget, open_bom_window};
 use crate::{
     steps::assembly::helpers::{
         assert_widget_absent, click_widget_live, record_wire, right_click_widget_live,
@@ -17,6 +17,7 @@ fn enable_view_if_disabled(world: &mut BddWorld, view: &str) {
     if world.find_widget(&disabled).is_ok() {
         let _ = right_click_widget_live(world, &disabled);
         let _ = click_widget_live(world, "Enable BOM View");
+        assert_widget_absent(world, &disabled);
     }
 }
 
@@ -29,8 +30,11 @@ fn setup_export_both_views(world: &mut BddWorld) {
     enable_view_if_disabled(world, "Parts Only");
     let _ = right_click_widget_live(world, "Structured");
     let _ = click_widget_live(world, "View Properties");
-    let _ = click_widget_live(world, "First Level");
-    let _ = click_widget_live(world, "All Levels");
+    let _ = wait_for_widget(world, "Structured Properties");
+    if world.find_widget("First Level").is_ok() {
+        let _ = click_widget_live(world, "First Level");
+        let _ = click_widget_live(world, "All Levels");
+    }
     let _ = click_widget_live(world, "OK");
     let _ = click_widget_live(world, "Parts Only");
 }
@@ -200,9 +204,9 @@ fn template_field_and_browse_available(world: &mut BddWorld) {
 
 #[when("I cancel Options and cancel the BOM Export window")]
 fn cancel_options_and_export(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Cancel");
+    click_last_widget(world, "Cancel");
     assert_widget_absent(world, "BOM Export Options");
-    let _ = click_widget_live(world, "Cancel");
+    click_last_widget(world, "Cancel");
     assert_widget_absent(world, "BOM Export");
 }
 

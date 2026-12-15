@@ -130,6 +130,7 @@ impl AssemblyPlaceDialog {
         ui.columns(1, "place-component-layout-end", false);
         ui.separator();
         let entered = file_name_field(ui, &mut self.file_name);
+        crate::accessibility::record_input(ui, "File name", true);
         file_type_field(ui, &self.types, &mut self.file_type);
         let requested_open = match self.browser.take_request() {
             FileRequest::Open(name) => {
@@ -190,6 +191,7 @@ impl AssemblyPlaceDialog {
         {
             self.model_state = row;
         }
+        crate::accessibility::record_button(ui, &state_label, true);
         let inspected = self.inspections.of(path);
         let views = inspected.map_or(&[][..], |file| file.design_views.as_slice());
         let mut view_rows = vec![LAST_ACTIVE_VIEW, PRIMARY_STATE];
@@ -204,6 +206,7 @@ impl AssemblyPlaceDialog {
         {
             self.design_view = row;
         }
+        crate::accessibility::record_button(ui, &view_label, true);
         crate::accessibility::checkbox(ui, "Associative", &mut self.associative, true);
     }
 }

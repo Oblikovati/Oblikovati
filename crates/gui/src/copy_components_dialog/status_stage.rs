@@ -15,6 +15,7 @@ pub(super) fn draw(
     actions: &mut Vec<GuiShellAction>,
 ) {
     ui.text("Copy Components: Status");
+    crate::accessibility::record_list_item(ui, "Copy Components: Status", true);
     ui.separator();
     draw_hierarchy(ui, copy_state, actions);
     ui.separator();
@@ -29,6 +30,7 @@ fn draw_hierarchy(ui: &Ui, copy_state: &GuiCopyComponentsState, actions: &mut Ve
     ui.text(format!("Assembly: {}", copy_state.assembly_name));
     if copy_state.rows.is_empty() {
         ui.text_disabled("  (no components selected)");
+        crate::accessibility::record_list_item(ui, "(no components selected)", true);
         return;
     }
     for (index, row) in copy_state.rows.iter().enumerate() {
@@ -36,6 +38,7 @@ fn draw_hierarchy(ui: &Ui, copy_state: &GuiCopyComponentsState, actions: &mut Ve
         let selected = copy_state.focused_row == Some(index);
         let (badge, color) = status_badge(row.status);
         ui.text_colored(color, badge);
+        crate::accessibility::record_list_item(ui, badge, true);
         ui.same_line();
         let clicked = ui
             .selectable_config(&row.occurrence_name)

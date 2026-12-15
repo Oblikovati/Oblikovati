@@ -2,8 +2,9 @@
 //! When step bindings for `features/assembly/assembly-constraint-set` (#4302).
 
 use super::{
-    click_viewport_center, enter_text_in_widget, flush_name_at, list_flushes, open_flush_edit_at,
-    sync_relationships, toggle_flush_suppress_menu,
+    browser_flush_names, click_assembly_ucs, click_occurrence_ucs, click_viewport_center,
+    enter_text_in_widget, flush_name_at, open_flush_edit_at, sync_relationships,
+    toggle_flush_suppress_menu,
 };
 use crate::{
     steps::assembly::helpers::{click_widget_live, list_occurrences, right_click_widget_live},
@@ -34,12 +35,12 @@ fn when_cancel_placement(world: &mut BddWorld) {
 #[when("the user clicks the coordinate system triad at its origin in the viewport")]
 #[when("the user selects the assembly coordinate system at its viewport triad")]
 fn when_select_assembly_ucs_triad(world: &mut BddWorld) {
-    click_widget_live(world, "UCS1");
+    click_assembly_ucs(world);
 }
 
 #[when("the user selects the occurrence coordinate system at its viewport triad")]
 fn when_select_occ2_ucs_triad(world: &mut BddWorld) {
-    click_widget_live(world, "UCS1");
+    click_occurrence_ucs(world, "LayoutComponent:2");
 }
 
 #[when("the user confirms with OK")]
@@ -89,29 +90,29 @@ fn when_check_suppress_before_selection(world: &mut BddWorld) {
 
 #[when("the user selects the first occurrence coordinate system in the viewport")]
 fn when_select_first_occ_ucs_viewport(world: &mut BddWorld) {
-    click_widget_live(world, "UCS1");
+    click_occurrence_ucs(world, "LayoutComponent:2");
 }
 
 #[when("selects the second occurrence coordinate system in the browser")]
 fn when_select_second_occ_ucs_browser(world: &mut BddWorld) {
-    click_widget_live(world, "UCS1");
+    click_occurrence_ucs(world, "LayoutComponent:1");
 }
 
 #[when("the user opens each new Flush entry context menu in turn")]
 fn when_open_each_new_flush_context_menu(world: &mut BddWorld) {
-    let flushes = list_flushes(world);
+    let names = browser_flush_names(world);
     assert!(
-        flushes.len() >= 3,
+        names.len() >= 3,
         "expected at least 3 Flush entries, got {}",
-        flushes.len()
+        names.len()
     );
-    let last_name = flushes.last().expect("last flush").name.clone();
+    let last_name = names.last().expect("last flush").clone();
     right_click_widget_live(world, &last_name);
 }
 
 #[when("the user chooses Suppress on the third entry to restore it")]
 fn when_restore_third_new_flush(world: &mut BddWorld) {
-    let total = list_flushes(world).len();
+    let total = browser_flush_names(world).len();
     assert!(total >= 3, "expected at least 3 Flush entries, got {total}");
     let last_name = flush_name_at(world, total - 1);
     right_click_widget_live(world, &last_name);
@@ -121,6 +122,6 @@ fn when_restore_third_new_flush(world: &mut BddWorld) {
 
 #[when("the user selects the first and second occurrence coordinate systems from the browser")]
 fn when_select_both_occ_ucs_from_browser(world: &mut BddWorld) {
-    click_widget_live(world, "UCS1");
-    click_widget_live(world, "UCS1");
+    click_occurrence_ucs(world, "LayoutComponent:2");
+    click_occurrence_ucs(world, "LayoutComponent:1");
 }

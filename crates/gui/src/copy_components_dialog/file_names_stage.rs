@@ -36,6 +36,7 @@ pub(super) fn draw(
 ) {
     buffers.sync(copy_state);
     ui.text("Copy Components: File Names");
+    record_static(ui, "Copy Components: File Names");
     ui.separator();
     draw_rule_controls(ui, copy_state, buffers, actions);
     ui.separator();
@@ -95,29 +96,39 @@ fn draw_rule_controls(
 }
 
 fn draw_table(ui: &Ui, copy_state: &GuiCopyComponentsState) {
-    ui.text("Display Name | New File Name | File Location | Status");
+    let header = "Display Name | New File Name | File Location | Status";
+    ui.text(header);
+    record_static(ui, header);
     ui.separator();
-    if copy_state.create_new_assembly {
-        ui.text(format!(
+    let asm_line = if copy_state.create_new_assembly {
+        format!(
             "{} | {}.oad | Source Path | New File",
             copy_state.proposed_assembly_name, copy_state.proposed_assembly_name
-        ));
+        )
     } else {
-        ui.text(format!(
+        format!(
             "{} | {} | Source Path | Existing",
             copy_state.assembly_name, copy_state.assembly_name
-        ));
-    }
+        )
+    };
+    ui.text(&asm_line);
+    record_static(ui, &asm_line);
     for row in copy_state
         .rows
         .iter()
         .filter(|row| row.status == CopyComponentStatus::Copy)
     {
-        ui.text(format!(
+        let line = format!(
             "{} | {}.opd | Source Path | New File",
             row.display_name, row.output_base_name
-        ));
+        );
+        ui.text(&line);
+        record_static(ui, &line);
     }
+}
+
+fn record_static(ui: &Ui, text: &str) {
+    crate::accessibility::record_list_item(ui, text, true);
 }
 
 fn draw_footer(ui: &Ui, actions: &mut Vec<GuiShellAction>) {

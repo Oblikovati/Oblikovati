@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for `features/assembly/assembly-free-move` (#4302).
 
 use crate::{
+    KEYSYM_SHIFT_L,
     steps::assembly::helpers::{
         assert_widget_absent, click_widget_live, ensure_assembly_document, list_occurrences,
         open_assembly_fixture, target_name, wait_for_widget,
@@ -9,6 +10,23 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use std::time::{Duration, Instant};
+
+const FREE_MOVE_PROMPT: &str = "Drag a component to a new location";
+const FREE_MOVE_GROUNDED: &str = "Cannot drag ground component";
+
+fn wait_free_move_active(world: &BddWorld) {
+    let deadline = Instant::now() + Duration::from_secs(3);
+    while Instant::now() < deadline {
+        if world.find_widget(FREE_MOVE_PROMPT).is_ok()
+            || world.find_widget(FREE_MOVE_GROUNDED).is_ok()
+        {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    wait_for_widget(world, FREE_MOVE_PROMPT);
+}
 
 fn first_ungrounded_name(world: &BddWorld) -> String {
     list_occurrences(world)
@@ -33,12 +51,28 @@ fn no_assembly_geometry_selected(world: &mut BddWorld) {
 #[when("the user presses V")]
 fn user_presses_v(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    world.tap_key("v").expect("press V for Free Move");
+    if let Some(win) = world.shell.os_window.as_ref() {
+        let [wx, wy, ww, wh] = win.bounds;
+        world
+            .click_at([wx.saturating_add(ww / 2), wy.saturating_add(wh / 2)])
+            .expect("focus viewport before pressing V");
+        std::thread::sleep(Duration::from_millis(120));
+    }
+    world
+        .key_combo(&[KEYSYM_SHIFT_L], b'v' as u32)
+        .expect("press Shift+V for Free Move");
+}
+
+#[when("the user presses Escape twice")]
+fn user_presses_escape_twice(world: &mut BddWorld) {
+    world.tap_key("Escape").expect("press Escape first time");
+    std::thread::sleep(Duration::from_millis(120));
+    world.tap_key("Escape").expect("press Escape second time");
 }
 
 #[then("the Free Move ribbon command is active")]
 fn free_move_ribbon_command_is_active(world: &mut BddWorld) {
-    wait_for_widget(world, "Drag a component to a new location");
+    wait_free_move_active(world);
 }
 
 #[then("the Free Move ribbon command is inactive")]

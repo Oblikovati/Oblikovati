@@ -14,7 +14,7 @@ use crate::{
 };
 use cucumber::{given, then, when};
 use oblikovati_api::{
-    types::{Variant, VariantValue, BOM_PARTS_ONLY, BOM_STRUCTURED},
+    types::{BOM_PARTS_ONLY, BOM_STRUCTURED, Variant, VariantValue},
     wire::{BOMViewArgs, SaveDocumentArgs, SetPropertyArgs},
 };
 
@@ -47,6 +47,29 @@ pub(super) fn query_bom_rows(world: &mut BddWorld, structured: bool) -> usize {
         .rows
         .unwrap_or_default()
         .len()
+}
+
+pub(super) fn click_last_widget(world: &mut BddWorld, query: &str) {
+    let _ = wait_for_widget(world, query);
+    let needle = query.trim().to_ascii_lowercase();
+    let nodes = world.query_widgets().expect("query accessible widgets");
+    let target = nodes
+        .iter()
+        .rev()
+        .find(|n| n.name.trim().to_ascii_lowercase() == needle)
+        .or_else(|| {
+            nodes
+                .iter()
+                .rev()
+                .find(|n| n.name.to_ascii_lowercase().contains(&needle))
+        })
+        .unwrap_or_else(|| panic!("widget {query:?} not found"));
+    let pt = target
+        .center()
+        .unwrap_or_else(|| panic!("widget {query:?} has no bounds"));
+    world
+        .click_at(pt)
+        .unwrap_or_else(|e| panic!("click widget {query:?}: {e}"));
 }
 
 fn save_document_wire(world: &mut BddWorld, doc_id: u64) {
@@ -116,7 +139,7 @@ fn assign_distinct_part_numbers(world: &mut BddWorld) {
         .unwrap_or_default();
     let part_ids: Vec<u64> = docs
         .into_iter()
-        .filter(|d| d.name.ends_with(".opd"))
+        .filter(|d| d.type_ == "part" || d.name.ends_with(".opd"))
         .map(|d| d.id)
         .collect();
     let labels = ["BOM-Part-Long-01", "BOM-Part-02", "BOM-Part-03"];

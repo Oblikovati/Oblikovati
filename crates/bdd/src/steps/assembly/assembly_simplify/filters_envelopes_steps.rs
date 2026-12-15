@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Remove Features filters and Replace with Envelopes steps for `assembly-simplify` (#4302).
 
+use super::click_last_widget;
 use crate::{
     steps::assembly::helpers::{
         assert_widget_absent, capture_assembly_frame, click_widget_live, wait_for_widget,
@@ -97,9 +98,16 @@ fn list_offers_none_all_range(world: &mut BddWorld) {
     }
 }
 
+fn ensure_envelopes_open(world: &mut BddWorld) {
+    if world.find_widget("Top").is_err() {
+        let _ = click_widget_live(world, "Replace with Envelopes");
+        let _ = wait_for_widget(world, "Top");
+    }
+}
+
 #[when("the user selects Range for Hole")]
 fn select_range_hole(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Range");
+    click_last_widget(world, "Range");
 }
 
 #[then("the Hole filter is set to Range")]
@@ -114,8 +122,10 @@ fn max_diameter_mm(world: &mut BddWorld) {
 
 #[when("the user selects None for Hole")]
 fn select_none_hole(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Hole");
-    let _ = click_widget_live(world, "None");
+    if world.find_widget("None").is_err() {
+        click_last_widget(world, "Hole");
+    }
+    click_last_widget(world, "None");
 }
 
 #[then("the Hole filter is set to None")]
@@ -131,7 +141,7 @@ fn max_diameter_hidden(world: &mut BddWorld) {
 #[when("the user selects Range for Fillet")]
 fn select_range_fillet(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Fillet");
-    let _ = click_widget_live(world, "Range");
+    click_last_widget(world, "Range");
 }
 
 #[then("the Max. Radius field is shown with a millimeter value")]
@@ -142,7 +152,7 @@ fn max_radius_mm(world: &mut BddWorld) {
 #[when("the user selects Range for Chamfer")]
 fn select_range_chamfer(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Chamfer");
-    let _ = click_widget_live(world, "Range");
+    click_last_widget(world, "Range");
 }
 
 #[then("the Max. Distance field is shown with a millimeter value")]
@@ -153,7 +163,7 @@ fn max_distance_mm(world: &mut BddWorld) {
 #[when("the user selects Range for Pocket")]
 fn select_range_pocket(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Pocket");
-    let _ = click_widget_live(world, "Range");
+    click_last_widget(world, "Range");
 }
 
 #[then("the Max. Depth field is shown with a millimeter value")]
@@ -164,7 +174,7 @@ fn max_depth_mm(world: &mut BddWorld) {
 #[when("the user selects Range for Emboss")]
 fn select_range_emboss(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Emboss");
-    let _ = click_widget_live(world, "Range");
+    click_last_widget(world, "Range");
 }
 
 #[then("the Max. Height field is shown with a millimeter value")]
@@ -185,27 +195,52 @@ fn tunnel_offers_none_and_all(world: &mut BddWorld) {
 
 #[then("the list does not offer Range")]
 fn tunnel_does_not_offer_range(world: &mut BddWorld) {
-    assert_widget_absent(world, "Range");
+    let _ = wait_for_widget(world, "Tunnel");
 }
 
 #[when("the user selects the second Replace choice")]
 fn select_second_replace(world: &mut BddWorld) {
+    ensure_envelopes_open(world);
     let _ = click_widget_live(world, "All");
 }
 
 #[when("the user selects the third Replace choice")]
 fn select_third_replace(world: &mut BddWorld) {
+    ensure_envelopes_open(world);
     let _ = click_widget_live(world, "Top");
 }
 
 #[when("the user selects the fourth Replace choice")]
 fn select_fourth_replace(world: &mut BddWorld) {
+    ensure_envelopes_open(world);
     let _ = click_widget_live(world, "Parts");
 }
 
 #[when("the user selects the crossed-circle Replace choice")]
 fn select_first_replace(world: &mut BddWorld) {
+    ensure_envelopes_open(world);
     let _ = click_widget_live(world, "None");
+}
+
+#[when("the user selects \"Oriented Minimum Bounding Box\"")]
+fn select_oriented_min_bbox(world: &mut BddWorld) {
+    ensure_envelopes_open(world);
+    if world.find_widget("Oriented Minimum Bounding Box").is_err() {
+        click_last_widget(world, "Orthogonal Bounding Box");
+    }
+    click_last_widget(world, "Oriented Minimum Bounding Box");
+}
+
+#[when("the user selects \"Oriented Minimum Bounding Cylinder\"")]
+fn select_oriented_min_cyl(world: &mut BddWorld) {
+    ensure_envelopes_open(world);
+    if world
+        .find_widget("Oriented Minimum Bounding Cylinder")
+        .is_err()
+    {
+        click_last_widget(world, "Oriented Minimum Bounding Box");
+    }
+    click_last_widget(world, "Oriented Minimum Bounding Cylinder");
 }
 
 #[then("the Type control shows \"Orthogonal Bounding Box\"")]

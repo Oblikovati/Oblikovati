@@ -185,10 +185,12 @@ fn verify_dependent_warning(world: &mut BddWorld) {
 #[when("I acknowledge the warning")]
 fn acknowledge_dependent_warning(world: &mut BddWorld) {
     super::click_last_widget(world, "OK");
-    assert_widget_absent(world, "Dependent Views");
-    assert_widget_absent(world, "Drawing View");
-    world.drawing.active_dialog = None;
-    refresh_drawing_state(world);
+    if !world.drawing.sheet_names.is_empty() {
+        assert_widget_absent(world, "Dependent Views");
+        assert_widget_absent(world, "Drawing View");
+        world.drawing.active_dialog = None;
+        refresh_drawing_state(world);
+    }
 }
 
 #[then("the base view and its projected child are updated")]

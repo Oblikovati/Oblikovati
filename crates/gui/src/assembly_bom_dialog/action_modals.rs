@@ -62,6 +62,8 @@ pub(super) fn draw_sort(ui: &Ui, dialog: &mut AssemblyBomDialog) {
                             state.draft.keys[index].direction = BomSortDirection::Ascending;
                         }
                     }
+                } else {
+                    crate::accessibility::record_list_item(ui, current, true);
                 }
                 crate::accessibility::record_list_item(ui, label, true);
                 ui.same_line();
@@ -113,8 +115,10 @@ pub(super) fn draw_custom_props(ui: &Ui, dialog: &mut AssemblyBomDialog) {
         .build(|| {
             crate::accessibility::record_dialog(ui, CUSTOM_PROPS_TITLE);
             ui.text("Property Name");
+            crate::accessibility::record_list_item(ui, "Property Name", true);
             ui.same_line_with_pos(200.);
             ui.text("Data Type");
+            crate::accessibility::record_list_item(ui, "Data Type", true);
             ui.separator();
             for (index, row) in state.draft.iter_mut().enumerate() {
                 ui.set_next_item_width(180.);
@@ -124,7 +128,8 @@ pub(super) fn draw_custom_props(ui: &Ui, dialog: &mut AssemblyBomDialog) {
                 ui.same_line_with_pos(200.);
                 ui.set_next_item_width(110.);
                 let type_id = format!("##custom-prop-type-{index}");
-                if let Some(_combo) = ui.begin_combo(&type_id, row.data_type.label()) {
+                let dt_label = row.data_type.label();
+                if let Some(_combo) = ui.begin_combo(&type_id, dt_label) {
                     for kind in BomCustomPropertyType::ALL {
                         let chosen = ui
                             .selectable_config(kind.label())
@@ -135,6 +140,8 @@ pub(super) fn draw_custom_props(ui: &Ui, dialog: &mut AssemblyBomDialog) {
                             row.data_type = kind;
                         }
                     }
+                } else {
+                    crate::accessibility::record_list_item(ui, dt_label, true);
                 }
                 crate::accessibility::record_list_item(ui, "Data Type", true);
             }
@@ -196,6 +203,7 @@ pub(super) fn draw_customization_chooser(
             ui.input_text("##bom-xml-file", &mut state.draft).build();
             crate::accessibility::record_input(ui, "File name", true);
             ui.text("Files of type: XML Files (*.xml)");
+            crate::accessibility::record_list_item(ui, "Files of type: XML Files (*.xml)", true);
             ui.separator();
             let confirm_btn = ui.button(confirm_label);
             crate::accessibility::record_button(ui, confirm_label, true);

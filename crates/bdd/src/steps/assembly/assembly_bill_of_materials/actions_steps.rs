@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Renumbering, custom property columns, sorting, header menu, and XML customization steps for `assembly-bill-of-materials` (#4302).
 
-use super::{open_bom_window, query_bom_rows};
+use super::{click_last_widget, open_bom_window, query_bom_rows};
 use crate::{
     steps::assembly::helpers::{
         assert_widget_absent, click_widget_live, right_click_widget_live, wait_for_widget,
@@ -13,13 +13,29 @@ use cucumber::{given, then, when};
 #[given("the user changes Parts Only numbering to Alpha with Lower case without renumbering again")]
 fn change_parts_only_to_alpha_lower(world: &mut BddWorld) {
     open_bom_window(world);
+    if world.find_widget("Parts Only (Disabled)").is_ok() {
+        let _ = right_click_widget_live(world, "Parts Only (Disabled)");
+        let _ = click_widget_live(world, "Enable BOM View");
+        assert_widget_absent(world, "Parts Only (Disabled)");
+    }
     let _ = right_click_widget_live(world, "Parts Only");
     let _ = click_widget_live(world, "View Properties");
-    let _ = click_widget_live(world, "Numeric");
-    let _ = click_widget_live(world, "Alpha");
-    let _ = click_widget_live(world, "Upper");
-    let _ = click_widget_live(world, "Lower");
+    let _ = wait_for_widget(world, "Parts Only Properties");
+    if world.find_widget("Numeric").is_ok() {
+        let _ = click_widget_live(world, "Numeric");
+        let _ = click_widget_live(world, "Alpha");
+    }
+    if world.find_widget("Upper").is_ok() {
+        let _ = click_widget_live(world, "Upper");
+        let _ = click_widget_live(world, "Lower");
+    }
     let _ = click_widget_live(world, "OK");
+    let _ = click_widget_live(world, "Parts Only");
+}
+
+#[when("I cancel the chooser")]
+fn cancel_chooser_modal(world: &mut BddWorld) {
+    click_last_widget(world, "Cancel");
 }
 
 #[given("Parts Only has Alpha numbering with Lower case configured")]
@@ -53,11 +69,6 @@ fn confirm_renumber_values(world: &mut BddWorld) {
 #[then("the MCAD Software warns that the expression cannot be evaluated")]
 fn warns_expression_cannot_be_evaluated(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Item Renumber Warning");
-}
-
-#[when("I acknowledge the warning")]
-fn acknowledge_renumber_warning(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "OK");
 }
 
 #[then("the table remains open with the visible item numbers unchanged")]

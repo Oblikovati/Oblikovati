@@ -3,6 +3,7 @@
 //! `features/assembly/assembly-document-basics` (#4302).
 
 use crate::{
+    KEYSYM_CONTROL_L, KEYSYM_SHIFT_L,
     steps::assembly::helpers::{
         activate_document_id, capture_assembly_frame, find_open_doc_id, list_occurrences,
         open_assembly_fixture, open_second_assembly_fixture, record_wire, refresh_assembly_state,
@@ -11,7 +12,23 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::{AddJointArgs, ConstraintGeomRef, DocumentInfo};
+use oblikovati_api::wire::{AddJointArgs, ConstraintGeomRef, DocumentInfo, OpenDocumentArgs};
+
+const KEYSYM_TAB: u32 = 0xFF09;
+
+fn wait_active_doc_change(world: &mut BddWorld, previous_id: u64) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    while std::time::Instant::now() < deadline {
+        let current = active_doc_id_wire(world);
+        if current != previous_id {
+            world.shell.active_document_id = Some(current);
+            refresh_assembly_state(world);
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    refresh_assembly_state(world);
+}
 
 fn distinct_open_doc_ids(world: &BddWorld) -> Vec<u64> {
     let mut ids = Vec::new();
@@ -104,6 +121,33 @@ fn then_document_remains_open(world: &mut BddWorld, name: String) {
     );
 }
 
+fn open_visible_assembly_tab(world: &mut BddWorld, relative: &str) -> u64 {
+    let path = world
+        .copy_pinned_fixture(relative)
+        .unwrap_or_else(|e| panic!("copy pinned fixture {relative}: {e}"));
+    record_wire(world, "documents.open");
+    let info = world
+        .client()
+        .expect("wire client")
+        .documents()
+        .open(&OpenDocumentArgs {
+            full_document_name: path.to_string_lossy().into_owned(),
+            visible: true,
+            ..Default::default()
+        })
+        .expect("documents.open visible assembly should succeed");
+    let label = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or(relative)
+        .to_owned();
+    world.shell.active_document_id = Some(info.id);
+    world.shell.active_document_name = Some(label.clone());
+    world.shell.open_documents.push((label, info.id));
+    refresh_assembly_state(world);
+    info.id
+}
+
 #[given(
     "disposable copies of `fixtures/cad/single-occurrence.oad` and `fixtures/cad/rigid-assembly-separated-relative-candidate.oad` are open in adjacent tabs in that order"
 )]
@@ -111,8 +155,13 @@ fn then_document_remains_open(world: &mut BddWorld, name: String) {
     "disposable copies of \"fixtures/cad/single-occurrence.oad\" and \"fixtures/cad/rigid-assembly-separated-relative-candidate.oad\" are open in adjacent tabs in that order"
 )]
 fn disposable_adjacent_assemblies_open(world: &mut BddWorld) {
-    open_assembly_fixture(world, "fixtures/cad/single-occurrence.oad");
-    open_second_assembly_fixture(
+    world.recycle_app();
+    world.shell.open_documents.clear();
+    world
+        .launch_app(&[])
+        .expect("launch live oblikovati window");
+    open_visible_assembly_tab(world, "fixtures/cad/single-occurrence.oad");
+    open_visible_assembly_tab(
         world,
         "fixtures/cad/rigid-assembly-separated-relative-candidate.oad",
     );
@@ -173,6 +222,36 @@ fn first_assembly_is_active(world: &mut BddWorld) {
     let first_id = nth_doc_id(world, 0);
     activate_document_id(world, first_id);
     assert_eq!(active_doc_id_wire(world), first_id);
+}
+
+fn focus_viewport_center(world: &mut BddWorld) {
+    if let Some(win) = world.shell.os_window.as_ref() {
+        let [wx, wy, ww, wh] = win.bounds;
+        world
+            .click_at([wx.saturating_add(ww / 2), wy.saturating_add(wh / 2)])
+            .expect("focus viewport before tab switch");
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+}
+
+#[when("the user presses Control+Tab")]
+fn user_presses_control_tab(world: &mut BddWorld) {
+    let prev = active_doc_id_wire(world);
+    focus_viewport_center(world);
+    world
+        .key_combo(&[KEYSYM_CONTROL_L], KEYSYM_TAB)
+        .expect("press Control+Tab");
+    wait_active_doc_change(world, prev);
+}
+
+#[when("the user presses Control+Shift+Tab")]
+fn user_presses_control_shift_tab(world: &mut BddWorld) {
+    let prev = active_doc_id_wire(world);
+    focus_viewport_center(world);
+    world
+        .key_combo(&[KEYSYM_CONTROL_L, KEYSYM_SHIFT_L], KEYSYM_TAB)
+        .expect("press Control+Shift+Tab");
+    wait_active_doc_change(world, prev);
 }
 
 #[then("the second assembly becomes active")]

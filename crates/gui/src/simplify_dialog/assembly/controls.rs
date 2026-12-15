@@ -23,7 +23,8 @@ impl AssemblySimplifyDialogState {
     pub(super) fn draw_preset_combo(&mut self, ui: &Ui) {
         row_label(ui, "Preset");
         ui.set_next_item_width(-1.0);
-        if let Some(_combo) = ui.begin_combo("##asm-simplify-preset", self.preset.label()) {
+        let preview = self.preset.label();
+        if let Some(_combo) = ui.begin_combo("##asm-simplify-preset", preview) {
             for preset in AssemblySimplifyPreset::ALL {
                 let chosen = ui
                     .selectable_config(preset.label())
@@ -34,6 +35,8 @@ impl AssemblySimplifyDialogState {
                     self.apply_preset(preset);
                 }
             }
+        } else {
+            crate::accessibility::record_list_item(ui, preview, true);
         }
         crate::accessibility::record_list_item(ui, "Preset", true);
     }
@@ -114,8 +117,8 @@ impl AssemblySimplifyDialogState {
         }
         row_label(ui, "Type");
         ui.set_next_item_width(-1.0);
-        if let Some(_combo) = ui.begin_combo("##asm-simplify-env-type", self.envelope_type.label())
-        {
+        let env_label = self.envelope_type.label();
+        if let Some(_combo) = ui.begin_combo("##asm-simplify-env-type", env_label) {
             for kind in SimplifyEnvelopeType::ALL {
                 let chosen = ui
                     .selectable_config(kind.label())
@@ -126,6 +129,8 @@ impl AssemblySimplifyDialogState {
                     self.envelope_type = kind;
                 }
             }
+        } else {
+            crate::accessibility::record_list_item(ui, env_label, true);
         }
         crate::accessibility::record_list_item(ui, "Type", true);
         if self.envelope_mode == SimplifyEnvelopeMode::AllInOne {
@@ -288,7 +293,8 @@ impl AssemblySimplifyDialogState {
         );
         ui.same_line_with_spacing(0.0, 6.0);
         let _disabled = ui.begin_disabled(!any_active);
-        let _ = crate::accessibility::button(ui, "Highlight##asm-highlight", [half, 22.0], any_active);
+        let _ =
+            crate::accessibility::button(ui, "Highlight##asm-highlight", [half, 22.0], any_active);
     }
 
     fn draw_output_section(&mut self, ui: &Ui) {
@@ -412,6 +418,7 @@ fn row_label(ui: &Ui, label: &str) {
 fn draw_readonly_row(ui: &Ui, label: &str, value: &str) {
     row_label(ui, label);
     ui.text(value);
+    crate::accessibility::record_list_item(ui, &format!("{label}: {value}"), true);
 }
 
 fn draw_static_combo(ui: &Ui, label: &str, id: &str, current: &mut String) {
@@ -421,7 +428,8 @@ fn draw_static_combo(ui: &Ui, label: &str, id: &str, current: &mut String) {
 fn draw_string_combo(ui: &Ui, label: &str, id: &str, current: &mut String, options: &[&str]) {
     row_label(ui, label);
     ui.set_next_item_width(-1.0);
-    if let Some(_combo) = ui.begin_combo(id, current.as_str()) {
+    let preview = current.clone();
+    if let Some(_combo) = ui.begin_combo(id, preview.as_str()) {
         for &option in options {
             let chosen = ui
                 .selectable_config(option)
@@ -432,6 +440,8 @@ fn draw_string_combo(ui: &Ui, label: &str, id: &str, current: &mut String, optio
                 *current = option.to_string();
             }
         }
+    } else {
+        crate::accessibility::record_list_item(ui, &preview, true);
     }
     crate::accessibility::record_list_item(ui, label, true);
 }

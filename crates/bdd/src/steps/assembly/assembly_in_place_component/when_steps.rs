@@ -37,12 +37,18 @@ fn when_uncheck_virtual(world: &mut BddWorld) {
 #[when(expr = "I enter {string} as the component name")]
 fn when_enter_component_name(world: &mut BddWorld, name: String) {
     let _ = click_widget_live(world, "New Component Name");
+    let _ = world.key_combo(&[0xffe3], 0x0061);
+    let _ = world.tap_key("BackSpace");
     world.type_text(&name).expect("type component name");
 }
 
 #[when("I right-click that component in the assembly browser")]
 fn when_right_click_virtual_fixture(world: &mut BddWorld) {
-    let _ = right_click_widget_live(world, "Virtual Fixture:1");
+    let occ = list_occurrences(world)
+        .into_iter()
+        .last()
+        .expect("expected virtual component occurrence");
+    let _ = right_click_widget_live(world, &occ.name);
 }
 
 #[when("Virtual Component is unchecked")]
@@ -95,6 +101,7 @@ fn when_select_xy_and_return(world: &mut BddWorld) {
 #[when("I clear New Component Name and click OK")]
 fn when_clear_name_and_ok(world: &mut BddWorld) {
     let _ = click_widget_live(world, "New Component Name");
+    let _ = world.key_combo(&[0xffe3], 0x0061);
     world
         .tap_key("BackSpace")
         .expect("clear New Component Name");
@@ -115,7 +122,7 @@ fn when_select_standard_part_template_again(world: &mut BddWorld) {
 
 #[when("I open the Template browser")]
 fn when_open_template_browser(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "...");
+    let _ = click_widget_live(world, "Browse Template");
     let _ = wait_for_widget(world, "Open Template");
 }
 
@@ -127,13 +134,21 @@ fn when_choose_metric_standard_part(world: &mut BddWorld) {
 
 #[when("I choose the file-location browse button")]
 fn when_open_location_browse(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "...");
+    let _ = click_widget_live(world, "Browse Location");
     let _ = wait_for_widget(world, "Save As");
 }
 
 #[when("I choose Cancel in the Save As window")]
 fn when_cancel_save_as(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Cancel");
+    let _ = wait_for_widget(world, "Cancel");
+    let nodes = world.query_widgets().expect("query accessible widgets");
+    let pt = nodes
+        .iter()
+        .rev()
+        .find(|n| n.name.trim().eq_ignore_ascii_case("Cancel"))
+        .and_then(|n| n.center())
+        .expect("Save As Cancel button bounds");
+    world.click_at(pt).expect("click Save As Cancel");
 }
 
 #[when("I create a virtual component with Default BOM Structure set to Purchased")]
@@ -195,7 +210,7 @@ fn when_open_bom_and_select_row(world: &mut BddWorld, part_number: String) {
 
 #[when("I set its occurrence BOM Structure to Reference")]
 fn when_set_component2_bom_reference(world: &mut BddWorld) {
-    let occ = find_occ(world, "Component2:1");
+    let occ = find_occ(world, "Component2");
     record_wire(world, "assembly.setBOMStructure");
     world
         .client()

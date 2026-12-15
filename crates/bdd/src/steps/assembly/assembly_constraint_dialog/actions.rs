@@ -2,9 +2,42 @@
 //! Live AccessKit and native-input dialog actions for `assembly-constraint-dialog`.
 
 use crate::{
-    steps::assembly::helpers::{click_widget_live, ensure_assembly_document, wait_for_widget},
+    steps::assembly::helpers::{ensure_assembly_document, wait_for_widget},
     world::BddWorld,
 };
+
+pub(super) fn click_widget_live(world: &mut BddWorld, query: &str) {
+    let node = wait_for_widget(world, query);
+    let b = node
+        .bounds
+        .unwrap_or_else(|| panic!("accessible widget {query:?} has no bounds"));
+    let pt = [b[0].saturating_add(b[2] / 2), b[1].saturating_add(b[3] / 2)];
+    world
+        .click_at(pt)
+        .unwrap_or_else(|e| panic!("click accessible widget {query:?} at {pt:?}: {e}"));
+}
+
+pub(super) fn right_click_widget_fast(world: &mut BddWorld, query: &str) {
+    let node = wait_for_widget(world, query);
+    let b = node
+        .bounds
+        .unwrap_or_else(|| panic!("accessible widget {query:?} has no bounds"));
+    let pt = [b[0].saturating_add(b[2] / 2), b[1].saturating_add(b[3] / 2)];
+    world
+        .right_click_at(pt)
+        .unwrap_or_else(|e| panic!("right-click accessible widget {query:?} at {pt:?}: {e}"));
+}
+
+pub(super) fn double_click_widget_fast(world: &mut BddWorld, query: &str) {
+    let node = wait_for_widget(world, query);
+    let b = node
+        .bounds
+        .unwrap_or_else(|| panic!("accessible widget {query:?} has no bounds"));
+    let pt = [b[0].saturating_add(b[2] / 2), b[1].saturating_add(b[3] / 2)];
+    world
+        .double_click_at(pt)
+        .unwrap_or_else(|e| panic!("double-click accessible widget {query:?} at {pt:?}: {e}"));
+}
 
 pub(super) use super::actions_commit::{
     accept_dialog, apply_dialog, close_dialog, conflict_choice, open_edit_last,
@@ -13,24 +46,75 @@ pub(super) use super::actions_commit::{
 const ASSEMBLY_TYPES: &[&str] = &["Mate", "Angle", "Tangent", "Insert", "Symmetry"];
 const MOTION_TYPES: &[&str] = &["Rotation", "Rotation-Translation"];
 
+fn click_input_widget_live(world: &mut BddWorld, widget: &str) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    loop {
+        let nodes = world.query_widgets().expect("query live AccessKit widgets");
+        let input = nodes.iter().find(|n| {
+            n.name.eq_ignore_ascii_case(widget) && n.role != "push button" && n.role != "button"
+        });
+        if let Some(node) = input
+            && let Some(b) = node.bounds
+        {
+            let pt = [b[0].saturating_add(b[2] / 2), b[1].saturating_add(b[3] / 2)];
+            world
+                .click_at(pt)
+                .unwrap_or_else(|e| panic!("click input {widget:?}: {e}"));
+            return;
+        }
+        if std::time::Instant::now() >= deadline {
+            click_widget_live(world, widget);
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+}
+
 pub(super) fn type_into_widget(world: &mut BddWorld, widget: &str, text: &str) {
-    click_widget_live(world, widget);
+    click_input_widget_live(world, widget);
+    let ctrl = crate::named_key_keysym("ctrl").expect("ctrl keysym");
+    let key_a = crate::named_key_keysym("a").expect("a keysym");
+    world
+        .key_combo(&[ctrl], key_a)
+        .unwrap_or_else(|e| panic!("select all in {widget:?}: {e}"));
     world
         .type_text(text)
         .unwrap_or_else(|e| panic!("type {text:?} into {widget:?}: {e}"));
-    world
-        .tap_key("Return")
-        .unwrap_or_else(|e| panic!("confirm {widget:?} with Return: {e}"));
 }
 
 pub(super) fn click_viewport_point(world: &mut BddWorld, dx: i16, dy: i16) {
-    let [cx, cy] = world
+    let win = world
         .shell
         .os_window
         .as_ref()
         .expect("live OS window bounds required for viewport pick")
-        .center();
-    let pos = [cx.saturating_add(dx), cy.saturating_add(dy)];
+        .bounds;
+    let dlg = world
+        .find_widget("Place Constraint")
+        .or_else(|_| world.find_widget("Edit Constraint"))
+        .ok()
+        .and_then(|n| n.bounds);
+    let (base_x, base_y) = if let Some(d) = dlg {
+        let right_edge = win[0].saturating_add(win[2]).saturating_sub(90);
+        let after_dlg = d[0].saturating_add(d[2]).saturating_add(24);
+        if right_edge > after_dlg.saturating_add(40) {
+            (
+                after_dlg.saturating_add((right_edge - after_dlg) / 2),
+                win[1].saturating_add(win[3] / 2),
+            )
+        } else {
+            (
+                win[0].saturating_add(win[2] / 2),
+                d[1].saturating_add(d[3]).saturating_add(30),
+            )
+        }
+    } else {
+        (
+            win[0].saturating_add(win[2] * 2 / 3),
+            win[1].saturating_add(win[3] / 2),
+        )
+    };
+    let pos = [base_x.saturating_add(dx / 2), base_y.saturating_add(dy / 2)];
     world
         .click_at(pos)
         .unwrap_or_else(|e| panic!("click viewport point {pos:?}: {e}"));
@@ -130,7 +214,7 @@ pub(super) fn select_solution(world: &mut BddWorld, solution: u8) {
 }
 
 pub(super) fn set_expanded(world: &mut BddWorld, expanded: bool) {
-    let is_expanded = world.find_widget("Limits").is_ok();
+    let is_expanded = world.find_widget("<<").is_ok();
     if is_expanded == expanded {
         return;
     }
@@ -139,12 +223,14 @@ pub(super) fn set_expanded(world: &mut BddWorld, expanded: bool) {
 }
 
 pub(super) fn set_multiselect(world: &mut BddWorld, multi: bool) {
-    click_widget_live(world, "v");
     let item = if multi {
         "Multiselect"
     } else {
         "Single Selection"
     };
+    if world.find_widget(item).is_err() {
+        click_widget_live(world, "v");
+    }
     click_widget_live(world, item);
 }
 
@@ -155,6 +241,50 @@ pub(super) fn set_active_selector(world: &mut BddWorld, sel: usize) {
 
 pub(super) fn pick_browser_reference(world: &mut BddWorld, label: &str) {
     click_widget_live(world, label);
+}
+
+pub(super) fn pick_occurrence_origin_ref(world: &mut BddWorld, geom: &str) {
+    let occs = crate::steps::assembly::helpers::list_occurrences(world);
+    let occ_name = occs
+        .iter()
+        .find(|o| !o.grounded)
+        .or_else(|| occs.first())
+        .expect("expected assembly occurrence")
+        .name
+        .clone();
+    let target = format!("{geom} ({occ_name})");
+    if world.find_widget(&target).is_err() {
+        expand_occurrence_origin(world, &occ_name);
+    }
+    click_widget_live(world, &target);
+}
+
+fn click_tree_arrow(world: &mut BddWorld, b: [i16; 4], label: &str) {
+    let arrow = [b[0].saturating_add(8), b[1].saturating_add(b[3] / 2)];
+    world
+        .click_at(arrow)
+        .unwrap_or_else(|e| panic!("click tree arrow for {label:?}: {e}"));
+}
+
+fn find_occ_origin_bounds(world: &BddWorld, occ_name: &str) -> Option<[i16; 4]> {
+    let nodes = world.query_widgets().expect("query live AccessKit widgets");
+    nodes
+        .iter()
+        .skip_while(|n| !n.name.eq_ignore_ascii_case(occ_name))
+        .skip(1)
+        .find(|n| n.name.eq_ignore_ascii_case("Origin"))
+        .and_then(|n| n.bounds)
+}
+
+fn expand_occurrence_origin(world: &mut BddWorld, occ_name: &str) {
+    if find_occ_origin_bounds(world, occ_name).is_none() {
+        let occ = wait_for_widget(world, occ_name);
+        click_tree_arrow(world, occ.bounds.expect("occurrence bounds"), occ_name);
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    let bounds = find_occ_origin_bounds(world, occ_name)
+        .unwrap_or_else(|| panic!("expected Origin branch under occurrence {occ_name:?}"));
+    click_tree_arrow(world, bounds, "Origin");
 }
 
 pub(super) fn pick_viewport_reference(world: &mut BddWorld, dx: i16, dy: i16) {
@@ -176,22 +306,27 @@ pub(super) fn set_value_text(world: &mut BddWorld, text: &str) {
 }
 
 pub(super) fn set_max_enabled(world: &mut BddWorld, _enabled: bool) {
+    set_expanded(world, true);
     click_widget_live(world, "Maximum");
 }
 
 pub(super) fn set_min_enabled(world: &mut BddWorld, _enabled: bool) {
+    set_expanded(world, true);
     click_widget_live(world, "Minimum");
 }
 
 pub(super) fn set_max_text(world: &mut BddWorld, text: &str) {
-    type_into_widget(world, "Maximum", text);
+    set_expanded(world, true);
+    type_into_widget(world, "Maximum Value", text);
 }
 
 pub(super) fn set_min_text(world: &mut BddWorld, text: &str) {
-    type_into_widget(world, "Minimum", text);
+    set_expanded(world, true);
+    type_into_widget(world, "Minimum Value", text);
 }
 
 pub(super) fn set_use_resting(world: &mut BddWorld, _enabled: bool) {
+    set_expanded(world, true);
     let label = if world.find_widget("Use Angle As Resting Position").is_ok() {
         "Use Angle As Resting Position"
     } else {
@@ -209,5 +344,16 @@ pub(super) fn set_name(world: &mut BddWorld, name: &str) {
 }
 
 pub(super) fn acknowledge_warning(world: &mut BddWorld) {
+    let nodes = world.query_widgets().expect("query live AccessKit widgets");
+    if let Some(node) = nodes
+        .iter()
+        .rev()
+        .find(|n| n.name.eq_ignore_ascii_case("OK"))
+        && let Some(b) = node.bounds
+    {
+        let pt = [b[0].saturating_add(b[2] / 2), b[1].saturating_add(b[3] / 2)];
+        world.click_at(pt).expect("click warning OK button");
+        return;
+    }
     click_widget_live(world, "OK");
 }

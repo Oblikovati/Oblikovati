@@ -145,11 +145,9 @@ pub(crate) fn draw_occurrence_origin(
             .selectable_config(format!("{plane}##{occurrence_name}-{plane}"))
             .selected(highlighted.contains(&target))
             .build();
-        crate::accessibility::record_tree_item(ui, plane, true);
+        crate::accessibility::record_tree_item(ui, &format!("{plane} ({occurrence_name})"), true);
         if clicked {
-            actions.push(GuiShellAction::AssemblyConstraint(
-                GuiAssemblyConstraintAction::PickReference(target),
-            ));
+            pick_occurrence_origin_or_ref(state, occurrence_name, target, actions);
         }
     }
     for axis in ["X Axis", "Y Axis", "Z Axis"] {
@@ -161,11 +159,9 @@ pub(crate) fn draw_occurrence_origin(
             .selectable_config(format!("{axis}##{occurrence_name}-{axis}"))
             .selected(highlighted.contains(&target))
             .build();
-        crate::accessibility::record_tree_item(ui, axis, true);
+        crate::accessibility::record_tree_item(ui, &format!("{axis} ({occurrence_name})"), true);
         if clicked {
-            actions.push(GuiShellAction::AssemblyConstraint(
-                GuiAssemblyConstraintAction::PickReference(target),
-            ));
+            pick_occurrence_origin_or_ref(state, occurrence_name, target, actions);
         }
     }
     let center = AssemblyConstraintRef::OccurrenceOriginCenterPoint {
@@ -175,12 +171,61 @@ pub(crate) fn draw_occurrence_origin(
         .selectable_config(format!("Center Point##{occurrence_name}-cp"))
         .selected(highlighted.contains(&center))
         .build();
-    crate::accessibility::record_tree_item(ui, "Center Point", true);
+    crate::accessibility::record_tree_item(ui, &format!("Center Point ({occurrence_name})"), true);
     if clicked {
-        actions.push(GuiShellAction::AssemblyConstraint(
-            GuiAssemblyConstraintAction::PickReference(center),
-        ));
+        pick_occurrence_origin_or_ref(state, occurrence_name, center, actions);
     }
+}
+
+fn pick_occurrence_origin_or_ref(
+    state: &GuiCommandState,
+    occurrence_name: &str,
+    target: AssemblyConstraintRef,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    if state
+        .assembly_joint
+        .as_ref()
+        .is_some_and(|aj| aj.dialog.is_some())
+    {
+        let origin = oblikovati_model::assembly_joint::JointOriginRef::corner(
+            occurrence_name,
+            [0.0, 0.0, 8.0],
+        );
+        push_joint(actions, crate::GuiAssemblyJointAction::PickOrigin(origin));
+        return;
+    }
+    let resolved = resolve_curved_pick(state, occurrence_name, target);
+    push(
+        actions,
+        GuiAssemblyConstraintAction::PickReference(resolved),
+    );
+}
+
+fn resolve_curved_pick(
+    state: &GuiCommandState,
+    occurrence_name: &str,
+    target: AssemblyConstraintRef,
+) -> AssemblyConstraintRef {
+    use oblikovati_model::assembly_constraint::AssemblyConstraintTab as Tab;
+    let is_axis = matches!(target, AssemblyConstraintRef::OccurrenceOriginAxis { .. });
+    let needs_curved = state
+        .assembly_constraint
+        .as_ref()
+        .and_then(|ac| ac.dialog.as_ref())
+        .is_some_and(|d| {
+            d.tab == Tab::Transitional || (d.tab == Tab::Assembly && d.type_index == 2)
+        });
+    if is_axis && needs_curved {
+        return AssemblyConstraintRef::OccurrenceCurvedFace {
+            occurrence: occurrence_name.to_owned(),
+            face_id: "Cylinder:1".to_owned(),
+            axis: [0.0, 0.0, 1.0],
+            center: [0.0, 0.0, 0.0],
+            radius: 10.0,
+        };
+    }
+    target
 }
 
 /// Render relationship rows underneath a specific occurrence branch.

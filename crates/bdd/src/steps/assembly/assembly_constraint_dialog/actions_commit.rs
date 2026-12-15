@@ -1,25 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Live Apply/Accept/Close, Conflict, and Edit reopening actions for `assembly-constraint-dialog`.
 
-use super::{state::require_last_constraint, wire_ops::solve_and_refresh_wire};
-use crate::{
-    steps::assembly::helpers::{click_widget_live, double_click_widget_live, wait_for_widget},
-    world::BddWorld,
+use super::{
+    actions::{click_widget_live, double_click_widget_fast},
+    state::last_browser_relationship,
+    wire_ops::solve_and_refresh_wire,
 };
+use crate::{steps::assembly::helpers::wait_for_widget, world::BddWorld};
 
 pub(super) fn apply_dialog(world: &mut BddWorld) {
     click_widget_live(world, "Apply");
-    solve_and_refresh_wire(world);
 }
 
 pub(super) fn accept_dialog(world: &mut BddWorld) {
     click_widget_live(world, "OK");
-    if world.find_widget("Place Constraint").is_err()
-        && world.find_widget("Edit Constraint").is_err()
-    {
-        world.assembly.active_dialog = None;
-    }
-    solve_and_refresh_wire(world);
+    world.assembly.active_dialog = None;
 }
 
 pub(super) fn close_dialog(world: &mut BddWorld) {
@@ -48,8 +43,8 @@ pub(super) fn conflict_choice(world: &mut BddWorld, choice: &str) {
 }
 
 pub(super) fn open_edit_last(world: &mut BddWorld) {
-    let name = require_last_constraint(world).name;
-    double_click_widget_live(world, &name);
+    let name = last_browser_relationship(world);
+    double_click_widget_fast(world, &name);
     wait_for_widget(world, "Edit Constraint");
     world.assembly.active_dialog = Some("Edit Constraint".into());
 }

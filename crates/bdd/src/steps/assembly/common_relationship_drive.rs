@@ -44,7 +44,18 @@ fn given_create_flush_yz(world: &mut BddWorld) {
     ensure_assembly_document(world);
     let occs = list_occurrences(world);
     let a = occs.first().expect("first occurrence").id;
-    let b = occs.get(1).expect("second occurrence").id;
+    let b_occ = occs.get(1).expect("second occurrence");
+    let b = b_occ.id;
+    let occ_yz = format!("YZ Plane ({})", b_occ.name);
+    super::assembly_joint_dialog::create_constraint_gui(
+        world,
+        None,
+        "Mate",
+        Some("Flush"),
+        &["YZ Plane", &occ_yz],
+        None,
+        "Flush:1",
+    );
     record_wire(world, "assemblyConstraints.addFlush");
     let client = world.client().expect("wire client");
     let added = client
@@ -135,19 +146,26 @@ fn then_drive_identifies_relationship_and_fields(world: &mut BddWorld) {
 
 #[then("playback and position transport controls are available")]
 fn then_drive_transport_controls_available(world: &mut BddWorld) {
-    let forward = wait_for_widget(world, "Play Forward");
-    let reverse = wait_for_widget(world, "Play Reverse");
+    let (_, is_joint) = latest_relationship_for_drive(world);
+    let (fwd_label, rev_label) = if is_joint {
+        ("Play Forward", "Play Reverse")
+    } else {
+        (">", "<")
+    };
+    let forward = wait_for_widget(world, fwd_label);
+    let reverse = wait_for_widget(world, rev_label);
     assert!(
         forward.enabled && reverse.enabled,
-        "expected Play Forward and Play Reverse enabled"
+        "expected {fwd_label} and {rev_label} enabled"
     );
 }
 
 #[then("OK, Cancel and an expansion control are visible")]
 fn then_drive_ok_cancel_expander_visible(world: &mut BddWorld) {
+    let (_, is_joint) = latest_relationship_for_drive(world);
     wait_for_widget(world, "OK");
     wait_for_widget(world, "Cancel");
-    wait_for_widget(world, "More >>");
+    wait_for_widget(world, if is_joint { "More >>" } else { ">>" });
 }
 
 #[then("the Drive window closes and the relationship remains in the assembly browser")]

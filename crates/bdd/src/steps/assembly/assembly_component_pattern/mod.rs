@@ -6,14 +6,10 @@ mod edit_steps;
 
 use crate::{
     steps::assembly::helpers::{
-        click_widget_live, ensure_assembly_document, list_occurrences, record_wire,
+        assert_widget_absent, click_widget_live, ensure_assembly_document, list_occurrences,
         refresh_assembly_state, wait_for_widget,
     },
     world::BddWorld,
-};
-use oblikovati_api::{
-    json::EmptyObject,
-    wire::{CreatePatternArgs, PatternInfo},
 };
 
 pub(super) const CREATE_TITLE: &str = "Pattern Component";
@@ -30,48 +26,50 @@ pub(super) fn open_pattern_dialog(world: &mut BddWorld) {
     world.assembly.active_dialog = Some(CREATE_TITLE.into());
 }
 
-pub(super) fn list_patterns(world: &mut BddWorld) -> Vec<PatternInfo> {
-    record_wire(world, "assembly.patternList");
+pub(super) fn expand_origin_if_needed(world: &mut BddWorld) {
+    if world.find_widget("X Axis").is_err() && world.find_widget("Origin").is_ok() {
+        let _ = click_widget_live(world, "Origin");
+        let _ = wait_for_widget(world, "X Axis");
+    }
+}
+
+pub(super) fn click_tree_arrow(world: &mut BddWorld, label: &str) {
+    let node = wait_for_widget(world, label);
+    let bounds = node
+        .bounds
+        .unwrap_or_else(|| panic!("no bounds for {label:?}"));
+    let arrow_pt = [
+        bounds[0].saturating_add(8),
+        bounds[1].saturating_add(bounds[3] / 2),
+    ];
     world
-        .client()
-        .expect("wire client")
-        .assembly()
-        .pattern_list(&EmptyObject::default())
-        .expect("assembly.patternList should succeed")
-        .patterns
-        .unwrap_or_default()
+        .click_at(arrow_pt)
+        .unwrap_or_else(|e| panic!("click tree arrow for {label:?}: {e}"));
 }
 
-pub(super) fn latest_pattern(world: &mut BddWorld) -> PatternInfo {
-    list_patterns(world)
-        .into_iter()
-        .last()
-        .expect("expected at least one component pattern in assembly")
+pub(super) fn ensure_pattern_expanded(world: &mut BddWorld) {
+    let _ = wait_for_widget(world, PATTERN_NAME);
+    if world.find_widget("Element:1").is_err() {
+        click_tree_arrow(world, PATTERN_NAME);
+        let _ = wait_for_widget(world, "Element:1");
+    }
 }
 
-fn create_pattern_wire(world: &mut BddWorld, args: &CreatePatternArgs) {
-    record_wire(world, "assembly.patternCreate");
+pub(super) fn replace_input_text(world: &mut BddWorld, label: &str, value: &str) {
+    let _ = click_widget_live(world, label);
+    let _ = world.tap_key("End");
+    for _ in 0..8 {
+        let _ = world.tap_key("BackSpace");
+    }
     world
-        .client()
-        .expect("wire client")
-        .assembly()
-        .pattern_create(args)
-        .expect("assembly.patternCreate should succeed");
-    refresh_assembly_state(world);
-    world.assembly.active_dialog = None;
+        .type_text(value)
+        .unwrap_or_else(|e| panic!("type {value:?} into {label:?}: {e}"));
 }
 
-fn rect_pattern_args(seed: u64, cols: usize, rows: Option<usize>) -> CreatePatternArgs {
-    CreatePatternArgs {
-        seed,
-        kind: "rectangular".into(),
-        direction1: [1.0, 0.0, 0.0],
-        spacing1: 0.2,
-        count1: cols as i64,
-        direction2: [0.0, 1.0, 0.0],
-        spacing2: 0.2,
-        count2: rows.unwrap_or(1) as i64,
-        ..Default::default()
+fn select_seed_layout2(world: &mut BddWorld) {
+    let _ = click_widget_live(world, "LayoutComponent:2");
+    if world.find_widget("LayoutComponent:2").is_ok() {
+        world.assembly.selected_occurrence = Some("LayoutComponent:2".into());
     }
 }
 
@@ -82,28 +80,48 @@ pub(super) fn create_rect_pattern(
     expanded: bool,
 ) {
     ensure_assembly_document(world);
-    let seed = list_occurrences(world)
-        .pop()
-        .expect("expected seed occurrence for pattern");
-    create_pattern_wire(world, &rect_pattern_args(seed.id, cols, rows));
-    if expanded && world.find_widget(PATTERN_NAME).is_ok() {
-        let _ = click_widget_live(world, PATTERN_NAME);
+    expand_origin_if_needed(world);
+    open_pattern_dialog(world);
+    select_seed_layout2(world);
+    let _ = click_widget_live(world, "Rectangular");
+    let _ = wait_for_widget(world, "Column Direction");
+    let _ = click_widget_live(world, "Column Direction");
+    let _ = click_widget_live(world, "X Axis");
+    if cols != 2 {
+        replace_input_text(world, "Column Count", &cols.to_string());
+    }
+    if let Some(row_count) = rows {
+        let _ = click_widget_live(world, "Row Direction");
+        let _ = click_widget_live(world, "Y Axis");
+        replace_input_text(world, "Row Count", &row_count.to_string());
+    }
+    let _ = click_widget_live(world, "OK");
+    assert_widget_absent(world, "Column Direction");
+    let _ = wait_for_widget(world, PATTERN_NAME);
+    refresh_assembly_state(world);
+    world.assembly.active_dialog = None;
+    if expanded {
+        ensure_pattern_expanded(world);
     }
 }
 
 pub(super) fn create_fitted_circular_pattern(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    let seed = list_occurrences(world)
-        .pop()
-        .expect("expected seed occurrence for circular pattern");
-    let args = CreatePatternArgs {
-        seed: seed.id,
-        kind: "circular".into(),
-        origin: [0.0, 0.0, 0.0],
-        axis: [0.0, 0.0, 1.0],
-        angle: 90.0_f64.to_radians(),
-        count: 4,
-        ..Default::default()
-    };
-    create_pattern_wire(world, &args);
+    expand_origin_if_needed(world);
+    open_pattern_dialog(world);
+    select_seed_layout2(world);
+    let _ = click_widget_live(world, "Circular");
+    let _ = wait_for_widget(world, "Placement");
+    let _ = click_widget_live(world, "Axis");
+    let _ = click_widget_live(world, "Z Axis");
+    let _ = click_widget_live(world, "Fitted");
+    let _ = click_widget_live(world, "OK");
+    assert_widget_absent(world, "Placement");
+    let _ = wait_for_widget(world, PATTERN_NAME);
+    refresh_assembly_state(world);
+    world.assembly.active_dialog = None;
+    assert!(
+        list_occurrences(world).len() >= 5,
+        "expected fitted circular pattern occurrences"
+    );
 }

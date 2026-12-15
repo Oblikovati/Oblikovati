@@ -2,13 +2,10 @@
 //! When step bindings for Joint Drive, Modify, Conflict, Diagnose, and Undo (#4302).
 
 use super::{
-    latest_joint_name, open_drive_joint, open_edit_joint, open_modify_joint,
+    fast_click as click_widget_live, open_drive_joint, open_edit_joint, open_modify_joint,
     preview_joint_drive_wire, replace_field_text,
 };
-use crate::{
-    steps::assembly::helpers::{click_widget_live, right_click_widget_live, wait_for_widget},
-    world::BddWorld,
-};
+use crate::{steps::assembly::helpers::wait_for_widget, world::BddWorld};
 use cucumber::when;
 
 #[when(
@@ -38,7 +35,12 @@ fn when_select_linear_drive_param(world: &mut BddWorld) {
 
 #[when("the user expands the Drive window")]
 fn when_expand_drive(world: &mut BddWorld) {
-    click_widget_live(world, "More >>");
+    let expander = if world.assembly.active_dialog.as_deref() == Some("Drive Joint") {
+        "More >>"
+    } else {
+        ">>"
+    };
+    click_widget_live(world, expander);
 }
 
 #[when("the user selects total number of steps")]
@@ -75,31 +77,53 @@ fn when_drive_linear_forward(world: &mut BddWorld) {
 
 #[when("the user selects Angular and plays forward to its End")]
 fn when_drive_angular_forward(world: &mut BddWorld) {
-    click_widget_live(world, "Parameter");
-    click_widget_live(world, "Angular");
-    preview_joint_drive_wire(world, "angular", 0.0, 10.0, 1.0);
+    for attempt in 0..2 {
+        click_widget_live(world, "Parameter");
+        std::thread::sleep(std::time::Duration::from_millis(60));
+        if let Ok(nodes) = world.query_widgets()
+            && let Some(pt) = nodes
+                .iter()
+                .find(|n| n.name.eq_ignore_ascii_case("Angular") && n.role.contains("list"))
+                .and_then(|n| n.center())
+        {
+            world.click_at(pt).expect("select Angular parameter");
+            break;
+        }
+        if attempt == 1 {
+            click_widget_live(world, "Angular");
+        }
+    }
     click_widget_live(world, "Play Forward");
 }
 
 #[when("the user sets the Drive End to 20 mm and plays forward")]
 fn when_drive_set_end_20_play(world: &mut BddWorld) {
-    replace_field_text(world, "End", "20 mm");
+    let found = super::wait_for_all_widgets(world, &["End", "Play Forward"]);
+    super::type_into_center(world, found[0].center().expect("End"), "End", "20 mm");
     preview_joint_drive_wire(world, "linear", 10.0, 20.0, 1.0);
-    click_widget_live(world, "Play Forward");
+    world
+        .click_at(found[1].center().expect("Play Forward"))
+        .expect("click Play Forward");
 }
 
 #[when("the user changes Drive End to 25 mm and cancels without playing")]
 fn when_drive_set_end_25_cancel(world: &mut BddWorld) {
-    replace_field_text(world, "End", "25 mm");
-    click_widget_live(world, "Cancel");
+    let found = super::wait_for_all_widgets(world, &["End", "Cancel"]);
+    super::type_into_center(world, found[0].center().expect("End"), "End", "25 mm");
+    world
+        .click_at(found[1].center().expect("Cancel"))
+        .expect("click Cancel");
     world.assembly.active_dialog = None;
 }
 
 #[when("the user changes Drive End to minus 60 degrees and plays in reverse again")]
 fn when_drive_set_end_neg60_reverse(world: &mut BddWorld) {
-    replace_field_text(world, "End", "-60 deg");
+    let found = super::wait_for_all_widgets(world, &["End", "Play Reverse"]);
+    super::type_into_center(world, found[0].center().expect("End"), "End", "-60 deg");
     preview_joint_drive_wire(world, "angular", 0.0, -60.0, 5.0);
-    click_widget_live(world, "Play Reverse");
+    world
+        .click_at(found[1].center().expect("Play Reverse"))
+        .expect("click Play Reverse");
 }
 
 #[when("the user opens Drive and plays forward")]
@@ -148,8 +172,7 @@ fn when_drive_cancel_reopen_limits(world: &mut BddWorld) {
 fn when_drive_cancel_reopen_menu(world: &mut BddWorld) {
     click_widget_live(world, "Cancel");
     world.assembly.active_dialog = None;
-    let name = latest_joint_name(world);
-    right_click_widget_live(world, &name);
+    super::right_click_latest_joint(world);
 }
 
 #[when(
@@ -199,8 +222,14 @@ fn when_open_modify_set_linear(world: &mut BddWorld, a: String, b: String) {
 
 #[when("enters 4 mm in Linear and 30 degrees in Angular")]
 fn when_modify_linear_4_angular_30(world: &mut BddWorld) {
-    replace_field_text(world, "Linear", "4 mm");
-    replace_field_text(world, "Angular", "30 deg");
+    let found = super::wait_for_all_widgets(world, &["Linear", "Angular"]);
+    super::type_into_center(world, found[0].center().expect("Linear"), "Linear", "4 mm");
+    super::type_into_center(
+        world,
+        found[1].center().expect("Angular"),
+        "Angular",
+        "30 deg",
+    );
 }
 
 #[when(
@@ -222,8 +251,16 @@ fn when_modify_set_angular(world: &mut BddWorld, step: &cucumber::gherkin::Step)
 
 #[when("the user replaces the Angular value with 30 degrees and cancels Modify")]
 fn when_modify_angular_30_cancel(world: &mut BddWorld) {
-    replace_field_text(world, "Angular", "30 deg");
-    click_widget_live(world, "Cancel");
+    let found = super::wait_for_all_widgets(world, &["Angular", "Cancel"]);
+    super::type_into_center(
+        world,
+        found[0].center().expect("Angular"),
+        "Angular",
+        "30 deg",
+    );
+    world
+        .click_at(found[1].center().expect("Cancel"))
+        .expect("click Cancel");
     world.assembly.active_dialog = None;
 }
 
@@ -233,15 +270,31 @@ fn when_modify_angular_30_cancel(world: &mut BddWorld) {
 fn when_open_modify_accept_angular(world: &mut BddWorld, a: String, b: String) {
     open_modify_joint(world);
     let val = if !a.is_empty() { a } else { b };
-    replace_field_text(world, "Angular", &format!("-{val} deg"));
-    click_widget_live(world, "Accept");
+    let found = super::wait_for_all_widgets(world, &["Angular", "Accept"]);
+    super::type_into_center(
+        world,
+        found[0].center().expect("Angular"),
+        "Angular",
+        &format!("-{val} deg"),
+    );
+    world
+        .click_at(found[1].center().expect("Accept"))
+        .expect("click Accept");
     world.assembly.active_dialog = None;
 }
 
 #[when("the user replaces Angular with minus 15 degrees and accepts")]
 fn when_modify_angular_neg15_accept(world: &mut BddWorld) {
-    replace_field_text(world, "Angular", "-15 deg");
-    click_widget_live(world, "Accept");
+    let found = super::wait_for_all_widgets(world, &["Angular", "Accept"]);
+    super::type_into_center(
+        world,
+        found[0].center().expect("Angular"),
+        "Angular",
+        "-15 deg",
+    );
+    world
+        .click_at(found[1].center().expect("Accept"))
+        .expect("click Accept");
     world.assembly.active_dialog = None;
 }
 
@@ -252,15 +305,21 @@ fn when_modify_gap_5_accept(world: &mut BddWorld) {
     if world.assembly.active_dialog.as_deref() != Some("Modify Joint") {
         open_modify_joint(world);
     }
-    replace_field_text(world, "Gap", "5 mm");
-    click_widget_live(world, "Accept");
+    let found = super::wait_for_all_widgets(world, &["Gap", "Accept"]);
+    super::type_into_center(world, found[0].center().expect("Gap"), "Gap", "5 mm");
+    world
+        .click_at(found[1].center().expect("Accept"))
+        .expect("click Accept");
     world.assembly.active_dialog = None;
 }
 
 #[when("the user enters 12 mm and accepts the modification")]
 fn when_modify_linear_12_accept(world: &mut BddWorld) {
-    replace_field_text(world, "Linear", "12 mm");
-    click_widget_live(world, "Accept");
+    let found = super::wait_for_all_widgets(world, &["Linear", "Accept"]);
+    super::type_into_center(world, found[0].center().expect("Linear"), "Linear", "12 mm");
+    world
+        .click_at(found[1].center().expect("Accept"))
+        .expect("click Accept");
     world.assembly.active_dialog = None;
 }
 
@@ -325,8 +384,7 @@ fn when_conflict_diagnose(world: &mut BddWorld) {
     "the user clears Suppress on the joint and chooses Diagnose the relationship in the solve conflict dialog"
 )]
 fn when_unsuppress_and_diagnose(world: &mut BddWorld) {
-    let name = latest_joint_name(world);
-    right_click_widget_live(world, &name);
+    super::right_click_latest_joint(world);
     click_widget_live(world, "Suppress");
     when_conflict_diagnose(world);
 }
@@ -338,7 +396,25 @@ fn when_diagnose_only_conflicting(world: &mut BddWorld) {
 
 #[when("the user cancels the analysis")]
 fn when_diagnose_cancel(world: &mut BddWorld) {
-    click_widget_live(world, "Cancel");
+    super::invalidate_a11y_cache();
+    let diag = wait_for_widget(world, "Relationship Conflict Analysis");
+    let nodes = world.query_widgets().expect("query widgets for Cancel");
+    let inside_diag = diag.bounds.and_then(|[dx, dy, dw, dh]| {
+        nodes.iter().find_map(|n| {
+            if !n.name.eq_ignore_ascii_case("Cancel") {
+                return None;
+            }
+            let [cx, cy] = n.center()?;
+            let in_x = cx >= dx && cx <= dx.saturating_add(dw);
+            let in_y = cy >= dy && cy <= dy.saturating_add(dh);
+            (in_x && in_y).then_some([cx, cy])
+        })
+    });
+    if let Some(pt) = inside_diag {
+        world.click_at(pt).expect("click diagnose Cancel");
+    } else {
+        click_widget_live(world, "Cancel");
+    }
     world.assembly.active_dialog = None;
 }
 
@@ -351,11 +427,28 @@ fn when_select_conflict_joint_and_pick_both(world: &mut BddWorld, step: &cucumbe
     } else {
         "Planar"
     };
-    click_widget_live(world, kind);
-    click_widget_live(world, "Origin 1");
-    world.click_at([520, 380]).expect("pick first origin");
-    click_widget_live(world, "Origin 2");
-    world.click_at([720, 380]).expect("pick second origin");
+    let occs = crate::steps::assembly::helpers::list_occurrences(world);
+    let p2 = format!("YZ Plane ({})", occs[1].name);
+    let p1 = format!("YZ Plane ({})", occs[0].name);
+    if world.find_widget(&p2).is_err() {
+        super::expand_assembly_browser(world);
+    }
+    super::collapse_assembly_origin(world);
+    super::steps_when::select_joint_type_gui(world, kind);
+    click_widget_live(world, &p2);
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    click_widget_live(world, &p1);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(800);
+    while std::time::Instant::now() < deadline {
+        if world.find_widget("Joint Confirmation").is_ok() {
+            click_widget_live(world, "Yes");
+            break;
+        }
+        if world.find_widget("OK").is_ok_and(|n| n.enabled) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
 }
 
 #[when(regex = r#"^the user (?:undoes the edit|invokes Undo)$"#)]

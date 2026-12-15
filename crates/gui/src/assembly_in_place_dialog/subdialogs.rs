@@ -199,3 +199,33 @@ fn list_directory_entries(dir: &str) -> Vec<String> {
     names.sort();
     names
 }
+
+pub(super) fn fallback_sheet_metal_template_path(part_tpl: &str) -> String {
+    let target = std::env::temp_dir().join("oblikovati-sheet-metal-template.opd");
+    let sub_type = oblikovati_api::types::SUB_TYPE_SHEET_METAL_PART.0;
+    let body = format!(
+        "schemaVersion: 3\ndocumentType: 1\nsubType: \"{sub_type}\"\ndisplayName: Sheet Metal (mm)\npartModelStates:\n  members:\n    - id: 1\n      name: Primary\n  active: 1\n  scope: SingleMember\nmodel:\n  properties: []\n"
+    );
+    if std::fs::write(&target, body).is_ok() {
+        return target.to_string_lossy().into_owned();
+    }
+    part_tpl.to_owned()
+}
+
+pub(super) fn fallback_template_path(file_name: &str) -> String {
+    let rel = std::path::Path::new("packaging/resources/templates").join(file_name);
+    if let Ok(canon) = std::fs::canonicalize(&rel) {
+        return canon.to_string_lossy().into_owned();
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        for ancestor in exe.ancestors() {
+            let candidate = ancestor
+                .join("packaging/resources/templates")
+                .join(file_name);
+            if candidate.exists() {
+                return candidate.to_string_lossy().into_owned();
+            }
+        }
+    }
+    String::new()
+}

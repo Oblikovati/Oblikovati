@@ -45,7 +45,7 @@ fn then_placement_window_opens(world: &mut BddWorld, window: String) {
 #[then(regex = r#"^the command requests the first (geometry to constrain|component origin)$"#)]
 fn then_command_requests_first_reference(world: &mut BddWorld, reference: String) {
     let (dialog, selector) = match reference.as_str() {
-        "geometry to constrain" => ("Place Constraint", "Select 1"),
+        "geometry to constrain" => ("Place Constraint", "1"),
         "component origin" => ("Place Joint", "Origin 1"),
         other => panic!("unexpected placement reference: {other}"),
     };

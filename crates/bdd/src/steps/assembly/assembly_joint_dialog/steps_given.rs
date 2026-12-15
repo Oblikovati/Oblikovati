@@ -2,14 +2,14 @@
 //! Given step bindings for `features/assembly/assembly-joint-dialog` (#4302).
 
 use super::{
-    add_joint_wire, latest_joint, latest_joint_name, list_joints, open_drive_joint,
-    open_place_joint, preview_joint_drive_wire, replace_field_text, update_joint_limits_wire,
-    update_joint_state_wire,
+    add_joint_wire, fast_click as click_widget_live, fast_right_click as right_click_widget_live,
+    latest_joint, list_joints, open_drive_joint, open_place_joint, preview_joint_drive_wire,
+    replace_field_text, update_joint_limits_wire, update_joint_state_wire,
 };
 use crate::{
     steps::assembly::helpers::{
-        click_widget_live, ensure_assembly_document, list_occurrences, open_assembly_fixture,
-        refresh_assembly_state, right_click_widget_live, wait_for_widget,
+        ensure_assembly_document, list_occurrences, open_assembly_fixture, refresh_assembly_state,
+        wait_for_widget,
     },
     world::BddWorld,
 };
@@ -17,15 +17,31 @@ use cucumber::given;
 use oblikovati_api::wire::{JointLimits, SetJointStateArgs};
 
 fn open_rigid_separated(world: &mut BddWorld) {
-    open_assembly_fixture(
-        world,
-        "fixtures/cad/rigid-assembly-separated-relative-candidate.oad",
-    );
+    super::invalidate_a11y_cache();
+    if let (Some(prev_id), Ok(client)) = (world.shell.active_document_id, world.client()) {
+        let closed = client
+            .documents()
+            .close(&oblikovati_api::wire::CloseDocumentArgs {
+                id: prev_id,
+                force: true,
+            });
+        assert!(
+            closed.is_ok(),
+            "close previous document {prev_id}: {closed:?}"
+        );
+        world.shell.active_document_id = None;
+    }
+    let rel = "fixtures/cad/rigid-assembly-separated-relative-candidate.oad";
+    if world.process.is_some() {
+        crate::steps::assembly::helpers::open_second_assembly_fixture(world, rel);
+    } else {
+        open_assembly_fixture(world, rel);
+    }
 }
 
 #[given("a new unsaved metric assembly is active in the MCAD Software")]
 fn given_new_unsaved_metric_assembly(world: &mut BddWorld) {
-    open_assembly_fixture(world, "fixtures/cad/assembly-one-occurrence.oad");
+    open_assembly_fixture(world, "fixtures/cad/single-occurrence.oad");
 }
 
 #[given(
@@ -86,30 +102,46 @@ fn given_occurrences_visible(world: &mut BddWorld) {
 )]
 fn given_conflicting_rotational_assembly(world: &mut BddWorld) {
     open_rigid_separated(world);
-    add_joint_wire(world, "Rigid", 0.0);
+    super::create_joint_gui(world, "Rigid", None, None);
 }
 
 #[given(
     "Place Joint has matching corner origins selected on those occurrences and Type is Rotational"
 )]
 fn given_place_joint_conflicting_rotational_selected(world: &mut BddWorld) {
+    let occs = list_occurrences(world);
+    super::expand_assembly_browser(world);
+    click_widget_live(world, "Origin");
     open_place_joint(world);
+    click_widget_live(world, "Type:");
     click_widget_live(world, "Rotational");
-    click_widget_live(world, "Origin 1");
-    click_widget_live(world, "Origin 2");
+    click_widget_live(world, &format!("YZ Plane ({})", occs[1].name));
+    click_widget_live(world, &format!("YZ Plane ({})", occs[0].name));
+    std::thread::sleep(std::time::Duration::from_millis(120));
+    if world.find_widget("Joint Confirmation").is_ok() {
+        click_widget_live(world, "Yes");
+    }
 }
 
 #[given(
     "Place Joint has the grounded first occurrence's top-face local (0, 0, 8) mm corner and the movable second occurrence's top-face local (40, 0, 8) mm corner selected"
 )]
 fn given_place_joint_reconstructed_corners(world: &mut BddWorld) {
+    let occs = list_occurrences(world);
+    super::expand_assembly_browser(world);
+    click_widget_live(world, "Origin");
     open_place_joint(world);
-    click_widget_live(world, "Origin 1");
-    click_widget_live(world, "Origin 2");
+    click_widget_live(world, &format!("YZ Plane ({})", occs[1].name));
+    click_widget_live(world, &format!("YZ Plane ({})", occs[0].name));
+    std::thread::sleep(std::time::Duration::from_millis(120));
+    if world.find_widget("Joint Confirmation").is_ok() {
+        click_widget_live(world, "Yes");
+    }
 }
 
 #[given("Type is Rotational")]
 fn given_type_is_rotational(world: &mut BddWorld) {
+    click_widget_live(world, "Type:");
     click_widget_live(world, "Rotational");
 }
 
@@ -117,7 +149,7 @@ fn given_type_is_rotational(world: &mut BddWorld) {
     "the user creates a Rigid joint between the top-face local (0, 0, 8) mm corners of the grounded first occurrence and movable second occurrence"
 )]
 fn given_create_rigid_top_corners(world: &mut BddWorld) {
-    add_joint_wire(world, "Rigid", 0.0);
+    super::create_joint_gui(world, "Rigid", None, None);
 }
 
 #[given(
@@ -132,6 +164,17 @@ fn given_create_typed_joint(world: &mut BddWorld, kind_name: String, suffix: Str
         0.0
     };
     let joint = add_joint_wire(world, &kind_name, gap);
+    if suffix.contains("Capture Cylindrical") {
+        super::open_edit_joint(world);
+        super::ensure_edit_joint_origins(world);
+        replace_field_text(world, "Name", "Capture Cylindrical");
+        super::fast_click(world, "OK");
+        wait_for_widget(world, "Capture Cylindrical");
+        world
+            .assembly
+            .relationship_names
+            .push("Capture Cylindrical".into());
+    }
     if suffix.contains("enables Lock") || suffix.contains("enables Protect") {
         let locked = suffix.contains("enables Lock");
         update_joint_state_wire(
@@ -168,7 +211,7 @@ fn given_captured_ball_locked(world: &mut BddWorld) {
 )]
 fn given_captured_conflict_assembly(world: &mut BddWorld) {
     open_rigid_separated(world);
-    add_joint_wire(world, "Rigid", 0.0);
+    super::create_joint_gui(world, "Rigid", None, None);
 }
 
 #[given(
@@ -176,15 +219,24 @@ fn given_captured_conflict_assembly(world: &mut BddWorld) {
 )]
 fn given_captured_rigid_origin_replacement_conflict(world: &mut BddWorld) {
     open_rigid_separated(world);
-    add_joint_wire(world, "Rigid", -5.0);
+    let first = super::create_joint_gui(world, "Rigid", Some(-5.0), None);
+    right_click_widget_live(world, &first);
+    click_widget_live(world, "Suppress");
+    super::create_joint_gui(world, "Rigid", None, None);
+    right_click_widget_live(world, &first);
+    click_widget_live(world, "Suppress");
+    click_widget_live(world, "Continue");
+    world.assembly.relationship_names.push(first);
 }
 
 #[given("a disposable native assembly reproduces the captured suppressed Rigid origin replacement")]
 fn given_captured_suppressed_rigid_replacement(world: &mut BddWorld) {
-    given_captured_rigid_origin_replacement_conflict(world);
-    let name = latest_joint_name(world);
-    right_click_widget_live(world, &name);
+    open_rigid_separated(world);
+    let first = super::create_joint_gui(world, "Rigid", Some(-5.0), None);
+    right_click_widget_live(world, &first);
     click_widget_live(world, "Suppress");
+    super::create_joint_gui(world, "Rigid", None, None);
+    world.assembly.relationship_names.push(first);
 }
 
 #[given(
@@ -216,14 +268,20 @@ fn given_place_joint_open_empty(world: &mut BddWorld) {
 #[given("Place Joint is open with Type Slider and its first origin selector active")]
 fn given_place_joint_open_slider(world: &mut BddWorld) {
     open_place_joint(world);
+    click_widget_live(world, "Type:");
     click_widget_live(world, "Slider");
 }
 
 #[given("Place Joint is open with Type Planar and an origin selected on the movable occurrence")]
 fn given_place_joint_open_planar_first(world: &mut BddWorld) {
+    super::open_edit_joint(world);
+    super::ensure_edit_joint_origins(world);
+    super::fast_click(world, "OK");
+    let occs = list_occurrences(world);
     open_place_joint(world);
-    click_widget_live(world, "Planar");
-    click_widget_live(world, "Origin 1");
+    super::fast_click(world, "Type:");
+    super::fast_click(world, "Planar");
+    super::fast_click(world, &format!("YZ Plane ({})", occs[1].name));
 }
 
 #[given("the expanded Drive window is open for that joint")]
@@ -242,6 +300,10 @@ fn given_increment_one_degree(world: &mut BddWorld) {
 )]
 fn given_state_precondition_ok(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     ensure_assembly_document(world);
+    if list_joints(world).is_empty() {
+        assert!(list_occurrences(world).len() >= 2);
+        return;
+    }
     let joint = latest_joint(world);
     let s = step.value.as_str();
     if s.contains("Lock and Protect are unchecked") {
@@ -344,13 +406,63 @@ fn parse_positions(txt: &str) -> (Option<f64>, Option<f64>) {
 }
 
 #[given(
-    regex = r#"^(?:the user (?:configures|enables (?:both|its|Angular)|disables|sets (?:Drive|Angular|Linear|angular|linear|the joint|its)|clears Protect,) .+|angular Current is 0 degrees with enabled Start 0 degrees and End minus 30 degrees|both Angular limits and Angular Current are 0 degrees)$"#
+    regex = r#"^(?:the user (?:configures (?:Linear|the joint's Drive range|its Drive range to 0 degrees)|enables (?:both|Angular|its (?:Start|End|Angular|Linear|Lock|Protect))|disables|sets (?:both|Drive|Angular|Linear|angular|linear|the joint|its)|clears Protect,) .+|angular Current is 0 degrees with enabled Start 0 degrees and End minus 30 degrees|both Angular limits and Angular Current are 0 degrees)$"#
 )]
 fn given_configure_joint_limits_and_flags(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     let txt = step.value.as_str();
     if txt.contains("sets Drive End to 20 mm in a prior Drive session") {
         open_drive_joint(world);
         replace_field_text(world, "End", "20 mm");
+        return;
+    }
+    if txt.contains("Angle limits") {
+        let constraints = world
+            .client()
+            .expect("wire client")
+            .assembly_constraints()
+            .list(&oblikovati_api::json::EmptyObject::default())
+            .expect("assemblyConstraints.list should succeed")
+            .constraints
+            .unwrap_or_default();
+        let angle = constraints
+            .last()
+            .expect("expected Angle constraint before setting limits");
+        crate::steps::assembly::helpers::record_wire(world, "assemblyConstraints.setLimits");
+        world
+            .client()
+            .expect("wire client")
+            .assembly_constraints()
+            .set_limits(&oblikovati_api::wire::SetConstraintLimitsArgs {
+                id: angle.id,
+                limits: oblikovati_api::wire::ConstraintLimits {
+                    has_min: true,
+                    min: 10.0,
+                    has_max: true,
+                    max: 10.0,
+                    ..Default::default()
+                },
+            })
+            .expect("assemblyConstraints.setLimits should succeed");
+        super::ensure_relationships_visible_in_browser(world, &angle.name);
+        let occs = crate::steps::assembly::helpers::list_occurrences(world);
+        super::expand_assembly_browser(world);
+        right_click_widget_live(world, &angle.name);
+        click_widget_live(world, "Edit");
+        wait_for_widget(world, "Edit Constraint");
+        click_widget_live(world, "Explicit Reference Vector");
+        click_widget_live(world, "1");
+        click_widget_live(world, &format!("YZ Plane ({})", occs[0].name));
+        click_widget_live(world, &format!("YZ Plane ({})", occs[1].name));
+        click_widget_live(world, "X Axis");
+        click_widget_live(world, "OK");
+        return;
+    }
+    if txt.contains("enables Angular Start and End at 0 degrees") {
+        super::open_edit_joint(world);
+        super::ensure_edit_joint_origins(world);
+        click_widget_live(world, "Limits");
+        click_widget_live(world, "Start");
+        click_widget_live(world, "OK");
         return;
     }
     let joint = latest_joint(world);

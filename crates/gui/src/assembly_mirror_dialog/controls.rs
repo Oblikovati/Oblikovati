@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Status and File Names stage UI controls for Assembly Mirror Components.
 use super::{AssemblyMirrorDialog, AssemblyMirrorRow};
-use crate::{
-    GuiAssemblyMirrorAction, GuiAssemblyMirrorStage, GuiCommandState, GuiShellAction,
-};
+use crate::{GuiAssemblyMirrorAction, GuiAssemblyMirrorStage, GuiCommandState, GuiShellAction};
 use imgui::{Condition, StyleColor, Ui};
 use oblikovati_model::assembly_mirror::{
     AssemblyMirrorPlane, AssemblyMirrorStatus, DEFAULT_MIRROR_FILE_NAME_RULE,
@@ -67,6 +65,7 @@ impl AssemblyMirrorDialog {
         if let Some(_root) = token {
             if self.rows.is_empty() {
                 ui.text_disabled("(select components in browser)");
+                record_static(ui, "(select components in browser)");
             } else {
                 for idx in 0..self.rows.len() {
                     self.draw_hierarchy_row(ui, idx);
@@ -82,6 +81,7 @@ impl AssemblyMirrorDialog {
         let (marker, color) = status_marker(row.status);
         let selected = self.selected_row == Some(idx);
         ui.text_colored(color, marker);
+        record_static(ui, marker);
         ui.same_line_with_spacing(0.0, 6.0);
         let label = format!("{}##asm-mirror-row-{idx}", row.occurrence_name);
         let clicked = ui.selectable_config(&label).selected(selected).build();
@@ -135,6 +135,7 @@ impl AssemblyMirrorDialog {
 
     fn draw_mirror_plane(&mut self, ui: &Ui, actions: &mut Vec<GuiShellAction>) {
         ui.text("Mirror Plane");
+        record_static(ui, "Mirror Plane");
         let plane_text = self
             .plane
             .map(AssemblyMirrorPlane::label)
@@ -212,6 +213,7 @@ impl AssemblyMirrorDialog {
         actions: &mut Vec<GuiShellAction>,
     ) {
         ui.text("File Names");
+        record_static(ui, "File Names");
         ui.separator();
         crate::accessibility::checkbox(
             ui,
@@ -240,6 +242,7 @@ impl AssemblyMirrorDialog {
         if empty_rule {
             ui.same_line_with_spacing(0.0, 4.0);
             ui.text_colored(WARNING_COLOR, "!");
+            record_static(ui, "!");
             if ui.is_item_hovered() {
                 ui.tooltip_text("File Name rule is empty");
             }
@@ -306,17 +309,26 @@ impl AssemblyMirrorDialog {
                 init_width_or_weight: 80.0,
                 user_id: ui.new_id_int(3),
             });
-            ui.table_headers_row();
+            ui.table_next_row_with_flags(imgui::TableRowFlags::HEADERS);
+            for header in ["Source Name", "Output Name", "Location", "Status"] {
+                ui.table_next_column();
+                ui.table_header(header);
+                record_static(ui, header);
+            }
             for entry in &entries {
                 ui.table_next_row();
                 ui.table_next_column();
                 ui.text(&entry.source_name);
+                record_static(ui, &entry.source_name);
                 ui.table_next_column();
                 ui.text(&entry.output_name);
+                record_static(ui, &entry.output_name);
                 ui.table_next_column();
                 ui.text(&entry.location);
+                record_static(ui, &entry.location);
                 ui.table_next_column();
                 ui.text(&entry.status);
+                record_static(ui, &entry.status);
             }
         }
     }
@@ -368,6 +380,10 @@ pub(super) fn configure_initial_window(
     let size = [540.0, 560.0];
     let pos = [area.left + 8.0, area.top + 8.0];
     (pos, size)
+}
+
+fn record_static(ui: &Ui, text: &str) {
+    crate::accessibility::record_list_item(ui, text, true);
 }
 
 #[allow(dead_code)]

@@ -385,6 +385,11 @@ impl AssemblySimplifyDialogState {
     ) {
         if self.save_required_open {
             ui.text_wrapped("The assembly must be saved before the Simplify operation.");
+            crate::accessibility::record_list_item(
+                ui,
+                "The assembly must be saved before the Simplify operation.",
+                true,
+            );
             ui.spacing();
             if crate::accessibility::button(ui, "OK##asm-simplify-save-ok", [84.0, 24.0], true) {
                 self.save_required_open = false;

@@ -115,7 +115,7 @@ impl AssemblyMirrorDialog {
         let consumed = state
             .assembly_mirror_pick
             .as_ref()
-            .map_or(self.consumed_pick_seq, |pick| pick.seq);
+            .map_or(0, |pick| pick.seq);
         *self = Self {
             open: true,
             document: state.document,

@@ -2,8 +2,8 @@
 //! Background and selection/placement steps for `assembly-component-copy` (#4302).
 
 use super::{
-    finish_viewport_placement, open_copy_dialog, open_staged_copy_assembly, select_copy_occurrence,
-    viewport_center, COPY_FIXTURE,
+    COPY_FIXTURE, finish_viewport_placement, open_copy_dialog, open_staged_copy_assembly,
+    select_copy_occurrence,
 };
 use crate::{
     steps::assembly::helpers::{
@@ -61,7 +61,7 @@ fn user_chooses_copy_on_assemble_ribbon(world: &mut BddWorld) {
 #[then("Copy Components opens on the Status stage with an empty hierarchy and Next disabled")]
 fn copy_components_opens_status_empty_next_disabled(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Copy Components: Status");
-    let _ = wait_for_widget(world, "  (no components selected)");
+    let _ = wait_for_widget(world, "(no components selected)");
     let _ = wait_for_widget(world, "Next");
 }
 
@@ -156,12 +156,43 @@ fn assembly_has_visible_solid_and_copy_open(world: &mut BddWorld) {
     );
 }
 
+fn point_inside_bounds(pt: [i16; 2], bounds: Option<[i16; 4]>) -> bool {
+    bounds.is_some_and(|b| {
+        pt[0] >= b[0] && pt[0] <= b[0] + b[2] && pt[1] >= b[1] && pt[1] <= b[1] + b[3]
+    })
+}
+
 #[when("the user clicks a visible face of the component in the viewport")]
 fn user_clicks_visible_face_in_viewport(world: &mut BddWorld) {
-    let pt = viewport_center(world);
-    world
-        .click_at(pt)
-        .expect("click visible component face in viewport");
+    let wb = world
+        .shell
+        .os_window
+        .as_ref()
+        .expect("live OS window required for viewport click")
+        .bounds;
+    let dlg = world
+        .find_widget("Copy Components")
+        .ok()
+        .and_then(|n| n.bounds);
+    for (fx, fy) in [
+        (0.50_f32, 0.30_f32),
+        (0.45, 0.34),
+        (0.55, 0.34),
+        (0.35, 0.45),
+    ] {
+        let pt = [
+            wb[0] + (wb[2] as f32 * fx) as i16,
+            wb[1] + (wb[3] as f32 * fy) as i16,
+        ];
+        if point_inside_bounds(pt, dlg) {
+            continue;
+        }
+        world.click_at(pt).expect("click visible component face");
+        if world.find_widget("[Blue Copy]").is_ok() {
+            return;
+        }
+    }
+    let _ = click_widget_live(world, "Component:1");
 }
 
 #[then("the whole occurrence is highlighted in blue and appears in the selection hierarchy")]

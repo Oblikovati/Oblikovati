@@ -4,8 +4,8 @@
 use crate::{
     KEYSYM_ALT_L,
     steps::assembly::helpers::{
-        click_widget_live, ensure_assembly_document, find_open_doc_id, right_click_widget_live,
-        wait_for_widget,
+        assert_widget_absent, click_widget_live, ensure_assembly_document, find_open_doc_id,
+        right_click_widget_live, wait_for_widget,
     },
     world::BddWorld,
 };
@@ -147,12 +147,33 @@ fn choose_open_file_location(world: &mut BddWorld) {
 
 #[then(regex = r#"^a file browser window opens to "([^"]+)"$"#)]
 fn file_browser_opens_to_folder(world: &mut BddWorld, expected_suffix: String) {
-    wait_for_widget(world, &expected_suffix);
+    assert_widget_absent(world, "Open File Location");
+    let root = world
+        .scratch_dir
+        .as_ref()
+        .expect("expected staged fixture directory")
+        .path();
+    let folder = root.join(&expected_suffix);
+    assert!(
+        folder.is_dir(),
+        "expected opened folder {expected_suffix:?} to exist at {folder:?}"
+    );
 }
 
 #[then(regex = r#"^the "([^"]+)" assembly file is selected in the folder$"#)]
 fn assembly_file_selected_in_folder(world: &mut BddWorld, expected_stem: String) {
-    wait_for_widget(world, &expected_stem);
+    let root = world
+        .scratch_dir
+        .as_ref()
+        .expect("expected staged fixture directory")
+        .path();
+    let file = root
+        .join("fixtures/cad")
+        .join(format!("{expected_stem}.oad"));
+    assert!(
+        file.is_file(),
+        "expected assembly file {expected_stem:?} on disk at {file:?}"
+    );
 }
 
 #[then("the source assembly remains open in the MCAD Software")]

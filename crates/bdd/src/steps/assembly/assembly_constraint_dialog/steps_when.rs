@@ -3,13 +3,14 @@
 
 use super::{
     actions::{
-        accept_dialog, open_place_on, pick_browser_reference, pick_viewport_reference,
-        select_solution, select_tab, select_type, set_active_selector, set_expanded,
-        set_max_enabled, set_min_enabled, set_multiselect, set_use_resting,
+        accept_dialog, click_widget_live, open_place_on, pick_browser_reference,
+        pick_occurrence_origin_ref, pick_viewport_reference, select_solution, select_tab,
+        select_type, set_active_selector, set_expanded, set_max_enabled, set_min_enabled,
+        set_multiselect, set_use_resting,
     },
     actions_drive::open_last_context_menu,
 };
-use crate::{steps::assembly::helpers::click_widget_live, world::BddWorld};
+use crate::world::BddWorld;
 use cucumber::when;
 
 #[when("the user chooses Constrain on the Assemble ribbon")]
@@ -146,12 +147,17 @@ fn when_check_resting(world: &mut BddWorld) {
 
 #[when("the user opens the menu beside selection control 2")]
 #[when("the user opens the menu beside selection control 2 again")]
-#[when("the user opens the Offset field menu")]
 fn when_open_dialog_dropdown(world: &mut BddWorld) {
     click_widget_live(world, "v");
 }
 
+#[when("the user opens the Offset field menu")]
+fn when_open_offset_dropdown(world: &mut BddWorld) {
+    click_widget_live(world, "Offset Menu");
+}
+
 #[when("the user opens the relationship context menu")]
+#[when("the user reopens the context menu")]
 #[when("the user opens the Insert relationship context menu")]
 #[when("the user reopens the Insert context menu")]
 #[when("the user opens the Tangent context menu")]
@@ -206,18 +212,18 @@ fn when_pick_asm_center(world: &mut BddWorld) {
 
 #[when("the user selects the component occurrence YZ origin plane in the browser")]
 fn when_pick_occ_yz(world: &mut BddWorld) {
-    pick_browser_reference(world, "YZ Plane");
+    pick_occurrence_origin_ref(world, "YZ Plane");
 }
 
 #[when("the user selects the component occurrence XZ origin plane in the browser")]
 fn when_pick_occ_xz(world: &mut BddWorld) {
-    pick_browser_reference(world, "XZ Plane");
+    pick_occurrence_origin_ref(world, "XZ Plane");
 }
 
 #[when("the user selects the component XY origin plane in the browser")]
 #[when("the user selects the occurrence XY origin plane in the browser")]
 fn when_pick_occ_xy(world: &mut BddWorld) {
-    pick_browser_reference(world, "XY Plane");
+    pick_occurrence_origin_ref(world, "XY Plane");
 }
 
 #[when(
@@ -230,7 +236,7 @@ fn when_pick_both_xy(world: &mut BddWorld) {
 
 #[when("the user selects the occurrence X origin axis in the browser")]
 fn when_pick_occ_x_axis(world: &mut BddWorld) {
-    pick_browser_reference(world, "X Axis");
+    pick_occurrence_origin_ref(world, "X Axis");
 }
 
 #[when("selects a planar face on the first solid in the viewport")]

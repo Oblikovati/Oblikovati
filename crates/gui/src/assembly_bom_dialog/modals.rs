@@ -124,7 +124,8 @@ fn draw_structured_props(ui: &Ui, dialog: &mut AssemblyBomDialog) {
             ui.text("Level");
             ui.same_line();
             ui.set_next_item_width(140.);
-            if let Some(_combo) = ui.begin_combo("##structured-level", state.draft.level.label()) {
+            let level_label = state.draft.level.label();
+            if let Some(_combo) = ui.begin_combo("##structured-level", level_label) {
                 for level in [StructuredLevel::FirstLevel, StructuredLevel::AllLevels] {
                     let chosen = ui
                         .selectable_config(level.label())
@@ -135,6 +136,8 @@ fn draw_structured_props(ui: &Ui, dialog: &mut AssemblyBomDialog) {
                         state.draft.level = level;
                     }
                 }
+            } else {
+                crate::accessibility::record_list_item(ui, level_label, true);
             }
             crate::accessibility::record_list_item(ui, "Level", true);
             if state.draft.level == StructuredLevel::FirstLevel {
@@ -154,6 +157,8 @@ fn draw_structured_props(ui: &Ui, dialog: &mut AssemblyBomDialog) {
                             state.draft.min_digits = digit;
                         }
                     }
+                } else {
+                    crate::accessibility::record_list_item(ui, &current, true);
                 }
                 crate::accessibility::record_list_item(ui, "Min. Digits", true);
             } else {
@@ -191,9 +196,8 @@ fn draw_parts_only_props(ui: &Ui, dialog: &mut AssemblyBomDialog) {
             ui.text("Numbering");
             ui.same_line();
             ui.set_next_item_width(140.);
-            if let Some(_combo) =
-                ui.begin_combo("##parts-only-numbering", state.draft.numbering.label())
-            {
+            let num_label = state.draft.numbering.label();
+            if let Some(_combo) = ui.begin_combo("##parts-only-numbering", num_label) {
                 for kind in [BomNumberingKind::Numeric, BomNumberingKind::Alpha] {
                     let chosen = ui
                         .selectable_config(kind.label())
@@ -204,6 +208,8 @@ fn draw_parts_only_props(ui: &Ui, dialog: &mut AssemblyBomDialog) {
                         state.draft.numbering = kind;
                     }
                 }
+            } else {
+                crate::accessibility::record_list_item(ui, num_label, true);
             }
             crate::accessibility::record_list_item(ui, "Numbering", true);
             if state.draft.numbering == BomNumberingKind::Numeric {
@@ -223,15 +229,16 @@ fn draw_parts_only_props(ui: &Ui, dialog: &mut AssemblyBomDialog) {
                             state.draft.min_digits = digit;
                         }
                     }
+                } else {
+                    crate::accessibility::record_list_item(ui, &current, true);
                 }
                 crate::accessibility::record_list_item(ui, "Min. Digits", true);
             } else {
                 ui.text("Case");
                 ui.same_line();
                 ui.set_next_item_width(110.);
-                if let Some(_combo) =
-                    ui.begin_combo("##parts-only-case", state.draft.alpha_case.label())
-                {
+                let case_label = state.draft.alpha_case.label();
+                if let Some(_combo) = ui.begin_combo("##parts-only-case", case_label) {
                     for case in [BomAlphaCase::Upper, BomAlphaCase::Lower] {
                         let chosen = ui
                             .selectable_config(case.label())
@@ -242,6 +249,8 @@ fn draw_parts_only_props(ui: &Ui, dialog: &mut AssemblyBomDialog) {
                             state.draft.alpha_case = case;
                         }
                     }
+                } else {
+                    crate::accessibility::record_list_item(ui, case_label, true);
                 }
                 crate::accessibility::record_list_item(ui, "Case", true);
             }

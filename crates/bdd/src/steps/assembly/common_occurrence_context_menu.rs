@@ -3,80 +3,16 @@
 
 use crate::{
     steps::assembly::helpers::{
-        assert_widget_absent, ensure_assembly_document, find_occ, record_wire,
+        assert_widget_absent, click_widget_live, ensure_assembly_document, find_occ,
         refresh_assembly_state, right_click_widget_live, target_name, wait_for_widget,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::{
-    GroundOccurrenceArgs, OccurrenceInfo, SetOccurrenceStateArgs, SetVisibleOccurrenceArgs,
-    SuppressOccurrenceArgs,
-};
 
-fn toggle_visible_wire(world: &mut BddWorld, occ: &OccurrenceInfo) {
-    record_wire(world, "assembly.setVisible");
-    world
-        .client()
-        .expect("wire client")
-        .assembly()
-        .set_visible(&SetVisibleOccurrenceArgs {
-            id: occ.id,
-            visible: !occ.visible,
-        })
-        .expect("assembly.setVisible should succeed");
-}
-
-fn toggle_grounded_wire(world: &mut BddWorld, occ: &OccurrenceInfo) {
-    record_wire(world, "assembly.ground");
-    world
-        .client()
-        .expect("wire client")
-        .assembly()
-        .ground(&GroundOccurrenceArgs {
-            id: occ.id,
-            grounded: !occ.grounded,
-        })
-        .expect("assembly.ground should succeed");
-}
-
-fn toggle_enabled_wire(world: &mut BddWorld, occ: &OccurrenceInfo) {
-    record_wire(world, "assembly.setOccurrenceState");
-    world
-        .client()
-        .expect("wire client")
-        .assembly()
-        .set_occurrence_state(&SetOccurrenceStateArgs {
-            id: occ.id,
-            enabled: Some(Box::new(!occ.enabled)),
-            ..Default::default()
-        })
-        .expect("assembly.setOccurrenceState should succeed");
-}
-
-fn toggle_suppressed_wire(world: &mut BddWorld, occ: &OccurrenceInfo) {
-    record_wire(world, "assembly.suppress");
-    world
-        .client()
-        .expect("wire client")
-        .assembly()
-        .suppress(&SuppressOccurrenceArgs {
-            id: occ.id,
-            suppressed: !occ.suppressed,
-        })
-        .expect("assembly.suppress should succeed");
-}
-
-fn toggle_occurrence_command(world: &mut BddWorld, command: &str) {
-    let name = target_name(world);
-    let occ = find_occ(world, &name);
-    match command {
-        "Visibility" => toggle_visible_wire(world, &occ),
-        "Grounded" => toggle_grounded_wire(world, &occ),
-        "Enabled" => toggle_enabled_wire(world, &occ),
-        "Suppress" => toggle_suppressed_wire(world, &occ),
-        other => panic!("unexpected occurrence menu command {other:?}"),
-    }
+fn click_occurrence_menu_command(world: &mut BddWorld, command: &str) {
+    click_widget_live(world, command);
+    assert_widget_absent(world, "Open File Location");
     refresh_assembly_state(world);
 }
 
@@ -137,9 +73,9 @@ fn command_is_checked_in_menu(world: &mut BddWorld, command: String) {
     assert_occ_command_state(world, &command, true);
 }
 
-#[when(regex = r"^the user chooses (Grounded|Enabled)$")]
+#[when(regex = r"^the user chooses (Visibility|Grounded|Enabled)$")]
 fn user_chooses_occurrence_command(world: &mut BddWorld, command: String) {
-    toggle_occurrence_command(world, &command);
+    click_occurrence_menu_command(world, &command);
 }
 
 #[then("the menu closes and the occurrence remains listed in the browser")]
@@ -164,13 +100,17 @@ fn occurrence_command_is_unchecked(world: &mut BddWorld, command: String) {
 
 #[when(regex = r"^the user chooses (Visibility|Grounded|Enabled) and opens the menu again$")]
 fn choose_command_and_reopen_menu(world: &mut BddWorld, command: String) {
-    toggle_occurrence_command(world, &command);
     let name = target_name(world);
+    if world.find_widget(&command).is_err() {
+        right_click_widget_live(world, &name);
+        wait_for_widget(world, &command);
+    }
+    click_occurrence_menu_command(world, &command);
     right_click_widget_live(world, &name);
     wait_for_widget(world, &command);
 }
 
-#[then("Enabled is checked")]
-fn enabled_is_checked(world: &mut BddWorld) {
-    assert_occ_command_state(world, "Enabled", true);
+#[then(regex = r"^(Visibility|Enabled) is checked$")]
+fn occurrence_command_is_checked(world: &mut BddWorld, command: String) {
+    assert_occ_command_state(world, &command, true);
 }

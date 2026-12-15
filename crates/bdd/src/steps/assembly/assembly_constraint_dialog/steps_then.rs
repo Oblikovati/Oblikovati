@@ -3,7 +3,7 @@
 
 use super::state::{
     assert_accessible_contains, assert_dialog_closed, assert_dialog_open, assert_widget_enabled,
-    find_constraint_by_kind,
+    assert_widgets_absent, assert_widgets_enabled, assert_widgets_present, find_constraint_by_kind,
 };
 use crate::{
     steps::assembly::helpers::{assert_widget_absent, wait_for_widget},
@@ -18,9 +18,10 @@ fn then_place_opens(world: &mut BddWorld) {
 
 #[then("the dialog has Assembly, Motion, Transitional and Constraint Set tabs")]
 fn then_has_four_tabs(world: &mut BddWorld) {
-    for tab in ["Assembly", "Motion", "Transitional", "Constraint Set"] {
-        wait_for_widget(world, tab);
-    }
+    assert_widgets_present(
+        world,
+        &["Assembly", "Motion", "Transitional", "Constraint Set"],
+    );
 }
 
 #[then("the status requests the first geometry to constrain")]
@@ -46,8 +47,7 @@ fn then_status_ref_vector(world: &mut BddWorld) {
 #[then("the Edit Constraint dialog closes")]
 #[then("the dialog closes without creating a constraint")]
 fn then_dialog_closes(world: &mut BddWorld) {
-    assert_dialog_closed(world, "Place Constraint");
-    assert_dialog_closed(world, "Edit Constraint");
+    assert_widgets_absent(world, &["Place Constraint", "Edit Constraint"]);
 }
 
 #[then("the Place Constraint dialog closes and the command status returns to Ready")]
@@ -58,9 +58,19 @@ fn then_dialog_closes(world: &mut BddWorld) {
 #[then("the editor closes and the assembly returns to Ready")]
 #[then("the editor closes without a solver warning and the assembly returns to Ready")]
 fn then_dialog_closes_ready(world: &mut BddWorld) {
-    assert_dialog_closed(world, "Place Constraint");
-    assert_dialog_closed(world, "Edit Constraint");
-    assert_dialog_closed(world, "Assembly Solver Warning");
+    assert_widgets_absent(
+        world,
+        &[
+            "Place Constraint",
+            "Edit Constraint",
+            "Assembly Solver Warning",
+        ],
+    );
+}
+
+#[then("the menu closes")]
+fn then_menu_closes(world: &mut BddWorld) {
+    assert_widgets_absent(world, &["Single Selection", "Multiselect"]);
 }
 
 #[then("the Place Constraint dialog remains open")]
@@ -70,18 +80,14 @@ fn then_place_remains_open(world: &mut BddWorld) {
 
 #[then("the Assembly tab displays five type buttons")]
 fn then_assembly_five_types(world: &mut BddWorld) {
-    for label in ["Mate", "Angle", "Tangent", "Insert", "Symmetry"] {
-        wait_for_widget(world, label);
-    }
+    assert_widgets_present(world, &["Mate", "Angle", "Tangent", "Insert", "Symmetry"]);
 }
 
 #[then("the first type has two numbered selection buttons")]
 #[then("it displays an Offset field with zero millimeters and two solution buttons")]
 #[then("it displays Suppress and a preview control")]
 fn then_first_type_controls(world: &mut BddWorld) {
-    wait_for_widget(world, "Offset");
-    wait_for_widget(world, "Suppress");
-    wait_for_widget(world, "Preview");
+    assert_widgets_present(world, &["Offset", "Suppress", "Preview"]);
 }
 
 #[then(
@@ -89,18 +95,22 @@ fn then_first_type_controls(world: &mut BddWorld) {
 )]
 #[then("the parameter is Angle in degrees")]
 fn then_angle_controls(world: &mut BddWorld) {
-    wait_for_widget(world, "Angle");
-    wait_for_widget(world, "3");
-    wait_for_widget(world, "Explicit Reference Vector");
+    assert_widgets_present(world, &["Angle", "3", "Explicit Reference Vector"]);
 }
 
 #[then(
     "the dialog shows Offset in millimeters, two numbered selection buttons and two solution buttons"
 )]
 fn then_offset_two_sel(world: &mut BddWorld) {
-    wait_for_widget(world, "Offset");
-    wait_for_widget(world, "1");
-    wait_for_widget(world, "2");
+    assert_widgets_present(world, &["Offset", "1", "2"]);
+}
+
+fn assert_input_absent(world: &BddWorld, name: &str) {
+    let nodes = world.query_widgets().expect("query accessible widgets");
+    let found = nodes.iter().any(|n| {
+        n.name.eq_ignore_ascii_case(name) && n.role != "push button" && n.role != "button"
+    });
+    assert!(!found, "expected input widget {name:?} to be absent");
 }
 
 #[then("the dialog shows three numbered selection buttons and two solution buttons")]
@@ -108,8 +118,8 @@ fn then_offset_two_sel(world: &mut BddWorld) {
 fn then_symmetry_controls(world: &mut BddWorld) {
     wait_for_widget(world, "3");
     wait_for_widget(world, "Solution 1");
-    assert_widget_absent(world, "Offset");
-    assert_widget_absent(world, "Angle");
+    assert_input_absent(world, "Offset");
+    assert_input_absent(world, "Angle");
 }
 
 #[then("two type buttons, two numbered selection buttons and two solution buttons are shown")]
@@ -127,7 +137,7 @@ fn then_motion_ratio(world: &mut BddWorld) {
 #[then("the two solution illustrations change")]
 fn then_motion_distance(world: &mut BddWorld) {
     wait_for_widget(world, "Distance");
-    assert_widget_absent(world, "Ratio");
+    assert_input_absent(world, "Ratio");
 }
 
 #[then("one type button and two numbered selection buttons are shown")]
@@ -136,14 +146,15 @@ fn then_single_type_tab(world: &mut BddWorld) {
     wait_for_widget(world, "2");
 }
 
+#[then("OK and Apply are disabled")]
 #[then("OK and Apply remain disabled without geometry")]
 #[then("OK and Apply remain disabled")]
 #[then("OK and Apply are disabled until more geometry is selected")]
 fn then_ok_apply_disabled(world: &mut BddWorld) {
-    assert_widget_enabled(world, "OK", false);
-    assert_widget_enabled(world, "Apply", false);
+    assert_widgets_enabled(world, &["OK", "Apply"], false);
 }
 
+#[then("OK and Apply are enabled")]
 #[then("OK and Apply remain enabled")]
 #[then("OK and Apply are enabled with Offset 0 mm")]
 #[then("Offset shows 0 mm and OK and Apply are enabled")]
@@ -156,8 +167,7 @@ fn then_ok_apply_disabled(world: &mut BddWorld) {
 #[then("both references are highlighted and OK and Apply are enabled")]
 #[then("both axes are highlighted in distinct colors and OK and Apply are enabled")]
 fn then_ok_apply_enabled(world: &mut BddWorld) {
-    assert_widget_enabled(world, "OK", true);
-    assert_widget_enabled(world, "Apply", true);
+    assert_widgets_enabled(world, &["OK", "Apply"], true);
 }
 
 #[then("a Name field and a Limits section appear below the command buttons")]
@@ -166,8 +176,7 @@ fn then_ok_apply_enabled(world: &mut BddWorld) {
 #[then("the Name field and Limits section are visible")]
 #[then("Name and Limits are displayed")]
 fn then_expanded_visible(world: &mut BddWorld) {
-    wait_for_widget(world, "Name");
-    wait_for_widget(world, "Limits");
+    assert_widgets_present(world, &["Name", "Limits"]);
 }
 
 #[then("the dialog is compact and the Name field and Limits section are hidden")]
@@ -183,8 +192,8 @@ fn then_max_enabled_zero(world: &mut BddWorld) {
 #[then("the visible Maximum and Minimum limit controls are disabled")]
 #[then("the expanded limit controls are disabled")]
 fn then_limits_disabled_for_symmetry(world: &mut BddWorld) {
-    assert_widget_enabled(world, "Maximum", false);
-    assert_widget_enabled(world, "Minimum", false);
+    super::actions::set_expanded(world, true);
+    assert_widgets_enabled(world, &["Maximum", "Minimum"], false);
 }
 
 #[then("selection control 2 becomes active")]

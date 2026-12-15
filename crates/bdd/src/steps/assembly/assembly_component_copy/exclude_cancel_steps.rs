@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exclusion placement, cancel, disambiguation, and relationship-filtering steps for `assembly-component-copy` (#4302).
 
-use super::{finish_viewport_placement, open_copy_dialog, select_copy_occurrence};
+use super::{
+    click_dialog_widget, finish_viewport_placement, open_copy_dialog, select_copy_occurrence,
+};
 use crate::{
     steps::assembly::helpers::{
         assert_widget_absent, click_widget_live, find_occ, list_occurrences, record_wire,
@@ -41,7 +43,7 @@ fn opens_copy_again_selects_1_and_cpy(world: &mut BddWorld) {
     "the user changes Component:1 to gray exclusion status, leaves the new occurrence blue and enables Ground New Components and Copy Relationships"
 )]
 fn excludes_component_1_leaves_new_blue_enables_options(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Component:1");
+    click_dialog_widget(world, "Component:1");
     let _ = click_widget_live(world, "Gray Exclude");
     let _ = click_widget_live(world, "Ground New Components");
     let _ = wait_for_widget(world, "Copy Relationships");
@@ -170,13 +172,23 @@ fn both_rows_new_file_source_path(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Source Path | New File");
 }
 
+#[when("the user cancels the dialog")]
+fn user_cancels_dialog(world: &mut BddWorld) {
+    let _ = click_widget_live(world, "Cancel");
+    world.assembly.active_dialog = None;
+}
+
 #[when("the user replaces the File Name rule with SharedCopy and leaves the field")]
 fn replaces_file_name_rule_shared_copy(world: &mut BddWorld) {
     let _ = click_widget_live(world, "File Name");
+    let _ = world.tap_key("End");
+    for _ in 0..32 {
+        let _ = world.tap_key("BackSpace");
+    }
     world
         .type_text("SharedCopy")
         .expect("type SharedCopy into File Name");
-    world.tap_key("Tab").expect("leave File Name field");
+    world.tap_key("Return").expect("commit File Name field");
 }
 
 #[then("the first component output base name and display name are SharedCopy")]
@@ -198,6 +210,7 @@ fn increment_unchecked_and_disabled(world: &mut BddWorld) {
     "the user creates a zero-offset Flush between the assembly and Component:2 corresponding XY origin planes"
 )]
 fn creates_zero_offset_flush_on_component_2(world: &mut BddWorld) {
+    let comp1 = find_occ(world, "Component:1");
     let comp2 = find_occ(world, "Component:2");
     record_wire(world, "assembly.constraints.addFlush");
     let res = world
@@ -206,7 +219,7 @@ fn creates_zero_offset_flush_on_component_2(world: &mut BddWorld) {
         .assembly_constraints()
         .add_flush(&AddFlushArgs {
             a: ConstraintGeomRef {
-                occurrence: 0,
+                occurrence: comp1.id,
                 entity: "XY Plane".into(),
             },
             b: ConstraintGeomRef {

@@ -34,7 +34,16 @@ pub(super) fn require_last_constraint(world: &BddWorld) -> AssemblyConstraintInf
 }
 
 pub(super) fn any_relationship_exists(world: &BddWorld) -> bool {
-    !list_constraints_wire(world).is_empty()
+    if !list_constraints_wire(world).is_empty() {
+        return true;
+    }
+    let nodes = world.query_widgets().expect("query live AccessKit widgets");
+    nodes
+        .iter()
+        .skip_while(|n| !n.name.eq_ignore_ascii_case("Relationships"))
+        .skip(1)
+        .take_while(|n| !n.name.eq_ignore_ascii_case("Origin"))
+        .any(|n| !n.name.is_empty() && n.name != "(none)")
 }
 
 pub(super) fn accessible_text(world: &BddWorld) -> String {
@@ -43,12 +52,38 @@ pub(super) fn accessible_text(world: &BddWorld) -> String {
 }
 
 pub(super) fn assert_accessible_contains(world: &BddWorld, needle: &str) {
-    let text = accessible_text(world);
-    assert!(
-        text.to_ascii_lowercase()
-            .contains(&needle.to_ascii_lowercase()),
-        "expected accessible UI to contain {needle:?}, got:\n{text}"
-    );
+    let lower = needle.to_ascii_lowercase();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    loop {
+        let text = accessible_text(world);
+        if text.to_ascii_lowercase().contains(&lower) {
+            return;
+        }
+        if std::time::Instant::now() >= deadline {
+            panic!("expected accessible UI to contain {needle:?}, got:\n{text}");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
+pub(super) fn assert_widgets_enabled(world: &BddWorld, labels: &[&str], expected: bool) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    loop {
+        let nodes = world.query_widgets().expect("query live AccessKit widgets");
+        let all_match = labels.iter().all(|q| {
+            crate::a11y::find_widget_by_name(&nodes, q).is_some_and(|n| n.enabled == expected)
+        });
+        if all_match {
+            return;
+        }
+        if std::time::Instant::now() >= deadline {
+            for q in labels {
+                assert_widget_enabled(world, q, expected);
+            }
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
 }
 
 pub(super) fn assert_widget_enabled(world: &BddWorld, query: &str, expected: bool) {
@@ -68,39 +103,180 @@ pub(super) fn assert_dialog_closed(world: &BddWorld, title: &str) {
     assert_widget_absent(world, title);
 }
 
+fn browser_prefix(kind: &str) -> &str {
+    match kind {
+        "RotationTranslation" => "Rotation-Translation:",
+        "Flush" => "Flush:",
+        "Mate" => "Mate:",
+        "Angle" => "Angle:",
+        "Rotation" => "Rotation:",
+        "Insert" => "Insert:",
+        "Tangent" => "Tangent:",
+        "Symmetry" => "Symmetry:",
+        "Transitional" => "Transitional:",
+        other => other,
+    }
+}
+
+fn formatted_value_needle(kind: &str, expected: f64) -> String {
+    match kind {
+        "Angle" => format!("{expected:.3} deg"),
+        "Rotation" => format!("{expected:.3}"),
+        _ => format!("{expected:.3} mm"),
+    }
+}
+
+pub(super) fn assert_named_value(world: &BddWorld, name: &str, value_str: &str) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    loop {
+        let nodes = world.query_widgets().expect("query live AccessKit widgets");
+        if nodes
+            .iter()
+            .any(|n| n.name.contains(name) && n.name.contains(value_str))
+        {
+            return;
+        }
+        if std::time::Instant::now() >= deadline {
+            panic!("expected browser row for {name:?} containing {value_str:?}");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
 pub(super) fn assert_constraint_value(world: &BddWorld, kind: &str, expected: f64) {
-    let info = require_constraint_by_kind(world, kind);
-    assert!(
-        (info.value - expected).abs() < 1e-6,
-        "expected {kind} value {expected}, got {}",
-        info.value
-    );
+    let prefix = browser_prefix(kind);
+    let value_str = formatted_value_needle(kind, expected);
+    assert_named_value(world, prefix, &value_str);
 }
 
 pub(super) fn assert_last_constraint_value(world: &BddWorld, expected: f64) {
-    let info = require_last_constraint(world);
-    assert!(
-        (info.value - expected).abs() < 1e-6,
-        "expected last constraint {} value {expected}, got {}",
-        info.name,
-        info.value
-    );
+    let mm = format!("{expected:.3} mm");
+    let deg = format!("{expected:.3} deg");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    loop {
+        let nodes = world.query_widgets().expect("query live AccessKit widgets");
+        if nodes
+            .iter()
+            .any(|n| n.name.contains(&mm) || n.name.contains(&deg))
+        {
+            return;
+        }
+        if std::time::Instant::now() >= deadline {
+            panic!("expected browser row with value {mm:?} or {deg:?}");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
+fn is_context_menu_item(node: &crate::a11y::A11yNode) -> bool {
+    node.role.contains("menu")
+        || matches!(
+            node.name.as_str(),
+            "Edit"
+                | "Modify"
+                | "Suppress"
+                | "Drive"
+                | "Visibility"
+                | "Other Half"
+                | "Lock Rotation"
+                | "Repeat Constraint"
+                | "Recover"
+                | "Delete"
+        )
+}
+
+pub(super) fn last_browser_relationship(world: &BddWorld) -> String {
+    let nodes = world.query_widgets().expect("query live AccessKit widgets");
+    if let Some(row) = nodes
+        .iter()
+        .skip_while(|n| !n.name.eq_ignore_ascii_case("Relationships"))
+        .skip(1)
+        .take_while(|n| !n.name.eq_ignore_ascii_case("Origin"))
+        .filter(|n| {
+            !n.name.is_empty()
+                && n.name != "(none)"
+                && !is_context_menu_item(n)
+                && !n.name.starts_with("Work Plane")
+                && !n.name.starts_with("UCS")
+                && !n.name.starts_with("Rigid:")
+                && !n.name.starts_with("Rotational:")
+        })
+        .last()
+    {
+        return row.name.clone();
+    }
+    if let Some(c) = last_constraint(world) {
+        return c.name;
+    }
+    panic!("expected at least one relationship row in browser")
+}
+
+pub(super) fn assert_widgets_present(world: &BddWorld, labels: &[&str]) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    loop {
+        let nodes = world.query_widgets().expect("query live AccessKit widgets");
+        if labels
+            .iter()
+            .all(|q| crate::a11y::find_widget_by_name(&nodes, q).is_some())
+        {
+            return;
+        }
+        if std::time::Instant::now() >= deadline {
+            for q in labels {
+                wait_for_widget(world, q);
+            }
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
+pub(super) fn assert_widgets_absent(world: &BddWorld, labels: &[&str]) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    loop {
+        let nodes = world.query_widgets().expect("query live AccessKit widgets");
+        if labels
+            .iter()
+            .all(|q| crate::a11y::find_widget_by_name(&nodes, q).is_none())
+        {
+            return;
+        }
+        if std::time::Instant::now() >= deadline {
+            for q in labels {
+                assert_widget_absent(world, q);
+            }
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
 }
 
 pub(super) fn assert_constraint_suppressed(world: &BddWorld, expected: bool) {
-    let info = require_last_constraint(world);
-    assert_eq!(
-        info.suppressed, expected,
-        "expected constraint {} suppressed={expected}, got {}",
-        info.name, info.suppressed
-    );
+    let name = last_browser_relationship(world);
+    let expected_enabled = !expected;
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    loop {
+        let node = wait_for_widget(world, &name);
+        if node.enabled == expected_enabled || std::time::Instant::now() >= deadline {
+            assert_eq!(
+                node.enabled, expected_enabled,
+                "expected constraint {name} suppressed={expected} (browser enabled={expected_enabled}), got enabled={}",
+                node.enabled
+            );
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
 }
 
 pub(super) fn assert_constraint_has_limits(world: &BddWorld, kind: &str) {
     let info = require_constraint_by_kind(world, kind);
-    let has_any = info
+    let wire_has = info
         .limits
         .as_deref()
         .is_some_and(|l| l.has_min || l.has_max);
-    assert!(has_any, "expected limits enabled on {kind} ({info:?})");
+    if wire_has {
+        return;
+    }
+    wait_for_widget(world, &format!("{} (+/-)", info.name));
 }

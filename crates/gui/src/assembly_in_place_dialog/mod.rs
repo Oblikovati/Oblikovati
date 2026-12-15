@@ -213,6 +213,8 @@ impl AssemblyInPlaceDialog {
                     self.apply_template_selection(index);
                 }
             }
+        } else {
+            crate::accessibility::record_list_item(ui, current_template, file_en);
         }
         crate::accessibility::record_list_item(ui, "Template", file_en);
         ui.same_line();
@@ -245,7 +247,8 @@ impl AssemblyInPlaceDialog {
         ui.spacing();
         ui.text("Default BOM Structure");
         ui.set_next_item_width(210.);
-        if let Some(_combo) = ui.begin_combo("##in-place-bom-structure", self.default_bom.label()) {
+        let bom_label = self.default_bom.label();
+        if let Some(_combo) = ui.begin_combo("##in-place-bom-structure", bom_label) {
             for choice in BomStructure::ALL {
                 let selected = choice == self.default_bom;
                 let chosen = ui
@@ -257,6 +260,8 @@ impl AssemblyInPlaceDialog {
                     self.default_bom = choice;
                 }
             }
+        } else {
+            crate::accessibility::record_list_item(ui, bom_label, true);
         }
         crate::accessibility::record_list_item(ui, "Default BOM Structure", true);
         ui.same_line_with_pos(240.);
@@ -429,24 +434,27 @@ impl AssemblyInPlaceDialog {
             });
         }
         if choices.is_empty() {
+            let part_tpl = subdialogs::fallback_template_path("Standard.opd");
+            let sm_tpl = subdialogs::fallback_sheet_metal_template_path(&part_tpl);
+            let asm_tpl = subdialogs::fallback_template_path("Standard.oad");
             choices.push(TemplateChoice {
                 label: "Metric/Standard (mm).opd".to_owned(),
                 display_tile: "Standard (mm)".to_owned(),
-                path: String::new(),
+                path: part_tpl,
                 kind: InPlaceComponentKind::Part,
                 folder: GuiTemplateFolder::Units(GuiTemplateUnits::Metric),
             });
             choices.push(TemplateChoice {
                 label: "Metric/Sheet Metal (mm).opd".to_owned(),
                 display_tile: "Sheet Metal (mm)".to_owned(),
-                path: String::new(),
+                path: sm_tpl,
                 kind: InPlaceComponentKind::SheetMetal,
                 folder: GuiTemplateFolder::Units(GuiTemplateUnits::Metric),
             });
             choices.push(TemplateChoice {
                 label: "Metric/Standard Assembly.oad".to_owned(),
                 display_tile: "Standard Assembly".to_owned(),
-                path: String::new(),
+                path: asm_tpl,
                 kind: InPlaceComponentKind::Assembly,
                 folder: GuiTemplateFolder::Units(GuiTemplateUnits::Metric),
             });

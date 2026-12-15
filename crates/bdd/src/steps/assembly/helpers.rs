@@ -9,6 +9,7 @@ use crate::{
     },
     world::BddWorld,
 };
+use cucumber::given;
 use oblikovati_api::{
     json::EmptyObject,
     wire::{ActivateDocumentArgs, OccurrenceInfo},
@@ -166,4 +167,34 @@ pub(crate) fn activate_document_id(world: &mut BddWorld, id: u64) {
 
 pub(crate) fn capture_assembly_frame(world: &mut BddWorld, tag: &str) {
     capture_and_verify_vulkan_frame(world, tag);
+}
+
+#[given("an assembly document is active in the MCAD Software")]
+async fn given_active_assembly_document(world: &mut BddWorld) {
+    open_assembly_fixture(world, "fixtures/cad/single-occurrence.oad");
+}
+
+#[given(regex = r#"^the saved empty assembly fixture "([^"]+)" is active in the MCAD Software$"#)]
+async fn given_saved_empty_assembly_fixture(world: &mut BddWorld, fixture: String) {
+    open_assembly_fixture(world, &fixture);
+}
+
+#[given("Home is active with no model document open in the MCAD Software")]
+async fn given_home_active_no_document(world: &mut BddWorld) {
+    world
+        .launch_app(&[])
+        .unwrap_or_else(|e| panic!("launch live window at Home: {e}"));
+    world.shell.active_document_id = None;
+    world.shell.active_document_name = None;
+    world.shell.open_documents.clear();
+}
+
+#[given(regex = r#"^a fresh MCAD Software session loads `([^`]+)` as its active project$"#)]
+async fn given_fresh_session_loads_project(world: &mut BddWorld, project: String) {
+    let staged = world
+        .copy_pinned_fixture(&project)
+        .unwrap_or_else(|e| panic!("stage project fixture {project}: {e}"));
+    world
+        .launch_app(&[staged])
+        .unwrap_or_else(|e| panic!("launch live window with project {project}: {e}"));
 }

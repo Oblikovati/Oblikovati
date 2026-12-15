@@ -3,13 +3,12 @@
 
 use crate::{
     steps::assembly::helpers::{
-        assert_widget_absent, capture_assembly_frame, find_occ, open_assembly_fixture, record_wire,
-        refresh_assembly_state, target_name, wait_for_widget,
+        assert_widget_absent, capture_assembly_frame, click_widget_live, find_occ,
+        open_assembly_fixture, refresh_assembly_state, target_name, wait_for_widget,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::SetVisibleOccurrenceArgs;
 
 const SINGLE_OCCURRENCE_SRC: &str = "fixtures/cad/single-occurrence.oad";
 const SUPPRESSION_TWO_SRC: &str = "fixtures/cad/suppression-two-occurrences.oad";
@@ -66,19 +65,19 @@ fn saved_two_overlapping_occurrences_visibility_active(world: &mut BddWorld) {
 
 #[when("the user clicks Visibility")]
 fn user_clicks_visibility(world: &mut BddWorld) {
-    let name = target_name(world);
-    let occ = find_occ(world, &name);
-    record_wire(world, "assembly.setVisible");
-    world
-        .client()
-        .expect("wire client")
-        .assembly()
-        .set_visible(&SetVisibleOccurrenceArgs {
-            id: occ.id,
-            visible: !occ.visible,
-        })
-        .expect("assembly.setVisible should succeed");
+    click_widget_live(world, "Visibility");
+    assert_widget_absent(world, "Open File Location");
     refresh_assembly_state(world);
+}
+
+#[then("Visibility is checked in the context menu")]
+fn visibility_is_checked_in_context_menu(world: &mut BddWorld) {
+    wait_for_widget(world, "Visibility");
+    let name = target_name(world);
+    assert!(
+        find_occ(world, &name).visible,
+        "expected Visibility checked for {name:?}"
+    );
 }
 
 #[then("Visibility is not checked in the context menu")]

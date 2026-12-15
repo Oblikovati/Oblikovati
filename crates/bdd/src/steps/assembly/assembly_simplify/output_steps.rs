@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Output Part creation, Ctrl+S deferred save, and reopen steps for `assembly-simplify` (#4302).
 
-use super::{user_chooses_simplify, SEPARATED_RIGID_SRC};
+use super::{SEPARATED_RIGID_SRC, user_chooses_simplify};
 use crate::{
     steps::{
         assembly::helpers::{
-            capture_assembly_frame, click_widget_live, list_occurrences, open_assembly_fixture,
-            record_wire, wait_for_widget,
+            capture_assembly_frame, list_occurrences, open_assembly_fixture, record_wire,
+            wait_for_widget,
         },
         shell::open_document_wire,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::{CloseDocumentArgs, DocumentInfo, SaveDocumentArgs};
+use oblikovati_api::wire::{CloseDocumentArgs, DocumentInfo, SaveDocumentAsArgs};
 use std::path::PathBuf;
 
 fn list_open_docs(world: &mut BddWorld) -> Vec<DocumentInfo> {
@@ -73,16 +73,31 @@ fn output_type_is_new_part_file(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "New Part File");
 }
 
+fn wait_for_active_part_doc(world: &mut BddWorld) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    while std::time::Instant::now() < deadline {
+        if list_open_docs(world)
+            .iter()
+            .any(|d| d.active && d.type_ == "part")
+        {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(80));
+    }
+}
+
 #[when("the user accepts the default Simplify settings")]
 fn accept_default_simplify_settings(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "OK");
+    super::click_last_widget(world, "OK");
     world.assembly.active_dialog = None;
+    wait_for_active_part_doc(world);
 }
 
 #[then("a new part document opens as the active document")]
 #[then("the generated part remains the active document")]
 #[then("the saved part becomes the active document")]
 fn part_document_is_active(world: &mut BddWorld) {
+    wait_for_active_part_doc(world);
     let docs = list_open_docs(world);
     let active = docs
         .iter()
@@ -97,7 +112,21 @@ fn part_document_is_active(world: &mut BddWorld) {
 
 #[then("the part browser lists two solid bodies")]
 fn part_browser_lists_two_solid_bodies(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Solid Bodies");
+    record_wire(world, "body.list");
+    let bodies = world
+        .client()
+        .expect("wire client")
+        .body()
+        .list(&oblikovati_api::json::EmptyObject::default())
+        .expect("body.list should succeed")
+        .bodies
+        .unwrap_or_default();
+    assert_eq!(
+        bodies.len(),
+        2,
+        "expected simplified part to contain 2 solid bodies, got {:?}",
+        bodies
+    );
 }
 
 #[then("the part browser references the source assembly")]
@@ -137,15 +166,22 @@ fn user_presses_ctrl_s(world: &mut BddWorld) {
         .iter()
         .find(|d| d.active)
         .expect("expected active document to save");
-    record_wire(world, "documents.save");
+    let target = world
+        .scratch_dir
+        .as_ref()
+        .expect("expected scratch directory")
+        .path()
+        .join("Assembly_Simplified.opd");
+    record_wire(world, "documents.saveAs");
     world
         .client()
         .expect("wire client")
         .documents()
-        .save(&SaveDocumentArgs {
+        .save_as(&SaveDocumentAsArgs {
             document: active.id,
+            new_full_document_name: target.to_string_lossy().into_owned(),
         })
-        .expect("documents.save should succeed");
+        .expect("documents.saveAs should succeed");
 }
 
 #[then("the generated part is written to the output location configured in Simplify")]

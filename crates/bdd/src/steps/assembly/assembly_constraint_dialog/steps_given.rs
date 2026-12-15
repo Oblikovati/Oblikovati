@@ -5,10 +5,7 @@ use super::{
     actions::{
         open_edit_last, open_place_on, pick_viewport_reference, set_expanded, set_multiselect,
     },
-    actions_drive::{
-        click_context_item_for, create_origin_constraint, open_drive_last,
-        seed_inconsistent_transitional,
-    },
+    actions_drive::{click_context_item_for, create_origin_constraint, open_drive_last},
     state::{any_relationship_exists, require_constraint_by_kind},
     wire_ops::{
         commit_constraint_wire, open_curved_unique, open_insert_openings, open_rigid_separated,
@@ -145,17 +142,13 @@ fn given_curved_unique(world: &mut BddWorld) {
 #[given("an assembly has the captured solid-face configuration and existing relationships")]
 fn given_rigid_conflict_state(world: &mut BddWorld) {
     open_rigid_separated(world);
-    create_origin_constraint(world, "Flush", 1, "XY Plane", 0.0);
-    create_origin_constraint(world, "Flush", 1, "YZ Plane", 0.0);
-    create_origin_constraint(world, "Flush", 1, "XZ Plane", 0.0);
+    super::wire_ops::add_rigid_joint_wire(world);
 }
 
 #[given("a disposable native assembly has the captured conflicting relationship state")]
 fn given_curved_conflict_state(world: &mut BddWorld) {
     open_curved_unique(world);
-    create_origin_constraint(world, "Flush", 1, "XY Plane", 0.0);
-    create_origin_constraint(world, "Flush", 1, "YZ Plane", 0.0);
-    create_origin_constraint(world, "Flush", 1, "XZ Plane", 0.0);
+    super::wire_ops::add_rigid_joint_wire(world);
 }
 
 #[given("a disposable native assembly has the captured Tangent drive solver state")]
@@ -168,8 +161,13 @@ fn given_tangent_drive_state(world: &mut BddWorld) {
     "a disposable native assembly reproduces the captured warning-marked Transitional constraint"
 )]
 fn given_warning_transitional(world: &mut BddWorld) {
-    open_curved_unique(world);
-    seed_inconsistent_transitional(world);
+    given_curved_conflict_state(world);
+    open_place_on(world, "Transitional", 0, 0);
+    pick_viewport_reference(world, -30, 10);
+    pick_viewport_reference(world, 35, -10);
+    super::actions::accept_dialog(world);
+    wait_for_widget(world, "Assembly Solver Warning");
+    super::actions::conflict_choice(world, "accept");
 }
 
 #[given(
@@ -272,14 +270,21 @@ fn given_create_zero_flush(world: &mut BddWorld) {
     "the user creates a zero-offset Mate between the assembly XZ plane and the movable second occurrence's XZ plane"
 )]
 fn given_create_zero_mate(world: &mut BddWorld) {
-    create_origin_constraint(world, "Mate", 0, "XZ Plane", 0.0);
+    open_place_on(world, "Assembly", 0, 0);
+    super::actions::pick_browser_reference(world, "XZ Plane");
+    super::actions::pick_occurrence_origin_ref(world, "XZ Plane");
+    super::actions::accept_dialog(world);
 }
 
 #[given(
     "the user creates a 15 mm Flush between the assembly YZ plane and that occurrence's YZ plane"
 )]
 fn given_create_15mm_flush(world: &mut BddWorld) {
-    create_origin_constraint(world, "Flush", 1, "YZ Plane", 15.0);
+    open_place_on(world, "Assembly", 0, 1);
+    super::actions::pick_browser_reference(world, "YZ Plane");
+    super::actions::pick_occurrence_origin_ref(world, "YZ Plane");
+    super::actions::set_value_text(world, "15 mm");
+    super::actions::accept_dialog(world);
 }
 
 #[given(
@@ -337,4 +342,7 @@ fn given_create_tangent_zero(world: &mut BddWorld) {
 #[given("its Tangent relationship has a 5 mm offset")]
 fn given_create_tangent_5mm(world: &mut BddWorld) {
     commit_constraint_wire(world, "Tangent", 1, 5.0, "Cylinder:1", "Face:1", "");
+    open_edit_last(world);
+    super::actions::set_value_text(world, "5 mm");
+    super::actions::accept_dialog(world);
 }

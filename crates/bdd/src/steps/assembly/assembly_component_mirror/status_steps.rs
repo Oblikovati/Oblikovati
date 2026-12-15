@@ -2,7 +2,8 @@
 //! Status stage and selection Cucumber steps for `assembly-component-mirror` (#4302).
 
 use super::{
-    open_mirror_dialog, open_staged_mirror_assembly, select_layout2_and_yz, MIRROR_FIXTURE,
+    MIRROR_FIXTURE, click_dialog_widget, open_mirror_dialog, open_staged_mirror_assembly,
+    select_layout2_and_yz,
 };
 use crate::{
     steps::assembly::helpers::{
@@ -77,6 +78,11 @@ fn next_is_disabled(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Next");
 }
 
+#[when("the user chooses Next")]
+fn choose_next_button(world: &mut BddWorld) {
+    let _ = click_widget_live(world, "Next");
+}
+
 #[then("Next is enabled")]
 #[then("Next is enabled again")]
 #[then("Next remains enabled")]
@@ -109,7 +115,7 @@ fn occurrence_in_dialog_hierarchy(world: &mut BddWorld) {
 #[when("the user chooses the YZ Plane shortcut button")]
 #[when("the user selects the YZ origin mirror plane")]
 fn choose_yz_plane_shortcut(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "YZ Plane");
+    click_dialog_widget(world, "YZ Plane");
 }
 
 #[then("the origin plane is highlighted in the browser and viewport")]
@@ -178,7 +184,7 @@ fn dialog_closes_and_ready(world: &mut BddWorld) {
 
 #[when("the user selects the component row in the status hierarchy")]
 fn select_component_row(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "LayoutComponent:2");
+    click_dialog_widget(world, "LayoutComponent:2");
 }
 
 #[when("chooses the yellow reuse status control")]
@@ -209,7 +215,7 @@ fn component_has_red_cross(world: &mut BddWorld) {
 
 #[when("the user chooses the green mirror status control")]
 fn choose_green_mirror_status(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Mirror");
+    click_dialog_widget(world, "Mirror");
 }
 
 #[then("the component has a green status marker")]
@@ -238,7 +244,7 @@ fn both_occurrences_in_hierarchy(world: &mut BddWorld) {
 
 #[when("selects the first occurrence row and chooses the red-cross status control")]
 fn exclude_first_occurrence_row(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "LayoutComponent:1");
+    click_dialog_widget(world, "LayoutComponent:1");
     let _ = click_widget_live(world, "Exclude");
 }
 

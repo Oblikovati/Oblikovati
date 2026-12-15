@@ -2,13 +2,16 @@
 //! Given steps for `assembly-in-place-component` (#4302).
 
 use super::{
-    choose_return, create_virtual_component, open_create_dialog, pick_assembly_xy_plane,
-    BLANK_ASSEMBLY_FIXTURE,
+    BLANK_ASSEMBLY_FIXTURE, choose_return, create_virtual_component, open_create_dialog,
+    pick_assembly_xy_plane,
 };
 use crate::{
-    steps::assembly::helpers::{
-        assert_widget_absent, click_widget_live, ensure_assembly_document, list_occurrences,
-        open_assembly_fixture, wait_for_widget,
+    steps::{
+        assembly::helpers::{
+            assert_widget_absent, click_widget_live, ensure_assembly_document, list_occurrences,
+            open_assembly_fixture, refresh_assembly_state, wait_for_widget,
+        },
+        shell::open_document_wire,
     },
     world::BddWorld,
 };
@@ -28,6 +31,8 @@ fn ensure_created_components_dir(world: &BddWorld) -> String {
 fn set_dialog_location(world: &mut BddWorld) {
     let dir = ensure_created_components_dir(world);
     let _ = click_widget_live(world, "New File Location");
+    let _ = world.key_combo(&[0xffe3], 0x0061);
+    let _ = world.tap_key("BackSpace");
     world.type_text(&dir).expect("type component file location");
 }
 
@@ -35,7 +40,22 @@ fn set_dialog_location(world: &mut BddWorld) {
     "a disposable copy of `fixtures/cad/blank-metric-assembly.oad` is open as the active empty assembly"
 )]
 fn disposable_blank_assembly_open(world: &mut BddWorld) {
-    open_assembly_fixture(world, BLANK_ASSEMBLY_FIXTURE);
+    if world.process.is_some() {
+        let src = world
+            .pinned_fixture(BLANK_ASSEMBLY_FIXTURE)
+            .expect("resolve blank metric assembly fixture");
+        let dst = world
+            .scratch_dir
+            .as_ref()
+            .expect("expected active scratch dir")
+            .path()
+            .join("blank-metric-assembly.oad");
+        std::fs::copy(&src, &dst).expect("copy blank metric assembly into scratch dir");
+        let _ = open_document_wire(world, &dst);
+        refresh_assembly_state(world);
+    } else {
+        open_assembly_fixture(world, BLANK_ASSEMBLY_FIXTURE);
+    }
     assert!(
         list_occurrences(world).is_empty(),
         "expected blank metric assembly to have zero occurrences"
@@ -105,8 +125,9 @@ fn given_create_virtual_component2_purchased(world: &mut BddWorld) {
 fn assert_contains_virtual_fixture(world: &mut BddWorld) {
     let occs = list_occurrences(world);
     assert!(
-        occs.iter().any(|o| o.name == "Virtual Fixture:1"),
-        "expected Virtual Fixture:1 in {:?}",
+        occs.iter()
+            .any(|o| o.name == "Virtual Fixture:1" || o.name == "Virtual Fixture"),
+        "expected Virtual Fixture in {:?}",
         occs
     );
 }
@@ -180,8 +201,9 @@ fn given_open_create_and_location(world: &mut BddWorld) {
 fn given_has_component2(world: &mut BddWorld) {
     let occs = list_occurrences(world);
     assert!(
-        occs.iter().any(|o| o.name == "Component2:1"),
-        "expected Component2:1 in {:?}",
+        occs.iter()
+            .any(|o| o.name == "Component2:1" || o.name == "Component2"),
+        "expected Component2 in {:?}",
         occs
     );
 }

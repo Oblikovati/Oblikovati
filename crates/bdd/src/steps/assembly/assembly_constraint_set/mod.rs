@@ -15,7 +15,10 @@ use crate::{
 };
 use oblikovati_api::{
     json::EmptyObject,
-    wire::{AddFlushArgs, AssemblyConstraintInfo, AssemblyHealthResult, ConstraintGeomRef},
+    wire::{
+        ActivateDocumentArgs, AddFlushArgs, AssemblyConstraintInfo, AssemblyHealthResult,
+        ConstraintGeomRef, SaveDocumentArgs,
+    },
 };
 
 pub(super) fn list_constraints(world: &BddWorld) -> Vec<AssemblyConstraintInfo> {
@@ -100,7 +103,25 @@ fn add_single_flush_wire(world: &mut BddWorld, a: u64, b: u64, plane: &str, offs
         .unwrap_or_else(|e| panic!("assemblyConstraints.addFlush({plane}): {e}"));
 }
 
+pub(super) fn browser_flush_names(world: &BddWorld) -> Vec<String> {
+    let nodes = world.query_widgets().expect("query live AccessKit widgets");
+    let mut out = Vec::new();
+    for n in &nodes {
+        if let Some(prefix) = n.name.split_whitespace().next()
+            && prefix.starts_with("Flush:")
+            && !out.iter().any(|existing| existing == prefix)
+        {
+            out.push(prefix.to_owned());
+        }
+    }
+    out
+}
+
 pub(super) fn flush_name_at(world: &BddWorld, idx: usize) -> String {
+    let names = browser_flush_names(world);
+    if let Some(name) = names.get(idx) {
+        return name.clone();
+    }
     let flushes = list_flushes(world);
     flushes
         .get(idx)
@@ -125,6 +146,14 @@ pub(super) fn toggle_flush_suppress_menu(world: &mut BddWorld, idx: usize) {
 
 pub(super) fn enter_text_in_widget(world: &mut BddWorld, widget: &str, text: &str) {
     click_widget_live(world, widget);
+    let ctrl = crate::named_key_keysym("ctrl").expect("ctrl keysym");
+    let key_a = crate::named_key_keysym("a").expect("a keysym");
+    world
+        .key_combo(&[ctrl], key_a)
+        .unwrap_or_else(|e| panic!("select all in {widget:?}: {e}"));
+    world
+        .tap_key("BackSpace")
+        .unwrap_or_else(|e| panic!("clear {widget:?}: {e}"));
     world
         .type_text(text)
         .unwrap_or_else(|e| panic!("type {text:?} into {widget:?}: {e}"));
@@ -143,4 +172,180 @@ pub(super) fn click_viewport_center(world: &mut BddWorld) {
     world
         .click_at(center)
         .unwrap_or_else(|e| panic!("click viewport center {center:?}: {e}"));
+}
+
+pub(super) fn create_ucs_in_staged_component(world: &mut BddWorld) {
+    open_staged_assembly(world);
+    let docs = world
+        .client()
+        .expect("wire client")
+        .documents()
+        .list()
+        .expect("documents.list")
+        .documents
+        .unwrap_or_default();
+    let part = docs
+        .iter()
+        .find(|d| {
+            d.name.to_ascii_lowercase().contains(".opd") || d.type_.eq_ignore_ascii_case("part")
+        })
+        .unwrap_or_else(|| panic!("expected staged .opd component in {docs:?}"));
+    let asm = docs
+        .iter()
+        .find(|d| {
+            d.name.to_ascii_lowercase().contains(".oad") || d.type_.eq_ignore_ascii_case("assembly")
+        })
+        .unwrap_or_else(|| panic!("expected staged .oad assembly in {docs:?}"));
+    let part_id = part.id;
+    let asm_id = asm.id;
+    world
+        .client()
+        .expect("wire client")
+        .documents()
+        .activate(&ActivateDocumentArgs { id: part_id })
+        .expect("activate staged component");
+    place_part_ucs_live(world);
+    world
+        .client()
+        .expect("wire client")
+        .documents()
+        .save(&SaveDocumentArgs { document: part_id })
+        .expect("save staged component");
+    world
+        .client()
+        .expect("wire client")
+        .documents()
+        .activate(&ActivateDocumentArgs { id: asm_id })
+        .expect("reactivate staged assembly");
+    refresh_assembly_state(world);
+}
+
+fn place_part_ucs_live(world: &mut BddWorld) {
+    if world.find_widget("UCS1").is_ok() {
+        return;
+    }
+    if world.find_widget("UCS").is_err() && world.find_widget("Work Features").is_ok() {
+        click_widget_live(world, "Work Features");
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    click_widget_live(world, "UCS");
+    wait_for_widget(world, "Select origin vertex for UCS");
+    let center = world
+        .shell
+        .os_window
+        .as_ref()
+        .expect("live OS window bounds")
+        .center();
+    let vx = center[0].saturating_add(120);
+    let vy = center[1].saturating_add(50);
+    'pick: for radius in [0i16, 20, 40, 60, 80, 100] {
+        for (dx, dy) in [
+            (0, 0),
+            (radius, 0),
+            (-radius, 0),
+            (0, radius),
+            (0, -radius),
+            (radius, radius),
+            (-radius, -radius),
+            (radius, -radius),
+            (-radius, radius),
+        ] {
+            let pt = [vx.saturating_add(dx), vy.saturating_add(dy)];
+            world.click_at(pt).expect("pick UCS origin vertex");
+            std::thread::sleep(std::time::Duration::from_millis(35));
+            if world.find_widget("Specify X-axis").is_ok() {
+                break 'pick;
+            }
+            if radius == 0 {
+                break;
+            }
+        }
+    }
+    world
+        .click_at([vx.saturating_add(60), vy])
+        .expect("pick UCS X axis");
+    std::thread::sleep(std::time::Duration::from_millis(80));
+    world
+        .click_at([vx, vy.saturating_sub(60)])
+        .expect("pick UCS Y axis");
+    wait_for_widget(world, "UCS1");
+}
+
+pub(super) fn click_assembly_ucs(world: &mut BddWorld) {
+    click_widget_live(world, "UCS1");
+}
+
+fn find_ucs_after_occurrence(world: &BddWorld, occ_name: &str) -> Option<[i16; 4]> {
+    let nodes = world.query_widgets().expect("query live AccessKit widgets");
+    nodes
+        .iter()
+        .skip_while(|n| !n.name.eq_ignore_ascii_case(occ_name))
+        .skip(1)
+        .find(|n| n.name.eq_ignore_ascii_case("UCS1"))
+        .and_then(|n| n.bounds)
+}
+
+pub(super) fn click_occurrence_ucs(world: &mut BddWorld, occ_name: &str) {
+    if find_ucs_after_occurrence(world, occ_name).is_none() {
+        let occ = wait_for_widget(world, occ_name);
+        let b = occ.bounds.expect("occurrence bounds");
+        let arrow = [b[0].saturating_add(8), b[1].saturating_add(b[3] / 2)];
+        world.click_at(arrow).expect("expand occurrence row");
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    let mut collapsed_rels = false;
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    loop {
+        if let Some(b) = find_ucs_after_occurrence(world, occ_name) {
+            let win_bottom = world
+                .shell
+                .os_window
+                .as_ref()
+                .map(|w| w.bounds[1].saturating_add(w.bounds[3]))
+                .unwrap_or(768);
+            if !collapsed_rels && b[1].saturating_add(b[3]) > win_bottom.saturating_sub(24) {
+                collapsed_rels = true;
+                if let Ok(rel) = world.find_widget("Relationships")
+                    && let Some(rb) = rel.bounds
+                {
+                    let arrow = [rb[0].saturating_add(8), rb[1].saturating_add(rb[3] / 2)];
+                    let _ = world.click_at(arrow);
+                    std::thread::sleep(std::time::Duration::from_millis(80));
+                }
+                continue;
+            }
+            let pt = [b[0].saturating_add(b[2] / 2), b[1].saturating_add(b[3] / 2)];
+            world.click_at(pt).expect("click occurrence UCS1 row");
+            return;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "expected UCS1 under occurrence {occ_name:?}"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+}
+
+pub(super) fn wait_browser_flushes_at_least(world: &BddWorld, min_count: usize) -> usize {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    loop {
+        let count = count_browser_flushes(world);
+        if count >= min_count || std::time::Instant::now() >= deadline {
+            return count;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+}
+
+pub(super) fn count_browser_flushes(world: &BddWorld) -> usize {
+    let nodes = world.query_widgets().expect("query live AccessKit widgets");
+    let mut names = std::collections::BTreeSet::new();
+    for n in &nodes {
+        if let Some(prefix) = n.name.split_whitespace().next()
+            && prefix.starts_with("Flush:")
+        {
+            names.insert(prefix.to_owned());
+        }
+    }
+    names.len()
 }

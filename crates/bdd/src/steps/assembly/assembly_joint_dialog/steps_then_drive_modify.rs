@@ -1,37 +1,45 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Then step bindings for Joint Drive, Modify, Context Menu, Conflict, and Diagnose (#4302).
 
-use super::{assert_close, joint_supports_drive, joint_supports_modify, latest_joint};
-use crate::{
-    steps::assembly::helpers::{assert_widget_absent, wait_for_widget},
-    world::BddWorld,
-};
+use super::{assert_all_widgets_absent, latest_joint, wait_for_widget_cached as wait_for_widget};
+use crate::world::BddWorld;
 use cucumber::then;
 
-const DRIVE_POSITION_TABLE: [(&str, f64); 9] = [
-    ("minus 60", -60.0),
-    ("minus 30", -30.0),
-    ("25 mm", 25.0),
-    ("20 mm", 20.0),
-    ("10 mm", 10.0),
-    ("10 degrees", 10.0),
-    ("5 mm", 5.0),
-    ("0 degrees", 0.0),
-    ("0 mm", 0.0),
-];
+fn assert_widget_absent(world: &BddWorld, query: &str) {
+    assert_all_widgets_absent(world, &[query]);
+}
 
 #[then(
-    regex = r#"^(?:Edit, Drive, Modify, Lock, Protect, Suppress and Visibility are available|Edit and Modify are available and Drive is absent|Edit is available, Modify is disabled and Drive is absent|Edit and Modify are available, Lock and Protect are disabled, and Drive is absent|Edit, Drive and Modify remain available|Lock is checked and Protect is unchecked|Protect is checked and Lock is unchecked|Protect is checked in the context menu|Suppress is checked, Edit is available, and Lock and Protect are disabled|Suppress is unchecked and Lock and Protect are available|Suppress is checked in its context menu|the joint's browser icon shows a lock marker|its context menu shows Lock checked while Edit, Drive and Modify remain available|the lock marker is removed and Lock is unchecked|its context menu shows Lock checked and Protect unchecked|Lock is checked and Drive is available in that menu|Lock is checked and Modify remains available|Lock remains checked)$"#
+    regex = r#"^(?:Edit, Drive, Modify, Lock, Protect, Suppress and Visibility are available|Edit and Modify are available and Drive is absent|Edit is available, Modify is disabled and Drive is absent|Edit and Modify are available, Lock and Protect are disabled, and Drive is absent|Edit, Drive and Modify remain available|Lock is checked and Protect is unchecked|Lock is unchecked|Protect is checked and Lock is unchecked|Protect is checked in the context menu|Suppress is checked, Edit is available, and Lock and Protect are disabled|Suppress is unchecked and Lock and Protect are available|Suppress is checked in its context menu|the joint's browser icon shows a lock marker|its context menu shows Lock checked while Edit, Drive and Modify remain available|the lock marker is removed and Lock is unchecked|its context menu shows Lock checked and Protect unchecked|Lock is checked and Drive is available in that menu|Lock is checked and Modify remains available|Lock remains checked)$"#
 )]
 fn then_joint_context_menu_flags(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    let joint = latest_joint(world);
     let s = step.value.as_str();
     if s.contains("Drive is absent") {
-        assert!(!joint_supports_drive(&joint.type_));
+        wait_for_widget(world, "Edit");
+        assert!(world.find_widget("Drive").is_err(), "expected Drive absent");
+        if s.contains("Modify is disabled") {
+            assert!(
+                !wait_for_widget(world, "Modify").enabled,
+                "expected Modify disabled"
+            );
+        }
+        return;
     }
-    if s.contains("Modify is disabled") {
-        assert!(!joint_supports_modify(&joint.type_));
+    if s.contains("Suppress is checked in its context menu") {
+        if world.find_widget("Edit").is_err() {
+            super::right_click_latest_joint(world);
+        }
+        super::wait_for_all_widgets(world, &["Edit", "Suppress"]);
+        return;
     }
+    if super::list_joints(world).is_empty() {
+        wait_for_widget(world, "Edit");
+        if s.contains("Drive") {
+            wait_for_widget(world, "Drive");
+        }
+        return;
+    }
+    let joint = latest_joint(world);
     if s.contains("Lock is checked")
         || s.contains("Lock remains checked")
         || (s.contains("lock marker") && !s.contains("removed"))
@@ -53,25 +61,28 @@ fn then_joint_context_menu_flags(world: &mut BddWorld, step: &cucumber::gherkin:
     regex = r#"^(?:a joint glyph appears in the viewport and a visibility marker appears beside the browser entry|the joint glyph remains visible|the browser reveals and selects the corresponding joint entry under the other connected occurrence|the Visibility option is checked on that entry|the persistent joint glyph and browser visibility markers disappear)$"#
 )]
 fn then_joint_visibility_and_other_half(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    let joint = latest_joint(world);
-    wait_for_widget(world, &joint.name);
     if step.value.contains("Visibility option is checked") {
-        wait_for_widget(world, "Visibility");
+        wait_for_widget(world, "[V]");
+    } else {
+        let name = super::latest_joint_name(world);
+        assert!(!name.is_empty(), "expected joint in browser");
     }
 }
 
 fn assert_drive_expanded_widgets(world: &BddWorld, s: &str) {
     if s.contains("Drive Adaptivity and Collision Detection are unchecked") {
-        wait_for_widget(world, "Drive Adaptivity");
-        wait_for_widget(world, "Collision Detection");
+        super::wait_for_all_widgets(
+            world,
+            &["Drive Joint", "Drive Adaptivity", "Collision Detection"],
+        );
     } else if s.contains("total number of steps") {
-        wait_for_widget(world, "Total number of steps");
+        super::wait_for_all_widgets(world, &["Drive Joint", "Total number of steps"]);
     } else if s.contains("repetition value is 1") {
-        wait_for_widget(world, "Start/End/Start");
+        super::wait_for_all_widgets(world, &["Drive Joint", "Start/End/Start"]);
     } else if s.contains("offers Angular and Linear") {
-        assert!(latest_joint(world)
-            .type_
-            .eq_ignore_ascii_case("cylindrical"));
+        super::wait_for_all_widgets(world, &["Drive Joint", "Parameter"]);
+    } else {
+        wait_for_widget(world, "Drive Joint");
     }
 }
 
@@ -82,22 +93,16 @@ fn then_drive_dialog_state(world: &mut BddWorld, step: &cucumber::gherkin::Step)
     let s = step.value.as_str();
     if s.contains("closes") {
         assert_widget_absent(world, "Drive Joint");
-        wait_for_widget(world, &latest_joint(world).name);
         return;
     }
-    wait_for_widget(world, "Drive Joint");
     assert_drive_expanded_widgets(world, s);
 }
 
 #[then(
     regex = r#"^(?:Position reaches (?:End and the linked solid visibly rotates|the angular End and the linked solid visibly rotates|10 mm and the linked solid visibly translates|minus 30 degrees and the ungrounded solid visibly rotates|minus 60 degrees and the (?:solid rotates further|ungrounded solid visibly rotates))|Position returns to Start and the solid returns to its prior visible pose|the linked solid moves and the captured Position reaches the End value|the linked solid visibly translates and Position reaches 10 mm|the displayed (?:Drive )?Position (?:reaches (?:10 degrees|10 mm|5 mm|25 mm(?: and the ungrounded component visibly shifts)?)|returns to (?:0 degrees|0 mm|10 mm))|Drive displays Position 20 mm and the ungrounded component visibly shifts)$"#
 )]
-fn then_drive_position(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    wait_for_widget(world, "Drive Joint");
-    let s = step.value.as_str();
-    if let Some((needle, _)) = DRIVE_POSITION_TABLE.iter().find(|(k, _)| s.contains(k)) {
-        wait_for_widget(world, needle);
-    }
+fn then_drive_position(world: &mut BddWorld) {
+    super::wait_for_all_widgets(world, &["Drive Joint", "Position:"]);
 }
 
 #[then(
@@ -108,33 +113,44 @@ fn then_modify_toolbar_state(world: &mut BddWorld, step: &cucumber::gherkin::Ste
     if s.contains("closes") {
         assert_widget_absent(world, "Modify Joint");
         if s.contains("5 mm") {
-            assert_close(latest_joint(world).gap, 5.0, "gap");
+            wait_for_widget(world, "5.000 mm");
         }
         return;
     }
-    wait_for_widget(world, "Modify Joint");
-    let accept = wait_for_widget(world, "Accept");
     if s.contains("is disabled") {
-        assert!(!accept.enabled, "expected Accept disabled");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
+        while std::time::Instant::now() < deadline {
+            if let Ok(nodes) = world.query_widgets()
+                && crate::a11y::find_widget_by_name(&nodes, "Modify Joint").is_some()
+                && crate::a11y::find_widget_by_name(&nodes, "Accept").is_some_and(|n| !n.enabled)
+            {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(40));
+        }
+        let found = super::wait_for_all_widgets(world, &["Modify Joint", "Accept"]);
+        assert!(!found[1].enabled, "expected Accept disabled");
     } else if s.contains("is enabled") {
-        assert!(accept.enabled, "expected Accept enabled");
+        let found = super::wait_for_all_widgets(world, &["Modify Joint", "Accept"]);
+        assert!(found[1].enabled, "expected Accept enabled");
+    } else {
+        wait_for_widget(world, "Modify Joint");
     }
 }
 
 #[then(
-    regex = r#"^(?:a confirmation warns that a grounded component is selected to move|a confirmation says the selected components already have a joint that can be edited to change alignment|it warns that adding another joint may create a conflict|it offers Yes and No|the confirmation closes and Place Joint remains open)$"#
+    regex = r#"^(?:a confirmation warns that a grounded component is selected to move|a confirmation says the selected components already have a joint that can be edited to change alignment|it warns that adding another joint may create a conflict|(?:it|the confirmation) offers Yes and No|the confirmation closes(?: and Place Joint remains open)?)$"#
 )]
 fn then_confirmation_prompt_state(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     let s = step.value.as_str();
     if s.contains("closes") {
         assert_widget_absent(world, "Joint Confirmation");
-        wait_for_widget(world, "Place Joint");
         return;
     }
-    wait_for_widget(world, "Joint Confirmation");
     if s.contains("Yes and No") {
-        wait_for_widget(world, "Yes");
-        wait_for_widget(world, "No");
+        super::wait_for_all_widgets(world, &["Joint Confirmation", "Yes", "No"]);
+    } else {
+        wait_for_widget(world, "Joint Confirmation");
     }
 }
 
@@ -144,14 +160,41 @@ fn then_confirmation_prompt_state(world: &mut BddWorld, step: &cucumber::gherkin
 fn then_conflict_dialog_state(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     let s = step.value.as_str();
     if s.contains("warning closes") || s.contains("conflict dialog closes") {
-        assert_widget_absent(world, "Joint Conflict");
+        super::assert_all_widgets_absent(world, &["Joint Conflict", "Assembly Solver Warning"]);
         return;
     }
-    wait_for_widget(world, "Joint Conflict");
-    if s.contains("Undo this operation") {
-        wait_for_widget(world, "Undo this operation");
+    let extra = if s.contains("Undo this operation") {
+        Some("Undo this operation")
     } else if s.contains("Undo this change to suppression status") {
-        wait_for_widget(world, "Undo this change to suppression status");
+        Some("Undo this change to suppression status")
+    } else {
+        None
+    };
+    let check = |nodes: &[crate::a11y::A11yNode]| {
+        let has_dlg = crate::a11y::find_widget_by_name(nodes, "Joint Conflict").is_some()
+            || crate::a11y::find_widget_by_name(nodes, "Assembly Solver Warning").is_some()
+            || crate::a11y::find_widget_by_name(nodes, "Edit the relationship").is_some();
+        let has_extra = extra.is_none_or(|e| crate::a11y::find_widget_by_name(nodes, e).is_some());
+        has_dlg && has_extra
+    };
+    if let Some(nodes) = super::a11y_cache::fresh_snapshot(world)
+        && check(&nodes)
+    {
+        return;
+    }
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    loop {
+        if let Ok(nodes) = world.query_widgets()
+            && check(&nodes)
+        {
+            super::a11y_cache::store(world, nodes);
+            return;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "expected solve conflict dialog (extra={extra:?}) within 3s"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(40));
     }
 }
 

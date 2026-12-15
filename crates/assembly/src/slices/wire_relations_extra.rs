@@ -229,7 +229,8 @@ fn sample_drive_values(s: &DriveSettingsDTO) -> Result<Vec<f64>, DomainError> {
     let mut out: Vec<f64> = (0..=count)
         .map(|i| s.start + sign * s.step * (i as f64))
         .collect();
-    if out.last().is_none_or(|&v| (v - s.end).abs() > 1e-9) {
+    let endpoint_tol = s.end.abs().max(s.step.abs()).max(1.0) * f64::EPSILON * 1024.0;
+    if out.last().is_none_or(|&v| (v - s.end).abs() > endpoint_tol) {
         out.push(s.end);
     }
     Ok(out)

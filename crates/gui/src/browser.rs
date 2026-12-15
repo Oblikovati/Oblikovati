@@ -182,11 +182,21 @@ impl BrowserTree<'_> {
         }
         if self.browser.kind == GuiBrowserKind::Assembly {
             browser_occurrences::draw_occurrences(
-                self.ui, self.state, self.browser, &self.browser.occurrences, self.expansion, view,
+                self.ui,
+                self.state,
+                self.browser,
+                &self.browser.occurrences,
+                self.expansion,
+                view,
                 actions,
             );
             browser_assembly_patterns::draw_component_patterns(
-                self.ui, self.state, self.browser, &self.browser.component_patterns, view, actions,
+                self.ui,
+                self.state,
+                self.browser,
+                &self.browser.component_patterns,
+                view,
+                actions,
             );
         }
         if self.browser.has_origin {
@@ -212,13 +222,7 @@ impl BrowserTree<'_> {
             self.ui.text_disabled("View: Default");
             self.ui.text_disabled("Position");
         }
-        let has_rels = !self.browser.assembly_relationships.is_empty()
-            || self
-                .state
-                .assembly_constraint
-                .as_ref()
-                .is_some_and(|ac| !ac.relationships.is_empty());
-        if let Some(_rels) = self.branch("Relationships", has_rels) {
+        if let Some(_rels) = self.branch("Relationships", true) {
             crate::browser_assembly_relationships::draw_root_relationships(
                 self.ui,
                 self.state,

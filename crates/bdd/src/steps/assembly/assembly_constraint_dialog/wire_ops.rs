@@ -181,7 +181,7 @@ fn dispatch_angle(
     let sol = match i.solution {
         0 => "directed",
         1 => "undirected",
-        _ => "explicit_reference",
+        _ => "reference-vector",
     };
     c.assembly_constraints().add_angle(&AddAngleArgs {
         a: i.a.clone(),
@@ -222,7 +222,7 @@ fn dispatch_symmetry(
     c.assembly_constraints().add_symmetry(&AddSymmetryArgs {
         a: i.a.clone(),
         b: i.b.clone(),
-        plane: geom_ref(0, i.third_entity),
+        plane: geom_ref(i.third_occ, i.third_entity),
     })
 }
 
@@ -287,7 +287,6 @@ pub(super) fn commit_constraint_wire(
     let client = world.client().expect("wire client");
     let res =
         (spec.dispatch)(&client, &input).unwrap_or_else(|e| panic!("{} failed: {e}", spec.method));
-    solve_and_refresh_wire(world);
     res.constraint.id
 }
 
@@ -300,7 +299,6 @@ pub(super) fn set_limits_wire(world: &mut BddWorld, id: u64, limits: ConstraintL
         .assembly_constraints()
         .set_limits(&SetConstraintLimitsArgs { id, limits })
         .unwrap_or_else(|e| panic!("assemblyConstraints.setLimits({id}) failed: {e}"));
-    solve_and_refresh_wire(world);
 }
 
 #[allow(dead_code)]
@@ -338,6 +336,23 @@ pub(super) fn solve_and_refresh_wire(world: &mut BddWorld) -> AssemblyHealthResu
     world.assembly.relationship_names = listed.into_iter().map(|i| i.name).collect();
     refresh_assembly_state(world);
     health
+}
+
+pub(super) fn add_rigid_joint_wire(world: &mut BddWorld) {
+    let (a, b) = resolve_occ_pair(world);
+    record_wire(world, "assemblyJoints.addRigid");
+    world
+        .client()
+        .expect("wire client")
+        .assembly_joints()
+        .add_rigid(&AddJointArgs {
+            a: geom_ref(a, "Origin"),
+            b: geom_ref(b, "Origin"),
+            gap: 0.0,
+            flip: false,
+        })
+        .expect("assemblyJoints.addRigid should succeed");
+    refresh_assembly_state(world);
 }
 
 pub(super) fn add_suppressed_rotational_joint_wire(world: &mut BddWorld) {

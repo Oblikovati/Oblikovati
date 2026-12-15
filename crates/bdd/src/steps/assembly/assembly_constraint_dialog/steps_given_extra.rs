@@ -2,7 +2,11 @@
 //! Additional Given step bindings for Symmetry, Angle, Limits, and Drive preconditions.
 
 use super::{
-    actions::{accept_dialog, open_edit_last, set_expanded, set_name},
+    actions::{
+        accept_dialog, open_edit_last, open_place_on, pick_viewport_reference, set_expanded,
+        set_max_enabled, set_max_text, set_min_enabled, set_min_text, set_name, set_use_resting,
+        set_value_text,
+    },
     actions_drive::{
         create_face_angle, drive_accept, drive_cancel, drive_play_backward, drive_play_forward,
         drive_set_end, drive_set_start, open_drive_for,
@@ -11,7 +15,7 @@ use super::{
     wire_ops::{add_suppressed_rotational_joint_wire, commit_constraint_wire, set_limits_wire},
 };
 use crate::{
-    steps::assembly::helpers::{ensure_assembly_document, wait_for_widget},
+    steps::assembly::helpers::{click_widget_live, ensure_assembly_document, wait_for_widget},
     world::BddWorld,
 };
 use cucumber::given;
@@ -45,6 +49,7 @@ fn apply_limits_for(
 )]
 fn given_create_wp_45(world: &mut BddWorld) {
     ensure_assembly_document(world);
+    click_widget_live(world, "Plane");
     wait_for_widget(world, "Work Plane1");
 }
 
@@ -53,7 +58,9 @@ fn given_create_wp_45(world: &mut BddWorld) {
 )]
 fn given_create_wp_45_55(world: &mut BddWorld) {
     ensure_assembly_document(world);
+    click_widget_live(world, "Plane");
     wait_for_widget(world, "Work Plane1");
+    click_widget_live(world, "Plane");
     wait_for_widget(world, "Work Plane2");
 }
 
@@ -133,11 +140,39 @@ fn given_angle_sol1_70_named(world: &mut BddWorld) {
     accept_dialog(world);
 }
 
+fn apply_angle_limits_gui(
+    world: &mut BddWorld,
+    angle_text: Option<&str>,
+    min_text: &str,
+    max_text: &str,
+    use_resting: bool,
+) {
+    open_edit_last(world);
+    if let Some(angle) = angle_text {
+        set_value_text(world, angle);
+    }
+    set_expanded(world, true);
+    set_max_enabled(world, true);
+    set_max_text(world, max_text);
+    if world.find_widget("Minimum Value").is_ok_and(|n| !n.enabled) {
+        set_min_enabled(world, true);
+    }
+    set_min_text(world, min_text);
+    if use_resting {
+        set_use_resting(world, true);
+    }
+    accept_dialog(world);
+}
+
 #[given(
     "the user creates a third-solution Angle between the initially facing planar sides using the movable occurrence's local X-directed edge from (0, 0, 0) to (40, 0, 0) mm as its reference vector"
 )]
 fn given_angle_sol3_x_edge(world: &mut BddWorld) {
-    create_face_angle(world, 2, 30.0, Some("EdgeX"));
+    open_place_on(world, "Assembly", 1, 2);
+    pick_viewport_reference(world, -40, 0);
+    pick_viewport_reference(world, 40, 0);
+    pick_viewport_reference(world, 20, -20);
+    accept_dialog(world);
 }
 
 #[given("the user enables its Minimum at 0 mm and Maximum at 10 mm")]
@@ -196,14 +231,14 @@ fn given_enable_angle_resting_40(world: &mut BddWorld) {
 )]
 #[given("the user enables Maximum and Minimum at 10 degrees")]
 fn given_enable_angle_limits_10_10(world: &mut BddWorld) {
-    apply_limits_for(world, "Angle", 10.0, 10.0, false, 0.0);
+    apply_angle_limits_gui(world, None, "10 deg", "10 deg", false);
 }
 
 #[given(
     "the user sets Angle to 40 degrees, enables Maximum and Minimum at 10 degrees, and leaves Use Angle As Resting Position unchecked"
 )]
 fn given_angle_40_limits_10_10(world: &mut BddWorld) {
-    apply_limits_for(world, "Angle", 10.0, 10.0, false, 40.0);
+    apply_angle_limits_gui(world, Some("40 deg"), "10 deg", "10 deg", false);
 }
 
 #[given("the constraint's limit controls are expanded")]
@@ -255,6 +290,18 @@ fn given_drive_angle_to_5_accept(world: &mut BddWorld) {
     drive_accept(world);
 }
 
+#[given("Use Offset As Resting Position is unchecked")]
+#[given("Use Angle As Resting Position is unchecked")]
+fn given_resting_unchecked(world: &mut BddWorld) {
+    let info = require_last_constraint(world);
+    let has_resting = info.limits.as_deref().is_some_and(|l| l.has_resting);
+    assert!(
+        !has_resting,
+        "expected resting unchecked on {} by default",
+        info.name
+    );
+}
+
 #[given("the Insert has no enabled limits")]
 #[given("the Tangent has no enabled limits")]
 #[given("its Lock Rotation option is unchecked")]
@@ -262,8 +309,6 @@ fn given_drive_angle_to_5_accept(world: &mut BddWorld) {
 #[given("its Visibility is unchecked")]
 #[given("the relationship Visibility is unchecked")]
 #[given("its relationship glyph is hidden")]
-#[given("Use Offset As Resting Position is unchecked")]
-#[given("Use Angle As Resting Position is unchecked")]
 #[given("both limit checkboxes are unchecked")]
 fn given_default_flags_unchecked(world: &mut BddWorld) {
     let info = require_last_constraint(world);

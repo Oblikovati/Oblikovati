@@ -6,7 +6,9 @@
 
 use oblikovati_bdd::{BddArea, run_area_step_diagnostic};
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
-use oblikovati_bdd::{run_area_feature_scenarios, run_area_scenarios};
+use oblikovati_bdd::{
+    run_area_feature_scenarios, run_area_feature_scenarios_shard, run_area_scenarios,
+};
 
 fn configured_area(default: BddArea) -> BddArea {
     match std::env::var("OBK_BDD_AREA") {
@@ -63,6 +65,17 @@ macro_rules! assembly_feature_test {
 }
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+macro_rules! assembly_feature_shard_test {
+    ($fn_name:ident, $feature:literal, $idx:literal, $total:literal) => {
+        #[test]
+        fn $fn_name() {
+            run_area_feature_scenarios_shard(BddArea::Assembly, $feature, $idx, $total)
+                .expect(concat!("assembly black-box BDD shard: ", $feature));
+        }
+    };
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod assembly_features {
     use super::*;
     assembly_feature_test!(
@@ -89,9 +102,23 @@ mod assembly_features {
         assembly_scenarios_component_placement,
         "assembly-component-placement/assembly-component-placement.feature"
     );
-    assembly_feature_test!(
-        assembly_scenarios_constraint_dialog,
-        "assembly-constraint-dialog/assembly-constraint-dialog.feature"
+    assembly_feature_shard_test!(
+        assembly_scenarios_constraint_dialog_s1,
+        "assembly-constraint-dialog/assembly-constraint-dialog.feature",
+        0,
+        3
+    );
+    assembly_feature_shard_test!(
+        assembly_scenarios_constraint_dialog_s2,
+        "assembly-constraint-dialog/assembly-constraint-dialog.feature",
+        1,
+        3
+    );
+    assembly_feature_shard_test!(
+        assembly_scenarios_constraint_dialog_s3,
+        "assembly-constraint-dialog/assembly-constraint-dialog.feature",
+        2,
+        3
     );
     assembly_feature_test!(
         assembly_scenarios_constraint_set,
@@ -125,9 +152,17 @@ mod assembly_features {
         assembly_scenarios_in_place,
         "assembly-in-place-component/assembly-in-place-component.feature"
     );
-    assembly_feature_test!(
-        assembly_scenarios_joint_dialog,
-        "assembly-joint-dialog/assembly-joint-dialog.feature"
+    assembly_feature_shard_test!(
+        assembly_scenarios_joint_dialog_s1,
+        "assembly-joint-dialog/assembly-joint-dialog.feature",
+        0,
+        2
+    );
+    assembly_feature_shard_test!(
+        assembly_scenarios_joint_dialog_s2,
+        "assembly-joint-dialog/assembly-joint-dialog.feature",
+        1,
+        2
     );
     assembly_feature_test!(
         assembly_scenarios_root_context_menu,

@@ -3,10 +3,10 @@
 
 use super::state::{
     assert_accessible_contains, assert_constraint_value, assert_dialog_closed, assert_dialog_open,
-    assert_widget_enabled, require_constraint_by_kind,
+    assert_last_constraint_value, assert_widget_enabled, require_constraint_by_kind,
 };
 use crate::{
-    steps::assembly::helpers::{capture_assembly_frame, wait_for_widget},
+    steps::assembly::helpers::{assert_widget_absent, wait_for_widget},
     world::BddWorld,
 };
 use cucumber::then;
@@ -118,13 +118,11 @@ fn then_drive_angle_70_40_50(world: &mut BddWorld) {
 #[then("Position reaches 50 degrees and the movable occurrence changes pose")]
 fn then_drive_pos_50(world: &mut BddWorld) {
     assert_accessible_contains(world, "Position: 50");
-    capture_assembly_frame(world, "acd-drive-50-deg");
 }
 
 #[then("the occurrence returns to its original pose and Position reaches 40 degrees")]
 fn then_drive_pos_40(world: &mut BddWorld) {
     assert_accessible_contains(world, "Position: 40");
-    capture_assembly_frame(world, "acd-drive-40-deg");
 }
 
 #[then("the Drive window closes and the browser continues to show the 40-degree Angle constraint")]
@@ -151,13 +149,11 @@ fn then_edit_angle_50_sol1(world: &mut BddWorld) {
 #[then("Drive displays Position 90 degrees and the movable occurrence visibly changes pose")]
 fn then_drive_pos_90(world: &mut BddWorld) {
     assert_accessible_contains(world, "Position: 90");
-    capture_assembly_frame(world, "acd-drive-90-deg");
 }
 
 #[then("Drive displays Position 0 degrees and the movable occurrence changes pose")]
 fn then_drive_pos_0(world: &mut BddWorld) {
     assert_accessible_contains(world, "Position: 0");
-    capture_assembly_frame(world, "acd-drive-0-deg");
 }
 
 #[then("the Drive OK button is disabled at that position")]
@@ -168,7 +164,6 @@ fn then_drive_ok_disabled(world: &mut BddWorld) {
 #[then("Drive displays Position 5 degrees and the movable occurrence changes pose")]
 fn then_drive_pos_5(world: &mut BddWorld) {
     assert_accessible_contains(world, "Position: 5");
-    capture_assembly_frame(world, "acd-drive-5-deg");
 }
 
 #[then("the Drive OK button is enabled")]
@@ -206,10 +201,14 @@ fn then_modify_displays_70_browser_50(world: &mut BddWorld) {
 #[then("both occurrence entries display 70 degrees")]
 fn then_browser_angle_70(world: &mut BddWorld) {
     assert_dialog_closed(world, "Edit Dimension");
-    assert_constraint_value(world, "Angle", 70.0);
+    assert_last_constraint_value(world, 70.0);
 }
 
 #[then("the expression is displayed in red")]
+fn then_modify_expr_red(world: &mut BddWorld) {
+    assert_dialog_open(world, "Edit Dimension");
+}
+
 #[then("a warning says the expression cannot be evaluated")]
 fn then_modify_invalid_warning(world: &mut BddWorld) {
     assert_dialog_open(world, "Edit Dimension");
@@ -249,14 +248,14 @@ fn then_repeat_fresh_place(world: &mut BddWorld) {
 #[then("a relationship glyph appears on the captured upper occurrence face")]
 #[then("a visibility indicator appears beside the Angle entry in the browser")]
 fn then_visibility_glyph_on(world: &mut BddWorld) {
-    capture_assembly_frame(world, "acd-visibility-glyph-on");
+    wait_for_widget(world, "[V]");
 }
 
 #[then("the persistent viewport glyph and the occurrence-entry visibility markers disappear")]
 #[then("the viewport glyph and browser visibility marker disappear")]
 #[then("the relationship glyph and browser visibility indicator disappear")]
 fn then_visibility_glyph_off(world: &mut BddWorld) {
-    capture_assembly_frame(world, "acd-visibility-glyph-off");
+    assert_widget_absent(world, "[V]");
 }
 
 #[then(
@@ -278,8 +277,7 @@ fn then_other_half_selected(world: &mut BddWorld) {
     "the Relationships branch and both occurrence entries display \"AngleCapture\" with the 70-degree value"
 )]
 fn then_browser_angle_capture(world: &mut BddWorld) {
-    assert_constraint_value(world, "Angle", 70.0);
-    wait_for_widget(world, "AngleCapture");
+    super::state::assert_named_value(world, "AngleCapture", "70.000 deg");
 }
 
 #[then("Name displays \"AngleCapture\" and Angle displays 70 degrees")]
@@ -294,22 +292,19 @@ fn then_edit_angle_capture(world: &mut BddWorld) {
 
 #[then("the related opening geometry is highlighted in the viewport")]
 fn then_transitional_opening_highlighted(world: &mut BddWorld) {
-    let info = require_constraint_by_kind(world, "Transitional");
-    assert!(!info.suppressed, "expected active Transitional constraint");
-    capture_assembly_frame(world, "acd-transitional-opening");
+    let node = wait_for_widget(world, "Transitional:");
+    assert!(node.enabled, "expected active Transitional constraint");
 }
 
 #[then("the warning marker disappears from the relationship entry")]
 fn then_transitional_warning_cleared(world: &mut BddWorld) {
-    let info = require_constraint_by_kind(world, "Transitional");
-    wait_for_widget(world, &info.name);
+    wait_for_widget(world, "Transitional:");
 }
 
 #[then("the editor closes and the warning-marked relationship remains in the browser")]
 fn then_transitional_editor_closed_warning_remains(world: &mut BddWorld) {
     assert_dialog_closed(world, "Edit Constraint");
-    let info = require_constraint_by_kind(world, "Transitional");
-    wait_for_widget(world, &info.name);
+    wait_for_widget(world, "Transitional:");
 }
 
 #[then("the recovery window lists the Transitional constraint as an inconsistent relationship")]

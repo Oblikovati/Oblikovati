@@ -80,6 +80,9 @@ fn given_resulting_relationship_connects_two_occurrences(
         has_joint || has_constraint,
         "expected {relationship} ({expected}) to exist via wire API"
     );
+    if relationship == "Angle constraint" {
+        super::assembly_joint_dialog::ensure_relationships_visible_in_browser(world, "Angle:1");
+    }
 }
 
 #[when("the user chooses Other Half from its browser context menu")]

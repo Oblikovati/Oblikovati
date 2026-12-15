@@ -31,6 +31,12 @@ pub(super) fn draw_dialog_body(
     if let Some(warning) = &snap.warning {
         ui.separator();
         ui.text_colored(RED_TEXT, warning);
+        crate::accessibility::record_last_item(
+            ui,
+            crate::GuiAccessibleRole::StatusBar,
+            warning,
+            true,
+        );
         let ok = ui.button("OK##constraint-range-warn-ok");
         crate::accessibility::record_button(ui, "OK", true);
         if ok {
@@ -137,7 +143,14 @@ fn draw_selectors(ui: &Ui, snap: &GuiConstraintDialogSnapshot, actions: &mut Vec
     }
     if snap.multiselect && !snap.second_refs.is_empty() {
         ui.same_line();
-        ui.text(format!("Selections ({})", snap.second_refs.len()));
+        let label = format!("Selections ({})", snap.second_refs.len());
+        ui.text(&label);
+        crate::accessibility::record_last_item(
+            ui,
+            crate::GuiAccessibleRole::StatusBar,
+            &label,
+            true,
+        );
     }
 }
 
@@ -197,7 +210,8 @@ fn draw_value_field(
         .then(|| ui.push_style_color(StyleColor::Text, RED_TEXT));
     let mut text = snap.value_text.clone();
     ui.set_next_item_width(140.0);
-    let edited = ui.input_text(label, &mut text).build();
+    let input_id = format!("{label}##val");
+    let edited = ui.input_text(&input_id, &mut text).build();
     crate::accessibility::record_input(ui, label, !value_disabled);
     if edited {
         push(actions, GuiAssemblyConstraintAction::SetValueText(text));
@@ -207,7 +221,7 @@ fn draw_value_field(
     if snap.unit == AssemblyConstraintUnit::Millimeters && label == "Offset" {
         ui.same_line();
         let opened = ui.button("v##offset-menu");
-        crate::accessibility::record_button(ui, "v##offset-menu", true);
+        crate::accessibility::record_button(ui, "Offset Menu", true);
         if opened {
             ui.open_popup("offset-field-popup");
         }
@@ -297,6 +311,7 @@ fn draw_expanded_section(
         push(actions, GuiAssemblyConstraintAction::SetName(name));
     }
     ui.text("Limits");
+    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::StatusBar, "Limits", true);
     let supported = limits_supported(snap);
     let _dis = ui.begin_disabled(!supported);
     let resting_label = if snap.unit == AssemblyConstraintUnit::Degrees {

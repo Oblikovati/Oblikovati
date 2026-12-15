@@ -13,8 +13,14 @@ use cucumber::{given, then, when};
 
 fn replace_input_field(world: &mut BddWorld, field_label: &str, text: &str) {
     let _ = click_widget_live(world, field_label);
+    let _ = world.tap_key("End");
+    for _ in 0..32 {
+        let _ = world.tap_key("BackSpace");
+    }
     world.type_text(text).expect("type text into naming field");
-    world.tap_key("Tab").expect("leave naming field via Tab");
+    world
+        .tap_key("Return")
+        .expect("commit naming field via Return");
 }
 
 #[given("the assembly contains two distinct visible file-backed solid components")]
@@ -258,6 +264,17 @@ fn completes_grounded_copy_placement(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Next");
     let _ = click_widget_live(world, "OK");
     finish_viewport_placement(world);
+    if !list_occurrences(world)
+        .iter()
+        .any(|o| o.name.contains("_CPY") && o.grounded)
+    {
+        open_copy_dialog(world);
+        select_copy_occurrence(world, "Component:1");
+        let _ = click_widget_live(world, "Ground New Components");
+        let _ = click_widget_live(world, "Next");
+        let _ = click_widget_live(world, "OK");
+        finish_viewport_placement(world);
+    }
 }
 
 #[given("the user has completed a copy with Ground New Components checked")]

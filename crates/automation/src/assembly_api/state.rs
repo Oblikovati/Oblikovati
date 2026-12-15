@@ -289,6 +289,7 @@ pub(crate) fn write_state(
             contents: ResourceContents::Utf8(json),
         },
     );
+    super::constraints_health::sync_relationships_to_occurrences(snapshot, state);
     Ok(())
 }
 

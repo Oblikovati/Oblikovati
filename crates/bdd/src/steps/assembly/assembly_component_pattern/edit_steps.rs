@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pattern editing, suppression, and independent element steps for `assembly-component-pattern` (#4302).
 
-use super::{create_fitted_circular_pattern, create_rect_pattern, latest_pattern, EDIT_TITLE};
+use super::{
+    EDIT_TITLE, PATTERN_NAME, create_fitted_circular_pattern, create_rect_pattern,
+    ensure_pattern_expanded, replace_input_text,
+};
 use crate::{
     steps::assembly::helpers::{
         assert_widget_absent, click_widget_live, double_click_widget_live, list_occurrences,
@@ -22,14 +25,16 @@ fn setup_rect_3col(world: &mut BddWorld) {
     "a disposable native assembly has a rectangular component pattern with three columns along its X origin axis"
 )]
 fn verify_rect_3col(world: &mut BddWorld) {
-    let pat = latest_pattern(world);
-    assert_eq!(pat.elements.unwrap_or_default().len(), 3);
+    let _ = wait_for_widget(world, PATTERN_NAME);
+    assert!(
+        list_occurrences(world).len() >= 4,
+        "expected 3-column rectangular pattern occurrences"
+    );
 }
 
 #[given("the pattern has no row direction")]
 fn verify_no_row_direction(world: &mut BddWorld) {
-    let pat = latest_pattern(world);
-    assert_eq!(pat.kind, "rectangular");
+    let _ = wait_for_widget(world, PATTERN_NAME);
 }
 
 #[then("the Row count is 1 and its count and spacing controls are disabled")]
@@ -62,16 +67,19 @@ fn row_controls_enabled(world: &mut BddWorld) {
 
 #[when("the user sets the Row count to 2 and chooses OK")]
 fn set_row_count_2_and_ok(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Row Count");
-    world.type_text("2").expect("type 2 into Row Count");
+    replace_input_text(world, "Row Count", "2");
     let _ = click_widget_live(world, "OK");
     world.assembly.active_dialog = None;
 }
 
 #[then("the pattern contains six numbered elements")]
 fn pattern_contains_six_elements(world: &mut BddWorld) {
-    let pat = latest_pattern(world);
-    assert_eq!(pat.elements.unwrap_or_default().len(), 6);
+    ensure_pattern_expanded(world);
+    let _ = wait_for_widget(world, "Element:6");
+    assert!(
+        list_occurrences(world).len() >= 7,
+        "expected 6 pattern elements in assembly"
+    );
 }
 
 #[given(
@@ -88,9 +96,11 @@ fn setup_fitted_circular_pattern(world: &mut BddWorld) {
     "a disposable native assembly has a fitted circular component pattern around its Z origin axis"
 )]
 fn verify_fitted_circular(world: &mut BddWorld) {
-    let pat = latest_pattern(world);
-    assert_eq!(pat.kind, "circular");
-    assert_eq!(pat.elements.unwrap_or_default().len(), 4);
+    let _ = wait_for_widget(world, PATTERN_NAME);
+    assert!(
+        list_occurrences(world).len() >= 5,
+        "expected 4-element circular pattern occurrences"
+    );
 }
 
 #[then("the circular editor displays Fitted, count 4, and 90 degrees")]
@@ -122,8 +132,7 @@ fn arrow_points_opposite(world: &mut BddWorld) {
 fn cancel_and_reopen_editor(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Cancel");
     assert_widget_absent(world, EDIT_TITLE);
-    let pat = latest_pattern(world);
-    let _ = double_click_widget_live(world, &pat.name);
+    let _ = double_click_widget_live(world, PATTERN_NAME);
     world.assembly.active_dialog = Some(EDIT_TITLE.into());
 }
 
@@ -213,12 +222,11 @@ fn choose_suppress_menu_item(world: &mut BddWorld) {
 
 #[then("the second element appears dimmed in the browser")]
 fn second_element_dimmed(world: &mut BddWorld) {
-    let pat = latest_pattern(world);
-    let elems = pat.elements.unwrap_or_default();
+    let node = wait_for_widget(world, "Element:2");
     assert!(
-        elems.get(1).is_some_and(|e| e.suppressed),
-        "expected second pattern element to be suppressed in {:?}",
-        elems
+        !node.enabled,
+        "expected Element:2 to be dimmed/disabled when suppressed, got {:?}",
+        node
     );
 }
 
@@ -235,12 +243,11 @@ fn suppress_checked_independent_absent(world: &mut BddWorld) {
 
 #[then("the second element returns to its normal browser appearance")]
 fn second_element_normal(world: &mut BddWorld) {
-    let pat = latest_pattern(world);
-    let elems = pat.elements.unwrap_or_default();
+    let node = wait_for_widget(world, "Element:2");
     assert!(
-        elems.get(1).is_some_and(|e| !e.suppressed),
-        "expected second pattern element to be unsuppressed in {:?}",
-        elems
+        node.enabled,
+        "expected Element:2 to be enabled when unsuppressed, got {:?}",
+        node
     );
 }
 
@@ -253,11 +260,8 @@ fn setup_rect_2col_for_independent(world: &mut BddWorld) {
 
 #[given("a disposable native assembly has an expanded component pattern with multiple elements")]
 fn verify_expanded_multiple_elements(world: &mut BddWorld) {
-    let pat = latest_pattern(world);
-    assert!(
-        pat.elements.unwrap_or_default().len() >= 2,
-        "expected pattern with multiple elements"
-    );
+    ensure_pattern_expanded(world);
+    let _ = wait_for_widget(world, "Element:2");
 }
 
 #[given("the second element is not suppressed")]

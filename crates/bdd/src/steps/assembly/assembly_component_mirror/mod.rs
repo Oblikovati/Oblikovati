@@ -23,7 +23,7 @@ pub(super) fn open_mirror_dialog(world: &mut BddWorld) {
         return;
     }
     let _ = click_widget_live(world, "Mirror");
-    let _ = wait_for_widget(world, "Mirror Plane");
+    let _ = wait_for_widget(world, "(select components in browser)");
     world.assembly.active_dialog = Some(DIALOG_TITLE.into());
 }
 
@@ -36,11 +36,40 @@ pub(super) fn open_staged_mirror_assembly(world: &mut BddWorld) {
     world.assembly.selected_occurrence = None;
 }
 
+pub(super) fn click_dialog_widget(world: &mut BddWorld, query: &str) {
+    let _ = wait_for_widget(world, query);
+    let needle = query.trim().to_ascii_lowercase();
+    let nodes = world.query_widgets().expect("query accessible widgets");
+    let target = nodes
+        .iter()
+        .rev()
+        .find(|n| n.name.trim().to_ascii_lowercase() == needle)
+        .or_else(|| {
+            nodes
+                .iter()
+                .rev()
+                .find(|n| n.name.to_ascii_lowercase().contains(&needle))
+        })
+        .unwrap_or_else(|| panic!("dialog widget {query:?} not found"));
+    let pt = target
+        .center()
+        .unwrap_or_else(|| panic!("dialog widget {query:?} has no bounds"));
+    world
+        .click_at(pt)
+        .unwrap_or_else(|e| panic!("click dialog widget {query:?}: {e}"));
+}
+
 pub(super) fn select_layout2_and_yz(world: &mut BddWorld) {
     open_mirror_dialog(world);
     let _ = click_widget_live(world, "LayoutComponent:2");
+    if world.find_widget("[M]").is_err() {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        if world.find_widget("[M]").is_err() {
+            let _ = click_widget_live(world, "LayoutComponent:2");
+        }
+    }
     let _ = wait_for_widget(world, "[M]");
-    let _ = click_widget_live(world, "YZ Plane");
+    click_dialog_widget(world, "YZ Plane");
     world.assembly.selected_occurrence = Some("LayoutComponent:2".into());
 }
 

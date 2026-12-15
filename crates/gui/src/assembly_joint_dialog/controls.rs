@@ -65,7 +65,11 @@ fn draw_joint_tab(ui: &Ui, dialog: &GuiJointDialogSnapshot, actions: &mut Vec<Gu
             }
         }
     }
-    crate::accessibility::record_list_item(ui, "Type", true);
+    crate::accessibility::record_list_item(
+        ui,
+        &format!("Type: {}", dialog.joint_type.label()),
+        true,
+    );
 
     ui.text("Connect:");
     ui.same_line();

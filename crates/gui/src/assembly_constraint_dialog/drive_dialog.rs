@@ -63,7 +63,14 @@ fn draw_drive_body(ui: &Ui, snap: &GuiDriveDialogSnapshot, actions: &mut Vec<Gui
         "{} — {}",
         snap.relationship_name, snap.parameter_name
     ));
-    ui.text(format!("Position: {}", snap.position_text));
+    let pos_label = format!("Position: {}", snap.position_text);
+    ui.text(&pos_label);
+    crate::accessibility::record_last_item(
+        ui,
+        crate::GuiAccessibleRole::StatusBar,
+        &pos_label,
+        true,
+    );
     let mut start = snap.start_text.clone();
     ui.set_next_item_width(120.0);
     let start_ed = ui.input_text("Start", &mut start).build();
@@ -89,12 +96,7 @@ fn draw_drive_body(ui: &Ui, snap: &GuiDriveDialogSnapshot, actions: &mut Vec<Gui
         );
     }
     let mut minimize = snap.minimize_during_recording;
-    if crate::accessibility::checkbox(
-        ui,
-        "Minimize dialog during recording",
-        &mut minimize,
-        true,
-    ) {
+    if crate::accessibility::checkbox(ui, "Minimize dialog during recording", &mut minimize, true) {
         push(
             actions,
             GuiAssemblyConstraintAction::DriveSetMinimize(minimize),
@@ -159,6 +161,12 @@ fn draw_drive_body(ui: &Ui, snap: &GuiDriveDialogSnapshot, actions: &mut Vec<Gui
     if let Some(warning) = &snap.warning {
         ui.separator();
         ui.text_wrapped(warning);
+        crate::accessibility::record_last_item(
+            ui,
+            crate::GuiAccessibleRole::StatusBar,
+            warning,
+            true,
+        );
         let warn_ok = ui.button("OK##drive-warn-ok");
         crate::accessibility::record_button(ui, "OK", true);
         if warn_ok {
@@ -186,6 +194,12 @@ fn draw_drive_expanded(ui: &Ui, snap: &GuiDriveDialogSnapshot, actions: &mut Vec
         );
     }
     ui.text("Increment");
+    crate::accessibility::record_last_item(
+        ui,
+        crate::GuiAccessibleRole::StatusBar,
+        "Increment",
+        true,
+    );
     if crate::accessibility::radio_button_bool(
         ui,
         "Amount of value",
@@ -213,6 +227,12 @@ fn draw_drive_expanded(ui: &Ui, snap: &GuiDriveDialogSnapshot, actions: &mut Vec
     ui.same_line();
     ui.text(&snap.increment_steps_text);
     ui.text("Repetitions");
+    crate::accessibility::record_last_item(
+        ui,
+        crate::GuiAccessibleRole::StatusBar,
+        "Repetitions",
+        true,
+    );
     if crate::accessibility::radio_button_bool(
         ui,
         "Start/End",

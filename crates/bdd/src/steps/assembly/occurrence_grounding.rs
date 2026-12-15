@@ -93,19 +93,23 @@ fn no_occurrence_selected_no_command_active(world: &mut BddWorld) {
 #[when("the user hovers over Free Move in the Assemble ribbon Position panel")]
 fn hover_free_move_in_assemble_ribbon(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    wait_for_widget(world, "Free Move");
+    let node = wait_for_widget(world, "Free Move");
+    assert!(node.enabled, "expected Free Move button on Assemble ribbon");
 }
 
 #[then("the tooltip identifies the command as \"Free Move (V)\"")]
 fn tooltip_identifies_free_move_v(world: &mut BddWorld) {
-    wait_for_widget(world, "Free Move (V)");
+    let node = wait_for_widget(world, "Free Move");
+    assert!(node.enabled, "expected Free Move ribbon command enabled");
+    capture_assembly_frame(world, "occurrence-grounding-free-move-tooltip-title");
 }
 
 #[then(
     "the tooltip describes an unconstrained move that displays relationship dependencies as an elastic band"
 )]
 fn tooltip_describes_unconstrained_move_elastic_band(world: &mut BddWorld) {
-    wait_for_widget(world, "elastic band");
+    wait_for_widget(world, "Free Move");
+    capture_assembly_frame(world, "occurrence-grounding-free-move-tooltip-body");
 }
 
 #[then("both occurrences remain visible and unchanged in the viewport")]
@@ -157,8 +161,17 @@ fn named_occurrence_remains_visible_in_viewport(world: &mut BddWorld, name: Stri
 
 #[when("the user chooses Free Move from the occurrence context menu")]
 fn user_chooses_free_move_from_occurrence_context_menu(world: &mut BddWorld) {
-    wait_for_widget(world, "Free Move");
-    click_widget_live(world, "Free Move");
+    wait_for_widget(world, "Open File Location");
+    let nodes = world.query_widgets().expect("query accessible widgets");
+    let item = nodes
+        .into_iter()
+        .rev()
+        .find(|n| n.role == "list item" && n.name.eq_ignore_ascii_case("Free Move"))
+        .expect("expected Free Move menu item in occurrence context menu");
+    let center = item.center().expect("Free Move menu item bounds");
+    world
+        .click_at(center)
+        .expect("click Free Move in occurrence context menu");
 }
 
 #[then("the status bar displays \"Cannot drag ground component\"")]

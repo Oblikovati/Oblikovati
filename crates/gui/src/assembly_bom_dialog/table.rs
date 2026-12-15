@@ -109,7 +109,7 @@ fn draw_body_rows(
                 .selected(selected)
                 .size([width, ROW_HEIGHT])
                 .build();
-            crate::accessibility::record_list_item(ui, &full_text, true);
+            crate::accessibility::record_list_item(ui, &display_raw, true);
             if chosen {
                 clicked_cell = Some((row_index, col.clone(), full_text));
             }
@@ -151,11 +151,7 @@ fn draw_column_header_menu(ui: &Ui, dialog: &mut AssemblyBomDialog) {
         dialog.sort_spec.clear();
     }
     ui.separator();
-    if crate::accessibility::menu_item_selected(
-        ui,
-        "Best Fit (all columns)",
-        dialog.best_fit_all,
-    ) {
+    if crate::accessibility::menu_item_selected(ui, "Best Fit (all columns)", dialog.best_fit_all) {
         dialog.best_fit_all = !dialog.best_fit_all;
         if dialog.best_fit_all {
             dialog.column_widths.clear();

@@ -76,3 +76,20 @@ fn component_remains_unchanged_in_viewport(world: &mut BddWorld) {
 fn no_save_prompt_is_shown(world: &mut BddWorld) {
     assert_widget_absent(world, "Save changes");
 }
+
+#[then("another open document becomes active")]
+fn another_open_document_becomes_active(world: &mut BddWorld) {
+    let docs = world
+        .client()
+        .expect("wire client")
+        .documents()
+        .list()
+        .expect("documents.list should succeed")
+        .documents
+        .unwrap_or_default();
+    let active = docs
+        .into_iter()
+        .find(|d| d.active)
+        .expect("expected another open document to become active");
+    world.shell.active_document_id = Some(active.id);
+}

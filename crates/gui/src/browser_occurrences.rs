@@ -134,16 +134,19 @@ fn draw_occurrence_subtree(
         Some(open) => reps.opened(open, imgui::Condition::Always).push(),
         None => reps.push(),
     };
+    crate::accessibility::record_tree_item(ui, "Representations", true);
     if let Some(_reps) = reps_token {
         ui.text_disabled("Model State: [Primary]");
+        crate::accessibility::record_tree_item(ui, "Model State: [Primary]", false);
     }
     match row.component_kind {
         InPlaceComponentKind::SheetMetal => {
-            if let Some(_folded) = ui
+            let folded = ui
                 .tree_node_config("Folded Model")
                 .default_open(true)
-                .push()
-            {
+                .push();
+            crate::accessibility::record_tree_item(ui, "Folded Model", true);
+            if let Some(_folded) = folded {
                 ui.text_disabled("Sheet Metal Defaults");
             }
         }

@@ -2,8 +2,8 @@
 //! Given step bindings for `features/assembly/assembly-constraint-set` (#4302).
 
 use super::{
-    add_three_flushes_wire, enter_text_in_widget, list_flushes, open_constraint_set_dialog,
-    open_flush_edit_at, open_staged_assembly, sync_relationships, toggle_flush_suppress_menu,
+    add_three_flushes_wire, create_ucs_in_staged_component, enter_text_in_widget, list_flushes,
+    open_constraint_set_dialog, open_flush_edit_at, sync_relationships, toggle_flush_suppress_menu,
 };
 use crate::{
     steps::assembly::helpers::{
@@ -56,15 +56,15 @@ fn given_create_visible_assembly_ucs(world: &mut BddWorld) {
     "the user creates a coordinate system at the staged component's local origin, rotated 90 degrees about local Z, and saves the component"
 )]
 fn given_create_rotated_component_ucs(world: &mut BddWorld) {
-    open_staged_assembly(world);
-    wait_for_widget(world, "UCS1");
+    create_ucs_in_staged_component(world);
 }
 
 #[given(
     "the user opens the staged assembly and creates an assembly coordinate system at its origin"
 )]
 fn given_open_staged_assembly_and_ucs(world: &mut BddWorld) {
-    open_staged_assembly(world);
+    ensure_assembly_document(world);
+    click_widget_live(world, "UCS");
     wait_for_widget(world, "UCS1");
 }
 
@@ -144,6 +144,16 @@ fn given_first_occ_three_flushes(world: &mut BddWorld) {
         "expected 3 existing Flush relationships, got {}",
         flushes.len()
     );
+}
+
+#[given("the user sets the first generated Flush to a 5 mm offset")]
+#[given("the user sets the first of those Flush relationships to a 5 mm offset")]
+fn given_set_first_flush_5mm(world: &mut BddWorld) {
+    open_flush_edit_at(world, 0);
+    enter_text_in_widget(world, "Offset", "5 mm");
+    click_widget_live(world, "OK");
+    world.assembly.active_dialog = None;
+    sync_relationships(world);
 }
 
 #[given(

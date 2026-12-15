@@ -217,6 +217,14 @@ fn parts_only_no_longer_disabled(world: &mut BddWorld) {
 fn setup_parts_only_numeric(world: &mut BddWorld) {
     open_bom_window(world);
     ensure_view_enabled(world, "Parts Only", true);
+    let _ = right_click_widget_live(world, "Parts Only");
+    let _ = click_widget_live(world, "View Properties");
+    let _ = wait_for_widget(world, "Parts Only Properties");
+    if world.find_widget("Alpha").is_ok() {
+        let _ = click_widget_live(world, "Alpha");
+        let _ = click_widget_live(world, "Numeric");
+    }
+    let _ = click_widget_live(world, "OK");
     let _ = click_widget_live(world, "Parts Only");
 }
 

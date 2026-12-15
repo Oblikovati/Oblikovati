@@ -85,7 +85,6 @@ fn when_conflict_cancel_and_reopen(world: &mut BddWorld) {
 #[when("the user opens Edit Constraint for the Angle relationship")]
 #[when("the user opens Edit Constraint for the relationship")]
 #[when("the user opens Edit Constraint")]
-#[when("the user reopens Edit Constraint")]
 #[when("reopens Edit Constraint")]
 #[when("the user reopens the constraint")]
 fn when_open_edit_last(world: &mut BddWorld) {
@@ -276,6 +275,11 @@ fn when_recover_next(world: &mut BddWorld) {
 #[when("the user chooses Unhighlight Problem")]
 fn when_recover_toggle_highlight(world: &mut BddWorld) {
     recover_toggle_highlight(world);
+}
+
+#[when("the user accepts with the green check")]
+fn when_modify_accept_green_check(world: &mut BddWorld) {
+    modify_accept(world);
 }
 
 #[when("the user finishes with Edit selected")]

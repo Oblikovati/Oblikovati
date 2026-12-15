@@ -67,7 +67,12 @@ fn muted_item(ui: &Ui, label: &str) {
 }
 
 fn muted_menu_item_shortcut(ui: &Ui, label: &str, shortcut: &str) {
-    crate::accessibility::menu_item_shortcut(ui, label, shortcut, false);
+    let _ = ui
+        .menu_item_config(label)
+        .shortcut(shortcut)
+        .enabled(false)
+        .build();
+    crate::accessibility::record_list_item(ui, &format!("{label} ({shortcut})"), false);
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip_text("This command is not available in this build.");
     }
@@ -95,7 +100,13 @@ fn action_menu_item_shortcut(
     actions: &mut Vec<GuiShellAction>,
 ) {
     let enabled = action.enabled(state);
-    if crate::accessibility::menu_item_shortcut(ui, label, shortcut, enabled) {
+    let clicked = ui
+        .menu_item_config(label)
+        .shortcut(shortcut)
+        .enabled(enabled)
+        .build();
+    crate::accessibility::record_list_item(ui, &format!("{label} ({shortcut})"), enabled);
+    if clicked {
         actions.push(action);
     }
 }

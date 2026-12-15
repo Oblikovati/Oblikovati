@@ -144,3 +144,177 @@ fn free_axes(count: i64) -> Vec<Vector> {
     let n = usize::try_from(count.clamp(0, 3)).unwrap_or(0);
     basis[..n].to_vec()
 }
+
+pub(super) fn sync_relationships_to_occurrences(
+    snapshot: &mut oblikovati_model::history::DocumentSnapshot,
+    state: &super::state::AssemblyApiState,
+) {
+    let Some(occurrences) = snapshot.assembly.as_mut() else {
+        return;
+    };
+    let wire_ids: Vec<u64> = state
+        .constraints
+        .iter()
+        .map(|c| c.id)
+        .chain(state.joints.iter().map(|j| j.id.saturating_add(100_000)))
+        .collect();
+    for occ in occurrences.iter_mut() {
+        occ.relationships.retain(|r| !wire_ids.contains(&r.id));
+    }
+    for c in &state.constraints {
+        let recipe = constraint_recipe(c, occurrences);
+        attach_recipe(occurrences, c.a.occurrence, c.b.occurrence, recipe);
+    }
+    for j in &state.joints {
+        attach_recipe(occurrences, j.a.occurrence, j.b.occurrence, joint_recipe(j));
+    }
+}
+
+fn attach_recipe(
+    occurrences: &mut [oblikovati_model::assembly::AssemblyOccurrenceRecipe],
+    occ_a: u64,
+    occ_b: u64,
+    recipe: oblikovati_model::assembly::AssemblyRelationshipRecipe,
+) {
+    let targets = [occ_a, occ_b];
+    let mut attached = false;
+    for (idx, occ) in occurrences.iter_mut().enumerate() {
+        if targets.contains(&((idx + 1) as u64)) {
+            occ.relationships.push(recipe.clone());
+            attached = true;
+        }
+    }
+    if !attached && let Some(first) = occurrences.first_mut() {
+        first.relationships.push(recipe);
+    }
+}
+
+fn constraint_recipe(
+    c: &super::state::StoredConstraint,
+    occurrences: &[oblikovati_model::assembly::AssemblyOccurrenceRecipe],
+) -> oblikovati_model::assembly::AssemblyRelationshipRecipe {
+    use oblikovati_model::assembly::{AssemblyRelationshipKind, AssemblyRelationshipRecipe};
+    use oblikovati_model::assembly_constraint::{
+        AssemblyConstraintRef, AssemblyRelationshipLimits,
+    };
+    let kind = match c.kind.to_ascii_lowercase().as_str() {
+        "mate" => AssemblyRelationshipKind::Mate,
+        "angle" => AssemblyRelationshipKind::Angle,
+        "tangent" => AssemblyRelationshipKind::Tangent,
+        "insert" => AssemblyRelationshipKind::Insert,
+        "symmetry" => AssemblyRelationshipKind::Symmetry,
+        "motion" | "rotation" => AssemblyRelationshipKind::Rotation,
+        "transitional" => AssemblyRelationshipKind::Transitional,
+        _ => AssemblyRelationshipKind::Flush,
+    };
+    let solution = match (kind, c.solution.to_ascii_lowercase().as_str()) {
+        (AssemblyRelationshipKind::Angle, "undirected") => 1,
+        (AssemblyRelationshipKind::Angle, "explicit_reference" | "explicit") => 2,
+        (AssemblyRelationshipKind::Tangent, "outside") => 1,
+        (AssemblyRelationshipKind::Insert, "aligned") => 1,
+        (AssemblyRelationshipKind::Mate, "aligned") => 1,
+        _ => 0,
+    };
+    let limits = c
+        .limits
+        .as_ref()
+        .map_or_else(AssemblyRelationshipLimits::default, |l| {
+            AssemblyRelationshipLimits {
+                use_resting: l.has_resting,
+                min_enabled: l.has_min,
+                min_value: l.min,
+                max_enabled: l.has_max,
+                max_value: l.max,
+            }
+        });
+    let occ_name = |ord: u64| -> String {
+        ord.checked_sub(1)
+            .and_then(|i| occurrences.get(i as usize))
+            .map(|o| o.name.clone())
+            .unwrap_or_else(|| format!("Component:{ord}"))
+    };
+    let mut references = vec![
+        AssemblyConstraintRef::OccurrenceOriginPlane {
+            occurrence: occ_name(c.a.occurrence),
+            plane: "XY Plane".into(),
+        },
+        AssemblyConstraintRef::OccurrenceOriginPlane {
+            occurrence: occ_name(c.b.occurrence),
+            plane: "XY Plane".into(),
+        },
+    ];
+    if let Some(extra) = &c.extra {
+        references.push(AssemblyConstraintRef::OccurrenceOriginPlane {
+            occurrence: occ_name(extra.occurrence),
+            plane: "YZ Plane".into(),
+        });
+    }
+    let inconsistent = matches!(
+        c.health.to_ascii_lowercase().as_str(),
+        "inconsistent" | "conflict" | "sick" | "overconstrained"
+    );
+    AssemblyRelationshipRecipe {
+        id: c.id,
+        name: c.name.clone(),
+        kind,
+        offset: c.value,
+        solution,
+        references,
+        suppressed: c.suppressed,
+        inconsistent,
+        limits,
+        ..Default::default()
+    }
+}
+
+fn joint_recipe(
+    j: &super::state::StoredJoint,
+) -> oblikovati_model::assembly::AssemblyRelationshipRecipe {
+    use oblikovati_model::assembly::{AssemblyRelationshipKind, AssemblyRelationshipRecipe};
+    use oblikovati_model::assembly_joint::AssemblyJointRecipe;
+    let kind = match j.kind.to_ascii_lowercase().as_str() {
+        "rotational" => AssemblyRelationshipKind::Rotational,
+        "slider" => AssemblyRelationshipKind::Slider,
+        "cylindrical" => AssemblyRelationshipKind::Cylindrical,
+        "planar" => AssemblyRelationshipKind::Planar,
+        "ball" => AssemblyRelationshipKind::Ball,
+        _ => AssemblyRelationshipKind::Rigid,
+    };
+    let limits = joint_limits_from_stored(j);
+    AssemblyRelationshipRecipe {
+        id: j.id.saturating_add(100_000),
+        name: j.name.clone(),
+        kind,
+        offset: j.gap,
+        suppressed: j.suppressed,
+        joint: Some(AssemblyJointRecipe {
+            connect_flip: j.flip,
+            locked: j.locked,
+            protected: j.protected,
+            limits,
+            ..Default::default()
+        }),
+        ..Default::default()
+    }
+}
+
+fn joint_limits_from_stored(
+    j: &super::state::StoredJoint,
+) -> oblikovati_model::assembly_joint::AssemblyJointLimits {
+    let mut limits = oblikovati_model::assembly_joint::AssemblyJointLimits {
+        angular_current_deg: j.angular_position,
+        linear_current_mm: j.linear_position,
+        ..Default::default()
+    };
+    if let Some(l) = &j.limits {
+        limits.angular_start_enabled = l.has_angular_min;
+        limits.angular_start_deg = l.angular_min;
+        limits.angular_end_enabled = l.has_angular_max;
+        limits.angular_end_deg = l.angular_max;
+        limits.linear_start_enabled = l.has_linear_min;
+        limits.linear_start_mm = l.linear_min;
+        limits.linear_end_enabled = l.has_linear_max;
+        limits.linear_end_mm = l.linear_max;
+    }
+    limits
+}

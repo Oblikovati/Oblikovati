@@ -2,14 +2,11 @@
 //! Drive, Modify, Recover, browser context-menu ops, and setup builders for `assembly-constraint-dialog`.
 
 use super::{
-    actions::type_into_widget,
-    state::{require_constraint_by_kind, require_last_constraint},
+    actions::{click_widget_live, right_click_widget_fast, type_into_widget},
+    state::{find_constraint_by_kind, last_browser_relationship},
     wire_ops::{commit_constraint_wire, redo_wire, solve_and_refresh_wire, undo_wire},
 };
-use crate::{
-    steps::assembly::helpers::{click_widget_live, right_click_widget_live, wait_for_widget},
-    world::BddWorld,
-};
+use crate::{steps::assembly::helpers::wait_for_widget, world::BddWorld};
 
 pub(super) fn create_origin_constraint(
     world: &mut BddWorld,
@@ -38,30 +35,33 @@ pub(super) fn create_face_angle(
     )
 }
 
-pub(super) fn seed_inconsistent_transitional(world: &mut BddWorld) -> u64 {
-    commit_constraint_wire(world, "Transitional", 0, 0.0, "Curved:1", "Curved:2", "")
-}
-
 fn open_relationship_context_menu(world: &mut BddWorld, name: &str) {
-    right_click_widget_live(world, name);
+    right_click_widget_fast(world, name);
 }
 
 pub(super) fn open_last_context_menu(world: &mut BddWorld) {
-    let name = require_last_constraint(world).name;
+    let name = last_browser_relationship(world);
     open_relationship_context_menu(world, &name);
 }
 
+fn kind_browser_query(world: &BddWorld, kind: &str) -> String {
+    if let Some(info) = find_constraint_by_kind(world, kind)
+        && world.find_widget(&info.name).is_ok()
+    {
+        return info.name;
+    }
+    format!("{kind}:")
+}
+
 pub(super) fn click_context_item_for(world: &mut BddWorld, kind: &str, item: &str) {
-    let name = require_constraint_by_kind(world, kind).name;
+    let name = kind_browser_query(world, kind);
     open_relationship_context_menu(world, &name);
     click_widget_live(world, item);
-    solve_and_refresh_wire(world);
 }
 
 pub(super) fn click_context_item_last(world: &mut BddWorld, item: &str) {
     open_last_context_menu(world);
     click_widget_live(world, item);
-    solve_and_refresh_wire(world);
 }
 
 pub(super) fn toggle_suppress_last(world: &mut BddWorld) {
@@ -89,7 +89,7 @@ pub(super) fn other_half_last(world: &mut BddWorld) {
 // --- Drive ---
 
 pub(super) fn open_drive_for(world: &mut BddWorld, kind: &str) {
-    let name = require_constraint_by_kind(world, kind).name;
+    let name = kind_browser_query(world, kind);
     open_relationship_context_menu(world, &name);
     click_widget_live(world, "Drive");
     wait_for_widget(world, "Position:");
@@ -161,12 +161,11 @@ pub(super) fn open_modify_last(world: &mut BddWorld) {
 }
 
 pub(super) fn modify_set_text(world: &mut BddWorld, text: &str) {
-    type_into_widget(world, "Edit Dimension", text);
+    type_into_widget(world, "Dimension", text);
 }
 
 pub(super) fn modify_accept(world: &mut BddWorld) {
     click_widget_live(world, "OK");
-    solve_and_refresh_wire(world);
 }
 
 pub(super) fn modify_cancel(world: &mut BddWorld) {
@@ -198,7 +197,18 @@ pub(super) fn recover_toggle_highlight(world: &mut BddWorld) {
 
 pub(super) fn recover_finish_edit(world: &mut BddWorld) {
     click_widget_live(world, "Edit");
-    click_widget_live(world, "Finish");
+    let nodes = world.query_widgets().expect("query live AccessKit widgets");
+    if let Some(node) = nodes
+        .iter()
+        .rev()
+        .find(|n| n.name.eq_ignore_ascii_case("Finish"))
+        && let Some(b) = node.bounds
+    {
+        let pt = [b[0].saturating_add(b[2] / 2), b[1].saturating_add(b[3] / 2)];
+        world.click_at(pt).expect("click Recover Finish button");
+    } else {
+        click_widget_live(world, "Finish");
+    }
     wait_for_widget(world, "Edit Constraint");
     world.assembly.active_dialog = Some("Edit Constraint".into());
 }

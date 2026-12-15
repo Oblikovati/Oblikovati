@@ -30,6 +30,14 @@ pub(super) fn open_simplify_panel(world: &mut BddWorld) {
     world.assembly.active_dialog = Some(SIMPLIFY_WINDOW.into());
 }
 
+fn identity_matrix() -> Matrix {
+    Matrix {
+        cells: [
+            1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+        ],
+    }
+}
+
 fn place_occurrence_wire(world: &mut BddWorld, part_id: u64, name: String) {
     record_wire(world, "assembly.place");
     world
@@ -39,7 +47,7 @@ fn place_occurrence_wire(world: &mut BddWorld, part_id: u64, name: String) {
         .place(&PlaceOccurrenceArgs {
             document: part_id,
             name,
-            transform: Matrix::default(),
+            transform: identity_matrix(),
         })
         .expect("assembly.place should succeed");
 }
@@ -89,6 +97,48 @@ fn assembly_unchanged_from_saved(world: &mut BddWorld) {
 #[when("the user chooses Simplify again")]
 pub(super) fn user_chooses_simplify(world: &mut BddWorld) {
     open_simplify_panel(world);
+}
+
+pub(super) fn click_last_widget(world: &mut BddWorld, query: &str) {
+    let _ = wait_for_widget(world, query);
+    let needle = query.trim().to_ascii_lowercase();
+    let nodes = world.query_widgets().expect("query accessible widgets");
+    let target = nodes
+        .iter()
+        .rev()
+        .find(|n| n.name.trim().to_ascii_lowercase() == needle)
+        .or_else(|| {
+            nodes
+                .iter()
+                .rev()
+                .find(|n| n.name.to_ascii_lowercase().contains(&needle))
+        })
+        .unwrap_or_else(|| panic!("widget {query:?} not found"));
+    let pt = target
+        .center()
+        .unwrap_or_else(|| panic!("widget {query:?} has no bounds"));
+    world
+        .click_at(pt)
+        .unwrap_or_else(|e| panic!("click widget {query:?}: {e}"));
+}
+
+#[when("the user clicks Cancel")]
+fn user_clicks_cancel(world: &mut BddWorld) {
+    click_last_widget(world, "Cancel");
+    if world.find_widget("Preset").is_ok() {
+        std::thread::sleep(std::time::Duration::from_millis(120));
+        if world.find_widget("Preset").is_ok() {
+            click_last_widget(world, "Cancel");
+        }
+    }
+    assert_widget_absent(world, "Preset");
+    world.assembly.active_dialog = None;
+}
+
+#[when("the user clicks OK")]
+fn user_clicks_ok(world: &mut BddWorld) {
+    click_last_widget(world, "OK");
+    world.assembly.active_dialog = None;
 }
 
 #[then("the MCAD Software reports that the assembly must be saved before the Simplify operation")]

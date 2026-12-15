@@ -91,8 +91,27 @@ fn given_rigid_separated_with_xz_mate_yz_flush(world: &mut BddWorld) {
         world,
         "fixtures/cad/rigid-assembly-separated-relative-candidate.oad",
     );
-    seed_origin_constraint_wire(world, false, "XZ Plane", 0.0);
-    seed_origin_constraint_wire(world, true, "YZ Plane", 15.0);
+    let occs = list_occurrences(world);
+    let occ_xz = format!("XZ Plane ({})", occs[1].name);
+    let occ_yz = format!("YZ Plane ({})", occs[1].name);
+    super::assembly_joint_dialog::create_constraint_gui(
+        world,
+        None,
+        "Mate",
+        Some("Mate"),
+        &["XZ Plane", &occ_xz],
+        None,
+        "Mate:1",
+    );
+    super::assembly_joint_dialog::create_constraint_gui(
+        world,
+        None,
+        "Mate",
+        Some("Flush"),
+        &["YZ Plane", &occ_yz],
+        Some(("Offset", "15 mm")),
+        "Flush:1",
+    );
 }
 
 #[given(
@@ -103,7 +122,7 @@ fn given_rotational_joint_conflict_assembly(world: &mut BddWorld) {
         world,
         "fixtures/cad/rigid-assembly-separated-relative-candidate.oad",
     );
-    seed_rigid_joint_wire(world);
+    super::assembly_joint_dialog::create_joint_gui(world, "Rigid", None, None);
 }
 
 #[given(
@@ -115,13 +134,24 @@ fn given_placement_window_open_with_refs(
     references: String,
 ) {
     ensure_assembly_document(world);
+    let occs = list_occurrences(world);
     let ribbon_btn = match (placement.as_str(), references.as_str()) {
         ("Place Constraint", "the assembly and occurrence XY origin planes") => "Constrain",
         ("Place Joint", "the captured matching corner origins") => "Joint",
         (p, r) => panic!("unexpected placement/references combination: {p} / {r}"),
     };
+    click_widget_live(world, "Origin");
     click_widget_live(world, ribbon_btn);
     wait_for_widget(world, &placement);
+    if placement == "Place Constraint" {
+        click_widget_live(world, &format!("YZ Plane ({})", occs[0].name));
+        click_widget_live(world, &format!("YZ Plane ({})", occs[1].name));
+    } else {
+        click_widget_live(world, &format!("YZ Plane ({})", occs[1].name));
+        click_widget_live(world, &format!("YZ Plane ({})", occs[0].name));
+        wait_for_widget(world, "Joint Confirmation");
+        click_widget_live(world, "Yes");
+    }
     world.assembly.active_dialog = Some(placement);
 }
 
@@ -132,10 +162,12 @@ fn given_relationship_type_and_value(world: &mut BddWorld, configuration: String
     match configuration.as_str() {
         "Angle at 30 degrees" => {
             click_widget_live(world, "Angle");
-            click_widget_live(world, "Offset");
-            world.type_text("30 deg").expect("type 30 deg");
+            let occs = list_occurrences(world);
+            click_widget_live(world, &format!("YZ Plane ({})", occs[0].name));
+            click_widget_live(world, &format!("YZ Plane ({})", occs[1].name));
         }
         "Rotational joint" => {
+            click_widget_live(world, "Type:");
             click_widget_live(world, "Rotational");
         }
         other => panic!("unexpected conflict configuration: {other}"),
@@ -158,7 +190,7 @@ fn when_confirm_placement(world: &mut BddWorld) {
 )]
 fn then_warning_closes_and_placement_available(world: &mut BddWorld, placement: String) {
     assert_widget_absent(world, "Joint Conflict");
-    assert_widget_absent(world, "Constraint Conflict");
+    assert_widget_absent(world, "Assembly Solver Warning");
     wait_for_widget(world, &placement);
 }
 
@@ -194,14 +226,19 @@ fn given_transitional_conflict_assembly(world: &mut BddWorld) {
         world,
         "fixtures/cad/assembly-constraint-curved-unique-candidate/assembly.oad",
     );
+    super::assembly_joint_dialog::create_joint_gui(world, "Rigid", None, None);
     seed_rigid_joint_wire(world);
 }
 
 #[given("confirming the constraint has opened the solver conflict warning")]
 fn given_confirming_transitional_opened_conflict(world: &mut BddWorld) {
+    let occs = list_occurrences(world);
+    click_widget_live(world, "Origin");
     click_widget_live(world, "Constrain");
     wait_for_widget(world, "Place Constraint");
     click_widget_live(world, "Transitional");
+    click_widget_live(world, &format!("X Axis ({})", occs[0].name));
+    click_widget_live(world, &format!("X Axis ({})", occs[1].name));
     click_widget_live(world, "OK");
     wait_for_widget(world, "Diagnose the relationship");
 }
@@ -272,13 +309,18 @@ fn given_cancel_conflict_state(world: &mut BddWorld, configuration: String) {
         world,
         "fixtures/cad/rigid-assembly-separated-relative-candidate.oad",
     );
-    seed_rigid_joint_wire(world);
+    super::assembly_joint_dialog::create_joint_gui(world, "Rigid", None, None);
+    seed_origin_constraint_wire(world, false, "XZ Plane", 0.0);
+    click_widget_live(world, "Origin");
     click_widget_live(world, "Constrain");
     wait_for_widget(world, "Place Constraint");
     world.assembly.active_dialog = Some("Place Constraint".into());
     match configuration.as_str() {
         "origin axes" => click_widget_live(world, "Insert"),
-        "symmetry planes" => click_widget_live(world, "Symmetry"),
+        "symmetry planes" => {
+            click_widget_live(world, "Symmetry");
+            wait_for_widget(world, "3")
+        }
         other => panic!("unexpected cancel-conflict configuration: {other}"),
     };
 }
@@ -286,6 +328,15 @@ fn given_cancel_conflict_state(world: &mut BddWorld, configuration: String) {
 #[given("Place Constraint has the captured references selected")]
 fn given_place_constraint_captured_refs(world: &mut BddWorld) {
     wait_for_widget(world, "Place Constraint");
-    wait_for_widget(world, "Select 1");
-    wait_for_widget(world, "Select 2");
+    wait_for_widget(world, "1");
+    wait_for_widget(world, "2");
+    let occs = list_occurrences(world);
+    if world.find_widget("3").is_ok() {
+        click_widget_live(world, &format!("YZ Plane ({})", occs[0].name));
+        click_widget_live(world, &format!("YZ Plane ({})", occs[1].name));
+        click_widget_live(world, &format!("XZ Plane ({})", occs[0].name));
+    } else {
+        click_widget_live(world, &format!("X Axis ({})", occs[0].name));
+        click_widget_live(world, &format!("X Axis ({})", occs[1].name));
+    }
 }

@@ -5,14 +5,13 @@
 use super::{active_doc_wire, expect_occurrences_visible};
 use crate::{
     steps::assembly::helpers::{
-        assert_widget_absent, capture_assembly_frame, ensure_assembly_document, list_occurrences,
-        open_assembly_fixture, record_wire, refresh_assembly_state, right_click_widget_live,
+        assert_widget_absent, capture_assembly_frame, click_widget_live, ensure_assembly_document,
+        list_occurrences, open_assembly_fixture, refresh_assembly_state, right_click_widget_live,
         target_name, wait_for_widget,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::SetVisibleOccurrenceArgs;
 
 const SINGLE_OCCURRENCE_SRC: &str = "fixtures/cad/single-occurrence.oad";
 const SUPPRESSION_TWO_SRC: &str = "fixtures/cad/suppression-two-occurrences.oad";
@@ -71,18 +70,8 @@ fn visibility_unchecked_in_menu(world: &mut BddWorld) {
 
 #[when("the user selects Visibility")]
 fn select_visibility_in_menu(world: &mut BddWorld) {
-    let occs = list_occurrences(world);
-    let first = occs.first().expect("expected at least one occurrence");
-    record_wire(world, "assembly.setVisible");
-    world
-        .client()
-        .expect("wire client")
-        .assembly()
-        .set_visible(&SetVisibleOccurrenceArgs {
-            id: first.id,
-            visible: !first.visible,
-        })
-        .expect("assembly.setVisible should succeed");
+    click_widget_live(world, "Visibility");
+    assert_widget_absent(world, "Open File Location");
     refresh_assembly_state(world);
 }
 

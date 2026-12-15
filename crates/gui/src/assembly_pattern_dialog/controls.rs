@@ -76,6 +76,7 @@ impl AssemblyPatternDialog {
 
     fn draw_associative_controls(&mut self, ui: &Ui) {
         ui.text("Feature Pattern Select");
+        crate::accessibility::record_list_item(ui, "Feature Pattern Select", true);
         let active = self.active_selector == ActiveSelector::FeaturePattern;
         let clicked = ui
             .selectable_config("Select Feature Pattern")
@@ -149,6 +150,7 @@ impl AssemblyPatternDialog {
     fn draw_circular_controls(&mut self, ui: &Ui) {
         let picking_radius = self.active_selector == ActiveSelector::RadiusPoint;
         ui.text("Placement");
+        crate::accessibility::record_list_item(ui, "Placement", !picking_radius);
         let placement_disabled = ui.begin_disabled(picking_radius);
         let axis_active = self.active_selector == ActiveSelector::CircularAxis;
         let axis_clicked = ui
@@ -203,6 +205,7 @@ impl AssemblyPatternDialog {
 
         ui.separator();
         ui.text("Orientation");
+        crate::accessibility::record_list_item(ui, "Orientation", true);
         crate::accessibility::radio_button(
             ui,
             "Rotational",

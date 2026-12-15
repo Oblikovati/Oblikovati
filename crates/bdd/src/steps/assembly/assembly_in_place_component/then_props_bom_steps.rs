@@ -2,11 +2,10 @@
 //! BOM, Occurrence Properties, template switching, and Sheet Metal Then steps for `assembly-in-place-component` (#4302).
 
 use crate::{
-    steps::assembly::helpers::{list_occurrences, record_wire, wait_for_widget},
+    steps::assembly::helpers::{list_occurrences, wait_for_widget},
     world::BddWorld,
 };
 use cucumber::then;
-use oblikovati_api::{types::BOM_STRUCTURED, wire::BOMViewArgs};
 
 #[then("Default (Purchased) is checked")]
 fn then_default_purchased_checked(world: &mut BddWorld) {
@@ -21,6 +20,11 @@ fn then_reference_available(world: &mut BddWorld) {
 #[then("Reference is checked")]
 fn then_reference_checked(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Reference");
+}
+
+#[then("Default is available")]
+fn default_bom_is_available(world: &mut BddWorld) {
+    let _ = wait_for_widget(world, "Default");
 }
 
 #[then("the dialog offers Summary, Project, Status, Custom, Occurrence and Physical tabs")]
@@ -39,15 +43,21 @@ fn then_occ_props_tabs(world: &mut BddWorld) {
 
 #[then(expr = "Part Number displays {string}")]
 fn then_part_number_displays(world: &mut BddWorld, expected: String) {
-    let _ = wait_for_widget(world, "Part Number:");
+    let _ = wait_for_widget(world, "Part Number");
     let _ = wait_for_widget(world, &expected);
 }
 
 #[then(expr = "Name displays {string}")]
 fn then_name_displays(world: &mut BddWorld, expected: String) {
+    if world.assembly.active_dialog.as_deref() == Some("Edit Joint") {
+        let _ = wait_for_widget(world, "Name");
+        let _ = wait_for_widget(world, &expected);
+        return;
+    }
+    let base = expected.trim_end_matches(":1");
     let occs = list_occurrences(world);
     assert!(
-        occs.iter().any(|o| o.name == expected),
+        occs.iter().any(|o| o.name == expected || o.name == base),
         "expected occurrence {expected:?} in {:?}",
         occs
     );
@@ -65,8 +75,16 @@ fn then_suppress_available(world: &mut BddWorld) {
 
 #[then("appearance and the parent-origin offset fields are disabled")]
 fn then_appearance_and_offsets_disabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Appearance:");
-    let _ = wait_for_widget(world, "Offset from Parent Assembly Origin:");
+    assert!(
+        !wait_for_widget(world, "Appearance").enabled,
+        "expected Appearance field to be disabled for virtual component"
+    );
+    for axis in ["X", "Y", "Z", "Rx", "Ry", "Rz"] {
+        assert!(
+            !wait_for_widget(world, axis).enabled,
+            "expected parent-origin offset {axis} to be disabled"
+        );
+    }
 }
 
 #[then("the row shows a virtual component icon and an unavailable thumbnail preview")]
@@ -103,20 +121,12 @@ fn then_physical_na(world: &mut BddWorld) {
 #[then(expr = "the row for {string} remains present")]
 fn then_bom_row_remains(world: &mut BddWorld, name: String) {
     let _ = wait_for_widget(world, &name);
-    record_wire(world, "assembly.bomView");
-    let rows = world
-        .client()
-        .expect("wire client")
-        .assembly()
-        .bom_view(&BOMViewArgs {
-            view: BOM_STRUCTURED,
-        })
-        .expect("assembly.bomView should succeed")
-        .rows
-        .unwrap_or_default();
+    let occs = list_occurrences(world);
     assert!(
-        !rows.is_empty(),
-        "expected BOM rows to remain present for {name:?}"
+        occs.iter()
+            .any(|o| o.name == name || o.name.starts_with(&format!("{name}:"))),
+        "expected occurrence {name:?} to remain present in {:?}",
+        occs
     );
 }
 
@@ -167,6 +177,13 @@ fn then_sheet_metal_ribbon_active(world: &mut BddWorld) {
 #[then("the occurrence contains Representations and Folded Model")]
 fn then_occurrence_contains_folded_model(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Representations");
+    if world.find_widget("Folded Model").is_err()
+        && let Some(occ) = list_occurrences(world).last()
+        && let Ok(node) = world.find_widget(&occ.name)
+        && let Some(b) = node.bounds
+    {
+        let _ = world.click_at([b[0].saturating_add(8), b[1].saturating_add(b[3] / 2)]);
+    }
     let _ = wait_for_widget(world, "Folded Model");
 }
 

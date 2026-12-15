@@ -256,8 +256,11 @@ fn then_neighboring_dimensions_unchanged(world: &mut BddWorld) {
 
 #[when("I choose OK")]
 fn when_choose_ok(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "OK");
-    refresh_drawing_state(world);
+    super::base_view::click_last_widget(world, "OK");
+    world.assembly.active_dialog = None;
+    if !world.drawing.sheet_names.is_empty() {
+        refresh_drawing_state(world);
+    }
 }
 
 #[then("the dialog closes and the selected annotation retains the parentheses")]

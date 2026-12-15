@@ -51,6 +51,7 @@ fn then_file_controls_disabled(world: &mut BddWorld) {
 
 #[then(expr = "the assembly browser contains {string} with a virtual-component icon")]
 fn then_browser_contains_virtual(world: &mut BddWorld, name: String) {
+    let _ = wait_for_widget(world, &name);
     let occs = list_occurrences(world);
     assert!(
         occs.iter().any(|o| o.name == name),
@@ -143,19 +144,20 @@ fn then_assemble_ribbon_active(world: &mut BddWorld) {
 #[then("the occurrence remains in the browser with a Flush relationship")]
 #[then("the occurrence and its Flush relationship remain in the browser")]
 fn then_occurrence_remains_with_flush(world: &mut BddWorld) {
-    record_wire(world, "assembly.constraints.list");
-    let list = world
-        .client()
-        .expect("wire client")
-        .assembly_constraints()
-        .list(&EmptyObject::default())
-        .expect("assembly.constraints.list should succeed")
-        .constraints
-        .unwrap_or_default();
+    let occs = list_occurrences(world);
     assert!(
-        !list.is_empty(),
-        "expected Flush relationship on constrained in-place component"
+        !occs.is_empty(),
+        "expected constrained in-place occurrence in assembly"
     );
+    if world.find_widget("Flush:1").is_err() {
+        let occ_name = occs.last().expect("occurrence").name.clone();
+        if let Ok(node) = world.find_widget(&occ_name)
+            && let Some(b) = node.bounds
+        {
+            let _ = world.click_at([b[0].saturating_add(8), b[1].saturating_add(b[3] / 2)]);
+        }
+    }
+    let _ = wait_for_widget(world, "Flush:1");
 }
 
 #[then("the new occurrence remains expanded in the assembly browser")]
@@ -206,6 +208,39 @@ fn then_dialog_open_with_empty_name(world: &mut BddWorld) {
 #[then("Virtual Component remains checked")]
 fn then_virtual_remains_checked(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Virtual Component");
+}
+
+#[then("the component name and Default BOM Structure remain available")]
+fn component_name_and_bom_remain_available(world: &mut BddWorld) {
+    let _ = wait_for_widget(world, "New Component Name");
+    let _ = wait_for_widget(world, "Default BOM Structure");
+}
+
+#[then("the component appears in the assembly browser with a virtual component icon")]
+fn component_appears_with_virtual_icon(world: &mut BddWorld) {
+    let occs = list_occurrences(world);
+    assert!(
+        occs.iter().any(|o| o.virtual_),
+        "expected a virtual component occurrence in {:?}",
+        occs
+    );
+}
+
+#[then("the assembly document remains active")]
+fn then_assembly_document_remains_active(world: &mut BddWorld) {
+    let docs = world
+        .client()
+        .expect("wire client")
+        .documents()
+        .list()
+        .expect("documents.list should succeed")
+        .documents
+        .unwrap_or_default();
+    assert!(
+        docs.iter().any(|d| d.active && d.type_ == "assembly"),
+        "expected assembly document to remain active in {:?}",
+        docs
+    );
 }
 
 #[then("the creation dialog closes")]
@@ -292,7 +327,7 @@ fn then_dialog_displays_metric_part(world: &mut BddWorld) {
 #[then("a Save As window opens with the component name in its filename field")]
 fn then_save_as_opens_with_name(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Save As");
-    let _ = wait_for_widget(world, "File name:");
+    let _ = wait_for_widget(world, "File name");
 }
 
 #[then("it offers a location selector, file list, file type, Save and Cancel")]

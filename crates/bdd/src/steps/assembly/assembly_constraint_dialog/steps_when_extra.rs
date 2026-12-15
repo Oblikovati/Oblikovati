@@ -133,6 +133,11 @@ fn when_edit_angle_0(world: &mut BddWorld) {
     set_value_text(world, "0 deg");
 }
 
+#[when("the user acknowledges the warning")]
+fn when_acknowledge_warning_only(world: &mut BddWorld) {
+    acknowledge_warning(world);
+}
+
 #[when("the user acknowledges the warning and replaces the selected Angle with 40 degrees")]
 fn when_ack_and_angle_40(world: &mut BddWorld) {
     acknowledge_warning(world);
