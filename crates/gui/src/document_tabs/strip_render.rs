@@ -41,6 +41,12 @@ pub(super) fn home_tab(
     };
     ui.set_next_item_width(ui.calc_text_size("Home")[0] + HOME_TAB_ROOM);
     let shown = ui.tab_item_with_flags("###home-workspace-tab", None, flags);
+    crate::accessibility::record_last_item(
+        ui,
+        crate::GuiAccessibleRole::Tab,
+        "Home",
+        !state.transaction_open,
+    );
     draw_tab_label(ui, owner.icons, IconGlyph::Home, "Home");
     if owner.home.active {
         crate::widget_abi::document_tab_underline(ui);
@@ -114,6 +120,12 @@ pub(super) fn document_tab(
             .is_some_and(|id| owner.detached.contains(&id));
     let selected = !behind && is_active_window(state, tab);
     let keep = draw_document_tab(ui, owner.icons, tab, selected, room);
+    crate::accessibility::record_last_item(
+        ui,
+        crate::GuiAccessibleRole::Tab,
+        &tab.name,
+        !state.transaction_open,
+    );
     if selected {
         crate::widget_abi::document_tab_underline(ui);
     }

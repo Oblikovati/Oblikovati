@@ -34,6 +34,7 @@ pub struct GuiFrameOutput {
     pub window_action: Option<GuiWindowAction>,
     pub window_controls: GuiWindowControls,
     pub close_prompt: Option<crate::GuiClosePrompt>,
+    pub accessible_widgets: Vec<crate::GuiAccessibleWidget>,
     pub accessibility_popup_active: bool,
     pub draws: GuiFrame,
     pub actions: Vec<GuiShellAction>,

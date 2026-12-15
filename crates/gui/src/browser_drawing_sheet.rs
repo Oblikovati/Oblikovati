@@ -28,6 +28,7 @@ pub(crate) fn sheet_branch_node<'a>(
             Some(open) => node.opened(open, imgui::Condition::Always).push(),
             None => node.push(),
         };
+        crate::accessibility::record_tree_item(ui, label, true);
         crate::browser::browser_art::prefix(
             ui,
             view,
@@ -53,6 +54,7 @@ pub(crate) fn sheet_branch_node<'a>(
         Some(open) => node.opened(open, imgui::Condition::Always).push(),
         None => node.push(),
     };
+    crate::accessibility::record_tree_item(ui, label, true);
     drop(inactive_color);
     crate::browser::browser_art::prefix(
         ui,
