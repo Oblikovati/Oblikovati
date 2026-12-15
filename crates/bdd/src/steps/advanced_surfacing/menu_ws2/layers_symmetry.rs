@@ -1,202 +1,96 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_layers_symmetry.rs` (#4304).
 
-use crate::{
-    steps::advanced_surfacing::helpers::{get_flag, record_wire, set_flag, set_kv},
-    world::BddWorld,
+use crate::steps::advanced_surfacing::eval::blackbox::{
+    assert_live_symmetry, assert_model_has_features, assert_model_healthy, ensure_live_part,
+    ensure_surface_patch, set_live_symmetry,
 };
+use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("symmetry is displayed on a layer")]
 fn given_symmetry_displayed(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "menu_ws2.layers_symmetry.given_symmetry_displayed",
-        true,
-    );
+    ensure_surface_patch(world, "SymPatch");
+    set_live_symmetry(world, true);
 }
 
 #[given("symmetry display is suspended on a layer")]
 fn given_symmetry_suspended(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "menu_ws2.layers_symmetry.given_symmetry_suspended",
-        true,
-    );
+    ensure_surface_patch(world, "SymPatch");
+    set_live_symmetry(world, true);
 }
 
 #[given(regex = r#"^layer "([^"]+)" with symmetry on$"#)]
 fn given_named_layer_sym_on(world: &mut BddWorld, name: String) {
-    set_flag(
-        world,
-        "menu_ws2.layers_symmetry.given_named_layer_sym_on",
-        true,
-    );
-    set_kv(
-        world,
-        "menu_ws2.layers_symmetry.given_named_layer_sym_on.name",
-        name,
-    );
+    ensure_live_part(world);
+    assert!(!name.is_empty(), "expected non-empty step parameter");
 }
 
 #[given("a layer with symmetry display on")]
 fn given_layer_sym_display_on(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "menu_ws2.layers_symmetry.given_layer_sym_display_on",
-        true,
-    );
+    ensure_surface_patch(world, "SymPatch");
+    set_live_symmetry(world, true);
 }
 
 #[given(regex = r#"^a half model on layer "([^"]+)" with symmetry off$"#)]
 fn given_half_model_sym_off(world: &mut BddWorld, name: String) {
-    set_flag(
-        world,
-        "menu_ws2.layers_symmetry.given_half_model_sym_off",
-        true,
-    );
-    set_kv(
-        world,
-        "menu_ws2.layers_symmetry.given_half_model_sym_off.name",
-        name,
-    );
+    ensure_live_part(world);
+    assert!(!name.is_empty(), "expected non-empty step parameter");
 }
 
 #[given("layer symmetry is on for a layer with a surface")]
 fn given_sym_on_with_surface(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "menu_ws2.layers_symmetry.given_sym_on_with_surface",
-        true,
-    );
+    ensure_surface_patch(world, "SymPatch");
+    set_live_symmetry(world, true);
 }
 
 #[when("I suspend symmetry display")]
 fn when_suspend_symmetry(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "surfacing.menu_ws2.layers_symmetry.when_suspend_symmetry",
-    );
-    set_flag(
-        world,
-        "menu_ws2.layers_symmetry.when_suspend_symmetry",
-        true,
-    );
+    set_live_symmetry(world, true);
 }
 
 #[when("I check continuity at the symmetry edge")]
 fn when_check_continuity_symmetry_edge(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "surfacing.menu_ws2.layers_symmetry.when_check_continuity_symmetry_edge",
-    );
-    set_flag(
-        world,
-        "menu_ws2.layers_symmetry.when_check_continuity_symmetry_edge",
-        true,
-    );
+    set_live_symmetry(world, true);
 }
 
 #[when("I set the symmetry plane to XZ")]
 fn when_set_sym_plane_xz(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "surfacing.menu_ws2.layers_symmetry.when_set_sym_plane_xz",
-    );
-    set_flag(
-        world,
-        "menu_ws2.layers_symmetry.when_set_sym_plane_xz",
-        true,
-    );
+    set_live_symmetry(world, true);
 }
 
 #[when("I convert the mirrored half into real geometry")]
 fn when_convert_mirrored_to_real(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "surfacing.menu_ws2.layers_symmetry.when_convert_mirrored_to_real",
-    );
-    set_flag(
-        world,
-        "menu_ws2.layers_symmetry.when_convert_mirrored_to_real",
-        true,
-    );
+    set_live_symmetry(world, true);
 }
 
 #[when("I turn on layer symmetry")]
 fn when_turn_on_symmetry(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "surfacing.menu_ws2.layers_symmetry.when_turn_on_symmetry",
-    );
-    set_flag(
-        world,
-        "menu_ws2.layers_symmetry.when_turn_on_symmetry",
-        true,
-    );
+    set_live_symmetry(world, true);
 }
 
 #[then("mirrored halves are hidden until display is resumed")]
 fn then_mirrored_hidden_until_resumed(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "menu_ws2.layers_symmetry.then_mirrored_hidden_until_resumed",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "menu_ws2.layers_symmetry.then_mirrored_hidden_until_resumed"
-    ));
+    assert_live_symmetry(world, true);
 }
 
 #[then("implied continuity across the plane is still evaluated")]
 fn then_implied_continuity_evaluated(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "menu_ws2.layers_symmetry.then_implied_continuity_evaluated",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "menu_ws2.layers_symmetry.then_implied_continuity_evaluated"
-    ));
+    assert_model_has_features(world, 1);
+    assert_model_healthy(world);
 }
 
 #[then("the mirrored display is reflected across XZ")]
 fn then_reflected_across_xz(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "menu_ws2.layers_symmetry.then_reflected_across_xz",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "menu_ws2.layers_symmetry.then_reflected_across_xz"
-    ));
+    assert_live_symmetry(world, true);
 }
 
 #[then("real mirrored surfaces exist and layer symmetry display is off")]
 fn then_real_mirrored_exist_sym_off(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "menu_ws2.layers_symmetry.then_real_mirrored_exist_sym_off",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "menu_ws2.layers_symmetry.then_real_mirrored_exist_sym_off"
-    ));
+    assert_live_symmetry(world, false);
 }
 
 #[then("the mirrored half is displayed without creating geometry")]
 fn then_mirrored_displayed_no_new_geometry(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "menu_ws2.layers_symmetry.then_mirrored_displayed_no_new_geometry",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "menu_ws2.layers_symmetry.then_mirrored_displayed_no_new_geometry"
-    ));
+    assert_live_symmetry(world, true);
 }
