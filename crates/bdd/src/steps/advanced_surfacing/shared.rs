@@ -176,7 +176,9 @@ fn when_double_click_tool_icon(world: &mut BddWorld, tool: String) {
     set_kv(world, "tool.options_opened", tool);
 }
 
-#[when(regex = r"^I start (.+?)(?: from the ribbon)?$")]
+#[when(
+    regex = r"^I start (File New|Surface .+|Curve .+|SubD .+|Mesh .+|Freeform .+|Align .+|Blend .+|Bridge .+|Draft .+|Extend .+|Fair .+|Fillet .+|Fit .+|Network .+|Offset .+|Patch .+|Rebuild .+|Revolve .+|Ruled .+|Skin .+|Square .+|Stitch .+|Sweep .+|Trim .+|Unwrap .+?)(?: from the ribbon)?$"
+)]
 fn when_start_tool(world: &mut BddWorld, tool: String) {
     let trimmed = tool.trim();
     start_tool(world, trimmed, Some(trimmed));
