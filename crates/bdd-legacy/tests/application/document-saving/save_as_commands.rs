@@ -63,8 +63,8 @@ fn replace_closed(world: &mut ApplicationWorld) {
     assert!(super::super::super::diagnostics::window_geometry("Reset Ribbon").is_none());
 }
 
-pub(in super::super) fn click_dialog_cancel(world: &mut ApplicationWorld) {
-    let center = super::super::diagnostics::pointer_pixels(world.run("Cancel").center());
+pub(super) fn click_dialog_cancel(world: &mut ApplicationWorld) {
+    let center = super::diagnostics::pointer_pixels(world.run("Cancel").center());
     world.pump(vec![
         oblikovati_viewport::ViewportEvent::Focus(true),
         oblikovati_viewport::ViewportEvent::Input(oblikovati_viewport::ViewportInput::Motion {
