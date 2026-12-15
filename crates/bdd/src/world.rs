@@ -245,9 +245,12 @@ impl BddWorld {
     /// let mut world = BddWorld::new();
     /// let _ = world.click_at([100, 100]);
     /// ```
-    #[cfg(target_os = "linux")]
     pub fn click_at(&mut self, position: [i16; 2]) -> Result<(), String> {
-        crate::input::NativeOsInput::x11_click(&mut self.provenance, position)
+        crate::input_platform::dispatch_pointer_action(
+            &mut self.provenance,
+            crate::input_platform::PointerAction::Click,
+            position,
+        )
     }
 
     /// Double-click screen coordinate `[x, y]` via real native OS input.
@@ -258,9 +261,12 @@ impl BddWorld {
     /// let mut world = BddWorld::new();
     /// let _ = world.double_click_at([100, 100]);
     /// ```
-    #[cfg(target_os = "linux")]
     pub fn double_click_at(&mut self, position: [i16; 2]) -> Result<(), String> {
-        crate::input::NativeOsInput::x11_double_click(&mut self.provenance, position)
+        crate::input_platform::dispatch_pointer_action(
+            &mut self.provenance,
+            crate::input_platform::PointerAction::DoubleClick,
+            position,
+        )
     }
 
     /// Right-click screen coordinate `[x, y]` via real native OS input.
@@ -271,9 +277,12 @@ impl BddWorld {
     /// let mut world = BddWorld::new();
     /// let _ = world.right_click_at([100, 100]);
     /// ```
-    #[cfg(target_os = "linux")]
     pub fn right_click_at(&mut self, position: [i16; 2]) -> Result<(), String> {
-        crate::input::NativeOsInput::x11_right_click(&mut self.provenance, position)
+        crate::input_platform::dispatch_pointer_action(
+            &mut self.provenance,
+            crate::input_platform::PointerAction::RightClick,
+            position,
+        )
     }
 
     /// Drag pointer from `from` to `to` across `steps` via real native OS input.
@@ -284,14 +293,13 @@ impl BddWorld {
     /// let mut world = BddWorld::new();
     /// let _ = world.drag_between([100, 100], [160, 120], 4);
     /// ```
-    #[cfg(target_os = "linux")]
     pub fn drag_between(
         &mut self,
         from: [i16; 2],
         to: [i16; 2],
         steps: usize,
     ) -> Result<(), String> {
-        crate::input::NativeOsInput::x11_drag(&mut self.provenance, from, to, steps)
+        crate::input_platform::dispatch_drag(&mut self.provenance, from, to, steps)
     }
 
     /// Tap a named key (`"Return"`, `"Escape"`, `"Tab"`, `"a"`, etc.) via real native OS input.
@@ -302,10 +310,9 @@ impl BddWorld {
     /// let mut world = BddWorld::new();
     /// let _ = world.tap_key("Escape");
     /// ```
-    #[cfg(target_os = "linux")]
     pub fn tap_key(&mut self, key_name: &str) -> Result<(), String> {
         let sym = crate::input_actions::named_key_keysym(key_name)?;
-        crate::input::NativeOsInput::x11_key_tap(&mut self.provenance, sym)
+        crate::input_platform::dispatch_key_combo(&mut self.provenance, &[], sym)
     }
 
     /// Type printable ASCII text into the focused window via real native OS input.
@@ -316,9 +323,8 @@ impl BddWorld {
     /// let mut world = BddWorld::new();
     /// let _ = world.type_text("10,10");
     /// ```
-    #[cfg(target_os = "linux")]
     pub fn type_text(&mut self, text: &str) -> Result<(), String> {
-        crate::input::NativeOsInput::x11_type_text(&mut self.provenance, text)
+        crate::input_platform::dispatch_type_text(&mut self.provenance, text)
     }
 
     /// Return the live child process to the thread-local pool for reuse after closing documents.

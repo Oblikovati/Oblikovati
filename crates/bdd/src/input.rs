@@ -3,7 +3,6 @@
 //! inspection (`_NET_WM_PID`, `_NET_WM_NAME`, `WM_DELETE_WINDOW`), and AT-SPI / AccessKit probes.
 
 use serde::{Deserialize, Serialize};
-use std::process::Command;
 
 /// Provenance channel that delivered an input action into the running `oblikovati` process.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -11,6 +10,7 @@ pub enum InputChannelProvenance {
     NativeOsX11XTest,
     NativeOsWayland,
     NativeOsWin32,
+    NativeOsMacOsQuartz,
     PublicWireApi,
     Synthetic,
 }
@@ -37,7 +37,10 @@ impl InputChannelProvenance {
     pub const fn is_native_os(self) -> bool {
         matches!(
             self,
-            Self::NativeOsX11XTest | Self::NativeOsWayland | Self::NativeOsWin32
+            Self::NativeOsX11XTest
+                | Self::NativeOsWayland
+                | Self::NativeOsWin32
+                | Self::NativeOsMacOsQuartz
         )
     }
 }
@@ -272,7 +275,7 @@ impl NativeOsInput {
         ledger.record(action, InputChannelProvenance::NativeOsX11XTest)
     }
 
-    /// Probe whether the desktop AT-SPI / AccessKit accessibility bus is reachable on Linux.
+    /// Probe whether the desktop accessibility subsystem is reachable on the host OS.
     ///
     /// # Example
     /// ```
@@ -280,13 +283,7 @@ impl NativeOsInput {
     /// let _available = NativeOsInput::probe_accessibility_bus();
     /// ```
     pub fn probe_accessibility_bus() -> bool {
-        if cfg!(not(target_os = "linux")) {
-            return false;
-        }
-        Command::new("busctl")
-            .args(["--user", "status", "org.a11y.Bus"])
-            .output()
-            .is_ok_and(|o| o.status.success())
+        crate::a11y::probe_accessibility_bus()
     }
 }
 
