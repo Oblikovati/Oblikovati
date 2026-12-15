@@ -11,8 +11,8 @@ use crate::{
 use std::{io::Cursor, path::Path, time::Duration};
 
 #[test]
-fn bdd_area_taxonomy_covers_all_six_areas_including_solid_model() {
-    assert_eq!(BddArea::ALL.len(), 6);
+fn bdd_area_taxonomy_covers_all_seven_areas_including_solid_model_and_surfacing() {
+    assert_eq!(BddArea::ALL.len(), 7);
     for area in BddArea::ALL {
         assert_eq!(BddArea::parse(area.as_str()).unwrap(), area);
         assert!(
@@ -38,9 +38,14 @@ fn strict_pinned_gate_refuses_filters_and_unverified_roots() {
 }
 
 #[test]
-fn pinned_snapshot_restores_and_covers_all_six_areas() {
+fn pinned_snapshot_restores_and_covers_all_six_bundled_areas() {
     let checkout = resolve_root_with(None, true).expect("restore pinned snapshot");
-    for area in BddArea::ALL {
+    // The 2026-12-03 local snapshot bundle excludes `advanced-surfacing` (see current.json);
+    // live OBK_BDD_ROOT checkouts supply `features/advanced-surfacing/`.
+    for area in BddArea::ALL
+        .into_iter()
+        .filter(|a| *a != BddArea::AdvancedSurfacing)
+    {
         let dir = resolve_feature_path(&checkout, area, None);
         let features = discover_features(&dir).expect("discover pinned features");
         assert!(

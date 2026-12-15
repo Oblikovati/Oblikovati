@@ -21,6 +21,7 @@ pub(crate) mod native_automation;
 pub mod native_loop;
 pub(crate) mod part_select_other;
 pub mod scene_upload;
+mod surfacing_panel;
 #[cfg(test)]
 mod tests;
 pub mod updater_bridge;
@@ -104,6 +105,7 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     updater: RuntimeUpdater,
     drawing_canvas: oblikovati_gui::DrawingCanvasInteraction,
     last_drawing_click: Option<([i32; 2], std::time::Instant)>,
+    active_surfacing_panel: Option<oblikovati_gui::SurfacingPanelKind>,
     producer_digest: express_producer::SharedProducerDigest,
 }
 
@@ -149,6 +151,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             updater,
             drawing_canvas: oblikovati_gui::DrawingCanvasInteraction::default(),
             last_drawing_click: None,
+            active_surfacing_panel: None,
             producer_digest,
         })
     }
@@ -302,6 +305,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         if let Some(kind) = oblikovati_gui::DrawingPanelKind::from_command_id(command_id) {
             self.open_drawing_panel(kind, ToolLaunchMode::Create);
+            return Ok(());
+        }
+        if let Some(kind) = oblikovati_gui::SurfacingPanelKind::from_command_id(command_id) {
+            self.open_surfacing_panel(kind, ToolLaunchMode::Create);
             return Ok(());
         }
         if let Ok(spec) = self

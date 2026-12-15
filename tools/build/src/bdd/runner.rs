@@ -149,7 +149,8 @@ pub(crate) fn resolve_bdd_package(root: &Path) -> &'static str {
 fn diagnostic_test_name(area: BddArea) -> &'static str {
     match area {
         BddArea::Sketch => "sketch_step_binding_diagnostic",
-        BddArea::Application
+        BddArea::AdvancedSurfacing
+        | BddArea::Application
         | BddArea::Assembly
         | BddArea::Drawing
         | BddArea::Sketch3d
@@ -166,11 +167,13 @@ fn native_test_name(pkg: &str, area: BddArea) -> &'static str {
             BddArea::Assembly => "assembly_scenarios_use_the_native_window",
             BddArea::Drawing => "drawing_scenarios_use_the_native_window",
             BddArea::Sketch3d => "sketch3d_scenarios_use_the_native_window",
+            BddArea::AdvancedSurfacing => "advanced_surfacing_scenarios_use_the_native_window",
         };
     }
     match area {
         BddArea::Sketch => "sketch_scenarios_use_the_native_window",
-        BddArea::Application
+        BddArea::AdvancedSurfacing
+        | BddArea::Application
         | BddArea::Assembly
         | BddArea::Drawing
         | BddArea::Sketch3d

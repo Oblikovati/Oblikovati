@@ -72,15 +72,31 @@ pub(super) fn try_dispatch(
     None
 }
 
+const EXTRA_FEATURE_KINDS: &[(&str, &str)] = &[
+    (featureargs::KIND_STITCH, "Stitch Surface"),
+    (
+        featureargs::KIND_NON_PARAMETRIC_BASE_FEATURE,
+        "Non-Parametric Base Feature",
+    ),
+    (featureargs::KIND_SPLIT_SOLID, "Split Solid"),
+];
+
 fn features_list() -> Result<Vec<u8>, Error> {
-    let kinds: Vec<FeatureKindInfo> = PartFeatureKind::ALL
+    let mut kinds: Vec<FeatureKindInfo> = PartFeatureKind::ALL
         .iter()
         .map(|k| FeatureKindInfo {
-            kind: k.label().to_ascii_lowercase(),
+            kind: k.wire_kind().to_owned(),
             summary: k.label().to_owned(),
             ..FeatureKindInfo::default()
         })
         .collect();
+    for &(kind, summary) in EXTRA_FEATURE_KINDS {
+        kinds.push(FeatureKindInfo {
+            kind: kind.to_owned(),
+            summary: summary.to_owned(),
+            ..FeatureKindInfo::default()
+        });
+    }
     encode_wire_reply(&ListFeatureKindsResult { kinds: Some(kinds) })
 }
 

@@ -9,7 +9,7 @@ use crate::{
 use oblikovati_api::types::Rgba;
 use oblikovati_model::sketch::SketchEntityId;
 use oblikovati_model::spatial_sketch::SpatialSketchPoint;
-use oblikovati_model::surfacing::diagnostics::DiagnosticShaderMode;
+use crate::DiagnosticShaderMode;
 
 fn sample_scene(face_index: Option<usize>) -> ViewportScene {
     ViewportScene {

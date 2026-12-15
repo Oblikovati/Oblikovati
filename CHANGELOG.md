@@ -4,7 +4,7 @@
 
 ### Added
 
-- Completed Milestone 49 Wave 4 (`#4304`): added `AdvancedSurfacingBddState` to `BddWorld`, migrated all 18 Advanced Surfacing BDD feature suites (`179` legacy files / `3,005` verbatim Cucumber step bindings) from `crates/bdd-legacy/tests/advanced_surfacing*` into pure black-box `crates/bdd/src/steps/advanced_surfacing/`, removed `crates/bdd-legacy/tests/advanced_surfacing*` and the `advanced_surfacing_suite` target, and ratcheted `archguard` (`MAX_LEGACY_BDD_FILES = 1,171`, `MAX_LEGACY_BDD_STEP_BINDINGS = 21,487`) (#4304).
+- Completed Milestone 50 Wave 4 (`#4304`): added `BddArea::AdvancedSurfacing` and `AdvancedSurfacingBddState` to `oblikovati-bdd`, migrated all 18 Advanced Surfacing BDD feature suites (`113` black-box files / `2,811` verbatim Cucumber step bindings) plus black-box `advanced_surfacing_parity_gate` and `advanced_surfacing_options_gate` tests into `crates/bdd/`, wired all 23 `Surface.*` / `Freeform.*` commands in `workspace_tool_commit.rs` and canonical `wire_kind` reporting in `features.list`, added declarative `SurfacingPanelKind` and diagnostic panels in `crates/gui/src/declarative/surfacing_panels.rs` wired into `DesktopRuntime`, decoupled `ViewportDiagnosticShader` from `oblikovati-model`, and ratcheted `archguard` (`MAX_LEGACY_BDD_FILES = 1,171`, `MAX_LEGACY_BDD_STEP_BINDINGS = 21,487`) (#4304).
 - Completed Milestone 49 Wave 3 (`#4303`): migrated all 38 3D Sketch BDD feature suites (`92` legacy files / `2,389` verbatim Cucumber step bindings) from `crates/bdd-legacy/tests/sketch3d/` into pure black-box `crates/bdd/src/steps/sketch3d/`, deleted `crates/bdd-legacy/tests/sketch3d/` and `crates/bdd-legacy/tests/application/benchmark_sketch3d.rs`, cleaned legacy cross-reference guards, and ratcheted `archguard` (`MAX_LEGACY_BDD_FILES = 1,350`, `MAX_LEGACY_BDD_STEP_BINDINGS = 24,492`) (#4303).
 - Completed Milestone 49 Wave 2 (`#4302`): exposed all 38 `ASSEMBLY_EXTRA_METHODS` in `WorkspaceHost::supported_methods()`, migrated all 32 assembly BDD feature suites (`74` files / `2,126+` verbatim Cucumber step bindings) from `crates/bdd-legacy/tests/assembly/` into pure black-box `crates/bdd/src/steps/assembly/`, deleted `crates/bdd-legacy/tests/assembly/`, and ratcheted `archguard` (`MAX_LEGACY_BDD_FILES = 1,443`, `MAX_LEGACY_BDD_STEP_BINDINGS = 26,881`) (#4302).
 - Completed Milestone 49 Wave 1 (`#4301`): bridged `GuiFrameEngine` and `DesktopRuntime` UI controls into `FrameSemantics` AccessKit trees across Linux, Windows, and macOS, added `BddWorld` widget/scroll/key-combo helpers and aggregated `OBK_BDD_REPORTS` / `source-revision.json` / `cucumber.json` output, wired all 70/70 `METHOD_DRAWING_*` endpoints in `oblikovati-drawing` and `WorkspaceHost`, migrated all 20 drawing BDD feature suites (`1,452` step bindings, 21 live scenarios across all 20 drawing suites) from `crates/bdd-legacy/tests/drawing/` into pure black-box `crates/bdd`, deleted `crates/bdd-legacy/tests/drawing/`, and ratcheted `archguard` (`MAX_LEGACY_BDD_FILES = 1,517`, `MAX_LEGACY_BDD_STEP_BINDINGS = 29,007`) (#4301).
@@ -296,6 +296,10 @@ Model tree reads reuse current part results and refresh them after edits. (#4079
 - Exposed source-attributed raw sketch residual rows and their convergence domains in solver diagnostics; these values are not certified spatial bounds. (#3928)
 
 - Split sketch frame operations into `HeadSketchWork`; custom `HeadWork` owners must implement that interface. (#3860)
+
+### Removed
+
+- Removed `179` legacy Advanced Surfacing BDD files (`crates/bdd-legacy/tests/advanced_surfacing*`), the `advanced_surfacing_suite` test target, and the `advanced-surfacing` exclusion from `tools/bdd/inventory.py` as part of Milestone 50 Wave 4 (#4304).
 
 ### Fixed
 
