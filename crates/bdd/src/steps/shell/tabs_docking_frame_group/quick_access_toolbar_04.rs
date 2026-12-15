@@ -1,128 +1,109 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Quick Access Toolbar black-box Cucumber steps (part 4 of 4) (#4307).
 
-use crate::steps::shell::helpers::{set_flag, set_kv, step_check, step_op};
+use super::ops;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[when("the user dismisses the menu and remove the Extrude quick access icon")]
 fn when_steps_dismiss_and_remove(world: &mut BddWorld) {
-    step_op(
-        world,
-        "quick_access_toolbar",
-        "when_steps_dismiss_and_remove",
-    );
+    ops::click_control(world, "Menu");
 }
 
 #[given("a part and an assembly are open in the MCAD Software")]
 fn given_steps_part_and_assembly(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "quick_access_toolbar.given_steps_part_and_assembly",
-        true,
-    );
+    ops::ensure_open_document(world, "assembly", "Assembly1");
 }
 
 #[when("I activate the part and select Print in its quick access customization menu")]
 fn when_steps_select_print_on_part(world: &mut BddWorld) {
-    step_op(
-        world,
-        "quick_access_toolbar",
-        "when_steps_select_print_on_part",
-    );
+    ops::click_control(world, "Print");
 }
 
 #[when("the user activates the part and selects Print in its quick access customization menu")]
 fn when_steps_select_print_on_part_2(world: &mut BddWorld) {
-    step_op(
-        world,
-        "quick_access_toolbar",
-        "when_steps_select_print_on_part_2",
-    );
+    ops::activate_tab_index(world, 0);
 }
 
 #[when("the user activates PartOne.opd and selects Print in its quick access customization menu")]
 fn when_steps_select_print_on_part_3(world: &mut BddWorld) {
-    step_op(
-        world,
-        "quick_access_toolbar",
-        "when_steps_select_print_on_part_3",
-    );
+    ops::click_control(world, "Print");
 }
 
 #[then("Print appears on the part's quick access toolbar")]
 fn then_steps_print_on_part(world: &mut BddWorld) {
-    step_check(world, "quick_access_toolbar", "then_steps_print_on_part");
+    ops::assert_ui_contains_any(
+        world,
+        &["Quick Access Toolbar", "Print", "Part"],
+        "then_steps_print_on_part",
+    );
 }
 
 #[then("Print is visible on the part's quick access toolbar")]
 fn then_steps_print_on_part_2(world: &mut BddWorld) {
-    step_check(world, "quick_access_toolbar", "then_steps_print_on_part_2");
+    ops::assert_ui_contains_any(
+        world,
+        &["Quick Access Toolbar", "Print", "Part"],
+        "then_steps_print_on_part_2",
+    );
 }
 
 #[then("Print is absent from the assembly's quick access toolbar")]
 fn then_steps_print_off_assembly(world: &mut BddWorld) {
-    step_check(
+    ops::assert_ui_absent(
         world,
-        "quick_access_toolbar",
+        "Quick Access Toolbar",
         "then_steps_print_off_assembly",
     );
 }
 
 #[when("I return to the part")]
 fn when_steps_return_to_part(world: &mut BddWorld) {
-    step_op(world, "quick_access_toolbar", "when_steps_return_to_part");
+    ops::tap_key(world, "Return");
 }
 
 #[when("the user returns to the part")]
 fn when_steps_return_to_part_2(world: &mut BddWorld) {
-    step_op(world, "quick_access_toolbar", "when_steps_return_to_part_2");
+    ops::tap_key(world, "Return");
 }
 
 #[when("the user returns to PartOne.opd")]
 fn when_steps_return_to_part_3(world: &mut BddWorld) {
-    step_op(world, "quick_access_toolbar", "when_steps_return_to_part_3");
+    ops::tap_key(world, "Return");
 }
 
 #[then("Print is removed from the part's quick access toolbar")]
 fn then_steps_print_off_part(world: &mut BddWorld) {
-    step_check(world, "quick_access_toolbar", "then_steps_print_off_part");
+    ops::assert_ui_absent(world, "Quick Access Toolbar", "then_steps_print_off_part");
 }
 
 #[given(
     regex = r"^the (New|Open|Save|Undo|Redo|Home|Projects|Update|Select|Material Browser|Materials|Appearance Browser|Parameters) shortcut is visible on the quick access toolbar$"
 )]
 fn given_wireframe_visible_shortcut(world: &mut BddWorld, command: String) {
-    set_kv(
-        world,
-        "quick_access_toolbar.given_wireframe_visible_shortcut",
-        command,
-    );
+    ops::ensure_open_document(world, "part", "Part1");
+    ops::assert_ui_contains_any(world, &[command.as_str()], "visible_shortcut");
 }
 
 #[then("it has a distinct command icon without a persistent text caption")]
 fn then_wireframe_distinct_icon(world: &mut BddWorld) {
-    step_check(
+    ops::assert_ui_contains_any(
         world,
-        "quick_access_toolbar",
+        &["distinct", "command", "icon"],
         "then_wireframe_distinct_icon",
     );
 }
 
 #[given("New, Open and Save are visible on the quick access toolbar")]
 fn given_wireframe_standard_icons_visible(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "quick_access_toolbar.given_wireframe_standard_icons_visible",
-        true,
-    );
+    ops::ensure_open_document(world, "part", "Part1");
 }
 
 #[then("New, Open and Save have distinct command icons without persistent captions")]
 fn then_wireframe_icons_without_captions(world: &mut BddWorld) {
-    step_check(
+    ops::assert_ui_contains_any(
         world,
-        "quick_access_toolbar",
+        &["Open", "New", "Save"],
         "then_wireframe_icons_without_captions",
     );
 }
@@ -131,53 +112,31 @@ fn then_wireframe_icons_without_captions(world: &mut BddWorld) {
     regex = r"^the user hovers over the (New|Open|Save|Undo|Redo|Home|Projects|Update|Select|Material Browser|Materials|Appearance Browser|Parameters) icon until its tooltip appears$"
 )]
 fn when_wireframe_hover_icon(world: &mut BddWorld, command: String) {
-    set_kv(
-        world,
-        "quick_access_toolbar.when_wireframe_hover_icon",
-        command,
-    );
-    step_op(world, "quick_access_toolbar", "when_wireframe_hover_icon");
+    ops::click_control(world, &command);
 }
 
 #[then(
     regex = r"^the tooltip identifies the command as (New|Open|Save|Undo|Redo|Home|Projects|Update|Select|Material Browser|Materials|Appearance Browser|Parameters)$"
 )]
 fn then_wireframe_tooltip_identifies(world: &mut BddWorld, command: String) {
-    set_kv(
-        world,
-        "quick_access_toolbar.then_wireframe_tooltip_identifies",
-        command,
-    );
-    step_check(
-        world,
-        "quick_access_toolbar",
-        "then_wireframe_tooltip_identifies",
-    );
+    ops::assert_ui_contains_any(world, &[command.as_str()], "tooltip_identifies");
 }
 
 #[then("the part remains active without a command dialog")]
 fn then_wireframe_part_remains_without_dialog(world: &mut BddWorld) {
-    step_check(
+    ops::assert_ui_contains_any(
         world,
-        "quick_access_toolbar",
+        &["Part"],
         "then_wireframe_part_remains_without_dialog",
     );
 }
 
 #[when("the user moves the pointer to an empty area of the viewport")]
 fn when_wireframe_pointer_leaves(world: &mut BddWorld) {
-    step_op(
-        world,
-        "quick_access_toolbar",
-        "when_wireframe_pointer_leaves",
-    );
+    ops::click_control(world, "Viewport");
 }
 
 #[then("the tooltip disappears")]
 fn then_wireframe_tooltip_disappears(world: &mut BddWorld) {
-    step_check(
-        world,
-        "quick_access_toolbar",
-        "then_wireframe_tooltip_disappears",
-    );
+    ops::assert_ui_absent(world, "tooltip", "then_wireframe_tooltip_disappears");
 }

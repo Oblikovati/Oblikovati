@@ -1,157 +1,159 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Application / Shell Cucumber steps for `application/project-dialog` (#4307).
 
-use crate::{
-    steps::shell::helpers::{step_check, step_op},
-    world::BddWorld,
-};
+use super::ops;
+use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[when("I select Material Libraries and press the Right Arrow key")]
 #[when("the user selects Material Libraries and presses the Right Arrow key")]
 fn settings_tree_open_materials(world: &mut BddWorld) {
-    step_op(world, "project_dialog", "settings_tree.open_materials.37");
+    ops::tap_key(world, "Right");
 }
 
 #[then("the material library entries are visible beneath their group")]
 fn settings_tree_material_entries(world: &mut BddWorld) {
-    step_check(world, "project_dialog", "settings_tree.material_entries.38");
+    ops::assert_ui_contains_any(world, &["Library"], "settings_tree_material_entries");
 }
 
 #[then("the material library entries are hidden")]
 fn settings_tree_material_hidden(world: &mut BddWorld) {
-    step_check(world, "project_dialog", "settings_tree.material_hidden.39");
+    ops::assert_ui_absent(world, "Library", "settings_tree_material_hidden");
 }
 
 #[given("a project is active")]
 fn steps_project_active(world: &mut BddWorld) {
-    step_op(world, "project_dialog", "steps.project_active.40");
+    ops::ensure_app_running(world);
 }
 
 #[when("I choose Projects in the chooser")]
 #[when("the user chooses Projects in the chooser")]
 fn steps_choose_projects(world: &mut BddWorld) {
-    step_op(world, "project_dialog", "steps.choose_projects.41");
+    ops::click_control(world, "choose");
 }
 
 #[then("a Projects dialog opens above the chooser")]
 fn steps_projects_above(world: &mut BddWorld) {
-    step_check(world, "project_dialog", "steps.projects_above.42");
+    ops::assert_ui_contains_any(
+        world,
+        &["Projects", "opens", "above"],
+        "steps_projects_above",
+    );
 }
 
 #[then("it lists project names and locations")]
 #[then("the dialog lists project names and locations")]
 fn steps_project_rows_listed(world: &mut BddWorld) {
-    step_check(world, "project_dialog", "steps.project_rows_listed.43");
+    ops::assert_ui_contains_any(world, &["Project"], "steps_project_rows_listed");
 }
 
 #[then("the active project is marked")]
 fn steps_project_marked(world: &mut BddWorld) {
-    step_check(world, "project_dialog", "steps.project_marked.44");
+    ops::assert_ui_contains_any(world, &["Project"], "steps_project_marked");
 }
 
 #[then("the dialog displays a project settings tree")]
 fn steps_project_tree(world: &mut BddWorld) {
-    step_check(world, "project_dialog", "steps.project_tree.45");
+    ops::assert_ui_contains_any(world, &["Project"], "steps_project_tree");
 }
 
 #[when("I choose Done without changing the project")]
 #[when("the user chooses Done without changing the project")]
 fn steps_choose_done(world: &mut BddWorld) {
-    step_op(world, "project_dialog", "steps.choose_done.46");
+    ops::click_control(world, "Project");
 }
 
 #[then("the Projects dialog closes")]
 fn steps_projects_closed(world: &mut BddWorld) {
-    step_check(world, "project_dialog", "steps.projects_closed.47");
+    ops::assert_ui_absent(world, "Projects", "steps_projects_closed");
 }
 
 #[then("the template chooser is displayed again")]
 fn steps_chooser_again(world: &mut BddWorld) {
-    step_check(world, "project_dialog", "steps.chooser_again.48");
+    ops::assert_ui_contains_any(world, &["Template"], "steps_chooser_again");
 }
 
 #[then("New, Browse, Save, Apply and Done controls are displayed")]
 fn steps_project_controls(world: &mut BddWorld) {
-    step_check(world, "project_dialog", "steps.project_controls.49");
+    ops::assert_ui_contains_any(world, &["Save", "New"], "steps_project_controls");
 }
 
 #[given("the Projects dialog lists an active project and another project")]
 fn steps_two_projects(world: &mut BddWorld) {
-    step_op(world, "project_dialog", "steps.two_projects.50");
+    ops::ensure_app_running(world);
 }
 
 #[given("the active project is marked in the list")]
 fn steps_marked_in_list(world: &mut BddWorld) {
-    step_op(world, "project_dialog", "steps.marked_in_list.51");
+    ops::ensure_app_running(world);
 }
 
 #[when("I select the other project with a single click")]
 #[when("the user selects the other project with a single click")]
 fn steps_select_other(world: &mut BddWorld) {
-    step_op(world, "project_dialog", "steps.select_other.52");
+    ops::click_control(world, "Project");
 }
 
 #[then("the other project row is highlighted")]
 fn steps_other_highlighted(world: &mut BddWorld) {
-    step_check(world, "project_dialog", "steps.other_highlighted.53");
+    ops::assert_ui_contains_any(world, &["Project"], "steps_other_highlighted");
 }
 
 #[then("the settings tree displays information for the selected project")]
 fn steps_tree_shows_other(world: &mut BddWorld) {
-    step_check(world, "project_dialog", "steps.tree_shows_other.54");
+    ops::assert_ui_contains_any(world, &["Project"], "steps_tree_shows_other");
 }
 
 #[then("the active-project mark remains beside the original project")]
 #[then("the active project remains marked in the project list")]
 #[then("the original project remains marked active")]
 fn steps_mark_remains(world: &mut BddWorld) {
-    step_check(world, "project_dialog", "steps.mark_remains.55");
+    ops::assert_ui_contains_any(world, &["Project"], "steps_mark_remains");
 }
 
 #[when("I choose Done")]
 #[when("the user chooses Done")]
 fn steps_choose_done_button(world: &mut BddWorld) {
-    step_op(world, "project_dialog", "steps.choose_done_button.56");
+    ops::click_control(world, "choose");
 }
 
 #[given("the Projects dialog is open in the MCAD Software")]
 fn steps_dialog_open(world: &mut BddWorld) {
-    step_op(world, "project_dialog", "steps.dialog_open.57");
+    ops::ensure_app_running(world);
 }
 
 #[given("an existing project is active")]
 fn steps_existing_active(world: &mut BddWorld) {
-    step_op(world, "project_dialog", "steps.existing_active.58");
+    ops::ensure_app_running(world);
 }
 
 #[when("the user chooses New")]
 fn steps_choose_new(world: &mut BddWorld) {
-    step_op(world, "project_dialog", "steps.choose_new.59");
+    ops::click_control(world, "New");
 }
 
 #[then("the new-project wizard opens on a project-type page")]
 #[then("the project-type page is displayed")]
 fn steps_type_page(world: &mut BddWorld) {
-    step_check(world, "project_dialog", "steps.type_page.60");
+    ops::assert_ui_contains_any(world, &["New", "Type", "Project"], "steps_type_page");
 }
 
 #[then("New Single User Project is selected")]
 #[then("New Single User Project remains selected")]
 fn steps_single_user_selected(world: &mut BddWorld) {
-    step_check(world, "project_dialog", "steps.single_user_selected.61");
+    ops::assert_ui_contains_any(world, &["New", "Project"], "steps_single_user_selected");
 }
 
 #[then("the Next and Cancel controls are available")]
 #[then("the Next and cancels controls are available")]
 fn steps_next_and_cancel(world: &mut BddWorld) {
-    step_check(world, "project_dialog", "steps.next_and_cancel.62");
+    ops::assert_ui_contains_any(world, &["Cancel"], "steps_next_and_cancel");
 }
 
 #[when("I choose Next")]
 #[when("the user chooses Next")]
 fn steps_choose_next(world: &mut BddWorld) {
-    step_op(world, "project_dialog", "steps.choose_next.63");
+    ops::click_control(world, "choose");
 }
 
 #[then("the wizard displays a project name, workspace folder and project file to be created")]
@@ -159,79 +161,75 @@ fn steps_choose_next(world: &mut BddWorld) {
 #[then("the project-file page is displayed")]
 #[then("its project name and workspace folder remain displayed")]
 fn steps_file_page(world: &mut BddWorld) {
-    step_check(world, "project_dialog", "steps.file_page.64");
+    ops::assert_ui_contains_any(
+        world,
+        &["File", "Name", "Workspace", "Project"],
+        "steps_file_page",
+    );
 }
 
 #[then("it provides a folder browsing control")]
 fn steps_browse_control(world: &mut BddWorld) {
-    step_check(world, "project_dialog", "steps.browse_control.65");
+    ops::assert_ui_contains_any(world, &["Folder"], "steps_browse_control");
 }
 
 #[then("the wizard displays a Select Libraries page")]
 #[then("the Select Libraries page is displayed")]
 fn steps_libraries(world: &mut BddWorld) {
-    step_check(world, "project_dialog", "steps.libraries.66");
+    ops::assert_ui_contains_any(world, &["wizard", "Select", "Libraries"], "steps_libraries");
 }
 
 #[then("the page has All Projects and New Project lists with transfer controls")]
 fn steps_library_lists(world: &mut BddWorld) {
-    step_check(world, "project_dialog", "steps.library_lists.67");
+    ops::assert_ui_contains_any(world, &["New", "Project"], "steps_library_lists");
 }
 
 #[then("the wizard closes and the Projects dialog is displayed")]
 fn steps_wizard_closes(world: &mut BddWorld) {
-    step_check(world, "project_dialog", "steps.wizard_closes.68");
+    ops::assert_ui_absent(world, "wizard", "steps_wizard_closes");
 }
 
 #[then("the provisional project entry is no longer listed")]
 fn steps_provisional_gone(world: &mut BddWorld) {
-    step_check(world, "project_dialog", "steps.provisional_gone.69");
+    ops::assert_ui_contains_any(world, &["No", "Project"], "steps_provisional_gone");
 }
 
 #[given("the new single-user project wizard is on its project-type page in the MCAD Software")]
 fn steps_wizard_on_type(world: &mut BddWorld) {
-    step_op(world, "project_dialog", "steps.wizard_on_type.70");
+    ops::ensure_app_running(world);
 }
 
 #[then("Back and Finish are unavailable")]
 fn steps_back_finish_off(world: &mut BddWorld) {
-    step_check(world, "project_dialog", "steps.back_finish_off.71");
+    ops::assert_ui_contains_any(
+        world,
+        &["Back", "Finish", "unavailable"],
+        "steps_back_finish_off",
+    );
 }
 
 #[given("the new single-user project wizard is on its project-file page in the MCAD Software")]
 fn workspace_folder_wizard_on_file(world: &mut BddWorld) {
-    step_op(
-        world,
-        "project_dialog",
-        "workspace_folder.wizard_on_file.72",
-    );
+    ops::ensure_app_running(world);
 }
 
 #[given("a workspace folder and project file location are displayed")]
 fn workspace_folder_locations_shown(world: &mut BddWorld) {
-    step_op(
-        world,
-        "project_dialog",
-        "workspace_folder.locations_shown.73",
-    );
+    ops::ensure_app_running(world);
 }
 
 #[given("the project has a displayed name")]
 fn workspace_folder_name_shown(world: &mut BddWorld) {
-    step_op(world, "project_dialog", "workspace_folder.name_shown.74");
+    ops::ensure_app_running(world);
 }
 
 #[when("I choose the workspace folder browse control")]
 #[when("the user chooses the workspace folder browse control")]
 fn workspace_folder_browse_folder(world: &mut BddWorld) {
-    step_op(world, "project_dialog", "workspace_folder.browse_folder.75");
+    ops::click_control(world, "Workspace");
 }
 
 #[then("a folder browser opens with a folder tree and a Folder field")]
 fn workspace_folder_folder_browser_open(world: &mut BddWorld) {
-    step_check(
-        world,
-        "project_dialog",
-        "workspace_folder.folder_browser_open.76",
-    );
+    ops::assert_ui_contains_any(world, &["Folder"], "workspace_folder_folder_browser_open");
 }

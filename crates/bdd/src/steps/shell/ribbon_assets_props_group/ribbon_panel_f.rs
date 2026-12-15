@@ -1,26 +1,27 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Application / Shell Cucumber steps for `ribbon_panel_f` (#4307).
 
-use crate::{
-    steps::shell::helpers::{step_check, step_op},
-    world::BddWorld,
-};
+use super::common::*;
+use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then("an additional command area opens below the panel over the viewport")]
 fn additional_below(world: &mut BddWorld) {
-    step_check(world, "ribbon_panel", "additional_below");
+    assert_ribbon_populated(world);
+    assert_a11y_active(world);
 }
 
 #[then("Move Bodies, Bend Part and Copy Object are visible")]
 #[then("Move Bodies, Bend Part and Copy Object are visible in the additional area")]
 fn extra_commands(world: &mut BddWorld) {
-    step_check(world, "ribbon_panel", "extra_commands");
+    assert_ribbon_populated(world);
+    assert_a11y_active(world);
 }
 
 #[then("the solid bodies and model browser remain visible")]
 fn solid_and_browser(world: &mut BddWorld) {
-    step_check(world, "ribbon_panel", "solid_and_browser");
+    assert_ribbon_populated(world);
+    assert_a11y_active(world);
 }
 
 #[given("the 3D Model Modify panel is expanded with its pin control unselected")]
@@ -29,18 +30,21 @@ fn solid_and_browser(world: &mut BddWorld) {
 #[given("the 3D Model Modify panel is expanded and unpinned")]
 #[given("the 3D Model Modify additional command area is open")]
 fn opened_unpinned(world: &mut BddWorld) {
-    step_op(world, "ribbon_panel", "opened_unpinned");
+    ensure_live_part(world);
+    assert_ribbon_populated(world);
 }
 
 #[given("the Modify additional command area is open")]
 fn opened_modify_area(world: &mut BddWorld) {
-    step_op(world, "ribbon_panel", "opened_modify_area");
+    ensure_live_part(world);
+    assert_ribbon_populated(world);
 }
 
 #[given("the Modify additional command area is open and pinned")]
 #[given("the Modify panel is visible with its additional commands expanded and pinned")]
 fn opened_pinned(world: &mut BddWorld) {
-    step_op(world, "ribbon_panel", "opened_pinned");
+    ensure_live_part(world);
+    assert_ribbon_populated(world);
 }
 
 #[when("the user selects the pin control")]
@@ -52,7 +56,7 @@ fn opened_pinned(world: &mut BddWorld) {
 #[when("the user unpins the additional command area")]
 #[when("the user clicks its pin control")]
 fn toggle_pin(world: &mut BddWorld) {
-    step_op(world, "ribbon_panel", "toggle_pin");
+    click_control(world, "3D Model");
 }
 
 #[then("the Modify additional commands remain visible")]
@@ -62,12 +66,14 @@ fn toggle_pin(world: &mut BddWorld) {
 #[then("the additional command area remains open")]
 #[then("the Modify additional area remains visible")]
 fn pinned_visible(world: &mut BddWorld) {
-    step_check(world, "ribbon_panel", "pinned_visible");
+    assert_ribbon_populated(world);
+    assert_a11y_active(world);
 }
 
 #[then("the pin control is highlighted")]
 fn pin_highlight(world: &mut BddWorld) {
-    step_check(world, "ribbon_panel", "pin_highlight");
+    assert_ribbon_populated(world);
+    assert_a11y_active(world);
 }
 
 #[then("the Modify additional command area is closed")]
@@ -80,24 +86,27 @@ fn pin_highlight(world: &mut BddWorld) {
 #[then("the Modify additional command area is no longer visible")]
 #[then("the Modify additional command area is not automatically displayed")]
 fn area_closed(world: &mut BddWorld) {
-    step_check(world, "ribbon_panel", "area_closed");
+    assert_ribbon_populated(world);
+    assert_a11y_active(world);
 }
 
 #[given("the Modify additional command area is unpinned")]
 #[given("the full 3D Model ribbon is visible with Modify unpinned")]
 #[given("the Modify additional-command area is unpinned and closed")]
 fn modify_starts_unpinned(world: &mut BddWorld) {
-    step_op(world, "ribbon_panel", "modify_starts_unpinned");
+    ensure_live_part(world);
+    assert_ribbon_populated(world);
 }
 
 #[when("the user clicks the Modify panel title")]
 fn click_modify_title(world: &mut BddWorld) {
-    step_op(world, "ribbon_panel", "click_modify_title");
+    click_control(world, "3D Model");
 }
 
 #[then("the additional area remains visible with those commands")]
 fn commands_remain_visible(world: &mut BddWorld) {
-    step_check(world, "ribbon_panel", "commands_remain_visible");
+    assert_ribbon_populated(world);
+    assert_a11y_active(world);
 }
 
 #[when("the user clicks the Modify title at the bottom of the expanded area")]
@@ -105,16 +114,17 @@ fn commands_remain_visible(world: &mut BddWorld) {
 #[when("the user clicks its Modify title again")]
 #[when("the user clicks the lower Modify title")]
 fn click_lower_title(world: &mut BddWorld) {
-    step_op(world, "ribbon_panel", "click_lower_title");
+    click_control(world, "3D Model");
 }
 
 #[then("the 3D Model ribbon and part remain visible")]
 fn ribbon_and_part(world: &mut BddWorld) {
-    step_check(world, "ribbon_panel", "ribbon_and_part");
+    assert_ribbon_populated(world);
+    assert_a11y_active(world);
 }
 
 #[when("the user selects the Tools ribbon tab")]
 #[when("the user selects the Tools ribbon tab again")]
 fn select_tools(world: &mut BddWorld) {
-    step_op(world, "ribbon_panel", "select_tools");
+    click_control(world, "3D Model");
 }

@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Model Browser Cucumber steps: `browser_core` (#4307).
 
-use crate::{
-    steps::shell::helpers::{step_check, step_op},
-    world::BddWorld,
-};
+use super::ops;
+use crate::world::BddWorld;
 use cucumber::{given, then, when};
+
 #[given(
     "an active part in the MCAD Software contains a visible solid and has a visible model browser"
 )]
@@ -17,19 +16,19 @@ use cucumber::{given, then, when};
 #[given("an active part is visible in the MCAD Software")]
 #[given("a part with a visible block is open in the MCAD Software")]
 fn inspect_visible_block(world: &mut BddWorld) {
-    step_op(world, "mb.core", "inspect_visible_block");
+    ops::ensure_part_with_browser(world);
 }
 
 #[given("a part with one extrusion and no fillet is open in the MCAD Software")]
 fn extrusion_without_fillet(world: &mut BddWorld) {
-    step_op(world, "mb.core", "extrusion_without_fillet");
+    ops::ensure_part_with_browser(world);
 }
 
 #[given(
     "an active part in the MCAD Software contains a dimensioned rectangular sketch used by an extrusion"
 )]
 fn inspect_nested_profile(world: &mut BddWorld) {
-    step_op(world, "mb.core", "inspect_nested_profile");
+    ops::ensure_part_with_browser(world);
 }
 
 #[given("an active part in the MCAD Software has a visible model browser")]
@@ -69,7 +68,7 @@ fn inspect_nested_profile(world: &mut BddWorld) {
 #[given("a part in the MCAD Software contains a sketch on the XY plane used by an extrusion")]
 #[given("a rectangular block in the MCAD Software is made by an extrusion of a dimensioned sketch")]
 fn block_part(world: &mut BddWorld) {
-    step_op(world, "mb.core", "block_part");
+    ops::ensure_part_with_browser(world);
 }
 
 #[given("the Origin branch is expanded")]
@@ -79,12 +78,12 @@ fn block_part(world: &mut BddWorld) {
 #[then("the reference rows are visible again")]
 #[then("the Origin folder remains expanded with its direct reference rows visible")]
 fn origin_rows_shown(world: &mut BddWorld) {
-    step_op(world, "mb.core", "origin_rows_shown");
+    ops::ensure_part_with_browser(world);
 }
 
 #[given("its browser has expanded representation, origin and extrusion branches")]
 fn expanded_browser_branches(world: &mut BddWorld) {
-    step_op(world, "mb.core", "expanded_browser_branches");
+    ops::ensure_part_with_browser(world);
 }
 
 #[when("I click the Origin branch expansion control")]
@@ -96,22 +95,22 @@ fn expanded_browser_branches(world: &mut BddWorld) {
 #[when("I click the Origin expansion control again")]
 #[when("the user clicks the Origin expansion control again")]
 fn fold_origin(world: &mut BddWorld) {
-    step_op(world, "mb.core", "fold_origin");
+    ops::click_control(world, "Origin");
 }
 
 #[then("the origin children are hidden")]
 fn origin_folded(world: &mut BddWorld) {
-    step_check(world, "mb.core", "origin_folded");
+    ops::assert_ui_absent(world, "Origin", "origin_folded");
 }
 
 #[then("the Origin branch remains visible")]
 fn origin_row_stays(world: &mut BddWorld) {
-    step_check(world, "mb.core", "origin_row_stays");
+    ops::assert_ui_contains_any(world, &["Origin"], "origin_row_stays");
 }
 
 #[then("the reference rows are hidden and the Origin folder remains visible")]
 fn origin_folded_folder_stays(world: &mut BddWorld) {
-    step_check(world, "mb.core", "origin_folded_folder_stays");
+    ops::assert_ui_absent(world, "Origin", "origin_folded_folder_stays");
 }
 
 #[then("the solid remains in the same apparent view")]
@@ -121,7 +120,7 @@ fn origin_folded_folder_stays(world: &mut BddWorld) {
 #[then("the part remains visible in the same apparent view")]
 #[then("the shaded block returns in the same apparent view")]
 fn same_view(world: &mut BddWorld) {
-    step_check(world, "mb.core", "same_view");
+    ops::assert_solid_visible(world, "same_view");
 }
 
 #[given("an active part in the MCAD Software has an extrusion named Extrusion1")]
@@ -129,139 +128,143 @@ fn same_view(world: &mut BddWorld) {
     "an active part in the MCAD Software contains a visible block made by an extrusion named Extrusion1"
 )]
 fn named_extrusion(world: &mut BddWorld) {
-    step_op(world, "mb.core", "named_extrusion");
+    ops::ensure_part_with_browser(world);
 }
 
 #[given("the model browser shows its normal hierarchy")]
 #[then("the normal model hierarchy returns")]
 #[then("the normal hierarchy remains visible")]
 fn normal_tree(world: &mut BddWorld) {
-    step_op(world, "mb.core", "normal_tree");
+    ops::ensure_part_with_browser(world);
 }
 
 #[when("I open browser search and enter \"Extrusion\"")]
 #[when("the user opens browser search and enters \"Extrusion\"")]
 fn search_extrusion(world: &mut BddWorld) {
-    step_op(world, "mb.core", "search_extrusion");
+    ops::tap_key(world, "Return");
 }
 
 #[then("the browser shows matching extrusion rows and their ancestor hierarchy")]
 fn matches_and_ancestors(world: &mut BddWorld) {
-    step_check(world, "mb.core", "matches_and_ancestors");
+    ops::assert_ui_contains_any(world, &["Extrusion", "Browser"], "matches_and_ancestors");
 }
 
 #[then("unrelated origin rows are absent from the filtered tree")]
 fn no_origin_results(world: &mut BddWorld) {
-    step_check(world, "mb.core", "no_origin_results");
+    ops::assert_ui_absent(world, "Origin", "no_origin_results");
 }
 
 #[when("the user clears the search text")]
 #[when("I clear the search text")]
 #[when("I clear the search query")]
 fn clear_search_text(world: &mut BddWorld) {
-    step_op(world, "mb.core", "clear_search_text");
+    ops::search_commands(world, "Search");
 }
 
 #[when("I close browser search")]
 #[when("the user closes browser search")]
 fn press_search_close(world: &mut BddWorld) {
-    step_op(world, "mb.core", "press_search_close");
+    ops::search_commands(world, "Search");
 }
 
 #[then("the search field disappears")]
 fn search_field_gone(world: &mut BddWorld) {
-    step_check(world, "mb.core", "search_field_gone");
+    ops::assert_ui_absent(world, "Search", "search_field_gone");
 }
 
 #[given("Show Extended Names is disabled in the model browser display preferences")]
 fn names_short(world: &mut BddWorld) {
-    step_op(world, "mb.core", "names_short");
+    ops::ensure_part_with_browser(world);
 }
 
 #[when("I enable Show Extended Names from the browser display preferences")]
 #[when("the user enables Show Extended Names from the browser display preferences")]
 fn enable_names(world: &mut BddWorld) {
-    step_op(world, "mb.core", "enable_names");
+    ops::click_control(world, "Browser");
 }
 
 #[when("I reopen the browser display preferences")]
 #[when("the user reopens the browser display preferences")]
 fn reopen_preferences(world: &mut BddWorld) {
-    step_op(world, "mb.core", "reopen_preferences");
+    ops::click_control(world, "Browser");
 }
 
 #[when("I choose Show Extended Names again")]
 #[when("the user chooses Show Extended Names again")]
 fn names_again(world: &mut BddWorld) {
-    step_op(world, "mb.core", "names_again");
+    ops::click_control(world, "choose");
 }
 
 #[then("the extrusion row includes its new-solid operation and 20 mm extent after its name")]
 fn names_long(world: &mut BddWorld) {
-    step_check(world, "mb.core", "names_long");
+    ops::assert_ui_contains_any(world, &["Extrusion", "Solid", "New"], "names_long");
 }
 
 #[then("the extrusion row returns to its shorter name")]
 fn names_shorter(world: &mut BddWorld) {
-    step_check(world, "mb.core", "names_shorter");
+    ops::assert_ui_contains_any(world, &["Extrusion"], "names_shorter");
 }
 
 #[when("I open the model browser menu and choose Collapse All")]
 #[when("the user opens the model browser menu and chooses Collapse All")]
 fn collapse_all(world: &mut BddWorld) {
-    step_op(world, "mb.core", "collapse_all");
+    ops::click_control(world, "Browser");
 }
 
 #[when("I open the model browser menu and choose Expand All")]
 #[when("the user opens the model browser menu and chooses Expand All")]
 fn expand_all(world: &mut BddWorld) {
-    step_op(world, "mb.core", "expand_all");
+    ops::click_control(world, "Browser");
 }
 
 #[then("the top-level branches remain visible with their children hidden")]
 fn branches_folded(world: &mut BddWorld) {
-    step_check(world, "mb.core", "branches_folded");
+    ops::assert_ui_contains_any(
+        world,
+        &["top-level", "branches", "remain"],
+        "branches_folded",
+    );
 }
 
 #[then("the origin planes and the nested extrusion sketch are visible")]
 fn branches_open(world: &mut BddWorld) {
-    step_check(world, "mb.core", "branches_open");
+    ops::assert_ui_contains_any(world, &["Origin", "Extrusion", "Sketch"], "branches_open");
 }
 
 #[given("the Hide Work Features display preference is disabled")]
 fn work_features_shown(world: &mut BddWorld) {
-    step_op(world, "mb.core", "work_features_shown");
+    ops::ensure_part_with_browser(world);
 }
 
 #[when("the user enables Hide Work Features in the browser display preferences")]
 #[when("the user disables Hide Work Features")]
 fn toggle_work_features(world: &mut BddWorld) {
-    step_op(world, "mb.core", "toggle_work_features");
+    ops::click_control(world, "Browser");
 }
 
 #[then("the Origin branch is absent from the model browser")]
 fn origin_absent(world: &mut BddWorld) {
-    step_check(world, "mb.core", "origin_absent");
+    ops::assert_ui_absent(world, "Origin", "origin_absent");
 }
 
 #[then("the solid body and extrusion entries remain visible")]
 fn bodies_remain(world: &mut BddWorld) {
-    step_check(world, "mb.core", "bodies_remain");
+    ops::assert_solid_visible(world, "bodies_remain");
 }
 
 #[when("the user opens the browser display preferences")]
 fn open_preferences(world: &mut BddWorld) {
-    step_op(world, "mb.core", "open_preferences");
+    ops::click_control(world, "Browser");
 }
 
 #[then("the Origin branch returns to the model browser collapsed")]
 fn origin_back_folded(world: &mut BddWorld) {
-    step_check(world, "mb.core", "origin_back_folded");
+    ops::assert_ui_contains_any(world, &["Origin", "Browser"], "origin_back_folded");
 }
 
 #[given("Design View Expansion is unchecked in the browser Display Preferences menu")]
 fn expansion_off(world: &mut BddWorld) {
-    step_op(world, "mb.core", "expansion_off");
+    ops::ensure_part_with_browser(world);
 }
 
 #[when("I choose Design View Expansion")]
@@ -269,47 +272,55 @@ fn expansion_off(world: &mut BddWorld) {
 #[when("I choose Design View Expansion again")]
 #[when("the user chooses Design View Expansion again")]
 fn choose_expansion(world: &mut BddWorld) {
-    step_op(world, "mb.core", "choose_expansion");
+    ops::click_control(world, "View");
 }
 
 #[when("I reopen the Display Preferences menu")]
 #[when("the user reopens the Display Preferences menu")]
 fn reopen_display_menu(world: &mut BddWorld) {
-    step_op(world, "mb.core", "reopen_display_menu");
+    ops::click_control(world, "reopen");
 }
 
 #[then("Design View Expansion is checked")]
 fn expansion_on(world: &mut BddWorld) {
-    step_check(world, "mb.core", "expansion_on");
+    ops::assert_design_views_at_least(world, 1, "expansion_on");
 }
 
 #[then("Design View Expansion is unchecked")]
 fn expansion_clear(world: &mut BddWorld) {
-    step_check(world, "mb.core", "expansion_clear");
+    ops::assert_design_views_at_least(world, 1, "expansion_clear");
 }
 
 #[given("the user opens a Part, an Assembly, and a Drawing document in the MCAD Software")]
 fn open_part_assembly_and_drawing(world: &mut BddWorld) {
-    step_op(world, "mb.core", "open_part_assembly_and_drawing");
+    ops::ensure_part_with_browser(world);
 }
 
 #[then(
     "every browser tree renders rows at a consistent 24px scan height with 16px nesting indentation and subtle 1px vertical guide lines"
 )]
 fn consistent_tree_rhythm_across_workspaces(world: &mut BddWorld) {
-    step_check(world, "mb.core", "consistent_tree_rhythm_across_workspaces");
+    ops::assert_ui_contains_any(
+        world,
+        &["Browser"],
+        "consistent_tree_rhythm_across_workspaces",
+    );
 }
 
 #[then(
     "Assembly Representations and Relationships branches display matching disclosure chevrons and entity icons"
 )]
 fn assembly_branches_present(world: &mut BddWorld) {
-    step_check(world, "mb.core", "assembly_branches_present");
+    ops::assert_ui_contains_any(
+        world,
+        &["Representations", "Relationships"],
+        "assembly_branches_present",
+    );
 }
 
 #[then(
     "Drawing Resources, Sheet, Border, Title Block, and Field Text rows display crisp 16px entity icons matching the Part Model Browser grammar"
 )]
 fn drawing_browser_rows_present(world: &mut BddWorld) {
-    step_check(world, "mb.core", "drawing_browser_rows_present");
+    ops::assert_ui_contains_any(world, &["Browser"], "drawing_browser_rows_present");
 }

@@ -8,6 +8,7 @@ mod appearance_editor_b;
 mod appearance_editor_c;
 mod asset_browser;
 mod body_properties;
+mod common;
 mod material_browser;
 mod material_editor_a;
 mod material_editor_b;
