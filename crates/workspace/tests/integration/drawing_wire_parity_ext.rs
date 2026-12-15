@@ -117,6 +117,14 @@ fn verify_sheet_formats_and_draft(host: &dyn Caller) {
         json!({ "view": "DraftBox" }),
     );
     assert_eq!(curves["segments"].as_array().unwrap().len(), 4);
+
+    // Add a real circular breakout boundary on `DraftBox` so arc-length, center-mark, and hole
+    // handlers measure actual view geometry rather than placeholder defaults.
+    call(
+        host,
+        METHOD_DRAWING_VIEWS_ADD_BREAKOUT,
+        json!({ "parentView": "DraftBox", "boundaryXmm": 125.0, "boundaryYmm": 100.0, "radiusMm": 6.0 }),
+    );
 }
 
 fn verify_extended_dimensions(host: &dyn Caller) {
@@ -256,12 +264,28 @@ fn workspace_host_extended_drawing_rejects_invalid_inputs_and_dxf() {
         json!({ "type": "drawing", "name": "ErrDwg" }),
     );
 
-    let dxf = call_err(
+    let dxf_err = call_err(&host, METHOD_DRAWING_EXPORT_DXF, json!({ "path": "   " }));
+    assert!(
+        dxf_err.contains("exportDXF") || dxf_err.contains("path"),
+        "{dxf_err}"
+    );
+
+    let dxf_path = std::env::temp_dir().join(format!(
+        "obk_ws_dxf_{}.dxf",
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let dxf_ok = call(
         &host,
         METHOD_DRAWING_EXPORT_DXF,
-        json!({ "path": "sheet.dxf" }),
+        json!({ "path": dxf_path.to_string_lossy() }),
     );
-    assert!(dxf.contains("sheet.dxf"), "{dxf}");
+    assert!(dxf_ok["entities"].as_u64().unwrap_or(0) >= 4);
+    let content = std::fs::read_to_string(&dxf_path).expect("read exported DXF");
+    assert!(content.contains("ENTITIES") && content.contains("EOF"));
+    let _ = std::fs::remove_file(&dxf_path);
 
     let fmt = call_err(
         &host,
