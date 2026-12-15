@@ -21,6 +21,7 @@ pub(crate) mod native_automation;
 pub mod native_loop;
 pub(crate) mod part_select_other;
 pub mod scene_upload;
+mod sketch_panels;
 #[cfg(test)]
 mod tests;
 pub mod updater_bridge;
@@ -103,6 +104,7 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     startup_update_checked: bool,
     updater: RuntimeUpdater,
     drawing_canvas: oblikovati_gui::DrawingCanvasInteraction,
+    sketch_panels: oblikovati_gui::SketchPanelInteraction,
     last_drawing_click: Option<([i32; 2], std::time::Instant)>,
     producer_digest: express_producer::SharedProducerDigest,
 }
@@ -148,6 +150,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             startup_update_checked: false,
             updater,
             drawing_canvas: oblikovati_gui::DrawingCanvasInteraction::default(),
+            sketch_panels: oblikovati_gui::SketchPanelInteraction::default(),
             last_drawing_click: None,
             producer_digest,
         })
@@ -304,6 +307,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.open_drawing_panel(kind, ToolLaunchMode::Create);
             return Ok(());
         }
+        if let Some(kind) = oblikovati_gui::SketchPanelKind::from_command_id(command_id) {
+            self.open_sketch_panel(kind, ToolLaunchMode::Create);
+            return Ok(());
+        }
         if let Ok(spec) = self
             .workspace
             .start_command_in_repl(command_id, ToolLaunchMode::Create)
@@ -421,6 +428,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub fn accessibility_tree(&self, extent: [u32; 2]) -> accesskit::TreeUpdate {
         let mut tree = self.frame_semantics(extent).tree();
         self.append_drawing_accessibility_nodes(&mut tree, extent);
+        self.append_sketch_accessibility_nodes(&mut tree, extent);
         tree
     }
 

@@ -11,6 +11,7 @@ mod sketch;
 mod sketch_dimensions;
 mod sketch_drag;
 mod sketch_drag_policy;
+mod sketch_extra;
 mod sketch_placement;
 mod sketch_queries;
 mod sketch_shapes;
@@ -124,6 +125,7 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         insert_all(&mut methods, &AssetWireService::ASSIGNMENT_METHODS);
         insert_all(&mut methods, &AssetWireService::COLOR_SCHEME_METHODS);
         insert_all(&mut methods, sketch::METHODS);
+        insert_all(&mut methods, oblikovati_sketch::SketchToolSlice::EXTRA_WIRE_METHODS);
         insert_all(&mut methods, part_body::METHODS);
         insert_all(&mut methods, &ASSEMBLY_COMMAND_METHODS);
         insert_all(&mut methods, &ASSEMBLY_EXTRA_METHODS);
@@ -154,6 +156,9 @@ fn dispatch_state(
         return res;
     }
     if let Some(res) = sketch::try_dispatch(ws, method, request) {
+        return res;
+    }
+    if let Some(res) = sketch_extra::try_dispatch(ws, method, request) {
         return res;
     }
     if let Some(res) = part_body::try_dispatch(ws, method, request) {

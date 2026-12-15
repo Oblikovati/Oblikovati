@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Compiled legacy white-box Cucumber BDD runner across `application`, `sketch`, `solid-model`,
+//! Compiled legacy white-box Cucumber BDD runner across `application`, `solid-model`,
 //! `assembly`, `drawing`, and `sketch3d` pending migration into `crates/bdd` (#4298).
 
 #[cfg(target_os = "linux")]

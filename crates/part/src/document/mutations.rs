@@ -366,4 +366,29 @@ impl PartDocument {
         self.bump_generation();
         Ok(())
     }
+
+    /// Execute an atomic 2D sketch collection operation while maintaining part invariants.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::PartDocument;
+    /// fn run(doc: &mut PartDocument) {
+    ///     let _ = doc.edit_sketches(|sketches, _alloc, _guid| Ok(sketches.sketches().len()));
+    /// }
+    /// ```
+    pub fn edit_sketches<R>(
+        &mut self,
+        f: impl FnOnce(
+            &mut oblikovati_sketch::DocumentSketches,
+            &mut oblikovati_foundation::RecipeIdAllocator,
+            oblikovati_foundation::DocumentGuid,
+        ) -> Result<R, DomainError>,
+    ) -> Result<R, DomainError> {
+        let guid = self.guid();
+        let out = f(&mut self.sketches, self.base.reservations_mut(), guid)?;
+        self.solve_dirty_sketches()?;
+        self.refresh_feature_reads()?;
+        self.bump_generation();
+        Ok(out)
+    }
 }

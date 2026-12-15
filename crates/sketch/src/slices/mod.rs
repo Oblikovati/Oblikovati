@@ -10,6 +10,7 @@ mod tool_meta_ext;
 mod tool_panel;
 mod tool_session;
 mod tool_slice;
+mod wire;
 
 pub use constraint_slice::{SketchConstraintRecipe, SketchConstraintSlice};
 pub use tool_eval::{SketchEvalContext, SketchEvalOutput, SketchToolRecipe};
