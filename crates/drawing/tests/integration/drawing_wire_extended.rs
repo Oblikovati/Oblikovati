@@ -1,0 +1,256 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Integration tests for extended `drawing.*` wire endpoints in `oblikovati-drawing` (#4301).
+
+use oblikovati_api::wire::*;
+use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+use serde_json::{Value, json};
+
+fn call(
+    doc: &mut DrawingDocument,
+    params: &[(String, f64)],
+    method: &str,
+    payload: Value,
+) -> Value {
+    let raw = payload.to_string();
+    let reply = DrawingCommandSlice::dispatch_wire_with_params(doc, None, params, method, &raw)
+        .unwrap_or_else(|err| panic!("{method} failed: {err}"));
+    serde_json::from_str(&reply).expect("decode reply")
+}
+
+fn query(doc: &DrawingDocument, params: &[(String, f64)], method: &str, payload: Value) -> Value {
+    let raw = payload.to_string();
+    let reply = DrawingCommandSlice::dispatch_query_with_params(doc, None, params, method, &raw)
+        .unwrap_or_else(|err| panic!("{method} query failed: {err}"));
+    serde_json::from_str(&reply).expect("decode reply")
+}
+
+fn call_err(doc: &mut DrawingDocument, method: &str, payload: Value) -> String {
+    let raw = payload.to_string();
+    DrawingCommandSlice::dispatch_wire_with_params(doc, None, &[], method, &raw)
+        .expect_err("expected named decline")
+        .to_string()
+}
+
+#[test]
+fn sheet_formats_and_dxf_decline_work_over_drawing_slice() {
+    let mut doc = DrawingDocument::new();
+    let listed = call(
+        &mut doc,
+        &[],
+        METHOD_DRAWING_DEFINE_SHEET_FORMAT,
+        json!({
+            "name": "A3Zoned",
+            "size": "a3",
+            "orientation": "landscape",
+            "hZones": 6,
+            "vZones": 4,
+            "hLabelMode": "numeric",
+            "vLabelMode": "alphabetical",
+            "titleBlockLocation": "bottomRight"
+        }),
+    );
+    assert_eq!(listed["sheets"].as_array().unwrap().len(), 1);
+
+    let added = call(
+        &mut doc,
+        &[],
+        METHOD_DRAWING_ADD_SHEET_USING_FORMAT,
+        json!({ "name": "SheetFormatted", "format": "A3Zoned" }),
+    );
+    assert_eq!(added["sheet"]["name"], "SheetFormatted");
+    assert_eq!(added["sheet"]["size"], "a3");
+    assert_eq!(added["sheet"]["hasBorder"], true);
+    assert_eq!(added["sheet"]["hasTitleBlock"], true);
+    assert_eq!(added["sheet"]["borderHZones"], 6);
+    assert_eq!(added["sheet"]["borderVZones"], 4);
+
+    let missing_fmt = call_err(
+        &mut doc,
+        METHOD_DRAWING_ADD_SHEET_USING_FORMAT,
+        json!({ "name": "BadSheet", "format": "NoSuchFormat" }),
+    );
+    assert!(missing_fmt.contains("NoSuchFormat"), "{missing_fmt}");
+
+    let dxf_err = DrawingCommandSlice::dispatch_query_with_params(
+        &doc,
+        None,
+        &[],
+        METHOD_DRAWING_EXPORT_DXF,
+        r#"{"path":"out.dxf"}"#,
+    )
+    .expect_err("expected DXF decline")
+    .to_string();
+    assert!(dxf_err.contains("out.dxf"), "{dxf_err}");
+}
+
+#[test]
+fn draft_view_and_extended_dimensions_round_trip() {
+    let mut doc = DrawingDocument::new();
+    let draft = call(
+        &mut doc,
+        &[],
+        METHOD_DRAWING_VIEWS_ADD_DRAFT,
+        json!({ "name": "Draft1", "centerXmm": 100.0, "centerYmm": 120.0, "widthMm": 60.0, "heightMm": 40.0 }),
+    );
+    assert_eq!(draft["view"]["type"], "draft");
+    assert_eq!(draft["view"]["visibleCount"], 4);
+
+    let curves = query(
+        &doc,
+        &[],
+        METHOD_DRAWING_VIEWS_CURVES,
+        json!({ "view": "Draft1" }),
+    );
+    assert_eq!(curves["segments"].as_array().unwrap().len(), 4);
+
+    let ang = call(
+        &mut doc,
+        &[],
+        METHOD_DRAWING_DIMENSIONS_ADD_ANGULAR,
+        json!({ "name": "Ang1", "viewName": "Draft1", "x1": 120.0, "y1": 120.0, "x2": 100.0, "y2": 140.0 }),
+    );
+    assert_eq!(ang["dimension"]["type"], "angular");
+    assert!((ang["dimension"]["valueDeg"].as_f64().unwrap() - 90.0).abs() < 1e-6);
+    assert_eq!(ang["dimension"]["text"], "90.00°");
+
+    let arc = call(
+        &mut doc,
+        &[],
+        METHOD_DRAWING_DIMENSIONS_ADD_ARC_LENGTH,
+        json!({ "name": "Arc1", "viewName": "Draft1", "pickXmm": 110.0, "pickYmm": 120.0 }),
+    );
+    assert_eq!(arc["dimension"]["type"], "arcLength");
+    let expected_arc = std::f64::consts::FRAC_PI_2 * 10.0;
+    assert!((arc["dimension"]["valueMm"].as_f64().unwrap() - expected_arc).abs() < 1e-6);
+
+    let params = vec![("Width".to_owned(), 40.0), ("Height".to_owned(), 30.0)];
+    let retr_list = query(
+        &doc,
+        &params,
+        METHOD_DRAWING_DIMENSIONS_LIST_RETRIEVABLE,
+        json!({ "viewName": "Draft1" }),
+    );
+    assert_eq!(retr_list["dimensions"].as_array().unwrap().len(), 2);
+
+    let retr = call(
+        &mut doc,
+        &params,
+        METHOD_DRAWING_DIMENSIONS_RETRIEVE,
+        json!({ "viewName": "Draft1", "names": ["Width"], "offsetMm": 15.0 }),
+    );
+    let created = retr["dimensions"].as_array().unwrap();
+    assert_eq!(created.len(), 1);
+    assert_eq!(created[0]["retrieved"], true);
+    assert_eq!(created[0]["retrievedFrom"], "Width");
+
+    let bad_draft = call_err(
+        &mut doc,
+        METHOD_DRAWING_VIEWS_ADD_DRAFT,
+        json!({ "name": "Bad", "centerXmm": 10.0, "centerYmm": 10.0, "widthMm": 0.0, "heightMm": 10.0 }),
+    );
+    assert!(bad_draft.contains("positive finite"), "{bad_draft}");
+}
+
+#[test]
+fn markup_annotations_handle_valid_and_invalid_inputs() {
+    let mut doc = DrawingDocument::new();
+    call(
+        &mut doc,
+        &[],
+        METHOD_DRAWING_VIEWS_ADD_DRAFT,
+        json!({ "name": "Front", "centerXmm": 100.0, "centerYmm": 100.0, "widthMm": 50.0, "heightMm": 50.0 }),
+    );
+    let cog = call(
+        &mut doc,
+        &[],
+        METHOD_DRAWING_ANNOTATIONS_ADD_CO_G,
+        json!({ "viewName": "Front" }),
+    );
+    assert_eq!(cog["annotation"]["kind"], "cog");
+    assert_eq!(cog["annotation"]["curveCount"], 4);
+
+    let cm = call(
+        &mut doc,
+        &[],
+        METHOD_DRAWING_ANNOTATIONS_ADD_CENTER_MARKS,
+        json!({ "viewName": "Front" }),
+    );
+    assert_eq!(cm["annotations"][0]["kind"], "centerMark");
+
+    let bal = call(
+        &mut doc,
+        &[],
+        METHOD_DRAWING_ANNOTATIONS_ADD_BALLOON,
+        json!({ "name": "B1", "xmm": 130.0, "ymm": 130.0, "leaderXmm": 110.0, "leaderYmm": 110.0, "item": 3 }),
+    );
+    assert_eq!(bal["annotation"]["kind"], "balloon");
+    assert_eq!(bal["annotation"]["tag"], "3");
+    assert_eq!(bal["annotation"]["curveCount"], 17);
+
+    let ht = call(
+        &mut doc,
+        &[],
+        METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_TABLE,
+        json!({ "viewName": "Front", "xmm": 200.0, "ymm": 180.0 }),
+    );
+    assert_eq!(ht["annotation"]["kind"], "holeTable");
+    assert_eq!(ht["annotation"]["rowCount"], 1);
+
+    let hn = call(
+        &mut doc,
+        &[],
+        METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_NOTES,
+        json!({ "viewName": "Front", "quantity": "combined", "format": "2x Ø8 THRU" }),
+    );
+    assert_eq!(hn["annotation"]["kind"], "holeNote");
+    assert_eq!(hn["annotation"]["tag"], "2x Ø8 THRU");
+
+    let ch = call(
+        &mut doc,
+        &[],
+        METHOD_DRAWING_ANNOTATIONS_ADD_CHAMFER_NOTE,
+        json!({ "viewName": "Front", "edgeA": "e1", "edgeB": "e2" }),
+    );
+    assert_eq!(ch["annotation"]["kind"], "chamferNote");
+
+    let bn = call(
+        &mut doc,
+        &[],
+        METHOD_DRAWING_ANNOTATIONS_ADD_BEND_NOTE,
+        json!({ "viewName": "Front", "bendEdge": "b1" }),
+    );
+    assert_eq!(bn["annotation"]["kind"], "bendNote");
+
+    assert!(
+        call_err(
+            &mut doc,
+            METHOD_DRAWING_ANNOTATIONS_ADD_BALLOON,
+            json!({ "xmm": 10.0, "ymm": 10.0, "item": 0 })
+        )
+        .contains("positive item")
+    );
+    assert!(
+        call_err(
+            &mut doc,
+            METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_NOTES,
+            json!({ "viewName": "Front", "quantity": "bogus" })
+        )
+        .contains("perHole|combined")
+    );
+    assert!(
+        call_err(
+            &mut doc,
+            METHOD_DRAWING_ANNOTATIONS_ADD_CHAMFER_NOTE,
+            json!({ "viewName": "Front", "edgeA": "e1", "edgeB": "" })
+        )
+        .contains("edgeA")
+    );
+    assert!(
+        call_err(
+            &mut doc,
+            METHOD_DRAWING_ANNOTATIONS_ADD_BEND_NOTE,
+            json!({ "viewName": "Front", "bendEdge": "" })
+        )
+        .contains("bendEdge")
+    );
+}

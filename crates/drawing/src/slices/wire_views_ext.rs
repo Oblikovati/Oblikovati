@@ -17,14 +17,18 @@ use crate::{
         to_view_info, wire_err,
     },
 };
-use oblikovati_api::wire::{
-    AddAuxiliaryViewArgs, AddBreakViewArgs, AddBreakoutViewArgs, AddSliceViewArgs, AddViewCropArgs,
-    AlignViewArgs, DrawingCurveSegment, METHOD_DRAWING_VIEWS_ADD_AUXILIARY,
-    METHOD_DRAWING_VIEWS_ADD_BREAK, METHOD_DRAWING_VIEWS_ADD_BREAKOUT,
-    METHOD_DRAWING_VIEWS_ADD_CROP, METHOD_DRAWING_VIEWS_ADD_SLICE, METHOD_DRAWING_VIEWS_ALIGN,
-    METHOD_DRAWING_VIEWS_CURVES, METHOD_DRAWING_VIEWS_REMOVE_CROP,
-    METHOD_DRAWING_VIEWS_SET_DISPLAY, RemoveViewCropArgs, SetViewDisplayArgs, ViewCurvesArgs,
-    ViewCurvesResult, ViewResult,
+use oblikovati_api::{
+    types::{BASE_VIEW_FRONT, DRAWING_VIEW_DRAFT, HIDDEN_LINE_VIEW_STYLE},
+    wire::{
+        AddAuxiliaryViewArgs, AddBreakViewArgs, AddBreakoutViewArgs, AddDraftViewArgs,
+        AddSliceViewArgs, AddViewCropArgs, AlignViewArgs, DrawingCurveSegment,
+        METHOD_DRAWING_VIEWS_ADD_AUXILIARY, METHOD_DRAWING_VIEWS_ADD_BREAK,
+        METHOD_DRAWING_VIEWS_ADD_BREAKOUT, METHOD_DRAWING_VIEWS_ADD_CROP,
+        METHOD_DRAWING_VIEWS_ADD_DRAFT, METHOD_DRAWING_VIEWS_ADD_SLICE, METHOD_DRAWING_VIEWS_ALIGN,
+        METHOD_DRAWING_VIEWS_CURVES, METHOD_DRAWING_VIEWS_REMOVE_CROP,
+        METHOD_DRAWING_VIEWS_SET_DISPLAY, RemoveViewCropArgs, SetViewDisplayArgs, ViewCurvesArgs,
+        ViewCurvesResult, ViewResult,
+    },
 };
 use oblikovati_foundation::DomainError;
 use oblikovati_part::EvaluatedPart;
@@ -43,6 +47,7 @@ pub(super) fn try_dispatch_views_ext(
         METHOD_DRAWING_VIEWS_ADD_CROP => handle_add_crop(doc, src, json),
         METHOD_DRAWING_VIEWS_REMOVE_CROP => handle_remove_crop(doc, src, json),
         METHOD_DRAWING_VIEWS_ADD_SLICE => handle_add_slice(doc, src, json),
+        METHOD_DRAWING_VIEWS_ADD_DRAFT => handle_add_draft(doc, json),
         METHOD_DRAWING_VIEWS_ALIGN => handle_align_view(doc, src, json),
         METHOD_DRAWING_VIEWS_SET_DISPLAY => handle_set_display(doc, src, json),
         METHOD_DRAWING_VIEWS_CURVES => handle_view_curves(doc, src, json),
@@ -58,13 +63,37 @@ pub(super) fn handle_view_curves(
 ) -> Result<String, DomainError> {
     let args: ViewCurvesArgs = decode_json(METHOD_DRAWING_VIEWS_CURVES, json)?;
     let view = find_view(doc, doc.active_sheet(), &args.view)?;
-    let segments = match src {
-        Some(part) => project_view_segments(view, part)?,
-        None => Vec::new(),
+    let segments = if let Some([w, h]) = view.draft_size_mm {
+        draft_box_segments(view.center_x_mm, view.center_y_mm, w, h)
+    } else if let Some(part) = src {
+        project_view_segments(view, part)?
+    } else {
+        Vec::new()
     };
     encode_json(&ViewCurvesResult {
         segments: Some(segments),
     })
+}
+
+fn draft_box_segments(cx: f64, cy: f64, w: f64, h: f64) -> Vec<DrawingCurveSegment> {
+    let (hw, hh) = (w * 0.5, h * 0.5);
+    let c = [
+        [cx - hw, cy - hh],
+        [cx + hw, cy - hh],
+        [cx + hw, cy + hh],
+        [cx - hw, cy + hh],
+    ];
+    (0..4)
+        .map(|i| DrawingCurveSegment {
+            ax: c[i][0],
+            ay: c[i][1],
+            bx: c[(i + 1) % 4][0],
+            by: c[(i + 1) % 4][1],
+            visible: true,
+            kind: "edge".into(),
+            ..DrawingCurveSegment::default()
+        })
+        .collect()
 }
 
 fn project_view_segments(
@@ -383,6 +412,45 @@ fn opt_or_name(raw: &str, fallback: impl FnOnce() -> String) -> String {
     } else {
         raw.to_owned()
     }
+}
+
+fn handle_add_draft(doc: &mut DrawingDocument, json: &str) -> Result<String, DomainError> {
+    let args: AddDraftViewArgs = decode_json(METHOD_DRAWING_VIEWS_ADD_DRAFT, json)?;
+    let def = build_draft_def(doc, &args)?;
+    doc.add_view_definition(doc.active_sheet(), def.clone())
+        .map_err(|e| wire_err("addDraft", e))?;
+    encode_json(&ViewResult {
+        view: to_view_info(&def, [4, 0]),
+    })
+}
+
+fn build_draft_def(
+    doc: &DrawingDocument,
+    args: &AddDraftViewArgs,
+) -> Result<DrawingBaseViewDefinition, DomainError> {
+    validate_draft_size(args.width_mm, args.height_mm)?;
+    let name = next_view_name(doc, &args.name);
+    let mut def = DrawingBaseViewDefinition::new(
+        &name,
+        BASE_VIEW_FRONT,
+        1.0,
+        [args.center_xmm, args.center_ymm],
+    )
+    .map_err(|e| wire_err("addDraft", e))?;
+    def.kind = DRAWING_VIEW_DRAFT;
+    def.style = HIDDEN_LINE_VIEW_STYLE;
+    def.draft_size_mm = Some([args.width_mm, args.height_mm]);
+    Ok(def)
+}
+
+fn validate_draft_size(width_mm: f64, height_mm: f64) -> Result<(), DomainError> {
+    if width_mm.is_finite() && height_mm.is_finite() && width_mm > 0.0 && height_mm > 0.0 {
+        return Ok(());
+    }
+    Err(wire_err(
+        "addDraft",
+        format!("positive finite draft size, got [{width_mm}, {height_mm}]"),
+    ))
 }
 
 fn handle_align_view(

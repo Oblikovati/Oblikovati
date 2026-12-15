@@ -4,3 +4,4 @@
 mod d3_hlr_projection;
 mod derived_views_and_codec;
 mod drawing_slices;
+mod drawing_wire_extended;

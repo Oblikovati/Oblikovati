@@ -17,17 +17,44 @@ pub(super) fn to_dim_info(
     dim: &DrawingDimensionDefinition,
 ) -> DrawingDimensionInfo {
     let style = doc.resolve_dimension_style(dim.style_name.as_deref());
+    let kind_str = dim
+        .wire_type
+        .as_deref()
+        .unwrap_or_else(|| dim_kind_str(dim.kind));
+    let text = format_dim_text(dim, kind_str, &style);
     let mut info = DrawingDimensionInfo {
         name: dim.name.clone(),
-        type_: dim_kind_str(dim.kind).into(),
+        type_: kind_str.into(),
         view_name: dim.view_name.clone(),
         value_mm: dim.model_value_mm,
-        text: dim.format(&style).primary_text,
-        curve_count: 3,
+        value_deg: dim.value_deg,
+        text,
+        curve_count: dim_curve_count(kind_str),
+        retrieved: dim.retrieved_from.is_some(),
+        retrieved_from: dim.retrieved_from.clone().unwrap_or_default(),
         ..DrawingDimensionInfo::default()
     };
     populate_dim_style_fields(&mut info, dim);
     info
+}
+
+fn format_dim_text(
+    dim: &DrawingDimensionDefinition,
+    kind_str: &str,
+    style: &crate::model::DrawingDimensionStyle,
+) -> String {
+    if kind_str == "angular" && !dim.override_displayed_value && !dim.hide_dimension_value {
+        return format!("{:.2}°", dim.value_deg);
+    }
+    dim.format(style).primary_text
+}
+
+fn dim_curve_count(kind_str: &str) -> i64 {
+    match kind_str {
+        "radius" | "diameter" => 2,
+        "ordinate" => 1,
+        _ => 3,
+    }
 }
 
 fn populate_dim_style_fields(info: &mut DrawingDimensionInfo, dim: &DrawingDimensionDefinition) {

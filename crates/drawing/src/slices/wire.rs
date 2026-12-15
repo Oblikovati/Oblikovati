@@ -6,8 +6,11 @@ use crate::{
     projection::DrawingProjectionService,
     slices::{
         wire_annotations_ext::{try_dispatch_annotations_or_sketches, try_dispatch_read_only_ext},
+        wire_annotations_markup::try_dispatch_markup_annotations,
         wire_derived_views::{handle_add_detail, handle_add_projected, handle_add_section},
         wire_dimensions::{handle_list_dimensions, try_dispatch_dimensions},
+        wire_dimensions_ext::{handle_list_retrievable, try_dispatch_dimensions_ext},
+        wire_sheet_formats::{try_dispatch_sheet_format_query, try_dispatch_sheet_formats},
         wire_sheets::{dispatch_sheet_wire, dispatch_style_or_annotation},
         wire_views_ext::{handle_view_curves, try_dispatch_views_ext},
     },
@@ -16,22 +19,23 @@ use oblikovati_api::{
     types::{
         BASE_VIEW_BACK, BASE_VIEW_BOTTOM, BASE_VIEW_FRONT, BASE_VIEW_ISO, BASE_VIEW_LEFT,
         BASE_VIEW_RIGHT, BASE_VIEW_TOP, BaseViewOrientation, DRAWING_VIEW_AUXILIARY,
-        DRAWING_VIEW_BASE, DRAWING_VIEW_DETAIL, DRAWING_VIEW_PROJECTED, DRAWING_VIEW_SECTION,
-        DrawingViewStyle, DrawingViewType, FROM_BASE_VIEW_STYLE, HIDDEN_LINE_REMOVED_VIEW_STYLE,
-        HIDDEN_LINE_VIEW_STYLE, SHADED_HIDDEN_LINE_VIEW_STYLE, SHADED_VIEW_STYLE,
-        WIREFRAME_VIEW_STYLE,
+        DRAWING_VIEW_BASE, DRAWING_VIEW_DETAIL, DRAWING_VIEW_DRAFT, DRAWING_VIEW_PROJECTED,
+        DRAWING_VIEW_SECTION, DrawingViewStyle, DrawingViewType, FROM_BASE_VIEW_STYLE,
+        HIDDEN_LINE_REMOVED_VIEW_STYLE, HIDDEN_LINE_VIEW_STYLE, SHADED_HIDDEN_LINE_VIEW_STYLE,
+        SHADED_VIEW_STYLE, WIREFRAME_VIEW_STYLE,
     },
     wire::{
         AddBaseViewArgs, DeleteViewArgs, DrawingViewInfo, ListDrawingViewsResult,
         METHOD_DRAWING_ADD_DEFAULT_BORDER, METHOD_DRAWING_ADD_SHEET,
-        METHOD_DRAWING_DIMENSIONS_LIST, METHOD_DRAWING_LIST_SHEETS, METHOD_DRAWING_REMOVE_SHEET,
-        METHOD_DRAWING_SET_ACTIVE_SHEET, METHOD_DRAWING_SET_MODEL_REFERENCE,
-        METHOD_DRAWING_SET_SHEET_REVISION, METHOD_DRAWING_SET_TITLE_BLOCK,
-        METHOD_DRAWING_VIEWS_ADD_BASE, METHOD_DRAWING_VIEWS_ADD_DETAIL,
-        METHOD_DRAWING_VIEWS_ADD_PROJECTED, METHOD_DRAWING_VIEWS_ADD_SECTION,
-        METHOD_DRAWING_VIEWS_CURVES, METHOD_DRAWING_VIEWS_DELETE, METHOD_DRAWING_VIEWS_LIST,
-        METHOD_DRAWING_VIEWS_ROTATE, METHOD_DRAWING_VIEWS_SET_LABEL, RotateViewArgs,
-        SetModelReferenceArgs, SetModelReferenceResult, SetViewLabelArgs, ViewResult,
+        METHOD_DRAWING_DIMENSIONS_LIST, METHOD_DRAWING_DIMENSIONS_LIST_RETRIEVABLE,
+        METHOD_DRAWING_LIST_SHEETS, METHOD_DRAWING_REMOVE_SHEET, METHOD_DRAWING_SET_ACTIVE_SHEET,
+        METHOD_DRAWING_SET_MODEL_REFERENCE, METHOD_DRAWING_SET_SHEET_REVISION,
+        METHOD_DRAWING_SET_TITLE_BLOCK, METHOD_DRAWING_VIEWS_ADD_BASE,
+        METHOD_DRAWING_VIEWS_ADD_DETAIL, METHOD_DRAWING_VIEWS_ADD_PROJECTED,
+        METHOD_DRAWING_VIEWS_ADD_SECTION, METHOD_DRAWING_VIEWS_CURVES, METHOD_DRAWING_VIEWS_DELETE,
+        METHOD_DRAWING_VIEWS_LIST, METHOD_DRAWING_VIEWS_ROTATE, METHOD_DRAWING_VIEWS_SET_LABEL,
+        RotateViewArgs, SetModelReferenceArgs, SetModelReferenceResult, SetViewLabelArgs,
+        ViewResult,
     },
 };
 use oblikovati_foundation::DomainError;
@@ -84,16 +88,22 @@ const SHEET_WIRE_METHODS: [&str; 7] = [
 pub(crate) fn dispatch_query(
     doc: &DrawingDocument,
     source_part: Option<&EvaluatedPart>,
+    source_params: &[(String, f64)],
     method: &str,
     request_json: &str,
 ) -> Result<String, DomainError> {
-    if let Some(reply) = try_dispatch_read_only_ext(doc, method, request_json) {
+    if let Some(reply) = try_dispatch_read_only_ext(doc, method, request_json)
+        .or_else(|| try_dispatch_sheet_format_query(method, request_json))
+    {
         return reply;
     }
     match method {
         METHOD_DRAWING_VIEWS_LIST => handle_list_views(doc, source_part),
         METHOD_DRAWING_VIEWS_CURVES => handle_view_curves(doc, source_part, request_json),
         METHOD_DRAWING_DIMENSIONS_LIST => handle_list_dimensions(doc),
+        METHOD_DRAWING_DIMENSIONS_LIST_RETRIEVABLE => {
+            handle_list_retrievable(doc, source_params, request_json)
+        }
         _ => crate::slices::wire_sheets::dispatch_read_only(doc, source_part, method),
     }
 }
@@ -102,6 +112,7 @@ pub(crate) fn dispatch_query(
 pub(crate) fn dispatch_wire(
     doc: &mut DrawingDocument,
     source_part: Option<&EvaluatedPart>,
+    source_params: &[(String, f64)],
     method: &str,
     request_json: &str,
 ) -> Result<String, DomainError> {
@@ -111,7 +122,9 @@ pub(crate) fn dispatch_wire(
     if SHEET_WIRE_METHODS.contains(&method) {
         return dispatch_sheet_wire(doc, method, request_json);
     }
-    if let Some(reply) = try_dispatch_ext_wire(doc, source_part, method, request_json) {
+    if let Some(reply) =
+        try_dispatch_ext_wire(doc, source_part, source_params, method, request_json)
+    {
         return reply;
     }
     dispatch_style_or_annotation(doc, source_part, method, request_json)
@@ -120,12 +133,16 @@ pub(crate) fn dispatch_wire(
 fn try_dispatch_ext_wire(
     doc: &mut DrawingDocument,
     source_part: Option<&EvaluatedPart>,
+    source_params: &[(String, f64)],
     method: &str,
     request_json: &str,
 ) -> Option<Result<String, DomainError>> {
-    try_dispatch_views_ext(doc, source_part, method, request_json)
+    try_dispatch_sheet_formats(doc, method, request_json)
+        .or_else(|| try_dispatch_views_ext(doc, source_part, method, request_json))
         .or_else(|| try_dispatch_dimensions(doc, method, request_json))
+        .or_else(|| try_dispatch_dimensions_ext(doc, source_params, method, request_json))
         .or_else(|| try_dispatch_annotations_or_sketches(doc, method, request_json))
+        .or_else(|| try_dispatch_markup_annotations(doc, method, request_json))
 }
 
 fn dispatch_view_wire(
@@ -303,6 +320,9 @@ pub(super) fn project_counts(
     view: &DrawingBaseViewDefinition,
     source_part: Option<&EvaluatedPart>,
 ) -> Result<[usize; 2], DomainError> {
+    if view.draft_size_mm.is_some() {
+        return Ok([4, 0]);
+    }
     let Some(part) = source_part else {
         return Ok([0, 0]);
     };
@@ -357,6 +377,9 @@ fn view_type_name(kind: DrawingViewType) -> &'static str {
     }
     if kind == DRAWING_VIEW_AUXILIARY {
         return "auxiliary";
+    }
+    if kind == DRAWING_VIEW_DRAFT {
+        return "draft";
     }
     if kind == DRAWING_VIEW_BASE {
         return "base";

@@ -7,9 +7,12 @@ mod spec_table_views;
 mod tool;
 mod wire;
 mod wire_annotations_ext;
+mod wire_annotations_markup;
 mod wire_derived_views;
 mod wire_dimensions;
+mod wire_dimensions_ext;
 mod wire_dimensions_fmt;
+mod wire_sheet_formats;
 mod wire_sheets;
 mod wire_views_ext;
 
@@ -200,7 +203,29 @@ impl DrawingCommandSlice {
         method: &str,
         request_json: &str,
     ) -> Result<String, DomainError> {
-        wire::dispatch_wire(doc, source_part, method, request_json)
+        wire::dispatch_wire(doc, source_part, &[], method, request_json)
+    }
+
+    /// Dispatch a `drawing.*` wire request with source-part retrievable parameters `(name, value_mm)`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// fn run(doc: &mut DrawingDocument) {
+    ///     let params = vec![("d0".to_owned(), 40.0)];
+    ///     let _ = DrawingCommandSlice::dispatch_wire_with_params(
+    ///         doc, None, &params, "drawingDimensions.retrieve", r#"{"viewName":"Front"}"#,
+    ///     );
+    /// }
+    /// ```
+    pub fn dispatch_wire_with_params(
+        doc: &mut DrawingDocument,
+        source_part: Option<&EvaluatedPart>,
+        source_params: &[(String, f64)],
+        method: &str,
+        request_json: &str,
+    ) -> Result<String, DomainError> {
+        wire::dispatch_wire(doc, source_part, source_params, method, request_json)
     }
 
     /// Dispatch a read-only `drawing.*` wire query without mutating the document.
@@ -218,7 +243,29 @@ impl DrawingCommandSlice {
         method: &str,
         request_json: &str,
     ) -> Result<String, DomainError> {
-        wire::dispatch_query(doc, source_part, method, request_json)
+        wire::dispatch_query(doc, source_part, &[], method, request_json)
+    }
+
+    /// Dispatch a read-only `drawing.*` query with source-part retrievable parameters `(name, value_mm)`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+    /// fn query(doc: &DrawingDocument) {
+    ///     let params = vec![("d0".to_owned(), 40.0)];
+    ///     let _ = DrawingCommandSlice::dispatch_query_with_params(
+    ///         doc, None, &params, "drawingDimensions.listRetrievable", r#"{"viewName":"Front"}"#,
+    ///     );
+    /// }
+    /// ```
+    pub fn dispatch_query_with_params(
+        doc: &DrawingDocument,
+        source_part: Option<&EvaluatedPart>,
+        source_params: &[(String, f64)],
+        method: &str,
+        request_json: &str,
+    ) -> Result<String, DomainError> {
+        wire::dispatch_query(doc, source_part, source_params, method, request_json)
     }
 }
 
