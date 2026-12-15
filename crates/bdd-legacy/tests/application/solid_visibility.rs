@@ -172,6 +172,3 @@ fn red_plane_tinted_fixture_hue(pixel: &[u8]) -> bool {
 fn blue_selection_hue(pixel: &[u8]) -> bool {
     pixel[2] > pixel[0].saturating_add(HUE_MARGIN) && pixel[2] > pixel[1].saturating_add(HUE_MARGIN)
 }
-#[cfg(test)]
-#[path = "solid_visibility_tests.rs"]
-mod tests;

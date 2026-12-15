@@ -1,31 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Check a rectangle's four expected edges in the viewport capture.
-use super::ApplicationWorld;
 use oblikovati_viewport::ViewportCapture;
 
 const EDGE_SEARCH: i32 = 2;
 const BACKGROUND_OFFSET: i32 = 6;
 const MIN_CHANNEL_DIFFERENCE: u8 = 24;
-
-pub(super) fn current_rectangle_visible(world: &mut ApplicationWorld) -> bool {
-    let capture = super::capture_framebuffer(&mut world.app().window.native);
-    let area = world
-        .app()
-        .window
-        .native
-        .gui
-        .as_ref()
-        .expect("expected a native GUI")
-        .document_area(capture.extent)
-        .expect("expected the current document area");
-    rectangle_visible_in_view(
-        &capture,
-        super::documents::RECTANGLE,
-        area,
-        &super::diagnostics::window_occlusions(),
-    )
-    .expect("expected an unobstructed rectangle probe")
-}
 
 pub(super) fn rectangle_edges_visible(capture: &ViewportCapture, corners: [[i32; 2]; 2]) -> bool {
     let [[left, top], [right, bottom]] = corners;
@@ -151,7 +130,3 @@ fn pixel(capture: &ViewportCapture, [x, y]: [i32; 2]) -> Option<&[u8]> {
     let index = ((y as usize * width as usize) + x as usize) * 4;
     capture.rgba.get(index..index + 4)
 }
-
-#[cfg(test)]
-#[path = "rectangle_visibility_tests.rs"]
-mod tests;

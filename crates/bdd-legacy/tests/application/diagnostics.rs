@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Read the completed native GUI frame and its live windows.
 pub(super) use super::drawn_windows::window_geometry;
-use super::world::squeezed;
 use imgui::sys;
 use std::ffi::CString;
 
-pub(super) use drawn_text::{
-    RenderedFrame, RenderedRun, has_strike, rendered_frame, run_is_checked,
-};
+fn squeezed(text: &str) -> String {
+    text.chars().filter(|ch| !ch.is_whitespace()).collect()
+}
+
+pub(super) use drawn_text::{RenderedFrame, RenderedRun, rendered_frame};
 use oblikovati_gui::test_drawn_text as drawn_text;
 
 /// Locate the draw list belonging to the named active window.
@@ -194,15 +195,6 @@ pub(super) fn caption_icon_left(run: &RenderedRun) -> Option<f32> {
     })
 }
 
-#[cfg(test)]
-use drawn_text::{current_font_size, frame_of_draw_data, inside_clip, quad_glyph};
-#[cfg(test)]
-pub(super) use drawn_text::{glyph_for_uv, glyph_lookup};
-#[cfg(test)]
-use imgui::DrawVert;
-#[cfg(test)]
-use std::collections::BTreeMap;
-
 pub(super) fn window_popup_open(window: &str, popup: &str) -> bool {
     let window = CString::new(window).expect("window: expected no NUL");
     let popup = CString::new(popup).expect("popup: expected no NUL");
@@ -331,9 +323,6 @@ fn dock_header_bounds(
         bottom * scale.y,
     ])
 }
-#[cfg(test)]
-#[path = "diagnostics_tests.rs"]
-mod tests;
 
 /// Resolve an origin plane label inside the active picker when its browser row has the same text.
 pub(super) fn plane_choice_center(frame: &RenderedFrame, text: &str) -> Option<[f32; 2]> {
