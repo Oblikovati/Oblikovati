@@ -153,7 +153,10 @@ impl BddWorld {
                 crate::input::NativeOsInput::probe_accessibility_bus();
         }
         #[cfg(not(target_os = "linux"))]
-        let _ = (mode, proc);
+        if mode == LaunchMode::LiveWindowTcp {
+            self.shell.os_window = Some(probe_non_linux_window(proc));
+            self.shell.accessibility_bus_available = true;
+        }
         Ok(())
     }
 
@@ -187,7 +190,7 @@ impl BddWorld {
         {
             return Ok(staged);
         }
-        let dest = dir.join(relative);
+        let dest = join_normalized(dir, relative);
         copy_single_fixture(&source, &dest)?;
         Ok(dest)
     }
@@ -434,4 +437,38 @@ fn copy_dir_entry(src: &Path, target: &Path) -> Result<(), String> {
     std::fs::copy(src, target)
         .map_err(|e| format!("copy {} -> {}: {e}", src.display(), target.display()))?;
     Ok(())
+}
+
+fn join_normalized(root: &Path, relative: &str) -> PathBuf {
+    let mut out = root.to_path_buf();
+    for segment in relative.split(['/', '\\']).filter(|s| !s.is_empty()) {
+        out.push(segment);
+    }
+    out
+}
+
+#[cfg(not(target_os = "linux"))]
+fn probe_non_linux_window(proc: &AppProcess) -> OsWindowInfo {
+    let frame = crate::a11y::query_widgets(proc.pid())
+        .ok()
+        .and_then(|nodes| {
+            nodes
+                .into_iter()
+                .find(|n| matches!(n.role.as_str(), "frame" | "window") && n.bounds.is_some())
+        });
+    let (x, y, width, height, title) = match frame {
+        Some(node) => {
+            let [bx, by, bw, bh] = node.bounds.unwrap_or([0.0, 0.0, 1440.0, 900.0]);
+            (bx as i16, by as i16, bw as u16, bh as u16, node.name)
+        }
+        None => (0, 0, 1440, 900, "Oblikovati".to_owned()),
+    };
+    OsWindowInfo {
+        window_id: proc.pid(),
+        title,
+        x,
+        y,
+        width: width.max(64),
+        height: height.max(64),
+    }
 }
