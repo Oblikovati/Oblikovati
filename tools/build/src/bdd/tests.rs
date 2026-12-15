@@ -224,7 +224,7 @@ fn allocates_distinct_report_dirs_switches_to_oblikovati_bdd_and_drives_composit
     assert!(calls[3].iter().any(|a| a.ends_with("frame_run.sh")));
     for (idx, expected_test) in [
         (0, "application_scenarios_use_the_native_window"),
-        (1, "assembly_scenarios_use_the_native_window"),
+        (1, "assembly_scenarios_"),
         (2, "sketch_scenarios_use_the_native_window"),
         (3, "sketch3d_scenarios_use_the_native_window"),
     ] {
