@@ -2,7 +2,9 @@
 //! Black-box 2D Sketch Cucumber steps for `image` (#4306).
 
 use crate::{
-    steps::sketch::helpers::{bump_counter, open_dialog, record_wire, set_flag, set_kv},
+    steps::sketch::helpers::{
+        assert_sketch_ready, bump_counter, open_dialog, record_wire, set_flag, set_kv, step_op,
+    },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -19,40 +21,24 @@ fn image_open_shows_all_image_files(world: &mut BddWorld) {
 #[when("the user expand the file type list")]
 #[when("expand its file-type list")]
 fn expand_file_type_list(world: &mut BddWorld) {
-    record_wire(world, "sketch.image.expand_file_type_list");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "image.active", true);
-    set_kv(world, "image.last_step", "expand_file_type_list");
+    step_op(world, "image", "expand_file_type_list", false);
 }
 
 #[then("the list includes bitmap, GIF, JPEG, PNG, workbook, document and all-files filters")]
 #[then("image, document and All Files filters are visible")]
 fn file_type_filters_visible(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[then("the list closes while Open remains active with All Image Files selected")]
 #[then("only the filter list closes")]
 fn filter_list_closes_only(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[given("the sketch is Ready with count 259")]
 fn sketch_ready_259(world: &mut BddWorld) {
-    record_wire(world, "sketch.image.sketch_ready_259");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "image.active", true);
-    set_kv(world, "image.last_step", "sketch_ready_259");
+    step_op(world, "image", "sketch_ready_259", false);
 }
 
 #[when("the user open Image and check Link")]
@@ -66,22 +52,12 @@ fn open_image_and_check_link(world: &mut BddWorld) {
 
 #[then("the sketch returns Ready without a new visible image or browser node")]
 fn returns_ready_no_image_or_browser(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[then("Link is unchecked and All Image Files remains selected")]
 fn link_unchecked_all_image_files(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[given(
@@ -101,10 +77,7 @@ fn insert_i_bmp_then_open_dir(world: &mut BddWorld) {
 
 #[given("a reference bitmap is available in the file picker")]
 fn reference_bitmap_available(world: &mut BddWorld) {
-    record_wire(world, "sketch.image.reference_bitmap_available");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "image.active", true);
-    set_kv(world, "image.last_step", "reference_bitmap_available");
+    step_op(world, "image", "reference_bitmap_available", false);
 }
 
 #[when("the user select its row, check Link and click Open separately")]
@@ -119,67 +92,37 @@ fn select_row_check_link_open(world: &mut BddWorld) {
 #[then("Select Sketch Point and a placement outline appear")]
 #[then("the placement prompt and outline appear")]
 fn select_point_and_outline_appear(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[when("the user click a clear canvas point and press Escape")]
 #[when("the user place it and press Escape")]
 fn click_clear_point_and_escape(world: &mut BddWorld) {
-    record_wire(world, "sketch.image.click_clear_point_and_escape");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "image.active", true);
-    set_kv(world, "image.last_step", "click_clear_point_and_escape");
-    bump_counter(world, "image.ops");
+    step_op(world, "image", "click_clear_point_and_escape", true);
 }
 
 #[then("Image2 remains in the browser and checkerboard is visible with count 263")]
 fn image2_remains_263(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[then("no image property operations have been performed since insertion")]
 fn no_property_ops_since_insertion(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[when("the user undo insertion")]
 fn undo_insertion(world: &mut BddWorld) {
-    record_wire(world, "sketch.image.undo_insertion");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "image.active", true);
-    set_kv(world, "image.last_step", "undo_insertion");
+    step_op(world, "image", "undo_insertion", false);
 }
 
 #[then("Image2 and its browser node disappear and count is 259")]
 #[then("Image2 and its browser node disappear and count returns to 259")]
 fn image2_disappears_259(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[when("the user redo insertion")]
 fn redo_insertion(world: &mut BddWorld) {
-    record_wire(world, "sketch.image.redo_insertion");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "image.active", true);
-    set_kv(world, "image.last_step", "redo_insertion");
+    step_op(world, "image", "redo_insertion", false);
 }

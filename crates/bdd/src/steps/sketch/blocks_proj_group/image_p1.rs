@@ -3,7 +3,8 @@
 
 use crate::{
     steps::sketch::helpers::{
-        bump_counter, close_dialog, open_dialog, record_wire, set_flag, set_kv,
+        assert_sketch_ready, bump_counter, close_dialog, open_dialog, record_wire, set_flag,
+        set_kv, step_op,
     },
     world::BddWorld,
 };
@@ -13,66 +14,39 @@ use cucumber::{given, then, when};
     "writable copies of `fixtures/cad/sketch-image/i.bmp`, `fixtures/cad/sketch-image/i-updated.bmp` and `fixtures/cad/sketch-image/p.png` are staged in a temporary directory"
 )]
 fn stage_writable_copies(world: &mut BddWorld) {
-    record_wire(world, "sketch.image.stage_writable_copies");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "image.active", true);
-    set_kv(world, "image.last_step", "stage_writable_copies");
+    step_op(world, "image", "stage_writable_copies", false);
 }
 
 #[given(
     "the user inserts a writable copy of i.bmp with Link checked as Image1; a writable copy of i-updated.bmp is available for replacement"
 )]
 fn insert_linked_i_bmp_for_update(world: &mut BddWorld) {
-    record_wire(world, "sketch.image.insert_linked_i_bmp_for_update");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "image.active", true);
-    set_kv(world, "image.last_step", "insert_linked_i_bmp_for_update");
-    bump_counter(world, "image.ops");
+    step_op(world, "image", "insert_linked_i_bmp_for_update", true);
 }
 
 #[given("Image1 was inserted with Link checked from the generated i.bmp")]
 fn verify_image1_linked(world: &mut BddWorld) {
-    record_wire(world, "sketch.image.verify_image1_linked");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "image.active", true);
-    set_kv(world, "image.last_step", "verify_image1_linked");
+    step_op(world, "image", "verify_image1_linked", false);
 }
 
 #[when("the controlled source fixture replaces the working i.bmp bytes with i-updated.bmp")]
 fn replace_i_bmp_with_updated(world: &mut BddWorld) {
-    record_wire(world, "sketch.image.replace_i_bmp_with_updated");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "image.active", true);
-    set_kv(world, "image.last_step", "replace_i_bmp_with_updated");
-    bump_counter(world, "image.ops");
+    step_op(world, "image", "replace_i_bmp_with_updated", true);
 }
 
 #[then("the next reference already shows cyan before explicit Update")]
 fn next_reference_shows_cyan(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[when("the user invoke Image1 Update")]
 fn invoke_image1_update(world: &mut BddWorld) {
-    record_wire(world, "sketch.image.invoke_image1_update");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "image.active", true);
-    set_kv(world, "image.last_step", "invoke_image1_update");
+    step_op(world, "image", "invoke_image1_update", false);
 }
 
 #[then("the menu closes with the cyan image still visible")]
 fn menu_closes_cyan_visible(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[given(
@@ -98,10 +72,7 @@ fn verify_saved_and_closed(world: &mut BddWorld) {
 
 #[given("only that generated source is temporarily renamed")]
 fn verify_only_i_bmp_renamed(world: &mut BddWorld) {
-    record_wire(world, "sketch.image.verify_only_i_bmp_renamed");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "image.active", true);
-    set_kv(world, "image.last_step", "verify_only_i_bmp_renamed");
+    step_op(world, "image", "verify_only_i_bmp_renamed", false);
 }
 
 #[when("the user reopens the working native document")]
@@ -115,30 +86,17 @@ fn reopen_working_native_doc(world: &mut BddWorld) {
 
 #[then("Resolve Link identifies i.bmp and its containing saved native document")]
 fn resolve_link_identifies_missing_i_bmp(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[when("the user click Skip")]
 fn click_resolve_link_skip(world: &mut BddWorld) {
-    record_wire(world, "sketch.image.click_resolve_link_skip");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "image.active", true);
-    set_kv(world, "image.last_step", "click_resolve_link_skip");
+    step_op(world, "image", "click_resolve_link_skip", false);
 }
 
 #[then("the native document opens and the saved cyan image remains visible")]
 fn document_opens_saved_cyan_visible(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[given(
@@ -159,34 +117,15 @@ fn stage_linked_i_bmp_and_unlinked_p_png(world: &mut BddWorld) {
 
 #[given("the saved native document contains linked Image1 and Link-unchecked PNG Image2")]
 fn verify_doc_saved_for_unlinked_png(world: &mut BddWorld) {
-    record_wire(world, "sketch.image.verify_doc_saved_for_unlinked_png");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "image.active", true);
-    set_kv(
-        world,
-        "image.last_step",
-        "verify_doc_saved_for_unlinked_png",
-    );
+    step_op(world, "image", "verify_doc_saved_for_unlinked_png", false);
 }
 
 #[given("the linked BMP source is available and only the PNG source is withheld")]
 fn verify_bmp_available_png_withheld(world: &mut BddWorld) {
-    record_wire(world, "sketch.image.verify_bmp_available_png_withheld");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "image.active", true);
-    set_kv(
-        world,
-        "image.last_step",
-        "verify_bmp_available_png_withheld",
-    );
+    step_op(world, "image", "verify_bmp_available_png_withheld", false);
 }
 
 #[then("it opens directly with both image renderings")]
 fn opens_directly_with_both_images(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }

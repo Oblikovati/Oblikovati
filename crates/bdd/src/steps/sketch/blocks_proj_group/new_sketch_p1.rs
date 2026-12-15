@@ -2,17 +2,16 @@
 //! Black-box 2D Sketch Cucumber steps for `new-sketch` (#4306).
 
 use crate::{
-    steps::sketch::helpers::{bump_counter, open_dialog, record_wire, set_flag, set_kv},
+    steps::sketch::helpers::{
+        assert_sketch_ready, open_dialog, record_wire, set_flag, set_kv, step_op,
+    },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 
 #[given("a part with a sketch that no feature uses")]
 fn part_with_unused_sketch(world: &mut BddWorld) {
-    record_wire(world, "sketch.new_sketch.part_with_unused_sketch");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "new_sketch.active", true);
-    set_kv(world, "new_sketch.last_step", "part_with_unused_sketch");
+    step_op(world, "new_sketch", "part_with_unused_sketch", false);
 }
 
 #[when("the user right-clicks the sketch in the browser and chooses Delete")]
@@ -30,111 +29,64 @@ fn right_click_sketch_and_delete(world: &mut BddWorld) {
 
 #[then("the sketch is removed from the browser and the viewport")]
 fn sketch_removed_from_browser_and_viewport(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[then("Undo restores it")]
 fn undo_restores_deleted_sketch(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[given("a part whose first extrusion consumes a sketch")]
 fn part_with_extrusion_consuming_sketch(world: &mut BddWorld) {
-    record_wire(
+    step_op(
         world,
-        "sketch.new_sketch.part_with_extrusion_consuming_sketch",
-    );
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "new_sketch.active", true);
-    set_kv(
-        world,
-        "new_sketch.last_step",
+        "new_sketch",
         "part_with_extrusion_consuming_sketch",
+        false,
     );
 }
 
 #[when("the user deletes that sketch")]
 fn delete_consumed_sketch(world: &mut BddWorld) {
-    record_wire(world, "sketch.new_sketch.delete_consumed_sketch");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "new_sketch.active", true);
-    set_kv(world, "new_sketch.last_step", "delete_consumed_sketch");
+    step_op(world, "new_sketch", "delete_consumed_sketch", false);
 }
 
 #[then(
     "the application states that the dependent feature will be affected and asks for confirmation"
 )]
 fn dependent_feature_confirmation_shown(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[then("cancelling leaves the sketch and the feature unchanged")]
 fn cancelling_leaves_sketch_and_feature_unchanged(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[given("isolated Part3 contains a 10 mm rectangular extrusion")]
 fn part_with_extrusion(world: &mut BddWorld) {
-    record_wire(world, "sketch.new_sketch.part_with_extrusion");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "new_sketch.active", true);
-    set_kv(world, "new_sketch.last_step", "part_with_extrusion");
+    step_op(world, "new_sketch", "part_with_extrusion", false);
 }
 
 #[when("the user invoke Start 2D Sketch and select its broad planar face")]
 fn select_face_for_sketch(world: &mut BddWorld) {
-    record_wire(world, "sketch.new_sketch.select_face_for_sketch");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "new_sketch.active", true);
-    set_kv(world, "new_sketch.last_step", "select_face_for_sketch");
+    step_op(world, "new_sketch", "select_face_for_sketch", false);
 }
 
 #[then("FRONT view and empty Fully Constrained status are displayed")]
 fn face_sketch_view(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[when("the user choose Finish Sketch")]
 fn finish_face_sketch(world: &mut BddWorld) {
-    record_wire(world, "sketch.new_sketch.finish_face_sketch");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "new_sketch.active", true);
-    set_kv(world, "new_sketch.last_step", "finish_face_sketch");
+    step_op(world, "new_sketch", "finish_face_sketch", false);
 }
 
 #[then("Sketch2 is retained beside Extrusion1")]
 fn retained_face_sketch(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[given(
@@ -151,24 +103,12 @@ fn open_planar_empty_xy(world: &mut BddWorld) {
 
 #[given("the user starts a 2D sketch and selects XZ Plane to create empty Sketch2")]
 fn start_xz_sketch2(world: &mut BddWorld) {
-    record_wire(world, "sketch.new_sketch.start_xz_sketch2");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "new_sketch.active", true);
-    set_kv(world, "new_sketch.last_step", "start_xz_sketch2");
-    bump_counter(world, "new_sketch.ops");
+    step_op(world, "new_sketch", "start_xz_sketch2", true);
 }
 
 #[given("the user creates empty Sketch2 on XZ Plane and chooses Finish Sketch")]
 fn create_and_finish_xz_sketch2(world: &mut BddWorld) {
-    record_wire(world, "sketch.new_sketch.create_and_finish_xz_sketch2");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "new_sketch.active", true);
-    set_kv(
-        world,
-        "new_sketch.last_step",
-        "create_and_finish_xz_sketch2",
-    );
-    bump_counter(world, "new_sketch.ops");
+    step_op(world, "new_sketch", "create_and_finish_xz_sketch2", true);
 }
 
 #[given("`fixtures/cad/new-sketch/two-empty.opd` is open with Sketch1 and Sketch2")]

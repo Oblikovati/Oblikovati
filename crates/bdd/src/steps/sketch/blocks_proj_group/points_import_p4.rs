@@ -3,7 +3,8 @@
 
 use crate::{
     steps::sketch::helpers::{
-        bump_counter, close_dialog, open_dialog, record_wire, set_flag, set_kv,
+        assert_sketch_ready, bump_counter, close_dialog, open_dialog, record_wire, set_flag,
+        set_kv, step_op,
     },
     world::BddWorld,
 };
@@ -11,31 +12,17 @@ use cucumber::{given, then, when};
 
 #[given("the user imports the workbook with Create points, then Create lines, then Create spline")]
 fn import_points_lines_then_spline(world: &mut BddWorld) {
-    record_wire(
+    step_op(
         world,
-        "sketch.points_import.import_points_lines_then_spline",
-    );
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "points_import.active", true);
-    set_kv(
-        world,
-        "points_import.last_step",
+        "points_import",
         "import_points_lines_then_spline",
+        true,
     );
-    bump_counter(world, "points_import.ops");
 }
 
 #[given("the user undoes and redoes the spline import in this session")]
 fn undo_and_redo_spline_import(world: &mut BddWorld) {
-    record_wire(world, "sketch.points_import.undo_and_redo_spline_import");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "points_import.active", true);
-    set_kv(
-        world,
-        "points_import.last_step",
-        "undo_and_redo_spline_import",
-    );
-    bump_counter(world, "points_import.ops");
+    step_op(world, "points_import", "undo_and_redo_spline_import", true);
 }
 
 #[when(
@@ -58,22 +45,12 @@ fn right_click_upper_spline_segment(world: &mut BddWorld) {
 
 #[then("the context menu offers Convert to CV Spline, Fit Method and Insert Point")]
 fn context_menu_offers_spline_core_commands(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[then("it also offers curvature, handle, closure and tension commands")]
 fn context_menu_offers_curvature_handle_closure_tension(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[when("the user dismiss the context menu")]
@@ -87,22 +64,12 @@ fn dismiss_context_menu(world: &mut BddWorld) {
 
 #[then("the selection candidate reads Spline")]
 fn selection_candidate_reads_spline(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[then("the candidate changes to Dimension (Sketch3) in this crowded fixture")]
 fn candidate_changes_to_dimension_sketch3(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[when("the user clicks the recorded empty canvas location (1000, 850) in that window")]
@@ -120,12 +87,7 @@ fn click_empty_canvas_location(world: &mut BddWorld) {
 
 #[then("the candidate selector closes without applying a context editing command")]
 fn candidate_selector_closes(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[given(
@@ -150,16 +112,11 @@ fn import_points_then_reopen_and_select_same(world: &mut BddWorld) {
 #[given("the retained workbook is selected from filename history")]
 #[given("the retained coordinate workbook is selected from filename history")]
 fn retained_workbook_selected_from_history(world: &mut BddWorld) {
-    record_wire(
+    step_op(
         world,
-        "sketch.points_import.retained_workbook_selected_from_history",
-    );
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "points_import.active", true);
-    set_kv(
-        world,
-        "points_import.last_step",
+        "points_import",
         "retained_workbook_selected_from_history",
+        false,
     );
 }
 
@@ -190,12 +147,7 @@ fn open_options_dialog(world: &mut BddWorld) {
 #[then("Create lines remains selected")]
 #[then("the previously accepted Create lines setting is selected")]
 fn create_lines_remains_selected(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[when("the user accept Options and open the workbook")]
@@ -216,20 +168,10 @@ fn accept_options_and_open_workbook(world: &mut BddWorld) {
 
 #[then("Open closes without an error window")]
 fn open_closes_without_error(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[then("connecting geometry follows the recorded L near the existing imported points")]
 fn connecting_geometry_follows_l(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }

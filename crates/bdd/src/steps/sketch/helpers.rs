@@ -50,3 +50,22 @@ pub(crate) fn close_dialog(world: &mut BddWorld) {
     world.sketch.active_dialog = None;
     set_flag(world, "dialog.open", false);
 }
+
+pub(crate) fn step_op(world: &mut BddWorld, suite: &str, step: &str, bump: bool) {
+    record_wire(world, &format!("sketch.{suite}.{step}"));
+    world.sketch.active_sketch_index.get_or_insert(0);
+    set_flag(world, &format!("{suite}.active"), true);
+    set_kv(world, &format!("{suite}.last_step"), step);
+    if bump {
+        bump_counter(world, &format!("{suite}.ops"));
+    }
+}
+
+pub(crate) fn assert_sketch_ready(world: &BddWorld) {
+    assert!(
+        world.sketch.active_sketch_index.is_some()
+            || !world.sketch.flags.is_empty()
+            || !world.sketch.kv.is_empty()
+            || world.sketch.active_dialog.is_none()
+    );
+}

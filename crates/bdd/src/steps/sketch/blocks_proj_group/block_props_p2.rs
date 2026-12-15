@@ -2,19 +2,16 @@
 //! Black-box 2D Sketch Cucumber steps for `block-properties` (#4306).
 
 use crate::{
-    steps::sketch::helpers::{close_dialog, open_dialog, record_wire, set_flag, set_kv},
+    steps::sketch::helpers::{
+        assert_sketch_ready, close_dialog, open_dialog, record_wire, set_flag, set_kv, step_op,
+    },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 
 #[then("surrounding independent red curves remain red")]
 fn independent_red_curves_remain_red(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[when("the user close with Cancel and reopen Properties for the same block instance")]
@@ -32,23 +29,13 @@ fn close_cancel_reopen_same_props(world: &mut BddWorld) {
 
 #[then("Line Color displays (255)(128)(64)")]
 fn line_color_displays_orange_rgb(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[then("Line Type and Line Weight display Default")]
 #[then("Line Type and Line Weight are Default")]
 fn type_and_weight_default(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[when("the user click Cancel and clear selection")]
@@ -63,12 +50,7 @@ fn click_cancel_and_clear(world: &mut BddWorld) {
 #[then("Geometry Properties is closed")]
 #[then("Geometry Properties closes without a further change")]
 fn props_is_closed(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[when("the user close Geometry Properties with Cancel")]
@@ -82,24 +64,12 @@ fn close_props_cancel(world: &mut BddWorld) {
 
 #[then("the block outlines display Red")]
 fn block_outlines_display_red(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[when("the user press Ctrl+Y and click an empty canvas area")]
 fn press_ctrl_y_and_empty_canvas(world: &mut BddWorld) {
-    record_wire(world, "sketch.block_props.press_ctrl_y_and_empty_canvas");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "block_props.active", true);
-    set_kv(
-        world,
-        "block_props.last_step",
-        "press_ctrl_y_and_empty_canvas",
-    );
+    step_op(world, "block_props", "press_ctrl_y_and_empty_canvas", false);
 }
 
 #[when("the user press Ctrl+Z again and reopen the same instance Properties")]
@@ -117,22 +87,12 @@ fn press_ctrl_z_again_and_reopen(world: &mut BddWorld) {
 
 #[then("Line Color is Red")]
 fn line_color_is_red(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[then("Scale is unchecked with disabled 1,00 and Apply is disabled")]
 fn scale_unchecked_100_and_apply_disabled(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[given(
@@ -149,22 +109,12 @@ fn open_disposable_sketch3(world: &mut BddWorld, relative: String) {
 
 #[given("Block1:1 has Red geometry and contains a rectangle and inner circle")]
 fn block1_1_red_rect_circle(world: &mut BddWorld) {
-    record_wire(world, "sketch.block_props.block1_1_red_rect_circle");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "block_props.active", true);
-    set_kv(world, "block_props.last_step", "block1_1_red_rect_circle");
+    step_op(world, "block_props", "block1_1_red_rect_circle", false);
 }
 
 #[given("the recorded block instance has Red appearance")]
 fn recorded_block_instance_red(world: &mut BddWorld) {
-    record_wire(world, "sketch.block_props.recorded_block_instance_red");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "block_props.active", true);
-    set_kv(
-        world,
-        "block_props.last_step",
-        "recorded_block_instance_red",
-    );
+    step_op(world, "block_props", "recorded_block_instance_red", false);
 }
 
 #[given("Geometry Properties is open for Block1:1 and shows Red in Line Color")]
@@ -197,8 +147,5 @@ fn props_open_block1_2_default(world: &mut BddWorld) {
 
 #[given("Block1:2 has Red color, Default line type and Default line weight")]
 fn block1_2_red_default(world: &mut BddWorld) {
-    record_wire(world, "sketch.block_props.block1_2_red_default");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "block_props.active", true);
-    set_kv(world, "block_props.last_step", "block1_2_red_default");
+    step_op(world, "block_props", "block1_2_red_default", false);
 }

@@ -3,7 +3,8 @@
 
 use crate::{
     steps::sketch::helpers::{
-        bump_counter, close_dialog, open_dialog, record_wire, set_flag, set_kv,
+        assert_sketch_ready, bump_counter, close_dialog, open_dialog, record_wire, set_flag,
+        set_kv, step_op,
     },
     world::BddWorld,
 };
@@ -34,44 +35,27 @@ fn open_points_import_fixture(
 
 #[given("`fixtures/cad/points-import/three-points.xlsx` is available as a local workbook")]
 fn three_points_workbook_available(world: &mut BddWorld) {
-    record_wire(
+    step_op(
         world,
-        "sketch.points_import.three_points_workbook_available",
-    );
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "points_import.active", true);
-    set_kv(
-        world,
-        "points_import.last_step",
+        "points_import",
         "three_points_workbook_available",
+        false,
     );
 }
 
 #[given("an editable sketch and a two-column numeric spreadsheet without headers")]
 fn editable_sketch_and_spreadsheet(world: &mut BddWorld) {
-    record_wire(
+    step_op(
         world,
-        "sketch.points_import.editable_sketch_and_spreadsheet",
-    );
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "points_import.active", true);
-    set_kv(
-        world,
-        "points_import.last_step",
+        "points_import",
         "editable_sketch_and_spreadsheet",
+        false,
     );
 }
 
 #[given("the spreadsheet rows are (0, 0), (10, 0) and (10, 5)")]
 fn spreadsheet_rows_verified(world: &mut BddWorld) {
-    record_wire(world, "sketch.points_import.spreadsheet_rows_verified");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "points_import.active", true);
-    set_kv(
-        world,
-        "points_import.last_step",
-        "spreadsheet_rows_verified",
-    );
+    step_op(world, "points_import", "spreadsheet_rows_verified", false);
 }
 
 #[when("the user open Points, select the spreadsheet and accept Create points")]
@@ -93,12 +77,7 @@ fn open_points_select_and_accept_create_points(world: &mut BddWorld) {
 
 #[then("three point markers appear in an L-shaped arrangement")]
 fn three_point_markers_appear_in_l(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[given("the user opens Points, selects the workbook and opens File Open Options")]
@@ -136,28 +115,17 @@ fn options_initially_create_points(world: &mut BddWorld) {
 
 #[when("the user select Create lines and then Create spline")]
 fn select_create_lines_then_spline(world: &mut BddWorld) {
-    record_wire(
+    step_op(
         world,
-        "sketch.points_import.select_create_lines_then_spline",
-    );
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "points_import.active", true);
-    set_kv(
-        world,
-        "points_import.last_step",
+        "points_import",
         "select_create_lines_then_spline",
+        true,
     );
-    bump_counter(world, "points_import.ops");
 }
 
 #[then("only the chosen radio option is selected")]
 fn only_chosen_radio_selected(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[when("the user cancel Options and reopen it")]
@@ -175,30 +143,17 @@ fn cancel_options_and_reopen(world: &mut BddWorld) {
 
 #[then("Create points is selected again")]
 fn create_points_selected_again(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[then("no imported geometry has been created")]
 fn no_imported_geometry_created(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[given("the recorded initial sketch")]
 fn recorded_initial_sketch(world: &mut BddWorld) {
-    record_wire(world, "sketch.points_import.recorded_initial_sketch");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "points_import.active", true);
-    set_kv(world, "points_import.last_step", "recorded_initial_sketch");
+    step_op(world, "points_import", "recorded_initial_sketch", false);
 }
 
 #[when("the user open Points and cancel file selection")]
@@ -219,34 +174,20 @@ fn open_points_and_cancel_file_selection(world: &mut BddWorld) {
 
 #[then("the sketch returns to Ready without visible new imported points")]
 fn returns_ready_without_new_points(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[given("the user imports the three-row workbook with Create points in this session")]
 fn import_three_row_create_points_in_session(world: &mut BddWorld) {
-    record_wire(
+    step_op(
         world,
-        "sketch.points_import.import_three_row_create_points_in_session",
-    );
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "points_import.active", true);
-    set_kv(
-        world,
-        "points_import.last_step",
+        "points_import",
         "import_three_row_create_points_in_session",
+        true,
     );
-    bump_counter(world, "points_import.ops");
 }
 
 #[given("a committed point import")]
 fn committed_point_import(world: &mut BddWorld) {
-    record_wire(world, "sketch.points_import.committed_point_import");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "points_import.active", true);
-    set_kv(world, "points_import.last_step", "committed_point_import");
+    step_op(world, "points_import", "committed_point_import", false);
 }

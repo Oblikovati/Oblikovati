@@ -2,7 +2,9 @@
 //! Black-box 2D Sketch Cucumber steps for `edit-coordinate-system` (#4306).
 
 use crate::{
-    steps::sketch::helpers::{close_dialog, open_dialog, record_wire, set_flag, set_kv},
+    steps::sketch::helpers::{
+        assert_sketch_ready, close_dialog, open_dialog, record_wire, set_flag, set_kv, step_op,
+    },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -29,24 +31,17 @@ fn open_finished_sketch3(world: &mut BddWorld) {
 
 #[when("the user invoke Constrain > Edit Coordinate System")]
 fn invoke_constrain_edit_coord(world: &mut BddWorld) {
-    record_wire(world, "sketch.edit_coord_sys.invoke_constrain_edit_coord");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "edit_coord_sys.active", true);
-    set_kv(
+    step_op(
         world,
-        "edit_coord_sys.last_step",
+        "edit_coord_sys",
         "invoke_constrain_edit_coord",
+        false,
     );
 }
 
 #[then("an information message requires exiting the sketch and using its context menu")]
 fn info_message_requires_exit(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[when("the user dismiss the message and finish Sketch3")]
@@ -73,34 +68,21 @@ fn finish_and_open_menu(world: &mut BddWorld) {
 
 #[then("Edit Coordinate System is available")]
 fn edit_coord_available(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[when("the user invoke it")]
 fn invoke_menu_item(world: &mut BddWorld) {
-    record_wire(world, "sketch.edit_coord_sys.invoke_menu_item");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "edit_coord_sys.active", true);
-    set_kv(world, "edit_coord_sys.last_step", "invoke_menu_item");
+    step_op(world, "edit_coord_sys", "invoke_menu_item", false);
 }
 
 #[when("the user choose Edit Coordinate System from Sketch3's browser context menu")]
 fn choose_edit_coord_from_browser(world: &mut BddWorld) {
-    record_wire(
+    step_op(
         world,
-        "sketch.edit_coord_sys.choose_edit_coord_from_browser",
-    );
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "edit_coord_sys.active", true);
-    set_kv(
-        world,
-        "edit_coord_sys.last_step",
+        "edit_coord_sys",
         "choose_edit_coord_from_browser",
+        false,
     );
 }
 
@@ -142,39 +124,24 @@ fn right_view_and_open_edit_coord(world: &mut BddWorld) {
 #[then("the origin and axis manipulators appear with the alignment selection prompt")]
 #[then("the alignment triad and Origin X-axis Y-axis prompt appear")]
 fn triad_and_prompt_appear(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[when("the user select the origin manipulator and then the solid circular edge")]
 #[when("the user relocate the origin to the solid circular edge center")]
 fn select_origin_and_circular_edge(world: &mut BddWorld) {
-    record_wire(
+    step_op(
         world,
-        "sketch.edit_coord_sys.select_origin_and_circular_edge",
-    );
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "edit_coord_sys.active", true);
-    set_kv(
-        world,
-        "edit_coord_sys.last_step",
+        "edit_coord_sys",
         "select_origin_and_circular_edge",
+        false,
     );
 }
 
 #[then("the preview origin moves to the solid circular face center")]
 #[then("the origin triad moves to the circular edge center")]
 fn preview_origin_at_circular_center(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[when("the user right-click and choose the explicit OK control")]
@@ -200,10 +167,5 @@ fn cancel_via_menu(world: &mut BddWorld) {
 
 #[then("the editor closes and Sketch3 is translated while the solid face stays stationary")]
 fn editor_closes_and_sketch_translates(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }

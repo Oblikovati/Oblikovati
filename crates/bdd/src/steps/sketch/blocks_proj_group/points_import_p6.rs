@@ -2,7 +2,9 @@
 //! Black-box 2D Sketch Cucumber steps for `points-import` (#4306).
 
 use crate::{
-    steps::sketch::helpers::{bump_counter, open_dialog, record_wire, set_flag, set_kv},
+    steps::sketch::helpers::{
+        assert_sketch_ready, bump_counter, open_dialog, record_wire, set_flag, set_kv,
+    },
     world::BddWorld,
 };
 use cucumber::{then, when};
@@ -26,40 +28,20 @@ fn select_create_spline_accept_and_open(world: &mut BddWorld) {
 
 #[then("a blue curved result appears near the imported L")]
 fn blue_curved_result_appears(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[then("status displays 255 dimensions needed")]
 fn status_displays_255(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[then("that curved result disappears and status returns to 249")]
 fn curved_result_disappears_249(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[then("the curved result returns and status displays 255")]
 fn curved_result_returns_255(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }

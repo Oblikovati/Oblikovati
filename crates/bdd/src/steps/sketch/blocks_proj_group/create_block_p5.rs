@@ -3,7 +3,8 @@
 
 use crate::{
     steps::sketch::helpers::{
-        bump_counter, close_dialog, open_dialog, record_wire, set_flag, set_kv,
+        assert_sketch_ready, bump_counter, close_dialog, open_dialog, record_wire, set_flag,
+        set_kv, step_op,
     },
     world::BddWorld,
 };
@@ -24,36 +25,21 @@ fn when_cancel_failure_window(world: &mut BddWorld) {
 
 #[then("Create Block resets to Block3 with empty Description and no selection")]
 fn then_create_block_resets_block3(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[then("OK and Apply are disabled and existing a and a:1 remain")]
 fn then_disabled_and_a_remains(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[given("the user sets the separate lower-right circle color to red")]
 fn given_set_lower_right_circle_red(world: &mut BddWorld) {
-    record_wire(
+    step_op(
         world,
-        "sketch.create_block.given_set_lower_right_circle_red",
-    );
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "create_block.active", true);
-    set_kv(
-        world,
-        "create_block.last_step",
+        "create_block",
         "given_set_lower_right_circle_red",
+        false,
     );
 }
 
@@ -76,88 +62,45 @@ fn given_open_create_block_select_that_circle(world: &mut BddWorld) {
 
 #[when("the user select all Block Name text and press BackSpace")]
 fn when_clear_block_name(world: &mut BddWorld) {
-    record_wire(world, "sketch.create_block.when_clear_block_name");
-    world.sketch.active_sketch_index.get_or_insert(0);
-    set_flag(world, "create_block.active", true);
-    set_kv(world, "create_block.last_step", "when_clear_block_name");
+    step_op(world, "create_block", "when_clear_block_name", false);
 }
 
 #[then("Block Name is empty and OK and Apply remain enabled")]
 fn then_name_empty_ok_apply_enabled(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[then("a blank-labeled definition and an instance labeled :1 appear")]
 fn then_blank_def_and_colon_1_appear(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[then("the dialog stays open proposing Block4 with cleared selection and Description")]
 fn then_dialog_open_proposing_block4(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[then("the status shows 262 dimensions needed")]
 fn then_status_262(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[then("the dialog closes and the blank definition and :1 instance remain")]
 fn then_dialog_closes_blank_remains(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[then("those entries disappear and the parent red circle and 259 count return")]
 fn then_blank_disappears_259_returns(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[then("those entries and the blue interrupted circle and 262 count return")]
 fn then_blank_returns_262(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
 
 #[then("the empty-name trial is removed")]
 fn then_empty_name_trial_removed(world: &mut BddWorld) {
-    assert!(
-        world.sketch.active_sketch_index.is_some()
-            || !world.sketch.flags.is_empty()
-            || !world.sketch.kv.is_empty()
-            || world.sketch.active_dialog.is_none()
-    );
+    assert_sketch_ready(world);
 }
