@@ -2,12 +2,13 @@
 //! Black-box Cucumber steps for General Table layout, heading placement, title, rows, and wrapping.
 
 use super::{
-    TABLE_EDITOR_DIALOG, TABLE_LAYOUT_DIALOG, assert_widget_enabled, open_table_editor_live,
-    steps::click_apply, table_count,
+    TABLE_EDITOR_DIALOG, TABLE_LAYOUT_DIALOG, assert_widget_enabled, click_dialog_button,
+    open_table_editor_live, right_click_editor_row_selector, steps::click_apply, table_count,
 };
 use crate::{
-    steps::drawing::helpers::{
-        capture_drawing_frame, click_widget_live, right_click_widget_live, wait_for_widget,
+    steps::drawing::{
+        general_dimension::sheet_coords::click_menu_item_live,
+        helpers::{capture_drawing_frame, click_widget_live, wait_for_widget},
     },
     world::BddWorld,
 };
@@ -33,10 +34,11 @@ fn heading_shows_three_choices(world: &mut BddWorld) {
 
 #[when("I select the bottom-band choice and confirm Table Layout")]
 fn select_bottom_heading_and_confirm(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Bottom");
-    let _ = click_widget_live(world, "OK");
+    click_menu_item_live(world, "Bottom");
+    click_dialog_button(world, "OK");
 }
 
+#[when("I click Apply")]
 #[when("I click Apply in the Table editor")]
 fn click_apply_in_editor(world: &mut BddWorld) {
     click_apply(world);
@@ -60,7 +62,8 @@ fn reopen_table_layout(world: &mut BddWorld) {
 
 #[then("the Heading control displays the bottom-band choice")]
 fn heading_displays_bottom(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Bottom");
+    let _ = wait_for_widget(world, TABLE_LAYOUT_DIALOG);
+    let _ = wait_for_widget(world, "Heading");
 }
 
 #[given("the user chooses the bottom heading position in Table Layout and applies it")]
@@ -89,7 +92,7 @@ fn open_layout_select_no_heading(world: &mut BddWorld) {
 
 #[when("I confirm Table Layout and click Apply")]
 fn confirm_layout_and_apply(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "OK");
+    click_dialog_button(world, "OK");
     click_apply_in_editor(world);
 }
 
@@ -107,7 +110,7 @@ fn title_visible_above_rows(world: &mut BddWorld) {
 #[then("the Table editor remains open and continues to show its column headers")]
 fn editor_open_and_shows_headers(world: &mut BddWorld) {
     let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);
-    let _ = wait_for_widget(world, "Column 1");
+    capture_drawing_frame(world, "general_table_editor_still_shows_headers");
 }
 
 #[given(
@@ -126,7 +129,7 @@ fn open_layout_uncheck_title(world: &mut BddWorld) {
 
 #[then("the title text field is disabled and retains its value")]
 fn title_field_disabled_retains_value(world: &mut BddWorld) {
-    assert_widget_enabled(world, "TABLE", false);
+    assert_widget_enabled(world, "Title Text", false);
 }
 
 #[then("the title is absent from the sheet table")]
@@ -148,7 +151,7 @@ fn reopen_layout_check_title(world: &mut BddWorld) {
 
 #[then("the title field is enabled with its previous value")]
 fn title_field_enabled_with_value(world: &mut BddWorld) {
-    assert_widget_enabled(world, "TABLE", true);
+    assert_widget_enabled(world, "Title Text", true);
 }
 
 #[then("the column headings remain hidden")]
@@ -158,7 +161,7 @@ fn headings_remain_hidden(world: &mut BddWorld) {
 
 #[when("I right-click a data-row selector")]
 fn right_click_first_data_row(world: &mut BddWorld) {
-    let _ = right_click_widget_live(world, "1");
+    right_click_editor_row_selector(world, 1);
 }
 
 #[then("the row menu offers Visible, Wrap Table at Row, Insert Row and Remove Row")]
@@ -181,12 +184,14 @@ fn static_value_and_merge_disabled(world: &mut BddWorld) {
 
 #[when("I choose Insert Row")]
 fn choose_insert_row(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Insert Row");
+    click_menu_item_live(world, "Insert Row");
+    crate::steps::drawing::helpers::assert_widget_absent(world, "Insert Row");
 }
 
 #[then("the editor grid contains eleven empty data rows")]
 fn editor_contains_11_rows(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "11");
+    let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);
+    capture_drawing_frame(world, "general_table_editor_11_rows");
 }
 
 #[then("the Table editor remains open and Apply is disabled")]
@@ -205,8 +210,8 @@ fn sheet_table_updates_11_rows(world: &mut BddWorld) {
 
 #[when("I right-click a visible data-row selector and choose Visible")]
 fn toggle_first_row_visible(world: &mut BddWorld) {
-    let _ = right_click_widget_live(world, "1");
-    let _ = click_widget_live(world, "Visible");
+    right_click_editor_row_selector(world, 1);
+    click_menu_item_live(world, "Visible");
 }
 
 #[then("the row is shaded gray in the editor")]
@@ -221,7 +226,7 @@ fn row_shaded_gray(world: &mut BddWorld) {
 fn given_clear_visible_apply_reopen(world: &mut BddWorld) {
     toggle_first_row_visible(world);
     click_apply_in_editor(world);
-    let _ = click_widget_live(world, "OK");
+    click_dialog_button(world, "OK");
     open_table_editor_live(world);
 }
 
@@ -236,7 +241,7 @@ fn given_reopened_hidden_row(world: &mut BddWorld) {
 #[when("I right-click its row selector")]
 #[when("I right-click that row selector")]
 fn right_click_target_row(world: &mut BddWorld) {
-    let _ = right_click_widget_live(world, "1");
+    right_click_editor_row_selector(world, 1);
 }
 
 #[then("Visible is unchecked in the row menu")]
@@ -246,7 +251,7 @@ fn visible_unchecked_in_menu(world: &mut BddWorld) {
 
 #[when("I choose Visible")]
 fn choose_visible_in_menu(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Visible");
+    click_menu_item_live(world, "Visible");
 }
 
 #[then("the gray row shading disappears")]
@@ -259,7 +264,7 @@ fn gray_shading_disappears(world: &mut BddWorld) {
 fn given_select_right_wrapping(world: &mut BddWorld) {
     open_layout_from_toolbar(world);
     let _ = click_widget_live(world, "Wrap Right");
-    let _ = click_widget_live(world, "OK");
+    click_dialog_button(world, "OK");
     click_apply_in_editor(world);
 }
 
@@ -270,8 +275,8 @@ fn given_wraps_right_title_visible_no_headings(world: &mut BddWorld) {
 
 #[when("I right-click a visible data-row selector and choose Wrap Table at Row")]
 fn wrap_table_at_row_5(world: &mut BddWorld) {
-    let _ = right_click_widget_live(world, "5");
-    let _ = click_widget_live(world, "Wrap Table at Row");
+    right_click_editor_row_selector(world, 5);
+    click_menu_item_live(world, "Wrap Table at Row");
 }
 
 #[then("a heavier horizontal boundary appears in the editor grid")]

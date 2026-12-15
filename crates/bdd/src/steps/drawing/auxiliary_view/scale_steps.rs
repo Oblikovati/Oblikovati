@@ -43,7 +43,8 @@ fn verify_aux_inherits_1_100(world: &mut BddWorld) {
 #[then("the scale field changes to 1 to 100 and is disabled")]
 fn verify_scale_1_100_disabled(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Scale from Base");
-    let _ = wait_for_widget(world, "1:100");
+    let scale = wait_for_widget(world, "Scale");
+    assert!(!scale.enabled, "expected Scale control disabled");
 }
 
 #[when("I clear the parent scale link")]
@@ -83,7 +84,7 @@ fn verify_parent_retains_1_100(world: &mut BddWorld) {
 )]
 fn given_override_aux_scale_1_50(world: &mut BddWorld) {
     let aux = latest_auxiliary_view(world);
-    open_view_editor(world, &aux.name);
+    open_view_editor(world, &aux);
     clear_parent_scale_link(world);
     set_scale_1_50_and_confirm(world);
 }
@@ -128,7 +129,7 @@ fn verify_aux_half_size(world: &mut BddWorld) {
 #[when("I change the parent view scale to 1 to 200 and confirm")]
 fn change_parent_scale_to_1_200(world: &mut BddWorld) {
     let parent = latest_base_view(world);
-    open_view_editor(world, &parent.name);
+    open_view_editor(world, &parent);
     let _ = click_widget_live(world, "Scale");
     let _ = click_widget_live(world, "1:200");
     confirm_drawing_view_editor(world);

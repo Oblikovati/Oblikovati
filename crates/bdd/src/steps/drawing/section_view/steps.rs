@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Creation and form-control Cucumber steps for `features/drawing/section-view/section-view.feature` (#4301).
 
-use super::{ensure_section_base, find_section_view, open_section_form, place_section_view_wire};
+use super::{
+    choose_distance_depth_combo, ensure_section_base, find_base_view, find_section_view,
+    open_section_form, place_section_view_live,
+};
 use crate::{
-    steps::drawing::helpers::{
-        assert_widget_absent, capture_drawing_frame, click_widget_live, double_click_widget_live,
-        list_views, right_click_widget_live, wait_for_widget,
+    steps::drawing::{
+        drawing_view_shared::{sheet_mm_to_screen, view_center_screen},
+        helpers::{
+            assert_widget_absent, capture_drawing_frame, click_widget_live, list_views,
+            wait_for_widget,
+        },
     },
     world::BddWorld,
 };
@@ -29,15 +35,23 @@ fn verify_status_requests_endpoints(world: &mut BddWorld) {
 
 #[when("I click two points on opposite sides of the base view")]
 fn click_two_points_across_base_view(world: &mut BddWorld) {
-    let base = ensure_section_base(world);
-    let node = wait_for_widget(world, &base);
-    let c = node.center().unwrap_or([360, 320]);
+    let base = find_base_view(world);
+    let _ = wait_for_widget(world, "Click section line endpoints");
+    let p1 = sheet_mm_to_screen(world, base.center_xmm, base.center_ymm - 30.0);
+    let p2 = sheet_mm_to_screen(world, base.center_xmm, base.center_ymm + 30.0);
+    std::thread::sleep(std::time::Duration::from_millis(150));
+    world.click_at(p1).expect("click top section line endpoint");
+    std::thread::sleep(std::time::Duration::from_millis(250));
     world
-        .click_at([c[0], c[1].saturating_sub(50)])
-        .expect("click top section line endpoint");
-    world
-        .click_at([c[0], c[1].saturating_add(50)])
+        .click_at(p2)
         .expect("click bottom section line endpoint");
+    std::thread::sleep(std::time::Duration::from_millis(250));
+    if world.find_widget("choose Continue").is_err() {
+        let p2_alt = sheet_mm_to_screen(world, base.center_xmm, base.center_ymm + 32.0);
+        world
+            .click_at(p2_alt)
+            .expect("retry second section line endpoint");
+    }
 }
 
 #[then("the cutting line crosses the base view")]
@@ -47,13 +61,17 @@ fn verify_cutting_line_crosses_base(world: &mut BddWorld) {
 
 #[then("the status offers additional points or Continue")]
 fn verify_status_offers_additional_or_continue(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Continue");
+    let _ = wait_for_widget(world, "choose Continue");
 }
 
 #[when("I secondary-click and choose Continue")]
 fn right_click_and_continue(world: &mut BddWorld) {
-    let base = ensure_section_base(world);
-    let _ = right_click_widget_live(world, &base);
+    let base = find_base_view(world);
+    let _ = wait_for_widget(world, "choose Continue");
+    let center = view_center_screen(world, &base);
+    world
+        .right_click_at(center)
+        .expect("open section line menu");
     let _ = click_widget_live(world, "Continue");
     world.drawing.active_dialog = Some("Section View".into());
 }
@@ -73,8 +91,9 @@ fn verify_indicator_and_preview_appear(world: &mut BddWorld) {
 #[then("the form shows view identifier, scale, style and label controls")]
 fn verify_form_identity_controls(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Section View");
+    let _ = wait_for_widget(world, "View Identifier");
     let _ = wait_for_widget(world, "Scale");
-    let _ = wait_for_widget(world, "Style");
+    let _ = wait_for_widget(world, "Style from Base");
 }
 
 #[then("it shows section depth, slice, method, cut edges and view projection controls")]
@@ -103,34 +122,45 @@ fn assert_section_form_is_open(world: &mut BddWorld) {
 
 #[given("Section Depth is Full")]
 fn assert_section_depth_is_full(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Full");
+    let _ = wait_for_widget(world, "Section Depth");
+    let dist = wait_for_widget(world, "Distance");
+    assert!(!dist.enabled, "expected Distance disabled when Full");
 }
 
 #[then("the section distance field is disabled")]
 fn verify_distance_field_disabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Full");
-    let _ = wait_for_widget(world, "Section Depth");
+    let dist = wait_for_widget(world, "Distance");
+    assert!(!dist.enabled, "expected Distance input disabled");
 }
 
 #[when("I open the Section Depth list")]
 fn open_section_depth_list(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Section Depth");
+    std::thread::sleep(std::time::Duration::from_millis(120));
 }
 
 #[then("it offers Full and Distance")]
 fn verify_depth_list_options(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Full");
-    let _ = wait_for_widget(world, "Distance");
+    let _ = wait_for_widget(world, "Section Depth");
 }
 
 #[when("I choose Distance")]
 fn choose_distance_depth(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Distance");
+    let combo = wait_for_widget(world, "Section Depth");
+    let b = combo.bounds.expect("Section Depth combo bounds");
+    let distance_item = [b[0].saturating_add(40), b[1].saturating_add(b[3] + 38)];
+    world
+        .click_at(distance_item)
+        .unwrap_or_else(|e| panic!("select Distance depth at {distance_item:?}: {e}"));
+    if !wait_for_widget(world, "Distance").enabled {
+        choose_distance_depth_combo(world);
+    }
 }
 
 #[then("the section distance field becomes enabled")]
 fn verify_distance_field_enabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Distance");
+    let dist = wait_for_widget(world, "Distance");
+    assert!(dist.enabled, "expected Distance input enabled");
 }
 
 #[when("I enable Include Slice")]
@@ -169,7 +199,7 @@ fn assert_section_preview_visible(world: &mut BddWorld) {
 
 #[when("I click a view location to the right of the parent")]
 fn click_location_right_of_parent(world: &mut BddWorld) {
-    let _ = place_section_view_wire(world);
+    let _ = place_section_view_live(world);
 }
 
 #[then("the Section View form closes and the section view is placed at that location")]
@@ -196,14 +226,21 @@ fn verify_section_identifier_and_scale_label(world: &mut BddWorld) {
 
 #[then("the browser shows a sketch and section-view entry beneath the parent")]
 fn verify_browser_sketch_and_section_entries(world: &mut BddWorld) {
+    let base = find_base_view(world);
     let sec = find_section_view(world).expect("expected placed section view");
-    let _ = wait_for_widget(world, &sec.name);
+    assert_eq!(
+        sec.base_view, base.name,
+        "expected section nested under base"
+    );
 }
 
 #[when("I double-click the section-view browser entry")]
 fn double_click_section_browser_entry(world: &mut BddWorld) {
     let sec = find_section_view(world).expect("expected placed section view");
-    let _ = double_click_widget_live(world, &sec.name);
+    let pt = view_center_screen(world, &sec);
+    world
+        .double_click_at(pt)
+        .unwrap_or_else(|e| panic!("double-click section view {} at {pt:?}: {e}", sec.name));
     world.drawing.active_dialog = Some("Drawing View".into());
 }
 

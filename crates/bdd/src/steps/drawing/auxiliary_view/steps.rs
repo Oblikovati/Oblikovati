@@ -6,9 +6,12 @@ use super::{
     place_auxiliary_wire, place_base_from_fixture_wire, sheet_point,
 };
 use crate::{
-    steps::drawing::helpers::{
-        assert_widget_absent, capture_drawing_frame, click_widget_live, list_views,
-        refresh_drawing_state, wait_for_widget,
+    steps::drawing::{
+        drawing_view_shared::view_center_screen,
+        helpers::{
+            assert_widget_absent, capture_drawing_frame, click_widget_live, list_views,
+            refresh_drawing_state, wait_for_widget,
+        },
     },
     world::BddWorld,
 };
@@ -54,7 +57,11 @@ fn verify_prompt_select_view(world: &mut BddWorld) {
 #[when("I select the parent view")]
 fn when_select_parent_view(world: &mut BddWorld) {
     let parent = latest_base_view(world);
-    let _ = click_widget_live(world, &parent.name);
+    let _ = wait_for_widget(world, PROMPT_SELECT_PARENT);
+    let pt = view_center_screen(world, &parent);
+    world
+        .click_at(pt)
+        .unwrap_or_else(|e| panic!("select parent view {} at {pt:?}: {e}", parent.name));
     let _ = wait_for_widget(world, "Auxiliary View");
     world.drawing.active_dialog = Some("Auxiliary View".into());
 }
@@ -79,7 +86,23 @@ fn verify_prompt_select_edge(world: &mut BddWorld) {
 
 #[when("I select a straight edge of the parent view")]
 fn when_select_straight_edge(world: &mut BddWorld) {
-    let pt = sheet_point(world, 0, -20);
+    let parent = latest_base_view(world);
+    let _ = wait_for_widget(world, PROMPT_SELECT_EDGE);
+    let segs = world
+        .client()
+        .expect("wire client")
+        .drawing_views()
+        .curves(&ViewCurvesArgs {
+            view: parent.name.clone(),
+        })
+        .expect("drawingViews.curves")
+        .segments
+        .unwrap_or_default();
+    let seg = segs
+        .into_iter()
+        .find(|s| s.visible && (s.bx - s.ax).hypot(s.by - s.ay) > 1.0)
+        .expect("expected visible straight edge on parent view");
+    let pt = sheet_point(world, (seg.ax + seg.bx) * 0.5, (seg.ay + seg.by) * 0.5);
     world
         .click_at(pt)
         .expect("click straight edge of parent view via OS input");
@@ -98,10 +121,12 @@ fn verify_prompt_select_location(world: &mut BddWorld) {
 
 #[when("I click a location to the left of the sheet")]
 fn click_left_location(world: &mut BddWorld) {
-    let pt = sheet_point(world, -220, 0);
+    let parent = latest_base_view(world);
+    let pt = sheet_point(world, 45.0, parent.center_ymm);
     world
         .click_at(pt)
         .expect("click left location on sheet via OS input");
+    assert_widget_absent(world, "Auxiliary View");
     refresh_drawing_state(world);
     world.drawing.active_dialog = None;
 }
@@ -146,7 +171,7 @@ fn verify_placed_auxiliary_exists(world: &mut BddWorld) {
 #[when("I open the auxiliary view in the Drawing View editor")]
 fn double_click_auxiliary_view(world: &mut BddWorld) {
     let aux = latest_auxiliary_view(world);
-    open_view_editor(world, &aux.name);
+    open_view_editor(world, &aux);
 }
 
 #[then("the Drawing View editor opens with its identifier and scale")]

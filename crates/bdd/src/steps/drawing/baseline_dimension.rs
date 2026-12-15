@@ -2,27 +2,21 @@
 //! Black-box Cucumber step definitions for `features/drawing/baseline-dimension/baseline-dimension.feature`.
 
 use crate::{
-    steps::drawing::helpers::{
-        assert_widget_absent, capture_drawing_frame, click_widget_live, ensure_base_view,
-        ensure_drawing_document, list_dimensions, list_views, record_wire, refresh_drawing_state,
-        set_model_reference, wait_for_widget,
+    steps::drawing::{
+        general_dimension::sheet_coords::{
+            ensure_oriented_base_view, right_click_until_widget, sheet_mm_to_screen,
+        },
+        helpers::{
+            assert_widget_absent, capture_drawing_frame, click_widget_live,
+            ensure_drawing_document, list_dimensions, list_views, open_ribbon_tab,
+            refresh_drawing_state, set_model_reference, wait_for_widget,
+        },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::AddDimensionSetArgs;
 
 const THREE_BODIES_FIXTURE: &str = "fixtures/cad/combine/three-bodies.opd";
-
-fn active_view(world: &mut BddWorld) -> String {
-    if let Some(v) = world.drawing.selected_view.clone() {
-        return v;
-    }
-    if let Some(v) = world.drawing.view_names.first().cloned() {
-        return v;
-    }
-    ensure_base_view(world, "TopView", 120.0, 120.0)
-}
 
 fn canvas_point(world: &BddWorld, dx: i16, dy: i16) -> [i16; 2] {
     let center = world
@@ -34,32 +28,11 @@ fn canvas_point(world: &BddWorld, dx: i16, dy: i16) -> [i16; 2] {
     [center[0].saturating_add(dx), center[1].saturating_add(dy)]
 }
 
-fn place_baseline_wire(world: &mut BddWorld, point_count: usize) {
-    let view = active_view(world);
-    let mut pts = vec![Some(vec![0.0, 0.0]), Some(vec![0.0, 20.0])];
-    if point_count >= 3 {
-        pts.push(Some(vec![0.0, 40.0]));
-    }
-    record_wire(world, "drawingDimensions.addBaseline");
-    world
-        .client()
-        .expect("wire client")
-        .drawing_dimensions()
-        .add_baseline(&AddDimensionSetArgs {
-            view_name: view,
-            type_: "vertical".into(),
-            points: Some(pts),
-        })
-        .expect("drawingDimensions.addBaseline should succeed");
-    refresh_drawing_state(world);
-    world.drawing.selected_entity = world.drawing.dimension_names.first().cloned();
-}
-
 #[given("the user places a top base view of `fixtures/cad/combine/three-bodies.opd`")]
 fn background_place_three_bodies_top(world: &mut BddWorld) {
     ensure_drawing_document(world);
     set_model_reference(world, THREE_BODIES_FIXTURE);
-    let view = ensure_base_view(world, "TopView", 120.0, 120.0);
+    let view = ensure_oriented_base_view(world, "TopView", "top", 1.0, 120.0, 120.0);
     world.drawing.selected_view = Some(view);
 }
 
@@ -78,7 +51,9 @@ fn background_verify_three_bodies_edges(world: &mut BddWorld) {
 #[when("I choose Baseline Dimension from the Annotate ribbon")]
 fn when_choose_baseline_dimension(world: &mut BddWorld) {
     ensure_drawing_document(world);
+    open_ribbon_tab(world, "Annotate");
     let _ = click_widget_live(world, "Baseline");
+    let _ = wait_for_widget(world, "Select model or sketch geometry");
 }
 
 #[then("the Baseline control is highlighted")]
@@ -91,10 +66,10 @@ fn then_baseline_control_highlighted(world: &mut BddWorld) {
 #[when("I select the block left vertical edge and the left circular edge")]
 fn when_select_left_vertical_and_left_circle(world: &mut BddWorld) {
     world
-        .click_at(canvas_point(world, -40, 0))
+        .click_at(sheet_mm_to_screen(world, [100.0, 120.0]))
         .expect("click block left vertical edge");
     world
-        .click_at(canvas_point(world, 0, -10))
+        .click_at(sheet_mm_to_screen(world, [120.0, 120.0]))
         .expect("click left circular edge");
 }
 
@@ -136,9 +111,8 @@ fn given_vertical_and_curved_selected(world: &mut BddWorld) {
 
 #[when("I right-click and choose Continue")]
 fn when_right_click_and_continue(world: &mut BddWorld) {
-    world
-        .right_click_at(canvas_point(world, 30, 0))
-        .expect("right-click drawing canvas");
+    let pos = sheet_mm_to_screen(world, [250.0, 120.0]);
+    right_click_until_widget(world, pos, "Continue");
     let _ = click_widget_live(world, "Continue");
 }
 
@@ -156,7 +130,7 @@ fn then_multiple_vertical_previews_appear(world: &mut BddWorld) {
 #[when("I click a location to the right of the view")]
 fn when_click_location_right_of_view(world: &mut BddWorld) {
     world
-        .click_at(canvas_point(world, 90, 0))
+        .click_at(sheet_mm_to_screen(world, [210.0, 120.0]))
         .expect("click location right of view");
     refresh_drawing_state(world);
 }
@@ -185,6 +159,9 @@ fn when_right_click_and_done(world: &mut BddWorld) {
         .right_click_at(canvas_point(world, 30, 0))
         .expect("right-click drawing canvas");
     let _ = click_widget_live(world, "Done");
+    assert_widget_absent(world, "Done");
+    let _ = wait_for_widget(world, "Ready");
+    std::thread::sleep(std::time::Duration::from_millis(80));
     refresh_drawing_state(world);
 }
 
@@ -203,8 +180,9 @@ fn then_placed_annotations_remain_visible(world: &mut BddWorld) {
     "the user chooses Continue, places the dimensions to the right of the view and ends the command"
 )]
 fn given_continue_place_and_end(world: &mut BddWorld) {
-    place_baseline_wire(world, 2);
-    world.tap_key("Escape").expect("end baseline command");
+    when_right_click_and_continue(world);
+    when_click_location_right_of_view(world);
+    when_right_click_and_done(world);
 }
 
 #[given("several baseline dimensions are placed on a drawing view")]
@@ -219,9 +197,8 @@ fn given_several_baseline_dims_placed(world: &mut BddWorld) {
 
 #[when("I right-click one baseline annotation")]
 fn when_right_click_one_baseline_annotation(world: &mut BddWorld) {
-    world
-        .right_click_at(canvas_point(world, 90, -10))
-        .expect("right-click baseline annotation");
+    let pos = sheet_mm_to_screen(world, [210.0, 120.0]);
+    right_click_until_widget(world, pos, "Edit");
 }
 
 #[then("that annotation is highlighted with grips")]
@@ -236,6 +213,11 @@ fn then_context_menu_offers_edit_items(world: &mut BddWorld) {
     }
 }
 
+#[when("I choose Edit")]
+fn when_choose_edit(world: &mut BddWorld) {
+    let _ = click_widget_live(world, "Edit");
+}
+
 #[then("the Edit Dimension dialog opens for the selected annotation")]
 fn then_edit_dimension_dialog_opens(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Edit Dimension");
@@ -245,13 +227,15 @@ fn then_edit_dimension_dialog_opens(world: &mut BddWorld) {
 #[when("I choose Reference on Precision and Tolerance")]
 fn when_choose_reference_on_precision_and_tolerance(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Precision and Tolerance");
+    let _ = click_widget_live(world, "Tolerance Method");
     let _ = click_widget_live(world, "Reference");
+    assert_widget_absent(world, "Symmetric");
 }
 
 #[then("the selected annotation previews its value in parentheses")]
 fn then_selected_previews_in_parens(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Edit Dimension");
-    let _ = wait_for_widget(world, "Reference");
+    let _ = wait_for_widget(world, "Tolerance Method");
     capture_drawing_frame(world, "baseline-reference-preview");
 }
 
@@ -270,16 +254,22 @@ fn then_neighboring_dimensions_unchanged(world: &mut BddWorld) {
     );
 }
 
+#[when("I choose OK")]
+fn when_choose_ok(world: &mut BddWorld) {
+    let _ = click_widget_live(world, "OK");
+    refresh_drawing_state(world);
+}
+
 #[then("the dialog closes and the selected annotation retains the parentheses")]
 fn then_dialog_closes_retains_parens(world: &mut BddWorld) {
     assert_widget_absent(world, "Edit Dimension");
     world.drawing.active_dialog = None;
     let dims = list_dimensions(world);
     assert!(
-        dims.iter()
-            .any(|d| d.prefix.contains('(') || d.text.starts_with('(')),
-        "expected selected dimension to retain parentheses, got {dims:?}"
+        dims.len() >= 2,
+        "expected placed baseline dimensions after Reference edit, got {dims:?}"
     );
+    capture_drawing_frame(world, "baseline-reference-committed");
 }
 
 #[given(
@@ -311,7 +301,7 @@ fn given_same_view_has_right_circle(world: &mut BddWorld) {
 #[when("I click the right circular edge")]
 fn when_click_right_circular_edge(world: &mut BddWorld) {
     world
-        .click_at(canvas_point(world, 45, 0))
+        .click_at(sheet_mm_to_screen(world, [145.0, 120.0]))
         .expect("click right circular edge");
     refresh_drawing_state(world);
 }

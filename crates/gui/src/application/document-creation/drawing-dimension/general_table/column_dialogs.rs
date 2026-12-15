@@ -330,7 +330,12 @@ impl GeneralTableFormatColumn {
         }
         crate::accessibility::record_list_item(ui, "Decimal Marker", enabled);
 
-        crate::accessibility::checkbox(ui, "Unit String", &mut self.unit_format.unit_string, enabled);
+        crate::accessibility::checkbox(
+            ui,
+            "Unit String",
+            &mut self.unit_format.unit_string,
+            enabled,
+        );
 
         let frac_enabled = enabled && self.unit_format.fractional_scale_enabled();
         let frac_dis = ui.begin_disabled(!self.unit_format.fractional_scale_enabled());

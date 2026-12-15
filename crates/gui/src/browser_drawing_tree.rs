@@ -158,6 +158,7 @@ pub(crate) fn nested_view_row(
         Some(open) => node.opened(open, imgui::Condition::Always).push(),
         None => node.push(),
     };
+    crate::accessibility::record_tree_item(ui, name.split(" (").next().unwrap_or(name), true);
     super::browser_art::prefix(
         ui,
         view,
@@ -223,6 +224,7 @@ pub(crate) fn nested_view_row(
                     view.selected_drawing_sketch = None;
                     view.selected_drawing_view = Some(internal_name.clone());
                 }
+                crate::accessibility::record_tree_item(ui, display_label, true);
                 if !is_sketch
                     && ui.is_item_hovered()
                     && ui.is_mouse_double_clicked(imgui::MouseButton::Left)
@@ -243,6 +245,7 @@ pub(crate) fn nested_view_row(
                     Some(open) => cnode.opened(open, imgui::Condition::Always).push(),
                     None => cnode.push(),
                 };
+                crate::accessibility::record_tree_item(ui, display_label, true);
                 super::browser_art::prefix(
                     ui,
                     view,
@@ -307,6 +310,7 @@ fn draw_break_entry(
     {
         view.highlighted_drawing_break = Some((view_name.to_owned(), break_name.to_owned()));
     }
+    crate::accessibility::record_tree_item(ui, break_name, true);
     let min = ui.item_rect_min();
     super::browser_art::prefix(
         ui,
@@ -355,6 +359,7 @@ pub(crate) fn title_block_row(
         Some(open) => node.opened(open, imgui::Condition::Always).push(),
         None => node.push(),
     };
+    crate::accessibility::record_tree_item(ui, SHEET_TITLE_BLOCK, true);
     super::browser_art::prefix(
         ui,
         view,

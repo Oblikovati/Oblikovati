@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Post-placement section-view Cucumber steps (reverse, line visibility, properties, arrowhead, sketch, finite depth) (#4301).
 
-use super::{find_section_view, place_section_view_wire};
+use super::{
+    choose_distance_depth_combo, find_base_view, find_section_view, place_section_view_live,
+};
 use crate::{
-    steps::drawing::helpers::{
-        assert_widget_absent, capture_drawing_frame, click_widget_live, right_click_widget_live,
-        wait_for_widget,
+    steps::drawing::{
+        drawing_view_shared::sheet_mm_to_screen,
+        helpers::{
+            assert_widget_absent, capture_drawing_frame, click_widget_live, wait_for_widget,
+        },
     },
     world::BddWorld,
 };
@@ -15,7 +19,7 @@ fn ensure_placed_section(world: &mut BddWorld) -> String {
     if let Some(sec) = find_section_view(world) {
         return sec.name;
     }
-    place_section_view_wire(world).name
+    place_section_view_live(world).name
 }
 
 #[given("the user places the section view to the right of its parent")]
@@ -35,8 +39,12 @@ fn assert_section_has_cutting_line(world: &mut BddWorld) {
 
 #[when("I secondary-click the cutting line")]
 fn secondary_click_cutting_line(world: &mut BddWorld) {
-    let name = ensure_placed_section(world);
-    let _ = right_click_widget_live(world, &name);
+    let _ = ensure_placed_section(world);
+    let base = find_base_view(world);
+    let pt = sheet_mm_to_screen(world, base.center_xmm, base.center_ymm);
+    world
+        .right_click_at(pt)
+        .unwrap_or_else(|e| panic!("right-click section cutting line at {pt:?}: {e}"));
 }
 
 #[then("its context menu offers Reverse Direction and Edit Section Properties")]
@@ -48,6 +56,14 @@ fn verify_cutting_line_context_menu(world: &mut BddWorld) {
 #[when("I choose Reverse Direction")]
 fn choose_reverse_direction(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Reverse Direction");
+    assert_widget_absent(world, "Reverse Direction");
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    while std::time::Instant::now() < deadline {
+        if find_section_view(world).is_some_and(|s| s.section_reverse) {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
 }
 
 #[then("the cutting-line direction arrows flip")]
@@ -147,8 +163,18 @@ fn verify_arrowhead_choices(world: &mut BddWorld) {
 
 #[when("I choose Open and confirm")]
 fn choose_open_arrowhead_and_confirm(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Open");
+    let nodes = world.query_widgets().expect("query widgets");
+    let open_item = nodes
+        .into_iter()
+        .rev()
+        .find(|n| n.name == "Open" && n.enabled)
+        .expect("expected Open arrowhead choice in Change Arrowhead");
+    let center = open_item.center().expect("Open arrowhead bounds");
+    world
+        .click_at(center)
+        .unwrap_or_else(|e| panic!("click Open arrowhead at {center:?}: {e}"));
     let _ = click_widget_live(world, "OK");
+    assert_widget_absent(world, "Change Arrowhead");
     world.drawing.active_dialog = None;
 }
 
@@ -204,8 +230,7 @@ fn assert_placed_section_uses_full_depth(world: &mut BddWorld) {
 
 #[when("I choose Distance using the displayed positive distance")]
 fn choose_distance_in_edit_props(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Section Depth");
-    let _ = click_widget_live(world, "Distance");
+    choose_distance_depth_combo(world);
 }
 
 #[when("I confirm the properties")]

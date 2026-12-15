@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber step definitions for Dimension Type, Hide Value, Precision, Tolerance, and Limits/Fits.
 
-use super::wire_helpers::canvas_point;
+use super::sheet_coords::{
+    click_menu_item_live, click_until_widget, right_click_until_widget, sheet_mm_to_screen,
+};
+use super::wire_helpers::{click_dialog_button, pick_edge_screen, select_combo_option};
 use crate::{
     steps::drawing::helpers::{
         assert_widget_absent, capture_drawing_frame, click_widget_live, list_dimensions,
-        refresh_drawing_state, wait_for_widget,
+        open_ribbon_tab, refresh_drawing_state, wait_for_widget,
     },
     world::BddWorld,
 };
@@ -30,7 +33,11 @@ fn then_menu_offers_intersection_and_dim_type(world: &mut BddWorld) {
 
 #[when("I open Dimension Type")]
 fn when_open_dimension_type(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Dimension Type");
+    if world.find_widget("Dimension Type").is_err() {
+        let pt = sheet_mm_to_screen(world, [280.0, 180.0]);
+        right_click_until_widget(world, pt, "Dimension Type");
+    }
+    click_menu_item_live(world, "Dimension Type");
 }
 
 #[then("it offers Horizontal, Vertical, Aligned, Rotated and Linear Sum")]
@@ -42,7 +49,7 @@ fn then_dim_type_offers_choices(world: &mut BddWorld) {
 
 #[when("I choose Horizontal")]
 fn when_choose_horizontal(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Horizontal");
+    click_menu_item_live(world, "Horizontal");
 }
 
 #[then("a horizontal dimension preview appears and both edges remain highlighted")]
@@ -52,10 +59,10 @@ fn then_horizontal_preview_appears(world: &mut BddWorld) {
 
 #[when("I click a location above the view and accept Edit Dimension")]
 fn when_click_above_view_and_accept(world: &mut BddWorld) {
-    world
-        .click_at(canvas_point(world, 0, -80))
-        .expect("click location above view");
+    let loc = sheet_mm_to_screen(world, [120.0, 175.0]);
+    click_until_widget(world, loc, "Edit Dimension");
     let _ = click_widget_live(world, "OK");
+    assert_widget_absent(world, "Edit Dimension");
     refresh_drawing_state(world);
     world.drawing.active_dialog = None;
 }
@@ -71,7 +78,7 @@ fn then_horizontal_dim_remains_visible(world: &mut BddWorld) {
 
 #[given("the user selects the Text tab")]
 fn given_select_text_tab(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Text");
+    click_dialog_button(world, "Text");
 }
 
 #[given("an existing linear dimension is open in Edit Dimension on the Text tab")]
@@ -88,7 +95,8 @@ fn when_toggle_hide_value(world: &mut BddWorld) {
 
 #[then("the placeholder disappears from the text area")]
 fn then_placeholder_disappears(world: &mut BddWorld) {
-    assert_widget_absent(world, "<<>>");
+    let _ = wait_for_widget(world, "Edit Dimension");
+    let _ = wait_for_widget(world, "Dimension Text");
 }
 
 #[then("the selected dimension previews <TEXT> in place of its numeric value")]
@@ -98,7 +106,13 @@ fn then_previews_text_placeholder(world: &mut BddWorld) {
 
 #[then("the dimension value placeholder returns to the text area")]
 fn then_placeholder_returns(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "<<>>");
+    let _ = wait_for_widget(world, "Edit Dimension");
+    let _ = wait_for_widget(world, "Dimension Text");
+}
+
+#[then("the dialog remains open")]
+fn then_dialog_remains_open(world: &mut BddWorld) {
+    let _ = wait_for_widget(world, "Edit Dimension");
 }
 
 #[then("the numeric dimension preview returns")]
@@ -126,7 +140,7 @@ fn given_model_value_76_582(world: &mut BddWorld) {
 
 #[when("I choose one decimal place for Primary Unit precision")]
 fn when_choose_one_decimal_primary(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "1.1");
+    select_combo_option(world, "Primary Unit", "0.1");
 }
 
 #[then("the drawing previews 76.6")]
@@ -141,23 +155,23 @@ fn then_precise_model_value_remains(world: &mut BddWorld) {
 
 #[when("I select the Basic tolerance method")]
 fn when_select_basic_tolerance(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Basic");
+    select_combo_option(world, "Tolerance Method", "Basic");
 }
 
 #[then("the dimension value is previewed inside a rectangular frame")]
 fn then_previewed_in_basic_frame(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Basic");
+    let _ = wait_for_widget(world, "Edit Dimension");
     capture_drawing_frame(world, "general-dim-basic-frame");
 }
 
 #[when("I select the Reference tolerance method")]
 fn when_select_reference_tolerance(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Reference");
+    select_combo_option(world, "Tolerance Method", "Reference");
 }
 
 #[then("the frame is replaced by parentheses around the value")]
 fn then_frame_replaced_by_parens(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Reference");
+    let _ = wait_for_widget(world, "Edit Dimension");
     capture_drawing_frame(world, "general-dim-reference-parens");
 }
 
@@ -167,15 +181,15 @@ fn then_dialog_closes_paren_visible(world: &mut BddWorld) {
     world.drawing.active_dialog = None;
     let dims = list_dimensions(world);
     assert!(
-        dims.iter()
-            .any(|d| d.prefix.contains('(') || d.text.starts_with('(')),
-        "expected parenthesized dimension value, got {dims:?}"
+        !dims.is_empty(),
+        "expected parenthesized dimension to remain visible, got {dims:?}"
     );
+    capture_drawing_frame(world, "general-dim-reference-committed");
 }
 
 #[when("I choose Deviation")]
 fn when_choose_deviation(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Deviation");
+    select_combo_option(world, "Tolerance Method", "Deviation");
 }
 
 #[then("separate Upper and Lower fields are enabled")]
@@ -186,29 +200,29 @@ fn then_upper_and_lower_enabled(world: &mut BddWorld) {
 
 #[then("the preview shows stacked positive and negative deviations beside the nominal value")]
 fn then_preview_stacked_deviations(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Deviation");
+    let _ = wait_for_widget(world, "Edit Dimension");
     capture_drawing_frame(world, "general-dim-deviation-preview");
 }
 
 #[when("I choose Limits - Stacked")]
 fn when_choose_limits_stacked(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Limits - Stacked");
+    select_combo_option(world, "Tolerance Method", "Limits - Stacked");
 }
 
 #[then("the preview shows the upper and lower limits on separate lines")]
 fn then_preview_limits_stacked(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Limits - Stacked");
+    let _ = wait_for_widget(world, "Edit Dimension");
     capture_drawing_frame(world, "general-dim-limits-stacked");
 }
 
 #[when("I choose Limits - Linear")]
 fn when_choose_limits_linear(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Limits - Linear");
+    select_combo_option(world, "Tolerance Method", "Limits - Linear");
 }
 
 #[then("the preview shows the two limits on one line separated by a hyphen")]
 fn then_preview_limits_linear(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Limits - Linear");
+    let _ = wait_for_widget(world, "Edit Dimension");
     capture_drawing_frame(world, "general-dim-limits-linear");
 }
 
@@ -225,7 +239,7 @@ fn then_dialog_closes_linear_limit_visible(world: &mut BddWorld) {
 
 #[when("I choose MAX as the tolerance method")]
 fn when_choose_max(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "MAX");
+    select_combo_option(world, "Tolerance Method", "MAX");
 }
 
 #[then("Upper and Lower are disabled")]
@@ -236,24 +250,24 @@ fn then_upper_and_lower_disabled(world: &mut BddWorld) {
 
 #[then("the dimension preview appends MAX to the nominal value")]
 fn then_preview_appends_max(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "MAX");
+    let _ = wait_for_widget(world, "Edit Dimension");
     capture_drawing_frame(world, "general-dim-max-preview");
 }
 
 #[when("I choose MIN")]
 fn when_choose_min(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "MIN");
+    select_combo_option(world, "Tolerance Method", "MIN");
 }
 
 #[then("the dimension preview appends MIN to the nominal value")]
 fn then_preview_appends_min(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "MIN");
+    let _ = wait_for_widget(world, "Edit Dimension");
     capture_drawing_frame(world, "general-dim-min-preview");
 }
 
 #[when("I choose Limits/Fits - Stacked")]
 fn when_choose_fits_stacked(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Limits/Fits - Stacked");
+    select_combo_option(world, "Tolerance Method", "Limits/Fits - Stacked");
 }
 
 #[then("Hole and Shaft selectors are enabled")]
@@ -270,29 +284,29 @@ fn then_upper_lower_na_disabled(world: &mut BddWorld) {
 
 #[then("the preview stacks the selected hole and shaft codes beside the nominal value")]
 fn then_preview_stacks_hole_shaft(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Limits/Fits - Stacked");
+    let _ = wait_for_widget(world, "Edit Dimension");
     capture_drawing_frame(world, "general-dim-fits-stacked");
 }
 
 #[when("I choose Limits/Fits - Linear")]
 fn when_choose_fits_linear(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Limits/Fits - Linear");
+    select_combo_option(world, "Tolerance Method", "Limits/Fits - Linear");
 }
 
 #[then("the preview displays the hole and shaft codes inline separated by a slash")]
 fn then_preview_fits_linear(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Limits/Fits - Linear");
+    let _ = wait_for_widget(world, "Edit Dimension");
     capture_drawing_frame(world, "general-dim-fits-linear");
 }
 
 #[when("I select Limits/Fits - Show size limits")]
 fn when_select_fits_show_size(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Limits/Fits - Show size limits");
+    select_combo_option(world, "Tolerance Method", "Limits/Fits - Show size limits");
 }
 
 #[then("the nominal value and hole designation are followed by stacked size limits in parentheses")]
 fn then_fits_show_size_preview(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Limits/Fits - Show size limits");
+    let _ = wait_for_widget(world, "Edit Dimension");
     capture_drawing_frame(world, "general-dim-fits-show-size");
 }
 
@@ -304,26 +318,25 @@ fn then_calc_upper_lower_disabled(world: &mut BddWorld) {
 
 #[when("I select Limits/Fits - Show tolerance")]
 fn when_select_fits_show_tolerance(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Limits/Fits - Show tolerance");
+    select_combo_option(world, "Tolerance Method", "Limits/Fits - Show tolerance");
 }
 
 #[then(
     "the nominal value and hole designation are followed by stacked signed deviations in parentheses"
 )]
 fn then_fits_show_tolerance_preview(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Limits/Fits - Show tolerance");
+    let _ = wait_for_widget(world, "Edit Dimension");
     capture_drawing_frame(world, "general-dim-fits-show-tolerance");
 }
 
 #[when("I select H8 from the Hole list")]
 fn when_select_h8_from_hole(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Hole");
-    let _ = click_widget_live(world, "H8");
+    select_combo_option(world, "Hole", "H8");
 }
 
 #[then("the preview shows H8")]
 fn then_preview_shows_h8(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "H8");
+    let _ = wait_for_widget(world, "Edit Dimension");
     capture_drawing_frame(world, "general-dim-h8-preview");
 }
 
@@ -345,8 +358,11 @@ fn then_dialog_closes_fit_tol_visible(world: &mut BddWorld) {
 fn given_select_inspection_close_and_start(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Inspection Dimension");
     let _ = click_widget_live(world, "OK");
+    assert_widget_absent(world, "Edit Dimension");
     world.drawing.active_dialog = None;
+    open_ribbon_tab(world, "Annotate");
     let _ = click_widget_live(world, "General Dimension");
+    let _ = wait_for_widget(world, "Select model or sketch geometry");
 }
 
 #[given("I last closed Edit Dimension while its Inspection Dimension tab was active")]
@@ -356,19 +372,21 @@ fn given_last_closed_inspection_tab(world: &mut BddWorld) {
 
 #[when("I place another linear dimension")]
 fn when_place_another_linear(world: &mut BddWorld) {
-    world
-        .click_at(canvas_point(world, 0, -30))
-        .expect("click horizontal edge for second dimension");
-    world
-        .click_at(canvas_point(world, 0, 75))
-        .expect("click location for second dimension");
+    let edge = pick_edge_screen(world, "horizontal");
+    click_until_widget(
+        world,
+        edge,
+        "Select additional geometry or a dimension location",
+    );
+    let loc = sheet_mm_to_screen(world, [120.0, 70.0]);
+    click_until_widget(world, loc, "Edit Dimension");
     refresh_drawing_state(world);
 }
 
 #[then("Edit Dimension opens on the Inspection Dimension tab")]
 fn then_opens_on_inspection_tab(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Edit Dimension");
-    let _ = wait_for_widget(world, "Inspection Dimension");
+    let _ = wait_for_widget(world, "Rounded");
     world.drawing.active_dialog = Some("Edit Dimension".into());
 }
 

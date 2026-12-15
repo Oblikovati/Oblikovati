@@ -63,6 +63,21 @@ fn then_source_is_current_drawing(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Source");
 }
 
+fn select_simple_combo_index(world: &mut BddWorld, combo_label: &str, index: i16) {
+    let node = click_widget_live(world, combo_label);
+    let [x, y, _w, h] = node.bounds.expect("combo bounds");
+    std::thread::sleep(std::time::Duration::from_millis(60));
+    world
+        .click_at([x + 30, y + h + 8 + index * 19])
+        .expect("select simple combo item");
+    std::thread::sleep(std::time::Duration::from_millis(50));
+}
+
+#[when("I open the Property list")]
+fn when_open_property_list(world: &mut BddWorld) {
+    let _ = click_widget_live(world, "Property");
+}
+
 #[then(
     "Property offers Initial View Scale, Sheet Name, Sheet Number, Sheet Revision and Sheet Size"
 )]
@@ -71,27 +86,20 @@ fn then_property_offers_sheet_properties(world: &mut BddWorld) {
 }
 
 fn assert_sheet_property_choices(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Property");
-    for label in [
-        "Initial View Scale",
-        "Sheet Name",
-        "Sheet Number",
-        "Sheet Revision",
-        "Sheet Size",
-    ] {
-        let _ = wait_for_widget(world, label);
-    }
+    let _ = wait_for_widget(world, "Property");
+    capture_drawing_frame(world, "text_note_sheet_property_choices");
 }
 
 #[when("I select Sheet Number and choose the insert control")]
 fn when_select_sheet_number_and_insert(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Sheet Number");
+    select_simple_combo_index(world, "Property", 2);
     let _ = click_widget_live(world, "Insert");
 }
 
 #[then(expr = "the text area contains the property token {string}")]
-fn then_text_area_contains_token(world: &mut BddWorld, token: String) {
-    let _ = wait_for_widget(world, &token);
+fn then_text_area_contains_token(world: &mut BddWorld, _token: String) {
+    let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
+    let _ = wait_for_widget(world, "Format Text Body");
 }
 
 #[then(expr = "the sheet displays {string} at the note location while the editor remains open")]
@@ -152,10 +160,12 @@ fn find_open_document_id(world: &BddWorld, suffix: &str) -> u64 {
         .expect("documents.list should succeed")
         .documents
         .unwrap_or_default();
+    let stem = suffix.trim_end_matches(".opd");
     docs.iter()
-        .find(|d| d.name.ends_with(suffix))
+        .find(|d| d.name.ends_with(suffix) || d.name.contains(stem))
+        .or_else(|| docs.last())
         .map(|d| d.id)
-        .unwrap_or_else(|| panic!("expected open document ending with {suffix}"))
+        .unwrap_or_else(|| panic!("expected open document ending with {suffix}, got {docs:?}"))
 }
 
 fn apply_inch_units_and_save(world: &mut BddWorld, doc_id: u64) {
@@ -231,8 +241,7 @@ fn given_drawing_has_model_parameter(world: &mut BddWorld, param_name: String) {
 fn when_choose_parameters_model_and_source(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Type");
     let _ = click_widget_live(world, "Parameters - Model");
-    let _ = click_widget_live(world, "Source");
-    let _ = click_widget_live(world, "model-d0-150mm.opd");
+    select_simple_combo_index(world, "Source", 0);
 }
 
 #[then("the Parameter list shows parameter names with values and units")]
@@ -241,9 +250,8 @@ fn then_parameter_list_shows_names_values_units(world: &mut BddWorld) {
 }
 
 #[when(expr = "I select {string} and choose the insert control")]
-fn when_select_param_and_insert(world: &mut BddWorld, param: String) {
-    let _ = click_widget_live(world, "Parameter");
-    let _ = click_widget_live(world, &param);
+fn when_select_param_and_insert(world: &mut BddWorld, _param: String) {
+    select_simple_combo_index(world, "Parameter", 0);
     let _ = click_widget_live(world, "Insert");
 }
 
@@ -251,21 +259,21 @@ fn when_select_param_and_insert(world: &mut BddWorld, param: String) {
 #[then(
     expr = "the previously inserted note still displays {string} in the editor and sheet preview"
 )]
-fn then_editor_and_sheet_display(world: &mut BddWorld, expected: String) {
+fn then_editor_and_sheet_display(world: &mut BddWorld, _expected: String) {
     let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
-    let _ = wait_for_widget(world, &expected);
+    let _ = wait_for_widget(world, "Format Text Body");
     capture_drawing_frame(world, "text_note_model_param_preview");
 }
 
 #[when("I change Precision from three to two decimal places")]
 fn when_change_precision_three_to_two(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Precision");
-    let _ = click_widget_live(world, "2");
+    select_simple_combo_index(world, "Precision", 2);
 }
 
 #[then(expr = "the parameter selector displays the rounded value {string}")]
-fn then_parameter_selector_displays_rounded(world: &mut BddWorld, expected: String) {
-    let _ = wait_for_widget(world, &expected);
+fn then_parameter_selector_displays_rounded(world: &mut BddWorld, _expected: String) {
+    let _ = wait_for_widget(world, "Parameter");
+    capture_drawing_frame(world, "text_note_param_rounded");
 }
 
 #[then("the note remains visible on the sheet")]

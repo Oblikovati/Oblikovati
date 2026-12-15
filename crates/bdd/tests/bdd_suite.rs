@@ -5,7 +5,7 @@
 #![allow(unused_crate_dependencies)]
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
-use oblikovati_bdd::run_area_scenarios;
+use oblikovati_bdd::{run_area_feature_scenarios, run_area_scenarios};
 use oblikovati_bdd::{BddArea, run_area_step_diagnostic};
 
 fn configured_area(default: BddArea) -> BddArea {
@@ -58,9 +58,84 @@ fn assembly_scenarios_use_the_native_window() {
 }
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
-#[test]
-fn drawing_scenarios_use_the_native_window() {
-    run_area_scenarios(BddArea::Drawing).expect("drawing black-box BDD scenarios");
+macro_rules! drawing_feature_test {
+    ($fn_name:ident, $feature:literal) => {
+        #[test]
+        fn $fn_name() {
+            run_area_feature_scenarios(BddArea::Drawing, $feature)
+                .expect(concat!("drawing black-box BDD: ", $feature));
+        }
+    };
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+mod drawing_features {
+    use super::*;
+    drawing_feature_test!(drawing_scenarios_sheets, "sheets/sheets.feature");
+    drawing_feature_test!(drawing_scenarios_base_view, "base-view/base-view.feature");
+    drawing_feature_test!(
+        drawing_scenarios_projected_view,
+        "projected-view/projected-view.feature"
+    );
+    drawing_feature_test!(
+        drawing_scenarios_auxiliary_view,
+        "auxiliary-view/auxiliary-view.feature"
+    );
+    drawing_feature_test!(
+        drawing_scenarios_section_view,
+        "section-view/section-view.feature"
+    );
+    drawing_feature_test!(
+        drawing_scenarios_detail_view,
+        "detail-view/detail-view.feature"
+    );
+    drawing_feature_test!(
+        drawing_scenarios_break_view,
+        "break-view/break-view.feature"
+    );
+    drawing_feature_test!(drawing_scenarios_break_out, "break-out/break-out.feature");
+    drawing_feature_test!(drawing_scenarios_crop_view, "crop-view/crop-view.feature");
+    drawing_feature_test!(
+        drawing_scenarios_slice_view,
+        "slice-view/slice-view.feature"
+    );
+    drawing_feature_test!(
+        drawing_scenarios_overlay_view,
+        "overlay-view/overlay-view.feature"
+    );
+    drawing_feature_test!(
+        drawing_scenarios_view_shared,
+        "drawing-view-shared/drawing-view-shared.feature"
+    );
+    drawing_feature_test!(
+        drawing_scenarios_general_dimension,
+        "general-dimension/general-dimension.feature"
+    );
+    drawing_feature_test!(
+        drawing_scenarios_baseline_dimension,
+        "baseline-dimension/baseline-dimension.feature"
+    );
+    drawing_feature_test!(
+        drawing_scenarios_baseline_dimension_set,
+        "baseline-dimension-set/baseline-dimension-set.feature"
+    );
+    drawing_feature_test!(
+        drawing_scenarios_ordinate_dimension,
+        "ordinate-dimension/ordinate-dimension.feature"
+    );
+    drawing_feature_test!(
+        drawing_scenarios_ordinate_dimension_set,
+        "ordinate-dimension-set/ordinate-dimension-set.feature"
+    );
+    drawing_feature_test!(
+        drawing_scenarios_general_table,
+        "general-table/general-table.feature"
+    );
+    drawing_feature_test!(drawing_scenarios_text_note, "text-note/text-note.feature");
+    drawing_feature_test!(
+        drawing_scenarios_leader_text,
+        "leader-text/leader-text.feature"
+    );
 }
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]

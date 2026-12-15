@@ -214,7 +214,12 @@ impl EditSheetDialog {
         }
 
         ui.spacing();
-        crate::accessibility::checkbox(ui, "Exclude from count", &mut self.exclude_from_count, true);
+        crate::accessibility::checkbox(
+            ui,
+            "Exclude from count",
+            &mut self.exclude_from_count,
+            true,
+        );
         crate::accessibility::checkbox(
             ui,
             "Exclude from printing",

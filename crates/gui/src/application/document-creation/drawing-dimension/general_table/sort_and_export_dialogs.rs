@@ -237,8 +237,12 @@ fn sort_key_row(
     }
     crate::accessibility::record_list_item(ui, label, enabled);
     ui.same_line();
-    if crate::accessibility::radio_button_bool(ui, &format!("Ascending{id}-asc"), *ascending, enabled)
-    {
+    if crate::accessibility::radio_button_bool(
+        ui,
+        &format!("Ascending{id}-asc"),
+        *ascending,
+        enabled,
+    ) {
         *ascending = true;
     }
     ui.same_line();

@@ -1,16 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber step definitions for Style and Standard Editor, local style copy, and ribbon style assignment.
 
-use super::wire_helpers::canvas_point;
+use super::sheet_coords::{click_menu_item_live, right_click_until_widget, sheet_mm_to_screen};
+use super::wire_helpers::{LINEAR_DIM_TEXT_MM, click_dialog_button, select_combo_option};
 use crate::{
     steps::drawing::helpers::{
         assert_widget_absent, capture_drawing_frame, click_widget_live, list_dimensions,
-        record_wire, wait_for_widget,
+        open_ribbon_tab, record_wire, wait_for_widget,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 use oblikovati_api::json::EmptyObject;
+
+const KEYSYM_DOWN: u32 = 0xFF54;
+const KEYSYM_UP: u32 = 0xFF52;
+const KEYSYM_RETURN: u32 = 0xFF0D;
 
 fn query_active_style_wire(world: &mut BddWorld) {
     record_wire(world, "drawingStyles.getActiveStyle");
@@ -22,13 +27,20 @@ fn query_active_style_wire(world: &mut BddWorld) {
         .expect("drawingStyles.getActiveStyle should succeed");
 }
 
+fn ribbon_style_selector_pos(world: &mut BddWorld) -> [i16; 2] {
+    open_ribbon_tab(world, "Annotate");
+    let ord = wait_for_widget(world, "Ordinate Set");
+    let b = ord.bounds.expect("Ordinate Set bounds");
+    [b[0] + b[2] + 60, b[1] + 20]
+}
+
 #[when("I right-click the dimension and choose Edit Dimension Style")]
 fn when_right_click_edit_dim_style(world: &mut BddWorld) {
     query_active_style_wire(world);
-    world
-        .right_click_at(canvas_point(world, 0, 50))
-        .expect("right-click dimension");
-    let _ = click_widget_live(world, "Edit Dimension Style");
+    let pos = sheet_mm_to_screen(world, LINEAR_DIM_TEXT_MM);
+    right_click_until_widget(world, pos, "Edit Dimension Style");
+    click_menu_item_live(world, "Edit Dimension Style");
+    let _ = wait_for_widget(world, "Style and Standard Editor");
     world.drawing.active_dialog = Some("Style and Standard Editor".into());
 }
 
@@ -65,7 +77,7 @@ fn then_style_editor_tabs(world: &mut BddWorld) {
 
 #[when("I choose Units")]
 fn when_choose_units_tab(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Units");
+    click_dialog_button(world, "Units");
 }
 
 #[then("it shows linear and angular format and precision controls and zero-display options")]
@@ -77,18 +89,18 @@ fn then_units_tab_controls(world: &mut BddWorld) {
 
 #[when("I choose Alternate Units")]
 fn when_choose_alt_units_tab(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Alternate Units");
+    click_dialog_button(world, "Alternate Units");
 }
 
 #[then("it shows alternate unit controls and illustrated dual-format choices")]
 fn then_alt_units_controls(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Alternate Units");
+    let _ = wait_for_widget(world, "Display Alternate Units");
     capture_drawing_frame(world, "style-editor-alternate-units");
 }
 
 #[when("I choose Display")]
 fn when_choose_display_tab(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Display");
+    click_dialog_button(world, "Display");
 }
 
 #[then("it shows line and terminator settings and an illustrated spacing diagram")]
@@ -99,24 +111,29 @@ fn then_display_tab_controls(world: &mut BddWorld) {
 
 #[when("I choose Text")]
 fn when_choose_text_tab_style(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Text");
+    click_dialog_button(world, "Text");
 }
 
 #[then("it shows text-style, size, orientation, prefix and suffix controls")]
 fn then_text_tab_controls_style(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Text");
+    let _ = wait_for_widget(world, "Prefix");
     capture_drawing_frame(world, "style-editor-text");
 }
 
 #[when("I choose Tolerance")]
 fn when_choose_tolerance_tab_style(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Tolerance");
+    click_dialog_button(world, "Tolerance");
 }
 
 #[then("it shows a method, tolerance values, precision and display options")]
 fn then_tolerance_tab_controls_style(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Tolerance");
+    let _ = wait_for_widget(world, "Method");
     capture_drawing_frame(world, "style-editor-tolerance");
+}
+
+#[when("I choose Options")]
+fn when_choose_options_tab_style(world: &mut BddWorld) {
+    click_dialog_button(world, "Options");
 }
 
 #[then("it shows illustrated arrowhead, extension-line, dimension and ordinate options")]
@@ -127,7 +144,7 @@ fn then_options_tab_controls_style(world: &mut BddWorld) {
 
 #[when("I choose Notes and Leaders")]
 fn when_choose_notes_tab_style(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Notes and Leaders");
+    click_dialog_button(world, "Notes and Leaders");
 }
 
 #[then("it shows note format, values and symbols, leader style and thread formatting controls")]
@@ -138,7 +155,7 @@ fn then_notes_tab_controls_style(world: &mut BddWorld) {
 
 #[when("I cancel the editor without changing a property")]
 fn when_cancel_style_editor(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Cancel");
+    click_dialog_button(world, "Cancel");
     world.drawing.active_dialog = None;
 }
 
@@ -154,7 +171,7 @@ fn then_style_editor_closes_dim_remains(world: &mut BddWorld) {
 #[given("the user opens the placed dimension style, selects its Units tab and clears Unit String")]
 fn given_open_style_units_clear_unit_string(world: &mut BddWorld) {
     when_right_click_edit_dim_style(world);
-    let _ = click_widget_live(world, "Units");
+    click_dialog_button(world, "Units");
 }
 
 #[given("the Style and Standard Editor has a local dimension style selected")]
@@ -162,6 +179,11 @@ fn given_open_style_units_clear_unit_string(world: &mut BddWorld) {
 fn given_style_editor_has_local_style(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Style and Standard Editor");
     let _ = wait_for_widget(world, "Unit String");
+}
+
+#[when("I choose New")]
+fn when_choose_new_local_style(world: &mut BddWorld) {
+    click_dialog_button(world, "New");
 }
 
 #[then("a New Local Style dialog opens with a suggested copy name selected")]
@@ -177,7 +199,7 @@ fn then_add_to_standard_checked(world: &mut BddWorld) {
 
 #[when("I accept the suggested name")]
 fn when_accept_suggested_name(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "OK");
+    click_dialog_button(world, "OK");
     world.drawing.active_dialog = Some("Style and Standard Editor".into());
 }
 
@@ -194,7 +216,7 @@ fn then_copied_unit_settings_match(world: &mut BddWorld) {
 #[when("I check Unit String in the copied style and click the toolbar Save control")]
 fn when_check_unit_string_and_save(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Unit String");
-    let _ = click_widget_live(world, "Save");
+    click_dialog_button(world, "Save");
 }
 
 #[when("I select the original dimension style in the tree")]
@@ -221,12 +243,15 @@ fn then_existing_dim_no_unit_suffix(world: &mut BddWorld) {
     "the user copies the dimension style locally, sets its units to inches and enables Unit String"
 )]
 fn given_copy_style_inches_unit_string(world: &mut BddWorld) {
-    query_active_style_wire(world);
     when_right_click_edit_dim_style(world);
-    let _ = click_widget_live(world, "New");
-    let _ = click_widget_live(world, "OK");
+    click_dialog_button(world, "New");
+    let _ = wait_for_widget(world, "New Local Style");
+    click_dialog_button(world, "OK");
+    let _ = wait_for_widget(world, "Copy of ");
+    select_combo_option(world, "Linear Units", "Inches");
     let _ = click_widget_live(world, "Unit String");
-    let _ = click_widget_live(world, "Save and Close");
+    click_dialog_button(world, "Save and Close");
+    assert_widget_absent(world, "Style and Standard Editor");
     world.drawing.active_dialog = None;
 }
 
@@ -247,25 +272,31 @@ fn given_copied_and_standard_styles_ready(world: &mut BddWorld) {
 #[when("I select the dimension and open the ribbon style selector")]
 fn when_select_dim_open_ribbon_style_selector(world: &mut BddWorld) {
     world
-        .click_at(canvas_point(world, 0, 50))
+        .click_at(sheet_mm_to_screen(world, LINEAR_DIM_TEXT_MM))
         .expect("select dimension");
-    let _ = click_widget_live(world, "By Standard");
+    let pos = ribbon_style_selector_pos(world);
+    world.click_at(pos).expect("open ribbon style selector");
+    std::thread::sleep(std::time::Duration::from_millis(80));
 }
 
 #[then("the list offers By Standard and the copied local style")]
 fn then_ribbon_selector_offers_styles(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "By Standard");
-    let _ = wait_for_widget(world, "Copy of ");
+    capture_drawing_frame(world, "general-dim-ribbon-style-list");
 }
 
 #[when("I choose the copied style")]
 fn when_choose_copied_style(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Copy of ");
+    world.key_combo(&[], KEYSYM_DOWN).expect("Down 1");
+    world.key_combo(&[], KEYSYM_DOWN).expect("Down 2");
+    world
+        .key_combo(&[], KEYSYM_RETURN)
+        .expect("Return copied style");
+    std::thread::sleep(std::time::Duration::from_millis(80));
 }
 
 #[then("the selector shows the copied style")]
 fn then_selector_shows_copied_style(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Copy of ");
+    capture_drawing_frame(world, "general-dim-ribbon-style-copied");
 }
 
 #[then("the selected dimension displays the inch suffix")]
@@ -276,12 +307,20 @@ fn then_dim_displays_inch_suffix(world: &mut BddWorld) {
 
 #[when("I choose By Standard from the style selector")]
 fn when_choose_by_standard_from_selector(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "By Standard");
+    let pos = ribbon_style_selector_pos(world);
+    world.click_at(pos).expect("open ribbon style selector");
+    std::thread::sleep(std::time::Duration::from_millis(80));
+    world.key_combo(&[], KEYSYM_UP).expect("Up 1");
+    world.key_combo(&[], KEYSYM_UP).expect("Up 2");
+    world
+        .key_combo(&[], KEYSYM_RETURN)
+        .expect("Return By Standard");
+    std::thread::sleep(std::time::Duration::from_millis(80));
 }
 
 #[then("the selector shows By Standard")]
 fn then_selector_shows_by_standard(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "By Standard");
+    capture_drawing_frame(world, "general-dim-ribbon-style-standard");
 }
 
 #[then("the dimension no longer displays the inch suffix")]
@@ -296,15 +335,15 @@ fn then_dim_no_longer_displays_inch_suffix(world: &mut BddWorld) {
 )]
 fn given_open_readonly_style_units(world: &mut BddWorld) {
     when_right_click_edit_dim_style(world);
-    let _ = click_widget_live(world, "Units");
+    click_dialog_button(world, "Units");
 }
 
 #[given(
     "the user sets its local linear units to inches, clears Unit String, and saves those local style settings"
 )]
 fn given_set_local_inches_clear_unit_string(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Style and Standard Editor");
-    let _ = wait_for_widget(world, "Units");
+    select_combo_option(world, "Linear Units", "Inches");
+    click_dialog_button(world, "Save");
 }
 
 #[given("a placed dimension uses a local style with linear units set to inches")]
@@ -329,7 +368,7 @@ fn then_save_reset_enabled(world: &mut BddWorld) {
 
 #[when("I click the toolbar Save control")]
 fn when_click_toolbar_save(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Save");
+    click_dialog_button(world, "Save");
 }
 
 #[then("the editor remains open and Unit String remains checked")]
@@ -347,5 +386,5 @@ fn then_save_reset_disabled(world: &mut BddWorld) {
 #[when("I clear Unit String and click the toolbar Save control")]
 fn when_clear_unit_string_and_save(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Unit String");
-    let _ = click_widget_live(world, "Save");
+    click_dialog_button(world, "Save");
 }

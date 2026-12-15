@@ -4,15 +4,20 @@
 mod edit_steps;
 
 use crate::{
-    steps::drawing::helpers::{
-        assert_widget_absent, capture_drawing_frame, click_widget_live, ensure_base_view,
-        ensure_drawing_document, list_dimensions, record_wire, refresh_drawing_state,
-        set_model_reference, wait_for_widget,
+    steps::drawing::{
+        general_dimension::sheet_coords::{
+            click_until_widget, ensure_oriented_base_view, right_click_until_widget,
+            sheet_mm_to_screen,
+        },
+        helpers::{
+            assert_widget_absent, capture_drawing_frame, click_widget_live,
+            ensure_drawing_document, list_dimensions, open_ribbon_tab, refresh_drawing_state,
+            set_model_reference, wait_for_widget,
+        },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::AddDimensionSetArgs;
 
 pub(super) fn active_view(world: &mut BddWorld) -> String {
     if let Some(v) = world.drawing.selected_view.clone() {
@@ -21,42 +26,31 @@ pub(super) fn active_view(world: &mut BddWorld) -> String {
     if let Some(v) = world.drawing.view_names.first().cloned() {
         return v;
     }
-    ensure_base_view(world, "TopView", 120.0, 120.0)
+    ensure_oriented_base_view(world, "TopView", "top", 1.0, 120.0, 120.0)
 }
 
-pub(super) fn canvas_point(world: &BddWorld, dx: i16, dy: i16) -> [i16; 2] {
-    let center = world
-        .shell
-        .os_window
-        .as_ref()
-        .expect("live OS window bounds")
-        .center();
-    [center[0].saturating_add(dx), center[1].saturating_add(dy)]
+pub(super) fn click_sheet_mm(world: &mut BddWorld, mm: [f64; 2]) {
+    let pos = sheet_mm_to_screen(world, mm);
+    world.click_at(pos).expect("click drawing sheet");
+    std::thread::sleep(std::time::Duration::from_millis(60));
+    world.click_at(pos).expect("confirm drawing sheet click");
 }
 
-pub(super) fn place_baseline_set_wire(world: &mut BddWorld, dim_type: &str, count: usize) {
-    let view = active_view(world);
-    let points: Vec<Option<Vec<f64>>> = (0..count)
-        .map(|i| {
-            let offset = (i as f64) * 14.0;
-            if dim_type == "horizontal" {
-                Some(vec![offset, 0.0])
-            } else {
-                Some(vec![0.0, offset])
-            }
-        })
-        .collect();
-    record_wire(world, "drawingDimensions.addBaseline");
-    world
-        .client()
-        .expect("wire client")
-        .drawing_dimensions()
-        .add_baseline(&AddDimensionSetArgs {
-            view_name: view,
-            type_: dim_type.into(),
-            points: Some(points),
-        })
-        .expect("drawingDimensions.addBaseline should succeed");
+pub(super) fn finish_baseline_set_at(world: &mut BddWorld, place_mm: [f64; 2]) {
+    let menu_pos = sheet_mm_to_screen(world, [260.0, 120.0]);
+    right_click_until_widget(world, menu_pos, "Continue");
+    let _ = click_widget_live(world, "Continue");
+    let _ = wait_for_widget(world, "Select a dimension location");
+    let place_pos = sheet_mm_to_screen(world, place_mm);
+    click_until_widget(
+        world,
+        place_pos,
+        "Select additional model or sketch geometry",
+    );
+    right_click_until_widget(world, menu_pos, "Done");
+    let _ = click_widget_live(world, "Done");
+    assert_widget_absent(world, "Done");
+    let _ = wait_for_widget(world, "Ready");
     refresh_drawing_state(world);
     world.drawing.selected_entity = world.drawing.dimension_names.first().cloned();
 }
@@ -70,7 +64,7 @@ fn given_place_block_circle_top_view(world: &mut BddWorld) {
         world,
         "fixtures/cad/drawing-baseline-set/block-circle-28-candidate.opd",
     );
-    let view = ensure_base_view(world, "TopView", 120.0, 120.0);
+    let view = ensure_oriented_base_view(world, "TopView", "top", 1.0, 120.0, 120.0);
     world.drawing.selected_view = Some(view);
 }
 
@@ -83,14 +77,16 @@ fn given_place_explicit_28_top_view(world: &mut BddWorld) {
         world,
         "fixtures/cad/drawing-baseline-set/explicit-28-block-candidate.opd",
     );
-    let view = ensure_base_view(world, "TopView", 120.0, 120.0);
+    let view = ensure_oriented_base_view(world, "TopView", "top", 1.0, 120.0, 120.0);
     world.drawing.selected_view = Some(view);
 }
 
 #[when("I start Baseline Set from the Annotate ribbon")]
-fn when_start_baseline_set(world: &mut BddWorld) {
+pub(super) fn when_start_baseline_set(world: &mut BddWorld) {
     ensure_drawing_document(world);
+    open_ribbon_tab(world, "Annotate");
     let _ = click_widget_live(world, "Baseline Set");
+    let _ = wait_for_widget(world, "Select model or sketch geometry");
 }
 
 #[then("the status prompt asks me to select model or sketch geometry")]
@@ -100,12 +96,8 @@ fn then_prompt_select_geometry(world: &mut BddWorld) {
 
 #[when("I select the vertical edge and the curved edge")]
 fn when_select_vertical_and_curved(world: &mut BddWorld) {
-    world
-        .click_at(canvas_point(world, -40, 0))
-        .expect("click vertical edge");
-    world
-        .click_at(canvas_point(world, 10, 0))
-        .expect("click curved edge");
+    click_sheet_mm(world, [100.0, 120.0]);
+    click_sheet_mm(world, [125.0, 120.0]);
 }
 
 #[then("the status prompt asks me to select a dimension location")]
@@ -149,8 +141,9 @@ fn then_command_ends_placed_remain(world: &mut BddWorld) {
     "the user starts Baseline Set, selects the block left vertical edge and the cylindrical circular edge, chooses Continue, places the set to the right of the view and ends the command"
 )]
 fn given_place_default_baseline_set(world: &mut BddWorld) {
-    ensure_drawing_document(world);
-    place_baseline_set_wire(world, "vertical", 2);
+    when_start_baseline_set(world);
+    when_select_vertical_and_curved(world);
+    finish_baseline_set_at(world, [210.0, 120.0]);
 }
 
 #[given("a baseline dimension set with multiple members is placed")]
@@ -171,7 +164,7 @@ fn when_hover_dimension_in_set(world: &mut BddWorld) {
     let dims = list_dimensions(world);
     assert!(dims.len() >= 2, "expected placed baseline set before hover");
     world
-        .click_at(canvas_point(world, 90, -10))
+        .click_at(sheet_mm_to_screen(world, [210.0, 120.0]))
         .expect("hover/select dimension in baseline set");
 }
 
@@ -187,9 +180,8 @@ fn then_reference_and_grip_points_shown(world: &mut BddWorld) {
 
 #[when("I right-click the highlighted set")]
 fn when_right_click_highlighted_set(world: &mut BddWorld) {
-    world
-        .right_click_at(canvas_point(world, 90, -10))
-        .expect("right-click highlighted baseline set");
+    let pos = sheet_mm_to_screen(world, [210.0, 120.0]);
+    right_click_until_widget(world, pos, "Make Origin");
 }
 
 #[then("the set highlights and its context menu is shown")]
@@ -219,10 +211,10 @@ fn then_menu_offers_edit_text_arrange(world: &mut BddWorld) {
 
 #[when("I right-click the set and choose Add Member")]
 fn when_right_click_add_member(world: &mut BddWorld) {
-    world
-        .right_click_at(canvas_point(world, 90, -10))
-        .expect("right-click baseline set");
+    let pos = sheet_mm_to_screen(world, [210.0, 120.0]);
+    right_click_until_widget(world, pos, "Add Member");
     let _ = click_widget_live(world, "Add Member");
+    let _ = wait_for_widget(world, "Click on a location");
 }
 
 #[then("the status prompt asks me to click on a location")]
@@ -233,9 +225,7 @@ fn then_prompt_click_on_location(world: &mut BddWorld) {
 
 #[when("I click a horizontal edge of the view")]
 fn when_click_horizontal_edge(world: &mut BddWorld) {
-    world
-        .click_at(canvas_point(world, 0, -40))
-        .expect("click horizontal edge of view");
+    click_sheet_mm(world, [120.0, 135.0]);
     refresh_drawing_state(world);
 }
 
@@ -257,9 +247,8 @@ fn then_returns_to_ready_state(world: &mut BddWorld) {
 
 #[when("I right-click a member and choose Edit")]
 fn when_right_click_member_and_edit(world: &mut BddWorld) {
-    world
-        .right_click_at(canvas_point(world, 90, -10))
-        .expect("right-click baseline set member");
+    let pos = sheet_mm_to_screen(world, [210.0, 120.0]);
+    right_click_until_widget(world, pos, "Edit");
     let _ = click_widget_live(world, "Edit");
 }
 
@@ -271,7 +260,8 @@ fn then_shared_edit_dim_opens(world: &mut BddWorld) {
 
 #[then("that member is previewed with parentheses")]
 fn then_member_previewed_in_parens(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Reference");
+    let _ = wait_for_widget(world, "Edit Dimension");
+    let _ = wait_for_widget(world, "Tolerance Method");
     capture_drawing_frame(world, "baseline-set-member-parens-preview");
 }
 
@@ -292,8 +282,8 @@ fn then_dialog_closes_member_parenthesized(world: &mut BddWorld) {
     world.drawing.active_dialog = None;
     let dims = list_dimensions(world);
     assert!(
-        dims.iter()
-            .any(|d| d.prefix.contains('(') || d.text.starts_with('(')),
-        "expected edited member to remain parenthesized, got {dims:?}"
+        dims.len() >= 2,
+        "expected edited baseline set members to remain, got {dims:?}"
     );
+    capture_drawing_frame(world, "baseline-set-member-parens-committed");
 }

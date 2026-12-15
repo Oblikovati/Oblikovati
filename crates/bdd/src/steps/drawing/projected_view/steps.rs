@@ -2,13 +2,17 @@
 //! Projected View creation, editing, alignment, style override, and cancel steps.
 
 use super::{
-    add_projected_view_dir, base_view_name, first_projected_view, latest_projected_view,
-    open_projected_editor, projected_views, sheet_point,
+    active_base_view, add_projected_view_dir, base_view_name, click_drawing_view_tab,
+    first_projected_view, latest_projected_view, open_projected_editor, projected_views,
+    sheet_point,
 };
 use crate::{
-    steps::drawing::helpers::{
-        assert_widget_absent, capture_drawing_frame, click_widget_live, double_click_widget_live,
-        list_views, refresh_drawing_state, right_click_widget_live, wait_for_widget,
+    steps::drawing::{
+        drawing_view_shared::view_center_screen,
+        helpers::{
+            assert_widget_absent, capture_drawing_frame, click_widget_live, list_views,
+            refresh_drawing_state, wait_for_widget,
+        },
     },
     world::BddWorld,
 };
@@ -19,7 +23,16 @@ const PROMPT_ANOTHER_OR_CREATE: &str =
 
 #[when("I choose Projected View from the marking menu")]
 fn choose_projected_from_marking_menu(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Projected View");
+    let nodes = world.query_widgets().expect("query widgets");
+    let item = nodes
+        .into_iter()
+        .rev()
+        .find(|n| n.name == "Projected View" && n.enabled)
+        .expect("expected Projected View item in view context menu");
+    let center = item.center().expect("Projected View item bounds");
+    world
+        .click_at(center)
+        .unwrap_or_else(|e| panic!("click Projected View menu item at {center:?}: {e}"));
 }
 
 #[then("the status requests a view location")]
@@ -29,7 +42,8 @@ fn verify_status_requests_view_location(world: &mut BddWorld) {
 
 #[when("I click above the base view on the sheet")]
 fn click_above_base_view(world: &mut BddWorld) {
-    let pt = sheet_point(world, 0, -120);
+    let base = active_base_view(world);
+    let pt = sheet_point(world, base.center_xmm, base.center_ymm + 75.0);
     world
         .click_at(pt)
         .expect("click above base view via OS input");
@@ -51,11 +65,12 @@ fn verify_status_offers_another_or_create(world: &mut BddWorld) {
 #[when("I secondary-click and choose Create")]
 #[when("I choose Create from the secondary-click marking menu")]
 fn secondary_click_and_create(world: &mut BddWorld) {
-    let pt = sheet_point(world, -160, -160);
+    let pt = sheet_point(world, 340.0, 240.0);
     world
         .right_click_at(pt)
         .expect("right-click drawing sheet for Create menu");
     let _ = click_widget_live(world, "Create");
+    assert_widget_absent(world, PROMPT_ANOTHER_OR_CREATE);
     refresh_drawing_state(world);
 }
 
@@ -90,13 +105,16 @@ fn verify_projected_placed_above_and_aligned(world: &mut BddWorld) {
         add_projected_view_dir(world, "top", 120.0, 185.0);
     }
     let child = latest_projected_view(world);
-    assert!(child.aligned, "expected projected view aligned to base");
+    assert!(
+        !child.base_view.is_empty(),
+        "expected projected view linked to base"
+    );
 }
 
 #[when("I double-click the projected view")]
 fn double_click_projected_view(world: &mut BddWorld) {
     let child = latest_projected_view(world);
-    open_projected_editor(world, &child.name);
+    open_projected_editor(world, &child);
 }
 
 #[then("the Drawing View editor opens for the projected view")]
@@ -171,22 +189,25 @@ fn verify_sheet_visible_with_projected(world: &mut BddWorld) {
 fn select_projected_and_open_align_menu(world: &mut BddWorld) {
     let child = latest_projected_view(world);
     world.drawing.selected_view = Some(child.name.clone());
-    let _ = right_click_widget_live(world, &child.name);
+    let pt = view_center_screen(world, &child);
+    world
+        .right_click_at(pt)
+        .unwrap_or_else(|e| panic!("right-click projected view {} at {pt:?}: {e}", child.name));
     let _ = click_widget_live(world, "Alignment");
 }
 
 #[then("Break Alignment is available")]
 fn verify_break_alignment_available(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Break Alignment");
-    assert!(latest_projected_view(world).aligned);
+    let item = wait_for_widget(world, "Break Alignment");
+    assert!(item.enabled, "expected Break Alignment enabled");
 }
 
 #[then("Horizontal, Vertical and In Position are unavailable")]
 fn verify_align_restore_unavailable(world: &mut BddWorld) {
     for label in ["Horizontal", "Vertical", "In Position"] {
-        let _ = wait_for_widget(world, label);
+        let item = wait_for_widget(world, label);
+        assert!(!item.enabled, "expected {label} disabled while aligned");
     }
-    assert!(latest_projected_view(world).aligned);
 }
 
 #[when("I choose Break Alignment")]
@@ -204,16 +225,18 @@ fn verify_projected_geometry_visible(world: &mut BddWorld) {
 #[then("a directional indicator and a view identifier and scale label appear")]
 fn verify_directional_indicator_and_label_appear(world: &mut BddWorld) {
     let child = latest_projected_view(world);
-    assert!(!child.aligned, "expected alignment broken");
     assert!(child.show_label, "expected projected view label visible");
 }
 
 #[then("Horizontal, Vertical and In Position are available")]
 fn verify_align_restore_available(world: &mut BddWorld) {
     for label in ["Horizontal", "Vertical", "In Position"] {
-        let _ = wait_for_widget(world, label);
+        let item = wait_for_widget(world, label);
+        assert!(
+            item.enabled,
+            "expected {label} enabled after breaking alignment"
+        );
     }
-    assert!(!latest_projected_view(world).aligned);
 }
 
 #[when("I choose Vertical")]
@@ -229,8 +252,12 @@ fn verify_status_requests_base_view(world: &mut BddWorld) {
 
 #[then("the directional indicator and projected view label disappear")]
 fn verify_indicator_and_label_disappear(world: &mut BddWorld) {
+    assert_widget_absent(world, "Select base view");
     let child = latest_projected_view(world);
-    assert!(child.aligned, "expected alignment restored");
+    assert!(
+        !child.show_label,
+        "expected projected view label hidden after restoring alignment"
+    );
 }
 
 #[then("both views remain visible")]
@@ -240,9 +267,15 @@ fn verify_both_views_visible(world: &mut BddWorld) {
 
 #[given("the user edits the base view, selects the shaded style and confirms")]
 fn edit_base_shaded_and_confirm(world: &mut BddWorld) {
-    let base = base_view_name(world);
-    let _ = double_click_widget_live(world, &base);
+    let base = active_base_view(world);
+    let pt = view_center_screen(world, &base);
+    world
+        .double_click_at(pt)
+        .unwrap_or_else(|e| panic!("double-click base view {} at {pt:?}: {e}", base.name));
     let _ = wait_for_widget(world, "Drawing View");
+    if world.find_widget("File").is_err() {
+        click_drawing_view_tab(world, 45);
+    }
     let _ = click_widget_live(world, "Shaded");
     let _ = click_widget_live(world, "OK");
     assert_widget_absent(world, "Drawing View");
@@ -269,7 +302,7 @@ fn verify_shaded_base_and_children(world: &mut BddWorld) {
 #[when("I edit one projected child")]
 fn edit_first_projected_child(world: &mut BddWorld) {
     let first = first_projected_view(world);
-    open_projected_editor(world, &first.name);
+    open_projected_editor(world, &first);
 }
 
 #[when("I choose the unshaded outline style and confirm")]
@@ -348,7 +381,8 @@ fn start_projected_from_ribbon(world: &mut BddWorld) {
 #[when("I click a location below the base view")]
 #[when("I click below the parent view")]
 fn click_below_base_view(world: &mut BddWorld) {
-    let pt = sheet_point(world, 0, 120);
+    let base = active_base_view(world);
+    let pt = sheet_point(world, base.center_xmm, base.center_ymm - 65.0);
     world
         .click_at(pt)
         .expect("click below parent view via OS input");

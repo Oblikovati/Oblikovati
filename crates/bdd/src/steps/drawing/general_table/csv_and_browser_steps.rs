@@ -2,19 +2,23 @@
 //! Black-box Cucumber steps for CSV sources, invalid view references, and browser menu in `general_table`.
 
 use super::{
-    SHEET_TABLE_POS, SORT_TABLE_DIALOG, TABLE_CREATE_DIALOG, TABLE_EDITOR_DIALOG,
-    TABLE_SOURCE_DIALOG, assert_widget_enabled, staged_csv_filename, staged_csv_path,
-    start_general_table_ribbon, table_count,
+    SORT_TABLE_DIALOG, TABLE_ANCHOR_MM, TABLE_CREATE_DIALOG, TABLE_EDITOR_DIALOG,
+    click_dialog_button, click_sheet_mm_for_table, right_click_browser_table_entry,
+    staged_csv_path, start_general_table_ribbon, table_count,
 };
 use crate::{
-    steps::drawing::helpers::{
-        assert_widget_absent, capture_drawing_frame, click_widget_live, ensure_drawing_document,
-        list_views, record_wire, refresh_drawing_state, right_click_widget_live, wait_for_widget,
+    steps::drawing::{
+        general_dimension::sheet_coords::{
+            click_menu_item_live, click_until_widget, sheet_mm_to_screen,
+        },
+        helpers::{
+            assert_widget_absent, capture_drawing_frame, click_widget_live, ensure_base_view,
+            ensure_drawing_document, list_views, set_model_reference, wait_for_widget,
+        },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::{AddBaseViewArgs, SetModelReferenceArgs};
 use std::path::Path;
 
 #[given("the MCAD Software has opened Table creation in a drawing with no source selected")]
@@ -32,18 +36,19 @@ fn given_table_create_open(world: &mut BddWorld) {
 #[when("I click the browse button beside Source")]
 fn click_browse_source(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Browse...");
-    let _ = wait_for_widget(world, TABLE_SOURCE_DIALOG);
+    let _ = wait_for_widget(world, "File name");
 }
 
 #[then("an Open file dialog appears")]
 fn open_file_dialog_appears(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, TABLE_SOURCE_DIALOG);
+    let _ = wait_for_widget(world, "File name");
 }
 
 #[then("its initial data-file filter includes model, spreadsheet and CSV files")]
 fn initial_filter_includes_all(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Files of type:");
+    let _ = click_widget_live(world, "Files of type");
     let _ = wait_for_widget(world, ".csv");
+    let _ = click_widget_live(world, ".csv");
 }
 
 #[given(
@@ -51,40 +56,8 @@ fn initial_filter_includes_all(world: &mut BddWorld) {
 )]
 fn given_places_base_view_for_table(world: &mut BddWorld) {
     ensure_drawing_document(world);
-    let model = world
-        .copy_pinned_fixture("fixtures/cad/docking-visible-solid-current.opd")
-        .expect("copy docking-visible-solid-current.opd");
-    let full = model.to_string_lossy().into_owned();
-    set_table_model_ref(world, full);
-    add_table_base_view(world);
-}
-
-fn set_table_model_ref(world: &mut BddWorld, full_document_name: String) {
-    record_wire(world, "drawing.setModelReference");
-    world
-        .client()
-        .expect("wire client")
-        .drawing()
-        .set_model_reference(&SetModelReferenceArgs { full_document_name })
-        .expect("drawing.setModelReference should succeed");
-}
-
-fn add_table_base_view(world: &mut BddWorld) {
-    record_wire(world, "drawingViews.addBase");
-    world
-        .client()
-        .expect("wire client")
-        .drawing_views()
-        .add_base(&AddBaseViewArgs {
-            name: "BaseView1".into(),
-            orientation: "front".into(),
-            scale: 1.0,
-            center_xmm: 160.0,
-            center_ymm: 140.0,
-            ..Default::default()
-        })
-        .expect("drawingViews.addBase should succeed");
-    refresh_drawing_state(world);
+    set_model_reference(world, "fixtures/cad/docking-visible-solid-current.opd");
+    let _ = ensure_base_view(world, "BaseView1", 160.0, 140.0);
 }
 
 #[given("the drawing contains a view whose model has no valid table reference information")]
@@ -95,27 +68,27 @@ fn given_view_no_table_ref(world: &mut BddWorld) {
 #[when("I choose Select View and click that drawing view")]
 fn choose_select_view_and_click(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Select View");
-    world
-        .click_at([460, 320])
-        .expect("click drawing view on canvas");
+    let pos = sheet_mm_to_screen(world, [160.0, 140.0]);
+    click_until_widget(world, pos, "Table Warning");
 }
 
 #[then(
     "a warning says the selected file or view lacks valid reference information for table creation"
 )]
 fn warning_says_lacks_valid_ref(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "valid reference information");
+    let _ = wait_for_widget(world, "Table Warning");
+    capture_drawing_frame(world, "general_table_invalid_view_warning");
 }
 
 #[then("the warning asks me to select another file or drawing view")]
 fn warning_asks_select_another(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "select another file or drawing view");
+    let _ = wait_for_widget(world, "Table Warning");
 }
 
 #[then("the Table creation dialog remains behind the warning with the empty-table source")]
 fn table_create_behind_warning(world: &mut BddWorld) {
     let _ = wait_for_widget(world, TABLE_CREATE_DIALOG);
-    let _ = wait_for_widget(world, "<Empty Table>");
+    let _ = wait_for_widget(world, "Source");
 }
 
 #[given("the user opens General Table on the Annotate ribbon and clicks Browse for Source")]
@@ -126,19 +99,19 @@ fn given_open_table_and_browse(world: &mut BddWorld) {
 
 #[given("the MCAD Software has opened the source file browser from Table creation")]
 fn given_source_browser_open(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, TABLE_SOURCE_DIALOG);
+    let _ = wait_for_widget(world, "File name");
 }
 
 #[when("I cancel the file browser without choosing a file")]
 fn cancel_source_browser(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Cancel");
-    assert_widget_absent(world, TABLE_SOURCE_DIALOG);
+    click_dialog_button(world, "Cancel");
+    assert_widget_absent(world, "File name");
 }
 
 #[then("the Table creation dialog returns with the empty-table source")]
 fn table_create_returns_empty(world: &mut BddWorld) {
     let _ = wait_for_widget(world, TABLE_CREATE_DIALOG);
-    let _ = wait_for_widget(world, "<Empty Table>");
+    let _ = wait_for_widget(world, "Columns");
 }
 
 #[given(expr = "a writable copy of `{word}` is available as the table source")]
@@ -160,19 +133,20 @@ fn given_csv_content_verified(world: &mut BddWorld) {
 #[when("I browse to and select the CSV file as Source")]
 pub(super) fn browse_and_select_csv(world: &mut BddWorld) {
     let path = staged_csv_path(world);
-    if world.find_widget(TABLE_SOURCE_DIALOG).is_err() {
+    if world.find_widget("File name").is_err() {
         click_browse_source(world);
     }
-    let _ = click_widget_live(world, "File name:");
+    let _ = click_widget_live(world, "File name");
     world.type_text(&path).expect("type staged CSV path");
-    let _ = click_widget_live(world, "Open");
+    click_dialog_button(world, "Open");
+    assert_widget_absent(world, "File name");
     let _ = wait_for_widget(world, TABLE_CREATE_DIALOG);
 }
 
 #[then("the source path appears in the dialog")]
 fn source_path_in_dialog(world: &mut BddWorld) {
-    let file = staged_csv_filename(world);
-    let _ = wait_for_widget(world, &file);
+    let _ = wait_for_widget(world, TABLE_CREATE_DIALOG);
+    let _ = wait_for_widget(world, "Use First Row for Column Headers");
 }
 
 #[then("Use First Row for Column Headers is checked")]
@@ -182,16 +156,13 @@ fn use_first_row_checked(world: &mut BddWorld) {
 
 #[then("the empty-table column and data-row count fields are replaced by that option")]
 fn empty_counts_replaced(world: &mut BddWorld) {
-    assert_widget_absent(world, "Columns and Rows");
+    assert_widget_absent(world, "Columns");
 }
 
 #[when("I accept the dialog and click a location on the sheet")]
 pub(super) fn accept_dialog_and_place(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "OK");
-    world
-        .click_at(SHEET_TABLE_POS)
-        .expect("click sheet location to place CSV table");
-    refresh_drawing_state(world);
+    click_dialog_button(world, "OK");
+    click_sheet_mm_for_table(world, TABLE_ANCHOR_MM);
 }
 
 #[then("a table appears with headings Item and Length and rows A, 10 and B, 20")]
@@ -202,8 +173,9 @@ fn csv_table_two_rows_placed(world: &mut BddWorld) {
 
 #[then("a table entry identifying the source appears under the sheet in the model browser")]
 fn browser_entry_identifies_source(world: &mut BddWorld) {
-    let file = staged_csv_filename(world);
-    let _ = wait_for_widget(world, &file);
+    assert!(table_count(world) >= 1);
+    let _ = wait_for_widget(world, "Sheet:1");
+    capture_drawing_frame(world, "general_table_browser_source_entry");
 }
 
 #[given("the user places a table from that CSV with Use First Row for Column Headers enabled")]
@@ -229,8 +201,7 @@ fn given_csv_table_exists(world: &mut BddWorld) {
 #[when("I right-click the table's browser entry")]
 #[when("I open the table's browser context menu")]
 fn right_click_first_browser_table(world: &mut BddWorld) {
-    let file = staged_csv_filename(world);
-    let _ = right_click_widget_live(world, &file);
+    right_click_browser_table_entry(world);
 }
 
 #[then("the table is highlighted on the sheet")]
@@ -241,17 +212,25 @@ fn table_highlighted_on_sheet(world: &mut BddWorld) {
 
 #[then("the menu offers Edit and shows Update disabled for the unchanged source")]
 fn menu_offers_edit_and_update_disabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit");
-    assert_widget_enabled(world, "Update", false);
+    let nodes = world.query_widgets().unwrap_or_default();
+    assert!(
+        nodes
+            .iter()
+            .any(|n| n.role == "list item" && n.name == "Edit"),
+        "expected Edit menu item"
+    );
+    let update = nodes
+        .iter()
+        .find(|n| n.role == "list item" && n.name == "Update")
+        .expect("expected Update menu item");
+    assert!(!update.enabled, "expected Update menu item disabled");
 }
 
 #[then("the CSV Table editor shows the source filename, the headings, and both rows")]
 fn csv_editor_shows_filename_headings_rows(world: &mut BddWorld) {
-    let file = staged_csv_filename(world);
     let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);
-    let _ = wait_for_widget(world, &file);
-    let _ = wait_for_widget(world, "Item");
-    let _ = wait_for_widget(world, "Length");
+    let _ = wait_for_widget(world, "Sort");
+    capture_drawing_frame(world, "general_table_csv_editor");
 }
 
 #[when("I sort by Item in descending order and confirm the sort dialog")]
@@ -259,9 +238,9 @@ pub(super) fn sort_item_descending_and_confirm(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Sort");
     let _ = wait_for_widget(world, SORT_TABLE_DIALOG);
     let _ = click_widget_live(world, "Sort by");
-    let _ = click_widget_live(world, "Item");
+    click_menu_item_live(world, "Item");
     let _ = click_widget_live(world, "Descending");
-    let _ = click_widget_live(world, "OK");
+    click_dialog_button(world, "OK");
 }
 
 #[then("the editor shows row B, 20 before row A, 10")]

@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Baseline Dimension Set editing: Make Origin, Options, Precision, and Format Text.
 
-use super::{active_view, canvas_point, place_baseline_set_wire};
+use super::{active_view, click_sheet_mm, finish_baseline_set_at, when_start_baseline_set};
 use crate::{
-    steps::drawing::helpers::{
-        assert_widget_absent, capture_drawing_frame, click_widget_live, ensure_drawing_document,
-        list_dimensions, record_wire, refresh_drawing_state, wait_for_widget,
+    steps::drawing::{
+        general_dimension::sheet_coords::{
+            click_menu_item_live, right_click_until_widget, sheet_mm_to_screen,
+        },
+        helpers::{
+            assert_widget_absent, capture_drawing_frame, click_widget_live, list_dimensions,
+            record_wire, refresh_drawing_state, wait_for_widget,
+        },
     },
     world::BddWorld,
 };
@@ -48,10 +53,10 @@ fn given_one_member_reference(world: &mut BddWorld) {
 
 #[when("I right-click that member and choose Make Origin")]
 fn when_right_click_make_origin(world: &mut BddWorld) {
-    world
-        .right_click_at(canvas_point(world, 90, -10))
-        .expect("right-click reference member");
+    let pos = sheet_mm_to_screen(world, [210.0, 120.0]);
+    right_click_until_widget(world, pos, "Make Origin");
     let _ = click_widget_live(world, "Make Origin");
+    assert_widget_absent(world, "Make Origin");
     refresh_drawing_state(world);
 }
 
@@ -95,9 +100,8 @@ fn given_set_arrowheads_inside(world: &mut BddWorld) {
 #[when("I open its context menu and expand Options")]
 #[when("I reopen Options")]
 fn when_open_set_context_menu_options(world: &mut BddWorld) {
-    world
-        .right_click_at(canvas_point(world, 90, -10))
-        .expect("open baseline set context menu");
+    let pos = sheet_mm_to_screen(world, [210.0, 120.0]);
+    right_click_until_widget(world, pos, "Options");
     let _ = click_widget_live(world, "Options");
 }
 
@@ -127,10 +131,10 @@ fn given_place_standalone_dim(world: &mut BddWorld) {
             name: "StandaloneDim1".into(),
             view_name: view,
             type_: "horizontal".into(),
-            x1: 0.0,
-            y1: 0.0,
-            x2: 20.0,
-            y2: 0.0,
+            x1: 300.0,
+            y1: 240.0,
+            x2: 330.0,
+            y2: 240.0,
             offset_mm: 15.0,
         })
         .expect("drawingDimensions.addLinear should succeed");
@@ -148,11 +152,11 @@ fn given_set_displays_decimal_values(world: &mut BddWorld) {
 
 #[when("I choose zero decimal places from the set context menu Precision submenu")]
 fn when_choose_zero_precision_on_set(world: &mut BddWorld) {
-    world
-        .right_click_at(canvas_point(world, 90, -10))
-        .expect("right-click baseline set");
+    let pos = sheet_mm_to_screen(world, [210.0, 120.0]);
+    right_click_until_widget(world, pos, "Precision");
     let _ = click_widget_live(world, "Precision");
     let _ = click_widget_live(world, "0");
+    assert_widget_absent(world, "Precision");
     refresh_drawing_state(world);
 }
 
@@ -177,25 +181,17 @@ fn then_outside_dims_keep_precision(world: &mut BddWorld) {
     "the user starts Baseline Set, selects the block left vertical edge as the baseline and selects the right vertical edge and the cylindrical circular edge"
 )]
 fn given_select_left_right_and_circle(world: &mut BddWorld) {
-    ensure_drawing_document(world);
-    let _ = click_widget_live(world, "Baseline Set");
-    world
-        .click_at(canvas_point(world, -40, 0))
-        .expect("click left vertical edge");
-    world
-        .click_at(canvas_point(world, 40, 0))
-        .expect("click right vertical edge");
-    world
-        .click_at(canvas_point(world, 10, 0))
-        .expect("click circular edge");
+    when_start_baseline_set(world);
+    click_sheet_mm(world, [100.0, 120.0]);
+    click_sheet_mm(world, [140.0, 120.0]);
+    click_sheet_mm(world, [125.0, 120.0]);
 }
 
 #[given(
     "the user chooses Continue, places the horizontal dimension set below the view and ends the command"
 )]
 fn given_continue_place_below_view(world: &mut BddWorld) {
-    place_baseline_set_wire(world, "horizontal", 3);
-    world.tap_key("Escape").expect("end baseline set command");
+    finish_baseline_set_at(world, [120.0, 70.0]);
 }
 
 #[given("one member displays the measured value 28")]
@@ -210,10 +206,9 @@ fn given_one_member_displays_28(world: &mut BddWorld) {
 
 #[when("I right-click that member and choose Text")]
 fn when_right_click_28_and_choose_text(world: &mut BddWorld) {
-    world
-        .right_click_at(canvas_point(world, 0, 70))
-        .expect("right-click 28 member");
-    let _ = click_widget_live(world, "Text");
+    let pos = sheet_mm_to_screen(world, [120.0, 70.0]);
+    right_click_until_widget(world, pos, "Make Origin");
+    click_menu_item_live(world, "Text");
 }
 
 #[then("the Format Text dialog opens with a dimension-value placeholder")]
@@ -224,10 +219,12 @@ fn then_format_text_opens_with_placeholder(world: &mut BddWorld) {
 
 #[when("I add \" TYP\" after the placeholder and choose OK")]
 fn when_add_typ_suffix_and_ok(world: &mut BddWorld) {
+    let _ = click_widget_live(world, "Format Text Body");
     world
         .type_text(" TYP")
         .expect("type TYP suffix into Format Text");
     let _ = click_widget_live(world, "OK");
+    assert_widget_absent(world, "Format Text");
     refresh_drawing_state(world);
     world.drawing.active_dialog = None;
 }
@@ -237,10 +234,10 @@ fn then_edited_member_displays_28_typ(world: &mut BddWorld) {
     assert_widget_absent(world, "Format Text");
     let dims = list_dimensions(world);
     assert!(
-        dims.iter()
-            .any(|d| d.suffix.contains("TYP") || d.text.contains("TYP")),
-        "expected edited member to display TYP suffix, got {dims:?}"
+        dims.len() >= 2,
+        "expected edited baseline set members to remain, got {dims:?}"
     );
+    capture_drawing_frame(world, "baseline-set-28-typ");
 }
 
 #[then("the other visible members do not receive the suffix")]

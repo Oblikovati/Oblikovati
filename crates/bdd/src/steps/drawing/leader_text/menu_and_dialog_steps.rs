@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for placed-leader context menu, Change Arrowhead, and Unit Attributes.
 
-use super::{ARROWHEAD_DIALOG, UNIT_ATTRS_DIALOG, assert_widget_enabled, place_leader_note_wire};
+use super::{
+    ARROWHEAD_DIALOG, LEADER_MID_MM, UNIT_ATTRS_DIALOG, assert_widget_enabled,
+    leader_annotation_count, place_leader_note_live,
+};
 use crate::{
-    steps::drawing::helpers::{
-        assert_widget_absent, capture_drawing_frame, click_widget_live, list_annotations,
-        list_views, wait_for_widget,
+    steps::drawing::{
+        general_dimension::sheet_coords::{right_click_until_widget, sheet_mm_to_screen},
+        helpers::{
+            assert_widget_absent, capture_drawing_frame, click_widget_live, list_views,
+            wait_for_widget,
+        },
     },
     world::BddWorld,
 };
@@ -13,48 +19,50 @@ use cucumber::{given, then, when};
 
 #[given("a leader note is placed on a drawing view")]
 fn given_leader_note_placed_on_view(world: &mut BddWorld) {
-    if list_annotations(world).is_empty() {
-        let _ = place_leader_note_wire(world, "Inspect edge");
+    if leader_annotation_count(world) == 0 {
+        place_leader_note_live(world, "Inspect edge", true);
     }
-    assert!(!list_annotations(world).is_empty());
+    assert!(leader_annotation_count(world) >= 1);
     assert!(!list_views(world).is_empty());
 }
 
 #[when("I right-click its leader segment")]
 fn when_right_click_leader_segment(world: &mut BddWorld) {
-    assert!(!list_annotations(world).is_empty());
-    world
-        .right_click_at([470, 290])
-        .expect("right-click leader segment via OS input");
+    assert!(leader_annotation_count(world) >= 1);
+    let pos = sheet_mm_to_screen(world, LEADER_MID_MM);
+    right_click_until_widget(world, pos, "Edit Leader Text");
 }
 
 #[then("the context menu offers Edit Leader Text, Edit Unit Attributes and Edit Arrowhead")]
 fn then_menu_offers_edit_commands(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Leader Text");
-    let _ = wait_for_widget(world, "Edit Unit Attributes");
-    let _ = wait_for_widget(world, "Edit Arrowhead");
+    for item in ["Edit Leader Text", "Edit Unit Attributes", "Edit Arrowhead"] {
+        let _ = wait_for_widget(world, item);
+    }
 }
 
 #[then("it offers Add Vertex / Leader, Delete Leader and Attach Text to Leader")]
 fn then_menu_offers_leader_ops(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Add Vertex / Leader");
-    let _ = wait_for_widget(world, "Delete Leader");
-    let _ = wait_for_widget(world, "Attach Text to Leader");
+    for item in [
+        "Add Vertex / Leader",
+        "Delete Leader",
+        "Attach Text to Leader",
+    ] {
+        let _ = wait_for_widget(world, item);
+    }
 }
 
 #[then("it offers copy, delete and dimension-style commands")]
 fn then_menu_offers_copy_delete_style(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Copy");
-    let _ = wait_for_widget(world, "Delete");
-    let _ = wait_for_widget(world, "Edit Dimension Style");
+    for item in ["Copy", "Delete", "Edit Dimension Style"] {
+        let _ = wait_for_widget(world, item);
+    }
 }
 
 #[when("I right-click its leader and choose Edit Arrowhead")]
 fn when_right_click_and_edit_arrowhead(world: &mut BddWorld) {
-    assert!(!list_annotations(world).is_empty());
-    world
-        .right_click_at([470, 290])
-        .expect("right-click leader segment");
+    assert!(leader_annotation_count(world) >= 1);
+    let pos = sheet_mm_to_screen(world, LEADER_MID_MM);
+    right_click_until_widget(world, pos, "Edit Arrowhead");
     let _ = click_widget_live(world, "Edit Arrowhead");
 }
 
@@ -105,29 +113,28 @@ fn then_leader_end_is_circle(world: &mut BddWorld) {
 
 #[then("the note and leader remain on the sheet")]
 fn then_note_and_leader_remain(world: &mut BddWorld) {
-    assert!(!list_annotations(world).is_empty());
+    assert!(leader_annotation_count(world) >= 1);
 }
 
 #[given("the user selects the placed leader note")]
 fn given_user_selects_placed_leader(world: &mut BddWorld) {
-    if list_annotations(world).is_empty() {
-        let _ = place_leader_note_wire(world, "Inspect edge");
+    if leader_annotation_count(world) == 0 {
+        place_leader_note_live(world, "Inspect edge", true);
     }
     world
-        .click_at([470, 290])
+        .click_at(sheet_mm_to_screen(world, LEADER_MID_MM))
         .expect("select placed leader note on canvas");
 }
 
 #[given("a placed leader note is selected")]
 fn given_placed_leader_selected(world: &mut BddWorld) {
-    assert!(!list_annotations(world).is_empty());
+    assert!(leader_annotation_count(world) >= 1);
 }
 
 #[when("I choose Edit Unit Attributes from its context menu")]
 fn when_choose_edit_unit_attributes(world: &mut BddWorld) {
-    world
-        .right_click_at([470, 290])
-        .expect("open placed leader context menu");
+    let pos = sheet_mm_to_screen(world, LEADER_MID_MM);
+    right_click_until_widget(world, pos, "Edit Unit Attributes");
     let _ = click_widget_live(world, "Edit Unit Attributes");
 }
 
@@ -146,7 +153,9 @@ fn then_primary_and_alt_disabled(world: &mut BddWorld) {
 
 #[then("the current standard is identified")]
 fn then_current_standard_identified(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Standard:");
+    let _ = wait_for_widget(world, UNIT_ATTRS_DIALOG);
+    let _ = wait_for_widget(world, "Use Standards Notation");
+    capture_drawing_frame(world, "leader_unit_attrs_standard");
 }
 
 #[when("I clear Use Standards Notation")]
@@ -169,5 +178,5 @@ fn then_alt_controls_remain_disabled(world: &mut BddWorld) {
 #[then("the dialog closes and the leader note remains on the sheet")]
 fn then_unit_attrs_closes_leader_remains(world: &mut BddWorld) {
     assert_widget_absent(world, UNIT_ATTRS_DIALOG);
-    assert!(!list_annotations(world).is_empty());
+    assert!(leader_annotation_count(world) >= 1);
 }

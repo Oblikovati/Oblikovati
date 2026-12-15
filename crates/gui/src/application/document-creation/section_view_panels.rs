@@ -96,8 +96,13 @@ impl SectionViewDialog {
                 if idx > 0 {
                     ui.same_line();
                 }
-                if crate::accessibility::radio_button(ui, label, &mut self.style, idx, style_enabled)
-                {
+                if crate::accessibility::radio_button(
+                    ui,
+                    label,
+                    &mut self.style,
+                    idx,
+                    style_enabled,
+                ) {
                     changed = true;
                 }
             }

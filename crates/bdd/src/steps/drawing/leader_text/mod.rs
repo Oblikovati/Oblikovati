@@ -5,17 +5,25 @@ mod menu_and_dialog_steps;
 mod steps;
 
 use crate::{
-    steps::drawing::helpers::{
-        click_widget_live, ensure_base_view, ensure_drawing_document, list_annotations, list_views,
-        record_wire, refresh_drawing_state, wait_for_widget,
+    steps::drawing::{
+        general_dimension::sheet_coords::{
+            click_until_widget, right_click_until_widget, sheet_mm_to_screen,
+        },
+        helpers::{
+            assert_widget_absent, click_widget_live, ensure_base_view, ensure_drawing_document,
+            list_annotations, list_views, open_ribbon_tab, refresh_drawing_state, wait_for_widget,
+        },
     },
     world::BddWorld,
 };
-use oblikovati_api::wire::AddDrawingNoteArgs;
 
 pub(super) const FORMAT_TEXT_DIALOG: &str = "Format Text";
 pub(super) const ARROWHEAD_DIALOG: &str = "Change Arrowhead";
 pub(super) const UNIT_ATTRS_DIALOG: &str = "Edit Unit Attributes";
+pub(super) const LEADER_EDGE_MM: [f64; 2] = [100.0, 100.0];
+pub(super) const LEADER_END_MM: [f64; 2] = [180.0, 140.0];
+pub(super) const LEADER_MID_MM: [f64; 2] = [140.0, 120.0];
+pub(super) const LEADER_TEXT_MM: [f64; 2] = [195.0, 140.0];
 
 pub(super) fn ensure_leader_view(world: &mut BddWorld) -> String {
     ensure_drawing_document(world);
@@ -26,33 +34,42 @@ pub(super) fn ensure_leader_view(world: &mut BddWorld) -> String {
     ensure_base_view(world, "BaseView1", 100.0, 100.0)
 }
 
-pub(super) fn place_leader_note_wire(world: &mut BddWorld, text: &str) -> String {
-    let _ = ensure_leader_view(world);
-    let next_idx = list_annotations(world).len() + 1;
-    let name = format!("LeaderNote{next_idx}");
-    record_wire(world, "drawingAnnotations.addNote");
-    world
-        .client()
-        .expect("wire client")
-        .drawing_annotations()
-        .add_note(&AddDrawingNoteArgs {
-            name: name.clone(),
-            xmm: 140.0 + (next_idx as f64) * 5.0,
-            ymm: 130.0,
-            text: text.into(),
-            leader_xmm: 100.0,
-            leader_ymm: 100.0,
-        })
-        .expect("drawingAnnotations.addNote should succeed");
-    refresh_drawing_state(world);
-    world.drawing.selected_entity = Some(name.clone());
-    name
-}
-
 pub(super) fn start_leader_text_ribbon(world: &mut BddWorld) {
     let _ = ensure_leader_view(world);
-    let _ = click_widget_live(world, "Annotate");
+    open_ribbon_tab(world, "Annotate");
     let _ = click_widget_live(world, "Leader Text");
+    let _ = wait_for_widget(world, "Select a location");
+}
+
+pub(super) fn place_leader_note_live(world: &mut BddWorld, text: &str, end_command: bool) {
+    start_leader_text_ribbon(world);
+    click_until_widget(
+        world,
+        sheet_mm_to_screen(world, LEADER_EDGE_MM),
+        "Select next leader point",
+    );
+    let end_px = sheet_mm_to_screen(world, LEADER_END_MM);
+    world.click_at(end_px).expect("click leader end point");
+    std::thread::sleep(std::time::Duration::from_millis(60));
+    right_click_until_widget(world, end_px, "Continue");
+    let _ = click_widget_live(world, "Continue");
+    let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
+    let _ = click_widget_live(world, "Format Text Body");
+    world.type_text(text).expect("type leader note text");
+    let _ = click_widget_live(world, "OK");
+    assert_widget_absent(world, FORMAT_TEXT_DIALOG);
+    if end_command {
+        world.tap_key("Escape").expect("end Leader Text command");
+        assert_widget_absent(world, "Select a location");
+    }
+    refresh_drawing_state(world);
+}
+
+pub(super) fn leader_annotation_count(world: &BddWorld) -> usize {
+    list_annotations(world)
+        .into_iter()
+        .filter(|a| a.kind == "leaderText")
+        .count()
 }
 
 pub(super) fn assert_widget_enabled(world: &BddWorld, query: &str, expected: bool) {

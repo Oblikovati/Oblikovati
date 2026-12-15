@@ -80,12 +80,33 @@ use std::{
 /// run_area_scenarios(BddArea::Sketch).unwrap();
 /// ```
 pub fn run_area_scenarios(area: BddArea) -> Result<(), String> {
+    let feature_filter = std::env::var("OBK_BDD_FEATURE").ok();
+    run_area_scenarios_for(area, feature_filter.as_deref())
+}
+
+/// Run all scenarios in one pinned `feature_rel` file under `area` against the live `oblikovati` binary.
+///
+/// # Example
+/// ```no_run
+/// use oblikovati_bdd::{BddArea, run_area_feature_scenarios};
+/// run_area_feature_scenarios(BddArea::Drawing, "sheets/sheets.feature").unwrap();
+/// ```
+pub fn run_area_feature_scenarios(area: BddArea, feature_rel: &str) -> Result<(), String> {
+    if let Ok(explicit) = std::env::var("OBK_BDD_FEATURE")
+        && !explicit.trim().is_empty()
+        && explicit.trim() != feature_rel
+    {
+        return Ok(());
+    }
+    run_area_scenarios_for(area, Some(feature_rel))
+}
+
+fn run_area_scenarios_for(area: BddArea, feature_filter: Option<&str>) -> Result<(), String> {
     let checkout_root = snapshot::resolve_verified_root()?;
     let before = inspect_checkout_revision(&checkout_root);
-    let feature_filter = std::env::var("OBK_BDD_FEATURE").ok();
     let scenario_filter = std::env::var("OBK_BDD_SCENARIO").ok();
     let report_dir = std::env::var_os("OBK_BDD_REPORTS").map(PathBuf::from);
-    let area_dir = resolve_feature_path(&checkout_root, area, feature_filter.as_deref());
+    let area_dir = resolve_feature_path(&checkout_root, area, feature_filter);
     ensure_features_present(area, &area_dir)?;
     let targets = selected_ported_targets(&area_dir, area, scenario_filter.as_deref())?;
     let bin = resolve_oblikovati_binary().unwrap_or_default();

@@ -48,6 +48,7 @@ fn draw_overlay_entry(
         view.selected_drawing_sketch = None;
         view.selected_drawing_view = Some(spec.name.clone());
     }
+    crate::accessibility::record_tree_item(ui, &spec.name, true);
     if ui.is_item_hovered() && ui.is_mouse_double_clicked(imgui::MouseButton::Left) {
         view.edit_drawing_overlay = Some((parent_view.to_owned(), spec.name.clone()));
     }

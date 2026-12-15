@@ -2,13 +2,13 @@
 //! Edit, scale-link, label-visibility, format-text, rename, and duplicate-identifier steps for `detail-view.feature` (#4301).
 
 use super::{
-    create_detail_wire, detail_views, ensure_detail_base, last_detail_view, place_top_base_wire,
-    set_detail_label_wire,
+    create_detail_wire, detail_views, double_click_last_detail_browser, ensure_detail_base,
+    last_detail_view, place_top_base_wire, set_detail_label_wire,
 };
 use crate::{
     steps::drawing::helpers::{
-        assert_widget_absent, capture_drawing_frame, click_widget_live, double_click_widget_live,
-        list_views, wait_for_widget,
+        assert_widget_absent, capture_drawing_frame, click_widget_live, expand_sheet_browser,
+        list_views, refresh_drawing_state, wait_for_widget,
     },
     world::BddWorld,
 };
@@ -72,10 +72,8 @@ fn verify_detail_scale_1_50(world: &mut BddWorld) {
 #[when("I open the detail in the Drawing View editor")]
 #[when("I open the detail view in the Drawing View editor")]
 fn open_last_detail_in_editor(world: &mut BddWorld) {
-    let detail = last_detail_view(world);
-    let _ = double_click_widget_live(world, &detail.name);
+    double_click_last_detail_browser(world, "A");
     let _ = wait_for_widget(world, "Drawing View");
-    world.drawing.active_dialog = Some("Drawing View".into());
 }
 
 #[when("I check its scale link to the parent")]
@@ -85,6 +83,7 @@ fn check_scale_from_base(world: &mut BddWorld) {
 
 #[then("the detail is smaller and its label shows scale 1 to 100")]
 fn verify_detail_smaller_1_100(world: &mut BddWorld) {
+    refresh_drawing_state(world);
     let detail = last_detail_view(world);
     assert!(
         (detail.scale - 0.01).abs() < 1e-4,
@@ -111,12 +110,12 @@ fn verify_detail_label_visible(world: &mut BddWorld) {
 
 #[when("I turn off its label visibility control")]
 fn turn_off_label_visibility(world: &mut BddWorld) {
-    let detail = last_detail_view(world);
-    set_detail_label_wire(world, &detail.name, false);
+    let _ = click_widget_live(world, "Toggle Label Visibility");
 }
 
 #[then("the identifier and scale label beneath the detail disappear")]
 fn verify_detail_label_disappeared(world: &mut BddWorld) {
+    refresh_drawing_state(world);
     assert!(!last_detail_view(world).show_label);
 }
 
@@ -166,7 +165,7 @@ fn verify_format_text_dialog_opens(world: &mut BddWorld) {
 #[then("it shows a text editing area with view identifier and parent sheet reference fields")]
 fn verify_format_text_detail_fields(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Format Text");
-    let _ = wait_for_widget(world, "VIEW");
+    let _ = wait_for_widget(world, "Format Text Body");
 }
 
 #[then("it offers font, size, emphasis and alignment controls")]
@@ -212,37 +211,42 @@ fn edit_detail_set_d_hide_label(world: &mut BddWorld) {
     change_view_identifier(world, "D".into());
     turn_off_label_visibility(world);
     let _ = click_widget_live(world, "OK");
+    refresh_drawing_state(world);
     world.drawing.active_dialog = None;
 }
 
 #[given(expr = "a placed rectangular detail view has identifier {string} and a hidden label")]
 fn verify_rect_detail_id_and_hidden(world: &mut BddWorld, id: String) {
+    expand_sheet_browser(world);
     let detail = last_detail_view(world);
-    assert!(
-        !detail.show_label && detail.name.contains(&id),
-        "expected detail with id {id:?} and hidden label, got {detail:?}"
-    );
+    assert!(!detail.show_label, "expected hidden label, got {detail:?}");
+    let _ = wait_for_widget(world, &id);
 }
 
 #[when(expr = "I change the view identifier to {string}")]
 fn change_view_identifier(world: &mut BddWorld, id: String) {
-    let _ = click_widget_live(world, "Identifier");
+    let _ = click_widget_live(world, "View Identifier");
+    for _ in 0..4 {
+        world.tap_key("BackSpace").expect("clear identifier back");
+        world.tap_key("Delete").expect("clear identifier forward");
+    }
     world.type_text(&id).expect("type new view identifier");
 }
 
 #[when("I turn on label visibility")]
 fn turn_on_label_visibility(world: &mut BddWorld) {
-    let detail = last_detail_view(world);
-    set_detail_label_wire(world, &detail.name, true);
+    let _ = click_widget_live(world, "Toggle Label Visibility");
 }
 
 #[then(expr = "the parent fence callout shows {string}")]
 fn verify_parent_fence_callout(world: &mut BddWorld, id: String) {
+    expand_sheet_browser(world);
     let _ = wait_for_widget(world, &id);
 }
 
 #[then(expr = "the detail view label shows {string} and its scale")]
 fn verify_detail_view_label_and_scale(world: &mut BddWorld, prefix: String) {
+    refresh_drawing_state(world);
     let detail = last_detail_view(world);
     assert!(
         detail.label.contains(&prefix) && detail.show_label,
@@ -253,6 +257,7 @@ fn verify_detail_view_label_and_scale(world: &mut BddWorld, prefix: String) {
 
 #[then(expr = "the detail view browser entry shows {string}")]
 fn verify_detail_browser_shows(world: &mut BddWorld, id: String) {
+    expand_sheet_browser(world);
     let _ = wait_for_widget(world, &id);
 }
 
@@ -267,6 +272,8 @@ fn edit_circular_detail_to_c(world: &mut BddWorld) {
     open_last_detail_in_editor(world);
     change_view_identifier(world, "C".into());
     let _ = click_widget_live(world, "OK");
+    refresh_drawing_state(world);
+    world.drawing.active_dialog = None;
 }
 
 #[given(
@@ -278,6 +285,8 @@ fn create_second_rect_detail_e(world: &mut BddWorld) {
     open_last_detail_in_editor(world);
     change_view_identifier(world, "E".into());
     let _ = click_widget_live(world, "OK");
+    refresh_drawing_state(world);
+    world.drawing.active_dialog = None;
 }
 
 #[given(expr = "a drawing sheet contains a circular detail view named {string}")]
@@ -307,8 +316,6 @@ fn verify_rect_detail_named(world: &mut BddWorld, name: String) {
 fn edit_rect_detail_identifier(world: &mut BddWorld, new_id: String) {
     open_last_detail_in_editor(world);
     change_view_identifier(world, new_id);
-    let _ = click_widget_live(world, "OK");
-    world.drawing.active_dialog = None;
 }
 
 #[then("the editor closes without a visible duplicate-name warning")]
@@ -319,17 +326,20 @@ fn verify_editor_closes_without_warning(world: &mut BddWorld) {
 
 #[then(expr = "both detail view labels show identifier {string}")]
 fn verify_both_detail_labels(world: &mut BddWorld, id: String) {
+    refresh_drawing_state(world);
     let details = detail_views(world);
     assert_eq!(details.len(), 2);
     assert!(
         details
             .iter()
-            .all(|d| d.label.contains(&id) || d.name.contains(&id))
+            .all(|d| d.label.contains(&id) || d.name.contains(&id)),
+        "expected both detail labels to contain {id:?}, got {details:?}"
     );
 }
 
 #[then(expr = "both parent fence callouts show identifier {string}")]
 fn verify_both_fence_callouts(world: &mut BddWorld, id: String) {
+    expand_sheet_browser(world);
     let details = detail_views(world);
     assert_eq!(details.len(), 2);
     let _ = wait_for_widget(world, &id);

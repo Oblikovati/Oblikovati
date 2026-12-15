@@ -2,11 +2,13 @@
 //! Creation and tangent-edges Cucumber steps for `features/drawing/overlay-view/overlay-view.feature` (#4301).
 
 use super::{
-    base_view_info, confirm_overlay_editor, ensure_overlay_base, open_overlay_form,
-    set_overlay_display_wire,
+    OVERLAY_ENTRY_NAME, base_view_info, click_overlay_base_on_sheet, confirm_overlay_editor,
+    ensure_overlay_base, open_overlay_form, set_overlay_display_wire,
 };
 use crate::{
-    steps::drawing::helpers::{click_widget_live, wait_for_widget},
+    steps::drawing::helpers::{
+        click_widget_live, expand_sheet_browser, open_ribbon_tab, wait_for_widget,
+    },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -19,13 +21,14 @@ fn given_sheet_has_placed_model_view(world: &mut BddWorld) {
 #[when("I start Overlay from Place Views")]
 fn when_start_overlay(world: &mut BddWorld) {
     let _ = ensure_overlay_base(world);
+    open_ribbon_tab(world, "Place Views");
     let _ = click_widget_live(world, "Overlay");
 }
 
 #[when("I select the placed model view")]
 fn when_select_placed_model_view(world: &mut BddWorld) {
     let base = ensure_overlay_base(world);
-    let _ = click_widget_live(world, &base);
+    click_overlay_base_on_sheet(world);
     world.drawing.selected_view = Some(base);
     world.drawing.active_dialog = Some("Overlay View".into());
 }
@@ -46,12 +49,14 @@ fn then_offers_representation_lists(world: &mut BddWorld) {
 fn then_offers_display_controls(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Tangent Edges");
     let _ = wait_for_widget(world, "Foreshortened");
+    let _ = wait_for_widget(world, "User Work Features");
 }
 
 #[then("it offers label, style and layer controls")]
 fn then_offers_label_style_layer(world: &mut BddWorld) {
+    let _ = wait_for_widget(world, "View Identifier");
+    let _ = wait_for_widget(world, "Hidden Line");
     let _ = wait_for_widget(world, "Layer");
-    let _ = wait_for_widget(world, "Style");
 }
 
 #[given("the user starts Overlay from Place Views and selects the base view")]
@@ -69,7 +74,8 @@ fn given_overlay_form_open(world: &mut BddWorld) {
 
 #[given("its model state and design view are Primary")]
 fn given_primary_representations(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Primary");
+    let _ = wait_for_widget(world, "Model State");
+    let _ = wait_for_widget(world, "Design View");
 }
 
 #[when("I confirm the overlay settings")]
@@ -79,12 +85,13 @@ fn when_confirm_overlay(world: &mut BddWorld) {
 
 #[then("a view entry appears beneath the selected parent in the drawing browser")]
 fn then_overlay_browser_entry_appears(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Overlay1");
+    expand_sheet_browser(world);
+    let _ = wait_for_widget(world, OVERLAY_ENTRY_NAME);
 }
 
 #[given("the user selects Primary for the model state and design view, then confirms the overlay")]
 fn given_confirm_primary_overlay(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Primary");
+    let _ = wait_for_widget(world, "Model State");
     confirm_overlay_editor(world);
 }
 
@@ -112,12 +119,16 @@ fn when_double_click_overlay_entry(world: &mut BddWorld) {
 #[then("the Overlay View form opens with its view identifier")]
 fn then_overlay_opens_with_identifier(world: &mut BddWorld) {
     then_overlay_form_opens(world);
-    let _ = wait_for_widget(world, "Overlay1");
+    let _ = wait_for_widget(world, "View Identifier");
 }
 
 #[then("Foreshortened is disabled")]
 fn then_foreshortened_disabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Foreshortened");
+    let node = wait_for_widget(world, "Foreshortened");
+    assert!(
+        !node.enabled,
+        "expected Foreshortened disabled when Tangent Edges off"
+    );
 }
 
 #[when("I enable Tangent Edges")]
@@ -127,7 +138,11 @@ fn when_enable_tangent_edges(world: &mut BddWorld) {
 
 #[then("Foreshortened becomes available")]
 fn then_foreshortened_available(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Foreshortened");
+    let node = wait_for_widget(world, "Foreshortened");
+    assert!(
+        node.enabled,
+        "expected Foreshortened enabled when Tangent Edges on"
+    );
 }
 
 #[when("I enable Foreshortened")]

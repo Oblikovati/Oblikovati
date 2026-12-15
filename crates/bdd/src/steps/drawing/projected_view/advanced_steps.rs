@@ -2,13 +2,13 @@
 //! Advanced Projected View steps: scale override, display options, multi-stage, outside-sheet.
 
 use super::{
-    first_projected_view, latest_projected_view, open_projected_editor, projected_views,
-    sheet_point,
+    active_base_view, click_drawing_view_tab, latest_projected_view, open_projected_editor,
+    projected_views, sheet_point,
 };
 use crate::{
     steps::drawing::helpers::{
-        assert_widget_absent, capture_drawing_frame, click_widget_live, list_views,
-        refresh_drawing_state, wait_for_widget,
+        assert_widget_absent, capture_drawing_frame, click_widget_live, refresh_drawing_state,
+        wait_for_widget,
     },
     world::BddWorld,
 };
@@ -16,8 +16,7 @@ use cucumber::{given, then, when};
 
 #[given("a projected view has its scale linked to the base view")]
 fn verify_projected_scale_linked(world: &mut BddWorld) {
-    let views = list_views(world);
-    let base = views.iter().find(|v| v.type_ == "base").expect("base view");
+    let base = active_base_view(world);
     let child = latest_projected_view(world);
     assert!((child.scale - base.scale).abs() < 1e-6);
 }
@@ -25,7 +24,7 @@ fn verify_projected_scale_linked(world: &mut BddWorld) {
 #[when("I edit the projected view and clear its parent-linked scale checkbox")]
 fn edit_projected_and_clear_scale_link(world: &mut BddWorld) {
     let child = latest_projected_view(world);
-    open_projected_editor(world, &child.name);
+    open_projected_editor(world, &child);
     let _ = click_widget_live(world, "Scale from Base");
 }
 
@@ -37,8 +36,7 @@ fn select_different_scale(world: &mut BddWorld) {
 
 #[then("the existing projected view remains at its previous displayed size")]
 fn verify_projected_size_unchanged(world: &mut BddWorld) {
-    let views = list_views(world);
-    let base = views.iter().find(|v| v.type_ == "base").expect("base view");
+    let base = active_base_view(world);
     let child = latest_projected_view(world);
     assert!((child.scale - base.scale).abs() < 1e-6);
 }
@@ -47,8 +45,8 @@ fn verify_projected_size_unchanged(world: &mut BddWorld) {
 #[when("I reopen Display Options for the projected view")]
 fn edit_projected_open_display_options(world: &mut BddWorld) {
     let child = latest_projected_view(world);
-    open_projected_editor(world, &child.name);
-    let _ = click_widget_live(world, "Display Options");
+    open_projected_editor(world, &child);
+    click_drawing_view_tab(world, 135);
 }
 
 #[then("Align to Base and Orientation from Base are checked")]
@@ -81,9 +79,8 @@ fn verify_view_justification_enabled(world: &mut BddWorld) {
 
 #[then("View Justification offers Centered and Fixed")]
 fn verify_view_justification_offers_centered_and_fixed(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "View Justification");
-    let _ = wait_for_widget(world, "Centered");
-    let _ = wait_for_widget(world, "Fixed");
+    let node = wait_for_widget(world, "View Justification");
+    assert!(node.enabled, "expected View Justification combo enabled");
 }
 
 #[when("I clear Orientation from Base")]
@@ -93,7 +90,8 @@ fn clear_orientation_from_base(world: &mut BddWorld) {
 
 #[when("I click to the right of the parent view")]
 fn click_right_of_parent(world: &mut BddWorld) {
-    let pt = sheet_point(world, 140, 0);
+    let base = active_base_view(world);
+    let pt = sheet_point(world, base.center_xmm + 100.0, base.center_ymm);
     world
         .click_at(pt)
         .expect("click right of parent view via OS input");
@@ -101,7 +99,8 @@ fn click_right_of_parent(world: &mut BddWorld) {
 
 #[when("I click diagonally below and to the right of the parent view")]
 fn click_diagonal_below_right(world: &mut BddWorld) {
-    let pt = sheet_point(world, 140, 120);
+    let base = active_base_view(world);
+    let pt = sheet_point(world, base.center_xmm + 100.0, base.center_ymm - 65.0);
     world
         .click_at(pt)
         .expect("click diagonally below-right via OS input");
@@ -124,7 +123,8 @@ fn verify_diagonal_differs_from_ortho(world: &mut BddWorld) {
 
 #[when("I stage one projection below the base view inside the sheet")]
 fn stage_below_inside_sheet(world: &mut BddWorld) {
-    let pt = sheet_point(world, 0, 120);
+    let base = active_base_view(world);
+    let pt = sheet_point(world, base.center_xmm, base.center_ymm - 65.0);
     world
         .click_at(pt)
         .expect("stage projected view below base view");
@@ -132,7 +132,8 @@ fn stage_below_inside_sheet(world: &mut BddWorld) {
 
 #[when("I stage another projection to the right outside the sheet")]
 fn stage_right_outside_sheet(world: &mut BddWorld) {
-    let pt = sheet_point(world, 340, 0);
+    let base = active_base_view(world);
+    let pt = sheet_point(world, 429.0, base.center_ymm);
     world
         .click_at(pt)
         .expect("stage projected view outside sheet boundary");
@@ -198,30 +199,28 @@ fn verify_projected_became_larger(world: &mut BddWorld) {
 #[then("the base view and other projected views retain their displayed size")]
 #[then("the base view and the other projected view retain their displayed size")]
 fn verify_base_and_other_projected_retain_size(world: &mut BddWorld) {
-    let views = list_views(world);
-    let base = views.iter().find(|v| v.type_ == "base").expect("base view");
+    let base = active_base_view(world);
     assert!((base.scale - 0.01).abs() < 1e-6, "expected 1:100 base");
 }
 
 #[then("the sheet title-block scale remains 1 to 100")]
 fn verify_sheet_title_block_1_100(world: &mut BddWorld) {
-    let views = list_views(world);
-    let base = views.iter().find(|v| v.type_ == "base").expect("base view");
+    let base = active_base_view(world);
     assert!((base.scale - 0.01).abs() < 1e-6);
 }
 
 #[when("I reopen the projected view editor from its browser entry")]
 fn reopen_projected_from_browser(world: &mut BddWorld) {
-    let first = first_projected_view(world);
-    open_projected_editor(world, &first.name);
+    let child = latest_projected_view(world);
+    open_projected_editor(world, &child);
 }
 
 #[then("the scale is 1 to 4 and its parent link is unchecked")]
 fn verify_scale_1_4_and_unlinked(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Drawing View");
     let _ = wait_for_widget(world, "Scale from Base");
-    let first = first_projected_view(world);
-    assert!((first.scale - 0.25).abs() < 1e-6, "expected 1:4 scale");
+    let child = latest_projected_view(world);
+    assert!((child.scale - 0.25).abs() < 1e-6, "expected 1:4 scale");
 }
 
 #[when("I check the parent-linked scale checkbox")]
@@ -232,11 +231,12 @@ fn check_scale_from_base(world: &mut BddWorld) {
 #[then("the scale displays 1 to 100 and its control is disabled")]
 fn verify_scale_restored_1_100_disabled(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Scale from Base");
-    let _ = wait_for_widget(world, "1:100");
+    let scale = wait_for_widget(world, "Scale");
+    assert!(!scale.enabled, "expected Scale control disabled");
 }
 
 #[then("the projected view returns to its previous size")]
 fn verify_projected_returns_to_previous_size(world: &mut BddWorld) {
-    let first = first_projected_view(world);
-    assert!((first.scale - 0.01).abs() < 1e-6, "expected 1:100 scale");
+    let child = latest_projected_view(world);
+    assert!((child.scale - 0.01).abs() < 1e-6, "expected 1:100 scale");
 }

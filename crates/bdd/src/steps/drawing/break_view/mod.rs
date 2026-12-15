@@ -5,13 +5,30 @@ mod create_steps;
 mod manage_steps;
 
 use crate::{
-    steps::drawing::helpers::{
-        add_projected_view_wire, click_widget_live, ensure_base_view, ensure_drawing_document,
-        list_views, record_wire, refresh_drawing_state, set_model_reference, wait_for_widget,
+    steps::drawing::{
+        break_out::sheet_mm_to_screen_live,
+        helpers::{
+            add_projected_view_wire, click_widget_live, ensure_base_view, ensure_drawing_document,
+            list_views, open_ribbon_tab, record_wire, refresh_drawing_state, set_model_reference,
+            wait_for_widget,
+        },
     },
     world::BddWorld,
 };
-use oblikovati_api::wire::{AddBaseViewArgs, AddBreakViewArgs, DrawingViewInfo};
+use oblikovati_api::wire::AddBaseViewArgs;
+
+pub(super) fn view_screen_point(
+    world: &BddWorld,
+    view_name: &str,
+    dx_mm: f64,
+    dy_mm: f64,
+) -> [i16; 2] {
+    let (vx, vy) = list_views(world)
+        .into_iter()
+        .find(|v| v.name == view_name)
+        .map_or((160.0, 140.0), |v| (v.center_xmm, v.center_ymm));
+    sheet_mm_to_screen_live(world, [vx + dx_mm, vy + dy_mm])
+}
 
 pub(super) fn parse_scale(text: &str) -> f64 {
     if let Some((num, den)) = text.split_once(':') {
@@ -76,41 +93,13 @@ pub(super) fn ensure_break_auxiliary(world: &mut BddWorld) -> String {
     add_projected_view_wire(world, &base, "AUX1", 260.0, 190.0)
 }
 
-pub(super) fn break_views(world: &BddWorld) -> Vec<DrawingViewInfo> {
-    list_views(world)
-        .into_iter()
-        .filter(|v| v.type_ == "break")
-        .collect()
-}
-
 pub(super) fn open_break_form(world: &mut BddWorld, target_view: &str) {
+    open_ribbon_tab(world, "Place Views");
     let _ = click_widget_live(world, "Break");
-    let _ = click_widget_live(world, target_view);
-    let _ = wait_for_widget(world, "Break");
+    world
+        .click_at(view_screen_point(world, target_view, 0.0, 0.0))
+        .expect("click target view on sheet for Break");
+    let _ = wait_for_widget(world, "Propagate to parent view");
     world.drawing.selected_view = Some(target_view.into());
     world.drawing.active_dialog = Some("Break".into());
-}
-
-pub(super) fn commit_break_wire(
-    world: &mut BddWorld,
-    parent_view: &str,
-    orientation: &str,
-    name: &str,
-) {
-    record_wire(world, "drawingViews.addBreak");
-    world
-        .client()
-        .expect("wire client")
-        .drawing_views()
-        .add_break(&AddBreakViewArgs {
-            name: name.into(),
-            parent_view: parent_view.into(),
-            orientation: orientation.into(),
-            gap_start_mm: -10.0,
-            gap_end_mm: 10.0,
-            center_xmm: 160.0,
-            center_ymm: 210.0,
-        })
-        .expect("drawingViews.addBreak should succeed");
-    refresh_drawing_state(world);
 }

@@ -48,11 +48,8 @@ fn draw_active_command_menu(tool: &mut GeneralDimensionTool, ui: &Ui) {
     }
     if tool.selected_edges.len() >= 2 {
         ui.separator();
-        if crate::accessibility::menu_item_selected(
-            ui,
-            "Arrowheads Inside",
-            tool.arrowheads_inside,
-        ) {
+        if crate::accessibility::menu_item_selected(ui, "Arrowheads Inside", tool.arrowheads_inside)
+        {
             tool.arrowheads_inside = !tool.arrowheads_inside;
         }
         let _ = crate::accessibility::menu_item(ui, "Intersection");

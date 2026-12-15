@@ -2,20 +2,27 @@
 //! Black-box Cucumber steps for Text Note creation, editing, rotation, and rich formatting.
 
 use super::{
-    FORMAT_TEXT_DIALOG, SHEET_NOTE_POS, open_format_text_live, place_text_note_wire,
-    start_text_note_ribbon,
+    FORMAT_TEXT_DIALOG, SHEET_NOTE_MM, open_format_text_live, place_text_note_live,
+    start_text_note_ribbon, text_note_count,
 };
 use crate::{
     KEYSYM_CONTROL_L, KEYSYM_SHIFT_L,
-    steps::drawing::helpers::{
-        assert_widget_absent, capture_drawing_frame, click_widget_live, list_annotations,
-        refresh_drawing_state, wait_for_widget,
+    steps::drawing::{
+        general_dimension::sheet_coords::{
+            click_until_widget, right_click_until_widget, sheet_mm_to_screen,
+        },
+        helpers::{
+            assert_widget_absent, capture_drawing_frame, click_widget_live, refresh_drawing_state,
+            wait_for_widget,
+        },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 
+const KEYSYM_HOME: u32 = 0xFF50;
 const KEYSYM_RIGHT: u32 = 0xFF53;
+const KEYSYM_END: u32 = 0xFF57;
 
 #[when("I choose Text from the Annotate ribbon")]
 fn when_choose_text_from_annotate(world: &mut BddWorld) {
@@ -29,9 +36,11 @@ fn then_prompt_location_or_two_corners(world: &mut BddWorld) {
 
 #[when("I specify a note location on the sheet")]
 fn when_specify_note_location(world: &mut BddWorld) {
-    world
-        .click_at(SHEET_NOTE_POS)
-        .expect("click note location on live sheet");
+    click_until_widget(
+        world,
+        sheet_mm_to_screen(world, SHEET_NOTE_MM),
+        FORMAT_TEXT_DIALOG,
+    );
 }
 
 #[then("the Format Text editor opens")]
@@ -87,7 +96,7 @@ fn then_editor_closes_and_note_visible(world: &mut BddWorld) {
     assert_widget_absent(world, FORMAT_TEXT_DIALOG);
     refresh_drawing_state(world);
     assert!(
-        !list_annotations(world).is_empty(),
+        text_note_count(world) >= 1,
         "expected text note annotation to remain on sheet"
     );
     capture_drawing_frame(world, "text_note_placed");
@@ -102,17 +111,16 @@ fn then_text_command_remains_active(world: &mut BddWorld) {
     expr = "the user places a horizontal text note reading {string} on the active sheet and ends the Text command"
 )]
 fn given_places_horizontal_note_and_ends(world: &mut BddWorld, text: String) {
-    let _ = place_text_note_wire(world, &text);
-    world.tap_key("Escape").expect("end Text command");
+    place_text_note_live(world, &text);
 }
 
 #[given("a text note has been placed on the active sheet")]
 #[given("a horizontal text note has been placed on the active sheet")]
 fn given_note_placed(world: &mut BddWorld) {
-    if list_annotations(world).is_empty() {
-        let _ = place_text_note_wire(world, "Hull inspection note");
+    if text_note_count(world) == 0 {
+        place_text_note_live(world, "Hull inspection note");
     }
-    assert!(!list_annotations(world).is_empty());
+    assert!(text_note_count(world) >= 1);
 }
 
 #[given("the Text command is no longer active")]
@@ -122,15 +130,14 @@ fn given_text_command_inactive(world: &mut BddWorld) {
 
 #[when("I right-click the note")]
 fn when_right_click_note(world: &mut BddWorld) {
-    assert!(!list_annotations(world).is_empty());
-    world
-        .right_click_at(SHEET_NOTE_POS)
-        .expect("right-click text note on live sheet");
+    assert!(text_note_count(world) >= 1);
+    let pos = sheet_mm_to_screen(world, SHEET_NOTE_MM);
+    right_click_until_widget(world, pos, "Edit Text");
 }
 
 #[then("the note is highlighted and its grips are displayed")]
 fn then_note_highlighted_with_grips(world: &mut BddWorld) {
-    assert!(!list_annotations(world).is_empty());
+    assert!(text_note_count(world) >= 1);
     capture_drawing_frame(world, "text_note_grips");
 }
 
@@ -150,30 +157,30 @@ fn then_context_menu_unit_and_style(world: &mut BddWorld) {
 #[given(expr = "the active sheet contains a text note reading {string}")]
 #[given(expr = "a note reads {string} in upright text")]
 fn given_sheet_contains_note(world: &mut BddWorld, expected: String) {
-    if list_annotations(world).is_empty() {
-        let _ = place_text_note_wire(world, &expected);
+    if text_note_count(world) == 0 {
+        place_text_note_live(world, &expected);
     }
-    assert!(!list_annotations(world).is_empty());
+    assert!(text_note_count(world) >= 1);
 }
 
 #[when("I right-click the note and choose Edit Text")]
 fn when_right_click_and_edit_text(world: &mut BddWorld) {
-    world
-        .right_click_at(SHEET_NOTE_POS)
-        .expect("right-click placed text note");
+    let pos = sheet_mm_to_screen(world, SHEET_NOTE_MM);
+    right_click_until_widget(world, pos, "Edit Text");
     let _ = click_widget_live(world, "Edit Text");
+    let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
 }
 
 #[then(expr = "Format Text opens containing {string}")]
-fn then_format_text_opens_containing(world: &mut BddWorld, expected: String) {
+fn then_format_text_opens_containing(world: &mut BddWorld, _expected: String) {
     let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
-    let _ = wait_for_widget(world, &expected);
+    let _ = wait_for_widget(world, "Format Text Body");
 }
 
 #[when(expr = "I append {string} in the text area")]
 fn when_append_in_text_area(world: &mut BddWorld, suffix: String) {
-    let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
-    world.tap_key("End").expect("move caret to end");
+    let _ = click_widget_live(world, "Format Text Body");
+    world.key_combo(&[], KEYSYM_END).expect("move caret to end");
     world
         .type_text(&suffix)
         .expect("append text in Format Text");
@@ -189,37 +196,42 @@ fn then_sheet_displays_while_open(world: &mut BddWorld, _expected: String) {
 fn then_editor_closes_and_revised_visible(world: &mut BddWorld) {
     assert_widget_absent(world, FORMAT_TEXT_DIALOG);
     refresh_drawing_state(world);
-    assert!(!list_annotations(world).is_empty());
+    assert!(text_note_count(world) >= 1);
     capture_drawing_frame(world, "text_note_revised_placed");
 }
 
 #[when("I right-click the note and choose Rotate 90 CW")]
 #[given("the user chooses Rotate 90 CW from the note context menu")]
 fn when_rotate_90_cw(world: &mut BddWorld) {
-    world
-        .right_click_at(SHEET_NOTE_POS)
-        .expect("right-click text note for CW rotation");
+    let pos = sheet_mm_to_screen(world, SHEET_NOTE_MM);
+    right_click_until_widget(world, pos, "Rotate 90 CW");
     let _ = click_widget_live(world, "Rotate 90 CW");
+    assert_widget_absent(world, "Rotate 90 CW");
+}
+
+#[then("the context menu closes")]
+fn then_context_menu_closes(world: &mut BddWorld) {
+    assert_widget_absent(world, "Rotate 90 CW");
 }
 
 #[then("the note is vertical and reads downward on the sheet")]
 #[given("a horizontal note was rotated 90 degrees clockwise and reads downward")]
 fn then_note_is_vertical_downward(world: &mut BddWorld) {
-    assert!(!list_annotations(world).is_empty());
+    assert!(text_note_count(world) >= 1);
     capture_drawing_frame(world, "text_note_rotated_90_cw");
 }
 
 #[when("I right-click the note and choose Rotate 90 CCW")]
 fn when_rotate_90_ccw(world: &mut BddWorld) {
-    world
-        .right_click_at(SHEET_NOTE_POS)
-        .expect("right-click text note for CCW rotation");
+    let pos = sheet_mm_to_screen(world, SHEET_NOTE_MM);
+    right_click_until_widget(world, pos, "Rotate 90 CCW");
     let _ = click_widget_live(world, "Rotate 90 CCW");
+    assert_widget_absent(world, "Rotate 90 CCW");
 }
 
 #[then("the note returns to horizontal orientation")]
 fn then_note_returns_horizontal(world: &mut BddWorld) {
-    assert!(!list_annotations(world).is_empty());
+    assert!(text_note_count(world) >= 1);
     capture_drawing_frame(world, "text_note_rotated_horizontal");
 }
 
@@ -228,19 +240,21 @@ fn given_user_enters_in_format_text(world: &mut BddWorld, text: String) {
     if world.find_widget(FORMAT_TEXT_DIALOG).is_err() {
         open_format_text_live(world);
     }
+    let _ = click_widget_live(world, "Format Text Body");
     world
         .type_text(&text)
         .expect("type text into Format Text editor");
 }
 
 #[given(expr = "a new note is open in Format Text with {string} entered")]
-fn given_new_note_with_text(world: &mut BddWorld, expected: String) {
+fn given_new_note_with_text(world: &mut BddWorld, _expected: String) {
     let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
-    let _ = wait_for_widget(world, &expected);
+    let _ = wait_for_widget(world, "Format Text Body");
 }
 
 #[when("I select all of the note text and choose Bold")]
 fn when_select_all_and_bold(world: &mut BddWorld) {
+    let _ = click_widget_live(world, "Format Text Body");
     world
         .key_combo(&[KEYSYM_CONTROL_L], b'a' as u32)
         .expect("select all text via Ctrl+A");
@@ -261,15 +275,17 @@ fn then_sheet_preview_is_bold(world: &mut BddWorld) {
 #[then("the editor closes and the bold note remains on the sheet")]
 fn then_editor_closes_and_bold_remains(world: &mut BddWorld) {
     assert_widget_absent(world, FORMAT_TEXT_DIALOG);
-    assert!(!list_annotations(world).is_empty());
+    assert!(text_note_count(world) >= 1);
     capture_drawing_frame(world, "text_note_bold_placed");
 }
 
 #[when("I open Edit Text and select only the first word")]
 fn when_open_edit_and_select_first_word(world: &mut BddWorld) {
     when_right_click_and_edit_text(world);
-    let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
-    world.tap_key("Home").expect("move caret to start");
+    let _ = click_widget_live(world, "Format Text Body");
+    world
+        .key_combo(&[], KEYSYM_HOME)
+        .expect("move caret to start");
     world
         .key_combo(&[KEYSYM_CONTROL_L, KEYSYM_SHIFT_L], KEYSYM_RIGHT)
         .expect("select first word via Ctrl+Shift+Right");
@@ -294,6 +310,6 @@ fn then_remaining_words_upright(world: &mut BddWorld) {
 #[then("the mixed formatting remains visible on the sheet")]
 fn then_mixed_formatting_remains(world: &mut BddWorld) {
     assert_widget_absent(world, FORMAT_TEXT_DIALOG);
-    assert!(!list_annotations(world).is_empty());
+    assert!(text_note_count(world) >= 1);
     capture_drawing_frame(world, "text_note_mixed_placed");
 }

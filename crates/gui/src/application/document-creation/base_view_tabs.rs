@@ -108,7 +108,12 @@ impl BaseViewDialog {
         }
         let has_parent = self.editing_parent.is_some();
         if has_parent
-            && crate::accessibility::checkbox(ui, "Scale from Base", &mut self.scale_from_base, true)
+            && crate::accessibility::checkbox(
+                ui,
+                "Scale from Base",
+                &mut self.scale_from_base,
+                true,
+            )
         {
             if self.scale_from_base {
                 self.scale = self.parent_scale;
@@ -121,7 +126,12 @@ impl BaseViewDialog {
         edited |= self.scale_control(ui, scale_enabled);
         drop(scale_disabled);
         if has_parent
-            && crate::accessibility::checkbox(ui, "Style from Base", &mut self.style_from_base, true)
+            && crate::accessibility::checkbox(
+                ui,
+                "Style from Base",
+                &mut self.style_from_base,
+                true,
+            )
         {
             edited = true;
         }

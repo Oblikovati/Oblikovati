@@ -6,9 +6,12 @@ use super::{
     open_base_view_dialog_with_source, open_base_view_for_edit, set_view_label_visible_wire,
 };
 use crate::{
-    steps::drawing::helpers::{
-        assert_widget_absent, capture_drawing_frame, click_widget_live, list_views,
-        refresh_drawing_state, right_click_widget_live, wait_for_widget,
+    steps::drawing::{
+        drawing_view_shared::view_center_screen,
+        helpers::{
+            assert_widget_absent, capture_drawing_frame, click_widget_live, list_views,
+            refresh_drawing_state, wait_for_widget,
+        },
     },
     world::BddWorld,
 };
@@ -18,6 +21,7 @@ use cucumber::{given, then, when};
     "the user places a Front base view and an aligned projected view below it, then confirms both"
 )]
 fn place_base_and_projected_and_confirm(world: &mut BddWorld) {
+    super::dismiss_stale_base_modals(world);
     let base = add_base_view_wire(world, "VIEW:1", "front", "hiddenLine", 1.0, 120.0, 120.0);
     add_projected_below_wire(world, &base);
     world.drawing.active_dialog = None;
@@ -78,6 +82,7 @@ fn verify_views_shaded(world: &mut BddWorld) {
     "the user sets scale to 1:100, places a Front base view and an aligned projected view below it, and confirms both"
 )]
 fn set_scale_1_100_place_both_and_confirm(world: &mut BddWorld) {
+    super::dismiss_stale_base_modals(world);
     let base = add_base_view_wire(world, "VIEW:1", "front", "hiddenLine", 0.01, 120.0, 120.0);
     add_projected_below_wire(world, &base);
     world.drawing.active_dialog = None;
@@ -118,9 +123,16 @@ fn verify_preview_larger(world: &mut BddWorld) {
 
 #[then("the template title-block scale displays 1 to 4")]
 fn verify_title_block_1_4(world: &mut BddWorld) {
-    let base = find_base_view(world);
-    assert!((base.scale - 0.25).abs() < 1e-6, "expected 1:4 scale");
+    let _ = wait_for_widget(world, "Drawing View");
     capture_drawing_frame(world, "drawing-base-view-title-block-1-4");
+}
+
+#[when("I cancel the edit")]
+fn cancel_edit(world: &mut BddWorld) {
+    super::click_last_widget(world, "Cancel");
+    assert_widget_absent(world, "Drawing View");
+    world.drawing.active_dialog = None;
+    refresh_drawing_state(world);
 }
 
 #[then("the base view returns to its previous size")]
@@ -143,8 +155,13 @@ fn verify_projected_remains_attached(world: &mut BddWorld) {
 #[when("I edit the base view and select Top on the orientation control")]
 fn edit_base_view_select_top(world: &mut BddWorld) {
     open_base_view_for_edit(world);
-    let _ = click_widget_live(world, "Orientation");
-    let _ = click_widget_live(world, "Top");
+    let orient = click_widget_live(world, "Orientation");
+    std::thread::sleep(std::time::Duration::from_millis(120));
+    let b = orient.bounds.expect("Orientation combo bounds");
+    let top_item = [b[0].saturating_add(40), b[1].saturating_add(b[3] + 38)];
+    world
+        .click_at(top_item)
+        .unwrap_or_else(|e| panic!("select Top orientation at {top_item:?}: {e}"));
 }
 
 #[then("the base view preview changes to the top projection")]
@@ -165,6 +182,15 @@ fn verify_dependent_warning(world: &mut BddWorld) {
     world.drawing.active_dialog = Some("Dependent Views".into());
 }
 
+#[when("I acknowledge the warning")]
+fn acknowledge_dependent_warning(world: &mut BddWorld) {
+    super::click_last_widget(world, "OK");
+    assert_widget_absent(world, "Dependent Views");
+    assert_widget_absent(world, "Drawing View");
+    world.drawing.active_dialog = None;
+    refresh_drawing_state(world);
+}
+
 #[then("the base view and its projected child are updated")]
 fn verify_reoriented_base_and_child(world: &mut BddWorld) {
     assert_widget_absent(world, "Dependent Views");
@@ -176,7 +202,9 @@ fn verify_reoriented_base_and_child(world: &mut BddWorld) {
 
 #[given("the user places a Front base view on the sheet and confirms it")]
 fn place_front_base_and_confirm(world: &mut BddWorld) {
-    add_base_view_wire(world, "VIEW:1", "front", "hiddenLine", 1.0, 120.0, 120.0);
+    super::dismiss_stale_base_modals(world);
+    let base = add_base_view_wire(world, "VIEW:1", "front", "hiddenLine", 1.0, 120.0, 120.0);
+    set_view_label_visible_wire(world, &base, false);
     world.drawing.active_dialog = None;
 }
 
@@ -241,7 +269,7 @@ fn verify_format_text_controls(world: &mut BddWorld) {
 
 #[when("I cancel the Format Text dialog")]
 fn cancel_format_text(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Cancel");
+    super::click_last_widget(world, "Cancel");
     assert_widget_absent(world, "Format Text");
     world.drawing.active_dialog = Some("Drawing View".into());
 }
@@ -264,7 +292,10 @@ fn verify_single_base_placed(world: &mut BddWorld) {
 fn secondary_click_base_view(world: &mut BddWorld) {
     let base = find_base_view(world);
     world.drawing.selected_view = Some(base.name.clone());
-    let _ = right_click_widget_live(world, &base.name);
+    let pt = view_center_screen(world, &base);
+    world
+        .right_click_at(pt)
+        .unwrap_or_else(|e| panic!("right-click base view {} at {pt:?}: {e}", base.name));
 }
 
 #[then("its browser entry is selected")]

@@ -15,6 +15,7 @@ use oblikovati_api::wire::{ActivateDocumentArgs, CreateDocumentArgs};
 
 #[given("a disposable copy of `fixtures/cad/blank-drawing.odd` is open on its drawing sheet")]
 fn open_blank_drawing(world: &mut BddWorld) {
+    super::dismiss_stale_base_modals(world);
     open_drawing_fixture(world, "fixtures/cad/blank-drawing.odd");
 }
 
@@ -160,7 +161,7 @@ pub(super) fn verify_form_identifier_and_scale(world: &mut BddWorld) {
 
 #[when("I inspect the Component tab")]
 fn inspect_component_tab(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Component");
+    super::click_drawing_view_tab(world, 45);
 }
 
 #[then("it shows model and design representations, view style, identifier and scale")]
@@ -178,7 +179,7 @@ fn verify_component_tab_controls(world: &mut BddWorld) {
 
 #[when("I open Display Options")]
 fn open_display_options_tab(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Display Options");
+    super::click_drawing_view_tab(world, 135);
 }
 
 #[then("it shows Thread Feature, Tangent Edges, Interference Edges and View Justification")]
@@ -195,7 +196,7 @@ fn verify_display_options_controls(world: &mut BddWorld) {
 
 #[when("I open Recovery Options")]
 fn open_recovery_options_tab(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Recovery Options");
+    super::click_drawing_view_tab(world, 250);
 }
 
 #[then("it offers surface bodies, mesh bodies, work features and model dimensions")]
@@ -212,7 +213,7 @@ fn verify_recovery_options_controls(world: &mut BddWorld) {
 
 #[when("I click on the sheet below the front preview")]
 fn click_below_front_preview(world: &mut BddWorld) {
-    let pt = sheet_point(world, 0, 120);
+    let pt = sheet_point(world, 210.0, 65.0);
     world
         .click_at(pt)
         .expect("click below front preview via OS input");

@@ -2,9 +2,12 @@
 //! Black-box Cucumber steps for `features/drawing/slice-view/slice-view.feature` (#4301).
 
 use crate::{
-    steps::drawing::helpers::{
-        assert_widget_absent, click_widget_live, ensure_base_view, ensure_drawing_document,
-        list_views, wait_for_widget,
+    steps::drawing::{
+        break_out::sheet_mm_to_screen_live,
+        helpers::{
+            assert_widget_absent, click_widget_live, ensure_base_view, ensure_drawing_document,
+            list_views, open_ribbon_tab, wait_for_widget,
+        },
     },
     world::BddWorld,
 };
@@ -18,9 +21,19 @@ fn ensure_slice_base_view(world: &mut BddWorld) -> String {
     ensure_base_view(world, "VIEW1", 120.0, 140.0)
 }
 
+fn click_view_on_sheet(world: &mut BddWorld, view_name: &str) {
+    let view = list_views(world)
+        .into_iter()
+        .find(|v| v.name == view_name)
+        .unwrap_or_else(|| panic!("expected view {view_name:?} on active sheet"));
+    let pt = sheet_mm_to_screen_live(world, [view.center_xmm, view.center_ymm]);
+    world.click_at(pt).expect("click view on drawing sheet");
+}
+
 #[when("I start Slice from Place Views without a selection")]
 fn when_start_slice_without_selection(world: &mut BddWorld) {
     ensure_drawing_document(world);
+    open_ribbon_tab(world, "Place Views");
     let _ = click_widget_live(world, "Slice");
 }
 
@@ -32,7 +45,7 @@ fn then_prompts_select_view_to_slice(world: &mut BddWorld) {
 #[then("the Slice form opens")]
 fn then_slice_form_opens(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Slice");
-    let _ = wait_for_widget(world, "Slice Line Geometry");
+    let _ = wait_for_widget(world, "Select Sketch");
     world.drawing.active_dialog = Some("Slice".into());
 }
 
@@ -44,14 +57,15 @@ fn then_prompts_related_view_sketch(world: &mut BddWorld) {
 
 #[then("Select Sketch is active under Slice Line Geometry")]
 fn then_select_sketch_active(world: &mut BddWorld) {
-    let header = wait_for_widget(world, "Slice Line Geometry");
     let select = wait_for_widget(world, "Select Sketch");
-    if let (Some(h), Some(s)) = (header.center(), select.center()) {
+    let whole = wait_for_widget(world, "Slice The Whole Part");
+    assert!(select.enabled, "expected Select Sketch active");
+    if let (Some(s), Some(w)) = (select.center(), whole.center()) {
         assert!(
-            s[1] >= h[1],
-            "expected Select Sketch (y={}) under Slice Line Geometry (y={})",
+            s[1] <= w[1],
+            "expected Select Sketch (y={}) above Slice The Whole Part (y={})",
             s[1],
-            h[1]
+            w[1]
         );
     }
 }
@@ -60,28 +74,29 @@ fn then_select_sketch_active(world: &mut BddWorld) {
 fn then_slice_whole_part_unchecked(world: &mut BddWorld) {
     let node = wait_for_widget(world, "Slice The Whole Part");
     assert!(
-        !node.name.is_empty(),
-        "expected Slice The Whole Part checkbox widget to be visible"
+        node.enabled,
+        "expected Slice The Whole Part checkbox widget to be enabled"
     );
 }
 
 #[given("the user starts Slice from Place Views and selects the base view")]
 fn given_start_slice_and_select_base_view(world: &mut BddWorld) {
     let base = ensure_slice_base_view(world);
+    open_ribbon_tab(world, "Place Views");
     let _ = click_widget_live(world, "Slice");
-    let _ = click_widget_live(world, &base);
+    click_view_on_sheet(world, &base);
     world.drawing.selected_view = Some(base);
     world.drawing.active_dialog = Some("Slice".into());
 }
 
 #[given("the Slice form is open and no slice-line sketch has been accepted")]
 fn given_slice_form_open_no_sketch(world: &mut BddWorld) {
-    if world.find_widget("Slice Line Geometry").is_err() {
+    if world.find_widget("Select Sketch").is_err() {
         given_start_slice_and_select_base_view(world);
     }
-    let _ = wait_for_widget(world, "Slice Line Geometry");
     let _ = wait_for_widget(world, "Select Sketch");
-    let _ = wait_for_widget(world, "OK");
+    let ok = wait_for_widget(world, "OK");
+    assert!(!ok.enabled, "expected OK disabled without a sketch");
 }
 
 #[then("no Slice entry is added to the selected view")]

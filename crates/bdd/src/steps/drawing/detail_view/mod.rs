@@ -5,13 +5,57 @@ mod edit_steps;
 mod steps;
 
 use crate::{
-    steps::drawing::helpers::{
-        ensure_base_view, ensure_drawing_document, list_views, record_wire, refresh_drawing_state,
-        set_model_reference,
+    steps::drawing::{
+        break_out::sheet_mm_to_screen_live,
+        helpers::{
+            double_click_widget_live, ensure_base_view, ensure_drawing_document,
+            expand_sheet_browser, list_views, record_wire, refresh_drawing_state,
+            set_model_reference,
+        },
     },
     world::BddWorld,
 };
 use oblikovati_api::wire::{AddBaseViewArgs, AddDetailViewArgs, DrawingViewInfo, SetViewLabelArgs};
+
+pub(super) fn base_view_screen_point(world: &BddWorld, dx_mm: f64, dy_mm: f64) -> [i16; 2] {
+    let (bx, by) = list_views(world)
+        .into_iter()
+        .find(|v| v.type_ == "base")
+        .map_or((210.0, 148.5), |v| (v.center_xmm, v.center_ymm));
+    sheet_mm_to_screen_live(world, [bx + dx_mm, by + dy_mm])
+}
+
+pub(super) fn detail_browser_label(detail: &DrawingViewInfo, fallback: &str) -> String {
+    detail
+        .label
+        .strip_prefix("DETAIL ")
+        .and_then(|rest| rest.split_whitespace().next())
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .unwrap_or_else(|| fallback.to_owned())
+}
+
+pub(super) fn double_click_last_detail_browser(world: &mut BddWorld, fallback: &str) {
+    expand_sheet_browser(world);
+    let detail = last_detail_view(world);
+    let id = detail_browser_label(&detail, fallback);
+    let is_tree_item = |q: &str| {
+        world
+            .find_widget(q)
+            .is_ok_and(|n| n.role == "tree item" && n.name.trim().eq_ignore_ascii_case(q))
+    };
+    let target = if !detail.label.is_empty() && is_tree_item(&id) {
+        id
+    } else {
+        ["E", "D", "C", "B", "A"]
+            .into_iter()
+            .find(|cand| is_tree_item(cand))
+            .unwrap_or(fallback)
+            .to_owned()
+    };
+    let _ = double_click_widget_live(world, &target);
+    world.drawing.active_dialog = Some("Drawing View".into());
+}
 
 pub(super) fn place_top_base_wire(
     world: &mut BddWorld,
@@ -46,7 +90,7 @@ pub(super) fn ensure_detail_base(world: &mut BddWorld) -> String {
     if let Some(base) = list_views(world).into_iter().find(|v| v.type_ == "base") {
         return base.name;
     }
-    ensure_base_view(world, "VIEW:1", 120.0, 140.0)
+    ensure_base_view(world, "VIEW:1", 210.0, 148.5)
 }
 
 pub(super) fn detail_views(world: &BddWorld) -> Vec<DrawingViewInfo> {
@@ -72,6 +116,10 @@ pub(super) fn create_detail_wire(
 ) -> DrawingViewInfo {
     let idx = detail_views(world).len() + 1;
     let view_name = format!("DETAIL_{idx}");
+    let (bx, by) = list_views(world)
+        .into_iter()
+        .find(|v| v.name == parent)
+        .map_or((210.0, 148.5), |v| (v.center_xmm, v.center_ymm));
     record_wire(world, "drawingViews.addDetail");
     let res = world
         .client()
@@ -80,9 +128,9 @@ pub(super) fn create_detail_wire(
         .add_detail(&AddDetailViewArgs {
             name: view_name,
             parent_view: parent.into(),
-            boundary_xmm: 4.0,
-            boundary_ymm: 4.0,
-            radius_mm: 14.0,
+            boundary_xmm: bx,
+            boundary_ymm: by,
+            radius_mm: 18.0,
             scale,
             center_xmm: center_x,
             center_ymm: center_y,

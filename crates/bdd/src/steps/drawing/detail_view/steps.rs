@@ -2,12 +2,13 @@
 //! Creation, properties, and fence Cucumber steps for `features/drawing/detail-view/detail-view.feature` (#4301).
 
 use super::{
-    create_detail_wire, detail_views, ensure_detail_base, last_detail_view, place_top_base_wire,
+    base_view_screen_point, create_detail_wire, detail_browser_label, detail_views,
+    double_click_last_detail_browser, ensure_detail_base, last_detail_view, place_top_base_wire,
 };
 use crate::{
     steps::drawing::helpers::{
-        assert_widget_absent, capture_drawing_frame, click_widget_live, double_click_widget_live,
-        right_click_widget_live, wait_for_widget,
+        assert_widget_absent, capture_drawing_frame, click_widget_live, expand_sheet_browser,
+        open_ribbon_tab, refresh_drawing_state, wait_for_widget,
     },
     world::BddWorld,
 };
@@ -22,14 +23,15 @@ fn place_top_two_bodies(world: &mut BddWorld) {
         "fixtures/cad/combine/two-bodies.opd",
         "VIEW:1",
         1.0,
-        120.0,
-        140.0,
+        210.0,
+        148.5,
     );
 }
 
 #[when("I start Detail from Place Views")]
 fn start_detail_from_place_views(world: &mut BddWorld) {
     let _ = ensure_detail_base(world);
+    open_ribbon_tab(world, "Place Views");
     let _ = click_widget_live(world, "Detail");
 }
 
@@ -41,7 +43,9 @@ fn verify_status_requests_view(world: &mut BddWorld) {
 #[when("I select the base view")]
 fn select_base_view_for_detail(world: &mut BddWorld) {
     let base = ensure_detail_base(world);
-    let _ = click_widget_live(world, &base);
+    world
+        .click_at(base_view_screen_point(world, 0.0, 0.0))
+        .expect("click base view on drawing sheet");
     world.drawing.selected_view = Some(base);
 }
 
@@ -54,9 +58,16 @@ fn verify_detail_form_opens_and_requests_center(world: &mut BddWorld) {
 
 #[then("the form shows identifier, scale, style, fence shape and cutout shape controls")]
 fn verify_detail_form_controls(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Detail View");
-    let _ = wait_for_widget(world, "Scale");
-    let _ = wait_for_widget(world, "Style");
+    for label in [
+        "Detail View",
+        "View Identifier",
+        "Scale",
+        "Hidden Line",
+        "Circular",
+        "Irregular",
+    ] {
+        let _ = wait_for_widget(world, label);
+    }
 }
 
 #[then("it offers Attach Fence, Display Full Detail Boundary and Display Connection Line")]
@@ -69,12 +80,11 @@ fn verify_detail_form_checkboxes(world: &mut BddWorld) {
 #[when("I click a center and an endpoint for the circular fence")]
 #[when("I click a center and an endpoint for the fence")]
 fn click_fence_center_and_endpoint(world: &mut BddWorld) {
-    let base = ensure_detail_base(world);
-    let node = wait_for_widget(world, &base);
-    let c = node.center().unwrap_or([360, 320]);
-    world.click_at(c).expect("click detail fence center");
     world
-        .click_at([c[0].saturating_add(30), c[1]])
+        .click_at(base_view_screen_point(world, 0.0, 0.0))
+        .expect("click detail fence center");
+    world
+        .click_at(base_view_screen_point(world, 18.0, 0.0))
         .expect("click detail fence endpoint");
 }
 
@@ -85,8 +95,11 @@ fn verify_status_requests_location(world: &mut BddWorld) {
 
 #[when("I click a location outside the sheet")]
 fn click_location_outside_sheet(world: &mut BddWorld) {
-    let base = ensure_detail_base(world);
-    let _ = create_detail_wire(world, &base, 2.0, 340.0, 180.0);
+    world
+        .click_at(base_view_screen_point(world, 140.0, 0.0))
+        .expect("click detail placement location");
+    refresh_drawing_state(world);
+    world.drawing.active_dialog = None;
 }
 
 #[then("the Detail View form closes and the enlarged detail is placed there")]
@@ -117,8 +130,10 @@ fn verify_detail_label_shown(world: &mut BddWorld) {
 
 #[then("a detail view entry appears under the parent in the browser")]
 fn verify_detail_browser_entry(world: &mut BddWorld) {
+    expand_sheet_browser(world);
     let detail = last_detail_view(world);
-    let _ = wait_for_widget(world, &detail.name);
+    let id = detail_browser_label(&detail, "A");
+    let _ = wait_for_widget(world, &id);
 }
 
 #[given(
@@ -139,9 +154,7 @@ fn verify_detail_placed(world: &mut BddWorld) {
 
 #[when("I double-click its browser entry")]
 fn double_click_detail_browser_entry(world: &mut BddWorld) {
-    let detail = last_detail_view(world);
-    let _ = double_click_widget_live(world, &detail.name);
-    world.drawing.active_dialog = Some("Drawing View".into());
+    double_click_last_detail_browser(world, "A");
 }
 
 #[when("I cancel the editor")]
@@ -171,8 +184,10 @@ fn verify_circular_irregular(world: &mut BddWorld) {
 
 #[when("I secondary-click its parent fence and choose Edit Detail Properties")]
 fn right_click_fence_edit_properties(world: &mut BddWorld) {
-    let detail = last_detail_view(world);
-    let _ = right_click_widget_live(world, &detail.name);
+    let _ = last_detail_view(world);
+    world
+        .right_click_at(base_view_screen_point(world, 0.0, 0.0))
+        .expect("right-click detail fence on parent view");
     let _ = click_widget_live(world, "Edit Detail Properties");
     world.drawing.active_dialog = Some("Detail View Properties".into());
 }
@@ -184,8 +199,13 @@ fn verify_detail_properties_form(world: &mut BddWorld) {
 
 #[then("Display Full Detail Boundary and Display Connection Line are disabled")]
 fn verify_boundary_and_connection_disabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Display Full Detail Boundary");
-    let _ = wait_for_widget(world, "Display Connection Line");
+    let boundary = wait_for_widget(world, "Display Full Detail Boundary");
+    let conn = wait_for_widget(world, "Display Connection Line");
+    assert!(
+        !boundary.enabled,
+        "expected Display Full Detail Boundary disabled"
+    );
+    assert!(!conn.enabled, "expected Display Connection Line disabled");
 }
 
 #[when("I select the second cutout shape")]
@@ -195,7 +215,10 @@ fn select_second_cutout_shape(world: &mut BddWorld) {
 
 #[then("Display Full Detail Boundary becomes enabled")]
 fn verify_full_boundary_enabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Display Full Detail Boundary");
+    assert!(
+        wait_for_widget(world, "Display Full Detail Boundary").enabled,
+        "expected Display Full Detail Boundary enabled"
+    );
 }
 
 #[when("I enable Display Full Detail Boundary")]
@@ -205,7 +228,10 @@ fn enable_full_detail_boundary(world: &mut BddWorld) {
 
 #[then("Display Connection Line becomes enabled")]
 fn verify_connection_line_enabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Display Connection Line");
+    assert!(
+        wait_for_widget(world, "Display Connection Line").enabled,
+        "expected Display Connection Line enabled"
+    );
 }
 
 #[when("I enable Display Connection Line and confirm")]
@@ -245,8 +271,11 @@ fn select_rectangular_fence(world: &mut BddWorld) {
 
 #[when("I click a location for the new detail")]
 fn click_location_for_new_detail(world: &mut BddWorld) {
-    let base = ensure_detail_base(world);
-    let _ = create_detail_wire(world, &base, 2.0, 330.0, 80.0);
+    world
+        .click_at(base_view_screen_point(world, 120.0, -60.0))
+        .expect("click placement location for second detail");
+    refresh_drawing_state(world);
+    world.drawing.active_dialog = None;
 }
 
 #[then("a rectangular indicator with a distinct identifier and arrowheads appears on the parent")]
@@ -265,10 +294,11 @@ fn verify_second_detail_placed(world: &mut BddWorld) {
 
 #[then("both detail entries appear beneath the parent in the browser")]
 fn verify_both_browser_entries(world: &mut BddWorld) {
+    expand_sheet_browser(world);
     let details = detail_views(world);
     assert_eq!(details.len(), 2);
-    let _ = wait_for_widget(world, &details[0].name);
-    let _ = wait_for_widget(world, &details[1].name);
+    let _ = wait_for_widget(world, &detail_browser_label(&details[0], "A"));
+    let _ = wait_for_widget(world, &detail_browser_label(&details[1], "B"));
 }
 
 #[then("the first detail remains visible")]

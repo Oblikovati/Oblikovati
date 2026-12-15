@@ -5,20 +5,31 @@ mod edit_steps;
 mod steps;
 
 use crate::{
-    steps::drawing::helpers::{
-        click_widget_live, ensure_base_view, ensure_drawing_document, list_views, record_wire,
-        refresh_drawing_state, right_click_widget_live, wait_for_widget,
+    steps::drawing::{
+        drawing_view_shared::{sheet_mm_to_screen, view_center_screen},
+        helpers::{
+            assert_widget_absent, click_widget_live, ensure_base_view, ensure_drawing_document,
+            list_views, refresh_drawing_state, wait_for_widget,
+        },
     },
     world::BddWorld,
 };
-use oblikovati_api::wire::{AddSectionViewArgs, DrawingViewInfo};
+use oblikovati_api::wire::DrawingViewInfo;
 
-pub(super) fn ensure_section_base(world: &mut BddWorld) -> String {
+pub(super) fn find_base_view(world: &mut BddWorld) -> DrawingViewInfo {
     ensure_drawing_document(world);
     if let Some(base) = list_views(world).into_iter().find(|v| v.type_ == "base") {
-        return base.name;
+        return base;
     }
-    ensure_base_view(world, "VIEW:1", 120.0, 140.0)
+    let name = ensure_base_view(world, "VIEW:1", 120.0, 140.0);
+    list_views(world)
+        .into_iter()
+        .find(|v| v.name == name)
+        .expect("created base view")
+}
+
+pub(super) fn ensure_section_base(world: &mut BddWorld) -> String {
+    find_base_view(world).name
 }
 
 pub(super) fn find_section_view(world: &BddWorld) -> Option<DrawingViewInfo> {
@@ -29,46 +40,47 @@ pub(super) fn find_section_view(world: &BddWorld) -> Option<DrawingViewInfo> {
 }
 
 pub(super) fn open_section_form(world: &mut BddWorld) {
-    let base = ensure_section_base(world);
+    let base = find_base_view(world);
+    let center = view_center_screen(world, &base);
+    let p1 = sheet_mm_to_screen(world, base.center_xmm, base.center_ymm - 30.0);
+    let p2 = sheet_mm_to_screen(world, base.center_xmm, base.center_ymm + 30.0);
     let _ = click_widget_live(world, "Section");
-    let _ = click_widget_live(world, &base);
-    let node = wait_for_widget(world, &base);
-    let c = node.center().unwrap_or([360, 320]);
+    let _ = wait_for_widget(world, "Select a view or view sketch");
     world
-        .click_at([c[0], c[1].saturating_sub(50)])
-        .expect("click first section line point");
+        .click_at(center)
+        .expect("select base view for section");
+    let _ = wait_for_widget(world, "Click section line endpoints");
+    world.click_at(p1).expect("click first section line point");
+    std::thread::sleep(std::time::Duration::from_millis(120));
+    world.click_at(p2).expect("click second section line point");
+    let _ = wait_for_widget(world, "choose Continue");
     world
-        .click_at([c[0], c[1].saturating_add(50)])
-        .expect("click second section line point");
-    let _ = right_click_widget_live(world, &base);
+        .right_click_at(center)
+        .expect("open section line menu");
     let _ = click_widget_live(world, "Continue");
     let _ = wait_for_widget(world, "Section View");
     world.drawing.active_dialog = Some("Section View".into());
 }
 
-pub(super) fn place_section_view_wire(world: &mut BddWorld) -> DrawingViewInfo {
-    let base = ensure_section_base(world);
-    record_wire(world, "drawingViews.addSection");
-    let res = world
-        .client()
-        .expect("wire client")
-        .drawing_views()
-        .add_section(&AddSectionViewArgs {
-            name: "SECTION A-A".into(),
-            parent_view: base,
-            x1: 0.0,
-            y1: -28.0,
-            x2: 0.0,
-            y2: 28.0,
-            center_xmm: 240.0,
-            center_ymm: 140.0,
-            full_depth: true,
-            section_depth_mm: 0.0,
-            reverse: false,
-            section_type: String::new(),
-        })
-        .expect("drawingViews.addSection should succeed");
+pub(super) fn place_section_view_live(world: &mut BddWorld) -> DrawingViewInfo {
+    if world.find_widget("Section View").is_err() {
+        open_section_form(world);
+    }
+    let base = find_base_view(world);
+    let place = sheet_mm_to_screen(world, base.center_xmm + 120.0, base.center_ymm);
+    world.click_at(place).expect("place section view on sheet");
+    assert_widget_absent(world, "Section View");
     refresh_drawing_state(world);
     world.drawing.active_dialog = None;
-    res.view
+    find_section_view(world).expect("expected placed section view")
+}
+
+pub(super) fn choose_distance_depth_combo(world: &mut BddWorld) {
+    let combo = click_widget_live(world, "Section Depth");
+    std::thread::sleep(std::time::Duration::from_millis(120));
+    let b = combo.bounds.expect("Section Depth combo bounds");
+    let distance_item = [b[0].saturating_add(40), b[1].saturating_add(b[3] + 38)];
+    world
+        .click_at(distance_item)
+        .unwrap_or_else(|e| panic!("select Distance depth at {distance_item:?}: {e}"));
 }

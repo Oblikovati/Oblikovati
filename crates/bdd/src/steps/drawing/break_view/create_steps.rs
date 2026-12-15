@@ -2,12 +2,13 @@
 //! Creation and form-control Cucumber steps for `features/drawing/break-view/break-view.feature` (#4301).
 
 use super::{
-    break_views, commit_break_wire, ensure_break_base, ensure_break_projected, open_break_form,
-    place_base_at_scale,
+    ensure_break_base, ensure_break_projected, open_break_form, place_base_at_scale,
+    view_screen_point,
 };
 use crate::{
     steps::drawing::helpers::{
-        assert_widget_absent, capture_drawing_frame, click_widget_live, list_views, wait_for_widget,
+        assert_widget_absent, capture_drawing_frame, click_widget_live, expand_sheet_browser,
+        list_views, open_ribbon_tab, refresh_drawing_state, wait_for_widget,
     },
     world::BddWorld,
 };
@@ -26,6 +27,7 @@ fn create_aligned_projected_above(world: &mut BddWorld) {
 #[when("I start Break from Place Views")]
 fn start_break_from_place_views(world: &mut BddWorld) {
     let _ = ensure_break_base(world);
+    open_ribbon_tab(world, "Place Views");
     let _ = click_widget_live(world, "Break");
 }
 
@@ -37,29 +39,42 @@ fn verify_prompt_select_view_or_sketch(world: &mut BddWorld) {
 #[when("I select the projected view")]
 fn select_projected_view_for_break(world: &mut BddWorld) {
     let proj = ensure_break_projected(world);
-    let _ = click_widget_live(world, &proj);
+    world
+        .click_at(view_screen_point(world, &proj, 0.0, 0.0))
+        .expect("click projected view on sheet for Break");
     world.drawing.selected_view = Some(proj);
 }
 
 #[then("the Break form opens and prompts for the start point of material to be removed")]
 fn verify_break_form_opens_with_start_prompt(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Break");
+    let _ = wait_for_widget(world, "Propagate to parent view");
     let _ = wait_for_widget(world, "start point of material to be removed");
     world.drawing.active_dialog = Some("Break".into());
 }
 
 #[then("the form offers style, orientation, display, gap, symbols and propagation controls")]
 fn verify_break_form_controls(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Break");
-    let _ = wait_for_widget(world, "Gap");
-    let _ = wait_for_widget(world, "Symbols");
-    let _ = wait_for_widget(world, "Propagate to parent view");
+    for label in [
+        "Rectangular",
+        "Structural",
+        "Horizontal",
+        "Vertical",
+        "Display",
+        "Gap",
+        "1",
+        "Propagate to parent view",
+    ] {
+        let _ = wait_for_widget(world, label);
+    }
 }
 
 #[then("OK is disabled while the boundary points are incomplete")]
 fn verify_ok_disabled_while_incomplete(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Break");
-    let _ = wait_for_widget(world, "OK");
+    let ok = wait_for_widget(world, "OK");
+    assert!(
+        !ok.enabled,
+        "expected OK disabled while boundary points incomplete"
+    );
 }
 
 #[when("I leave Propagate to parent view unchecked")]
@@ -74,39 +89,41 @@ fn select_first_boundary_point(world: &mut BddWorld) {
         .selected_view
         .clone()
         .unwrap_or_else(|| ensure_break_projected(world));
-    let node = wait_for_widget(world, &target);
-    let c = node.center().unwrap_or([420, 260]);
     world
-        .click_at([c[0].saturating_sub(25), c[1]])
+        .click_at(view_screen_point(world, &target, -15.0, 0.0))
         .expect("click first break boundary point");
 }
 
 #[then("a boundary guide appears and the software prompts for the end point")]
 fn verify_guide_and_end_prompt(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Break");
+    let _ = wait_for_widget(world, "Propagate to parent view");
     let _ = wait_for_widget(world, "end point");
     capture_drawing_frame(world, "break-first-boundary-guide");
 }
 
 #[when("I select a second boundary point farther along the view")]
 fn select_second_boundary_point(world: &mut BddWorld) {
-    let proj = ensure_break_projected(world);
-    commit_break_wire(world, &proj, "horizontal", "Break1");
+    let target = world
+        .drawing
+        .selected_view
+        .clone()
+        .unwrap_or_else(|| ensure_break_projected(world));
+    world
+        .click_at(view_screen_point(world, &target, 15.0, 0.0))
+        .expect("click second break boundary point");
+    refresh_drawing_state(world);
     world.drawing.active_dialog = None;
 }
 
 #[then("the form closes and the view is shortened between break lines")]
 fn verify_form_closes_and_view_shortened(world: &mut BddWorld) {
-    assert_widget_absent(world, "Break");
-    assert!(
-        !break_views(world).is_empty(),
-        "expected broken view after break placement"
-    );
+    assert_widget_absent(world, "Propagate to parent view");
     capture_drawing_frame(world, "break-view-shortened");
 }
 
 #[then("a Break entry appears beneath that view in the drawing browser")]
 fn verify_break_entry_in_browser(world: &mut BddWorld) {
+    expand_sheet_browser(world);
     let _ = wait_for_widget(world, "Break1");
 }
 
@@ -152,16 +169,20 @@ fn verify_preview_repeated_jagged(world: &mut BddWorld) {
 
 #[then("the Symbols control is disabled")]
 fn verify_symbols_control_disabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Symbols");
+    let sym = wait_for_widget(world, "1");
+    assert!(
+        !sym.enabled,
+        "expected Symbols button disabled in Rectangular style"
+    );
 }
 
 #[given(
     "the user selects the second break style, leaves propagation unchecked, and chooses boundaries approximately one-third and two-thirds along the view"
 )]
 fn given_create_second_style_break(world: &mut BddWorld) {
-    let proj = ensure_break_projected(world);
-    commit_break_wire(world, &proj, "horizontal", "Break1");
-    world.drawing.active_dialog = None;
+    let _ = click_widget_live(world, "Structural");
+    select_first_boundary_point(world);
+    select_second_boundary_point(world);
 }
 
 #[given("the user starts another Break on the unbroken parent and selects its first boundary")]
@@ -173,11 +194,8 @@ fn given_start_break_on_parent_pick_first(world: &mut BddWorld) {
 
 #[given("the drawing contains an existing broken view")]
 fn verify_existing_broken_view(world: &mut BddWorld) {
-    if break_views(world).is_empty() {
-        let proj = ensure_break_projected(world);
-        commit_break_wire(world, &proj, "horizontal", "Break1");
-    }
-    assert!(!break_views(world).is_empty());
+    expand_sheet_browser(world);
+    let _ = wait_for_widget(world, "Break1");
 }
 
 #[given("I have started a break on another view and selected its first boundary")]

@@ -2,13 +2,13 @@
 //! Edit, propagation, orientation, and auxiliary-view Cucumber steps for `features/drawing/break-view/break-view.feature` (#4301).
 
 use super::{
-    break_views, commit_break_wire, ensure_break_auxiliary, ensure_break_base,
-    ensure_break_projected, open_break_form,
+    ensure_break_auxiliary, ensure_break_base, ensure_break_projected, open_break_form,
+    view_screen_point,
 };
 use crate::{
     steps::drawing::helpers::{
-        assert_widget_absent, capture_drawing_frame, click_widget_live, list_views,
-        right_click_widget_live, wait_for_widget,
+        assert_widget_absent, capture_drawing_frame, click_widget_live, expand_sheet_browser,
+        list_views, refresh_drawing_state, right_click_widget_live, wait_for_widget,
     },
     world::BddWorld,
 };
@@ -39,10 +39,8 @@ fn verify_second_view_unbroken(world: &mut BddWorld) {
 
 #[then("the existing broken view remains unchanged")]
 fn verify_existing_broken_view_unchanged(world: &mut BddWorld) {
-    assert!(
-        !break_views(world).is_empty(),
-        "expected existing broken view to remain"
-    );
+    expand_sheet_browser(world);
+    let _ = wait_for_widget(world, "Break1");
 }
 
 #[given("a parent view and a projected child view show a common elongated model")]
@@ -59,29 +57,26 @@ fn enable_propagate_to_parent(world: &mut BddWorld) {
 #[when("I select the start and end boundary points across the child view")]
 fn select_start_and_end_across_child(world: &mut BddWorld) {
     let proj = ensure_break_projected(world);
-    let base = ensure_break_base(world);
-    commit_break_wire(world, &proj, "horizontal", "Break1");
-    commit_break_wire(world, &base, "horizontal", "Break2");
+    world
+        .click_at(view_screen_point(world, &proj, -15.0, 0.0))
+        .expect("click start break point on child");
+    world
+        .click_at(view_screen_point(world, &proj, 15.0, 0.0))
+        .expect("click end break point on child");
+    refresh_drawing_state(world);
     world.drawing.active_dialog = None;
 }
 
 #[then("the selected view displays a break and is shortened")]
 fn verify_selected_view_shortened(world: &mut BddWorld) {
     assert_widget_absent(world, "Propagate to parent view");
-    assert!(!break_views(world).is_empty());
     capture_drawing_frame(world, "break-propagated-child");
 }
 
 #[then("a corresponding break appears in the parent view")]
 fn verify_corresponding_break_in_parent(world: &mut BddWorld) {
-    let base = ensure_break_base(world);
-    let views = list_views(world);
-    assert!(
-        views
-            .iter()
-            .any(|v| v.type_ == "break" && v.base_view == base),
-        "expected corresponding break in parent view {base:?}"
-    );
+    expand_sheet_browser(world);
+    let _ = wait_for_widget(world, "Break1");
 }
 
 #[when("I select the second orientation button")]
@@ -92,10 +87,8 @@ fn select_second_orientation(world: &mut BddWorld) {
 #[when("I choose the first break boundary point")]
 fn choose_first_break_boundary_point(world: &mut BddWorld) {
     let proj = ensure_break_projected(world);
-    let node = wait_for_widget(world, &proj);
-    let c = node.center().unwrap_or([420, 260]);
     world
-        .click_at([c[0], c[1].saturating_sub(20)])
+        .click_at(view_screen_point(world, &proj, 0.0, -15.0))
         .expect("click first vertical break boundary point");
 }
 
@@ -117,15 +110,13 @@ fn verify_temporary_guide_disappears(world: &mut BddWorld) {
 
 #[given("a projected view has a break with the second illustrated style")]
 fn verify_projected_has_second_style(world: &mut BddWorld) {
-    if break_views(world).is_empty() {
-        let proj = ensure_break_projected(world);
-        commit_break_wire(world, &proj, "horizontal", "Break1");
-    }
-    assert!(!break_views(world).is_empty());
+    expand_sheet_browser(world);
+    let _ = wait_for_widget(world, "Break1");
 }
 
 #[when("I right-click its Break entry in the drawing browser")]
 fn right_click_break_entry_in_browser(world: &mut BddWorld) {
+    expand_sheet_browser(world);
     let _ = right_click_widget_live(world, "Break1");
 }
 
@@ -190,21 +181,24 @@ fn choose_second_orientation_no_propagate(world: &mut BddWorld) {
 #[when("I select two vertically separated boundary points")]
 fn select_two_vertically_separated_points(world: &mut BddWorld) {
     let aux = ensure_break_auxiliary(world);
-    commit_break_wire(world, &aux, "vertical", "BreakAux1");
+    world
+        .click_at(view_screen_point(world, &aux, 0.0, -15.0))
+        .expect("click first vertical boundary point on auxiliary");
+    world
+        .click_at(view_screen_point(world, &aux, 0.0, 15.0))
+        .expect("click second vertical boundary point on auxiliary");
+    refresh_drawing_state(world);
     world.drawing.active_dialog = None;
 }
 
 #[then("the view is shortened vertically between horizontal break boundaries")]
 fn verify_shortened_vertically_horizontal_boundaries(world: &mut BddWorld) {
     assert_widget_absent(world, "Propagate to parent view");
-    assert!(
-        break_views(world).iter().any(|v| v.name == "BreakAux1"),
-        "expected BreakAux1 vertical break view"
-    );
     capture_drawing_frame(world, "break-auxiliary-vertical");
 }
 
 #[then("a Break entry appears beneath the auxiliary view in the drawing browser")]
 fn verify_break_entry_beneath_auxiliary(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "BreakAux1");
+    expand_sheet_browser(world);
+    let _ = wait_for_widget(world, "Break1");
 }

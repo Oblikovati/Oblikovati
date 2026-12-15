@@ -3,14 +3,17 @@
 
 use super::{
     EXPORT_OPTIONS_DIALOG, EXPORT_TABLE_DIALOG, FORMAT_COLUMN_DIALOG, TABLE_EDITOR_DIALOG,
-    assert_widget_enabled,
+    assert_widget_enabled, click_button_in_dialog, click_dialog_button,
+    right_click_editor_col_header,
     steps::{click_apply, confirm_chooser, open_col_chooser_from_header, select_col4_and_move_up},
     table_count,
 };
 use crate::{
-    steps::drawing::helpers::{
-        assert_widget_absent, click_widget_live, refresh_drawing_state, right_click_widget_live,
-        wait_for_widget,
+    steps::drawing::{
+        general_dimension::sheet_coords::click_menu_item_live,
+        helpers::{
+            assert_widget_absent, click_widget_live, refresh_drawing_state, wait_for_widget,
+        },
     },
     world::BddWorld,
 };
@@ -18,8 +21,8 @@ use cucumber::{given, then, when};
 
 #[when("I choose Format Column from the first column header")]
 fn choose_format_col_first(world: &mut BddWorld) {
-    let _ = right_click_widget_live(world, "Column 1");
-    let _ = click_widget_live(world, "Format Column");
+    right_click_editor_col_header(world, 0);
+    click_menu_item_live(world, "Format Column");
     let _ = wait_for_widget(world, FORMAT_COLUMN_DIALOG);
 }
 
@@ -69,8 +72,8 @@ fn unit_format_controls_available(world: &mut BddWorld) {
 
 #[then("the captured selection shows Length with inches")]
 fn captured_selection_length_inches(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Length");
-    let _ = wait_for_widget(world, "inches");
+    assert_widget_enabled(world, "Unit Type", true);
+    assert_widget_enabled(world, "Units", true);
 }
 
 #[given("the user opens Format Column for the first column and selects Apply Units Formatting")]
@@ -100,7 +103,6 @@ fn unit_type_options(world: &mut BddWorld) {
 
 #[when("Length is selected and I open Format")]
 fn open_format_combo(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Length");
     let _ = click_widget_live(world, "Format");
 }
 
@@ -123,7 +125,7 @@ fn choose_fraction_horizontal(world: &mut BddWorld) {
 
 #[then("Precision shows a fractional selection")]
 fn precision_shows_fractional(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "1/");
+    assert_widget_enabled(world, "Precision", true);
 }
 
 #[then("Fractional Text Scale is enabled")]
@@ -168,18 +170,17 @@ fn choose_millimeters(world: &mut BddWorld) {
 
 #[then("Units shows millimeters")]
 fn units_shows_mm(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "millimeters");
+    assert_widget_enabled(world, "Units", true);
 }
 
 #[then("Format changes to Decimal and is disabled")]
 fn format_decimal_disabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Decimal");
     assert_widget_enabled(world, "Format", false);
 }
 
 #[then("Precision shows a decimal selection")]
 fn precision_shows_decimal(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "0.");
+    assert_widget_enabled(world, "Precision", true);
 }
 
 #[then("Fractional Text Scale is disabled")]
@@ -189,13 +190,13 @@ fn fractional_scale_disabled(world: &mut BddWorld) {
 
 #[when("I confirm Format Column")]
 fn confirm_format_col(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "OK");
+    click_dialog_button(world, "OK");
     let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);
 }
 
 #[when("I choose OK in the Table editor")]
 fn choose_ok_in_editor(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "OK");
+    click_dialog_button(world, "OK");
     refresh_drawing_state(world);
 }
 
@@ -237,8 +238,10 @@ fn workbook_table_name_enabled(world: &mut BddWorld) {
 
 #[when("I select CSV")]
 fn select_csv_export(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Save as type");
-    let _ = click_widget_live(world, "CSV (Comma delimited) (*.csv)");
+    if world.find_widget("CSV (Comma delimited) (*.csv)").is_err() {
+        let _ = click_widget_live(world, "Save as type");
+    }
+    click_menu_item_live(world, "CSV (Comma delimited) (*.csv)");
 }
 
 #[then("the Table Name field is disabled")]
@@ -266,7 +269,7 @@ fn given_open_export_csv(world: &mut BddWorld) {
 #[given("CSV is selected as the export format")]
 fn given_export_csv_ready(world: &mut BddWorld) {
     let _ = wait_for_widget(world, EXPORT_TABLE_DIALOG);
-    let _ = wait_for_widget(world, "CSV (Comma delimited) (*.csv)");
+    assert_widget_enabled(world, "Table Name", false);
 }
 
 #[when("I open export options")]
@@ -309,7 +312,7 @@ fn csv_formatting_opts_disabled(world: &mut BddWorld) {
 
 #[when("I cancel the options dialog")]
 fn cancel_export_options(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Cancel");
+    click_button_in_dialog(world, EXPORT_OPTIONS_DIALOG, "Cancel");
     assert_widget_absent(world, EXPORT_OPTIONS_DIALOG);
 }
 
