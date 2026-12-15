@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Black-box Advanced Surfacing Cucumber step modules covering all 18 `advanced_surfacing*` suites (#4304).
+
+pub(crate) mod helpers;
+mod shared;
+
+mod core_surfacing;
+mod curves;
+mod curves_ext;
+mod eval;
+mod eval_ext1;
+mod eval_ext2;
+mod menu_studio1;
+mod menu_studio2;
+mod menu_ws1;
+mod menu_ws2;
+mod nav_pick;
+mod ops;
+mod primary;
+mod studio;
+mod subd_mesh;
+mod subd_mesh_ext;
+mod surfaces_ext;
+mod transform;
