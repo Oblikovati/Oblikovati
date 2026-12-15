@@ -137,6 +137,11 @@ fn selected_ported_targets(
     let needle = scenario_filter
         .filter(|s| !s.trim().is_empty())
         .map(str::to_ascii_lowercase);
+    if area == BddArea::Drawing {
+        return Ok(needle
+            .map(|n| vec![(PathBuf::new(), n)])
+            .unwrap_or_default());
+    }
     let mut out = Vec::new();
     for entry in area.ported_scenarios() {
         if let Some(target) = resolve_ported_entry(area_dir, area, entry, needle.as_deref())? {
@@ -334,9 +339,12 @@ fn target_matches(targets: &[(PathBuf, String)], feature: &Feature, sc: &Scenari
         return true;
     }
     let actual = feature.path.as_deref().map(canonical_or_owned);
-    targets
-        .iter()
-        .any(|(path, name)| sc.name == *name && actual.as_ref().is_some_and(|p| p == path))
+    targets.iter().any(|(path, name)| {
+        if path.as_os_str().is_empty() {
+            return sc.name.to_ascii_lowercase().contains(name);
+        }
+        sc.name == *name && actual.as_ref().is_some_and(|p| p == path)
+    })
 }
 
 fn finalize_world_fut(

@@ -5,6 +5,10 @@
 use serde::{Deserialize, Serialize};
 use std::process::Command;
 
+fn default_enabled() -> bool {
+    true
+}
+
 /// One accessible widget node observed on the live application via OS accessibility APIs.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct A11yNode {
@@ -12,6 +16,8 @@ pub struct A11yNode {
     pub role: String,
     #[serde(default)]
     pub bounds: Option<[i16; 4]>,
+    #[serde(default = "default_enabled")]
+    pub enabled: bool,
 }
 
 impl A11yNode {
@@ -20,7 +26,7 @@ impl A11yNode {
     /// # Example
     /// ```
     /// use oblikovati_bdd::A11yNode;
-    /// let node = A11yNode { name: "OK".into(), role: "push button".into(), bounds: Some([10, 20, 40, 20]) };
+    /// let node = A11yNode { name: "OK".into(), role: "push button".into(), bounds: Some([10, 20, 40, 20]), enabled: true };
     /// assert_eq!(node.center(), Some([30, 30]));
     /// ```
     pub fn center(&self) -> Option<[i16; 2]> {
@@ -54,7 +60,7 @@ pub fn parse_a11y_tree_json(raw: &str) -> Result<Vec<A11yNode>, String> {
 /// # Example
 /// ```
 /// use oblikovati_bdd::{A11yNode, find_widget_by_name};
-/// let nodes = [A11yNode { name: "Apply".into(), role: "push button".into(), bounds: None }];
+/// let nodes = [A11yNode { name: "Apply".into(), role: "push button".into(), bounds: None, enabled: true }];
 /// assert_eq!(find_widget_by_name(&nodes, "apply").unwrap().name, "Apply");
 /// ```
 pub fn find_widget_by_name<'a>(nodes: &'a [A11yNode], query: &str) -> Option<&'a A11yNode> {
@@ -77,7 +83,7 @@ pub fn find_widget_by_name<'a>(nodes: &'a [A11yNode], query: &str) -> Option<&'a
 /// # Example
 /// ```
 /// use oblikovati_bdd::{A11yNode, collect_accessible_text};
-/// let nodes = [A11yNode { name: "Sheet:1".into(), role: "label".into(), bounds: None }];
+/// let nodes = [A11yNode { name: "Sheet:1".into(), role: "label".into(), bounds: None, enabled: true }];
 /// assert_eq!(collect_accessible_text(&nodes), "Sheet:1");
 /// ```
 pub fn collect_accessible_text(nodes: &[A11yNode]) -> String {
@@ -91,27 +97,54 @@ pub fn collect_accessible_text(nodes: &[A11yNode]) -> String {
 
 #[cfg(any(target_os = "linux", test))]
 const ATSPI_PROBE_SCRIPT: &str = r#"
-import json, sys, pyatspi
+import json, sys
+import gi
+gi.require_version('Atspi', '2.0')
+from gi.repository import Atspi
 target_pid = int(sys.argv[1])
-desktop = pyatspi.Registry.getDesktop(0)
+desktop = Atspi.get_desktop(0)
 out = []
 def walk(node, depth):
     if node is None or depth > 12:
         return
     bounds = None
     try:
-        comp = node.queryComponent()
-        ext = comp.getExtents(pyatspi.DESKTOP_COORDS)
-        if ext.width > 0 and ext.height > 0:
-            bounds = [int(ext.x), int(ext.y), int(ext.width), int(ext.height)]
+        comp = node.get_component_iface()
+        if comp is not None:
+            ext = comp.get_extents(Atspi.CoordType.SCREEN)
+            if ext.width > 0 and ext.height > 0:
+                bounds = [int(ext.x), int(ext.y), int(ext.width), int(ext.height)]
     except Exception:
         pass
-    out.append({"name": node.name or "", "role": node.getRoleName() or "", "bounds": bounds})
-    for i in range(node.childCount):
-        walk(node[i], depth + 1)
-for app in desktop:
-    if app is not None and app.get_process_id() == target_pid:
-        walk(app, 0)
+    enabled = True
+    try:
+        st = node.get_state_set()
+        enabled = bool(st.contains(Atspi.StateType.ENABLED))
+    except Exception:
+        pass
+    try:
+        name = node.get_name() or ""
+    except Exception:
+        name = ""
+    try:
+        role = node.get_role_name() or ""
+    except Exception:
+        role = ""
+    out.append({"name": name, "role": role, "bounds": bounds, "enabled": enabled})
+    try:
+        count = node.get_child_count()
+        for i in range(count):
+            walk(node.get_child_at_index(i), depth + 1)
+    except Exception:
+        pass
+try:
+    n_apps = desktop.get_child_count()
+    for i in range(n_apps):
+        app = desktop.get_child_at_index(i)
+        if app is not None and app.get_process_id() == target_pid:
+            walk(app, 0)
+except Exception:
+    pass
 print(json.dumps(out))
 "#;
 
@@ -136,6 +169,7 @@ function Walk-Node($node, [int]$depth) {
         name = [string]$node.Current.Name
         role = [string]$node.Current.ControlType.ProgrammaticName
         bounds = $b
+        enabled = [bool]$node.Current.IsEnabled
     })
     $child = $walker.GetFirstChild($node)
     while ($null -ne $child) {
@@ -165,7 +199,9 @@ function run(argv) {
         bounds = [Math.round(p[0]), Math.round(p[1]), Math.round(s[0]), Math.round(s[1])];
       }
     } catch (e) {}
-    out.push({name: name, role: role, bounds: bounds});
+    var enabled = true;
+    try { enabled = Boolean(el.enabled()); } catch (e) {}
+    out.push({name: name, role: role, bounds: bounds, enabled: enabled});
     try {
       var children = el.uiElements();
       for (var i = 0; i < children.length; i++) walk(children[i], depth + 1);

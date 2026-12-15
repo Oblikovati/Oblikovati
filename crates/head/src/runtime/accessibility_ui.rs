@@ -23,6 +23,16 @@ impl UiNodeCollector {
     }
 
     pub(super) fn push(&mut self, name: &str, role: Role, bounds: [f64; 4]) {
+        self.push_with_state(name, role, bounds, true);
+    }
+
+    pub(super) fn push_with_state(
+        &mut self,
+        name: &str,
+        role: Role,
+        bounds: [f64; 4],
+        enabled: bool,
+    ) {
         let trimmed = name.trim();
         if trimmed.is_empty() || self.nodes.len() >= MAX_UI_ACCESSIBLE_NODES {
             return;
@@ -40,6 +50,7 @@ impl UiNodeCollector {
             name: trimmed.to_owned(),
             role,
             bounds,
+            enabled,
         });
     }
 
@@ -54,10 +65,11 @@ pub(crate) fn collect_gui_widgets_ui_nodes(
 ) -> Vec<UiAccessibleNode> {
     let mut out = UiNodeCollector::new();
     for widget in widgets {
-        out.push(
+        out.push_with_state(
             &widget.label,
             map_accessible_role(widget.role),
             widget.bounds.map(f64::from),
+            widget.enabled,
         );
     }
     out.finish()

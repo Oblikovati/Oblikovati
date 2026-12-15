@@ -41,27 +41,25 @@ fn draw_active_command_menu(tool: &mut GeneralDimensionTool, ui: &Ui) {
     let Some(_popup) = ui.begin_popup(ACTIVE_CONTEXT_MENU) else {
         return;
     };
-    if ui.menu_item("OK") || ui.menu_item("Cancel") {
+    let ok = crate::accessibility::menu_item(ui, "OK");
+    let cancel = crate::accessibility::menu_item(ui, "Cancel");
+    if ok || cancel {
         tool.cancel();
     }
     if tool.selected_edges.len() >= 2 {
         ui.separator();
-        if ui
-            .menu_item_config("Arrowheads Inside")
-            .selected(tool.arrowheads_inside)
-            .build()
-        {
+        if crate::accessibility::menu_item_selected(
+            ui,
+            "Arrowheads Inside",
+            tool.arrowheads_inside,
+        ) {
             tool.arrowheads_inside = !tool.arrowheads_inside;
         }
-        let _ = ui.menu_item("Intersection");
+        let _ = crate::accessibility::menu_item(ui, "Intersection");
         if let Some(_sub) = ui.begin_menu("Dimension Type") {
             let parallel_checked =
                 matches!(tool.forced_type, None | Some(DimensionTypeChoice::Parallel));
-            if ui
-                .menu_item_config("Parallel")
-                .selected(parallel_checked)
-                .build()
-            {
+            if crate::accessibility::menu_item_selected(ui, "Parallel", parallel_checked) {
                 tool.forced_type = Some(DimensionTypeChoice::Parallel);
             }
             for (label, choice) in [
@@ -69,32 +67,33 @@ fn draw_active_command_menu(tool: &mut GeneralDimensionTool, ui: &Ui) {
                 ("Vertical", DimensionTypeChoice::Vertical),
                 ("Aligned", DimensionTypeChoice::Aligned),
             ] {
-                if ui
-                    .menu_item_config(label)
-                    .selected(tool.forced_type == Some(choice))
-                    .build()
-                {
+                if crate::accessibility::menu_item_selected(
+                    ui,
+                    label,
+                    tool.forced_type == Some(choice),
+                ) {
                     tool.forced_type = Some(choice);
                     tool.mark_redraw();
                 }
             }
-            if ui.menu_item("Rotated") {
+            if crate::accessibility::menu_item(ui, "Rotated") {
                 tool.selected_edges.clear();
                 tool.forced_type = None;
                 tool.stage = GeneralDimensionStage::RotatedSelectReference;
                 tool.mark_redraw();
             }
-            if ui.menu_item("Linear Sum") {
+            if crate::accessibility::menu_item(ui, "Linear Sum") {
                 tool.selected_edges.clear();
                 tool.forced_type = None;
                 tool.stage = GeneralDimensionStage::LinearSumSelectSpacing;
                 tool.mark_redraw();
             }
         }
+        crate::accessibility::record_list_item(ui, "Dimension Type", true);
     }
     ui.separator();
     for item in ["Snap Settings", "Zoom", "Pan", "Previous View", "How To"] {
-        let _ = ui.menu_item(item);
+        let _ = crate::accessibility::menu_item(ui, item);
     }
 }
 
@@ -121,14 +120,14 @@ fn draw_placed_dimension_menu(
     };
     let set_id = dim.baseline_set_id.clone();
     if set_id.is_some() {
-        if ui.menu_item("Repeat Baseline Set") {
+        if crate::accessibility::menu_item(ui, "Repeat Baseline Set") {
             tool.start_baseline_set(state);
         }
-    } else if ui.menu_item("Repeat General Dimension") {
+    } else if crate::accessibility::menu_item(ui, "Repeat General Dimension") {
         tool.start(state);
     }
-    let _ = ui.menu_item("Select Other");
-    if ui.menu_item("Delete") {
+    let _ = crate::accessibility::menu_item(ui, "Select Other");
+    if crate::accessibility::menu_item(ui, "Delete") {
         actions.push(GuiShellAction::DrawingDimension(
             GuiDrawingDimensionAction::Delete {
                 drawing: doc_id,
@@ -137,7 +136,7 @@ fn draw_placed_dimension_menu(
         ));
         tool.selected_dimension = None;
     }
-    if set_id.is_none() && ui.menu_item("Move Dimension") {
+    if set_id.is_none() && crate::accessibility::menu_item(ui, "Move Dimension") {
         tool.stage = GeneralDimensionStage::MoveSelectTarget {
             dimension_name: dim_name.clone(),
             source_view: dim.view_name.clone(),
@@ -150,10 +149,10 @@ fn draw_placed_dimension_menu(
     draw_options_submenu(ui, state, doc_id, &dim, actions);
     draw_precision_submenu(ui, state, doc_id, &dim, actions);
     ui.separator();
-    if ui.menu_item("Edit") {
+    if crate::accessibility::menu_item(ui, "Edit") {
         tool.edit_dialog.open_for(doc_id, dim.clone(), false, None);
     }
-    if ui.menu_item("Text") {
+    if crate::accessibility::menu_item(ui, "Text") {
         if set_id.is_some() {
             tool.format_text.open_for(doc_id, dim.clone());
         } else {
@@ -161,7 +160,7 @@ fn draw_placed_dimension_menu(
                 .open_for(doc_id, dim.clone(), false, Some(EditDimensionTab::Text));
         }
     }
-    if set_id.is_some() && ui.menu_item("Arrange") {
+    if set_id.is_some() && crate::accessibility::menu_item(ui, "Arrange") {
         let members = find_set_members(state, doc_id, set_id.as_deref());
         let arranged = arrange_baseline_set(&members);
         if !arranged.is_empty() {
@@ -174,15 +173,15 @@ fn draw_placed_dimension_menu(
             ));
         }
     }
-    if ui.menu_item("Edit 1st Arrowhead") {
+    if crate::accessibility::menu_item(ui, "Edit 1st Arrowhead") {
         tool.arrowhead_palette
             .open_for(doc_id, ArrowheadEnd::First, dim.clone());
     }
-    if ui.menu_item("Edit 2nd Arrowhead") {
+    if crate::accessibility::menu_item(ui, "Edit 2nd Arrowhead") {
         tool.arrowhead_palette
             .open_for(doc_id, ArrowheadEnd::Second, dim.clone());
     }
-    if ui.menu_item("Edit Dimension Style")
+    if crate::accessibility::menu_item(ui, "Edit Dimension Style")
         && let Some(drawing) = state.drawing_documents.get(&doc_id)
     {
         let style = drawing.resolve_dimension_style(dim.style_name.as_deref());
@@ -201,7 +200,7 @@ fn draw_baseline_set_items(
     actions: &mut Vec<GuiShellAction>,
 ) {
     ui.separator();
-    if ui.menu_item("Make Origin") {
+    if crate::accessibility::menu_item(ui, "Make Origin") {
         let members = find_set_members(state, doc_id, Some(set_id));
         let scale = view_scale_for(state, doc_id, &dim.view_name);
         let updated = make_origin_in_set(&members, &dim.name, scale);
@@ -215,11 +214,11 @@ fn draw_baseline_set_items(
             ));
         }
     }
-    if ui.menu_item("Add Member") {
+    if crate::accessibility::menu_item(ui, "Add Member") {
         tool.baseline
             .start_add_member(state, set_id.to_owned(), dim.view_name.clone());
     }
-    if ui.menu_item("Detach Member") {
+    if crate::accessibility::menu_item(ui, "Detach Member") {
         let mut detached = dim.clone();
         detached.baseline_set_id = None;
         actions.push(GuiShellAction::DrawingDimension(
@@ -229,7 +228,7 @@ fn draw_baseline_set_items(
             },
         ));
     }
-    if ui.menu_item("Delete Member") {
+    if crate::accessibility::menu_item(ui, "Delete Member") {
         actions.push(GuiShellAction::DrawingDimension(
             GuiDrawingDimensionAction::Delete {
                 drawing: doc_id,
@@ -248,46 +247,42 @@ fn draw_options_submenu(
     dim: &DrawingDimensionDefinition,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let Some(_opt) = ui.begin_menu("Options") else {
-        return;
-    };
-    let both = dim.first_arrowhead_inside && dim.second_arrowhead_inside;
-    if ui
-        .menu_item_config("Arrowheads Inside")
-        .selected(both)
-        .build()
-    {
-        apply_dim_or_set_mutation(state, doc_id, dim, "Arrowheads Inside", actions, |d| {
-            d.first_arrowhead_inside = !both;
-            d.second_arrowhead_inside = !both;
-        });
+    if let Some(_opt) = ui.begin_menu("Options") {
+        let both = dim.first_arrowhead_inside && dim.second_arrowhead_inside;
+        if crate::accessibility::menu_item_selected(ui, "Arrowheads Inside", both) {
+            apply_dim_or_set_mutation(state, doc_id, dim, "Arrowheads Inside", actions, |d| {
+                d.first_arrowhead_inside = !both;
+                d.second_arrowhead_inside = !both;
+            });
+        }
+        if crate::accessibility::menu_item_selected(
+            ui,
+            "1st Arrowhead Inside",
+            dim.first_arrowhead_inside,
+        ) {
+            let next = !dim.first_arrowhead_inside;
+            apply_dim_or_set_mutation(state, doc_id, dim, "1st Arrowhead Inside", actions, |d| {
+                d.first_arrowhead_inside = next;
+            });
+        }
+        if crate::accessibility::menu_item_selected(
+            ui,
+            "2nd Arrowhead Inside",
+            dim.second_arrowhead_inside,
+        ) {
+            let next = !dim.second_arrowhead_inside;
+            apply_dim_or_set_mutation(state, doc_id, dim, "2nd Arrowhead Inside", actions, |d| {
+                d.second_arrowhead_inside = next;
+            });
+        }
+        if crate::accessibility::menu_item_selected(ui, "Leader", dim.leader) {
+            let next = !dim.leader;
+            apply_dim_or_set_mutation(state, doc_id, dim, "Leader", actions, |d| {
+                d.leader = next;
+            });
+        }
     }
-    if ui
-        .menu_item_config("1st Arrowhead Inside")
-        .selected(dim.first_arrowhead_inside)
-        .build()
-    {
-        let next = !dim.first_arrowhead_inside;
-        apply_dim_or_set_mutation(state, doc_id, dim, "1st Arrowhead Inside", actions, |d| {
-            d.first_arrowhead_inside = next;
-        });
-    }
-    if ui
-        .menu_item_config("2nd Arrowhead Inside")
-        .selected(dim.second_arrowhead_inside)
-        .build()
-    {
-        let next = !dim.second_arrowhead_inside;
-        apply_dim_or_set_mutation(state, doc_id, dim, "2nd Arrowhead Inside", actions, |d| {
-            d.second_arrowhead_inside = next;
-        });
-    }
-    if ui.menu_item_config("Leader").selected(dim.leader).build() {
-        let next = !dim.leader;
-        apply_dim_or_set_mutation(state, doc_id, dim, "Leader", actions, |d| {
-            d.leader = next;
-        });
-    }
+    crate::accessibility::record_list_item(ui, "Options", true);
 }
 
 fn draw_precision_submenu(
@@ -297,21 +292,21 @@ fn draw_precision_submenu(
     dim: &DrawingDimensionDefinition,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let Some(_prec) = ui.begin_menu("Precision") else {
-        return;
-    };
-    let cur = state
-        .drawing_documents
-        .get(&doc_id)
-        .map(|d| d.resolve_dimension_style(dim.style_name.as_deref()))
-        .map_or(2, |s| dim.effective_precision(&s));
-    for (idx, label) in PRECISION_MENU_LABELS.iter().enumerate() {
-        if ui.menu_item_config(label).selected(cur == idx).build() {
-            apply_dim_or_set_mutation(state, doc_id, dim, "Set Precision", actions, |d| {
-                d.precision = Some(idx as u8);
-            });
+    if let Some(_prec) = ui.begin_menu("Precision") {
+        let cur = state
+            .drawing_documents
+            .get(&doc_id)
+            .map(|d| d.resolve_dimension_style(dim.style_name.as_deref()))
+            .map_or(2, |s| dim.effective_precision(&s));
+        for (idx, label) in PRECISION_MENU_LABELS.iter().enumerate() {
+            if crate::accessibility::menu_item_selected(ui, label, cur == idx) {
+                apply_dim_or_set_mutation(state, doc_id, dim, "Set Precision", actions, |d| {
+                    d.precision = Some(idx as u8);
+                });
+            }
         }
     }
+    crate::accessibility::record_list_item(ui, "Precision", true);
 }
 
 fn apply_dim_or_set_mutation(

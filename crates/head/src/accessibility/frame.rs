@@ -13,6 +13,7 @@ pub(crate) struct UiAccessibleNode {
     pub name: String,
     pub role: Role,
     pub bounds: [f64; 4],
+    pub enabled: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,6 +97,9 @@ fn ui_accessible_node(entry: &UiAccessibleNode) -> Node {
     node.set_label(&entry.name);
     let [x0, y0, x1, y1] = entry.bounds;
     node.set_bounds(Rect::new(x0, y0, x1, y1));
+    if !entry.enabled {
+        node.set_disabled();
+    }
     node
 }
 

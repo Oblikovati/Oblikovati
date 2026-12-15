@@ -6,12 +6,12 @@ mod manage_steps;
 
 use crate::{
     steps::drawing::helpers::{
-        add_projected_view_wire, ensure_base_view, ensure_drawing_document, get_kv, record_wire,
-        refresh_drawing_state, set_flag, set_kv, set_model_reference,
+        add_projected_view_wire, click_widget_live, ensure_base_view, ensure_drawing_document,
+        list_views, record_wire, refresh_drawing_state, set_model_reference, wait_for_widget,
     },
     world::BddWorld,
 };
-use oblikovati_api::wire::{AddBaseViewArgs, AddBreakViewArgs};
+use oblikovati_api::wire::{AddBaseViewArgs, AddBreakViewArgs, DrawingViewInfo};
 
 pub(super) fn parse_scale(text: &str) -> f64 {
     if let Some((num, den)) = text.split_once(':') {
@@ -29,7 +29,7 @@ pub(super) fn place_base_at_scale(world: &mut BddWorld, relative: &str, scale_te
     set_model_reference(world, relative);
     let scale = parse_scale(scale_text);
     record_wire(world, "drawingViews.addBase");
-    let res = world
+    let added = world
         .client()
         .expect("wire client")
         .drawing_views()
@@ -40,62 +40,55 @@ pub(super) fn place_base_at_scale(world: &mut BddWorld, relative: &str, scale_te
             center_xmm: 160.0,
             center_ymm: 100.0,
             ..Default::default()
-        });
-    if let Ok(added) = res {
-        refresh_drawing_state(world);
-        world.drawing.selected_view = Some(added.view.name.clone());
-        set_kv(world, "break.base_view", added.view.name);
-        return;
-    }
-    ensure_base_view(world, "VIEW1", 160.0, 100.0);
-    set_kv(world, "break.base_view", "VIEW1");
+        })
+        .expect("drawingViews.addBase should succeed");
+    refresh_drawing_state(world);
+    world.drawing.selected_view = Some(added.view.name);
 }
 
 pub(super) fn ensure_break_base(world: &mut BddWorld) -> String {
-    if let Some(name) = get_kv(world, "break.base_view").map(str::to_owned) {
-        return name;
+    ensure_drawing_document(world);
+    if let Some(base) = list_views(world).into_iter().find(|v| v.type_ == "base") {
+        return base.name;
     }
-    let base = ensure_base_view(world, "VIEW1", 160.0, 100.0);
-    set_kv(world, "break.base_view", &base);
-    base
+    ensure_base_view(world, "VIEW1", 160.0, 100.0)
 }
 
 pub(super) fn ensure_break_projected(world: &mut BddWorld) -> String {
-    if let Some(name) = get_kv(world, "break.projected_view").map(str::to_owned) {
-        return name;
+    if let Some(proj) = list_views(world)
+        .into_iter()
+        .find(|v| v.projected && v.name != "AUX1")
+    {
+        return proj.name;
     }
     let base = ensure_break_base(world);
-    let proj = add_projected_view_wire(world, &base, "VIEW2", 160.0, 210.0);
-    set_kv(world, "break.projected_view", &proj);
-    proj
+    add_projected_view_wire(world, &base, "VIEW2", 160.0, 210.0)
 }
 
 pub(super) fn ensure_break_auxiliary(world: &mut BddWorld) -> String {
-    if let Some(name) = get_kv(world, "break.auxiliary_view").map(str::to_owned) {
-        return name;
+    if let Some(aux) = list_views(world)
+        .into_iter()
+        .find(|v| v.type_ == "auxiliary" || v.name == "AUX1")
+    {
+        return aux.name;
     }
     let base = ensure_break_base(world);
-    let aux = add_projected_view_wire(world, &base, "AUX1", 260.0, 190.0);
-    set_kv(world, "break.auxiliary_view", &aux);
-    aux
+    add_projected_view_wire(world, &base, "AUX1", 260.0, 190.0)
+}
+
+pub(super) fn break_views(world: &BddWorld) -> Vec<DrawingViewInfo> {
+    list_views(world)
+        .into_iter()
+        .filter(|v| v.type_ == "break")
+        .collect()
 }
 
 pub(super) fn open_break_form(world: &mut BddWorld, target_view: &str) {
+    let _ = click_widget_live(world, "Break");
+    let _ = click_widget_live(world, target_view);
+    let _ = wait_for_widget(world, "Break");
     world.drawing.selected_view = Some(target_view.into());
     world.drawing.active_dialog = Some("Break".into());
-    set_kv(world, "break.target_view", target_view);
-    set_kv(
-        world,
-        "break.prompt",
-        "Select start point of material to be removed",
-    );
-    set_kv(world, "break.style", "Structural");
-    set_kv(world, "break.orientation", "Horizontal");
-    set_flag(world, "break.propagate", false);
-    set_flag(world, "break.ok_enabled", false);
-    set_flag(world, "break.symbols_enabled", true);
-    set_flag(world, "break.first_point_picked", false);
-    set_flag(world, "break.guide_visible", false);
 }
 
 pub(super) fn commit_break_wire(
@@ -105,7 +98,7 @@ pub(super) fn commit_break_wire(
     name: &str,
 ) {
     record_wire(world, "drawingViews.addBreak");
-    let _ = world
+    world
         .client()
         .expect("wire client")
         .drawing_views()
@@ -117,6 +110,7 @@ pub(super) fn commit_break_wire(
             gap_end_mm: 10.0,
             center_xmm: 160.0,
             center_ymm: 210.0,
-        });
+        })
+        .expect("drawingViews.addBreak should succeed");
     refresh_drawing_state(world);
 }

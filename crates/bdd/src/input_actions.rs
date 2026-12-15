@@ -266,6 +266,11 @@ fn resolve_keycode(
         return Err("X11 keyboard mapping returned 0 keysyms per keycode".into());
     }
     for (idx, chunk) in keysyms.chunks(per).enumerate() {
+        if chunk.first() == Some(&keysym) {
+            return Ok(min.saturating_add(idx as u8));
+        }
+    }
+    for (idx, chunk) in keysyms.chunks(per).enumerate() {
         if chunk.contains(&keysym) {
             return Ok(min.saturating_add(idx as u8));
         }
@@ -302,7 +307,11 @@ fn send_key_sequence(
     for &m in modifiers {
         send_xtest_key(conn, root, KEY_PRESS_EVENT, m, "mod press")?;
     }
+    conn.flush().map_err(|e| format!("X11 flush: {e}"))?;
+    std::thread::sleep(std::time::Duration::from_millis(25));
     send_xtest_key(conn, root, KEY_PRESS_EVENT, keycode, "key press")?;
+    conn.flush().map_err(|e| format!("X11 flush: {e}"))?;
+    std::thread::sleep(std::time::Duration::from_millis(40));
     send_xtest_key(conn, root, KEY_RELEASE_EVENT, keycode, "key release")?;
     for &m in modifiers.iter().rev() {
         send_xtest_key(conn, root, KEY_RELEASE_EVENT, m, "mod release")?;

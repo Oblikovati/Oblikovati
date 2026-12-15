@@ -113,6 +113,101 @@ pub(crate) fn record_tree_item(ui: &imgui::Ui, label: &str, enabled: bool) {
     record_last_item(ui, GuiAccessibleRole::TreeItem, label, enabled);
 }
 
+pub(crate) fn record_dialog(ui: &imgui::Ui, title: &str) {
+    record_current_window(ui, GuiAccessibleRole::Dialog, title);
+}
+
+pub(crate) fn record_button(ui: &imgui::Ui, label: &str, enabled: bool) {
+    record_last_item(ui, GuiAccessibleRole::Button, label, enabled);
+}
+
+pub(crate) fn record_checkbox(ui: &imgui::Ui, label: &str, enabled: bool) {
+    record_last_item(ui, GuiAccessibleRole::CheckBox, label, enabled);
+}
+
+pub(crate) fn record_input(ui: &imgui::Ui, label: &str, enabled: bool) {
+    record_last_item(ui, GuiAccessibleRole::TextInput, label, enabled);
+}
+
+pub(crate) fn record_list_item(ui: &imgui::Ui, label: &str, enabled: bool) {
+    record_last_item(ui, GuiAccessibleRole::ListItem, label, enabled);
+}
+
+pub(crate) fn menu_item(ui: &imgui::Ui, label: &str) -> bool {
+    let clicked = ui.menu_item(label);
+    record_last_item(ui, GuiAccessibleRole::ListItem, label, true);
+    clicked
+}
+
+pub(crate) fn menu_item_enabled(ui: &imgui::Ui, label: &str, enabled: bool) -> bool {
+    let clicked = ui.menu_item_config(label).enabled(enabled).build();
+    record_last_item(ui, GuiAccessibleRole::ListItem, label, enabled);
+    clicked
+}
+
+pub(crate) fn menu_item_selected(ui: &imgui::Ui, label: &str, selected: bool) -> bool {
+    let clicked = ui.menu_item_config(label).selected(selected).build();
+    record_last_item(ui, GuiAccessibleRole::ListItem, label, true);
+    clicked
+}
+
+pub(crate) fn menu_item_shortcut(
+    ui: &imgui::Ui,
+    label: &str,
+    shortcut: &str,
+    enabled: bool,
+) -> bool {
+    let clicked = ui
+        .menu_item_config(label)
+        .shortcut(shortcut)
+        .enabled(enabled)
+        .build();
+    record_last_item(ui, GuiAccessibleRole::ListItem, label, enabled);
+    clicked
+}
+
+pub(crate) fn button(ui: &imgui::Ui, label: &str, size: [f32; 2], enabled: bool) -> bool {
+    let clicked = crate::widget_abi::button(ui, label, size);
+    record_button(ui, label, enabled);
+    clicked
+}
+
+pub(crate) fn checkbox(ui: &imgui::Ui, label: &str, value: &mut bool, enabled: bool) -> bool {
+    let changed = ui.checkbox(label, value);
+    record_checkbox(ui, label, enabled);
+    changed
+}
+
+pub(crate) fn radio_button<T: Copy + PartialEq>(
+    ui: &imgui::Ui,
+    label: &str,
+    value: &mut T,
+    target: T,
+    enabled: bool,
+) -> bool {
+    let changed = ui.radio_button(label, value, target);
+    record_checkbox(ui, label, enabled);
+    changed
+}
+
+pub(crate) fn radio_button_bool(ui: &imgui::Ui, label: &str, active: bool, enabled: bool) -> bool {
+    let clicked = ui.radio_button_bool(label, active);
+    record_checkbox(ui, label, enabled);
+    clicked
+}
+
+pub(crate) fn combo_simple_string<T: AsRef<str>>(
+    ui: &imgui::Ui,
+    label: &str,
+    current_item: &mut usize,
+    items: &[T],
+    enabled: bool,
+) -> bool {
+    let changed = ui.combo_simple_string(label, current_item, items);
+    record_list_item(ui, label, enabled);
+    changed
+}
+
 pub(crate) fn record_current_window(ui: &imgui::Ui, role: GuiAccessibleRole, label: &str) {
     let pos = ui.window_pos();
     let size = ui.window_size();
@@ -268,6 +363,122 @@ mod tests {
             assert!(
                 widget.bounds[2] > widget.bounds[0] && widget.bounds[3] > widget.bounds[1],
                 "expected positive bounds for {widget:?}"
+            );
+        }
+    }
+
+    fn drawing_frame_request(events: Vec<crate::GuiInputEvent>) -> GuiFrameRequest {
+        let mut commands = GuiCommandState::default();
+        commands.documents.push(oblikovati_api::wire::DocumentInfo {
+            id: 1,
+            name: "Drawing1.odd".into(),
+            type_: "Drawing".into(),
+            sub_type: String::new(),
+            active: true,
+            visible: true,
+            dirty: false,
+            express: false,
+        });
+        commands.document = Some(1);
+        commands.document_type = Some(oblikovati_api::types::DOCUMENT_DRAWING);
+        commands.browser = Some(crate::GuiModelBrowser {
+            name: "Drawing1.odd".into(),
+            kind: crate::GuiBrowserKind::Drawing,
+            ..Default::default()
+        });
+        commands
+            .drawing_documents
+            .insert(1, oblikovati_model::drawing::DrawingDocument::new());
+        GuiFrameRequest {
+            extent: [1280, 800],
+            events,
+            commands,
+            status: Some("Select first rectangle corner".into()),
+            delta_seconds: 1.0 / 60.0,
+            framebuffer_scale: [1.0, 1.0],
+        }
+    }
+
+    fn click_bounds(
+        engine: &mut GuiFrameEngine,
+        bounds: [f32; 4],
+        button: crate::GuiPointerButton,
+    ) {
+        let center = [(bounds[0] + bounds[2]) * 0.5, (bounds[1] + bounds[3]) * 0.5];
+        let _ = engine
+            .frame(&drawing_frame_request(vec![
+                crate::GuiInputEvent::PointerMoved(center),
+                crate::GuiInputEvent::PointerButton {
+                    button,
+                    pressed: true,
+                },
+            ]))
+            .expect("press");
+        let _ = engine
+            .frame(&drawing_frame_request(vec![
+                crate::GuiInputEvent::PointerButton {
+                    button,
+                    pressed: false,
+                },
+            ]))
+            .expect("release");
+    }
+
+    #[test]
+    fn drawing_sheet_context_menu_and_edit_sheet_dialog_emit_accessible_widgets() {
+        let _lease = crate::test_context::acquire();
+        let mut engine = GuiFrameEngine::new().expect("gui engine");
+        let _ = engine.frame(&drawing_frame_request(Vec::new())).expect("f1");
+        let out = engine.frame(&drawing_frame_request(Vec::new())).expect("f2");
+        assert!(out.accessible_widgets.iter().any(|w| {
+            w.role == GuiAccessibleRole::StatusBar && w.label == "Select first rectangle corner"
+        }));
+        let sheet = out
+            .accessible_widgets
+            .iter()
+            .find(|w| w.role == GuiAccessibleRole::TreeItem && w.label.starts_with("Sheet:1"))
+            .expect("Sheet:1 tree item");
+        click_bounds(&mut engine, sheet.bounds, crate::GuiPointerButton::Right);
+        let menu = engine.frame(&drawing_frame_request(Vec::new())).expect("f4");
+        for (label, expected_enabled) in [
+            ("Copy", true),
+            ("Delete", false),
+            ("Previous Sheet", false),
+            ("Next Sheet", false),
+            ("Activate", false),
+            ("Base View", true),
+            ("Create Sheet Format", true),
+            ("Edit Sheet", true),
+            ("Expand All Children", true),
+            ("Collapse All Children", true),
+        ] {
+            let item = menu
+                .accessible_widgets
+                .iter()
+                .find(|w| w.role == GuiAccessibleRole::ListItem && w.label == label)
+                .unwrap_or_else(|| panic!("expected menu item {label}"));
+            assert_eq!(item.enabled, expected_enabled, "enabled mismatch for {label}");
+        }
+        let edit_item = menu
+            .accessible_widgets
+            .iter()
+            .find(|w| w.role == GuiAccessibleRole::ListItem && w.label == "Edit Sheet")
+            .expect("Edit Sheet menu item");
+        click_bounds(&mut engine, edit_item.bounds, crate::GuiPointerButton::Left);
+        let _ = engine.frame(&drawing_frame_request(Vec::new())).expect("f6");
+        let dlg = engine.frame(&drawing_frame_request(Vec::new())).expect("f7");
+        for (role, label) in [
+            (GuiAccessibleRole::Dialog, "Edit Sheet"),
+            (GuiAccessibleRole::TextInput, "Name"),
+            (GuiAccessibleRole::CheckBox, "Exclude from count"),
+            (GuiAccessibleRole::Button, "OK"),
+            (GuiAccessibleRole::Button, "Cancel"),
+        ] {
+            assert!(
+                dlg.accessible_widgets
+                    .iter()
+                    .any(|w| w.role == role && w.label == label && w.enabled),
+                "expected {role:?} {label} in Edit Sheet dialog"
             );
         }
     }

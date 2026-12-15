@@ -242,55 +242,77 @@ impl AuxiliaryViewDialog {
         let mut edited = false;
         let mut cancelled = false;
         Self::dockable_window(ui, "Auxiliary View", &mut open).build(|| {
+            crate::accessibility::record_dialog(ui, "Auxiliary View");
             if let Some(prompt) = self.status_prompt() {
                 ui.text_disabled(prompt);
                 ui.separator();
             }
             ui.input_text("View Identifier", &mut self.view_name)
                 .build();
-            if ui.checkbox("Scale from Base", &mut self.scale_from_base) {
+            crate::accessibility::record_input(ui, "View Identifier", true);
+            if crate::accessibility::checkbox(
+                ui,
+                "Scale from Base",
+                &mut self.scale_from_base,
+                true,
+            ) {
                 if self.scale_from_base {
                     self.scale = self.parent_scale;
                     self.scale_text = format_scale(self.parent_scale);
                 }
                 edited = true;
             }
-            let scale_disabled = ui.begin_disabled(self.scale_from_base);
+            let scale_enabled = !self.scale_from_base;
+            let scale_disabled = ui.begin_disabled(!scale_enabled);
             ui.set_next_item_width(140.);
             if let Some(_combo) = ui.begin_combo("Scale", &self.scale_text) {
                 for (label, value) in SCALE_PRESETS {
-                    if ui
+                    let picked = ui
                         .selectable_config(label)
                         .selected((self.scale - value).abs() < 1e-6)
-                        .build()
-                    {
+                        .build();
+                    crate::accessibility::record_list_item(ui, label, true);
+                    if picked {
                         self.scale = value;
                         self.scale_text = label.into();
                         edited = true;
                     }
                 }
             }
+            crate::accessibility::record_list_item(ui, "Scale", scale_enabled);
             drop(scale_disabled);
-            if ui.checkbox("Toggle Label Visibility", &mut self.show_label) {
+            if crate::accessibility::checkbox(
+                ui,
+                "Toggle Label Visibility",
+                &mut self.show_label,
+                true,
+            ) {
                 edited = true;
             }
             ui.separator();
-            if ui.checkbox("Style from Base", &mut self.style_from_base) {
+            if crate::accessibility::checkbox(
+                ui,
+                "Style from Base",
+                &mut self.style_from_base,
+                true,
+            ) {
                 edited = true;
             }
             ui.text("Style");
-            let style_disabled = ui.begin_disabled(self.style_from_base);
+            let style_enabled = !self.style_from_base;
+            let style_disabled = ui.begin_disabled(!style_enabled);
             for (idx, (label, _)) in STYLES.iter().enumerate() {
                 if idx > 0 {
                     ui.same_line();
                 }
-                if ui.radio_button(label, &mut self.style, idx) {
+                if crate::accessibility::radio_button(ui, label, &mut self.style, idx, style_enabled)
+                {
                     edited = true;
                 }
             }
             drop(style_disabled);
             ui.separator();
-            if crate::widget_abi::button(ui, "Cancel", [80., 0.]) {
+            if crate::accessibility::button(ui, "Cancel", [80., 0.], true) {
                 cancelled = true;
             }
         });

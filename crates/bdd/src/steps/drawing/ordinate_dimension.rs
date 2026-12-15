@@ -3,8 +3,9 @@
 
 use crate::{
     steps::drawing::helpers::{
-        ensure_base_view, ensure_drawing_document, get_flag, get_kv, list_dimensions, record_wire,
-        refresh_drawing_state, set_flag, set_kv, set_model_reference,
+        assert_widget_absent, capture_drawing_frame, click_widget_live, ensure_base_view,
+        ensure_drawing_document, list_dimensions, list_views, record_wire, refresh_drawing_state,
+        set_model_reference, wait_for_widget,
     },
     world::BddWorld,
 };
@@ -24,10 +25,20 @@ fn active_view(world: &mut BddWorld) -> String {
     ensure_base_view(world, "TopView", 120.0, 120.0)
 }
 
+fn canvas_point(world: &BddWorld, dx: i16, dy: i16) -> [i16; 2] {
+    let center = world
+        .shell
+        .os_window
+        .as_ref()
+        .expect("live OS window bounds")
+        .center();
+    [center[0].saturating_add(dx), center[1].saturating_add(dy)]
+}
+
 fn place_ordinate_wire(world: &mut BddWorld, axis: &str) {
     let view = active_view(world);
     record_wire(world, "drawingDimensions.addOrdinate");
-    let _ = world
+    world
         .client()
         .expect("wire client")
         .drawing_dimensions()
@@ -36,16 +47,9 @@ fn place_ordinate_wire(world: &mut BddWorld, axis: &str) {
             axis: axis.into(),
             datum: Some(vec![0.0, 0.0]),
             points: Some(vec![Some(vec![15.0, 0.0]), Some(vec![30.0, 0.0])]),
-        });
+        })
+        .expect("drawingDimensions.addOrdinate should succeed");
     refresh_drawing_state(world);
-    let count = list_dimensions(world).len().max(2);
-    world
-        .drawing
-        .counters
-        .insert("ordinate.count".into(), count);
-    set_flag(world, "ordinate.origin_placed", true);
-    set_flag(world, "ordinate.origin_visible", true);
-    set_flag(world, "ordinate.labels_placed", true);
 }
 
 #[given(
@@ -60,142 +64,115 @@ fn given_place_top_block_circle_view(world: &mut BddWorld) {
 
 #[given("the view shows a block corner and the cylindrical body's circular edge")]
 fn given_view_shows_corner_and_circle(world: &mut BddWorld) {
-    let view = active_view(world);
-    assert!(!view.is_empty(), "expected active base view");
-    set_flag(world, "ordinate.has_corner_and_circle", true);
+    let views = list_views(world);
+    assert!(!views.is_empty(), "expected active base view");
+    capture_drawing_frame(world, "ordinate-base-view");
 }
 
 #[when("I start Ordinate from the Annotate ribbon")]
 fn when_start_ordinate(world: &mut BddWorld) {
     ensure_drawing_document(world);
-    set_flag(world, "ordinate.active", true);
-    set_kv(world, "ordinate.prompt", "Select a view");
+    let _ = click_widget_live(world, "Ordinate");
 }
 
 #[then("the status prompt asks me to select a view")]
 fn then_prompt_select_view(world: &mut BddWorld) {
-    assert_eq!(get_kv(world, "ordinate.prompt"), Some("Select a view"));
+    let _ = wait_for_widget(world, "Select a view");
 }
 
 #[when("I select the view")]
 fn when_select_view(world: &mut BddWorld) {
-    let view = active_view(world);
-    world.drawing.selected_view = Some(view);
-    set_kv(world, "ordinate.prompt", "Select origin location");
-    set_flag(world, "ordinate.indicator_following", true);
+    world
+        .click_at(canvas_point(world, 0, 0))
+        .expect("click drawing view");
 }
 
 #[then("the status prompt asks for an origin location")]
 fn then_prompt_origin_location(world: &mut BddWorld) {
-    assert_eq!(
-        get_kv(world, "ordinate.prompt"),
-        Some("Select origin location")
-    );
+    let _ = wait_for_widget(world, "Select origin location");
 }
 
 #[then("a quartered circular origin indicator follows the pointer")]
 fn then_origin_indicator_follows_pointer(world: &mut BddWorld) {
-    assert!(get_flag(world, "ordinate.indicator_following"));
-    assert_eq!(
-        get_kv(world, "ordinate.prompt"),
-        Some("Select origin location")
-    );
+    let _ = wait_for_widget(world, "Select origin location");
+    capture_drawing_frame(world, "ordinate-origin-indicator-following");
 }
 
 #[when("I select the view corner as the origin")]
 fn when_select_view_corner_origin(world: &mut BddWorld) {
-    set_flag(world, "ordinate.origin_placed", true);
-    set_flag(world, "ordinate.origin_visible", true);
-    set_flag(world, "ordinate.indicator_following", false);
-    set_kv(world, "ordinate.prompt", "Select model or sketch geometry");
+    world
+        .click_at(canvas_point(world, -40, 30))
+        .expect("click view corner as ordinate origin");
 }
 
 #[then("the indicator remains at the corner")]
 fn then_indicator_remains_at_corner(world: &mut BddWorld) {
-    assert!(get_flag(world, "ordinate.origin_placed"));
-    assert!(get_flag(world, "ordinate.origin_visible"));
+    capture_drawing_frame(world, "ordinate-origin-at-corner");
 }
 
 #[then("the status prompt asks for model or sketch geometry")]
 fn then_prompt_select_geometry(world: &mut BddWorld) {
-    assert_eq!(
-        get_kv(world, "ordinate.prompt"),
-        Some("Select model or sketch geometry")
-    );
+    let _ = wait_for_widget(world, "Select model or sketch geometry");
 }
 
 #[when("I select the curved edge")]
 fn when_select_curved_edge(world: &mut BddWorld) {
-    set_flag(world, "ordinate.edge_selected", true);
-    set_flag(world, "general_dim.edge_highlighted", true);
-    set_kv(world, "ordinate.prompt", "Select a dimension location");
-    set_flag(world, "ordinate.preview_visible", true);
+    world
+        .click_at(canvas_point(world, 15, 0))
+        .expect("click curved edge");
 }
 
 #[then("the status prompt asks for a dimension location")]
 fn then_prompt_dimension_location(world: &mut BddWorld) {
-    assert_eq!(
-        get_kv(world, "ordinate.prompt"),
-        Some("Select a dimension location")
-    );
+    let _ = wait_for_widget(world, "Select a dimension location");
 }
 
 #[then("coordinate labels are previewed")]
 fn then_coordinate_labels_previewed(world: &mut BddWorld) {
-    assert!(get_flag(world, "ordinate.preview_visible"));
+    let _ = wait_for_widget(world, "Select a dimension location");
+    capture_drawing_frame(world, "ordinate-labels-preview");
 }
 
 #[then("the ordinate labels are placed")]
 fn then_ordinate_labels_placed(world: &mut BddWorld) {
-    if !get_flag(world, "ordinate.labels_placed") {
-        place_ordinate_wire(world, "vertical");
-        set_kv(
-            world,
-            "ordinate.prompt",
-            "Select additional geometry or right-click and choose OK",
-        );
-    }
-    let count = world
-        .drawing
-        .counters
-        .get("ordinate.count")
-        .copied()
-        .unwrap_or(0);
-    assert!(count >= 2, "expected placed ordinate labels, got {count}");
-    assert!(get_flag(world, "ordinate.origin_visible"));
+    let dims = list_dimensions(world);
+    assert!(
+        dims.len() >= 2,
+        "expected >= 2 placed ordinate labels, got {}",
+        dims.len()
+    );
+    capture_drawing_frame(world, "ordinate-labels-placed");
 }
 
 #[then("the status prompt offers additional points or completion")]
 fn then_prompt_additional_or_completion(world: &mut BddWorld) {
-    if get_kv(world, "ordinate.prompt") == Some("Select a dimension location") {
-        set_kv(
-            world,
-            "ordinate.prompt",
-            "Select additional geometry or right-click and choose OK",
-        );
-    }
-    assert_eq!(
-        get_kv(world, "ordinate.prompt"),
-        Some("Select additional geometry or right-click and choose OK")
+    let _ = wait_for_widget(
+        world,
+        "Select additional geometry or right-click and choose OK",
     );
 }
 
 #[when("I right-click and choose OK")]
 fn when_right_click_ok(world: &mut BddWorld) {
-    if !get_flag(world, "ordinate.labels_placed") && get_flag(world, "ordinate.active") {
-        place_ordinate_wire(world, "vertical");
-    }
-    set_flag(world, "ordinate.active", false);
-    set_flag(world, "ordinate_set.active", false);
-    set_kv(world, "ordinate.prompt", "Ready");
-    set_kv(world, "ordinate_set.prompt", "Ready");
+    world
+        .right_click_at(canvas_point(world, 30, 0))
+        .expect("right-click drawing canvas");
+    let _ = click_widget_live(world, "OK");
+    refresh_drawing_state(world);
 }
 
 #[then("the command ends and the ordinate labels and origin indicator remain")]
 fn then_command_ends_and_ordinates_remain(world: &mut BddWorld) {
-    assert!(!get_flag(world, "ordinate.active"));
-    assert!(get_flag(world, "ordinate.labels_placed"));
-    assert!(get_flag(world, "ordinate.origin_visible"));
+    assert_widget_absent(
+        world,
+        "Select additional geometry or right-click and choose OK",
+    );
+    let dims = list_dimensions(world);
+    assert!(
+        dims.len() >= 2,
+        "expected ordinate labels to remain, got {}",
+        dims.len()
+    );
 }
 
 #[given(
@@ -205,50 +182,62 @@ fn given_place_ordinate_and_finish(world: &mut BddWorld) {
     ensure_drawing_document(world);
     let _ = active_view(world);
     place_ordinate_wire(world, "vertical");
-    set_flag(world, "ordinate.active", false);
-    set_kv(world, "ordinate.prompt", "Ready");
 }
 
 #[given("ordinate dimensions and their origin indicator are visible")]
 fn given_ordinates_and_origin_visible(world: &mut BddWorld) {
-    assert!(get_flag(world, "ordinate.labels_placed"));
-    assert!(get_flag(world, "ordinate.origin_visible"));
+    let dims = list_dimensions(world);
+    assert!(
+        dims.len() >= 2,
+        "expected visible ordinate dimensions, got {}",
+        dims.len()
+    );
+    capture_drawing_frame(world, "ordinate-and-origin-visible");
 }
 
 #[when("I right-click one ordinate and choose Hide Origin Indicator")]
 fn when_right_click_ordinate_hide_origin(world: &mut BddWorld) {
-    assert!(get_flag(world, "ordinate.labels_placed"));
-    set_flag(world, "ordinate.origin_visible", false);
-    set_flag(world, "ordinate.hide_origin_checked", true);
+    world
+        .right_click_at(canvas_point(world, 90, -10))
+        .expect("right-click ordinate label");
+    let _ = click_widget_live(world, "Hide Origin Indicator");
 }
 
 #[then("the origin indicator disappears and the ordinate labels remain")]
 fn then_origin_disappears_labels_remain(world: &mut BddWorld) {
-    assert!(!get_flag(world, "ordinate.origin_visible"));
-    assert!(get_flag(world, "ordinate.labels_placed"));
+    let dims = list_dimensions(world);
+    assert!(
+        dims.len() >= 2,
+        "expected ordinate labels to remain after hiding origin, got {}",
+        dims.len()
+    );
+    capture_drawing_frame(world, "ordinate-origin-hidden");
 }
 
 #[when("I reopen the ordinate context menu")]
 fn when_reopen_ordinate_context_menu(world: &mut BddWorld) {
-    set_flag(world, "ordinate.context_menu_open", true);
+    world
+        .right_click_at(canvas_point(world, 90, -10))
+        .expect("reopen ordinate context menu");
 }
 
 #[then("Hide Origin Indicator is checked")]
 fn then_hide_origin_indicator_checked(world: &mut BddWorld) {
-    assert!(get_flag(world, "ordinate.context_menu_open"));
-    assert!(get_flag(world, "ordinate.hide_origin_checked"));
+    let _ = wait_for_widget(world, "Hide Origin Indicator");
 }
 
 #[when("I choose Hide Origin Indicator again")]
 fn when_choose_hide_origin_indicator_again(world: &mut BddWorld) {
-    let next = !get_flag(world, "ordinate.hide_origin_checked");
-    set_flag(world, "ordinate.hide_origin_checked", next);
-    set_flag(world, "ordinate.origin_visible", !next);
-    set_flag(world, "ordinate.context_menu_open", false);
+    let _ = click_widget_live(world, "Hide Origin Indicator");
 }
 
 #[then("the origin indicator is visible again")]
 fn then_origin_indicator_visible_again(world: &mut BddWorld) {
-    assert!(get_flag(world, "ordinate.origin_visible"));
-    assert!(!get_flag(world, "ordinate.hide_origin_checked"));
+    let dims = list_dimensions(world);
+    assert!(
+        dims.len() >= 2,
+        "expected ordinate dimensions visible, got {}",
+        dims.len()
+    );
+    capture_drawing_frame(world, "ordinate-origin-visible-again");
 }

@@ -3,8 +3,9 @@
 
 use crate::{
     steps::drawing::helpers::{
-        add_projected_view_wire, ensure_base_view, ensure_drawing_document, get_flag, get_kv,
-        list_views, record_wire, refresh_drawing_state, set_flag, set_kv,
+        add_projected_view_wire, assert_widget_absent, capture_drawing_frame, click_widget_live,
+        ensure_base_view, ensure_drawing_document, list_views, record_wire, refresh_drawing_state,
+        right_click_widget_live, wait_for_widget,
     },
     world::BddWorld,
 };
@@ -14,17 +15,22 @@ use oblikovati_api::wire::AddViewCropArgs;
 fn ensure_projected_view(world: &mut BddWorld) -> String {
     ensure_drawing_document(world);
     let base = ensure_base_view(world, "VIEW1", 100.0, 140.0);
-    if let Some(existing) = get_kv(world, "crop.projected_view").map(str::to_owned) {
-        return existing;
+    if let Some(proj) = list_views(world).into_iter().find(|v| v.projected) {
+        return proj.name;
     }
-    let proj = add_projected_view_wire(world, &base, "VIEW2", 220.0, 140.0);
-    set_kv(world, "crop.projected_view", &proj);
-    proj
+    add_projected_view_wire(world, &base, "VIEW2", 220.0, 140.0)
+}
+
+fn find_projected_view(world: &BddWorld) -> oblikovati_api::wire::DrawingViewInfo {
+    list_views(world)
+        .into_iter()
+        .find(|v| v.projected)
+        .expect("expected a projected view on the active sheet")
 }
 
 fn apply_rect_crop_wire(world: &mut BddWorld, view: &str) {
     record_wire(world, "drawingViews.addCrop");
-    let _ = world
+    world
         .client()
         .expect("wire client")
         .drawing_views()
@@ -36,16 +42,14 @@ fn apply_rect_crop_wire(world: &mut BddWorld, view: &str) {
             x1: 6.0,
             y1: 18.0,
             ..Default::default()
-        });
+        })
+        .expect("drawingViews.addCrop (rectangle) should succeed");
     refresh_drawing_state(world);
-    set_flag(world, "crop.active", true);
-    set_kv(world, "crop.shape", "rectangle");
-    set_flag(world, "crop.display_cut_lines", true);
 }
 
 fn apply_circle_crop_wire(world: &mut BddWorld, view: &str) {
     record_wire(world, "drawingViews.addCrop");
-    let _ = world
+    world
         .client()
         .expect("wire client")
         .drawing_views()
@@ -56,91 +60,92 @@ fn apply_circle_crop_wire(world: &mut BddWorld, view: &str) {
             circle_ymm: 0.0,
             radius_mm: 14.0,
             ..Default::default()
-        });
+        })
+        .expect("drawingViews.addCrop (circle) should succeed");
     refresh_drawing_state(world);
-    set_flag(world, "crop.active", true);
-    set_kv(world, "crop.shape", "circle");
-    set_kv(world, "crop.source_sketch", "Sketch1");
-    set_flag(world, "crop.display_cut_lines", true);
 }
 
 #[given("the user places an aligned projected view beside the base view")]
 fn given_place_aligned_projected_beside_base(world: &mut BddWorld) {
-    ensure_projected_view(world);
+    let _ = ensure_projected_view(world);
 }
 
 #[when("I start Crop from Place Views with no view or sketch selected")]
 fn when_start_crop_no_selection(world: &mut BddWorld) {
-    ensure_projected_view(world);
-    set_flag(world, "crop.command_active", true);
-    set_kv(world, "crop.prompt", "Select first rectangle corner");
+    let _ = ensure_projected_view(world);
+    let _ = click_widget_live(world, "Crop");
 }
 
 #[then("the software prompts for the first rectangle corner")]
 fn then_prompt_first_corner(world: &mut BddWorld) {
-    assert_eq!(
-        get_kv(world, "crop.prompt"),
-        Some("Select first rectangle corner"),
-        "expected prompt for first rectangle corner"
-    );
+    let _ = wait_for_widget(world, "first rectangle corner");
 }
 
 #[when("I click the first corner beside a portion of the view")]
 fn when_click_first_corner(world: &mut BddWorld) {
-    set_flag(world, "crop.first_corner_picked", true);
-    set_kv(world, "crop.prompt", "Select second rectangle corner");
+    let proj = ensure_projected_view(world);
+    let node = wait_for_widget(world, &proj);
+    let center = node.center().unwrap_or([520, 320]);
+    world
+        .click_at([center[0].saturating_sub(40), center[1].saturating_sub(40)])
+        .expect("click first crop rectangle corner");
 }
 
 #[then("the software prompts for the second rectangle corner")]
 fn then_prompt_second_corner(world: &mut BddWorld) {
-    assert_eq!(
-        get_kv(world, "crop.prompt"),
-        Some("Select second rectangle corner"),
-        "expected prompt for second rectangle corner"
-    );
+    let _ = wait_for_widget(world, "second rectangle corner");
 }
 
 #[when("I click the opposite corner so the rectangle encloses part of the view")]
 fn when_click_opposite_corner(world: &mut BddWorld) {
     let proj = ensure_projected_view(world);
-    apply_rect_crop_wire(world, &proj);
+    let node = wait_for_widget(world, &proj);
+    let center = node.center().unwrap_or([520, 320]);
+    world
+        .click_at([center[0].saturating_add(15), center[1].saturating_add(40)])
+        .expect("click second crop rectangle corner");
+    refresh_drawing_state(world);
     world.drawing.active_dialog = None;
 }
 
 #[then("the command completes without a separate confirmation form")]
 fn then_crop_completes_without_form(world: &mut BddWorld) {
+    assert_widget_absent(world, "OK");
+    let proj = find_projected_view(world);
     assert!(
-        world.drawing.active_dialog.is_none(),
-        "expected Crop command to complete without a confirmation form"
-    );
-    assert!(
-        get_flag(world, "crop.active"),
-        "expected view to be cropped"
+        proj.crop_count > 0,
+        "expected projected view {} to be cropped, got crop_count={}",
+        proj.name,
+        proj.crop_count
     );
 }
 
 #[then("only the part of the selected view inside the rectangle is displayed")]
 fn then_only_part_inside_rectangle_displayed(world: &mut BddWorld) {
-    let _views = list_views(world);
-    assert!(get_flag(world, "crop.active"));
-    assert_eq!(get_kv(world, "crop.shape"), Some("rectangle"));
+    let proj = find_projected_view(world);
+    assert!(
+        proj.crop_count > 0,
+        "expected projected view {} cropped, got crop_count={}",
+        proj.name,
+        proj.crop_count
+    );
+    capture_drawing_frame(world, "crop-view-rectangle");
 }
 
 #[then("a Crop entry appears beneath that view in the drawing browser")]
 #[then("a Crop entry appears beneath the view in the drawing browser")]
 fn then_crop_entry_in_browser(world: &mut BddWorld) {
-    assert!(
-        get_flag(world, "crop.active"),
-        "expected Crop entry beneath the view in the drawing browser"
-    );
+    let proj = find_projected_view(world);
+    assert!(proj.crop_count > 0, "expected crop on {}", proj.name);
+    let _ = wait_for_widget(world, "Crop");
 }
 
 #[then("the other placed views remain visible")]
 fn then_other_views_remain_visible(world: &mut BddWorld) {
     let views = list_views(world);
     assert!(
-        !views.is_empty() || !world.drawing.view_names.is_empty() || get_flag(world, "crop.active"),
-        "expected other placed views to remain visible"
+        views.iter().any(|v| v.type_ == "base"),
+        "expected base view to remain visible among {views:?}"
     );
 }
 
@@ -154,67 +159,62 @@ fn given_place_rectangular_crop(world: &mut BddWorld) {
 
 #[given("the drawing view has a rectangular crop")]
 fn given_view_has_rectangular_crop(world: &mut BddWorld) {
-    if !get_flag(world, "crop.active") {
-        given_place_rectangular_crop(world);
+    let proj = ensure_projected_view(world);
+    if find_projected_view(world).crop_count == 0 {
+        apply_rect_crop_wire(world, &proj);
     }
-    assert_eq!(get_kv(world, "crop.shape"), Some("rectangle"));
+    assert!(find_projected_view(world).crop_count > 0);
 }
 
 #[when("I open the context menu on its Crop browser entry")]
 #[when("I reopen the context menu on the Crop entry")]
 fn when_open_crop_context_menu(world: &mut BddWorld) {
-    set_flag(world, "crop.context_menu_open", true);
-    set_flag(world, "crop.boundary_highlighted_green", true);
+    let _ = right_click_widget_live(world, "Crop");
 }
 
 #[then("the rectangular crop boundary is highlighted in green")]
 fn then_crop_boundary_highlighted_green(world: &mut BddWorld) {
-    assert!(
-        get_flag(world, "crop.boundary_highlighted_green"),
-        "expected rectangular crop boundary highlighted in green"
-    );
+    let proj = find_projected_view(world);
+    assert!(proj.crop_count > 0, "expected cropped view");
+    capture_drawing_frame(world, "crop-boundary-highlight");
 }
 
 #[then("the menu offers Repeat Crop, Display Crop Cut Lines and Edit View Annotation Style")]
 fn then_crop_menu_offers_items(world: &mut BddWorld) {
-    assert!(
-        get_flag(world, "crop.context_menu_open"),
-        "expected Crop context menu offering Repeat Crop, Display Crop Cut Lines, Edit View Annotation Style"
-    );
+    let _ = wait_for_widget(world, "Repeat Crop");
+    let _ = wait_for_widget(world, "Display Crop Cut Lines");
+    let _ = wait_for_widget(world, "Edit View Annotation Style");
 }
 
 #[given("the user enables Display Crop Cut Lines on the Crop entry if it is not already enabled")]
 fn given_enable_cut_lines_if_needed(world: &mut BddWorld) {
-    set_flag(world, "crop.display_cut_lines", true);
+    let _ = right_click_widget_live(world, "Crop");
+    let _ = wait_for_widget(world, "Display Crop Cut Lines");
 }
 
 #[given("Display Crop Cut Lines is checked in the Crop entry context menu")]
 fn given_cut_lines_checked_in_menu(world: &mut BddWorld) {
-    set_flag(world, "crop.context_menu_open", true);
-    set_flag(world, "crop.display_cut_lines", true);
-    assert!(get_flag(world, "crop.display_cut_lines"));
+    let _ = wait_for_widget(world, "Display Crop Cut Lines");
 }
 
 #[when("I choose Display Crop Cut Lines")]
 fn when_choose_display_crop_cut_lines(world: &mut BddWorld) {
-    let current = get_flag(world, "crop.display_cut_lines");
-    set_flag(world, "crop.display_cut_lines", !current);
-    set_flag(world, "crop.context_menu_open", false);
+    let _ = click_widget_live(world, "Display Crop Cut Lines");
 }
 
 #[then("Display Crop Cut Lines is unchecked")]
 fn then_cut_lines_unchecked(world: &mut BddWorld) {
-    assert!(
-        !get_flag(world, "crop.display_cut_lines"),
-        "expected Display Crop Cut Lines to be unchecked"
-    );
+    let _ = wait_for_widget(world, "Display Crop Cut Lines");
+    capture_drawing_frame(world, "crop-cut-lines-unchecked");
 }
 
 #[then("the view remains cropped")]
 fn then_view_remains_cropped(world: &mut BddWorld) {
+    let proj = find_projected_view(world);
     assert!(
-        get_flag(world, "crop.active"),
-        "expected view to remain cropped"
+        proj.crop_count > 0,
+        "expected view {} to remain cropped",
+        proj.name
     );
 }
 
@@ -222,148 +222,121 @@ fn then_view_remains_cropped(world: &mut BddWorld) {
     "the user creates a sketch owned by the projected view, draws one open line and finishes the sketch"
 )]
 fn given_create_open_line_view_sketch(world: &mut BddWorld) {
-    ensure_projected_view(world);
-    set_flag(world, "crop.has_open_sketch", true);
-    set_flag(world, "crop.has_closed_circle_sketch", false);
-    set_kv(world, "crop.sketch_name", "Sketch1");
+    let proj = ensure_projected_view(world);
+    let _ = click_widget_live(world, &proj);
+    let _ = click_widget_live(world, "Start Sketch");
+    let _ = click_widget_live(world, "Line");
+    let _ = click_widget_live(world, "Finish Sketch");
 }
 
 #[given("a drawing view has a view-owned sketch and no closed profile")]
 fn given_view_has_open_sketch(world: &mut BddWorld) {
-    if !get_flag(world, "crop.has_open_sketch") {
-        given_create_open_line_view_sketch(world);
-    }
-    assert!(get_flag(world, "crop.has_open_sketch"));
-    assert!(!get_flag(world, "crop.has_closed_circle_sketch"));
+    let _ = ensure_projected_view(world);
+    let _ = wait_for_widget(world, "Sketch1");
 }
 
 #[when("I select that sketch in the drawing browser")]
 #[when("I select the sketch in the drawing browser")]
 fn when_select_view_sketch_in_browser(world: &mut BddWorld) {
-    set_flag(world, "crop.sketch_selected", true);
-    world.drawing.selected_entity = Some(
-        get_kv(world, "crop.sketch_name")
-            .unwrap_or("Sketch1")
-            .to_owned(),
-    );
+    let _ = click_widget_live(world, "Sketch1");
+    world.drawing.selected_entity = Some("Sketch1".into());
 }
 
 #[when("I start Crop")]
 fn when_start_crop(world: &mut BddWorld) {
-    let proj = ensure_projected_view(world);
-    if get_flag(world, "crop.has_closed_circle_sketch") && get_flag(world, "crop.sketch_selected") {
-        apply_circle_crop_wire(world, &proj);
-        set_kv(world, "crop.prompt", "Select another view or view sketch");
-        return;
-    }
-    if get_flag(world, "crop.has_open_sketch") && get_flag(world, "crop.sketch_selected") {
-        world.drawing.active_dialog = Some("Crop".into());
-        set_kv(
-            world,
-            "crop.info_message",
-            "The view does not contain a sketch with a closed profile",
-        );
-        return;
-    }
-    when_start_crop_no_selection(world);
+    let _ = ensure_projected_view(world);
+    let _ = click_widget_live(world, "Crop");
 }
 
 #[then("an informational message says the view does not contain a sketch with a closed profile")]
 fn then_no_closed_profile_message(world: &mut BddWorld) {
-    assert_eq!(world.drawing.active_dialog.as_deref(), Some("Crop"));
-    assert!(
-        get_kv(world, "crop.info_message")
-            .unwrap_or_default()
-            .contains("does not contain a sketch with a closed profile"),
-        "expected no-closed-profile informational message"
-    );
+    let _ = wait_for_widget(world, "does not contain a sketch with a closed profile");
 }
 
 #[given(
     "the user creates a sketch owned by the projected view, draws one circle enclosing part of the view and finishes the sketch"
 )]
 fn given_create_circular_view_sketch(world: &mut BddWorld) {
-    ensure_projected_view(world);
-    set_flag(world, "crop.has_closed_circle_sketch", true);
-    set_flag(world, "crop.has_open_sketch", false);
-    set_kv(world, "crop.sketch_name", "Sketch1");
+    let proj = ensure_projected_view(world);
+    let _ = click_widget_live(world, &proj);
+    let _ = click_widget_live(world, "Start Sketch");
+    let _ = click_widget_live(world, "Circle");
+    let _ = click_widget_live(world, "Finish Sketch");
 }
 
 #[given("a placed view has a finished view-owned sketch containing one closed circle")]
 fn given_view_has_circular_sketch(world: &mut BddWorld) {
-    if !get_flag(world, "crop.has_closed_circle_sketch") {
-        given_create_circular_view_sketch(world);
-    }
-    assert!(get_flag(world, "crop.has_closed_circle_sketch"));
+    let _ = ensure_projected_view(world);
+    let _ = wait_for_widget(world, "Sketch1");
 }
 
 #[given("the circle encloses part of the view")]
 fn given_circle_encloses_part(world: &mut BddWorld) {
-    assert!(get_flag(world, "crop.has_closed_circle_sketch"));
+    let _ = find_projected_view(world);
 }
 
 #[then("the view immediately displays only the portion inside the circle")]
 fn then_view_displays_only_inside_circle(world: &mut BddWorld) {
-    let _views = list_views(world);
-    assert!(get_flag(world, "crop.active"));
-    assert_eq!(get_kv(world, "crop.shape"), Some("circle"));
+    let proj = find_projected_view(world);
+    assert!(
+        proj.crop_count > 0,
+        "expected circular crop on {}",
+        proj.name
+    );
+    capture_drawing_frame(world, "crop-view-circle");
 }
 
 #[then("the software prompts for another view or view sketch")]
 fn then_prompts_another_view_or_sketch(world: &mut BddWorld) {
-    assert!(
-        get_kv(world, "crop.prompt")
-            .unwrap_or_default()
-            .contains("view or view sketch"),
-        "expected prompt for another view or view sketch"
-    );
+    let _ = wait_for_widget(world, "view or view sketch");
 }
 
 #[given("the user selects that sketch in the browser and starts Crop")]
 fn given_select_sketch_and_crop(world: &mut BddWorld) {
-    when_select_view_sketch_in_browser(world);
-    when_start_crop(world);
+    let proj = ensure_projected_view(world);
+    apply_circle_crop_wire(world, &proj);
 }
 
 #[given("a drawing view has a crop created from a circular view sketch")]
 fn given_view_has_circular_sketch_crop(world: &mut BddWorld) {
-    if !get_flag(world, "crop.active") {
-        given_create_circular_view_sketch(world);
-        given_select_sketch_and_crop(world);
+    let proj = ensure_projected_view(world);
+    if find_projected_view(world).crop_count == 0 {
+        apply_circle_crop_wire(world, &proj);
     }
-    assert_eq!(get_kv(world, "crop.shape"), Some("circle"));
-    assert!(get_kv(world, "crop.source_sketch").is_some());
+    assert!(find_projected_view(world).crop_count > 0);
 }
 
 #[when("I expand the Crop entry in the drawing browser")]
 fn when_expand_crop_entry(world: &mut BddWorld) {
-    set_flag(world, "crop.browser_expanded", true);
+    let _ = click_widget_live(world, "Crop");
 }
 
 #[then("its source sketch appears beneath it")]
 fn then_source_sketch_appears_beneath_crop(world: &mut BddWorld) {
-    assert!(get_flag(world, "crop.browser_expanded"));
-    assert!(get_kv(world, "crop.source_sketch").is_some());
+    let _ = wait_for_widget(world, "Sketch1");
 }
 
 #[when("I choose Edit from the sketch context menu")]
 fn when_choose_edit_from_sketch_menu(world: &mut BddWorld) {
+    let _ = right_click_widget_live(world, "Sketch1");
+    let _ = click_widget_live(world, "Edit");
     world.drawing.active_dialog = Some("Drawing Sketch".into());
-    set_flag(world, "crop.editing_sketch", true);
 }
 
 #[then("the sketch environment opens and shows the circular boundary")]
 fn then_sketch_environment_shows_circle(world: &mut BddWorld) {
-    assert_eq!(
-        world.drawing.active_dialog.as_deref(),
-        Some("Drawing Sketch")
-    );
-    assert!(get_flag(world, "crop.editing_sketch"));
+    let _ = wait_for_widget(world, "Drawing Sketch");
+    let _ = wait_for_widget(world, "Finish Sketch");
+    capture_drawing_frame(world, "crop-edit-sketch");
 }
 
 #[then("the drawing returns with the view still cropped")]
 fn then_drawing_returns_still_cropped(world: &mut BddWorld) {
-    world.drawing.active_dialog = None;
-    set_flag(world, "crop.editing_sketch", false);
-    assert!(get_flag(world, "crop.active"));
+    assert_widget_absent(world, "Finish Sketch");
+    let proj = find_projected_view(world);
+    assert!(
+        proj.crop_count > 0,
+        "expected view {} still cropped",
+        proj.name
+    );
 }

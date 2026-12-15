@@ -6,45 +6,50 @@ mod steps;
 
 use crate::{
     steps::drawing::helpers::{
-        ensure_base_view, ensure_drawing_document, get_flag, get_kv, record_wire,
-        refresh_drawing_state, set_flag, set_kv,
+        click_widget_live, ensure_base_view, ensure_drawing_document, list_views, record_wire,
+        refresh_drawing_state, right_click_widget_live, wait_for_widget,
     },
     world::BddWorld,
 };
-use oblikovati_api::wire::AddSectionViewArgs;
+use oblikovati_api::wire::{AddSectionViewArgs, DrawingViewInfo};
 
 pub(super) fn ensure_section_base(world: &mut BddWorld) -> String {
     ensure_drawing_document(world);
-    if let Some(name) = get_kv(world, "section.base_view").map(str::to_owned) {
-        return name;
+    if let Some(base) = list_views(world).into_iter().find(|v| v.type_ == "base") {
+        return base.name;
     }
-    let base = ensure_base_view(world, "VIEW:1", 120.0, 140.0);
-    set_kv(world, "section.base_view", &base);
-    base
+    ensure_base_view(world, "VIEW:1", 120.0, 140.0)
+}
+
+pub(super) fn find_section_view(world: &BddWorld) -> Option<DrawingViewInfo> {
+    list_views(world)
+        .into_iter()
+        .rev()
+        .find(|v| v.type_ == "section")
 }
 
 pub(super) fn open_section_form(world: &mut BddWorld) {
-    ensure_section_base(world);
+    let base = ensure_section_base(world);
+    let _ = click_widget_live(world, "Section");
+    let _ = click_widget_live(world, &base);
+    let node = wait_for_widget(world, &base);
+    let c = node.center().unwrap_or([360, 320]);
+    world
+        .click_at([c[0], c[1].saturating_sub(50)])
+        .expect("click first section line point");
+    world
+        .click_at([c[0], c[1].saturating_add(50)])
+        .expect("click second section line point");
+    let _ = right_click_widget_live(world, &base);
+    let _ = click_widget_live(world, "Continue");
+    let _ = wait_for_widget(world, "Section View");
     world.drawing.active_dialog = Some("Section View".into());
-    set_flag(world, "section.preview_visible", true);
-    set_kv(world, "section.identifier", "A");
-    set_kv(world, "section.depth_mode", "Full");
-    set_kv(world, "section.depth_distance", "10.0");
-    set_flag(world, "section.distance_enabled", false);
-    set_flag(world, "section.include_slice", false);
-    set_flag(world, "section.slice_whole_part_enabled", false);
-    set_flag(world, "section.show_entire_line", true);
-    set_flag(world, "section.reversed", false);
-    set_kv(world, "section.first_arrowhead", "By Style");
 }
 
-pub(super) fn place_section_view_wire(world: &mut BddWorld) {
+pub(super) fn place_section_view_wire(world: &mut BddWorld) -> DrawingViewInfo {
     let base = ensure_section_base(world);
-    let full_depth = get_kv(world, "section.depth_mode") != Some("Distance");
-    let depth_mm = if full_depth { 0.0 } else { 10.0 };
-    let reverse = get_flag(world, "section.reversed");
     record_wire(world, "drawingViews.addSection");
-    let _ = world
+    let res = world
         .client()
         .expect("wire client")
         .drawing_views()
@@ -57,16 +62,13 @@ pub(super) fn place_section_view_wire(world: &mut BddWorld) {
             y2: 28.0,
             center_xmm: 240.0,
             center_ymm: 140.0,
-            full_depth,
-            section_depth_mm: depth_mm,
-            reverse,
+            full_depth: true,
+            section_depth_mm: 0.0,
+            reverse: false,
             section_type: String::new(),
-        });
+        })
+        .expect("drawingViews.addSection should succeed");
     refresh_drawing_state(world);
     world.drawing.active_dialog = None;
-    set_flag(world, "section.preview_visible", false);
-    set_flag(world, "section.placed", true);
-    set_kv(world, "section.view_name", "SECTION A-A");
-    set_kv(world, "section.sketch_name", "Sketch1");
-    set_kv(world, "section.label", "SECTION A-A SCALE 1:1");
+    res.view
 }

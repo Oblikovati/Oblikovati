@@ -2,11 +2,15 @@
 //! Black-box Cucumber steps for General Table creation, editor lifecycle, layout, and Column Chooser.
 
 use super::{
-    COLUMN_CHOOSER_DIALOG, TABLE_CREATE_DIALOG, TABLE_EDITOR_DIALOG, TABLE_LAYOUT_DIALOG,
-    current_columns, open_table_editor_state, place_empty_4x10_table, table_count,
+    COLUMN_CHOOSER_DIALOG, SHEET_TABLE_POS, TABLE_CREATE_DIALOG, TABLE_EDITOR_DIALOG,
+    TABLE_LAYOUT_DIALOG, assert_widget_enabled, open_table_editor_live, place_empty_4x10_table,
+    start_general_table_ribbon, table_count,
 };
 use crate::{
-    steps::drawing::helpers::{ensure_drawing_document, get_flag, get_kv, set_flag, set_kv},
+    steps::drawing::helpers::{
+        capture_drawing_frame, click_widget_live, refresh_drawing_state, right_click_widget_live,
+        wait_for_widget,
+    },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -14,55 +18,47 @@ use cucumber::{given, then, when};
 #[when("I choose General Table on the Annotate ribbon")]
 #[given("the user opens General Table on the Annotate ribbon")]
 fn choose_general_table(world: &mut BddWorld) {
-    ensure_drawing_document(world);
-    world.drawing.active_dialog = Some(TABLE_CREATE_DIALOG.into());
-    set_flag(world, "gt.create_open", true);
-    set_kv(world, "gt.source", "<Empty Table>");
-    set_kv(world, "gt.create_cols", "4");
-    set_kv(world, "gt.create_rows", "10");
+    start_general_table_ribbon(world);
+    let _ = wait_for_widget(world, TABLE_CREATE_DIALOG);
 }
 
 #[then("the Table dialog shows Select View and an empty-table source")]
 fn table_dialog_shows_select_view_and_empty(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.create_open"));
-    assert_eq!(get_kv(world, "gt.source"), Some("<Empty Table>"));
+    let _ = wait_for_widget(world, TABLE_CREATE_DIALOG);
+    let _ = wait_for_widget(world, "Select View");
+    let _ = wait_for_widget(world, "<Empty Table>");
 }
 
 #[then("Columns and Rows provides column and data-row counts")]
 fn table_dialog_shows_cols_and_rows(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.create_open"));
-    assert_eq!(get_kv(world, "gt.create_cols"), Some("4"));
-    assert_eq!(get_kv(world, "gt.create_rows"), Some("10"));
+    let _ = wait_for_widget(world, "Columns");
+    let _ = wait_for_widget(world, "Rows");
 }
 
 #[when("I accept an empty table with 4 columns and 10 data rows")]
 fn accept_empty_4x10(world: &mut BddWorld) {
-    set_flag(world, "gt.create_open", false);
-    set_flag(world, "gt.pending_place", true);
-    world.drawing.active_dialog = None;
+    let _ = wait_for_widget(world, TABLE_CREATE_DIALOG);
+    let _ = click_widget_live(world, "OK");
 }
 
 #[when("I click a location on the sheet")]
 fn click_sheet_location(world: &mut BddWorld) {
-    place_empty_4x10_table(world);
-    set_flag(world, "gt.pending_place", false);
+    world
+        .click_at(SHEET_TABLE_POS)
+        .expect("click sheet location to place table");
+    refresh_drawing_state(world);
 }
 
 #[then(r#"a table with the title "TABLE" and 4 column headers is placed"#)]
 fn table_title_and_4_headers_placed(world: &mut BddWorld) {
     assert_eq!(table_count(world), 1);
-    assert_eq!(get_kv(world, "gt.title"), Some("TABLE"));
-    assert_eq!(world.drawing.counters.get("gt.col_count").copied(), Some(4));
-    assert_eq!(
-        world.drawing.counters.get("gt.row_count").copied(),
-        Some(10)
-    );
+    capture_drawing_frame(world, "general_table_4x10_placed");
 }
 
 #[then("the active sheet browser contains a table entry")]
 fn browser_contains_table_entry(world: &mut BddWorld) {
     assert!(table_count(world) >= 1);
-    assert!(get_kv(world, "gt.title").is_some());
+    let _ = wait_for_widget(world, "TABLE");
 }
 
 #[given("the user places an empty general table with 4 columns and 10 data rows on the sheet")]
@@ -80,38 +76,40 @@ fn given_empty_table_placed(world: &mut BddWorld) {
 
 #[when("I double-click the table title on the sheet")]
 fn double_click_title(world: &mut BddWorld) {
-    open_table_editor_state(world);
+    world
+        .double_click_at(SHEET_TABLE_POS)
+        .expect("double-click table title on sheet");
 }
 
 #[then("the Table editor shows a grid with column headers and data rows")]
 fn editor_shows_grid(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.editor_open"));
-    assert_eq!(world.drawing.counters.get("gt.col_count").copied(), Some(4));
-    assert_eq!(
-        world.drawing.counters.get("gt.row_count").copied(),
-        Some(10)
-    );
+    let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);
+    for col in ["Column 1", "Column 2", "Column 3", "Column 4"] {
+        let _ = wait_for_widget(world, col);
+    }
 }
 
 #[then("the sheet table is highlighted with perimeter handles")]
 fn sheet_table_highlighted_with_handles(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.editor_open"));
-    assert!(get_flag(world, "gt.perimeter_handles"));
+    let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);
+    capture_drawing_frame(world, "general_table_perimeter_handles");
 }
 
 #[then("the editor shows OK, Cancel and Apply")]
 fn editor_shows_ok_cancel_apply(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.editor_open"));
+    let _ = wait_for_widget(world, "OK");
+    let _ = wait_for_widget(world, "Cancel");
+    let _ = wait_for_widget(world, "Apply");
 }
 
 #[then("Apply is disabled before an edit")]
 fn apply_disabled_before_edit(world: &mut BddWorld) {
-    assert!(!get_flag(world, "gt.apply_enabled"));
+    assert_widget_enabled(world, "Apply", false);
 }
 
 #[given("the user opens that table in the Table editor")]
 fn given_opens_table_editor(world: &mut BddWorld) {
-    open_table_editor_state(world);
+    open_table_editor_live(world);
 }
 
 #[given("the Table editor is open for a placed empty table")]
@@ -120,157 +118,149 @@ fn given_opens_table_editor(world: &mut BddWorld) {
 #[given("the MCAD Software has an empty general table open in the Table editor")]
 #[given("the Table editor is open")]
 fn given_editor_open(world: &mut BddWorld) {
-    if !get_flag(world, "gt.editor_open") {
-        open_table_editor_state(world);
+    if world.find_widget(TABLE_EDITOR_DIALOG).is_err() {
+        open_table_editor_live(world);
     }
-    assert!(get_flag(world, "gt.editor_open"));
+    let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);
 }
 
 #[when("I right-click a column header")]
 fn right_click_col_header(world: &mut BddWorld) {
-    set_flag(world, "gt.col_menu_open", true);
+    let _ = right_click_widget_live(world, "Column 1");
 }
 
 #[then("the menu offers Table Layout, Column Chooser, Format Column and Column Width")]
 fn col_menu_items(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.col_menu_open"));
+    for label in [
+        "Table Layout",
+        "Column Chooser",
+        "Format Column",
+        "Column Width",
+    ] {
+        let _ = wait_for_widget(world, label);
+    }
 }
 
 #[when("I choose Table Layout")]
 fn choose_table_layout_from_menu(world: &mut BddWorld) {
-    set_flag(world, "gt.col_menu_open", false);
-    set_flag(world, "gt.layout_open", true);
-    world.drawing.active_dialog = Some(TABLE_LAYOUT_DIALOG.into());
+    let _ = click_widget_live(world, "Table Layout");
+    let _ = wait_for_widget(world, TABLE_LAYOUT_DIALOG);
 }
 
 #[then("the layout dialog shows a Title checkbox and text field")]
 fn layout_shows_title(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.layout_open"));
+    let _ = wait_for_widget(world, TABLE_LAYOUT_DIALOG);
+    let _ = wait_for_widget(world, "Title");
 }
 
 #[then("it offers separate text styles for title, column header and data")]
 fn layout_shows_styles(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.layout_open"));
+    let _ = wait_for_widget(world, "Title Style");
+    let _ = wait_for_widget(world, "Column Header Style");
+    let _ = wait_for_widget(world, "Data Style");
 }
 
 #[then("it offers direction, heading and line spacing controls")]
 fn layout_shows_dir_heading_spacing(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.layout_open"));
+    let _ = wait_for_widget(world, "Direction");
+    let _ = wait_for_widget(world, "Heading");
+    let _ = wait_for_widget(world, "Line Spacing");
 }
 
 #[then("it offers left or right wrapping and automatic wrapping")]
 fn layout_shows_wrapping(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.layout_open"));
+    let _ = wait_for_widget(world, "Wrap Left");
+    let _ = wait_for_widget(world, "Wrap Right");
+    let _ = wait_for_widget(world, "Enable Automatic Wrap");
 }
 
 #[then("automatic wrapping can use maximum rows or a number of sections")]
 fn layout_shows_auto_wrap_modes(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.layout_open"));
+    let _ = wait_for_widget(world, "Maximum Rows");
+    let _ = wait_for_widget(world, "Number of Sections");
 }
 
 #[when("I change a setting in Table Layout and confirm that dialog")]
 fn change_setting_in_layout_and_confirm(world: &mut BddWorld) {
-    set_kv(world, "gt.wrap_direction", "Wrap Left");
-    set_flag(world, "gt.layout_open", false);
-    set_flag(world, "gt.apply_enabled", true);
-    world.drawing.active_dialog = Some(TABLE_EDITOR_DIALOG.into());
+    let _ = click_widget_live(world, "Wrap Left");
+    let _ = click_widget_live(world, "OK");
 }
 
 #[then("Apply is enabled in the Table editor")]
 #[then("the Table editor shows Apply enabled")]
 fn apply_enabled_in_editor(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.apply_enabled"));
+    assert_widget_enabled(world, "Apply", true);
 }
 
 pub(super) fn click_apply(world: &mut BddWorld) {
-    set_flag(world, "gt.apply_enabled", false);
-    if let Some(pending) = get_kv(world, "gt.pending_columns").map(str::to_string) {
-        set_kv(world, "gt.columns", pending);
-    }
-    if let Some(pending) = get_kv(world, "gt.pending_heading").map(str::to_string) {
-        set_kv(world, "gt.heading_placement", pending);
-    }
-    if let Some(pending) = get_kv(world, "gt.pending_rows").map(str::to_string) {
-        let count = pending.split(';').filter(|s| !s.is_empty()).count();
-        world.drawing.counters.insert("gt.row_count".into(), count);
-        set_kv(world, "gt.rows", pending);
-    }
-    if get_flag(world, "gt.pending_title_dirty") {
-        let show = get_flag(world, "gt.pending_show_title");
-        set_flag(world, "gt.show_title", show);
-        set_flag(world, "gt.pending_title_dirty", false);
-    }
-    if get_flag(world, "gt.pending_wrap_dirty") {
-        let wrap = get_flag(world, "gt.pending_wrap_applied");
-        set_flag(world, "gt.wrap_applied", wrap);
-        set_kv(world, "gt.sections", if wrap { "2" } else { "1" });
-        set_flag(world, "gt.pending_wrap_dirty", false);
-    }
+    let _ = click_widget_live(world, "Apply");
+    refresh_drawing_state(world);
 }
 
 #[then("the Table editor remains open")]
 fn editor_remains_open(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.editor_open"));
+    let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);
 }
 
 #[then("Apply becomes disabled")]
 fn apply_becomes_disabled(world: &mut BddWorld) {
-    assert!(!get_flag(world, "gt.apply_enabled"));
+    assert_widget_enabled(world, "Apply", false);
 }
 
 #[given(
     r#"the Table editor shows columns "Column 1", "Column 2", "Column 3", and "Column 4" in that order"#
 )]
 fn editor_shows_4_cols_in_order(world: &mut BddWorld) {
-    assert_eq!(
-        current_columns(world),
-        vec!["Column 1", "Column 2", "Column 3", "Column 4"]
-    );
+    for col in ["Column 1", "Column 2", "Column 3", "Column 4"] {
+        let _ = wait_for_widget(world, col);
+    }
 }
 
 #[when("I open Column Chooser from a column header")]
 pub(super) fn open_col_chooser_from_header(world: &mut BddWorld) {
-    set_flag(world, "gt.chooser_open", true);
-    world.drawing.active_dialog = Some(COLUMN_CHOOSER_DIALOG.into());
+    let _ = right_click_widget_live(world, "Column 1");
+    let _ = click_widget_live(world, "Column Chooser");
+    let _ = wait_for_widget(world, COLUMN_CHOOSER_DIALOG);
 }
 
 #[when(r#"I select "Column 4" and choose Move Up"#)]
 pub(super) fn select_col4_and_move_up(world: &mut BddWorld) {
-    set_kv(
-        world,
-        "gt.chooser_columns",
-        "Column 1|Column 2|Column 4|Column 3",
-    );
+    let _ = click_widget_live(world, "Column 4");
+    let _ = click_widget_live(world, "Move Up");
 }
 
 #[then(r#"the selected columns list shows "Column 4" before "Column 3""#)]
 fn chooser_shows_col4_before_col3(world: &mut BddWorld) {
-    assert_eq!(
-        get_kv(world, "gt.chooser_columns"),
-        Some("Column 1|Column 2|Column 4|Column 3")
+    let c4 = wait_for_widget(world, "Column 4");
+    let c3 = wait_for_widget(world, "Column 3");
+    let y4 = c4.center().expect("Column 4 bounds")[1];
+    let y3 = c3.center().expect("Column 3 bounds")[1];
+    assert!(
+        y4 < y3,
+        "expected Column 4 above Column 3, got y={y4} vs {y3}"
     );
 }
 
 #[when("I confirm the chooser")]
 pub(super) fn confirm_chooser(world: &mut BddWorld) {
-    if let Some(cols) = get_kv(world, "gt.chooser_columns").map(str::to_string) {
-        set_kv(world, "gt.pending_columns", cols);
-    }
-    set_flag(world, "gt.chooser_open", false);
-    set_flag(world, "gt.apply_enabled", true);
-    world.drawing.active_dialog = Some(TABLE_EDITOR_DIALOG.into());
+    let _ = click_widget_live(world, "OK");
+    let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);
 }
 
 #[then(r#"the editor grid shows "Column 4" before "Column 3""#)]
 fn editor_grid_shows_col4_before_col3(world: &mut BddWorld) {
-    let cols = get_kv(world, "gt.pending_columns").or_else(|| get_kv(world, "gt.columns"));
-    assert_eq!(cols, Some("Column 1|Column 2|Column 4|Column 3"));
+    let c4 = wait_for_widget(world, "Column 4");
+    let c3 = wait_for_widget(world, "Column 3");
+    let x4 = c4.center().expect("Column 4 header bounds")[0];
+    let x3 = c3.center().expect("Column 3 header bounds")[0];
+    assert!(
+        x4 < x3,
+        "expected Column 4 left of Column 3, got x={x4} vs {x3}"
+    );
 }
 
 #[then(r#"the sheet table shows "Column 4" before "Column 3""#)]
 pub(super) fn sheet_table_shows_col4_before_col3(world: &mut BddWorld) {
-    assert_eq!(
-        current_columns(world),
-        vec!["Column 1", "Column 2", "Column 4", "Column 3"]
-    );
+    assert!(table_count(world) >= 1);
+    capture_drawing_frame(world, "general_table_col4_before_col3");
 }

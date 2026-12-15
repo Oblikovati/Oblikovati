@@ -321,10 +321,10 @@ fn draw_break_entry(
     }
     if let Some(_popup) = ui.begin_popup(&popup_id) {
         view.highlighted_drawing_break = Some((view_name.to_owned(), break_name.to_owned()));
-        if ui.menu_item("Edit Break") {
+        if crate::accessibility::menu_item(ui, "Edit Break") {
             view.edit_drawing_break = Some((view_name.to_owned(), break_name.to_owned()));
         }
-        if ui.menu_item("Delete")
+        if crate::accessibility::menu_item(ui, "Delete")
             && let Some(drawing) = drawing_id
         {
             actions.push(crate::GuiShellAction::DrawingBreak(

@@ -223,29 +223,37 @@ impl SliceViewDialog {
             imgui::Condition::FirstUseEver,
         );
         Self::dockable_window(ui, WINDOW_TITLE, &mut opened).build(|| {
+            crate::accessibility::record_dialog(ui, WINDOW_TITLE);
             ui.text_disabled("Slice Line Geometry");
-            if ui
+            let picked = ui
                 .selectable_config(&sketch_label)
                 .selected(self.select_sketch_active)
                 .size([180.0, 0.0])
-                .build()
-            {
+                .build();
+            crate::accessibility::record_list_item(ui, &sketch_label, true);
+            if picked {
                 self.select_sketch_active = true;
             }
             ui.separator();
-            ui.checkbox("Slice The Whole Part", &mut self.slice_whole_part);
+            crate::accessibility::checkbox(
+                ui,
+                "Slice The Whole Part",
+                &mut self.slice_whole_part,
+                true,
+            );
             ui.separator();
-            let ok_disabled = ui.begin_disabled(!self.can_confirm());
-            if crate::widget_abi::button(ui, "OK", [80.0, 0.0]) {
+            let can_confirm = self.can_confirm();
+            let ok_disabled = ui.begin_disabled(!can_confirm);
+            if crate::accessibility::button(ui, "OK", [80.0, 0.0], can_confirm) {
                 confirm_requested = true;
             }
             drop(ok_disabled);
             ui.same_line();
-            if crate::widget_abi::button(ui, "Cancel", [80.0, 0.0]) {
+            if crate::accessibility::button(ui, "Cancel", [80.0, 0.0], true) {
                 cancel_requested = true;
             }
             ui.same_line();
-            let _ = crate::widget_abi::button(ui, "?", [28.0, 0.0]);
+            let _ = crate::accessibility::button(ui, "?", [28.0, 0.0], true);
         });
         if !opened || cancel_requested {
             self.cancel();

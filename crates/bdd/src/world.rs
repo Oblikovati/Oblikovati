@@ -66,9 +66,6 @@ pub struct DrawingBddState {
     pub active_dialog: Option<String>,
     pub last_error: Option<String>,
     pub model_reference: Option<String>,
-    pub flags: std::collections::BTreeMap<String, bool>,
-    pub kv: std::collections::BTreeMap<String, String>,
-    pub counters: std::collections::BTreeMap<String, usize>,
 }
 
 /// Strictly black-box Cucumber world decomposed by bounded context.

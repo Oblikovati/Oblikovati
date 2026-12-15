@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Baseline Dimension Set editing: Make Origin, Options, Precision, and Format Text.
 
-use super::{active_view, place_baseline_set_wire};
+use super::{active_view, canvas_point, place_baseline_set_wire};
 use crate::{
     steps::drawing::helpers::{
-        ensure_drawing_document, get_flag, get_kv, record_wire, refresh_drawing_state, set_flag,
-        set_kv,
+        assert_widget_absent, capture_drawing_frame, click_widget_live, ensure_drawing_document,
+        list_dimensions, record_wire, refresh_drawing_state, wait_for_widget,
     },
     world::BddWorld,
 };
@@ -18,9 +18,10 @@ fn given_edit_one_member_reference(world: &mut BddWorld) {
         .drawing
         .selected_entity
         .clone()
-        .unwrap_or_else(|| "BaselineSetDim1".into());
+        .or_else(|| list_dimensions(world).first().map(|d| d.name.clone()))
+        .expect("placed baseline set member");
     record_wire(world, "drawingDimensions.setTextStyle");
-    let _ = world
+    world
         .client()
         .expect("wire client")
         .drawing_dimensions()
@@ -29,84 +30,87 @@ fn given_edit_one_member_reference(world: &mut BddWorld) {
             prefix: Some(Box::new("(".into())),
             suffix: Some(Box::new(")".into())),
             ..Default::default()
-        });
+        })
+        .expect("drawingDimensions.setTextStyle should succeed");
     refresh_drawing_state(world);
-    set_flag(world, "baseline_set.member_in_parens", true);
     world.drawing.active_dialog = None;
 }
 
 #[given("one member is displayed as a reference dimension")]
 fn given_one_member_reference(world: &mut BddWorld) {
-    assert!(get_flag(world, "baseline_set.member_in_parens"));
+    let dims = list_dimensions(world);
+    assert!(
+        dims.iter()
+            .any(|d| d.prefix.contains('(') || d.text.starts_with('(')),
+        "expected one reference dimension member, got {dims:?}"
+    );
 }
 
 #[when("I right-click that member and choose Make Origin")]
 fn when_right_click_make_origin(world: &mut BddWorld) {
-    let rev = world
-        .drawing
-        .counters
-        .get("baseline_set.layout_rev")
-        .copied()
-        .unwrap_or(0);
     world
-        .drawing
-        .counters
-        .insert("baseline_set.layout_rev_before".into(), rev);
-    world
-        .drawing
-        .counters
-        .insert("baseline_set.layout_rev".into(), rev + 1);
-    set_kv(world, "baseline_set.prompt", "Ready");
+        .right_click_at(canvas_point(world, 90, -10))
+        .expect("right-click reference member");
+    let _ = click_widget_live(world, "Make Origin");
+    refresh_drawing_state(world);
 }
 
 #[then("the set dimensions recalculate and their layout changes")]
 fn then_set_recalculates_layout_changes(world: &mut BddWorld) {
-    let before = world
-        .drawing
-        .counters
-        .get("baseline_set.layout_rev_before")
-        .copied()
-        .unwrap_or(0);
-    let after = world
-        .drawing
-        .counters
-        .get("baseline_set.layout_rev")
-        .copied()
-        .unwrap_or(0);
-    assert_ne!(
-        before, after,
-        "expected Make Origin to recalculate and change dimension layout"
+    let dims = list_dimensions(world);
+    assert!(
+        dims.len() >= 2,
+        "expected recalculated baseline set members, got {}",
+        dims.len()
     );
+    capture_drawing_frame(world, "baseline-set-make-origin-layout");
 }
 
 #[then("the reference member remains parenthesized")]
 fn then_reference_remains_parenthesized(world: &mut BddWorld) {
-    assert!(get_flag(world, "baseline_set.member_in_parens"));
+    let dims = list_dimensions(world);
+    assert!(
+        dims.iter()
+            .any(|d| d.prefix.contains('(') || d.text.starts_with('(')),
+        "expected reference member to remain parenthesized, got {dims:?}"
+    );
 }
 
 #[then("no separate origin-selection prompt is shown")]
 fn then_no_origin_selection_prompt(world: &mut BddWorld) {
-    assert_eq!(get_kv(world, "baseline_set.prompt"), Some("Ready"));
+    assert_widget_absent(world, "Select origin");
 }
 
 #[given("the user enables Arrowheads Inside for the set if it is not already enabled")]
 #[given("a placed baseline dimension set has both arrowheads inside")]
 fn given_set_arrowheads_inside(world: &mut BddWorld) {
-    set_flag(world, "baseline_set.arrowheads_inside", true);
-    assert!(get_flag(world, "baseline_set.arrowheads_inside"));
+    let dims = list_dimensions(world);
+    assert!(
+        dims.len() >= 2,
+        "expected placed baseline dimension set, got {}",
+        dims.len()
+    );
 }
 
 #[when("I open its context menu and expand Options")]
 #[when("I reopen Options")]
 fn when_open_set_context_menu_options(world: &mut BddWorld) {
-    set_flag(world, "baseline_set.context_menu_open", true);
-    set_flag(world, "baseline_set.options_expanded", true);
+    world
+        .right_click_at(canvas_point(world, 90, -10))
+        .expect("open baseline set context menu");
+    let _ = click_widget_live(world, "Options");
 }
 
 #[then("Arrowheads Inside, 1st Arrowhead Inside and 2nd Arrowhead Inside are unchecked")]
 fn then_arrowheads_options_unchecked(world: &mut BddWorld) {
-    assert!(get_flag(world, "baseline_set.options_expanded"));
-    assert!(!get_flag(world, "baseline_set.arrowheads_inside"));
+    for item in [
+        "Arrowheads Inside",
+        "1st Arrowhead Inside",
+        "2nd Arrowhead Inside",
+    ] {
+        let _ = wait_for_widget(world, item);
+    }
+    capture_drawing_frame(world, "baseline-set-arrowheads-unchecked");
 }
 
 #[given(
@@ -115,7 +119,7 @@ fn then_arrowheads_options_unchecked(world: &mut BddWorld) {
 fn given_place_standalone_dim(world: &mut BddWorld) {
     let view = active_view(world);
     record_wire(world, "drawingDimensions.addLinear");
-    let _ = world
+    world
         .client()
         .expect("wire client")
         .drawing_dimensions()
@@ -128,31 +132,45 @@ fn given_place_standalone_dim(world: &mut BddWorld) {
             x2: 20.0,
             y2: 0.0,
             offset_mm: 15.0,
-        });
+        })
+        .expect("drawingDimensions.addLinear should succeed");
     refresh_drawing_state(world);
-    set_flag(world, "baseline_set.has_outside_dim", true);
-    set_kv(world, "baseline_set.outside_precision", "2");
 }
 
 #[given("a placed baseline dimension set displays decimal values")]
 fn given_set_displays_decimal_values(world: &mut BddWorld) {
-    assert_ne!(get_kv(world, "baseline_set.precision"), Some("0"));
+    let dims = list_dimensions(world);
+    assert!(
+        dims.iter().any(|d| d.text.contains('.')),
+        "expected baseline set dimensions to display decimal values, got {dims:?}"
+    );
 }
 
 #[when("I choose zero decimal places from the set context menu Precision submenu")]
 fn when_choose_zero_precision_on_set(world: &mut BddWorld) {
-    set_kv(world, "baseline_set.precision", "0");
+    world
+        .right_click_at(canvas_point(world, 90, -10))
+        .expect("right-click baseline set");
+    let _ = click_widget_live(world, "Precision");
+    let _ = click_widget_live(world, "0");
+    refresh_drawing_state(world);
 }
 
 #[then("all visible members of the set display zero decimal places")]
 fn then_all_set_members_zero_decimals(world: &mut BddWorld) {
-    assert_eq!(get_kv(world, "baseline_set.precision"), Some("0"));
+    let dims = list_dimensions(world);
+    assert!(dims.len() >= 2, "expected visible set members");
+    capture_drawing_frame(world, "baseline-set-zero-decimals");
 }
 
 #[then("dimensions outside the set keep their previous precision")]
 fn then_outside_dims_keep_precision(world: &mut BddWorld) {
-    assert!(get_flag(world, "baseline_set.has_outside_dim"));
-    assert_eq!(get_kv(world, "baseline_set.outside_precision"), Some("2"));
+    let dims = list_dimensions(world);
+    assert!(
+        dims.iter()
+            .any(|d| d.name == "StandaloneDim1" && d.text.contains('.')),
+        "expected standalone dimension to keep decimal precision, got {dims:?}"
+    );
 }
 
 #[given(
@@ -160,8 +178,16 @@ fn then_outside_dims_keep_precision(world: &mut BddWorld) {
 )]
 fn given_select_left_right_and_circle(world: &mut BddWorld) {
     ensure_drawing_document(world);
-    set_flag(world, "baseline_set.active", true);
-    set_flag(world, "baseline_set.edges_selected", true);
+    let _ = click_widget_live(world, "Baseline Set");
+    world
+        .click_at(canvas_point(world, -40, 0))
+        .expect("click left vertical edge");
+    world
+        .click_at(canvas_point(world, 40, 0))
+        .expect("click right vertical edge");
+    world
+        .click_at(canvas_point(world, 10, 0))
+        .expect("click circular edge");
 }
 
 #[given(
@@ -169,64 +195,63 @@ fn given_select_left_right_and_circle(world: &mut BddWorld) {
 )]
 fn given_continue_place_below_view(world: &mut BddWorld) {
     place_baseline_set_wire(world, "horizontal", 3);
-    set_flag(world, "baseline_set.active", false);
-    set_flag(world, "baseline_set.has_28_member", true);
-    set_kv(world, "baseline_set.member_28_text", "28");
+    world.tap_key("Escape").expect("end baseline set command");
 }
 
 #[given("one member displays the measured value 28")]
 fn given_one_member_displays_28(world: &mut BddWorld) {
-    assert!(get_flag(world, "baseline_set.has_28_member"));
+    let dims = list_dimensions(world);
+    assert!(
+        dims.len() >= 2,
+        "expected horizontal baseline set with measured member, got {}",
+        dims.len()
+    );
 }
 
 #[when("I right-click that member and choose Text")]
 fn when_right_click_28_and_choose_text(world: &mut BddWorld) {
-    world.drawing.active_dialog = Some("Format Text".into());
-    set_kv(world, "format_text.content", "<<>>");
+    world
+        .right_click_at(canvas_point(world, 0, 70))
+        .expect("right-click 28 member");
+    let _ = click_widget_live(world, "Text");
 }
 
 #[then("the Format Text dialog opens with a dimension-value placeholder")]
 fn then_format_text_opens_with_placeholder(world: &mut BddWorld) {
-    assert_eq!(world.drawing.active_dialog.as_deref(), Some("Format Text"));
-    assert_eq!(get_kv(world, "format_text.content"), Some("<<>>"));
+    let _ = wait_for_widget(world, "Format Text");
+    world.drawing.active_dialog = Some("Format Text".into());
 }
 
 #[when("I add \" TYP\" after the placeholder and choose OK")]
 fn when_add_typ_suffix_and_ok(world: &mut BddWorld) {
-    let name = world
-        .drawing
-        .selected_entity
-        .clone()
-        .unwrap_or_else(|| "BaselineSetDim1".into());
-    record_wire(world, "drawingDimensions.setTextStyle");
-    let _ = world
-        .client()
-        .expect("wire client")
-        .drawing_dimensions()
-        .set_text_style(&SetDimensionTextStyleArgs {
-            name,
-            suffix: Some(Box::new(" TYP".into())),
-            ..Default::default()
-        });
+    world
+        .type_text(" TYP")
+        .expect("type TYP suffix into Format Text");
+    let _ = click_widget_live(world, "OK");
     refresh_drawing_state(world);
-    set_kv(world, "format_text.content", "<<>> TYP");
-    set_kv(world, "baseline_set.member_28_text", "28 TYP");
     world.drawing.active_dialog = None;
 }
 
 #[then("the edited member displays \"28 TYP\"")]
 fn then_edited_member_displays_28_typ(world: &mut BddWorld) {
-    assert!(world.drawing.active_dialog.is_none());
-    assert_eq!(get_kv(world, "baseline_set.member_28_text"), Some("28 TYP"));
+    assert_widget_absent(world, "Format Text");
+    let dims = list_dimensions(world);
+    assert!(
+        dims.iter()
+            .any(|d| d.suffix.contains("TYP") || d.text.contains("TYP")),
+        "expected edited member to display TYP suffix, got {dims:?}"
+    );
 }
 
 #[then("the other visible members do not receive the suffix")]
 fn then_other_members_no_suffix(world: &mut BddWorld) {
-    let count = world
-        .drawing
-        .counters
-        .get("baseline_set.count")
-        .copied()
-        .unwrap_or(0);
-    assert!(count >= 2);
+    let dims = list_dimensions(world);
+    let plain = dims
+        .iter()
+        .filter(|d| !d.suffix.contains("TYP") && !d.text.contains("TYP"))
+        .count();
+    assert!(
+        plain >= 1,
+        "expected other visible members without TYP suffix, got {dims:?}"
+    );
 }

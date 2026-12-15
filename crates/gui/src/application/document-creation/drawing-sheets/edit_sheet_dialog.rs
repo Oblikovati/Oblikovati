@@ -119,6 +119,7 @@ impl EditSheetDialog {
         ui.text("Name");
         ui.set_next_item_width(-1.0);
         ui.input_text("##edit-sheet-name", &mut self.name).build();
+        crate::accessibility::record_input(ui, "Name", true);
 
         ui.text("Size");
         ui.set_next_item_width(-1.0);
@@ -129,15 +130,17 @@ impl EditSheetDialog {
         ) {
             for &choice in SizeChoice::ALL {
                 let selected = choice == self.size_choice;
-                if ui
+                let picked = ui
                     .selectable_config(choice.label())
                     .selected(selected)
-                    .build()
-                {
+                    .build();
+                crate::accessibility::record_list_item(ui, choice.label(), true);
+                if picked {
                     self.select_size(choice);
                 }
             }
         }
+        crate::accessibility::record_list_item(ui, "Size", true);
 
         let dims_disabled = !self.size_choice.is_custom();
         ui.text("Height");
@@ -145,6 +148,8 @@ impl EditSheetDialog {
         ui.set_next_item_width(-1.0);
         ui.input_text("##edit-sheet-height", &mut self.height_text)
             .build();
+        let height_label = format!("Height: {}", self.height_text);
+        crate::accessibility::record_input(ui, &height_label, !dims_disabled);
         drop(guard);
 
         ui.text("Width");
@@ -152,12 +157,15 @@ impl EditSheetDialog {
         ui.set_next_item_width(-1.0);
         ui.input_text("##edit-sheet-width", &mut self.width_text)
             .build();
+        let width_label = format!("Width: {}", self.width_text);
+        crate::accessibility::record_input(ui, &width_label, !dims_disabled);
         drop(guard);
 
         ui.text("Revision");
         ui.set_next_item_width(-1.0);
         ui.input_text("##edit-sheet-revision", &mut self.revision)
             .build();
+        crate::accessibility::record_input(ui, "Revision", true);
     }
 
     fn draw_options_column(&mut self, ui: &Ui) {
@@ -169,43 +177,68 @@ impl EditSheetDialog {
             SOURCES[self.text_property_source],
         ) {
             for (idx, label) in SOURCES.iter().enumerate() {
-                if ui
+                let picked = ui
                     .selectable_config(*label)
                     .selected(idx == self.text_property_source)
-                    .build()
-                {
+                    .build();
+                crate::accessibility::record_list_item(ui, label, true);
+                if picked {
                     self.text_property_source = idx;
                 }
             }
         }
+        crate::accessibility::record_list_item(ui, "Text Property Source", true);
 
         ui.spacing();
         ui.text("Orientation");
         self.draw_orientation_diagram(ui);
 
-        if ui.radio_button_bool("Portrait", self.orientation == SHEET_PORTRAIT)
-            && self.orientation != SHEET_PORTRAIT
+        if crate::accessibility::radio_button_bool(
+            ui,
+            "Portrait",
+            self.orientation == SHEET_PORTRAIT,
+            true,
+        ) && self.orientation != SHEET_PORTRAIT
         {
             self.set_orientation(SHEET_PORTRAIT);
         }
         ui.same_line();
-        if ui.radio_button_bool("Landscape", self.orientation == SHEET_LANDSCAPE)
-            && self.orientation != SHEET_LANDSCAPE
+        if crate::accessibility::radio_button_bool(
+            ui,
+            "Landscape",
+            self.orientation == SHEET_LANDSCAPE,
+            true,
+        ) && self.orientation != SHEET_LANDSCAPE
         {
             self.set_orientation(SHEET_LANDSCAPE);
         }
 
         ui.spacing();
-        ui.checkbox("Exclude from count", &mut self.exclude_from_count);
-        ui.checkbox("Exclude from printing", &mut self.exclude_from_printing);
+        crate::accessibility::checkbox(ui, "Exclude from count", &mut self.exclude_from_count, true);
+        crate::accessibility::checkbox(
+            ui,
+            "Exclude from printing",
+            &mut self.exclude_from_printing,
+            true,
+        );
     }
 
     fn draw_orientation_diagram(&mut self, ui: &Ui) {
-        if ui.radio_button_bool("Upper Left", self.title_block_at == TOP_LEFT_TITLE_BLOCK) {
+        if crate::accessibility::radio_button_bool(
+            ui,
+            "Upper Left",
+            self.title_block_at == TOP_LEFT_TITLE_BLOCK,
+            true,
+        ) {
             self.title_block_at = TOP_LEFT_TITLE_BLOCK;
         }
         ui.same_line_with_pos(150.0);
-        if ui.radio_button_bool("Upper Right", self.title_block_at == TOP_RIGHT_TITLE_BLOCK) {
+        if crate::accessibility::radio_button_bool(
+            ui,
+            "Upper Right",
+            self.title_block_at == TOP_RIGHT_TITLE_BLOCK,
+            true,
+        ) {
             self.title_block_at = TOP_RIGHT_TITLE_BLOCK;
         }
 
@@ -261,13 +294,20 @@ impl EditSheetDialog {
         );
         ui.dummy([box_size[0] + 80.0, box_size[1]]);
 
-        if ui.radio_button_bool("Lower Left", self.title_block_at == BOTTOM_LEFT_TITLE_BLOCK) {
+        if crate::accessibility::radio_button_bool(
+            ui,
+            "Lower Left",
+            self.title_block_at == BOTTOM_LEFT_TITLE_BLOCK,
+            true,
+        ) {
             self.title_block_at = BOTTOM_LEFT_TITLE_BLOCK;
         }
         ui.same_line_with_pos(150.0);
-        if ui.radio_button_bool(
+        if crate::accessibility::radio_button_bool(
+            ui,
             "Lower Right",
             self.title_block_at == BOTTOM_RIGHT_TITLE_BLOCK,
+            true,
         ) {
             self.title_block_at = BOTTOM_RIGHT_TITLE_BLOCK;
         }

@@ -34,10 +34,10 @@ impl TextNoteTool {
             return;
         };
 
-        if ui.menu_item("Edit Text") {
+        if crate::accessibility::menu_item(ui, "Edit Text") {
             self.open_edit_existing(doc_id, note.clone());
         }
-        if ui.menu_item("Rotate 90 CW") {
+        if crate::accessibility::menu_item(ui, "Rotate 90 CW") {
             let mut updated = note.clone();
             updated.rotate_cw();
             actions.push(GuiShellAction::DrawingDimension(
@@ -48,7 +48,7 @@ impl TextNoteTool {
             ));
             self.redraw_frames = 3;
         }
-        if ui.menu_item("Rotate 90 CCW") {
+        if crate::accessibility::menu_item(ui, "Rotate 90 CCW") {
             let mut updated = note.clone();
             updated.rotate_ccw();
             actions.push(GuiShellAction::DrawingDimension(
@@ -60,11 +60,11 @@ impl TextNoteTool {
             self.redraw_frames = 3;
         }
         ui.separator();
-        ui.menu_item("Edit Unit Attributes");
-        ui.menu_item("Edit Text Style");
+        crate::accessibility::menu_item(ui, "Edit Unit Attributes");
+        crate::accessibility::menu_item(ui, "Edit Text Style");
         ui.separator();
-        ui.menu_item("Copy");
-        if ui.menu_item("Delete") {
+        crate::accessibility::menu_item(ui, "Copy");
+        if crate::accessibility::menu_item(ui, "Delete") {
             actions.push(GuiShellAction::DrawingDimension(
                 GuiDrawingDimensionAction::DeleteTextNote {
                     drawing: doc_id,

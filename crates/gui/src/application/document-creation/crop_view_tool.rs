@@ -221,9 +221,10 @@ impl CropViewTool {
             .opened(&mut open)
             .begin_popup()
         {
+            crate::accessibility::record_dialog(ui, NOTICE_TITLE);
             ui.text(NO_CLOSED_PROFILE_MESSAGE);
             ui.spacing();
-            if crate::widget_abi::button(ui, "OK", [88., 0.]) {
+            if crate::accessibility::button(ui, "OK", [88., 0.], true) {
                 self.notice_open = false;
                 ui.close_current_popup();
             }

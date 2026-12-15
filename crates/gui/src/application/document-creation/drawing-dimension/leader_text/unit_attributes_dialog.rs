@@ -79,72 +79,125 @@ impl LeaderUnitAttributesDialog {
             .begin()
             && let Some(leader) = self.working.as_mut()
         {
+            crate::accessibility::record_dialog(ui, LEADER_UNIT_ATTRIBUTES_WINDOW);
             let attrs = &mut leader.unit_attributes;
             ui.text(format!("Standard: {}", self.standard_name));
-            ui.checkbox("Use Standards Notation", &mut attrs.use_standards_notation);
+            crate::accessibility::checkbox(
+                ui,
+                "Use Standards Notation",
+                &mut attrs.use_standards_notation,
+                true,
+            );
             ui.separator();
 
-            let primary_disabled = ui.begin_disabled(attrs.use_standards_notation);
+            let primary_enabled = !attrs.use_standards_notation;
+            let primary_disabled = ui.begin_disabled(!primary_enabled);
             ui.text("Primary Units");
             combo_str(
                 ui,
                 "Linear##primary",
                 &mut attrs.primary_linear_units,
                 &LINEAR_UNITS,
+                primary_enabled,
             );
             combo_str(
                 ui,
                 "Decimal##primary",
                 &mut attrs.primary_decimal_marker,
                 &DECIMAL_MARKERS,
+                primary_enabled,
             );
-            ui.checkbox("Unit String##primary", &mut attrs.primary_unit_string);
+            crate::accessibility::checkbox(
+                ui,
+                "Unit String##primary",
+                &mut attrs.primary_unit_string,
+                primary_enabled,
+            );
             ui.same_line();
-            ui.checkbox("Leading Zeros##primary", &mut attrs.primary_leading_zeros);
+            crate::accessibility::checkbox(
+                ui,
+                "Leading Zeros##primary",
+                &mut attrs.primary_leading_zeros,
+                primary_enabled,
+            );
             ui.same_line();
-            ui.checkbox("Trailing Zeros##primary", &mut attrs.primary_trailing_zeros);
+            crate::accessibility::checkbox(
+                ui,
+                "Trailing Zeros##primary",
+                &mut attrs.primary_trailing_zeros,
+                primary_enabled,
+            );
             ui.separator();
-            ui.checkbox("Alternate Units", &mut attrs.alternate_units_enabled);
+            crate::accessibility::checkbox(
+                ui,
+                "Alternate Units",
+                &mut attrs.alternate_units_enabled,
+                primary_enabled,
+            );
             drop(primary_disabled);
 
-            let alt_disabled =
-                ui.begin_disabled(attrs.use_standards_notation || !attrs.alternate_units_enabled);
+            let alt_enabled = !attrs.use_standards_notation && attrs.alternate_units_enabled;
+            let alt_disabled = ui.begin_disabled(!alt_enabled);
             combo_str(
                 ui,
                 "Linear##alt",
                 &mut attrs.alternate_linear_units,
                 &LINEAR_UNITS,
+                alt_enabled,
             );
             combo_str(
                 ui,
                 "Decimal##alt",
                 &mut attrs.alternate_decimal_marker,
                 &DECIMAL_MARKERS,
+                alt_enabled,
             );
-            ui.checkbox("Unit String##alt", &mut attrs.alternate_unit_string);
+            crate::accessibility::checkbox(
+                ui,
+                "Unit String##alt",
+                &mut attrs.alternate_unit_string,
+                alt_enabled,
+            );
             ui.same_line();
-            ui.checkbox("Leading Zeros##alt", &mut attrs.alternate_leading_zeros);
+            crate::accessibility::checkbox(
+                ui,
+                "Leading Zeros##alt",
+                &mut attrs.alternate_leading_zeros,
+                alt_enabled,
+            );
             ui.same_line();
-            ui.checkbox("Trailing Zeros##alt", &mut attrs.alternate_trailing_zeros);
+            crate::accessibility::checkbox(
+                ui,
+                "Trailing Zeros##alt",
+                &mut attrs.alternate_trailing_zeros,
+                alt_enabled,
+            );
             combo_str(
                 ui,
                 "Display Style",
                 &mut attrs.alternate_display_style,
                 &DISPLAY_STYLES,
+                alt_enabled,
             );
             let mut prec = usize::from(attrs.alternate_precision).min(PRECISIONS.len() - 1);
             ui.set_next_item_width(140.0);
-            if ui.combo_simple_string("Precision", &mut prec, &PRECISIONS) {
+            if crate::accessibility::combo_simple_string(
+                ui,
+                "Precision",
+                &mut prec,
+                &PRECISIONS,
+                alt_enabled,
+            ) {
                 attrs.alternate_precision = prec as u8;
             }
             drop(alt_disabled);
 
             ui.separator();
-            if ui.button("OK") {
+            if crate::accessibility::button(ui, "OK", [0., 0.], true) {
                 commit = true;
             }
             ui.same_line();
-            if ui.button("Cancel")
+            if crate::accessibility::button(ui, "Cancel", [0., 0.], true)
                 || (!ui.io().want_capture_keyboard && ui.is_key_pressed(imgui::Key::Escape))
             {
                 cancel = true;
@@ -166,13 +219,13 @@ impl LeaderUnitAttributesDialog {
     }
 }
 
-fn combo_str(ui: &Ui, label: &str, value: &mut String, choices: &[&str]) {
+fn combo_str(ui: &Ui, label: &str, value: &mut String, choices: &[&str], enabled: bool) {
     let mut index = choices
         .iter()
         .position(|c| *c == value.as_str())
         .unwrap_or(0);
     ui.set_next_item_width(140.0);
-    if ui.combo_simple_string(label, &mut index, choices) {
+    if crate::accessibility::combo_simple_string(ui, label, &mut index, choices, enabled) {
         *value = choices[index].to_owned();
     }
 }

@@ -101,6 +101,7 @@ impl GeneralTableSortDialog {
             .size([460.0, 290.0], imgui::Condition::FirstUseEver)
             .begin();
         if let Some(_win) = _token {
+            crate::accessibility::record_dialog(ui, SORT_TABLE_WINDOW);
             let cols = self.columns.clone();
             if sort_key_row(
                 ui,
@@ -152,7 +153,7 @@ impl GeneralTableSortDialog {
             );
 
             ui.separator();
-            if ui.button("OK") {
+            if crate::accessibility::button(ui, "OK", [0., 0.], true) {
                 let mut keys = Vec::new();
                 if let Some(col) = self.primary {
                     keys.push(TableSortKey {
@@ -176,7 +177,7 @@ impl GeneralTableSortDialog {
                 outcome = Some(SortTableOutcome::Accepted(keys));
             }
             ui.same_line();
-            if ui.button("Cancel") {
+            if crate::accessibility::button(ui, "Cancel", [0., 0.], true) {
                 self.open = false;
                 outcome = Some(SortTableOutcome::Cancelled);
             }
@@ -209,11 +210,12 @@ fn sort_key_row(
         .unwrap_or(NONE_LABEL);
     ui.set_next_item_width(180.0);
     if let Some(_combo) = ui.begin_combo(id, preview) {
-        if ui
+        let picked = ui
             .selectable_config(NONE_LABEL)
             .selected(selection.is_none())
-            .build()
-        {
+            .build();
+        crate::accessibility::record_list_item(ui, NONE_LABEL, true);
+        if picked {
             *selection = None;
             changed = true;
         }
@@ -221,23 +223,31 @@ fn sort_key_row(
             if excluded.contains(&idx) {
                 continue;
             }
-            if ui
+            let picked = ui
                 .selectable_config(col_name)
                 .selected(*selection == Some(idx))
-                .build()
-            {
+                .build();
+            crate::accessibility::record_list_item(ui, col_name, true);
+            if picked {
                 *selection = Some(idx);
                 *ascending = true;
                 changed = true;
             }
         }
     }
+    crate::accessibility::record_list_item(ui, label, enabled);
     ui.same_line();
-    if ui.radio_button_bool(format!("Ascending{id}-asc"), *ascending) {
+    if crate::accessibility::radio_button_bool(ui, &format!("Ascending{id}-asc"), *ascending, enabled)
+    {
         *ascending = true;
     }
     ui.same_line();
-    if ui.radio_button_bool(format!("Descending{id}-desc"), !*ascending) {
+    if crate::accessibility::radio_button_bool(
+        ui,
+        &format!("Descending{id}-desc"),
+        !*ascending,
+        enabled,
+    ) {
         *ascending = false;
     }
     drop(dis);
@@ -287,35 +297,41 @@ impl GeneralTableExportDialog {
             .size([480.0, 230.0], imgui::Condition::FirstUseEver)
             .begin();
         if let Some(_win) = _token {
+            crate::accessibility::record_dialog(ui, EXPORT_TABLE_WINDOW);
             ui.set_next_item_width(320.0);
             ui.input_text("File name", &mut self.file_name).build();
+            crate::accessibility::record_input(ui, "File name", true);
             ui.set_next_item_width(320.0);
             if let Some(_combo) = ui.begin_combo("Save as type", self.format.label()) {
                 for fmt in TableExportFormat::ALL {
-                    if ui
+                    let picked = ui
                         .selectable_config(fmt.label())
                         .selected(self.format == fmt)
-                        .build()
-                    {
+                        .build();
+                    crate::accessibility::record_list_item(ui, fmt.label(), true);
+                    if picked {
                         self.format = fmt;
                     }
                 }
             }
-            let table_name_dis = ui.begin_disabled(!self.format.is_workbook());
+            crate::accessibility::record_list_item(ui, "Save as type", true);
+            let table_name_enabled = self.format.is_workbook();
+            let table_name_dis = ui.begin_disabled(!table_name_enabled);
             ui.set_next_item_width(240.0);
             ui.input_text("Table Name", &mut self.table_name).build();
+            crate::accessibility::record_input(ui, "Table Name", table_name_enabled);
             drop(table_name_dis);
 
             ui.separator();
-            if ui.button("Options...") {
+            if crate::accessibility::button(ui, "Options...", [0., 0.], true) {
                 open_options = true;
             }
             ui.same_line();
-            if ui.button("Save") {
+            if crate::accessibility::button(ui, "Save", [0., 0.], true) {
                 self.open = false;
             }
             ui.same_line();
-            if ui.button("Cancel") {
+            if crate::accessibility::button(ui, "Cancel", [0., 0.], true) {
                 self.open = false;
             }
         }
@@ -392,34 +408,58 @@ impl GeneralTableExportOptions {
             .size([420.0, 380.0], imgui::Condition::FirstUseEver)
             .begin();
         if let Some(_win) = _token {
+            crate::accessibility::record_dialog(ui, EXPORT_OPTIONS_WINDOW);
             ui.text("Columns to Export");
             ui.child_window("##export-options-columns")
                 .size([380.0, 120.0])
                 .border(true)
                 .build(|| {
                     for (idx, (label, checked)) in self.columns.iter_mut().enumerate() {
-                        ui.checkbox(format!("{label}##export-col-{idx}"), checked);
+                        crate::accessibility::checkbox(
+                            ui,
+                            &format!("{label}##export-col-{idx}"),
+                            checked,
+                            true,
+                        );
                     }
                 });
             ui.separator();
             ui.text("Formatting");
-            ui.checkbox("Include title", &mut self.include_title);
-            let csv_dis = ui.begin_disabled(self.format.is_csv());
-            ui.checkbox("Apply cell formatting", &mut self.apply_cell_formatting);
-            ui.checkbox("Force cell to Text", &mut self.force_cell_to_text);
-            ui.checkbox("Autofit column width", &mut self.autofit_column_width);
+            crate::accessibility::checkbox(ui, "Include title", &mut self.include_title, true);
+            let fmt_enabled = !self.format.is_csv();
+            let csv_dis = ui.begin_disabled(!fmt_enabled);
+            crate::accessibility::checkbox(
+                ui,
+                "Apply cell formatting",
+                &mut self.apply_cell_formatting,
+                fmt_enabled,
+            );
+            crate::accessibility::checkbox(
+                ui,
+                "Force cell to Text",
+                &mut self.force_cell_to_text,
+                fmt_enabled,
+            );
+            crate::accessibility::checkbox(
+                ui,
+                "Autofit column width",
+                &mut self.autofit_column_width,
+                fmt_enabled,
+            );
             drop(csv_dis);
             ui.set_next_item_width(100.0);
             ui.input_text("Starting Cell", &mut self.starting_cell)
                 .build();
+            crate::accessibility::record_input(ui, "Starting Cell", true);
             ui.set_next_item_width(240.0);
             ui.input_text("Template", &mut self.template).build();
+            crate::accessibility::record_input(ui, "Template", true);
             ui.separator();
-            if ui.button("OK") {
+            if crate::accessibility::button(ui, "OK", [0., 0.], true) {
                 self.open = false;
             }
             ui.same_line();
-            if ui.button("Cancel") {
+            if crate::accessibility::button(ui, "Cancel", [0., 0.], true) {
                 self.open = false;
             }
         }

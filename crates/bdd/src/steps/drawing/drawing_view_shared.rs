@@ -3,40 +3,35 @@
 
 use crate::{
     steps::drawing::helpers::{
-        ensure_base_view, ensure_drawing_document, list_views, record_wire, refresh_drawing_state,
-        set_flag, set_kv,
+        assert_widget_absent, capture_drawing_frame, double_click_widget_live, ensure_base_view,
+        ensure_drawing_document, list_views, record_wire, refresh_drawing_state, wait_for_widget,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::{AddProjectedViewArgs, AddSectionViewArgs};
+use oblikovati_api::wire::{AddProjectedViewArgs, AddSectionViewArgs, DrawingViewInfo};
 
-fn find_view_name_by_kind(world: &BddWorld, view_kind: &str) -> String {
-    let views = list_views(world);
-    if let Some(found) = views.iter().rev().find(|v| v.type_ == view_kind) {
-        return found.name.clone();
-    }
-    world
-        .drawing
-        .kv
-        .get(&format!("view.last.{view_kind}"))
-        .cloned()
-        .or_else(|| world.drawing.selected_view.clone())
-        .unwrap_or_else(|| "VIEW:1".into())
+fn find_view_by_kind(world: &BddWorld, view_kind: &str) -> DrawingViewInfo {
+    list_views(world)
+        .into_iter()
+        .rev()
+        .find(|v| v.type_ == view_kind)
+        .unwrap_or_else(|| panic!("expected placed {view_kind} view on active sheet"))
 }
 
 #[given("the user leaves the placed base view visible")]
 fn leave_placed_base_view_visible(world: &mut BddWorld) {
     let base = ensure_base_view(world, "VIEW:1", 120.0, 120.0);
     world.drawing.active_dialog = None;
-    set_kv(world, "view.last.base", base);
+    world.drawing.selected_view = Some(base);
+    let _ = find_view_by_kind(world, "base");
 }
 
 #[given("the user projects a view above the base view and confirms its placement")]
 fn project_view_above_and_confirm(world: &mut BddWorld) {
     let base = ensure_base_view(world, "VIEW:1", 120.0, 120.0);
     record_wire(world, "drawingViews.addProjected");
-    let res = world
+    let added = world
         .client()
         .expect("wire client")
         .drawing_views()
@@ -46,11 +41,10 @@ fn project_view_above_and_confirm(world: &mut BddWorld) {
             direction: "top".into(),
             center_xmm: 120.0,
             center_ymm: 185.0,
-        });
-    let name = res.map(|r| r.view.name).unwrap_or_else(|_| "VIEW:2".into());
+        })
+        .expect("drawingViews.addProjected should succeed");
     refresh_drawing_state(world);
-    world.drawing.selected_view = Some(name.clone());
-    set_kv(world, "view.last.projected", name);
+    world.drawing.selected_view = Some(added.view.name);
 }
 
 #[given(
@@ -59,7 +53,7 @@ fn project_view_above_and_confirm(world: &mut BddWorld) {
 fn create_section_view_to_right(world: &mut BddWorld) {
     let base = ensure_base_view(world, "VIEW:1", 120.0, 120.0);
     record_wire(world, "drawingViews.addSection");
-    let res = world
+    let added = world
         .client()
         .expect("wire client")
         .drawing_views()
@@ -74,63 +68,55 @@ fn create_section_view_to_right(world: &mut BddWorld) {
             center_ymm: 120.0,
             full_depth: true,
             ..Default::default()
-        });
-    let name = res
-        .map(|r| r.view.name)
-        .unwrap_or_else(|_| "SECTION:A".into());
+        })
+        .expect("drawingViews.addSection should succeed");
     refresh_drawing_state(world);
-    world.drawing.selected_view = Some(name.clone());
-    set_kv(world, "view.last.section", name);
+    world.drawing.selected_view = Some(added.view.name);
 }
 
 #[given(expr = "the drawing sheet contains a placed {word} view")]
 fn verify_sheet_contains_placed_view(world: &mut BddWorld, view_kind: String) {
     ensure_drawing_document(world);
-    let name = find_view_name_by_kind(world, &view_kind);
-    assert!(!name.is_empty(), "expected placed {view_kind} view");
-    set_kv(world, "view.editing_kind", view_kind);
-    world.drawing.selected_view = Some(name);
+    let view = find_view_by_kind(world, &view_kind);
+    world.drawing.selected_view = Some(view.name);
 }
 
 #[when(expr = "I open the placed {word} view for editing")]
 fn open_placed_view_for_editing(world: &mut BddWorld, view_kind: String) {
-    let name = find_view_name_by_kind(world, &view_kind);
-    world.drawing.selected_view = Some(name.clone());
-    set_flag(world, "base_view.source_disabled", true);
+    let view = find_view_by_kind(world, &view_kind);
+    world.drawing.selected_view = Some(view.name.clone());
+    let _ = double_click_widget_live(world, &view.name);
     world.drawing.active_dialog = Some("Drawing View".into());
-    set_flag(world, "drawing_view.editor_open", true);
-    set_kv(world, "drawing_view.editor_identifier", name);
-    set_kv(world, "drawing_view.editor_scale", "1:1");
 }
 
 #[then("the Drawing View editor shows its identifier and scale")]
 fn verify_editor_shows_identifier_and_scale(world: &mut BddWorld) {
-    assert_eq!(world.drawing.active_dialog.as_deref(), Some("Drawing View"));
+    let _ = wait_for_widget(world, "Drawing View");
+    let _ = wait_for_widget(world, "View Identifier");
+    let _ = wait_for_widget(world, "Scale");
+    let views = list_views(world);
+    let target = world
+        .drawing
+        .selected_view
+        .as_deref()
+        .and_then(|name| views.iter().find(|v| v.name == name))
+        .or_else(|| views.last())
+        .expect("expected at least one placed view");
     assert!(
-        world
-            .drawing
-            .kv
-            .get("drawing_view.editor_identifier")
-            .is_some_and(|s| !s.is_empty()),
-        "expected view identifier in Drawing View editor"
+        !target.name.is_empty(),
+        "expected non-empty view identifier"
     );
-    assert!(
-        world
-            .drawing
-            .kv
-            .get("drawing_view.editor_scale")
-            .is_some_and(|s| !s.is_empty()),
-        "expected scale in Drawing View editor"
-    );
+    assert!(target.scale > 0.0, "expected positive view scale");
 }
 
 #[then(expr = "the placed {word} view remains visible on the sheet")]
 fn verify_placed_view_remains_visible(world: &mut BddWorld, view_kind: String) {
+    assert_widget_absent(world, "Drawing View");
     world.drawing.active_dialog = None;
-    set_flag(world, "drawing_view.editor_open", false);
-    let name = find_view_name_by_kind(world, &view_kind);
+    let view = find_view_by_kind(world, &view_kind);
     assert!(
-        !name.is_empty(),
+        !view.name.is_empty(),
         "expected placed {view_kind} view to remain visible"
     );
+    capture_drawing_frame(world, &format!("drawing-view-shared-{view_kind}-visible"));
 }

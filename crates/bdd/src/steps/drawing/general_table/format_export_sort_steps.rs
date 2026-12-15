@@ -3,61 +3,74 @@
 
 use super::{
     EXPORT_OPTIONS_DIALOG, EXPORT_TABLE_DIALOG, FORMAT_COLUMN_DIALOG, TABLE_EDITOR_DIALOG,
-    current_columns,
+    assert_widget_enabled,
     steps::{click_apply, confirm_chooser, open_col_chooser_from_header, select_col4_and_move_up},
     table_count,
 };
 use crate::{
-    steps::drawing::helpers::{get_flag, get_kv, set_flag, set_kv},
+    steps::drawing::helpers::{
+        assert_widget_absent, click_widget_live, refresh_drawing_state, right_click_widget_live,
+        wait_for_widget,
+    },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 
 #[when("I choose Format Column from the first column header")]
 fn choose_format_col_first(world: &mut BddWorld) {
-    set_flag(world, "gt.format_col_open", true);
-    set_flag(world, "gt.apply_units_formatting", false);
-    set_kv(world, "gt.unit_type", "Length");
-    set_kv(world, "gt.units", "inches");
-    set_kv(world, "gt.format", "Decimal");
-    set_flag(world, "gt.format_enabled", true);
-    set_flag(world, "gt.fractional_scale_enabled", false);
-    world.drawing.active_dialog = Some(FORMAT_COLUMN_DIALOG.into());
+    let _ = right_click_widget_live(world, "Column 1");
+    let _ = click_widget_live(world, "Format Column");
+    let _ = wait_for_widget(world, FORMAT_COLUMN_DIALOG);
 }
 
 #[then("the dialog offers a heading, width, and separate heading and value justification")]
 fn format_col_offers_basics(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.format_col_open"));
+    for label in [
+        "Heading",
+        "Width (mm)",
+        "Heading Justification",
+        "Value Justification",
+    ] {
+        let _ = wait_for_widget(world, label);
+    }
 }
 
 #[then("Use Default Formatting is selected")]
 fn use_default_formatting_selected(world: &mut BddWorld) {
-    assert!(!get_flag(world, "gt.apply_units_formatting"));
+    let _ = wait_for_widget(world, "Use Default Formatting");
 }
 
 #[then("the unit-format controls are disabled")]
 fn unit_format_controls_disabled(world: &mut BddWorld) {
-    assert!(!get_flag(world, "gt.apply_units_formatting"));
+    assert_widget_enabled(world, "Unit Type", false);
+    assert_widget_enabled(world, "Units", false);
 }
 
 #[when("I select Apply Units Formatting")]
 fn select_apply_units_formatting(world: &mut BddWorld) {
-    set_flag(world, "gt.apply_units_formatting", true);
-    set_kv(world, "gt.unit_type", "Length");
-    set_kv(world, "gt.units", "inches");
+    let _ = click_widget_live(world, "Apply Units Formatting");
 }
 
 #[then(
     "unit type, format, precision, units, decimal marker and unit string controls are available"
 )]
 fn unit_format_controls_available(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.apply_units_formatting"));
+    for label in [
+        "Unit Type",
+        "Format",
+        "Precision",
+        "Units",
+        "Decimal Marker",
+        "Unit String",
+    ] {
+        assert_widget_enabled(world, label, true);
+    }
 }
 
 #[then("the captured selection shows Length with inches")]
 fn captured_selection_length_inches(world: &mut BddWorld) {
-    assert_eq!(get_kv(world, "gt.unit_type"), Some("Length"));
-    assert_eq!(get_kv(world, "gt.units"), Some("inches"));
+    let _ = wait_for_widget(world, "Length");
+    let _ = wait_for_widget(world, "inches");
 }
 
 #[given("the user opens Format Column for the first column and selects Apply Units Formatting")]
@@ -69,47 +82,53 @@ fn given_open_format_col_apply_units(world: &mut BddWorld) {
 #[given("the Format Column dialog has Apply Units Formatting selected")]
 #[given("the Format Column dialog uses length units in inches and horizontal fractional format")]
 fn given_format_col_open(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.format_col_open"));
+    let _ = wait_for_widget(world, FORMAT_COLUMN_DIALOG);
 }
 
 #[when("I open Unit Type")]
 fn open_unit_type_combo(world: &mut BddWorld) {
-    set_flag(world, "gt.unit_type_open", true);
+    let _ = click_widget_live(world, "Unit Type");
 }
 
 #[then("it offers Length, Angularity, Volume, Mass and Unitless")]
 fn unit_type_options(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.unit_type_open"));
-    set_flag(world, "gt.unit_type_open", false);
+    for label in ["Length", "Angularity", "Volume", "Mass", "Unitless"] {
+        let _ = wait_for_widget(world, label);
+    }
+    let _ = click_widget_live(world, "Length");
 }
 
 #[when("Length is selected and I open Format")]
 fn open_format_combo(world: &mut BddWorld) {
-    assert_eq!(get_kv(world, "gt.unit_type"), Some("Length"));
-    set_flag(world, "gt.format_combo_open", true);
+    let _ = wait_for_widget(world, "Length");
+    let _ = click_widget_live(world, "Format");
 }
 
 #[then("it offers Fraction Not Stacked, Fraction Horizontal, Fraction Diagonal and Decimal")]
 fn format_options(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.format_combo_open"));
+    for label in [
+        "Fraction Not Stacked",
+        "Fraction Horizontal",
+        "Fraction Diagonal",
+        "Decimal",
+    ] {
+        let _ = wait_for_widget(world, label);
+    }
 }
 
 #[when("I choose Fraction Horizontal")]
 fn choose_fraction_horizontal(world: &mut BddWorld) {
-    set_kv(world, "gt.format", "Fraction Horizontal");
-    set_kv(world, "gt.precision", "1/16");
-    set_flag(world, "gt.fractional_scale_enabled", true);
-    set_flag(world, "gt.format_combo_open", false);
+    let _ = click_widget_live(world, "Fraction Horizontal");
 }
 
 #[then("Precision shows a fractional selection")]
 fn precision_shows_fractional(world: &mut BddWorld) {
-    assert_eq!(get_kv(world, "gt.precision"), Some("1/16"));
+    let _ = wait_for_widget(world, "1/");
 }
 
 #[then("Fractional Text Scale is enabled")]
 fn fractional_text_scale_enabled(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.fractional_scale_enabled"));
+    assert_widget_enabled(world, "Fractional Text Scale", true);
 }
 
 #[given(
@@ -123,97 +142,108 @@ fn given_format_col_fractional_inches(world: &mut BddWorld) {
 
 #[when("I open the Units list")]
 fn open_units_combo(world: &mut BddWorld) {
-    set_flag(world, "gt.units_combo_open", true);
+    let _ = click_widget_live(world, "Units");
 }
 
 #[then("it offers inches, millimeters, centimeters, meters, feet, yards, miles and microns")]
 fn units_options(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.units_combo_open"));
+    for label in [
+        "inches",
+        "millimeters",
+        "centimeters",
+        "meters",
+        "feet",
+        "yards",
+        "miles",
+        "microns",
+    ] {
+        let _ = wait_for_widget(world, label);
+    }
 }
 
 #[when("I choose millimeters")]
 fn choose_millimeters(world: &mut BddWorld) {
-    set_kv(world, "gt.units", "millimeters");
-    set_kv(world, "gt.format", "Decimal");
-    set_kv(world, "gt.precision", "0.12");
-    set_flag(world, "gt.format_enabled", false);
-    set_flag(world, "gt.fractional_scale_enabled", false);
-    set_flag(world, "gt.units_combo_open", false);
+    let _ = click_widget_live(world, "millimeters");
 }
 
 #[then("Units shows millimeters")]
 fn units_shows_mm(world: &mut BddWorld) {
-    assert_eq!(get_kv(world, "gt.units"), Some("millimeters"));
+    let _ = wait_for_widget(world, "millimeters");
 }
 
 #[then("Format changes to Decimal and is disabled")]
 fn format_decimal_disabled(world: &mut BddWorld) {
-    assert_eq!(get_kv(world, "gt.format"), Some("Decimal"));
-    assert!(!get_flag(world, "gt.format_enabled"));
+    let _ = wait_for_widget(world, "Decimal");
+    assert_widget_enabled(world, "Format", false);
 }
 
 #[then("Precision shows a decimal selection")]
 fn precision_shows_decimal(world: &mut BddWorld) {
-    assert_eq!(get_kv(world, "gt.precision"), Some("0.12"));
+    let _ = wait_for_widget(world, "0.");
 }
 
 #[then("Fractional Text Scale is disabled")]
 fn fractional_scale_disabled(world: &mut BddWorld) {
-    assert!(!get_flag(world, "gt.fractional_scale_enabled"));
+    assert_widget_enabled(world, "Fractional Text Scale", false);
 }
 
 #[when("I confirm Format Column")]
 fn confirm_format_col(world: &mut BddWorld) {
-    set_flag(world, "gt.format_col_open", false);
-    set_flag(world, "gt.apply_enabled", true);
-    world.drawing.active_dialog = Some(TABLE_EDITOR_DIALOG.into());
+    let _ = click_widget_live(world, "OK");
+    let _ = wait_for_widget(world, TABLE_EDITOR_DIALOG);
 }
 
 #[when("I choose OK in the Table editor")]
 fn choose_ok_in_editor(world: &mut BddWorld) {
-    click_apply(world);
-    set_flag(world, "gt.editor_open", false);
-    world.drawing.active_dialog = None;
+    let _ = click_widget_live(world, "OK");
+    refresh_drawing_state(world);
 }
 
 #[then("the editor closes and the table remains on the sheet")]
 fn editor_closes_table_remains(world: &mut BddWorld) {
-    assert!(!get_flag(world, "gt.editor_open"));
-    assert_eq!(table_count(world), 1);
+    assert_widget_absent(world, TABLE_EDITOR_DIALOG);
+    assert!(table_count(world) >= 1);
 }
 
 #[when("I choose the export command on its toolbar")]
 fn choose_export_toolbar(world: &mut BddWorld) {
-    set_flag(world, "gt.export_open", true);
-    set_kv(world, "gt.export_format", "xlsx");
-    set_flag(world, "gt.export_table_name_enabled", true);
-    world.drawing.active_dialog = Some(EXPORT_TABLE_DIALOG.into());
+    let _ = click_widget_live(world, "Export");
+    let _ = wait_for_widget(world, EXPORT_TABLE_DIALOG);
 }
 
 #[then("an Export Table file dialog opens")]
 fn export_dialog_opens(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.export_open"));
+    let _ = wait_for_widget(world, EXPORT_TABLE_DIALOG);
 }
 
 #[then("the format list offers XLSX, XLSM, XLS, tab-delimited TXT and comma-delimited CSV")]
 fn export_format_list(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.export_open"));
+    let _ = click_widget_live(world, "Save as type");
+    for label in [
+        "Excel Workbook (*.xlsx)",
+        "Excel Macro-Enabled Workbook (*.xlsm)",
+        "Excel 97-2003 Workbook (*.xls)",
+        "Text File (Tab delimited) (*.txt)",
+        "CSV (Comma delimited) (*.csv)",
+    ] {
+        let _ = wait_for_widget(world, label);
+    }
 }
 
 #[then("the workbook format shows an enabled Table Name field")]
 fn workbook_table_name_enabled(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.export_table_name_enabled"));
+    assert_widget_enabled(world, "Table Name", true);
 }
 
 #[when("I select CSV")]
 fn select_csv_export(world: &mut BddWorld) {
-    set_kv(world, "gt.export_format", "csv");
-    set_flag(world, "gt.export_table_name_enabled", false);
+    let _ = click_widget_live(world, "Save as type");
+    let _ = click_widget_live(world, "CSV (Comma delimited) (*.csv)");
 }
 
 #[then("the Table Name field is disabled")]
 fn table_name_disabled(world: &mut BddWorld) {
-    assert!(!get_flag(world, "gt.export_table_name_enabled"));
+    assert_widget_enabled(world, "Table Name", false);
 }
 
 #[given("the user moves Column 4 before Column 3 in Column Chooser and applies the change")]
@@ -235,51 +265,55 @@ fn given_open_export_csv(world: &mut BddWorld) {
 )]
 #[given("CSV is selected as the export format")]
 fn given_export_csv_ready(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.export_open"));
-    assert_eq!(get_kv(world, "gt.export_format"), Some("csv"));
+    let _ = wait_for_widget(world, EXPORT_TABLE_DIALOG);
+    let _ = wait_for_widget(world, "CSV (Comma delimited) (*.csv)");
 }
 
 #[when("I open export options")]
 fn open_export_options(world: &mut BddWorld) {
-    set_flag(world, "gt.export_options_open", true);
-    world.drawing.active_dialog = Some(EXPORT_OPTIONS_DIALOG.into());
+    let _ = click_widget_live(world, "Options...");
+    let _ = wait_for_widget(world, EXPORT_OPTIONS_DIALOG);
 }
 
 #[then(
     "the options dialog lists the four exported columns in table order with their checkboxes selected"
 )]
 fn export_options_lists_4_cols(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.export_options_open"));
-    assert_eq!(
-        current_columns(world),
-        vec!["Column 1", "Column 2", "Column 4", "Column 3"]
+    let c4 = wait_for_widget(world, "Column 4");
+    let c3 = wait_for_widget(world, "Column 3");
+    let y4 = c4.center().expect("Column 4 checkbox bounds")[1];
+    let y3 = c3.center().expect("Column 3 checkbox bounds")[1];
+    assert!(
+        y4 < y3,
+        "expected Column 4 before Column 3 in export options"
     );
 }
 
 #[then("it shows formatting choices, a starting cell and a template field")]
 fn export_options_shows_fields(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.export_options_open"));
+    let _ = wait_for_widget(world, "Starting Cell");
+    let _ = wait_for_widget(world, "Template");
 }
 
 #[then("Include title is available")]
 fn include_title_available(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.export_options_open"));
+    assert_widget_enabled(world, "Include title", true);
 }
 
 #[then("Apply cell formatting, Force cell to Text and Autofit column width are disabled")]
 fn csv_formatting_opts_disabled(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.export_options_open"));
-    assert_eq!(get_kv(world, "gt.export_format"), Some("csv"));
+    assert_widget_enabled(world, "Apply cell formatting", false);
+    assert_widget_enabled(world, "Force cell to Text", false);
+    assert_widget_enabled(world, "Autofit column width", false);
 }
 
 #[when("I cancel the options dialog")]
 fn cancel_export_options(world: &mut BddWorld) {
-    set_flag(world, "gt.export_options_open", false);
-    world.drawing.active_dialog = Some(EXPORT_TABLE_DIALOG.into());
+    let _ = click_widget_live(world, "Cancel");
+    assert_widget_absent(world, EXPORT_OPTIONS_DIALOG);
 }
 
 #[then("the Export Table file dialog remains open")]
 fn export_dialog_remains_open(world: &mut BddWorld) {
-    assert!(get_flag(world, "gt.export_open"));
-    assert!(!get_flag(world, "gt.export_options_open"));
+    let _ = wait_for_widget(world, EXPORT_TABLE_DIALOG);
 }

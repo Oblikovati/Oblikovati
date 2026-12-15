@@ -62,51 +62,77 @@ impl BaseViewDialog {
         let mut edited = false;
         let locked = self.editing_view.is_some();
         let source_disabled = ui.begin_disabled(locked);
-        edited |= self.source_choice(ui, state);
+        edited |= self.source_choice(ui, state, !locked);
         ui.same_line();
-        if crate::widget_abi::button(ui, "Browse...", [0., 0.]) {
+        if crate::accessibility::button(ui, "Browse...", [0., 0.], !locked) {
             self.modals.request_file_chooser();
         }
         drop(source_disabled);
         ui.separator();
         let state_disabled = ui.begin_disabled(locked);
-        ui.combo_simple_string("Model State", &mut self.model_state, &REPRESENTATIONS);
-        ui.combo_simple_string("Design View", &mut self.design_view, &REPRESENTATIONS);
+        crate::accessibility::combo_simple_string(
+            ui,
+            "Model State",
+            &mut self.model_state,
+            &REPRESENTATIONS,
+            !locked,
+        );
+        crate::accessibility::combo_simple_string(
+            ui,
+            "Design View",
+            &mut self.design_view,
+            &REPRESENTATIONS,
+            !locked,
+        );
         drop(state_disabled);
         ui.separator();
         let orient_labels = ORIENTATIONS.map(|(label, _)| label);
-        edited |= ui.combo_simple_string("Orientation", &mut self.orientation, &orient_labels);
+        edited |= crate::accessibility::combo_simple_string(
+            ui,
+            "Orientation",
+            &mut self.orientation,
+            &orient_labels,
+            true,
+        );
         ui.input_text("View Identifier", &mut self.view_name)
             .build();
-        if ui.checkbox("Toggle Label Visibility", &mut self.show_label) {
+        crate::accessibility::record_input(ui, "View Identifier", true);
+        if crate::accessibility::checkbox(ui, "Toggle Label Visibility", &mut self.show_label, true)
+        {
             edited = true;
         }
         ui.same_line();
-        if crate::widget_abi::button(ui, "Edit View Label", [0., 0.]) {
+        if crate::accessibility::button(ui, "Edit View Label", [0., 0.], true) {
             self.modals
                 .request_format_text(self.label_format.as_deref(), self.editing_is_detail);
         }
         let has_parent = self.editing_parent.is_some();
-        if has_parent && ui.checkbox("Scale from Base", &mut self.scale_from_base) {
+        if has_parent
+            && crate::accessibility::checkbox(ui, "Scale from Base", &mut self.scale_from_base, true)
+        {
             if self.scale_from_base {
                 self.scale = self.parent_scale;
                 self.scale_text = oblikovati_model::drawing::format_scale(self.parent_scale);
             }
             edited = true;
         }
-        let scale_disabled = ui.begin_disabled(has_parent && self.scale_from_base);
-        edited |= self.scale_control(ui);
+        let scale_enabled = !(has_parent && self.scale_from_base);
+        let scale_disabled = ui.begin_disabled(!scale_enabled);
+        edited |= self.scale_control(ui, scale_enabled);
         drop(scale_disabled);
-        if has_parent && ui.checkbox("Style from Base", &mut self.style_from_base) {
+        if has_parent
+            && crate::accessibility::checkbox(ui, "Style from Base", &mut self.style_from_base, true)
+        {
             edited = true;
         }
         ui.text("Style");
-        let style_disabled = ui.begin_disabled(has_parent && self.style_from_base);
+        let style_enabled = !(has_parent && self.style_from_base);
+        let style_disabled = ui.begin_disabled(!style_enabled);
         for (idx, (label, _)) in STYLES.iter().enumerate() {
             if idx > 0 {
                 ui.same_line();
             }
-            if ui.radio_button(label, &mut self.style, idx) {
+            if crate::accessibility::radio_button(ui, label, &mut self.style, idx, style_enabled) {
                 edited = true;
             }
         }
@@ -116,40 +142,70 @@ impl BaseViewDialog {
 
     pub(super) fn display_options_tab(&mut self, ui: &Ui) {
         if self.editing_is_projected {
-            if ui.checkbox("Align to Base", &mut self.align_to_base) {
+            if crate::accessibility::checkbox(ui, "Align to Base", &mut self.align_to_base, true) {
                 self.definition_in_base = !self.align_to_base;
             }
-            ui.checkbox("Orientation from Base", &mut self.orientation_from_base);
-            let align_locked = ui.begin_disabled(self.align_to_base);
-            ui.checkbox("Definition in Base View", &mut self.definition_in_base);
-            ui.combo_simple_string(
+            crate::accessibility::checkbox(
+                ui,
+                "Orientation from Base",
+                &mut self.orientation_from_base,
+                true,
+            );
+            let align_enabled = !self.align_to_base;
+            let align_locked = ui.begin_disabled(!align_enabled);
+            crate::accessibility::checkbox(
+                ui,
+                "Definition in Base View",
+                &mut self.definition_in_base,
+                align_enabled,
+            );
+            crate::accessibility::combo_simple_string(
+                ui,
                 "View Justification",
                 &mut self.view_justification,
                 &JUSTIFICATIONS,
+                align_enabled,
             );
             drop(align_locked);
             ui.separator();
         }
-        ui.checkbox("Thread Feature", &mut self.thread_feature);
-        ui.checkbox("Tangent Edges", &mut self.tangent_edges);
-        ui.checkbox("Interference Edges", &mut self.interference_edges);
+        crate::accessibility::checkbox(ui, "Thread Feature", &mut self.thread_feature, true);
+        crate::accessibility::checkbox(ui, "Tangent Edges", &mut self.tangent_edges, true);
+        crate::accessibility::checkbox(
+            ui,
+            "Interference Edges",
+            &mut self.interference_edges,
+            true,
+        );
         if !self.editing_is_projected {
-            ui.combo_simple_string(
+            crate::accessibility::combo_simple_string(
+                ui,
                 "View Justification",
                 &mut self.view_justification,
                 &JUSTIFICATIONS,
+                true,
             );
         }
     }
 
     pub(super) fn recovery_options_tab(&mut self, ui: &Ui) {
-        ui.checkbox("Include Surface Bodies", &mut self.surface_bodies);
-        ui.checkbox("Include Mesh Bodies", &mut self.mesh_bodies);
-        ui.checkbox("Include Work Features", &mut self.work_features);
-        ui.checkbox("Include Model Dimensions", &mut self.model_dimensions);
+        crate::accessibility::checkbox(
+            ui,
+            "Include Surface Bodies",
+            &mut self.surface_bodies,
+            true,
+        );
+        crate::accessibility::checkbox(ui, "Include Mesh Bodies", &mut self.mesh_bodies, true);
+        crate::accessibility::checkbox(ui, "Include Work Features", &mut self.work_features, true);
+        crate::accessibility::checkbox(
+            ui,
+            "Include Model Dimensions",
+            &mut self.model_dimensions,
+            true,
+        );
     }
 
-    fn source_choice(&mut self, ui: &Ui, state: &GuiCommandState) -> bool {
+    fn source_choice(&mut self, ui: &Ui, state: &GuiCommandState, enabled: bool) -> bool {
         let shown = self
             .source_path
             .as_deref()
@@ -165,48 +221,53 @@ impl BaseViewDialog {
             })
             .unwrap_or("Select a saved model");
         ui.set_next_item_width(220.);
-        let Some(_combo) = ui.begin_combo("File", shown) else {
-            return false;
-        };
-        let previous = (self.source, self.source_path.clone());
-        for row in state.documents.iter().filter(|row| row.type_ == "part") {
-            if ui
-                .selectable_config(&row.name)
-                .selected(Some(row.id) == self.source)
-                .build()
-            {
-                let saved = state
-                    .document_storage
-                    .get(&row.id)
-                    .and_then(|s| s.path.clone());
-                if saved.is_none() {
-                    self.unsaved_source_id = Some(row.id);
-                    self.modals.request_unsaved_warning(row.name.clone());
-                } else {
-                    self.source = Some(row.id);
-                    self.source_path = saved;
+        let mut changed = false;
+        if let Some(_combo) = ui.begin_combo("File", shown) {
+            let previous = (self.source, self.source_path.clone());
+            for row in state.documents.iter().filter(|row| row.type_ == "part") {
+                let picked = ui
+                    .selectable_config(&row.name)
+                    .selected(Some(row.id) == self.source)
+                    .build();
+                crate::accessibility::record_list_item(ui, &row.name, true);
+                if picked {
+                    let saved = state
+                        .document_storage
+                        .get(&row.id)
+                        .and_then(|s| s.path.clone());
+                    if saved.is_none() {
+                        self.unsaved_source_id = Some(row.id);
+                        self.modals.request_unsaved_warning(row.name.clone());
+                    } else {
+                        self.source = Some(row.id);
+                        self.source_path = saved;
+                    }
                 }
             }
+            changed = previous != (self.source, self.source_path.clone());
         }
-        previous != (self.source, self.source_path.clone())
+        crate::accessibility::record_list_item(ui, "File", enabled);
+        changed
     }
 
-    fn scale_control(&mut self, ui: &Ui) -> bool {
+    fn scale_control(&mut self, ui: &Ui, enabled: bool) -> bool {
         let mut changed = false;
         ui.set_next_item_width(140.);
         if let Some(_combo) = ui.begin_combo("Scale", &self.scale_text) {
             for (label, value) in SCALE_PRESETS {
-                if ui
+                let picked = ui
                     .selectable_config(label)
                     .selected((self.scale - value).abs() < 1e-6)
-                    .build()
-                {
+                    .build();
+                crate::accessibility::record_list_item(ui, label, true);
+                if picked {
                     self.scale = value;
                     self.scale_text = label.into();
                     changed = true;
                 }
             }
         }
+        crate::accessibility::record_list_item(ui, "Scale", enabled);
         changed
     }
 }

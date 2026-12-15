@@ -84,13 +84,13 @@ fn draw_overlay_context_menu(
     let Some(_popup) = ui.begin_popup(popup_id) else {
         return;
     };
-    if ui.menu_item("Edit Overlay") {
+    if crate::accessibility::menu_item(ui, "Edit Overlay") {
         view.edit_drawing_overlay = Some((parent_view.to_owned(), overlay_name.to_owned()));
     }
-    if ui.menu_item("Repeat Overlay") {
+    if crate::accessibility::menu_item(ui, "Repeat Overlay") {
         view.repeat_drawing_overlay = true;
     }
-    if ui.menu_item("Delete")
+    if crate::accessibility::menu_item(ui, "Delete")
         && let Some(drawing) = drawing_id
     {
         actions.push(GuiShellAction::DrawingOverlay(
