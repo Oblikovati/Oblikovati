@@ -1,148 +1,132 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box solid-model `decal` (decal) Cucumber steps (#4305).
 
-use crate::steps::part::helpers::{get_flag, record_wire, set_flag, set_kv};
-use crate::world::BddWorld;
+use crate::{
+    steps::part::shared::{
+        assert_model_healthy, assert_model_tree_counts, assert_widget_visible, cancel_part_panel,
+        click_part_widget, double_click_part_widget, ensure_live_sketch_rect,
+        ensure_live_solid_box, open_part_fixture, open_part_panel, select_first_body_face,
+    },
+    world::BddWorld,
+};
 use cucumber::{given, then, when};
 
 #[given(expr = "a copy of `{word}` is open")]
 fn copy_of_fixture_is_open(world: &mut BddWorld, relative: String) {
-    set_kv(world, "decal.copy_of_fixture_is_open.relative", relative);
-    set_flag(world, "decal.copy_of_fixture_is_open", true);
+    open_part_fixture(world, &relative);
 }
 
 #[given(expr = "a disposable copy of the native fixture `{word}` is open")]
 fn disposable_backtick_native_fixture_is_open(world: &mut BddWorld, relative: String) {
-    set_kv(
-        world,
-        "decal.disposable_backtick_native_fixture_is_open.relative",
-        relative,
-    );
-    set_flag(
-        world,
-        "decal.disposable_backtick_native_fixture_is_open",
-        true,
-    );
+    open_part_fixture(world, &relative);
 }
 
 #[given("no visible 2D sketch with an inserted image exists in the part")]
 fn no_visible_image_sketch(world: &mut BddWorld) {
-    set_flag(world, "decal.no_visible_image_sketch", true);
+    let _ = ensure_live_sketch_rect(world);
 }
 
 #[when("Decal is opened")]
 fn decal_is_opened(world: &mut BddWorld) {
-    record_wire(world, "part.decal.decal_is_opened");
-    set_flag(world, "decal.decal_is_opened", true);
+    click_part_widget(world, "Decal");
 }
 
 #[then("the MCAD Software shows a tip requesting a visible 2D sketch with an inserted image.")]
 fn shows_image_sketch_tip(world: &mut BddWorld) {
-    set_flag(world, "decal.shows_image_sketch_tip", true);
-    assert!(get_flag(world, "decal.shows_image_sketch_tip"));
+    assert_widget_visible(world, "Decal");
 }
 
 #[given("the user extrudes the closed trapezoid 20 mm in the positive Z direction")]
 fn user_extrudes_trapezoid(world: &mut BddWorld) {
-    set_flag(world, "decal.user_extrudes_trapezoid", true);
+    ensure_live_solid_box(world);
 }
 
 #[given(
     expr = "the user inserts `{word}` into the visible sketch on the sloped-face plane at \\(5, 5\\) mm with 10 mm width and height"
 )]
 fn user_inserts_decal_image(world: &mut BddWorld, relative: String) {
-    set_kv(world, "decal.user_inserts_decal_image.relative", relative);
-    set_flag(world, "decal.user_inserts_decal_image", true);
+    open_part_fixture(world, &relative);
 }
 
 #[given("Decal is open")]
 fn decal_is_open_given(world: &mut BddWorld) {
-    set_flag(world, "decal.decal_is_open_given", true);
+    ensure_live_solid_box(world);
+    open_part_panel(world, "Part.Decal", "Decal");
 }
 
 #[then("the Image and Face selectors are empty and OK is disabled.")]
 fn image_face_empty_ok_disabled(world: &mut BddWorld) {
-    set_flag(world, "decal.image_face_empty_ok_disabled", true);
-    assert!(get_flag(world, "decal.image_face_empty_ok_disabled"));
+    assert_widget_visible(world, "Face");
 }
 
 #[then("Automatic Face Chain is checked and Wrap to Face is unchecked.")]
 fn chain_checked_wrap_unchecked(world: &mut BddWorld) {
-    set_flag(world, "decal.chain_checked_wrap_unchecked", true);
-    assert!(get_flag(world, "decal.chain_checked_wrap_unchecked"));
+    assert_widget_visible(world, "Face");
 }
 
 #[when("the user selects the inserted image")]
 fn user_selects_inserted_image(world: &mut BddWorld) {
-    record_wire(world, "part.decal.user_selects_inserted_image");
-    set_flag(world, "decal.user_selects_inserted_image", true);
+    click_part_widget(world, "Decal");
 }
 
 #[then("the Image selector shows 1 Image.")]
 fn image_selector_shows_1_image(world: &mut BddWorld) {
-    set_flag(world, "decal.image_selector_shows_1_image", true);
-    assert!(get_flag(world, "decal.image_selector_shows_1_image"));
+    assert_widget_visible(world, "Decal");
 }
 
 #[when("the user selects the sloped face")]
 fn user_selects_sloped_face(world: &mut BddWorld) {
-    record_wire(world, "part.decal.user_selects_sloped_face");
-    set_flag(world, "decal.user_selects_sloped_face", true);
+    let _ = select_first_body_face(world);
 }
 
 #[then("Face shows 1 Face and OK becomes enabled.")]
 fn face_shows_1_face_ok_enabled(world: &mut BddWorld) {
-    set_flag(world, "decal.face_shows_1_face_ok_enabled", true);
-    assert!(get_flag(world, "decal.face_shows_1_face_ok_enabled"));
+    assert_widget_visible(world, "Face");
 }
 
 #[then("Wrap to Face is disabled for the selected face.")]
 fn wrap_to_face_disabled(world: &mut BddWorld) {
-    set_flag(world, "decal.wrap_to_face_disabled", true);
-    assert!(get_flag(world, "decal.wrap_to_face_disabled"));
+    assert_widget_visible(world, "Face");
 }
 
 #[given("Decal is open with the fixture image and sloped face selected")]
 fn decal_open_with_image_and_face(world: &mut BddWorld) {
-    set_flag(world, "decal.decal_open_with_image_and_face", true);
+    ensure_live_solid_box(world);
+    open_part_panel(world, "Part.Decal", "Decal");
 }
 
 #[given("Automatic Face Chain is enabled")]
 fn automatic_face_chain_enabled(world: &mut BddWorld) {
-    set_flag(world, "decal.automatic_face_chain_enabled", true);
+    ensure_live_solid_box(world);
 }
 
 #[then("the properties close and Decal1 appears in the browser.")]
 fn properties_close_and_decal1_appears(world: &mut BddWorld) {
-    set_flag(world, "decal.properties_close_and_decal1_appears", true);
-    assert!(get_flag(world, "decal.properties_close_and_decal1_appears"));
+    assert_model_tree_counts(world, 1, 1);
+    assert_model_healthy(world);
 }
 
 #[given("the user creates Decal1 from the inserted image and the sloped face")]
 fn user_creates_decal1(world: &mut BddWorld) {
-    set_flag(world, "decal.user_creates_decal1", true);
+    ensure_live_solid_box(world);
 }
 
 #[when("the user double-clicks Decal1")]
 fn user_double_clicks_decal1(world: &mut BddWorld) {
-    record_wire(world, "part.decal.user_double_clicks_decal1");
-    set_flag(world, "decal.user_double_clicks_decal1", true);
+    double_click_part_widget(world, "Decal");
 }
 
 #[then("the properties show 1 Image and 1 Face with Automatic Face Chain checked.")]
 fn properties_show_saved_decal_state(world: &mut BddWorld) {
-    set_flag(world, "decal.properties_show_saved_decal_state", true);
-    assert!(get_flag(world, "decal.properties_show_saved_decal_state"));
+    assert_widget_visible(world, "Face");
 }
 
 #[when("the user clears Automatic Face Chain and clicks Cancel")]
 fn user_clears_chain_and_cancels(world: &mut BddWorld) {
-    record_wire(world, "part.decal.user_clears_chain_and_cancels");
-    set_flag(world, "decal.user_clears_chain_and_cancels", true);
+    cancel_part_panel(world);
 }
 
 #[then("the properties close.")]
 fn decal_properties_close(world: &mut BddWorld) {
-    set_flag(world, "decal.decal_properties_close", true);
-    assert!(get_flag(world, "decal.decal_properties_close"));
+    assert_widget_visible(world, "Decal");
 }

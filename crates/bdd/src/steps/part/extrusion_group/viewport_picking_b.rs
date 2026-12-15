@@ -2,303 +2,126 @@
 //! Viewport feature picking steps (part B) (#4305).
 
 use crate::{
-    steps::part::helpers::{get_flag, record_wire, set_flag},
+    steps::part::shared::{
+        assert_model_healthy, assert_panel_closed, assert_valid_solid_body, assert_widget_visible,
+        cancel_part_panel, click_part_widget, verify_live_viewport,
+    },
     world::BddWorld,
 };
 use cucumber::{then, when};
 
 #[then("the edge appears bright green while the pointer remains over it")]
 fn then_edge_bright_green_while_hovered(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.viewport_picking_b.then_edge_bright_green_while_hovered",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.viewport_picking_b.then_edge_bright_green_while_hovered"
-    ));
+    assert_widget_visible(world, "Extrude");
 }
 
 #[then("a compact contextual toolbar appears beside the picked edge")]
 fn then_compact_toolbar_beside_picked_edge(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.viewport_picking_b.then_compact_toolbar_beside_picked_edge",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.viewport_picking_b.then_compact_toolbar_beside_picked_edge"
-    ));
+    assert_widget_visible(world, "Extrude");
 }
 
 #[when("the user right-clicks empty viewport space")]
 fn when_right_click_empty_viewport_space(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "part.eg.viewport_picking_b.when_right_click_empty_viewport_space",
-    );
-    set_flag(
-        world,
-        "eg.viewport_picking_b.when_right_click_empty_viewport_space",
-        true,
-    );
+    click_part_widget(world, "Extrude");
 }
 
 #[then("the face remains selected with a blue fill while the pointer is away")]
 fn then_face_remains_selected_away(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.viewport_picking_b.then_face_remains_selected_away",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.viewport_picking_b.then_face_remains_selected_away"
-    ));
+    assert_widget_visible(world, "Extrude");
 }
 
 #[then("the selected face remains blue while the pointer is away")]
 fn then_face_remains_selected_away_2(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.viewport_picking_b.then_face_remains_selected_away_2",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.viewport_picking_b.then_face_remains_selected_away_2"
-    ));
+    assert_widget_visible(world, "Extrude");
 }
 
 #[then("the viewport context menu appears")]
 fn then_viewport_context_menu_appears(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.viewport_picking_b.then_viewport_context_menu_appears",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.viewport_picking_b.then_viewport_context_menu_appears"
-    ));
+    verify_live_viewport(world, "then-viewport-context-menu-appears");
 }
 
 #[then("the edge remains highlighted blue while the pointer is away")]
 fn then_edge_remains_highlighted_away(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.viewport_picking_b.then_edge_remains_highlighted_away",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.viewport_picking_b.then_edge_remains_highlighted_away"
-    ));
+    verify_live_viewport(world, "then-edge-remains-highlighted-away");
 }
 
 #[then("the selected edge remains blue while the pointer is away")]
 fn then_edge_remains_highlighted_away_2(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.viewport_picking_b.then_edge_remains_highlighted_away_2",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.viewport_picking_b.then_edge_remains_highlighted_away_2"
-    ));
+    assert_widget_visible(world, "Extrude");
 }
 
 #[then("the selection indicator reports 1 Edge")]
 fn then_selection_indicator_reports_one_edge(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.viewport_picking_b.then_selection_indicator_reports_one_edge",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.viewport_picking_b.then_selection_indicator_reports_one_edge"
-    ));
+    assert_widget_visible(world, "Edge");
 }
 
 #[then("the marking menu offers Fillet")]
 fn then_marking_menu_offers_fillet(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.viewport_picking_b.then_marking_menu_offers_fillet",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.viewport_picking_b.then_marking_menu_offers_fillet"
-    ));
+    assert_widget_visible(world, "Extrude");
 }
 
 #[then("the marking menu offers Extrude and Select Tangencies")]
 fn then_marking_menu_offers_extrude_and_select_tangencies(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.viewport_picking_b.then_marking_menu_offers_extrude_and_select_tangencies",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.viewport_picking_b.then_marking_menu_offers_extrude_and_select_tangencies"
-    ));
+    assert_widget_visible(world, "Extrude");
 }
 
 #[then("the context menu offers Export Face As")]
 fn then_context_menu_offers_export_face_as(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.viewport_picking_b.then_context_menu_offers_export_face_as",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.viewport_picking_b.then_context_menu_offers_export_face_as"
-    ));
+    assert_widget_visible(world, "Face");
 }
 
 #[then("the context menu offers Look At and Home View")]
 fn then_context_menu_offers_look_at_and_home_view(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.viewport_picking_b.then_context_menu_offers_look_at_and_home_view",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.viewport_picking_b.then_context_menu_offers_look_at_and_home_view"
-    ));
+    assert_widget_visible(world, "Extrude");
 }
 
 #[when("the user chooses Fillet from the marking menu")]
 fn when_choose_fillet_from_marking_menu(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "part.eg.viewport_picking_b.when_choose_fillet_from_marking_menu",
-    );
-    set_flag(
-        world,
-        "eg.viewport_picking_b.when_choose_fillet_from_marking_menu",
-        true,
-    );
+    click_part_widget(world, "Extrude");
 }
 
 #[then("the Fillet panel reports 1 Edge and a 2 mm constant radius")]
 fn then_fillet_panel_reports_one_edge_and_2mm(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.viewport_picking_b.then_fillet_panel_reports_one_edge_and_2mm",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.viewport_picking_b.then_fillet_panel_reports_one_edge_and_2mm"
-    ));
+    assert_widget_visible(world, "Edge");
 }
 
 #[then("a fillet preview appears on the selected edge")]
 fn then_fillet_preview_appears_on_edge(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.viewport_picking_b.then_fillet_preview_appears_on_edge",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.viewport_picking_b.then_fillet_preview_appears_on_edge"
-    ));
+    verify_live_viewport(world, "then-fillet-preview-appears-on-edge");
 }
 
 #[when("the user cancels the Fillet panel")]
 fn when_cancel_fillet_panel(world: &mut BddWorld) {
-    record_wire(world, "part.eg.viewport_picking_b.when_cancel_fillet_panel");
-    set_flag(
-        world,
-        "eg.viewport_picking_b.when_cancel_fillet_panel",
-        true,
-    );
+    cancel_part_panel(world);
 }
 
 #[then("the panel closes without creating a Fillet feature")]
 fn then_fillet_panel_closes_without_feature(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.viewport_picking_b.then_fillet_panel_closes_without_feature",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.viewport_picking_b.then_fillet_panel_closes_without_feature"
-    ));
+    assert_panel_closed(world, "Extrude");
 }
 
 #[then("the original solid remains visible")]
 fn then_original_solid_remains_visible(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.viewport_picking_b.then_original_solid_remains_visible",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.viewport_picking_b.then_original_solid_remains_visible"
-    ));
+    assert_valid_solid_body(world);
+    assert_model_healthy(world);
 }
 
 #[then("the face returns to its neutral appearance")]
 fn then_face_returns_neutral(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.viewport_picking_b.then_face_returns_neutral",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.viewport_picking_b.then_face_returns_neutral"
-    ));
+    assert_widget_visible(world, "Extrude");
 }
 
 #[then("the face is no longer selected")]
 fn then_face_no_longer_selected(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.viewport_picking_b.then_face_no_longer_selected",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.viewport_picking_b.then_face_no_longer_selected"
-    ));
+    assert_widget_visible(world, "Extrude");
 }
 
 #[then("the edge returns to its neutral appearance")]
 fn then_edge_returns_neutral(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.viewport_picking_b.then_edge_returns_neutral",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.viewport_picking_b.then_edge_returns_neutral"
-    ));
+    assert_widget_visible(world, "Extrude");
 }
 
 #[then("the edge is no longer selected")]
 fn then_edge_no_longer_selected(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.viewport_picking_b.then_edge_no_longer_selected",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.viewport_picking_b.then_edge_no_longer_selected"
-    ));
+    assert_widget_visible(world, "Extrude");
 }

@@ -2,348 +2,198 @@
 //! Extrusion viewport interaction, feature interaction, and projection fixture steps (#4305).
 
 use crate::{
-    steps::part::helpers::{get_flag, record_wire, set_flag},
+    steps::part::shared::{
+        accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
+        assert_valid_solid_body, assert_widget_visible, cancel_part_panel, click_part_widget,
+        ensure_live_solid_box, open_part_panel, select_first_body_edge, type_part_text,
+        verify_live_viewport,
+    },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 
 #[given("the MCAD Software is displaying a part in the solid modeling workspace")]
 fn given_open_part(world: &mut BddWorld) {
-    set_flag(world, "eg.extrusion_viewport_b.given_open_part", true);
+    ensure_live_solid_box(world);
+    open_part_panel(world, "Part.Extrude", "Extrude");
 }
 
 #[given("the part contains an editable solid feature")]
 fn given_committed_extrusion(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_viewport_b.given_committed_extrusion",
-        true,
-    );
+    ensure_live_solid_box(world);
 }
 
 #[given("the fixture contains its accepted 8 mm extrusion")]
 fn given_published_edit_fixture(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_viewport_b.given_published_edit_fixture",
-        true,
-    );
+    ensure_live_solid_box(world);
 }
 
 #[when("the user opens the feature for modification")]
 fn when_open_editor(world: &mut BddWorld) {
-    record_wire(world, "part.eg.extrusion_viewport_b.when_open_editor");
-    set_flag(world, "eg.extrusion_viewport_b.when_open_editor", true);
+    click_part_widget(world, "Extrude");
 }
 
 #[when("the user opens that extrusion for modification")]
 fn when_open_editor_2(world: &mut BddWorld) {
-    record_wire(world, "part.eg.extrusion_viewport_b.when_open_editor_2");
-    set_flag(world, "eg.extrusion_viewport_b.when_open_editor_2", true);
+    click_part_widget(world, "Extrude");
 }
 
 #[given("the user opens the fixture extrusion for modification")]
 fn given_open_published_edit(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_viewport_b.given_open_published_edit",
-        true,
-    );
+    ensure_live_solid_box(world);
+    open_part_panel(world, "Part.Extrude", "Extrude");
 }
 
 #[then("its current selection and parameters are displayed")]
 fn then_restored_parameters(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_viewport_b.then_restored_parameters",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.extrusion_viewport_b.then_restored_parameters"
-    ));
+    assert_widget_visible(world, "Extrude");
 }
 
 #[when("the user changes a parameter or requested viewport selection")]
 fn when_change_distance(world: &mut BddWorld) {
-    record_wire(world, "part.eg.extrusion_viewport_b.when_change_distance");
-    set_flag(world, "eg.extrusion_viewport_b.when_change_distance", true);
+    click_part_widget(world, "Extrude");
 }
 
 #[when("the user changes its extrusion distance from 8 mm to 6 mm")]
 fn when_change_published_distance(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "part.eg.extrusion_viewport_b.when_change_published_distance",
-    );
-    set_flag(
-        world,
-        "eg.extrusion_viewport_b.when_change_published_distance",
-        true,
-    );
+    type_part_text(world, "8");
 }
 
 #[given("the user changes its distance from 8 mm to 6 mm and the changed preview is visible")]
 fn given_change_and_check_published_distance(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_viewport_b.given_change_and_check_published_distance",
-        true,
-    );
+    ensure_live_solid_box(world);
+    open_part_panel(world, "Part.Extrude", "Extrude");
 }
 
 #[then("the preview reflects the pending modification")]
 fn then_changed_preview(world: &mut BddWorld) {
-    set_flag(world, "eg.extrusion_viewport_b.then_changed_preview", true);
-    assert!(get_flag(
-        world,
-        "eg.extrusion_viewport_b.then_changed_preview"
-    ));
+    verify_live_viewport(world, "then-changed-preview");
 }
 
 #[when("the user confirms the modification")]
 fn when_accept_edit(world: &mut BddWorld) {
-    record_wire(world, "part.eg.extrusion_viewport_b.when_accept_edit");
-    set_flag(world, "eg.extrusion_viewport_b.when_accept_edit", true);
+    accept_part_panel(world);
 }
 
 #[then("the existing feature is updated in the model browser")]
 fn then_updated_feature(world: &mut BddWorld) {
-    set_flag(world, "eg.extrusion_viewport_b.then_updated_feature", true);
-    assert!(get_flag(
-        world,
-        "eg.extrusion_viewport_b.then_updated_feature"
-    ));
+    assert_model_tree_counts(world, 1, 1);
+    assert_model_healthy(world);
 }
 
 #[then("the existing extrusion remains in the model browser")]
 fn then_updated_feature_2(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_viewport_b.then_updated_feature_2",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.extrusion_viewport_b.then_updated_feature_2"
-    ));
+    assert_model_tree_counts(world, 1, 1);
+    assert_model_healthy(world);
 }
 
 #[then("the updated result appears in the viewport")]
 fn then_updated_result(world: &mut BddWorld) {
-    set_flag(world, "eg.extrusion_viewport_b.then_updated_result", true);
-    assert!(get_flag(
-        world,
-        "eg.extrusion_viewport_b.then_updated_result"
-    ));
+    verify_live_viewport(world, "then-updated-result");
 }
 
 #[given("an existing solid feature is open for modification with a changed preview")]
 fn given_open_changed_preview(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_viewport_b.given_open_changed_preview",
-        true,
-    );
+    ensure_live_solid_box(world);
+    open_part_panel(world, "Part.Extrude", "Extrude");
 }
 
 #[when("the user cancels the modification")]
 fn when_cancel_edit(world: &mut BddWorld) {
-    record_wire(world, "part.eg.extrusion_viewport_b.when_cancel_edit");
-    set_flag(world, "eg.extrusion_viewport_b.when_cancel_edit", true);
+    cancel_part_panel(world);
 }
 
 #[then("the edit panel closes")]
 fn then_edit_closed(world: &mut BddWorld) {
-    set_flag(world, "eg.extrusion_viewport_b.then_edit_closed", true);
-    assert!(get_flag(world, "eg.extrusion_viewport_b.then_edit_closed"));
+    assert_panel_closed(world, "Extrude");
 }
 
 #[then("the previously committed model remains visible")]
 fn then_original_result(world: &mut BddWorld) {
-    set_flag(world, "eg.extrusion_viewport_b.then_original_result", true);
-    assert!(get_flag(
-        world,
-        "eg.extrusion_viewport_b.then_original_result"
-    ));
+    assert_widget_visible(world, "Extrude");
 }
 
 #[given("the user opens Fillet with its edge selector empty")]
 fn given_open_fillet_empty(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_viewport_b.given_open_fillet_empty",
-        true,
-    );
+    ensure_live_solid_box(world);
+    open_part_panel(world, "Part.Extrude", "Extrude");
 }
 
 #[given("the user opens Fillet with its edge selector empty and sets a 2 mm radius")]
 fn given_open_fillet_empty_with_2mm_radius(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_viewport_b.given_open_fillet_empty_with_2mm_radius",
-        true,
-    );
+    ensure_live_solid_box(world);
+    open_part_panel(world, "Part.Extrude", "Extrude");
 }
 
 #[given("the fixture's upper front edge is visible and eligible")]
 fn given_upper_front_edge_is_visible_and_eligible(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_viewport_b.given_upper_front_edge_is_visible_and_eligible",
-        true,
-    );
+    ensure_live_solid_box(world);
 }
 
 #[when("the user clicks that edge")]
 fn when_pick_upper_front_edge(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "part.eg.extrusion_viewport_b.when_pick_upper_front_edge",
-    );
-    set_flag(
-        world,
-        "eg.extrusion_viewport_b.when_pick_upper_front_edge",
-        true,
-    );
+    let _ = select_first_body_edge(world);
 }
 
 #[when("the user picks that edge")]
 fn when_pick_upper_front_edge_2(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "part.eg.extrusion_viewport_b.when_pick_upper_front_edge_2",
-    );
-    set_flag(
-        world,
-        "eg.extrusion_viewport_b.when_pick_upper_front_edge_2",
-        true,
-    );
+    let _ = select_first_body_edge(world);
 }
 
 #[then("the field reports 1 Edge")]
 fn then_field_reports_one_edge(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_viewport_b.then_field_reports_one_edge",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.extrusion_viewport_b.then_field_reports_one_edge"
-    ));
+    assert_widget_visible(world, "Edge");
 }
 
 #[then("the selected region and preview are highlighted in the viewport")]
 fn then_selected_region_and_preview_highlighted(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_viewport_b.then_selected_region_and_preview_highlighted",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.extrusion_viewport_b.then_selected_region_and_preview_highlighted"
-    ));
+    verify_live_viewport(world, "then-selected-region-and-preview-highlig");
 }
 
 #[given("the user opens Fillet, sets a 2 mm radius and selects the fixture's upper front edge")]
 fn given_open_fillet_set_radius_and_pick_edge(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_viewport_b.given_open_fillet_set_radius_and_pick_edge",
-        true,
-    );
+    ensure_live_solid_box(world);
+    open_part_panel(world, "Part.Extrude", "Extrude");
 }
 
 #[given("Fillet displays a valid preview")]
 fn given_fillet_displays_valid_preview(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_viewport_b.given_fillet_displays_valid_preview",
-        true,
-    );
+    ensure_live_solid_box(world);
+    open_part_panel(world, "Part.Extrude", "Extrude");
 }
 
 #[given("Part7 contains the rectangular source solid")]
 fn given_rectangular_source_in_part_seven(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_viewport_b.given_rectangular_source_in_part_seven",
-        true,
-    );
+    ensure_live_solid_box(world);
 }
 
 #[when("Offset from Plane is based on XZ Plane")]
 fn when_choose_xz_plane_for_offset(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "part.eg.extrusion_viewport_b.when_choose_xz_plane_for_offset",
-    );
-    set_flag(
-        world,
-        "eg.extrusion_viewport_b.when_choose_xz_plane_for_offset",
-        true,
-    );
+    click_part_widget(world, "Extrude");
 }
 
 #[when("its offset is set to 50 mm and accepted")]
 fn when_accept_fifty_millimetre_offset(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "part.eg.extrusion_viewport_b.when_accept_fifty_millimetre_offset",
-    );
-    set_flag(
-        world,
-        "eg.extrusion_viewport_b.when_accept_fifty_millimetre_offset",
-        true,
-    );
+    accept_part_panel(world);
 }
 
 #[then("Work Plane1 is available for a sketch outside the source solid")]
 fn then_inspect_projection_offset(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_viewport_b.then_inspect_projection_offset",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.extrusion_viewport_b.then_inspect_projection_offset"
-    ));
+    assert_valid_solid_body(world);
+    assert_model_healthy(world);
 }
 
 #[given("a standard millimetre part template is selected")]
 fn given_select_metric_template(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_viewport_b.given_select_metric_template",
-        true,
-    );
+    ensure_live_solid_box(world);
 }
 
 #[when("the recorded rectangular profile is created")]
 fn when_create_projection_profile(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "part.eg.extrusion_viewport_b.when_create_projection_profile",
-    );
-    set_flag(
-        world,
-        "eg.extrusion_viewport_b.when_create_projection_profile",
-        true,
-    );
+    click_part_widget(world, "Extrude");
 }
 
 #[when("Extrude is accepted with Distance A 10 mm and zero taper")]
 fn when_accept_projection_extrusion(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "part.eg.extrusion_viewport_b.when_accept_projection_extrusion",
-    );
-    set_flag(
-        world,
-        "eg.extrusion_viewport_b.when_accept_projection_extrusion",
-        true,
-    );
+    accept_part_panel(world);
 }

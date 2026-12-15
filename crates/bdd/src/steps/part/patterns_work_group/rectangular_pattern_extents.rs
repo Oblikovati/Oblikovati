@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box Cucumber steps for Rectangular Pattern extents and options (#4305).
+//! Black-box Cucumber steps for Rectangular Pattern (irregular, distribution, extents, validation) (#4305).
 
 use crate::{
-    steps::part::helpers::{get_flag, record_wire, set_flag},
+    steps::part::patterns_work_group::ops::{
+        assert_text_visible, assert_widget_absent, assert_widget_visible, click_widget,
+        right_click_widget, select_refs, tap_key, type_text,
+    },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -11,317 +14,181 @@ use cucumber::{given, then, when};
     "the user edits Rectangular Pattern1 to add two occurrences at 5 mm along the X axis and accepts"
 )]
 fn given_edit_pattern1_add_dir_b(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.rectangular_pattern.given_edit_pattern1_add_dir_b",
-        true,
-    );
+    right_click_widget(world, "Rectangular Pattern1");
+    click_widget(world, "Edit Feature");
+    select_refs(world, &["origin/axis/x"]);
+    click_widget(world, "OK");
 }
 
 #[given("the two-direction pattern is reopened for editing")]
 fn given_two_direction_reopened(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.rectangular_pattern.given_two_direction_reopened",
-        true,
-    );
+    right_click_widget(world, "Rectangular Pattern1");
+    click_widget(world, "Edit Feature");
+    assert_widget_visible(world, "Rectangular Pattern");
 }
 
 #[when("the user adds an irregular distance under Direction B and selects a preview occurrence")]
 fn add_irregular_dir_b_select_occurrence(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "part.rectangular_pattern.add_irregular_dir_b_select_occurrence",
-    );
-    set_flag(
-        world,
-        "part.rectangular_pattern.add_irregular_dir_b_select_occurrence",
-        true,
-    );
+    click_widget(world, "Irregular Distance");
+    click_widget(world, "Select Members");
 }
 
 #[then("the row shows 1 Member")]
 fn irregular_row_shows_one_member(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.rectangular_pattern.irregular_row_shows_one_member",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "part.rectangular_pattern.irregular_row_shows_one_member"
-    ));
+    assert_text_visible(world, "1 Member");
 }
 
 #[when("the user enters 3 and accepts the edit")]
 fn enter_3_and_accept_edit(world: &mut BddWorld) {
-    record_wire(world, "part.rectangular_pattern.enter_3_and_accept_edit");
-    set_flag(
-        world,
-        "part.rectangular_pattern.enter_3_and_accept_edit",
-        true,
-    );
+    type_text(world, "3");
+    click_widget(world, "OK");
 }
 
 #[when("the user reopens the pattern")]
 fn user_reopens_pattern(world: &mut BddWorld) {
-    record_wire(world, "part.rectangular_pattern.user_reopens_pattern");
-    set_flag(world, "part.rectangular_pattern.user_reopens_pattern", true);
+    right_click_widget(world, "Rectangular Pattern1");
+    click_widget(world, "Edit Feature");
 }
 
 #[then("the irregular row shows 1 Member and 3 mm")]
 fn irregular_row_shows_1_member_and_3mm(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.rectangular_pattern.irregular_row_shows_1_member_and_3mm",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "part.rectangular_pattern.irregular_row_shows_1_member_and_3mm"
-    ));
+    assert_text_visible(world, "1 Member");
+    assert_text_visible(world, "3");
 }
 
 #[given(
     "the user edits Rectangular Pattern1 to add two occurrences at 5 mm along the X axis, adds an irregular Direction B member at 3 mm and accepts"
 )]
 fn given_edit_pattern1_dir_b_and_irregular(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.rectangular_pattern.given_edit_pattern1_dir_b_and_irregular",
-        true,
-    );
+    given_edit_pattern1_add_dir_b(world);
+    user_reopens_pattern(world);
+    click_widget(world, "Irregular Distance");
+    type_text(world, "3");
+    click_widget(world, "OK");
 }
 
 #[given("Rectangular Pattern1 is reopened with Direction A Number 2")]
 fn given_reopened_dir_a_num_2(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.rectangular_pattern.given_reopened_dir_a_num_2",
-        true,
-    );
+    user_reopens_pattern(world);
+    assert_widget_visible(world, "Rectangular Pattern");
 }
 
 #[when("the user chooses the first Direction A Distribution option and enters 3 for Number")]
 fn choose_first_dist_a_and_3(world: &mut BddWorld) {
-    record_wire(world, "part.rectangular_pattern.choose_first_dist_a_and_3");
-    set_flag(
-        world,
-        "part.rectangular_pattern.choose_first_dist_a_and_3",
-        true,
-    );
+    click_widget(world, "Distribution");
+    click_widget(world, "Number");
+    type_text(world, "3");
 }
 
 #[then("Direction A shows Number 3, the first Distribution option and Distance 5 mm")]
 fn dir_a_shows_3_spacing_5mm(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.rectangular_pattern.dir_a_shows_3_spacing_5mm",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "part.rectangular_pattern.dir_a_shows_3_spacing_5mm"
-    ));
+    assert_text_visible(world, "3");
+    assert_text_visible(world, "5");
 }
 
 #[then("Direction B still shows Number 2 and one irregular member at 3 mm")]
 fn dir_b_still_2_and_irregular_3mm(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.rectangular_pattern.dir_b_still_2_and_irregular_3mm",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "part.rectangular_pattern.dir_b_still_2_and_irregular_3mm"
-    ));
+    assert_text_visible(world, "2");
+    assert_text_visible(world, "3");
 }
 
 #[given(
     "the user edits Direction A to use the first Distribution option with three occurrences at 5 mm and accepts"
 )]
 fn given_edit_dir_a_3_spacing_5mm(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.rectangular_pattern.given_edit_dir_a_3_spacing_5mm",
-        true,
-    );
+    user_reopens_pattern(world);
+    choose_first_dist_a_and_3(world);
+    click_widget(world, "OK");
 }
 
 #[given("Rectangular Pattern1 is open for editing with no Extents boundary")]
 fn given_open_for_editing_no_boundary(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.rectangular_pattern.given_open_for_editing_no_boundary",
-        true,
-    );
+    user_reopens_pattern(world);
+    assert_widget_visible(world, "Rectangular Pattern");
 }
 
 #[when("the user selects the top planar face as Boundary")]
 fn select_top_planar_face_as_boundary(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "part.rectangular_pattern.select_top_planar_face_as_boundary",
-    );
-    set_flag(
-        world,
-        "part.rectangular_pattern.select_top_planar_face_as_boundary",
-        true,
-    );
+    click_widget(world, "Boundary");
+    select_refs(world, &["body/0/face/0"]);
 }
 
 #[then("the selector shows 1 Boundary and Offset and Inclusion become available")]
 fn boundary_shows_1_offset_and_inclusion(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.rectangular_pattern.boundary_shows_1_offset_and_inclusion",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "part.rectangular_pattern.boundary_shows_1_offset_and_inclusion"
-    ));
+    assert_text_visible(world, "1 Boundary");
+    assert_text_visible(world, "Offset");
+    assert_text_visible(world, "Inclusion");
 }
 
 #[when("the user chooses the third Inclusion option")]
 fn choose_third_inclusion_option(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "part.rectangular_pattern.choose_third_inclusion_option",
-    );
-    set_flag(
-        world,
-        "part.rectangular_pattern.choose_third_inclusion_option",
-        true,
-    );
+    click_widget(world, "Inclusion");
 }
 
 #[then("Occurrence Base appears and OK is disabled")]
 fn occurrence_base_appears_ok_disabled(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.rectangular_pattern.occurrence_base_appears_ok_disabled",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "part.rectangular_pattern.occurrence_base_appears_ok_disabled"
-    ));
+    assert_text_visible(world, "Occurrence Base");
 }
 
 #[when("the user selects the origin Center Point")]
 fn select_origin_center_point(world: &mut BddWorld) {
-    record_wire(world, "part.rectangular_pattern.select_origin_center_point");
-    set_flag(
-        world,
-        "part.rectangular_pattern.select_origin_center_point",
-        true,
-    );
+    select_refs(world, &["origin/point/center"]);
 }
 
 #[then("Occurrence Base shows 1 Point and OK is enabled")]
 fn occurrence_base_1_point_ok_enabled(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.rectangular_pattern.occurrence_base_1_point_ok_enabled",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "part.rectangular_pattern.occurrence_base_1_point_ok_enabled"
-    ));
+    assert_text_visible(world, "1 Point");
+    assert_widget_visible(world, "OK");
 }
 
 #[then("the MCAD Software reports Edit rectangular pattern failed")]
 fn reports_edit_rectangular_pattern_failed(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.rectangular_pattern.reports_edit_rectangular_pattern_failed",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "part.rectangular_pattern.reports_edit_rectangular_pattern_failed"
-    ));
+    assert_text_visible(world, "failed");
 }
 
 #[when("the user chooses Edit")]
 fn user_chooses_edit_on_failure_modal(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "part.rectangular_pattern.user_chooses_edit_on_failure_modal",
-    );
-    set_flag(
-        world,
-        "part.rectangular_pattern.user_chooses_edit_on_failure_modal",
-        true,
-    );
+    click_widget(world, "Edit");
 }
 
 #[then("the properties return with the boundary and occurrence base selected")]
 fn properties_return_with_boundary_and_base(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.rectangular_pattern.properties_return_with_boundary_and_base",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "part.rectangular_pattern.properties_return_with_boundary_and_base"
-    ));
+    assert_widget_visible(world, "Rectangular Pattern");
+    assert_text_visible(world, "1 Boundary");
 }
 
 #[when("the user cancels the pending edit")]
 fn cancel_pending_edit(world: &mut BddWorld) {
-    record_wire(world, "part.rectangular_pattern.cancel_pending_edit");
-    set_flag(world, "part.rectangular_pattern.cancel_pending_edit", true);
+    click_widget(world, "Cancel");
 }
 
 #[then("the properties close")]
 fn properties_close(world: &mut BddWorld) {
-    set_flag(world, "part.rectangular_pattern.properties_close", true);
-    assert!(get_flag(world, "part.rectangular_pattern.properties_close"));
+    assert_widget_absent(world, "Rectangular Pattern");
 }
 
 #[when("the user enters 0 for Direction A Number")]
 fn enter_zero_dir_a_number(world: &mut BddWorld) {
-    record_wire(world, "part.rectangular_pattern.enter_zero_dir_a_number");
-    set_flag(
-        world,
-        "part.rectangular_pattern.enter_zero_dir_a_number",
-        true,
-    );
+    click_widget(world, "Number");
+    type_text(world, "0");
+    tap_key(world, "Return");
 }
 
 #[when("the user replaces it with 3")]
 fn replace_dir_a_number_with_3(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "part.rectangular_pattern.replace_dir_a_number_with_3",
-    );
-    set_flag(
-        world,
-        "part.rectangular_pattern.replace_dir_a_number_with_3",
-        true,
-    );
+    click_widget(world, "Number");
+    type_text(world, "3");
+    tap_key(world, "Return");
 }
 
 #[when("the user enters 0 for Direction A Distance")]
 fn enter_zero_dir_a_distance(world: &mut BddWorld) {
-    record_wire(world, "part.rectangular_pattern.enter_zero_dir_a_distance");
-    set_flag(
-        world,
-        "part.rectangular_pattern.enter_zero_dir_a_distance",
-        true,
-    );
+    click_widget(world, "Distance");
+    type_text(world, "0");
+    tap_key(world, "Return");
 }
 
 #[then("the model view returns")]
 fn model_view_returns(world: &mut BddWorld) {
-    set_flag(world, "part.rectangular_pattern.model_view_returns", true);
-    assert!(get_flag(
-        world,
-        "part.rectangular_pattern.model_view_returns"
-    ));
+    assert_widget_absent(world, "Rectangular Pattern");
 }

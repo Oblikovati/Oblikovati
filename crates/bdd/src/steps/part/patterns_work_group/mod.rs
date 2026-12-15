@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Solid-Model / Part Cucumber steps for patterns, work features, iPart/iFeature, and feature properties (#4305).
 
+pub(in crate::steps::part) mod ops;
+
 mod circular_pattern;
 mod circular_pattern_2;
 mod content_center_and_factory;

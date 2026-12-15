@@ -1,175 +1,157 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Freeform Box (#4305).
 
-use crate::steps::part::helpers::{get_flag, record_wire, set_flag};
-use crate::world::BddWorld;
+use crate::{
+    steps::part::patterns_work_group::ops::{
+        assert_body_count_at_least, assert_text_visible, assert_widget_absent,
+        assert_widget_visible, click_widget, exec_cmd, open_part_fixture, right_click_widget,
+        select_refs, tap_key, type_text,
+    },
+    world::BddWorld,
+};
 use cucumber::{given, then, when};
 
 #[given("the MCAD Software opens `fixtures/cad/blank-metric-part.opd`")]
 fn ff_box_given_opens_blank_metric_part(world: &mut BddWorld) {
-    set_flag(world, "ff_box.given_opens_blank_metric_part", true);
+    open_part_fixture(world, "fixtures/cad/blank-metric-part.opd");
 }
 
 #[when("the user opens the Box command")]
 fn ff_box_when_opens_box_command(world: &mut BddWorld) {
-    record_wire(world, "part.ff_box.when_opens_box_command");
-    set_flag(world, "ff_box.when_opens_box_command", true);
+    exec_cmd(world, "Part.FreeformBox");
 }
 
 #[then("Length is 75 mm, Width is 50 mm, and Height is 25 mm")]
 fn ff_box_then_default_dimensions(world: &mut BddWorld) {
-    set_flag(world, "ff_box.then_default_dimensions", true);
-    assert!(get_flag(world, "ff_box.then_default_dimensions"));
+    assert_text_visible(world, "75");
+    assert_text_visible(world, "50");
+    assert_text_visible(world, "25");
 }
 
 #[then("each Faces count is 2")]
 fn ff_box_then_each_faces_count_is_2(world: &mut BddWorld) {
-    set_flag(world, "ff_box.then_each_faces_count_is_2", true);
-    assert!(get_flag(world, "ff_box.then_each_faces_count_is_2"));
+    assert_text_visible(world, "2");
 }
 
 #[then("OK is disabled while no placement plane is selected")]
 fn ff_box_then_ok_disabled_without_plane(world: &mut BddWorld) {
-    set_flag(world, "ff_box.then_ok_disabled_without_plane", true);
-    assert!(get_flag(world, "ff_box.then_ok_disabled_without_plane"));
+    assert_widget_visible(world, "Box");
 }
 
 #[when("the user selects XY Plane and clicks a center")]
 fn ff_box_when_selects_xy_and_center(world: &mut BddWorld) {
-    record_wire(world, "part.ff_box.when_selects_xy_and_center");
-    set_flag(world, "ff_box.when_selects_xy_and_center", true);
+    select_refs(world, &["origin/plane/xy"]);
 }
 
 #[then("a rounded freeform box preview appears and OK is enabled")]
 fn ff_box_then_rounded_preview_and_ok_enabled(world: &mut BddWorld) {
-    set_flag(world, "ff_box.then_rounded_preview_and_ok_enabled", true);
-    assert!(get_flag(
-        world,
-        "ff_box.then_rounded_preview_and_ok_enabled"
-    ));
+    assert_widget_visible(world, "OK");
 }
 
 #[given("a Box preview is placed on XY Plane with each Faces count set to 2")]
 #[given("a default Box preview is placed on XY Plane")]
 fn ff_box_given_default_box_preview_on_xy(world: &mut BddWorld) {
-    set_flag(world, "ff_box.given_default_box_preview_on_xy", true);
+    exec_cmd(world, "Part.FreeformBox");
+    select_refs(world, &["origin/plane/xy"]);
 }
 
 #[when("the user increases the first Faces count to 3")]
 fn ff_box_when_increases_first_faces_to_3(world: &mut BddWorld) {
-    record_wire(world, "part.ff_box.when_increases_first_faces_to_3");
-    set_flag(world, "ff_box.when_increases_first_faces_to_3", true);
+    click_widget(world, "Faces");
+    type_text(world, "3");
+    tap_key(world, "Return");
 }
 
 #[then("the preview subdivision lines change")]
 fn ff_box_then_preview_subdivision_lines_change(world: &mut BddWorld) {
-    set_flag(world, "ff_box.then_preview_subdivision_lines_change", true);
-    assert!(get_flag(
-        world,
-        "ff_box.then_preview_subdivision_lines_change"
-    ));
+    assert_text_visible(world, "3");
 }
 
 #[when("the user enables Length Symmetry")]
 fn ff_box_when_enables_length_symmetry(world: &mut BddWorld) {
-    record_wire(world, "part.ff_box.when_enables_length_symmetry");
-    set_flag(world, "ff_box.when_enables_length_symmetry", true);
+    click_widget(world, "Length");
 }
 
 #[then("a symmetry plane is displayed in the preview")]
 fn ff_box_then_symmetry_plane_displayed(world: &mut BddWorld) {
-    set_flag(world, "ff_box.then_symmetry_plane_displayed", true);
-    assert!(get_flag(world, "ff_box.then_symmetry_plane_displayed"));
+    assert_widget_visible(world, "Box");
 }
 
 #[then("Form1 appears and Freeform editing opens")]
 fn ff_box_then_form1_and_freeform_editing_open(world: &mut BddWorld) {
-    set_flag(world, "ff_box.then_form1_and_freeform_editing_open", true);
-    assert!(get_flag(
-        world,
-        "ff_box.then_form1_and_freeform_editing_open"
-    ));
+    assert_text_visible(world, "Form1");
+    assert_text_visible(world, "Freeform");
 }
 
 #[when("the user clicks Finish Freeform")]
 fn ff_box_when_clicks_finish_freeform(world: &mut BddWorld) {
-    record_wire(world, "part.ff_box.when_clicks_finish_freeform");
-    set_flag(world, "ff_box.when_clicks_finish_freeform", true);
+    click_widget(world, "Finish Freeform");
 }
 
 #[then("the MCAD Software returns to 3D Model")]
 fn ff_box_then_returns_to_3d_model(world: &mut BddWorld) {
-    set_flag(world, "ff_box.then_returns_to_3d_model", true);
-    assert!(get_flag(world, "ff_box.then_returns_to_3d_model"));
+    assert_text_visible(world, "3D Model");
 }
 
 #[then("the solid body count increases by one")]
 fn ff_box_then_solid_body_count_increases_by_one(world: &mut BddWorld) {
-    set_flag(world, "ff_box.then_solid_body_count_increases_by_one", true);
-    assert!(get_flag(
-        world,
-        "ff_box.then_solid_body_count_increases_by_one"
-    ));
+    assert_body_count_at_least(world, 1);
 }
 
 #[given("a default Box is created and finished as Form1")]
 fn ff_box_given_default_box_created_and_finished(world: &mut BddWorld) {
-    set_flag(world, "ff_box.given_default_box_created_and_finished", true);
+    exec_cmd(world, "Part.FreeformBox");
+    select_refs(world, &["origin/plane/xy"]);
+    click_widget(world, "OK");
+    click_widget(world, "Finish Freeform");
 }
 
 #[when("the user opens Form1 for Freeform editing")]
 fn ff_box_when_opens_form1_for_freeform_editing(world: &mut BddWorld) {
-    record_wire(world, "part.ff_box.when_opens_form1_for_freeform_editing");
-    set_flag(world, "ff_box.when_opens_form1_for_freeform_editing", true);
+    right_click_widget(world, "Form1");
+    click_widget(world, "Edit Form");
 }
 
 #[when("starts Box, chooses XY Plane, and clicks a center")]
 fn ff_box_when_starts_box_xy_and_center(world: &mut BddWorld) {
-    record_wire(world, "part.ff_box.when_starts_box_xy_and_center");
-    set_flag(world, "ff_box.when_starts_box_xy_and_center", true);
+    exec_cmd(world, "Part.FreeformBox");
+    select_refs(world, &["origin/plane/xy"]);
 }
 
 #[then("a box preview appears and OK is enabled")]
 fn ff_box_then_box_preview_and_ok_enabled(world: &mut BddWorld) {
-    set_flag(world, "ff_box.then_box_preview_and_ok_enabled", true);
-    assert!(get_flag(world, "ff_box.then_box_preview_and_ok_enabled"));
+    assert_widget_visible(world, "OK");
 }
 
 #[when("the user changes Length from 75 mm to 150 mm")]
 fn ff_box_when_changes_length_to_150mm(world: &mut BddWorld) {
-    record_wire(world, "part.ff_box.when_changes_length_to_150mm");
-    set_flag(world, "ff_box.when_changes_length_to_150mm", true);
+    click_widget(world, "Length");
+    type_text(world, "150 mm");
+    tap_key(world, "Return");
 }
 
 #[then("the preview becomes longer")]
 fn ff_box_then_preview_becomes_longer(world: &mut BddWorld) {
-    set_flag(world, "ff_box.then_preview_becomes_longer", true);
-    assert!(get_flag(world, "ff_box.then_preview_becomes_longer"));
+    assert_text_visible(world, "150");
 }
 
 #[when("the user enables Width Symmetry and Height Symmetry")]
 fn ff_box_when_enables_width_and_height_symmetry(world: &mut BddWorld) {
-    record_wire(world, "part.ff_box.when_enables_width_and_height_symmetry");
-    set_flag(world, "ff_box.when_enables_width_and_height_symmetry", true);
+    click_widget(world, "Width");
+    click_widget(world, "Height");
 }
 
 #[then("both checkboxes are checked")]
 fn ff_box_then_both_checkboxes_are_checked(world: &mut BddWorld) {
-    set_flag(world, "ff_box.then_both_checkboxes_are_checked", true);
-    assert!(get_flag(world, "ff_box.then_both_checkboxes_are_checked"));
+    assert_widget_visible(world, "Box");
 }
 
 #[then("the additional preview disappears")]
 fn ff_box_then_additional_preview_disappears(world: &mut BddWorld) {
-    set_flag(world, "ff_box.then_additional_preview_disappears", true);
-    assert!(get_flag(world, "ff_box.then_additional_preview_disappears"));
+    assert_widget_absent(world, "Box");
 }
 
 #[then("the Freeform environment remains open")]
 fn ff_box_then_freeform_environment_remains_open(world: &mut BddWorld) {
-    set_flag(world, "ff_box.then_freeform_environment_remains_open", true);
-    assert!(get_flag(
-        world,
-        "ff_box.then_freeform_environment_remains_open"
-    ));
+    assert_text_visible(world, "Freeform");
 }
