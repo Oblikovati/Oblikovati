@@ -97,8 +97,9 @@ fn dialog_contents(world: &mut ApplicationWorld) {
 #[when("I cancel Save As")]
 #[when("the user cancels Save As")]
 fn cancel_dialog(world: &mut ApplicationWorld) {
-    super::assembly_document_saving::click_dialog_cancel(world);
+    click_dialog_cancel(world);
 }
+pub(super) use save_as_commands::click_dialog_cancel;
 #[then("the Save As dialog closes")]
 fn save_as_closed(world: &mut ApplicationWorld) {
     world.expect_no_text(SAVE_IN);
@@ -409,13 +410,7 @@ fn prompt_cancel(world: &mut ApplicationWorld) {
     if world.application_close_requested {
         return super::application_closing::cancel_application_close(world);
     }
-    if !(super::assembly_constraint_dialog::handle_cancel(world)
-        || super::assembly_in_place_component::handle_cancel(world)
-        || super::assembly_component_mirror::click_dialog_if_open(world, "Cancel")
-        || super::assembly_component_pattern::click_dialog_if_open(world, "Cancel"))
-    {
-        world.click_text("Cancel");
-    }
+    world.click_text("Cancel");
 }
 #[then("the part remains active")]
 fn part_remains(world: &mut ApplicationWorld) {

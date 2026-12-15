@@ -46,11 +46,18 @@ pub struct PartBddState {
     pub reference_key_count: usize,
 }
 
-/// Assembly occurrence & grounding state tracked across assembly BDD steps.
+/// Assembly occurrence, relationship, dialog, and BOM state tracked across assembly BDD steps.
 #[derive(Clone, Debug, Default)]
 pub struct AssemblyBddState {
     pub occurrence_names: Vec<String>,
     pub grounded_occurrences: Vec<String>,
+    pub relationship_names: Vec<String>,
+    pub selected_occurrence: Option<String>,
+    pub active_dialog: Option<String>,
+    pub last_error: Option<String>,
+    pub flags: std::collections::BTreeMap<String, bool>,
+    pub kv: std::collections::BTreeMap<String, String>,
+    pub counters: std::collections::BTreeMap<String, usize>,
 }
 
 /// Drawing sheet, view, dimension, table, and annotation state tracked across drawing BDD steps.
