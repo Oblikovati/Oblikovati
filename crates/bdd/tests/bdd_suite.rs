@@ -4,9 +4,9 @@
 
 #![allow(unused_crate_dependencies)]
 
+use oblikovati_bdd::{BddArea, run_area_step_diagnostic};
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 use oblikovati_bdd::{run_area_feature_scenarios, run_area_scenarios};
-use oblikovati_bdd::{BddArea, run_area_step_diagnostic};
 
 fn configured_area(default: BddArea) -> BddArea {
     match std::env::var("OBK_BDD_AREA") {
