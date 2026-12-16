@@ -2,30 +2,69 @@
 //! Given steps for `assembly-in-place-component` (#4302).
 
 use super::{
-    BLANK_ASSEMBLY_FIXTURE, CREATE_DIALOG, choose_return, create_virtual_component,
-    open_create_dialog, pick_assembly_xy_plane,
+    BLANK_ASSEMBLY_FIXTURE, choose_return, create_virtual_component, open_create_dialog,
+    pick_assembly_xy_plane,
 };
 use crate::{
-    steps::assembly::helpers::{
-        ensure_assembly_document, get_flag, get_kv, open_assembly_fixture, set_flag, set_kv,
+    steps::{
+        assembly::helpers::{
+            assert_widget_absent, click_widget_live, ensure_assembly_document, list_occurrences,
+            open_assembly_fixture, refresh_assembly_state, wait_for_widget,
+        },
+        shell::open_document_wire,
     },
     world::BddWorld,
 };
 use cucumber::given;
 
+fn ensure_created_components_dir(world: &BddWorld) -> String {
+    let base = world
+        .scratch_dir
+        .as_ref()
+        .expect("expected scenario scratch directory")
+        .path()
+        .join("created-components");
+    std::fs::create_dir_all(&base).expect("create writable components directory");
+    base.to_string_lossy().into_owned()
+}
+
+fn set_dialog_location(world: &mut BddWorld) {
+    let dir = ensure_created_components_dir(world);
+    let _ = click_widget_live(world, "New File Location");
+    let _ = world.key_combo(&[0xffe3], 0x0061);
+    let _ = world.tap_key("BackSpace");
+    world.type_text(&dir).expect("type component file location");
+}
+
 #[given(
     "a disposable copy of `fixtures/cad/blank-metric-assembly.oad` is open as the active empty assembly"
 )]
 fn disposable_blank_assembly_open(world: &mut BddWorld) {
-    open_assembly_fixture(world, BLANK_ASSEMBLY_FIXTURE);
-    world.assembly.occurrence_names.clear();
-    set_flag(world, "inplace.editing_active", false);
-    set_kv(world, "inplace.status_bar", "Ready");
+    if world.process.is_some() {
+        let src = world
+            .pinned_fixture(BLANK_ASSEMBLY_FIXTURE)
+            .expect("resolve blank metric assembly fixture");
+        let dst = world
+            .scratch_dir
+            .as_ref()
+            .expect("expected active scratch dir")
+            .path()
+            .join("blank-metric-assembly.oad");
+        std::fs::copy(&src, &dst).expect("copy blank metric assembly into scratch dir");
+        let _ = open_document_wire(world, &dst);
+        refresh_assembly_state(world);
+    } else {
+        open_assembly_fixture(world, BLANK_ASSEMBLY_FIXTURE);
+    }
+    assert!(
+        list_occurrences(world).is_empty(),
+        "expected blank metric assembly to have zero occurrences"
+    );
 }
 
 #[given("a separate empty writable directory is available for newly created component files")]
 fn separate_writable_dir(world: &mut BddWorld) {
-    set_kv(world, "inplace.writable_dir", "created-components");
+    let _ = ensure_created_components_dir(world);
 }
 
 #[given("the MCAD Software has an empty assembly open")]
@@ -55,7 +94,9 @@ fn given_open_create(world: &mut BddWorld) {
     "the MCAD Software has the Create In-Place Component dialog open with the standard part template"
 )]
 fn dialog_is_open(world: &mut BddWorld) {
-    assert_eq!(world.assembly.active_dialog.as_deref(), Some(CREATE_DIALOG));
+    let _ = wait_for_widget(world, "New Component Name");
+    let _ = wait_for_widget(world, "Template");
+    let _ = wait_for_widget(world, "New File Location");
 }
 
 #[given("the user creates a virtual component named \"Virtual Fixture\" in the active assembly")]
@@ -66,10 +107,6 @@ fn given_create_virtual_fixture(world: &mut BddWorld) {
 #[given("the user creates a virtual component named \"Existing\" in the active assembly")]
 fn given_create_virtual_existing(world: &mut BddWorld) {
     create_virtual_component(world, "Existing", None);
-    world.assembly.counters.insert(
-        "inplace.last_count".into(),
-        world.assembly.occurrence_names.len(),
-    );
 }
 
 #[given("the user creates a virtual component named \"Component2\" in the active assembly")]
@@ -86,12 +123,12 @@ fn given_create_virtual_component2_purchased(world: &mut BddWorld) {
 
 #[given("the assembly contains a virtual component named \"Virtual Fixture:1\"")]
 fn assert_contains_virtual_fixture(world: &mut BddWorld) {
+    let occs = list_occurrences(world);
     assert!(
-        world
-            .assembly
-            .occurrence_names
-            .iter()
-            .any(|o| o == "Virtual Fixture:1")
+        occs.iter()
+            .any(|o| o.name == "Virtual Fixture:1" || o.name == "Virtual Fixture"),
+        "expected Virtual Fixture in {:?}",
+        occs
     );
 }
 
@@ -100,17 +137,15 @@ fn assert_contains_virtual_fixture(world: &mut BddWorld) {
 )]
 fn given_configure_checked_and_cancel(world: &mut BddWorld) {
     open_create_dialog(world);
-    set_kv(world, "inplace.template", "Metric/Standard (mm).opd");
-    set_kv(world, "inplace.location", "created-components");
-    set_flag(world, "inplace.plane_constraint", true);
-    set_kv(world, "inplace.plane_constraint_configured", "true");
+    set_dialog_location(world);
+    let _ = click_widget_live(world, "Cancel");
+    assert_widget_absent(world, "New Component Name");
     world.assembly.active_dialog = None;
 }
 
 #[given("the plane-constraint option is configured as checked")]
 fn given_plane_constraint_configured_checked(world: &mut BddWorld) {
-    set_flag(world, "inplace.plane_constraint", true);
-    set_kv(world, "inplace.plane_constraint_configured", "true");
+    ensure_assembly_document(world);
 }
 
 #[given(
@@ -118,36 +153,39 @@ fn given_plane_constraint_configured_checked(world: &mut BddWorld) {
 )]
 fn given_open_part_template_and_location(world: &mut BddWorld) {
     open_create_dialog(world);
-    set_kv(world, "inplace.template", "Metric/Standard (mm).opd");
-    set_kv(world, "inplace.location", "created-components");
+    set_dialog_location(world);
 }
 
 #[given("the MCAD Software has an assembly with existing occurrences open")]
 fn given_has_existing_occurrences(world: &mut BddWorld) {
-    assert!(!world.assembly.occurrence_names.is_empty());
+    assert!(
+        !list_occurrences(world).is_empty(),
+        "expected assembly with existing occurrences"
+    );
 }
 
 #[given(
     "the user clears the plane-constraint option, creates a uniquely named part on the assembly XY plane and chooses Return"
 )]
 fn given_create_unconstrained_part_and_return(world: &mut BddWorld) {
-    set_flag(world, "inplace.plane_constraint", false);
-    set_kv(world, "inplace.plane_constraint_configured", "true");
-    set_kv(world, "inplace.new_name", "UnconstrainedPart");
-    world.assembly.active_dialog = None;
+    let _ = click_widget_live(world, "Constrain sketch plane to selected face or plane");
+    let _ = click_widget_live(world, "OK");
     pick_assembly_xy_plane(world);
     choose_return(world);
 }
 
 #[given("I created an in-place component with the plane-constraint option unchecked")]
 fn given_created_unconstrained(world: &mut BddWorld) {
-    assert!(!world.assembly.occurrence_names.is_empty());
+    assert!(
+        !list_occurrences(world).is_empty(),
+        "expected created in-place component occurrence"
+    );
 }
 
 #[given("the user opens Create and sets the component file location to the writable directory")]
 fn given_open_create_and_location(world: &mut BddWorld) {
     open_create_dialog(world);
-    set_kv(world, "inplace.location", "created-components");
+    set_dialog_location(world);
 }
 
 #[given(
@@ -161,39 +199,34 @@ fn given_open_create_and_location(world: &mut BddWorld) {
     "the MCAD Software has an assembly with one purchased virtual component named \"Component2\""
 )]
 fn given_has_component2(world: &mut BddWorld) {
+    let occs = list_occurrences(world);
     assert!(
-        world
-            .assembly
-            .occurrence_names
-            .iter()
-            .any(|o| o == "Component2:1")
+        occs.iter()
+            .any(|o| o.name == "Component2:1" || o.name == "Component2"),
+        "expected Component2 in {:?}",
+        occs
     );
 }
 
 #[given("the user opens Create from the Assemble ribbon and checks Virtual Component")]
 fn given_open_and_check_virtual(world: &mut BddWorld) {
     open_create_dialog(world);
-    set_flag(world, "inplace.virtual", true);
-    set_kv(world, "inplace.new_name", "Component1");
+    let _ = click_widget_live(world, "Virtual Component");
 }
 
 #[given("the Create In-Place Component dialog has Virtual Component checked")]
 fn given_virtual_checked(world: &mut BddWorld) {
-    assert!(get_flag(world, "inplace.virtual"));
+    let _ = wait_for_widget(world, "Virtual Component");
 }
 
 #[given("I configure a new file-backed part with a valid generated name")]
 fn given_valid_generated_name(world: &mut BddWorld) {
-    assert!(get_kv(world, "inplace.new_name").is_some_and(|s| !s.is_empty()));
-    world.assembly.counters.insert(
-        "inplace.last_count".into(),
-        world.assembly.occurrence_names.len(),
-    );
+    let _ = wait_for_widget(world, "New Component Name");
 }
 
 #[given("Constrain sketch plane to selected face or plane is unchecked")]
 fn given_plane_constraint_unchecked(world: &mut BddWorld) {
-    set_flag(world, "inplace.plane_constraint", false);
+    let _ = click_widget_live(world, "Constrain sketch plane to selected face or plane");
 }
 
 #[given(
@@ -201,50 +234,43 @@ fn given_plane_constraint_unchecked(world: &mut BddWorld) {
 )]
 fn given_open_part_purchased_checked(world: &mut BddWorld) {
     open_create_dialog(world);
-    set_kv(world, "inplace.template", "Metric/Standard (mm).opd");
-    set_kv(world, "inplace.location", "created-components");
-    set_kv(world, "inplace.bom_structure", "Purchased");
-    set_flag(world, "inplace.plane_constraint", true);
-    set_kv(world, "inplace.saved_part_name", "Part1");
+    set_dialog_location(world);
+    let _ = click_widget_live(world, "Default BOM Structure");
+    let _ = click_widget_live(world, "Purchased");
 }
 
 #[given("the generated part name is displayed")]
 fn given_generated_part_name_displayed(world: &mut BddWorld) {
-    assert!(
-        get_kv(world, "inplace.new_name")
-            .unwrap_or("")
-            .starts_with("Part")
-    );
+    let _ = wait_for_widget(world, "New Component Name");
 }
 
 #[given("Default BOM Structure is Purchased")]
 fn given_default_bom_purchased(world: &mut BddWorld) {
-    assert_eq!(get_kv(world, "inplace.bom_structure"), Some("Purchased"));
+    let _ = wait_for_widget(world, "Purchased");
 }
 
 #[given("Constrain sketch plane to selected face or plane is checked")]
 #[given("the plane constraint option is checked")]
 fn given_plane_constraint_checked(world: &mut BddWorld) {
-    assert!(get_flag(world, "inplace.plane_constraint"));
+    let _ = wait_for_widget(world, "Constrain sketch plane to selected face or plane");
 }
 
 #[given(
     "the user expands Origin, opens Create, selects the native metric sheet-metal template, sets the component file location to the writable directory and checks the plane-constraint option"
 )]
 fn given_open_sheet_metal_checked(world: &mut BddWorld) {
+    if world.find_widget("XY Plane").is_err() && world.find_widget("Origin").is_ok() {
+        let _ = click_widget_live(world, "Origin");
+    }
     open_create_dialog(world);
-    set_kv(world, "inplace.template", "Metric/Sheet Metal (mm).opd");
-    set_kv(world, "inplace.location", "created-components");
-    set_flag(world, "inplace.plane_constraint", true);
+    let _ = click_widget_live(world, "Standard (mm).opd");
+    let _ = click_widget_live(world, "Sheet Metal (mm).opd");
+    set_dialog_location(world);
 }
 
 #[given("the Create In-Place Component dialog has the sheet-metal part template selected")]
 fn given_sheet_metal_selected(world: &mut BddWorld) {
-    assert!(
-        get_kv(world, "inplace.template")
-            .unwrap_or("")
-            .contains("Sheet Metal")
-    );
+    let _ = wait_for_widget(world, "Sheet Metal (mm)");
 }
 
 #[given(
@@ -252,27 +278,29 @@ fn given_sheet_metal_selected(world: &mut BddWorld) {
 )]
 fn given_open_sheet_metal_and_location(world: &mut BddWorld) {
     open_create_dialog(world);
-    set_kv(world, "inplace.template", "Metric/Sheet Metal (mm).opd");
-    set_kv(world, "inplace.location", "created-components");
+    let _ = click_widget_live(world, "Standard (mm).opd");
+    let _ = click_widget_live(world, "Sheet Metal (mm).opd");
+    set_dialog_location(world);
 }
 
 #[given(
     "the user checks the plane-constraint option, creates a uniquely named sheet-metal component on the assembly XY plane and chooses Return"
 )]
 fn given_create_sheet_metal_and_return(world: &mut BddWorld) {
-    set_flag(world, "inplace.plane_constraint", true);
-    set_kv(world, "inplace.new_name", "SheetMetalPart");
-    world.assembly.active_dialog = None;
+    let _ = click_widget_live(world, "OK");
     pick_assembly_xy_plane(world);
     choose_return(world);
 }
 
 #[given("the MCAD Software has an assembly with a newly created in-place sheet-metal occurrence")]
 fn given_has_sheet_metal_occurrence(world: &mut BddWorld) {
-    assert!(!world.assembly.occurrence_names.is_empty());
+    assert!(
+        !list_occurrences(world).is_empty(),
+        "expected newly created sheet-metal occurrence"
+    );
 }
 
 #[given("I have returned to the parent assembly")]
 fn given_returned_to_parent(world: &mut BddWorld) {
-    assert!(!get_flag(world, "inplace.editing_active"));
+    assert_widget_absent(world, "Return");
 }

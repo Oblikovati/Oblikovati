@@ -73,6 +73,7 @@ pub(crate) fn feature_row<'ui>(
         )
     });
     let token = node.push();
+    crate::accessibility::record_tree_item(ui, &feature.name, !feature.suppressed);
     drop(muted);
     let label = crate::browser::browser_art::tree_label_anchor(ui);
     if let Some(glyph) = glyph {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Compiled legacy white-box Cucumber BDD runner across `application`, `solid-model`,
-//! `assembly`, `drawing`, and `sketch3d` pending migration into `crates/bdd` (#4298).
+//! Compiled legacy white-box Cucumber BDD runner for `application` pending
+//! migration into `crates/bdd` (#4298).
 
 #[cfg(target_os = "linux")]
 #[allow(unused_imports)]
@@ -15,6 +15,7 @@ pub use oblikovati_head::{
 
 #[cfg(target_os = "linux")]
 #[allow(unused_imports)]
+// `drawing_fixture_replay` remains re-exported for `application/document-opening/drawing_fixture.rs`.
 pub use oblikovati_head::legacy_bdd_bridge::{
     NativeWindowCaptureFiles, WindowCaptureFiles, capture_png, drawing_fixture_replay, frames,
     owner, part_scene, part_view_display, scene_fixture, sketch_geometric, sketch_image_decode,

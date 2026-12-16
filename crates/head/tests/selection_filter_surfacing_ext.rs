@@ -8,7 +8,7 @@ use oblikovati_gui::{
     GuiSurfacingToolKind,
 };
 use oblikovati_head::HeadWork;
-use oblikovati_model::surfacing::diagnostics::{DiagnosticShaderMode, ZebraDirection};
+use oblikovati_viewport::{DiagnosticShaderMode, ZebraDirection};
 
 #[test]
 fn diagnostic_shader_params_presets_and_curve_deform_mesh_ribbon_tools_are_live() {

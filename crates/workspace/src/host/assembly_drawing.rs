@@ -123,6 +123,7 @@ fn assembly_mutates_references(method: &str) -> bool {
             | METHOD_ASSEMBLY_PLACE_BY_DEFINITION_BATCH
             | METHOD_ASSEMBLY_REPLACE
             | METHOD_ASSEMBLY_REMOVE
+            | METHOD_ASSEMBLY_SUBSTITUTE
     )
 }
 
@@ -136,7 +137,11 @@ fn is_assembly_read_only(method: &str) -> bool {
             | METHOD_ASSEMBLY_CONSTRAINTS_LIST
             | METHOD_ASSEMBLY_CONSTRAINTS_HEALTH
             | METHOD_ASSEMBLY_JOINTS_LIST
+            | METHOD_ASSEMBLY_DRIVE_PREVIEW
             | METHOD_ASSEMBLY_PATTERN_LIST
+            | METHOD_ASSEMBLY_DERIVE_STATUS
+            | METHOD_ASSEMBLY_FEATURES_LIST
+            | METHOD_ASSEMBLY_GET_END_OF_FEATURES
     )
 }
 

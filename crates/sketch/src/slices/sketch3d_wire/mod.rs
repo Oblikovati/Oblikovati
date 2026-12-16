@@ -1,0 +1,412 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Bounded-context wire handlers for all 27 `METHOD_SKETCH3_D_*` endpoints on [`SpatialSketch`].
+
+mod advanced;
+mod constraints;
+mod dimensions;
+mod entities;
+mod entities_curves;
+mod lifecycle;
+mod paths;
+mod surface_curves;
+mod transform;
+
+use crate::{
+    document_sketch::{DocumentSketchId, DocumentSketches},
+    sketch::SketchEntityId,
+    spatial_sketch::SpatialSketch,
+};
+use oblikovati_api::{Error, wire::*};
+use oblikovati_foundation::{Dimension, RecipeIdAllocator};
+use oblikovati_parameters::ParameterSheet;
+use serde::{Serialize, de::DeserializeOwned};
+
+impl SpatialSketch {
+    /// All 10 read-only `sketch3d.*` wire query methods.
+    pub const WIRE_QUERY_METHODS: [&'static str; 10] = [
+        METHOD_SKETCH3_D_LIST,
+        METHOD_SKETCH3_D_GET,
+        METHOD_SKETCH3_D_ENTITIES,
+        METHOD_SKETCH3_D_CONSTRAINTS,
+        METHOD_SKETCH3_D_DIMENSIONS,
+        METHOD_SKETCH3_D_CONSTRAINT_STATUS,
+        METHOD_SKETCH3_D_PATHS,
+        METHOD_SKETCH3_D_PROFILES,
+        METHOD_SKETCH3_D_REGION_PROPERTIES,
+        METHOD_SKETCH3_D_REFERENCE_KEY,
+    ];
+
+    /// All 17 mutating/session `sketch3d.*` wire command methods.
+    pub const WIRE_COMMAND_METHODS: [&'static str; 17] = [
+        METHOD_SKETCH3_D_CREATE,
+        METHOD_SKETCH3_D_DELETE,
+        METHOD_SKETCH3_D_EDIT,
+        METHOD_SKETCH3_D_EXIT_EDIT,
+        METHOD_SKETCH3_D_SET_PROPERTY,
+        METHOD_SKETCH3_D_SOLVE,
+        METHOD_SKETCH3_D_ADD_ENTITY,
+        METHOD_SKETCH3_D_ADD_SURFACE_CURVE,
+        METHOD_SKETCH3_D_EDIT_HELIX,
+        METHOD_SKETCH3_D_INCLUDE,
+        METHOD_SKETCH3_D_INCLUDE_SKETCH,
+        METHOD_SKETCH3_D_SET_SPLINE_HANDLE,
+        METHOD_SKETCH3_D_ADD_CONSTRAINT,
+        METHOD_SKETCH3_D_DELETE_CONSTRAINT,
+        METHOD_SKETCH3_D_ADD_DIMENSION,
+        METHOD_SKETCH3_D_DRIVE_DIMENSION,
+        METHOD_SKETCH3_D_TRANSFORM,
+    ];
+
+    /// Complete list of all 27 `METHOD_SKETCH3_D_*` wire endpoints.
+    pub const WIRE_METHODS: [&'static str; 27] = [
+        METHOD_SKETCH3_D_LIST,
+        METHOD_SKETCH3_D_GET,
+        METHOD_SKETCH3_D_ENTITIES,
+        METHOD_SKETCH3_D_CONSTRAINTS,
+        METHOD_SKETCH3_D_DIMENSIONS,
+        METHOD_SKETCH3_D_CONSTRAINT_STATUS,
+        METHOD_SKETCH3_D_PATHS,
+        METHOD_SKETCH3_D_PROFILES,
+        METHOD_SKETCH3_D_REGION_PROPERTIES,
+        METHOD_SKETCH3_D_REFERENCE_KEY,
+        METHOD_SKETCH3_D_CREATE,
+        METHOD_SKETCH3_D_DELETE,
+        METHOD_SKETCH3_D_EDIT,
+        METHOD_SKETCH3_D_EXIT_EDIT,
+        METHOD_SKETCH3_D_SET_PROPERTY,
+        METHOD_SKETCH3_D_SOLVE,
+        METHOD_SKETCH3_D_ADD_ENTITY,
+        METHOD_SKETCH3_D_ADD_SURFACE_CURVE,
+        METHOD_SKETCH3_D_EDIT_HELIX,
+        METHOD_SKETCH3_D_INCLUDE,
+        METHOD_SKETCH3_D_INCLUDE_SKETCH,
+        METHOD_SKETCH3_D_SET_SPLINE_HANDLE,
+        METHOD_SKETCH3_D_ADD_CONSTRAINT,
+        METHOD_SKETCH3_D_DELETE_CONSTRAINT,
+        METHOD_SKETCH3_D_ADD_DIMENSION,
+        METHOD_SKETCH3_D_DRIVE_DIMENSION,
+        METHOD_SKETCH3_D_TRANSFORM,
+    ];
+
+    /// Dispatch a read-only `sketch3d.*` wire query against `sketches`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_api::wire::METHOD_SKETCH3_D_LIST;
+    /// use oblikovati_sketch::{DocumentSketches, Sketch3D};
+    /// let sketches = DocumentSketches::default();
+    /// let bytes = Sketch3D::dispatch_wire_query(&sketches, "doc-1", METHOD_SKETCH3_D_LIST, b"{}").unwrap();
+    /// assert!(!bytes.is_empty());
+    /// ```
+    pub fn dispatch_wire_query(
+        sketches: &DocumentSketches,
+        doc_guid: &str,
+        method: &str,
+        request: &[u8],
+    ) -> Result<Vec<u8>, Error> {
+        match method {
+            METHOD_SKETCH3_D_LIST => lifecycle::list(sketches, request),
+            METHOD_SKETCH3_D_GET => lifecycle::get(sketches, decode_args(method, request)?),
+            METHOD_SKETCH3_D_ENTITIES => {
+                entities::list(sketches, doc_guid, decode_args(method, request)?)
+            }
+            METHOD_SKETCH3_D_CONSTRAINTS => {
+                constraints::list(sketches, decode_args(method, request)?)
+            }
+            METHOD_SKETCH3_D_DIMENSIONS => {
+                dimensions::list(sketches, decode_args(method, request)?)
+            }
+            METHOD_SKETCH3_D_CONSTRAINT_STATUS => {
+                lifecycle::constraint_status(sketches, decode_args(method, request)?)
+            }
+            METHOD_SKETCH3_D_PATHS => paths::paths(sketches, decode_args(method, request)?),
+            METHOD_SKETCH3_D_PROFILES => paths::profiles(sketches, decode_args(method, request)?),
+            METHOD_SKETCH3_D_REGION_PROPERTIES => {
+                paths::region_properties(sketches, decode_args(method, request)?)
+            }
+            METHOD_SKETCH3_D_REFERENCE_KEY => {
+                lifecycle::reference_key(sketches, doc_guid, decode_args(method, request)?)
+            }
+            _ => Err(Error(format!("unsupported sketch3d query {method:?}"))),
+        }
+    }
+
+    /// Dispatch a mutating or session `sketch3d.*` wire command against `sketches`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_api::wire::METHOD_SKETCH3_D_CREATE;
+    /// use oblikovati_foundation::{RecipeIdAllocator, UnitsOfMeasure};
+    /// use oblikovati_parameters::ParameterSheet;
+    /// use oblikovati_sketch::{DocumentSketches, Sketch3D};
+    /// let mut sketches = DocumentSketches::default();
+    /// let params = ParameterSheet::new(UnitsOfMeasure::default());
+    /// let mut ids = RecipeIdAllocator::default();
+    /// let bytes = Sketch3D::dispatch_wire_command(
+    ///     &mut sketches, &params, &mut ids, METHOD_SKETCH3_D_CREATE, b"{}"
+    /// ).unwrap();
+    /// assert!(!bytes.is_empty());
+    /// ```
+    pub fn dispatch_wire_command(
+        sketches: &mut DocumentSketches,
+        params: &ParameterSheet,
+        ids: &mut RecipeIdAllocator,
+        method: &str,
+        request: &[u8],
+    ) -> Result<Vec<u8>, Error> {
+        match method {
+            METHOD_SKETCH3_D_CREATE => {
+                lifecycle::create(sketches, ids, decode_args(method, request)?)
+            }
+            METHOD_SKETCH3_D_DELETE => lifecycle::delete(sketches, decode_args(method, request)?),
+            METHOD_SKETCH3_D_EDIT => {
+                lifecycle::set_edit(sketches, decode_args(method, request)?, true)
+            }
+            METHOD_SKETCH3_D_EXIT_EDIT => {
+                lifecycle::set_edit(sketches, decode_args(method, request)?, false)
+            }
+            METHOD_SKETCH3_D_SET_PROPERTY => {
+                lifecycle::set_property(sketches, decode_args(method, request)?)
+            }
+            METHOD_SKETCH3_D_SOLVE => lifecycle::solve(sketches, decode_args(method, request)?),
+            METHOD_SKETCH3_D_ADD_ENTITY => {
+                entities::add(sketches, params, ids, decode_args(method, request)?)
+            }
+            METHOD_SKETCH3_D_ADD_SURFACE_CURVE => {
+                surface_curves::add(sketches, params, ids, decode_args(method, request)?)
+            }
+            _ => dispatch_wire_command_ext(sketches, params, ids, method, request),
+        }
+    }
+}
+
+fn dispatch_wire_command_ext(
+    sketches: &mut DocumentSketches,
+    params: &ParameterSheet,
+    ids: &mut RecipeIdAllocator,
+    method: &str,
+    request: &[u8],
+) -> Result<Vec<u8>, Error> {
+    match method {
+        METHOD_SKETCH3_D_EDIT_HELIX => advanced::edit_helix(sketches, params, request),
+        METHOD_SKETCH3_D_INCLUDE => advanced::include(sketches, ids, decode_args(method, request)?),
+        METHOD_SKETCH3_D_INCLUDE_SKETCH => {
+            advanced::include_sketch(sketches, ids, decode_args(method, request)?)
+        }
+        METHOD_SKETCH3_D_SET_SPLINE_HANDLE => {
+            advanced::set_spline_handle(sketches, decode_args(method, request)?)
+        }
+        METHOD_SKETCH3_D_ADD_CONSTRAINT => {
+            constraints::add(sketches, ids, decode_args(method, request)?)
+        }
+        METHOD_SKETCH3_D_DELETE_CONSTRAINT => {
+            constraints::delete(sketches, decode_args(method, request)?)
+        }
+        METHOD_SKETCH3_D_ADD_DIMENSION => {
+            dimensions::add(sketches, params, ids, decode_args(method, request)?)
+        }
+        METHOD_SKETCH3_D_DRIVE_DIMENSION => {
+            dimensions::drive(sketches, params, decode_args(method, request)?)
+        }
+        METHOD_SKETCH3_D_TRANSFORM => {
+            transform::apply(sketches, params, ids, decode_args(method, request)?)
+        }
+        _ => Err(Error(format!("unsupported sketch3d command {method:?}"))),
+    }
+}
+
+pub(super) fn decode_args<T: DeserializeOwned + Default>(
+    method: &str,
+    request: &[u8],
+) -> Result<T, Error> {
+    if request.is_empty() {
+        return Ok(T::default());
+    }
+    let value: serde_json::Value = serde_json::from_slice(request)
+        .map_err(|e| Error(format!("method {method:?}: expected JSON object: {e}")))?;
+    if !value.is_object() && !value.is_null() {
+        return Err(Error(format!(
+            "method {method:?}: expected JSON object or null"
+        )));
+    }
+    serde_json::from_value::<Option<T>>(value)
+        .map(Option::unwrap_or_default)
+        .map_err(|e| Error(format!("method {method:?}: invalid arguments: {e}")))
+}
+
+pub(super) fn encode_reply<T: Serialize>(reply: &T) -> Result<Vec<u8>, Error> {
+    serde_json::to_vec(reply)
+        .map_err(|e| Error(format!("sketch3d wire response: expected JSON: {e}")))
+}
+
+pub(super) fn api_err(cause: impl std::fmt::Display) -> Error {
+    Error(cause.to_string())
+}
+
+pub(super) fn wire_count(count: usize) -> Result<i64, Error> {
+    i64::try_from(count).map_err(|_| Error(format!("sketch3d count {count}: exceeds i64")))
+}
+
+pub(super) fn alloc_sketch_id(ids: &mut RecipeIdAllocator) -> Result<DocumentSketchId, Error> {
+    ids.allocate().map(DocumentSketchId).map_err(api_err)
+}
+
+pub(super) fn alloc_entity_id(ids: &mut RecipeIdAllocator) -> Result<SketchEntityId, Error> {
+    ids.allocate().map(SketchEntityId).map_err(api_err)
+}
+
+pub(super) fn spatial_at(sketches: &DocumentSketches, index: i64) -> Result<&SpatialSketch, Error> {
+    let list = sketches.spatial_sketches();
+    let pos = usize::try_from(index).map_err(|_| {
+        Error(format!(
+            "3D sketch index {index} out of range (part has {} 3D sketches)",
+            list.len()
+        ))
+    })?;
+    list.get(pos).ok_or_else(|| {
+        Error(format!(
+            "3D sketch index {index} out of range (part has {} 3D sketches)",
+            list.len()
+        ))
+    })
+}
+
+pub(super) fn entity_count(sketch: &SpatialSketch) -> usize {
+    sketch.points().len()
+        + sketch.lines().len()
+        + sketch.arcs().len()
+        + sketch.splines().len()
+        + sketch.helices().len()
+        + sketch.equation_curves().len()
+        + sketch.curves_on_face().len()
+        + sketch.included_curves().len()
+        + sketch.intersection_curves().len()
+        + sketch.projected_curves().len()
+        + sketch.silhouette_curves().len()
+}
+
+pub(super) struct DofSummary {
+    pub variables: i64,
+    pub equations: i64,
+    pub dof: i64,
+    pub redundant: i64,
+    pub status: &'static str,
+}
+
+pub(super) fn analyze_dof(sketch: &SpatialSketch) -> Result<DofSummary, Error> {
+    let vars = sketch.points().len().saturating_mul(3);
+    let eqs = count_equations(sketch);
+    let (dof, redundant, status) = match eqs.cmp(&vars) {
+        std::cmp::Ordering::Greater => (0, eqs - vars, "over"),
+        std::cmp::Ordering::Equal => (0, 0, "well"),
+        std::cmp::Ordering::Less => (vars - eqs, 0, "under"),
+    };
+    Ok(DofSummary {
+        variables: wire_count(vars)?,
+        equations: wire_count(eqs)?,
+        dof: wire_count(dof)?,
+        redundant: wire_count(redundant)?,
+        status,
+    })
+}
+
+fn count_equations(sketch: &SpatialSketch) -> usize {
+    sketch.constraints().len().saturating_mul(3)
+        + sketch.axis_constraints().len().saturating_mul(2)
+        + sketch.fix_constraints().len().saturating_mul(3)
+        + sketch.colinear_constraints().len().saturating_mul(2)
+        + sketch.equal_constraints().len()
+        + sketch.parallel_constraints().len().saturating_mul(2)
+        + sketch.perpendicular_constraints().len()
+        + sketch.tangent_constraints().len().saturating_mul(2)
+        + sketch.on_face_constraints().len()
+        + sketch.smooth_constraints().len().saturating_mul(3)
+        + sketch.dimensions().iter().filter(|d| !d.driven).count()
+}
+
+pub(super) fn sketch_info(index: usize, sketch: &SpatialSketch) -> Result<Sketch3DInfo, Error> {
+    let dof = analyze_dof(sketch)?;
+    let name = sketch
+        .name()
+        .map(str::to_owned)
+        .unwrap_or_else(|| format!("3D Sketch{}", index + 1));
+    Ok(Sketch3DInfo {
+        index: wire_count(index)?,
+        name,
+        visible: sketch.visible(),
+        dimensions_visible: true,
+        entity_count: wire_count(entity_count(sketch))?,
+        dof: dof.dof,
+        editing: false,
+        healthy: true,
+        shared: false,
+        color: String::new(),
+        defer_updates: false,
+    })
+}
+
+pub(super) fn eval_length_cm(
+    params: &ParameterSheet,
+    field: &str,
+    expr: &str,
+) -> Result<f64, Error> {
+    if expr.trim().is_empty() {
+        return Ok(0.0);
+    }
+    params
+        .evaluate_scalar_expression(expr, Dimension::Length)
+        .map(|q| q.value)
+        .map_err(|e| Error(format!("sketch3d {field} {expr:?}: {e}")))
+}
+
+pub(super) fn eval_angle_rad(
+    params: &ParameterSheet,
+    field: &str,
+    expr: &str,
+) -> Result<f64, Error> {
+    if expr.trim().is_empty() {
+        return Ok(0.0);
+    }
+    params
+        .evaluate_scalar_expression(expr, Dimension::Angle)
+        .map(|q| q.value)
+        .map_err(|e| Error(format!("sketch3d {field} {expr:?}: {e}")))
+}
+
+pub(super) fn point3_at(
+    points: &Option<Vec<Option<Vec<f64>>>>,
+    index: usize,
+) -> Result<[f64; 3], Error> {
+    let list = points
+        .as_deref()
+        .ok_or_else(|| Error(format!("sketch3d: missing point {index}")))?;
+    let coords = list
+        .get(index)
+        .and_then(|item| item.as_deref())
+        .ok_or_else(|| Error(format!("sketch3d: point {index} must be [x,y,z]")))?;
+    parse_finite_vec3(coords, &format!("point {index}"))
+}
+
+pub(super) fn vec3_opt(
+    values: &Option<Vec<f64>>,
+    field: &str,
+    default: [f64; 3],
+) -> Result<[f64; 3], Error> {
+    let Some(coords) = values.as_deref().filter(|s| !s.is_empty()) else {
+        return Ok(default);
+    };
+    parse_finite_vec3(coords, field)
+}
+
+pub(super) fn parse_finite_vec3(coords: &[f64], field: &str) -> Result<[f64; 3], Error> {
+    let [x, y, z] = <[f64; 3]>::try_from(coords).map_err(|_| {
+        Error(format!(
+            "sketch3d: {field} must be [x,y,z], got {} components",
+            coords.len()
+        ))
+    })?;
+    if !x.is_finite() || !y.is_finite() || !z.is_finite() {
+        return Err(Error(format!("sketch3d: {field} must be finite")));
+    }
+    Ok([x, y, z])
+}

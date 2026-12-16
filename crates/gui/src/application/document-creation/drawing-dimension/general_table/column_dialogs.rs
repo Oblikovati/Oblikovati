@@ -52,6 +52,7 @@ impl GeneralTableColumnChooser {
             .size([340.0, 280.0], imgui::Condition::FirstUseEver)
             .begin();
         if let Some(_win) = _token {
+            crate::accessibility::record_dialog(ui, COLUMN_CHOOSER_WINDOW);
             ui.text("Selected Columns");
             ui.child_window("##table-column-chooser-list")
                 .size([210.0, 175.0])
@@ -63,11 +64,12 @@ impl GeneralTableColumnChooser {
                         } else {
                             label.clone()
                         };
-                        if ui
+                        let picked = ui
                             .selectable_config(format!("{shown}##chooser-col-{idx}"))
                             .selected(self.selected == idx)
-                            .build()
-                        {
+                            .build();
+                        crate::accessibility::record_list_item(ui, &shown, true);
+                        if picked {
                             self.selected = idx;
                         }
                     }
@@ -76,27 +78,27 @@ impl GeneralTableColumnChooser {
             ui.group(|| {
                 let can_up = self.selected > 0 && self.selected < self.items.len();
                 let dis_up = ui.begin_disabled(!can_up);
-                if ui.button("Move Up") && can_up {
+                if crate::accessibility::button(ui, "Move Up", [0., 0.], can_up) && can_up {
                     self.items.swap(self.selected - 1, self.selected);
                     self.selected -= 1;
                 }
                 drop(dis_up);
                 let can_down = self.selected + 1 < self.items.len();
                 let dis_down = ui.begin_disabled(!can_down);
-                if ui.button("Move Down") && can_down {
+                if crate::accessibility::button(ui, "Move Down", [0., 0.], can_down) && can_down {
                     self.items.swap(self.selected, self.selected + 1);
                     self.selected += 1;
                 }
                 drop(dis_down);
             });
             ui.separator();
-            if ui.button("OK") {
+            if crate::accessibility::button(ui, "OK", [0., 0.], true) {
                 let order = self.items.iter().map(|(id, _)| *id).collect();
                 self.open = false;
                 outcome = Some(ColumnChooserOutcome::Accepted(order));
             }
             ui.same_line();
-            if ui.button("Cancel") {
+            if crate::accessibility::button(ui, "Cancel", [0., 0.], true) {
                 self.open = false;
                 outcome = Some(ColumnChooserOutcome::Cancelled);
             }
@@ -176,28 +178,42 @@ impl GeneralTableFormatColumn {
             .size([430.0, 440.0], imgui::Condition::FirstUseEver)
             .begin();
         if let Some(_win) = _token {
+            crate::accessibility::record_dialog(ui, FORMAT_COLUMN_WINDOW);
             ui.set_next_item_width(220.0);
             ui.input_text("Heading", &mut self.heading).build();
+            crate::accessibility::record_input(ui, "Heading", true);
             ui.set_next_item_width(120.0);
             ui.input_float("Width (mm)", &mut self.width_mm).build();
+            crate::accessibility::record_input(ui, "Width (mm)", true);
             self.width_mm = self.width_mm.clamp(8.0, 200.0);
             justification_combo(ui, "Heading Justification", &mut self.heading_justification);
             justification_combo(ui, "Value Justification", &mut self.value_justification);
 
             ui.separator();
-            if ui.radio_button_bool("Use Default Formatting", self.use_default_formatting) {
+            if crate::accessibility::radio_button_bool(
+                ui,
+                "Use Default Formatting",
+                self.use_default_formatting,
+                true,
+            ) {
                 self.use_default_formatting = true;
             }
-            if ui.radio_button_bool("Apply Units Formatting", !self.use_default_formatting) {
+            if crate::accessibility::radio_button_bool(
+                ui,
+                "Apply Units Formatting",
+                !self.use_default_formatting,
+                true,
+            ) {
                 self.use_default_formatting = false;
             }
 
-            let units_dis = ui.begin_disabled(self.use_default_formatting);
-            self.draw_unit_controls(ui);
+            let units_enabled = !self.use_default_formatting;
+            let units_dis = ui.begin_disabled(!units_enabled);
+            self.draw_unit_controls(ui, units_enabled);
             drop(units_dis);
 
             ui.separator();
-            if ui.button("OK") {
+            if crate::accessibility::button(ui, "OK", [0., 0.], true) {
                 let col = TableColumnDefinition {
                     id: self.column_id,
                     heading: self.heading.clone(),
@@ -214,7 +230,7 @@ impl GeneralTableFormatColumn {
                 });
             }
             ui.same_line();
-            if ui.button("Cancel") {
+            if crate::accessibility::button(ui, "Cancel", [0., 0.], true) {
                 self.open = false;
                 outcome = Some(FormatColumnOutcome::Cancelled);
             }
@@ -226,15 +242,16 @@ impl GeneralTableFormatColumn {
         outcome
     }
 
-    fn draw_unit_controls(&mut self, ui: &Ui) {
+    fn draw_unit_controls(&mut self, ui: &Ui, enabled: bool) {
         ui.set_next_item_width(190.0);
         if let Some(_combo) = ui.begin_combo("Unit Type", self.unit_format.unit_type.label()) {
             for ut in TableUnitType::ALL {
-                if ui
+                let picked = ui
                     .selectable_config(ut.label())
                     .selected(self.unit_format.unit_type == ut)
-                    .build()
-                {
+                    .build();
+                crate::accessibility::record_list_item(ui, ut.label(), true);
+                if picked {
                     self.unit_format.unit_type = ut;
                     if !self.unit_format.format_enabled() {
                         self.unit_format.set_format(TableNumberFormat::Decimal);
@@ -242,19 +259,23 @@ impl GeneralTableFormatColumn {
                 }
             }
         }
+        crate::accessibility::record_list_item(ui, "Unit Type", enabled);
+        let fmt_enabled = enabled && self.unit_format.format_enabled();
         let fmt_dis = ui.begin_disabled(!self.unit_format.format_enabled());
         ui.set_next_item_width(190.0);
         if let Some(_combo) = ui.begin_combo("Format", self.unit_format.format.label()) {
             for fmt in TableNumberFormat::ALL {
-                if ui
+                let picked = ui
                     .selectable_config(fmt.label())
                     .selected(self.unit_format.format == fmt)
-                    .build()
-                {
+                    .build();
+                crate::accessibility::record_list_item(ui, fmt.label(), true);
+                if picked {
                     self.unit_format.set_format(fmt);
                 }
             }
         }
+        crate::accessibility::record_list_item(ui, "Format", fmt_enabled);
         drop(fmt_dis);
 
         let precisions: &[&str] = if self.unit_format.format.is_fractional() {
@@ -265,50 +286,64 @@ impl GeneralTableFormatColumn {
         ui.set_next_item_width(190.0);
         if let Some(_combo) = ui.begin_combo("Precision", self.unit_format.precision.as_str()) {
             for &prec in precisions {
-                if ui
+                let picked = ui
                     .selectable_config(prec)
                     .selected(self.unit_format.precision == prec)
-                    .build()
-                {
+                    .build();
+                crate::accessibility::record_list_item(ui, prec, true);
+                if picked {
                     self.unit_format.precision = prec.to_owned();
                 }
             }
         }
+        crate::accessibility::record_list_item(ui, "Precision", enabled);
 
         ui.set_next_item_width(190.0);
         if let Some(_combo) = ui.begin_combo("Units", self.unit_format.units.label()) {
             for unit in TableLengthUnit::ALL {
-                if ui
+                let picked = ui
                     .selectable_config(unit.label())
                     .selected(self.unit_format.units == unit)
-                    .build()
-                {
+                    .build();
+                crate::accessibility::record_list_item(ui, unit.label(), true);
+                if picked {
                     self.unit_format.set_units(unit);
                 }
             }
         }
+        crate::accessibility::record_list_item(ui, "Units", enabled);
 
         ui.set_next_item_width(190.0);
         if let Some(_combo) =
             ui.begin_combo("Decimal Marker", self.unit_format.decimal_marker.label())
         {
             for marker in TableDecimalMarker::ALL {
-                if ui
+                let picked = ui
                     .selectable_config(marker.label())
                     .selected(self.unit_format.decimal_marker == marker)
-                    .build()
-                {
+                    .build();
+                crate::accessibility::record_list_item(ui, marker.label(), true);
+                if picked {
                     self.unit_format.decimal_marker = marker;
                 }
             }
         }
+        crate::accessibility::record_list_item(ui, "Decimal Marker", enabled);
 
-        ui.checkbox("Unit String", &mut self.unit_format.unit_string);
+        crate::accessibility::checkbox(
+            ui,
+            "Unit String",
+            &mut self.unit_format.unit_string,
+            enabled,
+        );
 
+        let frac_enabled = enabled && self.unit_format.fractional_scale_enabled();
         let frac_dis = ui.begin_disabled(!self.unit_format.fractional_scale_enabled());
         let mut scale = self.unit_format.fractional_text_scale as f32;
         ui.set_next_item_width(120.0);
-        if ui.input_float("Fractional Text Scale", &mut scale).build() {
+        let changed = ui.input_float("Fractional Text Scale", &mut scale).build();
+        crate::accessibility::record_input(ui, "Fractional Text Scale", frac_enabled);
+        if changed {
             self.unit_format.fractional_text_scale = f64::from(scale.clamp(0.25, 2.0));
         }
         drop(frac_dis);
@@ -319,15 +354,17 @@ fn justification_combo(ui: &Ui, label: &str, value: &mut TableJustification) {
     ui.set_next_item_width(160.0);
     if let Some(_combo) = ui.begin_combo(label, value.label()) {
         for choice in TableJustification::ALL {
-            if ui
+            let picked = ui
                 .selectable_config(choice.label())
                 .selected(*value == choice)
-                .build()
-            {
+                .build();
+            crate::accessibility::record_list_item(ui, choice.label(), true);
+            if picked {
                 *value = choice;
             }
         }
     }
+    crate::accessibility::record_list_item(ui, label, true);
 }
 
 /// Dockable Column Width dialog.
@@ -359,16 +396,18 @@ impl GeneralTableColumnWidth {
             .size([260.0, 130.0], imgui::Condition::FirstUseEver)
             .begin();
         if let Some(_win) = _token {
+            crate::accessibility::record_dialog(ui, COLUMN_WIDTH_WINDOW);
             ui.set_next_item_width(120.0);
             ui.input_float("Width (mm)", &mut self.width_mm).build();
+            crate::accessibility::record_input(ui, "Width (mm)", true);
             self.width_mm = self.width_mm.clamp(8.0, 200.0);
             ui.separator();
-            if ui.button("OK") {
+            if crate::accessibility::button(ui, "OK", [0., 0.], true) {
                 self.open = false;
                 accepted = Some((self.column_index, f64::from(self.width_mm)));
             }
             ui.same_line();
-            if ui.button("Cancel") {
+            if crate::accessibility::button(ui, "Cancel", [0., 0.], true) {
                 self.open = false;
             }
         }

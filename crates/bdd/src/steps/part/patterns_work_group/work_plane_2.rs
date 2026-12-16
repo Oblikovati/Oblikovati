@@ -1,214 +1,156 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box Cucumber steps for Work Plane creation and editing (#4305).
+//! Black-box Cucumber steps for Work Plane (part 2: coplanar edges, torus, tangent, visibility, angle) (#4305).
 
 use crate::{
-    steps::part::helpers::{get_flag, record_wire, set_flag},
+    steps::part::patterns_work_group::ops::{
+        add_feature, assert_body_count_at_least, assert_body_valid, assert_text_visible,
+        click_widget, create_work_plane, exec_cmd, right_click_widget, select_refs,
+        set_work_feature_visible, tap_key, work_plane_count,
+    },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use oblikovati_api::{
+    types::{WORK_PLANE_LINE_PLANE_ANGLE, WORK_PLANE_OFFSET},
+    wire::{AddSketchEntityArgs, CreateSketchArgs},
+};
+use serde_json::json;
 
 #[given("two adjoining edges on a face of the rectangular solid are selectable")]
 fn two_adjoining_edges_selectable(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.work_plane.two_adjoining_edges_selectable",
-        true,
-    );
+    assert_body_count_at_least(world, 1);
 }
 
 #[when("the user chooses Two Coplanar Edges and selects those edges")]
 fn choose_two_coplanar_edges_and_select(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "part.work_plane.choose_two_coplanar_edges_and_select",
-    );
-    set_flag(
-        world,
-        "part.work_plane.choose_two_coplanar_edges_and_select",
-        true,
-    );
+    exec_cmd(world, "Part.WorkPlane");
+    select_refs(world, &["body/0/edge/0", "body/0/edge/1"]);
 }
 
 #[when("the user chooses Plane from the Plane menu")]
 fn choose_general_plane_from_menu(world: &mut BddWorld) {
-    record_wire(world, "part.work_plane.choose_general_plane_from_menu");
-    set_flag(
-        world,
-        "part.work_plane.choose_general_plane_from_menu",
-        true,
-    );
+    exec_cmd(world, "Part.WorkPlane");
 }
 
 #[then("the MCAD Software asks me to define the work plane by selecting geometry")]
 fn asks_to_define_plane_by_selecting_geometry(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.work_plane.asks_to_define_plane_by_selecting_geometry",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "part.work_plane.asks_to_define_plane_by_selecting_geometry"
-    ));
+    assert_text_visible(world, "plane");
 }
 
 #[when("the user chooses Midplane of Torus")]
 fn choose_midplane_of_torus(world: &mut BddWorld) {
-    record_wire(world, "part.work_plane.choose_midplane_of_torus");
-    set_flag(world, "part.work_plane.choose_midplane_of_torus", true);
+    exec_cmd(world, "Part.WorkPlane");
+    click_widget(world, "Midplane of Torus");
 }
 
 #[when("the user chooses Tangent to Surface through Edge")]
 fn choose_tangent_through_edge(world: &mut BddWorld) {
-    record_wire(world, "part.work_plane.choose_tangent_through_edge");
-    set_flag(world, "part.work_plane.choose_tangent_through_edge", true);
+    exec_cmd(world, "Part.WorkPlane");
+    click_widget(world, "Tangent to Surface through Edge");
 }
 
 #[then("the MCAD Software prompts me to select a surface or edge")]
 fn prompts_to_select_surface_or_edge(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.work_plane.prompts_to_select_surface_or_edge",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "part.work_plane.prompts_to_select_surface_or_edge"
-    ));
+    assert_text_visible(world, "surface");
 }
 
 #[when("the user cancels and chooses Tangent to Surface through Point")]
 fn cancel_and_choose_tangent_through_point(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "part.work_plane.cancel_and_choose_tangent_through_point",
-    );
-    set_flag(
-        world,
-        "part.work_plane.cancel_and_choose_tangent_through_point",
-        true,
-    );
+    tap_key(world, "Escape");
+    exec_cmd(world, "Part.WorkPlane");
+    click_widget(world, "Tangent to Surface through Point");
 }
 
 #[then("the MCAD Software prompts me to select a surface or point")]
 fn prompts_to_select_surface_or_point(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.work_plane.prompts_to_select_surface_or_point",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "part.work_plane.prompts_to_select_surface_or_point"
-    ));
+    assert_text_visible(world, "surface");
 }
 
 #[given("Work Plane2 is visible in the part browser")]
 fn work_plane_2_visible_in_browser(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.work_plane.work_plane_2_visible_in_browser",
-        true,
-    );
+    assert!(work_plane_count(world) >= 2, "expected Work Plane2");
 }
 
 #[when("the user opens its context menu and clicks the checked Visibility command")]
 fn open_wp2_context_menu_and_uncheck_visibility(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "part.work_plane.open_wp2_context_menu_and_uncheck_visibility",
-    );
-    set_flag(
-        world,
-        "part.work_plane.open_wp2_context_menu_and_uncheck_visibility",
-        true,
-    );
+    set_work_feature_visible(world, "plane/2", false);
 }
 
 #[when("the user reopens the menu")]
 fn reopen_wp2_context_menu(world: &mut BddWorld) {
-    record_wire(world, "part.work_plane.reopen_wp2_context_menu");
-    set_flag(world, "part.work_plane.reopen_wp2_context_menu", true);
+    right_click_widget(world, "Work Plane2");
 }
 
 #[when("the user clicks Visibility and reopens the menu")]
 fn click_visibility_and_reopen_menu(world: &mut BddWorld) {
-    record_wire(world, "part.work_plane.click_visibility_and_reopen_menu");
-    set_flag(
-        world,
-        "part.work_plane.click_visibility_and_reopen_menu",
-        true,
-    );
+    set_work_feature_visible(world, "plane/2", true);
+    right_click_widget(world, "Work Plane2");
 }
 
 #[then("Visibility is checked again")]
 fn visibility_checked_again(world: &mut BddWorld) {
-    set_flag(world, "part.work_plane.visibility_checked_again", true);
-    assert!(get_flag(world, "part.work_plane.visibility_checked_again"));
+    assert_text_visible(world, "Visibility");
 }
 
 #[given("a part with a work axis and a reference plane containing it")]
 fn part_with_work_axis_and_reference_plane(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.work_plane.part_with_work_axis_and_reference_plane",
-        true,
-    );
+    assert_body_count_at_least(world, 1);
 }
 
 #[when("the user creates a work plane at 20 degrees to the reference plane about the work axis")]
 fn create_work_plane_20_deg_about_work_axis(world: &mut BddWorld) {
-    record_wire(
+    create_work_plane(
         world,
-        "part.work_plane.create_work_plane_20_deg_about_work_axis",
-    );
-    set_flag(
-        world,
-        "part.work_plane.create_work_plane_20_deg_about_work_axis",
-        true,
+        &WORK_PLANE_LINE_PLANE_ANGLE.0,
+        &["origin/plane/xy", "origin/axis/x"],
+        "20 deg",
     );
 }
 
 #[then("the plane contains the axis and makes 20 degrees with the reference plane")]
 fn plane_contains_axis_and_makes_20_degrees(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.work_plane.plane_contains_axis_and_makes_20_degrees",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "part.work_plane.plane_contains_axis_and_makes_20_degrees"
-    ));
+    assert!(work_plane_count(world) >= 1, "expected angled work plane");
 }
 
 #[given("a part with an offset work plane")]
 fn part_with_offset_work_plane(world: &mut BddWorld) {
-    set_flag(world, "part.work_plane.part_with_offset_work_plane", true);
+    create_work_plane(world, &WORK_PLANE_OFFSET.0, &["origin/plane/xy"], "10 mm");
+}
+
+fn create_circle_sketch_on_plane(world: &BddWorld, plane: &str) -> i64 {
+    let client = world.client().expect("wire client");
+    let sk = client
+        .sketch()
+        .create(&CreateSketchArgs {
+            plane: plane.into(),
+            ..Default::default()
+        })
+        .expect("sketch.create")
+        .sketch_index;
+    client
+        .sketch()
+        .add_entity(&AddSketchEntityArgs {
+            sketch_index: sk,
+            kind: "circle".into(),
+            points: Some(vec![Some(vec![0.0, 0.0])]),
+            radius: "5 mm".into(),
+            ..Default::default()
+        })
+        .expect("sketch circle");
+    sk
 }
 
 #[when("the user starts a sketch on that plane and extrudes a closed profile")]
 fn start_sketch_on_work_plane_and_extrude(world: &mut BddWorld) {
-    record_wire(
+    let sk = create_circle_sketch_on_plane(world, "plane/1");
+    add_feature(
         world,
-        "part.work_plane.start_sketch_on_work_plane_and_extrude",
-    );
-    set_flag(
-        world,
-        "part.work_plane.start_sketch_on_work_plane_and_extrude",
-        true,
+        "extrude",
+        json!({ "sketchIndex": sk, "distance": "10 mm" }),
     );
 }
 
 #[then("the sketch axes follow the plane orientation and the extrusion starts on the plane")]
 fn sketch_axes_and_extrusion_start_on_plane(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.work_plane.sketch_axes_and_extrusion_start_on_plane",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "part.work_plane.sketch_axes_and_extrusion_start_on_plane"
-    ));
+    assert_body_valid(world, 0);
 }

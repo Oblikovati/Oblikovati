@@ -247,13 +247,16 @@ impl FinishDialog {
             });
         let _disabled = ui.begin_disabled(!ok_enabled);
         let ok_clicked = ui.button_with_size("OK##finish-ok", [72.0, 28.0]);
+        crate::accessibility::record_button(ui, "OK", ok_enabled);
         drop(_disabled);
         if ok_clicked && let Some(r) = req {
             self.submitted = Some(r.clone());
             actions.push(GuiShellAction::Finish(GuiFinishAction::Commit(Box::new(r))));
         }
         ui.same_line_with_spacing(0.0, 6.0);
-        if ui.button_with_size("Cancel##finish-cancel", [68.0, 28.0]) {
+        let cancel_clicked = ui.button_with_size("Cancel##finish-cancel", [68.0, 28.0]);
+        crate::accessibility::record_button(ui, "Cancel", true);
+        if cancel_clicked {
             self.close(actions);
         }
     }

@@ -413,22 +413,24 @@ fn insert_create_arg(
     Ok(())
 }
 
-fn wire_add_kind_for_command(command_id: &str) -> Option<&'static str> {
-    match command_id {
-        "Create.Extrude" => Some(featureargs::KIND_EXTRUDE),
-        "Create.Revolve" => Some(featureargs::KIND_REVOLVE),
-        "Create.Sweep" => Some(featureargs::KIND_SWEEP),
-        "Create.Loft" => Some(featureargs::KIND_LOFT),
-        "Modify.Fillet" => Some(featureargs::KIND_FILLET),
-        "Modify.Chamfer" => Some(featureargs::KIND_CHAMFER),
-        "Modify.Hole" => Some(featureargs::KIND_HOLE),
-        "Modify.Shell" => Some(featureargs::KIND_SHELL),
-        "Modify.MoveBodies" => Some(featureargs::KIND_MOVE_BODY),
-        "Pattern.Rectangular" => Some(featureargs::KIND_PATTERN_RECTANGULAR),
-        "Pattern.Circular" => Some(featureargs::KIND_PATTERN_CIRCULAR),
-        "Pattern.Mirror" => Some(featureargs::KIND_MIRROR),
-        _ => None,
+const WIRE_ADD_ALIASES: &[(&str, &str)] = &[
+    ("Surface.Patch", featureargs::KIND_BOUNDARY_PATCH),
+    ("Surface.Ruled", featureargs::KIND_RULED_SURFACE),
+    ("Surface.Stitch", featureargs::KIND_STITCH),
+    ("Surface.Sculpt", featureargs::KIND_SCULPT),
+    ("Surface.ThickenOffset", featureargs::KIND_THICKEN),
+    ("Surface.DeleteFace", featureargs::KIND_DELETE_FACE),
+    ("Surface.ReplaceFace", featureargs::KIND_REPLACE_FACE),
+];
+
+pub(crate) fn wire_add_kind_for_command(command_id: &str) -> Option<&'static str> {
+    if let Some((_, kind)) = WIRE_ADD_ALIASES.iter().find(|(id, _)| *id == command_id) {
+        return Some(*kind);
     }
+    oblikovati_part::PartFeatureKind::ALL
+        .iter()
+        .find(|k| !k.is_datum() && k.command_id() == command_id)
+        .map(|k| k.wire_kind())
 }
 
 fn expr_value<'a>(values: &'a BTreeMap<String, PanelValue>, key: &str) -> Option<&'a str> {

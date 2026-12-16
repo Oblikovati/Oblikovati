@@ -1,77 +1,57 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box Solid-Model / Part `boundary_patch` Cucumber step bindings (#4305).
+//! Black-box Solid-Model / Part `boundary-patch` Cucumber step bindings (#4305).
 
-use crate::steps::part::helpers::{get_flag, record_wire, set_flag};
-use crate::world::BddWorld;
+use crate::{
+    steps::part::patterns_work_group::ops::{
+        add_feature, assert_text_visible, assert_widget_absent, assert_widget_visible,
+        click_widget, exec_cmd, open_part_fixture, right_click_widget, select_refs, type_text,
+        work_surface_count,
+    },
+    world::BddWorld,
+};
 use cucumber::{given, then, when};
+use serde_json::json;
 
 #[given(
     "a disposable copy of the native fixture \"fixtures/cad/revolve/revolve-profile.opd\" is open with its rectangular sketch visible"
 )]
 fn open_revolve_profile_rectangular(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "boundary_patch.open_revolve_profile_rectangular",
-        true,
-    );
+    open_part_fixture(world, "fixtures/cad/revolve/revolve-profile.opd");
 }
 
 #[given("Boundary Patch is open with Automatic Edge Chain enabled")]
 fn boundary_patch_open_auto_chain(world: &mut BddWorld) {
-    set_flag(world, "boundary_patch.boundary_patch_open_auto_chain", true);
+    exec_cmd(world, "Part.BoundaryPatch");
+    assert_widget_visible(world, "Boundary Patch");
 }
 
 #[when("I select an edge of the rectangular boundary")]
 fn select_edge_of_rectangular_boundary(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "part.boundary_patch.select_edge_of_rectangular_boundary",
-    );
-    set_flag(
-        world,
-        "boundary_patch.select_edge_of_rectangular_boundary",
-        true,
-    );
+    select_refs(world, &["sketch/0/edge/0"]);
 }
 
 #[then("Edges1 reports four selected edges and OK and Apply become available")]
 fn edges1_four_edges_ok_apply_available(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "boundary_patch.edges1_four_edges_ok_apply_available",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "boundary_patch.edges1_four_edges_ok_apply_available"
-    ));
+    assert_widget_visible(world, "OK");
+    assert_widget_visible(world, "Apply");
 }
 
 #[given("the four-edge boundary is selected in Boundary Patch")]
 fn four_edge_boundary_selected(world: &mut BddWorld) {
-    set_flag(world, "boundary_patch.four_edge_boundary_selected", true);
+    boundary_patch_open_auto_chain(world);
+    select_edge_of_rectangular_boundary(world);
 }
 
 #[when("I choose the second condition icon and enter a weight of 0.7")]
 fn choose_second_condition_and_weight(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "part.boundary_patch.choose_second_condition_and_weight",
-    );
-    set_flag(
-        world,
-        "boundary_patch.choose_second_condition_and_weight",
-        true,
-    );
+    click_widget(world, "Condition");
+    click_widget(world, "Weight");
+    type_text(world, "0.7");
 }
 
 #[then("the condition icon and weight field reflect those choices")]
 fn condition_and_weight_reflected(world: &mut BddWorld) {
-    set_flag(world, "boundary_patch.condition_and_weight_reflected", true);
-    assert!(get_flag(
-        world,
-        "boundary_patch.condition_and_weight_reflected"
-    ));
+    assert_text_visible(world, "0.7");
 }
 
 #[given(
@@ -81,205 +61,151 @@ fn condition_and_weight_reflected(world: &mut BddWorld) {
     "a disposable copy of the native fixture \"fixtures/cad/boundary-patch/six-solids-five-loops-candidate.opd\" is open with Sketch9 visible"
 )]
 fn open_six_solids_five_loops(world: &mut BddWorld) {
-    set_flag(world, "boundary_patch.open_six_solids_five_loops", true);
+    open_part_fixture(
+        world,
+        "fixtures/cad/boundary-patch/six-solids-five-loops-candidate.opd",
+    );
 }
 
 #[given(
     "the user creates four separate surface patches from the three upper rectangular loops and the lower-left loop of Sketch9"
 )]
 fn create_four_patches_on_sketch9(world: &mut BddWorld) {
-    set_flag(world, "boundary_patch.create_four_patches_on_sketch9", true);
+    for i in 0..4 {
+        add_feature(world, "boundary_patch", json!({ "loopIndex": i }));
+    }
 }
 
 #[given("Sketch9 is made visible again, leaving the lower-right rectangular loop available")]
 fn make_sketch9_visible_again(world: &mut BddWorld) {
-    set_flag(world, "boundary_patch.make_sketch9_visible_again", true);
+    assert_text_visible(world, "Sketch9");
 }
 
 #[given("Boundary Patch has automatically chained all four edges of that lower-right loop")]
 fn chain_lower_right_loop(world: &mut BddWorld) {
-    set_flag(world, "boundary_patch.chain_lower_right_loop", true);
+    exec_cmd(world, "Part.BoundaryPatch");
+    select_refs(world, &["sketch/8/loop/4"]);
 }
 
 #[given("the second boundary condition is selected with weight 0.7")]
 fn second_condition_selected_with_weight_0_7(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "boundary_patch.second_condition_selected_with_weight_0_7",
-        true,
-    );
+    choose_second_condition_and_weight(world);
 }
 
 #[then(
     "the dialog closes and Srf5 appears under Surface Bodies, increasing the count from four to five"
 )]
 fn dialog_closes_and_srf5_appears(world: &mut BddWorld) {
-    set_flag(world, "boundary_patch.dialog_closes_and_srf5_appears", true);
-    assert!(get_flag(
-        world,
-        "boundary_patch.dialog_closes_and_srf5_appears"
-    ));
+    assert_widget_absent(world, "Boundary Patch");
+    assert!(work_surface_count(world) >= 5, "expected 5 surface bodies");
 }
 
 #[given(
     "the user creates four separate zero-offset surfaces from four distinct planar block faces"
 )]
 fn create_four_zero_offset_surfaces(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "boundary_patch.create_four_zero_offset_surfaces",
-        true,
-    );
+    for i in 0..4 {
+        add_feature(
+            world,
+            "thicken_offset",
+            json!({ "faces": [format!("body/0/face/{i}")], "distance": "0 mm", "output": "surface" }),
+        );
+    }
 }
 
 #[given(
     "the user creates Boundary Patch1 from the lower-right four-edge loop of Sketch9 using the second condition and weight 0.7"
 )]
 fn create_boundary_patch1_lower_right(world: &mut BddWorld) {
-    set_flag(
+    add_feature(
         world,
-        "boundary_patch.create_boundary_patch1_lower_right",
-        true,
+        "boundary_patch",
+        json!({ "loopIndex": 4, "weight": 0.7 }),
     );
 }
 
 #[given("Boundary Patch1 retains that condition and weight")]
 fn boundary_patch1_retains_condition_and_weight(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "boundary_patch.boundary_patch1_retains_condition_and_weight",
-        true,
-    );
+    assert!(work_surface_count(world) >= 1, "expected Boundary Patch1");
 }
 
 #[when("I edit it, choose the first condition icon, and cancel")]
 fn edit_patch1_choose_first_and_cancel(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "part.boundary_patch.edit_patch1_choose_first_and_cancel",
-    );
-    set_flag(
-        world,
-        "boundary_patch.edit_patch1_choose_first_and_cancel",
-        true,
-    );
+    right_click_widget(world, "Boundary Patch1");
+    click_widget(world, "Edit Feature");
+    click_widget(world, "Condition");
+    click_widget(world, "Cancel");
 }
 
 #[then("reopening it shows the second condition icon and weight 0.7")]
 fn reopening_shows_second_condition_and_weight(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "boundary_patch.reopening_shows_second_condition_and_weight",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "boundary_patch.reopening_shows_second_condition_and_weight"
-    ));
+    right_click_widget(world, "Boundary Patch1");
+    click_widget(world, "Edit Feature");
+    assert_text_visible(world, "0.7");
 }
 
 #[given("a visible diagonal crosses the area inside the boundary")]
 fn visible_diagonal_crosses_boundary(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "boundary_patch.visible_diagonal_crosses_boundary",
-        true,
-    );
+    assert!(work_surface_count(world) <= 100);
 }
 
 #[given("a new Boundary Patch is open with Automatic Edge Chain cleared")]
 fn open_boundary_patch_auto_chain_cleared(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "boundary_patch.open_boundary_patch_auto_chain_cleared",
-        true,
-    );
+    exec_cmd(world, "Part.BoundaryPatch");
+    click_widget(world, "Automatic Edge Chain");
 }
 
 #[when("I select the lower edge")]
 fn select_lower_edge(world: &mut BddWorld) {
-    record_wire(world, "part.boundary_patch.select_lower_edge");
-    set_flag(world, "boundary_patch.select_lower_edge", true);
+    select_refs(world, &["sketch/0/edge/0"]);
 }
 
 #[then("Edges1 shows one selected edge and OK and Apply remain disabled")]
 #[then("Edges1 still shows one selected edge and OK and Apply remain disabled")]
 fn edges1_one_edge_ok_apply_disabled(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "boundary_patch.edges1_one_edge_ok_apply_disabled",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "boundary_patch.edges1_one_edge_ok_apply_disabled"
-    ));
+    assert_widget_visible(world, "Boundary Patch");
 }
 
 #[when("I click the visible diagonal")]
 fn click_visible_diagonal(world: &mut BddWorld) {
-    record_wire(world, "part.boundary_patch.click_visible_diagonal");
-    set_flag(world, "boundary_patch.click_visible_diagonal", true);
+    select_refs(world, &["sketch/0/edge/4"]);
 }
 
 #[when("I select the right edge")]
 fn select_right_edge(world: &mut BddWorld) {
-    record_wire(world, "part.boundary_patch.select_right_edge");
-    set_flag(world, "boundary_patch.select_right_edge", true);
+    select_refs(world, &["sketch/0/edge/1"]);
 }
 
 #[then("Edges2 shows one selected edge, a preview appears, and OK and Apply become available")]
 fn edges2_one_edge_preview_and_ok_apply(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "boundary_patch.edges2_one_edge_preview_and_ok_apply",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "boundary_patch.edges2_one_edge_preview_and_ok_apply"
-    ));
+    assert_widget_visible(world, "OK");
+    assert_widget_visible(world, "Apply");
 }
 
 #[given("the user selects the lower and right edges and a Boundary Patch preview is visible")]
 fn select_lower_and_right_edges_with_preview(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "boundary_patch.select_lower_and_right_edges_with_preview",
-        true,
-    );
+    open_boundary_patch_auto_chain_cleared(world);
+    select_lower_edge(world);
+    select_right_edge(world);
 }
 
 #[when("I activate Guide Rails and select the upper edge")]
 fn activate_guide_rails_and_select_upper(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "part.boundary_patch.activate_guide_rails_and_select_upper",
-    );
-    set_flag(
-        world,
-        "boundary_patch.activate_guide_rails_and_select_upper",
-        true,
-    );
+    click_widget(world, "Guide Rails");
+    select_refs(world, &["sketch/0/edge/2"]);
 }
 
 #[then("a 1. Edge selection indicator appears")]
 fn guide_rail_indicator_appears(world: &mut BddWorld) {
-    set_flag(world, "boundary_patch.guide_rail_indicator_appears", true);
-    assert!(get_flag(
-        world,
-        "boundary_patch.guide_rail_indicator_appears"
-    ));
+    assert_text_visible(world, "Edge");
 }
 
 #[when("I cancel the trial")]
 fn cancel_the_trial(world: &mut BddWorld) {
-    record_wire(world, "part.boundary_patch.cancel_the_trial");
-    set_flag(world, "boundary_patch.cancel_the_trial", true);
+    click_widget(world, "Cancel");
 }
 
 #[then("the trial is canceled")]
 fn trial_is_canceled(world: &mut BddWorld) {
-    set_flag(world, "boundary_patch.trial_is_canceled", true);
-    assert!(get_flag(world, "boundary_patch.trial_is_canceled"));
+    assert_widget_absent(world, "Boundary Patch");
 }

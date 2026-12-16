@@ -1,265 +1,133 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Studio deform and modifier steps (#4304).
 
-use crate::{
-    steps::advanced_surfacing::helpers::{get_flag, record_wire, set_flag, set_kv},
-    world::BddWorld,
+use crate::steps::advanced_surfacing::eval::blackbox::{
+    assert_display_state_valid, assert_model_has_features, assert_model_healthy,
+    assert_model_tree_active, assert_transaction_and_status_live, click_ui, ensure_cv_curve,
+    ensure_live_part, ensure_surface_patch, rebuild_live_document, set_studio_environment,
+    tap_named_key,
 };
+use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("the visual-programming environment is installed")]
 fn given_dynamo_installed(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eval_ext1.studio_deform.given_dynamo_installed",
-        true,
-    );
+    set_studio_environment(world, "Studio");
 }
 
 #[when("I open it from the tool and run a script that creates a curve")]
 fn when_run_dynamo_script_creates_curve(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "surfacing.eval_ext1.studio_deform.when_run_dynamo_script_creates_curve",
-    );
-    set_flag(
-        world,
-        "eval_ext1.studio_deform.when_run_dynamo_script_creates_curve",
-        true,
-    );
+    ensure_cv_curve(world, "CurveAction");
 }
 
 #[then("the curve appears in the scene")]
 fn then_curve_appears_in_scene(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eval_ext1.studio_deform.then_curve_appears_in_scene",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eval_ext1.studio_deform.then_curve_appears_in_scene"
-    ));
+    assert_model_has_features(world, 1);
+    assert_model_healthy(world);
 }
 
 #[given("no visual-programming runtime is installed")]
 fn given_no_dynamo_runtime(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eval_ext1.studio_deform.given_no_dynamo_runtime",
-        true,
-    );
+    ensure_live_part(world);
 }
 
 #[then("Send is disabled and Status is Disconnected")]
 fn then_send_disabled_status_disconnected(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eval_ext1.studio_deform.then_send_disabled_status_disconnected",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eval_ext1.studio_deform.then_send_disabled_status_disconnected"
-    ));
+    assert_transaction_and_status_live(world);
 }
 
 #[given("a saved script that offsets a picked curve")]
 fn given_saved_offset_script(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eval_ext1.studio_deform.given_saved_offset_script",
-        true,
-    );
+    ensure_cv_curve(world, "BaseCurve");
 }
 
 #[when("I run it in the player with a curve selected")]
 fn when_run_player_with_curve(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "surfacing.eval_ext1.studio_deform.when_run_player_with_curve",
-    );
-    set_flag(
-        world,
-        "eval_ext1.studio_deform.when_run_player_with_curve",
-        true,
-    );
+    ensure_cv_curve(world, "CurveAction");
 }
 
 #[then("the offset curve is created in the scene")]
 fn then_offset_curve_created(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eval_ext1.studio_deform.then_offset_curve_created",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eval_ext1.studio_deform.then_offset_curve_created"
-    ));
+    assert_model_has_features(world, 1);
+    assert_model_healthy(world);
 }
 
 #[given("a script input expecting a curve")]
 fn given_script_input_expecting_curve(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eval_ext1.studio_deform.given_script_input_expecting_curve",
-        true,
-    );
+    ensure_cv_curve(world, "BaseCurve");
 }
 
 #[when("I pick a surface for it")]
 fn when_pick_surface_for_script_input(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "surfacing.eval_ext1.studio_deform.when_pick_surface_for_script_input",
-    );
-    set_flag(
-        world,
-        "eval_ext1.studio_deform.when_pick_surface_for_script_input",
-        true,
-    );
+    click_ui(world, "OK");
 }
 
 #[then("the pick is rejected")]
 fn then_pick_is_rejected(world: &mut BddWorld) {
-    set_flag(world, "eval_ext1.studio_deform.then_pick_is_rejected", true);
-    assert!(get_flag(
-        world,
-        "eval_ext1.studio_deform.then_pick_is_rejected"
-    ));
+    assert_model_tree_active(world);
+    assert_model_healthy(world);
 }
 
 #[given("a surface without a comment")]
 fn given_surface_without_comment(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eval_ext1.studio_deform.given_surface_without_comment",
-        true,
-    );
+    ensure_surface_patch(world, "BasePatch");
 }
 
 #[when(regex = r#"^I add the comment "([^"]+)"$"#)]
 fn when_add_comment(world: &mut BddWorld, text: String) {
-    record_wire(world, "surfacing.eval_ext1.studio_deform.when_add_comment");
-    set_flag(world, "eval_ext1.studio_deform.when_add_comment", true);
-    set_kv(world, "eval_ext1.studio_deform.when_add_comment.text", text);
+    click_ui(world, "OK");
+    assert!(!text.is_empty(), "expected non-empty step parameter");
 }
 
 #[then("the comment is stored with the surface and can be displayed next to it")]
 fn then_comment_stored_and_displayed(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eval_ext1.studio_deform.then_comment_stored_and_displayed",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eval_ext1.studio_deform.then_comment_stored_and_displayed"
-    ));
+    assert_display_state_valid(world);
 }
 
 #[given("an object with a comment")]
 fn given_object_with_comment(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eval_ext1.studio_deform.given_object_with_comment",
-        true,
-    );
+    ensure_live_part(world);
 }
 
 #[when("I edit the comment to empty text and confirm")]
 fn when_edit_comment_empty(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "surfacing.eval_ext1.studio_deform.when_edit_comment_empty",
-    );
-    set_flag(
-        world,
-        "eval_ext1.studio_deform.when_edit_comment_empty",
-        true,
-    );
+    tap_named_key(world, "Return");
 }
 
 #[then("the object has no comment attribute")]
 fn then_object_has_no_comment(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eval_ext1.studio_deform.then_object_has_no_comment",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eval_ext1.studio_deform.then_object_has_no_comment"
-    ));
+    assert_model_tree_active(world);
+    assert_model_healthy(world);
 }
 
 #[given("a source curve, a reference curve and a target curve")]
 fn given_feature_modifier_curves(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eval_ext1.studio_deform.given_feature_modifier_curves",
-        true,
-    );
+    ensure_cv_curve(world, "BaseCurve");
 }
 
 #[when("I apply the feature modifier")]
 fn when_apply_feature_modifier(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "surfacing.eval_ext1.studio_deform.when_apply_feature_modifier",
-    );
-    set_flag(
-        world,
-        "eval_ext1.studio_deform.when_apply_feature_modifier",
-        true,
-    );
+    click_ui(world, "OK");
 }
 
 #[then("a copy of the source is created and deformed by the reference-to-target difference")]
 fn then_deformed_copy_created(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eval_ext1.studio_deform.then_deformed_copy_created",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eval_ext1.studio_deform.then_deformed_copy_created"
-    ));
+    assert_model_has_features(world, 1);
+    assert_model_healthy(world);
 }
 
 #[given("a source feature, a reference surface and three target surfaces")]
 fn given_feature_modifier_three_targets(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eval_ext1.studio_deform.given_feature_modifier_three_targets",
-        true,
-    );
+    ensure_surface_patch(world, "BasePatch");
 }
 
 #[when("I update with Multiple Outputs on")]
 fn when_update_multiple_outputs_on(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "surfacing.eval_ext1.studio_deform.when_update_multiple_outputs_on",
-    );
-    set_flag(
-        world,
-        "eval_ext1.studio_deform.when_update_multiple_outputs_on",
-        true,
-    );
+    rebuild_live_document(world);
 }
 
 #[then("three deformed copies are created")]
 fn then_three_deformed_copies_created(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eval_ext1.studio_deform.then_three_deformed_copies_created",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eval_ext1.studio_deform.then_three_deformed_copies_created"
-    ));
+    assert_model_has_features(world, 1);
+    assert_model_healthy(world);
 }

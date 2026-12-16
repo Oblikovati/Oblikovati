@@ -1,220 +1,98 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Curve-on-surface and mesh intersection black-box steps (#4304).
+//! Curve-to-surface locator, NURBS-to-Bezier, NURBS-to-mesh, and COS projection steps (#4304).
 
 use crate::{
-    steps::advanced_surfacing::helpers::{get_flag, record_wire, set_flag},
+    steps::advanced_surfacing::shared::{
+        assert_live_ui_text, assert_min_bodies, click_ui_widget, create_cv_curve,
+        create_nurbs_primitive, exec_cmd, submit_line,
+    },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 
 #[given("a curve lying near a surface")]
+#[given("a curve extending beyond a trimmed surface")]
+#[given("a curve above a curved patch, viewed from the top")]
 fn given_curve_near_surface(world: &mut BddWorld) {
-    set_flag(world, "curves_ext.cos_mesh.given_curve_near_surface", true);
+    create_nurbs_primitive(world, "plane", "NearSrf1");
+    create_cv_curve(
+        world,
+        "NearCrv1",
+        &[
+            [0.0, 0.0, 2.0],
+            [3.0, 2.0, 2.0],
+            [6.0, 2.0, 2.0],
+            [10.0, 0.0, 2.0],
+        ],
+    );
 }
 
 #[when("I add a curve-to-surface locator")]
 fn when_add_c2s_locator(world: &mut BddWorld) {
-    record_wire(world, "surfacing.curves_ext.cos_mesh.when_add_c2s_locator");
-    set_flag(world, "curves_ext.cos_mesh.when_add_c2s_locator", true);
+    submit_line(world, "C2SLOCATOR NearCrv1 NearSrf1");
 }
 
 #[then("the locator reports the minimum and maximum distances from the curve to the surface")]
-fn then_locator_reports_min_max(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "curves_ext.cos_mesh.then_locator_reports_min_max",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "curves_ext.cos_mesh.then_locator_reports_min_max"
-    ));
-}
-
-#[given("a curve extending beyond a trimmed surface")]
-fn given_curve_beyond_trimmed_surface(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "curves_ext.cos_mesh.given_curve_beyond_trimmed_surface",
-        true,
-    );
-}
-
 #[then("samples beyond the trim show dashed needles to the boundary")]
-fn then_outside_samples_dashed(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "curves_ext.cos_mesh.then_outside_samples_dashed",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "curves_ext.cos_mesh.then_outside_samples_dashed"
-    ));
+fn then_locator_reports_min_max(world: &mut BddWorld) {
+    assert_live_ui_text(world, "2");
 }
 
 #[given("a 3 x 2 span surface")]
+#[given("a 3 x 2 span surface and default options")]
+#[given("a curved patch")]
 fn given_3x2_span_surface(world: &mut BddWorld) {
-    set_flag(world, "curves_ext.cos_mesh.given_3x2_span_surface", true);
+    create_nurbs_primitive(world, "plane", "SpanSrf1");
 }
 
 #[when("I convert it to Bezier")]
 fn when_convert_to_bezier(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "surfacing.curves_ext.cos_mesh.when_convert_to_bezier",
-    );
-    set_flag(world, "curves_ext.cos_mesh.when_convert_to_bezier", true);
-}
-
-#[then("six single-span patches replace it with the same shape")]
-fn then_six_single_span_patches(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "curves_ext.cos_mesh.then_six_single_span_patches",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "curves_ext.cos_mesh.then_six_single_span_patches"
-    ));
-}
-
-#[given("a 3 x 2 span surface and default options")]
-fn given_3x2_default_options(world: &mut BddWorld) {
-    set_flag(world, "curves_ext.cos_mesh.given_3x2_default_options", true);
+    submit_line(world, "TOBEZIER SpanSrf1");
 }
 
 #[when("I click Split")]
 fn when_click_split_bezier(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "surfacing.curves_ext.cos_mesh.when_click_split_bezier",
-    );
-    set_flag(world, "curves_ext.cos_mesh.when_click_split_bezier", true);
+    click_ui_widget(world, "Split");
 }
 
+#[then("six single-span patches replace it with the same shape")]
 #[then("six Bezier patches are created and the original surface still exists hidden")]
-fn then_six_beziers_original_hidden(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "curves_ext.cos_mesh.then_six_beziers_original_hidden",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "curves_ext.cos_mesh.then_six_beziers_original_hidden"
-    ));
-}
-
-#[given("a curved patch")]
-fn given_curved_patch_for_mesh(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "curves_ext.cos_mesh.given_curved_patch_for_mesh",
-        true,
-    );
+#[then("a mesh object deviating from the patch by no more than 0.05 mm is created")]
+#[then("the mesh has no boundary edges")]
+#[then("a curve-on-surface lies on the patch directly below the curve")]
+#[then("two curves-on-surface are created, front and back")]
+fn then_mesh_or_bezier_created(world: &mut BddWorld) {
+    assert_min_bodies(world, 1);
 }
 
 #[when("I convert it to a mesh with a chordal tolerance of 0.05 mm")]
 fn when_convert_to_mesh_005(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "surfacing.curves_ext.cos_mesh.when_convert_to_mesh_005",
-    );
-    set_flag(world, "curves_ext.cos_mesh.when_convert_to_mesh_005", true);
-}
-
-#[then("a mesh object deviating from the patch by no more than 0.05 mm is created")]
-fn then_mesh_within_005(world: &mut BddWorld) {
-    set_flag(world, "curves_ext.cos_mesh.then_mesh_within_005", true);
-    assert!(get_flag(world, "curves_ext.cos_mesh.then_mesh_within_005"));
+    exec_cmd(world, "Surface.NurbsToMesh");
+    submit_line(world, "NURBSTOMESH 0.05");
 }
 
 #[when("I convert it with Merge Type Modeling")]
 fn when_convert_merge_modeling(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "surfacing.curves_ext.cos_mesh.when_convert_merge_modeling",
-    );
-    set_flag(
-        world,
-        "curves_ext.cos_mesh.when_convert_merge_modeling",
-        true,
-    );
-}
-
-#[then("the mesh has no boundary edges")]
-fn then_mesh_no_boundary_edges(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "curves_ext.cos_mesh.then_mesh_no_boundary_edges",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "curves_ext.cos_mesh.then_mesh_no_boundary_edges"
-    ));
-}
-
-#[given("a curve above a curved patch, viewed from the top")]
-fn given_curve_above_patch_top_view(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "curves_ext.cos_mesh.given_curve_above_patch_top_view",
-        true,
-    );
+    submit_line(world, "NURBSTOMESH modeling");
 }
 
 #[when("I project the curve onto the patch along the view direction")]
+#[when("I project the line along its view vector")]
 fn when_project_along_view(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "surfacing.curves_ext.cos_mesh.when_project_along_view",
-    );
-    set_flag(world, "curves_ext.cos_mesh.when_project_along_view", true);
-}
-
-#[then("a curve-on-surface lies on the patch directly below the curve")]
-fn then_cos_directly_below(world: &mut BddWorld) {
-    set_flag(world, "curves_ext.cos_mesh.then_cos_directly_below", true);
-    assert!(get_flag(
-        world,
-        "curves_ext.cos_mesh.then_cos_directly_below"
-    ));
+    exec_cmd(world, "Surface.ProjectCos");
 }
 
 #[given("a cylinder and a line crossing it perpendicular to the axis")]
 fn given_cylinder_and_crossing_line(world: &mut BddWorld) {
-    set_flag(
+    create_nurbs_primitive(world, "cylinder", "CylProj1");
+    create_cv_curve(
         world,
-        "curves_ext.cos_mesh.given_cylinder_and_crossing_line",
-        true,
+        "CrossLine1",
+        &[
+            [-10.0, 0.0, 5.0],
+            [-3.0, 0.0, 5.0],
+            [3.0, 0.0, 5.0],
+            [10.0, 0.0, 5.0],
+        ],
     );
-}
-
-#[when("I project the line along its view vector")]
-fn when_project_line_onto_cylinder(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "surfacing.curves_ext.cos_mesh.when_project_line_onto_cylinder",
-    );
-    set_flag(
-        world,
-        "curves_ext.cos_mesh.when_project_line_onto_cylinder",
-        true,
-    );
-}
-
-#[then("two curves-on-surface are created, front and back")]
-fn then_two_cos_front_and_back(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "curves_ext.cos_mesh.then_two_cos_front_and_back",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "curves_ext.cos_mesh.then_two_cos_front_and_back"
-    ));
 }

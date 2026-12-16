@@ -59,11 +59,11 @@ pub(crate) fn draw_table_row(
     }
     if let Some(_popup) = ui.begin_popup(&popup_id) {
         view.highlighted_drawing_table = Some(table.name.clone());
-        if ui.menu_item("Edit") {
+        if crate::accessibility::menu_item(ui, "Edit") {
             view.edit_drawing_table = Some(table.name.clone());
         }
         let can_update = table.is_csv_out_of_date();
-        if ui.menu_item_config("Update").enabled(can_update).build()
+        if crate::accessibility::menu_item_enabled(ui, "Update", can_update)
             && can_update
             && let Some(doc_id) = drawing_id
             && let Some(path) = table.csv_path()
@@ -80,14 +80,12 @@ pub(crate) fn draw_table_row(
         ui.separator();
         if let Some(_table_sub) = ui.begin_menu("Table") {
             let is_split = table.rows.iter().skip(1).any(|r| r.wrap_at_row);
-            let _ = ui.menu_item_config("Split Table").enabled(false).build();
-            let _ = ui
-                .menu_item_config("Un-split Table")
-                .enabled(is_split)
-                .build();
+            let _ = crate::accessibility::menu_item_enabled(ui, "Split Table", false);
+            let _ = crate::accessibility::menu_item_enabled(ui, "Un-split Table", is_split);
         }
+        crate::accessibility::record_list_item(ui, "Table", true);
         if let Some(_rot_sub) = ui.begin_menu("Rotate") {
-            if ui.menu_item("Rotate 90 CW")
+            if crate::accessibility::menu_item(ui, "Rotate 90 CW")
                 && let Some(doc_id) = drawing_id
             {
                 let mut updated = table.clone();
@@ -99,7 +97,7 @@ pub(crate) fn draw_table_row(
                     },
                 ));
             }
-            if ui.menu_item("Rotate 90 CCW")
+            if crate::accessibility::menu_item(ui, "Rotate 90 CCW")
                 && let Some(doc_id) = drawing_id
             {
                 let mut updated = table.clone();
@@ -112,6 +110,7 @@ pub(crate) fn draw_table_row(
                 ));
             }
         }
+        crate::accessibility::record_list_item(ui, "Rotate", true);
     }
     clicked
 }

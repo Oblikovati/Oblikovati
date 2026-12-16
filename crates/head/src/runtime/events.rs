@@ -198,12 +198,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn sync_panel_visibility_from_repl(&mut self) {
+        let diag_open = self
+            .active_surfacing_panel
+            .is_some_and(oblikovati_gui::SurfacingPanelKind::is_diagnostic);
         match self.workspace.repl().active_tool() {
             Some(tool) if !self.shell.property_panel().is_open() => {
                 self.shell.open_property_panel(tool.panel_spec());
             }
-            None if self.shell.property_panel().is_open() => {
-                self.shell.close_property_panel();
+            None if self.shell.property_panel().is_open() && !diag_open => {
+                self.close_surfacing_panel();
             }
             _ => {}
         }
@@ -245,12 +248,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let _ = self.cancel_drawing_panel();
             return;
         }
+        if self.assembly_viewport.active_panel().is_some() {
+            let _ = self.cancel_assembly_panel();
+            return;
+        }
+        if self.part_panel.active_panel().is_some() {
+            let _ = self.cancel_part_panel();
+            return;
+        }
         if self.sketch_panels.active_panel().is_some() {
             let _ = self.cancel_sketch_panel();
             return;
         }
+        if self.cancel_sketch3d_panel() {
+            return;
+        }
         let res = self.workspace.escape_command_line();
-        self.shell.close_property_panel();
+        self.close_surfacing_panel();
         self.status_message = if res.prompt.is_empty() {
             "Ready".into()
         } else {
@@ -291,6 +305,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn commit_panel_tool(&mut self, keep_open: bool) {
+        if self.assembly_viewport.active_panel().is_some() {
+            let _ = self.commit_assembly_panel(keep_open);
+            return;
+        }
         match self.workspace.commit_active_tool(keep_open) {
             Ok(msg) => self.on_panel_commit_ok(msg, keep_open),
             Err(err) => self.on_panel_commit_err(err.to_string()),
@@ -304,7 +322,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.shell.update_property_panel(spec);
             }
         } else {
-            self.shell.close_property_panel();
+            self.close_surfacing_panel();
         }
         if let Err(err) = self.sync_display_from_workspace() {
             self.status_message = err;

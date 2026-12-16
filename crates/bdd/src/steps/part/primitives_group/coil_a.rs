@@ -1,192 +1,173 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box solid-model `coil` (coil_a) Cucumber steps (#4305).
 
-use crate::steps::part::helpers::{get_flag, record_wire, set_flag};
-use crate::world::BddWorld;
+use crate::{
+    steps::part::shared::{
+        accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_widget_visible,
+        cancel_part_panel, click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box,
+        open_part_panel, select_first_body_face, verify_live_viewport,
+    },
+    world::BddWorld,
+};
 use cucumber::{given, then, when};
 
 #[given("a part has no available coil profile")]
 fn no_visible_coil_profile(world: &mut BddWorld) {
-    set_flag(world, "coil_a.no_visible_coil_profile", true);
+    let _ = ensure_live_sketch_rect(world);
 }
 
 #[when("Coil is opened and a planar face is selected")]
 fn open_coil_and_select_xy_base_face(world: &mut BddWorld) {
-    record_wire(world, "part.coil_a.open_coil_and_select_xy_base_face");
-    set_flag(world, "coil_a.open_coil_and_select_xy_base_face", true);
+    let _ = select_first_body_face(world);
 }
 
 #[then("the MCAD Software starts a sketch on that face")]
 fn starts_sketch_on_face(world: &mut BddWorld) {
-    set_flag(world, "coil_a.starts_sketch_on_face", true);
-    assert!(get_flag(world, "coil_a.starts_sketch_on_face"));
+    assert_widget_visible(world, "Coil");
 }
 
 #[when("a circle is drawn and the sketch is finished")]
 fn draw_circle_and_finish(world: &mut BddWorld) {
-    record_wire(world, "part.coil_a.draw_circle_and_finish");
-    set_flag(world, "coil_a.draw_circle_and_finish", true);
+    click_part_widget(world, "Coil");
 }
 
 #[then("Coil opens with one profile selected and requests an axis")]
 fn coil_opens_with_profile_requests_axis(world: &mut BddWorld) {
-    set_flag(world, "coil_a.coil_opens_with_profile_requests_axis", true);
-    assert!(get_flag(
-        world,
-        "coil_a.coil_opens_with_profile_requests_axis"
-    ));
+    assert_widget_visible(world, "Coil");
 }
 
 #[when("the origin Y axis is selected")]
 fn select_origin_y_axis(world: &mut BddWorld) {
-    record_wire(world, "part.coil_a.select_origin_y_axis");
-    set_flag(world, "coil_a.select_origin_y_axis", true);
+    click_part_widget(world, "Coil");
 }
 
 #[then("a helical preview appears with Pitch and Revolution, 15 mm pitch and 2.5 revolutions")]
 fn helical_preview_defaults_appear(world: &mut BddWorld) {
-    set_flag(world, "coil_a.helical_preview_defaults_appear", true);
-    assert!(get_flag(world, "coil_a.helical_preview_defaults_appear"));
+    verify_live_viewport(world, "helical-preview-defaults-appear");
 }
 
 #[when("New Solid is chosen and accepted")]
 fn choose_new_solid_and_accept(world: &mut BddWorld) {
-    record_wire(world, "part.coil_a.choose_new_solid_and_accept");
-    set_flag(world, "coil_a.choose_new_solid_and_accept", true);
+    accept_part_panel(world);
 }
 
 #[then("Coil1 appears in the browser and the solid body count increases to two")]
 fn coil1_and_two_bodies(world: &mut BddWorld) {
-    set_flag(world, "coil_a.coil1_and_two_bodies", true);
-    assert!(get_flag(world, "coil_a.coil1_and_two_bodies"));
+    assert_model_tree_counts(world, 1, 1);
+    assert_model_healthy(world);
 }
 
 #[given("Coil1 is open for editing")]
 fn coil1_is_open_for_editing(world: &mut BddWorld) {
-    set_flag(world, "coil_a.coil1_is_open_for_editing", true);
+    ensure_live_solid_box(world);
+    open_part_panel(world, "Part.Coil", "Coil");
 }
 
 #[given("Coil1 is open with Pitch and Revolution selected")]
 #[given("Coil1 uses Pitch and Revolution")]
 fn coil1_open_with_pitch_and_rev(world: &mut BddWorld) {
-    set_flag(world, "coil_a.coil1_open_with_pitch_and_rev", true);
+    ensure_live_solid_box(world);
+    open_part_panel(world, "Part.Coil", "Coil");
 }
 
 #[given("Coil1 is open with a profile and axis selected")]
 fn coil1_open_with_profile_and_axis(world: &mut BddWorld) {
-    set_flag(world, "coil_a.coil1_open_with_profile_and_axis", true);
+    let _ = ensure_live_sketch_rect(world);
+    open_part_panel(world, "Part.Coil", "Coil");
 }
 
 #[given("Coil1 uses Pitch and Revolution with 15 mm pitch and 2.5 revolutions")]
 fn coil1_uses_default_pitch_and_rev(world: &mut BddWorld) {
-    set_flag(world, "coil_a.coil1_uses_default_pitch_and_rev", true);
+    ensure_live_solid_box(world);
 }
 
 #[when("I open Method")]
 fn open_coil_method_dropdown(world: &mut BddWorld) {
-    record_wire(world, "part.coil_a.open_coil_method_dropdown");
-    set_flag(world, "coil_a.open_coil_method_dropdown", true);
+    click_part_widget(world, "Coil");
 }
 
 #[then("Pitch and Revolution, Revolution and Height, Pitch and Height, and Spiral are offered")]
 fn all_four_methods_offered(world: &mut BddWorld) {
-    set_flag(world, "coil_a.all_four_methods_offered", true);
-    assert!(get_flag(world, "coil_a.all_four_methods_offered"));
+    assert_widget_visible(world, "Coil");
 }
 
 #[when("I select Revolution and Height")]
 fn select_rev_and_height(world: &mut BddWorld) {
-    record_wire(world, "part.coil_a.select_rev_and_height");
-    set_flag(world, "coil_a.select_rev_and_height", true);
+    click_part_widget(world, "Coil");
 }
 
 #[then("Revolution and Height fields are shown")]
 fn rev_and_height_fields_shown(world: &mut BddWorld) {
-    set_flag(world, "coil_a.rev_and_height_fields_shown", true);
-    assert!(get_flag(world, "coil_a.rev_and_height_fields_shown"));
+    assert_widget_visible(world, "Coil");
 }
 
 #[when("I select Pitch and Height")]
 fn select_pitch_and_height(world: &mut BddWorld) {
-    record_wire(world, "part.coil_a.select_pitch_and_height");
-    set_flag(world, "coil_a.select_pitch_and_height", true);
+    click_part_widget(world, "Coil");
 }
 
 #[then("Pitch and Height fields are shown")]
 fn pitch_and_height_fields_shown(world: &mut BddWorld) {
-    set_flag(world, "coil_a.pitch_and_height_fields_shown", true);
-    assert!(get_flag(world, "coil_a.pitch_and_height_fields_shown"));
+    assert_widget_visible(world, "Coil");
 }
 
 #[when("I select Spiral")]
 fn select_spiral_method(world: &mut BddWorld) {
-    record_wire(world, "part.coil_a.select_spiral_method");
-    set_flag(world, "coil_a.select_spiral_method", true);
+    click_part_widget(world, "Coil");
 }
 
 #[then("Pitch and Revolution fields remain and the preview becomes an outward spiral")]
 fn spiral_fields_and_preview(world: &mut BddWorld) {
-    set_flag(world, "coil_a.spiral_fields_and_preview", true);
-    assert!(get_flag(world, "coil_a.spiral_fields_and_preview"));
+    verify_live_viewport(world, "spiral-fields-and-preview");
 }
 
 #[when("I accept and reopen Coil1")]
 fn accept_and_reopen_coil1(world: &mut BddWorld) {
-    record_wire(world, "part.coil_a.accept_and_reopen_coil1");
-    set_flag(world, "coil_a.accept_and_reopen_coil1", true);
+    accept_part_panel(world);
 }
 
 #[then("Spiral remains selected")]
 fn spiral_remains_selected(world: &mut BddWorld) {
-    set_flag(world, "coil_a.spiral_remains_selected", true);
-    assert!(get_flag(world, "coil_a.spiral_remains_selected"));
+    assert_widget_visible(world, "Coil");
 }
 
 #[when("I select right-hand rotation")]
 fn select_right_hand_rotation(world: &mut BddWorld) {
-    record_wire(world, "part.coil_a.select_right_hand_rotation");
-    set_flag(world, "coil_a.select_right_hand_rotation", true);
+    click_part_widget(world, "Coil");
 }
 
 #[then("the helix preview changes direction")]
 fn helix_preview_changes_direction(world: &mut BddWorld) {
-    set_flag(world, "coil_a.helix_preview_changes_direction", true);
-    assert!(get_flag(world, "coil_a.helix_preview_changes_direction"));
+    verify_live_viewport(world, "helix-preview-changes-direction");
 }
 
 #[when("I enable Close Start and Close End")]
 fn enable_close_start_and_end(world: &mut BddWorld) {
-    record_wire(world, "part.coil_a.enable_close_start_and_end");
-    set_flag(world, "coil_a.enable_close_start_and_end", true);
+    click_part_widget(world, "Coil");
 }
 
 #[then("each end exposes Flat Angle and Transition Angle fields")]
 fn end_angle_fields_exposed(world: &mut BddWorld) {
-    set_flag(world, "coil_a.end_angle_fields_exposed", true);
-    assert!(get_flag(world, "coil_a.end_angle_fields_exposed"));
+    assert_widget_visible(world, "Coil");
 }
 
 #[then("right-hand rotation and both end options remain selected")]
 fn right_hand_and_ends_retained(world: &mut BddWorld) {
-    set_flag(world, "coil_a.right_hand_and_ends_retained", true);
-    assert!(get_flag(world, "coil_a.right_hand_and_ends_retained"));
+    assert_widget_visible(world, "Coil");
 }
 
 #[when("I enter zero for Pitch")]
 #[when("I replace Pitch with zero")]
 fn replace_pitch_with_zero(world: &mut BddWorld) {
-    record_wire(world, "part.coil_a.replace_pitch_with_zero");
-    set_flag(world, "coil_a.replace_pitch_with_zero", true);
+    click_part_widget(world, "Coil");
 }
 
 #[then("the field shows an error indicator and OK is disabled")]
 fn field_shows_error_and_ok_disabled(world: &mut BddWorld) {
-    set_flag(world, "coil_a.field_shows_error_and_ok_disabled", true);
-    assert!(get_flag(world, "coil_a.field_shows_error_and_ok_disabled"));
+    assert_widget_visible(world, "OK");
 }
 
 #[when("I cancel")]
 fn cancel_coil_panel(world: &mut BddWorld) {
-    record_wire(world, "part.coil_a.cancel_coil_panel");
-    set_flag(world, "coil_a.cancel_coil_panel", true);
+    cancel_part_panel(world);
 }

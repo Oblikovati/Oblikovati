@@ -272,6 +272,7 @@ impl BreakViewDialog {
         let mut do_cancel = false;
         crate::widget_abi::window_size(ui, [330., 400.], imgui::Condition::FirstUseEver);
         Self::dockable_window(ui, "Break", &mut keep_open).build(|| {
+            crate::accessibility::record_dialog(ui, "Break");
             self.draw_style_section(ui);
             ui.separator();
             self.draw_orientation_section(ui);
@@ -280,12 +281,12 @@ impl BreakViewDialog {
             ui.separator();
             let is_edit = matches!(self.stage, BreakStage::Edit { .. });
             let ok_disabled = ui.begin_disabled(!is_edit);
-            if crate::widget_abi::button(ui, "OK", [80., 0.]) {
+            if crate::accessibility::button(ui, "OK", [80., 0.], is_edit) {
                 commit_edit = true;
             }
             drop(ok_disabled);
             ui.same_line();
-            if crate::widget_abi::button(ui, "Cancel", [80., 0.]) {
+            if crate::accessibility::button(ui, "Cancel", [80., 0.], true) {
                 do_cancel = true;
             }
         });
@@ -325,12 +326,15 @@ impl BreakViewDialog {
     fn draw_parameters_section(&mut self, ui: &Ui) {
         ui.set_next_item_width(140.);
         ui.slider("Display", 0.2, 2.5, &mut self.display_amplitude);
+        crate::accessibility::record_input(ui, "Display", true);
         ui.set_next_item_width(100.);
         ui.input_text("Gap", &mut self.gap_text).build();
+        crate::accessibility::record_input(ui, "Gap", true);
         ui.same_line();
         ui.text_disabled("mm");
 
-        let symbols_disabled = ui.begin_disabled(!self.style.allows_symbols());
+        let symbols_enabled = self.style.allows_symbols();
+        let symbols_disabled = ui.begin_disabled(!symbols_enabled);
         ui.text("Symbols");
         ui.same_line();
         for count in 1u8..=3u8 {
@@ -339,15 +343,20 @@ impl BreakViewDialog {
             }
             let label = format!("{count}##break-sym-{count}");
             let active = self.symbols == count;
-            if selectable_small_button(ui, &label, active) {
+            if selectable_small_button(ui, &label, active, symbols_enabled) {
                 self.symbols = count;
             }
         }
         drop(symbols_disabled);
 
-        let prop_disabled = ui
-            .begin_disabled(!self.has_parent_view || matches!(self.stage, BreakStage::Edit { .. }));
-        ui.checkbox("Propagate to parent view", &mut self.propagate_to_parent);
+        let prop_enabled = self.has_parent_view && !matches!(self.stage, BreakStage::Edit { .. });
+        let prop_disabled = ui.begin_disabled(!prop_enabled);
+        crate::accessibility::checkbox(
+            ui,
+            "Propagate to parent view",
+            &mut self.propagate_to_parent,
+            prop_enabled,
+        );
         drop(prop_disabled);
     }
 
@@ -389,15 +398,15 @@ impl BreakViewDialog {
 fn selectable_style_button(ui: &Ui, label: &str, active: bool) -> bool {
     let color =
         active.then(|| ui.push_style_color(imgui::StyleColor::Button, [0.22, 0.48, 0.82, 1.0]));
-    let clicked = crate::widget_abi::button(ui, label, [118., 26.]);
+    let clicked = crate::accessibility::button(ui, label, [118., 26.], true);
     drop(color);
     clicked
 }
 
-fn selectable_small_button(ui: &Ui, label: &str, active: bool) -> bool {
+fn selectable_small_button(ui: &Ui, label: &str, active: bool, enabled: bool) -> bool {
     let color =
         active.then(|| ui.push_style_color(imgui::StyleColor::Button, [0.22, 0.48, 0.82, 1.0]));
-    let clicked = crate::widget_abi::button(ui, label, [28., 22.]);
+    let clicked = crate::accessibility::button(ui, label, [28., 22.], enabled);
     drop(color);
     clicked
 }
