@@ -149,7 +149,9 @@ fn fmf_click_tolerance_slider_62_percent(world: &mut BddWorld) {
     click_widget(world, "Tolerance");
 }
 
-#[then("their displayed values increase from 6 to 25 and from 0.0010 mm to 0.048400 mm respectively.")]
+#[then(
+    "their displayed values increase from 6 to 25 and from 0.0010 mm to 0.048400 mm respectively."
+)]
 fn fmf_slider_values_match_25_and_0048400(world: &mut BddWorld) {
     assert_text_visible(world, "25");
     assert_text_visible(world, "0.048400");

@@ -9,9 +9,7 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::types::{
-    WORK_POINT_ON_POINT, WORK_POINT_POSITION, WORK_POINT_THREE_PLANES,
-};
+use oblikovati_api::types::{WORK_POINT_ON_POINT, WORK_POINT_POSITION, WORK_POINT_THREE_PLANES};
 
 #[given(
     "a writable copy of `fixtures/cad/docking-visible-solid-current.opd` is open with its rectangular solid visible"
@@ -57,7 +55,12 @@ fn grounded_coordinates_triad_and_controls_appear(world: &mut BddWorld) {
 
 #[when("the user accepts the initial position")]
 fn accept_grounded_initial_position(world: &mut BddWorld) {
-    create_work_point(world, &WORK_POINT_POSITION.0, &[], Some(vec![0.0, 0.0, 0.0]));
+    create_work_point(
+        world,
+        &WORK_POINT_POSITION.0,
+        &[],
+        Some(vec![0.0, 0.0, 0.0]),
+    );
 }
 
 #[given("its X Axis and Y Axis are available in Origin")]
@@ -131,7 +134,10 @@ fn six_work_points_exist(world: &mut BddWorld) {
 
 #[given("the YZ, XZ, and XY origin planes are available in the browser")]
 fn origin_planes_available_in_browser(world: &mut BddWorld) {
-    select_refs(world, &["origin/plane/yz", "origin/plane/xz", "origin/plane/xy"]);
+    select_refs(
+        world,
+        &["origin/plane/yz", "origin/plane/xz", "origin/plane/xy"],
+    );
 }
 
 #[when("the user chooses Intersection of Three Planes")]

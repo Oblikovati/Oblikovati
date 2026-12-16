@@ -17,7 +17,9 @@ fn ff_match_edge_step_open_match_edge(world: &mut BddWorld) {
     click_widget(world, "Match Edge");
 }
 
-#[then("edge and target selectors, tolerance fields, continuity controls and Target Chain are displayed")]
+#[then(
+    "edge and target selectors, tolerance fields, continuity controls and Target Chain are displayed"
+)]
 fn ff_match_edge_then_match_edge_controls_displayed(world: &mut BddWorld) {
     assert_text_visible(world, "Target Chain");
     assert_text_visible(world, "Tolerance");

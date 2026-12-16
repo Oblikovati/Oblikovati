@@ -155,7 +155,9 @@ fn opens_native_source_document(world: &mut BddWorld) {
     assert_body_count(world, 1);
 }
 
-#[when("the user returns to the destination and chooses Edit Derived Part from the entry context menu")]
+#[when(
+    "the user returns to the destination and chooses Edit Derived Part from the entry context menu"
+)]
 fn return_and_edit_derived_part(world: &mut BddWorld) {
     right_click_widget(world, "Derived");
     click_widget(world, "Edit Derived Part");

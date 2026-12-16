@@ -116,7 +116,9 @@ fn another_surface_body_added_and_selection_clears(world: &mut BddWorld) {
     assert!(work_surface_count(world) >= 2, "expected added surface");
 }
 
-#[given("Ruled Surface is open in the third mode with one offset-surface edge and the Z Axis selected")]
+#[given(
+    "Ruled Surface is open in the third mode with one offset-surface edge and the Z Axis selected"
+)]
 fn ruled_surface_open_third_mode_one_edge_z_axis(world: &mut BddWorld) {
     select_one_edge_third_mode_z_axis_preview(world);
 }

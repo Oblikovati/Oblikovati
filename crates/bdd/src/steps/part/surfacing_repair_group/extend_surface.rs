@@ -68,7 +68,9 @@ fn extension_preview_becomes_larger(world: &mut BddWorld) {
     assert_text_visible(world, "10");
 }
 
-#[given("Extend Surface is open with one offset-surface boundary edge selected and a 10 mm Stretch preview")]
+#[given(
+    "Extend Surface is open with one offset-surface boundary edge selected and a 10 mm Stretch preview"
+)]
 fn extend_surface_open_with_10mm_stretch_preview(world: &mut BddWorld) {
     extend_surface_open_one_edge_distance_active(world);
     choose_stretch_and_change_distance_to_10mm(world);
@@ -80,7 +82,9 @@ fn dialog_closes_and_enlarged_surface_visible(world: &mut BddWorld) {
     assert!(work_surface_count(world) >= 1, "expected enlarged surface");
 }
 
-#[given("the user creates Extend1 from one offset-surface boundary edge with 10 mm Distance and Stretch")]
+#[given(
+    "the user creates Extend1 from one offset-surface boundary edge with 10 mm Distance and Stretch"
+)]
 fn user_creates_extend1_10mm_stretch(world: &mut BddWorld) {
     extend_surface_open_with_10mm_stretch_preview(world);
     click_widget(world, "OK");

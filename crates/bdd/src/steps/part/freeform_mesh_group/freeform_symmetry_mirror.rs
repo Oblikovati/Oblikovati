@@ -3,8 +3,7 @@
 
 use crate::{
     steps::part::patterns_work_group::ops::{
-        assert_text_visible, assert_widget_absent, assert_widget_visible, click_widget,
-        select_refs,
+        assert_text_visible, assert_widget_absent, assert_widget_visible, click_widget, select_refs,
     },
     world::BddWorld,
 };
@@ -52,7 +51,9 @@ fn ff_symmetry_when_adjacent_front_face_selected(world: &mut BddWorld) {
     select_refs(world, &["freeform/0/face/1"]);
 }
 
-#[then("the MCAD Software reports that it could not determine symmetry and asks for different faces")]
+#[then(
+    "the MCAD Software reports that it could not determine symmetry and asks for different faces"
+)]
 fn ff_symmetry_then_reports_cannot_determine_symmetry(world: &mut BddWorld) {
     assert_text_visible(world, "symmetry");
 }

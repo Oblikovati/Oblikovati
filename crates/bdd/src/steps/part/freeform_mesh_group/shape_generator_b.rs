@@ -103,7 +103,9 @@ fn sg_analysis_ribbon_and_browser_appear(world: &mut BddWorld) {
 }
 
 #[given(expr = "a disposable copy of the native fixture {string} is open in Shape Generator")]
-#[given(expr = "a disposable copy of the native fixture {string} is open in a Shape Generator study")]
+#[given(
+    expr = "a disposable copy of the native fixture {string} is open in a Shape Generator study"
+)]
 fn sg_fixture_open_in_sg(world: &mut BddWorld, relative: String) {
     open_part_fixture(world, &relative);
     exec_cmd(world, "Part.ShapeGenerator");

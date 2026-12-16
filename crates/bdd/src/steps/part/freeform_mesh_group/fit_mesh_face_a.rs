@@ -130,7 +130,9 @@ fn fmf_preview_becomes_visible_surface_selection_clears(world: &mut BddWorld) {
     assert_widget_visible(world, "Fit Mesh Face");
 }
 
-#[given("the user creates a planar fit at tolerance 0.048400 mm, accepts it and reopens Fit Mesh Face")]
+#[given(
+    "the user creates a planar fit at tolerance 0.048400 mm, accepts it and reopens Fit Mesh Face"
+)]
 fn fmf_create_planar_fit_0048400_and_reopen(world: &mut BddWorld) {
     exec_cmd(world, "Part.FitMeshFace");
     select_refs(world, &["mesh/0/facet/0"]);

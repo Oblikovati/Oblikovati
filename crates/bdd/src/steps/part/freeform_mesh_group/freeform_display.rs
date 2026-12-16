@@ -21,7 +21,9 @@ fn ff_select_through_given_starts_freeform_box_on_xy_and_center(world: &mut BddW
     select_refs(world, &["origin/plane/xy"]);
 }
 
-#[given("the box uses length 75 mm, width 50 mm, height 25 mm, two faces per axis and symmetry off")]
+#[given(
+    "the box uses length 75 mm, width 50 mm, height 25 mm, two faces per axis and symmetry off"
+)]
 fn ff_select_through_given_box_uses_default_dimensions(world: &mut BddWorld) {
     assert_text_visible(world, "75");
 }

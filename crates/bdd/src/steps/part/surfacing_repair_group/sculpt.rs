@@ -4,8 +4,8 @@
 use crate::{
     steps::part::patterns_work_group::ops::{
         assert_body_count_at_least, assert_feature_exists, assert_text_visible,
-        assert_widget_visible, click_widget, double_click_widget, exec_cmd, select_refs,
-        type_text, work_surface_count,
+        assert_widget_visible, click_widget, double_click_widget, exec_cmd, select_refs, type_text,
+        work_surface_count,
     },
     world::BddWorld,
 };

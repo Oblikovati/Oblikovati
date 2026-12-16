@@ -60,7 +60,9 @@ fn highlighted_region_selection_changes(world: &mut BddWorld) {
     assert_widget_visible(world, "Trim Surface");
 }
 
-#[given("the user clicks the control beside Remove twice, restoring the original highlighted region")]
+#[given(
+    "the user clicks the control beside Remove twice, restoring the original highlighted region"
+)]
 fn click_switch_twice_restoring_original(world: &mut BddWorld) {
     click_widget(world, "Remove");
     click_widget(world, "Remove");

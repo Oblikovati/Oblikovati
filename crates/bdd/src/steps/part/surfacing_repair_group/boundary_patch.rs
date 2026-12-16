@@ -100,7 +100,9 @@ fn dialog_closes_and_srf5_appears(world: &mut BddWorld) {
     assert!(work_surface_count(world) >= 5, "expected 5 surface bodies");
 }
 
-#[given("the user creates four separate zero-offset surfaces from four distinct planar block faces")]
+#[given(
+    "the user creates four separate zero-offset surfaces from four distinct planar block faces"
+)]
 fn create_four_zero_offset_surfaces(world: &mut BddWorld) {
     for i in 0..4 {
         add_feature(

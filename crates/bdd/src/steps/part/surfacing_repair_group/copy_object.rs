@@ -71,7 +71,9 @@ fn user_hides_cylindrical_solid(world: &mut BddWorld) {
     set_body_visible(world, 1, false);
 }
 
-#[given("the user creates six separate zero-offset surface bodies, one from each face of the block")]
+#[given(
+    "the user creates six separate zero-offset surface bodies, one from each face of the block"
+)]
 fn user_creates_six_zero_offset_surfaces(world: &mut BddWorld) {
     for i in 0..6 {
         add_feature(
@@ -145,7 +147,9 @@ fn second_object_option_and_ok_with_delete_cleared(world: &mut BddWorld) {
     click_widget(world, "OK");
 }
 
-#[then("Composite1 appears in the browser and the browser shows two solid bodies and one surface body.")]
+#[then(
+    "Composite1 appears in the browser and the browser shows two solid bodies and one surface body."
+)]
 fn composite1_and_body_counts_in_browser(world: &mut BddWorld) {
     assert_text_visible(world, "Composite1");
     assert_body_count(world, 2);

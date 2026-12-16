@@ -100,7 +100,9 @@ fn repair_env_displays_repaired_geometry1(world: &mut BddWorld) {
     assert_text_visible(world, "Repaired Geometry1");
 }
 
-#[given("the user opens Repair Bodies, selects the converted STEP solid and accepts to enter Repair")]
+#[given(
+    "the user opens Repair Bodies, selects the converted STEP solid and accepts to enter Repair"
+)]
 fn open_select_and_enter_repair(world: &mut BddWorld) {
     open_repair_bodies(world);
     select_step_solid_in_repair_bodies_and_ok(world);
@@ -174,7 +176,9 @@ fn check_create_new_composite(world: &mut BddWorld) {
     click_widget(world, "Create New Composite");
 }
 
-#[then("the destination body selector, gap tolerance and Maintain as surface controls are disabled.")]
+#[then(
+    "the destination body selector, gap tolerance and Maintain as surface controls are disabled."
+)]
 fn transfer_surface_controls_disabled(world: &mut BddWorld) {
     assert_widget_visible(world, "Transfer Surface");
 }

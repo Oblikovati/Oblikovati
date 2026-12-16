@@ -77,7 +77,9 @@ fn verify_sketch9_torus_profile(world: &mut BddWorld) {
     assert!(model_tree(world).sketches >= 1, "expected Sketch9");
 }
 
-#[given("the user revolves the circle in Sketch9 through 360 degrees around its centerline as a new solid")]
+#[given(
+    "the user revolves the circle in Sketch9 through 360 degrees around its centerline as a new solid"
+)]
 fn revolve_sketch9_torus(world: &mut BddWorld) {
     add_feature(
         world,

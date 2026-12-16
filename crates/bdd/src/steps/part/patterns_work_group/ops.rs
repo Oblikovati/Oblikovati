@@ -10,8 +10,8 @@ use crate::{
 use oblikovati_api::{
     json::{EmptyObject, JsonValue},
     wire::{
-        AddFeatureArgs, BodyPhysicalPropertiesArgs, BodySetVisibleArgs, CreateWorkAxisArgs,
-        CreateWorkPlaneArgs, CreateWorkPointArgs, CreaseFreeformEdgesArgs, ExecuteCommandArgs,
+        AddFeatureArgs, BodyPhysicalPropertiesArgs, BodySetVisibleArgs, CreaseFreeformEdgesArgs,
+        CreateWorkAxisArgs, CreateWorkPlaneArgs, CreateWorkPointArgs, ExecuteCommandArgs,
         ModelHealthArgs, ModelTreeResult, SelectArgs, SetWorkFeatureVisibleArgs, ValidateBodyArgs,
     },
 };
@@ -158,7 +158,9 @@ pub(in crate::steps::part) fn assert_feature_exists(world: &BddWorld, needle: &s
     let names = feature_names(world);
     let lower = needle.to_ascii_lowercase();
     assert!(
-        names.iter().any(|n| n.to_ascii_lowercase().contains(&lower)),
+        names
+            .iter()
+            .any(|n| n.to_ascii_lowercase().contains(&lower)),
         "expected feature containing {needle:?} in {names:?}"
     );
 }
@@ -243,7 +245,10 @@ pub(in crate::steps::part) fn set_body_visible(world: &BddWorld, body_index: i64
             visible,
         })
         .unwrap_or_else(|e| panic!("body.setVisible({body_index}, {visible}) failed: {e}"));
-    assert_eq!(reply.body.visible, visible, "body visibility did not update");
+    assert_eq!(
+        reply.body.visible, visible,
+        "body visibility did not update"
+    );
 }
 
 /// Select entities by reference key via `model.select`.

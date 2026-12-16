@@ -68,7 +68,9 @@ fn boss_round_default_size_parameters_verified(world: &mut BddWorld) {
     assert_text_visible(world, "0.500");
 }
 
-#[given("Boss_round is positioned on the 40 by 30 mm planar end face of that part and Size is open")]
+#[given(
+    "Boss_round is positioned on the 40 by 30 mm planar end face of that part and Size is open"
+)]
 fn boss_round_positioned_and_size_is_open(world: &mut BddWorld) {
     open_boss_round_and_select_40x30_face(world);
     click_widget(world, "Next");

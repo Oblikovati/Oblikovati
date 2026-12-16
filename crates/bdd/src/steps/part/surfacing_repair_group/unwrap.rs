@@ -104,7 +104,9 @@ fn panel_closes_unwrap1_and_surface_body(world: &mut BddWorld) {
     assert!(work_surface_count(world) >= 1, "expected surface body");
 }
 
-#[given("the user opens Unwrap with Auto Face Chain enabled and selects a lateral face of the prism")]
+#[given(
+    "the user opens Unwrap with Auto Face Chain enabled and selects a lateral face of the prism"
+)]
 fn open_unwrap_chain_and_select_lateral(world: &mut BddWorld) {
     user_opens_unwrap_with_chain(world);
     user_selects_prism_lateral_face(world);

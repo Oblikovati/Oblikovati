@@ -44,7 +44,9 @@ fn verify_exposed_lower_circular_end_face(world: &mut BddWorld) {
     assert_body_count(world, 3);
 }
 
-#[given("Delete Face is open with the lower circular face selected and Heal Remaining Faces enabled")]
+#[given(
+    "Delete Face is open with the lower circular face selected and Heal Remaining Faces enabled"
+)]
 fn open_delete_face_with_lower_face_and_heal(world: &mut BddWorld) {
     exec_cmd(world, "Part.DeleteFace");
     select_refs(world, &["body/0/face/0"]);
