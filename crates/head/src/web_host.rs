@@ -6,9 +6,9 @@ use crate::runtime::DesktopRuntime;
 use oblikovati_gui::GuiWindowChrome;
 use oblikovati_viewport::{
     GuiFrameCompiler, GuiTextureResources, Viewport, ViewportCapture, ViewportEvent,
-    ViewportPresentation, ViewportRuntime,
+    ViewportRuntime,
 };
-use oblikovati_workspace::{DocumentFiles, MemoryDocumentFiles};
+use oblikovati_workspace::MemoryDocumentFiles;
 use std::path::PathBuf;
 
 const MAX_SETTLE_TICKS: usize = 8;
@@ -71,7 +71,7 @@ impl WebDesktopHost {
 
     /// Resize the browser WebGPU canvas backing store, update its DPR, and enqueue a resize event.
     pub fn resize(&mut self, extent: [u32; 2], device_pixel_ratio: f64) -> Result<(), String> {
-        self.view.resize_web(extent, device_pixel_ratio)?;
+        self.view.resize_with_scale(extent, device_pixel_ratio)?;
         self.desktop
             .push_viewport_event(ViewportEvent::Resized(extent));
         Ok(())
@@ -107,13 +107,10 @@ impl WebDesktopHost {
         }
         self.view.submit_gui_frame(&self.compiler, &output.draws)?;
         let _ = self.view.present()?;
-        let wake_after_ms = if output.activity.pending {
+        let wake_after_ms = if output.activity.needs_frame() {
             Some(0)
         } else {
-            output
-                .activity
-                .wake_after
-                .map(|d| d.as_millis().min(u32::MAX as u128) as u32)
+            None
         };
         Ok(WebStepOutcome {
             wake_after_ms,
@@ -151,26 +148,27 @@ impl WebDesktopHost {
             sanitized
         };
         let virtual_path = PathBuf::from(format!("/web/{file_name}"));
-        self.files
-            .write_bytes(&virtual_path, bytes)
+        let stored_path = self
+            .files
+            .insert(&virtual_path, bytes.to_vec())
             .map_err(|cause| format!("upload {file_name:?}: {cause}"))?;
-        self.desktop.open_initial_paths(&[virtual_path])?;
+        self.desktop.open_initial_paths(&[stored_path])?;
         Ok(())
     }
 
     /// Capture the current composed WebGPU framebuffer asynchronously for verification.
     pub async fn capture_async(&self) -> Result<ViewportCapture, String> {
-        self.view.capture_web_async().await
+        self.view.capture_async().await
     }
 
     /// Return the active WebGPU adapter/device name.
     pub fn device_name(&self) -> String {
-        self.view.device_name()
+        self._runtime.device_name()
     }
 
     /// Return accumulated WebGPU validation errors.
     pub fn validation_errors(&self) -> Result<Vec<String>, String> {
-        self.view.validation_errors()
+        self._runtime.validation_errors()
     }
 
     /// Return the current drawable framebuffer extent.
