@@ -5,7 +5,7 @@
 use oblikovati_api::{
     types::{
         BASE_ENVIRONMENT, Environment, GRAPHICS_VIEW_TYPE, LAYOUT_SINGLE, SKETCH_ENVIRONMENT,
-        STARTUP_NEW_PART, SketchSettings, Variant, ViewLayout, WINDOW_NORMAL,
+        STARTUP_NEW_PART, SketchSettings, ViewLayout, WINDOW_NORMAL,
     },
     wire::{
         CameraView, ContextMenuItemSpec, DisplayModeOptionsView, DisplayOptionsView,
@@ -67,7 +67,6 @@ pub(crate) struct ShellHostState {
     pub(crate) context_menus: BTreeMap<(String, String), Vec<ContextMenuItemSpec>>,
     pub(crate) window_frame: ViewFrameInfo,
     pub(crate) document_views: BTreeMap<DocumentId, DocumentViewsState>,
-    pub(crate) document_properties: BTreeMap<DocumentId, BTreeMap<(String, String), Variant>>,
     pub(crate) document_display_settings: BTreeMap<DocumentId, DisplaySettingsView>,
     pub(crate) document_sketch_settings: BTreeMap<DocumentId, SketchSettings>,
 }
@@ -94,7 +93,6 @@ impl Default for ShellHostState {
             context_menus: BTreeMap::new(),
             window_frame: default_window_frame(),
             document_views: BTreeMap::new(),
-            document_properties: BTreeMap::new(),
             document_display_settings: BTreeMap::new(),
             document_sketch_settings: BTreeMap::new(),
         }
