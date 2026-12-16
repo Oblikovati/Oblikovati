@@ -63,7 +63,6 @@ fn when_select_parent_view(world: &mut BddWorld) {
         .click_at(pt)
         .unwrap_or_else(|e| panic!("select parent view {} at {pt:?}: {e}", parent.name));
     let _ = wait_for_widget(world, "Auxiliary View");
-    world.drawing.active_dialog = Some("Auxiliary View".into());
 }
 
 #[then("the Auxiliary View form opens with view identifier, scale, label and style controls")]
@@ -128,7 +127,6 @@ fn click_left_location(world: &mut BddWorld) {
         .expect("click left location on sheet via OS input");
     assert_widget_absent(world, "Auxiliary View");
     refresh_drawing_state(world);
-    world.drawing.active_dialog = None;
 }
 
 #[then("the form closes and the auxiliary view is placed at that location")]
@@ -210,7 +208,6 @@ fn verify_pending_aux_preview(world: &mut BddWorld) {
 #[then("the preview and Auxiliary View form disappear")]
 fn verify_preview_and_aux_form_gone(world: &mut BddWorld) {
     assert_widget_absent(world, "Auxiliary View");
-    world.drawing.active_dialog = None;
 }
 
 #[then("no additional auxiliary view is placed")]
@@ -248,7 +245,6 @@ fn verify_aux_prompting_for_edge(world: &mut BddWorld) {
 fn choose_cancel_in_aux_form(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Cancel");
     assert_widget_absent(world, "Auxiliary View");
-    world.drawing.active_dialog = None;
 }
 
 #[then("the form closes")]

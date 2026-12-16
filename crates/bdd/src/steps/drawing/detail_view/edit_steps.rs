@@ -143,7 +143,6 @@ fn place_rectangular_detail_right(world: &mut BddWorld) {
 fn edit_detail_hide_label_confirm(world: &mut BddWorld) {
     let detail = last_detail_view(world);
     set_detail_label_wire(world, &detail.name, false);
-    world.drawing.active_dialog = None;
 }
 
 #[given("a drawing sheet contains a placed rectangular detail view with its label hidden")]
@@ -212,7 +211,6 @@ fn edit_detail_set_d_hide_label(world: &mut BddWorld) {
     turn_off_label_visibility(world);
     let _ = click_widget_live(world, "OK");
     refresh_drawing_state(world);
-    world.drawing.active_dialog = None;
 }
 
 #[given(expr = "a placed rectangular detail view has identifier {string} and a hidden label")]
@@ -273,7 +271,6 @@ fn edit_circular_detail_to_c(world: &mut BddWorld) {
     change_view_identifier(world, "C".into());
     let _ = click_widget_live(world, "OK");
     refresh_drawing_state(world);
-    world.drawing.active_dialog = None;
 }
 
 #[given(
@@ -286,7 +283,6 @@ fn create_second_rect_detail_e(world: &mut BddWorld) {
     change_view_identifier(world, "E".into());
     let _ = click_widget_live(world, "OK");
     refresh_drawing_state(world);
-    world.drawing.active_dialog = None;
 }
 
 #[given(expr = "a drawing sheet contains a circular detail view named {string}")]

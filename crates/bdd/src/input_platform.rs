@@ -71,10 +71,7 @@ pub fn dispatch_pointer_action(
     #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
     {
         let _ = (ledger, position);
-        Err(format!(
-            "native OS {} is not supported on this platform",
-            action.label()
-        ))
+        unsupported_platform_err(action.label())
     }
 }
 
@@ -123,7 +120,7 @@ pub fn dispatch_scroll(
     #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
     {
         let _ = (ledger, position, notches);
-        Err("native OS scroll is not supported on this platform".into())
+        unsupported_platform_err("scroll")
     }
 }
 
@@ -160,7 +157,7 @@ pub fn dispatch_drag(
     #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
     {
         let _ = (ledger, from, to, steps);
-        Err("native OS drag is not supported on this platform".into())
+        unsupported_platform_err("drag")
     }
 }
 
@@ -183,27 +180,45 @@ pub fn dispatch_key_combo(
     }
     #[cfg(target_os = "windows")]
     {
-        let script = win32_scripts::win32_key_combo_script(modifiers, keysym)?;
-        run_powershell(&script, "key_combo")?;
-        record_win32(
-            ledger,
-            format!("win32_key_combo({modifiers:?},{keysym:#x})"),
-        )
+        dispatch_win32_key_combo(ledger, modifiers, keysym)
     }
     #[cfg(target_os = "macos")]
     {
-        let script = macos_scripts::macos_key_combo_script(modifiers, keysym)?;
-        run_jxa(&script, "key_combo")?;
-        record_macos(
-            ledger,
-            format!("macos_key_combo({modifiers:?},{keysym:#x})"),
-        )
+        dispatch_macos_key_combo(ledger, modifiers, keysym)
     }
     #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
     {
         let _ = (ledger, modifiers, keysym);
-        Err("native OS key_combo is not supported on this platform".into())
+        unsupported_platform_err("key_combo")
     }
+}
+
+#[cfg(target_os = "windows")]
+fn dispatch_win32_key_combo(
+    ledger: &mut InputProvenanceLedger,
+    modifiers: &[u32],
+    keysym: u32,
+) -> Result<(), String> {
+    let script = win32_scripts::win32_key_combo_script(modifiers, keysym)?;
+    run_powershell(&script, "key_combo")?;
+    record_win32(
+        ledger,
+        format!("win32_key_combo({modifiers:?},{keysym:#x})"),
+    )
+}
+
+#[cfg(target_os = "macos")]
+fn dispatch_macos_key_combo(
+    ledger: &mut InputProvenanceLedger,
+    modifiers: &[u32],
+    keysym: u32,
+) -> Result<(), String> {
+    let script = macos_scripts::macos_key_combo_script(modifiers, keysym)?;
+    run_jxa(&script, "key_combo")?;
+    record_macos(
+        ledger,
+        format!("macos_key_combo({modifiers:?},{keysym:#x})"),
+    )
 }
 
 /// Dispatch printable ASCII text typing via native OS keyboard input.
@@ -232,6 +247,14 @@ pub fn dispatch_type_text(ledger: &mut InputProvenanceLedger, text: &str) -> Res
         }
         Ok(())
     }
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
+fn unsupported_platform_err(action: &str) -> Result<(), String> {
+    Err(format!(
+        "native OS {action} is not supported on OS {:?}: expected linux, windows, or macos",
+        std::env::consts::OS
+    ))
 }
 
 #[cfg(target_os = "linux")]

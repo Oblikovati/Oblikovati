@@ -32,7 +32,6 @@ pub(super) fn open_edit_sheet_for_active(world: &mut BddWorld) {
     let _ = right_click_widget_live(world, &name);
     let _ = click_widget_live(world, "Edit Sheet");
     let _ = wait_for_widget(world, "Edit Sheet");
-    world.drawing.active_dialog = Some("Edit Sheet".into());
 }
 
 pub(super) fn select_edit_sheet_size(world: &mut BddWorld, size_label: &str) {
@@ -43,7 +42,6 @@ pub(super) fn select_edit_sheet_size(world: &mut BddWorld, size_label: &str) {
 pub(super) fn confirm_edit_sheet_dialog(world: &mut BddWorld) {
     let _ = click_widget_live(world, "OK");
     assert_widget_absent(world, "Edit Sheet");
-    world.drawing.active_dialog = None;
     refresh_drawing_state(world);
 }
 

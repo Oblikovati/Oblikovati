@@ -35,20 +35,21 @@ impl NativeHeadWindow {
         else {
             return Ok(());
         };
-        let widgets = self
-            .gui
-            .as_ref()
-            .map(|gui| gui.accessible_widgets.clone())
-            .unwrap_or_default();
+        let widgets = self.gui_accessible_widgets();
         self.drain_accessibility_requests(event, update, (popup, focused), prompt.as_ref());
-        let semantics = build_frame_semantics(
-            self.accessibility_title.clone(),
-            commands,
-            (&controls, popup, prompt),
-            &widgets,
-        );
+        let title = self.accessibility_title.clone();
+        let semantics =
+            build_frame_semantics(title, commands, (&controls, popup, prompt), &widgets);
         self.publish_accessibility_semantics(semantics, focused);
         Ok(())
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+    fn gui_accessible_widgets(&self) -> Vec<oblikovati_gui::GuiAccessibleWidget> {
+        self.gui
+            .as_ref()
+            .map(|gui| gui.accessible_widgets.clone())
+            .unwrap_or_default()
     }
 
     #[cfg(target_os = "linux")]
@@ -72,14 +73,7 @@ impl NativeHeadWindow {
         state: (bool, bool),
         prompt: Option<&oblikovati_gui::GuiClosePrompt>,
     ) {
-        #[cfg(target_os = "macos")]
-        if let (Some(accessibility), Some(ViewportEvent::Focus(is_focused))) =
-            (self.accessibility.as_mut(), event)
-        {
-            accessibility.set_focus(*is_focused);
-        }
-        #[cfg(not(target_os = "macos"))]
-        let _ = event;
+        self.sync_accessibility_focus(event);
         let (popup, focused) = state;
         let mut context = requests::RequestContext {
             view: &mut self.view,
@@ -95,6 +89,18 @@ impl NativeHeadWindow {
             context.apply(request);
         }
     }
+
+    #[cfg(target_os = "macos")]
+    fn sync_accessibility_focus(&mut self, event: Option<&ViewportEvent>) {
+        if let (Some(accessibility), Some(ViewportEvent::Focus(is_focused))) =
+            (self.accessibility.as_mut(), event)
+        {
+            accessibility.set_focus(*is_focused);
+        }
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    fn sync_accessibility_focus(&mut self, _event: Option<&ViewportEvent>) {}
 
     #[cfg(target_os = "linux")]
     fn publish_accessibility_semantics(&mut self, semantics: FrameSemantics, focused: bool) {

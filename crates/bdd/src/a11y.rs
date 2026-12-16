@@ -40,6 +40,31 @@ impl A11yNode {
     }
 }
 
+fn normalize_role(role: &str) -> String {
+    match role.trim().to_ascii_lowercase().as_str() {
+        "push button" | "button" | "controltype.button" | "axbutton" => "button".into(),
+        "page tab" | "tab" | "controltype.tabitem" | "axradiobutton" | "axtabbutton" => {
+            "tab".into()
+        }
+        "check box" | "checkbox" | "controltype.checkbox" | "axcheckbox" => "check box".into(),
+        "frame" | "controltype.window" | "axwindow" => "frame".into(),
+        "dialog" | "axdialog" | "axsheet" => "dialog".into(),
+        "status bar" | "statusbar" | "controltype.statusbar" | "axapplicationstatus" => {
+            "status bar".into()
+        }
+        "list item"
+        | "menu item"
+        | "controltype.listitem"
+        | "controltype.menuitem"
+        | "axmenuitem" => "list item".into(),
+        "tree item" | "controltype.treeitem" | "axrow" | "axoutlinerow" => "tree item".into(),
+        "tool bar" | "toolbar" | "controltype.toolbar" | "axtoolbar" => "tool bar".into(),
+        "text" | "entry" | "text input" | "controltype.edit" | "axtextfield" => "text".into(),
+        "label" | "static text" | "controltype.text" | "axstatictext" => "label".into(),
+        other => other.to_owned(),
+    }
+}
+
 /// Parse a JSON array of [`A11yNode`] entries emitted by an accessibility tree probe.
 ///
 /// # Example
@@ -52,8 +77,12 @@ pub fn parse_a11y_tree_json(raw: &str) -> Result<Vec<A11yNode>, String> {
     if trimmed.is_empty() || trimmed == "null" {
         return Ok(Vec::new());
     }
-    serde_json::from_str::<Vec<A11yNode>>(trimmed)
-        .map_err(|e| format!("a11y tree JSON: expected array of A11yNode: {e}"))
+    let mut nodes = serde_json::from_str::<Vec<A11yNode>>(trimmed)
+        .map_err(|e| format!("a11y tree JSON: expected array of A11yNode: {e}"))?;
+    for node in &mut nodes {
+        node.role = normalize_role(&node.role);
+    }
+    Ok(nodes)
 }
 
 /// Find the first accessible widget whose name matches `query` (exact case-insensitive first,
@@ -171,7 +200,7 @@ function Walk-Node($node, [int]$depth) {
     }
     [void]$out.Add([PSCustomObject]@{
         name = [string]$node.Current.Name
-        role = [string]$node.Current.ControlType.ProgrammaticName
+        role = if ($depth -gt 0 -and [string]$node.Current.ControlType.ProgrammaticName -eq 'ControlType.Window') { 'dialog' } else { [string]$node.Current.ControlType.ProgrammaticName }
         bounds = $b
         enabled = [bool]$node.Current.IsEnabled
     })
@@ -194,9 +223,13 @@ function run(argv) {
   var out = [];
   function walk(el, depth) {
     if (!el || depth > 12) return;
-    var name = '', role = '', bounds = null;
+    var name = '', role = '', subrole = '', bounds = null;
     try { name = String(el.name() || el.title() || ''); } catch (e) {}
     try { role = String(el.role() || ''); } catch (e) {}
+    try { subrole = String(el.subrole() || ''); } catch (e) {}
+    if (subrole === 'AXDialog' || subrole === 'AXApplicationStatus' || subrole === 'AXOutlineRow' || subrole === 'AXTabButton') {
+      role = subrole;
+    }
     try {
       var p = el.position(), s = el.size();
       if (s && s[0] > 0 && s[1] > 0) {
@@ -229,44 +262,56 @@ function run(argv) {
 /// ```
 pub fn query_accessible_widgets(pid: u32) -> Result<Vec<A11yNode>, String> {
     #[cfg(target_os = "linux")]
-    {
-        run_a11y_probe(
-            "python3",
-            &["-c", ATSPI_PROBE_SCRIPT, &pid.to_string()],
-            "AT-SPI",
-            pid,
-        )
-    }
+    return query_linux_widgets(pid);
     #[cfg(target_os = "windows")]
-    {
-        let script = format!("& {{ {WINDOWS_UIA_PROBE_SCRIPT} }} -TargetPid {pid}");
-        run_a11y_probe(
-            "powershell",
-            &["-NoProfile", "-NonInteractive", "-Command", &script],
-            "UI Automation",
-            pid,
-        )
-    }
+    return query_windows_widgets(pid);
     #[cfg(target_os = "macos")]
-    {
-        run_a11y_probe(
-            "osascript",
-            &[
-                "-l",
-                "JavaScript",
-                "-e",
-                MACOS_A11Y_PROBE_SCRIPT,
-                &pid.to_string(),
-            ],
-            "macOS Accessibility",
-            pid,
-        )
-    }
+    return query_macos_widgets(pid);
     #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
     {
         let _ = pid;
-        Err("accessible widget discovery is not supported on this platform".into())
+        Err(format!(
+            "accessible widget discovery is not supported on OS {:?}: expected linux, windows, or macos",
+            std::env::consts::OS
+        ))
     }
+}
+
+#[cfg(target_os = "linux")]
+fn query_linux_widgets(pid: u32) -> Result<Vec<A11yNode>, String> {
+    run_a11y_probe(
+        "python3",
+        &["-c", ATSPI_PROBE_SCRIPT, &pid.to_string()],
+        "AT-SPI",
+        pid,
+    )
+}
+
+#[cfg(target_os = "windows")]
+fn query_windows_widgets(pid: u32) -> Result<Vec<A11yNode>, String> {
+    let script = format!("& {{ {WINDOWS_UIA_PROBE_SCRIPT} }} -TargetPid {pid}");
+    run_a11y_probe(
+        "powershell",
+        &["-NoProfile", "-NonInteractive", "-Command", &script],
+        "UI Automation",
+        pid,
+    )
+}
+
+#[cfg(target_os = "macos")]
+fn query_macos_widgets(pid: u32) -> Result<Vec<A11yNode>, String> {
+    run_a11y_probe(
+        "osascript",
+        &[
+            "-l",
+            "JavaScript",
+            "-e",
+            MACOS_A11Y_PROBE_SCRIPT,
+            &pid.to_string(),
+        ],
+        "macOS Accessibility",
+        pid,
+    )
 }
 
 /// Backwards-compatible alias for [`query_accessible_widgets`].
@@ -305,32 +350,29 @@ fn run_a11y_probe(
 /// Probe whether the desktop accessibility subsystem is reachable on the host OS.
 pub(crate) fn probe_accessibility_bus() -> bool {
     #[cfg(target_os = "linux")]
-    {
-        Command::new("busctl")
-            .args(["--user", "status", "org.a11y.Bus"])
-            .output()
-            .is_ok_and(|o| o.status.success())
-    }
+    return Command::new("busctl")
+        .args(["--user", "status", "org.a11y.Bus"])
+        .output()
+        .is_ok_and(|o| o.status.success());
     #[cfg(target_os = "windows")]
-    {
-        true
-    }
+    return true;
     #[cfg(target_os = "macos")]
-    {
-        Command::new("osascript")
-            .args([
-                "-l",
-                "JavaScript",
-                "-e",
-                "ObjC.import('ApplicationServices'); $.AXIsProcessTrusted() ? '1' : '0'",
-            ])
-            .output()
-            .is_ok_and(|o| o.status.success() && String::from_utf8_lossy(&o.stdout).trim() == "1")
-    }
+    return probe_macos_accessibility();
     #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
-    {
-        false
-    }
+    false
+}
+
+#[cfg(target_os = "macos")]
+fn probe_macos_accessibility() -> bool {
+    Command::new("osascript")
+        .args([
+            "-l",
+            "JavaScript",
+            "-e",
+            "ObjC.import('ApplicationServices'); $.AXIsProcessTrusted() ? '1' : '0'",
+        ])
+        .output()
+        .is_ok_and(|o| o.status.success() && String::from_utf8_lossy(&o.stdout).trim() == "1")
 }
 
 #[cfg(test)]

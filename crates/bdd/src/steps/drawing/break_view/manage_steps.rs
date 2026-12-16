@@ -17,7 +17,6 @@ use cucumber::{given, then, when};
 #[when("I choose Cancel in the Break form")]
 fn choose_cancel_in_break_form(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Cancel");
-    world.drawing.active_dialog = None;
 }
 
 #[then("the form and temporary boundary guide disappear")]
@@ -64,7 +63,6 @@ fn select_start_and_end_across_child(world: &mut BddWorld) {
         .click_at(view_screen_point(world, &proj, 15.0, 0.0))
         .expect("click end break point on child");
     refresh_drawing_state(world);
-    world.drawing.active_dialog = None;
 }
 
 #[then("the selected view displays a break and is shortened")]
@@ -141,7 +139,6 @@ fn verify_context_menu_offers_edit_break(world: &mut BddWorld) {
 #[when("I choose Edit Break")]
 fn choose_edit_break(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Edit Break");
-    world.drawing.active_dialog = Some("Break".into());
 }
 
 #[then("the Break editor opens with OK enabled")]
@@ -154,7 +151,6 @@ fn verify_break_editor_opens_ok_enabled(world: &mut BddWorld) {
 fn select_first_style_and_confirm(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Rectangular");
     let _ = click_widget_live(world, "OK");
-    world.drawing.active_dialog = None;
 }
 
 #[then("the shortened view shows repeated jagged break boundaries")]
@@ -196,7 +192,6 @@ fn select_two_vertically_separated_points(world: &mut BddWorld) {
         .click_at(view_screen_point(world, &aux, 0.0, 15.0))
         .expect("click second vertical boundary point on auxiliary");
     refresh_drawing_state(world);
-    world.drawing.active_dialog = None;
 }
 
 #[then("the view is shortened vertically between horizontal break boundaries")]

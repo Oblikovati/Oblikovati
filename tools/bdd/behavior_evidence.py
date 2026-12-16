@@ -323,6 +323,7 @@ def check_runner(receipt: Mapping[str, object], row: Mapping[str, object]) -> No
     runners = {
         "application": "application_scenarios_use_the_native_window",
         "solid-model": "application_scenarios_use_the_native_window",
+        "drawing": "application_scenarios_use_the_native_window",
         "sketch": "sketch_scenarios_use_the_native_window",
     }
     expected = runners.get(str(row["area"]))

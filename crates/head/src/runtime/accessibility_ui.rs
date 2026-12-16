@@ -84,7 +84,7 @@ fn map_accessible_role(role: GuiAccessibleRole) -> Role {
         GuiAccessibleRole::StaticText => Role::Label,
         GuiAccessibleRole::TextInput => Role::TextInput,
         GuiAccessibleRole::CheckBox => Role::CheckBox,
-        GuiAccessibleRole::ListItem => Role::ListItem,
+        GuiAccessibleRole::ListItem => Role::MenuItem,
         GuiAccessibleRole::StatusBar => Role::Status,
         GuiAccessibleRole::Toolbar => Role::Toolbar,
     }
