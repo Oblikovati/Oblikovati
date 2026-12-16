@@ -18,11 +18,7 @@ pub(super) fn try_dispatch(
     Some(dispatch_extra(ws, method, request))
 }
 
-fn dispatch_extra(
-    ws: &mut WorkspaceState,
-    method: &str,
-    request: &[u8],
-) -> Result<Vec<u8>, Error> {
+fn dispatch_extra(ws: &mut WorkspaceState, method: &str, request: &[u8]) -> Result<Vec<u8>, Error> {
     let doc_id = active_part_id(ws)?;
     let mut session = ws
         .sketch_wire_sessions

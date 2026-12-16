@@ -102,9 +102,14 @@ fn apply_sketch_property(
     val: &str,
 ) -> Result<(), Error> {
     match prop {
-        "name" => ctx.sketches.rename(id, val).map_err(|e| Error(e.to_string())),
+        "name" => ctx
+            .sketches
+            .rename(id, val)
+            .map_err(|e| Error(e.to_string())),
         "visible" => set_bool_prop(val, |b| {
-            ctx.sketches.set_visible(id, b).map_err(|e| Error(e.to_string()))
+            ctx.sketches
+                .set_visible(id, b)
+                .map_err(|e| Error(e.to_string()))
         }),
         "shared" => set_flag_prop(&mut ctx.session.shared_sketches, id.0, val),
         "deferUpdates" => set_flag_prop(&mut ctx.session.deferred_sketches, id.0, val),
@@ -168,9 +173,14 @@ fn solve_sketch(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u
         .geometry()
         .solve(&params, SolveOptions::default(), || false)
         .map_err(|e| Error(format!("solve sketch {}: {e}", id.0)))?;
-    let analysis = outcome.candidate().analyze(&params, SOLVE_TOL_CM).map_err(|e| Error(e.to_string()))?;
+    let analysis = outcome
+        .candidate()
+        .analyze(&params, SOLVE_TOL_CM)
+        .map_err(|e| Error(e.to_string()))?;
     let converged = outcome.numerical().termination == SolveTermination::Converged;
-    ctx.sketches.replace_geometry(id, outcome.into_candidate()).map_err(|e| Error(e.to_string()))?;
+    ctx.sketches
+        .replace_geometry(id, outcome.into_candidate())
+        .map_err(|e| Error(e.to_string()))?;
     encode_reply(&SolveSketchResult {
         sketch_index: id.0 as i64,
         dof: analysis.degrees_of_freedom as i64,
@@ -208,8 +218,18 @@ fn copy_entities_between(
     filter: Option<&[u64]>,
     offset: [f64; 2],
 ) -> Result<Vec<u64>, Error> {
-    let src = ctx.sketches.get(src_id).map_err(|e| Error(e.to_string()))?.geometry().clone();
-    let mut dst = ctx.sketches.get(dst_id).map_err(|e| Error(e.to_string()))?.geometry().clone();
+    let src = ctx
+        .sketches
+        .get(src_id)
+        .map_err(|e| Error(e.to_string()))?
+        .geometry()
+        .clone();
+    let mut dst = ctx
+        .sketches
+        .get(dst_id)
+        .map_err(|e| Error(e.to_string()))?
+        .geometry()
+        .clone();
     let mut created = Vec::new();
     for pt in src.points() {
         if !matches_filter(filter, pt.id.0) {
@@ -220,7 +240,9 @@ fn copy_entities_between(
             .map_err(|e| Error(e.to_string()))?;
         created.push(id.0);
     }
-    ctx.sketches.replace_geometry(dst_id, dst).map_err(|e| Error(e.to_string()))?;
+    ctx.sketches
+        .replace_geometry(dst_id, dst)
+        .map_err(|e| Error(e.to_string()))?;
     Ok(created)
 }
 
@@ -300,7 +322,9 @@ fn parse_line_weight(val: &str) -> Result<Option<f32>, Error> {
     if val.is_empty() {
         return Ok(None);
     }
-    let parsed: f32 = val.parse().map_err(|e| Error(format!("lineWeight {val:?}: {e}")))?;
+    let parsed: f32 = val
+        .parse()
+        .map_err(|e| Error(format!("lineWeight {val:?}: {e}")))?;
     Ok(Some(parsed))
 }
 

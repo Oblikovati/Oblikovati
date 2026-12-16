@@ -36,7 +36,9 @@ impl Harness {
         Self {
             sketches,
             alloc,
-            guid: "4f424c4b-5654-4000-8000-000000000001".parse().expect("guid"),
+            guid: "4f424c4b-5654-4000-8000-000000000001"
+                .parse()
+                .expect("guid"),
             units: UnitsOfMeasure::default(),
             session: serde_json::Value::Null,
             sketch_id,
@@ -66,8 +68,10 @@ impl Harness {
 
 #[test]
 fn extra_wire_catalog_contains_all_55_methods_with_no_duplicates() {
-    let unique: std::collections::BTreeSet<&str> =
-        SketchToolSlice::EXTRA_WIRE_METHODS.iter().copied().collect();
+    let unique: std::collections::BTreeSet<&str> = SketchToolSlice::EXTRA_WIRE_METHODS
+        .iter()
+        .copied()
+        .collect();
     assert_eq!(SketchToolSlice::EXTRA_WIRE_METHODS.len(), 55);
     assert_eq!(unique.len(), 55);
 }
@@ -98,7 +102,8 @@ fn lifecycle_properties_solve_and_copy_to_round_trip() {
         h.call(METHOD_SKETCH_DEPENDENTS, &SketchArgs { sketch_index: sk });
     assert!(deps.dependents.unwrap_or_default().is_empty());
 
-    let exited: EditSketchResult = h.call(METHOD_SKETCH_EXIT_EDIT, &SketchArgs { sketch_index: sk });
+    let exited: EditSketchResult =
+        h.call(METHOD_SKETCH_EXIT_EDIT, &SketchArgs { sketch_index: sk });
     assert!(!exited.editing);
     let fetched: SketchInfo = h.call(METHOD_SKETCH_GET, &SketchArgs { sketch_index: sk });
     assert!(!fetched.editing);
@@ -133,8 +138,10 @@ fn blocks_text_media_format_inference_and_geometry_ops_round_trip() {
         },
     );
     assert!(inst.entity_id > 0);
-    let insts: ListBlockInstancesResult =
-        h.call(METHOD_SKETCH_LIST_BLOCK_INSTANCES, &SketchArgs { sketch_index: sk });
+    let insts: ListBlockInstancesResult = h.call(
+        METHOD_SKETCH_LIST_BLOCK_INSTANCES,
+        &SketchArgs { sketch_index: sk },
+    );
     assert_eq!(insts.instances.as_deref().map(<[_]>::len), Some(1));
     let _: ExplodeSketchBlockResult = h.call(
         METHOD_SKETCH_EXPLODE_BLOCK_INSTANCE,
@@ -145,7 +152,9 @@ fn blocks_text_media_format_inference_and_geometry_ops_round_trip() {
     );
     let _: OKResult = h.call(
         METHOD_SKETCH_BLOCK_DEFINITION_DELETE,
-        &DeleteBlockDefinitionArgs { name: "Bolt".into() },
+        &DeleteBlockDefinitionArgs {
+            name: "Bolt".into(),
+        },
     );
 
     // Text, font, image, fill region
@@ -203,10 +212,11 @@ fn blocks_text_media_format_inference_and_geometry_ops_round_trip() {
     // Format, inference, reference key, coordinate frame, pattern, offset, profiles
     let _: InferenceOptionsView =
         h.call(METHOD_SKETCH_GET_INFERENCE_OPTIONS, &serde_json::json!({}));
-    let _: SketchFormatModesView =
-        h.call(METHOD_SKETCH_GET_FORMAT_MODES, &serde_json::json!({}));
-    let rk: SketchReferenceKeyResult =
-        h.call(METHOD_SKETCH_REFERENCE_KEY, &SketchArgs { sketch_index: sk });
+    let _: SketchFormatModesView = h.call(METHOD_SKETCH_GET_FORMAT_MODES, &serde_json::json!({}));
+    let rk: SketchReferenceKeyResult = h.call(
+        METHOD_SKETCH_REFERENCE_KEY,
+        &SketchArgs { sketch_index: sk },
+    );
     let resolved: ResolveSketchReferenceResult = h.call(
         METHOD_SKETCH_RESOLVE_REFERENCE,
         &ResolveSketchReferenceArgs {

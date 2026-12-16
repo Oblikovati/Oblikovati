@@ -102,7 +102,10 @@ fn workspace_host_supported_methods_registers_all_67_2d_sketch_methods() {
         .copied()
         .filter(|m| !supported.contains(*m))
         .collect();
-    assert!(missing.is_empty(), "missing METHOD_SKETCH_* handlers: {missing:?}");
+    assert!(
+        missing.is_empty(),
+        "missing METHOD_SKETCH_* handlers: {missing:?}"
+    );
 }
 
 #[test]
@@ -116,14 +119,17 @@ fn workspace_host_routes_extended_2d_sketch_methods_end_to_end() {
         ..CreateDocumentArgs::default()
     })
     .expect("encode create doc");
-    host.call(METHOD_DOCUMENTS_CREATE, &doc_req).expect("create part");
+    host.call(METHOD_DOCUMENTS_CREATE, &doc_req)
+        .expect("create part");
 
     let sk_req = serde_json::to_vec(&CreateSketchArgs {
         plane: "XY".into(),
         ..CreateSketchArgs::default()
     })
     .expect("encode create sketch");
-    let sk_raw = host.call(METHOD_SKETCH_CREATE, &sk_req).expect("create sketch");
+    let sk_raw = host
+        .call(METHOD_SKETCH_CREATE, &sk_req)
+        .expect("create sketch");
     let created: CreateSketchResult = serde_json::from_slice(&sk_raw).expect("decode sketch");
 
     let list_raw = host.call(METHOD_SKETCH_LIST, b"{}").expect("sketch.list");
@@ -134,7 +140,9 @@ fn workspace_host_routes_extended_2d_sketch_methods_end_to_end() {
         sketch_index: created.sketch_index,
     })
     .expect("encode edit");
-    let edit_raw = host.call(METHOD_SKETCH_EDIT, &edit_req).expect("sketch.edit");
+    let edit_raw = host
+        .call(METHOD_SKETCH_EDIT, &edit_req)
+        .expect("sketch.edit");
     let edit: EditSketchResult = serde_json::from_slice(&edit_raw).expect("decode edit");
     assert!(edit.editing);
 

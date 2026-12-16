@@ -216,8 +216,7 @@ pub(super) fn decode_args<T: DeserializeOwned + Default>(
 }
 
 pub(super) fn encode_reply<T: Serialize>(reply: &T) -> Result<Vec<u8>, Error> {
-    serde_json::to_vec(reply)
-        .map_err(|e| Error(format!("sketch wire reply encoding failed: {e}")))
+    serde_json::to_vec(reply).map_err(|e| Error(format!("sketch wire reply encoding failed: {e}")))
 }
 
 pub(super) fn ok_reply() -> Result<Vec<u8>, Error> {
@@ -238,10 +237,7 @@ pub(super) fn resolve_sketch_id(
         .map_err(|e| Error(format!("sketch {index}: {e}")))
 }
 
-pub(super) fn get_sketch(
-    sketches: &DocumentSketches,
-    index: i64,
-) -> Result<&PlacedSketch, Error> {
+pub(super) fn get_sketch(sketches: &DocumentSketches, index: i64) -> Result<&PlacedSketch, Error> {
     let id = resolve_sketch_id(sketches, index)?;
     sketches
         .get(id)
@@ -297,7 +293,10 @@ pub(super) fn parse_angle_rad(raw: &str, fallback: f64) -> Result<f64, Error> {
         return Ok(fallback);
     }
     if let Some(deg) = trimmed.strip_suffix("deg") {
-        let v: f64 = deg.trim().parse().map_err(|e| Error(format!("angle {raw:?}: {e}")))?;
+        let v: f64 = deg
+            .trim()
+            .parse()
+            .map_err(|e| Error(format!("angle {raw:?}: {e}")))?;
         return Ok(v.to_radians());
     }
     let clean = trimmed.strip_suffix("rad").unwrap_or(trimmed).trim();

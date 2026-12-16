@@ -56,7 +56,10 @@ fn desktop_runtime_opens_sketch_panel_in_edit_mode_and_emits_accesskit_nodes() {
     rt.open_sketch_panel(SketchPanelKind::Offset, ToolLaunchMode::Create);
     assert_eq!(rt.active_sketch_panel(), Some(SketchPanelKind::Offset));
     let mut tree = accesskit::TreeUpdate {
-        nodes: vec![(accesskit::NodeId(0), accesskit::Node::new(accesskit::Role::Window))],
+        nodes: vec![(
+            accesskit::NodeId(0),
+            accesskit::Node::new(accesskit::Role::Window),
+        )],
         tree: None,
         tree_id: accesskit::TreeId::ROOT,
         focus: accesskit::NodeId(0),

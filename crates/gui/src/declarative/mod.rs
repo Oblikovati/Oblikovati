@@ -40,10 +40,10 @@ pub use engine_host::DeclarativeFrameContext;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
 pub use part_panels::{PartPanelInteraction, PartPanelKind};
 pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer};
-pub use sketch3d_panels::{Sketch3DPanelInteraction, Sketch3DPanelKind};
 pub use sketch_panels::{
     SketchHudField, SketchPanelInteraction, SketchPanelKind, SketchViewportAction,
 };
+pub use sketch3d_panels::{Sketch3DPanelInteraction, Sketch3DPanelKind};
 pub use software_update::{
     DECLARATIVE_SOFTWARE_UPDATE_TITLE, DeclarativeSoftwareUpdate, SoftwareUpdateSnapshot,
 };

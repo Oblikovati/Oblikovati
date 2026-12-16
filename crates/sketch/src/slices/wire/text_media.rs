@@ -30,11 +30,17 @@ pub(super) fn try_dispatch(
 fn add_text(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: AddTextArgs = decode_args(METHOD_SKETCH_ADD_TEXT, request)?;
     let sk_id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
-    let mut geom = ctx.sketches.get(sk_id).map_err(|e| Error(e.to_string()))?.geometry().clone();
+    let mut geom = ctx
+        .sketches
+        .get(sk_id)
+        .map_err(|e| Error(e.to_string()))?
+        .geometry()
+        .clone();
     let anchor_id = alloc_entity(ctx.allocator)?;
     let text_id = alloc_entity(ctx.allocator)?;
     let pos = extract_point(args.anchor.as_deref());
-    geom.add_point(anchor_id, pos).map_err(|e| Error(e.to_string()))?;
+    geom.add_point(anchor_id, pos)
+        .map_err(|e| Error(e.to_string()))?;
     let style = build_text_style(&args, &ctx.units)?;
     geom.add_text(SketchText2D {
         id: text_id,
@@ -44,8 +50,12 @@ fn add_text(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, 
         geometry_path: None,
     })
     .map_err(|e| Error(e.to_string()))?;
-    ctx.sketches.replace_geometry(sk_id, geom).map_err(|e| Error(e.to_string()))?;
-    encode_reply(&AddEntityIDResult { entity_id: text_id.0 })
+    ctx.sketches
+        .replace_geometry(sk_id, geom)
+        .map_err(|e| Error(e.to_string()))?;
+    encode_reply(&AddEntityIDResult {
+        entity_id: text_id.0,
+    })
 }
 
 fn build_text_style(
@@ -85,13 +95,24 @@ fn get_text(ctx: &SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Erro
 fn edit_text(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: EditTextArgs = decode_args(METHOD_SKETCH_EDIT_TEXT, request)?;
     let sk_id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
-    let mut geom = ctx.sketches.get(sk_id).map_err(|e| Error(e.to_string()))?.geometry().clone();
+    let mut geom = ctx
+        .sketches
+        .get(sk_id)
+        .map_err(|e| Error(e.to_string()))?
+        .geometry()
+        .clone();
     let entity_id = SketchEntityId(args.entity_id);
-    let mut style = geom.text(entity_id).map_err(|e| Error(e.to_string()))?.style.clone();
+    let mut style = geom
+        .text(entity_id)
+        .map_err(|e| Error(e.to_string()))?
+        .style
+        .clone();
     patch_text_style(&mut style, &args, &ctx.units)?;
     geom.set_text_style(entity_id, style.clone())
         .map_err(|e| Error(e.to_string()))?;
-    ctx.sketches.replace_geometry(sk_id, geom).map_err(|e| Error(e.to_string()))?;
+    ctx.sketches
+        .replace_geometry(sk_id, geom)
+        .map_err(|e| Error(e.to_string()))?;
     encode_reply(&SketchTextResult {
         entity_id: args.entity_id,
         style,
@@ -135,9 +156,10 @@ fn set_text_font(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<
         args.path.trim().to_owned()
     };
     update_text_entity_font(ctx, sk_id, SketchEntityId(args.entity_id), &family)?;
-    ctx.session
-        .text_fonts
-        .insert((sk_id.0, args.entity_id), (family.clone(), resource.clone()));
+    ctx.session.text_fonts.insert(
+        (sk_id.0, args.entity_id),
+        (family.clone(), resource.clone()),
+    );
     encode_reply(&SetTextFontResult { resource, family })
 }
 
@@ -147,12 +169,23 @@ fn update_text_entity_font(
     entity_id: SketchEntityId,
     family: &str,
 ) -> Result<(), Error> {
-    let mut geom = ctx.sketches.get(sk_id).map_err(|e| Error(e.to_string()))?.geometry().clone();
-    let mut style = geom.text(entity_id).map_err(|e| Error(e.to_string()))?.style.clone();
+    let mut geom = ctx
+        .sketches
+        .get(sk_id)
+        .map_err(|e| Error(e.to_string()))?
+        .geometry()
+        .clone();
+    let mut style = geom
+        .text(entity_id)
+        .map_err(|e| Error(e.to_string()))?
+        .style
+        .clone();
     style.family = family.to_owned();
     geom.set_text_style(entity_id, style)
         .map_err(|e| Error(e.to_string()))?;
-    ctx.sketches.replace_geometry(sk_id, geom).map_err(|e| Error(e.to_string()))
+    ctx.sketches
+        .replace_geometry(sk_id, geom)
+        .map_err(|e| Error(e.to_string()))
 }
 
 fn add_image(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -163,7 +196,11 @@ fn add_image(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>,
     let width = parse_length_cm(&args.width, &ctx.units, 1.0)?;
     let height = parse_length_cm(&args.height, &ctx.units, 1.0)?;
     let rotation = parse_angle_rad(&args.rotation, 0.0)?;
-    let opacity = if args.opacity == 0.0 { 1.0 } else { args.opacity };
+    let opacity = if args.opacity == 0.0 {
+        1.0
+    } else {
+        args.opacity
+    };
     let image = SketchImage::new(id, args.ref_, anchor, width, height, rotation, opacity);
     ctx.sketches
         .add_image(sk_id, image)

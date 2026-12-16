@@ -64,12 +64,19 @@ fn constraint_info(index: usize, constraint: &SketchConstraint) -> ConstraintInf
 fn delete_constraint(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: DeleteConstraintArgs = decode_args(METHOD_SKETCH_DELETE_CONSTRAINT, request)?;
     let id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
-    let mut geom = ctx.sketches.get(id).map_err(|e| Error(e.to_string()))?.geometry().clone();
+    let mut geom = ctx
+        .sketches
+        .get(id)
+        .map_err(|e| Error(e.to_string()))?
+        .geometry()
+        .clone();
     let cid = constraint_id_at(&geom, args.constraint_index)?;
     let dimensional = geom.dimensional_constraints().any(|(c, _)| c.id == cid);
     geom.remove_constraint_raw(cid.0, dimensional)
         .map_err(|e| Error(format!("delete constraint {}: {e}", cid.0)))?;
-    ctx.sketches.replace_geometry(id, geom).map_err(|e| Error(e.to_string()))?;
+    ctx.sketches
+        .replace_geometry(id, geom)
+        .map_err(|e| Error(e.to_string()))?;
     ok_reply()
 }
 
@@ -77,8 +84,17 @@ fn glyph_visibility(ctx: &SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u
     let args: ConstraintGlyphsVisibilityArgs =
         decode_args(METHOD_SKETCH_CONSTRAINT_GLYPH_VISIBILITY, request)?;
     let placed = get_sketch(ctx.sketches, args.sketch_index)?;
-    let relation_ids = placed.geometry().constraints().iter().map(|c| c.id.0).collect();
-    let hidden_ids = placed.hidden_constraint_glyphs().iter().map(|id| id.0).collect();
+    let relation_ids = placed
+        .geometry()
+        .constraints()
+        .iter()
+        .map(|c| c.id.0)
+        .collect();
+    let hidden_ids = placed
+        .hidden_constraint_glyphs()
+        .iter()
+        .map(|id| id.0)
+        .collect();
     encode_reply(&ConstraintGlyphsVisibilityResult {
         shown: placed.constraints_shown(),
         relation_i_ds: Some(relation_ids),
@@ -109,12 +125,19 @@ fn set_single_glyph(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<V
 fn delete_dimension(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: DeleteSketchDimensionArgs = decode_args(METHOD_SKETCH_DELETE_DIMENSION, request)?;
     let id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
-    let mut geom = ctx.sketches.get(id).map_err(|e| Error(e.to_string()))?.geometry().clone();
+    let mut geom = ctx
+        .sketches
+        .get(id)
+        .map_err(|e| Error(e.to_string()))?
+        .geometry()
+        .clone();
     let cid = dimension_id_at(&geom, args.dimension_index)?;
     geom.remove_dimensional_constraint(cid)
         .map_err(|e| Error(format!("delete dimension {}: {e}", cid.0)))?;
     let dof = analyze_dof(&geom, &ctx.units);
-    ctx.sketches.replace_geometry(id, geom).map_err(|e| Error(e.to_string()))?;
+    ctx.sketches
+        .replace_geometry(id, geom)
+        .map_err(|e| Error(e.to_string()))?;
     encode_reply(&DeleteSketchDimensionResult { dof })
 }
 
@@ -202,7 +225,9 @@ fn constraint_id_at(
     index: i64,
 ) -> Result<SketchConstraintId, Error> {
     if index < 0 {
-        return Err(Error(format!("constraintIndex {index}: expected non-negative")));
+        return Err(Error(format!(
+            "constraintIndex {index}: expected non-negative"
+        )));
     }
     geom.constraints()
         .get(index as usize)
@@ -215,7 +240,9 @@ fn dimension_id_at(
     index: i64,
 ) -> Result<SketchConstraintId, Error> {
     if index < 0 {
-        return Err(Error(format!("dimensionIndex {index}: expected non-negative")));
+        return Err(Error(format!(
+            "dimensionIndex {index}: expected non-negative"
+        )));
     }
     geom.dimensional_constraints()
         .nth(index as usize)

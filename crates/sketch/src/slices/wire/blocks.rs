@@ -46,7 +46,10 @@ fn register_block_def(
     args: &CreateBlockDefinitionArgs,
 ) -> Result<usize, Error> {
     if args.source_sketch_index <= 0 {
-        return ctx.sketches.define_empty_block(&args.name).map_err(|e| Error(e.to_string()));
+        return ctx
+            .sketches
+            .define_empty_block(&args.name)
+            .map_err(|e| Error(e.to_string()));
     }
     let sk_id = resolve_sketch_id(ctx.sketches, args.source_sketch_index)?;
     let entities: Vec<SketchEntityId> = args
@@ -133,8 +136,7 @@ fn explode_block_instance(
     ctx: &mut SketchWireContext<'_>,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    let args: ExplodeSketchBlockArgs =
-        decode_args(METHOD_SKETCH_EXPLODE_BLOCK_INSTANCE, request)?;
+    let args: ExplodeSketchBlockArgs = decode_args(METHOD_SKETCH_EXPLODE_BLOCK_INSTANCE, request)?;
     let sk_id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
     let removed = ctx
         .sketches

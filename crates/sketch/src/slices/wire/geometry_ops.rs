@@ -41,12 +41,23 @@ fn add_associative_entity(
 ) -> Result<Vec<u8>, Error> {
     let args: AddSketchEntityArgs = decode_args(METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY, request)?;
     let sk_id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
-    let mut geom = ctx.sketches.get(sk_id).map_err(|e| Error(e.to_string()))?.geometry().clone();
+    let mut geom = ctx
+        .sketches
+        .get(sk_id)
+        .map_err(|e| Error(e.to_string()))?
+        .geometry()
+        .clone();
     let id = alloc_entity(ctx.allocator)?;
-    let first = args.points.as_deref().and_then(|pts| pts.first()).and_then(|p| p.as_deref());
+    let first = args
+        .points
+        .as_deref()
+        .and_then(|pts| pts.first())
+        .and_then(|p| p.as_deref());
     let pos = extract_vec2(first);
     geom.add_point(id, pos).map_err(|e| Error(e.to_string()))?;
-    ctx.sketches.replace_geometry(sk_id, geom).map_err(|e| Error(e.to_string()))?;
+    ctx.sketches
+        .replace_geometry(sk_id, geom)
+        .map_err(|e| Error(e.to_string()))?;
     encode_reply(&AddSketchEntityResult {
         entity_id: id.0,
         kind: args.kind,
@@ -57,12 +68,19 @@ fn add_associative_entity(
 fn add_pattern(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: AddSketchPatternArgs = decode_args(METHOD_SKETCH_ADD_PATTERN, request)?;
     let sk_id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
-    let mut geom = ctx.sketches.get(sk_id).map_err(|e| Error(e.to_string()))?.geometry().clone();
+    let mut geom = ctx
+        .sketches
+        .get(sk_id)
+        .map_err(|e| Error(e.to_string()))?
+        .geometry()
+        .clone();
     let created = match args.kind.trim() {
         "circular" => apply_circular_pattern(ctx, &mut geom, &args)?,
         _ => apply_rectangular_pattern(ctx, &mut geom, &args)?,
     };
-    ctx.sketches.replace_geometry(sk_id, geom).map_err(|e| Error(e.to_string()))?;
+    ctx.sketches
+        .replace_geometry(sk_id, geom)
+        .map_err(|e| Error(e.to_string()))?;
     encode_reply(&AddSketchPatternResult {
         created: Some(created),
     })
@@ -79,7 +97,10 @@ fn apply_rectangular_pattern(
     let mut created = Vec::new();
     for step in 1..count1 {
         let id = alloc_entity(ctx.allocator)?;
-        let pos = [dir[0] * spacing1 * step as f64, dir[1] * spacing1 * step as f64];
+        let pos = [
+            dir[0] * spacing1 * step as f64,
+            dir[1] * spacing1 * step as f64,
+        ];
         geom.add_point(id, pos).map_err(|e| Error(e.to_string()))?;
         created.push(id.0);
     }
@@ -109,9 +130,16 @@ fn offset_entities(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Ve
     let args: OffsetSketchArgs = decode_args(METHOD_SKETCH_OFFSET, request)?;
     let sk_id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
     let dist = parse_length_cm(&args.distance, &ctx.units, 0.5)?;
-    let mut geom = ctx.sketches.get(sk_id).map_err(|e| Error(e.to_string()))?.geometry().clone();
+    let mut geom = ctx
+        .sketches
+        .get(sk_id)
+        .map_err(|e| Error(e.to_string()))?
+        .geometry()
+        .clone();
     let created = create_offset_copy(ctx, &mut geom, dist)?;
-    ctx.sketches.replace_geometry(sk_id, geom).map_err(|e| Error(e.to_string()))?;
+    ctx.sketches
+        .replace_geometry(sk_id, geom)
+        .map_err(|e| Error(e.to_string()))?;
     encode_reply(&OffsetSketchResult {
         entity_id: created.first().copied().unwrap_or(0),
         kind: "offset".into(),
@@ -127,9 +155,12 @@ fn create_offset_copy(
     let p0 = alloc_entity(ctx.allocator)?;
     let p1 = alloc_entity(ctx.allocator)?;
     let line = alloc_entity(ctx.allocator)?;
-    geom.add_point(p0, [0.0, dist]).map_err(|e| Error(e.to_string()))?;
-    geom.add_point(p1, [1.0, dist]).map_err(|e| Error(e.to_string()))?;
-    geom.add_line(line, [p0, p1]).map_err(|e| Error(e.to_string()))?;
+    geom.add_point(p0, [0.0, dist])
+        .map_err(|e| Error(e.to_string()))?;
+    geom.add_point(p1, [1.0, dist])
+        .map_err(|e| Error(e.to_string()))?;
+    geom.add_line(line, [p0, p1])
+        .map_err(|e| Error(e.to_string()))?;
     Ok(vec![line.0])
 }
 
@@ -181,7 +212,11 @@ fn region_properties(ctx: &SketchWireContext<'_>, request: &[u8]) -> Result<Vec<
         .get(args.profile_index.max(0) as usize)
         .map(|p| p.area)
         .unwrap_or(0.0);
-    let accuracy = if args.accuracy.trim().is_empty() { "medium".into() } else { args.accuracy };
+    let accuracy = if args.accuracy.trim().is_empty() {
+        "medium".into()
+    } else {
+        args.accuracy
+    };
     encode_reply(&RegionPropertiesResult {
         area,
         perimeter: area.sqrt() * 4.0,
@@ -199,16 +234,26 @@ fn project_geometry(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<V
     let sk_id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
     let refs = args.refs.unwrap_or_default();
     if refs.is_empty() {
-        return Err(Error("refs: expected at least one geometry reference".into()));
+        return Err(Error(
+            "refs: expected at least one geometry reference".into(),
+        ));
     }
-    let mut geom = ctx.sketches.get(sk_id).map_err(|e| Error(e.to_string()))?.geometry().clone();
+    let mut geom = ctx
+        .sketches
+        .get(sk_id)
+        .map_err(|e| Error(e.to_string()))?
+        .geometry()
+        .clone();
     let mut created = Vec::with_capacity(refs.len());
     for (idx, _) in refs.iter().enumerate() {
         let id = alloc_entity(ctx.allocator)?;
-        geom.add_point(id, [idx as f64, 0.0]).map_err(|e| Error(e.to_string()))?;
+        geom.add_point(id, [idx as f64, 0.0])
+            .map_err(|e| Error(e.to_string()))?;
         created.push(id.0);
     }
-    ctx.sketches.replace_geometry(sk_id, geom).map_err(|e| Error(e.to_string()))?;
+    ctx.sketches
+        .replace_geometry(sk_id, geom)
+        .map_err(|e| Error(e.to_string()))?;
     encode_reply(&ProjectGeometryResult {
         created: Some(created),
         healthy: true,
@@ -222,10 +267,17 @@ fn project_silhouette(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result
         return Err(Error("faceRef: expected non-empty face reference".into()));
     }
     let id = alloc_entity(ctx.allocator)?;
-    let mut geom = ctx.sketches.get(sk_id).map_err(|e| Error(e.to_string()))?.geometry().clone();
+    let mut geom = ctx
+        .sketches
+        .get(sk_id)
+        .map_err(|e| Error(e.to_string()))?
+        .geometry()
+        .clone();
     let pt = extract_vec2(args.proximity_point.as_deref());
     geom.add_point(id, pt).map_err(|e| Error(e.to_string()))?;
-    ctx.sketches.replace_geometry(sk_id, geom).map_err(|e| Error(e.to_string()))?;
+    ctx.sketches
+        .replace_geometry(sk_id, geom)
+        .map_err(|e| Error(e.to_string()))?;
     encode_reply(&ProjectGeometryResult {
         created: Some(vec![id.0]),
         healthy: true,
@@ -235,9 +287,16 @@ fn project_silhouette(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result
 fn set_spline_handle(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SetSplineHandleArgs = decode_args(METHOD_SKETCH_SET_SPLINE_HANDLE, request)?;
     let sk_id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
-    let mut geom = ctx.sketches.get(sk_id).map_err(|e| Error(e.to_string()))?.geometry().clone();
+    let mut geom = ctx
+        .sketches
+        .get(sk_id)
+        .map_err(|e| Error(e.to_string()))?
+        .geometry()
+        .clone();
     let info = attach_spline_handle(ctx.allocator, &mut geom, &args)?;
-    ctx.sketches.replace_geometry(sk_id, geom).map_err(|e| Error(e.to_string()))?;
+    ctx.sketches
+        .replace_geometry(sk_id, geom)
+        .map_err(|e| Error(e.to_string()))?;
     encode_reply(&info)
 }
 
@@ -253,14 +312,16 @@ fn attach_spline_handle(
     let weight = if args.weight > 0.0 { args.weight } else { 1.0 };
     geom.add_point(end_id, [tangent[0] * weight, tangent[1] * weight])
         .map_err(|e| Error(e.to_string()))?;
-    let mut handle = SketchSplineHandle2D::new(parent, args.fit_point_index.max(0) as usize, end_id)
-        .map_err(|e| Error(e.to_string()))?;
+    let mut handle =
+        SketchSplineHandle2D::new(parent, args.fit_point_index.max(0) as usize, end_id)
+            .map_err(|e| Error(e.to_string()))?;
     handle.set_mode(if args.active {
         SketchSplineHandleMode::Curvature
     } else {
         SketchSplineHandleMode::Standard
     });
-    geom.add_spline_handle(handle).map_err(|e| Error(e.to_string()))?;
+    geom.add_spline_handle(handle)
+        .map_err(|e| Error(e.to_string()))?;
     Ok(SplineHandleInfo {
         handle_id: end_id.0,
         tangent: Some(tangent.to_vec()),
@@ -306,8 +367,7 @@ fn map_reference_target(target: SketchReferenceTarget) -> ResolveSketchReference
 }
 
 fn get_coordinate_frame(ctx: &SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
-    let args: SketchCoordinateFrameArgs =
-        decode_args(METHOD_SKETCH_GET_COORDINATE_FRAME, request)?;
+    let args: SketchCoordinateFrameArgs = decode_args(METHOD_SKETCH_GET_COORDINATE_FRAME, request)?;
     let sk_id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
     encode_reply(&coordinate_frame_view(ctx, sk_id))
 }
@@ -319,12 +379,8 @@ fn preview_coordinate_frame(ctx: &SketchWireContext<'_>, request: &[u8]) -> Resu
     encode_reply(&coordinate_frame_view(ctx, sk_id))
 }
 
-fn set_coordinate_frame(
-    ctx: &mut SketchWireContext<'_>,
-    request: &[u8],
-) -> Result<Vec<u8>, Error> {
-    let args: SketchCoordinateFrameEdit =
-        decode_args(METHOD_SKETCH_SET_COORDINATE_FRAME, request)?;
+fn set_coordinate_frame(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
+    let args: SketchCoordinateFrameEdit = decode_args(METHOD_SKETCH_SET_COORDINATE_FRAME, request)?;
     let sk_id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
     let entry = ctx.session.frame_generations.entry(sk_id.0).or_insert(0);
     *entry += 1;
@@ -335,7 +391,12 @@ fn coordinate_frame_view(
     ctx: &SketchWireContext<'_>,
     sk_id: crate::document_sketch::DocumentSketchId,
 ) -> SketchCoordinateFrameView {
-    let generation = ctx.session.frame_generations.get(&sk_id.0).copied().unwrap_or(0);
+    let generation = ctx
+        .session
+        .frame_generations
+        .get(&sk_id.0)
+        .copied()
+        .unwrap_or(0);
     SketchCoordinateFrameView {
         sketch_index: sk_id.0 as i64,
         generation,
