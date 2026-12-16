@@ -171,7 +171,6 @@ fn when_create_project_to_surface1_end_to_end(world: &mut BddWorld) {
         .expect("addSurfaceCurve");
     assert!(reply.healthy, "expected healthy projected curve");
     world.sketch.entity_count += 1;
-    world.sketch.active_dialog = None;
 }
 
 #[when("the user double-clicks Project to Surface1 in the model browser")]
@@ -179,7 +178,6 @@ fn when_double_click_project_to_surface1_in_browser(world: &mut BddWorld) {
     world
         .double_click_widget("Project to Surface1")
         .expect("double-click Project to Surface1");
-    world.sketch.active_dialog = Some("Project to Surface".into());
 }
 
 #[when("the user clicks the second Output icon")]

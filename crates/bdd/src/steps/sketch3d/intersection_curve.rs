@@ -42,7 +42,6 @@ fn given_active_3d_sketch_contains_no_geometry(world: &mut BddWorld) {
 #[given("3D Sketch3 is active with a rectangular solid visible and no command running")]
 fn given_sketch3_active_with_solid_visible(world: &mut BddWorld) {
     let _ = create_named_sketch3d(world, "3D Sketch3");
-    world.sketch.active_dialog = None;
 }
 
 #[when("the user clicks Intersection Curve in the 3D Sketch ribbon's Draw panel")]
@@ -85,7 +84,6 @@ fn when_create_intersection_curve_front_face_and_yz(world: &mut BddWorld) {
         .expect("addSurfaceCurve(intersection)");
     assert!(reply.healthy, "expected healthy intersection curve");
     world.sketch.entity_count += 1;
-    world.sketch.active_dialog = None;
 }
 
 #[then("a dialog titled 3D Intersection Curve opens")]

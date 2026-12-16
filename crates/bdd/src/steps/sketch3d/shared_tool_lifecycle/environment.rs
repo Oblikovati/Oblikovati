@@ -197,7 +197,7 @@ fn then_existing_solid_and_sketch_visible(world: &mut BddWorld) {
 #[then("no modal dialog opens")]
 #[then("no command dialog opens")]
 fn then_no_modal_dialog(world: &mut BddWorld) {
-    assert!(world.sketch.active_dialog.is_none());
+    crate::steps::sketch3d::shared_live::assert_command_idle(world);
     assert!(world.find_widget("OK").is_err());
 }
 

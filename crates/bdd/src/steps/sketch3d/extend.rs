@@ -44,7 +44,6 @@ fn click_extend_in_modify_panel(world: &mut BddWorld) {
     world
         .click_widget("Extend")
         .expect("click Extend ribbon button");
-    world.sketch.active_dialog = Some("Extend".into());
 }
 
 #[when("the user hovers over Extend in the 3D Sketch ribbon's Modify panel")]

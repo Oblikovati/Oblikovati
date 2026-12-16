@@ -33,11 +33,6 @@ pub struct SketchBddState {
     pub last_dof: Option<i64>,
     pub active_sketch3d_id: Option<i64>,
     pub dof_indicators_visible: bool,
-    pub active_dialog: Option<String>,
-    pub selected_entities: Vec<String>,
-    pub flags: std::collections::BTreeMap<String, bool>,
-    pub kv: std::collections::BTreeMap<String, String>,
-    pub counters: std::collections::BTreeMap<String, usize>,
 }
 
 /// Solid-modeling / part feature state tracked across solid-model BDD steps.

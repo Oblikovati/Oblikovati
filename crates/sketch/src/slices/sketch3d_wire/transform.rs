@@ -2,11 +2,11 @@
 //! Transform (`sketch3d.transform`) handler for 3D sketches (`move`, `copy`, `rotate`, `delete`).
 
 use super::*;
-use crate::spatial_sketch::{SpatialSketchLine, SpatialSketchPoint, SpatialSketchRecipe};
+use crate::{
+    spatial_sketch::{SpatialSketchLine, SpatialSketchPoint, SpatialSketchRecipe},
+    tolerances::PARAMETRIC_TOL,
+};
 use std::collections::{BTreeMap, BTreeSet};
-
-// tol:numerical — minimum non-zero rotation axis length floor.
-const MIN_AXIS_LEN: f64 = 1.0e-12;
 
 pub(super) fn apply(
     sketches: &mut DocumentSketches,
@@ -36,21 +36,16 @@ fn apply_transform_op(
 ) -> Result<Vec<u64>, Error> {
     match request.op.as_str() {
         "move" => {
-            let v = require_vec3(&request.vector, "vector")?;
-            translate_selection(recipe, selection, v);
+            translate_selection(recipe, selection, require_vec3(&request.vector, "vector")?);
             Ok(Vec::new())
         }
-        "copy" => {
-            let v = require_vec3(&request.vector, "vector")?;
-            copy_selection(recipe, ids, selection, v)
-        }
-        "rotate" => {
-            let center = require_vec3(&request.center, "center")?;
-            let axis = vec3_opt(&request.axis, "axis", [0.0, 0.0, 1.0])?;
-            let angle = eval_angle_rad(params, "angle", &request.angle)?;
-            rotate_selection(recipe, selection, center, axis, angle)?;
-            Ok(Vec::new())
-        }
+        "copy" => copy_selection(
+            recipe,
+            ids,
+            selection,
+            require_vec3(&request.vector, "vector")?,
+        ),
+        "rotate" => run_rotate_op(params, recipe, selection, request),
         "delete" => {
             delete_selection(recipe, selection);
             Ok(Vec::new())
@@ -59,6 +54,19 @@ fn apply_transform_op(
             "sketch3d.transform: unknown op {other:?} (want move|copy|rotate|delete)"
         ))),
     }
+}
+
+fn run_rotate_op(
+    params: &ParameterSheet,
+    recipe: &mut SpatialSketchRecipe,
+    selection: &[u64],
+    request: &Transform3DArgs,
+) -> Result<Vec<u64>, Error> {
+    let center = require_vec3(&request.center, "center")?;
+    let axis = vec3_opt(&request.axis, "axis", [0.0, 0.0, 1.0])?;
+    let angle = eval_angle_rad(params, "angle", &request.angle)?;
+    rotate_selection(recipe, selection, center, axis, angle)?;
+    Ok(Vec::new())
 }
 
 fn require_vec3(values: &Option<Vec<f64>>, field: &str) -> Result<[f64; 3], Error> {
@@ -84,48 +92,34 @@ fn validate_selection(recipe: &SpatialSketchRecipe, selection: &[u64]) -> Result
 
 fn collect_point_ids(recipe: &SpatialSketchRecipe, selection: &[u64]) -> BTreeSet<SketchEntityId> {
     let sel: BTreeSet<SketchEntityId> = selection.iter().map(|&id| SketchEntityId(id)).collect();
-    let mut pts = BTreeSet::new();
-    for p in &recipe.points {
-        if sel.contains(&p.id) {
-            pts.insert(p.id);
-        }
+    let mut pts: BTreeSet<SketchEntityId> = recipe
+        .points
+        .iter()
+        .filter(|p| sel.contains(&p.id))
+        .map(|p| p.id)
+        .collect();
+    for l in recipe.lines.iter().filter(|l| sel.contains(&l.id)) {
+        pts.extend(l.endpoints);
     }
-    for l in &recipe.lines {
-        if sel.contains(&l.id) {
-            pts.extend(l.endpoints);
-        }
+    for a in recipe.arcs.iter().filter(|a| sel.contains(&a.id)) {
+        pts.extend([a.center, a.start, a.end]);
     }
-    for a in &recipe.arcs {
-        if sel.contains(&a.id) {
-            pts.extend([a.center, a.start, a.end]);
-        }
-    }
-    for s in &recipe.splines {
-        if sel.contains(&s.id) {
-            pts.extend(&s.control_vertices);
-        }
+    for s in recipe.splines.iter().filter(|s| sel.contains(&s.id)) {
+        pts.extend(&s.control_vertices);
     }
     pts
 }
 
 fn translate_selection(recipe: &mut SpatialSketchRecipe, selection: &[u64], v: [f64; 3]) {
     let pts = collect_point_ids(recipe, selection);
-    for p in &mut recipe.points {
-        if pts.contains(&p.id) {
-            p.position = [
-                p.position[0] + v[0],
-                p.position[1] + v[1],
-                p.position[2] + v[2],
-            ];
-        }
+    for p in recipe.points.iter_mut().filter(|p| pts.contains(&p.id)) {
+        p.position = add3(p.position, v);
     }
     let sel: BTreeSet<SketchEntityId> = selection.iter().map(|&id| SketchEntityId(id)).collect();
-    for h in &mut recipe.helices {
-        if sel.contains(&h.id) {
-            h.axis_start = add3(h.axis_start, v);
-            h.axis_end = add3(h.axis_end, v);
-            h.start_point = add3(h.start_point, v);
-        }
+    for h in recipe.helices.iter_mut().filter(|h| sel.contains(&h.id)) {
+        h.axis_start = add3(h.axis_start, v);
+        h.axis_end = add3(h.axis_end, v);
+        h.start_point = add3(h.start_point, v);
     }
 }
 
@@ -136,15 +130,27 @@ fn copy_selection(
     v: [f64; 3],
 ) -> Result<Vec<u64>, Error> {
     let pts = collect_point_ids(recipe, selection);
-    let mut pt_map: BTreeMap<SketchEntityId, SketchEntityId> = BTreeMap::new();
+    let (pt_map, mut created) = copy_selected_points(recipe, ids, &pts, selection, v)?;
+    copy_selected_lines(recipe, ids, &pt_map, selection, &mut created)?;
+    Ok(created)
+}
+
+fn copy_selected_points(
+    recipe: &mut SpatialSketchRecipe,
+    ids: &mut RecipeIdAllocator,
+    pts: &BTreeSet<SketchEntityId>,
+    selection: &[u64],
+    v: [f64; 3],
+) -> Result<(BTreeMap<SketchEntityId, SketchEntityId>, Vec<u64>), Error> {
+    let mut pt_map = BTreeMap::new();
     let mut created = Vec::new();
-    let orig_points: Vec<SpatialSketchPoint> = recipe
+    let orig: Vec<SpatialSketchPoint> = recipe
         .points
         .iter()
         .filter(|p| pts.contains(&p.id))
         .copied()
         .collect();
-    for p in orig_points {
+    for p in orig {
         let nid = alloc_entity_id(ids)?;
         recipe.points.push(SpatialSketchPoint {
             id: nid,
@@ -155,24 +161,32 @@ fn copy_selection(
             created.push(nid.0);
         }
     }
-    let orig_lines: Vec<SpatialSketchLine> = recipe
+    Ok((pt_map, created))
+}
+
+fn copy_selected_lines(
+    recipe: &mut SpatialSketchRecipe,
+    ids: &mut RecipeIdAllocator,
+    pt_map: &BTreeMap<SketchEntityId, SketchEntityId>,
+    selection: &[u64],
+    created: &mut Vec<u64>,
+) -> Result<(), Error> {
+    let orig: Vec<SpatialSketchLine> = recipe
         .lines
         .iter()
         .filter(|l| selection.contains(&l.id.0))
         .copied()
         .collect();
-    for l in orig_lines {
+    for l in orig {
         let lid = alloc_entity_id(ids)?;
-        let (a, b) = (
-            pt_map
-                .get(&l.endpoints[0])
-                .copied()
-                .unwrap_or(l.endpoints[0]),
-            pt_map
-                .get(&l.endpoints[1])
-                .copied()
-                .unwrap_or(l.endpoints[1]),
-        );
+        let a = pt_map
+            .get(&l.endpoints[0])
+            .copied()
+            .unwrap_or(l.endpoints[0]);
+        let b = pt_map
+            .get(&l.endpoints[1])
+            .copied()
+            .unwrap_or(l.endpoints[1]);
         recipe.lines.push(SpatialSketchLine {
             id: lid,
             endpoints: [a, b],
@@ -180,7 +194,7 @@ fn copy_selection(
         });
         created.push(lid.0);
     }
-    Ok(created)
+    Ok(())
 }
 
 fn rotate_selection(
@@ -191,17 +205,15 @@ fn rotate_selection(
     angle: f64,
 ) -> Result<(), Error> {
     let len = (axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]).sqrt();
-    if len <= MIN_AXIS_LEN {
-        return Err(Error(
-            "sketch3d.transform: rotate axis must be nonzero".into(),
-        ));
+    if len <= PARAMETRIC_TOL {
+        return Err(Error(format!(
+            "sketch3d.transform: rotate axis {axis:?} has length {len} (expected nonzero [x,y,z])"
+        )));
     }
     let k = [axis[0] / len, axis[1] / len, axis[2] / len];
     let pts = collect_point_ids(recipe, selection);
-    for p in &mut recipe.points {
-        if pts.contains(&p.id) {
-            p.position = rodrigues_rotate(p.position, center, k, angle);
-        }
+    for p in recipe.points.iter_mut().filter(|p| pts.contains(&p.id)) {
+        p.position = rodrigues_rotate(p.position, center, k, angle);
     }
     Ok(())
 }
@@ -243,6 +255,11 @@ fn delete_selection(recipe: &mut SpatialSketchRecipe, selection: &[u64]) {
 }
 
 fn retain_valid_constraints(recipe: &mut SpatialSketchRecipe, sel: &BTreeSet<SketchEntityId>) {
+    retain_basic_constraints(recipe, sel);
+    retain_pair_constraints(recipe, sel);
+}
+
+fn retain_basic_constraints(recipe: &mut SpatialSketchRecipe, sel: &BTreeSet<SketchEntityId>) {
     recipe
         .constraints
         .retain(|c| !sel.contains(&c.point) && !sel.contains(&c.curve));
@@ -254,6 +271,9 @@ fn retain_valid_constraints(recipe: &mut SpatialSketchRecipe, sel: &BTreeSet<Ske
     recipe
         .equal_constraints
         .retain(|c| !sel.contains(&c.first_entity) && !sel.contains(&c.second_entity));
+}
+
+fn retain_pair_constraints(recipe: &mut SpatialSketchRecipe, sel: &BTreeSet<SketchEntityId>) {
     recipe
         .parallel_constraints
         .retain(|c| !sel.contains(&c.first_line) && !sel.contains(&c.second_line));
@@ -266,6 +286,10 @@ fn retain_valid_constraints(recipe: &mut SpatialSketchRecipe, sel: &BTreeSet<Ske
     recipe
         .smooth_constraints
         .retain(|c| !sel.contains(&c.spline) && !sel.contains(&c.connected_curve));
+    recipe
+        .on_face_constraints
+        .retain(|c| !sel.contains(&c.point));
+    recipe.spline_handles.retain(|h| !sel.contains(&h.spline));
 }
 
 fn add3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {

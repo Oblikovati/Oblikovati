@@ -185,7 +185,11 @@ fn equal_accepted_relation_from_search(world: &mut BddWorld) {
 
 #[then("the status prompt remains active for another selection")]
 fn status_prompt_remains_active(world: &mut BddWorld) {
-    assert_eq!(world.sketch.active_dialog.as_deref(), Some("Equal"));
+    assert!(
+        !crate::steps::sketch3d::shared_live::status_text(world).eq_ignore_ascii_case("Ready"),
+        "expected {} active",
+        "Equal"
+    );
     assert_status_contains(world, EQUAL_PROMPT_FIRST);
 }
 
@@ -207,6 +211,6 @@ fn pick_cue_identifies_curve(world: &mut BddWorld) {
 
 #[then("the curve returns to its unselected appearance")]
 fn curve_returns_unselected(world: &mut BddWorld) {
-    assert!(world.sketch.active_dialog.is_none());
+    crate::steps::sketch3d::shared_live::assert_command_idle(world);
     capture_and_verify_vulkan_frame(world, "equal-curve-unselected");
 }

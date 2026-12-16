@@ -1,29 +1,34 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Shared live 3D Sketch steps and black-box helpers (`oblikovati-api` + AccessKit + OS input) (#4303).
+//! Canonical shared live 3D Sketch steps and black-box helpers (`oblikovati-api` + AccessKit +
+//! cross-platform OS input) (#4303).
 
 use crate::{
-    a11y::collect_accessible_text,
+    a11y::{collect_accessible_text, find_widget_by_name},
     steps::shell::{capture_and_verify_vulkan_frame, open_pinned_in_live_window},
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 use oblikovati_api::wire::{
-    AddSketch3DEntityArgs, CreateSketch3DArgs, SearchCommandsArgs, Sketch3DArgs,
-    Sketch3DEntityInfo, Sketch3DInfo,
+    AddSketch3DConstraintArgs, AddSketch3DEntityArgs, AddSketch3DEntityResult, CreateSketch3DArgs,
+    SearchCommandsArgs, Sketch3DArgs, Sketch3DEntityInfo, Sketch3DInfo,
 };
 
-pub(crate) fn active_sketch3d_index(world: &BddWorld) -> i64 {
-    if let Some(id) = world.sketch.active_sketch3d_id {
-        return id;
-    }
-    let sketches = world
+pub(crate) fn list_sketches3d(world: &BddWorld) -> Vec<Sketch3DInfo> {
+    world
         .client()
         .expect("wire client")
         .sketch3_d()
         .list()
         .expect("sketch3d.list")
         .sketches
-        .unwrap_or_default();
+        .unwrap_or_default()
+}
+
+pub(crate) fn active_sketch3d_index(world: &BddWorld) -> i64 {
+    if let Some(id) = world.sketch.active_sketch3d_id {
+        return id;
+    }
+    let sketches = list_sketches3d(world);
     sketches
         .iter()
         .find(|s| s.editing)
@@ -33,21 +38,10 @@ pub(crate) fn active_sketch3d_index(world: &BddWorld) -> i64 {
 }
 
 pub(crate) fn ensure_active_sketch3d(world: &mut BddWorld, name: Option<&str>) -> i64 {
-    let client = world.client().expect("wire client");
-    let sketches = client
-        .sketch3_d()
-        .list()
-        .expect("sketch3d.list")
-        .sketches
-        .unwrap_or_default();
+    let sketches = list_sketches3d(world);
     if let Some(found) = find_matching_sketch(&sketches, name) {
         if !found.editing {
-            client
-                .sketch3_d()
-                .edit(&Sketch3DArgs {
-                    sketch_index: found.index,
-                })
-                .expect("sketch3d.edit");
+            edit_sketch3d_by_index(world, found.index);
         }
         world.sketch.active_sketch3d_id = Some(found.index);
         return found.index;
@@ -61,24 +55,53 @@ fn find_matching_sketch<'a>(
 ) -> Option<&'a Sketch3DInfo> {
     match name {
         Some(target) => sketches.iter().find(|s| s.name == target),
-        None => sketches.iter().find(|s| s.editing),
+        None => sketches
+            .iter()
+            .find(|s| s.editing)
+            .or_else(|| sketches.last()),
     }
 }
 
+pub(crate) fn edit_sketch3d_by_index(world: &BddWorld, sketch_index: i64) {
+    world
+        .client()
+        .expect("wire client")
+        .sketch3_d()
+        .edit(&Sketch3DArgs { sketch_index })
+        .expect("sketch3d.edit");
+}
+
 pub(crate) fn create_and_edit_sketch3d(world: &mut BddWorld, name: &str) -> i64 {
-    let client = world.client().expect("wire client");
-    let created = client
+    let created = world
+        .client()
+        .expect("wire client")
         .sketch3_d()
         .create(&CreateSketch3DArgs { name: name.into() })
         .expect("sketch3d.create");
-    client
-        .sketch3_d()
-        .edit(&Sketch3DArgs {
-            sketch_index: created.sketch_index,
-        })
-        .expect("sketch3d.edit");
+    edit_sketch3d_by_index(world, created.sketch_index);
     world.sketch.active_sketch3d_id = Some(created.sketch_index);
     created.sketch_index
+}
+
+pub(crate) fn add_entity_3d(
+    world: &BddWorld,
+    sketch_index: i64,
+    kind: &str,
+    points: Option<Vec<Option<Vec<f64>>>>,
+    construction: bool,
+) -> AddSketch3DEntityResult {
+    world
+        .client()
+        .expect("wire client")
+        .sketch3_d()
+        .add_entity(&AddSketch3DEntityArgs {
+            sketch_index,
+            kind: kind.to_owned(),
+            points,
+            construction,
+            ..Default::default()
+        })
+        .unwrap_or_else(|e| panic!("sketch3d.addEntity({kind}): {e}"))
 }
 
 pub(crate) fn add_line_3d(
@@ -88,19 +111,23 @@ pub(crate) fn add_line_3d(
     p1: [f64; 3],
     construction: bool,
 ) -> u64 {
+    let pts = Some(vec![Some(p0.to_vec()), Some(p1.to_vec())]);
+    add_entity_3d(world, sketch_index, "line", pts, construction).entity_id
+}
+
+pub(crate) fn add_constraint_3d_live(world: &BddWorld, sid: i64, kind: &str, entities: Vec<u64>) {
+    let args = AddSketch3DConstraintArgs {
+        sketch_index: sid,
+        kind: kind.into(),
+        entities: Some(entities),
+        ..Default::default()
+    };
     world
         .client()
         .expect("wire client")
         .sketch3_d()
-        .add_entity(&AddSketch3DEntityArgs {
-            sketch_index,
-            kind: "line".into(),
-            points: Some(vec![Some(p0.to_vec()), Some(p1.to_vec())]),
-            construction,
-            ..Default::default()
-        })
-        .expect("sketch3d.addEntity(line)")
-        .entity_id
+        .add_constraint(&args)
+        .unwrap_or_else(|e| panic!("sketch3d.addConstraint({kind}): {e}"));
 }
 
 pub(crate) fn sketch3d_entities(world: &BddWorld, sketch_index: i64) -> Vec<Sketch3DEntityInfo> {
@@ -135,6 +162,14 @@ pub(crate) fn assert_widget_visible(world: &BddWorld, query: &str) {
         .unwrap_or_else(|e| panic!("expected accessible widget {query:?}: {e}"));
 }
 
+pub(crate) fn assert_widget_absent(world: &BddWorld, label: &str) {
+    let nodes = world.query_widgets().expect("query accessible widgets");
+    assert!(
+        find_widget_by_name(&nodes, label).is_none(),
+        "expected accessible widget {label:?} to be absent"
+    );
+}
+
 pub(crate) fn assert_accessible_contains(world: &BddWorld, needle: &str) {
     let text = accessible_text(world);
     assert!(
@@ -143,16 +178,45 @@ pub(crate) fn assert_accessible_contains(world: &BddWorld, needle: &str) {
     );
 }
 
-pub(crate) fn click_viewport_offset(world: &mut BddWorld, dx: i16, dy: i16) {
-    let win = world
+pub(crate) fn assert_accessible_absent(world: &BddWorld, needle: &str) {
+    let text = accessible_text(world);
+    assert!(
+        !text.to_lowercase().contains(&needle.to_lowercase()),
+        "expected AccessKit UI text not to contain {needle:?}, got {text:?}"
+    );
+}
+
+pub(crate) fn assert_command_idle(world: &BddWorld) {
+    let status = status_text(world);
+    assert!(
+        status.eq_ignore_ascii_case("Ready") || status.contains("Ready"),
+        "expected idle Ready status with no active command, got {status:?}"
+    );
+}
+
+pub(crate) fn viewport_offset(world: &BddWorld, dx: i16, dy: i16) -> [i16; 2] {
+    let center = world
         .shell
         .os_window
-        .clone()
-        .expect("live OS window for viewport click");
-    let [cx, cy] = win.center();
-    world
-        .click_at([cx + dx, cy + dy])
-        .expect("viewport X11 click");
+        .as_ref()
+        .expect("live OS window for viewport input")
+        .center();
+    [center[0].saturating_add(dx), center[1].saturating_add(dy)]
+}
+
+pub(crate) fn click_viewport_offset(world: &mut BddWorld, dx: i16, dy: i16) {
+    let pos = viewport_offset(world, dx, dy);
+    world.click_at(pos).expect("viewport click");
+}
+
+pub(crate) fn right_click_viewport_offset(world: &mut BddWorld, dx: i16, dy: i16) {
+    let pos = viewport_offset(world, dx, dy);
+    world.right_click_at(pos).expect("viewport right-click");
+}
+
+pub(crate) fn double_click_viewport_offset(world: &mut BddWorld, dx: i16, dy: i16) {
+    let pos = viewport_offset(world, dx, dy);
+    world.double_click_at(pos).expect("viewport double-click");
 }
 
 #[given(expr = "a disposable copy of the native fixture {string} is open")]
@@ -167,9 +231,8 @@ fn given_enter_empty_3d_sketch(world: &mut BddWorld) {
 
 #[given("no modal command dialog is open")]
 fn given_no_modal_dialog_open(world: &mut BddWorld) {
-    world.sketch.active_dialog = None;
     assert!(!world.shell.body_properties_open);
-    let _ = status_text(world);
+    assert_command_idle(world);
 }
 
 #[given("the active 3D sketch environment is visible")]
@@ -207,6 +270,7 @@ fn then_results_appear_under_heading(world: &mut BddWorld, heading: String) {
         !world.shell.last_search_hits.is_empty(),
         "expected command search hits under {heading:?}"
     );
+    assert_accessible_contains(world, &heading);
 }
 
 #[then(expr = "a result appears under {string}")]
@@ -232,7 +296,6 @@ fn then_result_appears_under(world: &mut BddWorld, path: String) {
 fn when_press_escape(world: &mut BddWorld) {
     world.tap_key("Escape").expect("press Escape");
     world.shell.last_search_hits.clear();
-    world.sketch.active_dialog = None;
 }
 
 #[then("Command Search closes")]
@@ -259,7 +322,7 @@ fn then_3d_sketch_remains_visible(world: &mut BddWorld) {
 #[given("3D Sketch1 is active and no command is running")]
 fn given_sketch3d_active_idle(world: &mut BddWorld) {
     ensure_active_sketch3d(world, Some("3D Sketch1"));
-    world.sketch.active_dialog = None;
+    assert_command_idle(world);
 }
 
 #[given("the user creates and finishes empty 3D Sketch1 and 3D Sketch2")]
@@ -273,23 +336,18 @@ fn given_empty_sketch1_and_sketch2(world: &mut BddWorld) {
             .exit_edit(&Sketch3DArgs { sketch_index: sid })
             .expect("sketch3d.exitEdit");
     }
-    let count = world
-        .client()
-        .expect("wire client")
-        .sketch3_d()
-        .list()
-        .expect("sketch3d.list")
-        .sketches
-        .unwrap_or_default()
-        .len();
+    let count = list_sketches3d(world).len();
     assert!(count >= 2, "expected at least 2 3D sketches, got {count}");
 }
 
 #[then("OK and Cancel are enabled while Apply is disabled")]
 fn then_ok_cancel_enabled_apply_disabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
-    assert_widget_visible(world, "Cancel");
-    assert_widget_visible(world, "Apply");
+    let ok = world.find_widget("OK").expect("OK button");
+    let cancel = world.find_widget("Cancel").expect("Cancel button");
+    let apply = world.find_widget("Apply").expect("Apply button");
+    assert!(ok.enabled, "expected OK button enabled");
+    assert!(cancel.enabled, "expected Cancel button enabled");
+    assert!(!apply.enabled, "expected Apply button disabled");
 }
 
 #[then("a file picker opens")]
@@ -316,9 +374,11 @@ fn then_file_name_field_empty(world: &mut BddWorld) {
     let field = world
         .find_widget("File name")
         .expect("expected File name input widget in Open picker");
-    assert!(
-        field.name == "File name" || field.name.is_empty(),
-        "expected empty file name field, got {:?}",
+    assert!(field.enabled, "expected File name input field enabled");
+    assert_eq!(
+        field.name.trim(),
+        "File name",
+        "expected empty File name field without populated path, got {:?}",
         field.name
     );
 }
@@ -328,7 +388,6 @@ fn when_cancel_open_picker(world: &mut BddWorld) {
     world
         .click_widget("Cancel")
         .expect("click Cancel in Open picker");
-    world.sketch.active_dialog = None;
 }
 
 #[when("the user clicks the solid front face")]

@@ -146,7 +146,6 @@ fn active_3d_sketch_unchanged(world: &mut BddWorld) {
 fn straight_segment_solid_purple_unselected(world: &mut BddWorld) {
     let sid = ensure_active_sketch3d(world, None);
     add_line_3d(world, sid, [0.0, 0.0, 0.0], [5.0, 0.0, 0.0], false);
-    world.sketch.selected_entities.clear();
 }
 
 #[when("the user clicks Construction in the 3D Sketch ribbon's Format panel")]
@@ -224,7 +223,6 @@ fn active_sketch_has_construction_arc(world: &mut BddWorld) {
 #[given("the user clears the selection in empty viewport space")]
 fn clear_selection_in_empty_space(world: &mut BddWorld) {
     click_viewport_offset(world, -120, -120);
-    world.sketch.selected_entities.clear();
 }
 
 #[when("the user clicks the arc")]

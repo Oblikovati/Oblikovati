@@ -132,7 +132,6 @@ fn apply_perpendicular_and_exit(world: &mut BddWorld) {
         GEO3_D_PERPENDICULAR.0.as_ref(),
         vec![lines[0], lines[1]],
     );
-    world.sketch.active_dialog = None;
 }
 
 #[when("the user clicks one of the related lines")]

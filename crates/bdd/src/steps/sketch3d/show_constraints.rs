@@ -98,7 +98,6 @@ fn one_constraint_visibility_search_result(world: &mut BddWorld) {
 #[given("no sketch geometry is selected")]
 fn no_sketch_geometry_selected(world: &mut BddWorld) {
     click_viewport_offset(world, -120, -120);
-    world.sketch.selected_entities.clear();
 }
 
 #[then("the status remains Ready")]
@@ -268,7 +267,6 @@ fn click_constraint_visibility_search_result(world: &mut BddWorld) {
     world
         .click_widget("Constraint Visibility")
         .expect("click Constraint Visibility result");
-    world.sketch.active_dialog = Some("Constraint Visibility".into());
 }
 
 #[then("a modal dialog shows constraint-type filters in two columns")]

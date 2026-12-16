@@ -140,6 +140,6 @@ fn assert_two_segments_separate(world: &mut BddWorld) {
 
 #[then("no command is active")]
 fn no_command_active(world: &mut BddWorld) {
-    assert!(world.sketch.active_dialog.is_none());
+    crate::steps::sketch3d::shared_live::assert_command_idle(world);
     assert_status_contains(world, "Ready");
 }

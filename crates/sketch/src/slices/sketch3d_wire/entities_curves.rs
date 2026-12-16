@@ -2,17 +2,15 @@
 //! Curve entity builders for `sketch3d.addEntity` (bend, spline, helix, equationCurve).
 
 use super::*;
-use crate::spatial_sketch::{
-    SpatialEquationCoordinateSystem, SpatialSketchArc, SpatialSketchControlVertexSpline,
-    SpatialSketchEquationCurve, SpatialSketchHelix, SpatialSketchPoint, SpatialSketchRecipe,
-    SpatialSplineKind, compute_corner_bend, sample_equation_curve,
+use crate::{
+    spatial_sketch::{
+        SpatialEquationCoordinateSystem, SpatialSketchArc, SpatialSketchControlVertexSpline,
+        SpatialSketchEquationCurve, SpatialSketchHelix, SpatialSketchPoint, SpatialSketchRecipe,
+        SpatialSplineKind, compute_corner_bend, sample_equation_curve,
+    },
+    tolerances::{DIRECTION_TOL, GEOMETRIC_COINCIDENCE_TOL},
 };
 use oblikovati_api::types::SKETCH3_D_ENTITY_SPLINE;
-
-// tol:geometric — squared distance threshold (cm^2) for detecting shared bend corner endpoints.
-const CORNER_SHARED_DIST2_TOL: f64 = 1.0e-10;
-// tol:numerical — minimum non-zero helix axis or pitch magnitude floor.
-const MIN_AXIS_OR_PITCH_TOL: f64 = 1.0e-9;
 
 pub(super) fn add_bend(
     params: &ParameterSheet,
@@ -28,15 +26,27 @@ pub(super) fn add_bend(
         )));
     }
     let radius = eval_length_cm(params, "radius", &request.radius)?;
-    let l1_idx = find_line_idx(recipe, lines[0])?;
-    let l2_idx = find_line_idx(recipe, lines[1])?;
-    let corner = find_shared_corner(
-        recipe,
-        recipe.lines[l1_idx].endpoints,
-        recipe.lines[l2_idx].endpoints,
-    )?;
+    let (l1_idx, l2_idx) = (
+        find_line_idx(recipe, lines[0])?,
+        find_line_idx(recipe, lines[1])?,
+    );
+    let corner = find_shared_corner(recipe, lines[0], lines[1], l1_idx, l2_idx)?;
     let bend = compute_corner_bend(corner.corner, corner.other_a, corner.other_b, radius)
         .map_err(Error)?;
+    commit_bend_arc(recipe, ids, l1_idx, l2_idx, &corner, &bend, radius, request)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn commit_bend_arc(
+    recipe: &mut SpatialSketchRecipe,
+    ids: &mut RecipeIdAllocator,
+    l1_idx: usize,
+    l2_idx: usize,
+    corner: &SharedCorner,
+    bend: &crate::spatial_sketch::ComputedBend,
+    radius: f64,
+    request: &AddSketch3DEntityArgs,
+) -> Result<AddSketch3DEntityResult, Error> {
     let (cid, sid, eid, aid) = (
         alloc_entity_id(ids)?,
         alloc_entity_id(ids)?,
@@ -103,9 +113,15 @@ fn recipe_point_pos(recipe: &SpatialSketchRecipe, id: SketchEntityId) -> Result<
 
 fn find_shared_corner(
     recipe: &SpatialSketchRecipe,
-    l1_ep: [SketchEntityId; 2],
-    l2_ep: [SketchEntityId; 2],
+    l1_id: u64,
+    l2_id: u64,
+    l1_idx: usize,
+    l2_idx: usize,
 ) -> Result<SharedCorner, Error> {
+    let (l1_ep, l2_ep) = (
+        recipe.lines[l1_idx].endpoints,
+        recipe.lines[l2_idx].endpoints,
+    );
     let p1 = [
         recipe_point_pos(recipe, l1_ep[0])?,
         recipe_point_pos(recipe, l1_ep[1])?,
@@ -125,9 +141,9 @@ fn find_shared_corner(
             });
         }
     }
-    Err(Error(
-        "sketch3d.addEntity: bend requires two connected lines sharing an endpoint".into(),
-    ))
+    Err(Error(format!(
+        "sketch3d.addEntity: bend lines [{l1_id}, {l2_id}] do not share an endpoint (expected two connected lines)"
+    )))
 }
 
 fn matching_corner_slot(
@@ -136,9 +152,10 @@ fn matching_corner_slot(
     l2_ep: [SketchEntityId; 2],
     p2: [[f64; 3]; 2],
 ) -> Option<usize> {
+    let tol2 = GEOMETRIC_COINCIDENCE_TOL * GEOMETRIC_COINCIDENCE_TOL;
     p2.iter().enumerate().find_map(|(j, &b)| {
         let d2 = (pos_a[0] - b[0]).powi(2) + (pos_a[1] - b[1]).powi(2) + (pos_a[2] - b[2]).powi(2);
-        (id_a == l2_ep[j] || d2 < CORNER_SHARED_DIST2_TOL).then_some(j)
+        (id_a == l2_ep[j] || d2 < tol2).then_some(j)
     })
 }
 
@@ -156,15 +173,7 @@ pub(super) fn add_spline(
             "sketch3d.addEntity: spline needs >= 3 points, got {count}"
         )));
     }
-    let mut vertex_ids = Vec::with_capacity(count);
-    for i in 0..count {
-        let pid = alloc_entity_id(ids)?;
-        recipe.points.push(SpatialSketchPoint {
-            id: pid,
-            position: point3_at(&request.points, i)?,
-        });
-        vertex_ids.push(pid);
-    }
+    let vertex_ids = push_spline_vertices(recipe, ids, &request.points, count)?;
     let spline_id = alloc_entity_id(ids)?;
     let kind = if request.kind == SKETCH3_D_ENTITY_SPLINE.0.as_ref() {
         SpatialSplineKind::Interpolation
@@ -186,6 +195,24 @@ pub(super) fn add_spline(
     })
 }
 
+fn push_spline_vertices(
+    recipe: &mut SpatialSketchRecipe,
+    ids: &mut RecipeIdAllocator,
+    points: &Option<Vec<Option<Vec<f64>>>>,
+    count: usize,
+) -> Result<Vec<SketchEntityId>, Error> {
+    let mut vertex_ids = Vec::with_capacity(count);
+    for i in 0..count {
+        let pid = alloc_entity_id(ids)?;
+        recipe.points.push(SpatialSketchPoint {
+            id: pid,
+            position: point3_at(points, i)?,
+        });
+        vertex_ids.push(pid);
+    }
+    Ok(vertex_ids)
+}
+
 pub(super) fn add_helix(
     params: &ParameterSheet,
     recipe: &mut SpatialSketchRecipe,
@@ -196,22 +223,63 @@ pub(super) fn add_helix(
     let unit_axis = normalized_helix_axis(&request.axis)?;
     let radius = positive_helix_radius(params, &request.radius)?;
     let (pitch, revolutions) = resolve_helix_shape(params, request)?;
+    let axis_end = helix_axis_end(origin, unit_axis, pitch, revolutions);
+    let diameter = radius * 2.0;
+    let start_point = SpatialSketchHelix::default_start_point(origin, axis_end, diameter)
+        .ok_or_else(|| {
+            Error(format!(
+                "sketch3d.addEntity: helix origin {origin:?} axis_end {axis_end:?} diameter {diameter} failed start-point computation"
+            ))
+        })?;
+    let taper_radians = eval_helix_taper(params, &request.taper, pitch)?;
+    let start_angle_radians = eval_angle_rad(params, "startAngle", &request.start_angle)?;
+    commit_helix(
+        recipe,
+        ids,
+        origin,
+        axis_end,
+        start_point,
+        diameter,
+        pitch,
+        revolutions,
+        taper_radians,
+        start_angle_radians,
+        request,
+    )
+}
+
+fn helix_axis_end(origin: [f64; 3], unit_axis: [f64; 3], pitch: f64, revolutions: f64) -> [f64; 3] {
     let height = (pitch * revolutions).abs().max(1.0);
-    let axis_end = [
+    [
         origin[0] + unit_axis[0] * height,
         origin[1] + unit_axis[1] * height,
         origin[2] + unit_axis[2] * height,
-    ];
-    let diameter = radius * 2.0;
-    let start_point = SpatialSketchHelix::default_start_point(origin, axis_end, diameter)
-        .ok_or_else(|| Error("sketch3d.addEntity: could not compute helix start point".into()))?;
-    let taper_cm = eval_length_cm(params, "taper", &request.taper)?;
-    let taper_radians = if pitch.abs() > MIN_AXIS_OR_PITCH_TOL {
+    ]
+}
+
+fn eval_helix_taper(params: &ParameterSheet, raw: &str, pitch: f64) -> Result<f64, Error> {
+    let taper_cm = eval_length_cm(params, "taper", raw)?;
+    Ok(if pitch.abs() > DIRECTION_TOL {
         (taper_cm / pitch).atan()
     } else {
         0.0
-    };
-    let start_angle_radians = eval_angle_rad(params, "startAngle", &request.start_angle)?;
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn commit_helix(
+    recipe: &mut SpatialSketchRecipe,
+    ids: &mut RecipeIdAllocator,
+    origin: [f64; 3],
+    axis_end: [f64; 3],
+    start_point: [f64; 3],
+    diameter: f64,
+    pitch: f64,
+    revolutions: f64,
+    taper_radians: f64,
+    start_angle_radians: f64,
+    request: &AddSketch3DEntityArgs,
+) -> Result<AddSketch3DEntityResult, Error> {
     let (origin_id, helix_id) = (alloc_entity_id(ids)?, alloc_entity_id(ids)?);
     recipe.points.push(SpatialSketchPoint {
         id: origin_id,
@@ -223,7 +291,7 @@ pub(super) fn add_helix(
         axis_end,
         start_point,
         diameter,
-        pitch: pitch.abs().max(MIN_AXIS_OR_PITCH_TOL),
+        pitch: pitch.abs().max(DIRECTION_TOL),
         revolutions,
         taper_radians,
         clockwise: request.clockwise,
@@ -241,10 +309,10 @@ pub(super) fn add_helix(
 fn normalized_helix_axis(raw: &Option<Vec<f64>>) -> Result<[f64; 3], Error> {
     let axis = vec3_opt(raw, "axis", [0.0, 0.0, 1.0])?;
     let len = (axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]).sqrt();
-    if len <= MIN_AXIS_OR_PITCH_TOL {
-        return Err(Error(
-            "sketch3d.addEntity: helix axis must be nonzero".into(),
-        ));
+    if len <= DIRECTION_TOL {
+        return Err(Error(format!(
+            "sketch3d.addEntity: helix axis {axis:?} has length {len} (expected nonzero [x,y,z])"
+        )));
     }
     Ok([axis[0] / len, axis[1] / len, axis[2] / len])
 }
@@ -272,7 +340,7 @@ fn resolve_helix_shape(
         "revolutionHeight" => helix_rev_height(params, &request.height, request.revolutions)?,
         other => {
             return Err(Error(format!(
-                "sketch3d.addEntity: unsupported helix mode {other:?}"
+                "sketch3d.addEntity: unsupported helix mode {other:?} (expected pitchRevolution|pitchHeight|revolutionHeight)"
             )));
         }
     };
@@ -291,10 +359,10 @@ fn helix_pitch_height(
 ) -> Result<(f64, f64), Error> {
     let height = eval_length_cm(params, "height", height_s)?;
     let pitch = eval_length_cm(params, "pitch", pitch_s)?;
-    if pitch.abs() <= MIN_AXIS_OR_PITCH_TOL {
-        return Err(Error(
-            "sketch3d.addEntity: helix pitchHeight needs non-zero pitch".into(),
-        ));
+    if pitch.abs() <= DIRECTION_TOL {
+        return Err(Error(format!(
+            "sketch3d.addEntity: helix pitchHeight pitch {pitch} is zero (expected non-zero pitch)"
+        )));
     }
     Ok((pitch, height / pitch))
 }
@@ -330,12 +398,31 @@ pub(super) fn add_equation_curve(
         1.0,
     )
     .map_err(Error)?;
-    let start_pos = *samples
-        .first()
-        .ok_or_else(|| Error("sketch3d.addEntity: equation curve produced no samples".into()))?;
-    let end_pos = *samples
-        .last()
-        .ok_or_else(|| Error("sketch3d.addEntity: equation curve produced no samples".into()))?;
+    let (start_pos, end_pos) = equation_endpoints(&samples, request.t0, request.t1)?;
+    commit_equation_curve(recipe, ids, cs, start_pos, end_pos, request)
+}
+
+fn equation_endpoints(
+    samples: &[[f64; 3]],
+    t0: f64,
+    t1: f64,
+) -> Result<([f64; 3], [f64; 3]), Error> {
+    let (Some(&first), Some(&last)) = (samples.first(), samples.last()) else {
+        return Err(Error(format!(
+            "sketch3d.addEntity: equation curve domain [{t0}, {t1}] produced 0 samples (expected >= 2)"
+        )));
+    };
+    Ok((first, last))
+}
+
+fn commit_equation_curve(
+    recipe: &mut SpatialSketchRecipe,
+    ids: &mut RecipeIdAllocator,
+    cs: SpatialEquationCoordinateSystem,
+    start_pos: [f64; 3],
+    end_pos: [f64; 3],
+    request: &AddSketch3DEntityArgs,
+) -> Result<AddSketch3DEntityResult, Error> {
     let (start_id, end_id, eq_id) = (
         alloc_entity_id(ids)?,
         alloc_entity_id(ids)?,
@@ -374,7 +461,7 @@ fn parse_equation_cs(raw: &str) -> Result<SpatialEquationCoordinateSystem, Error
         "cylindrical" => Ok(SpatialEquationCoordinateSystem::Cylindrical),
         "spherical" => Ok(SpatialEquationCoordinateSystem::Spherical),
         other => Err(Error(format!(
-            "sketch3d.addEntity: unknown coordinate system {other:?}"
+            "sketch3d.addEntity: unknown coordinate system {other:?} (expected cartesian|cylindrical|spherical)"
         ))),
     }
 }

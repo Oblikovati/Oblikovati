@@ -68,6 +68,8 @@ fn sketch3d_lifecycle_entities_constraints_dimensions_and_queries() {
         json!({"sketchIndex": 0}),
     );
     assert_eq!(edit["editing"], true);
+    let while_editing = call_query(&sketches, METHOD_SKETCH3_D_GET, json!({"sketchIndex": 0}));
+    assert_eq!(while_editing["editing"], true);
     let exit = call_cmd(
         &mut sketches,
         &params,
@@ -76,6 +78,8 @@ fn sketch3d_lifecycle_entities_constraints_dimensions_and_queries() {
         json!({"sketchIndex": 0}),
     );
     assert_eq!(exit["editing"], false);
+    let after_exit = call_query(&sketches, METHOD_SKETCH3_D_GET, json!({"sketchIndex": 0}));
+    assert_eq!(after_exit["editing"], false);
 
     let renamed = call_cmd(
         &mut sketches,
@@ -85,6 +89,30 @@ fn sketch3d_lifecycle_entities_constraints_dimensions_and_queries() {
         json!({"sketchIndex": 0, "property": "name", "value": "Renamed3D"}),
     );
     assert_eq!(renamed["name"], "Renamed3D");
+    let dims_off = call_cmd(
+        &mut sketches,
+        &params,
+        &mut ids,
+        METHOD_SKETCH3_D_SET_PROPERTY,
+        json!({"sketchIndex": 0, "property": "dimensionsVisible", "value": "false"}),
+    );
+    assert_eq!(dims_off["dimensionsVisible"], false);
+    let defer_on = call_cmd(
+        &mut sketches,
+        &params,
+        &mut ids,
+        METHOD_SKETCH3_D_SET_PROPERTY,
+        json!({"sketchIndex": 0, "property": "deferUpdates", "value": "true"}),
+    );
+    assert_eq!(defer_on["deferUpdates"], true);
+    let colored = call_cmd(
+        &mut sketches,
+        &params,
+        &mut ids,
+        METHOD_SKETCH3_D_SET_PROPERTY,
+        json!({"sketchIndex": 0, "property": "color", "value": "#336699"}),
+    );
+    assert_eq!(colored["color"], "#336699");
 
     // Add 3 lines forming a closed triangle for paths/profiles/regionProperties.
     let l1 = call_cmd(
@@ -182,7 +210,13 @@ fn sketch3d_lifecycle_entities_constraints_dimensions_and_queries() {
             "sketchIndex": 0, "spline": spline_id, "fitPointIndex": 0, "active": true, "tangent": [1.0, 0.0, 0.0], "weight": 2.0
         }),
     );
-    assert!(handle["handleId"].as_u64().expect("handle") > 0);
+    let handle_id = handle["handleId"].as_u64().expect("handle");
+    assert!(handle_id > 0);
+    assert_eq!(sketches.spatial_sketches()[0].spline_handles().len(), 1);
+    assert_eq!(
+        sketches.spatial_sketches()[0].spline_handles()[0].id.0,
+        handle_id
+    );
 
     // Constraints + deleteConstraint.
     let c_res = call_cmd(
@@ -278,16 +312,6 @@ fn sketch3d_lifecycle_entities_constraints_dimensions_and_queries() {
             "sketchIndex": 0, "kind": "intersection", "faceRefs": ["xy", "xz"]
         }),
     );
-    let _ = call_cmd(
-        &mut sketches,
-        &params,
-        &mut ids,
-        METHOD_SKETCH3_D_ADD_SURFACE_CURVE,
-        json!({
-            "sketchIndex": 0, "kind": "silhouette", "viewDir": [0.0, 0.0, 1.0]
-        }),
-    );
-
     // Include origin ref & 2D sketch entity.
     let inc = call_cmd(
         &mut sketches,

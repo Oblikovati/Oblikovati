@@ -39,7 +39,6 @@ fn given_include_one_visible_solid_edge_and_end(world: &mut BddWorld) {
         .expect("sketch3d.include(edge:0)");
     assert!(reply.healthy, "expected healthy included edge");
     world.sketch.entity_count += 1;
-    world.sketch.active_dialog = None;
 }
 
 #[given("another visible solid edge remains available for inclusion")]
@@ -103,9 +102,10 @@ fn when_click_different_model_edge(world: &mut BddWorld) {
 #[then("the command remains ready to include more geometry")]
 #[then("Include Geometry remains ready to include more geometry")]
 fn then_command_remains_ready_for_more(world: &mut BddWorld) {
-    assert_eq!(
-        world.sketch.active_dialog.as_deref(),
-        Some("Include Geometry")
+    assert!(
+        !crate::steps::sketch3d::shared_live::status_text(world).eq_ignore_ascii_case("Ready"),
+        "expected {} active",
+        "Include Geometry"
     );
     assert_status_contains(world, "Select edge or sketch geometry to include");
 }
@@ -179,7 +179,8 @@ fn then_scale_unchecked_and_value_one(world: &mut BddWorld) {
 
 #[then("the Scale value field is disabled")]
 fn then_scale_value_field_disabled(world: &mut BddWorld) {
-    let _ = world.find_widget("Scale").expect("Scale field");
+    let field = world.find_widget("Scale").expect("Scale field");
+    assert!(!field.enabled, "expected Scale value field to be disabled");
 }
 
 #[then("the Geometry Properties dialog closes")]

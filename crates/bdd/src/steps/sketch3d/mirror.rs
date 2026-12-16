@@ -16,7 +16,6 @@ fn open_mirror_palette(world: &mut BddWorld) {
     world
         .click_widget("Mirror")
         .expect("click Mirror in 3D Sketch Pattern panel");
-    world.sketch.active_dialog = Some("Mirror".into());
 }
 
 fn ensure_two_free_lines(world: &mut BddWorld, sid: i64) {
@@ -42,7 +41,6 @@ fn given_free_lines_is_active(world: &mut BddWorld) {
 fn given_active_sketch_has_two_free_lines(world: &mut BddWorld) {
     let sid = ensure_active_sketch3d(world, None);
     ensure_two_free_lines(world, sid);
-    world.sketch.selected_entities.clear();
 }
 
 #[given("the Mirror palette is open")]
@@ -146,7 +144,6 @@ fn when_click_done_without_applying(world: &mut BddWorld) {
     world
         .click_widget("Done")
         .expect("click Done in Mirror palette");
-    world.sketch.active_dialog = None;
 }
 
 #[when("the user clicks the Mirror dialog title-bar close button without applying")]
@@ -154,13 +151,11 @@ fn when_click_mirror_titlebar_close(world: &mut BddWorld) {
     world
         .click_widget("Close")
         .expect("click Mirror title-bar close button");
-    world.sketch.active_dialog = None;
 }
 
 #[when("the user presses Escape without applying Mirror")]
 fn when_press_escape_without_applying(world: &mut BddWorld) {
     world.tap_key("Escape").expect("press Escape");
-    world.sketch.active_dialog = None;
 }
 
 #[when("the user applies Mirror to a free line across the YZ origin plane and clicks Done")]
@@ -172,7 +167,6 @@ fn when_apply_mirror_yz_and_done(world: &mut BddWorld) {
     world
         .click_widget("Done")
         .expect("click Done in Mirror palette");
-    world.sketch.active_dialog = None;
 }
 
 #[when("the user right-clicks a visible sketch curve")]

@@ -210,7 +210,15 @@ fn click_xt_input_field(world: &mut BddWorld) {
 
 #[then("the x(t) input field has keyboard focus")]
 fn xt_input_field_has_keyboard_focus(world: &mut BddWorld) {
-    assert_widget_visible(world, "x(t)");
+    let field = world.find_widget("x(t)").expect("x(t) input field");
+    assert!(
+        field.enabled,
+        "expected x(t) input field enabled for keyboard focus"
+    );
+    assert!(
+        field.bounds.is_some(),
+        "expected x(t) input field visible with screen bounds"
+    );
 }
 
 #[then("the floating Equation Curve toolbar remains open")]

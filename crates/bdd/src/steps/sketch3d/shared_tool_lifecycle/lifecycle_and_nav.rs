@@ -43,8 +43,12 @@ fn given_line_active_initial_triad(world: &mut BddWorld) {
 
 #[then("the guide orientation changes and one translucent plane marker changes to amber")]
 fn then_guide_orientation_amber(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    assert!(sid >= 0, "expected active 3D sketch for plane cycle");
+    let status = status_text(world);
+    assert!(
+        !status.eq_ignore_ascii_case("Ready"),
+        "expected active 3D sketch line tool after plane cycle, got {status:?}"
+    );
+    crate::steps::shell::capture_and_verify_vulkan_frame(world, "sketch3d-plane-cycle");
 }
 
 #[given("the user creates and edits 3D Sketch1 with a visible straight segment")]

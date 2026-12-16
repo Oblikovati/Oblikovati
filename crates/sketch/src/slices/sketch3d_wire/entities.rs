@@ -67,6 +67,12 @@ impl EntityEmitter<'_> {
 }
 
 fn append_primitives(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
+    append_points(emit)?;
+    append_lines(emit)?;
+    append_arcs(emit)
+}
+
+fn append_points(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
     for pt in emit.sketch.points() {
         emit.push(
             pt.id,
@@ -77,6 +83,10 @@ fn append_primitives(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
             String::new(),
         )?;
     }
+    Ok(())
+}
+
+fn append_lines(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
     for line in emit.sketch.lines() {
         let pts = emit
             .sketch
@@ -92,6 +102,10 @@ fn append_primitives(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
             String::new(),
         )?;
     }
+    Ok(())
+}
+
+fn append_arcs(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
     for arc in emit.sketch.arcs() {
         let pts = emit
             .sketch
@@ -111,19 +125,25 @@ fn append_primitives(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
 }
 
 fn append_curves(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
+    append_splines(emit)?;
+    append_helices(emit)?;
+    append_equation_curves(emit)
+}
+
+fn append_splines(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
     for sp in emit.sketch.splines() {
         let kind = if sp.is_interpolation() {
             SKETCH3_D_ENTITY_SPLINE
         } else {
             SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE
         };
-        let pts = sp
-            .control_vertices
-            .iter()
-            .filter_map(|id| emit.sketch.point(*id).map(|p| p.position))
-            .collect();
+        let pts = collect_point_positions(emit.sketch, &sp.control_vertices);
         emit.push(sp.id, kind, sp.construction, pts, 0.0, String::new())?;
     }
+    Ok(())
+}
+
+fn append_helices(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
     for h in emit.sketch.helices() {
         let pts = vec![h.axis_start, h.axis_end, h.start_point];
         emit.push(
@@ -135,12 +155,13 @@ fn append_curves(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
             String::new(),
         )?;
     }
+    Ok(())
+}
+
+fn append_equation_curves(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
     for eq in emit.sketch.equation_curves() {
         let cs = eq_coord_system_name(eq.coordinate_system);
-        let pts = [eq.start_point, eq.end_point]
-            .iter()
-            .filter_map(|id| emit.sketch.point(*id).map(|p| p.position))
-            .collect();
+        let pts = collect_point_positions(emit.sketch, &[eq.start_point, eq.end_point]);
         emit.push(
             eq.id,
             SKETCH3_D_ENTITY_EQUATION_CURVE,
@@ -162,12 +183,13 @@ fn eq_coord_system_name(cs: SpatialEquationCoordinateSystem) -> String {
 }
 
 fn append_derived(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
+    append_surface_derived(emit)?;
+    append_projected_derived(emit)
+}
+
+fn append_surface_derived(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
     for c in emit.sketch.curves_on_face() {
-        let pts = c
-            .fit_points
-            .iter()
-            .filter_map(|id| emit.sketch.point(*id).map(|p| p.position))
-            .collect();
+        let pts = collect_point_positions(emit.sketch, &c.fit_points);
         emit.push(
             c.id,
             SKETCH3_D_ENTITY_ON_FACE,
@@ -188,11 +210,7 @@ fn append_derived(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
         )?;
     }
     for c in emit.sketch.intersection_curves() {
-        let pts = c
-            .endpoints
-            .iter()
-            .filter_map(|id| emit.sketch.point(*id).map(|p| p.position))
-            .collect();
+        let pts = collect_point_positions(emit.sketch, &c.endpoints);
         emit.push(
             c.id,
             SKETCH3_D_ENTITY_INTERSECTION,
@@ -202,6 +220,10 @@ fn append_derived(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
             String::new(),
         )?;
     }
+    Ok(())
+}
+
+fn append_projected_derived(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
     for c in emit.sketch.projected_curves() {
         emit.push(
             c.id,
@@ -226,6 +248,12 @@ fn append_derived(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
     Ok(())
 }
 
+fn collect_point_positions(sketch: &SpatialSketch, ids: &[SketchEntityId]) -> Vec<[f64; 3]> {
+    ids.iter()
+        .filter_map(|id| sketch.point(*id).map(|p| p.position))
+        .collect()
+}
+
 pub(super) fn add(
     sketches: &mut DocumentSketches,
     params: &ParameterSheet,
@@ -247,12 +275,25 @@ fn add_entity_to_recipe(
 ) -> Result<AddSketch3DEntityResult, Error> {
     let kind = request.kind.as_str();
     if kind == SKETCH3_D_ENTITY_POINT.0.as_ref() {
-        add_point(recipe, ids, request)
-    } else if kind == SKETCH3_D_ENTITY_LINE.0.as_ref() {
-        add_line(recipe, ids, request)
-    } else if kind == SKETCH3_D_ENTITY_ARC.0.as_ref() {
-        add_arc(recipe, ids, request)
-    } else if kind == SKETCH3_D_ENTITY_BEND.0.as_ref() {
+        return add_point(recipe, ids, request);
+    }
+    if kind == SKETCH3_D_ENTITY_LINE.0.as_ref() {
+        return add_line(recipe, ids, request);
+    }
+    if kind == SKETCH3_D_ENTITY_ARC.0.as_ref() {
+        return add_arc(recipe, ids, request);
+    }
+    add_curve_entity_to_recipe(params, recipe, ids, request)
+}
+
+fn add_curve_entity_to_recipe(
+    params: &ParameterSheet,
+    recipe: &mut SpatialSketchRecipe,
+    ids: &mut RecipeIdAllocator,
+    request: &AddSketch3DEntityArgs,
+) -> Result<AddSketch3DEntityResult, Error> {
+    let kind = request.kind.as_str();
+    if kind == SKETCH3_D_ENTITY_BEND.0.as_ref() {
         entities_curves::add_bend(params, recipe, ids, request)
     } else if kind == SKETCH3_D_ENTITY_SPLINE.0.as_ref()
         || kind == SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE.0.as_ref()
@@ -264,7 +305,7 @@ fn add_entity_to_recipe(
         entities_curves::add_equation_curve(recipe, ids, request)
     } else {
         Err(Error(format!(
-            "sketch3d.addEntity: unsupported kind {kind:?}"
+            "sketch3d.addEntity: unsupported kind {kind:?} (expected point|line|arc|bend|spline|controlPointSpline|helical|equationCurve)"
         )))
     }
 }
@@ -284,20 +325,29 @@ fn add_point(
     })
 }
 
+fn require_point_count(
+    request: &AddSketch3DEntityArgs,
+    kind: &str,
+    expected: usize,
+) -> Result<(), Error> {
+    let count = request
+        .points
+        .as_deref()
+        .map_or(0, <[Option<Vec<f64>>]>::len);
+    if count != expected {
+        return Err(Error(format!(
+            "sketch3d.addEntity: {kind} needs {expected} points, got {count}"
+        )));
+    }
+    Ok(())
+}
+
 fn add_line(
     recipe: &mut SpatialSketchRecipe,
     ids: &mut RecipeIdAllocator,
     request: &AddSketch3DEntityArgs,
 ) -> Result<AddSketch3DEntityResult, Error> {
-    let count = request
-        .points
-        .as_deref()
-        .map_or(0, <[Option<Vec<f64>>]>::len);
-    if count != 2 {
-        return Err(Error(format!(
-            "sketch3d.addEntity: line needs 2 points, got {count}"
-        )));
-    }
+    require_point_count(request, "line", 2)?;
     let (pa, pb) = (
         point3_at(&request.points, 0)?,
         point3_at(&request.points, 1)?,
@@ -332,15 +382,7 @@ fn add_arc(
     ids: &mut RecipeIdAllocator,
     request: &AddSketch3DEntityArgs,
 ) -> Result<AddSketch3DEntityResult, Error> {
-    let count = request
-        .points
-        .as_deref()
-        .map_or(0, <[Option<Vec<f64>>]>::len);
-    if count != 3 {
-        return Err(Error(format!(
-            "sketch3d.addEntity: arc needs 3 points, got {count}"
-        )));
-    }
+    require_point_count(request, "arc", 3)?;
     let (c, s, e) = (
         point3_at(&request.points, 0)?,
         point3_at(&request.points, 1)?,
@@ -357,24 +399,31 @@ fn add_arc(
         SpatialSketchArc::from_center_start_end(aid, cid, sid, eid, c, s, e, normal)
             .map_err(Error)?;
     arc.construction = request.construction;
-    recipe.points.extend([
-        SpatialSketchPoint {
-            id: cid,
-            position: c,
-        },
-        SpatialSketchPoint {
-            id: sid,
-            position: s,
-        },
-        SpatialSketchPoint {
-            id: eid,
-            position: end_pos,
-        },
-    ]);
+    push_arc_points(recipe, (cid, c), (sid, s), (eid, end_pos));
     recipe.arcs.push(arc);
     Ok(AddSketch3DEntityResult {
         entity_id: aid.0,
         kind: request.kind.clone(),
         point_i_ds: Some(vec![cid.0, sid.0, eid.0]),
     })
+}
+
+fn push_arc_points(
+    recipe: &mut SpatialSketchRecipe,
+    c: (SketchEntityId, [f64; 3]),
+    s: (SketchEntityId, [f64; 3]),
+    e: (SketchEntityId, [f64; 3]),
+) {
+    recipe.points.push(SpatialSketchPoint {
+        id: c.0,
+        position: c.1,
+    });
+    recipe.points.push(SpatialSketchPoint {
+        id: s.0,
+        position: s.1,
+    });
+    recipe.points.push(SpatialSketchPoint {
+        id: e.0,
+        position: e.1,
+    });
 }

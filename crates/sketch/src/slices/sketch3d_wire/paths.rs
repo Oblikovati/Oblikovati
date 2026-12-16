@@ -3,12 +3,8 @@
 //! (`sketch3d.regionProperties`) queries for 3D sketches.
 
 use super::*;
+use crate::tolerances::{DIRECTION_TOL, SINGULARITY_TOL};
 use std::collections::{BTreeMap, BTreeSet};
-
-// tol:geometric — minimum planar loop area magnitude (cm^2) to classify as a non-degenerate profile.
-const MIN_LOOP_AREA_MAG: f64 = 1.0e-9;
-// tol:numerical — minimum edge/area floor for 2D polygon Green's-theorem integration.
-const MIN_POLY_AREA: f64 = 1.0e-15;
 
 pub(super) fn paths(sketches: &DocumentSketches, request: Sketch3DArgs) -> Result<Vec<u8>, Error> {
     let sketch = spatial_at(sketches, request.sketch_index)?;
@@ -82,7 +78,7 @@ fn parse_accuracy(raw: &str) -> Result<&'static str, Error> {
     }
 }
 
-fn line_arc_adjacency(sketch: &SpatialSketch) -> BTreeMap<SketchEntityId, Vec<SketchEntityId>> {
+fn line_adjacency(sketch: &SpatialSketch) -> BTreeMap<SketchEntityId, Vec<SketchEntityId>> {
     let mut adj: BTreeMap<SketchEntityId, Vec<SketchEntityId>> = BTreeMap::new();
     for line in sketch.lines().iter().filter(|l| !l.construction) {
         adj.entry(line.endpoints[0])
@@ -92,6 +88,11 @@ fn line_arc_adjacency(sketch: &SpatialSketch) -> BTreeMap<SketchEntityId, Vec<Sk
             .or_default()
             .push(line.endpoints[0]);
     }
+    adj
+}
+
+fn line_arc_adjacency(sketch: &SpatialSketch) -> BTreeMap<SketchEntityId, Vec<SketchEntityId>> {
+    let mut adj = line_adjacency(sketch);
     for arc in sketch.arcs().iter().filter(|a| !a.construction) {
         adj.entry(arc.start).or_default().push(arc.end);
         adj.entry(arc.end).or_default().push(arc.start);
@@ -137,15 +138,7 @@ fn collect_component(
 }
 
 fn extract_planar_loops(sketch: &SpatialSketch) -> Vec<(f64, [f64; 3], usize)> {
-    let mut adj: BTreeMap<SketchEntityId, Vec<SketchEntityId>> = BTreeMap::new();
-    for line in sketch.lines().iter().filter(|l| !l.construction) {
-        adj.entry(line.endpoints[0])
-            .or_default()
-            .push(line.endpoints[1]);
-        adj.entry(line.endpoints[1])
-            .or_default()
-            .push(line.endpoints[0]);
-    }
+    let adj = line_adjacency(sketch);
     let mut visited = BTreeSet::new();
     let mut loops = Vec::new();
     for &start in adj.keys() {
@@ -175,7 +168,7 @@ fn trace_planar_loop(
     }
     let area_vec = polygon_area_vector(&pts);
     let mag = (area_vec[0].powi(2) + area_vec[1].powi(2) + area_vec[2].powi(2)).sqrt();
-    if mag <= MIN_LOOP_AREA_MAG {
+    if mag <= DIRECTION_TOL {
         return None;
     }
     Some((
@@ -228,15 +221,7 @@ fn polygon_area_vector(pts: &[[f64; 3]]) -> [f64; 3] {
 }
 
 fn extract_planar_2d_rings(sketch: &SpatialSketch) -> Vec<Vec<[f64; 2]>> {
-    let mut adj: BTreeMap<SketchEntityId, Vec<SketchEntityId>> = BTreeMap::new();
-    for line in sketch.lines().iter().filter(|l| !l.construction) {
-        adj.entry(line.endpoints[0])
-            .or_default()
-            .push(line.endpoints[1]);
-        adj.entry(line.endpoints[1])
-            .or_default()
-            .push(line.endpoints[0]);
-    }
+    let adj = line_adjacency(sketch);
     let mut visited = BTreeSet::new();
     let mut rings = Vec::new();
     for &start in adj.keys() {
@@ -257,32 +242,30 @@ fn extract_planar_2d_rings(sketch: &SpatialSketch) -> Vec<Vec<[f64; 2]>> {
     rings
 }
 
-fn project_ring_to_2d(ring3: &[[f64; 3]]) -> Option<Vec<[f64; 2]>> {
+fn ring_plane_basis(ring3: &[[f64; 3]]) -> Option<([f64; 3], [f64; 3], [f64; 3])> {
     if ring3.len() < 3 {
         return None;
     }
-    let origin = ring3[0];
-    let e1 = [
-        ring3[1][0] - origin[0],
-        ring3[1][1] - origin[1],
-        ring3[1][2] - origin[2],
-    ];
+    let o = ring3[0];
+    let e1 = [ring3[1][0] - o[0], ring3[1][1] - o[1], ring3[1][2] - o[2]];
     let len = (e1[0] * e1[0] + e1[1] * e1[1] + e1[2] * e1[2]).sqrt();
-    if len <= MIN_LOOP_AREA_MAG {
+    let area_vec = polygon_area_vector(ring3);
+    let amag = (area_vec[0].powi(2) + area_vec[1].powi(2) + area_vec[2].powi(2)).sqrt();
+    if len <= DIRECTION_TOL || amag <= DIRECTION_TOL {
         return None;
     }
     let u = [e1[0] / len, e1[1] / len, e1[2] / len];
-    let area_vec = polygon_area_vector(ring3);
-    let amag = (area_vec[0].powi(2) + area_vec[1].powi(2) + area_vec[2].powi(2)).sqrt();
-    if amag <= MIN_LOOP_AREA_MAG {
-        return None;
-    }
     let n = [area_vec[0] / amag, area_vec[1] / amag, area_vec[2] / amag];
     let v = [
         n[1] * u[2] - n[2] * u[1],
         n[2] * u[0] - n[0] * u[2],
         n[0] * u[1] - n[1] * u[0],
     ];
+    Some((o, u, v))
+}
+
+fn project_ring_to_2d(ring3: &[[f64; 3]]) -> Option<Vec<[f64; 2]>> {
+    let (origin, u, v) = ring_plane_basis(ring3)?;
     Some(
         ring3
             .iter()
@@ -302,15 +285,36 @@ fn compute_polygon_region_properties(
     accuracy: &str,
 ) -> Result<RegionPropertiesResult, Error> {
     if ring.len() < 3 {
-        return Err(Error(
-            "region properties: closed profile requires >= 3 vertices".into(),
-        ));
+        return Err(Error(format!(
+            "region properties: profile has {} vertices (expected >= 3)",
+            ring.len()
+        )));
     }
     let (sa2, perim, cx_a, cy_a, ixx0, iyy0, ixy0) = integrate_polygon(ring);
     let area = 0.5 * sa2.abs();
-    if area <= MIN_POLY_AREA {
-        return Err(Error("region properties: profile has zero area".into()));
+    if area <= SINGULARITY_TOL {
+        return Err(Error(format!(
+            "region properties: profile area {area} is degenerate (expected > {SINGULARITY_TOL})"
+        )));
     }
+    Ok(build_region_result(
+        sa2,
+        area,
+        perim,
+        (cx_a, cy_a),
+        (ixx0, iyy0, ixy0),
+        accuracy,
+    ))
+}
+
+fn build_region_result(
+    sa2: f64,
+    area: f64,
+    perimeter: f64,
+    (cx_a, cy_a): (f64, f64),
+    (ixx0, iyy0, ixy0): (f64, f64, f64),
+    accuracy: &str,
+) -> RegionPropertiesResult {
     let sign = if sa2 >= 0.0 { 1.0 } else { -1.0 };
     let (cx, cy) = (cx_a / (3.0 * sa2), cy_a / (3.0 * sa2));
     let ixx = (sign * ixx0 / 12.0) - area * cy * cy;
@@ -318,16 +322,16 @@ fn compute_polygon_region_properties(
     let ixy = (sign * ixy0 / 24.0) - area * cx * cy;
     let (i1, i2, theta) = principal_inertia(ixx, iyy, ixy);
     let (ct, st) = (theta.cos(), theta.sin());
-    Ok(RegionPropertiesResult {
+    RegionPropertiesResult {
         area,
-        perimeter: perim,
+        perimeter,
         centroid: Some(vec![cx, cy]),
         moments_of_inertia: Some(vec![ixx, iyy, ixy]),
         principal_moments: Some(vec![i1, i2]),
         rotation_angle: theta,
         principal_axes: Some(vec![Some(vec![ct, st]), Some(vec![-st, ct])]),
         accuracy: accuracy.into(),
-    })
+    }
 }
 
 fn integrate_polygon(ring: &[[f64; 2]]) -> (f64, f64, f64, f64, f64, f64, f64) {

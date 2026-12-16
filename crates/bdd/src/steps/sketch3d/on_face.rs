@@ -81,21 +81,24 @@ fn displayed_line_projection_changes(world: &mut BddWorld) {
 
 #[then("the On Face command remains active for another geometry selection")]
 fn on_face_remains_active(world: &mut BddWorld) {
-    assert_eq!(world.sketch.active_dialog.as_deref(), Some("On Face"));
+    assert!(
+        !crate::steps::sketch3d::shared_live::status_text(world).eq_ignore_ascii_case("Ready"),
+        "expected {} active",
+        "On Face"
+    );
     assert_status_contains(world, "Select point, line, arc or spline");
 }
 
 #[then("the endpoint remains on the face")]
 fn endpoint_remains_on_face(world: &mut BddWorld) {
     let sid = active_sketch3d(world);
-    assert!(world.sketch.active_dialog.is_none());
+    crate::steps::sketch3d::shared_live::assert_command_idle(world);
     assert!(has_constraint(world, sid, GEO3_D_ON_FACE.0.as_ref()));
 }
 
 #[when("the user presses Escape before selecting a target")]
 fn press_escape_before_target(world: &mut BddWorld) {
     tap_key_live(world, "Escape");
-    world.sketch.active_dialog = None;
 }
 
 #[then("the point pick cue remains visible")]
@@ -106,6 +109,6 @@ fn point_pick_cue_remains_visible(world: &mut BddWorld) {
 #[then("no target face or plane is selected")]
 fn no_target_face_or_plane_selected(world: &mut BddWorld) {
     let sid = active_sketch3d(world);
-    assert!(world.sketch.active_dialog.is_none());
+    crate::steps::sketch3d::shared_live::assert_command_idle(world);
     assert!(!has_constraint(world, sid, GEO3_D_ON_FACE.0.as_ref()));
 }

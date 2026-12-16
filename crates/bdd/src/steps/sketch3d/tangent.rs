@@ -108,19 +108,17 @@ fn projected_arrangement_changes(world: &mut BddWorld) {
 
 #[then("the command returns to the \"Select spline\" prompt")]
 fn command_returns_to_select_spline(world: &mut BddWorld) {
-    assert_eq!(world.sketch.active_dialog.as_deref(), Some("Tangent"));
     assert_status_contains(world, "Select spline");
 }
 
 #[when("the user presses Escape before selecting the connected curve")]
 fn press_escape_before_connected_curve(world: &mut BddWorld) {
     tap_key_live(world, "Escape");
-    world.sketch.active_dialog = None;
 }
 
 #[then("the Tangent command ends")]
 fn tangent_command_ends(world: &mut BddWorld) {
-    assert!(world.sketch.active_dialog.is_none());
+    assert_status_contains(world, "Ready");
 }
 
 #[then("the status prompt returns to \"Ready\"")]

@@ -85,7 +85,11 @@ fn then_curve_on_face1_visible(world: &mut BddWorld) {
 #[then("Curve On Face remains active for another placement")]
 #[then("Curve On Face remains active and prompts for a first point on a face or a face vertex")]
 fn then_curve_on_face_remains_active(world: &mut BddWorld) {
-    assert_eq!(world.sketch.active_dialog.as_deref(), Some("Curve on Face"));
+    assert!(
+        !crate::steps::sketch3d::shared_live::status_text(world).eq_ignore_ascii_case("Ready"),
+        "expected {} active",
+        "Curve on Face"
+    );
     then_prompts_for_first_point_on_face(world);
 }
 
@@ -175,7 +179,6 @@ fn then_pick_cue_identifies_curve_3d_sketch3(world: &mut BddWorld) {
 #[given("the 3D Sketch tab is active and no command is active")]
 fn given_sketch3d_tab_active_no_command(world: &mut BddWorld) {
     let _ = active_sketch3d(world);
-    world.sketch.active_dialog = None;
 }
 
 #[when("the pointer hovers over the Curve On Face ribbon command")]

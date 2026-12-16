@@ -71,7 +71,7 @@ fn status_asks_select_geometry_to_constrain(world: &mut BddWorld) {
 
 #[then("Fix ends and the status returns to Ready")]
 fn fix_ends_and_status_ready(world: &mut BddWorld) {
-    assert!(world.sketch.active_dialog.is_none());
+    crate::steps::sketch3d::shared_live::assert_command_idle(world);
     assert_status_contains(world, "Ready");
 }
 
@@ -131,7 +131,11 @@ fn segment_is_fixed_and_visible(world: &mut BddWorld) {
 
 #[then("the Fix command remains active for another selection")]
 fn fix_remains_active(world: &mut BddWorld) {
-    assert_eq!(world.sketch.active_dialog.as_deref(), Some("Fix"));
+    assert!(
+        !crate::steps::sketch3d::shared_live::status_text(world).eq_ignore_ascii_case("Ready"),
+        "expected {} active",
+        "Fix"
+    );
     assert_status_contains(world, FIX_PROMPT);
 }
 
@@ -140,7 +144,6 @@ fn apply_fix_to_segment_and_exit(world: &mut BddWorld) {
     let sid = active_sketch3d(world);
     let line = first_entity_of_kind(world, sid, SKETCH3_D_ENTITY_LINE.0.as_ref()).id;
     add_constraint3d(world, sid, GEO3_D_GROUND.0.as_ref(), vec![line]);
-    world.sketch.active_dialog = None;
 }
 
 #[when("the user drags the fixed segment toward another location")]
@@ -181,7 +184,6 @@ fn apply_fix_to_arc_and_exit(world: &mut BddWorld) {
     let sid = active_sketch3d(world);
     let arc = first_entity_of_kind(world, sid, SKETCH3_D_ENTITY_ARC.0.as_ref()).id;
     add_constraint3d(world, sid, GEO3_D_GROUND.0.as_ref(), vec![arc]);
-    world.sketch.active_dialog = None;
 }
 
 #[when("the user clicks Command Search and types \"Fix\"")]

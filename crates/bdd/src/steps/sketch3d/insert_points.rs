@@ -23,7 +23,15 @@ fn then_file_type_filter_is_excel(world: &mut BddWorld) {
 
 #[then("the file name field has input focus")]
 fn then_file_name_field_has_input_focus(world: &mut BddWorld) {
-    let _ = world.find_widget("File name").expect("File name field");
+    let field = world.find_widget("File name").expect("File name field");
+    assert!(
+        field.enabled,
+        "expected File name field enabled for input focus"
+    );
+    assert!(
+        field.bounds.is_some(),
+        "expected File name field visible with screen bounds"
+    );
 }
 
 #[then("a question-mark Help control is displayed at the lower-left")]

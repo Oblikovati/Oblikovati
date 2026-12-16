@@ -16,8 +16,8 @@ fn bdd_area_taxonomy_covers_all_six_areas_including_solid_model() {
     for area in BddArea::ALL {
         assert_eq!(BddArea::parse(area.as_str()).unwrap(), area);
         assert!(
-            !area.ported_scenarios().is_empty(),
-            "area {} must have ported pinned scenarios",
+            area.runs_full_area() || !area.ported_scenarios().is_empty(),
+            "area {} must run full area or have ported pinned scenarios",
             area.as_str()
         );
     }

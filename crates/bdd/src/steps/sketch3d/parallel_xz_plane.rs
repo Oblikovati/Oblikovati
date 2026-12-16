@@ -61,7 +61,6 @@ fn apply_xz_parallel_and_exit(world: &mut BddWorld) {
         GEO3_D_PARALLEL_TO_XZ_PLANE.0.as_ref(),
         vec![line],
     );
-    world.sketch.active_dialog = None;
 }
 
 #[given("the line is constrained parallel with the XZ plane")]

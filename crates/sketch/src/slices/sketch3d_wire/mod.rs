@@ -6,10 +6,13 @@ mod constraints;
 mod dimensions;
 mod entities;
 mod entities_curves;
+mod host_context;
 mod lifecycle;
 mod paths;
 mod surface_curves;
 mod transform;
+
+use host_context::SpatialHostContext;
 
 use crate::{
     document_sketch::{DocumentSketchId, DocumentSketches},
@@ -116,22 +119,11 @@ impl SpatialSketch {
             METHOD_SKETCH3_D_DIMENSIONS => {
                 dimensions::list(sketches, decode_args(method, request)?)
             }
-            METHOD_SKETCH3_D_CONSTRAINT_STATUS => {
-                lifecycle::constraint_status(sketches, decode_args(method, request)?)
-            }
-            METHOD_SKETCH3_D_PATHS => paths::paths(sketches, decode_args(method, request)?),
-            METHOD_SKETCH3_D_PROFILES => paths::profiles(sketches, decode_args(method, request)?),
-            METHOD_SKETCH3_D_REGION_PROPERTIES => {
-                paths::region_properties(sketches, decode_args(method, request)?)
-            }
-            METHOD_SKETCH3_D_REFERENCE_KEY => {
-                lifecycle::reference_key(sketches, doc_guid, decode_args(method, request)?)
-            }
-            _ => Err(Error(format!("unsupported sketch3d query {method:?}"))),
+            _ => dispatch_wire_query_ext(sketches, doc_guid, method, request),
         }
     }
 
-    /// Dispatch a mutating or session `sketch3d.*` wire command against `sketches`.
+    /// Dispatch a mutating or session `sketch3d.*` wire command with an empty host context.
     ///
     /// # Example
     /// ```
@@ -154,50 +146,126 @@ impl SpatialSketch {
         method: &str,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
-        match method {
-            METHOD_SKETCH3_D_CREATE => {
-                lifecycle::create(sketches, ids, decode_args(method, request)?)
-            }
-            METHOD_SKETCH3_D_DELETE => lifecycle::delete(sketches, decode_args(method, request)?),
-            METHOD_SKETCH3_D_EDIT => {
-                lifecycle::set_edit(sketches, decode_args(method, request)?, true)
-            }
-            METHOD_SKETCH3_D_EXIT_EDIT => {
-                lifecycle::set_edit(sketches, decode_args(method, request)?, false)
-            }
-            METHOD_SKETCH3_D_SET_PROPERTY => {
-                lifecycle::set_property(sketches, decode_args(method, request)?)
-            }
-            METHOD_SKETCH3_D_SOLVE => lifecycle::solve(sketches, decode_args(method, request)?),
-            METHOD_SKETCH3_D_ADD_ENTITY => {
-                entities::add(sketches, params, ids, decode_args(method, request)?)
-            }
-            METHOD_SKETCH3_D_ADD_SURFACE_CURVE => {
-                surface_curves::add(sketches, params, ids, decode_args(method, request)?)
-            }
-            _ => dispatch_wire_command_ext(sketches, params, ids, method, request),
-        }
+        let host = SpatialHostContext::default();
+        dispatch_wire_command_inner(sketches, params, ids, &host, method, request)
+    }
+
+    /// Dispatch a mutating or session `sketch3d.*` wire command with evaluated host bodies and planes.
+    ///
+    /// Each body entry is `(body_name, vec_of_(face_key, normal, boundary_segments))`.
+    /// Each plane entry is `(aliases, face_index, [origin, u_axis, v_axis, normal])`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_api::wire::METHOD_SKETCH3_D_CREATE;
+    /// use oblikovati_foundation::{RecipeIdAllocator, UnitsOfMeasure};
+    /// use oblikovati_parameters::ParameterSheet;
+    /// use oblikovati_sketch::{DocumentSketches, Sketch3D};
+    /// let mut sketches = DocumentSketches::default();
+    /// let params = ParameterSheet::new(UnitsOfMeasure::default());
+    /// let mut ids = RecipeIdAllocator::default();
+    /// let _ = Sketch3D::dispatch_wire_command_with_context(
+    ///     &mut sketches, &params, &mut ids, &[], &[], METHOD_SKETCH3_D_CREATE, b"{}"
+    /// );
+    /// ```
+    #[allow(clippy::type_complexity)]
+    pub fn dispatch_wire_command_with_context(
+        sketches: &mut DocumentSketches,
+        params: &ParameterSheet,
+        ids: &mut RecipeIdAllocator,
+        bodies: &[(String, Vec<(Vec<u8>, [f64; 3], Vec<[[f64; 3]; 2]>)>)],
+        planes: &[(Vec<String>, usize, [[f64; 3]; 4])],
+        method: &str,
+        request: &[u8],
+    ) -> Result<Vec<u8>, Error> {
+        let host = SpatialHostContext::from_slices(bodies, planes);
+        dispatch_wire_command_inner(sketches, params, ids, &host, method, request)
     }
 }
 
-fn dispatch_wire_command_ext(
+fn dispatch_wire_command_inner(
     sketches: &mut DocumentSketches,
     params: &ParameterSheet,
     ids: &mut RecipeIdAllocator,
+    host: &SpatialHostContext,
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
     match method {
+        METHOD_SKETCH3_D_CREATE => lifecycle::create(sketches, ids, decode_args(method, request)?),
+        METHOD_SKETCH3_D_DELETE => lifecycle::delete(sketches, decode_args(method, request)?),
+        METHOD_SKETCH3_D_EDIT => lifecycle::set_edit(sketches, decode_args(method, request)?, true),
+        METHOD_SKETCH3_D_EXIT_EDIT => {
+            lifecycle::set_edit(sketches, decode_args(method, request)?, false)
+        }
+        METHOD_SKETCH3_D_SET_PROPERTY => {
+            lifecycle::set_property(sketches, decode_args(method, request)?)
+        }
+        METHOD_SKETCH3_D_SOLVE => lifecycle::solve(sketches, decode_args(method, request)?),
+        _ => dispatch_wire_command_geom(sketches, params, ids, host, method, request),
+    }
+}
+
+fn dispatch_wire_query_ext(
+    sketches: &DocumentSketches,
+    doc_guid: &str,
+    method: &str,
+    request: &[u8],
+) -> Result<Vec<u8>, Error> {
+    match method {
+        METHOD_SKETCH3_D_CONSTRAINT_STATUS => {
+            lifecycle::constraint_status(sketches, decode_args(method, request)?)
+        }
+        METHOD_SKETCH3_D_PATHS => paths::paths(sketches, decode_args(method, request)?),
+        METHOD_SKETCH3_D_PROFILES => paths::profiles(sketches, decode_args(method, request)?),
+        METHOD_SKETCH3_D_REGION_PROPERTIES => {
+            paths::region_properties(sketches, decode_args(method, request)?)
+        }
+        METHOD_SKETCH3_D_REFERENCE_KEY => {
+            lifecycle::reference_key(sketches, doc_guid, decode_args(method, request)?)
+        }
+        _ => Err(Error(format!("unsupported sketch3d query {method:?}"))),
+    }
+}
+
+fn dispatch_wire_command_geom(
+    sketches: &mut DocumentSketches,
+    params: &ParameterSheet,
+    ids: &mut RecipeIdAllocator,
+    host: &SpatialHostContext,
+    method: &str,
+    request: &[u8],
+) -> Result<Vec<u8>, Error> {
+    match method {
+        METHOD_SKETCH3_D_ADD_ENTITY => {
+            entities::add(sketches, params, ids, decode_args(method, request)?)
+        }
+        METHOD_SKETCH3_D_ADD_SURFACE_CURVE => {
+            surface_curves::add(sketches, params, ids, host, decode_args(method, request)?)
+        }
         METHOD_SKETCH3_D_EDIT_HELIX => advanced::edit_helix(sketches, params, request),
         METHOD_SKETCH3_D_INCLUDE => advanced::include(sketches, ids, decode_args(method, request)?),
         METHOD_SKETCH3_D_INCLUDE_SKETCH => {
             advanced::include_sketch(sketches, ids, decode_args(method, request)?)
         }
         METHOD_SKETCH3_D_SET_SPLINE_HANDLE => {
-            advanced::set_spline_handle(sketches, decode_args(method, request)?)
+            advanced::set_spline_handle(sketches, ids, decode_args(method, request)?)
         }
+        _ => dispatch_wire_command_relations(sketches, params, ids, host, method, request),
+    }
+}
+
+fn dispatch_wire_command_relations(
+    sketches: &mut DocumentSketches,
+    params: &ParameterSheet,
+    ids: &mut RecipeIdAllocator,
+    host: &SpatialHostContext,
+    method: &str,
+    request: &[u8],
+) -> Result<Vec<u8>, Error> {
+    match method {
         METHOD_SKETCH3_D_ADD_CONSTRAINT => {
-            constraints::add(sketches, ids, decode_args(method, request)?)
+            constraints::add(sketches, ids, host, decode_args(method, request)?)
         }
         METHOD_SKETCH3_D_DELETE_CONSTRAINT => {
             constraints::delete(sketches, decode_args(method, request)?)
@@ -226,7 +294,7 @@ pub(super) fn decode_args<T: DeserializeOwned + Default>(
         .map_err(|e| Error(format!("method {method:?}: expected JSON object: {e}")))?;
     if !value.is_object() && !value.is_null() {
         return Err(Error(format!(
-            "method {method:?}: expected JSON object or null"
+            "method {method:?}: got {value}, expected JSON object or null"
         )));
     }
     serde_json::from_value::<Option<T>>(value)
@@ -334,14 +402,14 @@ pub(super) fn sketch_info(index: usize, sketch: &SpatialSketch) -> Result<Sketch
         index: wire_count(index)?,
         name,
         visible: sketch.visible(),
-        dimensions_visible: true,
+        dimensions_visible: sketch.dimensions_visible(),
         entity_count: wire_count(entity_count(sketch))?,
         dof: dof.dof,
-        editing: false,
+        editing: sketch.editing(),
         healthy: true,
         shared: false,
-        color: String::new(),
-        defer_updates: false,
+        color: sketch.color().to_owned(),
+        defer_updates: sketch.defer_updates(),
     })
 }
 
@@ -377,9 +445,11 @@ pub(super) fn point3_at(
     points: &Option<Vec<Option<Vec<f64>>>>,
     index: usize,
 ) -> Result<[f64; 3], Error> {
-    let list = points
-        .as_deref()
-        .ok_or_else(|| Error(format!("sketch3d: missing point {index}")))?;
+    let list = points.as_deref().ok_or_else(|| {
+        Error(format!(
+            "sketch3d: missing point {index} (expected [x,y,z])"
+        ))
+    })?;
     let coords = list
         .get(index)
         .and_then(|item| item.as_deref())
@@ -406,7 +476,9 @@ pub(super) fn parse_finite_vec3(coords: &[f64], field: &str) -> Result<[f64; 3],
         ))
     })?;
     if !x.is_finite() || !y.is_finite() || !z.is_finite() {
-        return Err(Error(format!("sketch3d: {field} must be finite")));
+        return Err(Error(format!(
+            "sketch3d: {field} [{x}, {y}, {z}] must be finite"
+        )));
     }
     Ok([x, y, z])
 }

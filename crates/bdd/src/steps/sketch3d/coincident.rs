@@ -122,7 +122,6 @@ fn apply_coincident_and_exit(world: &mut BddWorld) {
         GEO3_D_COINCIDENT.0.as_ref(),
         vec![pts[0], pts[1]],
     );
-    world.sketch.active_dialog = None;
 }
 
 #[then("the two points become visually separate")]
@@ -208,7 +207,6 @@ fn start_coincident_and_click_free_point(world: &mut BddWorld) {
 #[when("the user presses Escape and clicks the constrained point")]
 fn escape_and_click_constrained_point(world: &mut BddWorld) {
     tap_key_live(world, "Escape");
-    world.sketch.active_dialog = None;
     world
         .click_widget("Viewport")
         .expect("click constrained point");
@@ -265,7 +263,6 @@ fn constrain_point_beyond_finite_segment(world: &mut BddWorld) {
 
 #[given("the point and its geometric constraint are visible and no sketch command is active")]
 fn point_and_constraint_visible_no_command(world: &mut BddWorld) {
-    world.sketch.active_dialog = None;
     let sid = active_sketch3d(world);
     assert!(has_constraint(world, sid, GEO3_D_COINCIDENT.0.as_ref()));
 }

@@ -17,7 +17,8 @@ pub mod icon_bank_cache;
 pub mod model_browser;
 pub(crate) mod part_select_other;
 pub mod property_panel;
-pub mod sketch3d_panels;
+pub mod sketch3d_interaction;
+mod sketch3d_panels;
 pub mod software_update;
 
 pub use assembly_panels::{AssemblyPanelKind, AssemblyViewportAction, AssemblyViewportInteraction};
@@ -36,7 +37,10 @@ pub use drawing_panels::{
 pub use engine_host::DeclarativeFrameContext;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
 pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer};
-pub use sketch3d_panels::{Sketch3DPanelInteraction, Sketch3DPanelKind};
+pub use sketch3d_interaction::{
+    Sketch3DPanelInteraction, Sketch3DTriadAxis, Sketch3DTriadDrag, Sketch3DViewportAction,
+};
+pub use sketch3d_panels::Sketch3DPanelKind;
 pub use software_update::{
     DECLARATIVE_SOFTWARE_UPDATE_TITLE, DeclarativeSoftwareUpdate, SoftwareUpdateSnapshot,
 };

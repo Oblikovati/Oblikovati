@@ -140,7 +140,6 @@ fn given_setup_created_silhouette_curve1(world: &mut BddWorld) {
         .expect("addSurfaceCurve(silhouette)");
     assert!(reply.healthy, "expected healthy silhouette curve");
     world.sketch.entity_count += 1;
-    world.sketch.active_dialog = None;
 }
 
 #[when("the user double-clicks Silhouette Curve1 in the model browser")]
@@ -148,7 +147,6 @@ fn when_double_click_silhouette_curve1_in_browser(world: &mut BddWorld) {
     world
         .double_click_widget("Silhouette Curve1")
         .expect("double-click Silhouette Curve1");
-    world.sketch.active_dialog = Some("Silhouette Curve".into());
 }
 
 #[when("the user clicks the Exclude straight faces checkbox")]

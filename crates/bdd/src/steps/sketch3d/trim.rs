@@ -40,7 +40,6 @@ fn click_trim_in_modify_panel(world: &mut BddWorld) {
     world
         .click_widget("Trim")
         .expect("click Trim ribbon button");
-    world.sketch.active_dialog = Some("Trim".into());
 }
 
 #[when("the user hovers over Trim in the 3D Sketch ribbon's Modify panel")]
@@ -62,7 +61,6 @@ fn tooltip_identifies_x_shortcut(world: &mut BddWorld) {
 fn press_x_shortcut(world: &mut BddWorld) {
     ensure_active_sketch3d(world, None);
     world.tap_key("x").expect("press X for Trim shortcut");
-    world.sketch.active_dialog = Some("Trim".into());
 }
 
 #[then("the Trim command becomes active")]

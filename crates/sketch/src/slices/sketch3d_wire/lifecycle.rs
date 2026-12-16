@@ -2,6 +2,7 @@
 //! Lifecycle, inspection, property, solve, and reference-key handlers for `sketch3d.*`.
 
 use super::*;
+use crate::spatial_sketch::solve_spatial_recipe;
 use oblikovati_api::json::EmptyObject;
 
 pub(super) fn create(
@@ -43,7 +44,7 @@ pub(super) fn get(sketches: &DocumentSketches, request: Sketch3DArgs) -> Result<
     let sketch = spatial_at(sketches, request.sketch_index)?;
     let idx = usize::try_from(request.sketch_index).map_err(|_| {
         Error(format!(
-            "3D sketch index {} out of range",
+            "3D sketch index {} out of range (expected >= 0)",
             request.sketch_index
         ))
     })?;
@@ -60,11 +61,14 @@ pub(super) fn delete(
 }
 
 pub(super) fn set_edit(
-    sketches: &DocumentSketches,
+    sketches: &mut DocumentSketches,
     request: Sketch3DArgs,
     editing: bool,
 ) -> Result<Vec<u8>, Error> {
-    let _ = spatial_at(sketches, request.sketch_index)?;
+    let updated = spatial_at(sketches, request.sketch_index)?
+        .clone()
+        .with_editing(editing);
+    sketches.replace_spatial(updated).map_err(api_err)?;
     encode_reply(&EditSketch3DResult {
         sketch_index: request.sketch_index,
         editing,
@@ -80,7 +84,7 @@ pub(super) fn set_property(
     sketches.replace_spatial(updated).map_err(api_err)?;
     let idx = usize::try_from(request.sketch_index).map_err(|_| {
         Error(format!(
-            "3D sketch index {} out of range",
+            "3D sketch index {} out of range (expected >= 0)",
             request.sketch_index
         ))
     })?;
@@ -96,11 +100,9 @@ fn apply_property(
     match property {
         "name" => Ok(sketch.with_name(Some(value.to_owned()))),
         "visible" => Ok(sketch.with_visible(parse_bool(property, value)?)),
-        "dimensionsVisible" | "deferUpdates" => {
-            let _ = parse_bool(property, value)?;
-            Ok(sketch)
-        }
-        "color" => Ok(sketch),
+        "dimensionsVisible" => Ok(sketch.with_dimensions_visible(parse_bool(property, value)?)),
+        "deferUpdates" => Ok(sketch.with_defer_updates(parse_bool(property, value)?)),
+        "color" => Ok(sketch.with_color(value.to_owned())),
         other => Err(Error(format!(
             "sketch3d.setProperty: unknown property {other:?} (want name|visible|dimensionsVisible|color|deferUpdates)"
         ))),
@@ -110,20 +112,26 @@ fn apply_property(
 fn parse_bool(property: &str, value: &str) -> Result<bool, Error> {
     value.parse::<bool>().map_err(|_| {
         Error(format!(
-            "sketch3d.setProperty: {property} value {value:?} is not a bool"
+            "sketch3d.setProperty: {property} value {value:?} is not a bool (expected true|false)"
         ))
     })
 }
 
-pub(super) fn solve(sketches: &DocumentSketches, request: Sketch3DArgs) -> Result<Vec<u8>, Error> {
-    let sketch = spatial_at(sketches, request.sketch_index)?;
-    let dof = analyze_dof(sketch)?;
+pub(super) fn solve(
+    sketches: &mut DocumentSketches,
+    request: Sketch3DArgs,
+) -> Result<Vec<u8>, Error> {
+    let mut recipe = spatial_at(sketches, request.sketch_index)?.recipe();
+    let outcome = solve_spatial_recipe(&mut recipe);
+    let updated = SpatialSketch::from_recipe(&recipe).map_err(Error)?;
+    let dof = analyze_dof(&updated)?;
+    sketches.replace_spatial(updated).map_err(api_err)?;
     encode_reply(&SolveSketch3DResult {
         sketch_index: request.sketch_index,
         dof: dof.dof,
         status: dof.status.to_owned(),
-        converged: true,
-        healthy: true,
+        converged: outcome.converged,
+        healthy: outcome.healthy,
     })
 }
 

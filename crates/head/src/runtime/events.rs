@@ -279,6 +279,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         field_id: &str,
         value: oblikovati_command_core::PanelValue,
     ) {
+        if let Some(kind) = self.sketch3d_panels.active_panel() {
+            self.sketch3d_panels
+                .set_field(field_id, format!("{value:?}"));
+            self.status_message = format!("{}: updated {field_id}", kind.title());
+            return;
+        }
         let res = self.workspace.edit_active_tool_field(field_id, value);
         if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
             self.shell.update_property_panel(spec);
@@ -296,6 +302,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn commit_panel_tool(&mut self, keep_open: bool) {
         if self.assembly_viewport.active_panel().is_some() {
             let _ = self.commit_assembly_panel(keep_open);
+            return;
+        }
+        if self.sketch3d_panels.active_panel().is_some() {
+            let _ = self.commit_sketch3d_panel(keep_open);
             return;
         }
         match self.workspace.commit_active_tool(keep_open) {

@@ -16,7 +16,6 @@ pub(super) fn start_3d_transform(world: &mut BddWorld) {
     world
         .click_widget("3D Transform")
         .expect("click 3D Transform in Modify panel");
-    world.sketch.active_dialog = Some("3D Transform".into());
 }
 
 #[given(
@@ -54,7 +53,6 @@ fn spatial_sketch_being_edited(world: &mut BddWorld) {
 
 #[given("no other command is active")]
 fn no_other_command_active(world: &mut BddWorld) {
-    world.sketch.active_dialog = None;
     let text = status_text(world);
     assert!(
         text.contains("Ready"),
@@ -71,7 +69,6 @@ fn transform_active_empty(world: &mut BddWorld) {
 #[given("no geometry is selected")]
 fn no_geometry_selected(world: &mut BddWorld) {
     click_viewport_offset(world, -120, -120);
-    world.sketch.selected_entities.clear();
 }
 
 #[given("the toolbar Space value reads \"World\"")]
@@ -103,7 +100,6 @@ fn transform_active_with_segment_selected(world: &mut BddWorld) {
 fn transform_was_last_command(world: &mut BddWorld) {
     start_3d_transform(world);
     world.tap_key("Escape").expect("cancel 3D Transform");
-    world.sketch.active_dialog = None;
 }
 
 #[given("the in-canvas toolbar shows its red X cancel control")]
@@ -160,7 +156,6 @@ fn click_red_x_control(world: &mut BddWorld) {
     world
         .click_widget("Cancel")
         .expect("click red X cancel control");
-    world.sketch.active_dialog = None;
 }
 
 #[then("the toolbar shows Mode set to \"All\"")]
