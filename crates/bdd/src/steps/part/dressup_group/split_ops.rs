@@ -4,8 +4,8 @@
 use crate::{
     steps::part::shared::{
         accept_part_panel, assert_model_healthy, assert_panel_closed, assert_valid_solid_body,
-        assert_widget_visible, click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box,
-        open_part_fixture, open_part_panel, select_first_body_face,
+        assert_widget_disabled, assert_widget_visible, click_part_widget, ensure_live_sketch_rect,
+        ensure_live_solid_box, open_part_fixture, open_part_panel, select_first_body_face,
     },
     world::BddWorld,
 };
@@ -120,7 +120,7 @@ fn clear_split_tool(world: &mut BddWorld) {
 
 #[then("Split requests a tool and OK is disabled")]
 fn split_requests_tool_and_ok_disabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    assert_widget_disabled(world, "OK");
 }
 
 #[then("Tool shows one curve and OK is enabled")]
@@ -135,7 +135,7 @@ fn clear_split_faces(world: &mut BddWorld) {
 
 #[then("Split requests faces and OK is disabled")]
 fn split_requests_faces_and_ok_disabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    assert_widget_disabled(world, "OK");
 }
 
 #[then("the Split panel closes")]

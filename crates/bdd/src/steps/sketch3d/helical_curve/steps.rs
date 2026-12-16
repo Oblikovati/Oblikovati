@@ -175,13 +175,27 @@ fn click_flat_in_start_list(world: &mut BddWorld) {
 
 #[then("Transition Angle and Flat Angle become enabled for Start")]
 fn start_angles_enabled(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Transition Angle");
-    assert_a11y_contains(world, "Flat Angle");
+    let nodes = world.query_widgets().expect("query helix end widgets");
+    for label in ["Transition Angle", "Flat Angle"] {
+        let first = nodes
+            .iter()
+            .find(|n| n.name == label)
+            .unwrap_or_else(|| panic!("expected Start {label} widget"));
+        assert!(first.enabled, "expected Start {label} enabled");
+    }
 }
 
 #[then("End remains Natural with its angle controls disabled")]
 fn end_remains_natural_disabled(world: &mut BddWorld) {
     assert_a11y_contains(world, "Natural");
+    let nodes = world.query_widgets().expect("query helix end widgets");
+    for label in ["Transition Angle", "Flat Angle"] {
+        let last = nodes
+            .iter()
+            .rfind(|n| n.name == label)
+            .unwrap_or_else(|| panic!("expected End {label} widget"));
+        assert!(!last.enabled, "expected End {label} disabled");
+    }
 }
 
 #[when("the user clicks the End condition list")]
@@ -196,8 +210,14 @@ fn click_flat_in_end_list(world: &mut BddWorld) {
 
 #[then("Transition Angle and Flat Angle become enabled for End")]
 fn end_angles_enabled(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Transition Angle");
-    assert_a11y_contains(world, "Flat Angle");
+    let nodes = world.query_widgets().expect("query helix end widgets");
+    for label in ["Transition Angle", "Flat Angle"] {
+        let last = nodes
+            .iter()
+            .rfind(|n| n.name == label)
+            .unwrap_or_else(|| panic!("expected End {label} widget"));
+        assert!(last.enabled, "expected End {label} enabled");
+    }
 }
 
 #[when("the user selects the start and end points of a helix axis")]
@@ -224,35 +244,35 @@ fn click_definition_choice(world: &mut BddWorld, choice: String) {
 
 #[then("Height becomes enabled")]
 fn height_becomes_enabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "Height");
+    crate::steps::sketch3d::shared_live::assert_widget_enabled(world, "Height");
 }
 
 #[then("Revolutions becomes disabled")]
 fn revolutions_becomes_disabled(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Revolutions");
+    crate::steps::sketch3d::shared_live::assert_widget_disabled(world, "Revolutions");
 }
 
 #[then("Height becomes enabled at 10 millimeters")]
 fn height_enabled_at_10mm(world: &mut BddWorld) {
-    assert_widget_visible(world, "Height");
+    crate::steps::sketch3d::shared_live::assert_widget_enabled(world, "Height");
     assert_a11y_contains(world, "10");
 }
 
 #[then("Pitch becomes disabled at 10000 millimeters")]
 fn pitch_disabled_at_10000mm(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Pitch");
+    crate::steps::sketch3d::shared_live::assert_widget_disabled(world, "Pitch");
     assert_a11y_contains(world, "10000");
 }
 
 #[then("Revolutions remains enabled at 1.000 ul")]
 fn revolutions_remains_enabled_at_1_ul(world: &mut BddWorld) {
-    assert_widget_visible(world, "Revolutions");
+    crate::steps::sketch3d::shared_live::assert_widget_enabled(world, "Revolutions");
     assert_a11y_contains(world, "1.000");
 }
 
 #[then("Taper remains enabled at 0 degrees")]
 fn taper_remains_enabled_at_0_deg(world: &mut BddWorld) {
-    assert_widget_visible(world, "Taper");
+    crate::steps::sketch3d::shared_live::assert_widget_enabled(world, "Taper");
     assert_a11y_contains(world, "0");
 }
 
@@ -263,12 +283,12 @@ fn pitch_changes_to_10000mm(world: &mut BddWorld) {
 
 #[then("Height remains disabled")]
 fn height_remains_disabled(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Height");
+    crate::steps::sketch3d::shared_live::assert_widget_disabled(world, "Height");
 }
 
 #[then("Taper becomes disabled")]
 fn taper_becomes_disabled(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Taper");
+    crate::steps::sketch3d::shared_live::assert_widget_disabled(world, "Taper");
 }
 
 #[then("a dotted axis guide is visible in the viewport")]
@@ -278,6 +298,9 @@ fn dotted_axis_guide_visible(world: &mut BddWorld) {
 
 #[when("the user clicks the right-hand icon in the Type group")]
 fn click_variable_type_icon(world: &mut BddWorld) {
+    if world.find_widget("Variable").is_err() {
+        click_control(world, "Helical Shape");
+    }
     click_control(world, "Variable");
 }
 
@@ -290,7 +313,9 @@ fn parameters_appear_in_table(world: &mut BddWorld) {
 
 #[then("the table contains two parameter rows")]
 fn table_contains_two_rows(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Click to add");
+    assert_widget_visible(world, "Row 1");
+    assert_widget_visible(world, "Row 2");
+    crate::steps::sketch3d::shared_live::assert_widget_absent(world, "Row 3");
 }
 
 #[then("a \"Click to add\" entry appears below the rows")]
@@ -306,7 +331,7 @@ fn click_click_to_add(world: &mut BddWorld) {
 
 #[then("a third parameter row appears")]
 fn third_parameter_row_appears(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Click to add");
+    assert_widget_visible(world, "Row 3");
 }
 
 #[then("the Helical Curve dialog is open in table form")]

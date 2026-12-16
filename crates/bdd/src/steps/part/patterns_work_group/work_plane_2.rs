@@ -119,25 +119,38 @@ fn part_with_offset_work_plane(world: &mut BddWorld) {
 
 fn create_circle_sketch_on_plane(world: &BddWorld, plane: &str) -> i64 {
     let client = world.client().expect("wire client");
-    let sk = client
-        .sketch()
-        .create(&CreateSketchArgs {
-            plane: plane.into(),
-            ..Default::default()
-        })
-        .expect("sketch.create")
-        .sketch_index;
+    let sk = create_sketch_on_plane(&client, plane);
+    add_5mm_circle(&client, sk);
+    sk
+}
+
+fn create_sketch_on_plane(
+    client: &oblikovati_api::client::Client<&crate::driver::WireCaller>,
+    plane: &str,
+) -> i64 {
+    let args = CreateSketchArgs {
+        plane: plane.into(),
+        ..Default::default()
+    };
     client
         .sketch()
-        .add_entity(&AddSketchEntityArgs {
-            sketch_index: sk,
-            kind: "circle".into(),
-            points: Some(vec![Some(vec![0.0, 0.0])]),
-            radius: "5 mm".into(),
-            ..Default::default()
-        })
-        .expect("sketch circle");
-    sk
+        .create(&args)
+        .expect("sketch.create")
+        .sketch_index
+}
+
+fn add_5mm_circle(
+    client: &oblikovati_api::client::Client<&crate::driver::WireCaller>,
+    sketch_index: i64,
+) {
+    let args = AddSketchEntityArgs {
+        sketch_index,
+        kind: "circle".into(),
+        points: Some(vec![Some(vec![0.0, 0.0])]),
+        radius: "5 mm".into(),
+        ..Default::default()
+    };
+    client.sketch().add_entity(&args).expect("sketch circle");
 }
 
 #[when("the user starts a sketch on that plane and extrudes a closed profile")]

@@ -3,9 +3,9 @@
 
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_panel_closed, assert_valid_solid_body, assert_widget_visible,
-        click_part_widget, ensure_live_solid_box, open_part_panel, select_first_body_edge,
-        type_part_text, verify_live_viewport,
+        assert_model_healthy, assert_panel_closed, assert_valid_solid_body, assert_widget_disabled,
+        assert_widget_visible, click_part_widget, ensure_live_solid_box, open_part_panel,
+        select_first_body_edge, type_part_text, verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -18,7 +18,7 @@ fn click_profiles_clear(world: &mut BddWorld) {
 
 #[then("selects Profiles is required and OK is disabled")]
 fn select_profiles_required(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    assert_widget_disabled(world, "OK");
 }
 
 #[then("1 Axis remains selected")]
@@ -148,7 +148,7 @@ fn replace_angle_0_01_deg(world: &mut BddWorld) {
 
 #[then("the field reports Out of Range and OK is disabled")]
 fn field_reports_out_of_range(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    assert_widget_disabled(world, "OK");
 }
 
 #[then("the error indicator clears and OK is enabled")]

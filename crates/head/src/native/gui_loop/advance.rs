@@ -137,6 +137,12 @@ impl NativeHeadWindow {
             gui.open_shell_panel(kind);
         }
     }
+    pub(in crate::native) fn show_sketch_panel(&mut self, kind: oblikovati_gui::SketchPanelKind) {
+        if let Some(gui) = self.gui.as_mut() {
+            gui.engine
+                .open_sketch_panel(kind, oblikovati_command_core::ToolLaunchMode::Create);
+        }
+    }
     pub(in crate::native) fn poll_native_events(
         &mut self,
         limit: usize,

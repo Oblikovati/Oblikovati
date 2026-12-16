@@ -4,7 +4,8 @@
 use crate::{
     steps::part::patterns_work_group::ops::{
         assert_body_count_at_least, assert_text_visible, assert_widget_absent,
-        assert_widget_visible, click_widget, exec_cmd, right_click_widget, select_refs,
+        assert_widget_disabled, assert_widget_visible, click_widget, exec_cmd, right_click_widget,
+        select_refs,
     },
     world::BddWorld,
 };
@@ -172,7 +173,7 @@ fn ff_thicken_then_axis_selector_appears(world: &mut BddWorld) {
 
 #[then("OK is disabled until an axis is selected")]
 fn ff_thicken_then_ok_disabled_until_axis_selected(world: &mut BddWorld) {
-    assert_widget_visible(world, "Thicken");
+    assert_widget_disabled(world, "OK");
 }
 
 #[when("the user selects X Axis and reverses the thickness direction")]

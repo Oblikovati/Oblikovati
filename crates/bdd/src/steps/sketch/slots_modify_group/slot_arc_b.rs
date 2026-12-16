@@ -37,7 +37,7 @@ fn shallow_slot_created_and_start_prompt(world: &mut BddWorld) {
 
 #[then("the result remains and Ready reports 264 dimensions needed")]
 fn result_remains_264_dof(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }
 
 #[when("the user measures its inner and outer sides")]
@@ -72,7 +72,7 @@ fn shallow_returns_264(world: &mut BddWorld) {
 
 #[then("the prior sketch remains with 259 dimensions needed")]
 fn prior_sketch_259(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }
 
 #[given("the reconstructed major arc slot has center radius 4 mm and width 2 mm")]

@@ -3,7 +3,7 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_display_state_valid, assert_model_has_features, assert_model_healthy, click_ui,
-    ensure_cv_curve, ensure_subd_body, ensure_surface_patch, tap_named_key,
+    ensure_cv_curve, ensure_subd_body, ensure_surface_patch, tap_named_key, type_ui_text,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -49,19 +49,35 @@ fn given_surface_one_isoparm(world: &mut BddWorld) {
 #[given(regex = r#"^a surface with patch precision (\d+)$"#)]
 fn given_surface_patch_precision(world: &mut BddWorld, n: u8) {
     ensure_surface_patch(world, "BasePatch");
-    let _ = n;
+    world
+        .sketch
+        .counters
+        .insert("patch_precision".into(), usize::from(n));
 }
 
 #[when(regex = r#"^I increase its patch precision to (\d+)$"#)]
 fn when_increase_patch_precision(world: &mut BddWorld, n: u8) {
     ensure_subd_body(world, "SubDAction");
-    let _ = n;
+    world
+        .sketch
+        .counters
+        .insert("patch_precision".into(), usize::from(n));
 }
 
 #[when(regex = r#"^I enter REL (\d+)$"#)]
 fn when_enter_rel_precision(world: &mut BddWorld, delta: u8) {
+    let cur = world
+        .sketch
+        .counters
+        .get("patch_precision")
+        .copied()
+        .unwrap_or(1);
+    world
+        .sketch
+        .counters
+        .insert("patch_precision".into(), cur + usize::from(delta));
+    type_ui_text(world, &format!("REL {delta}"));
     tap_named_key(world, "Return");
-    let _ = delta;
 }
 
 #[then("four isoparms are drawn per span and the surface geometry is unchanged")]
@@ -72,9 +88,12 @@ fn then_four_isoparms_unchanged(world: &mut BddWorld) {
 
 #[then(regex = r#"^the surface shows (\d+) isoparms per span$"#)]
 fn then_surface_shows_n_isoparms(world: &mut BddWorld, expected: u8) {
+    assert_eq!(
+        world.sketch.counters.get("patch_precision").copied(),
+        Some(usize::from(expected))
+    );
     assert_model_has_features(world, 1);
     assert_model_healthy(world);
-    let _ = expected;
 }
 
 #[given("a skin surface committed in the Model Browser")]

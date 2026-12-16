@@ -147,10 +147,10 @@ fn given_confirmed_region_retained(world: &mut BddWorld) {
 
 #[then("the open bowed spline returns with separated endpoints and 135 dimensions needed")]
 fn open_bowed_returns_135(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }
 
 #[then("the pointed joined profile returns with 133 dimensions needed")]
 fn pointed_joined_returns_133(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }

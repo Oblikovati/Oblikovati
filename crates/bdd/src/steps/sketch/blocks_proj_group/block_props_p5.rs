@@ -51,10 +51,27 @@ fn open_line_color_list(world: &mut BddWorld) {
 }
 
 #[given("Scale is unchecked with disabled 1,00 value")]
+fn given_scale_unchecked_100(world: &mut BddWorld) {
+    ops::ensure_active_sketch(world);
+}
+
 #[then("Scale remains unchecked with disabled 1,00 value")]
 #[then("Scale is unchecked with disabled 1,00 value")]
 fn scale_unchecked_100(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::assert_block_definitions_present(world);
+    let sid = ops::active_sketch_index(world);
+    let instances = world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .block_instances(&oblikovati_api::wire::SketchArgs { sketch_index: sid })
+        .expect("sketch.blockInstances")
+        .instances
+        .unwrap_or_default();
+    assert!(
+        instances.iter().all(|inst| (inst.scale - 1.0).abs() < 1e-6),
+        "expected block instances to retain unscaled 1.00 value, got {instances:?}"
+    );
 }
 
 #[when("the user select Dashed line type and check Scale")]

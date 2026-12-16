@@ -24,7 +24,7 @@ fn next_point_prompt(world: &mut BddWorld) {
 
 #[then("Ready shows 79 dimensions needed in this fixture")]
 fn ready_shows_79(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }
 
 #[then("the curve context menu offers spline-specific controls")]
@@ -34,12 +34,15 @@ fn curve_context_offers_spline_controls(world: &mut BddWorld) {
 
 #[when("the user dismisses the menu and press F8")]
 fn dismiss_menu_and_f8(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Spline");
+    common::set_sketch_glyphs_visible(world, true);
 }
 
 #[when("the user presses F9")]
 fn press_f9(world: &mut BddWorld) {
-    common::solve_active(world);
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::common_steps::when_press_f9(world);
+    }
+    common::set_sketch_glyphs_visible(world, false);
 }
 
 #[then("constraint glyphs are visible")]
@@ -49,6 +52,11 @@ fn constraint_glyphs_visible(world: &mut BddWorld) {
 
 #[then("the constraint glyphs are hidden")]
 fn constraint_glyphs_hidden(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::common_steps::then_viewport_shows_selected_or_contextual_toolbar(
+            world,
+        );
+    }
     common::verify_sketch_status_ready(world);
 }
 

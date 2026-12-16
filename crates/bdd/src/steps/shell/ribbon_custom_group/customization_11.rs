@@ -243,6 +243,9 @@ fn edits_disabled(world: &mut BddWorld) {
 #[when("the user clicks Apply")]
 #[when("the user clicks \"Apply\"")]
 fn apply(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::common_steps::when_click_apply_btn(world);
+    }
     click_control(world, "Apply");
 }
 

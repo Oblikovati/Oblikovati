@@ -4,8 +4,8 @@
 use crate::{
     steps::part::patterns_work_group::ops::{
         assert_body_count_at_least, assert_feature_exists, assert_text_visible,
-        assert_widget_visible, click_widget, double_click_widget, exec_cmd, select_refs, type_text,
-        work_surface_count,
+        assert_widget_disabled, assert_widget_visible, click_widget, double_click_widget, exec_cmd,
+        select_refs, type_text, work_surface_count,
     },
     world::BddWorld,
 };
@@ -144,7 +144,7 @@ fn when_select_third_operation(world: &mut BddWorld) {
 
 #[then("the Solid selector is disabled in the configuration.")]
 fn then_solid_selector_disabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "Sculpt");
+    assert_widget_disabled(world, "Solid");
 }
 
 #[when("the user edits it, selects the third operation, and cancels")]

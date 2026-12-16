@@ -368,25 +368,17 @@ fn populate_view_display_and_alignment(
 }
 
 fn view_type_name(kind: DrawingViewType) -> &'static str {
-    if kind == DRAWING_VIEW_PROJECTED {
-        return "projected";
-    }
-    if kind == DRAWING_VIEW_SECTION {
-        return "section";
-    }
-    if kind == DRAWING_VIEW_DETAIL {
-        return "detail";
-    }
-    if kind == DRAWING_VIEW_AUXILIARY {
-        return "auxiliary";
-    }
-    if kind == DRAWING_VIEW_DRAFT {
-        return "draft";
-    }
-    if kind == DRAWING_VIEW_BASE {
-        return "base";
-    }
-    "base"
+    [
+        (DRAWING_VIEW_PROJECTED, "projected"),
+        (DRAWING_VIEW_SECTION, "section"),
+        (DRAWING_VIEW_DETAIL, "detail"),
+        (DRAWING_VIEW_AUXILIARY, "auxiliary"),
+        (DRAWING_VIEW_DRAFT, "draft"),
+        (DRAWING_VIEW_BASE, "base"),
+    ]
+    .into_iter()
+    .find(|(k, _)| *k == kind)
+    .map_or("base", |(_, name)| name)
 }
 
 fn orientation_name(orientation: BaseViewOrientation) -> &'static str {

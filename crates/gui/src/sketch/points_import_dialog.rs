@@ -5,7 +5,7 @@ use crate::application::document_saving::folder_browser::{
     FileTypeList, FolderBrowser, center_dialog, file_name_field_focused, file_type_field, full_path,
 };
 use crate::application::file_system::NativeFolders;
-use crate::{GuiCommandState, GuiShellAction, widget_abi};
+use crate::{GuiCommandState, GuiShellAction, accessibility::radio_button, widget_abi};
 use imgui::{Key, StyleColor, Ui};
 use std::{path::Path, rc::Rc};
 
@@ -354,7 +354,7 @@ impl<M: Copy + PartialEq> PointsImportCore<M> {
             .build(|| {
                 let _blue = ui.push_style_color(StyleColor::CheckMark, RADIO_BLUE);
                 for &(choice, label) in cfg.choices {
-                    let _ = ui.radio_button(label, &mut self.options_draft, choice);
+                    let _ = radio_button(ui, label, &mut self.options_draft, choice, true);
                 }
             });
 
@@ -373,9 +373,8 @@ impl<M: Copy + PartialEq> PointsImportCore<M> {
             || ui.is_key_pressed_no_repeat(Key::Escape);
         if ok {
             self.mode = self.options_draft;
-            ui.close_current_popup();
-            self.options_open = false;
-        } else if cancel {
+        }
+        if ok || cancel {
             ui.close_current_popup();
             self.options_open = false;
         }

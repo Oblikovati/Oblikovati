@@ -68,7 +68,7 @@ fn curved_band_and_caps_widen(world: &mut BddWorld) {
 
 #[then("Ready reports 51 dimensions needed")]
 fn ready_reports_51_dof(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }
 
 #[then("width 3 and radius 4 and sweep 90 annotations remain")]
@@ -139,5 +139,5 @@ fn curved_band_extends(world: &mut BddWorld) {
 
 #[then("the status is Ready with 51 dimensions needed")]
 fn status_ready_51_dof(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }

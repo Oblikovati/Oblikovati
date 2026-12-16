@@ -2,6 +2,7 @@
 //! Black-box Advanced Surfacing Cucumber step modules covering all 18 `advanced_surfacing*` suites (#4304).
 
 mod shared;
+mod shared_steps;
 
 mod core_surfacing;
 mod curves;

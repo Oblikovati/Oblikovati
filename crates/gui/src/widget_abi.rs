@@ -69,6 +69,7 @@ unsafe extern "C" {
         row: usize,
     );
     fn oblikovati_gui_window_is_moving() -> bool;
+    fn oblikovati_gui_current_item_disabled() -> bool;
     fn oblikovati_gui_ensure_tabbed_window(title: *const u8, group: *const u8);
     fn oblikovati_gui_draw_dock_tab_actions() -> u32;
     fn oblikovati_gui_draw_workspace_panel_menu() -> u32;
@@ -169,6 +170,10 @@ impl Drop for TextLineAdvance<'_> {
 /// Example: `moving_window(ui)` when drawing a fixed document-tab strip.
 pub(crate) fn moving_window(_: &Ui) -> bool {
     unsafe { oblikovati_gui_window_is_moving() }
+}
+/// Return `true` when Dear ImGui's active `BeginDisabled` stack currently disables items.
+pub(crate) fn current_item_disabled(_: &Ui) -> bool {
+    unsafe { oblikovati_gui_current_item_disabled() }
 }
 /// Dock a newly-created tab beside its group window; existing placement remains user-controlled.
 pub(crate) fn ensure_tabbed_window(_: &Ui, title: &str, group: &str) {

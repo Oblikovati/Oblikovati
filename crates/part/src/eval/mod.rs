@@ -9,6 +9,7 @@ mod face_wire;
 mod wrapped_cylinder;
 
 pub use evaluated::{AssemblyBodySummary, EvaluatedPart, EvaluationStats, PickedFace};
+pub(crate) use face_wire::to_wire_edge_geometry;
 
 use crate::{
     document::PartDocument,

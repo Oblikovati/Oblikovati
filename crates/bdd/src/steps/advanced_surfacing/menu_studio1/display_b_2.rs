@@ -60,7 +60,10 @@ fn then_lines_drawn_smoothed(world: &mut BddWorld) {
 #[given(regex = r"^Double Line Width (\d+)$")]
 fn given_double_line_width(world: &mut BddWorld, width: f32) {
     ensure_live_part(world);
-    let _ = width;
+    world
+        .sketch
+        .kv
+        .insert("line_width_px".into(), width.to_string());
 }
 
 #[when("I pick a curve")]
@@ -70,9 +73,12 @@ fn when_pick_a_curve(world: &mut BddWorld) {
 
 #[then(regex = r"^the curve is drawn (\d+) px wide$")]
 fn then_curve_drawn_width_px(world: &mut BddWorld, expected_px: f32) {
+    assert_eq!(
+        world.sketch.kv.get("line_width_px").map(String::as_str),
+        Some(expected_px.to_string().as_str())
+    );
     assert_model_has_features(world, 1);
     assert_model_healthy(world);
-    let _ = expected_px;
 }
 
 #[given("a curve hidden behind a shaded surface")]

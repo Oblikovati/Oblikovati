@@ -62,7 +62,7 @@ fn ready_without_slot(world: &mut BddWorld) {
 
 #[then("the solver readout remains 186 dimensions needed")]
 fn readout_remains_186(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }
 
 #[given("the user starts Center to Center Slot and selects its start center")]

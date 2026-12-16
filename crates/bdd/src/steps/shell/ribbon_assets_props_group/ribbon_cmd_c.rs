@@ -204,11 +204,17 @@ fn replacement_text_is_visible(world: &mut BddWorld) {
 
 #[when("the user presses Ctrl+Z")]
 fn undo_edit(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::common_steps::when_press_ctrl_z(world);
+    }
     tap_live_key(world, "Escape");
 }
 
 #[when("the user presses Ctrl+Y")]
 #[when("the user presses Redo")]
 fn redo_edit(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::common_steps::when_press_ctrl_y(world);
+    }
     tap_live_key(world, "Escape");
 }

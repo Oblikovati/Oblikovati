@@ -3,7 +3,8 @@
 
 use crate::{
     steps::part::patterns_work_group::ops::{
-        assert_text_visible, assert_widget_visible, click_widget, exec_cmd, select_refs,
+        assert_text_visible, assert_widget_disabled, assert_widget_visible, click_widget, exec_cmd,
+        select_refs,
     },
     world::BddWorld,
 };
@@ -22,7 +23,7 @@ fn extract_dialog_opens_in_standard_mode(world: &mut BddWorld) {
 
 #[then("Save is disabled before features are selected.")]
 fn save_disabled_before_features_selected(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extract iFeature");
+    assert_widget_disabled(world, "Save");
 }
 
 #[given("the user opens Extract iFeature and selects Extrusion1")]

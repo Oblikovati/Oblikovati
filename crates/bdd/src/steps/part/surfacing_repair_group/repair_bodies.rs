@@ -3,8 +3,9 @@
 
 use crate::{
     steps::part::patterns_work_group::ops::{
-        add_feature, assert_body_count, assert_text_visible, assert_widget_visible, click_widget,
-        double_click_widget, exec_cmd, open_part_fixture, select_refs, work_surface_count,
+        add_feature, assert_body_count, assert_text_visible, assert_widget_disabled,
+        assert_widget_visible, click_widget, double_click_widget, exec_cmd, open_part_fixture,
+        select_refs, work_surface_count,
     },
     world::BddWorld,
 };
@@ -25,7 +26,7 @@ fn dialog_displays_bodies_selector(world: &mut BddWorld) {
 
 #[then("OK is disabled before a body is selected.")]
 fn ok_disabled_before_body_selected(world: &mut BddWorld) {
-    assert_widget_visible(world, "Repair Bodies");
+    assert_widget_disabled(world, "OK");
 }
 
 #[given("the user creates a separate zero-offset surface from each of the six planar block faces")]
@@ -62,7 +63,7 @@ fn click_non_qualifying_bodies(world: &mut BddWorld) {
 
 #[then("no qualifying selection is identified and OK remains disabled")]
 fn no_qualifying_selection_ok_disabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "Repair Bodies");
+    assert_widget_disabled(world, "OK");
 }
 
 #[given(
@@ -180,7 +181,7 @@ fn check_create_new_composite(world: &mut BddWorld) {
     "the destination body selector, gap tolerance and Maintain as surface controls are disabled."
 )]
 fn transfer_surface_controls_disabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "Transfer Surface");
+    assert_widget_disabled(world, "Maintain as surface");
 }
 
 #[when("the user opens Reverse Normal and selects a face")]

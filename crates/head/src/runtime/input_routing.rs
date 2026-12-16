@@ -46,6 +46,32 @@ pub fn key_input_event(
     }
 }
 
+/// Extract screen coordinates `[x, y]` when `event` is a primary (left) pointer button press.
+///
+/// # Example
+/// ```
+/// use oblikovati_head::runtime::input_routing::left_button_press_position;
+/// use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers};
+/// let ev = ViewportEvent::Input(ViewportInput::Button {
+///     button: ViewportButton::Left,
+///     pressed: true,
+///     position: [480, 320],
+///     modifiers: ViewportModifiers::default(),
+/// });
+/// assert_eq!(left_button_press_position(&ev), Some([480, 320]));
+/// ```
+pub fn left_button_press_position(event: &ViewportEvent) -> Option<[i32; 2]> {
+    match event {
+        ViewportEvent::Input(ViewportInput::Button {
+            button: ViewportButton::Left,
+            pressed: true,
+            position,
+            ..
+        }) => Some(*position),
+        _ => None,
+    }
+}
+
 /// Translate a raw [`ViewportEvent`] into zero or more [`GuiInputEvent`]s for ImGui.
 pub fn viewport_event_to_gui(event: &ViewportEvent) -> Vec<GuiInputEvent> {
     match event {
@@ -70,6 +96,12 @@ fn viewport_input_to_gui(input: &ViewportInput) -> Vec<GuiInputEvent> {
         ViewportInput::Wheel {
             notches, position, ..
         } => pointer_wheel_gui(*position, *notches),
+        other => key_or_text_to_gui(other),
+    }
+}
+
+fn key_or_text_to_gui(input: &ViewportInput) -> Vec<GuiInputEvent> {
+    match input {
         ViewportInput::PhysicalKey {
             key,
             pressed,
@@ -77,7 +109,7 @@ fn viewport_input_to_gui(input: &ViewportInput) -> Vec<GuiInputEvent> {
             ..
         } => physical_key_gui(*key, *pressed, *modifiers),
         ViewportInput::Text(ch) => vec![GuiInputEvent::Text(ch.to_string())],
-        ViewportInput::Key { .. } => Vec::new(),
+        _ => Vec::new(),
     }
 }
 
@@ -142,36 +174,40 @@ fn printable_char(key: PhysicalKey, mods: ViewportModifiers) -> Option<char> {
     })
 }
 
+const LETTER_KEYS: &[(PhysicalKey, char)] = &[
+    (PhysicalKey::A, 'a'),
+    (PhysicalKey::B, 'b'),
+    (PhysicalKey::C, 'c'),
+    (PhysicalKey::D, 'd'),
+    (PhysicalKey::E, 'e'),
+    (PhysicalKey::F, 'f'),
+    (PhysicalKey::G, 'g'),
+    (PhysicalKey::H, 'h'),
+    (PhysicalKey::I, 'i'),
+    (PhysicalKey::J, 'j'),
+    (PhysicalKey::K, 'k'),
+    (PhysicalKey::L, 'l'),
+    (PhysicalKey::M, 'm'),
+    (PhysicalKey::N, 'n'),
+    (PhysicalKey::O, 'o'),
+    (PhysicalKey::P, 'p'),
+    (PhysicalKey::Q, 'q'),
+    (PhysicalKey::R, 'r'),
+    (PhysicalKey::S, 's'),
+    (PhysicalKey::T, 't'),
+    (PhysicalKey::U, 'u'),
+    (PhysicalKey::V, 'v'),
+    (PhysicalKey::W, 'w'),
+    (PhysicalKey::X, 'x'),
+    (PhysicalKey::Y, 'y'),
+    (PhysicalKey::Z, 'z'),
+];
+
 fn letter_char(key: PhysicalKey) -> Option<char> {
-    Some(match key {
-        PhysicalKey::A => 'a',
-        PhysicalKey::B => 'b',
-        PhysicalKey::C => 'c',
-        PhysicalKey::D => 'd',
-        PhysicalKey::E => 'e',
-        PhysicalKey::F => 'f',
-        PhysicalKey::G => 'g',
-        PhysicalKey::H => 'h',
-        PhysicalKey::I => 'i',
-        PhysicalKey::J => 'j',
-        PhysicalKey::K => 'k',
-        PhysicalKey::L => 'l',
-        PhysicalKey::M => 'm',
-        PhysicalKey::N => 'n',
-        PhysicalKey::O => 'o',
-        PhysicalKey::P => 'p',
-        PhysicalKey::Q => 'q',
-        PhysicalKey::R => 'r',
-        PhysicalKey::S => 's',
-        PhysicalKey::T => 't',
-        PhysicalKey::U => 'u',
-        PhysicalKey::V => 'v',
-        PhysicalKey::W => 'w',
-        PhysicalKey::X => 'x',
-        PhysicalKey::Y => 'y',
-        PhysicalKey::Z => 'z',
-        _ => return None,
-    })
+    LETTER_KEYS
+        .iter()
+        .find(|(k, _)| *k == key)
+        .map(|(_, ch)| *ch)
 }
 
 fn digit_char(key: PhysicalKey) -> Option<char> {

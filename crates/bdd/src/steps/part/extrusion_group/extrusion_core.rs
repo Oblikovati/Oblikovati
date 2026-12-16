@@ -3,9 +3,10 @@
 
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_model_tree_counts, assert_panel_closed, assert_widget_visible,
-        cancel_part_panel, click_part_widget, ensure_live_part, ensure_live_sketch_rect,
-        ensure_live_solid_box, open_part_fixture, open_part_panel, select_first_body_face,
+        assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
+        assert_widget_disabled, assert_widget_enabled, assert_widget_visible, cancel_part_panel,
+        click_part_widget, ensure_live_part, ensure_live_sketch_rect, ensure_live_solid_box,
+        open_part_fixture, open_part_panel, select_first_body_face, tap_part_key, type_part_text,
         undo_part_wire, verify_live_viewport,
     },
     world::BddWorld,
@@ -60,22 +61,24 @@ fn given_selected_rectangle_preview(world: &mut BddWorld) {
 
 #[when("Distance A is replaced with 0")]
 fn when_replace_with_zero(world: &mut BddWorld) {
-    click_part_widget(world, "Extrude");
+    click_part_widget(world, "Distance A");
+    type_part_text(world, "0");
 }
 
 #[when("the value is replaced with 8")]
 fn when_replace_with_eight(world: &mut BddWorld) {
-    click_part_widget(world, "Extrude");
+    click_part_widget(world, "Distance A");
+    type_part_text(world, "8");
 }
 
 #[then("a red error indicator appears and OK is disabled")]
 fn then_zero_is_rejected(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    assert_widget_disabled(world, "OK");
 }
 
 #[then("the error clears and OK becomes available")]
 fn then_positive_distance_is_accepted(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    assert_widget_enabled(world, "OK");
 }
 
 #[given("the uncommitted rectangle extrusion preview")]
@@ -96,7 +99,7 @@ fn then_cancelled_preview_keeps_sketch(world: &mut BddWorld) {
 
 #[when("the user presses E")]
 fn when_press_extrude_key(world: &mut BddWorld) {
-    click_part_widget(world, "Extrude");
+    tap_part_key(world, "e");
 }
 
 #[then("the extrusion panel reopens for the source sketch")]
@@ -120,7 +123,14 @@ fn given_published_eight_millimeter_preview(world: &mut BddWorld) {
 
 #[when("OK is clicked then Undo then Redo")]
 fn when_accept_and_replay(world: &mut BddWorld) {
+    click_part_widget(world, "OK");
     undo_part_wire(world);
+    world
+        .client()
+        .expect("wire client")
+        .transactions()
+        .redo()
+        .expect("transactions.redo");
 }
 
 #[then("Extrusion1 and Solid Bodies(1) return with the shaded solid")]
@@ -165,5 +175,7 @@ fn when_cancel_next_draft(world: &mut BddWorld) {
 
 #[then("the first feature remains committed and no second feature is added")]
 fn then_first_feature_retained(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+    assert_panel_closed(world, "Extrude");
+    assert_model_tree_counts(world, 1, 1);
+    assert_model_healthy(world);
 }

@@ -13,10 +13,12 @@ mod propagation;
 mod selection;
 mod session;
 mod shell_state;
+mod standalone_panel_tool;
 mod types;
 mod update_slice;
 mod workspace;
 mod workspace_accessors;
+mod workspace_assembly_commit;
 mod workspace_camera;
 mod workspace_catalog;
 mod workspace_desktop;
@@ -36,6 +38,8 @@ mod host_unit_tests;
 mod sketch_drag_unit_tests;
 #[cfg(test)]
 mod sketch_transform_unit_tests;
+#[cfg(test)]
+mod wave4_host_tests;
 #[cfg(test)]
 mod workspace_camera_tests;
 #[cfg(test)]

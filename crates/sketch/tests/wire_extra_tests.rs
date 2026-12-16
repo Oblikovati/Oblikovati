@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #![allow(unused_crate_dependencies)]
-//! Integration tests covering all 54 extended 2D sketch `METHOD_SKETCH_*` wire endpoints
+//! Integration tests covering all 60 extended 2D sketch and exchange wire endpoints
 //! dispatched by [`oblikovati_sketch::SketchToolSlice::dispatch_extra_wire`].
 
 use oblikovati_api::wire::*;
 use oblikovati_foundation::{DocumentGuid, RecipeIdAllocator, UnitsOfMeasure};
 use oblikovati_sketch::{
     DocumentSketchId, DocumentSketches, Sketch2D, SketchEntityId, SketchPlane, SketchToolSlice,
+    SketchWireSession,
 };
 
 struct Harness {
@@ -14,7 +15,7 @@ struct Harness {
     alloc: RecipeIdAllocator,
     guid: DocumentGuid,
     units: UnitsOfMeasure,
-    session: serde_json::Value,
+    session: SketchWireSession,
     sketch_id: DocumentSketchId,
 }
 
@@ -40,7 +41,7 @@ impl Harness {
                 .parse()
                 .expect("guid"),
             units: UnitsOfMeasure::default(),
-            session: serde_json::Value::Null,
+            session: SketchWireSession::default(),
             sketch_id,
         }
     }
@@ -67,13 +68,13 @@ impl Harness {
 }
 
 #[test]
-fn extra_wire_catalog_contains_all_55_methods_with_no_duplicates() {
+fn extra_wire_catalog_contains_all_60_methods_with_no_duplicates() {
     let unique: std::collections::BTreeSet<&str> = SketchToolSlice::EXTRA_WIRE_METHODS
         .iter()
         .copied()
         .collect();
-    assert_eq!(SketchToolSlice::EXTRA_WIRE_METHODS.len(), 55);
-    assert_eq!(unique.len(), 55);
+    assert_eq!(SketchToolSlice::EXTRA_WIRE_METHODS.len(), 60);
+    assert_eq!(unique.len(), 60);
 }
 
 #[test]
@@ -235,12 +236,20 @@ fn blocks_text_media_format_inference_and_geometry_ops_round_trip() {
     );
     assert_eq!(frame.generation, 1);
 
+    let line_id = h
+        .sketches
+        .get(h.sketch_id)
+        .expect("sketch")
+        .geometry()
+        .lines()[0]
+        .id
+        .0;
     let pat: AddSketchPatternResult = h.call(
         METHOD_SKETCH_ADD_PATTERN,
         &AddSketchPatternArgs {
             sketch_index: sk,
             kind: "rectangular".into(),
-            entities: Some(vec![]),
+            entities: Some(vec![line_id]),
             count1: 3,
             spacing1: "10 mm".into(),
             ..AddSketchPatternArgs::default()
@@ -252,14 +261,27 @@ fn blocks_text_media_format_inference_and_geometry_ops_round_trip() {
         METHOD_SKETCH_OFFSET,
         &OffsetSketchArgs {
             sketch_index: sk,
+            entity: line_id,
             distance: "2 mm".into(),
             ..OffsetSketchArgs::default()
         },
     );
     assert!(off.entity_id > 0);
 
+    let circle: AddSketchEntityResult = h.call(
+        METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY,
+        &AddSketchEntityArgs {
+            sketch_index: sk,
+            kind: "circle".into(),
+            points: Some(vec![Some(vec![0.0, 0.0])]),
+            radius: "1 cm".into(),
+            ..AddSketchEntityArgs::default()
+        },
+    );
+    assert!(circle.entity_id > 0);
+
     let _: ListProfilesResult = h.call(METHOD_SKETCH_PROFILES, &SketchArgs { sketch_index: sk });
-    let _: RegionPropertiesResult = h.call(
+    let props: RegionPropertiesResult = h.call(
         METHOD_SKETCH_REGION_PROPERTIES,
         &RegionPropertiesArgs {
             sketch_index: sk,
@@ -267,4 +289,201 @@ fn blocks_text_media_format_inference_and_geometry_ops_round_trip() {
             accuracy: "high".into(),
         },
     );
+    assert!((props.area - std::f64::consts::PI).abs() < 1e-6);
+}
+
+#[test]
+fn project_geometry_projects_circles_arcs_ellipses_and_splines() {
+    let mut h = Harness::new();
+    let src = h.sketch_id.0 as i64;
+    let ids = seed_rich_curves_for_projection(&mut h, src);
+    let xy_dst = add_empty_test_sketch(&mut h, "DstXY", SketchPlane::xy());
+    let xz_dst = add_empty_test_sketch(&mut h, "DstXZ", SketchPlane::xz());
+    let refs: Vec<String> = ids.into_iter().map(|id| format!("entity:{id}")).collect();
+    let res_xy: ProjectGeometryResult = h.call(
+        METHOD_SKETCH_PROJECT,
+        &ProjectGeometryArgs {
+            sketch_index: xy_dst,
+            refs: Some(refs.clone()),
+            ..Default::default()
+        },
+    );
+    assert_eq!(res_xy.created.as_deref().map(<[_]>::len), Some(4));
+    let res_xz: ProjectGeometryResult = h.call(
+        METHOD_SKETCH_PROJECT,
+        &ProjectGeometryArgs {
+            sketch_index: xz_dst,
+            refs: Some(refs),
+            ..Default::default()
+        },
+    );
+    assert_eq!(res_xz.created.as_deref().map(<[_]>::len), Some(4));
+}
+
+fn add_empty_test_sketch(h: &mut Harness, name: &str, plane: SketchPlane) -> i64 {
+    let id = DocumentSketchId(h.alloc.allocate().expect("sk id"));
+    h.sketches
+        .add(id, name, plane, Sketch2D::default())
+        .expect("add sketch");
+    id.0 as i64
+}
+
+fn seed_rich_curves_for_projection(h: &mut Harness, sk: i64) -> Vec<u64> {
+    let c: AddSketchEntityResult = h.call(
+        METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY,
+        &AddSketchEntityArgs {
+            sketch_index: sk,
+            kind: "circle".into(),
+            points: Some(vec![Some(vec![2.0, 1.0])]),
+            radius: "1.5 cm".into(),
+            ..Default::default()
+        },
+    );
+    let a = seed_arc_entity(h, sk);
+    let e = seed_ellipse_entity(h, sk);
+    let s = seed_spline_entity(h, sk);
+    vec![c.entity_id, a, e, s]
+}
+
+fn seed_arc_entity(h: &mut Harness, sk: i64) -> u64 {
+    let res: AddSketchEntityResult = h.call(
+        METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY,
+        &AddSketchEntityArgs {
+            sketch_index: sk,
+            kind: "arc".into(),
+            points: Some(vec![
+                Some(vec![0.0, 0.0]),
+                Some(vec![2.0, 0.0]),
+                Some(vec![0.0, 2.0]),
+            ]),
+            ccw: true,
+            ..Default::default()
+        },
+    );
+    res.entity_id
+}
+
+fn seed_ellipse_entity(h: &mut Harness, sk: i64) -> u64 {
+    let res: AddSketchEntityResult = h.call(
+        METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY,
+        &AddSketchEntityArgs {
+            sketch_index: sk,
+            kind: "ellipse".into(),
+            points: Some(vec![Some(vec![1.0, 1.0])]),
+            major_radius: "3 cm".into(),
+            minor_radius: "1.5 cm".into(),
+            ..Default::default()
+        },
+    );
+    res.entity_id
+}
+
+fn seed_spline_entity(h: &mut Harness, sk: i64) -> u64 {
+    let res: AddSketchEntityResult = h.call(
+        METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY,
+        &AddSketchEntityArgs {
+            sketch_index: sk,
+            kind: "spline".into(),
+            points: Some(vec![
+                Some(vec![0.0, 0.0]),
+                Some(vec![1.0, 2.0]),
+                Some(vec![3.0, 0.5]),
+            ]),
+            ..Default::default()
+        },
+    );
+    res.entity_id
+}
+
+#[test]
+fn region_properties_ignores_construction_lines_and_measures_closed_loops() {
+    let mut h = Harness::new();
+    let sk = add_empty_test_sketch(&mut h, "LoopSk", SketchPlane::xy());
+    seed_square_with_construction_diagonal(&mut h, sk);
+    let props: RegionPropertiesResult = h.call(
+        METHOD_SKETCH_REGION_PROPERTIES,
+        &RegionPropertiesArgs {
+            sketch_index: sk,
+            profile_index: 0,
+            accuracy: "high".into(),
+        },
+    );
+    assert!((props.area - 4.0).abs() < 1e-6, "got area {}", props.area);
+    assert!(
+        (props.perimeter - 8.0).abs() < 1e-6,
+        "got perim {}",
+        props.perimeter
+    );
+}
+
+fn seed_square_with_construction_diagonal(h: &mut Harness, sk: i64) {
+    let segs = [
+        ([0.0, 0.0], [2.0, 0.0], false),
+        ([2.0, 0.0], [2.0, 2.0], false),
+        ([0.0, 2.0], [2.0, 2.0], false),
+        ([0.0, 0.0], [0.0, 2.0], false),
+        ([0.0, 0.0], [2.0, 2.0], true),
+    ];
+    for (p0, p1, construction) in segs {
+        let _: AddSketchEntityResult = h.call(
+            METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY,
+            &AddSketchEntityArgs {
+                sketch_index: sk,
+                kind: "line".into(),
+                points: Some(vec![Some(p0.to_vec()), Some(p1.to_vec())]),
+                construction,
+                ..Default::default()
+            },
+        );
+    }
+}
+
+#[test]
+fn import_dwg_rejects_binary_header_and_parses_ascii_dxf_entities() {
+    let mut h = Harness::new();
+    let dir = std::env::temp_dir().join(format!("obk_dwg_test_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("mkdir");
+    let dwg_path = dir.join("binary.dwg");
+    std::fs::write(&dwg_path, b"AC1027\x00\x01binarypayload").expect("write dwg");
+    let bad_err = call_raw_err(
+        &mut h,
+        METHOD_IMPORT_DWG,
+        &ImportDWGArgs {
+            path: dwg_path.to_string_lossy().into_owned(),
+            plane: "XY".into(),
+        },
+    );
+    assert!(bad_err.contains("AC1027"), "expected AC1027 in {bad_err:?}");
+    assert_ascii_dxf_import(&mut h, &dir);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn assert_ascii_dxf_import(h: &mut Harness, dir: &std::path::Path) {
+    let dxf_path = dir.join("shapes.dwg");
+    let dxf = "0\nSECTION\n2\nENTITIES\n0\nLINE\n10\n0\n20\n0\n11\n10\n21\n0\n0\nCIRCLE\n10\n5\n20\n5\n40\n2\n0\nARC\n10\n0\n20\n0\n40\n3\n50\n0\n51\n90\n0\nLWPOLYLINE\n70\n1\n10\n0\n20\n0\n10\n4\n20\n0\n10\n4\n20\n3\n0\nENDSEC\n0\nEOF\n";
+    std::fs::write(&dxf_path, dxf).expect("write dxf");
+    let res: ImportDWGResult = h.call(
+        METHOD_IMPORT_DWG,
+        &ImportDWGArgs {
+            path: dxf_path.to_string_lossy().into_owned(),
+            plane: "XY".into(),
+        },
+    );
+    assert!(res.entity_count >= 5, "got count {}", res.entity_count);
+}
+
+fn call_raw_err<Req: serde::Serialize>(h: &mut Harness, method: &str, req: &Req) -> String {
+    let bytes = serde_json::to_vec(req).expect("encode");
+    SketchToolSlice::dispatch_extra_wire(
+        &mut h.sketches,
+        &mut h.alloc,
+        h.guid,
+        h.units.clone(),
+        &mut h.session,
+        method,
+        &bytes,
+    )
+    .expect("dispatched")
+    .expect_err("expected error")
+    .0
 }

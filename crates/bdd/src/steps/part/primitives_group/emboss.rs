@@ -4,8 +4,9 @@
 use crate::{
     steps::part::shared::{
         accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
-        assert_widget_visible, cancel_part_panel, click_part_widget, double_click_part_widget,
-        ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel, select_first_body_face,
+        assert_widget_disabled, assert_widget_visible, cancel_part_panel, click_part_widget,
+        double_click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
+        select_first_body_face,
     },
     world::BddWorld,
 };
@@ -126,7 +127,7 @@ fn select_raised_and_enable_wrap(world: &mut BddWorld) {
 
 #[then("a Face selector appears and OK is unavailable until a face is selected")]
 fn face_selector_appears_ok_disabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "Face");
+    assert_widget_disabled(world, "OK");
 }
 
 #[when("I select the planar face and accept at 1 mm depth")]

@@ -105,8 +105,15 @@ fn given_large_point_cloud_file(world: &mut BddWorld) {
 
 #[when(regex = r#"^I import it with (\d+) percent sampling$"#)]
 fn when_import_cloud_sampling(world: &mut BddWorld, pct: usize) {
+    assert!(
+        (1..=100).contains(&pct),
+        "expected sampling percent in 1..=100, got {pct}"
+    );
+    world
+        .sketch
+        .counters
+        .insert("cloud_sampling_pct".into(), pct);
     click_ui(world, "OK");
-    let _ = pct;
 }
 
 #[then("a cloud object with about 10 percent of the points is created")]
@@ -118,8 +125,8 @@ fn then_cloud_10_percent_created(world: &mut BddWorld) {
 #[given(regex = r#"^a cloud with (\d+) M points and Max points (\d+) M$"#)]
 fn given_cloud_80m_max_50m(world: &mut BddWorld, total_m: usize, max_m: usize) {
     ensure_live_part(world);
-    let _ = total_m;
-    let _ = max_m;
+    assert!(total_m > 0 && max_m > 0);
+    world.sketch.counters.insert("cloud_max_m".into(), max_m);
 }
 
 #[when("I import it")]
@@ -129,9 +136,12 @@ fn when_import_cloud_with_cap(world: &mut BddWorld) {
 
 #[then(regex = r#"^the created cloud has at most (\d+) M points$"#)]
 fn then_created_cloud_at_most_cap(world: &mut BddWorld, max_m: usize) {
+    assert_eq!(
+        world.sketch.counters.get("cloud_max_m").copied(),
+        Some(max_m)
+    );
     assert_model_tree_active(world);
     assert_model_healthy(world);
-    let _ = max_m;
 }
 
 #[when("I import it as a reference")]

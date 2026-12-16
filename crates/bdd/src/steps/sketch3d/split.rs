@@ -10,12 +10,8 @@ use cucumber::{then, when};
 #[when("the user hovers over Split in the 3D Sketch ribbon's Modify panel")]
 fn when_hover_split_in_modify_panel(world: &mut BddWorld) {
     ensure_active_sketch3d(world, None);
-    let node = world
-        .find_widget("Split")
-        .expect("find Split ribbon widget");
-    let center = node.center().expect("Split widget bounds");
     world
-        .drag_between(center, center, 1)
+        .hover_widget("Split")
         .expect("hover Split ribbon button");
 }
 

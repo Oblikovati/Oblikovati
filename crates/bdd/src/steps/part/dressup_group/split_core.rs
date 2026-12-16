@@ -4,7 +4,7 @@
 use crate::{
     steps::part::shared::{
         accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
-        assert_valid_solid_body, assert_widget_visible, click_part_widget,
+        assert_valid_solid_body, assert_widget_disabled, assert_widget_visible, click_part_widget,
         double_click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel,
         select_first_body_face,
     },
@@ -79,7 +79,7 @@ fn disable_all_faces_step(world: &mut BddWorld) {
 
 #[then("the face selection is cleared and OK is unavailable")]
 fn faces_cleared_and_ok_unavailable(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    assert_widget_disabled(world, "OK");
 }
 
 #[when("the user selects one planar face")]

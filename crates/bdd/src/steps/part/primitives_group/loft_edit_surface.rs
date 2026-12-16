@@ -3,10 +3,10 @@
 
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_model_tree_counts, assert_widget_visible, cancel_part_panel,
-        click_part_widget, double_click_part_widget, ensure_live_sketch_rect,
-        ensure_live_solid_box, open_part_panel, select_first_body_edge, select_first_body_face,
-        verify_live_viewport,
+        assert_model_healthy, assert_model_tree_counts, assert_widget_disabled,
+        assert_widget_visible, cancel_part_panel, click_part_widget, double_click_part_widget,
+        ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel, select_first_body_edge,
+        select_first_body_face, verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -58,7 +58,7 @@ fn view_center_line_mode(world: &mut BddWorld) {
 
 #[then("the dialog requests a Center Line sketch and OK is disabled")]
 fn center_line_awaits_geometry(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    assert_widget_disabled(world, "OK");
 }
 
 #[when("the third path mode is selected")]
@@ -127,7 +127,7 @@ fn add_an_incomplete_point_set(world: &mut BddWorld) {
 
 #[then("sets 2 appears with starred map-point rows and OK is disabled")]
 fn new_point_rows_are_incomplete(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    assert_widget_disabled(world, "OK");
 }
 
 #[when("the incomplete edit is cancelled")]

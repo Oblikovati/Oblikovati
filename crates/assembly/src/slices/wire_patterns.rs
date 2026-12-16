@@ -348,7 +348,13 @@ fn rectangular_transforms(
     seed: &[f64; 16],
 ) -> Result<Vec<[f64; 16]>, DomainError> {
     if args.count1 < 1 || args.count2 < 1 {
-        return Err(wire_err("pattern count", "count1 >= 1 and count2 >= 1"));
+        return Err(wire_err(
+            "pattern count",
+            format!(
+                "count1 >= 1 and count2 >= 1, got ({}, {})",
+                args.count1, args.count2
+            ),
+        ));
     }
     let dir1 = normalize_vec3(args.direction1, "direction1")?;
     let dir2 = if args.count2 > 1 {
@@ -390,7 +396,10 @@ fn circular_transforms(
     seed: &[f64; 16],
 ) -> Result<Vec<[f64; 16]>, DomainError> {
     if args.count < 1 {
-        return Err(wire_err("pattern count", "count >= 1"));
+        return Err(wire_err(
+            "pattern count",
+            format!("count >= 1, got {}", args.count),
+        ));
     }
     let axis = normalize_vec3(args.axis, "axis")?;
     let mut out = Vec::new();

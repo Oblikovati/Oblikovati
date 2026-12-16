@@ -196,6 +196,9 @@ fn verify_junction_branches(world: &mut BddWorld) {
 
 #[given("geometric constraint glyphs are hidden with F9")]
 fn hide_constraint_glyphs_f9(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::common_steps::when_press_f9(world);
+    }
     common::set_all_glyphs(world, false);
 }
 

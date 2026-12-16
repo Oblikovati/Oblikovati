@@ -13,6 +13,7 @@ mod shell_ui;
 mod shell_views;
 mod sketch;
 mod sketch3d;
+mod sketch_brep_projection;
 mod sketch_dimensions;
 mod sketch_drag;
 mod sketch_drag_policy;
@@ -23,6 +24,7 @@ mod sketch_shapes;
 mod sketch_transform;
 mod transactions;
 mod updater;
+pub(crate) mod views_selection;
 
 use crate::workspace::Workspace;
 use oblikovati_api::{Error, client::Caller, wire::*};
@@ -123,6 +125,7 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         let mut methods = BTreeSet::new();
         insert_domain_methods(&mut methods);
         insert_shell_methods(&mut methods);
+        insert_all(&mut methods, views_selection::METHODS);
         methods.into_iter().collect()
     }
 
@@ -216,6 +219,7 @@ fn dispatch_shell_state(
         .or_else(|| shell_prefs::try_dispatch(ws, method, request))
         .or_else(|| shell_ui::try_dispatch(ws, method, request))
         .or_else(|| shell_views::try_dispatch(ws, method, request))
+        .or_else(|| views_selection::try_dispatch(ws, method, request))
         .unwrap_or_else(|| {
             Err(Error(format!(
                 "unsupported workspace wire method {method:?}"

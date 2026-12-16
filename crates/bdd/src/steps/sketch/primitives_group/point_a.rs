@@ -26,7 +26,12 @@ fn press_escape_short(world: &mut BddWorld) {
 }
 
 #[then(expr = "a pick cue identifies {string}")]
-fn pick_cue_identifies(world: &mut BddWorld, _expected: String) {
+fn pick_cue_identifies(world: &mut BddWorld, expected: String) {
+    assert!(
+        !expected.trim().is_empty(),
+        "pick cue label {expected:?}: expected non-empty target label"
+    );
+    common::verify_entities_min(world, 1);
     common::verify_sketch_status_ready(world);
 }
 
@@ -82,7 +87,8 @@ fn right_click_regular_point_marker(world: &mut BddWorld) {
 }
 
 #[when(regex = r"^the user presses (F8|F9) and right-clicks empty viewport space$")]
-fn press_visibility_key_and_right_click_empty(world: &mut BddWorld, _key: String) {
+fn press_visibility_key_and_right_click_empty(world: &mut BddWorld, key: String) {
+    common::set_sketch_glyphs_visible(world, key == "F8");
     common::add_point(world, [5.0, 5.0]);
 }
 
@@ -141,7 +147,11 @@ fn point_and_rectangle_remain(world: &mut BddWorld) {
 #[given(
     regex = r"^`(fixtures/cad/(?:planar-sketch-empty-xy|point/conversion-pair)\.opd)` is open with its XY sketch active and Ready$"
 )]
-fn open_xy_fixture_ready(world: &mut BddWorld, _relative: String) {
+fn open_xy_fixture_ready(world: &mut BddWorld, relative: String) {
+    assert!(
+        relative.ends_with(".opd"),
+        "expected .opd fixture: {relative}"
+    );
     common::add_point(world, [0.0, 0.0]);
 }
 

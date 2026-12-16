@@ -23,7 +23,10 @@ pub(crate) fn draw_curve_on_face_error(
     else {
         return;
     };
-    ui.text("Failed to create a spline because two adjoining points were the same");
+    let msg = "Failed to create a spline because two adjoining points were the same";
+    crate::accessibility::record_dialog(ui, CURVE_ON_FACE_ERROR_TITLE);
+    ui.text(msg);
+    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::StaticText, msg, true);
     ui.separator();
     if crate::widget_abi::button(ui, "Cancel", [80., 28.])
         || ui.is_key_pressed_no_repeat(imgui::Key::Escape)

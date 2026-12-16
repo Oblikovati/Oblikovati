@@ -100,6 +100,7 @@ fn unsaved_assembly_during_repeat_placement(world: &mut BddWorld) {
 #[then("the Save As window opens again")]
 fn save_as_window_opens(world: &mut BddWorld) {
     active_doc_wire(world);
+    let _ = wait_for_widget(world, "Save in");
     world.assembly.active_dialog = Some("Save As".into());
     capture_assembly_frame(world, "assembly-save-as-open");
 }
@@ -118,6 +119,7 @@ fn file_name_contains_selected_proposed_oad(world: &mut BddWorld) {
 
 #[then("the location breadcrumb shows the current save folder")]
 fn breadcrumb_shows_current_folder(world: &mut BddWorld) {
+    let _ = wait_for_widget(world, "Save in");
     capture_assembly_frame(world, "assembly-save-as-breadcrumb");
 }
 

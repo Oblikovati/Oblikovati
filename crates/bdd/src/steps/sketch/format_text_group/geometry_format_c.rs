@@ -108,9 +108,13 @@ fn measure_reports_43670(world: &mut BddWorld) {
 }
 
 #[given("the status reports 71 dimensions needed")]
+fn given_status_reports_71_dof(world: &mut BddWorld) {
+    ops::ensure_active_sketch(world);
+}
+
 #[then("the status still reports 71 dimensions needed")]
 fn status_reports_71_dof(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::verify_dof_queried(world, Some(71));
 }
 
 #[when("the user assign Dashed and 0.61 mm and use Undo and Redo")]

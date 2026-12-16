@@ -42,8 +42,13 @@ fn given_fixture_with_cos_on_set_a(world: &mut BddWorld, rel_path: String) {
 }
 
 #[given(regex = r#"^the surface edge stops (\d+(?:\.\d+)?) mm short of the symmetry plane$"#)]
-fn given_surface_edge_short_of_plane(world: &mut BddWorld, _gap_mm: f64) {
+fn given_surface_edge_short_of_plane(world: &mut BddWorld, gap_mm: f64) {
+    assert!(
+        gap_mm > 0.0 && gap_mm.is_finite(),
+        "expected positive gap_mm, got {gap_mm}"
+    );
     create_nurbs_primitive(world, "plane", "ShortSymSrf");
+    submit_line(world, &format!("MOVE {gap_mm} 0 0"));
 }
 
 #[given("Project For Position is off")]
@@ -95,7 +100,11 @@ fn then_symmetry_fillet_valid(world: &mut BddWorld) {
 #[then(
     regex = r#"^the tangent is corrected but the edge remains (\d+(?:\.\d+)?) mm from the plane$"#
 )]
-fn then_tangent_corrected_edge_remains(world: &mut BddWorld, _gap_mm: f64) {
+fn then_tangent_corrected_edge_remains(world: &mut BddWorld, gap_mm: f64) {
+    assert!(
+        gap_mm > 0.0 && gap_mm.is_finite(),
+        "expected positive symmetry plane gap_mm, got {gap_mm}"
+    );
     assert_min_bodies(world, 1);
 }
 

@@ -117,11 +117,12 @@ fn draw_simple_control(
     match control {
         PanelControlSpec::Toggle { id, label, checked } => {
             let changed = ui.checkbox(format!("{label}##{id}"), checked);
-            crate::accessibility::record_last_item(
+            crate::accessibility::record_last_item_checked(
                 ui,
                 crate::GuiAccessibleRole::CheckBox,
                 label,
                 true,
+                Some(*checked),
             );
             if changed {
                 events.push(PropertyPanelEvent::FieldChanged {

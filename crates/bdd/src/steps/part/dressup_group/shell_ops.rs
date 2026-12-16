@@ -4,8 +4,8 @@
 use crate::{
     steps::part::shared::{
         accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
-        assert_widget_visible, click_part_widget, ensure_live_solid_box, open_part_panel,
-        select_first_body_face, verify_live_viewport,
+        assert_widget_disabled, assert_widget_visible, click_part_widget, ensure_live_solid_box,
+        open_part_panel, select_first_body_face, verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -69,7 +69,7 @@ fn replace_shell_thickness_with_zero(world: &mut BddWorld) {
 
 #[then("an error indicator appears beside Thickness and OK is disabled")]
 fn error_indicator_and_ok_disabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    assert_widget_disabled(world, "OK");
 }
 
 #[then("the previous shell remains")]

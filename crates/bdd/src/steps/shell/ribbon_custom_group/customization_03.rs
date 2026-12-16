@@ -278,6 +278,9 @@ fn import_exported_settings(world: &mut BddWorld) {
 #[then("the import chooser closes")]
 #[then("the file picker closes")]
 fn import_closed(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::common_steps::then_file_picker_or_dialog_absent(world);
+    }
     assert_commands_available(world);
     assert_a11y_active(world);
 }

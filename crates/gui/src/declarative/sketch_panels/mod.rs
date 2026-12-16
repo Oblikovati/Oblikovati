@@ -311,7 +311,27 @@ impl SketchPanelKind {
     pub const fn viewport_prompt(self) -> &'static str {
         SKETCH_PANEL_META[self as usize].3
     }
+
+    /// Build a complete, non-empty declarative [`oblikovati_command_core::PropertyPanelSpec`]
+    /// with typed controls for this 2D Sketch tool panel.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::ToolLaunchMode;
+    /// use oblikovati_gui::SketchPanelKind;
+    /// let spec = SketchPanelKind::Offset.default_panel_spec(ToolLaunchMode::Create);
+    /// assert!(!spec.sections.is_empty());
+    /// ```
+    pub fn default_panel_spec(
+        self,
+        mode: oblikovati_command_core::ToolLaunchMode,
+    ) -> oblikovati_command_core::PropertyPanelSpec {
+        spec::build_panel_spec(self, mode)
+    }
 }
 
 mod interaction;
-pub use interaction::{SketchHudField, SketchPanelInteraction, SketchViewportAction};
+mod spec;
+pub use interaction::{
+    SketchHudField, SketchPanelInteraction, SketchViewportAction, format_panel_value,
+};

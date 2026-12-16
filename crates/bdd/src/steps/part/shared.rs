@@ -2,123 +2,28 @@
 //! Shared black-box Part helpers and deduplicated cross-suite Solid-Model steps (#4305).
 
 use crate::{
-    a11y::find_widget_by_name,
-    steps::shell::{capture_and_verify_vulkan_frame, open_pinned_in_live_window},
+    a11y::{collect_accessible_text, find_widget_by_name},
+    steps::shell::capture_and_verify_vulkan_frame,
     world::BddWorld,
 };
 use cucumber::then;
 use oblikovati_api::{
     json::{EmptyObject, JsonValue},
     wire::{
-        AddFeatureArgs, AddSketchEntityArgs, BodyPhysicalPropertiesArgs, CreateDocumentArgs,
-        CreateSketchArgs, ExecuteCommandArgs, ModelHealthArgs, ResolveThreadArgs, SelectArgs,
-        ThreadTableQueryArgs, ValidateBodyArgs,
+        AddFeatureArgs, BodyPhysicalPropertiesArgs, ExecuteCommandArgs, ModelHealthArgs,
+        ResolveThreadArgs, SelectArgs, ThreadTableQueryArgs, ValidateBodyArgs,
     },
 };
-use serde_json::{Value, json};
+use serde_json::Value;
+
+pub(super) use super::shared_fixtures::{
+    ensure_live_conical_solid, ensure_live_part, ensure_live_sketch_rect, ensure_live_solid_box,
+    open_part_fixture,
+};
 
 #[then("accepting reduces the part volume")]
 fn then_accepting_reduces_part_volume(world: &mut BddWorld) {
     assert_volume_reduced(world);
-}
-
-/// Ensure a live `oblikovati` process is running with an active Part document.
-pub(super) fn ensure_live_part(world: &mut BddWorld) {
-    if world.process.is_some() {
-        return;
-    }
-    world.launch_app(&[]).expect("launch live oblikovati");
-    world
-        .client()
-        .expect("wire client")
-        .documents()
-        .create(&CreateDocumentArgs {
-            type_: "part".into(),
-            name: "BddPart".into(),
-            ..Default::default()
-        })
-        .expect("documents.create(part)");
-}
-
-/// Open a pinned Part fixture in a live window and verify its model tree loads.
-pub(super) fn open_part_fixture(world: &mut BddWorld, relative: &str) {
-    open_pinned_in_live_window(world, relative);
-    let tree = world
-        .client()
-        .expect("wire client")
-        .model()
-        .tree()
-        .expect("model.tree");
-    assert!(
-        !tree.document.is_empty(),
-        "expected loaded Part document name"
-    );
-    snapshot_primary_body_metrics(world);
-}
-
-/// Ensure the active Part has at least one valid solid body, authoring a 20 mm cube if empty.
-pub(super) fn ensure_live_solid_box(world: &mut BddWorld) {
-    ensure_live_part(world);
-    let bodies = world
-        .client()
-        .expect("wire client")
-        .body()
-        .list(&EmptyObject::default())
-        .expect("body.list");
-    if bodies.bodies.is_some_and(|list| !list.is_empty()) {
-        snapshot_primary_body_metrics(world);
-        return;
-    }
-    let sid = ensure_live_sketch_rect(world);
-    add_feature_wire(
-        world,
-        "extrude",
-        json!({ "sketchIndex": sid, "distance": "20 mm" }),
-    );
-    snapshot_primary_body_metrics(world);
-}
-
-/// Ensure an active 2D rectangular sketch exists on XY and return its sketch index.
-pub(super) fn ensure_live_sketch_rect(world: &mut BddWorld) -> i64 {
-    ensure_live_part(world);
-    if let Some(sid) = world.sketch.active_sketch_index {
-        return sid;
-    }
-    let sid = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .create(&CreateSketchArgs {
-            plane: "xy".into(),
-            ..Default::default()
-        })
-        .expect("sketch.create(xy)")
-        .sketch_index;
-    draw_rect_entities(world, sid, 20.0, 20.0);
-    world.sketch.active_sketch_index = Some(sid);
-    world.sketch.entity_count = 4;
-    sid
-}
-
-fn draw_rect_entities(world: &BddWorld, sid: i64, w: f64, h: f64) {
-    let client = world.client().expect("wire client");
-    let segs = [
-        ([0.0, 0.0], [w, 0.0]),
-        ([w, 0.0], [w, h]),
-        ([w, h], [0.0, h]),
-        ([0.0, h], [0.0, 0.0]),
-    ];
-    for (p0, p1) in segs {
-        client
-            .sketch()
-            .add_entity(&AddSketchEntityArgs {
-                sketch_index: sid,
-                kind: "line".into(),
-                points: Some(vec![Some(vec![p0[0], p0[1]]), Some(vec![p1[0], p1[1]])]),
-                ..Default::default()
-            })
-            .expect("sketch.addEntity(line)");
-    }
 }
 
 /// Execute a Part command ID over the public wire API to activate its declarative panel/tool.
@@ -132,48 +37,36 @@ pub(super) fn open_part_panel(world: &mut BddWorld, command_id: &str, panel_titl
             id: command_id.into(),
         })
         .unwrap_or_else(|e| panic!("commands.execute({command_id}) failed: {e}"));
-    assert!(res.ok, "commands.execute({command_id}) must return ok=true");
-    world.part.active_dialog = Some(panel_title.to_owned());
+    assert!(
+        res.ok,
+        "commands.execute({command_id}) for {panel_title:?} must return ok=true"
+    );
 }
 
-/// Dismiss the active Part panel via real OS Escape key tap (or wire command on non-Linux).
+/// Dismiss the active Part panel via real cross-platform OS Escape key tap.
 pub(super) fn cancel_part_panel(world: &mut BddWorld) {
     tap_part_key(world, "Escape");
-    world.part.active_dialog = None;
 }
 
-/// Confirm the active Part panel via real OS Return key tap.
+/// Confirm the active Part panel via real cross-platform OS Return key tap.
 pub(super) fn accept_part_panel(world: &mut BddWorld) {
     tap_part_key(world, "Return");
-    world.part.active_dialog = None;
 }
 
-/// Tap a named OS key into the live window.
+/// Tap a named OS key into the live window via cross-platform `BddWorld::tap_key`.
 pub(super) fn tap_part_key(world: &mut BddWorld, key: &str) {
     ensure_live_part(world);
-    #[cfg(target_os = "linux")]
     world
         .tap_key(key)
         .unwrap_or_else(|e| panic!("tap_key({key}) failed: {e}"));
-    #[cfg(not(target_os = "linux"))]
-    {
-        let _ = key;
-        panic!("tap_part_key requires Linux X11 native OS input");
-    }
 }
 
-/// Type printable ASCII text into the focused live window control.
+/// Type printable ASCII text into the focused live window control via cross-platform `BddWorld::type_text`.
 pub(super) fn type_part_text(world: &mut BddWorld, text: &str) {
     ensure_live_part(world);
-    #[cfg(target_os = "linux")]
     world
         .type_text(text)
         .unwrap_or_else(|e| panic!("type_text({text:?}) failed: {e}"));
-    #[cfg(not(target_os = "linux"))]
-    {
-        let _ = text;
-        panic!("type_part_text requires Linux X11 native OS input");
-    }
 }
 
 /// Locate an accessible widget via live AccessKit AT-SPI and left-click it.
@@ -200,6 +93,45 @@ pub(super) fn assert_widget_visible(world: &BddWorld, label: &str) {
     assert!(
         !node.name.is_empty(),
         "accessible widget {label:?} must carry a label"
+    );
+}
+
+/// Assert an accessible widget is visible and currently enabled in live AccessKit.
+pub(super) fn assert_widget_enabled(world: &BddWorld, label: &str) {
+    let node = world
+        .find_widget(label)
+        .unwrap_or_else(|e| panic!("expected enabled widget {label:?}: {e}"));
+    assert!(node.enabled, "expected widget {label:?} to be enabled");
+}
+
+/// Assert an accessible widget is visible and currently disabled in live AccessKit.
+pub(super) fn assert_widget_disabled(world: &BddWorld, label: &str) {
+    let node = world
+        .find_widget(label)
+        .unwrap_or_else(|e| panic!("expected disabled widget {label:?}: {e}"));
+    assert!(!node.enabled, "expected widget {label:?} to be disabled");
+}
+
+/// Assert that `needle` appears (case-insensitively) in the live accessible UI text.
+pub(super) fn assert_text_visible(world: &BddWorld, needle: &str) {
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let text = collect_accessible_text(&nodes);
+    assert!(
+        text.to_ascii_lowercase()
+            .contains(&needle.to_ascii_lowercase()),
+        "expected visible UI text containing {needle:?}, got: {text:?}"
+    );
+}
+
+/// Assert that `needle` does not appear in the live accessible UI text.
+pub(super) fn assert_text_absent(world: &BddWorld, needle: &str) {
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let text = collect_accessible_text(&nodes);
+    assert!(
+        !text
+            .to_ascii_lowercase()
+            .contains(&needle.to_ascii_lowercase()),
+        "expected UI text NOT to contain {needle:?}, got: {text:?}"
     );
 }
 
@@ -233,27 +165,38 @@ pub(super) fn add_feature_wire(world: &mut BddWorld, kind: &str, params: Value) 
     id
 }
 
-/// Snapshot primary body volume, surface area, and face count from real wire queries.
+/// Snapshot primary body volume and surface area from real wire queries.
 pub(super) fn snapshot_primary_body_metrics(world: &mut BddWorld) {
-    let client = world.client().expect("wire client");
-    let bodies = client
+    if !has_primary_body(world) {
+        return;
+    }
+    let (vol_mm3, area_mm2) = primary_body_vol_and_area_mm(world);
+    world.part.last_volume_cm3 = Some(vol_mm3 / 1000.0);
+    world.part.last_area_cm2 = Some(area_mm2 / 100.0);
+}
+
+fn has_primary_body(world: &BddWorld) -> bool {
+    world
+        .client()
+        .expect("wire client")
         .body()
         .list(&EmptyObject::default())
-        .expect("body.list");
-    let Some(first) = bodies.bodies.unwrap_or_default().into_iter().next() else {
-        return;
-    };
-    let args = BodyPhysicalPropertiesArgs {
-        body_index: 0,
-        ..Default::default()
-    };
-    let props = client
+        .expect("body.list")
+        .bodies
+        .is_some_and(|b| !b.is_empty())
+}
+
+fn primary_body_vol_and_area_mm(world: &BddWorld) -> (f64, f64) {
+    let props = world
+        .client()
+        .expect("wire client")
         .body()
-        .physical_properties(&args)
+        .physical_properties(&BodyPhysicalPropertiesArgs {
+            body_index: 0,
+            ..Default::default()
+        })
         .expect("body.physicalProperties");
-    world.part.last_face_count = Some(first.faces);
-    world.part.last_volume_cm3 = Some(props.volume_mm3 / 1000.0);
-    world.part.last_area_cm2 = Some(props.surface_area_mm2 / 100.0);
+    (props.volume_mm3, props.surface_area_mm2)
 }
 
 /// Assert the primary solid body exists, validates cleanly, and has positive analytic volume/area.
@@ -293,16 +236,7 @@ fn validate_primary_body(world: &BddWorld) {
 /// Assert the primary body volume strictly decreased relative to the last recorded baseline.
 pub(super) fn assert_volume_reduced(world: &mut BddWorld) {
     let previous = world.part.last_volume_cm3;
-    let props = world
-        .client()
-        .expect("wire client")
-        .body()
-        .physical_properties(&BodyPhysicalPropertiesArgs {
-            body_index: 0,
-            ..Default::default()
-        })
-        .expect("body.physicalProperties");
-    let current = props.volume_mm3 / 1000.0;
+    let current = primary_body_vol_and_area_mm(world).0 / 1000.0;
     assert!(current > 0.0, "expected remaining solid volume > 0");
     if let Some(prev) = previous {
         assert!(
@@ -356,7 +290,6 @@ pub(super) fn select_first_body_face(world: &mut BddWorld) -> String {
             ..Default::default()
         })
         .expect("model.select(face)");
-    world.part.selected_entities = vec![key.clone()];
     key
 }
 
@@ -372,7 +305,6 @@ pub(super) fn select_first_body_edge(world: &mut BddWorld) -> String {
             ..Default::default()
         })
         .expect("model.select(edge)");
-    world.part.selected_entities = vec![key.clone()];
     key
 }
 
@@ -399,7 +331,29 @@ fn first_body_ref_key(world: &BddWorld, want_face: bool) -> String {
 
 /// Query thread table designations over `threads.tableQuery` and assert non-empty results.
 pub(super) fn assert_thread_table_has_size(world: &BddWorld, thread_type: &str, size: &str) {
-    let res = world
+    let designations = query_thread_designations(world, thread_type, size);
+    assert!(
+        !designations.is_empty(),
+        "expected thread designations for {thread_type} {size}"
+    );
+}
+
+/// Query thread table designations and assert `expected_designation` is present for `size`.
+pub(super) fn assert_thread_table_has_designation(
+    world: &BddWorld,
+    thread_type: &str,
+    size: &str,
+    expected_designation: &str,
+) {
+    let designations = query_thread_designations(world, thread_type, size);
+    assert!(
+        designations.iter().any(|d| d == expected_designation),
+        "expected {expected_designation:?} in {thread_type} {size} designations {designations:?}"
+    );
+}
+
+fn query_thread_designations(world: &BddWorld, thread_type: &str, size: &str) -> Vec<String> {
+    world
         .client()
         .expect("wire client")
         .threads()
@@ -408,11 +362,9 @@ pub(super) fn assert_thread_table_has_size(world: &BddWorld, thread_type: &str, 
             nominal_size: size.into(),
             ..Default::default()
         })
-        .expect("threads.tableQuery");
-    assert!(
-        res.designations.is_some_and(|d| !d.is_empty()),
-        "expected thread designations for {thread_type} {size}"
-    );
+        .expect("threads.tableQuery")
+        .designations
+        .unwrap_or_default()
 }
 
 /// Resolve a thread designation via `threads.resolve` and verify positive major diameter and pitch.

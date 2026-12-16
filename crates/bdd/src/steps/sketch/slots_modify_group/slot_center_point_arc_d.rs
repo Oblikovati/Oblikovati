@@ -49,7 +49,7 @@ fn select_center_of_center_arc_returns(world: &mut BddWorld) {
 
 #[then("the profile remains and Ready reports 51 dimensions needed")]
 fn profile_remains_ready_51_dof(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }
 
 #[given("the sketch contains a fully constrained straight-slot contour")]
@@ -84,7 +84,7 @@ fn prompt_returns_to_select_center(world: &mut BddWorld) {
 
 #[then("the contour remains and the status reports 5 dimensions needed")]
 fn contour_remains_5_dof(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }
 
 #[when("the user measures its cap, construction center arc and outer side curve")]
@@ -131,5 +131,5 @@ fn wide_contour_disappears_straight_slot_remains(world: &mut BddWorld) {
 
 #[then("the wide contour returns and the status reports 5 dimensions needed")]
 fn wide_contour_returns_5_dof(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }

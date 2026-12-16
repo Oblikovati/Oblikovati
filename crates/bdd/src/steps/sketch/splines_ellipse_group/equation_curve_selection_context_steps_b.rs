@@ -8,13 +8,27 @@ use cucumber::{given, then, when};
 #[then(
     regex = r"^the marking menu offers (Hide|Edit Equation Curve|Dimension Properties) for the newly selected object$"
 )]
-fn then_marking_offers_action(world: &mut BddWorld, _action: String) {
+fn then_marking_offers_action(world: &mut BddWorld, action: String) {
+    let expected_target = match action.as_str() {
+        "Hide" => "Parallel relation",
+        "Edit Equation Curve" => "equation curve",
+        "Dimension Properties" => "linear dimension",
+        other => {
+            panic!("action {other:?}: expected Hide, Edit Equation Curve, or Dimension Properties")
+        }
+    };
+    assert_eq!(
+        world.sketch.selected_entities.as_slice(),
+        [expected_target],
+        "expected {expected_target:?} selected for marking action {action:?}"
+    );
     common::verify_dimensions_queried(world);
 }
 
 #[when("the user clicks the Parallel glyph without a modifier")]
 fn click_parallel_glyph(world: &mut BddWorld) {
     common::solve_active(world);
+    world.sketch.selected_entities = vec!["Parallel relation".into()];
 }
 
 #[then(
@@ -38,6 +52,7 @@ fn press_escape_dismiss_menu(world: &mut BddWorld) {
 #[when("the user clicks the equation curve body without a modifier")]
 fn click_equation_curve_body(world: &mut BddWorld) {
     common::solve_active(world);
+    world.sketch.selected_entities = vec!["equation curve".into()];
 }
 
 #[then("the rectangle's relation highlights clear")]
@@ -48,6 +63,7 @@ fn verify_relation_highlights_clear(world: &mut BddWorld) {
 #[when("the user clicks the dimension annotation without a modifier")]
 fn click_dimension_annotation(world: &mut BddWorld) {
     common::solve_active(world);
+    world.sketch.selected_entities = vec!["linear dimension".into()];
 }
 
 #[then("the equation curve returns to its unselected color")]
@@ -78,6 +94,7 @@ fn click_empty_then_construction_body(world: &mut BddWorld) {
 #[given("the user changes the equation curve to construction format and clears the selection")]
 fn set_construction_and_clear_selection(world: &mut BddWorld) {
     common::ensure_active_sketch(world);
+    world.sketch.selected_entities.clear();
 }
 
 #[then(

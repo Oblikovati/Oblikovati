@@ -28,7 +28,11 @@ fn then_scene_returns_to_checkpointed_state(world: &mut BddWorld) {
 #[given(regex = r#"^Max File before Overwrite is (\d+) and one user-named checkpoint exists$"#)]
 fn given_max_overwrite_and_user_checkpoint(world: &mut BddWorld, max_files: usize) {
     ensure_live_part(world);
-    let _ = max_files;
+    assert!(max_files > 0);
+    world
+        .sketch
+        .counters
+        .insert("max_overwrite_files".into(), max_files);
 }
 
 #[when("three auto checkpoints are written")]

@@ -212,8 +212,8 @@ impl_desktop_owner! {
         ray: [[f64; 3]; 2],
         tol: f64,
     ) -> Result<Option<bool>, String> {
-        let Some((hits, sketch_name, hit_other_3d, _)) =
-            self.probe_spatial_ready_hits(document, sketch_id, ray, tol, true, false)?
+        let Some((hits, sketch_name, hit_other_3d, overlap_pos)) =
+            self.probe_spatial_ready_hits(document, sketch_id, ray, tol, true, true)?
         else {
             return Ok(Some(false));
         };
@@ -221,6 +221,7 @@ impl_desktop_owner! {
         let st = &mut self.create_features.spatial_sketch.line;
         st.last_pick_ray = Some(ray);
         st.clear_all_selections();
+        st.arc.context_overlap_pos = overlap_pos;
         st.pick_cue = None;
         if let Some(hid) = hits.helix.diameter {
             st.helix.selected_helix_diameter = Some((sketch_id, hid));
@@ -291,21 +292,32 @@ impl_desktop_owner! {
             .flatten();
         let overlap_pos = check_overlap
             .then(|| {
-                hits.point.and_then(|(_, pt_pos)| {
-                    let on_arc = spatial
-                        .arcs()
-                        .iter()
-                        .any(|arc| point_distance_to_arc(pt_pos, spatial, arc) <= tol);
-                    let on_spline = spatial.splines().iter().any(|sp| {
-                        super::spline::ops::point_distance_to_spline(pt_pos, spatial, sp) <= tol
-                    });
-                    let on_line = spatial.lines().iter().any(|line| {
-                        spatial
-                            .line_endpoints(line)
-                            .is_some_and(|(a, b)| point_distance_to_segment(pt_pos, a, b) <= tol)
-                    });
-                    (on_arc || on_spline || on_line).then_some(pt_pos)
-                })
+                hits.point
+                    .and_then(|(_, pt_pos)| {
+                        let on_arc = spatial
+                            .arcs()
+                            .iter()
+                            .any(|arc| point_distance_to_arc(pt_pos, spatial, arc) <= tol);
+                        let on_spline = spatial.splines().iter().any(|sp| {
+                            super::spline::ops::point_distance_to_spline(pt_pos, spatial, sp) <= tol
+                        });
+                        let on_line = spatial.lines().iter().any(|line| {
+                            spatial
+                                .line_endpoints(line)
+                                .is_some_and(|(a, b)| point_distance_to_segment(pt_pos, a, b) <= tol)
+                        });
+                        let on_eq = spatial.equation_curves().iter().any(|c| {
+                            super::line::equation_curve::point_distance_to_equation_curve(
+                                pt_pos, c,
+                            ) <= tol
+                        });
+                        (on_arc || on_spline || on_line || on_eq).then_some(pt_pos)
+                    })
+                    .or_else(|| {
+                        hits.equation_curve
+                            .filter(|_| hits.planar.is_some())
+                            .map(|(_, pos)| pos)
+                    })
             })
             .flatten();
         Ok(Some((hits, sketch_name, hit_other_3d, overlap_pos)))
@@ -370,6 +382,10 @@ impl_desktop_owner! {
                 hits.point.is_none() && st.arc.selected_arc != Some((sketch_id, *id))
             }) {
                 st.arc.hovered_arc = Some((sketch_id, id));
+            } else if let Some((id, _)) = hits.equation_curve.filter(|(id, _)| {
+                hits.point.is_none() && st.equation_curve.selected_curve != Some((sketch_id, *id))
+            }) {
+                st.equation_curve.hovered_curve = Some((sketch_id, id));
             } else if let Some((id, _)) = hits
                 .point
                 .filter(|(id, _)| st.arc.selected_point != Some((sketch_id, *id)))
@@ -444,6 +460,9 @@ fn apply_ready_hit_selection(
     } else if let Some((eid, pos)) = hits.equation_curve {
         st.equation_curve.selected_curve = Some((sketch_id, eid));
         st.arc.last_pick_pos = Some(pos);
+        if let Some(name) = cue_sketch_name {
+            st.pick_cue = Some(format!("1. Curve ({name})"));
+        }
     } else if let Some((hid, pos)) = hits.helix.body {
         st.helix.selected_helix = Some((sketch_id, hid));
         st.arc.last_pick_pos = Some(pos);

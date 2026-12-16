@@ -6,12 +6,14 @@ use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[then(regex = r"^the dialog displays ([0-9]+) Dimensions Required$")]
-fn then_dialog_displays_dof(world: &mut BddWorld, _expected: usize) {
+fn then_dialog_displays_dof(world: &mut BddWorld, expected: usize) {
+    ops::verify_dof_within_bound(world, expected);
     ops::assert_dimensions_present(world);
 }
 
 #[then(regex = r"^Dimensions Required (?:displays|becomes|returns to|remains) ([0-9]+)$")]
-fn then_dimensions_required(world: &mut BddWorld, _expected: usize) {
+fn then_dimensions_required(world: &mut BddWorld, expected: usize) {
+    ops::verify_dof_within_bound(world, expected);
     ops::assert_dimensions_present(world);
 }
 

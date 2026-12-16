@@ -32,108 +32,20 @@ const PORTED_SKETCH: &[PortedScenario] = &[PortedScenario {
     feature_rel: "degrees-of-freedom/scenario.feature",
     scenario_name: "degrees-of-freedom-01 Show indicators on a rectangle",
 }];
-const PORTED_SOLID_MODEL: &[PortedScenario] = &[PortedScenario {
-    feature_rel: "projection-fixtures/projection-fixtures.feature",
-    scenario_name: "solid-projection-fixture-01 Prepare a rectangular source",
-}];
-const PORTED_ASSEMBLY: &[PortedScenario] = &[PortedScenario {
-    feature_rel: "assembly-document-basics/assembly-document-basics.feature",
-    scenario_name: "Switch between open assembly documents with unique tab names",
-}];
-const PORTED_DRAWING: &[PortedScenario] = &[
+const PORTED_ADVANCED_SURFACING: &[PortedScenario] = &[
     PortedScenario {
-        feature_rel: "sheets/sheets.feature",
-        scenario_name: "Add a sheet and activate the first sheet",
+        feature_rel: "subdiv-primitives/subdiv-primitives.feature",
+        scenario_name: "subdiv-primitives-01 Subdiv Primitives primary behavior",
     },
     PortedScenario {
-        feature_rel: "sheets/sheets.feature",
-        scenario_name: "Inspect a sheet in the drawing browser",
+        feature_rel: "surface-from-subdiv/surface-from-subdiv.feature",
+        scenario_name: "surface-from-subdiv-01 Convert to NURBS primary behavior",
     },
     PortedScenario {
-        feature_rel: "auxiliary-view/auxiliary-view.feature",
-        scenario_name: "Place an auxiliary view from a linear edge",
-    },
-    PortedScenario {
-        feature_rel: "base-view/base-view.feature",
-        scenario_name: "An unsaved source must be saved before placing a view",
-    },
-    PortedScenario {
-        feature_rel: "baseline-dimension/baseline-dimension.feature",
-        scenario_name: "Start baseline dimension geometry selection",
-    },
-    PortedScenario {
-        feature_rel: "baseline-dimension-set/baseline-dimension-set.feature",
-        scenario_name: "Select geometry and place a baseline dimension set",
-    },
-    PortedScenario {
-        feature_rel: "break-out/break-out.feature",
-        scenario_name: "Create the boundary sketch after starting Break Out",
-    },
-    PortedScenario {
-        feature_rel: "break-view/break-view.feature",
-        scenario_name: "Create a break in a projected view without propagating it",
-    },
-    PortedScenario {
-        feature_rel: "crop-view/crop-view.feature",
-        scenario_name: "Crop a view using a rectangle",
-    },
-    PortedScenario {
-        feature_rel: "detail-view/detail-view.feature",
-        scenario_name: "Define a circular detail and place it",
-    },
-    PortedScenario {
-        feature_rel: "drawing-view-shared/drawing-view-shared.feature",
-        scenario_name: "Reopen a placed drawing view for editing",
-    },
-    PortedScenario {
-        feature_rel: "general-dimension/general-dimension.feature",
-        scenario_name: "Start a general dimension",
-    },
-    PortedScenario {
-        feature_rel: "general-table/general-table.feature",
-        scenario_name: "Configure and place an empty table",
-    },
-    PortedScenario {
-        feature_rel: "leader-text/leader-text.feature",
-        scenario_name: "Place a note with an edge-attached leader",
-    },
-    PortedScenario {
-        feature_rel: "ordinate-dimension/ordinate-dimension.feature",
-        scenario_name: "Place ordinate dimensions from a view origin",
-    },
-    PortedScenario {
-        feature_rel: "ordinate-dimension-set/ordinate-dimension-set.feature",
-        scenario_name: "Place an ordinate set from an existing origin",
-    },
-    PortedScenario {
-        feature_rel: "overlay-view/overlay-view.feature",
-        scenario_name: "Open overlay settings for a placed view",
-    },
-    PortedScenario {
-        feature_rel: "projected-view/projected-view.feature",
-        scenario_name: "Place a projected view from the parent view menu",
-    },
-    PortedScenario {
-        feature_rel: "section-view/section-view.feature",
-        scenario_name: "Define a straight section line and open the section view form",
-    },
-    PortedScenario {
-        feature_rel: "slice-view/slice-view.feature",
-        scenario_name: "Inspect Slice before choosing its line geometry",
-    },
-    PortedScenario {
-        feature_rel: "text-note/text-note.feature",
-        scenario_name: "Start placing text on a sheet",
+        feature_rel: "freeform-curve-blend/freeform-curve-blend.feature",
+        scenario_name: "freeform-curve-blend-01 Freeform Curve Blend primary behavior",
     },
 ];
-const PORTED_SKETCH3D: &[PortedScenario] = &[PortedScenario {
-    feature_rel: "smooth-g2/smooth-g2.feature",
-    scenario_name: "Find Smooth (G2) in the 3D Sketch command search results",
-}];
-const PORTED_ADVANCED_SURFACING: &[PortedScenario] = &[PortedScenario {
-    feature_rel: "01-surface-creation/skin-loft.feature",
-    scenario_name: "Create a skin surface across two section curves",
-}];
 
 impl BddArea {
     /// All seven first-class BDD areas — zero areas skipped, including `solid-model` and
@@ -192,6 +104,20 @@ impl BddArea {
         }
     }
 
+    /// Return `true` when this area executes all pinned `.feature` scenarios without a subset gate.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_bdd::BddArea;
+    /// assert!(BddArea::Sketch3d.runs_full_area());
+    /// ```
+    pub const fn runs_full_area(self) -> bool {
+        matches!(
+            self,
+            Self::Drawing | Self::Assembly | Self::Sketch3d | Self::SolidModel
+        )
+    }
+
     /// Pinned `MCAD-Scenarios` scenarios currently ported to strict black-box `crates/bdd` (#4298).
     ///
     /// # Example
@@ -203,10 +129,7 @@ impl BddArea {
         match self {
             Self::Application => &[],
             Self::Sketch => PORTED_SKETCH,
-            Self::SolidModel => PORTED_SOLID_MODEL,
-            Self::Assembly => PORTED_ASSEMBLY,
-            Self::Drawing => PORTED_DRAWING,
-            Self::Sketch3d => PORTED_SKETCH3D,
+            Self::SolidModel | Self::Assembly | Self::Drawing | Self::Sketch3d => &[],
             Self::AdvancedSurfacing => PORTED_ADVANCED_SURFACING,
         }
     }
@@ -219,7 +142,7 @@ impl BddArea {
 /// use oblikovati_bdd::{BddArea, resolve_feature_path};
 /// use std::path::Path;
 /// let path = resolve_feature_path(Path::new("/tmp/missing"), BddArea::Sketch, None);
-/// assert_eq!(path, Path::new("/tmp/missing"));
+/// assert_eq!(path, Path::new("/tmp/missing/features/sketch"));
 /// ```
 pub fn resolve_feature_path(
     checkout_root: &Path,
@@ -242,7 +165,7 @@ fn resolve_area_base(checkout_root: &Path, area: BddArea) -> PathBuf {
     if direct.exists() {
         return direct;
     }
-    checkout_root.to_path_buf()
+    under_features
 }
 
 fn resolve_filtered_target(base: &Path, filter: &str) -> PathBuf {

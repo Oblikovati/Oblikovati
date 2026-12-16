@@ -65,6 +65,7 @@ impl CommandSearch {
             .hint("Type a command name...")
             .enter_returns_true(true)
             .build();
+        crate::accessibility::record_input(ui, "Search Commands", true);
         ui.separator();
         let needle = self.query.trim().to_ascii_lowercase();
         let mut first_action = None;
@@ -126,7 +127,14 @@ fn draw_enabled_matches(
             entry.label, entry.category, *row_idx
         );
         *row_idx += 1;
-        if ui.selectable(&row) {
+        let clicked = ui.selectable(&row);
+        crate::accessibility::record_last_item(
+            ui,
+            crate::GuiAccessibleRole::ListItem,
+            entry.label,
+            true,
+        );
+        if clicked {
             actions.push(action);
             ui.close_current_popup();
             return true;
@@ -144,5 +152,11 @@ fn draw_disabled_matches(ui: &Ui, list: Vec<&SearchableCommand>, row_idx: &mut u
         );
         *row_idx += 1;
         let _ = ui.selectable(&row);
+        crate::accessibility::record_last_item(
+            ui,
+            crate::GuiAccessibleRole::ListItem,
+            entry.label,
+            false,
+        );
     }
 }

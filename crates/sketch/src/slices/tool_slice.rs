@@ -43,18 +43,18 @@ impl SketchToolSlice {
         self.kind
     }
 
-    /// All 55 extended 2D sketch wire methods dispatched by [`Self::dispatch_extra_wire`].
+    /// All 60 extended 2D sketch and exchange wire methods dispatched by [`Self::dispatch_extra_wire`].
     pub const EXTRA_WIRE_METHODS: &'static [&'static str] = super::wire::EXTRA_WIRE_METHODS;
 
-    /// Dispatch any of the 55 extended 2D sketch wire methods against `sketches`.
+    /// Dispatch any of the 60 extended 2D sketch and exchange wire methods against `sketches`.
     ///
     /// # Example
     /// ```no_run
     /// use oblikovati_foundation::{DocumentGuid, RecipeIdAllocator, UnitsOfMeasure};
-    /// use oblikovati_sketch::{DocumentSketches, SketchToolSlice};
+    /// use oblikovati_sketch::{DocumentSketches, SketchToolSlice, SketchWireSession};
     /// let mut sketches = DocumentSketches::default();
     /// let mut alloc = RecipeIdAllocator::default();
-    /// let mut session = serde_json::Value::Null;
+    /// let mut session = SketchWireSession::default();
     /// let _ = SketchToolSlice::dispatch_extra_wire(
     ///     &mut sketches, &mut alloc, DocumentGuid::from_bytes([0; 16]),
     ///     UnitsOfMeasure::default(), &mut session, "sketch.list", b"{}",
@@ -65,19 +65,11 @@ impl SketchToolSlice {
         allocator: &mut oblikovati_foundation::RecipeIdAllocator,
         guid: oblikovati_foundation::DocumentGuid,
         units: oblikovati_foundation::UnitsOfMeasure,
-        session_state: &mut serde_json::Value,
+        session: &mut super::SketchWireSession,
         method: &str,
         request: &[u8],
     ) -> Option<Result<Vec<u8>, oblikovati_api::Error>> {
-        super::wire::dispatch_extra_wire(
-            sketches,
-            allocator,
-            guid,
-            units,
-            session_state,
-            method,
-            request,
-        )
+        super::wire::dispatch_extra_wire(sketches, allocator, guid, units, session, method, request)
     }
 }
 

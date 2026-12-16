@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber step definitions for `features/drawing/general-dimension/general-dimension.feature`.
 
-pub(crate) mod sheet_coords;
 mod style_and_menu_steps;
 mod style_steps;
 mod tolerance_steps;
@@ -9,17 +8,14 @@ mod wire_helpers;
 
 use crate::{
     steps::drawing::helpers::{
-        assert_widget_absent, capture_drawing_frame, click_widget_live, ensure_drawing_document,
-        list_dimensions, open_ribbon_tab, refresh_drawing_state, set_model_reference,
-        wait_for_widget,
+        assert_widget_absent, capture_drawing_frame, click_menu_item_live, click_until_widget,
+        click_widget_live, ensure_drawing_document, ensure_oriented_base_view, list_dimensions,
+        open_ribbon_tab, refresh_drawing_state, right_click_until_widget, set_model_reference,
+        sheet_mm_to_screen, wait_for_widget,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use sheet_coords::{
-    click_menu_item_live, click_until_widget, ensure_oriented_base_view, right_click_until_widget,
-    sheet_mm_to_screen,
-};
 use wire_helpers::{
     LINEAR_DIM_TEXT_MM, RADIAL_DIM_TEXT_MM, click_checkbox_live, click_edge_twice,
     double_click_until_dialog, pick_edge_screen, place_linear_dim_wire, place_radial_dim_wire,
@@ -180,7 +176,6 @@ fn then_radius_annotation_appears(world: &mut BddWorld) {
 fn then_edit_dim_opens_on_text_tab(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Edit Dimension");
     let _ = wait_for_widget(world, "Hide Dimension Value");
-    world.drawing.active_dialog = Some("Edit Dimension".into());
 }
 
 #[then("the text area contains the dimension value placeholder")]
@@ -199,7 +194,6 @@ fn then_dialog_offers_text_controls(world: &mut BddWorld) {
 #[then("the dialog closes and the radius annotation remains visible")]
 fn then_dialog_closes_radius_remains(world: &mut BddWorld) {
     assert_widget_absent(world, "Edit Dimension");
-    world.drawing.active_dialog = None;
     let dims = list_dimensions(world);
     assert!(
         dims.iter()
@@ -214,7 +208,6 @@ fn then_dialog_closes_radius_remains(world: &mut BddWorld) {
 fn given_place_and_accept_radius(world: &mut BddWorld) {
     given_place_right_fillet_view(world);
     place_radial_dim_wire(world, "radius", "RadiusDim1");
-    world.drawing.active_dialog = None;
 }
 
 #[given("a radius dimension has been placed on the drawing")]
@@ -233,7 +226,6 @@ fn when_double_click_dim_and_precision_tab(world: &mut BddWorld) {
     double_click_until_dialog(world, pos, "Edit Dimension");
     let _ = click_widget_live(world, "Precision and Tolerance");
     let _ = wait_for_widget(world, "Override Displayed Value");
-    world.drawing.active_dialog = Some("Edit Dimension".into());
 }
 
 #[then(
@@ -273,14 +265,12 @@ pub(super) fn given_place_horizontal_and_end(world: &mut BddWorld) {
     right_click_drawing_area(world);
     click_menu_item_live(world, "OK");
     assert_widget_absent(world, "Select model or sketch geometry");
-    world.drawing.active_dialog = None;
 }
 
 #[given("the user opens Edit Dimension for that linear dimension")]
 fn given_open_edit_for_linear(world: &mut BddWorld) {
     let pos = sheet_mm_to_screen(world, LINEAR_DIM_TEXT_MM);
     double_click_until_dialog(world, pos, "Edit Dimension");
-    world.drawing.active_dialog = Some("Edit Dimension".into());
 }
 
 #[given("the Edit Dimension dialog is open for a placed dimension")]
@@ -324,7 +314,6 @@ fn then_rounded_frame_previewed(world: &mut BddWorld) {
 #[then("the dialog closes and the frame remains visible in the drawing")]
 fn then_dialog_closes_frame_visible(world: &mut BddWorld) {
     assert_widget_absent(world, "Edit Dimension");
-    world.drawing.active_dialog = None;
     let dims = list_dimensions(world);
     assert!(
         dims.iter().any(|d| d.inspection.is_some()),
@@ -371,13 +360,11 @@ fn then_horizontal_dim_shown(world: &mut BddWorld) {
 #[then("Edit Dimension opens")]
 fn then_edit_dimension_opens(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Edit Dimension");
-    world.drawing.active_dialog = Some("Edit Dimension".into());
 }
 
 #[then("the dimension remains visible and the command requests geometry")]
 fn then_dim_remains_requests_geometry(world: &mut BddWorld) {
     assert_widget_absent(world, "Edit Dimension");
-    world.drawing.active_dialog = None;
     assert!(
         !list_dimensions(world).is_empty(),
         "expected placed dimension"

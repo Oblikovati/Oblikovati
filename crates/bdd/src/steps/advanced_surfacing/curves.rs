@@ -186,29 +186,24 @@ fn then_upstream_sketch_edit_rebuilds_skin_and_reapplies_cv_sculpt(world: &mut B
     assert_min_features(world, 2);
 }
 
+const FILLET_LINE_A: [[f64; 3]; 4] = [
+    [0.0, 0.0, 0.0],
+    [3.0, 0.0, 0.0],
+    [6.0, 0.0, 0.0],
+    [10.0, 0.0, 0.0],
+];
+const FILLET_LINE_B: [[f64; 3]; 4] = [
+    [10.0, 0.0, 0.0],
+    [10.0, 3.0, 0.0],
+    [10.0, 6.0, 0.0],
+    [10.0, 10.0, 0.0],
+];
+
 #[given("two intersecting lines are present")]
 #[given("Section Type G1 Circular and radius 5 mm")]
 fn given_two_intersecting_lines(world: &mut BddWorld) {
-    create_cv_curve(
-        world,
-        "LineA",
-        &[
-            [0.0, 0.0, 0.0],
-            [3.0, 0.0, 0.0],
-            [6.0, 0.0, 0.0],
-            [10.0, 0.0, 0.0],
-        ],
-    );
-    create_cv_curve(
-        world,
-        "LineB",
-        &[
-            [10.0, 0.0, 0.0],
-            [10.0, 3.0, 0.0],
-            [10.0, 6.0, 0.0],
-            [10.0, 10.0, 0.0],
-        ],
-    );
+    create_cv_curve(world, "LineA", &FILLET_LINE_A);
+    create_cv_curve(world, "LineB", &FILLET_LINE_B);
 }
 
 #[when("I create a curve fillet of radius 5 mm between them with trimming on")]

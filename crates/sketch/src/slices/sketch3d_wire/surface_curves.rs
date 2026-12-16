@@ -2,30 +2,31 @@
 //! Wire handler for `sketch3d.addSurfaceCurve` (`offset`, `onFace`, `projectToSurface`,
 //! `intersection`, `silhouette`) in the Sketch bounded context.
 
+use super::host_context::{ResolvedPlane, add_silhouette_curve, resolve_plane_frame};
 use super::*;
-use crate::spatial_sketch::{
-    SpatialProjectDirection, SpatialProjectFacePlane, SpatialProjectOutputMode,
-    SpatialSketchCurveOnFace, SpatialSketchIntersectionCurve, SpatialSketchLine,
-    SpatialSketchPoint, SpatialSketchProjectedCurve, SpatialSketchRecipe,
-    SpatialSketchSilhouetteCurve, intersect_planar_face_with_plane,
-    project_point_onto_plane_along_vector,
+use crate::{
+    spatial_sketch::{
+        SpatialProjectDirection, SpatialProjectFacePlane, SpatialProjectOutputMode,
+        SpatialSketchCurveOnFace, SpatialSketchIntersectionCurve, SpatialSketchLine,
+        SpatialSketchPoint, SpatialSketchProjectedCurve, SpatialSketchRecipe,
+        intersect_planar_face_with_plane, project_point_onto_plane_along_vector,
+    },
+    tolerances::PARAMETRIC_TOL,
 };
-
-// tol:numerical — minimum non-zero vector magnitude floor for surface-curve projections.
-const MIN_VEC_LEN: f64 = 1.0e-12;
 
 pub(super) fn add(
     sketches: &mut DocumentSketches,
     _params: &ParameterSheet,
     ids: &mut RecipeIdAllocator,
+    host: &SpatialHostContext,
     request: AddSketch3DSurfaceCurveArgs,
 ) -> Result<Vec<u8>, Error> {
     match request.kind.as_str() {
         "offset" => add_offset(sketches, ids, request),
-        "onFace" => add_on_face(sketches, ids, request),
-        "projectToSurface" => add_project_to_surface(sketches, ids, request),
-        "intersection" => add_intersection(sketches, ids, request),
-        "silhouette" => add_silhouette(sketches, ids, request),
+        "onFace" => add_on_face(sketches, ids, host, request),
+        "projectToSurface" => add_project_to_surface(sketches, ids, host, request),
+        "intersection" => add_intersection(sketches, ids, host, request),
+        "silhouette" => add_silhouette(sketches, ids, host, request),
         other => Err(Error(format!(
             "sketch3d.addSurfaceCurve: unsupported kind {other:?} (want intersection|silhouette|onFace|projectToSurface|offset)"
         ))),
@@ -40,35 +41,45 @@ fn add_offset(
     let normal = normalize_or_default(request.normal.as_deref(), [0.0, 0.0, 1.0])?;
     let dist = request.offset_distance;
     if !dist.is_finite() {
-        return Err(Error(
-            "sketch3d.addSurfaceCurve: offsetDistance must be finite".into(),
-        ));
+        return Err(Error(format!(
+            "sketch3d.addSurfaceCurve: offsetDistance {dist} must be finite"
+        )));
     }
     let mut recipe = spatial_at(sketches, request.sketch_index)?.recipe();
     let (p0, p1, construction) =
         line_endpoints_pos(&recipe, SketchEntityId(request.source_entity_id))?;
     let shift = compute_offset_shift(p0, p1, normal, dist)?;
+    let l_id = push_offset_line(&mut recipe, ids, p0, p1, shift, construction)?;
+    commit_surface_curve(sketches, &recipe, l_id.0, request.kind)
+}
+
+fn push_offset_line(
+    recipe: &mut SpatialSketchRecipe,
+    ids: &mut RecipeIdAllocator,
+    p0: [f64; 3],
+    p1: [f64; 3],
+    shift: [f64; 3],
+    construction: bool,
+) -> Result<SketchEntityId, Error> {
     let (a_id, b_id, l_id) = (
         alloc_entity_id(ids)?,
         alloc_entity_id(ids)?,
         alloc_entity_id(ids)?,
     );
-    recipe.points.extend([
-        SpatialSketchPoint {
-            id: a_id,
-            position: add3(p0, shift),
-        },
-        SpatialSketchPoint {
-            id: b_id,
-            position: add3(p1, shift),
-        },
-    ]);
+    recipe.points.push(SpatialSketchPoint {
+        id: a_id,
+        position: add3(p0, shift),
+    });
+    recipe.points.push(SpatialSketchPoint {
+        id: b_id,
+        position: add3(p1, shift),
+    });
     recipe.lines.push(SpatialSketchLine {
         id: l_id,
         endpoints: [a_id, b_id],
         construction,
     });
-    commit_surface_curve(sketches, &recipe, l_id.0, request.kind)
+    Ok(l_id)
 }
 
 fn compute_offset_shift(
@@ -84,10 +95,10 @@ fn compute_offset_shift(
         normal[0] * dir[1] - normal[1] * dir[0],
     ];
     let len = (side[0] * side[0] + side[1] * side[1] + side[2] * side[2]).sqrt();
-    if len <= MIN_VEC_LEN {
-        return Err(Error(
-            "sketch3d.addSurfaceCurve: offset normal is parallel to source line".into(),
-        ));
+    if len <= PARAMETRIC_TOL {
+        return Err(Error(format!(
+            "sketch3d.addSurfaceCurve: offset normal {normal:?} is parallel to line direction {dir:?} (expected non-collinear normal)"
+        )));
     }
     Ok([
         side[0] / len * dist,
@@ -99,39 +110,20 @@ fn compute_offset_shift(
 fn add_on_face(
     sketches: &mut DocumentSketches,
     ids: &mut RecipeIdAllocator,
+    host: &SpatialHostContext,
     request: AddSketch3DSurfaceCurveArgs,
 ) -> Result<Vec<u8>, Error> {
-    let faces = request.face_refs.as_deref().unwrap_or(&[]);
-    if faces.len() != 1 {
-        return Err(Error(format!(
-            "sketch3d.addSurfaceCurve: onFace needs 1 face ref, got {}",
-            faces.len()
-        )));
-    }
-    let uv = request.uv.as_deref().unwrap_or(&[]);
-    if uv.len() < 4 || !uv.len().is_multiple_of(2) || !uv.iter().all(|v| v.is_finite()) {
-        return Err(Error(format!(
-            "sketch3d.addSurfaceCurve: onFace uv needs even count >= 4, got {}",
-            uv.len()
-        )));
-    }
-    let (origin, u_ax, v_ax, _) = resolve_plane_frame(&faces[0]);
+    let face_ref = single_face_ref(&request, "onFace")?;
+    let uv = validate_uv_coords(request.uv.as_deref().unwrap_or(&[]))?;
+    let frame = resolve_plane_frame(face_ref, host)?;
     let mut recipe = spatial_at(sketches, request.sketch_index)?.recipe();
-    let mut fit_points = Vec::with_capacity(uv.len() / 2);
-    for &[u, v] in uv.as_chunks::<2>().0 {
-        let pid = alloc_entity_id(ids)?;
-        recipe.points.push(SpatialSketchPoint {
-            id: pid,
-            position: eval_plane_uv(origin, u_ax, v_ax, u, v),
-        });
-        fit_points.push(pid);
-    }
+    let fit_points = push_uv_points(&mut recipe, ids, frame, uv)?;
     let cid = alloc_entity_id(ids)?;
     let ordinal = next_ordinal(recipe.curves_on_face.iter().map(|c| c.ordinal));
     recipe.curves_on_face.push(SpatialSketchCurveOnFace {
         id: cid,
         ordinal,
-        face_index: 0,
+        face_index: frame.face_index,
         fit_points,
         closed: false,
         link_broken: false,
@@ -140,44 +132,123 @@ fn add_on_face(
     commit_surface_curve(sketches, &recipe, cid.0, request.kind)
 }
 
+fn validate_uv_coords(uv: &[f64]) -> Result<&[f64], Error> {
+    if uv.len() < 4 || !uv.len().is_multiple_of(2) || !uv.iter().all(|v| v.is_finite()) {
+        return Err(Error(format!(
+            "sketch3d.addSurfaceCurve: onFace uv length {} invalid (expected even finite count >= 4)",
+            uv.len()
+        )));
+    }
+    Ok(uv)
+}
+
+fn push_uv_points(
+    recipe: &mut SpatialSketchRecipe,
+    ids: &mut RecipeIdAllocator,
+    frame: ResolvedPlane,
+    uv: &[f64],
+) -> Result<Vec<SketchEntityId>, Error> {
+    let mut fit_points = Vec::with_capacity(uv.len() / 2);
+    for &[u, v] in uv.as_chunks::<2>().0 {
+        let pid = alloc_entity_id(ids)?;
+        recipe.points.push(SpatialSketchPoint {
+            id: pid,
+            position: eval_plane_uv(frame.origin, frame.u_axis, frame.v_axis, u, v),
+        });
+        fit_points.push(pid);
+    }
+    Ok(fit_points)
+}
+
 fn add_project_to_surface(
     sketches: &mut DocumentSketches,
     ids: &mut RecipeIdAllocator,
+    host: &SpatialHostContext,
     request: AddSketch3DSurfaceCurveArgs,
 ) -> Result<Vec<u8>, Error> {
-    let faces = request.face_refs.as_deref().unwrap_or(&[]);
-    if faces.len() != 1 {
-        return Err(Error(format!(
-            "sketch3d.addSurfaceCurve: projectToSurface needs 1 face ref, got {}",
-            faces.len()
-        )));
-    }
-    let (origin, x_axis, y_axis, normal) = resolve_plane_frame(&faces[0]);
-    let (mode, proj_dir, dir_enum) = parse_projection_mode(&request, normal)?;
+    let face_ref = single_face_ref(&request, "projectToSurface")?;
+    let frame = resolve_plane_frame(face_ref, host)?;
+    let (mode, proj_dir, dir_enum) = parse_projection_mode(&request, frame.normal)?;
     let mut recipe = spatial_at(sketches, request.sketch_index)?.recipe();
     let (a, b, _) = line_endpoints_pos(&recipe, SketchEntityId(request.source_entity_id))?;
-    let pa = project_point_onto_plane_along_vector(a, origin, normal, proj_dir)
-        .ok_or_else(|| Error("sketch3d.addSurfaceCurve: projection ray parallel to face".into()))?;
-    let pb = project_point_onto_plane_along_vector(b, origin, normal, proj_dir)
-        .ok_or_else(|| Error("sketch3d.addSurfaceCurve: projection ray parallel to face".into()))?;
+    let projected = project_segment_endpoints(a, b, frame, proj_dir)?;
+    let cid = push_projected_curve(
+        &mut recipe,
+        ids,
+        frame,
+        request.source_entity_id,
+        mode,
+        dir_enum,
+        projected,
+    )?;
+    commit_surface_curve(sketches, &recipe, cid.0, request.kind)
+}
+
+fn project_segment_endpoints(
+    a: [f64; 3],
+    b: [f64; 3],
+    frame: ResolvedPlane,
+    proj_dir: [f64; 3],
+) -> Result<Vec<[f64; 3]>, Error> {
+    let pa = project_point_onto_plane_along_vector(a, frame.origin, frame.normal, proj_dir)
+        .ok_or_else(|| {
+            Error(format!(
+                "sketch3d.addSurfaceCurve: projection ray {proj_dir:?} is parallel to face normal {:?} (expected non-orthogonal ray)",
+                frame.normal
+            ))
+        })?;
+    let pb = project_point_onto_plane_along_vector(b, frame.origin, frame.normal, proj_dir)
+        .ok_or_else(|| {
+            Error(format!(
+                "sketch3d.addSurfaceCurve: projection ray {proj_dir:?} is parallel to face normal {:?} (expected non-orthogonal ray)",
+                frame.normal
+            ))
+        })?;
+    Ok(vec![pa, pb])
+}
+
+#[allow(clippy::too_many_arguments)]
+fn push_projected_curve(
+    recipe: &mut SpatialSketchRecipe,
+    ids: &mut RecipeIdAllocator,
+    frame: ResolvedPlane,
+    source_line: u64,
+    output_mode: SpatialProjectOutputMode,
+    direction: Option<SpatialProjectDirection>,
+    projected_points: Vec<[f64; 3]>,
+) -> Result<SketchEntityId, Error> {
     let cid = alloc_entity_id(ids)?;
     let ordinal = next_ordinal(recipe.projected_curves.iter().map(|c| c.ordinal));
     recipe.projected_curves.push(SpatialSketchProjectedCurve {
         id: cid,
         ordinal,
         face: SpatialProjectFacePlane {
-            face_index: 0,
-            origin,
-            x_axis,
-            y_axis,
-            normal,
+            face_index: frame.face_index,
+            origin: frame.origin,
+            x_axis: frame.u_axis,
+            y_axis: frame.v_axis,
+            normal: frame.normal,
         },
-        source_line: SketchEntityId(request.source_entity_id),
-        output_mode: mode,
-        direction: dir_enum,
-        projected_points: vec![pa, pb],
+        source_line: SketchEntityId(source_line),
+        output_mode,
+        direction,
+        projected_points,
     });
-    commit_surface_curve(sketches, &recipe, cid.0, request.kind)
+    Ok(cid)
+}
+
+fn single_face_ref<'a>(
+    request: &'a AddSketch3DSurfaceCurveArgs,
+    kind: &str,
+) -> Result<&'a str, Error> {
+    let faces = request.face_refs.as_deref().unwrap_or(&[]);
+    if faces.len() != 1 {
+        return Err(Error(format!(
+            "sketch3d.addSurfaceCurve: {kind} needs 1 face ref, got {}",
+            faces.len()
+        )));
+    }
+    Ok(&faces[0])
 }
 
 fn parse_projection_mode(
@@ -201,18 +272,30 @@ fn parse_projection_mode(
                 Some(nearest_axis_dir(v)),
             ))
         }
-        "wrap" => {
-            if request.wrap_plane_ref.trim().is_empty() {
-                return Err(Error(
-                    "sketch3d.addSurfaceCurve: wrap projection needs wrapPlaneRef".into(),
-                ));
-            }
-            Ok((SpatialProjectOutputMode::WrapToSurface, normal, None))
-        }
+        "wrap" => validate_wrap_projection(&request.wrap_plane_ref, normal),
         other => Err(Error(format!(
-            "sketch3d.addSurfaceCurve: unknown projectionType {other:?}"
+            "sketch3d.addSurfaceCurve: unknown projectionType {other:?} (expected closestPoint|alongVector|wrap)"
         ))),
     }
+}
+
+fn validate_wrap_projection(
+    wrap_ref: &str,
+    normal: [f64; 3],
+) -> Result<
+    (
+        SpatialProjectOutputMode,
+        [f64; 3],
+        Option<SpatialProjectDirection>,
+    ),
+    Error,
+> {
+    if wrap_ref.trim().is_empty() {
+        return Err(Error(format!(
+            "sketch3d.addSurfaceCurve: wrap projection wrapPlaneRef {wrap_ref:?} is empty (expected non-empty plane ref)"
+        )));
+    }
+    Ok((SpatialProjectOutputMode::WrapToSurface, normal, None))
 }
 
 fn nearest_axis_dir(v: [f64; 3]) -> SpatialProjectDirection {
@@ -229,54 +312,57 @@ fn nearest_axis_dir(v: [f64; 3]) -> SpatialProjectDirection {
 fn add_intersection(
     sketches: &mut DocumentSketches,
     ids: &mut RecipeIdAllocator,
+    host: &SpatialHostContext,
     request: AddSketch3DSurfaceCurveArgs,
 ) -> Result<Vec<u8>, Error> {
-    let mut refs: Vec<&str> = Vec::new();
-    refs.extend(
-        request
-            .face_refs
-            .as_deref()
-            .unwrap_or(&[])
-            .iter()
-            .map(String::as_str),
-    );
-    refs.extend(
-        request
-            .work_refs
-            .as_deref()
-            .unwrap_or(&[])
-            .iter()
-            .map(String::as_str),
-    );
-    if refs.len() < 2 {
+    let (r0, r1) = collect_two_surface_refs(&request)?;
+    let f1 = resolve_plane_frame(r0, host)?;
+    let f2 = resolve_plane_frame(r1, host)?;
+    let boundary = plane_boundary_segments(f1.origin, f1.u_axis, f1.v_axis, 10.0);
+    let segs =
+        intersect_planar_face_with_plane(f1.origin, f1.normal, &boundary, f2.origin, f2.normal);
+    let [pa, pb] = *segs.first().ok_or_else(|| {
+        Error(format!(
+            "sketch3d.addSurfaceCurve: planes {r0:?} and {r1:?} do not intersect (expected non-parallel planes)"
+        ))
+    })?;
+    let mut recipe = spatial_at(sketches, request.sketch_index)?.recipe();
+    let cid = push_intersection_segment(&mut recipe, ids, pa, pb)?;
+    commit_surface_curve(sketches, &recipe, cid.0, request.kind)
+}
+
+fn collect_two_surface_refs(request: &AddSketch3DSurfaceCurveArgs) -> Result<(&str, &str), Error> {
+    let faces = request.face_refs.as_deref().unwrap_or(&[]);
+    let works = request.work_refs.as_deref().unwrap_or(&[]);
+    let mut refs = faces.iter().chain(works.iter()).map(String::as_str);
+    let (Some(r0), Some(r1)) = (refs.next(), refs.next()) else {
         return Err(Error(format!(
             "sketch3d.addSurfaceCurve: intersection needs >= 2 surface/plane refs, got {}",
-            refs.len()
+            faces.len() + works.len()
         )));
-    }
-    let (o1, u1, v1, n1) = resolve_plane_frame(refs[0]);
-    let (o2, _, _, n2) = resolve_plane_frame(refs[1]);
-    let boundary = plane_boundary_segments(o1, u1, v1, 10.0);
-    let segs = intersect_planar_face_with_plane(o1, n1, &boundary, o2, n2);
-    let [pa, pb] = *segs
-        .first()
-        .ok_or_else(|| Error("sketch3d.addSurfaceCurve: planes do not intersect".into()))?;
-    let mut recipe = spatial_at(sketches, request.sketch_index)?.recipe();
+    };
+    Ok((r0, r1))
+}
+
+fn push_intersection_segment(
+    recipe: &mut SpatialSketchRecipe,
+    ids: &mut RecipeIdAllocator,
+    pa: [f64; 3],
+    pb: [f64; 3],
+) -> Result<SketchEntityId, Error> {
     let (p0, p1, cid) = (
         alloc_entity_id(ids)?,
         alloc_entity_id(ids)?,
         alloc_entity_id(ids)?,
     );
-    recipe.points.extend([
-        SpatialSketchPoint {
-            id: p0,
-            position: pa,
-        },
-        SpatialSketchPoint {
-            id: p1,
-            position: pb,
-        },
-    ]);
+    recipe.points.push(SpatialSketchPoint {
+        id: p0,
+        position: pa,
+    });
+    recipe.points.push(SpatialSketchPoint {
+        id: p1,
+        position: pb,
+    });
     recipe
         .intersection_curves
         .push(SpatialSketchIntersectionCurve {
@@ -284,35 +370,18 @@ fn add_intersection(
             endpoints: [p0, p1],
             construction: false,
         });
-    commit_surface_curve(sketches, &recipe, cid.0, request.kind)
+    Ok(cid)
 }
 
 fn add_silhouette(
     sketches: &mut DocumentSketches,
     ids: &mut RecipeIdAllocator,
+    host: &SpatialHostContext,
     request: AddSketch3DSurfaceCurveArgs,
 ) -> Result<Vec<u8>, Error> {
     let view_dir = normalize_or_default(request.view_dir.as_deref(), [0.0, 0.0, 1.0])?;
-    let mut recipe = spatial_at(sketches, request.sketch_index)?.recipe();
-    let cid = alloc_entity_id(ids)?;
-    let ordinal = next_ordinal(recipe.silhouette_curves.iter().map(|c| c.ordinal));
-    let dir_label = format!(
-        "[{:.3}, {:.3}, {:.3}]",
-        view_dir[0], view_dir[1], view_dir[2]
-    );
-    recipe.silhouette_curves.push(SpatialSketchSilhouetteCurve {
-        id: cid,
-        ordinal,
-        body_name: "Solid1".into(),
-        direction_label: dir_label,
-        direction: view_dir,
-        exclude_straight_faces: false,
-        exclude_internal_faces: false,
-        excluded_faces: Vec::new(),
-        segments: vec![[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]],
-        construction: false,
-    });
-    commit_surface_curve(sketches, &recipe, cid.0, request.kind)
+    let (recipe, id, kind) = add_silhouette_curve(sketches, ids, host, view_dir, request)?;
+    commit_surface_curve(sketches, &recipe, id, kind)
 }
 
 fn commit_surface_curve(
@@ -336,46 +405,32 @@ fn line_endpoints_pos(
 ) -> Result<([f64; 3], [f64; 3], bool), Error> {
     let line = recipe.lines.iter().find(|l| l.id == id).ok_or_else(|| {
         Error(format!(
-            "sketch3d.addSurfaceCurve: no line with id {}",
+            "sketch3d.addSurfaceCurve: no line with id {} (expected an existing line entity)",
             id.0
         ))
     })?;
-    let a = recipe
-        .points
-        .iter()
-        .find(|p| p.id == line.endpoints[0])
-        .map(|p| p.position)
-        .ok_or_else(|| Error("sketch3d.addSurfaceCurve: missing line start point".into()))?;
-    let b = recipe
-        .points
-        .iter()
-        .find(|p| p.id == line.endpoints[1])
-        .map(|p| p.position)
-        .ok_or_else(|| Error("sketch3d.addSurfaceCurve: missing line end point".into()))?;
+    let a = point_pos_for_line(recipe, line.endpoints[0], id.0, "start")?;
+    let b = point_pos_for_line(recipe, line.endpoints[1], id.0, "end")?;
     Ok((a, b, line.construction))
 }
 
-fn resolve_plane_frame(reference: &str) -> ([f64; 3], [f64; 3], [f64; 3], [f64; 3]) {
-    match reference.trim().to_ascii_lowercase().as_str() {
-        "yz" | "origin/plane/yz" | "face:1" => (
-            [0.0, 0.0, 0.0],
-            [0.0, 1.0, 0.0],
-            [0.0, 0.0, 1.0],
-            [1.0, 0.0, 0.0],
-        ),
-        "xz" | "origin/plane/xz" | "face:2" => (
-            [0.0, 0.0, 0.0],
-            [1.0, 0.0, 0.0],
-            [0.0, 0.0, 1.0],
-            [0.0, 1.0, 0.0],
-        ),
-        _ => (
-            [0.0, 0.0, 0.0],
-            [1.0, 0.0, 0.0],
-            [0.0, 1.0, 0.0],
-            [0.0, 0.0, 1.0],
-        ),
-    }
+fn point_pos_for_line(
+    recipe: &SpatialSketchRecipe,
+    pt_id: SketchEntityId,
+    line_id: u64,
+    end: &str,
+) -> Result<[f64; 3], Error> {
+    recipe
+        .points
+        .iter()
+        .find(|p| p.id == pt_id)
+        .map(|p| p.position)
+        .ok_or_else(|| {
+            Error(format!(
+                "sketch3d.addSurfaceCurve: line {line_id} missing {end} point {} (expected point in sketch)",
+                pt_id.0
+            ))
+        })
 }
 
 fn eval_plane_uv(o: [f64; 3], u: [f64; 3], v: [f64; 3], su: f64, sv: f64) -> [f64; 3] {
@@ -406,10 +461,10 @@ fn normalize_or_default(raw: Option<&[f64]>, default: [f64; 3]) -> Result<[f64; 
         None => default,
     };
     let len = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-    if len <= MIN_VEC_LEN {
-        return Err(Error(
-            "sketch3d.addSurfaceCurve: direction must be nonzero".into(),
-        ));
+    if len <= PARAMETRIC_TOL {
+        return Err(Error(format!(
+            "sketch3d.addSurfaceCurve: direction {v:?} has length {len} (expected nonzero [x,y,z])"
+        )));
     }
     Ok([v[0] / len, v[1] / len, v[2] / len])
 }

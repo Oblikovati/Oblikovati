@@ -34,6 +34,7 @@ pub(in crate::owner) struct SpatialEquationCurveToolState {
     pub auto_fade: bool,
     pub preview_points: Option<Vec<[f64; 3]>>,
     pub selected_curve: Option<(DocumentSketchId, SketchEntityId)>,
+    pub hovered_curve: Option<(DocumentSketchId, SketchEntityId)>,
     pub curvature_curves: BTreeSet<(u64, u64)>,
 }
 
@@ -54,6 +55,7 @@ impl Default for SpatialEquationCurveToolState {
             auto_fade: false,
             preview_points: None,
             selected_curve: None,
+            hovered_curve: None,
             curvature_curves: BTreeSet::new(),
         }
     }
@@ -66,10 +68,12 @@ impl SpatialEquationCurveToolState {
         self.field_focused = false;
         self.preview_points = None;
         self.selected_curve = None;
+        self.hovered_curve = None;
     }
 
     pub(in crate::owner) fn clear_selection(&mut self) {
         self.selected_curve = None;
+        self.hovered_curve = None;
     }
 
     pub(in crate::owner) fn open_new(&mut self) {
@@ -245,7 +249,7 @@ impl_desktop_owner! {
             }
             GuiSpatialSketchAction::ToggleSelectedEquationCurveCurvature => {
                 let eq = &mut self.create_features.spatial_sketch.line.equation_curve;
-                let Some((sid, cid)) = eq.selected_curve else {
+                let Some((sid, cid)) = eq.selected_curve.or(eq.hovered_curve) else {
                     return Some(Ok(false));
                 };
                 let key = (sid.0, cid.0);
@@ -283,13 +287,8 @@ impl_desktop_owner! {
     }
 
     fn edit_selected_spatial_equation_curve(&mut self, document: u64) -> Result<bool, String> {
-        let Some((sketch_id, curve_id)) = self
-            .create_features
-            .spatial_sketch
-            .line
-            .equation_curve
-            .selected_curve
-        else {
+        let eq = &self.create_features.spatial_sketch.line.equation_curve;
+        let Some((sketch_id, curve_id)) = eq.selected_curve.or(eq.hovered_curve) else {
             return Ok(false);
         };
         let curve = {

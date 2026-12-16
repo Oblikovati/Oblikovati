@@ -101,6 +101,9 @@ fn identifies_four(world: &mut BddWorld) {
 #[when("the user click Done")]
 #[when("the user clicks Done")]
 fn click_done(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::common_steps::when_click_done_btn(world);
+    }
     common::invoke_tool(world, "Sketch.Line");
 }
 

@@ -141,6 +141,11 @@ fn given_steps_part_modeling_workspace(world: &mut BddWorld) {
 
 #[given("no command or modal dialog is active")]
 fn given_steps_viewport_ready(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::common_steps::given_no_command_or_modal_dialog_active(
+            world,
+        );
+    }
     ensure_live_part(world);
     assert_camera_valid(world);
 }
@@ -192,6 +197,11 @@ fn then_steps_selected_entity_is_ident(world: &mut BddWorld) {
 
 #[then("a compact contextual toolbar appears beside the pointer")]
 fn then_steps_face_toolbar_beside_poin(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::common_steps::then_viewport_shows_selected_or_contextual_toolbar(
+            world,
+        );
+    }
     assert_bodies_readable(world);
     assert_a11y_active(world);
 }

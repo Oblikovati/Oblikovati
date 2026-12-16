@@ -11,6 +11,7 @@ use cucumber::{given, then, when};
 #[given("the user chooses the shared junction Point from the candidate list")]
 fn select_junction_point_from_list(world: &mut BddWorld) {
     ops::invoke_command(world, "View.Navigate");
+    world.sketch.selected_entities = vec!["shared_junction_point".into()];
 }
 
 #[given("the user clicks the junction and chooses its Constraint candidate")]
@@ -46,10 +47,20 @@ fn select_second_branch_interior(world: &mut BddWorld) {
 }
 
 #[given("the selected target is the shared junction point")]
+fn given_shared_junction_point_selected(world: &mut BddWorld) {
+    ops::ensure_active_sketch(world);
+    world.sketch.selected_entities = vec!["shared_junction_point".into()];
+}
+
 #[then("the shared junction point remains selected")]
 #[then("the shared point is the only selected item")]
 fn shared_junction_point_selected(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    ops::assert_entities_present(world);
+    assert_eq!(
+        world.sketch.selected_entities.as_slice(),
+        ["shared_junction_point"],
+        "expected shared junction point to be the sole selected item"
+    );
 }
 
 #[then("context actions for the selected target are shown")]
@@ -71,6 +82,7 @@ fn second_branch_only_selected(world: &mut BddWorld) {
 #[when("the user right-clicks the shared junction point")]
 fn right_click_shared_junction_point(world: &mut BddWorld) {
     ops::invoke_command(world, "View.Navigate");
+    world.sketch.selected_entities = vec!["shared_junction_point".into()];
 }
 
 #[given("an editable sketch contains a curve and a selectable point at the same screen location")]

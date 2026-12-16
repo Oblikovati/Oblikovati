@@ -40,7 +40,9 @@ fn resolve_sketch(id: &str) -> Option<GuiShellAction> {
         "Sketch.Circle.ThreePoint" | "sketch-three-point-circle" => {
             A::PlaceSketchTool(GuiSketchTool::ThreePointCircle)
         }
-        "Sketch.Arc" | "sketch-three-point-arc" => A::PlaceSketchTool(GuiSketchTool::ThreePointArc),
+        "Sketch.Arc" | "Sketch.ThreePointArc" | "sketch-three-point-arc" => {
+            A::PlaceSketchTool(GuiSketchTool::ThreePointArc)
+        }
         "Sketch.Arc.CenterPoint" | "sketch-center-arc" => {
             A::PlaceSketchTool(GuiSketchTool::CenterPointArc)
         }
@@ -60,7 +62,7 @@ fn resolve_sketch(id: &str) -> Option<GuiShellAction> {
         "Sketch.Spline" | "sketch-spline-interpolation" => {
             A::PlaceSketchTool(GuiSketchTool::SplineInterpolation)
         }
-        "Sketch.Slot" | "sketch-slot-center-to-center" => {
+        "Sketch.Slot" | "Sketch.StraightSlot" | "sketch-slot-center-to-center" => {
             A::PlaceSketchTool(GuiSketchTool::SlotCenterToCenter)
         }
         "Sketch.Slot.Arc" | "sketch-slot-arc" => A::PlaceSketchTool(GuiSketchTool::SlotArc),

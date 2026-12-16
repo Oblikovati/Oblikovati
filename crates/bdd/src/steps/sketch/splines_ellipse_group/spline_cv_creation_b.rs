@@ -79,18 +79,18 @@ fn accepted_and_select_first_point(world: &mut BddWorld) {
 
 #[then(regex = r"^Ready returns with the new curve retained and (\d+) dimensions needed$")]
 #[then(regex = r"^Ready shows (\d+) dimensions needed and the curve remains$")]
-fn ready_curve_retained_dof(world: &mut BddWorld, _dof: usize) {
-    common::verify_dof_queried(world);
+fn ready_curve_retained_dof(world: &mut BddWorld, dof: usize) {
+    common::verify_dof_within_bound(world, dof);
 }
 
 #[then(regex = r"^the new curve disappears and (\d+) dimensions are needed$")]
-fn new_curve_disappears_dof(world: &mut BddWorld, _dof: usize) {
-    common::verify_dof_queried(world);
+fn new_curve_disappears_dof(world: &mut BddWorld, dof: usize) {
+    common::verify_dof_within_bound(world, dof);
 }
 
 #[then(regex = r"^the new curve returns and (\d+) dimensions are needed$")]
-fn new_curve_returns_dof(world: &mut BddWorld, _dof: usize) {
-    common::verify_dof_queried(world);
+fn new_curve_returns_dof(world: &mut BddWorld, dof: usize) {
+    common::verify_dof_within_bound(world, dof);
 }
 
 #[then("the creation menu includes Point Snaps and checked Autoproject")]
@@ -105,5 +105,5 @@ fn no_degree_selector_in_menu(world: &mut BddWorld) {
 
 #[then("Ready returns with 92 dimensions needed and no new spline is placed")]
 fn ready_92_no_new_spline(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }

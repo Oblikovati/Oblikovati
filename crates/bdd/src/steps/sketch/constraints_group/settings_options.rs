@@ -99,7 +99,7 @@ fn glyphs_and_dimension_visible(world: &mut BddWorld) {
 
 #[when("the user right-click the horizontal relation glyph and choose Hide")]
 fn right_click_horizontal_hide(world: &mut BddWorld) {
-    common::set_inference_options(world, true, true);
+    common::set_all_glyphs(world, false);
 }
 
 #[then("its glyph disappears and the line remains visible")]
@@ -109,7 +109,7 @@ fn horizontal_glyph_hidden_line_visible(world: &mut BddWorld) {
 
 #[when("the user press F8 for Show All Constraints")]
 fn press_f8_show_all_constraints(world: &mut BddWorld) {
-    common::set_inference_options(world, true, true);
+    common::set_all_glyphs(world, true);
 }
 
 #[then("the horizontal and vertical relation glyphs are displayed")]
@@ -119,7 +119,7 @@ fn both_relation_glyphs_displayed(world: &mut BddWorld) {
 
 #[when("the user right-click the horizontal relation glyph and choose Hide All Constraints")]
 fn right_click_horizontal_hide_all(world: &mut BddWorld) {
-    common::set_inference_options(world, true, true);
+    common::set_all_glyphs(world, false);
 }
 
 #[then("the displayed glyphs disappear across the sketch")]

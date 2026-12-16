@@ -98,25 +98,18 @@ fn emit_sheet_sketches(w: &mut DxfWriter, sheet: &DrawingSheetRecipe) {
 }
 
 fn emit_sheet_sketch_entity(w: &mut DxfWriter, entity: &DrawingSheetSketchEntity) {
-    match entity {
-        DrawingSheetSketchEntity::Line { start, end } => w.emit_line("SKETCH", *start, *end),
-        DrawingSheetSketchEntity::Circle { center, radius_mm } => {
-            w.emit_circle("SKETCH", *center, *radius_mm);
-        }
-        DrawingSheetSketchEntity::Rectangle { corner_a, corner_b } => {
-            w.emit_rect("SKETCH", *corner_a, *corner_b);
-        }
-        DrawingSheetSketchEntity::HatchRegion {
-            x_mm,
-            y_mm,
-            width_mm,
-            height_mm,
+    use DrawingSheetSketchEntity as E;
+    match *entity {
+        E::Line { start, end } => w.emit_line("SKETCH", start, end),
+        E::Circle { center, radius_mm } => w.emit_circle("SKETCH", center, radius_mm),
+        E::Rectangle { corner_a, corner_b } => w.emit_rect("SKETCH", corner_a, corner_b),
+        E::HatchRegion {
+            x_mm: x,
+            y_mm: y,
+            width_mm: dw,
+            height_mm: dh,
             ..
-        } => w.emit_rect(
-            "SKETCH",
-            [*x_mm, *y_mm],
-            [x_mm + width_mm, y_mm + height_mm],
-        ),
+        } => w.emit_rect("SKETCH", [x, y], [x + dw, y + dh]),
     }
 }
 
@@ -130,10 +123,7 @@ fn emit_annotation(w: &mut DxfWriter, doc: &DrawingDocument, ann: &DrawingAnnota
     use DrawingAnnotationDefinition as A;
     match ann {
         A::Dimension(dim) => emit_dimension(w, doc, dim),
-        A::OrdinateDimension(ord) => {
-            let style = doc.resolve_dimension_style(ord.style_name.as_deref());
-            w.emit_text("DIMENSIONS", ord.text_position_mm, &ord.format(&style));
-        }
+        A::OrdinateDimension(ord) => emit_ordinate_dimension(w, doc, ord),
         A::Note {
             x_mm,
             y_mm,
@@ -141,12 +131,23 @@ fn emit_annotation(w: &mut DxfWriter, doc: &DrawingDocument, ann: &DrawingAnnota
             leader_y_mm,
             text,
             ..
-        } => emit_note(w, [*x_mm, *y_mm], [*leader_x_mm, *leader_y_mm], text),
+        } => {
+            emit_note(w, [*x_mm, *y_mm], [*leader_x_mm, *leader_y_mm], text);
+        }
         A::TextNote(n) => w.emit_text("ANNOTATIONS", n.position_mm, &n.text),
         A::LeaderText(l) => emit_leader_text(w, &l.points_mm, &l.text),
         A::Markup(m) => emit_markup(w, m),
         _ => emit_symbol_annotation(w, ann),
     }
+}
+
+fn emit_ordinate_dimension(
+    w: &mut DxfWriter,
+    doc: &DrawingDocument,
+    ord: &crate::model::DrawingOrdinateDimension,
+) {
+    let style = doc.resolve_dimension_style(ord.style_name.as_deref());
+    w.emit_text("DIMENSIONS", ord.text_position_mm, &ord.format(&style));
 }
 
 fn emit_leader_text(w: &mut DxfWriter, points: &[[f64; 2]], text: &str) {

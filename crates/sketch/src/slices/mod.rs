@@ -16,6 +16,7 @@ mod wire;
 pub use constraint_slice::{SketchConstraintRecipe, SketchConstraintSlice};
 pub use tool_eval::{SketchEvalContext, SketchEvalOutput, SketchToolRecipe};
 pub use tool_slice::SketchToolSlice;
+pub use wire::SketchWireSession;
 
 use oblikovati_command_core::{
     BindingError, CommandCatalog, CommandError, CommandRepl, CommandSlice, KeyboardRouter,

@@ -35,6 +35,9 @@ fn type_default(world: &mut BddWorld) {
 
 #[then("Apply is disabled")]
 fn apply_off(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::common_steps::then_apply_is_disabled(world);
+    }
     ops::assert_ui_contains_any(world, &["Apply", "disabled"], "apply_off");
 }
 

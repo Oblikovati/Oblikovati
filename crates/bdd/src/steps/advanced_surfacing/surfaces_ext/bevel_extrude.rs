@@ -63,8 +63,13 @@ fn when_bevel_double_thickness(world: &mut BddWorld, bevel_depth: f64, ext_depth
 }
 
 #[then(regex = r"^the result is (\d+) mm thick along the extrusion direction$")]
-fn then_bevel_thickness(world: &mut BddWorld, _expected_mm: f64) {
+fn then_bevel_thickness(world: &mut BddWorld, expected_mm: f64) {
+    assert!(
+        expected_mm > 0.0 && expected_mm.is_finite(),
+        "expected positive bevel thickness, got {expected_mm}"
+    );
     assert_min_bodies(world, 1);
+    crate::steps::advanced_surfacing::shared::assert_body_range_box_finite(world, 0);
 }
 
 #[when("I bevel with Bevel Width 2")]
@@ -77,31 +82,26 @@ fn then_bevel_refused(world: &mut BddWorld) {
     assert_live_ui_text(world, "Width");
 }
 
+const CIRCLE_PROF_PTS: [[f64; 3]; 4] = [
+    [5.0, 0.0, 0.0],
+    [0.0, 5.0, 0.0],
+    [-5.0, 0.0, 0.0],
+    [0.0, -5.0, 0.0],
+];
+const PATH_CRV_PTS: [[f64; 3]; 4] = [
+    [0.0, 0.0, 0.0],
+    [0.0, 0.0, 5.0],
+    [3.0, 0.0, 10.0],
+    [8.0, 0.0, 12.0],
+];
+
 #[given(
     "a disposable scene contains a circle profile and a curved path starting at the circle's centre"
 )]
 #[given("a circle in the XY plane and a quarter-arc path rising in Z")]
 fn given_circle_and_curved_path(world: &mut BddWorld) {
-    create_cv_curve(
-        world,
-        "CircleProf",
-        &[
-            [5.0, 0.0, 0.0],
-            [0.0, 5.0, 0.0],
-            [-5.0, 0.0, 0.0],
-            [0.0, -5.0, 0.0],
-        ],
-    );
-    create_cv_curve(
-        world,
-        "PathCrv",
-        &[
-            [0.0, 0.0, 0.0],
-            [0.0, 0.0, 5.0],
-            [3.0, 0.0, 10.0],
-            [8.0, 0.0, 12.0],
-        ],
-    );
+    create_cv_curve(world, "CircleProf", &CIRCLE_PROF_PTS);
+    create_cv_curve(world, "PathCrv", &PATH_CRV_PTS);
 }
 
 #[when("I extrude the circle along the path with Style Tube and Cap Both")]
@@ -148,30 +148,25 @@ fn then_open_extrude_no_caps_warning(world: &mut BddWorld) {
     assert_min_bodies(world, 1);
 }
 
+const SWEEP_PROF1_PTS: [[f64; 3]; 4] = [
+    [0.0, 0.0, 0.0],
+    [2.0, 2.0, 0.0],
+    [4.0, 0.0, 0.0],
+    [6.0, 0.0, 0.0],
+];
+const SWEEP_PROF2_PTS: [[f64; 3]; 4] = [
+    [0.0, 0.0, 10.0],
+    [3.0, 3.0, 10.0],
+    [6.0, 0.0, 10.0],
+    [8.0, 0.0, 10.0],
+];
+
 #[given(
     "a disposable scene contains two different profile curves placed along one tangent-continuous path"
 )]
 fn given_two_profiles_one_path(world: &mut BddWorld) {
-    create_cv_curve(
-        world,
-        "Prof1",
-        &[
-            [0.0, 0.0, 0.0],
-            [2.0, 2.0, 0.0],
-            [4.0, 0.0, 0.0],
-            [6.0, 0.0, 0.0],
-        ],
-    );
-    create_cv_curve(
-        world,
-        "Prof2",
-        &[
-            [0.0, 0.0, 10.0],
-            [3.0, 3.0, 10.0],
-            [6.0, 0.0, 10.0],
-            [8.0, 0.0, 10.0],
-        ],
-    );
+    create_cv_curve(world, "Prof1", &SWEEP_PROF1_PTS);
+    create_cv_curve(world, "Prof2", &SWEEP_PROF2_PTS);
 }
 
 #[when("I profile-sweep both profiles along the path")]

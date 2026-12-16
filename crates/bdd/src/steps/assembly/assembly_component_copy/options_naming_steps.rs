@@ -13,9 +13,13 @@ use cucumber::{given, then, when};
 
 fn replace_input_field(world: &mut BddWorld, field_label: &str, text: &str) {
     let _ = click_widget_live(world, field_label);
-    let _ = world.tap_key("End");
+    world
+        .tap_key("End")
+        .expect("move cursor to end of naming field");
     for _ in 0..32 {
-        let _ = world.tap_key("BackSpace");
+        world
+            .tap_key("BackSpace")
+            .expect("clear naming field via BackSpace");
     }
     world.type_text(text).expect("type text into naming field");
     world

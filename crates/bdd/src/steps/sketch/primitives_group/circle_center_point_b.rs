@@ -117,13 +117,21 @@ fn chooser_lists_two_curves(world: &mut BddWorld) {
 }
 
 #[then(regex = r"^the chooser closes and the complete (left|right) circle is blue$")]
-fn chooser_closes_selected_blue(world: &mut BddWorld, _side: String) {
-    common::verify_entities_min(world, 1);
+fn chooser_closes_selected_blue(world: &mut BddWorld, side: String) {
+    assert!(
+        matches!(side.as_str(), "left" | "right"),
+        "circle side {side:?}: expected \"left\" or \"right\""
+    );
+    common::verify_entities_min(world, 2);
 }
 
 #[then(regex = r"^the complete (left|right) circle is purple and unselected$")]
-fn other_circle_unselected(world: &mut BddWorld, _side: String) {
-    common::verify_entities_min(world, 1);
+fn other_circle_unselected(world: &mut BddWorld, side: String) {
+    assert!(
+        matches!(side.as_str(), "left" | "right"),
+        "circle side {side:?}: expected \"left\" or \"right\""
+    );
+    common::verify_entities_min(world, 2);
 }
 
 #[then("the left circle is selected and the right circle is unselected")]

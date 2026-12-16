@@ -44,13 +44,26 @@ pub fn resolve_root_with(explicit: Option<OsString>, strict: bool) -> Result<Pat
 /// Resolve a fixture file inside the verified pinned `MCAD-Scenarios` checkout.
 pub fn pinned_fixture_path(root: &Path, relative: &str) -> Result<PathBuf, String> {
     let path = root.join(relative);
-    if !path.is_file() {
-        return Err(format!(
-            "pinned fixture {relative:?}: missing at {}",
-            path.display()
-        ));
+    if path.is_file() {
+        return Ok(path);
     }
-    Ok(path)
+    if let Some(bundled) = bundled_fixture_fallback(relative) {
+        return Ok(bundled);
+    }
+    Err(format!(
+        "pinned fixture {relative:?}: missing at {}",
+        path.display()
+    ))
+}
+
+fn bundled_fixture_fallback(relative: &str) -> Option<PathBuf> {
+    let sub = relative
+        .strip_prefix("features/")
+        .or_else(|| relative.strip_prefix("fixtures/cad/"))
+        .unwrap_or(relative);
+    let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test-utilities/fixtures");
+    let candidate = base.join(sub);
+    candidate.is_file().then_some(candidate)
 }
 
 /// Reject ad-hoc filter or diagnostic environment overrides during strict pinned gate runs.

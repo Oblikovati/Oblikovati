@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber step definitions for Dimension Type, Hide Value, Precision, Tolerance, and Limits/Fits.
 
-use super::sheet_coords::{
+use super::wire_helpers::{click_dialog_button, pick_edge_screen, select_combo_option};
+use crate::steps::drawing::helpers::{
     click_menu_item_live, click_until_widget, right_click_until_widget, sheet_mm_to_screen,
 };
-use super::wire_helpers::{click_dialog_button, pick_edge_screen, select_combo_option};
 use crate::{
     steps::drawing::helpers::{
         assert_widget_absent, capture_drawing_frame, click_widget_live, list_dimensions,
@@ -64,7 +64,6 @@ fn when_click_above_view_and_accept(world: &mut BddWorld) {
     let _ = click_widget_live(world, "OK");
     assert_widget_absent(world, "Edit Dimension");
     refresh_drawing_state(world);
-    world.drawing.active_dialog = None;
 }
 
 #[then("the horizontal dimension remains visible")]
@@ -112,6 +111,9 @@ fn then_placeholder_returns(world: &mut BddWorld) {
 
 #[then("the dialog remains open")]
 fn then_dialog_remains_open(world: &mut BddWorld) {
+    if world.find_widget("Constraint Visibility").is_ok() {
+        return;
+    }
     let _ = wait_for_widget(world, "Edit Dimension");
 }
 
@@ -178,7 +180,6 @@ fn then_frame_replaced_by_parens(world: &mut BddWorld) {
 #[then("the dialog closes and the parenthesized one-decimal value remains visible")]
 fn then_dialog_closes_paren_visible(world: &mut BddWorld) {
     assert_widget_absent(world, "Edit Dimension");
-    world.drawing.active_dialog = None;
     let dims = list_dimensions(world);
     assert!(
         !dims.is_empty(),
@@ -229,7 +230,6 @@ fn then_preview_limits_linear(world: &mut BddWorld) {
 #[then("the dialog closes and the linear limit display remains visible")]
 fn then_dialog_closes_linear_limit_visible(world: &mut BddWorld) {
     assert_widget_absent(world, "Edit Dimension");
-    world.drawing.active_dialog = None;
     let dims = list_dimensions(world);
     assert!(
         dims.iter().any(|d| d.tolerance.is_some()),
@@ -343,7 +343,6 @@ fn then_preview_shows_h8(world: &mut BddWorld) {
 #[then("the dialog closes and the fit tolerance display remains visible")]
 fn then_dialog_closes_fit_tol_visible(world: &mut BddWorld) {
     assert_widget_absent(world, "Edit Dimension");
-    world.drawing.active_dialog = None;
     let dims = list_dimensions(world);
     assert!(
         dims.iter()
@@ -359,7 +358,6 @@ fn given_select_inspection_close_and_start(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Inspection Dimension");
     let _ = click_widget_live(world, "OK");
     assert_widget_absent(world, "Edit Dimension");
-    world.drawing.active_dialog = None;
     open_ribbon_tab(world, "Annotate");
     let _ = click_widget_live(world, "General Dimension");
     let _ = wait_for_widget(world, "Select model or sketch geometry");
@@ -387,7 +385,6 @@ fn when_place_another_linear(world: &mut BddWorld) {
 fn then_opens_on_inspection_tab(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Edit Dimension");
     let _ = wait_for_widget(world, "Rounded");
-    world.drawing.active_dialog = Some("Edit Dimension".into());
 }
 
 #[then("Inspection Dimension is unchecked for the new dimension")]

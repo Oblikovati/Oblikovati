@@ -48,10 +48,7 @@ fn sketch_scenarios_use_the_native_window() {
 }
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
-#[test]
-fn solid_model_scenarios_use_the_native_window() {
-    run_area_scenarios(BddArea::SolidModel).expect("solid-model black-box BDD scenarios");
-}
+mod solid_model_features;
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 macro_rules! assembly_feature_test {
@@ -312,160 +309,135 @@ mod drawing_features {
 }
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
-macro_rules! application_feature_test {
+mod application_features;
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+macro_rules! sketch3d_feature_test {
     ($fn_name:ident, $feature:literal) => {
         #[test]
         fn $fn_name() {
-            run_area_feature_scenarios(BddArea::Application, $feature)
-                .expect(concat!("application black-box BDD: ", $feature));
+            run_area_feature_scenarios(BddArea::Sketch3d, $feature)
+                .expect(concat!("sketch3d black-box BDD: ", $feature));
         }
     };
 }
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
-mod application_features {
+mod sketch3d_features {
     use super::*;
-    application_feature_test!(
-        app_appearance_browser,
-        "appearance-browser/appearance-browser.feature"
+    sketch3d_feature_test!(
+        sketch3d_scenarios_3d_transform,
+        "3d-transform/3d-transform.feature"
     );
-    application_feature_test!(
-        app_appearance_editor,
-        "appearance-editor/appearance-editor.feature"
+    sketch3d_feature_test!(
+        sketch3d_scenarios_arc_selection,
+        "arc/arc-selection-fixture.feature"
     );
-    application_feature_test!(
-        app_closing,
-        "application-closing/application-closing.feature"
+    sketch3d_feature_test!(sketch3d_scenarios_arc, "arc/arc.feature");
+    sketch3d_feature_test!(sketch3d_scenarios_bend, "bend/bend.feature");
+    sketch3d_feature_test!(
+        sketch3d_scenarios_coincident,
+        "coincident/coincident.feature"
     );
-    application_feature_test!(
-        app_asset_browser_shared,
-        "asset-browser-shared/asset-browser-shared.feature"
+    sketch3d_feature_test!(sketch3d_scenarios_colinear, "colinear/colinear.feature");
+    sketch3d_feature_test!(
+        sketch3d_scenarios_construction,
+        "construction/construction.feature"
     );
-    application_feature_test!(
-        app_body_properties,
-        "body-properties/body-properties.feature"
+    sketch3d_feature_test!(
+        sketch3d_scenarios_curve_on_face,
+        "curve-on-face/curve-on-face.feature"
     );
-    application_feature_test!(app_docking_system, "docking-system/docking-system.feature");
-    application_feature_test!(
-        app_doc_creation_basic,
-        "document-creation/document-creation-basic-native.feature"
+    sketch3d_feature_test!(sketch3d_scenarios_dimension, "dimension/dimension.feature");
+    sketch3d_feature_test!(sketch3d_scenarios_equal, "equal/equal.feature");
+    sketch3d_feature_test!(
+        sketch3d_scenarios_equation_curve,
+        "equation-curve/equation-curve.feature"
     );
-    application_feature_test!(
-        app_doc_creation_cancel,
-        "document-creation/document-creation-cancel.feature"
+    sketch3d_feature_test!(sketch3d_scenarios_extend, "extend/extend.feature");
+    sketch3d_feature_test!(sketch3d_scenarios_fix, "fix/fix.feature");
+    sketch3d_feature_test!(
+        sketch3d_scenarios_helical_curve,
+        "helical-curve/helical-curve.feature"
     );
-    application_feature_test!(
-        app_doc_creation_catalog,
-        "document-creation/document-creation-catalog-basics.feature"
+    sketch3d_feature_test!(
+        sketch3d_scenarios_include_geometry,
+        "include-geometry/include-geometry.feature"
     );
-    application_feature_test!(
-        app_doc_creation_nav,
-        "document-creation/document-creation-navigation-native.feature"
+    sketch3d_feature_test!(
+        sketch3d_scenarios_insert_acad,
+        "insert-acad/insert-acad.feature"
     );
-    application_feature_test!(
-        app_doc_creation_populated,
-        "document-creation/document-creation-populated-layout.feature"
+    sketch3d_feature_test!(
+        sketch3d_scenarios_insert_points,
+        "insert-points/insert-points.feature"
     );
-    application_feature_test!(
-        app_doc_creation_project,
-        "document-creation/document-creation-project-dialog.feature"
+    sketch3d_feature_test!(
+        sketch3d_scenarios_intersection_curve,
+        "intersection-curve/intersection-curve.feature"
     );
-    application_feature_test!(
-        app_doc_creation_template,
-        "document-creation/document-creation-template-content.feature"
+    sketch3d_feature_test!(sketch3d_scenarios_line, "line/line.feature");
+    sketch3d_feature_test!(sketch3d_scenarios_mirror, "mirror/mirror.feature");
+    sketch3d_feature_test!(sketch3d_scenarios_on_face, "on-face/on-face.feature");
+    sketch3d_feature_test!(sketch3d_scenarios_parallel, "parallel/parallel.feature");
+    sketch3d_feature_test!(
+        sketch3d_scenarios_parallel_x,
+        "parallel-x/parallel-x.feature"
     );
-    application_feature_test!(
-        app_doc_creation_restart,
-        "document-creation/document-creation-template-restart.feature"
+    sketch3d_feature_test!(
+        sketch3d_scenarios_parallel_xy_plane,
+        "parallel-xy-plane/parallel-xy-plane.feature"
     );
-    application_feature_test!(
-        app_doc_creation,
-        "document-creation/document-creation.feature"
+    sketch3d_feature_test!(
+        sketch3d_scenarios_parallel_xz_plane,
+        "parallel-xz-plane/parallel-xz-plane.feature"
     );
-    application_feature_test!(app_doc_opening, "document-opening/document-opening.feature");
-    application_feature_test!(app_doc_saving, "document-saving/document-saving.feature");
-    application_feature_test!(app_doc_tabs, "document-tabs/document-tabs.feature");
-    application_feature_test!(app_file_menu, "file-menu/file-menu.feature");
-    application_feature_test!(
-        app_home_recent,
-        "home-recent-documents/home-recent-documents.feature"
+    sketch3d_feature_test!(
+        sketch3d_scenarios_parallel_y,
+        "parallel-y/parallel-y.feature"
     );
-    application_feature_test!(
-        app_main_window_frame,
-        "main-window-frame/main-window-frame.feature"
+    sketch3d_feature_test!(
+        sketch3d_scenarios_parallel_yz_plane,
+        "parallel-yz-plane/parallel-yz-plane.feature"
     );
-    application_feature_test!(
-        app_material_browser,
-        "material-browser/material-browser.feature"
+    sketch3d_feature_test!(
+        sketch3d_scenarios_parallel_z,
+        "parallel-z/parallel-z.feature"
     );
-    application_feature_test!(
-        app_material_editor,
-        "material-editor/material-editor.feature"
+    sketch3d_feature_test!(
+        sketch3d_scenarios_perpendicular,
+        "perpendicular/perpendicular.feature"
     );
-    application_feature_test!(app_model_browser, "model-browser/model-browser.feature");
-    application_feature_test!(
-        app_object_visibility,
-        "object-visibility/object-visibility.feature"
+    sketch3d_feature_test!(sketch3d_scenarios_point, "point/point.feature");
+    sketch3d_feature_test!(
+        sketch3d_scenarios_project_to_surface,
+        "project-to-surface/project-to-surface.feature"
     );
-    application_feature_test!(app_project_dialog, "project-dialog/project-dialog.feature");
-    application_feature_test!(
-        app_quick_access_toolbar,
-        "quick-access-toolbar/quick-access-toolbar.feature"
+    sketch3d_feature_test!(
+        sketch3d_scenarios_shared_tool_lifecycle,
+        "shared-tool-lifecycle/shared-tool-lifecycle.feature"
     );
-    application_feature_test!(
-        app_ribbon_appearance,
-        "ribbon-appearance/ribbon-appearance.feature"
+    sketch3d_feature_test!(
+        sketch3d_scenarios_show_constraints,
+        "show-constraints/show-constraints.feature"
     );
-    application_feature_test!(
-        app_ribbon_cmd_avail,
-        "ribbon-command-availability/ribbon-command-availability.feature"
+    sketch3d_feature_test!(
+        sketch3d_scenarios_silhouette_curve,
+        "silhouette-curve/silhouette-curve.feature"
     );
-    application_feature_test!(
-        app_ribbon_customization,
-        "ribbon-customization/ribbon-customization.feature"
-    );
-    application_feature_test!(app_ribbon_display, "ribbon-display/ribbon-display.feature");
-    application_feature_test!(app_ribbon_docking, "ribbon-docking/ribbon-docking.feature");
-    application_feature_test!(
-        app_ribbon_kbd_nav,
-        "ribbon-keyboard-navigation/ribbon-keyboard-navigation.feature"
-    );
-    application_feature_test!(
-        app_ribbon_panel_exp,
-        "ribbon-panel-expansion/ribbon-panel-expansion.feature"
-    );
-    application_feature_test!(
-        app_ribbon_panel_vis,
-        "ribbon-panel-visibility/ribbon-panel-visibility.feature"
-    );
-    application_feature_test!(app_section_view, "section-view/section-view.feature");
-    application_feature_test!(
-        app_view_visibility,
-        "view-visibility/view-visibility.feature"
-    );
-    application_feature_test!(
-        app_viewport_selection,
-        "viewport-entity-selection/viewport-entity-selection.feature"
-    );
-    application_feature_test!(
-        app_viewport_wheel,
-        "viewport-navigation-wheel/viewport-navigation-wheel.feature"
-    );
-    application_feature_test!(app_viewport_orbit, "viewport-orbit/viewport-orbit.feature");
-    application_feature_test!(
-        app_viewport_orientation,
-        "viewport-orientation/viewport-orientation.feature"
-    );
-    application_feature_test!(app_viewport_pan, "viewport-pan/viewport-pan.feature");
-    application_feature_test!(app_viewport_zoom, "viewport-zoom/viewport-zoom.feature");
-    application_feature_test!(
-        app_workspace_layout,
-        "workspace-layout/workspace-layout.feature"
-    );
+    sketch3d_feature_test!(sketch3d_scenarios_smooth_g2, "smooth-g2/smooth-g2.feature");
+    sketch3d_feature_test!(sketch3d_scenarios_spline, "spline/spline.feature");
+    sketch3d_feature_test!(sketch3d_scenarios_split, "split/split.feature");
+    sketch3d_feature_test!(sketch3d_scenarios_tangent, "tangent/tangent.feature");
+    sketch3d_feature_test!(sketch3d_scenarios_trim, "trim/trim.feature");
 }
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 #[test]
-fn sketch3d_scenarios_use_the_native_window() {
-    run_area_scenarios(BddArea::Sketch3d).expect("sketch3d black-box BDD scenarios");
+fn advanced_surfacing_scenarios_use_the_native_window() {
+    run_area_scenarios(BddArea::AdvancedSurfacing)
+        .expect("advanced-surfacing black-box BDD scenarios");
 }
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+mod sketch_features;

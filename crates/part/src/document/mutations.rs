@@ -74,6 +74,50 @@ impl PartDocument {
         Ok((id, name, value))
     }
 
+    /// Register a model parameter using a pre-allocated `(id, name)` pair from sketch auto-dimensioning.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::PartDocument;
+    /// fn sync(doc: &mut PartDocument) {
+    ///     let _ = doc.register_allocated_model_parameter(42, "d42", "15 mm");
+    /// }
+    /// ```
+    pub fn register_allocated_model_parameter(
+        &mut self,
+        id: u64,
+        name: &str,
+        expression: &str,
+    ) -> Result<ParameterId, DomainError> {
+        let pid = ParameterId::new(id)?;
+        if self.parameters.get(id).is_none() {
+            self.insert_allocated_model_parameter(id, name, expression)?;
+        }
+        self.on_parameters_changed(&[pid])?;
+        Ok(pid)
+    }
+
+    fn insert_allocated_model_parameter(
+        &mut self,
+        id: u64,
+        name: &str,
+        expression: &str,
+    ) -> Result<(), DomainError> {
+        let final_name = if self.parameters.find(name).is_some() {
+            self.next_model_parameter_name()
+        } else {
+            name.to_owned()
+        };
+        self.parameters
+            .insert_expression(
+                id,
+                &final_name,
+                oblikovati_api::types::MODEL_PARAM,
+                expression,
+            )
+            .map_err(|e| validation_err("allocated model parameter", e))
+    }
+
     fn next_model_parameter_name(&self) -> String {
         let mut ordinal = 0u64;
         while self.parameters.find(&format!("d{ordinal}")).is_some() {
@@ -323,25 +367,29 @@ impl PartDocument {
         self.bump_generation();
         Ok(())
     }
+}
 
-    /// Synchronize derived associative cut-edge entities in place during evaluation
-    /// without marking the document dirty.
+pub(crate) type CutEdgeProjectionRecord = (
+    FeatureId,
+    u32,
+    oblikovati_sketch::SketchEntityId,
+    Vec<oblikovati_sketch::SketchEntityId>,
+);
+
+impl PartDocument {
+    /// Synchronize derived associative cut-edge entities in place during evaluation.
     pub(crate) fn sync_sketch_cut_edges_in_place(
         &mut self,
         sketch_id: DocumentSketchId,
         geometry: Sketch2D,
-        cut_edges: Vec<(
-            FeatureId,
-            u32,
-            oblikovati_sketch::SketchEntityId,
-            Vec<oblikovati_sketch::SketchEntityId>,
-        )>,
+        cut_edges: Vec<CutEdgeProjectionRecord>,
     ) -> Result<(), DomainError> {
         self.sketches
             .replace_geometry(sketch_id, geometry)
-            .map_err(|e| validation_err("sync cut-edge geometry", e))?;
-        self.sketches
-            .replace_cut_edge_projections(sketch_id, cut_edges)
+            .and_then(|()| {
+                self.sketches
+                    .replace_cut_edge_projections(sketch_id, cut_edges)
+            })
             .map_err(|e| validation_err("sync cut-edge projections", e))?;
         self.solve_dirty_sketches()?;
         self.bump_generation_derived();
@@ -384,8 +432,34 @@ impl PartDocument {
             oblikovati_foundation::DocumentGuid,
         ) -> Result<R, DomainError>,
     ) -> Result<R, DomainError> {
+        self.edit_sketches_and_parameters(|sk, _params, alloc, guid| f(sk, alloc, guid))
+    }
+
+    /// Execute an atomic 2D sketch + parameter mutation before solving dirty sketches.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::PartDocument;
+    /// fn run(doc: &mut PartDocument) {
+    ///     let _ = doc.edit_sketches_and_parameters(|s, _p, _a, _g| Ok(s.sketches().len()));
+    /// }
+    /// ```
+    pub fn edit_sketches_and_parameters<R>(
+        &mut self,
+        f: impl FnOnce(
+            &mut oblikovati_sketch::DocumentSketches,
+            &mut oblikovati_parameters::ParameterSheet,
+            &mut oblikovati_foundation::RecipeIdAllocator,
+            oblikovati_foundation::DocumentGuid,
+        ) -> Result<R, DomainError>,
+    ) -> Result<R, DomainError> {
         let guid = self.guid();
-        let out = f(&mut self.sketches, self.base.reservations_mut(), guid)?;
+        let out = f(
+            &mut self.sketches,
+            &mut self.parameters,
+            self.base.reservations_mut(),
+            guid,
+        )?;
         self.solve_dirty_sketches()?;
         self.refresh_feature_reads()?;
         self.bump_generation();

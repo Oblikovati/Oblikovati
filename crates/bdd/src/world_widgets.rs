@@ -30,7 +30,9 @@ impl BddWorld {
     /// let _ = world.key_combo(&[KEYSYM_CONTROL_L], b'z' as u32);
     /// ```
     pub fn key_combo(&mut self, modifiers: &[u32], keysym: u32) -> Result<(), String> {
-        dispatch_key_combo(&mut self.provenance, modifiers, keysym)
+        dispatch_key_combo(&mut self.provenance, modifiers, keysym)?;
+        std::thread::sleep(std::time::Duration::from_millis(25));
+        Ok(())
     }
 
     /// Query all accessible UI widgets exposed by the running `oblikovati` process.
@@ -55,13 +57,25 @@ impl BddWorld {
     /// let _node = world.find_widget("OK");
     /// ```
     pub fn find_widget(&self, query: &str) -> Result<A11yNode, String> {
-        let nodes = self.query_widgets()?;
-        find_widget_by_name(&nodes, query).cloned().ok_or_else(|| {
-            format!(
-                "accessible widget {query:?}: not found in {} node(s)",
-                nodes.len()
-            )
-        })
+        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(450);
+        loop {
+            let nodes = self.query_widgets()?;
+            if let Some(found) = find_widget_by_name(&nodes, query) {
+                return Ok(found.clone());
+            }
+            if std::time::Instant::now() >= deadline {
+                return Err(format!(
+                    "accessible widget {query:?}: not found in {} node(s)",
+                    nodes.len()
+                ));
+            }
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        }
+    }
+
+    /// Locate accessible widget `query` and move the OS pointer over its center without clicking.
+    pub fn hover_widget(&mut self, query: &str) -> Result<A11yNode, String> {
+        self.perform_widget_action(query, PointerAction::Hover)
     }
 
     /// Locate accessible widget `query` and left-click its center via native OS input.
@@ -100,14 +114,51 @@ impl BddWorld {
         self.perform_widget_action(query, PointerAction::RightClick)
     }
 
+    /// Locate accessible widget matching `query` and `role`, and left-click its center.
+    pub fn click_widget_with_role(&mut self, query: &str, role: &str) -> Result<A11yNode, String> {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(450);
+        let node = loop {
+            let nodes = self.query_widgets()?;
+            if let Some(found) = nodes
+                .iter()
+                .rfind(|n| n.role == role && n.name.eq_ignore_ascii_case(query))
+            {
+                break found.clone();
+            }
+            if std::time::Instant::now() >= deadline {
+                return Err(format!(
+                    "accessible widget {query:?} (role {role:?}): not found"
+                ));
+            }
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        };
+        let center = widget_center(&node, query)?;
+        dispatch_pointer_action(&mut self.provenance, PointerAction::Click, center)?;
+        std::thread::sleep(std::time::Duration::from_millis(45));
+        Ok(node)
+    }
+
     fn perform_widget_action(
         &mut self,
         query: &str,
         action: PointerAction,
     ) -> Result<A11yNode, String> {
-        let node = self.find_widget(query)?;
+        let needs_group = collapsed_sketch3d_ribbon_group(query).is_some()
+            && self
+                .query_widgets()
+                .map(|ns| !ns.iter().any(|n| n.name.eq_ignore_ascii_case(query)))
+                .unwrap_or(false);
+        let node = if needs_group {
+            self.expand_collapsed_ribbon_and_find(query)?
+        } else {
+            match self.find_widget(query) {
+                Ok(n) => n,
+                Err(_) => self.expand_collapsed_ribbon_and_find(query)?,
+            }
+        };
         let center = widget_center(&node, query)?;
         dispatch_pointer_action(&mut self.provenance, action, center)?;
+        std::thread::sleep(std::time::Duration::from_millis(45));
         Ok(node)
     }
 
@@ -161,6 +212,51 @@ impl BddWorld {
         }
         Ok(Some(old_pid))
     }
+
+    fn expand_collapsed_ribbon_and_find(&mut self, query: &str) -> Result<A11yNode, String> {
+        if let Some(group) = collapsed_sketch3d_ribbon_group(query) {
+            let nodes = self.query_widgets()?;
+            if let Some(btn) = find_widget_by_name(&nodes, group)
+                && let Ok(center) = widget_center(btn, group)
+            {
+                let _ = dispatch_pointer_action(&mut self.provenance, PointerAction::Click, center);
+                std::thread::sleep(std::time::Duration::from_millis(35));
+            }
+        }
+        self.find_widget(query)
+    }
+}
+
+fn collapsed_sketch3d_ribbon_group(query: &str) -> Option<&'static str> {
+    match query {
+        "Dimension"
+        | "Coincident"
+        | "Colinear"
+        | "Equal"
+        | "Fix"
+        | "Tangent"
+        | "Parallel"
+        | "Perpendicular"
+        | "Smooth (G2)"
+        | "On Face"
+        | "Show Constraints"
+        | "Show All Constraints"
+        | "Constraint Visibility"
+        | "Snap Object"
+        | "Infer Constraints"
+        | "X Parallel"
+        | "Y Parallel"
+        | "Z Parallel"
+        | "XY Parallel"
+        | "YZ Parallel"
+        | "XZ Parallel" => Some("Constrain"),
+        "Construction" | "Center Point" | "Driven" => Some("Format"),
+        "Points" | "ACAD" => Some("Insert"),
+        "Trim" | "Extend" | "Split" | "3D Transform" => Some("Modify"),
+        "Mirror" => Some("Pattern"),
+        "Arc Three Point" | "Arc Center Point" => Some("Arc Options"),
+        _ => None,
+    }
 }
 
 pub(crate) fn widget_center(node: &A11yNode, query: &str) -> Result<[i16; 2], String> {
@@ -169,5 +265,68 @@ pub(crate) fn widget_center(node: &A11yNode, query: &str) -> Result<[i16; 2], St
             "accessible widget {query:?} ({:?}): expected positive bounds, got {:?}",
             node.name, node.bounds
         )
+    })
+}
+
+#[cfg(not(target_os = "linux"))]
+pub(crate) fn probe_non_linux_window(
+    proc: &crate::driver::AppProcess,
+    max_attempts: usize,
+) -> Result<crate::input::OsWindowInfo, String> {
+    let pid = proc.pid();
+    for _ in 0..max_attempts {
+        if let Ok(nodes) = crate::a11y::query_accessible_widgets(pid)
+            && window_info_from_a11y_nodes(pid, &nodes).is_some()
+        {
+            activate_non_linux_window(pid);
+            let refreshed = crate::a11y::query_accessible_widgets(pid).unwrap_or(nodes);
+            if let Some(info) = window_info_from_a11y_nodes(pid, &refreshed) {
+                return Ok(info);
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    Err(format!(
+        "native OS window for pid {pid} did not appear in accessibility tree within {max_attempts} polls"
+    ))
+}
+
+#[cfg(target_os = "windows")]
+fn activate_non_linux_window(pid: u32) {
+    let script = format!(
+        "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class ObkWinPos {{ [DllImport(\"user32.dll\")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int ht, uint f); [DllImport(\"user32.dll\")] public static extern bool SetForegroundWindow(IntPtr h); }}'; $p = Get-Process -Id {pid} -ErrorAction SilentlyContinue; if ($p -and $p.MainWindowHandle -ne 0) {{ [ObkWinPos]::SetWindowPos($p.MainWindowHandle, [IntPtr]::Zero, 0, 0, 0, 0, 0x0005) | Out-Null; [ObkWinPos]::SetForegroundWindow($p.MainWindowHandle) | Out-Null }}"
+    );
+    let _ = std::process::Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+        .output();
+}
+
+#[cfg(target_os = "macos")]
+fn activate_non_linux_window(pid: u32) {
+    let script = format!(
+        "var se = Application('System Events'); var p = se.processes.whose({{unixId: {pid}}}); if (p.length > 0) {{ p[0].frontmost = true; }}"
+    );
+    let _ = std::process::Command::new("osascript")
+        .args(["-l", "JavaScript", "-e", &script])
+        .output();
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
+fn activate_non_linux_window(_pid: u32) {}
+
+#[allow(dead_code)] // Called from non-Linux target branch and unit tests.
+pub(crate) fn window_info_from_a11y_nodes(
+    pid: u32,
+    nodes: &[A11yNode],
+) -> Option<crate::input::OsWindowInfo> {
+    let node = nodes.iter().find(|n| {
+        let role = n.role.to_ascii_lowercase();
+        (role.contains("window") || role == "frame") && n.bounds.is_some()
+    })?;
+    let [x, y, w, h] = node.bounds?;
+    Some(crate::input::OsWindowInfo {
+        window_id: pid,
+        title: node.name.clone(),
+        bounds: [x, y, w.max(64), h.max(64)],
     })
 }

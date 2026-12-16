@@ -5,6 +5,7 @@
 //! declarative Ribbon / Quick Access Toolbar / Marking Menu / Customize views,
 //! and unified Model Browser feature editing.
 
+mod assembly_panel_specs;
 pub mod assembly_panels;
 pub mod catalog_chrome;
 pub mod catalog_search;
@@ -13,13 +14,17 @@ pub mod customize;
 pub mod drawing_canvas;
 pub mod drawing_panels;
 pub mod engine_host;
+mod engine_host_shell;
 pub mod icon_bank_cache;
 pub mod model_browser;
+pub mod part_panel_interaction;
+pub(crate) mod part_panel_specs;
 pub mod part_panels;
 pub(crate) mod part_select_other;
 pub mod property_panel;
 mod shell_panel_specs;
 pub mod shell_panels;
+pub mod sketch3d_interaction;
 pub mod sketch3d_panels;
 pub mod sketch_panels;
 pub mod software_update;
@@ -46,7 +51,10 @@ pub use shell_panels::{ShellPanelAction, ShellPanelInteraction, ShellPanelKind};
 pub use sketch_panels::{
     SketchHudField, SketchPanelInteraction, SketchPanelKind, SketchViewportAction,
 };
-pub use sketch3d_panels::{Sketch3DPanelInteraction, Sketch3DPanelKind};
+pub use sketch3d_interaction::{
+    Sketch3DPanelInteraction, Sketch3DTriadAxis, Sketch3DTriadDrag, Sketch3DViewportAction,
+};
+pub use sketch3d_panels::Sketch3DPanelKind;
 pub use software_update::{
     DECLARATIVE_SOFTWARE_UPDATE_TITLE, DeclarativeSoftwareUpdate, SoftwareUpdateSnapshot,
 };
@@ -102,10 +110,15 @@ pub(crate) struct EngineDeclarativeDocks {
     pub(crate) quick_access: DeclarativeQuickAccess,
     pub(crate) ribbon: DeclarativeRibbon,
     pub(crate) customize: DeclarativeCustomize,
+    pub(crate) sketch_panels: SketchPanelInteraction,
     pub(crate) show_key_tips: bool,
     pub(crate) customize_open: bool,
     pub(crate) shell_panels: ShellPanelInteraction,
     pub(crate) last_committed_shell_spec: Option<oblikovati_command_core::PropertyPanelSpec>,
+    pub(crate) active_assembly_panel: Option<AssemblyPanelKind>,
+    pub(crate) active_part_panel: Option<PartPanelKind>,
+    pub(crate) active_sketch3d_panel: Option<Sketch3DPanelKind>,
+    pub(crate) active_surfacing_panel: Option<SurfacingPanelKind>,
     pub(crate) standalone_repl: oblikovati_command_core::CommandRepl,
     pub(crate) pending_events: Vec<DeclarativeGuiEvent>,
 }

@@ -106,7 +106,8 @@ fn when_choose_dim_constraint_item(world: &mut BddWorld) {
     regex = r"^the chooser closes and the (right|left) segment (?:appears selected in|is) blue$"
 )]
 #[then(regex = r"^the (left|right) segment remains in its unselected color$")]
-fn then_segment_selection_after_chooser(world: &mut BddWorld, _side: String) {
+fn then_segment_selection_after_chooser(world: &mut BddWorld, side: String) {
+    assert!(matches!(side.as_str(), "left" | "right"), "side {side:?}");
     let sid = active_sketch3d_index(world);
     assert!(sketch3d_entities(world, sid).len() >= 2);
 }
@@ -177,7 +178,7 @@ fn given_finish_planar_start_3d(world: &mut BddWorld) {
 )]
 #[given("both sketches are visible and no command is active")]
 fn given_planar_curves_visible(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
+    let sid = crate::steps::sketch3d::shared_live::ensure_active_sketch3d(world, None);
     let info = world
         .client()
         .expect("wire client")
@@ -211,7 +212,8 @@ fn then_chooser_two_planar_curves(world: &mut BddWorld) {
 #[then(
     regex = r"^the (rectangle edge|separate line|spatial|planar)(?: curve)? is purple and unselected$"
 )]
-fn then_crossing_curve_state(world: &mut BddWorld, _which: String) {
+fn then_crossing_curve_state(world: &mut BddWorld, which: String) {
+    assert!(!which.trim().is_empty(), "expected curve selector");
     let sid = active_sketch3d_index(world);
     assert!(
         world

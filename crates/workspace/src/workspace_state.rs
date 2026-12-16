@@ -433,22 +433,16 @@ fn new_session(
     id: DocumentId,
     kind: DocumentKind,
     name: String,
-    identity: FileIdentity,
-    undo: usize,
+    fi: FileIdentity,
+    u: usize,
 ) -> OpenDocument {
     use DocumentKind::{Assembly, Drawing, Part, Presentation};
     match kind {
-        Part => OpenDocument::Part(wrap_new(PartDocument::new(id, name), identity, undo)),
-        Assembly => {
-            OpenDocument::Assembly(wrap_new(AssemblyDocument::new(id, name), identity, undo))
+        Part => OpenDocument::Part(wrap_new(PartDocument::new(id, name), fi, u)),
+        Assembly => OpenDocument::Assembly(wrap_new(AssemblyDocument::new(id, name), fi, u)),
+        Drawing => OpenDocument::Drawing(wrap_new(DrawingDocument::with_id(id, name), fi, u)),
+        Presentation => {
+            OpenDocument::Presentation(wrap_new(PresentationDocument::new(id, name), fi, u))
         }
-        Drawing => {
-            OpenDocument::Drawing(wrap_new(DrawingDocument::with_id(id, name), identity, undo))
-        }
-        Presentation => OpenDocument::Presentation(wrap_new(
-            PresentationDocument::new(id, name),
-            identity,
-            undo,
-        )),
     }
 }

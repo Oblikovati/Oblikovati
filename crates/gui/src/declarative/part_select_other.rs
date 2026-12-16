@@ -57,7 +57,14 @@ fn draw_body(
     select_other: &GuiPartSelectOther,
     actions: &mut Vec<GuiShellAction>,
 ) {
+    crate::accessibility::record_dialog(ui, "Select Other");
     ui.text_disabled("Select Other");
+    crate::accessibility::record_last_item(
+        ui,
+        crate::GuiAccessibleRole::Button,
+        "Select Other",
+        true,
+    );
     ui.same_line();
     if ui.small_button("X##part-select-other-close") {
         actions.push(GuiShellAction::BrowserChoice {
@@ -65,6 +72,7 @@ fn draw_body(
             choice: GuiBrowserChoice::PartSelectOtherDismiss,
         });
     }
+    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::Button, "X", true);
     ui.separator();
     draw_candidates(ui, document, select_other, actions);
 }
@@ -84,5 +92,12 @@ fn draw_candidates(
                 choice: GuiBrowserChoice::PartSelectOtherChoose(index),
             });
         }
+        crate::accessibility::record_last_item_checked(
+            ui,
+            crate::GuiAccessibleRole::ListItem,
+            label,
+            true,
+            Some(selected),
+        );
     }
 }

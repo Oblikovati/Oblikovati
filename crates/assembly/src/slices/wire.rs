@@ -52,6 +52,7 @@ use oblikovati_api::wire::{
 };
 use oblikovati_foundation::DomainError;
 use serde::{Serialize, de::DeserializeOwned};
+use std::collections::BTreeMap;
 
 /// Canonical assembly mutation wire methods owned by the Assembly Bounded Context.
 pub const ASSEMBLY_COMMAND_METHODS: [&str; 8] = [
@@ -144,6 +145,7 @@ pub const ASSEMBLY_EXTRA_METHODS: [&str; 71] = [
 /// Dispatch a read-only Assembly wire query against an immutable [`AssemblyDocument`].
 pub(crate) fn dispatch_query(
     doc: &AssemblyDocument,
+    sources: Option<&BTreeMap<u64, String>>,
     method: &str,
     request_json: &str,
 ) -> Result<String, DomainError> {
@@ -154,7 +156,9 @@ pub(crate) fn dispatch_query(
         .or_else(|| wire_relations::try_dispatch_query(doc, method))
         .or_else(|| wire_relations_extra::try_dispatch_query(doc, method, request_json))
         .or_else(|| wire_patterns::try_dispatch_query(doc, method))
-        .or_else(|| wire_derive::try_dispatch_query(doc, method, request_json))
+        .or_else(|| {
+            wire_derive::try_dispatch_query_with_sources(doc, sources, method, request_json)
+        })
         .or_else(|| wire_features::try_dispatch_query(doc, method))
         .unwrap_or_else(|| {
             Err(wire_err(
@@ -167,10 +171,11 @@ pub(crate) fn dispatch_query(
 /// Dispatch one canonical Assembly wire request against an [`AssemblyDocument`].
 pub(crate) fn dispatch_wire(
     doc: &mut AssemblyDocument,
+    sources: Option<&BTreeMap<u64, String>>,
     method: &str,
     request_json: &str,
 ) -> Result<String, DomainError> {
-    if let Some(reply) = try_dispatch_sub_command(doc, method, request_json) {
+    if let Some(reply) = try_dispatch_sub_command(doc, sources, method, request_json) {
         return reply;
     }
     match method {
@@ -184,6 +189,7 @@ pub(crate) fn dispatch_wire(
 
 fn try_dispatch_sub_command(
     doc: &mut AssemblyDocument,
+    sources: Option<&BTreeMap<u64, String>>,
     method: &str,
     request_json: &str,
 ) -> Option<Result<String, DomainError>> {
@@ -191,7 +197,9 @@ fn try_dispatch_sub_command(
         .or_else(|| wire_relations::try_dispatch_command(doc, method, request_json))
         .or_else(|| wire_relations_extra::try_dispatch_command(doc, method, request_json))
         .or_else(|| wire_patterns::try_dispatch_command(doc, method, request_json))
-        .or_else(|| wire_derive::try_dispatch_command(doc, method, request_json))
+        .or_else(|| {
+            wire_derive::try_dispatch_command_with_sources(doc, sources, method, request_json)
+        })
         .or_else(|| wire_features::try_dispatch_command(doc, method, request_json))
 }
 

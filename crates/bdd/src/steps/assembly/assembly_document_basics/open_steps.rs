@@ -44,7 +44,10 @@ fn single_occurrence_fixture_available(world: &mut BddWorld) {
 #[when("the user chooses Open")]
 fn user_chooses_open(world: &mut BddWorld) {
     if world.assembly.active_dialog.as_deref() == Some("Open-Express") {
-        world.tap_key("Escape").expect("dismiss Open dialog");
+        if world.find_widget("Load in Express Mode").is_ok() {
+            let _ = click_widget_live(world, "Cancel");
+            crate::steps::assembly::helpers::assert_widget_absent(world, "Load in Express Mode");
+        }
         let staged = world
             .scratch_dir
             .as_ref()

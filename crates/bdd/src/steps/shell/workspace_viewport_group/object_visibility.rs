@@ -9,6 +9,9 @@ use cucumber::{given, then, when};
 #[given("the MCAD Software has a part document open")]
 #[given("the MCAD Software has a solid part document open")]
 fn given_object_visibility_open_part(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::constraint_ops::given_mcad_has_part_document_open(world);
+    }
     ensure_live_part(world);
     assert_object_visibility_readable(world);
 }

@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Shared live Part document, fixture, sketch, and primitive solid setup helpers (#4305).
+
+use crate::{
+    steps::{
+        part::shared::{add_feature_wire, snapshot_primary_body_metrics},
+        shell::open_pinned_in_live_window,
+    },
+    world::BddWorld,
+};
+use oblikovati_api::{
+    json::EmptyObject,
+    wire::{AddSketchEntityArgs, CreateDocumentArgs, CreateSketchArgs},
+};
+use serde_json::json;
+
+/// Ensure a live `oblikovati` process is running with an active Part document.
+pub(super) fn ensure_live_part(world: &mut BddWorld) {
+    if world.process.is_some() {
+        return;
+    }
+    world.launch_app(&[]).expect("launch live oblikovati");
+    world
+        .client()
+        .expect("wire client")
+        .documents()
+        .create(&CreateDocumentArgs {
+            type_: "part".into(),
+            name: "BddPart".into(),
+            ..Default::default()
+        })
+        .expect("documents.create(part)");
+}
+
+/// Open a pinned Part fixture in a live window and verify its model tree loads.
+pub(super) fn open_part_fixture(world: &mut BddWorld, relative: &str) {
+    open_pinned_in_live_window(world, relative);
+    let tree = world
+        .client()
+        .expect("wire client")
+        .model()
+        .tree()
+        .expect("model.tree");
+    assert!(
+        !tree.document.is_empty(),
+        "expected loaded Part document name"
+    );
+    snapshot_primary_body_metrics(world);
+}
+
+/// Ensure the active Part has at least one valid solid body, authoring a 20 mm cube if empty.
+pub(super) fn ensure_live_solid_box(world: &mut BddWorld) {
+    ensure_live_part(world);
+    let bodies = world
+        .client()
+        .expect("wire client")
+        .body()
+        .list(&EmptyObject::default())
+        .expect("body.list");
+    if bodies.bodies.is_some_and(|list| !list.is_empty()) {
+        snapshot_primary_body_metrics(world);
+        return;
+    }
+    let sid = ensure_live_sketch_rect(world);
+    add_feature_wire(
+        world,
+        "extrude",
+        json!({ "sketchIndex": sid, "distance": "20 mm" }),
+    );
+    snapshot_primary_body_metrics(world);
+}
+
+/// Ensure an active 2D rectangular sketch exists on XY and return its sketch index.
+pub(super) fn ensure_live_sketch_rect(world: &mut BddWorld) -> i64 {
+    ensure_live_part(world);
+    if let Some(sid) = world.sketch.active_sketch_index {
+        return sid;
+    }
+    let sid = world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .create(&CreateSketchArgs {
+            plane: "xy".into(),
+            ..Default::default()
+        })
+        .expect("sketch.create(xy)")
+        .sketch_index;
+    draw_rect_entities(world, sid, 20.0, 20.0);
+    world.sketch.active_sketch_index = Some(sid);
+    world.sketch.entity_count = 4;
+    sid
+}
+
+fn draw_rect_entities(world: &BddWorld, sid: i64, w: f64, h: f64) {
+    let segs = [
+        ([0.0, 0.0], [w, 0.0]),
+        ([w, 0.0], [w, h]),
+        ([w, h], [0.0, h]),
+        ([0.0, h], [0.0, 0.0]),
+    ];
+    add_sketch_lines(world, sid, &segs);
+}
+
+/// Ensure the active Part contains a tapered solid (revolved frustum / conical outer face).
+pub(super) fn ensure_live_conical_solid(world: &mut BddWorld) {
+    ensure_live_part(world);
+    let bodies = world
+        .client()
+        .expect("wire client")
+        .body()
+        .list(&EmptyObject::default())
+        .expect("body.list");
+    if bodies.bodies.is_some_and(|list| !list.is_empty()) {
+        snapshot_primary_body_metrics(world);
+        return;
+    }
+    let sid = create_tapered_revolve_sketch(world);
+    add_feature_wire(
+        world,
+        "revolve",
+        json!({ "sketchIndex": sid, "angle": "360 deg", "axis": "y" }),
+    );
+    snapshot_primary_body_metrics(world);
+}
+
+fn create_tapered_revolve_sketch(world: &mut BddWorld) -> i64 {
+    let sid = create_xy_sketch(world);
+    // Right trapezoid revolved about Y axis produces an outer conical frustum face.
+    let segs = [
+        ([0.0, 0.0], [10.0, 0.0]),
+        ([10.0, 0.0], [6.0, 48.0]),
+        ([6.0, 48.0], [0.0, 48.0]),
+        ([0.0, 48.0], [0.0, 0.0]),
+    ];
+    add_sketch_lines(world, sid, &segs);
+    world.sketch.active_sketch_index = Some(sid);
+    sid
+}
+
+fn create_xy_sketch(world: &BddWorld) -> i64 {
+    world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .create(&CreateSketchArgs {
+            plane: "xy".into(),
+            ..Default::default()
+        })
+        .expect("sketch.create(xy)")
+        .sketch_index
+}
+
+fn add_sketch_lines(world: &BddWorld, sid: i64, segs: &[([f64; 2], [f64; 2])]) {
+    let client = world.client().expect("wire client");
+    for &(p0, p1) in segs {
+        client
+            .sketch()
+            .add_entity(&AddSketchEntityArgs {
+                sketch_index: sid,
+                kind: "line".into(),
+                points: Some(vec![Some(vec![p0[0], p0[1]]), Some(vec![p1[0], p1[1]])]),
+                ..Default::default()
+            })
+            .expect("sketch.addEntity(line)");
+    }
+}

@@ -3,8 +3,9 @@
 
 use crate::{
     steps::part::patterns_work_group::ops::{
-        assert_body_valid, assert_text_visible, assert_widget_absent, assert_widget_visible,
-        click_widget, exec_cmd, open_part_fixture, right_click_widget, select_refs, type_text,
+        assert_body_valid, assert_text_visible, assert_widget_absent, assert_widget_disabled,
+        assert_widget_visible, click_widget, exec_cmd, open_part_fixture, right_click_widget,
+        select_refs, type_text,
     },
     world::BddWorld,
 };
@@ -27,7 +28,8 @@ fn dialog_displays_body_offsets_and_move_list(world: &mut BddWorld) {
 
 #[then("OK and Apply are disabled before selection.")]
 fn ok_and_apply_disabled_before_selection(world: &mut BddWorld) {
-    assert_widget_visible(world, "Move Bodies");
+    assert_widget_disabled(world, "OK");
+    assert_widget_disabled(world, "Apply");
 }
 
 #[given("Move Bodies is open")]

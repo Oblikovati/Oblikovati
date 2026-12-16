@@ -4,7 +4,8 @@
 use crate::{
     steps::part::shared::{
         accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
-        assert_widget_visible, cancel_part_panel, click_part_widget, verify_live_viewport,
+        assert_widget_disabled, assert_widget_visible, cancel_part_panel, click_part_widget,
+        verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -49,7 +50,7 @@ fn clear_coil_profile(world: &mut BddWorld) {
 
 #[then("the profile control requests a selection and OK is disabled")]
 fn profile_requests_selection_ok_disabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    assert_widget_disabled(world, "OK");
 }
 
 #[then("the preview disappears, Pitch shows an error, and OK is disabled")]

@@ -4,13 +4,11 @@
 use super::{active_view, click_sheet_mm, finish_baseline_set_at, when_start_baseline_set};
 use crate::{
     steps::drawing::{
-        general_dimension::sheet_coords::{
-            click_menu_item_live, right_click_until_widget, sheet_mm_to_screen,
-        },
         helpers::{
             assert_widget_absent, capture_drawing_frame, click_widget_live, list_dimensions,
             record_wire, refresh_drawing_state, wait_for_widget,
         },
+        helpers::{click_menu_item_live, right_click_until_widget, sheet_mm_to_screen},
     },
     world::BddWorld,
 };
@@ -38,7 +36,6 @@ fn given_edit_one_member_reference(world: &mut BddWorld) {
         })
         .expect("drawingDimensions.setTextStyle should succeed");
     refresh_drawing_state(world);
-    world.drawing.active_dialog = None;
 }
 
 #[given("one member is displayed as a reference dimension")]
@@ -214,7 +211,6 @@ fn when_right_click_28_and_choose_text(world: &mut BddWorld) {
 #[then("the Format Text dialog opens with a dimension-value placeholder")]
 fn then_format_text_opens_with_placeholder(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Format Text");
-    world.drawing.active_dialog = Some("Format Text".into());
 }
 
 #[when("I add \" TYP\" after the placeholder and choose OK")]
@@ -226,7 +222,6 @@ fn when_add_typ_suffix_and_ok(world: &mut BddWorld) {
     let _ = click_widget_live(world, "OK");
     assert_widget_absent(world, "Format Text");
     refresh_drawing_state(world);
-    world.drawing.active_dialog = None;
 }
 
 #[then("the edited member displays \"28 TYP\"")]

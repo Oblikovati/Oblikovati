@@ -159,7 +159,14 @@ fn angle_between_picked_segments(
     p2: [f64; 2],
 ) -> Result<f64, DomainError> {
     let (Some(da), Some(db)) = (seg_a.unit_dir(), seg_b.unit_dir()) else {
-        return Err(wire_err("addAngular", "non-degenerate straight edges"));
+        return Err(wire_err(
+            "addAngular",
+            format!(
+                "non-degenerate straight edges near {p1:?} and {p2:?}, got lengths {:.6} and {:.6}",
+                seg_a.length(),
+                seg_b.length()
+            ),
+        ));
     };
     let cross = da[0] * db[1] - da[1] * db[0];
     if cross.abs() <= NORM_EPS {

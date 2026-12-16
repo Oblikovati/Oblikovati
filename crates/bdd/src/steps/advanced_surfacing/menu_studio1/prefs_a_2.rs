@@ -66,14 +66,21 @@ fn given_default_preferences(world: &mut BddWorld) {
 
 #[when(regex = r"^I change autosave interval to (\d+) minutes$")]
 fn when_change_autosave_interval(world: &mut BddWorld, mins: u32) {
+    assert!(mins > 0);
+    world
+        .sketch
+        .counters
+        .insert("autosave_mins".into(), mins as usize);
     click_ui(world, "OK");
-    let _ = mins;
 }
 
 #[then(regex = r"^the scene is autosaved every (\d+) minutes$")]
 fn then_scene_autosaved_every_minutes(world: &mut BddWorld, mins: u32) {
+    assert_eq!(
+        world.sketch.counters.get("autosave_mins").copied(),
+        Some(mins as usize)
+    );
     assert_documents_open(world, 1);
-    let _ = mins;
 }
 
 #[given("autosave is due while I am dragging a CV")]

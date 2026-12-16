@@ -3,8 +3,8 @@
 
 use crate::{
     steps::part::shared::{
-        assert_widget_visible, click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box,
-        open_part_fixture, open_part_panel, verify_live_viewport,
+        assert_widget_disabled, assert_widget_visible, click_part_widget, ensure_live_sketch_rect,
+        ensure_live_solid_box, open_part_fixture, open_part_panel, verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -70,7 +70,7 @@ fn then_missing_faces_disable_extrusion(world: &mut BddWorld) {
 
 #[then("no reference means disabled OK")]
 fn then_missing_faces_disable_extrusion_2(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    assert_widget_disabled(world, "OK");
 }
 
 #[when("the reference control is restored")]

@@ -75,7 +75,10 @@ fn opens_on_status_stage_empty(world: &mut BddWorld) {
 
 #[then("Next is disabled")]
 fn next_is_disabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Next");
+    assert!(
+        !wait_for_widget(world, "Next").enabled,
+        "expected Next button to be disabled"
+    );
 }
 
 #[when("the user chooses Next")]
@@ -87,13 +90,22 @@ fn choose_next_button(world: &mut BddWorld) {
 #[then("Next is enabled again")]
 #[then("Next remains enabled")]
 fn next_is_enabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Next");
+    assert!(
+        wait_for_widget(world, "Next").enabled,
+        "expected Next button to be enabled"
+    );
 }
 
 #[then("Mirror Relationships is checked and Ground New Components is unchecked")]
 fn default_status_checkboxes(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Mirror Relationships");
-    let _ = wait_for_widget(world, "Ground New Components");
+    assert!(
+        wait_for_widget(world, "Mirror Relationships").checked,
+        "expected Mirror Relationships to be checked"
+    );
+    assert!(
+        !wait_for_widget(world, "Ground New Components").checked,
+        "expected Ground New Components to be unchecked"
+    );
 }
 
 #[when("the user selects LayoutComponent:2 in the browser")]
@@ -165,13 +177,19 @@ fn expand_additional_options(world: &mut BddWorld) {
 
 #[then("Reuse Standard Content and Factory Parts is checked")]
 fn reuse_standard_content_checked(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Reuse Standard Content and Factory Parts");
+    assert!(
+        wait_for_widget(world, "Reuse Standard Content and Factory Parts").checked,
+        "expected Reuse Standard Content and Factory Parts to be checked"
+    );
 }
 
 #[then("the Mirrored, Reused, and Standard Content preview options are checked")]
 fn preview_options_checked(world: &mut BddWorld) {
     for label in ["Mirrored", "Reused", "Standard Content"] {
-        let _ = wait_for_widget(world, label);
+        assert!(
+            wait_for_widget(world, label).checked,
+            "expected preview option {label:?} to be checked"
+        );
     }
 }
 
@@ -200,7 +218,10 @@ fn marker_changed_to_yellow(world: &mut BddWorld) {
 #[given("the component has the green mirror status and Next is enabled")]
 fn green_status_and_next_enabled(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "[M]");
-    let _ = wait_for_widget(world, "Next");
+    assert!(
+        wait_for_widget(world, "Next").enabled,
+        "expected Next button to be enabled"
+    );
 }
 
 #[when("chooses the red-cross status control")]

@@ -42,9 +42,12 @@ fn given_layers_1_to_10(world: &mut BddWorld) {
 
 #[when(regex = r#"^I select layer range (?:From )?(\d+) [Tt]o (\d+)$"#)]
 fn when_select_layer_range(world: &mut BddWorld, a: u32, b: u32) {
+    assert!(b >= a, "expected layer range end >= start");
+    world
+        .sketch
+        .kv
+        .insert("layer_range".into(), format!("{a}..={b}"));
     click_ui(world, "OK");
-    let _ = a;
-    let _ = b;
 }
 
 #[then("layers 3, 4, 5 and 6 are selected")]

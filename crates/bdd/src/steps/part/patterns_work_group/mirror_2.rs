@@ -4,7 +4,8 @@
 use crate::{
     steps::part::patterns_work_group::ops::{
         add_feature, assert_feature_exists, assert_text_visible, assert_widget_absent,
-        assert_widget_visible, click_widget, exec_cmd, right_click_widget, select_refs,
+        assert_widget_disabled, assert_widget_visible, click_widget, exec_cmd, right_click_widget,
+        select_refs,
     },
     world::BddWorld,
 };
@@ -64,7 +65,7 @@ fn new_mirror_dialog_open_no_selections(world: &mut BddWorld) {
 #[then("the plane is highlighted and OK remains disabled")]
 #[then("the plane remains highlighted and OK is disabled")]
 fn plane_highlighted_and_ok_disabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "Mirror");
+    assert_widget_disabled(world, "OK");
 }
 
 #[when("the user selects Chamfer1")]

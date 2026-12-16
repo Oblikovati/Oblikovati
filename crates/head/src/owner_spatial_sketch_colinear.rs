@@ -121,6 +121,7 @@ impl SpatialLineToolState {
             || self.spline.hovered_spline.is_some()
             || self.spline.hovered_axis_constraint.is_some()
             || self.spline.hovered_handle_constraint.is_some()
+            || self.equation_curve.hovered_curve.is_some()
             || self.helix.hovered_helix.is_some();
         self.hovered_line = None;
         self.hovered_axis_constraint = None;
@@ -128,6 +129,7 @@ impl SpatialLineToolState {
         self.arc.hovered_arc = None;
         self.arc.hovered_point = None;
         self.spline.clear_hover();
+        self.equation_curve.hovered_curve = None;
         self.helix.hovered_helix = None;
         had
     }

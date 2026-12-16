@@ -132,6 +132,9 @@ fn arc_center_unselected(world: &mut BddWorld) {
 
 #[then("the arc remains in place")]
 fn arc_remains_in_place(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::common_steps::then_arc_remains_in_place_3d(world);
+    }
     common::verify_entities_min(world, 1);
 }
 

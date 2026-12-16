@@ -23,7 +23,14 @@ fn then_file_type_filter_is_excel(world: &mut BddWorld) {
 
 #[then("the file name field has input focus")]
 fn then_file_name_field_has_input_focus(world: &mut BddWorld) {
-    let _ = world.find_widget("File name").expect("File name field");
+    let nodes = world.query_widgets().expect("query File name widgets");
+    let field = nodes
+        .iter()
+        .find(|n| n.name.eq_ignore_ascii_case("File name") && n.role == "text")
+        .unwrap_or_else(|| panic!("expected File name text input in {nodes:?}"));
+    assert!(field.enabled && field.bounds.is_some());
+    world.tap_key("x").expect("type into focused File name");
+    world.tap_key("BackSpace").expect("clear focused File name");
 }
 
 #[then("a question-mark Help control is displayed at the lower-left")]
@@ -63,9 +70,9 @@ fn then_import_options_contains_radio_choices(world: &mut BddWorld) {
 #[then("\"Create points\" is selected by default")]
 #[then("its selected radio indicator is blue")]
 fn then_create_points_selected_by_default(world: &mut BddWorld) {
-    let _ = world
-        .find_widget("Create points")
-        .expect("Create points radio");
+    super::shared_live::assert_widget_checked(world, "Create points");
+    super::shared_live::assert_widget_unchecked(world, "Create lines");
+    super::shared_live::assert_widget_unchecked(world, "Create spline");
 }
 
 #[then("the options dialog offers OK and Cancel controls")]

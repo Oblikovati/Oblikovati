@@ -58,8 +58,12 @@ fn find_entity_format(
 fn set_entity_format(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SetSketchEntityFormatArgs = decode_args(METHOD_SKETCH_SET_ENTITY_FORMAT, request)?;
     let entity = SketchEntityId(args.entity_id);
-    let sk_id = find_sketch_owning_entity(ctx, entity)
-        .ok_or_else(|| Error(format!("entity {} not found in any sketch", args.entity_id)))?;
+    let sk_id = find_sketch_owning_entity(ctx, entity).ok_or_else(|| {
+        Error(format!(
+            "entity {}: expected an entity id present in a sketch",
+            args.entity_id
+        ))
+    })?;
     ctx.sketches
         .set_entity_format(sk_id, entity, args.format.clone())
         .map_err(|e| Error(e.to_string()))?;
@@ -88,6 +92,7 @@ fn sketch_contains_entity(geom: &crate::sketch::Sketch2D, id: SketchEntityId) ->
         || geom.circles().iter().any(|c| c.id == id)
         || geom.arcs().iter().any(|a| a.id == id)
         || geom.splines().iter().any(|s| s.id() == id)
+        || geom.ellipses().iter().any(|e| e.id() == id)
 }
 
 fn get_format_modes(ctx: &SketchWireContext<'_>) -> Result<Vec<u8>, Error> {
@@ -123,21 +128,88 @@ fn set_custom_line_type(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Resu
     let args: SetSketchCustomLineTypeArgs =
         decode_args(METHOD_SKETCH_SET_CUSTOM_LINE_TYPE, request)?;
     let sk_id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
-    if args.line_type_name.trim().is_empty() {
-        return Err(Error("lineTypeName: expected non-empty name".into()));
-    }
-    let rec = CustomLineTypeRecord {
-        full_file_name: args.full_file_name.clone(),
-        line_type_name: args.line_type_name.clone(),
-        pattern: vec![0.5, -0.25],
-    };
-    ctx.session.custom_line_types.insert(sk_id.0, rec.clone());
+    let name = require_linetype_name(&args.line_type_name)?;
+    let pattern = resolve_line_type_pattern(args.full_file_name.trim(), name)?;
+    store_custom_linetype(ctx, sk_id.0, name, &args.full_file_name, &pattern);
     encode_reply(&SketchCustomLineTypeResult {
         loaded: true,
-        line_type_name: rec.line_type_name,
-        full_file_name: rec.full_file_name,
-        pattern: Some(rec.pattern),
+        line_type_name: name.to_owned(),
+        full_file_name: args.full_file_name,
+        pattern: Some(pattern),
     })
+}
+
+fn require_linetype_name(raw: &str) -> Result<&str, Error> {
+    let name = raw.trim();
+    if name.is_empty() {
+        return Err(Error(format!(
+            "lineTypeName {raw:?}: expected non-empty linetype name"
+        )));
+    }
+    Ok(name)
+}
+
+fn store_custom_linetype(
+    ctx: &mut SketchWireContext<'_>,
+    sk_id: u64,
+    name: &str,
+    file: &str,
+    pattern: &[f64],
+) {
+    ctx.session.custom_line_types.insert(
+        sk_id,
+        CustomLineTypeRecord {
+            full_file_name: file.to_owned(),
+            line_type_name: name.to_owned(),
+            pattern: pattern.to_vec(),
+        },
+    );
+}
+
+fn resolve_line_type_pattern(file_path: &str, name: &str) -> Result<Vec<f64>, Error> {
+    if !file_path.is_empty() && std::path::Path::new(file_path).is_file() {
+        let raw = std::fs::read_to_string(file_path).map_err(|e| {
+            Error(format!(
+                "fullFileName {file_path:?}: failed to read .lin file: {e}"
+            ))
+        })?;
+        if let Some(parsed) = parse_lin_pattern(&raw, name) {
+            return Ok(parsed);
+        }
+    }
+    Ok(standard_linetype_pattern(name))
+}
+
+fn parse_lin_pattern(content: &str, name: &str) -> Option<Vec<f64>> {
+    let mut found_header = false;
+    for line in content.lines().map(str::trim) {
+        if let Some(rest) = line.strip_prefix('*') {
+            let def_name = rest.split(',').next().unwrap_or("").trim();
+            found_header = def_name.eq_ignore_ascii_case(name);
+            continue;
+        }
+        if found_header && (line.starts_with("A,") || line.starts_with("a,")) {
+            let nums: Vec<f64> = line[2..]
+                .split(',')
+                .filter_map(|tok| tok.trim().parse::<f64>().ok())
+                .filter(|v| v.is_finite())
+                .collect();
+            return (!nums.is_empty()).then_some(nums);
+        }
+    }
+    None
+}
+
+fn standard_linetype_pattern(name: &str) -> Vec<f64> {
+    match name.to_ascii_uppercase().as_str() {
+        "CONTINUOUS" => vec![1.0],
+        "CENTER" | "CENTER2" => vec![1.25, -0.25, 0.25, -0.25],
+        "HIDDEN" | "HIDDEN2" => vec![0.25, -0.125],
+        "PHANTOM" | "PHANTOM2" => vec![1.25, -0.25, 0.25, -0.25, 0.25, -0.25],
+        "DOT" | "DOT2" => vec![0.0, -0.25],
+        "DASHDOT" => vec![0.5, -0.25, 0.0, -0.25],
+        _ => vec![0.5, -0.25],
+    }
 }
 
 fn get_inference_options(ctx: &SketchWireContext<'_>) -> Result<Vec<u8>, Error> {

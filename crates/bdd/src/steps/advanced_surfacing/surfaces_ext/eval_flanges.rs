@@ -60,8 +60,8 @@ fn then_no_locator_created(world: &mut BddWorld) {
 fn given_scene_with_subdiv_body(world: &mut BddWorld) {
     add_feature(
         world,
-        "subdSurface",
-        json!({ "kind": "box", "size": 10.0, "name": "SubDConvert1" }),
+        "freeformBox",
+        json!({ "sizeX": "10 cm", "sizeY": "10 cm", "sizeZ": "10 cm" }),
     );
 }
 
@@ -172,28 +172,23 @@ fn when_set_length_mode_projected(world: &mut BddWorld) {
     submit_line(world, "LENGTHMODE projected");
 }
 
+const DRAFT_C1: [[f64; 3]; 4] = [
+    [0.0, 0.0, 0.0],
+    [3.0, 0.0, 0.0],
+    [6.0, 0.0, 0.0],
+    [10.0, 0.0, 0.0],
+];
+const DRAFT_C2: [[f64; 3]; 4] = [
+    [0.0, 5.0, 0.0],
+    [3.0, 5.0, 0.0],
+    [6.0, 5.0, 0.0],
+    [10.0, 5.0, 0.0],
+];
+
 #[given("two picked curves")]
 fn given_two_picked_curves(world: &mut BddWorld) {
-    create_cv_curve(
-        world,
-        "DraftC1",
-        &[
-            [0.0, 0.0, 0.0],
-            [3.0, 0.0, 0.0],
-            [6.0, 0.0, 0.0],
-            [10.0, 0.0, 0.0],
-        ],
-    );
-    create_cv_curve(
-        world,
-        "DraftC2",
-        &[
-            [0.0, 5.0, 0.0],
-            [3.0, 5.0, 0.0],
-            [6.0, 5.0, 0.0],
-            [10.0, 5.0, 0.0],
-        ],
-    );
+    create_cv_curve(world, "DraftC1", &DRAFT_C1);
+    create_cv_curve(world, "DraftC2", &DRAFT_C2);
 }
 
 #[when("I shift-click one manipulator and set 10 degrees")]

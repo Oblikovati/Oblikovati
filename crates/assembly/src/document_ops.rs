@@ -27,10 +27,68 @@ pub(crate) struct StoredWireDerive {
     pub(crate) id: u64,
     pub(crate) name: String,
     pub(crate) kind: String,
+    pub(crate) source_id: u64,
     pub(crate) source_document: String,
     pub(crate) linked: bool,
     pub(crate) saved_revision: String,
     pub(crate) current_revision: String,
+    pub(crate) remove_style: i64,
+    pub(crate) min_part_volume: f64,
+    pub(crate) envelope_style: i64,
+    pub(crate) patch_holes: bool,
+    pub(crate) max_hole_diameter: f64,
+}
+
+/// Persisted geometric specification for an assembly-level feature operation (#4302).
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum StoredAssemblyFeatureOp {
+    BoxCut {
+        operation: String,
+        tool_min: [f64; 3],
+        tool_max: [f64; 3],
+    },
+    Extrude {
+        operation: String,
+        sketch_index: i64,
+        profile_index: i64,
+        distance: f64,
+    },
+    Revolve {
+        operation: String,
+        sketch_index: i64,
+        profile_index: i64,
+        axis: [f64; 3],
+        angle: f64,
+    },
+    Sweep {
+        operation: String,
+        sketch_index: i64,
+        profile_index: i64,
+        path: Vec<[f64; 3]>,
+        twist: f64,
+    },
+    Hole {
+        origin: [f64; 3],
+        axis: [f64; 3],
+        diameter: f64,
+        depth: f64,
+    },
+    Fillet {
+        radius: f64,
+        edges: Vec<(u64, String)>,
+    },
+    Chamfer {
+        distance: f64,
+        edges: Vec<(u64, String)>,
+    },
+    MoveFace {
+        faces: Vec<(u64, String)>,
+        translation: [f64; 3],
+    },
+    ProxyCut {
+        operation: String,
+        source: u64,
+    },
 }
 
 /// Document-scoped Assembly wire collections preserved across transactions & undo/redo.
@@ -45,6 +103,7 @@ pub(crate) struct AssemblyWireState {
     pub(crate) patterns: Vec<StoredWirePattern>,
     pub(crate) next_feature_id: u64,
     pub(crate) features: Vec<AssemblyFeatureInfo>,
+    pub(crate) feature_ops: BTreeMap<u64, StoredAssemblyFeatureOp>,
     pub(crate) end_of_features: Option<usize>,
     pub(crate) next_derive_id: u64,
     pub(crate) derives: Vec<StoredWireDerive>,
@@ -67,6 +126,7 @@ impl Default for AssemblyWireState {
             patterns: Vec::new(),
             next_feature_id: 1,
             features: Vec::new(),
+            feature_ops: BTreeMap::new(),
             end_of_features: None,
             next_derive_id: 1,
             derives: Vec::new(),
