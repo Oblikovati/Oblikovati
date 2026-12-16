@@ -2,9 +2,9 @@
 //! Black-box step bindings for CV spline, isolated point, Escape two-step, and Hide/Restore (#4303).
 
 use super::state::{
-    add_constraint_3d, add_cv_spline_3d, add_length_dim, add_point_3d, assert_menu_absent,
-    assert_menu_has, open_fixture, right_click_viewport_offset, setup_two_segments,
-    start_3d_sketch, toggle_constraints_key, BLANK_PART_FIXTURE,
+    BLANK_PART_FIXTURE, add_constraint_3d, add_cv_spline_3d, add_length_dim, add_point_3d,
+    assert_menu_absent, assert_menu_has, open_fixture, right_click_viewport_offset,
+    setup_two_segments, start_3d_sketch, toggle_constraints_key,
 };
 use crate::{
     steps::sketch3d::shared_live::{

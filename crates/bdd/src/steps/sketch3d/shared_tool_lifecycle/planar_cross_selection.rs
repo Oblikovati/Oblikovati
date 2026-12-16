@@ -2,9 +2,8 @@
 //! Black-box step bindings for planar rectangle/dim/circle/ellipse cross-selection (#4303).
 
 use super::state::{
-    add_arc_3d, add_constraint_3d, add_length_dim, assert_menu_has,
+    BLANK_PART_FIXTURE, add_arc_3d, add_constraint_3d, add_length_dim, assert_menu_has,
     create_planar_sketch_with_shape, open_fixture, right_click_viewport_offset, start_3d_sketch,
-    BLANK_PART_FIXTURE,
 };
 use crate::{
     steps::sketch3d::shared_live::{

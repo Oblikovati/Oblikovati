@@ -2,9 +2,9 @@
 //! Black-box step bindings for two axis constraints, arc/axis, and ellipse/arc/axis in `sketch3d/shared-tool-lifecycle` (#4303).
 
 use super::state::{
-    add_arc_3d, add_constraint_3d, assert_menu_has, create_planar_sketch_with_shape, open_fixture,
-    right_click_viewport_offset, setup_two_segments, start_3d_sketch, toggle_constraints_key,
-    BLANK_PART_FIXTURE,
+    BLANK_PART_FIXTURE, add_arc_3d, add_constraint_3d, assert_menu_has,
+    create_planar_sketch_with_shape, open_fixture, right_click_viewport_offset, setup_two_segments,
+    start_3d_sketch, toggle_constraints_key,
 };
 use crate::{
     steps::sketch3d::shared_live::{

@@ -2,8 +2,9 @@
 //! Black-box step bindings for standalone center points and arc centers in `sketch3d/shared-tool-lifecycle` (#4303).
 
 use super::state::{
-    add_arc_3d, add_constraint_3d, add_length_dim, add_point_3d, assert_menu_has, open_fixture,
-    right_click_viewport_offset, start_3d_sketch, toggle_constraints_key, BLANK_PART_FIXTURE,
+    BLANK_PART_FIXTURE, add_arc_3d, add_constraint_3d, add_length_dim, add_point_3d,
+    assert_menu_has, open_fixture, right_click_viewport_offset, start_3d_sketch,
+    toggle_constraints_key,
 };
 use crate::{
     steps::sketch3d::shared_live::{

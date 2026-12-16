@@ -4,8 +4,8 @@
 use super::live::{
     add_arc_mm, add_line_mm, assert_a11y_absent, assert_a11y_contains, assert_widget_visible,
     click_control, click_viewport, count_kind, ensure_active_sketch3d,
-    open_fixture_and_enter_sketch3d, record_entity_baseline, right_click_viewport,
-    tap_key_checked, verify_frame,
+    open_fixture_and_enter_sketch3d, record_entity_baseline, right_click_viewport, tap_key_checked,
+    verify_frame,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};

@@ -2,8 +2,8 @@
 //! Black-box step bindings for dimension + constraint fixture setup and selection in `sketch3d/shared-tool-lifecycle` (#4303).
 
 use super::state::{
-    add_length_dim, assert_menu_absent, assert_menu_has, open_fixture, right_click_viewport_offset,
-    setup_two_segments, start_3d_sketch, toggle_constraints_key, BLANK_PART_FIXTURE,
+    BLANK_PART_FIXTURE, add_length_dim, assert_menu_absent, assert_menu_has, open_fixture,
+    right_click_viewport_offset, setup_two_segments, start_3d_sketch, toggle_constraints_key,
 };
 use crate::{
     steps::sketch3d::shared_live::{

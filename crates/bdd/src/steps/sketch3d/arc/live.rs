@@ -34,7 +34,11 @@ pub(in crate::steps::sketch3d) fn pts3_mm(coords: &[[f64; 3]]) -> Option<Vec<Opt
 pub(in crate::steps::sketch3d) fn ensure_active_sketch3d(world: &mut BddWorld) -> i64 {
     let client = world.client().expect("wire client");
     let s3d = client.sketch3_d();
-    let sketches = s3d.list().expect("sketch3d.list").sketches.unwrap_or_default();
+    let sketches = s3d
+        .list()
+        .expect("sketch3d.list")
+        .sketches
+        .unwrap_or_default();
     let idx = if let Some(id) = world.sketch.active_sketch3d_id
         && sketches.iter().any(|s| s.index == id)
     {

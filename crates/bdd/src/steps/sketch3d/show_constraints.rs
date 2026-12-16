@@ -12,7 +12,7 @@ use crate::{
 use cucumber::{given, then, when};
 use oblikovati_api::{
     types::{
-        GEO3_D_PARALLEL, GEO3_D_PARALLEL_TO_XZ_PLANE, GEO3_D_PARALLEL_TO_X_AXIS,
+        GEO3_D_PARALLEL, GEO3_D_PARALLEL_TO_X_AXIS, GEO3_D_PARALLEL_TO_XZ_PLANE,
         GEO3_D_PARALLEL_TO_Y_AXIS, GEO3_D_PARALLEL_TO_Z_AXIS, GEO3_D_PERPENDICULAR,
     },
     wire::{AddSketch3DConstraintArgs, SearchCommandsArgs, Sketch3DArgs},

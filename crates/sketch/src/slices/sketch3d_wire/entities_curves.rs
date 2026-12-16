@@ -223,7 +223,7 @@ pub(super) fn add_helix(
         axis_end,
         start_point,
         diameter,
-        pitch: pitch.abs().max(1.0e-6),
+        pitch: pitch.abs().max(MIN_AXIS_OR_PITCH_TOL),
         revolutions,
         taper_radians,
         clockwise: request.clockwise,

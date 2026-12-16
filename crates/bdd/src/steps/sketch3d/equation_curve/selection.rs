@@ -313,7 +313,10 @@ fn selected_curve_changes_to_construction(world: &mut BddWorld) {
         .into_iter()
         .find(|e| e.kind == SKETCH3_D_ENTITY_EQUATION_CURVE.0.as_ref())
         .expect("equation curve entity");
-    assert!(eq.construction, "expected equation curve to be construction");
+    assert!(
+        eq.construction,
+        "expected equation curve to be construction"
+    );
 }
 
 #[when("the user clicks empty viewport space and then clicks the construction curve body")]

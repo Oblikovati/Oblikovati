@@ -85,6 +85,9 @@ fn apply_helix_dimensions(
     Ok(())
 }
 
+// tol:numerical — minimum positive pitch/revolution divisor floor when solving helix height.
+const MIN_HELIX_DIVISOR: f64 = 1.0e-9;
+
 fn apply_helix_height(
     helix: &mut SpatialSketchHelix,
     height_cm: f64,
@@ -95,8 +98,8 @@ fn apply_helix_height(
         return Err(Error("sketch3d.editHelix: height must be positive".into()));
     }
     match mode {
-        "pitchHeight" => helix.revolutions = height_cm / helix.pitch.max(1.0e-9),
-        "revolutionHeight" => helix.pitch = height_cm / helix.revolutions.max(1.0e-9),
+        "pitchHeight" => helix.revolutions = height_cm / helix.pitch.max(MIN_HELIX_DIVISOR),
+        "revolutionHeight" => helix.pitch = height_cm / helix.revolutions.max(MIN_HELIX_DIVISOR),
         _ if requested_revs == 0.0 && helix.pitch > 0.0 => {
             helix.revolutions = height_cm / helix.pitch
         }

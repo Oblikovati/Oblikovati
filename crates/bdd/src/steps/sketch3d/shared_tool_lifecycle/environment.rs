@@ -2,8 +2,8 @@
 //! Black-box step bindings for 3D Sketch environment entry, re-entry, browser, and Command Search (#4303).
 
 use super::state::{
-    any_sketch3d_editing, assert_menu_has, edit_3d_sketch, finish_3d_sketch, open_fixture,
-    sketch3d_count, start_3d_sketch, BLANK_PART_FIXTURE,
+    BLANK_PART_FIXTURE, any_sketch3d_editing, assert_menu_has, edit_3d_sketch, finish_3d_sketch,
+    open_fixture, sketch3d_count, start_3d_sketch,
 };
 use crate::{
     steps::sketch3d::shared_live::{

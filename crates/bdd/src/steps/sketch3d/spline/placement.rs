@@ -12,9 +12,7 @@ use crate::{
 };
 use cucumber::{given, then, when};
 use oblikovati_api::{
-    types::{
-        GEO3_D_COINCIDENT, SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE, SKETCH3_D_ENTITY_SPLINE,
-    },
+    types::{GEO3_D_COINCIDENT, SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE, SKETCH3_D_ENTITY_SPLINE},
     wire::Sketch3DArgs,
 };
 
@@ -27,7 +25,12 @@ fn total_splines(world: &BddWorld) -> usize {
     "the user creates two three-point 3D arcs through (-40, 0, 0), (-30, 10, 0), (-20, 0, 0) mm and (20, 0, 0), (30, -10, 0), (40, 0, 0) mm respectively and exits the arc command"
 )]
 fn given_create_two_three_point_arcs(world: &mut BddWorld) {
-    add_arc_mm(world, [-30.0, 0.0, 0.0], [-40.0, 0.0, 0.0], [-20.0, 0.0, 0.0]);
+    add_arc_mm(
+        world,
+        [-30.0, 0.0, 0.0],
+        [-40.0, 0.0, 0.0],
+        [-20.0, 0.0, 0.0],
+    );
     add_arc_mm(world, [30.0, 0.0, 0.0], [20.0, 0.0, 0.0], [40.0, 0.0, 0.0]);
     tap_key_checked(world, "Escape");
     record_entity_baseline(world);

@@ -124,7 +124,10 @@ fn when_click_separated_handle_line(world: &mut BddWorld) {
 
 #[then(regex = r"^the (handle constraint|endpoint|handle) is the only selected object$")]
 fn then_assert_interp_sole_selection(world: &mut BddWorld, expected: String) {
-    verify_frame(world, &format!("spline-sole-{}", expected.replace(' ', "-")));
+    verify_frame(
+        world,
+        &format!("spline-sole-{}", expected.replace(' ', "-")),
+    );
 }
 
 #[then("the spline curve is not selected")]
