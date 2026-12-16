@@ -3,9 +3,9 @@
 
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_panel_closed, assert_valid_solid_body, assert_widget_visible,
-        cancel_part_panel, click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box,
-        open_part_fixture, open_part_panel, verify_live_viewport,
+        assert_model_healthy, assert_panel_closed, assert_valid_solid_body, assert_widget_disabled,
+        assert_widget_visible, cancel_part_panel, click_part_widget, ensure_live_sketch_rect,
+        ensure_live_solid_box, open_part_fixture, open_part_panel, verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -115,7 +115,7 @@ fn new_hole_default_offers_three_choices(world: &mut BddWorld) {
 
 #[then("Use Current Preset is disabled")]
 fn use_current_preset_is_disabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "Preset");
+    assert_widget_disabled(world, "Use Current Preset");
 }
 
 #[given("a writable copy of `fixtures/cad/extrusion/extrusion-base-circle.opd` is open")]

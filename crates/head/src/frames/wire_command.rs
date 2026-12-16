@@ -54,6 +54,33 @@ pub(crate) fn sync_after_wire_rpc(
     Ok(())
 }
 
+/// Synchronize owner part/sketch evaluation slots and settle one GUI/AccessKit pass after TCP wire RPC.
+pub(crate) fn settle_after_wire_rpc(
+    window: &mut dyn HeadWindow,
+    owner: &mut dyn HeadWork,
+) -> Result<(), String> {
+    sync_after_wire_rpc(window, owner)?;
+    let _ = settle_gui_frames(window, owner)?;
+    Ok(())
+}
+
+/// Synchronize `NativeHeadWindow` + `DesktopOwner` 3D Sketch edit state after `sketch3d.edit`/`exitEdit`.
+pub(crate) fn dispatch_spatial_sketch_wire_edit(
+    window: &mut dyn HeadWindow,
+    owner: &mut dyn HeadWork,
+    sketch_id: Option<u64>,
+) -> Result<(), String> {
+    use oblikovati_gui::GuiSpatialSketchAction;
+    use oblikovati_model::document_sketch::DocumentSketchId;
+    let action = match sketch_id {
+        Some(raw) => {
+            GuiShellAction::SpatialSketch(GuiSpatialSketchAction::Edit(DocumentSketchId(raw)))
+        }
+        None => GuiShellAction::SpatialSketch(GuiSpatialSketchAction::Finish),
+    };
+    dispatch_action(window, owner, &action, |_, result| result).map(|_| ())
+}
+
 /// Flush pending scene/sketch/GUI updates and present a settled frame before capture.
 pub(crate) fn flush_and_capture_png(
     window: &mut dyn HeadWindow,
@@ -83,7 +110,9 @@ fn settle_and_present_frame(
     owner: &mut dyn HeadWork,
 ) -> Result<(), String> {
     for _ in 0..4 {
-        let _ = window.events(64)?;
+        for event in window.events(64)? {
+            let _ = super::gui::advance_gui(window, owner, Some(&event))?;
+        }
         if settle_gui_frames(window, owner)?
             && window.present()? == super::HeadPresentation::Completed
         {

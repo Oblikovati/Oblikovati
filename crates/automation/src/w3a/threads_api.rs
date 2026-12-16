@@ -120,6 +120,34 @@ const ANSI_SIZES: &[ThreadSizeEntry] = &[
     },
 ];
 
+struct JisPipeEntry {
+    size: &'static str,
+    designation: &'static str,
+    major_mm: f64,
+    pitch_mm: f64,
+}
+
+const JIS_PIPE_SIZES: &[JisPipeEntry] = &[
+    JisPipeEntry {
+        size: "13.157",
+        designation: "G 1/4",
+        major_mm: 13.157,
+        pitch_mm: INCH_PER_MM / 19.0,
+    },
+    JisPipeEntry {
+        size: "16.662",
+        designation: "G 3/8",
+        major_mm: 16.662,
+        pitch_mm: INCH_PER_MM / 19.0,
+    },
+    JisPipeEntry {
+        size: "20.955",
+        designation: "G 1/2",
+        major_mm: 20.955,
+        pitch_mm: INCH_PER_MM / 14.0,
+    },
+];
+
 const COARSE_PITCH: &[(f64, f64)] = &[
     (2.0, 0.4),
     (2.5, 0.45),
@@ -160,6 +188,16 @@ fn table_query(args: ThreadTableQueryArgs) -> Result<Vec<u8>, Error> {
         designations: None,
         classes: None,
     };
+    if args.thread_type.eq_ignore_ascii_case("JIS Pipe Threads")
+        || args.thread_type.eq_ignore_ascii_case("JIS Pipe")
+    {
+        return jis_pipe_table_query(&args);
+    }
+    if args.thread_type.eq_ignore_ascii_case("JIS")
+        && JIS_PIPE_SIZES.iter().any(|p| p.size == args.nominal_size)
+    {
+        return jis_pipe_table_query(&args);
+    }
     if !args.thread_type.is_empty() {
         let sizes = sizes_for_standard(&args.thread_type)?;
         out.nominal_sizes = Some(sizes.iter().map(|s| s.name.to_string()).collect());
@@ -208,6 +246,29 @@ fn resolve(args: ResolveThreadArgs) -> Result<Vec<u8>, Error> {
         pitch_diameter: spec.pitch_diameter,
         tap_drill_diameter: spec.tap_drill_diameter,
     })
+}
+
+fn jis_pipe_table_query(args: &ThreadTableQueryArgs) -> Result<Vec<u8>, Error> {
+    let types = ["ISO", "ANSI", "JIS", "JIS Pipe Threads"].map(String::from);
+    let sizes = JIS_PIPE_SIZES.iter().map(|p| p.size.to_owned()).collect();
+    let designations = lookup_jis_pipe_designation(&args.nominal_size)?;
+    crate::encode(&ThreadTableQueryResult {
+        thread_types: Some(types.to_vec()),
+        nominal_sizes: Some(sizes),
+        designations,
+        classes: Some(vec!["A".into(), "B".into()]),
+    })
+}
+
+fn lookup_jis_pipe_designation(nominal: &str) -> Result<Option<Vec<String>>, Error> {
+    if nominal.is_empty() {
+        return Ok(None);
+    }
+    let pipe = JIS_PIPE_SIZES
+        .iter()
+        .find(|p| p.size == nominal)
+        .ok_or_else(|| Error(format!("thread: JIS Pipe has no size {nominal:?}")))?;
+    Ok(Some(vec![pipe.designation.to_owned()]))
 }
 
 fn sizes_for_standard(thread_type: &str) -> Result<&'static [ThreadSizeEntry], Error> {
@@ -262,6 +323,9 @@ fn parse_designation(raw: &str) -> Result<ParsedThread, Error> {
     if body.is_empty() {
         return Err(Error("thread: empty designation".into()));
     }
+    if let Some(parsed) = try_parse_jis_pipe(raw, body, right_handed) {
+        return Ok(parsed);
+    }
     let first = body.as_bytes()[0];
     if first == b'#' || first.is_ascii_digit() {
         parse_imperial(raw, body, right_handed)
@@ -272,6 +336,24 @@ fn parse_designation(raw: &str) -> Result<ParsedThread, Error> {
             "thread: unrecognised designation {raw:?} (want metric M8x1.25 or inch 1/4-20)"
         )))
     }
+}
+
+fn try_parse_jis_pipe(raw: &str, body: &str, right_handed: bool) -> Option<ParsedThread> {
+    let pipe = JIS_PIPE_SIZES
+        .iter()
+        .find(|p| p.designation.eq_ignore_ascii_case(body))?;
+    Some(ParsedThread {
+        designation: raw.into(),
+        thread_type: "JIS Pipe Threads".into(),
+        nominal_size: pipe.size.into(),
+        metric: true,
+        right_handed,
+        pitch: pipe.pitch_mm,
+        major_diameter: pipe.major_mm,
+        minor_diameter: pipe.major_mm - 1.0825 * pipe.pitch_mm,
+        pitch_diameter: pipe.major_mm - 0.6495 * pipe.pitch_mm,
+        tap_drill_diameter: pipe.major_mm - pipe.pitch_mm,
+    })
 }
 
 fn parse_imperial(raw: &str, body: &str, right_handed: bool) -> Result<ParsedThread, Error> {

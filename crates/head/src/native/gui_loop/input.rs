@@ -46,7 +46,14 @@ impl PointerOwnership {
                 ..
             } => pressed && gui_owns_command(key, capture),
             ViewportInput::PhysicalKey {
-                key: oblikovati_viewport::ViewportPhysicalKey::F7,
+                key:
+                    oblikovati_viewport::ViewportPhysicalKey::Escape
+                    | oblikovati_viewport::ViewportPhysicalKey::F7
+                    | oblikovati_viewport::ViewportPhysicalKey::F8
+                    | oblikovati_viewport::ViewportPhysicalKey::F9
+                    | oblikovati_viewport::ViewportPhysicalKey::X
+                    | oblikovati_viewport::ViewportPhysicalKey::R
+                    | oblikovati_viewport::ViewportPhysicalKey::Space,
                 pressed,
                 ..
             } => pressed && capture.text,

@@ -224,21 +224,26 @@ fn place_part_ucs_live(world: &mut BddWorld) {
     if world.find_widget("UCS1").is_ok() {
         return;
     }
+    let _ = world.client().expect("wire client").commands().execute(
+        &oblikovati_api::wire::ExecuteCommandArgs {
+            id: "View.ZoomAll".into(),
+        },
+    );
     if world.find_widget("UCS").is_err() && world.find_widget("Work Features").is_ok() {
         click_widget_live(world, "Work Features");
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
     click_widget_live(world, "UCS");
     wait_for_widget(world, "Select origin vertex for UCS");
-    let center = world
+    let win = world
         .shell
         .os_window
         .as_ref()
         .expect("live OS window bounds")
-        .center();
-    let vx = center[0].saturating_add(120);
-    let vy = center[1].saturating_add(50);
-    'pick: for radius in [0i16, 20, 40, 60, 80, 100] {
+        .bounds;
+    let vx = win[0].saturating_add(win[2] * 2 / 3);
+    let vy = win[1].saturating_add(win[3] / 2);
+    'pick: for radius in [0i16, 20, 40, 65, 90, 120, 155, 190] {
         for (dx, dy) in [
             (0, 0),
             (radius, 0),
@@ -309,7 +314,9 @@ pub(super) fn click_occurrence_ucs(world: &mut BddWorld, occ_name: &str) {
                     && let Some(rb) = rel.bounds
                 {
                     let arrow = [rb[0].saturating_add(8), rb[1].saturating_add(rb[3] / 2)];
-                    let _ = world.click_at(arrow);
+                    world
+                        .click_at(arrow)
+                        .expect("click Relationships collapse arrow");
                     std::thread::sleep(std::time::Duration::from_millis(80));
                 }
                 continue;

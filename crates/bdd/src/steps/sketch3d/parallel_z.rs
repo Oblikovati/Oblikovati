@@ -93,7 +93,6 @@ fn apply_z_parallel_and_exit(world: &mut BddWorld) {
     let sid = active_sketch3d(world);
     let line = first_entity_of_kind(world, sid, SKETCH3_D_ENTITY_LINE.0.as_ref()).id;
     add_constraint3d(world, sid, GEO3_D_PARALLEL_TO_Z_AXIS.0.as_ref(), vec![line]);
-    world.sketch.active_dialog = None;
 }
 
 #[given("the viewport is in the Front view")]
@@ -109,9 +108,7 @@ fn viewport_in_front_view(world: &mut BddWorld) {
 #[when("the user clicks the isolated point-like projection of the constrained line")]
 #[when("the user clicks the body of the arc")]
 fn click_parallel_z_viewport_target(world: &mut BddWorld) {
-    world
-        .click_widget("Viewport")
-        .expect("click target in viewport");
+    super::shared_live::click_viewport_offset(world, 0, 0);
 }
 
 #[then("a \"1. Constraint\" cue remains beside the point-like projection")]
@@ -161,15 +158,12 @@ fn no_new_constraint_glyph_on_arc(world: &mut BddWorld) {
 #[when("the user presses Escape and clicks the same arc body")]
 fn escape_and_click_arc_body(world: &mut BddWorld) {
     tap_key_live(world, "Escape");
-    world.sketch.active_dialog = None;
-    world
-        .click_widget("Viewport")
-        .expect("click arc body after Escape");
+    super::shared_live::click_viewport_offset(world, 0, 0);
 }
 
 #[then("the arc can be selected in the ready state")]
 fn arc_selected_in_ready_state(world: &mut BddWorld) {
-    assert!(world.sketch.active_dialog.is_none());
+    crate::steps::sketch3d::shared_live::assert_command_idle(world);
     assert_status_contains(world, "Ready");
 }
 
@@ -209,14 +203,11 @@ fn endpoint_handle_visible_and_pickable(world: &mut BddWorld) {
 #[when("the user starts Z Parallel and clicks the endpoint handle")]
 fn start_z_parallel_and_click_handle(world: &mut BddWorld) {
     click_z_parallel_in_ribbon(world);
-    world
-        .click_widget("Viewport")
-        .expect("click spline endpoint handle");
+    super::shared_live::click_viewport_offset(world, 0, 0);
 }
 
 #[when("the user presses Escape and shows all constraints")]
 fn escape_and_show_all_constraints(world: &mut BddWorld) {
     tap_key_live(world, "Escape");
-    world.sketch.active_dialog = None;
     tap_key_live(world, "F8");
 }

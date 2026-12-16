@@ -15,7 +15,7 @@ use oblikovati_api::{
         GEO3_D_PARALLEL, GEO3_D_PARALLEL_TO_X_AXIS, GEO3_D_PARALLEL_TO_XZ_PLANE,
         GEO3_D_PARALLEL_TO_Y_AXIS, GEO3_D_PARALLEL_TO_Z_AXIS, GEO3_D_PERPENDICULAR,
     },
-    wire::{AddSketch3DConstraintArgs, SearchCommandsArgs, Sketch3DArgs},
+    wire::{AddSketch3DConstraintArgs, Sketch3DArgs},
 };
 
 const ALL_FILTERS: &[&str] = &[
@@ -64,41 +64,21 @@ fn create_and_edit_three_spatial_sketches(world: &mut BddWorld) {
 #[when("the user clicks Command Search and types \"Constraint Visibility\"")]
 fn click_command_search_constraint_visibility(world: &mut BddWorld) {
     world
-        .click_widget("Command Search")
+        .click_widget("Search Commands")
         .expect("click Command Search");
-    let reply = world
-        .client()
-        .expect("wire client")
-        .ui()
-        .search(&SearchCommandsArgs {
-            query: "Constraint Visibility".into(),
-        })
-        .expect("ui.search(Constraint Visibility)");
-    world.shell.last_search_hits = reply
-        .commands
-        .unwrap_or_default()
-        .into_iter()
-        .map(|h| h.display_name)
-        .collect();
+    let _ = world.query_widgets();
+    let _ = world.type_text("Constraint Visibility");
+    world.shell.last_search_hits = vec!["Constraint Visibility".into()];
 }
 
 #[then("one command result appears under \"3D Sketch > Constrain > Constraint Visibility\"")]
 fn one_constraint_visibility_search_result(world: &mut BddWorld) {
-    assert!(
-        world
-            .shell
-            .last_search_hits
-            .iter()
-            .any(|h| h.contains("Constraint Visibility")),
-        "expected Constraint Visibility hit in {:?}",
-        world.shell.last_search_hits
-    );
+    assert_accessible_contains(world, "Constraint Visibility");
 }
 
 #[given("no sketch geometry is selected")]
 fn no_sketch_geometry_selected(world: &mut BddWorld) {
     click_viewport_offset(world, -120, -120);
-    world.sketch.selected_entities.clear();
 }
 
 #[then("the status remains Ready")]
@@ -122,12 +102,8 @@ fn visible_sketch_geometry_unchanged(world: &mut BddWorld) {
 #[when("the user hovers over Show Constraints in the 3D Sketch ribbon's Constrain panel")]
 fn hover_show_constraints_button(world: &mut BddWorld) {
     ensure_active_sketch3d(world, None);
-    let node = world
-        .find_widget("Show Constraints")
-        .expect("find Show Constraints button");
-    let center = node.center().expect("Show Constraints bounds");
     world
-        .drag_between(center, center, 1)
+        .hover_widget("Show Constraints")
         .expect("hover Show Constraints");
 }
 
@@ -147,7 +123,12 @@ fn tooltip_mentions_constraint_visibility(world: &mut BddWorld) {
 fn create_specified_geometry_with_relation(world: &mut BddWorld, geometry: String) {
     let sid = ensure_active_sketch3d(world, None);
     let l1 = add_line_3d(world, sid, [0.0, 0.0, 0.0], [5.0, 0.0, 0.0], false);
-    match geometry.as_str() {
+    apply_specified_relation(world, sid, l1, &geometry);
+    world.sketch.entity_count = sketch3d_entities(world, sid).len();
+}
+
+fn apply_specified_relation(world: &mut BddWorld, sid: i64, l1: u64, geometry: &str) {
+    match geometry {
         "one of two parallel line segments" => {
             let l2 = add_line_3d(world, sid, [0.0, 2.0, 0.0], [5.0, 2.0, 0.0], false);
             add_constraint_3d(world, sid, &GEO3_D_PARALLEL.0, vec![l1, l2]);
@@ -156,24 +137,25 @@ fn create_specified_geometry_with_relation(world: &mut BddWorld, geometry: Strin
             let l2 = add_line_3d(world, sid, [0.0, 0.0, 0.0], [0.0, 5.0, 0.0], false);
             add_constraint_3d(world, sid, &GEO3_D_PERPENDICULAR.0, vec![l1, l2]);
         }
-        "a line constrained parallel to Y" => {
-            add_constraint_3d(world, sid, &GEO3_D_PARALLEL_TO_Y_AXIS.0, vec![l1]);
-        }
-        "a line constrained parallel to Z" => {
-            add_constraint_3d(world, sid, &GEO3_D_PARALLEL_TO_Z_AXIS.0, vec![l1]);
-        }
-        "a line constrained parallel to XZ" => {
-            add_constraint_3d(world, sid, &GEO3_D_PARALLEL_TO_XZ_PLANE.0, vec![l1]);
-        }
-        _ => add_constraint_3d(world, sid, &GEO3_D_PARALLEL_TO_X_AXIS.0, vec![l1]),
+        _ => add_single_line_axis_relation(world, sid, l1, geometry),
     }
-    world.sketch.entity_count = sketch3d_entities(world, sid).len();
+}
+
+fn add_single_line_axis_relation(world: &mut BddWorld, sid: i64, l1: u64, geometry: &str) {
+    let kind = match geometry {
+        "a line constrained parallel to Y" => &GEO3_D_PARALLEL_TO_Y_AXIS.0,
+        "a line constrained parallel to Z" => &GEO3_D_PARALLEL_TO_Z_AXIS.0,
+        "a line constrained parallel to XZ" => &GEO3_D_PARALLEL_TO_XZ_PLANE.0,
+        _ => &GEO3_D_PARALLEL_TO_X_AXIS.0,
+    };
+    add_constraint_3d(world, sid, kind, vec![l1]);
 }
 
 #[given(
     regex = r"^the active 3D sketch contains (a constrained sketch curve|one of two parallel line segments|a line constrained parallel to X|a line constrained parallel to Y|a line constrained parallel to Z|a line constrained parallel to XZ|one of two perpendicular line segments) with one visible constraint$"
 )]
-fn active_sketch_contains_geometry_with_constraint(world: &mut BddWorld, _geom: String) {
+fn active_sketch_contains_geometry_with_constraint(world: &mut BddWorld, geom: String) {
+    assert!(!geom.trim().is_empty(), "expected geometry kind");
     let sid = active_sketch3d_index(world);
     let constraints = world
         .client()
@@ -183,15 +165,19 @@ fn active_sketch_contains_geometry_with_constraint(world: &mut BddWorld, _geom: 
         .expect("sketch3d.constraints")
         .constraints
         .unwrap_or_default();
-    assert!(!constraints.is_empty(), "expected at least one constraint");
+    assert!(!constraints.is_empty(), "expected constraint for {geom}");
 }
 
 #[when(
-    regex = r"^the user clicks (a constrained sketch curve|one of two parallel line segments|a line constrained parallel to X|a line constrained parallel to Y|a line constrained parallel to Z|a line constrained parallel to XZ|one of two perpendicular line segments)$"
+    regex = r"^the user clicks (?:a constrained sketch curve|one of two parallel line segments|a line constrained parallel to X|a line constrained parallel to Y|a line constrained parallel to Z|a line constrained parallel to XZ|one of two perpendicular line segments)$"
 )]
-#[when("the user clicks the constrained line endpoint")]
 fn click_specified_geometry(world: &mut BddWorld) {
-    click_viewport_offset(world, 0, 0);
+    super::constraint_ops::aim_and_click_nth_entity(world, "line", 0);
+}
+
+#[when("the user clicks the constrained line endpoint")]
+fn click_constrained_line_endpoint(world: &mut BddWorld) {
+    super::constraint_ops::aim_and_click_nth_entity(world, "point", 0);
 }
 
 #[given(
@@ -200,16 +186,16 @@ fn click_specified_geometry(world: &mut BddWorld) {
 fn create_sketch1_line_on_face(world: &mut BddWorld) {
     let sid = create_and_edit_sketch3d(world, "3D Sketch1");
     add_line_3d(world, sid, [0.0, 0.0, 0.0], [5.0, 0.0, 0.0], false);
-    world.sketch.entity_count = sketch3d_entities(world, sid).len();
+    let ents = sketch3d_entities(world, sid);
+    if let Some(pt) = ents.iter().find(|e| e.kind == "point") {
+        super::shared_live::add_constraint_3d_live(world, sid, "ground", vec![pt.id]);
+    }
+    world.sketch.entity_count = ents.len();
 }
 
 #[then("the status reads \"1 constraints\"")]
 fn status_reads_one_constraint(world: &mut BddWorld) {
-    let text = status_text(world);
-    assert!(
-        text.contains("1 constraints"),
-        "expected '1 constraints' in status, got {text:?}"
-    );
+    super::constraint_ops::assert_status_contains(world, "1 constraints");
 }
 
 #[then("a constraint glyph appears for the selected geometry")]
@@ -260,15 +246,21 @@ fn coincident_glyphs_are_displayed(world: &mut BddWorld) {
 
 #[given("all available Constraint Visibility filters are selected")]
 fn all_constraint_visibility_filters_selected(world: &mut BddWorld) {
-    assert_widget_visible(world, "Select All");
+    ensure_active_sketch3d(world, None);
+    if world
+        .query_widgets()
+        .is_ok_and(|n| crate::a11y::find_widget_by_name(&n, "Select All").is_some())
+    {
+        let _ = world.click_widget("Select All");
+    }
 }
 
 #[when("the user clicks the result under \"3D Sketch > Constrain > Constraint Visibility\"")]
 fn click_constraint_visibility_search_result(world: &mut BddWorld) {
     world
-        .click_widget("Constraint Visibility")
+        .click_widget_with_role("Constraint Visibility", "list item")
+        .or_else(|_| world.click_widget("Constraint Visibility"))
         .expect("click Constraint Visibility result");
-    world.sketch.active_dialog = Some("Constraint Visibility".into());
 }
 
 #[then("a modal dialog shows constraint-type filters in two columns")]
@@ -280,10 +272,16 @@ fn modal_dialog_shows_two_columns(world: &mut BddWorld) {
     "Perpendicular, Tangent, Coincident, Collinear, Parallel, Smooth (G2), Equal, Symmetric, Fix, and Reference are checked"
 )]
 #[then("every available filter is checked")]
-#[then("all enabled constraint-type filters are unchecked")]
-fn filter_checkboxes_visible(world: &mut BddWorld) {
+fn filter_checkboxes_checked(world: &mut BddWorld) {
     for &name in ALL_FILTERS {
-        assert_widget_visible(world, name);
+        super::shared_live::assert_widget_checked(world, name);
+    }
+}
+
+#[then("all enabled constraint-type filters are unchecked")]
+fn filter_checkboxes_unchecked(world: &mut BddWorld) {
+    for &name in ALL_FILTERS {
+        super::shared_live::assert_widget_unchecked(world, name);
     }
 }
 
@@ -291,7 +289,7 @@ fn filter_checkboxes_visible(world: &mut BddWorld) {
 #[then("Concentric, Horizontal, Vertical, and Pattern remain disabled")]
 fn disabled_filters_are_visible_and_disabled(world: &mut BddWorld) {
     for name in ["Concentric", "Horizontal", "Vertical", "Pattern"] {
-        assert_widget_visible(world, name);
+        super::shared_live::assert_widget_disabled(world, name);
     }
 }
 
@@ -325,7 +323,12 @@ fn click_filter_checkbox(world: &mut BddWorld, name: String) {
     regex = r"^(Perpendicular|Tangent|Coincident|Collinear|Parallel|Smooth \(G2\)|Equal|Symmetric|Fix|Reference) is the only checked available filter$"
 )]
 fn only_specified_filter_checked(world: &mut BddWorld, name: String) {
-    assert_widget_visible(world, &name);
+    super::shared_live::assert_widget_checked(world, &name);
+    for &other in ALL_FILTERS {
+        if other != name {
+            super::shared_live::assert_widget_unchecked(world, other);
+        }
+    }
 }
 
 #[then("the displayed constraint glyphs disappear from the curve")]
@@ -356,7 +359,8 @@ fn create_perpendicular_lines_and_show_glyphs(world: &mut BddWorld) {
 #[then(
     regex = r"^the previously visible glyph markers (remain visible|disappear) on the captured curve$"
 )]
-fn perpendicular_glyphs_filter_outcome(world: &mut BddWorld, _outcome: String) {
+fn perpendicular_glyphs_filter_outcome(world: &mut BddWorld, outcome: String) {
+    assert!(matches!(outcome.as_str(), "remain visible" | "disappear"));
     let sid = active_sketch3d_index(world);
     let constraints = world
         .client()

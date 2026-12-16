@@ -217,7 +217,7 @@ fn weight_sample_row(ui: &Ui, weight: f32, selected: bool) -> bool {
 /// The value stays beside its box, kept for when Scale is checked again.
 pub(super) fn scale_row(ui: &Ui, editing: &mut Editing) {
     let mut scaled = !editing.mixed_scale && editing.scale_checked;
-    if ui.checkbox("Scale", &mut scaled) {
+    if crate::accessibility::checkbox(ui, "Scale", &mut scaled, true) {
         editing.mixed_scale = false;
         editing.scale_checked = scaled;
         if scaled {
@@ -234,6 +234,7 @@ pub(super) fn scale_row(ui: &Ui, editing: &mut Editing) {
         ui.input_text("##line-scale", &mut varies)
             .read_only(true)
             .build();
+        crate::accessibility::record_input(ui, "Scale value", scaled);
         return;
     }
     let invalid = editing.scale_checked && parse_scale(&editing.scale_text).is_none();
@@ -246,6 +247,7 @@ pub(super) fn scale_row(ui: &Ui, editing: &mut Editing) {
         .input_text("##line-scale", &mut editing.scale_text)
         .auto_select_all(true)
         .build();
+    crate::accessibility::record_input(ui, "Scale value", scaled);
     if edited
         && editing.scale_checked
         && let Some(value) = parse_scale(&editing.scale_text)

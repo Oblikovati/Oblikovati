@@ -48,6 +48,7 @@ impl TemplateChooser {
             self.clear_gallery_navigation();
             return;
         };
+        crate::accessibility::record_dialog(ui, TITLE);
         self.contents(ui, state, icons);
         self.buttons(ui, state, actions);
         if self.projects.opens_in_dock(ui) {

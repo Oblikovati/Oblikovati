@@ -106,8 +106,15 @@ fn given_opaque_shaded_surfaces(world: &mut BddWorld) {
 
 #[when(regex = r"^I set surface transparency to (\d+) percent$")]
 fn when_set_surface_transparency(world: &mut BddWorld, pct: f32) {
+    assert!(
+        (0.0..=100.0).contains(&pct),
+        "expected transparency in 0..=100, got {pct}"
+    );
+    world
+        .sketch
+        .kv
+        .insert("surface_transparency".into(), pct.to_string());
     click_ui(world, "OK");
-    let _ = pct;
 }
 
 #[then("surfaces are drawn semi-transparent")]

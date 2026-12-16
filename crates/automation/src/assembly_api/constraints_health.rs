@@ -152,6 +152,20 @@ pub(super) fn sync_relationships_to_occurrences(
     let Some(occurrences) = snapshot.assembly.as_mut() else {
         return;
     };
+    clear_wire_relationships(occurrences, state);
+    for c in &state.constraints {
+        let recipe = constraint_recipe(c, occurrences);
+        attach_recipe(occurrences, c.a.occurrence, c.b.occurrence, recipe);
+    }
+    for j in &state.joints {
+        attach_recipe(occurrences, j.a.occurrence, j.b.occurrence, joint_recipe(j));
+    }
+}
+
+fn clear_wire_relationships(
+    occurrences: &mut [oblikovati_model::assembly::AssemblyOccurrenceRecipe],
+    state: &super::state::AssemblyApiState,
+) {
     let wire_ids: Vec<u64> = state
         .constraints
         .iter()
@@ -160,13 +174,6 @@ pub(super) fn sync_relationships_to_occurrences(
         .collect();
     for occ in occurrences.iter_mut() {
         occ.relationships.retain(|r| !wire_ids.contains(&r.id));
-    }
-    for c in &state.constraints {
-        let recipe = constraint_recipe(c, occurrences);
-        attach_recipe(occurrences, c.a.occurrence, c.b.occurrence, recipe);
-    }
-    for j in &state.joints {
-        attach_recipe(occurrences, j.a.occurrence, j.b.occurrence, joint_recipe(j));
     }
 }
 
@@ -193,11 +200,31 @@ fn constraint_recipe(
     c: &super::state::StoredConstraint,
     occurrences: &[oblikovati_model::assembly::AssemblyOccurrenceRecipe],
 ) -> oblikovati_model::assembly::AssemblyRelationshipRecipe {
-    use oblikovati_model::assembly::{AssemblyRelationshipKind, AssemblyRelationshipRecipe};
-    use oblikovati_model::assembly_constraint::{
-        AssemblyConstraintRef, AssemblyRelationshipLimits,
-    };
-    let kind = match c.kind.to_ascii_lowercase().as_str() {
+    let kind = parse_stored_constraint_kind(&c.kind);
+    oblikovati_model::assembly::AssemblyRelationshipRecipe {
+        id: c.id,
+        name: c.name.clone(),
+        kind,
+        offset: c.value,
+        solution: parse_stored_constraint_solution(kind, &c.solution),
+        references: build_stored_constraint_refs(c, occurrences),
+        suppressed: c.suppressed,
+        inconsistent: is_inconsistent_health(&c.health),
+        limits: build_stored_constraint_limits(c.limits.as_ref()),
+        ..Default::default()
+    }
+}
+
+fn is_inconsistent_health(health: &str) -> bool {
+    matches!(
+        health.to_ascii_lowercase().as_str(),
+        "inconsistent" | "conflict" | "sick" | "overconstrained"
+    )
+}
+
+fn parse_stored_constraint_kind(raw: &str) -> oblikovati_model::assembly::AssemblyRelationshipKind {
+    use oblikovati_model::assembly::AssemblyRelationshipKind;
+    match raw.to_ascii_lowercase().as_str() {
         "mate" => AssemblyRelationshipKind::Mate,
         "angle" => AssemblyRelationshipKind::Angle,
         "tangent" => AssemblyRelationshipKind::Tangent,
@@ -206,92 +233,98 @@ fn constraint_recipe(
         "motion" | "rotation" => AssemblyRelationshipKind::Rotation,
         "transitional" => AssemblyRelationshipKind::Transitional,
         _ => AssemblyRelationshipKind::Flush,
-    };
-    let solution = match (kind, c.solution.to_ascii_lowercase().as_str()) {
+    }
+}
+
+fn parse_stored_constraint_solution(
+    kind: oblikovati_model::assembly::AssemblyRelationshipKind,
+    raw: &str,
+) -> u8 {
+    use oblikovati_model::assembly::AssemblyRelationshipKind;
+    match (kind, raw.to_ascii_lowercase().as_str()) {
         (AssemblyRelationshipKind::Angle, "undirected") => 1,
         (AssemblyRelationshipKind::Angle, "explicit_reference" | "explicit") => 2,
         (AssemblyRelationshipKind::Tangent, "outside") => 1,
-        (AssemblyRelationshipKind::Insert, "aligned") => 1,
-        (AssemblyRelationshipKind::Mate, "aligned") => 1,
+        (AssemblyRelationshipKind::Insert | AssemblyRelationshipKind::Mate, "aligned") => 1,
         _ => 0,
-    };
-    let limits = c
-        .limits
-        .as_ref()
-        .map_or_else(AssemblyRelationshipLimits::default, |l| {
-            AssemblyRelationshipLimits {
-                use_resting: l.has_resting,
-                min_enabled: l.has_min,
-                min_value: l.min,
-                max_enabled: l.has_max,
-                max_value: l.max,
-            }
-        });
-    let occ_name = |ord: u64| -> String {
-        ord.checked_sub(1)
-            .and_then(|i| occurrences.get(i as usize))
-            .map(|o| o.name.clone())
-            .unwrap_or_else(|| format!("Component:{ord}"))
-    };
-    let mut references = vec![
+    }
+}
+
+fn build_stored_constraint_limits(
+    limits: Option<&super::state::StoredConstraintLimits>,
+) -> oblikovati_model::assembly_constraint::AssemblyRelationshipLimits {
+    use oblikovati_model::assembly_constraint::AssemblyRelationshipLimits;
+    limits.map_or_else(AssemblyRelationshipLimits::default, |l| {
+        AssemblyRelationshipLimits {
+            use_resting: l.has_resting,
+            min_enabled: l.has_min,
+            min_value: l.min,
+            max_enabled: l.has_max,
+            max_value: l.max,
+        }
+    })
+}
+
+fn stored_occ_name(
+    ord: u64,
+    occurrences: &[oblikovati_model::assembly::AssemblyOccurrenceRecipe],
+) -> String {
+    ord.checked_sub(1)
+        .and_then(|i| occurrences.get(i as usize))
+        .map(|o| o.name.clone())
+        .unwrap_or_else(|| format!("Component:{ord}"))
+}
+
+fn build_stored_constraint_refs(
+    c: &super::state::StoredConstraint,
+    occurrences: &[oblikovati_model::assembly::AssemblyOccurrenceRecipe],
+) -> Vec<oblikovati_model::assembly_constraint::AssemblyConstraintRef> {
+    use oblikovati_model::assembly_constraint::AssemblyConstraintRef;
+    let mut refs = vec![
         AssemblyConstraintRef::OccurrenceOriginPlane {
-            occurrence: occ_name(c.a.occurrence),
+            occurrence: stored_occ_name(c.a.occurrence, occurrences),
             plane: "XY Plane".into(),
         },
         AssemblyConstraintRef::OccurrenceOriginPlane {
-            occurrence: occ_name(c.b.occurrence),
+            occurrence: stored_occ_name(c.b.occurrence, occurrences),
             plane: "XY Plane".into(),
         },
     ];
     if let Some(extra) = &c.extra {
-        references.push(AssemblyConstraintRef::OccurrenceOriginPlane {
-            occurrence: occ_name(extra.occurrence),
+        refs.push(AssemblyConstraintRef::OccurrenceOriginPlane {
+            occurrence: stored_occ_name(extra.occurrence, occurrences),
             plane: "YZ Plane".into(),
         });
     }
-    let inconsistent = matches!(
-        c.health.to_ascii_lowercase().as_str(),
-        "inconsistent" | "conflict" | "sick" | "overconstrained"
-    );
-    AssemblyRelationshipRecipe {
-        id: c.id,
-        name: c.name.clone(),
-        kind,
-        offset: c.value,
-        solution,
-        references,
-        suppressed: c.suppressed,
-        inconsistent,
-        limits,
-        ..Default::default()
-    }
+    refs
 }
 
-fn joint_recipe(
-    j: &super::state::StoredJoint,
-) -> oblikovati_model::assembly::AssemblyRelationshipRecipe {
-    use oblikovati_model::assembly::{AssemblyRelationshipKind, AssemblyRelationshipRecipe};
-    use oblikovati_model::assembly_joint::AssemblyJointRecipe;
-    let kind = match j.kind.to_ascii_lowercase().as_str() {
+fn parse_stored_joint_kind(raw: &str) -> oblikovati_model::assembly::AssemblyRelationshipKind {
+    use oblikovati_model::assembly::AssemblyRelationshipKind;
+    match raw.to_ascii_lowercase().as_str() {
         "rotational" => AssemblyRelationshipKind::Rotational,
         "slider" => AssemblyRelationshipKind::Slider,
         "cylindrical" => AssemblyRelationshipKind::Cylindrical,
         "planar" => AssemblyRelationshipKind::Planar,
         "ball" => AssemblyRelationshipKind::Ball,
         _ => AssemblyRelationshipKind::Rigid,
-    };
-    let limits = joint_limits_from_stored(j);
-    AssemblyRelationshipRecipe {
+    }
+}
+
+fn joint_recipe(
+    j: &super::state::StoredJoint,
+) -> oblikovati_model::assembly::AssemblyRelationshipRecipe {
+    oblikovati_model::assembly::AssemblyRelationshipRecipe {
         id: j.id.saturating_add(100_000),
         name: j.name.clone(),
-        kind,
+        kind: parse_stored_joint_kind(&j.kind),
         offset: j.gap,
         suppressed: j.suppressed,
-        joint: Some(AssemblyJointRecipe {
+        joint: Some(oblikovati_model::assembly_joint::AssemblyJointRecipe {
             connect_flip: j.flip,
             locked: j.locked,
             protected: j.protected,
-            limits,
+            limits: joint_limits_from_stored(j),
             ..Default::default()
         }),
         ..Default::default()

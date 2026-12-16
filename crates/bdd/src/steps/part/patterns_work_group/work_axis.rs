@@ -26,6 +26,13 @@ fn open_visible_solid_for_work_axis(world: &mut BddWorld) {
 #[given("a writable copy of `fixtures/cad/blank-metric-part.opd` is open")]
 #[given("`fixtures/cad/blank-metric-part.opd` is open")]
 fn open_blank_metric_for_work_axis(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        let _ = crate::steps::shell::open_pinned_in_live_window(
+            world,
+            "fixtures/cad/blank-metric-part.opd",
+        );
+        return;
+    }
     open_part_fixture(world, "fixtures/cad/blank-metric-part.opd");
 }
 

@@ -3,9 +3,9 @@
 
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_model_healthy, assert_valid_solid_body, assert_widget_visible,
-        cancel_part_panel, click_part_widget, ensure_live_solid_box, open_part_panel,
-        type_part_text, verify_live_viewport,
+        accept_part_panel, assert_model_healthy, assert_valid_solid_body, assert_widget_disabled,
+        assert_widget_visible, cancel_part_panel, click_part_widget, ensure_live_solid_box,
+        open_part_panel, type_part_text, verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -116,7 +116,7 @@ fn enter_zero_radius(world: &mut BddWorld) {
 
 #[then("error indicators appear and OK is disabled")]
 fn error_indicators_and_ok_disabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    assert_widget_disabled(world, "OK");
 }
 
 #[when("I cancel and reopen the feature")]

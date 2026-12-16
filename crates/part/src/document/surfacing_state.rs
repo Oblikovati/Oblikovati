@@ -169,6 +169,22 @@ impl PartDocument {
         self.bump_generation();
         out
     }
+
+    /// Look up persisted control-cage edits for a Freeform feature ID.
+    pub(crate) fn freeform_cage(&self, feature_id: u64) -> Option<&super::FreeformCageEdits> {
+        self.extras.freeform_cages.get(&feature_id)
+    }
+
+    /// Mutate persisted control-cage edits for a Freeform feature ID and bump document generation.
+    pub(crate) fn mutate_freeform_cage<R>(
+        &mut self,
+        feature_id: u64,
+        f: impl FnOnce(&mut super::FreeformCageEdits) -> R,
+    ) -> R {
+        let out = f(self.extras.freeform_cages.entry(feature_id).or_default());
+        self.bump_generation();
+        out
+    }
 }
 
 fn default_symmetry_state() -> SymmetryState {

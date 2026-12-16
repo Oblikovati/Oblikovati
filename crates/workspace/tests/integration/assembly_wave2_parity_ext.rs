@@ -379,3 +379,96 @@ fn assembly_wave2_derive_substitute_mirror_into_part_and_assembly_features() {
     let listed = call(&host, METHOD_ASSEMBLY_FEATURES_LIST, json!({}));
     assert_eq!(listed["features"].as_array().unwrap().len(), 9);
 }
+
+#[test]
+fn assembly_wave2_multi_doc_derive_out_of_date_and_strict_validation() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = ParityGuids::default();
+    let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
+    let src_id = call(
+        &host,
+        METHOD_DOCUMENTS_CREATE,
+        json!({ "type": "assembly", "name": "SourceAsm" }),
+    )["id"]
+        .as_u64()
+        .unwrap();
+    let dst_id = call(
+        &host,
+        METHOD_DOCUMENTS_CREATE,
+        json!({ "type": "assembly", "name": "TargetAsm" }),
+    )["id"]
+        .as_u64()
+        .unwrap();
+
+    call(&host, METHOD_DOCUMENTS_ACTIVATE, json!({ "id": dst_id }));
+    let drv = call(
+        &host,
+        METHOD_ASSEMBLY_DERIVE_CREATE,
+        json!({ "source": src_id }),
+    );
+    let did = drv["feature"]["id"].as_u64().unwrap();
+    let fresh = call(&host, METHOD_ASSEMBLY_DERIVE_STATUS, json!({ "id": did }));
+    assert_eq!(fresh["outOfDate"], false);
+
+    // Mutate source assembly -> deriveStatus in target assembly must flip outOfDate = true!
+    call(&host, METHOD_DOCUMENTS_ACTIVATE, json!({ "id": src_id }));
+    call(
+        &host,
+        METHOD_ASSEMBLY_ADD_VIRTUAL,
+        json!({ "name": "AddedLater:1", "partNumber": "AL-1" }),
+    );
+    call(&host, METHOD_DOCUMENTS_ACTIVATE, json!({ "id": dst_id }));
+    let stale = call(&host, METHOD_ASSEMBLY_DERIVE_STATUS, json!({ "id": did }));
+    assert_eq!(stale["outOfDate"], true);
+    let synced = call(&host, METHOD_ASSEMBLY_DERIVE_UPDATE, json!({ "id": did }));
+    assert_eq!(synced["outOfDate"], false);
+
+    // Invalid shrinkwrap styles and invalid assembly feature operations/angles/scalar indexes fail closed.
+    assert!(
+        call_err(
+            &host,
+            METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
+            json!({ "source": src_id, "removeStyle": 99 }),
+        )
+        .contains("99")
+    );
+    assert!(
+        call_err(
+            &host,
+            METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
+            json!({ "source": src_id, "envelopeStyle": 77 }),
+        )
+        .contains("77")
+    );
+    assert!(
+        call_err(
+            &host,
+            METHOD_ASSEMBLY_FEATURES_ADD_EXTRUDE,
+            json!({ "sketchIndex": 0, "profileIndex": 0, "distance": 10.0, "operation": "bogusOp" }),
+        )
+        .contains("bogusOp")
+    );
+    assert!(
+        call_err(
+            &host,
+            METHOD_ASSEMBLY_FEATURES_ADD_REVOLVE,
+            json!({ "sketchIndex": 0, "profileIndex": 0, "origin": [0.0,0.0,0.0], "axis": [0.0,0.0,1.0], "angle": 720.0, "operation": "cut" }),
+        )
+        .contains("720")
+    );
+    let valid_ext = call(
+        &host,
+        METHOD_ASSEMBLY_FEATURES_ADD_EXTRUDE,
+        json!({ "sketchIndex": 0, "profileIndex": 0, "distance": 10.0, "operation": "cut" }),
+    )["feature"]["id"]
+        .as_u64()
+        .unwrap();
+    assert!(
+        call_err(
+            &host,
+            METHOD_ASSEMBLY_FEATURES_EDIT,
+            json!({ "id": valid_ext, "scalars": [{ "index": 5, "value": "12.0" }] }),
+        )
+        .contains("5")
+    );
+}

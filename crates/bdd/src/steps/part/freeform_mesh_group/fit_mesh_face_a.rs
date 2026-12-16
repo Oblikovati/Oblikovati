@@ -3,8 +3,9 @@
 
 use crate::{
     steps::part::patterns_work_group::ops::{
-        assert_text_visible, assert_widget_absent, assert_widget_visible, click_widget, exec_cmd,
-        right_click_widget, select_refs, tap_key, type_text, work_surface_count,
+        assert_text_visible, assert_widget_absent, assert_widget_disabled, assert_widget_visible,
+        click_widget, exec_cmd, right_click_widget, select_refs, tap_key, type_text,
+        work_surface_count,
     },
     world::BddWorld,
 };
@@ -65,7 +66,8 @@ fn fmf_replace_tolerance_with_zero(world: &mut BddWorld) {
 
 #[then("OK and Apply are disabled and the planar preview remains visible.")]
 fn fmf_ok_apply_disabled_planar_preview_remains(world: &mut BddWorld) {
-    assert_widget_visible(world, "Fit Mesh Face");
+    assert_widget_disabled(world, "OK");
+    assert_widget_disabled(world, "Apply");
 }
 
 #[given("the user enters zero Tolerance and confirmation is disabled")]

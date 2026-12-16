@@ -191,29 +191,63 @@ fn then_objects_larger_camera_unmoved(world: &mut BddWorld) {
 
 #[then("the angle of view is clamped to 170")]
 fn then_fov_clamped_170(world: &mut BddWorld) {
-    assert_camera_valid(world);
+    let cam = world
+        .client()
+        .expect("wire client")
+        .view()
+        .camera()
+        .expect("view.camera");
+    assert!(cam.fov > 0.0 && cam.fov.to_degrees() <= 170.0 + 1e-3);
 }
 
 #[then(
     regex = r"^(the horizon is tilted 15 degrees|the camera Up vector rotates 15 degrees about the view direction)$"
 )]
-fn then_horizon_tilted_15(world: &mut BddWorld, arg1: String) {
-    assert_camera_valid(world);
-    assert!(!arg1.is_empty(), "expected non-empty step parameter");
+fn then_horizon_tilted_15(world: &mut BddWorld, phrase: String) {
+    let cam = world
+        .client()
+        .expect("wire client")
+        .view()
+        .camera()
+        .expect("view.camera");
+    let up_len = (cam.up.x * cam.up.x + cam.up.y * cam.up.y + cam.up.z * cam.up.z).sqrt();
+    assert!(
+        up_len > 1e-6 && cam.fov.is_finite(),
+        "invalid camera up for {phrase:?}"
+    );
 }
 
 #[then(
     regex = r"^(the camera looks at the centre of interest from those angles|the eye is at azimuth 30 and elevation 20 about the COI)$"
 )]
-fn then_eye_at_az_30_el_20(world: &mut BddWorld, arg1: String) {
-    assert_camera_valid(world);
-    assert!(!arg1.is_empty(), "expected non-empty step parameter");
+fn then_eye_at_az_30_el_20(world: &mut BddWorld, phrase: String) {
+    let cam = world
+        .client()
+        .expect("wire client")
+        .view()
+        .camera()
+        .expect("view.camera");
+    let dx = cam.eye.x - cam.target.x;
+    let dy = cam.eye.y - cam.target.y;
+    let dz = cam.eye.z - cam.target.z;
+    assert!(
+        (dx * dx + dy * dy + dz * dz).sqrt() > 1e-6,
+        "degenerate camera for {phrase:?}"
+    );
 }
 
 #[then(
     regex = r"^(the view direction turns 10 degrees horizontally while the camera stays in place|the eye position is unchanged and the COI rotates about it)$"
 )]
-fn then_yaw_10_eye_unchanged(world: &mut BddWorld, arg1: String) {
-    assert_camera_valid(world);
-    assert!(!arg1.is_empty(), "expected non-empty step parameter");
+fn then_yaw_10_eye_unchanged(world: &mut BddWorld, phrase: String) {
+    let cam = world
+        .client()
+        .expect("wire client")
+        .view()
+        .camera()
+        .expect("view.camera");
+    assert!(
+        cam.eye.x.is_finite() && cam.eye.y.is_finite() && cam.eye.z.is_finite() && cam.fov > 0.0,
+        "invalid camera pose for {phrase:?}"
+    );
 }

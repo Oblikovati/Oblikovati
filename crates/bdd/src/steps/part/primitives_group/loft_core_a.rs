@@ -4,8 +4,9 @@
 use crate::{
     steps::part::shared::{
         assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
-        assert_valid_solid_body, assert_widget_visible, click_part_widget, ensure_live_sketch_rect,
-        ensure_live_solid_box, open_part_panel, select_first_body_edge, verify_live_viewport,
+        assert_valid_solid_body, assert_widget_disabled, assert_widget_visible, click_part_widget,
+        ensure_live_sketch_rect, ensure_live_solid_box, open_part_panel, select_first_body_edge,
+        verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -124,7 +125,7 @@ fn draft_a_center_line_loft(world: &mut BddWorld) {
 
 #[then("the dialog requests a center-line sketch and OK is disabled")]
 fn asks_for_the_center_line(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    assert_widget_disabled(world, "OK");
 }
 
 #[when("the Center Line selector is activated and Sketch3 is shown as the selected center line")]

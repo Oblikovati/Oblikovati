@@ -21,6 +21,7 @@ use cucumber::{given, then, when};
 fn start_section_from_place_views(world: &mut BddWorld) {
     let _ = ensure_section_base(world);
     let _ = click_widget_live(world, "Section");
+    let _ = wait_for_widget(world, "view or view sketch");
 }
 
 #[then("the status requests a view or view sketch")]
@@ -73,13 +74,11 @@ fn right_click_and_continue(world: &mut BddWorld) {
         .right_click_at(center)
         .expect("open section line menu");
     let _ = click_widget_live(world, "Continue");
-    world.drawing.active_dialog = Some("Section View".into());
 }
 
 #[then("the Section View form opens")]
 fn verify_section_view_form_opens(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Section View");
-    world.drawing.active_dialog = Some("Section View".into());
 }
 
 #[then("a lettered cutting indicator with direction arrows and a section preview appear")]
@@ -123,14 +122,12 @@ fn assert_section_form_is_open(world: &mut BddWorld) {
 #[given("Section Depth is Full")]
 fn assert_section_depth_is_full(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Section Depth");
-    let dist = wait_for_widget(world, "Distance");
-    assert!(!dist.enabled, "expected Distance disabled when Full");
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Distance", false);
 }
 
 #[then("the section distance field is disabled")]
 fn verify_distance_field_disabled(world: &mut BddWorld) {
-    let dist = wait_for_widget(world, "Distance");
-    assert!(!dist.enabled, "expected Distance input disabled");
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Distance", false);
 }
 
 #[when("I open the Section Depth list")]
@@ -159,8 +156,7 @@ fn choose_distance_depth(world: &mut BddWorld) {
 
 #[then("the section distance field becomes enabled")]
 fn verify_distance_field_enabled(world: &mut BddWorld) {
-    let dist = wait_for_widget(world, "Distance");
-    assert!(dist.enabled, "expected Distance input enabled");
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Distance", true);
 }
 
 #[when("I enable Include Slice")]
@@ -241,7 +237,6 @@ fn double_click_section_browser_entry(world: &mut BddWorld) {
     world
         .double_click_at(pt)
         .unwrap_or_else(|e| panic!("double-click section view {} at {pt:?}: {e}", sec.name));
-    world.drawing.active_dialog = Some("Drawing View".into());
 }
 
 #[then("the Drawing View editor opens with the section identifier and scale")]

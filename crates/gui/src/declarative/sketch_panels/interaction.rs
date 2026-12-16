@@ -2,6 +2,7 @@
 //! Interactive 2D sketch HUD, constraint glyph, and viewport state (#4306).
 
 use super::SketchPanelKind;
+use crate::PropertyPanelEvent;
 use oblikovati_command_core::PanelValue;
 
 /// Live heads-up display (HUD) placement field displayed near the 2D sketch cursor.
@@ -264,6 +265,42 @@ impl SketchPanelInteraction {
     /// ```
     pub fn dof_glyphs_visible(&self) -> bool {
         self.dof_glyphs_visible
+    }
+
+    /// Synchronize declarative property-panel events into 2D sketch HUD and glyph state.
+    pub fn sync_panel_events(&mut self, panel_events: &[PropertyPanelEvent]) {
+        for ev in panel_events {
+            self.sync_single_panel_event(ev);
+        }
+    }
+
+    fn sync_single_panel_event(&mut self, event: &PropertyPanelEvent) {
+        match event {
+            PropertyPanelEvent::Ok => {
+                let _ = self.commit(false);
+            }
+            PropertyPanelEvent::Apply => {
+                let _ = self.commit(true);
+            }
+            PropertyPanelEvent::Cancel => {
+                let _ = self.cancel();
+            }
+            PropertyPanelEvent::FieldChanged { field_id, value } => {
+                self.sync_field_value(field_id, value);
+            }
+            _ => {}
+        }
+    }
+
+    fn sync_field_value(&mut self, field_id: &str, value: &PanelValue) {
+        if let PanelValue::Toggle(flag) = value {
+            if field_id == "show_constraints" {
+                let _ = self.set_constraint_glyphs_visible(*flag);
+            } else if field_id == "show_dof" {
+                let _ = self.set_dof_glyphs_visible(*flag);
+            }
+        }
+        let _ = self.commit_hud_field(field_id, format_panel_value(value));
     }
 }
 

@@ -4,8 +4,8 @@
 use crate::{
     steps::part::shared::{
         assert_model_healthy, assert_model_tree_counts, assert_valid_solid_body,
-        assert_widget_visible, click_part_widget, ensure_live_solid_box, open_part_panel,
-        select_first_body_face, verify_live_viewport,
+        assert_widget_disabled, assert_widget_visible, click_part_widget, ensure_live_solid_box,
+        open_part_panel, select_first_body_face, verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -128,7 +128,7 @@ fn then_panel_shows_saved_paint_settings(world: &mut BddWorld) {
 
 #[then("Include is empty and OK is disabled in this later model state")]
 fn then_include_empty_and_ok_disabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    assert_widget_disabled(world, "OK");
 }
 
 #[when("I select a visible entity")]

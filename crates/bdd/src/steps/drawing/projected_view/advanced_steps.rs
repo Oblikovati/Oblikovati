@@ -178,7 +178,6 @@ fn select_scale_1_4_and_confirm(world: &mut BddWorld) {
     let _ = click_widget_live(world, "1:4");
     let _ = click_widget_live(world, "OK");
     assert_widget_absent(world, "Drawing View");
-    world.drawing.active_dialog = None;
     refresh_drawing_state(world);
 }
 

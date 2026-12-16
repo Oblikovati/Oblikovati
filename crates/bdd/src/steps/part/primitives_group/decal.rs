@@ -3,9 +3,10 @@
 
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_model_tree_counts, assert_widget_visible, cancel_part_panel,
-        click_part_widget, double_click_part_widget, ensure_live_sketch_rect,
-        ensure_live_solid_box, open_part_fixture, open_part_panel, select_first_body_face,
+        assert_model_healthy, assert_model_tree_counts, assert_widget_disabled,
+        assert_widget_visible, cancel_part_panel, click_part_widget, double_click_part_widget,
+        ensure_live_sketch_rect, ensure_live_solid_box, open_part_fixture, open_part_panel,
+        select_first_body_face,
     },
     world::BddWorld,
 };
@@ -56,7 +57,7 @@ fn decal_is_open_given(world: &mut BddWorld) {
 
 #[then("the Image and Face selectors are empty and OK is disabled.")]
 fn image_face_empty_ok_disabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "Face");
+    assert_widget_disabled(world, "OK");
 }
 
 #[then("Automatic Face Chain is checked and Wrap to Face is unchecked.")]
@@ -86,7 +87,7 @@ fn face_shows_1_face_ok_enabled(world: &mut BddWorld) {
 
 #[then("Wrap to Face is disabled for the selected face.")]
 fn wrap_to_face_disabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "Face");
+    assert_widget_disabled(world, "Wrap to Face");
 }
 
 #[given("Decal is open with the fixture image and sloped face selected")]

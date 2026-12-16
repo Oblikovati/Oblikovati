@@ -106,28 +106,23 @@ fn then_prompt_states_intersect(world: &mut BddWorld) {
     assert_live_ui_text(world, "intersect");
 }
 
+const GEN_A: [[f64; 3]; 4] = [
+    [0.0, 0.0, 0.0],
+    [0.0, 2.0, 0.0],
+    [0.0, 4.0, 0.0],
+    [0.0, 6.0, 0.0],
+];
+const GEN_B: [[f64; 3]; 4] = [
+    [10.0, 0.0, 0.0],
+    [10.0, 2.0, 0.0],
+    [10.0, 4.0, 0.0],
+    [10.0, 6.0, 0.0],
+];
+
 #[given("generation curves picked out of order along the rail")]
 fn given_generation_curves_out_of_order(world: &mut BddWorld) {
-    create_cv_curve(
-        world,
-        "GenA",
-        &[
-            [0.0, 0.0, 0.0],
-            [0.0, 2.0, 0.0],
-            [0.0, 4.0, 0.0],
-            [0.0, 6.0, 0.0],
-        ],
-    );
-    create_cv_curve(
-        world,
-        "GenB",
-        &[
-            [10.0, 0.0, 0.0],
-            [10.0, 2.0, 0.0],
-            [10.0, 4.0, 0.0],
-            [10.0, 6.0, 0.0],
-        ],
-    );
+    create_cv_curve(world, "GenA", &GEN_A);
+    create_cv_curve(world, "GenB", &GEN_B);
 }
 
 #[then("the failure names the out-of-order curves")]

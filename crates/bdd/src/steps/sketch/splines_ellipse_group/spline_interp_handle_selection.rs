@@ -165,5 +165,10 @@ fn activate_oblique_handle_and_horizontal(world: &mut BddWorld) {
 
 #[given("geometric constraint glyphs are shown and no sketch command is active")]
 fn glyphs_shown_and_ready(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::common_steps::given_no_sketch_command_and_glyphs_shown(
+            world,
+        );
+    }
     common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
 }

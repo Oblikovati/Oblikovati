@@ -2,10 +2,13 @@
 //! Black-box Cucumber steps for Feature Properties (part 3: dismissal, Chamfer, Direct Edit, Fit Mesh Face) (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        assert_body_count_at_least, assert_feature_exists, assert_text_visible,
-        assert_widget_absent, assert_widget_visible, click_widget, exec_cmd, model_tree,
-        select_refs, tap_key, type_text, work_surface_count,
+    steps::part::{
+        patterns_work_group::ops::{
+            add_feature, assert_body_count_at_least, assert_feature_exists, assert_text_visible,
+            assert_widget_absent, assert_widget_visible, click_widget, exec_cmd, model_tree,
+            right_click_widget, select_refs, tap_key, type_text, work_surface_count,
+        },
+        shared_fixtures::ensure_live_solid_box,
     },
     world::BddWorld,
 };
@@ -15,15 +18,79 @@ use oblikovati_api::wire::ImportRequest;
 #[given(
     regex = r"^a (Properties panel|task dialog|in-canvas toolbar|work geometry input|Freeform task dialog) is open for (creating a new feature|editing a feature|editing a selection|choosing a reference|creating a new form) with a pending change$"
 )]
-fn open_surface_with_pending_change(world: &mut BddWorld, _surface: String, _mode: String) {
-    exec_cmd(world, "Part.Extrude");
-    assert_widget_visible(world, "Extrude");
+fn open_surface_with_pending_change(world: &mut BddWorld, surface: String, mode: String) {
+    let (cmd, title) = surface_command_and_title(&surface);
+    if mode.starts_with("editing ") {
+        open_surface_for_edit(world, &surface, &mode, cmd, title);
+    } else {
+        open_surface_for_create(world, cmd);
+    }
+    world.part.active_dialog = Some(title.to_owned());
+    assert_widget_visible(world, title);
+}
+
+fn surface_command_and_title(surface: &str) -> (&'static str, &'static str) {
+    match surface {
+        "task dialog" => ("Part.Chamfer", "Chamfer"),
+        "in-canvas toolbar" => ("Part.DirectEdit", "Direct Edit"),
+        "work geometry input" => ("Part.WorkPlane", "Work Plane"),
+        "Freeform task dialog" => ("Freeform.Box", "Freeform Box"),
+        _ => ("Part.Extrude", "Extrude"),
+    }
+}
+
+fn open_surface_for_create(world: &mut BddWorld, cmd: &str) {
+    exec_cmd(world, cmd);
+}
+
+fn open_surface_for_edit(world: &mut BddWorld, surface: &str, mode: &str, cmd: &str, title: &str) {
+    ensure_live_solid_box(world);
+    if mode == "editing a selection" || surface == "in-canvas toolbar" {
+        exec_cmd(world, cmd);
+        select_refs(world, &["body/0"]);
+        return;
+    }
+    ensure_target_feature_for_edit(world, title);
+    let feat_name = first_matching_feature_name(world, title);
+    right_click_widget(world, &feat_name);
+    click_widget(world, "Edit Feature");
+}
+
+fn ensure_target_feature_for_edit(world: &mut BddWorld, title: &str) {
+    if title == "Chamfer" && !has_named_feature(world, "Chamfer") {
+        let edge_key = crate::steps::part::shared::select_first_body_edge(world);
+        add_feature(
+            world,
+            "chamfer",
+            serde_json::json!({ "edges": [edge_key], "distance": "1 mm" }),
+        );
+    }
+}
+
+fn has_named_feature(world: &BddWorld, prefix: &str) -> bool {
+    let lower = prefix.to_ascii_lowercase();
+    model_tree(world)
+        .features
+        .unwrap_or_default()
+        .iter()
+        .any(|f| f.name.to_ascii_lowercase().contains(&lower))
+}
+
+fn first_matching_feature_name(world: &BddWorld, title: &str) -> String {
+    let lower = title.to_ascii_lowercase();
+    let feats = model_tree(world).features.unwrap_or_default();
+    feats
+        .iter()
+        .find(|f| f.name.to_ascii_lowercase().contains(&lower))
+        .or_else(|| feats.first())
+        .map(|f| f.name.clone())
+        .expect("committed feature available for edit")
 }
 
 #[given("the initial browser entries and committed model are recorded")]
 fn record_initial_browser_entries(world: &mut BddWorld) {
-    let count = model_tree(world).features.unwrap_or_default().len() as i64;
-    world.part.last_face_count = Some(count);
+    let count = model_tree(world).features.unwrap_or_default().len();
+    world.part.last_feature_count = Some(count);
 }
 
 #[when(
@@ -39,13 +106,21 @@ fn dismiss_pending_change(world: &mut BddWorld, action: String) {
 
 #[then("the active definition ends and the parent workspace remains available")]
 fn active_definition_ends(world: &mut BddWorld) {
-    assert_widget_absent(world, "Extrude");
+    let dialog = world
+        .part
+        .active_dialog
+        .take()
+        .unwrap_or_else(|| "Extrude".into());
+    assert_widget_absent(world, &dialog);
 }
 
 #[then("the browser entries and committed model match the initial state")]
 fn browser_matches_initial_state(world: &mut BddWorld) {
-    let expected = world.part.last_face_count.expect("initial feature count");
-    let actual = model_tree(world).features.unwrap_or_default().len() as i64;
+    let expected = world
+        .part
+        .last_feature_count
+        .expect("initial feature count");
+    let actual = model_tree(world).features.unwrap_or_default().len();
     assert_eq!(actual, expected, "feature count changed after cancel");
 }
 

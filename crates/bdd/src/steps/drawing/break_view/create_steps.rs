@@ -29,6 +29,7 @@ fn start_break_from_place_views(world: &mut BddWorld) {
     let _ = ensure_break_base(world);
     open_ribbon_tab(world, "Place Views");
     let _ = click_widget_live(world, "Break");
+    let _ = wait_for_widget(world, "view or view sketch");
 }
 
 #[then("the software prompts me to select a view or view sketch")]
@@ -39,9 +40,12 @@ fn verify_prompt_select_view_or_sketch(world: &mut BddWorld) {
 #[when("I select the projected view")]
 fn select_projected_view_for_break(world: &mut BddWorld) {
     let proj = ensure_break_projected(world);
-    world
-        .click_at(view_screen_point(world, &proj, 0.0, 0.0))
-        .expect("click projected view on sheet for Break");
+    let pt = view_screen_point(world, &proj, 0.0, 0.0);
+    crate::steps::drawing::helpers::click_until_any_widget(
+        world,
+        pt,
+        &["Propagate to parent view", "first rectangle corner"],
+    );
     world.drawing.selected_view = Some(proj);
 }
 
@@ -49,7 +53,6 @@ fn select_projected_view_for_break(world: &mut BddWorld) {
 fn verify_break_form_opens_with_start_prompt(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Propagate to parent view");
     let _ = wait_for_widget(world, "start point of material to be removed");
-    world.drawing.active_dialog = Some("Break".into());
 }
 
 #[then("the form offers style, orientation, display, gap, symbols and propagation controls")]
@@ -70,11 +73,7 @@ fn verify_break_form_controls(world: &mut BddWorld) {
 
 #[then("OK is disabled while the boundary points are incomplete")]
 fn verify_ok_disabled_while_incomplete(world: &mut BddWorld) {
-    let ok = wait_for_widget(world, "OK");
-    assert!(
-        !ok.enabled,
-        "expected OK disabled while boundary points incomplete"
-    );
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "OK", false);
 }
 
 #[when("I leave Propagate to parent view unchecked")]
@@ -112,7 +111,6 @@ fn select_second_boundary_point(world: &mut BddWorld) {
         .click_at(view_screen_point(world, &target, 15.0, 0.0))
         .expect("click second break boundary point");
     refresh_drawing_state(world);
-    world.drawing.active_dialog = None;
 }
 
 #[then("the form closes and the view is shortened between break lines")]
@@ -159,7 +157,24 @@ fn verify_break_form_is_open(world: &mut BddWorld) {
 
 #[when("I select the first illustrated style")]
 fn select_first_illustrated_style(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Rectangular");
+    for _ in 0..4 {
+        let _ = click_widget_live(world, "Rectangular");
+        let until = std::time::Instant::now() + std::time::Duration::from_millis(350);
+        while std::time::Instant::now() < until {
+            if is_symbols_button_disabled(world) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+    }
+}
+
+fn is_symbols_button_disabled(world: &BddWorld) -> bool {
+    world.query_widgets().is_ok_and(|nodes| {
+        nodes
+            .iter()
+            .any(|n| n.role == "button" && n.name == "1" && !n.enabled)
+    })
 }
 
 #[then("the preview shows repeated jagged break boundaries")]
@@ -170,18 +185,13 @@ fn verify_preview_repeated_jagged(world: &mut BddWorld) {
 #[then("the Symbols control is disabled")]
 fn verify_symbols_control_disabled(world: &mut BddWorld) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
-    loop {
-        if let Ok(sym) = world.find_widget("1")
-            && !sym.enabled
-        {
+    while std::time::Instant::now() < deadline {
+        if is_symbols_button_disabled(world) {
             return;
         }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "expected Symbols button disabled in Rectangular style"
-        );
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
+    panic!("expected Symbols button disabled in Rectangular style");
 }
 
 #[given(

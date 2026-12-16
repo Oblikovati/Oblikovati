@@ -39,6 +39,9 @@ fn dismiss_menu_and_f8(world: &mut BddWorld) {
 
 #[when("the user presses F9")]
 fn press_f9(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::common_steps::when_press_f9(world);
+    }
     common::set_sketch_glyphs_visible(world, false);
 }
 
@@ -49,6 +52,11 @@ fn constraint_glyphs_visible(world: &mut BddWorld) {
 
 #[then("the constraint glyphs are hidden")]
 fn constraint_glyphs_hidden(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::common_steps::then_viewport_shows_selected_or_contextual_toolbar(
+            world,
+        );
+    }
     common::verify_sketch_status_ready(world);
 }
 

@@ -43,6 +43,10 @@ std::uint32_t dock_panel_menu() {
     return actions;
 }
 }
+extern "C" bool oblikovati_gui_current_item_disabled() {
+    const ImGuiContext* ctx = ImGui::GetCurrentContext();
+    return ctx != nullptr && (ctx->CurrentItemFlags & ImGuiItemFlags_Disabled) != 0;
+}
 extern "C" {
 float oblikovati_gui_push_text_line_advance(float factor) {
     ImFont* font = ImGui::GetFont();

@@ -32,6 +32,9 @@ fn ellipse_unselected_center_blue(world: &mut BddWorld) {
 
 #[when("the user presses F8 to show all constraints")]
 fn press_f8_show_all(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::common_steps::when_press_f8(world);
+    }
     common::solve_active(world);
 }
 
@@ -54,11 +57,21 @@ fn open_horizontal_ellipse_fixture(world: &mut BddWorld) {
 
 #[given("no sketch command is active and geometric constraint glyphs are shown")]
 fn no_command_glyphs_shown(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::common_steps::given_no_sketch_command_and_glyphs_shown(
+            world,
+        );
+    }
     common::add_ellipse(world, [0.0, 0.0], "20 mm", "10 mm");
 }
 
 #[given("no sketch command is active and geometric constraint glyphs are hidden")]
 fn no_command_glyphs_hidden(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::common_steps::given_no_sketch_command_and_glyphs_hidden(
+            world,
+        );
+    }
     common::add_ellipse(world, [0.0, 0.0], "20 mm", "10 mm");
 }
 

@@ -4,7 +4,8 @@
 use super::live::{
     add_arc_mm, add_line_mm, assert_a11y_absent, assert_a11y_contains, assert_widget_absent,
     assert_widget_visible, click_control, click_viewport, count_kind, create_named_sketch3d,
-    ensure_active_sketch3d, entities, record_entity_baseline, tap_key_checked,
+    ensure_active_sketch3d, entities, record_entity_baseline, right_click_viewport,
+    tap_key_checked,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -33,14 +34,25 @@ fn active_3d_sketch_idle(world: &mut BddWorld) {
 
 #[given("Dynamic Dimension is enabled")]
 fn dynamic_dimension_enabled(world: &mut BddWorld) {
-    ensure_active_sketch3d(world);
-    click_control(world, "Dynamic Dimension");
+    set_dynamic_dimension_state(world, true);
 }
 
 #[given("Dynamic Dimension is disabled")]
 fn dynamic_dimension_disabled(world: &mut BddWorld) {
+    set_dynamic_dimension_state(world, false);
+}
+
+fn set_dynamic_dimension_state(world: &mut BddWorld, enabled: bool) {
     ensure_active_sketch3d(world);
-    assert_widget_visible(world, "Dynamic Dimension");
+    right_click_viewport(world, 140, 80);
+    let node = world
+        .find_widget("Dynamic Dimension")
+        .expect("Dynamic Dimension in context menu");
+    if node.checked != enabled {
+        click_control(world, "Dynamic Dimension");
+    } else {
+        tap_key_checked(world, "Escape");
+    }
 }
 
 #[when("the user clicks the Arc flyout arrow in the 3D Sketch ribbon's Draw panel")]

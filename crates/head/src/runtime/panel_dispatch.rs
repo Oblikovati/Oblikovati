@@ -7,9 +7,9 @@ use oblikovati_gui::{DrawingPanelKind, GuiOriginPlaneKind, GuiShellAction};
 use oblikovati_workspace::DocumentFiles;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
-    pub(super) fn try_open_declarative_panel(&mut self, command_id: &str) -> bool {
+    pub(super) fn try_open_declarative_panel(&mut self, command_id: &str) -> Result<bool, String> {
         if self.try_open_doc_or_part_panel(command_id) {
-            return true;
+            return Ok(true);
         }
         self.try_open_sketch_or_surface_panel(command_id)
     }
@@ -30,20 +30,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         false
     }
 
-    fn try_open_sketch_or_surface_panel(&mut self, command_id: &str) -> bool {
+    fn try_open_sketch_or_surface_panel(&mut self, command_id: &str) -> Result<bool, String> {
         if let Some(kind) = oblikovati_gui::SketchPanelKind::from_command_id(command_id) {
             self.open_sketch_panel(kind, ToolLaunchMode::Create);
-            return true;
+            return Ok(true);
         }
         if let Some(kind) = oblikovati_gui::Sketch3DPanelKind::from_command_id(command_id) {
             self.open_sketch3d_panel(kind, ToolLaunchMode::Create);
-            return true;
+            return Ok(true);
         }
         if let Some(kind) = oblikovati_gui::SurfacingPanelKind::from_command_id(command_id) {
-            self.open_surfacing_panel(kind, ToolLaunchMode::Create);
-            return true;
+            self.open_surfacing_panel(kind, ToolLaunchMode::Create)?;
+            return Ok(true);
         }
-        false
+        Ok(false)
     }
 
     /// Dispatch a [`GuiShellAction`] emitted by the GUI frame into [`DesktopRuntime`] (#4301).

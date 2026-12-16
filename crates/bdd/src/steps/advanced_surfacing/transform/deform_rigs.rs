@@ -3,11 +3,13 @@
 
 use crate::{
     steps::advanced_surfacing::shared::{
-        assert_min_bodies, click_ui_widget, create_nurbs_primitive, exec_cmd, submit_line,
+        add_feature, assert_body_range_box_finite, assert_min_bodies, click_ui_widget,
+        create_nurbs_primitive, exec_cmd, submit_line,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use serde_json::json;
 
 #[given("a flat embossed badge and a curved panel")]
 #[given("a surface with a transformer rig attached to a CV region")]
@@ -18,7 +20,16 @@ fn given_deform_surface_setup(world: &mut BddWorld) {
 }
 
 #[given(regex = r#"^a flat badge (\d+(?:\.\d+)?) mm thick and a cylindrical target$"#)]
-fn given_flat_badge_thick_and_cylinder(world: &mut BddWorld, _thick_mm: f64) {
+fn given_flat_badge_thick_and_cylinder(world: &mut BddWorld, thick_mm: f64) {
+    assert!(
+        thick_mm > 0.0,
+        "expected positive badge thickness, got {thick_mm}"
+    );
+    add_feature(
+        world,
+        "freeformBox",
+        json!({ "sizeX": "10 mm", "sizeY": "10 mm", "sizeZ": format!("{thick_mm} mm"), "name": "FlatBadge1" }),
+    );
     create_nurbs_primitive(world, "cylinder", "CylTarget1");
 }
 
@@ -43,8 +54,13 @@ fn then_deform_result_valid(world: &mut BddWorld) {
     regex = r#"^the surface twists progressively from 0 to (\d+(?:\.\d+)?) degrees along the axis$"#
 )]
 #[then(regex = r#"^the whole target is rotated (\d+(?:\.\d+)?) degrees about the axis$"#)]
-fn then_deform_numeric_result(world: &mut BddWorld, _val: f64) {
+fn then_deform_numeric_result(world: &mut BddWorld, val: f64) {
+    assert!(
+        val.is_finite() && val > 0.0,
+        "expected positive finite deform result parameter, got {val}"
+    );
     assert_min_bodies(world, 1);
+    assert_body_range_box_finite(world, 0);
 }
 
 #[when(regex = r#"^I rotate the rig by (\d+(?:\.\d+)?) degrees$"#)]

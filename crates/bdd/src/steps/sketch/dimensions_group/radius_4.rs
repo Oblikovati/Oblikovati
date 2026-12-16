@@ -106,6 +106,11 @@ fn open_visibility_candidate_fixture(world: &mut BddWorld) {
 
 #[given("geometric constraint glyphs are hidden and no sketch command is active")]
 fn glyphs_hidden_and_ready(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::common_steps::given_no_sketch_command_and_glyphs_hidden(
+            world,
+        );
+    }
     ops::ensure_active_sketch(world);
 }
 
@@ -116,6 +121,11 @@ fn select_arc_radius_dimension(world: &mut BddWorld) {
 
 #[then("geometric constraint glyphs are hidden")]
 fn glyphs_are_hidden(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::common_steps::then_viewport_shows_selected_or_contextual_toolbar(
+            world,
+        );
+    }
     ops::assert_sketch_healthy(world);
 }
 
@@ -126,6 +136,9 @@ fn glyphs_are_shown(world: &mut BddWorld) {
 
 #[then("no sketch object is selected")]
 fn no_sketch_object_selected(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::common_steps::then_sketch3d_selection_empty(world);
+    }
     ops::assert_sketch_healthy(world);
 }
 

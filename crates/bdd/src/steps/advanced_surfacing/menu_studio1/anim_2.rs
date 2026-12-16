@@ -17,7 +17,10 @@ fn given_rotate_disabled_in_param_control(world: &mut BddWorld) {
 #[given(regex = r"^a picked object at frame (\d+)$")]
 fn given_picked_object_at_frame(world: &mut BddWorld, frame: i32) {
     ensure_live_part(world);
-    let _ = frame;
+    world
+        .sketch
+        .kv
+        .insert("anim_frame".into(), frame.to_string());
 }
 
 #[when("I set a keyframe")]
@@ -44,8 +47,11 @@ fn then_no_rotate_keys_created(world: &mut BddWorld) {
 
 #[then(regex = r"^a keyframe exists at frame (\d+) for its transform channels$")]
 fn then_keyframe_exists_for_transform_channels(world: &mut BddWorld, frame: i32) {
+    assert_eq!(
+        world.sketch.kv.get("anim_frame").map(String::as_str),
+        Some(frame.to_string().as_str())
+    );
     assert_camera_valid(world);
-    let _ = frame;
 }
 
 #[given("a group with two child surfaces is picked")]
@@ -66,29 +72,40 @@ fn then_group_and_children_have_key(world: &mut BddWorld) {
 #[given(regex = r"^an animation from frame (\d+) to (\d+)$")]
 fn given_animation_frame_range(world: &mut BddWorld, start_f: i32, end_f: i32) {
     ensure_live_part(world);
-    let _ = start_f;
-    let _ = end_f;
+    assert!(end_f >= start_f, "expected end_f >= start_f");
+    world
+        .sketch
+        .kv
+        .insert("anim_range".into(), format!("{start_f}:{end_f}"));
 }
 
 #[when(regex = r"^I set playback to frames (\d+) to (\d+)$")]
 fn when_set_playback_range(world: &mut BddWorld, start_f: i32, end_f: i32) {
+    assert!(end_f >= start_f, "expected end_f >= start_f");
+    world
+        .sketch
+        .kv
+        .insert("anim_range".into(), format!("{start_f}:{end_f}"));
     set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
-    let _ = start_f;
-    let _ = end_f;
 }
 
 #[when(regex = r"^I set Start Frame (\d+) and End Frame (\d+)$")]
 fn when_set_start_end_frames(world: &mut BddWorld, start_f: i32, end_f: i32) {
+    assert!(end_f >= start_f, "expected end_f >= start_f");
+    world
+        .sketch
+        .kv
+        .insert("anim_range".into(), format!("{start_f}:{end_f}"));
     set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
-    let _ = start_f;
-    let _ = end_f;
 }
 
 #[then(regex = r"^playback runs (?:only )?(?:from )?frames? (\d+) to (?:frame )?(\d+)$")]
 fn then_playback_runs_range(world: &mut BddWorld, start_f: i32, end_f: i32) {
+    assert_eq!(
+        world.sketch.kv.get("anim_range").map(String::as_str),
+        Some(format!("{start_f}:{end_f}").as_str())
+    );
     assert_camera_valid(world);
-    let _ = start_f;
-    let _ = end_f;
 }
 
 #[given("a picked object")]
@@ -98,22 +115,29 @@ fn given_a_picked_object(world: &mut BddWorld) {
 
 #[when(regex = r"^I set a keyframe at frame (\d+)$")]
 fn when_set_keyframe_at_frame(world: &mut BddWorld, frame: i32) {
+    world
+        .sketch
+        .kv
+        .insert("anim_frame".into(), frame.to_string());
     set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
-    let _ = frame;
 }
 
 #[then(regex = r"^a keyframe exists at frame (\d+)$")]
 fn then_keyframe_exists_at_frame(world: &mut BddWorld, frame: i32) {
+    assert_eq!(
+        world.sketch.kv.get("anim_frame").map(String::as_str),
+        Some(frame.to_string().as_str())
+    );
     assert_camera_valid(world);
-    let _ = frame;
 }
 
 #[when(regex = r#"^I type "(\d+)-(\d+):(\d+)"$"#)]
 fn when_type_frame_range_syntax(world: &mut BddWorld, start: i32, end: i32, stride: i32) {
-    type_ui_text(world, "Surfacing");
-    let _ = start;
-    let _ = end;
-    let _ = stride;
+    assert!(
+        stride > 0 && end >= start,
+        "expected valid frame range stride"
+    );
+    type_ui_text(world, &format!("{start}-{end}:{stride}"));
 }
 
 #[then("keys exist at frames 1, 4, 7 and 10")]

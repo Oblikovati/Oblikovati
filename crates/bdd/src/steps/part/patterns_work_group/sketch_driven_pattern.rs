@@ -4,8 +4,8 @@
 use crate::{
     steps::part::patterns_work_group::ops::{
         add_feature, assert_body_valid, assert_feature_exists, assert_text_absent,
-        assert_text_visible, assert_widget_absent, assert_widget_visible, click_widget, exec_cmd,
-        model_tree, right_click_widget, select_refs,
+        assert_text_visible, assert_widget_absent, assert_widget_disabled, assert_widget_visible,
+        click_widget, exec_cmd, model_tree, right_click_widget, select_refs,
     },
     world::BddWorld,
 };
@@ -32,7 +32,7 @@ fn sketch_point_selector_displays_2_points(world: &mut BddWorld) {
 
 #[then("OK is unavailable until a feature is selected")]
 fn ok_unavailable_until_feature_selected(world: &mut BddWorld) {
-    assert_widget_visible(world, "Sketch Driven Pattern");
+    assert_widget_disabled(world, "OK");
 }
 
 #[given("the two-point sketch is selected in Sketch Driven Pattern")]

@@ -7,6 +7,7 @@ mod tool;
 mod wire;
 mod wire_derive;
 mod wire_features;
+mod wire_features_edit;
 mod wire_occurrences;
 mod wire_patterns;
 mod wire_relations;
@@ -23,9 +24,8 @@ use crate::{
 use oblikovati_api::{
     types::{LARGE_ICON_BUTTON, SMALL_ICON_BUTTON},
     wire::{
-        METHOD_ASSEMBLY_GROUND, METHOD_ASSEMBLY_OCCURRENCES, METHOD_ASSEMBLY_PLACE,
-        METHOD_ASSEMBLY_PLACE_BY_DEFINITION, METHOD_ASSEMBLY_PLACE_BY_DEFINITION_BATCH,
-        METHOD_ASSEMBLY_REMOVE, METHOD_ASSEMBLY_REPLACE, METHOD_ASSEMBLY_SUPPRESS,
+        METHOD_ASSEMBLY_OCCURRENCES, METHOD_ASSEMBLY_PLACE, METHOD_ASSEMBLY_PLACE_BY_DEFINITION,
+        METHOD_ASSEMBLY_PLACE_BY_DEFINITION_BATCH, METHOD_ASSEMBLY_SUPPRESS,
     },
 };
 use oblikovati_command_core::{
@@ -128,7 +128,27 @@ impl AssemblyCommandSlice {
         method: &str,
         request_json: &str,
     ) -> Result<String, DomainError> {
-        wire::dispatch_wire(doc, method, request_json)
+        wire::dispatch_wire(doc, None, method, request_json)
+    }
+
+    /// Dispatch any canonical Assembly wire request with open workspace assembly source revisions.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_assembly::{AssemblyCommandSlice, AssemblyDocument};
+    /// use std::collections::BTreeMap;
+    /// fn run(doc: &mut AssemblyDocument) {
+    ///     let revs = BTreeMap::new();
+    ///     let _ = AssemblyCommandSlice::dispatch_wire_with_sources(doc, &revs, "assembly.occurrences", "{}");
+    /// }
+    /// ```
+    pub fn dispatch_wire_with_sources(
+        doc: &mut AssemblyDocument,
+        source_revisions: &BTreeMap<u64, String>,
+        method: &str,
+        request_json: &str,
+    ) -> Result<String, DomainError> {
+        wire::dispatch_wire(doc, Some(source_revisions), method, request_json)
     }
 
     /// Dispatch a read-only Assembly wire query without mutating the document.
@@ -145,7 +165,27 @@ impl AssemblyCommandSlice {
         method: &str,
         request_json: &str,
     ) -> Result<String, DomainError> {
-        wire::dispatch_query(doc, method, request_json)
+        wire::dispatch_query(doc, None, method, request_json)
+    }
+
+    /// Dispatch a read-only Assembly wire query with open workspace assembly source revisions.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_assembly::{AssemblyCommandSlice, AssemblyDocument};
+    /// use std::collections::BTreeMap;
+    /// fn query(doc: &AssemblyDocument) {
+    ///     let revs = BTreeMap::new();
+    ///     let _ = AssemblyCommandSlice::dispatch_query_with_sources(doc, &revs, "assembly.occurrences", "{}");
+    /// }
+    /// ```
+    pub fn dispatch_query_with_sources(
+        doc: &AssemblyDocument,
+        source_revisions: &BTreeMap<u64, String>,
+        method: &str,
+        request_json: &str,
+    ) -> Result<String, DomainError> {
+        wire::dispatch_query(doc, Some(source_revisions), method, request_json)
     }
 }
 
@@ -404,76 +444,4 @@ const SUPPRESS_SPEC: AssemblySliceSpec = AssemblySliceSpec {
     primary_quantity_id: None,
 };
 
-const REMOVE_SPEC: AssemblySliceSpec = AssemblySliceSpec {
-    meta: AssemblySliceMeta {
-        command_id: "Assembly.Remove",
-        label: "Remove Occurrence",
-        tab: "Assemble",
-        category: "Component",
-        alias: "AREM",
-        primary_word: "REMOVE",
-        aliases: &["DELOCC"],
-        syntax: "REMOVE <occurrence>",
-        prompt: "Select occurrence to remove from assembly",
-        options: &["DONE"],
-        default_chord: None,
-        button_style: SMALL_ICON_BUTTON,
-        min_picks: 1,
-        wire_endpoints: &[WireEndpoint::host_command(
-            METHOD_ASSEMBLY_REMOVE,
-            "Remove occurrence from assembly",
-        )],
-    },
-    sections: OCC_SECTIONS,
-    primary_quantity_id: None,
-};
-
-const REPLACE_SPEC: AssemblySliceSpec = AssemblySliceSpec {
-    meta: AssemblySliceMeta {
-        command_id: "Assembly.Replace",
-        label: "Replace Component",
-        tab: "Assemble",
-        category: "Component",
-        alias: "AREP",
-        primary_word: "REPLACE",
-        aliases: &["SWAP"],
-        syntax: "REPLACE <occurrence> <component>",
-        prompt: "Select occurrence to replace",
-        options: &["DONE"],
-        default_chord: None,
-        button_style: SMALL_ICON_BUTTON,
-        min_picks: 1,
-        wire_endpoints: &[WireEndpoint::host_command(
-            METHOD_ASSEMBLY_REPLACE,
-            "Replace occurrence component",
-        )],
-    },
-    sections: OCC_SECTIONS,
-    primary_quantity_id: None,
-};
-
-const GROUND_SPEC: AssemblySliceSpec = AssemblySliceSpec {
-    meta: AssemblySliceMeta {
-        command_id: "Assembly.Ground",
-        label: "Ground Occurrence",
-        tab: "Assemble",
-        category: "Relationships",
-        alias: "GND",
-        primary_word: "GROUND",
-        aliases: &["UNGROUND"],
-        syntax: "GROUND <occurrence>",
-        prompt: "Select occurrence to ground or unground",
-        options: &["ON", "OFF", "DONE"],
-        default_chord: None,
-        button_style: SMALL_ICON_BUTTON,
-        min_picks: 1,
-        wire_endpoints: &[WireEndpoint::host_command(
-            METHOD_ASSEMBLY_GROUND,
-            "Toggle occurrence grounded flag",
-        )],
-    },
-    sections: OCC_SECTIONS,
-    primary_quantity_id: None,
-};
-
-use specs_ext::TRANSFORM_SPEC;
+use specs_ext::{GROUND_SPEC, REMOVE_SPEC, REPLACE_SPEC, TRANSFORM_SPEC};

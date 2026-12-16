@@ -165,6 +165,13 @@ pub(super) fn sheet_on_list(
         return;
     };
     let (minimum, maximum) = super::sheet_rectangle(area, dimensions);
+    crate::accessibility::record_widget(
+        crate::GuiAccessibleRole::StaticText,
+        "Drawing Sheet Canvas",
+        [minimum[0], minimum[1], maximum[0], maximum[1]],
+        true,
+        false,
+    );
     let area_clip = [[area.left, area.top], [area.right, area.bottom]];
     list.add_rect(minimum, maximum, paper).filled(true).build();
     let (border_minimum, border_maximum) = super::drawing_view_labels::sheet_inner_bounds(

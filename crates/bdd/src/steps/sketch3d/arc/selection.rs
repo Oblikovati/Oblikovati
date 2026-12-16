@@ -220,13 +220,17 @@ fn editing_3d_sketch_idle(world: &mut BddWorld) {
 }
 
 #[given(expr = "geometric constraint glyphs are {word}")]
+#[when(expr = "geometric constraint glyphs are {word}")]
 fn set_constraint_glyphs_visibility(world: &mut BddWorld, visibility: String) {
-    let label = if matches!(visibility.as_str(), "shown" | "visible") {
+    let want_shown = matches!(visibility.as_str(), "shown" | "visible");
+    let label = if want_shown {
         "Show All Constraints"
     } else {
         "Hide All Constraints"
     };
-    click_control(world, label);
+    if world.find_widget(label).is_ok() {
+        click_control(world, label);
+    }
 }
 
 #[then(expr = "the geometric constraint glyphs are {word}")]

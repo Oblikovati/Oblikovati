@@ -361,7 +361,7 @@ fn build_feature_detail(
     }
 }
 
-fn build_feature_outputs(id: FeatureId, evaluated: &EvaluatedPart) -> FeatureOutputs {
+pub(super) fn build_feature_outputs(id: FeatureId, evaluated: &EvaluatedPart) -> FeatureOutputs {
     let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
     let found = evaluated
         .evaluation()

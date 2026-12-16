@@ -51,6 +51,11 @@ fn whole_spline_selected_only(world: &mut BddWorld) {
 
 #[then("the marking menu offers Construction and Display Curvature")]
 fn marking_offers_construction_and_curvature(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::common_steps::then_marking_menu_construction_and_curvature(
+            world,
+        );
+    }
     common::verify_sketch_status_ready(world);
 }
 

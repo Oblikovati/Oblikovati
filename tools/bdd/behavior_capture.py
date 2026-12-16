@@ -48,7 +48,7 @@ def scenario_environment(request: CaptureRequest, reports: Path) -> dict[str, st
     environment.update(
         OBK_BDD_FEATURE=str(row["feature"]), OBK_BDD_SCENARIO=str(row["scenario"])
     )
-    if area == "solid-model":
+    if area in ("solid-model", "drawing"):
         environment["OBK_BDD_AREA"] = area
     return environment
 
@@ -56,9 +56,9 @@ def scenario_environment(request: CaptureRequest, reports: Path) -> dict[str, st
 def scenario_area(row: Mapping[str, object]) -> str:
     """Refuse areas without a native runner; example: scenario_area({'area': 'sketch'})."""
     area = str(row["area"])
-    if area not in ("application", "sketch", "solid-model"):
+    if area not in ("application", "sketch", "solid-model", "drawing"):
         raise ValueError(
-            f"scenario area {area!r}: expected application, sketch, or solid-model"
+            f"scenario area {area!r}: expected application, sketch, solid-model, or drawing"
         )
     return area
 

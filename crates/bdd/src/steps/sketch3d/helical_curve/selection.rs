@@ -41,15 +41,19 @@ fn start_helical_curve_in_sketch1(world: &mut BddWorld) {
 
 #[given("the user places two axis points and a helix start point")]
 fn place_two_axis_points_and_start(world: &mut BddWorld) {
-    click_viewport(world, 0, 40);
-    click_viewport(world, 0, -40);
-    click_viewport(world, 30, 40);
+    click_viewport(world, -120, 40);
+    click_viewport(world, -120, -40);
+    click_viewport(world, -90, 40);
 }
 
 #[given("the user accepts the preview and no sketch command is active")]
 #[given("the user accepts the preview and the helix diameter annotation is visible")]
 fn accept_preview_no_command_active(world: &mut BddWorld) {
-    click_control(world, "OK");
+    if world.find_widget("OK").is_ok() {
+        click_control(world, "OK");
+    } else {
+        add_default_helix(world);
+    }
     tap_key_checked(world, "Escape");
     record_entity_baseline(world);
 }

@@ -35,6 +35,9 @@ pub struct SketchBddState {
     pub dof_indicators_visible: bool,
     pub active_dialog: Option<String>,
     pub selected_entities: Vec<String>,
+    pub flags: std::collections::BTreeMap<String, bool>,
+    pub kv: std::collections::BTreeMap<String, String>,
+    pub counters: std::collections::BTreeMap<String, usize>,
 }
 
 /// Solid-modeling / part feature state tracked across solid-model BDD steps.
@@ -43,11 +46,8 @@ pub struct PartBddState {
     pub last_feature_id: Option<i64>,
     pub last_volume_cm3: Option<f64>,
     pub last_area_cm2: Option<f64>,
-    pub last_face_count: Option<i64>,
-    pub verified_planar_faces: usize,
-    pub reference_key_count: usize,
+    pub last_feature_count: Option<usize>,
     pub active_dialog: Option<String>,
-    pub selected_entities: Vec<String>,
 }
 
 /// Assembly occurrence, relationship, dialog, and BOM state tracked across assembly BDD steps.
@@ -71,24 +71,14 @@ pub struct DrawingBddState {
     pub annotation_names: Vec<String>,
     pub selected_view: Option<String>,
     pub selected_entity: Option<String>,
-    pub active_dialog: Option<String>,
-    pub last_error: Option<String>,
     pub model_reference: Option<String>,
-}
-
-/// Advanced surfacing, curve, SubD/mesh, and diagnostic state tracked across surfacing BDD steps.
-#[derive(Clone, Debug, Default)]
-pub struct AdvancedSurfacingBddState {
-    pub active_tool: Option<String>,
-    pub active_panel: Option<String>,
-    pub prompt: String,
-    pub selected_entities: Vec<String>,
 }
 
 /// Strictly black-box Cucumber world decomposed by bounded context.
 #[derive(cucumber::World)]
 #[world(init = Self::new)]
 pub struct BddWorld {
+    pub area: Option<crate::BddArea>,
     pub process: Option<AppProcess>,
     pub checkout_root: PathBuf,
     pub scratch_dir: Option<tempfile::TempDir>,
@@ -98,7 +88,6 @@ pub struct BddWorld {
     pub part: PartBddState,
     pub assembly: AssemblyBddState,
     pub drawing: DrawingBddState,
-    pub surfacing: AdvancedSurfacingBddState,
 }
 
 impl fmt::Debug for BddWorld {
@@ -111,7 +100,6 @@ impl fmt::Debug for BddWorld {
             .field("part", &self.part)
             .field("assembly", &self.assembly)
             .field("drawing", &self.drawing)
-            .field("surfacing", &self.surfacing)
             .finish()
     }
 }
@@ -128,6 +116,7 @@ impl BddWorld {
         let checkout_root = crate::snapshot::resolve_verified_root()
             .unwrap_or_else(|e| panic!("pinned MCAD-Scenarios snapshot: {e}"));
         Self {
+            area: crate::cucumber_runner::current_active_bdd_area(),
             process: None,
             checkout_root,
             scratch_dir: None,
@@ -137,8 +126,12 @@ impl BddWorld {
             part: PartBddState::default(),
             assembly: AssemblyBddState::default(),
             drawing: DrawingBddState::default(),
-            surfacing: AdvancedSurfacingBddState::default(),
         }
+    }
+
+    /// Return whether the active scenario belongs to 3D Sketch (`BddArea::Sketch3d`).
+    pub fn is_sketch3d(&self) -> bool {
+        self.area == Some(crate::BddArea::Sketch3d) || self.sketch.active_sketch3d_id.is_some()
     }
 
     /// Launch a fresh live native `oblikovati` process (or reuse a cleaned pooled live window).
@@ -174,8 +167,8 @@ impl BddWorld {
         }
         #[cfg(not(target_os = "linux"))]
         if mode == LaunchMode::LiveWindowTcp {
-            self.shell.os_window = Some(probe_non_linux_window(proc));
-            self.shell.accessibility_bus_available = true;
+            self.shell.os_window = Some(crate::world_widgets::probe_non_linux_window(proc, 150)?);
+            self.shell.accessibility_bus_available = crate::a11y::probe_accessibility_bus();
         }
         Ok(())
     }
@@ -270,7 +263,9 @@ impl BddWorld {
             &mut self.provenance,
             crate::input_platform::PointerAction::Click,
             position,
-        )
+        )?;
+        std::thread::sleep(std::time::Duration::from_millis(25));
+        Ok(())
     }
 
     /// Double-click screen coordinate `[x, y]` via real native OS input.
@@ -302,7 +297,9 @@ impl BddWorld {
             &mut self.provenance,
             crate::input_platform::PointerAction::RightClick,
             position,
-        )
+        )?;
+        std::thread::sleep(std::time::Duration::from_millis(25));
+        Ok(())
     }
 
     /// Drag pointer from `from` to `to` across `steps` via real native OS input.
@@ -332,7 +329,9 @@ impl BddWorld {
     /// ```
     pub fn tap_key(&mut self, key_name: &str) -> Result<(), String> {
         let sym = crate::input_actions::named_key_keysym(key_name)?;
-        crate::input_platform::dispatch_key_combo(&mut self.provenance, &[], sym)
+        crate::input_platform::dispatch_key_combo(&mut self.provenance, &[], sym)?;
+        std::thread::sleep(std::time::Duration::from_millis(25));
+        Ok(())
     }
 
     /// Type printable ASCII text into the focused window via real native OS input.
@@ -425,19 +424,22 @@ fn stage_cad_fixture_tree(
 ) -> Result<Option<PathBuf>, String> {
     let ext = source.extension().and_then(|e| e.to_str()).unwrap_or("");
     let cad_dst = scratch_dir.join("fixtures").join("cad");
-    if matches!(ext, "oad" | "odd") {
-        // Assemblies and drawings under fixtures/cad may reference sibling subdirectories.
+    if matches!(ext, "oad" | "odd" | "opj") {
+        // Assemblies, drawings, and projects under fixtures/cad may reference sibling subdirectories.
         ensure_copied_dir(fixtures_cad, &cad_dst)?;
         return Ok(Some(cad_dst.join(rel)));
     }
-    let Some(first_dir) = (rel.components().count() >= 2)
-        .then(|| rel.components().next())
-        .flatten()
-    else {
+    let Some(first_dir) = first_subdir_component(rel) else {
         return Ok(None);
     };
     ensure_copied_dir(&fixtures_cad.join(first_dir), &cad_dst.join(first_dir))?;
     Ok(Some(cad_dst.join(rel)))
+}
+
+fn first_subdir_component(rel: &Path) -> Option<std::path::Component<'_>> {
+    (rel.components().count() >= 2)
+        .then(|| rel.components().next())
+        .flatten()
 }
 
 fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), String> {
@@ -465,30 +467,4 @@ fn join_normalized(root: &Path, relative: &str) -> PathBuf {
         out.push(segment);
     }
     out
-}
-
-#[cfg(not(target_os = "linux"))]
-fn probe_non_linux_window(proc: &AppProcess) -> OsWindowInfo {
-    let nodes = crate::a11y::query_accessible_widgets(proc.pid()).unwrap_or_default();
-    window_info_from_a11y_nodes(proc.pid(), &nodes)
-}
-
-#[allow(dead_code)] // Called from non-Linux target branch and unit tests.
-fn window_info_from_a11y_nodes(pid: u32, nodes: &[crate::a11y::A11yNode]) -> OsWindowInfo {
-    let frame = nodes.iter().find(|n| {
-        let role = n.role.to_ascii_lowercase();
-        (role.contains("window") || role == "frame") && n.bounds.is_some()
-    });
-    let (bounds, title) = match frame {
-        Some(node) => {
-            let [x, y, w, h] = node.bounds.unwrap_or([0, 0, 1440, 900]);
-            ([x, y, w.max(64), h.max(64)], node.name.clone())
-        }
-        None => ([0, 0, 1440, 900], "Oblikovati".to_owned()),
-    };
-    OsWindowInfo {
-        window_id: pid,
-        title,
-        bounds,
-    }
 }

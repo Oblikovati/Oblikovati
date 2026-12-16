@@ -216,24 +216,24 @@ fn append_view_sketches(view: &DrawingBaseViewDefinition, geom: &mut ViewGeometr
 }
 
 fn append_sketch_entity(o: [f64; 2], entity: &DrawingViewSketchEntity, geom: &mut ViewGeometry) {
+    use DrawingViewSketchEntity as E;
     match *entity {
-        DrawingViewSketchEntity::Line { start_mm, end_mm } => {
-            geom.segments.push(ViewSegment {
-                start: [o[0] + start_mm[0], o[1] + start_mm[1]],
-                end: [o[0] + end_mm[0], o[1] + end_mm[1]],
-                hidden: false,
-            });
-        }
-        DrawingViewSketchEntity::Circle {
+        E::Line {
+            start_mm: s,
+            end_mm: e,
+        } => geom.segments.push(ViewSegment {
+            start: [o[0] + s[0], o[1] + s[1]],
+            end: [o[0] + e[0], o[1] + e[1]],
+            hidden: false,
+        }),
+        E::Circle {
             center_mm: c,
             radius_mm,
         } => {
             geom.arcs
                 .push(full_circle_arc([o[0] + c[0], o[1] + c[1]], radius_mm));
         }
-        DrawingViewSketchEntity::Rectangle { min_mm, max_mm } => {
-            push_sketch_rect(&mut geom.segments, o, min_mm, max_mm);
-        }
+        E::Rectangle { min_mm, max_mm } => push_sketch_rect(&mut geom.segments, o, min_mm, max_mm),
     }
 }
 
@@ -333,11 +333,10 @@ fn build_fitted_arc(pts: &[[f64; 2]], c: [f64; 2], r: f64, closed: bool, hidden:
         signed.abs().min(TAU)
     };
     let sp = if ccw { pts[0] } else { pts[pts.len() - 1] };
-    let start_angle_rad = (sp[1] - c[1]).atan2(sp[0] - c[0]);
     ViewArc {
         center_mm: c,
         radius_mm: r,
-        start_angle_rad,
+        start_angle_rad: (sp[1] - c[1]).atan2(sp[0] - c[0]),
         sweep_rad,
         is_full_circle,
         ccw,

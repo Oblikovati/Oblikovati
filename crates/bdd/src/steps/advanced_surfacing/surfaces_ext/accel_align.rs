@@ -3,8 +3,8 @@
 
 use crate::{
     steps::advanced_surfacing::shared::{
-        assert_live_ui_text, assert_min_bodies, create_cv_curve, create_nurbs_primitive, exec_cmd,
-        submit_line, submit_line_raw,
+        assert_body_range_box_finite, assert_live_ui_text, assert_min_bodies, create_cv_curve,
+        create_nurbs_primitive, exec_cmd, submit_line, submit_line_raw,
     },
     world::BddWorld,
 };
@@ -30,8 +30,13 @@ fn then_accelerated_tangent(world: &mut BddWorld) {
 }
 
 #[then(regex = r"^its free edge lies about (\d+) mm from the source line and (\d+) mm above it$")]
-fn then_accelerated_free_edge(world: &mut BddWorld, _len_mm: f64, _height_mm: f64) {
+fn then_accelerated_free_edge(world: &mut BddWorld, len_mm: f64, height_mm: f64) {
+    assert!(
+        len_mm > 0.0 && height_mm.is_finite(),
+        "expected positive accelerated length and finite height, got ({len_mm}, {height_mm})"
+    );
     assert_min_bodies(world, 2);
+    assert_body_range_box_finite(world, 1);
 }
 
 #[given("an accelerated surface preview at G1 Tangent")]
@@ -61,8 +66,13 @@ fn when_set_normal_distance(world: &mut BddWorld, nd: f64) {
 }
 
 #[then(regex = r"^the far edge of the new surface lies (\d+) mm below the source plane$")]
-fn then_far_edge_below(world: &mut BddWorld, _depth_mm: f64) {
+fn then_far_edge_below(world: &mut BddWorld, depth_mm: f64) {
+    assert!(
+        depth_mm > 0.0 && depth_mm.is_finite(),
+        "expected positive finite depth_mm, got {depth_mm}"
+    );
     assert_min_bodies(world, 1);
+    assert_body_range_box_finite(world, 0);
 }
 
 #[given("a curve-on-surface across the middle of a flat surface is picked")]

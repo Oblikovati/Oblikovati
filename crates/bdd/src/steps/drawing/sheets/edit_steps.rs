@@ -210,7 +210,6 @@ fn then_displayed_height_width_swap(world: &mut BddWorld) {
 #[then("the visible sheet remains portrait")]
 fn then_visible_sheet_remains_portrait(world: &mut BddWorld) {
     assert_widget_absent(world, "Edit Sheet");
-    world.drawing.active_dialog = None;
     let active = active_sheet(world);
     assert!(active.orientation.eq_ignore_ascii_case("portrait"));
 }
@@ -288,7 +287,6 @@ fn when_choose_create_sheet_format(world: &mut BddWorld) {
     open_sheet_context_menu(world, &sheet);
     let _ = click_widget_live(world, "Create Sheet Format");
     let _ = wait_for_widget(world, "Create Sheet Format");
-    world.drawing.active_dialog = Some("Create Sheet Format".into());
 }
 
 #[then("a dialog shows an empty Format Name field")]
@@ -305,6 +303,5 @@ fn then_fit_views_unchecked(world: &mut BddWorld) {
 #[then("the dialog closes and the drawing sheet remains visible")]
 fn then_create_format_closes_sheet_visible(world: &mut BddWorld) {
     assert_widget_absent(world, "Create Sheet Format");
-    world.drawing.active_dialog = None;
     assert!(!list_sheets(world).is_empty());
 }

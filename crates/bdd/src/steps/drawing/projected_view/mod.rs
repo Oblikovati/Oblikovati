@@ -106,5 +106,4 @@ pub(super) fn open_projected_editor(world: &mut BddWorld, view: &DrawingViewInfo
     if world.find_widget("File").is_err() {
         click_drawing_view_tab(world, 45);
     }
-    world.drawing.active_dialog = Some("Drawing View".into());
 }

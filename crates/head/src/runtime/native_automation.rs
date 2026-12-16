@@ -158,7 +158,7 @@ impl NativeAutomation {
         let mut out = DrainRpcOutcome::default();
         for pending in pending_list {
             let reply = self.dispatch_one(window, owner, sync_capture, &pending.request, &mut out);
-            let _ = crate::frames::sync_after_wire_rpc(window, owner);
+            let _ = crate::frames::settle_after_wire_rpc(window, owner);
             pending.respond(reply);
             out.changed = true;
         }

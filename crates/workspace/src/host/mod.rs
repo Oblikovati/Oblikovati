@@ -20,6 +20,7 @@ mod sketch_shapes;
 mod sketch_transform;
 mod transactions;
 mod updater;
+pub(crate) mod views_selection;
 
 use crate::workspace::Workspace;
 use oblikovati_api::{Error, client::Caller, wire::*};
@@ -120,6 +121,7 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         let mut methods = BTreeSet::new();
         register_document_and_asset_methods(&mut methods);
         register_modeling_and_shell_methods(&mut methods);
+        insert_all(&mut methods, views_selection::METHODS);
         methods.into_iter().collect()
     }
 
@@ -166,18 +168,29 @@ fn dispatch_state(
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    params_assets::try_dispatch(ws, method, request)
-        .or_else(|| sketch::try_dispatch(ws, method, request))
-        .or_else(|| sketch_extra::try_dispatch(ws, method, request))
-        .or_else(|| sketch3d::try_dispatch(ws, method, request))
-        .or_else(|| part_body::try_dispatch(ws, method, request))
-        .or_else(|| assembly_drawing::try_dispatch(ws, method, request))
-        .or_else(|| commands_camera::try_dispatch(ws, method, request))
-        .unwrap_or_else(|| {
-            Err(Error(format!(
-                "unsupported workspace wire method {method:?}"
-            )))
-        })
+    type Handler = fn(
+        &mut crate::workspace_state::WorkspaceState,
+        &str,
+        &[u8],
+    ) -> Option<Result<Vec<u8>, Error>>;
+    const HANDLERS: &[Handler] = &[
+        params_assets::try_dispatch,
+        sketch::try_dispatch,
+        sketch_extra::try_dispatch,
+        sketch3d::try_dispatch,
+        part_body::try_dispatch,
+        assembly_drawing::try_dispatch,
+        commands_camera::try_dispatch,
+        views_selection::try_dispatch,
+    ];
+    for handler in HANDLERS {
+        if let Some(res) = handler(ws, method, request) {
+            return res;
+        }
+    }
+    Err(Error(format!(
+        "unsupported workspace wire method {method:?}"
+    )))
 }
 
 impl<F: DocumentFiles> Caller for WorkspaceHost<'_, F> {

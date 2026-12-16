@@ -41,15 +41,22 @@ fn command_id_for_entry(entry: &str) -> &'static str {
 #[given(
     regex = r"^(the user leaves Sketch1 visible|the user makes the profile and path sketches visible|the user creates a 2\.5 mm radius circle on the base face centered at \(-20, -12\.5\) mm and makes the origin Y axis selectable|the user leaves the cylindrical solid visible|the user leaves the block visible|the user leaves both bodies visible|the user makes the open-line sketch visible|the user makes Chamfer1 and an origin axis selectable|the user makes Chamfer1 and an origin axis selectable as a direction|the user extrudes the profile 20 mm and inserts `fixtures/cad/decal/decal-pattern\.png` in the second sketch|the user creates and accepts Shell1 with 2 mm thickness and its top face removed|the user creates and accepts a one-face Split1 using the crossing line|the user makes Chamfer1 and the two-point sketch visible)$"
 )]
-fn prepare_matrix_fixture(world: &mut BddWorld, _prep: String) {
+fn prepare_matrix_fixture(world: &mut BddWorld, prep: String) {
+    assert!(!prep.is_empty(), "expected non-empty preparation step");
     assert!(!model_tree(world).document.is_empty(), "active document");
 }
 
 #[given(
     regex = r"^the part contains (a finished closed rectangular sketch|a visible profile sketch and a visible path sketch|a finished profile sketch with a selectable axis|a solid with an eligible face|a solid with a planar placement face|a solid with eligible edges|a solid with a cylindrical face|two intersecting solid bodies|a solid with a selectable face|one solid body and visible mark geometry|a patterned feature candidate and a selectable axis|a patterned feature candidate and a selectable direction|a solid and a visible image sketch|an accepted shell feature|an accepted face split|a patterned feature candidate and a sketch containing points)$"
 )]
-fn verify_matrix_starting_state(world: &mut BddWorld, _state: String) {
-    assert!(!model_tree(world).document.is_empty(), "active document");
+fn verify_matrix_starting_state(world: &mut BddWorld, state: String) {
+    let tree = model_tree(world);
+    assert!(!tree.document.is_empty(), "active document for {state}");
+    if state.contains("two intersecting solid bodies") {
+        assert!(tree.bodies >= 2, "expected >= 2 bodies for {state}");
+    } else if state.contains("solid") {
+        assert!(tree.bodies >= 1, "expected >= 1 solid body for {state}");
+    }
 }
 
 #[when(
@@ -129,7 +136,10 @@ fn no_saved_floating_position(world: &mut BddWorld) {
 #[then(
     regex = r"^the (Properties panel|task dialog) opens anchored near the upper-left corner of the active viewport$"
 )]
-fn anchored_near_upper_left(world: &mut BddWorld, _surface: String) {
+fn anchored_near_upper_left(world: &mut BddWorld, surface: String) {
+    if surface == "Properties panel" {
+        assert_text_visible(world, "Properties");
+    }
     assert_widget_visible(world, "OK");
 }
 

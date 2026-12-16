@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber step definitions for Style and Standard Editor, local style copy, and ribbon style assignment.
 
-use super::sheet_coords::{click_menu_item_live, right_click_until_widget, sheet_mm_to_screen};
 use super::wire_helpers::{LINEAR_DIM_TEXT_MM, click_dialog_button, select_combo_option};
+use crate::steps::drawing::helpers::{
+    click_menu_item_live, right_click_until_widget, sheet_mm_to_screen,
+};
 use crate::{
     steps::drawing::helpers::{
         assert_widget_absent, capture_drawing_frame, click_widget_live, list_dimensions,
@@ -41,13 +43,11 @@ fn when_right_click_edit_dim_style(world: &mut BddWorld) {
     right_click_until_widget(world, pos, "Edit Dimension Style");
     click_menu_item_live(world, "Edit Dimension Style");
     let _ = wait_for_widget(world, "Style and Standard Editor");
-    world.drawing.active_dialog = Some("Style and Standard Editor".into());
 }
 
 #[then("the Style and Standard Editor opens with its dimension style selected")]
 fn then_style_editor_opens(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Style and Standard Editor");
-    world.drawing.active_dialog = Some("Style and Standard Editor".into());
 }
 
 #[then("it shows a style tree, style scope selector, toolbar and footer")]
@@ -156,7 +156,6 @@ fn then_notes_tab_controls_style(world: &mut BddWorld) {
 #[when("I cancel the editor without changing a property")]
 fn when_cancel_style_editor(world: &mut BddWorld) {
     click_dialog_button(world, "Cancel");
-    world.drawing.active_dialog = None;
 }
 
 #[then("the editor closes and the dimension remains on the sheet")]
@@ -189,7 +188,6 @@ fn when_choose_new_local_style(world: &mut BddWorld) {
 #[then("a New Local Style dialog opens with a suggested copy name selected")]
 fn then_new_local_style_opens(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "New Local Style");
-    world.drawing.active_dialog = Some("New Local Style".into());
 }
 
 #[then("Add to standard is checked")]
@@ -200,7 +198,6 @@ fn then_add_to_standard_checked(world: &mut BddWorld) {
 #[when("I accept the suggested name")]
 fn when_accept_suggested_name(world: &mut BddWorld) {
     click_dialog_button(world, "OK");
-    world.drawing.active_dialog = Some("Style and Standard Editor".into());
 }
 
 #[then("a new dimension style is selected in the style tree")]
@@ -252,7 +249,6 @@ fn given_copy_style_inches_unit_string(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Unit String");
     click_dialog_button(world, "Save and Close");
     assert_widget_absent(world, "Style and Standard Editor");
-    world.drawing.active_dialog = None;
 }
 
 #[given(

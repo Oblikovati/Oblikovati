@@ -114,6 +114,9 @@ fn hud_checked(world: &mut BddWorld) {
 
 #[given("the MCAD Software is running")]
 fn software_running(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::constraint_ops::given_mcad_software_is_running(world);
+    }
     common::add_line(world, [0.0, 0.0], [10.0, 0.0]);
 }
 

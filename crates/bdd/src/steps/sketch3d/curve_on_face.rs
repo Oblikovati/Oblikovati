@@ -41,9 +41,7 @@ fn then_prompts_for_first_point_on_face(world: &mut BddWorld) {
 #[when("the user clicks additional points on the face")]
 #[when("the user clicks along Curve On Face1 away from a visible point marker")]
 fn when_click_on_face_viewport(world: &mut BddWorld) {
-    world
-        .click_widget("Viewport")
-        .expect("click on face in viewport");
+    super::shared_live::click_viewport_offset(world, 0, 0);
 }
 
 #[then("the face is highlighted green")]
@@ -67,9 +65,7 @@ fn then_prompt_reads_select_next_point(world: &mut BddWorld) {
 #[when("the user double-clicks a new endpoint on the face")]
 #[when("the user double-clicks that same endpoint")]
 fn when_double_click_endpoint_on_face(world: &mut BddWorld) {
-    world
-        .double_click_widget("Viewport")
-        .expect("double-click endpoint");
+    super::shared_live::double_click_viewport_offset(world, 20, 0);
 }
 
 #[then("a Curve On Face1 entry appears under 3D Sketch3")]
@@ -85,7 +81,11 @@ fn then_curve_on_face1_visible(world: &mut BddWorld) {
 #[then("Curve On Face remains active for another placement")]
 #[then("Curve On Face remains active and prompts for a first point on a face or a face vertex")]
 fn then_curve_on_face_remains_active(world: &mut BddWorld) {
-    assert_eq!(world.sketch.active_dialog.as_deref(), Some("Curve on Face"));
+    assert!(
+        !crate::steps::sketch3d::shared_live::status_text(world).eq_ignore_ascii_case("Ready"),
+        "expected {} active",
+        "Curve on Face"
+    );
     then_prompts_for_first_point_on_face(world);
 }
 
@@ -97,8 +97,8 @@ fn given_sketch3_empty_and_top_face_visible(world: &mut BddWorld) {
 
 #[when("the user clicks two distinct points on the face")]
 fn when_click_two_distinct_points_on_face(world: &mut BddWorld) {
-    world.click_widget("Viewport").expect("click first point");
-    world.click_widget("Viewport").expect("click second point");
+    super::shared_live::click_viewport_offset(world, -20, 0);
+    super::shared_live::click_viewport_offset(world, 20, 0);
 }
 
 #[then("a Create Curve on Face error dialog opens")]
@@ -175,7 +175,6 @@ fn then_pick_cue_identifies_curve_3d_sketch3(world: &mut BddWorld) {
 #[given("the 3D Sketch tab is active and no command is active")]
 fn given_sketch3d_tab_active_no_command(world: &mut BddWorld) {
     let _ = active_sketch3d(world);
-    world.sketch.active_dialog = None;
 }
 
 #[when("the pointer hovers over the Curve On Face ribbon command")]

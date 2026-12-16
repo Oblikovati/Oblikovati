@@ -284,7 +284,7 @@ fn when_choose_second_curve_and_hide_polygon(world: &mut BddWorld) {
 #[then("the context menu offers Insert Vertex and shows Polygon Visibility checked")]
 fn then_context_offers_insert_vertex_and_checked_poly(world: &mut BddWorld) {
     assert_a11y_contains(world, "Insert Vertex");
-    assert_a11y_contains(world, "Polygon Visibility");
+    crate::steps::sketch3d::shared_live::assert_widget_checked(world, "Polygon Visibility");
 }
 
 #[when(
@@ -297,7 +297,7 @@ fn when_click_polygon_segment_and_right_click(world: &mut BddWorld) {
 
 #[then("the marking menu shows Construction checked and offers Finish 3D Sketch")]
 fn then_marking_shows_construction_checked_and_finish(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Construction");
+    crate::steps::sketch3d::shared_live::assert_widget_checked(world, "Construction");
     assert_a11y_contains(world, "Finish 3D Sketch");
 }
 
@@ -315,7 +315,7 @@ fn then_vertex_blue_spline_unselected(world: &mut BddWorld) {
 
 #[then("the context list shows Polygon Visibility checked")]
 fn then_context_list_shows_poly_checked(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Polygon Visibility");
+    crate::steps::sketch3d::shared_live::assert_widget_checked(world, "Polygon Visibility");
 }
 
 #[then("the spline curve is blue and the control vertex is no longer blue")]
@@ -329,7 +329,7 @@ fn then_spline_blue_vertex_not_blue(world: &mut BddWorld) {
 fn then_context_list_offers_curve_actions_checked(world: &mut BddWorld) {
     assert_a11y_contains(world, "Convert to Interpolation");
     assert_a11y_contains(world, "Insert Vertex");
-    assert_a11y_contains(world, "Polygon Visibility");
+    crate::steps::sketch3d::shared_live::assert_widget_checked(world, "Polygon Visibility");
 }
 
 #[when("the user right-clicks the spline curve away from its control vertices")]

@@ -39,8 +39,8 @@ pub(crate) const FROZEN_LEGACY_SURFACES: &[(&str, Option<&str>, usize)] = &[
     ("crates/model", None, 171),
     ("crates/session", None, 168),
     ("crates/automation", None, 378),
-    ("crates/gui", Some("declarative"), 914),
-    ("crates/head", Some("runtime"), 608),
+    ("crates/gui", Some("declarative"), 910),
+    ("crates/head", Some("runtime"), 607),
 ];
 
 /// Exact 8fdd9b04d baseline of tracked `.opd` / `.obk` CAD fixtures in the repository.
@@ -53,12 +53,7 @@ pub(crate) fn check_crate_hygiene(
     summary: &CrateAstSummary,
     violations: &mut Vec<String>,
 ) -> BuildResult<()> {
-    match package.name.as_str() {
-        "oblikovati-viewport" => check_viewport_hygiene(package, summary, violations),
-        "oblikovati-gui" => check_gui_hygiene(package, summary, violations),
-        "oblikovati-bdd" => check_bdd_manifest_hygiene(package, violations)?,
-        _ => {}
-    }
+    check_package_specific_hygiene(package, summary, violations)?;
     if rule.enforces_bc_strict() {
         check_unused_crate_deps_lint(package, violations)?;
     }
@@ -67,6 +62,20 @@ pub(crate) fn check_crate_hygiene(
         &package.name,
         violations,
     )
+}
+
+fn check_package_specific_hygiene(
+    package: &Package,
+    summary: &CrateAstSummary,
+    violations: &mut Vec<String>,
+) -> BuildResult<()> {
+    match package.name.as_str() {
+        "oblikovati-viewport" => check_viewport_hygiene(package, summary, violations),
+        "oblikovati-gui" => check_gui_hygiene(package, summary, violations),
+        "oblikovati-bdd" => check_bdd_manifest_hygiene(package, violations)?,
+        _ => {}
+    }
+    Ok(())
 }
 
 fn check_viewport_hygiene(
@@ -123,12 +132,7 @@ fn check_unused_crate_deps_lint(
 fn check_bdd_manifest_hygiene(package: &Package, violations: &mut Vec<String>) -> BuildResult<()> {
     let manifest: toml::Value = toml::from_str(&read_text(&package.manifest_path)?)
         .map_err(|error| format!("{}: {error}", package.manifest_path.display()))?;
-    let publish_false = manifest
-        .get("package")
-        .and_then(|p| p.get("publish"))
-        .and_then(toml::Value::as_bool)
-        == Some(false);
-    if !publish_false {
+    if !manifest_has_publish_false(&manifest) {
         violations.push("Hygiene: oblikovati-bdd must set `publish = false` in [package]".into());
     }
     if !manifest_rust_lint_is(&manifest, "unsafe_code", &["forbid"]) {
@@ -140,6 +144,14 @@ fn check_bdd_manifest_hygiene(package: &Package, violations: &mut Vec<String>) -
         violations.push("Hygiene: oblikovati-bdd must set `unused_crate_dependencies = \"deny\"` in [lints.rust]".into());
     }
     Ok(())
+}
+
+fn manifest_has_publish_false(manifest: &toml::Value) -> bool {
+    manifest
+        .get("package")
+        .and_then(|p| p.get("publish"))
+        .and_then(toml::Value::as_bool)
+        == Some(false)
 }
 
 fn manifest_denies_unused_deps(manifest: &toml::Value) -> bool {
@@ -269,18 +281,18 @@ pub(crate) fn count_frozen_surface_prod_files(
     if !src_dir.is_dir() {
         return Ok(0);
     }
-    let excluded_path = excluded_subdir.map(|sub| src_dir.join(sub));
+    let excluded = excluded_subdir.map(|sub| src_dir.join(sub));
     let count = source_files(&src_dir)?
         .into_iter()
-        .filter(|path| path.extension().and_then(|e| e.to_str()) == Some("rs"))
-        .filter(|path| {
-            excluded_path
-                .as_ref()
-                .is_none_or(|ex| !path.starts_with(ex))
-        })
-        .filter(|path| !crate::coverage::is_test_source(&pkg_dir, path))
+        .filter(|p| is_frozen_prod_rs_file(&pkg_dir, excluded.as_deref(), p))
         .count();
     Ok(count)
+}
+
+fn is_frozen_prod_rs_file(pkg_dir: &Path, excluded: Option<&Path>, path: &Path) -> bool {
+    path.extension().and_then(|e| e.to_str()) == Some("rs")
+        && excluded.is_none_or(|ex| !path.starts_with(ex))
+        && !crate::coverage::is_test_source(pkg_dir, path)
 }
 
 pub(crate) fn count_cad_fixtures(root: &Path) -> BuildResult<usize> {

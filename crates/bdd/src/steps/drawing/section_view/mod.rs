@@ -59,7 +59,6 @@ pub(super) fn open_section_form(world: &mut BddWorld) {
         .expect("open section line menu");
     let _ = click_widget_live(world, "Continue");
     let _ = wait_for_widget(world, "Section View");
-    world.drawing.active_dialog = Some("Section View".into());
 }
 
 pub(super) fn place_section_view_live(world: &mut BddWorld) -> DrawingViewInfo {
@@ -71,7 +70,6 @@ pub(super) fn place_section_view_live(world: &mut BddWorld) -> DrawingViewInfo {
     world.click_at(place).expect("place section view on sheet");
     assert_widget_absent(world, "Section View");
     refresh_drawing_state(world);
-    world.drawing.active_dialog = None;
     find_section_view(world).expect("expected placed section view")
 }
 

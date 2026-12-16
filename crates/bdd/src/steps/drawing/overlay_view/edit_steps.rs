@@ -64,11 +64,7 @@ fn when_select_as_parts_and_confirm(world: &mut BddWorld) {
 #[then("Tangent Edges and Foreshortened remain checked")]
 fn then_tangent_and_foreshortened_checked(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Tangent Edges");
-    let fore = wait_for_widget(world, "Foreshortened");
-    assert!(
-        fore.enabled,
-        "expected Foreshortened enabled (proving Tangent Edges persisted)"
-    );
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Foreshortened", true);
 }
 
 #[then("the Layer field shows As Parts")]
@@ -97,7 +93,6 @@ fn given_overlay_has_tangent_enabled(world: &mut BddWorld) {
 fn when_clear_tangent_and_cancel(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Tangent Edges");
     let _ = click_widget_live(world, "Cancel");
-    world.drawing.active_dialog = None;
 }
 
 #[given("the user starts another Overlay and selects the same parent view")]
@@ -120,7 +115,6 @@ fn given_another_overlay_open(world: &mut BddWorld) {
 #[when("I choose Cancel in the Overlay View form")]
 fn when_cancel_overlay_form(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Cancel");
-    world.drawing.active_dialog = None;
 }
 
 #[then("the form closes without adding another overlay browser entry")]

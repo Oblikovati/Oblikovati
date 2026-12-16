@@ -90,6 +90,9 @@ fn selected_curve_shows_handles(world: &mut BddWorld) {
 #[then("the spline curve returns to its ordinary color")]
 #[then("the selection is empty")]
 fn selection_is_empty(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::common_steps::then_sketch3d_selection_empty(world);
+    }
     common::verify_entities_min(world, 1);
 }
 

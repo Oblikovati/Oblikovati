@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Real black-box wire RPC and AccessKit assertion helpers for Advanced Surfacing steps (#4304).
+//! Real black-box wire RPC and AccessKit assertion helpers for Advanced Surfacing steps (#4304),
+//! delegating shared assertions to `shared.rs`.
 
-use crate::{a11y::collect_accessible_text, world::BddWorld};
-use oblikovati_api::{
-    json::EmptyObject,
-    wire::{ListViewsArgs, ModelHealthArgs, SymmetryGetArgs},
-};
+use crate::{steps::advanced_surfacing::shared, world::BddWorld};
+use oblikovati_api::wire::{ListViewsArgs, ModelHealthArgs, SymmetryGetArgs};
 
 /// Assert live symmetry state via `symmetry.get`.
 pub(crate) fn assert_live_symmetry(world: &BddWorld, expected_enabled: bool) {
@@ -31,17 +29,7 @@ pub(crate) fn assert_model_tree_active(world: &BddWorld) {
 
 /// Assert that the live model tree has at least `min_features` features.
 pub(crate) fn assert_model_has_features(world: &BddWorld, min_features: usize) {
-    let tree = world
-        .client()
-        .expect("wire client")
-        .model()
-        .tree()
-        .expect("model.tree");
-    let count = tree.features.unwrap_or_default().len();
-    assert!(
-        count >= min_features,
-        "expected >= {min_features} features in model tree, got {count}"
-    );
+    shared::assert_min_features(world, min_features);
 }
 
 /// Assert that live `analysis.modelHealth` succeeds with zero sick features.
@@ -57,28 +45,12 @@ pub(crate) fn assert_model_healthy(world: &BddWorld) {
 
 /// Assert that live `body.list` returns at least `min_bodies` bodies.
 pub(crate) fn assert_bodies_present(world: &BddWorld, min_bodies: usize) {
-    let list = world
-        .client()
-        .expect("wire client")
-        .body()
-        .list(&EmptyObject::default())
-        .expect("body.list");
-    let count = list.bodies.unwrap_or_default().len();
-    assert!(
-        count >= min_bodies,
-        "expected >= {min_bodies} bodies, got {count}"
-    );
+    shared::assert_min_bodies(world, min_bodies);
 }
 
-/// Assert that the live AccessKit tree contains `needle` (case-insensitive).
+/// Assert that the live AccessKit tree or status bar contains `needle` (case-insensitive).
 pub(crate) fn assert_accessible_text_contains(world: &BddWorld, needle: &str) {
-    let nodes = world.query_widgets().expect("query live AT-SPI widgets");
-    let text = collect_accessible_text(&nodes);
-    assert!(
-        text.to_ascii_lowercase()
-            .contains(&needle.to_ascii_lowercase()),
-        "expected accessible text containing {needle:?}, got {text:?}"
-    );
+    shared::assert_live_ui_text(world, needle);
 }
 
 /// Assert that the live viewport camera has valid finite pose and positive FOV.

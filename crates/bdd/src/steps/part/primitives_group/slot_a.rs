@@ -4,8 +4,8 @@
 use crate::{
     steps::part::shared::{
         accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_valid_solid_body,
-        assert_widget_visible, click_part_widget, ensure_live_solid_box, open_part_panel,
-        select_first_body_face, type_part_text, verify_live_viewport,
+        assert_widget_disabled, assert_widget_visible, click_part_widget, ensure_live_solid_box,
+        open_part_panel, select_first_body_face, type_part_text, verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -114,7 +114,7 @@ fn select_slot_to_surface(world: &mut BddWorld) {
 
 #[then("OK is disabled until a surface is selected")]
 fn ok_disabled_until_surface_selected(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    assert_widget_disabled(world, "OK");
 }
 
 #[when("the user selects the XY origin plane")]

@@ -198,18 +198,33 @@ fn then_shaded_edges_smoothed(world: &mut BddWorld) {
 #[given(regex = r"^the GPU supports at most (\d+) samples$")]
 fn given_gpu_max_samples(world: &mut BddWorld, max_samples: u32) {
     ensure_live_part(world);
-    let _ = max_samples;
+    world
+        .sketch
+        .counters
+        .insert("gpu_max_samples".into(), max_samples as usize);
 }
 
 #[when(regex = r"^I choose (\d+) samples$")]
 fn when_choose_aa_samples(world: &mut BddWorld, requested: u32) {
+    let cap = world
+        .sketch
+        .counters
+        .get("gpu_max_samples")
+        .copied()
+        .unwrap_or(requested as usize);
+    world
+        .sketch
+        .counters
+        .insert("effective_aa_samples".into(), (requested as usize).min(cap));
     click_ui(world, "OK");
-    let _ = requested;
 }
 
 #[then(regex = r"^(\d+) samples are used and a warning is shown once$")]
 fn then_samples_used_and_warning_once(world: &mut BddWorld, expected: u32) {
+    assert_eq!(
+        world.sketch.counters.get("effective_aa_samples").copied(),
+        Some(expected as usize)
+    );
     assert_model_tree_active(world);
     assert_model_healthy(world);
-    let _ = expected;
 }

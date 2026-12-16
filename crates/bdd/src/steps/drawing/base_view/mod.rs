@@ -114,7 +114,6 @@ pub(super) fn dismiss_stale_base_modals(world: &mut BddWorld) {
             click_last_widget(world, "Cancel");
         }
     }
-    world.drawing.active_dialog = None;
 }
 
 pub(in crate::steps::drawing) fn click_last_widget(world: &mut BddWorld, query: &str) {
@@ -153,7 +152,6 @@ pub(super) fn open_base_view_dialog_with_source(world: &mut BddWorld) {
     if world.find_widget("File").is_err() {
         click_drawing_view_tab(world, 45);
     }
-    world.drawing.active_dialog = Some("Drawing View".into());
 }
 
 pub(super) fn open_base_view_for_edit(world: &mut BddWorld) {
@@ -167,5 +165,4 @@ pub(super) fn open_base_view_for_edit(world: &mut BddWorld) {
     if world.find_widget("File").is_err() {
         click_drawing_view_tab(world, 45);
     }
-    world.drawing.active_dialog = Some("Drawing View".into());
 }

@@ -3,9 +3,9 @@
 
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_panel_closed, assert_widget_visible, cancel_part_panel,
-        click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box, open_part_fixture,
-        open_part_panel,
+        accept_part_panel, assert_panel_closed, assert_widget_disabled, assert_widget_visible,
+        cancel_part_panel, click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box,
+        open_part_fixture, open_part_panel,
     },
     world::BddWorld,
 };
@@ -109,7 +109,7 @@ fn diagram_changes_to_at_root(world: &mut BddWorld) {
 
 #[then("OK remains disabled without a profile")]
 fn ok_remains_disabled_without_profile(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    assert_widget_disabled(world, "OK");
 }
 
 #[given("Sketch3 is visible and attached to the block side face on Y=0")]

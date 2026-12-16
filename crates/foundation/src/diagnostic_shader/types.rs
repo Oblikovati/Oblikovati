@@ -1,9 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Local viewport diagnostic shading modes and calibrated parameter structs decoupled from
-//! `oblikovati-model` (`VISUAL-ANALYSIS-MATH.md`, #4255 / #4304).
+//! Shared diagnostic shader modes, calibrated parameter structs, and band helpers
+//! (`VISUAL-ANALYSIS-MATH.md`, #4255 / #4304).
 
-/// Viewport diagnostic visualization mode for Class-A surface quality evaluation.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+use serde::{Deserialize, Serialize};
+
+/// Half-stripe frequency per unit screen-space normal component at `repeats = 1.0`.
+pub const ZEBRA_HALF_STRIPES_PER_REPEAT: f64 = 16.0;
+/// Full black+white cycle frequency per unit normal component (`8.0 * repeats`).
+pub const ZEBRA_CYCLES_PER_REPEAT: f64 = ZEBRA_HALF_STRIPES_PER_REPEAT * 0.5;
+
+/// Diagnostic visualization mode for Class-A surface quality evaluation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum DiagnosticShaderMode {
     Zebra,
     HighlightLines,
@@ -18,8 +26,31 @@ pub enum DiagnosticShaderMode {
     ClayAo,
 }
 
+impl DiagnosticShaderMode {
+    /// Parse a shader mode name from GUI or automation strings (case-insensitive).
+    ///
+    /// Example: `assert_eq!(DiagnosticShaderMode::from_name("Zebra"), Some(DiagnosticShaderMode::Zebra));`
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name.trim().to_ascii_lowercase().as_str() {
+            "zebra" | "horzvert" | "horver" => Some(Self::Zebra),
+            "highlightlines" | "highlight" => Some(Self::HighlightLines),
+            "lighttunnel" | "ltunne" | "tunnel" => Some(Self::LightTunnel),
+            "isophote" | "isophotes" | "isopho" => Some(Self::Isophote),
+            "gaussiancurvature" | "gaussian" | "curvature" => Some(Self::GaussianCurvature),
+            "meancurvature" | "mean" => Some(Self::MeanCurvature),
+            "mincurvature" | "princmin" | "min" => Some(Self::MinCurvature),
+            "maxcurvature" | "princmax" | "max" => Some(Self::MaxCurvature),
+            "draftangle" | "draft" | "surevl" => Some(Self::DraftAngle),
+            "orientation" | "showorientation" => Some(Self::Orientation),
+            "clayao" | "clay" => Some(Self::ClayAo),
+            _ => None,
+        }
+    }
+}
+
 /// Colour scheme for screen-space Horz/Vert Zebra stripes.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum ZebraColorScheme {
     #[default]
     BlackWhite,
@@ -27,15 +58,17 @@ pub enum ZebraColorScheme {
 }
 
 /// Orientation of screen-space Zebra stripes.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum ZebraDirection {
     #[default]
     Horizontal,
     Vertical,
 }
 
-/// Configuration for screen-space Horz/Vert Zebra evaluation.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// Configuration for screen-space Horz/Vert Zebra evaluation (`VISUAL-ANALYSIS-MATH.md` §4.1).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ZebraShaderConfig {
     pub repeats: f64,
     pub color_scheme: ZebraColorScheme,
@@ -56,8 +89,9 @@ impl Default for ZebraShaderConfig {
     }
 }
 
-/// Configuration for cylindrical Light Tunnel reflection evaluation.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// Configuration for cylindrical Light Tunnel reflection evaluation (`VISUAL-ANALYSIS-MATH.md` §4.2).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct LightTunnelConfig {
     pub band_count: usize,
     pub band_width: f64,
@@ -80,8 +114,9 @@ impl Default for LightTunnelConfig {
     }
 }
 
-/// Configuration for `n · l` Isophote band evaluation.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// Configuration for `n · l` Isophote band evaluation (`VISUAL-ANALYSIS-MATH.md` §2.1).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct IsophoteConfig {
     pub light_direction: [f64; 3],
     pub use_camera_view_vector: bool,
@@ -106,8 +141,9 @@ impl Default for IsophoteConfig {
     }
 }
 
-/// Configuration for 5-region molding/die Draft Angle analysis.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// Configuration for 5-region molding/die Draft Angle analysis (`VISUAL-ANALYSIS-MATH.md` §6.1).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DraftAngleConfig {
     pub pull_direction: [f64; 3],
     pub positive_threshold_deg: f64,
@@ -129,7 +165,8 @@ impl Default for DraftAngleConfig {
 }
 
 /// 5-region draft angle manufacturability classification relative to a pull direction.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum DraftClassification {
     Positive,
     PositiveMarginal,
@@ -141,11 +178,7 @@ pub enum DraftClassification {
 impl DraftClassification {
     /// Return the calibrated Alias RGBA colour for this draft region.
     ///
-    /// # Example
-    /// ```
-    /// use oblikovati_viewport::DraftClassification;
-    /// assert_eq!(DraftClassification::Positive.alias_rgba()[3], 1.0);
-    /// ```
+    /// Example: `assert_eq!(DraftClassification::Positive.alias_rgba()[3], 1.0);`
     pub const fn alias_rgba(self) -> [f32; 4] {
         match self {
             Self::Positive => [0.12, 0.38, 0.92, 1.0],
@@ -157,8 +190,17 @@ impl DraftClassification {
     }
 }
 
+/// Evaluated draft angle (in degrees) and its 5-region manufacturability classification.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DraftAngleSample {
+    pub angle_deg: f64,
+    pub classification: DraftClassification,
+}
+
 /// Configuration for calibrated curvature false-colour evaluation.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CurvatureColorConfig {
     pub color_scale: f64,
     pub use_bands: bool,
@@ -177,8 +219,9 @@ impl Default for CurvatureColorConfig {
     }
 }
 
-/// Configuration for front/back Orientation shading.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// Configuration for front/back Orientation shading (`VISUAL-ANALYSIS-MATH.md` §7).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct OrientationConfig {
     pub front_color: [f32; 4],
     pub back_color: [f32; 4],
@@ -193,8 +236,9 @@ impl Default for OrientationConfig {
     }
 }
 
-/// Configuration for matte Clay with Ambient Occlusion shading.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// Configuration for matte Clay with Ambient Occlusion shading (`VISUAL-ANALYSIS-MATH.md` §5.1).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ClayAoConfig {
     pub base_color: [f32; 4],
     pub ambient: f64,
@@ -215,11 +259,7 @@ impl Default for ClayAoConfig {
 
 /// Return the dark or light RGBA colour for a Zebra stripe.
 ///
-/// # Example
-/// ```
-/// use oblikovati_viewport::{ZebraColorScheme, zebra_band_rgba};
-/// assert_eq!(zebra_band_rgba(false, ZebraColorScheme::BlackWhite), [1.0, 1.0, 1.0, 1.0]);
-/// ```
+/// Example: `assert_eq!(zebra_band_rgba(false, ZebraColorScheme::BlackWhite), [1.0, 1.0, 1.0, 1.0]);`
 pub const fn zebra_band_rgba(is_dark: bool, scheme: ZebraColorScheme) -> [f32; 4] {
     if is_dark {
         [0.002, 0.002, 0.002, 1.0]

@@ -4,16 +4,16 @@
 use crate::{
     steps::{
         assembly::helpers::{
-            activate_document_id, capture_assembly_frame, click_widget_live,
-            ensure_assembly_document, find_open_doc_id, open_assembly_fixture, record_wire,
-            refresh_assembly_state, wait_for_widget,
+            capture_assembly_frame, click_widget_live, ensure_assembly_document, find_open_doc_id,
+            open_assembly_fixture, refresh_assembly_state, wait_for_widget,
+            wait_for_widget_checked,
         },
         shell::open_document_wire,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::{CreateDocumentArgs, DocumentInfo};
+use oblikovati_api::wire::DocumentInfo;
 
 const BLANK_ASSEMBLY_FIXTURE: &str = "fixtures/cad/blank-metric-assembly.oad";
 const BLANK_ASSEMBLY_LABEL: &str = "blank-metric-assembly.oad";
@@ -65,50 +65,41 @@ fn user_chooses_new(world: &mut BddWorld) {
 
 #[when("the user selects \"Standard (mm).oad\"")]
 fn user_selects_standard_mm_oad(world: &mut BddWorld) {
-    let project = world
-        .pinned_fixture(TEMPLATE_PROJECT)
-        .expect("template project fixture");
-    let tpl = project
-        .parent()
-        .expect("project parent dir")
-        .join("assembly-template-native")
-        .join("Standard (mm).oad");
-    assert!(tpl.is_file(), "expected template at {tpl:?}");
+    if world.find_widget("Standard (mm).oad").is_err() && world.find_widget("Metric").is_ok() {
+        let _ = click_widget_live(world, "Metric");
+    }
+    let _ = click_widget_live(world, "Standard (mm).oad");
+    std::thread::sleep(std::time::Duration::from_millis(120));
+    if !world
+        .find_widget("Standard (mm).oad")
+        .is_ok_and(|n| n.checked)
+    {
+        let _ = click_widget_live(world, "Standard (mm).oad");
+    }
     capture_assembly_frame(world, "assembly-creation-template-selected");
 }
 
 #[when("the user chooses Create")]
 fn user_chooses_create(world: &mut BddWorld) {
-    world.tap_key("Escape").expect("dismiss New document modal");
-    record_wire(world, "documents.create");
-    let created = world
-        .client()
-        .expect("wire client")
-        .documents()
-        .create(&CreateDocumentArgs {
-            type_: "assembly".into(),
-            name: "Assembly1".into(),
-            sub_type: String::new(),
-        })
-        .expect("documents.create assembly should succeed");
-    let tab_name = created.name.clone();
-    world.shell.active_document_id = Some(created.id);
-    world.shell.active_document_name = Some(created.name.clone());
-    world.shell.open_documents.push((created.name, created.id));
-    world.assembly.active_dialog = None;
-    activate_document_id(world, created.id);
-    if world.find_widget("Representations").is_err() {
-        click_widget_live(world, &tab_name);
+    let _ = click_widget_live(world, "Create");
+    std::thread::sleep(std::time::Duration::from_millis(120));
+    if world.find_widget("Project File").is_ok() {
+        let _ = world.tap_key("Return");
     }
+    world.assembly.active_dialog = None;
 }
 
 #[then("a new assembly document becomes active")]
 fn new_assembly_document_becomes_active(world: &mut BddWorld) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
     while std::time::Instant::now() < deadline {
-        if let Some(doc) = list_open_docs_wire(world).into_iter().find(|d| d.active) {
+        if let Some(doc) = list_open_docs_wire(world)
+            .into_iter()
+            .find(|d| d.active && !d.name.contains("blank-metric-assembly"))
+        {
             world.shell.active_document_id = Some(doc.id);
             world.shell.active_document_name = Some(doc.name.clone());
+            world.shell.open_documents.push((doc.name, doc.id));
             return;
         }
         std::thread::sleep(std::time::Duration::from_millis(50));
@@ -151,16 +142,16 @@ fn home_active_with_blank_assembly_open(world: &mut BddWorld) {
 
 #[then("the Create New File window opens")]
 fn create_new_file_window_opens(world: &mut BddWorld) {
-    assert_eq!(
-        world.assembly.active_dialog.as_deref(),
-        Some("New document"),
-        "expected New document chooser open"
-    );
+    let _ = wait_for_widget(world, "Create");
+    let _ = wait_for_widget(world, "Project File");
     capture_assembly_frame(world, "assembly-creation-chooser-open");
 }
 
 #[then("the template browser groups choices by document type")]
 fn template_browser_groups_by_type(world: &mut BddWorld) {
+    for group in ["Part", "Assembly", "Drawing"] {
+        let _ = wait_for_widget(world, group);
+    }
     capture_assembly_frame(world, "assembly-creation-template-groups");
 }
 
@@ -175,25 +166,33 @@ fn assembly_group_offers_standard_mm(world: &mut BddWorld) {
         .join("assembly-template-native")
         .join("Standard (mm).oad");
     assert!(tpl.is_file(), "expected Standard (mm).oad at {tpl:?}");
+    if world.find_widget("Standard (mm).oad").is_err() && world.find_widget("Metric").is_ok() {
+        let _ = click_widget_live(world, "Metric");
+    }
+    let _ = wait_for_widget(world, "Standard (mm).oad");
 }
 
 #[then("\"Standard (mm).oad\" is selected in the Assembly group")]
 fn standard_mm_selected_in_assembly_group(world: &mut BddWorld) {
     assembly_group_offers_standard_mm(world);
+    let _ = wait_for_widget_checked(world, "Standard (mm).oad", true);
 }
 
 #[then("the template details identify the document type as Assembly")]
 fn template_details_identify_assembly(world: &mut BddWorld) {
+    let _ = wait_for_widget(world, "Assembly");
     capture_assembly_frame(world, "assembly-creation-template-details");
 }
 
 #[then("the template units are millimeter")]
 fn template_units_are_millimeter(world: &mut BddWorld) {
+    let _ = wait_for_widget(world, "mm");
     capture_assembly_frame(world, "assembly-creation-template-units");
 }
 
 #[then("the Project File field is visible")]
 fn project_file_field_visible(world: &mut BddWorld) {
+    let _ = wait_for_widget(world, "Project File");
     capture_assembly_frame(world, "assembly-creation-project-file");
 }
 
@@ -205,10 +204,7 @@ fn user_cancels_create_new_file(world: &mut BddWorld) {
 
 #[then("the template window closes")]
 fn template_window_closes(world: &mut BddWorld) {
-    assert!(
-        world.assembly.active_dialog.is_none(),
-        "expected template window closed"
-    );
+    crate::steps::assembly::helpers::assert_widget_absent(world, "Project File");
     capture_assembly_frame(world, "assembly-creation-chooser-closed");
 }
 

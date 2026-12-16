@@ -36,9 +36,9 @@ fn sketch3d_cell_cmd(
         && ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED)
     {
         ui.tooltip(|| {
-            ui.text(title);
+            tip_text(ui, title);
             ui.separator();
-            ui.text(desc);
+            tip_text(ui, desc);
         });
     }
 }
@@ -79,14 +79,20 @@ pub(super) fn draw_controls(
     if crate::ribbon_split::trigger(ui, icons, arc_popup, size1[1]) && arc_enabled {
         ui.open_popup(arc_popup);
     }
+    crate::accessibility::record_last_item(
+        ui,
+        crate::GuiAccessibleRole::Button,
+        "Arc Options",
+        arc_enabled,
+    );
     drop(disabled);
     if let Some(_popup) = ui.begin_popup(arc_popup) {
-        if ui.menu_item("Arc Three Point") {
+        if crate::accessibility::menu_item(ui, "Arc Three Point") {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::StartArcThreePoint,
             ));
         }
-        if ui.menu_item("Arc Center Point") {
+        if crate::accessibility::menu_item(ui, "Arc Center Point") {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::StartArcCenterPoint,
             ));
@@ -142,11 +148,14 @@ pub(super) fn draw_controls(
     );
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip(|| {
-            ui.text("Curve on Face");
+            tip_text(ui, "Curve on Face");
             ui.separator();
-            ui.text("Creates an associative 3D curve directly on a face.");
-            ui.text("The curve can be associated with edges or vertices using constraints.");
-            ui.text("The curve is constrained to the part face.");
+            tip_text(ui, "Creates an associative 3D curve directly on a face.");
+            tip_text(
+                ui,
+                "The curve can be associated with edges or vertices using constraints.",
+            );
+            tip_text(ui, "The curve is constrained to the part face.");
         });
     }
     icons.cursor(ui, origin, [pos4[0], pos4[1] + 44.0]);
@@ -276,13 +285,18 @@ pub(super) fn modify_controls(
     );
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip(|| {
-            ui.text("Extend");
+            tip_text(ui, "Extend");
             ui.separator();
-            ui.text(
+            tip_text(
+                ui,
                 "Extends a curve to the nearest intersecting curve or selected boundary geometry.",
             );
-            ui.text("Pausing over a curve previews the extension and clicking applies it.");
-            ui.text(
+            tip_text(
+                ui,
+                "Pausing over a curve previews the extension and clicking applies it.",
+            );
+            tip_text(
+                ui,
                 "Creates a coincident constraint between the extended endpoint and boundary curve.",
             );
         });
@@ -299,15 +313,16 @@ pub(super) fn modify_controls(
     );
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip(|| {
-            ui.text("Split");
+            tip_text(ui, "Split");
             ui.separator();
-            ui.text("Splits curve entities into two or more sections.");
-            ui.text(
+            tip_text(ui, "Splits curve entities into two or more sections.");
+            tip_text(
+                ui,
                 "In a 3D sketch, curves split to an intersection with a face, work plane, or surface.",
             );
             split_tooltip::draw_split_tooltip_illustration(ui);
             ui.separator();
-            ui.text("Press F1 for more help");
+            tip_text(ui, "Press F1 for more help");
         });
     }
     let (pos3, size3) = icons.appearance.cell(3);
@@ -364,15 +379,20 @@ pub(super) fn format_controls(
     drop(_highlight);
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip(|| {
-            ui.text("Point, Center Point");
+            tip_text(ui, "Point, Center Point");
             ui.separator();
-            ui.text(
+            tip_text(
+                ui,
                 "The Point command creates a sketch point or center point according to the Center Point switch.",
             );
-            ui.text(
+            tip_text(
+                ui,
                 "The switch also applies to points imported from Excel, and center points serve as hole locations.",
             );
-            ui.text("Selecting an existing point and reversing the switch changes that point's type.");
+            tip_text(
+                ui,
+                "Selecting an existing point and reversing the switch changes that point's type.",
+            );
         });
     }
     icons.cursor(ui, origin, [0.0, 44.0]);
@@ -462,9 +482,17 @@ pub(super) fn insert_controls(
     );
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip(|| {
-            ui.text("ACAD");
+            tip_text(ui, "ACAD");
             ui.separator();
-            ui.text("Imports an AutoCAD DWG drawing into the active 3D sketch.");
+            tip_text(
+                ui,
+                "Imports an AutoCAD DWG drawing into the active 3D sketch.",
+            );
         });
     }
+}
+
+pub(super) fn tip_text(ui: &Ui, text: &str) {
+    ui.text(text);
+    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::StaticText, text, true);
 }

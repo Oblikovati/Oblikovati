@@ -30,7 +30,10 @@ fn create_crossing_lines(world: &mut BddWorld) {
 #[given("the active 3D sketch contains two straight segments that cross in the Front view")]
 fn verify_two_crossing_segments(world: &mut BddWorld) {
     let sid = active_sketch3d_index(world);
-    let count = sketch3d_entities(world, sid).len();
+    let count = sketch3d_entities(world, sid)
+        .into_iter()
+        .filter(|e| e.kind == "line")
+        .count();
     assert_eq!(count, 2, "expected two crossing segments, got {count}");
 }
 
@@ -40,16 +43,13 @@ fn click_trim_in_modify_panel(world: &mut BddWorld) {
     world
         .click_widget("Trim")
         .expect("click Trim ribbon button");
-    world.sketch.active_dialog = Some("Trim".into());
 }
 
 #[when("the user hovers over Trim in the 3D Sketch ribbon's Modify panel")]
 fn hover_trim_in_modify_panel(world: &mut BddWorld) {
     ensure_active_sketch3d(world, None);
-    let node = world.find_widget("Trim").expect("find Trim ribbon widget");
-    let center = node.center().expect("Trim widget bounds");
     world
-        .drag_between(center, center, 1)
+        .hover_widget("Trim")
         .expect("hover Trim ribbon button");
 }
 
@@ -62,27 +62,29 @@ fn tooltip_identifies_x_shortcut(world: &mut BddWorld) {
 fn press_x_shortcut(world: &mut BddWorld) {
     ensure_active_sketch3d(world, None);
     world.tap_key("x").expect("press X for Trim shortcut");
-    world.sketch.active_dialog = Some("Trim".into());
 }
 
 #[then("the Trim command becomes active")]
 #[then("the status prompt reads \"Select portion of curve to trim\"")]
 #[then("the Trim command remains active with the prompt \"Select portion of curve to trim\"")]
 fn trim_command_is_active(world: &mut BddWorld) {
-    let text = status_text(world);
-    assert!(
-        text.contains("Select portion of curve to trim"),
-        "expected Trim status prompt, got {text:?}"
-    );
+    super::constraint_ops::assert_status_contains(world, "Select portion of curve to trim");
 }
 
 #[then("the Trim command ends")]
 fn trim_command_ended(world: &mut BddWorld) {
-    let text = status_text(world);
-    assert!(
-        !text.contains("Select portion of curve to trim"),
-        "expected Trim command to end, status still {text:?}"
-    );
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
+    loop {
+        let text = status_text(world);
+        if !text.contains("Select portion of curve to trim") {
+            return;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "expected Trim command to end, status still {text:?}"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
 }
 
 #[then("both straight segments remain visible")]
@@ -93,13 +95,22 @@ fn trim_command_ended(world: &mut BddWorld) {
 #[then("both segments appear in their neutral purple color")]
 fn both_crossing_segments_present(world: &mut BddWorld) {
     let sid = active_sketch3d_index(world);
-    let count = sketch3d_entities(world, sid).len();
+    let count = sketch3d_entities(world, sid)
+        .into_iter()
+        .filter(|e| e.kind == "line")
+        .count();
     assert!(count >= 2, "expected both segments present, got {count}");
 }
 
 #[when("the user clicks the horizontal segment on the left side of the crossing")]
 fn click_horizontal_left_branch(world: &mut BddWorld) {
-    click_viewport_offset(world, -30, 0);
+    super::constraint_ops::set_camera_view(
+        world,
+        [-2.5, 0.0, 15.0],
+        [-2.5, 0.0, 3.0],
+        "trim-aim-left",
+    );
+    click_viewport_offset(world, 0, 0);
 }
 
 #[then("the horizontal branch to the left of the crossing disappears")]
@@ -107,8 +118,11 @@ fn click_horizontal_left_branch(world: &mut BddWorld) {
 #[then("the trimmed shape remains visible")]
 fn horizontal_left_branch_trimmed(world: &mut BddWorld) {
     let sid = active_sketch3d_index(world);
-    let entities = sketch3d_entities(world, sid);
-    let min_x = entities[0]
+    let horiz = sketch3d_entities(world, sid)
+        .into_iter()
+        .find(|e| e.kind == "line")
+        .expect("expected horizontal line after trim");
+    let min_x = horiz
         .points
         .as_deref()
         .unwrap_or(&[])

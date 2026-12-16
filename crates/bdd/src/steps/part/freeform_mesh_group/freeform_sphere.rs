@@ -3,8 +3,9 @@
 
 use crate::{
     steps::part::patterns_work_group::ops::{
-        assert_body_count_at_least, assert_text_visible, assert_widget_visible, click_widget,
-        exec_cmd, right_click_widget, select_refs, tap_key, type_text,
+        assert_body_count_at_least, assert_text_visible, assert_widget_disabled,
+        assert_widget_visible, click_widget, exec_cmd, right_click_widget, select_refs, tap_key,
+        type_text,
     },
     world::BddWorld,
 };
@@ -46,7 +47,7 @@ fn ff_sphere_then_xyz_symmetry_are_cleared(world: &mut BddWorld) {
 
 #[then("OK is disabled before placement")]
 fn ff_sphere_then_ok_disabled_before_placement(world: &mut BddWorld) {
-    assert_widget_visible(world, "Sphere");
+    assert_widget_disabled(world, "OK");
 }
 
 #[when("the user selects XY Plane and specifies a center")]

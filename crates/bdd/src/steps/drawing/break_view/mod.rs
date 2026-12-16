@@ -96,10 +96,9 @@ pub(super) fn ensure_break_auxiliary(world: &mut BddWorld) -> String {
 pub(super) fn open_break_form(world: &mut BddWorld, target_view: &str) {
     open_ribbon_tab(world, "Place Views");
     let _ = click_widget_live(world, "Break");
-    world
-        .click_at(view_screen_point(world, target_view, 0.0, 0.0))
-        .expect("click target view on sheet for Break");
+    let _ = wait_for_widget(world, "view or view sketch");
+    let pt = view_screen_point(world, target_view, 0.0, 0.0);
+    crate::steps::drawing::helpers::click_until_widget(world, pt, "Propagate to parent view");
     let _ = wait_for_widget(world, "Propagate to parent view");
     world.drawing.selected_view = Some(target_view.into());
-    world.drawing.active_dialog = Some("Break".into());
 }

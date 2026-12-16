@@ -3,8 +3,9 @@
 
 use crate::{
     steps::part::patterns_work_group::ops::{
-        add_feature, assert_text_visible, assert_widget_absent, assert_widget_visible,
-        click_widget, exec_cmd, right_click_widget, select_refs, type_text, work_surface_count,
+        add_feature, assert_text_visible, assert_widget_absent, assert_widget_disabled,
+        assert_widget_visible, click_widget, exec_cmd, right_click_widget, select_refs, type_text,
+        work_surface_count,
     },
     world::BddWorld,
 };
@@ -54,6 +55,7 @@ fn choose_to_extent(world: &mut BddWorld) {
 )]
 fn termination_selector_replaces_distance_and_ok_disabled(world: &mut BddWorld) {
     assert_widget_visible(world, "Extend Surface");
+    assert_widget_disabled(world, "OK");
 }
 
 #[when("I choose Stretch and change the distance from 5 to 10 mm")]

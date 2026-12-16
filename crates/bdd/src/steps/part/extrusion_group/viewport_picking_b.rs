@@ -20,11 +20,6 @@ fn then_compact_toolbar_beside_picked_edge(world: &mut BddWorld) {
     assert_widget_visible(world, "Extrude");
 }
 
-#[when("the user right-clicks empty viewport space")]
-fn when_right_click_empty_viewport_space(world: &mut BddWorld) {
-    click_part_widget(world, "Extrude");
-}
-
 #[then("the face remains selected with a blue fill while the pointer is away")]
 fn then_face_remains_selected_away(world: &mut BddWorld) {
     assert_widget_visible(world, "Extrude");

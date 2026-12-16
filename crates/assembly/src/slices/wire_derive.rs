@@ -12,21 +12,42 @@ use crate::{
         },
     },
 };
-use oblikovati_api::wire::*;
+use oblikovati_api::{
+    types::{
+        ENVELOPE_NONE, ENVELOPE_PER_PART, ENVELOPE_WHOLE, REMOVE_INTERNAL_PARTS, REMOVE_NONE,
+        REMOVE_SMALL_PARTS,
+    },
+    wire::*,
+};
 use oblikovati_foundation::DomainError;
+use std::collections::BTreeMap;
 
-/// Dispatch read-only derive status queries.
-pub(super) fn try_dispatch_query(
+struct DeriveSpec<'a> {
+    kind: &'a str,
+    prefix: &'a str,
+    source: u64,
+    rev: String,
+    remove_style: i64,
+    min_part_volume: f64,
+    envelope_style: i64,
+    patch_holes: bool,
+    max_hole_diameter: f64,
+}
+
+/// Dispatch read-only derive status queries with optional external source document revisions.
+pub(super) fn try_dispatch_query_with_sources(
     doc: &AssemblyDocument,
+    sources: Option<&BTreeMap<u64, String>>,
     method: &str,
     json: &str,
 ) -> Option<Result<String, DomainError>> {
-    (method == METHOD_ASSEMBLY_DERIVE_STATUS).then(|| handle_derive_status(doc, json))
+    (method == METHOD_ASSEMBLY_DERIVE_STATUS).then(|| handle_derive_status(doc, sources, json))
 }
 
 /// Dispatch mutating flexible-child, substitute, mirror-into-part, shrinkwrap, and derive commands.
-pub(super) fn try_dispatch_command(
+pub(super) fn try_dispatch_command_with_sources(
     doc: &mut AssemblyDocument,
+    sources: Option<&BTreeMap<u64, String>>,
     method: &str,
     json: &str,
 ) -> Option<Result<String, DomainError>> {
@@ -34,10 +55,10 @@ pub(super) fn try_dispatch_command(
         METHOD_ASSEMBLY_SET_FLEXIBLE_CHILD => handle_set_flexible_child(doc, json),
         METHOD_ASSEMBLY_SUBSTITUTE => handle_substitute(doc, json),
         METHOD_ASSEMBLY_MIRROR_INTO_PART => handle_mirror_into_part(doc, json),
-        METHOD_ASSEMBLY_SHRINKWRAP_CREATE => handle_shrinkwrap_create(doc, json),
-        METHOD_ASSEMBLY_DERIVE_CREATE => handle_derive_create(doc, json),
-        METHOD_ASSEMBLY_DERIVE_STATUS => handle_derive_status(doc, json),
-        METHOD_ASSEMBLY_DERIVE_UPDATE => handle_derive_update(doc, json),
+        METHOD_ASSEMBLY_SHRINKWRAP_CREATE => handle_shrinkwrap_create(doc, sources, json),
+        METHOD_ASSEMBLY_DERIVE_CREATE => handle_derive_create(doc, sources, json),
+        METHOD_ASSEMBLY_DERIVE_STATUS => handle_derive_status(doc, sources, json),
+        METHOD_ASSEMBLY_DERIVE_UPDATE => handle_derive_update(doc, sources, json),
         METHOD_ASSEMBLY_DERIVE_BREAK_LINK => handle_derive_break_link(doc, json),
         _ => return None,
     })
@@ -52,10 +73,14 @@ fn handle_set_flexible_child(
     if child.is_empty() {
         return Err(wire_err(
             METHOD_ASSEMBLY_SET_FLEXIBLE_CHILD,
-            "non-empty child occurrence name",
+            format!("non-empty child occurrence name, got {:?}", args.child),
         ));
     }
-    doc.edit_occurrence_by_id(args.occurrence, |row| row.flexible = true)?;
+    doc.edit_occurrence_by_id(args.occurrence, |row| {
+        row.flexible = true;
+        row.child_transforms
+            .insert(child.to_owned(), args.transform.cells.to_vec());
+    })?;
     doc.mutate_wire_state(|st| {
         st.flexible_children
             .insert((args.occurrence, child.to_owned()), args.transform);
@@ -70,7 +95,7 @@ fn handle_substitute(doc: &mut AssemblyDocument, json: &str) -> Result<String, D
     if name.is_empty() {
         return Err(wire_err(
             METHOD_ASSEMBLY_SUBSTITUTE,
-            "non-empty substitute name",
+            format!("non-empty substitute name, got {:?}", args.name),
         ));
     }
     for src_id in sources {
@@ -91,26 +116,54 @@ fn handle_mirror_into_part(doc: &mut AssemblyDocument, json: &str) -> Result<Str
     )?;
     let normal = normalize_vec3(args.normal, "mirrorIntoPart normal")?;
     let reflect = reflection_mat4(args.origin, normal);
-    let mut created = Vec::with_capacity(sources.len());
-    for src_id in sources {
-        let base = doc
-            .find_occurrence(src_id)?
-            .placement()
-            .map_err(|e| wire_err(METHOD_ASSEMBLY_MIRROR_INTO_PART, e))?
-            .cells;
-        let mirrored = mul_mat4(&reflect, &base);
-        let new_id = doc.clone_occurrence_with_transform(src_id, mirrored.to_vec(), None)?;
-        created.push(to_occurrence_info(doc.find_occurrence(new_id)?)?);
-    }
+    let created = mirror_source_occurrences(doc, &sources, &reflect)?;
     encode_json(&NewOccurrencesResult {
         created: Some(created),
     })
 }
 
-fn handle_shrinkwrap_create(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
+fn mirror_source_occurrences(
+    doc: &mut AssemblyDocument,
+    sources: &[u64],
+    reflect: &[f64; 16],
+) -> Result<Vec<OccurrenceInfo>, DomainError> {
+    let mut created = Vec::with_capacity(sources.len());
+    for &src_id in sources {
+        let base = doc
+            .find_occurrence(src_id)?
+            .placement()
+            .map_err(|e| wire_err(METHOD_ASSEMBLY_MIRROR_INTO_PART, e))?
+            .cells;
+        let mirrored = mul_mat4(reflect, &base);
+        let new_id = doc.clone_occurrence_with_transform(src_id, mirrored.to_vec(), None)?;
+        created.push(to_occurrence_info(doc.find_occurrence(new_id)?)?);
+    }
+    Ok(created)
+}
+
+fn handle_shrinkwrap_create(
+    doc: &mut AssemblyDocument,
+    sources: Option<&BTreeMap<u64, String>>,
+    json: &str,
+) -> Result<String, DomainError> {
     let args: ShrinkwrapCreateArgs = decode_json(METHOD_ASSEMBLY_SHRINKWRAP_CREATE, json)?;
     validate_shrinkwrap_args(&args)?;
-    let detail = push_derive_record(doc, "shrinkwrap", "Shrinkwrap", args.source);
+    let rev = resolve_source_rev(doc, sources, args.source, METHOD_ASSEMBLY_SHRINKWRAP_CREATE)?;
+    let detail = push_derive_record(
+        doc,
+        sources,
+        DeriveSpec {
+            kind: "shrinkwrap",
+            prefix: "Shrinkwrap",
+            source: args.source,
+            rev,
+            remove_style: i64::from(args.remove_style.0),
+            min_part_volume: args.min_part_volume,
+            envelope_style: i64::from(args.envelope_style.0),
+            patch_holes: args.patch_holes,
+            max_hole_diameter: args.max_hole_diameter,
+        },
+    );
     encode_json(&FeatureDetailResult { feature: detail })
 }
 
@@ -118,57 +171,147 @@ fn validate_shrinkwrap_args(args: &ShrinkwrapCreateArgs) -> Result<(), DomainErr
     if args.source == 0 {
         return Err(wire_err(
             METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
-            "non-zero source document id",
+            format!("non-zero source document id, got {}", args.source),
         ));
     }
+    validate_shrinkwrap_styles(args)?;
     if args.min_part_volume < 0.0 || args.max_hole_diameter < 0.0 {
         return Err(wire_err(
             METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
-            "non-negative minPartVolume and maxHoleDiameter",
+            format!(
+                "non-negative minPartVolume and maxHoleDiameter, got ({}, {})",
+                args.min_part_volume, args.max_hole_diameter
+            ),
         ));
     }
     Ok(())
 }
 
-fn handle_derive_create(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
+fn validate_shrinkwrap_styles(args: &ShrinkwrapCreateArgs) -> Result<(), DomainError> {
+    if !matches!(
+        args.remove_style,
+        REMOVE_NONE | REMOVE_SMALL_PARTS | REMOVE_INTERNAL_PARTS
+    ) {
+        return Err(wire_err(
+            METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
+            format!("valid shrinkwrap removeStyle, got {}", args.remove_style.0),
+        ));
+    }
+    if !matches!(
+        args.envelope_style,
+        ENVELOPE_NONE | ENVELOPE_PER_PART | ENVELOPE_WHOLE
+    ) {
+        return Err(wire_err(
+            METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
+            format!(
+                "valid shrinkwrap envelopeStyle, got {}",
+                args.envelope_style.0
+            ),
+        ));
+    }
+    Ok(())
+}
+
+fn handle_derive_create(
+    doc: &mut AssemblyDocument,
+    sources: Option<&BTreeMap<u64, String>>,
+    json: &str,
+) -> Result<String, DomainError> {
     let args: DeriveCreateArgs = decode_json(METHOD_ASSEMBLY_DERIVE_CREATE, json)?;
     if args.source == 0 {
         return Err(wire_err(
             METHOD_ASSEMBLY_DERIVE_CREATE,
-            "non-zero source document id",
+            format!("non-zero source document id, got {}", args.source),
         ));
     }
-    let detail = push_derive_record(doc, "derive", "DerivedAssembly", args.source);
+    let rev = resolve_source_rev(doc, sources, args.source, METHOD_ASSEMBLY_DERIVE_CREATE)?;
+    let detail = push_derive_record(
+        doc,
+        sources,
+        DeriveSpec {
+            kind: "derive",
+            prefix: "DerivedAssembly",
+            source: args.source,
+            rev,
+            remove_style: 0,
+            min_part_volume: 0.0,
+            envelope_style: 0,
+            patch_holes: false,
+            max_hole_diameter: 0.0,
+        },
+    );
     encode_json(&FeatureDetailResult { feature: detail })
+}
+
+fn resolve_source_rev(
+    doc: &AssemblyDocument,
+    sources: Option<&BTreeMap<u64, String>>,
+    source_id: u64,
+    method: &str,
+) -> Result<String, DomainError> {
+    let Some(map) = sources else {
+        return Ok(format!("rev-{}", doc.generation()));
+    };
+    map.get(&source_id).cloned().ok_or_else(|| {
+        wire_err(
+            method,
+            format!("existing source assembly document id, got {source_id}"),
+        )
+    })
+}
+
+fn self_doc_id(sources: Option<&BTreeMap<u64, String>>) -> Option<u64> {
+    sources
+        .and_then(|m| m.get(&0))
+        .and_then(|s| s.parse::<u64>().ok())
 }
 
 fn push_derive_record(
     doc: &mut AssemblyDocument,
-    kind: &str,
-    prefix: &str,
-    source: u64,
+    sources: Option<&BTreeMap<u64, String>>,
+    spec: DeriveSpec<'_>,
 ) -> FeatureDetail {
-    let rev = format!("rev-{}", doc.generation());
+    let is_self = self_doc_id(sources) == Some(spec.source);
+    let self_rev = format!("rev-{}", doc.generation().saturating_add(1));
+    let rev = if is_self { self_rev } else { spec.rev.clone() };
     doc.mutate_wire_state(|st| {
         let id = st.next_derive_id;
         st.next_derive_id = id.saturating_add(1);
-        let name = format!("{prefix}{id}");
-        let rec = StoredWireDerive {
-            id,
-            name,
-            kind: kind.into(),
-            source_document: format!("doc:{source}"),
-            linked: true,
-            saved_revision: rev.clone(),
-            current_revision: rev,
-        };
+        let rec = build_stored_derive(id, format!("{}{id}", spec.prefix), &spec, rev);
         let index = st.derives.len() as i64;
         st.derives.push(rec.clone());
         derive_to_feature_detail(&rec, index)
     })
 }
 
-fn handle_derive_status(doc: &AssemblyDocument, json: &str) -> Result<String, DomainError> {
+fn build_stored_derive(
+    id: u64,
+    name: String,
+    spec: &DeriveSpec<'_>,
+    rev: String,
+) -> StoredWireDerive {
+    StoredWireDerive {
+        id,
+        name,
+        kind: spec.kind.into(),
+        source_id: spec.source,
+        source_document: format!("doc:{}", spec.source),
+        linked: true,
+        saved_revision: rev.clone(),
+        current_revision: rev,
+        remove_style: spec.remove_style,
+        min_part_volume: spec.min_part_volume,
+        envelope_style: spec.envelope_style,
+        patch_holes: spec.patch_holes,
+        max_hole_diameter: spec.max_hole_diameter,
+    }
+}
+
+fn handle_derive_status(
+    doc: &AssemblyDocument,
+    sources: Option<&BTreeMap<u64, String>>,
+    json: &str,
+) -> Result<String, DomainError> {
     let args: DeriveStatusArgs = decode_json(METHOD_ASSEMBLY_DERIVE_STATUS, json)?;
     let rec = doc
         .wire_state()
@@ -181,23 +324,37 @@ fn handle_derive_status(doc: &AssemblyDocument, json: &str) -> Result<String, Do
                 format!("existing derive id, got {}", args.id),
             )
         })?;
-    encode_json(&derive_status_dto(rec))
+    let current = live_source_rev(doc, sources, rec);
+    encode_json(&derive_status_dto(rec, &current))
 }
 
-fn handle_derive_update(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
+fn live_source_rev(
+    doc: &AssemblyDocument,
+    sources: Option<&BTreeMap<u64, String>>,
+    rec: &StoredWireDerive,
+) -> String {
+    if !rec.linked {
+        return rec.current_revision.clone();
+    }
+    if let Some(rev) = sources.and_then(|m| m.get(&rec.source_id)) {
+        return rev.clone();
+    }
+    if self_doc_id(sources) == Some(rec.source_id) {
+        return format!("rev-{}", doc.generation());
+    }
+    rec.current_revision.clone()
+}
+
+fn handle_derive_update(
+    doc: &mut AssemblyDocument,
+    sources: Option<&BTreeMap<u64, String>>,
+    json: &str,
+) -> Result<String, DomainError> {
     let args: DeriveStatusArgs = decode_json(METHOD_ASSEMBLY_DERIVE_UPDATE, json)?;
-    let rev = format!("rev-{}", doc.generation());
+    let next_self = format!("rev-{}", doc.generation().saturating_add(1));
+    let self_id = self_doc_id(sources).unwrap_or(0);
     let updated = doc.mutate_wire_state(|st| {
-        let rec = st.derives.iter_mut().find(|d| d.id == args.id)?;
-        if !rec.linked {
-            return Some(Err(wire_err(
-                METHOD_ASSEMBLY_DERIVE_UPDATE,
-                "linked derive feature, link was already broken",
-            )));
-        }
-        rec.current_revision = rev.clone();
-        rec.saved_revision = rev;
-        Some(Ok(derive_status_dto(rec)))
+        update_derive_revision(&mut st.derives, args.id, self_id, &next_self, sources)
     });
     let status = updated.ok_or_else(|| {
         wire_err(
@@ -206,6 +363,32 @@ fn handle_derive_update(doc: &mut AssemblyDocument, json: &str) -> Result<String
         )
     })??;
     encode_json(&status)
+}
+
+fn update_derive_revision(
+    derives: &mut [StoredWireDerive],
+    id: u64,
+    self_id: u64,
+    next_self: &str,
+    sources: Option<&BTreeMap<u64, String>>,
+) -> Option<Result<DeriveStatusResult, DomainError>> {
+    let rec = derives.iter_mut().find(|d| d.id == id)?;
+    if !rec.linked {
+        return Some(Err(wire_err(
+            METHOD_ASSEMBLY_DERIVE_UPDATE,
+            format!("linked derive feature, got id {id} with broken link"),
+        )));
+    }
+    let rev = if rec.source_id == self_id {
+        next_self.to_owned()
+    } else {
+        sources
+            .and_then(|m| m.get(&rec.source_id).cloned())
+            .unwrap_or_else(|| next_self.to_owned())
+    };
+    rec.current_revision = rev.clone();
+    rec.saved_revision = rev.clone();
+    Some(Ok(derive_status_dto(rec, &rev)))
 }
 
 fn handle_derive_break_link(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
@@ -224,13 +407,13 @@ fn handle_derive_break_link(doc: &mut AssemblyDocument, json: &str) -> Result<St
     encode_json(&FeatureDetailResult { feature })
 }
 
-fn derive_status_dto(rec: &StoredWireDerive) -> DeriveStatusResult {
+fn derive_status_dto(rec: &StoredWireDerive, current_rev: &str) -> DeriveStatusResult {
     DeriveStatusResult {
-        out_of_date: rec.linked && rec.saved_revision != rec.current_revision,
+        out_of_date: rec.linked && rec.saved_revision != current_rev,
         linked: rec.linked,
         source_document: rec.source_document.clone(),
         saved_revision: rec.saved_revision.clone(),
-        current_revision: rec.current_revision.clone(),
+        current_revision: current_rev.to_owned(),
     }
 }
 
@@ -244,6 +427,33 @@ fn derive_to_feature_detail(rec: &StoredWireDerive, index: i64) -> FeatureDetail
             health: "healthy".into(),
         },
         index,
+        scalars: (rec.kind == "shrinkwrap").then(|| shrinkwrap_scalars(rec)),
         ..FeatureDetail::default()
+    }
+}
+
+fn shrinkwrap_scalars(rec: &StoredWireDerive) -> Vec<FeatureScalar> {
+    let hole_d = if rec.patch_holes {
+        rec.max_hole_diameter
+    } else {
+        0.0
+    };
+    vec![
+        scalar_view(0, "minPartVolume", "mm^3", rec.min_part_volume),
+        scalar_view(1, "maxHoleDiameter", "mm", hole_d),
+        scalar_view(2, "removeStyle", "", rec.remove_style as f64),
+        scalar_view(3, "envelopeStyle", "", rec.envelope_style as f64),
+    ]
+}
+
+fn scalar_view(index: i64, label: &str, unit: &str, value: f64) -> FeatureScalar {
+    FeatureScalar {
+        index,
+        label: label.into(),
+        unit: unit.into(),
+        value,
+        integer: unit.is_empty(),
+        expression: value.to_string(),
+        parameter_id: 0,
     }
 }

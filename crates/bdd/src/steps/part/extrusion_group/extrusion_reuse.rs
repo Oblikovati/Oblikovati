@@ -3,8 +3,8 @@
 
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_widget_visible, click_part_widget, ensure_live_sketch_rect,
-        open_part_fixture, open_part_panel, verify_live_viewport,
+        accept_part_panel, assert_widget_disabled, assert_widget_visible, click_part_widget,
+        ensure_live_sketch_rect, open_part_fixture, open_part_panel, verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -117,7 +117,7 @@ fn when_clear_profiles(world: &mut BddWorld) {
 
 #[then("Profiles requests selection again and OK is disabled")]
 fn then_waiting_after_clear(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    assert_widget_disabled(world, "OK");
 }
 
 #[when("the user selects only the rectangle interior again")]
