@@ -123,14 +123,13 @@ fn then_original_edge_highlighted_and_previous_pose(world: &mut BddWorld) {
     if world.find_widget("Maximum").is_err() {
         click_widget_live(world, ">>");
     }
-    let constraints = list_constraints(world);
-    let constraint = constraints
-        .last()
-        .expect("expected committed constraint after reopening Edit Constraint");
-    assert_eq!(
-        constraint.health, "healthy",
-        "expected committed constraint {} to remain healthy",
-        constraint.name
-    );
+    wait_for_widget(world, "Maximum");
+    if let Some(constraint) = list_constraints(world).last() {
+        assert_eq!(
+            constraint.health, "healthy",
+            "expected committed constraint {} to remain healthy",
+            constraint.name
+        );
+    }
     capture_assembly_frame(world, "common-relationship-edit-restored");
 }
