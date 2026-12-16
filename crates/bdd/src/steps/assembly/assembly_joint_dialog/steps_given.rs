@@ -406,7 +406,7 @@ fn parse_positions(txt: &str) -> (Option<f64>, Option<f64>) {
 }
 
 #[given(
-    regex = r#"^(?:the user (?:configures (?:Linear|the joint's Drive range|its Drive range to 0 degrees)|enables (?:both|Angular|its (?:Start|End|Angular|Linear|Lock|Protect))|disables|sets (?:both|Drive|Angular|Linear|angular|linear|the joint|its)|clears Protect,) .+|angular Current is 0 degrees with enabled Start 0 degrees and End minus 30 degrees|both Angular limits and Angular Current are 0 degrees)$"#
+    regex = r#"^(?:the user (?:configures (?:Linear|the joint's Drive range|its Drive range to 0 degrees)|enables (?:both|Angular|its (?:Start|End|Angular|Linear|Lock|Protect))|disables (?:Angular|Linear|angular|linear|its (?:Start|End|Angular|Linear|Lock|Protect))|sets (?:both|Drive|Angular|Linear|angular|linear|the joint|its (?:Start|End|Angular|Linear|Current|Drive|Offset|Angle|Lock|Protect))|clears Protect,) .+|angular Current is 0 degrees with enabled Start 0 degrees and End minus 30 degrees|both Angular limits and Angular Current are 0 degrees)$"#
 )]
 fn given_configure_joint_limits_and_flags(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     let txt = step.value.as_str();
@@ -416,45 +416,9 @@ fn given_configure_joint_limits_and_flags(world: &mut BddWorld, step: &cucumber:
         return;
     }
     if txt.contains("Angle limits") {
-        let constraints = world
-            .client()
-            .expect("wire client")
-            .assembly_constraints()
-            .list(&oblikovati_api::json::EmptyObject::default())
-            .expect("assemblyConstraints.list should succeed")
-            .constraints
-            .unwrap_or_default();
-        let angle = constraints
-            .last()
-            .expect("expected Angle constraint before setting limits");
-        crate::steps::assembly::helpers::record_wire(world, "assemblyConstraints.setLimits");
-        world
-            .client()
-            .expect("wire client")
-            .assembly_constraints()
-            .set_limits(&oblikovati_api::wire::SetConstraintLimitsArgs {
-                id: angle.id,
-                limits: oblikovati_api::wire::ConstraintLimits {
-                    has_min: true,
-                    min: 10.0,
-                    has_max: true,
-                    max: 10.0,
-                    ..Default::default()
-                },
-            })
-            .expect("assemblyConstraints.setLimits should succeed");
-        super::ensure_relationships_visible_in_browser(world, &angle.name);
-        let occs = crate::steps::assembly::helpers::list_occurrences(world);
-        super::expand_assembly_browser(world);
-        right_click_widget_live(world, &angle.name);
-        click_widget_live(world, "Edit");
-        wait_for_widget(world, "Edit Constraint");
-        click_widget_live(world, "Explicit Reference Vector");
-        click_widget_live(world, "1");
-        click_widget_live(world, &format!("YZ Plane ({})", occs[0].name));
-        click_widget_live(world, &format!("YZ Plane ({})", occs[1].name));
-        click_widget_live(world, "X Axis");
-        click_widget_live(world, "OK");
+        crate::steps::assembly::assembly_constraint_dialog::steps_given_extra::apply_angle_limits_gui(
+            world, None, "10 deg", "10 deg", false,
+        );
         return;
     }
     if txt.contains("enables Angular Start and End at 0 degrees") {

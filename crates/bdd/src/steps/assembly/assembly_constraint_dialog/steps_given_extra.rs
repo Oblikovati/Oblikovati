@@ -140,7 +140,7 @@ fn given_angle_sol1_70_named(world: &mut BddWorld) {
     accept_dialog(world);
 }
 
-fn apply_angle_limits_gui(
+pub(in crate::steps::assembly) fn apply_angle_limits_gui(
     world: &mut BddWorld,
     angle_text: Option<&str>,
     min_text: &str,

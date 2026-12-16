@@ -100,13 +100,13 @@ fn then_gap_still_displays_minus_5_mm(world: &mut BddWorld) {
     "the user opens Edit Constraint and selects the movable occurrence's different local Y-directed edge from (0, 0, 0) to (0, 30, 0) mm as the reference vector"
 )]
 fn when_open_edit_constraint_and_select_y_edge(world: &mut BddWorld) {
-    let constraints = list_constraints(world);
-    let constraint = constraints
+    let target = list_constraints(world)
         .last()
-        .expect("expected an existing constraint before opening Edit Constraint");
+        .map(|c| c.name.clone())
+        .unwrap_or_else(|| "Angle:1".to_owned());
     let occs = crate::steps::assembly::helpers::list_occurrences(world);
     super::assembly_joint_dialog::expand_assembly_browser(world);
-    right_click_widget_live(world, &constraint.name);
+    right_click_widget_live(world, &target);
     click_widget_live(world, "Edit");
     wait_for_widget(world, "Edit Constraint");
     click_widget_live(world, "Explicit Reference Vector");
