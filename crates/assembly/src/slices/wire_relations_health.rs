@@ -23,27 +23,33 @@ use oblikovati_foundation::DomainError;
 pub(super) fn compute_health(doc: &AssemblyDocument) -> AssemblyHealthResult {
     let st = doc.wire_state();
     let active_c = st.constraints.iter().filter(|c| !c.suppressed).count() as i64;
-    let inconsistent = st
-        .constraints
-        .iter()
-        .filter(|c| !c.suppressed && c.health == "inconsistent")
-        .count() as i64;
+    let inconsistent = count_inconsistent_constraints(&st.constraints);
     let occ_dofs = collect_occurrence_dofs(doc, &st.constraints, &st.joints);
     let total_dof: i64 = occ_dofs.iter().map(|d| d.degrees_of_freedom).sum();
-    let status = if inconsistent > 0 {
-        "over-constrained"
-    } else if total_dof > 0 {
-        "under-constrained"
-    } else {
-        "well-constrained"
-    };
     AssemblyHealthResult {
-        status: status.into(),
+        status: health_status_label(inconsistent, total_dof).into(),
         constraints: active_c,
         redundant: inconsistent,
         degrees_of_freedom: total_dof,
         occurrences: (!occ_dofs.is_empty()).then_some(occ_dofs),
         converged: inconsistent == 0,
+    }
+}
+
+fn count_inconsistent_constraints(constraints: &[AssemblyConstraintInfo]) -> i64 {
+    constraints
+        .iter()
+        .filter(|c| !c.suppressed && c.health == "inconsistent")
+        .count() as i64
+}
+
+fn health_status_label(inconsistent: i64, total_dof: i64) -> &'static str {
+    if inconsistent > 0 {
+        "over-constrained"
+    } else if total_dof > 0 {
+        "under-constrained"
+    } else {
+        "well-constrained"
     }
 }
 
@@ -220,12 +226,13 @@ fn wire_constraint_to_recipe(
 ) -> AssemblyRelationshipRecipe {
     let kind = parse_constraint_kind(&c.type_);
     let solution = parse_constraint_solution(kind, &c.solution);
+    let plane = resolve_plane_label(&c.a.entity);
     let references = vec![wire_geom_ref(doc, &c.a), wire_geom_ref(doc, &c.b)];
     AssemblyRelationshipRecipe {
         id: c.id,
         name: c.name.clone(),
         kind,
-        plane: "XY Plane".into(),
+        plane,
         offset: c.value,
         solution,
         references,
@@ -236,15 +243,78 @@ fn wire_constraint_to_recipe(
 
 fn wire_geom_ref(doc: &AssemblyDocument, r: &ConstraintGeomRef) -> AssemblyConstraintRef {
     if r.occurrence == 0 {
-        return AssemblyConstraintRef::AssemblyOriginPlane("XY Plane".into());
+        return map_assembly_entity(&r.entity);
     }
-    let name = doc
+    let occ = doc
         .find_occurrence(r.occurrence)
         .map(|o| o.name.clone())
         .unwrap_or_else(|_| format!("Occurrence:{}", r.occurrence));
+    map_occurrence_entity(occ, &r.entity)
+}
+
+fn resolve_plane_label(raw: &str) -> String {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "xz" | "xz plane" => "XZ Plane".into(),
+        "yz" | "yz plane" => "YZ Plane".into(),
+        "xy" | "xy plane" | "" => "XY Plane".into(),
+        _ => raw.trim().to_owned(),
+    }
+}
+
+fn map_assembly_entity(raw: &str) -> AssemblyConstraintRef {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "x" | "x axis" => AssemblyConstraintRef::AssemblyOriginAxis("X Axis".into()),
+        "y" | "y axis" => AssemblyConstraintRef::AssemblyOriginAxis("Y Axis".into()),
+        "z" | "z axis" => AssemblyConstraintRef::AssemblyOriginAxis("Z Axis".into()),
+        "center point" | "origin" => AssemblyConstraintRef::AssemblyOriginCenterPoint,
+        _ => AssemblyConstraintRef::AssemblyOriginPlane(resolve_plane_label(raw)),
+    }
+}
+
+fn map_occurrence_entity(occurrence: String, raw: &str) -> AssemblyConstraintRef {
+    let trimmed = raw.trim();
+    let lower = trimmed.to_ascii_lowercase();
+    if matches!(
+        lower.as_str(),
+        "x" | "x axis" | "y" | "y axis" | "z" | "z axis"
+    ) {
+        let axis = format!(
+            "{} Axis",
+            trimmed.chars().next().unwrap_or('X').to_ascii_uppercase()
+        );
+        return AssemblyConstraintRef::OccurrenceOriginAxis { occurrence, axis };
+    }
+    if matches!(lower.as_str(), "center point" | "origin") {
+        return AssemblyConstraintRef::OccurrenceOriginCenterPoint { occurrence };
+    }
+    if lower.starts_with("face") {
+        return map_occurrence_face(occurrence, trimmed, &lower);
+    }
     AssemblyConstraintRef::OccurrenceOriginPlane {
-        occurrence: name,
-        plane: "XY Plane".into(),
+        occurrence,
+        plane: resolve_plane_label(trimmed),
+    }
+}
+
+fn map_occurrence_face(occurrence: String, face_id: &str, lower: &str) -> AssemblyConstraintRef {
+    let normal = if lower.contains("-x") {
+        [-1.0, 0.0, 0.0]
+    } else if lower.contains("+x") {
+        [1.0, 0.0, 0.0]
+    } else if lower.contains("-y") {
+        [0.0, -1.0, 0.0]
+    } else if lower.contains("+y") {
+        [0.0, 1.0, 0.0]
+    } else if lower.contains("-z") {
+        [0.0, 0.0, -1.0]
+    } else {
+        [0.0, 0.0, 1.0]
+    };
+    AssemblyConstraintRef::OccurrencePlanarFace {
+        occurrence,
+        face_id: face_id.to_owned(),
+        normal,
+        origin: [0.0, 0.0, 0.0],
     }
 }
 

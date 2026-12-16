@@ -349,9 +349,18 @@ fn preview_options(ui: &Ui, draft: &mut SaveAsDraft, actions: &mut Vec<GuiShellA
         .border(true)
         .build(|| match shown_preview(draft) {
             Some(image) => draw_preview_image(ui, image),
-            None => ui.text_disabled(preview_text(draft)),
+            None => {
+                let text = preview_text(draft);
+                ui.text_disabled(text);
+                crate::accessibility::record_last_item(
+                    ui,
+                    crate::GuiAccessibleRole::StaticText,
+                    text,
+                    true,
+                );
+            }
         });
-    ui.checkbox("Save Preview Picture", &mut draft.save_preview);
+    crate::accessibility::checkbox(ui, "Save Preview Picture", &mut draft.save_preview, true);
     if draft.save_preview {
         source_choices(ui, draft, actions);
     } else {
@@ -361,7 +370,8 @@ fn preview_options(ui: &Ui, draft: &mut SaveAsDraft, actions: &mut Vec<GuiShellA
 }
 fn source_choices(ui: &Ui, draft: &mut SaveAsDraft, actions: &mut Vec<GuiShellAction>) {
     for source in PreviewSource::ALL {
-        if ui.radio_button_bool(source.label(), draft.source == source) {
+        if crate::accessibility::radio_button_bool(ui, source.label(), draft.source == source, true)
+        {
             draft.source = source;
         }
         if source == draft.source {
@@ -375,13 +385,17 @@ fn source_control(ui: &Ui, draft: &mut SaveAsDraft, actions: &mut Vec<GuiShellAc
     match draft.source {
         PreviewSource::ActiveWindow => {
             ui.same_line();
-            if crate::widget_abi::button(ui, "Capture", [0.; 2]) {
+            let clicked = crate::widget_abi::button(ui, "Capture", [0.; 2]);
+            crate::accessibility::record_button(ui, "Capture", true);
+            if clicked {
                 actions.push(GuiShellAction::CaptureWindowPreview);
             }
         }
         PreviewSource::ImportFromFile => {
             ui.same_line();
-            if crate::widget_abi::button(ui, "Browse...", [0.; 2]) {
+            let clicked = crate::widget_abi::button(ui, "Browse...", [0.; 2]);
+            crate::accessibility::record_button(ui, "Browse...", true);
+            if clicked {
                 draft.images.refresh();
                 ui.open_popup(IMAGE_CHOOSER);
             }

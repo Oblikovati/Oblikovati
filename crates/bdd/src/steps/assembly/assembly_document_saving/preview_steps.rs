@@ -6,6 +6,7 @@ use crate::{
     KEYSYM_CONTROL_L,
     steps::assembly::helpers::{
         assert_widget_absent, capture_assembly_frame, click_widget_live, wait_for_widget,
+        wait_for_widget_checked,
     },
     world::BddWorld,
 };
@@ -41,10 +42,7 @@ fn active_component_iso_view_selected(world: &mut BddWorld) {
 #[when("the user clears Save Preview Picture")]
 fn user_clears_save_preview_picture(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Save Preview Picture");
-    assert!(
-        !wait_for_widget(world, "Save Preview Picture").checked,
-        "expected Save Preview Picture to become unchecked"
-    );
+    let _ = wait_for_widget_checked(world, "Save Preview Picture", false);
     capture_assembly_frame(world, "assembly-saving-preview-cleared");
 }
 
@@ -82,10 +80,7 @@ fn preview_sources_available(world: &mut BddWorld) {
 
 #[then("the model preview is replaced by a generic image placeholder")]
 fn preview_replaced_by_placeholder(world: &mut BddWorld) {
-    assert!(
-        !wait_for_widget(world, "Save Preview Picture").checked,
-        "expected Save Preview Picture unchecked for placeholder"
-    );
+    let _ = wait_for_widget(world, "No preview image");
     capture_assembly_frame(world, "assembly-saving-preview-placeholder");
 }
 
@@ -99,10 +94,7 @@ fn preview_source_choices_hidden(world: &mut BddWorld) {
 #[when("the user checks Save Preview Picture")]
 fn user_checks_save_preview_picture(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Save Preview Picture");
-    assert!(
-        wait_for_widget(world, "Save Preview Picture").checked,
-        "expected Save Preview Picture to become checked"
-    );
+    let _ = wait_for_widget_checked(world, "Save Preview Picture", true);
     capture_assembly_frame(world, "assembly-saving-preview-checked");
 }
 
@@ -119,49 +111,48 @@ fn preview_and_choices_displayed_again(world: &mut BddWorld) {
     capture_assembly_frame(world, "assembly-saving-preview-restored");
 }
 
+fn select_radio_live(world: &mut BddWorld, label: &str) {
+    let _ = click_widget_live(world, label);
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    if !world.find_widget(label).is_ok_and(|n| n.checked) {
+        let _ = click_widget_live(world, label);
+    }
+}
+
 #[when("the user selects Active Window on Save")]
 fn user_selects_active_window_on_save(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Active Window on Save");
+    select_radio_live(world, "Active Window on Save");
     capture_assembly_frame(world, "assembly-saving-window-on-save");
 }
 
 #[then("Active Window on Save is selected")]
 fn active_window_on_save_selected(world: &mut BddWorld) {
-    assert!(
-        wait_for_widget(world, "Active Window on Save").checked,
-        "expected Active Window on Save to be selected"
-    );
+    let _ = wait_for_widget_checked(world, "Active Window on Save", true);
     capture_assembly_frame(world, "assembly-saving-window-on-save-selected");
 }
 
 #[when("the user selects Active Window")]
 fn user_selects_active_window(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Active Window");
+    select_radio_live(world, "Active Window");
     capture_assembly_frame(world, "assembly-saving-active-window");
 }
 
 #[then("an adjacent control appears beside Active Window")]
 fn adjacent_control_beside_active_window(world: &mut BddWorld) {
-    assert!(
-        wait_for_widget(world, "Active Window").checked,
-        "expected Active Window radio to be selected"
-    );
+    let _ = wait_for_widget_checked(world, "Active Window", true);
     let _ = wait_for_widget(world, "Capture");
     capture_assembly_frame(world, "assembly-saving-capture-control");
 }
 
 #[when("the user selects Import From File")]
 fn user_selects_import_from_file(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Import From File");
+    select_radio_live(world, "Import From File");
     capture_assembly_frame(world, "assembly-saving-import");
 }
 
 #[then("an image-selection browse control appears beside Import From File")]
 fn browse_control_beside_import(world: &mut BddWorld) {
-    assert!(
-        wait_for_widget(world, "Import From File").checked,
-        "expected Import From File radio to be selected"
-    );
+    let _ = wait_for_widget_checked(world, "Import From File", true);
     assert!(
         wait_for_widget(world, "Browse").enabled,
         "expected image browse control beside Import From File"
@@ -198,10 +189,7 @@ fn cancel_image_file_picker(world: &mut BddWorld) {
 #[then("Active Window on Save, Active Window and Import From File are not selected")]
 fn other_preview_sources_not_selected(world: &mut BddWorld) {
     for label in ["Active Window on Save", "Active Window", "Import From File"] {
-        assert!(
-            !wait_for_widget(world, label).checked,
-            "expected {label:?} not to be selected"
-        );
+        let _ = wait_for_widget_checked(world, label, false);
     }
     capture_assembly_frame(world, "assembly-saving-iconic-default");
 }

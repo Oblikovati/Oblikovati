@@ -177,13 +177,22 @@ fn validate_joint_origin(
     doc: &AssemblyDocument,
     args: &SetJointOriginArgs,
 ) -> Result<&'static str, DomainError> {
+    validate_origin_slot_and_offsets(args)?;
+    let mode = parse_origin_mode(&args.mode)?;
+    if mode == "betweenTwoFaces" {
+        validate_geom_ref(doc, &args.face_a)?;
+        validate_geom_ref(doc, &args.face_b)?;
+    }
+    Ok(mode)
+}
+
+fn validate_origin_slot_and_offsets(args: &SetJointOriginArgs) -> Result<(), DomainError> {
     if args.which != 1 && args.which != 2 {
         return Err(wire_err(
             METHOD_ASSEMBLY_JOINTS_SET_ORIGIN,
             format!("which in {{1, 2}}, got {}", args.which),
         ));
     }
-    let mode = parse_origin_mode(&args.mode)?;
     if !args.x_offset.is_finite() || !args.y_offset.is_finite() {
         return Err(wire_err(
             METHOD_ASSEMBLY_JOINTS_SET_ORIGIN,
@@ -193,11 +202,7 @@ fn validate_joint_origin(
             ),
         ));
     }
-    if mode == "betweenTwoFaces" {
-        validate_geom_ref(doc, &args.face_a)?;
-        validate_geom_ref(doc, &args.face_b)?;
-    }
-    Ok(mode)
+    Ok(())
 }
 
 fn parse_origin_mode(raw: &str) -> Result<&'static str, DomainError> {
@@ -245,18 +250,8 @@ fn resolve_drive_variable(
     requested: &str,
     joint_id: u64,
 ) -> Result<&'static str, DomainError> {
-    let req = match requested {
-        "angular" => "angular",
-        "linear" => "linear",
-        _ => "natural",
-    };
-    let resolved = match joint_kind {
-        "rotational" => (req == "natural" || req == "angular").then_some("angular"),
-        "slider" => (req == "natural" || req == "linear").then_some("linear"),
-        "cylindrical" => Some(if req == "linear" { "linear" } else { "angular" }),
-        _ => None,
-    };
-    resolved.ok_or_else(|| {
+    let req = normalize_drive_request(requested);
+    match_drive_variable(joint_kind, req).ok_or_else(|| {
         wire_err(
             METHOD_ASSEMBLY_DRIVE_PREVIEW,
             format!(
@@ -264,6 +259,23 @@ fn resolve_drive_variable(
             ),
         )
     })
+}
+
+fn normalize_drive_request(requested: &str) -> &'static str {
+    match requested {
+        "angular" => "angular",
+        "linear" => "linear",
+        _ => "natural",
+    }
+}
+
+fn match_drive_variable(joint_kind: &str, req: &str) -> Option<&'static str> {
+    match joint_kind {
+        "rotational" => (req == "natural" || req == "angular").then_some("angular"),
+        "slider" => (req == "natural" || req == "linear").then_some("linear"),
+        "cylindrical" => Some(if req == "linear" { "linear" } else { "angular" }),
+        _ => None,
+    }
 }
 
 fn pick_driven_occurrence(doc: &AssemblyDocument, joint: &JointInfo) -> u64 {
@@ -292,25 +304,37 @@ fn evaluate_drive_frames(
 ) -> DriveResult {
     let mut frames = Vec::with_capacity(values.len());
     for (idx, &value) in values.iter().enumerate() {
-        let placements = step_placements(base, driven_occ, variable, value);
-        let collided = idx > 0 && has_driven_collision(&placements, driven_occ);
-        frames.push(DriveFrame {
-            value,
-            placements: Some(placements),
-            collided,
-        });
+        let (frame, collided) = build_drive_frame(base, driven_occ, variable, idx, value);
+        frames.push(frame);
         if collided && settings.collision_detection {
-            return DriveResult {
-                frames: Some(frames),
-                stopped_by_collision: true,
-                stopped_at_step: idx as i64,
-            };
+            return build_drive_result(frames, true, idx as i64);
         }
     }
+    build_drive_result(frames, false, 0)
+}
+
+fn build_drive_frame(
+    base: &[DrivePlacement],
+    driven_occ: u64,
+    variable: &str,
+    idx: usize,
+    value: f64,
+) -> (DriveFrame, bool) {
+    let placements = step_placements(base, driven_occ, variable, value);
+    let collided = idx > 0 && has_driven_collision(&placements, driven_occ);
+    let frame = DriveFrame {
+        value,
+        placements: Some(placements),
+        collided,
+    };
+    (frame, collided)
+}
+
+fn build_drive_result(frames: Vec<DriveFrame>, stopped: bool, step: i64) -> DriveResult {
     DriveResult {
         frames: Some(frames),
-        stopped_by_collision: false,
-        stopped_at_step: 0,
+        stopped_by_collision: stopped,
+        stopped_at_step: step,
     }
 }
 
@@ -322,18 +346,20 @@ fn step_placements(
 ) -> Vec<DrivePlacement> {
     let delta = drive_delta_mat4(variable, value);
     base.iter()
-        .map(|p| {
-            let cells = if p.occurrence == driven_occ {
-                mul_mat4(&delta, &p.transform.cells)
-            } else {
-                p.transform.cells
-            };
-            DrivePlacement {
-                occurrence: p.occurrence,
-                transform: Matrix { cells },
-            }
-        })
+        .map(|p| step_one_placement(p, driven_occ, &delta))
         .collect()
+}
+
+fn step_one_placement(p: &DrivePlacement, driven_occ: u64, delta: &[f64; 16]) -> DrivePlacement {
+    let cells = if p.occurrence == driven_occ {
+        mul_mat4(delta, &p.transform.cells)
+    } else {
+        p.transform.cells
+    };
+    DrivePlacement {
+        occurrence: p.occurrence,
+        transform: Matrix { cells },
+    }
 }
 
 fn drive_delta_mat4(variable: &str, value: f64) -> [f64; 16] {
@@ -396,6 +422,20 @@ fn sample_drive_values(s: &DriveSettingsDTO) -> Result<Vec<f64>, DomainError> {
 }
 
 fn ramp_drive_values(s: &DriveSettingsDTO) -> Result<Vec<f64>, DomainError> {
+    validate_ramp_bounds(s)?;
+    let count = (((s.end - s.start).abs() / s.step).floor() as usize).min(MAX_DRIVE_STEPS);
+    let sign = if s.end >= s.start { 1.0 } else { -1.0 };
+    let mut out: Vec<f64> = (0..=count)
+        .map(|i| s.start + sign * s.step * (i as f64))
+        .collect();
+    let tol = s.end.abs().max(s.step.abs()).max(1.0) * f64::EPSILON * 1024.0;
+    if out.last().is_none_or(|&v| (v - s.end).abs() > tol) {
+        out.push(s.end);
+    }
+    Ok(out)
+}
+
+fn validate_ramp_bounds(s: &DriveSettingsDTO) -> Result<(), DomainError> {
     if !s.start.is_finite() || !s.end.is_finite() || !s.step.is_finite() || s.step <= 0.0 {
         return Err(wire_err(
             METHOD_ASSEMBLY_DRIVE_PREVIEW,
@@ -405,17 +445,7 @@ fn ramp_drive_values(s: &DriveSettingsDTO) -> Result<Vec<f64>, DomainError> {
             ),
         ));
     }
-    let span = (s.end - s.start).abs();
-    let count = ((span / s.step).floor() as usize).min(MAX_DRIVE_STEPS);
-    let sign = if s.end >= s.start { 1.0 } else { -1.0 };
-    let mut out: Vec<f64> = (0..=count)
-        .map(|i| s.start + sign * s.step * (i as f64))
-        .collect();
-    let endpoint_tol = s.end.abs().max(s.step.abs()).max(1.0) * f64::EPSILON * 1024.0;
-    if out.last().is_none_or(|&v| (v - s.end).abs() > endpoint_tol) {
-        out.push(s.end);
-    }
-    Ok(out)
+    Ok(())
 }
 
 fn snapshot_placements(doc: &AssemblyDocument) -> Result<Vec<DrivePlacement>, DomainError> {

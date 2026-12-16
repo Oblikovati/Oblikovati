@@ -164,11 +164,17 @@ fn table_name_displays_bom(world: &mut BddWorld) {
 
 #[then("the file type list includes spreadsheet, tab-delimited text and CSV formats")]
 fn file_type_list_includes_all_formats(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Spreadsheet Workbook (*.xlsx)");
+    for _ in 0..4 {
+        let _ = click_widget_live(world, "Spreadsheet Workbook (*.xlsx)");
+        std::thread::sleep(std::time::Duration::from_millis(80));
+        if world.find_widget("CSV (Comma delimited)").is_ok() {
+            break;
+        }
+    }
     for fmt in [
         "Spreadsheet Workbook",
         "Tab-Delimited Text",
-        "Comma Separated",
+        "CSV (Comma delimited)",
     ] {
         let _ = wait_for_widget(world, fmt);
     }
@@ -182,25 +188,33 @@ fn open_bom_export_options(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "BOM Export Options");
 }
 
+const EXPORT_COLUMNS: [&str; 9] = [
+    "Item",
+    "Part Number",
+    "Thumbnail",
+    "BOM Structure",
+    "Unit QTY",
+    "QTY",
+    "Stock Number",
+    "Description",
+    "REV",
+];
+
 #[then(
     "the spreadsheet export options list Item, Part Number, Thumbnail, BOM Structure, Unit QTY, QTY, Stock Number, Description and REV as checked columns"
 )]
 fn export_options_lists_checked_columns(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "BOM Export Options");
-    for col in [
-        "Item",
-        "Part Number",
-        "Thumbnail",
-        "BOM Structure",
-        "Unit QTY",
-        "QTY",
-        "Stock Number",
-        "Description",
-        "REV",
-    ] {
+    let nodes = world.query_widgets().expect("query BOM Export Options");
+    for col in EXPORT_COLUMNS {
+        let node = nodes
+            .iter()
+            .rev()
+            .find(|n| n.name.eq_ignore_ascii_case(col))
+            .unwrap_or_else(|| panic!("expected export column checkbox {col:?}"));
         assert!(
-            wait_for_widget(world, col).checked,
-            "expected export column {col:?} to be checked"
+            node.checked,
+            "expected export column {col:?} to be checked, got {node:?}"
         );
     }
 }
@@ -286,17 +300,24 @@ fn spreadsheet_controls_disabled(world: &mut BddWorld) {
 
 #[when("I uncheck Thumbnail and confirm Options")]
 fn uncheck_thumbnail_and_confirm(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Thumbnail");
-    let _ = click_widget_live(world, "OK");
+    click_last_widget(world, "Thumbnail");
+    click_last_widget(world, "OK");
     assert_widget_absent(world, "BOM Export Options");
 }
 
 #[then("Thumbnail remains unchecked")]
 fn thumbnail_remains_unchecked(world: &mut BddWorld) {
+    let _ = wait_for_widget(world, "BOM Export Options");
+    let nodes = world.query_widgets().expect("query BOM Export Options");
+    let thumb = nodes
+        .iter()
+        .rev()
+        .find(|n| n.name.eq_ignore_ascii_case("Thumbnail"))
+        .expect("expected Thumbnail checkbox in BOM Export Options");
     assert!(
-        !wait_for_widget(world, "Thumbnail").checked,
+        !thumb.checked,
         "expected Thumbnail to remain unchecked after reopening Options"
     );
-    let _ = click_widget_live(world, "Cancel");
-    let _ = click_widget_live(world, "Cancel");
+    click_last_widget(world, "Cancel");
+    click_last_widget(world, "Cancel");
 }

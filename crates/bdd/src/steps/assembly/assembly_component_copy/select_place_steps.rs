@@ -62,13 +62,18 @@ fn user_chooses_copy_on_assemble_ribbon(world: &mut BddWorld) {
 fn copy_components_opens_status_empty_next_disabled(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Copy Components: Status");
     let _ = wait_for_widget(world, "(no components selected)");
-    let _ = wait_for_widget(world, "Next");
+    let _ = crate::steps::assembly::helpers::wait_for_widget_enabled(world, "Next", false);
 }
 
 #[then("Copy Relationships is checked and Ground New Components is unchecked")]
 fn copy_relationships_checked_ground_unchecked(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Copy Relationships");
-    let _ = wait_for_widget(world, "Ground New Components");
+    let _ =
+        crate::steps::assembly::helpers::wait_for_widget_checked(world, "Copy Relationships", true);
+    let _ = crate::steps::assembly::helpers::wait_for_widget_checked(
+        world,
+        "Ground New Components",
+        false,
+    );
 }
 
 #[when("the user selects the occurrence in the browser")]
@@ -247,7 +252,7 @@ fn selects_row_and_chooses_yellow(world: &mut BddWorld) {
 #[then("its status marker changes from blue to yellow and Next is enabled")]
 fn status_changes_blue_to_yellow_next_enabled(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "[Yellow Reuse]");
-    let _ = wait_for_widget(world, "Next");
+    let _ = crate::steps::assembly::helpers::wait_for_widget_enabled(world, "Next", true);
 }
 
 #[then("the File Names table contains the assembly row without a new component-file row")]
@@ -271,7 +276,7 @@ fn chooses_gray_for_selected(world: &mut BddWorld) {
 #[then("its status marker changes to gray and Next is disabled")]
 fn status_changes_to_gray_next_disabled(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "[Gray Exclude]");
-    let _ = wait_for_widget(world, "Next");
+    let _ = crate::steps::assembly::helpers::wait_for_widget_enabled(world, "Next", false);
 }
 
 #[then("the dialog closes and the existing solids return to normal shading")]

@@ -83,7 +83,11 @@ fn run_cucumber_with_report_files(
         .map_err(|e| format!("create report staging dir in {}: {e}", report_dir.display()))?;
     let json_path = staging.path().join("cucumber.json");
     let junit_path = staging.path().join("junit.xml");
-    let writer = build_report_tee_writer(&json_path, &junit_path)?;
+    let writer = writer::Basic::stdout()
+        .summarized()
+        .tee::<BddWorld, _>(writer::Json::for_tee(create_report_file(&json_path)?))
+        .tee::<BddWorld, _>(writer::JUnit::for_tee(create_report_file(&junit_path)?, 1))
+        .normalized();
     let stats = run_cucumber_with_writer(
         feature_root,
         targets,
@@ -95,20 +99,6 @@ fn run_cucumber_with_report_files(
     report::merge_cucumber_json_file(report_dir, &json_path)?;
     report::merge_junit_xml_file(report_dir, &junit_path)?;
     Ok(stats)
-}
-
-fn build_report_tee_writer(
-    json_path: &Path,
-    junit_path: &Path,
-) -> Result<
-    impl cucumber::Writer<BddWorld, Cli = cucumber::cli::Empty> + Stats<BddWorld> + writer::Normalized,
-    String,
-> {
-    Ok(writer::Basic::stdout()
-        .summarized()
-        .tee::<BddWorld, _>(writer::Json::for_tee(create_report_file(json_path)?))
-        .tee::<BddWorld, _>(writer::JUnit::for_tee(create_report_file(junit_path)?, 1))
-        .normalized())
 }
 
 fn run_cucumber_with_writer<W>(

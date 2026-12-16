@@ -15,10 +15,11 @@ fn bdd_area_taxonomy_covers_all_six_areas_including_solid_model() {
     assert_eq!(BddArea::ALL.len(), 6);
     for area in BddArea::ALL {
         assert_eq!(BddArea::parse(area.as_str()).unwrap(), area);
-        if area == BddArea::Drawing {
+        if matches!(area, BddArea::Drawing | BddArea::Assembly) {
             assert!(
                 area.ported_scenarios().is_empty(),
-                "drawing runs all pinned scenarios without a partial allowlist"
+                "{} runs all pinned scenarios without a partial allowlist",
+                area.as_str()
             );
         } else {
             assert!(

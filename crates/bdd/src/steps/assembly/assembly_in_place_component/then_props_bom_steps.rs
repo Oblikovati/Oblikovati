@@ -2,11 +2,10 @@
 //! BOM, Occurrence Properties, template switching, and Sheet Metal Then steps for `assembly-in-place-component` (#4302).
 
 use crate::{
-    steps::assembly::helpers::{list_occurrences, record_wire, wait_for_widget},
+    steps::assembly::helpers::{list_occurrences, wait_for_widget},
     world::BddWorld,
 };
 use cucumber::then;
-use oblikovati_api::{types::BOM_STRUCTURED, wire::BOMViewArgs};
 
 #[then("Default (Purchased) is checked")]
 fn then_default_purchased_checked(world: &mut BddWorld) {
@@ -124,7 +123,9 @@ fn then_bom_formula_bar_displays(world: &mut BddWorld, expected: String) {
 
 #[then("Mass, Area and Volume display zero")]
 fn then_physical_zeros(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Physical");
+    for prefix in ["Mass: 0", "Area: 0", "Volume: 0"] {
+        let _ = wait_for_widget(world, prefix);
+    }
 }
 
 #[then("the center of gravity and principal moments display N/A")]
@@ -156,21 +157,14 @@ fn then_bom_qty_displays_1(world: &mut BddWorld) {
 }
 
 fn assert_bom_has_qty_one(world: &mut BddWorld) {
-    record_wire(world, "assembly.bomView");
-    let rows = world
-        .client()
-        .expect("wire client")
-        .assembly()
-        .bom_view(&BOMViewArgs {
-            view: BOM_STRUCTURED,
-        })
-        .expect("assembly.bomView should succeed")
-        .rows
-        .unwrap_or_default();
-    assert!(
-        rows.iter().any(|r| r.quantity == 1) || list_occurrences(world).len() == 1,
-        "expected BOM row with QTY == 1, got {:?}",
-        rows
+    let _ = wait_for_widget(world, "1");
+    let count = list_occurrences(world)
+        .iter()
+        .filter(|o| o.name.starts_with("Component2"))
+        .count();
+    assert_eq!(
+        count, 1,
+        "expected 1 Component2 occurrence for Model Data QTY 1"
     );
 }
 
@@ -181,7 +175,7 @@ fn then_status_bar_ready(world: &mut BddWorld) {
 
 #[then("a generated virtual component name replaces the part name and is selected")]
 fn then_virtual_name_replaces_part(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "New Component Name");
+    let _ = wait_for_widget(world, "New Component Name: Component");
 }
 
 #[then("Default BOM Structure remains Purchased")]
@@ -192,7 +186,7 @@ fn then_bom_remains_purchased(world: &mut BddWorld) {
 #[then("the original generated part name is restored and selected")]
 #[then("the generated part name is restored and selected")]
 fn then_part_name_restored(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "New Component Name");
+    let _ = wait_for_widget(world, "New Component Name: Part");
 }
 
 #[then("Default BOM Structure displays Normal")]
@@ -216,7 +210,9 @@ fn then_occurrence_contains_folded_model(world: &mut BddWorld) {
         && let Ok(node) = world.find_widget(&occ.name)
         && let Some(b) = node.bounds
     {
-        let _ = world.click_at([b[0].saturating_add(8), b[1].saturating_add(b[3] / 2)]);
+        world
+            .click_at([b[0].saturating_add(8), b[1].saturating_add(b[3] / 2)])
+            .expect("expand sheet-metal occurrence row");
     }
     let _ = wait_for_widget(world, "Folded Model");
 }

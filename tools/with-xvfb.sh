@@ -141,22 +141,23 @@ start_atspi_session() {
     start_atspi_registry
 }
 
-if [ "$slots" -eq 1 ]; then
-    if ! command -v Xvfb >/dev/null 2>&1; then
-        printf '%s\n' 'with-xvfb: Xvfb is missing; install Xvfb' >&2
-        exit 1
-    fi
-fi
-
-if ! command -v Xvfb >/dev/null 2>&1; then
-    printf '%s\n' 'with-xvfb: Xvfb is missing; install Xvfb' >&2
-    exit 1
-fi
 if [ "$managed" -eq 1 ]; then
     if ! command -v openbox >/dev/null 2>&1 || ! command -v xprop >/dev/null 2>&1; then
         printf '%s\n' 'with-xvfb: --window-manager requires Openbox and xprop' >&2
         exit 1
     fi
+fi
+
+if ! command -v Xvfb >/dev/null 2>&1; then
+    if [ "$managed" -eq 0 ] && [ "$slots" -eq 1 ] && command -v xvfb-run >/dev/null 2>&1; then
+        start_atspi_session
+        status=0
+        xvfb-run -a -s "-screen 0 1920x1080x24 -noreset" "$@" || status=$?
+        cleanup_atspi
+        exit "$status"
+    fi
+    printf '%s\n' 'with-xvfb: xvfb-run is missing; install xvfb and Xvfb' >&2
+    exit 1
 fi
 
 find_display_base() {

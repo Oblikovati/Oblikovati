@@ -407,8 +407,8 @@ fn stage_cad_fixture_tree(
 ) -> Result<Option<PathBuf>, String> {
     let ext = source.extension().and_then(|e| e.to_str()).unwrap_or("");
     let cad_dst = scratch_dir.join("fixtures").join("cad");
-    if matches!(ext, "oad" | "odd") {
-        // Assemblies and drawings under fixtures/cad may reference sibling subdirectories.
+    if matches!(ext, "oad" | "odd" | "opj") {
+        // Assemblies, drawings, and projects under fixtures/cad may reference sibling subdirectories.
         ensure_copied_dir(fixtures_cad, &cad_dst)?;
         return Ok(Some(cad_dst.join(rel)));
     }

@@ -39,10 +39,6 @@ const PORTED_SOLID_MODEL: &[PortedScenario] = &[PortedScenario {
     feature_rel: "projection-fixtures/projection-fixtures.feature",
     scenario_name: "solid-projection-fixture-01 Prepare a rectangular source",
 }];
-const PORTED_ASSEMBLY: &[PortedScenario] = &[PortedScenario {
-    feature_rel: "assembly-document-basics/assembly-document-basics.feature",
-    scenario_name: "Switch between open assembly documents with unique tab names",
-}];
 const PORTED_SKETCH3D: &[PortedScenario] = &[PortedScenario {
     feature_rel: "smooth-g2/smooth-g2.feature",
     scenario_name: "Find Smooth (G2) in the 3D Sketch command search results",
@@ -110,8 +106,7 @@ impl BddArea {
             Self::Application => PORTED_APPLICATION,
             Self::Sketch => PORTED_SKETCH,
             Self::SolidModel => PORTED_SOLID_MODEL,
-            Self::Assembly => PORTED_ASSEMBLY,
-            Self::Drawing => &[],
+            Self::Assembly | Self::Drawing => &[],
             Self::Sketch3d => PORTED_SKETCH3D,
         }
     }

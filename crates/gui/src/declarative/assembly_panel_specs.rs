@@ -132,25 +132,22 @@ fn constraint_sections() -> Vec<PanelSection> {
     )]
 }
 
+const JOINT_TYPE_OPTIONS: &[&str] = &[
+    "Automatic",
+    "Rigid",
+    "Rotational",
+    "Slider",
+    "Cylindrical",
+    "Planar",
+    "Ball",
+];
+
 fn joint_sections() -> Vec<PanelSection> {
     vec![section(
         "joint",
         "Connection",
         vec![
-            choice(
-                "type",
-                "Type",
-                &[
-                    "Automatic",
-                    "Rigid",
-                    "Rotational",
-                    "Slider",
-                    "Cylindrical",
-                    "Planar",
-                    "Ball",
-                ],
-                "Automatic",
-            ),
+            choice("type", "Type", JOINT_TYPE_OPTIONS, "Automatic"),
             selector("origin_one", "First Origin", SelectorKind::Face, 1, Some(1)),
             selector(
                 "origin_two",
@@ -316,22 +313,14 @@ fn in_place_edit_sections() -> Vec<PanelSection> {
 }
 
 fn simplify_sections() -> Vec<PanelSection> {
+    let presets = &["Simple", "Moderate", "Detailed", "Custom"];
+    let envelopes = &["None", "All in One Envelope", "Each Top Level", "Each Part"];
     vec![section(
         "simplify",
         "Simplify Assembly",
         vec![
-            choice(
-                "preset",
-                "Preset",
-                &["Simple", "Moderate", "Detailed", "Custom"],
-                "Moderate",
-            ),
-            choice(
-                "envelopes",
-                "Replace with Envelopes",
-                &["None", "All in One Envelope", "Each Top Level", "Each Part"],
-                "None",
-            ),
+            choice("preset", "Preset", presets, "Moderate"),
+            choice("envelopes", "Replace with Envelopes", envelopes, "None"),
             toggle("remove_holes", "Remove Holes", false),
             toggle("remove_fillets", "Remove Fillets", false),
             toggle("remove_chamfers", "Remove Chamfers", false),

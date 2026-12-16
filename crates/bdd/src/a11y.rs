@@ -54,6 +54,8 @@ fn normalize_role(role: &str) -> String {
         }
         "list item"
         | "menu item"
+        | "check menu item"
+        | "radio menu item"
         | "controltype.listitem"
         | "controltype.menuitem"
         | "axmenuitem" => "list item".into(),
@@ -198,11 +200,21 @@ function Walk-Node($node, [int]$depth) {
     if (-not $r.IsEmpty -and $r.Width -gt 0 -and $r.Height -gt 0) {
         $b = @([int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height)
     }
+    $chk = $false
+    $tp = $null
+    if ($node.TryGetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern, [ref]$tp)) {
+        $chk = ($tp.Current.ToggleState -eq [System.Windows.Automation.ToggleState]::On)
+    }
+    $sp = $null
+    if (-not $chk -and $node.TryGetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern, [ref]$sp)) {
+        $chk = [bool]$sp.Current.IsSelected
+    }
     [void]$out.Add([PSCustomObject]@{
         name = [string]$node.Current.Name
         role = if ($depth -gt 0 -and [string]$node.Current.ControlType.ProgrammaticName -eq 'ControlType.Window') { 'dialog' } else { [string]$node.Current.ControlType.ProgrammaticName }
         bounds = $b
         enabled = [bool]$node.Current.IsEnabled
+        checked = $chk
     })
     $child = $walker.GetFirstChild($node)
     while ($null -ne $child) {
@@ -238,7 +250,10 @@ function run(argv) {
     } catch (e) {}
     var enabled = true;
     try { enabled = Boolean(el.enabled()); } catch (e) {}
-    out.push({name: name, role: role, bounds: bounds, enabled: enabled});
+    var checked = false;
+    try { var v = el.value(); if (v === 1 || v === true || v === '1') checked = true; } catch (e) {}
+    if (!checked) { try { if (Boolean(el.selected())) checked = true; } catch (e) {} }
+    out.push({name: name, role: role, bounds: bounds, enabled: enabled, checked: checked});
     try {
       var children = el.uiElements();
       for (var i = 0; i < children.length; i++) walk(children[i], depth + 1);

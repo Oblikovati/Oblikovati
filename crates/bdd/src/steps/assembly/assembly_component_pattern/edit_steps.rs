@@ -8,7 +8,7 @@ use super::{
 use crate::{
     steps::assembly::helpers::{
         assert_widget_absent, click_widget_live, double_click_widget_live, list_occurrences,
-        right_click_widget_live, wait_for_widget,
+        right_click_widget_live, wait_for_widget, wait_for_widget_checked, wait_for_widget_enabled,
     },
     world::BddWorld,
 };
@@ -39,8 +39,8 @@ fn verify_no_row_direction(world: &mut BddWorld) {
 
 #[then("the Row count is 1 and its count and spacing controls are disabled")]
 fn row_count_1_and_disabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Row Count");
-    let _ = wait_for_widget(world, "Row Spacing");
+    let _ = wait_for_widget_enabled(world, "Row Count", false);
+    let _ = wait_for_widget_enabled(world, "Row Spacing", false);
 }
 
 #[when("the user activates the Row direction selector")]
@@ -61,8 +61,8 @@ fn both_axes_highlighted(world: &mut BddWorld) {
 
 #[then("the Row count and spacing controls are enabled")]
 fn row_controls_enabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Row Count");
-    let _ = wait_for_widget(world, "Row Spacing");
+    let _ = wait_for_widget_enabled(world, "Row Count", true);
+    let _ = wait_for_widget_enabled(world, "Row Spacing", true);
 }
 
 #[when("the user sets the Row count to 2 and chooses OK")]
@@ -144,8 +144,8 @@ fn original_arrow_restored(world: &mut BddWorld) {
 
 #[then("the first Orientation mode is selected and the orientation point selector is disabled")]
 fn first_orientation_selected_radius_disabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Rotational");
-    let _ = wait_for_widget(world, "Radius Point");
+    let _ = wait_for_widget_checked(world, "Rotational", true);
+    let _ = wait_for_widget_enabled(world, "Radius Point", false);
 }
 
 #[when("the user selects the second Orientation mode")]
@@ -155,7 +155,7 @@ fn select_second_orientation(world: &mut BddWorld) {
 
 #[then("the orientation point selector becomes enabled")]
 fn orientation_point_enabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Radius Point");
+    let _ = wait_for_widget_enabled(world, "Radius Point", true);
 }
 
 #[when("the user activates the orientation point selector")]
@@ -171,6 +171,7 @@ fn status_bar_define_radius_point(world: &mut BddWorld) {
 #[then("the placement controls are disabled while the pick is active")]
 fn placement_controls_disabled(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Placement");
+    let _ = wait_for_widget_enabled(world, "Count", false);
 }
 
 #[when("the user selects the assembly origin Center Point in the browser")]
@@ -181,7 +182,7 @@ fn select_origin_center_point(world: &mut BddWorld) {
 #[then("the placement controls become enabled again")]
 fn placement_controls_enabled_again(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Placement");
-    let _ = wait_for_widget(world, "Count");
+    let _ = wait_for_widget_enabled(world, "Count", true);
 }
 
 #[then("the editor closes")]

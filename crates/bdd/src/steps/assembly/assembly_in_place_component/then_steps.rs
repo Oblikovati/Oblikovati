@@ -42,7 +42,7 @@ fn then_bom_offers_all_five(world: &mut BddWorld) {
 
 #[then("a generated component name is selected for editing")]
 fn then_generated_virtual_name(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "New Component Name");
+    let _ = wait_for_widget(world, "New Component Name: Component");
 }
 
 #[then("the template and file location controls and browse buttons are disabled")]
@@ -97,10 +97,14 @@ fn then_virtual_menu_offers_items(world: &mut BddWorld) {
 
 #[then("Open and Substitute are disabled in this captured state")]
 fn then_open_and_substitute_disabled(world: &mut BddWorld) {
-    assert!(
-        !wait_for_widget(world, "Open").enabled,
-        "expected Open to be disabled"
-    );
+    let _ = wait_for_widget(world, "Substitute");
+    let nodes = world.query_widgets().expect("query accessible widgets");
+    let menu_open = nodes
+        .iter()
+        .rev()
+        .find(|n| n.name.trim().eq_ignore_ascii_case("Open") && n.role == "list item")
+        .expect("expected Open context-menu item");
+    assert!(!menu_open.enabled, "expected Open to be disabled");
     assert!(
         !wait_for_widget(world, "Substitute").enabled,
         "expected Substitute to be disabled"
@@ -123,8 +127,16 @@ fn then_file_controls_enabled(world: &mut BddWorld) {
 #[then("\"Constrain sketch plane to selected face or plane\" is checked in this captured state")]
 #[then("the plane constraint remains visibly checked")]
 #[then("the plane constraint remains checked")]
-#[then("the plane constraint option is enabled and checked")]
 fn then_plane_constraint_is_checked(world: &mut BddWorld) {
+    let node = wait_for_widget(world, "Constrain sketch plane to selected face or plane");
+    assert!(
+        node.checked,
+        "expected plane-constraint option to be checked"
+    );
+}
+
+#[then("the plane constraint option is enabled and checked")]
+fn then_plane_constraint_enabled_and_checked(world: &mut BddWorld) {
     let node = wait_for_widget(world, "Constrain sketch plane to selected face or plane");
     assert!(
         node.enabled,
@@ -192,7 +204,9 @@ fn then_occurrence_remains_with_flush(world: &mut BddWorld) {
         if let Ok(node) = world.find_widget(&occ_name)
             && let Some(b) = node.bounds
         {
-            let _ = world.click_at([b[0].saturating_add(8), b[1].saturating_add(b[3] / 2)]);
+            world
+                .click_at([b[0].saturating_add(8), b[1].saturating_add(b[3] / 2)])
+                .expect("expand in-place occurrence row");
         }
     }
     let _ = wait_for_widget(world, "Flush:1");
@@ -240,7 +254,13 @@ fn then_message_offers_ok_and_help(world: &mut BddWorld) {
 #[then("the creation dialog remains open with the name empty")]
 #[then("the creation dialog remains open with an empty name")]
 fn then_dialog_open_with_empty_name(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "New Component Name");
+    let node = wait_for_widget(world, "New Component Name:");
+    assert_eq!(
+        node.name.trim(),
+        "New Component Name:",
+        "expected empty New Component Name input, got {:?}",
+        node.name
+    );
 }
 
 #[then("Virtual Component remains checked")]
@@ -305,7 +325,7 @@ fn then_no_new_occurrence_added(world: &mut BddWorld) {
 #[then("the generated component name changes to an assembly-style name")]
 #[then("a generated assembly name replaces the generated part name and is selected")]
 fn then_generated_assembly_name(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "New Component Name");
+    let _ = wait_for_widget(world, "New Component Name: Assembly");
 }
 
 #[then("the sketch-plane constraint option is disabled")]
@@ -354,8 +374,14 @@ fn then_template_window_shows_tabs_and_tiles(world: &mut BddWorld) {
 #[then("OK is disabled until a template is selected")]
 fn then_template_ok_disabled(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Open Template");
+    let nodes = world.query_widgets().expect("query accessible widgets");
+    let modal_ok = nodes
+        .iter()
+        .rev()
+        .find(|n| n.name.trim().eq_ignore_ascii_case("OK") && n.role == "button")
+        .expect("expected Open Template OK button");
     assert!(
-        !wait_for_widget(world, "OK").enabled,
+        !modal_ok.enabled,
         "expected template dialog OK button to be disabled before selection"
     );
 }
@@ -363,8 +389,14 @@ fn then_template_ok_disabled(world: &mut BddWorld) {
 #[then("that tile is selected and OK is enabled")]
 fn then_template_tile_selected(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Standard (mm)");
+    let nodes = world.query_widgets().expect("query accessible widgets");
+    let modal_ok = nodes
+        .iter()
+        .rev()
+        .find(|n| n.name.trim().eq_ignore_ascii_case("OK") && n.role == "button")
+        .expect("expected Open Template OK button");
     assert!(
-        wait_for_widget(world, "OK").enabled,
+        modal_ok.enabled,
         "expected template dialog OK button to be enabled after selection"
     );
 }
