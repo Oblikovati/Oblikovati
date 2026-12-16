@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! UI controls for the Pattern Component / Edit Component Pattern dialog.
 use super::{ActiveSelector, AssemblyPatternDialog};
-use crate::widget_abi;
 use imgui::Ui;
 use oblikovati_model::assembly_pattern::{
     AssemblyCircularOrientation, AssemblyCircularPositioning, AssemblyPatternMode,
@@ -29,12 +28,13 @@ impl AssemblyPatternDialog {
 
     fn draw_component_selector(&mut self, ui: &Ui) {
         let active = self.active_selector == ActiveSelector::Component;
-        if ui
+        let clicked = ui
             .selectable_config("Components")
             .selected(active)
             .size([96., 0.])
-            .build()
-        {
+            .build();
+        crate::accessibility::record_button(ui, "Components", true);
+        if clicked {
             self.active_selector = ActiveSelector::Component;
         }
         ui.same_line();
@@ -57,12 +57,13 @@ impl AssemblyPatternDialog {
             if idx > 0 {
                 ui.same_line();
             }
-            if ui
+            let clicked = ui
                 .selectable_config(label)
                 .selected(self.mode == mode)
                 .size([90., 0.])
-                .build()
-            {
+                .build();
+            crate::accessibility::record_button(ui, label, true);
+            if clicked {
                 self.mode = mode;
                 self.active_selector = match mode {
                     AssemblyPatternMode::Associative => ActiveSelector::FeaturePattern,
@@ -75,13 +76,15 @@ impl AssemblyPatternDialog {
 
     fn draw_associative_controls(&mut self, ui: &Ui) {
         ui.text("Feature Pattern Select");
+        crate::accessibility::record_list_item(ui, "Feature Pattern Select", true);
         let active = self.active_selector == ActiveSelector::FeaturePattern;
-        if ui
+        let clicked = ui
             .selectable_config("Select Feature Pattern")
             .selected(active)
             .size([180., 0.])
-            .build()
-        {
+            .build();
+        crate::accessibility::record_button(ui, "Select Feature Pattern", true);
+        if clicked {
             self.active_selector = ActiveSelector::FeaturePattern;
         }
     }
@@ -89,12 +92,13 @@ impl AssemblyPatternDialog {
     fn draw_rectangular_controls(&mut self, ui: &Ui) {
         ui.text("Column");
         let col_active = self.active_selector == ActiveSelector::ColumnDirection;
-        if ui
+        let col_clicked = ui
             .selectable_config("Column Direction")
             .selected(col_active)
             .size([130., 0.])
-            .build()
-        {
+            .build();
+        crate::accessibility::record_button(ui, "Column Direction", true);
+        if col_clicked {
             self.active_selector = ActiveSelector::ColumnDirection;
         }
         ui.same_line();
@@ -102,24 +106,28 @@ impl AssemblyPatternDialog {
             Some(axis) => ui.text(axis.label()),
             None => ui.text_disabled("Select direction"),
         }
-        let col_disabled = ui.begin_disabled(self.column_axis.is_none());
+        let col_en = self.column_axis.is_some();
+        let col_disabled = ui.begin_disabled(!col_en);
         ui.set_next_item_width(90.);
         ui.input_text("Column Count", &mut self.column_count_text)
             .build();
+        crate::accessibility::record_input(ui, "Column Count", col_en);
         ui.set_next_item_width(110.);
         ui.input_text("Column Spacing", &mut self.column_spacing_text)
             .build();
+        crate::accessibility::record_input(ui, "Column Spacing", col_en);
         drop(col_disabled);
 
         ui.separator();
         ui.text("Row");
         let row_active = self.active_selector == ActiveSelector::RowDirection;
-        if ui
+        let row_clicked = ui
             .selectable_config("Row Direction")
             .selected(row_active)
             .size([130., 0.])
-            .build()
-        {
+            .build();
+        crate::accessibility::record_button(ui, "Row Direction", true);
+        if row_clicked {
             self.active_selector = ActiveSelector::RowDirection;
         }
         ui.same_line();
@@ -127,26 +135,31 @@ impl AssemblyPatternDialog {
             Some(axis) => ui.text(axis.label()),
             None => ui.text_disabled("Select direction"),
         }
-        let row_disabled = ui.begin_disabled(self.row_axis.is_none());
+        let row_en = self.row_axis.is_some();
+        let row_disabled = ui.begin_disabled(!row_en);
         ui.set_next_item_width(90.);
         ui.input_text("Row Count", &mut self.row_count_text).build();
+        crate::accessibility::record_input(ui, "Row Count", row_en);
         ui.set_next_item_width(110.);
         ui.input_text("Row Spacing", &mut self.row_spacing_text)
             .build();
+        crate::accessibility::record_input(ui, "Row Spacing", row_en);
         drop(row_disabled);
     }
 
     fn draw_circular_controls(&mut self, ui: &Ui) {
         let picking_radius = self.active_selector == ActiveSelector::RadiusPoint;
         ui.text("Placement");
+        crate::accessibility::record_list_item(ui, "Placement", !picking_radius);
         let placement_disabled = ui.begin_disabled(picking_radius);
         let axis_active = self.active_selector == ActiveSelector::CircularAxis;
-        if ui
+        let axis_clicked = ui
             .selectable_config("Axis")
             .selected(axis_active)
             .size([80., 0.])
-            .build()
-        {
+            .build();
+        crate::accessibility::record_button(ui, "Axis", !picking_radius);
+        if axis_clicked {
             self.active_selector = ActiveSelector::CircularAxis;
         }
         ui.same_line();
@@ -155,8 +168,9 @@ impl AssemblyPatternDialog {
             None => ui.text_disabled("Select axis"),
         }
         ui.same_line();
+        let axis_en = self.circular_axis.is_some() && !picking_radius;
         let flip_disabled = ui.begin_disabled(self.circular_axis.is_none());
-        if widget_abi::button(ui, "Flip Direction", [0., 0.]) {
+        if crate::accessibility::button(ui, "Flip Direction", [0., 0.], axis_en) {
             self.circular_reversed = !self.circular_reversed;
         }
         drop(flip_disabled);
@@ -165,40 +179,51 @@ impl AssemblyPatternDialog {
         ui.set_next_item_width(90.);
         ui.input_text("Count", &mut self.circular_count_text)
             .build();
+        crate::accessibility::record_input(ui, "Count", axis_en);
         ui.set_next_item_width(110.);
         ui.input_text("Angle", &mut self.circular_angle_text)
             .build();
+        crate::accessibility::record_input(ui, "Angle", axis_en);
         drop(fields_disabled);
 
-        ui.radio_button(
+        crate::accessibility::radio_button(
+            ui,
             "Incremental",
             &mut self.circular_positioning,
             AssemblyCircularPositioning::Incremental,
+            !picking_radius,
         );
         ui.same_line();
-        ui.radio_button(
+        crate::accessibility::radio_button(
+            ui,
             "Fitted",
             &mut self.circular_positioning,
             AssemblyCircularPositioning::Fitted,
+            !picking_radius,
         );
         drop(placement_disabled);
 
         ui.separator();
         ui.text("Orientation");
-        ui.radio_button(
+        crate::accessibility::record_list_item(ui, "Orientation", true);
+        crate::accessibility::radio_button(
+            ui,
             "Rotational",
             &mut self.circular_orientation,
             AssemblyCircularOrientation::Rotational,
+            true,
         );
         ui.same_line();
-        ui.radio_button(
+        crate::accessibility::radio_button(
+            ui,
             "Fixed",
             &mut self.circular_orientation,
             AssemblyCircularOrientation::Fixed,
+            true,
         );
-        let radius_disabled =
-            ui.begin_disabled(self.circular_orientation != AssemblyCircularOrientation::Fixed);
-        if widget_abi::button(ui, "Radius Point", [110., 0.]) {
+        let radius_en = self.circular_orientation == AssemblyCircularOrientation::Fixed;
+        let radius_disabled = ui.begin_disabled(!radius_en);
+        if crate::accessibility::button(ui, "Radius Point", [110., 0.], radius_en) {
             self.active_selector = ActiveSelector::RadiusPoint;
         }
         ui.same_line();
@@ -211,17 +236,18 @@ impl AssemblyPatternDialog {
     }
 
     fn draw_footer(&mut self, ui: &Ui, commit_requested: &mut bool, cancel_requested: &mut bool) {
-        let ok_disabled = ui.begin_disabled(!self.can_commit());
-        if widget_abi::button(ui, "OK", [68., 0.]) {
+        let ok_en = self.can_commit();
+        let ok_disabled = ui.begin_disabled(!ok_en);
+        if crate::accessibility::button(ui, "OK", [68., 0.], ok_en) {
             *commit_requested = true;
         }
         drop(ok_disabled);
         ui.same_line();
-        if widget_abi::button(ui, "Cancel", [68., 0.]) {
+        if crate::accessibility::button(ui, "Cancel", [68., 0.], true) {
             *cancel_requested = true;
         }
         ui.same_line();
-        let _ = widget_abi::button(ui, "Help", [56., 0.]);
+        let _ = crate::accessibility::button(ui, "Help", [56., 0.], true);
     }
 }
 

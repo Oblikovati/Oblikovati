@@ -35,6 +35,7 @@ pub(super) fn sketch_row(
     #[cfg(test)]
     view.test_sketch_bounds
         .insert(row.id.0, [ui.item_rect_min(), ui.item_rect_max()]);
+    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::TreeItem, &row.name, true);
     sketch_context_menu(ui, state, row, view, action, actions);
     sketch_blocks::block_instances(ui, state, row.id, view, actions);
     super::browser_sketch_images::sketch_images(ui, state, row.id, actions);

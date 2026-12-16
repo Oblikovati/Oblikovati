@@ -48,6 +48,7 @@ fn draw_overlay_entry(
         view.selected_drawing_sketch = None;
         view.selected_drawing_view = Some(spec.name.clone());
     }
+    crate::accessibility::record_tree_item(ui, &spec.name, true);
     if ui.is_item_hovered() && ui.is_mouse_double_clicked(imgui::MouseButton::Left) {
         view.edit_drawing_overlay = Some((parent_view.to_owned(), spec.name.clone()));
     }
@@ -84,13 +85,13 @@ fn draw_overlay_context_menu(
     let Some(_popup) = ui.begin_popup(popup_id) else {
         return;
     };
-    if ui.menu_item("Edit Overlay") {
+    if crate::accessibility::menu_item(ui, "Edit Overlay") {
         view.edit_drawing_overlay = Some((parent_view.to_owned(), overlay_name.to_owned()));
     }
-    if ui.menu_item("Repeat Overlay") {
+    if crate::accessibility::menu_item(ui, "Repeat Overlay") {
         view.repeat_drawing_overlay = true;
     }
-    if ui.menu_item("Delete")
+    if crate::accessibility::menu_item(ui, "Delete")
         && let Some(drawing) = drawing_id
     {
         actions.push(GuiShellAction::DrawingOverlay(

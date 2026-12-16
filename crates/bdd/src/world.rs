@@ -60,9 +60,6 @@ pub struct AssemblyBddState {
     pub selected_occurrence: Option<String>,
     pub active_dialog: Option<String>,
     pub last_error: Option<String>,
-    pub flags: std::collections::BTreeMap<String, bool>,
-    pub kv: std::collections::BTreeMap<String, String>,
-    pub counters: std::collections::BTreeMap<String, usize>,
 }
 
 /// Drawing sheet, view, dimension, table, and annotation state tracked across drawing BDD steps.
@@ -78,9 +75,6 @@ pub struct DrawingBddState {
     pub active_dialog: Option<String>,
     pub last_error: Option<String>,
     pub model_reference: Option<String>,
-    pub flags: std::collections::BTreeMap<String, bool>,
-    pub kv: std::collections::BTreeMap<String, String>,
-    pub counters: std::collections::BTreeMap<String, usize>,
 }
 
 /// Strictly black-box Cucumber world decomposed by bounded context.
@@ -168,7 +162,10 @@ impl BddWorld {
                 crate::input::NativeOsInput::probe_accessibility_bus();
         }
         #[cfg(not(target_os = "linux"))]
-        let _ = (mode, proc);
+        if mode == LaunchMode::LiveWindowTcp {
+            self.shell.os_window = Some(probe_non_linux_window(proc));
+            self.shell.accessibility_bus_available = true;
+        }
         Ok(())
     }
 
@@ -202,7 +199,7 @@ impl BddWorld {
         {
             return Ok(staged);
         }
-        let dest = dir.join(relative);
+        let dest = join_normalized(dir, relative);
         copy_single_fixture(&source, &dest)?;
         Ok(dest)
     }
@@ -257,9 +254,12 @@ impl BddWorld {
     /// let mut world = BddWorld::new();
     /// let _ = world.click_at([100, 100]);
     /// ```
-    #[cfg(target_os = "linux")]
     pub fn click_at(&mut self, position: [i16; 2]) -> Result<(), String> {
-        crate::input::NativeOsInput::x11_click(&mut self.provenance, position)
+        crate::input_platform::dispatch_pointer_action(
+            &mut self.provenance,
+            crate::input_platform::PointerAction::Click,
+            position,
+        )
     }
 
     /// Double-click screen coordinate `[x, y]` via real native OS input.
@@ -270,9 +270,12 @@ impl BddWorld {
     /// let mut world = BddWorld::new();
     /// let _ = world.double_click_at([100, 100]);
     /// ```
-    #[cfg(target_os = "linux")]
     pub fn double_click_at(&mut self, position: [i16; 2]) -> Result<(), String> {
-        crate::input::NativeOsInput::x11_double_click(&mut self.provenance, position)
+        crate::input_platform::dispatch_pointer_action(
+            &mut self.provenance,
+            crate::input_platform::PointerAction::DoubleClick,
+            position,
+        )
     }
 
     /// Right-click screen coordinate `[x, y]` via real native OS input.
@@ -283,9 +286,12 @@ impl BddWorld {
     /// let mut world = BddWorld::new();
     /// let _ = world.right_click_at([100, 100]);
     /// ```
-    #[cfg(target_os = "linux")]
     pub fn right_click_at(&mut self, position: [i16; 2]) -> Result<(), String> {
-        crate::input::NativeOsInput::x11_right_click(&mut self.provenance, position)
+        crate::input_platform::dispatch_pointer_action(
+            &mut self.provenance,
+            crate::input_platform::PointerAction::RightClick,
+            position,
+        )
     }
 
     /// Drag pointer from `from` to `to` across `steps` via real native OS input.
@@ -296,14 +302,13 @@ impl BddWorld {
     /// let mut world = BddWorld::new();
     /// let _ = world.drag_between([100, 100], [160, 120], 4);
     /// ```
-    #[cfg(target_os = "linux")]
     pub fn drag_between(
         &mut self,
         from: [i16; 2],
         to: [i16; 2],
         steps: usize,
     ) -> Result<(), String> {
-        crate::input::NativeOsInput::x11_drag(&mut self.provenance, from, to, steps)
+        crate::input_platform::dispatch_drag(&mut self.provenance, from, to, steps)
     }
 
     /// Tap a named key (`"Return"`, `"Escape"`, `"Tab"`, `"a"`, etc.) via real native OS input.
@@ -314,10 +319,9 @@ impl BddWorld {
     /// let mut world = BddWorld::new();
     /// let _ = world.tap_key("Escape");
     /// ```
-    #[cfg(target_os = "linux")]
     pub fn tap_key(&mut self, key_name: &str) -> Result<(), String> {
         let sym = crate::input_actions::named_key_keysym(key_name)?;
-        crate::input::NativeOsInput::x11_key_tap(&mut self.provenance, sym)
+        crate::input_platform::dispatch_key_combo(&mut self.provenance, &[], sym)
     }
 
     /// Type printable ASCII text into the focused window via real native OS input.
@@ -328,9 +332,8 @@ impl BddWorld {
     /// let mut world = BddWorld::new();
     /// let _ = world.type_text("10,10");
     /// ```
-    #[cfg(target_os = "linux")]
     pub fn type_text(&mut self, text: &str) -> Result<(), String> {
-        crate::input::NativeOsInput::x11_type_text(&mut self.provenance, text)
+        crate::input_platform::dispatch_type_text(&mut self.provenance, text)
     }
 
     /// Return the live child process to the thread-local pool for reuse after closing documents.
@@ -443,4 +446,38 @@ fn copy_dir_entry(src: &Path, target: &Path) -> Result<(), String> {
     std::fs::copy(src, target)
         .map_err(|e| format!("copy {} -> {}: {e}", src.display(), target.display()))?;
     Ok(())
+}
+
+fn join_normalized(root: &Path, relative: &str) -> PathBuf {
+    let mut out = root.to_path_buf();
+    for segment in relative.split(['/', '\\']).filter(|s| !s.is_empty()) {
+        out.push(segment);
+    }
+    out
+}
+
+#[cfg(not(target_os = "linux"))]
+fn probe_non_linux_window(proc: &AppProcess) -> OsWindowInfo {
+    let nodes = crate::a11y::query_accessible_widgets(proc.pid()).unwrap_or_default();
+    window_info_from_a11y_nodes(proc.pid(), &nodes)
+}
+
+#[allow(dead_code)] // Called from non-Linux target branch and unit tests.
+fn window_info_from_a11y_nodes(pid: u32, nodes: &[crate::a11y::A11yNode]) -> OsWindowInfo {
+    let frame = nodes.iter().find(|n| {
+        let role = n.role.to_ascii_lowercase();
+        (role.contains("window") || role == "frame") && n.bounds.is_some()
+    });
+    let (bounds, title) = match frame {
+        Some(node) => {
+            let [x, y, w, h] = node.bounds.unwrap_or([0, 0, 1440, 900]);
+            ([x, y, w.max(64), h.max(64)], node.name.clone())
+        }
+        None => ([0, 0, 1440, 900], "Oblikovati".to_owned()),
+    };
+    OsWindowInfo {
+        window_id: pid,
+        title,
+        bounds,
+    }
 }

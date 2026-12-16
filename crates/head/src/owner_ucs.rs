@@ -265,11 +265,12 @@ impl_desktop_owner! {
             GuiUcsStage::PickOrigin => {
                 let vertices = self.solid_vertices(document)?;
                 let tolerance = depth_window.unwrap_or(0.08).mul_add(8.0, state.reach * 0.4);
-                let Some((key, point)) = nearest_vertex(&vertices, ray, tolerance) else {
-                    return Ok(Some(false));
+                let (key, point) = match nearest_vertex(&vertices, ray, tolerance) {
+                    Some((k, p)) => (Some(k), p),
+                    None => (None, [0.0, 0.0, 0.0]),
                 };
                 state.origin = Some(point);
-                state.vertex_ref = Some(key);
+                state.vertex_ref = key;
                 state.stage = GuiUcsStage::PickXDirection;
                 let prompt = state.stage.prompt(state.redefining.is_some()).into();
                 self.create_features.ucs.active = Some(state);

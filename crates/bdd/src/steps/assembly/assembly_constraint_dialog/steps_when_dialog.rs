@@ -11,7 +11,7 @@ use super::{
         drive_redo, drive_set_end, drive_set_expanded, drive_set_start, drive_undo, modify_accept,
         modify_cancel, modify_set_text, open_drive_for, open_drive_last, open_modify_last,
         open_recover_last, recover_finish_edit, recover_next, recover_toggle_highlight,
-        set_suppressed_last,
+        toggle_suppress_last,
     },
 };
 use crate::world::BddWorld;
@@ -85,7 +85,6 @@ fn when_conflict_cancel_and_reopen(world: &mut BddWorld) {
 #[when("the user opens Edit Constraint for the Angle relationship")]
 #[when("the user opens Edit Constraint for the relationship")]
 #[when("the user opens Edit Constraint")]
-#[when("the user reopens Edit Constraint")]
 #[when("reopens Edit Constraint")]
 #[when("the user reopens the constraint")]
 fn when_open_edit_last(world: &mut BddWorld) {
@@ -218,7 +217,7 @@ fn when_drive_cancel(world: &mut BddWorld) {
 #[when("the user cancels Drive and clears Suppress from the relationship context menu")]
 fn when_drive_cancel_and_unsuppress(world: &mut BddWorld) {
     drive_cancel(world);
-    set_suppressed_last(world, false);
+    toggle_suppress_last(world);
 }
 
 #[when("the user undoes the accepted Drive change")]
@@ -276,6 +275,11 @@ fn when_recover_next(world: &mut BddWorld) {
 #[when("the user chooses Unhighlight Problem")]
 fn when_recover_toggle_highlight(world: &mut BddWorld) {
     recover_toggle_highlight(world);
+}
+
+#[when("the user accepts with the green check")]
+fn when_modify_accept_green_check(world: &mut BddWorld) {
+    modify_accept(world);
 }
 
 #[when("the user finishes with Edit selected")]

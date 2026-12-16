@@ -111,11 +111,11 @@ pub(super) fn draw_set_placed_menu(
         .find(|o| o.name == ord.origin_name)
         .is_some_and(|o| !o.indicator_visible);
 
-    if ui.menu_item("Repeat Ordinate Set") {
+    if crate::accessibility::menu_item(ui, "Repeat Ordinate Set") {
         tool.start_set(state);
     }
-    let _ = ui.menu_item("Select Other");
-    if ui.menu_item("Delete") {
+    let _ = crate::accessibility::menu_item(ui, "Select Other");
+    if crate::accessibility::menu_item(ui, "Delete") {
         actions.push(GuiShellAction::DrawingDimension(
             GuiDrawingDimensionAction::DeleteOrdinate {
                 drawing: doc_id,
@@ -125,27 +125,19 @@ pub(super) fn draw_set_placed_menu(
         tool.selected_ordinate = None;
     }
     ui.separator();
-    if ui
-        .menu_item_config("Continuous Running")
-        .selected(opts.continuous_running)
-        .build()
-    {
+    if crate::accessibility::menu_item_selected(ui, "Continuous Running", opts.continuous_running) {
         let mut next = opts;
         next.continuous_running = !next.continuous_running;
         emit_set_options(doc_id, "Continuous Running", &members, next, actions);
         tool.mark_redraw();
     }
-    if ui
-        .menu_item_config("Reverse Direction")
-        .selected(opts.reverse_direction)
-        .build()
-    {
+    if crate::accessibility::menu_item_selected(ui, "Reverse Direction", opts.reverse_direction) {
         let mut next = opts;
         next.reverse_direction = !next.reverse_direction;
         emit_set_options(doc_id, "Reverse Direction", &members, next, actions);
         tool.mark_redraw();
     }
-    if ui.menu_item("Add Member")
+    if crate::accessibility::menu_item(ui, "Add Member")
         && let Some(placement) = placement_from_set(drawing, &members)
     {
         tool.enter_add_member_stage(doc_id, placement);
@@ -165,7 +157,7 @@ pub(super) fn draw_set_placed_menu(
         let style = drawing.resolve_dimension_style(ord.style_name.as_deref());
         let cur = ord.effective_precision(&style);
         for (idx, label) in PRECISION_MENU_LABELS.iter().enumerate() {
-            if ui.menu_item_config(label).selected(cur == idx).build() {
+            if crate::accessibility::menu_item_selected(ui, label, cur == idx) {
                 let updated: Vec<DrawingOrdinateDimension> = members
                     .iter()
                     .cloned()
@@ -184,8 +176,9 @@ pub(super) fn draw_set_placed_menu(
             }
         }
     }
-    let _ = ui.menu_item("Edit");
-    let _ = ui.menu_item("Text");
+    crate::accessibility::record_list_item(ui, "Precision", true);
+    let _ = crate::accessibility::menu_item(ui, "Edit");
+    let _ = crate::accessibility::menu_item(ui, "Text");
     draw_arrange_and_edit_style(ui, drawing, doc_id, ord, &members, style_editor, actions);
 }
 
@@ -197,11 +190,7 @@ pub(super) fn draw_hide_origin_indicator_item(
     origin_hidden: bool,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    if ui
-        .menu_item_config("Hide Origin Indicator")
-        .selected(origin_hidden)
-        .build()
-    {
+    if crate::accessibility::menu_item_selected(ui, "Hide Origin Indicator", origin_hidden) {
         actions.push(GuiShellAction::DrawingDimension(
             GuiDrawingDimensionAction::SetOrdinateOriginVisibility {
                 drawing: doc_id,
@@ -222,7 +211,7 @@ pub(super) fn draw_arrange_and_edit_style(
     style_editor: &mut DimensionStyleEditorDialog,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    if ui.menu_item("Arrange Dimensions") {
+    if crate::accessibility::menu_item(ui, "Arrange Dimensions") {
         let arranged = arrange_ordinate_dimensions(group);
         if !arranged.is_empty() {
             actions.push(GuiShellAction::DrawingDimension(
@@ -234,7 +223,7 @@ pub(super) fn draw_arrange_and_edit_style(
             ));
         }
     }
-    if ui.menu_item("Edit Dimension Style") {
+    if crate::accessibility::menu_item(ui, "Edit Dimension Style") {
         let style = drawing.resolve_dimension_style(ord.style_name.as_deref());
         style_editor.open_for(doc_id, style, StyleEditorTab::Units);
     }
@@ -251,57 +240,57 @@ fn draw_placed_options_submenu(
     origin_hidden: bool,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let Some(_menu) = ui.begin_menu("Options") else {
-        return;
-    };
-    let toggle_opt = |label: &str,
-                      selected: bool,
-                      mutator: fn(&mut DrawingOrdinateSetOptions),
-                      tool: &mut OrdinateDimensionTool,
-                      actions: &mut Vec<GuiShellAction>| {
-        if ui.menu_item_config(label).selected(selected).build() {
-            let mut next = opts;
-            mutator(&mut next);
-            emit_set_options(doc_id, label, members, next, actions);
-            tool.mark_redraw();
-        }
-    };
-    toggle_opt(
-        "Align Members",
-        opts.align_members,
-        |o| o.align_members = !o.align_members,
-        tool,
-        actions,
-    );
-    toggle_opt(
-        "Allow Broken Leaders",
-        opts.allow_broken_leaders,
-        |o| o.allow_broken_leaders = !o.allow_broken_leaders,
-        tool,
-        actions,
-    );
-    toggle_opt(
-        "Positive Both Directions",
-        opts.positive_both_directions,
-        |o| o.positive_both_directions = !o.positive_both_directions,
-        tool,
-        actions,
-    );
-    toggle_opt(
-        "Show Direction",
-        opts.show_direction,
-        |o| o.show_direction = !o.show_direction,
-        tool,
-        actions,
-    );
-    toggle_opt(
-        "Use Origin Indicator",
-        opts.use_origin_indicator,
-        |o| o.use_origin_indicator = !o.use_origin_indicator,
-        tool,
-        actions,
-    );
-    draw_hide_origin_indicator_item(ui, tool, doc_id, &ord.origin_name, origin_hidden, actions);
+    if let Some(_menu) = ui.begin_menu("Options") {
+        let toggle_opt = |label: &str,
+                          selected: bool,
+                          mutator: fn(&mut DrawingOrdinateSetOptions),
+                          tool: &mut OrdinateDimensionTool,
+                          actions: &mut Vec<GuiShellAction>| {
+            if crate::accessibility::menu_item_selected(ui, label, selected) {
+                let mut next = opts;
+                mutator(&mut next);
+                emit_set_options(doc_id, label, members, next, actions);
+                tool.mark_redraw();
+            }
+        };
+        toggle_opt(
+            "Align Members",
+            opts.align_members,
+            |o| o.align_members = !o.align_members,
+            tool,
+            actions,
+        );
+        toggle_opt(
+            "Allow Broken Leaders",
+            opts.allow_broken_leaders,
+            |o| o.allow_broken_leaders = !o.allow_broken_leaders,
+            tool,
+            actions,
+        );
+        toggle_opt(
+            "Positive Both Directions",
+            opts.positive_both_directions,
+            |o| o.positive_both_directions = !o.positive_both_directions,
+            tool,
+            actions,
+        );
+        toggle_opt(
+            "Show Direction",
+            opts.show_direction,
+            |o| o.show_direction = !o.show_direction,
+            tool,
+            actions,
+        );
+        toggle_opt(
+            "Use Origin Indicator",
+            opts.use_origin_indicator,
+            |o| o.use_origin_indicator = !o.use_origin_indicator,
+            tool,
+            actions,
+        );
+        draw_hide_origin_indicator_item(ui, tool, doc_id, &ord.origin_name, origin_hidden, actions);
+    }
+    crate::accessibility::record_list_item(ui, "Options", true);
 }
 
 fn emit_set_options(

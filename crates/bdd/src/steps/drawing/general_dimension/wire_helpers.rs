@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Shared black-box wire helpers for the `general_dimension` drawing BDD suite.
+//! Shared black-box wire and live-canvas helpers for the `general_dimension` drawing BDD suite.
 
+use super::sheet_coords::{click_menu_item_live, sheet_mm_to_screen};
 use crate::{
     steps::drawing::helpers::{
-        ensure_base_view, list_dimensions, record_wire, refresh_drawing_state, set_flag, set_kv,
+        click_widget_live, ensure_base_view, record_wire, refresh_drawing_state, wait_for_widget,
     },
     world::BddWorld,
 };
-use oblikovati_api::wire::{
-    AddLinearDimensionArgs, AddRadialDimensionArgs, SetDimensionTextStyleArgs,
-};
+use oblikovati_api::wire::{AddLinearDimensionArgs, AddRadialDimensionArgs, ViewCurvesArgs};
+
+pub(super) const LINEAR_DIM_TEXT_MM: [f64; 2] = [120.0, 55.0];
+pub(super) const RADIAL_DIM_TEXT_MM: [f64; 2] = [248.0, 128.0];
 
 pub(super) fn active_view(world: &mut BddWorld) -> String {
     if let Some(v) = world.drawing.selected_view.clone() {
@@ -21,77 +23,164 @@ pub(super) fn active_view(world: &mut BddWorld) -> String {
     ensure_base_view(world, "TopView", 120.0, 120.0)
 }
 
+fn view_segments(world: &mut BddWorld, view: &str) -> Vec<([f64; 2], [f64; 2])> {
+    world
+        .client()
+        .expect("wire client")
+        .drawing_views()
+        .curves(&ViewCurvesArgs { view: view.into() })
+        .expect("drawingViews.curves")
+        .segments
+        .unwrap_or_default()
+        .into_iter()
+        .map(|s| ([s.ax, s.ay], [s.bx, s.by]))
+        .collect()
+}
+
+pub(super) fn pick_edge_screen(world: &mut BddWorld, kind: &str) -> [i16; 2] {
+    let view = active_view(world);
+    let segs = view_segments(world, &view);
+    let picked = segs
+        .iter()
+        .filter(|s| matches_edge_kind(s, kind))
+        .max_by(|a, b| seg_len(a).total_cmp(&seg_len(b)))
+        .or_else(|| segs.first())
+        .unwrap_or_else(|| panic!("no {kind} edge found in view {view}"));
+    let mid = [
+        (picked.0[0] + picked.1[0]) * 0.5,
+        (picked.0[1] + picked.1[1]) * 0.5,
+    ];
+    sheet_mm_to_screen(world, mid)
+}
+
+fn matches_edge_kind(s: &([f64; 2], [f64; 2]), kind: &str) -> bool {
+    let dx = (s.0[0] - s.1[0]).abs();
+    let dy = (s.0[1] - s.1[1]).abs();
+    match kind {
+        "horizontal" => dy < 0.05 && dx > 2.0,
+        "vertical" => dx < 0.05 && dy > 2.0,
+        "curved" => dx > 0.02 && dy > 0.02,
+        _ => true,
+    }
+}
+
+fn seg_len(s: &([f64; 2], [f64; 2])) -> f64 {
+    (s.0[0] - s.1[0]).hypot(s.0[1] - s.1[1])
+}
+
+pub(super) fn view_center_screen(world: &mut BddWorld, view: &str) -> [i16; 2] {
+    let segs = view_segments(world, view);
+    let (mut min_x, mut min_y) = (f64::INFINITY, f64::INFINITY);
+    let (mut max_x, mut max_y) = (f64::NEG_INFINITY, f64::NEG_INFINITY);
+    for (a, b) in segs {
+        min_x = min_x.min(a[0]).min(b[0]);
+        min_y = min_y.min(a[1]).min(b[1]);
+        max_x = max_x.max(a[0]).max(b[0]);
+        max_y = max_y.max(a[1]).max(b[1]);
+    }
+    let center = if min_x.is_finite() {
+        [(min_x + max_x) * 0.5, (min_y + max_y) * 0.5]
+    } else {
+        [240.0, 120.0]
+    };
+    sheet_mm_to_screen(world, center)
+}
+
+pub(super) fn click_dialog_button(world: &mut BddWorld, name: &str) {
+    let node = world
+        .query_widgets()
+        .unwrap_or_default()
+        .into_iter()
+        .rfind(|n| n.role == "button" && n.name == name && n.bounds.is_some_and(|b| b[1] > 180))
+        .unwrap_or_else(|| panic!("dialog button {name:?} not found"));
+    let b = node.bounds.expect("dialog button bounds");
+    world
+        .click_at([b[0] + b[2] / 2, b[1] + b[3] / 2])
+        .expect("click dialog button");
+    std::thread::sleep(std::time::Duration::from_millis(80));
+}
+
+pub(super) fn select_combo_option(world: &mut BddWorld, combo: &str, option: &str) {
+    let _ = click_widget_live(world, combo);
+    let _ = wait_for_widget(world, option);
+    click_menu_item_live(world, option);
+    std::thread::sleep(std::time::Duration::from_millis(80));
+}
+
+pub(super) fn click_checkbox_live(world: &mut BddWorld, name: &str) {
+    let node = world
+        .query_widgets()
+        .unwrap_or_default()
+        .into_iter()
+        .find(|n| n.role == "check box" && n.name.contains(name))
+        .unwrap_or_else(|| panic!("checkbox {name:?} not found"));
+    let b = node.bounds.expect("checkbox bounds");
+    let pos = [b[0] + b[2] / 2, b[1] + b[3] / 2];
+    world.click_at(pos).expect("click checkbox");
+    std::thread::sleep(std::time::Duration::from_millis(80));
+}
+
+pub(super) fn double_click_until_dialog(world: &mut BddWorld, pos: [i16; 2], dialog: &str) {
+    for _ in 0..4 {
+        world.double_click_at(pos).expect("double-click dimension");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
+        while std::time::Instant::now() < deadline {
+            if world.find_widget(dialog).is_ok() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+    }
+    let _ = wait_for_widget(world, dialog);
+}
+
+pub(super) fn click_edge_twice(world: &mut BddWorld, pos: [i16; 2]) {
+    world.click_at(pos).expect("click drawing edge");
+    std::thread::sleep(std::time::Duration::from_millis(60));
+}
+
 pub(super) fn place_linear_dim_wire(world: &mut BddWorld, dim_type: &str, name: &str) {
     let view = active_view(world);
     record_wire(world, "drawingDimensions.addLinear");
-    let _ = world
+    let (x1, y1, x2, y2, offset_mm) = if dim_type == "vertical" {
+        (145.0, 105.0, 145.0, 135.0, 20.0)
+    } else {
+        (100.0, 85.0, 140.0, 85.0, -30.0)
+    };
+    world
         .client()
         .expect("wire client")
         .drawing_dimensions()
         .add_linear(&AddLinearDimensionArgs {
             name: name.into(),
-            view_name: view.clone(),
+            view_name: view,
             type_: dim_type.into(),
-            x1: 0.0,
-            y1: 0.0,
-            x2: if dim_type == "vertical" { 0.0 } else { 20.0 },
-            y2: if dim_type == "vertical" { 20.0 } else { 0.0 },
-            offset_mm: 12.0,
-        });
+            x1,
+            y1,
+            x2,
+            y2,
+            offset_mm,
+        })
+        .expect("drawingDimensions.addLinear should succeed");
     refresh_drawing_state(world);
-    let count = list_dimensions(world).len().max(1);
-    world
-        .drawing
-        .counters
-        .insert("general_dim.count".into(), count);
     world.drawing.selected_entity = Some(name.into());
-    set_kv(world, "general_dim.last_kind", dim_type);
-    set_kv(world, "general_dim.last_view", view);
-    set_flag(world, "general_dim.placed", true);
-    set_flag(world, "general_dim.arrowheads_inside", true);
 }
 
 pub(super) fn place_radial_dim_wire(world: &mut BddWorld, dim_type: &str, name: &str) {
     let view = active_view(world);
     record_wire(world, "drawingDimensions.addRadial");
-    let _ = world
+    world
         .client()
         .expect("wire client")
         .drawing_dimensions()
         .add_radial(&AddRadialDimensionArgs {
             name: name.into(),
-            view_name: view.clone(),
+            view_name: view,
             type_: dim_type.into(),
-            pick_xmm: 10.0,
-            pick_ymm: 10.0,
-        });
+            pick_xmm: 240.0,
+            pick_ymm: 120.0,
+        })
+        .expect("drawingDimensions.addRadial should succeed");
     refresh_drawing_state(world);
-    let count = list_dimensions(world).len().max(1);
-    world
-        .drawing
-        .counters
-        .insert("general_dim.count".into(), count);
     world.drawing.selected_entity = Some(name.into());
-    set_kv(world, "general_dim.last_kind", dim_type);
-    set_kv(world, "general_dim.last_view", view);
-    set_flag(world, "general_dim.placed", true);
-}
-
-pub(super) fn set_text_style_wire(world: &mut BddWorld, hide_value: Option<bool>) {
-    let name = world
-        .drawing
-        .selected_entity
-        .clone()
-        .unwrap_or_else(|| "Dim1".into());
-    record_wire(world, "drawingDimensions.setTextStyle");
-    let _ = world
-        .client()
-        .expect("wire client")
-        .drawing_dimensions()
-        .set_text_style(&SetDimensionTextStyleArgs {
-            name,
-            hide_value: hide_value.map(Box::new),
-            ..Default::default()
-        });
-    refresh_drawing_state(world);
 }

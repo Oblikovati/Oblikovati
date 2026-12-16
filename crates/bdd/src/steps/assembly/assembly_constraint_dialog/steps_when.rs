@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! When step bindings for `assembly/assembly-constraint-dialog`.
 
-use super::actions::{
-    accept_dialog, open_place_on, pick_reference, select_solution, select_tab, select_type,
-    set_active_selector, set_expanded, set_max_enabled, set_min_enabled, set_multiselect,
-    set_use_resting, set_value_text,
+use super::{
+    actions::{
+        accept_dialog, click_widget_live, open_place_on, pick_browser_reference,
+        pick_occurrence_origin_ref, pick_viewport_reference, select_solution, select_tab,
+        select_type, set_active_selector, set_expanded, set_max_enabled, set_min_enabled,
+        set_multiselect, set_use_resting,
+    },
+    actions_drive::open_last_context_menu,
 };
-use crate::{steps::assembly::helpers::ensure_assembly_document, world::BddWorld};
+use crate::world::BddWorld;
 use cucumber::when;
 
 #[when("the user chooses Constrain on the Assemble ribbon")]
@@ -143,15 +147,24 @@ fn when_check_resting(world: &mut BddWorld) {
 
 #[when("the user opens the menu beside selection control 2")]
 #[when("the user opens the menu beside selection control 2 again")]
+fn when_open_dialog_dropdown(world: &mut BddWorld) {
+    click_widget_live(world, "v");
+}
+
 #[when("the user opens the Offset field menu")]
+fn when_open_offset_dropdown(world: &mut BddWorld) {
+    click_widget_live(world, "Offset Menu");
+}
+
 #[when("the user opens the relationship context menu")]
+#[when("the user reopens the context menu")]
 #[when("the user opens the Insert relationship context menu")]
 #[when("the user reopens the Insert context menu")]
 #[when("the user opens the Tangent context menu")]
 #[when("the user reopens the Symmetry context menu")]
 #[when("the user opens the constraint browser entry's context menu")]
-fn when_open_menu_noop(world: &mut BddWorld) {
-    ensure_assembly_document(world);
+fn when_open_relationship_menu(world: &mut BddWorld) {
+    open_last_context_menu(world);
 }
 
 #[when("the user chooses Multiselect")]
@@ -167,50 +180,50 @@ fn when_choose_single_select(world: &mut BddWorld) {
 
 #[when("the user chooses the zero-millimeter entry")]
 fn when_choose_zero_mm(world: &mut BddWorld) {
-    set_value_text(world, "0.000 mm");
+    click_widget_live(world, "0.000 mm");
 }
 
 #[when("the user selects the assembly YZ origin plane in the browser")]
 fn when_pick_asm_yz(world: &mut BddWorld) {
-    pick_reference(world, "YZ Plane", "plane", true, 0.0);
+    pick_browser_reference(world, "YZ Plane");
 }
 
 #[when("the user selects the assembly XZ origin plane in the browser")]
 fn when_pick_asm_xz(world: &mut BddWorld) {
-    pick_reference(world, "XZ Plane", "plane", true, 0.0);
+    pick_browser_reference(world, "XZ Plane");
 }
 
 #[when("the user selects the assembly XY origin plane in the browser")]
 #[when("the user clicks the assembly XY origin plane in the browser")]
 fn when_pick_asm_xy(world: &mut BddWorld) {
-    pick_reference(world, "XY Plane", "plane", true, 0.0);
+    pick_browser_reference(world, "XY Plane");
 }
 
 #[when("the user selects the assembly X origin axis in the browser")]
 #[when("the user clicks the assembly X origin axis in the browser")]
 fn when_pick_asm_x_axis(world: &mut BddWorld) {
-    pick_reference(world, "X Axis", "axis", false, 0.0);
+    pick_browser_reference(world, "X Axis");
 }
 
 #[when("clicks the assembly origin Center Point in the browser")]
 fn when_pick_asm_center(world: &mut BddWorld) {
-    pick_reference(world, "Center Point", "point", false, 0.0);
+    pick_browser_reference(world, "Center Point");
 }
 
 #[when("the user selects the component occurrence YZ origin plane in the browser")]
 fn when_pick_occ_yz(world: &mut BddWorld) {
-    pick_reference(world, "Occ:YZ Plane", "plane", true, 0.0);
+    pick_occurrence_origin_ref(world, "YZ Plane");
 }
 
 #[when("the user selects the component occurrence XZ origin plane in the browser")]
 fn when_pick_occ_xz(world: &mut BddWorld) {
-    pick_reference(world, "Occ:XZ Plane", "plane", true, 0.0);
+    pick_occurrence_origin_ref(world, "XZ Plane");
 }
 
 #[when("the user selects the component XY origin plane in the browser")]
 #[when("the user selects the occurrence XY origin plane in the browser")]
 fn when_pick_occ_xy(world: &mut BddWorld) {
-    pick_reference(world, "Occ:XY Plane", "plane", true, 0.0);
+    pick_occurrence_origin_ref(world, "XY Plane");
 }
 
 #[when(
@@ -223,7 +236,7 @@ fn when_pick_both_xy(world: &mut BddWorld) {
 
 #[when("the user selects the occurrence X origin axis in the browser")]
 fn when_pick_occ_x_axis(world: &mut BddWorld) {
-    pick_reference(world, "Occ:X Axis", "axis", false, 0.0);
+    pick_occurrence_origin_ref(world, "X Axis");
 }
 
 #[when("selects a planar face on the first solid in the viewport")]
@@ -231,7 +244,7 @@ fn when_pick_occ_x_axis(world: &mut BddWorld) {
 #[when("selects the first solid face")]
 #[when("the user clicks the observed planar side face of the solid")]
 fn when_pick_first_planar_face(world: &mut BddWorld) {
-    pick_reference(world, "Face:1", "planar", true, 0.0);
+    pick_viewport_reference(world, -40, 0);
 }
 
 #[when("the user selects a planar face on another solid")]
@@ -240,12 +253,12 @@ fn when_pick_first_planar_face(world: &mut BddWorld) {
 #[when("the user selects the second solid face")]
 #[when("the user picks the captured planar face on the second occurrence")]
 fn when_pick_second_planar_face(world: &mut BddWorld) {
-    pick_reference(world, "Face:2", "planar", true, 0.0);
+    pick_viewport_reference(world, 40, 0);
 }
 
 #[when("the user selects another solid face")]
 fn when_pick_another_solid_face(world: &mut BddWorld) {
-    pick_reference(world, "Face:3", "planar", true, 0.0);
+    pick_viewport_reference(world, 60, 20);
 }
 
 #[when("selects a planar face on each occurrence")]
@@ -257,37 +270,37 @@ fn when_pick_face_on_each_occurrence(world: &mut BddWorld) {
 #[when("selects the curved face as the first reference")]
 #[when("selects the curved face around the first occurrence's opening")]
 fn when_pick_first_curved_face(world: &mut BddWorld) {
-    pick_reference(world, "Curved:1", "curved", false, 0.0);
+    pick_viewport_reference(world, -30, 10);
 }
 
 #[when("the user selects the face on the other occurrence")]
 fn when_pick_other_occurrence_face(world: &mut BddWorld) {
-    pick_reference(world, "Face:1", "planar", true, 0.0);
+    pick_viewport_reference(world, 30, 10);
 }
 
 #[when("the user selects the curved reference around the second occurrence's opening")]
 fn when_pick_second_curved_ref(world: &mut BddWorld) {
-    pick_reference(world, "Curved:2", "curved", false, 0.0);
+    pick_viewport_reference(world, 35, -10);
 }
 
 #[when("selects a circular opening edge on the first occurrence")]
 fn when_pick_first_opening_edge(world: &mut BddWorld) {
-    pick_reference(world, "Opening:1", "circular", false, 0.0);
+    pick_viewport_reference(world, -35, 0);
 }
 
 #[when("the user selects an opening edge on the second occurrence")]
 fn when_pick_second_opening_edge(world: &mut BddWorld) {
-    pick_reference(world, "Opening:2", "circular", false, 0.0);
+    pick_viewport_reference(world, 35, 0);
 }
 
 #[when("the user selects the work plane in the browser")]
 fn when_pick_wp1(world: &mut BddWorld) {
-    pick_reference(world, "Work Plane1", "workplane", true, 45.0);
+    pick_browser_reference(world, "Work Plane1");
 }
 
 #[when("the user selects the 55 mm work plane in the browser")]
 fn when_pick_wp2(world: &mut BddWorld) {
-    pick_reference(world, "Work Plane2", "workplane", true, 55.0);
+    pick_browser_reference(world, "Work Plane2");
 }
 
 #[when("activates the third geometry selector and selects the 55 mm work plane in the browser")]
@@ -300,7 +313,7 @@ fn when_activate_sel3_and_pick_wp2(world: &mut BddWorld) {
     "the user selects the movable occurrence's local X-directed edge from (0, 0, 0) to (40, 0, 0) mm"
 )]
 fn when_pick_x_edge(world: &mut BddWorld) {
-    pick_reference(world, "EdgeX", "edge", false, 0.0);
+    pick_viewport_reference(world, 20, -20);
 }
 
 #[when(
@@ -310,7 +323,7 @@ fn when_pick_x_edge(world: &mut BddWorld) {
     "selects the different local Y-directed edge from (0, 0, 0) to (0, 30, 0) mm on the movable occurrence"
 )]
 fn when_pick_y_edge(world: &mut BddWorld) {
-    pick_reference(world, "EdgeY", "edge", false, 0.0);
+    pick_viewport_reference(world, 20, 20);
 }
 
 #[when("the user activates the second geometry selector")]
