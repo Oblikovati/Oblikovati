@@ -2,29 +2,42 @@
 //! BOM, Occurrence Properties, template switching, and Sheet Metal Then steps for `assembly-in-place-component` (#4302).
 
 use crate::{
-    steps::assembly::helpers::{list_occurrences, wait_for_widget},
+    steps::assembly::helpers::{list_occurrences, record_wire, wait_for_widget},
     world::BddWorld,
 };
 use cucumber::then;
+use oblikovati_api::{types::BOM_STRUCTURED, wire::BOMViewArgs};
 
 #[then("Default (Purchased) is checked")]
 fn then_default_purchased_checked(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Default (Purchased)");
+    assert!(
+        wait_for_widget(world, "Default (Purchased)").checked,
+        "expected Default (Purchased) to be checked"
+    );
 }
 
 #[then("Reference is available")]
 fn then_reference_available(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Reference");
+    assert!(
+        wait_for_widget(world, "Reference").enabled,
+        "expected Reference to be enabled"
+    );
 }
 
 #[then("Reference is checked")]
 fn then_reference_checked(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Reference");
+    assert!(
+        wait_for_widget(world, "Reference").checked,
+        "expected Reference to be checked"
+    );
 }
 
 #[then("Default is available")]
 fn default_bom_is_available(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Default");
+    assert!(
+        wait_for_widget(world, "Default").enabled,
+        "expected Default to be enabled"
+    );
 }
 
 #[then("the dialog offers Summary, Project, Status, Custom, Occurrence and Physical tabs")]
@@ -100,6 +113,7 @@ fn then_bom_structure_is_purchased(world: &mut BddWorld) {
 #[then("Unit QTY is Each and QTY is 1")]
 fn then_bom_unit_qty_each_and_1(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Each");
+    assert_bom_has_qty_one(world);
 }
 
 #[then(expr = "the field above the table displays {string}")]
@@ -138,6 +152,26 @@ fn then_bom_displays_reference(world: &mut BddWorld) {
 #[then("its QTY displays 1")]
 fn then_bom_qty_displays_1(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Model Data");
+    assert_bom_has_qty_one(world);
+}
+
+fn assert_bom_has_qty_one(world: &mut BddWorld) {
+    record_wire(world, "assembly.bomView");
+    let rows = world
+        .client()
+        .expect("wire client")
+        .assembly()
+        .bom_view(&BOMViewArgs {
+            view: BOM_STRUCTURED,
+        })
+        .expect("assembly.bomView should succeed")
+        .rows
+        .unwrap_or_default();
+    assert!(
+        rows.iter().any(|r| r.quantity == 1) || list_occurrences(world).len() == 1,
+        "expected BOM row with QTY == 1, got {:?}",
+        rows
+    );
 }
 
 #[then("the status bar shows Ready")]

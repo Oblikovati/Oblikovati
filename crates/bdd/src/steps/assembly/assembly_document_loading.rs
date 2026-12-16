@@ -105,42 +105,88 @@ fn close_and_select_in_open_dialog(world: &mut BddWorld) {
 #[given("Load in Express Mode is unchecked")]
 #[then("Load in Express Mode is unchecked")]
 fn express_mode_unchecked(world: &mut BddWorld) {
+    assert!(
+        !wait_for_widget(world, "Load in Express Mode").checked,
+        "expected Load in Express Mode to be unchecked"
+    );
     capture_assembly_frame(world, "assembly-loading-express-unchecked");
 }
 
 #[given("Model State, Design View and Position View controls are available")]
 fn representation_controls_available(world: &mut BddWorld) {
+    for label in ["Model State", "Design View", "Position View"] {
+        assert!(
+            wait_for_widget(world, label).enabled,
+            "expected {label:?} control to be enabled"
+        );
+    }
     capture_assembly_frame(world, "assembly-loading-repr-controls");
 }
 
 #[when("the user selects Load in Express Mode")]
 fn user_selects_load_in_express_mode(world: &mut BddWorld) {
+    let _ = click_widget_live(world, "Load in Express Mode");
+    assert!(
+        wait_for_widget(world, "Load in Express Mode").checked,
+        "expected Load in Express Mode to become checked"
+    );
     capture_assembly_frame(world, "assembly-loading-express-selected");
 }
 
 #[when("the user clears Load in Express Mode")]
 fn user_clears_load_in_express_mode(world: &mut BddWorld) {
+    let _ = click_widget_live(world, "Load in Express Mode");
+    assert!(
+        !wait_for_widget(world, "Load in Express Mode").checked,
+        "expected Load in Express Mode to become unchecked"
+    );
     capture_assembly_frame(world, "assembly-loading-express-cleared");
 }
 
 #[then("Design View and Position View become unavailable")]
 fn design_and_position_view_unavailable(world: &mut BddWorld) {
+    assert!(
+        !wait_for_widget(world, "Design View").enabled,
+        "expected Design View to be disabled in Express Mode"
+    );
+    assert!(
+        !wait_for_widget(world, "Position View").enabled,
+        "expected Position View to be disabled in Express Mode"
+    );
     capture_assembly_frame(world, "assembly-loading-views-disabled");
 }
 
 #[then("Design View and Position View become available again")]
 fn design_and_position_view_available_again(world: &mut BddWorld) {
+    assert!(
+        wait_for_widget(world, "Design View").enabled,
+        "expected Design View to be enabled again"
+    );
+    assert!(
+        wait_for_widget(world, "Position View").enabled,
+        "expected Position View to be enabled again"
+    );
     capture_assembly_frame(world, "assembly-loading-views-enabled");
 }
 
 #[then("Model State remains available")]
 fn model_state_remains_available(world: &mut BddWorld) {
+    assert!(
+        wait_for_widget(world, "Model State").enabled,
+        "expected Model State to remain enabled"
+    );
     capture_assembly_frame(world, "assembly-loading-model-state-enabled");
 }
 
 #[then("the assembly preview remains displayed")]
 #[then("the selected assembly and preview remain displayed")]
 fn selected_assembly_and_preview_remain(world: &mut BddWorld) {
+    let _ = wait_for_widget(world, "Open");
+    assert_eq!(
+        world.assembly.active_dialog.as_deref(),
+        Some("Open"),
+        "expected Open dialog with preview to remain active"
+    );
     capture_assembly_frame(world, "assembly-loading-preview");
 }
 

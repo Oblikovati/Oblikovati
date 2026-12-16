@@ -34,14 +34,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Ok(spec) = self
             .workspace
             .start_command_in_repl(kind.command_id(), mode)
+            && !spec.sections.is_empty()
         {
             return spec;
         }
-        let title = match mode {
-            ToolLaunchMode::Create => kind.title().to_owned(),
-            ToolLaunchMode::Edit { .. } => format!("Edit {}", kind.title()),
-        };
-        PropertyPanelSpec::new(kind.command_id(), title)
+        kind.default_panel_spec(mode)
     }
 
     /// Route a viewport occurrence/geometry pick through [`oblikovati_gui::AssemblyViewportInteraction`].
@@ -77,14 +74,38 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let _action = rt.commit_assembly_panel(false);
     /// ```
     pub fn commit_assembly_panel(&mut self, keep_open: bool) -> Option<AssemblyViewportAction> {
+        let kind = self.assembly_viewport.active_panel()?;
+        let committed_msg = self.commit_active_assembly_tool(kind, keep_open)?;
         let action = self.assembly_viewport.commit(keep_open)?;
-        if !keep_open {
+        if keep_open {
+            if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
+                self.shell.update_property_panel(spec);
+            }
+        } else {
             self.shell.close_property_panel();
         }
-        if let AssemblyViewportAction::Commit { kind, .. } = &action {
-            self.status_message = format!("Committed {}", kind.title());
+        self.status_message = committed_msg;
+        if let Err(err) = self.sync_display_from_workspace() {
+            self.status_message = err;
         }
         Some(action)
+    }
+
+    fn commit_active_assembly_tool(
+        &mut self,
+        kind: AssemblyPanelKind,
+        keep_open: bool,
+    ) -> Option<String> {
+        if self.workspace.repl().active_tool().is_none() {
+            return Some(format!("Committed {}", kind.title()));
+        }
+        match self.workspace.commit_active_tool(keep_open) {
+            Ok(msg) => Some(msg),
+            Err(err) => {
+                self.on_panel_commit_err(err.to_string());
+                None
+            }
+        }
     }
 
     /// Cancel any active declarative assembly panel and close the property panel.

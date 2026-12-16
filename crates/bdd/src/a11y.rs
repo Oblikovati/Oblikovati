@@ -18,6 +18,8 @@ pub struct A11yNode {
     pub bounds: Option<[i16; 4]>,
     #[serde(default = "default_enabled")]
     pub enabled: bool,
+    #[serde(default)]
+    pub checked: bool,
 }
 
 impl A11yNode {
@@ -26,7 +28,7 @@ impl A11yNode {
     /// # Example
     /// ```
     /// use oblikovati_bdd::A11yNode;
-    /// let node = A11yNode { name: "OK".into(), role: "push button".into(), bounds: Some([10, 20, 40, 20]), enabled: true };
+    /// let node = A11yNode { name: "OK".into(), role: "push button".into(), bounds: Some([10, 20, 40, 20]), enabled: true, checked: false };
     /// assert_eq!(node.center(), Some([30, 30]));
     /// ```
     pub fn center(&self) -> Option<[i16; 2]> {
@@ -60,7 +62,7 @@ pub fn parse_a11y_tree_json(raw: &str) -> Result<Vec<A11yNode>, String> {
 /// # Example
 /// ```
 /// use oblikovati_bdd::{A11yNode, find_widget_by_name};
-/// let nodes = [A11yNode { name: "Apply".into(), role: "push button".into(), bounds: None, enabled: true }];
+/// let nodes = [A11yNode { name: "Apply".into(), role: "push button".into(), bounds: None, enabled: true, checked: false }];
 /// assert_eq!(find_widget_by_name(&nodes, "apply").unwrap().name, "Apply");
 /// ```
 pub fn find_widget_by_name<'a>(nodes: &'a [A11yNode], query: &str) -> Option<&'a A11yNode> {
@@ -83,7 +85,7 @@ pub fn find_widget_by_name<'a>(nodes: &'a [A11yNode], query: &str) -> Option<&'a
 /// # Example
 /// ```
 /// use oblikovati_bdd::{A11yNode, collect_accessible_text};
-/// let nodes = [A11yNode { name: "Sheet:1".into(), role: "label".into(), bounds: None, enabled: true }];
+/// let nodes = [A11yNode { name: "Sheet:1".into(), role: "label".into(), bounds: None, enabled: true, checked: false }];
 /// assert_eq!(collect_accessible_text(&nodes), "Sheet:1");
 /// ```
 pub fn collect_accessible_text(nodes: &[A11yNode]) -> String {
@@ -117,9 +119,11 @@ def walk(node, depth):
     except Exception:
         pass
     enabled = True
+    checked = False
     try:
         st = node.get_state_set()
         enabled = bool(st.contains(Atspi.StateType.ENABLED))
+        checked = bool(st.contains(Atspi.StateType.CHECKED) or st.contains(Atspi.StateType.SELECTED))
     except Exception:
         pass
     try:
@@ -130,7 +134,7 @@ def walk(node, depth):
         role = node.get_role_name() or ""
     except Exception:
         role = ""
-    out.append({"name": name, "role": role, "bounds": bounds, "enabled": enabled})
+    out.append({"name": name, "role": role, "bounds": bounds, "enabled": enabled, "checked": checked})
     try:
         count = node.get_child_count()
         for i in range(count):

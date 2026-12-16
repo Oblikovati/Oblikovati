@@ -161,6 +161,9 @@ fn create_new_file_window_opens(world: &mut BddWorld) {
 
 #[then("the template browser groups choices by document type")]
 fn template_browser_groups_by_type(world: &mut BddWorld) {
+    for group in ["Part", "Assembly", "Drawing"] {
+        let _ = wait_for_widget(world, group);
+    }
     capture_assembly_frame(world, "assembly-creation-template-groups");
 }
 
@@ -175,25 +178,33 @@ fn assembly_group_offers_standard_mm(world: &mut BddWorld) {
         .join("assembly-template-native")
         .join("Standard (mm).oad");
     assert!(tpl.is_file(), "expected Standard (mm).oad at {tpl:?}");
+    let _ = wait_for_widget(world, "Standard (mm).oad");
 }
 
 #[then("\"Standard (mm).oad\" is selected in the Assembly group")]
 fn standard_mm_selected_in_assembly_group(world: &mut BddWorld) {
     assembly_group_offers_standard_mm(world);
+    assert!(
+        wait_for_widget(world, "Standard (mm).oad").checked,
+        "expected Standard (mm).oad to be selected"
+    );
 }
 
 #[then("the template details identify the document type as Assembly")]
 fn template_details_identify_assembly(world: &mut BddWorld) {
+    let _ = wait_for_widget(world, "Assembly");
     capture_assembly_frame(world, "assembly-creation-template-details");
 }
 
 #[then("the template units are millimeter")]
 fn template_units_are_millimeter(world: &mut BddWorld) {
+    let _ = wait_for_widget(world, "mm");
     capture_assembly_frame(world, "assembly-creation-template-units");
 }
 
 #[then("the Project File field is visible")]
 fn project_file_field_visible(world: &mut BddWorld) {
+    let _ = wait_for_widget(world, "Project File");
     capture_assembly_frame(world, "assembly-creation-project-file");
 }
 

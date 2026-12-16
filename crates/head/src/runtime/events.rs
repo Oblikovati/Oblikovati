@@ -315,7 +315,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn on_panel_commit_err(&mut self, msg: String) {
+    pub(super) fn on_panel_commit_err(&mut self, msg: String) {
         self.status_message = msg.clone();
         if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
             self.shell.update_property_panel(spec);

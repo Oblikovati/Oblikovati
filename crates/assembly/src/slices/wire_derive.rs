@@ -52,10 +52,14 @@ fn handle_set_flexible_child(
     if child.is_empty() {
         return Err(wire_err(
             METHOD_ASSEMBLY_SET_FLEXIBLE_CHILD,
-            "non-empty child occurrence name",
+            format!("non-empty child occurrence name, got {:?}", args.child),
         ));
     }
-    doc.edit_occurrence_by_id(args.occurrence, |row| row.flexible = true)?;
+    doc.edit_occurrence_by_id(args.occurrence, |row| {
+        row.flexible = true;
+        row.child_transforms
+            .insert(child.to_owned(), args.transform.cells.to_vec());
+    })?;
     doc.mutate_wire_state(|st| {
         st.flexible_children
             .insert((args.occurrence, child.to_owned()), args.transform);
@@ -70,7 +74,7 @@ fn handle_substitute(doc: &mut AssemblyDocument, json: &str) -> Result<String, D
     if name.is_empty() {
         return Err(wire_err(
             METHOD_ASSEMBLY_SUBSTITUTE,
-            "non-empty substitute name",
+            format!("non-empty substitute name, got {:?}", args.name),
         ));
     }
     for src_id in sources {
@@ -91,20 +95,29 @@ fn handle_mirror_into_part(doc: &mut AssemblyDocument, json: &str) -> Result<Str
     )?;
     let normal = normalize_vec3(args.normal, "mirrorIntoPart normal")?;
     let reflect = reflection_mat4(args.origin, normal);
+    let created = mirror_source_occurrences(doc, &sources, &reflect)?;
+    encode_json(&NewOccurrencesResult {
+        created: Some(created),
+    })
+}
+
+fn mirror_source_occurrences(
+    doc: &mut AssemblyDocument,
+    sources: &[u64],
+    reflect: &[f64; 16],
+) -> Result<Vec<OccurrenceInfo>, DomainError> {
     let mut created = Vec::with_capacity(sources.len());
-    for src_id in sources {
+    for &src_id in sources {
         let base = doc
             .find_occurrence(src_id)?
             .placement()
             .map_err(|e| wire_err(METHOD_ASSEMBLY_MIRROR_INTO_PART, e))?
             .cells;
-        let mirrored = mul_mat4(&reflect, &base);
+        let mirrored = mul_mat4(reflect, &base);
         let new_id = doc.clone_occurrence_with_transform(src_id, mirrored.to_vec(), None)?;
         created.push(to_occurrence_info(doc.find_occurrence(new_id)?)?);
     }
-    encode_json(&NewOccurrencesResult {
-        created: Some(created),
-    })
+    Ok(created)
 }
 
 fn handle_shrinkwrap_create(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
@@ -118,13 +131,16 @@ fn validate_shrinkwrap_args(args: &ShrinkwrapCreateArgs) -> Result<(), DomainErr
     if args.source == 0 {
         return Err(wire_err(
             METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
-            "non-zero source document id",
+            format!("non-zero source document id, got {}", args.source),
         ));
     }
     if args.min_part_volume < 0.0 || args.max_hole_diameter < 0.0 {
         return Err(wire_err(
             METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
-            "non-negative minPartVolume and maxHoleDiameter",
+            format!(
+                "non-negative minPartVolume and maxHoleDiameter, got ({}, {})",
+                args.min_part_volume, args.max_hole_diameter
+            ),
         ));
     }
     Ok(())
@@ -135,7 +151,7 @@ fn handle_derive_create(doc: &mut AssemblyDocument, json: &str) -> Result<String
     if args.source == 0 {
         return Err(wire_err(
             METHOD_ASSEMBLY_DERIVE_CREATE,
-            "non-zero source document id",
+            format!("non-zero source document id, got {}", args.source),
         ));
     }
     let detail = push_derive_record(doc, "derive", "DerivedAssembly", args.source);
@@ -152,20 +168,29 @@ fn push_derive_record(
     doc.mutate_wire_state(|st| {
         let id = st.next_derive_id;
         st.next_derive_id = id.saturating_add(1);
-        let name = format!("{prefix}{id}");
-        let rec = StoredWireDerive {
-            id,
-            name,
-            kind: kind.into(),
-            source_document: format!("doc:{source}"),
-            linked: true,
-            saved_revision: rev.clone(),
-            current_revision: rev,
-        };
+        let rec = build_stored_derive(id, kind, format!("{prefix}{id}"), source, rev);
         let index = st.derives.len() as i64;
         st.derives.push(rec.clone());
         derive_to_feature_detail(&rec, index)
     })
+}
+
+fn build_stored_derive(
+    id: u64,
+    kind: &str,
+    name: String,
+    source: u64,
+    rev: String,
+) -> StoredWireDerive {
+    StoredWireDerive {
+        id,
+        name,
+        kind: kind.into(),
+        source_document: format!("doc:{source}"),
+        linked: true,
+        saved_revision: rev.clone(),
+        current_revision: rev,
+    }
 }
 
 fn handle_derive_status(doc: &AssemblyDocument, json: &str) -> Result<String, DomainError> {
@@ -187,18 +212,7 @@ fn handle_derive_status(doc: &AssemblyDocument, json: &str) -> Result<String, Do
 fn handle_derive_update(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
     let args: DeriveStatusArgs = decode_json(METHOD_ASSEMBLY_DERIVE_UPDATE, json)?;
     let rev = format!("rev-{}", doc.generation());
-    let updated = doc.mutate_wire_state(|st| {
-        let rec = st.derives.iter_mut().find(|d| d.id == args.id)?;
-        if !rec.linked {
-            return Some(Err(wire_err(
-                METHOD_ASSEMBLY_DERIVE_UPDATE,
-                "linked derive feature, link was already broken",
-            )));
-        }
-        rec.current_revision = rev.clone();
-        rec.saved_revision = rev;
-        Some(Ok(derive_status_dto(rec)))
-    });
+    let updated = doc.mutate_wire_state(|st| update_derive_revision(&mut st.derives, args.id, rev));
     let status = updated.ok_or_else(|| {
         wire_err(
             METHOD_ASSEMBLY_DERIVE_UPDATE,
@@ -206,6 +220,23 @@ fn handle_derive_update(doc: &mut AssemblyDocument, json: &str) -> Result<String
         )
     })??;
     encode_json(&status)
+}
+
+fn update_derive_revision(
+    derives: &mut [StoredWireDerive],
+    id: u64,
+    rev: String,
+) -> Option<Result<DeriveStatusResult, DomainError>> {
+    let rec = derives.iter_mut().find(|d| d.id == id)?;
+    if !rec.linked {
+        return Some(Err(wire_err(
+            METHOD_ASSEMBLY_DERIVE_UPDATE,
+            format!("linked derive feature, got id {id} with broken link"),
+        )));
+    }
+    rec.current_revision = rev.clone();
+    rec.saved_revision = rev;
+    Some(Ok(derive_status_dto(rec)))
 }
 
 fn handle_derive_break_link(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {

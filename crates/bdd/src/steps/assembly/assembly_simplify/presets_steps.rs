@@ -247,9 +247,13 @@ fn user_selects_no_simplification_preset(world: &mut BddWorld) {
 #[when("the user sets Max. Diagonal to \"10 mm\"")]
 fn set_max_diagonal_10(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Max. Diagonal");
-    let _ = world.tap_key("End");
+    world
+        .tap_key("End")
+        .expect("move cursor to end of Max. Diagonal");
     for _ in 0..12 {
-        let _ = world.tap_key("BackSpace");
+        world
+            .tap_key("BackSpace")
+            .expect("clear Max. Diagonal via BackSpace");
     }
     world
         .type_text("10 mm")

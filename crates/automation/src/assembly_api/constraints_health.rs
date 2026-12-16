@@ -193,11 +193,31 @@ fn constraint_recipe(
     c: &super::state::StoredConstraint,
     occurrences: &[oblikovati_model::assembly::AssemblyOccurrenceRecipe],
 ) -> oblikovati_model::assembly::AssemblyRelationshipRecipe {
-    use oblikovati_model::assembly::{AssemblyRelationshipKind, AssemblyRelationshipRecipe};
-    use oblikovati_model::assembly_constraint::{
-        AssemblyConstraintRef, AssemblyRelationshipLimits,
-    };
-    let kind = match c.kind.to_ascii_lowercase().as_str() {
+    let kind = parse_stored_constraint_kind(&c.kind);
+    let solution = parse_stored_constraint_solution(kind, &c.solution);
+    let limits = build_stored_constraint_limits(c.limits.as_ref());
+    let references = build_stored_constraint_refs(c, occurrences);
+    let inconsistent = matches!(
+        c.health.to_ascii_lowercase().as_str(),
+        "inconsistent" | "conflict" | "sick" | "overconstrained"
+    );
+    oblikovati_model::assembly::AssemblyRelationshipRecipe {
+        id: c.id,
+        name: c.name.clone(),
+        kind,
+        offset: c.value,
+        solution,
+        references,
+        suppressed: c.suppressed,
+        inconsistent,
+        limits,
+        ..Default::default()
+    }
+}
+
+fn parse_stored_constraint_kind(raw: &str) -> oblikovati_model::assembly::AssemblyRelationshipKind {
+    use oblikovati_model::assembly::AssemblyRelationshipKind;
+    match raw.to_ascii_lowercase().as_str() {
         "mate" => AssemblyRelationshipKind::Mate,
         "angle" => AssemblyRelationshipKind::Angle,
         "tangent" => AssemblyRelationshipKind::Tangent,
@@ -206,27 +226,43 @@ fn constraint_recipe(
         "motion" | "rotation" => AssemblyRelationshipKind::Rotation,
         "transitional" => AssemblyRelationshipKind::Transitional,
         _ => AssemblyRelationshipKind::Flush,
-    };
-    let solution = match (kind, c.solution.to_ascii_lowercase().as_str()) {
+    }
+}
+
+fn parse_stored_constraint_solution(
+    kind: oblikovati_model::assembly::AssemblyRelationshipKind,
+    raw: &str,
+) -> u8 {
+    use oblikovati_model::assembly::AssemblyRelationshipKind;
+    match (kind, raw.to_ascii_lowercase().as_str()) {
         (AssemblyRelationshipKind::Angle, "undirected") => 1,
         (AssemblyRelationshipKind::Angle, "explicit_reference" | "explicit") => 2,
         (AssemblyRelationshipKind::Tangent, "outside") => 1,
-        (AssemblyRelationshipKind::Insert, "aligned") => 1,
-        (AssemblyRelationshipKind::Mate, "aligned") => 1,
+        (AssemblyRelationshipKind::Insert | AssemblyRelationshipKind::Mate, "aligned") => 1,
         _ => 0,
-    };
-    let limits = c
-        .limits
-        .as_ref()
-        .map_or_else(AssemblyRelationshipLimits::default, |l| {
-            AssemblyRelationshipLimits {
-                use_resting: l.has_resting,
-                min_enabled: l.has_min,
-                min_value: l.min,
-                max_enabled: l.has_max,
-                max_value: l.max,
-            }
-        });
+    }
+}
+
+fn build_stored_constraint_limits(
+    limits: Option<&super::state::StoredConstraintLimits>,
+) -> oblikovati_model::assembly_constraint::AssemblyRelationshipLimits {
+    use oblikovati_model::assembly_constraint::AssemblyRelationshipLimits;
+    limits.map_or_else(AssemblyRelationshipLimits::default, |l| {
+        AssemblyRelationshipLimits {
+            use_resting: l.has_resting,
+            min_enabled: l.has_min,
+            min_value: l.min,
+            max_enabled: l.has_max,
+            max_value: l.max,
+        }
+    })
+}
+
+fn build_stored_constraint_refs(
+    c: &super::state::StoredConstraint,
+    occurrences: &[oblikovati_model::assembly::AssemblyOccurrenceRecipe],
+) -> Vec<oblikovati_model::assembly_constraint::AssemblyConstraintRef> {
+    use oblikovati_model::assembly_constraint::AssemblyConstraintRef;
     let occ_name = |ord: u64| -> String {
         ord.checked_sub(1)
             .and_then(|i| occurrences.get(i as usize))
@@ -249,22 +285,7 @@ fn constraint_recipe(
             plane: "YZ Plane".into(),
         });
     }
-    let inconsistent = matches!(
-        c.health.to_ascii_lowercase().as_str(),
-        "inconsistent" | "conflict" | "sick" | "overconstrained"
-    );
-    AssemblyRelationshipRecipe {
-        id: c.id,
-        name: c.name.clone(),
-        kind,
-        offset: c.value,
-        solution,
-        references,
-        suppressed: c.suppressed,
-        inconsistent,
-        limits,
-        ..Default::default()
-    }
+    references
 }
 
 fn joint_recipe(

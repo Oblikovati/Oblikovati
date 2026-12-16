@@ -86,18 +86,30 @@ fn view_to_export_offers_both(world: &mut BddWorld) {
 
 #[then("the data-to-export level choices are disabled")]
 fn export_level_choices_disabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Export all levels");
-    let _ = wait_for_widget(world, "First level children only");
+    assert!(
+        !wait_for_widget(world, "Export all levels").enabled,
+        "expected Export all levels to be disabled"
+    );
+    assert!(
+        !wait_for_widget(world, "First level children only").enabled,
+        "expected First level children only to be disabled"
+    );
 }
 
 #[then("Export all levels is selected")]
 fn export_all_levels_selected(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Export all levels");
+    assert!(
+        wait_for_widget(world, "Export all levels").checked,
+        "expected Export all levels to be selected"
+    );
 }
 
 #[then("First level children only is disabled")]
 fn first_level_children_only_disabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "First level children only");
+    assert!(
+        !wait_for_widget(world, "First level children only").enabled,
+        "expected First level children only to be disabled"
+    );
 }
 
 #[when("I cancel the export dialog")]
@@ -141,16 +153,26 @@ fn bom_export_save_window_open(world: &mut BddWorld) {
 #[then("the selected file type is a spreadsheet workbook")]
 fn selected_file_type_spreadsheet(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Save as type");
+    let _ = wait_for_widget(world, "Spreadsheet Workbook");
 }
 
 #[then("Table Name displays \"BOM\"")]
 fn table_name_displays_bom(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Table Name");
+    let _ = wait_for_widget(world, "BOM");
 }
 
 #[then("the file type list includes spreadsheet, tab-delimited text and CSV formats")]
 fn file_type_list_includes_all_formats(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Save as type");
+    let _ = click_widget_live(world, "Spreadsheet Workbook (*.xlsx)");
+    for fmt in [
+        "Spreadsheet Workbook",
+        "Tab-Delimited Text",
+        "Comma Separated",
+    ] {
+        let _ = wait_for_widget(world, fmt);
+    }
+    let _ = click_widget_live(world, "Spreadsheet Workbook (*.xlsx)");
 }
 
 #[when("I open Options")]
@@ -176,7 +198,10 @@ fn export_options_lists_checked_columns(world: &mut BddWorld) {
         "Description",
         "REV",
     ] {
-        let _ = wait_for_widget(world, col);
+        assert!(
+            wait_for_widget(world, col).checked,
+            "expected export column {col:?} to be checked"
+        );
     }
 }
 
@@ -187,19 +212,29 @@ fn spreadsheet_formatting_unchecked(world: &mut BddWorld) {
         "Force cell to Text",
         "Autofit column width",
     ] {
-        let _ = wait_for_widget(world, label);
+        assert!(
+            !wait_for_widget(world, label).checked,
+            "expected formatting option {label:?} to be unchecked"
+        );
     }
 }
 
 #[then("Starting cell displays \"A1\"")]
 fn starting_cell_displays_a1(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Starting cell");
+    let _ = wait_for_widget(world, "A1");
 }
 
 #[then("a Template field and browse control are available")]
 fn template_field_and_browse_available(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Template");
-    let _ = wait_for_widget(world, "Browse...");
+    assert!(
+        wait_for_widget(world, "Template").enabled,
+        "expected Template field to be enabled"
+    );
+    assert!(
+        wait_for_widget(world, "Browse...").enabled,
+        "expected Browse... button to be enabled"
+    );
 }
 
 #[when("I cancel Options and cancel the BOM Export window")]
@@ -218,20 +253,35 @@ fn select_tab_delimited_file_type(world: &mut BddWorld) {
 
 #[then("Table Name is disabled and Options remains available")]
 fn table_name_disabled_options_available(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Table Name");
-    let _ = wait_for_widget(world, "Options");
+    assert!(
+        !wait_for_widget(world, "Table Name").enabled,
+        "expected Table Name to be disabled for text export"
+    );
+    assert!(
+        wait_for_widget(world, "Options").enabled,
+        "expected Options to remain enabled"
+    );
 }
 
 #[then("the exported-column checkboxes are available")]
 fn exported_column_checkboxes_available(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "BOM Export Options");
-    let _ = wait_for_widget(world, "Thumbnail");
+    assert!(
+        wait_for_widget(world, "Thumbnail").enabled,
+        "expected exported-column checkbox Thumbnail to be enabled"
+    );
 }
 
 #[then("the spreadsheet formatting controls, Starting cell and Template controls are disabled")]
 fn spreadsheet_controls_disabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Starting cell");
-    let _ = wait_for_widget(world, "Template");
+    assert!(
+        !wait_for_widget(world, "Starting cell").enabled,
+        "expected Starting cell to be disabled for text export"
+    );
+    assert!(
+        !wait_for_widget(world, "Template").enabled,
+        "expected Template to be disabled for text export"
+    );
 }
 
 #[when("I uncheck Thumbnail and confirm Options")]
@@ -243,7 +293,10 @@ fn uncheck_thumbnail_and_confirm(world: &mut BddWorld) {
 
 #[then("Thumbnail remains unchecked")]
 fn thumbnail_remains_unchecked(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Thumbnail");
+    assert!(
+        !wait_for_widget(world, "Thumbnail").checked,
+        "expected Thumbnail to remain unchecked after reopening Options"
+    );
     let _ = click_widget_live(world, "Cancel");
     let _ = click_widget_live(world, "Cancel");
 }

@@ -73,40 +73,63 @@ fn handle_add_box(doc: &mut AssemblyDocument, json: &str) -> Result<String, Doma
         if args.tool_max[i] <= args.tool_min[i] {
             return Err(wire_err(
                 METHOD_ASSEMBLY_FEATURES_ADD,
-                format!("toolMax[{i}] > toolMin[{i}]"),
+                format!(
+                    "toolMax[{i}] > toolMin[{i}], got {} <= {}",
+                    args.tool_max[i], args.tool_min[i]
+                ),
             ));
         }
     }
-    push_feature(doc, "boxCut", "BoxCut", Vec::new())
+    let participants = active_participant_ids(doc, None);
+    push_feature(doc, "boxCut", "BoxCut", participants, Vec::new())
 }
 
 fn handle_add_extrude(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
     let args: AddAssemblyExtrudeArgs = decode_json(METHOD_ASSEMBLY_FEATURES_ADD_EXTRUDE, json)?;
+    validate_sketch_profile(
+        METHOD_ASSEMBLY_FEATURES_ADD_EXTRUDE,
+        args.sketch_index,
+        args.profile_index,
+    )?;
     require_positive(
         METHOD_ASSEMBLY_FEATURES_ADD_EXTRUDE,
         "distance",
         args.distance,
     )?;
     let scalars = vec![make_scalar(0, "Distance", "mm", args.distance)];
-    push_feature(doc, "extrude", "Extrusion", scalars)
+    let participants = active_participant_ids(doc, None);
+    push_feature(doc, "extrude", "Extrusion", participants, scalars)
 }
 
 fn handle_add_revolve(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
     let args: AddAssemblyRevolveArgs = decode_json(METHOD_ASSEMBLY_FEATURES_ADD_REVOLVE, json)?;
+    validate_sketch_profile(
+        METHOD_ASSEMBLY_FEATURES_ADD_REVOLVE,
+        args.sketch_index,
+        args.profile_index,
+    )?;
     require_positive(METHOD_ASSEMBLY_FEATURES_ADD_REVOLVE, "angle", args.angle)?;
     let scalars = vec![make_scalar(0, "Angle", "deg", args.angle)];
-    push_feature(doc, "revolve", "Revolution", scalars)
+    let participants = active_participant_ids(doc, None);
+    push_feature(doc, "revolve", "Revolution", participants, scalars)
 }
 
 fn handle_add_sweep(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
     let args: AddAssemblySweepArgs = decode_json(METHOD_ASSEMBLY_FEATURES_ADD_SWEEP, json)?;
-    if args.path.as_deref().is_none_or(|p| p.len() < 2) {
+    validate_sketch_profile(
+        METHOD_ASSEMBLY_FEATURES_ADD_SWEEP,
+        args.sketch_index,
+        args.profile_index,
+    )?;
+    let path_len = args.path.as_deref().map_or(0, <[_]>::len);
+    if path_len < 2 {
         return Err(wire_err(
             METHOD_ASSEMBLY_FEATURES_ADD_SWEEP,
-            "sweep path with at least 2 points",
+            format!("sweep path with at least 2 points, got {path_len}"),
         ));
     }
-    push_feature(doc, "sweep", "Sweep", Vec::new())
+    let participants = active_participant_ids(doc, None);
+    push_feature(doc, "sweep", "Sweep", participants, Vec::new())
 }
 
 fn handle_add_hole(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
@@ -117,14 +140,20 @@ fn handle_add_hole(doc: &mut AssemblyDocument, json: &str) -> Result<String, Dom
         make_scalar(0, "Diameter", "mm", args.diameter),
         make_scalar(1, "Depth", "mm", args.depth),
     ];
-    push_feature(doc, "hole", "Hole", scalars)
+    let participants = active_participant_ids(doc, None);
+    push_feature(doc, "hole", "Hole", participants, scalars)
 }
 
 fn handle_add_fillet(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
     let args: AddAssemblyFilletArgs = decode_json(METHOD_ASSEMBLY_FEATURES_ADD_FILLET, json)?;
     require_positive(METHOD_ASSEMBLY_FEATURES_ADD_FILLET, "radius", args.radius)?;
+    let participants = validate_edge_refs(
+        doc,
+        METHOD_ASSEMBLY_FEATURES_ADD_FILLET,
+        args.edges.as_deref(),
+    )?;
     let scalars = vec![make_scalar(0, "Radius", "mm", args.radius)];
-    push_feature(doc, "fillet", "Fillet", scalars)
+    push_feature(doc, "fillet", "Fillet", participants, scalars)
 }
 
 fn handle_add_chamfer(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
@@ -134,19 +163,31 @@ fn handle_add_chamfer(doc: &mut AssemblyDocument, json: &str) -> Result<String, 
         "distance",
         args.distance,
     )?;
+    let participants = validate_edge_refs(
+        doc,
+        METHOD_ASSEMBLY_FEATURES_ADD_CHAMFER,
+        args.edges.as_deref(),
+    )?;
     let scalars = vec![make_scalar(0, "Distance", "mm", args.distance)];
-    push_feature(doc, "chamfer", "Chamfer", scalars)
+    push_feature(doc, "chamfer", "Chamfer", participants, scalars)
 }
 
 fn handle_add_move_face(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
     let args: AddAssemblyMoveFaceArgs = decode_json(METHOD_ASSEMBLY_FEATURES_ADD_MOVE_FACE, json)?;
-    if args.faces.as_deref().is_none_or(<[_]>::is_empty) {
+    let faces = args.faces.as_deref().unwrap_or_default();
+    if faces.is_empty() {
         return Err(wire_err(
             METHOD_ASSEMBLY_FEATURES_ADD_MOVE_FACE,
-            "non-empty faces list",
+            "non-empty faces list, got 0 faces",
         ));
     }
-    push_feature(doc, "moveFace", "MoveFace", Vec::new())
+    let participants = validate_face_refs(doc, faces)?;
+    let scalars = vec![
+        make_scalar(0, "DX", "mm", args.translation[0]),
+        make_scalar(1, "DY", "mm", args.translation[1]),
+        make_scalar(2, "DZ", "mm", args.translation[2]),
+    ];
+    push_feature(doc, "moveFace", "MoveFace", participants, scalars)
 }
 
 fn handle_add_proxy_cut(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
@@ -154,10 +195,12 @@ fn handle_add_proxy_cut(doc: &mut AssemblyDocument, json: &str) -> Result<String
     if args.source == 0 {
         return Err(wire_err(
             METHOD_ASSEMBLY_FEATURES_ADD_PROXY_CUT,
-            "non-zero source occurrence id",
+            format!("non-zero source occurrence id, got {}", args.source),
         ));
     }
-    push_feature(doc, "proxyCut", "ProxyCut", Vec::new())
+    let _ = doc.find_occurrence(args.source)?;
+    let participants = active_participant_ids(doc, Some(args.source));
+    push_feature(doc, "proxyCut", "ProxyCut", participants, Vec::new())
 }
 
 fn handle_edit(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
@@ -279,27 +322,111 @@ fn push_feature(
     doc: &mut AssemblyDocument,
     kind: &str,
     prefix: &str,
+    participants: Vec<u64>,
     scalars: Vec<FeatureScalar>,
 ) -> Result<String, DomainError> {
-    let participants: Vec<u64> = doc.occurrences().iter().map(|o| o.session_id).collect();
     let feature = doc.mutate_wire_state(|st| {
         let id = st.next_feature_id;
         st.next_feature_id = id.saturating_add(1);
         let ordinal = st.features.iter().filter(|f| f.kind == kind).count() + 1;
-        let info = AssemblyFeatureInfo {
+        let info = build_feature_info(
             id,
-            kind: kind.into(),
-            name: format!("{prefix}{ordinal}"),
-            suppressed: false,
-            health: "healthy".into(),
-            participants: (!participants.is_empty()).then_some(participants),
-            participant_paths: None,
-            scalars: (!scalars.is_empty()).then_some(scalars),
-        };
+            kind,
+            format!("{prefix}{ordinal}"),
+            participants,
+            scalars,
+        );
         st.features.push(info.clone());
         info
     });
     encode_json(&AssemblyFeatureResult { feature })
+}
+
+fn build_feature_info(
+    id: u64,
+    kind: &str,
+    name: String,
+    participants: Vec<u64>,
+    scalars: Vec<FeatureScalar>,
+) -> AssemblyFeatureInfo {
+    AssemblyFeatureInfo {
+        id,
+        kind: kind.into(),
+        name,
+        suppressed: false,
+        health: "healthy".into(),
+        participants: (!participants.is_empty()).then_some(participants),
+        participant_paths: None,
+        scalars: (!scalars.is_empty()).then_some(scalars),
+    }
+}
+
+fn active_participant_ids(doc: &AssemblyDocument, exclude: Option<u64>) -> Vec<u64> {
+    doc.occurrences()
+        .iter()
+        .filter(|o| !o.suppressed && Some(o.session_id) != exclude)
+        .map(|o| o.session_id)
+        .collect()
+}
+
+fn validate_sketch_profile(
+    method: &str,
+    sketch_index: i64,
+    profile_index: i64,
+) -> Result<(), DomainError> {
+    if sketch_index < 0 || profile_index < 0 {
+        return Err(wire_err(
+            method,
+            format!(
+                "non-negative sketchIndex and profileIndex, got ({sketch_index}, {profile_index})"
+            ),
+        ));
+    }
+    Ok(())
+}
+
+fn validate_edge_refs(
+    doc: &AssemblyDocument,
+    method: &str,
+    edges: Option<&[AssemblyEdgeRef]>,
+) -> Result<Vec<u64>, DomainError> {
+    let Some(list) = edges.filter(|e| !e.is_empty()) else {
+        return Ok(active_participant_ids(doc, None));
+    };
+    let mut occs = Vec::new();
+    for edge in list {
+        let _ = doc.find_occurrence(edge.occurrence)?;
+        if edge.edge.trim().is_empty() {
+            return Err(wire_err(
+                method,
+                format!("non-empty edge identifier, got {:?}", edge.edge),
+            ));
+        }
+        if !occs.contains(&edge.occurrence) {
+            occs.push(edge.occurrence);
+        }
+    }
+    Ok(occs)
+}
+
+fn validate_face_refs(
+    doc: &AssemblyDocument,
+    faces: &[AssemblyFaceRef],
+) -> Result<Vec<u64>, DomainError> {
+    let mut occs = Vec::new();
+    for face in faces {
+        let _ = doc.find_occurrence(face.occurrence)?;
+        if face.face.trim().is_empty() {
+            return Err(wire_err(
+                METHOD_ASSEMBLY_FEATURES_ADD_MOVE_FACE,
+                format!("non-empty face identifier, got {:?}", face.face),
+            ));
+        }
+        if !occs.contains(&face.occurrence) {
+            occs.push(face.occurrence);
+        }
+    }
+    Ok(occs)
 }
 
 fn build_features_result(doc: &AssemblyDocument) -> AssemblyFeaturesResult {
