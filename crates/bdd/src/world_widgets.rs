@@ -120,3 +120,66 @@ pub(crate) fn widget_center(node: &A11yNode, query: &str) -> Result<[i16; 2], St
         )
     })
 }
+
+#[cfg(not(target_os = "linux"))]
+pub(crate) fn probe_non_linux_window(
+    proc: &crate::driver::AppProcess,
+    max_attempts: usize,
+) -> Result<crate::input::OsWindowInfo, String> {
+    let pid = proc.pid();
+    for _ in 0..max_attempts {
+        if let Ok(nodes) = crate::a11y::query_accessible_widgets(pid)
+            && window_info_from_a11y_nodes(pid, &nodes).is_some()
+        {
+            activate_non_linux_window(pid);
+            let refreshed = crate::a11y::query_accessible_widgets(pid).unwrap_or(nodes);
+            if let Some(info) = window_info_from_a11y_nodes(pid, &refreshed) {
+                return Ok(info);
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    Err(format!(
+        "native OS window for pid {pid} did not appear in accessibility tree within {max_attempts} polls"
+    ))
+}
+
+#[cfg(target_os = "windows")]
+fn activate_non_linux_window(pid: u32) {
+    let script = format!(
+        "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class ObkWinPos {{ [DllImport(\"user32.dll\")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int ht, uint f); [DllImport(\"user32.dll\")] public static extern bool SetForegroundWindow(IntPtr h); }}'; $p = Get-Process -Id {pid} -ErrorAction SilentlyContinue; if ($p -and $p.MainWindowHandle -ne 0) {{ [ObkWinPos]::SetWindowPos($p.MainWindowHandle, [IntPtr]::Zero, 0, 0, 0, 0, 0x0005) | Out-Null; [ObkWinPos]::SetForegroundWindow($p.MainWindowHandle) | Out-Null }}"
+    );
+    let _ = std::process::Command::new("powershell")
+        .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+        .output();
+}
+
+#[cfg(target_os = "macos")]
+fn activate_non_linux_window(pid: u32) {
+    let script = format!(
+        "var se = Application('System Events'); var p = se.processes.whose({{unixId: {pid}}}); if (p.length > 0) {{ p[0].frontmost = true; }}"
+    );
+    let _ = std::process::Command::new("osascript")
+        .args(["-l", "JavaScript", "-e", &script])
+        .output();
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
+fn activate_non_linux_window(_pid: u32) {}
+
+#[allow(dead_code)] // Called from non-Linux target branch and unit tests.
+pub(crate) fn window_info_from_a11y_nodes(
+    pid: u32,
+    nodes: &[A11yNode],
+) -> Option<crate::input::OsWindowInfo> {
+    let node = nodes.iter().find(|n| {
+        let role = n.role.to_ascii_lowercase();
+        (role.contains("window") || role == "frame") && n.bounds.is_some()
+    })?;
+    let [x, y, w, h] = node.bounds?;
+    Some(crate::input::OsWindowInfo {
+        window_id: pid,
+        title: node.name.clone(),
+        bounds: [x, y, w.max(64), h.max(64)],
+    })
+}

@@ -6,7 +6,7 @@ use super::{
     BrowserFeatureRow, CatalogCommandSearch, DeclarativeCommandWindow, DeclarativeCustomize,
     DeclarativeGuiEvent, DeclarativeModelBrowser, DeclarativeQuickAccess, DeclarativeRibbon,
     DeclarativeSoftwareUpdate, EngineDeclarativeDocks, GenericPropertyPanel, PropertyPanelEvent,
-    SoftwareUpdateSnapshot,
+    SoftwareUpdateSnapshot, assembly_panels::AssemblyPanelKind,
 };
 use crate::{GuiFrameEngine, GuiFrameOutput, GuiFrameRequest, GuiInputEvent};
 use imgui::{Key, Ui};
@@ -47,6 +47,7 @@ impl EngineDeclarativeDocks {
             customize: DeclarativeCustomize::default(),
             show_key_tips: false,
             customize_open: false,
+            active_assembly_panel: None,
             standalone_repl: CommandRepl::new(CommandCatalog::new()),
             pending_events: Vec::new(),
         }
@@ -170,7 +171,17 @@ fn draw_customize_modal(
 
 impl GuiFrameEngine {
     pub fn open_property_panel(&mut self, spec: PropertyPanelSpec) {
+        self.declarative.active_assembly_panel = None;
         self.declarative.property_panel.open(spec);
+    }
+
+    pub fn open_assembly_panel(&mut self, kind: AssemblyPanelKind, spec: PropertyPanelSpec) {
+        self.declarative.active_assembly_panel = Some(kind);
+        self.declarative.property_panel.open(spec);
+    }
+
+    pub fn active_assembly_panel(&self) -> Option<AssemblyPanelKind> {
+        self.declarative.active_assembly_panel
     }
 
     pub fn update_property_panel(&mut self, spec: PropertyPanelSpec) {
@@ -178,6 +189,7 @@ impl GuiFrameEngine {
     }
 
     pub fn close_property_panel(&mut self) {
+        self.declarative.active_assembly_panel = None;
         self.declarative.property_panel.close();
     }
 

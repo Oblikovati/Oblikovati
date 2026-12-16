@@ -49,30 +49,57 @@ impl FileChoices {
         }
     }
     fn part_rows(&mut self, ui: &Ui, views: &[String]) {
-        ui.text(format!("Model State: {PRIMARY}"));
-        self.design_view_row(ui, views);
+        let state_label = format!("Model State: {PRIMARY}");
+        ui.text(&state_label);
+        crate::accessibility::record_last_item(
+            ui,
+            crate::GuiAccessibleRole::StaticText,
+            &state_label,
+            true,
+        );
+        self.design_view_row(ui, views, true);
     }
     fn assembly_rows(&mut self, ui: &Ui, views: &[String]) {
-        ui.checkbox("Load in Express Mode", &mut self.express);
-        ui.text(format!("Model State: {PRIMARY}"));
+        crate::accessibility::checkbox(ui, "Load in Express Mode", &mut self.express, true);
+        let state_label = format!("Model State: {PRIMARY}");
+        ui.text(&state_label);
+        crate::accessibility::record_last_item(
+            ui,
+            crate::GuiAccessibleRole::StaticText,
+            &state_label,
+            true,
+        );
+        let en = !self.express;
         let _express = ui.begin_disabled(self.express);
-        self.design_view_row(ui, views);
-        ui.text(format!("Position View: {PRIMARY}"));
+        self.design_view_row(ui, views, en);
+        let pos_label = format!("Position View: {PRIMARY}");
+        ui.text(&pos_label);
+        crate::accessibility::record_last_item(
+            ui,
+            crate::GuiAccessibleRole::StaticText,
+            &pos_label,
+            en,
+        );
     }
     /// Deferring leaves nothing to resolve, so it takes the choice back as well.
     fn drawing_rows(&mut self, ui: &Ui) {
-        if ui.checkbox("Load in Defer Mode", &mut self.defer) && self.defer {
+        if crate::accessibility::checkbox(ui, "Load in Defer Mode", &mut self.defer, true)
+            && self.defer
+        {
             self.skip_unresolved = false;
         }
+        let en = !self.defer;
         let _deferred = ui.begin_disabled(self.defer);
-        ui.checkbox(SKIP_UNRESOLVED, &mut self.skip_unresolved);
+        crate::accessibility::checkbox(ui, SKIP_UNRESOLVED, &mut self.skip_unresolved, en);
     }
-    fn design_view_row(&mut self, ui: &Ui, views: &[String]) {
+    fn design_view_row(&mut self, ui: &Ui, views: &[String], enabled: bool) {
         let mut rows = vec![LAST_ACTIVE, PRIMARY];
         rows.extend(views.iter().map(String::as_str));
         let shown = rows.get(self.design_view).copied().unwrap_or(LAST_ACTIVE);
         let label = format!("Design View: {shown}");
-        if let Some(row) = crate::widget_abi::popup_choice(ui, &label, "##file-view", &rows) {
+        let chosen = crate::widget_abi::popup_choice(ui, &label, "##file-view", &rows);
+        crate::accessibility::record_button(ui, &label, enabled);
+        if let Some(row) = chosen {
             self.design_view = row;
         }
     }

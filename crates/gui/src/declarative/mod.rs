@@ -5,6 +5,7 @@
 //! declarative Ribbon / Quick Access Toolbar / Marking Menu / Customize views,
 //! and unified Model Browser feature editing.
 
+mod assembly_panel_specs;
 pub mod assembly_panels;
 pub mod catalog_chrome;
 pub mod catalog_search;
@@ -97,6 +98,7 @@ pub(crate) struct EngineDeclarativeDocks {
     pub(crate) customize: DeclarativeCustomize,
     pub(crate) show_key_tips: bool,
     pub(crate) customize_open: bool,
+    pub(crate) active_assembly_panel: Option<AssemblyPanelKind>,
     pub(crate) standalone_repl: oblikovati_command_core::CommandRepl,
     pub(crate) pending_events: Vec<DeclarativeGuiEvent>,
 }

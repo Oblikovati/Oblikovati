@@ -88,6 +88,40 @@ pub(crate) fn wait_for_widget(world: &BddWorld, query: &str) -> A11yNode {
     }
 }
 
+pub(crate) fn wait_for_widget_enabled(world: &BddWorld, query: &str, expected: bool) -> A11yNode {
+    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
+    loop {
+        if let Ok(node) = world.find_widget(query)
+            && node.enabled == expected
+        {
+            return node;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "accessible widget {query:?} did not reach enabled={expected} within {WIDGET_WAIT_TIMEOUT:?} (current: {:?})",
+            world.find_widget(query)
+        );
+        std::thread::sleep(WIDGET_POLL_INTERVAL);
+    }
+}
+
+pub(crate) fn wait_for_widget_checked(world: &BddWorld, query: &str, expected: bool) -> A11yNode {
+    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
+    loop {
+        if let Ok(node) = world.find_widget(query)
+            && node.checked == expected
+        {
+            return node;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "accessible widget {query:?} did not reach checked={expected} within {WIDGET_WAIT_TIMEOUT:?} (current: {:?})",
+            world.find_widget(query)
+        );
+        std::thread::sleep(WIDGET_POLL_INTERVAL);
+    }
+}
+
 pub(crate) fn click_widget_live(world: &mut BddWorld, query: &str) -> A11yNode {
     let _ = wait_for_widget(world, query);
     world
@@ -179,11 +213,29 @@ async fn given_saved_empty_assembly_fixture(world: &mut BddWorld, fixture: Strin
     open_assembly_fixture(world, &fixture);
 }
 
+fn close_all_open_documents(world: &BddWorld) {
+    let Ok(client) = world.client() else { return };
+    let Ok(listed) = client.documents().list() else {
+        return;
+    };
+    for doc in listed.documents.unwrap_or_default() {
+        let args = oblikovati_api::wire::CloseDocumentArgs {
+            id: doc.id,
+            force: true,
+        };
+        let _ = client.documents().close(&args);
+    }
+}
+
 #[given("Home is active with no model document open in the MCAD Software")]
 async fn given_home_active_no_document(world: &mut BddWorld) {
-    world
-        .launch_app(&[])
-        .unwrap_or_else(|e| panic!("launch live window at Home: {e}"));
+    if world.process.is_none() {
+        world
+            .launch_app(&[])
+            .unwrap_or_else(|e| panic!("launch live window at Home: {e}"));
+    } else {
+        close_all_open_documents(world);
+    }
     world.shell.active_document_id = None;
     world.shell.active_document_name = None;
     world.shell.open_documents.clear();

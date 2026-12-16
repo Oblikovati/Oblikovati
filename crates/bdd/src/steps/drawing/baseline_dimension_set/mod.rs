@@ -5,14 +5,14 @@ mod edit_steps;
 
 use crate::{
     steps::drawing::{
-        general_dimension::sheet_coords::{
-            click_until_widget, ensure_oriented_base_view, right_click_until_widget,
-            sheet_mm_to_screen,
-        },
         helpers::{
             assert_widget_absent, capture_drawing_frame, click_widget_live,
             ensure_drawing_document, list_dimensions, open_ribbon_tab, refresh_drawing_state,
             set_model_reference, wait_for_widget,
+        },
+        helpers::{
+            click_until_widget, ensure_oriented_base_view, right_click_until_widget,
+            sheet_mm_to_screen,
         },
     },
     world::BddWorld,
@@ -255,7 +255,6 @@ fn when_right_click_member_and_edit(world: &mut BddWorld) {
 #[then("the shared Edit Dimension dialog opens")]
 fn then_shared_edit_dim_opens(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Edit Dimension");
-    world.drawing.active_dialog = Some("Edit Dimension".into());
 }
 
 #[then("that member is previewed with parentheses")]
@@ -279,7 +278,6 @@ fn then_other_members_ordinary_labels(world: &mut BddWorld) {
 #[then("the dialog closes and that member remains parenthesized")]
 fn then_dialog_closes_member_parenthesized(world: &mut BddWorld) {
     assert_widget_absent(world, "Edit Dimension");
-    world.drawing.active_dialog = None;
     let dims = list_dimensions(world);
     assert!(
         dims.len() >= 2,

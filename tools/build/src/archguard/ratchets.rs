@@ -30,7 +30,7 @@ pub(crate) const MIN_BDD_STEP_BINDINGS: usize = 30_000;
 pub(crate) const MAX_LEGACY_BDD_STEP_BINDINGS: usize = 24_492;
 
 /// Non-increasing frozen ceiling on `crates/bdd-legacy` compiled Rust files (#4298, #4301..#4303 Waves 1-3).
-pub(crate) const MAX_LEGACY_BDD_FILES: usize = 1_350;
+pub(crate) const MAX_LEGACY_BDD_FILES: usize = 1_349;
 
 /// Non-increasing production `.rs` file-count ceilings on frozen `#4298` legacy surfaces.
 /// Prevents adding new production files under a `<80%` legacy coverage floor; all new work
@@ -38,9 +38,9 @@ pub(crate) const MAX_LEGACY_BDD_FILES: usize = 1_350;
 pub(crate) const FROZEN_LEGACY_SURFACES: &[(&str, Option<&str>, usize)] = &[
     ("crates/model", None, 171),
     ("crates/session", None, 168),
-    ("crates/automation", None, 379),
-    ("crates/gui", Some("declarative"), 914),
-    ("crates/head", Some("runtime"), 628),
+    ("crates/automation", None, 378),
+    ("crates/gui", Some("declarative"), 910),
+    ("crates/head", Some("runtime"), 607),
 ];
 
 /// Exact 8fdd9b04d baseline of tracked `.opd` / `.obk` CAD fixtures in the repository.

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Drawing Cucumber step modules covering all 20 `features/drawing/*` suites (#4301).
 
+pub(crate) mod canvas_coords;
 pub(crate) mod helpers;
 
 mod auxiliary_view;

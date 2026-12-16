@@ -2,9 +2,6 @@
 use super::*;
 use oblikovati_viewport::ViewportPhysicalKey;
 
-#[path = "in_place_return.rs"]
-mod in_place_return;
-
 #[test]
 fn save_notice_before_initial_gui_frame_keeps_the_requesting_document() {
     let directory = tempfile::tempdir().unwrap();

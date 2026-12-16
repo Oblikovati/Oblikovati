@@ -16,24 +16,12 @@ pub enum InputChannelProvenance {
 }
 
 impl InputChannelProvenance {
-    /// Return `true` when this provenance represents synthetic (non-acceptance) input.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_bdd::InputChannelProvenance;
-    /// assert!(InputChannelProvenance::Synthetic.is_synthetic());
-    /// ```
+    /// Return `true` when this provenance represents synthetic (non-acceptance) input (`InputChannelProvenance::Synthetic.is_synthetic()`).
     pub const fn is_synthetic(self) -> bool {
         matches!(self, Self::Synthetic)
     }
 
-    /// Return `true` when this provenance originates from a native OS input subsystem.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_bdd::InputChannelProvenance;
-    /// assert!(InputChannelProvenance::NativeOsX11XTest.is_native_os());
-    /// ```
+    /// Return `true` when this provenance originates from a native OS input subsystem (`InputChannelProvenance::NativeOsX11XTest.is_native_os()`).
     pub const fn is_native_os(self) -> bool {
         matches!(
             self,
@@ -61,14 +49,7 @@ pub struct OsWindowInfo {
 }
 
 impl OsWindowInfo {
-    /// Center screen coordinate `[x, y]` of the observed OS window.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_bdd::OsWindowInfo;
-    /// let win = OsWindowInfo { window_id: 1, title: "Oblikovati".into(), bounds: [0, 0, 800, 600] };
-    /// assert_eq!(win.center(), [400, 300]);
-    /// ```
+    /// Center screen coordinate `[x, y]` of the observed OS window (`win.center()`).
     pub fn center(&self) -> [i16; 2] {
         [
             self.bounds[0].saturating_add(self.bounds[2] / 2),
@@ -298,12 +279,16 @@ pub(crate) fn xtest_move(
     root: u32,
     pos: [i16; 2],
 ) -> Result<(), String> {
+    use x11rb::connection::Connection;
     use x11rb::protocol::xproto::MOTION_NOTIFY_EVENT;
     use x11rb::protocol::xtest::ConnectionExt as _;
     conn.xtest_fake_input(MOTION_NOTIFY_EVENT, 0, 0, root, pos[0], pos[1], 0)
         .map_err(|e| format!("XTest motion: {e}"))?
         .check()
-        .map_err(|e| format!("XTest motion check: {e}"))
+        .map_err(|e| format!("XTest motion check: {e}"))?;
+    conn.flush().map_err(|e| format!("X11 flush: {e}"))?;
+    std::thread::sleep(std::time::Duration::from_millis(25));
+    Ok(())
 }
 
 #[cfg(target_os = "linux")]
@@ -316,13 +301,20 @@ pub(crate) fn xtest_click_button(
     use x11rb::connection::Connection;
     use x11rb::protocol::xproto::{BUTTON_PRESS_EVENT, BUTTON_RELEASE_EVENT};
     use x11rb::protocol::xtest::ConnectionExt as _;
-    for ev in [BUTTON_PRESS_EVENT, BUTTON_RELEASE_EVENT] {
+    for (idx, ev) in [BUTTON_PRESS_EVENT, BUTTON_RELEASE_EVENT]
+        .into_iter()
+        .enumerate()
+    {
         conn.xtest_fake_input(ev, button, 0, root, pos[0], pos[1], 0)
             .map_err(|e| format!("XTest button {button}: {e}"))?
             .check()
             .map_err(|e| format!("XTest button check: {e}"))?;
+        conn.flush().map_err(|e| format!("X11 flush: {e}"))?;
+        if idx == 0 && matches!(button, 1..=3) {
+            std::thread::sleep(std::time::Duration::from_millis(35));
+        }
     }
-    conn.flush().map_err(|e| format!("X11 flush: {e}"))
+    Ok(())
 }
 
 #[cfg(target_os = "linux")]

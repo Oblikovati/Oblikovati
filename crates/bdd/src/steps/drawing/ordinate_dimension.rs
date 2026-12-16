@@ -3,14 +3,14 @@
 
 use crate::{
     steps::drawing::{
-        general_dimension::sheet_coords::{
-            click_until_widget, ensure_oriented_base_view, right_click_until_widget,
-            sheet_mm_to_screen,
-        },
         helpers::{
             assert_widget_absent, capture_drawing_frame, click_widget_live,
             ensure_drawing_document, list_annotations, list_views, open_ribbon_tab,
             refresh_drawing_state, set_model_reference, wait_for_widget,
+        },
+        helpers::{
+            click_until_widget, ensure_oriented_base_view, right_click_until_widget,
+            sheet_mm_to_screen,
         },
     },
     world::BddWorld,

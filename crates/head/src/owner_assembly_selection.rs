@@ -244,7 +244,7 @@ impl_desktop_owner! {
         Ok(changed)
     }
 
-    fn resolve_candidate_names(
+    pub(in crate::owner) fn resolve_candidate_names(
         &self,
         document: u64,
         candidates: &[GuiOccurrencePath],

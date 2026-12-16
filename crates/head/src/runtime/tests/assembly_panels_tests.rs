@@ -68,17 +68,20 @@ fn desktop_runtime_launches_assembly_panels_routes_picks_and_commits_or_cancels(
     assert_eq!(rt.active_assembly_panel(), None);
     assert!(!rt.shell().property_panel().is_open());
 
-    // Open BOM, Joint, Pattern, Mirror, FreeMove via start_command and Cancel via Escape.
-    for (cmd, expected) in [
-        ("Assembly.Place", AssemblyPanelKind::Place),
-        ("Assembly.Joint", AssemblyPanelKind::Joint),
-        ("Assembly.Pattern", AssemblyPanelKind::Pattern),
-        ("Assembly.Mirror", AssemblyPanelKind::Mirror),
-        ("Assembly.BOM", AssemblyPanelKind::Bom),
-        ("Assembly.FreeMove", AssemblyPanelKind::FreeMove),
-    ] {
-        rt.start_command(cmd).unwrap();
-        assert_eq!(rt.active_assembly_panel(), Some(expected));
+    // Open all declarative panels (including InPlaceEdit, Simplify, ExpressMode) and verify
+    // every panel resolves populated controls, then Cancel via Escape.
+    for &kind in AssemblyPanelKind::ALL {
+        rt.start_command(kind.command_id()).unwrap();
+        assert_eq!(rt.active_assembly_panel(), Some(kind));
+        let spec = rt
+            .shell()
+            .property_panel()
+            .active_spec()
+            .expect("open panel spec");
+        assert!(
+            spec.sections.iter().any(|s| !s.controls.is_empty()),
+            "{kind:?} panel must expose controls"
+        );
         rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
             PropertyPanelEvent::Cancel,
         ));
