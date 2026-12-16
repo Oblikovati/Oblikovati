@@ -3,14 +3,12 @@
 
 use crate::{
     steps::drawing::{
-        general_dimension::sheet_coords::{
-            ensure_oriented_base_view, right_click_until_widget, sheet_mm_to_screen,
-        },
         helpers::{
             assert_widget_absent, capture_drawing_frame, click_widget_live,
             ensure_drawing_document, list_dimensions, list_views, open_ribbon_tab,
             refresh_drawing_state, set_model_reference, wait_for_widget,
         },
+        helpers::{ensure_oriented_base_view, right_click_until_widget, sheet_mm_to_screen},
     },
     world::BddWorld,
 };
@@ -221,7 +219,6 @@ fn when_choose_edit(world: &mut BddWorld) {
 #[then("the Edit Dimension dialog opens for the selected annotation")]
 fn then_edit_dimension_dialog_opens(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Edit Dimension");
-    world.drawing.active_dialog = Some("Edit Dimension".into());
 }
 
 #[when("I choose Reference on Precision and Tolerance")]
@@ -263,7 +260,6 @@ fn when_choose_ok(world: &mut BddWorld) {
 #[then("the dialog closes and the selected annotation retains the parentheses")]
 fn then_dialog_closes_retains_parens(world: &mut BddWorld) {
     assert_widget_absent(world, "Edit Dimension");
-    world.drawing.active_dialog = None;
     let dims = list_dimensions(world);
     assert!(
         dims.len() >= 2,

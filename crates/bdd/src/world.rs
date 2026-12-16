@@ -63,8 +63,6 @@ pub struct DrawingBddState {
     pub annotation_names: Vec<String>,
     pub selected_view: Option<String>,
     pub selected_entity: Option<String>,
-    pub active_dialog: Option<String>,
-    pub last_error: Option<String>,
     pub model_reference: Option<String>,
 }
 
@@ -154,8 +152,8 @@ impl BddWorld {
         }
         #[cfg(not(target_os = "linux"))]
         if mode == LaunchMode::LiveWindowTcp {
-            self.shell.os_window = Some(probe_non_linux_window(proc));
-            self.shell.accessibility_bus_available = true;
+            self.shell.os_window = Some(probe_non_linux_window(proc, 150)?);
+            self.shell.accessibility_bus_available = crate::a11y::probe_accessibility_bus();
         }
         Ok(())
     }
@@ -448,27 +446,34 @@ fn join_normalized(root: &Path, relative: &str) -> PathBuf {
 }
 
 #[cfg(not(target_os = "linux"))]
-fn probe_non_linux_window(proc: &AppProcess) -> OsWindowInfo {
-    let nodes = crate::a11y::query_accessible_widgets(proc.pid()).unwrap_or_default();
-    window_info_from_a11y_nodes(proc.pid(), &nodes)
+fn probe_non_linux_window(proc: &AppProcess, max_attempts: usize) -> Result<OsWindowInfo, String> {
+    let pid = proc.pid();
+    for _ in 0..max_attempts {
+        if let Ok(nodes) = crate::a11y::query_accessible_widgets(pid)
+            && let Some(info) = window_info_from_a11y_nodes(pid, &nodes)
+        {
+            return Ok(info);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    Err(format!(
+        "native OS window for pid {pid} did not appear in accessibility tree within {max_attempts} polls"
+    ))
 }
 
 #[allow(dead_code)] // Called from non-Linux target branch and unit tests.
-fn window_info_from_a11y_nodes(pid: u32, nodes: &[crate::a11y::A11yNode]) -> OsWindowInfo {
-    let frame = nodes.iter().find(|n| {
+pub(crate) fn window_info_from_a11y_nodes(
+    pid: u32,
+    nodes: &[crate::a11y::A11yNode],
+) -> Option<OsWindowInfo> {
+    let node = nodes.iter().find(|n| {
         let role = n.role.to_ascii_lowercase();
         (role.contains("window") || role == "frame") && n.bounds.is_some()
-    });
-    let (bounds, title) = match frame {
-        Some(node) => {
-            let [x, y, w, h] = node.bounds.unwrap_or([0, 0, 1440, 900]);
-            ([x, y, w.max(64), h.max(64)], node.name.clone())
-        }
-        None => ([0, 0, 1440, 900], "Oblikovati".to_owned()),
-    };
-    OsWindowInfo {
+    })?;
+    let [x, y, w, h] = node.bounds?;
+    Some(OsWindowInfo {
         window_id: pid,
-        title,
-        bounds,
-    }
+        title: node.name.clone(),
+        bounds: [x, y, w.max(64), h.max(64)],
+    })
 }

@@ -206,7 +206,6 @@ fn when_click_opposite_corner(world: &mut BddWorld) {
         .click_at(pt)
         .expect("click second crop rectangle corner");
     wait_for_projected_crop(world);
-    world.drawing.active_dialog = None;
 }
 
 #[then("the command completes without a separate confirmation form")]
@@ -442,7 +441,6 @@ fn then_source_sketch_appears_beneath_crop(world: &mut BddWorld) {
 fn when_choose_edit_from_sketch_menu(world: &mut BddWorld) {
     let _ = right_click_widget_live(world, "Sketch1");
     let _ = click_widget_live(world, "Edit");
-    world.drawing.active_dialog = Some("Drawing Sketch".into());
 }
 
 #[then("the sketch environment opens and shows the circular boundary")]
@@ -456,7 +454,6 @@ fn then_sketch_environment_shows_circle(world: &mut BddWorld) {
 fn when_finish_sketch(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Finish Sketch");
     assert_widget_absent(world, "Drawing Sketch");
-    world.drawing.active_dialog = None;
 }
 
 #[then("the drawing returns with the view still cropped")]

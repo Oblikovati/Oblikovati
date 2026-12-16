@@ -30,13 +30,11 @@ fn when_select_placed_model_view(world: &mut BddWorld) {
     let base = ensure_overlay_base(world);
     click_overlay_base_on_sheet(world);
     world.drawing.selected_view = Some(base);
-    world.drawing.active_dialog = Some("Overlay View".into());
 }
 
 #[then("the Overlay View form opens")]
 fn then_overlay_form_opens(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Overlay View");
-    world.drawing.active_dialog = Some("Overlay View".into());
 }
 
 #[then("it offers model state and design view representation lists")]

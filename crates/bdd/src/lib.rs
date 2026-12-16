@@ -28,6 +28,8 @@ pub mod world;
 mod world_widgets;
 
 #[cfg(test)]
+mod report_tests;
+#[cfg(test)]
 mod unit_tests;
 
 pub use a11y::{
@@ -119,8 +121,25 @@ fn run_area_scenarios_for(area: BddArea, feature_filter: Option<&str>) -> Result
         &bin,
     )?;
     let after = inspect_checkout_revision(&checkout_root);
-    maybe_write_area_reports(report_dir.as_deref(), &run.report, &before, &after)?;
+    finalize_area_reports(report_dir.as_deref(), &run.report, &before, &after)?;
     run.error.map_or(Ok(()), Err)
+}
+
+fn finalize_area_reports(
+    report_dir: Option<&Path>,
+    summary: &BddRunReport,
+    before: &CheckoutRevisionState,
+    after: &CheckoutRevisionState,
+) -> Result<(), String> {
+    let source_changed = before != after;
+    maybe_write_area_reports(report_dir, summary, before, after, source_changed)?;
+    if source_changed {
+        return Err(format!(
+            "BDD scenario source checkout {} changed during run (before={before:?}, after={after:?}); results are invalid",
+            before.root.display()
+        ));
+    }
+    Ok(())
 }
 
 /// Run the fast step-binding diagnostic for `area`, writing `step-bindings.json` to `OBK_BDD_REPORTS`.
@@ -289,22 +308,26 @@ fn run_cucumber_with_report_files(
     provenance_err: &Arc<Mutex<Option<String>>>,
     recorded_provenance: &Arc<Mutex<Vec<RecordedInput>>>,
 ) -> Result<CucumberRunStats, String> {
-    std::fs::create_dir_all(report_dir)
-        .map_err(|e| format!("create report dir {}: {e}", report_dir.display()))?;
-    let json_file = create_report_file(&report_dir.join("cucumber.json"))?;
-    let junit_file = create_report_file(&report_dir.join("junit.xml"))?;
+    report::claim_report_dir(report_dir)?;
+    let staging = tempfile::tempdir_in(report_dir)
+        .map_err(|e| format!("create report staging dir in {}: {e}", report_dir.display()))?;
+    let json_path = staging.path().join("cucumber.json");
+    let junit_path = staging.path().join("junit.xml");
     let writer = writer::Basic::stdout()
         .summarized()
-        .tee::<BddWorld, _>(writer::Json::for_tee(json_file))
-        .tee::<BddWorld, _>(writer::JUnit::for_tee(junit_file, 1))
+        .tee::<BddWorld, _>(writer::Json::for_tee(create_report_file(&json_path)?))
+        .tee::<BddWorld, _>(writer::JUnit::for_tee(create_report_file(&junit_path)?, 1))
         .normalized();
-    Ok(run_cucumber_with_writer(
+    let stats = run_cucumber_with_writer(
         feature_root,
         targets,
         writer,
         provenance_err,
         recorded_provenance,
-    ))
+    );
+    report::merge_cucumber_json_file(report_dir, &json_path)?;
+    report::merge_junit_xml_file(report_dir, &junit_path)?;
+    Ok(stats)
 }
 
 fn run_cucumber_with_writer<W>(
@@ -381,12 +404,12 @@ fn maybe_write_area_reports(
     summary: &BddRunReport,
     before: &CheckoutRevisionState,
     after: &CheckoutRevisionState,
+    source_changed: bool,
 ) -> Result<(), String> {
     let Some(dir) = report_dir else {
         return Ok(());
     };
     write_bdd_run_report(dir, summary)?;
-    let source_changed = before != after;
     write_source_revision(dir, before, after, source_changed)?;
     Ok(())
 }

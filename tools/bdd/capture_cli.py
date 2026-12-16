@@ -190,8 +190,10 @@ class NativeCargoRun:
 
 def runner_test_name(area: str) -> str:
     """Return the native test function name for a BDD area; example: runner_test_name('sketch')."""
-    if area not in ("application", "sketch", "solid-model"):
-        raise ValueError(f"scenario area {area!r}: expected application, sketch, or solid-model")
+    if area not in ("application", "sketch", "solid-model", "drawing"):
+        raise ValueError(
+            f"scenario area {area!r}: expected application, sketch, solid-model, or drawing"
+        )
     return (
         "sketch_scenarios_use_the_native_window"
         if area == "sketch"

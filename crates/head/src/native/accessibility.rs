@@ -72,14 +72,7 @@ impl NativeHeadWindow {
         state: (bool, bool),
         prompt: Option<&oblikovati_gui::GuiClosePrompt>,
     ) {
-        #[cfg(target_os = "macos")]
-        if let (Some(accessibility), Some(ViewportEvent::Focus(is_focused))) =
-            (self.accessibility.as_mut(), event)
-        {
-            accessibility.set_focus(*is_focused);
-        }
-        #[cfg(not(target_os = "macos"))]
-        let _ = event;
+        self.sync_accessibility_focus(event);
         let (popup, focused) = state;
         let mut context = requests::RequestContext {
             view: &mut self.view,
@@ -95,6 +88,18 @@ impl NativeHeadWindow {
             context.apply(request);
         }
     }
+
+    #[cfg(target_os = "macos")]
+    fn sync_accessibility_focus(&mut self, event: Option<&ViewportEvent>) {
+        if let (Some(accessibility), Some(ViewportEvent::Focus(is_focused))) =
+            (self.accessibility.as_mut(), event)
+        {
+            accessibility.set_focus(*is_focused);
+        }
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "windows"))]
+    fn sync_accessibility_focus(&mut self, _event: Option<&ViewportEvent>) {}
 
     #[cfg(target_os = "linux")]
     fn publish_accessibility_semantics(&mut self, semantics: FrameSemantics, focused: bool) {

@@ -53,7 +53,6 @@ pub(super) fn open_overlay_form(world: &mut BddWorld, is_edit: bool) {
         click_overlay_base_on_sheet(world);
     }
     let _ = wait_for_widget(world, "Overlay View");
-    world.drawing.active_dialog = Some("Overlay View".into());
 }
 
 pub(super) fn set_overlay_display_wire(world: &mut BddWorld, tangent: bool) {
@@ -90,5 +89,4 @@ pub(super) fn set_overlay_label_wire(world: &mut BddWorld, show_label: bool) {
 pub(super) fn confirm_overlay_editor(world: &mut BddWorld) {
     let _ = click_widget_live(world, "OK");
     refresh_drawing_state(world);
-    world.drawing.active_dialog = None;
 }

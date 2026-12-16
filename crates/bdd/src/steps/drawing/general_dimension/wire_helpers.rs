@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Shared black-box wire and live-canvas helpers for the `general_dimension` drawing BDD suite.
 
-use super::sheet_coords::{click_menu_item_live, sheet_mm_to_screen};
+use crate::steps::drawing::helpers::{click_menu_item_live, sheet_mm_to_screen};
 use crate::{
     steps::drawing::helpers::{
         click_widget_live, ensure_base_view, record_wire, refresh_drawing_state, wait_for_widget,

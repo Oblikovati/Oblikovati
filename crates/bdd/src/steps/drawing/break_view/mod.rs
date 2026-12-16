@@ -101,5 +101,4 @@ pub(super) fn open_break_form(world: &mut BddWorld, target_view: &str) {
         .expect("click target view on sheet for Break");
     let _ = wait_for_widget(world, "Propagate to parent view");
     world.drawing.selected_view = Some(target_view.into());
-    world.drawing.active_dialog = Some("Break".into());
 }

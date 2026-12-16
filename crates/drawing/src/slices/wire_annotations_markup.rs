@@ -181,18 +181,9 @@ fn handle_add_hole_notes(
     let args: AddHoleNotesArgs = decode_json(METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_NOTES, json)?;
     require_hole_note_quantity(&args.quantity)?;
     let view = find_view(doc, doc.active_sheet(), &args.view_name)?.clone();
-    let holes = unique_arcs(&extract_view_geometry(&view, source_part)?);
-    let first = holes.first().copied().ok_or_else(|| {
-        wire_err(
-            "addHoleNotes",
-            format!(
-                "view {:?} with at least one circular hole curve, found 0",
-                view.name
-            ),
-        )
-    })?;
+    let (first, count) = first_hole_arc(&view, source_part)?;
     let diam = 2.0 * first.radius_mm / safe_scale(view.scale);
-    let tag = format_hole_note_tag(&args.format, &args.quantity, diam, holes.len());
+    let tag = format_hole_note_tag(&args.format, &args.quantity, diam, count);
     let name = next_markup_name(doc, &args.name, "HN");
     let mut m = placed_markup(
         name,
@@ -202,8 +193,25 @@ fn handle_add_hole_notes(
         tag,
         2,
     );
-    m.row_count = holes.len();
+    m.row_count = count;
     store_markup(doc, "addHoleNotes", m)
+}
+
+fn first_hole_arc(
+    view: &DrawingBaseViewDefinition,
+    source_part: Option<&EvaluatedPart>,
+) -> Result<(ViewArc, usize), DomainError> {
+    let holes = unique_arcs(&extract_view_geometry(view, source_part)?);
+    let first = holes.first().copied().ok_or_else(|| {
+        wire_err(
+            "addHoleNotes",
+            format!(
+                "view {:?} with at least one circular hole curve, found 0",
+                view.name
+            ),
+        )
+    })?;
+    Ok((first, holes.len()))
 }
 
 fn require_hole_note_quantity(quantity: &str) -> Result<(), DomainError> {
@@ -237,15 +245,7 @@ fn handle_add_chamfer_note(
     json: &str,
 ) -> Result<String, DomainError> {
     let args: AddChamferNoteArgs = decode_json(METHOD_DRAWING_ANNOTATIONS_ADD_CHAMFER_NOTE, json)?;
-    if args.edge_a.is_empty() || args.edge_b.is_empty() {
-        return Err(wire_err(
-            "addChamferNote",
-            format!(
-                "non-empty edge keys (edgeA, edgeB), got edgeA={:?}, edgeB={:?}",
-                args.edge_a, args.edge_b
-            ),
-        ));
-    }
+    require_chamfer_edges(&args.edge_a, &args.edge_b)?;
     let view = find_view(doc, doc.active_sheet(), &args.view_name)?.clone();
     let geom = extract_view_geometry(&view, source_part)?;
     let (pos, tag) = derive_chamfer_callout(&view, &geom, &args.edge_a, &args.edge_b)?;
@@ -259,6 +259,16 @@ fn handle_add_chamfer_note(
         2,
     );
     store_markup(doc, "addChamferNote", markup)
+}
+
+fn require_chamfer_edges(edge_a: &str, edge_b: &str) -> Result<(), DomainError> {
+    if !edge_a.is_empty() && !edge_b.is_empty() {
+        return Ok(());
+    }
+    Err(wire_err(
+        "addChamferNote",
+        format!("non-empty edge keys (edgeA, edgeB), got edgeA={edge_a:?}, edgeB={edge_b:?}"),
+    ))
 }
 
 fn derive_chamfer_callout(
@@ -355,15 +365,7 @@ fn derive_bend_from_segments(
     scale: f64,
 ) -> Result<([f64; 2], String), DomainError> {
     let segs = all_straight_segments(geom);
-    let Some(idx) = resolve_key_index(bend_edge, segs.len()) else {
-        return Err(wire_err(
-            "addBendNote",
-            format!(
-                "view {:?} with projected bend geometry for bendEdge={bend_edge:?}, found 0 curves",
-                view.name
-            ),
-        ));
-    };
+    let idx = resolve_bend_segment_index(view, &segs, bend_edge)?;
     let seg = segs[idx];
     let dir = if seg.end[1] >= seg.start[1] {
         "UP"
@@ -376,6 +378,22 @@ fn derive_bend_from_segments(
         seg.midpoint(),
         format!("{dir} {angle_deg:.1}° R{radius_mm:.2}"),
     ))
+}
+
+fn resolve_bend_segment_index(
+    view: &DrawingBaseViewDefinition,
+    segs: &[ViewSegment],
+    bend_edge: &str,
+) -> Result<usize, DomainError> {
+    resolve_key_index(bend_edge, segs.len()).ok_or_else(|| {
+        wire_err(
+            "addBendNote",
+            format!(
+                "view {:?} with projected bend geometry for bendEdge={bend_edge:?}, found 0 curves",
+                view.name
+            ),
+        )
+    })
 }
 
 fn bend_angle_from_neighbors(segs: &[ViewSegment], idx: usize) -> f64 {

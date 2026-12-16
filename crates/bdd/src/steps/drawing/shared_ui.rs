@@ -15,19 +15,16 @@ fn given_isolated_settings_profile(_world: &mut BddWorld) {
 #[when("I press Escape")]
 fn when_press_escape(world: &mut BddWorld) {
     world.tap_key("Escape").expect("press Escape via OS input");
-    world.drawing.active_dialog = None;
 }
 
 #[when("I click OK")]
 fn when_click_ok(world: &mut BddWorld) {
     let _ = click_widget_live(world, "OK");
-    world.drawing.active_dialog = None;
 }
 
 #[when("I cancel the dialog")]
 fn when_cancel_dialog(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Cancel");
-    world.drawing.active_dialog = None;
 }
 
 #[then("OK is disabled")]

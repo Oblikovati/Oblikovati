@@ -46,7 +46,6 @@ fn then_prompts_select_view_to_slice(world: &mut BddWorld) {
 fn then_slice_form_opens(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Slice");
     let _ = wait_for_widget(world, "Select Sketch");
-    world.drawing.active_dialog = Some("Slice".into());
 }
 
 #[then("the software prompts for a view sketch in a related view")]
@@ -86,7 +85,6 @@ fn given_start_slice_and_select_base_view(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Slice");
     click_view_on_sheet(world, &base);
     world.drawing.selected_view = Some(base);
-    world.drawing.active_dialog = Some("Slice".into());
 }
 
 #[given("the Slice form is open and no slice-line sketch has been accepted")]

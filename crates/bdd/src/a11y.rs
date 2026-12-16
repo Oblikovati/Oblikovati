@@ -226,43 +226,61 @@ function run(argv) {
 pub fn query_accessible_widgets(pid: u32) -> Result<Vec<A11yNode>, String> {
     #[cfg(target_os = "linux")]
     {
-        run_a11y_probe(
-            "python3",
-            &["-c", ATSPI_PROBE_SCRIPT, &pid.to_string()],
-            "AT-SPI",
-            pid,
-        )
+        query_linux_widgets(pid)
     }
     #[cfg(target_os = "windows")]
     {
-        let script = format!("& {{ {WINDOWS_UIA_PROBE_SCRIPT} }} -TargetPid {pid}");
-        run_a11y_probe(
-            "powershell",
-            &["-NoProfile", "-NonInteractive", "-Command", &script],
-            "UI Automation",
-            pid,
-        )
+        query_windows_widgets(pid)
     }
     #[cfg(target_os = "macos")]
     {
-        run_a11y_probe(
-            "osascript",
-            &[
-                "-l",
-                "JavaScript",
-                "-e",
-                MACOS_A11Y_PROBE_SCRIPT,
-                &pid.to_string(),
-            ],
-            "macOS Accessibility",
-            pid,
-        )
+        query_macos_widgets(pid)
     }
     #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
     {
         let _ = pid;
-        Err("accessible widget discovery is not supported on this platform".into())
+        Err(format!(
+            "accessible widget discovery is not supported on OS {:?}: expected linux, windows, or macos",
+            std::env::consts::OS
+        ))
     }
+}
+
+#[cfg(target_os = "linux")]
+fn query_linux_widgets(pid: u32) -> Result<Vec<A11yNode>, String> {
+    run_a11y_probe(
+        "python3",
+        &["-c", ATSPI_PROBE_SCRIPT, &pid.to_string()],
+        "AT-SPI",
+        pid,
+    )
+}
+
+#[cfg(target_os = "windows")]
+fn query_windows_widgets(pid: u32) -> Result<Vec<A11yNode>, String> {
+    let script = format!("& {{ {WINDOWS_UIA_PROBE_SCRIPT} }} -TargetPid {pid}");
+    run_a11y_probe(
+        "powershell",
+        &["-NoProfile", "-NonInteractive", "-Command", &script],
+        "UI Automation",
+        pid,
+    )
+}
+
+#[cfg(target_os = "macos")]
+fn query_macos_widgets(pid: u32) -> Result<Vec<A11yNode>, String> {
+    run_a11y_probe(
+        "osascript",
+        &[
+            "-l",
+            "JavaScript",
+            "-e",
+            MACOS_A11Y_PROBE_SCRIPT,
+            &pid.to_string(),
+        ],
+        "macOS Accessibility",
+        pid,
+    )
 }
 
 /// Backwards-compatible alias for [`query_accessible_widgets`].
@@ -313,20 +331,25 @@ pub(crate) fn probe_accessibility_bus() -> bool {
     }
     #[cfg(target_os = "macos")]
     {
-        Command::new("osascript")
-            .args([
-                "-l",
-                "JavaScript",
-                "-e",
-                "ObjC.import('ApplicationServices'); $.AXIsProcessTrusted() ? '1' : '0'",
-            ])
-            .output()
-            .is_ok_and(|o| o.status.success() && String::from_utf8_lossy(&o.stdout).trim() == "1")
+        probe_macos_accessibility()
     }
     #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
     {
         false
     }
+}
+
+#[cfg(target_os = "macos")]
+fn probe_macos_accessibility() -> bool {
+    Command::new("osascript")
+        .args([
+            "-l",
+            "JavaScript",
+            "-e",
+            "ObjC.import('ApplicationServices'); $.AXIsProcessTrusted() ? '1' : '0'",
+        ])
+        .output()
+        .is_ok_and(|o| o.status.success() && String::from_utf8_lossy(&o.stdout).trim() == "1")
 }
 
 #[cfg(test)]

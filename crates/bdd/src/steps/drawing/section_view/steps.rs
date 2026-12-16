@@ -73,13 +73,11 @@ fn right_click_and_continue(world: &mut BddWorld) {
         .right_click_at(center)
         .expect("open section line menu");
     let _ = click_widget_live(world, "Continue");
-    world.drawing.active_dialog = Some("Section View".into());
 }
 
 #[then("the Section View form opens")]
 fn verify_section_view_form_opens(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Section View");
-    world.drawing.active_dialog = Some("Section View".into());
 }
 
 #[then("a lettered cutting indicator with direction arrows and a section preview appear")]
@@ -241,7 +239,6 @@ fn double_click_section_browser_entry(world: &mut BddWorld) {
     world
         .double_click_at(pt)
         .unwrap_or_else(|e| panic!("double-click section view {} at {pt:?}: {e}", sec.name));
-    world.drawing.active_dialog = Some("Drawing View".into());
 }
 
 #[then("the Drawing View editor opens with the section identifier and scale")]

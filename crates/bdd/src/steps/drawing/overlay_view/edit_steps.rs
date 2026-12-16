@@ -97,7 +97,6 @@ fn given_overlay_has_tangent_enabled(world: &mut BddWorld) {
 fn when_clear_tangent_and_cancel(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Tangent Edges");
     let _ = click_widget_live(world, "Cancel");
-    world.drawing.active_dialog = None;
 }
 
 #[given("the user starts another Overlay and selects the same parent view")]
@@ -120,7 +119,6 @@ fn given_another_overlay_open(world: &mut BddWorld) {
 #[when("I choose Cancel in the Overlay View form")]
 fn when_cancel_overlay_form(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Cancel");
-    world.drawing.active_dialog = None;
 }
 
 #[then("the form closes without adding another overlay browser entry")]

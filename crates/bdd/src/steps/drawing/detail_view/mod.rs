@@ -54,7 +54,6 @@ pub(super) fn double_click_last_detail_browser(world: &mut BddWorld, fallback: &
             .to_owned()
     };
     let _ = double_click_widget_live(world, &target);
-    world.drawing.active_dialog = Some("Drawing View".into());
 }
 
 pub(super) fn place_top_base_wire(
@@ -137,7 +136,6 @@ pub(super) fn create_detail_wire(
         })
         .expect("drawingViews.addDetail should succeed");
     refresh_drawing_state(world);
-    world.drawing.active_dialog = None;
     res.view
 }
 

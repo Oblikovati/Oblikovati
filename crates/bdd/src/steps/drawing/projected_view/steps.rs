@@ -174,7 +174,6 @@ fn verify_style_choices_enabled(world: &mut BddWorld) {
 fn cancel_drawing_view_editor_explicit(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Cancel");
     assert_widget_absent(world, "Drawing View");
-    world.drawing.active_dialog = None;
 }
 
 #[then("the sheet remains visible with the projected view")]
@@ -310,7 +309,6 @@ fn choose_unshaded_outline_and_confirm(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Hidden Line");
     let _ = click_widget_live(world, "OK");
     assert_widget_absent(world, "Drawing View");
-    world.drawing.active_dialog = None;
     refresh_drawing_state(world);
 }
 

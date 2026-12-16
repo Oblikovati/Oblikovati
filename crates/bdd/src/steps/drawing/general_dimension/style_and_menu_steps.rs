@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber step definitions for placed dimension menus, arrowheads, Move Dimension, Linear Sum, and Rotated.
 
-use super::sheet_coords::{
-    click_menu_item_live, click_until_widget, right_click_until_widget, sheet_mm_to_screen,
-};
 use super::wire_helpers::{
     LINEAR_DIM_TEXT_MM, click_checkbox_live, click_dialog_button, click_edge_twice,
     double_click_until_dialog, pick_edge_screen, place_linear_dim_wire, select_combo_option,
     view_center_screen,
+};
+use crate::steps::drawing::helpers::{
+    click_menu_item_live, click_until_widget, right_click_until_widget, sheet_mm_to_screen,
 };
 use crate::{
     steps::drawing::helpers::{
@@ -87,7 +87,6 @@ fn given_apply_fits_linear_and_one_decimal(world: &mut BddWorld) {
     click_menu_item_live(world, "Precision");
     click_menu_item_live(world, "0.1");
     refresh_drawing_state(world);
-    world.drawing.active_dialog = None;
 }
 
 #[given("a selected linear dimension displays its nominal value to one decimal place")]
@@ -207,7 +206,6 @@ fn when_select_incompatible_view(world: &mut BddWorld) {
 #[then("a message reports that valid attachment points could not be found")]
 fn then_move_error_message(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Move Dimension to New View");
-    world.drawing.active_dialog = Some("Move Dimension to New View".into());
 }
 
 #[then("the dimension remains visible at its original location")]
@@ -222,7 +220,6 @@ fn then_dim_remains_original_location(world: &mut BddWorld) {
 #[when("I dismiss the message with Cancel")]
 fn when_dismiss_move_error_cancel(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Cancel");
-    world.drawing.active_dialog = None;
 }
 
 #[then("the drawing is visible again")]
@@ -242,7 +239,6 @@ fn when_edit_1st_arrowhead(world: &mut BddWorld) {
 fn then_change_arrowhead_opens(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Change Arrowhead");
     let _ = wait_for_widget(world, "OK");
-    world.drawing.active_dialog = Some("Change Arrowhead".into());
 }
 
 #[then("the list includes By Style, Open, Blank, Closed, Filled, Circle, None and dot styles")]
@@ -269,7 +265,6 @@ fn then_first_arrowhead_previews_open(world: &mut BddWorld) {
 #[when("I confirm the palette")]
 fn when_confirm_arrowhead_palette(world: &mut BddWorld) {
     let _ = click_widget_live(world, "OK");
-    world.drawing.active_dialog = None;
 }
 
 #[then("the palette closes and the changed arrowhead remains on the dimension")]

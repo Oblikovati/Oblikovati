@@ -10,11 +10,11 @@ mod steps;
 
 use crate::{
     steps::drawing::{
-        general_dimension::sheet_coords::{right_click_until_widget, sheet_mm_to_screen},
         helpers::{
             click_widget_live, ensure_drawing_document, list_annotations, open_ribbon_tab,
             refresh_drawing_state, wait_for_widget,
         },
+        helpers::{right_click_until_widget, sheet_mm_to_screen},
     },
     world::BddWorld,
 };

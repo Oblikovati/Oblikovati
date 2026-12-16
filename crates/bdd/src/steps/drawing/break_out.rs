@@ -4,68 +4,15 @@
 use crate::{
     steps::drawing::helpers::{
         capture_drawing_frame, click_widget_live, ensure_base_view, ensure_drawing_document,
-        expand_sheet_browser, list_sheets, list_views, open_ribbon_tab, right_click_widget_live,
-        wait_for_widget,
+        expand_sheet_browser, list_views, open_ribbon_tab, right_click_widget_live,
+        sheet_mm_to_screen, wait_for_widget,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 
-fn workspace_rect_px(world: &BddWorld) -> [f32; 4] {
-    let nodes = world.query_widgets().unwrap_or_default();
-    let status = nodes
-        .iter()
-        .find(|n| n.role == "status bar")
-        .and_then(|n| n.bounds);
-    let ribbon = nodes
-        .iter()
-        .find(|n| n.name == "Ribbon")
-        .and_then(|n| n.bounds);
-    let tree_right = nodes
-        .iter()
-        .filter(|n| n.role == "tree item")
-        .filter_map(|n| n.bounds.map(|b| f32::from(b[0] + b[2])))
-        .fold(0.0_f32, f32::max);
-    let (win_left, win_right, bottom) = status.map_or((240.0, 1680.0, 942.0), |b| {
-        (
-            f32::from(b[0]),
-            f32::from(b[0] + b[2]),
-            f32::from(b[1]) - 24.0,
-        )
-    });
-    let top = ribbon.map_or(239.0, |b| f32::from(b[1] + b[3]));
-    let left = if tree_right > win_left {
-        tree_right + 8.0
-    } else {
-        win_left + 360.0
-    };
-    [left, top, win_right, bottom]
-}
-
-fn active_sheet_rect_px(world: &BddWorld) -> ([f32; 2], [f32; 2], [f64; 2]) {
-    let [left, top, win_right, bottom] = workspace_rect_px(world);
-    let dims = list_sheets(world)
-        .into_iter()
-        .find(|s| s.active)
-        .map_or([420.0, 297.0], |s| {
-            [s.width_mm.max(1.0), s.height_mm.max(1.0)]
-        });
-    let ratio = dims[0] / dims[1];
-    let w = f64::from((win_right - left - 24.0).max(1.0))
-        .min(f64::from((bottom - top - 24.0).max(1.0)) * ratio) as f32;
-    let h = (f64::from(w) / ratio) as f32;
-    let min = [
-        left + (win_right - left - w) * 0.5,
-        top + (bottom - top - h) * 0.5,
-    ];
-    (min, [min[0] + w, min[1] + h], dims)
-}
-
 pub(crate) fn sheet_mm_to_screen_live(world: &BddWorld, mm: [f64; 2]) -> [i16; 2] {
-    let (min_px, max_px, dims) = active_sheet_rect_px(world);
-    let x = min_px[0] + (mm[0] / dims[0]) as f32 * (max_px[0] - min_px[0]);
-    let y = max_px[1] - (mm[1] / dims[1]) as f32 * (max_px[1] - min_px[1]);
-    [x.round() as i16, y.round() as i16]
+    sheet_mm_to_screen(world, mm)
 }
 
 fn ensure_breakout_base_view(world: &mut BddWorld) -> String {
@@ -105,7 +52,6 @@ fn when_select_placed_view(world: &mut BddWorld) {
 fn then_view_owned_sketch_starts(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Drawing Sketch");
     let _ = wait_for_widget(world, "Finish Sketch");
-    world.drawing.active_dialog = Some("Drawing Sketch".into());
 }
 
 #[when("I draw a closed circle and finish the sketch")]
@@ -128,7 +74,6 @@ fn when_draw_circle_and_finish_sketch(world: &mut BddWorld) {
 fn then_break_out_form_opens_with_circle(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Break Out");
     let _ = wait_for_widget(world, "Depth Mode");
-    world.drawing.active_dialog = Some("Break Out".into());
     capture_drawing_frame(world, "breakout-profile-selected");
 }
 
@@ -158,7 +103,6 @@ fn given_break_out_form_is_open(world: &mut BddWorld) {
     }
     let _ = wait_for_widget(world, "Break Out");
     let _ = wait_for_widget(world, "Depth Mode");
-    world.drawing.active_dialog = Some("Break Out".into());
 }
 
 #[then("the boundary sketch remains available under the view in the drawing browser")]
@@ -190,7 +134,6 @@ fn given_view_has_closed_circular_sketch(world: &mut BddWorld) {
 fn then_form_opens_with_circular_profile_highlighted(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Break Out");
     let _ = wait_for_widget(world, "Depth Mode");
-    world.drawing.active_dialog = Some("Break Out".into());
     capture_drawing_frame(world, "breakout-circular-highlight");
 }
 
@@ -227,7 +170,6 @@ fn then_ok_is_enabled(world: &mut BddWorld) {
 #[when("I choose Cancel")]
 fn when_choose_cancel(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Cancel");
-    world.drawing.active_dialog = None;
 }
 
 #[then("Cancel is enabled")]
@@ -254,7 +196,6 @@ fn given_select_sketch_and_start_break_out(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Sketch1");
     open_ribbon_tab(world, "Place Views");
     let _ = click_widget_live(world, "Break Out");
-    world.drawing.active_dialog = Some("Break Out".into());
 }
 
 #[when("I choose Through Part as the depth mode")]
@@ -322,7 +263,6 @@ fn given_create_through_part_break_out(world: &mut BddWorld) {
     when_choose_through_part(world);
     when_select_edge_of_projected_part(world);
     let _ = click_widget_live(world, "OK");
-    world.drawing.active_dialog = None;
 }
 
 #[given("the view has a Break Out created with Through Part depth")]
@@ -346,7 +286,6 @@ fn then_menu_offers_edit_and_repeat_break_out(world: &mut BddWorld) {
 #[when("I choose Edit Break Out")]
 fn when_choose_edit_break_out(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Edit Break Out");
-    world.drawing.active_dialog = Some("Break Out".into());
 }
 
 #[then("the Break Out form opens with Through Part selected")]

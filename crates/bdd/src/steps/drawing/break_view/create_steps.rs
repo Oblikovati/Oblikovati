@@ -49,7 +49,6 @@ fn select_projected_view_for_break(world: &mut BddWorld) {
 fn verify_break_form_opens_with_start_prompt(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Propagate to parent view");
     let _ = wait_for_widget(world, "start point of material to be removed");
-    world.drawing.active_dialog = Some("Break".into());
 }
 
 #[then("the form offers style, orientation, display, gap, symbols and propagation controls")]
@@ -112,7 +111,6 @@ fn select_second_boundary_point(world: &mut BddWorld) {
         .click_at(view_screen_point(world, &target, 15.0, 0.0))
         .expect("click second break boundary point");
     refresh_drawing_state(world);
-    world.drawing.active_dialog = None;
 }
 
 #[then("the form closes and the view is shortened between break lines")]

@@ -53,7 +53,6 @@ fn select_base_view_for_detail(world: &mut BddWorld) {
 fn verify_detail_form_opens_and_requests_center(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Detail View");
     let _ = wait_for_widget(world, "fence center");
-    world.drawing.active_dialog = Some("Detail View".into());
 }
 
 #[then("the form shows identifier, scale, style, fence shape and cutout shape controls")]
@@ -99,7 +98,6 @@ fn click_location_outside_sheet(world: &mut BddWorld) {
         .click_at(base_view_screen_point(world, 140.0, 0.0))
         .expect("click detail placement location");
     refresh_drawing_state(world);
-    world.drawing.active_dialog = None;
 }
 
 #[then("the Detail View form closes and the enlarged detail is placed there")]
@@ -160,7 +158,6 @@ fn double_click_detail_browser_entry(world: &mut BddWorld) {
 #[when("I cancel the editor")]
 fn cancel_drawing_view_editor(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Cancel");
-    world.drawing.active_dialog = None;
 }
 
 #[then("the detail view remains visible")]
@@ -174,7 +171,6 @@ fn edit_detail_props_irregular(world: &mut BddWorld) {
     right_click_fence_edit_properties(world);
     let _ = click_widget_live(world, "Irregular");
     let _ = click_widget_live(world, "OK");
-    world.drawing.active_dialog = None;
 }
 
 #[given("a circular detail uses the irregular cutout shape")]
@@ -189,7 +185,6 @@ fn right_click_fence_edit_properties(world: &mut BddWorld) {
         .right_click_at(base_view_screen_point(world, 0.0, 0.0))
         .expect("right-click detail fence on parent view");
     let _ = click_widget_live(world, "Edit Detail Properties");
-    world.drawing.active_dialog = Some("Detail View Properties".into());
 }
 
 #[then("a form shows fence shape and cutout shape controls")]
@@ -238,7 +233,6 @@ fn verify_connection_line_enabled(world: &mut BddWorld) {
 fn enable_connection_line_and_confirm(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Display Connection Line");
     let _ = click_widget_live(world, "OK");
-    world.drawing.active_dialog = None;
 }
 
 #[then("a full circular boundary appears around the detail view")]
@@ -275,7 +269,6 @@ fn click_location_for_new_detail(world: &mut BddWorld) {
         .click_at(base_view_screen_point(world, 120.0, -60.0))
         .expect("click placement location for second detail");
     refresh_drawing_state(world);
-    world.drawing.active_dialog = None;
 }
 
 #[then("a rectangular indicator with a distinct identifier and arrowheads appears on the parent")]
@@ -323,7 +316,6 @@ fn verify_existing_details(world: &mut BddWorld) {
 #[when("I cancel the Detail View form before choosing a fence center")]
 fn cancel_detail_form_before_center(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Cancel");
-    world.drawing.active_dialog = None;
 }
 
 #[then("the existing detail views and browser entries remain visible")]
