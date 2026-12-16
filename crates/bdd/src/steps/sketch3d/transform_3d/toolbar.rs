@@ -93,7 +93,7 @@ fn visible_segment_available(world: &mut BddWorld) {
 #[given("3D Transform is active with one straight segment selected")]
 fn transform_active_with_segment_selected(world: &mut BddWorld) {
     start_3d_transform(world);
-    click_viewport_offset(world, 0, 0);
+    crate::steps::sketch3d::constraint_ops::aim_and_click_nth_entity(world, "line", 0);
 }
 
 #[given("3D Transform was the most recently invoked command and is no longer active")]
@@ -119,42 +119,56 @@ fn click_3d_transform_ribbon(world: &mut BddWorld) {
 
 #[when("the user clicks the Mode dropdown")]
 fn click_mode_dropdown(world: &mut BddWorld) {
-    world.click_widget("Mode").expect("click Mode dropdown");
+    for label in ["All", "Translation", "Rotation"] {
+        if world.click_widget_with_role(label, "button").is_ok() {
+            return;
+        }
+    }
+    panic!("3D Transform Mode dropdown button not found");
 }
 
 #[when("the user clicks the Space dropdown")]
 fn click_space_dropdown(world: &mut BddWorld) {
-    world.click_widget("Space").expect("click Space dropdown");
+    for label in ["World", "View", "Local"] {
+        if world.click_widget_with_role(label, "button").is_ok() {
+            return;
+        }
+    }
+    panic!("3D Transform Space dropdown button not found");
 }
 
 #[when("the user clicks \"Translation\"")]
 fn click_mode_translation(world: &mut BddWorld) {
     world
-        .click_widget("Translation")
+        .click_widget_with_role("Translation", "check box")
         .expect("select Translation mode");
 }
 
 #[when("the user clicks \"Rotation\"")]
 fn click_mode_rotation(world: &mut BddWorld) {
     world
-        .click_widget("Rotation")
+        .click_widget_with_role("Rotation", "check box")
         .expect("select Rotation mode");
 }
 
 #[when("the user clicks \"Local\"")]
 fn click_space_local(world: &mut BddWorld) {
-    world.click_widget("Local").expect("select Local space");
+    world
+        .click_widget_with_role("Local", "check box")
+        .expect("select Local space");
 }
 
 #[when("the user clicks \"View\"")]
 fn click_space_view(world: &mut BddWorld) {
-    world.click_widget("View").expect("select View space");
+    world
+        .click_widget_with_role("View", "check box")
+        .expect("select View space");
 }
 
 #[when("the user clicks the red X control")]
 fn click_red_x_control(world: &mut BddWorld) {
     world
-        .click_widget("Cancel")
+        .click_widget_with_role("X", "button")
         .expect("click red X cancel control");
 }
 
@@ -166,10 +180,15 @@ fn toolbar_mode_all(world: &mut BddWorld) {
 
 #[then("Locate and Orient are disabled before geometry is selected")]
 #[then("Locate and Orient are disabled")]
+fn locate_and_orient_controls_disabled(world: &mut BddWorld) {
+    crate::steps::sketch3d::shared_live::assert_widget_disabled(world, "Locate");
+    crate::steps::sketch3d::shared_live::assert_widget_disabled(world, "Orient");
+}
+
 #[then("Locate and Orient become enabled")]
-fn locate_and_orient_controls_present(world: &mut BddWorld) {
-    assert_widget_visible(world, "Locate");
-    assert_widget_visible(world, "Orient");
+fn locate_and_orient_controls_enabled(world: &mut BddWorld) {
+    crate::steps::sketch3d::shared_live::assert_widget_enabled(world, "Locate");
+    crate::steps::sketch3d::shared_live::assert_widget_enabled(world, "Orient");
 }
 
 #[then("the status prompt reads \"Select 3D sketch entities\"")]

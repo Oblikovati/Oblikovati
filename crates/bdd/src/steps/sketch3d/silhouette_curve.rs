@@ -66,9 +66,15 @@ fn then_faces_selector_under_exclusion(world: &mut BddWorld) {
 }
 
 #[then("Exclude straight faces and Exclude internal faces are unchecked")]
+fn then_exclusion_checkboxes_unchecked(world: &mut BddWorld) {
+    super::shared_live::assert_widget_unchecked(world, "Exclude straight faces");
+    super::shared_live::assert_widget_unchecked(world, "Exclude internal faces");
+}
+
 #[then("both exclusion checkboxes are checked")]
-fn then_exclusion_checkboxes_visible(world: &mut BddWorld) {
-    assert_ui_contains(world, &["Exclude straight faces", "Exclude internal faces"]);
+fn then_exclusion_checkboxes_checked(world: &mut BddWorld) {
+    super::shared_live::assert_widget_checked(world, "Exclude straight faces");
+    super::shared_live::assert_widget_checked(world, "Exclude internal faces");
 }
 
 #[when("the user clicks Z Axis in the model browser as the direction")]
@@ -194,9 +200,7 @@ fn then_update_error_reports_part1_errors(world: &mut BddWorld) {
 
 #[then("Exclude straight faces remains checked")]
 fn then_exclude_straight_faces_remains_checked(world: &mut BddWorld) {
-    let _ = world
-        .find_widget("Exclude straight faces")
-        .expect("Exclude straight faces");
+    super::shared_live::assert_widget_checked(world, "Exclude straight faces");
 }
 
 #[then("the pre-existing solid and sketch geometry remain visible")]
@@ -210,5 +214,6 @@ fn then_preexisting_solid_and_sketch_remain_visible(world: &mut BddWorld) {
 
 #[then("Apply and OK become disabled")]
 fn then_apply_and_ok_become_disabled(world: &mut BddWorld) {
-    assert_ui_contains(world, &["Apply", "OK"]);
+    super::shared_live::assert_widget_disabled(world, "Apply");
+    super::shared_live::assert_widget_disabled(world, "OK");
 }

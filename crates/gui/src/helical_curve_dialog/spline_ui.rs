@@ -59,12 +59,12 @@ pub(super) fn draw_spline_context_menu(
         return true;
     }
     if line.spline.selected_handle.is_some() {
-        if ui.menu_item_config("Construction").selected(true).build() {
+        if crate::accessibility::menu_item_selected(ui, "Construction", true) {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::ToggleConstruction,
             ));
         }
-        if ui.menu_item("Finish 3D Sketch") {
+        if crate::accessibility::menu_item(ui, "Finish 3D Sketch") {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::Finish,
             ));
@@ -74,22 +74,18 @@ pub(super) fn draw_spline_context_menu(
     }
     if line.spline.selected_polygon_segment.is_some() {
         super::include_geometry_ui::draw_repeat_action(ui, line, actions);
-        let _ = ui.menu_item_config("Construction").selected(true).build();
-        if ui.menu_item("Finish 3D Sketch") {
+        let _ = crate::accessibility::menu_item_selected(ui, "Construction", true);
+        if crate::accessibility::menu_item(ui, "Finish 3D Sketch") {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::Finish,
             ));
         }
-        if ui.menu_item("Insert Vertex") {
+        if crate::accessibility::menu_item(ui, "Insert Vertex") {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::InsertSplineVertex,
             ));
         }
-        if ui
-            .menu_item_config("Polygon Visibility")
-            .selected(true)
-            .build()
-        {
+        if crate::accessibility::menu_item_selected(ui, "Polygon Visibility", true) {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::ToggleSelectedSplinePolygonVisibility,
             ));
@@ -99,54 +95,54 @@ pub(super) fn draw_spline_context_menu(
     }
     if line.selected_spline.is_some() {
         super::include_geometry_ui::draw_repeat_action(ui, line, actions);
-        if ui
-            .menu_item_config("Construction")
-            .selected(line.selected_spline_construction)
-            .build()
-        {
+        if crate::accessibility::menu_item_selected(
+            ui,
+            "Construction",
+            line.selected_spline_construction,
+        ) {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::ToggleConstruction,
             ));
         }
-        if ui
-            .menu_item_config("Display Curvature")
-            .selected(line.selected_spline_curvature)
-            .build()
-        {
+        if crate::accessibility::menu_item_selected(
+            ui,
+            "Display Curvature",
+            line.selected_spline_curvature,
+        ) {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::ToggleSelectedSplineCurvature,
             ));
         }
         super::line_ui::draw_delete_undo_finish_items(ui, actions);
         if line.spline.selected_spline_is_interpolation {
-            if ui.menu_item("Convert to CV Spline") {
+            if crate::accessibility::menu_item(ui, "Convert to CV Spline") {
                 actions.push(GuiShellAction::SpatialSketch(
                     GuiSpatialSketchAction::ConvertSelectedSpline,
                 ));
             }
-            let _ = ui.menu_item("Fit Method");
-            if ui.menu_item("Insert Point") {
+            let _ = crate::accessibility::menu_item(ui, "Fit Method");
+            if crate::accessibility::menu_item(ui, "Insert Point") {
                 actions.push(GuiShellAction::SpatialSketch(
                     GuiSpatialSketchAction::InsertSplineVertex,
                 ));
             }
-            let _ = ui.menu_item("Spline Tension");
+            let _ = crate::accessibility::menu_item(ui, "Spline Tension");
         } else {
-            if ui.menu_item("Convert to Interpolation") {
+            if crate::accessibility::menu_item(ui, "Convert to Interpolation") {
                 actions.push(GuiShellAction::SpatialSketch(
                     GuiSpatialSketchAction::ConvertSelectedSpline,
                 ));
             }
-            if ui.menu_item("Insert Vertex") {
+            if crate::accessibility::menu_item(ui, "Insert Vertex") {
                 actions.push(GuiShellAction::SpatialSketch(
                     GuiSpatialSketchAction::InsertSplineVertex,
                 ));
             }
-            if ui
-                .menu_item_config("Polygon Visibility")
-                .selected(line.selected_spline_polygon_visible)
-                .build()
-            {
+            if crate::accessibility::menu_item_selected(
+                ui,
+                "Polygon Visibility",
+                line.selected_spline_polygon_visible,
+            ) {
                 actions.push(GuiShellAction::SpatialSketch(
                     GuiSpatialSketchAction::ToggleSelectedSplinePolygonVisibility,
                 ));

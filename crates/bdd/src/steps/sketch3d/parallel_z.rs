@@ -108,9 +108,7 @@ fn viewport_in_front_view(world: &mut BddWorld) {
 #[when("the user clicks the isolated point-like projection of the constrained line")]
 #[when("the user clicks the body of the arc")]
 fn click_parallel_z_viewport_target(world: &mut BddWorld) {
-    world
-        .click_widget("Viewport")
-        .expect("click target in viewport");
+    super::shared_live::click_viewport_offset(world, 0, 0);
 }
 
 #[then("a \"1. Constraint\" cue remains beside the point-like projection")]
@@ -160,9 +158,7 @@ fn no_new_constraint_glyph_on_arc(world: &mut BddWorld) {
 #[when("the user presses Escape and clicks the same arc body")]
 fn escape_and_click_arc_body(world: &mut BddWorld) {
     tap_key_live(world, "Escape");
-    world
-        .click_widget("Viewport")
-        .expect("click arc body after Escape");
+    super::shared_live::click_viewport_offset(world, 0, 0);
 }
 
 #[then("the arc can be selected in the ready state")]
@@ -207,9 +203,7 @@ fn endpoint_handle_visible_and_pickable(world: &mut BddWorld) {
 #[when("the user starts Z Parallel and clicks the endpoint handle")]
 fn start_z_parallel_and_click_handle(world: &mut BddWorld) {
     click_z_parallel_in_ribbon(world);
-    world
-        .click_widget("Viewport")
-        .expect("click spline endpoint handle");
+    super::shared_live::click_viewport_offset(world, 0, 0);
 }
 
 #[when("the user presses Escape and shows all constraints")]

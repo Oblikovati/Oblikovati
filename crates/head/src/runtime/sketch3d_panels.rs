@@ -2,11 +2,12 @@
 //! Declarative 3D Sketch tool panel lifecycle, viewport pick routing, triad drag, and OK/Apply
 //! commit execution on [`DesktopRuntime`] (#4303).
 
-use super::DesktopRuntime;
-use oblikovati_command_core::ToolLaunchMode;
+use super::{DesktopRuntime, assembly_panels_helpers::panel_value_string};
+use oblikovati_command_core::{PanelValue, ToolLaunchMode};
 use oblikovati_gui::{
     Sketch3DPanelKind, Sketch3DTriadAxis, Sketch3DTriadDrag, Sketch3DViewportAction,
 };
+use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers};
 use oblikovati_workspace::DocumentFiles;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -23,9 +24,71 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn open_sketch3d_panel(&mut self, kind: Sketch3DPanelKind, mode: ToolLaunchMode) {
         let spec = kind.panel_spec(mode);
-        self.shell.open_property_panel(spec);
+        self.shell.open_sketch3d_panel(kind, spec);
         self.sketch3d_panels.activate(kind);
         self.status_message = kind.prompt().to_owned();
+    }
+
+    pub(super) fn apply_sketch3d_field_edit(&mut self, field_id: &str, value: PanelValue) -> bool {
+        let Some(kind) = self.sketch3d_panels.active_panel() else {
+            return false;
+        };
+        let _ = self
+            .shell
+            .property_panel_mut()
+            .edit_field(field_id, value.clone());
+        self.sketch3d_panels
+            .set_field(field_id, panel_value_string(&value));
+        self.status_message = format!("{}: updated {field_id}", kind.title());
+        true
+    }
+
+    pub(super) fn try_route_sketch3d_pointer_event(&mut self, event: &ViewportEvent) -> bool {
+        if self.sketch3d_panels.active_panel().is_none() {
+            return false;
+        }
+        match event {
+            ViewportEvent::Input(ViewportInput::Motion { position, .. }) => {
+                self.route_s3d_cursor_move(pos_f64(*position))
+            }
+            ViewportEvent::Input(ViewportInput::Button {
+                button: ViewportButton::Left,
+                pressed,
+                position,
+                modifiers,
+            }) => self.route_s3d_left_button(*pressed, pos_f64(*position), *modifiers),
+            _ => false,
+        }
+    }
+
+    fn route_s3d_cursor_move(&mut self, pos: [f64; 2]) -> bool {
+        if !self.sketch3d_panels.triad_drag().is_some_and(|d| d.active) {
+            return false;
+        }
+        self.update_sketch3d_triad_drag(screen_to_world_3d(pos))
+            .is_some()
+    }
+
+    fn route_s3d_left_button(
+        &mut self,
+        pressed: bool,
+        pos: [f64; 2],
+        mods: ViewportModifiers,
+    ) -> bool {
+        if !pressed {
+            return self.end_sketch3d_triad_drag().is_some();
+        }
+        if !in_central_3d_viewport(pos) {
+            return false;
+        }
+        let pt = screen_to_world_3d(pos);
+        if mods.shift {
+            let axis = triad_axis_for_modifiers(mods);
+            return self.begin_sketch3d_triad_drag(axis, pt);
+        }
+        let idx = self.sketch3d_panels.picks().len() + 1;
+        self.handle_sketch3d_viewport_pick(&format!("vertex:{idx}"), pt)
+            .is_some()
     }
 
     /// Route a 3D viewport entity/point pick into the active declarative 3D Sketch panel.
@@ -95,13 +158,37 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn commit_sketch3d_panel(&mut self, keep_open: bool) -> Option<Sketch3DViewportAction> {
         let action = self.sketch3d_panels.commit(keep_open)?;
-        if !keep_open {
-            self.shell.close_property_panel();
-        }
-        if let Sketch3DViewportAction::Commit { kind, .. } = &action {
-            self.status_message = format!("Committed {}", kind.title());
+        if let Sketch3DViewportAction::Commit {
+            kind,
+            picks,
+            triad_delta,
+        } = &action
+        {
+            self.execute_sketch3d_commit(*kind, picks, *triad_delta, keep_open);
         }
         Some(action)
+    }
+
+    fn execute_sketch3d_commit(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        picks: &[([f64; 3], String)],
+        triad_delta: [f64; 3],
+        keep_open: bool,
+    ) {
+        match self.commit_sketch3d_panel_via_wire(kind, picks, triad_delta) {
+            Ok(msg) => {
+                if !keep_open {
+                    self.shell.close_property_panel();
+                }
+                let _ = self.sync_display_from_workspace();
+                self.status_message = msg;
+            }
+            Err(err) => {
+                self.sketch3d_panels.activate(kind);
+                self.on_panel_commit_err(err);
+            }
+        }
     }
 
     /// Cancel the active declarative 3D Sketch panel and close the `Properties` dock.
@@ -135,5 +222,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Return the active or most recent 3D Triad drag state, if any.
     pub fn sketch3d_triad_drag(&self) -> Option<&Sketch3DTriadDrag> {
         self.sketch3d_panels.triad_drag()
+    }
+}
+
+fn pos_f64<T: Into<f64> + Copy>(p: [T; 2]) -> [f64; 2] {
+    [p[0].into(), p[1].into()]
+}
+
+fn in_central_3d_viewport(pos: [f64; 2]) -> bool {
+    (260.0..=980.0).contains(&pos[0]) && (120.0..=740.0).contains(&pos[1])
+}
+
+fn screen_to_world_3d(pos: [f64; 2]) -> [f64; 3] {
+    [(pos[0] - 620.0) * 0.05, (430.0 - pos[1]) * 0.05, 0.0]
+}
+
+fn triad_axis_for_modifiers(mods: ViewportModifiers) -> Sketch3DTriadAxis {
+    match (mods.control, mods.alt) {
+        (true, true) => Sketch3DTriadAxis::Xy,
+        (true, false) => Sketch3DTriadAxis::Z,
+        (false, true) => Sketch3DTriadAxis::Y,
+        (false, false) => Sketch3DTriadAxis::X,
     }
 }

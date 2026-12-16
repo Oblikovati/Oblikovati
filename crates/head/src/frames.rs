@@ -11,7 +11,10 @@ mod gui;
 mod wire_command;
 #[cfg(any(target_os = "macos", test))]
 pub(crate) use wire_command::dispatch_native_menu_command;
-pub(crate) use wire_command::{execute_command, flush_and_capture_png, sync_after_wire_rpc};
+pub(crate) use wire_command::{
+    dispatch_spatial_sketch_wire_edit, execute_command, flush_and_capture_png,
+    settle_after_wire_rpc,
+};
 mod ready_motion;
 pub(crate) mod resource_browser;
 pub use gui::HeadGuiUpdate;

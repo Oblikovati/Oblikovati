@@ -41,7 +41,7 @@ fn create_free_point_segment_and_arc(world: &mut BddWorld) {
         [5.0, 0.0, 0.0],
         [4.0, 1.0, 0.0],
     );
-    world.sketch.entity_count = 3;
+    world.sketch.entity_count = entities3d(world, sid).len();
 }
 
 #[given("the active 3D sketch contains visible free geometry")]
@@ -84,9 +84,7 @@ fn free_point_visible_in_sketch3d(world: &mut BddWorld) {
 #[when("the user clicks the point")]
 #[when("the user clicks the fixed segment")]
 fn click_fix_viewport_target(world: &mut BddWorld) {
-    world
-        .click_widget("Viewport")
-        .expect("click geometry in viewport");
+    super::shared_live::click_viewport_offset(world, 0, 0);
 }
 
 #[then("the point marker appears as a small white cross")]
@@ -204,9 +202,7 @@ fn command_result_3d_fix(world: &mut BddWorld) {
 
 #[when("the user right-clicks the fixed segment")]
 fn right_click_fixed_segment(world: &mut BddWorld) {
-    world
-        .right_click_widget("Viewport")
-        .expect("right-click fixed segment");
+    super::shared_live::right_click_viewport_offset(world, 0, 0);
 }
 
 #[then("the context menu offers Remove Fix Constraints")]

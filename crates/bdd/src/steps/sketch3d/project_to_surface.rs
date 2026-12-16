@@ -88,22 +88,26 @@ fn then_help_control_at_lower_left(world: &mut BddWorld) {
 }
 
 #[then("a Direction selector is displayed below the Output choices")]
-#[then("the Direction selector appears disabled")]
 fn then_direction_selector_present(world: &mut BddWorld) {
     let _ = world.find_widget("Direction").expect("Direction selector");
 }
 
+#[then("the Direction selector appears disabled")]
+fn then_direction_selector_disabled(world: &mut BddWorld) {
+    super::shared_live::assert_widget_disabled(world, "Direction");
+}
+
 #[then("OK and Apply are disabled while Cancel is enabled")]
 fn then_ok_and_apply_disabled_cancel_enabled(world: &mut BddWorld) {
-    assert_ui_contains(world, &["Cancel"]);
+    super::shared_live::assert_widget_disabled(world, "OK");
+    super::shared_live::assert_widget_disabled(world, "Apply");
+    super::shared_live::assert_widget_enabled(world, "Cancel");
 }
 
 #[when("the user clicks a face on Solid1")]
 #[when("the user clicks the visible 3D curve")]
 fn when_click_pts_viewport_target(world: &mut BddWorld) {
-    world
-        .click_widget("Viewport")
-        .expect("click target in viewport");
+    super::shared_live::click_viewport_offset(world, 0, 0);
 }
 
 #[then("a \"1. Face\" cue appears")]

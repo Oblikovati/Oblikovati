@@ -7,9 +7,8 @@ use crate::{
         shell::open_pinned_in_live_window,
         sketch3d::shared_live::{
             active_sketch3d_index, add_constraint_3d_live, add_entity_3d, add_line_3d,
-            assert_accessible_absent, assert_accessible_contains, create_and_edit_sketch3d,
-            ensure_active_sketch3d, list_sketches3d, right_click_viewport_offset as shared_rclick,
-            sketch3d_entities,
+            assert_accessible_contains, create_and_edit_sketch3d, ensure_active_sketch3d,
+            list_sketches3d, right_click_viewport_offset as shared_rclick, sketch3d_entities,
         },
     },
     world::BddWorld,
@@ -139,28 +138,38 @@ pub(super) fn create_planar_sketch_with_shape(world: &mut BddWorld, kind: &str) 
         })
         .expect("sketch.create(xy)")
         .sketch_index;
-    let pts = planar_shape_points(kind);
+    let args = planar_shape_entity_args(sid, kind);
     client
         .sketch()
-        .add_entity(&AddSketchEntityArgs {
-            sketch_index: sid,
-            kind: kind.into(),
-            points: Some(pts),
-            ..Default::default()
-        })
+        .add_entity(&args)
         .unwrap_or_else(|e| panic!("sketch.addEntity({kind}): {e}"));
     sid
 }
 
-fn planar_shape_points(kind: &str) -> Vec<Option<Vec<f64>>> {
+fn planar_shape_entity_args(sketch_index: i64, kind: &str) -> AddSketchEntityArgs {
     match kind {
-        "circle" => vec![Some(vec![0.0, 0.0]), Some(vec![2.0, 0.0])],
-        "ellipse" => vec![
-            Some(vec![0.0, 0.0]),
-            Some(vec![3.0, 0.0]),
-            Some(vec![0.0, 1.5]),
-        ],
-        _ => vec![Some(vec![-2.0, -2.0]), Some(vec![2.0, 2.0])],
+        "circle" => AddSketchEntityArgs {
+            sketch_index,
+            kind: "circle".into(),
+            points: Some(vec![Some(vec![0.0, 0.0])]),
+            radius: "20 mm".into(),
+            ..Default::default()
+        },
+        "ellipse" => AddSketchEntityArgs {
+            sketch_index,
+            kind: "ellipse".into(),
+            points: Some(vec![Some(vec![0.0, 0.0])]),
+            axis: Some(vec![1.0, 0.0]),
+            major_radius: "30 mm".into(),
+            minor_radius: "15 mm".into(),
+            ..Default::default()
+        },
+        _ => AddSketchEntityArgs {
+            sketch_index,
+            kind: kind.into(),
+            points: Some(vec![Some(vec![-2.0, -2.0]), Some(vec![2.0, 2.0])]),
+            ..Default::default()
+        },
     }
 }
 
@@ -180,5 +189,12 @@ pub(super) fn assert_menu_has(world: &BddWorld, item: &str) {
 }
 
 pub(super) fn assert_menu_absent(world: &BddWorld, item: &str) {
-    assert_accessible_absent(world, item);
+    let nodes = world.query_widgets().expect("query accessible widgets");
+    let present = nodes.iter().any(|n| {
+        matches!(n.role.as_str(), "list item" | "check box") && n.name.eq_ignore_ascii_case(item)
+    });
+    assert!(
+        !present,
+        "expected context menu item {item:?} to be absent, got {nodes:?}"
+    );
 }

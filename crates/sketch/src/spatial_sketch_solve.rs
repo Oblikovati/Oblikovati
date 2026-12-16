@@ -6,9 +6,9 @@ use std::collections::BTreeSet;
 use super::{
     SpatialSketchDimensionKind, SpatialSketchRecipe, align_segment_colinear_to_line,
     align_segment_parallel_to_axis, align_segment_parallel_to_line,
-    align_segment_perpendicular_to_line, connected_lines_shared_vertex,
-    project_point_onto_supporting_line, resize_arc_to_radius, resize_segment_to_length,
-    rotate_connected_endpoint_to_angle,
+    align_segment_perpendicular_to_line, align_spline_cv_tangent_to_line,
+    connected_lines_shared_vertex, project_point_onto_supporting_line, resize_arc_to_radius,
+    resize_segment_to_length, rotate_connected_endpoint_to_angle,
 };
 use crate::{sketch::SketchEntityId, tolerances::COARSE_SOLVER_TOL};
 
@@ -16,44 +16,30 @@ const MAX_SOLVE_PASSES: usize = 24;
 
 /// Result of running the iterative 3D sketch constraint solver.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SpatialSolveOutcome {
+pub(crate) struct SpatialSolveOutcome {
     pub converged: bool,
     pub healthy: bool,
     pub max_residual: f64,
 }
 
 /// Iteratively enforce geometric constraints and driving dimensions on `recipe`.
-///
-/// # Example
-/// ```no_run
-/// use oblikovati_sketch::spatial_sketch::{SpatialSketchRecipe, solve_spatial_recipe};
-/// let mut recipe = SpatialSketchRecipe::default();
-/// let outcome = solve_spatial_recipe(&mut recipe);
-/// assert!(outcome.converged);
-/// ```
-pub fn solve_spatial_recipe(recipe: &mut SpatialSketchRecipe) -> SpatialSolveOutcome {
+pub(crate) fn solve_spatial_recipe(recipe: &mut SpatialSketchRecipe) -> SpatialSolveOutcome {
     let fixed = collect_fixed_points(recipe);
     let mut residual = 0.0_f64;
     for _ in 0..MAX_SOLVE_PASSES {
         residual = run_solve_pass(recipe, &fixed);
-        if !residual.is_finite() {
-            return SpatialSolveOutcome {
-                converged: false,
-                healthy: false,
-                max_residual: residual,
-            };
-        }
-        if residual <= COARSE_SOLVER_TOL {
-            return SpatialSolveOutcome {
-                converged: true,
-                healthy: true,
-                max_residual: residual,
-            };
+        if !residual.is_finite() || residual <= COARSE_SOLVER_TOL {
+            return solve_outcome(residual);
         }
     }
+    solve_outcome(residual)
+}
+
+fn solve_outcome(residual: f64) -> SpatialSolveOutcome {
+    let ok = residual.is_finite() && residual <= COARSE_SOLVER_TOL;
     SpatialSolveOutcome {
-        converged: false,
-        healthy: false,
+        converged: ok,
+        healthy: ok,
         max_residual: residual,
     }
 }
@@ -66,16 +52,69 @@ fn collect_fixed_points(recipe: &SpatialSketchRecipe) -> BTreeSet<SketchEntityId
             fixed.extend(line.endpoints);
         }
     }
+    fixed.extend(recipe.on_face_constraints.iter().map(|c| c.point));
     fixed
 }
 
 fn run_solve_pass(recipe: &mut SpatialSketchRecipe, fixed: &BTreeSet<SketchEntityId>) -> f64 {
     let mut max_err = 0.0_f64;
     max_err = max_err.max(solve_coincident_pass(recipe, fixed));
+    max_err = max_err.max(solve_tangent_smooth_pass(recipe, fixed));
     max_err = max_err.max(solve_axis_pass(recipe, fixed));
     max_err = max_err.max(solve_pair_lines_pass(recipe, fixed));
     max_err = max_err.max(solve_equal_pass(recipe, fixed));
     max_err.max(solve_dimensions_pass(recipe, fixed))
+}
+
+fn solve_tangent_smooth_pass(
+    recipe: &mut SpatialSketchRecipe,
+    fixed: &BTreeSet<SketchEntityId>,
+) -> f64 {
+    let pairs: Vec<_> = recipe
+        .tangent_constraints
+        .iter()
+        .map(|c| (c.spline, c.connected_curve))
+        .chain(
+            recipe
+                .smooth_constraints
+                .iter()
+                .map(|c| (c.spline, c.connected_curve)),
+        )
+        .collect();
+    pairs.into_iter().fold(0.0_f64, |acc, (sp, cv)| {
+        acc.max(align_one_spline_to_line(recipe, fixed, sp, cv))
+    })
+}
+
+fn align_one_spline_to_line(
+    recipe: &mut SpatialSketchRecipe,
+    fixed: &BTreeSet<SketchEntityId>,
+    spline_id: SketchEntityId,
+    curve_id: SketchEntityId,
+) -> f64 {
+    let Some(cvs) = recipe
+        .splines
+        .iter()
+        .find(|s| s.id == spline_id)
+        .map(|s| s.control_vertices.clone())
+    else {
+        return 0.0;
+    };
+    let Some((_, la, lb)) = line_pts(recipe, curve_id) else {
+        return 0.0;
+    };
+    let Some((&end_cv, &adj_cv)) = cvs.first().zip(cvs.get(1)) else {
+        return 0.0;
+    };
+    let (Some(shared), Some(adj)) = (get_pt(recipe, end_cv), get_pt(recipe, adj_cv)) else {
+        return 0.0;
+    };
+    let line_dir = [lb[0] - la[0], lb[1] - la[1], lb[2] - la[2]];
+    let Ok(new_adj) = align_spline_cv_tangent_to_line(shared, adj, line_dir) else {
+        return 0.0;
+    };
+    set_pt_if_free(recipe, fixed, adj_cv, new_adj);
+    dist3(adj, new_adj)
 }
 
 fn solve_coincident_pass(
@@ -134,35 +173,45 @@ fn solve_pair_lines_pass(
     recipe: &mut SpatialSketchRecipe,
     fixed: &BTreeSet<SketchEntityId>,
 ) -> f64 {
-    let mut max_err = 0.0_f64;
-    for c in recipe.parallel_constraints.clone() {
-        max_err = max_err.max(align_line_pair(
+    let par: Vec<_> = recipe
+        .parallel_constraints
+        .iter()
+        .map(|c| (c.first_line, c.second_line))
+        .collect();
+    let perp: Vec<_> = recipe
+        .perpendicular_constraints
+        .iter()
+        .map(|c| (c.first_line, c.second_line))
+        .collect();
+    let col: Vec<_> = recipe
+        .colinear_constraints
+        .iter()
+        .map(|c| (c.first_line, c.second_line))
+        .collect();
+    align_pairs(recipe, fixed, &par, align_segment_parallel_to_line)
+        .max(align_pairs(
             recipe,
             fixed,
-            c.first_line,
-            c.second_line,
-            align_segment_parallel_to_line,
-        ));
-    }
-    for c in recipe.perpendicular_constraints.clone() {
-        max_err = max_err.max(align_line_pair(
-            recipe,
-            fixed,
-            c.first_line,
-            c.second_line,
+            &perp,
             align_segment_perpendicular_to_line,
-        ));
-    }
-    for c in recipe.colinear_constraints.clone() {
-        max_err = max_err.max(align_line_pair(
+        ))
+        .max(align_pairs(
             recipe,
             fixed,
-            c.first_line,
-            c.second_line,
+            &col,
             align_segment_colinear_to_line,
-        ));
-    }
-    max_err
+        ))
+}
+
+fn align_pairs(
+    recipe: &mut SpatialSketchRecipe,
+    fixed: &BTreeSet<SketchEntityId>,
+    pairs: &[(SketchEntityId, SketchEntityId)],
+    align_fn: PairAlignFn,
+) -> f64 {
+    pairs.iter().fold(0.0_f64, |acc, &(a, b)| {
+        acc.max(align_line_pair(recipe, fixed, a, b, align_fn))
+    })
 }
 
 type PairAlignFn =
@@ -286,27 +335,37 @@ fn solve_angle_dim(
     l2_id: SketchEntityId,
     deg: f64,
 ) -> f64 {
-    let (Some(l1), Some(l2)) = (
-        recipe.lines.iter().find(|l| l.id == l1_id).copied(),
-        recipe.lines.iter().find(|l| l.id == l2_id).copied(),
-    ) else {
+    let Some(pts) = angle_vertex_positions(recipe, l1_id, l2_id) else {
         return 0.0;
     };
-    let Some((shared, other1, other2)) = connected_lines_shared_vertex(l1, l2) else {
-        return 0.0;
-    };
-    let (Some(v), Some(p1), Some(p2)) = (
-        get_pt(recipe, shared),
-        get_pt(recipe, other1),
-        get_pt(recipe, other2),
-    ) else {
-        return 0.0;
-    };
-    let Ok(np2) = rotate_connected_endpoint_to_angle(v, p1, p2, deg) else {
+    let Ok(np2) = rotate_connected_endpoint_to_angle(pts.shared, pts.first, pts.second, deg) else {
         return f64::INFINITY;
     };
-    set_pt_if_free(recipe, fixed, other2, np2);
-    dist3(p2, np2)
+    set_pt_if_free(recipe, fixed, pts.free_id, np2);
+    dist3(pts.second, np2)
+}
+
+struct AngleVertexPositions {
+    shared: [f64; 3],
+    first: [f64; 3],
+    second: [f64; 3],
+    free_id: SketchEntityId,
+}
+
+fn angle_vertex_positions(
+    recipe: &SpatialSketchRecipe,
+    l1_id: SketchEntityId,
+    l2_id: SketchEntityId,
+) -> Option<AngleVertexPositions> {
+    let l1 = *recipe.lines.iter().find(|l| l.id == l1_id)?;
+    let l2 = *recipe.lines.iter().find(|l| l.id == l2_id)?;
+    let (shared, other1, other2) = connected_lines_shared_vertex(l1, l2)?;
+    Some(AngleVertexPositions {
+        shared: get_pt(recipe, shared)?,
+        first: get_pt(recipe, other1)?,
+        second: get_pt(recipe, other2)?,
+        free_id: other2,
+    })
 }
 
 fn line_pts(

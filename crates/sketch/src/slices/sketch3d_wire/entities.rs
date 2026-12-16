@@ -209,6 +209,10 @@ fn append_surface_derived(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
             String::new(),
         )?;
     }
+    append_intersections_derived(emit)
+}
+
+fn append_intersections_derived(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
     for c in emit.sketch.intersection_curves() {
         let pts = collect_point_positions(emit.sketch, &c.endpoints);
         emit.push(
@@ -225,15 +229,20 @@ fn append_surface_derived(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
 
 fn append_projected_derived(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
     for c in emit.sketch.projected_curves() {
+        let pts = c.projected_points.clone();
         emit.push(
             c.id,
             SKETCH3_D_ENTITY_PROJECT_TO_SURFACE,
             false,
-            c.projected_points.clone(),
+            pts,
             0.0,
             String::new(),
         )?;
     }
+    append_silhouettes_derived(emit)
+}
+
+fn append_silhouettes_derived(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
     for c in emit.sketch.silhouette_curves() {
         let pts = c.segments.iter().flat_map(|seg| [seg[0], seg[1]]).collect();
         emit.push(
@@ -348,23 +357,9 @@ fn add_line(
     request: &AddSketch3DEntityArgs,
 ) -> Result<AddSketch3DEntityResult, Error> {
     require_point_count(request, "line", 2)?;
-    let (pa, pb) = (
-        point3_at(&request.points, 0)?,
-        point3_at(&request.points, 1)?,
-    );
-    let (pt_a, pt_b, line_id) = (
-        alloc_entity_id(ids)?,
-        alloc_entity_id(ids)?,
-        alloc_entity_id(ids)?,
-    );
-    recipe.points.push(SpatialSketchPoint {
-        id: pt_a,
-        position: pa,
-    });
-    recipe.points.push(SpatialSketchPoint {
-        id: pt_b,
-        position: pb,
-    });
+    let pt_a = push_new_point(recipe, ids, point3_at(&request.points, 0)?)?;
+    let pt_b = push_new_point(recipe, ids, point3_at(&request.points, 1)?)?;
+    let line_id = alloc_entity_id(ids)?;
     recipe.lines.push(SpatialSketchLine {
         id: line_id,
         endpoints: [pt_a, pt_b],
@@ -375,6 +370,16 @@ fn add_line(
         kind: request.kind.clone(),
         point_i_ds: Some(vec![pt_a.0, pt_b.0]),
     })
+}
+
+fn push_new_point(
+    recipe: &mut SpatialSketchRecipe,
+    ids: &mut RecipeIdAllocator,
+    position: [f64; 3],
+) -> Result<SketchEntityId, Error> {
+    let id = alloc_entity_id(ids)?;
+    recipe.points.push(SpatialSketchPoint { id, position });
+    Ok(id)
 }
 
 fn add_arc(
@@ -389,12 +394,7 @@ fn add_arc(
         point3_at(&request.points, 2)?,
     );
     let normal = vec3_opt(&request.axis, "axis", [0.0, 0.0, 1.0])?;
-    let (cid, sid, eid, aid) = (
-        alloc_entity_id(ids)?,
-        alloc_entity_id(ids)?,
-        alloc_entity_id(ids)?,
-        alloc_entity_id(ids)?,
-    );
+    let [cid, sid, eid, aid] = alloc_four_ids(ids)?;
     let (mut arc, end_pos) =
         SpatialSketchArc::from_center_start_end(aid, cid, sid, eid, c, s, e, normal)
             .map_err(Error)?;
@@ -406,6 +406,15 @@ fn add_arc(
         kind: request.kind.clone(),
         point_i_ds: Some(vec![cid.0, sid.0, eid.0]),
     })
+}
+
+fn alloc_four_ids(ids: &mut RecipeIdAllocator) -> Result<[SketchEntityId; 4], Error> {
+    Ok([
+        alloc_entity_id(ids)?,
+        alloc_entity_id(ids)?,
+        alloc_entity_id(ids)?,
+        alloc_entity_id(ids)?,
+    ])
 }
 
 fn push_arc_points(

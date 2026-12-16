@@ -249,7 +249,7 @@ fn when_click_dynamic_dimension_in_menu(world: &mut BddWorld) {
 
 #[then("the context menu shows Dynamic Dimension as checked")]
 fn then_context_menu_shows_dynamic_dimension_checked(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Dynamic Dimension");
+    crate::steps::sketch3d::shared_live::assert_widget_checked(world, "Dynamic Dimension");
 }
 
 #[then("Dynamic Dimension is disabled again")]
@@ -300,7 +300,12 @@ fn given_create_sketch_with_two_parallel_curves(world: &mut BddWorld) {
 
 #[given("the user selects Front view")]
 fn given_select_front_view(world: &mut BddWorld) {
-    click_control(world, "Front");
+    crate::steps::sketch3d::constraint_ops::set_camera_view(
+        world,
+        [2.0, 1.0, 15.0],
+        [2.0, 1.0, 0.0],
+        "point-front-view",
+    );
 }
 
 #[given("the fixture contains two parallel straight curves in 3D Sketch1")]

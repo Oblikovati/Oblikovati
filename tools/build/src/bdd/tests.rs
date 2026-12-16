@@ -226,7 +226,7 @@ fn allocates_distinct_report_dirs_switches_to_oblikovati_bdd_and_drives_composit
         (0, "application_scenarios_use_the_native_window"),
         (1, "assembly_scenarios_"),
         (2, "sketch_scenarios_use_the_native_window"),
-        (3, "sketch3d_scenarios_use_the_native_window"),
+        (3, "sketch3d_scenarios_"),
     ] {
         assert!(calls[idx].windows(2).any(|w| w == ["-p", "oblikovati-bdd"]));
         assert!(calls[idx].contains(&"--tests".into()));

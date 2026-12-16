@@ -262,3 +262,79 @@ fn hex_encode(bytes: &[u8]) -> String {
     }
     out
 }
+
+pub(super) fn collect_brep_edge_segments<
+    O: TransactionObserver,
+    W: WorkspaceObserver,
+    F: DocumentFiles,
+>(
+    files: &mut FileWorkspace<O, W, F>,
+    part_update: &mut Option<&mut dyn PartUpdateAccess<O, W, F>>,
+    part_topology: &mut Option<&mut dyn PartTopologyAccess<O, W, F>>,
+    document: u64,
+) -> Vec<([f64; 3], [f64; 3])> {
+    let owner: &mut dyn PartUpdateAccess<O, W, F> = match part_update.as_deref_mut() {
+        Some(o) => o,
+        None => match part_topology.as_deref_mut() {
+            Some(o) => o,
+            None => return Vec::new(),
+        },
+    };
+    if owner.ensure_part(files, document).is_err() {
+        return Vec::new();
+    }
+    sample_document_body_edges(files, owner, document)
+}
+
+fn sample_document_body_edges<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
+    files: &FileWorkspace<O, W, F>,
+    owner: &dyn PartUpdateAccess<O, W, F>,
+    document: u64,
+) -> Vec<([f64; 3], [f64; 3])> {
+    let ws = files.workspace();
+    let (Ok(session), Ok(guid), Ok(eval)) = (
+        ws.session(document),
+        ws.identity(document).map(|id| id.internal_name),
+        owner.current_part(files, document),
+    ) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for (_, body) in eval.ordered_body_outputs() {
+        append_solid_edges(body, session.history(), guid, &mut out);
+    }
+    out
+}
+
+fn append_solid_edges(
+    body: &NamedSolid,
+    history: &DocumentEditHistory,
+    guid: DocumentGuid,
+    out: &mut Vec<([f64; 3], [f64; 3])>,
+) {
+    let Ok(keys) = body.edge_reference_keys(history, guid) else {
+        return;
+    };
+    for raw in keys {
+        if let Some(seg) = eval_edge_endpoints(body, history, guid, &hex_encode(&raw)) {
+            out.push(seg);
+        }
+    }
+}
+
+fn eval_edge_endpoints(
+    body: &NamedSolid,
+    history: &DocumentEditHistory,
+    guid: DocumentGuid,
+    hex: &str,
+) -> Option<([f64; 3], [f64; 3])> {
+    let mode = oblikovati_api::wire::EDGE_EVAL_POINT;
+    let meta = body
+        .body_edge_evaluate(history, guid, hex, mode, &[])
+        .ok()?;
+    let ev = body
+        .body_edge_evaluate(history, guid, hex, mode, &meta.param_range)
+        .ok()?;
+    let pts = ev.points.as_deref()?;
+    (pts.len() >= 6).then(|| ([pts[0], pts[1], pts[2]], [pts[3], pts[4], pts[5]]))
+}

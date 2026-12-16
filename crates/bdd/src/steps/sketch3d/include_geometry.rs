@@ -96,7 +96,7 @@ fn then_include_geometry_visual_cue(world: &mut BddWorld) {
 #[when("the user clicks a model edge")]
 #[when("the user clicks the different model edge")]
 fn when_click_different_model_edge(world: &mut BddWorld) {
-    world.click_widget("Viewport").expect("click model edge");
+    super::shared_live::click_viewport_offset(world, 25, -15);
 }
 
 #[then("the command remains ready to include more geometry")]
@@ -117,9 +117,7 @@ fn then_no_separate_include_geometry_browser_row(world: &mut BddWorld) {
 
 #[when("the user right-clicks the included curve in the viewport")]
 fn when_right_click_included_curve_in_viewport(world: &mut BddWorld) {
-    world
-        .right_click_widget("Viewport")
-        .expect("right-click included curve");
+    super::shared_live::right_click_viewport_offset(world, 0, 0);
 }
 
 #[then("the marking menu offers Delete, Undo, Construction, and Finish 3D Sketch")]
@@ -174,13 +172,13 @@ fn then_line_color_type_weight_default(world: &mut BddWorld) {
 
 #[then("Scale is unchecked and its value is 1.00")]
 fn then_scale_unchecked_and_value_one(world: &mut BddWorld) {
+    super::shared_live::assert_widget_unchecked(world, "Scale");
     assert_ui_contains(world, &["Scale", "1.00"]);
 }
 
 #[then("the Scale value field is disabled")]
 fn then_scale_value_field_disabled(world: &mut BddWorld) {
-    let field = world.find_widget("Scale").expect("Scale field");
-    assert!(!field.enabled, "expected Scale value field to be disabled");
+    super::shared_live::assert_widget_disabled(world, "Scale value");
 }
 
 #[then("the Geometry Properties dialog closes")]

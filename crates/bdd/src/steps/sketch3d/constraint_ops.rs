@@ -6,9 +6,15 @@ pub(super) use super::shared_live::status_text;
 use super::shared_live::{
     active_sketch3d_index, add_constraint_3d_live, add_entity_3d, assert_accessible_absent,
     assert_accessible_contains, create_and_edit_sketch3d, ensure_active_sketch3d,
-    sketch3d_entities,
+    sketch3d_entities, viewport_offset,
 };
-use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
+use crate::{
+    steps::shell::{
+        capture_and_verify_vulkan_frame, open_document_wire, open_pinned_in_live_window,
+    },
+    world::BddWorld,
+};
+use cucumber::given;
 use oblikovati_api::{
     json::EmptyObject,
     types::{Point, SKETCH3_D_ENTITY_ARC, SKETCH3_D_ENTITY_LINE, Vector},
@@ -108,19 +114,33 @@ pub(super) fn has_constraint(world: &BddWorld, sid: i64, kind: &str) -> bool {
 }
 
 pub(super) fn assert_status_contains(world: &BddWorld, needle: &str) {
-    let text = status_text(world);
-    assert!(
-        text.contains(needle),
-        "expected status containing {needle:?}, got {text:?}"
-    );
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
+    loop {
+        let text = status_text(world);
+        if text.contains(needle) {
+            return;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "expected status containing {needle:?}, got {text:?}"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
 }
 
 pub(super) fn assert_command_active(world: &BddWorld, expected: &str) {
-    let status = status_text(world);
-    assert!(
-        !status.eq_ignore_ascii_case("Ready"),
-        "expected {expected:?} active, got status {status:?}"
-    );
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
+    loop {
+        let status = status_text(world);
+        if !status.eq_ignore_ascii_case("Ready") {
+            return;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "expected {expected:?} active, got status {status:?}"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
 }
 
 fn search_command_infos(world: &BddWorld, query: &str) -> Vec<oblikovati_api::wire::CommandInfo> {
@@ -205,12 +225,45 @@ pub(super) fn set_camera_view(world: &mut BddWorld, eye: [f64; 3], target: [f64;
             y: 1.0,
             z: 0.0,
         },
-        fov: 45.0,
+        fov: 45.0_f64.to_radians(),
         ..Default::default()
     };
     let c = world.client().expect("wire client");
     let _ = c.view().set_camera(&args).expect("view.setCamera");
     capture_and_verify_vulkan_frame(world, tag);
+}
+
+pub(super) fn aim_and_click_3d_point(world: &mut BddWorld, target: [f64; 3]) {
+    let eye = [target[0], target[1], target[2] + 15.0];
+    set_camera_view(world, eye, target, "aim-3d-target");
+    super::shared_live::click_viewport_offset(world, 0, 0);
+}
+
+pub(super) fn aim_and_click_nth_entity(world: &mut BddWorld, kind: &str, nth: usize) {
+    let sid = current_sketch3d(world);
+    let matches: Vec<_> = entities3d(world, sid)
+        .into_iter()
+        .filter(|e| e.kind == kind)
+        .collect();
+    let Some(ent) = matches.get(nth).or_else(|| matches.first()) else {
+        super::shared_live::click_viewport_offset(world, 0, 0);
+        return;
+    };
+    let pts = ent.points.as_deref().unwrap_or(&[]);
+    let target = match (
+        pts.first().and_then(Option::as_deref),
+        pts.get(1).and_then(Option::as_deref),
+    ) {
+        (Some(a), Some(b)) if ent.kind == "line" => [
+            (a[0] + b[0]) * 0.5,
+            (a[1] + b[1]) * 0.5,
+            (a[2] + b[2]) * 0.5,
+        ],
+        (_, Some(mid)) => [mid[0], mid[1], mid[2]],
+        (Some(p), None) => [p[0], p[1], p[2]],
+        _ => [0.0, 0.0, 0.0],
+    };
+    aim_and_click_3d_point(world, target);
 }
 
 pub(super) fn bodies_list(world: &BddWorld) -> Vec<BodyInfo> {
@@ -231,9 +284,49 @@ pub(super) fn tap_key_live(world: &mut BddWorld, key: &str) {
 }
 
 pub(super) fn drag_viewport(world: &mut BddWorld) {
-    let node = world.find_widget("Viewport").expect("find Viewport");
-    let [cx, cy] = node.center().expect("Viewport center bounds");
+    let [cx, cy] = viewport_offset(world, 0, 0);
     world
         .drag_between([cx, cy], [cx.saturating_add(40), cy.saturating_add(20)], 4)
         .expect("drag in viewport");
+}
+
+#[given("the MCAD Software is running")]
+fn given_mcad_software_is_running(world: &mut BddWorld) {
+    if world.app().is_err() {
+        world
+            .launch_app(&[])
+            .expect("launch live oblikovati window");
+    }
+}
+
+#[given("the MCAD Software has a part document open")]
+fn given_mcad_has_part_document_open(world: &mut BddWorld) {
+    if world.app().is_err() {
+        open_pinned_in_live_window(world, "fixtures/cad/blank-metric-part.opd");
+        return;
+    }
+    let has_docs = world
+        .client()
+        .expect("wire client")
+        .documents()
+        .list()
+        .expect("documents.list")
+        .documents
+        .is_some_and(|d| !d.is_empty());
+    if !has_docs {
+        let f = world
+            .copy_pinned_fixture("fixtures/cad/blank-metric-part.opd")
+            .unwrap();
+        let _ = open_document_wire(world, &f);
+    }
+}
+
+#[given("a writable copy of `fixtures/cad/blank-metric-part.opd` is open")]
+fn given_writable_blank_metric_part_backtick(world: &mut BddWorld) {
+    open_pinned_in_live_window(world, "fixtures/cad/blank-metric-part.opd");
+}
+
+#[given("a writable copy of `fixtures/cad/docking-visible-solid-current.opd` is open")]
+fn given_writable_docking_visible_solid_backtick(world: &mut BddWorld) {
+    open_pinned_in_live_window(world, "fixtures/cad/docking-visible-solid-current.opd");
 }

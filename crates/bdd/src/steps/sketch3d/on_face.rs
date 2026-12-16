@@ -57,9 +57,7 @@ fn status_prompt_select_source(world: &mut BddWorld) {
 #[when("the user clicks the line endpoint")]
 #[when("the user clicks the solid face")]
 fn click_on_face_viewport_target(world: &mut BddWorld) {
-    world
-        .click_widget("Viewport")
-        .expect("click target in viewport");
+    super::shared_live::click_viewport_offset(world, 0, 0);
 }
 
 #[then("the status prompt reads \"Select plane or select face for points\"")]

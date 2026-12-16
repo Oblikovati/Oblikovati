@@ -7,6 +7,7 @@ mod arc;
 mod bend;
 mod coincident;
 mod colinear;
+mod common_steps;
 mod constraint_ops;
 mod construction;
 mod curve_on_face;

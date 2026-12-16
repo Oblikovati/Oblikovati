@@ -121,16 +121,24 @@ impl UiCommandsState {
         &self,
         files: &FileWorkspace<O, W, F>,
     ) -> Result<Vec<CommandInfo>, Error> {
-        let document = files
-            .workspace()
-            .active_document()
+        let active_id = files.workspace().active_document();
+        let document = active_id
             .map(|id| files.document_type(id))
             .transpose()
             .map_err(|error| Error(error.to_string()))?;
+        let spatial_editing = active_id
+            .and_then(|id| files.workspace().session(id).ok())
+            .is_some_and(|s| {
+                s.snapshot()
+                    .sketches
+                    .spatial_sketches()
+                    .iter()
+                    .any(|sk| sk.editing())
+            });
         let key = crate::ribbon::key_for_document(document);
         let mut commands = crate::commands_list::list(key).commands.unwrap_or_default();
         for cmd in &mut commands {
-            cmd.enabled = true;
+            cmd.enabled = !(spatial_editing && cmd.id.starts_with("Sketch."));
             if let Some((_, enabled, label)) = self.builtin_command_states.get(&cmd.id) {
                 if let Some(flag) = enabled {
                     cmd.enabled = *flag;

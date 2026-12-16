@@ -51,9 +51,7 @@ fn when_click_intersection_curve_in_draw_panel(world: &mut BddWorld) {
 
 #[when("the user clicks the solid front face for selector 1")]
 fn when_click_front_face_selector1(world: &mut BddWorld) {
-    world
-        .click_widget("Viewport")
-        .expect("click solid front face");
+    super::shared_live::click_viewport_offset(world, 0, 0);
 }
 
 #[when("the user opens Intersection Curve and selects the solid front face for selector 1")]

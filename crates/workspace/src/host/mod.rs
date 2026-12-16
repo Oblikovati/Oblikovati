@@ -152,23 +152,23 @@ fn dispatch_state(
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    if let Some(res) = params_assets::try_dispatch(ws, method, request) {
-        return res;
-    }
-    if let Some(res) = sketch::try_dispatch(ws, method, request) {
-        return res;
-    }
-    if let Some(res) = sketch3d::try_dispatch(ws, method, request) {
-        return res;
-    }
-    if let Some(res) = part_body::try_dispatch(ws, method, request) {
-        return res;
-    }
-    if let Some(res) = assembly_drawing::try_dispatch(ws, method, request) {
-        return res;
-    }
-    if let Some(res) = commands_camera::try_dispatch(ws, method, request) {
-        return res;
+    type Handler = fn(
+        &mut crate::workspace_state::WorkspaceState,
+        &str,
+        &[u8],
+    ) -> Option<Result<Vec<u8>, Error>>;
+    const HANDLERS: &[Handler] = &[
+        params_assets::try_dispatch,
+        sketch::try_dispatch,
+        sketch3d::try_dispatch,
+        part_body::try_dispatch,
+        assembly_drawing::try_dispatch,
+        commands_camera::try_dispatch,
+    ];
+    for handler in HANDLERS {
+        if let Some(res) = handler(ws, method, request) {
+            return res;
+        }
     }
     Err(Error(format!(
         "unsupported workspace wire method {method:?}"

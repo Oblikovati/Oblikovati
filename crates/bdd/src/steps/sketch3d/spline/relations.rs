@@ -110,7 +110,8 @@ fn given_select_first_entity(world: &mut BddWorld, entity: String) {
 }
 
 #[when(regex = r"^the user clicks the (axis-relation glyph|axis relation) without a modifier$")]
-fn when_click_second_entity_no_modifier(world: &mut BddWorld, _target: String) {
+fn when_click_second_entity_no_modifier(world: &mut BddWorld, target: String) {
+    assert!(target.starts_with("axis"), "unexpected target {target:?}");
     click_viewport(world, -30, -25);
 }
 
@@ -168,7 +169,7 @@ fn then_axis_relation_in_hover_color(world: &mut BddWorld) {
 #[then("the spline context list offers Insert Vertex and shows Polygon Visibility checked")]
 fn then_spline_context_insert_and_poly_checked(world: &mut BddWorld) {
     assert_a11y_contains(world, "Insert Vertex");
-    assert_a11y_contains(world, "Polygon Visibility");
+    crate::steps::sketch3d::shared_live::assert_widget_checked(world, "Polygon Visibility");
 }
 
 #[when("the user right-clicks the spline body away from its vertices")]

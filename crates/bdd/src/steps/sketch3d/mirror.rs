@@ -66,7 +66,7 @@ fn given_line_and_yz_plane_selected_in_mirror(world: &mut BddWorld) {
 #[then("Apply becomes available")]
 #[then("Apply is available")]
 fn apply_is_enabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "Apply");
+    super::shared_live::assert_widget_enabled(world, "Apply");
 }
 
 #[when("no command is active")]
@@ -113,9 +113,14 @@ fn when_click_mirror_plane_in_palette(world: &mut BddWorld) {
 
 #[when("the user expands Origin in the model browser")]
 fn when_expand_origin(world: &mut BddWorld) {
-    world
-        .click_widget("Origin")
-        .expect("expand Origin in model browser");
+    let already_expanded = world
+        .query_widgets()
+        .is_ok_and(|n| crate::a11y::find_widget_by_name(&n, "YZ Plane").is_some());
+    if !already_expanded {
+        world
+            .click_widget("Origin")
+            .expect("expand Origin in model browser");
+    }
 }
 
 #[when("the user clicks YZ Plane in the model browser")]
@@ -236,7 +241,7 @@ fn then_xy_plane_highlighted(world: &mut BddWorld) {
 #[then("the Mirror palette remains open with Apply disabled")]
 fn then_apply_disabled_in_mirror(world: &mut BddWorld) {
     assert_widget_visible(world, "Mirror");
-    assert_widget_visible(world, "Apply");
+    super::shared_live::assert_widget_disabled(world, "Apply");
 }
 
 #[then("the status prompt reads \"Select plane to mirror about\"")]

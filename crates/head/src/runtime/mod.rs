@@ -27,6 +27,8 @@ pub mod native_loop;
 pub(crate) mod part_select_other;
 pub mod scene_upload;
 mod sketch3d_panels;
+mod sketch3d_panels_commit;
+mod sketch3d_panels_helpers;
 #[cfg(test)]
 mod tests;
 pub mod updater_bridge;

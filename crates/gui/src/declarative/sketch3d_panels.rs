@@ -235,29 +235,22 @@ impl Sketch3DPanelKind {
 }
 
 fn panel_section_for(kind: Sketch3DPanelKind) -> PanelSection {
-    let controls = match kind {
-        Sketch3DPanelKind::Line
-        | Sketch3DPanelKind::Arc
-        | Sketch3DPanelKind::Circle
-        | Sketch3DPanelKind::Point => basic_curve_controls(kind),
-        Sketch3DPanelKind::Spline
-        | Sketch3DPanelKind::ControlPointSpline
-        | Sketch3DPanelKind::SmoothG2 => spline_controls(kind),
-        Sketch3DPanelKind::Bend
-        | Sketch3DPanelKind::HelicalCurve
-        | Sketch3DPanelKind::EquationCurve => parametric_curve_controls(kind),
-        Sketch3DPanelKind::IntersectionCurve
-        | Sketch3DPanelKind::ProjectToSurface
-        | Sketch3DPanelKind::CurveOnFace
-        | Sketch3DPanelKind::SilhouetteCurve
-        | Sketch3DPanelKind::IncludeGeometry => surface_and_include_controls(kind),
-        Sketch3DPanelKind::Dimension | Sketch3DPanelKind::Transform => dim_transform_controls(kind),
-    };
     PanelSection {
         id: "sketch3d_inputs".into(),
         title: "Input Geometry".into(),
         collapsed: false,
-        controls,
+        controls: panel_controls_for(kind),
+    }
+}
+
+fn panel_controls_for(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec> {
+    use Sketch3DPanelKind as K;
+    match kind {
+        K::Line | K::Arc | K::Circle | K::Point => basic_curve_controls(kind),
+        K::Spline | K::ControlPointSpline | K::SmoothG2 => spline_controls(kind),
+        K::Bend | K::HelicalCurve | K::EquationCurve => parametric_curve_controls(kind),
+        K::Dimension | K::Transform => dim_transform_controls(kind),
+        _ => surface_and_include_controls(kind),
     }
 }
 
@@ -337,35 +330,8 @@ fn equation_controls() -> Vec<PanelControlSpec> {
 
 fn surface_and_include_controls(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec> {
     match kind {
-        Sketch3DPanelKind::IntersectionCurve => vec![
-            selector(
-                "firstSet",
-                "First Surface / Face",
-                SelectorKind::Face,
-                1,
-                None,
-            ),
-            selector(
-                "secondSet",
-                "Second Surface / Plane",
-                SelectorKind::Face,
-                1,
-                None,
-            ),
-        ],
-        Sketch3DPanelKind::ProjectToSurface => vec![
-            selector("faces", "Faces", SelectorKind::Face, 1, None),
-            selector("curves", "Curves", SelectorKind::Edge, 1, None),
-            enum_choice(
-                "output",
-                "Output",
-                &[
-                    "Project Along Vector",
-                    "Project to Closest Point",
-                    "Wrap to Surface",
-                ],
-            ),
-        ],
+        Sketch3DPanelKind::IntersectionCurve => intersection_controls(),
+        Sketch3DPanelKind::ProjectToSurface => project_to_surface_controls(),
         Sketch3DPanelKind::CurveOnFace => vec![
             selector("face", "Target Face", SelectorKind::Face, 1, Some(1)),
             selector("points", "Fit Points", SelectorKind::Vertex, 2, None),
@@ -382,6 +348,41 @@ fn surface_and_include_controls(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec
             None,
         )],
     }
+}
+
+fn intersection_controls() -> Vec<PanelControlSpec> {
+    vec![
+        selector(
+            "firstSet",
+            "First Surface / Face",
+            SelectorKind::Face,
+            1,
+            None,
+        ),
+        selector(
+            "secondSet",
+            "Second Surface / Plane",
+            SelectorKind::Face,
+            1,
+            None,
+        ),
+    ]
+}
+
+fn project_to_surface_controls() -> Vec<PanelControlSpec> {
+    vec![
+        selector("faces", "Faces", SelectorKind::Face, 1, None),
+        selector("curves", "Curves", SelectorKind::Edge, 1, None),
+        enum_choice(
+            "output",
+            "Output",
+            &[
+                "Project Along Vector",
+                "Project to Closest Point",
+                "Wrap to Surface",
+            ],
+        ),
+    ]
 }
 
 fn dim_transform_controls(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec> {

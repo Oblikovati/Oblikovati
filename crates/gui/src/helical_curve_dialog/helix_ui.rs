@@ -205,6 +205,13 @@ pub(super) fn draw_parameter_table(
                     } else if clicked {
                         *selected_cell = Some(cell);
                     }
+                    if col_idx == 0 {
+                        crate::accessibility::record_list_item(
+                            ui,
+                            &format!("Row {}", row_idx + 1),
+                            true,
+                        );
+                    }
                 }
             }
         }
@@ -274,6 +281,7 @@ pub(super) fn draw_labeled_input(ui: &Ui, label: &str, id: &str, value: &mut Str
     crate::theme::property_label(ui, label);
     let _width = ui.push_item_width(-1.);
     ui.input_text(id, value).build();
+    crate::accessibility::record_input(ui, label, true);
 }
 
 /// Draw marking and context menu items for selected Helical Curve, its axis, or its diameter annotation.
@@ -283,8 +291,8 @@ pub(crate) fn draw_helix_context_menu(
     actions: &mut Vec<GuiShellAction>,
 ) -> bool {
     if line.helix.selected_helix_diameter.is_some() {
-        let _ = ui.menu_item("Dimension Properties");
-        if ui.menu_item("Delete") {
+        let _ = crate::accessibility::menu_item(ui, "Dimension Properties");
+        if crate::accessibility::menu_item(ui, "Delete") {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::DeleteSelectedEntity,
             ));
@@ -292,13 +300,13 @@ pub(crate) fn draw_helix_context_menu(
         return true;
     }
     if line.helix.selected_helix_axis.is_some() {
-        let _ = ui.menu_item_config("Construction").selected(true).build();
-        if ui.menu_item("Delete") {
+        let _ = crate::accessibility::menu_item_selected(ui, "Construction", true);
+        if crate::accessibility::menu_item(ui, "Delete") {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::DeleteSelectedEntity,
             ));
         }
-        if ui.menu_item("Finish 3D Sketch") {
+        if crate::accessibility::menu_item(ui, "Finish 3D Sketch") {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::Finish,
             ));
@@ -307,30 +315,30 @@ pub(crate) fn draw_helix_context_menu(
         return true;
     }
     if let Some((sketch, helix)) = line.helix.selected_helix {
-        if ui.menu_item("Edit Helical Curve") {
+        if crate::accessibility::menu_item(ui, "Edit Helical Curve") {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::OpenEditHelicalCurve { sketch, helix },
             ));
         }
-        if ui
-            .menu_item_config("Construction")
-            .selected(line.helix.selected_helix_construction)
-            .build()
-        {
+        if crate::accessibility::menu_item_selected(
+            ui,
+            "Construction",
+            line.helix.selected_helix_construction,
+        ) {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::ToggleConstruction,
             ));
         }
-        if ui.menu_item("Delete") {
+        if crate::accessibility::menu_item(ui, "Delete") {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::DeleteSelectedEntity,
             ));
         }
-        if ui
-            .menu_item_config("Display Curvature")
-            .selected(line.helix.selected_helix_curvature)
-            .build()
-        {
+        if crate::accessibility::menu_item_selected(
+            ui,
+            "Display Curvature",
+            line.helix.selected_helix_curvature,
+        ) {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::ToggleSelectedHelixCurvature,
             ));

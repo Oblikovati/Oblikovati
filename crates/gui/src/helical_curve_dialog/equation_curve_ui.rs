@@ -74,6 +74,7 @@ pub(crate) fn draw_equation_curve_toolbar(
         | WindowFlags::NO_SAVED_SETTINGS
         | WindowFlags::NO_COLLAPSE;
     ui.window(EQUATION_TOOLBAR_WINDOW).flags(flags).build(|| {
+        crate::accessibility::record_dialog(ui, EQUATION_TOOLBAR_WINDOW);
         draw_header_row(ui, eq, actions);
         let any_focused = draw_equation_inputs(ui, eq, actions);
         if any_focused != eq.field_focused {
@@ -92,11 +93,11 @@ fn draw_header_row(ui: &Ui, eq: &GuiSpatialEquationCurveState, actions: &mut Vec
     }
     if let Some(_popup) = ui.begin_popup(COORD_POPUP) {
         for system in SpatialEquationCoordinateSystem::ALL {
-            if ui
-                .menu_item_config(system.label())
-                .selected(eq.coordinate_system == system)
-                .build()
-            {
+            if crate::accessibility::menu_item_selected(
+                ui,
+                system.label(),
+                eq.coordinate_system == system,
+            ) {
                 actions.push(GuiShellAction::SpatialSketch(
                     GuiSpatialSketchAction::SetEquationCurveCoordinateSystem(system),
                 ));
@@ -106,27 +107,28 @@ fn draw_header_row(ui: &Ui, eq: &GuiSpatialEquationCurveState, actions: &mut Vec
     ui.same_line();
     let mut show_units = false;
     let _dis = ui.begin_disabled(!eq.show_units_enabled);
-    let _ = ui.checkbox("Show units##spatial-eq-show-units", &mut show_units);
+    let _ = crate::accessibility::checkbox(
+        ui,
+        "Show units##spatial-eq-show-units",
+        &mut show_units,
+        eq.show_units_enabled,
+    );
     drop(_dis);
     ui.same_line();
     if crate::widget_abi::button(ui, "Options##spatial-eq-options", [64.0, 24.0]) {
         ui.open_popup(OPTIONS_POPUP);
     }
     if let Some(_popup) = ui.begin_popup(OPTIONS_POPUP) {
-        if ui
-            .menu_item_config("Pin Mini-toolbar Position")
-            .selected(eq.pin_position)
-            .build()
-        {
+        if crate::accessibility::menu_item_selected(
+            ui,
+            "Pin Mini-toolbar Position",
+            eq.pin_position,
+        ) {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::ToggleEquationCurvePin,
             ));
         }
-        if ui
-            .menu_item_config("Auto Fade")
-            .selected(eq.auto_fade)
-            .build()
-        {
+        if crate::accessibility::menu_item_selected(ui, "Auto Fade", eq.auto_fade) {
             actions.push(GuiShellAction::SpatialSketch(
                 GuiSpatialSketchAction::ToggleEquationCurveAutoFade,
             ));
@@ -140,6 +142,7 @@ fn draw_equation_inputs(
     actions: &mut Vec<GuiShellAction>,
 ) -> bool {
     let labels = eq.coordinate_system.field_labels();
+    let esc = ui.is_key_pressed(imgui::Key::Escape);
     let mut focused = false;
     let fields = [
         (0u8, labels[0], "##eq-expr-1", &eq.expr_1),
@@ -156,7 +159,8 @@ fn draw_equation_inputs(
                 GuiSpatialSketchAction::SetEquationCurveExpr { index, text: buf },
             ));
         }
-        focused |= ui.is_item_active() || ui.is_item_focused();
+        crate::accessibility::record_input(ui, label, true);
+        focused |= ui.is_item_active() || (esc && ui.is_item_deactivated());
     }
     ui.text("tmin");
     ui.same_line();
@@ -170,7 +174,8 @@ fn draw_equation_inputs(
             },
         ));
     }
-    focused |= ui.is_item_active() || ui.is_item_focused();
+    crate::accessibility::record_input(ui, "tmin", true);
+    focused |= ui.is_item_active() || (esc && ui.is_item_deactivated());
     ui.same_line();
     ui.text("tmax");
     ui.same_line();
@@ -184,7 +189,8 @@ fn draw_equation_inputs(
             },
         ));
     }
-    focused |= ui.is_item_active() || ui.is_item_focused();
+    crate::accessibility::record_input(ui, "tmax", true);
+    focused |= ui.is_item_active() || (esc && ui.is_item_deactivated());
     focused
 }
 
@@ -220,30 +226,30 @@ pub(crate) fn draw_equation_curve_context_menu(
     if line.equation_curve.selected_curve.is_none() {
         return false;
     }
-    if ui.menu_item("Edit Equation Curve") {
+    if crate::accessibility::menu_item(ui, "Edit Equation Curve") {
         actions.push(GuiShellAction::SpatialSketch(
             GuiSpatialSketchAction::EditSelectedEquationCurve,
         ));
     }
-    if ui
-        .menu_item_config("Construction")
-        .selected(line.equation_curve.selected_curve_construction)
-        .build()
-    {
+    if crate::accessibility::menu_item_selected(
+        ui,
+        "Construction",
+        line.equation_curve.selected_curve_construction,
+    ) {
         actions.push(GuiShellAction::SpatialSketch(
             GuiSpatialSketchAction::ToggleConstruction,
         ));
     }
-    if ui.menu_item("Delete") {
+    if crate::accessibility::menu_item(ui, "Delete") {
         actions.push(GuiShellAction::SpatialSketch(
             GuiSpatialSketchAction::DeleteSelectedEntity,
         ));
     }
-    if ui
-        .menu_item_config("Display Curvature")
-        .selected(line.equation_curve.selected_curve_curvature)
-        .build()
-    {
+    if crate::accessibility::menu_item_selected(
+        ui,
+        "Display Curvature",
+        line.equation_curve.selected_curve_curvature,
+    ) {
         actions.push(GuiShellAction::SpatialSketch(
             GuiSpatialSketchAction::ToggleSelectedEquationCurveCurvature,
         ));
@@ -257,7 +263,7 @@ pub(super) fn draw_selected_line_menu(
     line: &GuiSpatialLineState,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    if line.selected_entity_fixed && ui.menu_item("Remove Fix Constraints") {
+    if line.selected_entity_fixed && crate::accessibility::menu_item(ui, "Remove Fix Constraints") {
         actions.push(GuiShellAction::SpatialSketch(
             GuiSpatialSketchAction::RemoveFixFromSelected,
         ));
@@ -297,7 +303,7 @@ pub(super) fn draw_selected_line_menu(
         ("Help Topics", None),
     ];
     for (label, action) in items {
-        if ui.menu_item(label)
+        if crate::accessibility::menu_item(ui, label)
             && let Some(act) = action
         {
             actions.push(act);

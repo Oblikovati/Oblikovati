@@ -108,3 +108,72 @@ fn desktop_runtime_routes_sketch3d_picks_triad_drag_and_apply_ok_commit() {
     assert_eq!(rt.active_sketch3d_panel(), None);
     assert!(!rt.shell().property_panel().is_open());
 }
+
+#[test]
+fn desktop_runtime_commits_sketch3d_panel_entities_into_active_part_workspace() {
+    use oblikovati_api::wire::{
+        EnumerateEntities3DResult, METHOD_SKETCH3_D_ENTITIES, Sketch3DArgs,
+    };
+
+    let _guard = super::lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").expect("runtime");
+    let mut guids = super::DesktopGuidSource::default();
+    rt.workspace_mut()
+        .create_document(
+            oblikovati_foundation::DocumentKind::Part,
+            "S3dPanelPart",
+            "0.170.0",
+            &mut guids,
+        )
+        .expect("create part");
+
+    rt.start_command("Sketch3D.Line").expect("open 3D Line");
+    assert_eq!(
+        rt.shell().active_sketch3d_panel(),
+        Some(Sketch3DPanelKind::Line)
+    );
+    queue_s3d_pick_and_triad_drag(&mut rt);
+    let _ = rt.step_frame([1280, 800], [1.0, 1.0], 0.016).expect("step");
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
+
+    let req = serde_json::to_vec(&Sketch3DArgs { sketch_index: 0 }).unwrap();
+    let raw = rt
+        .dispatch_wire(METHOD_SKETCH3_D_ENTITIES, &req, &mut || Err("none".into()))
+        .expect("sketch3d.entities");
+    let ents: EnumerateEntities3DResult = serde_json::from_slice(&raw).unwrap();
+    assert!(ents.entities.unwrap_or_default().len() >= 3);
+}
+
+fn queue_s3d_pick_and_triad_drag(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
+    use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers};
+    let shift = ViewportModifiers {
+        shift: true,
+        ..Default::default()
+    };
+    for input in [
+        ViewportInput::Button {
+            button: ViewportButton::Left,
+            pressed: true,
+            position: [500, 400],
+            modifiers: ViewportModifiers::default(),
+        },
+        ViewportInput::Button {
+            button: ViewportButton::Left,
+            pressed: true,
+            position: [500, 400],
+            modifiers: shift,
+        },
+        ViewportInput::Motion {
+            position: [580, 360],
+            modifiers: shift,
+        },
+        ViewportInput::Button {
+            button: ViewportButton::Left,
+            pressed: false,
+            position: [580, 360],
+            modifiers: ViewportModifiers::default(),
+        },
+    ] {
+        rt.push_viewport_event(ViewportEvent::Input(input));
+    }
+}

@@ -2,7 +2,10 @@
 //! Wire handlers for `sketch3d.editHelix`, `sketch3d.include`, `sketch3d.includeSketch`,
 //! and `sketch3d.setSplineHandle`.
 
-use super::*;
+use super::{
+    host_context::{SpatialHostContext, SpatialIncludeKind, resolve_include_ref},
+    *,
+};
 use crate::{
     spatial_sketch::{
         SpatialSketchHelix, SpatialSketchIncludedCurve, SpatialSketchPoint, SpatialSketchRecipe,
@@ -175,6 +178,7 @@ fn build_helix_view(
 pub(super) fn include(
     sketches: &mut DocumentSketches,
     ids: &mut RecipeIdAllocator,
+    host: &SpatialHostContext,
     request: IncludeSketch3DArgs,
 ) -> Result<Vec<u8>, Error> {
     let refs = request.refs.unwrap_or_default();
@@ -182,7 +186,7 @@ pub(super) fn include(
     let mut created = Vec::new();
     let mut healthy = true;
     for reference in &refs {
-        if let Some(id) = push_included_ref(&mut recipe, ids, reference)? {
+        if let Some(id) = push_included_ref(&mut recipe, ids, host, reference)? {
             created.push(id);
         } else {
             healthy = false;
@@ -198,15 +202,16 @@ pub(super) fn include(
 fn push_included_ref(
     recipe: &mut SpatialSketchRecipe,
     ids: &mut RecipeIdAllocator,
+    host: &SpatialHostContext,
     reference: &str,
 ) -> Result<Option<u64>, Error> {
-    match resolve_3d_ref(reference) {
-        Some(Ref3D::Point(position)) => {
+    match resolve_include_ref(reference, host) {
+        Some(SpatialIncludeKind::Point(position)) => {
             let id = alloc_entity_id(ids)?;
             recipe.points.push(SpatialSketchPoint { id, position });
             Ok(Some(id.0))
         }
-        Some(Ref3D::Segment(a, b)) => {
+        Some(SpatialIncludeKind::Segment(a, b)) => {
             let cid =
                 push_included_segment(recipe, ids, a, b, reference.as_bytes().to_vec(), true)?;
             Ok(Some(cid))
@@ -407,14 +412,8 @@ fn upsert_spline_handle(
     } else {
         1.0
     };
-    if let Some(existing) = recipe
-        .spline_handles
-        .iter_mut()
-        .find(|h| h.spline.0 == request.spline && h.fit_point_index == fit_idx)
-    {
-        existing.tangent = tangent;
-        existing.weight = weight;
-        return Ok(handle_info(existing.id.0, tangent, weight));
+    if let Some(id) = update_existing_handle(recipe, request.spline, fit_idx, tangent, weight) {
+        return Ok(handle_info(id, tangent, weight));
     }
     let id = alloc_entity_id(ids)?;
     recipe.spline_handles.push(SpatialSplineHandle {
@@ -425,6 +424,22 @@ fn upsert_spline_handle(
         weight,
     });
     Ok(handle_info(id.0, tangent, weight))
+}
+
+fn update_existing_handle(
+    recipe: &mut SpatialSketchRecipe,
+    spline_id: u64,
+    fit_idx: usize,
+    tangent: [f64; 3],
+    weight: f64,
+) -> Option<u64> {
+    let h = recipe
+        .spline_handles
+        .iter_mut()
+        .find(|h| h.spline.0 == spline_id && h.fit_point_index == fit_idx)?;
+    h.tangent = tangent;
+    h.weight = weight;
+    Some(h.id.0)
 }
 
 fn handle_info(handle_id: u64, tangent: [f64; 3], weight: f64) -> SplineHandleInfo {
@@ -447,19 +462,4 @@ fn normalize_handle_tangent(raw: Option<&[f64]>) -> Result<[f64; 3], Error> {
         )));
     }
     Ok([x / len, y / len, z / len])
-}
-
-enum Ref3D {
-    Point([f64; 3]),
-    Segment([f64; 3], [f64; 3]),
-}
-
-fn resolve_3d_ref(reference: &str) -> Option<Ref3D> {
-    match reference {
-        "origin/point/center" => Some(Ref3D::Point([0.0, 0.0, 0.0])),
-        "origin/axis/x" => Some(Ref3D::Segment([0.0, 0.0, 0.0], [1.0, 0.0, 0.0])),
-        "origin/axis/y" => Some(Ref3D::Segment([0.0, 0.0, 0.0], [0.0, 1.0, 0.0])),
-        "origin/axis/z" => Some(Ref3D::Segment([0.0, 0.0, 0.0], [0.0, 0.0, 1.0])),
-        _ => None,
-    }
 }

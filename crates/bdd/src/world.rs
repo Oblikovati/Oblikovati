@@ -252,7 +252,9 @@ impl BddWorld {
             &mut self.provenance,
             crate::input_platform::PointerAction::Click,
             position,
-        )
+        )?;
+        std::thread::sleep(std::time::Duration::from_millis(25));
+        Ok(())
     }
 
     /// Double-click screen coordinate `[x, y]` via real native OS input.
@@ -284,7 +286,9 @@ impl BddWorld {
             &mut self.provenance,
             crate::input_platform::PointerAction::RightClick,
             position,
-        )
+        )?;
+        std::thread::sleep(std::time::Duration::from_millis(25));
+        Ok(())
     }
 
     /// Drag pointer from `from` to `to` across `steps` via real native OS input.
@@ -314,7 +318,9 @@ impl BddWorld {
     /// ```
     pub fn tap_key(&mut self, key_name: &str) -> Result<(), String> {
         let sym = crate::input_actions::named_key_keysym(key_name)?;
-        crate::input_platform::dispatch_key_combo(&mut self.provenance, &[], sym)
+        crate::input_platform::dispatch_key_combo(&mut self.provenance, &[], sym)?;
+        std::thread::sleep(std::time::Duration::from_millis(25));
+        Ok(())
     }
 
     /// Type printable ASCII text into the focused window via real native OS input.

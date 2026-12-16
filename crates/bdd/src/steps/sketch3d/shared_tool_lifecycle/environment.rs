@@ -136,10 +136,14 @@ fn when_choose_edit_3d_sketch(world: &mut BddWorld) {
 
 #[when("the user double-clicks the sketch entry in the model browser")]
 fn when_double_click_sketch_browser(world: &mut BddWorld) {
+    let name = crate::steps::sketch3d::shared_live::list_sketches3d(world)
+        .last()
+        .map(|s| s.name.clone())
+        .unwrap_or_else(|| "FreeLines".into());
     world
-        .double_click_widget("FreeLines")
-        .expect("double-click FreeLines in browser");
-    edit_3d_sketch(world, "FreeLines");
+        .double_click_widget(&name)
+        .unwrap_or_else(|e| panic!("double-click {name} in browser: {e}"));
+    edit_3d_sketch(world, &name);
 }
 
 #[when("the user clicks Finish 3D Sketch")]

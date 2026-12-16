@@ -11,6 +11,7 @@ use crate::input_platform_scripts::win32_scripts;
 /// Pointer click variant dispatched through the host OS input subsystem.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PointerAction {
+    Hover,
     Click,
     DoubleClick,
     RightClick,
@@ -26,6 +27,7 @@ impl PointerAction {
     /// ```
     pub const fn label(self) -> &'static str {
         match self {
+            Self::Hover => "hover",
             Self::Click => "click",
             Self::DoubleClick => "double_click",
             Self::RightClick => "right_click",
@@ -265,6 +267,7 @@ fn dispatch_linux_pointer(
 ) -> Result<(), String> {
     use crate::input::NativeOsInput;
     match action {
+        PointerAction::Hover => NativeOsInput::x11_hover(ledger, position),
         PointerAction::Click => NativeOsInput::x11_click(ledger, position),
         PointerAction::DoubleClick => NativeOsInput::x11_double_click(ledger, position),
         PointerAction::RightClick => NativeOsInput::x11_right_click(ledger, position),

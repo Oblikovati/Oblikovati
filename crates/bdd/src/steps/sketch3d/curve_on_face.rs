@@ -41,9 +41,7 @@ fn then_prompts_for_first_point_on_face(world: &mut BddWorld) {
 #[when("the user clicks additional points on the face")]
 #[when("the user clicks along Curve On Face1 away from a visible point marker")]
 fn when_click_on_face_viewport(world: &mut BddWorld) {
-    world
-        .click_widget("Viewport")
-        .expect("click on face in viewport");
+    super::shared_live::click_viewport_offset(world, 0, 0);
 }
 
 #[then("the face is highlighted green")]
@@ -67,9 +65,7 @@ fn then_prompt_reads_select_next_point(world: &mut BddWorld) {
 #[when("the user double-clicks a new endpoint on the face")]
 #[when("the user double-clicks that same endpoint")]
 fn when_double_click_endpoint_on_face(world: &mut BddWorld) {
-    world
-        .double_click_widget("Viewport")
-        .expect("double-click endpoint");
+    super::shared_live::double_click_viewport_offset(world, 20, 0);
 }
 
 #[then("a Curve On Face1 entry appears under 3D Sketch3")]
@@ -101,8 +97,8 @@ fn given_sketch3_empty_and_top_face_visible(world: &mut BddWorld) {
 
 #[when("the user clicks two distinct points on the face")]
 fn when_click_two_distinct_points_on_face(world: &mut BddWorld) {
-    world.click_widget("Viewport").expect("click first point");
-    world.click_widget("Viewport").expect("click second point");
+    super::shared_live::click_viewport_offset(world, -20, 0);
+    super::shared_live::click_viewport_offset(world, 20, 0);
 }
 
 #[then("a Create Curve on Face error dialog opens")]

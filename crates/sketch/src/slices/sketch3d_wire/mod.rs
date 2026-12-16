@@ -13,6 +13,7 @@ mod surface_curves;
 mod transform;
 
 use host_context::SpatialHostContext;
+use lifecycle::{eval_angle_rad, eval_length_cm, parse_finite_vec3, point3_at, vec3_opt};
 
 use crate::{
     document_sketch::{DocumentSketchId, DocumentSketches},
@@ -25,6 +26,9 @@ use oblikovati_parameters::ParameterSheet;
 use serde::{Serialize, de::DeserializeOwned};
 
 impl SpatialSketch {
+    /// Canonical direction-vector length tolerance shared with host plane extraction.
+    pub const DIRECTION_TOL: f64 = crate::tolerances::DIRECTION_TOL;
+
     /// All 10 read-only `sketch3d.*` wire query methods.
     pub const WIRE_QUERY_METHODS: [&'static str; 10] = [
         METHOD_SKETCH3_D_LIST,
@@ -178,7 +182,40 @@ impl SpatialSketch {
         method: &str,
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
-        let host = SpatialHostContext::from_slices(bodies, planes);
+        let host = SpatialHostContext::from_slices(bodies, planes, &[], &[]);
+        dispatch_wire_command_inner(sketches, params, ids, &host, method, request)
+    }
+
+    /// Dispatch a mutating or session `sketch3d.*` wire command with evaluated bodies, planes, and 3D include refs.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_api::wire::METHOD_SKETCH3_D_CREATE;
+    /// use oblikovati_foundation::{RecipeIdAllocator, UnitsOfMeasure};
+    /// use oblikovati_parameters::ParameterSheet;
+    /// use oblikovati_sketch::{DocumentSketches, Sketch3D};
+    /// let mut sketches = DocumentSketches::default();
+    /// let params = ParameterSheet::new(UnitsOfMeasure::default());
+    /// let mut ids = RecipeIdAllocator::default();
+    /// let _ = Sketch3D::dispatch_wire_command_with_host(
+    ///     &mut sketches, &params, &mut ids, (&[], &[], &[], &[]), METHOD_SKETCH3_D_CREATE, b"{}"
+    /// );
+    /// ```
+    #[allow(clippy::type_complexity)]
+    pub fn dispatch_wire_command_with_host(
+        sketches: &mut DocumentSketches,
+        params: &ParameterSheet,
+        ids: &mut RecipeIdAllocator,
+        context: (
+            &[(String, Vec<(Vec<u8>, [f64; 3], Vec<[[f64; 3]; 2]>)>)],
+            &[(Vec<String>, usize, [[f64; 3]; 4])],
+            &[(Vec<String>, [f64; 3])],
+            &[(Vec<String>, [[f64; 3]; 2])],
+        ),
+        method: &str,
+        request: &[u8],
+    ) -> Result<Vec<u8>, Error> {
+        let host = SpatialHostContext::from_slices(context.0, context.1, context.2, context.3);
         dispatch_wire_command_inner(sketches, params, ids, &host, method, request)
     }
 }
@@ -244,7 +281,9 @@ fn dispatch_wire_command_geom(
             surface_curves::add(sketches, params, ids, host, decode_args(method, request)?)
         }
         METHOD_SKETCH3_D_EDIT_HELIX => advanced::edit_helix(sketches, params, request),
-        METHOD_SKETCH3_D_INCLUDE => advanced::include(sketches, ids, decode_args(method, request)?),
+        METHOD_SKETCH3_D_INCLUDE => {
+            advanced::include(sketches, ids, host, decode_args(method, request)?)
+        }
         METHOD_SKETCH3_D_INCLUDE_SKETCH => {
             advanced::include_sketch(sketches, ids, decode_args(method, request)?)
         }
@@ -411,74 +450,4 @@ pub(super) fn sketch_info(index: usize, sketch: &SpatialSketch) -> Result<Sketch
         color: sketch.color().to_owned(),
         defer_updates: sketch.defer_updates(),
     })
-}
-
-pub(super) fn eval_length_cm(
-    params: &ParameterSheet,
-    field: &str,
-    expr: &str,
-) -> Result<f64, Error> {
-    if expr.trim().is_empty() {
-        return Ok(0.0);
-    }
-    params
-        .evaluate_scalar_expression(expr, Dimension::Length)
-        .map(|q| q.value)
-        .map_err(|e| Error(format!("sketch3d {field} {expr:?}: {e}")))
-}
-
-pub(super) fn eval_angle_rad(
-    params: &ParameterSheet,
-    field: &str,
-    expr: &str,
-) -> Result<f64, Error> {
-    if expr.trim().is_empty() {
-        return Ok(0.0);
-    }
-    params
-        .evaluate_scalar_expression(expr, Dimension::Angle)
-        .map(|q| q.value)
-        .map_err(|e| Error(format!("sketch3d {field} {expr:?}: {e}")))
-}
-
-pub(super) fn point3_at(
-    points: &Option<Vec<Option<Vec<f64>>>>,
-    index: usize,
-) -> Result<[f64; 3], Error> {
-    let list = points.as_deref().ok_or_else(|| {
-        Error(format!(
-            "sketch3d: missing point {index} (expected [x,y,z])"
-        ))
-    })?;
-    let coords = list
-        .get(index)
-        .and_then(|item| item.as_deref())
-        .ok_or_else(|| Error(format!("sketch3d: point {index} must be [x,y,z]")))?;
-    parse_finite_vec3(coords, &format!("point {index}"))
-}
-
-pub(super) fn vec3_opt(
-    values: &Option<Vec<f64>>,
-    field: &str,
-    default: [f64; 3],
-) -> Result<[f64; 3], Error> {
-    let Some(coords) = values.as_deref().filter(|s| !s.is_empty()) else {
-        return Ok(default);
-    };
-    parse_finite_vec3(coords, field)
-}
-
-pub(super) fn parse_finite_vec3(coords: &[f64], field: &str) -> Result<[f64; 3], Error> {
-    let [x, y, z] = <[f64; 3]>::try_from(coords).map_err(|_| {
-        Error(format!(
-            "sketch3d: {field} must be [x,y,z], got {} components",
-            coords.len()
-        ))
-    })?;
-    if !x.is_finite() || !y.is_finite() || !z.is_finite() {
-        return Err(Error(format!(
-            "sketch3d: {field} [{x}, {y}, {z}] must be finite"
-        )));
-    }
-    Ok([x, y, z])
 }

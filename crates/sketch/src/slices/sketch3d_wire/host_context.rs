@@ -9,14 +9,14 @@ use crate::spatial_sketch::{
 
 /// Evaluated solid body faces passed from the workspace host for 3D silhouette extraction.
 #[derive(Clone, Debug, Default)]
-pub struct SpatialBodyInput {
+pub(super) struct SpatialBodyInput {
     pub name: String,
     pub faces: Vec<SilhouetteFaceInput>,
 }
 
 /// Evaluated work plane or planar face frame passed from the workspace host.
 #[derive(Clone, Debug, Default)]
-pub struct SpatialPlaneInput {
+pub(super) struct SpatialPlaneInput {
     pub aliases: Vec<String>,
     pub face_index: usize,
     pub origin: [f64; 3],
@@ -25,20 +25,32 @@ pub struct SpatialPlaneInput {
     pub normal: [f64; 3],
 }
 
-/// Read-only host context (evaluated solid bodies and datum/face planes) for `sketch3d.*` commands.
+/// Evaluated 3D point or segment reference (work point/axis or B-rep vertex/edge) for `sketch3d.include`.
+#[derive(Clone, Debug)]
+pub(super) enum SpatialIncludeKind {
+    Point([f64; 3]),
+    Segment([f64; 3], [f64; 3]),
+}
+
+/// Read-only host context (evaluated solid bodies, datum/face planes, and 3D include refs) for `sketch3d.*`.
 #[derive(Clone, Debug, Default)]
-pub struct SpatialHostContext {
+pub(super) struct SpatialHostContext {
     pub bodies: Vec<SpatialBodyInput>,
     pub planes: Vec<SpatialPlaneInput>,
+    pub(super) includes: Vec<(Vec<String>, SpatialIncludeKind)>,
 }
 
 pub(super) type RawFaceEntry = (Vec<u8>, [f64; 3], Vec<[[f64; 3]; 2]>);
 pub(super) type RawPlaneEntry = (Vec<String>, usize, [[f64; 3]; 4]);
+pub(super) type RawPointEntry = (Vec<String>, [f64; 3]);
+pub(super) type RawSegmentEntry = (Vec<String>, [[f64; 3]; 2]);
 
 impl SpatialHostContext {
     pub(super) fn from_slices(
         bodies: &[(String, Vec<RawFaceEntry>)],
         planes: &[RawPlaneEntry],
+        points: &[RawPointEntry],
+        segments: &[RawSegmentEntry],
     ) -> Self {
         let mut ctx = Self::default();
         for (name, faces) in bodies {
@@ -54,17 +66,19 @@ impl SpatialHostContext {
                 *normal,
             );
         }
+        for (aliases, pos) in points {
+            ctx.includes
+                .push((aliases.clone(), SpatialIncludeKind::Point(*pos)));
+        }
+        for (aliases, [a, b]) in segments {
+            ctx.includes
+                .push((aliases.clone(), SpatialIncludeKind::Segment(*a, *b)));
+        }
         ctx
     }
 
     /// Register one evaluated solid body and its face normals/boundary segments for silhouette queries.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut ctx = oblikovati_sketch::SpatialHostContext::default();
-    /// ctx.add_body("Solid1".into(), vec![]);
-    /// ```
-    pub fn add_body(&mut self, name: String, faces: Vec<RawFaceEntry>) {
+    pub(super) fn add_body(&mut self, name: String, faces: Vec<RawFaceEntry>) {
         let converted = faces
             .into_iter()
             .map(|(key, normal, segments)| SilhouetteFaceInput {
@@ -80,13 +94,7 @@ impl SpatialHostContext {
     }
 
     /// Register one evaluated work plane or planar model face frame with its reference aliases.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut ctx = oblikovati_sketch::SpatialHostContext::default();
-    /// ctx.add_plane(vec!["Work Plane1".into()], 0, [0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]);
-    /// ```
-    pub fn add_plane(
+    pub(super) fn add_plane(
         &mut self,
         aliases: Vec<String>,
         face_index: usize,
@@ -240,4 +248,55 @@ fn push_silhouette_curve(
         construction: false,
     });
     Ok(cid)
+}
+
+pub(super) fn resolve_include_ref(
+    reference: &str,
+    host: &SpatialHostContext,
+) -> Option<SpatialIncludeKind> {
+    let key = reference.trim();
+    if let Some(origin) = resolve_origin_include_ref(key) {
+        return Some(origin);
+    }
+    if let Some((_, kind)) = host
+        .includes
+        .iter()
+        .find(|(aliases, _)| aliases.iter().any(|a| a.eq_ignore_ascii_case(key)))
+    {
+        return Some(kind.clone());
+    }
+    resolve_indexed_body_ref(key, host)
+}
+
+fn resolve_origin_include_ref(reference: &str) -> Option<SpatialIncludeKind> {
+    match reference.to_ascii_lowercase().as_str() {
+        "origin/point/center" | "center point" => Some(SpatialIncludeKind::Point([0.0; 3])),
+        "origin/axis/x" | "x axis" => Some(SpatialIncludeKind::Segment([0.0; 3], [1.0, 0.0, 0.0])),
+        "origin/axis/y" | "y axis" => Some(SpatialIncludeKind::Segment([0.0; 3], [0.0, 1.0, 0.0])),
+        "origin/axis/z" | "z axis" => Some(SpatialIncludeKind::Segment([0.0; 3], [0.0, 0.0, 1.0])),
+        _ => None,
+    }
+}
+
+fn resolve_indexed_body_ref(key: &str, host: &SpatialHostContext) -> Option<SpatialIncludeKind> {
+    let segs: Vec<[[f64; 3]; 2]> = host
+        .bodies
+        .iter()
+        .flat_map(|b| b.faces.iter())
+        .flat_map(|f| f.segments.iter().copied())
+        .collect();
+    if let Some(rest) = key
+        .strip_prefix("edge:")
+        .or_else(|| key.strip_prefix("edge/"))
+    {
+        let idx: usize = rest.parse().ok()?;
+        let [a, b] = *segs.get(idx)?;
+        return Some(SpatialIncludeKind::Segment(a, b));
+    }
+    let rest = key
+        .strip_prefix("vertex:")
+        .or_else(|| key.strip_prefix("vertex/"))?;
+    let idx: usize = rest.parse().ok()?;
+    let pts: Vec<[f64; 3]> = segs.into_iter().flatten().collect();
+    pts.get(idx).copied().map(SpatialIncludeKind::Point)
 }

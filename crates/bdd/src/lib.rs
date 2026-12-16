@@ -221,9 +221,18 @@ fn selected_ported_targets(
             .map(|n| vec![(PathBuf::new(), n)])
             .unwrap_or_default());
     }
+    collect_matching_ported_targets(area_dir, area, scenario_filter, needle.as_deref())
+}
+
+fn collect_matching_ported_targets(
+    area_dir: &Path,
+    area: BddArea,
+    scenario_filter: Option<&str>,
+    needle: Option<&str>,
+) -> Result<Vec<(PathBuf, String)>, String> {
     let mut out = Vec::new();
     for entry in area.ported_scenarios() {
-        if let Some(target) = resolve_ported_entry(area_dir, area, entry, needle.as_deref())? {
+        if let Some(target) = resolve_ported_entry(area_dir, area, entry, needle)? {
             out.push(target);
         }
     }

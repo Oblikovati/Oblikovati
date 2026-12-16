@@ -81,9 +81,7 @@ fn click_constrained_line(world: &mut BddWorld) {
         sid,
         GEO3_D_PARALLEL_TO_XZ_PLANE.0.as_ref()
     ));
-    world
-        .click_widget("Viewport")
-        .expect("click constrained line");
+    super::shared_live::click_viewport_offset(world, 0, 0);
 }
 
 #[then("a constraint glyph appears beside the line")]

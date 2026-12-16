@@ -49,12 +49,8 @@ fn click_extend_in_modify_panel(world: &mut BddWorld) {
 #[when("the user hovers over Extend in the 3D Sketch ribbon's Modify panel")]
 fn hover_extend_in_modify_panel(world: &mut BddWorld) {
     ensure_active_sketch3d(world, None);
-    let node = world
-        .find_widget("Extend")
-        .expect("find Extend ribbon widget");
-    let center = node.center().expect("Extend widget bounds");
     world
-        .drag_between(center, center, 1)
+        .hover_widget("Extend")
         .expect("hover Extend ribbon button");
 }
 
@@ -62,11 +58,7 @@ fn hover_extend_in_modify_panel(world: &mut BddWorld) {
 #[then("the status prompt still reads \"Select curve to extend\"")]
 #[then("Extend remains active for another selection")]
 fn status_prompt_extend(world: &mut BddWorld) {
-    let text = status_text(world);
-    assert!(
-        text.contains("Select curve to extend"),
-        "expected extend status prompt, got {text:?}"
-    );
+    super::constraint_ops::assert_status_contains(world, "Select curve to extend");
 }
 
 #[when("the user clicks a displayed straight curve")]
@@ -87,9 +79,12 @@ fn curve_highlighted_green(world: &mut BddWorld) {
 #[then("the straight curve remains unchanged")]
 fn straight_curve_unchanged(world: &mut BddWorld) {
     let sid = active_sketch3d_index(world);
-    let entities = sketch3d_entities(world, sid);
-    assert_eq!(entities.len(), 1, "expected single unchanged line");
-    let pts = entities[0].points.as_deref().unwrap_or(&[]);
+    let lines: Vec<_> = sketch3d_entities(world, sid)
+        .into_iter()
+        .filter(|e| e.kind == "line")
+        .collect();
+    assert_eq!(lines.len(), 1, "expected single unchanged line");
+    let pts = lines[0].points.as_deref().unwrap_or(&[]);
     let end_x = pts
         .get(1)
         .and_then(|p| p.as_ref())
@@ -132,7 +127,13 @@ fn tooltip_says_coincident_constraint(world: &mut BddWorld) {
 #[when("the user clicks the horizontal segment near its right endpoint")]
 #[when("the user clicks the same curve pick location again")]
 fn click_horizontal_near_right_end(world: &mut BddWorld) {
-    click_viewport_offset(world, 20, 0);
+    super::constraint_ops::set_camera_view(
+        world,
+        [-0.5, -3.0, 15.0],
+        [-0.5, -3.0, 5.0],
+        "extend-aim-right",
+    );
+    click_viewport_offset(world, 0, 0);
 }
 
 #[when("the user clicks the horizontal segment near its right endpoint twice")]
@@ -146,8 +147,11 @@ fn click_horizontal_near_right_end_twice(world: &mut BddWorld) {
 #[then("the accepted extension remains unchanged")]
 fn horizontal_extended_to_boundary(world: &mut BddWorld) {
     let sid = active_sketch3d_index(world);
-    let entities = sketch3d_entities(world, sid);
-    let max_x = entities[0]
+    let horiz = sketch3d_entities(world, sid)
+        .into_iter()
+        .find(|e| e.kind == "line")
+        .expect("expected horizontal line entity");
+    let max_x = horiz
         .points
         .as_deref()
         .unwrap_or(&[])

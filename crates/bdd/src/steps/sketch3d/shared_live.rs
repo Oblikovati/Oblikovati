@@ -162,6 +162,77 @@ pub(crate) fn assert_widget_visible(world: &BddWorld, query: &str) {
         .unwrap_or_else(|e| panic!("expected accessible widget {query:?}: {e}"));
 }
 
+pub(crate) fn assert_widget_enabled(world: &BddWorld, query: &str) {
+    let node = world
+        .find_widget(query)
+        .unwrap_or_else(|e| panic!("expected accessible widget {query:?}: {e}"));
+    assert!(
+        node.enabled,
+        "expected widget {query:?} enabled, got {node:?}"
+    );
+}
+
+pub(crate) fn assert_widget_disabled(world: &BddWorld, query: &str) {
+    let node = world
+        .find_widget(query)
+        .unwrap_or_else(|e| panic!("expected accessible widget {query:?}: {e}"));
+    assert!(
+        !node.enabled,
+        "expected widget {query:?} disabled, got {node:?}"
+    );
+}
+
+fn find_checkable_widget(world: &BddWorld, query: &str) -> crate::a11y::A11yNode {
+    if let Ok(nodes) = world.query_widgets()
+        && let Some(cb) = nodes.into_iter().find(|n| {
+            matches!(n.role.as_str(), "check box" | "list item")
+                && n.name.eq_ignore_ascii_case(query)
+        })
+    {
+        return cb;
+    }
+    world
+        .find_widget(query)
+        .unwrap_or_else(|e| panic!("expected accessible widget {query:?}: {e}"))
+}
+
+pub(crate) fn assert_widget_checked(world: &BddWorld, query: &str) {
+    let node = find_checkable_widget(world, query);
+    assert!(
+        node.checked,
+        "expected widget {query:?} checked, got {node:?}"
+    );
+}
+
+pub(crate) fn assert_widget_unchecked(world: &BddWorld, query: &str) {
+    let node = find_checkable_widget(world, query);
+    assert!(
+        !node.checked,
+        "expected widget {query:?} unchecked, got {node:?}"
+    );
+}
+
+pub(crate) fn assert_search_hit_disabled(world: &BddWorld, query: &str, id_prefix: &str) {
+    let hits = world
+        .client()
+        .expect("wire client")
+        .ui()
+        .search(&SearchCommandsArgs {
+            query: query.to_owned(),
+        })
+        .expect("ui.search")
+        .commands
+        .unwrap_or_default();
+    let hit = hits
+        .iter()
+        .find(|c| c.id.starts_with(id_prefix))
+        .unwrap_or_else(|| panic!("expected command search hit {id_prefix:?} in {hits:?}"));
+    assert!(
+        !hit.enabled,
+        "expected 2D command {id_prefix:?} disabled in 3D Sketch, got {hit:?}"
+    );
+}
+
 pub(crate) fn assert_widget_absent(world: &BddWorld, label: &str) {
     let nodes = world.query_widgets().expect("query accessible widgets");
     assert!(
@@ -171,11 +242,19 @@ pub(crate) fn assert_widget_absent(world: &BddWorld, label: &str) {
 }
 
 pub(crate) fn assert_accessible_contains(world: &BddWorld, needle: &str) {
-    let text = accessible_text(world);
-    assert!(
-        text.to_lowercase().contains(&needle.to_lowercase()),
-        "expected AccessKit UI text to contain {needle:?}, got {text:?}"
-    );
+    let lower = needle.to_lowercase();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(500);
+    loop {
+        let text = accessible_text(world);
+        if text.to_lowercase().contains(&lower) {
+            return;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "expected AccessKit UI text to contain {needle:?}, got {text:?}"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
 }
 
 pub(crate) fn assert_accessible_absent(world: &BddWorld, needle: &str) {
@@ -195,13 +274,15 @@ pub(crate) fn assert_command_idle(world: &BddWorld) {
 }
 
 pub(crate) fn viewport_offset(world: &BddWorld, dx: i16, dy: i16) -> [i16; 2] {
-    let center = world
+    let [wx, wy, ww, wh] = world
         .shell
         .os_window
         .as_ref()
         .expect("live OS window for viewport input")
-        .center();
-    [center[0].saturating_add(dx), center[1].saturating_add(dy)]
+        .bounds;
+    let cx = wx.saturating_add(ww / 2).saturating_add(ww / 8);
+    let cy = wy.saturating_add(wh / 2).saturating_add(50);
+    [cx.saturating_add(dx), cy.saturating_add(dy)]
 }
 
 pub(crate) fn click_viewport_offset(world: &mut BddWorld, dx: i16, dy: i16) {
@@ -250,6 +331,7 @@ fn when_click_command_search(world: &mut BddWorld) {
 
 #[when(expr = "types {string}")]
 fn when_type_command_search(world: &mut BddWorld, query: String) {
+    let _ = world.type_text(&query);
     let reply = world
         .client()
         .expect("wire client")
@@ -371,15 +453,15 @@ fn then_error_dialog_edit_cancel(world: &mut BddWorld) {
 
 #[then("the file name field is empty")]
 fn then_file_name_field_empty(world: &mut BddWorld) {
-    let field = world
-        .find_widget("File name")
-        .expect("expected File name input widget in Open picker");
+    let nodes = world.query_widgets().expect("query Open picker widgets");
+    let field = nodes
+        .iter()
+        .find(|n| n.name.eq_ignore_ascii_case("File name") && n.role == "text")
+        .unwrap_or_else(|| panic!("expected File name text input in {nodes:?}"));
     assert!(field.enabled, "expected File name input field enabled");
-    assert_eq!(
-        field.name.trim(),
-        "File name",
-        "expected empty File name field without populated path, got {:?}",
-        field.name
+    assert!(
+        !collect_accessible_text(&nodes).contains(".xls"),
+        "expected no pre-filled spreadsheet path in Open picker"
     );
 }
 

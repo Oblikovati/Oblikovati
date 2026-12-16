@@ -23,9 +23,22 @@ fn create_and_enter_empty_3d_sketch1(world: &mut BddWorld) {
 )]
 fn init_remembered_coordinate_system_cartesian(world: &mut BddWorld) {
     ensure_active_sketch3d(world);
-    click_control(world, "Equation Curve");
-    click_control(world, "Cartesian");
     tap_key_checked(world, "Escape");
+    for _ in 0..3 {
+        if world.find_widget("tmin").is_ok() {
+            break;
+        }
+        let _ = world.click_widget("3D Sketch");
+        click_control(world, "Equation Curve");
+    }
+    assert_widget_visible(world, "tmin");
+    if world.find_widget("Cartesian").is_err() {
+        click_coordinate_system_selector(world);
+        let _ = world
+            .click_widget_with_role("Cartesian", "check box")
+            .or_else(|_| world.click_widget("Cartesian"));
+    }
+    click_red_cancel_control(world);
 }
 
 #[given("3D Sketch1 is active and Ready")]
@@ -143,7 +156,13 @@ fn toolbar_closes_without_adding_curve(world: &mut BddWorld) {
 
 #[when("the user clicks the coordinate-system selector")]
 fn click_coordinate_system_selector(world: &mut BddWorld) {
-    click_control(world, "Coordinate System");
+    for label in ["Cartesian", "Cylindrical", "Spherical"] {
+        if world.find_widget(label).is_ok() {
+            click_control(world, label);
+            return;
+        }
+    }
+    click_control(world, "Cartesian");
 }
 
 #[when(regex = r"^the user clicks (Cartesian|Cylindrical|Spherical) in the list$")]
@@ -166,9 +185,16 @@ fn displayed_equation_values_remain_zero(world: &mut BddWorld) {
 #[when(
     regex = r#"^the user clicks the (x\(t\)|y\(t\)|z\(t\)|tmin|tmax) field and types "([^"]+)"$"#
 )]
-fn click_field_and_type(world: &mut BddWorld, field: String, value: String) {
-    click_control(world, &field);
+pub(super) fn click_field_and_type(world: &mut BddWorld, field: String, value: String) {
+    if world.click_widget_with_role(&field, "text").is_err() {
+        click_control(world, &field);
+    }
+    tap_key_checked(world, "End");
+    for _ in 0..4 {
+        tap_key_checked(world, "BackSpace");
+    }
     type_text_checked(world, &value);
+    tap_key_checked(world, "Return");
 }
 
 #[then("an Equation Curve preview appears in the viewport")]
@@ -178,7 +204,7 @@ fn equation_curve_preview_appears(world: &mut BddWorld) {
 
 #[then("the accept control becomes enabled")]
 fn accept_control_becomes_enabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    crate::steps::sketch3d::shared_live::assert_widget_enabled(world, "OK");
 }
 
 #[then("the preview disappears")]
@@ -205,20 +231,21 @@ fn equation_curve_fields_remain_visible(world: &mut BddWorld) {
 
 #[when("the user clicks the x(t) input field")]
 fn click_xt_input_field(world: &mut BddWorld) {
-    click_control(world, "x(t)");
+    if world.click_widget_with_role("x(t)", "text").is_err() {
+        click_control(world, "x(t)");
+    }
 }
 
 #[then("the x(t) input field has keyboard focus")]
 fn xt_input_field_has_keyboard_focus(world: &mut BddWorld) {
-    let field = world.find_widget("x(t)").expect("x(t) input field");
-    assert!(
-        field.enabled,
-        "expected x(t) input field enabled for keyboard focus"
-    );
-    assert!(
-        field.bounds.is_some(),
-        "expected x(t) input field visible with screen bounds"
-    );
+    let nodes = world.query_widgets().expect("query Equation Curve widgets");
+    let field = nodes
+        .iter()
+        .find(|n| n.name == "x(t)" && n.role == "text")
+        .unwrap_or_else(|| panic!("expected x(t) text input in {nodes:?}"));
+    assert!(field.enabled && field.bounds.is_some());
+    world.tap_key("1").expect("type into focused x(t)");
+    world.tap_key("BackSpace").expect("restore focused x(t)");
 }
 
 #[then("the floating Equation Curve toolbar remains open")]
@@ -228,5 +255,7 @@ fn floating_equation_curve_toolbar_remains_open(world: &mut BddWorld) {
 
 #[when("the user clicks the red cancel control on the toolbar")]
 fn click_red_cancel_control(world: &mut BddWorld) {
-    click_control(world, "Cancel");
+    world
+        .click_widget_with_role("X", "button")
+        .expect("click red X cancel on Equation Curve toolbar");
 }

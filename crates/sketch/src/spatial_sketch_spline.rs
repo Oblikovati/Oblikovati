@@ -325,6 +325,14 @@ fn validate_spline_handle(
             handle.id
         ));
     }
+    validate_spline_handle_target(handle, splines)?;
+    validate_spline_handle_vector(handle)
+}
+
+fn validate_spline_handle_target(
+    handle: &SpatialSplineHandle,
+    splines: &[SpatialSketchControlVertexSpline],
+) -> Result<(), String> {
     let spline = splines
         .iter()
         .find(|s| s.id == handle.spline)
@@ -342,7 +350,7 @@ fn validate_spline_handle(
             spline.control_vertices.len()
         ));
     }
-    validate_spline_handle_vector(handle)
+    Ok(())
 }
 
 fn validate_spline_handle_vector(handle: &SpatialSplineHandle) -> Result<(), String> {

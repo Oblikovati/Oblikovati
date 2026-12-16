@@ -83,9 +83,7 @@ fn status_prompt_select_spline(world: &mut BddWorld) {
 #[when("the user clicks the spline")]
 #[when("the user clicks the connected line")]
 fn click_tangent_viewport_curve(world: &mut BddWorld) {
-    world
-        .click_widget("Viewport")
-        .expect("click curve in viewport");
+    super::shared_live::click_viewport_offset(world, 0, 0);
 }
 
 #[then("the spline is highlighted blue")]

@@ -178,23 +178,33 @@ fn copy_selected_lines(
         .copied()
         .collect();
     for l in orig {
-        let lid = alloc_entity_id(ids)?;
-        let a = pt_map
-            .get(&l.endpoints[0])
-            .copied()
-            .unwrap_or(l.endpoints[0]);
-        let b = pt_map
-            .get(&l.endpoints[1])
-            .copied()
-            .unwrap_or(l.endpoints[1]);
-        recipe.lines.push(SpatialSketchLine {
-            id: lid,
-            endpoints: [a, b],
-            construction: l.construction,
-        });
+        let lid = push_copied_line(recipe, ids, pt_map, l)?;
         created.push(lid.0);
     }
     Ok(())
+}
+
+fn push_copied_line(
+    recipe: &mut SpatialSketchRecipe,
+    ids: &mut RecipeIdAllocator,
+    pt_map: &BTreeMap<SketchEntityId, SketchEntityId>,
+    line: SpatialSketchLine,
+) -> Result<SketchEntityId, Error> {
+    let lid = alloc_entity_id(ids)?;
+    let a = pt_map
+        .get(&line.endpoints[0])
+        .copied()
+        .unwrap_or(line.endpoints[0]);
+    let b = pt_map
+        .get(&line.endpoints[1])
+        .copied()
+        .unwrap_or(line.endpoints[1]);
+    recipe.lines.push(SpatialSketchLine {
+        id: lid,
+        endpoints: [a, b],
+        construction: line.construction,
+    });
+    Ok(lid)
 }
 
 fn rotate_selection(

@@ -91,13 +91,17 @@ impl SpatialSketchExtended {
             smooth_constraints: recipe.smooth_constraints.clone(),
             dimensions: recipe.dimensions.clone(),
             spline_handles: recipe.spline_handles.clone(),
-            display: SpatialSketchDisplayState {
-                editing: recipe.editing,
-                dimensions_visible: recipe.dimensions_visible,
-                color: recipe.color.clone(),
-                defer_updates: recipe.defer_updates,
-            },
+            display: display_state_from_recipe(recipe),
         }
+    }
+}
+
+fn display_state_from_recipe(recipe: &SpatialSketchRecipe) -> SpatialSketchDisplayState {
+    SpatialSketchDisplayState {
+        editing: recipe.editing,
+        dimensions_visible: recipe.dimensions_visible,
+        color: recipe.color.clone(),
+        defer_updates: recipe.defer_updates,
     }
 }
 

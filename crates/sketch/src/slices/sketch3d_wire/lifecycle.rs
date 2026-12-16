@@ -65,14 +65,35 @@ pub(super) fn set_edit(
     request: Sketch3DArgs,
     editing: bool,
 ) -> Result<Vec<u8>, Error> {
-    let updated = spatial_at(sketches, request.sketch_index)?
-        .clone()
-        .with_editing(editing);
-    sketches.replace_spatial(updated).map_err(api_err)?;
+    let target = spatial_at(sketches, request.sketch_index)?.clone();
+    if editing {
+        clear_other_spatial_edits(sketches, target.id())?;
+    }
+    sketches
+        .replace_spatial(target.with_editing(editing))
+        .map_err(api_err)?;
     encode_reply(&EditSketch3DResult {
         sketch_index: request.sketch_index,
         editing,
     })
+}
+
+fn clear_other_spatial_edits(
+    sketches: &mut DocumentSketches,
+    keep_id: DocumentSketchId,
+) -> Result<(), Error> {
+    let others: Vec<SpatialSketch> = sketches
+        .spatial_sketches()
+        .iter()
+        .filter(|s| s.id() != keep_id && s.editing())
+        .cloned()
+        .collect();
+    for s in others {
+        sketches
+            .replace_spatial(s.with_editing(false))
+            .map_err(api_err)?;
+    }
+    Ok(())
 }
 
 pub(super) fn set_property(
@@ -159,4 +180,74 @@ pub(super) fn reference_key(
     encode_reply(&SketchReferenceKeyResult {
         reference_key: format!("{doc_guid}:sketch3d:{}", sketch.id().0),
     })
+}
+
+pub(super) fn eval_length_cm(
+    params: &ParameterSheet,
+    field: &str,
+    expr: &str,
+) -> Result<f64, Error> {
+    if expr.trim().is_empty() {
+        return Ok(0.0);
+    }
+    params
+        .evaluate_scalar_expression(expr, Dimension::Length)
+        .map(|q| q.value)
+        .map_err(|e| Error(format!("sketch3d {field} {expr:?}: {e}")))
+}
+
+pub(super) fn eval_angle_rad(
+    params: &ParameterSheet,
+    field: &str,
+    expr: &str,
+) -> Result<f64, Error> {
+    if expr.trim().is_empty() {
+        return Ok(0.0);
+    }
+    params
+        .evaluate_scalar_expression(expr, Dimension::Angle)
+        .map(|q| q.value)
+        .map_err(|e| Error(format!("sketch3d {field} {expr:?}: {e}")))
+}
+
+pub(super) fn point3_at(
+    points: &Option<Vec<Option<Vec<f64>>>>,
+    index: usize,
+) -> Result<[f64; 3], Error> {
+    let list = points.as_deref().ok_or_else(|| {
+        Error(format!(
+            "sketch3d: missing point {index} (expected [x,y,z])"
+        ))
+    })?;
+    let coords = list
+        .get(index)
+        .and_then(|item| item.as_deref())
+        .ok_or_else(|| Error(format!("sketch3d: point {index} must be [x,y,z]")))?;
+    parse_finite_vec3(coords, &format!("point {index}"))
+}
+
+pub(super) fn vec3_opt(
+    values: &Option<Vec<f64>>,
+    field: &str,
+    default: [f64; 3],
+) -> Result<[f64; 3], Error> {
+    let Some(coords) = values.as_deref().filter(|s| !s.is_empty()) else {
+        return Ok(default);
+    };
+    parse_finite_vec3(coords, field)
+}
+
+pub(super) fn parse_finite_vec3(coords: &[f64], field: &str) -> Result<[f64; 3], Error> {
+    let [x, y, z] = <[f64; 3]>::try_from(coords).map_err(|_| {
+        Error(format!(
+            "sketch3d: {field} must be [x,y,z], got {} components",
+            coords.len()
+        ))
+    })?;
+    if !x.is_finite() || !y.is_finite() || !z.is_finite() {
+        return Err(Error(format!(
+            "sketch3d: {field} [{x}, {y}, {z}] must be finite"
+        )));
+    }
+    Ok([x, y, z])
 }

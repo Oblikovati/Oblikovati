@@ -112,7 +112,7 @@ mod transform;
 pub use transform::{SpatialTransformFrame, SpatialTransformSpec, transform_point_3d};
 #[path = "spatial_sketch_solve.rs"]
 mod solve;
-pub use solve::{SpatialSolveOutcome, solve_spatial_recipe};
+pub(crate) use solve::solve_spatial_recipe;
 #[path = "spatial_sketch_builders.rs"]
 mod builders;
 #[path = "spatial_sketch_validate.rs"]
