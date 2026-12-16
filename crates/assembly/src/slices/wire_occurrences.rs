@@ -275,7 +275,7 @@ fn render_bom_csv(rows: &[BOMRowInfo], extra_cols: &[String]) -> String {
     out
 }
 
-fn resolve_source_ids(
+pub(super) fn resolve_source_ids(
     doc: &AssemblyDocument,
     raw: Option<&[u64]>,
     method: &str,
@@ -366,7 +366,7 @@ pub(super) fn mul_mat4(a: &[f64; 16], b: &[f64; 16]) -> [f64; 16] {
     out
 }
 
-fn reflection_mat4(origin: [f64; 3], n: [f64; 3]) -> [f64; 16] {
+pub(super) fn reflection_mat4(origin: [f64; 3], n: [f64; 3]) -> [f64; 16] {
     let d = origin[0] * n[0] + origin[1] * n[1] + origin[2] * n[2];
     let mut m = [0.0; 16];
     for r in 0..3 {

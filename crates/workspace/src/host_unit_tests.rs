@@ -390,3 +390,65 @@ fn workspace_host_handles_sketch_features_brep_assembly_and_drawing_wire() {
         1
     );
 }
+
+#[test]
+fn features_list_and_tool_commit_cover_all_surfacing_and_freeform_kinds() {
+    use crate::workspace_tool_commit::wire_add_kind_for_command;
+    use oblikovati_api::wire::featureargs;
+
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = SeqGuids::default();
+    let host = WorkspaceHost::new(&mut ws, &mut guids, "1.0");
+    let reply = call_json(&host, "features.list", json!({}));
+    let listed: Vec<&str> = reply["kinds"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|item| item["kind"].as_str())
+        .collect();
+
+    let expected = [
+        ("Surface.BoundaryPatch", featureargs::KIND_BOUNDARY_PATCH),
+        ("Surface.Patch", featureargs::KIND_BOUNDARY_PATCH),
+        ("Surface.RuledSurface", featureargs::KIND_RULED_SURFACE),
+        ("Surface.Ruled", featureargs::KIND_RULED_SURFACE),
+        ("Surface.NetworkSurface", featureargs::KIND_NETWORK_SURFACE),
+        ("Surface.FillSurface", featureargs::KIND_FILL_SURFACE),
+        ("Surface.FitSurface", featureargs::KIND_FIT_SURFACE),
+        ("Surface.BridgeSurface", featureargs::KIND_BRIDGE_SURFACE),
+        ("Surface.Offset", featureargs::KIND_SURFACE_OFFSET),
+        ("Surface.Fillet", featureargs::KIND_SURFACE_FILLET),
+        ("Surface.Trim", featureargs::KIND_TRIM),
+        ("Surface.Extend", featureargs::KIND_EXTEND),
+        ("Surface.Align", featureargs::KIND_ALIGN_SURFACE),
+        ("Surface.Rebuild", featureargs::KIND_REBUILD_SURFACE),
+        ("Surface.Fair", featureargs::KIND_FAIR_SURFACE),
+        ("Surface.CvCurve", featureargs::KIND_CV_CURVE),
+        ("Surface.EditPointCurve", featureargs::KIND_EDIT_POINT_CURVE),
+        ("Surface.BlendCurve", featureargs::KIND_BLEND_CURVE),
+        ("Surface.CvSculpt", featureargs::KIND_CV_SCULPT),
+        ("Surface.Deform", featureargs::KIND_DEFORM),
+        ("Freeform.Box", featureargs::KIND_FREEFORM_BOX),
+        ("Freeform.Plane", featureargs::KIND_FREEFORM_PLANE),
+        ("Freeform.QuadBall", featureargs::KIND_FREEFORM_QUAD_BALL),
+        (
+            "Surface.ConvertToBase",
+            featureargs::KIND_CONVERT_TO_BASE_FEATURE,
+        ),
+        ("Surface.Mesh", featureargs::KIND_MESH),
+        ("Surface.Stitch", featureargs::KIND_STITCH),
+        ("Surface.Sculpt", featureargs::KIND_SCULPT),
+    ];
+
+    for (cmd_id, wire_kind) in expected {
+        assert_eq!(
+            wire_add_kind_for_command(cmd_id),
+            Some(wire_kind),
+            "command {cmd_id} must map to {wire_kind}"
+        );
+        assert!(
+            listed.contains(&wire_kind),
+            "features.list must include canonical kind {wire_kind}"
+        );
+    }
+}

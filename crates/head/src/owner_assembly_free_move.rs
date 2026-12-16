@@ -90,7 +90,7 @@ impl_desktop_owner! {
             .is_some_and(|row| row.grounded)
     }
 
-    fn end_assembly_free_move(&mut self) -> bool {
+    pub(in crate::owner) fn end_assembly_free_move(&mut self) -> bool {
         if !self.create_features.assembly_free_move.active {
             return false;
         }

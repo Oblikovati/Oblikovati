@@ -49,7 +49,36 @@ fi
 export XMODIFIERS=@im=none
 unset WAYLAND_DISPLAY WAYLAND_SOCKET
 
+atspi_pids=""
+cleanup_atspi() {
+    for pid in $atspi_pids; do
+        kill "$pid" 2>/dev/null || :
+    done
+}
+if [ -z "${AT_SPI_BUS_ADDRESS:-}" ] && [ -f /usr/share/defaults/at-spi2/accessibility.conf ] && command -v dbus-daemon >/dev/null 2>&1; then
+    atspi_reg=""
+    for candidate in /usr/libexec/at-spi2-registryd /usr/lib/at-spi2-core/at-spi2-registryd; do
+        if [ -x "$candidate" ]; then
+            atspi_reg="$candidate"
+            break
+        fi
+    done
+    if [ -n "$atspi_reg" ]; then
+        atspi_tmp=$(mktemp)
+        if dbus-daemon --config-file=/usr/share/defaults/at-spi2/accessibility.conf --fork --print-address=1 --print-pid=3 1>"$atspi_tmp" 3>"${atspi_tmp}.pid" 2>/dev/null; then
+            AT_SPI_BUS_ADDRESS=$(cat "$atspi_tmp")
+            export AT_SPI_BUS_ADDRESS
+            atspi_pids="$(cat "${atspi_tmp}.pid")"
+            "$atspi_reg" --dbus-name=org.a11y.atspi.Registry >/dev/null 2>&1 &
+            atspi_pids="$atspi_pids $!"
+            sleep 0.2
+        fi
+        rm -f "$atspi_tmp" "${atspi_tmp}.pid"
+    fi
+fi
+
 if [ "$slots" -eq 1 ]; then
+    trap cleanup_atspi EXIT HUP INT TERM
     if ! command -v xvfb-run >/dev/null 2>&1; then
         printf '%s\n' 'with-xvfb: xvfb-run is missing; install Xvfb and xauth' >&2
         exit 1
@@ -60,7 +89,8 @@ if [ "$slots" -eq 1 ]; then
             exit 1
         fi
         # Native resize and maximize requests are handled by a window manager.
-        exec xvfb-run -a -s '-screen 0 1920x1080x24 -noreset' sh -c '
+        status=0
+        xvfb-run -a -s '-screen 0 1920x1080x24 -noreset' sh -c '
             set -eu
             openbox --sm-disable &
             wm_pid=$!
@@ -75,9 +105,12 @@ if [ "$slots" -eq 1 ]; then
                 sleep 0.1
             done
             "$@"
-        ' with-xvfb "$@"
+        ' with-xvfb "$@" || status=$?
+        exit "$status"
     fi
-    exec xvfb-run -a -s '-screen 0 1920x1080x24 -noreset' "$@"
+    status=0
+    xvfb-run -a -s '-screen 0 1920x1080x24 -noreset' "$@" || status=$?
+    exit "$status"
 fi
 
 if ! command -v Xvfb >/dev/null 2>&1; then
@@ -122,6 +155,7 @@ cleanup() {
     for pid in $pids; do
         wait "$pid" 2>/dev/null || :
     done
+    cleanup_atspi
 }
 trap cleanup EXIT INT TERM
 

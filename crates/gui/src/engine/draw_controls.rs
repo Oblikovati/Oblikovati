@@ -17,6 +17,7 @@ impl GuiFrameEngine {
         self.prepare_dock_owners(&request.commands, &mut selected);
         let ptr = workspace_layout::workspace_pointer(&self.context, request);
         crate::widget_abi::prepare_dock_hit_test(ptr);
+        let accessible_capture = crate::accessibility::begin_frame_capture();
         let ui = self.context.frame();
         self.dock_lifecycle.reconcile_native_tabs(ui)?;
         self.workspace.sync_origin_document(doc);
@@ -470,11 +471,14 @@ impl GuiFrameEngine {
             over_fields,
             over_extrude_measurement,
         );
+        let accessible_widgets =
+            crate::accessibility::finish_frame_capture(accessible_capture, request.layout_scale());
         let (capture, activity) = self.finalize_frame_activity(request, flags, over)?;
         Ok(GuiFrameOutput {
             window_action,
             window_controls,
             close_prompt,
+            accessible_widgets,
             accessibility_popup_active: self.popup_was_open,
             draws: snapshot,
             actions: selected,

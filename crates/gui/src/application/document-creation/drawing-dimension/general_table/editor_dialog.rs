@@ -90,25 +90,26 @@ impl GeneralTableEditorDialog {
             .size([620.0, 540.0], imgui::Condition::FirstUseEver)
             .begin();
         if let Some(_win) = _token {
+            crate::accessibility::record_dialog(ui, TABLE_EDITOR_WINDOW);
             if let Some(table) = self.draft.as_ref()
                 && let Some(file) = table.source_filename()
             {
                 ui.text(format!("CSV Table - {file}"));
                 ui.separator();
             }
-            if ui.button("Table Layout") {
+            if crate::accessibility::button(ui, "Table Layout", [0., 0.], true) {
                 action = Some(TableEditorAction::OpenLayout);
             }
             ui.same_line();
-            if ui.button("Column Chooser") {
+            if crate::accessibility::button(ui, "Column Chooser", [0., 0.], true) {
                 action = Some(TableEditorAction::OpenColumnChooser);
             }
             ui.same_line();
-            if ui.button("Sort") {
+            if crate::accessibility::button(ui, "Sort", [0., 0.], true) {
                 action = Some(TableEditorAction::OpenSort);
             }
             ui.same_line();
-            if ui.button("Export") {
+            if crate::accessibility::button(ui, "Export", [0., 0.], true) {
                 action = Some(TableEditorAction::OpenExport);
             }
             ui.separator();
@@ -120,20 +121,20 @@ impl GeneralTableEditorDialog {
             self.draw_row_selector_menu(ui);
 
             ui.separator();
-            if ui.button("OK")
+            if crate::accessibility::button(ui, "OK", [0., 0.], true)
                 && let Some(table) = self.draft.clone()
             {
                 self.close();
                 action = Some(TableEditorAction::Accept(table));
             }
             ui.same_line();
-            if ui.button("Cancel") {
+            if crate::accessibility::button(ui, "Cancel", [0., 0.], true) {
                 self.close();
                 action = Some(TableEditorAction::Cancel);
             }
             ui.same_line();
             let apply_dis = ui.begin_disabled(!self.dirty);
-            if ui.button("Apply")
+            if crate::accessibility::button(ui, "Apply", [0., 0.], self.dirty)
                 && self.dirty
                 && let Some(table) = self.draft.clone()
             {
@@ -248,16 +249,16 @@ impl GeneralTableEditorDialog {
         let mut action = None;
         if let Some(_popup) = ui.begin_popup(COL_HEADER_MENU) {
             let col_idx = self.context_col.unwrap_or(0);
-            if ui.menu_item("Table Layout") {
+            if crate::accessibility::menu_item(ui, "Table Layout") {
                 action = Some(TableEditorAction::OpenLayout);
             }
-            if ui.menu_item("Column Chooser") {
+            if crate::accessibility::menu_item(ui, "Column Chooser") {
                 action = Some(TableEditorAction::OpenColumnChooser);
             }
-            if ui.menu_item("Format Column") {
+            if crate::accessibility::menu_item(ui, "Format Column") {
                 action = Some(TableEditorAction::OpenFormatColumn(col_idx));
             }
-            if ui.menu_item("Column Width") {
+            if crate::accessibility::menu_item(ui, "Column Width") {
                 action = Some(TableEditorAction::OpenColumnWidth(col_idx));
             }
         }
@@ -281,50 +282,44 @@ impl GeneralTableEditorDialog {
             return;
         };
 
-        if ui
-            .menu_item_config("Visible")
-            .selected(row_snapshot.visible)
-            .build()
+        if crate::accessibility::menu_item_selected(ui, "Visible", row_snapshot.visible)
             && let Some(row) = table.rows.get_mut(row_idx)
         {
             row.visible = !row.visible;
             self.dirty = true;
         }
-        if ui
-            .menu_item_config("Wrap Table at Row")
-            .selected(row_snapshot.wrap_at_row)
-            .build()
-            && let Some(row) = table.rows.get_mut(row_idx)
+        if crate::accessibility::menu_item_selected(
+            ui,
+            "Wrap Table at Row",
+            row_snapshot.wrap_at_row,
+        ) && let Some(row) = table.rows.get_mut(row_idx)
         {
             row.wrap_at_row = !row.wrap_at_row;
             self.dirty = true;
         }
         ui.separator();
-        if ui.menu_item("Insert Row") {
+        if crate::accessibility::menu_item(ui, "Insert Row") {
             table.insert_row_after(row_idx);
             self.dirty = true;
         }
         let can_remove = !row_snapshot.source_derived;
-        if ui
-            .menu_item_config("Remove Row")
-            .enabled(can_remove)
-            .build()
+        if crate::accessibility::menu_item_enabled(ui, "Remove Row", can_remove)
             && table.remove_row(row_idx)
         {
             self.dirty = true;
         }
         ui.separator();
         let can_static = row_snapshot.source_derived;
-        if ui
+        let clicked_static = ui
             .menu_item_config("Static Value")
             .selected(row_snapshot.static_value)
             .enabled(can_static)
-            .build()
-            && let Some(row) = table.rows.get_mut(row_idx)
-        {
+            .build();
+        crate::accessibility::record_list_item(ui, "Static Value", can_static);
+        if clicked_static && let Some(row) = table.rows.get_mut(row_idx) {
             row.static_value = !row.static_value;
             self.dirty = true;
         }
-        let _ = ui.menu_item_config("Merge Cells").enabled(false).build();
+        let _ = crate::accessibility::menu_item_enabled(ui, "Merge Cells", false);
     }
 }

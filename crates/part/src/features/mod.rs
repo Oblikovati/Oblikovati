@@ -227,6 +227,43 @@ impl PartFeatureKind {
         spec_for(self).meta.alias
     }
 
+    /// Resolve the canonical `features.add` / `features.list` wire kind string.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_part::PartFeatureKind;
+    /// assert_eq!(PartFeatureKind::BoundaryPatch.wire_kind(), "boundaryPatch");
+    /// ```
+    pub const fn wire_kind(self) -> &'static str {
+        registry::wire_kind_for(self)
+    }
+
+    /// Return `true` when `self` is a datum or body-delete slice rather than a `features.add` kind.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_part::PartFeatureKind;
+    /// assert!(PartFeatureKind::WorkPlaneOffset.is_datum());
+    /// assert!(!PartFeatureKind::BoundaryPatch.is_datum());
+    /// ```
+    pub const fn is_datum(self) -> bool {
+        matches!(
+            self,
+            Self::DeleteBody
+                | Self::WorkPlaneOffset
+                | Self::WorkPlaneParallelThroughPoint
+                | Self::WorkPlaneThroughThreePoints
+                | Self::WorkPlaneLineThroughPoint
+                | Self::WorkPlaneNormalToAxis
+                | Self::WorkPlaneAtAngleAboutAxis
+                | Self::WorkPlaneThroughTwoAxes
+                | Self::WorkAxisLine
+                | Self::WorkAxisThroughPoints
+                | Self::WorkPointCoordinates
+                | Self::WorkPointAtReference
+        )
+    }
+
     /// Map a concrete [`PartFeatureDefinition`] to its owning [`PartFeatureKind`], when covered.
     ///
     /// # Example

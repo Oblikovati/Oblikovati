@@ -290,9 +290,9 @@ impl_desktop_owner! {
         &self,
     ) -> Option<oblikovati_viewport::ViewportDiagnosticShader> {
         let mode = if let Some(mode) = self.diagnostic_shader {
-            Some(mode)
+            Some(map_model_diagnostic_mode(mode))
         } else if self.zebra_analysis_active() {
-            Some(oblikovati_model::surfacing::diagnostics::DiagnosticShaderMode::Zebra)
+            Some(oblikovati_viewport::DiagnosticShaderMode::Zebra)
         } else {
             None
         };
@@ -301,9 +301,9 @@ impl_desktop_owner! {
             let mut shader = oblikovati_viewport::ViewportDiagnosticShader::from_mode(mode);
             shader.zebra.repeats = params.zebra_repeats;
             shader.zebra.direction = if params.zebra_horizontal {
-                oblikovati_model::surfacing::diagnostics::ZebraDirection::Horizontal
+                oblikovati_viewport::ZebraDirection::Horizontal
             } else {
-                oblikovati_model::surfacing::diagnostics::ZebraDirection::Vertical
+                oblikovati_viewport::ZebraDirection::Vertical
             };
             shader.zebra.thickness = params.zebra_thickness;
             shader.isophote.count = params.isophote_count;
@@ -350,5 +350,25 @@ impl_desktop_owner! {
                 )
             })
             .count()
+    }
+}
+
+fn map_model_diagnostic_mode(
+    mode: oblikovati_model::surfacing::diagnostics::DiagnosticShaderMode,
+) -> oblikovati_viewport::DiagnosticShaderMode {
+    use oblikovati_model::surfacing::diagnostics::DiagnosticShaderMode as M;
+    use oblikovati_viewport::DiagnosticShaderMode as V;
+    match mode {
+        M::Zebra => V::Zebra,
+        M::HighlightLines => V::HighlightLines,
+        M::LightTunnel => V::LightTunnel,
+        M::Isophote => V::Isophote,
+        M::GaussianCurvature => V::GaussianCurvature,
+        M::MeanCurvature => V::MeanCurvature,
+        M::MinCurvature => V::MinCurvature,
+        M::MaxCurvature => V::MaxCurvature,
+        M::DraftAngle => V::DraftAngle,
+        M::Orientation => V::Orientation,
+        M::ClayAo => V::ClayAo,
     }
 }

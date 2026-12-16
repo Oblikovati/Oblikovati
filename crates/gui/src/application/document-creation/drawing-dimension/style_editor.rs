@@ -83,15 +83,17 @@ impl NewLocalStyleDialog {
             .size([320.0, 150.0], imgui::Condition::FirstUseEver)
             .begin()
         {
+            crate::accessibility::record_dialog(ui, NEW_LOCAL_STYLE_WINDOW);
             ui.text("Name:");
             ui.set_next_item_width(290.0);
             ui.input_text("##new-local-style-name", &mut self.name_input)
                 .build();
-            ui.checkbox("Add to standard", &mut self.add_to_standard);
+            crate::accessibility::record_input(ui, "Name", true);
+            crate::accessibility::checkbox(ui, "Add to standard", &mut self.add_to_standard, true);
             let can_ok = !self.name_input.trim().is_empty();
             {
                 let _dis = ui.begin_disabled(!can_ok);
-                if ui.button("OK") {
+                if crate::accessibility::button(ui, "OK", [0., 0.], can_ok) {
                     accepted = Some((
                         self.source_name.clone(),
                         self.name_input.trim().to_owned(),
@@ -101,7 +103,7 @@ impl NewLocalStyleDialog {
                 }
             }
             ui.same_line();
-            if ui.button("Cancel") {
+            if crate::accessibility::button(ui, "Cancel", [0., 0.], true) {
                 self.open = false;
             }
         }
@@ -224,6 +226,7 @@ impl DimensionStyleEditorDialog {
             .size([680.0, 440.0], imgui::Condition::FirstUseEver)
             .begin()
         {
+            crate::accessibility::record_dialog(ui, STYLE_EDITOR_WINDOW);
             self.draw_header_and_toolbar(ui, doc_id, actions);
             ui.separator();
             ui.columns(2, "style-editor-columns", true);
@@ -257,16 +260,18 @@ impl DimensionStyleEditorDialog {
             ui.same_line();
         }
         ui.text("Scope: Local Styles");
-        let _ = ui.button("Back");
+        let _ = crate::accessibility::button(ui, "Back", [0., 0.], true);
         ui.same_line();
-        if ui.button("New") && !self.selected_style_name.is_empty() {
+        if crate::accessibility::button(ui, "New", [0., 0.], true)
+            && !self.selected_style_name.is_empty()
+        {
             self.new_dialog.open_for(&self.selected_style_name);
         }
         ui.same_line();
         let dirty = self.is_dirty();
         {
             let _dis = ui.begin_disabled(!dirty);
-            if ui.button("Save")
+            if crate::accessibility::button(ui, "Save", [0., 0.], dirty)
                 && let Some(style) = self.working.clone()
             {
                 self.saved_snapshot = Some(style.clone());
@@ -278,7 +283,7 @@ impl DimensionStyleEditorDialog {
                 ));
             }
             ui.same_line();
-            if ui.button("Reset") {
+            if crate::accessibility::button(ui, "Reset", [0., 0.], dirty) {
                 self.working = self.saved_snapshot.clone();
             }
         }
@@ -288,7 +293,9 @@ impl DimensionStyleEditorDialog {
         if let Some(_node) = ui.tree_node_config("Dimension").default_open(true).push() {
             for style in styles {
                 let selected = self.selected_style_name == style.name;
-                if ui.selectable_config(&style.name).selected(selected).build() {
+                let picked = ui.selectable_config(&style.name).selected(selected).build();
+                crate::accessibility::record_tree_item(ui, &style.name, true);
+                if picked {
                     self.selected_style_name = style.name.clone();
                     self.working = Some(style.clone());
                     self.saved_snapshot = Some(style.clone());
@@ -303,12 +310,11 @@ impl DimensionStyleEditorDialog {
                 ui.same_line();
             }
             let active = self.active_tab == tab;
-            if active {
-                let _c = ui.push_style_color(imgui::StyleColor::Button, [0.16, 0.45, 0.78, 1.0]);
-                if ui.small_button(tab.label()) {
-                    self.active_tab = tab;
-                }
-            } else if ui.small_button(tab.label()) {
+            let _c = active
+                .then(|| ui.push_style_color(imgui::StyleColor::Button, [0.16, 0.45, 0.78, 1.0]));
+            let clicked = ui.small_button(tab.label());
+            crate::accessibility::record_button(ui, tab.label(), true);
+            if clicked {
                 self.active_tab = tab;
             }
         }
@@ -328,9 +334,9 @@ impl DimensionStyleEditorDialog {
     }
 
     fn draw_footer(&mut self, ui: &Ui, doc_id: u64, actions: &mut Vec<GuiShellAction>) {
-        let _ = ui.button("Import");
+        let _ = crate::accessibility::button(ui, "Import", [0., 0.], true);
         ui.same_line();
-        if ui.button("Save and Close") {
+        if crate::accessibility::button(ui, "Save and Close", [0., 0.], true) {
             if let Some(style) = self.working.clone() {
                 actions.push(GuiShellAction::DrawingDimension(
                     GuiDrawingDimensionAction::SaveStyle {
@@ -342,7 +348,7 @@ impl DimensionStyleEditorDialog {
             self.close();
         }
         ui.same_line();
-        if ui.button("Cancel") {
+        if crate::accessibility::button(ui, "Cancel", [0., 0.], true) {
             self.close();
         }
     }
@@ -352,29 +358,33 @@ fn draw_units_tab(ui: &Ui, style: &mut DrawingDimensionStyle) {
     ui.set_next_item_width(140.0);
     if let Some(_c) = ui.begin_combo("Linear Units", style.linear_unit.label()) {
         for unit in DrawingLinearUnit::ALL {
-            if ui
+            let picked = ui
                 .selectable_config(unit.label())
                 .selected(style.linear_unit == unit)
-                .build()
-            {
+                .build();
+            crate::accessibility::record_list_item(ui, unit.label(), true);
+            if picked {
                 style.linear_unit = unit;
             }
         }
     }
-    ui.checkbox("Unit String", &mut style.unit_string);
+    crate::accessibility::record_list_item(ui, "Linear Units", true);
+    crate::accessibility::checkbox(ui, "Unit String", &mut style.unit_string, true);
     ui.text(format!(
         "Linear Format: Decimal   Precision: {}   Angular Format: Decimal Degrees   Angular Precision: {}",
         style.linear_precision, style.angular_precision
     ));
-    ui.checkbox("Leading Zeros", &mut style.leading_zeros);
+    crate::accessibility::checkbox(ui, "Leading Zeros", &mut style.leading_zeros, true);
     ui.same_line();
-    ui.checkbox("Trailing Zeros", &mut style.trailing_zeros);
+    crate::accessibility::checkbox(ui, "Trailing Zeros", &mut style.trailing_zeros, true);
 }
 
 fn draw_alternate_units_tab(ui: &Ui, style: &mut DrawingDimensionStyle) {
-    ui.checkbox(
+    crate::accessibility::checkbox(
+        ui,
         "Display Alternate Units",
         &mut style.alternate_units_enabled,
+        true,
     );
     ui.text("Alternate Units: Inches   Format: Decimal   Precision: 2");
     ui.text("Dual Format: [ Side by side ]  [ Below ]  [ Above ]");
@@ -396,24 +406,28 @@ fn draw_text_tab(ui: &Ui, style: &mut DrawingDimensionStyle) {
     ));
     ui.set_next_item_width(120.0);
     ui.input_text("Prefix", &mut style.prefix).build();
+    crate::accessibility::record_input(ui, "Prefix", true);
     ui.same_line();
     ui.set_next_item_width(120.0);
     ui.input_text("Suffix", &mut style.suffix).build();
+    crate::accessibility::record_input(ui, "Suffix", true);
 }
 
 fn draw_tolerance_tab(ui: &Ui, style: &mut DrawingDimensionStyle) {
     ui.set_next_item_width(200.0);
     if let Some(_c) = ui.begin_combo("Method", style.tolerance_method.label()) {
         for method in DrawingToleranceMethod::ALL {
-            if ui
+            let picked = ui
                 .selectable_config(method.label())
                 .selected(style.tolerance_method == method)
-                .build()
-            {
+                .build();
+            crate::accessibility::record_list_item(ui, method.label(), true);
+            if picked {
                 style.tolerance_method = method;
             }
         }
     }
+    crate::accessibility::record_list_item(ui, "Method", true);
     ui.text("Upper: 0.00   Lower: 0.00   Precision: 2   Display: Stacked");
 }
 

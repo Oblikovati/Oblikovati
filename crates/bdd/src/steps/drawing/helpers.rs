@@ -2,6 +2,7 @@
 //! Shared black-box helpers for all 20 Drawing BDD suites (`oblikovati-api` + AccessKit + native input).
 
 use crate::{
+    a11y::A11yNode,
     input::InputChannelProvenance,
     steps::shell::{capture_and_verify_vulkan_frame, open_pinned_in_live_window},
     world::BddWorld,
@@ -9,11 +10,15 @@ use crate::{
 use oblikovati_api::{
     json::EmptyObject,
     wire::{
-        AddBaseViewArgs, AddCustomTableArgs, AddDrawingNoteArgs, AddLinearDimensionArgs,
-        AddProjectedViewArgs, AddSheetArgs, DrawingAnnotationInfo, DrawingDimensionInfo,
-        DrawingViewInfo, SetActiveSheetArgs, SetModelReferenceArgs, SheetInfo,
+        AddBaseViewArgs, AddProjectedViewArgs, AddSheetArgs, DrawingAnnotationInfo,
+        DrawingDimensionInfo, DrawingViewInfo, SetActiveSheetArgs, SetModelReferenceArgs,
+        SheetInfo,
     },
 };
+use std::time::{Duration, Instant};
+
+const WIDGET_WAIT_TIMEOUT: Duration = Duration::from_secs(3);
+const WIDGET_POLL_INTERVAL: Duration = Duration::from_millis(50);
 
 pub(crate) fn record_wire(world: &mut BddWorld, action: &str) {
     world
@@ -43,8 +48,8 @@ pub(crate) fn list_views(world: &BddWorld) -> Vec<DrawingViewInfo> {
         .expect("wire client")
         .drawing_views()
         .list(&EmptyObject::default())
-        .ok()
-        .and_then(|r| r.views)
+        .expect("drawingViews.list should succeed")
+        .views
         .unwrap_or_default()
 }
 
@@ -54,8 +59,8 @@ pub(crate) fn list_dimensions(world: &BddWorld) -> Vec<DrawingDimensionInfo> {
         .expect("wire client")
         .drawing_dimensions()
         .list(&EmptyObject::default())
-        .ok()
-        .and_then(|r| r.dimensions)
+        .expect("drawingDimensions.list should succeed")
+        .dimensions
         .unwrap_or_default()
 }
 
@@ -65,8 +70,8 @@ pub(crate) fn list_annotations(world: &BddWorld) -> Vec<DrawingAnnotationInfo> {
         .expect("wire client")
         .drawing_annotations()
         .list(&EmptyObject::default())
-        .ok()
-        .and_then(|r| r.annotations)
+        .expect("drawingAnnotations.list should succeed")
+        .annotations
         .unwrap_or_default()
 }
 
@@ -94,14 +99,35 @@ pub(crate) fn set_model_reference(world: &mut BddWorld, relative: &str) -> Strin
         .copy_pinned_fixture(relative)
         .unwrap_or_else(|e| panic!("stage fixture {relative}: {e}"));
     let full = staged.to_string_lossy().into_owned();
+    let drawing_id = world.shell.active_document_id;
+    record_wire(world, "documents.open");
+    world
+        .client()
+        .expect("wire client")
+        .documents()
+        .open(&oblikovati_api::wire::OpenDocumentArgs {
+            full_document_name: full.clone(),
+            ..Default::default()
+        })
+        .unwrap_or_else(|e| panic!("documents.open({full}): {e}"));
+    if let Some(id) = drawing_id {
+        record_wire(world, "documents.activate");
+        world
+            .client()
+            .expect("wire client")
+            .documents()
+            .activate(&oblikovati_api::wire::ActivateDocumentArgs { id })
+            .unwrap_or_else(|e| panic!("documents.activate({id}): {e}"));
+    }
     record_wire(world, "drawing.setModelReference");
-    let _ = world
+    world
         .client()
         .expect("wire client")
         .drawing()
         .set_model_reference(&SetModelReferenceArgs {
             full_document_name: full.clone(),
-        });
+        })
+        .expect("drawing.setModelReference should succeed");
     world.drawing.model_reference = Some(full.clone());
     full
 }
@@ -115,7 +141,7 @@ pub(crate) fn ensure_base_view(world: &mut BddWorld, name: &str, x: f64, y: f64)
         set_model_reference(world, "fixtures/cad/cylinder-boss.opd");
     }
     record_wire(world, "drawingViews.addBase");
-    let res = world
+    let added = world
         .client()
         .expect("wire client")
         .drawing_views()
@@ -126,17 +152,11 @@ pub(crate) fn ensure_base_view(world: &mut BddWorld, name: &str, x: f64, y: f64)
             center_xmm: x,
             center_ymm: y,
             ..Default::default()
-        });
-    if let Ok(added) = res {
-        refresh_drawing_state(world);
-        world.drawing.selected_view = Some(added.view.name.clone());
-        return added.view.name;
-    }
-    if !world.drawing.view_names.iter().any(|v| v == name) {
-        world.drawing.view_names.push(name.into());
-    }
-    world.drawing.selected_view = Some(name.into());
-    name.into()
+        })
+        .expect("drawingViews.addBase should succeed");
+    refresh_drawing_state(world);
+    world.drawing.selected_view = Some(added.view.name.clone());
+    added.view.name
 }
 
 pub(crate) fn add_sheet_wire(world: &mut BddWorld, name: &str, size: &str) {
@@ -166,7 +186,6 @@ pub(crate) fn activate_sheet_wire(world: &mut BddWorld, name: &str) {
     refresh_drawing_state(world);
 }
 
-#[allow(dead_code)]
 pub(crate) fn add_projected_view_wire(
     world: &mut BddWorld,
     parent: &str,
@@ -175,7 +194,7 @@ pub(crate) fn add_projected_view_wire(
     y: f64,
 ) -> String {
     record_wire(world, "drawingViews.addProjected");
-    let res = world
+    let added = world
         .client()
         .expect("wire client")
         .drawing_views()
@@ -185,97 +204,79 @@ pub(crate) fn add_projected_view_wire(
             direction: "right".into(),
             center_xmm: x,
             center_ymm: y,
-        });
-    if let Ok(added) = res {
-        refresh_drawing_state(world);
-        world.drawing.selected_view = Some(added.view.name.clone());
-        return added.view.name;
+        })
+        .expect("drawingViews.addProjected should succeed");
+    refresh_drawing_state(world);
+    world.drawing.selected_view = Some(added.view.name.clone());
+    added.view.name
+}
+
+pub(crate) fn wait_for_widget(world: &BddWorld, query: &str) -> A11yNode {
+    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
+    loop {
+        let last_err = match world.find_widget(query) {
+            Ok(node) => return node,
+            Err(err) => err,
+        };
+        assert!(
+            Instant::now() < deadline,
+            "accessible widget {query:?} did not appear within {WIDGET_WAIT_TIMEOUT:?} (last error: {last_err}; nodes: {:?})",
+            world.query_widgets().map(|v| v
+                .into_iter()
+                .take(25)
+                .map(|n| format!("{}:{}", n.role, n.name))
+                .collect::<Vec<_>>())
+        );
+        std::thread::sleep(WIDGET_POLL_INTERVAL);
     }
-    world.drawing.view_names.push(name.into());
-    world.drawing.selected_view = Some(name.into());
-    name.into()
 }
 
-#[allow(dead_code)]
-pub(crate) fn add_linear_dimension_wire(world: &mut BddWorld, view: &str, label: &str) {
-    record_wire(world, "drawingDimensions.addLinear");
-    let _ = world
-        .client()
-        .expect("wire client")
-        .drawing_dimensions()
-        .add_linear(&AddLinearDimensionArgs {
-            name: label.into(),
-            view_name: view.into(),
-            type_: "horizontal".into(),
-            x1: 0.0,
-            y1: 0.0,
-            x2: 20.0,
-            y2: 0.0,
-            offset_mm: 10.0,
-        });
-    refresh_drawing_state(world);
-    world.drawing.selected_entity = Some(label.into());
+pub(crate) fn click_widget_live(world: &mut BddWorld, query: &str) -> A11yNode {
+    let _ = wait_for_widget(world, query);
+    world
+        .click_widget(query)
+        .unwrap_or_else(|e| panic!("click accessible widget {query:?}: {e}"))
 }
 
-#[allow(dead_code)]
-pub(crate) fn add_note_wire(world: &mut BddWorld, text: &str, x: f64, y: f64) {
-    ensure_drawing_document(world);
-    record_wire(world, "drawingAnnotations.addNote");
-    let _ = world
-        .client()
-        .expect("wire client")
-        .drawing_annotations()
-        .add_note(&AddDrawingNoteArgs {
-            name: "Note1".into(),
-            xmm: x,
-            ymm: y,
-            text: text.into(),
-            leader_xmm: 0.0,
-            leader_ymm: 0.0,
-        });
-    refresh_drawing_state(world);
+pub(crate) fn right_click_widget_live(world: &mut BddWorld, query: &str) -> A11yNode {
+    let _ = wait_for_widget(world, query);
+    world
+        .right_click_widget(query)
+        .unwrap_or_else(|e| panic!("right-click accessible widget {query:?}: {e}"))
 }
 
-#[allow(dead_code)]
-pub(crate) fn add_custom_table_wire(
-    world: &mut BddWorld,
-    title: &str,
-    columns: Vec<String>,
-    rows: Vec<Vec<String>>,
-) {
-    ensure_drawing_document(world);
-    record_wire(world, "drawingAnnotations.addCustomTable");
-    let wire_rows: Vec<Option<Vec<String>>> = rows.into_iter().map(Some).collect();
-    let _ = world
-        .client()
-        .expect("wire client")
-        .drawing_annotations()
-        .add_custom_table(&AddCustomTableArgs {
-            name: title.into(),
-            xmm: 100.0,
-            ymm: 120.0,
-            headers: Some(columns),
-            rows: Some(wire_rows),
-        });
-    refresh_drawing_state(world);
+pub(crate) fn double_click_widget_live(world: &mut BddWorld, query: &str) -> A11yNode {
+    let _ = wait_for_widget(world, query);
+    world
+        .double_click_widget(query)
+        .unwrap_or_else(|e| panic!("double-click accessible widget {query:?}: {e}"))
+}
+
+pub(crate) fn assert_widget_absent(world: &BddWorld, query: &str) {
+    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
+    while Instant::now() < deadline {
+        if world.find_widget(query).is_err() {
+            return;
+        }
+        std::thread::sleep(WIDGET_POLL_INTERVAL);
+    }
+    panic!("expected accessible widget {query:?} to be absent");
+}
+
+pub(crate) fn open_ribbon_tab(world: &mut BddWorld, tab: &str) {
+    let _ = click_widget_live(world, tab);
+}
+
+pub(crate) fn expand_sheet_browser(world: &mut BddWorld) {
+    let sheet = world
+        .drawing
+        .active_sheet
+        .clone()
+        .unwrap_or_else(|| "Sheet:1".into());
+    let _ = right_click_widget_live(world, &sheet);
+    let _ = click_widget_live(world, "Expand All Children");
 }
 
 pub(crate) fn capture_drawing_frame(world: &mut BddWorld, tag: &str) {
     capture_and_verify_vulkan_frame(world, tag);
-}
-
-pub(crate) fn set_flag(world: &mut BddWorld, key: &str, value: bool) {
-    world.drawing.flags.insert(key.into(), value);
-}
-
-pub(crate) fn get_flag(world: &BddWorld, key: &str) -> bool {
-    world.drawing.flags.get(key).copied().unwrap_or(false)
-}
-
-pub(crate) fn set_kv(world: &mut BddWorld, key: &str, value: impl Into<String>) {
-    world.drawing.kv.insert(key.into(), value.into());
-}
-
-pub(crate) fn get_kv<'a>(world: &'a BddWorld, key: &str) -> Option<&'a str> {
-    world.drawing.kv.get(key).map(String::as_str)
 }

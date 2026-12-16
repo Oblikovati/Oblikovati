@@ -28,6 +28,7 @@ pub(crate) fn sheet_branch_node<'a>(
             Some(open) => node.opened(open, imgui::Condition::Always).push(),
             None => node.push(),
         };
+        crate::accessibility::record_tree_item(ui, label, true);
         crate::browser::browser_art::prefix(
             ui,
             view,
@@ -53,6 +54,7 @@ pub(crate) fn sheet_branch_node<'a>(
         Some(open) => node.opened(open, imgui::Condition::Always).push(),
         None => node.push(),
     };
+    crate::accessibility::record_tree_item(ui, label, true);
     drop(inactive_color);
     crate::browser::browser_art::prefix(
         ui,
@@ -104,16 +106,12 @@ fn sheet_context_menu(
     let sheet_count = doc.sheets().len();
     let active = doc.active_sheet();
 
-    if ui.menu_item("Copy")
+    if crate::accessibility::menu_item(ui, "Copy")
         && let Some(sheet) = doc.sheets().get(sheet_index)
     {
         view.copied_drawing_sheet = Some(sheet.clone());
     }
-    if ui
-        .menu_item_config("Delete")
-        .enabled(sheet_count > 1)
-        .build()
-    {
+    if crate::accessibility::menu_item_enabled(ui, "Delete", sheet_count > 1) {
         actions.push(GuiShellAction::DrawingSheet(
             GuiDrawingSheetAction::DeleteSheet {
                 drawing: doc_id,
@@ -122,31 +120,22 @@ fn sheet_context_menu(
         ));
     }
     ui.separator();
-    if ui
-        .menu_item_config("Previous Sheet")
-        .shortcut("Ctrl+Page Up")
-        .enabled(active > 0)
-        .build()
-    {
+    if crate::accessibility::menu_item_shortcut(ui, "Previous Sheet", "Ctrl+Page Up", active > 0) {
         actions.push(GuiShellAction::DrawingSheet(
             GuiDrawingSheetAction::PreviousSheet { drawing: doc_id },
         ));
     }
-    if ui
-        .menu_item_config("Next Sheet")
-        .shortcut("Ctrl+Page Down")
-        .enabled(active + 1 < sheet_count)
-        .build()
-    {
+    if crate::accessibility::menu_item_shortcut(
+        ui,
+        "Next Sheet",
+        "Ctrl+Page Down",
+        active + 1 < sheet_count,
+    ) {
         actions.push(GuiShellAction::DrawingSheet(
             GuiDrawingSheetAction::NextSheet { drawing: doc_id },
         ));
     }
-    if ui
-        .menu_item_config("Activate")
-        .enabled(sheet_index != active)
-        .build()
-    {
+    if crate::accessibility::menu_item_enabled(ui, "Activate", sheet_index != active) {
         actions.push(GuiShellAction::DrawingSheet(
             GuiDrawingSheetAction::Activate {
                 drawing: doc_id,
@@ -155,20 +144,20 @@ fn sheet_context_menu(
         ));
     }
     ui.separator();
-    if ui.menu_item("Base View") {
+    if crate::accessibility::menu_item(ui, "Base View") {
         view.request_base_view = true;
     }
-    if ui.menu_item("Create Sheet Format") {
+    if crate::accessibility::menu_item(ui, "Create Sheet Format") {
         view.open_create_sheet_format = Some(sheet_index);
     }
-    if ui.menu_item("Edit Sheet") {
+    if crate::accessibility::menu_item(ui, "Edit Sheet") {
         view.open_edit_sheet = Some(sheet_index);
     }
     ui.separator();
-    if ui.menu_item("Expand All Children") {
+    if crate::accessibility::menu_item(ui, "Expand All Children") {
         view.set_expansion(true);
     }
-    if ui.menu_item("Collapse All Children") {
+    if crate::accessibility::menu_item(ui, "Collapse All Children") {
         view.set_expansion(false);
     }
 }
@@ -184,6 +173,7 @@ pub(crate) fn drawing_root_row(
 ) {
     let position = ui.cursor_screen_pos();
     let _chosen = crate::widget_abi::selectable(ui, "##drawing-browser-root-row", false, false);
+    crate::accessibility::record_tree_item(ui, name, true);
     crate::browser::browser_art::prefix(ui, view, glyph, position);
     crate::widget_abi::literal_text(
         ui,
@@ -198,7 +188,7 @@ pub(crate) fn drawing_root_row(
         && let Some(doc_id) = state.document
     {
         let has_copied = view.copied_drawing_sheet.is_some();
-        if ui.menu_item_config("Paste").enabled(has_copied).build()
+        if crate::accessibility::menu_item_enabled(ui, "Paste", has_copied)
             && let Some(copied) = view.copied_drawing_sheet.clone()
         {
             actions.push(GuiShellAction::DrawingSheet(
@@ -208,16 +198,16 @@ pub(crate) fn drawing_root_row(
                 },
             ));
         }
-        if ui.menu_item("New Sheet") {
+        if crate::accessibility::menu_item(ui, "New Sheet") {
             actions.push(GuiShellAction::DrawingSheet(
                 GuiDrawingSheetAction::NewSheet { drawing: doc_id },
             ));
         }
         ui.separator();
-        if ui.menu_item("Expand All Children") {
+        if crate::accessibility::menu_item(ui, "Expand All Children") {
             view.set_expansion(true);
         }
-        if ui.menu_item("Collapse All Children") {
+        if crate::accessibility::menu_item(ui, "Collapse All Children") {
             view.set_expansion(false);
         }
     }
