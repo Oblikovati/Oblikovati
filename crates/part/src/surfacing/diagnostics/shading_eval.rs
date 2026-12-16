@@ -7,7 +7,6 @@ pub use oblikovati_foundation::{
     ClayAoConfig, DraftAngleConfig, DraftAngleSample, DraftClassification, OrientationConfig,
 };
 
-use super::curvature::grid_param;
 use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
 
 pub fn eval_draft_angle(normal: [f64; 3], config: &DraftAngleConfig) -> Option<DraftAngleSample> {
@@ -42,20 +41,5 @@ pub fn eval_draft_grid(
     nv: usize,
     config: &DraftAngleConfig,
 ) -> Vec<Vec<Option<DraftAngleSample>>> {
-    let rows = nu.max(1);
-    let cols = nv.max(1);
-    let (u_min, u_max) = patch.u_domain();
-    let (v_min, v_max) = patch.v_domain();
-    (0..rows)
-        .map(|iu| {
-            let u = grid_param(u_min, u_max, iu, rows);
-            (0..cols)
-                .map(|iv| {
-                    let v = grid_param(v_min, v_max, iv, cols);
-                    let normal = patch.normal(u, v)?;
-                    eval_draft_angle(normal, config)
-                })
-                .collect()
-        })
-        .collect()
+    super::shading::eval_patch_normal_grid(patch, nu, nv, |normal| eval_draft_angle(normal, config))
 }

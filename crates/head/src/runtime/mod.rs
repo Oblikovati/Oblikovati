@@ -289,12 +289,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .workspace
             .edit_feature_in_repl(doc_id, feature_id)
             .map_err(|e| e.to_string())?;
-        self.status_message = self
-            .workspace
-            .repl()
-            .active_tool()
-            .map(|t| t.prompt().to_owned())
-            .unwrap_or_else(|| spec.title.clone());
+        self.status_message = self.active_tool_prompt_or(&spec.title);
         self.shell.open_property_panel(spec);
         Ok(())
     }
@@ -344,6 +339,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.shell.open_property_panel(spec);
             return Ok(());
         }
+        self.submit_non_interactive_command(command_id)
+    }
+
+    fn submit_non_interactive_command(&mut self, command_id: &str) -> Result<(), String> {
         let res = self.workspace.submit_command_line(command_id);
         if !res.error.is_empty() {
             return Err(res.error);
@@ -406,27 +405,33 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         delta_seconds: f32,
         gui_events: &[oblikovati_gui::GuiInputEvent],
     ) -> Result<GuiFrameOutput, String> {
-        let ribbon_key = active_ribbon_key(self.workspace.active_document().map(|d| d.kind()));
-        let doc_title = self
-            .workspace
-            .active_document()
-            .map(|d| d.display_name().to_owned())
-            .unwrap_or_else(|| "Home".into());
-        self.shell.frame_with_declarative(
-            extent,
-            framebuffer_scale,
-            delta_seconds,
+        let (ribbon_key, doc_title) = self.active_ribbon_and_title();
+        let (active_doc, open_docs) = self.active_gui_documents();
+        let ctx = DeclarativeFrameContext {
+            document_title: &doc_title,
+            ribbon_key: &ribbon_key,
+            catalog: self.workspace.catalog(),
+            repl: self.workspace.repl(),
+            router: self.workspace.router(),
+            browser_rows: &self.browser_rows,
+        };
+        self.shell.frame_with_workspace_documents(
+            (extent, framebuffer_scale, delta_seconds),
             gui_events,
             Some(&self.status_message),
-            &DeclarativeFrameContext {
-                document_title: &doc_title,
-                ribbon_key: &ribbon_key,
-                catalog: self.workspace.catalog(),
-                repl: self.workspace.repl(),
-                router: self.workspace.router(),
-                browser_rows: &self.browser_rows,
-            },
+            &ctx,
+            active_doc,
+            open_docs,
         )
+    }
+
+    fn active_ribbon_and_title(&self) -> (RibbonKey, String) {
+        let active = self.workspace.active_document();
+        let ribbon_key = active_ribbon_key(active.map(|d| d.kind()));
+        let title = active
+            .map(|d| d.display_name().to_owned())
+            .unwrap_or_else(|| "Home".into());
+        (ribbon_key, title)
     }
 
     fn apply_frame_output(&mut self, output: &GuiFrameOutput) {
@@ -454,7 +459,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         request: &[u8],
         capture: &mut dyn FnMut() -> Result<ViewportCapture, String>,
     ) -> Result<Vec<u8>, oblikovati_api::Error> {
-        let reply = self.call_display_host(method, request, capture)?;
+        let reply = if method == oblikovati_api::wire::METHOD_COMMANDS_EXECUTE {
+            self.dispatch_wire_command_execute(request, capture)?
+        } else {
+            self.call_display_host(method, request, capture)?
+        };
         self.sync_camera_from_workspace();
         Ok(reply)
     }

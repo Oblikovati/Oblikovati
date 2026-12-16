@@ -18,7 +18,7 @@ mod sketch_shapes;
 mod sketch_transform;
 mod transactions;
 mod updater;
-mod views_selection;
+pub(crate) mod views_selection;
 
 use crate::workspace::Workspace;
 use oblikovati_api::{Error, client::Caller, wire::*};

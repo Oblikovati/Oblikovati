@@ -67,7 +67,7 @@ fn try_dispatch_surfacing_family(
         .or_else(|| {
             crate::features::wire_body_analysis::try_dispatch_body_analysis(doc, eval, method, json)
         })
-        .or_else(|| crate::features::wire_freeform::try_dispatch_freeform(doc, method, json))
+        .or_else(|| crate::features::wire_freeform::try_dispatch_freeform(doc, eval, method, json))
         .or_else(|| crate::features::wire_surfacing_studio::try_dispatch_studio(doc, method, json))
 }
 
@@ -207,7 +207,7 @@ fn handle_body_list(
         .evaluation()
         .ordered_body_slots()
         .enumerate()
-        .map(|(index, ((fid, _), solid))| build_body_info(index, fid, solid, &evaluated))
+        .map(|(index, ((fid, _), solid))| build_body_info(doc, index, fid, solid, &evaluated))
         .collect();
     encode_json(&BodyListResult {
         bodies: Some(bodies?),
@@ -229,24 +229,45 @@ pub(super) fn body_key_and_topo<'a>(
 }
 
 fn build_body_info(
+    doc: &PartDocument,
     index: usize,
-    feature_id: crate::feature::FeatureId,
+    fid: crate::feature::FeatureId,
     solid: &NamedSolid,
     evaluated: &EvaluatedPart,
 ) -> Result<BodyInfo, DomainError> {
     let (raw_key, topo) = body_key_and_topo(solid, evaluated, METHOD_BODY_LIST)?;
-    Ok(BodyInfo {
-        index: index as i64,
-        name: format!("Body{}", feature_id.0),
+    let key = hex_key(raw_key);
+    let name = doc
+        .body_name(&key)
+        .map_or_else(|| format!("Body{}", fid.0), str::to_owned);
+    Ok(topo_to_body_info(
+        index as i64,
+        name,
+        doc.body_visible(&key),
+        key,
+        topo,
+    ))
+}
+
+fn topo_to_body_info(
+    index: i64,
+    name: String,
+    visible: bool,
+    key: String,
+    topo: crate::kernel::TopologySummary,
+) -> BodyInfo {
+    BodyInfo {
+        index,
+        name,
         solid: topo.solid,
-        visible: true,
+        visible,
         shells: topo.shells as i64,
         faces: topo.faces as i64,
         edges: topo.edges as i64,
         vertices: topo.vertices as i64,
-        key: hex_key(raw_key),
+        key,
         ..BodyInfo::default()
-    })
+    }
 }
 
 fn handle_work_surfaces_list(

@@ -89,22 +89,9 @@ pub fn eval_zebra_grid(
     view_dir: [f64; 3],
     config: &ZebraShaderConfig,
 ) -> Vec<Vec<Option<f64>>> {
-    let rows = nu.max(1);
-    let cols = nv.max(1);
-    let (u_min, u_max) = patch.u_domain();
-    let (v_min, v_max) = patch.v_domain();
-    (0..rows)
-        .map(|iu| {
-            let u = grid_param(u_min, u_max, iu, rows);
-            (0..cols)
-                .map(|iv| {
-                    let v = grid_param(v_min, v_max, iv, cols);
-                    let normal = patch.normal(u, v)?;
-                    eval_zebra_intensity(normal, view_dir, config)
-                })
-                .collect()
-        })
-        .collect()
+    eval_patch_normal_grid(patch, nu, nv, |normal| {
+        eval_zebra_intensity(normal, view_dir, config)
+    })
 }
 
 /// Evaluate Isophote band intensities across a uniform `nu x nv` parameter grid on `patch`.
@@ -115,20 +102,44 @@ pub fn eval_isophote_grid(
     view_dir: [f64; 3],
     config: &IsophoteConfig,
 ) -> Vec<Vec<Option<f64>>> {
-    let rows = nu.max(1);
-    let cols = nv.max(1);
-    let (u_min, u_max) = patch.u_domain();
-    let (v_min, v_max) = patch.v_domain();
+    eval_patch_normal_grid(patch, nu, nv, |normal| {
+        eval_isophote_intensity(normal, view_dir, config)
+    })
+}
+
+pub(super) fn eval_patch_normal_grid<T>(
+    patch: &NurbsSurfacePatch,
+    nu: usize,
+    nv: usize,
+    mut f: impl FnMut([f64; 3]) -> Option<T>,
+) -> Vec<Vec<Option<T>>> {
+    let (rows, cols) = (nu.max(1), nv.max(1));
+    let (u_dom, v_dom) = (patch.u_domain(), patch.v_domain());
     (0..rows)
         .map(|iu| {
-            let u = grid_param(u_min, u_max, iu, rows);
-            (0..cols)
-                .map(|iv| {
-                    let v = grid_param(v_min, v_max, iv, cols);
-                    let normal = patch.normal(u, v)?;
-                    eval_isophote_intensity(normal, view_dir, config)
-                })
-                .collect()
+            eval_grid_row(
+                patch,
+                grid_param(u_dom.0, u_dom.1, iu, rows),
+                v_dom,
+                cols,
+                &mut f,
+            )
+        })
+        .collect()
+}
+
+fn eval_grid_row<T>(
+    patch: &NurbsSurfacePatch,
+    u: f64,
+    (v_min, v_max): (f64, f64),
+    cols: usize,
+    f: &mut impl FnMut([f64; 3]) -> Option<T>,
+) -> Vec<Option<T>> {
+    (0..cols)
+        .map(|iv| {
+            patch
+                .normal(u, grid_param(v_min, v_max, iv, cols))
+                .and_then(&mut *f)
         })
         .collect()
 }
@@ -142,29 +153,52 @@ pub fn eval_mode_scalar(
     isophote: &IsophoteConfig,
     draft: &DraftAngleConfig,
 ) -> Option<f64> {
+    if let Some(curv) = curvature_mode_scalar(sample, mode) {
+        return Some(curv);
+    }
+    shading_mode_scalar(sample.normal, mode, view_dir, zebra, isophote, draft)
+}
+
+fn curvature_mode_scalar(
+    sample: &SurfaceCurvatureSample,
+    mode: DiagnosticShaderMode,
+) -> Option<f64> {
     match mode {
-        DiagnosticShaderMode::Zebra => eval_zebra_intensity(sample.normal, view_dir, zebra),
-        DiagnosticShaderMode::HighlightLines | DiagnosticShaderMode::LightTunnel => {
-            eval_light_tunnel_intensity(sample.normal, view_dir, &LightTunnelConfig::default())
-        }
-        DiagnosticShaderMode::Isophote => {
-            eval_isophote_intensity(sample.normal, view_dir, isophote)
-        }
         DiagnosticShaderMode::GaussianCurvature => Some(sample.gaussian),
         DiagnosticShaderMode::MeanCurvature => Some(sample.mean),
         DiagnosticShaderMode::MinCurvature => Some(sample.kappa_min),
         DiagnosticShaderMode::MaxCurvature => Some(sample.kappa_max),
-        DiagnosticShaderMode::DraftAngle => {
-            eval_draft_angle(sample.normal, draft).map(|d| d.angle_deg)
-        }
-        DiagnosticShaderMode::Orientation => {
-            let n_hat = vec3::normalize(sample.normal, DiagnosticShader::GEOM_EPS)?;
-            let v_hat = vec3::normalize(view_dir, DiagnosticShader::GEOM_EPS)?;
-            Some(vec3::dot(n_hat, v_hat))
-        }
-        DiagnosticShaderMode::ClayAo => {
-            let rgba = eval_clay_ao_rgba(sample.normal, view_dir, None, &ClayAoConfig::default())?;
-            Some(f64::from(rgba[0]))
-        }
+        _ => None,
     }
+}
+
+fn shading_mode_scalar(
+    normal: [f64; 3],
+    mode: DiagnosticShaderMode,
+    view_dir: [f64; 3],
+    zebra: &ZebraShaderConfig,
+    isophote: &IsophoteConfig,
+    draft: &DraftAngleConfig,
+) -> Option<f64> {
+    match mode {
+        DiagnosticShaderMode::Zebra => eval_zebra_intensity(normal, view_dir, zebra),
+        DiagnosticShaderMode::HighlightLines | DiagnosticShaderMode::LightTunnel => {
+            eval_light_tunnel_intensity(normal, view_dir, &LightTunnelConfig::default())
+        }
+        DiagnosticShaderMode::Isophote => eval_isophote_intensity(normal, view_dir, isophote),
+        DiagnosticShaderMode::DraftAngle => eval_draft_angle(normal, draft).map(|d| d.angle_deg),
+        DiagnosticShaderMode::Orientation => orientation_cosine(normal, view_dir),
+        DiagnosticShaderMode::ClayAo => clay_ao_red(normal, view_dir),
+        _ => None,
+    }
+}
+
+fn clay_ao_red(normal: [f64; 3], view_dir: [f64; 3]) -> Option<f64> {
+    eval_clay_ao_rgba(normal, view_dir, None, &ClayAoConfig::default()).map(|c| f64::from(c[0]))
+}
+
+fn orientation_cosine(normal: [f64; 3], view_dir: [f64; 3]) -> Option<f64> {
+    let n_hat = vec3::normalize(normal, DiagnosticShader::GEOM_EPS)?;
+    let v_hat = vec3::normalize(view_dir, DiagnosticShader::GEOM_EPS)?;
+    Some(vec3::dot(n_hat, v_hat))
 }

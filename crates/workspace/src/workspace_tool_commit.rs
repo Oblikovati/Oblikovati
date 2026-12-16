@@ -2,10 +2,16 @@
 //! Single authoritative interactive-tool execution and transactional `Workspace` commit path
 //! backing `PropertyPanelEvent::Ok`, `PropertyPanelEvent::Apply`, and `CommandRepl` commits.
 
-use crate::{types::WorkspaceError, workspace::Workspace, workspace_state::WorkspaceState};
+pub(crate) use crate::standalone_panel_tool::wire_add_kind_for_command;
+use crate::{
+    standalone_panel_tool::{choice_value, expr_value, text_value, toggle_value},
+    types::WorkspaceError,
+    workspace::Workspace,
+    workspace_state::WorkspaceState,
+};
 use oblikovati_api::wire::{
     CommandLineResult, EditFeatureArgs, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT,
-    PlaceOccurrenceArgs, ScalarEdit, SubmitCommandLineArgs, featureargs,
+    PlaceOccurrenceArgs, ScalarEdit, SubmitCommandLineArgs,
 };
 use oblikovati_assembly::AssemblyCommandSlice;
 use oblikovati_command_core::{
@@ -80,21 +86,14 @@ impl<F: DocumentFiles> Workspace<F> {
     /// Validate and transactionally commit the active `CommandRepl` tool into `Workspace`.
     /// When `keep_open` is `true` (`Apply`), the tool stays installed and re-hydrated.
     pub fn commit_active_tool(&mut self, keep_open: bool) -> Result<String, WorkspaceError> {
-        let mut tool =
-            self.state.repl.take_active_tool().ok_or_else(|| {
-                WorkspaceError::Invalid("commit: no active interactive tool".into())
-            })?;
-        let outcome = tool.on_enter();
-        if let ToolStepOutcome::Rejected { reason } = outcome {
-            self.state.repl.restore_active_tool(tool);
-            self.state.repl.record_rejection(&reason);
-            return Err(WorkspaceError::Invalid(reason));
+        let mut tool = self.take_active_tool_or_err()?;
+        if let ToolStepOutcome::Rejected { reason } = tool.on_enter() {
+            return Err(self.reject_tool_commit(tool, reason));
         }
         let message = match commit_tool_into_state(&mut self.state, tool.as_ref()) {
             Ok(msg) => msg,
             Err(err) => {
-                self.state.repl.restore_active_tool(tool);
-                self.state.repl.record_rejection(&err.to_string());
+                let _ = self.reject_tool_commit(tool, err.to_string());
                 return Err(err);
             }
         };
@@ -103,6 +102,23 @@ impl<F: DocumentFiles> Workspace<F> {
             restore_tool_for_apply(&mut self.state, tool);
         }
         Ok(message)
+    }
+
+    fn take_active_tool_or_err(&mut self) -> Result<Box<dyn InteractiveTool>, WorkspaceError> {
+        self.state
+            .repl
+            .take_active_tool()
+            .ok_or_else(|| WorkspaceError::Invalid("commit: no active interactive tool".into()))
+    }
+
+    fn reject_tool_commit(
+        &mut self,
+        tool: Box<dyn InteractiveTool>,
+        reason: String,
+    ) -> WorkspaceError {
+        self.state.repl.restore_active_tool(tool);
+        self.state.repl.record_rejection(&reason);
+        WorkspaceError::Invalid(reason)
     }
 }
 
@@ -385,92 +401,71 @@ fn insert_create_arg(
     values: &BTreeMap<String, PanelValue>,
     out: &mut Map<String, Value>,
 ) -> Result<(), WorkspaceError> {
-    match control {
-        PanelControlSpec::QuantityInput {
-            id,
-            dimension,
-            expression,
-            ..
-        } => {
-            let raw = expr_value(values, id).unwrap_or(expression.as_str());
-            let _ = eval_quantity_for_edit(doc, id, *dimension, raw)?;
-            out.insert(id.clone(), json!(raw));
-        }
-        PanelControlSpec::EnumChoice { id, selected, .. } => {
-            let chosen = choice_value(values, id).unwrap_or(selected.as_str());
-            out.insert(id.clone(), json!(chosen));
-        }
-        PanelControlSpec::Toggle { id, checked, .. } => {
-            let on = toggle_value(values, id).unwrap_or(*checked);
-            out.insert(id.clone(), json!(on));
-        }
-        PanelControlSpec::TextInput { id, value, .. } => {
-            let txt = text_value(values, id).unwrap_or_else(|| value.clone());
-            out.insert(id.clone(), json!(txt));
-        }
-        PanelControlSpec::Selector { id, max_count, .. } => {
-            if let Some(PanelValue::Selection(items)) = values.get(id)
-                && !items.is_empty()
-            {
-                let v = if *max_count == Some(1) && items.len() == 1 {
-                    json!(items[0])
-                } else {
-                    json!(items)
-                };
-                out.insert(id.clone(), v);
-            }
-        }
-        PanelControlSpec::CustomView { .. } => {}
+    if let PanelControlSpec::QuantityInput {
+        id,
+        dimension,
+        expression,
+        ..
+    } = control
+    {
+        let raw = expr_value(values, id).unwrap_or(expression.as_str());
+        let _ = eval_quantity_for_edit(doc, id, *dimension, raw)?;
+        out.insert(id.clone(), json!(raw));
+        return Ok(());
     }
+    insert_non_quantity_create_arg(control, values, out);
     Ok(())
 }
 
-const WIRE_ADD_ALIASES: &[(&str, &str)] = &[
-    ("Surface.Patch", featureargs::KIND_BOUNDARY_PATCH),
-    ("Surface.Ruled", featureargs::KIND_RULED_SURFACE),
-    ("Surface.Stitch", featureargs::KIND_STITCH),
-    ("Surface.Sculpt", featureargs::KIND_SCULPT),
-    ("Surface.ThickenOffset", featureargs::KIND_THICKEN),
-    ("Surface.DeleteFace", featureargs::KIND_DELETE_FACE),
-    ("Surface.ReplaceFace", featureargs::KIND_REPLACE_FACE),
-];
-
-pub(crate) fn wire_add_kind_for_command(command_id: &str) -> Option<&'static str> {
-    if let Some((_, kind)) = WIRE_ADD_ALIASES.iter().find(|(id, _)| *id == command_id) {
-        return Some(*kind);
-    }
-    oblikovati_part::PartFeatureKind::ALL
-        .iter()
-        .find(|k| !k.is_datum() && k.command_id() == command_id)
-        .map(|k| k.wire_kind())
-}
-
-fn expr_value<'a>(values: &'a BTreeMap<String, PanelValue>, key: &str) -> Option<&'a str> {
-    match values.get(key) {
-        Some(PanelValue::Expression(s)) => Some(s.as_str()),
-        _ => None,
-    }
-}
-
-fn choice_value<'a>(values: &'a BTreeMap<String, PanelValue>, key: &str) -> Option<&'a str> {
-    match values.get(key) {
-        Some(PanelValue::Choice(s)) => Some(s.as_str()),
-        _ => None,
+fn insert_non_quantity_create_arg(
+    control: &PanelControlSpec,
+    values: &BTreeMap<String, PanelValue>,
+    out: &mut Map<String, Value>,
+) {
+    match control {
+        PanelControlSpec::EnumChoice { id, selected, .. } => {
+            out.insert(
+                id.clone(),
+                json!(choice_value(values, id).unwrap_or(selected)),
+            );
+        }
+        PanelControlSpec::Toggle { id, checked, .. } => {
+            out.insert(
+                id.clone(),
+                json!(toggle_value(values, id).unwrap_or(*checked)),
+            );
+        }
+        PanelControlSpec::TextInput { id, value, .. } => {
+            out.insert(
+                id.clone(),
+                json!(text_value(values, id).unwrap_or_else(|| value.clone())),
+            );
+        }
+        PanelControlSpec::Selector { id, max_count, .. } => {
+            insert_selector_create_arg(id, *max_count, values, out);
+        }
+        _ => {}
     }
 }
 
-fn toggle_value(values: &BTreeMap<String, PanelValue>, key: &str) -> Option<bool> {
-    match values.get(key) {
-        Some(PanelValue::Toggle(v)) => Some(*v),
-        _ => None,
+fn insert_selector_create_arg(
+    id: &str,
+    max_count: Option<usize>,
+    values: &BTreeMap<String, PanelValue>,
+    out: &mut Map<String, Value>,
+) {
+    let Some(PanelValue::Selection(items)) = values.get(id) else {
+        return;
+    };
+    if items.is_empty() {
+        return;
     }
-}
-
-fn text_value(values: &BTreeMap<String, PanelValue>, key: &str) -> Option<String> {
-    match values.get(key) {
-        Some(PanelValue::Text(s)) => Some(s.clone()),
-        _ => None,
-    }
+    let val = if max_count == Some(1) && items.len() == 1 {
+        json!(items[0])
+    } else {
+        json!(items)
+    };
+    out.insert(id.to_owned(), val);
 }
 
 fn encode_json<T: serde::Serialize>(val: &T) -> Result<String, WorkspaceError> {

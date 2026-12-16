@@ -28,10 +28,13 @@ mod thicken_offset;
 mod tool;
 mod wire;
 mod wire_body_analysis;
+mod wire_continuity;
+mod wire_continuity_curve;
 mod wire_cut_edges;
 mod wire_ext;
 mod wire_freeform;
 mod wire_helpers;
+mod wire_measure;
 mod wire_plane_ref;
 mod wire_surfacing;
 mod wire_surfacing_align;
@@ -70,6 +73,8 @@ mod wire_surfacing_boundary_r13_tests;
 mod wire_surfacing_dto_tests;
 #[cfg(test)]
 mod wire_surfacing_rim_r11_tests;
+#[cfg(test)]
+mod wire_wave4_tests;
 
 use crate::{
     document::PartDocument,

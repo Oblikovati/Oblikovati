@@ -43,31 +43,26 @@ fn when_exit_tool(world: &mut BddWorld) {
     send_key(world, "Escape");
 }
 
+const EVAL_C1: [[f64; 3]; 4] = [
+    [0.0, 0.0, 0.0],
+    [3.0, 0.0, 0.0],
+    [6.0, 0.0, 0.0],
+    [10.0, 0.0, 0.0],
+];
+const EVAL_C2: [[f64; 3]; 4] = [
+    [10.0, 0.0, 0.0],
+    [13.0, 0.5, 0.0],
+    [16.0, 1.0, 0.0],
+    [20.0, 1.5, 0.0],
+];
+
 #[given("two curves meeting with a 2 degree tangent break")]
 #[given("two curves meeting at a point with end tangents 0.5 degrees apart")]
 #[given("two crossing curves")]
 #[given("a curve crossed by two cutting curves showing three pieces")]
 fn given_two_curves(world: &mut BddWorld) {
-    create_cv_curve(
-        world,
-        "EvalC1",
-        &[
-            [0.0, 0.0, 0.0],
-            [3.0, 0.0, 0.0],
-            [6.0, 0.0, 0.0],
-            [10.0, 0.0, 0.0],
-        ],
-    );
-    create_cv_curve(
-        world,
-        "EvalC2",
-        &[
-            [10.0, 0.0, 0.0],
-            [13.0, 0.5, 0.0],
-            [16.0, 1.0, 0.0],
-            [20.0, 1.5, 0.0],
-        ],
-    );
+    create_cv_curve(world, "EvalC1", &EVAL_C1);
+    create_cv_curve(world, "EvalC2", &EVAL_C2);
 }
 
 #[when("I check curve continuity at G1")]

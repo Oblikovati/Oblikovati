@@ -8,9 +8,15 @@ use super::{
     DeclarativeSoftwareUpdate, EngineDeclarativeDocks, GenericPropertyPanel, PropertyPanelEvent,
     SoftwareUpdateSnapshot, SurfacingPanelKind,
 };
-use crate::{GuiFrameEngine, GuiFrameOutput, GuiFrameRequest, GuiInputEvent};
+use crate::{
+    GuiAuthoringContext, GuiCommandState, GuiFrameEngine, GuiFrameOutput, GuiFrameRequest,
+    GuiInputEvent,
+};
 use imgui::{Key, Ui};
-use oblikovati_api::types::RibbonKey;
+use oblikovati_api::{
+    types::{DOCUMENT_DRAWING, DOCUMENT_PART, DocumentType, RibbonKey},
+    wire::DocumentInfo,
+};
 use oblikovati_command_core::{
     CommandCatalog, CommandRepl, KeyboardRouter, PropertyPanelSpec, RouteDecision,
 };
@@ -28,21 +34,13 @@ pub struct DeclarativeFrameContext<'a> {
 impl EngineDeclarativeDocks {
     /// Construct declarative docks with sensible defaults for [`GuiFrameEngine`].
     pub(crate) fn for_engine() -> Self {
-        let mut command_window = DeclarativeCommandWindow::default();
-        command_window.set_open(false);
-        let mut model_browser = DeclarativeModelBrowser::default();
-        model_browser.set_open(false);
         Self {
             property_panel: GenericPropertyPanel::default(),
-            command_window,
-            model_browser,
+            command_window: closed_command_window(),
+            model_browser: closed_model_browser(),
             software_update: DeclarativeSoftwareUpdate::default(),
             command_search: CatalogCommandSearch::default(),
-            quick_access: DeclarativeQuickAccess::with_commands([
-                "Create.Extrude",
-                "Modify.Fillet",
-                "Modify.Chamfer",
-            ]),
+            quick_access: default_quick_access(),
             ribbon: DeclarativeRibbon::default(),
             customize: DeclarativeCustomize::default(),
             show_key_tips: false,
@@ -115,16 +113,51 @@ impl EngineDeclarativeDocks {
                 .draw(ui, ctx.document_title, ctx.browser_rows, events);
         }
         if self.customize_open {
-            draw_customize_modal(
-                ui,
-                ctx.router,
-                &self.quick_access,
-                &mut self.customize,
-                &mut self.customize_open,
-                events,
-            );
+            self.draw_customize_window(ui, ctx.router, events);
         }
     }
+
+    fn draw_customize_window(
+        &mut self,
+        ui: &Ui,
+        router: &KeyboardRouter,
+        events: &mut Vec<DeclarativeGuiEvent>,
+    ) {
+        let mut open = true;
+        crate::widget_abi::window_size(ui, [420., 360.], imgui::Condition::FirstUseEver);
+        ui.window("Customize Commands")
+            .opened(&mut open)
+            .collapsible(false)
+            .build(|| {
+                record_customize_dialog(ui);
+                self.customize.draw(ui, router, &self.quick_access, events);
+            });
+        self.customize_open = open;
+    }
+}
+
+fn closed_command_window() -> DeclarativeCommandWindow {
+    let mut w = DeclarativeCommandWindow::default();
+    w.set_open(false);
+    w
+}
+
+fn closed_model_browser() -> DeclarativeModelBrowser {
+    let mut b = DeclarativeModelBrowser::default();
+    b.set_open(false);
+    b
+}
+
+fn default_quick_access() -> DeclarativeQuickAccess {
+    DeclarativeQuickAccess::with_commands(["Create.Extrude", "Modify.Fillet", "Modify.Chamfer"])
+}
+
+fn record_customize_dialog(ui: &Ui) {
+    crate::accessibility::record_current_window(
+        ui,
+        crate::GuiAccessibleRole::Dialog,
+        "Customize Commands",
+    );
 }
 
 fn is_update_shortcut(ui: &Ui) -> bool {
@@ -143,30 +176,6 @@ fn forward_panel_events(
     for ev in panel_events {
         events.push(DeclarativeGuiEvent::PropertyPanel(ev));
     }
-}
-
-fn draw_customize_modal(
-    ui: &Ui,
-    router: &KeyboardRouter,
-    quick_access: &DeclarativeQuickAccess,
-    customize: &mut DeclarativeCustomize,
-    customize_open: &mut bool,
-    events: &mut Vec<DeclarativeGuiEvent>,
-) {
-    let mut open = true;
-    crate::widget_abi::window_size(ui, [420., 360.], imgui::Condition::FirstUseEver);
-    ui.window("Customize Commands")
-        .opened(&mut open)
-        .collapsible(false)
-        .build(|| {
-            crate::accessibility::record_current_window(
-                ui,
-                crate::GuiAccessibleRole::Dialog,
-                "Customize Commands",
-            );
-            customize.draw(ui, router, quick_access, events);
-        });
-    *customize_open = open;
 }
 
 impl GuiFrameEngine {
@@ -286,17 +295,62 @@ impl GuiFrameEngine {
         status: Option<&str>,
         ctx: &DeclarativeFrameContext<'_>,
     ) -> Result<GuiFrameOutput, String> {
-        let scale = sanitize_scale(framebuffer_scale);
+        self.frame_with_workspace_documents(
+            (extent, framebuffer_scale, delta_seconds),
+            events,
+            status,
+            ctx,
+            None,
+            Vec::new(),
+        )
+    }
+
+    /// Compile one canonical `GuiFrameEngine` frame synchronized with open `Workspace` documents.
+    pub fn frame_with_workspace_documents(
+        &mut self,
+        (extent, framebuffer_scale, delta_seconds): ([u32; 2], [f32; 2], f32),
+        events: &[GuiInputEvent],
+        status: Option<&str>,
+        ctx: &DeclarativeFrameContext<'_>,
+        active_document: Option<(u64, DocumentType)>,
+        open_documents: Vec<DocumentInfo>,
+    ) -> Result<GuiFrameOutput, String> {
         let request = GuiFrameRequest {
             extent,
             events: events.to_vec(),
-            commands: Default::default(),
+            commands: build_workspace_commands(active_document, open_documents),
             status: status.map(str::to_owned),
             delta_seconds: delta_seconds.clamp(1.0 / 240.0, 0.25),
-            framebuffer_scale: scale,
+            framebuffer_scale: sanitize_scale(framebuffer_scale),
         };
         self.frame_with_context(&request, Some(ctx))
     }
+}
+
+fn build_workspace_commands(
+    active_document: Option<(u64, DocumentType)>,
+    open_documents: Vec<DocumentInfo>,
+) -> GuiCommandState {
+    let mut commands = GuiCommandState {
+        documents: open_documents,
+        ..GuiCommandState::default()
+    };
+    if let Some((doc_id, doc_type)) = active_document {
+        commands.document = Some(doc_id);
+        commands.document_type = Some(doc_type);
+        commands.authoring = if doc_type == DOCUMENT_PART {
+            GuiAuthoringContext::Part
+        } else {
+            GuiAuthoringContext::OtherDocument
+        };
+        if doc_type == DOCUMENT_DRAWING {
+            commands.drawing_documents.insert(
+                doc_id,
+                oblikovati_model::drawing::DrawingDocument::default(),
+            );
+        }
+    }
+    commands
 }
 
 fn sanitize_scale(scale: [f32; 2]) -> [f32; 2] {

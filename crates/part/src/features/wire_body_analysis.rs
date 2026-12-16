@@ -12,8 +12,11 @@ use crate::{
         part::PartFeatureFailure,
     },
     features::{
+        wire::build_feature_info,
+        wire_continuity::handle_continuity,
         wire_ext::{decode_json, encode_json},
         wire_helpers::wire_err,
+        wire_measure::handle_measure,
         wire_surfacing_inspect::resolve_body,
     },
     kernel::{
@@ -24,13 +27,12 @@ use crate::{
 use oblikovati_api::{
     types::{BSplineCurveDef, BrepCurveDef, Point},
     wire::{
-        AnalysisContinuityArgs, AnalysisContinuityResult, BodyEdgeGeometryArgs,
-        BodyEdgeGeometryResult, BodyRangeBoxArgs, BodyRenameArgs, BodySetVisibleArgs,
-        CalculateStrokesArgs, ContinuitySample, EDGE_EVAL_POINT, FeatureHealth, FindUsingRayArgs,
+        BodyEdgeGeometryArgs, BodyEdgeGeometryResult, BodyRangeBoxArgs, BodyRenameArgs,
+        BodySetVisibleArgs, CalculateStrokesArgs, FeatureHealth, FeatureInfo, FindUsingRayArgs,
         METHOD_ANALYSIS_CONTINUITY, METHOD_ANALYSIS_MEASURE, METHOD_ANALYSIS_MODEL_HEALTH,
         METHOD_BODY_CALCULATE_STROKES, METHOD_BODY_EDGE_GEOMETRY, METHOD_BODY_FIND_USING_RAY,
-        METHOD_BODY_RANGE_BOX, METHOD_BODY_RENAME, METHOD_BODY_SET_VISIBLE, MeasureArgs,
-        MeasureResult, ModelHealthResult, OKResult,
+        METHOD_BODY_RANGE_BOX, METHOD_BODY_RENAME, METHOD_BODY_SET_VISIBLE, METHOD_MODEL_TREE,
+        ModelHealthResult, ModelTreeResult, OKResult,
     },
 };
 use oblikovati_foundation::DomainError;
@@ -52,6 +54,7 @@ pub(super) fn try_dispatch_body_analysis(
         METHOD_ANALYSIS_MODEL_HEALTH => handle_model_health(doc, eval),
         METHOD_ANALYSIS_MEASURE => handle_measure(doc, eval, json),
         METHOD_ANALYSIS_CONTINUITY => handle_continuity(doc, eval, json),
+        METHOD_MODEL_TREE => handle_model_tree(doc, eval),
         _ => return None,
     })
 }
@@ -65,18 +68,30 @@ fn handle_edge_geometry(
     let evaluated = eval.evaluate(doc)?;
     let body_key = (!args.body_key.trim().is_empty()).then_some(args.body_key.as_str());
     let solid = resolve_body(&evaluated, args.body_index, body_key)?;
-    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
-    let edge_key = if args.edge_key.trim().is_empty() {
-        solid
-            .edge_wire_key_at(scope, guid, 0)
-            .map_err(|e| wire_err("edgeKey", e))?
-    } else {
-        args.edge_key
-    };
+    let edge_key = resolve_or_first_edge(solid, &evaluated, &args.edge_key, "edgeKey")?;
     let out = solid
-        .body_edge_geometry(scope, guid, &edge_key, args.as_nurbs)
+        .body_edge_geometry(
+            evaluated.scope(),
+            evaluated.document_guid(),
+            &edge_key,
+            args.as_nurbs,
+        )
         .map_err(|e| wire_err(METHOD_BODY_EDGE_GEOMETRY, e))?;
     encode_json(&to_wire_edge_geometry(&out))
+}
+
+pub(super) fn resolve_or_first_edge(
+    solid: &NamedSolid,
+    evaluated: &EvaluatedPart,
+    explicit: &str,
+    subject: &str,
+) -> Result<String, DomainError> {
+    if !explicit.trim().is_empty() {
+        return Ok(explicit.trim().to_owned());
+    }
+    solid
+        .edge_wire_key_at(evaluated.scope(), evaluated.document_guid(), 0)
+        .map_err(|e| wire_err(subject, e))
 }
 
 fn handle_calculate_strokes(
@@ -104,16 +119,11 @@ fn handle_range_box(
     json: &str,
 ) -> Result<String, DomainError> {
     let args: BodyRangeBoxArgs = decode_json(METHOD_BODY_RANGE_BOX, json)?;
-    let evaluated = eval.evaluate(doc)?;
+    let ev = eval.evaluate(doc)?;
     let body_key = (!args.body_key.trim().is_empty()).then_some(args.body_key.as_str());
-    let solid = resolve_body(&evaluated, args.body_index, body_key)?;
+    let solid = resolve_body(&ev, args.body_index, body_key)?;
     let out = solid
-        .body_range_box(
-            evaluated.scope(),
-            evaluated.document_guid(),
-            args.precise,
-            args.oriented,
-        )
+        .body_range_box(ev.scope(), ev.document_guid(), args.precise, args.oriented)
         .map_err(|e| wire_err(METHOD_BODY_RANGE_BOX, e))?;
     encode_json(&out)
 }
@@ -126,19 +136,28 @@ fn handle_find_using_ray(
     let args: FindUsingRayArgs = decode_json(METHOD_BODY_FIND_USING_RAY, json)?;
     let origin = require_xyz(args.origin.as_deref(), "origin")?;
     let direction = require_xyz(args.direction.as_deref(), "direction")?;
-    let evaluated = eval.evaluate(doc)?;
-    let solid = resolve_body(&evaluated, args.body_index, None)?;
-    let out = solid
+    let ev = eval.evaluate(doc)?;
+    let solid = resolve_body(&ev, args.body_index, None)?;
+    encode_json(&eval_ray_hits(solid, &ev, origin, direction, &args)?)
+}
+
+fn eval_ray_hits(
+    solid: &NamedSolid,
+    ev: &EvaluatedPart,
+    origin: [f64; 3],
+    dir: [f64; 3],
+    a: &FindUsingRayArgs,
+) -> Result<oblikovati_api::wire::FindUsingRayResult, DomainError> {
+    solid
         .body_find_using_ray(
-            evaluated.scope(),
-            evaluated.document_guid(),
+            ev.scope(),
+            ev.document_guid(),
             origin,
-            direction,
-            args.radius,
-            args.find_first_only,
+            dir,
+            a.radius,
+            a.find_first_only,
         )
-        .map_err(|e| wire_err(METHOD_BODY_FIND_USING_RAY, e))?;
-    encode_json(&out)
+        .map_err(|e| wire_err(METHOD_BODY_FIND_USING_RAY, e))
 }
 
 fn handle_body_rename(
@@ -147,10 +166,17 @@ fn handle_body_rename(
     json: &str,
 ) -> Result<String, DomainError> {
     let args: BodyRenameArgs = decode_json(METHOD_BODY_RENAME, json)?;
+    let trimmed = args.name.trim();
+    if trimmed.is_empty() {
+        return Err(wire_err(
+            METHOD_BODY_RENAME,
+            format!("name {:?}: expected a non-empty body name", args.name),
+        ));
+    }
     let evaluated = eval.evaluate(doc)?;
     let solid = resolve_body(&evaluated, args.body_index, None)?;
     let key = body_hex_key(solid, &evaluated, METHOD_BODY_RENAME)?;
-    doc.set_body_name(key, args.name.trim());
+    doc.set_body_name(key, trimmed);
     encode_json(&OKResult { ok: true })
 }
 
@@ -163,7 +189,7 @@ fn handle_body_set_visible(
     let evaluated = eval.evaluate(doc)?;
     let solid = resolve_body(&evaluated, args.body_index, None)?;
     let key = body_hex_key(solid, &evaluated, METHOD_BODY_SET_VISIBLE)?;
-    doc.set_work_surface_visible(key, args.visible);
+    doc.set_body_visible(key, args.visible);
     encode_json(&OKResult { ok: true })
 }
 
@@ -186,198 +212,76 @@ fn handle_model_health(
     })
 }
 
+fn handle_model_tree(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+) -> Result<String, DomainError> {
+    use oblikovati_foundation::Document as _;
+    let evaluated = eval.evaluate(doc)?;
+    let parameters = collect_parameter_names(doc);
+    let features = collect_tree_features(doc, &evaluated)?;
+    let bodies = evaluated.evaluation().ordered_body_slots().count() as i64;
+    encode_json(&ModelTreeResult {
+        document: doc.base().metadata().display_name.clone(),
+        parameters: Some(parameters),
+        sketches: doc.sketches().sketches().len() as i64,
+        features: Some(features),
+        bodies,
+    })
+}
+
+fn collect_parameter_names(doc: &PartDocument) -> Vec<String> {
+    let sheet = doc.parameters();
+    sheet
+        .ids()
+        .iter()
+        .filter_map(|id| sheet.get(*id))
+        .map(|st| st.name.clone())
+        .collect()
+}
+
+fn collect_tree_features(
+    doc: &PartDocument,
+    evaluated: &EvaluatedPart,
+) -> Result<Vec<FeatureInfo>, DomainError> {
+    doc.features()
+        .features()
+        .iter()
+        .map(|f| build_feature_info(doc, evaluated, f.id(), f.name(), f.definition()))
+        .collect()
+}
+
 fn to_unhealthy_feature(
     doc: &PartDocument,
     rec: &FeatureHealthRecord<PartFeatureFailure<EvaluationFailure>>,
 ) -> Option<FeatureHealth> {
-    let detail = match &rec.status {
-        FeatureEvaluationStatus::Healthy | FeatureEvaluationStatus::Suppressed => return None,
-        FeatureEvaluationStatus::Failed(err) => format!("{err:?}"),
-        FeatureEvaluationStatus::ConditionFailed(err) => err.to_string(),
-        FeatureEvaluationStatus::Blocked { drivers } => format!("blocked by {drivers:?}"),
-    };
-    let name = doc
-        .features()
-        .features()
-        .iter()
-        .find(|f| f.id() == rec.feature)
-        .map(|f| f.name().to_owned())
-        .unwrap_or_else(|| format!("Feature{}", rec.feature.0));
+    let reason = health_failure_reason(&rec.status)?;
+    let name = feature_display_name(doc, rec.feature);
     Some(FeatureHealth {
         name,
         status: "sick".to_owned(),
-        reason: detail,
+        reason,
     })
 }
 
-fn handle_measure(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    json: &str,
-) -> Result<String, DomainError> {
-    let args: MeasureArgs = decode_json(METHOD_ANALYSIS_MEASURE, json)?;
-    let evaluated = eval.evaluate(doc)?;
-    let solid = resolve_body(&evaluated, args.body_index, None)?;
-    let (value, unit) = measure_body_quantity(solid, &evaluated, &args)?;
-    encode_json(&MeasureResult {
-        type_: args.type_,
-        value,
-        unit: unit.to_owned(),
-    })
-}
-
-fn measure_body_quantity(
-    solid: &NamedSolid,
-    evaluated: &EvaluatedPart,
-    args: &MeasureArgs,
-) -> Result<(f64, &'static str), DomainError> {
-    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
-    match args.type_.as_str() {
-        "area" => {
-            let key = solid
-                .body_reference_key(scope, guid)
-                .map_err(|e| wire_err(METHOD_ANALYSIS_MEASURE, e))?;
-            let props = solid
-                .physical_properties(scope, guid, key)
-                .map_err(|e| wire_err(METHOD_ANALYSIS_MEASURE, e))?;
-            Ok((props.area * 100.0, "mm²"))
-        }
-        "length" | "loopLength" | "distance" | "minDistance" => {
-            let edge_key = if args.key_a.trim().is_empty() {
-                solid
-                    .edge_wire_key_at(scope, guid, 0)
-                    .map_err(|e| wire_err(METHOD_ANALYSIS_MEASURE, e))?
-            } else {
-                args.key_a.clone()
-            };
-            let ev = solid
-                .body_edge_evaluate(scope, guid, &edge_key, EDGE_EVAL_POINT, &[0.0, 1.0])
-                .map_err(|e| wire_err(METHOD_ANALYSIS_MEASURE, e))?;
-            let dist_mm = polyline_length_mm(ev.points.as_deref().unwrap_or_default());
-            Ok((dist_mm, "mm"))
-        }
-        "angle" => Ok((0.0, "deg")),
-        other => Err(wire_err(
-            METHOD_ANALYSIS_MEASURE,
-            format!("unsupported measure type {other:?}"),
-        )),
+fn health_failure_reason(
+    status: &FeatureEvaluationStatus<PartFeatureFailure<EvaluationFailure>>,
+) -> Option<String> {
+    match status {
+        FeatureEvaluationStatus::Healthy | FeatureEvaluationStatus::Suppressed => None,
+        FeatureEvaluationStatus::Failed(err) => Some(format!("{err:?}")),
+        FeatureEvaluationStatus::ConditionFailed(err) => Some(err.to_string()),
+        FeatureEvaluationStatus::Blocked { drivers } => Some(format!("blocked by {drivers:?}")),
     }
 }
 
-fn polyline_length_mm(flat: &[f64]) -> f64 {
-    if flat.len() < 6 {
-        return 0.0;
-    }
-    let dx = flat[3] - flat[0];
-    let dy = flat[4] - flat[1];
-    let dz = flat[5] - flat[2];
-    (dx * dx + dy * dy + dz * dz).sqrt() * 10.0
-}
-
-fn handle_continuity(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    json: &str,
-) -> Result<String, DomainError> {
-    let args: AnalysisContinuityArgs = decode_json(METHOD_ANALYSIS_CONTINUITY, json)?;
-    let evaluated = eval.evaluate(doc)?;
-    let solid_a = resolve_body(
-        &evaluated,
-        args.a.body_index,
-        (!args.a.body_key.is_empty()).then_some(args.a.body_key.as_str()),
-    )?;
-    let solid_b = resolve_body(
-        &evaluated,
-        args.b.body_index,
-        (!args.b.body_key.is_empty()).then_some(args.b.body_key.as_str()),
-    )?;
-    let sample = sample_continuity_pair(solid_a, solid_b, &evaluated, &args)?;
-    let (pos_tol, tan_tol, curv_tol) = continuity_tolerances(&args);
-    let pass_g0 = sample.g0_gap <= pos_tol;
-    let pass_g1 = pass_g0 && sample.g1_angle_deg <= tan_tol;
-    let pass_g2 = pass_g1 && sample.g2_curv_diff <= curv_tol;
-    let achieved = if pass_g2 {
-        "G2"
-    } else if pass_g1 {
-        "G1"
-    } else if pass_g0 {
-        "G0"
-    } else {
-        "none"
-    };
-    encode_json(&AnalysisContinuityResult {
-        mode: "surfaceEdge".to_owned(),
-        curvature_normalization: if args.curvature_normalization.is_empty() {
-            "relative".to_owned()
-        } else {
-            args.curvature_normalization
-        },
-        max_g0_gap: sample.g0_gap,
-        max_g1_angle_deg: sample.g1_angle_deg,
-        max_g2_curv_diff: sample.g2_curv_diff,
-        max_g3_rate_diff: 0.0,
-        pass_g0,
-        pass_g1,
-        pass_g2,
-        pass_g3: false,
-        achieved: achieved.to_owned(),
-        samples: Some(vec![sample]),
-    })
-}
-
-fn sample_continuity_pair(
-    solid_a: &NamedSolid,
-    solid_b: &NamedSolid,
-    evaluated: &EvaluatedPart,
-    args: &AnalysisContinuityArgs,
-) -> Result<ContinuitySample, DomainError> {
-    let pa = edge_midpoint(solid_a, evaluated, &args.a.edge_key)?;
-    let pb = edge_midpoint(solid_b, evaluated, &args.b.edge_key)?;
-    let gap = crate::vec3::dist(pa, pb);
-    Ok(ContinuitySample {
-        t: 0.5,
-        point_a: pa,
-        point_b: pb,
-        g0_gap: gap,
-        g1_angle_deg: 0.0,
-        g2_curv_diff: 0.0,
-        g3_rate_diff: 0.0,
-    })
-}
-
-fn edge_midpoint(
-    solid: &NamedSolid,
-    evaluated: &EvaluatedPart,
-    edge_key: &str,
-) -> Result<[f64; 3], DomainError> {
-    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
-    let key = if edge_key.trim().is_empty() {
-        solid
-            .edge_wire_key_at(scope, guid, 0)
-            .map_err(|e| wire_err(METHOD_ANALYSIS_CONTINUITY, e))?
-    } else {
-        edge_key.to_owned()
-    };
-    let ev = solid
-        .body_edge_evaluate(scope, guid, &key, EDGE_EVAL_POINT, &[0.5])
-        .map_err(|e| wire_err(METHOD_ANALYSIS_CONTINUITY, e))?;
-    let pts = ev.points.unwrap_or_default();
-    if pts.len() >= 3 {
-        Ok([pts[0], pts[1], pts[2]])
-    } else {
-        Ok([0.0, 0.0, 0.0])
-    }
-}
-
-fn continuity_tolerances(args: &AnalysisContinuityArgs) -> (f64, f64, f64) {
-    let t = args.tolerances.as_deref();
-    let pos = t.map(|v| v.position).filter(|v| *v > 0.0).unwrap_or(1.0e-3);
-    let tan = t.map(|v| v.tangent_deg).filter(|v| *v > 0.0).unwrap_or(0.5);
-    let curv = t
-        .map(|v| v.curvature_rel)
-        .filter(|v| *v > 0.0)
-        .unwrap_or(0.05);
-    (pos, tan, curv)
+fn feature_display_name(doc: &PartDocument, id: crate::feature::FeatureId) -> String {
+    doc.features()
+        .features()
+        .iter()
+        .find(|f| f.id() == id)
+        .map(|f| f.name().to_owned())
+        .unwrap_or_else(|| format!("Feature{}", id.0))
 }
 
 fn body_hex_key(
@@ -392,9 +296,17 @@ fn body_hex_key(
 }
 
 fn require_xyz(raw: Option<&[f64]>, label: &str) -> Result<[f64; 3], DomainError> {
-    let vals = raw.ok_or_else(|| wire_err(label, "3 coordinates [x, y, z]"))?;
+    let vals = raw.ok_or_else(|| {
+        wire_err(
+            label,
+            format!("got {raw:?}: expected 3 finite coordinates [x, y, z]"),
+        )
+    })?;
     if vals.len() != 3 || vals.iter().any(|v| !v.is_finite()) {
-        return Err(wire_err(label, format!("3 finite numbers, got {vals:?}")));
+        return Err(wire_err(
+            label,
+            format!("got {vals:?}: expected 3 finite coordinates [x, y, z]"),
+        ));
     }
     Ok([vals[0], vals[1], vals[2]])
 }

@@ -297,26 +297,34 @@ impl SurfacingPanelKind {
 fn stitch_panel_spec() -> PropertyPanelSpec {
     let mut spec = PropertyPanelSpec::new("Surface.Stitch", "Stitch Surface");
     let controls = vec![
-        PanelControlSpec::Selector {
-            id: "surfaces".into(),
-            label: "Surfaces".into(),
-            kind: SelectorKind::Body,
-            min_count: 1,
-            max_count: None,
-            selected_count: 0,
-        },
-        PanelControlSpec::QuantityInput {
-            id: "tolerance".into(),
-            label: "Tolerance".into(),
-            dimension: Dimension::Length,
-            expression: "0.01 cm".into(),
-            parameter_menu: false,
-        },
+        body_selector("surfaces", "Surfaces"),
+        length_qty("tolerance", "Tolerance", "0.01 cm"),
         toggle_control("maintainAsSurface", "Maintain as Surface", false),
     ];
     spec.sections
         .push(panel_section("stitch_settings", "Stitch", controls));
     spec
+}
+
+fn body_selector(id: &str, label: &str) -> PanelControlSpec {
+    PanelControlSpec::Selector {
+        id: id.into(),
+        label: label.into(),
+        kind: SelectorKind::Body,
+        min_count: 1,
+        max_count: None,
+        selected_count: 0,
+    }
+}
+
+fn length_qty(id: &str, label: &str, expression: &str) -> PanelControlSpec {
+    PanelControlSpec::QuantityInput {
+        id: id.into(),
+        label: label.into(),
+        dimension: Dimension::Length,
+        expression: expression.into(),
+        parameter_menu: false,
+    }
 }
 
 fn zebra_analysis_panel_spec() -> PropertyPanelSpec {

@@ -335,27 +335,31 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         command_id: &str,
     ) -> Result<bool, String> {
-        if command_id == "Help.CheckForUpdates" {
-            self.shell.software_update_mut().set_open(true);
-            self.status_message = "Software Update".into();
-            return Ok(true);
+        match command_id {
+            "Help.CheckForUpdates" => {
+                self.open_software_update_modal();
+                return Ok(true);
+            }
+            "View.Home" | "view.home" | "View.Orient.Iso" | "View.FitAll" | "view.fit_all" => {
+                self.reset_camera_to_home();
+                return Ok(true);
+            }
+            "Cancel" | "Command.Cancel" => {
+                self.escape_active_interaction();
+                return Ok(true);
+            }
+            _ => {}
         }
+        self.try_active_document_builtin_command(command_id)
+    }
+
+    fn try_active_document_builtin_command(&mut self, command_id: &str) -> Result<bool, String> {
         let Some(active) = self.workspace.active_document_id() else {
             return Ok(false);
         };
         match command_id {
-            "Edit.Undo" => {
-                self.workspace.undo(active).map_err(|e| e.to_string())?;
-                let _ = self.sync_display_from_workspace()?;
-                self.status_message = "Undid last edit".into();
-                Ok(true)
-            }
-            "Edit.Redo" => {
-                self.workspace.redo(active).map_err(|e| e.to_string())?;
-                let _ = self.sync_display_from_workspace()?;
-                self.status_message = "Redid edit".into();
-                Ok(true)
-            }
+            "Edit.Undo" => self.run_history_step(active, true),
+            "Edit.Redo" => self.run_history_step(active, false),
             "File.Save" => {
                 self.workspace
                     .save_document(active, &self.version, &mut self.guids)
@@ -363,12 +367,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.status_message = "Saved document".into();
                 Ok(true)
             }
-            "Cancel" | "Command.Cancel" => {
-                self.escape_active_interaction();
-                Ok(true)
-            }
             _ => Ok(false),
         }
+    }
+
+    fn run_history_step(
+        &mut self,
+        active: oblikovati_foundation::DocumentId,
+        undo: bool,
+    ) -> Result<bool, String> {
+        if undo {
+            self.workspace.undo(active).map_err(|e| e.to_string())?;
+            self.status_message = "Undid last edit".into();
+        } else {
+            self.workspace.redo(active).map_err(|e| e.to_string())?;
+            self.status_message = "Redid edit".into();
+        }
+        let _ = self.sync_display_from_workspace()?;
+        Ok(true)
     }
 
     /// Dispatch a [`GuiShellAction`] emitted by the GUI frame into [`DesktopRuntime`] (#4301).

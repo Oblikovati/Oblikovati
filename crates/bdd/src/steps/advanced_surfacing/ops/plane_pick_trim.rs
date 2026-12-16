@@ -21,16 +21,7 @@ fn when_create_work_plane_three_points(world: &mut BddWorld) {
     "a first-class Work Plane passes through the three points in the Model Browser and directly hosts 2D Sketches without a Promote Plane step"
 )]
 fn then_first_class_work_plane_hosts_2d_sketch(world: &mut BddWorld) {
-    let planes = world
-        .client()
-        .expect("wire client")
-        .work_planes()
-        .list()
-        .expect("work_planes.list");
-    assert!(
-        !planes.planes.unwrap_or_default().is_empty(),
-        "expected first-class Work Plane in Model Browser"
-    );
+    assert_work_plane_listed(world);
     let sk = world
         .client()
         .expect("wire client")
@@ -41,6 +32,19 @@ fn then_first_class_work_plane_hosts_2d_sketch(world: &mut BddWorld) {
         })
         .expect("sketch.create(Work Plane1)");
     assert!(sk.sketch_index >= 0);
+}
+
+fn assert_work_plane_listed(world: &BddWorld) {
+    let planes = world
+        .client()
+        .expect("wire client")
+        .work_planes()
+        .list()
+        .expect("work_planes.list");
+    assert!(
+        !planes.planes.unwrap_or_default().is_empty(),
+        "expected first-class Work Plane in Model Browser"
+    );
 }
 
 #[given("Creation type 3 Pt")]

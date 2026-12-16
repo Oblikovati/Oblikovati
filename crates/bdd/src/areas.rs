@@ -134,10 +134,20 @@ const PORTED_SKETCH3D: &[PortedScenario] = &[PortedScenario {
     feature_rel: "smooth-g2/smooth-g2.feature",
     scenario_name: "Find Smooth (G2) in the 3D Sketch command search results",
 }];
-const PORTED_ADVANCED_SURFACING: &[PortedScenario] = &[PortedScenario {
-    feature_rel: "01-surface-creation/skin-loft.feature",
-    scenario_name: "Create a skin surface across two section curves",
-}];
+const PORTED_ADVANCED_SURFACING: &[PortedScenario] = &[
+    PortedScenario {
+        feature_rel: "subdiv-primitives/subdiv-primitives.feature",
+        scenario_name: "subdiv-primitives-01 Subdiv Primitives primary behavior",
+    },
+    PortedScenario {
+        feature_rel: "surface-from-subdiv/surface-from-subdiv.feature",
+        scenario_name: "surface-from-subdiv-01 Convert to NURBS primary behavior",
+    },
+    PortedScenario {
+        feature_rel: "freeform-curve-blend/freeform-curve-blend.feature",
+        scenario_name: "freeform-curve-blend-01 Freeform Curve Blend primary behavior",
+    },
+];
 
 impl BddArea {
     /// All seven first-class BDD areas — zero areas skipped, including `solid-model` and
@@ -223,7 +233,7 @@ impl BddArea {
 /// use oblikovati_bdd::{BddArea, resolve_feature_path};
 /// use std::path::Path;
 /// let path = resolve_feature_path(Path::new("/tmp/missing"), BddArea::Sketch, None);
-/// assert_eq!(path, Path::new("/tmp/missing"));
+/// assert_eq!(path, Path::new("/tmp/missing/features/sketch"));
 /// ```
 pub fn resolve_feature_path(
     checkout_root: &Path,
@@ -246,7 +256,7 @@ fn resolve_area_base(checkout_root: &Path, area: BddArea) -> PathBuf {
     if direct.exists() {
         return direct;
     }
-    checkout_root.to_path_buf()
+    under_features
 }
 
 fn resolve_filtered_target(base: &Path, filter: &str) -> PathBuf {

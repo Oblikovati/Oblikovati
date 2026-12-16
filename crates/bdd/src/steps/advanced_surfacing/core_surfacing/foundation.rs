@@ -29,14 +29,18 @@ fn add_line_skin(world: &mut BddWorld, name: &str) {
 #[given("the document unit is millimetres")]
 fn given_document_unit_mm(world: &mut BddWorld) {
     ensure_part_doc(world);
-    let _ = world
+    let res = world
         .client()
         .expect("wire client")
         .units()
         .get_string_from_type(&UnitsTypeArgs {
-            units_type: "mm".into(),
+            units_type: "length".into(),
         })
-        .expect("units.get_string_from_type(mm)");
+        .expect("units.get_string_from_type(length)");
+    assert!(
+        !res.value.trim().is_empty(),
+        "expected non-empty length unit string"
+    );
 }
 
 #[when(
@@ -67,27 +71,31 @@ fn then_every_downstream_command_completes(world: &mut BddWorld) {
 fn then_save_and_reopen_preserves_everything(world: &mut BddWorld) {
     let before = list_model_features(world).len();
     let dir = tempfile::tempdir().expect("tempdir");
-    let path = dir.path().join("surfacing_roundtrip.opd");
-    let path_str = path.to_string_lossy().into_owned();
-    world
-        .client()
-        .expect("wire client")
+    let path_str = dir
+        .path()
+        .join("surfacing_roundtrip.opd")
+        .to_string_lossy()
+        .into_owned();
+    save_and_reopen_part(world, &path_str);
+    assert_eq!(list_model_features(world).len(), before);
+}
+
+fn save_and_reopen_part(world: &mut BddWorld, path_str: &str) {
+    let client = world.client().expect("wire client");
+    client
         .documents()
         .save_as(&SaveDocumentAsArgs {
             document: world.shell.active_document_id.unwrap_or(0),
-            new_full_document_name: path_str.clone(),
+            new_full_document_name: path_str.to_owned(),
         })
         .expect("documents.save_as");
-    world
-        .client()
-        .expect("wire client")
+    client
         .documents()
         .open(&OpenDocumentArgs {
-            full_document_name: path_str,
+            full_document_name: path_str.to_owned(),
             ..Default::default()
         })
         .expect("documents.open");
-    assert_eq!(list_model_features(world).len(), before);
 }
 
 #[given(r#"a committed Skin feature "Skin1" and a committed 3D CV Curve "Crv1""#)]
@@ -165,6 +173,13 @@ fn then_achieved_continuity_meets_g1_or_g2(world: &mut BddWorld) {
     assert_min_bodies(world, 1);
 }
 
+const CRV1_PTS: [[f64; 3]; 4] = [
+    [0.0, 0.0, 0.0],
+    [5.0, 2.0, 0.0],
+    [10.0, 0.0, 0.0],
+    [15.0, 3.0, 0.0],
+];
+
 #[given(r#"a 2D sketch "Sketch1" and a 3D curve "Crv1" driving a Skin feature "Skin1""#)]
 fn given_sketch1_and_crv1_driving_skin1(world: &mut BddWorld) {
     ensure_part_doc(world);
@@ -177,16 +192,7 @@ fn given_sketch1_and_crv1_driving_skin1(world: &mut BddWorld) {
             ..Default::default()
         })
         .expect("sketch.create(xy)");
-    create_cv_curve(
-        world,
-        "Crv1",
-        &[
-            [0.0, 0.0, 0.0],
-            [5.0, 2.0, 0.0],
-            [10.0, 0.0, 0.0],
-            [15.0, 3.0, 0.0],
-        ],
-    );
+    create_cv_curve(world, "Crv1", &CRV1_PTS);
     add_line_skin(world, "Skin1");
 }
 

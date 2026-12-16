@@ -81,13 +81,8 @@ pub fn eval_light_tunnel_intensity(
     view_dir: [f64; 3],
     config: &LightTunnelConfig,
 ) -> Option<f64> {
-    let n_hat = vec3::normalize(normal, DIAGNOSTIC_GEOM_EPS)?;
-    let v_hat = vec3::normalize(view_dir, DIAGNOSTIC_GEOM_EPS)?;
+    let refl = reflected_view_ray(normal, view_dir)?;
     let axis = vec3::normalize(config.tunnel_axis, DIAGNOSTIC_GEOM_EPS)?;
-    let refl = vec3::normalize(
-        vec3::sub(vec3::scale(n_hat, 2.0 * vec3::dot(n_hat, v_hat)), v_hat),
-        DIAGNOSTIC_GEOM_EPS,
-    )?;
     let (u_hat, w_hat) = tunnel_plane_basis(axis);
     let psi = vec3::dot(refl, w_hat)
         .atan2(vec3::dot(refl, u_hat))
@@ -96,6 +91,15 @@ pub fn eval_light_tunnel_intensity(
     let dist = ((psi / delta).rem_euclid(1.0) - 0.5).abs();
     let strip = smooth_band_weight(dist, config.band_width, config.band_fringe);
     Some((strip * config.intensity).clamp(0.0, 1.0))
+}
+
+fn reflected_view_ray(normal: [f64; 3], view_dir: [f64; 3]) -> Option<[f64; 3]> {
+    let n_hat = vec3::normalize(normal, DIAGNOSTIC_GEOM_EPS)?;
+    let v_hat = vec3::normalize(view_dir, DIAGNOSTIC_GEOM_EPS)?;
+    vec3::normalize(
+        vec3::sub(vec3::scale(n_hat, 2.0 * vec3::dot(n_hat, v_hat)), v_hat),
+        DIAGNOSTIC_GEOM_EPS,
+    )
 }
 
 /// Evaluate Light Tunnel RGBA colour for a surface `normal` and `view_dir`.

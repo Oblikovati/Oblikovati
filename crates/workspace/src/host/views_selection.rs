@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Wire handlers for `model.{select,selection,clearSelection,deselect}` and `views.*`
-//! served by [`crate::WorkspaceHost`] (#4304).
+//! Wire handlers for `model.{select,selection,clearSelection,deselect}`, `views.*`,
+//! `lighting.addLight`, and `environment.set` served by [`crate::WorkspaceHost`] (#4304).
 
 use super::{decode_wire_arguments, encode_wire_reply, ok_reply};
 use crate::{
@@ -14,6 +14,18 @@ use oblikovati_api::{
     wire::*,
 };
 use oblikovati_foundation::DocumentId;
+use std::collections::BTreeMap;
+
+/// Persisted workspace view tabs, named views, studio lights, and lighting environment.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct WorkspaceViewStudioState {
+    pub(crate) view_names: BTreeMap<DocumentId, Vec<String>>,
+    pub(crate) active_view_index: BTreeMap<DocumentId, usize>,
+    pub(crate) view_layouts: BTreeMap<DocumentId, ViewLayout>,
+    pub(crate) named_views: BTreeMap<DocumentId, BTreeMap<String, CameraState>>,
+    pub(crate) lights: Vec<LightInfo>,
+    pub(crate) environment: EnvironmentView,
+}
 
 pub(super) const METHODS: &[&str] = &[
     METHOD_MODEL_SELECT,
@@ -40,11 +52,23 @@ pub(super) fn try_dispatch(
     method: &str,
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
+    match method {
+        METHOD_MODEL_SELECT => Some(model_select(ws, request)),
+        METHOD_MODEL_SELECTION => Some(encode_wire_reply(&selection_snapshot(ws))),
+        METHOD_MODEL_CLEAR_SELECTION => Some(model_clear_selection(ws)),
+        METHOD_MODEL_DESELECT => Some(model_deselect(ws, request)),
+        METHOD_LIGHTING_ADD_LIGHT => Some(lighting_add_light(ws, request)),
+        METHOD_ENVIRONMENT_SET => Some(environment_set(ws, request)),
+        _ => try_dispatch_views(ws, method, request),
+    }
+}
+
+fn try_dispatch_views(
+    ws: &mut WorkspaceState,
+    method: &str,
+    request: &[u8],
+) -> Option<Result<Vec<u8>, Error>> {
     Some(match method {
-        METHOD_MODEL_SELECT => model_select(ws, request),
-        METHOD_MODEL_SELECTION => encode_wire_reply(&selection_snapshot(ws)),
-        METHOD_MODEL_CLEAR_SELECTION => model_clear_selection(ws),
-        METHOD_MODEL_DESELECT => model_deselect(ws, request),
         METHOD_VIEWS_LIST => views_list(ws, request),
         METHOD_VIEWS_ADD => views_add(ws, request),
         METHOD_VIEWS_ACTIVATE => views_activate(ws, request),
@@ -56,37 +80,38 @@ pub(super) fn try_dispatch(
         METHOD_VIEWS_LIST_NAMED => views_list_named(ws, request),
         METHOD_VIEWS_RESTORE_NAMED => views_restore_named(ws, request),
         METHOD_VIEWS_DELETE_NAMED => views_delete_named(ws, request),
-        METHOD_LIGHTING_ADD_LIGHT => lighting_add_light(request),
-        METHOD_ENVIRONMENT_SET => environment_set(request),
         _ => return None,
     })
 }
 
-fn lighting_add_light(request: &[u8]) -> Result<Vec<u8>, Error> {
+fn lighting_add_light(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: AddLightArgs = decode_wire_arguments(METHOD_LIGHTING_ADD_LIGHT, request)?;
-    encode_wire_reply(&LightInfo {
-        index: 0,
+    let light = LightInfo {
+        index: ws.view_studio.lights.len() as i64,
         light_definition_type: args.definition_type,
         on: true,
         intensity: 1.0,
         ..LightInfo::default()
-    })
+    };
+    ws.view_studio.lights.push(light.clone());
+    encode_wire_reply(&light)
 }
 
-fn environment_set(request: &[u8]) -> Result<Vec<u8>, Error> {
+fn environment_set(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SetEnvironmentArgs = decode_wire_arguments(METHOD_ENVIRONMENT_SET, request)?;
     let preset = if args.preset.trim().is_empty() {
         "studio".to_owned()
     } else {
-        args.preset
+        args.preset.trim().to_owned()
     };
-    encode_wire_reply(&EnvironmentView {
+    ws.view_studio.environment = EnvironmentView {
         preset,
         file_path: String::new(),
         rotation: args.rotation,
         intensity: args.intensity,
         show_image: args.show_image,
-    })
+    };
+    encode_wire_reply(&ws.view_studio.environment)
 }
 
 fn model_select(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -94,14 +119,24 @@ fn model_select(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Erro
     let doc_id = ws
         .active_document_id()
         .ok_or_else(|| Error("model.select: no active document".into()))?;
-    if !args.mode.eq_ignore_ascii_case("add") {
+    let is_add = args.mode.eq_ignore_ascii_case("add");
+    let is_toggle = args.mode.eq_ignore_ascii_case("toggle");
+    if !is_add && !is_toggle {
         ws.selection.clear();
     }
     for r in args.refs.unwrap_or_default() {
-        let item = selection_item_from_ref(doc_id, r);
-        let _ = ws.selection.toggle(item);
+        apply_select_ref(ws, doc_id, r, is_toggle);
     }
     encode_wire_reply(&selection_snapshot(ws))
+}
+
+fn apply_select_ref(ws: &mut WorkspaceState, doc_id: DocumentId, r: String, is_toggle: bool) {
+    let item = selection_item_from_ref(doc_id, r);
+    if is_toggle {
+        let _ = ws.selection.toggle(item);
+    } else {
+        let _ = ws.selection.add(item);
+    }
 }
 
 fn model_clear_selection(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
@@ -121,7 +156,7 @@ fn model_deselect(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Er
         .collect();
     ws.selection.clear();
     for item in kept {
-        let _ = ws.selection.toggle(item);
+        let _ = ws.selection.add(item);
     }
     encode_wire_reply(&selection_snapshot(ws))
 }
@@ -178,7 +213,7 @@ fn views_add(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> 
     let args: AddViewArgs = decode_wire_arguments(METHOD_VIEWS_ADD, request)?;
     let doc_id = resolve_view_doc(ws, args.document, METHOD_VIEWS_ADD)?;
     ensure_default_view(ws, doc_id);
-    let names = ws.view_names.entry(doc_id).or_default();
+    let names = ws.view_studio.view_names.entry(doc_id).or_default();
     let name = if args.name.trim().is_empty() {
         format!("View {}", names.len() + 1)
     } else {
@@ -186,7 +221,7 @@ fn views_add(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> 
     };
     let idx = names.len();
     names.push(name.clone());
-    ws.active_view_index.insert(doc_id, idx);
+    ws.view_studio.active_view_index.insert(doc_id, idx);
     encode_wire_reply(&view_info(ws, idx, name, true))
 }
 
@@ -195,7 +230,7 @@ fn views_activate(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Er
     let doc_id = resolve_view_doc(ws, args.document, METHOD_VIEWS_ACTIVATE)?;
     ensure_default_view(ws, doc_id);
     let idx = checked_view_index(ws, doc_id, args.index, METHOD_VIEWS_ACTIVATE)?;
-    ws.active_view_index.insert(doc_id, idx);
+    ws.view_studio.active_view_index.insert(doc_id, idx);
     encode_wire_reply(&build_views_list(ws, doc_id))
 }
 
@@ -204,20 +239,34 @@ fn views_close(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error
     let doc_id = resolve_view_doc(ws, args.document, METHOD_VIEWS_CLOSE)?;
     ensure_default_view(ws, doc_id);
     let idx = checked_view_index(ws, doc_id, args.index, METHOD_VIEWS_CLOSE)?;
-    let names = ws.view_names.entry(doc_id).or_default();
+    remove_open_view(ws, doc_id, idx, args.index)?;
+    encode_wire_reply(&build_views_list(ws, doc_id))
+}
+
+fn remove_open_view(
+    ws: &mut WorkspaceState,
+    doc_id: DocumentId,
+    idx: usize,
+    raw: i64,
+) -> Result<(), Error> {
+    let names = ws.view_studio.view_names.entry(doc_id).or_default();
     if names.len() <= 1 {
-        return Err(Error("views.close: cannot close the last view".into()));
+        let only = names.first().map_or("", String::as_str);
+        return Err(Error(format!(
+            "views.close index {raw} ({only:?}): cannot close the last view (expected > 1 open views)"
+        )));
     }
     names.remove(idx);
     let max_idx = names.len().saturating_sub(1);
     let active = ws
+        .view_studio
         .active_view_index
         .get(&doc_id)
         .copied()
         .unwrap_or(0)
         .min(max_idx);
-    ws.active_view_index.insert(doc_id, active);
-    encode_wire_reply(&build_views_list(ws, doc_id))
+    ws.view_studio.active_view_index.insert(doc_id, active);
+    Ok(())
 }
 
 fn views_rename(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -225,25 +274,44 @@ fn views_rename(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Erro
     let doc_id = resolve_view_doc(ws, args.document, METHOD_VIEWS_RENAME)?;
     ensure_default_view(ws, doc_id);
     let idx = checked_view_index(ws, doc_id, args.index, METHOD_VIEWS_RENAME)?;
-    let trimmed = args.name.trim();
-    if trimmed.is_empty() {
-        return Err(Error("views.rename: expected a non-empty view name".into()));
-    }
+    let name = require_non_empty_name(&args.name, "views.rename")?;
+    set_view_name_slot(ws, doc_id, idx, &name);
+    let active = ws
+        .view_studio
+        .active_view_index
+        .get(&doc_id)
+        .copied()
+        .unwrap_or(0)
+        == idx;
+    encode_wire_reply(&view_info(ws, idx, name, active))
+}
+
+fn set_view_name_slot(ws: &mut WorkspaceState, doc_id: DocumentId, idx: usize, name: &str) {
     if let Some(slot) = ws
+        .view_studio
         .view_names
         .get_mut(&doc_id)
-        .and_then(|list| list.get_mut(idx))
+        .and_then(|v| v.get_mut(idx))
     {
-        *slot = trimmed.to_owned();
+        *slot = name.to_owned();
     }
-    let active = ws.active_view_index.get(&doc_id).copied().unwrap_or(0) == idx;
-    encode_wire_reply(&view_info(ws, idx, trimmed.to_owned(), active))
+}
+
+fn require_non_empty_name(raw: &str, method: &str) -> Result<String, Error> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(Error(format!(
+            "{method} name {raw:?}: expected a non-empty view name"
+        )));
+    }
+    Ok(trimmed.to_owned())
 }
 
 fn views_get_layout(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: ListViewsArgs = decode_wire_arguments(METHOD_VIEWS_GET_LAYOUT, request)?;
     let doc_id = resolve_view_doc(ws, args.document, METHOD_VIEWS_GET_LAYOUT)?;
     let layout = ws
+        .view_studio
         .view_layouts
         .get(&doc_id)
         .copied()
@@ -257,7 +325,7 @@ fn views_get_layout(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, 
 fn views_set_layout(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SetLayoutArgs = decode_wire_arguments(METHOD_VIEWS_SET_LAYOUT, request)?;
     let doc_id = resolve_view_doc(ws, args.document, METHOD_VIEWS_SET_LAYOUT)?;
-    ws.view_layouts.insert(doc_id, args.layout);
+    ws.view_studio.view_layouts.insert(doc_id, args.layout);
     encode_wire_reply(&LayoutResult {
         document: doc_id.raw(),
         layout: args.layout,
@@ -267,19 +335,15 @@ fn views_set_layout(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, 
 fn views_capture_named(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: CaptureNamedViewArgs = decode_wire_arguments(METHOD_VIEWS_CAPTURE_NAMED, request)?;
     let doc_id = resolve_view_doc(ws, args.document, METHOD_VIEWS_CAPTURE_NAMED)?;
-    let name = args.name.trim();
-    if name.is_empty() {
-        return Err(Error(
-            "views.captureNamed: expected a non-empty view name".into(),
-        ));
-    }
+    let name = require_non_empty_name(&args.name, "views.captureNamed")?;
     let cam = ws.camera().clone();
-    ws.named_views
+    ws.view_studio
+        .named_views
         .entry(doc_id)
         .or_default()
-        .insert(name.to_owned(), cam.clone());
+        .insert(name.clone(), cam.clone());
     encode_wire_reply(&NamedViewInfo {
-        name: name.to_owned(),
+        name,
         camera: camera_view_from(ws, &cam),
     })
 }
@@ -288,6 +352,7 @@ fn views_list_named(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, 
     let args: ListViewsArgs = decode_wire_arguments(METHOD_VIEWS_LIST_NAMED, request)?;
     let doc_id = resolve_view_doc(ws, args.document, METHOD_VIEWS_LIST_NAMED)?;
     let views: Vec<NamedViewInfo> = ws
+        .view_studio
         .named_views
         .get(&doc_id)
         .into_iter()
@@ -304,6 +369,7 @@ fn views_restore_named(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8
     let args: NamedViewRefArgs = decode_wire_arguments(METHOD_VIEWS_RESTORE_NAMED, request)?;
     let doc_id = resolve_view_doc(ws, args.document, METHOD_VIEWS_RESTORE_NAMED)?;
     let cam = ws
+        .view_studio
         .named_views
         .get(&doc_id)
         .and_then(|map| map.get(&args.name))
@@ -317,9 +383,10 @@ fn views_delete_named(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>
     let args: NamedViewRefArgs = decode_wire_arguments(METHOD_VIEWS_DELETE_NAMED, request)?;
     let doc_id = resolve_view_doc(ws, args.document, METHOD_VIEWS_DELETE_NAMED)?;
     let removed = ws
+        .view_studio
         .named_views
         .get_mut(&doc_id)
-        .and_then(|map| map.remove(&args.name));
+        .and_then(|m| m.remove(&args.name));
     if removed.is_none() {
         return Err(Error(format!(
             "views.deleteNamed: unknown view {:?}",
@@ -342,10 +409,10 @@ fn resolve_view_doc(ws: &WorkspaceState, raw: u64, method: &str) -> Result<Docum
 }
 
 fn ensure_default_view(ws: &mut WorkspaceState, doc_id: DocumentId) {
-    let entry = ws.view_names.entry(doc_id).or_default();
+    let entry = ws.view_studio.view_names.entry(doc_id).or_default();
     if entry.is_empty() {
         entry.push("View 1".to_owned());
-        ws.active_view_index.insert(doc_id, 0);
+        ws.view_studio.active_view_index.insert(doc_id, 0);
     }
 }
 
@@ -355,7 +422,7 @@ fn checked_view_index(
     index: i64,
     method: &str,
 ) -> Result<usize, Error> {
-    let count = ws.view_names.get(&doc_id).map_or(0, Vec::len);
+    let count = ws.view_studio.view_names.get(&doc_id).map_or(0, Vec::len);
     let idx = usize::try_from(index)
         .map_err(|_| Error(format!("{method}: view index {index} out of range")))?;
     if idx >= count {
@@ -367,15 +434,15 @@ fn checked_view_index(
 }
 
 fn build_views_list(ws: &WorkspaceState, doc_id: DocumentId) -> ListViewsResult {
-    let active = ws.active_view_index.get(&doc_id).copied().unwrap_or(0);
-    let views = ws
-        .view_names
+    let active = ws
+        .view_studio
+        .active_view_index
         .get(&doc_id)
-        .into_iter()
-        .flat_map(|v| v.iter().enumerate())
-        .map(|(i, name)| view_info(ws, i, name.clone(), i == active))
-        .collect();
+        .copied()
+        .unwrap_or(0);
+    let views = collect_doc_views(ws, doc_id, active);
     let layout = ws
+        .view_studio
         .view_layouts
         .get(&doc_id)
         .copied()
@@ -385,6 +452,16 @@ fn build_views_list(ws: &WorkspaceState, doc_id: DocumentId) -> ListViewsResult 
         active_index: active as i64,
         layout,
     }
+}
+
+fn collect_doc_views(ws: &WorkspaceState, doc_id: DocumentId, active: usize) -> Vec<ViewInfo> {
+    ws.view_studio
+        .view_names
+        .get(&doc_id)
+        .into_iter()
+        .flat_map(|v| v.iter().enumerate())
+        .map(|(i, name)| view_info(ws, i, name.clone(), i == active))
+        .collect()
 }
 
 fn view_info(ws: &WorkspaceState, index: usize, name: String, active: bool) -> ViewInfo {
@@ -400,22 +477,18 @@ fn view_info(ws: &WorkspaceState, index: usize, name: String, active: bool) -> V
 
 fn camera_view_from(ws: &WorkspaceState, cam: &CameraState) -> CameraView {
     CameraView {
-        eye: Point {
-            x: cam.eye[0],
-            y: cam.eye[1],
-            z: cam.eye[2],
-        },
-        target: Point {
-            x: cam.target[0],
-            y: cam.target[1],
-            z: cam.target[2],
-        },
-        up: Vector {
-            x: cam.up[0],
-            y: cam.up[1],
-            z: cam.up[2],
-        },
+        eye: point_xyz(cam.eye),
+        target: point_xyz(cam.target),
+        up: vector_xyz(cam.up),
         fov: cam.fov_degrees.to_radians(),
         projection: ws.camera_projection(),
     }
+}
+
+fn point_xyz([x, y, z]: [f64; 3]) -> Point {
+    Point { x, y, z }
+}
+
+fn vector_xyz([x, y, z]: [f64; 3]) -> Vector {
+    Vector { x, y, z }
 }
