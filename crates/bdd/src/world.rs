@@ -47,10 +47,7 @@ pub struct PartBddState {
     pub last_volume_cm3: Option<f64>,
     pub last_area_cm2: Option<f64>,
     pub last_face_count: Option<i64>,
-    pub verified_planar_faces: usize,
-    pub reference_key_count: usize,
-    pub active_dialog: Option<String>,
-    pub selected_entities: Vec<String>,
+    pub last_feature_count: Option<usize>,
 }
 
 /// Assembly occurrence, relationship, dialog, and BOM state tracked across assembly BDD steps.

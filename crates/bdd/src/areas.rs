@@ -36,10 +36,6 @@ const PORTED_SKETCH: &[PortedScenario] = &[PortedScenario {
     feature_rel: "degrees-of-freedom/scenario.feature",
     scenario_name: "degrees-of-freedom-01 Show indicators on a rectangle",
 }];
-const PORTED_SOLID_MODEL: &[PortedScenario] = &[PortedScenario {
-    feature_rel: "projection-fixtures/projection-fixtures.feature",
-    scenario_name: "solid-projection-fixture-01 Prepare a rectangular source",
-}];
 const PORTED_ASSEMBLY: &[PortedScenario] = &[PortedScenario {
     feature_rel: "assembly-document-basics/assembly-document-basics.feature",
     scenario_name: "Switch between open assembly documents with unique tab names",
@@ -207,7 +203,7 @@ impl BddArea {
         match self {
             Self::Application => PORTED_APPLICATION,
             Self::Sketch => PORTED_SKETCH,
-            Self::SolidModel => PORTED_SOLID_MODEL,
+            Self::SolidModel => &[],
             Self::Assembly => PORTED_ASSEMBLY,
             Self::Drawing => PORTED_DRAWING,
             Self::Sketch3d => PORTED_SKETCH3D,

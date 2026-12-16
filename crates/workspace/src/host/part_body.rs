@@ -85,25 +85,15 @@ pub(super) fn try_dispatch(
     method: &str,
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
-    if method == METHOD_FEATURES_LIST {
-        return Some(features_list());
+    match method {
+        METHOD_FEATURES_LIST => Some(features_list()),
+        METHOD_BODY_PHYSICAL_PROPS => Some(body_properties(ws, request)),
+        METHOD_MODEL_PHYSICAL_PROPERTIES => Some(model_physical_properties(ws)),
+        METHOD_ANALYSIS_MASS_PROPERTIES => Some(analysis_mass_properties(ws, request)),
+        METHOD_BODY_FACE_GEOMETRY => Some(body_face_geometry(ws, request)),
+        _ if METHODS.contains(&method) => Some(dispatch_part_slice(ws, method, request)),
+        _ => None,
     }
-    if method == METHOD_BODY_PHYSICAL_PROPS {
-        return Some(body_properties(ws, request));
-    }
-    if method == METHOD_MODEL_PHYSICAL_PROPERTIES {
-        return Some(model_physical_properties(ws));
-    }
-    if method == METHOD_ANALYSIS_MASS_PROPERTIES {
-        return Some(analysis_mass_properties(ws, request));
-    }
-    if method == METHOD_BODY_FACE_GEOMETRY {
-        return Some(body_face_geometry(ws, request));
-    }
-    if METHODS.contains(&method) {
-        return Some(dispatch_part_slice(ws, method, request));
-    }
-    None
 }
 
 const EXTRA_FEATURE_KINDS: &[(&str, &str)] = &[
@@ -243,9 +233,15 @@ fn convert_mass_properties(
     density: f64,
 ) -> Result<MassPropertiesResult, Error> {
     // Working lengths are cm; the canonical wire contract reports mm, grams, and g·mm².
+    let result = assemble_mass_properties(props, density);
+    verify_finite_mass_properties(&result)?;
+    Ok(result)
+}
+
+fn assemble_mass_properties(props: &AnalyticBodyProperties, density: f64) -> MassPropertiesResult {
     let [cx, cy, cz] = props.geometry.centroid.map(|c| c * 10.0);
-    let tensor = props.inertia.map(|row| row.map(|v| v * density * 100.0));
-    let result = MassPropertiesResult {
+    let t = props.inertia.map(|row| row.map(|v| v * density * 100.0));
+    MassPropertiesResult {
         volume_mm3: props.geometry.volume * 1000.0,
         surface_area_mm2: props.area * 100.0,
         mass_g: props.geometry.volume * density,
@@ -253,45 +249,47 @@ fn convert_mass_properties(
         centroid_x_mm: cx,
         centroid_y_mm: cy,
         centroid_z_mm: cz,
-        inertia_xx_gmm2: tensor[0][0],
-        inertia_yy_gmm2: tensor[1][1],
-        inertia_zz_gmm2: tensor[2][2],
-        inertia_xy_gmm2: tensor[0][1],
-        inertia_yz_gmm2: tensor[1][2],
-        inertia_zx_gmm2: tensor[2][0],
+        inertia_xx_gmm2: t[0][0],
+        inertia_yy_gmm2: t[1][1],
+        inertia_zz_gmm2: t[2][2],
+        inertia_xy_gmm2: t[0][1],
+        inertia_yz_gmm2: t[1][2],
+        inertia_zx_gmm2: t[2][0],
         principal_moments_gmm2: props.principal_moments.map(|v| v * density * 100.0),
         principal_axes: props.principal_axes,
-    };
-    verify_finite_mass_properties(&result)?;
-    Ok(result)
+    }
 }
 
-fn verify_finite_mass_properties(result: &MassPropertiesResult) -> Result<(), Error> {
-    let scalars = [
-        result.volume_mm3,
-        result.surface_area_mm2,
-        result.mass_g,
-        result.density_g_cm3,
-        result.centroid_x_mm,
-        result.centroid_y_mm,
-        result.centroid_z_mm,
-        result.inertia_xx_gmm2,
-        result.inertia_yy_gmm2,
-        result.inertia_zz_gmm2,
-        result.inertia_xy_gmm2,
-        result.inertia_yz_gmm2,
-        result.inertia_zx_gmm2,
-    ];
-    if scalars
+fn verify_finite_mass_properties(r: &MassPropertiesResult) -> Result<(), Error> {
+    let scalars = mass_property_scalars(r);
+    if !scalars
         .into_iter()
-        .chain(result.principal_moments_gmm2)
-        .any(|v| !v.is_finite())
+        .chain(r.principal_moments_gmm2)
+        .all(f64::is_finite)
     {
         return Err(Error(format!(
-            "converted body properties {result:?}: expected finite API units"
+            "converted body properties {r:?}: expected finite API units"
         )));
     }
     Ok(())
+}
+
+fn mass_property_scalars(r: &MassPropertiesResult) -> [f64; 13] {
+    [
+        r.volume_mm3,
+        r.surface_area_mm2,
+        r.mass_g,
+        r.density_g_cm3,
+        r.centroid_x_mm,
+        r.centroid_y_mm,
+        r.centroid_z_mm,
+        r.inertia_xx_gmm2,
+        r.inertia_yy_gmm2,
+        r.inertia_zz_gmm2,
+        r.inertia_xy_gmm2,
+        r.inertia_yz_gmm2,
+        r.inertia_zx_gmm2,
+    ]
 }
 
 fn dispatch_part_slice(

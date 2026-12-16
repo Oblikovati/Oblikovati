@@ -54,6 +54,9 @@ fn solid_model_scenarios_use_the_native_window() {
 }
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+mod solid_model_features;
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 macro_rules! assembly_feature_test {
     ($fn_name:ident, $feature:literal) => {
         #[test]

@@ -311,13 +311,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn on_panel_commit_ok(&mut self, msg: String, keep_open: bool) {
+    pub(super) fn on_panel_commit_ok(&mut self, msg: String, keep_open: bool) {
         self.status_message = msg;
         if keep_open {
             if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
                 self.shell.update_property_panel(spec);
             }
         } else {
+            let _ = self.part_panel.cancel();
             self.close_surfacing_panel();
         }
         if let Err(err) = self.sync_display_from_workspace() {

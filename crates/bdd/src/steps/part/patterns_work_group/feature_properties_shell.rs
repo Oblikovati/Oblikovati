@@ -90,7 +90,8 @@ fn browser_has_no_committed_feature(world: &mut BddWorld) {
 }
 
 #[given(regex = r"^the user creates and accepts (Extrusion1|Revolution1) from Sketch1 (.+)$")]
-fn create_and_accept_feature_from_sketch1(world: &mut BddWorld, feature: String, _detail: String) {
+fn create_and_accept_feature_from_sketch1(world: &mut BddWorld, feature: String, detail: String) {
+    assert!(!detail.trim().is_empty(), "expected feature detail");
     if feature == "Revolution1" {
         add_feature(
             world,
@@ -123,8 +124,13 @@ fn breadcrumb_shows_feature_and_sketch1(world: &mut BddWorld, feature: String) {
 #[then(
     regex = r"^the stored input selections and (distance and taper|angle and direction) are shown$"
 )]
-fn stored_inputs_and_values_shown(world: &mut BddWorld, _kind: String) {
+fn stored_inputs_and_values_shown(world: &mut BddWorld, kind: String) {
     assert_text_visible(world, "Input Geometry");
+    if kind.contains("distance") {
+        assert_text_visible(world, "Distance");
+    } else {
+        assert_text_visible(world, "Angle");
+    }
 }
 
 #[then("the viewport shows the edit preview")]

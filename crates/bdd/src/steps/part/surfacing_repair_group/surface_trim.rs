@@ -3,8 +3,8 @@
 
 use crate::{
     steps::part::patterns_work_group::ops::{
-        add_feature, assert_widget_absent, assert_widget_visible, click_widget, exec_cmd,
-        right_click_widget, select_refs, set_body_visible,
+        add_feature, assert_widget_absent, assert_widget_disabled, assert_widget_visible,
+        click_widget, exec_cmd, right_click_widget, select_refs, set_body_visible,
     },
     world::BddWorld,
 };
@@ -76,6 +76,8 @@ fn dialog_closes_and_surface_trimmed(world: &mut BddWorld) {
 #[then("Trim Surface remains open with Cutting Tool active and OK and Apply disabled")]
 fn trim_remains_open_reset_after_apply(world: &mut BddWorld) {
     assert_widget_visible(world, "Trim Surface");
+    assert_widget_disabled(world, "OK");
+    assert_widget_disabled(world, "Apply");
 }
 
 #[given("the user creates Trim1 using XZ Plane and a selected removal region")]

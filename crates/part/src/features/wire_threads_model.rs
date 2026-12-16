@@ -175,8 +175,18 @@ fn handle_model_health(
     eval: &mut PartEvaluationService,
 ) -> Result<String, DomainError> {
     let evaluated = eval.evaluate(doc)?;
-    let unhealthy: Vec<FeatureHealth> = doc
-        .features()
+    let unhealthy = collect_unhealthy_features(doc, &evaluated);
+    let sick_count = unhealthy.len() as i64;
+    let overall = if sick_count == 0 { "ok" } else { "error" }.into();
+    encode_json(&ModelHealthResult {
+        overall,
+        sick_count,
+        unhealthy: (!unhealthy.is_empty()).then_some(unhealthy),
+    })
+}
+
+fn collect_unhealthy_features(doc: &PartDocument, evaluated: &EvaluatedPart) -> Vec<FeatureHealth> {
+    doc.features()
         .features()
         .iter()
         .filter_map(|f| {
@@ -187,14 +197,7 @@ fn handle_model_health(
                 reason,
             })
         })
-        .collect();
-    let sick_count = unhealthy.len() as i64;
-    let overall = if sick_count == 0 { "ok" } else { "error" }.into();
-    encode_json(&ModelHealthResult {
-        overall,
-        sick_count,
-        unhealthy: (!unhealthy.is_empty()).then_some(unhealthy),
-    })
+        .collect()
 }
 
 fn handle_thread_table_query(json: &str) -> Result<String, DomainError> {
@@ -240,28 +243,39 @@ fn fill_designations_and_classes(
     Ok(())
 }
 
+struct ParsedDesignation {
+    major_mm: f64,
+    pitch_mm: f64,
+    nominal: String,
+    standard: &'static str,
+    metric: bool,
+}
+
 fn handle_thread_resolve(json: &str) -> Result<String, DomainError> {
     let args: ResolveThreadArgs = decode_json(METHOD_THREADS_RESOLVE, json)?;
-    let (major_mm, pitch_mm, nominal, standard) = parse_designation(&args.designation)?;
-    let height = 0.866_025_403_784_438_6 * pitch_mm;
-    let minor_mm = (major_mm - 1.25 * height).max(0.1);
-    let pitch_diam_mm = (major_mm - 0.75 * height).max(minor_mm);
-    let tap_drill_mm = (major_mm - pitch_mm).max(0.1);
-    encode_json(&ThreadInfoResult {
+    let parsed = parse_designation(&args.designation)?;
+    encode_json(&build_thread_info(args, parsed))
+}
+
+fn build_thread_info(args: ResolveThreadArgs, p: ParsedDesignation) -> ThreadInfoResult {
+    let height = 0.866_025_403_784_438_6 * p.pitch_mm;
+    let minor = (p.major_mm - 1.25 * height).max(0.1);
+    let pitch_diam = (p.major_mm - 0.75 * height).max(minor);
+    ThreadInfoResult {
         designation: args.designation,
-        thread_type: standard.into(),
-        nominal_size: nominal,
+        thread_type: p.standard.into(),
+        nominal_size: p.nominal,
         class: args.class,
-        metric: true,
+        metric: p.metric,
         internal: args.internal,
         right_handed: !args.left_handed,
         tapered: args.tapered,
-        pitch: pitch_mm,
-        major_diameter: major_mm,
-        minor_diameter: minor_mm,
-        pitch_diameter: pitch_diam_mm,
-        tap_drill_diameter: tap_drill_mm,
-    })
+        pitch: p.pitch_mm,
+        major_diameter: p.major_mm,
+        minor_diameter: minor,
+        pitch_diameter: pitch_diam,
+        tap_drill_diameter: (p.major_mm - p.pitch_mm).max(0.1),
+    }
 }
 
 fn sizes_for_standard(standard: &str) -> Result<&'static [ThreadEntry], DomainError> {
@@ -290,7 +304,7 @@ fn format_designation(entry: &ThreadEntry, pitch_mm: f64) -> String {
     format!("{}x{pitch_mm}", entry.name)
 }
 
-fn parse_designation(raw: &str) -> Result<(f64, f64, String, &'static str), DomainError> {
+fn parse_designation(raw: &str) -> Result<ParsedDesignation, DomainError> {
     let trimmed = raw.trim();
     if let Some(rest) = trimmed
         .strip_prefix('M')
@@ -298,19 +312,18 @@ fn parse_designation(raw: &str) -> Result<(f64, f64, String, &'static str), Doma
     {
         return parse_metric_designation(rest, trimmed);
     }
+    if trimmed.contains('-') {
+        return parse_ansi_designation(trimmed);
+    }
     Err(wire_err(
         format!("thread designation {trimmed:?}"),
-        "ISO metric designation such as M6x1.0 or M8",
+        "ISO metric (e.g. M6x1.0) or ANSI imperial (e.g. 1/4-20 UNC) designation",
     ))
 }
 
-fn parse_metric_designation(
-    rest: &str,
-    full: &str,
-) -> Result<(f64, f64, String, &'static str), DomainError> {
+fn parse_metric_designation(rest: &str, full: &str) -> Result<ParsedDesignation, DomainError> {
     let (size_str, pitch_opt) = rest
-        .split_once('x')
-        .or_else(|| rest.split_once('X'))
+        .split_once(['x', 'X'])
         .map_or((rest, None), |(s, p)| (s, Some(p)));
     let major: f64 = size_str.trim().parse().map_err(|_| {
         wire_err(
@@ -318,22 +331,82 @@ fn parse_metric_designation(
             "numeric metric major diameter",
         )
     })?;
-    let pitch = match pitch_opt {
+    let pitch = parse_metric_pitch(pitch_opt, major)?;
+    validate_positive_thread_dims(major, pitch, full)?;
+    Ok(ParsedDesignation {
+        major_mm: major,
+        pitch_mm: pitch,
+        nominal: format!("M{}", size_str.trim()),
+        standard: "ISO",
+        metric: true,
+    })
+}
+
+fn parse_metric_pitch(pitch_opt: Option<&str>, major: f64) -> Result<f64, DomainError> {
+    match pitch_opt {
         Some(p) => p.trim().parse::<f64>().map_err(|_| {
             wire_err(
                 format!("thread pitch {p:?}"),
                 "positive numeric pitch in mm",
             )
-        })?,
-        None => default_metric_pitch(major),
-    };
+        }),
+        None => Ok(default_metric_pitch(major)),
+    }
+}
+
+fn parse_ansi_designation(full: &str) -> Result<ParsedDesignation, DomainError> {
+    let primary = full.split_whitespace().next().unwrap_or(full);
+    let (size_str, tpi_str) = primary.split_once('-').ok_or_else(|| {
+        wire_err(
+            format!("thread designation {full:?}"),
+            "ANSI designation such as 1/4-20 UNC or #8-32 UNC",
+        )
+    })?;
+    let major_mm = parse_ansi_major_inches(size_str, full)? * INCH_PER_MM;
+    let tpi: f64 = tpi_str
+        .trim()
+        .parse()
+        .map_err(|_| wire_err(format!("thread TPI {tpi_str:?}"), "positive TPI value"))?;
+    let pitch_mm = INCH_PER_MM / tpi;
+    validate_positive_thread_dims(major_mm, pitch_mm, full)?;
+    Ok(ParsedDesignation {
+        major_mm,
+        pitch_mm,
+        nominal: size_str.trim().to_owned(),
+        standard: "ANSI",
+        metric: false,
+    })
+}
+
+fn parse_ansi_major_inches(size_str: &str, full: &str) -> Result<f64, DomainError> {
+    let s = size_str.trim();
+    if let Some(num) = s.strip_prefix('#') {
+        let gauge: f64 = num
+            .parse()
+            .map_err(|_| wire_err(format!("thread gauge {s:?}"), "numeric ANSI gauge"))?;
+        return Ok(0.060 + 0.013 * gauge);
+    }
+    if let Some((num_s, den_s)) = s.split_once('/') {
+        let num: f64 = num_s
+            .parse()
+            .map_err(|_| wire_err(format!("thread fraction {full:?}"), "numeric numerator"))?;
+        let den: f64 = den_s
+            .parse()
+            .map_err(|_| wire_err(format!("thread fraction {full:?}"), "numeric denominator"))?;
+        return Ok(num / den);
+    }
+    s.parse::<f64>()
+        .map_err(|_| wire_err(format!("thread size {s:?}"), "ANSI size in inches"))
+}
+
+fn validate_positive_thread_dims(major: f64, pitch: f64, full: &str) -> Result<(), DomainError> {
     if !major.is_finite() || major <= 0.0 || !pitch.is_finite() || pitch <= 0.0 {
         return Err(wire_err(
             format!("thread designation {full:?}"),
             "positive finite major diameter and pitch",
         ));
     }
-    Ok((major, pitch, format!("M{}", size_str.trim()), "ISO"))
+    Ok(())
 }
 
 fn default_metric_pitch(major_mm: f64) -> f64 {
@@ -342,3 +415,7 @@ fn default_metric_pitch(major_mm: f64) -> f64 {
         .find(|e| e.name.strip_prefix('M').and_then(|s| s.parse::<f64>().ok()) == Some(major_mm))
         .map_or(1.0, |e| e.pitches[0])
 }
+
+#[cfg(test)]
+#[path = "wire_threads_model_tests.rs"]
+mod tests;

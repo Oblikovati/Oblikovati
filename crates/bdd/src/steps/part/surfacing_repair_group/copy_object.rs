@@ -4,8 +4,8 @@
 use crate::{
     steps::part::patterns_work_group::ops::{
         add_feature, assert_body_count, assert_body_count_at_least, assert_text_visible,
-        assert_widget_absent, assert_widget_visible, click_widget, exec_cmd, right_click_widget,
-        select_refs, set_body_visible, work_surface_count,
+        assert_widget_absent, assert_widget_disabled, assert_widget_visible, click_widget,
+        exec_cmd, right_click_widget, select_refs, set_body_visible, work_surface_count,
     },
     world::BddWorld,
 };
@@ -26,6 +26,7 @@ fn body_selector_method_and_options_displayed(world: &mut BddWorld) {
 #[then("OK is disabled before selection.")]
 fn ok_disabled_before_selection(world: &mut BddWorld) {
     assert_widget_visible(world, "Copy Object");
+    assert_widget_disabled(world, "OK");
 }
 
 #[given("Copy Object is open with Delete Original cleared and Bodies active")]
@@ -64,6 +65,7 @@ fn existing_selector_appears(world: &mut BddWorld) {
 #[then("OK is disabled until an existing target is selected.")]
 fn ok_disabled_until_existing_selected(world: &mut BddWorld) {
     assert_widget_visible(world, "Copy Object");
+    assert_widget_disabled(world, "OK");
 }
 
 #[given("the user hides the cylindrical solid")]

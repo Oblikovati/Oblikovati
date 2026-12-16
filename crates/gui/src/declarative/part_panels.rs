@@ -408,63 +408,89 @@ impl PartPanelKind {
     pub const fn viewport_prompt(self) -> &'static str {
         PART_PANEL_META[self as usize].viewport_prompt
     }
+
+    /// Build a declarative [`oblikovati_command_core::PropertyPanelSpec`] with real controls
+    /// for panels that do not yet delegate to an `oblikovati-part` vertical slice.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::PartPanelKind;
+    /// let spec = PartPanelKind::Thread.declarative_panel_spec("Thread".into());
+    /// assert!(!spec.sections.is_empty());
+    /// ```
+    pub fn declarative_panel_spec(
+        self,
+        title: String,
+    ) -> oblikovati_command_core::PropertyPanelSpec {
+        super::part_panel_specs::build_declarative_part_panel_spec(self, title)
+    }
 }
 
 /// Stateful viewport interaction tracker for the active declarative Part feature panel.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PartPanelInteraction {
     active_panel: Option<PartPanelKind>,
+    picked_refs: Vec<String>,
+    preview_dirty: bool,
 }
 
 impl PartPanelInteraction {
-    /// Activate `kind` as the current live Part feature panel.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_gui::{PartPanelInteraction, PartPanelKind};
-    /// let mut state = PartPanelInteraction::default();
-    /// state.activate(PartPanelKind::Extrude);
-    /// assert_eq!(state.active_panel(), Some(PartPanelKind::Extrude));
-    /// ```
+    /// Activate `kind` as the current live Part feature panel and reset pick/preview state.
     pub fn activate(&mut self, kind: PartPanelKind) {
         self.active_panel = Some(kind);
+        self.picked_refs.clear();
+        self.preview_dirty = false;
     }
 
-    /// Clear the active Part feature panel and return the dismissed kind, if any.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_gui::{PartPanelInteraction, PartPanelKind};
-    /// let mut state = PartPanelInteraction::default();
-    /// state.activate(PartPanelKind::Chamfer);
-    /// assert_eq!(state.cancel(), Some(PartPanelKind::Chamfer));
-    /// assert_eq!(state.active_panel(), None);
-    /// ```
+    /// Clear the active Part feature panel, picks, and preview state, returning the dismissed kind.
     pub fn cancel(&mut self) -> Option<PartPanelKind> {
+        self.picked_refs.clear();
+        self.preview_dirty = false;
         self.active_panel.take()
     }
 
     /// Return the currently armed Part feature panel kind, if any.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_gui::PartPanelInteraction;
-    /// assert_eq!(PartPanelInteraction::default().active_panel(), None);
-    /// ```
     pub const fn active_panel(&self) -> Option<PartPanelKind> {
         self.active_panel
     }
 
     /// Return the viewport prompt for the active Part feature panel, if any.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_gui::{PartPanelInteraction, PartPanelKind};
-    /// let mut state = PartPanelInteraction::default();
-    /// state.activate(PartPanelKind::Hole);
-    /// assert!(state.active_prompt().is_some());
-    /// ```
     pub fn active_prompt(&self) -> Option<&'static str> {
         self.active_panel.map(PartPanelKind::viewport_prompt)
+    }
+
+    /// Record a viewport entity pick for the active panel and flag preview regeneration.
+    pub fn record_pick(&mut self, entity_ref: impl Into<String>) -> bool {
+        if self.active_panel.is_none() {
+            return false;
+        }
+        let key = entity_ref.into();
+        if self.picked_refs.contains(&key) {
+            return false;
+        }
+        self.picked_refs.push(key);
+        self.preview_dirty = true;
+        true
+    }
+
+    /// Clear recorded viewport picks and flag preview regeneration.
+    pub fn clear_picks(&mut self) {
+        self.picked_refs.clear();
+        self.preview_dirty = true;
+    }
+
+    /// Return the entity references picked in the viewport for the active panel.
+    pub fn picked_refs(&self) -> &[String] {
+        &self.picked_refs
+    }
+
+    /// Return `true` when viewport picks changed and preview geometry should be rebuilt.
+    pub const fn preview_dirty(&self) -> bool {
+        self.preview_dirty
+    }
+
+    /// Acknowledge that the live viewport preview has been regenerated.
+    pub fn clear_preview_dirty(&mut self) {
+        self.preview_dirty = false;
     }
 }

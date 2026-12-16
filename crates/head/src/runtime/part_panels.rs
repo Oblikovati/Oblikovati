@@ -45,7 +45,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ToolLaunchMode::Create => kind.title().to_owned(),
             ToolLaunchMode::Edit { .. } => format!("Edit {}", kind.title()),
         };
-        PropertyPanelSpec::new(kind.command_id(), title)
+        kind.declarative_panel_spec(title)
+    }
+
+    /// Record a viewport entity pick for the active Part panel and trigger preview refresh.
+    pub fn pick_part_viewport_entity(&mut self, entity_ref: &str) -> bool {
+        if !self.part_panel.record_pick(entity_ref) {
+            return false;
+        }
+        let _ = self.sync_display_from_workspace();
+        self.part_panel.clear_preview_dirty();
+        true
     }
 
     /// Dismiss the active declarative Part feature panel and clear its viewport prompt.

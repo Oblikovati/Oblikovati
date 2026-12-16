@@ -189,11 +189,10 @@ fn collect_first_body_face_keys(world: &BddWorld) -> Vec<String> {
 }
 
 fn verify_all_faces_planar_analytic(world: &mut BddWorld, face_keys: &[String]) {
+    assert!(!face_keys.is_empty(), "expected at least one planar face");
     for face_key in face_keys {
         verify_single_planar_face(world, face_key);
     }
-    world.part.verified_planar_faces = face_keys.len();
-    world.part.reference_key_count = face_keys.len();
 }
 
 fn verify_single_planar_face(world: &BddWorld, face_key: &str) {

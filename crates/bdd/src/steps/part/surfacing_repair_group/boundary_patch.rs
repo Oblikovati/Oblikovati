@@ -3,9 +3,9 @@
 
 use crate::{
     steps::part::patterns_work_group::ops::{
-        add_feature, assert_text_visible, assert_widget_absent, assert_widget_visible,
-        click_widget, exec_cmd, open_part_fixture, right_click_widget, select_refs, type_text,
-        work_surface_count,
+        add_feature, assert_text_visible, assert_widget_absent, assert_widget_disabled,
+        assert_widget_visible, click_widget, exec_cmd, open_part_fixture, right_click_widget,
+        select_refs, type_text, work_surface_count,
     },
     world::BddWorld,
 };
@@ -164,6 +164,8 @@ fn select_lower_edge(world: &mut BddWorld) {
 #[then("Edges1 still shows one selected edge and OK and Apply remain disabled")]
 fn edges1_one_edge_ok_apply_disabled(world: &mut BddWorld) {
     assert_widget_visible(world, "Boundary Patch");
+    assert_widget_disabled(world, "OK");
+    assert_widget_disabled(world, "Apply");
 }
 
 #[when("I click the visible diagonal")]

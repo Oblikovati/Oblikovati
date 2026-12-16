@@ -36,20 +36,7 @@ pub(crate) fn dispatch_extended(
     method: &str,
     json: &str,
 ) -> Result<String, DomainError> {
-    if let Some(reply) = try_dispatch_surfacing_family(doc, eval, method, json) {
-        return reply;
-    }
-    if let Some(reply) =
-        crate::features::wire_body_queries::try_dispatch_body_queries(doc, eval, method, json)
-    {
-        return reply;
-    }
-    if let Some(reply) =
-        crate::features::wire_threads_model::try_dispatch_model_and_threads(doc, eval, method, json)
-    {
-        return reply;
-    }
-    if let Some(reply) = try_dispatch_brep(eval, method, json) {
+    if let Some(reply) = try_dispatch_extended_groups(doc, eval, method, json) {
         return reply;
     }
     match method {
@@ -59,6 +46,24 @@ pub(crate) fn dispatch_extended(
         METHOD_SKETCH_PROJECT_CUT_EDGES => wire_cut_edges::project_cut_edges(doc, eval, json),
         other => Err(wire_err("part wire method", format!("unknown {other:?}"))),
     }
+}
+
+fn try_dispatch_extended_groups(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    method: &str,
+    json: &str,
+) -> Option<Result<String, DomainError>> {
+    try_dispatch_surfacing_family(doc, eval, method, json)
+        .or_else(|| {
+            crate::features::wire_body_queries::try_dispatch_body_queries(doc, eval, method, json)
+        })
+        .or_else(|| {
+            crate::features::wire_threads_model::try_dispatch_model_and_threads(
+                doc, eval, method, json,
+            )
+        })
+        .or_else(|| try_dispatch_brep(eval, method, json))
 }
 
 fn try_dispatch_surfacing_family(
@@ -243,12 +248,26 @@ fn build_body_info(
 ) -> Result<BodyInfo, DomainError> {
     let (raw_key, topo) = body_key_and_topo(solid, evaluated, METHOD_BODY_LIST)?;
     let key = hex_key(raw_key);
-    let name = doc
-        .body_name(&key)
-        .map(str::to_owned)
-        .unwrap_or_else(|| format!("Body{}", feature_id.0));
-    Ok(BodyInfo {
-        index: index as i64,
+    let default_name = format!("Body{}", feature_id.0);
+    Ok(build_body_info_entry(
+        doc,
+        index as i64,
+        default_name,
+        key,
+        &topo,
+    ))
+}
+
+pub(super) fn build_body_info_entry(
+    doc: &PartDocument,
+    index: i64,
+    default_name: String,
+    key: String,
+    topo: &crate::kernel::TopologySummary,
+) -> BodyInfo {
+    let name = doc.body_name(&key).map_or(default_name, str::to_owned);
+    BodyInfo {
+        index,
         name,
         solid: topo.solid,
         visible: doc.body_visible(&key),
@@ -258,7 +277,7 @@ fn build_body_info(
         vertices: topo.vertices as i64,
         key,
         ..BodyInfo::default()
-    })
+    }
 }
 
 fn handle_work_surfaces_list(

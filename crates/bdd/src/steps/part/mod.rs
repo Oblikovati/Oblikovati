@@ -3,6 +3,7 @@
 
 mod live_extrude;
 mod shared;
+mod shared_fixtures;
 
 mod dressup_group;
 mod extrusion_group;

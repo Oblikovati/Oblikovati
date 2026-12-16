@@ -38,18 +38,22 @@ pub(crate) fn dispatch_wire(
         METHOD_FEATURES_GET => handle_get(doc, eval, request_json),
         METHOD_FEATURES_EDIT => handle_edit(doc, eval, request_json),
         METHOD_BODY_DELETE => handle_body_delete(doc, eval, request_json),
-        _ => {
-            if let Some(reply) = crate::features::wire_lifecycle::try_dispatch_lifecycle(
-                doc,
-                eval,
-                method,
-                request_json,
-            ) {
-                return reply;
-            }
-            dispatch_datum_wire(doc, eval, method, request_json)
-        }
+        _ => dispatch_non_core_wire(doc, eval, method, request_json),
     }
+}
+
+fn dispatch_non_core_wire(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    method: &str,
+    json: &str,
+) -> Result<String, DomainError> {
+    if let Some(reply) =
+        crate::features::wire_lifecycle::try_dispatch_lifecycle(doc, eval, method, json)
+    {
+        return reply;
+    }
+    dispatch_datum_wire(doc, eval, method, json)
 }
 
 fn dispatch_datum_wire(

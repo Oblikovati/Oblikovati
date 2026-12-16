@@ -4,8 +4,8 @@
 use crate::{
     steps::part::patterns_work_group::ops::{
         add_feature, assert_body_count, assert_text_absent, assert_text_visible,
-        assert_widget_visible, click_widget, double_click_widget, exec_cmd, select_refs, tap_key,
-        type_text, work_surface_count,
+        assert_widget_disabled, assert_widget_visible, click_widget, double_click_widget, exec_cmd,
+        select_refs, tap_key, type_text, work_surface_count,
     },
     world::BddWorld,
 };
@@ -29,6 +29,7 @@ fn enter_zero_distance_solid(world: &mut BddWorld) {
 #[then("the field shows a validation indicator and OK is disabled")]
 fn validation_error_and_ok_disabled(world: &mut BddWorld) {
     assert_widget_visible(world, "Thicken/Offset");
+    assert_widget_disabled(world, "OK");
 }
 
 #[then("the selected face and 0 mm distance remain and OK is enabled")]

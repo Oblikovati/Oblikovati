@@ -15,15 +15,23 @@ use oblikovati_api::wire::ImportRequest;
 #[given(
     regex = r"^a (Properties panel|task dialog|in-canvas toolbar|work geometry input|Freeform task dialog) is open for (creating a new feature|editing a feature|editing a selection|choosing a reference|creating a new form) with a pending change$"
 )]
-fn open_surface_with_pending_change(world: &mut BddWorld, _surface: String, _mode: String) {
-    exec_cmd(world, "Part.Extrude");
-    assert_widget_visible(world, "Extrude");
+fn open_surface_with_pending_change(world: &mut BddWorld, surface: String, mode: String) {
+    assert!(!mode.trim().is_empty(), "expected non-empty lifecycle mode");
+    let (cmd, title) = match surface.as_str() {
+        "task dialog" => ("Part.Chamfer", "Chamfer"),
+        "in-canvas toolbar" => ("Part.DirectEdit", "Direct Edit"),
+        "work geometry input" => ("Part.WorkPlane", "Work Plane"),
+        "Freeform task dialog" => ("Freeform.Box", "Freeform Box"),
+        _ => ("Part.Extrude", "Extrude"),
+    };
+    exec_cmd(world, cmd);
+    assert_widget_visible(world, title);
 }
 
 #[given("the initial browser entries and committed model are recorded")]
 fn record_initial_browser_entries(world: &mut BddWorld) {
-    let count = model_tree(world).features.unwrap_or_default().len() as i64;
-    world.part.last_face_count = Some(count);
+    let count = model_tree(world).features.unwrap_or_default().len();
+    world.part.last_feature_count = Some(count);
 }
 
 #[when(
@@ -44,8 +52,11 @@ fn active_definition_ends(world: &mut BddWorld) {
 
 #[then("the browser entries and committed model match the initial state")]
 fn browser_matches_initial_state(world: &mut BddWorld) {
-    let expected = world.part.last_face_count.expect("initial feature count");
-    let actual = model_tree(world).features.unwrap_or_default().len() as i64;
+    let expected = world
+        .part
+        .last_feature_count
+        .expect("initial feature count");
+    let actual = model_tree(world).features.unwrap_or_default().len();
     assert_eq!(actual, expected, "feature count changed after cancel");
 }
 

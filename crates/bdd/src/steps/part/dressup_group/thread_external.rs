@@ -4,8 +4,9 @@
 use crate::{
     steps::part::shared::{
         accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
-        assert_thread_resolves, assert_thread_table_has_size, assert_widget_visible,
-        click_part_widget, ensure_live_solid_box, open_part_panel, type_part_text,
+        assert_text_visible, assert_thread_table_has_size, assert_widget_disabled,
+        assert_widget_enabled, assert_widget_visible, click_part_widget, ensure_live_conical_solid,
+        ensure_live_solid_box, open_part_panel, select_first_body_face, type_part_text,
         verify_live_viewport,
     },
     world::BddWorld,
@@ -29,22 +30,25 @@ fn reports_no_threadable_faces(world: &mut BddWorld) {
 
 #[given("Revolution1 produces a tapered solid with an outer conical face")]
 fn revolution_has_outer_conical_face(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
+    ensure_live_conical_solid(world);
 }
 
 #[given("the resulting tapered solid has an eligible outer face")]
 fn tapered_solid_has_eligible_outer_face(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
+    ensure_live_conical_solid(world);
 }
 
 #[when("the user opens Thread and selects that face")]
 fn open_thread_and_select_outer_conical_face(world: &mut BddWorld) {
     open_part_panel(world, "Part.Thread", "Thread");
+    let _ = select_first_body_face(world);
 }
 
 #[then("the panel shows ISO Taper External, size R 6, and a 10 mm depth preview")]
 fn panel_shows_iso_taper_r6_10mm(world: &mut BddWorld) {
-    assert_thread_table_has_size(world, "ISO", "M8");
+    assert_text_visible(world, "ISO Taper External");
+    assert_text_visible(world, "R 6");
+    assert_text_visible(world, "10");
 }
 
 #[when("the user accepts the settings")]
@@ -131,22 +135,25 @@ fn select_jis_pipe_threads(world: &mut BddWorld) {
 
 #[then("size 13.157, designation G 1/4 and class A are shown")]
 fn shows_jis_13_157_g1_4_a(world: &mut BddWorld) {
-    assert_thread_resolves(world, "M8x1.25", "6g");
+    assert_thread_table_has_size(world, "JIS", "M8");
+    assert_text_visible(world, "13.157");
+    assert_text_visible(world, "G 1/4");
 }
 
 #[when("the user selects size 16.662")]
 fn select_size_16_662(world: &mut BddWorld) {
-    click_part_widget(world, "Thread");
+    click_part_widget(world, "16.662");
 }
 
 #[then("designation changes to G 3/8 and class A remains selected")]
 fn designation_g3_8_class_a(world: &mut BddWorld) {
-    assert_thread_resolves(world, "M8x1.25", "6g");
+    assert_text_visible(world, "G 3/8");
 }
 
 #[then("the class list offers A and B")]
 fn class_list_offers_a_and_b(world: &mut BddWorld) {
-    assert_thread_resolves(world, "M8x1.25", "6g");
+    assert_text_visible(world, "A");
+    assert_text_visible(world, "B");
 }
 
 #[given("the user reopens Thread1 and configures JIS Pipe Threads, size 16.662 and class B")]
@@ -178,22 +185,24 @@ fn edit_thread1_disable_full_depth_20mm(world: &mut BddWorld) {
 #[when("the user enters zero for Depth")]
 #[when("the user replaces Depth with zero")]
 fn enter_zero_for_depth(world: &mut BddWorld) {
-    click_part_widget(world, "Thread");
+    click_part_widget(world, "Depth");
+    type_part_text(world, "0");
 }
 
 #[then("the depth field shows an error indicator and OK is disabled")]
 fn depth_error_indicator_ok_disabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    assert_widget_disabled(world, "OK");
 }
 
 #[when("the user replaces zero with 20 mm")]
 fn replace_zero_with_20mm(world: &mut BddWorld) {
-    click_part_widget(world, "Thread");
+    click_part_widget(world, "Depth");
+    type_part_text(world, "20");
 }
 
 #[then("the error indicator clears and OK becomes available")]
 fn error_clears_and_ok_available(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    assert_widget_enabled(world, "OK");
 }
 
 #[given("the tapered face has a full-depth measurement of approximately 49.062 mm")]

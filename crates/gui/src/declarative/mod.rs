@@ -15,6 +15,7 @@ pub mod drawing_panels;
 pub mod engine_host;
 pub mod icon_bank_cache;
 pub mod model_browser;
+pub(crate) mod part_panel_specs;
 pub mod part_panels;
 pub(crate) mod part_select_other;
 pub mod property_panel;

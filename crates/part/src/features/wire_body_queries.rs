@@ -7,37 +7,26 @@
 
 use crate::{
     document::PartDocument,
-    eval::{EvaluatedPart, PartEvaluationService},
-    feature::non_parametric_base::BrepCurveModel,
+    eval::{EvaluatedPart, PartEvaluationService, to_wire_edge_geometry},
     features::{
-        wire_ext::{body_key_and_topo, decode_json, encode_json},
+        wire_ext::{body_key_and_topo, build_body_info_entry, decode_json, encode_json},
         wire_helpers::wire_err,
         wire_surfacing_inspect::resolve_body,
     },
     kernel::{NamedSolid, body_queries::hex_key},
 };
 use oblikovati_api::wire::{
-    BindTransientKeyArgs, BodyEdgeGeometryArgs, BodyIndexArgs, BodyInfo, BodyRangeBoxArgs,
-    BodyRenameArgs, BodySetVisibleArgs, CalculateFacetsArgs, CalculateStrokesArgs,
-    ConvexityEdgesArgs, FaceFacetsArgs, FindUsingRayArgs, IsPointInsideArgs, IsPointInsideResult,
-    METHOD_BODY_BIND_TRANSIENT_KEY, METHOD_BODY_CALCULATE_FACETS, METHOD_BODY_CALCULATE_STROKES,
-    METHOD_BODY_CONVEXITY_EDGES, METHOD_BODY_EDGE_GEOMETRY, METHOD_BODY_FIND_USING_RAY,
-    METHOD_BODY_IS_POINT_INSIDE, METHOD_BODY_RANGE_BOX, METHOD_BODY_RENAME,
-    METHOD_BODY_SET_VISIBLE, METHOD_BODY_SHELLS, METHOD_BODY_VALIDATE, METHOD_BODY_WIRES,
-    METHOD_FACE_CALCULATE_FACETS, METHOD_FACE_CALCULATE_STROKES, ValidateBodyArgs,
+    BindTransientKeyArgs, BodyEdgeGeometryArgs, BodyEdgeGeometryResult, BodyIndexArgs,
+    BodyRangeBoxArgs, BodyRenameArgs, BodySetVisibleArgs, CalculateFacetsArgs,
+    CalculateStrokesArgs, ConvexityEdgesArgs, FaceFacetsArgs, FindUsingRayArgs, IsPointInsideArgs,
+    IsPointInsideResult, METHOD_BODY_BIND_TRANSIENT_KEY, METHOD_BODY_CALCULATE_FACETS,
+    METHOD_BODY_CALCULATE_STROKES, METHOD_BODY_CONVEXITY_EDGES, METHOD_BODY_EDGE_GEOMETRY,
+    METHOD_BODY_FIND_USING_RAY, METHOD_BODY_IS_POINT_INSIDE, METHOD_BODY_RANGE_BOX,
+    METHOD_BODY_RENAME, METHOD_BODY_SET_VISIBLE, METHOD_BODY_SHELLS, METHOD_BODY_VALIDATE,
+    METHOD_BODY_WIRES, METHOD_FACE_CALCULATE_FACETS, METHOD_FACE_CALCULATE_STROKES,
+    ValidateBodyArgs,
 };
 use oblikovati_foundation::DomainError;
-use serde::Serialize;
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct EdgeGeometryReply<'a> {
-    curve: &'a BrepCurveModel,
-    param_range: [f64; 2],
-    reversed: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    form: Option<&'a str>,
-}
 
 /// Dispatch extended body display and geometry/topology query wire methods when matched.
 pub(crate) fn try_dispatch_body_queries(
@@ -127,7 +116,14 @@ fn handle_body_rename(
     } else {
         doc.set_body_name(key.clone(), args.name.clone());
     }
-    encode_json(&body_info_from_doc(doc, args.body_index, &key, &topo))
+    let default_name = format!("Solid{}", args.body_index + 1);
+    encode_json(&build_body_info_entry(
+        doc,
+        args.body_index,
+        default_name,
+        key,
+        &topo,
+    ))
 }
 
 fn handle_body_set_visible(
@@ -141,31 +137,14 @@ fn handle_body_set_visible(
     let (raw_key, topo) = body_key_and_topo(solid, &evaluated, METHOD_BODY_SET_VISIBLE)?;
     let key = hex_key(raw_key);
     doc.set_body_visible(key.clone(), args.visible);
-    encode_json(&body_info_from_doc(doc, args.body_index, &key, &topo))
-}
-
-fn body_info_from_doc(
-    doc: &PartDocument,
-    index: i64,
-    key: &str,
-    topo: &crate::kernel::TopologySummary,
-) -> BodyInfo {
-    let name = doc
-        .body_name(key)
-        .map(str::to_owned)
-        .unwrap_or_else(|| format!("Solid{}", index + 1));
-    BodyInfo {
-        index,
-        name,
-        solid: topo.solid,
-        visible: doc.body_visible(key),
-        shells: topo.shells as i64,
-        faces: topo.faces as i64,
-        edges: topo.edges as i64,
-        vertices: topo.vertices as i64,
-        key: key.to_owned(),
-        ..BodyInfo::default()
-    }
+    let default_name = format!("Solid{}", args.body_index + 1);
+    encode_json(&build_body_info_entry(
+        doc,
+        args.body_index,
+        default_name,
+        key,
+        &topo,
+    ))
 }
 
 fn handle_range_box(
@@ -281,20 +260,13 @@ fn handle_edge_geometry(
     let args: BodyEdgeGeometryArgs = decode_json(METHOD_BODY_EDGE_GEOMETRY, json)?;
     let evaluated = eval.evaluate(doc)?;
     let solid = body_at(&evaluated, args.body_index, &args.body_key)?;
+    let scope = evaluated.scope();
+    let guid = evaluated.document_guid();
     let res = solid
-        .body_edge_geometry(
-            evaluated.scope(),
-            evaluated.document_guid(),
-            &args.edge_key,
-            args.as_nurbs,
-        )
+        .body_edge_geometry(scope, guid, &args.edge_key, args.as_nurbs)
         .map_err(|e| wire_err(METHOD_BODY_EDGE_GEOMETRY, e))?;
-    encode_json(&EdgeGeometryReply {
-        curve: &res.curve,
-        param_range: res.param_range,
-        reversed: res.reversed,
-        form: res.form.as_deref(),
-    })
+    let wire_reply: BodyEdgeGeometryResult = to_wire_edge_geometry(&res);
+    encode_json(&wire_reply)
 }
 
 fn handle_find_using_ray(

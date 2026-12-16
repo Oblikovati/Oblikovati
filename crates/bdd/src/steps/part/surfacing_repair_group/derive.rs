@@ -135,7 +135,11 @@ fn dialog_closes_browser_and_two_bodies(world: &mut BddWorld) {
 #[given(
     expr = "the user derives the unchanged native fixture {string} into it as a separate solid mirrored across the YZ plane"
 )]
-fn derive_fixture_as_separate_mirrored_solid(world: &mut BddWorld, _fixture: String) {
+fn derive_fixture_as_separate_mirrored_solid(world: &mut BddWorld, fixture: String) {
+    assert!(
+        world.pinned_fixture(&fixture).is_ok(),
+        "expected valid pinned fixture {fixture:?}"
+    );
     select_source_separate_solid_yz_mirror(world);
     click_widget(world, "OK");
 }

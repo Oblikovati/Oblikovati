@@ -113,63 +113,57 @@ fn handle_dependencies(doc: &PartDocument, json: &str) -> Result<String, DomainE
         .features()
         .get(target)
         .map_err(|e| wire_err(format!("features.dependencies id {}", args.id), e))?;
-    let (feats, sketches, params, planes) = collect_upstream_reads(doc, target, feature.reads());
+    let upstream = collect_upstream_reads(doc, target, feature.reads());
     let (dep_feats, dep_sketches) = collect_downstream_dependents(doc, target);
     handle_encode_json(&FeatureDependenciesResult {
         id: args.id,
-        feature_i_ds: non_empty_vec(feats),
-        sketch_i_ds: non_empty_vec(sketches),
-        parameter_i_ds: non_empty_vec(params),
-        work_plane_i_ds: non_empty_vec(planes),
+        feature_i_ds: non_empty_vec(upstream.feats),
+        sketch_i_ds: non_empty_vec(upstream.sketches),
+        parameter_i_ds: non_empty_vec(upstream.params),
+        work_plane_i_ds: non_empty_vec(upstream.planes),
         dependent_feature_i_ds: non_empty_vec(dep_feats),
         dependent_sketch_i_ds: non_empty_vec(dep_sketches),
     })
 }
 
-type UpstreamSets = (BTreeSet<u64>, BTreeSet<u64>, BTreeSet<u64>, BTreeSet<u64>);
+#[derive(Default)]
+struct UpstreamKeyAccumulator {
+    feats: BTreeSet<u64>,
+    sketches: BTreeSet<u64>,
+    params: BTreeSet<u64>,
+    planes: BTreeSet<u64>,
+}
 
 fn collect_upstream_reads(
     doc: &PartDocument,
     target: FeatureId,
     reads: &crate::feature::FeatureReadFootprint,
-) -> UpstreamSets {
-    let (mut feats, mut sketches, mut params, mut planes) = Default::default();
+) -> UpstreamKeyAccumulator {
+    let mut acc = UpstreamKeyAccumulator::default();
     for key in reads.keys() {
-        classify_upstream_key(
-            doc,
-            target,
-            *key,
-            &mut feats,
-            &mut sketches,
-            &mut params,
-            &mut planes,
-        );
+        classify_upstream_key(doc, target, *key, &mut acc);
     }
-    (feats, sketches, params, planes)
+    acc
 }
 
 fn classify_upstream_key(
     doc: &PartDocument,
     target: FeatureId,
     key: FeatureReadKey,
-    feats: &mut BTreeSet<u64>,
-    sketches: &mut BTreeSet<u64>,
-    params: &mut BTreeSet<u64>,
-    planes: &mut BTreeSet<u64>,
+    acc: &mut UpstreamKeyAccumulator,
 ) {
     match key {
+        FeatureReadKey::Feature(fid) if fid != target && is_work_plane_feature(doc, fid) => {
+            acc.planes.insert(fid.0);
+        }
         FeatureReadKey::Feature(fid) if fid != target => {
-            if is_work_plane_feature(doc, fid) {
-                planes.insert(fid.0);
-            } else {
-                feats.insert(fid.0);
-            }
+            acc.feats.insert(fid.0);
         }
         FeatureReadKey::Sketch(sid) => {
-            sketches.insert(sid);
+            acc.sketches.insert(sid);
         }
         FeatureReadKey::Parameter(pid) => {
-            params.insert(pid);
+            acc.params.insert(pid);
         }
         FeatureReadKey::Feature(_) => {}
     }
@@ -311,17 +305,7 @@ fn match_datum_feature(
     raw_id: u64,
     full_ref: &str,
 ) -> Result<FeatureId, DomainError> {
-    let expected_kind = match prefix {
-        "plane" => "work-plane",
-        "axis" => "work-axis",
-        "point" => "work-point",
-        _ => {
-            return Err(wire_err(
-                format!("work feature ref {full_ref:?}"),
-                "plane/<id>, axis/<id>, or point/<id>",
-            ));
-        }
-    };
+    let expected_kind = datum_kind_for_prefix(prefix, full_ref)?;
     let id = FeatureId(raw_id);
     if doc
         .features()
@@ -334,6 +318,18 @@ fn match_datum_feature(
         format!("work feature ref {full_ref:?}"),
         format!("existing {expected_kind} feature"),
     ))
+}
+
+fn datum_kind_for_prefix(prefix: &str, full_ref: &str) -> Result<&'static str, DomainError> {
+    match prefix {
+        "plane" => Ok("work-plane"),
+        "axis" => Ok("work-axis"),
+        "point" => Ok("work-point"),
+        _ => Err(wire_err(
+            format!("work feature ref {full_ref:?}"),
+            "plane/<id>, axis/<id>, or point/<id>",
+        )),
+    }
 }
 
 fn parse_origin_item(reference: &str) -> Option<OriginItem> {
