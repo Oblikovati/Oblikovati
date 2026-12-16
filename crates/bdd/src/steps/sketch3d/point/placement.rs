@@ -170,7 +170,7 @@ fn when_hover_center_point_control(world: &mut BddWorld) {
     world.click_at(center).expect("focus Center Point button");
 }
 
-#[then(expr = "the tooltip is titled {string}")]
+#[then(regex = r#"^the tooltip is titled "(Point|3D Point|Center Point)"$"#)]
 fn then_tooltip_titled(world: &mut BddWorld, title: String) {
     assert_a11y_contains(world, &title);
 }

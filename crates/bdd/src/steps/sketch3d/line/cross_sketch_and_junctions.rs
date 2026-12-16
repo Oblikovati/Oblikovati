@@ -262,11 +262,6 @@ fn show_constraints_and_click_junction(world: &mut BddWorld) {
     click_viewport(world, 20, 0);
 }
 
-#[when("the user opens the selection candidate list")]
-fn open_junction_candidate_list(world: &mut BddWorld) {
-    click_control(world, "Select Other");
-}
-
 #[then("the captured list contains a Constraint, a Point, and two Curve candidates")]
 fn verify_junction_candidates(world: &mut BddWorld) {
     let text = a11y_text(world);

@@ -37,8 +37,3 @@ fn then_tooltip_says_3d_intersection_targets(world: &mut BddWorld) {
 fn then_tooltip_illustration_shows_red_curve_and_split_point(world: &mut BddWorld) {
     assert_accessible_contains(world, "Split");
 }
-
-#[then(expr = "the tooltip footer says {string}")]
-fn then_tooltip_footer_says(world: &mut BddWorld, footer: String) {
-    assert_accessible_contains(world, &footer);
-}

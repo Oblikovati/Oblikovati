@@ -166,7 +166,6 @@ fn spatial_sketch_remains_active(world: &mut BddWorld) {
 }
 
 #[then("the status bar returns to Ready")]
-#[then("the status returns to Ready")]
 fn status_returns_ready(world: &mut BddWorld) {
     assert_a11y_contains(world, "Ready");
 }

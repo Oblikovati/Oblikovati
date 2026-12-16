@@ -282,13 +282,6 @@ fn choose_constraint_entry(world: &mut BddWorld) {
         .expect("choose Constraint entry");
 }
 
-#[when("the user right-clicks in the viewport")]
-fn right_click_in_viewport(world: &mut BddWorld) {
-    world
-        .right_click_widget("Viewport")
-        .expect("right-click in viewport");
-}
-
 #[then(
     "the constraint context list displays Hide, Delete, Show All Constraints and Hide All Constraints"
 )]

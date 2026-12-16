@@ -406,7 +406,7 @@ fn parse_positions(txt: &str) -> (Option<f64>, Option<f64>) {
 }
 
 #[given(
-    regex = r#"^(?:the user (?:configures (?:Linear|the joint's Drive range|its Drive range to 0 degrees)|enables (?:both|Angular|its (?:Start|End|Angular|Linear|Lock|Protect))|disables (?:Angular|Linear|angular|linear|its (?:Start|End|Angular|Linear|Lock|Protect))|sets (?:both|Drive|Angular|Linear|angular|linear|the joint|its (?:Start|End|Angular|Linear|Current|Drive|Offset|Angle|Lock|Protect))|clears Protect,) .+|angular Current is 0 degrees with enabled Start 0 degrees and End minus 30 degrees|both Angular limits and Angular Current are 0 degrees)$"#
+    regex = r#"^(?:the user (?:configures (?:Linear|the joint's Drive range|its Drive range to 0 degrees)|enables (?:both|Angular|its (?:Start|End|Angular|Linear|Lock|Protect))|disables (?:both|Angular|Linear|angular|linear|its (?:Start|End|Angular|Linear|Lock|Protect))|sets (?:both|Drive|Angular|Linear|angular|linear|the joint|its (?:Start|End|Angular|Linear|Current|Drive|Offset|Angle|Lock|Protect))|clears Protect,) .+|angular Current is 0 degrees with enabled Start 0 degrees and End minus 30 degrees|both Angular limits and Angular Current are 0 degrees)$"#
 )]
 fn given_configure_joint_limits_and_flags(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     let txt = step.value.as_str();
