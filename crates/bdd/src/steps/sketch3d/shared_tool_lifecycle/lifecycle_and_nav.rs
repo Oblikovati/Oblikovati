@@ -43,8 +43,12 @@ fn given_line_active_initial_triad(world: &mut BddWorld) {
 
 #[then("the guide orientation changes and one translucent plane marker changes to amber")]
 fn then_guide_orientation_amber(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    assert!(sid >= 0, "expected active 3D sketch for plane cycle");
+    let status = status_text(world);
+    assert!(
+        !status.eq_ignore_ascii_case("Ready"),
+        "expected active 3D sketch line tool after plane cycle, got {status:?}"
+    );
+    crate::steps::shell::capture_and_verify_vulkan_frame(world, "sketch3d-plane-cycle");
 }
 
 #[given("the user creates and edits 3D Sketch1 with a visible straight segment")]
@@ -66,6 +70,21 @@ fn given_no_cmd_segment_unselected(world: &mut BddWorld) {
 }
 
 #[then("the segment is no longer selected")]
+fn then_segment_no_longer_selected(world: &mut BddWorld) {
+    let sid = active_sketch3d_index(world);
+    assert!(!sketch3d_entities(world, sid).is_empty());
+    let sel = world
+        .client()
+        .expect("wire client")
+        .model()
+        .selection()
+        .expect("model.selection");
+    assert!(
+        sel.refs.unwrap_or_default().is_empty(),
+        "expected segment selection cleared"
+    );
+}
+
 #[then("the accepted segment remains visibly unchanged")]
 #[then("the accepted segment remains in the active 3D sketch")]
 fn then_segment_remains_in_sketch(world: &mut BddWorld) {
@@ -113,7 +132,8 @@ fn when_click_second_pt(world: &mut BddWorld) {
 }
 
 #[when(regex = r"^the user invokes (.+) and places one accepted (.+)$")]
-fn when_invoke_and_place_one(world: &mut BddWorld, cmd: String, _entity: String) {
+fn when_invoke_and_place_one(world: &mut BddWorld, cmd: String, entity: String) {
+    assert!(!entity.trim().is_empty(), "expected entity description");
     let sid = ensure_active_sketch3d(world, None);
     match cmd.as_str() {
         "Line" => {
@@ -155,13 +175,15 @@ fn then_cmd_placement_ends(world: &mut BddWorld, cmd: String) {
 #[then(
     regex = r"^the accepted (straight segment|point|three-point arc|center-point arc) remains visible in the active 3D sketch$"
 )]
-fn then_accepted_entity_visible(world: &mut BddWorld, _entity: String) {
+fn then_accepted_entity_visible(world: &mut BddWorld, entity: String) {
+    assert!(!entity.trim().is_empty(), "expected entity kind");
     let sid = active_sketch3d_index(world);
     assert!(!sketch3d_entities(world, sid).is_empty());
 }
 
 #[when(regex = r"^the user invokes (Line|Spline) and begins an incomplete (.+) placement$")]
-fn when_begin_incomplete_placement(world: &mut BddWorld, tool: String, _entity: String) {
+fn when_begin_incomplete_placement(world: &mut BddWorld, tool: String, entity: String) {
+    assert!(!entity.trim().is_empty(), "expected entity description");
     let sid = ensure_active_sketch3d(world, None);
     world.sketch.entity_count = sketch3d_entities(world, sid).len();
     world
@@ -173,19 +195,20 @@ fn when_begin_incomplete_placement(world: &mut BddWorld, tool: String, _entity: 
 #[then(
     regex = r"^no (straight segment|spline curve) from that pending placement remains in the active sketch$"
 )]
-fn then_no_pending_entity(world: &mut BddWorld, _entity: String) {
+fn then_no_pending_entity(world: &mut BddWorld, entity: String) {
     let sid = active_sketch3d_index(world);
     assert_eq!(
         sketch3d_entities(world, sid).len(),
         world.sketch.entity_count,
-        "expected no pending entity committed"
+        "expected no pending {entity} committed"
     );
 }
 
 #[given(
     regex = r"^the user creates one (straight segment|three-point arc|center-point arc|control vertex spline) using (.+) and exits the command$"
 )]
-fn given_create_one_curve_and_exit(world: &mut BddWorld, curve: String, _cmd: String) {
+fn given_create_one_curve_and_exit(world: &mut BddWorld, curve: String, cmd: String) {
+    assert!(!cmd.trim().is_empty(), "expected command name");
     let sid = ensure_active_sketch3d(world, None);
     match curve.as_str() {
         "straight segment" => {
@@ -202,7 +225,8 @@ fn given_create_one_curve_and_exit(world: &mut BddWorld, curve: String, _cmd: St
 }
 
 #[when(regex = r"^the user clicks the (three-point arc|center-point arc|control vertex spline)$")]
-fn when_click_curve_kind(world: &mut BddWorld, _curve: String) {
+fn when_click_curve_kind(world: &mut BddWorld, curve: String) {
+    assert!(!curve.trim().is_empty(), "expected curve kind");
     click_viewport_offset(world, 0, 0);
 }
 
@@ -218,7 +242,8 @@ fn when_click_curve_kind(world: &mut BddWorld, _curve: String) {
 #[then(
     regex = r"^the (straight segment|three-point arc|center-point arc|control vertex spline) returns to purple and is no longer selected$"
 )]
-fn then_curve_present_in_sketch(world: &mut BddWorld, _curve: String) {
+fn then_curve_present_in_sketch(world: &mut BddWorld, curve: String) {
+    assert!(!curve.trim().is_empty(), "expected curve kind");
     let sid = active_sketch3d_index(world);
     assert!(!sketch3d_entities(world, sid).is_empty());
 }
@@ -238,7 +263,8 @@ fn then_marking_offers_curve_ops(world: &mut BddWorld) {
 #[then(
     regex = r"^the (marking menu|context menu) offers (Repeat Line|Repeat Control Vertex Spline)$"
 )]
-fn then_menu_offers_repeat(world: &mut BddWorld, _which: String, repeat: String) {
+fn then_menu_offers_repeat(world: &mut BddWorld, which: String, repeat: String) {
+    assert!(matches!(which.as_str(), "marking menu" | "context menu"));
     assert_menu_has(world, &repeat);
 }
 

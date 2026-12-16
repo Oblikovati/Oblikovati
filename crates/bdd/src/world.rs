@@ -72,8 +72,6 @@ pub struct DrawingBddState {
     pub annotation_names: Vec<String>,
     pub selected_view: Option<String>,
     pub selected_entity: Option<String>,
-    pub active_dialog: Option<String>,
-    pub last_error: Option<String>,
     pub model_reference: Option<String>,
 }
 
@@ -163,8 +161,8 @@ impl BddWorld {
         }
         #[cfg(not(target_os = "linux"))]
         if mode == LaunchMode::LiveWindowTcp {
-            self.shell.os_window = Some(probe_non_linux_window(proc));
-            self.shell.accessibility_bus_available = true;
+            self.shell.os_window = Some(crate::world_widgets::probe_non_linux_window(proc, 150)?);
+            self.shell.accessibility_bus_available = crate::a11y::probe_accessibility_bus();
         }
         Ok(())
     }
@@ -259,7 +257,9 @@ impl BddWorld {
             &mut self.provenance,
             crate::input_platform::PointerAction::Click,
             position,
-        )
+        )?;
+        std::thread::sleep(std::time::Duration::from_millis(25));
+        Ok(())
     }
 
     /// Double-click screen coordinate `[x, y]` via real native OS input.
@@ -291,7 +291,9 @@ impl BddWorld {
             &mut self.provenance,
             crate::input_platform::PointerAction::RightClick,
             position,
-        )
+        )?;
+        std::thread::sleep(std::time::Duration::from_millis(25));
+        Ok(())
     }
 
     /// Drag pointer from `from` to `to` across `steps` via real native OS input.
@@ -321,7 +323,9 @@ impl BddWorld {
     /// ```
     pub fn tap_key(&mut self, key_name: &str) -> Result<(), String> {
         let sym = crate::input_actions::named_key_keysym(key_name)?;
-        crate::input_platform::dispatch_key_combo(&mut self.provenance, &[], sym)
+        crate::input_platform::dispatch_key_combo(&mut self.provenance, &[], sym)?;
+        std::thread::sleep(std::time::Duration::from_millis(25));
+        Ok(())
     }
 
     /// Type printable ASCII text into the focused window via real native OS input.
@@ -414,8 +418,8 @@ fn stage_cad_fixture_tree(
 ) -> Result<Option<PathBuf>, String> {
     let ext = source.extension().and_then(|e| e.to_str()).unwrap_or("");
     let cad_dst = scratch_dir.join("fixtures").join("cad");
-    if matches!(ext, "oad" | "odd") {
-        // Assemblies and drawings under fixtures/cad may reference sibling subdirectories.
+    if matches!(ext, "oad" | "odd" | "opj") {
+        // Assemblies, drawings, and projects under fixtures/cad may reference sibling subdirectories.
         ensure_copied_dir(fixtures_cad, &cad_dst)?;
         return Ok(Some(cad_dst.join(rel)));
     }
@@ -454,30 +458,4 @@ fn join_normalized(root: &Path, relative: &str) -> PathBuf {
         out.push(segment);
     }
     out
-}
-
-#[cfg(not(target_os = "linux"))]
-fn probe_non_linux_window(proc: &AppProcess) -> OsWindowInfo {
-    let nodes = crate::a11y::query_accessible_widgets(proc.pid()).unwrap_or_default();
-    window_info_from_a11y_nodes(proc.pid(), &nodes)
-}
-
-#[allow(dead_code)] // Called from non-Linux target branch and unit tests.
-fn window_info_from_a11y_nodes(pid: u32, nodes: &[crate::a11y::A11yNode]) -> OsWindowInfo {
-    let frame = nodes.iter().find(|n| {
-        let role = n.role.to_ascii_lowercase();
-        (role.contains("window") || role == "frame") && n.bounds.is_some()
-    });
-    let (bounds, title) = match frame {
-        Some(node) => {
-            let [x, y, w, h] = node.bounds.unwrap_or([0, 0, 1440, 900]);
-            ([x, y, w.max(64), h.max(64)], node.name.clone())
-        }
-        None => ([0, 0, 1440, 900], "Oblikovati".to_owned()),
-    };
-    OsWindowInfo {
-        window_id: pid,
-        title,
-        bounds,
-    }
 }

@@ -9,6 +9,8 @@ pub(crate) mod accessibility_legacy;
 pub(crate) mod accessibility_ui;
 mod accessors;
 mod assembly_panels;
+mod assembly_panels_commit;
+mod assembly_panels_helpers;
 pub mod display_host;
 mod document_camera;
 mod drawing_canvas;
@@ -25,6 +27,8 @@ pub mod native_loop;
 pub(crate) mod part_select_other;
 pub mod scene_upload;
 mod sketch3d_panels;
+mod sketch3d_panels_commit;
+mod sketch3d_panels_helpers;
 mod surfacing_panel;
 #[cfg(test)]
 mod tests;
@@ -43,20 +47,15 @@ pub use updater_bridge::RuntimeUpdater;
 pub use wire_server::run_wire_stdio;
 
 use oblikovati_api::types::{
-    ASSEMBLY_RIBBON, DRAWING_RIBBON, PART_RIBBON, PRESENTATION_RIBBON, PROJECT_FILE_EXTENSION,
-    RibbonKey, ZERO_DOC_RIBBON,
+    ASSEMBLY_RIBBON, DRAWING_RIBBON, PART_RIBBON, PRESENTATION_RIBBON, RibbonKey, ZERO_DOC_RIBBON,
 };
 use oblikovati_command_core::ToolLaunchMode;
 use oblikovati_foundation::{
     DocumentGuid, DocumentId, DocumentKind, FeatureId, GuidSource, IdentityTransitionError,
 };
-use oblikovati_gui::{
-    BrowserFeatureRow, DeclarativeFrameContext, GuiFrameEngine, GuiFrameOutput,
-    SoftwareUpdateSnapshot,
-};
+use oblikovati_gui::{BrowserFeatureRow, DeclarativeFrameContext, GuiFrameEngine, GuiFrameOutput};
 use oblikovati_viewport::{ViewportCamera, ViewportCapture, ViewportEvent, ViewportScene};
 use oblikovati_workspace::{DocumentFiles, Workspace};
-use std::path::{Path, PathBuf};
 
 /// Deterministic offline GUID source for desktop document sessions.
 struct DesktopGuidSource {
@@ -123,12 +122,31 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub fn new(files: F, version: impl Into<String>) -> Result<Self, String> {
         let mut workspace = Workspace::new(files);
         let producer_digest = express_producer::attach_producer_digest(&mut workspace);
-        let camera = scene_upload::build_viewport_camera(workspace.camera());
         let version = version.into();
         let updater = RuntimeUpdater::for_runtime(&version);
         let mut shell = GuiFrameEngine::new()?;
         shell.set_update_snapshot(updater.snapshot(false));
-        Ok(Self {
+        Ok(Self::from_parts(
+            workspace,
+            version,
+            updater,
+            shell,
+            producer_digest,
+        ))
+    }
+
+    fn from_parts(
+        workspace: Workspace<F>,
+        version: String,
+        updater: RuntimeUpdater,
+        shell: GuiFrameEngine,
+        producer_digest: express_producer::SharedProducerDigest,
+    ) -> Self {
+        let camera = scene_upload::build_viewport_camera(workspace.camera());
+        let auto_update_check = std::env::var("OBLIKOVATI_DISABLE_AUTO_UPDATE")
+            .map(|v| v != "1")
+            .unwrap_or(true);
+        Self {
             workspace,
             guids: DesktopGuidSource::default(),
             version,
@@ -148,9 +166,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             popup_open: false,
             frames_rendered: 0,
             exit_requested: false,
-            auto_update_check: std::env::var("OBLIKOVATI_DISABLE_AUTO_UPDATE")
-                .map(|v| v != "1")
-                .unwrap_or(true),
+            auto_update_check,
             startup_update_checked: false,
             updater,
             assembly_viewport: oblikovati_gui::AssemblyViewportInteraction::default(),
@@ -159,92 +175,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             last_drawing_click: None,
             accessible_widgets: Vec::new(),
             producer_digest,
-        })
-    }
-
-    /// Replace the runtime updater backend (e.g. for custom feed URLs or hermetic testing).
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); rt.set_updater(oblikovati_head::runtime::updater_bridge::RuntimeUpdater::for_runtime("0.170.0"));
-    /// ```
-    pub fn set_updater(&mut self, updater: RuntimeUpdater) {
-        let dirty = self.has_unsaved_documents();
-        self.shell.set_update_snapshot(updater.snapshot(dirty));
-        self.updater = updater;
-    }
-
-    /// Returns `true` when any open workspace document has unsaved edits.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); assert!(!rt.has_unsaved_documents());
-    /// ```
-    pub fn has_unsaved_documents(&self) -> bool {
-        self.workspace
-            .documents()
-            .values()
-            .any(|doc| doc.is_dirty())
-    }
-
-    /// Trigger a non-blocking one-shot startup update check when `auto_update_check` is enabled.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.run_startup_update_check_if_enabled();
-    /// ```
-    pub fn run_startup_update_check_if_enabled(&mut self) -> bool {
-        if !self.auto_update_check || self.startup_update_checked {
-            return false;
         }
-        self.startup_update_checked = true;
-        self.updater.spawn_background_check();
-        true
-    }
-
-    /// Push a background-checked [`SoftwareUpdateSnapshot`] into the declarative shell.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); rt.apply_update_snapshot(oblikovati_gui::SoftwareUpdateSnapshot::default());
-    /// ```
-    pub fn apply_update_snapshot(&mut self, snapshot: SoftwareUpdateSnapshot) {
-        self.shell.set_update_snapshot(snapshot);
-    }
-
-    /// Load `.opj` projects before opening documents (`.opd`, `.oad`, `.odd`).
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); rt.open_initial_paths(&[]).unwrap();
-    /// ```
-    pub fn open_initial_paths(&mut self, paths: &[PathBuf]) -> Result<(), String> {
-        let (projects, documents): (Vec<_>, Vec<_>) = paths
-            .iter()
-            .cloned()
-            .partition(|path| is_project_path(path));
-        for project in projects {
-            self.workspace
-                .load_project_file(&project)
-                .map_err(|e| format!("{}: {e}", project.display()))?;
-        }
-        for doc_path in documents {
-            self.workspace
-                .open_document(&doc_path, &self.version, &mut self.guids)
-                .map_err(|e| format!("{}: {e}", doc_path.display()))?;
-        }
-        self.sync_display_from_workspace()?;
-        Ok(())
-    }
-
-    /// Queue a raw [`ViewportEvent`] for processing on the next frame step.
-    ///
-    /// # Example
-    /// ```no_run
-    /// fn push(rt: &mut oblikovati_head::runtime::DesktopRuntime<oblikovati_workspace::MemoryDocumentFiles>, ev: oblikovati_viewport::ViewportEvent) { rt.push_viewport_event(ev); }
-    /// ```
-    pub fn push_viewport_event(&mut self, event: ViewportEvent) {
-        self.pending_events.push(event);
     }
 
     /// Synchronize cached `ViewportScene`, `ViewportCamera`, and Model Browser outline from `Workspace`.
@@ -301,13 +232,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.start_command("Part.Extrude");
     /// ```
     pub fn start_command(&mut self, command_id: &str) -> Result<(), String> {
-        if self.try_builtin_workspace_command(command_id)? {
+        if self.try_builtin_workspace_command(command_id)?
+            || self.try_start_declarative_panel(command_id)?
+            || self.try_start_repl_tool(command_id)
+        {
             return Ok(());
         }
-        if self.try_start_declarative_panel(command_id)? {
-            return Ok(());
-        }
-        self.start_repl_or_submit_command(command_id)
+        self.execute_command_line_fallback(command_id)
     }
 
     fn try_start_declarative_panel(&mut self, command_id: &str) -> Result<bool, String> {
@@ -330,19 +261,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(false)
     }
 
-    fn start_repl_or_submit_command(&mut self, command_id: &str) -> Result<(), String> {
-        if let Ok(spec) = self
+    fn try_start_repl_tool(&mut self, command_id: &str) -> bool {
+        let Ok(spec) = self
             .workspace
             .start_command_in_repl(command_id, ToolLaunchMode::Create)
-        {
-            self.status_message = self.active_tool_prompt_or(&spec.title);
-            self.shell.open_property_panel(spec);
-            return Ok(());
-        }
-        self.submit_non_interactive_command(command_id)
+        else {
+            return false;
+        };
+        self.status_message = self.active_tool_prompt_or(&spec.title);
+        self.shell.open_property_panel(spec);
+        true
     }
 
-    fn submit_non_interactive_command(&mut self, command_id: &str) -> Result<(), String> {
+    fn execute_command_line_fallback(&mut self, command_id: &str) -> Result<(), String> {
         let res = self.workspace.submit_command_line(command_id);
         if !res.error.is_empty() {
             return Err(res.error);
@@ -378,14 +309,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         delta_seconds: f32,
     ) -> Result<GuiFrameOutput, String> {
         self.poll_background_update_check();
-        let raw_events = std::mem::take(&mut self.pending_events);
-        let gui_events = self.route_viewport_events(&raw_events);
-        self.sync_panel_visibility_from_repl();
-        let _ = self.sync_display_from_workspace()?;
+        let gui_events = self.prepare_frame_inputs()?;
         let output =
             self.render_shell_frame(extent, framebuffer_scale, delta_seconds, &gui_events)?;
         self.apply_frame_output(&output);
         Ok(output)
+    }
+
+    fn prepare_frame_inputs(&mut self) -> Result<Vec<oblikovati_gui::GuiInputEvent>, String> {
+        let raw_events = std::mem::take(&mut self.pending_events);
+        let gui_events = self.route_viewport_events(&raw_events);
+        self.sync_panel_visibility_from_repl();
+        let _ = self.sync_display_from_workspace()?;
+        Ok(gui_events)
     }
 
     fn poll_background_update_check(&mut self) {
@@ -477,10 +413,4 @@ fn active_ribbon_key(kind: Option<DocumentKind>) -> RibbonKey {
         Some(DocumentKind::Presentation) => PRESENTATION_RIBBON,
         None => ZERO_DOC_RIBBON,
     }
-}
-
-fn is_project_path(path: &Path) -> bool {
-    let expected = PROJECT_FILE_EXTENSION.trim_start_matches('.');
-    path.extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case(expected))
 }

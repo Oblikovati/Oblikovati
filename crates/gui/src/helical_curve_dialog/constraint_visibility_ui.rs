@@ -50,6 +50,7 @@ pub(crate) fn draw_constraint_visibility_dialog(
         ui.close_current_popup();
         return;
     }
+    crate::accessibility::record_dialog(ui, CONSTRAINT_VISIBILITY_TITLE);
 
     if crate::widget_abi::button(ui, "Select All", [88., 24.]) {
         actions.push(GuiShellAction::SpatialSketch(
@@ -107,7 +108,7 @@ fn draw_filter_column(
         match filter {
             Some(kind) => {
                 let mut checked = draft.is_checked(kind);
-                if ui.checkbox(label, &mut checked) {
+                if crate::accessibility::checkbox(ui, label, &mut checked, true) {
                     actions.push(GuiShellAction::SpatialSketch(
                         GuiSpatialSketchAction::ToggleConstraintVisibilityFilter(kind),
                     ));
@@ -116,7 +117,7 @@ fn draw_filter_column(
             None => {
                 let _dis = ui.begin_disabled(true);
                 let mut off = false;
-                ui.checkbox(label, &mut off);
+                let _ = crate::accessibility::checkbox(ui, label, &mut off, false);
                 drop(_dis);
             }
         }

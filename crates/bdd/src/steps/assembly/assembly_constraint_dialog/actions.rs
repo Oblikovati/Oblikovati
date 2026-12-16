@@ -82,39 +82,32 @@ pub(super) fn type_into_widget(world: &mut BddWorld, widget: &str, text: &str) {
         .unwrap_or_else(|e| panic!("type {text:?} into {widget:?}: {e}"));
 }
 
-pub(super) fn click_viewport_point(world: &mut BddWorld, dx: i16, dy: i16) {
-    let win = world
+fn live_window_bounds(world: &BddWorld) -> [i16; 4] {
+    if let Ok(nodes) = world.query_widgets()
+        && let Some(b) = nodes
+            .iter()
+            .find(|n| n.role == "frame")
+            .and_then(|n| n.bounds)
+    {
+        return b;
+    }
+    world
         .shell
         .os_window
         .as_ref()
         .expect("live OS window bounds required for viewport pick")
-        .bounds;
-    let dlg = world
-        .find_widget("Place Constraint")
-        .or_else(|_| world.find_widget("Edit Constraint"))
-        .ok()
-        .and_then(|n| n.bounds);
-    let (base_x, base_y) = if let Some(d) = dlg {
-        let right_edge = win[0].saturating_add(win[2]).saturating_sub(90);
-        let after_dlg = d[0].saturating_add(d[2]).saturating_add(24);
-        if right_edge > after_dlg.saturating_add(40) {
-            (
-                after_dlg.saturating_add((right_edge - after_dlg) / 2),
-                win[1].saturating_add(win[3] / 2),
-            )
-        } else {
-            (
-                win[0].saturating_add(win[2] / 2),
-                d[1].saturating_add(d[3]).saturating_add(30),
-            )
-        }
-    } else {
-        (
-            win[0].saturating_add(win[2] * 2 / 3),
-            win[1].saturating_add(win[3] / 2),
-        )
-    };
-    let pos = [base_x.saturating_add(dx / 2), base_y.saturating_add(dy / 2)];
+        .bounds
+}
+
+pub(super) fn click_viewport_point(world: &mut BddWorld, dx: i16, dy: i16) {
+    let win = live_window_bounds(world);
+    let min_x = win[0].saturating_add(740);
+    let base_x = win[0].saturating_add((win[2] * 7) / 10);
+    let base_y = win[1].saturating_add((win[3] * 6) / 10);
+    let pos = [
+        base_x.saturating_add(dx).max(min_x),
+        base_y.saturating_add(dy),
+    ];
     world
         .click_at(pos)
         .unwrap_or_else(|e| panic!("click viewport point {pos:?}: {e}"));
@@ -145,6 +138,16 @@ pub(super) fn select_tab(world: &mut BddWorld, tab: &str) {
     click_widget_live(world, label);
 }
 
+fn expected_type_solution(tab: &str, type_index: u8) -> Option<&'static str> {
+    match (tab, type_index) {
+        ("Assembly", 1) => Some("Directed Angle"),
+        ("Assembly", 2) => Some("Inside"),
+        ("Assembly", 3) => Some("Opposed"),
+        ("Assembly", 4) => Some("Solution 1"),
+        _ => None,
+    }
+}
+
 pub(super) fn select_type_for_tab(world: &mut BddWorld, tab: &str, type_index: u8) {
     let table = if tab == "Motion" {
         MOTION_TYPES
@@ -155,6 +158,12 @@ pub(super) fn select_type_for_tab(world: &mut BddWorld, tab: &str, type_index: u
         .get(usize::from(type_index))
         .unwrap_or_else(|| panic!("invalid type index {type_index} for tab {tab:?}"));
     click_widget_live(world, label);
+    if let Some(sol) = expected_type_solution(tab, type_index) {
+        std::thread::sleep(std::time::Duration::from_millis(80));
+        if world.find_widget(sol).is_err() {
+            click_widget_live(world, label);
+        }
+    }
 }
 
 pub(super) fn select_type(world: &mut BddWorld, type_index: u8) {

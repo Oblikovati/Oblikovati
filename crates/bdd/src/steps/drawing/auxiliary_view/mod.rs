@@ -96,7 +96,6 @@ pub(super) fn place_auxiliary_wire(world: &mut BddWorld, right_side: bool) -> St
         .expect("drawingViews.addAuxiliary should succeed");
     refresh_drawing_state(world);
     world.drawing.selected_view = Some(added.view.name.clone());
-    world.drawing.active_dialog = None;
     added.view.name
 }
 
@@ -107,5 +106,4 @@ pub(super) fn open_view_editor(world: &mut BddWorld, view: &DrawingViewInfo) {
         .double_click_at(pt)
         .unwrap_or_else(|e| panic!("double-click view {} at {pt:?}: {e}", view.name));
     let _ = wait_for_widget(world, "Drawing View");
-    world.drawing.active_dialog = Some("Drawing View".into());
 }

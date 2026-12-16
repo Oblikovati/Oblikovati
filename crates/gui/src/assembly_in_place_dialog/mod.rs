@@ -191,7 +191,8 @@ impl AssemblyInPlaceDialog {
         ui.input_text("##in-place-component-name", &mut self.component_name)
             .auto_select_all(true)
             .build();
-        crate::accessibility::record_input(ui, "New Component Name", true);
+        let name_label = format!("New Component Name: {}", self.component_name);
+        crate::accessibility::record_input(ui, &name_label, true);
 
         ui.same_line_with_pos(300.);
         let file_en = !self.virtual_component;

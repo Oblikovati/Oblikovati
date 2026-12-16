@@ -10,10 +10,9 @@ use crate::{
     workspace_state::WorkspaceState,
 };
 use oblikovati_api::wire::{
-    CommandLineResult, EditFeatureArgs, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT,
-    PlaceOccurrenceArgs, ScalarEdit, SubmitCommandLineArgs,
+    CommandLineResult, EditFeatureArgs, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT, ScalarEdit,
+    SubmitCommandLineArgs,
 };
-use oblikovati_assembly::AssemblyCommandSlice;
 use oblikovati_command_core::{
     InteractiveTool, PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode,
     ToolStepOutcome,
@@ -214,42 +213,7 @@ fn commit_part_feature_create(
     Ok(format!("Created {}", spec.title))
 }
 
-fn commit_assembly_tool(
-    state: &mut WorkspaceState,
-    doc_id: DocumentId,
-    command_id: &str,
-    values: &BTreeMap<String, PanelValue>,
-) -> Result<String, WorkspaceError> {
-    if command_id != "Assembly.Place" {
-        return Ok(format!("Committed {command_id}"));
-    }
-    let raw_target = text_value(values, "component").unwrap_or_default();
-    let target_doc = raw_target
-        .trim()
-        .trim_start_matches("doc:")
-        .parse::<u64>()
-        .map_err(|_| {
-            WorkspaceError::Invalid("Assembly.Place: numeric target document id is required".into())
-        })?;
-    let req = PlaceOccurrenceArgs {
-        document: target_doc,
-        name: format!("Component:{target_doc}"),
-        transform: oblikovati_api::types::Matrix {
-            cells: [
-                1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
-            ],
-        },
-    };
-    let payload = encode_json(&req)?;
-    let (_, _) = state.edit_assembly(doc_id, "Place Component", |doc| {
-        AssemblyCommandSlice::dispatch_wire(
-            doc,
-            oblikovati_api::wire::METHOD_ASSEMBLY_PLACE,
-            &payload,
-        )
-    })?;
-    Ok("Placed component".into())
-}
+use crate::workspace_assembly_commit::commit_assembly_tool;
 
 fn commit_drawing_tool(
     state: &mut WorkspaceState,
@@ -472,7 +436,7 @@ fn encode_json<T: serde::Serialize>(val: &T) -> Result<String, WorkspaceError> {
     serde_json::to_string(val).map_err(|e| WorkspaceError::Codec(e.to_string()))
 }
 
-fn domain_err(subject: &str, expected: impl Into<String>) -> DomainError {
+pub(crate) fn domain_err(subject: &str, expected: impl Into<String>) -> DomainError {
     DomainError::Validation {
         subject: subject.into(),
         expected: expected.into(),

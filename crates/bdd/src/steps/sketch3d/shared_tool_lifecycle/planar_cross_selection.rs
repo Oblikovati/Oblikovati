@@ -28,28 +28,48 @@ fn given_2d_rect_finished(world: &mut BddWorld) {
 #[given("the user creates a 2D rectangle with a linear dimension and finishes the sketch")]
 fn given_2d_rect_with_dim_finished(world: &mut BddWorld) {
     let sid = create_planar_sketch_with_shape(world, "line");
-    let entities = world
+    add_2d_distance_dim(world, sid, "40 mm");
+}
+
+fn first_2d_sketch_point_pair(world: &BddWorld, sid: i64) -> Option<(u64, u64)> {
+    let pts: Vec<u64> = world
         .client()
         .expect("wire client")
         .sketch()
         .entities(&oblikovati_api::wire::SketchArgs { sketch_index: sid })
         .expect("sketch.entities")
         .entities
-        .unwrap_or_default();
-    if let Some(line) = entities.first() {
-        world
-            .client()
-            .expect("wire client")
-            .dimension()
-            .add(&AddDimensionArgs {
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|e| e.kind == "point")
+        .map(|e| e.id)
+        .collect();
+    (pts.len() >= 2).then(|| (pts[0], pts[1]))
+}
+
+fn add_2d_distance_dim(world: &BddWorld, sid: i64, expr: &str) {
+    let client = world.client().expect("wire client");
+    for pt in [vec![0.0, 0.0], vec![4.0, 0.0]] {
+        let _ = client
+            .sketch()
+            .add_entity(&oblikovati_api::wire::AddSketchEntityArgs {
                 sketch_index: sid,
-                kind: "distance".into(),
-                entities: Some(vec![line.id]),
-                expression: "40 mm".into(),
+                kind: "point".into(),
+                points: Some(vec![Some(pt)]),
                 ..Default::default()
-            })
-            .expect("dimension.add");
+            });
     }
+    let (p0, p1) = first_2d_sketch_point_pair(world, sid).expect("2D line endpoint pair");
+    client
+        .dimension()
+        .add(&AddDimensionArgs {
+            sketch_index: sid,
+            kind: "distance".into(),
+            entities: Some(vec![p0, p1]),
+            expression: expr.into(),
+            ..Default::default()
+        })
+        .expect("dimension.add");
 }
 
 #[given("the user creates a 3D sketch containing a separate line segment")]
@@ -77,6 +97,10 @@ fn given_3d_separate_line_and_dim(world: &mut BddWorld) {
 #[given("the user is editing the 3D sketch with the circle visible and no command active")]
 #[given("the circle perimeter is separately pickable")]
 #[given("the circle center marker is separately pickable")]
+fn given_ensure_3d_sketch_editing(world: &mut BddWorld) {
+    let _ = crate::steps::sketch3d::shared_live::ensure_active_sketch3d(world, None);
+}
+
 #[then("both sketches remain visible in place")]
 #[then("the 2D rectangle and 3D line remain visible and the 3D sketch remains active")]
 #[then("the planar circle remains visible and the spatial sketch remains active")]

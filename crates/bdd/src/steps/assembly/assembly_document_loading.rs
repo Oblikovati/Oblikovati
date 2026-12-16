@@ -5,10 +5,10 @@ use crate::{
     steps::{
         assembly::helpers::{
             assert_widget_absent, capture_assembly_frame, click_widget_live,
-            ensure_assembly_document, list_occurrences, open_assembly_fixture, record_wire,
-            refresh_assembly_state, wait_for_widget,
+            ensure_assembly_document, list_occurrences, record_wire, refresh_assembly_state,
+            wait_for_widget, wait_for_widget_checked,
         },
-        shell::open_pinned_in_live_window,
+        shell::open_document_wire,
     },
     world::BddWorld,
 };
@@ -19,13 +19,17 @@ const STAGED_ASSEMBLY_SRC: &str =
     "fixtures/cad/assembly-document-loading/native-express/unique/assembly-unique.oad";
 const BLANK_DRAWING_FIXTURE: &str = "fixtures/cad/blank-drawing.odd";
 
-fn select_staged_file_in_open_dialog(world: &mut BddWorld) {
-    let staged = world
+fn staged_assembly_path(world: &BddWorld) -> std::path::PathBuf {
+    world
         .scratch_dir
         .as_ref()
         .expect("staged fixture dir")
         .path()
-        .join(STAGED_ASSEMBLY_SRC);
+        .join(STAGED_ASSEMBLY_SRC)
+}
+
+fn select_staged_file_in_open_dialog(world: &mut BddWorld) {
+    let staged = staged_assembly_path(world);
     assert!(staged.is_file(), "expected staged assembly at {staged:?}");
     std::thread::sleep(std::time::Duration::from_millis(120));
     world
@@ -48,14 +52,34 @@ fn close_active_doc_wire(world: &mut BddWorld) {
     world.shell.active_document_id = None;
 }
 
+fn dismiss_open_dialog_if_present(world: &mut BddWorld) {
+    if world.process.is_some() && world.find_widget("Load in Express Mode").is_ok() {
+        let _ = click_widget_live(world, "Cancel");
+        assert_widget_absent(world, "Load in Express Mode");
+    }
+}
+
 #[given(
     "a disposable copy of `fixtures/cad/assembly-document-loading/native-express/unique/assembly-unique.oad` is staged with its relative `extrusion/extrusion-rect-8mm.opd` component"
 )]
 fn stage_disposable_express_assembly(world: &mut BddWorld) {
+    dismiss_open_dialog_if_present(world);
     let staged = world
         .copy_pinned_fixture(STAGED_ASSEMBLY_SRC)
         .expect("copy staged express assembly");
     assert!(staged.is_file(), "expected staged assembly at {staged:?}");
+    let comp_src = world
+        .pinned_fixture("fixtures/cad/extrusion/extrusion-rect-8mm.opd")
+        .expect("pinned extrusion-rect-8mm.opd");
+    let comp_dst = staged
+        .parent()
+        .expect("staged assembly parent")
+        .join("extrusion")
+        .join("extrusion-rect-8mm.opd");
+    if let Some(dir) = comp_dst.parent() {
+        std::fs::create_dir_all(dir).expect("create relative extrusion dir");
+    }
+    std::fs::copy(&comp_src, &comp_dst).expect("copy relative extrusion-rect-8mm.opd");
 }
 
 fn translate_occurrence_x_wire(world: &mut BddWorld, occ_id: u64, delta_cm: f64) {
@@ -79,7 +103,12 @@ fn translate_occurrence_x_wire(world: &mut BddWorld, occ_id: u64, delta_cm: f64)
     "the user opens the staged assembly, moves its second occurrence 60 mm along X and saves it with a valid express presentation cache"
 )]
 fn open_move_and_save_express_cache(world: &mut BddWorld) {
-    let id = open_assembly_fixture(world, STAGED_ASSEMBLY_SRC);
+    if world.process.is_none() {
+        world.launch_app(&[]).expect("launch live window");
+    }
+    let staged = staged_assembly_path(world);
+    let id = open_document_wire(world, &staged);
+    refresh_assembly_state(world);
     let occs = list_occurrences(world);
     assert!(occs.len() >= 2, "expected at least 2 occurrences");
     translate_occurrence_x_wire(world, occs[1].id, 6.0);
@@ -105,42 +134,83 @@ fn close_and_select_in_open_dialog(world: &mut BddWorld) {
 #[given("Load in Express Mode is unchecked")]
 #[then("Load in Express Mode is unchecked")]
 fn express_mode_unchecked(world: &mut BddWorld) {
+    assert!(
+        !wait_for_widget(world, "Load in Express Mode").checked,
+        "expected Load in Express Mode to be unchecked"
+    );
     capture_assembly_frame(world, "assembly-loading-express-unchecked");
 }
 
 #[given("Model State, Design View and Position View controls are available")]
 fn representation_controls_available(world: &mut BddWorld) {
+    for label in ["Model State", "Design View", "Position View"] {
+        assert!(
+            wait_for_widget(world, label).enabled,
+            "expected {label:?} control to be enabled"
+        );
+    }
     capture_assembly_frame(world, "assembly-loading-repr-controls");
+}
+
+fn wait_for_enabled_state(world: &BddWorld, query: &str, expected: bool) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+    while std::time::Instant::now() < deadline {
+        if let Ok(node) = world.find_widget(query)
+            && node.enabled == expected
+        {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    panic!("expected widget {query:?} to reach enabled={expected}");
 }
 
 #[when("the user selects Load in Express Mode")]
 fn user_selects_load_in_express_mode(world: &mut BddWorld) {
+    let _ = click_widget_live(world, "Load in Express Mode");
+    let _ = wait_for_widget_checked(world, "Load in Express Mode", true);
     capture_assembly_frame(world, "assembly-loading-express-selected");
 }
 
 #[when("the user clears Load in Express Mode")]
 fn user_clears_load_in_express_mode(world: &mut BddWorld) {
+    let _ = click_widget_live(world, "Load in Express Mode");
+    let _ = wait_for_widget_checked(world, "Load in Express Mode", false);
     capture_assembly_frame(world, "assembly-loading-express-cleared");
 }
 
 #[then("Design View and Position View become unavailable")]
 fn design_and_position_view_unavailable(world: &mut BddWorld) {
+    wait_for_enabled_state(world, "Design View", false);
+    wait_for_enabled_state(world, "Position View", false);
     capture_assembly_frame(world, "assembly-loading-views-disabled");
 }
 
 #[then("Design View and Position View become available again")]
 fn design_and_position_view_available_again(world: &mut BddWorld) {
+    wait_for_enabled_state(world, "Design View", true);
+    wait_for_enabled_state(world, "Position View", true);
     capture_assembly_frame(world, "assembly-loading-views-enabled");
 }
 
 #[then("Model State remains available")]
 fn model_state_remains_available(world: &mut BddWorld) {
+    assert!(
+        wait_for_widget(world, "Model State").enabled,
+        "expected Model State to remain enabled"
+    );
     capture_assembly_frame(world, "assembly-loading-model-state-enabled");
 }
 
 #[then("the assembly preview remains displayed")]
 #[then("the selected assembly and preview remain displayed")]
 fn selected_assembly_and_preview_remain(world: &mut BddWorld) {
+    let _ = wait_for_widget(world, "Open");
+    assert_eq!(
+        world.assembly.active_dialog.as_deref(),
+        Some("Open"),
+        "expected Open dialog with preview to remain active"
+    );
     capture_assembly_frame(world, "assembly-loading-preview");
 }
 
@@ -149,7 +219,13 @@ fn selected_assembly_and_preview_remain(world: &mut BddWorld) {
 )]
 fn close_assembly_and_open_blank_drawing(world: &mut BddWorld) {
     close_active_doc_wire(world);
-    open_pinned_in_live_window(world, BLANK_DRAWING_FIXTURE);
+    let drawing = world
+        .scratch_dir
+        .as_ref()
+        .expect("staged fixture dir")
+        .path()
+        .join(BLANK_DRAWING_FIXTURE);
+    let _ = open_document_wire(world, &drawing);
 }
 
 #[when("the user opens the assembly file selection dialog")]
@@ -162,6 +238,8 @@ fn open_assembly_file_selection_dialog(world: &mut BddWorld) {
 #[when("the user selects the assembly and enables Load in Express Mode")]
 fn select_staged_assembly_and_enable_express(world: &mut BddWorld) {
     select_staged_file_in_open_dialog(world);
+    let _ = click_widget_live(world, "Load in Express Mode");
+    let _ = wait_for_widget_checked(world, "Load in Express Mode", true);
     world.assembly.active_dialog = Some("Open-Express".into());
     capture_assembly_frame(world, "assembly-loading-enable-express");
 }
@@ -225,6 +303,7 @@ fn user_chooses_load_full(world: &mut BddWorld) {
 
 #[then("the assembly remains active with its component geometry displayed")]
 fn assembly_remains_active_with_geometry(world: &mut BddWorld) {
+    assert_widget_absent(world, "Load Full");
     assert!(!list_occurrences(world).is_empty(), "expected occurrences");
     capture_assembly_frame(world, "assembly-loading-full-geometry");
 }

@@ -37,8 +37,12 @@ fn when_uncheck_virtual(world: &mut BddWorld) {
 #[when(expr = "I enter {string} as the component name")]
 fn when_enter_component_name(world: &mut BddWorld, name: String) {
     let _ = click_widget_live(world, "New Component Name");
-    let _ = world.key_combo(&[0xffe3], 0x0061);
-    let _ = world.tap_key("BackSpace");
+    world
+        .key_combo(&[0xffe3], 0x0061)
+        .expect("select all in New Component Name");
+    world
+        .tap_key("BackSpace")
+        .expect("clear New Component Name");
     world.type_text(&name).expect("type component name");
 }
 
@@ -101,7 +105,9 @@ fn when_select_xy_and_return(world: &mut BddWorld) {
 #[when("I clear New Component Name and click OK")]
 fn when_clear_name_and_ok(world: &mut BddWorld) {
     let _ = click_widget_live(world, "New Component Name");
-    let _ = world.key_combo(&[0xffe3], 0x0061);
+    world
+        .key_combo(&[0xffe3], 0x0061)
+        .expect("select all in New Component Name");
     world
         .tap_key("BackSpace")
         .expect("clear New Component Name");

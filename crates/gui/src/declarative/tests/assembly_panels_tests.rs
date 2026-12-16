@@ -5,7 +5,8 @@ use super::*;
 
 #[test]
 fn all_assembly_panel_kinds_round_trip_command_ids_and_expose_prompts() {
-    assert_eq!(AssemblyPanelKind::ALL.len(), 11);
+    use oblikovati_command_core::ToolLaunchMode;
+    assert_eq!(AssemblyPanelKind::ALL.len(), 14);
     for &kind in AssemblyPanelKind::ALL {
         assert_eq!(
             AssemblyPanelKind::from_command_id(kind.command_id()),
@@ -13,6 +14,12 @@ fn all_assembly_panel_kinds_round_trip_command_ids_and_expose_prompts() {
         );
         assert!(!kind.title().is_empty());
         assert!(!kind.viewport_prompt().is_empty());
+        let spec = kind.default_panel_spec(ToolLaunchMode::Create);
+        assert!(!spec.sections.is_empty(), "{kind:?} must have sections");
+        assert!(
+            spec.sections.iter().any(|s| !s.controls.is_empty()),
+            "{kind:?} must have populated controls"
+        );
     }
     assert_eq!(AssemblyPanelKind::from_command_id("Assembly.Unknown"), None);
 }

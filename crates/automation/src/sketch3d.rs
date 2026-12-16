@@ -114,7 +114,12 @@ pub(crate) fn apply<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFil
             let extras = advanced::parse_edit_helix_extras(request)?;
             advanced::edit_helix(files, decoded, extras)
         }
-        METHOD_SKETCH3_D_INCLUDE => advanced::include(files, crate::decode(method, request)?),
+        METHOD_SKETCH3_D_INCLUDE => advanced::include(
+            files,
+            part_update,
+            part_topology,
+            crate::decode(method, request)?,
+        ),
         METHOD_SKETCH3_D_INCLUDE_SKETCH => {
             advanced::include_sketch(files, crate::decode(method, request)?)
         }

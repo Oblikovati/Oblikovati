@@ -73,7 +73,7 @@ fn sketch3d_ribbon_active(world: &mut BddWorld) {
 #[when("the user clicks Command Search and types \"Construction\"")]
 fn click_command_search_and_type_construction(world: &mut BddWorld) {
     world
-        .click_widget("Command Search")
+        .click_widget("Search Commands")
         .expect("click Command Search");
     let reply = world
         .client()
@@ -121,8 +121,7 @@ fn search_shows_construction_surfaces(world: &mut BddWorld) {
 
 #[then("the \"Sketch > Format > Construction\" result appears disabled")]
 fn search_shows_disabled_2d_construction(world: &mut BddWorld) {
-    assert!(world.sketch.active_sketch_index.is_none());
-    assert!(!world.shell.last_search_hits.is_empty());
+    super::shared_live::assert_search_hit_disabled(world, "Construction", "Sketch.Construction");
 }
 
 #[then("the active 3D sketch remains visible without geometry changes")]
@@ -146,7 +145,6 @@ fn active_3d_sketch_unchanged(world: &mut BddWorld) {
 fn straight_segment_solid_purple_unselected(world: &mut BddWorld) {
     let sid = ensure_active_sketch3d(world, None);
     add_line_3d(world, sid, [0.0, 0.0, 0.0], [5.0, 0.0, 0.0], false);
-    world.sketch.selected_entities.clear();
 }
 
 #[when("the user clicks Construction in the 3D Sketch ribbon's Format panel")]
@@ -224,7 +222,6 @@ fn active_sketch_has_construction_arc(world: &mut BddWorld) {
 #[given("the user clears the selection in empty viewport space")]
 fn clear_selection_in_empty_space(world: &mut BddWorld) {
     click_viewport_offset(world, -120, -120);
-    world.sketch.selected_entities.clear();
 }
 
 #[when("the user clicks the arc")]
@@ -239,7 +236,7 @@ fn click_curve_body(world: &mut BddWorld) {
 #[then("the marking menu shows Construction checked")]
 #[then("the marking menu shows Construction checked and offers Display Curvature")]
 fn marking_menu_shows_construction_checked(world: &mut BddWorld) {
-    assert_accessible_contains(world, "Construction");
+    super::shared_live::assert_widget_checked(world, "Construction");
 }
 
 #[then("the context list offers Display Curvature")]
@@ -298,7 +295,7 @@ fn spline_context_convert_and_insert_vertex(world: &mut BddWorld) {
 
 #[then("Polygon Visibility is checked in the context list")]
 fn polygon_visibility_checked(world: &mut BddWorld) {
-    assert_accessible_contains(world, "Polygon Visibility");
+    super::shared_live::assert_widget_checked(world, "Polygon Visibility");
 }
 
 #[given("the active 3D sketch contains a line constrained Parallel to the X axis")]

@@ -98,11 +98,13 @@ fn given_select_handle_constraint_only_step(world: &mut BddWorld) {
     click_viewport(world, -20, -30);
 }
 
-#[given(regex = r"^the (handle constraint|handle|endpoint) is the only selected object$")]
+#[given(
+    regex = r"^the (handle constraint|spline handle|handle|endpoint) is the only selected object$"
+)]
 fn given_select_interp_first_entity(world: &mut BddWorld, entity: String) {
     match entity.as_str() {
         "handle constraint" => click_viewport(world, -20, -30),
-        "handle" => click_viewport(world, -10, -25),
+        "handle" | "spline handle" => click_viewport(world, -10, -25),
         "endpoint" => click_viewport(world, 40, 0),
         other => panic!("unexpected spline entity {other:?}"),
     }
@@ -122,7 +124,9 @@ fn when_click_separated_handle_line(world: &mut BddWorld) {
     click_viewport(world, -10, -25);
 }
 
-#[then(regex = r"^the (handle constraint|endpoint|handle) is the only selected object$")]
+#[then(
+    regex = r"^the (handle constraint|endpoint|spline handle|handle) is the only selected object$"
+)]
 fn then_assert_interp_sole_selection(world: &mut BddWorld, expected: String) {
     verify_frame(
         world,
@@ -137,7 +141,7 @@ fn then_spline_curve_not_selected(world: &mut BddWorld) {
 
 #[then("the Construction control is checked")]
 fn then_construction_control_checked(world: &mut BddWorld) {
-    assert_a11y_contains(world, "Construction");
+    crate::steps::sketch3d::shared_live::assert_widget_checked(world, "Construction");
 }
 
 #[then("the spline and its handle remain in place")]

@@ -257,6 +257,7 @@ impl FolderBrowser {
             .auto_select_all(true)
             .enter_returns_true(true)
             .build();
+        crate::accessibility::record_input(ui, label, true);
         ui.same_line();
         let up = crate::widget_abi::button(ui, "Up", [0.; 2]);
         ui.same_line();
@@ -394,10 +395,13 @@ pub(crate) fn file_name_field_focused(ui: &Ui, name: &mut String, focus: bool) -
         ui.set_keyboard_focus_here();
     }
     ui.set_next_item_width(-1.);
-    ui.input_text("##file-name", name)
+    let entered = ui
+        .input_text("##file-name", name)
         .auto_select_all(true)
         .enter_returns_true(true)
-        .build()
+        .build();
+    crate::accessibility::record_input(ui, "File name", true);
+    entered
 }
 /// Draw the file type list; example: `file_type_field(ui, &types, &mut draft.file_type)`.
 pub(crate) fn file_type_field(ui: &Ui, types: &FileTypeList, file_type: &mut usize) {
@@ -405,7 +409,11 @@ pub(crate) fn file_type_field(ui: &Ui, types: &FileTypeList, file_type: &mut usi
     ui.text("Files of type");
     ui.same_line_with_pos(110.);
     ui.set_next_item_width(-1.);
-    ui.combo_simple_string("##file-type", file_type, &types.labels());
+    let labels = types.labels();
+    ui.combo_simple_string("##file-type", file_type, &labels);
+    if let Some(current) = labels.get(*file_type) {
+        crate::accessibility::record_list_item(ui, current, true);
+    }
 }
 /// Escape cancels a dialog only when no list or nested dialog inside it took that press.
 #[derive(Default)]

@@ -163,7 +163,8 @@ impl AssemblySimplifyDialogState {
             ui.set_next_item_width(-1.0);
             ui.input_text("##asm-simplify-max-diagonal", &mut self.max_diagonal_text)
                 .build();
-            crate::accessibility::record_input(ui, "Max. Diagonal", true);
+            let diag_label = format!("Max. Diagonal: {}", self.max_diagonal_text);
+            crate::accessibility::record_input(ui, &diag_label, true);
         }
         let total = summary.total();
         let excluded = summary.excluded_count(

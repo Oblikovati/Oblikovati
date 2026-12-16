@@ -31,8 +31,10 @@ fn ensure_created_components_dir(world: &BddWorld) -> String {
 fn set_dialog_location(world: &mut BddWorld) {
     let dir = ensure_created_components_dir(world);
     let _ = click_widget_live(world, "New File Location");
-    let _ = world.key_combo(&[0xffe3], 0x0061);
-    let _ = world.tap_key("BackSpace");
+    world
+        .key_combo(&[0xffe3], 0x0061)
+        .expect("select all in New File Location");
+    world.tap_key("BackSpace").expect("clear New File Location");
     world.type_text(&dir).expect("type component file location");
 }
 

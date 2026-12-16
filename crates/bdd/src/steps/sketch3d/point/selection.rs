@@ -53,12 +53,14 @@ fn then_selected_marker_blue_and_cross(world: &mut BddWorld) {
 #[then("the marking menu shows Center Point checked and offers 3D Transform")]
 fn then_marking_menu_shows_checked_center_point_and_3d_transform(world: &mut BddWorld) {
     assert_a11y_contains(world, "3D Transform");
-    assert_a11y_contains(world, "Center Point");
+    crate::steps::sketch3d::shared_live::assert_widget_checked(world, "Center Point");
 }
 
 #[when("the user clicks Center Point in the marking menu")]
 fn when_click_center_point_in_marking_menu(world: &mut BddWorld) {
-    click_control(world, "Center Point");
+    world
+        .click_widget_with_role("Center Point", "check box")
+        .expect("click Center Point in marking menu");
 }
 
 #[then("the selected marker becomes a small blue square at the same viewport position")]

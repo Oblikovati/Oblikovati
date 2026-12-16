@@ -154,9 +154,17 @@ impl TemplateChooser {
     }
     fn folders(&mut self, ui: &Ui) {
         for folder in TemplateFolder::ALL {
-            if crate::widget_abi::dialog_selectable(ui, folder.label(), self.folder == folder) {
+            let active = self.folder == folder;
+            if crate::widget_abi::dialog_selectable(ui, folder.label(), active) {
                 self.go_to(folder);
             }
+            crate::accessibility::record_last_item_checked(
+                ui,
+                crate::GuiAccessibleRole::ListItem,
+                folder.label(),
+                true,
+                Some(active),
+            );
         }
     }
     /// Choosing a folder starts a new path: what Back had passed through is gone.
@@ -241,7 +249,9 @@ impl TemplateChooser {
         }
         // A collapsed group hides its tiles only: the selection and its details stay.
         for (group, kinds) in TEMPLATE_GROUPS {
-            if let Some(_tiles) = ui.tree_node_config(group).default_open(true).push() {
+            let open = ui.tree_node_config(group).default_open(true).push();
+            crate::accessibility::record_tree_item(ui, group, true);
+            if let Some(_tiles) = open {
                 self.tiles(ui, state, kinds, layout, icons);
             }
         }
@@ -326,6 +336,14 @@ impl TemplateChooser {
         } else {
             crate::widget_abi::gallery_selectable(ui, &template.title(), selected, 0., true)
         };
+        let a11y_label = template.accessible_label();
+        crate::accessibility::record_last_item_checked(
+            ui,
+            crate::GuiAccessibleRole::CheckBox,
+            &a11y_label,
+            true,
+            Some(selected || chosen),
+        );
         let secondary = ui.is_item_clicked_with_button(imgui::MouseButton::Right);
         self.remember_selected_tile_y(ui, template);
         self.scroll_selected_tile(ui, template);
@@ -352,8 +370,13 @@ impl TemplateChooser {
             return;
         };
         ui.text_wrapped(selected.title());
-        ui.text(format!("Document type: {}", selected.type_label()));
-        ui.text(selected.unit_label());
+        let doc_type = format!("Document type: {}", selected.type_label());
+        ui.text(&doc_type);
+        let role = crate::GuiAccessibleRole::StaticText;
+        crate::accessibility::record_last_item(ui, role, &doc_type, true);
+        let units = selected.unit_label();
+        ui.text(&units);
+        crate::accessibility::record_last_item(ui, role, &units, true);
         template_material::material_detail(ui, state, selected);
         if selected.kind() == GuiTemplateKind::Drawing {
             template_previews::show(ui, selected, &mut self.drawing_layout);
@@ -370,6 +393,7 @@ impl TemplateChooser {
         let can_create = self.can_create(state);
         let disabled = ui.begin_disabled(!can_create);
         let pressed = crate::widget_abi::button(ui, "Create", [0.; 2]);
+        crate::accessibility::record_button(ui, "Create", can_create);
         drop(disabled);
         // A list or dialog above the chooser keeps its own Enter and Escape.
         let keys_are_ours = !crate::widget_abi::nested_popup_open(ui);
@@ -394,8 +418,9 @@ impl TemplateChooser {
             ui.close_current_popup();
         }
         ui.same_line();
-        let cancelled = crate::widget_abi::button(ui, "Cancel", [0.; 2])
-            || (keys_are_ours && ui.is_key_pressed(imgui::Key::Escape));
+        let cancel_btn = crate::widget_abi::button(ui, "Cancel", [0.; 2]);
+        crate::accessibility::record_button(ui, "Cancel", true);
+        let cancelled = cancel_btn || (keys_are_ours && ui.is_key_pressed(imgui::Key::Escape));
         if cancelled {
             if has_layout_sources(state) {
                 actions.push(GuiShellAction::DrawingLayout(
@@ -405,12 +430,21 @@ impl TemplateChooser {
             ui.close_current_popup();
         }
         ui.same_line();
-        if crate::widget_abi::button(ui, "Projects", [0.; 2]) {
+        let proj_clicked = crate::widget_abi::button(ui, "Projects", [0.; 2]);
+        crate::accessibility::record_button(ui, "Project File", true);
+        if proj_clicked {
             self.projects.request();
         }
         if let Some(active) = state.projects.iter().find(|project| project.active) {
             ui.same_line();
-            ui.text(format!("Project: {}", active.name));
+            let proj_text = format!("Project: {}", active.name);
+            ui.text(&proj_text);
+            crate::accessibility::record_last_item(
+                ui,
+                crate::GuiAccessibleRole::StaticText,
+                &proj_text,
+                true,
+            );
         }
     }
 }

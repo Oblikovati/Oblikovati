@@ -83,7 +83,6 @@ fn start_base_view(world: &mut BddWorld) {
 #[then("the software warns that the source document must be saved before placing a view")]
 fn verify_unsaved_warning(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Save Source Document");
-    world.drawing.active_dialog = Some("Save Source Document".into());
 }
 
 #[then("the warning offers to save the source or cancel")]
@@ -229,7 +228,6 @@ fn verify_projected_preview(world: &mut BddWorld) {
 fn confirm_drawing_view_form(world: &mut BddWorld) {
     let _ = click_widget_live(world, "OK");
     assert_widget_absent(world, "Drawing View");
-    world.drawing.active_dialog = None;
     refresh_drawing_state(world);
 }
 

@@ -133,6 +133,18 @@ pub(crate) fn set_model_reference(world: &mut BddWorld, relative: &str) -> Strin
 }
 
 pub(crate) fn ensure_base_view(world: &mut BddWorld, name: &str, x: f64, y: f64) -> String {
+    ensure_oriented_base_view(world, name, "front", 1.0, x, y)
+}
+
+/// Ensure a base view exists with the requested orientation and scale.
+pub(crate) fn ensure_oriented_base_view(
+    world: &mut BddWorld,
+    name: &str,
+    orientation: &str,
+    scale: f64,
+    x: f64,
+    y: f64,
+) -> String {
     ensure_drawing_document(world);
     if let Some(existing) = world.drawing.view_names.iter().find(|v| v.as_str() == name) {
         return existing.clone();
@@ -140,6 +152,17 @@ pub(crate) fn ensure_base_view(world: &mut BddWorld, name: &str, x: f64, y: f64)
     if world.drawing.model_reference.is_none() {
         set_model_reference(world, "fixtures/cad/cylinder-boss.opd");
     }
+    add_base_view_wire(world, name, orientation, scale, x, y)
+}
+
+fn add_base_view_wire(
+    world: &mut BddWorld,
+    name: &str,
+    orientation: &str,
+    scale: f64,
+    x: f64,
+    y: f64,
+) -> String {
     record_wire(world, "drawingViews.addBase");
     let added = world
         .client()
@@ -147,8 +170,8 @@ pub(crate) fn ensure_base_view(world: &mut BddWorld, name: &str, x: f64, y: f64)
         .drawing_views()
         .add_base(&AddBaseViewArgs {
             name: name.into(),
-            orientation: "front".into(),
-            scale: 1.0,
+            orientation: orientation.into(),
+            scale,
             center_xmm: x,
             center_ymm: y,
             ..Default::default()
@@ -231,6 +254,23 @@ pub(crate) fn wait_for_widget(world: &BddWorld, query: &str) -> A11yNode {
     }
 }
 
+pub(crate) fn wait_for_widget_enabled(world: &BddWorld, query: &str, expected: bool) -> A11yNode {
+    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
+    loop {
+        if let Ok(node) = world.find_widget(query)
+            && node.enabled == expected
+        {
+            return node;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "accessible widget {query:?} did not reach enabled={expected} within {WIDGET_WAIT_TIMEOUT:?} (current: {:?})",
+            world.find_widget(query)
+        );
+        std::thread::sleep(WIDGET_POLL_INTERVAL);
+    }
+}
+
 pub(crate) fn click_widget_live(world: &mut BddWorld, query: &str) -> A11yNode {
     let _ = wait_for_widget(world, query);
     world
@@ -279,4 +319,119 @@ pub(crate) fn expand_sheet_browser(world: &mut BddWorld) {
 
 pub(crate) fn capture_drawing_frame(world: &mut BddWorld, tag: &str) {
     capture_and_verify_vulkan_frame(world, tag);
+}
+
+pub(crate) use super::canvas_coords::{
+    click_until_any_widget, click_until_widget, right_click_until_widget, sheet_mm_to_screen,
+};
+
+pub(crate) fn find_bounds(
+    nodes: &[A11yNode],
+    pred: impl Fn(&A11yNode) -> bool,
+) -> Option<[i16; 4]> {
+    nodes.iter().find(|n| pred(n)).and_then(|n| n.bounds)
+}
+
+/// Click a popup menu item (`role == "list item"`) so it never collides with ribbon buttons.
+pub(crate) fn click_menu_item_live(world: &mut BddWorld, label: &str) {
+    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
+    while Instant::now() < deadline {
+        if let Some(pos) = find_menu_item_center(world, label) {
+            world.click_at(pos).expect("click menu item");
+            return;
+        }
+        std::thread::sleep(WIDGET_POLL_INTERVAL);
+    }
+    panic_missing_menu_item(world, label);
+}
+
+fn find_menu_item_center(world: &BddWorld, label: &str) -> Option<[i16; 2]> {
+    let nodes = world.query_widgets().ok()?;
+    let min_y = below_ribbon_y(world, &nodes);
+    nodes
+        .iter()
+        .find(|n| n.role == "list item" && n.name == label)
+        .or_else(|| {
+            nodes.iter().rfind(|n| {
+                n.role == "button" && n.name == label && n.bounds.is_some_and(|b| b[1] >= min_y)
+            })
+        })
+        .and_then(|n| n.center())
+}
+
+fn panic_missing_menu_item(world: &BddWorld, label: &str) -> ! {
+    let items: Vec<String> = world
+        .query_widgets()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|n| matches!(n.role.as_str(), "list item" | "menu item" | "dialog"))
+        .map(|n| format!("{}:{}", n.role, n.name))
+        .collect();
+    panic!("menu list item {label:?} did not appear within 3s; visible: {items:?}");
+}
+
+/// Click a dialog button or tab below the Ribbon (`role == "button" | "tab"`), polling up to 3s.
+pub(crate) fn click_dialog_button_live(world: &mut BddWorld, name: &str) {
+    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
+    while Instant::now() < deadline {
+        if let Some(pos) = find_dialog_button_center(world, name) {
+            world.click_at(pos).expect("click dialog button");
+            std::thread::sleep(Duration::from_millis(80));
+            return;
+        }
+        std::thread::sleep(WIDGET_POLL_INTERVAL);
+    }
+    panic!("dialog button {name:?} not found");
+}
+
+fn below_ribbon_y(world: &BddWorld, nodes: &[A11yNode]) -> i16 {
+    find_bounds(nodes, |n| n.name == "Ribbon")
+        .map(|r| r[1].saturating_add(r[3]))
+        .or_else(|| find_bounds(nodes, |n| n.name == "Drawing Sheet Canvas").map(|r| r[1]))
+        .unwrap_or_else(|| {
+            world
+                .shell
+                .os_window
+                .as_ref()
+                .map_or(140, |w| w.bounds[1].saturating_add(160))
+        })
+}
+
+fn find_dialog_button_center(world: &BddWorld, name: &str) -> Option<[i16; 2]> {
+    let nodes = world.query_widgets().ok()?;
+    let is_target =
+        |n: &A11yNode| matches!(n.role.as_str(), "button" | "tab" | "list item") && n.name == name;
+    if let Some(dlg_idx) = nodes.iter().position(|n| n.role == "dialog")
+        && let Some(hit) = nodes[dlg_idx + 1..].iter().rfind(|n| is_target(n))
+    {
+        return hit.center();
+    }
+    let min_y = below_ribbon_y(world, &nodes);
+    nodes
+        .into_iter()
+        .rfind(|n| is_target(n) && n.bounds.is_some_and(|b| b[1] >= min_y))
+        .and_then(|n| n.center())
+}
+
+/// Click a dialog checkbox matching `name`, polling up to 3s.
+pub(crate) fn click_dialog_checkbox_live(world: &mut BddWorld, name: &str) {
+    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
+    while Instant::now() < deadline {
+        if let Some(pos) = find_checkbox_center(world, name) {
+            world.click_at(pos).expect("click checkbox");
+            std::thread::sleep(Duration::from_millis(80));
+            return;
+        }
+        std::thread::sleep(WIDGET_POLL_INTERVAL);
+    }
+    panic!("checkbox {name:?} not found");
+}
+
+fn find_checkbox_center(world: &BddWorld, name: &str) -> Option<[i16; 2]> {
+    world
+        .query_widgets()
+        .ok()?
+        .into_iter()
+        .find(|n| n.role == "check box" && n.name.contains(name))
+        .and_then(|n| n.center())
 }

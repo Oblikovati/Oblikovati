@@ -57,7 +57,7 @@ fn given_axis_and_dim_visible(world: &mut BddWorld) {
 #[given("the user is editing that sketch with no sketch command active and no selection")]
 #[given("no sketch item is selected")]
 fn given_editing_3d_no_cmd(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
+    let sid = crate::steps::sketch3d::shared_live::ensure_active_sketch3d(world, None);
     let info = world
         .client()
         .expect("wire client")
@@ -65,7 +65,7 @@ fn given_editing_3d_no_cmd(world: &mut BddWorld) {
         .get(&Sketch3DArgs { sketch_index: sid })
         .expect("sketch3d.get");
     assert!(info.editing, "expected active 3D sketch editing");
-    click_viewport_offset(world, -120, -120);
+    click_viewport_offset(world, 140, 80);
 }
 
 #[given("the user clicks the first segment's dimension line")]
@@ -183,8 +183,13 @@ fn then_context_construction_and_show(world: &mut BddWorld) {
 #[when(
     regex = r"^the user clicks the (dimension line|left extension line) of the length dimension$"
 )]
-fn when_click_dim_component(world: &mut BddWorld, _comp: String) {
-    click_viewport_offset(world, 0, -50);
+fn when_click_dim_component(world: &mut BddWorld, comp: String) {
+    let dx = if comp == "left extension line" {
+        -18
+    } else {
+        0
+    };
+    click_viewport_offset(world, dx, -50);
 }
 
 #[when("the user presses Escape and clicks empty viewport space")]
@@ -223,7 +228,8 @@ fn then_relation_offers_hide(world: &mut BddWorld) {
 #[when(
     regex = r"^the user presses Escape, clicks the dimension (text|line) without a modifier, and right-clicks empty viewport space$"
 )]
-fn when_esc_click_dim_and_rclick(world: &mut BddWorld, _comp: String) {
+fn when_esc_click_dim_and_rclick(world: &mut BddWorld, comp: String) {
+    assert!(matches!(comp.as_str(), "text" | "line"), "comp {comp:?}");
     world.tap_key("Escape").expect("press Escape");
     click_viewport_offset(world, 0, -50);
     right_click_viewport_offset(world, -120, -120);

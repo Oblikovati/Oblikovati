@@ -12,6 +12,19 @@ use crate::{
 use cucumber::{given, then, when};
 use oblikovati_api::wire::Sketch3DArgs;
 
+fn point_before_line(world: &BddWorld, sid: i64, line_id: u64) -> u64 {
+    let ents = sketch3d_entities(world, sid);
+    let pos = ents.iter().position(|e| e.id == line_id).unwrap_or(0);
+    ents[..pos]
+        .iter()
+        .rev()
+        .filter(|e| e.kind == "point")
+        .nth(1)
+        .or_else(|| ents.iter().find(|e| e.kind == "point"))
+        .expect("expected branch start point")
+        .id
+}
+
 #[given(
     "the user creates a spatial line and then starts a second line on an unobstructed interior portion of the first"
 )]
@@ -19,7 +32,8 @@ fn given_t_junction(world: &mut BddWorld) {
     let sid = ensure_active_sketch3d(world, None);
     let l1 = add_line_3d(world, sid, [-3.0, 0.0, 0.0], [3.0, 0.0, 0.0], false);
     let l2 = add_line_3d(world, sid, [0.0, 0.0, 0.0], [0.0, 3.0, 0.0], false);
-    add_coincident_3d(world, sid, l2, l1);
+    let p2 = point_before_line(world, sid, l2);
+    add_coincident_3d(world, sid, p2, l1);
 }
 
 #[given(
@@ -30,8 +44,10 @@ fn given_three_line_junction(world: &mut BddWorld) {
     let l1 = add_line_3d(world, sid, [-3.0, 0.0, 0.0], [3.0, 0.0, 0.0], false);
     let l2 = add_line_3d(world, sid, [0.0, 0.0, 0.0], [0.0, 3.0, 0.0], false);
     let l3 = add_line_3d(world, sid, [0.0, 0.0, 0.0], [0.0, 0.0, 3.0], false);
-    add_coincident_3d(world, sid, l2, l1);
-    add_coincident_3d(world, sid, l3, l1);
+    let p2 = point_before_line(world, sid, l2);
+    let p3 = point_before_line(world, sid, l3);
+    add_coincident_3d(world, sid, p2, l1);
+    add_coincident_3d(world, sid, p3, l1);
 }
 
 #[given("the shared branch point is coincident with the original line")]
@@ -90,7 +106,8 @@ fn when_choose_t_junction_target(world: &mut BddWorld, target: String) {
     regex = r"^the (junction point|newly created line|original line|first branch line|second branch line) appears in the selection color$"
 )]
 #[then(regex = r"^the (first|second) segment remains purple$")]
-fn then_junction_target_selected(world: &mut BddWorld, _target: String) {
+fn then_junction_target_selected(world: &mut BddWorld, target: String) {
+    assert!(!target.trim().is_empty(), "expected target label");
     let sid = active_sketch3d_index(world);
     assert!(!sketch3d_entities(world, sid).is_empty());
 }

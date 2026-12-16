@@ -274,3 +274,79 @@ fn command_slices_tools_codec_and_wire_dispatch() {
     };
     assert_eq!(res.unwrap().occurrences().len(), 1);
 }
+
+#[test]
+fn wire_joint_origin_drive_preview_and_constraint_solve_update_state() {
+    use oblikovati_api::wire::*;
+    let mut doc = AssemblyDocument::new(DocumentId::new(66).unwrap(), "WireSolve");
+    let a = doc
+        .place_occurrence("A:1", "a.opd", identity_transform())
+        .unwrap();
+    let b = doc.place_occurrence("B:1", "b.opd", shift_x(10.0)).unwrap();
+    doc.set_occurrence_grounded(a, true).unwrap();
+
+    let add_joint = format!(
+        r#"{{"a":{{"occurrence":{a},"entity":"f1"}},"b":{{"occurrence":{b},"entity":"f2"}},"flip":false,"gap":0.0}}"#
+    );
+    let joint_res: AssemblyJointResult = serde_json::from_str(
+        &AssemblyCommandSlice::dispatch_wire(
+            &mut doc,
+            METHOD_ASSEMBLY_JOINTS_ADD_SLIDER,
+            &add_joint,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let set_origin = format!(
+        r#"{{"id":{},"which":1,"mode":"offset","xOffset":2.5,"yOffset":-1.5,"faceA":{{"occurrence":0,"entity":""}},"faceB":{{"occurrence":0,"entity":""}}}}"#,
+        joint_res.joint.id
+    );
+    let updated: AssemblyJointResult = serde_json::from_str(
+        &AssemblyCommandSlice::dispatch_wire(
+            &mut doc,
+            METHOD_ASSEMBLY_JOINTS_SET_ORIGIN,
+            &set_origin,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(updated.joint.origin_one_mode, "offset");
+    assert!((updated.joint.origin_one_x_offset - 2.5).abs() < 1e-9);
+    assert!((updated.joint.origin_one_y_offset + 1.5).abs() < 1e-9);
+
+    let drive_json = format!(
+        r#"{{"joint":{},"settings":{{"variable":"linear","start":0.0,"end":-12.0,"step":2.0,"repetitionCount":1,"repetitionStartEndStart":false,"collisionDetection":true}}}}"#,
+        joint_res.joint.id
+    );
+    let drive: DriveResult = serde_json::from_str(
+        &AssemblyCommandSlice::dispatch_wire(&mut doc, METHOD_ASSEMBLY_DRIVE_PREVIEW, &drive_json)
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(drive.stopped_by_collision);
+    assert_eq!(drive.stopped_at_step, 5);
+    let frames = drive.frames.unwrap();
+    assert_ne!(
+        frames[0].placements.as_ref().unwrap()[1].transform.cells[3],
+        frames[1].placements.as_ref().unwrap()[1].transform.cells[3]
+    );
+
+    let add_mate = format!(
+        r#"{{"a":{{"occurrence":{a},"entity":"f1"}},"b":{{"occurrence":{b},"entity":"f2"}},"offset":5.0,"solution":"opposed"}}"#
+    );
+    let _ = AssemblyCommandSlice::dispatch_wire(
+        &mut doc,
+        METHOD_ASSEMBLY_CONSTRAINTS_ADD_MATE,
+        &add_mate,
+    )
+    .unwrap();
+    let before_z = doc.find_occurrence(b).unwrap().placement().unwrap().cells[11];
+    let health: AssemblyHealthResult = serde_json::from_str(
+        &AssemblyCommandSlice::dispatch_wire(&mut doc, METHOD_ASSEMBLY_CONSTRAINTS_SOLVE, "{}")
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(health.converged);
+    let after_z = doc.find_occurrence(b).unwrap().placement().unwrap().cells[11];
+    assert!((after_z - (before_z - 5.0)).abs() < 1e-9);
+}

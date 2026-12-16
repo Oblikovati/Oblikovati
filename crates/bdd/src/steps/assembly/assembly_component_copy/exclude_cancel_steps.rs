@@ -181,9 +181,13 @@ fn user_cancels_dialog(world: &mut BddWorld) {
 #[when("the user replaces the File Name rule with SharedCopy and leaves the field")]
 fn replaces_file_name_rule_shared_copy(world: &mut BddWorld) {
     let _ = click_widget_live(world, "File Name");
-    let _ = world.tap_key("End");
+    world
+        .tap_key("End")
+        .expect("move cursor to end of File Name");
     for _ in 0..32 {
-        let _ = world.tap_key("BackSpace");
+        world
+            .tap_key("BackSpace")
+            .expect("clear File Name via BackSpace");
     }
     world
         .type_text("SharedCopy")

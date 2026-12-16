@@ -2,6 +2,9 @@
 //! Declarative Assembly property panel catalog and viewport pick interaction hooks
 //! wired from `DesktopRuntime` (#4302).
 
+use super::assembly_panel_specs::build_assembly_panel_spec;
+use oblikovati_command_core::{PropertyPanelSpec, ToolLaunchMode};
+
 /// Declarative Assembly property panel kinds wired to `DesktopRuntime` launch, viewport picks,
 /// and commit/cancel lifecycle (#4302).
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -17,6 +20,9 @@ pub enum AssemblyPanelKind {
     FreeRotate,
     Replace,
     Shrinkwrap,
+    InPlaceEdit,
+    Simplify,
+    ExpressMode,
 }
 
 const ASSEMBLY_PANEL_META: &[(AssemblyPanelKind, &str, &str, &str)] = &[
@@ -86,6 +92,24 @@ const ASSEMBLY_PANEL_META: &[(AssemblyPanelKind, &str, &str, &str)] = &[
         "Shrinkwrap",
         "Select components to include in shrinkwrap envelope",
     ),
+    (
+        AssemblyPanelKind::InPlaceEdit,
+        "Assembly.InPlaceEdit",
+        "In-Place Edit",
+        "Select component to edit in place or return to parent",
+    ),
+    (
+        AssemblyPanelKind::Simplify,
+        "Assembly.Simplify",
+        "Simplify Assembly",
+        "Configure envelope, feature removal, and output options",
+    ),
+    (
+        AssemblyPanelKind::ExpressMode,
+        "Assembly.ExpressMode",
+        "Express Mode",
+        "Configure express view threshold and full load options",
+    ),
 ];
 
 const _: () = assert!(ASSEMBLY_PANEL_META.len() == AssemblyPanelKind::ALL.len());
@@ -104,6 +128,9 @@ impl AssemblyPanelKind {
         Self::FreeRotate,
         Self::Replace,
         Self::Shrinkwrap,
+        Self::InPlaceEdit,
+        Self::Simplify,
+        Self::ExpressMode,
     ];
 
     /// Canonical command ID for this assembly panel.
@@ -151,6 +178,19 @@ impl AssemblyPanelKind {
     /// ```
     pub const fn viewport_prompt(self) -> &'static str {
         ASSEMBLY_PANEL_META[self as usize].3
+    }
+
+    /// Build a populated [`PropertyPanelSpec`] with controls for this assembly panel.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::ToolLaunchMode;
+    /// use oblikovati_gui::AssemblyPanelKind;
+    /// let spec = AssemblyPanelKind::Simplify.default_panel_spec(ToolLaunchMode::Create);
+    /// assert!(!spec.sections.is_empty());
+    /// ```
+    pub fn default_panel_spec(self, mode: ToolLaunchMode) -> PropertyPanelSpec {
+        build_assembly_panel_spec(self, mode)
     }
 }
 

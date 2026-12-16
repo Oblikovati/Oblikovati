@@ -5,8 +5,9 @@ use super::*;
 use crate::spatial_sketch::{
     SpatialAxis, SpatialSketchAxisConstraint, SpatialSketchCoincident,
     SpatialSketchColinearConstraint, SpatialSketchEqualConstraint, SpatialSketchFixConstraint,
-    SpatialSketchParallelConstraint, SpatialSketchPerpendicularConstraint, SpatialSketchRecipe,
-    SpatialSketchSmoothConstraint, SpatialSketchTangentConstraint,
+    SpatialSketchOnFaceConstraint, SpatialSketchParallelConstraint,
+    SpatialSketchPerpendicularConstraint, SpatialSketchRecipe, SpatialSketchSmoothConstraint,
+    SpatialSketchTangentConstraint, project_point_onto_plane,
 };
 use oblikovati_api::types::*;
 
@@ -100,10 +101,11 @@ fn axis_kind(axis: SpatialAxis) -> Geometric3DConstraintKind {
 pub(super) fn add(
     sketches: &mut DocumentSketches,
     ids: &mut RecipeIdAllocator,
+    host: &SpatialHostContext,
     request: AddSketch3DConstraintArgs,
 ) -> Result<Vec<u8>, Error> {
     let mut recipe = spatial_at(sketches, request.sketch_index)?.recipe();
-    add_constraint_to_recipe(&mut recipe, ids, &request)?;
+    add_constraint_to_recipe(&mut recipe, ids, host, &request)?;
     let updated = SpatialSketch::from_recipe(&recipe).map_err(Error)?;
     let index = wire_count(enumerate_constraints(&updated)?.len().saturating_sub(1))?;
     let dof = analyze_dof(&updated)?.dof;
@@ -118,12 +120,16 @@ pub(super) fn add(
 fn add_constraint_to_recipe(
     recipe: &mut SpatialSketchRecipe,
     ids: &mut RecipeIdAllocator,
+    host: &SpatialHostContext,
     request: &AddSketch3DConstraintArgs,
 ) -> Result<(), Error> {
     let refs = request.entities.as_deref().unwrap_or(&[]);
     let cid = alloc_entity_id(ids)?;
     if let Some(axis) = parse_axis_kind(&request.kind) {
         return push_axis(recipe, cid, refs, &request.kind, axis);
+    }
+    if request.kind == GEO3_D_ON_FACE.0.as_ref() {
+        return push_on_face(recipe, cid, refs, &request.face_ref, host);
     }
     if add_basic_constraint(recipe, cid, &request.kind, refs)? {
         return Ok(());
@@ -149,6 +155,30 @@ fn parse_axis_kind(kind: &str) -> Option<SpatialAxis> {
     }
 }
 
+fn push_on_face(
+    recipe: &mut SpatialSketchRecipe,
+    id: SketchEntityId,
+    refs: &[u64],
+    face_ref: &str,
+    host: &SpatialHostContext,
+) -> Result<(), Error> {
+    let pt_id = SketchEntityId(require_one(GEO3_D_ON_FACE.0.as_ref(), refs)?);
+    let plane = host_context::resolve_plane_frame(face_ref, host)?;
+    if let Some(pt) = recipe.points.iter_mut().find(|p| p.id == pt_id) {
+        pt.position =
+            project_point_onto_plane(pt.position, plane.origin, plane.normal).map_err(Error)?;
+    }
+    recipe
+        .on_face_constraints
+        .push(SpatialSketchOnFaceConstraint {
+            id,
+            point: pt_id,
+            face_index: plane.face_index,
+            hidden: false,
+        });
+    Ok(())
+}
+
 fn add_basic_constraint(
     recipe: &mut SpatialSketchRecipe,
     id: SketchEntityId,
@@ -156,48 +186,60 @@ fn add_basic_constraint(
     refs: &[u64],
 ) -> Result<bool, Error> {
     if kind == GEO3_D_COINCIDENT.0.as_ref() {
-        let [a, b] = require_two(kind, refs)?;
-        recipe.constraints.push(SpatialSketchCoincident {
-            id,
-            point: SketchEntityId(a),
-            curve: SketchEntityId(b),
-            hidden: false,
-            external_sketch: None,
-        });
+        push_coincident(recipe, id, require_two(kind, refs)?);
         return Ok(true);
     }
     if kind == GEO3_D_GROUND.0.as_ref() {
-        let e = require_one(kind, refs)?;
-        recipe.fix_constraints.push(SpatialSketchFixConstraint {
-            id,
-            entity: SketchEntityId(e),
-            hidden: false,
-        });
+        push_fix(recipe, id, require_one(kind, refs)?);
         return Ok(true);
     }
     if kind == GEO3_D_COLLINEAR.0.as_ref() {
-        let [a, b] = require_two(kind, refs)?;
-        recipe
-            .colinear_constraints
-            .push(SpatialSketchColinearConstraint {
-                id,
-                first_line: SketchEntityId(a),
-                second_line: SketchEntityId(b),
-                hidden: false,
-            });
+        push_colinear(recipe, id, require_two(kind, refs)?);
         return Ok(true);
     }
     if kind == GEO3_D_EQUAL.0.as_ref() {
-        let [a, b] = require_two(kind, refs)?;
-        recipe.equal_constraints.push(SpatialSketchEqualConstraint {
-            id,
-            first_entity: SketchEntityId(a),
-            second_entity: SketchEntityId(b),
-            hidden: false,
-        });
+        push_equal(recipe, id, require_two(kind, refs)?);
         return Ok(true);
     }
     Ok(false)
+}
+
+fn push_coincident(recipe: &mut SpatialSketchRecipe, id: SketchEntityId, [a, b]: [u64; 2]) {
+    recipe.constraints.push(SpatialSketchCoincident {
+        id,
+        point: SketchEntityId(a),
+        curve: SketchEntityId(b),
+        hidden: false,
+        external_sketch: None,
+    });
+}
+
+fn push_fix(recipe: &mut SpatialSketchRecipe, id: SketchEntityId, entity: u64) {
+    recipe.fix_constraints.push(SpatialSketchFixConstraint {
+        id,
+        entity: SketchEntityId(entity),
+        hidden: false,
+    });
+}
+
+fn push_colinear(recipe: &mut SpatialSketchRecipe, id: SketchEntityId, [a, b]: [u64; 2]) {
+    recipe
+        .colinear_constraints
+        .push(SpatialSketchColinearConstraint {
+            id,
+            first_line: SketchEntityId(a),
+            second_line: SketchEntityId(b),
+            hidden: false,
+        });
+}
+
+fn push_equal(recipe: &mut SpatialSketchRecipe, id: SketchEntityId, [a, b]: [u64; 2]) {
+    recipe.equal_constraints.push(SpatialSketchEqualConstraint {
+        id,
+        first_entity: SketchEntityId(a),
+        second_entity: SketchEntityId(b),
+        hidden: false,
+    });
 }
 
 fn add_pair_constraint(
@@ -207,45 +249,54 @@ fn add_pair_constraint(
     refs: &[u64],
 ) -> Result<(), Error> {
     if kind == GEO3_D_PARALLEL.0.as_ref() {
-        let [a, b] = require_two(kind, refs)?;
-        recipe
-            .parallel_constraints
-            .push(SpatialSketchParallelConstraint {
-                id,
-                first_line: SketchEntityId(a),
-                second_line: SketchEntityId(b),
-                hidden: false,
-            });
+        push_parallel(recipe, id, require_two(kind, refs)?);
         return Ok(());
     }
     if kind == GEO3_D_PERPENDICULAR.0.as_ref() {
-        let [a, b] = require_two(kind, refs)?;
-        recipe
-            .perpendicular_constraints
-            .push(SpatialSketchPerpendicularConstraint {
-                id,
-                first_line: SketchEntityId(a),
-                second_line: SketchEntityId(b),
-                hidden: false,
-            });
+        push_perpendicular(recipe, id, require_two(kind, refs)?);
         return Ok(());
     }
     if kind == GEO3_D_TANGENT.0.as_ref() {
-        let [a, b] = require_two(kind, refs)?;
-        let (spline, connected_curve) = order_spline_pair(recipe, a, b)?;
-        recipe
-            .tangent_constraints
-            .push(SpatialSketchTangentConstraint {
-                id,
-                spline,
-                connected_curve,
-                hidden: false,
-            });
-        return Ok(());
+        return push_spline_relation(recipe, id, require_two(kind, refs)?, false);
     }
     if kind == GEO3_D_SMOOTH.0.as_ref() {
-        let [a, b] = require_two(kind, refs)?;
-        let (spline, connected_curve) = order_spline_pair(recipe, a, b)?;
+        return push_spline_relation(recipe, id, require_two(kind, refs)?, true);
+    }
+    Err(Error(format!(
+        "sketch3d.addConstraint: unsupported kind {kind:?} (expected coincident|ground|collinear|equal|parallel|perpendicular|tangent|smooth|onFace|parallelTo*)"
+    )))
+}
+
+fn push_parallel(recipe: &mut SpatialSketchRecipe, id: SketchEntityId, [a, b]: [u64; 2]) {
+    recipe
+        .parallel_constraints
+        .push(SpatialSketchParallelConstraint {
+            id,
+            first_line: SketchEntityId(a),
+            second_line: SketchEntityId(b),
+            hidden: false,
+        });
+}
+
+fn push_perpendicular(recipe: &mut SpatialSketchRecipe, id: SketchEntityId, [a, b]: [u64; 2]) {
+    recipe
+        .perpendicular_constraints
+        .push(SpatialSketchPerpendicularConstraint {
+            id,
+            first_line: SketchEntityId(a),
+            second_line: SketchEntityId(b),
+            hidden: false,
+        });
+}
+
+fn push_spline_relation(
+    recipe: &mut SpatialSketchRecipe,
+    id: SketchEntityId,
+    [a, b]: [u64; 2],
+    smooth: bool,
+) -> Result<(), Error> {
+    let (spline, connected_curve) = order_spline_pair(recipe, a, b)?;
+    if smooth {
         recipe
             .smooth_constraints
             .push(SpatialSketchSmoothConstraint {
@@ -254,11 +305,17 @@ fn add_pair_constraint(
                 connected_curve,
                 hidden: false,
             });
-        return Ok(());
+    } else {
+        recipe
+            .tangent_constraints
+            .push(SpatialSketchTangentConstraint {
+                id,
+                spline,
+                connected_curve,
+                hidden: false,
+            });
     }
-    Err(Error(format!(
-        "sketch3d.addConstraint: unsupported kind {kind:?}"
-    )))
+    Ok(())
 }
 
 fn push_axis(
@@ -289,9 +346,9 @@ fn order_spline_pair(
     } else if is_spline(b) {
         Ok((SketchEntityId(b), SketchEntityId(a)))
     } else {
-        Err(Error(
-            "sketch3d.addConstraint: tangent/smooth requires at least one spline".into(),
-        ))
+        Err(Error(format!(
+            "sketch3d.addConstraint: tangent/smooth entities [{a}, {b}] contain no spline (expected at least one spline id)"
+        )))
     }
 }
 
@@ -322,7 +379,7 @@ pub(super) fn delete(
     let mut recipe = spatial_at(sketches, request.sketch_index)?.recipe();
     let target = usize::try_from(request.constraint_index).map_err(|_| {
         Error(format!(
-            "sketch3d.deleteConstraint: index {} out of range",
+            "sketch3d.deleteConstraint: index {} out of range (expected >= 0)",
             request.constraint_index
         ))
     })?;
@@ -332,30 +389,41 @@ pub(super) fn delete(
     encode_reply(&OKResult { ok: true })
 }
 
-fn remove_constraint_at(recipe: &mut SpatialSketchRecipe, mut idx: usize) -> Result<(), Error> {
-    macro_rules! try_remove {
-        ($vec:expr) => {
-            if idx < $vec.len() {
-                $vec.remove(idx);
-                return Ok(());
-            }
-            idx -= $vec.len();
-        };
-    }
-    try_remove!(recipe.constraints);
-    try_remove!(recipe.axis_constraints);
-    try_remove!(recipe.fix_constraints);
-    try_remove!(recipe.colinear_constraints);
-    try_remove!(recipe.equal_constraints);
-    try_remove!(recipe.parallel_constraints);
-    try_remove!(recipe.perpendicular_constraints);
-    try_remove!(recipe.tangent_constraints);
-    try_remove!(recipe.on_face_constraints);
-    if idx < recipe.smooth_constraints.len() {
-        recipe.smooth_constraints.remove(idx);
+fn remove_constraint_at(recipe: &mut SpatialSketchRecipe, idx: usize) -> Result<(), Error> {
+    let rem = match remove_from_basic(recipe, idx) {
+        Ok(()) => return Ok(()),
+        Err(rem) => rem,
+    };
+    if remove_from_pair(recipe, rem) {
         return Ok(());
     }
-    Err(Error(
-        "sketch3d.deleteConstraint: constraint index out of range".into(),
-    ))
+    Err(Error(format!(
+        "sketch3d.deleteConstraint: constraint index {idx} out of range (expected < total constraints)"
+    )))
+}
+
+fn remove_from_basic(recipe: &mut SpatialSketchRecipe, mut idx: usize) -> Result<(), usize> {
+    let removed = remove_vec(&mut recipe.constraints, &mut idx)
+        || remove_vec(&mut recipe.axis_constraints, &mut idx)
+        || remove_vec(&mut recipe.fix_constraints, &mut idx)
+        || remove_vec(&mut recipe.colinear_constraints, &mut idx)
+        || remove_vec(&mut recipe.equal_constraints, &mut idx);
+    if removed { Ok(()) } else { Err(idx) }
+}
+
+fn remove_from_pair(recipe: &mut SpatialSketchRecipe, mut idx: usize) -> bool {
+    remove_vec(&mut recipe.parallel_constraints, &mut idx)
+        || remove_vec(&mut recipe.perpendicular_constraints, &mut idx)
+        || remove_vec(&mut recipe.tangent_constraints, &mut idx)
+        || remove_vec(&mut recipe.on_face_constraints, &mut idx)
+        || remove_vec(&mut recipe.smooth_constraints, &mut idx)
+}
+
+fn remove_vec<T>(vec: &mut Vec<T>, idx: &mut usize) -> bool {
+    if *idx < vec.len() {
+        vec.remove(*idx);
+        return true;
+    }
+    *idx -= vec.len();
+    false
 }

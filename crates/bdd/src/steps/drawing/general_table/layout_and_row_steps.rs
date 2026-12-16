@@ -7,7 +7,7 @@ use super::{
 };
 use crate::{
     steps::drawing::{
-        general_dimension::sheet_coords::click_menu_item_live,
+        helpers::click_menu_item_live,
         helpers::{capture_drawing_frame, click_widget_live, wait_for_widget},
     },
     world::BddWorld,

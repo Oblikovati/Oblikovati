@@ -189,9 +189,17 @@ fn build_helix_view(
 
 pub(super) fn include<O: TransactionObserver, W: WorkspaceObserver, F: DocumentFiles>(
     files: &mut FileWorkspace<O, W, F>,
+    part_update: &mut Option<&mut dyn crate::PartUpdateAccess<O, W, F>>,
+    part_topology: &mut Option<&mut dyn crate::PartTopologyAccess<O, W, F>>,
     request: IncludeSketch3DArgs,
 ) -> Result<Vec<u8>, Error> {
     let document = active_host(files)?;
+    let brep_edges = super::surface_resolve::collect_brep_edge_segments(
+        files,
+        part_update,
+        part_topology,
+        document,
+    );
     let refs = request.refs.unwrap_or_default();
     let mut commands = files.commands(document).map_err(api_error)?;
     commands
@@ -203,7 +211,7 @@ pub(super) fn include<O: TransactionObserver, W: WorkspaceObserver, F: DocumentF
                 let mut created = Vec::new();
                 let mut healthy = true;
                 for reference in &refs {
-                    match resolve_3d_ref(reference) {
+                    match resolve_3d_ref(reference, &brep_edges) {
                         Some(Ref3D::Point(pos)) => {
                             let id = ids.allocate_sketch_entity().map_err(api_error)?;
                             recipe.points.push(SpatialSketchPoint { id, position: pos });
@@ -442,12 +450,27 @@ enum Ref3D {
     Segment([f64; 3], [f64; 3]),
 }
 
-fn resolve_3d_ref(reference: &str) -> Option<Ref3D> {
-    match reference {
-        "origin/point/center" => Some(Ref3D::Point([0.0, 0.0, 0.0])),
-        "origin/axis/x" => Some(Ref3D::Segment([0.0, 0.0, 0.0], [1.0, 0.0, 0.0])),
-        "origin/axis/y" => Some(Ref3D::Segment([0.0, 0.0, 0.0], [0.0, 1.0, 0.0])),
-        "origin/axis/z" => Some(Ref3D::Segment([0.0, 0.0, 0.0], [0.0, 0.0, 1.0])),
-        _ => None,
+fn resolve_3d_ref(reference: &str, brep_edges: &[([f64; 3], [f64; 3])]) -> Option<Ref3D> {
+    let trimmed = reference.trim();
+    match trimmed {
+        "origin/point/center" => return Some(Ref3D::Point([0.0, 0.0, 0.0])),
+        "origin/axis/x" => return Some(Ref3D::Segment([0.0, 0.0, 0.0], [1.0, 0.0, 0.0])),
+        "origin/axis/y" => return Some(Ref3D::Segment([0.0, 0.0, 0.0], [0.0, 1.0, 0.0])),
+        "origin/axis/z" => return Some(Ref3D::Segment([0.0, 0.0, 0.0], [0.0, 0.0, 1.0])),
+        _ => {}
     }
+    if let Some(rest) = trimmed
+        .strip_prefix("edge:")
+        .or_else(|| trimmed.strip_prefix("edge/"))
+    {
+        let idx: usize = rest.parse().ok()?;
+        let (a, b) = *brep_edges.get(idx)?;
+        return Some(Ref3D::Segment(a, b));
+    }
+    let rest = trimmed
+        .strip_prefix("vertex:")
+        .or_else(|| trimmed.strip_prefix("vertex/"))?;
+    let idx: usize = rest.parse().ok()?;
+    let (a, b) = *brep_edges.get(idx / 2)?;
+    Some(Ref3D::Point(if idx.is_multiple_of(2) { a } else { b }))
 }

@@ -47,7 +47,7 @@ fn add_dim_arc_3d(world: &BddWorld, sid: i64) {
 #[when("The MCAD Software clicks Command Search and types \"Dimension\"")]
 fn click_command_search_and_type_dimension(world: &mut BddWorld) {
     world
-        .click_widget("Command Search")
+        .click_widget("Search Commands")
         .expect("click Command Search");
     let reply = world
         .client()

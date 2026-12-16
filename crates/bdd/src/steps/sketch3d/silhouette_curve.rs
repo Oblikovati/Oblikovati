@@ -66,9 +66,15 @@ fn then_faces_selector_under_exclusion(world: &mut BddWorld) {
 }
 
 #[then("Exclude straight faces and Exclude internal faces are unchecked")]
+fn then_exclusion_checkboxes_unchecked(world: &mut BddWorld) {
+    super::shared_live::assert_widget_unchecked(world, "Exclude straight faces");
+    super::shared_live::assert_widget_unchecked(world, "Exclude internal faces");
+}
+
 #[then("both exclusion checkboxes are checked")]
-fn then_exclusion_checkboxes_visible(world: &mut BddWorld) {
-    assert_ui_contains(world, &["Exclude straight faces", "Exclude internal faces"]);
+fn then_exclusion_checkboxes_checked(world: &mut BddWorld) {
+    super::shared_live::assert_widget_checked(world, "Exclude straight faces");
+    super::shared_live::assert_widget_checked(world, "Exclude internal faces");
 }
 
 #[when("the user clicks Z Axis in the model browser as the direction")]
@@ -140,7 +146,6 @@ fn given_setup_created_silhouette_curve1(world: &mut BddWorld) {
         .expect("addSurfaceCurve(silhouette)");
     assert!(reply.healthy, "expected healthy silhouette curve");
     world.sketch.entity_count += 1;
-    world.sketch.active_dialog = None;
 }
 
 #[when("the user double-clicks Silhouette Curve1 in the model browser")]
@@ -148,7 +153,6 @@ fn when_double_click_silhouette_curve1_in_browser(world: &mut BddWorld) {
     world
         .double_click_widget("Silhouette Curve1")
         .expect("double-click Silhouette Curve1");
-    world.sketch.active_dialog = Some("Silhouette Curve".into());
 }
 
 #[when("the user clicks the Exclude straight faces checkbox")]
@@ -196,9 +200,7 @@ fn then_update_error_reports_part1_errors(world: &mut BddWorld) {
 
 #[then("Exclude straight faces remains checked")]
 fn then_exclude_straight_faces_remains_checked(world: &mut BddWorld) {
-    let _ = world
-        .find_widget("Exclude straight faces")
-        .expect("Exclude straight faces");
+    super::shared_live::assert_widget_checked(world, "Exclude straight faces");
 }
 
 #[then("the pre-existing solid and sketch geometry remain visible")]
@@ -212,5 +214,6 @@ fn then_preexisting_solid_and_sketch_remain_visible(world: &mut BddWorld) {
 
 #[then("Apply and OK become disabled")]
 fn then_apply_and_ok_become_disabled(world: &mut BddWorld) {
-    assert_ui_contains(world, &["Apply", "OK"]);
+    super::shared_live::assert_widget_disabled(world, "Apply");
+    super::shared_live::assert_widget_disabled(world, "OK");
 }

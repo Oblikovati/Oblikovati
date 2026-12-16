@@ -8,13 +8,11 @@ use super::{
 };
 use crate::{
     steps::drawing::{
-        general_dimension::sheet_coords::{
-            click_menu_item_live, click_until_widget, sheet_mm_to_screen,
-        },
         helpers::{
             assert_widget_absent, capture_drawing_frame, click_widget_live, ensure_base_view,
             ensure_drawing_document, list_views, set_model_reference, wait_for_widget,
         },
+        helpers::{click_menu_item_live, click_until_widget, sheet_mm_to_screen},
     },
     world::BddWorld,
 };

@@ -6,13 +6,11 @@ mod steps;
 
 use crate::{
     steps::drawing::{
-        general_dimension::sheet_coords::{
-            click_until_widget, right_click_until_widget, sheet_mm_to_screen,
-        },
         helpers::{
             assert_widget_absent, click_widget_live, ensure_base_view, ensure_drawing_document,
             list_annotations, list_views, open_ribbon_tab, refresh_drawing_state, wait_for_widget,
         },
+        helpers::{click_until_widget, right_click_until_widget, sheet_mm_to_screen},
     },
     world::BddWorld,
 };

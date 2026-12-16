@@ -10,8 +10,10 @@
 #![cfg_attr(test, allow(unused_crate_dependencies))]
 
 pub mod a11y;
+mod a11y_macos;
 pub mod areas;
 mod binary_locator;
+mod cucumber_runner;
 pub mod driver;
 mod driver_transport;
 pub mod input;
@@ -28,7 +30,11 @@ pub mod world;
 mod world_widgets;
 
 #[cfg(test)]
+mod report_tests;
+#[cfg(test)]
 mod unit_tests;
+#[cfg(test)]
+mod unit_tests_ext;
 
 pub use a11y::{
     A11yNode, collect_accessible_text, find_widget_by_name, parse_a11y_tree_json,
@@ -60,14 +66,8 @@ pub use world::{
     AssemblyBddState, BddWorld, DrawingBddState, PartBddState, ShellBddState, SketchBddState,
 };
 
-use cucumber::{
-    World as _, WriterExt as _,
-    gherkin::{Feature, Scenario},
-    writer,
-    writer::Stats,
-};
+use cucumber_runner::{canonical_or_owned, run_cucumber_targets, validate_cucumber_outcome};
 use std::{
-    fs::File,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
@@ -161,8 +161,25 @@ fn run_area_scenarios_for(
         &bin,
     )?;
     let after = inspect_checkout_revision(&checkout_root);
-    maybe_write_area_reports(report_dir.as_deref(), &run.report, &before, &after)?;
+    finalize_area_reports(report_dir.as_deref(), &run.report, &before, &after)?;
     run.error.map_or(Ok(()), Err)
+}
+
+fn finalize_area_reports(
+    report_dir: Option<&Path>,
+    summary: &BddRunReport,
+    before: &CheckoutRevisionState,
+    after: &CheckoutRevisionState,
+) -> Result<(), String> {
+    let source_changed = before != after;
+    maybe_write_area_reports(report_dir, summary, before, after, source_changed)?;
+    if source_changed {
+        return Err(format!(
+            "BDD scenario source checkout {} changed during run (before={before:?}, after={after:?}); results are invalid",
+            before.root.display()
+        ));
+    }
+    Ok(())
 }
 
 /// Run the fast step-binding diagnostic for `area`, writing `step-bindings.json` to `OBK_BDD_REPORTS`.
@@ -200,16 +217,26 @@ fn selected_ported_targets(
     let needle = scenario_filter
         .filter(|s| !s.trim().is_empty())
         .map(str::to_ascii_lowercase);
-    if matches!(area, BddArea::Drawing | BddArea::Assembly)
+    if area.runs_full_area()
+        || area.ported_scenarios().is_empty()
         || (area == BddArea::AdvancedSurfacing && area_dir.is_file())
     {
         return Ok(needle
             .map(|n| vec![(PathBuf::new(), n)])
             .unwrap_or_default());
     }
+    collect_matching_ported_targets(area_dir, area, scenario_filter, needle.as_deref())
+}
+
+fn collect_matching_ported_targets(
+    area_dir: &Path,
+    area: BddArea,
+    scenario_filter: Option<&str>,
+    needle: Option<&str>,
+) -> Result<Vec<(PathBuf, String)>, String> {
     let mut out = Vec::new();
     for entry in area.ported_scenarios() {
-        if let Some(target) = resolve_ported_entry(area_dir, area, entry, needle.as_deref())? {
+        if let Some(target) = resolve_ported_entry(area_dir, area, entry, needle)? {
             out.push(target);
         }
     }
@@ -257,14 +284,6 @@ struct AreaRunResult {
     error: Option<String>,
 }
 
-pub(crate) struct CucumberRunStats {
-    pub passed_steps: usize,
-    pub failed_steps: usize,
-    pub skipped_steps: usize,
-    pub parsing_errors: usize,
-    pub execution_has_failed: bool,
-}
-
 fn execute_area_run(
     area: BddArea,
     area_dir: &Path,
@@ -307,184 +326,17 @@ fn execute_area_run(
     Ok(AreaRunResult { report, error })
 }
 
-pub(crate) fn run_cucumber_targets(
-    feature_root: &Path,
-    targets: &[(PathBuf, String)],
-    shard: Option<(usize, usize)>,
-    report_dir: Option<&Path>,
-    provenance_err: &Arc<Mutex<Option<String>>>,
-    recorded_provenance: &Arc<Mutex<Vec<RecordedInput>>>,
-) -> Result<CucumberRunStats, String> {
-    let target_list: Vec<(PathBuf, String)> = targets
-        .iter()
-        .map(|(p, name)| (canonical_or_owned(p), name.clone()))
-        .collect();
-    if let Some(dir) = report_dir {
-        return run_cucumber_with_report_files(
-            feature_root,
-            dir,
-            target_list,
-            shard,
-            provenance_err,
-            recorded_provenance,
-        );
-    }
-    let writer = writer::Basic::stdout().summarized().normalized();
-    Ok(run_cucumber_with_writer(
-        feature_root,
-        target_list,
-        shard,
-        writer,
-        provenance_err,
-        recorded_provenance,
-    ))
-}
-
-fn run_cucumber_with_report_files(
-    feature_root: &Path,
-    report_dir: &Path,
-    targets: Vec<(PathBuf, String)>,
-    shard: Option<(usize, usize)>,
-    provenance_err: &Arc<Mutex<Option<String>>>,
-    recorded_provenance: &Arc<Mutex<Vec<RecordedInput>>>,
-) -> Result<CucumberRunStats, String> {
-    std::fs::create_dir_all(report_dir)
-        .map_err(|e| format!("create report dir {}: {e}", report_dir.display()))?;
-    let json_file = create_report_file(&report_dir.join("cucumber.json"))?;
-    let junit_file = create_report_file(&report_dir.join("junit.xml"))?;
-    let writer = writer::Basic::stdout()
-        .summarized()
-        .tee::<BddWorld, _>(writer::Json::for_tee(json_file))
-        .tee::<BddWorld, _>(writer::JUnit::for_tee(junit_file, 1))
-        .normalized();
-    Ok(run_cucumber_with_writer(
-        feature_root,
-        targets,
-        shard,
-        writer,
-        provenance_err,
-        recorded_provenance,
-    ))
-}
-
-fn run_cucumber_with_writer<W>(
-    feature_root: &Path,
-    targets: Vec<(PathBuf, String)>,
-    shard: Option<(usize, usize)>,
-    writer: W,
-    provenance_err: &Arc<Mutex<Option<String>>>,
-    recorded_provenance: &Arc<Mutex<Vec<RecordedInput>>>,
-) -> CucumberRunStats
-where
-    W: cucumber::Writer<BddWorld> + Stats<BddWorld> + writer::Normalized + 'static,
-    W::Cli: Default,
-{
-    let err_slot = Arc::clone(provenance_err);
-    let prov_slot = Arc::clone(recorded_provenance);
-    let runner = BddWorld::cucumber()
-        .max_concurrent_scenarios(1)
-        .with_writer(writer)
-        .with_default_cli()
-        .fail_on_skipped()
-        .after(move |_, _, _, _, world| {
-            finalize_world_fut(world, Arc::clone(&err_slot), Arc::clone(&prov_slot))
-        });
-    let seq = std::sync::atomic::AtomicUsize::new(0);
-    let result =
-        futures::executor::block_on(runner.filter_run(feature_root, move |feature, _, sc| {
-            target_matches(&targets, feature, sc)
-                && shard.is_none_or(|(idx, total)| {
-                    seq.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % total == idx
-                })
-        }));
-    CucumberRunStats::from_writer(&result)
-}
-
-impl CucumberRunStats {
-    fn from_writer(writer: &impl Stats<BddWorld>) -> Self {
-        Self {
-            passed_steps: writer.passed_steps(),
-            failed_steps: writer.failed_steps(),
-            skipped_steps: writer.skipped_steps(),
-            parsing_errors: writer.parsing_errors(),
-            execution_has_failed: writer.execution_has_failed(),
-        }
-    }
-}
-
-fn create_report_file(path: &Path) -> Result<File, String> {
-    File::create(path).map_err(|e| format!("create report file {}: {e}", path.display()))
-}
-
-fn canonical_or_owned(path: &Path) -> PathBuf {
-    std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
-}
-
-fn target_matches(targets: &[(PathBuf, String)], feature: &Feature, sc: &Scenario) -> bool {
-    if targets.is_empty() {
-        return true;
-    }
-    let actual = feature.path.as_deref().map(canonical_or_owned);
-    targets.iter().any(|(path, name)| {
-        if path.as_os_str().is_empty() {
-            return sc.name.to_ascii_lowercase().contains(name);
-        }
-        sc.name == *name && actual.as_ref().is_some_and(|p| p == path)
-    })
-}
-
-fn finalize_world_fut(
-    world: Option<&mut BddWorld>,
-    provenance_err: Arc<Mutex<Option<String>>>,
-    recorded_provenance: Arc<Mutex<Vec<RecordedInput>>>,
-) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + '_>> {
-    Box::pin(async move { finalize_world(world, &provenance_err, &recorded_provenance) })
-}
-
 fn maybe_write_area_reports(
     report_dir: Option<&Path>,
     summary: &BddRunReport,
     before: &CheckoutRevisionState,
     after: &CheckoutRevisionState,
+    source_changed: bool,
 ) -> Result<(), String> {
     let Some(dir) = report_dir else {
         return Ok(());
     };
     write_bdd_run_report(dir, summary)?;
-    let source_changed = before != after;
     write_source_revision(dir, before, after, source_changed)?;
-    Ok(())
-}
-
-fn finalize_world(
-    world: Option<&mut BddWorld>,
-    provenance_err: &Mutex<Option<String>>,
-    recorded_provenance: &Mutex<Vec<RecordedInput>>,
-) {
-    let Some(w) = world else {
-        return;
-    };
-    if let Ok(mut entries) = recorded_provenance.lock() {
-        entries.extend(w.provenance.entries().iter().cloned());
-    }
-    if let Err(err) = w.provenance.verify_acceptance()
-        && let Ok(mut guard) = provenance_err.lock()
-    {
-        *guard = Some(err);
-    }
-    w.recycle_app();
-}
-
-fn validate_cucumber_outcome(area: BddArea, stats: &CucumberRunStats) -> Result<(), String> {
-    if stats.execution_has_failed || stats.passed_steps == 0 {
-        return Err(format!(
-            "BDD area {}: passed_steps={} failed_steps={} skipped_steps={} parsing_errors={}",
-            area.as_str(),
-            stats.passed_steps,
-            stats.failed_steps,
-            stats.skipped_steps,
-            stats.parsing_errors
-        ));
-    }
     Ok(())
 }
