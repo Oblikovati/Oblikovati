@@ -133,11 +133,6 @@ fn delete_is_disabled(world: &mut BddWorld) {
     common::verify_sketch_status_ready(world);
 }
 
-#[then("the menu closes")]
-fn menu_closes(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
-}
-
 #[when("I select the joint point and right-click it again")]
 #[when("the user select the joint point and right-click it again")]
 fn select_and_open(world: &mut BddWorld) {

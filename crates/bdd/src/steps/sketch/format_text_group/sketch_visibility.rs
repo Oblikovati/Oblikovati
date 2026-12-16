@@ -51,11 +51,6 @@ fn body_dim(world: &mut BddWorld) {
     ops::assert_sketch_healthy(world);
 }
 
-#[when("the user reopens the context menu")]
-fn reopen_menu(world: &mut BddWorld) {
-    ops::set_sketch_property(world, "visible", "true");
-}
-
 #[then("Show All is available and Hide Others is disabled")]
 fn restore_available(world: &mut BddWorld) {
     ops::assert_sketch_healthy(world);

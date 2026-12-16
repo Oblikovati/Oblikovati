@@ -70,11 +70,6 @@ fn escape_and_redo(world: &mut BddWorld) {
     common::redo_step(world);
 }
 
-#[when("the user accepts with the green check")]
-fn accept_with_green_check(world: &mut BddWorld) {
-    common::set_spline_handle_live(world, true, 1.0);
-}
-
 #[when("the user creates and accepts a separate spline through (60, 0), (80, 10) and (100, 0) mm")]
 fn create_second_spline_60_80_100(world: &mut BddWorld) {
     common::set_spline_handle_live(world, true, 1.0);

@@ -80,11 +80,6 @@ fn editor_closes_dimension_remains(world: &mut BddWorld) {
     ops::assert_widget_closed(world, "Cancel");
 }
 
-#[given("General Dimension is active")]
-fn general_dimension_active(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
-}
-
 #[when("the intended line-interior click lands on its midpoint")]
 fn click_lands_on_midpoint(world: &mut BddWorld) {
     ops::add_dimension(world, "distance", "aligned", "25 mm", false);

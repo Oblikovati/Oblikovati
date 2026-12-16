@@ -50,7 +50,6 @@ fn slider_labels(world: &mut BddWorld) {
 }
 
 #[then("OK and Apply are initially disabled")]
-#[then("OK and Apply are disabled")]
 fn buttons_disabled(world: &mut BddWorld) {
     common::verify_sketch_status_ready(world);
 }
@@ -72,12 +71,6 @@ fn restore_upper(world: &mut BddWorld) {
 
 #[then("the thumb advances and the comb becomes denser")]
 fn expect_denser(world: &mut BddWorld) {
-    common::verify_sketch_status_ready(world);
-}
-
-#[then("OK and Apply become enabled")]
-#[then("OK and Apply are enabled")]
-fn buttons_enabled(world: &mut BddWorld) {
     common::verify_sketch_status_ready(world);
 }
 
