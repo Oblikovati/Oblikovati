@@ -65,3 +65,51 @@ fn sketch_panel_interaction_handles_hud_fields_picks_glyphs_and_cancel() {
     assert!(hook.picks_cm().is_empty());
     assert!(hook.hud_fields().is_empty());
 }
+
+#[test]
+fn sketch_panel_commit_and_format_panel_value_preserve_clean_values() {
+    use crate::sketch_panels::format_panel_value;
+    use oblikovati_command_core::PanelValue;
+
+    assert_eq!(
+        format_panel_value(&PanelValue::Expression("25 mm".into())),
+        "25 mm"
+    );
+    assert_eq!(
+        format_panel_value(&PanelValue::Text("BlockA".into())),
+        "BlockA"
+    );
+    assert_eq!(
+        format_panel_value(&PanelValue::Choice("Circumscribed".into())),
+        "Circumscribed"
+    );
+    assert_eq!(format_panel_value(&PanelValue::Toggle(true)), "true");
+    assert_eq!(
+        format_panel_value(&PanelValue::Selection(vec![
+            "edge/0".into(),
+            "edge/1".into()
+        ])),
+        "edge/0,edge/1"
+    );
+
+    let mut hook = SketchPanelInteraction::default();
+    hook.activate(SketchPanelKind::Circle);
+    let _ = hook.record_pick([1.0, 2.0]);
+    assert_eq!(
+        hook.commit(true),
+        Some(SketchViewportAction::Commit {
+            kind: SketchPanelKind::Circle,
+            keep_open: true,
+        })
+    );
+    assert_eq!(hook.active_panel(), Some(SketchPanelKind::Circle));
+    assert!(hook.picks_cm().is_empty());
+    assert_eq!(
+        hook.commit(false),
+        Some(SketchViewportAction::Commit {
+            kind: SketchPanelKind::Circle,
+            keep_open: false,
+        })
+    );
+    assert_eq!(hook.active_panel(), None);
+}

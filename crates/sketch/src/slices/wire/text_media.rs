@@ -144,14 +144,22 @@ fn patch_text_style(
     if let Some(text) = args.text.as_deref() {
         style.content = text.clone();
     }
+    if !args.font.trim().is_empty() {
+        style.family = args.font.clone();
+    }
+    patch_text_metrics(style, args, units)
+}
+
+fn patch_text_metrics(
+    style: &mut SketchTextStyle,
+    args: &EditTextArgs,
+    units: &oblikovati_foundation::UnitsOfMeasure,
+) -> Result<(), Error> {
     if !args.height.trim().is_empty() {
         style.height = parse_length_cm(&args.height, units, style.height)?;
     }
     if !args.rotation.trim().is_empty() {
         style.rotation = parse_angle_rad(&args.rotation, style.rotation)?;
-    }
-    if !args.font.trim().is_empty() {
-        style.family = args.font.clone();
     }
     if !args.font_size.trim().is_empty() {
         style.font_size = parse_length_cm(&args.font_size, units, style.font_size)?;
@@ -192,27 +200,36 @@ fn add_image(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>,
     let args: AddSketchImageArgs = decode_args(METHOD_SKETCH_ADD_IMAGE, request)?;
     let sk_id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
     let id = alloc_entity(ctx.allocator)?;
-    let width = parse_length_cm(&args.width, &ctx.units, 1.0)?;
-    let height = parse_length_cm(&args.height, &ctx.units, 1.0)?;
-    let rotation = parse_angle_rad(&args.rotation, 0.0)?;
-    let opacity = if args.opacity == 0.0 {
-        1.0
-    } else {
-        args.opacity
-    };
-    let image = SketchImage::new(
-        id,
-        args.ref_,
-        extract_vec2_or_origin(args.anchor.as_deref()),
-        width,
-        height,
-        rotation,
-        opacity,
-    );
+    let image = build_sketch_image(id, &args, &ctx.units)?;
     ctx.sketches
         .add_image(sk_id, image)
         .map_err(|e| Error(e.to_string()))?;
     encode_reply(&AddSketchImageResult { entity_id: id.0 })
+}
+
+fn build_sketch_image(
+    id: SketchEntityId,
+    args: &AddSketchImageArgs,
+    units: &oblikovati_foundation::UnitsOfMeasure,
+) -> Result<SketchImage, Error> {
+    let w = parse_length_cm(&args.width, units, 1.0)?;
+    let h = parse_length_cm(&args.height, units, 1.0)?;
+    let rot = parse_angle_rad(&args.rotation, 0.0)?;
+    let opacity = effective_image_opacity(args.opacity);
+    let anchor = extract_vec2_or_origin(args.anchor.as_deref());
+    Ok(SketchImage::new(
+        id,
+        args.ref_.clone(),
+        anchor,
+        w,
+        h,
+        rot,
+        opacity,
+    ))
+}
+
+fn effective_image_opacity(raw: f64) -> f64 {
+    if raw == 0.0 { 1.0 } else { raw }
 }
 
 fn add_fill_region(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {

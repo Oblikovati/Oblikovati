@@ -7,6 +7,7 @@ use super::{
     DeclarativeGuiEvent, DeclarativeModelBrowser, DeclarativeQuickAccess, DeclarativeRibbon,
     DeclarativeSoftwareUpdate, EngineDeclarativeDocks, GenericPropertyPanel, PropertyPanelEvent,
     SketchPanelInteraction, SketchPanelKind, SoftwareUpdateSnapshot,
+    sketch_panels::format_panel_value,
 };
 use crate::{GuiFrameEngine, GuiFrameOutput, GuiFrameRequest, GuiInputEvent};
 use imgui::{Key, Ui};
@@ -28,21 +29,13 @@ pub struct DeclarativeFrameContext<'a> {
 impl EngineDeclarativeDocks {
     /// Construct declarative docks with sensible defaults for [`GuiFrameEngine`].
     pub(crate) fn for_engine() -> Self {
-        let mut command_window = DeclarativeCommandWindow::default();
-        command_window.set_open(false);
-        let mut model_browser = DeclarativeModelBrowser::default();
-        model_browser.set_open(false);
         Self {
             property_panel: GenericPropertyPanel::default(),
-            command_window,
-            model_browser,
+            command_window: closed_command_window(),
+            model_browser: closed_model_browser(),
             software_update: DeclarativeSoftwareUpdate::default(),
             command_search: CatalogCommandSearch::default(),
-            quick_access: DeclarativeQuickAccess::with_commands([
-                "Create.Extrude",
-                "Modify.Fillet",
-                "Modify.Chamfer",
-            ]),
+            quick_access: default_quick_access(),
             ribbon: DeclarativeRibbon::default(),
             customize: DeclarativeCustomize::default(),
             sketch_panels: SketchPanelInteraction::default(),
@@ -116,16 +109,31 @@ impl EngineDeclarativeDocks {
                 .draw(ui, ctx.document_title, ctx.browser_rows, events);
         }
         if self.customize_open {
-            draw_customize_modal(
+            self.customize_open = draw_customize_modal(
                 ui,
                 ctx.router,
                 &self.quick_access,
                 &mut self.customize,
-                &mut self.customize_open,
                 events,
             );
         }
     }
+}
+
+fn closed_command_window() -> DeclarativeCommandWindow {
+    let mut win = DeclarativeCommandWindow::default();
+    win.set_open(false);
+    win
+}
+
+fn closed_model_browser() -> DeclarativeModelBrowser {
+    let mut browser = DeclarativeModelBrowser::default();
+    browser.set_open(false);
+    browser
+}
+
+fn default_quick_access() -> DeclarativeQuickAccess {
+    DeclarativeQuickAccess::with_commands(["Create.Extrude", "Modify.Fillet", "Modify.Chamfer"])
 }
 
 fn is_update_shortcut(ui: &Ui) -> bool {
@@ -151,17 +159,44 @@ fn sync_sketch_panel_events(
     panel_events: &[PropertyPanelEvent],
 ) {
     for ev in panel_events {
-        match ev {
-            PropertyPanelEvent::Ok | PropertyPanelEvent::Cancel => {
-                let _ = sketch_panels.cancel();
-            }
-            PropertyPanelEvent::FieldChanged { field_id, value } => {
-                let text = format!("{value:?}");
-                let _ = sketch_panels.commit_hud_field(field_id, text);
-            }
-            _ => {}
+        sync_single_sketch_panel_event(sketch_panels, ev);
+    }
+}
+
+fn sync_single_sketch_panel_event(
+    sketch_panels: &mut SketchPanelInteraction,
+    event: &PropertyPanelEvent,
+) {
+    match event {
+        PropertyPanelEvent::Ok => {
+            let _ = sketch_panels.commit(false);
+        }
+        PropertyPanelEvent::Apply => {
+            let _ = sketch_panels.commit(true);
+        }
+        PropertyPanelEvent::Cancel => {
+            let _ = sketch_panels.cancel();
+        }
+        PropertyPanelEvent::FieldChanged { field_id, value } => {
+            sync_sketch_field_value(sketch_panels, field_id, value);
+        }
+        _ => {}
+    }
+}
+
+fn sync_sketch_field_value(
+    sketch_panels: &mut SketchPanelInteraction,
+    field_id: &str,
+    value: &oblikovati_command_core::PanelValue,
+) {
+    if let oblikovati_command_core::PanelValue::Toggle(flag) = value {
+        if field_id == "show_constraints" {
+            let _ = sketch_panels.set_constraint_glyphs_visible(*flag);
+        } else if field_id == "show_dof" {
+            let _ = sketch_panels.set_dof_glyphs_visible(*flag);
         }
     }
+    let _ = sketch_panels.commit_hud_field(field_id, format_panel_value(value));
 }
 
 fn draw_customize_modal(
@@ -169,23 +204,19 @@ fn draw_customize_modal(
     router: &KeyboardRouter,
     quick_access: &DeclarativeQuickAccess,
     customize: &mut DeclarativeCustomize,
-    customize_open: &mut bool,
     events: &mut Vec<DeclarativeGuiEvent>,
-) {
+) -> bool {
     let mut open = true;
+    let role = crate::GuiAccessibleRole::Dialog;
     crate::widget_abi::window_size(ui, [420., 360.], imgui::Condition::FirstUseEver);
     ui.window("Customize Commands")
         .opened(&mut open)
         .collapsible(false)
         .build(|| {
-            crate::accessibility::record_current_window(
-                ui,
-                crate::GuiAccessibleRole::Dialog,
-                "Customize Commands",
-            );
+            crate::accessibility::record_current_window(ui, role, "Customize Commands");
             customize.draw(ui, router, quick_access, events);
         });
-    *customize_open = open;
+    open
 }
 
 impl GuiFrameEngine {

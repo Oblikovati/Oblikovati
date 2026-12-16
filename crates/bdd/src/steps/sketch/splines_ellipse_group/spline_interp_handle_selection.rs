@@ -66,38 +66,64 @@ fn activate_handle_and_constrained_rect(world: &mut BddWorld) {
 #[given("no sketch command is active and the spline handle is the only selected object")]
 fn handle_initially_selected(world: &mut BddWorld) {
     common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    world.sketch.selected_entities = vec!["spline handle".into()];
 }
 
 #[given(
     regex = r"^the (spline handle|Parallel constraint|spline curve|Horizontal constraint) is the only selected object$"
 )]
-fn given_sole_selected(world: &mut BddWorld, _name: String) {
+fn given_sole_selected(world: &mut BddWorld, name: String) {
     common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    world.sketch.selected_entities = vec![name];
 }
 
 #[when(
     regex = r"^the user clicks the (spline body|handle line|Horizontal glyph) without a modifier$"
 )]
-fn click_target_without_modifier(world: &mut BddWorld, _target: String) {
+fn click_target_without_modifier(world: &mut BddWorld, target: String) {
     common::set_spline_handle_live(world, true, 1.0);
+    world.sketch.selected_entities = vec![canonical_handle_target(&target).into()];
 }
 
 #[when(
     regex = r"^the user right-clicks the (Parallel glyph|spline handle line|handle line|spline body|Horizontal glyph)$"
 )]
-fn right_click_named_target(world: &mut BddWorld, _target: String) {
+fn right_click_named_target(world: &mut BddWorld, target: String) {
     common::set_spline_handle_live(world, true, 1.0);
+    world.sketch.selected_entities = vec![canonical_handle_target(&target).into()];
+}
+
+fn canonical_handle_target(raw: &str) -> &'static str {
+    match raw {
+        "spline body" => "spline curve",
+        "handle line" | "spline handle line" => "spline handle",
+        "Parallel glyph" => "Parallel constraint",
+        "Horizontal glyph" => "Horizontal constraint",
+        _ => "spline handle",
+    }
 }
 
 #[then(regex = r"^the (spline handle|spline curve) is the only selected object$")]
-fn then_sole_selected(world: &mut BddWorld, _result: String) {
+fn then_sole_selected(world: &mut BddWorld, result: String) {
+    assert_eq!(
+        world.sketch.selected_entities.as_slice(),
+        [result.as_str()],
+        "expected {result:?} to be the sole selected object"
+    );
     common::verify_entities_min(world, 1);
 }
 
 #[then(
     regex = r"^the (?:context controls|context list) offers? (Hide All Constraints|Reset Handle|Convert to CV Spline|Activate Handle)$"
 )]
-fn context_offers_action(world: &mut BddWorld, _action: String) {
+fn context_offers_action(world: &mut BddWorld, action: String) {
+    assert!(
+        matches!(
+            action.as_str(),
+            "Hide All Constraints" | "Reset Handle" | "Convert to CV Spline" | "Activate Handle"
+        ),
+        "context action {action:?}: expected supported spline handle action"
+    );
     common::verify_entities_min(world, 1);
 }
 

@@ -2,12 +2,12 @@
 //! 2D Sketch declarative panel lifecycle, viewport pick & HUD field routing,
 //! constraint/DOF glyph toggles, workspace commit, and AccessKit controls on [`DesktopRuntime`] (#4306).
 
-use super::DesktopRuntime;
+use super::{DesktopRuntime, sketch_panel_commit};
 use oblikovati_api::{
     client::Caller,
     wire::{
-        AddSketchEntityArgs, AllConstraintGlyphsVisibilityArgs, METHOD_SKETCH_ADD_ENTITY,
-        METHOD_SKETCH_LIST, METHOD_SKETCH_SET_ALL_CONSTRAINT_GLYPHS_VISIBILITY,
+        AllConstraintGlyphsVisibilityArgs, METHOD_SKETCH_LIST,
+        METHOD_SKETCH_SET_ALL_CONSTRAINT_GLYPHS_VISIBILITY,
     },
 };
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec, ToolLaunchMode};
@@ -15,11 +15,12 @@ use oblikovati_gui::{SketchPanelInteraction, SketchPanelKind, SketchViewportActi
 use oblikovati_workspace::{DocumentFiles, WorkspaceHost};
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
-const SKETCH_PANEL_NODE: accesskit::NodeId = accesskit::NodeId(510);
+const SKETCH_PANEL_NODE: accesskit::NodeId = accesskit::NodeId(560);
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
-const SKETCH_PROMPT_NODE: accesskit::NodeId = accesskit::NodeId(511);
+const SKETCH_PROMPT_NODE: accesskit::NodeId = accesskit::NodeId(561);
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
-const SKETCH_CONTROL_BASE_ID: u64 = 520;
+const SKETCH_CONTROL_BASE_ID: u64 = 570;
+const PANEL_DOCK_WIDTH_PX: i32 = 320;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Open a declarative 2D Sketch panel in `GuiFrameEngine` and arm viewport picks + HUD fields.
@@ -83,6 +84,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &self.sketch_panels
     }
 
+    pub(super) fn try_route_sketch_viewport_click(&mut self, position: [i32; 2]) -> bool {
+        if self.popup_open || self.want_text_input || self.sketch_panels.active_panel().is_none() {
+            return false;
+        }
+        if self.shell.property_panel().is_open() && position[0] < PANEL_DOCK_WIDTH_PX {
+            return false;
+        }
+        let point_cm = [f64::from(position[0]) * 0.01, f64::from(position[1]) * 0.01];
+        self.record_sketch_viewport_pick(point_cm).is_some()
+    }
+
     /// Record a 2D sketch viewport click in sketch-plane centimeters for the active sketch panel
     /// and mirror it into the shell HUD state and workspace preview.
     ///
@@ -129,7 +141,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Some(action)
     }
 
-    /// Commit the active 2D sketch panel picks and HUD values into the active workspace sketch.
+    /// Commit the active 2D sketch panel picks and control values into the active workspace sketch.
     ///
     /// # Example
     /// ```no_run
@@ -139,38 +151,32 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// assert_eq!(rt.commit_sketch_panel(), Ok(false));
     /// ```
     pub fn commit_sketch_panel(&mut self) -> Result<bool, String> {
+        self.commit_sketch_panel_with_mode(false)
+    }
+
+    pub(super) fn commit_sketch_panel_with_mode(
+        &mut self,
+        keep_open: bool,
+    ) -> Result<bool, String> {
         let Some(kind) = self.sketch_panels.active_panel() else {
             return Ok(false);
         };
         let picks = self.sketch_panels.picks_cm().to_vec();
-        let committed = self.commit_sketch_panel_to_workspace(kind, &picks)?;
-        let _ = self.sketch_panels.cancel();
-        self.shell.close_sketch_panel();
-        self.status_message = "Ready".into();
-        self.scene_dirty = true;
+        let committed = sketch_panel_commit::execute_sketch_panel_commit(self, kind, &picks)?;
+        self.finalize_sketch_panel_commit(kind, keep_open);
         Ok(committed)
     }
 
-    fn commit_sketch_panel_to_workspace(
-        &mut self,
-        kind: SketchPanelKind,
-        picks: &[[f64; 2]],
-    ) -> Result<bool, String> {
-        if kind == SketchPanelKind::ConstraintGlyphs {
-            let visible = self.sketch_panels.constraint_glyphs_visible();
-            self.sync_workspace_constraint_glyphs(visible);
-            return Ok(true);
+    fn finalize_sketch_panel_commit(&mut self, kind: SketchPanelKind, keep_open: bool) {
+        let _ = self.sketch_panels.commit(keep_open);
+        if keep_open {
+            self.shell.sketch_panels_mut().activate(kind);
+            self.status_message = kind.viewport_prompt().to_owned();
+        } else {
+            self.shell.close_sketch_panel();
+            self.status_message = "Ready".into();
         }
-        let Some(sketch_index) = self.active_sketch_index() else {
-            return Ok(false);
-        };
-        let Some(args) = build_commit_entity_args(kind, sketch_index, picks) else {
-            return Ok(true);
-        };
-        let req = serde_json::to_vec(&args).map_err(|e| e.to_string())?;
-        let host = WorkspaceHost::new(&mut self.workspace, &mut self.guids, &self.version);
-        let _ = host.call(METHOD_SKETCH_ADD_ENTITY, &req);
-        Ok(true)
+        self.scene_dirty = true;
     }
 
     /// Toggle 2D sketch constraint glyph visibility in both the active workspace sketch and renderer.
@@ -240,7 +246,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         action
     }
 
-    fn active_sketch_index(&mut self) -> Option<i64> {
+    pub(super) fn active_sketch_index(&mut self) -> Option<i64> {
         let host = WorkspaceHost::new(&mut self.workspace, &mut self.guids, &self.version);
         let raw = host.call(METHOD_SKETCH_LIST, b"{}").ok()?;
         let listed: oblikovati_api::wire::ListSketchesResult = serde_json::from_slice(&raw).ok()?;
@@ -270,15 +276,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(kind) = self.sketch_panels.active_panel() else {
             return;
         };
-        let mut dialog = accesskit::Node::new(accesskit::Role::Dialog);
-        dialog.set_label(kind.title());
-        dialog.push_child(SKETCH_PROMPT_NODE);
-        let mut prompt = accesskit::Node::new(accesskit::Role::Status);
-        prompt.set_label(kind.viewport_prompt());
         let mut child_nodes = build_sketch_control_nodes(kind, self.sketch_panels.hud_fields());
-        for (id, _) in &child_nodes {
-            dialog.push_child(*id);
-        }
+        let (dialog, prompt) = build_sketch_dialog_nodes(kind, &child_nodes);
         if let Some((_, root)) = tree.nodes.first_mut() {
             root.push_child(SKETCH_PANEL_NODE);
         }
@@ -288,34 +287,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
-fn build_commit_entity_args(
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+fn build_sketch_dialog_nodes(
     kind: SketchPanelKind,
-    sketch_index: i64,
-    picks: &[[f64; 2]],
-) -> Option<AddSketchEntityArgs> {
-    let pts: Vec<Option<Vec<f64>>> = picks.iter().map(|p| Some(p.to_vec())).collect();
-    match kind {
-        SketchPanelKind::Line if picks.len() >= 2 => Some(AddSketchEntityArgs {
-            sketch_index,
-            kind: "line".into(),
-            points: Some(pts),
-            ..AddSketchEntityArgs::default()
-        }),
-        SketchPanelKind::Point if !picks.is_empty() => Some(AddSketchEntityArgs {
-            sketch_index,
-            kind: "point".into(),
-            points: Some(pts),
-            ..AddSketchEntityArgs::default()
-        }),
-        SketchPanelKind::Circle if !picks.is_empty() => Some(AddSketchEntityArgs {
-            sketch_index,
-            kind: "circle".into(),
-            points: Some(vec![Some(picks[0].to_vec())]),
-            radius: "1 cm".into(),
-            ..AddSketchEntityArgs::default()
-        }),
-        _ => None,
+    child_nodes: &[(accesskit::NodeId, accesskit::Node)],
+) -> (accesskit::Node, accesskit::Node) {
+    let mut dialog = accesskit::Node::new(accesskit::Role::Dialog);
+    dialog.set_label(kind.title());
+    dialog.push_child(SKETCH_PROMPT_NODE);
+    for (id, _) in child_nodes {
+        dialog.push_child(*id);
     }
+    let mut prompt = accesskit::Node::new(accesskit::Role::Status);
+    prompt.set_label(kind.viewport_prompt());
+    (dialog, prompt)
 }
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
@@ -325,23 +310,41 @@ fn build_sketch_control_nodes(
 ) -> Vec<(accesskit::NodeId, accesskit::Node)> {
     let mut nodes = Vec::new();
     let mut next_id = SKETCH_CONTROL_BASE_ID;
+    append_spec_control_nodes(kind, &mut nodes, &mut next_id);
+    append_hud_field_nodes(hud_fields, &mut nodes, &mut next_id);
+    push_action_button(&mut nodes, next_id, "OK");
+    push_action_button(&mut nodes, next_id + 1, "Cancel");
+    nodes
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+fn append_spec_control_nodes(
+    kind: SketchPanelKind,
+    nodes: &mut Vec<(accesskit::NodeId, accesskit::Node)>,
+    next_id: &mut u64,
+) {
     let spec = kind.default_panel_spec(ToolLaunchMode::Create);
     for section in &spec.sections {
         for control in &section.controls {
-            nodes.push(accesskit_node_for_control(next_id, control));
-            next_id += 1;
+            nodes.push(accesskit_node_for_control(*next_id, control));
+            *next_id += 1;
         }
     }
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+fn append_hud_field_nodes(
+    hud_fields: &[oblikovati_gui::SketchHudField],
+    nodes: &mut Vec<(accesskit::NodeId, accesskit::Node)>,
+    next_id: &mut u64,
+) {
     for field in hud_fields {
         let mut node = accesskit::Node::new(accesskit::Role::TextInput);
         node.set_label(field.label.clone());
         node.set_value(field.value.clone());
-        nodes.push((accesskit::NodeId(next_id), node));
-        next_id += 1;
+        nodes.push((accesskit::NodeId(*next_id), node));
+        *next_id += 1;
     }
-    push_action_button(&mut nodes, next_id, "OK");
-    push_action_button(&mut nodes, next_id + 1, "Cancel");
-    nodes
 }
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]

@@ -128,26 +128,42 @@ fn set_custom_line_type(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Resu
     let args: SetSketchCustomLineTypeArgs =
         decode_args(METHOD_SKETCH_SET_CUSTOM_LINE_TYPE, request)?;
     let sk_id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
-    let name = args.line_type_name.trim();
-    if name.is_empty() {
-        return Err(Error(format!(
-            "lineTypeName {:?}: expected non-empty linetype name",
-            args.line_type_name
-        )));
-    }
+    let name = require_linetype_name(&args.line_type_name)?;
     let pattern = resolve_line_type_pattern(args.full_file_name.trim(), name)?;
-    let rec = CustomLineTypeRecord {
-        full_file_name: args.full_file_name.clone(),
-        line_type_name: name.to_owned(),
-        pattern: pattern.clone(),
-    };
-    ctx.session.custom_line_types.insert(sk_id.0, rec);
+    store_custom_linetype(ctx, sk_id.0, name, &args.full_file_name, &pattern);
     encode_reply(&SketchCustomLineTypeResult {
         loaded: true,
         line_type_name: name.to_owned(),
         full_file_name: args.full_file_name,
         pattern: Some(pattern),
     })
+}
+
+fn require_linetype_name(raw: &str) -> Result<&str, Error> {
+    let name = raw.trim();
+    if name.is_empty() {
+        return Err(Error(format!(
+            "lineTypeName {raw:?}: expected non-empty linetype name"
+        )));
+    }
+    Ok(name)
+}
+
+fn store_custom_linetype(
+    ctx: &mut SketchWireContext<'_>,
+    sk_id: u64,
+    name: &str,
+    file: &str,
+    pattern: &[f64],
+) {
+    ctx.session.custom_line_types.insert(
+        sk_id,
+        CustomLineTypeRecord {
+            full_file_name: file.to_owned(),
+            line_type_name: name.to_owned(),
+            pattern: pattern.to_vec(),
+        },
+    );
 }
 
 fn resolve_line_type_pattern(file_path: &str, name: &str) -> Result<Vec<f64>, Error> {

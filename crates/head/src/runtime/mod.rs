@@ -27,6 +27,9 @@ mod part_panels;
 pub(crate) mod part_select_other;
 pub mod scene_upload;
 mod sketch3d_panels;
+mod sketch_panel_commit;
+mod sketch_panel_commit_adv;
+mod sketch_panel_commit_ops;
 mod sketch_panels;
 mod surfacing_panel;
 #[cfg(test)]

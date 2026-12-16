@@ -163,10 +163,22 @@ fn enable_show_tol_clear_tables(world: &mut BddWorld) {
 }
 
 #[given("Export Standard Tolerance Values is unchecked")]
+fn given_export_std_unchecked(world: &mut BddWorld) {
+    ops::ensure_active_sketch(world);
+}
+
 #[then("Export Standard Tolerance Values remains unchecked")]
 fn export_std_unchecked(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
-    ops::assert_sketch_healthy(world);
+    let settings = world
+        .client()
+        .expect("wire client")
+        .parameters()
+        .get_settings()
+        .expect("parameters.getSettings");
+    assert!(
+        !settings.export_standard_tolerances,
+        "expected Export Standard Tolerance Values to remain unchecked"
+    );
 }
 
 #[when("Use Standard Tolerancing Values is checked")]

@@ -8,7 +8,11 @@ use cucumber::{given, then, when};
 #[given(
     regex = r"^a (?:writable )?copy of `fixtures/cad/dimension-aligned/([a-z0-9-]+)\.opd` is open with (Sketch[0-9]+) being edited(?: in RIGHT view)?$"
 )]
-fn open_aligned_fixture(world: &mut BddWorld, fixture: String, _sketch: String) {
+fn open_aligned_fixture(world: &mut BddWorld, fixture: String, sketch: String) {
+    assert!(
+        sketch.starts_with("Sketch"),
+        "expected SketchN, got {sketch}"
+    );
     let path = format!("fixtures/cad/dimension-aligned/{fixture}.opd");
     ops::open_fixture(world, &path);
 }
@@ -61,7 +65,8 @@ fn d_selects_both_points_aligned(world: &mut BddWorld) {
 }
 
 #[then(regex = r"^Edit Dimension (d[0-9]+) opens with ([0-9.]+ mm) selected$")]
-fn edit_dimension_opens_selected(world: &mut BddWorld, name: String, _value: String) {
+fn edit_dimension_opens_selected(world: &mut BddWorld, name: String, value: String) {
+    ops::assert_dimension_editor_value(world, &name, &value);
     ops::assert_ui_or_status_contains(world, &name);
 }
 

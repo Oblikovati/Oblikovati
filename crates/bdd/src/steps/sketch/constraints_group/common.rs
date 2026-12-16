@@ -91,7 +91,7 @@ pub(super) fn set_inference_scope(world: &mut BddWorld, scope: SketchInferenceSc
 }
 
 pub(super) fn verify_constraints_min(world: &BddWorld, min_count: usize) {
-    let sid = world.sketch.active_sketch_index.unwrap_or(0);
+    let sid = active_sketch_index(world);
     let reply = world
         .client()
         .expect("wire client")
@@ -106,7 +106,7 @@ pub(super) fn verify_constraints_min(world: &BddWorld, min_count: usize) {
 }
 
 pub(super) fn verify_glyphs_visible(world: &BddWorld, expected: bool) {
-    let sid = world.sketch.active_sketch_index.unwrap_or(0);
+    let sid = active_sketch_index(world);
     let vis = world
         .client()
         .expect("wire client")
@@ -129,7 +129,7 @@ pub(super) fn verify_inference_options_queried(world: &BddWorld, expected_infer:
     if let Some(exp) = expected_infer {
         assert_eq!(opts.infer_enabled, exp, "expected infer_enabled == {exp}");
     }
-    let sid = world.sketch.active_sketch_index.unwrap_or(0);
+    let sid = active_sketch_index(world);
     let info = client
         .sketch()
         .get(&SketchArgs { sketch_index: sid })

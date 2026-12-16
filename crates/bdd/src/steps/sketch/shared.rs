@@ -3,12 +3,20 @@
 //! 9 2D Sketch BDD step groups (#4306).
 
 use crate::{steps::shell::open_pinned_in_live_window, world::BddWorld};
-use oblikovati_api::wire::{AddSketchEntityArgs, CreateSketchArgs, ExecuteCommandArgs, SketchArgs};
+use oblikovati_api::wire::{
+    AddSketchEntityArgs, AllConstraintGlyphsVisibilityArgs, CreateSketchArgs, ExecuteCommandArgs,
+    SketchArgs,
+};
 
 pub(super) fn active_sketch_index(world: &BddWorld) -> i64 {
+    if let Some(id) = world.sketch.active_sketch_index.filter(|&id| id > 0) {
+        return id;
+    }
     world
-        .sketch
-        .active_sketch_index
+        .client()
+        .ok()
+        .and_then(|c| c.sketch().list().ok())
+        .and_then(|l| l.sketches?.first().map(|s| s.index))
         .filter(|&id| id > 0)
         .unwrap_or(1)
 }
@@ -183,4 +191,17 @@ pub(super) fn seed_line(world: &mut BddWorld, p0: [f64; 2], p1: [f64; 2]) -> u64
         .expect("sketch.addEntity(line)");
     world.sketch.entity_count += 1;
     reply.entity_id
+}
+
+pub(super) fn set_sketch_glyphs_visible(world: &mut BddWorld, visible: bool) {
+    let sid = ensure_active_sketch(world);
+    world
+        .client()
+        .expect("wire client")
+        .constrain()
+        .set_all_glyphs_visible(&AllConstraintGlyphsVisibilityArgs {
+            sketch_index: sid,
+            visible,
+        })
+        .expect("constrain.setAllGlyphsVisible");
 }

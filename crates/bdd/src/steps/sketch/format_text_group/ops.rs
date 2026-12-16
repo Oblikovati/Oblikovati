@@ -2,8 +2,11 @@
 //! Shared black-box wire, OS-input, and AccessKit helpers for 2D Sketch format & text steps (#4306).
 
 use crate::world::BddWorld;
-use oblikovati_api::wire::{
-    AddTextArgs, SetSketchPropertyArgs, SetTextFontArgs, SketchArgs, SketchFormatModesView,
+use oblikovati_api::{
+    types::SketchFormatModes,
+    wire::{
+        AddTextArgs, SetSketchPropertyArgs, SetTextFontArgs, SketchArgs, SketchFormatModesView,
+    },
 };
 
 pub(super) use super::super::shared::*;
@@ -17,19 +20,28 @@ pub(super) fn set_format_mode(
 ) {
     ensure_active_sketch(world);
     let client = world.client().expect("wire client");
-    let mut modes = client
+    let current = client
         .sketch()
         .format_modes()
         .expect("sketch.formatModes")
         .modes;
-    modes.construction = construction.unwrap_or(modes.construction);
-    modes.centerline = centerline.unwrap_or(modes.centerline);
-    modes.driven_dimension = driven.unwrap_or(modes.driven_dimension);
-    let view = SketchFormatModesView { modes };
+    let view = merge_format_modes(current, construction, centerline, driven);
     client
         .sketch()
         .set_format_modes(&view)
         .expect("sketch.setFormatModes");
+}
+
+fn merge_format_modes(
+    mut modes: SketchFormatModes,
+    construction: Option<bool>,
+    centerline: Option<bool>,
+    driven: Option<bool>,
+) -> SketchFormatModesView {
+    modes.construction = construction.unwrap_or(modes.construction);
+    modes.centerline = centerline.unwrap_or(modes.centerline);
+    modes.driven_dimension = driven.unwrap_or(modes.driven_dimension);
+    SketchFormatModesView { modes }
 }
 
 pub(super) fn add_text(world: &mut BddWorld, text: &str, height: &str) {
@@ -93,22 +105,25 @@ fn first_entity_id(world: &BddWorld, idx: i64) -> u64 {
 }
 
 pub(super) fn assert_format_modes_readable(world: &BddWorld) {
-    let view = world
+    let m = query_format_modes(world);
+    assert!(
+        !(m.construction && m.centerline),
+        "conflicting format modes: {m:?}"
+    );
+    let e = query_format_modes(world);
+    assert_eq!(
+        (e.construction, e.centerline, e.driven_dimension),
+        (m.construction, m.centerline, m.driven_dimension),
+        "expected formatModes {m:?} to round-trip stably"
+    );
+}
+
+fn query_format_modes(world: &BddWorld) -> SketchFormatModes {
+    world
         .client()
         .expect("wire client")
         .sketch()
         .format_modes()
-        .expect("sketch.formatModes");
-    let idx = active_sketch_index(world);
-    let info = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .get(&SketchArgs { sketch_index: idx })
-        .expect("sketch.get");
-    assert!(
-        info.healthy && !info.name.is_empty(),
-        "expected healthy sketch with format modes {:?}",
-        view.modes
-    );
+        .expect("sketch.formatModes")
+        .modes
 }

@@ -83,10 +83,26 @@ fn verify_rect_and_branch(world: &mut BddWorld) {
 }
 
 #[given("the branch start point is coincident with that edge")]
+fn given_branch_point_on_line(world: &mut BddWorld) {
+    ops::ensure_active_sketch(world);
+}
+
 #[then("the shared point remains coincident with the rectangle edge")]
 fn verify_branch_point_on_line(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
-    ops::assert_camera_valid(world);
+    let sid = ops::active_sketch_index(world);
+    let client = world.client().expect("wire client");
+    let constraints = client
+        .sketch()
+        .constraints(&oblikovati_api::wire::SketchArgs { sketch_index: sid })
+        .expect("sketch.constraints")
+        .constraints
+        .unwrap_or_default();
+    assert!(
+        constraints
+            .iter()
+            .any(|c| c.kind.eq_ignore_ascii_case("coincident")),
+        "expected shared point coincident relation on sketch {sid}, got {constraints:?}"
+    );
 }
 
 #[given("no sketch command is active and geometric constraints are hidden with F9")]

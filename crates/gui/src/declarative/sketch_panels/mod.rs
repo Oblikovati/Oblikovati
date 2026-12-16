@@ -332,4 +332,6 @@ impl SketchPanelKind {
 
 mod interaction;
 mod spec;
-pub use interaction::{SketchHudField, SketchPanelInteraction, SketchViewportAction};
+pub use interaction::{
+    SketchHudField, SketchPanelInteraction, SketchViewportAction, format_panel_value,
+};

@@ -8,7 +8,9 @@ use super::{
 };
 use crate::{HeadWindow, ScriptDocumentOwner, window_caller::WindowCaller};
 use oblikovati_api::client::Caller;
-use oblikovati_gui::{DeclarativeGuiEvent, SoftwareUpdateSnapshot};
+use oblikovati_gui::{
+    DeclarativeGuiEvent, GuiShellAction, SketchPanelKind, SoftwareUpdateSnapshot,
+};
 use oblikovati_viewport::ViewportWake;
 use serde_json::Value;
 use std::{
@@ -49,13 +51,8 @@ impl NativeAutomation {
     /// Construct a new session with an optional `--automation-listen` socket woken via `wake`.
     pub(crate) fn new(listen: Option<&str>, wake: ViewportWake) -> Result<Self, String> {
         let server = bind_optional_server(listen, wake)?;
-        let version = build_version_string();
-        let updater = RuntimeUpdater::for_runtime(&version);
-        let catalog = oblikovati_workspace::Workspace::new(
-            oblikovati_workspace::MemoryDocumentFiles::default(),
-        )
-        .catalog()
-        .clone();
+        let updater = RuntimeUpdater::for_runtime(&build_version_string());
+        let catalog = default_command_catalog();
         let auto_update_check = std::env::var("OBLIKOVATI_DISABLE_AUTO_UPDATE")
             .map(|v| v != "1")
             .unwrap_or(true);
@@ -109,30 +106,42 @@ impl NativeAutomation {
         event: &DeclarativeGuiEvent,
         has_unsaved: bool,
     ) -> UpdaterEventEffect {
-        match event {
-            DeclarativeGuiEvent::OpenSoftwareUpdate => UpdaterEventEffect {
+        if matches!(event, DeclarativeGuiEvent::OpenSoftwareUpdate) {
+            return UpdaterEventEffect {
                 snapshot: Some(self.updater.snapshot(has_unsaved)),
                 open_modal: true,
-                ..Default::default()
-            },
-            DeclarativeGuiEvent::CheckForUpdates => {
-                let (snap, _) = self.updater.check_for_updates(has_unsaved);
-                effect_with_snapshot(snap, false)
-            }
-            DeclarativeGuiEvent::DownloadUpdate => {
-                let (snap, _) = self.updater.download_update(has_unsaved);
-                effect_with_snapshot(snap, false)
-            }
+                request_exit: false,
+            };
+        }
+        self.handle_updater_mutation_event(event, has_unsaved)
+    }
+
+    fn handle_updater_mutation_event(
+        &mut self,
+        ev: &DeclarativeGuiEvent,
+        dirty: bool,
+    ) -> UpdaterEventEffect {
+        match ev {
+            DeclarativeGuiEvent::CheckForUpdates => self.check_or_download_effect(dirty, false),
+            DeclarativeGuiEvent::DownloadUpdate => self.check_or_download_effect(dirty, true),
             DeclarativeGuiEvent::UpgradeViaPackageManager => {
-                let (snap, _) = self.updater.upgrade_via_package_manager(has_unsaved);
-                effect_with_snapshot(snap, false)
+                effect_with_snapshot(self.updater.upgrade_via_package_manager(dirty).0, false)
             }
             DeclarativeGuiEvent::ApplyUpdateAndRestart => {
-                let (snap, _, exit) = self.updater.apply_staged(has_unsaved);
-                effect_with_snapshot(snap, exit && !has_unsaved)
+                let (snap, _, exit) = self.updater.apply_staged(dirty);
+                effect_with_snapshot(snap, exit && !dirty)
             }
             _ => UpdaterEventEffect::default(),
         }
+    }
+
+    fn check_or_download_effect(&mut self, dirty: bool, download: bool) -> UpdaterEventEffect {
+        let snap = if download {
+            self.updater.download_update(dirty).0
+        } else {
+            self.updater.check_for_updates(dirty).0
+        };
+        effect_with_snapshot(snap, false)
     }
 
     /// Drain all queued TCP wire automation calls against `owner` and `window`.
@@ -142,20 +151,13 @@ impl NativeAutomation {
         owner: &mut D,
         sync_capture: SyncCaptureFn<'_, D>,
     ) -> Result<DrainRpcOutcome, String> {
-        let Some(server) = self.server.as_ref() else {
+        let Some(pending_list) = self.server.as_ref().map(AutomationTcpServer::drain_pending)
+        else {
             return Ok(DrainRpcOutcome::default());
         };
         let mut out = DrainRpcOutcome::default();
-        for pending in server.drain_pending() {
-            let has_unsaved = has_dirty_documents(owner);
-            let reply = self.dispatch_one(
-                window,
-                owner,
-                sync_capture,
-                has_unsaved,
-                &pending.request,
-                &mut out,
-            );
+        for pending in pending_list {
+            let reply = self.dispatch_one(window, owner, sync_capture, &pending.request, &mut out);
             let _ = crate::frames::sync_after_wire_rpc(window, owner);
             pending.respond(reply);
             out.changed = true;
@@ -168,27 +170,37 @@ impl NativeAutomation {
         window: &mut dyn HeadWindow,
         owner: &mut D,
         sync_capture: SyncCaptureFn<'_, D>,
-        has_unsaved: bool,
         req: &WireRequest,
         out: &mut DrainRpcOutcome,
     ) -> WireResponse {
-        let payload = match serde_json::to_vec(&req.params) {
-            Ok(bytes) => bytes,
-            Err(err) => return WireResponse::err(req.id, format!("wire encode params: {err}")),
+        let Ok(payload) = serde_json::to_vec(&req.params) else {
+            return WireResponse::err(req.id, "wire encode params failed");
         };
-        if let Some(reply) = self.try_dispatch_updater(req, &payload, has_unsaved, out) {
+        let dirty = has_dirty_documents(owner);
+        if let Some(reply) = self.try_dispatch_updater(req, &payload, dirty, out) {
             return reply;
         }
         if let Some(reply) = try_dispatch_sync_capture(req, &payload, window, owner, sync_capture) {
             return reply;
         }
+        self.dispatch_search_or_caller(req, &payload, dirty, window, owner)
+    }
+
+    fn dispatch_search_or_caller<D: ScriptDocumentOwner>(
+        &mut self,
+        req: &WireRequest,
+        payload: &[u8],
+        dirty: bool,
+        window: &mut dyn HeadWindow,
+        owner: &mut D,
+    ) -> WireResponse {
         if req.method == oblikovati_api::wire::METHOD_UI_SEARCH {
-            return dispatch_merged_ui_search(&self.catalog, req, &payload, window, owner);
+            return dispatch_merged_ui_search(&self.catalog, req, payload, window, owner);
         }
-        if let Some(reply) = self.try_dispatch_builtin_command(req, &payload, has_unsaved, window) {
+        if let Some(reply) = self.try_dispatch_builtin_command(req, payload, dirty, window) {
             return reply;
         }
-        dispatch_window_caller(req, &payload, window, owner)
+        dispatch_window_caller(req, payload, window, owner)
     }
 
     fn try_dispatch_updater(
@@ -205,13 +217,7 @@ impl NativeAutomation {
             payload,
         )?;
         Some(match res {
-            Ok(outcome) => {
-                if let Some(snapshot) = outcome.snapshot {
-                    out.latest_update_snapshot = Some(snapshot);
-                }
-                out.request_exit |= outcome.should_exit;
-                decode_wire_reply(req.id, &outcome.reply)
-            }
+            Ok(outcome) => apply_updater_outcome(req.id, outcome, out),
             Err(err) => WireResponse::err(req.id, err.to_string()),
         })
     }
@@ -220,28 +226,50 @@ impl NativeAutomation {
         &mut self,
         req: &WireRequest,
         payload: &[u8],
-        has_unsaved: bool,
+        dirty: bool,
         window: &mut dyn HeadWindow,
     ) -> Option<WireResponse> {
-        use oblikovati_api::wire::{ExecuteCommandArgs, METHOD_COMMANDS_EXECUTE, OKResult};
-        if req.method != METHOD_COMMANDS_EXECUTE {
+        let id = decode_execute_command_id(&req.method, payload)?;
+        if id != "Help.CheckForUpdates" {
             return None;
         }
-        let args: ExecuteCommandArgs =
-            oblikovati_automation::decode_wire_arguments(METHOD_COMMANDS_EXECUTE, payload).ok()?;
-        if args.id == "Help.CheckForUpdates" {
-            window.set_software_update_snapshot(self.updater.snapshot(has_unsaved));
-            window.open_software_update_modal();
-            let val = serde_json::to_value(OKResult { ok: true }).ok()?;
-            return Some(WireResponse::ok(req.id, val));
-        }
-        if let Some(kind) = oblikovati_gui::SketchPanelKind::from_command_id(&args.id) {
-            window.open_sketch_panel(kind);
-            let val = serde_json::to_value(OKResult { ok: true }).ok()?;
-            return Some(WireResponse::ok(req.id, val));
-        }
-        None
+        window.set_software_update_snapshot(self.updater.snapshot(dirty));
+        window.open_software_update_modal();
+        ok_wire_response(req.id)
     }
+}
+
+fn decode_execute_command_id(method: &str, payload: &[u8]) -> Option<String> {
+    use oblikovati_api::wire::{ExecuteCommandArgs, METHOD_COMMANDS_EXECUTE};
+    if method != METHOD_COMMANDS_EXECUTE {
+        return None;
+    }
+    oblikovati_automation::decode_wire_arguments::<ExecuteCommandArgs>(method, payload)
+        .ok()
+        .map(|a| a.id)
+}
+
+fn ok_wire_response(id: u64) -> Option<WireResponse> {
+    let val = serde_json::to_value(oblikovati_api::wire::OKResult { ok: true }).ok()?;
+    Some(WireResponse::ok(id, val))
+}
+
+fn default_command_catalog() -> oblikovati_command_core::CommandCatalog {
+    oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default())
+        .catalog()
+        .clone()
+}
+
+fn apply_updater_outcome(
+    req_id: u64,
+    outcome: updater_wire::UpdaterWireOutcome,
+    out: &mut DrainRpcOutcome,
+) -> WireResponse {
+    if let Some(snapshot) = outcome.snapshot {
+        out.latest_update_snapshot = Some(snapshot);
+    }
+    out.request_exit |= outcome.should_exit;
+    decode_wire_reply(req_id, &outcome.reply)
 }
 
 fn effect_with_snapshot(snap: SoftwareUpdateSnapshot, request_exit: bool) -> UpdaterEventEffect {
@@ -279,28 +307,46 @@ fn dispatch_merged_ui_search<D: ScriptDocumentOwner>(
     window: &mut dyn HeadWindow,
     owner: &mut D,
 ) -> WireResponse {
-    use oblikovati_api::wire::{METHOD_UI_SEARCH, SearchCommandsArgs, SearchCommandsResult};
-    let args: SearchCommandsArgs =
-        match oblikovati_automation::decode_wire_arguments(METHOD_UI_SEARCH, payload) {
-            Ok(args) => args,
-            Err(err) => return WireResponse::err(req.id, err.to_string()),
-        };
+    use oblikovati_api::wire::{METHOD_UI_SEARCH, SearchCommandsArgs};
+    let Ok(args) = oblikovati_automation::decode_wire_arguments::<SearchCommandsArgs>(
+        METHOD_UI_SEARCH,
+        payload,
+    ) else {
+        return WireResponse::err(req.id, "invalid ui.search args");
+    };
     let mut hits = catalog.search(&args).commands.unwrap_or_default();
-    let slots = owner.document_camera_slots();
-    if let Ok(bytes) = WindowCaller::new(owner, window, slots).call(METHOD_UI_SEARCH, payload)
-        && let Ok(native) = serde_json::from_slice::<SearchCommandsResult>(&bytes)
-    {
-        for cmd in native.commands.unwrap_or_default() {
-            if !hits.iter().any(|existing| existing.id == cmd.id) {
-                hits.push(cmd);
-            }
-        }
-    }
-    match serde_json::to_value(SearchCommandsResult {
+    merge_native_ui_search_hits(&mut hits, payload, window, owner);
+    encode_search_reply(req.id, hits)
+}
+
+fn encode_search_reply(id: u64, hits: Vec<oblikovati_api::wire::CommandInfo>) -> WireResponse {
+    let reply = oblikovati_api::wire::SearchCommandsResult {
         commands: Some(hits),
-    }) {
-        Ok(val) => WireResponse::ok(req.id, val),
-        Err(err) => WireResponse::err(req.id, format!("wire encode ui.search: {err}")),
+    };
+    serde_json::to_value(reply).map_or_else(
+        |e| WireResponse::err(id, e.to_string()),
+        |v| WireResponse::ok(id, v),
+    )
+}
+
+fn merge_native_ui_search_hits<D: ScriptDocumentOwner>(
+    hits: &mut Vec<oblikovati_api::wire::CommandInfo>,
+    payload: &[u8],
+    window: &mut dyn HeadWindow,
+    owner: &mut D,
+) {
+    use oblikovati_api::wire::{METHOD_UI_SEARCH, SearchCommandsResult};
+    let slots = owner.document_camera_slots();
+    let Ok(bytes) = WindowCaller::new(owner, window, slots).call(METHOD_UI_SEARCH, payload) else {
+        return;
+    };
+    let Ok(native) = serde_json::from_slice::<SearchCommandsResult>(&bytes) else {
+        return;
+    };
+    for cmd in native.commands.unwrap_or_default() {
+        if !hits.iter().any(|existing| existing.id == cmd.id) {
+            hits.push(cmd);
+        }
     }
 }
 
@@ -312,11 +358,32 @@ fn dispatch_window_caller<D: ScriptDocumentOwner>(
 ) -> WireResponse {
     crate::camera_automation::stage_document_cameras(window, owner);
     let slots = owner.document_camera_slots();
-    let caller = WindowCaller::new(owner, window, slots);
-    match caller.call(&req.method, payload) {
+    let result = WindowCaller::new(owner, window, slots).call(&req.method, payload);
+    match result {
         Ok(bytes) => decode_wire_reply(req.id, &bytes),
-        Err(err) => WireResponse::err(req.id, err.to_string()),
+        Err(err) => try_open_unmapped_sketch_panel(req, payload, window)
+            .unwrap_or_else(|| WireResponse::err(req.id, err.to_string())),
     }
+}
+
+fn try_open_unmapped_sketch_panel(
+    req: &WireRequest,
+    payload: &[u8],
+    window: &mut dyn HeadWindow,
+) -> Option<WireResponse> {
+    use oblikovati_api::wire::{ExecuteCommandArgs, METHOD_COMMANDS_EXECUTE, OKResult};
+    if req.method != METHOD_COMMANDS_EXECUTE {
+        return None;
+    }
+    let args: ExecuteCommandArgs =
+        oblikovati_automation::decode_wire_arguments(METHOD_COMMANDS_EXECUTE, payload).ok()?;
+    if GuiShellAction::from_command_id(&args.id).is_some() {
+        return None;
+    }
+    let kind = SketchPanelKind::from_command_id(&args.id)?;
+    window.open_sketch_panel(kind);
+    let val = serde_json::to_value(OKResult { ok: true }).ok()?;
+    Some(WireResponse::ok(req.id, val))
 }
 
 fn try_dispatch_sync_capture<D: ScriptDocumentOwner>(
@@ -326,19 +393,16 @@ fn try_dispatch_sync_capture<D: ScriptDocumentOwner>(
     owner: &mut D,
     sync_capture: SyncCaptureFn<'_, D>,
 ) -> Option<WireResponse> {
-    let (raw_path, is_window) = match parse_capture_request(&req.method, payload)? {
-        Ok(parsed) => parsed,
-        Err(err) => return Some(WireResponse::err(req.id, err)),
-    };
-    let path = match resolve_capture_path(&raw_path, is_window) {
-        Ok(p) => p,
-        Err(err) => return Some(WireResponse::err(req.id, err)),
-    };
-    let extent = match sync_capture(window, owner, &path) {
-        Ok(ext) => ext,
-        Err(err) => return Some(WireResponse::err(req.id, err)),
-    };
-    Some(encode_capture_response(req.id, &path, extent, is_window))
+    let parsed = parse_capture_request(&req.method, payload)?;
+    let (path, is_window) =
+        match parsed.and_then(|(raw, win)| Ok((resolve_capture_path(&raw, win)?, win))) {
+            Ok(ok) => ok,
+            Err(err) => return Some(WireResponse::err(req.id, err)),
+        };
+    match sync_capture(window, owner, &path) {
+        Ok(extent) => Some(encode_capture_response(req.id, &path, extent, is_window)),
+        Err(err) => Some(WireResponse::err(req.id, err)),
+    }
 }
 
 fn parse_capture_request(method: &str, payload: &[u8]) -> Option<Result<(String, bool), String>> {
@@ -367,26 +431,25 @@ fn encode_capture_response(
     extent: [u32; 2],
     is_window: bool,
 ) -> WireResponse {
-    use oblikovati_api::wire::{CaptureViewportResult, CaptureWindowResult};
-    let path_str = path.to_string_lossy().into_owned();
-    let (width, height) = (i64::from(extent[0]), i64::from(extent[1]));
-    let encoded = if is_window {
-        serde_json::to_value(CaptureWindowResult {
-            path: path_str,
-            width,
-            height,
+    let p = path.to_string_lossy().into_owned();
+    let (w, h) = (i64::from(extent[0]), i64::from(extent[1]));
+    let res = if is_window {
+        serde_json::to_value(oblikovati_api::wire::CaptureWindowResult {
+            path: p,
+            width: w,
+            height: h,
         })
     } else {
-        serde_json::to_value(CaptureViewportResult {
-            path: path_str,
-            width,
-            height,
+        serde_json::to_value(oblikovati_api::wire::CaptureViewportResult {
+            path: p,
+            width: w,
+            height: h,
         })
     };
-    match encoded {
-        Ok(val) => WireResponse::ok(id, val),
-        Err(err) => WireResponse::err(id, format!("wire encode capture: {err}")),
-    }
+    res.map_or_else(
+        |err| WireResponse::err(id, format!("wire encode capture: {err}")),
+        |val| WireResponse::ok(id, val),
+    )
 }
 
 fn resolve_capture_path(value: &str, is_window: bool) -> Result<PathBuf, String> {

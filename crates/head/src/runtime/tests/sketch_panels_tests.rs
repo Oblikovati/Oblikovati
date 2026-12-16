@@ -67,3 +67,56 @@ fn desktop_runtime_opens_sketch_panel_in_edit_mode_and_emits_accesskit_nodes() {
     rt.append_sketch_accessibility_nodes(&mut tree, [1280, 720]);
     assert!(tree.nodes.len() >= 3);
 }
+
+#[test]
+fn desktop_runtime_routes_sketch_events_and_commits_all_31_panel_kinds() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").expect("runtime");
+    let _ = super::call_wire(
+        &mut rt,
+        oblikovati_api::wire::METHOD_DOCUMENTS_CREATE,
+        serde_json::json!({"type": "part", "name": "SketchPanelsPart"}),
+    );
+    let _ = rt.start_sketch_on_plane("XY").expect("start XY sketch");
+    verify_event_driven_line_panel_commit(&mut rt);
+    for &kind in SketchPanelKind::ALL {
+        rt.open_sketch_panel(kind, ToolLaunchMode::Create);
+        let _ = rt.record_sketch_viewport_pick([1.5, 2.5]);
+        assert_eq!(
+            rt.commit_sketch_panel(),
+            Ok(true),
+            "failed commit for {kind:?}"
+        );
+        assert_eq!(rt.active_sketch_panel(), None);
+    }
+}
+
+fn verify_event_driven_line_panel_commit(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
+    use oblikovati_command_core::PanelValue;
+    use oblikovati_gui::{DeclarativeGuiEvent, PropertyPanelEvent};
+    use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers};
+
+    rt.open_sketch_panel(SketchPanelKind::Line, ToolLaunchMode::Create);
+    rt.push_viewport_event(ViewportEvent::Input(ViewportInput::Button {
+        button: ViewportButton::Left,
+        pressed: true,
+        position: [500, 400],
+        modifiers: ViewportModifiers::default(),
+    }));
+    let _ = rt
+        .step_frame([1024, 768], [1.0, 1.0], 1.0 / 60.0)
+        .expect("frame");
+    assert_eq!(rt.sketch_panel_interaction().picks_cm().len(), 1);
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
+        PropertyPanelEvent::FieldChanged {
+            field_id: "length".into(),
+            value: PanelValue::Expression("35 mm".into()),
+        },
+    ));
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
+        PropertyPanelEvent::Apply,
+    ));
+    assert_eq!(rt.active_sketch_panel(), Some(SketchPanelKind::Line));
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
+    assert_eq!(rt.active_sketch_panel(), None);
+}

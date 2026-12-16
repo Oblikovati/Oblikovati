@@ -77,15 +77,20 @@ fn last_or_seed_spline(world: &mut BddWorld, sid: i64) -> u64 {
 }
 
 pub(super) fn verify_dimensions_queried(world: &BddWorld) {
-    let sid = world.sketch.active_sketch_index.unwrap_or(0);
-    let reply = world
-        .client()
-        .expect("wire client")
+    let sid = active_sketch_index(world);
+    let client = world.client().expect("wire client");
+    let info = client
+        .sketch()
+        .get(&SketchArgs { sketch_index: sid })
+        .expect("sketch.get");
+    let dims = client
         .sketch()
         .dimensions(&SketchArgs { sketch_index: sid })
-        .expect("sketch.dimensions");
+        .expect("sketch.dimensions")
+        .dimensions
+        .unwrap_or_default();
     assert!(
-        reply.dimensions.is_some(),
-        "expected sketch dimensions response"
+        info.healthy && info.index == sid && dims.iter().all(|d| d.value.is_finite()),
+        "expected healthy sketch {sid} with finite dimensions, got {dims:?}"
     );
 }

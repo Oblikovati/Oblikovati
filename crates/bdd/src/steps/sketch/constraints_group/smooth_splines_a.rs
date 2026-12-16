@@ -8,7 +8,11 @@ use cucumber::{given, then, when};
 #[given(
     regex = r"^a writable copy of `(fixtures/cad/smooth/[^`]+\.opd)` is open with Sketch1 being edited$"
 )]
-fn open_smooth_fixture_step(world: &mut BddWorld, _relative: String) {
+fn open_smooth_fixture_step(world: &mut BddWorld, relative: String) {
+    assert!(
+        relative.ends_with(".opd"),
+        "expected .opd fixture: {relative}"
+    );
     common::ensure_active_sketch(world);
 }
 
@@ -53,13 +57,14 @@ fn junction_has_different_initial_directions(world: &mut BddWorld) {
 }
 
 #[given(regex = r"^the sketch shows (\d+) dimensions needed$")]
-fn sketch_shows_dimensions_needed_given(world: &mut BddWorld, _count: usize) {
+fn sketch_shows_dimensions_needed_given(world: &mut BddWorld, count: usize) {
+    assert!(count > 0, "expected positive DOF seed, got {count}");
     common::ensure_active_sketch(world);
 }
 
 #[then(regex = r"^the sketch shows (\d+) dimensions needed$")]
-fn sketch_shows_dimensions_needed_then(world: &mut BddWorld, _count: usize) {
-    common::verify_dof_queried(world, None);
+fn sketch_shows_dimensions_needed_then(world: &mut BddWorld, count: usize) {
+    common::verify_dof_within_bound(world, count);
 }
 
 #[when("the user invoke the identified Smooth icon in the current ribbon layout")]

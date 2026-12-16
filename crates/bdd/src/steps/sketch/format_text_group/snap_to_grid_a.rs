@@ -11,12 +11,24 @@ fn options_grid_off_minor_on(world: &mut BddWorld) {
 }
 
 #[given("Snap to grid is unchecked")]
+fn given_snap_option_unchecked(world: &mut BddWorld) {
+    ops::ensure_active_sketch(world);
+}
+
 #[then("Snap to grid is unchecked")]
 #[then("Snap to grid remains unchecked")]
 #[then("the snap setting remains unchecked")]
 fn snap_option_unchecked(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
-    ops::assert_sketch_healthy(world);
+    let group = world
+        .client()
+        .expect("wire client")
+        .options()
+        .get_group(&oblikovati_api::wire::GetOptionGroupArgs {
+            group: "sketch".into(),
+        })
+        .expect("options.getGroup(sketch)");
+    let snap = group.sketch.as_deref().is_some_and(|s| s.snap_to_grid);
+    assert!(!snap, "expected sketch snap_to_grid to remain unchecked");
 }
 
 #[when("Grid lines is checked and Apply clicked")]

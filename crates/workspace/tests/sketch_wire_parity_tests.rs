@@ -293,3 +293,133 @@ fn dimension_expression_and_real_sketch_ops_work_end_to_end() {
     );
     assert!(bad_drive.is_err());
 }
+
+#[test]
+fn auto_dimension_syncs_exact_allocated_parameter_id_on_part_document() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = FixedGuids(40);
+    let host = WorkspaceHost::new(&mut ws, &mut guids, "0.170.0");
+    let sk = create_part_and_sketch(&host, "XY");
+    call_json::<_, AddSketchEntityResult>(
+        &host,
+        METHOD_SKETCH_ADD_ENTITY,
+        &AddSketchEntityArgs {
+            sketch_index: sk,
+            kind: "line".into(),
+            points: Some(vec![Some(vec![0.0, 0.0]), Some(vec![25.0, 0.0])]),
+            ..Default::default()
+        },
+    );
+    let auto: AutoDimensionResult = call_json(
+        &host,
+        METHOD_SKETCH_AUTO_DIMENSION,
+        &SketchArgs { sketch_index: sk },
+    );
+    assert!(auto.added >= 1);
+    let dims: ListDimensionsResult = call_json(
+        &host,
+        METHOD_SKETCH_DIMENSIONS,
+        &SketchArgs { sketch_index: sk },
+    );
+    let first = &dims.dimensions.expect("dims")[0];
+    assert!(!first.name.is_empty());
+    let _: OKResult = call_json(
+        &host,
+        METHOD_SKETCH_DRIVE_DIMENSION,
+        &DriveDimensionArgs {
+            sketch_index: sk,
+            dimension_index: 0,
+            expression: "40 mm".into(),
+            ..Default::default()
+        },
+    );
+}
+
+#[test]
+fn project_and_project_silhouette_project_live_3d_brep_geometry() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = FixedGuids(80);
+    let host = WorkspaceHost::new(&mut ws, &mut guids, "0.170.0");
+    seed_extruded_cylinder_part(&host);
+    let xz: CreateSketchResult = call_json(
+        &host,
+        METHOD_SKETCH_CREATE,
+        &CreateSketchArgs {
+            plane: "XZ".into(),
+            ..Default::default()
+        },
+    );
+    let proj: ProjectGeometryResult = call_json(
+        &host,
+        METHOD_SKETCH_PROJECT,
+        &ProjectGeometryArgs {
+            sketch_index: xz.sketch_index,
+            refs: Some(vec!["edge/0".into()]),
+            ..Default::default()
+        },
+    );
+    assert!(!proj.created.unwrap_or_default().is_empty());
+    let sil: ProjectGeometryResult = call_json(
+        &host,
+        METHOD_SKETCH_PROJECT_SILHOUETTE,
+        &ProjectSilhouetteArgs {
+            sketch_index: xz.sketch_index,
+            face_ref: "all".into(),
+            ..Default::default()
+        },
+    );
+    assert!(!sil.created.unwrap_or_default().is_empty());
+}
+
+fn create_part_and_sketch(host: &WorkspaceHost<'_, MemoryDocumentFiles>, plane: &str) -> i64 {
+    let _: DocumentInfo = call_json(
+        host,
+        METHOD_DOCUMENTS_CREATE,
+        &CreateDocumentArgs {
+            type_: "part".into(),
+            ..Default::default()
+        },
+    );
+    let sk: CreateSketchResult = call_json(
+        host,
+        METHOD_SKETCH_CREATE,
+        &CreateSketchArgs {
+            plane: plane.into(),
+            ..Default::default()
+        },
+    );
+    sk.sketch_index
+}
+
+fn seed_extruded_cylinder_part(host: &WorkspaceHost<'_, MemoryDocumentFiles>) {
+    let sk = create_part_and_sketch(host, "XY");
+    let _: AddSketchEntityResult = call_json(
+        host,
+        METHOD_SKETCH_ADD_ENTITY,
+        &AddSketchEntityArgs {
+            sketch_index: sk,
+            kind: "circle".into(),
+            points: Some(vec![Some(vec![0.0, 0.0])]),
+            radius: "10 mm".into(),
+            ..Default::default()
+        },
+    );
+    let feat_bytes = serde_json::to_vec(&serde_json::json!({
+        "kind": "extrude",
+        "args": { "sketch": sk, "distance": "20 mm" }
+    }))
+    .unwrap();
+    host.call(METHOD_FEATURES_ADD, &feat_bytes)
+        .expect("extrude cylinder");
+}
+
+fn call_json<Req: serde::Serialize, Res: serde::de::DeserializeOwned>(
+    host: &WorkspaceHost<'_, MemoryDocumentFiles>,
+    method: &str,
+    req: &Req,
+) -> Res {
+    let raw = host
+        .call(method, &serde_json::to_vec(req).expect("encode"))
+        .unwrap_or_else(|e| panic!("{method} failed: {e}"));
+    serde_json::from_slice(&raw).expect("decode")
+}

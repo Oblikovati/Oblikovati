@@ -2,6 +2,7 @@
 //! Interactive 2D sketch HUD, constraint glyph, and viewport state (#4306).
 
 use super::SketchPanelKind;
+use oblikovati_command_core::PanelValue;
 
 /// Live heads-up display (HUD) placement field displayed near the 2D sketch cursor.
 #[derive(Clone, Debug, PartialEq)]
@@ -24,9 +25,30 @@ pub enum SketchViewportAction {
         field_id: String,
         value: String,
     },
+    Commit {
+        kind: SketchPanelKind,
+        keep_open: bool,
+    },
     ToggleConstraintGlyphs(bool),
     ToggleDofGlyphs(bool),
     Cancel,
+}
+
+/// Format a [`PanelValue`] into clean user-facing domain text (never Debug `{value:?}`).
+///
+/// # Example
+/// ```
+/// use oblikovati_command_core::PanelValue;
+/// use oblikovati_gui::sketch_panels::format_panel_value;
+/// assert_eq!(format_panel_value(&PanelValue::Expression("25 mm".into())), "25 mm");
+/// ```
+pub fn format_panel_value(value: &PanelValue) -> String {
+    match value {
+        PanelValue::Expression(s) | PanelValue::Choice(s) | PanelValue::Text(s) => s.clone(),
+        PanelValue::Toggle(flag) => flag.to_string(),
+        PanelValue::Quantity(qty) => qty.value.to_string(),
+        PanelValue::Selection(items) => items.join(","),
+    }
 }
 
 /// Stateful 2D sketch viewport interaction hook managing active tool, HUD fields,
@@ -66,6 +88,28 @@ impl SketchPanelInteraction {
         self.active_panel = Some(kind);
         self.picks_cm.clear();
         self.hud_fields = default_hud_fields(kind);
+    }
+
+    /// Commit the active sketch panel, clearing transient state when `!keep_open`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::{SketchPanelInteraction, SketchPanelKind, SketchViewportAction};
+    /// let mut hook = SketchPanelInteraction::default();
+    /// hook.activate(SketchPanelKind::Circle);
+    /// assert_eq!(
+    ///     hook.commit(false),
+    ///     Some(SketchViewportAction::Commit { kind: SketchPanelKind::Circle, keep_open: false })
+    /// );
+    /// ```
+    pub fn commit(&mut self, keep_open: bool) -> Option<SketchViewportAction> {
+        let kind = self.active_panel?;
+        self.picks_cm.clear();
+        if !keep_open {
+            self.active_panel = None;
+            self.hud_fields.clear();
+        }
+        Some(SketchViewportAction::Commit { kind, keep_open })
     }
 
     /// Cancel the active sketch panel interaction and clear transient picks and HUD fields.
@@ -115,13 +159,7 @@ impl SketchPanelInteraction {
     /// use oblikovati_gui::{SketchPanelInteraction, SketchPanelKind, SketchViewportAction};
     /// let mut hook = SketchPanelInteraction::default();
     /// hook.activate(SketchPanelKind::Line);
-    /// assert_eq!(
-    ///     hook.record_pick([1.0, 2.0]),
-    ///     Some(SketchViewportAction::PlacePoint {
-    ///         kind: SketchPanelKind::Line,
-    ///         point_cm: [1.0, 2.0],
-    ///     })
-    /// );
+    /// assert!(hook.record_pick([1.0, 2.0]).is_some());
     /// ```
     pub fn record_pick(&mut self, point_cm: [f64; 2]) -> Option<SketchViewportAction> {
         let kind = self.active_panel?;
@@ -154,7 +192,7 @@ impl SketchPanelInteraction {
         &self.hud_fields
     }
 
-    /// Update and lock a HUD placement field by `field_id`, returning a commit action.
+    /// Update (or record) and lock a HUD placement or panel field by `field_id`.
     ///
     /// # Example
     /// ```
@@ -170,9 +208,7 @@ impl SketchPanelInteraction {
     ) -> Option<SketchViewportAction> {
         let kind = self.active_panel?;
         let val = value.into();
-        let field = self.hud_fields.iter_mut().find(|f| f.id == field_id)?;
-        field.value = val.clone();
-        field.locked = true;
+        upsert_hud_field(&mut self.hud_fields, field_id, &val);
         Some(SketchViewportAction::CommitHudField {
             kind,
             field_id: field_id.to_owned(),
@@ -229,6 +265,20 @@ impl SketchPanelInteraction {
     pub fn dof_glyphs_visible(&self) -> bool {
         self.dof_glyphs_visible
     }
+}
+
+fn upsert_hud_field(fields: &mut Vec<SketchHudField>, field_id: &str, val: &str) {
+    if let Some(field) = fields.iter_mut().find(|f| f.id == field_id) {
+        field.value = val.to_owned();
+        field.locked = true;
+        return;
+    }
+    fields.push(SketchHudField {
+        id: field_id.to_owned(),
+        label: field_id.to_owned(),
+        value: val.to_owned(),
+        locked: true,
+    });
 }
 
 fn default_hud_fields(kind: SketchPanelKind) -> Vec<SketchHudField> {

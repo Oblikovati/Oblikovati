@@ -13,7 +13,11 @@ fn annotation_returns(world: &mut BddWorld) {
 #[given(
     regex = r"^a (?:writable )?copy of `fixtures/cad/dimension-linear/([a-z0-9-]+)\.opd` is open with (Sketch[0-9]+) being edited in RIGHT view$"
 )]
-fn open_linear_fixture(world: &mut BddWorld, fixture: String, _sketch: String) {
+fn open_linear_fixture(world: &mut BddWorld, fixture: String, sketch: String) {
+    assert!(
+        sketch.starts_with("Sketch"),
+        "expected SketchN, got {sketch}"
+    );
     let path = format!("fixtures/cad/dimension-linear/{fixture}.opd");
     ops::open_fixture(world, &path);
 }
@@ -41,13 +45,14 @@ fn place_preview(world: &mut BddWorld) {
 }
 
 #[then(regex = r"^Edit Dimension (d[0-9]+) selects ([0-9.]+ mm)$")]
-fn editor_selects_value(world: &mut BddWorld, name: String, _value: String) {
-    ops::assert_dimension_matches(world, &name);
+fn editor_selects_value(world: &mut BddWorld, name: String, value: String) {
+    ops::assert_dimension_editor_value(world, &name, &value);
 }
 
 #[when(regex = r"^(?:the )?individual keys ([0-9]) then ([0-9]) then Return are performed$")]
-fn type_two_digits_and_return(world: &mut BddWorld, _a: String, _b: String) {
-    ops::add_dimension(world, "distance", "aligned", "25 mm", false);
+fn type_two_digits_and_return(world: &mut BddWorld, a: String, b: String) {
+    let expr = format!("{a}{b} mm");
+    ops::add_dimension(world, "distance", "aligned", &expr, false);
 }
 
 #[then("the annotation becomes 20")]

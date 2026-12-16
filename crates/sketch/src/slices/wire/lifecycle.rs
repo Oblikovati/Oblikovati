@@ -112,23 +112,25 @@ fn apply_sketch_property(
             .sketches
             .rename(id, val)
             .map_err(|e| Error(e.to_string())),
-        "visible" => set_bool_prop(val, |b| {
-            ctx.sketches
-                .set_visible(id, b)
-                .map_err(|e| Error(e.to_string()))
-        }),
+        "visible" => apply_visible_prop(ctx, id, val),
         "shared" => set_flag_prop(&mut ctx.session.shared_sketches, id.0, val),
         "deferUpdates" => set_flag_prop(&mut ctx.session.deferred_sketches, id.0, val),
         "color" | "lineType" | "lineWeight" => update_line_style(ctx, id, prop, val),
         _ => Err(Error(format!(
-            "sketch property {prop:?}: expected one of name, visible, shared, deferUpdates, color, lineType, lineWeight"
+            "sketch property {prop:?}: expected name, visible, shared, deferUpdates, color, lineType, or lineWeight"
         ))),
     }
 }
 
-fn set_bool_prop(val: &str, apply: impl FnOnce(bool) -> Result<(), Error>) -> Result<(), Error> {
-    let parsed = parse_bool(val)?;
-    apply(parsed)
+fn apply_visible_prop(
+    ctx: &mut SketchWireContext<'_>,
+    id: DocumentSketchId,
+    val: &str,
+) -> Result<(), Error> {
+    let visible = parse_bool(val)?;
+    ctx.sketches
+        .set_visible(id, visible)
+        .map_err(|e| Error(e.to_string()))
 }
 
 fn set_flag_prop(
@@ -175,26 +177,48 @@ fn apply_style_field(style: &mut SketchLineStyle, prop: &str, val: &str) -> Resu
 fn solve_sketch(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SketchArgs = decode_args(METHOD_SKETCH_SOLVE, request)?;
     let id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
-    let placed = ctx.sketches.get(id).map_err(|e| Error(e.to_string()))?;
-    let outcome = placed
-        .geometry()
+    let reply = run_sketch_solver(ctx, id)?;
+    encode_reply(&reply)
+}
+
+fn run_sketch_solver(
+    ctx: &mut SketchWireContext<'_>,
+    id: DocumentSketchId,
+) -> Result<SolveSketchResult, Error> {
+    let out = clone_sketch_geom(ctx, id)?
         .solve(&ctx.host.parameters, SolveOptions::default(), || false)
         .map_err(|e| Error(format!("solve sketch {}: {e}", id.0)))?;
-    let analysis = outcome
-        .candidate()
-        .analyze(&ctx.host.parameters, SOLVE_TOL_CM)
-        .map_err(|e| Error(e.to_string()))?;
-    let converged = outcome.numerical().termination == SolveTermination::Converged;
+    let (dof, status) = analyze_solved_candidate(&ctx.host.parameters, out.candidate())?;
+    let conv = out.numerical().termination == SolveTermination::Converged;
     ctx.sketches
-        .replace_geometry(id, outcome.into_candidate())
+        .replace_geometry(id, out.into_candidate())
         .map_err(|e| Error(e.to_string()))?;
-    encode_reply(&SolveSketchResult {
+    Ok(build_solve_reply(id, dof, status, conv))
+}
+
+fn analyze_solved_candidate(
+    params: &oblikovati_parameters::ParameterCollection<u64>,
+    geom: &crate::sketch::Sketch2D,
+) -> Result<(i64, ConstraintStatus), Error> {
+    let a = geom
+        .analyze(params, SOLVE_TOL_CM)
+        .map_err(|e| Error(e.to_string()))?;
+    Ok((a.degrees_of_freedom as i64, a.status))
+}
+
+fn build_solve_reply(
+    id: DocumentSketchId,
+    dof: i64,
+    status: ConstraintStatus,
+    converged: bool,
+) -> SolveSketchResult {
+    SolveSketchResult {
         sketch_index: id.0 as i64,
-        dof: analysis.degrees_of_freedom as i64,
-        status: status_label(analysis.status).into(),
+        dof,
+        status: status_label(status).into(),
         converged,
-        healthy: converged && analysis.status != ConstraintStatus::OverConstrained,
-    })
+        healthy: converged && status != ConstraintStatus::OverConstrained,
+    }
 }
 
 fn sketch_dependents(ctx: &SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -219,10 +243,7 @@ fn collect_dependent_sketches(
 ) {
     let read_key = FeatureReadKey::Sketch(target.0);
     for placed in ctx.sketches.sketches() {
-        if placed.id() == target {
-            continue;
-        }
-        if placed.read_footprint().keys().contains(&read_key) {
+        if placed.id() != target && placed.read_footprint().keys().contains(&read_key) {
             out.push(SketchDependent {
                 id: placed.id().0,
                 name: placed.name().to_owned(),
@@ -253,24 +274,27 @@ fn copy_entities_between(
     offset: [f64; 2],
 ) -> Result<Vec<u64>, Error> {
     let src = clone_sketch_geom(ctx, src_id)?;
-    let mut dst = clone_sketch_geom(ctx, dst_id)?;
     let selected = resolve_copy_selection(&src, filter);
     if selected.is_empty() {
         return Ok(Vec::new());
     }
+    apply_copied_entities(ctx, &src, dst_id, &selected, offset)
+}
+
+fn apply_copied_entities(
+    ctx: &mut SketchWireContext<'_>,
+    src: &crate::sketch::Sketch2D,
+    dst_id: DocumentSketchId,
+    selected: &[SketchEntityId],
+    offset: [f64; 2],
+) -> Result<Vec<u64>, Error> {
+    let mut dst = clone_sketch_geom(ctx, dst_id)?;
+    let xform = SketchSelectionTransform::Move(offset);
     let report = dst
-        .copy_transformed_selection(
-            &src,
-            &selected,
-            SketchSelectionTransform::Move(offset),
-            &mut || ctx.allocator.allocate().map(SketchEntityId),
-        )
-        .map_err(|e| {
-            Error(format!(
-                "copy entities from sketch {} to {}: {e}",
-                src_id.0, dst_id.0
-            ))
-        })?;
+        .copy_transformed_selection(src, selected, xform, &mut || {
+            ctx.allocator.allocate().map(SketchEntityId)
+        })
+        .map_err(|e| Error(format!("copy entities into sketch {}: {e}", dst_id.0)))?;
     ctx.sketches
         .replace_geometry(dst_id, dst)
         .map_err(|e| Error(e.to_string()))?;
@@ -300,24 +324,27 @@ fn resolve_copy_selection(
 }
 
 fn sketch_info(ctx: &SketchWireContext<'_>, placed: &PlacedSketch) -> SketchInfo {
-    let id = placed.id().0;
-    let geom = placed.geometry();
     let (dof, healthy) = sketch_dof_and_health(ctx, placed);
+    let mut info = base_sketch_info(placed, dof, healthy);
+    info.editing = ctx.session.editing_sketch == Some(placed.id().0);
+    info.shared = ctx.session.shared_sketches.contains(&placed.id().0);
+    info.defer_updates = ctx.session.deferred_sketches.contains(&placed.id().0);
     let style = placed.line_style();
+    info.color = format_color(style.color);
+    info.line_type = style.line_type.clone().unwrap_or_default();
+    info.line_weight = style.weight.map(f64::from).unwrap_or(0.0);
+    info
+}
+
+fn base_sketch_info(p: &PlacedSketch, dof: i64, healthy: bool) -> SketchInfo {
     SketchInfo {
-        index: id as i64,
-        name: placed.name().to_owned(),
-        plane: placement_plane_name(placed.placement()),
-        visible: placed.visible(),
-        entity_count: count_entities(geom),
+        index: p.id().0 as i64,
+        name: p.name().to_owned(),
+        plane: placement_plane_name(p.placement()),
+        visible: p.visible(),
+        entity_count: count_entities(p.geometry()),
         dof,
-        editing: ctx.session.editing_sketch == Some(id),
         healthy,
-        shared: ctx.session.shared_sketches.contains(&id),
-        color: format_color(style.color),
-        line_type: style.line_type.clone().unwrap_or_default(),
-        line_weight: style.weight.map(f64::from).unwrap_or(0.0),
-        defer_updates: ctx.session.deferred_sketches.contains(&id),
         ..SketchInfo::default()
     }
 }
@@ -385,13 +412,18 @@ fn parse_hex_color(val: &str) -> Result<Option<[u8; 3]>, Error> {
         return Ok(None);
     }
     let hex = val.strip_prefix('#').unwrap_or(val);
-    if hex.len() != 6 {
-        return Err(Error(format!("color {val:?}: expected #RRGGBB")));
+    if hex.len() != 6 || !hex.is_char_boundary(2) || !hex.is_char_boundary(4) {
+        return Err(Error(format!("color {val:?}: expected #RRGGBB hex string")));
     }
-    let red = u8::from_str_radix(&hex[0..2], 16).map_err(|e| Error(e.to_string()))?;
-    let green = u8::from_str_radix(&hex[2..4], 16).map_err(|e| Error(e.to_string()))?;
-    let blue = u8::from_str_radix(&hex[4..6], 16).map_err(|e| Error(e.to_string()))?;
+    let red = parse_hex_channel(val, &hex[0..2])?;
+    let green = parse_hex_channel(val, &hex[2..4])?;
+    let blue = parse_hex_channel(val, &hex[4..6])?;
     Ok(Some([red, green, blue]))
+}
+
+fn parse_hex_channel(raw: &str, pair: &str) -> Result<u8, Error> {
+    u8::from_str_radix(pair, 16)
+        .map_err(|e| Error(format!("color {raw:?}: expected #RRGGBB hex digits: {e}")))
 }
 
 fn parse_line_weight(val: &str) -> Result<Option<f32>, Error> {

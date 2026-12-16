@@ -53,17 +53,18 @@ fn register_block_def(
             .map_err(|e| Error(e.to_string()));
     }
     let sk_id = resolve_sketch_id(ctx.sketches, args.source_sketch_index)?;
-    let entities: Vec<SketchEntityId> = args
-        .entity_refs
-        .as_deref()
-        .unwrap_or_default()
-        .iter()
-        .copied()
-        .map(SketchEntityId)
-        .collect();
+    let entities = parse_entity_refs(args.entity_refs.as_deref());
     ctx.sketches
         .capture_block_definition(&args.name, sk_id, &entities)
         .map_err(|e| Error(e.to_string()))
+}
+
+fn parse_entity_refs(refs: Option<&[u64]>) -> Vec<SketchEntityId> {
+    refs.unwrap_or_default()
+        .iter()
+        .copied()
+        .map(SketchEntityId)
+        .collect()
 }
 
 fn delete_block_def(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -164,18 +165,8 @@ fn explode_block_geometry(
     sk_id: DocumentSketchId,
     inst_id: SketchEntityId,
 ) -> Result<Vec<u64>, Error> {
-    let placed = ctx.sketches.get(sk_id).map_err(|e| Error(e.to_string()))?;
-    let inst = placed
-        .block_instances()
-        .iter()
-        .find(|b| b.id() == inst_id)
-        .ok_or_else(|| {
-            Error(format!(
-                "block instance {}: expected existing instance in sketch {}",
-                inst_id.0, sk_id.0
-            ))
-        })?
-        .clone();
+    let (_, inst) = find_block_instance(ctx, sk_id, inst_id)?;
+    let inst = inst.clone();
     let (_, def) = find_block_def(ctx, inst.definition())?;
     let def_geom = def.geometry().clone();
     let entities = all_entity_ids(&def_geom);
@@ -185,6 +176,25 @@ fn explode_block_geometry(
     apply_exploded_geometry(ctx, sk_id, &def_geom, &entities, &inst)
 }
 
+fn find_block_instance<'a>(
+    ctx: &'a SketchWireContext<'_>,
+    sk_id: DocumentSketchId,
+    inst_id: SketchEntityId,
+) -> Result<(usize, &'a SketchBlockInstance), Error> {
+    let placed = ctx.sketches.get(sk_id).map_err(|e| Error(e.to_string()))?;
+    placed
+        .block_instances()
+        .iter()
+        .enumerate()
+        .find(|(_, b)| b.id() == inst_id)
+        .ok_or_else(|| {
+            Error(format!(
+                "block instance {}: expected existing instance in sketch {}",
+                inst_id.0, sk_id.0
+            ))
+        })
+}
+
 fn apply_exploded_geometry(
     ctx: &mut SketchWireContext<'_>,
     sk_id: DocumentSketchId,
@@ -192,26 +202,25 @@ fn apply_exploded_geometry(
     entities: &[SketchEntityId],
     inst: &SketchBlockInstance,
 ) -> Result<Vec<u64>, Error> {
-    let mut target = ctx
-        .sketches
-        .get(sk_id)
-        .map_err(|e| Error(e.to_string()))?
-        .geometry()
-        .clone();
-    let xform = SketchSelectionTransform::Similarity {
-        position: inst.position(),
-        radians: inst.rotation(),
-        scale: inst.scale(),
-    };
+    let placed = ctx.sketches.get(sk_id).map_err(|e| Error(e.to_string()))?;
+    let mut target = placed.geometry().clone();
+    let xform = block_similarity_transform(inst);
+    let mut alloc = || ctx.allocator.allocate().map(SketchEntityId);
     let report = target
-        .copy_transformed_selection(def_geom, entities, xform, &mut || {
-            ctx.allocator.allocate().map(SketchEntityId)
-        })
+        .copy_transformed_selection(def_geom, entities, xform, &mut alloc)
         .map_err(|e| Error(format!("explode block {}: {e}", inst.id().0)))?;
     ctx.sketches
         .replace_geometry(sk_id, target)
         .map_err(|e| Error(e.to_string()))?;
     Ok(report.copies.into_iter().map(|id| id.0).collect())
+}
+
+fn block_similarity_transform(inst: &SketchBlockInstance) -> SketchSelectionTransform {
+    SketchSelectionTransform::Similarity {
+        position: inst.position(),
+        radians: inst.rotation(),
+        scale: inst.scale(),
+    }
 }
 
 fn set_block_instance_color(
@@ -225,18 +234,7 @@ fn set_block_instance_color(
     ctx.sketches
         .set_block_instance_color(sk_id, inst_id, args.color.map(|c| *c))
         .map_err(|e| Error(e.to_string()))?;
-    let placed = get_sketch(ctx.sketches, args.sketch_index)?;
-    let (idx, inst) = placed
-        .block_instances()
-        .iter()
-        .enumerate()
-        .find(|(_, b)| b.id() == inst_id)
-        .ok_or_else(|| {
-            Error(format!(
-                "block instance {}: expected existing instance",
-                args.instance_id
-            ))
-        })?;
+    let (idx, inst) = find_block_instance(ctx, sk_id, inst_id)?;
     encode_reply(&block_instance_info(ctx, idx, inst))
 }
 
@@ -259,13 +257,6 @@ fn block_instance_info(
     index: usize,
     inst: &SketchBlockInstance,
 ) -> SketchBlockInfo {
-    let entity_count = ctx
-        .sketches
-        .block_definitions()
-        .iter()
-        .find(|d| d.name() == inst.definition())
-        .map(|d| all_entity_ids(d.geometry()).len() as i64)
-        .unwrap_or(0);
     SketchBlockInfo {
         index: index as i64,
         id: inst.id().0,
@@ -273,7 +264,15 @@ fn block_instance_info(
         position: Some(inst.position().to_vec()),
         rotation: inst.rotation(),
         scale: inst.scale(),
-        entity_count,
+        entity_count: count_block_def_entities(ctx, inst.definition()),
         color: inst.color().cloned().map(Box::new),
     }
+}
+
+fn count_block_def_entities(ctx: &SketchWireContext<'_>, name: &str) -> i64 {
+    ctx.sketches
+        .block_definitions()
+        .iter()
+        .find(|d| d.name() == name)
+        .map_or(0, |d| all_entity_ids(d.geometry()).len() as i64)
 }

@@ -3,13 +3,14 @@
 
 use super::{
     SketchWireContext, StoredCoordinateFrame, base_plane_for_sketch, decode_args, encode_reply,
-    get_sketch, resolve_sketch_id,
+    get_sketch, region_loops, resolve_sketch_id,
 };
 use crate::{
     document_sketch::{DocumentSketchId, PlacedSketch, SketchFrameOrigin as DomainFrameOrigin},
-    sketch::Sketch2D,
+    sketch::{Sketch2D, SketchEllipse2D, SketchEntityId},
 };
 use oblikovati_api::{Error, wire::*};
+use std::collections::BTreeSet;
 
 pub(super) fn try_dispatch(
     ctx: &mut SketchWireContext<'_>,
@@ -29,8 +30,7 @@ pub(super) fn try_dispatch(
 fn list_profiles(ctx: &SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SketchArgs = decode_args(METHOD_SKETCH_PROFILES, request)?;
     let placed = get_sketch(ctx.sketches, args.sketch_index)?;
-    let regions = collect_profile_regions(placed.geometry());
-    let profiles = regions
+    let profiles = collect_profile_regions(placed.geometry())
         .iter()
         .enumerate()
         .map(|(idx, r)| ProfileInfo {
@@ -49,46 +49,76 @@ fn region_properties(ctx: &SketchWireContext<'_>, request: &[u8]) -> Result<Vec<
     let args: RegionPropertiesArgs = decode_args(METHOD_SKETCH_REGION_PROPERTIES, request)?;
     let placed = get_sketch(ctx.sketches, args.sketch_index)?;
     let regions = collect_profile_regions(placed.geometry());
-    let idx = usize::try_from(args.profile_index).map_err(|_| {
-        Error(format!(
-            "profileIndex {}: expected non-negative profile index",
-            args.profile_index
-        ))
-    })?;
-    let region = regions.get(idx).ok_or_else(|| {
-        Error(format!(
-            "profileIndex {idx}: expected index < {} closed profiles",
-            regions.len()
-        ))
-    })?;
-    let accuracy = if args.accuracy.trim().is_empty() {
-        "medium".into()
-    } else {
-        args.accuracy
-    };
+    let region = select_profile_region(&regions, args.profile_index)?;
+    let accuracy = non_empty_accuracy(&args.accuracy);
     encode_reply(&build_region_reply(region, accuracy))
 }
 
-struct RegionIntegral {
-    area: f64,
-    perimeter: f64,
-    centroid: [f64; 2],
-    ixx: f64,
-    iyy: f64,
-    ixy: f64,
+fn select_profile_region(
+    regions: &[RegionIntegral],
+    raw_index: i64,
+) -> Result<&RegionIntegral, Error> {
+    let idx = usize::try_from(raw_index).map_err(|_| {
+        Error(format!(
+            "profileIndex {raw_index}: expected non-negative profile index"
+        ))
+    })?;
+    regions.get(idx).ok_or_else(|| {
+        Error(format!(
+            "profileIndex {idx}: expected index in 0..{} closed profiles",
+            regions.len()
+        ))
+    })
+}
+
+fn non_empty_accuracy(raw: &str) -> String {
+    if raw.trim().is_empty() {
+        "medium".into()
+    } else {
+        raw.to_owned()
+    }
+}
+
+pub(super) struct RegionIntegral {
+    pub(super) area: f64,
+    pub(super) perimeter: f64,
+    pub(super) centroid: [f64; 2],
+    pub(super) ixx: f64,
+    pub(super) iyy: f64,
+    pub(super) ixy: f64,
 }
 
 fn collect_profile_regions(geom: &Sketch2D) -> Vec<RegionIntegral> {
+    let allowed: BTreeSet<SketchEntityId> = geom.profile_curve_ids().into_iter().collect();
     let mut out = Vec::new();
-    for circle in geom.circles() {
+    collect_circle_regions(geom, &allowed, &mut out);
+    collect_ellipse_regions(geom, &allowed, &mut out);
+    out.extend(region_loops::extract_oriented_loop_regions(geom, &allowed));
+    out
+}
+
+fn collect_circle_regions(
+    geom: &Sketch2D,
+    allowed: &BTreeSet<SketchEntityId>,
+    out: &mut Vec<RegionIntegral>,
+) {
+    for circle in geom.circles().iter().filter(|c| allowed.contains(&c.id)) {
         if let Ok(center) = geom.point(circle.center) {
             out.push(circle_region(center.position, circle.radius));
         }
     }
-    if let Some(poly) = line_loop_region(geom) {
-        out.push(poly);
+}
+
+fn collect_ellipse_regions(
+    geom: &Sketch2D,
+    allowed: &BTreeSet<SketchEntityId>,
+    out: &mut Vec<RegionIntegral>,
+) {
+    for ellipse in geom.ellipses().iter().filter(|e| allowed.contains(&e.id())) {
+        if let Ok(center) = geom.point(ellipse.center()) {
+            out.push(ellipse_region(center.position, ellipse));
+        }
     }
-    out
 }
 
 fn circle_region(center: [f64; 2], r: f64) -> RegionIntegral {
@@ -104,65 +134,30 @@ fn circle_region(center: [f64; 2], r: f64) -> RegionIntegral {
     }
 }
 
-fn line_loop_region(geom: &Sketch2D) -> Option<RegionIntegral> {
-    if geom.lines().len() < 3 {
-        return None;
+fn ellipse_region(center: [f64; 2], ellipse: &SketchEllipse2D) -> RegionIntegral {
+    let [a, b] = ellipse.radii();
+    let [c, s] = ellipse.major_axis();
+    let area = std::f64::consts::PI * a * b;
+    let i_uu = 0.25 * std::f64::consts::PI * a * b.powi(3);
+    let i_vv = 0.25 * std::f64::consts::PI * a.powi(3) * b;
+    RegionIntegral {
+        area,
+        perimeter: ellipse_perimeter(a, b),
+        centroid: center,
+        ixx: s * s * i_vv + c * c * i_uu,
+        iyy: c * c * i_vv + s * s * i_uu,
+        ixy: c * s * (i_vv - i_uu),
     }
-    let edges: Vec<([f64; 2], [f64; 2])> = geom
-        .lines()
-        .iter()
-        .filter_map(|l| {
-            let a = geom.point(l.endpoints[0]).ok()?.position;
-            let b = geom.point(l.endpoints[1]).ok()?.position;
-            Some((a, b))
-        })
-        .collect();
-    integrate_polygon_edges(&edges)
 }
 
-fn integrate_polygon_edges(edges: &[([f64; 2], [f64; 2])]) -> Option<RegionIntegral> {
-    let mut area2 = 0.0;
-    let mut cx6 = 0.0;
-    let mut cy6 = 0.0;
-    let mut perimeter = 0.0;
-    for &(a, b) in edges {
-        let cross = a[0] * b[1] - b[0] * a[1];
-        area2 += cross;
-        cx6 += (a[0] + b[0]) * cross;
-        cy6 += (a[1] + b[1]) * cross;
-        perimeter += (b[0] - a[0]).hypot(b[1] - a[1]);
+fn ellipse_perimeter(a: f64, b: f64) -> f64 {
+    let sum = a + b;
+    if sum <= 0.0 {
+        return 0.0;
     }
-    let signed_area = 0.5 * area2;
-    if signed_area.abs() == 0.0 {
-        return None;
-    }
-    let centroid = [cx6 / (6.0 * signed_area), cy6 / (6.0 * signed_area)];
-    let (ixx, iyy, ixy) = polygon_centroidal_moments(edges, centroid, signed_area.signum());
-    Some(RegionIntegral {
-        area: signed_area.abs(),
-        perimeter,
-        centroid,
-        ixx,
-        iyy,
-        ixy,
-    })
-}
-
-fn polygon_centroidal_moments(
-    edges: &[([f64; 2], [f64; 2])],
-    c: [f64; 2],
-    sign: f64,
-) -> (f64, f64, f64) {
-    let (mut ixx, mut iyy, mut ixy) = (0.0, 0.0, 0.0);
-    for &(a, b) in edges {
-        let (x0, y0) = (a[0] - c[0], a[1] - c[1]);
-        let (x1, y1) = (b[0] - c[0], b[1] - c[1]);
-        let cross = x0 * y1 - x1 * y0;
-        ixx += (y0 * y0 + y0 * y1 + y1 * y1) * cross;
-        iyy += (x0 * x0 + x0 * x1 + x1 * x1) * cross;
-        ixy += (x0 * y1 + 2.0 * x0 * y0 + 2.0 * x1 * y1 + x1 * y0) * cross;
-    }
-    (sign * ixx / 12.0, sign * iyy / 12.0, sign * ixy / 24.0)
+    let h = ((a - b) / sum).powi(2);
+    let ramanujan = 1.0 + (3.0 * h) / (10.0 + (4.0 - 3.0 * h).max(0.0).sqrt());
+    std::f64::consts::PI * sum * ramanujan
 }
 
 fn build_region_reply(r: &RegionIntegral, accuracy: String) -> RegionPropertiesResult {
@@ -196,47 +191,54 @@ fn preview_coordinate_frame(ctx: &SketchWireContext<'_>, request: &[u8]) -> Resu
         decode_args(METHOD_SKETCH_PREVIEW_COORDINATE_FRAME, request)?;
     let sk_id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
     let placed = ctx.sketches.get(sk_id).map_err(|e| Error(e.to_string()))?;
-    let base = resolve_stored_frame(ctx, placed);
-    let candidate = apply_frame_edit(&base, &args)?;
+    let candidate = apply_frame_edit(&resolve_stored_frame(ctx, placed), &args)?;
     encode_reply(&frame_view(ctx, sk_id, &candidate))
 }
 
 fn set_coordinate_frame(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SketchCoordinateFrameEdit = decode_args(METHOD_SKETCH_SET_COORDINATE_FRAME, request)?;
     let sk_id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
-    let current_gen = ctx
+    let current_gen =
+        check_frame_generation(ctx, sk_id, args.expected_generation.as_deref().copied())?;
+    let placed = ctx.sketches.get(sk_id).map_err(|e| Error(e.to_string()))?;
+    let updated = apply_frame_edit(&resolve_stored_frame(ctx, placed), &args)?;
+    persist_updated_frame(ctx, sk_id, current_gen + 1, &updated)?;
+    encode_reply(&frame_view(ctx, sk_id, &updated))
+}
+
+fn check_frame_generation(
+    ctx: &SketchWireContext<'_>,
+    sk_id: DocumentSketchId,
+    expected: Option<u64>,
+) -> Result<u64, Error> {
+    let current = ctx
         .session
         .frame_generations
         .get(&sk_id.0)
         .copied()
         .unwrap_or(0);
-    if let Some(expected) = args.expected_generation.as_deref().copied()
-        && expected != current_gen
+    if let Some(exp) = expected
+        && exp != current
     {
         return Err(Error(format!(
-            "expectedGeneration {expected}: does not match current generation {current_gen}"
+            "expectedGeneration {exp}: expected current generation {current}"
         )));
     }
-    let placed = ctx.sketches.get(sk_id).map_err(|e| Error(e.to_string()))?;
-    let updated = apply_frame_edit(&resolve_stored_frame(ctx, placed), &args)?;
-    persist_frame_origin(ctx, sk_id, &updated)?;
-    ctx.session
-        .coordinate_frames
-        .insert(sk_id.0, updated.clone());
-    ctx.session
-        .frame_generations
-        .insert(sk_id.0, current_gen + 1);
-    encode_reply(&frame_view(ctx, sk_id, &updated))
+    Ok(current)
 }
 
-fn persist_frame_origin(
+fn persist_updated_frame(
     ctx: &mut SketchWireContext<'_>,
     sk_id: DocumentSketchId,
+    next_gen: u64,
     frame: &StoredCoordinateFrame,
 ) -> Result<(), Error> {
     ctx.sketches
         .set_frame_edit_origin(sk_id, DomainFrameOrigin::Position(frame.origin))
-        .map_err(|e| Error(e.to_string()))
+        .map_err(|e| Error(e.to_string()))?;
+    ctx.session.coordinate_frames.insert(sk_id.0, frame.clone());
+    ctx.session.frame_generations.insert(sk_id.0, next_gen);
+    Ok(())
 }
 
 fn resolve_stored_frame(

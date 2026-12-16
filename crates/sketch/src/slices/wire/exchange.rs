@@ -27,6 +27,11 @@ pub(super) fn try_dispatch(
 enum ParsedDxfEntity {
     Line([f64; 2], [f64; 2]),
     Circle([f64; 2], f64),
+    Arc {
+        center: [f64; 2],
+        start: [f64; 2],
+        end: [f64; 2],
+    },
     Point([f64; 2]),
 }
 
@@ -46,16 +51,35 @@ fn import_dxf(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>
 fn import_dwg(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: ImportDWGArgs = decode_args(METHOD_IMPORT_DWG, request)?;
     let raw = read_non_empty_file(METHOD_IMPORT_DWG, &args.path)?;
+    reject_binary_dwg_header(&raw)?;
     let origin = parse_origin_plane(&args.plane, METHOD_IMPORT_DWG)?;
-    let warnings = (!raw.starts_with(b"AC10")).then(|| {
-        vec!["DWG header does not start with standard AC10 magic; imported empty sketch".into()]
-    });
-    let count = create_imported_sketch(ctx, origin, &[])?;
+    let (entities, is_3d) = parse_ascii_dxf(&raw);
+    let count = create_imported_sketch(ctx, origin, &entities)?;
     encode_reply(&ImportDWGResult {
-        is3_d: false,
+        is3_d: is_3d,
         entity_count: count as i64,
-        warnings,
+        warnings: None,
     })
+}
+
+fn reject_binary_dwg_header(raw: &[u8]) -> Result<(), Error> {
+    let trimmed = trim_leading_ascii_ws(raw);
+    if trimmed.starts_with(b"AC10") || raw.contains(&0) {
+        let prefix_len = trimmed.len().min(6);
+        let header = String::from_utf8_lossy(&trimmed[..prefix_len]);
+        return Err(Error(format!(
+            "import.dwg header {header:?}: binary DWG format is unsupported; expected ASCII DXF entity stream"
+        )));
+    }
+    Ok(())
+}
+
+fn trim_leading_ascii_ws(raw: &[u8]) -> &[u8] {
+    let pos = raw
+        .iter()
+        .position(|b| !b.is_ascii_whitespace())
+        .unwrap_or(raw.len());
+    &raw[pos..]
 }
 
 fn export_dxf(ctx: &SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -126,17 +150,23 @@ fn create_imported_sketch(
             .allocate()
             .map_err(|e| Error(format!("allocate sketch id: {e}")))?,
     );
-    let mut geom = Sketch2D::default();
-    let mut count = 0;
-    for entity in entities {
-        insert_dxf_entity(ctx, &mut geom, entity)?;
-        count += 1;
-    }
+    let geom = build_imported_geometry(ctx, entities)?;
     let name = format!("Sketch{}", sk_id.0);
     ctx.sketches
         .add_on_origin_plane(sk_id, &name, origin, geom)
         .map_err(|e| Error(e.to_string()))?;
-    Ok(count)
+    Ok(entities.len())
+}
+
+fn build_imported_geometry(
+    ctx: &mut SketchWireContext<'_>,
+    entities: &[ParsedDxfEntity],
+) -> Result<Sketch2D, Error> {
+    let mut geom = Sketch2D::default();
+    for entity in entities {
+        insert_dxf_entity(ctx, &mut geom, entity)?;
+    }
+    Ok(geom)
 }
 
 fn insert_dxf_entity(
@@ -145,27 +175,68 @@ fn insert_dxf_entity(
     entity: &ParsedDxfEntity,
 ) -> Result<(), Error> {
     match *entity {
-        ParsedDxfEntity::Line(a, b) => {
-            let p0 = alloc_entity(ctx.allocator)?;
-            let p1 = alloc_entity(ctx.allocator)?;
-            let lid = alloc_entity(ctx.allocator)?;
-            geom.add_point(p0, a).map_err(|e| Error(e.to_string()))?;
-            geom.add_point(p1, b).map_err(|e| Error(e.to_string()))?;
-            geom.add_line(lid, [p0, p1])
-                .map_err(|e| Error(e.to_string()))
-        }
-        ParsedDxfEntity::Circle(c, r) => {
-            let cid = alloc_entity(ctx.allocator)?;
-            let id = alloc_entity(ctx.allocator)?;
-            geom.add_point(cid, c).map_err(|e| Error(e.to_string()))?;
-            geom.add_circle(id, cid, r)
-                .map_err(|e| Error(e.to_string()))
+        ParsedDxfEntity::Line(a, b) => insert_dxf_line(ctx, geom, a, b),
+        ParsedDxfEntity::Circle(c, r) => insert_dxf_circle(ctx, geom, c, r),
+        ParsedDxfEntity::Arc { center, start, end } => {
+            insert_dxf_arc(ctx, geom, center, start, end)
         }
         ParsedDxfEntity::Point(p) => {
             let id = alloc_entity(ctx.allocator)?;
             geom.add_point(id, p).map_err(|e| Error(e.to_string()))
         }
     }
+}
+
+fn insert_dxf_line(
+    ctx: &mut SketchWireContext<'_>,
+    geom: &mut Sketch2D,
+    a: [f64; 2],
+    b: [f64; 2],
+) -> Result<(), Error> {
+    let (p0, p1, lid) = (
+        alloc_entity(ctx.allocator)?,
+        alloc_entity(ctx.allocator)?,
+        alloc_entity(ctx.allocator)?,
+    );
+    geom.add_point(p0, a).map_err(|e| Error(e.to_string()))?;
+    geom.add_point(p1, b).map_err(|e| Error(e.to_string()))?;
+    geom.add_line(lid, [p0, p1])
+        .map_err(|e| Error(e.to_string()))
+}
+
+fn insert_dxf_circle(
+    ctx: &mut SketchWireContext<'_>,
+    geom: &mut Sketch2D,
+    c: [f64; 2],
+    r: f64,
+) -> Result<(), Error> {
+    let (cid, id) = (alloc_entity(ctx.allocator)?, alloc_entity(ctx.allocator)?);
+    geom.add_point(cid, c).map_err(|e| Error(e.to_string()))?;
+    geom.add_circle(id, cid, r)
+        .map_err(|e| Error(e.to_string()))
+}
+
+fn insert_dxf_arc(
+    ctx: &mut SketchWireContext<'_>,
+    geom: &mut Sketch2D,
+    center: [f64; 2],
+    start: [f64; 2],
+    end: [f64; 2],
+) -> Result<(), Error> {
+    let (c, s, e, aid) = (
+        alloc_entity(ctx.allocator)?,
+        alloc_entity(ctx.allocator)?,
+        alloc_entity(ctx.allocator)?,
+        alloc_entity(ctx.allocator)?,
+    );
+    geom.add_point(c, center)
+        .map_err(|err| Error(err.to_string()))?;
+    geom.add_point(s, start)
+        .map_err(|err| Error(err.to_string()))?;
+    geom.add_point(e, end)
+        .map_err(|err| Error(err.to_string()))?;
+    geom.add_arc(aid, c, [s, e], true)
+        .map_err(|err| Error(err.to_string()))
 }
 
 fn parse_ascii_dxf(raw: &[u8]) -> (Vec<ParsedDxfEntity>, bool) {
@@ -175,20 +246,42 @@ fn parse_ascii_dxf(raw: &[u8]) -> (Vec<ParsedDxfEntity>, bool) {
     let mut is_3d = false;
     let mut idx = 0;
     while idx + 1 < lines.len() {
-        if lines[idx] == "0" && matches!(lines[idx + 1], "LINE" | "CIRCLE" | "POINT") {
-            let kind = lines[idx + 1];
-            idx += 2;
-            let (entity, has_z, next_idx) = parse_dxf_record(&lines, idx, kind);
-            is_3d |= has_z;
-            if let Some(e) = entity {
-                out.push(e);
-            }
-            idx = next_idx;
-        } else {
-            idx += 1;
-        }
+        idx = step_dxf_cursor(&lines, idx, &mut out, &mut is_3d);
     }
     (out, is_3d)
+}
+
+fn step_dxf_cursor(
+    lines: &[&str],
+    idx: usize,
+    out: &mut Vec<ParsedDxfEntity>,
+    is_3d: &mut bool,
+) -> usize {
+    if lines[idx] != "0" {
+        return idx + 1;
+    }
+    match lines[idx + 1] {
+        "LWPOLYLINE" => parse_lwpolyline_record(lines, idx + 2, out),
+        k @ ("LINE" | "CIRCLE" | "ARC" | "POINT") => {
+            let (entity, has_z, next_idx) = parse_dxf_record(lines, idx + 2, k);
+            *is_3d |= has_z;
+            out.extend(entity);
+            next_idx
+        }
+        _ => idx + 2,
+    }
+}
+
+#[derive(Default)]
+struct DxfScalarFields {
+    x0: f64,
+    y0: f64,
+    x1: f64,
+    y1: f64,
+    radius: f64,
+    start_deg: f64,
+    end_deg: f64,
+    has_z: bool,
 }
 
 fn parse_dxf_record(
@@ -196,28 +289,94 @@ fn parse_dxf_record(
     mut idx: usize,
     kind: &str,
 ) -> (Option<ParsedDxfEntity>, bool, usize) {
-    let (mut x0, mut y0, mut x1, mut y1, mut r) = (0.0, 0.0, 0.0, 0.0, 0.0);
-    let mut has_z = false;
+    let mut f = DxfScalarFields::default();
     while idx + 1 < lines.len() && lines[idx] != "0" {
-        let val = lines[idx + 1].parse::<f64>().unwrap_or(0.0);
-        match lines[idx] {
-            "10" => x0 = val,
-            "20" => y0 = val,
-            "11" => x1 = val,
-            "21" => y1 = val,
-            "40" => r = val,
-            "30" | "31" if val != 0.0 => has_z = true,
-            _ => {}
-        }
+        apply_dxf_group(&mut f, lines[idx], lines[idx + 1]);
         idx += 2;
     }
-    let entity = match kind {
-        "LINE" => Some(ParsedDxfEntity::Line([x0, y0], [x1, y1])),
-        "CIRCLE" if r > 0.0 => Some(ParsedDxfEntity::Circle([x0, y0], r)),
-        "POINT" => Some(ParsedDxfEntity::Point([x0, y0])),
+    (build_dxf_entity(kind, &f), f.has_z, idx)
+}
+
+fn apply_dxf_group(f: &mut DxfScalarFields, code: &str, raw_val: &str) {
+    let val = raw_val.parse::<f64>().unwrap_or(0.0);
+    match code {
+        "10" => f.x0 = val,
+        "20" => f.y0 = val,
+        "11" => f.x1 = val,
+        "21" => f.y1 = val,
+        "40" => f.radius = val,
+        "50" => f.start_deg = val,
+        "51" => f.end_deg = val,
+        "30" | "31" if val != 0.0 => f.has_z = true,
+        _ => {}
+    }
+}
+
+fn build_dxf_entity(kind: &str, f: &DxfScalarFields) -> Option<ParsedDxfEntity> {
+    match kind {
+        "LINE" => Some(ParsedDxfEntity::Line([f.x0, f.y0], [f.x1, f.y1])),
+        "CIRCLE" if f.radius > 0.0 => Some(ParsedDxfEntity::Circle([f.x0, f.y0], f.radius)),
+        "ARC" if f.radius > 0.0 => Some(build_dxf_arc(
+            [f.x0, f.y0],
+            f.radius,
+            f.start_deg,
+            f.end_deg,
+        )),
+        "POINT" => Some(ParsedDxfEntity::Point([f.x0, f.y0])),
         _ => None,
-    };
-    (entity, has_z, idx)
+    }
+}
+
+fn build_dxf_arc(center: [f64; 2], r: f64, start_deg: f64, end_deg: f64) -> ParsedDxfEntity {
+    let (a0, a1) = (start_deg.to_radians(), end_deg.to_radians());
+    ParsedDxfEntity::Arc {
+        center,
+        start: [center[0] + r * a0.cos(), center[1] + r * a0.sin()],
+        end: [center[0] + r * a1.cos(), center[1] + r * a1.sin()],
+    }
+}
+
+fn parse_lwpolyline_record(
+    lines: &[&str],
+    mut idx: usize,
+    out: &mut Vec<ParsedDxfEntity>,
+) -> usize {
+    let (mut verts, mut pending_x, mut closed) = (Vec::new(), None, false);
+    while idx + 1 < lines.len() && lines[idx] != "0" {
+        let (code, val) = (lines[idx], lines[idx + 1]);
+        step_lwpoly_group(code, val, &mut pending_x, &mut verts, &mut closed);
+        idx += 2;
+    }
+    emit_lwpoly_segments(&verts, closed, out);
+    idx
+}
+
+fn step_lwpoly_group(
+    code: &str,
+    raw: &str,
+    pending_x: &mut Option<f64>,
+    verts: &mut Vec<[f64; 2]>,
+    closed: &mut bool,
+) {
+    match code {
+        "70" => *closed = (raw.parse::<i64>().unwrap_or(0) & 1) != 0,
+        "10" => *pending_x = raw.parse::<f64>().ok(),
+        "20" => {
+            if let (Some(x), Ok(y)) = (pending_x.take(), raw.parse::<f64>()) {
+                verts.push([x, y]);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn emit_lwpoly_segments(verts: &[[f64; 2]], closed: bool, out: &mut Vec<ParsedDxfEntity>) {
+    for pair in verts.windows(2) {
+        out.push(ParsedDxfEntity::Line(pair[0], pair[1]));
+    }
+    if closed && verts.len() >= 3 {
+        out.push(ParsedDxfEntity::Line(verts[verts.len() - 1], verts[0]));
+    }
 }
 
 fn build_ascii_dxf(ctx: &SketchWireContext<'_>) -> (String, usize) {
@@ -231,22 +390,31 @@ fn build_ascii_dxf(ctx: &SketchWireContext<'_>) -> (String, usize) {
 }
 
 fn write_sketch_dxf_entities(geom: &Sketch2D, out: &mut String) -> usize {
+    write_dxf_lines(geom, out) + write_dxf_circles(geom, out)
+}
+
+fn write_dxf_lines(geom: &Sketch2D, out: &mut String) -> usize {
     let mut count = 0;
     for line in geom.lines() {
         if let (Ok(a), Ok(b)) = (geom.point(line.endpoints[0]), geom.point(line.endpoints[1])) {
-            let _ = write!(
+            let _ = writeln!(
                 out,
-                "0\nLINE\n10\n{}\n20\n{}\n11\n{}\n21\n{}\n",
+                "0\nLINE\n10\n{}\n20\n{}\n11\n{}\n21\n{}",
                 a.position[0], a.position[1], b.position[0], b.position[1]
             );
             count += 1;
         }
     }
+    count
+}
+
+fn write_dxf_circles(geom: &Sketch2D, out: &mut String) -> usize {
+    let mut count = 0;
     for circle in geom.circles() {
         if let Ok(c) = geom.point(circle.center) {
-            let _ = write!(
+            let _ = writeln!(
                 out,
-                "0\nCIRCLE\n10\n{}\n20\n{}\n40\n{}\n",
+                "0\nCIRCLE\n10\n{}\n20\n{}\n40\n{}",
                 c.position[0], c.position[1], circle.radius
             );
             count += 1;

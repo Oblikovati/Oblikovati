@@ -3,13 +3,13 @@
 
 use super::{
     SketchWireContext, alloc_entity, base_plane_for_sketch, decode_args, encode_reply,
-    parse_length_cm, resolve_sketch_id,
+    parse_length_cm, projection_curves, resolve_sketch_id, silhouette,
 };
 use crate::{
     document_sketch::{DocumentSketchId, DocumentSketchReferenceIndex, SketchReferenceTarget},
     sketch::{
-        Sketch2D, SketchEllipse2D, SketchEntityId, SketchPlane, SketchSplineHandle2D,
-        SketchSplineHandleMode,
+        Sketch2D, SketchEllipse2D, SketchEntityId, SketchSplineHandle2D, SketchSplineHandleMode,
+        SketchSplineKind,
     },
 };
 use oblikovati_api::{Error, wire::*};
@@ -22,7 +22,7 @@ pub(super) fn dispatch(
     match method {
         METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY => add_associative_entity(ctx, request),
         METHOD_SKETCH_PROJECT => project_geometry(ctx, request),
-        METHOD_SKETCH_PROJECT_SILHOUETTE => project_silhouette(ctx, request),
+        METHOD_SKETCH_PROJECT_SILHOUETTE => silhouette::project_silhouette(ctx, request),
         METHOD_SKETCH_SET_SPLINE_HANDLE => set_spline_handle(ctx, request),
         METHOD_SKETCH_REFERENCE_KEY => reference_key(ctx, request),
         METHOD_SKETCH_RESOLVE_REFERENCE => resolve_reference(ctx, request),
@@ -57,17 +57,62 @@ fn create_entity_by_kind(
     args: &AddSketchEntityArgs,
 ) -> Result<Vec<u64>, Error> {
     let pts = extract_points(args.points.as_deref())?;
-    match args.kind.trim().to_ascii_lowercase().as_str() {
-        "point" => add_point_entity(ctx, geom, &pts),
-        "line" => add_line_entity(ctx, geom, &pts, args.construction),
-        "circle" => add_circle_entity(ctx, geom, &pts, &args.radius),
-        "arc" => add_arc_entity(ctx, geom, &pts, args.ccw),
-        "ellipse" => add_ellipse_entity(ctx, geom, &pts, args),
-        "polyline" | "rectangle" => add_polyline_entities(ctx, geom, &pts, args.closed),
+    let kind = args.kind.trim().to_ascii_lowercase();
+    if let Some(ids) = try_create_basic_entity(ctx, geom, &kind, &pts, args)? {
+        return Ok(ids);
+    }
+    create_complex_entity(ctx, geom, &kind, &pts, args)
+}
+
+fn try_create_basic_entity(
+    ctx: &mut SketchWireContext<'_>,
+    geom: &mut Sketch2D,
+    kind: &str,
+    pts: &[[f64; 2]],
+    args: &AddSketchEntityArgs,
+) -> Result<Option<Vec<u64>>, Error> {
+    match kind {
+        "point" => add_point_entity(ctx, geom, pts).map(Some),
+        "line" => add_line_entity(ctx, geom, pts, args.construction).map(Some),
+        "circle" => add_circle_entity(ctx, geom, pts, &args.radius).map(Some),
+        "arc" => add_arc_entity(ctx, geom, pts, args.ccw).map(Some),
+        "ellipse" => add_ellipse_entity(ctx, geom, pts, args).map(Some),
+        _ => Ok(None),
+    }
+}
+
+fn create_complex_entity(
+    ctx: &mut SketchWireContext<'_>,
+    geom: &mut Sketch2D,
+    kind: &str,
+    pts: &[[f64; 2]],
+    args: &AddSketchEntityArgs,
+) -> Result<Vec<u64>, Error> {
+    match kind {
+        "spline" => {
+            let fit = SketchSplineKind::Fit {
+                method: oblikovati_api::types::SPLINE_FIT_SMOOTH,
+            };
+            add_spline_by_kind(ctx, geom, pts, args.closed, fit)
+        }
+        "controlspline" => {
+            add_spline_by_kind(ctx, geom, pts, args.closed, SketchSplineKind::Control)
+        }
+        "polyline" | "rectangle" => add_polyline_entities(ctx, geom, pts, args.closed),
         other => Err(Error(format!(
-            "kind {other:?}: expected one of point, line, circle, arc, ellipse, polyline, rectangle"
+            "kind {other:?}: expected point, line, circle, arc, ellipse, spline, polyline, or rectangle"
         ))),
     }
+}
+
+fn add_spline_by_kind(
+    ctx: &mut SketchWireContext<'_>,
+    geom: &mut Sketch2D,
+    pts: &[[f64; 2]],
+    closed: bool,
+    kind: SketchSplineKind,
+) -> Result<Vec<u64>, Error> {
+    projection_curves::insert_spline(ctx, geom, pts, closed, kind)
 }
 
 fn add_point_entity(
@@ -95,9 +140,11 @@ fn add_line_entity(
             pts.len()
         )));
     }
-    let p0 = alloc_entity(ctx.allocator)?;
-    let p1 = alloc_entity(ctx.allocator)?;
-    let line = alloc_entity(ctx.allocator)?;
+    let (p0, p1, line) = (
+        alloc_entity(ctx.allocator)?,
+        alloc_entity(ctx.allocator)?,
+        alloc_entity(ctx.allocator)?,
+    );
     geom.add_point(p0, pts[0])
         .map_err(|e| Error(e.to_string()))?;
     geom.add_point(p1, pts[1])
@@ -125,8 +172,7 @@ fn add_circle_entity(
             "radius {radius_expr:?} ({radius}): expected positive finite length"
         )));
     }
-    let cid = alloc_entity(ctx.allocator)?;
-    let circle_id = alloc_entity(ctx.allocator)?;
+    let (cid, circle_id) = (alloc_entity(ctx.allocator)?, alloc_entity(ctx.allocator)?);
     geom.add_point(cid, center)
         .map_err(|e| Error(e.to_string()))?;
     geom.add_circle(circle_id, cid, radius)
@@ -146,10 +192,12 @@ fn add_arc_entity(
             pts.len()
         )));
     }
-    let c = alloc_entity(ctx.allocator)?;
-    let s = alloc_entity(ctx.allocator)?;
-    let e = alloc_entity(ctx.allocator)?;
-    let arc = alloc_entity(ctx.allocator)?;
+    let (c, s, e, arc) = (
+        alloc_entity(ctx.allocator)?,
+        alloc_entity(ctx.allocator)?,
+        alloc_entity(ctx.allocator)?,
+        alloc_entity(ctx.allocator)?,
+    );
     geom.add_point(c, pts[0])
         .map_err(|err| Error(err.to_string()))?;
     geom.add_point(s, pts[1])
@@ -177,13 +225,11 @@ fn add_ellipse_entity(
             "majorRadius/minorRadius ({rx}, {ry}): expected positive lengths"
         )));
     }
-    let cid = alloc_entity(ctx.allocator)?;
-    let eid = alloc_entity(ctx.allocator)?;
-    let axis = extract_unit_dir(args.axis.as_deref());
+    let (cid, eid) = (alloc_entity(ctx.allocator)?, alloc_entity(ctx.allocator)?);
     geom.add_point(cid, center)
         .map_err(|e| Error(e.to_string()))?;
-    let ellipse =
-        SketchEllipse2D::new(eid, cid, axis, [rx, ry]).map_err(|e| Error(e.to_string()))?;
+    let ellipse = SketchEllipse2D::new(eid, cid, extract_unit_dir(args.axis.as_deref()), [rx, ry])
+        .map_err(|e| Error(e.to_string()))?;
     geom.add_ellipse(ellipse)
         .map_err(|e| Error(e.to_string()))?;
     Ok(vec![eid.0])
@@ -218,173 +264,71 @@ fn connect_polyline_segments(
 ) -> Result<Vec<u64>, Error> {
     let mut created = Vec::new();
     for pair in pt_ids.windows(2) {
-        let lid = alloc_entity(ctx.allocator)?;
-        geom.add_line(lid, [pair[0], pair[1]])
-            .map_err(|e| Error(e.to_string()))?;
-        created.push(lid.0);
+        created.push(insert_segment(ctx, geom, pair[0], pair[1])?);
     }
     if closed && pt_ids.len() >= 3 {
-        let lid = alloc_entity(ctx.allocator)?;
-        geom.add_line(lid, [*pt_ids.last().unwrap(), pt_ids[0]])
-            .map_err(|e| Error(e.to_string()))?;
-        created.push(lid.0);
+        created.push(insert_segment(
+            ctx,
+            geom,
+            pt_ids[pt_ids.len() - 1],
+            pt_ids[0],
+        )?);
     }
     Ok(created)
+}
+
+fn insert_segment(
+    ctx: &mut SketchWireContext<'_>,
+    geom: &mut Sketch2D,
+    a: SketchEntityId,
+    b: SketchEntityId,
+) -> Result<u64, Error> {
+    let lid = alloc_entity(ctx.allocator)?;
+    geom.add_line(lid, [a, b])
+        .map_err(|e| Error(e.to_string()))?;
+    Ok(lid.0)
 }
 
 fn project_geometry(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: ProjectGeometryArgs = decode_args(METHOD_SKETCH_PROJECT, request)?;
     let sk_id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
-    let refs = args.refs.unwrap_or_default();
-    if refs.is_empty() {
+    let refs = require_non_empty_refs(args.refs)?;
+    let target_plane =
+        base_plane_for_sketch(ctx.sketches.get(sk_id).map_err(|e| Error(e.to_string()))?);
+    let created = project_all_refs(ctx, sk_id, target_plane, &refs)?;
+    encode_reply(&ProjectGeometryResult {
+        created: Some(created),
+        healthy: true,
+    })
+}
+
+fn require_non_empty_refs(refs: Option<Vec<String>>) -> Result<Vec<String>, Error> {
+    let list = refs.unwrap_or_default();
+    if list.is_empty() {
         return Err(Error(
             "refs []: expected at least one geometry reference".into(),
         ));
     }
-    let target_plane =
-        base_plane_for_sketch(ctx.sketches.get(sk_id).map_err(|e| Error(e.to_string()))?);
+    Ok(list)
+}
+
+fn project_all_refs(
+    ctx: &mut SketchWireContext<'_>,
+    sk_id: DocumentSketchId,
+    plane: crate::sketch::SketchPlane,
+    refs: &[String],
+) -> Result<Vec<u64>, Error> {
     let mut geom = clone_geom(ctx, sk_id)?;
     let mut created = Vec::new();
-    for r in &refs {
-        let projected = project_single_ref(ctx, target_plane, &mut geom, r)?;
-        created.extend(projected);
+    for r in refs {
+        created.extend(projection_curves::project_single_ref(
+            ctx, plane, &mut geom, r,
+        )?);
     }
     ctx.sketches
         .replace_geometry(sk_id, geom)
         .map_err(|e| Error(e.to_string()))?;
-    encode_reply(&ProjectGeometryResult {
-        created: Some(created),
-        healthy: true,
-    })
-}
-
-fn project_single_ref(
-    ctx: &mut SketchWireContext<'_>,
-    target_plane: SketchPlane,
-    dst: &mut Sketch2D,
-    raw_ref: &str,
-) -> Result<Vec<u64>, Error> {
-    let trimmed = raw_ref.trim();
-    if trimmed.is_empty() {
-        return Err(Error(format!(
-            "ref {raw_ref:?}: expected non-empty geometry reference"
-        )));
-    }
-    if trimmed.eq_ignore_ascii_case("origin") || trimmed.starts_with("origin/") {
-        let pt2d = target_plane
-            .to_sketch([0.0, 0.0, 0.0])
-            .map_err(|e| Error(e.to_string()))?;
-        return add_point_entity(ctx, dst, &[pt2d]);
-    }
-    project_entity_ref(ctx, target_plane, dst, trimmed)
-}
-
-fn project_entity_ref(
-    ctx: &mut SketchWireContext<'_>,
-    target_plane: SketchPlane,
-    dst: &mut Sketch2D,
-    trimmed: &str,
-) -> Result<Vec<u64>, Error> {
-    let entity_id = trimmed
-        .rsplit(['/', ':'])
-        .next()
-        .and_then(|s| s.parse::<u64>().ok())
-        .map(SketchEntityId);
-    let Some(eid) = entity_id else {
-        return Err(Error(format!(
-            "ref {trimmed:?}: expected \"origin\" or entity reference ending in numeric id"
-        )));
-    };
-    project_found_entity(ctx, target_plane, dst, eid, trimmed)
-}
-
-fn project_found_entity(
-    ctx: &mut SketchWireContext<'_>,
-    target_plane: SketchPlane,
-    dst: &mut Sketch2D,
-    eid: SketchEntityId,
-    trimmed: &str,
-) -> Result<Vec<u64>, Error> {
-    for placed in ctx.sketches.sketches() {
-        let src_plane = base_plane_for_sketch(placed);
-        if let Ok(pt) = placed.geometry().point(eid) {
-            let p3 = src_plane
-                .to_model(pt.position)
-                .map_err(|e| Error(e.to_string()))?;
-            let p2 = target_plane
-                .to_sketch(p3)
-                .map_err(|e| Error(e.to_string()))?;
-            return add_point_entity(ctx, dst, &[p2]);
-        }
-        if let Ok(line) = placed.geometry().line(eid) {
-            let a = project_2d_between(
-                src_plane,
-                target_plane,
-                placed.geometry(),
-                line.endpoints[0],
-            )?;
-            let b = project_2d_between(
-                src_plane,
-                target_plane,
-                placed.geometry(),
-                line.endpoints[1],
-            )?;
-            return add_line_entity(ctx, dst, &[a, b], false);
-        }
-    }
-    Err(Error(format!(
-        "ref {trimmed:?} (entity {}): expected existing sketch entity id",
-        eid.0
-    )))
-}
-
-fn project_2d_between(
-    src_plane: SketchPlane,
-    dst_plane: SketchPlane,
-    geom: &Sketch2D,
-    pid: SketchEntityId,
-) -> Result<[f64; 2], Error> {
-    let p2 = geom.point(pid).map_err(|e| Error(e.to_string()))?.position;
-    let p3 = src_plane.to_model(p2).map_err(|e| Error(e.to_string()))?;
-    dst_plane.to_sketch(p3).map_err(|e| Error(e.to_string()))
-}
-
-fn project_silhouette(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
-    let args: ProjectSilhouetteArgs = decode_args(METHOD_SKETCH_PROJECT_SILHOUETTE, request)?;
-    let sk_id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
-    let face = args.face_ref.trim();
-    if face.is_empty() {
-        return Err(Error(format!(
-            "faceRef {:?}: expected non-empty face reference",
-            args.face_ref
-        )));
-    }
-    let plane = base_plane_for_sketch(ctx.sketches.get(sk_id).map_err(|e| Error(e.to_string()))?);
-    let projected = project_proximity_point(plane, args.proximity_point.as_deref())?;
-    let mut geom = clone_geom(ctx, sk_id)?;
-    let created = add_point_entity(ctx, &mut geom, &[projected])?;
-    ctx.sketches
-        .replace_geometry(sk_id, geom)
-        .map_err(|e| Error(e.to_string()))?;
-    encode_reply(&ProjectGeometryResult {
-        created: Some(created),
-        healthy: true,
-    })
-}
-
-fn project_proximity_point(plane: SketchPlane, raw: Option<&[f64]>) -> Result<[f64; 2], Error> {
-    match raw {
-        Some([x, y, z, ..]) if x.is_finite() && y.is_finite() && z.is_finite() => plane
-            .to_sketch([*x, *y, *z])
-            .map_err(|e| Error(e.to_string())),
-        Some([x, y]) if x.is_finite() && y.is_finite() => Ok([*x, *y]),
-        None | Some([]) => plane
-            .to_sketch([0.0, 0.0, 0.0])
-            .map_err(|e| Error(e.to_string())),
-        other => Err(Error(format!(
-            "proximityPoint {other:?}: expected finite [x, y] or [x, y, z]"
-        ))),
-    }
+    Ok(created)
 }
 
 fn set_spline_handle(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -410,21 +354,31 @@ fn attach_spline_handle(
     let weight = if args.weight > 0.0 { args.weight } else { 1.0 };
     geom.add_point(end_id, [tangent[0] * weight, tangent[1] * weight])
         .map_err(|e| Error(e.to_string()))?;
-    let mut handle =
-        SketchSplineHandle2D::new(parent, args.fit_point_index.max(0) as usize, end_id)
-            .map_err(|e| Error(e.to_string()))?;
-    handle.set_mode(if args.active {
-        SketchSplineHandleMode::Curvature
-    } else {
-        SketchSplineHandleMode::Standard
-    });
-    geom.add_spline_handle(handle)
-        .map_err(|e| Error(e.to_string()))?;
+    insert_handle_record(geom, parent, end_id, args)?;
     Ok(SplineHandleInfo {
         handle_id: end_id.0,
         tangent: Some(tangent.to_vec()),
         weight,
     })
+}
+
+fn insert_handle_record(
+    geom: &mut Sketch2D,
+    parent: SketchEntityId,
+    end_id: SketchEntityId,
+    args: &SetSplineHandleArgs,
+) -> Result<(), Error> {
+    let mut handle =
+        SketchSplineHandle2D::new(parent, args.fit_point_index.max(0) as usize, end_id)
+            .map_err(|e| Error(e.to_string()))?;
+    let mode = if args.active {
+        SketchSplineHandleMode::Curvature
+    } else {
+        SketchSplineHandleMode::Standard
+    };
+    handle.set_mode(mode);
+    geom.add_spline_handle(handle)
+        .map_err(|e| Error(e.to_string()))
 }
 
 fn reference_key(ctx: &SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {

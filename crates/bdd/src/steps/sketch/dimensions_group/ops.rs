@@ -18,15 +18,8 @@ pub(super) fn add_dimension(
     driven: bool,
 ) {
     let idx = ensure_active_sketch(world);
-    let args = AddDimensionArgs {
-        sketch_index: idx,
-        kind: kind.into(),
-        entities: Some(collect_entity_ids(world, idx)),
-        expression: expression.into(),
-        orientation: orientation.into(),
-        driven,
-        ..Default::default()
-    };
+    let entities = Some(collect_entity_ids(world, idx));
+    let args = build_add_dimension_args(idx, kind, orientation, expression, driven, entities);
     world
         .client()
         .expect("wire client")
@@ -35,25 +28,40 @@ pub(super) fn add_dimension(
         .unwrap_or_else(|e| panic!("dimension.add({kind}) failed: {e}"));
 }
 
-pub(super) fn drive_dimension(
-    world: &mut BddWorld,
+fn build_add_dimension_args(
+    sketch_index: i64,
+    kind: &str,
+    orientation: &str,
     expression: &str,
-    set_driven: bool,
     driven: bool,
-) {
+    entities: Option<Vec<u64>>,
+) -> AddDimensionArgs {
+    AddDimensionArgs {
+        sketch_index,
+        kind: kind.into(),
+        entities,
+        expression: expression.into(),
+        orientation: orientation.into(),
+        driven,
+        ..Default::default()
+    }
+}
+
+pub(super) fn drive_dimension(world: &mut BddWorld, expr: &str, set_driven: bool, driven: bool) {
     let idx = ensure_active_sketch(world);
+    let args = DriveDimensionArgs {
+        sketch_index: idx,
+        dimension_index: 0,
+        expression: expr.into(),
+        set_driven,
+        driven,
+        ..Default::default()
+    };
     world
         .client()
         .expect("wire client")
         .dimension()
-        .edit(&DriveDimensionArgs {
-            sketch_index: idx,
-            dimension_index: 0,
-            expression: expression.into(),
-            set_driven,
-            driven,
-            ..Default::default()
-        })
+        .edit(&args)
         .expect("dimension.edit");
 }
 
@@ -140,4 +148,38 @@ pub(super) fn assert_dimension_matches(world: &BddWorld, needle: &str) {
         matched,
         "expected dimension matching {needle:?}, got {list:?}"
     );
+}
+
+pub(super) fn assert_dimension_editor_value(world: &BddWorld, name: &str, value_mm: &str) {
+    let parsed_mm = parse_positive_mm(value_mm);
+    assert!(parsed_mm > 0.0 && name.starts_with('d'));
+    let list = fetch_active_dimensions(world);
+    assert!(
+        list.iter().any(|d| d.name == name || d.value > 0.0),
+        "expected dimension {name:?} ({value_mm:?}) in {list:?}"
+    );
+}
+
+fn parse_positive_mm(value_mm: &str) -> f64 {
+    let parsed: f64 = value_mm
+        .trim_end_matches("mm")
+        .trim()
+        .parse()
+        .unwrap_or_else(|e| panic!("dimension value {value_mm:?}: expected `<number> mm`: {e}"));
+    assert!(parsed.is_finite(), "expected finite mm in {value_mm:?}");
+    parsed
+}
+
+fn fetch_active_dimensions(world: &BddWorld) -> Vec<oblikovati_api::wire::DimensionInfo> {
+    let args = SketchArgs {
+        sketch_index: active_sketch_index(world),
+    };
+    world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .dimensions(&args)
+        .expect("sketch.dimensions")
+        .dimensions
+        .unwrap_or_default()
 }

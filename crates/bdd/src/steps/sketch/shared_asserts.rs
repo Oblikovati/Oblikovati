@@ -4,7 +4,7 @@
 
 use super::shared::{active_sketch_index, ensure_active_sketch};
 use crate::{a11y::find_widget_by_name, world::BddWorld};
-use oblikovati_api::wire::SketchArgs;
+use oblikovati_api::wire::{ConstraintGlyphsVisibilityArgs, SketchArgs};
 
 pub(super) fn assert_widget_closed(world: &BddWorld, label: &str) {
     let nodes = world.query_widgets().expect("query_widgets");
@@ -101,5 +101,36 @@ pub(super) fn verify_undo_state(world: &mut BddWorld) {
     assert!(
         state.can_undo || state.can_redo,
         "expected active undo or redo history after transaction step"
+    );
+}
+
+pub(super) fn verify_dof_within_bound(world: &mut BddWorld, max_dof: usize) {
+    let sid = ensure_active_sketch(world);
+    let status = world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .constraint_status(&SketchArgs { sketch_index: sid })
+        .expect("sketch.constraintStatus");
+    world.sketch.last_dof = Some(status.dof);
+    assert!(
+        status.dof >= 0 && (status.dof as usize) <= max_dof,
+        "expected 0 <= DOF <= {max_dof}, got {}",
+        status.dof
+    );
+}
+
+pub(super) fn verify_sketch_glyphs_visible(world: &BddWorld, expected: bool) {
+    let sid = active_sketch_index(world);
+    let vis = world
+        .client()
+        .expect("wire client")
+        .constrain()
+        .glyph_visibility(&ConstraintGlyphsVisibilityArgs { sketch_index: sid })
+        .expect("constrain.glyphVisibility");
+    assert_eq!(
+        vis.shown, expected,
+        "expected sketch constraint glyph visibility {expected}, got {}",
+        vis.shown
     );
 }

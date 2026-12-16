@@ -72,8 +72,9 @@ fn create_separate_rectangle(world: &mut BddWorld) {
     regex = r"^the rectangle's constraint glyphs are (hidden|shown) and no sketch command is active$"
 )]
 #[given(regex = r"^the rectangle's geometric constraint glyphs are (hidden|shown)$")]
-fn set_initial_glyph_visibility(world: &mut BddWorld, _vis: String) {
+fn set_initial_glyph_visibility(world: &mut BddWorld, vis: String) {
     common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+    common::set_sketch_glyphs_visible(world, vis == "shown");
 }
 
 #[given("the user selects the interpolation curve and dismisses its context menu")]
@@ -100,6 +101,7 @@ fn fit_markers_remain_handles_gone(world: &mut BddWorld) {
 }
 
 #[then(regex = r"^the rectangle's geometric constraint glyphs are (shown|hidden)$")]
-fn rectangle_glyphs_visibility(world: &mut BddWorld, _vis: String) {
+fn rectangle_glyphs_visibility(world: &mut BddWorld, vis: String) {
+    common::verify_sketch_glyphs_visible(world, vis == "shown");
     common::verify_entities_min(world, 1);
 }

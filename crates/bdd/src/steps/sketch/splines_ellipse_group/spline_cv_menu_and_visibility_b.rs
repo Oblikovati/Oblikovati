@@ -33,8 +33,8 @@ fn geom_props_no_degree(world: &mut BddWorld) {
 #[then(regex = r"^the dialog closes and Ready shows (\d+) dimensions needed$")]
 #[then(regex = r"^Ready returns with (85|92|133) dimensions needed$")]
 #[then(regex = r"^Ready shows (\d+) dimensions needed with the open fixture retained$")]
-fn dialog_closes_ready_dof(world: &mut BddWorld, _dof: usize) {
-    common::verify_dof_queried(world, None);
+fn dialog_closes_ready_dof(world: &mut BddWorld, dof: usize) {
+    common::verify_dof_within_bound(world, dof);
 }
 
 #[then("instructions request connected curves until the loop is closed")]

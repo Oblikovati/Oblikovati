@@ -36,6 +36,7 @@ fn click_two_points_41(world: &mut BddWorld) {
 #[when("the user presses Escape and F8")]
 fn escape_and_f8(world: &mut BddWorld) {
     common::tap_key_step(world, "Escape");
+    common::set_sketch_glyphs_visible(world, true);
 }
 
 #[when("the user presses Ctrl+Z again")]

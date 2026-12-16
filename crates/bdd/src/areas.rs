@@ -32,6 +32,10 @@ const PORTED_APPLICATION: &[PortedScenario] = &[PortedScenario {
     feature_rel: "body-properties/body-properties.feature",
     scenario_name: "Update unavailable physical properties for a solid body",
 }];
+const PORTED_SKETCH: &[PortedScenario] = &[PortedScenario {
+    feature_rel: "degrees-of-freedom/scenario.feature",
+    scenario_name: "degrees-of-freedom-01 Show indicators on a rectangle",
+}];
 const PORTED_SOLID_MODEL: &[PortedScenario] = &[PortedScenario {
     feature_rel: "projection-fixtures/projection-fixtures.feature",
     scenario_name: "solid-projection-fixture-01 Prepare a rectangular source",
@@ -202,7 +206,7 @@ impl BddArea {
     pub const fn ported_scenarios(self) -> &'static [PortedScenario] {
         match self {
             Self::Application => PORTED_APPLICATION,
-            Self::Sketch => &[],
+            Self::Sketch => PORTED_SKETCH,
             Self::SolidModel => PORTED_SOLID_MODEL,
             Self::Assembly => PORTED_ASSEMBLY,
             Self::Drawing => PORTED_DRAWING,

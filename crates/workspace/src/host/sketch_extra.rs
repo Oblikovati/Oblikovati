@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Routing of all 60 extended 2D sketch and exchange wire endpoints on `WorkspaceHost`.
 
-use super::sketch::active_part_id;
+use super::{sketch::active_part_id, sketch_brep_projection::prepare_brep_projection_state};
 use crate::workspace_state::WorkspaceState;
 use oblikovati_api::{Error, wire::SketchDependent};
 use oblikovati_foundation::{DomainError, FeatureReadKey};
@@ -27,6 +27,7 @@ fn dispatch_extra(ws: &mut WorkspaceState, method: &str, request: &[u8]) -> Resu
         .get(&doc_id)
         .cloned()
         .unwrap_or_default();
+    prepare_brep_projection_state(ws, doc_id, &mut session, method, request);
     let (reply, _) = ws
         .edit_part(doc_id, method, |doc| {
             run_with_document_context(doc, &mut session, method, request)
@@ -44,32 +45,59 @@ fn run_with_document_context(
 ) -> Result<Vec<u8>, DomainError> {
     let units = doc.parameters().units().clone();
     session.set_host_state(doc.parameters().clone(), collect_feature_dependents(doc));
-    let reply = doc.edit_sketches(|sketches, alloc, guid| {
-        run_slice_dispatch(sketches, alloc, guid, units, session, method, request)
+    let mut added_params = Vec::new();
+    let reply = doc.edit_sketches_and_parameters(|sketches, params, alloc, guid| {
+        let out = run_slice_dispatch(sketches, alloc, guid, units, session, method, request)?;
+        added_params = stage_added_parameters(params, session)?;
+        Ok(out)
     })?;
-    apply_host_parameter_mutations(doc, session)?;
+    apply_host_parameter_mutations(doc, session, &added_params)?;
     Ok(reply)
+}
+
+fn stage_added_parameters(
+    params: &mut oblikovati_parameters::ParameterSheet,
+    session: &mut SketchWireSession,
+) -> Result<Vec<(u64, String, String)>, DomainError> {
+    let mut out = Vec::new();
+    for (pid, name, expr, _dim) in session.take_added_parameters() {
+        if params.get(pid).is_none() {
+            params
+                .insert_expression(pid, &name, oblikovati_api::types::MODEL_PARAM, &expr)
+                .map_err(|e| validation_error("autoDimension", e.to_string()))?;
+        }
+        out.push((pid, name, expr));
+    }
+    Ok(out)
 }
 
 fn collect_feature_dependents(doc: &PartDocument) -> BTreeMap<u64, Vec<SketchDependent>> {
     let mut map: BTreeMap<u64, Vec<SketchDependent>> = BTreeMap::new();
     for feat in doc.features().features() {
-        for key in feat.reads().keys() {
-            if let FeatureReadKey::Sketch(sk_id) = *key {
-                map.entry(sk_id).or_default().push(SketchDependent {
-                    id: feat.id().0,
-                    name: feat.name().to_owned(),
-                    kind: feat.definition().kind().to_owned(),
-                });
-            }
-        }
+        record_feature_sketch_reads(feat, &mut map);
     }
     map
+}
+
+fn record_feature_sketch_reads(
+    feat: &oblikovati_part::AuthoredFeature<oblikovati_part::PartFeatureDefinition>,
+    map: &mut BTreeMap<u64, Vec<SketchDependent>>,
+) {
+    for key in feat.reads().keys() {
+        if let FeatureReadKey::Sketch(sk_id) = *key {
+            map.entry(sk_id).or_default().push(SketchDependent {
+                id: feat.id().0,
+                name: feat.name().to_owned(),
+                kind: feat.definition().kind().to_owned(),
+            });
+        }
+    }
 }
 
 fn apply_host_parameter_mutations(
     doc: &mut PartDocument,
     session: &mut SketchWireSession,
+    added_params: &[(u64, String, String)],
 ) -> Result<(), DomainError> {
     for (param_id, expr) in session.take_updated_expressions() {
         if let Some(param) = doc.parameters().get(param_id) {
@@ -77,10 +105,8 @@ fn apply_host_parameter_mutations(
             doc.set_parameter_expression(&name, &expr)?;
         }
     }
-    for (_param_id, name, expr, _dim) in session.take_added_parameters() {
-        if doc.parameters().find(&name).is_none() {
-            let _ = doc.add_model_parameter(&expr);
-        }
+    for (param_id, name, expr) in added_params {
+        doc.register_allocated_model_parameter(*param_id, name, expr)?;
     }
     Ok(())
 }
@@ -94,15 +120,14 @@ fn run_slice_dispatch(
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, DomainError> {
-    let result = SketchToolSlice::dispatch_extra_wire(
-        sketches, alloc, guid, units, session, method, request,
-    )
-    .ok_or_else(|| DomainError::Validation {
-        subject: method.into(),
-        expected: "supported sketch wire method".into(),
-    })?;
-    result.map_err(|e| DomainError::Validation {
-        subject: method.into(),
-        expected: e.0,
-    })
+    SketchToolSlice::dispatch_extra_wire(sketches, alloc, guid, units, session, method, request)
+        .unwrap_or_else(|| Err(Error("expected supported sketch wire method".into())))
+        .map_err(|e| validation_error(method, e.0))
+}
+
+fn validation_error(subject: &str, expected: String) -> DomainError {
+    DomainError::Validation {
+        subject: subject.into(),
+        expected,
+    }
 }

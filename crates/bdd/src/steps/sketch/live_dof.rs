@@ -15,8 +15,9 @@ use oblikovati_api::wire::{
 #[given(expr = "`{word}` is open with Sketch1 active and {int} dimensions needed")]
 fn given_sketch_open_with_dof(world: &mut BddWorld, relative: String, expected_dof: i64) {
     open_pinned_in_live_window(world, &relative);
-    let dof = query_sketch_dof(world, 0);
-    world.sketch.active_sketch_index = Some(0);
+    let sid = super::shared::resolve_or_create_sketch(world);
+    let dof = query_sketch_dof(world, sid);
+    world.sketch.active_sketch_index = Some(sid);
     world.sketch.last_dof = Some(dof);
     assert_eq!(
         dof, expected_dof,
@@ -26,7 +27,7 @@ fn given_sketch_open_with_dof(world: &mut BddWorld, relative: String, expected_d
 
 #[given("freedom indicators are hidden")]
 fn given_freedom_indicators_hidden(world: &mut BddWorld) {
-    let sid = world.sketch.active_sketch_index.unwrap_or(0);
+    let sid = super::shared::active_sketch_index(world);
     world
         .client()
         .expect("wire client")
@@ -41,7 +42,7 @@ fn given_freedom_indicators_hidden(world: &mut BddWorld) {
 
 #[when("the user open the empty-canvas context menu and choose Show All Degrees of Freedom")]
 fn when_show_all_dof(world: &mut BddWorld) {
-    let sid = world.sketch.active_sketch_index.unwrap_or(0);
+    let sid = super::shared::active_sketch_index(world);
     world
         .client()
         .expect("wire client")
@@ -57,7 +58,7 @@ fn when_show_all_dof(world: &mut BddWorld) {
 
 #[then("red arrows appear at the rectangle corners and side midpoints")]
 fn then_dof_arrows_appear(world: &mut BddWorld) {
-    let sid = world.sketch.active_sketch_index.unwrap_or(0);
+    let sid = super::shared::active_sketch_index(world);
     let vis = world
         .client()
         .expect("wire client")
@@ -71,7 +72,8 @@ fn then_dof_arrows_appear(world: &mut BddWorld) {
 
 #[then(expr = "the status remains Ready with {int} dimensions needed")]
 fn then_status_remains_ready_with_dof(world: &mut BddWorld, expected_dof: i64) {
-    let dof = query_sketch_dof(world, 0);
+    let sid = super::shared::active_sketch_index(world);
+    let dof = query_sketch_dof(world, sid);
     assert_eq!(
         dof, expected_dof,
         "expected Sketch1 DOF == {expected_dof}, got {dof}"

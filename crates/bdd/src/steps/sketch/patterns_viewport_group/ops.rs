@@ -32,32 +32,35 @@ pub(super) fn add_circular_pattern(world: &mut BddWorld, count: i64, angle: &str
         .expect("pattern.circular");
 }
 
-pub(super) fn add_rectangular_pattern(
-    world: &mut BddWorld,
-    count1: i64,
-    count2: i64,
-    spacing1: &str,
-    spacing2: &str,
-) {
+pub(super) fn add_rectangular_pattern(world: &mut BddWorld, c1: i64, c2: i64, s1: &str, s2: &str) {
     let idx = ensure_active_sketch(world);
-    let args = AddSketchPatternArgs {
-        sketch_index: idx,
-        kind: "rectangular".into(),
-        entities: Some(collect_entity_ids(world, idx)),
-        count1,
-        count2,
-        spacing1: spacing1.into(),
-        spacing2: spacing2.into(),
-        dir1: Some(vec![1.0, 0.0]),
-        dir2: Some(vec![0.0, 1.0]),
-        ..Default::default()
-    };
+    let args = build_rect_pattern_args(idx, collect_entity_ids(world, idx), [c1, c2], [s1, s2]);
     world
         .client()
         .expect("wire client")
         .pattern()
         .rectangular(&args)
         .expect("pattern.rectangular");
+}
+
+fn build_rect_pattern_args(
+    idx: i64,
+    ids: Vec<u64>,
+    [c1, c2]: [i64; 2],
+    [s1, s2]: [&str; 2],
+) -> AddSketchPatternArgs {
+    AddSketchPatternArgs {
+        sketch_index: idx,
+        kind: "rectangular".into(),
+        entities: Some(ids),
+        count1: c1,
+        count2: c2,
+        spacing1: s1.into(),
+        spacing2: s2.into(),
+        dir1: Some(vec![1.0, 0.0]),
+        dir2: Some(vec![0.0, 1.0]),
+        ..Default::default()
+    }
 }
 
 pub(super) fn add_polygon(world: &mut BddWorld, sides: i64, variant: &str) {

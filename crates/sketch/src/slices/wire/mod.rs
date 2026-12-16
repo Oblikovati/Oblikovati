@@ -9,6 +9,10 @@ mod frame_region;
 mod geometry_ops;
 mod lifecycle;
 mod pattern_offset;
+mod projection_conics;
+mod projection_curves;
+mod region_loops;
+mod silhouette;
 mod text_media;
 
 use crate::{
@@ -107,13 +111,7 @@ pub struct SketchWireSession {
     pub(super) frame_generations: BTreeMap<u64, u64>,
     pub(super) coordinate_frames: BTreeMap<u64, StoredCoordinateFrame>,
     #[serde(skip)]
-    host_parameters: Option<ParameterCollection<u64>>,
-    #[serde(skip)]
-    host_feature_dependents: BTreeMap<u64, Vec<SketchDependent>>,
-    #[serde(skip)]
-    pending_expression_updates: Vec<(u64, String)>,
-    #[serde(skip)]
-    pending_added_parameters: Vec<(u64, String, String, Dimension)>,
+    transient: SketchWireTransient,
 }
 
 impl SketchWireSession {
@@ -122,20 +120,18 @@ impl SketchWireSession {
     /// # Example
     /// ```no_run
     /// let mut session = oblikovati_sketch::SketchWireSession::default();
-    /// session.set_host_state(
-    ///     oblikovati_parameters::ParameterCollection::new(oblikovati_foundation::UnitsOfMeasure::default()),
-    ///     std::collections::BTreeMap::new(),
-    /// );
+    /// let units = oblikovati_foundation::UnitsOfMeasure::default();
+    /// session.set_host_state(oblikovati_parameters::ParameterCollection::new(units), Default::default());
     /// ```
     pub fn set_host_state(
         &mut self,
         parameters: ParameterCollection<u64>,
         feature_dependents: BTreeMap<u64, Vec<SketchDependent>>,
     ) {
-        self.host_parameters = Some(parameters);
-        self.host_feature_dependents = feature_dependents;
-        self.pending_expression_updates.clear();
-        self.pending_added_parameters.clear();
+        self.transient.host_parameters = Some(parameters);
+        self.transient.host_feature_dependents = feature_dependents;
+        self.transient.pending_expression_updates.clear();
+        self.transient.pending_added_parameters.clear();
     }
 
     /// Drain parameter expression updates produced by `sketch.driveDimension`.
@@ -146,7 +142,7 @@ impl SketchWireSession {
     /// assert!(session.take_updated_expressions().is_empty());
     /// ```
     pub fn take_updated_expressions(&mut self) -> Vec<(u64, String)> {
-        std::mem::take(&mut self.pending_expression_updates)
+        std::mem::take(&mut self.transient.pending_expression_updates)
     }
 
     /// Drain model parameters created by `sketch.autoDimension`.
@@ -157,8 +153,40 @@ impl SketchWireSession {
     /// assert!(session.take_added_parameters().is_empty());
     /// ```
     pub fn take_added_parameters(&mut self) -> Vec<(u64, String, String, Dimension)> {
-        std::mem::take(&mut self.pending_added_parameters)
+        std::mem::take(&mut self.transient.pending_added_parameters)
     }
+
+    /// Supply pre-resolved 3D B-Rep edge/face polylines for `sketch.project`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut session = oblikovati_sketch::SketchWireSession::default();
+    /// session.set_host_brep_polylines(std::collections::BTreeMap::new());
+    /// ```
+    pub fn set_host_brep_polylines(&mut self, polylines: BTreeMap<String, Vec<Vec<[f64; 3]>>>) {
+        self.transient.host_brep_polylines = polylines;
+    }
+
+    /// Supply evaluated 3D B-Rep face/body facet meshes for `sketch.projectSilhouette`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut session = oblikovati_sketch::SketchWireSession::default();
+    /// session.set_host_silhouette_facets(Vec::new());
+    /// ```
+    pub fn set_host_silhouette_facets(&mut self, facets: Vec<(FacetSetResult, bool)>) {
+        self.transient.host_silhouette_facets = facets;
+    }
+}
+
+#[derive(Default, Clone, Debug)]
+struct SketchWireTransient {
+    host_parameters: Option<ParameterCollection<u64>>,
+    host_feature_dependents: BTreeMap<u64, Vec<SketchDependent>>,
+    host_brep_polylines: BTreeMap<String, Vec<Vec<[f64; 3]>>>,
+    host_silhouette_facets: Vec<(FacetSetResult, bool)>,
+    pending_expression_updates: Vec<(u64, String)>,
+    pending_added_parameters: Vec<(u64, String, String, Dimension)>,
 }
 
 /// Stored authored coordinate frame for a 2D sketch.
@@ -198,10 +226,7 @@ impl Default for SketchWireSession {
             deferred_sketches: BTreeSet::new(),
             frame_generations: BTreeMap::new(),
             coordinate_frames: BTreeMap::new(),
-            host_parameters: None,
-            host_feature_dependents: BTreeMap::new(),
-            pending_expression_updates: Vec::new(),
-            pending_added_parameters: Vec::new(),
+            transient: SketchWireTransient::default(),
         }
     }
 }
@@ -209,6 +234,8 @@ impl Default for SketchWireSession {
 pub(super) struct SketchWireHostContext {
     pub parameters: ParameterCollection<u64>,
     pub feature_dependents: BTreeMap<u64, Vec<SketchDependent>>,
+    pub brep_polylines: BTreeMap<String, Vec<Vec<[f64; 3]>>>,
+    pub silhouette_facets: Vec<(FacetSetResult, bool)>,
     pub updated_expressions: Vec<(u64, String)>,
     pub added_parameters: Vec<(u64, String, String, Dimension)>,
 }
@@ -235,29 +262,59 @@ pub(super) fn dispatch_extra_wire(
     if !EXTRA_WIRE_METHODS.contains(&method) {
         return None;
     }
-    let mut host = SketchWireHostContext {
-        parameters: session
+    let mut host = take_host_context(session, &units);
+    let result = run_wire_context(
+        sketches, allocator, guid, units, session, &mut host, method, request,
+    );
+    store_host_context(session, host);
+    Some(result)
+}
+
+fn take_host_context(
+    session: &mut SketchWireSession,
+    units: &UnitsOfMeasure,
+) -> SketchWireHostContext {
+    let t = &mut session.transient;
+    SketchWireHostContext {
+        parameters: t
             .host_parameters
             .take()
             .unwrap_or_else(|| ParameterCollection::new(units.clone())),
-        feature_dependents: std::mem::take(&mut session.host_feature_dependents),
+        feature_dependents: std::mem::take(&mut t.host_feature_dependents),
+        brep_polylines: std::mem::take(&mut t.host_brep_polylines),
+        silhouette_facets: std::mem::take(&mut t.host_silhouette_facets),
         updated_expressions: Vec::new(),
         added_parameters: Vec::new(),
-    };
+    }
+}
+
+fn store_host_context(session: &mut SketchWireSession, host: SketchWireHostContext) {
+    session.transient.host_parameters = Some(host.parameters);
+    session.transient.host_feature_dependents = host.feature_dependents;
+    session.transient.pending_expression_updates = host.updated_expressions;
+    session.transient.pending_added_parameters = host.added_parameters;
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_wire_context(
+    sketches: &mut DocumentSketches,
+    allocator: &mut RecipeIdAllocator,
+    guid: DocumentGuid,
+    units: UnitsOfMeasure,
+    session: &mut SketchWireSession,
+    host: &mut SketchWireHostContext,
+    method: &str,
+    request: &[u8],
+) -> Result<Vec<u8>, Error> {
     let mut ctx = SketchWireContext {
         sketches,
         allocator,
         guid,
         units,
         session,
-        host: &mut host,
+        host,
     };
-    let result = route_extra_wire(&mut ctx, method, request);
-    session.host_parameters = Some(host.parameters);
-    session.host_feature_dependents = host.feature_dependents;
-    session.pending_expression_updates = host.updated_expressions;
-    session.pending_added_parameters = host.added_parameters;
-    Some(result)
+    route_extra_wire(&mut ctx, method, request)
 }
 
 fn route_extra_wire(
@@ -265,31 +322,23 @@ fn route_extra_wire(
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    if let Some(res) = lifecycle::try_dispatch(ctx, method, request) {
-        return res;
-    }
-    if let Some(res) = constraints_dims::try_dispatch(ctx, method, request) {
-        return res;
-    }
-    if let Some(res) = blocks::try_dispatch(ctx, method, request) {
-        return res;
-    }
-    if let Some(res) = text_media::try_dispatch(ctx, method, request) {
-        return res;
-    }
-    if let Some(res) = format_settings::try_dispatch(ctx, method, request) {
-        return res;
-    }
-    if let Some(res) = exchange::try_dispatch(ctx, method, request) {
-        return res;
-    }
-    if let Some(res) = pattern_offset::try_dispatch(ctx, method, request) {
-        return res;
-    }
-    if let Some(res) = frame_region::try_dispatch(ctx, method, request) {
-        return res;
-    }
-    geometry_ops::dispatch(ctx, method, request)
+    lifecycle::try_dispatch(ctx, method, request)
+        .or_else(|| constraints_dims::try_dispatch(ctx, method, request))
+        .or_else(|| blocks::try_dispatch(ctx, method, request))
+        .or_else(|| text_media::try_dispatch(ctx, method, request))
+        .or_else(|| route_secondary_wire(ctx, method, request))
+        .unwrap_or_else(|| geometry_ops::dispatch(ctx, method, request))
+}
+
+fn route_secondary_wire(
+    ctx: &mut SketchWireContext<'_>,
+    method: &str,
+    request: &[u8],
+) -> Option<Result<Vec<u8>, Error>> {
+    format_settings::try_dispatch(ctx, method, request)
+        .or_else(|| exchange::try_dispatch(ctx, method, request))
+        .or_else(|| pattern_offset::try_dispatch(ctx, method, request))
+        .or_else(|| frame_region::try_dispatch(ctx, method, request))
 }
 
 pub(super) fn decode_args<T: DeserializeOwned + Default>(
@@ -324,10 +373,17 @@ pub(super) fn resolve_sketch_id(
         return Err(Error(format!("sketchIndex {index}: expected positive id")));
     }
     let id = DocumentSketchId(index as u64);
-    sketches
-        .get(id)
-        .map(|_| id)
-        .map_err(|e| Error(format!("sketch {index}: {e}")))
+    if sketches.get(id).is_ok() {
+        return Ok(id);
+    }
+    let ordinal = (index - 1) as usize;
+    if let Some(placed) = sketches.sketches().get(ordinal) {
+        return Ok(placed.id());
+    }
+    Err(Error(format!(
+        "sketch {index}: expected existing sketch id or 1..={}",
+        sketches.sketches().len()
+    )))
 }
 
 pub(super) fn get_sketch(sketches: &DocumentSketches, index: i64) -> Result<&PlacedSketch, Error> {

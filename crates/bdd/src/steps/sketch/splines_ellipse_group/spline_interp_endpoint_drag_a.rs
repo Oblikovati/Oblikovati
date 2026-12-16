@@ -34,12 +34,12 @@ fn curve_context_offers_spline_controls(world: &mut BddWorld) {
 
 #[when("the user dismisses the menu and press F8")]
 fn dismiss_menu_and_f8(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Spline");
+    common::set_sketch_glyphs_visible(world, true);
 }
 
 #[when("the user presses F9")]
 fn press_f9(world: &mut BddWorld) {
-    common::solve_active(world);
+    common::set_sketch_glyphs_visible(world, false);
 }
 
 #[then("constraint glyphs are visible")]
