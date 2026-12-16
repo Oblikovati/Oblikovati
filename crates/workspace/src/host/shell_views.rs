@@ -214,8 +214,9 @@ fn views_close(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error
     let state = ensure_doc_views(ws, doc_id);
     let len = state.views.len();
     if len <= 1 {
+        let view_name = state.views.first().map_or("View 1", |v| v.name.as_str());
         return Err(Error(format!(
-            "views.close: view index {} with view count {len}: expected view count > 1",
+            "views.close: view index {} ({view_name:?}) with view count {len}: expected view count > 1",
             args.index
         )));
     }

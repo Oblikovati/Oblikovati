@@ -54,15 +54,13 @@ fn try_dispatch_extended_groups(
     method: &str,
     json: &str,
 ) -> Option<Result<String, DomainError>> {
-    try_dispatch_surfacing_family(doc, eval, method, json)
-        .or_else(|| {
-            crate::features::wire_body_queries::try_dispatch_body_queries(doc, eval, method, json)
-        })
+    crate::features::wire_body_queries::try_dispatch_body_queries(doc, eval, method, json)
         .or_else(|| {
             crate::features::wire_threads_model::try_dispatch_model_and_threads(
                 doc, eval, method, json,
             )
         })
+        .or_else(|| try_dispatch_surfacing_family(doc, eval, method, json))
         .or_else(|| try_dispatch_brep(eval, method, json))
 }
 
