@@ -303,10 +303,7 @@ const ALL_WIRE_KINDS: [(PartFeatureKind, &str); PartFeatureKind::ALL.len()] = [
         PartFeatureKind::NetworkSurface,
         featureargs::KIND_NETWORK_SURFACE,
     ),
-    (
-        PartFeatureKind::FillSurface,
-        featureargs::KIND_FILL_SURFACE,
-    ),
+    (PartFeatureKind::FillSurface, featureargs::KIND_FILL_SURFACE),
     (PartFeatureKind::FitSurface, featureargs::KIND_FIT_SURFACE),
     (
         PartFeatureKind::BridgeSurface,
@@ -330,10 +327,7 @@ const ALL_WIRE_KINDS: [(PartFeatureKind, &str); PartFeatureKind::ALL.len()] = [
         PartFeatureKind::RebuildSurface,
         featureargs::KIND_REBUILD_SURFACE,
     ),
-    (
-        PartFeatureKind::FairSurface,
-        featureargs::KIND_FAIR_SURFACE,
-    ),
+    (PartFeatureKind::FairSurface, featureargs::KIND_FAIR_SURFACE),
     (PartFeatureKind::CvCurve, featureargs::KIND_CV_CURVE),
     (
         PartFeatureKind::EditPointCurve,

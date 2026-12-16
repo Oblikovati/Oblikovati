@@ -277,7 +277,10 @@ fn radius_limit_hue(k: f64, config: &CurvatureColorConfig) -> Option<f64> {
     } else {
         1.0 / k.abs()
     };
-    if let Some(limit) = config.min_radius_limit.filter(|l| l.is_finite() && *l > 0.0) {
+    if let Some(limit) = config
+        .min_radius_limit
+        .filter(|l| l.is_finite() && *l > 0.0)
+    {
         return Some(if radius < limit {
             CURVATURE_MAX_HUE_DEG
         } else {

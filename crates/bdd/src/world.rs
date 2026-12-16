@@ -84,10 +84,6 @@ pub struct AdvancedSurfacingBddState {
     pub active_panel: Option<String>,
     pub prompt: String,
     pub selected_entities: Vec<String>,
-    pub last_error: Option<String>,
-    pub flags: std::collections::BTreeMap<String, bool>,
-    pub kv: std::collections::BTreeMap<String, String>,
-    pub counters: std::collections::BTreeMap<String, usize>,
 }
 
 /// Strictly black-box Cucumber world decomposed by bounded context.
