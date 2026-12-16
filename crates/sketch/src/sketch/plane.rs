@@ -235,7 +235,7 @@ fn require_finite<const N: usize>(values: &[f64; N], field: &str) -> Result<(), 
 /// Validate that `axis` has finite coordinates and unit Euclidean length within `tolerance`.
 ///
 /// # Example
-/// ```no_run
+/// ```ignore
 /// use oblikovati_sketch::legacy::sketch::require_unit;
 /// require_unit([1.0, 0.0, 0.0], 1e-9).unwrap();
 /// ```

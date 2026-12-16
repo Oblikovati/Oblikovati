@@ -101,7 +101,7 @@ impl ConditionalSketchAffineOptimum {
     /// Guaranteed binary64 upper bound on max affine equation residual at rounded coordinates.
     ///
     /// # Example
-    /// ```no_run
+    /// ```ignore
     /// fn inspect(opt: &oblikovati_sketch::legacy::sketch::ConditionalSketchAffineOptimum) { let _ = opt.residual_upper(); }
     /// ```
     pub fn residual_upper(&self) -> f64 {

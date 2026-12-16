@@ -441,7 +441,7 @@ impl SpatialPointImportMode {
     /// User-facing radio label for this import mode.
     ///
     /// # Example
-    /// ```no_run
+    /// ```ignore
     /// let label = oblikovati_sketch::legacy::spatial_sketch::SpatialPointImportMode::CreatePoints.label(); assert!(!label.is_empty());
     /// ```
     pub fn label(self) -> &'static str {

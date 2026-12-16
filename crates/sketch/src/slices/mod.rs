@@ -168,7 +168,7 @@ impl SketchToolSlice {
     ///
     /// # Example
     /// ```no_run
-    /// let mut catalog = oblikovati_command_core::CommandCatalog::default(); oblikovati_sketch::legacy::slices::register_sketch_slices(&mut catalog).unwrap();
+    /// let mut catalog = oblikovati_command_core::CommandCatalog::default(); oblikovati_sketch::SketchToolSlice::register_slices(&mut catalog).unwrap();
     /// ```
     pub fn register_slices(catalog: &mut CommandCatalog) -> Result<(), CommandError> {
         register_sketch_slices(catalog)
@@ -178,7 +178,7 @@ impl SketchToolSlice {
     ///
     /// # Example
     /// ```no_run
-    /// let mut repl = oblikovati_command_core::CommandRepl::new(oblikovati_command_core::CommandCatalog::default()); oblikovati_sketch::legacy::slices::register_sketch_tool_factories(&mut repl);
+    /// let mut repl = oblikovati_command_core::CommandRepl::new(oblikovati_command_core::CommandCatalog::default()); oblikovati_sketch::SketchToolSlice::register_tool_factories(&mut repl);
     /// ```
     pub fn register_tool_factories(repl: &mut CommandRepl) {
         register_sketch_tool_factories(repl);
@@ -188,7 +188,7 @@ impl SketchToolSlice {
     ///
     /// # Example
     /// ```no_run
-    /// let mut router = oblikovati_command_core::KeyboardRouter::default(); oblikovati_sketch::legacy::slices::register_sketch_bindings(&mut router).unwrap();
+    /// let mut router = oblikovati_command_core::KeyboardRouter::default(); oblikovati_sketch::SketchToolSlice::register_bindings(&mut router).unwrap();
     /// ```
     pub fn register_bindings(router: &mut KeyboardRouter) -> Result<(), BindingError> {
         register_sketch_bindings(router)
@@ -199,7 +199,7 @@ impl SketchToolSlice {
 ///
 /// # Example
 /// ```no_run
-/// let mut catalog = oblikovati_command_core::CommandCatalog::default(); oblikovati_sketch::legacy::slices::register_sketch_slices(&mut catalog).unwrap();
+/// let mut catalog = oblikovati_command_core::CommandCatalog::default(); oblikovati_sketch::SketchToolSlice::register_slices(&mut catalog).unwrap();
 /// ```
 pub fn register_sketch_slices(catalog: &mut CommandCatalog) -> Result<(), CommandError> {
     for &kind in SketchToolKind::ALL {

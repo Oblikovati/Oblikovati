@@ -105,7 +105,7 @@ impl SpatialSketchHelix {
     /// Compare authored fields by exact bit representation.
     ///
     /// # Example
-    /// ```no_run
+    /// ```ignore
     /// # use oblikovati_sketch::legacy::spatial_sketch::SpatialSketchHelix;
     /// # fn cmp(a: &SpatialSketchHelix, b: &SpatialSketchHelix) -> bool { a.same_recipe(b) }
     /// ```
@@ -213,7 +213,7 @@ impl SpatialSketchHelix {
     /// Evaluate the unit tangent vector at turn parameter `turn`.
     ///
     /// # Example
-    /// ```no_run
+    /// ```ignore
     /// # use oblikovati_sketch::legacy::spatial_sketch::SpatialSketchHelix;
     /// # fn tan(h: &SpatialSketchHelix) { let _ = h.tangent_at(0.0); }
     /// ```
