@@ -58,7 +58,7 @@ fn gallery_secondary_standard_inch_details(world: &mut BddWorld) {
 
 #[then("no context menu is visible")]
 fn gallery_secondary_no_secondary_menu(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["No"], "gallery_secondary_no_secondary_menu");
+    ops::assert_no_context_menu(world, "gallery_secondary_no_secondary_menu");
 }
 
 #[when("the user right-clicks the Sheet Metal (in) part template")]
@@ -138,7 +138,7 @@ fn gallery_views_change_grouping(world: &mut BddWorld) {
 
 #[then("the template gallery displays a flat collection without type group headings")]
 fn gallery_views_flat_gallery(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Type", "Template"], "gallery_views_flat_gallery");
+    ops::assert_ui_absent(world, "Type Group", "gallery_views_flat_gallery");
 }
 
 #[then("the details pane continues to display the metric part template information")]

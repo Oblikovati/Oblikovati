@@ -248,9 +248,5 @@ fn template_content_browser_contains_template_recipe(world: &mut BddWorld) {
 
 #[then("the original template file remains unchanged")]
 fn template_content_source_template_unchanged(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["File", "Template"],
-        "template_content_source_template_unchanged",
-    );
+    ops::assert_no_modal_prompt(world, "template_content_source_template_unchanged");
 }

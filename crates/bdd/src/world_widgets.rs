@@ -110,6 +110,57 @@ impl BddWorld {
         dispatch_pointer_action(&mut self.provenance, action, center)?;
         Ok(node)
     }
+
+    /// Close the active `oblikovati` process (persisting its profile) and relaunch a fresh process.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::BddWorld;
+    /// let mut world = BddWorld::new();
+    /// world.launch_app(&[]).unwrap();
+    /// let _new_pid = world.restart_app().unwrap();
+    /// ```
+    pub fn restart_app(&mut self) -> Result<u32, String> {
+        let cfg_dir = self.prepare_restart_config_dir()?;
+        let old_pid = self.shutdown_saving_profile(&cfg_dir)?;
+        let mode = crate::driver::LaunchMode::from_env();
+        let cfg_str = cfg_dir.to_string_lossy().into_owned();
+        let env = [("OBK_CONFIG_DIR", cfg_str.as_str())];
+        let next = crate::driver::AppProcess::spawn_with_env(mode, &[], &env)?;
+        if Some(next.pid()) == old_pid {
+            return Err(format!("restart_app: pid {} did not change", next.pid()));
+        }
+        let new_pid = next.pid();
+        self.attach_os_window(mode, &next)?;
+        self.process = Some(next);
+        Ok(new_pid)
+    }
+
+    fn prepare_restart_config_dir(&mut self) -> Result<std::path::PathBuf, String> {
+        let cfg_dir = self.ensure_scratch_dir()?.join("obk-config");
+        std::fs::create_dir_all(&cfg_dir)
+            .map_err(|e| format!("create restart config dir {}: {e}", cfg_dir.display()))?;
+        Ok(cfg_dir)
+    }
+
+    fn shutdown_saving_profile(
+        &mut self,
+        cfg_dir: &std::path::Path,
+    ) -> Result<Option<u32>, String> {
+        let Some(mut proc) = self.process.take() else {
+            return Ok(None);
+        };
+        let old_pid = proc.pid();
+        let close_args = oblikovati_api::wire::CloseAllDocumentsArgs { force: true };
+        let _ = proc.client().documents().close_all(&close_args);
+        proc.shutdown();
+        if let Some(src) = proc.config_dir()
+            && src.exists()
+        {
+            crate::world::copy_dir_recursive(src, cfg_dir)?;
+        }
+        Ok(Some(old_pid))
+    }
 }
 
 pub(crate) fn widget_center(node: &A11yNode, query: &str) -> Result<[i16; 2], String> {

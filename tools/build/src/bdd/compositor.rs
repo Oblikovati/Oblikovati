@@ -36,11 +36,11 @@ export OBK_BDD_WESTON_NESTED_X11=1
 "#;
 
 const LABWC_SCRIPTS: &[&str] = &[
-    "crates/bdd-legacy/tests/application/main-window-frame/labwc_run.sh",
+    "tools/bdd/compositor/labwc_run.sh",
     "crates/head/tests/application/main-window-frame/labwc_run.sh",
 ];
 const ATSPI_SCRIPTS: &[&str] = &[
-    "crates/bdd-legacy/tests/accessibility_atspi/frame_run.sh",
+    "tools/bdd/compositor/frame_run.sh",
     "crates/head/tests/accessibility_atspi/frame_run.sh",
 ];
 

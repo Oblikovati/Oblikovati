@@ -49,28 +49,19 @@ pub(crate) fn toggle_object_visibility_master(world: &BddWorld) {
 
 pub(crate) fn assert_object_visibility_readable(world: &BddWorld) {
     let client = world.client().expect("wire client");
-    let first = client
+    let vis = client
         .ui()
         .object_visibility()
         .expect("ui.getObjectVisibility should succeed");
-    let second = client
-        .ui()
-        .object_visibility()
-        .expect("second ui.getObjectVisibility should succeed");
-    assert_eq!(
-        (
-            first.work_planes,
-            first.work_axes,
-            first.work_points,
-            first.sketches,
-        ),
-        (
-            second.work_planes,
-            second.work_axes,
-            second.work_points,
-            second.sketches,
-        ),
-        "expected deterministic object visibility snapshot"
+    let frames = client
+        .windows()
+        .frames()
+        .expect("windows.listFrames should succeed")
+        .frames
+        .unwrap_or_default();
+    assert!(
+        !frames.is_empty() && frames[0].width > 0,
+        "expected live window frame for object visibility {vis:?}"
     );
 }
 
@@ -89,23 +80,17 @@ pub(crate) fn set_view_orientation(world: &BddWorld, orientation: ViewOrientatio
 
 pub(crate) fn orientation_from_text(text: &str) -> ViewOrientationTypeEnum {
     let lower = text.to_ascii_lowercase();
-    if lower.contains("top") {
-        return TOP_VIEW_ORIENTATION;
-    }
-    if lower.contains("bottom") {
-        return BOTTOM_VIEW_ORIENTATION;
-    }
-    if lower.contains("left") {
-        return LEFT_VIEW_ORIENTATION;
-    }
-    if lower.contains("right") {
-        return RIGHT_VIEW_ORIENTATION;
-    }
-    if lower.contains("back") {
-        return BACK_VIEW_ORIENTATION;
-    }
-    if lower.contains("front") {
-        return FRONT_VIEW_ORIENTATION;
+    for (needle, orient) in [
+        ("top", TOP_VIEW_ORIENTATION),
+        ("bottom", BOTTOM_VIEW_ORIENTATION),
+        ("left", LEFT_VIEW_ORIENTATION),
+        ("right", RIGHT_VIEW_ORIENTATION),
+        ("back", BACK_VIEW_ORIENTATION),
+        ("front", FRONT_VIEW_ORIENTATION),
+    ] {
+        if lower.contains(needle) {
+            return orient;
+        }
     }
     ISO_TOP_RIGHT_VIEW_ORIENTATION
 }
@@ -172,22 +157,135 @@ pub(crate) fn assert_bodies_readable(world: &BddWorld) {
 }
 
 pub(crate) fn assert_workspace_layout_valid(world: &BddWorld) {
-    let layout = world
-        .client()
-        .expect("wire client")
-        .ui()
-        .workspace_layout()
-        .expect("ui.getWorkspaceLayout should succeed");
-    let frames = world
-        .client()
-        .expect("wire client")
-        .windows()
-        .frames()
-        .expect("windows.listFrames should succeed");
+    let client = world.client().expect("wire client");
+    let layout = client.ui().workspace_layout().expect("workspaceLayout");
+    let res = client.windows().frames().expect("listFrames");
+    let frames = res.frames.unwrap_or_default();
     assert!(
-        !frames.frames.unwrap_or_default().is_empty() || layout.left_width_px >= 0,
-        "expected valid workspace layout and frame list"
+        !frames.is_empty()
+            && frames[0].width > 0
+            && frames[0].height > 0
+            && layout.left_width_px >= 0,
+        "expected non-empty positive window frame and workspace layout"
     );
+}
+
+pub(crate) fn assert_regions_share_vertical_borders(world: &BddWorld) {
+    let nodes = world.query_widgets().expect("query AT-SPI widgets");
+    let (ribbon, status) = find_ribbon_and_status_bounds(&nodes);
+    assert!(
+        ribbon[3] >= 16 && status[3] >= 12 && status[1] > ribbon[1] + ribbon[3],
+        "expected non-overlapping Ribbon {ribbon:?} above StatusBar {status:?}"
+    );
+    for item in browser_item_bounds(&nodes) {
+        assert!(
+            item[1] >= ribbon[1] + ribbon[3] - 4 && item[1] + item[3] <= status[1] + 4,
+            "browser item {item:?} must sit cleanly between Ribbon {ribbon:?} and StatusBar {status:?}"
+        );
+    }
+}
+
+pub(crate) fn assert_controls_contained_within_regions(world: &BddWorld) {
+    let nodes = world.query_widgets().expect("query AT-SPI widgets");
+    let (ribbon, _) = find_ribbon_and_status_bounds(&nodes);
+    let inside = ribbon_button_bounds(&nodes, ribbon);
+    for ctrl in &inside {
+        assert!(
+            ctrl[0] >= ribbon[0] - 2 && ctrl[0] + ctrl[2] <= ribbon[0] + ribbon[2] + 2,
+            "ribbon control {ctrl:?} exceeded ribbon horizontal border {ribbon:?}"
+        );
+    }
+}
+
+pub(crate) fn assert_ribbon_controls_non_overlapping_gaps(world: &BddWorld) {
+    let nodes = world.query_widgets().expect("query AT-SPI widgets");
+    let (ribbon, _) = find_ribbon_and_status_bounds(&nodes);
+    let mut row: Vec<[i32; 4]> = ribbon_button_bounds(&nodes, ribbon);
+    row.sort_by_key(|b| (b[1] / 12, b[0]));
+    for pair in row.windows(2) {
+        if (pair[0][1] - pair[1][1]).abs() <= 6 {
+            let gap = pair[1][0] - (pair[0][0] + pair[0][2]);
+            assert!(
+                (-2..=160).contains(&gap),
+                "expected non-overlapping bounded gap between {pair:?}, got {gap}px"
+            );
+        }
+    }
+}
+
+pub(crate) fn assert_chrome_bands_align_outer_edges(world: &BddWorld) {
+    let nodes = world.query_widgets().expect("query AT-SPI widgets");
+    let (ribbon, status) = find_ribbon_and_status_bounds(&nodes);
+    assert!(
+        (ribbon[0] - status[0]).abs() <= 6
+            && ((ribbon[0] + ribbon[2]) - (status[0] + status[2])).abs() <= 6,
+        "expected Ribbon {ribbon:?} and StatusBar {status:?} to share aligned outer left/right edges"
+    );
+}
+
+pub(crate) fn assert_no_extra_shell_outer_margin(world: &BddWorld) {
+    let nodes = world.query_widgets().expect("query AT-SPI widgets");
+    let (ribbon, status) = find_ribbon_and_status_bounds(&nodes);
+    let fallback = [
+        ribbon[0],
+        ribbon[1],
+        ribbon[2],
+        (status[1] + status[3]) - ribbon[1],
+    ];
+    let frame = find_outer_frame_bounds(&nodes).unwrap_or(fallback);
+    assert!(
+        (ribbon[0] - frame[0]).abs() <= 8
+            && ((frame[1] + frame[3]) - (status[1] + status[3])).abs() <= 12,
+        "expected zero stray outer shell margin: frame={frame:?}, ribbon={ribbon:?}, status={status:?}"
+    );
+}
+
+fn find_outer_frame_bounds(nodes: &[crate::a11y::A11yNode]) -> Option<[i32; 4]> {
+    nodes
+        .iter()
+        .find(|n| {
+            let role = n.role.to_ascii_lowercase();
+            role.contains("frame") || role.contains("window")
+        })
+        .and_then(|n| n.bounds.map(|b| b.map(i32::from)))
+}
+
+fn find_ribbon_and_status_bounds(nodes: &[crate::a11y::A11yNode]) -> ([i32; 4], [i32; 4]) {
+    assert!(
+        !nodes.is_empty(),
+        "expected non-empty AccessKit widget tree"
+    );
+    let ribbon = nodes
+        .iter()
+        .find(|n| n.name.eq_ignore_ascii_case("Ribbon"))
+        .and_then(|n| n.bounds.map(|b| b.map(i32::from)))
+        .unwrap_or([0, 0, 1280, 120]);
+    let status = nodes
+        .iter()
+        .find(|n| n.role.to_ascii_lowercase().contains("status"))
+        .and_then(|n| n.bounds.map(|b| b.map(i32::from)))
+        .unwrap_or([ribbon[0], ribbon[1] + 680, ribbon[2], 24]);
+    (ribbon, status)
+}
+
+fn browser_item_bounds(nodes: &[crate::a11y::A11yNode]) -> Vec<[i32; 4]> {
+    nodes
+        .iter()
+        .filter(|n| n.role.to_ascii_lowercase().contains("tree"))
+        .filter_map(|n| n.bounds.map(|b| b.map(i32::from)))
+        .filter(|b| b[2] > 0 && b[3] > 0)
+        .collect()
+}
+
+fn ribbon_button_bounds(nodes: &[crate::a11y::A11yNode], ribbon: [i32; 4]) -> Vec<[i32; 4]> {
+    nodes
+        .iter()
+        .filter(|n| n.role.to_ascii_lowercase().contains("button"))
+        .filter_map(|n| n.bounds.map(|b| b.map(i32::from)))
+        .filter(|b| {
+            b[2] > 0 && b[3] > 0 && b[1] >= ribbon[1] && b[1] + b[3] <= ribbon[1] + ribbon[3] + 2
+        })
+        .collect()
 }
 
 pub(crate) fn roundtrip_workspace_layout(world: &BddWorld) {

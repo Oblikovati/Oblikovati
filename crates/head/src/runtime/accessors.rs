@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Read/write state accessors for [`DesktopRuntime`].
 
-use super::DesktopRuntime;
+use super::{DesktopRuntime, RuntimeUpdater};
 use oblikovati_command_core::InteractiveTool;
-use oblikovati_gui::{BrowserFeatureRow, GuiFrameEngine};
-use oblikovati_viewport::{ViewportCamera, ViewportScene};
+use oblikovati_gui::{BrowserFeatureRow, GuiFrameEngine, SoftwareUpdateSnapshot};
+use oblikovati_viewport::{ViewportCamera, ViewportEvent, ViewportScene};
 use oblikovati_workspace::{DocumentFiles, Workspace};
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -229,5 +229,70 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         *self.workspace.camera_mut() = state;
         self.workspace.set_camera_projection(projection);
         self.current_camera = camera;
+    }
+
+    /// Replace the runtime updater backend (e.g. for custom feed URLs or hermetic testing).
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); rt.set_updater(oblikovati_head::runtime::updater_bridge::RuntimeUpdater::for_runtime("0.170.0"));
+    /// ```
+    pub fn set_updater(&mut self, updater: RuntimeUpdater) {
+        let dirty = self.has_unsaved_documents();
+        self.shell.set_update_snapshot(updater.snapshot(dirty));
+        self.updater = updater;
+    }
+
+    /// Returns `true` when any open workspace document has unsaved edits.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); assert!(!rt.has_unsaved_documents());
+    /// ```
+    pub fn has_unsaved_documents(&self) -> bool {
+        self.workspace
+            .documents()
+            .values()
+            .any(|doc| doc.is_dirty())
+    }
+
+    /// Trigger a non-blocking one-shot startup update check when `auto_update_check` is enabled.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.run_startup_update_check_if_enabled();
+    /// ```
+    pub fn run_startup_update_check_if_enabled(&mut self) -> bool {
+        if !self.auto_update_check || self.startup_update_checked {
+            return false;
+        }
+        self.startup_update_checked = true;
+        self.updater.spawn_background_check();
+        true
+    }
+
+    /// Push a background-checked [`SoftwareUpdateSnapshot`] into the declarative shell.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); rt.apply_update_snapshot(oblikovati_gui::SoftwareUpdateSnapshot::default());
+    /// ```
+    pub fn apply_update_snapshot(&mut self, snapshot: SoftwareUpdateSnapshot) {
+        self.shell.set_update_snapshot(snapshot);
+    }
+
+    /// Queue a raw [`ViewportEvent`] for processing on the next frame step.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn push(rt: &mut oblikovati_head::runtime::DesktopRuntime<oblikovati_workspace::MemoryDocumentFiles>, ev: oblikovati_viewport::ViewportEvent) { rt.push_viewport_event(ev); }
+    /// ```
+    pub fn push_viewport_event(&mut self, event: ViewportEvent) {
+        self.pending_events.push(event);
+    }
+
+    pub(crate) fn sync_window_extent(&mut self, extent: [u32; 2]) {
+        self.workspace
+            .set_window_frame(i64::from(extent[0]), i64::from(extent[1]));
     }
 }

@@ -22,10 +22,13 @@ pub(crate) mod macos_accessibility;
 pub(crate) mod native_automation;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod native_loop;
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+mod native_shell_surfaces;
 mod panel_dispatch;
 mod part_panels;
 pub(crate) mod part_select_other;
 pub mod scene_upload;
+mod shell_panel_apply;
 mod shell_panels;
 mod sketch3d_panels;
 mod sketch_panels;
@@ -56,10 +59,7 @@ use oblikovati_command_core::ToolLaunchMode;
 use oblikovati_foundation::{
     DocumentGuid, DocumentId, DocumentKind, FeatureId, GuidSource, IdentityTransitionError,
 };
-use oblikovati_gui::{
-    BrowserFeatureRow, DeclarativeFrameContext, GuiFrameEngine, GuiFrameOutput,
-    SoftwareUpdateSnapshot,
-};
+use oblikovati_gui::{BrowserFeatureRow, DeclarativeFrameContext, GuiFrameEngine, GuiFrameOutput};
 use oblikovati_viewport::{ViewportCamera, ViewportCapture, ViewportEvent, ViewportScene};
 use oblikovati_workspace::{DocumentFiles, Workspace};
 use std::path::{Path, PathBuf};
@@ -176,56 +176,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         })
     }
 
-    /// Replace the runtime updater backend (e.g. for custom feed URLs or hermetic testing).
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); rt.set_updater(oblikovati_head::runtime::updater_bridge::RuntimeUpdater::for_runtime("0.170.0"));
-    /// ```
-    pub fn set_updater(&mut self, updater: RuntimeUpdater) {
-        let dirty = self.has_unsaved_documents();
-        self.shell.set_update_snapshot(updater.snapshot(dirty));
-        self.updater = updater;
-    }
-
-    /// Returns `true` when any open workspace document has unsaved edits.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); assert!(!rt.has_unsaved_documents());
-    /// ```
-    pub fn has_unsaved_documents(&self) -> bool {
-        self.workspace
-            .documents()
-            .values()
-            .any(|doc| doc.is_dirty())
-    }
-
-    /// Trigger a non-blocking one-shot startup update check when `auto_update_check` is enabled.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.run_startup_update_check_if_enabled();
-    /// ```
-    pub fn run_startup_update_check_if_enabled(&mut self) -> bool {
-        if !self.auto_update_check || self.startup_update_checked {
-            return false;
-        }
-        self.startup_update_checked = true;
-        self.updater.spawn_background_check();
-        true
-    }
-
-    /// Push a background-checked [`SoftwareUpdateSnapshot`] into the declarative shell.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); rt.apply_update_snapshot(oblikovati_gui::SoftwareUpdateSnapshot::default());
-    /// ```
-    pub fn apply_update_snapshot(&mut self, snapshot: SoftwareUpdateSnapshot) {
-        self.shell.set_update_snapshot(snapshot);
-    }
-
     /// Load `.opj` projects before opening documents (`.opd`, `.oad`, `.odd`).
     ///
     /// # Example
@@ -249,16 +199,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.sync_display_from_workspace()?;
         Ok(())
-    }
-
-    /// Queue a raw [`ViewportEvent`] for processing on the next frame step.
-    ///
-    /// # Example
-    /// ```no_run
-    /// fn push(rt: &mut oblikovati_head::runtime::DesktopRuntime<oblikovati_workspace::MemoryDocumentFiles>, ev: oblikovati_viewport::ViewportEvent) { rt.push_viewport_event(ev); }
-    /// ```
-    pub fn push_viewport_event(&mut self, event: ViewportEvent) {
-        self.pending_events.push(event);
     }
 
     /// Synchronize cached `ViewportScene`, `ViewportCamera`, and Model Browser outline from `Workspace`.
@@ -365,6 +305,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         framebuffer_scale: [f32; 2],
         delta_seconds: f32,
     ) -> Result<GuiFrameOutput, String> {
+        self.sync_window_extent(extent);
+        let gui_events = self.prepare_frame_events()?;
+        let output =
+            self.render_declarative_shell(extent, framebuffer_scale, delta_seconds, &gui_events)?;
+        self.finish_step_frame(&output);
+        Ok(output)
+    }
+
+    fn prepare_frame_events(&mut self) -> Result<Vec<oblikovati_gui::GuiInputEvent>, String> {
         let raw_events = std::mem::take(&mut self.pending_events);
         if let Some((snap, detail)) = self
             .updater
@@ -376,30 +325,45 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let gui_events = self.route_viewport_events(&raw_events);
         self.sync_panel_visibility_from_repl();
         let _ = self.sync_display_from_workspace()?;
-        let ribbon_key = active_ribbon_key(self.workspace.active_document().map(|d| d.kind()));
-        let doc_title = self
+        Ok(gui_events)
+    }
+
+    fn render_declarative_shell(
+        &mut self,
+        extent: [u32; 2],
+        scale: [f32; 2],
+        dt: f32,
+        gui_events: &[oblikovati_gui::GuiInputEvent],
+    ) -> Result<GuiFrameOutput, String> {
+        let (ribbon_key, doc_title) = self.active_ribbon_and_title();
+        let ctx = DeclarativeFrameContext {
+            document_title: &doc_title,
+            ribbon_key: &ribbon_key,
+            catalog: self.workspace.catalog(),
+            repl: self.workspace.repl(),
+            router: self.workspace.router(),
+            browser_rows: &self.browser_rows,
+        };
+        let status = Some(self.status_message.as_str());
+        self.shell
+            .frame_with_declarative(extent, scale, dt, gui_events, status, &ctx)
+    }
+
+    fn active_ribbon_and_title(&self) -> (RibbonKey, String) {
+        let ribbon = active_ribbon_key(self.workspace.active_document().map(|d| d.kind()));
+        let title = self
             .workspace
             .active_document()
             .map(|d| d.display_name().to_owned())
             .unwrap_or_else(|| "Home".into());
-        let output = self.shell.frame_with_declarative(
-            extent,
-            framebuffer_scale,
-            delta_seconds,
-            &gui_events,
-            Some(&self.status_message),
-            &DeclarativeFrameContext {
-                document_title: &doc_title,
-                ribbon_key: &ribbon_key,
-                catalog: self.workspace.catalog(),
-                repl: self.workspace.repl(),
-                router: self.workspace.router(),
-                browser_rows: &self.browser_rows,
-            },
-        )?;
+        (ribbon, title)
+    }
+
+    fn finish_step_frame(&mut self, output: &GuiFrameOutput) {
         self.want_text_input = output.capture.text;
         self.popup_open = output.capture.popup;
-        self.accessible_widgets = output.accessible_widgets.clone();
+        self.accessible_widgets
+            .clone_from(&output.accessible_widgets);
         self.frames_rendered = self.frames_rendered.saturating_add(1);
         for event in &output.declarative_events {
             self.handle_gui_event(event);
@@ -407,7 +371,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         for action in &output.actions {
             self.handle_shell_action(action);
         }
-        Ok(output)
+        self.workspace.set_status_text(&self.status_message);
     }
 
     /// Build the live `AccessKit` window frame semantics snapshot for screen readers and UI automation.
@@ -466,8 +430,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         request: &[u8],
         capture: &mut dyn FnMut() -> Result<ViewportCapture, String>,
     ) -> Result<Vec<u8>, oblikovati_api::Error> {
+        self.workspace.set_status_text(&self.status_message);
         let reply = self.call_display_host(method, request, capture)?;
         self.sync_camera_from_workspace();
+        self.status_message = self.workspace.status_text().to_owned();
         Ok(reply)
     }
 }

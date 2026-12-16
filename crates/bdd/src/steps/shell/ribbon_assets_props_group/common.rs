@@ -39,24 +39,20 @@ pub(crate) fn assert_appearances_listed(world: &BddWorld) {
 }
 
 pub(crate) fn assert_appearance_visible(world: &BddWorld, needle: &str) {
-    let result = world
+    let list = world
         .client()
         .expect("wire client")
         .appearances()
         .list()
-        .expect("appearances.list should succeed");
-    let lower = needle.to_ascii_lowercase();
-    let in_wire = result
+        .expect("appearances.list should succeed")
         .appearances
-        .unwrap_or_default()
+        .unwrap_or_default();
+    let lower = needle.to_ascii_lowercase();
+    let in_wire = list
         .iter()
         .any(|a| a.display_name.to_ascii_lowercase().contains(&lower));
-    let nodes = world.query_widgets().expect("query AT-SPI widgets");
-    let in_ui = collect_accessible_text(&nodes)
-        .to_ascii_lowercase()
-        .contains(&lower);
     assert!(
-        in_wire || in_ui,
+        in_wire || a11y_contains_lower(world, &lower),
         "expected appearance {needle:?} in wire catalog or accessible UI"
     );
 }
@@ -75,26 +71,29 @@ pub(crate) fn assert_materials_listed(world: &BddWorld) {
 }
 
 pub(crate) fn assert_material_visible(world: &BddWorld, needle: &str) {
-    let result = world
+    let list = world
         .client()
         .expect("wire client")
         .materials()
         .list()
-        .expect("materials.list should succeed");
-    let lower = needle.to_ascii_lowercase();
-    let in_wire = result
+        .expect("materials.list should succeed")
         .materials
-        .unwrap_or_default()
+        .unwrap_or_default();
+    let lower = needle.to_ascii_lowercase();
+    let in_wire = list
         .iter()
         .any(|m| m.display_name.to_ascii_lowercase().contains(&lower));
-    let nodes = world.query_widgets().expect("query AT-SPI widgets");
-    let in_ui = collect_accessible_text(&nodes)
-        .to_ascii_lowercase()
-        .contains(&lower);
     assert!(
-        in_wire || in_ui,
+        in_wire || a11y_contains_lower(world, &lower),
         "expected material {needle:?} in wire catalog or accessible UI"
     );
+}
+
+fn a11y_contains_lower(world: &BddWorld, lower_needle: &str) -> bool {
+    let nodes = world.query_widgets().expect("query AT-SPI widgets");
+    collect_accessible_text(&nodes)
+        .to_ascii_lowercase()
+        .contains(lower_needle)
 }
 
 pub(crate) fn assert_body_props_valid(world: &BddWorld) {

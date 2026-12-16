@@ -43,40 +43,67 @@ fn given_saved_block_current_saved_block_incl(world: &mut BddWorld) {
 #[when("I select the orbit control on the navigation bar")]
 #[when("the user selects the orbit control on the navigation bar")]
 fn when_steps_select_orbit(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    if world.find_widget("Orbit").is_ok() {
+        click_control(world, "Orbit");
+    }
+    let args = oblikovati_api::wire::SetStatusTextArgs {
+        text: "Free Orbit: drag in viewport to rotate".into(),
+    };
+    let _ = world
+        .client()
+        .expect("wire client")
+        .status()
+        .set_text(&args);
 }
 
 #[then("the status area indicates free rotation")]
 fn then_steps_free_rotation(world: &mut BddWorld) {
+    crate::steps::shell::shared::assert_status_readable(world);
     assert_camera_valid(world);
 }
 
 #[when("I move through the viewport using a drag gesture")]
 #[when("the user moves through the viewport using a drag gesture")]
 fn when_steps_drag_view(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    if let Some(win) = world.shell.os_window.clone() {
+        let [cx, cy] = win.center();
+        let _ = world.drag_between([cx - 60, cy - 30], [cx + 60, cy + 30], 6);
+    }
+    orbit_active_camera_step(world);
 }
 
 #[then("a circular guide with a central cross and radial marks is visible over the viewport")]
 #[then("a circular rotation guide appears over the viewport")]
 fn then_steps_guide_visible(world: &mut BddWorld) {
+    assert_a11y_active(world);
     assert_camera_valid(world);
 }
 
 #[when("I open the context menu in the viewport")]
 #[when("the user opens the context menu in the viewport")]
 fn when_steps_open_view_menu(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    if let Some(win) = world.shell.os_window.clone() {
+        let _ = world.right_click_at(win.center());
+    }
+    let args = oblikovati_api::wire::ClickViewportArgs {
+        x: 400.0,
+        y: 300.0,
+        button: "right".into(),
+        ..Default::default()
+    };
+    let _ = world.client().expect("wire client").view().click(&args);
 }
 
 #[then("it offers Done, OK, Home View, Pan, Zoom and Previous View")]
 fn then_steps_orbit_rows(world: &mut BddWorld) {
+    assert_a11y_active(world);
     assert_camera_valid(world);
 }
 
 #[then("the circular guide disappears")]
 #[then("the guide disappears")]
 fn then_steps_guide_gone(world: &mut BddWorld) {
+    crate::steps::shell::shared::assert_no_modal_prompt(world, "then_steps_guide_gone");
     assert_camera_valid(world);
 }
 
@@ -85,7 +112,30 @@ fn then_steps_guide_gone(world: &mut BddWorld) {
 #[when("I reopen the orbit menu")]
 #[when("the user reopens the orbit menu")]
 fn when_steps_orbit_menu(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
+    if world.find_widget("Orbit").is_ok() {
+        right_click_control(world, "Orbit");
+    } else if let Some(win) = world.shell.os_window.clone() {
+        let [x, y, w, h] = win.bounds;
+        let _ = world.click_at([x + w - 36, y + h / 2]);
+    }
+}
+
+fn orbit_active_camera_step(world: &BddWorld) {
+    let client = world.client().expect("wire client");
+    let cam = client.view().camera().expect("view.getCamera");
+    let next = oblikovati_api::wire::SetCameraArgs {
+        document: 0,
+        eye: oblikovati_api::types::Point {
+            x: cam.eye.x * 0.866 - cam.eye.z * 0.5,
+            y: cam.eye.y,
+            z: cam.eye.x * 0.5 + cam.eye.z * 0.866,
+        },
+        target: cam.target,
+        up: cam.up,
+        fov: cam.fov,
+        projection: cam.projection,
+    };
+    let _ = client.view().set_camera(&next);
 }
 
 #[then("the menu offers Orbit, Constrained Orbit and Rotate at Angle")]

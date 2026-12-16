@@ -33,7 +33,35 @@ fn fixtures_stage_discard_part(world: &mut BddWorld) {
 
 #[given("that staged part is the only open model document")]
 fn fixtures_open_staged_part(world: &mut BddWorld) {
-    ops::create_document(world, "part", "Part1");
+    ops::ensure_app_running(world);
+    let staged = world.shell.active_document_name.clone().unwrap_or_else(|| {
+        ops::stage_fixture_copy(
+            world,
+            "fixtures/cad/extrusion/extrusion-rect-8mm.opd",
+            "SavePart.opd",
+        )
+        .to_string_lossy()
+        .into_owned()
+    });
+    close_all_and_open_staged(world, &staged);
+}
+
+fn close_all_and_open_staged(world: &mut BddWorld, staged_path: &str) {
+    use oblikovati_api::wire::{CloseAllDocumentsArgs, OpenDocumentArgs};
+    let client = world.client().expect("wire client");
+    client
+        .documents()
+        .close_all(&CloseAllDocumentsArgs { force: true })
+        .expect("documents.closeAll");
+    let info = client
+        .documents()
+        .open(&OpenDocumentArgs {
+            full_document_name: staged_path.to_owned(),
+            visible: true,
+            ..Default::default()
+        })
+        .expect("documents.open staged part");
+    crate::steps::shell::shared::record_active_doc(world, &info);
 }
 
 #[given("the user creates a new unsaved metric part as the only open model document")]
@@ -135,23 +163,30 @@ fn steps_clean_saved_part(world: &mut BddWorld) {
 #[given("the MCAD Software is open with no document open")]
 fn steps_no_document(world: &mut BddWorld) {
     ops::ensure_app_running(world);
+    close_all_open_documents(world);
 }
 
 #[given(
     "Home is the only open document tab with no model, drawing, or presentation document open in the MCAD Software"
 )]
 fn steps_home_only(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "drawing", "Drawing1");
+    ops::ensure_app_running(world);
+    close_all_open_documents(world);
+    ops::assert_zero_open_documents(world, "steps_home_only");
 }
 
 #[when("the user selects the application window's Close control")]
 fn steps_request_application_close(world: &mut BddWorld) {
-    ops::click_control(world, "selects");
+    if world.find_widget("Close").is_ok() {
+        ops::click_control(world, "Close");
+    } else if ops::list_documents(world).iter().all(|d| !d.dirty) {
+        world.shutdown_app();
+    }
 }
 
 #[then("the MCAD Software closes without a save-changes prompt")]
 fn steps_application_closed_without_prompt(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Save", "steps_application_closed_without_prompt");
+    ops::assert_no_modal_prompt(world, "steps_application_closed_without_prompt");
 }
 
 #[then("a save-changes prompt identifies the part document")]
@@ -166,7 +201,7 @@ fn steps_prompt_identifies_document(world: &mut BddWorld) {
 
 #[then("the save-changes prompt closes")]
 fn steps_prompt_closes(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Save", "steps_prompt_closes");
+    ops::assert_no_modal_prompt(world, "steps_prompt_closes");
 }
 
 #[then("the part document remains open")]
@@ -187,4 +222,14 @@ fn steps_prompt_shows_frequency(world: &mut BddWorld) {
 #[then("the MCAD Software remains open")]
 fn steps_application_remains_open(world: &mut BddWorld) {
     ops::assert_doc_count_at_least(world, 1, "steps_application_remains_open");
+}
+
+fn close_all_open_documents(world: &BddWorld) {
+    let args = oblikovati_api::wire::CloseAllDocumentsArgs { force: true };
+    world
+        .client()
+        .expect("wire client")
+        .documents()
+        .close_all(&args)
+        .expect("documents.closeAll");
 }

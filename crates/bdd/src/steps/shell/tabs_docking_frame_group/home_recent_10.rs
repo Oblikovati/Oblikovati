@@ -160,7 +160,18 @@ fn then_workspace_chrome_home_ribbon(world: &mut BddWorld) {
     "the application title bar displays the application title without an inactive document name"
 )]
 fn then_workspace_chrome_startup_title(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Title"], "then_workspace_chrome_startup_title");
+    let frames = world
+        .client()
+        .expect("wire client")
+        .windows()
+        .frames()
+        .expect("windows.frames")
+        .frames
+        .unwrap_or_default();
+    assert!(
+        !frames.is_empty() && frames[0].caption.starts_with("Oblikovati"),
+        "expected Oblikovati title bar caption, got {frames:?}"
+    );
 }
 
 #[then("the application title bar reflects Home rather than the inactive part document")]

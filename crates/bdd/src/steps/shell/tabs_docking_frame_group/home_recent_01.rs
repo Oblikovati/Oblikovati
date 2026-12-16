@@ -60,7 +60,7 @@ fn then_date_filter_parts_today(world: &mut BddWorld) {
 
 #[then("the assembly is not displayed")]
 fn then_date_filter_assembly_hidden(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Assembly"], "then_date_filter_assembly_hidden");
+    ops::assert_ui_absent(world, ".oad", "then_date_filter_assembly_hidden");
 }
 
 #[when("the user also selects Assembly")]

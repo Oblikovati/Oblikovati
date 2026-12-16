@@ -156,7 +156,7 @@ fn steps_new_part(world: &mut BddWorld) {
 
 #[then("its viewport contains no visible model geometry")]
 fn steps_empty_part(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["No"], "steps_empty_part");
+    ops::assert_part_has_zero_bodies(world, "steps_empty_part");
 }
 
 #[then("its model browser displays an origin and an end-of-part marker")]
@@ -206,7 +206,7 @@ fn steps_new_presentation(world: &mut BddWorld) {
 
 #[then("its viewport contains no visible components")]
 fn steps_no_components(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["No"], "steps_no_components");
+    ops::assert_assembly_has_zero_occurrences(world, "steps_no_components");
 }
 
 #[then("its model browser shows representations, relationships and origin entries")]

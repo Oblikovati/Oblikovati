@@ -67,7 +67,7 @@ fn multi_reopen_select_both_open(world: &mut BddWorld) {
 #[then("both existing drawing tabs remain available")]
 #[then("no duplicate tab is created for either drawing")]
 fn multi_reopen_tabs_kept(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Drawing", "No"], "multi_reopen_tabs_kept");
+    ops::assert_no_duplicate_tabs(world, "multi_reopen_tabs_kept");
 }
 
 #[then("one of those drawing tabs becomes active")]
@@ -93,7 +93,7 @@ fn multi_reopen_dialog_both_files(world: &mut BddWorld) {
 
 #[then("the previously open drawing retains its existing tab without a duplicate")]
 fn multi_reopen_no_duplicate(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Drawing", "Open"], "multi_reopen_no_duplicate");
+    ops::assert_no_duplicate_tabs(world, "multi_reopen_no_duplicate");
 }
 
 #[then("the second drawing opens in a new tab")]

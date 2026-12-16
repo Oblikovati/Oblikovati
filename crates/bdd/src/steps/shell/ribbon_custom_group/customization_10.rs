@@ -209,6 +209,17 @@ fn sub_environment_unchanged(world: &mut BddWorld) {
 fn no_pending(world: &mut BddWorld) {
     ensure_live_part(world);
     tap_live_key(world, "Escape");
+    let bindings = world
+        .client()
+        .expect("wire client")
+        .keymap()
+        .list()
+        .expect("keymap.list should succeed");
+    assert!(
+        !bindings.bindings.unwrap_or_default().is_empty(),
+        "expected committed keymap bindings with no pending customization"
+    );
+    crate::steps::shell::shared::assert_no_modal_prompt(world, "no_pending");
 }
 
 #[then("the active sketch remains unchanged")]

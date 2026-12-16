@@ -63,7 +63,11 @@ fn stage_two_small_commands_and_separator(world: &mut BddWorld) {
 
 #[when("both commands have \"Large\" and \"Text\" clear")]
 fn verify_default_options(world: &mut BddWorld) {
-    click_control(world, "Large");
+    if world.find_widget("Large").is_ok() {
+        click_control(world, "Large");
+    }
+    assert_commands_available(world);
+    assert_a11y_active(world);
 }
 
 #[then("the \"User Commands\" panel displays the two small command icons")]

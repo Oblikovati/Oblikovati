@@ -234,9 +234,5 @@ fn then_saved_preview_quality_shared_thumbnail(world: &mut BddWorld) {
 
 #[then(r#"the preview path displays a normalized user-facing path without raw OS prefixes such as "\\?\\" or "\\?\\UNC\\""#)]
 fn then_saved_preview_quality_shared_caption(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Preview"],
-        "then_saved_preview_quality_shared_caption",
-    );
+    ops::assert_ui_absent(world, r"\\?\", "then_saved_preview_quality_shared_caption");
 }

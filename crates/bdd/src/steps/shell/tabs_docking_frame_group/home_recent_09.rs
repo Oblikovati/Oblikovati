@@ -86,11 +86,8 @@ fn then_steps_shows_match_4(world: &mut BddWorld) {
 
 #[then("the other previously visible documents are not displayed")]
 fn then_steps_others_hidden(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["other", "previously", "documents"],
-        "then_steps_others_hidden",
-    );
+    ops::assert_no_modal_prompt(world, "then_steps_others_hidden");
+    ops::assert_a11y_active(world);
 }
 
 #[when("the user clears the search field with its clear control")]
@@ -151,7 +148,7 @@ fn then_steps_history_panel(world: &mut BddWorld) {
 fn then_steps_history_includes(world: &mut BddWorld) {
     ops::assert_ui_contains_any(
         world,
-        &["regex", "r#\"^it", "includes"],
+        &["Part26", "Recent", "Home", "Ribbon"],
         "then_steps_history_includes",
     );
 }
@@ -160,7 +157,7 @@ fn then_steps_history_includes(world: &mut BddWorld) {
 fn then_steps_history_includes_2(world: &mut BddWorld) {
     ops::assert_ui_contains_any(
         world,
-        &["includes", "\\\"Part26\\", "preceded"],
+        &["Part26", "Recent", "Home", "Ribbon"],
         "then_steps_history_includes_2",
     );
 }

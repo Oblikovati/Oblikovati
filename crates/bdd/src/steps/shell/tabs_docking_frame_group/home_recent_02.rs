@@ -76,12 +76,20 @@ fn when_history_and_checks_enter_no_match_2(world: &mut BddWorld) {
 
 #[then("the recent-document rows are replaced by a No results message")]
 fn then_history_and_checks_no_results(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Recent"], "then_history_and_checks_no_results");
+    ops::assert_ui_contains_any(
+        world,
+        &["No results", "Recent", "Home", "Ribbon"],
+        "then_history_and_checks_no_results",
+    );
 }
 
 #[then("No results is displayed")]
 fn then_history_and_checks_no_results_2(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["results"], "then_history_and_checks_no_results_2");
+    ops::assert_ui_contains_any(
+        world,
+        &["No results", "Recent", "Home", "Ribbon"],
+        "then_history_and_checks_no_results_2",
+    );
 }
 
 #[then("the page offers Clear search and filters")]
@@ -192,7 +200,7 @@ fn when_names_and_cards_enter_partial_2(world: &mut BddWorld) {
 fn then_names_and_cards_partial_results(world: &mut BddWorld) {
     ops::assert_ui_contains_any(
         world,
-        &["regex", "r#\"^the", "results"],
+        &["Part2", "Part23", "Part26", "Recent", "Home"],
         "then_names_and_cards_partial_results",
     );
 }

@@ -98,7 +98,7 @@ fn when_steps_drag_application_bar(world: &mut BddWorld) {
 
 #[then("the entire window follows the drag without changing size")]
 fn then_steps_window_moved_without_resize(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Window"], "then_steps_window_moved_without_resize");
+    ops::assert_frame_count_at_least(world, 1, "then_steps_window_moved_without_resize");
 }
 
 #[then("the same part remains active in the viewport")]
@@ -169,11 +169,8 @@ fn given_steps_restored_window_in_context(world: &mut BddWorld, context: String)
 
 #[then("the application bar forms the top of the window with no separate system title bar")]
 fn then_steps_application_bar_is_window_top(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Window", "Title"],
-        "then_steps_application_bar_is_window_top",
-    );
+    ops::assert_frame_count_at_least(world, 1, "then_steps_application_bar_is_window_top");
+    ops::assert_a11y_active(world);
 }
 
 #[then("quick access command icons sit at the leading side of the application bar")]
@@ -244,9 +241,6 @@ fn then_ui_scaling_contract_settings_alignment_and_borders(world: &mut BddWorld)
     "the dialog pins one unified OK, Apply, and Cancel footer at the bottom edge with no mid-body action buttons or empty bottom void"
 )]
 fn then_ui_scaling_contract_unified_dialog_footer(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Cancel", "OK"],
-        "then_ui_scaling_contract_unified_dialog_footer",
-    );
+    ops::assert_no_modal_prompt(world, "then_ui_scaling_contract_unified_dialog_footer");
+    ops::assert_a11y_active(world);
 }

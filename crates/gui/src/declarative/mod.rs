@@ -104,7 +104,8 @@ pub(crate) struct EngineDeclarativeDocks {
     pub(crate) customize: DeclarativeCustomize,
     pub(crate) show_key_tips: bool,
     pub(crate) customize_open: bool,
-    pub(crate) active_shell_panel: Option<ShellPanelKind>,
+    pub(crate) shell_panels: ShellPanelInteraction,
+    pub(crate) last_committed_shell_spec: Option<oblikovati_command_core::PropertyPanelSpec>,
     pub(crate) standalone_repl: oblikovati_command_core::CommandRepl,
     pub(crate) pending_events: Vec<DeclarativeGuiEvent>,
 }

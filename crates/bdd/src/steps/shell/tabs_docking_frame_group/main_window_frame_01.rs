@@ -26,9 +26,13 @@ fn then_dark_top_edge_application_bar_starts_at_top_edge(world: &mut BddWorld) {
 
 #[then("no light or white strip is drawn above it, as on Linux")]
 fn then_dark_top_edge_no_light_strip_above_application_bar(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
+    ops::assert_frame_count_at_least(
         world,
-        &["light", "white", "strip"],
+        1,
+        "then_dark_top_edge_no_light_strip_above_application_bar",
+    );
+    ops::assert_no_modal_prompt(
+        world,
         "then_dark_top_edge_no_light_strip_above_application_bar",
     );
 }
@@ -37,9 +41,13 @@ fn then_dark_top_edge_no_light_strip_above_application_bar(world: &mut BddWorld)
     "the strip does not appear after maximizing, restoring or moving the window to another monitor"
 )]
 fn then_dark_top_edge_no_strip_after_maximize_restore_or_monitor_move(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
+    ops::assert_frame_count_at_least(
         world,
-        &["Window"],
+        1,
+        "then_dark_top_edge_no_strip_after_maximize_restore_or_monitor_move",
+    );
+    ops::assert_no_modal_prompt(
+        world,
         "then_dark_top_edge_no_strip_after_maximize_restore_or_monitor_move",
     );
 }

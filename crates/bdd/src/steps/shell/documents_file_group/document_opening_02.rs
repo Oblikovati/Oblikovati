@@ -97,7 +97,7 @@ fn drawing_options_select_first_again(world: &mut BddWorld) {
 
 #[then("the drawing remains selected without being opened")]
 fn drawing_options_still_selected(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Drawing"], "drawing_options_still_selected");
+    ops::assert_ui_absent(world, "Sheet:1", "drawing_options_still_selected");
 }
 
 #[given("a saved assembly with visible components is available and not already open")]
@@ -118,11 +118,8 @@ fn express_fixture_select_express(world: &mut BddWorld) {
 #[then("the Finish and Simplify commands are available")]
 #[then("Finish and Simplify are visible and enabled as ribbon commands; neither is invoked")]
 fn express_fixture_full_commands(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Finish", "Simplify", "commands"],
-        "express_fixture_full_commands",
-    );
+    crate::steps::shell::shared::assert_ribbon_populated(world);
+    ops::assert_no_modal_prompt(world, "express_fixture_full_commands");
 }
 
 #[given(

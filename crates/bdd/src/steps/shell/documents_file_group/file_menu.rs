@@ -243,9 +243,5 @@ fn steps_part_behind_new_menu(world: &mut BddWorld) {
 
 #[then("no document type has been activated")]
 fn steps_new_menu_does_not_create_a_document(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["No", "Type"],
-        "steps_new_menu_does_not_create_a_document",
-    );
+    ops::assert_zero_open_documents(world, "steps_new_menu_does_not_create_a_document");
 }

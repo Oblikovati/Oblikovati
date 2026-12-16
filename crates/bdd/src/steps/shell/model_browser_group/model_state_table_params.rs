@@ -90,7 +90,7 @@ fn parameter_not_chosen(world: &mut BddWorld) {
 
 #[then("the grid has no d0 column")]
 fn no_parameter_grid(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["grid", "column"], "no_parameter_grid");
+    ops::assert_ui_absent(world, "d0", "no_parameter_grid");
 }
 
 #[when("adds d0 from the extrusion to the chosen parameters")]
@@ -218,7 +218,7 @@ fn primary_restored(world: &mut BddWorld) {
 
 #[then("the other two extrusion values are unchanged")]
 fn other_values(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Extrusion"], "other_values");
+    ops::assert_model_states_at_least(world, 1, "other_values");
 }
 
 #[given("The MCAD Software has an extrusion suppressed in Primary and computed in Copy State")]
@@ -277,7 +277,7 @@ fn enter_invalid_equation(world: &mut BddWorld) {
 fn equation_is_yellow(world: &mut BddWorld) {
     ops::assert_ui_contains_any(
         world,
-        &["cell", "\\\"abc\\", "yellow"],
+        &["abc", "d0", "Model State", "Model"],
         "equation_is_yellow",
     );
 }
@@ -289,7 +289,7 @@ fn verify(world: &mut BddWorld) {
 
 #[then("no separate message is displayed")]
 fn no_message(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["separate", "message"], "no_message");
+    ops::assert_no_modal_prompt(world, "no_message");
 }
 
 #[when("the user selects OK")]

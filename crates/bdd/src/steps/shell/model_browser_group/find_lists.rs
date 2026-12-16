@@ -33,7 +33,7 @@ fn three_remain(world: &mut BddWorld) {
 
 #[then("Type equals Hole is not added to the list")]
 fn hole_absent(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Type"], "hole_absent");
+    ops::assert_ui_absent(world, "Type equals Hole", "hole_absent");
 }
 
 #[then("the property, condition and value controls still show Type equals Hole")]
@@ -108,7 +108,7 @@ fn hole_pending(world: &mut BddWorld) {
 
 #[then("the listed Extrusion and Fillet criteria remain unchanged")]
 fn two_unchanged(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Extrusion"], "two_unchanged");
+    ops::assert_no_modal_prompt(world, "two_unchanged");
 }
 
 #[then("the controls show Type, equals, Fillet and Or")]
@@ -152,7 +152,7 @@ fn ok_muted(world: &mut BddWorld) {
 #[then("the Find dialog remains open with its criteria unchanged")]
 #[then("the Find dialog remains open with its original criteria unchanged")]
 fn criteria_kept(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Find"], "criteria_kept");
+    ops::assert_no_modal_prompt(world, "criteria_kept");
 }
 
 #[given("at least one saved search is available")]

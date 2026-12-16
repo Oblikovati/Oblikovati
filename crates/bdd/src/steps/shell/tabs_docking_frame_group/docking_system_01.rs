@@ -180,18 +180,26 @@ fn then_browser_scenarios_browser_tabs_share_one_bar(world: &mut BddWorld) {
 
 #[then("the panel presents appearance choices without a second browser tab bar")]
 fn then_browser_scenarios_appearance_has_no_nested_tabs(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
+    ops::assert_ui_absent(
         world,
-        &["Tab"],
+        "NestedBrowserTabBar",
+        "then_browser_scenarios_appearance_has_no_nested_tabs",
+    );
+    ops::assert_dockable_windows_available(
+        world,
         "then_browser_scenarios_appearance_has_no_nested_tabs",
     );
 }
 
 #[then("the panel presents material choices without a second browser tab bar")]
 fn then_browser_scenarios_material_has_no_nested_tabs(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
+    ops::assert_ui_absent(
         world,
-        &["Tab"],
+        "NestedBrowserTabBar",
+        "then_browser_scenarios_material_has_no_nested_tabs",
+    );
+    ops::assert_dockable_windows_available(
+        world,
         "then_browser_scenarios_material_has_no_nested_tabs",
     );
 }

@@ -176,7 +176,7 @@ fn when_sort_and_rows_clear_first_2(world: &mut BddWorld) {
 
 #[then("no recent-document rows are checked")]
 fn then_sort_and_rows_none_checked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Recent"], "then_sort_and_rows_none_checked");
+    ops::assert_ui_absent(world, "[x]", "then_sort_and_rows_none_checked");
 }
 
 #[then("Open Selected and Remove Selected are no longer displayed above the list")]

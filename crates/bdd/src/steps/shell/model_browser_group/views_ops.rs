@@ -222,16 +222,12 @@ fn view_inline_closed(world: &mut BddWorld) {
 
 #[then("no message is displayed")]
 fn no_duplicate_name_message(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["message"], "no_duplicate_name_message");
+    ops::assert_no_modal_prompt(world, "no_duplicate_name_message");
 }
 
 #[then("both \"Front\" and \"front\" appear as sibling views")]
 fn case_distinct_views(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["both", "\\\"Front\\", "\\\"front\\"],
-        "case_distinct_views",
-    );
+    ops::assert_ui_contains_any(world, &["Front", "front", "View"], "case_distinct_views");
 }
 
 #[then("the \"front\" view is checked")]

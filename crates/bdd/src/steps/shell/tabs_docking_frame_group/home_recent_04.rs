@@ -163,11 +163,8 @@ fn when_open_options_and_metadata_size_twice_2(world: &mut BddWorld) {
 
 #[then("the entry with no displayed size appears before the entries with known sizes")]
 fn then_open_options_and_metadata_blank_first(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["entry", "size", "before"],
-        "then_open_options_and_metadata_blank_first",
-    );
+    ops::assert_a11y_active(world);
+    ops::assert_no_modal_prompt(world, "then_open_options_and_metadata_blank_first");
 }
 
 #[then("the entries with known sizes are ordered from smaller to larger")]

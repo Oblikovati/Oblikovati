@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Declarative application shell & chrome panel lifecycle, workspace mutation dispatch,
-//! and AccessKit semantics on [`DesktopRuntime`] (#4307).
+//! Declarative application shell & chrome panel lifecycle and AccessKit semantics
+//! on [`DesktopRuntime`] (#4307).
 
 use super::DesktopRuntime;
-use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
-use oblikovati_foundation::DocumentKind;
+use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
 use oblikovati_gui::{ShellPanelAction, ShellPanelKind};
-use oblikovati_workspace::{DocumentFiles, UiScale};
+use oblikovati_workspace::DocumentFiles;
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
-const SHELL_PANEL_NODE: accesskit::NodeId = accesskit::NodeId(510);
+pub(crate) const SHELL_PANEL_NODE: accesskit::NodeId = accesskit::NodeId(610);
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
-const SHELL_PROMPT_NODE: accesskit::NodeId = accesskit::NodeId(511);
+pub(crate) const SHELL_PROMPT_NODE: accesskit::NodeId = accesskit::NodeId(611);
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+const SHELL_CONTROL_BASE_ID: u64 = 612;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Open a declarative application shell & chrome panel in the canonical `GuiFrameEngine`.
@@ -77,11 +78,31 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub fn apply_shell_panel(&mut self) -> Option<ShellPanelAction> {
         let action = self.shell_panels.apply()?;
         if let Some(kind) = self.shell_panels.active_panel() {
-            let summary = self.dispatch_shell_panel_apply(kind);
+            let spec = self
+                .shell
+                .property_panel()
+                .spec()
+                .cloned()
+                .or_else(|| self.shell.take_committed_shell_spec());
+            let summary = self.dispatch_shell_panel_apply(kind, spec.as_ref());
             self.status_message = summary;
             self.workspace.set_status_text(&self.status_message);
         }
         Some(action)
+    }
+
+    pub(super) fn commit_shell_panel(&mut self, keep_open: bool) {
+        let _ = self.shell.apply_shell_panel(keep_open);
+        let _ = self.apply_shell_panel();
+        if !keep_open {
+            let _ = self.shell_panels.cancel();
+            self.shell.close_shell_panel();
+        }
+    }
+
+    pub(super) fn edit_shell_panel_field(&mut self, field_id: &str, value: PanelValue) {
+        let _ = self.shell.property_panel_mut().edit_field(field_id, value);
+        self.shell_panels.mark_dirty();
     }
 
     /// Cancel and close the active declarative shell panel, restoring `"Ready"` status.
@@ -127,104 +148,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.shell_panels.active_prompt()
     }
 
-    fn dispatch_shell_panel_apply(&mut self, kind: ShellPanelKind) -> String {
-        let spec = self.shell.property_panel().spec().cloned();
-        let spec_ref = spec.as_ref();
-        match kind {
-            ShellPanelKind::HomeNewDocument => self.apply_home_new_document(spec_ref),
-            ShellPanelKind::DocumentSettings => self.apply_document_settings(spec_ref),
-            ShellPanelKind::ApplicationOptions | ShellPanelKind::ThemeColorScheme => {
-                self.apply_theme_options(kind, spec_ref)
-            }
-            ShellPanelKind::RibbonCustomization => self.apply_ribbon_customization(spec_ref),
-            ShellPanelKind::WindowLayoutDocking => self.apply_window_layout(spec_ref),
-            ShellPanelKind::CommandSearch => self.apply_command_search(spec_ref),
-            _ => format!("Applied {}", kind.title()),
-        }
-    }
-
-    fn apply_home_new_document(&mut self, spec: Option<&PropertyPanelSpec>) -> String {
-        let kind_str = spec_choice(spec, "document_kind").unwrap_or("Part");
-        let kind = match kind_str {
-            "Assembly" => DocumentKind::Assembly,
-            "Drawing" => DocumentKind::Drawing,
-            _ => DocumentKind::Part,
-        };
-        let name = spec_text(spec, "document_name").unwrap_or("Part1");
-        let _ = self
-            .workspace
-            .create_document(kind, name, &self.version, &mut self.guids);
-        format!("Created {kind_str} {name}")
-    }
-
-    fn apply_document_settings(&mut self, spec: Option<&PropertyPanelSpec>) -> String {
-        let opts = &mut self.workspace.preferences_mut().options;
-        if let Some(unit) = spec_choice(spec, "length_unit") {
-            opts.default_length_unit = unit.to_owned();
-        }
-        if let Some(angle) = spec_choice(spec, "angle_unit") {
-            opts.default_angle_unit = angle.to_owned();
-        }
-        if let Some(auto) = spec_toggle(spec, "auto_recompute") {
-            opts.auto_recompute_downstream = auto;
-        }
-        format!(
-            "Applied Document Settings ({}/{})",
-            opts.default_length_unit, opts.default_angle_unit
-        )
-    }
-
-    fn apply_theme_options(
-        &mut self,
-        kind: ShellPanelKind,
-        spec: Option<&PropertyPanelSpec>,
-    ) -> String {
-        if let Some(theme) = spec_choice(spec, "theme") {
-            let _ = self
-                .workspace
-                .preferences_mut()
-                .themes
-                .set_active(&theme.to_ascii_lowercase());
-        }
-        format!("Applied {}", kind.title())
-    }
-
-    fn apply_ribbon_customization(&mut self, spec: Option<&PropertyPanelSpec>) -> String {
-        if let Some(tips) = spec_toggle(spec, "show_key_tips") {
-            self.shell.set_show_key_tips(tips);
-        }
-        "Applied Customize Ribbon".into()
-    }
-
-    fn apply_window_layout(&mut self, spec: Option<&PropertyPanelSpec>) -> String {
-        if let Some(raw) = spec_choice(spec, "ui_scale")
-            && let Ok(factor) = raw.parse::<f64>()
-            && let Ok(scale) = UiScale::new(factor)
-        {
-            self.workspace.preferences_mut().ui_scale = scale;
-        }
-        if let Some(show) = spec_toggle(spec, "show_browser") {
-            self.shell.model_browser_declarative_mut().set_open(show);
-        }
-        "Applied Window Layout & Docking".into()
-    }
-
-    fn apply_command_search(&self, spec: Option<&PropertyPanelSpec>) -> String {
-        let query = spec_text(spec, "query")
-            .filter(|q| !q.is_empty())
-            .unwrap_or_else(|| self.shell_panels.filter_query());
-        let args = oblikovati_api::wire::SearchCommandsArgs {
-            query: query.to_owned(),
-        };
-        let hits = self
-            .workspace
-            .catalog()
-            .search(&args)
-            .commands
-            .map_or(0, |c| c.len());
-        format!("Command Search ({query:?}): {hits} matches")
-    }
-
     #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
     pub(super) fn append_shell_accessibility_nodes(
         &self,
@@ -234,45 +157,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(kind) = self.shell_panels.active_panel() else {
             return;
         };
-        let (dialog, prompt) = build_shell_accessibility_pair(kind, extent);
-        tree.nodes.push((SHELL_PANEL_NODE, dialog));
-        tree.nodes.push((SHELL_PROMPT_NODE, prompt));
+        let spec = self.active_or_default_shell_spec(kind);
+        let mut children = build_shell_control_nodes(&spec);
+        let (dialog, prompt) = build_shell_accessibility_pair(kind, extent, &children);
         if let Some((_, root)) = tree.nodes.first_mut() {
             root.push_child(SHELL_PANEL_NODE);
         }
+        tree.nodes.push((SHELL_PANEL_NODE, dialog));
+        tree.nodes.push((SHELL_PROMPT_NODE, prompt));
+        tree.nodes.append(&mut children);
     }
-}
 
-fn find_control<'a>(spec: Option<&'a PropertyPanelSpec>, id: &str) -> Option<&'a PanelControlSpec> {
-    spec?.sections.iter().flat_map(|s| &s.controls).find(|c| {
-        matches!(
-            c,
-            PanelControlSpec::EnumChoice { id: cid, .. }
-                | PanelControlSpec::Toggle { id: cid, .. }
-                | PanelControlSpec::TextInput { id: cid, .. }
-                if cid == id
-        )
-    })
-}
-
-fn spec_choice<'a>(spec: Option<&'a PropertyPanelSpec>, id: &str) -> Option<&'a str> {
-    match find_control(spec, id)? {
-        PanelControlSpec::EnumChoice { selected, .. } => Some(selected.as_str()),
-        _ => None,
-    }
-}
-
-fn spec_toggle(spec: Option<&PropertyPanelSpec>, id: &str) -> Option<bool> {
-    match find_control(spec, id)? {
-        PanelControlSpec::Toggle { checked, .. } => Some(*checked),
-        _ => None,
-    }
-}
-
-fn spec_text<'a>(spec: Option<&'a PropertyPanelSpec>, id: &str) -> Option<&'a str> {
-    match find_control(spec, id)? {
-        PanelControlSpec::TextInput { value, .. } => Some(value.as_str()),
-        _ => None,
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+    fn active_or_default_shell_spec(&self, kind: ShellPanelKind) -> PropertyPanelSpec {
+        self.shell
+            .property_panel()
+            .spec()
+            .cloned()
+            .unwrap_or_else(|| kind.build_panel_spec())
     }
 }
 
@@ -280,18 +182,94 @@ fn spec_text<'a>(spec: Option<&'a PropertyPanelSpec>, id: &str) -> Option<&'a st
 fn build_shell_accessibility_pair(
     kind: ShellPanelKind,
     extent: [u32; 2],
+    children: &[(accesskit::NodeId, accesskit::Node)],
 ) -> (accesskit::Node, accesskit::Node) {
     let mut dialog = accesskit::Node::new(accesskit::Role::Dialog);
     dialog.set_label(kind.title());
-    dialog.set_bounds(accesskit::Rect::new(
-        0.0,
-        32.0,
-        360.0_f64.min(f64::from(extent[0].max(1))),
-        f64::from(extent[1].max(64)),
-    ));
+    let right = 360.0_f64.min(f64::from(extent[0].max(1)));
+    let bottom = f64::from(extent[1].max(64));
+    dialog.set_bounds(accesskit::Rect::new(0.0, 32.0, right, bottom));
     dialog.push_child(SHELL_PROMPT_NODE);
+    for (id, _) in children {
+        dialog.push_child(*id);
+    }
+    (dialog, build_shell_prompt_node(kind))
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+fn build_shell_prompt_node(kind: ShellPanelKind) -> accesskit::Node {
     let mut prompt = accesskit::Node::new(accesskit::Role::Label);
+    prompt.set_label(kind.status_prompt());
     prompt.set_value(kind.status_prompt());
     prompt.set_bounds(accesskit::Rect::new(8.0, 40.0, 352.0, 64.0));
-    (dialog, prompt)
+    prompt
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+fn build_shell_control_nodes(
+    spec: &PropertyPanelSpec,
+) -> Vec<(accesskit::NodeId, accesskit::Node)> {
+    let mut nodes = Vec::new();
+    let mut next_id = SHELL_CONTROL_BASE_ID;
+    for (idx, ctrl) in spec.sections.iter().flat_map(|s| &s.controls).enumerate() {
+        let top = 72.0 + (idx as f64) * 32.0;
+        nodes.push(accesskit_node_for_shell_control(next_id, ctrl, top));
+        next_id += 1;
+    }
+    let btn_top = 72.0 + (nodes.len() as f64) * 32.0;
+    nodes.push(build_shell_action_button(next_id, "OK", 8.0, btn_top));
+    nodes.push(build_shell_action_button(
+        next_id + 1,
+        "Cancel",
+        104.0,
+        btn_top,
+    ));
+    nodes
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+fn accesskit_node_for_shell_control(
+    id: u64,
+    control: &PanelControlSpec,
+    top: f64,
+) -> (accesskit::NodeId, accesskit::Node) {
+    let (role, label, value) = shell_control_semantics(control);
+    let mut node = accesskit::Node::new(role);
+    node.set_label(label);
+    if !value.is_empty() {
+        node.set_value(value);
+    }
+    node.set_bounds(accesskit::Rect::new(8.0, top, 352.0, top + 26.0));
+    (accesskit::NodeId(id), node)
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+fn shell_control_semantics(control: &PanelControlSpec) -> (accesskit::Role, &str, String) {
+    use PanelControlSpec as C;
+    use accesskit::Role;
+    match control {
+        C::Toggle { label, checked, .. } => (Role::CheckBox, label.as_str(), checked.to_string()),
+        C::EnumChoice {
+            label, selected, ..
+        } => (Role::ComboBox, label.as_str(), selected.clone()),
+        C::TextInput { label, value, .. } => (Role::TextInput, label.as_str(), value.clone()),
+        C::QuantityInput {
+            label, expression, ..
+        } => (Role::TextInput, label.as_str(), expression.clone()),
+        C::Selector { label, .. } => (Role::Button, label.as_str(), String::new()),
+        C::CustomView { label, .. } => (Role::GenericContainer, label.as_str(), String::new()),
+    }
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+fn build_shell_action_button(
+    id: u64,
+    label: &str,
+    left: f64,
+    top: f64,
+) -> (accesskit::NodeId, accesskit::Node) {
+    let mut button = accesskit::Node::new(accesskit::Role::Button);
+    button.set_label(label);
+    button.set_bounds(accesskit::Rect::new(left, top, left + 88.0, top + 28.0));
+    (accesskit::NodeId(id), button)
 }

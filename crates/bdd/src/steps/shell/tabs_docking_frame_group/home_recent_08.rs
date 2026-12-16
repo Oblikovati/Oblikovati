@@ -135,11 +135,7 @@ fn then_startup_observation_home_offers_new_part(world: &mut BddWorld) {
 
 #[then("the Model browser reports that no document is open")]
 fn then_startup_observation_model_reports_no_document(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Model Browser", "Open"],
-        "then_startup_observation_model_reports_no_document",
-    );
+    ops::assert_zero_open_documents(world, "then_startup_observation_model_reports_no_document");
 }
 
 #[then("Material Browser and Appearance Browser are available in the right dock")]

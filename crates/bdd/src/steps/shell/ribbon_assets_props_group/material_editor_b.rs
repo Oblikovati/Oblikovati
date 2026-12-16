@@ -15,6 +15,8 @@ fn comments_contains_saved_value(world: &mut BddWorld) {
 fn assert_open_for_generic_appearance(world: &mut BddWorld) {
     ensure_live_part(world);
     open_panel(world, "Shell.MaterialAppearanceBrowser");
+    assert_appearances_listed(world);
+    assert_a11y_active(world);
 }
 
 #[when("I choose Appearance")]

@@ -2,9 +2,10 @@
 //! Model browser step helpers delegating shared operations to [`crate::steps::shell::shared`].
 
 pub(super) use crate::steps::shell::shared::{
-    assert_ui_absent, assert_ui_contains_any, click_control, double_click_control,
-    ensure_app_running, list_documents, open_fixture_doc as open_fixture, right_click_control,
-    tap_key, type_live_text as type_text,
+    assert_camera_valid, assert_checkbox_unchecked, assert_no_modal_prompt, assert_ui_absent,
+    assert_ui_contains_any, click_control, double_click_control, ensure_app_running,
+    list_documents, open_fixture_doc as open_fixture, right_click_control, tap_key,
+    type_live_text as type_text,
 };
 use crate::world::BddWorld;
 use oblikovati_api::{

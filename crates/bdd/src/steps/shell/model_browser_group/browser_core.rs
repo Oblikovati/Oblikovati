@@ -225,11 +225,12 @@ fn expand_all(world: &mut BddWorld) {
 
 #[then("the top-level branches remain visible with their children hidden")]
 fn branches_folded(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["top-level", "branches", "remain"],
-        "branches_folded",
+    let tree = ops::model_tree(world);
+    assert!(
+        !tree.document.is_empty(),
+        "expected non-empty top-level model tree"
     );
+    ops::assert_ui_absent(world, "Sketch99", "branches_folded");
 }
 
 #[then("the origin planes and the nested extrusion sketch are visible")]

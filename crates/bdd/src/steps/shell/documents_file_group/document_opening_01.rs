@@ -32,11 +32,7 @@ fn dialog_layout_contract_open_dialog_inputs_present(world: &mut BddWorld) {
     "the file list expands smoothly to fill the dialog body with no empty vertical void beneath the footer"
 )]
 fn dialog_layout_contract_file_list_fills_body(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["No", "File"],
-        "dialog_layout_contract_file_list_fills_body",
-    );
+    ops::assert_no_modal_prompt(world, "dialog_layout_contract_file_list_fills_body");
 }
 
 #[then(

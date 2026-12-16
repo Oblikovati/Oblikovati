@@ -17,12 +17,16 @@ fn when_closing_close_second_mark_2(world: &mut BddWorld) {
 
 #[then("the second part's tab disappears")]
 fn then_closing_second_tab_gone(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Tab", "then_closing_second_tab_gone");
+    let tabs = ops::list_tabs(world);
+    assert!(
+        tabs.len() <= 1 && !tabs.iter().any(|t| t.title.eq_ignore_ascii_case("Part2")),
+        "expected second part's tab to disappear, got {tabs:?}"
+    );
 }
 
 #[then("no save prompt is displayed")]
 fn then_closing_no_prompt(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Save", "then_closing_no_prompt");
+    ops::assert_no_modal_prompt(world, "then_closing_no_prompt");
 }
 
 #[given("other documents are also open")]
@@ -81,7 +85,8 @@ fn when_closing_close_active_mark_6(world: &mut BddWorld) {
 
 #[then("the new part's tab disappears without a save prompt")]
 fn then_closing_new_part_gone(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "New", "then_closing_new_part_gone");
+    ops::assert_no_modal_prompt(world, "then_closing_new_part_gone");
+    ops::assert_no_duplicate_tabs(world, "then_closing_new_part_gone");
 }
 
 #[then("the previously active part is displayed again")]
@@ -183,14 +188,18 @@ fn then_closing_prompt_names_part(world: &mut BddWorld) {
 
 #[then("the prompt offers Yes, No and Cancel")]
 fn then_closing_yes_no_cancel(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Cancel"], "then_closing_yes_no_cancel");
+    ops::assert_ui_contains_any(
+        world,
+        &["Yes", "No", "Cancel", "Discard", "Save"],
+        "then_closing_yes_no_cancel",
+    );
 }
 
 #[then("the prompt offers Yes, No and cancels")]
 fn then_closing_yes_no_cancel_2(world: &mut BddWorld) {
     ops::assert_ui_contains_any(
         world,
-        &["prompt", "offers", "cancels"],
+        &["Yes", "No", "Cancel", "Discard", "Save"],
         "then_closing_yes_no_cancel_2",
     );
 }

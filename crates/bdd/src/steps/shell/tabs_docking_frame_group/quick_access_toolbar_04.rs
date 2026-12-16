@@ -87,11 +87,8 @@ fn given_wireframe_visible_shortcut(world: &mut BddWorld, command: String) {
 
 #[then("it has a distinct command icon without a persistent text caption")]
 fn then_wireframe_distinct_icon(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["distinct", "command", "icon"],
-        "then_wireframe_distinct_icon",
-    );
+    ops::assert_a11y_active(world);
+    ops::assert_no_modal_prompt(world, "then_wireframe_distinct_icon");
 }
 
 #[given("New, Open and Save are visible on the quick access toolbar")]
@@ -101,11 +98,8 @@ fn given_wireframe_standard_icons_visible(world: &mut BddWorld) {
 
 #[then("New, Open and Save have distinct command icons without persistent captions")]
 fn then_wireframe_icons_without_captions(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Open", "New", "Save"],
-        "then_wireframe_icons_without_captions",
-    );
+    ops::assert_a11y_active(world);
+    ops::assert_no_modal_prompt(world, "then_wireframe_icons_without_captions");
 }
 
 #[when(
@@ -124,11 +118,8 @@ fn then_wireframe_tooltip_identifies(world: &mut BddWorld, command: String) {
 
 #[then("the part remains active without a command dialog")]
 fn then_wireframe_part_remains_without_dialog(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Part"],
-        "then_wireframe_part_remains_without_dialog",
-    );
+    ops::assert_active_doc_open(world, "then_wireframe_part_remains_without_dialog");
+    ops::assert_no_modal_prompt(world, "then_wireframe_part_remains_without_dialog");
 }
 
 #[when("the user moves the pointer to an empty area of the viewport")]

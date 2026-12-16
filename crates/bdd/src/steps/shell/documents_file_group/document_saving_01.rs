@@ -174,7 +174,11 @@ fn dialog_navigation_iso_selected(world: &mut BddWorld) {
 
 #[then("Active Window on Save is not selected")]
 fn dialog_navigation_window_not_selected(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Save"], "dialog_navigation_window_not_selected");
+    ops::assert_checkbox_unchecked(
+        world,
+        "Active Window on Save",
+        "dialog_navigation_window_not_selected",
+    );
 }
 
 #[given("the navigation pane shows libraries and recent folders")]

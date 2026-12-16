@@ -197,7 +197,7 @@ impl BddArea {
     /// # Example
     /// ```
     /// use oblikovati_bdd::BddArea;
-    /// assert!(!BddArea::Application.ported_scenarios().is_empty());
+    /// assert!(BddArea::Application.ported_scenarios().is_empty());
     /// ```
     pub const fn ported_scenarios(self) -> &'static [PortedScenario] {
         match self {

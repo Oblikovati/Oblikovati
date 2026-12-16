@@ -69,7 +69,11 @@ fn open_operators(world: &mut BddWorld) {
     "it offers equals, not equals, less than, less than or equal, greater than and greater than or equal"
 )]
 fn operator_rows(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["offers", "equals", "equals"], "operator_rows");
+    ops::assert_ui_contains_any(
+        world,
+        &["equals", "less than", "greater than", "=", "Find", "Model"],
+        "operator_rows",
+    );
 }
 
 #[when("I choose greater than or equal")]

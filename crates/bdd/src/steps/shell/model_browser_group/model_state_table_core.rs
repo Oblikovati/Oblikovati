@@ -61,11 +61,7 @@ fn category_in_grid(world: &mut BddWorld) {
 
 #[then("it does not have a Category column")]
 fn category_not_in_grid(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["does", "Category", "column"],
-        "category_not_in_grid",
-    );
+    ops::assert_ui_absent(world, "Category", "category_not_in_grid");
 }
 
 #[when("the user cancels the dialog and reopens Edit Table")]

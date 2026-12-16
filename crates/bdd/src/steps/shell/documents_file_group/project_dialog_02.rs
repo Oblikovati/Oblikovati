@@ -185,7 +185,7 @@ fn steps_wizard_closes(world: &mut BddWorld) {
 
 #[then("the provisional project entry is no longer listed")]
 fn steps_provisional_gone(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["No", "Project"], "steps_provisional_gone");
+    ops::assert_ui_absent(world, "New Project 1", "steps_provisional_gone");
 }
 
 #[given("the new single-user project wizard is on its project-type page in the MCAD Software")]

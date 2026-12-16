@@ -108,11 +108,8 @@ fn then_menu_choices_menu_closed(world: &mut BddWorld) {
 
 #[then("the command check states remain unchanged")]
 fn then_menu_choices_choices_unchanged(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["command", "check", "states"],
-        "then_menu_choices_choices_unchanged",
-    );
+    ops::assert_no_modal_prompt(world, "then_menu_choices_choices_unchanged");
+    ops::assert_a11y_active(world);
 }
 
 #[given("`fixtures/cad/blank-metric-part.opd` is open and active in the MCAD Software")]

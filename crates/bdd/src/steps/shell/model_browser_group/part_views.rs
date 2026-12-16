@@ -221,7 +221,7 @@ fn annotation_auto_checked(world: &mut BddWorld) {
 
 #[then("Auto is not checked")]
 fn annotation_auto_unchecked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Auto", "checked"], "annotation_auto_unchecked");
+    ops::assert_checkbox_unchecked(world, "Auto", "annotation_auto_unchecked");
 }
 
 #[then("1:1 is checked")]
@@ -231,7 +231,7 @@ fn annotation_one_checked(world: &mut BddWorld) {
 
 #[then("1:1 is not checked")]
 fn annotation_one_unchecked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["checked"], "annotation_one_unchecked");
+    ops::assert_checkbox_unchecked(world, "1:1", "annotation_one_unchecked");
 }
 
 #[then("fixed ratios and Custom are available")]

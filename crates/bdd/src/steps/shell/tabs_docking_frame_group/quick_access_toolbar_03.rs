@@ -137,11 +137,8 @@ fn when_steps_activate_assembly_4(world: &mut BddWorld) {
 
 #[then("the Extrude shortcut is not shown on its quick access toolbar")]
 fn then_steps_not_on_assembly(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Quick Access Toolbar"],
-        "then_steps_not_on_assembly",
-    );
+    ops::assert_ui_absent(world, "QAT:Extrude", "then_steps_not_on_assembly");
+    ops::assert_a11y_active(world);
 }
 
 #[when("I reactivate the first part")]

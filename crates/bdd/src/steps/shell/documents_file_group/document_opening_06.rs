@@ -28,11 +28,7 @@ fn selections_click_empty_list(world: &mut BddWorld) {
 
 #[then("the selected-item count is cleared")]
 fn selections_no_selected_items(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["selected-item", "count", "cleared"],
-        "selections_no_selected_items",
-    );
+    ops::assert_ui_absent(world, "selected items:", "selections_no_selected_items");
 }
 
 #[then("the dialog remains open with the part name and preview displayed")]
@@ -90,7 +86,7 @@ fn selections_several_placeholder(world: &mut BddWorld) {
 
 #[then("individual drawing loading options are not displayed")]
 fn selections_no_options(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Drawing", "Options"], "selections_no_options");
+    ops::assert_ui_absent(world, "Defer Updates", "selections_no_options");
 }
 
 #[when("I select one of the drawing thumbnails")]

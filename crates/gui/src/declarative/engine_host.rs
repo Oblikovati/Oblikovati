@@ -6,7 +6,7 @@ use super::{
     BrowserFeatureRow, CatalogCommandSearch, DeclarativeCommandWindow, DeclarativeCustomize,
     DeclarativeGuiEvent, DeclarativeModelBrowser, DeclarativeQuickAccess, DeclarativeRibbon,
     DeclarativeSoftwareUpdate, EngineDeclarativeDocks, GenericPropertyPanel, PropertyPanelEvent,
-    ShellPanelKind, SoftwareUpdateSnapshot,
+    ShellPanelAction, ShellPanelInteraction, ShellPanelKind, SoftwareUpdateSnapshot,
 };
 use crate::{GuiFrameEngine, GuiFrameOutput, GuiFrameRequest, GuiInputEvent};
 use imgui::{Key, Ui};
@@ -28,26 +28,20 @@ pub struct DeclarativeFrameContext<'a> {
 impl EngineDeclarativeDocks {
     /// Construct declarative docks with sensible defaults for [`GuiFrameEngine`].
     pub(crate) fn for_engine() -> Self {
-        let mut command_window = DeclarativeCommandWindow::default();
-        command_window.set_open(false);
-        let mut model_browser = DeclarativeModelBrowser::default();
-        model_browser.set_open(false);
+        let (command_window, model_browser) = closed_initial_docks();
         Self {
             property_panel: GenericPropertyPanel::default(),
             command_window,
             model_browser,
             software_update: DeclarativeSoftwareUpdate::default(),
             command_search: CatalogCommandSearch::default(),
-            quick_access: DeclarativeQuickAccess::with_commands([
-                "Create.Extrude",
-                "Modify.Fillet",
-                "Modify.Chamfer",
-            ]),
+            quick_access: default_quick_access(),
             ribbon: DeclarativeRibbon::default(),
             customize: DeclarativeCustomize::default(),
             show_key_tips: false,
             customize_open: false,
-            active_shell_panel: None,
+            shell_panels: ShellPanelInteraction::default(),
+            last_committed_shell_spec: None,
             standalone_repl: CommandRepl::new(CommandCatalog::new()),
             pending_events: Vec::new(),
         }
@@ -97,10 +91,42 @@ impl EngineDeclarativeDocks {
         events.append(&mut self.pending_events);
         let mut panel_events = Vec::new();
         self.property_panel.draw(ui, None, &mut panel_events);
+        self.sync_shell_panel_events(&panel_events);
         forward_panel_events(panel_events, events);
         let active_repl = repl_override.unwrap_or(&self.standalone_repl);
         self.command_window.draw(ui, active_repl, events);
         self.software_update.draw(ui, events);
+    }
+
+    fn sync_shell_panel_events(&mut self, panel_events: &[PropertyPanelEvent]) {
+        if self.shell_panels.active_panel().is_none() {
+            return;
+        }
+        for ev in panel_events {
+            self.apply_shell_panel_event(ev);
+        }
+    }
+
+    fn apply_shell_panel_event(&mut self, ev: &PropertyPanelEvent) {
+        match ev {
+            PropertyPanelEvent::FieldChanged { .. } => self.shell_panels.mark_dirty(),
+            PropertyPanelEvent::Apply => self.commit_embedded_shell_panel(true),
+            PropertyPanelEvent::Ok => self.commit_embedded_shell_panel(false),
+            PropertyPanelEvent::Cancel => {
+                let _ = self.shell_panels.cancel();
+                self.property_panel.close();
+            }
+            PropertyPanelEvent::SelectorActivated { .. }
+            | PropertyPanelEvent::PresetSelected(_) => {}
+        }
+    }
+
+    fn commit_embedded_shell_panel(&mut self, keep_open: bool) {
+        self.last_committed_shell_spec = self.property_panel.spec().cloned();
+        let _ = self.shell_panels.apply();
+        if !keep_open {
+            self.property_panel.close();
+        }
     }
 
     /// Render optional `Workspace`-backed declarative chrome (`Customize`) when opened.
@@ -125,6 +151,18 @@ impl EngineDeclarativeDocks {
             );
         }
     }
+}
+
+fn closed_initial_docks() -> (DeclarativeCommandWindow, DeclarativeModelBrowser) {
+    let mut command_window = DeclarativeCommandWindow::default();
+    command_window.set_open(false);
+    let mut model_browser = DeclarativeModelBrowser::default();
+    model_browser.set_open(false);
+    (command_window, model_browser)
+}
+
+fn default_quick_access() -> DeclarativeQuickAccess {
+    DeclarativeQuickAccess::with_commands(["Create.Extrude", "Modify.Fillet", "Modify.Chamfer"])
 }
 
 fn is_update_shortcut(ui: &Ui) -> bool {
@@ -240,21 +278,40 @@ impl GuiFrameEngine {
 
     /// Open a declarative application shell panel with its populated [`PropertyPanelSpec`].
     pub fn open_shell_panel(&mut self, kind: ShellPanelKind) {
-        self.declarative.active_shell_panel = Some(kind);
+        let _ = self.declarative.shell_panels.open(kind);
+        self.declarative.last_committed_shell_spec = None;
         self.declarative
             .property_panel
             .open(kind.build_panel_spec());
     }
 
+    /// Commit pending edits on the active declarative application shell panel.
+    pub fn apply_shell_panel(&mut self, keep_open: bool) -> Option<ShellPanelAction> {
+        self.declarative.last_committed_shell_spec =
+            self.declarative.property_panel.spec().cloned();
+        let action = self.declarative.shell_panels.apply()?;
+        if !keep_open {
+            let _ = self.declarative.shell_panels.cancel();
+            self.declarative.property_panel.close();
+        }
+        Some(action)
+    }
+
+    /// Take the latest committed shell [`PropertyPanelSpec`] captured on `OK` or `Apply`.
+    pub fn take_committed_shell_spec(&mut self) -> Option<PropertyPanelSpec> {
+        self.declarative.last_committed_shell_spec.take()
+    }
+
     /// Close the active declarative application shell panel.
     pub fn close_shell_panel(&mut self) {
-        self.declarative.active_shell_panel = None;
+        let _ = self.declarative.shell_panels.cancel();
+        self.declarative.last_committed_shell_spec = None;
         self.declarative.property_panel.close();
     }
 
     /// Return the currently open declarative application shell panel, if any.
     pub fn active_shell_panel(&self) -> Option<ShellPanelKind> {
-        self.declarative.active_shell_panel
+        self.declarative.shell_panels.active_panel()
     }
 
     pub fn ribbon_declarative_mut(&mut self) -> &mut DeclarativeRibbon {

@@ -40,7 +40,11 @@ fn steps_window_selected(world: &mut BddWorld) {
 
 #[then("Active Component Iso View on Save is not selected")]
 fn steps_iso_not_selected(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Save", "Component"], "steps_iso_not_selected");
+    ops::assert_checkbox_unchecked(
+        world,
+        "Active Component Iso View on Save",
+        "steps_iso_not_selected",
+    );
 }
 
 #[when("I choose Active Component Iso View on Save")]

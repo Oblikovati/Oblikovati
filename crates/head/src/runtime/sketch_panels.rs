@@ -167,6 +167,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         action
     }
 
+    /// Start a 2D sketch on an origin plane (`XY`/`XZ`/`YZ`) or custom work plane (`Work Plane1` / `plane/<id>`) (#4301).
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_head::runtime::DesktopRuntime;
+    /// # use oblikovati_workspace::MemoryDocumentFiles;
+    /// let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    /// let _idx = rt.start_sketch_on_plane("XY");
+    /// ```
+    pub fn start_sketch_on_plane(&mut self, plane: &str) -> Result<i64, String> {
+        let req = encode_create_sketch_request(plane)?;
+        let mut no_cap = || Err("start_sketch_on_plane: viewport capture unavailable".to_owned());
+        let method = oblikovati_api::wire::METHOD_SKETCH_CREATE;
+        let reply = self
+            .dispatch_wire(method, &req, &mut no_cap)
+            .map_err(|e| e.0)?;
+        let created: oblikovati_api::wire::CreateSketchResult = serde_json::from_slice(&reply)
+            .map_err(|err| format!("start_sketch_on_plane {plane:?}: decode error: {err}"))?;
+        let _ = self.sync_display_from_workspace()?;
+        self.status_message = format!("Started sketch on {plane}");
+        Ok(created.sketch_index)
+    }
+
     #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
     pub(super) fn append_sketch_accessibility_nodes(
         &self,
@@ -187,4 +210,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         tree.nodes.push((SKETCH_PANEL_NODE, dialog));
         tree.nodes.push((SKETCH_PROMPT_NODE, prompt));
     }
+}
+
+fn encode_create_sketch_request(plane: &str) -> Result<Vec<u8>, String> {
+    let args = oblikovati_api::wire::CreateSketchArgs {
+        plane: plane.to_owned(),
+        ..Default::default()
+    };
+    serde_json::to_vec(&args)
+        .map_err(|err| format!("start_sketch_on_plane {plane:?}: encode error: {err}"))
 }

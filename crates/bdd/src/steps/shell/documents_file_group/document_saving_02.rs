@@ -7,11 +7,7 @@ use cucumber::{given, then, when};
 
 #[then("the subfolder is highlighted without opening")]
 fn dialog_navigation_folder_selected_without_opening(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["subfolder", "highlighted", "opening"],
-        "dialog_navigation_folder_selected_without_opening",
-    );
+    ops::assert_no_modal_prompt(world, "dialog_navigation_folder_selected_without_opening");
 }
 
 #[then("the file name field still displays the selected part file name")]
@@ -31,11 +27,7 @@ fn dialog_navigation_clear_list_selection(world: &mut BddWorld) {
 
 #[then("no file or folder is highlighted")]
 fn dialog_navigation_no_list_selection(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["No", "File", "Folder"],
-        "dialog_navigation_no_list_selection",
-    );
+    ops::assert_ui_absent(world, "[selected]", "dialog_navigation_no_list_selection");
 }
 
 #[given("the file list is displayed in Details view")]

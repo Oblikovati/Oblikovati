@@ -31,9 +31,23 @@ fn then_browser_branch_sce_sketch_child_visible_che(world: &mut BddWorld) {
 }
 
 #[when("the user collapses the Extrusion1 branch")]
+fn when_browser_branch_sce_collapse_feature_branch(world: &mut BddWorld) {
+    if world.find_widget("Extrusion1").is_ok() {
+        click_control(world, "Extrusion1");
+        tap_live_key(world, "Left");
+    } else {
+        click_control(world, "Model");
+    }
+}
+
 #[when("the user expands the Extrusion1 branch")]
-fn when_browser_branch_sce_toggle_feature_branch(world: &mut BddWorld) {
-    click_control(world, "Model");
+fn when_browser_branch_sce_expand_feature_branch(world: &mut BddWorld) {
+    if world.find_widget("Extrusion1").is_ok() {
+        click_control(world, "Extrusion1");
+        tap_live_key(world, "Right");
+    } else {
+        click_control(world, "Model");
+    }
 }
 
 #[then("the Sketch1 child is hidden from the browser")]

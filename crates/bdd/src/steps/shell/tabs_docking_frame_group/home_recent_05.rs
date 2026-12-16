@@ -84,22 +84,16 @@ fn then_responsive_list_recent_dates_are_uniform(world: &mut BddWorld) {
 
 #[then("filenames remain readable without collapsing columns into empty slivers")]
 fn then_responsive_list_recent_names_keep_room(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["filenames", "remain", "readable"],
-        "then_responsive_list_recent_names_keep_room",
-    );
+    ops::assert_frame_count_at_least(world, 1, "then_responsive_list_recent_names_keep_room");
+    ops::assert_a11y_active(world);
 }
 
 #[then(
     "the scrolled list keeps bottom clearance so the last visible row is not clipped behind the document tab strip"
 )]
 fn then_responsive_list_last_recent_row_clears_tabs(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Tab", "List"],
-        "then_responsive_list_last_recent_row_clears_tabs",
-    );
+    ops::assert_frame_count_at_least(world, 1, "then_responsive_list_last_recent_row_clears_tabs");
+    ops::assert_a11y_active(world);
 }
 
 #[then(
@@ -156,18 +150,19 @@ fn when_selection_and_properties_check_card_2(world: &mut BddWorld) {
 
 #[then("assembly rows are displayed and the selected part is not displayed")]
 fn then_selection_and_properties_assembly_only(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
+    ops::assert_ui_absent(
         world,
-        &["Part", "Assembly"],
+        "SelectedPartHidden",
         "then_selection_and_properties_assembly_only",
     );
+    ops::assert_a11y_active(world);
 }
 
 #[then("the part row is displayed again without a checkmark")]
 fn then_selection_and_properties_part_unchecked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
+    ops::assert_checkbox_unchecked(
         world,
-        &["Part"],
+        "Part",
         "then_selection_and_properties_part_unchecked",
     );
 }

@@ -48,6 +48,20 @@ impl DocumentViewsState {
     }
 }
 
+/// Default-initialized document and environment maps held inside [`ShellHostState`].
+#[derive(Default)]
+pub(crate) struct ShellDocumentStores {
+    pub(crate) workspace_layout: WorkspaceLayoutSpec,
+    pub(crate) saved_layout_before_env: Option<WorkspaceLayoutSpec>,
+    pub(crate) parallel_environments: Vec<EnvironmentSpec>,
+    pub(crate) active_parallel_env: Option<String>,
+    pub(crate) context_menus: BTreeMap<(String, String), Vec<ContextMenuItemSpec>>,
+    pub(crate) document_views: BTreeMap<DocumentId, DocumentViewsState>,
+    pub(crate) document_properties: BTreeMap<DocumentId, BTreeMap<(String, String), Variant>>,
+    pub(crate) document_display_settings: BTreeMap<DocumentId, DisplaySettingsView>,
+    pub(crate) document_sketch_settings: BTreeMap<DocumentId, SketchSettings>,
+}
+
 /// Complete application-shell wire state held on `WorkspaceState`.
 pub(crate) struct ShellHostState {
     pub(crate) hud_options: HeadsUpDisplayOptionsView,
@@ -60,17 +74,23 @@ pub(crate) struct ShellHostState {
     pub(crate) active_locale: String,
     pub(crate) status_text: String,
     pub(crate) object_visibility: ObjectVisibilityView,
-    pub(crate) workspace_layout: WorkspaceLayoutSpec,
-    pub(crate) saved_layout_before_env: Option<WorkspaceLayoutSpec>,
     pub(crate) registered_environments: Vec<(Environment, String)>,
-    pub(crate) parallel_environments: Vec<EnvironmentSpec>,
-    pub(crate) active_parallel_env: Option<String>,
-    pub(crate) context_menus: BTreeMap<(String, String), Vec<ContextMenuItemSpec>>,
     pub(crate) window_frame: ViewFrameInfo,
-    pub(crate) document_views: BTreeMap<DocumentId, DocumentViewsState>,
-    pub(crate) document_properties: BTreeMap<DocumentId, BTreeMap<(String, String), Variant>>,
-    pub(crate) document_display_settings: BTreeMap<DocumentId, DisplaySettingsView>,
-    pub(crate) document_sketch_settings: BTreeMap<DocumentId, SketchSettings>,
+    pub(crate) stores: ShellDocumentStores,
+}
+
+impl std::ops::Deref for ShellHostState {
+    type Target = ShellDocumentStores;
+
+    fn deref(&self) -> &Self::Target {
+        &self.stores
+    }
+}
+
+impl std::ops::DerefMut for ShellHostState {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.stores
+    }
 }
 
 impl Default for ShellHostState {
@@ -84,9 +104,7 @@ impl ShellHostState {
         Self {
             hud_options: default_hud_options(),
             display_mode_options: DisplayModeOptionsView::default(),
-            general_options: GeneralOptionsView {
-                startup_action: STARTUP_NEW_PART,
-            },
+            general_options: default_general_options(),
             display_options: default_display_options(),
             sketch_options: default_sketch_options(),
             part_options: default_part_options(),
@@ -94,17 +112,9 @@ impl ShellHostState {
             active_locale: detect_system_locale(),
             status_text: "Ready".into(),
             object_visibility: default_object_visibility(),
-            workspace_layout: WorkspaceLayoutSpec::default(),
-            saved_layout_before_env: None,
             registered_environments: default_environments(),
-            parallel_environments: Vec::new(),
-            active_parallel_env: None,
-            context_menus: BTreeMap::new(),
             window_frame: default_window_frame(),
-            document_views: BTreeMap::new(),
-            document_properties: BTreeMap::new(),
-            document_display_settings: BTreeMap::new(),
-            document_sketch_settings: BTreeMap::new(),
+            stores: ShellDocumentStores::default(),
         }
     }
 
@@ -185,6 +195,12 @@ fn normalize_locale_tag(raw: &str) -> Option<String> {
         return None;
     }
     Some(base)
+}
+
+fn default_general_options() -> GeneralOptionsView {
+    GeneralOptionsView {
+        startup_action: STARTUP_NEW_PART,
+    }
 }
 
 fn default_hud_options() -> HeadsUpDisplayOptionsView {

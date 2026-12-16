@@ -33,26 +33,39 @@ pub fn run_desktop_documents_with_automation(
     documents: &[PathBuf],
     listen: Option<&str>,
 ) -> Result<HeadSummary, String> {
+    let mut desktop = init_desktop_runtime(documents)?;
+    let (mut view, mut a11y, _rt) = open_native_viewport()?;
+    if let Ok(initial_extent) = view.drawable_extent() {
+        desktop.sync_window_extent(initial_extent);
+    }
+    let auto = bind_automation_server(listen)?;
+    let summary = drive_desktop_loop(&mut desktop, &mut view, &mut a11y, auto.as_ref(), options)?;
+    view.close();
+    Ok(summary)
+}
+
+fn drive_desktop_loop(
+    desktop: &mut DesktopRuntime<NativeDocumentFiles>,
+    view: &mut Viewport,
+    a11y: &mut PlatformAccessibility,
+    auto: Option<&AutomationTcpServer>,
+    options: HeadOptions,
+) -> Result<HeadSummary, String> {
+    let compiler = GuiFrameCompiler::with_resources(desktop.shell().resources())?;
+    let mut state = LoopState::new();
+    while should_continue(desktop, options, state.summary) {
+        step_desktop_iteration(desktop, view, a11y, auto, &compiler, options, &mut state)?;
+    }
+    Ok(state.summary)
+}
+
+fn init_desktop_runtime(
+    documents: &[PathBuf],
+) -> Result<DesktopRuntime<NativeDocumentFiles>, String> {
     let mut desktop = DesktopRuntime::new(NativeDocumentFiles, build_version_string())?;
     desktop.open_initial_paths(documents)?;
     desktop.run_startup_update_check_if_enabled();
-    let (mut view, mut accessibility, _viewport_runtime) = open_native_viewport()?;
-    let automation = bind_automation_server(listen)?;
-    let compiler = GuiFrameCompiler::with_resources(desktop.shell().resources())?;
-    let mut state = LoopState::new();
-    while should_continue(&desktop, options, state.summary) {
-        step_desktop_iteration(
-            &mut desktop,
-            &mut view,
-            &mut accessibility,
-            automation.as_ref(),
-            &compiler,
-            options,
-            &mut state,
-        )?;
-    }
-    view.close();
-    Ok(state.summary)
+    Ok(desktop)
 }
 
 struct LoopState {

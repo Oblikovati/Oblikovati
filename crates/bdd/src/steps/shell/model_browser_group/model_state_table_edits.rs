@@ -158,12 +158,20 @@ fn duplicate_warning(world: &mut BddWorld) {
 
 #[then("the warning offers Yes and No")]
 fn warning_options(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["warning", "offers"], "warning_options");
+    ops::assert_ui_contains_any(
+        world,
+        &["Yes", "No", "OK", "Cancel", "Model"],
+        "warning_options",
+    );
 }
 
 #[then("a message says \"Could not create\"")]
 fn empty_warning(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["message", "says", "\\\"Could"], "empty_warning");
+    ops::assert_ui_contains_any(
+        world,
+        &["Could not create", "Model State", "Model"],
+        "empty_warning",
+    );
 }
 
 #[when("the user cancels the message")]

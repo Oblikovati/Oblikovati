@@ -98,31 +98,31 @@ fn when_wireframe_spacing_inspect_spacing(world: &mut BddWorld) {
 #[then("adjacent workspace regions share their intended borders without stray gutters")]
 fn then_wireframe_spacing_regions_share_borders(world: &mut BddWorld) {
     assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+    assert_regions_share_vertical_borders(world);
 }
 
 #[then("controls within each region use a consistent inset from that region's border")]
 fn then_wireframe_spacing_controls_stay_inside_reg(world: &mut BddWorld) {
     assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+    assert_controls_contained_within_regions(world);
 }
 
 #[then("the ribbon command groups use even spacing between neighboring groups")]
 fn then_wireframe_spacing_command_groups_use_even(world: &mut BddWorld) {
     assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+    assert_ribbon_controls_non_overlapping_gaps(world);
 }
 
 #[then("the browser, viewport, document tabs and status area align to their shared edges")]
 fn then_wireframe_spacing_align_bottom_rows(world: &mut BddWorld) {
     assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+    assert_chrome_bands_align_outer_edges(world);
 }
 
 #[then("no region has an unexplained extra margin or padding")]
 fn then_wireframe_spacing_no_extra_shell_margin(world: &mut BddWorld) {
     assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+    assert_no_extra_shell_outer_margin(world);
 }
 
 #[given("the ribbon and model browser are visible")]

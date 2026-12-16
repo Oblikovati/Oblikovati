@@ -40,7 +40,11 @@ fn name_condition(world: &mut BddWorld) {
 
 #[then("the list offers any value, begins with, ends with, includes, is exactly and is not")]
 fn text_conditions(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["list", "offers", "value"], "text_conditions");
+    ops::assert_ui_contains_any(
+        world,
+        &["any value", "begins with", "includes", "Find", "Model"],
+        "text_conditions",
+    );
 }
 
 #[when("I dismiss the list and close the dialog")]
@@ -103,7 +107,7 @@ fn open_condition(world: &mut BddWorld) {
 fn parameter_conditions(world: &mut BddWorld) {
     ops::assert_ui_contains_any(
         world,
-        &["offers", "contains", "does"],
+        &["contains", "does not contain", "Find", "Model"],
         "parameter_conditions",
     );
 }
@@ -267,7 +271,11 @@ fn suppressed_listed(world: &mut BddWorld) {
 
 #[then("an information message says that no objects matched the criteria")]
 fn no_match(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["information", "message", "says"], "no_match");
+    ops::assert_ui_contains_any(
+        world,
+        &["no objects", "No matches", "Find", "Ready", "Model"],
+        "no_match",
+    );
 }
 
 #[then("the Find dialog remains open with the criteria displayed")]

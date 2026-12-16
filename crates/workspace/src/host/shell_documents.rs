@@ -73,8 +73,11 @@ pub(super) fn resolve_document_id(
             "{method}: document id {raw}: expected an open document id"
         )));
     }
-    ws.active_document_id()
-        .ok_or_else(|| Error(format!("{method}: no active document")))
+    ws.active_document_id().ok_or_else(|| {
+        Error(format!(
+            "{method}: document id {raw} (no active document): expected an open active document"
+        ))
+    })
 }
 
 fn close_all(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -99,15 +102,13 @@ fn batch_save<F: DocumentFiles>(
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
     let args: BatchSaveArgs = decode_wire_arguments(METHOD_DOCUMENTS_BATCH_SAVE, request)?;
-    let mut results = Vec::new();
-    let mut saved = 0_i64;
-    for item in args.items.unwrap_or_default() {
-        let res = save_batch_item(ws, guids, version, &item);
-        if res.ok {
-            saved += 1;
-        }
-        results.push(res);
-    }
+    let results: Vec<BatchSaveItemResult> = args
+        .items
+        .unwrap_or_default()
+        .iter()
+        .map(|item| save_batch_item(ws, guids, version, item))
+        .collect();
+    let saved = results.iter().filter(|r| r.ok).count() as i64;
     encode_wire_reply(&BatchSaveResult {
         saved,
         results: Some(results),
@@ -161,12 +162,7 @@ fn save_copy_as<F: DocumentFiles>(
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
     let args: SaveCopyAsArgs = decode_wire_arguments(METHOD_DOCUMENTS_SAVE_COPY_AS, request)?;
-    if args.target_file_name.trim().is_empty() {
-        return Err(Error(format!(
-            "documents.saveCopyAs: targetFileName {:?}: expected non-empty path",
-            args.target_file_name
-        )));
-    }
+    require_save_copy_target(&args.target_file_name)?;
     let id = resolve_document_id(&ws.state, args.document, METHOD_DOCUMENTS_SAVE_COPY_AS)?;
     ws.save_document_as(id, Path::new(&args.target_file_name), version, guids)
         .map_err(|e| Error(e.to_string()))?;
@@ -174,6 +170,15 @@ fn save_copy_as<F: DocumentFiles>(
         full_document_name: args.target_file_name,
         warnings: None,
     })
+}
+
+fn require_save_copy_target(target_file_name: &str) -> Result<(), Error> {
+    if target_file_name.trim().is_empty() {
+        return Err(Error(format!(
+            "documents.saveCopyAs: targetFileName {target_file_name:?}: expected non-empty path"
+        )));
+    }
+    Ok(())
 }
 
 fn list_properties(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -260,9 +265,11 @@ fn set_property(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Erro
 fn resolve_display_doc(ws: &WorkspaceState, raw: &str, method: &str) -> Result<DocumentId, Error> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
-        return ws
-            .active_document_id()
-            .ok_or_else(|| Error(format!("{method}: no active document")));
+        return ws.active_document_id().ok_or_else(|| {
+            Error(format!(
+                "{method}: document id {raw:?} (no active document): expected an open active document"
+            ))
+        });
     }
     let parsed: u64 = trimmed.parse().map_err(|_| {
         Error(format!(

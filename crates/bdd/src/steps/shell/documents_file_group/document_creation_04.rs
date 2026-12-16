@@ -22,9 +22,9 @@ fn gallery_views_root_selected(world: &mut BddWorld) {
 
 #[then("the gallery type sections contain no template entries")]
 fn gallery_views_empty_sections(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
+    ops::assert_ui_absent(
         world,
-        &["No", "Type", "Template"],
+        "Standard metric part",
         "gallery_views_empty_sections",
     );
 }

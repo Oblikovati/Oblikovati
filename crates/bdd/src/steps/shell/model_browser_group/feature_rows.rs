@@ -141,11 +141,7 @@ fn row_stays(world: &mut BddWorld) {
 
 #[then("the apparent orientation is unchanged")]
 fn orientation_same(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["apparent", "orientation", "unchanged"],
-        "orientation_same",
-    );
+    ops::assert_camera_valid(world);
 }
 
 #[given("the solid body row is visible in the model browser")]
@@ -173,7 +169,7 @@ fn faces_blue(world: &mut BddWorld) {
 
 #[then("Visibility is not checked")]
 fn visibility_off(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Visibility"], "visibility_off");
+    ops::assert_checkbox_unchecked(world, "Visibility", "visibility_off");
 }
 
 #[when("I choose Visibility")]
@@ -189,7 +185,7 @@ fn block_gone(world: &mut BddWorld) {
 
 #[then("the hidden body is indicated by a blue wireframe while selected")]
 fn hidden_wireframe(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["body", "indicated", "blue"], "hidden_wireframe");
+    ops::assert_camera_valid(world);
 }
 
 #[then("the shaded block is hidden and its body remains listed in the browser")]

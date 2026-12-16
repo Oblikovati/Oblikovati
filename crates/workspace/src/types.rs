@@ -1,9 +1,85 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Shared value types for `Workspace`: headless `CameraState` and typed `WorkspaceError`.
 
-use oblikovati_foundation::DomainError;
+use oblikovati_api::types::{
+    BASE_ENVIRONMENT, DisplayModeEnum, Environment, ORTHOGRAPHIC_PROJECTION, ProjectionTypeEnum,
+    SHADED_WITH_EDGES_RENDERING, UPDATE_CHANNEL_STABLE, UpdateChannel,
+};
+use oblikovati_foundation::{DocumentId, DomainError};
 use serde::{Deserialize, Serialize};
-use std::fmt;
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt,
+};
+
+pub(crate) type ProducerDigestProvider = Box<dyn FnMut() -> Result<String, String>>;
+
+/// Certification scope achieved by the `#4171` affine + nonlinear drag solver.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum CertifiedMoveScope {
+    /// Exact rational affine KKT optimum with interval-verified rounded residuals.
+    GlobalAffine,
+    /// Nonlinear feasible target reached within tolerance.
+    ExactFeasibleTarget,
+    /// Strict local constrained minimum verified by LICQ, KKT stationarity, and positive reduced Hessian.
+    LocalStrictMinimum { min_reduced_eigenvalue: f64 },
+}
+
+/// Read-only certified sketch move plan stored between `sketch.planMove` and `sketch.commitMove` (#4171).
+#[derive(Clone, Debug)]
+pub(crate) struct PendingSketchMovePlan {
+    pub(crate) doc_id: DocumentId,
+    pub(crate) doc_generation: u64,
+    pub(crate) sketch: oblikovati_sketch::DocumentSketchId,
+    pub(crate) certified: oblikovati_sketch::Sketch2D,
+    pub(crate) changed: bool,
+    pub(crate) scope: CertifiedMoveScope,
+    pub(crate) max_constraint_residual: f64,
+    pub(crate) kkt_residual: f64,
+    pub(crate) tolerance: f64,
+    pub(crate) parameter_updates: Vec<(String, String)>,
+    pub(crate) dimension_changes: Vec<oblikovati_api::wire::SketchMoveDimensionChange>,
+    pub(crate) geometric_changes: Vec<oblikovati_api::wire::SketchMoveGeometricChange>,
+    pub(crate) requires_dim_approval: bool,
+    pub(crate) requires_geom_approval: bool,
+}
+
+/// Scalar flags and auxiliary session maps held inside [`crate::workspace_state::WorkspaceState`].
+pub(crate) struct WorkspaceSessionScalars {
+    pub(crate) active_document: Option<DocumentId>,
+    pub(crate) next_document_id: u64,
+    pub(crate) camera_projection: ProjectionTypeEnum,
+    pub(crate) document_cameras: BTreeMap<DocumentId, (CameraState, ProjectionTypeEnum)>,
+    pub(crate) display_mode: DisplayModeEnum,
+    pub(crate) shadows: oblikovati_api::wire::ShadowSettings,
+    pub(crate) active_environment: Environment,
+    pub(crate) update_channel: UpdateChannel,
+    pub(crate) express_documents: BTreeSet<DocumentId>,
+    pub(crate) producer_digest_provider: Option<ProducerDigestProvider>,
+    pub(crate) pending_sketch_moves: BTreeMap<String, PendingSketchMovePlan>,
+    pub(crate) next_move_token: u64,
+    pub(crate) sketch_wire_sessions: BTreeMap<DocumentId, serde_json::Value>,
+}
+
+impl Default for WorkspaceSessionScalars {
+    fn default() -> Self {
+        Self {
+            active_document: None,
+            next_document_id: 1,
+            camera_projection: ORTHOGRAPHIC_PROJECTION,
+            document_cameras: BTreeMap::new(),
+            display_mode: SHADED_WITH_EDGES_RENDERING,
+            shadows: oblikovati_api::wire::ShadowSettings::default(),
+            active_environment: BASE_ENVIRONMENT,
+            update_channel: UPDATE_CHANNEL_STABLE,
+            express_documents: BTreeSet::new(),
+            producer_digest_provider: None,
+            pending_sketch_moves: BTreeMap::new(),
+            next_move_token: 0,
+            sketch_wire_sessions: BTreeMap::new(),
+        }
+    }
+}
 
 /// Headless camera state owned by [`crate::Workspace`] so canonical `view.*` wire methods work
 /// without a viewport.

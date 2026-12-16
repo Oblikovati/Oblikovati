@@ -7,11 +7,8 @@ use cucumber::{given, then, when};
 
 #[then("hovering reveals the tab close control without shifting adjacent tab positions")]
 fn then_saved_preview_quality_shared_close_control(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Close", "Tab"],
-        "then_saved_preview_quality_shared_close_control",
-    );
+    ops::assert_no_duplicate_tabs(world, "then_saved_preview_quality_shared_close_control");
+    ops::assert_a11y_active(world);
 }
 
 #[given("the user opens View Switch, chooses More Windows and highlights PartTwo in Select Window")]

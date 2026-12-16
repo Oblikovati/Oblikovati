@@ -165,7 +165,11 @@ impl BddWorld {
         Ok(())
     }
 
-    fn attach_os_window(&mut self, mode: LaunchMode, proc: &AppProcess) -> Result<(), String> {
+    pub(crate) fn attach_os_window(
+        &mut self,
+        mode: LaunchMode,
+        proc: &AppProcess,
+    ) -> Result<(), String> {
         #[cfg(target_os = "linux")]
         if mode == LaunchMode::LiveWindowTcp {
             self.shell.os_window = Some(proc.wait_for_os_window(150)?);
@@ -376,7 +380,7 @@ impl BddWorld {
         }
     }
 
-    fn ensure_scratch_dir(&mut self) -> Result<&Path, String> {
+    pub(crate) fn ensure_scratch_dir(&mut self) -> Result<&Path, String> {
         if self.scratch_dir.is_none() {
             let created =
                 tempfile::tempdir().map_err(|e| format!("create scenario scratch dir: {e}"))?;
@@ -440,7 +444,7 @@ fn stage_cad_fixture_tree(
     Ok(Some(cad_dst.join(rel)))
 }
 
-fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), String> {
+pub(crate) fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), String> {
     std::fs::create_dir_all(dst).map_err(|e| format!("create dir {}: {e}", dst.display()))?;
     let entries = std::fs::read_dir(src).map_err(|e| format!("read dir {}: {e}", src.display()))?;
     for entry in entries {

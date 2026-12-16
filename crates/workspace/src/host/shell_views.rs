@@ -170,11 +170,6 @@ fn build_added_view(
     cam: CameraView,
     display_mode: oblikovati_api::types::DisplayModeEnum,
 ) -> ViewInfo {
-    let name = if args.name.trim().is_empty() {
-        format!("View {}", idx + 1)
-    } else {
-        args.name
-    };
     let camera = if args.copy_active_camera {
         cam
     } else {
@@ -182,11 +177,19 @@ fn build_added_view(
     };
     ViewInfo {
         index: idx as i64,
-        name,
+        name: resolve_added_view_name(idx, args.name),
         active: false,
         view_type: GRAPHICS_VIEW_TYPE,
         camera,
         display_mode,
+    }
+}
+
+fn resolve_added_view_name(idx: usize, name: String) -> String {
+    if name.trim().is_empty() {
+        format!("View {}", idx + 1)
+    } else {
+        name
     }
 }
 

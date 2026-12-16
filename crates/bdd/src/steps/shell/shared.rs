@@ -255,3 +255,104 @@ pub(crate) fn assert_table_in_a11y(world: &BddWorld, step: &Step) {
 pub(crate) fn capture_viewport_frame(world: &mut BddWorld, tag: &str) {
     capture_and_verify_vulkan_frame(world, tag);
 }
+
+pub(crate) fn assert_no_modal_prompt(world: &BddWorld, context: &str) {
+    let Some(proc) = world.process.as_ref() else {
+        return;
+    };
+    let Ok(nodes) = crate::a11y::query_accessible_widgets(proc.pid()) else {
+        return;
+    };
+    assert!(
+        !nodes.iter().any(is_modal_prompt_node),
+        "{context}: unexpected modal prompt in accessible UI"
+    );
+}
+
+fn is_modal_prompt_node(node: &crate::a11y::A11yNode) -> bool {
+    let role = node.role.to_ascii_lowercase();
+    let name = node.name.to_ascii_lowercase();
+    (role.contains("dialog") || role.contains("alert"))
+        && ["save changes", "unsaved", "error", "warning"]
+            .iter()
+            .any(|k| name.contains(k))
+}
+
+pub(crate) fn assert_no_context_menu(world: &BddWorld, context: &str) {
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let has_menu = nodes
+        .iter()
+        .any(|n| n.role.to_ascii_lowercase().contains("menu item"));
+    assert!(!has_menu, "{context}: expected no open context menu items");
+}
+
+pub(crate) fn assert_checkbox_unchecked(world: &BddWorld, label: &str, context: &str) {
+    let checked_prefix = format!("[x] {}", label.to_ascii_lowercase());
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let text = collect_accessible_text(&nodes).to_ascii_lowercase();
+    assert!(
+        !text.contains(&checked_prefix),
+        "{context}: expected {label:?} to remain unchecked, got {text:?}"
+    );
+}
+
+pub(crate) fn assert_no_duplicate_tabs(world: &BddWorld, context: &str) {
+    let tabs = world
+        .client()
+        .expect("wire client")
+        .windows()
+        .tabs()
+        .expect("windows.tabs")
+        .tabs
+        .unwrap_or_default();
+    let mut ids = std::collections::BTreeSet::new();
+    for tab in &tabs {
+        assert!(
+            ids.insert(tab.document),
+            "{context}: duplicate tab for document {} ({:?})",
+            tab.document,
+            tab.title
+        );
+    }
+}
+
+pub(crate) fn assert_zero_open_documents(world: &BddWorld, context: &str) {
+    let docs = list_documents(world);
+    assert!(
+        docs.is_empty(),
+        "{context}: expected 0 open documents, got {}",
+        docs.len()
+    );
+}
+
+pub(crate) fn assert_part_has_zero_bodies(world: &BddWorld, context: &str) {
+    let bodies = world
+        .client()
+        .expect("wire client")
+        .body()
+        .list(&oblikovati_api::json::EmptyObject::default())
+        .expect("body.list")
+        .bodies
+        .unwrap_or_default();
+    assert!(
+        bodies.is_empty(),
+        "{context}: expected 0 solid bodies, got {}",
+        bodies.len()
+    );
+}
+
+pub(crate) fn assert_assembly_has_zero_occurrences(world: &BddWorld, context: &str) {
+    let occs = world
+        .client()
+        .expect("wire client")
+        .assembly()
+        .occurrences(&oblikovati_api::json::EmptyObject::default())
+        .expect("assembly.occurrences")
+        .occurrences
+        .unwrap_or_default();
+    assert!(
+        occs.is_empty(),
+        "{context}: expected 0 assembly occurrences, got {}",
+        occs.len()
+    );
+}

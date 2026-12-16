@@ -39,21 +39,15 @@ pub(super) fn try_dispatch(
     method: &str,
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
-    if method == METHOD_RIBBON_LIST {
-        return Some(ribbon_list(ws));
-    }
-    if method == METHOD_STATUS_GET_TEXT {
-        return Some(encode_wire_reply(&StatusTextResult {
+    match method {
+        METHOD_RIBBON_LIST => Some(ribbon_list(ws)),
+        METHOD_STATUS_GET_TEXT => Some(encode_wire_reply(&StatusTextResult {
             text: ws.shell.status_text.clone(),
-        }));
+        })),
+        METHOD_STATUS_SET_TEXT => Some(status_set_text(ws, request)),
+        _ if method.starts_with("ui.") => try_ui(ws, method, request),
+        _ => None,
     }
-    if method == METHOD_STATUS_SET_TEXT {
-        return Some(status_set_text(ws, request));
-    }
-    if method.starts_with("ui.") {
-        return try_ui(ws, method, request);
-    }
-    None
 }
 
 fn try_ui(ws: &mut WorkspaceState, method: &str, request: &[u8]) -> Option<Result<Vec<u8>, Error>> {
@@ -91,6 +85,15 @@ fn insert_command_into_ribbon(
     tabs: &mut BTreeMap<String, BTreeMap<String, Vec<RibbonControlInfo>>>,
     cmd: &CommandInfo,
 ) {
+    let (tab, panel) = ribbon_location_for_cmd(cmd);
+    tabs.entry(tab)
+        .or_default()
+        .entry(panel)
+        .or_default()
+        .push(ribbon_control_from_cmd(cmd));
+}
+
+fn ribbon_location_for_cmd(cmd: &CommandInfo) -> (String, String) {
     let tab = if cmd.category.is_empty() {
         "Tools".to_owned()
     } else {
@@ -103,11 +106,7 @@ fn insert_command_into_ribbon(
         .filter(|s| !s.is_empty())
         .unwrap_or("General")
         .to_owned();
-    tabs.entry(tab)
-        .or_default()
-        .entry(panel)
-        .or_default()
-        .push(ribbon_control_from_cmd(cmd));
+    (tab, panel)
 }
 
 fn active_ribbon_key(ws: &WorkspaceState) -> RibbonKey {

@@ -303,7 +303,7 @@ Model tree reads reuse current part results and refresh them after edits. (#4079
 ### Removed
 
 - Removed `crates/bdd-legacy` completely (`0` files / `0` bindings remaining) after migrating all Application / Shell Cucumber step suites (`184` files / `7,539` bindings) to black-box `crates/bdd/src/steps/shell/` and porting `#4298` #11 and #12 to `crates/bdd/tests/` in Milestone 50 Wave 7 (#4307).
-- Removed all `430` legacy white-box 2D Sketch BDD files under `crates/bdd-legacy/tests/sketch/` as part of Milestone 50 Wave 6 (`#4306`), retaining the single native dimension-overlap helper under `crates/bdd-legacy/tests/application/`.
+- Removed all `430` legacy white-box 2D Sketch BDD files under `crates/bdd-legacy/tests/sketch/` as part of Milestone 50 Wave 6 (`#4306`), retaining the single native dimension-overlap helper under `crates/bdd-legacy/tests/application/` (#4306).
 - Deleted the legacy white-box `crates/bdd-legacy/tests/solid-model/` suite (`240` files / `3,473` legacy Cucumber step bindings) and its stale `solid-model` references in `crates/bdd-legacy/tests/` following the Milestone 50 Wave 5 black-box migration (#4305).
 - Removed `179` legacy Advanced Surfacing BDD files (`crates/bdd-legacy/tests/advanced_surfacing*`), the `advanced_surfacing_suite` test target, and the `advanced-surfacing` exclusion from `tools/bdd/inventory.py` as part of Milestone 50 Wave 4 (#4304).
 - Deleted legacy white-box 3D Sketch BDD suite tree `crates/bdd-legacy/tests/sketch3d/` (`92` files) and `crates/bdd-legacy/tests/application/benchmark_sketch3d.rs` plus stale legacy cross-reference guards after migrating all 38 3D Sketch suites into black-box `crates/bdd` (#4303).

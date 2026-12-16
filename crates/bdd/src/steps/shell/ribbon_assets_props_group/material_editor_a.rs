@@ -9,6 +9,8 @@ use cucumber::{given, then, when};
 fn assert_open_for_isotropic_material(world: &mut BddWorld) {
     ensure_live_part(world);
     open_panel(world, "Shell.MaterialAppearanceBrowser");
+    assert_materials_listed(world);
+    assert_a11y_active(world);
 }
 
 #[when("I choose Physical")]
@@ -191,6 +193,8 @@ fn given_open_on_identity(world: &mut BddWorld) {
 fn assert_open_on_identity(world: &mut BddWorld) {
     ensure_live_part(world);
     open_panel(world, "Shell.MaterialAppearanceBrowser");
+    assert_materials_listed(world);
+    assert_a11y_active(world);
 }
 
 #[then("it shows Name, Description, Type, Comments and Keywords")]

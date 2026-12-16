@@ -3,7 +3,9 @@
 //! `NativeHeadWindow` + `GuiFrameEngine` desktop loop (`#4326`, `#4315`).
 
 use super::{
-    RuntimeUpdater, updater_wire,
+    RuntimeUpdater,
+    native_shell_surfaces::NativeShellSurfaces,
+    updater_wire,
     wire_server::{AutomationTcpServer, WireRequest, WireResponse},
 };
 use crate::{HeadWindow, ScriptDocumentOwner, window_caller::WindowCaller};
@@ -41,6 +43,7 @@ pub(crate) struct NativeAutomation {
     server: Option<AutomationTcpServer>,
     updater: RuntimeUpdater,
     catalog: oblikovati_command_core::CommandCatalog,
+    shell_surfaces: NativeShellSurfaces,
     auto_update_check: bool,
     startup_update_checked: bool,
 }
@@ -49,13 +52,8 @@ impl NativeAutomation {
     /// Construct a new session with an optional `--automation-listen` socket woken via `wake`.
     pub(crate) fn new(listen: Option<&str>, wake: ViewportWake) -> Result<Self, String> {
         let server = bind_optional_server(listen, wake)?;
-        let version = build_version_string();
-        let updater = RuntimeUpdater::for_runtime(&version);
-        let catalog = oblikovati_workspace::Workspace::new(
-            oblikovati_workspace::MemoryDocumentFiles::default(),
-        )
-        .catalog()
-        .clone();
+        let updater = RuntimeUpdater::for_runtime(&build_version_string());
+        let catalog = default_command_catalog();
         let auto_update_check = std::env::var("OBLIKOVATI_DISABLE_AUTO_UPDATE")
             .map(|v| v != "1")
             .unwrap_or(true);
@@ -63,6 +61,7 @@ impl NativeAutomation {
             server,
             updater,
             catalog,
+            shell_surfaces: NativeShellSurfaces::load_from_env(),
             auto_update_check,
             startup_update_checked: false,
         })
@@ -165,30 +164,42 @@ impl NativeAutomation {
 
     fn dispatch_one<D: ScriptDocumentOwner>(
         &mut self,
-        window: &mut dyn HeadWindow,
+        win: &mut dyn HeadWindow,
         owner: &mut D,
-        sync_capture: SyncCaptureFn<'_, D>,
-        has_unsaved: bool,
+        sync_cap: SyncCaptureFn<'_, D>,
+        dirty: bool,
         req: &WireRequest,
         out: &mut DrainRpcOutcome,
     ) -> WireResponse {
-        let payload = match serde_json::to_vec(&req.params) {
-            Ok(bytes) => bytes,
-            Err(err) => return WireResponse::err(req.id, format!("wire encode params: {err}")),
+        let Ok(payload) = serde_json::to_vec(&req.params) else {
+            return WireResponse::err(req.id, "wire encode params failed");
         };
-        if let Some(reply) = self.try_dispatch_updater(req, &payload, has_unsaved, out) {
+        if let Some(reply) = self.try_dispatch_updater(req, &payload, dirty, out) {
             return reply;
         }
-        if let Some(reply) = try_dispatch_sync_capture(req, &payload, window, owner, sync_capture) {
+        if let Some(reply) = try_dispatch_sync_capture(req, &payload, win, owner, sync_cap) {
             return reply;
         }
+        self.dispatch_ui_or_owner(req, &payload, dirty, win, owner)
+    }
+
+    fn dispatch_ui_or_owner<D: ScriptDocumentOwner>(
+        &mut self,
+        req: &WireRequest,
+        payload: &[u8],
+        dirty: bool,
+        win: &mut dyn HeadWindow,
+        owner: &mut D,
+    ) -> WireResponse {
         if req.method == oblikovati_api::wire::METHOD_UI_SEARCH {
-            return dispatch_merged_ui_search(&self.catalog, req, &payload, window, owner);
+            return dispatch_merged_ui_search(&self.catalog, req, payload, win, owner);
         }
-        if let Some(reply) = self.try_dispatch_builtin_command(req, &payload, has_unsaved, window) {
+        if let Some(reply) = self.try_dispatch_builtin_command(req, payload, dirty, win) {
             return reply;
         }
-        dispatch_window_caller(req, &payload, window, owner)
+        self.shell_surfaces
+            .try_dispatch(req, payload, win, owner)
+            .unwrap_or_else(|| dispatch_window_caller(req, payload, win, owner))
     }
 
     fn try_dispatch_updater(
@@ -229,16 +240,29 @@ impl NativeAutomation {
         }
         let args: ExecuteCommandArgs =
             oblikovati_automation::decode_wire_arguments(METHOD_COMMANDS_EXECUTE, payload).ok()?;
-        if args.id == "Help.CheckForUpdates" {
-            window.set_software_update_snapshot(self.updater.snapshot(has_unsaved));
-            window.open_software_update_modal();
-            let val = serde_json::to_value(OKResult { ok: true }).ok()?;
-            return Some(WireResponse::ok(req.id, val));
+        if !self.open_builtin_window_surface(&args.id, has_unsaved, window) {
+            return None;
         }
-        let kind = oblikovati_gui::ShellPanelKind::from_command_id(&args.id)?;
-        window.open_shell_panel(kind);
         let val = serde_json::to_value(OKResult { ok: true }).ok()?;
         Some(WireResponse::ok(req.id, val))
+    }
+
+    fn open_builtin_window_surface(
+        &self,
+        command_id: &str,
+        has_unsaved: bool,
+        window: &mut dyn HeadWindow,
+    ) -> bool {
+        if command_id == "Help.CheckForUpdates" {
+            window.set_software_update_snapshot(self.updater.snapshot(has_unsaved));
+            window.open_software_update_modal();
+            return true;
+        }
+        let Some(kind) = oblikovati_gui::ShellPanelKind::from_command_id(command_id) else {
+            return false;
+        };
+        window.open_shell_panel(kind);
+        true
     }
 }
 
@@ -411,4 +435,11 @@ fn build_version_string() -> String {
     oblikovati_cli::BuildIdentity::parse(oblikovati_cli::BUILD_MANIFEST)
         .map(|id| id.version)
         .unwrap_or_else(|_| "0.1.0".into())
+}
+
+fn default_command_catalog() -> oblikovati_command_core::CommandCatalog {
+    use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    Workspace::new(MemoryDocumentFiles::default())
+        .catalog()
+        .clone()
 }
