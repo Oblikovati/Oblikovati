@@ -284,6 +284,27 @@ fn add_point(
     })
 }
 
+// tol:geometric — 3D sketch endpoint snap window (cm) when reusing an existing sketch point.
+const SKETCH3D_POINT_SNAP_TOL2_CM: f64 = 1.0e-12;
+
+fn find_or_alloc_point(
+    recipe: &mut SpatialSketchRecipe,
+    ids: &mut RecipeIdAllocator,
+    position: [f64; 3],
+) -> Result<SketchEntityId, Error> {
+    if let Some(existing) = recipe.points.iter().find(|p| {
+        let dx = p.position[0] - position[0];
+        let dy = p.position[1] - position[1];
+        let dz = p.position[2] - position[2];
+        dx * dx + dy * dy + dz * dz <= SKETCH3D_POINT_SNAP_TOL2_CM
+    }) {
+        return Ok(existing.id);
+    }
+    let id = alloc_entity_id(ids)?;
+    recipe.points.push(SpatialSketchPoint { id, position });
+    Ok(id)
+}
+
 fn add_line(
     recipe: &mut SpatialSketchRecipe,
     ids: &mut RecipeIdAllocator,
@@ -302,19 +323,9 @@ fn add_line(
         point3_at(&request.points, 0)?,
         point3_at(&request.points, 1)?,
     );
-    let (pt_a, pt_b, line_id) = (
-        alloc_entity_id(ids)?,
-        alloc_entity_id(ids)?,
-        alloc_entity_id(ids)?,
-    );
-    recipe.points.push(SpatialSketchPoint {
-        id: pt_a,
-        position: pa,
-    });
-    recipe.points.push(SpatialSketchPoint {
-        id: pt_b,
-        position: pb,
-    });
+    let pt_a = find_or_alloc_point(recipe, ids, pa)?;
+    let pt_b = find_or_alloc_point(recipe, ids, pb)?;
+    let line_id = alloc_entity_id(ids)?;
     recipe.lines.push(SpatialSketchLine {
         id: line_id,
         endpoints: [pt_a, pt_b],

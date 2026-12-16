@@ -22,14 +22,6 @@ pub(super) struct LoadedLineType {
     pub(super) pattern: Vec<f64>,
 }
 
-#[derive(Clone, Debug)]
-pub(super) struct PendingSketchMove {
-    pub(super) doc_id: u64,
-    pub(super) sketch: DocumentSketchId,
-    pub(super) entities: Vec<SketchEntityId>,
-    pub(super) vector: [f64; 2],
-}
-
 /// Host-side transient sketch edit/format state owned by `HostExtState`.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct SketchHostState {
@@ -37,8 +29,6 @@ pub(crate) struct SketchHostState {
     pub(super) format_modes: SketchFormatModes,
     pub(super) line_types: BTreeMap<(u64, u64), LoadedLineType>,
     pub(super) inference_scopes: BTreeMap<(u64, u64), (SketchInferenceScope, Vec<u64>)>,
-    pub(super) move_plans: BTreeMap<String, PendingSketchMove>,
-    pub(super) next_token: u64,
 }
 
 pub(super) const METHODS: &[&str] = &[

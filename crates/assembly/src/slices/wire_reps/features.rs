@@ -280,9 +280,9 @@ pub(super) fn features_result(
 
 fn validate_boolean_op(op: &str, method: &str) -> Result<(), DomainError> {
     match op.trim().to_ascii_lowercase().as_str() {
-        "difference" | "union" | "intersect" => Ok(()),
+        "difference" | "cut" | "union" | "join" | "intersect" => Ok(()),
         _ => Err(err(format!(
-            "{method}: unknown operation {op:?} (want difference/union/intersect)"
+            "{method}: unknown operation {op:?} (want difference/cut/union/join/intersect)"
         ))),
     }
 }

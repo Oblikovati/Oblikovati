@@ -104,15 +104,16 @@ fn handle_add_custom(doc: &mut AssemblyDocument, json: &str) -> Result<String, D
 
 fn handle_snap(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
     let args: SnapConstraintArgs = decode_json(METHOD_ASSEMBLY_CONSTRAINTS_SNAP, json)?;
-    let (kind, prefix) = match args.prefer.as_str() {
+    let (kind, prefix) = match args.prefer.trim().to_ascii_lowercase().as_str() {
         "" | "mate" => ("mate", "Mate"),
         "flush" => ("flush", "Flush"),
         "insert" => ("insert", "Insert"),
         "tangent" => ("tangent", "Tangent"),
+        "angle" => ("angle", "Angle"),
         other => {
             return Err(wire_err(
                 METHOD_ASSEMBLY_CONSTRAINTS_SNAP,
-                format!("mate|flush|insert|tangent, got {other:?}"),
+                format!("mate|flush|insert|tangent|angle, got {other:?}"),
             ));
         }
     };
@@ -125,6 +126,12 @@ fn handle_joint_set_origin(doc: &mut AssemblyDocument, json: &str) -> Result<Str
         return Err(wire_err(
             METHOD_ASSEMBLY_JOINTS_SET_ORIGIN,
             format!("which 1 or 2, got {}", args.which),
+        ));
+    }
+    if !args.x_offset.is_finite() || !args.y_offset.is_finite() {
+        return Err(wire_err(
+            METHOD_ASSEMBLY_JOINTS_SET_ORIGIN,
+            "finite xOffset and yOffset",
         ));
     }
     let mode = match args.mode.as_str() {

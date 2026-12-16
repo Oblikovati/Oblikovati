@@ -142,7 +142,6 @@ pub(crate) fn dispatch_query(
     }
     wire_occurrences::try_dispatch_query(doc, method, request_json)
         .or_else(|| wire_relations::try_dispatch_query(doc, method))
-        .or_else(|| wire_relations_extra::try_dispatch_query(doc, method, request_json))
         .or_else(|| wire_patterns::try_dispatch_query(doc, method))
         .or_else(|| wire_reps::try_dispatch_query(doc, method, request_json))
         .or_else(|| wire_derive::try_dispatch_query(doc, method, request_json))
@@ -219,13 +218,15 @@ fn handle_list(doc: &AssemblyDocument) -> Result<String, DomainError> {
 fn handle_place(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
     let args: PlaceOccurrenceArgs = decode_json(METHOD_ASSEMBLY_PLACE, json)?;
     let component = format!("doc:{}", args.document);
-    let id = doc.place_occurrence(args.name, component, args.transform.cells.to_vec())?;
+    let cells = wire_occurrences::matrix_cells_or_identity(&args.transform);
+    let id = doc.place_occurrence(args.name, component, cells)?;
     encode_occurrence_result(doc, id)
 }
 
 fn handle_place_by_def(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
     let args: PlaceByDefinitionArgs = decode_json(METHOD_ASSEMBLY_PLACE_BY_DEFINITION, json)?;
-    let id = doc.place_by_definition(args.source, args.name, args.transform.cells.to_vec())?;
+    let cells = wire_occurrences::matrix_cells_or_identity(&args.transform);
+    let id = doc.place_by_definition(args.source, args.name, cells)?;
     encode_occurrence_result(doc, id)
 }
 
@@ -234,7 +235,8 @@ fn handle_place_batch(doc: &mut AssemblyDocument, json: &str) -> Result<String, 
         decode_json(METHOD_ASSEMBLY_PLACE_BY_DEFINITION_BATCH, json)?;
     let mut created = Vec::new();
     for item in args.placements.unwrap_or_default() {
-        let id = doc.place_by_definition(args.source, item.name, item.transform.cells.to_vec())?;
+        let cells = wire_occurrences::matrix_cells_or_identity(&item.transform);
+        let id = doc.place_by_definition(args.source, item.name, cells)?;
         created.push(to_occurrence_info(doc.find_occurrence(id)?)?);
     }
     encode_json(&PlaceByDefinitionBatchResult {

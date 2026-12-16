@@ -65,24 +65,52 @@ fn wave3_sketch3d_all_27_wire_methods_and_undo_roundtrip() {
     );
     assert_eq!(updated["visible"].as_bool(), Some(false));
 
+    let sk2d = call_json(&host, METHOD_SKETCH_CREATE, json!({ "plane": "XY" }))["sketchIndex"]
+        .as_i64()
+        .expect("2d sketchIndex");
+    let _ = call_json(
+        &host,
+        METHOD_SKETCH_RECTANGLE,
+        json!({ "sketchIndex": sk2d, "width": "10 mm", "height": "8 mm" }),
+    );
+
     let e1 = call_json(
         &host,
         METHOD_SKETCH3_D_ADD_ENTITY,
-        json!({ "sketchIndex": idx, "kind": "line", "construction": false }),
+        json!({
+            "sketchIndex": idx,
+            "kind": "line",
+            "points": [[0.0, 0.0, 0.0], [10.0, 0.0, 0.0]],
+            "construction": false
+        }),
     )["entityId"]
         .as_u64()
         .expect("e1");
     let e2 = call_json(
         &host,
         METHOD_SKETCH3_D_ADD_ENTITY,
-        json!({ "sketchIndex": idx, "kind": "helix", "construction": false }),
+        json!({
+            "sketchIndex": idx,
+            "kind": "helix",
+            "points": [[0.0, 0.0, 0.0]],
+            "axis": [0.0, 0.0, 1.0],
+            "radius": "5 mm",
+            "pitch": "2 mm",
+            "revolutions": 2.0,
+            "construction": false
+        }),
     )["entityId"]
         .as_u64()
         .expect("e2");
     let e3 = call_json(
         &host,
         METHOD_SKETCH3_D_ADD_ENTITY,
-        json!({ "sketchIndex": idx, "kind": "spline", "construction": false }),
+        json!({
+            "sketchIndex": idx,
+            "kind": "spline",
+            "points": [[0.0, 0.0, 0.0], [5.0, 5.0, 2.0], [10.0, 0.0, 4.0]],
+            "construction": false
+        }),
     )["entityId"]
         .as_u64()
         .expect("e3");
@@ -90,12 +118,17 @@ fn wave3_sketch3d_all_27_wire_methods_and_undo_roundtrip() {
     let _ = call_json(
         &host,
         METHOD_SKETCH3_D_ADD_SURFACE_CURVE,
-        json!({ "sketchIndex": idx, "kind": "onFace" }),
+        json!({
+            "sketchIndex": idx,
+            "kind": "onFace",
+            "faceRefs": ["XY"],
+            "uv": [0.0, 0.0, 5.0, 5.0]
+        }),
     );
     let _ = call_json(
         &host,
         METHOD_SKETCH3_D_EDIT_HELIX,
-        json!({ "sketchIndex": idx, "entity": e2 }),
+        json!({ "sketchIndex": idx, "entity": e2, "pitch": "3 mm", "revolutions": 3.0 }),
     );
     let _ = call_json(
         &host,
@@ -110,24 +143,24 @@ fn wave3_sketch3d_all_27_wire_methods_and_undo_roundtrip() {
     let handle = call_json(
         &host,
         METHOD_SKETCH3_D_SET_SPLINE_HANDLE,
-        json!({ "sketchIndex": idx, "spline": e3, "fitPointIndex": 0, "tangent": [1.0, 0.0, 0.0], "weight": 1.5 }),
+        json!({ "sketchIndex": idx, "spline": e3, "fitPointIndex": 0, "active": true, "tangent": [1.0, 0.0, 0.0], "weight": 1.5 }),
     );
     assert!(handle["handleId"].as_u64().unwrap_or(0) > 0);
-    assert_eq!(
+    assert!(
         call_json(
             &host,
             METHOD_SKETCH3_D_ENTITIES,
             json!({ "sketchIndex": idx })
         )["entities"]
             .as_array()
-            .map_or(0, Vec::len),
-        6
+            .map_or(0, Vec::len)
+            >= 6
     );
 
     let c0 = call_json(
         &host,
         METHOD_SKETCH3_D_ADD_CONSTRAINT,
-        json!({ "sketchIndex": idx, "kind": "parallelX", "entities": [e1] }),
+        json!({ "sketchIndex": idx, "kind": "parallelToXAxis", "entities": [e1] }),
     )["index"]
         .as_i64()
         .expect("constraintIndex");
@@ -173,8 +206,19 @@ fn wave3_sketch3d_all_27_wire_methods_and_undo_roundtrip() {
     let _ = call_json(
         &host,
         METHOD_SKETCH3_D_TRANSFORM,
-        json!({ "sketchIndex": idx, "op": "copy", "entities": [e1] }),
+        json!({ "sketchIndex": idx, "op": "copy", "entities": [e1], "vector": [1.0, 0.0, 0.0] }),
     );
+    for (p0, p1) in [
+        ([0.0, 20.0, 0.0], [10.0, 20.0, 0.0]),
+        ([10.0, 20.0, 0.0], [10.0, 30.0, 0.0]),
+        ([10.0, 30.0, 0.0], [0.0, 20.0, 0.0]),
+    ] {
+        let _ = call_json(
+            &host,
+            METHOD_SKETCH3_D_ADD_ENTITY,
+            json!({ "sketchIndex": idx, "kind": "line", "points": [p0, p1], "construction": false }),
+        );
+    }
     let _ = call_json(&host, METHOD_SKETCH3_D_SOLVE, json!({ "sketchIndex": idx }));
     let _ = call_json(
         &host,

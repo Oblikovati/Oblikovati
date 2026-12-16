@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Sketch blocks, images, fill regions, associative entities, silhouette projection,
-//! and two-phase `planMove`/`commitMove` wire handlers.
+//! Sketch blocks, images, fill regions, associative entities, and silhouette projection
+//! wire handlers.
 
 use super::{
     decode_wire_arguments, encode_wire_reply, ok_reply,
     sketch::{active_part, active_part_id, resolve_sketch_id, sketch_add_entity, sketch_err},
-    sketch_format_and_prefs::PendingSketchMove,
 };
 use crate::workspace_state::WorkspaceState;
 use oblikovati_api::{Error, wire::*};
 use oblikovati_foundation::{Dimension, Document};
-use oblikovati_sketch::{SketchEntityId, SketchImage, SketchPoint2D};
+use oblikovati_sketch::{SketchEntityId, SketchImage};
 
 pub(super) const METHODS: &[&str] = &[
     METHOD_SKETCH_BLOCK_DEFINITION_LIST,
@@ -25,8 +24,6 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_SKETCH_ADD_FILL_REGION,
     METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY,
     METHOD_SKETCH_PROJECT_SILHOUETTE,
-    METHOD_SKETCH_PLAN_MOVE,
-    METHOD_SKETCH_COMMIT_MOVE,
 ];
 
 pub(super) fn try_dispatch(
@@ -47,8 +44,6 @@ pub(super) fn try_dispatch(
         METHOD_SKETCH_ADD_FILL_REGION => add_fill_region(ws, request),
         METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY => sketch_add_entity(ws, request),
         METHOD_SKETCH_PROJECT_SILHOUETTE => project_silhouette(ws, request),
-        METHOD_SKETCH_PLAN_MOVE => plan_move(ws, request),
-        METHOD_SKETCH_COMMIT_MOVE => commit_move(ws, request),
         _ => return None,
     })
 }
@@ -304,93 +299,4 @@ fn project_silhouette(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>
         created: Some(Vec::new()),
         healthy: true,
     })
-}
-
-fn plan_move(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
-    let args: PlanSketchMoveArgs = decode_wire_arguments(METHOD_SKETCH_PLAN_MOVE, request)?;
-    let (doc_id, sk_id, scale) = {
-        let doc = active_part(ws)?;
-        let sk_id = resolve_sketch_id(doc, args.sketch_index).map_err(|e| Error(e.to_string()))?;
-        (
-            doc.base().id().raw(),
-            sk_id,
-            doc.parameters().units().working_scale(),
-        )
-    };
-    let vec = args.vector.unwrap_or_default();
-    if vec.len() < 2 {
-        return Err(Error("sketch.planMove: expected [dx, dy] vector".into()));
-    }
-    ws.host_ext.sketch.next_token += 1;
-    let token = format!("move-{}", ws.host_ext.sketch.next_token);
-    let entities: Vec<SketchEntityId> = args
-        .entities
-        .unwrap_or_default()
-        .into_iter()
-        .map(SketchEntityId)
-        .collect();
-    ws.host_ext.sketch.move_plans.insert(
-        token.clone(),
-        PendingSketchMove {
-            doc_id,
-            sketch: sk_id,
-            entities,
-            vector: [vec[0] * scale, vec[1] * scale],
-        },
-    );
-    encode_wire_reply(&PlanSketchMoveResult {
-        token,
-        ..PlanSketchMoveResult::default()
-    })
-}
-
-fn commit_move(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
-    let args: CommitSketchMoveArgs = decode_wire_arguments(METHOD_SKETCH_COMMIT_MOVE, request)?;
-    let plan = ws
-        .host_ext
-        .sketch
-        .move_plans
-        .remove(&args.token)
-        .ok_or_else(|| {
-            Error(format!(
-                "sketch.commitMove: unknown plan token {:?}",
-                args.token
-            ))
-        })?;
-    let id = active_part_id(ws)?;
-    if id.raw() != plan.doc_id {
-        return Err(Error(
-            "sketch.commitMove: active document changed since planMove".into(),
-        ));
-    }
-    ws.edit_part(id, "Commit Sketch Move", |doc| {
-        let geom = doc
-            .sketches()
-            .get(plan.sketch)
-            .map_err(sketch_err)?
-            .geometry()
-            .clone();
-        let targets: Vec<SketchPoint2D> = plan
-            .entities
-            .iter()
-            .filter_map(|&eid| geom.point(eid).ok())
-            .map(|pt| SketchPoint2D {
-                id: pt.id,
-                position: [
-                    pt.position[0] + plan.vector[0],
-                    pt.position[1] + plan.vector[1],
-                ],
-            })
-            .collect();
-        if targets.is_empty() {
-            return Ok(());
-        }
-        let next = geom
-            .certify_constrained_drag_candidate(doc.parameters(), &[], &targets)
-            .map_err(sketch_err)?
-            .map_err(sketch_err)?;
-        doc.replace_sketch_geometry(plan.sketch, next)
-    })
-    .map_err(|e| Error(e.to_string()))?;
-    encode_wire_reply(&CommitSketchMoveResult { committed: true })
 }

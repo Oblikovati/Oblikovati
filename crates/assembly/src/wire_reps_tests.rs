@@ -438,7 +438,7 @@ fn assembly_parity_12_single_doc_methods_round_trip() {
         METHOD_ASSEMBLY_PATTERN_CREATE,
         &json!({"seed": a, "kind": "rectangular", "count1": 2, "spacing1": 5.0, "direction1": [1,0,0], "count2": 1, "spacing2": 1.0, "direction2": [0,1,0]}),
     );
-    let repos: CreatePatternResult = wire(
+    let repos: PatternInfo = wire(
         &mut doc,
         METHOD_ASSEMBLY_PATTERN_ELEMENT_REPOSITION,
         &RepositionPatternElementArgs {
@@ -447,14 +447,7 @@ fn assembly_parity_12_single_doc_methods_round_trip() {
             ..Default::default()
         },
     );
-    assert!(
-        repos
-            .pattern
-            .elements
-            .unwrap()
-            .iter()
-            .any(|e| e.repositioned)
-    );
+    assert!(repos.elements.unwrap().iter().any(|e| e.repositioned));
 
     // Substitute component.
     let sub: OccurrenceResult = wire(

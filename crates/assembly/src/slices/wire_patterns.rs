@@ -230,7 +230,8 @@ fn handle_pattern_element_reposition(
         decode_json(METHOD_ASSEMBLY_PATTERN_ELEMENT_REPOSITION, json)?;
     let el_idx = parse_element_index(args.element)?;
     let occ_id = pattern_element_occurrence(doc, args.pattern, el_idx)?;
-    doc.set_occurrence_transform(occ_id, args.transform.cells.to_vec())?;
+    let cells = crate::slices::wire_occurrences::matrix_cells_or_identity(&args.transform);
+    doc.set_occurrence_transform(occ_id, cells)?;
     let updated = doc
         .mutate_wire_state(|st| mark_element_repositioned(st, args.pattern, args.element))
         .ok_or_else(|| {

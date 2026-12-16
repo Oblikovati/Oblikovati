@@ -362,7 +362,13 @@ fn wave8d6b_sketch_blocks_media_move_text_and_spline() {
     let plan: PlanSketchMoveResult = call_ok(
         &host,
         METHOD_SKETCH_PLAN_MOVE,
-        &json!({ "sketchIndex": sk0, "entities": [pt.entity_id], "vector": [1.0, -1.0] }),
+        &json!({
+            "sketchIndex": sk0,
+            "entities": [pt.entity_id],
+            "vector": [1.0, -1.0],
+            "dimensionPolicy": "prompt",
+            "geometricPolicy": "prompt"
+        }),
     );
     let commit: CommitSketchMoveResult = call_ok(
         &host,
@@ -433,5 +439,5 @@ fn wave8d7_workspace_host_mass_properties_and_parity_floor() {
     );
     assert!(mass.volume_mm3 > 400.0 && mass.mass_g > 1.0);
     let health: ModelHealthResult = call_ok(&host, METHOD_ANALYSIS_MODEL_HEALTH, &json!({}));
-    assert_eq!(health.overall, "healthy");
+    assert_eq!(health.overall, "ok");
 }

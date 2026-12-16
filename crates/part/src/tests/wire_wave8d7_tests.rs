@@ -333,7 +333,7 @@ fn wave8d7_brep_analysis_and_surface_queries_round_trip() {
         METHOD_ANALYSIS_MODEL_HEALTH,
         &json!({}),
     );
-    assert_eq!(health.overall, "healthy");
+    assert_eq!(health.overall, "ok");
 
     let rkeys: ReferenceKeysResult =
         call_part(&mut doc, &mut eval, METHOD_MODEL_REFERENCE_KEYS, &json!({}));

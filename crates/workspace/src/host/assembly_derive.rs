@@ -54,6 +54,9 @@ pub(super) fn try_dispatch(
     method: &str,
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
+    if method != METHOD_ASSEMBLY_MIRROR_INTO_PART && active_is_assembly(ws) {
+        return None;
+    }
     Some(match method {
         METHOD_ASSEMBLY_MIRROR_INTO_PART => mirror_into_part(ws, guids, version, request),
         METHOD_ASSEMBLY_DERIVE_CREATE => derive_create(ws, request),
@@ -63,6 +66,12 @@ pub(super) fn try_dispatch(
         METHOD_ASSEMBLY_DERIVE_BREAK_LINK => derive_break_link(ws, request),
         _ => return None,
     })
+}
+
+fn active_is_assembly(ws: &WorkspaceState) -> bool {
+    ws.active_document_id()
+        .and_then(|id| ws.document(id))
+        .is_some_and(|doc| doc.kind() == DocumentKind::Assembly)
 }
 
 fn mirror_into_part(

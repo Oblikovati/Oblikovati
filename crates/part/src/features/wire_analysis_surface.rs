@@ -32,7 +32,6 @@ pub(super) fn try_dispatch(
 ) -> Option<Result<String, DomainError>> {
     Some(match method {
         METHOD_ANALYSIS_MEASURE => handle_measure(doc, eval, json),
-        METHOD_ANALYSIS_MODEL_HEALTH => handle_model_health(doc, eval),
         METHOD_ANALYSIS_CONTINUITY => handle_analysis_continuity(doc, eval, json),
         METHOD_SURFACE_CONTINUITY => handle_surface_continuity(doc, eval, json),
         METHOD_SURFACE_WORLD_TO_UV => handle_world_to_uv(doc, json),
@@ -78,31 +77,6 @@ fn handle_measure(
         type_: args.type_,
         value,
         unit: unit.into(),
-    })
-}
-
-fn handle_model_health(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-) -> Result<String, DomainError> {
-    let evaluated = eval.evaluate(doc)?;
-    let mut unhealthy = Vec::new();
-    for feat in doc.features().features() {
-        let status = evaluated.feature_health_summary(feat.id());
-        if !status.is_empty() && status != "healthy" {
-            unhealthy.push(FeatureHealth {
-                name: feat.name().to_owned(),
-                status: "sick".into(),
-                reason: status,
-            });
-        }
-    }
-    let sick_count = unhealthy.len() as i64;
-    let overall = if sick_count == 0 { "healthy" } else { "sick" };
-    encode_json(&ModelHealthResult {
-        overall: overall.into(),
-        sick_count,
-        unhealthy: (!unhealthy.is_empty()).then_some(unhealthy),
     })
 }
 
