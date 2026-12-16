@@ -27,7 +27,7 @@ fn given_browser_branch_sce_sketch_child_visible(world: &mut BddWorld) {
 #[then("the Sketch1 child is shown beneath Extrusion1")]
 fn then_browser_branch_sce_sketch_child_visible_che(world: &mut BddWorld) {
     assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+    assert_a11y_contains(world, "Sketch1");
 }
 
 #[when("the user collapses the Extrusion1 branch")]
@@ -39,7 +39,7 @@ fn when_browser_branch_sce_toggle_feature_branch(world: &mut BddWorld) {
 #[then("the Sketch1 child is hidden from the browser")]
 fn then_browser_branch_sce_sketch_child_hidden(world: &mut BddWorld) {
     assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
+    assert_a11y_absent(world, "Sketch1");
 }
 
 #[then("the solid remains displayed in the viewport")]

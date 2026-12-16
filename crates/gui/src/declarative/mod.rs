@@ -18,6 +18,7 @@ pub mod model_browser;
 pub mod part_panels;
 pub(crate) mod part_select_other;
 pub mod property_panel;
+mod shell_panel_specs;
 pub mod shell_panels;
 pub mod sketch3d_panels;
 pub mod sketch_panels;
@@ -103,6 +104,7 @@ pub(crate) struct EngineDeclarativeDocks {
     pub(crate) customize: DeclarativeCustomize,
     pub(crate) show_key_tips: bool,
     pub(crate) customize_open: bool,
+    pub(crate) active_shell_panel: Option<ShellPanelKind>,
     pub(crate) standalone_repl: oblikovati_command_core::CommandRepl,
     pub(crate) pending_events: Vec<DeclarativeGuiEvent>,
 }

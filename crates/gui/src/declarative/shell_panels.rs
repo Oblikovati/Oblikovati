@@ -154,6 +154,18 @@ impl ShellPanelKind {
     pub const fn status_prompt(self) -> &'static str {
         SHELL_PANEL_META[self as usize].3
     }
+
+    /// Build a populated [`oblikovati_command_core::PropertyPanelSpec`] with controls for this panel.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::ShellPanelKind;
+    /// let spec = ShellPanelKind::ApplicationOptions.build_panel_spec();
+    /// assert!(!spec.sections.is_empty());
+    /// ```
+    pub fn build_panel_spec(self) -> oblikovati_command_core::PropertyPanelSpec {
+        super::shell_panel_specs::build_shell_panel_spec(self)
+    }
 }
 
 /// Typed interaction event produced by [`ShellPanelInteraction`].

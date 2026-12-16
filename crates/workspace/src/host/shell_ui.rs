@@ -79,29 +79,35 @@ fn ribbon_list(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
     let key = active_ribbon_key(ws);
     let mut tabs: BTreeMap<String, BTreeMap<String, Vec<RibbonControlInfo>>> = BTreeMap::new();
     for cmd in ws.catalog().list().commands.unwrap_or_default() {
-        let tab = if cmd.category.is_empty() {
-            "Tools".to_owned()
-        } else {
-            cmd.category.clone()
-        };
-        let panel = cmd
-            .id
-            .split('.')
-            .next()
-            .filter(|s| !s.is_empty())
-            .unwrap_or("General")
-            .to_owned();
-        tabs.entry(tab)
-            .or_default()
-            .entry(panel)
-            .or_default()
-            .push(ribbon_control_from_cmd(&cmd));
+        insert_command_into_ribbon(&mut tabs, &cmd);
     }
-    let tab_infos = collect_ribbon_tabs(tabs);
     encode_wire_reply(&ListRibbonResult {
         key,
-        tabs: Some(tab_infos),
+        tabs: Some(collect_ribbon_tabs(tabs)),
     })
+}
+
+fn insert_command_into_ribbon(
+    tabs: &mut BTreeMap<String, BTreeMap<String, Vec<RibbonControlInfo>>>,
+    cmd: &CommandInfo,
+) {
+    let tab = if cmd.category.is_empty() {
+        "Tools".to_owned()
+    } else {
+        cmd.category.clone()
+    };
+    let panel = cmd
+        .id
+        .split('.')
+        .next()
+        .filter(|s| !s.is_empty())
+        .unwrap_or("General")
+        .to_owned();
+    tabs.entry(tab)
+        .or_default()
+        .entry(panel)
+        .or_default()
+        .push(ribbon_control_from_cmd(cmd));
 }
 
 fn active_ribbon_key(ws: &WorkspaceState) -> RibbonKey {
@@ -130,16 +136,18 @@ fn collect_ribbon_tabs(
     tabs.into_iter()
         .map(|(name, panels)| RibbonTabInfo {
             name,
-            panels: Some(
-                panels
-                    .into_iter()
-                    .map(|(panel_name, controls)| RibbonPanelInfo {
-                        name: panel_name,
-                        controls: Some(controls),
-                        selector: None,
-                    })
-                    .collect(),
-            ),
+            panels: Some(collect_ribbon_panels(panels)),
+        })
+        .collect()
+}
+
+fn collect_ribbon_panels(panels: BTreeMap<String, Vec<RibbonControlInfo>>) -> Vec<RibbonPanelInfo> {
+    panels
+        .into_iter()
+        .map(|(name, controls)| RibbonPanelInfo {
+            name,
+            controls: Some(controls),
+            selector: None,
         })
         .collect()
 }
@@ -169,21 +177,16 @@ fn register_environment(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u
     let args: RegisterEnvironmentArgs =
         decode_wire_arguments(METHOD_UI_REGISTER_ENVIRONMENT, request)?;
     if args.name.trim().is_empty() {
-        return Err(Error(
-            "ui.registerEnvironment: expected non-empty environment name".into(),
-        ));
+        return Err(Error(format!(
+            "ui.registerEnvironment: name {:?}: expected non-empty environment name",
+            args.name
+        )));
     }
-    if let Some((_, existing)) = ws
-        .shell
-        .registered_environments
-        .iter_mut()
-        .find(|(env, _)| *env == args.environment)
-    {
+    let list = &mut ws.shell.registered_environments;
+    if let Some((_, existing)) = list.iter_mut().find(|(env, _)| *env == args.environment) {
         *existing = args.name;
     } else {
-        ws.shell
-            .registered_environments
-            .push((args.environment, args.name));
+        list.push((args.environment, args.name));
     }
     ok_reply()
 }
@@ -193,21 +196,21 @@ fn register_parallel_env(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<
         decode_wire_arguments(METHOD_UI_REGISTER_PARALLEL_ENVIRONMENT, request)?;
     let spec = args.environment;
     if spec.id.trim().is_empty() || spec.display_name.trim().is_empty() {
-        return Err(Error(
-            "ui.registerParallelEnvironment: id and displayName are required".into(),
-        ));
+        return Err(Error(format!(
+            "ui.registerParallelEnvironment: id={:?}, displayName={:?}: expected both non-empty",
+            spec.id, spec.display_name
+        )));
     }
-    if let Some(existing) = ws
-        .shell
-        .parallel_environments
-        .iter_mut()
-        .find(|e| e.id == spec.id)
-    {
+    upsert_parallel_env(&mut ws.shell.parallel_environments, spec);
+    ok_reply()
+}
+
+fn upsert_parallel_env(envs: &mut Vec<EnvironmentSpec>, spec: EnvironmentSpec) {
+    if let Some(existing) = envs.iter_mut().find(|e| e.id == spec.id) {
         *existing = spec;
     } else {
-        ws.shell.parallel_environments.push(spec);
+        envs.push(spec);
     }
-    ok_reply()
 }
 
 fn activate_parallel_env(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -217,17 +220,7 @@ fn activate_parallel_env(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<
     if id.is_empty() {
         return exit_parallel_env(ws);
     }
-    let spec = ws
-        .shell
-        .parallel_environments
-        .iter()
-        .find(|e| e.id == id)
-        .cloned()
-        .ok_or_else(|| {
-            Error(format!(
-                "ui.activateParallelEnvironment: unknown parallel environment {id:?}"
-            ))
-        })?;
+    let spec = find_parallel_env(ws, id)?;
     if ws.shell.active_parallel_env.is_none() {
         ws.shell.saved_layout_before_env = Some(ws.shell.workspace_layout.clone());
     }
@@ -236,6 +229,19 @@ fn activate_parallel_env(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<
         ws.shell.workspace_layout = *layout;
     }
     ok_reply()
+}
+
+fn find_parallel_env(ws: &WorkspaceState, id: &str) -> Result<EnvironmentSpec, Error> {
+    ws.shell
+        .parallel_environments
+        .iter()
+        .find(|e| e.id == id)
+        .cloned()
+        .ok_or_else(|| {
+            Error(format!(
+                "ui.activateParallelEnvironment: id {id:?}: expected a registered parallel environment"
+            ))
+        })
 }
 
 fn exit_parallel_env(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {

@@ -182,6 +182,11 @@ fn dialog_navigation_window_not_selected(world: &mut BddWorld) {
 #[then("the navigation pane shows libraries and recent folders")]
 fn dialog_navigation_pane_recent(world: &mut BddWorld) {
     ops::ensure_app_running(world);
+    ops::assert_ui_contains_any(
+        world,
+        &["Libraries", "Recent", "Save"],
+        "dialog_navigation_pane_recent",
+    );
 }
 
 #[given("the dialog displays a current folder and proposed file name")]

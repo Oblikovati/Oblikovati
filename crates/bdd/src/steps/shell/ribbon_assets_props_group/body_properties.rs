@@ -53,6 +53,7 @@ fn choose_properties(world: &mut BddWorld) {
 #[then("the solid remains highlighted in the viewport")]
 fn highlighted_behind(world: &mut BddWorld) {
     capture_viewport_frame(world, "body-properties");
+    assert_body_props_valid(world);
 }
 
 #[when("I reopen Body Properties for the same body in the same session")]

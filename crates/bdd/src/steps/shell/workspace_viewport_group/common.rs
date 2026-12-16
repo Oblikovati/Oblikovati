@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Shared black-box wire, live OS input, and AccessKit helpers for workspace layout,
-//! viewport navigation/orientation/selection, and visibility (#4307).
+//! Workspace layout & viewport helpers delegating shared operations to
+//! [`crate::steps::shell::shared`].
 
-use crate::{
-    a11y::collect_accessible_text, steps::shell::live_shell::open_pinned_in_live_window,
-    world::BddWorld,
+pub(crate) use crate::steps::shell::shared::{
+    assert_a11y_absent, assert_a11y_active, assert_a11y_contains, assert_camera_valid,
+    assert_table_in_a11y, click_control, ensure_live_part, open_fixture_live as open_fixture,
+    right_click_control, tap_live_key, type_live_text,
 };
-use cucumber::gherkin::Step;
+use crate::world::BddWorld;
 use oblikovati_api::{
     json::EmptyObject,
     types::{
@@ -15,54 +16,10 @@ use oblikovati_api::{
         TOP_VIEW_ORIENTATION, ViewOrientationTypeEnum,
     },
     wire::{
-        ClickViewportArgs, CreateDocumentArgs, ObjectVisibilityView, ScrollViewportArgs,
-        SetObjectVisibilityArgs, SetOrientationArgs, SetWorkspaceLayoutArgs,
+        ClickViewportArgs, ObjectVisibilityView, ScrollViewportArgs, SetObjectVisibilityArgs,
+        SetOrientationArgs, SetWorkspaceLayoutArgs,
     },
 };
-
-pub(crate) fn ensure_live_part(world: &mut BddWorld) {
-    if world.process.is_none() {
-        world
-            .launch_app(&[])
-            .expect("launch live oblikovati window");
-    }
-    let docs = world
-        .client()
-        .expect("wire client")
-        .documents()
-        .list()
-        .expect("documents.list should succeed");
-    if docs.documents.unwrap_or_default().is_empty() {
-        create_default_part(world);
-    }
-}
-
-fn create_default_part(world: &mut BddWorld) {
-    let info = world
-        .client()
-        .expect("wire client")
-        .documents()
-        .create(&CreateDocumentArgs {
-            type_: "part".into(),
-            name: "Part1".into(),
-            sub_type: String::new(),
-        })
-        .expect("documents.create should open a part");
-    world.shell.active_document_id = Some(info.id);
-    world.shell.active_document_name = Some(info.name);
-}
-
-pub(crate) fn open_fixture(world: &mut BddWorld, relative: &str) {
-    if relative.ends_with(".opd") || relative.ends_with(".oad") || relative.ends_with(".odd") {
-        open_pinned_in_live_window(world, relative);
-        return;
-    }
-    let path = world
-        .pinned_fixture(relative)
-        .expect("resolve pinned fixture");
-    assert!(path.exists(), "pinned fixture {relative} must exist");
-    ensure_live_part(world);
-}
 
 pub(crate) fn set_all_object_visibility(world: &BddWorld, visible: bool) {
     let visibility = ObjectVisibilityView {
@@ -91,17 +48,29 @@ pub(crate) fn toggle_object_visibility_master(world: &BddWorld) {
 }
 
 pub(crate) fn assert_object_visibility_readable(world: &BddWorld) {
-    let vis = world
-        .client()
-        .expect("wire client")
+    let client = world.client().expect("wire client");
+    let first = client
         .ui()
         .object_visibility()
         .expect("ui.getObjectVisibility should succeed");
-    let _ = (
-        vis.work_planes,
-        vis.work_axes,
-        vis.work_points,
-        vis.sketches,
+    let second = client
+        .ui()
+        .object_visibility()
+        .expect("second ui.getObjectVisibility should succeed");
+    assert_eq!(
+        (
+            first.work_planes,
+            first.work_axes,
+            first.work_points,
+            first.sketches,
+        ),
+        (
+            second.work_planes,
+            second.work_axes,
+            second.work_points,
+            second.sketches,
+        ),
+        "expected deterministic object visibility snapshot"
     );
 }
 
@@ -169,19 +138,6 @@ pub(crate) fn scroll_viewport(world: &BddWorld, dy: f64) {
         .expect("viewport.scroll should succeed");
 }
 
-pub(crate) fn assert_camera_valid(world: &BddWorld) {
-    let cam = world
-        .client()
-        .expect("wire client")
-        .view()
-        .camera()
-        .expect("view.getCamera should succeed");
-    assert!(
-        cam.eye.x.is_finite() && cam.eye.y.is_finite() && cam.eye.z.is_finite(),
-        "expected finite camera eye coordinates"
-    );
-}
-
 pub(crate) fn assert_display_mode_valid(world: &BddWorld) {
     let mode = world
         .client()
@@ -247,58 +203,4 @@ pub(crate) fn roundtrip_workspace_layout(world: &BddWorld) {
         .ui()
         .set_workspace_layout(&SetWorkspaceLayoutArgs { layout })
         .expect("ui.setWorkspaceLayout should succeed");
-}
-
-pub(crate) fn click_control(world: &mut BddWorld, label: &str) {
-    world
-        .click_widget(label)
-        .unwrap_or_else(|e| panic!("click widget {label:?}: {e}"));
-}
-
-pub(crate) fn right_click_control(world: &mut BddWorld, label: &str) {
-    world
-        .right_click_widget(label)
-        .unwrap_or_else(|e| panic!("right-click widget {label:?}: {e}"));
-}
-
-pub(crate) fn tap_live_key(world: &mut BddWorld, key: &str) {
-    world
-        .tap_key(key)
-        .unwrap_or_else(|e| panic!("tap key {key:?}: {e}"));
-}
-
-pub(crate) fn type_live_text(world: &mut BddWorld, text: &str) {
-    world
-        .type_text(text)
-        .unwrap_or_else(|e| panic!("type text {text:?}: {e}"));
-}
-
-pub(crate) fn assert_a11y_contains(world: &BddWorld, needle: &str) {
-    let nodes = world.query_widgets().expect("query AT-SPI widgets");
-    let text = collect_accessible_text(&nodes);
-    assert!(
-        text.to_ascii_lowercase()
-            .contains(&needle.to_ascii_lowercase()),
-        "expected accessible UI to contain {needle:?}, got {text:?}"
-    );
-}
-
-pub(crate) fn assert_a11y_active(world: &BddWorld) {
-    let nodes = world.query_widgets().expect("query AT-SPI widgets");
-    assert!(!nodes.is_empty(), "expected live accessible UI tree");
-}
-
-pub(crate) fn assert_table_in_a11y(world: &BddWorld, step: &Step) {
-    let nodes = world.query_widgets().expect("query AT-SPI widgets");
-    let text = collect_accessible_text(&nodes).to_ascii_lowercase();
-    let table = step.table.as_ref().expect("expected step data table");
-    for row in &table.rows {
-        for cell in row {
-            let needle = cell.trim().to_ascii_lowercase();
-            assert!(
-                needle.is_empty() || text.contains(&needle),
-                "expected accessible UI to contain table entry {cell:?}"
-            );
-        }
-    }
 }

@@ -22,7 +22,7 @@ fn then_closing_second_tab_gone(world: &mut BddWorld) {
 
 #[then("no save prompt is displayed")]
 fn then_closing_no_prompt(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Save"], "then_closing_no_prompt");
+    ops::assert_ui_absent(world, "Save", "then_closing_no_prompt");
 }
 
 #[given("other documents are also open")]

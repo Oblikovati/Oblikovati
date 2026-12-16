@@ -23,9 +23,6 @@ pub struct ShellBddState {
     pub accessibility_bus_available: bool,
     pub body_properties_requested: bool,
     pub body_properties_open: bool,
-    pub active_dialog: Option<String>,
-    pub last_error: Option<String>,
-    pub selected_entities: Vec<String>,
 }
 
 /// 2D and 3D sketch authoring state tracked across sketch BDD steps.

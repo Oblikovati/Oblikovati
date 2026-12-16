@@ -1,75 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Real black-box wire RPC, AccessKit, and native OS input helpers for document & file steps.
+//! Document & file step helpers delegating shared operations to [`crate::steps::shell::shared`].
 
-use crate::{KEYSYM_CONTROL_L, a11y::collect_accessible_text, world::BddWorld};
+pub(super) use crate::steps::shell::shared::{
+    assert_ui_absent, assert_ui_contains_any, click_control, create_document, double_click_control,
+    ensure_app_running, ensure_open_document, list_documents, open_fixture_doc as open_fixture,
+    right_click_control, tap_key,
+};
+use crate::{KEYSYM_CONTROL_L, world::BddWorld};
 use oblikovati_api::wire::{
-    CloseDocumentArgs, CreateDocumentArgs, DocumentInfo, ExecuteCommandArgs, ListPropertiesArgs,
-    OpenDocumentArgs, SaveDocumentArgs,
+    CloseDocumentArgs, ExecuteCommandArgs, ListPropertiesArgs, SaveDocumentArgs,
 };
 use std::path::PathBuf;
-
-pub(super) fn ensure_app_running(world: &mut BddWorld) {
-    if world.process.is_none() {
-        world
-            .launch_app(&[])
-            .expect("launch live oblikovati window");
-    }
-    let version = world
-        .client()
-        .expect("wire client")
-        .application()
-        .api_version()
-        .expect("application.apiVersion should succeed");
-    assert!(
-        !version.version.is_empty(),
-        "expected non-empty API version"
-    );
-}
-
-pub(super) fn create_document(world: &mut BddWorld, doc_type: &str, name: &str) -> u64 {
-    ensure_app_running(world);
-    let info = world
-        .client()
-        .expect("wire client")
-        .documents()
-        .create(&CreateDocumentArgs {
-            type_: doc_type.to_owned(),
-            name: name.to_owned(),
-            ..Default::default()
-        })
-        .expect("documents.create should succeed");
-    record_active_doc(world, &info);
-    info.id
-}
-
-pub(super) fn ensure_open_document(world: &mut BddWorld, doc_type: &str, name: &str) -> u64 {
-    ensure_app_running(world);
-    let docs = list_documents(world);
-    if let Some(doc) = docs.iter().find(|d| d.active).or_else(|| docs.first()) {
-        record_active_doc(world, doc);
-        return doc.id;
-    }
-    create_document(world, doc_type, name)
-}
-
-pub(super) fn open_fixture(world: &mut BddWorld, relative: &str) -> u64 {
-    ensure_app_running(world);
-    let staged = world
-        .copy_pinned_fixture(relative)
-        .expect("copy pinned fixture");
-    let info = world
-        .client()
-        .expect("wire client")
-        .documents()
-        .open(&OpenDocumentArgs {
-            full_document_name: staged.to_string_lossy().into_owned(),
-            visible: true,
-            ..Default::default()
-        })
-        .expect("documents.open should succeed");
-    record_active_doc(world, &info);
-    info.id
-}
 
 pub(super) fn stage_fixture_copy(world: &mut BddWorld, relative: &str, alias: &str) -> PathBuf {
     let staged = world
@@ -78,17 +19,6 @@ pub(super) fn stage_fixture_copy(world: &mut BddWorld, relative: &str, alias: &s
     let target = staged.parent().expect("staged fixture parent").join(alias);
     std::fs::copy(&staged, &target).expect("copy staged fixture to alias");
     target
-}
-
-pub(super) fn list_documents(world: &BddWorld) -> Vec<DocumentInfo> {
-    world
-        .client()
-        .expect("wire client")
-        .documents()
-        .list()
-        .expect("documents.list should succeed")
-        .documents
-        .unwrap_or_default()
 }
 
 pub(super) fn active_document_id(world: &BddWorld) -> u64 {
@@ -121,30 +51,6 @@ pub(super) fn close_active_document(world: &mut BddWorld, force: bool) {
         .expect("documents.close should succeed");
 }
 
-pub(super) fn click_control(world: &mut BddWorld, label: &str) {
-    world
-        .click_widget(label)
-        .unwrap_or_else(|err| panic!("click control {label:?}: {err}"));
-}
-
-pub(super) fn right_click_control(world: &mut BddWorld, label: &str) {
-    world
-        .right_click_widget(label)
-        .unwrap_or_else(|err| panic!("right-click control {label:?}: {err}"));
-}
-
-pub(super) fn double_click_control(world: &mut BddWorld, label: &str) {
-    world
-        .double_click_widget(label)
-        .unwrap_or_else(|err| panic!("double-click control {label:?}: {err}"));
-}
-
-pub(super) fn tap_key(world: &mut BddWorld, key: &str) {
-    world
-        .tap_key(key)
-        .unwrap_or_else(|err| panic!("tap key {key:?}: {err}"));
-}
-
 pub(super) fn press_ctrl(world: &mut BddWorld, key: char) {
     world
         .key_combo(&[KEYSYM_CONTROL_L], key as u32)
@@ -158,25 +64,6 @@ pub(super) fn execute_command(world: &mut BddWorld, id: &str) {
         .commands()
         .execute(&ExecuteCommandArgs { id: id.to_owned() })
         .unwrap_or_else(|err| panic!("commands.execute({id:?}): {err}"));
-}
-
-pub(super) fn assert_ui_contains_any(world: &BddWorld, terms: &[&str], context: &str) {
-    let nodes = world.query_widgets().expect("query AccessKit widgets");
-    let text = collect_accessible_text(&nodes).to_lowercase();
-    let matched = terms.iter().any(|term| text.contains(&term.to_lowercase()));
-    assert!(
-        matched,
-        "{context}: expected one of {terms:?} in accessible UI tree, got {text:?}"
-    );
-}
-
-pub(super) fn assert_ui_absent(world: &BddWorld, term: &str, context: &str) {
-    let nodes = world.query_widgets().expect("query AccessKit widgets");
-    let text = collect_accessible_text(&nodes).to_lowercase();
-    assert!(
-        !text.contains(&term.to_lowercase()),
-        "{context}: expected {term:?} to be absent from accessible UI tree"
-    );
 }
 
 pub(super) fn assert_doc_count_at_least(world: &BddWorld, min: usize, context: &str) {
@@ -230,20 +117,4 @@ pub(super) fn assert_tabs_present(world: &BddWorld, min: usize, context: &str) {
         "{context}: expected at least {min} tab(s), got {}",
         tabs.len()
     );
-}
-
-fn record_active_doc(world: &mut BddWorld, info: &DocumentInfo) {
-    world.shell.active_document_id = Some(info.id);
-    world.shell.active_document_name = Some(info.name.clone());
-    if !world
-        .shell
-        .open_documents
-        .iter()
-        .any(|(_, id)| *id == info.id)
-    {
-        world
-            .shell
-            .open_documents
-            .push((info.name.clone(), info.id));
-    }
 }

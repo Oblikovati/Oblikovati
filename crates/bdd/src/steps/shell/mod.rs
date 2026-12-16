@@ -2,6 +2,7 @@
 //! Black-box Application / Shell Cucumber step modules covering all `application/*` suites (#4307).
 
 mod live_shell;
+pub(super) mod shared;
 
 pub use live_shell::{
     capture_and_verify_vulkan_frame, open_document_wire, open_pinned_in_live_window,

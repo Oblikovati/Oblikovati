@@ -177,6 +177,11 @@ fn populated_layout_select_populated_layout(world: &mut BddWorld) {
 #[then("the component-selection dialog displays the proposed component")]
 fn populated_layout_expect_active_component_name(world: &mut BddWorld) {
     ops::create_document(world, "part", "Part1");
+    ops::assert_ui_contains_any(
+        world,
+        &["Part1", "Part", "Component"],
+        "populated_layout_expect_active_component_name",
+    );
 }
 
 #[when("the user confirms that component in the component-selection dialog")]

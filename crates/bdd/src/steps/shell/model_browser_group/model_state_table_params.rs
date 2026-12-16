@@ -136,6 +136,7 @@ fn given_existing_parameter_table(world: &mut BddWorld) {
 )]
 fn expected_member_parameter_values(world: &mut BddWorld) {
     ops::ensure_part_with_browser(world);
+    ops::assert_model_states_at_least(world, 1, "expected_member_parameter_values");
 }
 
 #[when("the user selects d0 in the chosen parameters")]

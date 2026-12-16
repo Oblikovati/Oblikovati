@@ -127,6 +127,7 @@ fn docked_part(world: &mut BddWorld) {
 #[then("the tree and shaded block remain visible")]
 fn tree_and_block(world: &mut BddWorld) {
     ops::ensure_part_with_browser(world);
+    ops::assert_solid_visible(world, "tree_and_block");
 }
 
 #[when("I drag the divider between the browser and viewport to the right")]

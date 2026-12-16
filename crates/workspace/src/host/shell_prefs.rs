@@ -3,9 +3,12 @@
 //! wire handlers for [`crate::WorkspaceHost`].
 
 use super::{decode_wire_arguments, encode_wire_reply, ok_reply};
-use crate::workspace_state::WorkspaceState;
+use crate::{preferences::ThemeDefinition, workspace_state::WorkspaceState};
 use oblikovati_api::{Error, wire::*};
-use std::collections::BTreeMap;
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
 
 const ALL_OPTION_GROUPS: [&str; 5] = [
     OPTION_GROUP_GENERAL,
@@ -62,11 +65,15 @@ fn try_misc_prefs(
         METHOD_DISPLAY_SET_OPTIONS => set_display_mode_options(ws, request),
         METHOD_THEME_LIST => list_themes(ws),
         METHOD_THEME_ACTIVE => active_theme(ws),
-        METHOD_LANGUAGE_INFO => encode_wire_reply(&LanguageInfoResult {
-            locale: "en-US".into(),
-        }),
+        METHOD_LANGUAGE_INFO => language_info(ws),
         METHOD_FONTS_LIST => list_fonts(),
         _ => return None,
+    })
+}
+
+fn language_info(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
+    encode_wire_reply(&LanguageInfoResult {
+        locale: ws.shell.active_locale.clone(),
     })
 }
 
@@ -74,6 +81,7 @@ fn set_hud_options(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, E
     let args: HeadsUpDisplayOptionsView =
         decode_wire_arguments(METHOD_APPLICATION_SET_HUD_OPTIONS, request)?;
     ws.shell.hud_options = args;
+    ws.shell.status_text = format!("HUD enabled={}", ws.shell.hud_options.enabled);
     encode_wire_reply(&ws.shell.hud_options)
 }
 
@@ -90,19 +98,23 @@ fn list_themes(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
         .themes
         .list()
         .into_iter()
-        .map(|t| ThemeSummary {
-            name: t.label.clone(),
-            kind: if t.dark {
-                "dark".into()
-            } else {
-                "light".into()
-            },
-            active: t.id == active_id,
-        })
+        .map(|t| theme_summary(t, active_id))
         .collect();
     encode_wire_reply(&ListThemesResult {
         themes: Some(themes),
     })
+}
+
+fn theme_summary(theme: &ThemeDefinition, active_id: &str) -> ThemeSummary {
+    ThemeSummary {
+        name: theme.label.clone(),
+        kind: theme_kind(theme.dark),
+        active: theme.id == active_id,
+    }
+}
+
+fn theme_kind(dark: bool) -> String {
+    if dark { "dark".into() } else { "light".into() }
 }
 
 fn active_theme(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
@@ -112,38 +124,101 @@ fn active_theme(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
         .active()
         .map(|t| (t.label.clone(), t.dark))
         .unwrap_or_else(|| ("Dark".into(), true));
-    let mut colors = BTreeMap::new();
-    colors.insert(
-        "surface".into(),
-        if dark {
-            "#1E1F22".into()
-        } else {
-            "#F7F8FA".into()
-        },
-    );
-    colors.insert(
-        "text".into(),
-        if dark {
-            "#E6E8EC".into()
-        } else {
-            "#1A1D21".into()
-        },
-    );
+    let colors = theme_palette(dark);
     encode_wire_reply(&ThemeView {
         name,
-        kind: if dark { "dark".into() } else { "light".into() },
+        kind: theme_kind(dark),
         colors: Some(colors),
     })
 }
 
+fn theme_palette(dark: bool) -> BTreeMap<String, String> {
+    let (surface, text) = if dark {
+        ("#1E1F22", "#E6E8EC")
+    } else {
+        ("#F7F8FA", "#1A1D21")
+    };
+    BTreeMap::from([
+        ("surface".into(), surface.into()),
+        ("text".into(), text.into()),
+    ])
+}
+
 fn list_fonts() -> Result<Vec<u8>, Error> {
-    let faces = vec![FontFace {
-        family: "Noto Sans".into(),
-        style: "Regular".into(),
-        source: "embedded".into(),
-        path: String::new(),
-    }];
+    let mut faces = discover_font_faces();
+    if faces.is_empty() {
+        faces.push(FontFace {
+            family: "Noto Sans".into(),
+            style: "Regular".into(),
+            source: "embedded".into(),
+            path: String::new(),
+        });
+    }
     encode_wire_reply(&ListFontsResult { faces: Some(faces) })
+}
+
+fn discover_font_faces() -> Vec<FontFace> {
+    let mut faces = Vec::new();
+    for (dir, source) in candidate_font_dirs() {
+        scan_font_dir(&dir, source, &mut faces, 64);
+        if faces.len() >= 64 {
+            break;
+        }
+    }
+    faces.sort_by(|a, b| a.family.cmp(&b.family).then_with(|| a.path.cmp(&b.path)));
+    faces
+}
+
+fn candidate_font_dirs() -> Vec<(PathBuf, &'static str)> {
+    let mut dirs = vec![(PathBuf::from("packaging/resources/fonts"), "bundled")];
+    if let Ok(extra) = std::env::var("OBK_FONT_DIR")
+        && !extra.trim().is_empty()
+    {
+        dirs.push((PathBuf::from(extra), "configured"));
+    }
+    for sys in [
+        "/usr/share/fonts",
+        "/usr/local/share/fonts",
+        "/Library/Fonts",
+        "/System/Library/Fonts",
+        "C:\\Windows\\Fonts",
+    ] {
+        dirs.push((PathBuf::from(sys), "system"));
+    }
+    dirs
+}
+
+fn scan_font_dir(dir: &Path, source: &str, out: &mut Vec<FontFace>, limit: usize) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut paths: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
+    paths.sort();
+    for path in paths {
+        if out.len() >= limit {
+            return;
+        }
+        if path.is_dir() {
+            scan_font_dir(&path, source, out, limit);
+        } else if let Some(face) = font_face_from_path(&path, source) {
+            out.push(face);
+        }
+    }
+}
+
+fn font_face_from_path(path: &Path, source: &str) -> Option<FontFace> {
+    let ext = path.extension()?.to_str()?.to_ascii_lowercase();
+    if !matches!(ext.as_str(), "ttf" | "otf" | "ttc") {
+        return None;
+    }
+    let stem = path.file_stem()?.to_str()?;
+    let (family, style) = stem.split_once('-').unwrap_or((stem, "Regular"));
+    Some(FontFace {
+        family: family.replace('_', " "),
+        style: style.to_owned(),
+        source: source.to_owned(),
+        path: path.to_string_lossy().into_owned(),
+    })
 }
 
 fn try_options(
@@ -172,7 +247,16 @@ fn get_option_group(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Erro
         group: args.group.clone(),
         ..Default::default()
     };
-    match args.group.as_str() {
+    fill_option_group(ws, &args.group, &mut view)?;
+    encode_wire_reply(&view)
+}
+
+fn fill_option_group(
+    ws: &WorkspaceState,
+    group: &str,
+    view: &mut OptionGroupView,
+) -> Result<(), Error> {
+    match group {
         OPTION_GROUP_GENERAL => view.general = Some(Box::new(ws.shell.general_options.clone())),
         OPTION_GROUP_DISPLAY => view.display = Some(Box::new(ws.shell.display_options.clone())),
         OPTION_GROUP_SKETCH => view.sketch = Some(Box::new(ws.shell.sketch_options.clone())),
@@ -184,7 +268,7 @@ fn get_option_group(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Erro
             )));
         }
     }
-    encode_wire_reply(&view)
+    Ok(())
 }
 
 fn set_option_group(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -196,7 +280,7 @@ fn set_option_group(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, 
 fn apply_option_group(ws: &mut WorkspaceState, view: OptionGroupView) -> Result<(), Error> {
     match view.group.as_str() {
         OPTION_GROUP_GENERAL => ws.shell.general_options = require_group(view.general, "general")?,
-        OPTION_GROUP_DISPLAY => ws.shell.display_options = require_group(view.display, "display")?,
+        OPTION_GROUP_DISPLAY => apply_display_group(ws, require_group(view.display, "display")?),
         OPTION_GROUP_SKETCH => ws.shell.sketch_options = require_group(view.sketch, "sketch")?,
         OPTION_GROUP_PART => ws.shell.part_options = require_group(view.part, "part")?,
         OPTION_GROUP_SAVE => ws.shell.save_options = require_group(view.save, "save")?,
@@ -207,6 +291,14 @@ fn apply_option_group(ws: &mut WorkspaceState, view: OptionGroupView) -> Result<
         }
     }
     Ok(())
+}
+
+fn apply_display_group(ws: &mut WorkspaceState, display: DisplayOptionsView) {
+    let target = display.color_scheme.trim().to_ascii_lowercase();
+    if !target.is_empty() {
+        let _ = ws.preferences_mut().themes.set_active(&target);
+    }
+    ws.shell.display_options = display;
 }
 
 fn require_group<T>(payload: Option<Box<T>>, name: &str) -> Result<T, Error> {

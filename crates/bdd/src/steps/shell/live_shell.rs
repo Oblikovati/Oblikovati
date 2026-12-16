@@ -207,6 +207,10 @@ fn then_calculated_properties_displayed(world: &mut BddWorld) {
 #[then("the solid remains highlighted behind the dialog")]
 fn then_solid_highlighted_behind_dialog(world: &mut BddWorld) {
     capture_and_verify_vulkan_frame(world, "body-properties-updated");
+    assert!(
+        world.shell.last_capture_path.is_some(),
+        "expected verified Vulkan capture path after body properties update"
+    );
 }
 
 #[when("the user chooses Cancel")]

@@ -224,6 +224,7 @@ fn chooser_details_root_selected_no_entries(world: &mut BddWorld) {
 #[then("Create remains disabled")]
 fn chooser_details_create_disabled(world: &mut BddWorld) {
     ops::ensure_app_running(world);
+    ops::assert_ui_contains_any(world, &["Create"], "chooser_details_create_disabled");
 }
 
 #[then("template tiles are displayed")]

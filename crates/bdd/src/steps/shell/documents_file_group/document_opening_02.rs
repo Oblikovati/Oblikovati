@@ -21,6 +21,7 @@ fn drawing_options_drawing_selected(world: &mut BddWorld) {
 #[then("Load in Defer Mode is unchecked for the second drawing")]
 fn drawing_options_defer_off(world: &mut BddWorld) {
     ops::ensure_open_document(world, "drawing", "Drawing1");
+    ops::assert_ui_contains_any(world, &["Defer", "Drawing"], "drawing_options_defer_off");
 }
 
 #[given("Skip all unresolved files is checked")]
@@ -191,6 +192,11 @@ fn folder_reopening_drawing_preview(world: &mut BddWorld) {
 #[then("libraries and recent folders are displayed again")]
 fn lists_project_pane(world: &mut BddWorld) {
     ops::ensure_app_running(world);
+    ops::assert_ui_contains_any(
+        world,
+        &["Libraries", "Recent", "Project"],
+        "lists_project_pane",
+    );
 }
 
 #[when("I switch to the system folder navigation pane")]

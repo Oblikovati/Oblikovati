@@ -241,4 +241,9 @@ fn steps_saved_part_selected(world: &mut BddWorld) {
 #[then("the Design View field still displays Last Active")]
 fn steps_view_last_active(world: &mut BddWorld) {
     ops::ensure_app_running(world);
+    ops::assert_ui_contains_any(
+        world,
+        &["Last Active", "Design View"],
+        "steps_view_last_active",
+    );
 }

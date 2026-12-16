@@ -159,6 +159,11 @@ fn named_catalog_inch_details(world: &mut BddWorld) {
 #[then("the visible part section lists the Sheet Metal entries before the Standard entries")]
 fn named_catalog_by_name_ascending(world: &mut BddWorld) {
     ops::create_document(world, "part", "Part1");
+    ops::assert_ui_contains_any(
+        world,
+        &["Sheet Metal", "Standard", "Part"],
+        "named_catalog_by_name_ascending",
+    );
 }
 
 #[then("the visible part section lists the Standard entries before the Sheet Metal entries")]

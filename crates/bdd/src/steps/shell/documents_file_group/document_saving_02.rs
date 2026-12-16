@@ -42,6 +42,11 @@ fn dialog_navigation_no_list_selection(world: &mut BddWorld) {
 #[then("the file list displays rows with name, modification date, type and size columns")]
 fn dialog_navigation_details_columns(world: &mut BddWorld) {
     ops::ensure_app_running(world);
+    ops::assert_ui_contains_any(
+        world,
+        &["Name", "Type", "Size", "Details"],
+        "dialog_navigation_details_columns",
+    );
 }
 
 #[when("I activate the file-list view control")]

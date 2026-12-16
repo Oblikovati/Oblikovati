@@ -79,6 +79,11 @@ fn block_part(world: &mut BddWorld) {
 #[then("the Origin folder remains expanded with its direct reference rows visible")]
 fn origin_rows_shown(world: &mut BddWorld) {
     ops::ensure_part_with_browser(world);
+    ops::assert_ui_contains_any(
+        world,
+        &["Origin", "XY Plane", "Center Point"],
+        "origin_rows_shown",
+    );
 }
 
 #[given("its browser has expanded representation, origin and extrusion branches")]
@@ -136,6 +141,7 @@ fn named_extrusion(world: &mut BddWorld) {
 #[then("the normal hierarchy remains visible")]
 fn normal_tree(world: &mut BddWorld) {
     ops::ensure_part_with_browser(world);
+    ops::assert_ui_contains_any(world, &["Model", "Origin", "Extrusion"], "normal_tree");
 }
 
 #[when("I open browser search and enter \"Extrusion\"")]

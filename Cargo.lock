@@ -2843,34 +2843,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "oblikovati-bdd-legacy"
-version = "0.1.0"
-dependencies = [
- "cucumber",
- "futures",
- "imgui",
- "oblikovati-api",
- "oblikovati-automation",
- "oblikovati-drawing",
- "oblikovati-gui",
- "oblikovati-head",
- "oblikovati-martensite",
- "oblikovati-model",
- "oblikovati-persistence",
- "oblikovati-session",
- "oblikovati-solve",
- "oblikovati-viewport",
- "png 0.17.16",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tempfile",
- "x11-dl",
- "x11rb",
- "xml",
-]
-
-[[package]]
 name = "oblikovati-build"
 version = "0.1.0"
 dependencies = [

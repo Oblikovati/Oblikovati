@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Declarative application shell & chrome panel lifecycle and AccessKit semantics on
-//! [`DesktopRuntime`] (#4307).
+//! Declarative application shell & chrome panel lifecycle, workspace mutation dispatch,
+//! and AccessKit semantics on [`DesktopRuntime`] (#4307).
 
 use super::DesktopRuntime;
-use oblikovati_command_core::PropertyPanelSpec;
+use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
+use oblikovati_foundation::DocumentKind;
 use oblikovati_gui::{ShellPanelAction, ShellPanelKind};
-use oblikovati_workspace::DocumentFiles;
+use oblikovati_workspace::{DocumentFiles, UiScale};
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 const SHELL_PANEL_NODE: accesskit::NodeId = accesskit::NodeId(510);
@@ -24,10 +25,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// rt.open_shell_panel(ShellPanelKind::ApplicationOptions);
     /// ```
     pub fn open_shell_panel(&mut self, kind: ShellPanelKind) -> ShellPanelAction {
-        let spec = PropertyPanelSpec::new(kind.command_id(), kind.title());
-        self.shell.open_property_panel(spec);
+        self.shell.open_shell_panel(kind);
         let action = self.shell_panels.open(kind);
         self.status_message = kind.status_prompt().to_owned();
+        self.workspace.set_status_text(&self.status_message);
         action
     }
 
@@ -45,6 +46,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub fn select_shell_panel_tab(&mut self, tab: &str) -> Option<ShellPanelAction> {
         let action = self.shell_panels.select_tab(tab)?;
         self.status_message = format!("Selected tab {tab}");
+        self.workspace.set_status_text(&self.status_message);
         Some(action)
     }
 
@@ -61,7 +63,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.shell_panels.set_filter(query);
     }
 
-    /// Commit pending edits on the active declarative shell panel.
+    /// Commit pending edits on the active declarative shell panel and dispatch workspace mutations.
     ///
     /// # Example
     /// ```no_run
@@ -75,7 +77,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub fn apply_shell_panel(&mut self) -> Option<ShellPanelAction> {
         let action = self.shell_panels.apply()?;
         if let Some(kind) = self.shell_panels.active_panel() {
-            self.status_message = format!("Applied {}", kind.title());
+            let summary = self.dispatch_shell_panel_apply(kind);
+            self.status_message = summary;
+            self.workspace.set_status_text(&self.status_message);
         }
         Some(action)
     }
@@ -91,8 +95,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn cancel_shell_panel(&mut self) -> ShellPanelAction {
         let action = self.shell_panels.cancel();
-        self.shell.close_property_panel();
+        self.shell.close_shell_panel();
         self.status_message = "Ready".into();
+        self.workspace.set_status_text(&self.status_message);
         action
     }
 
@@ -122,6 +127,104 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.shell_panels.active_prompt()
     }
 
+    fn dispatch_shell_panel_apply(&mut self, kind: ShellPanelKind) -> String {
+        let spec = self.shell.property_panel().spec().cloned();
+        let spec_ref = spec.as_ref();
+        match kind {
+            ShellPanelKind::HomeNewDocument => self.apply_home_new_document(spec_ref),
+            ShellPanelKind::DocumentSettings => self.apply_document_settings(spec_ref),
+            ShellPanelKind::ApplicationOptions | ShellPanelKind::ThemeColorScheme => {
+                self.apply_theme_options(kind, spec_ref)
+            }
+            ShellPanelKind::RibbonCustomization => self.apply_ribbon_customization(spec_ref),
+            ShellPanelKind::WindowLayoutDocking => self.apply_window_layout(spec_ref),
+            ShellPanelKind::CommandSearch => self.apply_command_search(spec_ref),
+            _ => format!("Applied {}", kind.title()),
+        }
+    }
+
+    fn apply_home_new_document(&mut self, spec: Option<&PropertyPanelSpec>) -> String {
+        let kind_str = spec_choice(spec, "document_kind").unwrap_or("Part");
+        let kind = match kind_str {
+            "Assembly" => DocumentKind::Assembly,
+            "Drawing" => DocumentKind::Drawing,
+            _ => DocumentKind::Part,
+        };
+        let name = spec_text(spec, "document_name").unwrap_or("Part1");
+        let _ = self
+            .workspace
+            .create_document(kind, name, &self.version, &mut self.guids);
+        format!("Created {kind_str} {name}")
+    }
+
+    fn apply_document_settings(&mut self, spec: Option<&PropertyPanelSpec>) -> String {
+        let opts = &mut self.workspace.preferences_mut().options;
+        if let Some(unit) = spec_choice(spec, "length_unit") {
+            opts.default_length_unit = unit.to_owned();
+        }
+        if let Some(angle) = spec_choice(spec, "angle_unit") {
+            opts.default_angle_unit = angle.to_owned();
+        }
+        if let Some(auto) = spec_toggle(spec, "auto_recompute") {
+            opts.auto_recompute_downstream = auto;
+        }
+        format!(
+            "Applied Document Settings ({}/{})",
+            opts.default_length_unit, opts.default_angle_unit
+        )
+    }
+
+    fn apply_theme_options(
+        &mut self,
+        kind: ShellPanelKind,
+        spec: Option<&PropertyPanelSpec>,
+    ) -> String {
+        if let Some(theme) = spec_choice(spec, "theme") {
+            let _ = self
+                .workspace
+                .preferences_mut()
+                .themes
+                .set_active(&theme.to_ascii_lowercase());
+        }
+        format!("Applied {}", kind.title())
+    }
+
+    fn apply_ribbon_customization(&mut self, spec: Option<&PropertyPanelSpec>) -> String {
+        if let Some(tips) = spec_toggle(spec, "show_key_tips") {
+            self.shell.set_show_key_tips(tips);
+        }
+        "Applied Customize Ribbon".into()
+    }
+
+    fn apply_window_layout(&mut self, spec: Option<&PropertyPanelSpec>) -> String {
+        if let Some(raw) = spec_choice(spec, "ui_scale")
+            && let Ok(factor) = raw.parse::<f64>()
+            && let Ok(scale) = UiScale::new(factor)
+        {
+            self.workspace.preferences_mut().ui_scale = scale;
+        }
+        if let Some(show) = spec_toggle(spec, "show_browser") {
+            self.shell.model_browser_declarative_mut().set_open(show);
+        }
+        "Applied Window Layout & Docking".into()
+    }
+
+    fn apply_command_search(&self, spec: Option<&PropertyPanelSpec>) -> String {
+        let query = spec_text(spec, "query")
+            .filter(|q| !q.is_empty())
+            .unwrap_or_else(|| self.shell_panels.filter_query());
+        let args = oblikovati_api::wire::SearchCommandsArgs {
+            query: query.to_owned(),
+        };
+        let hits = self
+            .workspace
+            .catalog()
+            .search(&args)
+            .commands
+            .map_or(0, |c| c.len());
+        format!("Command Search ({query:?}): {hits} matches")
+    }
+
     #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
     pub(super) fn append_shell_accessibility_nodes(
         &self,
@@ -137,6 +240,39 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some((_, root)) = tree.nodes.first_mut() {
             root.push_child(SHELL_PANEL_NODE);
         }
+    }
+}
+
+fn find_control<'a>(spec: Option<&'a PropertyPanelSpec>, id: &str) -> Option<&'a PanelControlSpec> {
+    spec?.sections.iter().flat_map(|s| &s.controls).find(|c| {
+        matches!(
+            c,
+            PanelControlSpec::EnumChoice { id: cid, .. }
+                | PanelControlSpec::Toggle { id: cid, .. }
+                | PanelControlSpec::TextInput { id: cid, .. }
+                if cid == id
+        )
+    })
+}
+
+fn spec_choice<'a>(spec: Option<&'a PropertyPanelSpec>, id: &str) -> Option<&'a str> {
+    match find_control(spec, id)? {
+        PanelControlSpec::EnumChoice { selected, .. } => Some(selected.as_str()),
+        _ => None,
+    }
+}
+
+fn spec_toggle(spec: Option<&PropertyPanelSpec>, id: &str) -> Option<bool> {
+    match find_control(spec, id)? {
+        PanelControlSpec::Toggle { checked, .. } => Some(*checked),
+        _ => None,
+    }
+}
+
+fn spec_text<'a>(spec: Option<&'a PropertyPanelSpec>, id: &str) -> Option<&'a str> {
+    match find_control(spec, id)? {
+        PanelControlSpec::TextInput { value, .. } => Some(value.as_str()),
+        _ => None,
     }
 }
 

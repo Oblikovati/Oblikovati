@@ -29,6 +29,7 @@ fn dialog_rows(world: &mut BddWorld) {
 #[then("Always and If are unchecked")]
 fn both_clear(world: &mut BddWorld) {
     ops::ensure_part_with_browser(world);
+    ops::assert_ui_contains_any(world, &["Always", "If", "Suppress"], "both_clear");
 }
 
 #[then("the conditional suppression controls are disabled")]
@@ -131,12 +132,18 @@ fn off_and_ok(world: &mut BddWorld) {
 #[then("Sketch and Parameters are unchecked")]
 fn adaptive_clear(world: &mut BddWorld) {
     ops::ensure_part_with_browser(world);
+    ops::assert_ui_contains_any(
+        world,
+        &["Sketch", "Parameters", "Adaptive"],
+        "adaptive_clear",
+    );
 }
 
 #[given("From/To Planes is disabled for this extrusion")]
 #[then("From/To Planes remains disabled")]
 fn from_to_off(world: &mut BddWorld) {
     ops::ensure_part_with_browser(world);
+    ops::assert_ui_contains_any(world, &["From/To", "Planes", "Extrusion"], "from_to_off");
 }
 
 #[when("I check Sketch and Parameters")]

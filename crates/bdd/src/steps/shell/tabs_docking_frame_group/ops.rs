@@ -1,85 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Real black-box wire RPC, AccessKit, and native OS input helpers for tabs, docking, home/recent,
-//! QAT, and main window frame steps.
+//! Tabs, docking, home/recent, QAT, and frame helpers delegating shared operations to
+//! [`crate::steps::shell::shared`].
 
-use crate::{a11y::collect_accessible_text, world::BddWorld};
-use oblikovati_api::wire::{
-    ActivateViewTabArgs, CloseViewTabArgs, CreateDocumentArgs, OpenDocumentArgs,
-    SetDockableWindowVisibleArgs, ViewTabInfo,
+pub(super) use crate::steps::shell::shared::{
+    assert_ui_absent, assert_ui_contains_any, click_control, double_click_control,
+    ensure_open_document, list_documents, open_fixture_doc as open_fixture, right_click_control,
+    tap_key,
 };
-
-pub(super) fn ensure_app_running(world: &mut BddWorld) {
-    if world.process.is_none() {
-        world
-            .launch_app(&[])
-            .expect("launch live oblikovati window");
-    }
-    let version = world
-        .client()
-        .expect("wire client")
-        .application()
-        .api_version()
-        .expect("application.apiVersion should succeed");
-    assert!(
-        !version.version.is_empty(),
-        "expected non-empty API version"
-    );
-}
-
-pub(super) fn create_document(world: &mut BddWorld, doc_type: &str, name: &str) -> u64 {
-    ensure_app_running(world);
-    let info = world
-        .client()
-        .expect("wire client")
-        .documents()
-        .create(&CreateDocumentArgs {
-            type_: doc_type.to_owned(),
-            name: name.to_owned(),
-            ..Default::default()
-        })
-        .expect("documents.create should succeed");
-    world.shell.active_document_id = Some(info.id);
-    world.shell.active_document_name = Some(info.name);
-    info.id
-}
-
-pub(super) fn ensure_open_document(world: &mut BddWorld, doc_type: &str, name: &str) -> u64 {
-    ensure_app_running(world);
-    let docs = world
-        .client()
-        .expect("wire client")
-        .documents()
-        .list()
-        .expect("documents.list")
-        .documents
-        .unwrap_or_default();
-    if let Some(doc) = docs.iter().find(|d| d.active).or_else(|| docs.first()) {
-        world.shell.active_document_id = Some(doc.id);
-        world.shell.active_document_name = Some(doc.name.clone());
-        return doc.id;
-    }
-    create_document(world, doc_type, name)
-}
-
-pub(super) fn open_fixture(world: &mut BddWorld, relative: &str) -> u64 {
-    ensure_app_running(world);
-    let staged = world
-        .copy_pinned_fixture(relative)
-        .expect("copy pinned fixture");
-    let info = world
-        .client()
-        .expect("wire client")
-        .documents()
-        .open(&OpenDocumentArgs {
-            full_document_name: staged.to_string_lossy().into_owned(),
-            visible: true,
-            ..Default::default()
-        })
-        .expect("documents.open should succeed");
-    world.shell.active_document_id = Some(info.id);
-    world.shell.active_document_name = Some(info.name);
-    info.id
-}
+use crate::world::BddWorld;
+use oblikovati_api::wire::{
+    ActivateViewTabArgs, CloseViewTabArgs, SetDockableWindowVisibleArgs, ViewTabInfo,
+};
 
 pub(super) fn list_tabs(world: &BddWorld) -> Vec<ViewTabInfo> {
     world
@@ -138,30 +69,6 @@ pub(super) fn set_dockable_visible(world: &mut BddWorld, id: &str, visible: bool
         .expect("dockableWindows.setVisible should succeed");
 }
 
-pub(super) fn click_control(world: &mut BddWorld, label: &str) {
-    world
-        .click_widget(label)
-        .unwrap_or_else(|err| panic!("click control {label:?}: {err}"));
-}
-
-pub(super) fn right_click_control(world: &mut BddWorld, label: &str) {
-    world
-        .right_click_widget(label)
-        .unwrap_or_else(|err| panic!("right-click control {label:?}: {err}"));
-}
-
-pub(super) fn double_click_control(world: &mut BddWorld, label: &str) {
-    world
-        .double_click_widget(label)
-        .unwrap_or_else(|err| panic!("double-click control {label:?}: {err}"));
-}
-
-pub(super) fn tap_key(world: &mut BddWorld, key: &str) {
-    world
-        .tap_key(key)
-        .unwrap_or_else(|err| panic!("tap key {key:?}: {err}"));
-}
-
 pub(super) fn assert_tab_count_at_least(world: &BddWorld, min: usize, context: &str) {
     let tabs = list_tabs(world);
     assert!(
@@ -201,35 +108,9 @@ pub(super) fn assert_dockable_windows_available(world: &BddWorld, context: &str)
 }
 
 pub(super) fn assert_active_doc_open(world: &BddWorld, context: &str) {
-    let docs = world
-        .client()
-        .expect("wire client")
-        .documents()
-        .list()
-        .expect("documents.list should succeed")
-        .documents
-        .unwrap_or_default();
+    let docs = list_documents(world);
     assert!(
         !docs.is_empty(),
         "{context}: expected at least one open document"
-    );
-}
-
-pub(super) fn assert_ui_contains_any(world: &BddWorld, terms: &[&str], context: &str) {
-    let nodes = world.query_widgets().expect("query AccessKit widgets");
-    let text = collect_accessible_text(&nodes).to_lowercase();
-    let matched = terms.iter().any(|term| text.contains(&term.to_lowercase()));
-    assert!(
-        matched,
-        "{context}: expected one of {terms:?} in accessible UI tree, got {text:?}"
-    );
-}
-
-pub(super) fn assert_ui_absent(world: &BddWorld, term: &str, context: &str) {
-    let nodes = world.query_widgets().expect("query AccessKit widgets");
-    let text = collect_accessible_text(&nodes).to_lowercase();
-    assert!(
-        !text.contains(&term.to_lowercase()),
-        "{context}: expected {term:?} to be absent from accessible UI tree"
     );
 }

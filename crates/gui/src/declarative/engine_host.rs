@@ -6,7 +6,7 @@ use super::{
     BrowserFeatureRow, CatalogCommandSearch, DeclarativeCommandWindow, DeclarativeCustomize,
     DeclarativeGuiEvent, DeclarativeModelBrowser, DeclarativeQuickAccess, DeclarativeRibbon,
     DeclarativeSoftwareUpdate, EngineDeclarativeDocks, GenericPropertyPanel, PropertyPanelEvent,
-    SoftwareUpdateSnapshot,
+    ShellPanelKind, SoftwareUpdateSnapshot,
 };
 use crate::{GuiFrameEngine, GuiFrameOutput, GuiFrameRequest, GuiInputEvent};
 use imgui::{Key, Ui};
@@ -47,6 +47,7 @@ impl EngineDeclarativeDocks {
             customize: DeclarativeCustomize::default(),
             show_key_tips: false,
             customize_open: false,
+            active_shell_panel: None,
             standalone_repl: CommandRepl::new(CommandCatalog::new()),
             pending_events: Vec::new(),
         }
@@ -235,6 +236,25 @@ impl GuiFrameEngine {
 
     pub fn open_software_update(&mut self) {
         self.declarative.software_update.set_open(true);
+    }
+
+    /// Open a declarative application shell panel with its populated [`PropertyPanelSpec`].
+    pub fn open_shell_panel(&mut self, kind: ShellPanelKind) {
+        self.declarative.active_shell_panel = Some(kind);
+        self.declarative
+            .property_panel
+            .open(kind.build_panel_spec());
+    }
+
+    /// Close the active declarative application shell panel.
+    pub fn close_shell_panel(&mut self) {
+        self.declarative.active_shell_panel = None;
+        self.declarative.property_panel.close();
+    }
+
+    /// Return the currently open declarative application shell panel, if any.
+    pub fn active_shell_panel(&self) -> Option<ShellPanelKind> {
+        self.declarative.active_shell_panel
     }
 
     pub fn ribbon_declarative_mut(&mut self) -> &mut DeclarativeRibbon {

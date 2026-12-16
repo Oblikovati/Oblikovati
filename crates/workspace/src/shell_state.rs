@@ -57,6 +57,7 @@ pub(crate) struct ShellHostState {
     pub(crate) sketch_options: SketchOptionsView,
     pub(crate) part_options: PartOptionsView,
     pub(crate) save_options: SaveOptionsView,
+    pub(crate) active_locale: String,
     pub(crate) status_text: String,
     pub(crate) object_visibility: ObjectVisibilityView,
     pub(crate) workspace_layout: WorkspaceLayoutSpec,
@@ -74,6 +75,12 @@ pub(crate) struct ShellHostState {
 
 impl Default for ShellHostState {
     fn default() -> Self {
+        Self::with_defaults()
+    }
+}
+
+impl ShellHostState {
+    fn with_defaults() -> Self {
         Self {
             hud_options: default_hud_options(),
             display_mode_options: DisplayModeOptionsView::default(),
@@ -84,6 +91,7 @@ impl Default for ShellHostState {
             sketch_options: default_sketch_options(),
             part_options: default_part_options(),
             save_options: default_save_options(),
+            active_locale: detect_system_locale(),
             status_text: "Ready".into(),
             object_visibility: default_object_visibility(),
             workspace_layout: WorkspaceLayoutSpec::default(),
@@ -99,37 +107,84 @@ impl Default for ShellHostState {
             document_sketch_settings: BTreeMap::new(),
         }
     }
-}
 
-impl ShellHostState {
+    pub(crate) fn update_window_frame(&mut self, width: i64, height: i64) {
+        if width > 0 && height > 0 {
+            self.window_frame.width = width;
+            self.window_frame.height = height;
+        }
+    }
+
+    pub(crate) fn live_window_frame(&self, active_doc_name: Option<&str>) -> ViewFrameInfo {
+        let mut frame = self.window_frame.clone();
+        frame.caption = match active_doc_name {
+            Some(name) if !name.is_empty() => format!("Oblikovati - {name}"),
+            _ => "Oblikovati".into(),
+        };
+        frame
+    }
+
     pub(crate) fn environment_infos(&self, active_env: Environment) -> Vec<EnvironmentInfo> {
         let parallel_active = self.active_parallel_env.is_some();
         let mut out: Vec<EnvironmentInfo> = self
             .registered_environments
             .iter()
-            .map(|(env, name)| EnvironmentInfo {
-                environment: *env,
-                id: String::new(),
-                name: name.clone(),
-                exit_label: String::new(),
-                icon_svg: String::new(),
-                ribbons: None,
-                active: !parallel_active && *env == active_env,
-            })
+            .map(|(env, name)| base_env_info(*env, name, !parallel_active && *env == active_env))
             .collect();
         for spec in &self.parallel_environments {
-            out.push(EnvironmentInfo {
-                environment: BASE_ENVIRONMENT,
-                id: spec.id.clone(),
-                name: spec.display_name.clone(),
-                exit_label: spec.exit_label.clone(),
-                icon_svg: spec.icon_svg.clone(),
-                ribbons: spec.ribbons.clone(),
-                active: self.active_parallel_env.as_deref() == Some(spec.id.as_str()),
-            });
+            let active = self.active_parallel_env.as_deref() == Some(spec.id.as_str());
+            out.push(parallel_env_info(spec, active));
         }
         out
     }
+}
+
+fn base_env_info(environment: Environment, name: &str, active: bool) -> EnvironmentInfo {
+    EnvironmentInfo {
+        environment,
+        id: String::new(),
+        name: name.to_owned(),
+        exit_label: String::new(),
+        icon_svg: String::new(),
+        ribbons: None,
+        active,
+    }
+}
+
+fn parallel_env_info(spec: &EnvironmentSpec, active: bool) -> EnvironmentInfo {
+    EnvironmentInfo {
+        environment: BASE_ENVIRONMENT,
+        id: spec.id.clone(),
+        name: spec.display_name.clone(),
+        exit_label: spec.exit_label.clone(),
+        icon_svg: spec.icon_svg.clone(),
+        ribbons: spec.ribbons.clone(),
+        active,
+    }
+}
+
+pub(crate) fn detect_system_locale() -> String {
+    for key in ["LC_ALL", "LC_MESSAGES", "LANG"] {
+        if let Ok(raw) = std::env::var(key)
+            && let Some(tag) = normalize_locale_tag(&raw)
+        {
+            return tag;
+        }
+    }
+    "en-US".into()
+}
+
+fn normalize_locale_tag(raw: &str) -> Option<String> {
+    let base = raw
+        .trim()
+        .split(['.', '@'])
+        .next()
+        .unwrap_or("")
+        .replace('_', "-");
+    if base.is_empty() || base.eq_ignore_ascii_case("C") || base.eq_ignore_ascii_case("POSIX") {
+        return None;
+    }
+    Some(base)
 }
 
 fn default_hud_options() -> HeadsUpDisplayOptionsView {

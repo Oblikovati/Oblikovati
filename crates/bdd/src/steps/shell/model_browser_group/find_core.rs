@@ -182,6 +182,7 @@ fn extrusion_criterion(world: &mut BddWorld) {
 #[then("And is selected")]
 fn and_chosen(world: &mut BddWorld) {
     ops::ensure_part_with_browser(world);
+    ops::assert_ui_contains_any(world, &["And", "Features", "Find"], "and_chosen");
 }
 
 #[when("I choose Type equals Fillet and click Add to list")]

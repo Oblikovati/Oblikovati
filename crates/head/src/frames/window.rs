@@ -81,6 +81,7 @@ pub trait HeadWindow {
     }
     fn set_software_update_snapshot(&mut self, _: oblikovati_gui::SoftwareUpdateSnapshot) {}
     fn open_software_update_modal(&mut self) {}
+    fn open_shell_panel(&mut self, _: oblikovati_gui::ShellPanelKind) {}
     fn take_declarative_events(&mut self) -> Vec<oblikovati_gui::DeclarativeGuiEvent> {
         Vec::new()
     }

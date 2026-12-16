@@ -179,7 +179,7 @@ fn steps_document_remains_open(world: &mut BddWorld) {
 fn steps_prompt_shows_frequency(world: &mut BddWorld) {
     ops::assert_ui_contains_any(
         world,
-        &["prompt", "\\\"Always", "show"],
+        &["Always show this message", "Always", "prompt"],
         "steps_prompt_shows_frequency",
     );
 }
