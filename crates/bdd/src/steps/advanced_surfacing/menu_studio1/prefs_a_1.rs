@@ -110,7 +110,7 @@ fn then_interface_drawn_dark(world: &mut BddWorld) {
 }
 
 #[given(
-    regex = r#"^(the .+ tool|a custom .+|.+ theme|.+ workspace|.+ marking menu|Symmetry Plane Align|Symmetric Fillet) is active$"#
+    regex = r#"^(the .+ tool|a custom .+|.+ theme|(?:the )?(?:Surface|Surfacing|Studio|Modeling|Part|Custom|Default) workspace|.+ marking menu|Symmetry Plane Align|Symmetric Fillet) is active$"#
 )]
 fn given_named_theme_or_workspace_active(world: &mut BddWorld, name: String) {
     ensure_surface_patch(world, "SymPatch");

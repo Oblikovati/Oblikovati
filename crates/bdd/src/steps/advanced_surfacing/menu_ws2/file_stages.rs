@@ -38,11 +38,6 @@ fn when_open_it(world: &mut BddWorld) {
     click_ui(world, "OK");
 }
 
-#[when("I choose Open")]
-fn when_choose_open(world: &mut BddWorld) {
-    click_ui(world, "OK");
-}
-
 #[then("two stages open, one per file")]
 fn then_two_stages_open(world: &mut BddWorld) {
     assert_documents_open(world, 1);

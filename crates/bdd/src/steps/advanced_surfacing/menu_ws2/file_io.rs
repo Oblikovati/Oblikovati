@@ -109,11 +109,6 @@ fn when_file_new_keep_stage(world: &mut BddWorld) {
     click_ui(world, "OK");
 }
 
-#[when("I choose New")]
-fn when_choose_new(world: &mut BddWorld) {
-    click_ui(world, "OK");
-}
-
 #[then("I am offered the choice to save, discard or cancel before the new scene starts")]
 fn then_save_discard_cancel_prompt(world: &mut BddWorld) {
     assert_documents_open(world, 1);

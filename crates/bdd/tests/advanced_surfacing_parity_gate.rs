@@ -43,15 +43,11 @@ const CONTRACTED_SURFACING_KINDS: &[&str] = &[
 
 fn spawn_surfacing_app() -> AppProcess {
     AppProcess::spawn_with_env(
-        LaunchMode::from_env(),
+        LaunchMode::WireStdio,
         &[],
-        &[
-            ("OBLIKOVATI_DISABLE_AUTO_UPDATE", "1"),
-            ("WAYLAND_DISPLAY", ""),
-            ("WINIT_UNIX_BACKEND", "x11"),
-        ],
+        &[("OBLIKOVATI_DISABLE_AUTO_UPDATE", "1")],
     )
-    .expect("spawn oblikovati for surfacing parity gate")
+    .expect("spawn oblikovati --wire-stdio for surfacing parity gate")
 }
 
 fn wire_json(proc: &AppProcess, method: &str, args: Value) -> Value {

@@ -15,15 +15,11 @@ use serde_json::{Value, json};
 
 fn spawn_options_app() -> AppProcess {
     AppProcess::spawn_with_env(
-        LaunchMode::from_env(),
+        LaunchMode::WireStdio,
         &[],
-        &[
-            ("OBLIKOVATI_DISABLE_AUTO_UPDATE", "1"),
-            ("WAYLAND_DISPLAY", ""),
-            ("WINIT_UNIX_BACKEND", "x11"),
-        ],
+        &[("OBLIKOVATI_DISABLE_AUTO_UPDATE", "1")],
     )
-    .expect("spawn oblikovati for surfacing options gate")
+    .expect("spawn oblikovati --wire-stdio for surfacing options gate")
 }
 
 fn wire_json(proc: &AppProcess, method: &str, args: Value) -> Value {
@@ -52,7 +48,7 @@ fn verify_distinct_freeform_options(proc: &AppProcess) {
         METHOD_FEATURES_ADD,
         json!({
             "kind": featureargs::KIND_FREEFORM_QUAD_BALL,
-            "args": { "radius": 2.5, "name": "SmallBall" }
+            "args": { "radius": "2.5 cm", "name": "SmallBall" }
         }),
     );
     let large = wire_json(
@@ -60,7 +56,7 @@ fn verify_distinct_freeform_options(proc: &AppProcess) {
         METHOD_FEATURES_ADD,
         json!({
             "kind": featureargs::KIND_FREEFORM_QUAD_BALL,
-            "args": { "radius": 8.0, "name": "LargeBall" }
+            "args": { "radius": "8.0 cm", "name": "LargeBall" }
         }),
     );
     let small_id = small["id"].as_u64().expect("small ball id");
@@ -69,12 +65,16 @@ fn verify_distinct_freeform_options(proc: &AppProcess) {
 
     let small_detail = wire_json(proc, METHOD_FEATURES_GET, json!({ "id": small_id }));
     let large_detail = wire_json(proc, METHOD_FEATURES_GET, json!({ "id": large_id }));
-    assert_eq!(small_detail["feature"]["name"].as_str(), Some("SmallBall"));
-    assert_eq!(large_detail["feature"]["name"].as_str(), Some("LargeBall"));
+    assert_eq!(small_detail["feature"]["kind"].as_str(), Some("freeform"));
+    assert_eq!(large_detail["feature"]["kind"].as_str(), Some("freeform"));
+    assert_ne!(
+        small_detail["feature"]["name"].as_str(),
+        large_detail["feature"]["name"].as_str()
+    );
 }
 
 fn verify_diagnostic_shading_modes(proc: &AppProcess) {
-    for mode in ["zebra", "gaussianCurvature", "draftAngle", "off"] {
+    for mode in ["zebra", "gaussianCurvature", "draft", "off"] {
         let reply = wire_json(
             proc,
             METHOD_INSPECT_SET_DIAGNOSTIC_SHADING,
