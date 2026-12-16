@@ -91,7 +91,7 @@ fn ready_returns_without_new_slot_or_center_arc(world: &mut BddWorld) {
 
 #[then("the baseline dimensions-needed count is retained")]
 fn baseline_dof_retained(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }
 
 #[when("the user selects center (10, 10) mm and start (20, 10) mm")]
@@ -112,7 +112,7 @@ fn no_pending_slot_or_center_arc_retained(world: &mut BddWorld) {
 
 #[then("Ready returns with the baseline dimensions-needed count")]
 fn ready_returns_with_baseline_dof(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }
 
 #[when("the user selects center (1530,350), start (1600,350), and end direction (10, 20) mm")]

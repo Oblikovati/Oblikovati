@@ -167,3 +167,129 @@ fn workspace_host_routes_extended_2d_sketch_methods_end_to_end() {
     assert!(res.found);
     assert_eq!(res.sketch_index, created.sketch_index);
 }
+
+#[test]
+fn workspace_host_registers_exchange_and_sketch_settings_methods() {
+    let supported: BTreeSet<String> = WorkspaceHost::<MemoryDocumentFiles>::supported_methods()
+        .into_iter()
+        .collect();
+    for method in [
+        METHOD_IMPORT_DWG,
+        METHOD_IMPORT_DXF,
+        METHOD_EXPORT_DXF,
+        METHOD_DOCUMENT_GET_SKETCH_SETTINGS,
+        METHOD_DOCUMENT_SET_SKETCH_SETTINGS,
+    ] {
+        assert!(supported.contains(method), "missing wire method {method}");
+    }
+}
+
+#[test]
+fn dimension_expression_and_real_sketch_ops_work_end_to_end() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = FixedGuids(10);
+    let host = WorkspaceHost::new(&mut ws, &mut guids, "0.170.0");
+
+    let doc_req = serde_json::to_vec(&CreateDocumentArgs {
+        type_: "part".into(),
+        ..CreateDocumentArgs::default()
+    })
+    .unwrap();
+    host.call(METHOD_DOCUMENTS_CREATE, &doc_req).unwrap();
+
+    let sk_raw = host
+        .call(
+            METHOD_SKETCH_CREATE,
+            &serde_json::to_vec(&CreateSketchArgs {
+                plane: "XZ".into(),
+                ..CreateSketchArgs::default()
+            })
+            .unwrap(),
+        )
+        .unwrap();
+    let sk: CreateSketchResult = serde_json::from_slice(&sk_raw).unwrap();
+
+    let info_raw = host
+        .call(
+            METHOD_SKETCH_GET,
+            &serde_json::to_vec(&SketchArgs {
+                sketch_index: sk.sketch_index,
+            })
+            .unwrap(),
+        )
+        .unwrap();
+    let info: SketchInfo = serde_json::from_slice(&info_raw).unwrap();
+    assert_eq!(info.plane, "XZ");
+    assert!(info.healthy);
+
+    let circle_raw = host
+        .call(
+            METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY,
+            &serde_json::to_vec(&AddSketchEntityArgs {
+                sketch_index: sk.sketch_index,
+                kind: "circle".into(),
+                points: Some(vec![Some(vec![1.0, 2.0])]),
+                radius: "2 cm".into(),
+                ..AddSketchEntityArgs::default()
+            })
+            .unwrap(),
+        )
+        .unwrap();
+    let circle: AddSketchEntityResult = serde_json::from_slice(&circle_raw).unwrap();
+    assert!(circle.entity_id > 0);
+
+    let props_raw = host
+        .call(
+            METHOD_SKETCH_REGION_PROPERTIES,
+            &serde_json::to_vec(&RegionPropertiesArgs {
+                sketch_index: sk.sketch_index,
+                profile_index: 0,
+                accuracy: "high".into(),
+            })
+            .unwrap(),
+        )
+        .unwrap();
+    let props: RegionPropertiesResult = serde_json::from_slice(&props_raw).unwrap();
+    assert!((props.area - std::f64::consts::PI * 4.0).abs() < 1e-6);
+    assert!((props.perimeter - std::f64::consts::TAU * 2.0).abs() < 1e-6);
+    assert_eq!(props.centroid.as_deref(), Some(&[1.0, 2.0][..]));
+
+    host.call(
+        METHOD_SKETCH_RECTANGLE,
+        &serde_json::to_vec(&SketchRectangleArgs {
+            sketch_index: sk.sketch_index,
+            width: "20 mm".into(),
+            height: "10 mm".into(),
+        })
+        .unwrap(),
+    )
+    .unwrap();
+
+    host.call(
+        METHOD_SKETCH_DRIVE_DIMENSION,
+        &serde_json::to_vec(&DriveDimensionArgs {
+            sketch_index: sk.sketch_index,
+            dimension_index: 0,
+            expression: "30 mm".into(),
+            set_driven: false,
+            driven: false,
+            set_limits: true,
+            min: 0.5,
+            max: 10.0,
+        })
+        .unwrap(),
+    )
+    .unwrap();
+
+    let bad_drive = host.call(
+        METHOD_SKETCH_DRIVE_DIMENSION,
+        &serde_json::to_vec(&DriveDimensionArgs {
+            sketch_index: sk.sketch_index,
+            dimension_index: 0,
+            expression: "not_a_valid_expr +++".into(),
+            ..DriveDimensionArgs::default()
+        })
+        .unwrap(),
+    );
+    assert!(bad_drive.is_err());
+}

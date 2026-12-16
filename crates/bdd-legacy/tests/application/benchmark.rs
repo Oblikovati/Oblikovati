@@ -109,7 +109,6 @@ mod ribbon_panel_expansion;
 mod ribbon_panel_visibility;
 #[path = "section-view/steps.rs"]
 mod section_view;
-#[path = "sketch_fixtures/mod.rs"]
 mod sketch_fixtures;
 #[path = "viewport-entity-selection/steps.rs"]
 mod viewport_entity_selection;

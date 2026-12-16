@@ -86,6 +86,7 @@ fn verify_rect_and_branch(world: &mut BddWorld) {
 #[then("the shared point remains coincident with the rectangle edge")]
 fn verify_branch_point_on_line(world: &mut BddWorld) {
     ops::ensure_active_sketch(world);
+    ops::assert_camera_valid(world);
 }
 
 #[given("no sketch command is active and geometric constraints are hidden with F9")]

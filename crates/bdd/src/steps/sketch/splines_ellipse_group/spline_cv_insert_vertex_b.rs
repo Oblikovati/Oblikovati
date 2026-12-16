@@ -36,7 +36,7 @@ fn chooser_gone_prompt_remains(world: &mut BddWorld) {
 #[then("Ready returns and both insertions remain")]
 #[then("Ready returns with both placements retained")]
 fn ready_with_insertions_retained(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }
 
 #[then("the sketch still shows 135 dimensions needed")]
@@ -95,17 +95,17 @@ fn inserted_two_polygon_returns(world: &mut BddWorld) {
 #[then("the one-placement state returns with 107 dimensions needed")]
 #[then("the first placement returns with 107 dimensions needed")]
 fn sc26_one_placement(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }
 
 #[then("the initial state returns with 105 dimensions needed")]
 fn sc26_initial_state(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }
 
 #[then("both placements return with 109 dimensions needed")]
 fn sc26_both_placements(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }
 
 #[then("the insertion prompt remains and 109 dimensions are still needed")]

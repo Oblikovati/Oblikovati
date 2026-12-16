@@ -6,13 +6,13 @@ use super::{
     BrowserFeatureRow, CatalogCommandSearch, DeclarativeCommandWindow, DeclarativeCustomize,
     DeclarativeGuiEvent, DeclarativeModelBrowser, DeclarativeQuickAccess, DeclarativeRibbon,
     DeclarativeSoftwareUpdate, EngineDeclarativeDocks, GenericPropertyPanel, PropertyPanelEvent,
-    SoftwareUpdateSnapshot,
+    SketchPanelInteraction, SketchPanelKind, SoftwareUpdateSnapshot,
 };
 use crate::{GuiFrameEngine, GuiFrameOutput, GuiFrameRequest, GuiInputEvent};
 use imgui::{Key, Ui};
 use oblikovati_api::types::RibbonKey;
 use oblikovati_command_core::{
-    CommandCatalog, CommandRepl, KeyboardRouter, PropertyPanelSpec, RouteDecision,
+    CommandCatalog, CommandRepl, KeyboardRouter, PropertyPanelSpec, RouteDecision, ToolLaunchMode,
 };
 
 /// Optional `Workspace`-backed declarative context rendered inside [`GuiFrameEngine`].
@@ -45,6 +45,7 @@ impl EngineDeclarativeDocks {
             ]),
             ribbon: DeclarativeRibbon::default(),
             customize: DeclarativeCustomize::default(),
+            sketch_panels: SketchPanelInteraction::default(),
             show_key_tips: false,
             customize_open: false,
             standalone_repl: CommandRepl::new(CommandCatalog::new()),
@@ -96,6 +97,7 @@ impl EngineDeclarativeDocks {
         events.append(&mut self.pending_events);
         let mut panel_events = Vec::new();
         self.property_panel.draw(ui, None, &mut panel_events);
+        sync_sketch_panel_events(&mut self.sketch_panels, &panel_events);
         forward_panel_events(panel_events, events);
         let active_repl = repl_override.unwrap_or(&self.standalone_repl);
         self.command_window.draw(ui, active_repl, events);
@@ -144,6 +146,24 @@ fn forward_panel_events(
     }
 }
 
+fn sync_sketch_panel_events(
+    sketch_panels: &mut SketchPanelInteraction,
+    panel_events: &[PropertyPanelEvent],
+) {
+    for ev in panel_events {
+        match ev {
+            PropertyPanelEvent::Ok | PropertyPanelEvent::Cancel => {
+                let _ = sketch_panels.cancel();
+            }
+            PropertyPanelEvent::FieldChanged { field_id, value } => {
+                let text = format!("{value:?}");
+                let _ = sketch_panels.commit_hud_field(field_id, text);
+            }
+            _ => {}
+        }
+    }
+}
+
 fn draw_customize_modal(
     ui: &Ui,
     router: &KeyboardRouter,
@@ -179,6 +199,26 @@ impl GuiFrameEngine {
 
     pub fn close_property_panel(&mut self) {
         self.declarative.property_panel.close();
+    }
+
+    pub fn open_sketch_panel(&mut self, kind: SketchPanelKind, mode: ToolLaunchMode) {
+        self.declarative
+            .property_panel
+            .open(kind.default_panel_spec(mode));
+        self.declarative.sketch_panels.activate(kind);
+    }
+
+    pub fn close_sketch_panel(&mut self) {
+        let _ = self.declarative.sketch_panels.cancel();
+        self.declarative.property_panel.close();
+    }
+
+    pub fn sketch_panels(&self) -> &SketchPanelInteraction {
+        &self.declarative.sketch_panels
+    }
+
+    pub fn sketch_panels_mut(&mut self) -> &mut SketchPanelInteraction {
+        &mut self.declarative.sketch_panels
     }
 
     pub fn property_panel(&self) -> &GenericPropertyPanel {

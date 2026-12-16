@@ -30,7 +30,7 @@ fn no_visible_displacement(world: &mut BddWorld) {
 #[then(regex = r"^the chooser clears and Ready shows (\d+) dimensions needed$")]
 #[then(regex = r"^Ready shows (\d+) dimensions needed$")]
 fn ready_shows_dof(world: &mut BddWorld, _dof: usize) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }
 
 #[when("the user right-click the recorded off-curve vertex region")]

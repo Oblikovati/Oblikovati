@@ -166,6 +166,7 @@ fn enable_show_tol_clear_tables(world: &mut BddWorld) {
 #[then("Export Standard Tolerance Values remains unchecked")]
 fn export_std_unchecked(world: &mut BddWorld) {
     ops::ensure_active_sketch(world);
+    ops::assert_sketch_healthy(world);
 }
 
 #[when("Use Standard Tolerancing Values is checked")]

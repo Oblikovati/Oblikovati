@@ -229,13 +229,18 @@ impl NativeAutomation {
         }
         let args: ExecuteCommandArgs =
             oblikovati_automation::decode_wire_arguments(METHOD_COMMANDS_EXECUTE, payload).ok()?;
-        if args.id != "Help.CheckForUpdates" {
-            return None;
+        if args.id == "Help.CheckForUpdates" {
+            window.set_software_update_snapshot(self.updater.snapshot(has_unsaved));
+            window.open_software_update_modal();
+            let val = serde_json::to_value(OKResult { ok: true }).ok()?;
+            return Some(WireResponse::ok(req.id, val));
         }
-        window.set_software_update_snapshot(self.updater.snapshot(has_unsaved));
-        window.open_software_update_modal();
-        let val = serde_json::to_value(OKResult { ok: true }).ok()?;
-        Some(WireResponse::ok(req.id, val))
+        if let Some(kind) = oblikovati_gui::SketchPanelKind::from_command_id(&args.id) {
+            window.open_sketch_panel(kind);
+            let val = serde_json::to_value(OKResult { ok: true }).ok()?;
+            return Some(WireResponse::ok(req.id, val));
+        }
+        None
     }
 }
 

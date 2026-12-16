@@ -38,9 +38,9 @@ pub(crate) const MAX_LEGACY_BDD_FILES: usize = 505;
 pub(crate) const FROZEN_LEGACY_SURFACES: &[(&str, Option<&str>, usize)] = &[
     ("crates/model", None, 171),
     ("crates/session", None, 168),
-    ("crates/automation", None, 379),
+    ("crates/automation", None, 378),
     ("crates/gui", Some("declarative"), 914),
-    ("crates/head", Some("runtime"), 628),
+    ("crates/head", Some("runtime"), 608),
 ];
 
 /// Exact 8fdd9b04d baseline of tracked `.opd` / `.obk` CAD fixtures in the repository.

@@ -146,5 +146,5 @@ fn numeric_entry_clears_width_active(world: &mut BddWorld) {
 
 #[then("Ready returns with 34 dimensions needed and no new visible slot")]
 fn ready_with_34_no_slot(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }

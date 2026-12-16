@@ -24,7 +24,7 @@ fn next_point_prompt(world: &mut BddWorld) {
 
 #[then("Ready shows 79 dimensions needed in this fixture")]
 fn ready_shows_79(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }
 
 #[then("the curve context menu offers spline-specific controls")]

@@ -48,7 +48,7 @@ fn menu_closes_reshaped_ready(world: &mut BddWorld) {
 
 #[then("76 dimensions needed remains displayed")]
 fn dof_76_remains(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }
 
 #[when("the user presses Ctrl+Z and inspect its side context menu")]
@@ -68,7 +68,7 @@ fn dismiss_menu_and_redo(world: &mut BddWorld) {
 
 #[then("the menu closes with Ready and 76 dimensions needed displayed")]
 fn menu_closes_ready_76(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }
 
 #[when("the user opens its context menu and Fit Method")]

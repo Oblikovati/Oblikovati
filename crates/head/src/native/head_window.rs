@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Head window operations and lifecycle.
 use super::*;
-use oblikovati_gui::GuiConstraintCandidate;
+use oblikovati_gui::{GuiCommandState, GuiConstraintCandidate, SketchPanelKind};
 use oblikovati_model::{document_sketch::DocumentSketchId, sketch::SketchConstraintId};
 
 impl NativeHeadWindow {
@@ -36,6 +36,9 @@ impl HeadWindow for NativeHeadWindow {
     }
     fn open_software_update_modal(&mut self) {
         self.show_software_update_modal();
+    }
+    fn open_sketch_panel(&mut self, kind: SketchPanelKind) {
+        self.show_sketch_panel(kind);
     }
     fn take_declarative_events(&mut self) -> Vec<oblikovati_gui::DeclarativeGuiEvent> {
         std::mem::take(&mut self.pending_declarative_events)
@@ -466,20 +469,18 @@ impl HeadWindow for NativeHeadWindow {
         }
         Ok(events)
     }
-    fn capture_window_preview(
-        &mut self,
-        state: &oblikovati_gui::GuiCommandState,
-    ) -> Result<bool, String> {
+    fn capture_window_preview(&mut self, state: &GuiCommandState) -> Result<bool, String> {
         self.publish_window_preview(state)
     }
     fn capture_isometric_preview(&mut self, document: u64) -> Result<bool, String> {
         self.publish_isometric_preview(document)
     }
     fn request_application_close_confirmation(&mut self) -> Result<(), String> {
-        self.gui
+        let gui = self
+            .gui
             .as_mut()
-            .ok_or("application close confirmation: expected an initialized GUI")?
-            .request_application_close();
+            .ok_or("application close confirmation: expected an initialized GUI")?;
+        gui.request_application_close();
         Ok(())
     }
     fn request_close(&mut self) -> Result<bool, String> {

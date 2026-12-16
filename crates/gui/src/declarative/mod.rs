@@ -99,6 +99,7 @@ pub(crate) struct EngineDeclarativeDocks {
     pub(crate) quick_access: DeclarativeQuickAccess,
     pub(crate) ribbon: DeclarativeRibbon,
     pub(crate) customize: DeclarativeCustomize,
+    pub(crate) sketch_panels: SketchPanelInteraction,
     pub(crate) show_key_tips: bool,
     pub(crate) customize_open: bool,
     pub(crate) standalone_repl: oblikovati_command_core::CommandRepl,

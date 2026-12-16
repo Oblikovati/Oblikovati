@@ -170,7 +170,7 @@ const CRATE_RULES: &[(&str, CrateRule)] = &[
             ],
             true,
             true,
-            35,
+            36,
         )
         .with_legacy_bridge(),
     ),

@@ -50,6 +50,7 @@ fn select_second_branch_interior(world: &mut BddWorld) {
 #[then("the shared point is the only selected item")]
 fn shared_junction_point_selected(world: &mut BddWorld) {
     ops::ensure_active_sketch(world);
+    ops::assert_camera_valid(world);
 }
 
 #[then("context actions for the selected target are shown")]

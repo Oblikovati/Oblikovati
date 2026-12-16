@@ -16,6 +16,7 @@ fn options_grid_off_minor_on(world: &mut BddWorld) {
 #[then("the snap setting remains unchecked")]
 fn snap_option_unchecked(world: &mut BddWorld) {
     ops::ensure_active_sketch(world);
+    ops::assert_sketch_healthy(world);
 }
 
 #[when("Grid lines is checked and Apply clicked")]

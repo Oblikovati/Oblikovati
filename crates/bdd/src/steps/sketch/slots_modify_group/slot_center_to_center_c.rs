@@ -75,7 +75,7 @@ fn centerline_moves_or_updates(world: &mut BddWorld) {
 
 #[then("Ready reports 38 dimensions needed and the wider slot remains")]
 fn ready_38_and_wider_slot(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }
 
 #[given(
@@ -140,5 +140,5 @@ fn wider_profile_and_4_return(world: &mut BddWorld) {
 
 #[then("the readout remains 38 dimensions needed")]
 fn readout_remains_38(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }

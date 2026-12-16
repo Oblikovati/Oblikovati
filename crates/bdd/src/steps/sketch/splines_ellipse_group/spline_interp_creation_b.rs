@@ -67,7 +67,7 @@ fn loop_preview_and_next_prompt(world: &mut BddWorld) {
 
 #[then("Ready appears with 68 dimensions needed")]
 fn ready_68_dof(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }
 
 #[then("the curve remains beside the earlier two-point result")]
@@ -77,7 +77,7 @@ fn two_splines_remain(world: &mut BddWorld) {
 
 #[then("the result remains at Ready with 76 dimensions needed")]
 fn ready_76_dof(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }
 
 #[given("the user measures the resulting curve and closes Measure")]

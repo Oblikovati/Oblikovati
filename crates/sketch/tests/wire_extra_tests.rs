@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 #![allow(unused_crate_dependencies)]
-//! Integration tests covering all 54 extended 2D sketch `METHOD_SKETCH_*` wire endpoints
+//! Integration tests covering all 60 extended 2D sketch and exchange wire endpoints
 //! dispatched by [`oblikovati_sketch::SketchToolSlice::dispatch_extra_wire`].
 
 use oblikovati_api::wire::*;
 use oblikovati_foundation::{DocumentGuid, RecipeIdAllocator, UnitsOfMeasure};
 use oblikovati_sketch::{
     DocumentSketchId, DocumentSketches, Sketch2D, SketchEntityId, SketchPlane, SketchToolSlice,
+    SketchWireSession,
 };
 
 struct Harness {
@@ -14,7 +15,7 @@ struct Harness {
     alloc: RecipeIdAllocator,
     guid: DocumentGuid,
     units: UnitsOfMeasure,
-    session: serde_json::Value,
+    session: SketchWireSession,
     sketch_id: DocumentSketchId,
 }
 
@@ -40,7 +41,7 @@ impl Harness {
                 .parse()
                 .expect("guid"),
             units: UnitsOfMeasure::default(),
-            session: serde_json::Value::Null,
+            session: SketchWireSession::default(),
             sketch_id,
         }
     }
@@ -67,13 +68,13 @@ impl Harness {
 }
 
 #[test]
-fn extra_wire_catalog_contains_all_55_methods_with_no_duplicates() {
+fn extra_wire_catalog_contains_all_60_methods_with_no_duplicates() {
     let unique: std::collections::BTreeSet<&str> = SketchToolSlice::EXTRA_WIRE_METHODS
         .iter()
         .copied()
         .collect();
-    assert_eq!(SketchToolSlice::EXTRA_WIRE_METHODS.len(), 55);
-    assert_eq!(unique.len(), 55);
+    assert_eq!(SketchToolSlice::EXTRA_WIRE_METHODS.len(), 60);
+    assert_eq!(unique.len(), 60);
 }
 
 #[test]
@@ -235,12 +236,20 @@ fn blocks_text_media_format_inference_and_geometry_ops_round_trip() {
     );
     assert_eq!(frame.generation, 1);
 
+    let line_id = h
+        .sketches
+        .get(h.sketch_id)
+        .expect("sketch")
+        .geometry()
+        .lines()[0]
+        .id
+        .0;
     let pat: AddSketchPatternResult = h.call(
         METHOD_SKETCH_ADD_PATTERN,
         &AddSketchPatternArgs {
             sketch_index: sk,
             kind: "rectangular".into(),
-            entities: Some(vec![]),
+            entities: Some(vec![line_id]),
             count1: 3,
             spacing1: "10 mm".into(),
             ..AddSketchPatternArgs::default()
@@ -252,14 +261,27 @@ fn blocks_text_media_format_inference_and_geometry_ops_round_trip() {
         METHOD_SKETCH_OFFSET,
         &OffsetSketchArgs {
             sketch_index: sk,
+            entity: line_id,
             distance: "2 mm".into(),
             ..OffsetSketchArgs::default()
         },
     );
     assert!(off.entity_id > 0);
 
+    let circle: AddSketchEntityResult = h.call(
+        METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY,
+        &AddSketchEntityArgs {
+            sketch_index: sk,
+            kind: "circle".into(),
+            points: Some(vec![Some(vec![0.0, 0.0])]),
+            radius: "1 cm".into(),
+            ..AddSketchEntityArgs::default()
+        },
+    );
+    assert!(circle.entity_id > 0);
+
     let _: ListProfilesResult = h.call(METHOD_SKETCH_PROFILES, &SketchArgs { sketch_index: sk });
-    let _: RegionPropertiesResult = h.call(
+    let props: RegionPropertiesResult = h.call(
         METHOD_SKETCH_REGION_PROPERTIES,
         &RegionPropertiesArgs {
             sketch_index: sk,
@@ -267,4 +289,5 @@ fn blocks_text_media_format_inference_and_geometry_ops_round_trip() {
             accuracy: "high".into(),
         },
     );
+    assert!((props.area - std::f64::consts::PI).abs() < 1e-6);
 }

@@ -69,7 +69,7 @@ fn no_visible_displacement(world: &mut BddWorld) {
 
 #[then("Ready remains displayed with 81 dimensions needed")]
 fn ready_remains_81(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }
 
 #[given("the user opens that fit point's context menu")]
@@ -89,12 +89,12 @@ fn choose_activate_handle(world: &mut BddWorld) {
 
 #[then("a circular glyph appears and dimensions needed becomes 87")]
 fn circular_glyph_and_87_dof(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }
 
 #[then("dimensions needed returns to 81")]
 fn dof_returns_to_81(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }
 
 #[when("the user presses Ctrl+Y and reopen the point menu")]

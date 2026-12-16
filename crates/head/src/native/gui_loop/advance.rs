@@ -127,6 +127,12 @@ impl NativeHeadWindow {
             gui.open_software_update();
         }
     }
+    pub(in crate::native) fn show_sketch_panel(&mut self, kind: oblikovati_gui::SketchPanelKind) {
+        if let Some(gui) = self.gui.as_mut() {
+            gui.engine
+                .open_sketch_panel(kind, oblikovati_command_core::ToolLaunchMode::Create);
+        }
+    }
     pub(in crate::native) fn finish_native_window(&mut self) -> Result<(), String> {
         let profile_error = match (&mut self.gui, &self.ribbon_settings_directory) {
             (Some(gui), Some(directory)) => gui.save_profile(directory).err(),

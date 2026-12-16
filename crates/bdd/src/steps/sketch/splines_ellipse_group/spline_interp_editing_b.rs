@@ -103,7 +103,7 @@ fn endpoints_unchanged(world: &mut BddWorld) {
 
 #[then("Ready returns with the deeper curve retained and 142 dimensions needed")]
 fn ready_deeper_curve_142(world: &mut BddWorld) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }
 
 #[given(

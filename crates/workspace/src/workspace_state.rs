@@ -82,7 +82,7 @@ pub(crate) struct WorkspaceState {
     pub(crate) producer_digest_provider: Option<ProducerDigestProvider>,
     pub(crate) pending_sketch_moves: BTreeMap<String, PendingSketchMovePlan>,
     pub(crate) next_move_token: u64,
-    pub(crate) sketch_wire_sessions: BTreeMap<DocumentId, serde_json::Value>,
+    pub(crate) sketch_wire_sessions: BTreeMap<DocumentId, oblikovati_sketch::SketchWireSession>,
 }
 
 impl WorkspaceState {

@@ -55,6 +55,7 @@ fn open_line_color_list(world: &mut BddWorld) {
 #[then("Scale is unchecked with disabled 1,00 value")]
 fn scale_unchecked_100(world: &mut BddWorld) {
     ops::ensure_active_sketch(world);
+    ops::assert_block_definitions_present(world);
 }
 
 #[when("the user select Dashed line type and check Scale")]

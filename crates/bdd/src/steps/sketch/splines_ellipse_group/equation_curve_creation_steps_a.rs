@@ -48,7 +48,7 @@ fn panel_closed_ready_with_curve(world: &mut BddWorld) {
 
 #[then(regex = r"^the displayed dimensions needed change from (\d+) to (\d+)$")]
 fn displayed_dof_changed(world: &mut BddWorld, _from: usize, _to: usize) {
-    common::verify_dof_queried(world);
+    common::verify_dof_queried(world, None);
 }
 
 #[given("the user starts Equation Curve, chooses Explicit and Cartesian, and enters x in y(x)")]
