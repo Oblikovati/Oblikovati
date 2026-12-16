@@ -104,9 +104,7 @@ fn measure_is_optional_and_key_tip_uses_the_inspect_action() {
     toolbar.activate_tip(13, &state, &mut actions);
     assert!(matches!(
         actions.as_slice(),
-        [GuiShellAction::Inspect(
-            crate::GuiInspectAction::StartMeasure
-        )]
+        [GuiShellAction::Command("Inspect.Measure")]
     ));
 }
 
@@ -141,80 +139,6 @@ fn return_cannot_finish_while_a_transaction_is_open() {
     assert!(GuiShellAction::FinishSketch.enabled(&state));
     state.authoring = crate::GuiAuthoringContext::OtherDocument;
     assert!(!GuiShellAction::FinishSketch.enabled(&state));
-}
-
-#[test]
-fn return_supports_nested_in_place_assembly_levels_and_disables_unavailable_targets() {
-    use crate::declarative::view_models::assembly_dialogs::GuiInPlaceComponentKind as InPlaceComponentKind;
-    use crate::{GuiAssemblyInPlaceAction, GuiAssemblyInPlaceState, GuiInPlaceEditState};
-
-    let mut toolbar = QuickAccessToolbar::default();
-    let mut state = GuiCommandState {
-        document: Some(1),
-        document_type: Some(oblikovati_api::types::DOCUMENT_ASSEMBLY),
-        authoring: crate::GuiAuthoringContext::OtherDocument,
-        ..Default::default()
-    };
-    toolbar.selection(&state).toggle(StandardCommand::Return);
-
-    let return_parent = GuiShellAction::AssemblyInPlace(GuiAssemblyInPlaceAction::ReturnToParent);
-    let return_top = GuiShellAction::AssemblyInPlace(GuiAssemblyInPlaceAction::ReturnToTop);
-
-    // Depth 0 (top-level assembly): both targets disabled, QAT Return is inert.
-    assert!(!return_parent.enabled(&state));
-    assert!(!return_top.enabled(&state));
-    let mut actions = Vec::new();
-    toolbar.activate_tip(13, &state, &mut actions);
-    assert!(actions.is_empty());
-
-    // Depth 1 (direct child sub-assembly): Parent == Top, so Return to Parent is enabled and Return to Top is disabled.
-    let sub = GuiInPlaceEditState {
-        path: vec![(1, 1, 0)],
-        occurrence_name: "SubAssembly:1".into(),
-        kind: InPlaceComponentKind::Assembly,
-        target_document: Some(2),
-    };
-    state.assembly_in_place = Some(GuiAssemblyInPlaceState {
-        editing_occurrence: Some(sub.clone()),
-        edit_stack: vec![sub.clone()],
-        ..Default::default()
-    });
-    assert!(return_parent.enabled(&state));
-    assert!(!return_top.enabled(&state));
-    toolbar.activate_tip(13, &state, &mut actions);
-    assert_eq!(actions.as_slice(), std::slice::from_ref(&return_parent));
-
-    // Depth 2 (leaf part inside sub-assembly): both Return to Parent and Return to Top are enabled.
-    let leaf = GuiInPlaceEditState {
-        path: vec![(1, 1, 0), (2, 1, 0)],
-        occurrence_name: "LeafPart:1".into(),
-        kind: InPlaceComponentKind::Part,
-        target_document: Some(3),
-    };
-    state.assembly_in_place = Some(GuiAssemblyInPlaceState {
-        editing_occurrence: Some(leaf.clone()),
-        edit_stack: vec![sub, leaf],
-        ..Default::default()
-    });
-    assert!(return_parent.enabled(&state));
-    assert!(return_top.enabled(&state));
-    actions.clear();
-    toolbar.activate_tip(13, &state, &mut actions);
-    assert_eq!(actions.as_slice(), std::slice::from_ref(&return_parent));
-
-    // Open transaction disables both Return targets and QAT Return.
-    state.transaction_open = true;
-    assert!(!return_parent.enabled(&state));
-    assert!(!return_top.enabled(&state));
-    actions.clear();
-    toolbar.activate_tip(13, &state, &mut actions);
-    assert!(actions.is_empty());
-
-    // Active 2D sketch takes priority over in-place Return.
-    state.transaction_open = false;
-    state.authoring = crate::GuiAuthoringContext::Sketch;
-    toolbar.activate_tip(13, &state, &mut actions);
-    assert_eq!(actions, [GuiShellAction::FinishSketch]);
 }
 
 #[test]

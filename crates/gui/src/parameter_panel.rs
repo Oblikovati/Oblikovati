@@ -272,9 +272,6 @@ impl ParameterPanel {
     pub(crate) fn is_open(&self) -> bool {
         self.open.is_open()
     }
-    pub(crate) fn snapshot(&self) -> Option<&GuiParameterSnapshot> {
-        self.snapshot.as_ref()
-    }
     pub(crate) fn needs_snapshot(&self) -> bool {
         self.is_open() || self.tolerance.is_open()
     }
@@ -370,13 +367,6 @@ impl ParameterPanel {
             false
         });
     }
-    pub(crate) fn open_tolerance_inspection(
-        &mut self,
-        engineering: crate::GuiParameterEngineering,
-    ) {
-        self.tolerance.open_inspection(engineering);
-    }
-
     pub(crate) fn close_tolerance_inspection(&mut self) {
         self.tolerance.close_inspection();
     }

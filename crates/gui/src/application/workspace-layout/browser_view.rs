@@ -54,12 +54,6 @@ pub(crate) struct BrowserView {
     pub highlighted_drawing_break: Option<(String, String)>,
     /// The drawing `(view_name, sketch_name)` selected in the drawing browser.
     pub selected_drawing_sketch: Option<(String, String)>,
-    /// The drawing `(view_name, sketch_name)` chosen for Edit in the browser context menu.
-    pub edit_drawing_sketch: Option<(String, String)>,
-    /// The drawing `view_name` whose Crop boundary is highlighted in green.
-    pub highlighted_drawing_crop: Option<String>,
-    /// Set when Repeat Crop is chosen from a Crop browser entry context menu.
-    pub repeat_drawing_crop: bool,
     /// The drawing `(view_name, break_out_name)` chosen for Edit Break Out in the browser menu.
     pub edit_drawing_break_out: Option<(String, String)>,
     /// Set when Repeat Break Out is chosen from a Break Out browser entry context menu.
@@ -72,12 +66,6 @@ pub(crate) struct BrowserView {
     pub edit_drawing_overlay: Option<(String, String)>,
     /// Set when Repeat Overlay is chosen from an Overlay browser entry context menu.
     pub repeat_drawing_overlay: bool,
-    /// The drawing general table selected in the drawing browser.
-    pub selected_drawing_table: Option<String>,
-    /// The drawing general table highlighted by its browser context menu.
-    pub highlighted_drawing_table: Option<String>,
-    /// The drawing general table chosen for Edit via browser menu or double-click.
-    pub edit_drawing_table: Option<String>,
     /// The drawing sheet index selected in the drawing browser.
     pub selected_drawing_sheet: Option<usize>,
     /// Whether a drawing sheet has been copied for Paste on the drawing browser root.
@@ -106,11 +94,6 @@ pub(crate) struct BrowserView {
     pub feature_rows: Vec<crate::application::model_browser::feature_keys::FeatureRow>,
     pub feature_open: std::collections::BTreeMap<oblikovati_foundation::DatumFeatureId, bool>,
     pub feature_expansion: Option<(oblikovati_foundation::DatumFeatureId, bool)>,
-    pub model_state_edit: crate::browser::browser_model_state::ModelStateEdit,
-    pub part_view_edit: crate::browser::browser_part_view_edit::PartViewEdit,
-    pub part_view_scale: crate::browser::browser_part_view_scale::PartViewScaleDialog,
-    pub occurrence_suppression:
-        crate::browser::browser_occurrence_suppression::OccurrenceSuppressionNotice,
     pub sketch_delete: crate::sketch_delete::SketchDeleteConfirmation,
     pub hide_work_features: bool,
     /// Feature rows also say their operation and depth.
@@ -180,12 +163,6 @@ impl BrowserView {
             });
         }
     }
-    /// Highlight an origin datum row and expand the Origin branch; example: `view.highlight_origin_row(0)`.
-    pub(crate) fn highlight_origin_row(&mut self, row: usize) {
-        self.selected_origin_row = Some(row);
-        self.focused_origin_row = Some(row);
-        self.open_branch(BrowserBranch::Origin);
-    }
     /// Draw the menu and search controls above the tree; example: `view.header(ui)`.
     pub(crate) fn header(&mut self, ui: &Ui, drawing: bool) {
         if std::mem::take(&mut self.menu_requested) {
@@ -254,10 +231,6 @@ impl BrowserView {
         });
     }
     /// Read the initial representation-tree preference; example: `view.auto_expand_representations()`.
-    pub(crate) fn select_drawing_view(&mut self, view: String) {
-        self.selected_row = None;
-        self.selected_drawing_view = Some(view);
-    }
     pub(crate) fn auto_expand_representations(&self) -> bool {
         self.auto_expand_representations.0
     }
@@ -303,8 +276,6 @@ impl BrowserView {
             || self.find.needs_frame()
             || self.geometry.needs_frame()
             || self.feature_properties.needs_frame()
-            || self.part_view_scale.needs_frame()
-            || self.occurrence_suppression.needs_frame()
             || self.sketch_delete.needs_frame()
     }
     pub(crate) fn sync_before_docking(&mut self, state: &GuiCommandState) {
@@ -315,8 +286,6 @@ impl BrowserView {
             .sync_before_docking(state, suspended);
         self.find.set_suspended(suspended);
         self.relationships.sync_before_docking(state, suspended);
-        self.part_view_scale.sync_before_docking(state, suspended);
-        self.occurrence_suppression.sync_before_docking(state);
         self.sketch_delete.sync_before_docking(state);
     }
     /// Draw browser-owned windows independently of the current tree filter.
@@ -331,9 +300,6 @@ impl BrowserView {
         self.relationships.panel(ui, state, browser, actions);
         self.geometry.panel(ui, state, actions);
         self.feature_properties.panel(ui, state, browser, actions);
-        self.part_view_scale.panel(ui, state.document, actions);
-        self.occurrence_suppression
-            .panel(ui, state.document, actions);
         self.sketch_delete.panel(ui, state.document, actions);
     }
     /// A row chosen in the Relationships dialog reads as chosen in the tree.
@@ -347,6 +313,10 @@ impl BrowserView {
         if open.is_some() {
             self.origin_open_request = open;
         }
+    }
+    #[cfg(test)]
+    pub(crate) fn set_search_for_test(&mut self, query: &str) {
+        self.query = Some(query.into());
     }
     pub(crate) fn take_origin_open(&mut self) -> Option<bool> {
         self.origin_open_request.take()

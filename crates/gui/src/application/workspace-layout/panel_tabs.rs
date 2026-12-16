@@ -22,14 +22,6 @@ impl crate::dockable_window::DockableWindow for ModelBrowserWindow {}
 pub(crate) struct LogPanelWindow;
 impl crate::dockable_window::DockableWindow for LogPanelWindow {}
 
-/// Window marker for rule execution logs' native ImGui dock tab (#4185).
-pub(crate) struct RuleLogPanelWindow;
-impl crate::dockable_window::DockableWindow for RuleLogPanelWindow {}
-
-/// Window marker for rule automation's native ImGui dock tab (#4185).
-pub(crate) struct RuleAutomationPanelWindow;
-impl crate::dockable_window::DockableWindow for RuleAutomationPanelWindow {}
-
 /// Window marker for favorites' native ImGui dock tab.
 pub(crate) struct FavoritesPanelWindow;
 impl crate::dockable_window::DockableWindow for FavoritesPanelWindow {}
@@ -59,7 +51,6 @@ pub(crate) struct DockPanels {
     pending_tab_focus: Option<DockPanel>,
     laid_out_visibility: [bool; 5],
     pub favorites: crate::application::model_browser::favorites::FavoritesPane,
-    pub rule_automation: super::rule_panels::RuleAutomationPane,
     model_dock: crate::dockable_lifecycle::DockableState,
     log_dock: crate::dockable_lifecycle::DockableState,
     rule_log_dock: crate::dockable_lifecycle::DockableState,
@@ -79,7 +70,6 @@ impl Default for DockPanels {
             pending_tab_focus: None,
             laid_out_visibility: [true, false, false, false, false],
             favorites: Default::default(),
-            rule_automation: Default::default(),
             model_dock: Default::default(),
             log_dock: Default::default(),
             rule_log_dock: Default::default(),
@@ -132,9 +122,6 @@ impl DockPanels {
     ) -> Result<(), String> {
         registry.register::<ModelBrowserWindow>("Model", &self.model_dock)?;
         registry.register::<LogPanelWindow>("Log", &self.log_dock)?;
-        registry.register::<RuleLogPanelWindow>("Rule Log", &self.rule_log_dock)?;
-        registry
-            .register::<RuleAutomationPanelWindow>("Rule Automation", &self.rule_automation_dock)?;
         registry.register::<FavoritesPanelWindow>("Favorites", &self.favorites_dock)
     }
 

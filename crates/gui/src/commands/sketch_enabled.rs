@@ -1,18 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Admission for a sketch attached to one current face (#4050).
+//! Admission for sketch authoring actions (#4050).
 use super::*;
 
 pub(super) fn explode_context(
-    state: &GuiCommandState,
-    token: u64,
-    instance: oblikovati_foundation::SketchLocalEntityId,
+    _state: &GuiCommandState,
+    _token: u64,
+    _instance: oblikovati_foundation::SketchLocalEntityId,
 ) -> bool {
-    state.sketch_at_ready
-        && !state.transaction_open
-        && state
-            .sketch_context
-            .as_ref()
-            .is_some_and(|context| context.token == token && context.block == Some(instance))
+    false
 }
 
 pub(super) fn selected_face(state: &GuiCommandState, document: u64, key: &str) -> bool {
@@ -58,47 +53,27 @@ pub(super) fn select_browser_block(
 }
 
 pub(super) fn glyph_context(
-    state: &GuiCommandState,
-    token: u64,
-    expected: Option<oblikovati_foundation::SketchConstraintId>,
+    _state: &GuiCommandState,
+    _token: u64,
+    _expected: Option<oblikovati_foundation::SketchConstraintId>,
 ) -> bool {
-    state.sketch_at_ready
-        && state.sketch_context.as_ref().is_some_and(|context| {
-            context.token == token
-                && (context.glyph.is_some()
-                    || !context.glyph_candidates.is_empty()
-                    || !context.constraint_candidates.is_empty())
-                && expected.is_none_or(|glyph| {
-                    context.glyph == Some(glyph)
-                        || context.constraint_candidates.contains(&glyph)
-                        || context
-                            .glyph_candidates
-                            .iter()
-                            .any(|candidate| candidate.constraint == glyph)
-                })
-        })
+    false
 }
 
 pub(super) fn context_candidate(
-    state: &GuiCommandState,
-    token: u64,
-    entity: oblikovati_foundation::SketchLocalEntityId,
+    _state: &GuiCommandState,
+    _token: u64,
+    _entity: oblikovati_foundation::SketchLocalEntityId,
 ) -> bool {
-    state.sketch_at_ready
-        && state.sketch_context.as_ref().is_some_and(|context| {
-            context.token == token && context.candidates.iter().any(|item| item.entity == entity)
-        })
+    false
 }
 
 pub(super) fn context_dimension(
-    state: &GuiCommandState,
-    token: u64,
-    dimension: oblikovati_foundation::SketchConstraintId,
+    _state: &GuiCommandState,
+    _token: u64,
+    _dimension: oblikovati_foundation::SketchConstraintId,
 ) -> bool {
-    state.sketch_at_ready
-        && state.sketch_context.as_ref().is_some_and(|context| {
-            context.token == token && context.dimension_candidates.contains(&dimension)
-        })
+    false
 }
 
 pub(super) fn dimension_action(
@@ -109,13 +84,6 @@ pub(super) fn dimension_action(
         crate::GuiDimensionAction::Start => {
             state.authoring == GuiAuthoringContext::Sketch && !state.transaction_open
         }
-        crate::GuiDimensionAction::AutoDimension(sub) => match sub {
-            crate::GuiAutoDimensionAction::Start => {
-                state.authoring == GuiAuthoringContext::Sketch && !state.transaction_open
-            }
-            crate::GuiAutoDimensionAction::Done => state.auto_dimension.is_some(),
-            _ => state.auto_dimension.is_some() && !state.transaction_open,
-        },
         crate::GuiDimensionAction::SetOrientation(_) => {
             !state.transaction_open && state.dimension_orientation.is_some()
         }
@@ -124,21 +92,13 @@ pub(super) fn dimension_action(
         }
         crate::GuiDimensionAction::ToggleSelectedDriven
         | crate::GuiDimensionAction::OpenProperties => {
-            state.sketch_at_ready
-                && !state.transaction_open
-                && state.sketch_context.as_ref().is_some_and(|context| {
-                    context.selection_kind == Some(crate::GuiSketchSelectionContext::Dimension)
-                })
+            state.sketch_at_ready && !state.transaction_open
         }
         crate::GuiDimensionAction::DismissStyleError => state.driven_style_error.is_some(),
         crate::GuiDimensionAction::SetSelectionPriority(_) => {
             state.sketch_at_ready && !state.transaction_open
         }
-        crate::GuiDimensionAction::CloseProperties => state.dimension_properties.is_some(),
-        crate::GuiDimensionAction::ApplyProperties(_)
-        | crate::GuiDimensionAction::ApplyDocumentSettings(_) => {
-            !state.transaction_open && state.dimension_properties.is_some()
-        }
+        crate::GuiDimensionAction::CloseProperties => false,
         crate::GuiDimensionAction::SetDisplayType(_) => {
             state.authoring == GuiAuthoringContext::Sketch && !state.transaction_open
         }
@@ -175,235 +135,8 @@ pub(super) fn settings_available(state: &GuiCommandState, document: u64) -> bool
         && !state.transaction_open
 }
 
-pub(super) fn open_pattern(
-    state: &GuiCommandState,
-    sketch: oblikovati_foundation::DocumentSketchId,
-    pattern: oblikovati_foundation::SketchLocalEntityId,
-) -> bool {
-    state.sketch_pattern_available
-        && state.sketch_at_ready
-        && !state.transaction_open
-        && state.active_sketch == Some(sketch)
-        && state.browser.as_ref().is_some_and(|browser| {
-            browser.rectangular_patterns.iter().any(|row| {
-                row.sketch == sketch
-                    && row.pattern.id == pattern
-                    && row.spacing.is_ok()
-                    && row
-                        .pattern
-                        .definition
-                        .counts
-                        .iter()
-                        .all(|count| i32::try_from(*count).is_ok())
-            })
-        })
-}
-
-pub(super) fn sketch_move(state: &GuiCommandState, action: crate::GuiSketchMoveAction) -> bool {
-    use crate::{GuiSketchMoveAction as A, GuiSketchMoveStage as S};
-    let st = state.sketch_move;
-    match action {
-        A::Start => state.sketch_at_ready && !state.transaction_open,
-        A::Done | A::SetDimPolicy(_) | A::SetGeomPolicy(_) => st.is_some(),
-        A::SetOptimizeSingle(_) | A::SetCopy(_) => st.is_some_and(|s| s.stage == S::Geometry),
-        A::CancelRejection => {
-            st.is_some_and(|s| matches!(s.stage, S::ZeroDisplacement | S::ConstrainedRejection))
-        }
-        A::RespondDimRelax(_) => st.is_some_and(|s| s.stage == S::ConfirmDimRelax),
-        A::RespondConstraintRemoval(_) => {
-            st.is_some_and(|s| s.stage == S::ConfirmConstraintRemoval)
-        }
-        A::ChooseBase => {
-            st.is_some_and(|s| s.stage == S::Geometry && s.selection_count > 0)
-                && !state.transaction_open
-        }
-    }
-}
-
-pub(super) fn sketch_copy(state: &GuiCommandState, action: crate::GuiSketchCopyAction) -> bool {
-    match action {
-        crate::GuiSketchCopyAction::Start => state.sketch_at_ready && !state.transaction_open,
-        crate::GuiSketchCopyAction::Done
-        | crate::GuiSketchCopyAction::Select
-        | crate::GuiSketchCopyAction::SetOptimizeSingle(_)
-        | crate::GuiSketchCopyAction::SetClipboard(_) => state.sketch_copy.is_some(),
-        crate::GuiSketchCopyAction::ChooseBase => {
-            state.sketch_copy.is_some_and(|status| {
-                status.selection_count > 0 && status.stage != crate::GuiSketchCopyStage::Base
-            }) && !state.transaction_open
-        }
-    }
-}
-
-pub(super) fn sketch_rotate(
-    state: &GuiCommandState,
-    action: &crate::GuiSketchRotateAction,
-) -> bool {
-    use crate::{GuiSketchRotateAction as Action, GuiSketchRotateStage as Stage};
-    match action {
-        Action::Start => state.sketch_at_ready && !state.transaction_open,
-        Action::Done
-        | Action::Select
-        | Action::SetOptimizeSingle(_)
-        | Action::SetCopy(_)
-        | Action::SetDimPolicy(_)
-        | Action::SetGeomPolicy(_)
-        | Action::SelectFeatureDimension
-        | Action::OpenParameters
-        | Action::SelectRecentAngle(_)
-        | Action::ConfirmPreciseCenter => state.sketch_rotate.is_some(),
-        Action::ChooseCenter => {
-            state
-                .sketch_rotate
-                .as_ref()
-                .is_some_and(|status| status.selection_count > 0 && status.stage != Stage::Center)
-                && !state.transaction_open
-        }
-        Action::SetAngle(_) | Action::SetAngleSelectedAll(_) => state
-            .sketch_rotate
-            .as_ref()
-            .is_some_and(|status| status.stage == Stage::Angle),
-        Action::RespondConstraintRemoval(_) => state
-            .sketch_rotate
-            .as_ref()
-            .is_some_and(|status| status.stage == Stage::ConfirmConstraintRemoval),
-        Action::Apply => {
-            state
-                .sketch_rotate
-                .as_ref()
-                .is_some_and(|status| status.stage == Stage::Angle && status.apply_enabled)
-                && !state.transaction_open
-        }
-        Action::CancelRejection => state
-            .sketch_rotate
-            .as_ref()
-            .is_some_and(|status| status.stage == Stage::ConstrainedRejection),
-    }
-}
-
-pub(super) fn sketch_circular_pattern(
-    state: &GuiCommandState,
-    action: &crate::GuiSketchCircularPatternAction,
-) -> bool {
-    use crate::GuiSketchCircularPatternAction as Action;
-    match action {
-        Action::Start => state.sketch_at_ready && !state.transaction_open,
-        Action::Edit { sketch, .. } => {
-            state.sketch_at_ready && !state.transaction_open && state.active_sketch == Some(*sketch)
-        }
-        Action::SelectBrowserEntry { sketch, .. } => {
-            state.active_sketch == Some(*sketch) && !state.transaction_open
-        }
-        Action::Ok => {
-            state
-                .sketch_circular_pattern
-                .as_ref()
-                .is_some_and(|status| status.ok_enabled)
-                && !state.transaction_open
-        }
-        _ => state.sketch_circular_pattern.is_some(),
-    }
-}
-
-pub(super) fn sketch_scale(state: &GuiCommandState, action: &crate::GuiSketchScaleAction) -> bool {
-    use crate::{GuiSketchScaleAction as Action, GuiSketchScaleStage as Stage};
-    match action {
-        Action::Start => state.sketch_at_ready && !state.transaction_open,
-        Action::Done
-        | Action::Select
-        | Action::SetOptimizeSingle(_)
-        | Action::SetDimPolicy(_)
-        | Action::SetGeomPolicy(_)
-        | Action::StartMeasure
-        | Action::SelectFeatureDimension
-        | Action::OpenParameters
-        | Action::DismissFactorMenu
-        | Action::SelectRecentFactor(_)
-        | Action::SetPromptFrequency(_) => state.sketch_scale.is_some(),
-        Action::ChooseBasePoint => {
-            state.sketch_scale.as_ref().is_some_and(|status| {
-                status.selection_count > 0 && status.stage != Stage::BasePoint
-            }) && !state.transaction_open
-        }
-        Action::SetFactor(_) | Action::SetFactorSelectedAll(_) => state.sketch_scale.is_some(),
-        Action::RespondDimRelax(_) => state
-            .sketch_scale
-            .as_ref()
-            .is_some_and(|status| status.stage == Stage::ConfirmDimRelax),
-        Action::RespondGeomRemove(_) => state
-            .sketch_scale
-            .as_ref()
-            .is_some_and(|status| status.stage == Stage::ConfirmGeomRemove),
-        Action::Apply => {
-            state
-                .sketch_scale
-                .as_ref()
-                .is_some_and(|status| status.stage == Stage::Factor && status.apply_enabled)
-                && !state.transaction_open
-        }
-        Action::CancelRejection => state
-            .sketch_scale
-            .as_ref()
-            .is_some_and(|status| status.stage == Stage::ConstrainedRejection),
-    }
-}
-
-pub(super) fn sketch_stretch(
-    state: &GuiCommandState,
-    action: &crate::GuiSketchStretchAction,
-) -> bool {
-    use crate::{GuiSketchStretchAction as Action, GuiSketchStretchStage as Stage};
-    match action {
-        Action::Start => state.sketch_at_ready && !state.transaction_open,
-        Action::Done
-        | Action::Select
-        | Action::SelectAll
-        | Action::SetOptimizeSingle(_)
-        | Action::SetDimPolicy(_)
-        | Action::SetGeomPolicy(_)
-        | Action::SetPromptFrequency(_) => state.sketch_stretch.is_some(),
-        Action::ChooseBasePoint => {
-            state
-                .sketch_stretch
-                .is_some_and(|status| status.stage != Stage::BasePoint)
-                && !state.transaction_open
-        }
-        Action::RespondDimRelax(_) => state
-            .sketch_stretch
-            .is_some_and(|status| status.stage == Stage::ConfirmDimRelax),
-        Action::RespondGeomRemove(_) => state
-            .sketch_stretch
-            .is_some_and(|status| status.stage == Stage::ConfirmGeomRemove),
-        Action::CancelRejection => state
-            .sketch_stretch
-            .is_some_and(|status| status.stage == Stage::ConstrainedRejection),
-    }
-}
-
-pub(super) fn sketch_mirror(
-    state: &GuiCommandState,
-    action: &crate::GuiSketchMirrorAction,
-) -> bool {
-    use crate::GuiSketchMirrorAction as Action;
-    match action {
-        Action::Start => state.sketch_at_ready && !state.transaction_open,
-        Action::Select | Action::ChooseMirrorLine | Action::Done => state.sketch_mirror.is_some(),
-        Action::SetSelfSymmetric(_) => state
-            .sketch_mirror
-            .is_some_and(|status| status.self_symmetric_available),
-        Action::Apply => {
-            state
-                .sketch_mirror
-                .is_some_and(|status| status.apply_enabled)
-                && !state.transaction_open
-        }
-    }
-}
-
 pub(super) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Option<bool> {
     Some(match action {
-        GuiShellAction::SketchCurvature(action) => action.enabled(state),
-        GuiShellAction::SketchSpline(action) => action.enabled(state),
         GuiShellAction::SelectContextConstraintGlyph { token, glyph }
         | GuiShellAction::HideContextConstraintGlyph { token, glyph }
         | GuiShellAction::DeleteContextConstraintGlyph { token, glyph } => {
@@ -421,40 +154,9 @@ pub(super) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
         GuiShellAction::SelectSketchContextDimension { token, dimension } => {
             context_dimension(state, *token, *dimension)
         }
-        GuiShellAction::PreviewSketchPattern(None) | GuiShellAction::SketchPatternPickMode(_) => {
-            true
+        GuiShellAction::DismissSketchPlacementFailure | GuiShellAction::SelectSketchHudField(_) => {
+            false
         }
-        GuiShellAction::OpenSketchPattern { sketch, pattern } => {
-            open_pattern(state, *sketch, *pattern)
-        }
-        GuiShellAction::PreviewSketchPattern(Some(_))
-        | GuiShellAction::CreateSketchPattern(_)
-        | GuiShellAction::PreviewSketchPatternEdit { .. }
-        | GuiShellAction::EditSketchPattern { .. } => {
-            state.sketch_pattern_available && state.sketch_at_ready && !state.transaction_open
-        }
-        GuiShellAction::SketchText(action) => action.enabled(state),
-        GuiShellAction::SketchGeometryText(action) => action.enabled(state),
-        GuiShellAction::SketchTrim(action) => action.enabled(state),
-        GuiShellAction::SketchExtend(action) => action.enabled(state),
-        GuiShellAction::SketchSplit(action) => action.enabled(state),
-        GuiShellAction::SketchOffset(action) => action.enabled(state),
-        GuiShellAction::SketchProjectGeometry(action) => action.enabled(state),
-        GuiShellAction::SketchMove(action) => sketch_move(state, *action),
-        GuiShellAction::SketchCopy(action) => sketch_copy(state, *action),
-        GuiShellAction::SketchRotate(action) => sketch_rotate(state, action),
-        GuiShellAction::SketchCircularPattern(action) => sketch_circular_pattern(state, action),
-        GuiShellAction::SketchScale(action) => sketch_scale(state, action),
-        GuiShellAction::SketchStretch(action) => sketch_stretch(state, action),
-        GuiShellAction::SketchMirror(action) => sketch_mirror(state, action),
-        GuiShellAction::SketchChamfer(_) => state.sketch_chamfer.is_some(),
-        GuiShellAction::SketchFillet(_) => state.sketch_fillet.is_some(),
-        GuiShellAction::SketchPolygon(_) => state.sketch_polygon.is_some(),
-        GuiShellAction::SketchBlock(action) => action.enabled(state),
-        GuiShellAction::SketchImage(a) => crate::sketch::image_state::action_enabled(state, a),
-        GuiShellAction::SketchEquationCurve(_) => crate::sketch::equation_curve::enabled(state),
-        GuiShellAction::DismissSketchPlacementFailure => state.sketch_placement_failure.is_some(),
-        GuiShellAction::SelectSketchHudField(_) => state.sketch_hud.is_some(),
         GuiShellAction::PlaceSketchBlock(name) => {
             state.authoring == GuiAuthoringContext::Sketch
                 && !state.transaction_open
@@ -484,8 +186,6 @@ pub(super) fn enabled(action: &GuiShellAction, state: &GuiCommandState) -> Optio
             state.sketch_at_ready && !state.transaction_open
         }
         GuiShellAction::CreateSketchBlock(name) => create_block(state, name),
-        GuiShellAction::SketchDoctor(action) => action.enabled(state),
-        GuiShellAction::SketchAcadImport(action) => action.enabled(state),
         _ => return None,
     })
 }

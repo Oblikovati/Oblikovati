@@ -54,22 +54,3 @@ pub enum GuiDrawingSheetAction {
         fit_views_to_sheet: bool,
     },
 }
-
-impl GuiDrawingSheetAction {
-    pub(crate) fn enabled(&self, state: &crate::GuiCommandState) -> bool {
-        let drawing = match self {
-            Self::NewSheet { drawing }
-            | Self::Activate { drawing, .. }
-            | Self::PreviousSheet { drawing }
-            | Self::NextSheet { drawing }
-            | Self::DeleteSheet { drawing, .. }
-            | Self::CopySheet { drawing, .. }
-            | Self::PasteSheet { drawing }
-            | Self::CreateSheetFormat { drawing, .. } => *drawing,
-            Self::EditSheet(request) => request.drawing,
-        };
-        state.document == Some(drawing)
-            && !state.transaction_open
-            && state.document_type == Some(oblikovati_api::types::DOCUMENT_DRAWING)
-    }
-}

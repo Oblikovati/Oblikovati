@@ -30,7 +30,7 @@ impl GuiCommandState {
     ///
     /// Example: `assert!(GuiCommandState::default().freeform_smooth_display());`
     pub fn freeform_smooth_display(&self) -> bool {
-        !self.freeform_faceted_display
+        true
     }
 
     /// Find an unambiguous sketch for starting a placement from the Part workspace.

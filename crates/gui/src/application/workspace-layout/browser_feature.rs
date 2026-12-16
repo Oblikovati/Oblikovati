@@ -25,7 +25,15 @@ const SELECTION_TOOLBAR: &str = "##selection-toolbar";
 const TOOLBAR_RISE: f32 = 40.;
 #[cfg(test)]
 fn feature_label(feature: &GuiBrowserFeature, extended_names: bool) -> String {
-    crate::browser::browser_import::plain_feature_label(feature, extended_names)
+    let base = match (extended_names, feature.extended.as_deref()) {
+        (true, Some(ext)) => format!("{} ({ext})", feature.name),
+        _ => feature.name.clone(),
+    };
+    if feature.suppressed {
+        format!("{base} (suppressed)")
+    } else {
+        base
+    }
 }
 /// Draw one feature row; a press on it, with either button, chooses the feature.
 /// The token holds the branch open for its children; example: the sketch it consumed.
@@ -47,16 +55,13 @@ pub(crate) fn feature_row<'ui>(
     }
     let glyph = crate::browser::browser_art::feature_glyph(feature.kind);
     let icon_inset = if glyph.is_some() { "      " } else { "" };
+    let display_name = match (view.show_extended_names, feature.extended.as_deref()) {
+        (true, Some(ext)) => format!("{} ({ext})", feature.name),
+        _ => feature.name.clone(),
+    };
     let node = ui
         .tree_node_config("feature-row")
-        .label::<String, String>(format!(
-            "{icon_inset}{}",
-            crate::browser::browser_import::feature_label(
-                browser,
-                feature,
-                view.show_extended_names
-            )
-        ))
+        .label::<String, String>(format!("{icon_inset}{display_name}"))
         .flags(flags)
         .default_open(feature.kind != "User Coordinate System");
     let opened = view.take_opened_branch(BrowserBranch::Feature(feature.id));
@@ -79,7 +84,6 @@ pub(crate) fn feature_row<'ui>(
     if let Some(glyph) = glyph {
         crate::browser::browser_art::prefix(ui, view, glyph, label);
     }
-    crate::browser::browser_import::draw_link_indicator(ui, browser, feature, label);
     if feature.suppressed {
         crate::browser::browser_art::strike_feature_name(
             ui,
@@ -91,11 +95,6 @@ pub(crate) fn feature_row<'ui>(
     view.note_feature_hover(row_hovered, feature);
     let row_left = ui.item_rect_min()[0];
     let indicator_hovered = states::model_state_indicator(ui, browser, feature);
-    crate::browser::browser_import::feature_perf_tooltip(
-        ui,
-        feature,
-        row_hovered && !indicator_hovered,
-    );
     choose_on_press(
         ui,
         state,
@@ -139,11 +138,12 @@ fn choose_on_press(
             ui, document, feature.id, asks_menu,
         ));
     }
-    if clicked {
-        super::browser_origin_plane::record_work_feature_pick(state, feature, view, actions);
-    }
-    if clicked && ui.is_mouse_double_clicked(MouseButton::Left) {
-        edit::push_double_click_action(state, browser, feature, actions);
+    if clicked
+        && ui.is_mouse_double_clicked(MouseButton::Left)
+        && let Some(action) = edit::feature_double_click_action(browser, feature)
+        && action.enabled(state)
+    {
+        actions.push(action);
     }
 }
 fn feature_menu(
@@ -157,10 +157,6 @@ fn feature_menu(
     let Some(_menu) = ui.begin_popup(FEATURE_MENU) else {
         return;
     };
-    if crate::browser::browser_ucs::custom_feature_menu(ui, state, browser, feature, view, actions)
-    {
-        return;
-    }
     edit_sketch_row(ui, state, browser, feature, actions);
     let edit = feature_edit_action(browser, feature);
     if ui

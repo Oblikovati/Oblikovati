@@ -22,6 +22,9 @@ const OVERFLOW: [(MarkingMenuOverflow, &str); 3] = [
 ];
 #[path = "marking_search.rs"]
 mod marking_search;
+#[cfg(test)]
+#[path = "tabs_coverage_tests.rs"]
+mod tabs_coverage_tests;
 const LOCATIONS: [&str; 8] = [
     "North",
     "North East",

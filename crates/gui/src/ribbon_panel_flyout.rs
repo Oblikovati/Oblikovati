@@ -45,14 +45,7 @@ pub(super) fn draw_panel_popup(
 }
 
 pub(super) fn has_closing_action(actions: &[GuiShellAction], before: usize) -> bool {
-    actions[before..].iter().any(|action| {
-        !matches!(
-            action,
-            GuiShellAction::AdvancedSurfacing(
-                crate::GuiAdvancedSurfacingAction::SetDiagnosticShaderParams(_)
-            )
-        )
-    })
+    actions.len() > before
 }
 fn popup_geometry(
     ui: &Ui,

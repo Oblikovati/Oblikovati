@@ -7,7 +7,26 @@ pub(super) fn is_fit(kind: ToleranceType) -> bool {
     ToleranceFormat::is_fit_tolerance(kind)
 }
 
-pub(super) use crate::sketch::dimension_properties::types::TOLERANCE_TYPES as FORMATS;
+pub(super) const FORMATS: &[(ToleranceType, &str)] = &[
+    (TOLERANCE_DEFAULT, "Default"),
+    (TOLERANCE_BASIC, "Basic"),
+    (TOLERANCE_SYMMETRIC, "Symmetric"),
+    (TOLERANCE_DEVIATION, "Deviation"),
+    (TOLERANCE_LIMITS_STACKED, "Limits-Stacked"),
+    (TOLERANCE_LIMIT_LINEAR, "Limits-Linear"),
+    (TOLERANCE_MAX, "MAX"),
+    (TOLERANCE_MIN, "MIN"),
+    (TOLERANCE_LIMITS_FITS_STACKED, "Limits/Fits-Stacked"),
+    (TOLERANCE_LIMITS_FITS_LINEAR, "Limits/Fits-Linear"),
+    (
+        TOLERANCE_LIMITS_FITS_SHOW_SIZE,
+        "Limits/Fits-Show Size Limits",
+    ),
+    (
+        TOLERANCE_LIMITS_FITS_SHOW_TOLERANCE,
+        "Limits/Fits-Show Tolerance",
+    ),
+];
 
 pub(super) fn seed_kind(name: &str) -> Result<ToleranceType, String> {
     if name.is_empty() {

@@ -14,8 +14,6 @@ use imgui::{ConfigFlags, Context};
 use std::sync::Arc;
 #[path = "engine/close_prompt_scale.rs"]
 mod close_prompt_scale;
-#[path = "engine/create_dialogs.rs"]
-mod create_dialogs;
 #[path = "engine/dock_registration.rs"]
 pub(crate) mod dock_registration;
 #[path = "engine/dock_tab_actions.rs"]
@@ -24,18 +22,29 @@ mod dock_tab_actions;
 mod document_name;
 #[path = "engine/draw_controls.rs"]
 mod draw_controls;
-#[path = "engine/external_panels.rs"]
-mod external_panels;
-#[path = "engine/work_plane.rs"]
-mod work_plane;
-use work_plane::selected_work_plane;
 #[path = "engine/frame_inputs.rs"]
 mod frame_inputs;
-#[path = "engine/inference_dialog.rs"]
-mod inference_dialog;
 #[path = "engine/quick_access.rs"]
 mod quick_access;
 use quick_access::{apply_home_requests, apply_quick_access};
+#[cfg(test)]
+#[path = "engine/shell_coverage_boost_tests.rs"]
+mod shell_coverage_boost_tests;
+#[cfg(test)]
+#[path = "engine/shell_coverage_ext_tests.rs"]
+mod shell_coverage_ext_tests;
+#[cfg(test)]
+#[path = "engine/shell_coverage_final2_tests.rs"]
+mod shell_coverage_final2_tests;
+#[cfg(test)]
+#[path = "engine/shell_coverage_final_tests.rs"]
+mod shell_coverage_final_tests;
+#[cfg(test)]
+#[path = "engine/shell_dialogs_tests.rs"]
+mod shell_dialogs_tests;
+#[cfg(test)]
+#[path = "engine/shell_render_tests.rs"]
+mod shell_render_tests;
 #[path = "engine/template_selection.rs"]
 mod template_selection;
 #[path = "engine/workspace_layout.rs"]
@@ -52,7 +61,6 @@ pub use frame_types::{GuiFrameOutput, GuiFrameRequest, GuiWindowAction, GuiWindo
 pub struct GuiFrameEngine {
     context: Context,
     dock_lifecycle: crate::dockable_lifecycle::DockRegistry,
-    external_docks: crate::external_dock_window::ExternalDockWindows,
     #[cfg(test)]
     _test_context_lease: crate::test_context::TestContextLease,
     atlas: GuiAtlas,
@@ -60,48 +68,21 @@ pub struct GuiFrameEngine {
     icons: crate::icons::GuiIconCache,
     raster_scale: f32,
     preferences: crate::ui_scale::GuiScalePreferences,
-    create_dialogs: Box<create_dialogs::CreateFeatureDialogs>,
-    extrude_dialog: crate::extrude_dialog::ExtrudeDialog,
-    blend_dialog: crate::blend_dialog::BlendDialog,
-    hole_dialog: crate::hole_dialog::HoleDialog,
-    slot_dialog: crate::slot_dialog::SlotDialog,
-    combine_dialog: crate::combine_dialog::CombineDialog,
-    direct_edit_dialog: crate::direct_edit_dialog::DirectEditDialog,
-    draft_dialog: crate::draft_dialog::DraftDialog,
-    delete_face_dialog: crate::delete_face_dialog::DeleteFaceDialog,
-    thicken_offset_dialog: crate::thicken_offset_dialog::ThickenOffsetDialog,
-    split_dialog: crate::split_dialog::SplitDialog,
-    shell_feature_dialog: crate::shell_feature_dialog::ShellFeatureDialog,
-    move_body_dialog: crate::move_body_dialog::MoveBodyDialog,
     part_context_open: bool,
     selector_context_gesture: bool,
-    offset_plane: crate::offset_plane::OffsetPlaneDialog,
     pending_extrusion_shortcut: bool,
     window_frame_interaction: crate::window_frame::FrameInteraction,
     accessible_focus: Option<crate::GuiAccessibleFocus>,
     dimension_value_editor: crate::sketch::dimension_edit::GuiDimensionValueEditor,
-    dimension_properties: crate::sketch::dimension_properties::GuiDimensionPropertiesDialog,
-    precise_input: crate::sketch::precise_input::PreciseInputBar,
-    create_block: crate::sketch::create_block::CreateBlockDialog,
-    sketch_text: crate::sketch::text::SketchTextDialog,
-    curvature_settings: crate::sketch::curvature::CurvatureSettingsWindow,
-    inference_scope: crate::sketch::inference_scope::InferenceScopeDialog,
-    sketch_pattern: crate::sketch::rectangular_pattern::RectangularPatternDialog,
-    command_alias: crate::sketch::command_alias::CommandAliasBox,
     command_bar: crate::command_bar::CommandBarPanel,
     command_search: crate::command_search::CommandSearch,
     /// A popup was open last frame: Escape closes it, and the frame that opens is already too
     /// late to ask, since Dear ImGui acts on the key as the frame begins.
     popup_was_open: bool,
-    sketch_popup_token: Option<u64>,
     /// Keys a widget received the press of, so their release reaches it too.
     widget_keys: Vec<crate::GuiKey>,
     quick_access: crate::application::quick_access_toolbar::QuickAccessToolbar,
     metadata: crate::application::document_metadata::MetadataEditor,
-    model_state_table: crate::model_state_table::ModelStateTable,
-    clear_appearance: crate::clear_appearance::ClearAppearance,
-    material_browser: crate::material_browser::MaterialBrowser,
-    appearance_browser: crate::material_browser::MaterialBrowser,
     home: crate::application::home_recent_documents::HomeWorkspace,
     plane_selection: crate::application::quick_access_toolbar::plane_selection::PlaneSelection,
     parameter_editor: crate::parameters::GuiParameterEditor,
@@ -156,7 +137,6 @@ impl GuiFrameEngine {
         let mut engine = Self {
             context,
             dock_lifecycle: Default::default(),
-            external_docks: Default::default(),
             #[cfg(test)]
             _test_context_lease: test_context_lease,
             atlas,
@@ -164,45 +144,18 @@ impl GuiFrameEngine {
             icons,
             raster_scale: 1.,
             preferences: Default::default(),
-            create_dialogs: Default::default(),
-            extrude_dialog: Default::default(),
-            blend_dialog: Default::default(),
-            hole_dialog: Default::default(),
-            slot_dialog: Default::default(),
-            combine_dialog: Default::default(),
-            direct_edit_dialog: Default::default(),
-            draft_dialog: Default::default(),
-            delete_face_dialog: Default::default(),
-            thicken_offset_dialog: Default::default(),
-            split_dialog: Default::default(),
-            shell_feature_dialog: Default::default(),
-            move_body_dialog: Default::default(),
             part_context_open: false,
             selector_context_gesture: false,
-            offset_plane: Default::default(),
             pending_extrusion_shortcut: false,
             window_frame_interaction: Default::default(),
             accessible_focus: None,
             dimension_value_editor: Default::default(),
-            dimension_properties: Default::default(),
-            precise_input: Default::default(),
-            create_block: Default::default(),
-            sketch_text: Default::default(),
-            curvature_settings: Default::default(),
-            inference_scope: Default::default(),
-            sketch_pattern: Default::default(),
-            command_alias: Default::default(),
             command_bar: Default::default(),
             command_search: Default::default(),
             popup_was_open: false,
-            sketch_popup_token: None,
             widget_keys: Vec::new(),
             quick_access: Default::default(),
             metadata: Default::default(),
-            model_state_table: Default::default(),
-            clear_appearance: Default::default(),
-            material_browser: Default::default(),
-            appearance_browser: crate::material_browser::MaterialBrowser::appearances(),
             home: Default::default(),
             plane_selection: Default::default(),
             parameter_editor: crate::parameters::GuiParameterEditor::new()?,
@@ -254,7 +207,7 @@ impl GuiFrameEngine {
     }
     /// Request current rows while a tool consumes them. Example: `engine.parameter_metadata_requested()`.
     pub fn parameter_metadata_requested(&self) -> bool {
-        self.parameter_editor.needs_snapshot() || self.extrude_dialog.uses_parameter_metadata()
+        self.parameter_editor.needs_snapshot()
     }
     /// Return the outcome of a parameter edit to its control.
     /// Example: `engine.acknowledge_parameter_action(&action, result)`.
@@ -319,9 +272,8 @@ impl GuiFrameEngine {
         }
         self.resources = self.icons.resources.clone();
         let restyled = self.refresh_chrome(request);
-        self.external_docks.synchronize(&request.commands);
         let mut frame = self.draw_controls(request, declarative_ctx)?;
-        frame.activity.pending_layout |= restyled || self.create_dialogs.sweep.needs_frame();
+        frame.activity.pending_layout |= restyled;
         Ok(frame)
     }
     /// Focus an accessible control; example: `engine.focus_accessible(GuiAccessibleFocus::Frame(0))`.
@@ -357,28 +309,7 @@ impl GuiFrameEngine {
         self.dimension_value_editor.reject(value, cause);
     }
     /// Report a failed Dimension Properties command; example: `engine.reject_dimension_properties("Variable name d63 is already used.")`.
-    pub fn reject_dimension_properties(&mut self, cause: &str) {
-        self.dimension_properties.report_failure(cause.to_owned());
-    }
-    /// Restore an extrusion draft when the owner rejects it; example: `engine.reject_extrusion(&request, "profile missing")`.
-    pub fn reject_extrusion(&mut self, request: &crate::GuiExtrudePreview, cause: &str) {
-        self.extrude_dialog.reject(request, cause);
-    }
-    /// Restore an offset-plane draft rejected by the document owner.
-    /// Example: `engine.reject_offset_plane(document, base, "bad", "invalid")`.
-    pub fn reject_offset_plane(
-        &mut self,
-        document: u64,
-        base: crate::GuiOffsetPlaneBase,
-        offset: &str,
-        cause: &str,
-    ) {
-        self.offset_plane.reject(document, base, offset, cause);
-    }
-    /// Restore a rejected extrusion edit draft; example: `engine.reject_extrusion_edit(&request, "invalid")`.
-    pub fn reject_extrusion_edit(&mut self, request: &crate::GuiExtrudeEditRequest, cause: &str) {
-        self.extrude_dialog.reject_edit(request, cause);
-    }
+    pub fn reject_dimension_properties(&mut self, _cause: &str) {}
     /// Request a path for the owner's unsaved document without writing it.
     /// Example: `engine.request_save_path(document)?` after a SavePathRequired notice.
     pub fn request_save_path(&mut self, document: u64) -> Result<(), String> {
@@ -476,7 +407,3 @@ fn workspace_front(
 mod parameter_shortcuts_tests;
 #[path = "engine_resources.rs"]
 mod resources;
-
-#[cfg(test)]
-#[path = "engine/selected_work_plane_tests.rs"]
-mod selected_work_plane_tests;

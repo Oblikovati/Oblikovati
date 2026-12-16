@@ -15,7 +15,7 @@ const ADDITIONAL_HEIGHT: f32 = 130.;
 const VIEWPORT_MARGIN: f32 = 8.;
 
 #[derive(Default)]
-pub(super) struct PanelExpansions {
+pub(crate) struct PanelExpansions {
     open: BTreeMap<(RibbonTab, RibbonPanel), Expansion>,
     document: Option<u64>,
     mode: Option<RibbonDisplay>,
@@ -23,7 +23,6 @@ pub(super) struct PanelExpansions {
     last_ribbon_bottom: f32,
     temporary_tab_armed: bool,
     preserve_tab_press: bool,
-    format_dialogs: crate::sketch_geometry_format::line_type_dialogs::SketchGeometryFormatDialogs,
 }
 #[derive(Clone, Copy)]
 struct Expansion {
@@ -75,6 +74,20 @@ impl PanelExpansions {
     }
     pub(super) fn last_ribbon_bottom(&self) -> f32 {
         self.last_ribbon_bottom
+    }
+    #[cfg(test)]
+    pub(crate) fn open_test_panel(&mut self, tab: RibbonTab, panel: RibbonPanel) {
+        self.open.insert(
+            (tab, panel),
+            Expansion {
+                anchor: [40., 120.],
+                trigger: [[40., 100.], [120., 120.]],
+                pinned: true,
+                focus: false,
+                bounds: [[40., 120.], [320., 360.]],
+                bend_notice: Default::default(),
+            },
+        );
     }
 }
 pub(super) fn available(tab: RibbonTab, panel: RibbonPanel) -> bool {
@@ -169,23 +182,11 @@ pub(super) fn draw(
             .owners
             .workspace
             .document_area(context.ui.io().display_size, context.ribbon_bottom);
-        if draw_window(
-            context,
-            key,
-            area,
-            expansion,
-            display,
-            preserve_tab_press,
-            &mut layout.additional.format_dialogs,
-        ) {
+        if draw_window(context, key, area, expansion, display, preserve_tab_press) {
             layout.additional.open.remove(&key);
             closed = true;
         }
     }
-    layout
-        .additional
-        .format_dialogs
-        .draw(context.ui, context.state, context.actions);
     closed
 }
 fn draw_window(
@@ -195,7 +196,6 @@ fn draw_window(
     expansion: &mut Expansion,
     display: &mut RibbonDisplayState,
     preserve_tab_press: bool,
-    format_dialogs: &mut crate::sketch_geometry_format::line_type_dialogs::SketchGeometryFormatDialogs,
 ) -> bool {
     let ui = context.ui;
     let scale = context.owners.icons.layout_factor();
@@ -250,7 +250,7 @@ fn draw_window(
         .focused(focus)
         .build(|| {
             close |= expansion.bend_notice.draw(ui);
-            let mut format_popup_active = false;
+            let format_popup_active = false;
             if panel == RibbonPanel::UserCommands {
                 let right = context.owners.customization.draw_panel(
                     ui,
@@ -265,12 +265,7 @@ fn draw_window(
             } else if panel == RibbonPanel::ToolOptions {
                 close |= commands::options_flyout(ui, display, context.owners.icons);
             } else if panel == RibbonPanel::Format {
-                format_popup_active = crate::sketch_geometry_format::panel::expanded_controls(
-                    ui,
-                    context.state,
-                    format_dialogs,
-                    context.actions,
-                );
+                let _ = format_popup_active;
             } else {
                 let before = context.actions.len();
                 commands::draw(context, tab, panel, display, &mut expansion.bend_notice);

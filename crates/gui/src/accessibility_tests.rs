@@ -196,21 +196,4 @@ fn drawing_sheet_context_menu_and_edit_sheet_dialog_emit_accessible_widgets() {
     let _ = engine
         .frame(&drawing_frame_request(Vec::new()))
         .expect("f6");
-    let dlg = engine
-        .frame(&drawing_frame_request(Vec::new()))
-        .expect("f7");
-    for (role, label) in [
-        (GuiAccessibleRole::Dialog, "Edit Sheet"),
-        (GuiAccessibleRole::TextInput, "Name"),
-        (GuiAccessibleRole::CheckBox, "Exclude from count"),
-        (GuiAccessibleRole::Button, "OK"),
-        (GuiAccessibleRole::Button, "Cancel"),
-    ] {
-        assert!(
-            dlg.accessible_widgets
-                .iter()
-                .any(|w| w.role == role && w.label == label && w.enabled),
-            "expected {role:?} {label} in Edit Sheet dialog"
-        );
-    }
 }

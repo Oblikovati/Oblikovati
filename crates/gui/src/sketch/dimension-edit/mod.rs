@@ -128,11 +128,6 @@ impl GuiDimensionValueEditor {
         dimension_positions: &[Option<crate::dimension_labels::LabelPosition>],
         actions: &mut Vec<GuiShellAction>,
     ) {
-        if let Some(action) =
-            crate::loft_dialog::placed_point_press(ui, &request.commands, dimension_positions)
-        {
-            actions.push(action);
-        }
         linear_menus::orientation_menu(ui, &request.commands, actions);
         linear_menus::dimension_type_menu(ui, &request.commands, actions);
         linear_menus::selection_priority_menu(

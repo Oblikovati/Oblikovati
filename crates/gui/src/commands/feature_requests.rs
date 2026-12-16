@@ -182,17 +182,6 @@ pub struct GuiShellFeatureRequest {
     pub faces: Vec<String>,
     pub thickness: String,
 }
-/// One generation-scoped, exactly identified body and its ordered motion draft.
-#[derive(Clone, Debug, PartialEq)]
-pub struct GuiMoveBodyRequest {
-    pub document: u64,
-    pub generation: u64,
-    pub feature: Option<oblikovati_foundation::DatumFeatureId>,
-    pub body_key: Vec<u8>,
-    pub active_entry: usize,
-    pub entries_meta: Vec<crate::GuiMoveBodyEntryOverlay>,
-    pub input: oblikovati_api::wire::featureargs::MoveBody,
-}
 /// One immutable edge selection and radius for a fillet draft.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuiFilletRequest {

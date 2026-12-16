@@ -44,11 +44,13 @@ fn every_non_bdd_crate_enforces_strictly_above_eighty_percent() {
     let ws = make_metadata(
         root,
         &[
+            ("oblikovati-gui", "crates/gui"),
             ("oblikovati-head", "crates/head"),
             ("oblikovati-new-bc", "crates/new-bc"),
         ],
     );
     for (name, rel) in [
+        ("oblikovati-gui", "crates/gui"),
         ("oblikovati-head", "crates/head"),
         ("oblikovati-new-bc", "crates/new-bc"),
     ] {
@@ -64,18 +66,6 @@ fn every_non_bdd_crate_enforces_strictly_above_eighty_percent() {
         let metrics = check_packages_coverage_metrics(&above_eighty, &ws, &pkgs).unwrap();
         assert_eq!(metrics.get(name), Some(&81.0));
     }
-}
-
-#[test]
-fn gui_wave8e_transition_floor_blocks_regression() {
-    let root = Path::new("/repo");
-    let ws = make_metadata(root, &[("oblikovati-gui", "crates/gui")]);
-    let pkgs = vec!["oblikovati-gui".into()];
-    let below = cov_json(&[("/repo/crates/gui/src/lib.rs", 34, 100)]);
-    let err = check_packages_coverage(&below, &ws, &pkgs).unwrap_err();
-    assert!(err.contains("#4308"), "{err}");
-    let at_floor = cov_json(&[("/repo/crates/gui/src/lib.rs", 35, 100)]);
-    assert!(check_packages_coverage(&at_floor, &ws, &pkgs).is_ok());
 }
 
 #[test]

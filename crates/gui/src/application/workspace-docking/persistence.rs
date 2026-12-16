@@ -116,7 +116,7 @@ mod tests {
     #[test]
     fn engine_restores_open_panels_and_rejects_invalid_settings_atomically() {
         let mut settings = WorkspaceDockSettings::new(String::new());
-        settings.material_browser = true;
+        settings.parameters = true;
         settings.selection_filter = true;
         let mut engine = crate::GuiFrameEngine::new().unwrap();
         engine
@@ -125,8 +125,8 @@ mod tests {
         assert!(engine.load_workspace_layout(b"invalid").is_err());
         let restored =
             WorkspaceDockSettings::decode(&engine.save_workspace_layout().unwrap()).unwrap();
-        assert!(restored.material_browser && restored.selection_filter);
-        assert!(!restored.appearance_browser && !restored.parameters && !restored.history_browser);
+        assert!(restored.parameters && restored.selection_filter);
+        assert!(!restored.history_browser);
     }
     #[test]
     fn view_controls_default_visible_and_round_trip_independently() {

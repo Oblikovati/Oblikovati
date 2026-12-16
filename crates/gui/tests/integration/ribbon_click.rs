@@ -479,7 +479,4 @@ mod ellipse_dimensions;
 
 mod icon_commands;
 
-mod extrude;
-mod fillet;
-
 mod dimension_draft;

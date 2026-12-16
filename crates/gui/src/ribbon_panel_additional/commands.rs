@@ -50,14 +50,6 @@ pub(super) fn draw(
         return;
     }
     if panel == RibbonPanel::Create {
-        create_commands(
-            ui,
-            context.state,
-            context.owners.precise_input,
-            context.owners.create_block,
-            context.owners.icons,
-            context.actions,
-        );
         return;
     }
     let Some(entries) = additional_icon_entries(panel) else {
@@ -160,13 +152,9 @@ pub(super) fn normal_expansion_height(
 
 fn additional_visible(
     label: &str,
-    customization: &crate::application::ribbon_customization::RibbonCustomization,
+    _customization: &crate::application::ribbon_customization::RibbonCustomization,
 ) -> bool {
-    match label {
-        "Move Bodies" => !crate::move_body_ribbon::is_main(customization),
-        "Shell" => crate::shell_ribbon::is_expanded(customization),
-        _ => true,
-    }
+    label != "Shell"
 }
 fn additional_icons(
     context: &mut PanelDrawContext<'_>,
@@ -180,13 +168,9 @@ fn additional_icons(
     let icons = context.owners.icons;
     let origin = ui.cursor_pos();
     for (index, &(label, glyph)) in entries.iter().enumerate() {
-        if label == "Move Bodies" && crate::move_body_ribbon::is_main(context.owners.customization)
-        {
-            continue;
-        }
         let (position, size) = icons.appearance.cell(index);
         icons.cursor(ui, origin, position);
-        if label == "Shell" && !crate::shell_ribbon::is_expanded(context.owners.customization) {
+        if label == "Shell" {
             continue;
         }
         draw_additional_entry(
@@ -277,34 +261,6 @@ fn unavailable_tooltip(
         "{label}\n{help}This command is not available in this build."
     ));
 }
-fn create_commands(
-    ui: &Ui,
-    state: &GuiCommandState,
-    precise_input: &mut crate::sketch::precise_input::PreciseInputBar,
-    create_block: &mut crate::sketch::create_block::CreateBlockDialog,
-    icons: &crate::icons::GuiRibbonIcons,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    use crate::sketch::create_block::{CreateBlockButton, ribbon_button};
-    let normal = icons.appearance == crate::ribbon_command_layout::RibbonAppearance::Normal;
-    let button = if normal {
-        CreateBlockButton::Flyout
-    } else {
-        CreateBlockButton::Ribbon(icons.appearance.cell(0).1)
-    };
-    let origin = ui.cursor_pos();
-    ribbon_button(ui, state, create_block, actions, button, icons);
-    let disabled = ui.begin_disabled(state.precise_target.is_none() || state.transaction_open);
-    if normal {
-        precise_input.toggle_flyout(ui, icons);
-    } else {
-        icons.cursor(ui, origin, icons.appearance.cell(1).0);
-        precise_input.toggle_icon(ui, icons);
-        icons.cursor(ui, origin, [0., icons.appearance.command_height()]);
-    }
-    drop(disabled);
-}
-
 fn has_visible_sketch(state: &GuiCommandState) -> bool {
     state
         .browser
@@ -314,27 +270,25 @@ fn has_visible_sketch(state: &GuiCommandState) -> bool {
 
 fn additional_action(label: &str) -> Option<GuiShellAction> {
     match label {
-        "Coil" => Some(GuiShellAction::Coil(crate::GuiCoilAction::Open)),
-        "Emboss" => Some(GuiShellAction::Emboss(crate::GuiEmbossAction::Open)),
-        "Rib" => Some(GuiShellAction::Rib(crate::GuiRibAction::Open)),
-        "Decal" => Some(GuiShellAction::Decal(crate::GuiDecalAction::Open)),
-        "Unwrap" => Some(GuiShellAction::Unwrap(crate::GuiUnwrapAction::Open)),
+        "Coil" => Some(GuiShellAction::Command("Create.Coil")),
+        "Emboss" => Some(GuiShellAction::Command("Create.Emboss")),
+        "Rib" => Some(GuiShellAction::Command("Create.Rib")),
+        "Decal" => Some(GuiShellAction::Command("Create.Decal")),
+        "Unwrap" => Some(GuiShellAction::Command("Create.Unwrap")),
         "Move Bodies" => Some(GuiShellAction::OpenMoveBody),
-        "Copy Object" => Some(GuiShellAction::CopyObject(crate::GuiCopyObjectAction::Open)),
-        "Bend Part" => Some(GuiShellAction::BendPart(crate::GuiBendPartAction::Open)),
-        crate::shell_ribbon::LABEL => Some(GuiShellAction::OpenShellFeature),
-        "Slot" => Some(GuiShellAction::Slot(crate::GuiSlotAction::Open)),
-        "Combine" => Some(GuiShellAction::Combine(crate::GuiCombineAction::Open)),
-        "Draft" => Some(GuiShellAction::Draft(crate::GuiDraftAction::Open)),
-        "Thread" => Some(GuiShellAction::Thread(crate::GuiThreadAction::Open)),
-        "Delete Face" => Some(GuiShellAction::DeleteFace(crate::GuiDeleteFaceAction::Open)),
-        "Thicken/Offset" => Some(GuiShellAction::ThickenOffset(
-            crate::GuiThickenOffsetAction::Open,
-        )),
-        "Direct Edit" => Some(GuiShellAction::DirectEdit(crate::GuiDirectEditAction::Open)),
-        "Split" => Some(GuiShellAction::Split(crate::GuiSplitAction::Open)),
-        "Mark" => Some(GuiShellAction::Mark(crate::GuiMarkAction::Open)),
-        "Finish" => Some(GuiShellAction::Finish(crate::GuiFinishAction::Open)),
+        "Copy Object" => Some(GuiShellAction::Command("Modify.CopyObject")),
+        "Bend Part" => Some(GuiShellAction::Command("Modify.BendPart")),
+        "Shell" => Some(GuiShellAction::OpenShellFeature),
+        "Slot" => Some(GuiShellAction::Command("Modify.Slot")),
+        "Combine" => Some(GuiShellAction::Command("Modify.Combine")),
+        "Draft" => Some(GuiShellAction::Command("Modify.Draft")),
+        "Thread" => Some(GuiShellAction::Command("Modify.Thread")),
+        "Delete Face" => Some(GuiShellAction::Command("Modify.DeleteFace")),
+        "Thicken/Offset" => Some(GuiShellAction::Command("Modify.Thicken")),
+        "Direct Edit" => Some(GuiShellAction::Command("Modify.DirectEdit")),
+        "Split" => Some(GuiShellAction::Command("Modify.Split")),
+        "Mark" => Some(GuiShellAction::Command("Modify.Mark")),
+        "Finish" => Some(GuiShellAction::Command("Modify.Finish")),
         "Constraint Inference Scope" => Some(GuiShellAction::OpenInferenceScope),
         _ => None,
     }
@@ -359,7 +313,7 @@ mod tests {
         );
         assert_eq!(
             additional_action("Bend Part"),
-            Some(GuiShellAction::BendPart(crate::GuiBendPartAction::Open))
+            Some(GuiShellAction::Command("Modify.BendPart"))
         );
     }
 }

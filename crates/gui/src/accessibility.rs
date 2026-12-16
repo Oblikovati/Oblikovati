@@ -122,20 +122,8 @@ pub(crate) fn record_tree_item(ui: &imgui::Ui, label: &str, enabled: bool) {
     record_last_item(ui, GuiAccessibleRole::TreeItem, label, enabled);
 }
 
-pub(crate) fn record_dialog(ui: &imgui::Ui, title: &str) {
-    record_current_window(ui, GuiAccessibleRole::Dialog, title);
-}
-
 pub(crate) fn record_button(ui: &imgui::Ui, label: &str, enabled: bool) {
     record_last_item(ui, GuiAccessibleRole::Button, label, enabled);
-}
-
-pub(crate) fn record_checkbox(ui: &imgui::Ui, label: &str, enabled: bool) {
-    record_last_item(ui, GuiAccessibleRole::CheckBox, label, enabled);
-}
-
-pub(crate) fn record_input(ui: &imgui::Ui, label: &str, enabled: bool) {
-    record_last_item(ui, GuiAccessibleRole::TextInput, label, enabled);
 }
 
 pub(crate) fn record_list_item(ui: &imgui::Ui, label: &str, enabled: bool) {
@@ -154,12 +142,6 @@ pub(crate) fn menu_item_enabled(ui: &imgui::Ui, label: &str, enabled: bool) -> b
     clicked
 }
 
-pub(crate) fn menu_item_selected(ui: &imgui::Ui, label: &str, selected: bool) -> bool {
-    let clicked = ui.menu_item_config(label).selected(selected).build();
-    record_last_item(ui, GuiAccessibleRole::ListItem, label, true);
-    clicked
-}
-
 pub(crate) fn menu_item_shortcut(
     ui: &imgui::Ui,
     label: &str,
@@ -173,48 +155,6 @@ pub(crate) fn menu_item_shortcut(
         .build();
     record_last_item(ui, GuiAccessibleRole::ListItem, label, enabled);
     clicked
-}
-
-pub(crate) fn button(ui: &imgui::Ui, label: &str, size: [f32; 2], enabled: bool) -> bool {
-    let clicked = crate::widget_abi::button(ui, label, size);
-    record_button(ui, label, enabled);
-    clicked
-}
-
-pub(crate) fn checkbox(ui: &imgui::Ui, label: &str, value: &mut bool, enabled: bool) -> bool {
-    let changed = ui.checkbox(label, value);
-    record_checkbox(ui, label, enabled);
-    changed
-}
-
-pub(crate) fn radio_button<T: Copy + PartialEq>(
-    ui: &imgui::Ui,
-    label: &str,
-    value: &mut T,
-    target: T,
-    enabled: bool,
-) -> bool {
-    let changed = ui.radio_button(label, value, target);
-    record_checkbox(ui, label, enabled);
-    changed
-}
-
-pub(crate) fn radio_button_bool(ui: &imgui::Ui, label: &str, active: bool, enabled: bool) -> bool {
-    let clicked = ui.radio_button_bool(label, active);
-    record_checkbox(ui, label, enabled);
-    clicked
-}
-
-pub(crate) fn combo_simple_string<T: AsRef<str>>(
-    ui: &imgui::Ui,
-    label: &str,
-    current_item: &mut usize,
-    items: &[T],
-    enabled: bool,
-) -> bool {
-    let changed = ui.combo_simple_string(label, current_item, items);
-    record_list_item(ui, label, enabled);
-    changed
 }
 
 pub(crate) fn record_current_window(ui: &imgui::Ui, role: GuiAccessibleRole, label: &str) {

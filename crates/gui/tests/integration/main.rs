@@ -14,7 +14,6 @@ mod dockable_window_guard;
 mod engine;
 mod file_dialog;
 mod ribbon_click;
-mod sketch_context_dismiss;
 mod theme_editor;
 mod theme_selection;
 mod window_chrome;

@@ -67,11 +67,6 @@ fn has_test_filename(path: &Path) -> bool {
 /// Uniform fail-closed production line-coverage threshold for every non-BDD crate (`#4308`).
 pub(crate) const DEFAULT_MIN_COVERAGE_RATIO: f64 = 0.80;
 
-/// Single remaining `#4308` Wave 8E transition floor while pre-M50 hand-rolled feature dialogs
-/// in `oblikovati-gui` are retired onto `GenericPropertyPanel`. Every other crate (including
-/// `oblikovati-head` at 90%+) enforces strictly `>80%`.
-pub(crate) const LEGACY_GUI_TRANSITION_FLOOR: f64 = 0.35;
-
 pub(crate) fn is_bdd_package(name: &str) -> bool {
     name == "oblikovati-bdd"
 }
@@ -121,20 +116,6 @@ pub(crate) fn check_packages_coverage_metrics(
 
 fn verify_package_coverage(name: &str, totals: &BTreeMap<String, (u64, u64)>) -> BuildResult<f64> {
     let (covered, count) = totals.get(name).copied().unwrap_or_default();
-    if name == "oblikovati-gui" {
-        if count == 0 || (covered as f64 / count as f64) < LEGACY_GUI_TRANSITION_FLOOR {
-            return Err(format!(
-                "{name} line coverage {covered}/{count}: expected at least {:.0}% (#4308 Wave 8E transition floor)",
-                LEGACY_GUI_TRANSITION_FLOOR * 100.0
-            ));
-        }
-        let pct = 100.0 * covered as f64 / count as f64;
-        println!(
-            "{name} line coverage: {pct:.2}% ({covered}/{count}) [#4308 Wave 8E floor >= {:.0}%]",
-            LEGACY_GUI_TRANSITION_FLOOR * 100.0
-        );
-        return Ok((pct * 100.0).round() / 100.0);
-    }
     verify_strict_eighty(name, covered, count)
 }
 

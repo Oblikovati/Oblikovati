@@ -2,6 +2,9 @@
 use super::*;
 use crate::GuiParameterGroup;
 use imgui::{TreeNodeFlags, Ui};
+#[cfg(test)]
+#[path = "group_manager_tests.rs"]
+mod group_manager_tests;
 
 /// Inline controls for creating, renaming, and removing document parameter groups.
 #[derive(Default)]

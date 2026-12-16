@@ -11,6 +11,9 @@ pub(crate) mod windows;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use oblikovati_api::wire::{ActivateDocumentArgs, CloseDocumentArgs, DocumentInfo};
+#[cfg(test)]
+#[path = "document_tabs_tests.rs"]
+mod document_tabs_tests;
 
 const SELECT_WINDOW: &str = "Select Window";
 const SWITCH_MENU: &str = "##switch-windows";

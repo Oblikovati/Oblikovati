@@ -127,7 +127,3 @@ mod browser_click_tests;
 #[cfg(test)]
 #[path = "engine_resources/document_tab_click_tests.rs"]
 mod document_tab_click_tests;
-
-#[cfg(test)]
-#[path = "engine_resources/shell_pointer_tests.rs"]
-mod shell_pointer_tests;

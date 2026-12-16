@@ -48,17 +48,8 @@ impl DocumentRibbon {
         ),
         actions: &mut Vec<crate::GuiShellAction>,
     ) {
+        let _ = (request, top_y, viewport_area);
         self.team_web.draw(ui, actions);
-        self.surfacing_control_panel
-            .draw(ui, &request.commands, top_y, actions);
-        if let Some(area) = viewport_area {
-            crate::surfacing_pick_filter::viewport_bar::draw_viewport_display_bar(
-                ui,
-                &request.commands,
-                area,
-                actions,
-            );
-        }
     }
 
     pub(crate) fn apply_context_actions(&mut self, tab: RibbonTab) {
@@ -131,7 +122,6 @@ pub(crate) struct DocumentRibbon {
     pub display: crate::application::ribbon_display::RibbonDisplayState,
     pub customization: crate::application::ribbon_customization::RibbonCustomization,
     pub team_web: team_web::TeamWebWindow,
-    pub surfacing_control_panel: crate::surfacing_pick_filter::control_panel::SurfacingControlPanel,
     settling_frames: u8,
     pending_tab: Option<RibbonTab>,
     pub double_click_tab: Option<RibbonTab>,
@@ -222,7 +212,7 @@ impl DocumentRibbon {
         let freeform = state.authoring == GuiAuthoringContext::Freeform;
         let analysis = state.authoring == GuiAuthoringContext::ShapeGenerator;
         let sheet_metal = active_sheet_metal(state);
-        let repair = state.repair_environment.is_some();
+        let repair = false;
         let mut tabs = document_tabs(
             &key,
             sketch,
@@ -349,17 +339,6 @@ fn document_ribbon_key(state: &GuiCommandState) -> RibbonKey {
     if state.document.is_none() {
         return ZERO_DOC_RIBBON;
     }
-    if let Some(edit) = state
-        .assembly_in_place
-        .as_ref()
-        .and_then(|s| s.editing_occurrence.as_ref())
-    {
-        return match edit.kind {
-            crate::declarative::view_models::assembly_dialogs::GuiInPlaceComponentKind::Part
-            | crate::declarative::view_models::assembly_dialogs::GuiInPlaceComponentKind::SheetMetal => PART_RIBBON,
-            crate::declarative::view_models::assembly_dialogs::GuiInPlaceComponentKind::Assembly => ASSEMBLY_RIBBON,
-        };
-    }
     match state.document_type {
         Some(DOCUMENT_PART) => PART_RIBBON,
         Some(DOCUMENT_ASSEMBLY) => ASSEMBLY_RIBBON,
@@ -369,13 +348,6 @@ fn document_ribbon_key(state: &GuiCommandState) -> RibbonKey {
     }
 }
 pub(crate) fn active_sheet_metal(state: &GuiCommandState) -> bool {
-    if let Some(edit) = state
-        .assembly_in_place
-        .as_ref()
-        .and_then(|s| s.editing_occurrence.as_ref())
-    {
-        return edit.kind == crate::declarative::view_models::assembly_dialogs::GuiInPlaceComponentKind::SheetMetal;
-    }
     state
         .documents
         .iter()

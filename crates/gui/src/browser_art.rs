@@ -3,9 +3,6 @@ use crate::application::workspace_layout::browser_view::BrowserView;
 use crate::icons::{IconGlyph, IconSize};
 use imgui::{StyleColor, TextureId, Ui};
 
-#[path = "browser_repair.rs"]
-pub(crate) mod browser_repair;
-
 pub(crate) fn tree_label_anchor(ui: &Ui) -> [f32; 2] {
     let [left, top] = ui.item_rect_min();
     [

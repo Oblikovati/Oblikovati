@@ -60,7 +60,7 @@ impl DocumentRibbon {
         let sketch3d = state.active_spatial_sketch.is_some();
         let freeform = state.authoring == GuiAuthoringContext::Freeform;
         let analysis = state.authoring == GuiAuthoringContext::ShapeGenerator;
-        let repair = state.repair_environment.is_some();
+        let repair = false;
         let tabs = document_tabs(
             &document_ribbon_key(state),
             sketch,

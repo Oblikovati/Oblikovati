@@ -287,7 +287,6 @@ fn project_drawing_doc(doc: &OpenDocument) -> GuiDrawingDocument {
             sheets
         },
         active_sheet: drw.active_sheet(),
-        ..GuiDrawingDocument::new()
     }
 }
 

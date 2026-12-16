@@ -57,7 +57,7 @@ pub(crate) struct HomeWorkspace {
     observed_document: Option<bool>,
     /// The window in front was reached from Home, so closing it returns there.
     pub reached_from_home: bool,
-    grid: bool,
+    pub(crate) grid: bool,
     /// What the field holds; the list changes only when Search is activated.
     query: String,
     applied: String,

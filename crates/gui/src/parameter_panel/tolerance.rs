@@ -213,20 +213,6 @@ impl ParameterToleranceEditor {
             ui.text_wrapped(issue.replace('\0', "\\0"));
         }
     }
-    /// Inspect the engineering values for a draft distance with no parameter target.
-    pub(super) fn open_inspection(&mut self, engineering: crate::GuiParameterEngineering) {
-        self.close();
-        self.inspecting = true;
-        self.dock_state.set_open(true);
-        self.selection = Some(MODEL_VALUE_NOMINAL);
-        self.kind = TOLERANCE_DEFAULT;
-        self.engineering = Some(engineering);
-        self.precision = 0;
-        self.upper = 0.;
-        self.lower = 0.;
-        self.hole.clear();
-        self.shaft.clear();
-    }
 
     pub(super) fn close_inspection(&mut self) {
         if self.inspecting {
@@ -272,7 +258,7 @@ impl ParameterToleranceEditor {
         else {
             return;
         };
-        for (kind, label) in format::FORMATS {
+        for &(kind, label) in format::FORMATS {
             if crate::widget_abi::selectable(ui, label, self.kind == kind, false) {
                 self.change_kind(kind);
             }

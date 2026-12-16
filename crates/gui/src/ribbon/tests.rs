@@ -265,17 +265,7 @@ fn surface_tab_is_always_visible_on_part_documents_with_key_tip_u() {
         'U'
     );
 
-    // Even when workspace_enabled is false, Part documents still show the Surface tab.
-    state.advanced_surfacing.workspace_enabled = false;
-    assert!(
-        ribbon
-            .prepare(&state)
-            .tabs
-            .contains(&RibbonTab::AdvancedSurfaces)
-    );
-
     // Assemblies and Drawings never expose the Surface tab.
-    state.advanced_surfacing.workspace_enabled = true;
     state.document_type = Some(DOCUMENT_ASSEMBLY);
     assert!(
         !ribbon

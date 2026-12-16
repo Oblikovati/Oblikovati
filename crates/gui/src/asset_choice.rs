@@ -7,7 +7,6 @@ pub struct GuiAssetChoice {
     pub name: String,
     pub swatch: Option<[u8; 3]>,
     pub appearance_preview: Option<GuiAppearancePreview>,
-    pub appearance_metadata: Option<crate::declarative::view_models::assets::GuiAppearanceMetadata>,
     pub material_data: Option<GuiMaterialData>,
     pub category: Option<&'static str>,
     pub document: bool,
@@ -25,19 +24,12 @@ pub struct GuiMaterialData {
     pub mechanical: oblikovati_api::types::Mechanical,
     pub thermal: oblikovati_api::types::Thermal,
     pub anisotropic: oblikovati_api::types::AnisotropicElastic,
-    pub metadata: crate::declarative::view_models::assets::GuiMaterialMetadata,
 }
 
 impl GuiAssetChoice {
+    #[allow(dead_code)]
     pub(crate) fn appearance_type(&self) -> &'static str {
-        use crate::AppearanceTemplate;
-        self.appearance_metadata
-            .as_ref()
-            .map_or(
-                AppearanceTemplate::Generic,
-                AppearanceTemplate::from_metadata,
-            )
-            .label()
+        "Generic"
     }
 }
 

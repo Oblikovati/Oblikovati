@@ -11,6 +11,9 @@ use super::find_prompts::{
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiModelBrowser, GuiShellAction};
 use imgui::Ui;
+#[cfg(test)]
+#[path = "find_dialog_tests.rs"]
+mod find_dialog_tests;
 
 const SIZE: [f32; 2] = [620., 390.];
 const CONTROL_WIDTH: f32 = 150.;
