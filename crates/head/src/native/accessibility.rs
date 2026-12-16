@@ -53,10 +53,8 @@ impl NativeHeadWindow {
     }
 
     #[cfg(target_os = "linux")]
-    fn sync_accessibility_bounds(&mut self, event: Option<&ViewportEvent>) -> Result<(), String> {
-        if matches!(event, Some(ViewportEvent::Resized(_))) {
-            self.accessibility_bounds = self.view.window_screen_bounds()?;
-        }
+    fn sync_accessibility_bounds(&mut self, _event: Option<&ViewportEvent>) -> Result<(), String> {
+        self.accessibility_bounds = self.view.window_screen_bounds()?;
         Ok(())
     }
 

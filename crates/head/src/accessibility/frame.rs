@@ -95,6 +95,9 @@ fn ui_node_id(index: usize) -> NodeId {
 fn ui_accessible_node(entry: &UiAccessibleNode) -> Node {
     let mut node = Node::new(entry.role);
     node.set_label(&entry.name);
+    if entry.role == Role::Label {
+        node.set_value(&entry.name);
+    }
     let [x0, y0, x1, y1] = entry.bounds;
     node.set_bounds(Rect::new(x0, y0, x1, y1));
     if !entry.enabled {

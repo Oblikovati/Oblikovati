@@ -33,16 +33,18 @@ public static class ObkWin32Input {
         let (x, y) = (pos[0], pos[1]);
         let body = match action {
             PointerAction::Click => {
-                "[ObkWin32Input]::mouse_event(2,0,0,0,[UIntPtr]::Zero); [ObkWin32Input]::mouse_event(4,0,0,0,[UIntPtr]::Zero)"
+                "[ObkWin32Input]::mouse_event(2,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 35; [ObkWin32Input]::mouse_event(4,0,0,0,[UIntPtr]::Zero)"
             }
             PointerAction::DoubleClick => {
-                "[ObkWin32Input]::mouse_event(2,0,0,0,[UIntPtr]::Zero); [ObkWin32Input]::mouse_event(4,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 40; [ObkWin32Input]::mouse_event(2,0,0,0,[UIntPtr]::Zero); [ObkWin32Input]::mouse_event(4,0,0,0,[UIntPtr]::Zero)"
+                "[ObkWin32Input]::mouse_event(2,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 35; [ObkWin32Input]::mouse_event(4,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 40; [ObkWin32Input]::mouse_event(2,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 35; [ObkWin32Input]::mouse_event(4,0,0,0,[UIntPtr]::Zero)"
             }
             PointerAction::RightClick => {
-                "[ObkWin32Input]::mouse_event(8,0,0,0,[UIntPtr]::Zero); [ObkWin32Input]::mouse_event(16,0,0,0,[UIntPtr]::Zero)"
+                "[ObkWin32Input]::mouse_event(8,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 35; [ObkWin32Input]::mouse_event(16,0,0,0,[UIntPtr]::Zero)"
             }
         };
-        format!("{WIN32_USER32_PREAMBLE}[ObkWin32Input]::SetCursorPos({x},{y}) | Out-Null; {body}")
+        format!(
+            "{WIN32_USER32_PREAMBLE}[ObkWin32Input]::SetCursorPos({x},{y}) | Out-Null; Start-Sleep -Milliseconds 25; {body}"
+        )
     }
 
     pub(crate) fn win32_scroll_script(pos: [i16; 2], notches: i32) -> String {
@@ -186,7 +188,7 @@ pub(crate) mod macos_scripts {
         let (x, y) = (pos[0], pos[1]);
         let (down, up, btn, clicks) = macos_pointer_spec(action);
         format!(
-            "{MACOS_CG_PREAMBLE}var pt={{x:{x},y:{y}}}; for(var i=1;i<={clicks};i++){{var d=$.CGEventCreateMouseEvent(null,{down},pt,{btn}); $.CGEventSetIntegerValueField(d,$.kCGMouseEventClickState,i); $.CGEventPost($.kCGHIDEventTap,d); var u=$.CGEventCreateMouseEvent(null,{up},pt,{btn}); $.CGEventSetIntegerValueField(u,$.kCGMouseEventClickState,i); $.CGEventPost($.kCGHIDEventTap,u);}}"
+            "{MACOS_CG_PREAMBLE}var pt={{x:{x},y:{y}}}; $.CGEventPost($.kCGHIDEventTap,$.CGEventCreateMouseEvent(null,$.kCGEventMouseMoved,pt,$.kCGMouseButtonLeft)); delay(0.025); for(var i=1;i<={clicks};i++){{if(i>1){{delay(0.04);}} var d=$.CGEventCreateMouseEvent(null,{down},pt,{btn}); $.CGEventSetIntegerValueField(d,$.kCGMouseEventClickState,i); $.CGEventPost($.kCGHIDEventTap,d); delay(0.035); var u=$.CGEventCreateMouseEvent(null,{up},pt,{btn}); $.CGEventSetIntegerValueField(u,$.kCGMouseEventClickState,i); $.CGEventPost($.kCGHIDEventTap,u);}}"
         )
     }
 
