@@ -16,7 +16,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.exit_requested = true;
                 continue;
             }
-            if self.try_route_key_event(event) || self.try_route_pointer_event(event) {
+            if self.try_route_key_event(event)
+                || self.try_route_pointer_event(event)
+                || self.try_route_sketch3d_pointer_event(event)
+            {
                 continue;
             }
             gui_events.extend(input_routing::viewport_event_to_gui(event));
@@ -205,25 +208,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn sync_panel_visibility_from_repl(&mut self) {
-        let standalone_open = self.has_standalone_panel_open();
         match self.workspace.repl().active_tool() {
             Some(tool) if !self.shell.property_panel().is_open() => {
                 self.shell.open_property_panel(tool.panel_spec());
             }
-            None if self.shell.property_panel().is_open() && !standalone_open => {
+            None if self.shell.property_panel().is_open()
+                && !self.has_non_repl_declarative_panel() =>
+            {
                 self.close_surfacing_panel();
             }
             _ => {}
         }
     }
 
-    fn has_standalone_panel_open(&self) -> bool {
+    fn has_non_repl_declarative_panel(&self) -> bool {
         self.part_panel.is_active()
-            || self.sketch3d_panels.active_panel().is_some()
-            || self.assembly_viewport.active_panel().is_some()
             || self.drawing_canvas.active_panel().is_some()
+            || self.assembly_viewport.active_panel().is_some()
+            || self.shell.active_assembly_panel().is_some()
+            || self.sketch3d_panels.active_panel().is_some()
+            || self.shell.active_sketch3d_panel().is_some()
             || self
-                .active_surfacing_panel
+                .active_surfacing_panel()
                 .is_some_and(oblikovati_gui::SurfacingPanelKind::is_diagnostic)
     }
 
@@ -258,7 +264,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn escape_active_interaction(&mut self) {
+    pub(super) fn escape_active_interaction(&mut self) {
         if self.dismiss_active_domain_panel() {
             return;
         }
@@ -309,6 +315,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         field_id: &str,
         value: oblikovati_command_core::PanelValue,
     ) {
+        if self.apply_sketch3d_field_edit(field_id, value.clone()) {
+            return;
+        }
         if self.part_panel.is_active() && self.workspace.repl().active_tool().is_none() {
             let _ = self.shell.property_panel_mut().edit_field(field_id, value);
             return;
@@ -334,6 +343,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn commit_panel_tool(&mut self, keep_open: bool) {
         if self.assembly_viewport.active_panel().is_some() {
             let _ = self.commit_assembly_panel(keep_open);
+            return;
+        }
+        if self.sketch3d_panels.active_panel().is_some() {
+            let _ = self.commit_sketch3d_panel(keep_open);
             return;
         }
         if self.part_panel.is_active() && self.workspace.repl().active_tool().is_none() {
@@ -364,7 +377,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn on_panel_commit_err(&mut self, msg: String) {
+    pub(super) fn on_panel_commit_err(&mut self, msg: String) {
         self.status_message = msg.clone();
         if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
             self.shell.update_property_panel(spec);
@@ -372,68 +385,5 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.shell
             .property_panel_mut()
             .push_diagnostic(Diagnostic::new(Severity::Error, "panel.commit", msg));
-    }
-
-    pub(super) fn try_builtin_workspace_command(
-        &mut self,
-        command_id: &str,
-    ) -> Result<bool, String> {
-        if command_id == "Help.CheckForUpdates" {
-            self.shell.software_update_mut().set_open(true);
-            self.status_message = "Software Update".into();
-            return Ok(true);
-        }
-        if matches!(command_id, "Cancel" | "Command.Cancel") {
-            self.escape_active_interaction();
-            return Ok(true);
-        }
-        let Some(active) = self.workspace.active_document_id() else {
-            return Ok(false);
-        };
-        self.try_active_doc_builtin_command(active, command_id)
-    }
-
-    fn try_active_doc_builtin_command(
-        &mut self,
-        active: oblikovati_foundation::DocumentId,
-        command_id: &str,
-    ) -> Result<bool, String> {
-        match command_id {
-            "Edit.Undo" => self.perform_builtin_undo(active).map(|()| true),
-            "Edit.Redo" => self.perform_builtin_redo(active).map(|()| true),
-            "File.Save" => self.perform_builtin_save(active).map(|()| true),
-            _ => Ok(false),
-        }
-    }
-
-    fn perform_builtin_undo(
-        &mut self,
-        active: oblikovati_foundation::DocumentId,
-    ) -> Result<(), String> {
-        self.workspace.undo(active).map_err(|e| e.to_string())?;
-        let _ = self.sync_display_from_workspace()?;
-        self.status_message = "Undid last edit".into();
-        Ok(())
-    }
-
-    fn perform_builtin_redo(
-        &mut self,
-        active: oblikovati_foundation::DocumentId,
-    ) -> Result<(), String> {
-        self.workspace.redo(active).map_err(|e| e.to_string())?;
-        let _ = self.sync_display_from_workspace()?;
-        self.status_message = "Redid edit".into();
-        Ok(())
-    }
-
-    fn perform_builtin_save(
-        &mut self,
-        active: oblikovati_foundation::DocumentId,
-    ) -> Result<(), String> {
-        self.workspace
-            .save_document(active, &self.version, &mut self.guids)
-            .map_err(|e| e.to_string())?;
-        self.status_message = "Saved document".into();
-        Ok(())
     }
 }

@@ -297,7 +297,8 @@ fn draw_export_options(ui: &Ui, dialog: &mut AssemblyBomDialog, is_spreadsheet: 
             ui.set_next_item_width(80.);
             ui.input_text("##bom-starting-cell", &mut state.draft.starting_cell)
                 .build();
-            crate::accessibility::record_input(ui, "Starting cell", is_spreadsheet);
+            let cell_label = format!("Starting cell: {}", state.draft.starting_cell);
+            crate::accessibility::record_input(ui, &cell_label, is_spreadsheet);
             ui.text("Template");
             ui.same_line();
             ui.set_next_item_width(180.);

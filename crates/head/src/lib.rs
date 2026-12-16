@@ -214,7 +214,7 @@ fn launch_automation_window(
     listen: &str,
     documents: &[std::path::PathBuf],
 ) -> Result<(), String> {
-    native::run_native_documents_with_automation(options, documents, Some(listen)).map(|_| ())
+    runtime::run_desktop_documents_with_automation(options, documents, Some(listen)).map(|_| ())
 }
 #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
 fn launch_automation_window(

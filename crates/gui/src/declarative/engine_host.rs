@@ -6,11 +6,18 @@ use super::{
     BrowserFeatureRow, CatalogCommandSearch, DeclarativeCommandWindow, DeclarativeCustomize,
     DeclarativeGuiEvent, DeclarativeModelBrowser, DeclarativeQuickAccess, DeclarativeRibbon,
     DeclarativeSoftwareUpdate, EngineDeclarativeDocks, GenericPropertyPanel, PartPanelKind,
-    PropertyPanelEvent, SoftwareUpdateSnapshot,
+    PropertyPanelEvent, SoftwareUpdateSnapshot, SurfacingPanelKind,
+    assembly_panels::AssemblyPanelKind, sketch3d_panels::Sketch3DPanelKind,
 };
-use crate::{GuiFrameEngine, GuiFrameOutput, GuiFrameRequest, GuiInputEvent};
+use crate::{
+    GuiAuthoringContext, GuiCommandState, GuiFrameEngine, GuiFrameOutput, GuiFrameRequest,
+    GuiInputEvent,
+};
 use imgui::{Key, Ui};
-use oblikovati_api::types::RibbonKey;
+use oblikovati_api::{
+    types::{DOCUMENT_DRAWING, DOCUMENT_PART, DocumentType, RibbonKey},
+    wire::DocumentInfo,
+};
 use oblikovati_command_core::{
     CommandCatalog, CommandRepl, KeyboardRouter, PropertyPanelSpec, RouteDecision,
 };
@@ -28,11 +35,10 @@ pub struct DeclarativeFrameContext<'a> {
 impl EngineDeclarativeDocks {
     /// Construct declarative docks with sensible defaults for [`GuiFrameEngine`].
     pub(crate) fn for_engine() -> Self {
-        let (command_window, model_browser) = closed_default_docks();
         Self {
             property_panel: GenericPropertyPanel::default(),
-            command_window,
-            model_browser,
+            command_window: closed_command_window(),
+            model_browser: closed_model_browser(),
             software_update: DeclarativeSoftwareUpdate::default(),
             command_search: CatalogCommandSearch::default(),
             quick_access: default_quick_access(),
@@ -40,7 +46,10 @@ impl EngineDeclarativeDocks {
             customize: DeclarativeCustomize::default(),
             show_key_tips: false,
             customize_open: false,
+            active_assembly_panel: None,
             active_part_panel: None,
+            active_sketch3d_panel: None,
+            active_surfacing_panel: None,
             standalone_repl: CommandRepl::new(CommandCatalog::new()),
             pending_events: Vec::new(),
         }
@@ -122,27 +131,40 @@ impl EngineDeclarativeDocks {
         events: &mut Vec<DeclarativeGuiEvent>,
     ) {
         let mut open = true;
-        let quick_access = &self.quick_access;
-        let customize = &mut self.customize;
         crate::widget_abi::window_size(ui, [420., 360.], imgui::Condition::FirstUseEver);
         ui.window("Customize Commands")
             .opened(&mut open)
             .collapsible(false)
-            .build(|| draw_customize_body(ui, router, quick_access, customize, events));
+            .build(|| {
+                record_customize_dialog(ui);
+                self.customize.draw(ui, router, &self.quick_access, events);
+            });
         self.customize_open = open;
     }
 }
 
-fn draw_customize_body(
-    ui: &Ui,
-    router: &KeyboardRouter,
-    quick_access: &DeclarativeQuickAccess,
-    customize: &mut DeclarativeCustomize,
-    events: &mut Vec<DeclarativeGuiEvent>,
-) {
-    let role = crate::GuiAccessibleRole::Dialog;
-    crate::accessibility::record_current_window(ui, role, "Customize Commands");
-    customize.draw(ui, router, quick_access, events);
+fn closed_command_window() -> DeclarativeCommandWindow {
+    let mut w = DeclarativeCommandWindow::default();
+    w.set_open(false);
+    w
+}
+
+fn closed_model_browser() -> DeclarativeModelBrowser {
+    let mut b = DeclarativeModelBrowser::default();
+    b.set_open(false);
+    b
+}
+
+fn default_quick_access() -> DeclarativeQuickAccess {
+    DeclarativeQuickAccess::with_commands(["Create.Extrude", "Modify.Fillet", "Modify.Chamfer"])
+}
+
+fn record_customize_dialog(ui: &Ui) {
+    crate::accessibility::record_current_window(
+        ui,
+        crate::GuiAccessibleRole::Dialog,
+        "Customize Commands",
+    );
 }
 
 fn is_update_shortcut(ui: &Ui) -> bool {
@@ -163,22 +185,17 @@ fn forward_panel_events(
     }
 }
 
-fn closed_default_docks() -> (DeclarativeCommandWindow, DeclarativeModelBrowser) {
-    let mut command_window = DeclarativeCommandWindow::default();
-    command_window.set_open(false);
-    let mut model_browser = DeclarativeModelBrowser::default();
-    model_browser.set_open(false);
-    (command_window, model_browser)
-}
-
-fn default_quick_access() -> DeclarativeQuickAccess {
-    DeclarativeQuickAccess::with_commands(["Create.Extrude", "Modify.Fillet", "Modify.Chamfer"])
-}
-
 impl GuiFrameEngine {
     pub fn open_property_panel(&mut self, spec: PropertyPanelSpec) {
-        self.declarative.active_part_panel = None;
+        self.clear_active_domain_panels();
         self.declarative.property_panel.open(spec);
+    }
+
+    fn clear_active_domain_panels(&mut self) {
+        self.declarative.active_assembly_panel = None;
+        self.declarative.active_part_panel = None;
+        self.declarative.active_sketch3d_panel = None;
+        self.declarative.active_surfacing_panel = None;
     }
 
     /// Open a declarative Part feature or datum property panel and record its [`PartPanelKind`].
@@ -192,6 +209,7 @@ impl GuiFrameEngine {
     /// assert_eq!(engine.active_part_panel(), Some(PartPanelKind::Coil));
     /// ```
     pub fn open_part_property_panel(&mut self, kind: PartPanelKind, spec: PropertyPanelSpec) {
+        self.clear_active_domain_panels();
         self.declarative.active_part_panel = Some(kind);
         self.declarative.property_panel.open(spec);
     }
@@ -221,13 +239,50 @@ impl GuiFrameEngine {
         self.declarative.active_part_panel = kind;
     }
 
+    pub fn open_assembly_panel(&mut self, kind: AssemblyPanelKind, spec: PropertyPanelSpec) {
+        self.clear_active_domain_panels();
+        self.declarative.active_assembly_panel = Some(kind);
+        self.declarative.property_panel.open(spec);
+    }
+
+    pub fn active_assembly_panel(&self) -> Option<AssemblyPanelKind> {
+        self.declarative.active_assembly_panel
+    }
+
+    pub fn open_sketch3d_panel(&mut self, kind: Sketch3DPanelKind, spec: PropertyPanelSpec) {
+        self.clear_active_domain_panels();
+        self.declarative.active_sketch3d_panel = Some(kind);
+        self.declarative.property_panel.open(spec);
+    }
+
+    pub fn active_sketch3d_panel(&self) -> Option<Sketch3DPanelKind> {
+        self.declarative.active_sketch3d_panel
+    }
+
     pub fn update_property_panel(&mut self, spec: PropertyPanelSpec) {
         self.declarative.property_panel.update_spec(spec);
     }
 
     pub fn close_property_panel(&mut self) {
-        self.declarative.active_part_panel = None;
+        self.clear_active_domain_panels();
         self.declarative.property_panel.close();
+    }
+
+    /// Open a declarative Surfacing or diagnostic panel inside `GuiFrameEngine`.
+    pub fn open_surfacing_panel(&mut self, kind: SurfacingPanelKind, spec: PropertyPanelSpec) {
+        self.clear_active_domain_panels();
+        self.declarative.active_surfacing_panel = Some(kind);
+        self.declarative.property_panel.open(spec);
+    }
+
+    /// Return the currently open declarative Surfacing or diagnostic panel kind, if any.
+    pub fn active_surfacing_panel(&self) -> Option<SurfacingPanelKind> {
+        self.declarative.active_surfacing_panel
+    }
+
+    /// Close any active declarative Surfacing or diagnostic panel.
+    pub fn close_surfacing_panel(&mut self) {
+        self.close_property_panel();
     }
 
     pub fn property_panel(&self) -> &GenericPropertyPanel {
@@ -316,17 +371,62 @@ impl GuiFrameEngine {
         status: Option<&str>,
         ctx: &DeclarativeFrameContext<'_>,
     ) -> Result<GuiFrameOutput, String> {
-        let scale = sanitize_scale(framebuffer_scale);
+        self.frame_with_workspace_documents(
+            (extent, framebuffer_scale, delta_seconds),
+            events,
+            status,
+            ctx,
+            None,
+            Vec::new(),
+        )
+    }
+
+    /// Compile one canonical `GuiFrameEngine` frame synchronized with open `Workspace` documents.
+    pub fn frame_with_workspace_documents(
+        &mut self,
+        (extent, framebuffer_scale, delta_seconds): ([u32; 2], [f32; 2], f32),
+        events: &[GuiInputEvent],
+        status: Option<&str>,
+        ctx: &DeclarativeFrameContext<'_>,
+        active_document: Option<(u64, DocumentType)>,
+        open_documents: Vec<DocumentInfo>,
+    ) -> Result<GuiFrameOutput, String> {
         let request = GuiFrameRequest {
             extent,
             events: events.to_vec(),
-            commands: Default::default(),
+            commands: build_workspace_commands(active_document, open_documents),
             status: status.map(str::to_owned),
             delta_seconds: delta_seconds.clamp(1.0 / 240.0, 0.25),
-            framebuffer_scale: scale,
+            framebuffer_scale: sanitize_scale(framebuffer_scale),
         };
         self.frame_with_context(&request, Some(ctx))
     }
+}
+
+fn build_workspace_commands(
+    active_document: Option<(u64, DocumentType)>,
+    open_documents: Vec<DocumentInfo>,
+) -> GuiCommandState {
+    let mut commands = GuiCommandState {
+        documents: open_documents,
+        ..GuiCommandState::default()
+    };
+    if let Some((doc_id, doc_type)) = active_document {
+        commands.document = Some(doc_id);
+        commands.document_type = Some(doc_type);
+        commands.authoring = if doc_type == DOCUMENT_PART {
+            GuiAuthoringContext::Part
+        } else {
+            GuiAuthoringContext::OtherDocument
+        };
+        if doc_type == DOCUMENT_DRAWING {
+            commands.drawing_documents.insert(
+                doc_id,
+                oblikovati_model::drawing::DrawingDocument::default(),
+            );
+        }
+    }
+    commands
 }
 
 fn sanitize_scale(scale: [f32; 2]) -> [f32; 2] {

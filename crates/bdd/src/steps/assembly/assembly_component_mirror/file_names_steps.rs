@@ -98,7 +98,9 @@ fn verify_default_file_name_rule(world: &mut BddWorld) {
 #[when("the user clears the File Name rule and moves focus away")]
 fn clear_rule_and_blur(world: &mut BddWorld) {
     let _ = click_widget_live(world, "File Name");
-    let _ = world.tap_key("End");
+    world
+        .tap_key("End")
+        .expect("move cursor to end of File Name");
     for _ in 0..32 {
         world
             .tap_key("BackSpace")

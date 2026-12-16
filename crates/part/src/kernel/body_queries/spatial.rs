@@ -13,11 +13,13 @@ use martensite_tkbrep::{
     toptools::IndexedDataMapOfShapeListOfShape,
 };
 use martensite_tkg3d::top_abs::{ShapeEnum, State};
+use martensite_tkgeombase::gprop::GProps;
 use martensite_tkmath::gp::Point3;
 use martensite_tktopalgo::{
     brep_builder_api::{BRepBuilderAPIMakeEdge, BRepBuilderAPIMakeVertex},
     brep_class3d::BRepClass3dSolidClassifier,
     brep_extrema::BRepExtremaDistShapeShape,
+    brep_gprop::BRepGProp,
 };
 use oblikovati_api::wire::{
     FindUsingRayResult, LocateUsingPointResult, LocatedEntityInfo, MinimumDistanceResult,
@@ -279,6 +281,78 @@ impl NamedSolid {
         let distance = (raw - radius).max(0.0);
         Ok(MinimumDistanceResult { distance })
     }
+
+    /// Resolve a body, face, edge, or vertex hex wire key on this body into a `TopoDS_Shape`.
+    pub(crate) fn resolve_any_shape_by_wire_key(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        key: &str,
+    ) -> Result<Shape, String> {
+        let trimmed = key.trim();
+        if self.matches_body_or_empty_key(history, document, trimmed) {
+            return self.native_shape(history, document).cloned();
+        }
+        self.resolve_face_by_wire_key(history, document, trimmed)
+            .or_else(|_| self.resolve_edge_by_wire_key(history, document, trimmed))
+            .cloned()
+            .or_else(|_| resolve_vertex_shape_by_wire_key(self, history, document, trimmed))
+    }
+
+    fn matches_body_or_empty_key(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        trimmed: &str,
+    ) -> bool {
+        trimmed.is_empty()
+            || self
+                .body_reference_key(history, document)
+                .is_ok_and(|raw| hex_key(raw).eq_ignore_ascii_case(trimmed))
+    }
+
+    /// Compute the exact B-Rep surface area (in cm²) of one face resolved by wire key.
+    pub(crate) fn face_area_cm2(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        face_key: &str,
+    ) -> Result<f64, String> {
+        let face_shape = self.resolve_face_by_wire_key(history, document, face_key)?;
+        let mut props = GProps::new();
+        BRepGProp::surface_properties(face_shape, &mut props, false, false)
+            .map_err(|cause| format!("face area {face_key:?}: {cause}"))?;
+        Ok(props.mass().abs())
+    }
+}
+
+pub(crate) fn shape_distance_cm(a: &Shape, b: &Shape) -> Result<f64, String> {
+    let extrema = BRepExtremaDistShapeShape::with_shapes(a, b, Default::default())
+        .map_err(|cause| format!("shape distance: {cause}"))?;
+    if !extrema.is_done() {
+        return Err("shape distance: extrema computation did not converge".into());
+    }
+    extrema
+        .value()
+        .map(|v| v.max(0.0))
+        .map_err(|cause| format!("shape distance value: {cause}"))
+}
+
+fn resolve_vertex_shape_by_wire_key(
+    solid: &NamedSolid,
+    history: &DocumentEditHistory,
+    document: DocumentGuid,
+    trimmed: &str,
+) -> Result<Shape, String> {
+    let raw = super::decode_hex_key(trimmed)?;
+    let env = ReferenceEnvelope::decode(&raw).map_err(|cause| cause.to_string())?;
+    if env.kind != 3 {
+        return Err(format!(
+            "reference key {trimmed:?}: entity not found on body"
+        ));
+    }
+    let pt = solid.subentity_point(history, document, &raw)?;
+    make_vertex_shape(pt)
 }
 
 fn is_seam_or_degenerate_edge(

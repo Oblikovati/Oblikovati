@@ -50,6 +50,15 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_BODY_BIND_TRANSIENT_KEY,
     METHOD_FACE_CALCULATE_FACETS,
     METHOD_FACE_CALCULATE_STROKES,
+    METHOD_ANALYSIS_CONTINUITY,
+    METHOD_ANALYSIS_MASS_PROPERTIES,
+    METHOD_ANALYSIS_MEASURE,
+    METHOD_ANALYSIS_MODEL_HEALTH,
+    METHOD_FREEFORM_SET_LEVEL,
+    METHOD_FREEFORM_MOVE_VERTICES,
+    METHOD_FREEFORM_CREASE_EDGES,
+    METHOD_FREEFORM_GET_CAGE,
+    METHOD_FREEFORM_CONVERT_TO_NURBS,
     METHOD_INSPECT_SET_DIAGNOSTIC_SHADING,
     METHOD_INSPECT_DEVIATION_MAP,
     METHOD_BREP_LIST,
@@ -73,8 +82,6 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_MODEL_REFERENCE_KEYS,
     METHOD_MODEL_TREE,
     METHOD_MODEL_PHYSICAL_PROPERTIES,
-    METHOD_ANALYSIS_MASS_PROPERTIES,
-    METHOD_ANALYSIS_MODEL_HEALTH,
     METHOD_THREADS_TABLE_QUERY,
     METHOD_THREADS_RESOLVE,
     METHOD_SKETCH_PROJECT_CUT_EDGES,
@@ -127,12 +134,25 @@ fn features_list() -> Result<Vec<u8>, Error> {
 fn body_properties(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: BodyPhysicalPropertiesArgs =
         decode_wire_arguments(METHOD_BODY_PHYSICAL_PROPS, request)?;
+    compute_body_mass_properties(ws, args.body_index, args.density_g_cm3, &args.accuracy)
+}
+
+fn analysis_mass_properties(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
+    let args: MassPropertiesArgs = decode_wire_arguments(METHOD_ANALYSIS_MASS_PROPERTIES, request)?;
+    compute_body_mass_properties(ws, 0, args.density_g_cm3, &args.accuracy)
+}
+
+fn compute_body_mass_properties(
+    ws: &mut WorkspaceState,
+    body_index: i64,
+    density_g_cm3: f64,
+    accuracy: &str,
+) -> Result<Vec<u8>, Error> {
     let id = active_part_id(ws)?;
-    let density = resolve_density(ws, id, args.density_g_cm3, &args.accuracy)?;
-    let index = usize::try_from(args.body_index).map_err(|_| {
+    let density = resolve_density(ws, id, density_g_cm3, accuracy)?;
+    let index = usize::try_from(body_index).map_err(|_| {
         Error(format!(
-            "body index {}: expected non-negative solid body index",
-            args.body_index
+            "body index {body_index}: expected non-negative solid body index"
         ))
     })?;
     let evaluated = ws.evaluate_part(id).map_err(|e| Error(e.to_string()))?;
@@ -141,17 +161,6 @@ fn body_properties(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, E
         .map_err(|e| Error(e.to_string()))?;
     let result = convert_mass_properties(&props, density)?;
     encode_wire_reply(&result)
-}
-
-fn analysis_mass_properties(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
-    let args: MassPropertiesArgs = decode_wire_arguments(METHOD_ANALYSIS_MASS_PROPERTIES, request)?;
-    let id = active_part_id(ws)?;
-    let density = resolve_density(ws, id, args.density_g_cm3, &args.accuracy)?;
-    let evaluated = ws.evaluate_part(id).map_err(|e| Error(e.to_string()))?;
-    let props = evaluated
-        .solid_body_properties(0)
-        .map_err(|e| Error(e.to_string()))?;
-    encode_wire_reply(&convert_mass_properties(&props, density)?)
 }
 
 fn model_physical_properties(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
@@ -271,12 +280,7 @@ fn base_mass_properties(
 }
 
 fn verify_finite_mass_properties(r: &MassPropertiesResult) -> Result<(), Error> {
-    let scalars = mass_property_scalars(r);
-    if !scalars
-        .into_iter()
-        .chain(r.principal_moments_gmm2)
-        .all(f64::is_finite)
-    {
+    if !all_mass_scalars_finite(r) || !all_inertia_scalars_finite(r) {
         return Err(Error(format!(
             "converted body properties {r:?}: expected finite API units"
         )));
@@ -284,22 +288,19 @@ fn verify_finite_mass_properties(r: &MassPropertiesResult) -> Result<(), Error> 
     Ok(())
 }
 
-fn mass_property_scalars(r: &MassPropertiesResult) -> [f64; 13] {
-    [
-        r.volume_mm3,
-        r.surface_area_mm2,
-        r.mass_g,
-        r.density_g_cm3,
-        r.centroid_x_mm,
-        r.centroid_y_mm,
-        r.centroid_z_mm,
-        r.inertia_xx_gmm2,
-        r.inertia_yy_gmm2,
-        r.inertia_zz_gmm2,
-        r.inertia_xy_gmm2,
-        r.inertia_yz_gmm2,
-        r.inertia_zx_gmm2,
-    ]
+fn all_mass_scalars_finite(r: &MassPropertiesResult) -> bool {
+    [r.volume_mm3, r.surface_area_mm2, r.mass_g, r.density_g_cm3]
+        .into_iter()
+        .chain([r.centroid_x_mm, r.centroid_y_mm, r.centroid_z_mm])
+        .all(f64::is_finite)
+}
+
+fn all_inertia_scalars_finite(r: &MassPropertiesResult) -> bool {
+    [r.inertia_xx_gmm2, r.inertia_yy_gmm2, r.inertia_zz_gmm2]
+        .into_iter()
+        .chain([r.inertia_xy_gmm2, r.inertia_yz_gmm2, r.inertia_zx_gmm2])
+        .chain(r.principal_moments_gmm2)
+        .all(f64::is_finite)
 }
 
 fn dispatch_part_slice(
@@ -353,6 +354,10 @@ const MUTATING_PART_METHODS: &[&str] = &[
     METHOD_BODY_DELETE,
     METHOD_BODY_RENAME,
     METHOD_BODY_SET_VISIBLE,
+    METHOD_FREEFORM_SET_LEVEL,
+    METHOD_FREEFORM_MOVE_VERTICES,
+    METHOD_FREEFORM_CREASE_EDGES,
+    METHOD_FREEFORM_CONVERT_TO_NURBS,
     METHOD_WORK_PLANES_CREATE,
     METHOD_WORK_PLANES_REDEFINE,
     METHOD_WORK_PLANES_FLIP_NORMAL,

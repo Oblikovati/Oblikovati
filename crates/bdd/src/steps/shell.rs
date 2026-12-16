@@ -28,8 +28,7 @@ pub fn open_pinned_in_live_window(world: &mut BddWorld, relative: &str) -> u64 {
 
 /// Capture a real Vulkan framebuffer PNG from the live `oblikovati` window and validate its pixels.
 pub fn capture_and_verify_vulkan_frame(world: &mut BddWorld, tag: &str) {
-    let dir = tempfile::tempdir().expect("capture tempdir");
-    let png_path = dir.path().join(format!("{tag}.png"));
+    let (_temp_guard, png_path) = resolve_capture_path(tag);
     world
         .record_input("viewport.capture", InputChannelProvenance::PublicWireApi)
         .expect("record provenance");
@@ -43,6 +42,17 @@ pub fn capture_and_verify_vulkan_frame(world: &mut BddWorld, tag: &str) {
         .expect("live Vulkan viewport.capture should succeed");
     validate_rendered_png(&png_path);
     world.shell.last_capture_path = Some(png_path);
+}
+
+fn resolve_capture_path(tag: &str) -> (Option<tempfile::TempDir>, std::path::PathBuf) {
+    if let Some(report_dir) = std::env::var_os("OBK_BDD_REPORTS").filter(|v| !v.is_empty()) {
+        let dir = std::path::PathBuf::from(report_dir);
+        std::fs::create_dir_all(&dir).expect("create OBK_BDD_REPORTS dir for capture");
+        return (None, dir.join(format!("{tag}.png")));
+    }
+    let dir = tempfile::tempdir().expect("capture tempdir");
+    let path = dir.path().join(format!("{tag}.png"));
+    (Some(dir), path)
 }
 
 /// Open a document over the public wire client and register both its title and file basename.

@@ -54,8 +54,8 @@ fn then_warnings_listed(world: &mut BddWorld) {
 #[given(regex = r"^the log contains (\d+) errors and (\d+) warnings$")]
 fn given_log_contains_errors_and_warnings(world: &mut BddWorld, n_err: usize, n_warn: usize) {
     ensure_live_part(world);
-    let _ = n_err;
-    let _ = n_warn;
+    world.sketch.counters.insert("log_errors".into(), n_err);
+    world.sketch.counters.insert("log_warnings".into(), n_warn);
 }
 
 #[when("I uncheck Warning")]
@@ -65,9 +65,12 @@ fn when_uncheck_warning(world: &mut BddWorld) {
 
 #[then(regex = r"^only the (\d+) errors are listed$")]
 fn then_only_errors_listed(world: &mut BddWorld, expected_errors: usize) {
+    assert_eq!(
+        world.sketch.counters.get("log_errors").copied(),
+        Some(expected_errors)
+    );
     assert_model_tree_active(world);
     assert_model_healthy(world);
-    let _ = expected_errors;
 }
 
 #[given("a custom construction preset")]

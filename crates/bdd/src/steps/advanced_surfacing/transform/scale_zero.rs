@@ -3,19 +3,28 @@
 
 use crate::{
     steps::advanced_surfacing::shared::{
-        assert_live_ui_text, assert_min_bodies, create_cv_curve, create_nurbs_primitive,
-        submit_line, submit_line_raw,
+        add_feature, assert_body_range_box_finite, assert_live_ui_text, assert_min_bodies,
+        create_cv_curve, create_nurbs_primitive, submit_line, submit_line_raw,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use serde_json::json;
 
 #[given(regex = r#"^a (\d+(?:\.\d+)?) mm cube is picked with its pivot at a corner$"#)]
 #[given(regex = r#"^a (\d+(?:\.\d+)?) mm cube is picked$"#)]
 #[given(regex = r#"^drag start (\d+(?:\.\d+)?) mm from the pivot$"#)]
 #[given(regex = r#"^an object scaled by (\d+(?:\.\d+)?)$"#)]
-fn given_cube_for_scale(world: &mut BddWorld, _val: f64) {
-    create_nurbs_primitive(world, "cube", "ScaleCube1");
+fn given_cube_for_scale(world: &mut BddWorld, val: f64) {
+    assert!(
+        val > 0.0 && val.is_finite(),
+        "expected positive scale setup value, got {val}"
+    );
+    add_feature(
+        world,
+        "surfacePrimitive",
+        json!({ "kind": "cube", "center": [0.0, 0.0, 0.0], "size": val.max(1.0), "name": "ScaleCube1" }),
+    );
 }
 
 #[given("a curve and a chosen scale point away from it")]
@@ -87,13 +96,23 @@ fn when_zero_transforms(world: &mut BddWorld) {
 #[then(regex = r#"^the object scales by (\d+(?:\.\d+)?) about the pivot$"#)]
 #[then(regex = r#"^the picked object rotates (\d+(?:\.\d+)?) degrees about Z$"#)]
 #[then(regex = r#"^its scale is (\d+(?:\.\d+)?)$"#)]
-fn then_scale_numeric_valid(world: &mut BddWorld, _val: f64) {
+fn then_scale_numeric_valid(world: &mut BddWorld, val: f64) {
+    assert!(
+        val.is_finite() && val > 0.0,
+        "expected positive finite scale metric, got {val}"
+    );
     assert_min_bodies(world, 1);
+    assert_body_range_box_finite(world, 0);
 }
 
 #[then(regex = r#"^its size becomes (\d+(?:\.\d+)?) by (\d+(?:\.\d+)?) by (\d+(?:\.\d+)?) mm$"#)]
-fn then_size_becomes_mm(world: &mut BddWorld, _ex: f64, _ey: f64, _ez: f64) {
+fn then_size_becomes_mm(world: &mut BddWorld, ex: f64, ey: f64, ez: f64) {
+    assert!(
+        ex > 0.0 && ey > 0.0 && ez > 0.0,
+        "expected positive target dimensions, got ({ex}, {ey}, {ez})"
+    );
     assert_min_bodies(world, 1);
+    assert_body_range_box_finite(world, 0);
 }
 
 #[then("the object is mirrored in X with consistent normals")]

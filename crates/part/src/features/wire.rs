@@ -452,7 +452,7 @@ fn feature_scalars(
         .unwrap_or_default()
 }
 
-fn build_feature_info(
+pub(super) fn build_feature_info(
     doc: &PartDocument,
     evaluated: &EvaluatedPart,
     id: FeatureId,

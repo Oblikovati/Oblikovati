@@ -1,0 +1,271 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Pure wire-payload builders for [`super::sketch3d_panels_commit`] (#4303).
+
+use super::assembly_panels_helpers::{
+    parse_numeric_id, spec_choice, spec_qty_expr, spec_scalar_cm, spec_scalar_raw, spec_text,
+    spec_toggle,
+};
+use oblikovati_api::{
+    types::{
+        SKETCH3_D_ENTITY_ARC, SKETCH3_D_ENTITY_BEND, SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE,
+        SKETCH3_D_ENTITY_EQUATION_CURVE, SKETCH3_D_ENTITY_HELICAL, SKETCH3_D_ENTITY_LINE,
+        SKETCH3_D_ENTITY_POINT, SKETCH3_D_ENTITY_SPLINE,
+    },
+    wire::{AddSketch3DEntityArgs, AddSketch3DSurfaceCurveArgs},
+};
+use oblikovati_command_core::PropertyPanelSpec;
+use oblikovati_gui::Sketch3DPanelKind;
+
+pub(super) fn basic_entity_payload(
+    kind: Sketch3DPanelKind,
+    spec: &PropertyPanelSpec,
+    picks: &[([f64; 3], String)],
+    delta: [f64; 3],
+) -> Result<(&'static str, Vec<[f64; 3]>), String> {
+    let p0 = picks.first().map_or([0.0; 3], |(p, _)| *p);
+    let r = spec_scalar_cm(spec, "radius").unwrap_or(1.0).max(0.1);
+    match kind {
+        Sketch3DPanelKind::Point => Ok((SKETCH3_D_ENTITY_POINT.0.as_ref(), vec![add3(p0, delta)])),
+        Sketch3DPanelKind::Line => {
+            let p1 = picks
+                .get(1)
+                .map_or_else(|| default_second_pt(p0, delta), |(p, _)| *p);
+            Ok((SKETCH3_D_ENTITY_LINE.0.as_ref(), vec![p0, p1]))
+        }
+        Sketch3DPanelKind::Arc | Sketch3DPanelKind::Circle => {
+            let s = picks.get(1).map_or([p0[0] + r, p0[1], p0[2]], |(p, _)| *p);
+            let e = picks.get(2).map_or([p0[0], p0[1] + r, p0[2]], |(p, _)| *p);
+            Ok((SKETCH3_D_ENTITY_ARC.0.as_ref(), vec![p0, s, e]))
+        }
+        Sketch3DPanelKind::ControlPointSpline => Ok((
+            SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE.0.as_ref(),
+            spline_pts(picks, p0, delta),
+        )),
+        _ => Ok((
+            SKETCH3_D_ENTITY_SPLINE.0.as_ref(),
+            spline_pts(picks, p0, delta),
+        )),
+    }
+}
+
+fn default_second_pt(p0: [f64; 3], delta: [f64; 3]) -> [f64; 3] {
+    if delta == [0.0; 3] {
+        [p0[0] + 1.0, p0[1], p0[2]]
+    } else {
+        add3(p0, delta)
+    }
+}
+
+fn spline_pts(picks: &[([f64; 3], String)], p0: [f64; 3], delta: [f64; 3]) -> Vec<[f64; 3]> {
+    if picks.len() >= 3 {
+        return picks.iter().map(|(p, _)| *p).collect();
+    }
+    vec![
+        p0,
+        [p0[0] + 1.0, p0[1] + 0.5, p0[2]],
+        default_second_pt([p0[0] + 2.0, p0[1], p0[2]], delta),
+    ]
+}
+
+fn add3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+}
+
+pub(super) fn build_bend_entity_args(
+    sid: i64,
+    spec: &PropertyPanelSpec,
+    picks: &[([f64; 3], String)],
+) -> Result<AddSketch3DEntityArgs, String> {
+    let ids = picked_entity_ids(picks, "Bend", 2)?;
+    Ok(AddSketch3DEntityArgs {
+        sketch_index: sid,
+        kind: SKETCH3_D_ENTITY_BEND.0.as_ref().into(),
+        lines: Some(ids),
+        radius: spec_qty_expr(spec, "radius", "5 mm"),
+        ..Default::default()
+    })
+}
+
+pub(super) fn build_helix_entity_args(
+    sid: i64,
+    spec: &PropertyPanelSpec,
+    picks: &[([f64; 3], String)],
+) -> AddSketch3DEntityArgs {
+    let origin = picks.first().map_or([0.0; 3], |(p, _)| *p);
+    let d_mm = spec_scalar_raw(spec, "diameter").unwrap_or(20.0).max(1.0);
+    let revs = spec_text(spec, "revolutions")
+        .trim()
+        .parse::<f64>()
+        .unwrap_or(3.0)
+        .max(0.25);
+    AddSketch3DEntityArgs {
+        sketch_index: sid,
+        kind: SKETCH3_D_ENTITY_HELICAL.0.as_ref().into(),
+        points: Some(vec![Some(origin.to_vec())]),
+        axis: Some(vec![0.0, 0.0, 1.0]),
+        radius: format!("{} mm", d_mm * 0.5),
+        pitch: spec_qty_expr(spec, "pitch", "10 mm"),
+        revolutions: revs,
+        clockwise: spec_toggle(spec, "clockwise", false),
+        ..Default::default()
+    }
+}
+
+pub(super) fn build_equation_entity_args(
+    sid: i64,
+    spec: &PropertyPanelSpec,
+) -> AddSketch3DEntityArgs {
+    let t0 = spec_text(spec, "t0").trim().parse::<f64>().unwrap_or(0.0);
+    let t1 = spec_text(spec, "t1").trim().parse::<f64>().unwrap_or(1.0);
+    AddSketch3DEntityArgs {
+        sketch_index: sid,
+        kind: SKETCH3_D_ENTITY_EQUATION_CURVE.0.as_ref().into(),
+        coordinate_system: parse_coord_system(spec).into(),
+        x_expr: non_empty(spec_text(spec, "xExpr"), "t"),
+        y_expr: non_empty(spec_text(spec, "yExpr"), "t"),
+        z_expr: non_empty(spec_text(spec, "zExpr"), "0"),
+        t0,
+        t1: if (t1 - t0).abs() < 1e-6 { t0 + 1.0 } else { t1 },
+        ..Default::default()
+    }
+}
+
+fn parse_coord_system(spec: &PropertyPanelSpec) -> &'static str {
+    match spec_choice(spec, "coordinateSystem", "Cartesian").as_str() {
+        "Cylindrical" => "cylindrical",
+        "Spherical" => "spherical",
+        _ => "cartesian",
+    }
+}
+
+fn non_empty(raw: String, fallback: &str) -> String {
+    if raw.trim().is_empty() {
+        fallback.to_owned()
+    } else {
+        raw
+    }
+}
+
+pub(super) fn build_surface_curve_args(
+    sid: i64,
+    kind: Sketch3DPanelKind,
+    spec: &PropertyPanelSpec,
+    picks: &[([f64; 3], String)],
+) -> AddSketch3DSurfaceCurveArgs {
+    let face_ref = picks
+        .first()
+        .map(|(_, r)| r.as_str())
+        .filter(|s| !s.is_empty())
+        .unwrap_or("xy")
+        .to_owned();
+    let second_ref = picks
+        .get(1)
+        .map(|(_, r)| r.as_str())
+        .filter(|s| !s.is_empty())
+        .unwrap_or("xz")
+        .to_owned();
+    surface_curve_payload(sid, kind, spec, face_ref, second_ref, picks)
+}
+
+fn surface_curve_payload(
+    sid: i64,
+    kind: Sketch3DPanelKind,
+    spec: &PropertyPanelSpec,
+    face_ref: String,
+    second_ref: String,
+    picks: &[([f64; 3], String)],
+) -> AddSketch3DSurfaceCurveArgs {
+    match kind {
+        Sketch3DPanelKind::IntersectionCurve => AddSketch3DSurfaceCurveArgs {
+            sketch_index: sid,
+            kind: "intersection".into(),
+            face_refs: Some(vec![face_ref, second_ref]),
+            ..Default::default()
+        },
+        Sketch3DPanelKind::SilhouetteCurve => AddSketch3DSurfaceCurveArgs {
+            sketch_index: sid,
+            kind: "silhouette".into(),
+            face_refs: Some(vec![face_ref]),
+            view_dir: Some(vec![0.0, 0.0, 1.0]),
+            ..Default::default()
+        },
+        Sketch3DPanelKind::ProjectToSurface => {
+            build_project_surface_args(sid, spec, face_ref, picks)
+        }
+        _ => build_on_face_args(sid, face_ref, picks),
+    }
+}
+
+fn build_project_surface_args(
+    sid: i64,
+    spec: &PropertyPanelSpec,
+    face_ref: String,
+    picks: &[([f64; 3], String)],
+) -> AddSketch3DSurfaceCurveArgs {
+    let mode = match spec_choice(spec, "output", "Project Along Vector").as_str() {
+        "Project to Closest Point" => "closestPoint",
+        "Wrap to Surface" => "wrap",
+        _ => "alongVector",
+    };
+    let source_id = picks
+        .iter()
+        .find_map(|(_, r)| parse_entity_id(r).ok())
+        .unwrap_or(0);
+    AddSketch3DSurfaceCurveArgs {
+        sketch_index: sid,
+        kind: "projectToSurface".into(),
+        face_refs: Some(vec![face_ref]),
+        source_entity_id: source_id,
+        projection_type: mode.into(),
+        project_direction: Some(vec![0.0, 0.0, -1.0]),
+        wrap_plane_ref: "xy".into(),
+        ..Default::default()
+    }
+}
+
+fn build_on_face_args(
+    sid: i64,
+    face_ref: String,
+    picks: &[([f64; 3], String)],
+) -> AddSketch3DSurfaceCurveArgs {
+    let uv: Vec<f64> = if picks.len() >= 2 {
+        picks.iter().flat_map(|(p, _)| [p[0], p[1]]).collect()
+    } else {
+        vec![0.0, 0.0, 1.0, 1.0]
+    };
+    AddSketch3DSurfaceCurveArgs {
+        sketch_index: sid,
+        kind: "onFace".into(),
+        face_refs: Some(vec![face_ref]),
+        uv: Some(uv),
+        ..Default::default()
+    }
+}
+
+pub(super) fn picked_entity_ids(
+    picks: &[([f64; 3], String)],
+    ctx: &str,
+    min_count: usize,
+) -> Result<Vec<u64>, String> {
+    let ids: Vec<u64> = picks
+        .iter()
+        .map(|(_, r)| parse_entity_id(r))
+        .collect::<Result<_, _>>()?;
+    if ids.len() < min_count {
+        return Err(format!(
+            "{ctx}: expected >= {min_count} entity picks, got {}",
+            ids.len()
+        ));
+    }
+    Ok(ids)
+}
+
+pub(super) fn parse_entity_id(raw: &str) -> Result<u64, String> {
+    let trimmed = raw
+        .trim()
+        .trim_start_matches("entity:")
+        .trim_start_matches("line:")
+        .trim_start_matches("vertex:")
+        .trim_start_matches("spline:");
+    parse_numeric_id(trimmed, "3D sketch entity")
+}

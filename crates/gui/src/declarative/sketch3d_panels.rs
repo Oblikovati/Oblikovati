@@ -235,29 +235,22 @@ impl Sketch3DPanelKind {
 }
 
 fn panel_section_for(kind: Sketch3DPanelKind) -> PanelSection {
-    let controls = match kind {
-        Sketch3DPanelKind::Line
-        | Sketch3DPanelKind::Arc
-        | Sketch3DPanelKind::Circle
-        | Sketch3DPanelKind::Point => basic_curve_controls(kind),
-        Sketch3DPanelKind::Spline
-        | Sketch3DPanelKind::ControlPointSpline
-        | Sketch3DPanelKind::SmoothG2 => spline_controls(kind),
-        Sketch3DPanelKind::Bend
-        | Sketch3DPanelKind::HelicalCurve
-        | Sketch3DPanelKind::EquationCurve => parametric_curve_controls(kind),
-        Sketch3DPanelKind::IntersectionCurve
-        | Sketch3DPanelKind::ProjectToSurface
-        | Sketch3DPanelKind::CurveOnFace
-        | Sketch3DPanelKind::SilhouetteCurve
-        | Sketch3DPanelKind::IncludeGeometry => surface_and_include_controls(kind),
-        Sketch3DPanelKind::Dimension | Sketch3DPanelKind::Transform => dim_transform_controls(kind),
-    };
     PanelSection {
         id: "sketch3d_inputs".into(),
         title: "Input Geometry".into(),
         collapsed: false,
-        controls,
+        controls: panel_controls_for(kind),
+    }
+}
+
+fn panel_controls_for(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec> {
+    use Sketch3DPanelKind as K;
+    match kind {
+        K::Line | K::Arc | K::Circle | K::Point => basic_curve_controls(kind),
+        K::Spline | K::ControlPointSpline | K::SmoothG2 => spline_controls(kind),
+        K::Bend | K::HelicalCurve | K::EquationCurve => parametric_curve_controls(kind),
+        K::Dimension | K::Transform => dim_transform_controls(kind),
+        _ => surface_and_include_controls(kind),
     }
 }
 
@@ -296,68 +289,49 @@ fn parametric_curve_controls(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec> {
             selector("lines", "Lines", SelectorKind::Edge, 2, Some(2)),
             qty("radius", "Bend Radius", Dimension::Length, "5 mm"),
         ],
-        Sketch3DPanelKind::HelicalCurve => vec![
-            enum_choice(
-                "mode",
-                "Type",
-                &[
-                    "Pitch and Revolution",
-                    "Pitch and Height",
-                    "Revolution and Height",
-                    "Spiral",
-                ],
-            ),
-            qty("diameter", "Diameter", Dimension::Length, "20 mm"),
-            qty("pitch", "Pitch", Dimension::Length, "10 mm"),
-            text_input("revolutions", "Revolutions", "3"),
-            toggle("clockwise", "Clockwise", false),
-        ],
-        _ => vec![
-            enum_choice(
-                "coordinateSystem",
-                "Coordinate System",
-                &["Cartesian", "Cylindrical", "Spherical"],
-            ),
-            text_input("xExpr", "x(t)", "t"),
-            text_input("yExpr", "y(t)", "sin(t)"),
-            text_input("zExpr", "z(t)", "cos(t)"),
-            text_input("t0", "t min", "0"),
-            text_input("t1", "t max", "6.283185"),
-        ],
+        Sketch3DPanelKind::HelicalCurve => helical_controls(),
+        _ => equation_controls(),
     }
+}
+
+fn helical_controls() -> Vec<PanelControlSpec> {
+    vec![
+        enum_choice(
+            "mode",
+            "Type",
+            &[
+                "Pitch and Revolution",
+                "Pitch and Height",
+                "Revolution and Height",
+                "Spiral",
+            ],
+        ),
+        qty("diameter", "Diameter", Dimension::Length, "20 mm"),
+        qty("pitch", "Pitch", Dimension::Length, "10 mm"),
+        text_input("revolutions", "Revolutions", "3"),
+        toggle("clockwise", "Clockwise", false),
+    ]
+}
+
+fn equation_controls() -> Vec<PanelControlSpec> {
+    vec![
+        enum_choice(
+            "coordinateSystem",
+            "Coordinate System",
+            &["Cartesian", "Cylindrical", "Spherical"],
+        ),
+        text_input("xExpr", "x(t)", "t"),
+        text_input("yExpr", "y(t)", "sin(t)"),
+        text_input("zExpr", "z(t)", "cos(t)"),
+        text_input("t0", "t min", "0"),
+        text_input("t1", "t max", "6.283185"),
+    ]
 }
 
 fn surface_and_include_controls(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec> {
     match kind {
-        Sketch3DPanelKind::IntersectionCurve => vec![
-            selector(
-                "firstSet",
-                "First Surface / Face",
-                SelectorKind::Face,
-                1,
-                None,
-            ),
-            selector(
-                "secondSet",
-                "Second Surface / Plane",
-                SelectorKind::Face,
-                1,
-                None,
-            ),
-        ],
-        Sketch3DPanelKind::ProjectToSurface => vec![
-            selector("faces", "Faces", SelectorKind::Face, 1, None),
-            selector("curves", "Curves", SelectorKind::Edge, 1, None),
-            enum_choice(
-                "output",
-                "Output",
-                &[
-                    "Project Along Vector",
-                    "Project to Closest Point",
-                    "Wrap to Surface",
-                ],
-            ),
-        ],
+        Sketch3DPanelKind::IntersectionCurve => intersection_controls(),
+        Sketch3DPanelKind::ProjectToSurface => project_to_surface_controls(),
         Sketch3DPanelKind::CurveOnFace => vec![
             selector("face", "Target Face", SelectorKind::Face, 1, Some(1)),
             selector("points", "Fit Points", SelectorKind::Vertex, 2, None),
@@ -374,6 +348,41 @@ fn surface_and_include_controls(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec
             None,
         )],
     }
+}
+
+fn intersection_controls() -> Vec<PanelControlSpec> {
+    vec![
+        selector(
+            "firstSet",
+            "First Surface / Face",
+            SelectorKind::Face,
+            1,
+            None,
+        ),
+        selector(
+            "secondSet",
+            "Second Surface / Plane",
+            SelectorKind::Face,
+            1,
+            None,
+        ),
+    ]
+}
+
+fn project_to_surface_controls() -> Vec<PanelControlSpec> {
+    vec![
+        selector("faces", "Faces", SelectorKind::Face, 1, None),
+        selector("curves", "Curves", SelectorKind::Edge, 1, None),
+        enum_choice(
+            "output",
+            "Output",
+            &[
+                "Project Along Vector",
+                "Project to Closest Point",
+                "Wrap to Surface",
+            ],
+        ),
+    ]
 }
 
 fn dim_transform_controls(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec> {
@@ -443,33 +452,5 @@ fn enum_choice(id: &str, label: &str, options: &[&str]) -> PanelControlSpec {
         options: options.iter().map(|s| (*s).to_owned()).collect(),
         selected,
         radio: false,
-    }
-}
-
-/// Active 3D Sketch declarative panel state owned by `DesktopRuntime`.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Sketch3DPanelInteraction {
-    active_panel: Option<Sketch3DPanelKind>,
-}
-
-impl Sketch3DPanelInteraction {
-    /// Activate a declarative 3D Sketch panel (`state.activate(Sketch3DPanelKind::Line)`).
-    pub fn activate(&mut self, kind: Sketch3DPanelKind) {
-        self.active_panel = Some(kind);
-    }
-
-    /// Clear any active 3D Sketch panel and return whether one was active (`state.cancel()`).
-    pub fn cancel(&mut self) -> bool {
-        self.active_panel.take().is_some()
-    }
-
-    /// Return the currently active 3D Sketch panel, if any (`state.active_panel()`).
-    pub fn active_panel(&self) -> Option<Sketch3DPanelKind> {
-        self.active_panel
-    }
-
-    /// Return the status-bar prompt for the active 3D Sketch panel (`state.active_prompt()`).
-    pub fn active_prompt(&self) -> Option<&'static str> {
-        self.active_panel.map(Sketch3DPanelKind::prompt)
     }
 }

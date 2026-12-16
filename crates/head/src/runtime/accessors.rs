@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Read/write state accessors for [`DesktopRuntime`].
 
-use super::DesktopRuntime;
-use oblikovati_command_core::{InteractiveTool, PropertyPanelSpec, ToolLaunchMode};
-use oblikovati_foundation::FeatureId;
-use oblikovati_gui::{BrowserFeatureRow, GuiFrameEngine};
-use oblikovati_viewport::{ViewportCamera, ViewportScene};
+use super::{DesktopRuntime, RuntimeUpdater};
+use oblikovati_api::types::PROJECT_FILE_EXTENSION;
+use oblikovati_command_core::InteractiveTool;
+use oblikovati_gui::{BrowserFeatureRow, GuiFrameEngine, SoftwareUpdateSnapshot};
+use oblikovati_viewport::{ViewportCamera, ViewportEvent, ViewportScene};
 use oblikovati_workspace::{DocumentFiles, Workspace};
+use std::path::{Path, PathBuf};
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Borrow the active [`Workspace`].
@@ -232,99 +233,146 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.current_camera = camera;
     }
 
-    /// Unified Model Browser Edit entry point (shared by right-click `"Edit Feature"` and double-click).
+    /// Build the live `AccessKit` window frame semantics snapshot for screen readers and UI automation.
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+    pub(crate) fn frame_semantics(
+        &self,
+        extent: [u32; 2],
+    ) -> crate::accessibility::frame::FrameSemantics {
+        let width = f64::from(extent[0].max(1));
+        crate::accessibility::frame::FrameSemantics {
+            title: self.window_title.clone(),
+            maximized: false,
+            enabled: true,
+            bounds: [
+                [width - 138.0, 0.0, width - 92.0, 32.0],
+                [width - 92.0, 0.0, width - 46.0, 32.0],
+                [width - 46.0, 0.0, width, 32.0],
+            ],
+            focused: None,
+            prompt: None,
+            ui_nodes: self.collect_ui_nodes(extent),
+        }
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+    fn collect_ui_nodes(
+        &self,
+        extent: [u32; 2],
+    ) -> Vec<crate::accessibility::frame::UiAccessibleNode> {
+        if !self.accessible_widgets.is_empty() {
+            return super::accessibility_ui::collect_gui_widgets_ui_nodes(&self.accessible_widgets);
+        }
+        super::accessibility_legacy::collect_runtime_fallback_nodes(
+            &self.shell,
+            &self.browser_rows,
+            &self.status_message,
+            extent,
+        )
+    }
+
+    /// Build a live `AccessKit` [`accesskit::TreeUpdate`] for this runtime.
     ///
     /// # Example
     /// ```no_run
-    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.open_feature_edit(oblikovati_foundation::FeatureId::new(1).unwrap());
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.accessibility_tree([1280, 800]);
     /// ```
-    pub fn open_feature_edit(&mut self, feature_id: FeatureId) -> Result<(), String> {
-        if self.edit_drawing_view_by_feature_id(feature_id)? {
-            return Ok(());
-        }
-        let doc_id = self
-            .workspace
-            .active_document_id()
-            .ok_or_else(|| "edit feature: no active document".to_owned())?;
-        let spec = self
-            .workspace
-            .edit_feature_in_repl(doc_id, feature_id)
-            .map_err(|e| e.to_string())?;
-        self.activate_repl_spec(spec);
-        Ok(())
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+    pub fn accessibility_tree(&self, extent: [u32; 2]) -> accesskit::TreeUpdate {
+        let mut tree = self.frame_semantics(extent).tree();
+        self.append_drawing_accessibility_nodes(&mut tree, extent);
+        self.append_part_accessibility_nodes(&mut tree, extent);
+        tree
     }
 
-    fn activate_repl_spec(&mut self, spec: PropertyPanelSpec) {
-        self.status_message = self
-            .workspace
-            .repl()
-            .active_tool()
-            .map(|t| t.prompt().to_owned())
-            .unwrap_or_else(|| spec.title.clone());
-        self.shell.open_property_panel(spec);
-    }
-
-    /// Start any catalog command by ID or alias, opening [`oblikovati_gui::GenericPropertyPanel`] when interactive.
+    /// Replace the runtime updater backend (e.g. for custom feed URLs or hermetic testing).
     ///
     /// # Example
     /// ```no_run
-    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.start_command("Part.Extrude");
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); rt.set_updater(oblikovati_head::runtime::updater_bridge::RuntimeUpdater::for_runtime("0.170.0"));
     /// ```
-    pub fn start_command(&mut self, command_id: &str) -> Result<(), String> {
-        if self.try_builtin_workspace_command(command_id)? || self.try_open_domain_panel(command_id)
-        {
-            return Ok(());
-        }
-        if let Ok(spec) = self
-            .workspace
-            .start_command_in_repl(command_id, ToolLaunchMode::Create)
-        {
-            self.activate_repl_spec(spec);
-            return Ok(());
-        }
-        self.submit_non_panel_command(command_id)
+    pub fn set_updater(&mut self, updater: RuntimeUpdater) {
+        let dirty = self.has_unsaved_documents();
+        self.shell.set_update_snapshot(updater.snapshot(dirty));
+        self.updater = updater;
     }
 
-    fn try_open_domain_panel(&mut self, command_id: &str) -> bool {
-        if let Some(kind) = oblikovati_gui::DrawingPanelKind::from_command_id(command_id) {
-            self.open_drawing_panel(kind, ToolLaunchMode::Create);
-            return true;
-        }
-        if let Some(kind) = oblikovati_gui::AssemblyPanelKind::from_command_id(command_id) {
-            self.open_assembly_panel(kind, ToolLaunchMode::Create);
-            return true;
-        }
-        if let Some(kind) = oblikovati_gui::PartPanelKind::from_command_id(command_id) {
-            self.open_part_panel(kind, ToolLaunchMode::Create);
-            return true;
-        }
-        self.try_open_sketch3d_or_surfacing(command_id)
+    /// Returns `true` when any open workspace document has unsaved edits.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); assert!(!rt.has_unsaved_documents());
+    /// ```
+    pub fn has_unsaved_documents(&self) -> bool {
+        self.workspace
+            .documents()
+            .values()
+            .any(|doc| doc.is_dirty())
     }
 
-    fn try_open_sketch3d_or_surfacing(&mut self, command_id: &str) -> bool {
-        if let Some(kind) = oblikovati_gui::Sketch3DPanelKind::from_command_id(command_id) {
-            self.open_sketch3d_panel(kind, ToolLaunchMode::Create);
-            return true;
+    /// Trigger a non-blocking one-shot startup update check when `auto_update_check` is enabled.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.run_startup_update_check_if_enabled();
+    /// ```
+    pub fn run_startup_update_check_if_enabled(&mut self) -> bool {
+        if !self.auto_update_check || self.startup_update_checked {
+            return false;
         }
-        if let Some(kind) = oblikovati_gui::SurfacingPanelKind::from_command_id(command_id) {
-            self.open_surfacing_panel(kind, ToolLaunchMode::Create);
-            return true;
-        }
-        false
+        self.startup_update_checked = true;
+        self.updater.spawn_background_check();
+        true
     }
 
-    fn submit_non_panel_command(&mut self, command_id: &str) -> Result<(), String> {
-        let res = self.workspace.submit_command_line(command_id);
-        if !res.error.is_empty() {
-            return Err(res.error);
+    /// Push a background-checked [`SoftwareUpdateSnapshot`] into the declarative shell.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); rt.apply_update_snapshot(oblikovati_gui::SoftwareUpdateSnapshot::default());
+    /// ```
+    pub fn apply_update_snapshot(&mut self, snapshot: SoftwareUpdateSnapshot) {
+        self.shell.set_update_snapshot(snapshot);
+    }
+
+    /// Load `.opj` projects before opening documents (`.opd`, `.oad`, `.odd`).
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); rt.open_initial_paths(&[]).unwrap();
+    /// ```
+    pub fn open_initial_paths(&mut self, paths: &[PathBuf]) -> Result<(), String> {
+        let (projects, documents): (Vec<_>, Vec<_>) = paths
+            .iter()
+            .cloned()
+            .partition(|path| is_project_path(path));
+        for project in projects {
+            self.workspace
+                .load_project_file(&project)
+                .map_err(|e| format!("{}: {e}", project.display()))?;
         }
-        self.sync_panel_visibility_from_repl();
-        let _ = self.sync_display_from_workspace();
-        self.status_message = if res.prompt.is_empty() {
-            format!("Executed {command_id}")
-        } else {
-            res.prompt
-        };
+        for doc_path in documents {
+            self.workspace
+                .open_document(&doc_path, &self.version, &mut self.guids)
+                .map_err(|e| format!("{}: {e}", doc_path.display()))?;
+        }
+        self.sync_display_from_workspace()?;
         Ok(())
     }
+
+    /// Queue a raw [`ViewportEvent`] for processing on the next frame step.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn push(rt: &mut oblikovati_head::runtime::DesktopRuntime<oblikovati_workspace::MemoryDocumentFiles>, ev: oblikovati_viewport::ViewportEvent) { rt.push_viewport_event(ev); }
+    /// ```
+    pub fn push_viewport_event(&mut self, event: ViewportEvent) {
+        self.pending_events.push(event);
+    }
+}
+
+fn is_project_path(path: &Path) -> bool {
+    let expected = PROJECT_FILE_EXTENSION.trim_start_matches('.');
+    path.extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case(expected))
 }

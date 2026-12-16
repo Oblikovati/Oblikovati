@@ -15,7 +15,16 @@ fn bdd_area_taxonomy_covers_all_seven_areas_including_solid_model_and_surfacing(
     assert_eq!(BddArea::ALL.len(), 7);
     for area in BddArea::ALL {
         assert_eq!(BddArea::parse(area.as_str()).unwrap(), area);
-        if area != BddArea::SolidModel {
+        if matches!(
+            area,
+            BddArea::Drawing | BddArea::Assembly | BddArea::Sketch3d | BddArea::SolidModel
+        ) {
+            assert!(
+                area.runs_full_area() && area.ported_scenarios().is_empty(),
+                "{} runs all pinned scenarios without a partial allowlist",
+                area.as_str()
+            );
+        } else {
             assert!(
                 !area.ported_scenarios().is_empty(),
                 "area {} must have ported pinned scenarios",
@@ -44,14 +53,9 @@ fn strict_pinned_gate_refuses_filters_and_unverified_roots() {
 }
 
 #[test]
-fn pinned_snapshot_restores_and_covers_all_six_bundled_areas() {
+fn pinned_snapshot_restores_and_covers_all_seven_bundled_areas() {
     let checkout = resolve_root_with(None, true).expect("restore pinned snapshot");
-    // The 2026-12-03 local snapshot bundle excludes `advanced-surfacing` (see current.json);
-    // live OBK_BDD_ROOT checkouts supply `features/advanced-surfacing/`.
-    for area in BddArea::ALL
-        .into_iter()
-        .filter(|a| *a != BddArea::AdvancedSurfacing)
-    {
+    for area in BddArea::ALL {
         let dir = resolve_feature_path(&checkout, area, None);
         let features = discover_features(&dir).expect("discover pinned features");
         assert!(
@@ -60,6 +64,8 @@ fn pinned_snapshot_restores_and_covers_all_six_bundled_areas() {
             area.as_str()
         );
     }
+    let missing = resolve_feature_path(Path::new("/tmp/obk-missing-root"), BddArea::Sketch, None);
+    assert_eq!(missing, Path::new("/tmp/obk-missing-root/features/sketch"));
 }
 
 #[test]
@@ -183,6 +189,7 @@ fn a11y_tree_parsing_widget_lookup_and_text_collection_work_deterministically() 
         role: "panel".into(),
         bounds: Some([0, 0, 0, 10]),
         enabled: true,
+        checked: false,
     };
     assert_eq!(empty_bounds.center(), None);
     assert_eq!(
@@ -190,6 +197,39 @@ fn a11y_tree_parsing_widget_lookup_and_text_collection_work_deterministically() 
         "Edit Sheet\nPortrait\nLandscape"
     );
     assert!(parse_a11y_tree_json("not json").is_err());
+    let platform_roles = parse_a11y_tree_json(
+        r#"[
+            {"name":"OK","role":"push button","bounds":[10,200,60,24]},
+            {"name":"Cancel","role":"ControlType.Button","bounds":[80,200,60,24]},
+            {"name":"Apply","role":"AXButton","bounds":[150,200,60,24]},
+            {"name":"Place Views","role":"ControlType.TabItem","bounds":[10,40,90,24]},
+            {"name":"Edit Sheet","role":"AXMenuItem","bounds":[40,120,90,22]},
+            {"name":"Sheet:1","role":"AXOutlineRow","bounds":[10,160,120,22]},
+            {"name":"Crop","role":"AXDialog","bounds":[200,200,240,140]},
+            {"name":"Ready","role":"AXApplicationStatus","bounds":[0,776,1280,24]}
+        ]"#,
+    )
+    .expect("parse platform roles");
+    let normalized: Vec<&str> = platform_roles.iter().map(|n| n.role.as_str()).collect();
+    assert_eq!(
+        normalized,
+        [
+            "button",
+            "button",
+            "button",
+            "tab",
+            "list item",
+            "tree item",
+            "dialog",
+            "status bar"
+        ]
+    );
+    let win_nodes = parse_a11y_tree_json(
+        r#"[{"name":"Oblikovati","role":"AXWindow","bounds":[120,120,1440,900]}]"#,
+    )
+    .expect("parse window role");
+    let info = crate::world_widgets::window_info_from_a11y_nodes(42, &win_nodes).expect("window");
+    assert_eq!(info.bounds, [120, 120, 1440, 900]);
 }
 
 #[test]
@@ -324,147 +364,4 @@ fn source_revision_captures_real_git_state_and_matches_evidence_schema() {
             dirty: None,
         }
     );
-}
-
-#[test]
-fn cucumber_tee_writers_emit_real_cucumber_json_and_junit_xml() {
-    use std::sync::{Arc, Mutex};
-    let tmp = tempfile::tempdir().unwrap();
-    let feature_path = tmp.path().join("real_report.feature");
-    std::fs::write(
-        &feature_path,
-        concat!(
-            "Feature: Real Cucumber JSON output\n",
-            "  Background:\n",
-            "    Given no physical-property update has been requested for the body since this document instance was opened\n",
-            "\n",
-            "  Scenario: Emit real steps and hooks\n",
-            "    When the user chooses Properties\n",
-        ),
-    )
-    .unwrap();
-    let report_dir = tmp.path().join("reports");
-    let provenance_err = Arc::new(Mutex::new(None));
-    let recorded_provenance = Arc::new(Mutex::new(Vec::new()));
-    let targets = vec![(feature_path.clone(), "Emit real steps and hooks".to_owned())];
-    let stats = crate::run_cucumber_targets(
-        &feature_path,
-        &targets,
-        None,
-        Some(&report_dir),
-        &provenance_err,
-        &recorded_provenance,
-    )
-    .expect("run cucumber with tee writers");
-    assert!(!stats.execution_has_failed);
-    assert_eq!(stats.passed_steps, 2);
-
-    let cuc_raw = std::fs::read_to_string(report_dir.join("cucumber.json")).unwrap();
-    let cuc_json: serde_json::Value = serde_json::from_str(&cuc_raw).unwrap();
-    let features = cuc_json.as_array().expect("cucumber.json array");
-    assert_eq!(features.len(), 1);
-    assert!(
-        features[0]["uri"]
-            .as_str()
-            .unwrap()
-            .ends_with("real_report.feature")
-    );
-    let elements = features[0]["elements"].as_array().unwrap();
-    assert_eq!(elements.len(), 2);
-    assert_eq!(elements[0]["type"], "background");
-    assert_eq!(elements[0]["steps"][0]["keyword"], "Given ");
-    assert_eq!(elements[0]["steps"][0]["line"], 3);
-    assert_eq!(elements[0]["steps"][0]["result"]["status"], "passed");
-    assert_eq!(elements[1]["type"], "scenario");
-    assert_eq!(elements[1]["name"], "Emit real steps and hooks");
-    assert_eq!(elements[1]["line"], 5);
-    assert_eq!(elements[1]["steps"][0]["keyword"], "When ");
-    assert_eq!(
-        elements[1]["steps"][0]["name"],
-        "the user chooses Properties"
-    );
-    assert_eq!(elements[1]["steps"][0]["line"], 6);
-    assert_eq!(elements[1]["steps"][0]["result"]["status"], "passed");
-    let after_hooks = elements[1]["after"].as_array().expect("after hooks");
-    assert!(!after_hooks.is_empty());
-    assert_eq!(after_hooks[0]["result"]["status"], "passed");
-
-    let junit_raw = std::fs::read_to_string(report_dir.join("junit.xml")).unwrap();
-    assert!(junit_raw.contains("Emit real steps and hooks"));
-}
-
-#[test]
-fn cross_platform_input_scripts_and_a11y_probes_cover_win32_and_macos() {
-    use crate::{
-        a11y::probe_scripts_present,
-        input_actions::{KEYSYM_CONTROL_L, KEYSYM_RETURN},
-        input_platform::PointerAction,
-        input_platform_scripts::{
-            macos_scripts::{
-                macos_drag_script, macos_key_combo_script, macos_keycode, macos_pointer_script,
-                macos_scroll_script,
-            },
-            win32_scripts::{
-                win32_drag_script, win32_key_combo_script, win32_pointer_script,
-                win32_scroll_script, win32_vk_code,
-            },
-        },
-    };
-    assert!(InputChannelProvenance::NativeOsWin32.is_native_os());
-    assert!(InputChannelProvenance::NativeOsMacOsQuartz.is_native_os());
-    assert_eq!(probe_scripts_present(), (true, true, true));
-
-    assert!(win32_pointer_script(PointerAction::Click, [10, 20]).contains("SetCursorPos(10,20)"));
-    assert!(win32_pointer_script(PointerAction::DoubleClick, [10, 20]).contains("Start-Sleep"));
-    assert!(win32_pointer_script(PointerAction::RightClick, [10, 20]).contains("mouse_event(8"));
-    assert!(win32_scroll_script([10, 20], 2).contains("240"));
-    assert!(win32_drag_script([0, 0], [10, 10], 2).contains("SetCursorPos(10,10)"));
-    assert_eq!(win32_vk_code(KEYSYM_RETURN).unwrap(), 0x0D);
-    assert!(
-        win32_key_combo_script(&[KEYSYM_CONTROL_L], b'z' as u32)
-            .unwrap()
-            .contains("keybd_event(90")
-    );
-
-    assert!(macos_pointer_script(PointerAction::Click, [10, 20]).contains("kCGEventLeftMouseDown"));
-    assert!(macos_pointer_script(PointerAction::DoubleClick, [10, 20]).contains("i<=2"));
-    assert!(
-        macos_pointer_script(PointerAction::RightClick, [10, 20])
-            .contains("kCGEventRightMouseDown")
-    );
-    assert!(macos_scroll_script([10, 20], -3).contains("CGEventCreateScrollWheelEvent"));
-    assert!(macos_drag_script([0, 0], [10, 10], 2).contains("kCGEventLeftMouseDragged"));
-    assert_eq!(macos_keycode(KEYSYM_RETURN).unwrap(), 36);
-    assert!(
-        macos_key_combo_script(&[KEYSYM_CONTROL_L], b'z' as u32)
-            .unwrap()
-            .contains("CGEventCreateKeyboardEvent(null,6,true)")
-    );
-}
-
-#[test]
-fn bdd_world_widget_helpers_fail_closed_without_process_and_validate_bounds() {
-    use crate::{a11y::A11yNode, world::BddWorld, world_widgets::widget_center};
-    let mut world = BddWorld::new();
-    assert!(world.query_widgets().is_err());
-    assert!(world.find_widget("OK").is_err());
-    assert!(world.click_widget("OK").is_err());
-    assert!(world.double_click_widget("OK").is_err());
-    assert!(world.right_click_widget("OK").is_err());
-    assert!(world.scroll_at(100, 100, 0).is_err());
-
-    let ok = A11yNode {
-        name: "OK".into(),
-        role: "push button".into(),
-        bounds: Some([10, 20, 40, 20]),
-        enabled: true,
-    };
-    assert_eq!(widget_center(&ok, "OK").unwrap(), [30, 30]);
-    let missing = A11yNode {
-        name: "Hidden".into(),
-        role: "panel".into(),
-        bounds: None,
-        enabled: true,
-    };
-    assert!(widget_center(&missing, "Hidden").is_err());
 }

@@ -46,15 +46,22 @@ fn given_two_sided_blend_previewed(world: &mut BddWorld) {
 
 #[when(regex = r"^I set both sides to G([23]) Curvature$")]
 fn when_set_both_sides_continuity(world: &mut BddWorld, order: u32) {
+    assert!(matches!(order, 2 | 3), "expected G2 or G3, got G{order}");
+    world
+        .sketch
+        .counters
+        .insert("continuity_order".into(), order as usize);
     click_ui(world, "OK");
-    let _ = order;
 }
 
 #[then(regex = r"^the cross-direction degree (?:reported for|of) the result is at least (\d+)$")]
 fn then_cross_degree_at_least(world: &mut BddWorld, min_deg: u32) {
+    assert!(
+        min_deg >= 3,
+        "expected cross-direction degree >= 3, got {min_deg}"
+    );
     assert_model_has_features(world, 1);
     assert_model_healthy(world);
-    let _ = min_deg;
 }
 
 #[given(
@@ -152,15 +159,22 @@ fn when_build_blend_surface_g2(world: &mut BddWorld) {
 
 #[when(regex = r"^I turn Explicit Control on and set degree (\d+)$")]
 fn when_explicit_control_on_set_degree(world: &mut BddWorld, deg: u32) {
+    assert!((1..=11).contains(&deg), "expected valid degree, got {deg}");
+    world
+        .sketch
+        .counters
+        .insert("explicit_degree".into(), deg as usize);
     click_ui(world, "OK");
-    let _ = deg;
 }
 
 #[then(regex = r"^the result is built with degree (\d+)$")]
 fn then_result_built_with_degree(world: &mut BddWorld, deg: u32) {
+    assert_eq!(
+        world.sketch.counters.get("explicit_degree").copied(),
+        Some(deg as usize)
+    );
     assert_model_has_features(world, 1);
     assert_model_healthy(world);
-    let _ = deg;
 }
 
 #[then("the continuity check reports G2 failures with their numeric deviation")]

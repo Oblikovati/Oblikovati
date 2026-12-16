@@ -63,7 +63,6 @@ fn set_scale_1_50_and_confirm(world: &mut BddWorld) {
     let _ = click_widget_live(world, "1:50");
     let _ = click_widget_live(world, "OK");
     assert_widget_absent(world, "Drawing View");
-    world.drawing.active_dialog = None;
     refresh_drawing_state(world);
 }
 
@@ -109,7 +108,6 @@ fn enable_parent_scale_link(world: &mut BddWorld) {
 fn confirm_drawing_view_editor(world: &mut BddWorld) {
     let _ = click_widget_live(world, "OK");
     assert_widget_absent(world, "Drawing View");
-    world.drawing.active_dialog = None;
     refresh_drawing_state(world);
 }
 

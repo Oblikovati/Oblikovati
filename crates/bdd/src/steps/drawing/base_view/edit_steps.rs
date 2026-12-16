@@ -24,7 +24,6 @@ fn place_base_and_projected_and_confirm(world: &mut BddWorld) {
     super::dismiss_stale_base_modals(world);
     let base = add_base_view_wire(world, "VIEW:1", "front", "hiddenLine", 1.0, 120.0, 120.0);
     add_projected_below_wire(world, &base);
-    world.drawing.active_dialog = None;
 }
 
 #[given("a base view with a projected child is placed on a sheet")]
@@ -59,7 +58,6 @@ fn select_shaded_style_and_confirm(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Shaded");
     let _ = click_widget_live(world, "OK");
     assert_widget_absent(world, "Drawing View");
-    world.drawing.active_dialog = None;
     refresh_drawing_state(world);
 }
 
@@ -85,7 +83,6 @@ fn set_scale_1_100_place_both_and_confirm(world: &mut BddWorld) {
     super::dismiss_stale_base_modals(world);
     let base = add_base_view_wire(world, "VIEW:1", "front", "hiddenLine", 0.01, 120.0, 120.0);
     add_projected_below_wire(world, &base);
-    world.drawing.active_dialog = None;
 }
 
 #[given(
@@ -131,7 +128,6 @@ fn verify_title_block_1_4(world: &mut BddWorld) {
 fn cancel_edit(world: &mut BddWorld) {
     super::click_last_widget(world, "Cancel");
     assert_widget_absent(world, "Drawing View");
-    world.drawing.active_dialog = None;
     refresh_drawing_state(world);
 }
 
@@ -179,7 +175,6 @@ fn confirm_edit(world: &mut BddWorld) {
 #[then("a warning identifies the projected child as a dependent view to update")]
 fn verify_dependent_warning(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Dependent Views");
-    world.drawing.active_dialog = Some("Dependent Views".into());
 }
 
 #[when("I acknowledge the warning")]
@@ -188,7 +183,6 @@ fn acknowledge_dependent_warning(world: &mut BddWorld) {
     if !world.drawing.sheet_names.is_empty() {
         assert_widget_absent(world, "Dependent Views");
         assert_widget_absent(world, "Drawing View");
-        world.drawing.active_dialog = None;
         refresh_drawing_state(world);
     }
 }
@@ -196,7 +190,6 @@ fn acknowledge_dependent_warning(world: &mut BddWorld) {
 #[then("the base view and its projected child are updated")]
 fn verify_reoriented_base_and_child(world: &mut BddWorld) {
     assert_widget_absent(world, "Dependent Views");
-    world.drawing.active_dialog = None;
     let base = find_base_view(world);
     assert!(base.orientation.eq_ignore_ascii_case("top"));
     assert!(!find_projected_views(world).is_empty());
@@ -207,7 +200,6 @@ fn place_front_base_and_confirm(world: &mut BddWorld) {
     super::dismiss_stale_base_modals(world);
     let base = add_base_view_wire(world, "VIEW:1", "front", "hiddenLine", 1.0, 120.0, 120.0);
     set_view_label_visible_wire(world, &base, false);
-    world.drawing.active_dialog = None;
 }
 
 #[given("the user leaves the base-view label hidden")]
@@ -246,7 +238,6 @@ fn edit_base_open_format_text(world: &mut BddWorld) {
     open_base_view_for_edit(world);
     let _ = click_widget_live(world, "Edit View Label");
     let _ = wait_for_widget(world, "Format Text");
-    world.drawing.active_dialog = Some("Format Text".into());
 }
 
 #[then("the Format Text dialog shows view identifier and scale placeholders")]
@@ -273,7 +264,6 @@ fn verify_format_text_controls(world: &mut BddWorld) {
 fn cancel_format_text(world: &mut BddWorld) {
     super::click_last_widget(world, "Cancel");
     assert_widget_absent(world, "Format Text");
-    world.drawing.active_dialog = Some("Drawing View".into());
 }
 
 #[then("I return to the Drawing View form")]

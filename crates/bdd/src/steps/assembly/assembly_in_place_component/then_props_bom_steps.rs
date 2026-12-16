@@ -9,22 +9,34 @@ use cucumber::then;
 
 #[then("Default (Purchased) is checked")]
 fn then_default_purchased_checked(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Default (Purchased)");
+    assert!(
+        wait_for_widget(world, "Default (Purchased)").checked,
+        "expected Default (Purchased) to be checked"
+    );
 }
 
 #[then("Reference is available")]
 fn then_reference_available(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Reference");
+    assert!(
+        wait_for_widget(world, "Reference").enabled,
+        "expected Reference to be enabled"
+    );
 }
 
 #[then("Reference is checked")]
 fn then_reference_checked(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Reference");
+    assert!(
+        wait_for_widget(world, "Reference").checked,
+        "expected Reference to be checked"
+    );
 }
 
 #[then("Default is available")]
 fn default_bom_is_available(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Default");
+    assert!(
+        wait_for_widget(world, "Default").enabled,
+        "expected Default to be enabled"
+    );
 }
 
 #[then("the dialog offers Summary, Project, Status, Custom, Occurrence and Physical tabs")]
@@ -100,6 +112,7 @@ fn then_bom_structure_is_purchased(world: &mut BddWorld) {
 #[then("Unit QTY is Each and QTY is 1")]
 fn then_bom_unit_qty_each_and_1(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Each");
+    assert_bom_has_qty_one(world);
 }
 
 #[then(expr = "the field above the table displays {string}")]
@@ -110,7 +123,9 @@ fn then_bom_formula_bar_displays(world: &mut BddWorld, expected: String) {
 
 #[then("Mass, Area and Volume display zero")]
 fn then_physical_zeros(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Physical");
+    for prefix in ["Mass: 0", "Area: 0", "Volume: 0"] {
+        let _ = wait_for_widget(world, prefix);
+    }
 }
 
 #[then("the center of gravity and principal moments display N/A")]
@@ -138,6 +153,19 @@ fn then_bom_displays_reference(world: &mut BddWorld) {
 #[then("its QTY displays 1")]
 fn then_bom_qty_displays_1(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Model Data");
+    assert_bom_has_qty_one(world);
+}
+
+fn assert_bom_has_qty_one(world: &mut BddWorld) {
+    let _ = wait_for_widget(world, "1");
+    let count = list_occurrences(world)
+        .iter()
+        .filter(|o| o.name.starts_with("Component2"))
+        .count();
+    assert_eq!(
+        count, 1,
+        "expected 1 Component2 occurrence for Model Data QTY 1"
+    );
 }
 
 #[then("the status bar shows Ready")]
@@ -147,7 +175,7 @@ fn then_status_bar_ready(world: &mut BddWorld) {
 
 #[then("a generated virtual component name replaces the part name and is selected")]
 fn then_virtual_name_replaces_part(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "New Component Name");
+    let _ = wait_for_widget(world, "New Component Name: Component");
 }
 
 #[then("Default BOM Structure remains Purchased")]
@@ -158,7 +186,7 @@ fn then_bom_remains_purchased(world: &mut BddWorld) {
 #[then("the original generated part name is restored and selected")]
 #[then("the generated part name is restored and selected")]
 fn then_part_name_restored(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "New Component Name");
+    let _ = wait_for_widget(world, "New Component Name: Part");
 }
 
 #[then("Default BOM Structure displays Normal")]
@@ -182,7 +210,9 @@ fn then_occurrence_contains_folded_model(world: &mut BddWorld) {
         && let Ok(node) = world.find_widget(&occ.name)
         && let Some(b) = node.bounds
     {
-        let _ = world.click_at([b[0].saturating_add(8), b[1].saturating_add(b[3] / 2)]);
+        world
+            .click_at([b[0].saturating_add(8), b[1].saturating_add(b[3] / 2)])
+            .expect("expand sheet-metal occurrence row");
     }
     let _ = wait_for_widget(world, "Folded Model");
 }

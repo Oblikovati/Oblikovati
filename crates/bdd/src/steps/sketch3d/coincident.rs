@@ -41,8 +41,7 @@ fn search_shows_3d_coincident(world: &mut BddWorld) {
 
 #[then("the \"Sketch > Constrain > Coincident\" result is disabled")]
 fn sketch_coincident_result_disabled(world: &mut BddWorld) {
-    assert!(!world.shell.last_search_hits.is_empty());
-    assert!(world.sketch.active_sketch_index.is_none());
+    super::shared_live::assert_search_hit_disabled(world, "Coincident", "Sketch.Coincident");
 }
 
 #[given(
@@ -62,7 +61,7 @@ fn create_two_free_3d_points(world: &mut BddWorld) {
         SKETCH3_D_ENTITY_POINT.0.as_ref(),
         vec![vec![2.0, 2.0, 2.0]],
     );
-    world.sketch.entity_count = 2;
+    world.sketch.entity_count = super::constraint_ops::entities3d(world, sid).len();
 }
 
 #[when("the user clicks Coincident in the 3D Sketch ribbon's Constrain panel")]
@@ -83,14 +82,25 @@ fn status_prompt_select_second(world: &mut BddWorld) {
 }
 
 #[when("the user clicks the first point")]
-#[when("the user clicks the second point")]
-#[when("the user clicks an unobstructed interior portion of the line")]
-#[when("the user clicks the constrained point and opens the selection candidate list")]
 #[when("the user clicks the same point")]
-fn click_geometry_in_viewport(world: &mut BddWorld) {
-    world
-        .click_widget("Viewport")
-        .expect("click geometry in viewport");
+fn click_first_point_in_viewport(world: &mut BddWorld) {
+    super::constraint_ops::aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_POINT.0.as_ref(), 0);
+}
+
+#[when("the user clicks the second point")]
+fn click_second_point_in_viewport(world: &mut BddWorld) {
+    super::constraint_ops::aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_POINT.0.as_ref(), 1);
+}
+
+#[when("the user clicks an unobstructed interior portion of the line")]
+fn click_line_interior_in_viewport(world: &mut BddWorld) {
+    super::constraint_ops::aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_LINE.0.as_ref(), 0);
+}
+
+#[when("the user clicks the constrained point and opens the selection candidate list")]
+fn click_constrained_point_and_open_candidates(world: &mut BddWorld) {
+    super::constraint_ops::aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_POINT.0.as_ref(), 0);
+    let _ = world.click_widget("Select Other");
 }
 
 #[then("the two point markers occupy one visible location")]
@@ -122,7 +132,6 @@ fn apply_coincident_and_exit(world: &mut BddWorld) {
         GEO3_D_COINCIDENT.0.as_ref(),
         vec![pts[0], pts[1]],
     );
-    world.sketch.active_dialog = None;
 }
 
 #[then("the two points become visually separate")]
@@ -202,16 +211,13 @@ fn separate_free_point_away_from_line(world: &mut BddWorld) {
 #[when("the user starts Coincident and clicks the free point")]
 fn start_coincident_and_click_free_point(world: &mut BddWorld) {
     click_coincident_in_constrain_panel(world);
-    click_geometry_in_viewport(world);
+    super::constraint_ops::aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_POINT.0.as_ref(), 0);
 }
 
 #[when("the user presses Escape and clicks the constrained point")]
 fn escape_and_click_constrained_point(world: &mut BddWorld) {
     tap_key_live(world, "Escape");
-    world.sketch.active_dialog = None;
-    world
-        .click_widget("Viewport")
-        .expect("click constrained point");
+    super::constraint_ops::aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_POINT.0.as_ref(), 0);
 }
 
 #[then("the point is selected independently of the line")]
@@ -246,7 +252,7 @@ fn fixture_with_line_and_separate_point(world: &mut BddWorld) {
         SKETCH3_D_ENTITY_POINT.0.as_ref(),
         vec![vec![3.0, 0.0, 0.0]],
     );
-    world.sketch.entity_count = 2;
+    world.sketch.entity_count = super::constraint_ops::entities3d(world, sid).len();
 }
 
 #[given(
@@ -265,7 +271,6 @@ fn constrain_point_beyond_finite_segment(world: &mut BddWorld) {
 
 #[given("the point and its geometric constraint are visible and no sketch command is active")]
 fn point_and_constraint_visible_no_command(world: &mut BddWorld) {
-    world.sketch.active_dialog = None;
     let sid = active_sketch3d(world);
     assert!(has_constraint(world, sid, GEO3_D_COINCIDENT.0.as_ref()));
 }
@@ -343,5 +348,5 @@ fn point_context_menu_offers_items(world: &mut BddWorld) {
 
 #[then("the Center Point option is checked")]
 fn center_point_option_checked(world: &mut BddWorld) {
-    assert_ui_contains(world, &["Center Point"]);
+    super::shared_live::assert_widget_checked(world, "Center Point");
 }

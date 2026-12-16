@@ -121,7 +121,6 @@ fn verify_show_entire_line_unchecked(world: &mut BddWorld) {
 fn open_edit_section_properties(world: &mut BddWorld) {
     secondary_click_cutting_line(world);
     let _ = click_widget_live(world, "Edit Section Properties");
-    world.drawing.active_dialog = Some("Edit Section Properties".into());
 }
 
 #[then("the Edit Section Properties dialog shows Section Depth, Slice, Method and Cut Edges")]
@@ -145,7 +144,6 @@ fn verify_props_dialog_closed_section_visible(world: &mut BddWorld) {
 fn open_edit_first_arrowhead(world: &mut BddWorld) {
     secondary_click_cutting_line(world);
     let _ = click_widget_live(world, "Edit 1st Arrowhead");
-    world.drawing.active_dialog = Some("Change Arrowhead".into());
 }
 
 #[then("a Change Arrowhead palette opens with a choice list and confirmation control")]
@@ -163,19 +161,10 @@ fn verify_arrowhead_choices(world: &mut BddWorld) {
 
 #[when("I choose Open and confirm")]
 fn choose_open_arrowhead_and_confirm(world: &mut BddWorld) {
-    let nodes = world.query_widgets().expect("query widgets");
-    let open_item = nodes
-        .into_iter()
-        .rev()
-        .find(|n| n.name == "Open" && n.enabled)
-        .expect("expected Open arrowhead choice in Change Arrowhead");
-    let center = open_item.center().expect("Open arrowhead bounds");
-    world
-        .click_at(center)
-        .unwrap_or_else(|e| panic!("click Open arrowhead at {center:?}: {e}"));
+    let _ = wait_for_widget(world, "Change Arrowhead");
+    crate::steps::drawing::helpers::click_dialog_button_live(world, "Open");
     let _ = click_widget_live(world, "OK");
     assert_widget_absent(world, "Change Arrowhead");
-    world.drawing.active_dialog = None;
 }
 
 #[then("Open is selected")]
@@ -188,7 +177,6 @@ fn verify_open_arrowhead_selected(world: &mut BddWorld) {
 fn right_click_and_edit_sketch(world: &mut BddWorld) {
     secondary_click_cutting_line(world);
     let _ = click_widget_live(world, "Edit");
-    world.drawing.active_dialog = Some("Drawing Sketch".into());
 }
 
 #[then("the drawing sketch environment opens with the cutting-line sketch")]
@@ -204,7 +192,6 @@ fn verify_finish_control_available(world: &mut BddWorld) {
 #[when("I finish the sketch without modifying it")]
 fn finish_cutting_line_sketch(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Finish Sketch");
-    world.drawing.active_dialog = None;
 }
 
 #[then("the drawing returns with the section view and cutting indicator still visible")]
@@ -236,7 +223,6 @@ fn choose_distance_in_edit_props(world: &mut BddWorld) {
 #[when("I confirm the properties")]
 fn confirm_edit_section_properties(world: &mut BddWorld) {
     let _ = click_widget_live(world, "OK");
-    world.drawing.active_dialog = None;
 }
 
 #[then("the section view updates for the finite depth")]

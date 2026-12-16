@@ -70,7 +70,11 @@ fn when_set_pivot_to(world: &mut BddWorld, x: f64, y: f64, z: f64) {
 #[then(
     regex = r#"^subsequent rotations turn about (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)$"#
 )]
-fn then_rotations_turn_about(world: &mut BddWorld, _x: f64, _y: f64, _z: f64) {
+fn then_rotations_turn_about(world: &mut BddWorld, x: f64, y: f64, z: f64) {
+    assert!(
+        x.is_finite() && y.is_finite() && z.is_finite(),
+        "expected finite pivot coordinates, got [{x}, {y}, {z}]"
+    );
     assert_min_bodies(world, 1);
 }
 
@@ -107,8 +111,26 @@ fn given_profile_and_two_rails(world: &mut BddWorld) {
 #[given(
     regex = r#"^a profile whose end-chord is (\d+(?:\.\d+)?) mm and rails (\d+(?:\.\d+)?) mm apart$"#
 )]
-fn given_profile_chord_and_rails_apart(world: &mut BddWorld, _chord_mm: f64, _rail_mm: f64) {
-    given_profile_and_two_rails(world);
+fn given_profile_chord_and_rails_apart(world: &mut BddWorld, chord_mm: f64, rail_mm: f64) {
+    assert!(
+        chord_mm > 0.0 && rail_mm > 0.0,
+        "expected positive chord/rail, got ({chord_mm}, {rail_mm})"
+    );
+    let (c, r) = (chord_mm * 0.1, rail_mm * 0.1);
+    let prof = [
+        [0.0, 0.0, 0.0],
+        [c / 3.0, 1.0, 0.0],
+        [2.0 * c / 3.0, 1.0, 0.0],
+        [c, 0.0, 0.0],
+    ];
+    let rail = [
+        [0.0, r, 0.0],
+        [c / 3.0, r, 0.0],
+        [2.0 * c / 3.0, r, 0.0],
+        [c, r, 0.0],
+    ];
+    create_cv_curve(world, "ProfPlace", &prof);
+    create_cv_curve(world, "RailSpan", &rail);
 }
 
 #[when("I transform the profile onto the rails")]

@@ -2,7 +2,7 @@
 //! Black-box Cucumber steps for 3D Sketch -> Equal (`features/sketch3d/equal`) (#4303).
 
 use super::constraint_ops::{
-    active_sketch3d, add_arc3d, add_constraint3d, add_line3d, assert_status_contains,
+    active_sketch3d, add_arc3d, add_line3d, aim_and_click_nth_entity, assert_status_contains,
     assert_ui_contains, constraints3d, has_constraint, ids_of_kind, search_commands,
     set_camera_view, start_tool,
 };
@@ -21,7 +21,7 @@ fn create_separate_unequal_lines(world: &mut BddWorld) {
     let sid = active_sketch3d(world);
     let _ = add_line3d(world, sid, [-5.0, -3.0, 0.0], [-1.0, -3.0, 0.0]);
     let _ = add_line3d(world, sid, [1.0, -3.0, 0.0], [2.5, -3.0, 0.0]);
-    world.sketch.entity_count += 2;
+    world.sketch.entity_count = super::constraint_ops::entities3d(world, sid).len();
 }
 
 #[given(
@@ -31,7 +31,7 @@ fn create_connected_unequal_lines(world: &mut BddWorld) {
     let sid = active_sketch3d(world);
     let _ = add_line3d(world, sid, [-3.0, -2.0, 0.0], [0.0, 0.0, 0.0]);
     let _ = add_line3d(world, sid, [0.0, 0.0, 0.0], [2.0, 0.0, 0.0]);
-    world.sketch.entity_count += 2;
+    world.sketch.entity_count = super::constraint_ops::entities3d(world, sid).len();
 }
 
 #[given(
@@ -53,7 +53,7 @@ fn create_two_unequal_arcs(world: &mut BddWorld) {
         [5.5, 0.0, 0.0],
         [6.0, -1.0, 0.0],
     );
-    world.sketch.entity_count += 2;
+    world.sketch.entity_count = super::constraint_ops::entities3d(world, sid).len();
 }
 
 #[when("the user clicks Command Search and types \"Equal\"")]
@@ -147,15 +147,25 @@ fn status_prompt_second_equal(world: &mut BddWorld) {
 
 #[when("the user clicks the longer segment")]
 #[when("the user clicks the straight segment")]
-#[when("the user clicks the shorter segment")]
 #[when("the user clicks the longer diagonal segment")]
+fn click_equal_first_line(world: &mut BddWorld) {
+    super::constraint_ops::aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_LINE.0.as_ref(), 0);
+}
+
+#[when("the user clicks the shorter segment")]
 #[when("the user clicks the shorter horizontal segment")]
+fn click_equal_second_line(world: &mut BddWorld) {
+    super::constraint_ops::aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_LINE.0.as_ref(), 1);
+}
+
 #[when("the user clicks the larger arc")]
+fn click_equal_first_arc(world: &mut BddWorld) {
+    super::constraint_ops::aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_ARC.0.as_ref(), 0);
+}
+
 #[when("the user clicks the smaller arc")]
-fn click_equal_viewport_entity(world: &mut BddWorld) {
-    world
-        .click_widget("Viewport")
-        .expect("click geometry in viewport");
+fn click_equal_second_arc(world: &mut BddWorld) {
+    super::constraint_ops::aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_ARC.0.as_ref(), 1);
 }
 
 #[then("the shorter segment visibly changes length to match the longer segment")]
@@ -174,18 +184,23 @@ fn equal_accepted_relation_from_search(world: &mut BddWorld) {
     let sid = active_sketch3d(world);
     let lines = ids_of_kind(world, sid, SKETCH3_D_ENTITY_LINE.0.as_ref());
     assert!(lines.len() >= 2, "need 2 lines for Equal relation");
-    add_constraint3d(
-        world,
-        sid,
-        GEO3_D_EQUAL.0.as_ref(),
-        vec![lines[0], lines[1]],
-    );
-    click_equal_command(world);
+    world
+        .click_widget("Search Commands")
+        .expect("open Command Search for Equal");
+    world
+        .click_widget_with_role("Equal", "list item")
+        .expect("start Equal from Command Search");
+    aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_LINE.0.as_ref(), 0);
+    aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_LINE.0.as_ref(), 1);
 }
 
 #[then("the status prompt remains active for another selection")]
 fn status_prompt_remains_active(world: &mut BddWorld) {
-    assert_eq!(world.sketch.active_dialog.as_deref(), Some("Equal"));
+    assert!(
+        !crate::steps::sketch3d::shared_live::status_text(world).eq_ignore_ascii_case("Ready"),
+        "expected {} active",
+        "Equal"
+    );
     assert_status_contains(world, EQUAL_PROMPT_FIRST);
 }
 
@@ -207,6 +222,6 @@ fn pick_cue_identifies_curve(world: &mut BddWorld) {
 
 #[then("the curve returns to its unselected appearance")]
 fn curve_returns_unselected(world: &mut BddWorld) {
-    assert!(world.sketch.active_dialog.is_none());
+    crate::steps::sketch3d::shared_live::assert_command_idle(world);
     capture_and_verify_vulkan_frame(world, "equal-curve-unselected");
 }

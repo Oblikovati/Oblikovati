@@ -304,7 +304,11 @@ impl PartDocument {
     /// assert!(doc.body_visible("body:0"));
     /// ```
     pub fn body_visible(&self, key: &str) -> bool {
-        self.work_surface_visible(key)
+        self.extras
+            .body_visibility
+            .get(key)
+            .copied()
+            .unwrap_or_else(|| self.work_surface_visible(key))
     }
 
     /// Set visibility of a body identified by `key` and bump document generation.
@@ -318,7 +322,9 @@ impl PartDocument {
     /// assert!(!doc.body_visible("body:0"));
     /// ```
     pub fn set_body_visible(&mut self, key: impl Into<String>, visible: bool) {
-        self.set_work_surface_visible(key, visible);
+        let k = key.into();
+        self.extras.body_visibility.insert(k.clone(), visible);
+        self.set_work_surface_visible(k, visible);
     }
 
     /// Store or update a named camera view.

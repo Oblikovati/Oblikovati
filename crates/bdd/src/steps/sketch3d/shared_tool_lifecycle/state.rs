@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Shared black-box helpers for `sketch3d/shared-tool-lifecycle` (#4303).
+//! Shared black-box helpers for `sketch3d/shared-tool-lifecycle` (#4303),
+//! delegating core operations to [`crate::steps::sketch3d::shared_live`].
 
 use crate::{
     steps::{
         shell::open_pinned_in_live_window,
         sketch3d::shared_live::{
-            accessible_text, active_sketch3d_index, add_line_3d, assert_accessible_contains,
-            create_and_edit_sketch3d, ensure_active_sketch3d, sketch3d_entities,
+            active_sketch3d_index, add_constraint_3d_live, add_entity_3d, add_line_3d,
+            assert_accessible_contains, create_and_edit_sketch3d, ensure_active_sketch3d,
+            list_sketches3d, right_click_viewport_offset as shared_rclick, sketch3d_entities,
         },
     },
     world::BddWorld,
@@ -17,10 +19,7 @@ use oblikovati_api::{
         GEO3_D_PARALLEL_TO_Z_AXIS, SKETCH3_D_ENTITY_ARC, SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE,
         SKETCH3_D_ENTITY_POINT,
     },
-    wire::{
-        AddSketch3DConstraintArgs, AddSketch3DDimensionArgs, AddSketch3DEntityArgs,
-        AddSketchEntityArgs, CreateSketchArgs, Sketch3DArgs,
-    },
+    wire::{AddSketch3DDimensionArgs, AddSketchEntityArgs, CreateSketchArgs, Sketch3DArgs},
 };
 
 pub(super) const BLANK_PART_FIXTURE: &str = "fixtures/cad/blank-metric-part.opd";
@@ -49,28 +48,11 @@ pub(super) fn edit_3d_sketch(world: &mut BddWorld, name: &str) -> i64 {
 }
 
 pub(super) fn sketch3d_count(world: &BddWorld) -> usize {
-    world
-        .client()
-        .expect("wire client")
-        .sketch3_d()
-        .list()
-        .expect("sketch3d.list")
-        .sketches
-        .unwrap_or_default()
-        .len()
+    list_sketches3d(world).len()
 }
 
 pub(super) fn any_sketch3d_editing(world: &BddWorld) -> bool {
-    world
-        .client()
-        .expect("wire client")
-        .sketch3_d()
-        .list()
-        .expect("sketch3d.list")
-        .sketches
-        .unwrap_or_default()
-        .iter()
-        .any(|s| s.editing)
+    list_sketches3d(world).iter().any(|s| s.editing)
 }
 
 pub(super) fn setup_two_segments(world: &mut BddWorld, has_axis1: bool, has_axis2: bool) {
@@ -87,17 +69,7 @@ pub(super) fn setup_two_segments(world: &mut BddWorld, has_axis1: bool, has_axis
 }
 
 pub(super) fn add_constraint_3d(world: &BddWorld, sid: i64, kind: &str, entities: Vec<u64>) {
-    world
-        .client()
-        .expect("wire client")
-        .sketch3_d()
-        .add_constraint(&AddSketch3DConstraintArgs {
-            sketch_index: sid,
-            kind: kind.into(),
-            entities: Some(entities),
-            ..Default::default()
-        })
-        .unwrap_or_else(|e| panic!("sketch3d.addConstraint({kind}): {e}"));
+    add_constraint_3d_live(world, sid, kind, entities);
 }
 
 pub(super) fn add_coincident_3d(world: &BddWorld, sid: i64, e1: u64, e2: u64) {
@@ -126,57 +98,34 @@ pub(super) fn add_length_dim(world: &BddWorld) {
 }
 
 pub(super) fn add_arc_3d(world: &BddWorld, sid: i64) -> u64 {
-    world
-        .client()
-        .expect("wire client")
-        .sketch3_d()
-        .add_entity(&AddSketch3DEntityArgs {
-            sketch_index: sid,
-            kind: SKETCH3_D_ENTITY_ARC.0.into_owned(),
-            points: Some(vec![
-                Some(vec![0.0, 2.0, 2.0]),
-                Some(vec![2.0, 4.0, 2.0]),
-                Some(vec![4.0, 2.0, 2.0]),
-            ]),
-            ..Default::default()
-        })
-        .expect("sketch3d.addEntity(arc)")
-        .entity_id
+    let pts = Some(vec![
+        Some(vec![0.0, 2.0, 2.0]),
+        Some(vec![2.0, 4.0, 2.0]),
+        Some(vec![4.0, 2.0, 2.0]),
+    ]);
+    add_entity_3d(world, sid, SKETCH3_D_ENTITY_ARC.0.as_ref(), pts, false).entity_id
 }
 
 pub(super) fn add_point_3d(world: &BddWorld, sid: i64, pt: [f64; 3]) -> u64 {
-    world
-        .client()
-        .expect("wire client")
-        .sketch3_d()
-        .add_entity(&AddSketch3DEntityArgs {
-            sketch_index: sid,
-            kind: SKETCH3_D_ENTITY_POINT.0.into_owned(),
-            points: Some(vec![Some(pt.to_vec())]),
-            ..Default::default()
-        })
-        .expect("sketch3d.addEntity(point)")
-        .entity_id
+    let pts = Some(vec![Some(pt.to_vec())]);
+    add_entity_3d(world, sid, SKETCH3_D_ENTITY_POINT.0.as_ref(), pts, false).entity_id
 }
 
 pub(super) fn add_cv_spline_3d(world: &BddWorld, sid: i64) -> u64 {
-    world
-        .client()
-        .expect("wire client")
-        .sketch3_d()
-        .add_entity(&AddSketch3DEntityArgs {
-            sketch_index: sid,
-            kind: SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE.0.into_owned(),
-            points: Some(vec![
-                Some(vec![-2.0, 0.0, 1.0]),
-                Some(vec![0.0, 2.0, 2.0]),
-                Some(vec![2.0, 0.0, 2.0]),
-                Some(vec![4.0, 2.0, 1.0]),
-            ]),
-            ..Default::default()
-        })
-        .expect("sketch3d.addEntity(controlPointSpline)")
-        .entity_id
+    let pts = Some(vec![
+        Some(vec![-2.0, 0.0, 1.0]),
+        Some(vec![0.0, 2.0, 2.0]),
+        Some(vec![2.0, 0.0, 2.0]),
+        Some(vec![4.0, 2.0, 1.0]),
+    ]);
+    add_entity_3d(
+        world,
+        sid,
+        SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE.0.as_ref(),
+        pts,
+        false,
+    )
+    .entity_id
 }
 
 pub(super) fn create_planar_sketch_with_shape(world: &mut BddWorld, kind: &str) -> i64 {
@@ -189,25 +138,39 @@ pub(super) fn create_planar_sketch_with_shape(world: &mut BddWorld, kind: &str) 
         })
         .expect("sketch.create(xy)")
         .sketch_index;
-    let pts = match kind {
-        "circle" => vec![Some(vec![0.0, 0.0]), Some(vec![2.0, 0.0])],
-        "ellipse" => vec![
-            Some(vec![0.0, 0.0]),
-            Some(vec![3.0, 0.0]),
-            Some(vec![0.0, 1.5]),
-        ],
-        _ => vec![Some(vec![-2.0, -2.0]), Some(vec![2.0, 2.0])],
-    };
+    let args = planar_shape_entity_args(sid, kind);
     client
         .sketch()
-        .add_entity(&AddSketchEntityArgs {
-            sketch_index: sid,
-            kind: kind.into(),
-            points: Some(pts),
-            ..Default::default()
-        })
+        .add_entity(&args)
         .unwrap_or_else(|e| panic!("sketch.addEntity({kind}): {e}"));
     sid
+}
+
+fn planar_shape_entity_args(sketch_index: i64, kind: &str) -> AddSketchEntityArgs {
+    match kind {
+        "circle" => AddSketchEntityArgs {
+            sketch_index,
+            kind: "circle".into(),
+            points: Some(vec![Some(vec![0.0, 0.0])]),
+            radius: "20 mm".into(),
+            ..Default::default()
+        },
+        "ellipse" => AddSketchEntityArgs {
+            sketch_index,
+            kind: "ellipse".into(),
+            points: Some(vec![Some(vec![0.0, 0.0])]),
+            axis: Some(vec![1.0, 0.0]),
+            major_radius: "30 mm".into(),
+            minor_radius: "15 mm".into(),
+            ..Default::default()
+        },
+        _ => AddSketchEntityArgs {
+            sketch_index,
+            kind: kind.into(),
+            points: Some(vec![Some(vec![-2.0, -2.0]), Some(vec![2.0, 2.0])]),
+            ..Default::default()
+        },
+    }
 }
 
 pub(super) fn toggle_constraints_key(world: &mut BddWorld, show: bool) {
@@ -218,11 +181,7 @@ pub(super) fn toggle_constraints_key(world: &mut BddWorld, show: bool) {
 }
 
 pub(super) fn right_click_viewport_offset(world: &mut BddWorld, dx: i16, dy: i16) {
-    let win = world.shell.os_window.clone().expect("live OS window");
-    let [cx, cy] = win.center();
-    world
-        .right_click_at([cx + dx, cy + dy])
-        .expect("viewport X11 right-click");
+    shared_rclick(world, dx, dy);
 }
 
 pub(super) fn assert_menu_has(world: &BddWorld, item: &str) {
@@ -230,9 +189,12 @@ pub(super) fn assert_menu_has(world: &BddWorld, item: &str) {
 }
 
 pub(super) fn assert_menu_absent(world: &BddWorld, item: &str) {
-    let text = accessible_text(world);
+    let nodes = world.query_widgets().expect("query accessible widgets");
+    let present = nodes.iter().any(|n| {
+        matches!(n.role.as_str(), "list item" | "check box") && n.name.eq_ignore_ascii_case(item)
+    });
     assert!(
-        !text.to_lowercase().contains(&item.to_lowercase()),
-        "expected {item:?} absent from AccessKit UI text"
+        !present,
+        "expected context menu item {item:?} to be absent, got {nodes:?}"
     );
 }

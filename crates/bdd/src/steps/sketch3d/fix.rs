@@ -41,7 +41,7 @@ fn create_free_point_segment_and_arc(world: &mut BddWorld) {
         [5.0, 0.0, 0.0],
         [4.0, 1.0, 0.0],
     );
-    world.sketch.entity_count = 3;
+    world.sketch.entity_count = entities3d(world, sid).len();
 }
 
 #[given("the active 3D sketch contains visible free geometry")]
@@ -71,7 +71,7 @@ fn status_asks_select_geometry_to_constrain(world: &mut BddWorld) {
 
 #[then("Fix ends and the status returns to Ready")]
 fn fix_ends_and_status_ready(world: &mut BddWorld) {
-    assert!(world.sketch.active_dialog.is_none());
+    crate::steps::sketch3d::shared_live::assert_command_idle(world);
     assert_status_contains(world, "Ready");
 }
 
@@ -84,9 +84,7 @@ fn free_point_visible_in_sketch3d(world: &mut BddWorld) {
 #[when("the user clicks the point")]
 #[when("the user clicks the fixed segment")]
 fn click_fix_viewport_target(world: &mut BddWorld) {
-    world
-        .click_widget("Viewport")
-        .expect("click geometry in viewport");
+    super::shared_live::click_viewport_offset(world, 0, 0);
 }
 
 #[then("the point marker appears as a small white cross")]
@@ -131,7 +129,11 @@ fn segment_is_fixed_and_visible(world: &mut BddWorld) {
 
 #[then("the Fix command remains active for another selection")]
 fn fix_remains_active(world: &mut BddWorld) {
-    assert_eq!(world.sketch.active_dialog.as_deref(), Some("Fix"));
+    assert!(
+        !crate::steps::sketch3d::shared_live::status_text(world).eq_ignore_ascii_case("Ready"),
+        "expected {} active",
+        "Fix"
+    );
     assert_status_contains(world, FIX_PROMPT);
 }
 
@@ -140,7 +142,6 @@ fn apply_fix_to_segment_and_exit(world: &mut BddWorld) {
     let sid = active_sketch3d(world);
     let line = first_entity_of_kind(world, sid, SKETCH3_D_ENTITY_LINE.0.as_ref()).id;
     add_constraint3d(world, sid, GEO3_D_GROUND.0.as_ref(), vec![line]);
-    world.sketch.active_dialog = None;
 }
 
 #[when("the user drags the fixed segment toward another location")]
@@ -181,7 +182,6 @@ fn apply_fix_to_arc_and_exit(world: &mut BddWorld) {
     let sid = active_sketch3d(world);
     let arc = first_entity_of_kind(world, sid, SKETCH3_D_ENTITY_ARC.0.as_ref()).id;
     add_constraint3d(world, sid, GEO3_D_GROUND.0.as_ref(), vec![arc]);
-    world.sketch.active_dialog = None;
 }
 
 #[when("the user clicks Command Search and types \"Fix\"")]
@@ -202,9 +202,7 @@ fn command_result_3d_fix(world: &mut BddWorld) {
 
 #[when("the user right-clicks the fixed segment")]
 fn right_click_fixed_segment(world: &mut BddWorld) {
-    world
-        .right_click_widget("Viewport")
-        .expect("right-click fixed segment");
+    super::shared_live::right_click_viewport_offset(world, 0, 0);
 }
 
 #[then("the context menu offers Remove Fix Constraints")]

@@ -57,9 +57,11 @@ pub(super) fn ensure_pattern_expanded(world: &mut BddWorld) {
 
 pub(super) fn replace_input_text(world: &mut BddWorld, label: &str, value: &str) {
     let _ = click_widget_live(world, label);
-    let _ = world.tap_key("End");
+    world.tap_key("End").expect("move cursor to end of input");
     for _ in 0..8 {
-        let _ = world.tap_key("BackSpace");
+        world
+            .tap_key("BackSpace")
+            .expect("clear input via BackSpace");
     }
     world
         .type_text(value)

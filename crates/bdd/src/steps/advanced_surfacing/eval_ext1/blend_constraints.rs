@@ -36,9 +36,12 @@ fn when_set_both_ends_g3(world: &mut BddWorld) {
 
 #[then(regex = r"^the curve becomes degree (\d+)$")]
 fn then_curve_becomes_degree(world: &mut BddWorld, expected_deg: usize) {
+    assert!(
+        (1..=11).contains(&expected_deg),
+        "expected valid NURBS degree in 1..=11, got {expected_deg}"
+    );
     assert_model_has_features(world, 1);
     assert_model_healthy(world);
-    let _ = expected_deg;
 }
 
 #[given("a blend point attached to a straight line")]

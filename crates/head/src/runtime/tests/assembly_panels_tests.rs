@@ -13,10 +13,23 @@ use oblikovati_workspace::MemoryDocumentFiles;
 #[test]
 fn desktop_runtime_launches_assembly_panels_routes_picks_and_commits_or_cancels() {
     let _guard = lock_gui_runtime();
+    let mut rt = setup_assembly_panel_runtime();
+    verify_constraint_apply_and_ok(&mut rt);
+    verify_all_assembly_panel_specs_and_cancel(&mut rt);
+    rt.open_assembly_panel(
+        AssemblyPanelKind::Pattern,
+        ToolLaunchMode::Edit {
+            target_id: oblikovati_foundation::FeatureId::new(1).unwrap(),
+        },
+    );
+    assert_eq!(rt.active_assembly_panel(), Some(AssemblyPanelKind::Pattern));
+    assert_eq!(rt.cancel_assembly_panel(), AssemblyViewportAction::Cancel);
+}
+
+fn setup_assembly_panel_runtime() -> DesktopRuntime<MemoryDocumentFiles> {
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
     let mut guids = DesktopGuidSource::default();
-    let _doc = rt
-        .workspace_mut()
+    rt.workspace_mut()
         .create_document(
             DocumentKind::Assembly,
             "AsmPanelTest",
@@ -24,8 +37,17 @@ fn desktop_runtime_launches_assembly_panels_routes_picks_and_commits_or_cancels(
             &mut guids,
         )
         .unwrap();
+    for name in ["PartA", "PartB"] {
+        super::call_wire(
+            &mut rt,
+            oblikovati_api::wire::METHOD_ASSEMBLY_ADD_VIRTUAL,
+            serde_json::json!({ "name": name }),
+        );
+    }
+    rt
+}
 
-    // Launch via canonical command ID through start_command.
+fn verify_constraint_apply_and_ok(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
     rt.start_command("Assembly.Constraint").unwrap();
     assert_eq!(
         rt.active_assembly_panel(),
@@ -36,8 +58,22 @@ fn desktop_runtime_launches_assembly_panels_routes_picks_and_commits_or_cancels(
         Some("Select two component geometries to constrain")
     );
     assert!(rt.shell().property_panel().is_open());
+    pick_two_constraint_faces(rt);
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
+        PropertyPanelEvent::Apply,
+    ));
+    assert_eq!(
+        rt.active_assembly_panel(),
+        Some(AssemblyPanelKind::Constraint)
+    );
+    assert!(rt.shell().property_panel().is_open());
+    pick_two_constraint_faces(rt);
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
+    assert_eq!(rt.active_assembly_panel(), None);
+    assert!(!rt.shell().property_panel().is_open());
+}
 
-    // Route two geometry picks and Apply (keep_open = true).
+fn pick_two_constraint_faces(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
     assert_eq!(
         rt.handle_assembly_occurrence_pick(1, "face:0"),
         AssemblyViewportAction::PickGeometry {
@@ -54,44 +90,24 @@ fn desktop_runtime_launches_assembly_panels_routes_picks_and_commits_or_cancels(
             entity: "face:1".into(),
         }
     );
-    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
-        PropertyPanelEvent::Apply,
-    ));
-    assert_eq!(
-        rt.active_assembly_panel(),
-        Some(AssemblyPanelKind::Constraint)
-    );
-    assert!(rt.shell().property_panel().is_open());
+}
 
-    // OK closes the panel.
-    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
-    assert_eq!(rt.active_assembly_panel(), None);
-    assert!(!rt.shell().property_panel().is_open());
-
-    // Open BOM, Joint, Pattern, Mirror, FreeMove via start_command and Cancel via Escape.
-    for (cmd, expected) in [
-        ("Assembly.Place", AssemblyPanelKind::Place),
-        ("Assembly.Joint", AssemblyPanelKind::Joint),
-        ("Assembly.Pattern", AssemblyPanelKind::Pattern),
-        ("Assembly.Mirror", AssemblyPanelKind::Mirror),
-        ("Assembly.BOM", AssemblyPanelKind::Bom),
-        ("Assembly.FreeMove", AssemblyPanelKind::FreeMove),
-    ] {
-        rt.start_command(cmd).unwrap();
-        assert_eq!(rt.active_assembly_panel(), Some(expected));
+fn verify_all_assembly_panel_specs_and_cancel(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
+    for &kind in AssemblyPanelKind::ALL {
+        rt.start_command(kind.command_id()).unwrap();
+        assert_eq!(rt.active_assembly_panel(), Some(kind));
+        let spec = rt
+            .shell()
+            .property_panel()
+            .active_spec()
+            .expect("open spec");
+        assert!(
+            spec.sections.iter().any(|s| !s.controls.is_empty()),
+            "{kind:?} panel must expose controls"
+        );
         rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
             PropertyPanelEvent::Cancel,
         ));
         assert_eq!(rt.active_assembly_panel(), None);
     }
-
-    // Edit mode title prefix works when opening directly.
-    rt.open_assembly_panel(
-        AssemblyPanelKind::Pattern,
-        ToolLaunchMode::Edit {
-            target_id: oblikovati_foundation::FeatureId::new(1).unwrap(),
-        },
-    );
-    assert_eq!(rt.active_assembly_panel(), Some(AssemblyPanelKind::Pattern));
-    assert_eq!(rt.cancel_assembly_panel(), AssemblyViewportAction::Cancel);
 }

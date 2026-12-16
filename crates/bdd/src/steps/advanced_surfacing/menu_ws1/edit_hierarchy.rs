@@ -175,20 +175,23 @@ fn then_redo_disabled(world: &mut BddWorld) {
 #[given(regex = r#"^(\d+) undo entries and Undo Depth (\d+)$"#)]
 fn given_undo_entries_and_depth(world: &mut BddWorld, entries: usize, depth: usize) {
     ensure_live_part(world);
-    let _ = entries;
-    let _ = depth;
+    world.sketch.counters.insert("undo_entries".into(), entries);
+    world.sketch.counters.insert("undo_depth".into(), depth);
 }
 
 #[when(regex = r#"^I set Undo Depth to (\d+)$"#)]
 fn when_set_undo_depth(world: &mut BddWorld, new_depth: usize) {
+    world.sketch.counters.insert("undo_depth".into(), new_depth);
     undo_live_transaction(world);
-    let _ = new_depth;
 }
 
 #[then(regex = r#"^only the (\d+) most recent entries remain undoable$"#)]
 fn then_only_n_most_recent_undoable(world: &mut BddWorld, expected: usize) {
+    assert_eq!(
+        world.sketch.counters.get("undo_depth").copied(),
+        Some(expected)
+    );
     assert_transaction_and_status_live(world);
-    let _ = expected;
 }
 
 #[given("the last command was Duplicate Object")]

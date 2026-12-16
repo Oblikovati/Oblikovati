@@ -95,6 +95,31 @@ impl SelectionEngine {
         true
     }
 
+    /// Idempotently add `item` to the selection set if accepted by the active filter.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_workspace::{SelectionEngine, SelectionItem, SelectionKind};
+    /// let mut sel = SelectionEngine::new();
+    /// let item = SelectionItem {
+    ///     document: DocumentId::new(1).unwrap(),
+    ///     kind: SelectionKind::Face,
+    ///     reference_key: "face/0".into(),
+    ///     label: "face/0".into(),
+    /// };
+    /// assert!(sel.add(item.clone()));
+    /// assert!(!sel.add(item));
+    /// assert_eq!(sel.items().len(), 1);
+    /// ```
+    pub fn add(&mut self, item: SelectionItem) -> bool {
+        if self.items.contains(&item) || !self.accepts(item.kind) {
+            return false;
+        }
+        self.items.push(item);
+        true
+    }
+
     /// Toggle `item` in the selection set (additive/subtractive pick) if accepted.
     pub fn toggle(&mut self, item: SelectionItem) -> bool {
         if let Some(pos) = self.items.iter().position(|existing| existing == &item) {

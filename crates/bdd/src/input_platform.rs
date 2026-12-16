@@ -11,6 +11,7 @@ use crate::input_platform_scripts::win32_scripts;
 /// Pointer click variant dispatched through the host OS input subsystem.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PointerAction {
+    Hover,
     Click,
     DoubleClick,
     RightClick,
@@ -26,6 +27,7 @@ impl PointerAction {
     /// ```
     pub const fn label(self) -> &'static str {
         match self {
+            Self::Hover => "hover",
             Self::Click => "click",
             Self::DoubleClick => "double_click",
             Self::RightClick => "right_click",
@@ -71,10 +73,7 @@ pub fn dispatch_pointer_action(
     #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
     {
         let _ = (ledger, position);
-        Err(format!(
-            "native OS {} is not supported on this platform",
-            action.label()
-        ))
+        unsupported_platform_err(action.label())
     }
 }
 
@@ -123,7 +122,7 @@ pub fn dispatch_scroll(
     #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
     {
         let _ = (ledger, position, notches);
-        Err("native OS scroll is not supported on this platform".into())
+        unsupported_platform_err("scroll")
     }
 }
 
@@ -160,7 +159,7 @@ pub fn dispatch_drag(
     #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
     {
         let _ = (ledger, from, to, steps);
-        Err("native OS drag is not supported on this platform".into())
+        unsupported_platform_err("drag")
     }
 }
 
@@ -183,27 +182,45 @@ pub fn dispatch_key_combo(
     }
     #[cfg(target_os = "windows")]
     {
-        let script = win32_scripts::win32_key_combo_script(modifiers, keysym)?;
-        run_powershell(&script, "key_combo")?;
-        record_win32(
-            ledger,
-            format!("win32_key_combo({modifiers:?},{keysym:#x})"),
-        )
+        dispatch_win32_key_combo(ledger, modifiers, keysym)
     }
     #[cfg(target_os = "macos")]
     {
-        let script = macos_scripts::macos_key_combo_script(modifiers, keysym)?;
-        run_jxa(&script, "key_combo")?;
-        record_macos(
-            ledger,
-            format!("macos_key_combo({modifiers:?},{keysym:#x})"),
-        )
+        dispatch_macos_key_combo(ledger, modifiers, keysym)
     }
     #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
     {
         let _ = (ledger, modifiers, keysym);
-        Err("native OS key_combo is not supported on this platform".into())
+        unsupported_platform_err("key_combo")
     }
+}
+
+#[cfg(target_os = "windows")]
+fn dispatch_win32_key_combo(
+    ledger: &mut InputProvenanceLedger,
+    modifiers: &[u32],
+    keysym: u32,
+) -> Result<(), String> {
+    let script = win32_scripts::win32_key_combo_script(modifiers, keysym)?;
+    run_powershell(&script, "key_combo")?;
+    record_win32(
+        ledger,
+        format!("win32_key_combo({modifiers:?},{keysym:#x})"),
+    )
+}
+
+#[cfg(target_os = "macos")]
+fn dispatch_macos_key_combo(
+    ledger: &mut InputProvenanceLedger,
+    modifiers: &[u32],
+    keysym: u32,
+) -> Result<(), String> {
+    let script = macos_scripts::macos_key_combo_script(modifiers, keysym)?;
+    run_jxa(&script, "key_combo")?;
+    record_macos(
+        ledger,
+        format!("macos_key_combo({modifiers:?},{keysym:#x})"),
+    )
 }
 
 /// Dispatch printable ASCII text typing via native OS keyboard input.
@@ -219,19 +236,29 @@ pub fn dispatch_type_text(ledger: &mut InputProvenanceLedger, text: &str) -> Res
     {
         crate::input::NativeOsInput::x11_type_text(ledger, text)
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "windows")]
     {
-        for ch in text.chars() {
-            let (sym, shifted) = crate::input_actions::ascii_to_keysym(ch)?;
-            let mods: &[u32] = if shifted {
-                &[crate::input_actions::KEYSYM_SHIFT_L]
-            } else {
-                &[]
-            };
-            dispatch_key_combo(ledger, mods, sym)?;
-        }
-        Ok(())
+        run_powershell(&win32_scripts::win32_type_text_script(text)?, "type_text")?;
+        record_win32(ledger, format!("win32_type_text({text:?})"))
     }
+    #[cfg(target_os = "macos")]
+    {
+        run_jxa(&macos_scripts::macos_type_text_script(text)?, "type_text")?;
+        record_macos(ledger, format!("macos_type_text({text:?})"))
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
+    {
+        let _ = (ledger, text);
+        unsupported_platform_err("type_text")
+    }
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
+fn unsupported_platform_err(action: &str) -> Result<(), String> {
+    Err(format!(
+        "native OS {action} is not supported on OS {:?}: expected linux, windows, or macos",
+        std::env::consts::OS
+    ))
 }
 
 #[cfg(target_os = "linux")]
@@ -242,6 +269,7 @@ fn dispatch_linux_pointer(
 ) -> Result<(), String> {
     use crate::input::NativeOsInput;
     match action {
+        PointerAction::Hover => NativeOsInput::x11_hover(ledger, position),
         PointerAction::Click => NativeOsInput::x11_click(ledger, position),
         PointerAction::DoubleClick => NativeOsInput::x11_double_click(ledger, position),
         PointerAction::RightClick => NativeOsInput::x11_right_click(ledger, position),

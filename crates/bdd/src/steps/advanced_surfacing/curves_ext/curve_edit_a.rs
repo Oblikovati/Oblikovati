@@ -10,29 +10,24 @@ use crate::{
 };
 use cucumber::{given, then, when};
 
+const JOIN_A: [[f64; 3]; 4] = [
+    [0.0, 0.0, 0.0],
+    [3.0, 0.0, 0.0],
+    [6.0, 0.0, 0.0],
+    [10.0, 0.0, 0.0],
+];
+const JOIN_B: [[f64; 3]; 4] = [
+    [10.0, 0.0, 0.0],
+    [13.0, 0.0, 0.0],
+    [16.0, 0.0, 0.0],
+    [20.0, 0.0, 0.0],
+];
+
 #[given("two curves whose ends nearly meet")]
 #[given("two curves whose ends are 1 mm apart and Position 0.1")]
 fn given_two_curves_nearly_meet(world: &mut BddWorld) {
-    create_cv_curve(
-        world,
-        "JoinA",
-        &[
-            [0.0, 0.0, 0.0],
-            [3.0, 0.0, 0.0],
-            [6.0, 0.0, 0.0],
-            [10.0, 0.0, 0.0],
-        ],
-    );
-    create_cv_curve(
-        world,
-        "JoinB",
-        &[
-            [10.0, 0.0, 0.0],
-            [13.0, 0.0, 0.0],
-            [16.0, 0.0, 0.0],
-            [20.0, 0.0, 0.0],
-        ],
-    );
+    create_cv_curve(world, "JoinA", &JOIN_A);
+    create_cv_curve(world, "JoinB", &JOIN_B);
 }
 
 #[when("I attach them")]

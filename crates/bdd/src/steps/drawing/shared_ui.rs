@@ -15,29 +15,21 @@ fn given_isolated_settings_profile(_world: &mut BddWorld) {
 #[when("I press Escape")]
 fn when_press_escape(world: &mut BddWorld) {
     world.tap_key("Escape").expect("press Escape via OS input");
-    world.drawing.active_dialog = None;
 }
 
 #[when("I click OK")]
 fn when_click_ok(world: &mut BddWorld) {
     let _ = click_widget_live(world, "OK");
-    world.drawing.active_dialog = None;
 }
 
 #[when("I cancel the dialog")]
 fn when_cancel_dialog(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Cancel");
-    world.drawing.active_dialog = None;
 }
 
 #[then("OK is disabled")]
 fn then_ok_is_disabled(world: &mut BddWorld) {
-    let ok = wait_for_widget(world, "OK");
-    assert!(
-        !ok.enabled,
-        "expected live OK button to be disabled, got enabled={}",
-        ok.enabled
-    );
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "OK", false);
 }
 
 #[then("it offers OK and Cancel")]

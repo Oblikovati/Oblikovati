@@ -123,7 +123,7 @@ fn expand_advanced(world: &mut BddWorld) {
 #[then("Break link, Suppress link and Rename are unchecked")]
 fn advanced_unchecked(world: &mut BddWorld) {
     for label in ["Break link", "Suppress link", "Rename"] {
-        let _ = wait_for_widget(world, label);
+        let _ = crate::steps::assembly::helpers::wait_for_widget_checked(world, label, false);
     }
 }
 
@@ -136,13 +136,17 @@ fn advanced_checked(world: &mut BddWorld) {
         "Remove internal parts",
         "Use color override from source component",
     ] {
-        let _ = wait_for_widget(world, label);
+        let _ = crate::steps::assembly::helpers::wait_for_widget_checked(world, label, true);
     }
 }
 
 #[then("Make independent bodies on failed Boolean is unavailable")]
 fn independent_bodies_unavailable(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Make independent bodies on failed Boolean");
+    let _ = crate::steps::assembly::helpers::wait_for_widget_enabled(
+        world,
+        "Make independent bodies on failed Boolean",
+        false,
+    );
 }
 
 #[then("Exclude parts by size is unchecked")]
@@ -150,13 +154,21 @@ fn exclude_by_size_unchecked(world: &mut BddWorld) {
     if world.find_widget("Exclude parts by size").is_err() {
         let _ = click_widget_live(world, "Exclude Components");
     }
-    let _ = wait_for_widget(world, "Exclude parts by size");
+    let _ = crate::steps::assembly::helpers::wait_for_widget_checked(
+        world,
+        "Exclude parts by size",
+        false,
+    );
     assert_widget_absent(world, "Max. Diagonal");
 }
 
 #[then("Exclude parts by size is checked")]
 fn exclude_by_size_checked(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Exclude parts by size");
+    let _ = crate::steps::assembly::helpers::wait_for_widget_checked(
+        world,
+        "Exclude parts by size",
+        true,
+    );
     let _ = wait_for_widget(world, "Max. Diagonal");
 }
 
@@ -196,12 +208,12 @@ fn max_diagonal_not_displayed(world: &mut BddWorld) {
 
 #[then("Max. Diagonal shows \"200 mm\"")]
 fn max_diagonal_200(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Max. Diagonal");
+    let _ = wait_for_widget(world, "Max. Diagonal: 200 mm");
 }
 
 #[then("Max. Diagonal shows \"400 mm\"")]
 fn max_diagonal_400(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Max. Diagonal");
+    let _ = wait_for_widget(world, "Max. Diagonal: 400 mm");
 }
 
 #[when("the user opens the preset list")]
@@ -247,9 +259,13 @@ fn user_selects_no_simplification_preset(world: &mut BddWorld) {
 #[when("the user sets Max. Diagonal to \"10 mm\"")]
 fn set_max_diagonal_10(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Max. Diagonal");
-    let _ = world.tap_key("End");
+    world
+        .tap_key("End")
+        .expect("move cursor to end of Max. Diagonal");
     for _ in 0..12 {
-        let _ = world.tap_key("BackSpace");
+        world
+            .tap_key("BackSpace")
+            .expect("clear Max. Diagonal via BackSpace");
     }
     world
         .type_text("10 mm")
@@ -259,7 +275,7 @@ fn set_max_diagonal_10(world: &mut BddWorld) {
 
 #[then("Max. Diagonal displays \"10 mm\"")]
 fn max_diagonal_displays_10(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Max. Diagonal");
+    let _ = wait_for_widget(world, "Max. Diagonal: 10 mm");
 }
 
 #[then("the Exclude control shows \"2 / 2 Parts\"")]

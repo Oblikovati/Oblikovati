@@ -79,6 +79,10 @@ fn try_dispatch_surfacing_family(
         .or_else(|| {
             crate::features::wire_surfacing_locators::try_dispatch_locators(doc, eval, method, json)
         })
+        .or_else(|| {
+            crate::features::wire_body_analysis::try_dispatch_body_analysis(doc, eval, method, json)
+        })
+        .or_else(|| crate::features::wire_freeform::try_dispatch_freeform(doc, eval, method, json))
         .or_else(|| crate::features::wire_surfacing_studio::try_dispatch_studio(doc, method, json))
 }
 
@@ -242,13 +246,13 @@ pub(super) fn body_key_and_topo<'a>(
 fn build_body_info(
     doc: &PartDocument,
     index: usize,
-    feature_id: crate::feature::FeatureId,
+    fid: crate::feature::FeatureId,
     solid: &NamedSolid,
     evaluated: &EvaluatedPart,
 ) -> Result<BodyInfo, DomainError> {
     let (raw_key, topo) = body_key_and_topo(solid, evaluated, METHOD_BODY_LIST)?;
     let key = hex_key(raw_key);
-    let default_name = format!("Body{}", feature_id.0);
+    let default_name = format!("Body{}", fid.0);
     Ok(build_body_info_entry(
         doc,
         index as i64,

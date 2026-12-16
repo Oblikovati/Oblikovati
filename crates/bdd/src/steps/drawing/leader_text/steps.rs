@@ -7,13 +7,11 @@ use super::{
 };
 use crate::{
     steps::drawing::{
-        general_dimension::sheet_coords::{
-            click_until_widget, right_click_until_widget, sheet_mm_to_screen,
-        },
         helpers::{
             assert_widget_absent, capture_drawing_frame, click_widget_live, list_views,
             refresh_drawing_state, wait_for_widget,
         },
+        helpers::{click_until_widget, right_click_until_widget, sheet_mm_to_screen},
     },
     world::BddWorld,
 };

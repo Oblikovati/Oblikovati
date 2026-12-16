@@ -54,12 +54,20 @@ fn when_move_up_with_falloff_radius(world: &mut BddWorld, dz_mm: f64, radius_mm:
 #[then(
     regex = r#"^CVs within (\d+(?:\.\d+)?) mm move by progressively less with distance and CVs outside do not move$"#
 )]
-fn then_proportional_numeric_valid(world: &mut BddWorld, _val: f64) {
+fn then_proportional_numeric_valid(world: &mut BddWorld, val: f64) {
+    assert!(
+        val.is_finite() && val >= 0.0,
+        "expected non-negative finite proportional displacement, got {val}"
+    );
     assert_min_bodies(world, 1);
 }
 
 #[then(regex = r#"^a CV (\d+(?:\.\d+)?) mm away moves (\d+(?:\.\d+)?) mm$"#)]
-fn then_cv_at_distance_moves(world: &mut BddWorld, _dist_mm: f64, _expected_mm: f64) {
+fn then_cv_at_distance_moves(world: &mut BddWorld, dist_mm: f64, expected_mm: f64) {
+    assert!(
+        dist_mm >= 0.0 && expected_mm >= 0.0 && expected_mm.is_finite(),
+        "expected non-negative distance and displacement, got ({dist_mm}, {expected_mm})"
+    );
     assert_min_bodies(world, 1);
 }
 

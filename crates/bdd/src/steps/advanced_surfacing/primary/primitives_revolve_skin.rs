@@ -280,39 +280,42 @@ fn then_skin_rebuilt_through_abc(world: &mut BddWorld) {
     assert_min_bodies(world, 1);
 }
 
-#[given("three section curves")]
-fn given_three_section_curves(world: &mut BddWorld) {
-    ensure_part_doc(world);
-    create_cv_curve(
-        world,
+const THREE_SECTIONS: [(&str, [[f64; 3]; 4]); 3] = [
+    (
         "SecA",
-        &[
+        [
             [0.0, 0.0, 0.0],
             [3.0, 0.0, 0.0],
             [6.0, 0.0, 0.0],
             [10.0, 0.0, 0.0],
         ],
-    );
-    create_cv_curve(
-        world,
+    ),
+    (
         "SecB",
-        &[
+        [
             [0.0, 5.0, 2.0],
             [3.0, 5.0, 2.0],
             [6.0, 5.0, 2.0],
             [10.0, 5.0, 2.0],
         ],
-    );
-    create_cv_curve(
-        world,
+    ),
+    (
         "SecC",
-        &[
+        [
             [0.0, 10.0, 0.0],
             [3.0, 10.0, 0.0],
             [6.0, 10.0, 0.0],
             [10.0, 10.0, 0.0],
         ],
-    );
+    ),
+];
+
+#[given("three section curves")]
+fn given_three_section_curves(world: &mut BddWorld) {
+    ensure_part_doc(world);
+    for (name, pts) in THREE_SECTIONS {
+        create_cv_curve(world, name, &pts);
+    }
 }
 
 #[when("I skin them")]

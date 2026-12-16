@@ -52,7 +52,7 @@ fn create_two_offset_segments_and_finish(world: &mut BddWorld) {
         .sketch3_d()
         .exit_edit(&Sketch3DArgs { sketch_index: sid })
         .expect("exitEdit");
-    world.sketch.entity_count = 2;
+    world.sketch.entity_count = super::constraint_ops::entities3d(world, sid).len();
 }
 
 #[given("the Browser shows its 3D Sketch1 entry")]
@@ -100,11 +100,13 @@ fn status_prompt_select_line(world: &mut BddWorld) {
 }
 
 #[when("the user clicks the first line segment")]
+fn click_colinear_first_line(world: &mut BddWorld) {
+    super::constraint_ops::aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_LINE.0.as_ref(), 0);
+}
+
 #[when("the user clicks the second line segment")]
-fn click_colinear_line_segment(world: &mut BddWorld) {
-    world
-        .click_widget("Viewport")
-        .expect("click line segment in viewport");
+fn click_colinear_second_line(world: &mut BddWorld) {
+    super::constraint_ops::aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_LINE.0.as_ref(), 1);
 }
 
 #[then("the first line appears blue")]
@@ -140,6 +142,6 @@ fn assert_two_segments_separate(world: &mut BddWorld) {
 
 #[then("no command is active")]
 fn no_command_active(world: &mut BddWorld) {
-    assert!(world.sketch.active_dialog.is_none());
+    crate::steps::sketch3d::shared_live::assert_command_idle(world);
     assert_status_contains(world, "Ready");
 }

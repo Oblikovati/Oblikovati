@@ -2,24 +2,23 @@
 //! Gizmo, Locate, Orient, inline inputs, and context-menu steps for 3D Sketch -> 3D Transform (#4303).
 
 use crate::{
-    steps::sketch3d::shared_live::{
-        active_sketch3d_index, assert_accessible_contains, assert_widget_visible,
-        click_viewport_offset, sketch3d_entities, status_text,
+    steps::sketch3d::{
+        constraint_ops::{aim_and_click_3d_point, set_camera_view},
+        shared_live::{
+            active_sketch3d_index, assert_accessible_contains, assert_widget_visible,
+            sketch3d_entities,
+        },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 
 fn drag_viewport(world: &mut BddWorld, from_offset: [i16; 2], to_offset: [i16; 2]) {
-    let win = world.shell.os_window.clone().expect("live OS window");
-    let [cx, cy] = win.center();
-    world
-        .drag_between(
-            [cx + from_offset[0], cy + from_offset[1]],
-            [cx + to_offset[0], cy + to_offset[1]],
-            6,
-        )
-        .expect("drag gizmo handle");
+    let from =
+        crate::steps::sketch3d::shared_live::viewport_offset(world, from_offset[0], from_offset[1]);
+    let to =
+        crate::steps::sketch3d::shared_live::viewport_offset(world, to_offset[0], to_offset[1]);
+    world.drag_between(from, to, 6).expect("drag gizmo handle");
 }
 
 #[given("a three-axis transform gizmo is visible")]
@@ -33,12 +32,12 @@ fn gizmo_visible(world: &mut BddWorld) {
 
 #[given("Locate is enabled")]
 fn given_locate_enabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "Locate");
+    crate::steps::sketch3d::shared_live::assert_widget_enabled(world, "Locate");
 }
 
 #[given("Orient is enabled")]
 fn given_orient_enabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "Orient");
+    crate::steps::sketch3d::shared_live::assert_widget_enabled(world, "Orient");
 }
 
 #[given("a second straight segment has a visible endpoint")]
@@ -52,21 +51,27 @@ fn second_segment_has_visible_endpoint(world: &mut BddWorld) {
 
 #[when("the user drags the rotation handle")]
 fn drag_rotation_handle(world: &mut BddWorld) {
-    drag_viewport(world, [25, -25], [45, -10]);
+    let target = [-1.0 + 1.25 * std::f64::consts::FRAC_PI_4.cos(), 0.0, 0.8839];
+    let eye = [target[0] + 8.0, target[1] + 6.0, target[2] + 10.0];
+    set_camera_view(world, eye, target, "aim-transform-rot-handle");
+    drag_viewport(world, [0, 0], [24, -16]);
 }
 
 #[when("the user drags a square handle on the gizmo")]
 fn drag_square_handle(world: &mut BddWorld) {
-    drag_viewport(world, [15, 15], [40, 30]);
+    let target = [-0.30, 0.70, 0.0];
+    set_camera_view(
+        world,
+        [-0.30, 0.70, 15.0],
+        target,
+        "aim-transform-xy-handle",
+    );
+    drag_viewport(world, [0, 0], [24, -16]);
 }
 
 #[when("the user right-clicks the segment")]
 fn right_click_segment(world: &mut BddWorld) {
-    let win = world.shell.os_window.clone().expect("live OS window");
-    let [cx, cy] = win.center();
-    world
-        .right_click_at([cx, cy])
-        .expect("right-click sketch segment");
+    crate::steps::sketch3d::shared_live::right_click_viewport_offset(world, 0, 0);
 }
 
 #[when("the user clicks Locate")]
@@ -81,7 +86,7 @@ fn click_orient(world: &mut BddWorld) {
 
 #[when("the user clicks the endpoint of the second segment")]
 fn click_second_segment_endpoint(world: &mut BddWorld) {
-    click_viewport_offset(world, 30, -20);
+    aim_and_click_3d_point(world, [0.0, 2.0, 1.0]);
 }
 
 #[when("the user clicks \"Y Axis\" in the model browser")]
@@ -93,23 +98,16 @@ fn click_y_axis_in_browser(world: &mut BddWorld) {
 
 #[then("the status prompt reads \"Select point, line, arc, vertex, edge or face\"")]
 fn status_prompt_locate(world: &mut BddWorld) {
-    let text = status_text(world);
-    assert!(
-        text.contains("Select point, line, arc, vertex, edge or face"),
-        "expected Locate status prompt, got {text:?}"
-    );
+    assert_accessible_contains(world, "Select point, line, arc, vertex, edge or face");
 }
 
 #[then(
     "the status prompt reads \"Orient triad axis direction to vertex, point, edge, line, axis, or plane normal\""
 )]
 fn status_prompt_orient(world: &mut BddWorld) {
-    let text = status_text(world);
-    assert!(
-        text.contains(
-            "Orient triad axis direction to vertex, point, edge, line, axis, or plane normal"
-        ),
-        "expected Orient status prompt, got {text:?}"
+    assert_accessible_contains(
+        world,
+        "Orient triad axis direction to vertex, point, edge, line, axis, or plane normal",
     );
 }
 

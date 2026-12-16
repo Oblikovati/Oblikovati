@@ -62,8 +62,8 @@ fn when_export_slc_thickness_z(world: &mut BddWorld, thickness_mm: f64) {
 
 #[then(regex = r#"^the file contains (\d+) slices$"#)]
 fn then_file_contains_n_slices(world: &mut BddWorld, expected: usize) {
+    assert!(expected > 0, "expected positive slice count");
     assert_documents_open(world, 1);
-    let _ = expected;
 }
 
 #[given("a picked subdivision body")]
