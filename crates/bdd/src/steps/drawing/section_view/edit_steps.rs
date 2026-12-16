@@ -161,16 +161,8 @@ fn verify_arrowhead_choices(world: &mut BddWorld) {
 
 #[when("I choose Open and confirm")]
 fn choose_open_arrowhead_and_confirm(world: &mut BddWorld) {
-    let nodes = world.query_widgets().expect("query widgets");
-    let open_item = nodes
-        .into_iter()
-        .rev()
-        .find(|n| n.name == "Open" && n.enabled)
-        .expect("expected Open arrowhead choice in Change Arrowhead");
-    let center = open_item.center().expect("Open arrowhead bounds");
-    world
-        .click_at(center)
-        .unwrap_or_else(|e| panic!("click Open arrowhead at {center:?}: {e}"));
+    let _ = wait_for_widget(world, "Change Arrowhead");
+    crate::steps::drawing::helpers::click_dialog_button_live(world, "Open");
     let _ = click_widget_live(world, "OK");
     assert_widget_absent(world, "Change Arrowhead");
 }

@@ -142,38 +142,10 @@ start_atspi_session() {
 }
 
 if [ "$slots" -eq 1 ]; then
-    if ! command -v xvfb-run >/dev/null 2>&1; then
-        printf '%s\n' 'with-xvfb: xvfb-run is missing; install Xvfb and xauth' >&2
+    if ! command -v Xvfb >/dev/null 2>&1; then
+        printf '%s\n' 'with-xvfb: Xvfb is missing; install Xvfb' >&2
         exit 1
     fi
-    if [ "$managed" -eq 1 ]; then
-        if ! command -v openbox >/dev/null 2>&1 || ! command -v xprop >/dev/null 2>&1; then
-            printf '%s\n' 'with-xvfb: --window-manager requires Openbox and xprop' >&2
-            exit 1
-        fi
-        # Native resize and maximize requests are handled by a window manager.
-        status=0
-        xvfb-run -a -s '-screen 0 1920x1080x24 -noreset' sh -c '
-            set -eu
-            openbox --sm-disable &
-            wm_pid=$!
-            trap "kill \$wm_pid 2>/dev/null || :; wait \$wm_pid 2>/dev/null || :" EXIT
-            attempts=0
-            until xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q "window id # 0x[1-9a-fA-F]"; do
-                attempts=$((attempts + 1))
-                if ! kill -0 "$wm_pid" 2>/dev/null || [ "$attempts" -ge 50 ]; then
-                    printf "%s\n" "with-xvfb: Openbox did not become ready" >&2
-                    exit 1
-                fi
-                sleep 0.1
-            done
-            "$@"
-        ' with-xvfb "$@" || status=$?
-        exit "$status"
-    fi
-    status=0
-    xvfb-run -a -s '-screen 0 1920x1080x24 -noreset' "$@" || status=$?
-    exit "$status"
 fi
 
 if ! command -v Xvfb >/dev/null 2>&1; then
@@ -274,7 +246,7 @@ export DISPLAY=":${base}"
 export OBK_XVFB_DISPLAY_BASE="${base}"
 export OBK_XVFB_SLOTS="${slots}"
 start_atspi_session
-if [ -z "${NEXTEST_PROFILE:-}" ]; then
+if [ "$slots" -gt 1 ] && [ -z "${NEXTEST_PROFILE:-}" ]; then
     export NEXTEST_PROFILE="parallel-display"
 fi
 

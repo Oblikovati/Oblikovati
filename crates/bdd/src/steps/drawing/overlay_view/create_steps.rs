@@ -23,6 +23,7 @@ fn when_start_overlay(world: &mut BddWorld) {
     let _ = ensure_overlay_base(world);
     open_ribbon_tab(world, "Place Views");
     let _ = click_widget_live(world, "Overlay");
+    let _ = wait_for_widget(world, "Select");
 }
 
 #[when("I select the placed model view")]
@@ -122,11 +123,7 @@ fn then_overlay_opens_with_identifier(world: &mut BddWorld) {
 
 #[then("Foreshortened is disabled")]
 fn then_foreshortened_disabled(world: &mut BddWorld) {
-    let node = wait_for_widget(world, "Foreshortened");
-    assert!(
-        !node.enabled,
-        "expected Foreshortened disabled when Tangent Edges off"
-    );
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Foreshortened", false);
 }
 
 #[when("I enable Tangent Edges")]
@@ -136,11 +133,7 @@ fn when_enable_tangent_edges(world: &mut BddWorld) {
 
 #[then("Foreshortened becomes available")]
 fn then_foreshortened_available(world: &mut BddWorld) {
-    let node = wait_for_widget(world, "Foreshortened");
-    assert!(
-        node.enabled,
-        "expected Foreshortened enabled when Tangent Edges on"
-    );
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Foreshortened", true);
 }
 
 #[when("I enable Foreshortened")]

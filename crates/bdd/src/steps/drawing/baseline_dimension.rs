@@ -66,6 +66,7 @@ fn when_select_left_vertical_and_left_circle(world: &mut BddWorld) {
     world
         .click_at(sheet_mm_to_screen(world, [100.0, 120.0]))
         .expect("click block left vertical edge");
+    std::thread::sleep(std::time::Duration::from_millis(80));
     world
         .click_at(sheet_mm_to_screen(world, [120.0, 120.0]))
         .expect("click left circular edge");

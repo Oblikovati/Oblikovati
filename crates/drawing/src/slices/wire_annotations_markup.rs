@@ -117,8 +117,13 @@ fn handle_add_balloon(doc: &mut DrawingDocument, json: &str) -> Result<String, D
             format!("positive item number, got {}", args.item),
         ));
     }
+    let markup = build_balloon_markup(doc, &args);
+    store_markup(doc, "addBalloon", markup)
+}
+
+fn build_balloon_markup(doc: &DrawingDocument, args: &AddBalloonArgs) -> DrawingMarkupAnnotation {
     let has_leader = args.leader_xmm != 0.0 || args.leader_ymm != 0.0;
-    let markup = DrawingMarkupAnnotation {
+    DrawingMarkupAnnotation {
         name: next_markup_name(doc, &args.name, "BALLOON"),
         kind: DrawingMarkupKind::Balloon,
         view_name: String::new(),
@@ -129,8 +134,7 @@ fn handle_add_balloon(doc: &mut DrawingDocument, json: &str) -> Result<String, D
         curve_count: if has_leader { 17 } else { 16 },
         row_count: 0,
         thread_count: 0,
-    };
-    store_markup(doc, "addBalloon", markup)
+    }
 }
 
 fn handle_add_hole_table(

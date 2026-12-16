@@ -27,7 +27,7 @@ fn click_view_on_sheet(world: &mut BddWorld, view_name: &str) {
         .find(|v| v.name == view_name)
         .unwrap_or_else(|| panic!("expected view {view_name:?} on active sheet"));
     let pt = sheet_mm_to_screen_live(world, [view.center_xmm, view.center_ymm]);
-    world.click_at(pt).expect("click view on drawing sheet");
+    crate::steps::drawing::helpers::click_until_widget(world, pt, "Select Sketch");
 }
 
 #[when("I start Slice from Place Views without a selection")]
@@ -35,6 +35,7 @@ fn when_start_slice_without_selection(world: &mut BddWorld) {
     ensure_drawing_document(world);
     open_ribbon_tab(world, "Place Views");
     let _ = click_widget_live(world, "Slice");
+    let _ = wait_for_widget(world, "Select the view to slice");
 }
 
 #[then("the software prompts me to select the view to slice")]
@@ -83,6 +84,7 @@ fn given_start_slice_and_select_base_view(world: &mut BddWorld) {
     let base = ensure_slice_base_view(world);
     open_ribbon_tab(world, "Place Views");
     let _ = click_widget_live(world, "Slice");
+    let _ = wait_for_widget(world, "Select the view to slice");
     click_view_on_sheet(world, &base);
     world.drawing.selected_view = Some(base);
 }
@@ -93,8 +95,7 @@ fn given_slice_form_open_no_sketch(world: &mut BddWorld) {
         given_start_slice_and_select_base_view(world);
     }
     let _ = wait_for_widget(world, "Select Sketch");
-    let ok = wait_for_widget(world, "OK");
-    assert!(!ok.enabled, "expected OK disabled without a sketch");
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "OK", false);
 }
 
 #[then("no Slice entry is added to the selected view")]

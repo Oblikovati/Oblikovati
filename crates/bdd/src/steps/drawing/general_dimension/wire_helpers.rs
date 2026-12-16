@@ -87,17 +87,7 @@ pub(super) fn view_center_screen(world: &mut BddWorld, view: &str) -> [i16; 2] {
 }
 
 pub(super) fn click_dialog_button(world: &mut BddWorld, name: &str) {
-    let node = world
-        .query_widgets()
-        .unwrap_or_default()
-        .into_iter()
-        .rfind(|n| n.role == "button" && n.name == name && n.bounds.is_some_and(|b| b[1] > 180))
-        .unwrap_or_else(|| panic!("dialog button {name:?} not found"));
-    let b = node.bounds.expect("dialog button bounds");
-    world
-        .click_at([b[0] + b[2] / 2, b[1] + b[3] / 2])
-        .expect("click dialog button");
-    std::thread::sleep(std::time::Duration::from_millis(80));
+    crate::steps::drawing::helpers::click_dialog_button_live(world, name);
 }
 
 pub(super) fn select_combo_option(world: &mut BddWorld, combo: &str, option: &str) {
@@ -108,16 +98,7 @@ pub(super) fn select_combo_option(world: &mut BddWorld, combo: &str, option: &st
 }
 
 pub(super) fn click_checkbox_live(world: &mut BddWorld, name: &str) {
-    let node = world
-        .query_widgets()
-        .unwrap_or_default()
-        .into_iter()
-        .find(|n| n.role == "check box" && n.name.contains(name))
-        .unwrap_or_else(|| panic!("checkbox {name:?} not found"));
-    let b = node.bounds.expect("checkbox bounds");
-    let pos = [b[0] + b[2] / 2, b[1] + b[3] / 2];
-    world.click_at(pos).expect("click checkbox");
-    std::thread::sleep(std::time::Duration::from_millis(80));
+    crate::steps::drawing::helpers::click_dialog_checkbox_live(world, name);
 }
 
 pub(super) fn double_click_until_dialog(world: &mut BddWorld, pos: [i16; 2], dialog: &str) {

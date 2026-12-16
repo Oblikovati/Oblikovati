@@ -40,13 +40,25 @@ impl A11yNode {
 
 fn normalize_role(role: &str) -> String {
     match role.trim().to_ascii_lowercase().as_str() {
-        "push button" | "button" | "controltype.button" | "axbutton" => "button".to_owned(),
-        "check box" | "checkbox" | "controltype.checkbox" | "axcheckbox" => "check box".to_owned(),
-        "frame" | "controltype.window" | "axwindow" => "frame".to_owned(),
-        "status bar" | "controltype.statusbar" => "status bar".to_owned(),
-        "list item" | "controltype.listitem" => "list item".to_owned(),
-        "tree item" | "controltype.treeitem" => "tree item".to_owned(),
-        "dialog" | "axsheet" => "dialog".to_owned(),
+        "push button" | "button" | "controltype.button" | "axbutton" => "button".into(),
+        "page tab" | "tab" | "controltype.tabitem" | "axradiobutton" | "axtabbutton" => {
+            "tab".into()
+        }
+        "check box" | "checkbox" | "controltype.checkbox" | "axcheckbox" => "check box".into(),
+        "frame" | "controltype.window" | "axwindow" => "frame".into(),
+        "dialog" | "axdialog" | "axsheet" => "dialog".into(),
+        "status bar" | "statusbar" | "controltype.statusbar" | "axapplicationstatus" => {
+            "status bar".into()
+        }
+        "list item"
+        | "menu item"
+        | "controltype.listitem"
+        | "controltype.menuitem"
+        | "axmenuitem" => "list item".into(),
+        "tree item" | "controltype.treeitem" | "axrow" | "axoutlinerow" => "tree item".into(),
+        "tool bar" | "toolbar" | "controltype.toolbar" | "axtoolbar" => "tool bar".into(),
+        "text" | "entry" | "text input" | "controltype.edit" | "axtextfield" => "text".into(),
+        "label" | "static text" | "controltype.text" | "axstatictext" => "label".into(),
         other => other.to_owned(),
     }
 }
@@ -184,7 +196,7 @@ function Walk-Node($node, [int]$depth) {
     }
     [void]$out.Add([PSCustomObject]@{
         name = [string]$node.Current.Name
-        role = [string]$node.Current.ControlType.ProgrammaticName
+        role = if ($depth -gt 0 -and [string]$node.Current.ControlType.ProgrammaticName -eq 'ControlType.Window') { 'dialog' } else { [string]$node.Current.ControlType.ProgrammaticName }
         bounds = $b
         enabled = [bool]$node.Current.IsEnabled
     })
@@ -207,9 +219,13 @@ function run(argv) {
   var out = [];
   function walk(el, depth) {
     if (!el || depth > 12) return;
-    var name = '', role = '', bounds = null;
+    var name = '', role = '', subrole = '', bounds = null;
     try { name = String(el.name() || el.title() || ''); } catch (e) {}
     try { role = String(el.role() || ''); } catch (e) {}
+    try { subrole = String(el.subrole() || ''); } catch (e) {}
+    if (subrole === 'AXDialog' || subrole === 'AXApplicationStatus' || subrole === 'AXOutlineRow' || subrole === 'AXTabButton') {
+      role = subrole;
+    }
     try {
       var p = el.position(), s = el.size();
       if (s && s[0] > 0 && s[1] > 0) {
@@ -242,17 +258,11 @@ function run(argv) {
 /// ```
 pub fn query_accessible_widgets(pid: u32) -> Result<Vec<A11yNode>, String> {
     #[cfg(target_os = "linux")]
-    {
-        query_linux_widgets(pid)
-    }
+    return query_linux_widgets(pid);
     #[cfg(target_os = "windows")]
-    {
-        query_windows_widgets(pid)
-    }
+    return query_windows_widgets(pid);
     #[cfg(target_os = "macos")]
-    {
-        query_macos_widgets(pid)
-    }
+    return query_macos_widgets(pid);
     #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
     {
         let _ = pid;
@@ -336,24 +346,16 @@ fn run_a11y_probe(
 /// Probe whether the desktop accessibility subsystem is reachable on the host OS.
 pub(crate) fn probe_accessibility_bus() -> bool {
     #[cfg(target_os = "linux")]
-    {
-        Command::new("busctl")
-            .args(["--user", "status", "org.a11y.Bus"])
-            .output()
-            .is_ok_and(|o| o.status.success())
-    }
+    return Command::new("busctl")
+        .args(["--user", "status", "org.a11y.Bus"])
+        .output()
+        .is_ok_and(|o| o.status.success());
     #[cfg(target_os = "windows")]
-    {
-        true
-    }
+    return true;
     #[cfg(target_os = "macos")]
-    {
-        probe_macos_accessibility()
-    }
+    return probe_macos_accessibility();
     #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
-    {
-        false
-    }
+    false
 }
 
 #[cfg(target_os = "macos")]

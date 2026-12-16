@@ -101,7 +101,8 @@ fn create_section_view_to_right(world: &mut BddWorld) {
         .expect("select base view for section");
     let _ = wait_for_widget(world, "Click section line endpoints");
     world.click_at(p1).expect("first section line point");
-    world.click_at(p2).expect("second section line point");
+    std::thread::sleep(std::time::Duration::from_millis(80));
+    crate::steps::drawing::helpers::click_until_widget(world, p2, "choose Continue");
     let _ = wait_for_widget(world, "choose Continue");
     world
         .right_click_at(center)

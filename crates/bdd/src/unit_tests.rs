@@ -190,11 +190,35 @@ fn a11y_tree_parsing_widget_lookup_and_text_collection_work_deterministically() 
         r#"[
             {"name":"OK","role":"push button","bounds":[10,200,60,24]},
             {"name":"Cancel","role":"ControlType.Button","bounds":[80,200,60,24]},
-            {"name":"Apply","role":"AXButton","bounds":[150,200,60,24]}
+            {"name":"Apply","role":"AXButton","bounds":[150,200,60,24]},
+            {"name":"Place Views","role":"ControlType.TabItem","bounds":[10,40,90,24]},
+            {"name":"Edit Sheet","role":"AXMenuItem","bounds":[40,120,90,22]},
+            {"name":"Sheet:1","role":"AXOutlineRow","bounds":[10,160,120,22]},
+            {"name":"Crop","role":"AXDialog","bounds":[200,200,240,140]},
+            {"name":"Ready","role":"AXApplicationStatus","bounds":[0,776,1280,24]}
         ]"#,
     )
-    .expect("parse platform button roles");
-    assert!(platform_roles.iter().all(|n| n.role == "button"));
+    .expect("parse platform roles");
+    let normalized: Vec<&str> = platform_roles.iter().map(|n| n.role.as_str()).collect();
+    assert_eq!(
+        normalized,
+        [
+            "button",
+            "button",
+            "button",
+            "tab",
+            "list item",
+            "tree item",
+            "dialog",
+            "status bar"
+        ]
+    );
+    let win_nodes = parse_a11y_tree_json(
+        r#"[{"name":"Oblikovati","role":"AXWindow","bounds":[120,120,1440,900]}]"#,
+    )
+    .expect("parse window role");
+    let info = crate::world_widgets::window_info_from_a11y_nodes(42, &win_nodes).expect("window");
+    assert_eq!(info.bounds, [120, 120, 1440, 900]);
 }
 
 #[test]

@@ -412,14 +412,16 @@ fn given_disable_edit_and_start(world: &mut BddWorld) {
 
 #[given("the user chooses Rotated from Dimension Type and selects a horizontal view edge")]
 fn given_choose_rotated_and_horizontal(world: &mut BddWorld) {
-    let horiz = pick_edge_screen(world, "horizontal");
-    click_until_widget(
-        world,
-        horiz,
-        "Select additional geometry or a dimension location",
-    );
-    let vert = pick_edge_screen(world, "vertical");
-    click_edge_twice(world, vert);
+    if world.find_widget("Select model or sketch geometry").is_ok() {
+        let horiz = pick_edge_screen(world, "horizontal");
+        click_until_widget(
+            world,
+            horiz,
+            "Select additional geometry or a dimension location",
+        );
+        let vert = pick_edge_screen(world, "vertical");
+        click_edge_twice(world, vert);
+    }
     let menu_pt = sheet_mm_to_screen(world, [280.0, 180.0]);
     right_click_until_widget(world, menu_pt, "Dimension Type");
     when_open_dim_type_choose_rotated(world);

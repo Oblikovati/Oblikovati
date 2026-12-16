@@ -29,12 +29,7 @@ fn when_cancel_dialog(world: &mut BddWorld) {
 
 #[then("OK is disabled")]
 fn then_ok_is_disabled(world: &mut BddWorld) {
-    let ok = wait_for_widget(world, "OK");
-    assert!(
-        !ok.enabled,
-        "expected live OK button to be disabled, got enabled={}",
-        ok.enabled
-    );
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "OK", false);
 }
 
 #[then("it offers OK and Cancel")]

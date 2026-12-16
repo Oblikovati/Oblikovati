@@ -37,9 +37,7 @@ pub(super) fn base_view_info(world: &BddWorld) -> DrawingViewInfo {
 pub(super) fn click_overlay_base_on_sheet(world: &mut BddWorld) {
     let base = base_view_info(world);
     let pt = sheet_mm_to_screen_live(world, [base.center_xmm, base.center_ymm]);
-    world
-        .click_at(pt)
-        .expect("click base view on sheet for Overlay");
+    crate::steps::drawing::helpers::click_until_widget(world, pt, "Overlay View");
 }
 
 pub(super) fn open_overlay_form(world: &mut BddWorld, is_edit: bool) {
@@ -50,6 +48,7 @@ pub(super) fn open_overlay_form(world: &mut BddWorld, is_edit: bool) {
         let _ = ensure_overlay_base(world);
         open_ribbon_tab(world, "Place Views");
         let _ = click_widget_live(world, "Overlay");
+        let _ = wait_for_widget(world, "Select");
         click_overlay_base_on_sheet(world);
     }
     let _ = wait_for_widget(world, "Overlay View");

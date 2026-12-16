@@ -21,14 +21,13 @@ pub(super) fn to_dim_info(
         .wire_type
         .as_deref()
         .unwrap_or_else(|| dim_kind_str(dim.kind));
-    let text = format_dim_text(dim, kind_str, &style);
     let mut info = DrawingDimensionInfo {
         name: dim.name.clone(),
         type_: kind_str.into(),
         view_name: dim.view_name.clone(),
         value_mm: dim.model_value_mm,
         value_deg: dim.value_deg,
-        text,
+        text: format_dim_text(dim, kind_str, &style),
         curve_count: dim_curve_count(kind_str),
         retrieved: dim.retrieved_from.is_some(),
         retrieved_from: dim.retrieved_from.clone().unwrap_or_default(),

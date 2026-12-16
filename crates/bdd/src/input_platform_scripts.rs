@@ -191,19 +191,14 @@ pub(crate) mod macos_scripts {
     }
 
     fn macos_pointer_spec(action: PointerAction) -> (&'static str, &'static str, &'static str, u8) {
+        const LEFT: (&str, &str, &str) = (
+            "$.kCGEventLeftMouseDown",
+            "$.kCGEventLeftMouseUp",
+            "$.kCGMouseButtonLeft",
+        );
         match action {
-            PointerAction::Click => (
-                "$.kCGEventLeftMouseDown",
-                "$.kCGEventLeftMouseUp",
-                "$.kCGMouseButtonLeft",
-                1,
-            ),
-            PointerAction::DoubleClick => (
-                "$.kCGEventLeftMouseDown",
-                "$.kCGEventLeftMouseUp",
-                "$.kCGMouseButtonLeft",
-                2,
-            ),
+            PointerAction::Click => (LEFT.0, LEFT.1, LEFT.2, 1),
+            PointerAction::DoubleClick => (LEFT.0, LEFT.1, LEFT.2, 2),
             PointerAction::RightClick => (
                 "$.kCGEventRightMouseDown",
                 "$.kCGEventRightMouseUp",

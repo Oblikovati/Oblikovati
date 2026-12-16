@@ -35,20 +35,21 @@ impl NativeHeadWindow {
         else {
             return Ok(());
         };
-        let widgets = self
-            .gui
-            .as_ref()
-            .map(|gui| gui.accessible_widgets.clone())
-            .unwrap_or_default();
+        let widgets = self.gui_accessible_widgets();
         self.drain_accessibility_requests(event, update, (popup, focused), prompt.as_ref());
-        let semantics = build_frame_semantics(
-            self.accessibility_title.clone(),
-            commands,
-            (&controls, popup, prompt),
-            &widgets,
-        );
+        let title = self.accessibility_title.clone();
+        let semantics =
+            build_frame_semantics(title, commands, (&controls, popup, prompt), &widgets);
         self.publish_accessibility_semantics(semantics, focused);
         Ok(())
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+    fn gui_accessible_widgets(&self) -> Vec<oblikovati_gui::GuiAccessibleWidget> {
+        self.gui
+            .as_ref()
+            .map(|gui| gui.accessible_widgets.clone())
+            .unwrap_or_default()
     }
 
     #[cfg(target_os = "linux")]

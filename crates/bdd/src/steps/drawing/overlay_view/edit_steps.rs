@@ -64,11 +64,7 @@ fn when_select_as_parts_and_confirm(world: &mut BddWorld) {
 #[then("Tangent Edges and Foreshortened remain checked")]
 fn then_tangent_and_foreshortened_checked(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Tangent Edges");
-    let fore = wait_for_widget(world, "Foreshortened");
-    assert!(
-        fore.enabled,
-        "expected Foreshortened enabled (proving Tangent Edges persisted)"
-    );
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Foreshortened", true);
 }
 
 #[then("the Layer field shows As Parts")]

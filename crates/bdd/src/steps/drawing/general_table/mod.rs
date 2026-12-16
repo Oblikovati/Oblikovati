@@ -31,17 +31,7 @@ pub(super) const TABLE_ANCHOR_MM: [f64; 2] = [80.0, 220.0];
 pub(super) const TABLE_HIT_MM: [f64; 2] = [110.0, 210.0];
 
 pub(super) fn click_dialog_button(world: &mut BddWorld, name: &str) {
-    let node = world
-        .query_widgets()
-        .unwrap_or_default()
-        .into_iter()
-        .rfind(|n| n.role == "button" && n.name == name && n.bounds.is_some_and(|b| b[1] > 180))
-        .unwrap_or_else(|| panic!("dialog button {name:?} not found"));
-    let b = node.bounds.expect("dialog button bounds");
-    world
-        .click_at([b[0] + b[2] / 2, b[1] + b[3] / 2])
-        .expect("click dialog button");
-    std::thread::sleep(std::time::Duration::from_millis(80));
+    crate::steps::drawing::helpers::click_dialog_button_live(world, name);
 }
 
 pub(super) fn editor_grid_origin(world: &BddWorld) -> [i16; 2] {
@@ -184,12 +174,7 @@ pub(super) fn open_table_editor_live(world: &mut BddWorld) {
 }
 
 pub(super) fn assert_widget_enabled(world: &BddWorld, query: &str, expected: bool) {
-    let node = wait_for_widget(world, query);
-    assert_eq!(
-        node.enabled, expected,
-        "expected accessible widget {query:?} enabled={expected}, got {}",
-        node.enabled
-    );
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, query, expected);
 }
 
 pub(super) fn staged_csv_path(world: &BddWorld) -> String {

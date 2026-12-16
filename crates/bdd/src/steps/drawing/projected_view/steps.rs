@@ -23,16 +23,7 @@ const PROMPT_ANOTHER_OR_CREATE: &str =
 
 #[when("I choose Projected View from the marking menu")]
 fn choose_projected_from_marking_menu(world: &mut BddWorld) {
-    let nodes = world.query_widgets().expect("query widgets");
-    let item = nodes
-        .into_iter()
-        .rev()
-        .find(|n| n.name == "Projected View" && n.enabled)
-        .expect("expected Projected View item in view context menu");
-    let center = item.center().expect("Projected View item bounds");
-    world
-        .click_at(center)
-        .unwrap_or_else(|e| panic!("click Projected View menu item at {center:?}: {e}"));
+    crate::steps::drawing::helpers::click_menu_item_live(world, "Projected View");
 }
 
 #[then("the status requests a view location")]
@@ -197,15 +188,13 @@ fn select_projected_and_open_align_menu(world: &mut BddWorld) {
 
 #[then("Break Alignment is available")]
 fn verify_break_alignment_available(world: &mut BddWorld) {
-    let item = wait_for_widget(world, "Break Alignment");
-    assert!(item.enabled, "expected Break Alignment enabled");
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Break Alignment", true);
 }
 
 #[then("Horizontal, Vertical and In Position are unavailable")]
 fn verify_align_restore_unavailable(world: &mut BddWorld) {
     for label in ["Horizontal", "Vertical", "In Position"] {
-        let item = wait_for_widget(world, label);
-        assert!(!item.enabled, "expected {label} disabled while aligned");
+        let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, label, false);
     }
 }
 
@@ -230,11 +219,7 @@ fn verify_directional_indicator_and_label_appear(world: &mut BddWorld) {
 #[then("Horizontal, Vertical and In Position are available")]
 fn verify_align_restore_available(world: &mut BddWorld) {
     for label in ["Horizontal", "Vertical", "In Position"] {
-        let item = wait_for_widget(world, label);
-        assert!(
-            item.enabled,
-            "expected {label} enabled after breaking alignment"
-        );
+        let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, label, true);
     }
 }
 

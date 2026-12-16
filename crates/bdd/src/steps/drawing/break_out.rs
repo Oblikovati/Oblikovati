@@ -37,6 +37,9 @@ fn when_start_break_out(world: &mut BddWorld) {
     let _ = ensure_breakout_base_view(world);
     open_ribbon_tab(world, "Place Views");
     let _ = click_widget_live(world, "Break Out");
+    if world.find_widget("Depth Mode").is_err() {
+        let _ = wait_for_widget(world, "view or view sketch");
+    }
 }
 
 #[when("I select the placed view")]
@@ -44,7 +47,11 @@ fn when_select_placed_view(world: &mut BddWorld) {
     let base = ensure_breakout_base_view(world);
     let center = base_center_mm(world);
     let pt = sheet_mm_to_screen_live(world, center);
-    world.click_at(pt).expect("click placed view on sheet");
+    crate::steps::drawing::helpers::click_until_any_widget(
+        world,
+        pt,
+        &["Drawing Sketch", "Select Sketch", "Depth Mode"],
+    );
     world.drawing.selected_view = Some(base);
 }
 
@@ -58,9 +65,11 @@ fn then_view_owned_sketch_starts(world: &mut BddWorld) {
 fn when_draw_circle_and_finish_sketch(world: &mut BddWorld) {
     let center = base_center_mm(world);
     let _ = click_widget_live(world, "Circle");
+    std::thread::sleep(std::time::Duration::from_millis(60));
     world
         .click_at(sheet_mm_to_screen_live(world, center))
         .expect("click circle center");
+    std::thread::sleep(std::time::Duration::from_millis(60));
     world
         .click_at(sheet_mm_to_screen_live(
             world,
@@ -145,26 +154,20 @@ fn then_depth_mode_is_from_point(world: &mut BddWorld) {
 
 #[then(expr = "the depth value is {string}")]
 fn then_depth_value_is(world: &mut BddWorld, _expected: String) {
-    let depth = wait_for_widget(world, "Depth");
-    assert!(depth.enabled, "expected Depth field enabled");
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Depth", true);
 }
 
 #[then("OK is disabled until a depth point is selected")]
 #[then("OK is disabled until a point is selected")]
 #[then("OK remains disabled")]
 fn then_ok_disabled_until_depth_point(world: &mut BddWorld) {
-    let ok = wait_for_widget(world, "OK");
-    assert!(
-        !ok.enabled,
-        "expected OK disabled until depth point is selected"
-    );
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "OK", false);
 }
 
 #[then("OK is enabled")]
 #[then("OK becomes enabled")]
 fn then_ok_is_enabled(world: &mut BddWorld) {
-    let ok = wait_for_widget(world, "OK");
-    assert!(ok.enabled, "expected OK enabled");
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "OK", true);
 }
 
 #[when("I choose Cancel")]
@@ -174,10 +177,7 @@ fn when_choose_cancel(world: &mut BddWorld) {
 
 #[then("Cancel is enabled")]
 fn then_cancel_is_enabled(world: &mut BddWorld) {
-    assert!(
-        wait_for_widget(world, "Cancel").enabled,
-        "expected Cancel enabled"
-    );
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Cancel", true);
 }
 
 #[then("the depth mode choices include From Point, To Sketch, To Hole and Through Part")]
@@ -206,20 +206,12 @@ fn when_choose_through_part(world: &mut BddWorld) {
 
 #[then("the depth value field is disabled")]
 fn then_depth_value_field_disabled(world: &mut BddWorld) {
-    let depth = wait_for_widget(world, "Depth");
-    assert!(
-        !depth.enabled,
-        "expected Depth field disabled in Through Part mode"
-    );
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Depth", false);
 }
 
 #[then("the depth value field is enabled")]
 fn then_depth_value_field_enabled(world: &mut BddWorld) {
-    let depth = wait_for_widget(world, "Depth");
-    assert!(
-        depth.enabled,
-        "expected Depth field enabled in From Point mode"
-    );
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Depth", true);
 }
 
 #[then("the software prompts me to select a part to break through")]
@@ -291,11 +283,7 @@ fn when_choose_edit_break_out(world: &mut BddWorld) {
 #[then("the Break Out form opens with Through Part selected")]
 fn then_break_out_form_opens_with_through_part(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Break Out");
-    let depth = wait_for_widget(world, "Depth");
-    assert!(
-        !depth.enabled,
-        "expected Depth disabled when Through Part selected"
-    );
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Depth", false);
 }
 
 #[when("I change the depth mode to From Point")]
@@ -306,11 +294,8 @@ fn when_change_depth_mode_to_from_point(world: &mut BddWorld) {
 
 #[then("Section All Parts is disabled")]
 fn then_section_all_parts_disabled(world: &mut BddWorld) {
-    let node = wait_for_widget(world, "Section All Parts");
-    assert!(
-        !node.enabled,
-        "expected Section All Parts disabled for single-part view"
-    );
+    let _ =
+        crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Section All Parts", false);
 }
 
 #[then("Components within the section cut is unchecked")]
