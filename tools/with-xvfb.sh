@@ -55,6 +55,15 @@ cleanup_atspi() {
         kill "$pid" 2>/dev/null || :
     done
 }
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && command -v dbus-daemon >/dev/null 2>&1; then
+    dbus_tmp=$(mktemp)
+    if dbus-daemon --session --fork --print-address=1 --print-pid=3 1>"$dbus_tmp" 3>"${dbus_tmp}.pid" 2>/dev/null; then
+        DBUS_SESSION_BUS_ADDRESS=$(cat "$dbus_tmp")
+        export DBUS_SESSION_BUS_ADDRESS
+        atspi_pids="$(cat "${dbus_tmp}.pid")"
+    fi
+    rm -f "$dbus_tmp" "${dbus_tmp}.pid"
+fi
 if [ -z "${AT_SPI_BUS_ADDRESS:-}" ] && [ -f /usr/share/defaults/at-spi2/accessibility.conf ] && command -v dbus-daemon >/dev/null 2>&1; then
     atspi_reg=""
     for candidate in /usr/libexec/at-spi2-registryd /usr/lib/at-spi2-core/at-spi2-registryd; do
@@ -68,7 +77,7 @@ if [ -z "${AT_SPI_BUS_ADDRESS:-}" ] && [ -f /usr/share/defaults/at-spi2/accessib
         if dbus-daemon --config-file=/usr/share/defaults/at-spi2/accessibility.conf --fork --print-address=1 --print-pid=3 1>"$atspi_tmp" 3>"${atspi_tmp}.pid" 2>/dev/null; then
             AT_SPI_BUS_ADDRESS=$(cat "$atspi_tmp")
             export AT_SPI_BUS_ADDRESS
-            atspi_pids="$(cat "${atspi_tmp}.pid")"
+            atspi_pids="$atspi_pids $(cat "${atspi_tmp}.pid")"
             "$atspi_reg" --dbus-name=org.a11y.atspi.Registry >/dev/null 2>&1 &
             atspi_pids="$atspi_pids $!"
             sleep 0.2
