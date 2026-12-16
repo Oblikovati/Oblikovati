@@ -72,11 +72,6 @@ fn select_chamfer1_in_browser(world: &mut BddWorld) {
     select_refs(world, &["feature/Chamfer1"]);
 }
 
-#[then("OK becomes enabled")]
-fn ok_becomes_enabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
-}
-
 #[when("the user switches to solid-body mode and then back to feature mode")]
 fn switch_solid_and_back_to_feature_mode(world: &mut BddWorld) {
     click_widget(world, "Mirror a solid");

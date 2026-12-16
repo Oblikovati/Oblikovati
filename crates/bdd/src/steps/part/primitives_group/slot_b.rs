@@ -37,11 +37,6 @@ fn both_checkboxes_selected(world: &mut BddWorld) {
     assert_widget_visible(world, "Slot");
 }
 
-#[then("OK remains disabled")]
-fn ok_remains_disabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
-}
-
 #[then("the Slot panel closes")]
 fn slot_panel_closes(world: &mut BddWorld) {
     assert_panel_closed(world, "Slot");

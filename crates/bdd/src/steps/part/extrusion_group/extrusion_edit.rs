@@ -4,8 +4,8 @@
 use crate::{
     steps::part::shared::{
         assert_model_healthy, assert_panel_closed, assert_valid_solid_body, assert_widget_visible,
-        cancel_part_panel, click_part_widget, double_click_part_widget, ensure_live_solid_box,
-        open_part_fixture, open_part_panel, verify_live_viewport,
+        click_part_widget, double_click_part_widget, ensure_live_solid_box, open_part_fixture,
+        open_part_panel, verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -62,11 +62,6 @@ fn then_fixed_shape_and_taper(world: &mut BddWorld) {
 #[then("a 20 mm viewport preview appears")]
 fn then_depth_preview(world: &mut BddWorld) {
     verify_live_viewport(world, "then-depth-preview");
-}
-
-#[when("the user cancels the edit")]
-fn when_cancel_edit(world: &mut BddWorld) {
-    cancel_part_panel(world);
 }
 
 #[then("the panel closes and the committed solid remains unchanged")]

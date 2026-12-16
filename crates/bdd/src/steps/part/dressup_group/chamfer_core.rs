@@ -34,11 +34,6 @@ fn reports_chamfer_creation_failed(world: &mut BddWorld) {
     assert_widget_visible(world, "Chamfer");
 }
 
-#[when("I choose Edit")]
-fn choose_edit_in_failure_modal(world: &mut BddWorld) {
-    click_part_widget(world, "Chamfer");
-}
-
 #[then("the Chamfer dialog returns with the selection and distance visible")]
 fn chamfer_dialog_returns_with_selection_and_distance(world: &mut BddWorld) {
     assert_widget_visible(world, "Chamfer");
@@ -176,11 +171,6 @@ fn open_chamfer_select_unmodified_edge(world: &mut BddWorld) {
 fn select_second_edge_chain_and_setback_1mm(world: &mut BddWorld) {
     ensure_live_solid_box(world);
     open_part_panel(world, "Part.Chamfer", "Chamfer");
-}
-
-#[when("I click Apply")]
-fn click_chamfer_apply(world: &mut BddWorld) {
-    click_part_widget(world, "Apply");
 }
 
 #[then("Chamfer2 appears in the browser and the dialog remains open for another selection")]

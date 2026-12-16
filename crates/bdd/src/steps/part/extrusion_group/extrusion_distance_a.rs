@@ -76,7 +76,7 @@ fn then_tolerance_types_are_listed(world: &mut BddWorld) {
 }
 
 #[then(
-    regex = r"^(Default|Basic|Symmetric|Deviation|Limits-Stacked|Limits-Linear|MAX|MIN|Limits/Fits-(?:Stacked|Linear|Show Size Limits|Show Tolerance)) is available$"
+    regex = r"^(Basic|Symmetric|Deviation|Limits-Stacked|Limits-Linear|MAX|MIN|Limits/Fits-(?:Stacked|Linear|Show Size Limits|Show Tolerance)) is available$"
 )]
 fn then_tolerance_type_is_available(world: &mut BddWorld, label: String) {
     assert_widget_visible(world, &label);

@@ -146,11 +146,6 @@ fn reports_edit_rectangular_pattern_failed(world: &mut BddWorld) {
     assert_text_visible(world, "failed");
 }
 
-#[when("the user chooses Edit")]
-fn user_chooses_edit_on_failure_modal(world: &mut BddWorld) {
-    click_widget(world, "Edit");
-}
-
 #[then("the properties return with the boundary and occurrence base selected")]
 fn properties_return_with_boundary_and_base(world: &mut BddWorld) {
     assert_widget_visible(world, "Rectangular Pattern");

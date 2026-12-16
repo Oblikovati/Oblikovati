@@ -158,11 +158,6 @@ fn envelopes_displays_select_bodies(world: &mut BddWorld) {
     assert_text_visible(world, "Select Bodies");
 }
 
-#[when("the user confirms the edit")]
-fn confirm_simplify_edit(world: &mut BddWorld) {
-    click_widget(world, "OK");
-}
-
 #[then("a box appears in place of the selected cylinder")]
 #[then("a box appears in place of the torus")]
 fn box_appears_in_place(world: &mut BddWorld) {

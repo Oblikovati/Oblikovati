@@ -174,11 +174,6 @@ fn feature_lists_1_and_2_edges_at_2mm(world: &mut BddWorld) {
     assert_widget_visible(world, "Fillet");
 }
 
-#[when("I cancel the edit")]
-fn cancel_fillet_edit(world: &mut BddWorld) {
-    cancel_part_panel(world);
-}
-
 #[then("the created fillet remains visible")]
 fn created_fillet_remains_visible(world: &mut BddWorld) {
     assert_widget_visible(world, "Fillet");

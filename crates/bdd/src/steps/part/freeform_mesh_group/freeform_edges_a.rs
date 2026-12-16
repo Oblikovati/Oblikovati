@@ -41,11 +41,6 @@ fn ff_crease_edges_when_selects_freeform_edge(world: &mut BddWorld) {
     select_refs(world, &["freeform/0/edge/0"]);
 }
 
-#[then("the edge is highlighted and OK is enabled")]
-fn ff_crease_edges_then_edge_highlighted_and_ok_enabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
-}
-
 #[then("the dialog closes and the form remains in Freeform")]
 fn ff_crease_edges_then_dialog_closes_and_remains_in_freeform(world: &mut BddWorld) {
     assert_widget_absent(world, "Crease");
