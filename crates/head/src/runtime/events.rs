@@ -199,7 +199,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn sync_panel_visibility_from_repl(&mut self) {
         let diag_open = self
-            .active_surfacing_panel
+            .active_surfacing_panel()
             .is_some_and(oblikovati_gui::SurfacingPanelKind::is_diagnostic);
         match self.workspace.repl().active_tool() {
             Some(tool) if !self.shell.property_panel().is_open() => {

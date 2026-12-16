@@ -42,8 +42,6 @@ pub use updater_bridge::RuntimeUpdater;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub use wire_server::run_wire_stdio;
 
-#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
-use crate::accessibility::frame::FrameSemantics;
 use oblikovati_api::types::{
     ASSEMBLY_RIBBON, DRAWING_RIBBON, PART_RIBBON, PRESENTATION_RIBBON, PROJECT_FILE_EXTENSION,
     RibbonKey, ZERO_DOC_RIBBON,
@@ -111,7 +109,6 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     drawing_canvas: oblikovati_gui::DrawingCanvasInteraction,
     sketch3d_panels: oblikovati_gui::Sketch3DPanelInteraction,
     last_drawing_click: Option<([i32; 2], std::time::Instant)>,
-    active_surfacing_panel: Option<oblikovati_gui::SurfacingPanelKind>,
     accessible_widgets: Vec<oblikovati_gui::GuiAccessibleWidget>,
     producer_digest: express_producer::SharedProducerDigest,
 }
@@ -160,7 +157,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             drawing_canvas: oblikovati_gui::DrawingCanvasInteraction::default(),
             sketch3d_panels: oblikovati_gui::Sketch3DPanelInteraction::default(),
             last_drawing_click: None,
-            active_surfacing_panel: None,
             accessible_widgets: Vec::new(),
             producer_digest,
         })
@@ -313,32 +309,38 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.try_builtin_workspace_command(command_id)? {
             return Ok(());
         }
+        if self.try_start_declarative_panel(command_id)? {
+            return Ok(());
+        }
+        self.start_repl_or_submit_command(command_id)
+    }
+
+    fn try_start_declarative_panel(&mut self, command_id: &str) -> Result<bool, String> {
         if let Some(kind) = oblikovati_gui::DrawingPanelKind::from_command_id(command_id) {
             self.open_drawing_panel(kind, ToolLaunchMode::Create);
-            return Ok(());
+            return Ok(true);
         }
         if let Some(kind) = oblikovati_gui::AssemblyPanelKind::from_command_id(command_id) {
             self.open_assembly_panel(kind, ToolLaunchMode::Create);
-            return Ok(());
+            return Ok(true);
         }
         if let Some(kind) = oblikovati_gui::Sketch3DPanelKind::from_command_id(command_id) {
             self.open_sketch3d_panel(kind, ToolLaunchMode::Create);
-            return Ok(());
+            return Ok(true);
         }
         if let Some(kind) = oblikovati_gui::SurfacingPanelKind::from_command_id(command_id) {
-            self.open_surfacing_panel(kind, ToolLaunchMode::Create);
-            return Ok(());
+            self.open_surfacing_panel(kind, ToolLaunchMode::Create)?;
+            return Ok(true);
         }
+        Ok(false)
+    }
+
+    fn start_repl_or_submit_command(&mut self, command_id: &str) -> Result<(), String> {
         if let Ok(spec) = self
             .workspace
             .start_command_in_repl(command_id, ToolLaunchMode::Create)
         {
-            self.status_message = self
-                .workspace
-                .repl()
-                .active_tool()
-                .map(|t| t.prompt().to_owned())
-                .unwrap_or_else(|| spec.title.clone());
+            self.status_message = self.active_tool_prompt_or(&spec.title);
             self.shell.open_property_panel(spec);
             return Ok(());
         }
@@ -356,6 +358,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
+    fn active_tool_prompt_or(&self, fallback: &str) -> String {
+        self.workspace
+            .repl()
+            .active_tool()
+            .map(|t| t.prompt().to_owned())
+            .unwrap_or_else(|| fallback.to_owned())
+    }
+
     /// Execute one complete desktop frame step (input routing -> workspace sync -> `GuiFrameEngine` -> events).
     ///
     /// # Example
@@ -368,7 +378,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         framebuffer_scale: [f32; 2],
         delta_seconds: f32,
     ) -> Result<GuiFrameOutput, String> {
+        self.poll_background_update_check();
         let raw_events = std::mem::take(&mut self.pending_events);
+        let gui_events = self.route_viewport_events(&raw_events);
+        self.sync_panel_visibility_from_repl();
+        let _ = self.sync_display_from_workspace()?;
+        let output =
+            self.render_shell_frame(extent, framebuffer_scale, delta_seconds, &gui_events)?;
+        self.apply_frame_output(&output);
+        Ok(output)
+    }
+
+    fn poll_background_update_check(&mut self) {
         if let Some((snap, detail)) = self
             .updater
             .poll_background_check(self.has_unsaved_documents())
@@ -376,20 +397,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.shell.set_update_snapshot(snap);
             self.status_message = detail;
         }
-        let gui_events = self.route_viewport_events(&raw_events);
-        self.sync_panel_visibility_from_repl();
-        let _ = self.sync_display_from_workspace()?;
+    }
+
+    fn render_shell_frame(
+        &mut self,
+        extent: [u32; 2],
+        framebuffer_scale: [f32; 2],
+        delta_seconds: f32,
+        gui_events: &[oblikovati_gui::GuiInputEvent],
+    ) -> Result<GuiFrameOutput, String> {
         let ribbon_key = active_ribbon_key(self.workspace.active_document().map(|d| d.kind()));
         let doc_title = self
             .workspace
             .active_document()
             .map(|d| d.display_name().to_owned())
             .unwrap_or_else(|| "Home".into());
-        let output = self.shell.frame_with_declarative(
+        self.shell.frame_with_declarative(
             extent,
             framebuffer_scale,
             delta_seconds,
-            &gui_events,
+            gui_events,
             Some(&self.status_message),
             &DeclarativeFrameContext {
                 document_title: &doc_title,
@@ -399,7 +426,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 router: self.workspace.router(),
                 browser_rows: &self.browser_rows,
             },
-        )?;
+        )
+    }
+
+    fn apply_frame_output(&mut self, output: &GuiFrameOutput) {
         self.want_text_input = output.capture.text;
         self.popup_open = output.capture.popup;
         self.accessible_widgets = output.accessible_widgets.clone();
@@ -410,48 +440,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         for action in &output.actions {
             self.handle_shell_action(action);
         }
-        Ok(output)
-    }
-
-    /// Build the live `AccessKit` window frame semantics snapshot for screen readers and UI automation.
-    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
-    pub(crate) fn frame_semantics(&self, extent: [u32; 2]) -> FrameSemantics {
-        let width = f64::from(extent[0].max(1));
-        FrameSemantics {
-            title: self.window_title.clone(),
-            maximized: false,
-            enabled: true,
-            bounds: [
-                [width - 138.0, 0.0, width - 92.0, 32.0],
-                [width - 92.0, 0.0, width - 46.0, 32.0],
-                [width - 46.0, 0.0, width, 32.0],
-            ],
-            focused: None,
-            prompt: None,
-            ui_nodes: if !self.accessible_widgets.is_empty() {
-                accessibility_ui::collect_gui_widgets_ui_nodes(&self.accessible_widgets)
-            } else {
-                accessibility_legacy::collect_runtime_fallback_nodes(
-                    &self.shell,
-                    &self.browser_rows,
-                    &self.status_message,
-                    extent,
-                )
-            },
-        }
-    }
-
-    /// Build a live `AccessKit` [`accesskit::TreeUpdate`] for this runtime.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.accessibility_tree([1280, 800]);
-    /// ```
-    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
-    pub fn accessibility_tree(&self, extent: [u32; 2]) -> accesskit::TreeUpdate {
-        let mut tree = self.frame_semantics(extent).tree();
-        self.append_drawing_accessibility_nodes(&mut tree, extent);
-        tree
     }
 
     /// Dispatch any canonical wire method via [`DisplayHost`] (complete [`WorkspaceHost`] + viewport methods).

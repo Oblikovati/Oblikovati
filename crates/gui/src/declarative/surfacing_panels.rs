@@ -283,6 +283,40 @@ impl SurfacingPanelKind {
             _ => None,
         }
     }
+
+    /// Build a standalone declarative [`PropertyPanelSpec`] for surfacing panels not backed by a
+    /// `PartFeatureKind` slice (diagnostic overlays and `Surface.Stitch`).
+    pub fn standalone_panel_spec(self) -> Option<PropertyPanelSpec> {
+        match self {
+            Self::Stitch => Some(stitch_panel_spec()),
+            other => other.diagnostic_panel_spec(),
+        }
+    }
+}
+
+fn stitch_panel_spec() -> PropertyPanelSpec {
+    let mut spec = PropertyPanelSpec::new("Surface.Stitch", "Stitch Surface");
+    let controls = vec![
+        PanelControlSpec::Selector {
+            id: "surfaces".into(),
+            label: "Surfaces".into(),
+            kind: SelectorKind::Body,
+            min_count: 1,
+            max_count: None,
+            selected_count: 0,
+        },
+        PanelControlSpec::QuantityInput {
+            id: "tolerance".into(),
+            label: "Tolerance".into(),
+            dimension: Dimension::Length,
+            expression: "0.01 cm".into(),
+            parameter_menu: false,
+        },
+        toggle_control("maintainAsSurface", "Maintain as Surface", false),
+    ];
+    spec.sections
+        .push(panel_section("stitch_settings", "Stitch", controls));
+    spec
 }
 
 fn zebra_analysis_panel_spec() -> PropertyPanelSpec {

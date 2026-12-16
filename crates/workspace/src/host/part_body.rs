@@ -22,12 +22,27 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_WORK_POINTS_LIST,
     METHOD_BODY_LIST,
     METHOD_BODY_DELETE,
+    METHOD_BODY_RENAME,
+    METHOD_BODY_SET_VISIBLE,
     METHOD_BODY_PHYSICAL_PROPS,
     METHOD_BODY_FACE_GEOMETRY,
+    METHOD_BODY_EDGE_GEOMETRY,
+    METHOD_BODY_CALCULATE_STROKES,
+    METHOD_BODY_RANGE_BOX,
+    METHOD_BODY_FIND_USING_RAY,
     METHOD_BODY_FACE_EVALUATE,
     METHOD_BODY_EDGE_EVALUATE,
     METHOD_BODY_LOCATE_USING_POINT,
     METHOD_BODY_MINIMUM_DISTANCE,
+    METHOD_ANALYSIS_CONTINUITY,
+    METHOD_ANALYSIS_MASS_PROPERTIES,
+    METHOD_ANALYSIS_MEASURE,
+    METHOD_ANALYSIS_MODEL_HEALTH,
+    METHOD_FREEFORM_SET_LEVEL,
+    METHOD_FREEFORM_MOVE_VERTICES,
+    METHOD_FREEFORM_CREASE_EDGES,
+    METHOD_FREEFORM_GET_CAGE,
+    METHOD_FREEFORM_CONVERT_TO_NURBS,
     METHOD_INSPECT_SET_DIAGNOSTIC_SHADING,
     METHOD_INSPECT_DEVIATION_MAP,
     METHOD_BREP_LIST,
@@ -62,6 +77,9 @@ pub(super) fn try_dispatch(
     }
     if method == METHOD_BODY_PHYSICAL_PROPS {
         return Some(body_properties(ws, request));
+    }
+    if method == METHOD_ANALYSIS_MASS_PROPERTIES {
+        return Some(analysis_mass_properties(ws, request));
     }
     if method == METHOD_BODY_FACE_GEOMETRY {
         return Some(body_face_geometry(ws, request));
@@ -103,12 +121,25 @@ fn features_list() -> Result<Vec<u8>, Error> {
 fn body_properties(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: BodyPhysicalPropertiesArgs =
         decode_wire_arguments(METHOD_BODY_PHYSICAL_PROPS, request)?;
+    compute_body_mass_properties(ws, args.body_index, args.density_g_cm3, &args.accuracy)
+}
+
+fn analysis_mass_properties(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
+    let args: MassPropertiesArgs = decode_wire_arguments(METHOD_ANALYSIS_MASS_PROPERTIES, request)?;
+    compute_body_mass_properties(ws, 0, args.density_g_cm3, &args.accuracy)
+}
+
+fn compute_body_mass_properties(
+    ws: &mut WorkspaceState,
+    body_index: i64,
+    density_g_cm3: f64,
+    accuracy: &str,
+) -> Result<Vec<u8>, Error> {
     let id = active_part_id(ws)?;
-    let density = resolve_density(ws, id, args.density_g_cm3, &args.accuracy)?;
-    let index = usize::try_from(args.body_index).map_err(|_| {
+    let density = resolve_density(ws, id, density_g_cm3, accuracy)?;
+    let index = usize::try_from(body_index).map_err(|_| {
         Error(format!(
-            "body index {}: expected non-negative solid body index",
-            args.body_index
+            "body index {body_index}: expected non-negative solid body index"
         ))
     })?;
     let evaluated = ws.evaluate_part(id).map_err(|e| Error(e.to_string()))?;
@@ -273,6 +304,8 @@ const MUTATING_PART_METHODS: &[&str] = &[
     METHOD_FEATURES_ADD,
     METHOD_FEATURES_EDIT,
     METHOD_BODY_DELETE,
+    METHOD_BODY_RENAME,
+    METHOD_BODY_SET_VISIBLE,
     METHOD_WORK_PLANES_CREATE,
     METHOD_WORK_PLANES_REDEFINE,
     METHOD_WORK_PLANES_FLIP_NORMAL,

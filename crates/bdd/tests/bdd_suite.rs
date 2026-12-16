@@ -316,3 +316,10 @@ mod drawing_features {
 fn sketch3d_scenarios_use_the_native_window() {
     run_area_scenarios(BddArea::Sketch3d).expect("sketch3d black-box BDD scenarios");
 }
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+#[test]
+fn advanced_surfacing_scenarios_use_the_native_window() {
+    run_area_scenarios(BddArea::AdvancedSurfacing)
+        .expect("advanced-surfacing black-box BDD scenarios");
+}

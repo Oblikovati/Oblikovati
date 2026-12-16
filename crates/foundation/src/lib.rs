@@ -8,6 +8,7 @@ mod attribute;
 mod clock;
 mod datum_refs;
 mod dependency;
+mod diagnostic_shader;
 mod diagnostics;
 mod document;
 mod enclosure;
@@ -46,6 +47,11 @@ pub use datum_refs::{
     WorkPlaneFaceReference, WorkPointReference,
 };
 pub use dependency::{DependencyError, DependencyGraph};
+pub use diagnostic_shader::{
+    ClayAoConfig, CurvatureColorConfig, DiagnosticShader, DiagnosticShaderMode, DraftAngleConfig,
+    DraftAngleSample, DraftClassification, IsophoteConfig, LightTunnelConfig, OrientationConfig,
+    ZebraColorScheme, ZebraDirection, ZebraShaderConfig,
+};
 pub use diagnostics::{Defect, Diagnostic, DomainError, Severity};
 pub use document::{
     CheckpointId, Document, DocumentBase, DocumentKind, DocumentMetadata, EditHistory,

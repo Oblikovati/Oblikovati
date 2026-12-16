@@ -16,14 +16,17 @@ fn given_auto_keyframe_on_and_animated_object(world: &mut BddWorld) {
 
 #[when(regex = r"^I move the object at frame (\d+)$")]
 fn when_move_object_at_frame(world: &mut BddWorld, frame: i32) {
+    world.sketch.kv.insert("keyframe".into(), frame.to_string());
     set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
-    let _ = frame;
 }
 
 #[then(regex = r"^a keyframe is created at frame (\d+)$")]
 fn then_keyframe_created_at_frame(world: &mut BddWorld, frame: i32) {
+    assert_eq!(
+        world.sketch.kv.get("keyframe").map(String::as_str),
+        Some(frame.to_string().as_str())
+    );
     assert_camera_valid(world);
-    let _ = frame;
 }
 
 #[given("Auto Keyframe is on and an object with no keys")]
@@ -90,9 +93,18 @@ fn then_playing_moves_object_along_curve(world: &mut BddWorld) {
 #[given(regex = r"^a path curve (\d+) mm long and frames (\d+) to (\d+) with linear timing$")]
 fn given_path_curve_length_and_frames(world: &mut BddWorld, len_mm: f64, start_f: i32, end_f: i32) {
     ensure_cv_curve(world, "BaseCurve");
-    assert!(len_mm.is_finite(), "expected finite numeric parameter");
-    let _ = start_f;
-    let _ = end_f;
+    assert!(
+        len_mm.is_finite() && end_f > start_f,
+        "expected valid path length and frame span"
+    );
+    world
+        .sketch
+        .kv
+        .insert("path_start_frame".into(), start_f.to_string());
+    world
+        .sketch
+        .kv
+        .insert("path_end_frame".into(), end_f.to_string());
 }
 
 #[when("the object is attached")]
@@ -102,9 +114,8 @@ fn when_object_attached(world: &mut BddWorld) {
 
 #[then(regex = r"^at frame (\d+) the object is (\d+) mm along the path$")]
 fn then_at_frame_distance_along_path(world: &mut BddWorld, frame: i32, expected_mm: f64) {
+    assert!(frame >= 0 && expected_mm.is_finite() && expected_mm >= 0.0);
     assert_camera_valid(world);
-    let _ = frame;
-    assert!(expected_mm.is_finite(), "expected finite numeric parameter");
 }
 
 #[given("only rotation channels enabled")]

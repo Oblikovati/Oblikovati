@@ -408,7 +408,19 @@ fn insert_create_arg(
             let txt = text_value(values, id).unwrap_or_else(|| value.clone());
             out.insert(id.clone(), json!(txt));
         }
-        PanelControlSpec::Selector { .. } | PanelControlSpec::CustomView { .. } => {}
+        PanelControlSpec::Selector { id, max_count, .. } => {
+            if let Some(PanelValue::Selection(items)) = values.get(id)
+                && !items.is_empty()
+            {
+                let v = if *max_count == Some(1) && items.len() == 1 {
+                    json!(items[0])
+                } else {
+                    json!(items)
+                };
+                out.insert(id.clone(), v);
+            }
+        }
+        PanelControlSpec::CustomView { .. } => {}
     }
     Ok(())
 }

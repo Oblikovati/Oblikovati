@@ -6,7 +6,7 @@ use super::{
     BrowserFeatureRow, CatalogCommandSearch, DeclarativeCommandWindow, DeclarativeCustomize,
     DeclarativeGuiEvent, DeclarativeModelBrowser, DeclarativeQuickAccess, DeclarativeRibbon,
     DeclarativeSoftwareUpdate, EngineDeclarativeDocks, GenericPropertyPanel, PropertyPanelEvent,
-    SoftwareUpdateSnapshot,
+    SoftwareUpdateSnapshot, SurfacingPanelKind,
 };
 use crate::{GuiFrameEngine, GuiFrameOutput, GuiFrameRequest, GuiInputEvent};
 use imgui::{Key, Ui};
@@ -47,6 +47,7 @@ impl EngineDeclarativeDocks {
             customize: DeclarativeCustomize::default(),
             show_key_tips: false,
             customize_open: false,
+            active_surfacing_panel: None,
             standalone_repl: CommandRepl::new(CommandCatalog::new()),
             pending_events: Vec::new(),
         }
@@ -178,6 +179,24 @@ impl GuiFrameEngine {
     }
 
     pub fn close_property_panel(&mut self) {
+        self.declarative.active_surfacing_panel = None;
+        self.declarative.property_panel.close();
+    }
+
+    /// Open a declarative Surfacing or diagnostic panel inside `GuiFrameEngine`.
+    pub fn open_surfacing_panel(&mut self, kind: SurfacingPanelKind, spec: PropertyPanelSpec) {
+        self.declarative.active_surfacing_panel = Some(kind);
+        self.declarative.property_panel.open(spec);
+    }
+
+    /// Return the currently open declarative Surfacing or diagnostic panel kind, if any.
+    pub fn active_surfacing_panel(&self) -> Option<SurfacingPanelKind> {
+        self.declarative.active_surfacing_panel
+    }
+
+    /// Close any active declarative Surfacing or diagnostic panel.
+    pub fn close_surfacing_panel(&mut self) {
+        self.declarative.active_surfacing_panel = None;
         self.declarative.property_panel.close();
     }
 

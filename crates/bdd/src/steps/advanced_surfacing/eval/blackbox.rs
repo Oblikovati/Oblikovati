@@ -1,58 +1,28 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Real black-box wire RPC and native OS input action helpers for
-//! Advanced Surfacing Cucumber steps (#4304).
+//! Advanced Surfacing Cucumber steps (#4304), delegating shared primitives to `shared.rs`.
 
 pub(crate) use super::blackbox_assert::*;
 
-use crate::world::BddWorld;
+use crate::{steps::advanced_surfacing::shared, world::BddWorld};
 use oblikovati_api::{
-    json::JsonValue,
     types::{DisplayModeEnum, LightDefinitionTypeEnum, ViewOrientationTypeEnum},
     wire::{
-        AddFeatureArgs, AddLightArgs, CreateAppearanceArgs, CreateDocumentArgs,
-        DiagnosticShadingArgs, SetDisplayModeArgs, SetEnvironmentArgs, SetNormalDebugArgs,
-        SetOrientationArgs, SymmetrySetArgs, UpdateDocumentArgs, featureargs,
+        AddLightArgs, CreateAppearanceArgs, DiagnosticShadingArgs, SetDisplayModeArgs,
+        SetEnvironmentArgs, SetNormalDebugArgs, SetOrientationArgs, SymmetrySetArgs,
+        UpdateDocumentArgs, featureargs,
     },
 };
 use serde_json::{Value, json};
 
 /// Ensure a live `oblikovati` process is running with at least one open part document.
 pub(crate) fn ensure_live_part(world: &mut BddWorld) {
-    if world.process.is_none() {
-        world
-            .launch_app(&[])
-            .expect("launch live oblikovati process");
-    }
-    let client = world.client().expect("wire client");
-    let docs = client.documents().list().expect("documents.list");
-    if docs.documents.unwrap_or_default().is_empty() {
-        let info = client
-            .documents()
-            .create(&CreateDocumentArgs {
-                type_: "part".into(),
-                name: "SurfacingPart".into(),
-                ..Default::default()
-            })
-            .expect("documents.create(part)");
-        world.shell.active_document_id = Some(info.id);
-        world.shell.active_document_name = Some(info.name);
-    }
+    shared::ensure_part_doc(world);
 }
 
 /// Add a real surfacing/freeform feature via `features.add` and return its JSON reply.
 pub(crate) fn add_surfacing_feature(world: &mut BddWorld, kind: &str, args: Value) -> Value {
-    ensure_live_part(world);
-    let encoded = JsonValue::parse(&args.to_string()).expect("valid feature JSON args");
-    let reply = world
-        .client()
-        .expect("wire client")
-        .features()
-        .add(&AddFeatureArgs {
-            kind: kind.to_owned(),
-            args: encoded,
-        })
-        .unwrap_or_else(|e| panic!("features.add({kind}) failed: {e}"));
-    serde_json::to_value(&reply).expect("serialize feature reply")
+    shared::add_feature(world, kind, args)
 }
 
 /// Create a live NURBS freeform plane surface patch via `features.add(freeformPlane)`.
@@ -100,15 +70,13 @@ pub(crate) fn set_diagnostic_shading(world: &mut BddWorld, mode: &str) {
     assert_eq!(reply.mode, mode);
 }
 
-/// Click a live accessible UI widget via AT-SPI + X11 XTest.
+/// Click a live accessible UI widget via native OS input.
 pub(crate) fn click_ui(world: &mut BddWorld, label: &str) {
     ensure_live_part(world);
-    world
-        .click_widget(label)
-        .unwrap_or_else(|e| panic!("click_widget({label:?}) failed: {e}"));
+    shared::click_ui_widget(world, label);
 }
 
-/// Double-click a live accessible UI widget via AT-SPI + X11 XTest.
+/// Double-click a live accessible UI widget via native OS input.
 pub(crate) fn double_click_ui(world: &mut BddWorld, label: &str) {
     ensure_live_part(world);
     world
@@ -124,15 +92,12 @@ pub(crate) fn tap_named_key(world: &mut BddWorld, key: &str) {
         .unwrap_or_else(|e| panic!("tap_key({key:?}) failed: {e}"));
 }
 
-/// Type printable text via native OS input (Linux X11 XTest).
+/// Type printable text via cross-platform native OS input.
 pub(crate) fn type_ui_text(world: &mut BddWorld, text: &str) {
     ensure_live_part(world);
-    #[cfg(target_os = "linux")]
     world
         .type_text(text)
         .unwrap_or_else(|e| panic!("type_text({text:?}) failed: {e}"));
-    #[cfg(not(target_os = "linux"))]
-    let _ = text;
 }
 
 /// Toggle live symmetry state via `symmetry.set`.

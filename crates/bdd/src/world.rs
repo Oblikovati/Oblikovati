@@ -77,15 +77,6 @@ pub struct DrawingBddState {
     pub model_reference: Option<String>,
 }
 
-/// Advanced surfacing, curve, SubD/mesh, and diagnostic state tracked across surfacing BDD steps.
-#[derive(Clone, Debug, Default)]
-pub struct AdvancedSurfacingBddState {
-    pub active_tool: Option<String>,
-    pub active_panel: Option<String>,
-    pub prompt: String,
-    pub selected_entities: Vec<String>,
-}
-
 /// Strictly black-box Cucumber world decomposed by bounded context.
 #[derive(cucumber::World)]
 #[world(init = Self::new)]
@@ -99,7 +90,6 @@ pub struct BddWorld {
     pub part: PartBddState,
     pub assembly: AssemblyBddState,
     pub drawing: DrawingBddState,
-    pub surfacing: AdvancedSurfacingBddState,
 }
 
 impl fmt::Debug for BddWorld {
@@ -112,7 +102,6 @@ impl fmt::Debug for BddWorld {
             .field("part", &self.part)
             .field("assembly", &self.assembly)
             .field("drawing", &self.drawing)
-            .field("surfacing", &self.surfacing)
             .finish()
     }
 }
@@ -138,7 +127,6 @@ impl BddWorld {
             part: PartBddState::default(),
             assembly: AssemblyBddState::default(),
             drawing: DrawingBddState::default(),
-            surfacing: AdvancedSurfacingBddState::default(),
         }
     }
 

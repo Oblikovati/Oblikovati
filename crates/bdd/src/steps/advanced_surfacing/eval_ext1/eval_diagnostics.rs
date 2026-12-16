@@ -170,8 +170,10 @@ fn then_hatched_grey_and_legend(world: &mut BddWorld) {
 
 #[given(regex = r"^Highlights is active with (\d+) lights$")]
 fn given_highlights_active(world: &mut BddWorld, lights: usize) {
-    add_studio_light(world, DIRECTIONAL_LIGHT);
-    let _ = lights;
+    assert!(lights >= 1, "expected at least 1 highlight light");
+    for _ in 0..lights {
+        add_studio_light(world, DIRECTIONAL_LIGHT);
+    }
 }
 
 #[then("five highlight curves-on-surface are created on both patches")]

@@ -82,6 +82,10 @@ pub(crate) struct WorkspaceState {
     pub(crate) producer_digest_provider: Option<ProducerDigestProvider>,
     pub(crate) pending_sketch_moves: BTreeMap<String, PendingSketchMovePlan>,
     pub(crate) next_move_token: u64,
+    pub(crate) view_names: BTreeMap<DocumentId, Vec<String>>,
+    pub(crate) active_view_index: BTreeMap<DocumentId, usize>,
+    pub(crate) view_layouts: BTreeMap<DocumentId, oblikovati_api::types::ViewLayout>,
+    pub(crate) named_views: BTreeMap<DocumentId, BTreeMap<String, CameraState>>,
 }
 
 impl WorkspaceState {
@@ -109,6 +113,10 @@ impl WorkspaceState {
             producer_digest_provider: None,
             pending_sketch_moves: BTreeMap::new(),
             next_move_token: 0,
+            view_names: BTreeMap::new(),
+            active_view_index: BTreeMap::new(),
+            view_layouts: BTreeMap::new(),
+            named_views: BTreeMap::new(),
         };
         state.sync_catalog_state();
         state

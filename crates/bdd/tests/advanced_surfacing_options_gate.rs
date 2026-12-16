@@ -1,76 +1,76 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pure black-box Tier-3 Advanced Surfacing options gate (`#4261`, `#4304`):
-//! verifies surfacing feature option parameters (`FreeformBox`, `FreeformQuadBall`, `CvCurve`,
-//! and `inspect.setDiagnosticShading` modes) persist and produce distinct evaluated results
-//! through the live black-box wire API.
+//! verifies surfacing feature option parameters (`FreeformQuadBall` radii `2.5 cm` vs `8.0 cm`,
+//! and `inspect.setDiagnosticShading` modes) persist and produce distinct evaluated geometry
+//! deltas through the live black-box wire API.
 #![allow(unused_crate_dependencies)]
 #![cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 
+#[path = "common/surfacing_gate_helpers.rs"]
+mod helpers;
+
+use helpers::{create_part_document, spawn_surfacing_gate_app, wire_json};
 use oblikovati_api::wire::{
-    METHOD_DOCUMENTS_CREATE, METHOD_FEATURES_ADD, METHOD_FEATURES_GET,
+    METHOD_BODY_PHYSICAL_PROPS, METHOD_FEATURES_ADD, METHOD_FEATURES_GET,
     METHOD_INSPECT_SET_DIAGNOSTIC_SHADING, featureargs,
 };
-use oblikovati_bdd::{AppProcess, LaunchMode};
-use serde_json::{Value, json};
-
-fn spawn_options_app() -> AppProcess {
-    AppProcess::spawn_with_env(
-        LaunchMode::WireStdio,
-        &[],
-        &[("OBLIKOVATI_DISABLE_AUTO_UPDATE", "1")],
-    )
-    .expect("spawn oblikovati --wire-stdio for surfacing options gate")
-}
-
-fn wire_json(proc: &AppProcess, method: &str, args: Value) -> Value {
-    let raw = proc
-        .call_wire(method, args.to_string().as_bytes())
-        .unwrap_or_else(|e| panic!("wire {method} failed: {e}"));
-    serde_json::from_slice(&raw).expect("valid JSON wire reply")
-}
+use oblikovati_bdd::AppProcess;
+use serde_json::json;
 
 #[test]
 fn surfacing_freeform_and_diagnostic_options_are_live_and_distinct() {
-    let proc = spawn_options_app();
-    let _ = wire_json(
-        &proc,
-        METHOD_DOCUMENTS_CREATE,
-        json!({"type": "part", "name": "SurfacingOptionsPart"}),
-    );
-
+    let proc = spawn_surfacing_gate_app();
+    create_part_document(&proc, "SurfacingOptionsPart");
     verify_distinct_freeform_options(&proc);
     verify_diagnostic_shading_modes(&proc);
 }
 
 fn verify_distinct_freeform_options(proc: &AppProcess) {
-    let small = wire_json(
-        proc,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": featureargs::KIND_FREEFORM_QUAD_BALL,
-            "args": { "radius": "2.5 cm", "name": "SmallBall" }
-        }),
-    );
-    let large = wire_json(
-        proc,
-        METHOD_FEATURES_ADD,
-        json!({
-            "kind": featureargs::KIND_FREEFORM_QUAD_BALL,
-            "args": { "radius": "8.0 cm", "name": "LargeBall" }
-        }),
-    );
-    let small_id = small["id"].as_u64().expect("small ball id");
-    let large_id = large["id"].as_u64().expect("large ball id");
+    let small_id = add_quad_ball(proc, "2.5 cm", "SmallBall");
+    let small_vol = body_volume_mm3(proc, 0);
+    let large_id = add_quad_ball(proc, "8.0 cm", "LargeBall");
+    let large_vol = body_volume_mm3(proc, 1);
     assert_ne!(small_id, large_id);
-
-    let small_detail = wire_json(proc, METHOD_FEATURES_GET, json!({ "id": small_id }));
-    let large_detail = wire_json(proc, METHOD_FEATURES_GET, json!({ "id": large_id }));
-    assert_eq!(small_detail["feature"]["kind"].as_str(), Some("freeform"));
-    assert_eq!(large_detail["feature"]["kind"].as_str(), Some("freeform"));
-    assert_ne!(
-        small_detail["feature"]["name"].as_str(),
-        large_detail["feature"]["name"].as_str()
+    assert_quad_ball_detail(proc, small_id, "SmallBall");
+    assert_quad_ball_detail(proc, large_id, "LargeBall");
+    assert!(
+        large_vol > small_vol * 10.0,
+        "8.0 cm ball volume ({large_vol} mm³) must greatly exceed 2.5 cm ball ({small_vol} mm³)"
     );
+}
+
+fn add_quad_ball(proc: &AppProcess, radius: &str, name: &str) -> u64 {
+    let reply = wire_json(
+        proc,
+        METHOD_FEATURES_ADD,
+        json!({
+            "kind": featureargs::KIND_FREEFORM_QUAD_BALL,
+            "args": { "radius": radius, "name": name }
+        }),
+    );
+    reply["id"].as_u64().expect("quad ball feature id")
+}
+
+fn assert_quad_ball_detail(proc: &AppProcess, id: u64, expected_name: &str) {
+    let detail = wire_json(proc, METHOD_FEATURES_GET, json!({ "id": id }));
+    assert_eq!(detail["feature"]["kind"].as_str(), Some("freeform"));
+    assert_eq!(detail["feature"]["name"].as_str(), Some(expected_name));
+}
+
+fn body_volume_mm3(proc: &AppProcess, body_index: i64) -> f64 {
+    let props = wire_json(
+        proc,
+        METHOD_BODY_PHYSICAL_PROPS,
+        json!({ "bodyIndex": body_index }),
+    );
+    let vol = props["volumeMm3"]
+        .as_f64()
+        .expect("evaluated volumeMm3 for freeform body");
+    assert!(
+        vol.is_finite() && vol > 0.0,
+        "expected positive volume, got {vol}"
+    );
+    vol
 }
 
 fn verify_diagnostic_shading_modes(proc: &AppProcess) {
@@ -80,9 +80,10 @@ fn verify_diagnostic_shading_modes(proc: &AppProcess) {
             METHOD_INSPECT_SET_DIAGNOSTIC_SHADING,
             json!({ "mode": mode }),
         );
-        assert!(
-            reply.is_object(),
-            "inspect.setDiagnosticShading({mode}) must return a JSON object"
+        assert_eq!(
+            reply["mode"].as_str(),
+            Some(mode),
+            "inspect.setDiagnosticShading({mode}) must echo active mode"
         );
     }
 }

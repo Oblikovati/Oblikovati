@@ -1,18 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pure black-box Tier-3 Advanced Surfacing parity gate (`#4261`, `#4304`):
 //! - Gate #1: `BddArea::AdvancedSurfacing` taxonomy and strict pinned filter refusal.
-//! - Gate #2: All 23 contracted surfacing & freeform feature kinds in live `features.list`.
-//! - Gate #3: Live wire creation of surfacing/freeform primitives (`cvCurve`, `freeformBox`,
-//!   `freeformPlane`, `freeformQuadBall`) and `workSurfaces.list` / `features.get` parity.
+//! - Gate #2: All 24 contracted surfacing & freeform feature kinds in live `features.list`.
+//! - Gate #3: Live wire creation of surfacing/freeform primitives (`freeformBox`,
+//!   `freeformPlane`) and `workSurfaces.list` / `features.get` parity.
 #![allow(unused_crate_dependencies)]
 #![cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 
+#[path = "common/surfacing_gate_helpers.rs"]
+mod helpers;
+
+use helpers::{create_part_document, spawn_surfacing_gate_app, wire_json};
 use oblikovati_api::wire::{
-    METHOD_DOCUMENTS_CREATE, METHOD_FEATURES_ADD, METHOD_FEATURES_GET, METHOD_FEATURES_LIST,
-    METHOD_WORK_SURFACES_LIST, featureargs,
+    METHOD_FEATURES_ADD, METHOD_FEATURES_GET, METHOD_FEATURES_LIST, METHOD_WORK_SURFACES_LIST,
+    featureargs,
 };
-use oblikovati_bdd::{AppProcess, BddArea, LaunchMode, snapshot::validate_gate_filters};
-use serde_json::{Value, json};
+use oblikovati_bdd::{AppProcess, BddArea, snapshot::validate_gate_filters};
+use serde_json::json;
 
 const CONTRACTED_SURFACING_KINDS: &[&str] = &[
     featureargs::KIND_BOUNDARY_PATCH,
@@ -41,22 +45,6 @@ const CONTRACTED_SURFACING_KINDS: &[&str] = &[
     featureargs::KIND_STITCH,
 ];
 
-fn spawn_surfacing_app() -> AppProcess {
-    AppProcess::spawn_with_env(
-        LaunchMode::WireStdio,
-        &[],
-        &[("OBLIKOVATI_DISABLE_AUTO_UPDATE", "1")],
-    )
-    .expect("spawn oblikovati --wire-stdio for surfacing parity gate")
-}
-
-fn wire_json(proc: &AppProcess, method: &str, args: Value) -> Value {
-    let raw = proc
-        .call_wire(method, args.to_string().as_bytes())
-        .unwrap_or_else(|e| panic!("wire {method} failed: {e}"));
-    serde_json::from_slice(&raw).expect("valid JSON wire reply")
-}
-
 #[test]
 fn gate1_advanced_surfacing_area_is_registered_and_strict_filters_refuse() {
     assert!(BddArea::ALL.contains(&BddArea::AdvancedSurfacing));
@@ -72,14 +60,15 @@ fn gate1_advanced_surfacing_area_is_registered_and_strict_filters_refuse() {
 
 #[test]
 fn gate2_and_gate3_live_features_list_and_surfacing_creation_parity() {
-    let proc = spawn_surfacing_app();
-    let _ = wire_json(
-        &proc,
-        METHOD_DOCUMENTS_CREATE,
-        json!({"type": "part", "name": "SurfacingParityPart"}),
-    );
+    let proc = spawn_surfacing_gate_app();
+    create_part_document(&proc, "SurfacingParityPart");
+    verify_contracted_feature_kinds(&proc);
+    verify_live_freeform_box(&proc);
+    verify_live_freeform_plane_and_work_surfaces(&proc);
+}
 
-    let listed = wire_json(&proc, METHOD_FEATURES_LIST, json!({}));
+fn verify_contracted_feature_kinds(proc: &AppProcess) {
+    let listed = wire_json(proc, METHOD_FEATURES_LIST, json!({}));
     let kinds: Vec<&str> = listed["kinds"]
         .as_array()
         .expect("kinds array")
@@ -92,11 +81,9 @@ fn gate2_and_gate3_live_features_list_and_surfacing_creation_parity() {
             "live features.list missing contracted kind {expected:?}"
         );
     }
-
-    verify_live_freeform_and_curve_creation(&proc);
 }
 
-fn verify_live_freeform_and_curve_creation(proc: &AppProcess) {
+fn verify_live_freeform_box(proc: &AppProcess) {
     let box_feat = wire_json(
         proc,
         METHOD_FEATURES_ADD,
@@ -108,7 +95,9 @@ fn verify_live_freeform_and_curve_creation(proc: &AppProcess) {
     let box_id = box_feat["id"].as_u64().expect("freeform box id");
     let detail = wire_json(proc, METHOD_FEATURES_GET, json!({ "id": box_id }));
     assert_eq!(detail["feature"]["id"].as_u64(), Some(box_id));
+}
 
+fn verify_live_freeform_plane_and_work_surfaces(proc: &AppProcess) {
     let plane_feat = wire_json(
         proc,
         METHOD_FEATURES_ADD,
@@ -118,7 +107,6 @@ fn verify_live_freeform_and_curve_creation(proc: &AppProcess) {
         }),
     );
     assert!(plane_feat["id"].as_u64().is_some());
-
     let surfaces = wire_json(proc, METHOD_WORK_SURFACES_LIST, json!({}));
     assert!(surfaces["surfaces"].is_array());
 }

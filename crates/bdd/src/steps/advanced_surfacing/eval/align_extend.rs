@@ -28,6 +28,7 @@ fn then_p2_first_three_rows_g2(world: &mut BddWorld) {
 #[then("P1 is unchanged")]
 fn then_p1_unchanged(world: &mut BddWorld) {
     assert_model_tree_active(world);
+    assert_model_has_features(world, 1);
     assert_model_healthy(world);
 }
 

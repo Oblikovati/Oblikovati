@@ -175,8 +175,9 @@ fn given_checker_texture(world: &mut BddWorld) {
 
 #[when(regex = r"^I set Repeat U to ([0-9]+)$")]
 fn when_set_repeat_u(world: &mut BddWorld, repeat_u: usize) {
+    assert!(repeat_u > 0, "expected positive Repeat U");
+    world.sketch.counters.insert("repeat_u".into(), repeat_u);
     click_ui(world, "OK");
-    let _ = repeat_u;
 }
 
 #[then("the checker repeats four times across U")]

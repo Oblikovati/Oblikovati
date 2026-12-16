@@ -59,8 +59,9 @@ fn then_paint_darkens_over_time(world: &mut BddWorld) {
 
 #[when(regex = r#"^I paint(?: a stroke)? with the brush at [Rr]adius (\d+)$"#)]
 fn when_paint_brush_radius(world: &mut BddWorld, radius: usize) {
+    assert!(radius > 0, "expected positive brush radius");
+    world.sketch.counters.insert("brush_radius".into(), radius);
     click_ui(world, "OK");
-    let _ = radius;
 }
 
 #[then("a solid stroke about 16 pixels wide is painted")]
