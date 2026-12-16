@@ -114,7 +114,7 @@ impl BddArea {
     pub const fn runs_full_area(self) -> bool {
         matches!(
             self,
-            Self::Drawing | Self::Assembly | Self::Sketch3d | Self::SolidModel
+            Self::Application | Self::Drawing | Self::Assembly | Self::Sketch3d | Self::SolidModel
         )
     }
 
