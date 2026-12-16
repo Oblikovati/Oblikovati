@@ -248,6 +248,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let _ = self.cancel_drawing_panel();
             return;
         }
+        if self.assembly_viewport.active_panel().is_some() {
+            let _ = self.cancel_assembly_panel();
+            return;
+        }
+        if self.cancel_sketch3d_panel() {
+            return;
+        }
         let res = self.workspace.escape_command_line();
         self.close_surfacing_panel();
         self.status_message = if res.prompt.is_empty() {
@@ -290,6 +297,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn commit_panel_tool(&mut self, keep_open: bool) {
+        if self.assembly_viewport.active_panel().is_some() {
+            let _ = self.commit_assembly_panel(keep_open);
+            return;
+        }
         match self.workspace.commit_active_tool(keep_open) {
             Ok(msg) => self.on_panel_commit_ok(msg, keep_open),
             Err(err) => self.on_panel_commit_err(err.to_string()),

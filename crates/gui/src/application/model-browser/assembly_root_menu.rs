@@ -12,26 +12,27 @@ pub(super) fn draw(
     view: &mut BrowserView,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    muted_menu_item(ui, "Repeat Simplify");
+    muted_item(ui, "Repeat Simplify");
     muted_menu_item_shortcut(ui, "Select Other...", "Ctrl+A");
     ui.separator();
     file_location_item(ui, state, actions);
-    if ui
-        .menu_item_config("Copy File Path")
-        .enabled(browser.path.is_some())
-        .build()
-    {
+    let has_doc_folder = state
+        .document
+        .map(GuiShellAction::OpenDocumentFolder)
+        .is_some_and(|action| action.enabled(state));
+    crate::accessibility::record_list_item(ui, "Open File Location", has_doc_folder);
+    if crate::accessibility::menu_item_enabled(ui, "Copy File Path", browser.path.is_some()) {
         ui.set_clipboard_text(browser.path.as_deref().unwrap_or_default());
     }
     muted_menu_item_shortcut(ui, "Copy", "Ctrl+C");
     ui.separator();
     muted_menu_item_shortcut(ui, "Create Drawing View", "Alt+C");
     muted_menu_item_shortcut(ui, "Create Presentation", "Alt+P");
-    muted_menu_item(ui, "Open Drawing");
-    muted_menu_item(ui, "Open Presentation");
+    muted_item(ui, "Open Drawing");
+    muted_item(ui, "Open Presentation");
     ui.separator();
-    muted_menu_item(ui, "Create New Folder");
-    muted_menu_item(ui, "Purge Unused");
+    muted_item(ui, "Create New Folder");
+    muted_item(ui, "Purge Unused");
     ui.separator();
     action_menu_item_shortcut(
         ui,
@@ -41,12 +42,12 @@ pub(super) fn draw(
         GuiShellAction::Inspect(GuiInspectAction::StartMeasure),
         actions,
     );
-    muted_menu_item(ui, "Create Note");
+    muted_item(ui, "Create Note");
     ui.separator();
-    if ui.menu_item("Expand All Children") {
+    if crate::accessibility::menu_item(ui, "Expand All Children") {
         view.set_expansion(true);
     }
-    if ui.menu_item("Collapse All Children") {
+    if crate::accessibility::menu_item(ui, "Collapse All Children") {
         view.set_expansion(false);
     }
     ui.separator();
@@ -57,14 +58,21 @@ pub(super) fn draw(
         GuiShellAction::OpenIProperties,
         actions,
     );
-    muted_menu_item(ui, "How To");
+    muted_item(ui, "How To");
+}
+
+fn muted_item(ui: &Ui, label: &str) {
+    muted_menu_item(ui, label);
+    crate::accessibility::record_list_item(ui, label, false);
 }
 
 fn muted_menu_item_shortcut(ui: &Ui, label: &str, shortcut: &str) {
-    ui.menu_item_config(label)
+    let _ = ui
+        .menu_item_config(label)
         .shortcut(shortcut)
         .enabled(false)
         .build();
+    crate::accessibility::record_list_item(ui, &format!("{label} ({shortcut})"), false);
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip_text("This command is not available in this build.");
     }
@@ -78,7 +86,7 @@ fn action_menu_item(
     actions: &mut Vec<GuiShellAction>,
 ) {
     let enabled = action.enabled(state);
-    if ui.menu_item_config(label).enabled(enabled).build() {
+    if crate::accessibility::menu_item_enabled(ui, label, enabled) {
         actions.push(action);
     }
 }
@@ -92,12 +100,13 @@ fn action_menu_item_shortcut(
     actions: &mut Vec<GuiShellAction>,
 ) {
     let enabled = action.enabled(state);
-    if ui
+    let clicked = ui
         .menu_item_config(label)
         .shortcut(shortcut)
         .enabled(enabled)
-        .build()
-    {
+        .build();
+    crate::accessibility::record_list_item(ui, &format!("{label} ({shortcut})"), enabled);
+    if clicked {
         actions.push(action);
     }
 }

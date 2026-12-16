@@ -5,100 +5,76 @@ mod create_steps;
 mod edit_steps;
 
 use crate::{
-    steps::drawing::helpers::{
-        ensure_base_view, ensure_drawing_document, get_flag, get_kv, record_wire,
-        refresh_drawing_state, set_flag, set_kv,
+    steps::drawing::{
+        break_out::sheet_mm_to_screen_live,
+        helpers::{
+            click_widget_live, double_click_widget_live, ensure_base_view, ensure_drawing_document,
+            expand_sheet_browser, list_views, open_ribbon_tab, record_wire, refresh_drawing_state,
+            wait_for_widget,
+        },
     },
     world::BddWorld,
 };
-use oblikovati_api::wire::{SetViewDisplayArgs, SetViewLabelArgs};
+use oblikovati_api::wire::{DrawingViewInfo, SetViewDisplayArgs, SetViewLabelArgs};
+
+pub(super) const OVERLAY_ENTRY_NAME: &str = "VIEW:2";
 
 pub(super) fn ensure_overlay_base(world: &mut BddWorld) -> String {
     ensure_drawing_document(world);
-    if let Some(name) = get_kv(world, "overlay.base_view").map(str::to_owned) {
-        return name;
+    if let Some(base) = list_views(world).into_iter().find(|v| v.type_ == "base") {
+        return base.name;
     }
-    let base = ensure_base_view(world, "VIEW1", 140.0, 140.0);
-    set_kv(world, "overlay.base_view", &base);
-    base
+    ensure_base_view(world, "VIEW:1", 140.0, 140.0)
+}
+
+pub(super) fn base_view_info(world: &BddWorld) -> DrawingViewInfo {
+    list_views(world)
+        .into_iter()
+        .find(|v| v.type_ == "base")
+        .expect("expected a base view on the active sheet")
+}
+
+pub(super) fn click_overlay_base_on_sheet(world: &mut BddWorld) {
+    let base = base_view_info(world);
+    let pt = sheet_mm_to_screen_live(world, [base.center_xmm, base.center_ymm]);
+    world
+        .click_at(pt)
+        .expect("click base view on sheet for Overlay");
 }
 
 pub(super) fn open_overlay_form(world: &mut BddWorld, is_edit: bool) {
-    world.drawing.active_dialog = Some("Overlay View".into());
-    set_flag(world, "overlay.editing", is_edit);
-    if get_kv(world, "overlay.model_state").is_none() {
-        set_kv(world, "overlay.model_state", "Primary");
-    }
-    if get_kv(world, "overlay.design_view").is_none() {
-        set_kv(world, "overlay.design_view", "Primary");
-    }
-    if get_kv(world, "overlay.layer").is_none() {
-        set_kv(world, "overlay.layer", "As Overlay");
-    }
     if is_edit {
-        set_flag(
-            world,
-            "overlay.draft_tangent_edges",
-            get_flag(world, "overlay.tangent_edges"),
-        );
-        set_flag(
-            world,
-            "overlay.draft_foreshortened",
-            get_flag(world, "overlay.foreshortened"),
-        );
-        set_flag(
-            world,
-            "overlay.draft_show_label",
-            get_flag(world, "overlay.show_label"),
-        );
-        let layer = get_kv(world, "overlay.layer")
-            .unwrap_or("As Overlay")
-            .to_owned();
-        set_kv(world, "overlay.draft_layer", layer);
+        expand_sheet_browser(world);
+        let _ = double_click_widget_live(world, OVERLAY_ENTRY_NAME);
     } else {
-        set_flag(world, "overlay.draft_tangent_edges", false);
-        set_flag(world, "overlay.draft_foreshortened", false);
-        set_flag(world, "overlay.draft_show_label", false);
-        set_kv(world, "overlay.draft_layer", "As Overlay");
+        let _ = ensure_overlay_base(world);
+        open_ribbon_tab(world, "Place Views");
+        let _ = click_widget_live(world, "Overlay");
+        click_overlay_base_on_sheet(world);
     }
+    let _ = wait_for_widget(world, "Overlay View");
+    world.drawing.active_dialog = Some("Overlay View".into());
 }
 
-pub(super) fn commit_overlay_editor(world: &mut BddWorld) {
+pub(super) fn set_overlay_display_wire(world: &mut BddWorld, tangent: bool) {
     let base = ensure_overlay_base(world);
-    let tangent = get_flag(world, "overlay.draft_tangent_edges");
-    let foreshortened = tangent && get_flag(world, "overlay.draft_foreshortened");
-    let show_label = get_flag(world, "overlay.draft_show_label");
-    let layer = get_kv(world, "overlay.draft_layer")
-        .unwrap_or("As Overlay")
-        .to_owned();
-
-    set_flag(world, "overlay.tangent_edges", tangent);
-    set_flag(world, "overlay.foreshortened", foreshortened);
-    set_flag(world, "overlay.show_label", show_label);
-    set_kv(world, "overlay.layer", layer);
-
-    if !get_flag(world, "overlay.editing") {
-        let count = world
-            .drawing
-            .counters
-            .entry("overlay.count".into())
-            .or_insert(0);
-        *count += 1;
-        let name = format!("Overlay{count}");
-        set_kv(world, "overlay.name", name);
-    }
-
     record_wire(world, "drawingViews.setDisplay");
-    let _ = world
+    world
         .client()
         .expect("wire client")
         .drawing_views()
         .set_display(&SetViewDisplayArgs {
-            name: base.clone(),
+            name: base,
             display_tangent_edges: Some(Box::new(tangent)),
-        });
+        })
+        .expect("drawingViews.setDisplay should succeed");
+    refresh_drawing_state(world);
+}
+
+pub(super) fn set_overlay_label_wire(world: &mut BddWorld, show_label: bool) {
+    let base = ensure_overlay_base(world);
     record_wire(world, "drawingViews.setLabel");
-    let _ = world
+    world
         .client()
         .expect("wire client")
         .drawing_views()
@@ -106,7 +82,13 @@ pub(super) fn commit_overlay_editor(world: &mut BddWorld) {
             name: base,
             show_label: Some(Box::new(show_label)),
             ..Default::default()
-        });
+        })
+        .expect("drawingViews.setLabel should succeed");
+    refresh_drawing_state(world);
+}
+
+pub(super) fn confirm_overlay_editor(world: &mut BddWorld) {
+    let _ = click_widget_live(world, "OK");
     refresh_drawing_state(world);
     world.drawing.active_dialog = None;
 }

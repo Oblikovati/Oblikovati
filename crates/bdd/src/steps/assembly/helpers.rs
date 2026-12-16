@@ -2,16 +2,22 @@
 //! Shared black-box helpers for all 32 Assembly BDD suites (`oblikovati-api` + AccessKit + native input).
 
 use crate::{
+    a11y::A11yNode,
     input::InputChannelProvenance,
     steps::shell::{
         capture_and_verify_vulkan_frame, open_document_wire, open_pinned_in_live_window,
     },
     world::BddWorld,
 };
+use cucumber::given;
 use oblikovati_api::{
     json::EmptyObject,
     wire::{ActivateDocumentArgs, OccurrenceInfo},
 };
+use std::time::{Duration, Instant};
+
+const WIDGET_WAIT_TIMEOUT: Duration = Duration::from_secs(3);
+const WIDGET_POLL_INTERVAL: Duration = Duration::from_millis(50);
 
 pub(crate) fn record_wire(world: &mut BddWorld, action: &str) {
     world
@@ -40,9 +46,78 @@ pub(crate) fn list_occurrences(world: &BddWorld) -> Vec<OccurrenceInfo> {
         .expect("wire client")
         .assembly()
         .occurrences(&EmptyObject::default())
-        .ok()
-        .and_then(|r| r.occurrences)
+        .expect("assembly.occurrences should succeed")
+        .occurrences
         .unwrap_or_default()
+}
+
+pub(crate) fn find_occ(world: &BddWorld, name: &str) -> OccurrenceInfo {
+    let occs = list_occurrences(world);
+    occs.iter()
+        .find(|o| o.name == name || o.name.starts_with(name))
+        .cloned()
+        .unwrap_or_else(|| panic!("occurrence {name:?} not found in {:?}", occs))
+}
+
+pub(crate) fn target_name(world: &BddWorld) -> String {
+    world
+        .assembly
+        .selected_occurrence
+        .clone()
+        .or_else(|| world.assembly.occurrence_names.first().cloned())
+        .unwrap_or_else(|| panic!("expected at least one assembly occurrence"))
+}
+
+pub(crate) fn wait_for_widget(world: &BddWorld, query: &str) -> A11yNode {
+    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
+    loop {
+        let last_err = match world.find_widget(query) {
+            Ok(node) => return node,
+            Err(err) => err,
+        };
+        assert!(
+            Instant::now() < deadline,
+            "accessible widget {query:?} did not appear within {WIDGET_WAIT_TIMEOUT:?} (last error: {last_err}; nodes: {:?})",
+            world.query_widgets().map(|v| v
+                .into_iter()
+                .take(25)
+                .map(|n| format!("{}:{}", n.role, n.name))
+                .collect::<Vec<_>>())
+        );
+        std::thread::sleep(WIDGET_POLL_INTERVAL);
+    }
+}
+
+pub(crate) fn click_widget_live(world: &mut BddWorld, query: &str) -> A11yNode {
+    let _ = wait_for_widget(world, query);
+    world
+        .click_widget(query)
+        .unwrap_or_else(|e| panic!("click accessible widget {query:?}: {e}"))
+}
+
+pub(crate) fn right_click_widget_live(world: &mut BddWorld, query: &str) -> A11yNode {
+    let _ = wait_for_widget(world, query);
+    world
+        .right_click_widget(query)
+        .unwrap_or_else(|e| panic!("right-click accessible widget {query:?}: {e}"))
+}
+
+pub(crate) fn double_click_widget_live(world: &mut BddWorld, query: &str) -> A11yNode {
+    let _ = wait_for_widget(world, query);
+    world
+        .double_click_widget(query)
+        .unwrap_or_else(|e| panic!("double-click accessible widget {query:?}: {e}"))
+}
+
+pub(crate) fn assert_widget_absent(world: &BddWorld, query: &str) {
+    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
+    while Instant::now() < deadline {
+        if world.find_widget(query).is_err() {
+            return;
+        }
+        std::thread::sleep(WIDGET_POLL_INTERVAL);
+    }
+    panic!("expected accessible widget {query:?} to be absent");
 }
 
 pub(crate) fn refresh_assembly_state(world: &mut BddWorld) {
@@ -94,18 +169,32 @@ pub(crate) fn capture_assembly_frame(world: &mut BddWorld, tag: &str) {
     capture_and_verify_vulkan_frame(world, tag);
 }
 
-pub(crate) fn set_flag(world: &mut BddWorld, key: &str, value: bool) {
-    world.assembly.flags.insert(key.into(), value);
+#[given("an assembly document is active in the MCAD Software")]
+async fn given_active_assembly_document(world: &mut BddWorld) {
+    open_assembly_fixture(world, "fixtures/cad/single-occurrence.oad");
 }
 
-pub(crate) fn get_flag(world: &BddWorld, key: &str) -> bool {
-    world.assembly.flags.get(key).copied().unwrap_or(false)
+#[given(regex = r#"^the saved empty assembly fixture "([^"]+)" is active in the MCAD Software$"#)]
+async fn given_saved_empty_assembly_fixture(world: &mut BddWorld, fixture: String) {
+    open_assembly_fixture(world, &fixture);
 }
 
-pub(crate) fn set_kv(world: &mut BddWorld, key: &str, value: impl Into<String>) {
-    world.assembly.kv.insert(key.into(), value.into());
+#[given("Home is active with no model document open in the MCAD Software")]
+async fn given_home_active_no_document(world: &mut BddWorld) {
+    world
+        .launch_app(&[])
+        .unwrap_or_else(|e| panic!("launch live window at Home: {e}"));
+    world.shell.active_document_id = None;
+    world.shell.active_document_name = None;
+    world.shell.open_documents.clear();
 }
 
-pub(crate) fn get_kv<'a>(world: &'a BddWorld, key: &str) -> Option<&'a str> {
-    world.assembly.kv.get(key).map(String::as_str)
+#[given(regex = r#"^a fresh MCAD Software session loads `([^`]+)` as its active project$"#)]
+async fn given_fresh_session_loads_project(world: &mut BddWorld, project: String) {
+    let staged = world
+        .copy_pinned_fixture(&project)
+        .unwrap_or_else(|e| panic!("stage project fixture {project}: {e}"));
+    world
+        .launch_app(&[staged])
+        .unwrap_or_else(|e| panic!("launch live window with project {project}: {e}"));
 }

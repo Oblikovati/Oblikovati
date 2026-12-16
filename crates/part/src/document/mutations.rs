@@ -366,4 +366,30 @@ impl PartDocument {
         self.bump_generation();
         Ok(())
     }
+
+    /// Run a validated mutation over the part's 3D spatial sketches with parameter and ID access.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_part::PartDocument;
+    /// fn mutate(doc: &mut PartDocument) {
+    ///     let _ = doc.edit_spatial_sketches(|sketches, _params, _ids| Ok(sketches.spatial_sketches().len()));
+    /// }
+    /// ```
+    pub fn edit_spatial_sketches<R>(
+        &mut self,
+        f: impl FnOnce(
+            &mut oblikovati_sketch::DocumentSketches,
+            &oblikovati_parameters::ParameterSheet,
+            &mut oblikovati_foundation::RecipeIdAllocator,
+        ) -> Result<R, DomainError>,
+    ) -> Result<R, DomainError> {
+        let out = f(
+            &mut self.sketches,
+            &self.parameters,
+            self.base.reservations_mut(),
+        )?;
+        self.bump_generation();
+        Ok(out)
+    }
 }

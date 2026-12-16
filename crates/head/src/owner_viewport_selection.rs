@@ -27,6 +27,9 @@ impl_desktop_owner! {
         toggle: bool,
     ) -> Result<bool, String> {
         self.require_browser_document(document)?;
+        if let Some(changed) = self.pick_assembly_constraint_viewport(document, line)? {
+            return Ok(changed);
+        }
         if let Some(changed) = self.pick_helical_curve_point(document, line)? {
             return Ok(changed);
         }

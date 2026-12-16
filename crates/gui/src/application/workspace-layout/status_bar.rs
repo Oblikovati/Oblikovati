@@ -81,10 +81,21 @@ pub(crate) fn status_bar(
             let prompt_x = STATUS_LEFT_INSET + 2. * DOT_RADIUS + 7.;
             crate::widget_abi::cursor_position(ui, [prompt_x, y]);
             ui.text(&prompt);
+            crate::accessibility::record_current_window(
+                ui,
+                crate::GuiAccessibleRole::StatusBar,
+                &prompt,
+            );
             let mut prompt_right = prompt_x + ui.calc_text_size(&prompt)[0] + CELL_GAP;
             if let Some(badge) = update_badge {
                 crate::widget_abi::cursor_position(ui, [prompt_right, 2.]);
                 badge_clicked = ui.small_button(format!("{badge}##status-update-badge"));
+                crate::accessibility::record_last_item(
+                    ui,
+                    crate::GuiAccessibleRole::Button,
+                    badge,
+                    true,
+                );
                 prompt_right += ui.calc_text_size(badge)[0] + 18. + CELL_GAP;
             }
             if !home {

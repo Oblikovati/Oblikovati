@@ -264,20 +264,22 @@ impl DetailViewDialog {
         let mut open = true;
         let mut cancelled = false;
         Self::dockable_window(ui, "Detail View", &mut open).build(|| {
+            crate::accessibility::record_dialog(ui, "Detail View");
             ui.input_text("View Identifier", &mut self.identifier)
                 .build();
+            crate::accessibility::record_input(ui, "View Identifier", true);
             self.scale_combo(ui);
             ui.text("Style");
             for (idx, (label, _)) in STYLES.iter().enumerate() {
                 if idx > 0 {
                     ui.same_line();
                 }
-                ui.radio_button(label, &mut self.style, idx);
+                crate::accessibility::radio_button(ui, label, &mut self.style, idx, true);
             }
             ui.separator();
             self.fence_and_cutout_controls(ui);
             ui.separator();
-            if crate::widget_abi::button(ui, "Cancel", [80., 0.])
+            if crate::accessibility::button(ui, "Cancel", [80., 0.], true)
                 || (ui.is_window_focused() && ui.is_key_pressed_no_repeat(Key::Escape))
             {
                 cancelled = true;
@@ -307,15 +309,16 @@ impl DetailViewDialog {
         let mut confirm = false;
         let mut cancelled = false;
         Self::dockable_window(ui, "Detail View Properties", &mut open).build(|| {
+            crate::accessibility::record_dialog(ui, "Detail View Properties");
             self.fence_and_cutout_controls(ui);
             ui.separator();
-            if crate::widget_abi::button(ui, "OK", [80., 0.])
+            if crate::accessibility::button(ui, "OK", [80., 0.], true)
                 || (ui.is_window_focused() && ui.is_key_pressed_no_repeat(Key::Enter))
             {
                 confirm = true;
             }
             ui.same_line();
-            if crate::widget_abi::button(ui, "Cancel", [80., 0.])
+            if crate::accessibility::button(ui, "Cancel", [80., 0.], true)
                 || (ui.is_window_focused() && ui.is_key_pressed_no_repeat(Key::Escape))
             {
                 cancelled = true;
@@ -350,55 +353,67 @@ impl DetailViewDialog {
         ui.set_next_item_width(140.);
         if let Some(_combo) = ui.begin_combo("Scale", &self.scale_text) {
             for (label, value) in SCALE_PRESETS {
-                if ui
+                let picked = ui
                     .selectable_config(label)
                     .selected((self.scale - value).abs() < 1e-6)
-                    .build()
-                {
+                    .build();
+                crate::accessibility::record_list_item(ui, label, true);
+                if picked {
                     self.scale = value;
                     self.scale_text = label.into();
                 }
             }
         }
+        crate::accessibility::record_list_item(ui, "Scale", true);
     }
 
     fn fence_and_cutout_controls(&mut self, ui: &Ui) {
         ui.text("Fence Shape");
         let mut fence_idx = usize::from(self.fence_shape == DetailFenceShape::Rectangular);
-        if ui.radio_button("Circular", &mut fence_idx, 0) {
+        if crate::accessibility::radio_button(ui, "Circular", &mut fence_idx, 0, true) {
             self.fence_shape = DetailFenceShape::Circular;
         }
         ui.same_line();
-        if ui.radio_button("Rectangular", &mut fence_idx, 1) {
+        if crate::accessibility::radio_button(ui, "Rectangular", &mut fence_idx, 1, true) {
             self.fence_shape = DetailFenceShape::Rectangular;
         }
 
         ui.text("Cutout Shape");
         let mut cutout_idx = usize::from(self.cutout_shape == DetailCutoutShape::Smooth);
-        if ui.radio_button("Irregular", &mut cutout_idx, 0) {
+        if crate::accessibility::radio_button(ui, "Irregular", &mut cutout_idx, 0, true) {
             self.cutout_shape = DetailCutoutShape::Irregular;
             self.full_boundary = false;
             self.connection_line = false;
         }
         ui.same_line();
-        if ui.radio_button("Smooth", &mut cutout_idx, 1) {
+        if crate::accessibility::radio_button(ui, "Smooth", &mut cutout_idx, 1, true) {
             self.cutout_shape = DetailCutoutShape::Smooth;
         }
 
         ui.separator();
-        ui.checkbox("Attach Fence", &mut self.attach_fence);
+        crate::accessibility::checkbox(ui, "Attach Fence", &mut self.attach_fence, true);
 
         let smooth = self.cutout_shape == DetailCutoutShape::Smooth;
         let full_disabled = ui.begin_disabled(!smooth);
-        if ui.checkbox("Display Full Detail Boundary", &mut self.full_boundary)
-            && !self.full_boundary
+        if crate::accessibility::checkbox(
+            ui,
+            "Display Full Detail Boundary",
+            &mut self.full_boundary,
+            smooth,
+        ) && !self.full_boundary
         {
             self.connection_line = false;
         }
         drop(full_disabled);
 
-        let conn_disabled = ui.begin_disabled(!smooth || !self.full_boundary);
-        ui.checkbox("Display Connection Line", &mut self.connection_line);
+        let conn_enabled = smooth && self.full_boundary;
+        let conn_disabled = ui.begin_disabled(!conn_enabled);
+        crate::accessibility::checkbox(
+            ui,
+            "Display Connection Line",
+            &mut self.connection_line,
+            conn_enabled,
+        );
         drop(conn_disabled);
     }
 }

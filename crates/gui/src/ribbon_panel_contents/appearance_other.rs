@@ -29,7 +29,9 @@ pub(super) fn draw(
         }
         RibbonPanel::AssembleManage => assemble_manage((ui, origin, state, owners, actions)),
         RibbonPanel::AssemblyPattern => assembly_pattern((ui, origin, state, owners, actions)),
-        RibbonPanel::AssembleWorkFeatures => assemble_work_features(ui, origin, owners),
+        RibbonPanel::AssembleWorkFeatures => {
+            assemble_work_features((ui, origin, state, owners, actions))
+        }
         RibbonPanel::AssembleAppearance => single_command_button(
             ui,
             origin,
@@ -204,26 +206,43 @@ fn assemble_relationships((ui, origin, state, owners, actions): PanelEnv<'_, '_>
     }
     drop(disabled);
 }
-fn assemble_work_features(
-    ui: &Ui,
-    origin: [f32; 2],
-    owners: &crate::ribbon_panels::RibbonPanelOwners<'_>,
-) {
+fn assemble_work_features((ui, origin, state, owners, actions): PanelEnv<'_, '_>) {
     let icons = owners.icons;
+    let can_act = !owners.home_active && !state.transaction_open && state.document.is_some();
+    if cell_icon_button(ui, origin, icons, 0, "Plane", Glyph::WorkPlane, !can_act) {
+        actions.push(GuiShellAction::AssemblyConstraint(
+            crate::GuiAssemblyConstraintAction::AddWorkPlane {
+                base_plane: "YZ Plane".into(),
+                offset_mm: 0.0,
+            },
+        ));
+    }
     for (index, (label, glyph)) in [
-        ("Plane", Glyph::WorkPlane),
-        ("Axis", Glyph::WorkAxis),
-        ("Point", Glyph::WorkPoint),
-    ]
-    .into_iter()
-    .enumerate()
-    {
+        (1, ("Axis", Glyph::WorkAxis)),
+        (2, ("Point", Glyph::WorkPoint)),
+    ] {
         let (position, size) = icons.appearance.cell(index);
         icons.cursor(ui, origin, position);
         let disabled = ui.begin_disabled(true);
         icons.button(ui, label, glyph, size);
         unavailable_tooltip(ui);
         drop(disabled);
+    }
+    let ucs_action = GuiShellAction::Ucs(crate::GuiUcsAction::CreateAt {
+        origin: [0.0; 3],
+        x_dir: [1.0, 0.0, 0.0],
+        y_dir: [0.0, 1.0, 0.0],
+    });
+    if cell_icon_button(
+        ui,
+        origin,
+        icons,
+        3,
+        "UCS",
+        Glyph::WorkCoordinateSystem,
+        !ucs_action.enabled(state),
+    ) {
+        actions.push(ucs_action);
     }
 }
 pub(super) fn cell_icon_button(

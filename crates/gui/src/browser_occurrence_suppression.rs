@@ -82,6 +82,7 @@ impl OccurrenceSuppressionNotice {
         else {
             return;
         };
+        crate::accessibility::record_dialog(ui, TITLE);
         ui.text_colored(WARNING_COLOR, "!");
         ui.same_line();
         ui.text("Important!");
@@ -97,20 +98,19 @@ impl OccurrenceSuppressionNotice {
         ) {
             for choice in PromptFrequency::ALL {
                 let selected = choice == self.frequency;
-                if ui
-                    .selectable_config(frequency_label(choice))
-                    .selected(selected)
-                    .build()
-                {
+                let label = frequency_label(choice);
+                if ui.selectable_config(label).selected(selected).build() {
                     self.frequency = choice;
                 }
+                crate::accessibility::record_list_item(ui, label, true);
             }
         }
+        crate::accessibility::record_list_item(ui, frequency_label(self.frequency), true);
         ui.spacing();
         let _btn = ui.push_style_color(imgui::StyleColor::Button, PRIMARY_BTN);
         let _hover = ui.push_style_color(imgui::StyleColor::ButtonHovered, PRIMARY_BTN_HOVER);
         let _active = ui.push_style_color(imgui::StyleColor::ButtonActive, PRIMARY_BTN_ACTIVE);
-        let accepted = crate::widget_abi::button(ui, "OK", [80.0, 0.0]);
+        let accepted = crate::accessibility::button(ui, "OK", [80.0, 0.0], true);
         if accepted {
             if let Some(pending) = self.pending.take() {
                 actions.push(GuiShellAction::BrowserChoice {

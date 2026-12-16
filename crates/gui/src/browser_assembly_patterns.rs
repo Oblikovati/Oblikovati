@@ -22,6 +22,7 @@ pub(super) fn draw_component_patterns(
             .open_on_arrow(true)
             .default_open(false)
             .push();
+        crate::accessibility::record_tree_item(ui, &pattern.name, true);
         if ui.is_item_hovered() && ui.is_mouse_double_clicked(MouseButton::Left) {
             actions.push(GuiShellAction::AssemblyPattern(
                 GuiAssemblyPatternAction::OpenEdit(pattern.id),
@@ -46,7 +47,7 @@ fn pattern_context_menu(
         return;
     };
     let ready = !state.transaction_open;
-    if ui.menu_item_config("Edit").enabled(ready).build() {
+    if crate::accessibility::menu_item_enabled(ui, "Edit", ready) {
         actions.push(GuiShellAction::AssemblyPattern(
             GuiAssemblyPatternAction::OpenEdit(pattern.id),
         ));
@@ -55,6 +56,7 @@ fn pattern_context_menu(
         .selected(true)
         .enabled(false)
         .build();
+    crate::accessibility::record_list_item(ui, "Visibility", false);
 }
 
 fn draw_pattern_element(
@@ -72,6 +74,7 @@ fn draw_pattern_element(
         .then(|| ui.push_style_color(StyleColor::Text, ui.style_color(StyleColor::TextDisabled)));
     if element.independent {
         ui.selectable_config(&element.name).build();
+        crate::accessibility::record_tree_item(ui, &element.name, !element.suppressed);
         element_context_menu(ui, state, pattern_id, element, actions);
         return;
     }
@@ -80,6 +83,7 @@ fn draw_pattern_element(
         .open_on_arrow(true)
         .default_open(false)
         .push();
+    crate::accessibility::record_tree_item(ui, &element.name, !element.suppressed);
     element_context_menu(ui, state, pattern_id, element, actions);
     if let Some(_node) = token
         && let Some(occ) = &element.occurrence
@@ -108,12 +112,13 @@ fn element_context_menu(
     };
     let ready = !state.transaction_open;
     let suppress_enabled = ready && !element.independent;
-    if ui
+    let suppress_clicked = ui
         .menu_item_config("Suppress")
         .selected(element.suppressed)
         .enabled(suppress_enabled)
-        .build()
-    {
+        .build();
+    crate::accessibility::record_list_item(ui, "Suppress", suppress_enabled);
+    if suppress_clicked {
         actions.push(GuiShellAction::AssemblyPattern(
             GuiAssemblyPatternAction::SetElementSuppressed {
                 pattern_id,
@@ -122,18 +127,21 @@ fn element_context_menu(
             },
         ));
     }
-    if !element.suppressed
-        && ui
+    if !element.suppressed {
+        let ind_enabled = ready && !element.independent;
+        let ind_clicked = ui
             .menu_item_config("Independent")
             .selected(element.independent)
-            .enabled(ready && !element.independent)
-            .build()
-    {
-        actions.push(GuiShellAction::AssemblyPattern(
-            GuiAssemblyPatternAction::SetElementIndependent {
-                pattern_id,
-                element_index: element.index,
-            },
-        ));
+            .enabled(ind_enabled)
+            .build();
+        crate::accessibility::record_list_item(ui, "Independent", ind_enabled);
+        if ind_clicked {
+            actions.push(GuiShellAction::AssemblyPattern(
+                GuiAssemblyPatternAction::SetElementIndependent {
+                    pattern_id,
+                    element_index: element.index,
+                },
+            ));
+        }
     }
 }

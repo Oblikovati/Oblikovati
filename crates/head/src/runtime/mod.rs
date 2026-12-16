@@ -4,8 +4,11 @@
 //! and `DisplayHost` with zero kernel or legacy owner dependencies.
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+pub(crate) mod accessibility_legacy;
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 pub(crate) mod accessibility_ui;
 mod accessors;
+mod assembly_panels;
 pub mod display_host;
 mod document_camera;
 mod drawing_canvas;
@@ -21,6 +24,7 @@ pub(crate) mod native_automation;
 pub mod native_loop;
 pub(crate) mod part_select_other;
 pub mod scene_upload;
+mod sketch3d_panels;
 mod surfacing_panel;
 #[cfg(test)]
 mod tests;
@@ -103,9 +107,12 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     auto_update_check: bool,
     startup_update_checked: bool,
     updater: RuntimeUpdater,
+    assembly_viewport: oblikovati_gui::AssemblyViewportInteraction,
     drawing_canvas: oblikovati_gui::DrawingCanvasInteraction,
+    sketch3d_panels: oblikovati_gui::Sketch3DPanelInteraction,
     last_drawing_click: Option<([i32; 2], std::time::Instant)>,
     active_surfacing_panel: Option<oblikovati_gui::SurfacingPanelKind>,
+    accessible_widgets: Vec<oblikovati_gui::GuiAccessibleWidget>,
     producer_digest: express_producer::SharedProducerDigest,
 }
 
@@ -149,9 +156,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .unwrap_or(true),
             startup_update_checked: false,
             updater,
+            assembly_viewport: oblikovati_gui::AssemblyViewportInteraction::default(),
             drawing_canvas: oblikovati_gui::DrawingCanvasInteraction::default(),
+            sketch3d_panels: oblikovati_gui::Sketch3DPanelInteraction::default(),
             last_drawing_click: None,
             active_surfacing_panel: None,
+            accessible_widgets: Vec::new(),
             producer_digest,
         })
     }
@@ -307,6 +317,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.open_drawing_panel(kind, ToolLaunchMode::Create);
             return Ok(());
         }
+        if let Some(kind) = oblikovati_gui::AssemblyPanelKind::from_command_id(command_id) {
+            self.open_assembly_panel(kind, ToolLaunchMode::Create);
+            return Ok(());
+        }
+        if let Some(kind) = oblikovati_gui::Sketch3DPanelKind::from_command_id(command_id) {
+            self.open_sketch3d_panel(kind, ToolLaunchMode::Create);
+            return Ok(());
+        }
         if let Some(kind) = oblikovati_gui::SurfacingPanelKind::from_command_id(command_id) {
             self.open_surfacing_panel(kind, ToolLaunchMode::Create);
             return Ok(());
@@ -384,6 +402,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         )?;
         self.want_text_input = output.capture.text;
         self.popup_open = output.capture.popup;
+        self.accessible_widgets = output.accessible_widgets.clone();
         self.frames_rendered = self.frames_rendered.saturating_add(1);
         for event in &output.declarative_events {
             self.handle_gui_event(event);
@@ -409,12 +428,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ],
             focused: None,
             prompt: None,
-            ui_nodes: accessibility_ui::collect_runtime_ui_nodes(
-                &self.shell,
-                &self.browser_rows,
-                &self.status_message,
-                extent,
-            ),
+            ui_nodes: if !self.accessible_widgets.is_empty() {
+                accessibility_ui::collect_gui_widgets_ui_nodes(&self.accessible_widgets)
+            } else {
+                accessibility_legacy::collect_runtime_fallback_nodes(
+                    &self.shell,
+                    &self.browser_rows,
+                    &self.status_message,
+                    extent,
+                )
+            },
         }
     }
 

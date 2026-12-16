@@ -134,6 +134,7 @@ impl BaseViewModals {
         }
         center_dialog(ui, [820., 460.]);
         let _chooser = ui.begin_modal_popup(FILE_CHOOSER_TITLE)?;
+        crate::accessibility::record_dialog(ui, FILE_CHOOSER_TITLE);
         let types = FileTypeList::any();
         ui.columns(2, "base-view-file-chooser", true);
         ui.set_column_width(0, BROWSER_COLUMN_WIDTH);
@@ -172,6 +173,7 @@ impl BaseViewModals {
         }
         center_dialog(ui, [480., 170.]);
         let _popup = ui.begin_modal_popup(UNSAVED_WARNING_TITLE)?;
+        crate::accessibility::record_dialog(ui, UNSAVED_WARNING_TITLE);
         let name = self.unsaved_source_name.as_deref().unwrap_or("Part");
         ui.text_wrapped(format!(
             "The source document \"{name}\" has not been saved and must be saved before placing a drawing view."
@@ -179,12 +181,12 @@ impl BaseViewModals {
         ui.spacing();
         ui.separator();
         ui.spacing();
-        if crate::widget_abi::button(ui, "Save", [90., 0.]) {
+        if crate::accessibility::button(ui, "Save", [90., 0.], true) {
             ui.close_current_popup();
             return Some(UnsavedWarningDecision::Save);
         }
         ui.same_line();
-        if crate::widget_abi::button(ui, "Cancel", [90., 0.])
+        if crate::accessibility::button(ui, "Cancel", [90., 0.], true)
             || ui.is_key_pressed_no_repeat(imgui::Key::Escape)
         {
             ui.close_current_popup();
@@ -199,6 +201,7 @@ impl BaseViewModals {
         }
         center_dialog(ui, [480., 190.]);
         let _popup = ui.begin_modal_popup(DEPENDENT_WARNING_TITLE)?;
+        crate::accessibility::record_dialog(ui, DEPENDENT_WARNING_TITLE);
         let list = self.dependent_views.join(", ");
         ui.text_wrapped(format!(
             "Reorienting this base view will update dependent projected view(s): {list}."
@@ -206,12 +209,12 @@ impl BaseViewModals {
         ui.spacing();
         ui.separator();
         ui.spacing();
-        if crate::widget_abi::button(ui, "OK", [90., 0.]) {
+        if crate::accessibility::button(ui, "OK", [90., 0.], true) {
             ui.close_current_popup();
             return Some(DependentWarningDecision::Confirm);
         }
         ui.same_line();
-        if crate::widget_abi::button(ui, "Cancel", [90., 0.])
+        if crate::accessibility::button(ui, "Cancel", [90., 0.], true)
             || ui.is_key_pressed_no_repeat(imgui::Key::Escape)
         {
             ui.close_current_popup();
@@ -226,51 +229,79 @@ impl BaseViewModals {
         }
         center_dialog(ui, [520., 340.]);
         let _popup = ui.begin_modal_popup(FORMAT_TEXT_TITLE)?;
+        crate::accessibility::record_dialog(ui, FORMAT_TEXT_TITLE);
         ui.text("Text Formatting");
         ui.set_next_item_width(130.);
-        ui.combo_simple_string("Font", &mut self.format_font, &FONTS);
+        crate::accessibility::combo_simple_string(ui, "Font", &mut self.format_font, &FONTS, true);
         ui.same_line();
         ui.set_next_item_width(90.);
-        ui.combo_simple_string("Size", &mut self.format_size, &SIZES);
-        ui.checkbox("Bold", &mut self.format_bold);
+        crate::accessibility::combo_simple_string(ui, "Size", &mut self.format_size, &SIZES, true);
+        crate::accessibility::checkbox(ui, "Bold", &mut self.format_bold, true);
         ui.same_line();
-        ui.checkbox("Italic", &mut self.format_italic);
+        crate::accessibility::checkbox(ui, "Italic", &mut self.format_italic, true);
         ui.same_line();
-        ui.checkbox("Underline", &mut self.format_underline);
+        crate::accessibility::checkbox(ui, "Underline", &mut self.format_underline, true);
         ui.same_line();
         ui.set_next_item_width(90.);
-        ui.combo_simple_string(
+        crate::accessibility::combo_simple_string(
+            ui,
             "Justification",
             &mut self.format_justification,
             &JUSTIFICATIONS,
+            true,
         );
         ui.separator();
         ui.text("Properties");
         ui.set_next_item_width(140.);
-        ui.combo_simple_string("Type", &mut self.format_prop_type, &PROPERTY_TYPES);
+        crate::accessibility::combo_simple_string(
+            ui,
+            "Type",
+            &mut self.format_prop_type,
+            &PROPERTY_TYPES,
+            true,
+        );
         ui.same_line();
         ui.set_next_item_width(130.);
-        ui.combo_simple_string("Source", &mut self.format_prop_source, &PROPERTY_SOURCES);
+        crate::accessibility::combo_simple_string(
+            ui,
+            "Source",
+            &mut self.format_prop_source,
+            &PROPERTY_SOURCES,
+            true,
+        );
         ui.set_next_item_width(140.);
-        ui.combo_simple_string("Property", &mut self.format_prop_name, &VIEW_PROPERTIES);
+        crate::accessibility::combo_simple_string(
+            ui,
+            "Property",
+            &mut self.format_prop_name,
+            &VIEW_PROPERTIES,
+            true,
+        );
         ui.same_line();
         ui.set_next_item_width(80.);
-        ui.combo_simple_string("Precision", &mut self.format_precision, &PRECISIONS);
+        crate::accessibility::combo_simple_string(
+            ui,
+            "Precision",
+            &mut self.format_precision,
+            &PRECISIONS,
+            true,
+        );
         ui.same_line();
-        if crate::widget_abi::button(ui, "Add Parameter", [0., 0.]) {
+        if crate::accessibility::button(ui, "Add Parameter", [0., 0.], true) {
             let token = VIEW_PROPERTIES[self.format_prop_name];
             self.format_draft.push_str(&format!("<{token}>"));
         }
         ui.separator();
         ui.input_text_multiline("##format-text-body", &mut self.format_draft, [-1., 100.])
             .build();
+        crate::accessibility::record_input(ui, "Format Text Body", true);
         ui.spacing();
-        if crate::widget_abi::button(ui, "OK", [90., 0.]) {
+        if crate::accessibility::button(ui, "OK", [90., 0.], true) {
             ui.close_current_popup();
             return Some(Some(self.format_draft.clone()));
         }
         ui.same_line();
-        if crate::widget_abi::button(ui, "Cancel", [90., 0.])
+        if crate::accessibility::button(ui, "Cancel", [90., 0.], true)
             || ui.is_key_pressed_no_repeat(imgui::Key::Escape)
         {
             ui.close_current_popup();

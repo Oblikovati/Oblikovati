@@ -2,11 +2,13 @@
 //! Unit & headless integration tests for `DesktopRuntime`, `DisplayHost`, scene upload,
 //! keyboard routing, Model Browser unified edit, `AccessKit`, and zero-Martensite isolation.
 
+mod assembly_panels_tests;
 mod camera_tests;
 mod drawing_canvas_tests;
 mod express_producer_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod native_loop_tests;
+mod sketch3d_panels_tests;
 mod surfacing_panel_tests;
 mod updater_wire_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]

@@ -83,6 +83,7 @@ pub(super) fn run_sheet_modal(
     let Some(_popup) = ui.begin_modal_popup(title) else {
         return false;
     };
+    crate::accessibility::record_dialog(ui, title);
     let mut open = true;
     body(&mut open);
     open
@@ -95,14 +96,18 @@ pub(super) fn draw_sheet_modal_footer(
     on_confirm: impl FnOnce(),
 ) {
     let disabled = ui.begin_disabled(!can_confirm);
-    if ui.button_with_size("OK", [88.0, 0.0]) {
+    let ok_clicked = ui.button_with_size("OK", [88.0, 0.0]);
+    crate::accessibility::record_button(ui, "OK", can_confirm);
+    if ok_clicked {
         on_confirm();
         *open = false;
         ui.close_current_popup();
     }
     drop(disabled);
     ui.same_line();
-    if ui.button_with_size("Cancel", [88.0, 0.0]) || ui.is_key_pressed_no_repeat(Key::Escape) {
+    let cancel_clicked = ui.button_with_size("Cancel", [88.0, 0.0]);
+    crate::accessibility::record_button(ui, "Cancel", true);
+    if cancel_clicked || ui.is_key_pressed_no_repeat(Key::Escape) {
         *open = false;
         ui.close_current_popup();
     }

@@ -176,6 +176,7 @@ fn a11y_tree_parsing_widget_lookup_and_text_collection_work_deterministically() 
         name: "Hidden".into(),
         role: "panel".into(),
         bounds: Some([0, 0, 0, 10]),
+        enabled: true,
     };
     assert_eq!(empty_bounds.center(), None);
     assert_eq!(
@@ -252,116 +253,186 @@ fn step_binding_diagnostic_verifies_real_compiled_cucumber_bindings() {
 }
 
 #[test]
-fn bdd_run_report_aggregates_targets_and_writes_source_revision_and_cucumber_json() {
-    use crate::report::{
-        BddRunReport, BddRunReportInput, BddScenarioOutcome, read_pinned_snapshot_commit,
-        write_bdd_run_report, write_cucumber_json, write_source_revision,
-    };
+fn source_revision_captures_real_git_state_and_matches_evidence_schema() {
+    use crate::report::{CheckoutRevisionState, inspect_checkout_revision, write_source_revision};
     let tmp = tempfile::tempdir().unwrap();
-    let mut first_ledger = InputProvenanceLedger::new(true);
-    first_ledger
-        .record("x11_click(10,20)", InputChannelProvenance::NativeOsX11XTest)
-        .unwrap();
-    let mut second_ledger = InputProvenanceLedger::new(true);
-    second_ledger
-        .record(
-            "x11_scroll(10,20,1)",
-            InputChannelProvenance::NativeOsX11XTest,
-        )
-        .unwrap();
-    let mut aggregate = BddRunReport::new(BddRunReportInput {
-        area: BddArea::Drawing,
-        feature_path: Path::new("features/drawing"),
-        scenario_filter: None,
-        passed_steps: 0,
-        failed_steps: 0,
-        skipped_steps: 0,
-        parsing_errors: 0,
-        binary_path: Path::new("/usr/bin/oblikovati"),
-        provenance_entries: Vec::new(),
-    });
-    let r1 = BddRunReport::new(BddRunReportInput {
-        area: BddArea::Drawing,
-        feature_path: Path::new("features/drawing/sheets/sheets.feature"),
-        scenario_filter: Some("Add a new sheet"),
-        passed_steps: 4,
-        failed_steps: 0,
-        skipped_steps: 0,
-        parsing_errors: 0,
-        binary_path: Path::new("/usr/bin/oblikovati"),
-        provenance_entries: first_ledger.entries().to_vec(),
-    });
-    let r2 = BddRunReport::new(BddRunReportInput {
-        area: BddArea::Drawing,
-        feature_path: Path::new("features/drawing/views/views.feature"),
-        scenario_filter: Some("Place base view"),
-        passed_steps: 5,
-        failed_steps: 0,
-        skipped_steps: 0,
-        parsing_errors: 0,
-        binary_path: Path::new("/usr/bin/oblikovati"),
-        provenance_entries: second_ledger.entries().to_vec(),
-    });
-    aggregate.merge_target(&r1);
-    aggregate.merge_target(&r2);
-    assert_eq!(aggregate.passed_steps, 9);
-    assert_eq!(aggregate.provenance_entries.len(), 2);
-    assert!(aggregate.passed());
+    let repo = tmp.path().join("repo");
+    std::fs::create_dir_all(&repo).unwrap();
+    let run_git = |args: &[&str]| {
+        let status = std::process::Command::new("git")
+            .arg("-C")
+            .arg(&repo)
+            .args(args)
+            .status()
+            .expect("spawn git");
+        assert!(status.success(), "git {args:?} failed");
+    };
+    run_git(&["init", "-q"]);
+    run_git(&["config", "user.email", "test@example.com"]);
+    run_git(&["config", "user.name", "Test User"]);
+    std::fs::write(repo.join("sample.feature"), "Feature: Sample\n").unwrap();
+    run_git(&["add", "sample.feature"]);
+    run_git(&["commit", "-q", "-m", "initial"]);
 
-    let summary_path = write_bdd_run_report(tmp.path(), &aggregate).unwrap();
-    assert!(summary_path.is_file());
+    let before = inspect_checkout_revision(&repo);
+    assert_eq!(before.root, repo);
+    assert_eq!(before.commit.as_deref().map(str::len), Some(40));
+    assert_eq!(before.dirty, Some(false));
 
-    let commit = read_pinned_snapshot_commit();
-    assert_eq!(commit.len(), 40);
-    let rev_path = write_source_revision(
-        tmp.path(),
-        BddArea::Drawing,
-        Path::new("/scenario"),
-        &commit,
+    let clean_path = write_source_revision(tmp.path(), &before, &before, false).unwrap();
+    let clean_json: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(clean_path).unwrap()).unwrap();
+    assert_eq!(clean_json["source_changed"], false);
+    assert_eq!(
+        clean_json["before"]["commit"],
+        before.commit.as_deref().unwrap()
+    );
+    assert_eq!(clean_json["before"]["dirty"], false);
+    assert_eq!(
+        clean_json["after"]["commit"],
+        before.commit.as_deref().unwrap()
+    );
+    assert_eq!(clean_json["after"]["dirty"], false);
+    assert_eq!(
+        clean_json["before"]["root"],
+        repo.to_string_lossy().as_ref()
+    );
+    assert_eq!(clean_json["after"]["root"], clean_json["before"]["root"]);
+
+    std::fs::write(repo.join("untracked.txt"), "dirty").unwrap();
+    let after = inspect_checkout_revision(&repo);
+    assert_eq!(after.dirty, Some(true));
+    assert_ne!(before, after);
+    let dirty_path = write_source_revision(tmp.path(), &before, &after, true).unwrap();
+    let dirty_json: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(dirty_path).unwrap()).unwrap();
+    assert_eq!(dirty_json["source_changed"], true);
+    assert_eq!(dirty_json["after"]["dirty"], true);
+
+    let unversioned = inspect_checkout_revision(tmp.path());
+    assert_eq!(
+        unversioned,
+        CheckoutRevisionState {
+            root: tmp.path().to_path_buf(),
+            commit: None,
+            dirty: None,
+        }
+    );
+}
+
+#[test]
+fn cucumber_tee_writers_emit_real_cucumber_json_and_junit_xml() {
+    use std::sync::{Arc, Mutex};
+    let tmp = tempfile::tempdir().unwrap();
+    let feature_path = tmp.path().join("real_report.feature");
+    std::fs::write(
+        &feature_path,
+        concat!(
+            "Feature: Real Cucumber JSON output\n",
+            "  Background:\n",
+            "    Given no physical-property update has been requested for the body since this document instance was opened\n",
+            "\n",
+            "  Scenario: Emit real steps and hooks\n",
+            "    When the user chooses Properties\n",
+        ),
     )
     .unwrap();
-    let rev_json: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(rev_path).unwrap()).unwrap();
-    assert_eq!(rev_json["area"], "drawing");
-    assert_eq!(rev_json["snapshot_commit"], commit);
-    assert_eq!(rev_json["source_changed"], false);
+    let report_dir = tmp.path().join("reports");
+    let provenance_err = Arc::new(Mutex::new(None));
+    let recorded_provenance = Arc::new(Mutex::new(Vec::new()));
+    let targets = vec![(feature_path.clone(), "Emit real steps and hooks".to_owned())];
+    let stats = crate::run_cucumber_targets(
+        &feature_path,
+        &targets,
+        None,
+        Some(&report_dir),
+        &provenance_err,
+        &recorded_provenance,
+    )
+    .expect("run cucumber with tee writers");
+    assert!(!stats.execution_has_failed);
+    assert_eq!(stats.passed_steps, 2);
 
-    let outcomes = vec![
-        BddScenarioOutcome {
-            feature_path: "features/drawing/sheets/sheets.feature".into(),
-            scenario_name: "Add a new sheet".into(),
-            passed_steps: 4,
-            failed_steps: 0,
-            skipped_steps: 0,
-            parsing_errors: 0,
-        },
-        BddScenarioOutcome {
-            feature_path: "features/drawing/views/views.feature".into(),
-            scenario_name: "Place base view".into(),
-            passed_steps: 5,
-            failed_steps: 0,
-            skipped_steps: 0,
-            parsing_errors: 0,
-        },
-    ];
-    let cuc_path = write_cucumber_json(tmp.path(), BddArea::Drawing, &outcomes).unwrap();
-    let cuc_json: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(cuc_path).unwrap()).unwrap();
-    assert_eq!(cuc_json.as_array().unwrap().len(), 2);
-    assert_eq!(cuc_json[0]["elements"][0]["name"], "Add a new sheet");
-    assert_eq!(
-        cuc_json[0]["elements"][0]["steps"]
-            .as_array()
+    let cuc_raw = std::fs::read_to_string(report_dir.join("cucumber.json")).unwrap();
+    let cuc_json: serde_json::Value = serde_json::from_str(&cuc_raw).unwrap();
+    let features = cuc_json.as_array().expect("cucumber.json array");
+    assert_eq!(features.len(), 1);
+    assert!(
+        features[0]["uri"]
+            .as_str()
             .unwrap()
-            .len(),
-        4
+            .ends_with("real_report.feature")
     );
+    let elements = features[0]["elements"].as_array().unwrap();
+    assert_eq!(elements.len(), 2);
+    assert_eq!(elements[0]["type"], "background");
+    assert_eq!(elements[0]["steps"][0]["keyword"], "Given ");
+    assert_eq!(elements[0]["steps"][0]["line"], 3);
+    assert_eq!(elements[0]["steps"][0]["result"]["status"], "passed");
+    assert_eq!(elements[1]["type"], "scenario");
+    assert_eq!(elements[1]["name"], "Emit real steps and hooks");
+    assert_eq!(elements[1]["line"], 5);
+    assert_eq!(elements[1]["steps"][0]["keyword"], "When ");
     assert_eq!(
-        cuc_json[1]["elements"][0]["steps"]
-            .as_array()
+        elements[1]["steps"][0]["name"],
+        "the user chooses Properties"
+    );
+    assert_eq!(elements[1]["steps"][0]["line"], 6);
+    assert_eq!(elements[1]["steps"][0]["result"]["status"], "passed");
+    let after_hooks = elements[1]["after"].as_array().expect("after hooks");
+    assert!(!after_hooks.is_empty());
+    assert_eq!(after_hooks[0]["result"]["status"], "passed");
+
+    let junit_raw = std::fs::read_to_string(report_dir.join("junit.xml")).unwrap();
+    assert!(junit_raw.contains("Emit real steps and hooks"));
+}
+
+#[test]
+fn cross_platform_input_scripts_and_a11y_probes_cover_win32_and_macos() {
+    use crate::{
+        a11y::probe_scripts_present,
+        input_actions::{KEYSYM_CONTROL_L, KEYSYM_RETURN},
+        input_platform::PointerAction,
+        input_platform_scripts::{
+            macos_scripts::{
+                macos_drag_script, macos_key_combo_script, macos_keycode, macos_pointer_script,
+                macos_scroll_script,
+            },
+            win32_scripts::{
+                win32_drag_script, win32_key_combo_script, win32_pointer_script,
+                win32_scroll_script, win32_vk_code,
+            },
+        },
+    };
+    assert!(InputChannelProvenance::NativeOsWin32.is_native_os());
+    assert!(InputChannelProvenance::NativeOsMacOsQuartz.is_native_os());
+    assert_eq!(probe_scripts_present(), (true, true, true));
+
+    assert!(win32_pointer_script(PointerAction::Click, [10, 20]).contains("SetCursorPos(10,20)"));
+    assert!(win32_pointer_script(PointerAction::DoubleClick, [10, 20]).contains("Start-Sleep"));
+    assert!(win32_pointer_script(PointerAction::RightClick, [10, 20]).contains("mouse_event(8"));
+    assert!(win32_scroll_script([10, 20], 2).contains("240"));
+    assert!(win32_drag_script([0, 0], [10, 10], 2).contains("SetCursorPos(10,10)"));
+    assert_eq!(win32_vk_code(KEYSYM_RETURN).unwrap(), 0x0D);
+    assert!(
+        win32_key_combo_script(&[KEYSYM_CONTROL_L], b'z' as u32)
             .unwrap()
-            .len(),
-        5
+            .contains("keybd_event(90")
+    );
+
+    assert!(macos_pointer_script(PointerAction::Click, [10, 20]).contains("kCGEventLeftMouseDown"));
+    assert!(macos_pointer_script(PointerAction::DoubleClick, [10, 20]).contains("i<=2"));
+    assert!(
+        macos_pointer_script(PointerAction::RightClick, [10, 20])
+            .contains("kCGEventRightMouseDown")
+    );
+    assert!(macos_scroll_script([10, 20], -3).contains("CGEventCreateScrollWheelEvent"));
+    assert!(macos_drag_script([0, 0], [10, 10], 2).contains("kCGEventLeftMouseDragged"));
+    assert_eq!(macos_keycode(KEYSYM_RETURN).unwrap(), 36);
+    assert!(
+        macos_key_combo_script(&[KEYSYM_CONTROL_L], b'z' as u32)
+            .unwrap()
+            .contains("CGEventCreateKeyboardEvent(null,6,true)")
     );
 }
 
@@ -380,12 +451,14 @@ fn bdd_world_widget_helpers_fail_closed_without_process_and_validate_bounds() {
         name: "OK".into(),
         role: "push button".into(),
         bounds: Some([10, 20, 40, 20]),
+        enabled: true,
     };
     assert_eq!(widget_center(&ok, "OK").unwrap(), [30, 30]);
     let missing = A11yNode {
         name: "Hidden".into(),
         role: "panel".into(),
         bounds: None,
+        enabled: true,
     };
     assert!(widget_center(&missing, "Hidden").is_err());
 }

@@ -266,3 +266,31 @@ fn fixed_point_drag_and_cancellation_do_not_push_history() {
         [4., 0.]
     );
 }
+
+#[test]
+fn sketch_scale_preview_and_commit_scales_line_endpoints() {
+    let (mut session, sketch) = session_with_sketch(horizontal_line_sketch());
+    let opts = oblikovati_session::SketchScaleOptions {
+        relax_dimensions: true,
+        ..Default::default()
+    };
+    let line = [SketchEntityId(10)];
+    let preview = session
+        .preview_sketch_scale(sketch, &line, [0., 0.], 2.0, &opts)
+        .expect("preview sketch scale");
+    assert_eq!(preview.members, line);
+    let committed = session
+        .scale_sketch_entities(sketch, &line, [0., 0.], 2.0, &opts)
+        .expect("commit sketch scale");
+    assert_eq!(committed, vec![SketchEntityId(1), SketchEntityId(2)]);
+    let p2 = session
+        .snapshot()
+        .sketches
+        .get(sketch)
+        .unwrap()
+        .geometry()
+        .point(SketchEntityId(2))
+        .unwrap()
+        .position;
+    assert!((p2[0] - 8.0).abs() < 1e-6);
+}
