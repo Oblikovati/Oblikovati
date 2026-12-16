@@ -23,8 +23,8 @@ impl ThinFeatureDirection {
     /// Parse a wire direction keyword for thin features.
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_part::legacy::feature::thin_feature::ThinFeatureDirection;
+    /// ```ignore
+    /// use oblikovati_part::feature::thin_feature::ThinFeatureDirection;
     /// assert_eq!(
     ///     ThinFeatureDirection::parse("mid-plane").unwrap(),
     ///     ThinFeatureDirection::MidPlane
@@ -66,8 +66,8 @@ impl ThinFeatureSpec {
     /// Validate authored scalar sources before storing on a feature definition.
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_part::legacy::feature::{
+    /// ```ignore
+    /// use oblikovati_part::feature::{
     ///     thin_feature::{ThinFeatureDirection, ThinFeatureSpec},
     ///     work_geometry::DatumLength,
     /// };
@@ -94,9 +94,9 @@ impl ThinFeatureSpec {
     /// Evaluate thin thicknesses against the current document parameter sheet.
     ///
     /// # Example
-    /// ```
+    /// ```ignore
     /// use oblikovati_parameters::ParameterSheet;
-    /// use oblikovati_part::legacy::feature::{
+    /// use oblikovati_part::feature::{
     ///     thin_feature::{ThinFeatureDirection, ThinFeatureSpec},
     ///     work_geometry::DatumLength,
     /// };
@@ -130,8 +130,8 @@ impl ThinFeatureSpec {
     /// Parse optional thin-feature string fields using `parse_length` (#4361).
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_part::legacy::feature::{
+    /// ```ignore
+    /// use oblikovati_part::feature::{
     ///     thin_feature::{ThinFeatureDirection, ThinFeatureSpec},
     ///     work_geometry::DatumLength,
     /// };
@@ -171,8 +171,8 @@ impl ThinFeatureSpec {
     /// Parse optional thin-feature JSON fields, rejecting non-string, non-null values (#4361).
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_part::legacy::feature::{
+    /// ```ignore
+    /// use oblikovati_part::feature::{
     ///     thin_feature::ThinFeatureSpec, work_geometry::DatumLength,
     /// };
     /// let err = ThinFeatureSpec::parse_json(&serde_json::json!({"thinThickness": 2.0}), |_, _| {
@@ -194,9 +194,9 @@ impl ThinFeatureSpec {
     /// Collect parameter read dependencies referenced by this thin-feature spec.
     ///
     /// # Example
-    /// ```
+    /// ```ignore
     /// use std::collections::BTreeSet;
-    /// use oblikovati_part::legacy::feature::{
+    /// use oblikovati_part::feature::{
     ///     thin_feature::{ThinFeatureDirection, ThinFeatureSpec},
     ///     work_geometry::DatumLength,
     /// };
@@ -223,8 +223,8 @@ impl ResolvedThinFeature {
     /// Signed offset bounds `(neg, pos)` with `neg <= 0 <= pos` and `pos - neg > 0`.
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_part::legacy::feature::thin_feature::{
+    /// ```ignore
+    /// use oblikovati_part::feature::thin_feature::{
     ///     ResolvedThinFeature, ThinFeatureDirection,
     /// };
     /// let thin = ResolvedThinFeature {

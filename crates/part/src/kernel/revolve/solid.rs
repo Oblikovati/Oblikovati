@@ -72,7 +72,7 @@ struct RevolveSpan {
 /// # Example
 /// ```ignore
 /// let candidate = build_revolve(input, policy)?;
-/// ```
+/// ```ignore
 pub fn build_revolve(
     input: ResolvedSketchRevolve<'_>,
     policy: PrismResolutionPolicy,
@@ -98,7 +98,7 @@ pub fn build_revolve(
 /// # Example
 /// ```ignore
 /// let candidate = build_surface_revolve(input, policy)?;
-/// ```
+/// ```ignore
 pub fn build_surface_revolve(
     input: ResolvedSketchRevolve<'_>,
     policy: PrismResolutionPolicy,

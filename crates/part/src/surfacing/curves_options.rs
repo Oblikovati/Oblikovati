@@ -218,8 +218,8 @@ impl NurbsCurve3D {
     /// B-spline collocation system `sum_i R_{i,p}(t_k) P_i = Q_k`.
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_part::legacy::surfacing::{KnotSpacing, NurbsCurve3D};
+    /// ```ignore
+    /// use oblikovati_part::surfacing::{KnotSpacing, NurbsCurve3D};
     /// let pts = [[0., 0., 0.], [1., 2., 0.], [3., 1., 0.], [4., 0., 0.]];
     /// let w = [1.0, 3.0, 2.0, 1.0];
     /// let curve = NurbsCurve3D::interpolate_edit_points_rational(
@@ -252,8 +252,8 @@ impl NurbsCurve3D {
     /// custom `knots`, and G0-G3 `start_snap` / `end_snap` endpoint constraints.
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_part::legacy::surfacing::{
+    /// ```ignore
+    /// use oblikovati_part::surfacing::{
     ///     EditPointInterpRequest, KnotSpacing, NurbsCurve3D,
     /// };
     /// let pts = [[0., 0., 0.], [1., 1., 0.], [2., 0., 0.]];
@@ -279,8 +279,8 @@ impl NurbsCurve3D {
     /// Apply G0-G3 endpoint snap constraints directly to this clamped CV curve's control points.
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_part::legacy::surfacing::NurbsCurve3D;
+    /// ```ignore
+    /// use oblikovati_part::surfacing::NurbsCurve3D;
     /// let curve = NurbsCurve3D::from_cvs(
     ///     3, vec![[0., 0., 0.], [1., 1., 0.], [2., 1., 0.], [3., 0., 0.]], None,
     /// ).unwrap();

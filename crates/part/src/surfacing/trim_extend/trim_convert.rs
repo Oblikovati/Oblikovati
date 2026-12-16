@@ -19,7 +19,7 @@ const DOMAIN_TOL: f64 = 1e-9;
 /// Example:
 /// ```ignore
 /// let sub = trim_convert_uv_region(&patch, 0.2, 0.8, 0.25, 0.75)?;
-/// ```
+/// ```ignore
 pub fn trim_convert_uv_region(
     patch: &NurbsSurfacePatch,
     u_min: f64,

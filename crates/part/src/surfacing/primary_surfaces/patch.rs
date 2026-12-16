@@ -38,7 +38,7 @@ impl NurbsSurfacePatch {
     /// Example:
     /// ```ignore
     /// let patch = NurbsSurfacePatch::new(1, 1, vec![0.0, 0.0, 1.0, 1.0], vec![0.0, 0.0, 1.0, 1.0], grid, None)?;
-    /// ```
+    /// ```ignore
     pub fn new(
         u_degree: usize,
         v_degree: usize,

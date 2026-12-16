@@ -11,7 +11,7 @@ use std::{marker::PhantomData, rc::Rc};
 /// ```compile_fail
 /// fn require_send<T: Send>() {}
 /// require_send::<crate::kernel::ReleaseProbeSnapshot>();
-/// ```
+/// ```ignore
 pub struct ReleaseProbeSnapshot {
     shape: Shape,
     extents: [f64; 3],

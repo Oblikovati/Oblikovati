@@ -34,7 +34,7 @@ impl SurfacingFeatureDefinition {
     /// fn check_reads(def: &SurfacingFeatureDefinition) {
     ///     let _footprint = def.reads();
     /// }
-    /// ```
+    /// ```ignore
     pub fn reads(&self) -> FeatureReadFootprint {
         let refs = &self.recipe.input_refs;
         let mut keys = BTreeSet::new();
@@ -66,7 +66,7 @@ impl SurfacingFeatureDefinition {
     /// fn bind(def: SurfacingFeatureDefinition, snap: &DocumentSnapshot) -> SurfacingFeatureDefinition {
     ///     def.with_bound_ids(snap)
     /// }
-    /// ```
+    /// ```ignore
     pub fn with_bound_ids(self, snapshot: &DocumentSnapshot) -> Self {
         let mut recipe = (*self.recipe).clone();
         recipe.input_refs.bind_ids(snapshot);
@@ -87,7 +87,7 @@ impl SurfacingFeatureDefinition {
     /// fn target_id(def: &SurfacingFeatureDefinition) {
     ///     let _ = def.in_place_target_feature_id();
     /// }
-    /// ```
+    /// ```ignore
     pub fn in_place_target_feature_id(&self) -> Option<FeatureId> {
         if !self.operation().is_in_place_edit() {
             return None;
@@ -105,7 +105,7 @@ impl SurfacingFeatureDefinition {
     /// fn target_name(def: &SurfacingFeatureDefinition) -> Option<&str> {
     ///     def.in_place_target_feature_name()
     /// }
-    /// ```
+    /// ```ignore
     pub fn in_place_target_feature_name(&self) -> Option<&str> {
         if !self.operation().is_in_place_edit() {
             return None;
@@ -151,7 +151,7 @@ impl SurfacingFeatureDefinition {
     /// fn replay(def: &SurfacingFeatureDefinition, snap: &DocumentSnapshot) {
     ///     let _ = def.resolve_with_snapshot(snap, None);
     /// }
-    /// ```
+    /// ```ignore
     pub fn resolve_with_snapshot<S: crate::eval_source::PartEvalSource + ?Sized>(
         &self,
         snapshot: &S,

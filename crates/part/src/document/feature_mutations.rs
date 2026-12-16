@@ -41,7 +41,8 @@ impl PartDocument {
     ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_part::{PartDocument, PartFeatureDefinition, legacy::feature::FeatureId};
+    /// use oblikovati_foundation::DatumFeatureId as FeatureId;
+    /// use oblikovati_part::{PartDocument, PartFeatureDefinition};
     /// fn edit(doc: &mut PartDocument, id: FeatureId, def: PartFeatureDefinition) {
     ///     let _ = doc.replace_feature(id, def);
     /// }
@@ -65,7 +66,8 @@ impl PartDocument {
     ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_part::{PartDocument, legacy::feature::FeatureId};
+    /// use oblikovati_foundation::DatumFeatureId as FeatureId;
+    /// use oblikovati_part::PartDocument;
     /// fn remove(doc: &mut PartDocument, id: FeatureId) {
     ///     let _ = doc.delete_feature(id);
     /// }
@@ -104,7 +106,8 @@ impl PartDocument {
     ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_part::{PartDocument, legacy::feature::FeatureId};
+    /// use oblikovati_foundation::DatumFeatureId as FeatureId;
+    /// use oblikovati_part::PartDocument;
     /// fn check(doc: &PartDocument, id: FeatureId) {
     ///     let _suppressed = doc.feature_suppressed(id);
     /// }
@@ -127,7 +130,8 @@ impl PartDocument {
     ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_part::{PartDocument, legacy::feature::FeatureId};
+    /// use oblikovati_foundation::DatumFeatureId as FeatureId;
+    /// use oblikovati_part::PartDocument;
     /// fn toggle(doc: &mut PartDocument, id: FeatureId) {
     ///     let _ = doc.set_suppressed(id, true);
     /// }
@@ -166,7 +170,8 @@ impl PartDocument {
     ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_part::{PartDocument, legacy::feature::FeatureId};
+    /// use oblikovati_foundation::DatumFeatureId as FeatureId;
+    /// use oblikovati_part::PartDocument;
     /// fn move_feature(doc: &mut PartDocument, id: FeatureId) {
     ///     let _ = doc.reorder_feature(id, 0);
     /// }
@@ -236,7 +241,8 @@ impl PartDocument {
     ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_part::{PartDocument, legacy::feature::FeatureId};
+    /// use oblikovati_foundation::DatumFeatureId as FeatureId;
+    /// use oblikovati_part::PartDocument;
     /// fn rename(doc: &mut PartDocument, id: FeatureId) {
     ///     let _ = doc.rename_feature(id, "BossExtrude");
     /// }
@@ -253,7 +259,8 @@ impl PartDocument {
     ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_part::{PartDocument, legacy::feature::FeatureId};
+    /// use oblikovati_foundation::DatumFeatureId as FeatureId;
+    /// use oblikovati_part::PartDocument;
     /// fn hide(doc: &mut PartDocument, id: FeatureId) {
     ///     let _ = doc.set_datum_visible(id, false);
     /// }

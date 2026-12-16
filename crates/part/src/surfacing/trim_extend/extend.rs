@@ -46,7 +46,7 @@ pub enum ExtendMode {
 /// Example:
 /// ```ignore
 /// let extended = extend_surface_edge(&patch, SurfaceBoundaryEdge::UMax, 3.0, ExtendMode::Linear)?;
-/// ```
+/// ```ignore
 pub fn extend_surface_edge(
     patch: &NurbsSurfacePatch,
     edge_side: SurfaceBoundaryEdge,

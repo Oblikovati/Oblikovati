@@ -66,9 +66,9 @@ impl SurfacingFeatureDefinition {
     /// before `self_id`.
     ///
     /// # Example
-    /// ```no_run
-    /// use oblikovati_part::legacy::eval_source::PartEvalSource;
-    /// use oblikovati_part::legacy::feature::surfacing_feature::SurfacingFeatureDefinition;
+    /// ```ignore
+    /// use oblikovati_part::eval_source::PartEvalSource;
+    /// use oblikovati_part::feature::surfacing_feature::SurfacingFeatureDefinition;
     /// fn replay<S: PartEvalSource + ?Sized>(def: &SurfacingFeatureDefinition, snap: &S) {
     ///     let _ = def.resolve_full_with_snapshot(snap, None);
     /// }

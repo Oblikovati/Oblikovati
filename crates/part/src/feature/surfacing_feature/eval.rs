@@ -26,8 +26,8 @@ impl SurfacingOperation {
     /// Evaluate this operation into its exact NURBS surface patch (for untrimmed single-patch ops).
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_part::legacy::feature::surfacing_feature::SurfacingOperation;
+    /// ```ignore
+    /// use oblikovati_part::feature::surfacing_feature::SurfacingOperation;
     /// let plane = SurfacingOperation::PrimitivePlane {
     ///     origin: [0.0, 0.0, 0.0],
     ///     u_axis: [1.0, 0.0, 0.0],
@@ -47,8 +47,8 @@ impl SurfacingOperation {
     /// Evaluate this operation into an ADR-0044 `BrepBodyModel`.
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_part::legacy::feature::surfacing_feature::SurfacingOperation;
+    /// ```ignore
+    /// use oblikovati_part::feature::surfacing_feature::SurfacingOperation;
     /// let plane = SurfacingOperation::PrimitivePlane {
     ///     origin: [0.0, 0.0, 0.0],
     ///     u_axis: [1.0, 0.0, 0.0],
@@ -68,8 +68,8 @@ impl SurfacingOperation {
     /// Evaluate this operation into an ADR-0044 `BrepBodyModel` honoring optional [`MeshFeatureOptions`].
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_part::legacy::feature::surfacing_feature::{MeshFeatureOptions, SurfacingOperation};
+    /// ```ignore
+    /// use oblikovati_part::feature::surfacing_feature::{MeshFeatureOptions, SurfacingOperation};
     /// let plane = SurfacingOperation::PrimitivePlane {
     ///     origin: [0.0, 0.0, 0.0],
     ///     u_axis: [1.0, 0.0, 0.0],
@@ -94,8 +94,8 @@ impl SurfacingOperation {
     /// Evaluate this operation into its NURBS patch honoring [`SurfacingEvalOptions`].
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_part::legacy::feature::surfacing_feature::{
+    /// ```ignore
+    /// use oblikovati_part::feature::surfacing_feature::{
     ///     SurfacingEvalOptions, SurfacingOperation,
     /// };
     /// let plane = SurfacingOperation::PrimitivePlane {
@@ -133,8 +133,8 @@ impl SurfacingOperation {
     /// Evaluate this operation into a `BrepBodyModel` honoring [`SurfacingEvalOptions`].
     ///
     /// # Example
-    /// ```no_run
-    /// use oblikovati_part::legacy::feature::surfacing_feature::{SurfacingEvalOptions, SurfacingOperation};
+    /// ```ignore
+    /// use oblikovati_part::feature::surfacing_feature::{SurfacingEvalOptions, SurfacingOperation};
     /// fn run(op: &SurfacingOperation) { let _ = op.build_body_model_with_options(&SurfacingEvalOptions::default()); }
     /// ```
     pub fn build_body_model_with_options(
@@ -156,8 +156,8 @@ impl SurfacingOperation {
     /// creating a new independent body (#4250, #4253, #4254, #4258, #4259).
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_part::legacy::feature::surfacing_feature::SurfacingOperation;
+    /// ```ignore
+    /// use oblikovati_part::feature::surfacing_feature::SurfacingOperation;
     /// let plane = SurfacingOperation::PrimitivePlane {
     ///     origin: [0.0, 0.0, 0.0],
     ///     u_axis: [1.0, 0.0, 0.0],

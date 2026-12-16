@@ -37,7 +37,7 @@ pub enum TrimKeepRegion {
 ///     &[[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]],
 ///     TrimKeepRegion::KeepInside,
 /// )?;
-/// ```
+/// ```ignore
 pub fn trim_surface_with_uv_loop(
     patch: &NurbsSurfacePatch,
     uv_loop: &[[f64; 2]],
@@ -136,7 +136,7 @@ pub enum UntrimStages {
 /// ```ignore
 /// let restored = untrim_surface(&trimmed_body, 0)?;
 /// assert!(restored.faces[0].loops.is_empty());
-/// ```
+/// ```ignore
 pub fn untrim_surface(
     body: &BrepBodyModel,
     face_index: usize,

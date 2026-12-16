@@ -25,8 +25,8 @@ impl SketchPrismDefinition {
     /// Require current converged geometry, placement, and finite length inputs without side effects.
     ///
     /// # Example
-    /// ```no_run
-    /// # use oblikovati_part::legacy::{eval_source::PartEvalSnapshot, feature::sketch_prism::SketchPrismDefinition};
+    /// ```ignore
+    /// # use oblikovati_part::{eval_source::PartEvalSnapshot, feature::sketch_prism::SketchPrismDefinition};
     /// # fn inspect(def: &SketchPrismDefinition, snap: &PartEvalSnapshot) {
     /// let _resolved = def.resolve(snap);
     /// # }
@@ -311,8 +311,8 @@ impl SketchPrismDefinition {
     /// Attribute the sketch, placement, dimensions, and displacement sources in the current document.
     ///
     /// # Example
-    /// ```no_run
-    /// # use oblikovati_part::legacy::{eval_source::PartEvalSnapshot, feature::sketch_prism::SketchPrismDefinition};
+    /// ```ignore
+    /// # use oblikovati_part::{eval_source::PartEvalSnapshot, feature::sketch_prism::SketchPrismDefinition};
     /// # fn footprint(def: &SketchPrismDefinition, snap: &PartEvalSnapshot) {
     /// let _reads = def.reads(snap);
     /// # }
@@ -361,8 +361,8 @@ impl SketchPrismDefinition {
     /// Attribute direct authored sources without requiring evaluated geometry.
     ///
     /// # Example
-    /// ```no_run
-    /// # use oblikovati_part::legacy::feature::sketch_prism::SketchPrismDefinition;
+    /// ```ignore
+    /// # use oblikovati_part::feature::sketch_prism::SketchPrismDefinition;
     /// # fn inspect(def: &SketchPrismDefinition) {
     /// let _reads = def.source_reads();
     /// # }

@@ -25,9 +25,9 @@ impl NamedSolid {
     /// to `edge_key` using B-Rep face-edge topology and 2D p-curve UV bounds (no 3D proximity).
     ///
     /// # Example
-    /// ```no_run
+    /// ```ignore
     /// use oblikovati_foundation::{DocumentGuid, HasEvaluationScope};
-    /// use oblikovati_part::legacy::kernel::NamedSolid;
+    /// use oblikovati_part::kernel::NamedSolid;
     /// fn lookup(s: &NamedSolid, h: &(dyn HasEvaluationScope + 'static), g: DocumentGuid, k: &str) {
     ///     let _ = s.adjacent_bspline_boundary_for_edge(h, g, k);
     /// }

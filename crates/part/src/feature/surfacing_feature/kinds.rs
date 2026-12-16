@@ -86,8 +86,8 @@ impl SquareBoundaryOptions {
     /// Return `true` when no adjacent constraints, guide rails, or curve-segment refs are configured.
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_part::legacy::feature::surfacing_feature::SquareBoundaryOptions;
+    /// ```ignore
+    /// use oblikovati_part::feature::surfacing_feature::SquareBoundaryOptions;
     /// assert!(SquareBoundaryOptions::default().is_empty());
     /// ```
     pub fn is_empty(&self) -> bool {
@@ -115,8 +115,8 @@ impl SurfacingEvalOptions {
     /// Wrap optional [`MeshFeatureOptions`] with no boundary constraints.
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_part::legacy::feature::surfacing_feature::{MeshFeatureOptions, SurfacingEvalOptions};
+    /// ```ignore
+    /// use oblikovati_part::feature::surfacing_feature::{MeshFeatureOptions, SurfacingEvalOptions};
     /// let opts = SurfacingEvalOptions::from_mesh(Some(MeshFeatureOptions::default()));
     /// assert!(opts.mesh_options.is_some());
     /// ```

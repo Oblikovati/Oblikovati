@@ -9,7 +9,7 @@ use crate::kernel::PrismProbeSnapshot;
 /// use oblikovati_session::part_evaluation::CompletedPartEvaluation;
 /// fn require_send<T: Send>() {}
 /// require_send::<CompletedPartEvaluation<PrismProbeSnapshot, crate::kernel::EvaluationFailure>>();
-/// ```
+/// ```ignore
 pub fn retain_stored_sketch_prism<S: crate::eval_source::PartEvalSource + ?Sized>(
     snapshot: &S,
     document: crate::identity::DocumentGuid,

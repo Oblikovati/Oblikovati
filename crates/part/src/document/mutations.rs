@@ -262,7 +262,8 @@ impl PartDocument {
     ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_part::{PartDocument, legacy::feature::FeatureId};
+    /// use oblikovati_foundation::DatumFeatureId as FeatureId;
+    /// use oblikovati_part::PartDocument;
     /// use oblikovati_sketch::DocumentSketchId;
     /// fn attach(doc: &mut PartDocument, sketch: DocumentSketchId, plane: FeatureId) {
     ///     let _ = doc.attach_sketch_to_work_plane(sketch, plane);

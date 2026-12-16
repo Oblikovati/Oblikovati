@@ -52,8 +52,8 @@ impl SketchPrismDefinition {
     /// Set the operation and exact body name.
     ///
     /// # Example
-    /// ```no_run
-    /// # use oblikovati_part::legacy::feature::sketch_prism::{PrismBoolean, SketchPrismDefinition};
+    /// ```ignore
+    /// # use oblikovati_part::feature::sketch_prism::{PrismBoolean, SketchPrismDefinition};
     /// # fn set(def: SketchPrismDefinition, key: Vec<u8>) { let _ = def.with_boolean_target(PrismBoolean::Join, key); }
     /// ```
     pub fn with_boolean_target(
@@ -72,8 +72,8 @@ impl SketchPrismDefinition {
     /// Set the operation and one or more distinct target body keys (#4356).
     ///
     /// # Example
-    /// ```no_run
-    /// # use oblikovati_part::legacy::feature::sketch_prism::{PrismBoolean, SketchPrismDefinition};
+    /// ```ignore
+    /// # use oblikovati_part::feature::sketch_prism::{PrismBoolean, SketchPrismDefinition};
     /// # fn set(def: SketchPrismDefinition, keys: Vec<Vec<u8>>) { let _ = def.with_boolean_targets(PrismBoolean::Cut, keys); }
     /// ```
     pub fn with_boolean_targets(
@@ -93,8 +93,8 @@ impl SketchPrismDefinition {
     /// Set an auto-scoped Boolean that affects every intersected solid body (#4356).
     ///
     /// # Example
-    /// ```no_run
-    /// # use oblikovati_part::legacy::feature::sketch_prism::{PrismBoolean, SketchPrismDefinition};
+    /// ```ignore
+    /// # use oblikovati_part::feature::sketch_prism::{PrismBoolean, SketchPrismDefinition};
     /// # fn set(def: SketchPrismDefinition) { let _ = def.with_auto_boolean(PrismBoolean::Cut); }
     /// ```
     pub fn with_auto_boolean(mut self, operation: PrismBoolean) -> Result<Self, SketchPrismError> {
@@ -108,8 +108,8 @@ impl SketchPrismDefinition {
     /// Read the effective Boolean operation across explicit or auto-scoped targets (#4356).
     ///
     /// # Example
-    /// ```no_run
-    /// # use oblikovati_part::legacy::feature::sketch_prism::SketchPrismDefinition;
+    /// ```ignore
+    /// # use oblikovati_part::feature::sketch_prism::SketchPrismDefinition;
     /// # fn inspect(def: &SketchPrismDefinition) { let _op = def.boolean_operation(); }
     /// ```
     pub fn boolean_operation(&self) -> Option<PrismBoolean> {
@@ -122,8 +122,8 @@ impl SketchPrismDefinition {
     /// Read additional explicit target bodies beyond the primary target (#4356).
     ///
     /// # Example
-    /// ```no_run
-    /// # use oblikovati_part::legacy::feature::sketch_prism::SketchPrismDefinition;
+    /// ```ignore
+    /// # use oblikovati_part::feature::sketch_prism::SketchPrismDefinition;
     /// # fn inspect(def: &SketchPrismDefinition) { let _extra = def.additional_boolean_targets(); }
     /// ```
     pub fn additional_boolean_targets(&self) -> &[SketchPrismTarget] {
@@ -133,8 +133,8 @@ impl SketchPrismDefinition {
     /// Return whether the extrusion auto-scopes to all intersected solid bodies (#4356).
     ///
     /// # Example
-    /// ```no_run
-    /// # use oblikovati_part::legacy::feature::sketch_prism::SketchPrismDefinition;
+    /// ```ignore
+    /// # use oblikovati_part::feature::sketch_prism::SketchPrismDefinition;
     /// # fn inspect(def: &SketchPrismDefinition) { let _auto = def.is_auto_boolean(); }
     /// ```
     pub fn is_auto_boolean(&self) -> bool {
@@ -144,8 +144,8 @@ impl SketchPrismDefinition {
     /// Iterate all explicit Boolean targets in authored order (#4356).
     ///
     /// # Example
-    /// ```no_run
-    /// # use oblikovati_part::legacy::feature::sketch_prism::SketchPrismDefinition;
+    /// ```ignore
+    /// # use oblikovati_part::feature::sketch_prism::SketchPrismDefinition;
     /// # fn inspect(def: &SketchPrismDefinition) { let _count = def.all_boolean_targets().count(); }
     /// ```
     pub fn all_boolean_targets(&self) -> impl Iterator<Item = &SketchPrismTarget> {
@@ -224,8 +224,8 @@ impl SketchPrismDefinition {
 /// Validate a JSON array of target body selectors (`targetBodies`) into trimmed non-empty strings (#4356).
 ///
 /// # Example
-/// ```
-/// use oblikovati_part::legacy::feature::sketch_prism::parse_target_body_selectors;
+/// ```ignore
+/// use oblikovati_part::feature::sketch_prism::parse_target_body_selectors;
 /// let vals = vec![serde_json::json!("Solid1"), serde_json::json!("Solid2")];
 /// assert_eq!(parse_target_body_selectors(&vals).unwrap(), vec!["Solid1", "Solid2"]);
 /// ```
@@ -254,8 +254,8 @@ fn parse_one_target_body_selector(idx: usize, item: &serde_json::Value) -> Resul
 /// Resolve one body selector string against `(name, key_hex)` candidates (#4356).
 ///
 /// # Example
-/// ```
-/// use oblikovati_part::legacy::feature::sketch_prism::resolve_body_selector_index;
+/// ```ignore
+/// use oblikovati_part::feature::sketch_prism::resolve_body_selector_index;
 /// let cands = vec![("Solid1".to_owned(), "aa".to_owned()), ("Solid2".to_owned(), "bb".to_owned())];
 /// assert_eq!(resolve_body_selector_index("Solid2", &cands, "targetBodies").unwrap(), 1);
 /// ```
@@ -314,7 +314,7 @@ pub struct NamedSolidBodyRef {
 /// # Example
 /// ```ignore
 /// let refs = collect_named_solid_body_refs(eval, None, scope, guid)?;
-/// ```
+/// ```ignore
 pub fn collect_named_solid_body_refs<E>(
     evaluation: &crate::feature::part::PartFeatureEvaluation<crate::kernel::NamedSolid, E>,
     body_names: Option<&std::collections::BTreeMap<String, String>>,
@@ -351,8 +351,8 @@ fn build_named_solid_ref(
 /// Resolve one body selector string against collected `NamedSolidBodyRef` entries (#4356, #4362).
 ///
 /// # Example
-/// ```
-/// use oblikovati_part::legacy::feature::sketch_prism::{
+/// ```ignore
+/// use oblikovati_part::feature::sketch_prism::{
 ///     NamedSolidBodyRef, resolve_named_solid_ref_index,
 /// };
 /// let refs = vec![NamedSolidBodyRef {

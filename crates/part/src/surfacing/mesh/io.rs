@@ -21,7 +21,7 @@ impl TriangleMesh {
     /// Example:
     /// ```ignore
     /// let mesh = TriangleMesh::new(vec![[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], vec![[0, 1, 2]])?;
-    /// ```
+    /// ```ignore
     pub fn new(vertices: Vec<[f64; 3]>, triangles: Vec<[usize; 3]>) -> Result<Self, MeshError> {
         let mesh = Self {
             vertices,

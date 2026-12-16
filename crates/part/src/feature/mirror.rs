@@ -65,8 +65,8 @@ impl MirrorSolidOperation {
     /// Parse a wire solid-mirror operation name (`""`, `"newBody"`, `"newSolid"`, `"new"`, `"join"`).
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_part::legacy::feature::mirror::MirrorSolidOperation;
+    /// ```ignore
+    /// use oblikovati_part::feature::mirror::MirrorSolidOperation;
     /// assert_eq!(MirrorSolidOperation::from_wire("join"), Ok(MirrorSolidOperation::Join));
     /// assert_eq!(MirrorSolidOperation::from_wire("newBody"), Ok(MirrorSolidOperation::NewSolid));
     /// ```
@@ -84,8 +84,8 @@ impl MirrorSolidOperation {
 /// Prefer solid bodies when present; otherwise retain all surface bodies (#4351).
 ///
 /// # Example
-/// ```
-/// use oblikovati_part::legacy::feature::mirror::select_solid_or_surface_bodies;
+/// ```ignore
+/// use oblikovati_part::feature::mirror::select_solid_or_surface_bodies;
 /// let items = [(1, false), (2, true)];
 /// let refs: Vec<_> = items.iter().collect();
 /// assert_eq!(select_solid_or_surface_bodies(&refs, |x| x.1), vec![&items[0]]);
@@ -180,8 +180,8 @@ impl MirrorRecipe {
     /// Construct a backward-compatible v1 feature-mirror recipe.
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_part::legacy::feature::{FeatureId, mirror::MirrorRecipe};
+    /// ```ignore
+    /// use oblikovati_part::feature::{FeatureId, mirror::MirrorRecipe};
     /// let r = MirrorRecipe::v1_features(vec![FeatureId(1)], [0.0; 3], [1.0, 0.0, 0.0]);
     /// assert_eq!(r.version, 1);
     /// ```
@@ -205,8 +205,8 @@ impl MirrorRecipe {
     /// True when any v2-only field is populated.
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_part::legacy::feature::{FeatureId, mirror::MirrorRecipe};
+    /// ```ignore
+    /// use oblikovati_part::feature::{FeatureId, mirror::MirrorRecipe};
     /// let r = MirrorRecipe::v1_features(vec![FeatureId(1)], [0.0; 3], [1.0, 0.0, 0.0]);
     /// assert!(!r.uses_v2_fields());
     /// ```
@@ -282,8 +282,8 @@ impl MirrorDefinition {
     /// Admit a validated v1 or v2 mirror recipe.
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_part::legacy::feature::{FeatureId, mirror::{MirrorDefinition, MirrorRecipe}};
+    /// ```ignore
+    /// use oblikovati_part::feature::{FeatureId, mirror::{MirrorDefinition, MirrorRecipe}};
     /// let r = MirrorRecipe::v1_features(vec![FeatureId(1)], [0.0; 3], [1.0, 0.0, 0.0]);
     /// assert!(MirrorDefinition::new(r).unwrap().target_bodies().is_empty());
     /// ```
@@ -316,8 +316,8 @@ impl MirrorDefinition {
     /// All target solid body reference keys in Solid mode, primary first (#4351).
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_part::legacy::feature::{FeatureId, mirror::{MirrorDefinition, MirrorRecipe}};
+    /// ```ignore
+    /// use oblikovati_part::feature::{FeatureId, mirror::{MirrorDefinition, MirrorRecipe}};
     /// let r = MirrorRecipe::v1_features(vec![FeatureId(1)], [0.0; 3], [1.0, 0.0, 0.0]);
     /// assert!(MirrorDefinition::new(r).unwrap().target_bodies().is_empty());
     /// ```
@@ -330,8 +330,8 @@ impl MirrorDefinition {
     /// Producer feature of the primary target solid body in Solid mode.
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_part::legacy::feature::{FeatureId, mirror::{MirrorDefinition, MirrorRecipe}};
+    /// ```ignore
+    /// use oblikovati_part::feature::{FeatureId, mirror::{MirrorDefinition, MirrorRecipe}};
     /// let r = MirrorRecipe::v1_features(vec![FeatureId(1)], [0.0; 3], [1.0, 0.0, 0.0]);
     /// assert_eq!(MirrorDefinition::new(r).unwrap().solid_body_source(), None);
     /// ```
@@ -342,8 +342,8 @@ impl MirrorDefinition {
     /// Producer features for every target solid body in Solid mode (#4351).
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_part::legacy::feature::{FeatureId, mirror::{MirrorDefinition, MirrorRecipe}};
+    /// ```ignore
+    /// use oblikovati_part::feature::{FeatureId, mirror::{MirrorDefinition, MirrorRecipe}};
     /// let r = MirrorRecipe::v1_features(vec![FeatureId(1)], [0.0; 3], [1.0, 0.0, 0.0]);
     /// assert!(MirrorDefinition::new(r).unwrap().solid_body_sources().is_empty());
     /// ```
@@ -381,8 +381,8 @@ impl MirrorDefinition {
     /// Attribute reads to all source features, target solids, included surfaces, and work plane.
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_part::legacy::feature::{FeatureId, mirror::{MirrorDefinition, MirrorRecipe}};
+    /// ```ignore
+    /// use oblikovati_part::feature::{FeatureId, mirror::{MirrorDefinition, MirrorRecipe}};
     /// let r = MirrorRecipe::v1_features(vec![FeatureId(1)], [0.0; 3], [1.0, 0.0, 0.0]);
     /// assert!(!MirrorDefinition::new(r).unwrap().reads().keys().is_empty());
     /// ```

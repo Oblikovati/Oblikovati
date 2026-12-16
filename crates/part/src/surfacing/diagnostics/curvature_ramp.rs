@@ -60,7 +60,7 @@ impl Default for CurvatureColorConfig {
 /// ```ignore
 /// use oblikovati_part::surfacing::diagnostics::curvature_hue_deg;
 /// assert!((curvature_hue_deg(0.0, 1.0) - 150.0).abs() < 1e-9);
-/// ```
+/// ```ignore
 pub fn curvature_hue_deg(k: f64, color_scale: f64) -> f64 {
     let c = k * color_scale.max(SINGULARITY_TOL);
     if !c.is_finite() || c.abs() <= SINGULARITY_TOL {
@@ -82,7 +82,7 @@ pub fn curvature_hue_deg(k: f64, color_scale: f64) -> f64 {
 /// ```ignore
 /// use oblikovati_part::surfacing::diagnostics::gaussian_curvature_hue_deg;
 /// assert!((gaussian_curvature_hue_deg(0.0, 1.0) - 150.0).abs() < 1e-9);
-/// ```
+/// ```ignore
 pub fn gaussian_curvature_hue_deg(k: f64, color_scale: f64) -> f64 {
     let c = k * color_scale.max(SINGULARITY_TOL);
     if !c.is_finite() || c.abs() <= MACHINE_GUARD_TOL {
@@ -104,7 +104,7 @@ pub fn gaussian_curvature_hue_deg(k: f64, color_scale: f64) -> f64 {
 /// use oblikovati_part::surfacing::diagnostics::quantize_curvature_hue_deg;
 /// let banded = quantize_curvature_hue_deg(150.0);
 /// assert!((0.0..=328.0).contains(&banded));
-/// ```
+/// ```ignore
 pub fn quantize_curvature_hue_deg(hue_deg: f64) -> f64 {
     let h = hue_deg.clamp(0.0, CURVATURE_MAX_HUE_DEG);
     let bands = CURVATURE_BAND_COUNT as f64;
@@ -123,7 +123,7 @@ pub fn quantize_curvature_hue_deg(hue_deg: f64) -> f64 {
 /// use oblikovati_part::surfacing::diagnostics::{CurvatureColorConfig, eval_curvature_color_rgba};
 /// let rgba = eval_curvature_color_rgba(0.0, true, &CurvatureColorConfig::default());
 /// assert_eq!(rgba[3], 1.0);
-/// ```
+/// ```ignore
 pub fn eval_curvature_color_rgba(
     k: f64,
     is_gaussian: bool,
@@ -182,7 +182,7 @@ fn positive_limit(raw: Option<f64>) -> Option<f64> {
 /// use oblikovati_part::surfacing::diagnostics::hsv_to_rgba;
 /// let green = hsv_to_rgba(150.0, 0.92, 0.99);
 /// assert_eq!(green[3], 1.0);
-/// ```
+/// ```ignore
 pub fn hsv_to_rgba(hue_deg: f64, sat: f64, val: f64) -> [f32; 4] {
     let h = hue_deg.rem_euclid(360.0);
     let c = val.clamp(0.0, 1.0) * sat.clamp(0.0, 1.0);
@@ -210,7 +210,7 @@ fn hsv_sector_rgb(h: f64, c: f64, x: f64) -> (f64, f64, f64) {
 /// ```ignore
 /// use oblikovati_part::surfacing::diagnostics::curvature_false_color_rgba;
 /// assert_eq!(curvature_false_color_rgba(0.0, -1.0, 1.0), [0.0, 1.0, 0.0, 1.0]);
-/// ```
+/// ```ignore
 pub fn curvature_false_color_rgba(value: f64, min_val: f64, max_val: f64) -> [f32; 4] {
     let span = max_val - min_val;
     let t = if !value.is_finite() || !span.is_finite() || span.abs() <= SINGULARITY_TOL {
