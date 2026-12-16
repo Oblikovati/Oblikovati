@@ -386,8 +386,10 @@ fn entity_format_modes_custom_line_type_and_inference_round_trip() {
     );
     assert!(!before.has_format);
 
-    let mut fmt = oblikovati_api::types::SketchEntityFormat::default();
-    fmt.line_weight = 0.5;
+    let fmt = oblikovati_api::types::SketchEntityFormat {
+        line_weight: 0.5,
+        ..Default::default()
+    };
     let after: SketchEntityFormatView = h.call(
         METHOD_SKETCH_SET_ENTITY_FORMAT,
         &SetSketchEntityFormatArgs {
