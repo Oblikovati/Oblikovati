@@ -415,6 +415,34 @@ fn shell_windows_views_named_views_and_document_extensions() {
             .display_silhouettes
     );
 
+    let copy_res = client
+        .documents()
+        .save_copy_as(&SaveCopyAsArgs {
+            document: d1.id,
+            target_file_name: "/mem/copy-part.opd".into(),
+            metadata: None,
+        })
+        .unwrap();
+    assert!(copy_res.full_document_name.ends_with("copy-part.opd"));
+
+    let batch_res = client
+        .documents()
+        .batch_save(&BatchSaveArgs {
+            operation: "save".into(),
+            items: Some(vec![
+                BatchSaveItem {
+                    document: d1.id,
+                    target_file_name: "/mem/batch-d1.opd".into(),
+                },
+                BatchSaveItem {
+                    document: 99999,
+                    target_file_name: "/mem/missing.opd".into(),
+                },
+            ]),
+        })
+        .unwrap();
+    assert_eq!(batch_res.results.as_deref().map(<[_]>::len), Some(2));
+
     client
         .windows()
         .close_tab(&CloseViewTabArgs {
