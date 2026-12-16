@@ -355,35 +355,37 @@ fn entity_reply(id: SketchEntityId, kind: &str, pts: Vec<u64>) -> AddSketchEntit
     }
 }
 
-fn resolve_radius(doc: &PartDocument, raw: &str) -> Result<(f64, Option<u64>), DomainError> {
+fn resolve_radius(doc: &mut PartDocument, raw: &str) -> Result<(f64, Option<u64>), DomainError> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return Ok((1.0, None));
     }
-    if let Some(pid) = doc.parameters().find(trimmed) {
-        let val = doc
-            .parameters()
-            .get(pid)
-            .and_then(|p| p.current_value())
-            .map(|q| q.value)
-            .ok_or_else(|| sketch_err(format!("parameter {trimmed:?} has no numeric value")))?;
-        return Ok((val, Some(pid)));
+    let parsed = oblikovati_parameters::Expression::parse(trimmed, doc.parameters().units())
+        .map_err(|e| sketch_err(format!("invalid circle radius {trimmed:?}: {e}")))?;
+    let val = evaluate_radius_cm(doc, trimmed)?;
+    if !parsed.references().is_empty() {
+        let (pid, _, bound_val) = doc.add_model_parameter(trimmed)?;
+        return Ok((bound_val, Some(pid)));
     }
+    Ok((val, None))
+}
+
+fn evaluate_radius_cm(doc: &PartDocument, trimmed: &str) -> Result<f64, DomainError> {
     let qty = doc
         .parameters()
         .evaluate_expression(trimmed)
-        .map_err(|_| sketch_err("valid circle radius"))?;
-    let val = match qty.dimension {
-        Dimension::Length => qty.value,
-        Dimension::Unitless => {
-            doc.parameters()
-                .units()
-                .from_preferred(qty.value, Dimension::Length)
-                .value
-        }
-        _ => return Err(sketch_err("valid circle radius length")),
-    };
-    Ok((val, None))
+        .map_err(|e| sketch_err(format!("invalid circle radius {trimmed:?}: {e}")))?;
+    match qty.dimension {
+        Dimension::Length => Ok(qty.value),
+        Dimension::Unitless => Ok(doc
+            .parameters()
+            .units()
+            .from_preferred(qty.value, Dimension::Length)
+            .value),
+        other => Err(sketch_err(format!(
+            "circle radius {trimmed:?} evaluated to {other:?}, expected Length"
+        ))),
+    }
 }
 
 fn circumcircle_cm(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> Result<([f64; 2], f64), DomainError> {
