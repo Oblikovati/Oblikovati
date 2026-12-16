@@ -231,16 +231,18 @@ fn dispatch_macos_key_combo(
 /// ```
 pub fn dispatch_type_text(ledger: &mut InputProvenanceLedger, text: &str) -> Result<(), String> {
     #[cfg(target_os = "linux")]
-    return crate::input::NativeOsInput::x11_type_text(ledger, text);
+    {
+        crate::input::NativeOsInput::x11_type_text(ledger, text)
+    }
     #[cfg(target_os = "windows")]
     {
         run_powershell(&win32_scripts::win32_type_text_script(text)?, "type_text")?;
-        return record_win32(ledger, format!("win32_type_text({text:?})"));
+        record_win32(ledger, format!("win32_type_text({text:?})"))
     }
     #[cfg(target_os = "macos")]
     {
         run_jxa(&macos_scripts::macos_type_text_script(text)?, "type_text")?;
-        return record_macos(ledger, format!("macos_type_text({text:?})"));
+        record_macos(ledger, format!("macos_type_text({text:?})"))
     }
     #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
     {
