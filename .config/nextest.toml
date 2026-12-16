@@ -27,6 +27,11 @@ filter = "package(/^(oblikovati-viewport|oblikovati-head|oblikovati-bdd|oblikova
 test-group = "display"
 
 [[profile.default.overrides]]
+# Multi-scenario black-box Cucumber feature suites execute 20-65 live UI scenarios in one test.
+filter = "package(oblikovati-bdd) & binary(bdd_suite)"
+slow-timeout = { period = "60s", terminate-after = 10 }
+
+[[profile.default.overrides]]
 # Timing-budget tests need uncontended CPU so parallel tests do not inflate elapsed time.
 filter = "test(/perf|performance|budget/)"
 threads-required = "num-cpus"
@@ -46,6 +51,10 @@ test-group = "display-parallel"
 platform = 'cfg(not(target_os = "linux"))'
 filter = "package(/^(oblikovati-viewport|oblikovati-head|oblikovati-bdd|oblikovati-bdd-legacy)$/)"
 test-group = "display"
+
+[[profile.parallel-display.overrides]]
+filter = "package(oblikovati-bdd) & binary(bdd_suite)"
+slow-timeout = { period = "60s", terminate-after = 10 }
 
 [[profile.parallel-display.overrides]]
 filter = "test(/perf|performance|budget/)"
@@ -71,6 +80,10 @@ test-group = "display-parallel-local"
 platform = 'cfg(not(target_os = "linux"))'
 filter = "package(/^(oblikovati-viewport|oblikovati-head|oblikovati-bdd|oblikovati-bdd-legacy)$/)"
 test-group = "display"
+
+[[profile.parallel-display-local.overrides]]
+filter = "package(oblikovati-bdd) & binary(bdd_suite)"
+slow-timeout = { period = "60s", terminate-after = 10 }
 
 [[profile.parallel-display-local.overrides]]
 filter = "test(/perf|performance|budget/)"

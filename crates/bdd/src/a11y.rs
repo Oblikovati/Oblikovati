@@ -315,18 +315,12 @@ fn query_windows_widgets(pid: u32) -> Result<Vec<A11yNode>, String> {
 
 #[cfg(target_os = "macos")]
 fn query_macos_widgets(pid: u32) -> Result<Vec<A11yNode>, String> {
-    run_a11y_probe(
-        "osascript",
-        &[
-            "-l",
-            "JavaScript",
-            "-e",
-            MACOS_A11Y_PROBE_SCRIPT,
-            &pid.to_string(),
-        ],
-        "macOS Accessibility",
-        pid,
-    )
+    let pid_arg = pid.to_string();
+    if let Some(prog) = crate::a11y_macos::cached_macos_ax_probe_binary().and_then(|p| p.to_str()) {
+        return run_a11y_probe(prog, &[&pid_arg], "macOS Accessibility", pid);
+    }
+    let args = ["-l", "JavaScript", "-e", MACOS_A11Y_PROBE_SCRIPT, &pid_arg];
+    run_a11y_probe("osascript", &args, "macOS Accessibility", pid)
 }
 
 /// Backwards-compatible alias for [`query_accessible_widgets`].
@@ -395,6 +389,7 @@ pub(crate) fn probe_scripts_present() -> (bool, bool, bool) {
     (
         !ATSPI_PROBE_SCRIPT.is_empty(),
         !WINDOWS_UIA_PROBE_SCRIPT.is_empty(),
-        !MACOS_A11Y_PROBE_SCRIPT.is_empty(),
+        !MACOS_A11Y_PROBE_SCRIPT.is_empty()
+            && !crate::a11y_macos::MACOS_NATIVE_AX_OBJC_SOURCE.is_empty(),
     )
 }
