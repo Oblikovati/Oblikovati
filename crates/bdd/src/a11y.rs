@@ -38,6 +38,19 @@ impl A11yNode {
     }
 }
 
+fn normalize_role(role: &str) -> String {
+    match role.trim().to_ascii_lowercase().as_str() {
+        "push button" | "button" | "controltype.button" | "axbutton" => "button".to_owned(),
+        "check box" | "checkbox" | "controltype.checkbox" | "axcheckbox" => "check box".to_owned(),
+        "frame" | "controltype.window" | "axwindow" => "frame".to_owned(),
+        "status bar" | "controltype.statusbar" => "status bar".to_owned(),
+        "list item" | "controltype.listitem" => "list item".to_owned(),
+        "tree item" | "controltype.treeitem" => "tree item".to_owned(),
+        "dialog" | "axsheet" => "dialog".to_owned(),
+        other => other.to_owned(),
+    }
+}
+
 /// Parse a JSON array of [`A11yNode`] entries emitted by an accessibility tree probe.
 ///
 /// # Example
@@ -50,8 +63,12 @@ pub fn parse_a11y_tree_json(raw: &str) -> Result<Vec<A11yNode>, String> {
     if trimmed.is_empty() || trimmed == "null" {
         return Ok(Vec::new());
     }
-    serde_json::from_str::<Vec<A11yNode>>(trimmed)
-        .map_err(|e| format!("a11y tree JSON: expected array of A11yNode: {e}"))
+    let mut nodes = serde_json::from_str::<Vec<A11yNode>>(trimmed)
+        .map_err(|e| format!("a11y tree JSON: expected array of A11yNode: {e}"))?;
+    for node in &mut nodes {
+        node.role = normalize_role(&node.role);
+    }
+    Ok(nodes)
 }
 
 /// Find the first accessible widget whose name matches `query` (exact case-insensitive first,

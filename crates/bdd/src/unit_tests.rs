@@ -186,6 +186,15 @@ fn a11y_tree_parsing_widget_lookup_and_text_collection_work_deterministically() 
         "Edit Sheet\nPortrait\nLandscape"
     );
     assert!(parse_a11y_tree_json("not json").is_err());
+    let platform_roles = parse_a11y_tree_json(
+        r#"[
+            {"name":"OK","role":"push button","bounds":[10,200,60,24]},
+            {"name":"Cancel","role":"ControlType.Button","bounds":[80,200,60,24]},
+            {"name":"Apply","role":"AXButton","bounds":[150,200,60,24]}
+        ]"#,
+    )
+    .expect("parse platform button roles");
+    assert!(platform_roles.iter().all(|n| n.role == "button"));
 }
 
 #[test]
