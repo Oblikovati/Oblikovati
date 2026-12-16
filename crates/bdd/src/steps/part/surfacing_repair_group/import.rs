@@ -3,8 +3,8 @@
 
 use crate::{
     steps::part::patterns_work_group::ops::{
-        assert_body_count, assert_text_visible, assert_widget_absent, assert_widget_visible,
-        click_widget, exec_cmd, open_part_fixture, right_click_widget,
+        assert_body_count, assert_text_visible, assert_widget_absent, assert_widget_disabled,
+        assert_widget_visible, click_widget, exec_cmd, open_part_fixture, right_click_widget,
     },
     world::BddWorld,
 };
@@ -69,7 +69,7 @@ fn user_clears_color(world: &mut BddWorld) {
 
 #[then("the RGB selector is disabled.")]
 fn rgb_selector_is_disabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "STL Import Options");
+    assert_widget_disabled(world, "RGB");
 }
 
 #[given(expr = "the user imports {string} into the part")]

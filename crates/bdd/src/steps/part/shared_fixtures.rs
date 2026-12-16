@@ -125,16 +125,7 @@ pub(super) fn ensure_live_conical_solid(world: &mut BddWorld) {
 }
 
 fn create_tapered_revolve_sketch(world: &mut BddWorld) -> i64 {
-    let sid = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .create(&CreateSketchArgs {
-            plane: "xy".into(),
-            ..Default::default()
-        })
-        .expect("sketch.create(xy)")
-        .sketch_index;
+    let sid = create_xy_sketch(world);
     // Right trapezoid revolved about Y axis produces an outer conical frustum face.
     let segs = [
         ([0.0, 0.0], [10.0, 0.0]),
@@ -145,6 +136,19 @@ fn create_tapered_revolve_sketch(world: &mut BddWorld) -> i64 {
     add_sketch_lines(world, sid, &segs);
     world.sketch.active_sketch_index = Some(sid);
     sid
+}
+
+fn create_xy_sketch(world: &BddWorld) -> i64 {
+    world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .create(&CreateSketchArgs {
+            plane: "xy".into(),
+            ..Default::default()
+        })
+        .expect("sketch.create(xy)")
+        .sketch_index
 }
 
 fn add_sketch_lines(world: &BddWorld, sid: i64, segs: &[([f64; 2], [f64; 2])]) {

@@ -239,8 +239,23 @@ fn convert_mass_properties(
 }
 
 fn assemble_mass_properties(props: &AnalyticBodyProperties, density: f64) -> MassPropertiesResult {
-    let [cx, cy, cz] = props.geometry.centroid.map(|c| c * 10.0);
+    let c = props.geometry.centroid.map(|v| v * 10.0);
     let t = props.inertia.map(|row| row.map(|v| v * density * 100.0));
+    let mut r = base_mass_properties(props, density, c);
+    r.inertia_xx_gmm2 = t[0][0];
+    r.inertia_yy_gmm2 = t[1][1];
+    r.inertia_zz_gmm2 = t[2][2];
+    r.inertia_xy_gmm2 = t[0][1];
+    r.inertia_yz_gmm2 = t[1][2];
+    r.inertia_zx_gmm2 = t[2][0];
+    r
+}
+
+fn base_mass_properties(
+    props: &AnalyticBodyProperties,
+    density: f64,
+    [cx, cy, cz]: [f64; 3],
+) -> MassPropertiesResult {
     MassPropertiesResult {
         volume_mm3: props.geometry.volume * 1000.0,
         surface_area_mm2: props.area * 100.0,
@@ -249,14 +264,9 @@ fn assemble_mass_properties(props: &AnalyticBodyProperties, density: f64) -> Mas
         centroid_x_mm: cx,
         centroid_y_mm: cy,
         centroid_z_mm: cz,
-        inertia_xx_gmm2: t[0][0],
-        inertia_yy_gmm2: t[1][1],
-        inertia_zz_gmm2: t[2][2],
-        inertia_xy_gmm2: t[0][1],
-        inertia_yz_gmm2: t[1][2],
-        inertia_zx_gmm2: t[2][0],
         principal_moments_gmm2: props.principal_moments.map(|v| v * density * 100.0),
         principal_axes: props.principal_axes,
+        ..MassPropertiesResult::default()
     }
 }
 

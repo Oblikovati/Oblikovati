@@ -3,8 +3,8 @@
 
 use crate::{
     steps::part::patterns_work_group::ops::{
-        assert_text_visible, assert_widget_visible, click_widget, exec_cmd, right_click_widget,
-        select_refs, tap_key, type_text, work_surface_count,
+        assert_text_visible, assert_widget_disabled, assert_widget_visible, click_widget, exec_cmd,
+        right_click_widget, select_refs, tap_key, type_text, work_surface_count,
     },
     world::BddWorld,
 };
@@ -28,7 +28,7 @@ fn ff_plane_then_length_and_width_symmetry_cleared(world: &mut BddWorld) {
 
 #[then("OK is disabled until a support is selected")]
 fn ff_plane_then_ok_disabled_until_support_selected(world: &mut BddWorld) {
-    assert_widget_visible(world, "Plane");
+    assert_widget_disabled(world, "OK");
 }
 
 #[then("a planar freeform preview appears and OK is enabled")]

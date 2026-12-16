@@ -3,8 +3,9 @@
 
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_valid_solid_body, assert_widget_visible, click_part_widget,
-        ensure_live_solid_box, open_part_fixture, open_part_panel, verify_live_viewport,
+        assert_model_healthy, assert_valid_solid_body, assert_widget_disabled,
+        assert_widget_visible, click_part_widget, ensure_live_solid_box, open_part_fixture,
+        open_part_panel, verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -115,7 +116,7 @@ fn then_undo_auxiliary_cut(world: &mut BddWorld) {
 
 #[then("Join is unavailable with this extent")]
 fn then_only_cut(world: &mut BddWorld) {
-    assert_widget_visible(world, "Join");
+    assert_widget_disabled(world, "Join");
 }
 
 #[then("the preview crosses the complete thickness")]

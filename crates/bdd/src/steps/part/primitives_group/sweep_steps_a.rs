@@ -4,8 +4,9 @@
 use crate::{
     steps::part::shared::{
         accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
-        assert_valid_solid_body, assert_widget_visible, click_part_widget, ensure_live_part,
-        ensure_live_sketch_rect, open_part_panel, undo_part_wire, verify_live_viewport,
+        assert_valid_solid_body, assert_widget_disabled, assert_widget_visible, click_part_widget,
+        ensure_live_part, ensure_live_sketch_rect, open_part_panel, undo_part_wire,
+        verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -130,7 +131,7 @@ fn enter_invalid_twist(world: &mut BddWorld) {
 
 #[then("an error indicator appears and OK is disabled")]
 fn invalid_twist_disables_accept(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    assert_widget_disabled(world, "OK");
 }
 
 #[when("the expression is replaced with 0")]

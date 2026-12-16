@@ -3,8 +3,8 @@
 
 use crate::{
     steps::part::patterns_work_group::ops::{
-        assert_body_valid, assert_text_visible, assert_widget_absent, assert_widget_visible,
-        click_widget, select_refs, tap_key, type_text,
+        assert_body_valid, assert_text_visible, assert_widget_absent, assert_widget_disabled,
+        assert_widget_visible, click_widget, select_refs, tap_key, type_text,
     },
     world::BddWorld,
 };
@@ -130,7 +130,7 @@ fn ff_flatten_then_plane_selector_is_active(world: &mut BddWorld) {
 
 #[then("OK is disabled until a plane is selected")]
 fn ff_flatten_then_ok_disabled_until_plane_selected(world: &mut BddWorld) {
-    assert_widget_visible(world, "Flatten");
+    assert_widget_disabled(world, "OK");
 }
 
 #[when("the user selects XY Plane")]

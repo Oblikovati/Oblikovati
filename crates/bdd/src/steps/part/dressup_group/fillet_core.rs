@@ -3,9 +3,9 @@
 
 use crate::{
     steps::part::shared::{
-        accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_widget_visible,
-        click_part_widget, ensure_live_solid_box, open_part_fixture, open_part_panel,
-        select_first_body_edge, type_part_text, verify_live_viewport,
+        accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_widget_disabled,
+        assert_widget_visible, click_part_widget, ensure_live_solid_box, open_part_fixture,
+        open_part_panel, select_first_body_edge, type_part_text, verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -82,7 +82,7 @@ fn rolling_ball_and_preserve_checked(world: &mut BddWorld) {
 
 #[then("Automatic Edge Chain is disabled")]
 fn automatic_edge_chain_disabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "Edge");
+    assert_widget_disabled(world, "Automatic Edge Chain");
 }
 
 #[when("I edit Fillet1 and change the radius to 1 mm")]

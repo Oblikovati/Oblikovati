@@ -48,12 +48,6 @@ fn sketch_scenarios_use_the_native_window() {
 }
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
-#[test]
-fn solid_model_scenarios_use_the_native_window() {
-    run_area_scenarios(BddArea::SolidModel).expect("solid-model black-box BDD scenarios");
-}
-
-#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod solid_model_features;
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]

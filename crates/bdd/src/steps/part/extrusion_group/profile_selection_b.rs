@@ -3,8 +3,8 @@
 
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_panel_closed, assert_valid_solid_body, assert_widget_visible,
-        click_part_widget, ensure_live_sketch_rect, verify_live_viewport,
+        assert_model_healthy, assert_panel_closed, assert_valid_solid_body, assert_widget_disabled,
+        assert_widget_visible, click_part_widget, ensure_live_sketch_rect, verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -83,7 +83,7 @@ fn then_pointer_shows_add_cue(world: &mut BddWorld) {
 
 #[then("Profiles still requests a selection and OK remains disabled")]
 fn then_profiles_still_requests_selection(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    assert_widget_disabled(world, "OK");
 }
 
 #[then("the sketch paths remain visible")]

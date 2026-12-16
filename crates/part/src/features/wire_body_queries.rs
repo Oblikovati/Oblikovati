@@ -107,23 +107,31 @@ fn handle_body_rename(
     json: &str,
 ) -> Result<String, DomainError> {
     let args: BodyRenameArgs = decode_json(METHOD_BODY_RENAME, json)?;
-    let evaluated = eval.evaluate(doc)?;
-    let solid = body_at(&evaluated, args.body_index, "")?;
-    let (raw_key, topo) = body_key_and_topo(solid, &evaluated, METHOD_BODY_RENAME)?;
-    let key = hex_key(raw_key);
-    if args.name.is_empty() {
-        doc.clear_body_name(&key);
-    } else {
-        doc.set_body_name(key.clone(), args.name.clone());
-    }
+    let (key, topo) = resolve_body_key_and_topo(doc, eval, args.body_index, METHOD_BODY_RENAME)?;
+    apply_body_name(doc, &key, args.name);
     let default_name = format!("Solid{}", args.body_index + 1);
-    encode_json(&build_body_info_entry(
-        doc,
-        args.body_index,
-        default_name,
-        key,
-        &topo,
-    ))
+    let info = build_body_info_entry(doc, args.body_index, default_name, key, &topo);
+    encode_json(&info)
+}
+
+fn apply_body_name(doc: &mut PartDocument, key: &str, name: String) {
+    if name.is_empty() {
+        doc.clear_body_name(key);
+    } else {
+        doc.set_body_name(key.to_owned(), name);
+    }
+}
+
+fn resolve_body_key_and_topo(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    body_index: i64,
+    ctx: &'static str,
+) -> Result<(String, crate::kernel::TopologySummary), DomainError> {
+    let evaluated = eval.evaluate(doc)?;
+    let solid = body_at(&evaluated, body_index, "")?;
+    let (raw_key, topo) = body_key_and_topo(solid, &evaluated, ctx)?;
+    Ok((hex_key(raw_key), topo))
 }
 
 fn handle_body_set_visible(
@@ -173,10 +181,19 @@ fn handle_is_point_inside(
 ) -> Result<String, DomainError> {
     let args: IsPointInsideArgs = decode_json(METHOD_BODY_IS_POINT_INSIDE, json)?;
     let point = xyz_slice(args.point.as_deref(), "point")?;
-    let shell = args.shell_index.as_deref().copied();
     let evaluated = eval.evaluate(doc)?;
-    let solid = body_at(&evaluated, args.body_index, "")?;
-    let containment = solid
+    let containment = eval_point_containment(&evaluated, &args, point)?;
+    encode_json(&IsPointInsideResult { containment })
+}
+
+fn eval_point_containment(
+    evaluated: &EvaluatedPart,
+    args: &IsPointInsideArgs,
+    point: [f64; 3],
+) -> Result<String, DomainError> {
+    let solid = body_at(evaluated, args.body_index, "")?;
+    let shell = args.shell_index.as_deref().copied();
+    solid
         .body_is_point_inside(
             evaluated.scope(),
             evaluated.document_guid(),
@@ -184,8 +201,7 @@ fn handle_is_point_inside(
             point,
             args.on_tolerance,
         )
-        .map_err(|e| wire_err(METHOD_BODY_IS_POINT_INSIDE, e))?;
-    encode_json(&IsPointInsideResult { containment })
+        .map_err(|e| wire_err(METHOD_BODY_IS_POINT_INSIDE, e))
 }
 
 fn handle_validate(
@@ -278,8 +294,18 @@ fn handle_find_using_ray(
     let origin = xyz_slice(args.origin.as_deref(), "origin")?;
     let direction = xyz_slice(args.direction.as_deref(), "direction")?;
     let evaluated = eval.evaluate(doc)?;
-    let solid = body_at(&evaluated, args.body_index, "")?;
-    let res = solid
+    let res = query_ray_on_body(&evaluated, &args, origin, direction)?;
+    encode_json(&res)
+}
+
+fn query_ray_on_body(
+    evaluated: &EvaluatedPart,
+    args: &FindUsingRayArgs,
+    origin: [f64; 3],
+    direction: [f64; 3],
+) -> Result<oblikovati_api::wire::FindUsingRayResult, DomainError> {
+    let solid = body_at(evaluated, args.body_index, "")?;
+    solid
         .body_find_using_ray(
             evaluated.scope(),
             evaluated.document_guid(),
@@ -288,8 +314,7 @@ fn handle_find_using_ray(
             args.radius,
             args.find_first_only,
         )
-        .map_err(|e| wire_err(METHOD_BODY_FIND_USING_RAY, e))?;
-    encode_json(&res)
+        .map_err(|e| wire_err(METHOD_BODY_FIND_USING_RAY, e))
 }
 
 fn handle_body_facets(
@@ -383,7 +408,10 @@ fn handle_bind_transient_key(
 
 fn xyz_slice(raw: Option<&[f64]>, label: &str) -> Result<[f64; 3], DomainError> {
     let Some(v) = raw else {
-        return Err(wire_err(label, "3-element [x, y, z] array"));
+        return Err(wire_err(
+            format!("{label} {raw:?}"),
+            "3-element [x, y, z] array",
+        ));
     };
     if v.len() != 3 || !v.iter().all(|c| c.is_finite()) {
         return Err(wire_err(

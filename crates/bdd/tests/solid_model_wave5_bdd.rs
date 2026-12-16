@@ -1,28 +1,30 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Live black-box `#4298` Wave-5 replacements for Solid-Model acceptance checks:
 //! - `projection_fixture_creates_a_visible_source_solid`
-//! - `sketch_edit_latency_after_three_features_cucumber_scenario`
+//! - `sketch_edit_latency_after_three_features_cucumber_scenario` (#4210)
+//! - `long_feature_history_fifty_cuts_cucumber_scenario` (#4211)
+//! - `extrude_tangent_arc_loop_cucumber_scenario` (#4209)
+//! - `extrude_two_arc_two_line_profile_cucumber_scenario` (#4212)
 #![allow(unused_crate_dependencies)]
 #![cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 
+mod solid_model_wave5;
+
 use oblikovati_api::{
     client::Client,
-    json::{EmptyObject, JsonValue},
-    wire::{
-        AddFeatureArgs, AddSketchEntityArgs, BodyFaceGeometryArgs, BodyPhysicalPropertiesArgs,
-        CreateDocumentArgs, CreateSketchArgs, EditFeatureArgs, ModelHealthArgs, ValidateBodyArgs,
-    },
+    wire::{BodyFaceGeometryArgs, BodyPhysicalPropertiesArgs, CreateSketchArgs, ValidateBodyArgs},
 };
-use oblikovati_bdd::{AppProcess, LaunchMode, WireCaller};
+use oblikovati_bdd::WireCaller;
 use serde_json::json;
-use std::time::{Duration, Instant};
+use solid_model_wave5::{
+    add_constraint, add_feature, add_line_mm, create_part_doc, list_bodies, spawn_live_desktop,
+};
 
 const RECT_W_MM: f64 = 40.0;
 const RECT_H_MM: f64 = 30.0;
 const EXTRUDE_DEPTH_MM: f64 = 20.0;
 const VOLUME_TOL_MM3: f64 = 1.0e-1; // tol:metric
 const AREA_TOL_MM2: f64 = 1.0e-1; // tol:metric
-const MAX_EDIT_LATENCY: Duration = Duration::from_secs(5);
 
 #[test]
 fn projection_fixture_creates_a_visible_source_solid() {
@@ -40,146 +42,65 @@ fn projection_fixture_creates_a_visible_source_solid() {
 
 #[test]
 fn sketch_edit_latency_after_three_features_cucumber_scenario() {
-    let proc = spawn_live_desktop();
-    let client = proc.client();
-    create_part_doc(&client, "ThreeFeatureLatency");
-    let base_id = build_three_feature_part(&client);
-    let before = body_volume_mm3(&client);
-    let edit_args =
-        JsonValue::parse(&json!({ "distance": "25 mm" }).to_string()).expect("encode edit args");
-    let started = Instant::now();
-    client
-        .features()
-        .edit(&EditFeatureArgs {
-            id: base_id as u64,
-            args: edit_args,
-            ..Default::default()
-        })
-        .expect("features.edit(base extrude)");
-    let elapsed = started.elapsed();
-    let after = body_volume_mm3(&client);
-    assert!(
-        elapsed <= MAX_EDIT_LATENCY,
-        "recompute after 3 features took {elapsed:?}, limit {MAX_EDIT_LATENCY:?}"
-    );
-    assert!(
-        after > before,
-        "expected volume increase after edit: before={before} after={after}"
-    );
-    assert_model_healthy(&client);
+    solid_model_wave5::sketch_edit_latency::run();
 }
 
-fn spawn_live_desktop() -> AppProcess {
-    let proc = AppProcess::spawn_with_env(
-        LaunchMode::LiveWindowTcp,
-        &[],
-        &[
-            ("OBLIKOVATI_DISABLE_AUTO_UPDATE", "1"),
-            ("WAYLAND_DISPLAY", ""),
-            ("WINIT_UNIX_BACKEND", "x11"),
-        ],
-    )
-    .expect("spawn live oblikovati desktop window");
-    #[cfg(target_os = "linux")]
-    {
-        let win = proc
-            .wait_for_os_window(150)
-            .expect("mapped live X11 window");
-        assert!(win.bounds[2] >= 640 && win.bounds[3] >= 400);
-    }
-    proc
+#[test]
+fn long_feature_history_fifty_cuts_cucumber_scenario() {
+    solid_model_wave5::long_feature_history::run();
 }
 
-fn create_part_doc(client: &Client<&WireCaller>, name: &str) {
-    let part = client
-        .documents()
-        .create(&CreateDocumentArgs {
-            type_: "part".into(),
-            name: name.into(),
-            ..Default::default()
-        })
-        .expect("documents.create(part)");
-    assert!(part.id > 0);
+#[test]
+fn extrude_tangent_arc_loop_cucumber_scenario() {
+    solid_model_wave5::tangent_arc_loop::run();
+}
+
+#[test]
+fn extrude_two_arc_two_line_profile_cucumber_scenario() {
+    solid_model_wave5::two_arc_two_line_profile::run();
 }
 
 fn create_rect_sketch(client: &Client<&WireCaller>, plane: &str, w: f64, h: f64) -> i64 {
+    let args = CreateSketchArgs {
+        plane: plane.into(),
+        ..Default::default()
+    };
     let sid = client
         .sketch()
-        .create(&CreateSketchArgs {
-            plane: plane.into(),
-            ..Default::default()
-        })
+        .create(&args)
         .expect("sketch.create")
         .sketch_index;
+    draw_constrained_rect(client, sid, w, h);
+    sid
+}
+
+fn draw_constrained_rect(client: &Client<&WireCaller>, sid: i64, w: f64, h: f64) {
     let segs = [
         ([0.0, 0.0], [w, 0.0]),
         ([w, 0.0], [w, h]),
         ([w, h], [0.0, h]),
         ([0.0, h], [0.0, 0.0]),
     ];
-    for (p0, p1) in segs {
-        client
-            .sketch()
-            .add_entity(&AddSketchEntityArgs {
-                sketch_index: sid,
-                kind: "line".into(),
-                points: Some(vec![Some(vec![p0[0], p0[1]]), Some(vec![p1[0], p1[1]])]),
-                ..Default::default()
-            })
-            .expect("sketch.addEntity(line)");
+    let pts: Vec<[u64; 2]> = segs
+        .into_iter()
+        .map(|(a, b)| add_line_mm(client, sid, a, b).1)
+        .collect();
+    for i in 0..4 {
+        add_constraint(client, sid, "coincident", &[pts[i][1], pts[(i + 1) % 4][0]]);
     }
-    sid
-}
-
-fn add_feature(client: &Client<&WireCaller>, kind: &str, params: serde_json::Value) -> i64 {
-    let args = JsonValue::parse(&params.to_string()).expect("encode feature args");
-    let reply = client
-        .features()
-        .add(&AddFeatureArgs {
-            kind: kind.into(),
-            args,
-        })
-        .unwrap_or_else(|e| panic!("features.add({kind}) failed: {e}"));
-    let val: serde_json::Value = serde_json::to_value(&reply).expect("decode feature reply");
-    val["id"]
-        .as_i64()
-        .or_else(|| val["feature"]["id"].as_i64())
-        .expect("feature id")
-}
-
-fn build_three_feature_part(client: &Client<&WireCaller>) -> i64 {
-    let s1 = create_rect_sketch(client, "xy", 30.0, 20.0);
-    let f1 = add_feature(
-        client,
-        "extrude",
-        json!({ "sketchIndex": s1, "distance": "15 mm" }),
-    );
-    let s2 = create_rect_sketch(client, "xy", 10.0, 10.0);
-    let _f2 = add_feature(
-        client,
-        "extrude",
-        json!({ "sketchIndex": s2, "distance": "20 mm", "operation": "join" }),
-    );
-    let s3 = create_rect_sketch(client, "xy", 5.0, 5.0);
-    let _f3 = add_feature(
-        client,
-        "extrude",
-        json!({ "sketchIndex": s3, "distance": "25 mm", "operation": "join" }),
-    );
-    f1
 }
 
 fn assert_visible_planar_source_solid(client: &Client<&WireCaller>) {
-    let bodies = client
-        .body()
-        .list(&EmptyObject::default())
-        .expect("body.list")
-        .bodies
-        .unwrap_or_default();
+    let bodies = list_bodies(client);
     assert_eq!(bodies.len(), 1, "expected 1 visible source solid");
     assert!(bodies[0].visible && bodies[0].solid);
-    assert_eq!(bodies[0].faces, 6);
-    assert_eq!(bodies[0].edges, 12);
+    assert_eq!((bodies[0].faces, bodies[0].edges), (6, 12));
+    validate_body_zero(client);
+    assert_expected_box_metrics(client);
+    assert_all_faces_planar(client);
+}
+
+fn validate_body_zero(client: &Client<&WireCaller>) {
     let valid = client
         .body()
         .validate(&ValidateBodyArgs {
@@ -188,8 +109,6 @@ fn assert_visible_planar_source_solid(client: &Client<&WireCaller>) {
         })
         .expect("body.validate");
     assert!(valid.valid);
-    assert_expected_box_metrics(client);
-    assert_all_faces_planar(client);
 }
 
 fn assert_expected_box_metrics(client: &Client<&WireCaller>) {
@@ -208,7 +127,15 @@ fn assert_expected_box_metrics(client: &Client<&WireCaller>) {
 }
 
 fn assert_all_faces_planar(client: &Client<&WireCaller>) {
-    let keys = client
+    let face_keys = first_body_face_keys(client);
+    assert_eq!(face_keys.len(), 6);
+    for face_key in face_keys {
+        assert_face_is_plane(client, face_key);
+    }
+}
+
+fn first_body_face_keys(client: &Client<&WireCaller>) -> Vec<String> {
+    client
         .model()
         .reference_keys()
         .expect("model.referenceKeys")
@@ -217,36 +144,20 @@ fn assert_all_faces_planar(client: &Client<&WireCaller>) {
         .into_iter()
         .next()
         .and_then(|b| b.faces)
-        .unwrap_or_default();
-    assert_eq!(keys.len(), 6);
-    for face in keys {
-        let geom = client
-            .body()
-            .face_geometry(&BodyFaceGeometryArgs {
-                body_index: 0,
-                face_key: face.key,
-                ..Default::default()
-            })
-            .expect("body.faceGeometry");
-        assert_eq!(geom.surface.kind, "plane");
-    }
+        .unwrap_or_default()
+        .into_iter()
+        .map(|f| f.key)
+        .collect()
 }
 
-fn body_volume_mm3(client: &Client<&WireCaller>) -> f64 {
-    client
+fn assert_face_is_plane(client: &Client<&WireCaller>, face_key: String) {
+    let geom = client
         .body()
-        .physical_properties(&BodyPhysicalPropertiesArgs {
+        .face_geometry(&BodyFaceGeometryArgs {
             body_index: 0,
+            face_key,
             ..Default::default()
         })
-        .expect("body.physicalProperties")
-        .volume_mm3
-}
-
-fn assert_model_healthy(client: &Client<&WireCaller>) {
-    let health = client
-        .analysis()
-        .model_health(&ModelHealthArgs::default())
-        .expect("analysis.modelHealth");
-    assert_eq!(health.sick_count, 0, "expected 0 sick features: {health:?}");
+        .expect("body.faceGeometry");
+    assert_eq!(geom.surface.kind, "plane");
 }

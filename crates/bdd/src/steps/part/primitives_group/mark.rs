@@ -3,9 +3,9 @@
 
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_panel_closed, assert_valid_solid_body, assert_widget_visible,
-        click_part_widget, ensure_live_part, ensure_live_solid_box, open_part_panel,
-        select_first_body_face,
+        assert_model_healthy, assert_panel_closed, assert_valid_solid_body, assert_widget_disabled,
+        assert_widget_visible, click_part_widget, ensure_live_part, ensure_live_solid_box,
+        open_part_panel, select_first_body_face,
     },
     world::BddWorld,
 };
@@ -99,7 +99,7 @@ fn mark_open_no_sketch_geometry(world: &mut BddWorld) {
 
 #[then("OK is disabled.")]
 fn mark_ok_is_disabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    assert_widget_disabled(world, "OK");
 }
 
 #[then("the Mark panel closes without creating a mark.")]

@@ -266,11 +266,22 @@ pub(super) fn build_body_info_entry(
     topo: &crate::kernel::TopologySummary,
 ) -> BodyInfo {
     let name = doc.body_name(&key).map_or(default_name, str::to_owned);
+    let visible = doc.body_visible(&key);
+    topo_body_info(index, name, visible, key, topo)
+}
+
+fn topo_body_info(
+    index: i64,
+    name: String,
+    visible: bool,
+    key: String,
+    topo: &crate::kernel::TopologySummary,
+) -> BodyInfo {
     BodyInfo {
         index,
         name,
         solid: topo.solid,
-        visible: doc.body_visible(&key),
+        visible,
         shells: topo.shells as i64,
         faces: topo.faces as i64,
         edges: topo.edges as i64,

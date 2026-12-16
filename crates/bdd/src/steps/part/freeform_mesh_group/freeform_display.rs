@@ -3,8 +3,9 @@
 
 use crate::{
     steps::part::patterns_work_group::ops::{
-        assert_body_valid, assert_text_visible, assert_widget_absent, assert_widget_visible,
-        click_widget, exec_cmd, open_part_fixture, right_click_widget, select_refs,
+        assert_body_valid, assert_text_visible, assert_widget_absent, assert_widget_disabled,
+        assert_widget_visible, click_widget, exec_cmd, open_part_fixture, right_click_widget,
+        select_refs,
     },
     world::BddWorld,
 };
@@ -106,7 +107,7 @@ fn ff_toggle_smooth_then_form_appears_faceted(world: &mut BddWorld) {
 
 #[then("Add Distance is disabled")]
 fn ff_toggle_smooth_then_add_distance_disabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "Toggle Smooth");
+    assert_widget_disabled(world, "Add Distance");
 }
 
 #[then("the smooth appearance returns")]

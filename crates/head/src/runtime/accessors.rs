@@ -2,7 +2,8 @@
 //! Read/write state accessors for [`DesktopRuntime`].
 
 use super::DesktopRuntime;
-use oblikovati_command_core::InteractiveTool;
+use oblikovati_command_core::{InteractiveTool, PropertyPanelSpec, ToolLaunchMode};
+use oblikovati_foundation::FeatureId;
 use oblikovati_gui::{BrowserFeatureRow, GuiFrameEngine};
 use oblikovati_viewport::{ViewportCamera, ViewportScene};
 use oblikovati_workspace::{DocumentFiles, Workspace};
@@ -229,5 +230,101 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         *self.workspace.camera_mut() = state;
         self.workspace.set_camera_projection(projection);
         self.current_camera = camera;
+    }
+
+    /// Unified Model Browser Edit entry point (shared by right-click `"Edit Feature"` and double-click).
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.open_feature_edit(oblikovati_foundation::FeatureId::new(1).unwrap());
+    /// ```
+    pub fn open_feature_edit(&mut self, feature_id: FeatureId) -> Result<(), String> {
+        if self.edit_drawing_view_by_feature_id(feature_id)? {
+            return Ok(());
+        }
+        let doc_id = self
+            .workspace
+            .active_document_id()
+            .ok_or_else(|| "edit feature: no active document".to_owned())?;
+        let spec = self
+            .workspace
+            .edit_feature_in_repl(doc_id, feature_id)
+            .map_err(|e| e.to_string())?;
+        self.activate_repl_spec(spec);
+        Ok(())
+    }
+
+    fn activate_repl_spec(&mut self, spec: PropertyPanelSpec) {
+        self.status_message = self
+            .workspace
+            .repl()
+            .active_tool()
+            .map(|t| t.prompt().to_owned())
+            .unwrap_or_else(|| spec.title.clone());
+        self.shell.open_property_panel(spec);
+    }
+
+    /// Start any catalog command by ID or alias, opening [`oblikovati_gui::GenericPropertyPanel`] when interactive.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.start_command("Part.Extrude");
+    /// ```
+    pub fn start_command(&mut self, command_id: &str) -> Result<(), String> {
+        if self.try_builtin_workspace_command(command_id)? || self.try_open_domain_panel(command_id)
+        {
+            return Ok(());
+        }
+        if let Ok(spec) = self
+            .workspace
+            .start_command_in_repl(command_id, ToolLaunchMode::Create)
+        {
+            self.activate_repl_spec(spec);
+            return Ok(());
+        }
+        self.submit_non_panel_command(command_id)
+    }
+
+    fn try_open_domain_panel(&mut self, command_id: &str) -> bool {
+        if let Some(kind) = oblikovati_gui::DrawingPanelKind::from_command_id(command_id) {
+            self.open_drawing_panel(kind, ToolLaunchMode::Create);
+            return true;
+        }
+        if let Some(kind) = oblikovati_gui::AssemblyPanelKind::from_command_id(command_id) {
+            self.open_assembly_panel(kind, ToolLaunchMode::Create);
+            return true;
+        }
+        if let Some(kind) = oblikovati_gui::PartPanelKind::from_command_id(command_id) {
+            self.open_part_panel(kind, ToolLaunchMode::Create);
+            return true;
+        }
+        self.try_open_sketch3d_or_surfacing(command_id)
+    }
+
+    fn try_open_sketch3d_or_surfacing(&mut self, command_id: &str) -> bool {
+        if let Some(kind) = oblikovati_gui::Sketch3DPanelKind::from_command_id(command_id) {
+            self.open_sketch3d_panel(kind, ToolLaunchMode::Create);
+            return true;
+        }
+        if let Some(kind) = oblikovati_gui::SurfacingPanelKind::from_command_id(command_id) {
+            self.open_surfacing_panel(kind, ToolLaunchMode::Create);
+            return true;
+        }
+        false
+    }
+
+    fn submit_non_panel_command(&mut self, command_id: &str) -> Result<(), String> {
+        let res = self.workspace.submit_command_line(command_id);
+        if !res.error.is_empty() {
+            return Err(res.error);
+        }
+        self.sync_panel_visibility_from_repl();
+        let _ = self.sync_display_from_workspace();
+        self.status_message = if res.prompt.is_empty() {
+            format!("Executed {command_id}")
+        } else {
+            res.prompt
+        };
+        Ok(())
     }
 }

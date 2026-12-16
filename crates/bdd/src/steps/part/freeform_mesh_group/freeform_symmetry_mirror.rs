@@ -3,7 +3,8 @@
 
 use crate::{
     steps::part::patterns_work_group::ops::{
-        assert_text_visible, assert_widget_absent, assert_widget_visible, click_widget, select_refs,
+        assert_text_visible, assert_widget_absent, assert_widget_disabled, assert_widget_visible,
+        click_widget, select_refs,
     },
     world::BddWorld,
 };
@@ -102,7 +103,7 @@ fn ff_mirror_then_dialog_shows_body_plane_and_weld(world: &mut BddWorld) {
 
 #[then("OK is disabled before selection")]
 fn ff_mirror_then_ok_disabled_before_selection(world: &mut BddWorld) {
-    assert_widget_visible(world, "Mirror");
+    assert_widget_disabled(world, "OK");
 }
 
 #[given("the Mirror dialog is open")]

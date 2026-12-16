@@ -3,8 +3,8 @@
 
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_model_tree_counts, assert_widget_visible, click_part_widget,
-        ensure_live_solid_box, verify_live_viewport,
+        assert_model_healthy, assert_model_tree_counts, assert_widget_disabled,
+        assert_widget_visible, click_part_widget, ensure_live_solid_box, verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -12,7 +12,7 @@ use cucumber::{given, then, when};
 
 #[then("selects Profiles is shown and OK is disabled")]
 fn sweep_requests_a_profile(world: &mut BddWorld) {
-    assert_widget_visible(world, "OK");
+    assert_widget_disabled(world, "OK");
 }
 
 #[then("the selected path remains")]

@@ -3,8 +3,8 @@
 
 use crate::{
     steps::part::patterns_work_group::ops::{
-        assert_text_visible, assert_widget_absent, assert_widget_visible, click_widget, exec_cmd,
-        select_refs,
+        assert_text_visible, assert_widget_absent, assert_widget_disabled, assert_widget_visible,
+        click_widget, exec_cmd, select_refs,
     },
     world::BddWorld,
 };
@@ -134,7 +134,7 @@ fn ff_align_form_then_align_controls_appear(world: &mut BddWorld) {
 
 #[then("OK is disabled before selections")]
 fn ff_align_form_then_ok_disabled_before_selections(world: &mut BddWorld) {
-    assert_widget_visible(world, "Align Form");
+    assert_widget_disabled(world, "OK");
 }
 
 #[given("Vertex mode is active")]

@@ -3,8 +3,9 @@
 
 use crate::{
     steps::part::patterns_work_group::ops::{
-        assert_text_visible, assert_widget_absent, assert_widget_visible, click_widget,
-        crease_freeform_edges, double_click_widget, exec_cmd, select_refs, tap_key, type_text,
+        assert_text_visible, assert_widget_absent, assert_widget_disabled, assert_widget_visible,
+        click_widget, crease_freeform_edges, double_click_widget, exec_cmd, select_refs, tap_key,
+        type_text,
     },
     world::BddWorld,
 };
@@ -32,7 +33,7 @@ fn ff_crease_edges_when_opens_crease_edges(world: &mut BddWorld) {
 
 #[then("the Crease dialog requests edges and OK is disabled")]
 fn ff_crease_edges_then_crease_dialog_requests_edges_and_ok_disabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "Crease");
+    assert_widget_disabled(world, "OK");
 }
 
 #[when("the user selects a freeform edge")]

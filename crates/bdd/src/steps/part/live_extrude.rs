@@ -149,18 +149,7 @@ fn fetch_primary_body_vol_area_cm(world: &BddWorld) -> (f64, f64) {
 }
 
 fn verify_prism_topology_and_per_face_geometry(world: &mut BddWorld) {
-    let bodies = world
-        .client()
-        .expect("wire client")
-        .body()
-        .list(&EmptyObject::default())
-        .expect("body.list");
-    let solid = bodies
-        .bodies
-        .unwrap_or_default()
-        .into_iter()
-        .next()
-        .expect("Solid1");
+    let solid = fetch_primary_solid_info(world);
     assert_eq!(
         (solid.faces, solid.edges, solid.vertices, solid.shells),
         (6, 12, 8, 1)
@@ -168,6 +157,20 @@ fn verify_prism_topology_and_per_face_geometry(world: &mut BddWorld) {
     let face_keys = collect_first_body_face_keys(world);
     assert_eq!(face_keys.len(), 6, "expected 6 persistent face keys");
     verify_all_faces_planar_analytic(world, &face_keys);
+}
+
+fn fetch_primary_solid_info(world: &BddWorld) -> oblikovati_api::wire::BodyInfo {
+    world
+        .client()
+        .expect("wire client")
+        .body()
+        .list(&EmptyObject::default())
+        .expect("body.list")
+        .bodies
+        .unwrap_or_default()
+        .into_iter()
+        .next()
+        .expect("Solid1")
 }
 
 fn collect_first_body_face_keys(world: &BddWorld) -> Vec<String> {
@@ -196,16 +199,7 @@ fn verify_all_faces_planar_analytic(world: &mut BddWorld, face_keys: &[String]) 
 }
 
 fn verify_single_planar_face(world: &BddWorld, face_key: &str) {
-    let geom = world
-        .client()
-        .expect("wire client")
-        .body()
-        .face_geometry(&BodyFaceGeometryArgs {
-            body_index: 0,
-            face_key: face_key.to_owned(),
-            ..Default::default()
-        })
-        .expect("body.faceGeometry should succeed");
+    let geom = fetch_face_geometry(world, face_key);
     assert_eq!(
         geom.surface.kind, "plane",
         "expected planar face for {face_key}"
@@ -215,6 +209,22 @@ fn verify_single_planar_face(world: &BddWorld, face_key: &str) {
         geom.loops.as_ref().is_some_and(|l| !l.is_empty()),
         "expected trim loop"
     );
+}
+
+fn fetch_face_geometry(
+    world: &BddWorld,
+    face_key: &str,
+) -> oblikovati_api::wire::BodyFaceGeometryResult {
+    world
+        .client()
+        .expect("wire client")
+        .body()
+        .face_geometry(&BodyFaceGeometryArgs {
+            body_index: 0,
+            face_key: face_key.to_owned(),
+            ..Default::default()
+        })
+        .expect("body.faceGeometry should succeed")
 }
 
 fn assert_unit_normal(n: &[f64]) {

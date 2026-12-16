@@ -41,22 +41,24 @@ fn curve_to_wire(src: &BrepCurveModel) -> BrepCurveDef {
 }
 
 fn bspline_curve_to_wire(src: &BsplineCurveModel) -> BSplineCurveDef {
-    let poles = src
-        .poles
+    BSplineCurveDef {
+        degree: i64::from(src.degree),
+        poles: Some(points_to_wire(&src.poles)),
+        weights: src.weights.clone(),
+        knots: Some(src.knots.clone()),
+        periodic: src.periodic,
+    }
+}
+
+fn points_to_wire(poles: &[crate::feature::non_parametric_base::BsplinePoint3]) -> Vec<Point> {
+    poles
         .iter()
         .map(|p| Point {
             x: p.x,
             y: p.y,
             z: p.z,
         })
-        .collect();
-    BSplineCurveDef {
-        degree: i64::from(src.degree),
-        poles: Some(poles),
-        weights: src.weights.clone(),
-        knots: Some(src.knots.clone()),
-        periodic: src.periodic,
-    }
+        .collect()
 }
 
 pub(super) fn to_wire_face_geometry(src: &BodyFaceGeometryOutput) -> BodyFaceGeometryResult {
@@ -103,21 +105,12 @@ fn edge_use_to_wire(u: &BrepEdgeUseModel) -> BrepEdgeUseDef {
 }
 
 fn bspline_surface_to_wire(src: &BsplineSurfaceModel) -> BSplineSurfaceDef {
-    let poles = src
-        .poles
-        .iter()
-        .map(|p| Point {
-            x: p.x,
-            y: p.y,
-            z: p.z,
-        })
-        .collect();
     BSplineSurfaceDef {
         degree_u: i64::from(src.degree_u),
         degree_v: i64::from(src.degree_v),
         poles_u: i64::from(src.poles_u),
         poles_v: i64::from(src.poles_v),
-        poles: Some(poles),
+        poles: Some(points_to_wire(&src.poles)),
         weights: src.weights.clone(),
         knots_u: Some(src.knots_u.clone()),
         knots_v: Some(src.knots_v.clone()),

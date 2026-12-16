@@ -46,8 +46,8 @@ pub struct PartBddState {
     pub last_feature_id: Option<i64>,
     pub last_volume_cm3: Option<f64>,
     pub last_area_cm2: Option<f64>,
-    pub last_face_count: Option<i64>,
     pub last_feature_count: Option<usize>,
+    pub active_dialog: Option<String>,
 }
 
 /// Assembly occurrence, relationship, dialog, and BOM state tracked across assembly BDD steps.
@@ -76,15 +76,6 @@ pub struct DrawingBddState {
     pub model_reference: Option<String>,
 }
 
-/// Advanced surfacing, curve, SubD/mesh, and diagnostic state tracked across surfacing BDD steps.
-#[derive(Clone, Debug, Default)]
-pub struct AdvancedSurfacingBddState {
-    pub active_tool: Option<String>,
-    pub active_panel: Option<String>,
-    pub prompt: String,
-    pub selected_entities: Vec<String>,
-}
-
 /// Strictly black-box Cucumber world decomposed by bounded context.
 #[derive(cucumber::World)]
 #[world(init = Self::new)]
@@ -98,7 +89,6 @@ pub struct BddWorld {
     pub part: PartBddState,
     pub assembly: AssemblyBddState,
     pub drawing: DrawingBddState,
-    pub surfacing: AdvancedSurfacingBddState,
 }
 
 impl fmt::Debug for BddWorld {
@@ -111,7 +101,6 @@ impl fmt::Debug for BddWorld {
             .field("part", &self.part)
             .field("assembly", &self.assembly)
             .field("drawing", &self.drawing)
-            .field("surfacing", &self.surfacing)
             .finish()
     }
 }
@@ -137,7 +126,6 @@ impl BddWorld {
             part: PartBddState::default(),
             assembly: AssemblyBddState::default(),
             drawing: DrawingBddState::default(),
-            surfacing: AdvancedSurfacingBddState::default(),
         }
     }
 
@@ -426,18 +414,20 @@ fn stage_cad_fixture_tree(
     let ext = source.extension().and_then(|e| e.to_str()).unwrap_or("");
     let cad_dst = scratch_dir.join("fixtures").join("cad");
     if matches!(ext, "oad" | "odd") {
-        // Assemblies and drawings under fixtures/cad may reference sibling subdirectories.
         ensure_copied_dir(fixtures_cad, &cad_dst)?;
         return Ok(Some(cad_dst.join(rel)));
     }
-    let Some(first_dir) = (rel.components().count() >= 2)
-        .then(|| rel.components().next())
-        .flatten()
-    else {
+    let Some(first_dir) = first_subdir_component(rel) else {
         return Ok(None);
     };
     ensure_copied_dir(&fixtures_cad.join(first_dir), &cad_dst.join(first_dir))?;
     Ok(Some(cad_dst.join(rel)))
+}
+
+fn first_subdir_component(rel: &Path) -> Option<std::path::Component<'_>> {
+    (rel.components().count() >= 2)
+        .then(|| rel.components().next())
+        .flatten()
 }
 
 fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), String> {

@@ -4,8 +4,8 @@
 use crate::{
     steps::part::patterns_work_group::ops::{
         assert_body_count_at_least, assert_text_visible, assert_widget_absent,
-        assert_widget_visible, click_widget, exec_cmd, open_part_fixture, right_click_widget,
-        select_refs, tap_key, type_text,
+        assert_widget_disabled, assert_widget_visible, click_widget, exec_cmd, open_part_fixture,
+        right_click_widget, select_refs, tap_key, type_text,
     },
     world::BddWorld,
 };
@@ -35,7 +35,7 @@ fn ff_box_then_each_faces_count_is_2(world: &mut BddWorld) {
 
 #[then("OK is disabled while no placement plane is selected")]
 fn ff_box_then_ok_disabled_without_plane(world: &mut BddWorld) {
-    assert_widget_visible(world, "Box");
+    assert_widget_disabled(world, "OK");
 }
 
 #[when("the user selects XY Plane and clicks a center")]

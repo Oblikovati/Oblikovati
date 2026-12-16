@@ -165,27 +165,38 @@ pub(super) fn add_feature_wire(world: &mut BddWorld, kind: &str, params: Value) 
     id
 }
 
-/// Snapshot primary body volume, surface area, and face count from real wire queries.
+/// Snapshot primary body volume and surface area from real wire queries.
 pub(super) fn snapshot_primary_body_metrics(world: &mut BddWorld) {
-    let client = world.client().expect("wire client");
-    let bodies = client
+    if !has_primary_body(world) {
+        return;
+    }
+    let (vol_mm3, area_mm2) = primary_body_vol_and_area_mm(world);
+    world.part.last_volume_cm3 = Some(vol_mm3 / 1000.0);
+    world.part.last_area_cm2 = Some(area_mm2 / 100.0);
+}
+
+fn has_primary_body(world: &BddWorld) -> bool {
+    world
+        .client()
+        .expect("wire client")
         .body()
         .list(&EmptyObject::default())
-        .expect("body.list");
-    let Some(first) = bodies.bodies.unwrap_or_default().into_iter().next() else {
-        return;
-    };
-    let args = BodyPhysicalPropertiesArgs {
-        body_index: 0,
-        ..Default::default()
-    };
-    let props = client
+        .expect("body.list")
+        .bodies
+        .is_some_and(|b| !b.is_empty())
+}
+
+fn primary_body_vol_and_area_mm(world: &BddWorld) -> (f64, f64) {
+    let props = world
+        .client()
+        .expect("wire client")
         .body()
-        .physical_properties(&args)
+        .physical_properties(&BodyPhysicalPropertiesArgs {
+            body_index: 0,
+            ..Default::default()
+        })
         .expect("body.physicalProperties");
-    world.part.last_face_count = Some(first.faces);
-    world.part.last_volume_cm3 = Some(props.volume_mm3 / 1000.0);
-    world.part.last_area_cm2 = Some(props.surface_area_mm2 / 100.0);
+    (props.volume_mm3, props.surface_area_mm2)
 }
 
 /// Assert the primary solid body exists, validates cleanly, and has positive analytic volume/area.
@@ -225,16 +236,7 @@ fn validate_primary_body(world: &BddWorld) {
 /// Assert the primary body volume strictly decreased relative to the last recorded baseline.
 pub(super) fn assert_volume_reduced(world: &mut BddWorld) {
     let previous = world.part.last_volume_cm3;
-    let props = world
-        .client()
-        .expect("wire client")
-        .body()
-        .physical_properties(&BodyPhysicalPropertiesArgs {
-            body_index: 0,
-            ..Default::default()
-        })
-        .expect("body.physicalProperties");
-    let current = props.volume_mm3 / 1000.0;
+    let current = primary_body_vol_and_area_mm(world).0 / 1000.0;
     assert!(current > 0.0, "expected remaining solid volume > 0");
     if let Some(prev) = previous {
         assert!(
@@ -329,7 +331,29 @@ fn first_body_ref_key(world: &BddWorld, want_face: bool) -> String {
 
 /// Query thread table designations over `threads.tableQuery` and assert non-empty results.
 pub(super) fn assert_thread_table_has_size(world: &BddWorld, thread_type: &str, size: &str) {
-    let res = world
+    let designations = query_thread_designations(world, thread_type, size);
+    assert!(
+        !designations.is_empty(),
+        "expected thread designations for {thread_type} {size}"
+    );
+}
+
+/// Query thread table designations and assert `expected_designation` is present for `size`.
+pub(super) fn assert_thread_table_has_designation(
+    world: &BddWorld,
+    thread_type: &str,
+    size: &str,
+    expected_designation: &str,
+) {
+    let designations = query_thread_designations(world, thread_type, size);
+    assert!(
+        designations.iter().any(|d| d == expected_designation),
+        "expected {expected_designation:?} in {thread_type} {size} designations {designations:?}"
+    );
+}
+
+fn query_thread_designations(world: &BddWorld, thread_type: &str, size: &str) -> Vec<String> {
+    world
         .client()
         .expect("wire client")
         .threads()
@@ -338,11 +362,9 @@ pub(super) fn assert_thread_table_has_size(world: &BddWorld, thread_type: &str, 
             nominal_size: size.into(),
             ..Default::default()
         })
-        .expect("threads.tableQuery");
-    assert!(
-        res.designations.is_some_and(|d| !d.is_empty()),
-        "expected thread designations for {thread_type} {size}"
-    );
+        .expect("threads.tableQuery")
+        .designations
+        .unwrap_or_default()
 }
 
 /// Resolve a thread designation via `threads.resolve` and verify positive major diameter and pitch.

@@ -15,6 +15,7 @@ pub mod drawing_panels;
 pub mod engine_host;
 pub mod icon_bank_cache;
 pub mod model_browser;
+pub mod part_panel_interaction;
 pub(crate) mod part_panel_specs;
 pub mod part_panels;
 pub(crate) mod part_select_other;
@@ -98,6 +99,7 @@ pub(crate) struct EngineDeclarativeDocks {
     pub(crate) customize: DeclarativeCustomize,
     pub(crate) show_key_tips: bool,
     pub(crate) customize_open: bool,
+    pub(crate) active_part_panel: Option<PartPanelKind>,
     pub(crate) standalone_repl: oblikovati_command_core::CommandRepl,
     pub(crate) pending_events: Vec<DeclarativeGuiEvent>,
 }

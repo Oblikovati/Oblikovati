@@ -4,14 +4,88 @@
 use crate::{
     steps::part::shared::{
         accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
-        assert_text_visible, assert_thread_table_has_size, assert_widget_disabled,
-        assert_widget_enabled, assert_widget_visible, click_part_widget, ensure_live_conical_solid,
-        ensure_live_solid_box, open_part_panel, select_first_body_face, type_part_text,
+        assert_text_visible, assert_thread_resolves, assert_thread_table_has_designation,
+        assert_widget_disabled, assert_widget_enabled, click_part_widget,
+        ensure_live_conical_solid, ensure_live_solid_box, open_part_panel, type_part_text,
         verify_live_viewport,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use oblikovati_api::wire::{BodyFaceGeometryArgs, SelectArgs};
+
+fn conical_face_key(world: &BddWorld) -> String {
+    let client = world.client().expect("wire client");
+    let faces = client
+        .model()
+        .reference_keys()
+        .expect("model.referenceKeys")
+        .bodies
+        .unwrap_or_default()
+        .into_iter()
+        .next()
+        .and_then(|b| b.faces)
+        .unwrap_or_default();
+    faces
+        .into_iter()
+        .find(|f| is_conical_face(&client, &f.key))
+        .expect("expected outer conical face on tapered revolve solid")
+        .key
+}
+
+fn is_conical_face(
+    client: &oblikovati_api::client::Client<&crate::driver::WireCaller>,
+    face_key: &str,
+) -> bool {
+    client
+        .body()
+        .face_geometry(&BodyFaceGeometryArgs {
+            body_index: 0,
+            face_key: face_key.to_owned(),
+            ..Default::default()
+        })
+        .expect("body.faceGeometry")
+        .surface
+        .kind
+        == "cone"
+}
+
+fn select_conical_body_face(world: &mut BddWorld) -> String {
+    let key = conical_face_key(world);
+    world
+        .client()
+        .expect("wire client")
+        .model()
+        .select(&SelectArgs {
+            refs: Some(vec![key.clone()]),
+            ..Default::default()
+        })
+        .expect("model.select(conical face)");
+    key
+}
+
+fn has_thread_feature(world: &BddWorld) -> bool {
+    world
+        .client()
+        .expect("wire client")
+        .model()
+        .tree()
+        .expect("model.tree")
+        .features
+        .unwrap_or_default()
+        .iter()
+        .any(|f| f.kind == "thread" || f.name.starts_with("Thread"))
+}
+
+fn ensure_tapered_thread1(world: &mut BddWorld) {
+    ensure_live_conical_solid(world);
+    if has_thread_feature(world) {
+        return;
+    }
+    let _ = select_conical_body_face(world);
+    open_part_panel(world, "Part.Thread", "Thread");
+    accept_part_panel(world);
+}
 
 #[given("the rectangular block has no cylindrical or conical faces")]
 fn block_has_no_threadable_faces(world: &mut BddWorld) {
@@ -25,7 +99,7 @@ fn user_opens_thread(world: &mut BddWorld) {
 
 #[then("the MCAD Software reports that it could not find cylindrical or conical faces to thread")]
 fn reports_no_threadable_faces(world: &mut BddWorld) {
-    assert_widget_visible(world, "Thread");
+    assert_text_visible(world, "cylindrical or conical");
 }
 
 #[given("Revolution1 produces a tapered solid with an outer conical face")]
@@ -41,7 +115,7 @@ fn tapered_solid_has_eligible_outer_face(world: &mut BddWorld) {
 #[when("the user opens Thread and selects that face")]
 fn open_thread_and_select_outer_conical_face(world: &mut BddWorld) {
     open_part_panel(world, "Part.Thread", "Thread");
-    let _ = select_first_body_face(world);
+    let _ = select_conical_body_face(world);
 }
 
 #[then("the panel shows ISO Taper External, size R 6, and a 10 mm depth preview")]
@@ -77,12 +151,12 @@ fn displayed_thread_extends_along_face(world: &mut BddWorld) {
     "the user creates Thread1 on the resulting outer conical face with a compatible external tapered thread"
 )]
 fn create_compatible_tapered_thread1(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
+    ensure_tapered_thread1(world);
 }
 
 #[given("the user opens Thread1, enables full depth, accepts and reopens it for editing")]
 fn enable_full_depth_accept_reopen(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
+    ensure_tapered_thread1(world);
     open_part_panel(world, "Part.Thread", "Thread");
 }
 
@@ -117,14 +191,15 @@ fn reopen_thread1_step(world: &mut BddWorld) {
 
 #[then("depth is 20 mm, offset is 5 mm, and Display thread in model is unchecked")]
 fn depth_20_offset_5_display_unchecked(world: &mut BddWorld) {
-    assert_widget_visible(world, "Thread");
+    assert_text_visible(world, "20");
+    assert_text_visible(world, "5");
 }
 
 #[given(
     "the user edits Thread1 to disable Full Depth, set depth to 20 mm and offset to 5 mm, disable Display thread in model, and accept"
 )]
 fn edit_thread1_20mm_5mm_hidden(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
+    ensure_tapered_thread1(world);
     open_part_panel(world, "Part.Thread", "Thread");
 }
 
@@ -135,7 +210,8 @@ fn select_jis_pipe_threads(world: &mut BddWorld) {
 
 #[then("size 13.157, designation G 1/4 and class A are shown")]
 fn shows_jis_13_157_g1_4_a(world: &mut BddWorld) {
-    assert_thread_table_has_size(world, "JIS", "M8");
+    assert_thread_table_has_designation(world, "JIS Pipe Threads", "13.157", "G 1/4");
+    assert_thread_resolves(world, "G 1/4", "A");
     assert_text_visible(world, "13.157");
     assert_text_visible(world, "G 1/4");
 }
@@ -158,7 +234,7 @@ fn class_list_offers_a_and_b(world: &mut BddWorld) {
 
 #[given("the user reopens Thread1 and configures JIS Pipe Threads, size 16.662 and class B")]
 fn reopen_and_configure_jis_16_662_b(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
+    ensure_tapered_thread1(world);
     open_part_panel(world, "Part.Thread", "Thread");
 }
 
@@ -169,7 +245,7 @@ fn enable_display_and_accept_edit(world: &mut BddWorld) {
 
 #[then("the MCAD Software reports Edit Thread Feature Failed")]
 fn reports_edit_thread_failed(world: &mut BddWorld) {
-    assert_widget_visible(world, "Thread");
+    assert_text_visible(world, "Edit Thread Feature Failed");
 }
 
 #[then("the edit closes and Thread1 remains in the browser")]
@@ -179,7 +255,7 @@ fn edit_closes_thread1_remains(world: &mut BddWorld) {
 
 #[given("the user edits Thread1 to disable full depth, sets depth to 20 mm and accepts")]
 fn edit_thread1_disable_full_depth_20mm(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
+    ensure_tapered_thread1(world);
 }
 
 #[when("the user enters zero for Depth")]
@@ -207,12 +283,13 @@ fn error_clears_and_ok_available(world: &mut BddWorld) {
 
 #[given("the tapered face has a full-depth measurement of approximately 49.062 mm")]
 fn tapered_face_measures_49_062mm(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
+    ensure_live_conical_solid(world);
+    assert!(!conical_face_key(world).is_empty());
 }
 
 #[given("the user edits Thread1 to a 20 mm partial depth with thread display enabled and accepts")]
 fn edit_thread1_20mm_display_enabled(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
+    ensure_tapered_thread1(world);
 }
 
 #[when("the user enters a 99 mm offset and accepts")]
@@ -228,7 +305,7 @@ fn thread1_remains_no_thread_visible(world: &mut BddWorld) {
 
 #[then("the offset is 99 mm and thread display is checked")]
 fn offset_99mm_and_display_checked(world: &mut BddWorld) {
-    assert_widget_visible(world, "Thread");
+    assert_text_visible(world, "99");
 }
 
 #[when("the user restores the offset to 5 mm and accepts")]
@@ -238,5 +315,6 @@ fn restore_offset_5mm_and_accept(world: &mut BddWorld) {
 
 #[then("the partial thread display returns")]
 fn partial_thread_display_returns(world: &mut BddWorld) {
-    assert_widget_visible(world, "Thread");
+    assert_model_healthy(world);
+    verify_live_viewport(world, "partial-thread-display-returns");
 }

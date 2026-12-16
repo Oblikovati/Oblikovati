@@ -153,12 +153,7 @@ fn classify_upstream_key(
     acc: &mut UpstreamKeyAccumulator,
 ) {
     match key {
-        FeatureReadKey::Feature(fid) if fid != target && is_work_plane_feature(doc, fid) => {
-            acc.planes.insert(fid.0);
-        }
-        FeatureReadKey::Feature(fid) if fid != target => {
-            acc.feats.insert(fid.0);
-        }
+        FeatureReadKey::Feature(fid) if fid != target => record_upstream_feature(doc, fid, acc),
         FeatureReadKey::Sketch(sid) => {
             acc.sketches.insert(sid);
         }
@@ -166,6 +161,14 @@ fn classify_upstream_key(
             acc.params.insert(pid);
         }
         FeatureReadKey::Feature(_) => {}
+    }
+}
+
+fn record_upstream_feature(doc: &PartDocument, fid: FeatureId, acc: &mut UpstreamKeyAccumulator) {
+    if is_work_plane_feature(doc, fid) {
+        acc.planes.insert(fid.0);
+    } else {
+        acc.feats.insert(fid.0);
     }
 }
 
@@ -180,21 +183,32 @@ fn collect_downstream_dependents(
     target: FeatureId,
 ) -> (BTreeSet<u64>, BTreeSet<u64>) {
     let key = FeatureReadKey::Feature(target);
-    let dep_feats = doc
-        .features()
+    (
+        dependent_feature_ids(doc, target, key),
+        dependent_sketch_ids(doc, key),
+    )
+}
+
+fn dependent_feature_ids(
+    doc: &PartDocument,
+    target: FeatureId,
+    key: FeatureReadKey,
+) -> BTreeSet<u64> {
+    doc.features()
         .features()
         .iter()
         .filter(|f| f.id() != target && f.reads().keys().contains(&key))
         .map(|f| f.id().0)
-        .collect();
-    let dep_sketches = doc
-        .sketches()
+        .collect()
+}
+
+fn dependent_sketch_ids(doc: &PartDocument, key: FeatureReadKey) -> BTreeSet<u64> {
+    doc.sketches()
         .sketches()
         .iter()
         .filter(|s| s.read_footprint().keys().contains(&key))
         .map(|s| s.id().0)
-        .collect();
-    (dep_feats, dep_sketches)
+        .collect()
 }
 
 fn handle_work_feature_delete(
@@ -284,19 +298,21 @@ fn resolve_user_datum_ref(doc: &PartDocument, raw: &str) -> Result<FeatureId, Do
     {
         return match_datum_feature(doc, prefix, raw_id, trimmed);
     }
-    if let Some(found) = doc
-        .features()
-        .features()
-        .iter()
-        .find(|f| f.name() == trimmed)
-        && datum_ref_for(found.definition().kind(), found.id()).is_some()
-    {
-        return Ok(found.id());
+    if let Some(id) = find_datum_by_name(doc, trimmed) {
+        return Ok(id);
     }
     Err(wire_err(
         format!("work feature ref {trimmed:?}"),
         "plane/<id>, axis/<id>, point/<id>, or existing datum name",
     ))
+}
+
+fn find_datum_by_name(doc: &PartDocument, name: &str) -> Option<FeatureId> {
+    doc.features()
+        .features()
+        .iter()
+        .find(|f| f.name() == name && datum_ref_for(f.definition().kind(), f.id()).is_some())
+        .map(|f| f.id())
 }
 
 fn match_datum_feature(

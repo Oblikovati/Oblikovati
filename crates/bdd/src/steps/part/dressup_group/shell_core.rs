@@ -4,8 +4,8 @@
 use crate::{
     steps::part::shared::{
         accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_valid_solid_body,
-        assert_widget_visible, click_part_widget, ensure_live_solid_box, open_part_panel,
-        select_first_body_face, verify_live_viewport,
+        assert_widget_disabled, assert_widget_visible, click_part_widget, ensure_live_solid_box,
+        open_part_panel, select_first_body_face, verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -109,5 +109,5 @@ fn clear_allow_approximation(world: &mut BddWorld) {
 
 #[then("the approximation type, tolerance, and percentage controls are disabled")]
 fn approximation_controls_are_disabled(world: &mut BddWorld) {
-    assert_widget_visible(world, "Shell");
+    assert_widget_disabled(world, "Approximation");
 }

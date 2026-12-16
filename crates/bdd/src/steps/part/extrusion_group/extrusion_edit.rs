@@ -3,9 +3,9 @@
 
 use crate::{
     steps::part::shared::{
-        assert_model_healthy, assert_panel_closed, assert_valid_solid_body, assert_widget_visible,
-        click_part_widget, double_click_part_widget, ensure_live_solid_box, open_part_fixture,
-        open_part_panel, verify_live_viewport,
+        assert_model_healthy, assert_panel_closed, assert_valid_solid_body, assert_widget_disabled,
+        assert_widget_visible, click_part_widget, double_click_part_widget, ensure_live_solid_box,
+        open_part_fixture, open_part_panel, verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -51,12 +51,12 @@ fn then_output_restored(world: &mut BddWorld) {
 
 #[then("Match Shape is visible and disabled")]
 fn then_fixed_shape(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+    assert_widget_disabled(world, "Match shape");
 }
 
 #[then("Taper A is 0 degrees with Match Shape checked and disabled")]
 fn then_fixed_shape_and_taper(world: &mut BddWorld) {
-    assert_widget_visible(world, "Taper");
+    assert_widget_disabled(world, "Match shape");
 }
 
 #[then("a 20 mm viewport preview appears")]

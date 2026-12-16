@@ -5,8 +5,8 @@
 use super::{
     BrowserFeatureRow, CatalogCommandSearch, DeclarativeCommandWindow, DeclarativeCustomize,
     DeclarativeGuiEvent, DeclarativeModelBrowser, DeclarativeQuickAccess, DeclarativeRibbon,
-    DeclarativeSoftwareUpdate, EngineDeclarativeDocks, GenericPropertyPanel, PropertyPanelEvent,
-    SoftwareUpdateSnapshot,
+    DeclarativeSoftwareUpdate, EngineDeclarativeDocks, GenericPropertyPanel, PartPanelKind,
+    PropertyPanelEvent, SoftwareUpdateSnapshot,
 };
 use crate::{GuiFrameEngine, GuiFrameOutput, GuiFrameRequest, GuiInputEvent};
 use imgui::{Key, Ui};
@@ -28,25 +28,19 @@ pub struct DeclarativeFrameContext<'a> {
 impl EngineDeclarativeDocks {
     /// Construct declarative docks with sensible defaults for [`GuiFrameEngine`].
     pub(crate) fn for_engine() -> Self {
-        let mut command_window = DeclarativeCommandWindow::default();
-        command_window.set_open(false);
-        let mut model_browser = DeclarativeModelBrowser::default();
-        model_browser.set_open(false);
+        let (command_window, model_browser) = closed_default_docks();
         Self {
             property_panel: GenericPropertyPanel::default(),
             command_window,
             model_browser,
             software_update: DeclarativeSoftwareUpdate::default(),
             command_search: CatalogCommandSearch::default(),
-            quick_access: DeclarativeQuickAccess::with_commands([
-                "Create.Extrude",
-                "Modify.Fillet",
-                "Modify.Chamfer",
-            ]),
+            quick_access: default_quick_access(),
             ribbon: DeclarativeRibbon::default(),
             customize: DeclarativeCustomize::default(),
             show_key_tips: false,
             customize_open: false,
+            active_part_panel: None,
             standalone_repl: CommandRepl::new(CommandCatalog::new()),
             pending_events: Vec::new(),
         }
@@ -96,6 +90,9 @@ impl EngineDeclarativeDocks {
         events.append(&mut self.pending_events);
         let mut panel_events = Vec::new();
         self.property_panel.draw(ui, None, &mut panel_events);
+        if !self.property_panel.is_open() {
+            self.active_part_panel = None;
+        }
         forward_panel_events(panel_events, events);
         let active_repl = repl_override.unwrap_or(&self.standalone_repl);
         self.command_window.draw(ui, active_repl, events);
@@ -114,16 +111,38 @@ impl EngineDeclarativeDocks {
                 .draw(ui, ctx.document_title, ctx.browser_rows, events);
         }
         if self.customize_open {
-            draw_customize_modal(
-                ui,
-                ctx.router,
-                &self.quick_access,
-                &mut self.customize,
-                &mut self.customize_open,
-                events,
-            );
+            self.draw_customize_window(ui, ctx.router, events);
         }
     }
+
+    fn draw_customize_window(
+        &mut self,
+        ui: &Ui,
+        router: &KeyboardRouter,
+        events: &mut Vec<DeclarativeGuiEvent>,
+    ) {
+        let mut open = true;
+        let quick_access = &self.quick_access;
+        let customize = &mut self.customize;
+        crate::widget_abi::window_size(ui, [420., 360.], imgui::Condition::FirstUseEver);
+        ui.window("Customize Commands")
+            .opened(&mut open)
+            .collapsible(false)
+            .build(|| draw_customize_body(ui, router, quick_access, customize, events));
+        self.customize_open = open;
+    }
+}
+
+fn draw_customize_body(
+    ui: &Ui,
+    router: &KeyboardRouter,
+    quick_access: &DeclarativeQuickAccess,
+    customize: &mut DeclarativeCustomize,
+    events: &mut Vec<DeclarativeGuiEvent>,
+) {
+    let role = crate::GuiAccessibleRole::Dialog;
+    crate::accessibility::record_current_window(ui, role, "Customize Commands");
+    customize.draw(ui, router, quick_access, events);
 }
 
 fn is_update_shortcut(ui: &Ui) -> bool {
@@ -144,33 +163,62 @@ fn forward_panel_events(
     }
 }
 
-fn draw_customize_modal(
-    ui: &Ui,
-    router: &KeyboardRouter,
-    quick_access: &DeclarativeQuickAccess,
-    customize: &mut DeclarativeCustomize,
-    customize_open: &mut bool,
-    events: &mut Vec<DeclarativeGuiEvent>,
-) {
-    let mut open = true;
-    crate::widget_abi::window_size(ui, [420., 360.], imgui::Condition::FirstUseEver);
-    ui.window("Customize Commands")
-        .opened(&mut open)
-        .collapsible(false)
-        .build(|| {
-            crate::accessibility::record_current_window(
-                ui,
-                crate::GuiAccessibleRole::Dialog,
-                "Customize Commands",
-            );
-            customize.draw(ui, router, quick_access, events);
-        });
-    *customize_open = open;
+fn closed_default_docks() -> (DeclarativeCommandWindow, DeclarativeModelBrowser) {
+    let mut command_window = DeclarativeCommandWindow::default();
+    command_window.set_open(false);
+    let mut model_browser = DeclarativeModelBrowser::default();
+    model_browser.set_open(false);
+    (command_window, model_browser)
+}
+
+fn default_quick_access() -> DeclarativeQuickAccess {
+    DeclarativeQuickAccess::with_commands(["Create.Extrude", "Modify.Fillet", "Modify.Chamfer"])
 }
 
 impl GuiFrameEngine {
     pub fn open_property_panel(&mut self, spec: PropertyPanelSpec) {
+        self.declarative.active_part_panel = None;
         self.declarative.property_panel.open(spec);
+    }
+
+    /// Open a declarative Part feature or datum property panel and record its [`PartPanelKind`].
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_gui::{GuiFrameEngine, PartPanelKind};
+    /// let mut engine = GuiFrameEngine::new().unwrap();
+    /// let spec = PartPanelKind::Coil.declarative_panel_spec("Coil".into());
+    /// engine.open_part_property_panel(PartPanelKind::Coil, spec);
+    /// assert_eq!(engine.active_part_panel(), Some(PartPanelKind::Coil));
+    /// ```
+    pub fn open_part_property_panel(&mut self, kind: PartPanelKind, spec: PropertyPanelSpec) {
+        self.declarative.active_part_panel = Some(kind);
+        self.declarative.property_panel.open(spec);
+    }
+
+    /// Return the currently open declarative [`PartPanelKind`] on this shell engine, if any.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_gui::GuiFrameEngine;
+    /// let engine = GuiFrameEngine::new().unwrap();
+    /// assert_eq!(engine.active_part_panel(), None);
+    /// ```
+    pub fn active_part_panel(&self) -> Option<PartPanelKind> {
+        self.declarative.active_part_panel
+    }
+
+    /// Explicitly update or clear the active declarative [`PartPanelKind`] on this shell engine.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_gui::{GuiFrameEngine, PartPanelKind};
+    /// let mut engine = GuiFrameEngine::new().unwrap();
+    /// engine.set_active_part_panel(Some(PartPanelKind::Thread));
+    /// assert_eq!(engine.active_part_panel(), Some(PartPanelKind::Thread));
+    /// ```
+    pub fn set_active_part_panel(&mut self, kind: Option<PartPanelKind>) {
+        self.declarative.active_part_panel = kind;
     }
 
     pub fn update_property_panel(&mut self, spec: PropertyPanelSpec) {
@@ -178,6 +226,7 @@ impl GuiFrameEngine {
     }
 
     pub fn close_property_panel(&mut self) {
+        self.declarative.active_part_panel = None;
         self.declarative.property_panel.close();
     }
 

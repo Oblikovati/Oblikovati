@@ -240,23 +240,24 @@ mod tests {
     use super::*;
     use crate::PartPanelInteraction;
 
+    const SLICELESS_TWELVE: [PartPanelKind; 12] = [
+        PartPanelKind::Coil,
+        PartPanelKind::Slot,
+        PartPanelKind::SketchDrivenPattern,
+        PartPanelKind::Rib,
+        PartPanelKind::Emboss,
+        PartPanelKind::Decal,
+        PartPanelKind::Thread,
+        PartPanelKind::BendPart,
+        PartPanelKind::Mark,
+        PartPanelKind::Finish,
+        PartPanelKind::Unwrap,
+        PartPanelKind::Ucs,
+    ];
+
     #[test]
     fn all_twelve_sliceless_part_panels_have_controls() {
-        let twelve = [
-            PartPanelKind::Coil,
-            PartPanelKind::Slot,
-            PartPanelKind::SketchDrivenPattern,
-            PartPanelKind::Rib,
-            PartPanelKind::Emboss,
-            PartPanelKind::Decal,
-            PartPanelKind::Thread,
-            PartPanelKind::BendPart,
-            PartPanelKind::Mark,
-            PartPanelKind::Finish,
-            PartPanelKind::Unwrap,
-            PartPanelKind::Ucs,
-        ];
-        for kind in twelve {
+        for kind in SLICELESS_TWELVE {
             assert!(kind.slice_command_id().is_none());
             let spec = kind.declarative_panel_spec(kind.title().to_owned());
             let total_controls: usize = spec.sections.iter().map(|s| s.controls.len()).sum();
