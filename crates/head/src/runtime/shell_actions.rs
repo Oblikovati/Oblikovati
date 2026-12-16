@@ -192,7 +192,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             _ => {}
         }
-        let _ = self.sync_display_from_workspace();
+        if !matches!(
+            action,
+            GuiShellAction::Save | GuiShellAction::SaveDocumentAs(_)
+        ) {
+            let _ = self.sync_display_from_workspace();
+        }
     }
 
     /// Apply one [`GuiParameterAction`] emitted by the Parameter Editor panel.
@@ -411,6 +416,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.active_sketch = Some(DocumentSketchId(res.sketch_index.max(0) as u64));
         } else if matches!(method, METHOD_SKETCH_EXIT_EDIT | METHOD_FEATURES_ADD) {
             self.active_sketch = None;
+        }
+        if !matches!(
+            method,
+            METHOD_DOCUMENTS_SAVE | METHOD_DOCUMENTS_SAVE_AS | METHOD_DOCUMENTS_SAVE_COPY_AS
+        ) {
+            let _ = self.sync_display_from_workspace();
         }
     }
 }
