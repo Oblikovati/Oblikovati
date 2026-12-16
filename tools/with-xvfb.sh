@@ -50,70 +50,83 @@ export XMODIFIERS=@im=none
 unset WAYLAND_DISPLAY WAYLAND_SOCKET
 
 atspi_pids=""
-atspi_reg=""
+atspi_run_dir=""
 cleanup_atspi() {
     for pid in $atspi_pids; do
         kill "$pid" 2>/dev/null || :
     done
+    if [ -n "$atspi_run_dir" ]; then
+        rm -rf "$atspi_run_dir" 2>/dev/null || :
+    fi
 }
-start_atspi_registry() {
-    if [ -z "${AT_SPI_BUS_ADDRESS:-}" ] || [ -z "$atspi_reg" ]; then
+start_atspi_session() {
+    # accesskit_unix activates AT-SPI only when org.a11y.Status.IsEnabled is
+    # true on the D-Bus session bus. Always spin up an isolated session bus +
+    # at-spi-bus-launcher after DISPLAY is exported so headless CI runners
+    # (Ubuntu 24.04) expose live AccessKit trees deterministically.
+    if ! command -v dbus-daemon >/dev/null 2>&1 || ! command -v dbus-send >/dev/null 2>&1; then
         return 0
     fi
-    # at-spi2-registryd on Ubuntu 24.04 (2.52) opens $DISPLAY on startup, so it
-    # must launch only after Xvfb is ready and DISPLAY is exported.
-    "$atspi_reg" --dbus-name=org.a11y.atspi.Registry >/dev/null 2>&1 &
-    atspi_reg_pid=$!
-    atspi_pids="$atspi_pids $atspi_reg_pid"
-    if command -v dbus-send >/dev/null 2>&1; then
-        reg_attempts=0
-        while [ "$reg_attempts" -lt 20 ]; do
-            if dbus-send --bus="$AT_SPI_BUS_ADDRESS" --print-reply \
-                --dest=org.freedesktop.DBus /org/freedesktop/DBus \
-                org.freedesktop.DBus.NameHasOwner string:org.a11y.atspi.Registry 2>/dev/null \
-                | grep -q "boolean true"; then
-                return 0
-            fi
-            reg_attempts=$((reg_attempts + 1))
-            sleep 0.1
-        done
-    else
-        sleep 0.2
-    fi
-}
-if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && command -v dbus-daemon >/dev/null 2>&1; then
-    dbus_tmp=$(mktemp)
-    if dbus-daemon --session --fork --print-address=1 --print-pid=3 1>"$dbus_tmp" 3>"${dbus_tmp}.pid" 2>/dev/null; then
-        DBUS_SESSION_BUS_ADDRESS=$(cat "$dbus_tmp")
-        export DBUS_SESSION_BUS_ADDRESS
-        atspi_pids="$(cat "${dbus_tmp}.pid")"
-    fi
-    rm -f "$dbus_tmp" "${dbus_tmp}.pid"
-fi
-atspi_conf=""
-for conf_candidate in /usr/share/defaults/at-spi2/accessibility.conf /etc/at-spi2/accessibility.conf; do
-    if [ -f "$conf_candidate" ]; then
-        atspi_conf="$conf_candidate"
-        break
-    fi
-done
-if [ -z "${AT_SPI_BUS_ADDRESS:-}" ] && [ -n "$atspi_conf" ] && command -v dbus-daemon >/dev/null 2>&1; then
-    for candidate in /usr/libexec/at-spi2-registryd /usr/lib/at-spi2-core/at-spi2-registryd; do
+    atspi_launcher=""
+    for candidate in /usr/libexec/at-spi-bus-launcher /usr/lib/at-spi2-core/at-spi-bus-launcher; do
         if [ -x "$candidate" ]; then
-            atspi_reg="$candidate"
+            atspi_launcher="$candidate"
             break
         fi
     done
-    if [ -n "$atspi_reg" ]; then
-        atspi_tmp=$(mktemp)
-        if dbus-daemon --config-file="$atspi_conf" --fork --print-address=1 --print-pid=3 1>"$atspi_tmp" 3>"${atspi_tmp}.pid" 2>/dev/null; then
-            AT_SPI_BUS_ADDRESS=$(cat "$atspi_tmp")
-            export AT_SPI_BUS_ADDRESS
-            atspi_pids="$atspi_pids $(cat "${atspi_tmp}.pid")"
-        fi
-        rm -f "$atspi_tmp" "${atspi_tmp}.pid"
+    if [ -z "$atspi_launcher" ]; then
+        return 0
     fi
-fi
+    atspi_run_dir=$(mktemp -d)
+    dbus_tmp="${atspi_run_dir}/dbus.addr"
+    if ! dbus-daemon --session --fork --print-address=1 --print-pid=3 1>"$dbus_tmp" 3>"${dbus_tmp}.pid" 2>/dev/null; then
+        return 0
+    fi
+    DBUS_SESSION_BUS_ADDRESS=$(cat "$dbus_tmp")
+    export DBUS_SESSION_BUS_ADDRESS
+    atspi_pids="$atspi_pids $(cat "${dbus_tmp}.pid")"
+    XDG_CACHE_HOME="${atspi_run_dir}/cache" XDG_RUNTIME_DIR="${atspi_run_dir}" \
+        "$atspi_launcher" --launch-immediately >/dev/null 2>&1 &
+    atspi_pids="$atspi_pids $!"
+    reg_attempts=0
+    while [ "$reg_attempts" -lt 30 ]; do
+        if dbus-send --session --print-reply --dest=org.a11y.Bus /org/a11y/bus \
+            org.freedesktop.DBus.Properties.Set \
+            string:org.a11y.Status string:IsEnabled variant:boolean:true >/dev/null 2>&1; then
+            addr_raw=$(dbus-send --session --print-reply --dest=org.a11y.Bus /org/a11y/bus \
+                org.a11y.Bus.GetAddress 2>/dev/null | sed -n 's/.*string "\(.*\)"/\1/p' | head -n 1)
+            if [ -n "$addr_raw" ]; then
+                AT_SPI_BUS_ADDRESS="$addr_raw"
+                export AT_SPI_BUS_ADDRESS
+                atspi_reg=""
+                for reg_cand in /usr/libexec/at-spi2-registryd /usr/lib/at-spi2-core/at-spi2-registryd; do
+                    if [ -x "$reg_cand" ]; then
+                        atspi_reg="$reg_cand"
+                        break
+                    fi
+                done
+                if [ -n "$atspi_reg" ]; then
+                    "$atspi_reg" --dbus-name=org.a11y.atspi.Registry >/dev/null 2>&1 &
+                    atspi_pids="$atspi_pids $!"
+                    own_attempts=0
+                    while [ "$own_attempts" -lt 20 ]; do
+                        if dbus-send --bus="$AT_SPI_BUS_ADDRESS" --print-reply \
+                            --dest=org.freedesktop.DBus /org/freedesktop/DBus \
+                            org.freedesktop.DBus.NameHasOwner string:org.a11y.atspi.Registry 2>/dev/null \
+                            | grep -q "boolean true"; then
+                            return 0
+                        fi
+                        own_attempts=$((own_attempts + 1))
+                        sleep 0.1
+                    done
+                fi
+                return 0
+            fi
+        fi
+        reg_attempts=$((reg_attempts + 1))
+        sleep 0.1
+    done
+}
 
 if [ "$slots" -eq 1 ]; then
     trap cleanup_atspi EXIT HUP INT TERM
@@ -128,12 +141,11 @@ if [ "$slots" -eq 1 ]; then
         fi
         # Native resize and maximize requests are handled by a window manager.
         status=0
-        OBK_ATSPI_REG="$atspi_reg" xvfb-run -a -s '-screen 0 1920x1080x24 -noreset' sh -c '
+        xvfb-run -a -s '-screen 0 1920x1080x24 -noreset' sh -c '
             set -eu
             openbox --sm-disable &
             wm_pid=$!
-            reg_pid=""
-            trap "kill \$wm_pid \$reg_pid 2>/dev/null || :; wait \$wm_pid 2>/dev/null || :" EXIT
+            trap "kill \$wm_pid 2>/dev/null || :; wait \$wm_pid 2>/dev/null || :" EXIT
             attempts=0
             until xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q "window id # 0x[1-9a-fA-F]"; do
                 attempts=$((attempts + 1))
@@ -143,11 +155,6 @@ if [ "$slots" -eq 1 ]; then
                 fi
                 sleep 0.1
             done
-            if [ -n "${AT_SPI_BUS_ADDRESS:-}" ] && [ -n "${OBK_ATSPI_REG:-}" ]; then
-                "$OBK_ATSPI_REG" --dbus-name=org.a11y.atspi.Registry >/dev/null 2>&1 &
-                reg_pid=$!
-                sleep 0.2
-            fi
             "$@"
         ' with-xvfb "$@" || status=$?
         exit "$status"
@@ -254,7 +261,7 @@ fi
 export DISPLAY=":${base}"
 export OBK_XVFB_DISPLAY_BASE="${base}"
 export OBK_XVFB_SLOTS="${slots}"
-start_atspi_registry
+start_atspi_session
 if [ -z "${NEXTEST_PROFILE:-}" ]; then
     export NEXTEST_PROFILE="parallel-display"
 fi
