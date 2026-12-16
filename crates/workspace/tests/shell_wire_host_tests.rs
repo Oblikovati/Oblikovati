@@ -187,7 +187,12 @@ fn shell_ui_ribbon_status_envs_marking_menu_visibility_and_layout() {
             id: "com.test.fea".into(),
         })
         .unwrap();
-    let envs = client.ribbon().environments().unwrap().environments.unwrap();
+    let envs = client
+        .ribbon()
+        .environments()
+        .unwrap()
+        .environments
+        .unwrap();
     assert!(envs.iter().any(|e| e.id == "com.test.fea" && e.active));
     client.ui().exit_parallel_environment().unwrap();
 

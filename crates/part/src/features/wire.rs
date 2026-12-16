@@ -38,7 +38,17 @@ pub(crate) fn dispatch_wire(
         METHOD_FEATURES_GET => handle_get(doc, eval, request_json),
         METHOD_FEATURES_EDIT => handle_edit(doc, eval, request_json),
         METHOD_BODY_DELETE => handle_body_delete(doc, eval, request_json),
-        _ => dispatch_datum_wire(doc, eval, method, request_json),
+        _ => {
+            if let Some(reply) = crate::features::wire_lifecycle::try_dispatch_lifecycle(
+                doc,
+                eval,
+                method,
+                request_json,
+            ) {
+                return reply;
+            }
+            dispatch_datum_wire(doc, eval, method, request_json)
+        }
     }
 }
 
@@ -408,7 +418,7 @@ fn feature_def_clone(
         .map_err(|e| wire_err(METHOD_FEATURES_EDIT, e))
 }
 
-fn feature_detail_result(
+pub(super) fn feature_detail_result(
     doc: &PartDocument,
     evaluated: &EvaluatedPart,
     id: FeatureId,
@@ -464,6 +474,10 @@ fn feature_index(doc: &PartDocument, id: FeatureId) -> Result<usize, DomainError
 
 fn decode_json<T: DeserializeOwned>(subject: &str, raw: &str) -> Result<T, DomainError> {
     serde_json::from_str(raw).map_err(|e| wire_err(subject, e))
+}
+
+pub(super) fn handle_encode_json<T: Serialize>(value: &T) -> Result<String, DomainError> {
+    encode_json(value)
 }
 
 fn encode_json<T: Serialize>(value: &T) -> Result<String, DomainError> {

@@ -4,8 +4,11 @@
 //! and `DisplayHost` with zero kernel or legacy owner dependencies.
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+pub(crate) mod accessibility_legacy;
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 pub(crate) mod accessibility_ui;
 mod accessors;
+mod assembly_panels;
 pub mod display_host;
 mod document_camera;
 mod drawing_canvas;
@@ -19,9 +22,14 @@ pub(crate) mod macos_accessibility;
 pub(crate) mod native_automation;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod native_loop;
+mod panel_dispatch;
+mod part_panels;
 pub(crate) mod part_select_other;
 pub mod scene_upload;
 mod shell_panels;
+mod sketch3d_panels;
+mod sketch_panels;
+mod surfacing_panel;
 #[cfg(test)]
 mod tests;
 pub mod updater_bridge;
@@ -103,9 +111,15 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     auto_update_check: bool,
     startup_update_checked: bool,
     updater: RuntimeUpdater,
+    assembly_viewport: oblikovati_gui::AssemblyViewportInteraction,
     drawing_canvas: oblikovati_gui::DrawingCanvasInteraction,
+    part_panel: oblikovati_gui::PartPanelInteraction,
     shell_panels: oblikovati_gui::ShellPanelInteraction,
+    sketch3d_panels: oblikovati_gui::Sketch3DPanelInteraction,
+    sketch_panels: oblikovati_gui::SketchPanelInteraction,
     last_drawing_click: Option<([i32; 2], std::time::Instant)>,
+    active_surfacing_panel: Option<oblikovati_gui::SurfacingPanelKind>,
+    accessible_widgets: Vec<oblikovati_gui::GuiAccessibleWidget>,
     producer_digest: express_producer::SharedProducerDigest,
 }
 
@@ -149,9 +163,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .unwrap_or(true),
             startup_update_checked: false,
             updater,
+            assembly_viewport: oblikovati_gui::AssemblyViewportInteraction::default(),
             drawing_canvas: oblikovati_gui::DrawingCanvasInteraction::default(),
+            part_panel: oblikovati_gui::PartPanelInteraction::default(),
             shell_panels: oblikovati_gui::ShellPanelInteraction::default(),
+            sketch3d_panels: oblikovati_gui::Sketch3DPanelInteraction::default(),
+            sketch_panels: oblikovati_gui::SketchPanelInteraction::default(),
             last_drawing_click: None,
+            active_surfacing_panel: None,
+            accessible_widgets: Vec::new(),
             producer_digest,
         })
     }
@@ -303,12 +323,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.try_builtin_workspace_command(command_id)? {
             return Ok(());
         }
-        if let Some(kind) = oblikovati_gui::DrawingPanelKind::from_command_id(command_id) {
-            self.open_drawing_panel(kind, ToolLaunchMode::Create);
-            return Ok(());
-        }
-        if let Some(kind) = oblikovati_gui::ShellPanelKind::from_command_id(command_id) {
-            self.open_shell_panel(kind);
+        if self.try_open_declarative_panel(command_id) {
             return Ok(());
         }
         if let Ok(spec) = self
@@ -384,6 +399,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         )?;
         self.want_text_input = output.capture.text;
         self.popup_open = output.capture.popup;
+        self.accessible_widgets = output.accessible_widgets.clone();
         self.frames_rendered = self.frames_rendered.saturating_add(1);
         for event in &output.declarative_events {
             self.handle_gui_event(event);
@@ -409,12 +425,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ],
             focused: None,
             prompt: None,
-            ui_nodes: accessibility_ui::collect_runtime_ui_nodes(
-                &self.shell,
-                &self.browser_rows,
-                &self.status_message,
-                extent,
-            ),
+            ui_nodes: if !self.accessible_widgets.is_empty() {
+                accessibility_ui::collect_gui_widgets_ui_nodes(&self.accessible_widgets)
+            } else {
+                accessibility_legacy::collect_runtime_fallback_nodes(
+                    &self.shell,
+                    &self.browser_rows,
+                    &self.status_message,
+                    extent,
+                )
+            },
         }
     }
 
@@ -428,7 +448,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub fn accessibility_tree(&self, extent: [u32; 2]) -> accesskit::TreeUpdate {
         let mut tree = self.frame_semantics(extent).tree();
         self.append_drawing_accessibility_nodes(&mut tree, extent);
+        self.append_part_accessibility_nodes(&mut tree, extent);
         self.append_shell_accessibility_nodes(&mut tree, extent);
+        self.append_sketch_accessibility_nodes(&mut tree, extent);
         tree
     }
 

@@ -4,32 +4,18 @@
 use crate::{
     steps::{
         assembly::helpers::{
-            capture_assembly_frame, ensure_assembly_document, get_flag, get_kv, list_occurrences,
-            open_assembly_fixture, refresh_assembly_state, set_flag, set_kv,
+            assert_widget_absent, capture_assembly_frame, ensure_assembly_document, find_occ,
+            open_assembly_fixture, refresh_assembly_state, right_click_widget_live, target_name,
+            wait_for_widget,
         },
         shell::open_document_wire,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::OccurrenceInfo;
-use std::path::PathBuf;
 
 const SINGLE_OCCURRENCE_SRC: &str = "fixtures/cad/single-occurrence.oad";
 const SUPPRESSION_TWO_SRC: &str = "fixtures/cad/suppression-two-occurrences.oad";
-
-fn find_occ(world: &BddWorld, name: &str) -> OccurrenceInfo {
-    list_occurrences(world)
-        .into_iter()
-        .find(|o| o.name == name)
-        .unwrap_or_else(|| panic!("expected occurrence {name:?} in assembly"))
-}
-
-fn target_name(world: &BddWorld) -> String {
-    get_kv(world, "occ.target")
-        .map(str::to_owned)
-        .unwrap_or_else(|| "LayoutComponent:1".into())
-}
 
 fn assert_occ_dimmed(world: &mut BddWorld, name: &str) {
     let occ = find_occ(world, name);
@@ -53,21 +39,13 @@ fn assert_occ_normal(world: &mut BddWorld, name: &str) {
     "a disposable working copy of \"fixtures/cad/single-occurrence.oad\" with one enabled visible occurrence is active in the MCAD Software"
 )]
 fn disposable_single_occurrence_enabled_active(world: &mut BddWorld) {
-    let staged = world
-        .copy_pinned_fixture(SINGLE_OCCURRENCE_SRC)
-        .expect("stage single-occurrence.oad");
-    set_kv(
-        world,
-        "saving.saved_path",
-        staged.to_string_lossy().into_owned(),
-    );
     open_assembly_fixture(world, SINGLE_OCCURRENCE_SRC);
     let occ = find_occ(world, "LayoutComponent:1");
     assert!(
         occ.visible && occ.enabled && !occ.suppressed,
         "expected LayoutComponent:1 enabled and visible"
     );
-    set_kv(world, "occ.target", "LayoutComponent:1");
+    world.assembly.selected_occurrence = Some("LayoutComponent:1".into());
     capture_assembly_frame(world, "occurrence-enabled-baseline");
 }
 
@@ -83,7 +61,7 @@ fn saved_two_overlapping_occurrences_active(world: &mut BddWorld) {
             "expected {name:?} enabled and visible"
         );
     }
-    set_kv(world, "occ.target", "LayoutComponent:1");
+    world.assembly.selected_occurrence = Some("LayoutComponent:1".into());
     capture_assembly_frame(world, "occurrence-enabled-two-baseline");
 }
 
@@ -95,44 +73,43 @@ fn occurrence_visible_and_listed(world: &mut BddWorld, name: String) {
         occ.visible && !occ.suppressed && occ.enabled,
         "expected {name:?} visible and enabled"
     );
-    set_kv(world, "occ.target", name);
+    world.assembly.selected_occurrence = Some(name);
 }
 
 #[given(regex = r"^([^\s]+) is listed in the assembly browser$")]
 fn occurrence_listed_in_assembly_browser(world: &mut BddWorld, name: String) {
     ensure_assembly_document(world);
-    let _ = find_occ(world, &name);
-    set_kv(world, "occ.target", name);
+    find_occ(world, &name);
+    world.assembly.selected_occurrence = Some(name);
 }
 
 #[given(regex = r"^([^\s]+) and ([^\s]+) are listed in the assembly browser$")]
 fn two_occurrences_listed_in_assembly_browser(world: &mut BddWorld, first: String, second: String) {
     ensure_assembly_document(world);
-    let _ = find_occ(world, &first);
-    let _ = find_occ(world, &second);
-    set_kv(world, "occ.target", first);
+    find_occ(world, &first);
+    find_occ(world, &second);
+    world.assembly.selected_occurrence = Some(first);
 }
 
 #[when(regex = r"^the user opens the secondary-button menu for the ([^\s]+) browser entry$")]
 fn open_secondary_menu_for_browser_entry(world: &mut BddWorld, name: String) {
     ensure_assembly_document(world);
-    set_kv(world, "occ.target", name);
-    set_flag(world, "occ.menu_open", true);
+    world.assembly.selected_occurrence = Some(name.clone());
+    right_click_widget_live(world, &name);
+    wait_for_widget(world, "Enabled");
 }
 
 #[when(regex = r"^the user opens the occurrence context menu for ([^\s]+) again$")]
 fn reopen_occurrence_context_menu_for_named(world: &mut BddWorld, name: String) {
     ensure_assembly_document(world);
-    set_kv(world, "occ.target", name);
-    set_flag(world, "occ.menu_open", true);
+    world.assembly.selected_occurrence = Some(name.clone());
+    right_click_widget_live(world, &name);
+    wait_for_widget(world, "Enabled");
 }
 
 #[then("Enabled is checked in the context menu")]
 fn enabled_is_checked_in_context_menu(world: &mut BddWorld) {
-    assert!(
-        get_flag(world, "occ.menu_open"),
-        "expected context menu open"
-    );
+    wait_for_widget(world, "Enabled");
     let name = target_name(world);
     assert!(
         find_occ(world, &name).enabled,
@@ -142,10 +119,7 @@ fn enabled_is_checked_in_context_menu(world: &mut BddWorld) {
 
 #[then("Enabled has no checkmark")]
 fn enabled_has_no_checkmark(world: &mut BddWorld) {
-    assert!(
-        get_flag(world, "occ.menu_open"),
-        "expected context menu open"
-    );
+    wait_for_widget(world, "Enabled");
     let name = target_name(world);
     assert!(
         !find_occ(world, &name).enabled,
@@ -155,11 +129,9 @@ fn enabled_has_no_checkmark(world: &mut BddWorld) {
 
 #[then(regex = r"^([^\s]+) remains listed in the browser$")]
 fn occurrence_remains_listed_in_browser(world: &mut BddWorld, name: String) {
-    assert!(
-        !get_flag(world, "occ.menu_open"),
-        "expected context menu closed"
-    );
-    let _ = find_occ(world, &name);
+    assert_widget_absent(world, "Open File Location");
+    find_occ(world, &name);
+    wait_for_widget(world, &name);
 }
 
 #[then("the component geometry remains visible with a dimmed appearance")]
@@ -176,10 +148,7 @@ fn geometry_returns_to_normal_shaded(world: &mut BddWorld) {
 
 #[then(regex = r"^([^\s]+) remains listed and visible with dimmed translucent shading$")]
 fn occurrence_listed_and_dimmed_translucent(world: &mut BddWorld, name: String) {
-    assert!(
-        !get_flag(world, "occ.menu_open"),
-        "expected context menu closed"
-    );
+    assert_widget_absent(world, "Open File Location");
     assert_occ_dimmed(world, &name);
 }
 
@@ -191,9 +160,12 @@ fn occurrence_visible_with_normal_shading(world: &mut BddWorld, name: String) {
 
 #[when("the user reopens the same assembly file")]
 fn user_reopens_same_assembly_file(world: &mut BddWorld) {
-    if let Some(saved) = get_kv(world, "saving.saved_path").map(PathBuf::from)
-        && saved.is_file()
-    {
+    let staged = world
+        .scratch_dir
+        .as_ref()
+        .map(|d| d.path().join(SINGLE_OCCURRENCE_SRC))
+        .filter(|p| p.is_file());
+    if let Some(saved) = staged {
         open_document_wire(world, &saved);
         refresh_assembly_state(world);
         return;

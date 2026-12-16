@@ -31,6 +31,7 @@ mod linear_2;
 mod linear_3;
 mod linear_4;
 mod linear_5;
+mod ops;
 mod radius_1;
 mod radius_2;
 mod radius_3;

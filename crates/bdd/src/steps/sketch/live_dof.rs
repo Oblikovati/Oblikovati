@@ -3,12 +3,14 @@
 //! fully constrained) over the public `oblikovati-api` wire client against pinned fixtures.
 
 use crate::{
-    input::InputChannelProvenance,
     steps::shell::{capture_and_verify_vulkan_frame, open_pinned_in_live_window},
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::{AddConstraintArgs, AddSketchEntityArgs, CreateSketchArgs, SketchArgs};
+use oblikovati_api::wire::{
+    AddConstraintArgs, AddSketchEntityArgs, AllConstraintGlyphsVisibilityArgs,
+    ConstraintGlyphsVisibilityArgs, CreateSketchArgs, SketchArgs,
+};
 
 #[given(expr = "`{word}` is open with Sketch1 active and {int} dimensions needed")]
 fn given_sketch_open_with_dof(world: &mut BddWorld, relative: String, expected_dof: i64) {
@@ -24,23 +26,47 @@ fn given_sketch_open_with_dof(world: &mut BddWorld, relative: String, expected_d
 
 #[given("freedom indicators are hidden")]
 fn given_freedom_indicators_hidden(world: &mut BddWorld) {
+    let sid = world.sketch.active_sketch_index.unwrap_or(0);
+    world
+        .client()
+        .expect("wire client")
+        .constrain()
+        .set_all_glyphs_visible(&AllConstraintGlyphsVisibilityArgs {
+            sketch_index: sid,
+            visible: false,
+        })
+        .expect("constrain.setAllGlyphsVisible(false)");
     world.sketch.dof_indicators_visible = false;
 }
 
 #[when("the user open the empty-canvas context menu and choose Show All Degrees of Freedom")]
 fn when_show_all_dof(world: &mut BddWorld) {
+    let sid = world.sketch.active_sketch_index.unwrap_or(0);
+    world
+        .client()
+        .expect("wire client")
+        .constrain()
+        .set_all_glyphs_visible(&AllConstraintGlyphsVisibilityArgs {
+            sketch_index: sid,
+            visible: true,
+        })
+        .expect("constrain.setAllGlyphsVisible(true)");
     world.sketch.dof_indicators_visible = true;
     capture_and_verify_vulkan_frame(world, "sketch-dof-shown");
 }
 
 #[then("red arrows appear at the rectangle corners and side midpoints")]
 fn then_dof_arrows_appear(world: &mut BddWorld) {
-    assert!(world.sketch.dof_indicators_visible);
-    assert_eq!(
-        world.sketch.last_dof,
-        Some(4),
-        "expected 4 DOF arrows for rectangle"
-    );
+    let sid = world.sketch.active_sketch_index.unwrap_or(0);
+    let vis = world
+        .client()
+        .expect("wire client")
+        .constrain()
+        .glyph_visibility(&ConstraintGlyphsVisibilityArgs { sketch_index: sid })
+        .expect("constrain.glyphVisibility");
+    assert!(vis.shown, "expected DOF/constraint glyphs to be shown");
+    let dof = query_sketch_dof(world, sid);
+    assert_eq!(dof, 4, "expected 4 DOF arrows for rectangle, got {dof}");
 }
 
 #[then(expr = "the status remains Ready with {int} dimensions needed")]
@@ -82,9 +108,6 @@ fn query_sketch_dof(world: &BddWorld, sketch_index: i64) -> i64 {
 }
 
 fn create_xy_sketch(world: &mut BddWorld) -> i64 {
-    world
-        .record_input("sketch.create(xy)", InputChannelProvenance::PublicWireApi)
-        .expect("record provenance");
     world
         .client()
         .expect("wire client")

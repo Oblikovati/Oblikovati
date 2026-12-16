@@ -99,6 +99,11 @@ pub(crate) fn ribbon_band(
     let open_menu = apply_key_tip(action, &mut owners, commands, &mut frame, actions);
     owners.quick_access.command_took_right_click = false;
     if let Some(_band) = begin_ribbon_band(ui, width, height) {
+        crate::accessibility::record_current_window(
+            ui,
+            crate::GuiAccessibleRole::Toolbar,
+            "Ribbon",
+        );
         ribbon_contents(
             ui,
             request,
@@ -470,8 +475,10 @@ pub(crate) fn command_control(
     actions: &mut Vec<GuiShellAction>,
     draw: impl FnOnce() -> bool,
 ) {
-    let disabled = ui.begin_disabled(!action.enabled(state));
+    let enabled = action.enabled(state);
+    let disabled = ui.begin_disabled(!enabled);
     let clicked = draw();
+    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::Button, label, enabled);
     drop(disabled);
     if ui.is_item_hovered()
         && let Some(next) = action.next_label(state)

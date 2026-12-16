@@ -63,6 +63,7 @@ impl LeaderChangeArrowheadPalette {
                 .begin()
             && let Some(leader) = self.working.as_mut()
         {
+            crate::accessibility::record_dialog(ui, LEADER_CHANGE_ARROWHEAD_WINDOW);
             ui.set_next_item_width(175.0);
             if let Some(_combo) = ui.begin_combo_with_flags(
                 "Style",
@@ -70,18 +71,20 @@ impl LeaderChangeArrowheadPalette {
                 imgui::ComboBoxFlags::HEIGHT_LARGEST,
             ) {
                 for style in DrawingArrowheadStyle::ALL {
-                    if ui
+                    let picked = ui
                         .selectable_config(style.label())
                         .selected(leader.arrowhead_style == style)
-                        .build()
-                    {
+                        .build();
+                    crate::accessibility::record_list_item(ui, style.label(), true);
+                    if picked {
                         leader.arrowhead_style = style;
                     }
                 }
             }
+            crate::accessibility::record_list_item(ui, "Style", true);
             ui.same_line();
             let _green = ui.push_style_color(imgui::StyleColor::Button, [0.16, 0.62, 0.28, 1.0]);
-            if ui.button("OK") {
+            if crate::accessibility::button(ui, "OK", [0., 0.], true) {
                 let committed = leader.clone();
                 actions.push(GuiShellAction::DrawingDimension(
                     GuiDrawingDimensionAction::UpdateLeaderText {

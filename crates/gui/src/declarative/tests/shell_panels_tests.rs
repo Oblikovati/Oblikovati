@@ -12,7 +12,10 @@ fn shell_panel_kinds_round_trip_command_ids_and_have_unique_metadata() {
     for &kind in ShellPanelKind::ALL {
         assert!(ids.insert(kind.command_id()), "duplicate id for {kind:?}");
         assert!(titles.insert(kind.title()), "duplicate title for {kind:?}");
-        assert_eq!(ShellPanelKind::from_command_id(kind.command_id()), Some(kind));
+        assert_eq!(
+            ShellPanelKind::from_command_id(kind.command_id()),
+            Some(kind)
+        );
         assert!(!kind.title().is_empty());
         assert!(!kind.status_prompt().is_empty());
     }
@@ -31,7 +34,10 @@ fn shell_panel_interaction_tracks_open_tab_filter_dirty_apply_and_cancel() {
         hook.open(ShellPanelKind::ApplicationOptions),
         ShellPanelAction::Opened(ShellPanelKind::ApplicationOptions)
     );
-    assert_eq!(hook.active_panel(), Some(ShellPanelKind::ApplicationOptions));
+    assert_eq!(
+        hook.active_panel(),
+        Some(ShellPanelKind::ApplicationOptions)
+    );
     assert_eq!(
         hook.active_prompt(),
         Some(ShellPanelKind::ApplicationOptions.status_prompt())
@@ -53,7 +59,9 @@ fn shell_panel_interaction_tracks_open_tab_filter_dirty_apply_and_cancel() {
 
     assert_eq!(
         hook.apply(),
-        Some(ShellPanelAction::Applied(ShellPanelKind::ApplicationOptions))
+        Some(ShellPanelAction::Applied(
+            ShellPanelKind::ApplicationOptions
+        ))
     );
     assert!(!hook.is_dirty());
 
@@ -77,7 +85,10 @@ fn opening_second_shell_panel_resets_prior_transient_state() {
     hook.mark_dirty();
 
     hook.open(ShellPanelKind::WindowLayoutDocking);
-    assert_eq!(hook.active_panel(), Some(ShellPanelKind::WindowLayoutDocking));
+    assert_eq!(
+        hook.active_panel(),
+        Some(ShellPanelKind::WindowLayoutDocking)
+    );
     assert_eq!(hook.active_tab(), None);
     assert_eq!(hook.filter_query(), "");
     assert!(!hook.is_dirty());

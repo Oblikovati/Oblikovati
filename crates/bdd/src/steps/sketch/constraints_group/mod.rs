@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch geometric constraint & DOF Cucumber step modules (#4306).
 
+mod common;
+
 mod coincident_fixtures;
 mod coincident_moves;
 mod coincident_points;

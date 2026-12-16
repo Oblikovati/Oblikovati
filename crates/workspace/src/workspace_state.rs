@@ -84,6 +84,7 @@ pub(crate) struct WorkspaceState {
     pub(crate) pending_sketch_moves: BTreeMap<String, PendingSketchMovePlan>,
     pub(crate) next_move_token: u64,
     pub(crate) shell: ShellHostState,
+    pub(crate) sketch_wire_sessions: BTreeMap<DocumentId, serde_json::Value>,
 }
 
 impl WorkspaceState {
@@ -112,6 +113,7 @@ impl WorkspaceState {
             pending_sketch_moves: BTreeMap::new(),
             next_move_token: 0,
             shell: ShellHostState::default(),
+            sketch_wire_sessions: BTreeMap::new(),
         };
         state.sync_catalog_state();
         state

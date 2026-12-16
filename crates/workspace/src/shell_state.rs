@@ -27,7 +27,10 @@ pub(crate) struct DocumentViewsState {
 }
 
 impl DocumentViewsState {
-    pub(crate) fn new_with_camera(camera: CameraView, display_mode: oblikovati_api::types::DisplayModeEnum) -> Self {
+    pub(crate) fn new_with_camera(
+        camera: CameraView,
+        display_mode: oblikovati_api::types::DisplayModeEnum,
+    ) -> Self {
         let initial = ViewInfo {
             index: 0,
             name: "View 1".into(),

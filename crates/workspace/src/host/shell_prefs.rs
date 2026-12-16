@@ -78,8 +78,7 @@ fn set_hud_options(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, E
 }
 
 fn set_display_mode_options(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
-    let args: DisplayModeOptionsView =
-        decode_wire_arguments(METHOD_DISPLAY_SET_OPTIONS, request)?;
+    let args: DisplayModeOptionsView = decode_wire_arguments(METHOD_DISPLAY_SET_OPTIONS, request)?;
     ws.shell.display_mode_options = args;
     encode_wire_reply(&ws.shell.display_mode_options)
 }
@@ -93,7 +92,11 @@ fn list_themes(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
         .into_iter()
         .map(|t| ThemeSummary {
             name: t.label.clone(),
-            kind: if t.dark { "dark".into() } else { "light".into() },
+            kind: if t.dark {
+                "dark".into()
+            } else {
+                "light".into()
+            },
             active: t.id == active_id,
         })
         .collect();
@@ -112,11 +115,19 @@ fn active_theme(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
     let mut colors = BTreeMap::new();
     colors.insert(
         "surface".into(),
-        if dark { "#1E1F22".into() } else { "#F7F8FA".into() },
+        if dark {
+            "#1E1F22".into()
+        } else {
+            "#F7F8FA".into()
+        },
     );
     colors.insert(
         "text".into(),
-        if dark { "#E6E8EC".into() } else { "#1A1D21".into() },
+        if dark {
+            "#E6E8EC".into()
+        } else {
+            "#1A1D21".into()
+        },
     );
     encode_wire_reply(&ThemeView {
         name,

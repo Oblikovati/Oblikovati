@@ -60,6 +60,7 @@ runs:
         # These packages all come from Ubuntu. Runner-provided vendor feeds are unrelated.
         ubuntu_sources=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=-)
         packages=(libglfw3-dev libvulkan-dev libxkbcommon-dev pkg-config xvfb openbox x11-utils
+                  at-spi2-core gir1.2-atspi-2.0 python3-gi dbus-x11
                   mesa-vulkan-drivers vulkan-validationlayers glslc libfreetype6 fontconfig fonts-dejavu-core
                   rpm createrepo-c)
         if [ "$RUNNER_ARCH" = X64 ]; then

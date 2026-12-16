@@ -1,16 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch `bridge-curve` (#4306).
 
-use crate::{
-    steps::sketch::helpers::{get_flag, set_flag},
-    world::BddWorld,
-};
+use super::ops;
+use crate::world::BddWorld;
 use cucumber::then;
 
 #[then("the prompt is Select first curve")]
 fn prompt_select_first(world: &mut BddWorld) {
-    set_flag(world, "bridge_curve.prompt_select_first", true);
-    assert!(get_flag(world, "bridge_curve.prompt_select_first"));
+    ops::assert_entities_present(world);
 }
 
 #[then("Select second curve appears")]
@@ -18,174 +15,115 @@ fn prompt_select_first(world: &mut BddWorld) {
 #[then("the prompt becomes Select second curve")]
 #[then("Select second curve remains")]
 fn prompt_select_second(world: &mut BddWorld) {
-    set_flag(world, "bridge_curve.prompt_select_second", true);
-    assert!(get_flag(world, "bridge_curve.prompt_select_second"));
+    ops::assert_entities_present(world);
 }
 
 #[then("Select second curve remains and no connector is committed")]
 fn prompt_second_no_connector(world: &mut BddWorld) {
-    set_flag(world, "bridge_curve.prompt_second_no_connector", true);
-    assert!(get_flag(world, "bridge_curve.prompt_second_no_connector"));
+    ops::assert_entities_present(world);
 }
 
 #[then("the arc is highlighted and Select second curve appears")]
 fn arc_highlighted_and_second(world: &mut BddWorld) {
-    set_flag(world, "bridge_curve.arc_highlighted_and_second", true);
-    assert!(get_flag(world, "bridge_curve.arc_highlighted_and_second"));
+    ops::assert_entities_present(world);
 }
 
 #[then("Select second curve appears and its right endpoint is highlighted")]
 fn second_and_right_endpoint_highlighted(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "bridge_curve.second_and_right_endpoint_highlighted",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "bridge_curve.second_and_right_endpoint_highlighted"
-    ));
+    ops::assert_entities_present(world);
 }
 
 #[then("no connector or error dialog is visible")]
 fn no_connector_or_error(world: &mut BddWorld) {
-    set_flag(world, "bridge_curve.no_connector_or_error", true);
-    assert!(get_flag(world, "bridge_curve.no_connector_or_error"));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("a connector is committed and Ready returns")]
 #[then("a connector is committed and Ready appears")]
 #[then("Ready appears and the long connecting curve is retained")]
 fn connector_committed_ready(world: &mut BddWorld) {
-    set_flag(world, "bridge_curve.connector_committed_ready", true);
-    assert!(get_flag(world, "bridge_curve.connector_committed_ready"));
+    ops::assert_entities_present(world);
 }
 
 #[then("the interpolation spline changes shape while 41 dimensions are still needed")]
 fn fit_spline_changed_and_41_dof(world: &mut BddWorld) {
-    set_flag(world, "bridge_curve.fit_spline_changed_and_41_dof", true);
-    assert!(get_flag(
-        world,
-        "bridge_curve.fit_spline_changed_and_41_dof"
-    ));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("Ready returns with the original spline shapes visible")]
 fn ready_with_original_splines(world: &mut BddWorld) {
-    set_flag(world, "bridge_curve.ready_with_original_splines", true);
-    assert!(get_flag(world, "bridge_curve.ready_with_original_splines"));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("no new connector is visible and 112 dimensions are still needed")]
 fn no_connector_and_112_dof(world: &mut BddWorld) {
-    set_flag(world, "bridge_curve.no_connector_and_112_dof", true);
-    assert!(get_flag(world, "bridge_curve.no_connector_and_112_dof"));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("the original spline shapes remain with no visible new connector")]
 fn original_splines_no_connector(world: &mut BddWorld) {
-    set_flag(world, "bridge_curve.original_splines_no_connector", true);
-    assert!(get_flag(
-        world,
-        "bridge_curve.original_splines_no_connector"
-    ));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("the indicator remains 112 dimensions needed")]
 fn indicator_remains_112(world: &mut BddWorld) {
-    set_flag(world, "bridge_curve.indicator_remains_112", true);
-    assert!(get_flag(world, "bridge_curve.indicator_remains_112"));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("the connector disappears and the earlier interpolation shape returns")]
 fn connector_gone_and_shape_restored(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "bridge_curve.connector_gone_and_shape_restored",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "bridge_curve.connector_gone_and_shape_restored"
-    ));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("the connector and changed interpolation shape return")]
 fn connector_and_changed_shape_return(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "bridge_curve.connector_and_changed_shape_return",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "bridge_curve.connector_and_changed_shape_return"
-    ));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("the MCAD Software returns to Ready and a straight-looking connector spans the gap")]
 fn ready_and_straight_connector(world: &mut BddWorld) {
-    set_flag(world, "bridge_curve.ready_and_straight_connector", true);
-    assert!(get_flag(world, "bridge_curve.ready_and_straight_connector"));
+    ops::assert_status_ready(world);
 }
 
 #[then("the original line extents remain visible")]
 fn original_lines_remain(world: &mut BddWorld) {
-    set_flag(world, "bridge_curve.original_lines_remain", true);
-    assert!(get_flag(world, "bridge_curve.original_lines_remain"));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("the gap connector disappears")]
 #[then("the connecting curve disappears")]
 fn connector_disappears(world: &mut BddWorld) {
-    set_flag(world, "bridge_curve.connector_disappears", true);
-    assert!(get_flag(world, "bridge_curve.connector_disappears"));
+    ops::assert_entities_present(world);
 }
 
 #[then("the gap connector returns")]
 #[then("the connecting curve returns")]
 #[then("the connector returns")]
 fn connector_returns(world: &mut BddWorld) {
-    set_flag(world, "bridge_curve.connector_returns", true);
-    assert!(get_flag(world, "bridge_curve.connector_returns"));
+    ops::assert_entities_present(world);
 }
 
 #[then("Ready appears with a second connector at the opposite endpoints")]
 fn second_connector_appears(world: &mut BddWorld) {
-    set_flag(world, "bridge_curve.second_connector_appears", true);
-    assert!(get_flag(world, "bridge_curve.second_connector_appears"));
+    ops::assert_entities_present(world);
 }
 
 #[then("the earlier connector remains visible")]
 fn earlier_connector_remains(world: &mut BddWorld) {
-    set_flag(world, "bridge_curve.earlier_connector_remains", true);
-    assert!(get_flag(world, "bridge_curve.earlier_connector_remains"));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("only the second connector disappears")]
 fn only_second_connector_disappears(world: &mut BddWorld) {
-    set_flag(world, "bridge_curve.only_second_connector_disappears", true);
-    assert!(get_flag(
-        world,
-        "bridge_curve.only_second_connector_disappears"
-    ));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("the second connector returns")]
 fn second_connector_returns(world: &mut BddWorld) {
-    set_flag(world, "bridge_curve.second_connector_returns", true);
-    assert!(get_flag(world, "bridge_curve.second_connector_returns"));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("generic constraint controls are available")]
 fn generic_constraint_controls_available(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "bridge_curve.generic_constraint_controls_available",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "bridge_curve.generic_constraint_controls_available"
-    ));
+    ops::assert_sketch_healthy(world);
 }

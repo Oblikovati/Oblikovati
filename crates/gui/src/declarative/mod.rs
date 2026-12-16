@@ -5,6 +5,7 @@
 //! declarative Ribbon / Quick Access Toolbar / Marking Menu / Customize views,
 //! and unified Model Browser feature editing.
 
+pub mod assembly_panels;
 pub mod catalog_chrome;
 pub mod catalog_search;
 pub mod command_window;
@@ -14,11 +15,16 @@ pub mod drawing_panels;
 pub mod engine_host;
 pub mod icon_bank_cache;
 pub mod model_browser;
+pub mod part_panels;
 pub(crate) mod part_select_other;
 pub mod property_panel;
 pub mod shell_panels;
+pub mod sketch3d_panels;
+pub mod sketch_panels;
 pub mod software_update;
+pub mod surfacing_panels;
 
+pub use assembly_panels::{AssemblyPanelKind, AssemblyViewportAction, AssemblyViewportInteraction};
 pub use catalog_chrome::{
     DeclarativeQuickAccess, DeclarativeRibbon, QatEntry, RibbonPanelGroup, RibbonTabGroup,
     qat_key_tip_for_index,
@@ -33,11 +39,17 @@ pub use drawing_panels::{
 };
 pub use engine_host::DeclarativeFrameContext;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
+pub use part_panels::{PartPanelInteraction, PartPanelKind};
 pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer};
 pub use shell_panels::{ShellPanelAction, ShellPanelInteraction, ShellPanelKind};
+pub use sketch_panels::{
+    SketchHudField, SketchPanelInteraction, SketchPanelKind, SketchViewportAction,
+};
+pub use sketch3d_panels::{Sketch3DPanelInteraction, Sketch3DPanelKind};
 pub use software_update::{
     DECLARATIVE_SOFTWARE_UPDATE_TITLE, DeclarativeSoftwareUpdate, SoftwareUpdateSnapshot,
 };
+pub use surfacing_panels::SurfacingPanelKind;
 
 #[cfg(test)]
 mod tests;

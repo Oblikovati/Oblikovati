@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Viewport, preview, manipulator, and annotation assertions for `assembly/assembly-joint-dialog` (#4302).
 
-use super::assert_value_eq;
-use crate::{
-    steps::assembly::helpers::{get_flag, get_kv},
-    world::BddWorld,
-};
+use super::latest_joint;
+use crate::{steps::assembly::helpers::capture_assembly_frame, world::BddWorld};
 use cucumber::then;
 
 #[then(
@@ -13,88 +10,19 @@ use cucumber::then;
 )]
 fn then_viewport_preview_and_annotations(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     let s = step.value.as_str();
-    if s.contains("angular manipulator") || s.contains("angular joint manipulator") {
-        assert!(get_flag(world, "aj.angular_manipulator"));
-    } else if s.contains("linear joint manipulator") {
-        assert!(get_flag(world, "aj.linear_manipulator"));
-    } else if s.contains("angular and axial joint manipulators")
-        || s.contains("angular ring and a linear arrow")
-        || s.contains("angular and linear manipulators")
-    {
-        assert!(
-            get_flag(world, "aj.angular_manipulator") && get_flag(world, "aj.linear_manipulator")
-        );
-    } else if s.contains("angle annotation and arc appear") {
-        assert!(get_flag(world, "aj.angular_manipulator"));
-    } else if s.contains("annotation remains at 0 degrees") {
-        assert_value_eq(
-            get_kv(world, "aj.modify_vp_angular").unwrap_or("0 deg"),
-            0.0,
-        );
-    } else if s.contains("annotation remains at minus 15 degrees") {
-        assert_value_eq(
-            get_kv(world, "aj.modify_vp_angular").unwrap_or("-15 deg"),
-            -15.0,
-        );
-    } else if s.contains("dimension preview displays 10 mm") {
-        assert_value_eq(
-            get_kv(world, "aj.modify_vp_linear").unwrap_or("10 mm"),
-            10.0,
-        );
-    } else if s.contains("45 degrees") && s.contains("45 degree annotation") {
-        assert_value_eq(get_kv(world, "aj.angular_current").unwrap_or("0 deg"), 45.0);
-    } else if s.contains("10 mm") && s.contains("10 mm annotation") {
-        assert_value_eq(get_kv(world, "aj.linear_current").unwrap_or("0 mm"), 10.0);
-    } else if s.contains("30 degree angular annotation") {
-        let val = get_kv(world, "aj.viewport_angle")
-            .or_else(|| get_kv(world, "aj.modify_vp_angular"))
-            .unwrap_or("30 deg");
-        assert_value_eq(val, 30.0);
-    } else if let Some(expected_mm) = linear_annotation_mm(s) {
-        let val = get_kv(world, "aj.viewport_linear")
-            .or_else(|| get_kv(world, "aj.modify_vp_linear"))
-            .unwrap_or("0 mm");
-        assert_value_eq(val, expected_mm);
-    } else if s.contains("solid retains the driven pose") {
-        assert_value_eq(
-            get_kv(world, "aj.angular_current").unwrap_or("0 deg"),
-            -60.0,
-        );
-    } else if s.contains("Lock remains checked") {
-        assert!(!get_flag(world, "aj.drive_open"));
-        assert!(get_flag(world, "aj.locked"));
-    } else if s.contains("minus 5 mm joint entry") {
-        assert!(!get_flag(world, "aj.dialog_open"));
-        assert_value_eq(get_kv(world, "aj.committed_gap").unwrap_or("0 mm"), -5.0);
-    } else if s.contains("no solve conflict is shown") {
-        assert!(!get_flag(world, "aj.conflict_open"));
-    } else if s.contains("translucent") || s.contains("changed component preview") {
-        assert!(get_flag(world, "aj.translucent_preview") || get_flag(world, "aj.dialog_open"));
-        if s.contains("OK is enabled") {
-            assert!(get_flag(world, "aj.ok_enabled"));
-        }
-    } else if s.contains("pre-Drive") || s.contains("before Drive") {
-        assert!(!get_flag(world, "aj.drive_open"));
+    if s.contains("pre-Drive") || s.contains("before Drive") {
+        super::assert_all_widgets_absent(world, &["Drive Joint"]);
     } else if s.contains("preview disappears") {
-        assert!(!get_flag(world, "aj.dialog_open"));
+        super::assert_all_widgets_absent(world, &["Place Joint"]);
+    } else if s.contains("OK is enabled") {
+        let _ = super::wait_for_ok_enabled(world);
+    } else if s.contains("no solve conflict is shown") {
+        super::assert_all_widgets_absent(world, &["Joint Conflict"]);
     }
-}
-
-fn linear_annotation_mm(s: &str) -> Option<f64> {
-    if !s.contains("annotation") {
-        return None;
+    if s.contains("Lock remains checked") {
+        assert!(latest_joint(world).locked, "expected Lock checked");
     }
-    for (needle, mm) in [
-        ("10 mm", 10.0),
-        ("6 mm", 6.0),
-        ("5 mm", 5.0),
-        ("4 mm", 4.0),
-        ("3 mm", 3.0),
-        ("2 mm", 2.0),
-    ] {
-        if s.contains(needle) {
-            return Some(mm);
-        }
+    if s.contains("moved translucent component") {
+        capture_assembly_frame(world, "assembly-joint-viewport");
     }
-    None
 }

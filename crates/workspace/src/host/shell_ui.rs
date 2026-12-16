@@ -56,11 +56,7 @@ pub(super) fn try_dispatch(
     None
 }
 
-fn try_ui(
-    ws: &mut WorkspaceState,
-    method: &str,
-    request: &[u8],
-) -> Option<Result<Vec<u8>, Error>> {
+fn try_ui(ws: &mut WorkspaceState, method: &str, request: &[u8]) -> Option<Result<Vec<u8>, Error>> {
     Some(match method {
         METHOD_UI_LIST_ENVIRONMENTS => list_environments(ws),
         METHOD_UI_ACTIVATE_ENVIRONMENT => activate_environment(ws, request),

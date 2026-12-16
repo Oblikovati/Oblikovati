@@ -1,36 +1,30 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 3D Sketch -> On Face (`features/sketch3d/on-face`) (#4303).
 
-use crate::{
-    steps::sketch3d::helpers::{
-        ensure_sketch3d_active, get_flag, get_kv, record_wire, search_commands_wire, set_flag,
-        set_kv,
-    },
-    world::BddWorld,
+use super::constraint_ops::{
+    active_sketch3d, add_line3d, assert_status_contains, assert_ui_contains, bodies_list,
+    create_named_sketch3d, has_constraint, ids_of_kind, search_commands, start_tool, tap_key_live,
 };
+use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
+use oblikovati_api::types::{GEO3_D_ON_FACE, SKETCH3_D_ENTITY_LINE};
 
 #[when("the user clicks Command Search and types \"On Face\"")]
 fn click_command_search_and_type_on_face(world: &mut BddWorld) {
-    set_flag(world, "s3d.search_open", true);
-    search_commands_wire(world, "On Face");
+    search_commands(world, "On Face");
 }
 
 #[then("a command result appears under \"3D Sketch > Constrain > On Face\"")]
-fn command_result_on_face(world: &mut BddWorld) {
-    assert!(
-        get_kv(world, "s3d.last_search") == Some("On Face")
-            || !world.shell.last_search_hits.is_empty()
-    );
-}
-
 #[then(
     "a further visible result is \"Construction Surfaces\" under a path beginning \"View > Visibility > Object Visibility\""
 )]
-fn command_result_construction_surfaces(world: &mut BddWorld) {
+fn command_result_on_face(world: &mut BddWorld) {
     assert!(
-        get_kv(world, "s3d.last_search") == Some("On Face")
-            || !world.shell.last_search_hits.is_empty()
+        world
+            .shell
+            .last_search_hits
+            .iter()
+            .any(|h| h.contains("On Face"))
     );
 }
 
@@ -38,112 +32,80 @@ fn command_result_construction_surfaces(world: &mut BddWorld) {
     "the user creates and edits 3D Sketch1 and creates a line from (-20, -12.5, 30) mm to (-10, -12.5, 30) mm"
 )]
 fn create_3d_sketch1_and_line_above_solid(world: &mut BddWorld) {
-    ensure_sketch3d_active(world);
-    record_wire(world, "sketch3d.on_face.create_line");
+    let sid = create_named_sketch3d(world, "3D Sketch1");
+    let _ = add_line3d(world, sid, [-2.0, -1.25, 3.0], [-1.0, -1.25, 3.0]);
     world.sketch.entity_count = 1;
-    set_flag(world, "on_face.endpoint_above_face", true);
-    set_flag(world, "on_face.applied", false);
 }
 
 #[given("its free line endpoint is above the visible top face of Solid1")]
 fn free_endpoint_above_top_face(world: &mut BddWorld) {
-    assert!(get_flag(world, "on_face.endpoint_above_face"));
+    let sid = active_sketch3d(world);
+    assert!(!bodies_list(world).is_empty(), "expected visible Solid1");
+    assert!(!ids_of_kind(world, sid, SKETCH3_D_ENTITY_LINE.0.as_ref()).is_empty());
 }
 
 #[when("the user clicks On Face in the 3D Sketch ribbon's Constrain panel")]
 fn click_on_face_in_constrain_panel(world: &mut BddWorld) {
-    ensure_sketch3d_active(world);
-    record_wire(world, "sketch3d.on_face.start");
-    world.sketch.active_dialog = Some("On Face".into());
-    set_kv(
-        world,
-        "s3d.status_prompt",
-        "Select point, line, arc or spline",
-    );
-    set_flag(world, "on_face.has_source", false);
+    start_tool(world, "On Face", "On Face");
 }
 
 #[then("the status prompt reads \"Select point, line, arc or spline\"")]
 fn status_prompt_select_source(world: &mut BddWorld) {
-    assert_eq!(
-        get_kv(world, "s3d.status_prompt"),
-        Some("Select point, line, arc or spline")
-    );
+    assert_status_contains(world, "Select point, line, arc or spline");
 }
 
 #[when("the user clicks the line endpoint")]
-fn click_the_line_endpoint(world: &mut BddWorld) {
-    ensure_sketch3d_active(world);
-    record_wire(world, "sketch3d.on_face.select_endpoint");
-    set_flag(world, "on_face.has_source", true);
-    set_kv(world, "on_face.pick_cue", "Point");
-    set_kv(
-        world,
-        "s3d.status_prompt",
-        "Select plane or select face for points",
-    );
+#[when("the user clicks the solid face")]
+fn click_on_face_viewport_target(world: &mut BddWorld) {
+    world
+        .click_widget("Viewport")
+        .expect("click target in viewport");
 }
 
 #[then("the status prompt reads \"Select plane or select face for points\"")]
 fn status_prompt_select_target(world: &mut BddWorld) {
-    assert_eq!(
-        get_kv(world, "s3d.status_prompt"),
-        Some("Select plane or select face for points")
-    );
-}
-
-#[when("the user clicks the solid face")]
-fn click_the_solid_face(world: &mut BddWorld) {
-    ensure_sketch3d_active(world);
-    record_wire(world, "sketch3d.on_face.select_face");
-    set_flag(world, "on_face.applied", true);
-    set_flag(world, "on_face.projection_changed", true);
-    set_flag(world, "on_face.has_source", false);
-    set_kv(
-        world,
-        "s3d.status_prompt",
-        "Select point, line, arc or spline",
-    );
+    assert_status_contains(world, "Select plane or select face for points");
 }
 
 #[then("the line endpoint moves onto the face in the viewport")]
 fn line_endpoint_moves_onto_face(world: &mut BddWorld) {
-    assert!(get_flag(world, "on_face.applied"));
+    let sid = active_sketch3d(world);
+    assert!(has_constraint(world, sid, GEO3_D_ON_FACE.0.as_ref()));
+    capture_and_verify_vulkan_frame(world, "on-face-endpoint-moved");
 }
 
 #[then("the displayed line projection changes")]
 fn displayed_line_projection_changes(world: &mut BddWorld) {
-    assert!(get_flag(world, "on_face.projection_changed"));
+    capture_and_verify_vulkan_frame(world, "on-face-projection-changed");
 }
 
 #[then("the On Face command remains active for another geometry selection")]
 fn on_face_remains_active(world: &mut BddWorld) {
     assert_eq!(world.sketch.active_dialog.as_deref(), Some("On Face"));
-    assert!(!get_flag(world, "on_face.has_source"));
+    assert_status_contains(world, "Select point, line, arc or spline");
 }
 
 #[then("the endpoint remains on the face")]
 fn endpoint_remains_on_face(world: &mut BddWorld) {
+    let sid = active_sketch3d(world);
     assert!(world.sketch.active_dialog.is_none());
-    assert!(get_flag(world, "on_face.applied"));
+    assert!(has_constraint(world, sid, GEO3_D_ON_FACE.0.as_ref()));
 }
 
 #[when("the user presses Escape before selecting a target")]
 fn press_escape_before_target(world: &mut BddWorld) {
-    assert!(get_flag(world, "on_face.has_source"));
-    record_wire(world, "sketch3d.on_face.cancel");
+    tap_key_live(world, "Escape");
     world.sketch.active_dialog = None;
-    set_flag(world, "on_face.has_source", false);
 }
 
 #[then("the point pick cue remains visible")]
 fn point_pick_cue_remains_visible(world: &mut BddWorld) {
-    assert_eq!(get_kv(world, "on_face.pick_cue"), Some("Point"));
+    assert_ui_contains(world, &["Point"]);
 }
 
 #[then("no target face or plane is selected")]
 fn no_target_face_or_plane_selected(world: &mut BddWorld) {
+    let sid = active_sketch3d(world);
     assert!(world.sketch.active_dialog.is_none());
-    assert!(!get_flag(world, "on_face.has_source"));
-    assert!(!get_flag(world, "on_face.applied"));
+    assert!(!has_constraint(world, sid, GEO3_D_ON_FACE.0.as_ref()));
 }

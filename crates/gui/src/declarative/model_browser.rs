@@ -96,6 +96,12 @@ impl DeclarativeModelBrowser {
         crate::widget_abi::window_size(ui, [260., 460.], imgui::Condition::FirstUseEver);
         Self::dockable_window(ui, DECLARATIVE_MODEL_BROWSER_TITLE, &mut open).build(|| {
             ui.text(document_title);
+            crate::accessibility::record_last_item(
+                ui,
+                crate::GuiAccessibleRole::TreeItem,
+                document_title,
+                true,
+            );
             ui.separator();
             if rows.is_empty() {
                 ui.text_disabled("No features yet");
@@ -120,7 +126,14 @@ impl DeclarativeModelBrowser {
         let _color = (!row.healthy).then(|| {
             crate::widget_abi::push_style_color(ui, StyleColor::Text, [0.95, 0.36, 0.36, 1.0])
         });
-        if crate::widget_abi::selectable(ui, &label, selected, row.editable) {
+        let clicked = crate::widget_abi::selectable(ui, &label, selected, row.editable);
+        crate::accessibility::record_last_item(
+            ui,
+            crate::GuiAccessibleRole::TreeItem,
+            &row.name,
+            !row.suppressed,
+        );
+        if clicked {
             self.selected = Some(row.id);
             if row.editable && ui.is_mouse_double_clicked(MouseButton::Left) {
                 self.trigger_edit_feature(row.id, events);

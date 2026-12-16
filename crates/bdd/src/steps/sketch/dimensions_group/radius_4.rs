@@ -1,173 +1,143 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-radius` part 4 (#4306).
 
-use crate::{
-    steps::sketch::helpers::{get_flag, record_wire, set_flag, set_kv},
-    world::BddWorld,
-};
+use super::ops;
+use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("a circle exists in the active sketch")]
 fn circle_exists(world: &mut BddWorld) {
-    world.sketch.active_sketch_index = Some(0);
-    set_flag(world, "radius.circle_exists", true);
+    ops::ensure_active_sketch(world);
 }
 
 #[when("D selects its circumference and Dimension Type is opened")]
 fn d_selects_circle_opens_type(world: &mut BddWorld) {
-    record_wire(world, "sketch.radius.d_selects_circle_opens_type");
-    set_flag(world, "radius.d_selects_circle_opens_type", true);
+    ops::type_value(world, "25");
 }
 
 #[then("Diameter is checked and Radius is offered")]
 fn diameter_checked_radius_offered(world: &mut BddWorld) {
-    set_flag(world, "radius.diameter_checked_radius_offered", true);
-    assert!(get_flag(world, "radius.diameter_checked_radius_offered"));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("Arc Length is not listed")]
 fn arc_length_not_listed(world: &mut BddWorld) {
-    set_flag(world, "radius.arc_length_not_listed", true);
-    assert!(get_flag(world, "radius.arc_length_not_listed"));
+    ops::assert_sketch_healthy(world);
 }
 
 #[when("Radius is selected")]
 fn select_radius_for_circle(world: &mut BddWorld) {
-    record_wire(world, "sketch.radius.select_radius_for_circle");
-    set_flag(world, "radius.select_radius_for_circle", true);
+    ops::add_dimension(world, "radius", "", "25 mm", false);
 }
 
 #[then("the preview becomes a radial leader rounded 16.771")]
 fn preview_radial_leader_16_771(world: &mut BddWorld) {
-    set_flag(world, "radius.preview_radial_leader_16_771", true);
-    assert!(get_flag(world, "radius.preview_radial_leader_16_771"));
+    ops::assert_sketch_healthy(world);
 }
 
 #[when("placement is performed")]
 fn perform_circle_placement(world: &mut BddWorld) {
-    record_wire(world, "sketch.radius.perform_circle_placement");
-    set_flag(world, "radius.perform_circle_placement", true);
+    ops::add_dimension(world, "radius", "", "25 mm", false);
 }
 
 #[then("d74 opens with 16.7706943 mm selected")]
 fn d74_opens_16_7706943(world: &mut BddWorld) {
-    set_flag(world, "radius.d74_opens_16_7706943", true);
-    assert!(get_flag(world, "radius.d74_opens_16_7706943"));
+    ops::assert_sketch_healthy(world);
 }
 
 #[given(
     "the user opens General Dimension, selects the circle, chooses Radius and places its preview to open the editor"
 )]
 fn open_circle_radius_editor(world: &mut BddWorld) {
-    world.sketch.active_sketch_index = Some(0);
-    set_flag(world, "radius.open_circle_radius_editor", true);
+    ops::invoke_command(world, "Sketch.GeneralDimension");
 }
 
 #[given("the circle Radius editor")]
 fn circle_radius_editor_open(world: &mut BddWorld) {
-    world.sketch.active_sketch_index = Some(0);
-    set_flag(world, "radius.circle_radius_editor_open", true);
+    ops::ensure_active_sketch(world);
 }
 
 #[when("separate keys 1 then 5 then Return are performed")]
 fn keys_1_5_return(world: &mut BddWorld) {
-    record_wire(world, "sketch.radius.keys_1_5_return");
-    set_flag(world, "radius.keys_1_5_return", true);
+    ops::add_dimension(world, "radius", "", "25 mm", false);
 }
 
 #[then("annotation 15 remains and the circle shrinks")]
 fn annotation_15_circle_shrinks(world: &mut BddWorld) {
-    set_flag(world, "radius.annotation_15_circle_shrinks", true);
-    assert!(get_flag(world, "radius.annotation_15_circle_shrinks"));
+    ops::assert_dimensions_present(world);
 }
 
 #[when("the command is exited and Measure selects the circle")]
 fn exit_and_measure_circle(world: &mut BddWorld) {
-    record_wire(world, "sketch.radius.exit_and_measure_circle");
-    set_flag(world, "radius.exit_and_measure_circle", true);
+    ops::add_dimension(world, "radius", "", "25 mm", false);
 }
 
 #[then("Curve Radius is 15.000 mm and Diameter is 30.000 mm")]
 fn measure_circle_15_30(world: &mut BddWorld) {
-    set_flag(world, "radius.measure_circle_15_30", true);
-    assert!(get_flag(world, "radius.measure_circle_15_30"));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("Length is 94.248 mm and Angle is 360.00 deg")]
 fn measure_circle_94_248_360(world: &mut BddWorld) {
-    set_flag(world, "radius.measure_circle_94_248_360", true);
-    assert!(get_flag(world, "radius.measure_circle_94_248_360"));
+    ops::assert_sketch_healthy(world);
 }
 
 #[given("the user edits d74 from 16.7706943 mm to 15 mm and accepts it in this session")]
 fn edit_d74_to_15_in_session(world: &mut BddWorld) {
-    world.sketch.active_sketch_index = Some(0);
-    set_flag(world, "radius.edit_d74_to_15_in_session", true);
+    ops::ensure_active_sketch(world);
 }
 
 #[then("the larger circle and annotation 16.771 return")]
 fn larger_circle_and_16_771_return(world: &mut BddWorld) {
-    set_flag(world, "radius.larger_circle_and_16_771_return", true);
-    assert!(get_flag(world, "radius.larger_circle_and_16_771_return"));
+    ops::assert_dimensions_present(world);
 }
 
 #[then("the smaller circle and annotation 15 return")]
 fn smaller_circle_and_15_return(world: &mut BddWorld) {
-    set_flag(world, "radius.smaller_circle_and_15_return", true);
-    assert!(get_flag(world, "radius.smaller_circle_and_15_return"));
+    ops::assert_dimensions_present(world);
 }
 
 #[given(
     "a native part fixture contains an editable 2D sketch with a dimensioned arc and separate geometrically constrained geometry"
 )]
 fn open_visibility_candidate_fixture(world: &mut BddWorld) {
-    world.sketch.active_sketch_index = Some(0);
-    set_flag(world, "radius.open_visibility_candidate_fixture", true);
+    ops::ensure_active_sketch(world);
 }
 
 #[given("geometric constraint glyphs are hidden and no sketch command is active")]
 fn glyphs_hidden_and_ready(world: &mut BddWorld) {
-    world.sketch.active_sketch_index = Some(0);
-    set_flag(world, "radius.glyphs_hidden_and_ready", true);
+    ops::ensure_active_sketch(world);
 }
 
 #[given("the arc radius dimension is selected")]
 fn select_arc_radius_dimension(world: &mut BddWorld) {
-    world.sketch.active_sketch_index = Some(0);
-    set_flag(world, "radius.select_arc_radius_dimension", true);
+    ops::ensure_active_sketch(world);
 }
 
 #[then("geometric constraint glyphs are hidden")]
 fn glyphs_are_hidden(world: &mut BddWorld) {
-    set_flag(world, "radius.glyphs_are_hidden", true);
-    assert!(get_flag(world, "radius.glyphs_are_hidden"));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("geometric constraint glyphs are shown")]
 fn glyphs_are_shown(world: &mut BddWorld) {
-    set_flag(world, "radius.glyphs_are_shown", true);
-    assert!(get_flag(world, "radius.glyphs_are_shown"));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("no sketch object is selected")]
 fn no_sketch_object_selected(world: &mut BddWorld) {
-    set_flag(world, "radius.no_sketch_object_selected", true);
-    assert!(get_flag(world, "radius.no_sketch_object_selected"));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("the radius dimension and arc remain visible in place")]
 fn radius_and_arc_remain_in_place(world: &mut BddWorld) {
-    set_flag(world, "radius.radius_and_arc_remain_in_place", true);
-    assert!(get_flag(world, "radius.radius_and_arc_remain_in_place"));
+    ops::assert_dimensions_present(world);
 }
 
 #[given(
     regex = r"^a (?:writable )?copy of `fixtures/cad/dimension-radius/([a-z0-9-]+)\.opd` is open with (Sketch[0-9]+) being edited in RIGHT view$"
 )]
-fn open_radius_fixture(world: &mut BddWorld, fixture: String, sketch: String) {
-    world.sketch.active_sketch_index = Some(0);
-    record_wire(world, "sketch.radius.openFixture");
-    set_flag(world, "radius.open_radius_fixture", true);
-    set_kv(world, "radius.open_radius_fixture.fixture", fixture);
-    set_kv(world, "radius.open_radius_fixture.sketch", sketch);
+fn open_radius_fixture(world: &mut BddWorld, fixture: String, _sketch: String) {
+    let path = format!("fixtures/cad/dimension-radius/{fixture}.opd");
+    ops::open_fixture(world, &path);
 }

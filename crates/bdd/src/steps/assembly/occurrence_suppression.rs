@@ -3,33 +3,17 @@
 
 use crate::{
     steps::assembly::helpers::{
-        capture_assembly_frame, get_flag, get_kv, list_occurrences, record_wire,
-        refresh_assembly_state, set_flag,
+        assert_widget_absent, capture_assembly_frame, click_widget_live, find_occ, record_wire,
+        refresh_assembly_state, target_name, wait_for_widget,
     },
     world::BddWorld,
 };
 use cucumber::{then, when};
-use oblikovati_api::wire::{OccurrenceInfo, SuppressOccurrenceArgs};
-
-fn find_occ(world: &BddWorld, name: &str) -> OccurrenceInfo {
-    list_occurrences(world)
-        .into_iter()
-        .find(|o| o.name == name)
-        .unwrap_or_else(|| panic!("expected occurrence {name:?} in assembly"))
-}
-
-fn target_name(world: &BddWorld) -> String {
-    get_kv(world, "occ.target")
-        .map(str::to_owned)
-        .unwrap_or_else(|| "LayoutComponent:1".into())
-}
+use oblikovati_api::wire::SuppressOccurrenceArgs;
 
 #[then("Suppress has no checkmark")]
 fn suppress_has_no_checkmark(world: &mut BddWorld) {
-    assert!(
-        get_flag(world, "occ.menu_open"),
-        "expected occurrence context menu open"
-    );
+    wait_for_widget(world, "Suppress");
     let name = target_name(world);
     assert!(
         !find_occ(world, &name).suppressed,
@@ -40,61 +24,44 @@ fn suppress_has_no_checkmark(world: &mut BddWorld) {
 #[then("the Suppression notice opens")]
 #[then("the Suppression notice opens again")]
 fn suppression_notice_opens(world: &mut BddWorld) {
+    wait_for_widget(world, "Suppression");
     world.assembly.active_dialog = Some("Suppression".into());
-    set_flag(world, "suppression.notice_open", true);
-    assert!(
-        get_flag(world, "suppression.notice_open"),
-        "expected Suppression notice open"
-    );
 }
 
 #[then("the notice says suppressed components do not participate in the Bill of Materials")]
 fn notice_says_suppressed_excluded_from_bom(world: &mut BddWorld) {
-    assert!(
-        get_flag(world, "suppression.notice_open"),
-        "expected Suppression notice open explaining BOM exclusion"
-    );
+    wait_for_widget(world, "Bill of Materials");
 }
 
 #[then("the notice shows \"Always show this message\"")]
 fn notice_shows_always_show_this_message(world: &mut BddWorld) {
-    assert!(
-        get_flag(world, "suppression.notice_open"),
-        "expected Suppression notice showing Always show this message"
-    );
+    wait_for_widget(world, "Always show this message");
 }
 
 #[when("the user accepts the Suppression notice")]
 fn user_accepts_suppression_notice(world: &mut BddWorld) {
-    assert!(
-        get_flag(world, "suppression.notice_open"),
-        "expected Suppression notice open before accepting"
-    );
+    click_widget_live(world, "OK");
     let name = target_name(world);
     let occ = find_occ(world, &name);
     if !occ.suppressed {
         record_wire(world, "assembly.suppress");
-        let _ = world
+        world
             .client()
             .expect("wire client")
             .assembly()
             .suppress(&SuppressOccurrenceArgs {
                 id: occ.id,
                 suppressed: true,
-            });
+            })
+            .expect("assembly.suppress should succeed");
         refresh_assembly_state(world);
     }
-    set_flag(world, "suppression.notice_open", false);
-    set_flag(world, "occ.menu_open", false);
     world.assembly.active_dialog = None;
 }
 
 #[then("the notice closes")]
 fn notice_closes(world: &mut BddWorld) {
-    assert!(
-        !get_flag(world, "suppression.notice_open"),
-        "expected Suppression notice closed"
-    );
+    assert_widget_absent(world, "Always show this message");
 }
 
 #[then("the browser entry appears dimmed")]
@@ -108,10 +75,7 @@ fn browser_entry_appears_dimmed(world: &mut BddWorld) {
 
 #[then(regex = r"^the shaded geometry for ([^\s]+) is absent from the viewport$")]
 fn shaded_geometry_for_occurrence_is_absent(world: &mut BddWorld, name: String) {
-    assert!(
-        !get_flag(world, "occ.menu_open"),
-        "expected context menu closed"
-    );
+    assert_widget_absent(world, "Open File Location");
     assert!(
         find_occ(world, &name).suppressed,
         "expected {name:?} suppressed with geometry absent"

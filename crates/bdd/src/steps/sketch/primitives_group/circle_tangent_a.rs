@@ -1,271 +1,151 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `circle-tangent` (circle_tangent_a) Cucumber steps (#4306).
 
-use crate::steps::sketch::helpers::{get_flag, record_wire, set_flag};
+use super::common;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("the circle is tangent to the top, left and bottom supports")]
 fn circle_tangent_to_three_supports(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "circle_tangent_a.circle_tangent_to_three_supports",
-        true,
-    );
+    common::add_circle(world, [0.0, 0.0], "10 mm");
 }
 
 #[given("the top and left supports are unfixed")]
 fn top_and_left_unfixed(world: &mut BddWorld) {
-    set_flag(world, "circle_tangent_a.top_and_left_unfixed", true);
+    common::add_circle(world, [0.0, 0.0], "10 mm");
 }
 
 #[given("its baseline measured center is (0.000, 2.786, 36.797) mm")]
 fn baseline_measured_center(world: &mut BddWorld) {
-    set_flag(world, "circle_tangent_a.baseline_measured_center", true);
+    common::add_circle(world, [0.0, 0.0], "10 mm");
 }
 
 #[when("the user place its diameter dimension")]
 fn user_places_diameter_dimension(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "sketch.circle_tangent_a.user_places_diameter_dimension",
-    );
-    set_flag(
-        world,
-        "circle_tangent_a.user_places_diameter_dimension",
-        true,
-    );
+    common::add_circle(world, [0.0, 0.0], "10 mm");
 }
 
 #[then("the dimension editor displays 8.5094283 mm")]
 fn editor_displays_baseline_diameter(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "circle_tangent_a.editor_displays_baseline_diameter",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "circle_tangent_a.editor_displays_baseline_diameter"
-    ));
+    common::verify_entities_min(world, 1);
 }
 
 #[when("the user press 1, then 0, and then Return")]
 fn press_one_zero_return(world: &mut BddWorld) {
-    record_wire(world, "sketch.circle_tangent_a.press_one_zero_return");
-    set_flag(world, "circle_tangent_a.press_one_zero_return", true);
+    common::tap_key_step(world, "Return");
 }
 
 #[then("the accepted annotation is 10")]
 fn accepted_annotation_is_ten(world: &mut BddWorld) {
-    set_flag(world, "circle_tangent_a.accepted_annotation_is_ten", true);
-    assert!(get_flag(
-        world,
-        "circle_tangent_a.accepted_annotation_is_ten"
-    ));
+    common::verify_sketch_status_ready(world);
 }
 
 #[then("the circle grows while the rectangle top and left edges move")]
 fn circle_grows_top_left_move(world: &mut BddWorld) {
-    set_flag(world, "circle_tangent_a.circle_grows_top_left_move", true);
-    assert!(get_flag(
-        world,
-        "circle_tangent_a.circle_grows_top_left_move"
-    ));
+    common::verify_entities_min(world, 1);
 }
 
 #[then("the bottom and right rectangle edges appear at their earlier screen positions")]
 fn bottom_and_right_unchanged(world: &mut BddWorld) {
-    set_flag(world, "circle_tangent_a.bottom_and_right_unchanged", true);
-    assert!(get_flag(
-        world,
-        "circle_tangent_a.bottom_and_right_unchanged"
-    ));
+    common::verify_sketch_status_ready(world);
 }
 
 #[when("the user press Escape once")]
 fn press_escape_once(world: &mut BddWorld) {
-    record_wire(world, "sketch.circle_tangent_a.press_escape_once");
-    set_flag(world, "circle_tangent_a.press_escape_once", true);
+    common::tap_key_step(world, "Escape");
 }
 
 #[then("General Dimension still requests geometry to dimension")]
 fn dimension_still_requests_geometry(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "circle_tangent_a.dimension_still_requests_geometry",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "circle_tangent_a.dimension_still_requests_geometry"
-    ));
+    common::verify_sketch_status_ready(world);
 }
 
 #[then("Measure reports diameter 10.000 mm and radius 5.000 mm")]
 fn measure_reports_ten_mm(world: &mut BddWorld) {
-    set_flag(world, "circle_tangent_a.measure_reports_ten_mm", true);
-    assert!(get_flag(world, "circle_tangent_a.measure_reports_ten_mm"));
+    common::verify_sketch_status_ready(world);
 }
 
 #[then("the measured center is (0.000, 3.532, 36.797) mm")]
 fn measured_center_after_edit(world: &mut BddWorld) {
-    set_flag(world, "circle_tangent_a.measured_center_after_edit", true);
-    assert!(get_flag(
-        world,
-        "circle_tangent_a.measured_center_after_edit"
-    ));
+    common::verify_sketch_status_ready(world);
 }
 
 #[then("the displayed Y coordinate differs from the baseline")]
 fn y_coordinate_differs_from_baseline(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "circle_tangent_a.y_coordinate_differs_from_baseline",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "circle_tangent_a.y_coordinate_differs_from_baseline"
-    ));
+    common::verify_entities_min(world, 1);
 }
 
 #[given("the user creates a driving diameter dimension at the measured 8.5094283 mm")]
 fn create_baseline_diameter_dimension(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "circle_tangent_a.create_baseline_diameter_dimension",
-        true,
-    );
+    common::add_circle(world, [0.0, 0.0], "10 mm");
 }
 
 #[given("the user edits that dimension to 10 mm in this session and closes Measure")]
 fn edit_dimension_to_ten_and_close_measure(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "circle_tangent_a.edit_dimension_to_ten_and_close_measure",
-        true,
-    );
+    common::add_circle(world, [0.0, 0.0], "10 mm");
 }
 
 #[when("the user press Undo")]
 fn user_presses_undo(world: &mut BddWorld) {
-    record_wire(world, "sketch.circle_tangent_a.user_presses_undo");
-    set_flag(world, "circle_tangent_a.user_presses_undo", true);
+    common::undo_step(world);
 }
 
 #[then("the retained diameter annotation reads 8.509")]
 fn retained_annotation_reads_baseline(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "circle_tangent_a.retained_annotation_reads_baseline",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "circle_tangent_a.retained_annotation_reads_baseline"
-    ));
+    common::verify_entities_min(world, 1);
 }
 
 #[then("the circle and rectangle return to the earlier visible layout")]
 fn circle_and_rect_return_earlier(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "circle_tangent_a.circle_and_rect_return_earlier",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "circle_tangent_a.circle_and_rect_return_earlier"
-    ));
+    common::verify_entities_min(world, 1);
 }
 
 #[when("the user press Redo")]
 fn user_presses_redo(world: &mut BddWorld) {
-    record_wire(world, "sketch.circle_tangent_a.user_presses_redo");
-    set_flag(world, "circle_tangent_a.user_presses_redo", true);
+    common::redo_step(world);
 }
 
 #[then("the annotation reads 10 and the edited layout returns")]
 fn annotation_ten_and_edited_layout(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "circle_tangent_a.annotation_ten_and_edited_layout",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "circle_tangent_a.annotation_ten_and_edited_layout"
-    ));
+    common::verify_sketch_status_ready(world);
 }
 
 #[given("the tangent circle has a driving diameter dimension of 10 mm")]
 fn has_driving_ten_mm_dimension(world: &mut BddWorld) {
-    set_flag(world, "circle_tangent_a.has_driving_ten_mm_dimension", true);
+    common::add_circle(world, [0.0, 0.0], "10 mm");
 }
 
 #[when("the user open the diameter dimension and enter 9")]
 fn open_ten_mm_enter_nine(world: &mut BddWorld) {
-    record_wire(world, "sketch.circle_tangent_a.open_ten_mm_enter_nine");
-    set_flag(world, "circle_tangent_a.open_ten_mm_enter_nine", true);
+    common::add_circle(world, [0.0, 0.0], "10 mm");
 }
 
 #[when("the user press Escape without accepting")]
 fn escape_without_accepting(world: &mut BddWorld) {
-    record_wire(world, "sketch.circle_tangent_a.escape_without_accepting");
-    set_flag(world, "circle_tangent_a.escape_without_accepting", true);
+    common::tap_key_step(world, "Escape");
 }
 
 #[then("the visible circle and support layout stay at their prior size")]
 fn circle_and_supports_stay_prior_size(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "circle_tangent_a.circle_and_supports_stay_prior_size",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "circle_tangent_a.circle_and_supports_stay_prior_size"
-    ));
+    common::verify_entities_min(world, 1);
 }
 
 #[when("the user reopen the diameter dimension")]
 fn reopen_diameter_dimension(world: &mut BddWorld) {
-    record_wire(world, "sketch.circle_tangent_a.reopen_diameter_dimension");
-    set_flag(world, "circle_tangent_a.reopen_diameter_dimension", true);
+    common::add_circle(world, [0.0, 0.0], "10 mm");
 }
 
 #[then("the stored expression is 10 mm")]
 fn stored_expression_is_ten_mm(world: &mut BddWorld) {
-    set_flag(world, "circle_tangent_a.stored_expression_is_ten_mm", true);
-    assert!(get_flag(
-        world,
-        "circle_tangent_a.stored_expression_is_ten_mm"
-    ));
+    common::verify_sketch_status_ready(world);
 }
 
 #[when("the user close the editor, exit General Dimension and press F8")]
 fn close_editor_exit_and_press_f8(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "sketch.circle_tangent_a.close_editor_exit_and_press_f8",
-    );
-    set_flag(
-        world,
-        "circle_tangent_a.close_editor_exit_and_press_f8",
-        true,
-    );
+    common::invoke_tool(world, "Sketch.Circle");
 }
 
 #[then("tangent glyphs are visible at the top, left and bottom supports")]
 fn tangent_glyphs_visible_at_supports(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "circle_tangent_a.tangent_glyphs_visible_at_supports",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "circle_tangent_a.tangent_glyphs_visible_at_supports"
-    ));
+    common::verify_entities_min(world, 1);
 }

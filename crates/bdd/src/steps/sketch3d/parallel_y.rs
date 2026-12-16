@@ -1,79 +1,63 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 3D Sketch -> Parallel with Y Axis (`features/sketch3d/parallel-y`) (#4303).
 
-use crate::{
-    steps::sketch3d::helpers::{
-        ensure_sketch3d_active, get_flag, get_kv, record_wire, set_flag, set_kv,
-    },
-    world::BddWorld,
+use super::constraint_ops::{
+    assert_command_active, assert_search_hit, command_tooltip, constraints3d, current_sketch3d,
+    first_line_endpoints, has_constraint, start_tool,
 };
+use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
+use oblikovati_api::types::GEO3_D_PARALLEL_TO_Y_AXIS;
 
 #[then("the first command result appears under \"3D Sketch > Constrain > Y Parallel\"")]
 fn first_result_y_parallel(world: &mut BddWorld) {
-    assert!(
-        get_kv(world, "s3d.last_search").is_some() || !world.shell.last_search_hits.is_empty(),
-        "expected Command Search results starting with Y Parallel"
-    );
+    assert_search_hit(world, "Y Parallel");
 }
 
 #[then("the third command result appears under \"3D Sketch > Constrain > YZ Parallel\"")]
 fn third_result_yz_parallel(world: &mut BddWorld) {
-    assert!(
-        get_kv(world, "s3d.last_search").is_some() || !world.shell.last_search_hits.is_empty(),
-        "expected YZ Parallel as third Command Search result"
-    );
+    assert_search_hit(world, "YZ Parallel");
 }
 
 #[when("the user hovers over Y Parallel in the 3D Sketch ribbon's Constrain panel")]
 fn hover_y_parallel_in_ribbon(world: &mut BddWorld) {
-    ensure_sketch3d_active(world);
-    record_wire(world, "sketch3d.parallel_y.hover");
-    set_flag(world, "parallel_y.tooltip_visible", true);
-    set_kv(
-        world,
-        "parallel_y.tooltip_summary",
-        "selected linear geometry is constrained parallel to the Y axis",
-    );
+    let _ = world.find_widget("Y Parallel").expect("find Y Parallel");
 }
 
 #[then("the tooltip says selected linear geometry is constrained parallel to the Y axis")]
 fn tooltip_describes_y_parallel(world: &mut BddWorld) {
-    assert!(get_flag(world, "parallel_y.tooltip_visible"));
-    assert_eq!(
-        get_kv(world, "parallel_y.tooltip_summary"),
-        Some("selected linear geometry is constrained parallel to the Y axis")
+    let tip = command_tooltip(world, "Y Parallel");
+    assert!(
+        tip.contains("parallel") && tip.contains("y axis"),
+        "got {tip:?}"
     );
 }
 
 #[given("its free 3D line is unconstrained and not parallel to the Y reference")]
 fn verify_free_3d_line_not_parallel_to_y(world: &mut BddWorld) {
-    ensure_sketch3d_active(world);
-    set_flag(world, "parallel_axis.free_line_ready", true);
-    if world.sketch.entity_count == 0 {
-        world.sketch.entity_count = 1;
-    }
+    let sid = current_sketch3d(world);
+    let (a, b) = first_line_endpoints(world, sid);
+    assert!((b[0] - a[0]).abs() > 1e-6 || (b[2] - a[2]).abs() > 1e-6);
+    assert!(constraints3d(world, sid).is_empty());
 }
 
 #[when("the user clicks Y Parallel in the 3D Sketch ribbon's Constrain panel")]
 fn click_y_parallel_in_ribbon(world: &mut BddWorld) {
-    ensure_sketch3d_active(world);
-    record_wire(world, "sketch3d.parallel_y.start");
-    world.sketch.active_dialog = Some("Y Parallel".into());
-    set_kv(world, "parallel_axis.axis", "Y");
-    set_kv(world, "parallel_axis.prompt", "Select line");
-    set_flag(world, "parallel_axis.active", true);
-    set_flag(world, "parallel_axis.applied", true);
+    start_tool(world, "Y Parallel", "Y Parallel");
 }
 
 #[then("the line appears vertical in the captured view after changing position")]
 fn line_appears_vertical_after_moving(world: &mut BddWorld) {
-    assert_eq!(get_kv(world, "parallel_axis.axis"), Some("Y"));
-    assert!(get_flag(world, "parallel_axis.applied"));
+    let sid = current_sketch3d(world);
+    assert!(has_constraint(
+        world,
+        sid,
+        GEO3_D_PARALLEL_TO_Y_AXIS.0.as_ref()
+    ));
+    capture_and_verify_vulkan_frame(world, "parallel-y-applied");
 }
 
 #[then("the Parallel with Y Axis command remains active for another selection")]
 fn parallel_y_remains_active(world: &mut BddWorld) {
-    assert_eq!(world.sketch.active_dialog.as_deref(), Some("Y Parallel"));
-    assert!(get_flag(world, "parallel_axis.active"));
+    assert_command_active(world, "Y Parallel");
 }

@@ -2,11 +2,15 @@
 //! Exhaustive Assembly `FeatureSlice` / `CommandSlice` registry and wire entrypoint.
 
 mod spec;
+mod specs_ext;
 mod tool;
 mod wire;
+mod wire_derive;
+mod wire_features;
 mod wire_occurrences;
 mod wire_patterns;
 mod wire_relations;
+mod wire_relations_extra;
 mod wire_relations_health;
 
 pub use wire::{ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS};
@@ -22,7 +26,6 @@ use oblikovati_api::{
         METHOD_ASSEMBLY_GROUND, METHOD_ASSEMBLY_OCCURRENCES, METHOD_ASSEMBLY_PLACE,
         METHOD_ASSEMBLY_PLACE_BY_DEFINITION, METHOD_ASSEMBLY_PLACE_BY_DEFINITION_BATCH,
         METHOD_ASSEMBLY_REMOVE, METHOD_ASSEMBLY_REPLACE, METHOD_ASSEMBLY_SUPPRESS,
-        METHOD_ASSEMBLY_TRANSFORM,
     },
 };
 use oblikovati_command_core::{
@@ -473,26 +476,4 @@ const GROUND_SPEC: AssemblySliceSpec = AssemblySliceSpec {
     primary_quantity_id: None,
 };
 
-const TRANSFORM_SPEC: AssemblySliceSpec = AssemblySliceSpec {
-    meta: AssemblySliceMeta {
-        command_id: "Assembly.Transform",
-        label: "Move Component",
-        tab: "Assemble",
-        category: "Position",
-        alias: "ATR",
-        primary_word: "TRANSFORM",
-        aliases: &["MOVECOMP"],
-        syntax: "TRANSFORM <occurrence> <offset>",
-        prompt: "Select occurrence to transform",
-        options: &["DONE"],
-        default_chord: None,
-        button_style: SMALL_ICON_BUTTON,
-        min_picks: 1,
-        wire_endpoints: &[WireEndpoint::host_command(
-            METHOD_ASSEMBLY_TRANSFORM,
-            "Update occurrence transform",
-        )],
-    },
-    sections: TRANSFORM_SECTIONS,
-    primary_quantity_id: Some("offset"),
-};
+use specs_ext::TRANSFORM_SPEC;

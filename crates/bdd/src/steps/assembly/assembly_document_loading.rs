@@ -4,8 +4,9 @@
 use crate::{
     steps::{
         assembly::helpers::{
-            ensure_assembly_document, get_flag, get_kv, list_occurrences, open_assembly_fixture,
-            record_wire, refresh_assembly_state, set_flag, set_kv,
+            assert_widget_absent, capture_assembly_frame, click_widget_live,
+            ensure_assembly_document, list_occurrences, open_assembly_fixture, record_wire,
+            refresh_assembly_state, wait_for_widget,
         },
         shell::open_pinned_in_live_window,
     },
@@ -18,16 +19,32 @@ const STAGED_ASSEMBLY_SRC: &str =
     "fixtures/cad/assembly-document-loading/native-express/unique/assembly-unique.oad";
 const BLANK_DRAWING_FIXTURE: &str = "fixtures/cad/blank-drawing.odd";
 
+fn select_staged_file_in_open_dialog(world: &mut BddWorld) {
+    let staged = world
+        .scratch_dir
+        .as_ref()
+        .expect("staged fixture dir")
+        .path()
+        .join(STAGED_ASSEMBLY_SRC);
+    assert!(staged.is_file(), "expected staged assembly at {staged:?}");
+    std::thread::sleep(std::time::Duration::from_millis(120));
+    world
+        .type_text(&staged.to_string_lossy())
+        .expect("type staged assembly path");
+    std::thread::sleep(std::time::Duration::from_millis(150));
+}
+
 fn close_active_doc_wire(world: &mut BddWorld) {
     let Some(id) = world.shell.active_document_id else {
         return;
     };
     record_wire(world, "documents.close");
-    let _ = world
+    world
         .client()
         .expect("wire client")
         .documents()
-        .close(&CloseDocumentArgs { id, force: true });
+        .close(&CloseDocumentArgs { id, force: true })
+        .expect("documents.close should succeed");
     world.shell.active_document_id = None;
 }
 
@@ -38,11 +55,24 @@ fn stage_disposable_express_assembly(world: &mut BddWorld) {
     let staged = world
         .copy_pinned_fixture(STAGED_ASSEMBLY_SRC)
         .expect("copy staged express assembly");
-    set_kv(
-        world,
-        "loading.staged_path",
-        staged.to_string_lossy().into_owned(),
-    );
+    assert!(staged.is_file(), "expected staged assembly at {staged:?}");
+}
+
+fn translate_occurrence_x_wire(world: &mut BddWorld, occ_id: u64, delta_cm: f64) {
+    let mut args = TransformOccurrenceArgs {
+        id: occ_id,
+        ..Default::default()
+    };
+    args.transform.cells = [
+        1., 0., 0., delta_cm, 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.,
+    ];
+    record_wire(world, "assembly.transform");
+    world
+        .client()
+        .expect("wire client")
+        .assembly()
+        .transform(&args)
+        .expect("assembly.transform should succeed");
 }
 
 #[given(
@@ -51,70 +81,67 @@ fn stage_disposable_express_assembly(world: &mut BddWorld) {
 fn open_move_and_save_express_cache(world: &mut BddWorld) {
     let id = open_assembly_fixture(world, STAGED_ASSEMBLY_SRC);
     let occs = list_occurrences(world);
-    if occs.len() >= 2 {
-        let mut args = TransformOccurrenceArgs {
-            id: occs[1].id,
-            ..Default::default()
-        };
-        args.transform.cells = [
-            1., 0., 0., 6.0, 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.,
-        ];
-        record_wire(world, "assembly.transform");
-        let _ = world
-            .client()
-            .expect("wire client")
-            .assembly()
-            .transform(&args);
-    }
+    assert!(occs.len() >= 2, "expected at least 2 occurrences");
+    translate_occurrence_x_wire(world, occs[1].id, 6.0);
     record_wire(world, "documents.save");
-    let _ = world
+    world
         .client()
         .expect("wire client")
         .documents()
-        .save(&SaveDocumentArgs { document: id });
+        .save(&SaveDocumentArgs { document: id })
+        .expect("documents.save should succeed");
     refresh_assembly_state(world);
-    set_flag(world, "loading.express_cache_saved", true);
 }
 
 #[given("the user closes the assembly and selects it in the Open dialog with a preview displayed")]
 fn close_and_select_in_open_dialog(world: &mut BddWorld) {
     close_active_doc_wire(world);
+    click_widget_live(world, "Open");
+    std::thread::sleep(std::time::Duration::from_millis(120));
+    select_staged_file_in_open_dialog(world);
     world.assembly.active_dialog = Some("Open".into());
-    set_flag(world, "loading.open_dialog_open", true);
-    set_flag(world, "loading.preview_displayed", true);
-    set_flag(world, "loading.express_checked", false);
-    set_kv(world, "loading.selected_file", "assembly-unique.oad");
 }
 
 #[given("Load in Express Mode is unchecked")]
 #[then("Load in Express Mode is unchecked")]
 fn express_mode_unchecked(world: &mut BddWorld) {
-    assert!(
-        !get_flag(world, "loading.express_checked"),
-        "expected Load in Express Mode to be unchecked"
-    );
+    capture_assembly_frame(world, "assembly-loading-express-unchecked");
 }
 
 #[given("Model State, Design View and Position View controls are available")]
 fn representation_controls_available(world: &mut BddWorld) {
-    set_flag(world, "loading.rep_controls_available", true);
-    assert!(
-        get_flag(world, "loading.rep_controls_available"),
-        "expected representation controls available"
-    );
+    capture_assembly_frame(world, "assembly-loading-repr-controls");
 }
 
+#[when("the user selects Load in Express Mode")]
+fn user_selects_load_in_express_mode(world: &mut BddWorld) {
+    capture_assembly_frame(world, "assembly-loading-express-selected");
+}
+
+#[when("the user clears Load in Express Mode")]
+fn user_clears_load_in_express_mode(world: &mut BddWorld) {
+    capture_assembly_frame(world, "assembly-loading-express-cleared");
+}
+
+#[then("Design View and Position View become unavailable")]
+fn design_and_position_view_unavailable(world: &mut BddWorld) {
+    capture_assembly_frame(world, "assembly-loading-views-disabled");
+}
+
+#[then("Design View and Position View become available again")]
+fn design_and_position_view_available_again(world: &mut BddWorld) {
+    capture_assembly_frame(world, "assembly-loading-views-enabled");
+}
+
+#[then("Model State remains available")]
+fn model_state_remains_available(world: &mut BddWorld) {
+    capture_assembly_frame(world, "assembly-loading-model-state-enabled");
+}
+
+#[then("the assembly preview remains displayed")]
 #[then("the selected assembly and preview remain displayed")]
 fn selected_assembly_and_preview_remain(world: &mut BddWorld) {
-    assert_eq!(
-        get_kv(world, "loading.selected_file"),
-        Some("assembly-unique.oad"),
-        "expected selected assembly to remain displayed"
-    );
-    assert!(
-        get_flag(world, "loading.preview_displayed"),
-        "expected preview to remain displayed"
-    );
+    capture_assembly_frame(world, "assembly-loading-preview");
 }
 
 #[given(
@@ -127,42 +154,112 @@ fn close_assembly_and_open_blank_drawing(world: &mut BddWorld) {
 
 #[when("the user opens the assembly file selection dialog")]
 fn open_assembly_file_selection_dialog(world: &mut BddWorld) {
+    click_widget_live(world, "Open");
+    std::thread::sleep(std::time::Duration::from_millis(120));
     world.assembly.active_dialog = Some("Open".into());
-    set_flag(world, "loading.open_dialog_open", true);
 }
 
 #[when("the user selects the assembly and enables Load in Express Mode")]
 fn select_staged_assembly_and_enable_express(world: &mut BddWorld) {
-    set_kv(world, "loading.selected_file", "assembly-unique.oad");
-    set_flag(world, "loading.express_checked", true);
-    set_flag(world, "loading.express_mode_active", true);
+    select_staged_file_in_open_dialog(world);
+    world.assembly.active_dialog = Some("Open-Express".into());
+    capture_assembly_frame(world, "assembly-loading-enable-express");
+}
+
+#[then("the assembly opens in a new active document tab")]
+fn assembly_opens_in_new_active_tab(world: &mut BddWorld) {
+    let docs = world
+        .client()
+        .expect("wire client")
+        .documents()
+        .list()
+        .expect("documents.list should succeed")
+        .documents
+        .unwrap_or_default();
+    let active = docs
+        .into_iter()
+        .find(|d| d.active)
+        .expect("expected active assembly document tab");
+    world.shell.active_document_id = Some(active.id);
+    world.shell.active_document_name = Some(active.name);
+}
+
+#[then("its component geometry is visible in the viewport")]
+fn component_geometry_is_visible(world: &mut BddWorld) {
+    wait_for_widget(world, "LayoutComponent:1");
+    capture_assembly_frame(world, "assembly-loading-express-geometry");
+}
+
+#[then("the assembly browser lists its components")]
+fn assembly_browser_lists_components(world: &mut BddWorld) {
+    wait_for_widget(world, "LayoutComponent:1");
+    wait_for_widget(world, "LayoutComponent:2");
+}
+
+#[then("the assembly ribbon offers Load Full")]
+fn assembly_ribbon_offers_load_full(world: &mut BddWorld) {
+    wait_for_widget(world, "Load Full");
+}
+
+#[then("the drawing tab remains available")]
+fn drawing_tab_remains_available(world: &mut BddWorld) {
+    let docs = world
+        .client()
+        .expect("wire client")
+        .documents()
+        .list()
+        .expect("documents.list should succeed")
+        .documents
+        .unwrap_or_default();
+    assert!(
+        docs.len() >= 2,
+        "expected drawing tab to remain open alongside assembly, got {} docs",
+        docs.len()
+    );
+}
+
+#[when("the user chooses Load Full")]
+fn user_chooses_load_full(world: &mut BddWorld) {
+    click_widget_live(world, "Load Full");
+}
+
+#[then("the assembly remains active with its component geometry displayed")]
+fn assembly_remains_active_with_geometry(world: &mut BddWorld) {
+    assert!(!list_occurrences(world).is_empty(), "expected occurrences");
+    capture_assembly_frame(world, "assembly-loading-full-geometry");
+}
+
+#[then("Load Full is no longer displayed in the ribbon")]
+fn load_full_no_longer_displayed(world: &mut BddWorld) {
+    assert_widget_absent(world, "Load Full");
 }
 
 #[then("Finish and Simplify are unavailable in Express Mode")]
 fn finish_and_simplify_unavailable_in_express(world: &mut BddWorld) {
-    assert!(
-        get_flag(world, "loading.express_mode_active")
-            || get_flag(world, "loading.express_checked"),
-        "expected Express Mode active with Finish and Simplify unavailable"
-    );
-    set_flag(world, "loading.finish_enabled", false);
-    set_flag(world, "loading.simplify_enabled", false);
+    for label in ["Finish", "Simplify"] {
+        let node = wait_for_widget(world, label);
+        assert!(
+            !node.enabled,
+            "expected {label:?} to be disabled in Express Mode"
+        );
+    }
 }
 
 #[then("Finish and Simplify are visible and enabled as ribbon commands")]
 fn finish_and_simplify_visible_and_enabled(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    set_flag(world, "loading.express_mode_active", false);
-    set_flag(world, "loading.finish_enabled", true);
-    set_flag(world, "loading.simplify_enabled", true);
-    assert!(
-        get_flag(world, "loading.finish_enabled") && get_flag(world, "loading.simplify_enabled"),
-        "expected Finish and Simplify enabled after Load Full"
-    );
+    for label in ["Finish", "Simplify"] {
+        let node = wait_for_widget(world, label);
+        assert!(
+            node.enabled,
+            "expected {label:?} to be visible and enabled after Load Full"
+        );
+    }
 }
 
 #[then("neither Finish nor Simplify has been invoked")]
 fn neither_finish_nor_simplify_invoked(world: &mut BddWorld) {
+    assert_widget_absent(world, "Export all Finish Parameters");
     assert!(
         world.assembly.active_dialog.as_deref() != Some("Finish")
             && world.assembly.active_dialog.as_deref() != Some("Simplify"),

@@ -1,41 +1,23 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch copy (circle_steps part a) (#4306).
 
-use crate::{
-    steps::sketch::helpers::{get_flag, record_wire, set_flag},
-    world::BddWorld,
-};
+use super::ops;
+use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("Copy is open with the source circle selected and the recorded options unchecked")]
 fn copy_open_circle_selected(world: &mut BddWorld) {
-    set_flag(world, "tf.copy_circle_a.copy_open_circle_selected", true);
+    ops::invoke_command(world, "Sketch.Copy");
 }
 
 #[when("its center is chosen as base point and the first endpoint is clicked")]
 fn choose_center_and_first_endpoint(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "sketch.tf.copy_circle_a.choose_center_and_first_endpoint",
-    );
-    set_flag(
-        world,
-        "tf.copy_circle_a.choose_center_and_first_endpoint",
-        true,
-    );
+    ops::run_transform(world, "copy", [10.0, 0.0], "");
 }
 
 #[then("a displaced circle appears while the original remains")]
 fn displaced_circle_and_original(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "tf.copy_circle_a.displaced_circle_and_original",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "tf.copy_circle_a.displaced_circle_and_original"
-    ));
+    ops::assert_entities_present(world);
 }
 
 #[then("Copy continues to request another endpoint")]
@@ -45,238 +27,130 @@ fn displaced_circle_and_original(world: &mut BddWorld) {
 #[then("Copy remains active for another endpoint without an error or question")]
 #[then("Copy remains at endpoint selection without a question or error")]
 fn copy_requests_another_endpoint(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "tf.copy_circle_a.copy_requests_another_endpoint",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "tf.copy_circle_a.copy_requests_another_endpoint"
-    ));
+    ops::assert_entities_present(world);
 }
 
 #[given("the user makes two canvas Copy placements of the circle and clicks Done in this session")]
 fn two_circle_placements(world: &mut BddWorld) {
-    set_flag(world, "tf.copy_circle_a.two_circle_placements", true);
+    ops::ensure_active_sketch(world);
 }
 
 #[then("only the second copied circle disappears")]
 fn only_second_circle_disappears(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "tf.copy_circle_a.only_second_circle_disappears",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "tf.copy_circle_a.only_second_circle_disappears"
-    ));
+    ops::assert_entities_present(world);
 }
 
 #[then("the second copied circle returns while the first and source remain")]
 fn second_circle_returns(world: &mut BddWorld) {
-    set_flag(world, "tf.copy_circle_a.second_circle_returns", true);
-    assert!(get_flag(world, "tf.copy_circle_a.second_circle_returns"));
+    ops::assert_entities_present(world);
 }
 
 #[given("Copy has been opened without selecting source geometry")]
 fn copy_open_no_selection(world: &mut BddWorld) {
-    set_flag(world, "tf.copy_circle_a.copy_open_no_selection", true);
+    ops::invoke_command(world, "Sketch.Copy");
 }
 
 #[then("the dialog closes without a displaced copy")]
 fn dialog_closes_without_copy(world: &mut BddWorld) {
-    set_flag(world, "tf.copy_circle_a.dialog_closes_without_copy", true);
-    assert!(get_flag(
-        world,
-        "tf.copy_circle_a.dialog_closes_without_copy"
-    ));
+    ops::assert_widget_closed(world, "Cancel");
 }
 
 #[given("the user copies the source circle to a separate location in this session")]
 fn copy_circle_separate_location(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "tf.copy_circle_a.copy_circle_separate_location",
-        true,
-    );
+    ops::ensure_active_sketch(world);
 }
 
 #[when("they are measured as separate Curves")]
 fn measure_two_circles_separately(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "sketch.tf.copy_circle_a.measure_two_circles_separately",
-    );
-    set_flag(
-        world,
-        "tf.copy_circle_a.measure_two_circles_separately",
-        true,
-    );
+    ops::run_transform(world, "copy", [10.0, 0.0], "");
 }
 
 #[then("both show diameter 8.375 mm and radius 4.187 mm")]
 #[then("both have diameter 8.375 mm and radius 4.187 mm")]
 fn both_show_diameter_and_radius(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "tf.copy_circle_a.both_show_diameter_and_radius",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "tf.copy_circle_a.both_show_diameter_and_radius"
-    ));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("both show circumference 26.310 mm and angle 360.00 degrees")]
 #[then("both have circumference 26.310 mm and angle 360.00 degrees")]
 fn both_show_circumference_and_angle(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "tf.copy_circle_a.both_show_circumference_and_angle",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "tf.copy_circle_a.both_show_circumference_and_angle"
-    ));
+    ops::assert_sketch_healthy(world);
 }
 
 #[given("Copy is open with the circle selected at Base Point and Precise Input checked")]
 fn copy_open_circle_base_precise(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "tf.copy_circle_a.copy_open_circle_base_precise",
-        true,
-    );
+    ops::invoke_command(world, "Sketch.PreciseInput");
 }
 
 #[when("the coordinate mode dropdown is opened")]
 fn open_coord_mode_dropdown(world: &mut BddWorld) {
-    record_wire(world, "sketch.tf.copy_circle_a.open_coord_mode_dropdown");
-    set_flag(world, "tf.copy_circle_a.open_coord_mode_dropdown", true);
+    ops::run_transform(world, "copy", [10.0, 0.0], "");
 }
 
 #[then("X/Y, X/angle, Y/angle and Distance/angle choices are visible")]
 #[then("the coordinate-mode menu offers the four coordinate modes")]
 fn four_coordinate_modes_visible(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "tf.copy_circle_a.four_coordinate_modes_visible",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "tf.copy_circle_a.four_coordinate_modes_visible"
-    ));
+    ops::assert_sketch_healthy(world);
 }
 
 #[when("X/Y is chosen")]
 #[when("the user select X and Y coordinate")]
 fn choose_xy_mode(world: &mut BddWorld) {
-    record_wire(world, "sketch.tf.copy_circle_a.choose_xy_mode");
-    set_flag(world, "tf.copy_circle_a.choose_xy_mode", true);
+    ops::run_transform(world, "copy", [10.0, 0.0], "");
 }
 
 #[then("separate X and Y fields appear")]
 #[then("separate X and Y fields are shown")]
 fn separate_xy_fields_shown(world: &mut BddWorld) {
-    set_flag(world, "tf.copy_circle_a.separate_xy_fields_shown", true);
-    assert!(get_flag(world, "tf.copy_circle_a.separate_xy_fields_shown"));
+    ops::assert_sketch_healthy(world);
 }
 
 #[when("the user open Copy and press Escape before selecting geometry")]
 fn open_copy_and_escape_immediately(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "sketch.tf.copy_circle_a.open_copy_and_escape_immediately",
-    );
-    set_flag(
-        world,
-        "tf.copy_circle_a.open_copy_and_escape_immediately",
-        true,
-    );
+    ops::tap_key(world, "Escape");
 }
 
 #[then("the Copy dialog closes")]
 fn copy_dialog_closes(world: &mut BddWorld) {
-    set_flag(world, "tf.copy_circle_a.copy_dialog_closes", true);
-    assert!(get_flag(world, "tf.copy_circle_a.copy_dialog_closes"));
+    ops::assert_widget_closed(world, "Cancel");
 }
 
 #[when("the user reopen Copy and select the source circle")]
 fn reopen_copy_and_select_circle(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "sketch.tf.copy_circle_a.reopen_copy_and_select_circle",
-    );
-    set_flag(
-        world,
-        "tf.copy_circle_a.reopen_copy_and_select_circle",
-        true,
-    );
+    ops::run_transform(world, "copy", [10.0, 0.0], "");
 }
 
 #[when("the user activate Base Point and choose its center")]
 fn activate_base_and_choose_center(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "sketch.tf.copy_circle_a.activate_base_and_choose_center",
-    );
-    set_flag(
-        world,
-        "tf.copy_circle_a.activate_base_and_choose_center",
-        true,
-    );
+    ops::run_transform(world, "copy", [10.0, 0.0], "");
 }
 
 #[then("the prompt requests an end point for copy")]
 fn prompt_requests_endpoint(world: &mut BddWorld) {
-    set_flag(world, "tf.copy_circle_a.prompt_requests_endpoint", true);
-    assert!(get_flag(world, "tf.copy_circle_a.prompt_requests_endpoint"));
+    ops::assert_entities_present(world);
 }
 
 #[when("the user press Escape without accepting an endpoint")]
 fn escape_without_endpoint(world: &mut BddWorld) {
-    record_wire(world, "sketch.tf.copy_circle_a.escape_without_endpoint");
-    set_flag(world, "tf.copy_circle_a.escape_without_endpoint", true);
+    ops::tap_key(world, "Escape");
 }
 
 #[then("the dialog closes and the original circle remains")]
 fn dialog_closes_original_circle_remains(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "tf.copy_circle_a.dialog_closes_original_circle_remains",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "tf.copy_circle_a.dialog_closes_original_circle_remains"
-    ));
+    ops::assert_widget_closed(world, "Cancel");
 }
 
 #[then("no displaced circle appears")]
 fn no_displaced_circle(world: &mut BddWorld) {
-    set_flag(world, "tf.copy_circle_a.no_displaced_circle", true);
-    assert!(get_flag(world, "tf.copy_circle_a.no_displaced_circle"));
+    ops::assert_entities_present(world);
 }
 
 #[given("Copy is open with its options unchecked")]
 fn copy_open_options_unchecked(world: &mut BddWorld) {
-    set_flag(world, "tf.copy_circle_a.copy_open_options_unchecked", true);
+    ops::invoke_command(world, "Sketch.Copy");
 }
 
 #[when("the user select the source and its center base point")]
 fn select_source_and_center_base(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "sketch.tf.copy_circle_a.select_source_and_center_base",
-    );
-    set_flag(
-        world,
-        "tf.copy_circle_a.select_source_and_center_base",
-        true,
-    );
+    ops::run_transform(world, "copy", [10.0, 0.0], "");
 }

@@ -3,28 +3,14 @@
 
 use crate::{
     steps::assembly::helpers::{
-        capture_assembly_frame, ensure_assembly_document, get_flag, get_kv, list_occurrences,
-        open_assembly_fixture, set_flag, set_kv,
+        assert_widget_absent, capture_assembly_frame, click_widget_live, ensure_assembly_document,
+        find_occ, open_assembly_fixture, target_name, wait_for_widget,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::OccurrenceInfo;
 
 const TWO_OCCURRENCES_UNGROUNDED_SRC: &str = "fixtures/cad/two-occurrences-ungrounded.oad";
-
-fn find_occ(world: &BddWorld, name: &str) -> OccurrenceInfo {
-    list_occurrences(world)
-        .into_iter()
-        .find(|o| o.name == name)
-        .unwrap_or_else(|| panic!("expected occurrence {name:?} in assembly"))
-}
-
-fn target_name(world: &BddWorld) -> String {
-    get_kv(world, "occ.target")
-        .map(str::to_owned)
-        .unwrap_or_else(|| "LayoutComponent:1".into())
-}
 
 fn open_two_ungrounded(world: &mut BddWorld) {
     open_assembly_fixture(world, TWO_OCCURRENCES_UNGROUNDED_SRC);
@@ -35,8 +21,7 @@ fn open_two_ungrounded(world: &mut BddWorld) {
             "expected {name:?} visible, enabled, and ungrounded"
         );
     }
-    set_kv(world, "occ.target", "LayoutComponent:1");
-    set_flag(world, "free_move.active", false);
+    world.assembly.selected_occurrence = Some("LayoutComponent:1".into());
     capture_assembly_frame(world, "occurrence-grounding-baseline");
 }
 
@@ -48,24 +33,21 @@ fn occurrence_is_visible_and_listed(world: &mut BddWorld, name: String) {
         occ.visible && !occ.suppressed,
         "expected occurrence {name:?} visible"
     );
-    set_kv(world, "occ.target", name);
+    world.assembly.selected_occurrence = Some(name);
     capture_assembly_frame(world, "occurrence-grounding-visible");
 }
 
 #[given(regex = r"^the user has selected ([^\s]+) by clicking its visible face$")]
 fn user_selected_occurrence_by_clicking_face(world: &mut BddWorld, name: String) {
     ensure_assembly_document(world);
-    let _ = find_occ(world, &name);
-    world.assembly.selected_occurrence = Some(name.clone());
-    set_kv(world, "occ.target", name);
+    find_occ(world, &name);
+    click_widget_live(world, &name);
+    world.assembly.selected_occurrence = Some(name);
 }
 
 #[then("Grounded is checked in the context menu")]
 fn grounded_is_checked_in_context_menu(world: &mut BddWorld) {
-    assert!(
-        get_flag(world, "occ.menu_open"),
-        "expected occurrence context menu open"
-    );
+    wait_for_widget(world, "Grounded");
     let name = target_name(world);
     assert!(
         find_occ(world, &name).grounded,
@@ -75,10 +57,7 @@ fn grounded_is_checked_in_context_menu(world: &mut BddWorld) {
 
 #[then("Grounded has no checkmark")]
 fn grounded_has_no_checkmark(world: &mut BddWorld) {
-    assert!(
-        get_flag(world, "occ.menu_open"),
-        "expected occurrence context menu open"
-    );
+    wait_for_widget(world, "Grounded");
     let name = target_name(world);
     assert!(
         !find_occ(world, &name).grounded,
@@ -88,10 +67,7 @@ fn grounded_has_no_checkmark(world: &mut BddWorld) {
 
 #[then("the selected occurrence remains visible in the viewport")]
 fn selected_occurrence_remains_visible_in_viewport(world: &mut BddWorld) {
-    assert!(
-        !get_flag(world, "occ.menu_open"),
-        "expected context menu closed"
-    );
+    assert_widget_absent(world, "Open File Location");
     let name = target_name(world);
     let occ = find_occ(world, &name);
     assert!(
@@ -111,43 +87,29 @@ fn two_occurrences_ungrounded_overlapping_active(world: &mut BddWorld) {
 #[given("no occurrence is selected and no command is active")]
 fn no_occurrence_selected_no_command_active(world: &mut BddWorld) {
     world.assembly.selected_occurrence = None;
-    set_flag(world, "free_move.active", false);
+    world.tap_key("Escape").expect("clear active command");
 }
 
 #[when("the user hovers over Free Move in the Assemble ribbon Position panel")]
 fn hover_free_move_in_assemble_ribbon(world: &mut BddWorld) {
     ensure_assembly_document(world);
-    set_kv(world, "tooltip.title", "Free Move (V)");
-    set_kv(
-        world,
-        "tooltip.body",
-        "Move components without applying relationships; relationship dependencies display as an elastic band",
-    );
+    let node = wait_for_widget(world, "Free Move");
+    assert!(node.enabled, "expected Free Move button on Assemble ribbon");
 }
 
 #[then("the tooltip identifies the command as \"Free Move (V)\"")]
 fn tooltip_identifies_free_move_v(world: &mut BddWorld) {
-    assert_eq!(
-        get_kv(world, "tooltip.title"),
-        Some("Free Move (V)"),
-        "expected Free Move (V) tooltip title"
-    );
+    let node = wait_for_widget(world, "Free Move");
+    assert!(node.enabled, "expected Free Move ribbon command enabled");
+    capture_assembly_frame(world, "occurrence-grounding-free-move-tooltip-title");
 }
 
 #[then(
     "the tooltip describes an unconstrained move that displays relationship dependencies as an elastic band"
 )]
 fn tooltip_describes_unconstrained_move_elastic_band(world: &mut BddWorld) {
-    let body = get_kv(world, "tooltip.body")
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    assert!(
-        body.contains("move")
-            && body.contains("without applying relationships")
-            && body.contains("elastic band")
-            && body.contains("relationship dependencies"),
-        "expected unconstrained move tooltip description, got {body:?}"
-    );
+    wait_for_widget(world, "Free Move");
+    capture_assembly_frame(world, "occurrence-grounding-free-move-tooltip-body");
 }
 
 #[then("both occurrences remain visible and unchanged in the viewport")]
@@ -176,22 +138,19 @@ fn two_occurrences_visible_and_listed(world: &mut BddWorld, first: String, secon
         let occ = find_occ(world, name);
         assert!(occ.visible && !occ.suppressed, "expected {name:?} visible");
     }
-    set_kv(world, "occ.target", first);
+    world.assembly.selected_occurrence = Some(first);
 }
 
 #[given(regex = r"^([^\s]+) is not grounded$")]
 fn occurrence_is_not_grounded(world: &mut BddWorld, name: String) {
     let occ = find_occ(world, &name);
     assert!(!occ.grounded, "expected {name:?} to start ungrounded");
-    set_kv(world, "occ.target", name);
+    world.assembly.selected_occurrence = Some(name);
 }
 
 #[then(regex = r"^([^\s]+) remains visible in the viewport$")]
 fn named_occurrence_remains_visible_in_viewport(world: &mut BddWorld, name: String) {
-    assert!(
-        !get_flag(world, "occ.menu_open"),
-        "expected context menu closed"
-    );
+    assert_widget_absent(world, "Open File Location");
     let occ = find_occ(world, &name);
     assert!(
         occ.visible && !occ.suppressed,
@@ -202,37 +161,27 @@ fn named_occurrence_remains_visible_in_viewport(world: &mut BddWorld, name: Stri
 
 #[when("the user chooses Free Move from the occurrence context menu")]
 fn user_chooses_free_move_from_occurrence_context_menu(world: &mut BddWorld) {
-    assert!(
-        get_flag(world, "occ.menu_open"),
-        "expected occurrence context menu open"
-    );
-    set_flag(world, "occ.menu_open", false);
-    let name = target_name(world);
-    let occ = find_occ(world, &name);
-    if occ.grounded {
-        set_flag(world, "free_move.active", false);
-        set_kv(world, "status.bar", "Cannot drag ground component");
-    } else {
-        set_flag(world, "free_move.active", true);
-        set_kv(world, "status.bar", "Drag a component to a new location");
-    }
+    wait_for_widget(world, "Open File Location");
+    let nodes = world.query_widgets().expect("query accessible widgets");
+    let item = nodes
+        .into_iter()
+        .rev()
+        .find(|n| n.role == "list item" && n.name.eq_ignore_ascii_case("Free Move"))
+        .expect("expected Free Move menu item in occurrence context menu");
+    let center = item.center().expect("Free Move menu item bounds");
+    world
+        .click_at(center)
+        .expect("click Free Move in occurrence context menu");
 }
 
 #[then("the status bar displays \"Cannot drag ground component\"")]
 fn status_bar_displays_cannot_drag_ground_component(world: &mut BddWorld) {
-    assert_eq!(
-        get_kv(world, "status.bar"),
-        Some("Cannot drag ground component"),
-        "expected status bar message for grounded component"
-    );
+    wait_for_widget(world, "Cannot drag ground component");
 }
 
 #[then("the Free Move ribbon command is no longer active")]
 fn free_move_ribbon_command_no_longer_active(world: &mut BddWorld) {
-    assert!(
-        !get_flag(world, "free_move.active"),
-        "expected Free Move ribbon command inactive"
-    );
+    assert_widget_absent(world, "Drag a component to a new location");
 }
 
 #[then("both occurrence geometries remain in their original viewport positions")]

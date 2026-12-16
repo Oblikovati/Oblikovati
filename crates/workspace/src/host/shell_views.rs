@@ -110,7 +110,11 @@ fn try_views(
     })
 }
 
-fn resolve_target_doc(ws: &WorkspaceState, raw_doc: u64, method: &str) -> Result<DocumentId, Error> {
+fn resolve_target_doc(
+    ws: &WorkspaceState,
+    raw_doc: u64,
+    method: &str,
+) -> Result<DocumentId, Error> {
     if raw_doc != 0 {
         let id = DocumentId::new(raw_doc).map_err(|e| Error(e.to_string()))?;
         if ws.documents.contains_key(&id) {

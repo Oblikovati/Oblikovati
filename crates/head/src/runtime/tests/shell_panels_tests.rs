@@ -53,7 +53,9 @@ fn shell_panel_tab_filter_apply_and_escape_lifecycle() {
     rt.set_shell_panel_filter("shadow");
     assert_eq!(
         rt.apply_shell_panel(),
-        Some(ShellPanelAction::Applied(ShellPanelKind::ApplicationOptions))
+        Some(ShellPanelAction::Applied(
+            ShellPanelKind::ApplicationOptions
+        ))
     );
     assert_eq!(rt.status_message(), "Applied Application Options");
 

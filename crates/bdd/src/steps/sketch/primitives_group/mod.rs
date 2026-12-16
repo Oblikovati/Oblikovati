@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch primitives Cucumber steps (#4306).
 
+mod common;
+
 mod arc_center_point_a;
 mod arc_center_point_b;
 mod arc_center_point_c;

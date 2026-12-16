@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch spline, equation-curve, and ellipse Cucumber steps (#4306).
 
+mod common;
+
 mod ellipse_alias;
 mod ellipse_curvature;
 mod ellipse_curvature_settings;

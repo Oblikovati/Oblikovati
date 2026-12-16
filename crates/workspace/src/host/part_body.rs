@@ -3,7 +3,7 @@
 
 use super::{decode_wire_arguments, encode_wire_reply};
 use crate::{session::OpenDocument, workspace_state::WorkspaceState};
-use oblikovati_api::{Error, contract::Material, wire::*};
+use oblikovati_api::{Error, contract::Material, types::PhysicalProperties, wire::*};
 use oblikovati_foundation::DocumentId;
 use oblikovati_part::{AnalyticBodyProperties, PartFeatureKind, PartFeatureSlice};
 
@@ -12,6 +12,11 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_FEATURES_ADD,
     METHOD_FEATURES_GET,
     METHOD_FEATURES_EDIT,
+    METHOD_FEATURES_DELETE,
+    METHOD_FEATURES_DEPENDENCIES,
+    METHOD_FEATURES_RENAME,
+    METHOD_FEATURES_REORDER,
+    METHOD_FEATURES_SET_SUPPRESSED,
     METHOD_WORK_PLANES_CREATE,
     METHOD_WORK_PLANES_REDEFINE,
     METHOD_WORK_PLANES_FLIP_NORMAL,
@@ -20,14 +25,31 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_WORK_AXES_LIST,
     METHOD_WORK_POINTS_CREATE,
     METHOD_WORK_POINTS_LIST,
+    METHOD_WORK_FEATURES_DELETE,
+    METHOD_WORK_FEATURES_SET_VISIBLE,
     METHOD_BODY_LIST,
     METHOD_BODY_DELETE,
+    METHOD_BODY_RENAME,
+    METHOD_BODY_SET_VISIBLE,
     METHOD_BODY_PHYSICAL_PROPS,
     METHOD_BODY_FACE_GEOMETRY,
+    METHOD_BODY_EDGE_GEOMETRY,
     METHOD_BODY_FACE_EVALUATE,
     METHOD_BODY_EDGE_EVALUATE,
     METHOD_BODY_LOCATE_USING_POINT,
     METHOD_BODY_MINIMUM_DISTANCE,
+    METHOD_BODY_RANGE_BOX,
+    METHOD_BODY_IS_POINT_INSIDE,
+    METHOD_BODY_VALIDATE,
+    METHOD_BODY_SHELLS,
+    METHOD_BODY_WIRES,
+    METHOD_BODY_CONVEXITY_EDGES,
+    METHOD_BODY_FIND_USING_RAY,
+    METHOD_BODY_CALCULATE_FACETS,
+    METHOD_BODY_CALCULATE_STROKES,
+    METHOD_BODY_BIND_TRANSIENT_KEY,
+    METHOD_FACE_CALCULATE_FACETS,
+    METHOD_FACE_CALCULATE_STROKES,
     METHOD_INSPECT_SET_DIAGNOSTIC_SHADING,
     METHOD_INSPECT_DEVIATION_MAP,
     METHOD_BREP_LIST,
@@ -49,6 +71,12 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_COLLECTIONS_ASSIGN_BODIES,
     METHOD_COLLECTIONS_SET_PROPERTIES,
     METHOD_MODEL_REFERENCE_KEYS,
+    METHOD_MODEL_TREE,
+    METHOD_MODEL_PHYSICAL_PROPERTIES,
+    METHOD_ANALYSIS_MASS_PROPERTIES,
+    METHOD_ANALYSIS_MODEL_HEALTH,
+    METHOD_THREADS_TABLE_QUERY,
+    METHOD_THREADS_RESOLVE,
     METHOD_SKETCH_PROJECT_CUT_EDGES,
 ];
 
@@ -63,6 +91,12 @@ pub(super) fn try_dispatch(
     if method == METHOD_BODY_PHYSICAL_PROPS {
         return Some(body_properties(ws, request));
     }
+    if method == METHOD_MODEL_PHYSICAL_PROPERTIES {
+        return Some(model_physical_properties(ws));
+    }
+    if method == METHOD_ANALYSIS_MASS_PROPERTIES {
+        return Some(analysis_mass_properties(ws, request));
+    }
     if method == METHOD_BODY_FACE_GEOMETRY {
         return Some(body_face_geometry(ws, request));
     }
@@ -72,15 +106,31 @@ pub(super) fn try_dispatch(
     None
 }
 
+const EXTRA_FEATURE_KINDS: &[(&str, &str)] = &[
+    (featureargs::KIND_STITCH, "Stitch Surface"),
+    (
+        featureargs::KIND_NON_PARAMETRIC_BASE_FEATURE,
+        "Non-Parametric Base Feature",
+    ),
+    (featureargs::KIND_SPLIT_SOLID, "Split Solid"),
+];
+
 fn features_list() -> Result<Vec<u8>, Error> {
-    let kinds: Vec<FeatureKindInfo> = PartFeatureKind::ALL
+    let mut kinds: Vec<FeatureKindInfo> = PartFeatureKind::ALL
         .iter()
         .map(|k| FeatureKindInfo {
-            kind: k.label().to_ascii_lowercase(),
+            kind: k.wire_kind().to_owned(),
             summary: k.label().to_owned(),
             ..FeatureKindInfo::default()
         })
         .collect();
+    for &(kind, summary) in EXTRA_FEATURE_KINDS {
+        kinds.push(FeatureKindInfo {
+            kind: kind.to_owned(),
+            summary: summary.to_owned(),
+            ..FeatureKindInfo::default()
+        });
+    }
     encode_wire_reply(&ListFeatureKindsResult { kinds: Some(kinds) })
 }
 
@@ -101,6 +151,38 @@ fn body_properties(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, E
         .map_err(|e| Error(e.to_string()))?;
     let result = convert_mass_properties(&props, density)?;
     encode_wire_reply(&result)
+}
+
+fn analysis_mass_properties(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
+    let args: MassPropertiesArgs = decode_wire_arguments(METHOD_ANALYSIS_MASS_PROPERTIES, request)?;
+    let id = active_part_id(ws)?;
+    let density = resolve_density(ws, id, args.density_g_cm3, &args.accuracy)?;
+    let evaluated = ws.evaluate_part(id).map_err(|e| Error(e.to_string()))?;
+    let props = evaluated
+        .solid_body_properties(0)
+        .map_err(|e| Error(e.to_string()))?;
+    encode_wire_reply(&convert_mass_properties(&props, density)?)
+}
+
+fn model_physical_properties(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
+    let id = active_part_id(ws)?;
+    let density = resolve_density(ws, id, 0.0, "")?;
+    let evaluated = ws.evaluate_part(id).map_err(|e| Error(e.to_string()))?;
+    let props = evaluated
+        .solid_body_properties(0)
+        .map_err(|e| Error(e.to_string()))?;
+    let mass = convert_mass_properties(&props, density)?;
+    encode_wire_reply(&PhysicalProperties {
+        mass: mass.mass_g,
+        volume: mass.volume_mm3 / 1000.0,
+        area: mass.surface_area_mm2 / 100.0,
+        density: mass.density_g_cm3,
+        centroid: [
+            mass.centroid_x_mm / 10.0,
+            mass.centroid_y_mm / 10.0,
+            mass.centroid_z_mm / 10.0,
+        ],
+    })
 }
 
 fn body_face_geometry(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -256,12 +338,20 @@ fn commit_part_candidate(
 const MUTATING_PART_METHODS: &[&str] = &[
     METHOD_FEATURES_ADD,
     METHOD_FEATURES_EDIT,
+    METHOD_FEATURES_DELETE,
+    METHOD_FEATURES_RENAME,
+    METHOD_FEATURES_REORDER,
+    METHOD_FEATURES_SET_SUPPRESSED,
     METHOD_BODY_DELETE,
+    METHOD_BODY_RENAME,
+    METHOD_BODY_SET_VISIBLE,
     METHOD_WORK_PLANES_CREATE,
     METHOD_WORK_PLANES_REDEFINE,
     METHOD_WORK_PLANES_FLIP_NORMAL,
     METHOD_WORK_AXES_CREATE,
     METHOD_WORK_POINTS_CREATE,
+    METHOD_WORK_FEATURES_DELETE,
+    METHOD_WORK_FEATURES_SET_VISIBLE,
     METHOD_WORK_SURFACES_RENAME,
     METHOD_WORK_SURFACES_SET_VISIBLE,
     METHOD_SYMMETRY_SET,

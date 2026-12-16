@@ -44,7 +44,10 @@ impl AssemblyDriveDialog {
         Self::dockable_window(ui, &title, &mut keep_open)
             .position(pos, Condition::FirstUseEver)
             .size(size, Condition::Always)
-            .build(|| draw_drive_body(ui, snap, actions));
+            .build(|| {
+                crate::accessibility::record_dialog(ui, &title);
+                draw_drive_body(ui, snap, actions);
+            });
         if !keep_open {
             push(actions, GuiAssemblyConstraintAction::DriveCancel);
         }
@@ -60,56 +63,81 @@ fn draw_drive_body(ui: &Ui, snap: &GuiDriveDialogSnapshot, actions: &mut Vec<Gui
         "{} — {}",
         snap.relationship_name, snap.parameter_name
     ));
-    ui.text(format!("Position: {}", snap.position_text));
+    let pos_label = format!("Position: {}", snap.position_text);
+    ui.text(&pos_label);
+    crate::accessibility::record_last_item(
+        ui,
+        crate::GuiAccessibleRole::StatusBar,
+        &pos_label,
+        true,
+    );
     let mut start = snap.start_text.clone();
     ui.set_next_item_width(120.0);
-    if ui.input_text("Start", &mut start).build() {
+    let start_ed = ui.input_text("Start", &mut start).build();
+    crate::accessibility::record_input(ui, "Start", true);
+    if start_ed {
         push(actions, GuiAssemblyConstraintAction::DriveSetStart(start));
     }
     let mut end = snap.end_text.clone();
     ui.set_next_item_width(120.0);
-    if ui.input_text("End", &mut end).build() {
+    let end_ed = ui.input_text("End", &mut end).build();
+    crate::accessibility::record_input(ui, "End", true);
+    if end_ed {
         push(actions, GuiAssemblyConstraintAction::DriveSetEnd(end));
     }
     let mut pause = snap.pause_delay_text.clone();
     ui.set_next_item_width(120.0);
-    if ui.input_text("Pause Delay", &mut pause).build() {
+    let pause_ed = ui.input_text("Pause Delay", &mut pause).build();
+    crate::accessibility::record_input(ui, "Pause Delay", true);
+    if pause_ed {
         push(
             actions,
             GuiAssemblyConstraintAction::DriveSetPauseDelay(pause),
         );
     }
     let mut minimize = snap.minimize_during_recording;
-    if ui.checkbox("Minimize dialog during recording", &mut minimize) {
+    if crate::accessibility::checkbox(ui, "Minimize dialog during recording", &mut minimize, true) {
         push(
             actions,
             GuiAssemblyConstraintAction::DriveSetMinimize(minimize),
         );
     }
     ui.separator();
-    if ui.button("|<") {
+    let go_start = ui.button("|<");
+    crate::accessibility::record_button(ui, "|<", true);
+    if go_start {
         push(actions, GuiAssemblyConstraintAction::DriveGoStart);
     }
     ui.same_line();
-    if ui.button("<") {
+    let play_back = ui.button("<");
+    crate::accessibility::record_button(ui, "<", true);
+    if play_back {
         push(actions, GuiAssemblyConstraintAction::DrivePlayBackward);
     }
     ui.same_line();
-    if ui.button(">") {
+    let play_fwd = ui.button(">");
+    crate::accessibility::record_button(ui, ">", true);
+    if play_fwd {
         push(actions, GuiAssemblyConstraintAction::DrivePlayForward);
     }
     ui.same_line();
-    if ui.button(">|") {
+    let go_end = ui.button(">|");
+    crate::accessibility::record_button(ui, ">|", true);
+    if go_end {
         push(actions, GuiAssemblyConstraintAction::DriveGoEnd);
     }
     ui.separator();
     let _dis_ok = ui.begin_disabled(!snap.ok_enabled);
-    if ui.button("OK##drive-ok") {
+    let ok = ui.button("OK##drive-ok");
+    crate::accessibility::record_button(ui, "OK", snap.ok_enabled);
+    if ok {
         push(actions, GuiAssemblyConstraintAction::DriveAccept);
     }
     drop(_dis_ok);
     ui.same_line();
-    if ui.button("Cancel##drive-cancel") {
+    let cancel = ui.button("Cancel##drive-cancel");
+    crate::accessibility::record_button(ui, "Cancel", true);
+    if cancel {
         push(actions, GuiAssemblyConstraintAction::DriveCancel);
     }
     ui.same_line();
@@ -118,7 +146,9 @@ fn draw_drive_body(ui: &Ui, snap: &GuiDriveDialogSnapshot, actions: &mut Vec<Gui
     } else {
         ">>##drive-exp"
     };
-    if ui.button(toggle) {
+    let toggled = ui.button(toggle);
+    crate::accessibility::record_button(ui, toggle, true);
+    if toggled {
         push(
             actions,
             GuiAssemblyConstraintAction::DriveSetExpanded(!snap.expanded),
@@ -131,7 +161,15 @@ fn draw_drive_body(ui: &Ui, snap: &GuiDriveDialogSnapshot, actions: &mut Vec<Gui
     if let Some(warning) = &snap.warning {
         ui.separator();
         ui.text_wrapped(warning);
-        if ui.button("OK##drive-warn-ok") {
+        crate::accessibility::record_last_item(
+            ui,
+            crate::GuiAccessibleRole::StatusBar,
+            warning,
+            true,
+        );
+        let warn_ok = ui.button("OK##drive-warn-ok");
+        crate::accessibility::record_button(ui, "OK", true);
+        if warn_ok {
             push(
                 actions,
                 GuiAssemblyConstraintAction::DriveAcknowledgeWarning,
@@ -142,23 +180,31 @@ fn draw_drive_body(ui: &Ui, snap: &GuiDriveDialogSnapshot, actions: &mut Vec<Gui
 
 fn draw_drive_expanded(ui: &Ui, snap: &GuiDriveDialogSnapshot, actions: &mut Vec<GuiShellAction>) {
     let mut adaptivity = snap.drive_adaptivity;
-    if ui.checkbox("Drive Adaptivity", &mut adaptivity) {
+    if crate::accessibility::checkbox(ui, "Drive Adaptivity", &mut adaptivity, true) {
         push(
             actions,
             GuiAssemblyConstraintAction::DriveSetAdaptivity(adaptivity),
         );
     }
     let mut collision = snap.collision_detection;
-    if ui.checkbox("Collision Detection", &mut collision) {
+    if crate::accessibility::checkbox(ui, "Collision Detection", &mut collision, true) {
         push(
             actions,
             GuiAssemblyConstraintAction::DriveSetCollision(collision),
         );
     }
     ui.text("Increment");
-    if ui.radio_button_bool(
+    crate::accessibility::record_last_item(
+        ui,
+        crate::GuiAccessibleRole::StatusBar,
+        "Increment",
+        true,
+    );
+    if crate::accessibility::radio_button_bool(
+        ui,
         "Amount of value",
         snap.increment_mode == DriveIncrementMode::AmountOfValue,
+        true,
     ) {
         push(
             actions,
@@ -167,9 +213,11 @@ fn draw_drive_expanded(ui: &Ui, snap: &GuiDriveDialogSnapshot, actions: &mut Vec
     }
     ui.same_line();
     ui.text(&snap.increment_value_text);
-    if ui.radio_button_bool(
+    if crate::accessibility::radio_button_bool(
+        ui,
         "Total number of steps",
         snap.increment_mode == DriveIncrementMode::TotalSteps,
+        true,
     ) {
         push(
             actions,
@@ -179,9 +227,17 @@ fn draw_drive_expanded(ui: &Ui, snap: &GuiDriveDialogSnapshot, actions: &mut Vec
     ui.same_line();
     ui.text(&snap.increment_steps_text);
     ui.text("Repetitions");
-    if ui.radio_button_bool(
+    crate::accessibility::record_last_item(
+        ui,
+        crate::GuiAccessibleRole::StatusBar,
+        "Repetitions",
+        true,
+    );
+    if crate::accessibility::radio_button_bool(
+        ui,
         "Start/End",
         snap.repetition_mode == DriveRepetitionMode::StartEnd,
+        true,
     ) {
         push(
             actions,
@@ -189,9 +245,11 @@ fn draw_drive_expanded(ui: &Ui, snap: &GuiDriveDialogSnapshot, actions: &mut Vec
         );
     }
     ui.same_line();
-    if ui.radio_button_bool(
+    if crate::accessibility::radio_button_bool(
+        ui,
         "Start/End/Start",
         snap.repetition_mode == DriveRepetitionMode::StartEndStart,
+        true,
     ) {
         push(
             actions,
