@@ -236,18 +236,20 @@ pub fn dispatch_type_text(ledger: &mut InputProvenanceLedger, text: &str) -> Res
     {
         crate::input::NativeOsInput::x11_type_text(ledger, text)
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "windows")]
     {
-        for ch in text.chars() {
-            let (sym, shifted) = crate::input_actions::ascii_to_keysym(ch)?;
-            let mods: &[u32] = if shifted {
-                &[crate::input_actions::KEYSYM_SHIFT_L]
-            } else {
-                &[]
-            };
-            dispatch_key_combo(ledger, mods, sym)?;
-        }
-        Ok(())
+        run_powershell(&win32_scripts::win32_type_text_script(text)?, "type_text")?;
+        record_win32(ledger, format!("win32_type_text({text:?})"))
+    }
+    #[cfg(target_os = "macos")]
+    {
+        run_jxa(&macos_scripts::macos_type_text_script(text)?, "type_text")?;
+        record_macos(ledger, format!("macos_type_text({text:?})"))
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
+    {
+        let _ = (ledger, text);
+        unsupported_platform_err("type_text")
     }
 }
 

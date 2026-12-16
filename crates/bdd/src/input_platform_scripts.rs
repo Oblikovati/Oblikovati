@@ -20,14 +20,14 @@ pub(crate) mod win32_scripts {
         input_platform::PointerAction,
     };
 
-    const WIN32_USER32_PREAMBLE: &str = r#"Add-Type -TypeDefinition '
+    const WIN32_USER32_PREAMBLE: &str = r#"$obkDll = Join-Path ([IO.Path]::GetTempPath()) 'ObkWin32Input_v1.dll'; if (-not ('ObkWin32Input' -as [type])) { if (-not (Test-Path $obkDll)) { $tmp = "$obkDll.$PID.dll"; try { Add-Type -OutputAssembly $tmp -TypeDefinition '
 using System;
 using System.Runtime.InteropServices;
 public static class ObkWin32Input {
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, int d, UIntPtr e);
   [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint f, UIntPtr e);
-}'; "#;
+}'; Move-Item -Force $tmp $obkDll -ErrorAction SilentlyContinue } catch { Remove-Item -Force $tmp -ErrorAction SilentlyContinue } }; if (Test-Path $obkDll) { Add-Type -Path $obkDll } else { Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class ObkWin32Input { [DllImport("user32.dll")] public static extern bool SetCursorPos(int X, int Y); [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint dx, uint dy, int d, UIntPtr e); [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint f, UIntPtr e); }' } }; "#;
 
     pub(crate) fn win32_pointer_script(action: PointerAction, pos: [i16; 2]) -> String {
         let (x, y) = (pos[0], pos[1]);
@@ -86,6 +86,23 @@ public static class ObkWin32Input {
         mod_vks.reverse();
         for vk in mod_vks {
             cmds.push(win32_keybd_cmd(vk, 2));
+        }
+        Ok(format!("{WIN32_USER32_PREAMBLE}{}", cmds.join("; ")))
+    }
+
+    pub(crate) fn win32_type_text_script(text: &str) -> Result<String, String> {
+        let mut cmds = Vec::with_capacity(text.len() * 2);
+        for ch in text.chars() {
+            let (sym, shifted) = crate::input_actions::ascii_to_keysym(ch)?;
+            let vk = win32_vk_code(sym)?;
+            if shifted {
+                cmds.push(win32_keybd_cmd(0x10, 0));
+            }
+            cmds.push(win32_keybd_cmd(vk, 0));
+            cmds.push(win32_keybd_cmd(vk, 2));
+            if shifted {
+                cmds.push(win32_keybd_cmd(0x10, 2));
+            }
         }
         Ok(format!("{WIN32_USER32_PREAMBLE}{}", cmds.join("; ")))
     }
@@ -246,6 +263,19 @@ pub(crate) mod macos_scripts {
         ))
     }
 
+    pub(crate) fn macos_type_text_script(text: &str) -> Result<String, String> {
+        let mut cmds = vec![MACOS_CG_PREAMBLE.to_owned()];
+        for ch in text.chars() {
+            let (sym, shifted) = crate::input_actions::ascii_to_keysym(ch)?;
+            let code = macos_keycode(sym)?;
+            let flags = if shifted { 0x0002_0000_u64 } else { 0 };
+            cmds.push(format!(
+                "var d=$.CGEventCreateKeyboardEvent(null,{code},true); $.CGEventSetFlags(d,{flags}); $.CGEventPost($.kCGHIDEventTap,d); var u=$.CGEventCreateKeyboardEvent(null,{code},false); $.CGEventSetFlags(u,{flags}); $.CGEventPost($.kCGHIDEventTap,u);"
+            ));
+        }
+        Ok(cmds.join(" "))
+    }
+
     fn macos_modifier_flags(modifiers: &[u32]) -> Result<u64, String> {
         let mut flags = 0u64;
         for &sym in modifiers {
@@ -371,5 +401,21 @@ pub(crate) mod macos_scripts {
             .find(|&&(k, _)| k == normalized)
             .map(|&(_, code)| code)
             .ok_or_else(|| format!("macOS CGKeyCode not mapped for keysym {keysym:#x}"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{macos_scripts::macos_type_text_script, win32_scripts::win32_type_text_script};
+
+    #[test]
+    fn batched_type_text_scripts_encode_shifted_and_unshifted_characters() {
+        let win = win32_type_text_script("A1").expect("Win32 type_text script");
+        assert!(win.contains("keybd_event(16,0,0"));
+        assert!(win.contains("keybd_event(65,0,0"));
+        assert!(win.contains("keybd_event(49,0,0"));
+        let mac = macos_type_text_script("A1").expect("macOS type_text script");
+        assert!(mac.contains("CGEventCreateKeyboardEvent(null,0,true)"));
+        assert!(mac.contains("CGEventCreateKeyboardEvent(null,18,true)"));
     }
 }
