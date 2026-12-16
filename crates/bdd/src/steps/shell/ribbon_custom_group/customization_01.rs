@@ -172,7 +172,6 @@ fn reopen_from_icon(world: &mut BddWorld) {
 }
 
 #[when("the user clicks \"Cancel\"")]
-#[when("the user clicks Cancel")]
 #[when("the user clicks Cancel without applying the changes")]
 fn cancel_customization(world: &mut BddWorld) {
     click_control(world, "Cancel");

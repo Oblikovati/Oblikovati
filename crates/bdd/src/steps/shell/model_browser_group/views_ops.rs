@@ -38,11 +38,6 @@ fn copied_view_menu(world: &mut BddWorld) {
     ops::click_control(world, "View");
 }
 
-#[then("Lock is unchecked")]
-fn lock_menu_unchecked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Lock"], "lock_menu_unchecked");
-}
-
 #[then("Lock is checked")]
 fn lock_menu_checked(world: &mut BddWorld) {
     ops::assert_ui_contains_any(world, &["Lock"], "lock_menu_checked");
@@ -64,7 +59,6 @@ fn edit_view_unavailable(world: &mut BddWorld) {
 }
 
 #[when("the user chooses Lock")]
-#[when("the user chooses Lock again")]
 fn choose_lock(world: &mut BddWorld) {
     ops::click_control(world, "Lock");
 }

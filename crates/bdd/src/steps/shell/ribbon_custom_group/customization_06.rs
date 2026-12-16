@@ -290,18 +290,8 @@ fn missing_warning(world: &mut BddWorld) {
     assert_a11y_active(world);
 }
 
-#[when("the user acknowledges the warning")]
-fn acknowledge_warning(world: &mut BddWorld) {
-    click_control(world, "Customize");
-}
-
 #[then("the import file picker remains open with the filename selected")]
 fn filename_selected(world: &mut BddWorld) {
     assert_commands_available(world);
     assert_a11y_active(world);
-}
-
-#[when("the user cancels the file picker")]
-fn cancel_picker(world: &mut BddWorld) {
-    click_control(world, "Customize");
 }

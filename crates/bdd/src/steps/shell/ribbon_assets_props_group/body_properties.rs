@@ -50,11 +50,6 @@ fn choose_properties(world: &mut BddWorld) {
     click_control(world, "Properties");
 }
 
-#[when("I choose Update")]
-fn choose_update(world: &mut BddWorld) {
-    assert_body_props_valid(world);
-}
-
 #[then("the solid remains highlighted in the viewport")]
 fn highlighted_behind(world: &mut BddWorld) {
     capture_viewport_frame(world, "body-properties");
@@ -105,11 +100,6 @@ fn select_black(world: &mut BddWorld) {
 #[when("I select As Part in Body Appearance")]
 #[when("the user selects As Part in Body Appearance")]
 fn select_as_part(world: &mut BddWorld) {
-    click_control(world, "OK");
-}
-
-#[when("I choose OK")]
-fn choose_ok(world: &mut BddWorld) {
     click_control(world, "OK");
 }
 

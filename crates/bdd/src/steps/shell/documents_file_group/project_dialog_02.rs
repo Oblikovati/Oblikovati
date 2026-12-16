@@ -127,11 +127,6 @@ fn steps_existing_active(world: &mut BddWorld) {
     ops::ensure_app_running(world);
 }
 
-#[when("the user chooses New")]
-fn steps_choose_new(world: &mut BddWorld) {
-    ops::click_control(world, "New");
-}
-
 #[then("the new-project wizard opens on a project-type page")]
 #[then("the project-type page is displayed")]
 fn steps_type_page(world: &mut BddWorld) {
@@ -151,7 +146,6 @@ fn steps_next_and_cancel(world: &mut BddWorld) {
 }
 
 #[when("I choose Next")]
-#[when("the user chooses Next")]
 fn steps_choose_next(world: &mut BddWorld) {
     ops::click_control(world, "choose");
 }

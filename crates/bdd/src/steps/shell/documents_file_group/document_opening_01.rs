@@ -108,11 +108,6 @@ fn drawing_fixture_other_drawing_active(world: &mut BddWorld) {
     ops::assert_active_doc_type(world, "drawing", "drawing_fixture_other_drawing_active");
 }
 
-#[given("an assembly document is active in the MCAD Software")]
-fn drawing_fixture_active_assembly(world: &mut BddWorld) {
-    ops::ensure_open_document(world, "assembly", "Assembly1");
-}
-
 #[given("the Open dialog displays two saved drawings in a folder")]
 fn drawing_fixture_two_drawing_rows(world: &mut BddWorld) {
     ops::ensure_app_running(world);

@@ -87,11 +87,6 @@ fn compact_options_display_mode_checked(world: &mut BddWorld, label: String) {
     assert_a11y_contains(world, &label);
 }
 
-#[when(expr = "the user selects {string}")]
-fn compact_options_select_display_mode(world: &mut BddWorld, label: String) {
-    click_control(world, &label);
-}
-
 #[then("the temporary Options command panel closes")]
 #[then("the temporary Options panel closes")]
 fn compact_options_options_panel_closed(world: &mut BddWorld) {

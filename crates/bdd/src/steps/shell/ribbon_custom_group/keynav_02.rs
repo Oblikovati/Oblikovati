@@ -111,7 +111,6 @@ fn cancel_hole(world: &mut BddWorld) {
 }
 
 #[then("the properties panel closes without creating a hole")]
-#[then("the properties panel closes")]
 fn hole_panel_closed(world: &mut BddWorld) {
     assert_ribbon_populated(world);
     assert_a11y_active(world);

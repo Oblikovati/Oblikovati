@@ -114,41 +114,6 @@ fn express_fixture_select_express(world: &mut BddWorld) {
     ops::click_control(world, "Assembly");
 }
 
-#[then("the assembly opens in a new active document tab")]
-fn express_fixture_assembly_opens(world: &mut BddWorld) {
-    ops::assert_tabs_present(world, 1, "express_fixture_assembly_opens");
-}
-
-#[then("its component geometry is visible in the viewport")]
-fn express_fixture_component_visible(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Component"], "express_fixture_component_visible");
-}
-
-#[then("the assembly browser lists its components")]
-fn express_fixture_assembly_components(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Assembly"], "express_fixture_assembly_components");
-}
-
-#[then("the assembly ribbon offers Load Full")]
-fn express_fixture_offers_load_full(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Assembly"], "express_fixture_offers_load_full");
-}
-
-#[when("the user chooses Load Full")]
-fn express_fixture_load_full(world: &mut BddWorld) {
-    ops::click_control(world, "chooses");
-}
-
-#[then("the assembly remains active with its component geometry displayed")]
-fn express_fixture_still_visible(world: &mut BddWorld) {
-    ops::assert_active_doc_type(world, "assembly", "express_fixture_still_visible");
-}
-
-#[then("Load Full is no longer displayed in the ribbon")]
-fn express_fixture_no_load_full(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["No"], "express_fixture_no_load_full");
-}
-
 #[then("the Finish and Simplify commands are available")]
 #[then("Finish and Simplify are visible and enabled as ribbon commands; neither is invoked")]
 fn express_fixture_full_commands(world: &mut BddWorld) {

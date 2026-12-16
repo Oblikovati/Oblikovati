@@ -147,11 +147,6 @@ fn when_steps_control_shift_tab(world: &mut BddWorld) {
     ops::click_control(world, "Tab");
 }
 
-#[when("the user presses Control+Shift+Tab")]
-fn when_steps_control_shift_tab_2(world: &mut BddWorld) {
-    ops::click_control(world, "Tab");
-}
-
 #[then("the part on the left becomes active")]
 fn then_steps_left_active(world: &mut BddWorld) {
     ops::assert_ui_contains_any(world, &["Part"], "then_steps_left_active");

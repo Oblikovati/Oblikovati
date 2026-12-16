@@ -5,13 +5,6 @@ use super::ops;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
-#[given(
-    "a fresh MCAD Software session loads `fixtures/cad/assembly-template-fixture.opj` as its active project"
-)]
-fn project_inspection_load_assembly_template_project(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/assembly-template-fixture.opj");
-}
-
 #[given("the user selects the `Standard (mm)` assembly template and displays its details")]
 fn project_inspection_select_root_assembly_template(world: &mut BddWorld) {
     ops::ensure_app_running(world);
@@ -132,7 +125,6 @@ fn steps_inch_details(world: &mut BddWorld) {
     );
 }
 
-#[when("I cancel the chooser")]
 #[when("the user cancels the chooser")]
 fn steps_cancel_chooser(world: &mut BddWorld) {
     ops::click_control(world, "Cancel");
@@ -153,7 +145,6 @@ fn steps_previous_document(world: &mut BddWorld) {
 }
 
 #[when("I choose Create")]
-#[when("the user chooses Create")]
 fn steps_create_part(world: &mut BddWorld) {
     ops::click_control(world, "choose");
 }
@@ -201,11 +192,6 @@ fn steps_sheet_metal_selected(world: &mut BddWorld) {
 #[given("its details show millimeter units")]
 fn steps_details_in_millimeters(world: &mut BddWorld) {
     ops::ensure_app_running(world);
-}
-
-#[then("a new assembly document becomes active")]
-fn steps_new_assembly(world: &mut BddWorld) {
-    ops::assert_active_doc_type(world, "assembly", "steps_new_assembly");
 }
 
 #[then("a new drawing document becomes active")]

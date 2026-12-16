@@ -161,7 +161,6 @@ fn steps_part_details(world: &mut BddWorld) {
 }
 
 #[when("I cancel the Open dialog")]
-#[when("the user cancels the Open dialog")]
 fn steps_cancel_open(world: &mut BddWorld) {
     ops::click_control(world, "Open");
 }
@@ -207,7 +206,6 @@ fn steps_drawing_details(world: &mut BddWorld) {
     ops::assert_ui_contains_any(world, &["Drawing", "Details"], "steps_drawing_details");
 }
 
-#[when("I choose Options")]
 #[when("the user chooses Options")]
 fn steps_choose_options(world: &mut BddWorld) {
     ops::click_control(world, "Options");

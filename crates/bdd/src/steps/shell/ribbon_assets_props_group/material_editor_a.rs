@@ -260,12 +260,6 @@ fn assert_comments_changed(world: &mut BddWorld) {
     assert_materials_listed(world);
 }
 
-#[then("the editor remains open")]
-fn editor_remains_open(world: &mut BddWorld) {
-    assert_materials_listed(world);
-    assert_a11y_active(world);
-}
-
 #[then("the entered Comments value remains visible")]
 fn comments_value_remains_visible(world: &mut BddWorld) {
     assert_materials_listed(world);

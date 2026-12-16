@@ -168,7 +168,6 @@ fn dialog_navigation_sources_displayed(world: &mut BddWorld) {
 }
 
 #[given("Active Component Iso View on Save is selected")]
-#[then("Active Component Iso View on Save is selected")]
 fn dialog_navigation_iso_selected(world: &mut BddWorld) {
     ops::ensure_app_running(world);
 }
@@ -234,15 +233,6 @@ fn dialog_navigation_switch_recent(world: &mut BddWorld) {
 #[when("the user opens Save As again for the same part")]
 fn dialog_navigation_save_as_again(world: &mut BddWorld) {
     ops::click_control(world, "Save As");
-}
-
-#[then("the proposed file name is selected")]
-fn dialog_navigation_proposed_is_selected(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["File", "Name"],
-        "dialog_navigation_proposed_is_selected",
-    );
 }
 
 #[given("the current folder contains part files and subfolders")]

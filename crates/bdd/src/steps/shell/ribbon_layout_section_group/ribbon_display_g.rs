@@ -75,7 +75,6 @@ fn tabs_only_temporary_tools(world: &mut BddWorld) {
     assert_a11y_active(world);
 }
 
-#[when("the user clicks empty viewport space")]
 #[when("the user clicks empty viewport space outside the panel")]
 #[when("the user clicks an empty area of the viewport")]
 fn tabs_only_click_empty_viewport(world: &mut BddWorld) {

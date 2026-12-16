@@ -10,23 +10,9 @@ fn open_sketch_part(world: &mut BddWorld) {
     open_fixture(world, "fixtures/cad/revolve/revolve-profile.opd");
 }
 
-#[given(
-    "the saved empty assembly fixture \"fixtures/cad/blank-metric-assembly.oad\" is active in the MCAD Software"
-)]
-fn open_assembly(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
 #[given("`fixtures/cad/blank-drawing.odd` is open and active in the MCAD Software")]
 fn open_drawing(world: &mut BddWorld) {
     open_fixture(world, "fixtures/cad/blank-drawing.odd");
-}
-
-#[then("the assembly document remains active")]
-fn assembly_remains_active(world: &mut BddWorld) {
-    assert_commands_listed(world);
-    assert_ribbon_populated(world);
 }
 
 #[then("no assembly command has been started")]

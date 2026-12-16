@@ -14,20 +14,9 @@ fn save_as_commands_copy_description(world: &mut BddWorld) {
     );
 }
 
-#[then("the confirmation offers Yes and No")]
-fn save_as_commands_replace_choices(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Yes", "No"], "save_as_commands_replace_choices");
-}
-
 #[when("I choose No")]
-#[when("the user chooses No")]
 fn save_as_commands_choose_no(world: &mut BddWorld) {
     ops::click_control(world, "No");
-}
-
-#[then("the confirmation closes")]
-fn save_as_commands_replace_closed(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "confirmation", "save_as_commands_replace_closed");
 }
 
 #[given("an unsaved part containing a visible rectangular solid is active in the MCAD Software")]
@@ -60,15 +49,6 @@ fn solid_preview_save_dialog_with_proposal(world: &mut BddWorld) {
     );
 }
 
-#[then("Save Preview Picture is checked")]
-fn solid_preview_preview_is_checked(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Save Preview Picture", "Save", "Preview"],
-        "solid_preview_preview_is_checked",
-    );
-}
-
 #[then("the preview area displays a shaded isometric block")]
 fn solid_preview_preview_is_shaded(world: &mut BddWorld) {
     ops::assert_ui_contains_any(world, &["Preview"], "solid_preview_preview_is_shaded");
@@ -89,7 +69,6 @@ fn steps_free_name(world: &mut BddWorld) {
 
 #[when("I press Control+S")]
 #[when("I press Control+S again in the same session")]
-#[when("the user presses Control+S")]
 #[when("the user presses Control+S again in the same session")]
 fn steps_press_save(world: &mut BddWorld) {
     ops::press_ctrl(world, 's');
@@ -124,12 +103,9 @@ fn steps_dialog_contents(world: &mut BddWorld) {
     );
 }
 
-#[when("I cancel the dialog")]
 #[when("I cancel the dialog again")]
-#[when("the user cancels the dialog")]
 #[when("the user cancels the dialog again")]
 #[when("I cancel Save As")]
-#[when("the user cancels Save As")]
 fn steps_cancel_dialog(world: &mut BddWorld) {
     ops::click_control(world, "Save As");
 }
@@ -200,7 +176,6 @@ fn steps_create_rectangle(world: &mut BddWorld) {
     ops::click_control(world, "Sketch");
 }
 
-#[when("I finish the sketch")]
 #[when("the user finishes the sketch")]
 fn steps_finish(world: &mut BddWorld) {
     ops::click_control(world, "Sketch");
@@ -235,7 +210,6 @@ fn steps_preview_selected(world: &mut BddWorld) {
 }
 
 #[when("I clear Save Preview Picture")]
-#[when("the user clears Save Preview Picture")]
 fn steps_clear_preview(world: &mut BddWorld) {
     ops::click_control(world, "Save Preview Picture");
 }

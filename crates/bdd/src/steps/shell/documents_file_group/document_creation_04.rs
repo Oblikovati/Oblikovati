@@ -128,16 +128,6 @@ fn gallery_views_selected_folder_is_not_english(world: &mut BddWorld) {
     ops::press_ctrl(world, 'n');
 }
 
-#[given(
-    "a fresh MCAD Software session loads `fixtures/cad/document-creation-navigation-candidate.opj` as its active project"
-)]
-fn named_catalog_load_navigation_project(world: &mut BddWorld) {
-    ops::open_fixture(
-        world,
-        "fixtures/cad/document-creation-navigation-candidate.opj",
-    );
-}
-
 #[given("its Metric folder contains exactly the four named native part templates used below")]
 fn named_catalog_metric_catalog(world: &mut BddWorld) {
     ops::ensure_app_running(world);

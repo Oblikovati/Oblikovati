@@ -195,8 +195,3 @@ fn then_steps_ok_and_cancel_2(world: &mut BddWorld) {
 fn when_steps_control_tab(world: &mut BddWorld) {
     ops::activate_tab_index(world, 0);
 }
-
-#[when("the user presses Control+Tab")]
-fn when_steps_control_tab_2(world: &mut BddWorld) {
-    ops::activate_tab_index(world, 0);
-}

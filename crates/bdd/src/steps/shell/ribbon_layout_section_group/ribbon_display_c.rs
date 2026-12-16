@@ -112,12 +112,6 @@ fn home_transition_tools_tab_selected(world: &mut BddWorld) {
     assert_a11y_active(world);
 }
 
-#[given("the Home workspace is active")]
-fn home_transition_activate_home(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_ribbon_populated(world);
-}
-
 #[then("the Home-context Tools commands appear temporarily")]
 #[then("the part-context Tools commands appear temporarily")]
 fn home_transition_temporary_tools_commands(world: &mut BddWorld) {

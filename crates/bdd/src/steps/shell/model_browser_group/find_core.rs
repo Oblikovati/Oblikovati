@@ -62,7 +62,6 @@ fn choose_sketches(world: &mut BddWorld) {
     ops::click_control(world, "Type");
 }
 
-#[when("I open the Property list")]
 #[when("the user opens the Property list")]
 fn open_property(world: &mut BddWorld) {
     ops::click_control(world, "Property");
@@ -268,11 +267,6 @@ fn suppressed_listed(world: &mut BddWorld) {
 #[then("an information message says that no objects matched the criteria")]
 fn no_match(world: &mut BddWorld) {
     ops::assert_ui_contains_any(world, &["information", "message", "says"], "no_match");
-}
-
-#[when("I acknowledge the message")]
-fn acknowledge(world: &mut BddWorld) {
-    ops::click_control(world, "acknowledge");
 }
 
 #[then("the Find dialog remains open with the criteria displayed")]

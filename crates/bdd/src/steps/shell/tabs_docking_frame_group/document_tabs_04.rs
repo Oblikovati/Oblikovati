@@ -225,11 +225,6 @@ fn then_home_and_previews_home_menu_4(world: &mut BddWorld) {
     );
 }
 
-#[then("the context menu closes")]
-fn then_home_and_previews_home_menu_closed(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Menu", "then_home_and_previews_home_menu_closed");
-}
-
 #[then("the Home workspace remains active")]
 fn then_home_and_previews_home_remains(world: &mut BddWorld) {
     ops::assert_ui_contains_any(world, &["Home"], "then_home_and_previews_home_remains");

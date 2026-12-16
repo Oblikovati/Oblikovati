@@ -38,11 +38,6 @@ fn apply_off(world: &mut BddWorld) {
     ops::assert_ui_contains_any(world, &["Apply", "disabled"], "apply_off");
 }
 
-#[then("Apply is enabled")]
-fn apply_on(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Apply", "enabled"], "apply_on");
-}
-
 #[when("I choose Dashed as the line type")]
 #[when("the user chooses Dashed as the line type")]
 fn choose_dashed(world: &mut BddWorld) {

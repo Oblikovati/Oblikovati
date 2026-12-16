@@ -168,11 +168,6 @@ fn published_drawings_staged_part_active(world: &mut BddWorld) {
     ops::ensure_open_document(world, "drawing", "Drawing1");
 }
 
-#[given("Home is active with no model document open in the MCAD Software")]
-fn published_entry_home_is_active(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
-}
-
 #[given("a saved document fixture is available")]
 fn published_entry_saved_fixture_available(world: &mut BddWorld) {
     ops::ensure_app_running(world);

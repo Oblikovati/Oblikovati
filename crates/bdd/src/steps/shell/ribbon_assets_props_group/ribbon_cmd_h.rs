@@ -53,11 +53,6 @@ fn start_text_without_a_preset(world: &mut BddWorld) {
     assert_ribbon_populated(world);
 }
 
-#[when("the user opens the preset list")]
-fn open_preset_list(world: &mut BddWorld) {
-    click_control(world, "3D Model");
-}
-
 #[then("No Preset and Last Used are offered")]
 fn default_choices_are_offered(world: &mut BddWorld) {
     assert_commands_listed(world);

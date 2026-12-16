@@ -203,11 +203,6 @@ fn then_steps_field_extra_large(world: &mut BddWorld) {
     assert_camera_valid(world);
 }
 
-#[then("OK is enabled")]
-fn then_steps_ok_enabled(world: &mut BddWorld) {
-    assert_camera_valid(world);
-}
-
 #[then("the mini wheel size field displays Normal")]
 fn then_steps_field_normal(world: &mut BddWorld) {
     assert_camera_valid(world);

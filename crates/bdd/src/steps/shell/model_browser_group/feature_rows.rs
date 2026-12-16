@@ -171,22 +171,13 @@ fn faces_blue(world: &mut BddWorld) {
     ops::assert_ui_contains_any(world, &["block", "faces", "highlighted"], "faces_blue");
 }
 
-#[then("Visibility is checked in the context menu")]
-#[then("Visibility is checked")]
-fn visibility_on(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Visibility"], "visibility_on");
-}
-
 #[then("Visibility is not checked")]
-#[then("Visibility is unchecked")]
 fn visibility_off(world: &mut BddWorld) {
     ops::assert_ui_contains_any(world, &["Visibility"], "visibility_off");
 }
 
 #[when("I choose Visibility")]
-#[when("the user chooses Visibility")]
 #[when("I choose Visibility again")]
-#[when("the user chooses Visibility again")]
 fn choose_visibility(world: &mut BddWorld) {
     ops::click_control(world, "Visibility");
 }

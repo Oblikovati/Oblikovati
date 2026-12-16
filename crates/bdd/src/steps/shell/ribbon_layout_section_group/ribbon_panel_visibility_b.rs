@@ -74,11 +74,6 @@ fn minimized_context_still_minimized(world: &mut BddWorld) {
     assert_a11y_active(world);
 }
 
-#[when("the user presses Escape twice")]
-fn minimized_context_escape_twice(world: &mut BddWorld) {
-    tap_live_key(world, "Escape");
-}
-
 #[then("both menus close")]
 fn minimized_context_menus_closed(world: &mut BddWorld) {
     assert_ribbon_populated(world);

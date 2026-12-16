@@ -164,12 +164,6 @@ fn when_steps_click_cancel(world: &mut BddWorld) {
     set_view_orientation(world, orientation_from_text("iso"));
 }
 
-#[when("the user clicks OK")]
-#[when("the user chooses OK")]
-fn when_steps_click_ok(world: &mut BddWorld) {
-    set_view_orientation(world, orientation_from_text("iso"));
-}
-
 #[then("the changed view remains visible")]
 fn then_steps_change_stays(world: &mut BddWorld) {
     assert_camera_valid(world);
@@ -207,11 +201,6 @@ fn when_steps_first_once(world: &mut BddWorld) {
 #[then("the block returns to its initial apparent orientation")]
 #[then("the block remains visible in the same apparent orientation")]
 fn then_steps_orientation_returned(world: &mut BddWorld) {
-    assert_camera_valid(world);
-}
-
-#[then("the dialog remains open")]
-fn then_steps_dialog_open(world: &mut BddWorld) {
     assert_camera_valid(world);
 }
 

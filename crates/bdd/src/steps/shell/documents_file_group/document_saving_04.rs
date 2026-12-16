@@ -132,7 +132,6 @@ fn steps_prompt_buttons(world: &mut BddWorld) {
     );
 }
 
-#[when("I choose Cancel")]
 #[when("I cancel the save-changes prompt")]
 #[when("the user cancels the save-changes prompt")]
 #[when("I choose Cancel at the save-changes prompt")]
@@ -180,11 +179,6 @@ fn steps_dismiss_frequency(world: &mut BddWorld) {
 #[then("the document closes")]
 fn steps_document_closes(world: &mut BddWorld) {
     ops::assert_ui_absent(world, "document", "steps_document_closes");
-}
-
-#[then("another open document becomes active")]
-fn steps_other_active(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Open"], "steps_other_active");
 }
 
 #[given("a part with a rectangular sketch is saved in the MCAD Software")]

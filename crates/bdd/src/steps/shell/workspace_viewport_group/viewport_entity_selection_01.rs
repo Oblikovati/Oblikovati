@@ -207,12 +207,6 @@ fn then_steps_standard_face_context_me(world: &mut BddWorld) {
     assert_a11y_active(world);
 }
 
-#[then("a radial shortcut menu appears near the pointer")]
-fn then_steps_radial_face_context_menu(world: &mut BddWorld) {
-    assert_bodies_readable(world);
-    assert_a11y_active(world);
-}
-
 #[then(
     "the radial menu includes \"Extrude\", \"Select Other...\", \"Select Tangencies\", and \"New Sketch\""
 )]

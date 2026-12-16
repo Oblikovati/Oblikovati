@@ -87,43 +87,9 @@ fn selections_assembly_rows(world: &mut BddWorld) {
 }
 
 #[when("I select Load in Express Mode")]
-#[when("the user selects Load in Express Mode")]
 #[when("I clear Load in Express Mode")]
-#[when("the user clears Load in Express Mode")]
 fn selections_toggle_express(world: &mut BddWorld) {
     ops::click_control(world, "select");
-}
-
-#[then("Design View and Position View become unavailable")]
-fn selections_views_off(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Design", "View", "Position"],
-        "selections_views_off",
-    );
-}
-
-#[then("Model State remains available")]
-fn selections_state_on(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["Model", "State"], "selections_state_on");
-}
-
-#[then("Design View and Position View become available again")]
-fn selections_views_on(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Design", "View", "Position"],
-        "selections_views_on",
-    );
-}
-
-#[then("the assembly preview remains displayed")]
-fn selections_assembly_preview(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Assembly", "Preview"],
-        "selections_assembly_preview",
-    );
 }
 
 #[given("a saved part is open in the MCAD Software")]
@@ -141,11 +107,6 @@ fn selections_location_known(world: &mut BddWorld) {
     ops::create_document(world, "part", "Part1");
 }
 
-#[when("the user chooses Open")]
-fn selections_press_open(world: &mut BddWorld) {
-    ops::click_control(world, "Open");
-}
-
 #[then("the Open dialog closes")]
 fn selections_dialog_closed(world: &mut BddWorld) {
     ops::assert_ui_absent(world, "Open", "selections_dialog_closed");
@@ -159,11 +120,6 @@ fn selections_part_tab_active(world: &mut BddWorld) {
 #[then("no additional document tab is created")]
 fn selections_no_extra_tab(world: &mut BddWorld) {
     ops::assert_tabs_present(world, 1, "selections_no_extra_tab");
-}
-
-#[then("the drawing tab remains available")]
-fn selections_drawing_tab_kept(world: &mut BddWorld) {
-    ops::assert_tabs_present(world, 1, "selections_drawing_tab_kept");
 }
 
 #[given(

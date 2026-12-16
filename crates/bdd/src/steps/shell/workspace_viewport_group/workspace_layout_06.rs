@@ -201,12 +201,6 @@ fn then_drawing_browser_st_model_displayed_again(world: &mut BddWorld) {
     assert_a11y_active(world);
 }
 
-#[then("the drawing remains visible")]
-fn then_drawing_browser_st_drawing_visible(world: &mut BddWorld) {
-    assert_workspace_layout_valid(world);
-    assert_a11y_active(world);
-}
-
 #[given("the View ribbon tab is active")]
 fn given_interface_menu_activate_view(world: &mut BddWorld) {
     ensure_live_part(world);

@@ -281,11 +281,6 @@ fn equation_is_yellow(world: &mut BddWorld) {
     );
 }
 
-#[then("OK remains enabled")]
-fn ok_is_enabled(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(world, &["OK"], "ok_is_enabled");
-}
-
 #[when("the user selects Verify")]
 fn verify(world: &mut BddWorld) {
     ops::click_control(world, "selects");

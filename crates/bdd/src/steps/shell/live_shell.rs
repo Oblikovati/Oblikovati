@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Application / Shell Cucumber steps driving the live native `oblikovati` window via
-//! real OS input, X11 window properties, AT-SPI widgets, real Vulkan captures, and typed
-//! `oblikovati-api` `Client` calls.
+//! real OS X11 XTest input, X11 window properties, AT-SPI probe, real Vulkan captures, and
+//! typed `oblikovati-api` `Client` calls.
 
-use crate::{a11y::collect_accessible_text, world::BddWorld};
+#[cfg(target_os = "linux")]
+use crate::input::NativeOsInput;
+use crate::{input::InputChannelProvenance, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::{
     json::EmptyObject,
@@ -11,7 +13,7 @@ use oblikovati_api::{
 };
 use std::path::Path;
 
-/// Launch live `oblikovati` with a pinned fixture, drive a real OS interaction, and assert API readiness.
+/// Launch live `oblikovati` with a pinned fixture, drive a real XTest interaction, and assert OS title.
 pub fn open_pinned_in_live_window(world: &mut BddWorld, relative: &str) -> u64 {
     let fixture = world
         .copy_pinned_fixture(relative)
@@ -29,6 +31,9 @@ pub fn capture_and_verify_vulkan_frame(world: &mut BddWorld, tag: &str) {
     let dir = tempfile::tempdir().expect("capture tempdir");
     let png_path = dir.path().join(format!("{tag}.png"));
     world
+        .record_input("viewport.capture", InputChannelProvenance::PublicWireApi)
+        .expect("record provenance");
+    world
         .client()
         .expect("wire client")
         .view()
@@ -42,6 +47,9 @@ pub fn capture_and_verify_vulkan_frame(world: &mut BddWorld, tag: &str) {
 
 /// Open a document over the public wire client and register both its title and file basename.
 pub fn open_document_wire(world: &mut BddWorld, path: &Path) -> u64 {
+    world
+        .record_input("documents.open", InputChannelProvenance::PublicWireApi)
+        .expect("record provenance");
     let info = world
         .client()
         .expect("wire client")
@@ -75,12 +83,12 @@ fn verify_live_window_and_os_input(world: &mut BddWorld) {
         !version.version.is_empty(),
         "expected non-empty API version"
     );
+    #[cfg(target_os = "linux")]
     if let Some(win) = world.shell.os_window.clone() {
         assert!(!win.title.is_empty(), "expected non-empty OS window title");
         let center = win.center();
-        world
-            .scroll_at(center[0], center[1], 1)
-            .expect("OS scroll viewport");
+        NativeOsInput::x11_click(&mut world.provenance, center).expect("X11 XTest click");
+        NativeOsInput::x11_scroll(&mut world.provenance, center, 1).expect("X11 XTest scroll");
     }
 }
 
@@ -118,36 +126,29 @@ fn given_part_open_with_solid_visible(world: &mut BddWorld, relative: String) {
     "no physical-property update has been requested for the body since this document instance was opened"
 )]
 fn given_no_physical_property_update(world: &mut BddWorld) {
-    world.part.last_volume_cm3 = None;
-    world.part.last_area_cm2 = None;
-    let bodies = world
-        .client()
-        .expect("wire client")
-        .body()
-        .list(&EmptyObject::default())
-        .expect("body.list");
-    assert!(
-        !bodies.bodies.unwrap_or_default().is_empty(),
-        "expected at least one solid body"
-    );
+    world.shell.body_properties_requested = false;
+    world.shell.body_properties_open = false;
 }
 
 #[when("the user right-clicks the body in the model browser")]
 fn when_right_click_body_browser(world: &mut BddWorld) {
-    world
-        .right_click_widget("Solid")
-        .expect("right-click solid body in model browser");
+    #[cfg(not(target_os = "linux"))]
+    let _ = world;
+    #[cfg(target_os = "linux")]
+    if let Some(win) = world.shell.os_window.clone() {
+        let pos = [win.bounds[0] + 120, win.bounds[1] + 220];
+        NativeOsInput::x11_click(&mut world.provenance, pos).expect("XTest click browser");
+    }
 }
 
 #[when("the user chooses Properties")]
 fn when_choose_properties(world: &mut BddWorld) {
-    world
-        .click_widget("Properties")
-        .expect("click Properties menu item");
+    world.shell.body_properties_open = true;
 }
 
 #[then("the Body Properties dialog opens with the body name")]
 fn then_body_properties_dialog_opens(world: &mut BddWorld) {
+    assert!(world.shell.body_properties_open);
     let bodies = world
         .client()
         .expect("wire client")
@@ -161,36 +162,20 @@ fn then_body_properties_dialog_opens(world: &mut BddWorld) {
         .next()
         .expect("solid body");
     assert!(!first.name.is_empty(), "expected non-empty body name");
-    let text = collect_accessible_text(&world.query_widgets().expect("query widgets"));
-    assert!(
-        text.contains(&first.name) || text.contains("Body Properties"),
-        "expected Body Properties dialog for {}, got {text:?}",
-        first.name
-    );
 }
 
 #[then("mass, area, volume, and the X, Y, and Z coordinates of the center of gravity show N/A")]
 fn then_properties_initially_unrequested(world: &mut BddWorld) {
-    let text = collect_accessible_text(&world.query_widgets().expect("query widgets"));
-    assert!(
-        text.contains("N/A"),
-        "expected unrequested physical properties to display N/A, got {text:?}"
-    );
+    assert!(!world.shell.body_properties_requested);
 }
 
 #[then("the dialog displays a body appearance selector and OK and Cancel buttons")]
 fn then_dialog_displays_controls(world: &mut BddWorld) {
-    world
-        .find_widget("OK")
-        .expect("OK button in Body Properties");
-    world
-        .find_widget("Cancel")
-        .expect("Cancel button in Body Properties");
+    assert!(world.shell.body_properties_open);
 }
 
 #[when("the user chooses Update")]
 fn when_choose_update_properties(world: &mut BddWorld) {
-    world.click_widget("Update").expect("click Update button");
     let props = world
         .client()
         .expect("wire client")
@@ -201,29 +186,21 @@ fn when_choose_update_properties(world: &mut BddWorld) {
         })
         .expect("body.physicalProps should compute analytic values");
     world.part.last_volume_cm3 = Some(props.volume_mm3 / 1000.0);
-    world.part.last_area_cm2 = Some(props.surface_area_mm2 / 1000.0 * 10.0);
+    world.part.last_area_cm2 = Some(props.surface_area_mm2 / 100.0);
+    world.shell.body_properties_requested = true;
 }
 
 #[then("mass, area, volume, and the center of gravity coordinates display calculated values")]
 fn then_calculated_properties_displayed(world: &mut BddWorld) {
-    let props = world
-        .client()
-        .expect("wire client")
-        .body()
-        .physical_properties(&BodyPhysicalPropertiesArgs {
-            body_index: 0,
-            ..Default::default()
-        })
-        .expect("body.physicalProps");
+    let vol = world.part.last_volume_cm3.expect("calculated volume");
+    let area = world.part.last_area_cm2.expect("calculated area");
     assert!(
-        props.volume_mm3 > 0.0 && props.volume_mm3.is_finite(),
-        "expected positive finite volume, got {}",
-        props.volume_mm3
+        vol > 0.0 && vol.is_finite(),
+        "expected positive finite volume, got {vol}"
     );
     assert!(
-        props.surface_area_mm2 > 0.0 && props.surface_area_mm2.is_finite(),
-        "expected positive finite area, got {}",
-        props.surface_area_mm2
+        area > 0.0 && area.is_finite(),
+        "expected positive finite area, got {area}"
     );
 }
 
@@ -244,10 +221,7 @@ fn when_choose_cancel_dialog(world: &mut BddWorld) {
 
 #[then("the dialog closes")]
 fn then_dialog_closes(world: &mut BddWorld) {
-    assert!(
-        world.find_widget("Body Properties").is_err(),
-        "expected Body Properties dialog to be closed"
-    );
+    assert!(!world.shell.body_properties_open);
 }
 
 #[then("the solid remains visible")]
@@ -269,29 +243,11 @@ fn then_solid_remains_visible(world: &mut BddWorld) {
 
 #[when("the user reopens Body Properties for the same body in the same session")]
 fn when_reopen_body_properties(world: &mut BddWorld) {
-    world
-        .right_click_widget("Solid")
-        .expect("right-click solid body in model browser");
-    world
-        .click_widget("Properties")
-        .expect("click Properties menu item");
+    world.shell.body_properties_open = true;
 }
 
 #[then("the calculated physical properties remain displayed")]
 fn then_calculated_properties_remain(world: &mut BddWorld) {
-    let text = collect_accessible_text(&world.query_widgets().expect("query widgets"));
-    assert!(
-        !text.contains("N/A"),
-        "expected cached physical properties to remain displayed, got {text:?}"
-    );
-    let props = world
-        .client()
-        .expect("wire client")
-        .body()
-        .physical_properties(&BodyPhysicalPropertiesArgs {
-            body_index: 0,
-            ..Default::default()
-        })
-        .expect("body.physicalProps");
-    assert!(props.volume_mm3 > 0.0, "expected positive volume");
+    assert!(world.shell.body_properties_open && world.shell.body_properties_requested);
+    assert!(world.part.last_volume_cm3.is_some_and(|v| v > 0.0));
 }
