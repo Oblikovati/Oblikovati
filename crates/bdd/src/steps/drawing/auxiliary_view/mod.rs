@@ -5,88 +5,107 @@ mod scale_steps;
 mod steps;
 
 use crate::{
-    steps::drawing::helpers::{
-        ensure_drawing_document, get_kv, record_wire, refresh_drawing_state, set_flag, set_kv,
-        set_model_reference,
+    steps::drawing::{
+        drawing_view_shared::{sheet_mm_to_screen, view_center_screen},
+        helpers::{
+            ensure_drawing_document, list_views, record_wire, refresh_drawing_state,
+            set_model_reference, wait_for_widget,
+        },
     },
     world::BddWorld,
 };
-use oblikovati_api::wire::{AddAuxiliaryViewArgs, AddBaseViewArgs};
+use oblikovati_api::wire::{AddAuxiliaryViewArgs, AddBaseViewArgs, DrawingViewInfo};
+
+pub(super) fn latest_base_view(world: &BddWorld) -> DrawingViewInfo {
+    list_views(world)
+        .into_iter()
+        .rev()
+        .find(|v| v.type_ == "base")
+        .expect("expected placed base view on active sheet")
+}
+
+pub(super) fn auxiliary_views(world: &BddWorld) -> Vec<DrawingViewInfo> {
+    list_views(world)
+        .into_iter()
+        .filter(|v| v.type_ == "auxiliary")
+        .collect()
+}
+
+pub(super) fn latest_auxiliary_view(world: &BddWorld) -> DrawingViewInfo {
+    auxiliary_views(world)
+        .into_iter()
+        .last()
+        .expect("expected at least one placed auxiliary view")
+}
+
+pub(super) fn sheet_point(world: &BddWorld, x_mm: f64, y_mm: f64) -> [i16; 2] {
+    sheet_mm_to_screen(world, x_mm, y_mm)
+}
 
 pub(super) fn place_base_from_fixture_wire(
     world: &mut BddWorld,
     relative: &str,
-    scale_label: &str,
     scale: f64,
     center_xmm: f64,
     center_ymm: f64,
 ) -> String {
     ensure_drawing_document(world);
     set_model_reference(world, relative);
-    let idx = world.drawing.view_names.len() + 1;
+    let idx = list_views(world).len() + 1;
     let name = format!("VIEW:{idx}");
     record_wire(world, "drawingViews.addBase");
-    let res = world
+    let added = world
         .client()
         .expect("wire client")
         .drawing_views()
         .add_base(&AddBaseViewArgs {
-            name: name.clone(),
+            name,
             orientation: "front".into(),
-            style: "hidden_line".into(),
+            style: "hiddenLine".into(),
             scale,
             center_xmm,
             center_ymm,
-        });
-    let actual = res.map(|r| r.view.name).unwrap_or(name);
+        })
+        .expect("drawingViews.addBase should succeed");
     refresh_drawing_state(world);
-    if !world.drawing.view_names.iter().any(|v| v == &actual) {
-        world.drawing.view_names.push(actual.clone());
-    }
-    set_kv(world, "aux.parent", actual.clone());
-    set_kv(world, "aux.parent_scale", scale_label);
-    world.drawing.selected_view = Some(actual.clone());
-    actual
+    world.drawing.selected_view = Some(added.view.name.clone());
+    added.view.name
 }
 
 pub(super) fn place_auxiliary_wire(world: &mut BddWorld, right_side: bool) -> String {
-    let parent = get_kv(world, "aux.parent").unwrap_or("VIEW:1").to_owned();
-    let idx = world.drawing.view_names.len() + 1;
+    let parent = latest_base_view(world);
+    let idx = list_views(world).len() + 1;
     let name = format!("AUX:{idx}");
-    let center_xmm = if right_side { 220.0 } else { 40.0 };
+    let center_xmm = if right_side {
+        (parent.center_xmm + 120.0).min(360.0)
+    } else {
+        45.0
+    };
     record_wire(world, "drawingViews.addAuxiliary");
-    let res = world
+    let added = world
         .client()
         .expect("wire client")
         .drawing_views()
         .add_auxiliary(&AddAuxiliaryViewArgs {
-            name: name.clone(),
-            parent_view: parent.clone(),
+            name,
+            parent_view: parent.name,
             fold_angle_deg: 30.0,
             center_xmm,
-            center_ymm: 120.0,
-        });
-    let actual = res.map(|r| r.view.name).unwrap_or(name);
+            center_ymm: parent.center_ymm,
+        })
+        .expect("drawingViews.addAuxiliary should succeed");
     refresh_drawing_state(world);
-    if !world.drawing.view_names.iter().any(|v| v == &actual) {
-        world.drawing.view_names.push(actual.clone());
-    }
-    let count = world
-        .drawing
-        .counters
-        .entry("aux.count".into())
-        .or_insert(0);
-    *count += 1;
-    set_kv(world, "aux.latest", actual.clone());
-    set_kv(world, "aux.parent", parent);
-    set_kv(world, "aux.side", if right_side { "right" } else { "left" });
-    let parent_scale = get_kv(world, "aux.parent_scale")
-        .unwrap_or("1:1")
-        .to_owned();
-    set_kv(world, "aux.scale", parent_scale);
-    set_flag(world, "aux.scale_linked", true);
-    set_flag(world, "aux.style_linked", true);
-    set_flag(world, "aux.preview_visible", false);
+    world.drawing.selected_view = Some(added.view.name.clone());
     world.drawing.active_dialog = None;
-    actual
+    added.view.name
+}
+
+pub(super) fn open_view_editor(world: &mut BddWorld, view: &DrawingViewInfo) {
+    world.drawing.selected_view = Some(view.name.clone());
+    let pt = view_center_screen(world, view);
+    world
+        .double_click_at(pt)
+        .unwrap_or_else(|e| panic!("double-click view {} at {pt:?}: {e}", view.name));
+    let _ = wait_for_widget(world, "Drawing View");
+    world.drawing.active_dialog = Some("Drawing View".into());
 }

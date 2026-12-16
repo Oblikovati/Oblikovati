@@ -3,7 +3,6 @@
 //! analytic volume/area, and per-face analytic surface/normal/loop invariants via `oblikovati-api`.
 
 use crate::{
-    input::InputChannelProvenance,
     steps::shell::{capture_and_verify_vulkan_frame, open_pinned_in_live_window},
     world::BddWorld,
 };
@@ -28,9 +27,6 @@ fn given_part_open_in_workspace(world: &mut BddWorld, relative: String) {
 
 #[when("the user starts a sketch on the vertical origin plane")]
 fn when_start_vertical_origin_sketch(world: &mut BddWorld) {
-    world
-        .record_input("sketch.create(xy)", InputChannelProvenance::PublicWireApi)
-        .expect("record provenance");
     let reply = world
         .client()
         .expect("wire client")
@@ -56,35 +52,33 @@ fn when_draw_closed_rectangular_profile(world: &mut BddWorld) {
         .into_iter()
         .map(|(p0, p1)| add_sketch_line(world, sid, p0, p1))
         .collect();
+    constrain_rectangle_corners(world, sid, &pts);
+    world.sketch.entity_count = 4;
+}
+
+fn constrain_rectangle_corners(world: &BddWorld, sid: i64, pts: &[[u64; 2]]) {
+    let client = world.client().expect("wire client");
     for i in 0..pts.len() {
         let next = (i + 1) % pts.len();
-        if pts[i][1] != 0 && pts[next][0] != 0 && pts[i][1] != pts[next][0] {
-            world
-                .client()
-                .expect("wire client")
-                .constrain()
-                .add(&AddConstraintArgs {
-                    sketch_index: sid,
-                    kind: "coincident".into(),
-                    entities: Some(vec![pts[i][1], pts[next][0]]),
-                    ..Default::default()
-                })
-                .expect("coincident rectangle corner");
+        if pts[i][1] == 0 || pts[next][0] == 0 || pts[i][1] == pts[next][0] {
+            continue;
         }
+        client
+            .constrain()
+            .add(&AddConstraintArgs {
+                sketch_index: sid,
+                kind: "coincident".into(),
+                entities: Some(vec![pts[i][1], pts[next][0]]),
+                ..Default::default()
+            })
+            .expect("coincident rectangle corner");
     }
-    world.sketch.entity_count = 4;
 }
 
 #[when(expr = "the user accepts Extrude with Distance A {int} mm and zero taper")]
 fn when_accept_extrude_distance(world: &mut BddWorld, distance_mm: i64) {
     let sid = world.sketch.active_sketch_index.expect("active sketch");
     let dist = format!("{distance_mm} mm");
-    world
-        .record_input(
-            format!("features.add(extrude,{dist})"),
-            InputChannelProvenance::PublicWireApi,
-        )
-        .expect("record provenance");
     let args = JsonValue::parse(&json!({"sketchIndex": sid, "distance": dist}).to_string())
         .expect("extrude args");
     let reply = world
@@ -107,7 +101,7 @@ fn then_solid1_available_with_analytic_faces(world: &mut BddWorld) {
     capture_and_verify_vulkan_frame(world, "solid-model-extrude");
 }
 
-fn add_sketch_line(world: &mut BddWorld, sid: i64, p0: [f64; 2], p1: [f64; 2]) -> [u64; 2] {
+fn add_sketch_line(world: &BddWorld, sid: i64, p0: [f64; 2], p1: [f64; 2]) -> [u64; 2] {
     let reply = world
         .client()
         .expect("wire client")
@@ -127,6 +121,20 @@ fn add_sketch_line(world: &mut BddWorld, sid: i64, p0: [f64; 2], p1: [f64; 2]) -
 }
 
 fn verify_prism_physical_properties(world: &mut BddWorld, expected_vol: f64, expected_area: f64) {
+    let (vol, area) = fetch_primary_body_vol_area_cm(world);
+    world.part.last_volume_cm3 = Some(vol);
+    world.part.last_area_cm2 = Some(area);
+    assert!(
+        (vol - expected_vol).abs() < ANALYTIC_VOLUME_TOL_CM3,
+        "vol {vol} != {expected_vol}"
+    );
+    assert!(
+        (area - expected_area).abs() < ANALYTIC_AREA_TOL_CM2,
+        "area {area} != {expected_area}"
+    );
+}
+
+fn fetch_primary_body_vol_area_cm(world: &BddWorld) -> (f64, f64) {
     let args = BodyPhysicalPropertiesArgs {
         body_index: 0,
         ..Default::default()
@@ -137,22 +145,13 @@ fn verify_prism_physical_properties(world: &mut BddWorld, expected_vol: f64, exp
         .body()
         .physical_properties(&args)
         .expect("body.physicalProps");
-    let (vol_cm3, area_cm2) = (props.volume_mm3 / 1000.0, props.surface_area_mm2 / 100.0);
-    world.part.last_volume_cm3 = Some(vol_cm3);
-    world.part.last_area_cm2 = Some(area_cm2);
-    assert!(
-        (vol_cm3 - expected_vol).abs() < ANALYTIC_VOLUME_TOL_CM3,
-        "vol {vol_cm3} != {expected_vol}"
-    );
-    assert!(
-        (area_cm2 - expected_area).abs() < ANALYTIC_AREA_TOL_CM2,
-        "area {area_cm2} != {expected_area}"
-    );
+    (props.volume_mm3 / 1000.0, props.surface_area_mm2 / 100.0)
 }
 
 fn verify_prism_topology_and_per_face_geometry(world: &mut BddWorld) {
-    let client = world.client().expect("wire client");
-    let bodies = client
+    let bodies = world
+        .client()
+        .expect("wire client")
         .body()
         .list(&EmptyObject::default())
         .expect("body.list");
@@ -167,11 +166,7 @@ fn verify_prism_topology_and_per_face_geometry(world: &mut BddWorld) {
         (6, 12, 8, 1)
     );
     let face_keys = collect_first_body_face_keys(world);
-    assert_eq!(
-        face_keys.len(),
-        6,
-        "expected 6 persistent face reference keys"
-    );
+    assert_eq!(face_keys.len(), 6, "expected 6 persistent face keys");
     verify_all_faces_planar_analytic(world, &face_keys);
 }
 
@@ -194,28 +189,33 @@ fn collect_first_body_face_keys(world: &BddWorld) -> Vec<String> {
 }
 
 fn verify_all_faces_planar_analytic(world: &mut BddWorld, face_keys: &[String]) {
-    let client = world.client().expect("wire client");
     for face_key in face_keys {
-        let geom = client
-            .body()
-            .face_geometry(&BodyFaceGeometryArgs {
-                body_index: 0,
-                face_key: face_key.clone(),
-                ..Default::default()
-            })
-            .expect("body.faceGeometry should succeed");
-        assert_eq!(
-            geom.surface.kind, "plane",
-            "expected planar face for {face_key}"
-        );
-        assert_unit_normal(geom.surface.normal.as_deref().expect("plane normal"));
-        assert!(
-            geom.loops.as_ref().is_some_and(|l| !l.is_empty()),
-            "expected trim loop"
-        );
+        verify_single_planar_face(world, face_key);
     }
     world.part.verified_planar_faces = face_keys.len();
     world.part.reference_key_count = face_keys.len();
+}
+
+fn verify_single_planar_face(world: &BddWorld, face_key: &str) {
+    let geom = world
+        .client()
+        .expect("wire client")
+        .body()
+        .face_geometry(&BodyFaceGeometryArgs {
+            body_index: 0,
+            face_key: face_key.to_owned(),
+            ..Default::default()
+        })
+        .expect("body.faceGeometry should succeed");
+    assert_eq!(
+        geom.surface.kind, "plane",
+        "expected planar face for {face_key}"
+    );
+    assert_unit_normal(geom.surface.normal.as_deref().expect("plane normal"));
+    assert!(
+        geom.loops.as_ref().is_some_and(|l| !l.is_empty()),
+        "expected trim loop"
+    );
 }
 
 fn assert_unit_normal(n: &[f64]) {

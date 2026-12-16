@@ -204,6 +204,7 @@ impl OverlayViewDialog {
             imgui::Condition::FirstUseEver,
         );
         Self::dockable_window(ui, WINDOW_TITLE, &mut opened).build(|| {
+            crate::accessibility::record_dialog(ui, WINDOW_TITLE);
             self.draw_representation_group(ui);
             ui.separator();
             self.draw_display_group(ui);
@@ -212,11 +213,11 @@ impl OverlayViewDialog {
             ui.separator();
             self.draw_style_and_layer(ui);
             ui.separator();
-            if crate::widget_abi::button(ui, "OK", [80.0, 0.0]) {
+            if crate::accessibility::button(ui, "OK", [80.0, 0.0], true) {
                 confirm_requested = true;
             }
             ui.same_line();
-            if crate::widget_abi::button(ui, "Cancel", [80.0, 0.0]) {
+            if crate::accessibility::button(ui, "Cancel", [80.0, 0.0], true) {
                 cancel_requested = true;
             }
         });
@@ -236,18 +237,36 @@ impl OverlayViewDialog {
     fn draw_representation_group(&mut self, ui: &Ui) {
         ui.text_disabled("Representation");
         ui.set_next_item_width(180.0);
-        ui.combo_simple_string("Model State", &mut self.model_state, &REPRESENTATIONS);
+        crate::accessibility::combo_simple_string(
+            ui,
+            "Model State",
+            &mut self.model_state,
+            &REPRESENTATIONS,
+            true,
+        );
         ui.set_next_item_width(180.0);
-        ui.combo_simple_string("Design View", &mut self.design_view, &REPRESENTATIONS);
+        crate::accessibility::combo_simple_string(
+            ui,
+            "Design View",
+            &mut self.design_view,
+            &REPRESENTATIONS,
+            true,
+        );
     }
 
     fn draw_display_group(&mut self, ui: &Ui) {
         ui.text_disabled("Display");
-        ui.checkbox("Tangent Edges", &mut self.tangent_edges);
-        let fore_disabled = ui.begin_disabled(!self.tangent_edges);
-        ui.checkbox("Foreshortened", &mut self.foreshortened);
+        crate::accessibility::checkbox(ui, "Tangent Edges", &mut self.tangent_edges, true);
+        let fore_enabled = self.tangent_edges;
+        let fore_disabled = ui.begin_disabled(!fore_enabled);
+        crate::accessibility::checkbox(ui, "Foreshortened", &mut self.foreshortened, fore_enabled);
         drop(fore_disabled);
-        ui.checkbox("User Work Features", &mut self.user_work_features);
+        crate::accessibility::checkbox(
+            ui,
+            "User Work Features",
+            &mut self.user_work_features,
+            true,
+        );
     }
 
     fn draw_label_group(&mut self, ui: &Ui) {
@@ -255,9 +274,10 @@ impl OverlayViewDialog {
         ui.set_next_item_width(160.0);
         ui.input_text("View Identifier", &mut self.view_identifier)
             .build();
-        ui.checkbox("Toggle Label Visibility", &mut self.show_label);
+        crate::accessibility::record_input(ui, "View Identifier", true);
+        crate::accessibility::checkbox(ui, "Toggle Label Visibility", &mut self.show_label, true);
         ui.same_line();
-        if crate::widget_abi::button(ui, "Edit View Label", [0.0, 0.0]) {
+        if crate::accessibility::button(ui, "Edit View Label", [0.0, 0.0], true) {
             self.modals.request_format_text_template(&self.label_format);
         }
     }
@@ -268,10 +288,10 @@ impl OverlayViewDialog {
             if idx > 0 {
                 ui.same_line();
             }
-            ui.radio_button(label, &mut self.style, idx);
+            crate::accessibility::radio_button(ui, label, &mut self.style, idx, true);
         }
         ui.set_next_item_width(180.0);
-        ui.combo_simple_string("Layer", &mut self.layer, &LAYERS);
+        crate::accessibility::combo_simple_string(ui, "Layer", &mut self.layer, &LAYERS, true);
     }
 
     fn reset_defaults(&mut self, doc_id: u64) {

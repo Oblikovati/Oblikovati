@@ -139,6 +139,7 @@ pub(super) fn draw_sketch_row(
         view.selected_drawing_view = None;
         view.selected_drawing_sketch = Some((view_name.to_owned(), sketch_name.to_owned()));
     }
+    crate::accessibility::record_tree_item(ui, sketch_name, true);
     let min = ui.item_rect_min();
     super::browser_art::prefix(
         ui,
@@ -152,7 +153,7 @@ pub(super) fn draw_sketch_row(
         ui.open_popup(&popup_id);
     }
     if let Some(_popup) = ui.begin_popup(&popup_id)
-        && ui.menu_item("Edit")
+        && crate::accessibility::menu_item(ui, "Edit")
     {
         view.edit_drawing_sketch = Some((view_name.to_owned(), sketch_name.to_owned()));
     }
@@ -258,10 +259,10 @@ fn draw_crop_context_menu(
         return;
     };
     view.highlighted_drawing_crop = Some(view_name.to_owned());
-    if ui.menu_item("Repeat Crop") {
+    if crate::accessibility::menu_item(ui, "Repeat Crop") {
         view.repeat_drawing_crop = true;
     }
-    if ui.menu_item("Delete")
+    if crate::accessibility::menu_item(ui, "Delete")
         && let Some(drawing) = drawing_id
     {
         actions.push(GuiShellAction::DrawingCrop(GuiDrawingCropAction::Delete(
@@ -273,10 +274,7 @@ fn draw_crop_context_menu(
         view.highlighted_drawing_crop = None;
     }
     ui.separator();
-    if ui
-        .menu_item_config("Display Crop Cut Lines")
-        .selected(display_cut_lines)
-        .build()
+    if crate::accessibility::menu_item_selected(ui, "Display Crop Cut Lines", display_cut_lines)
         && let Some(drawing) = drawing_id
     {
         actions.push(GuiShellAction::DrawingCrop(
@@ -287,5 +285,5 @@ fn draw_crop_context_menu(
             }),
         ));
     }
-    ui.menu_item("Edit View Annotation Style");
+    crate::accessibility::menu_item(ui, "Edit View Annotation Style");
 }

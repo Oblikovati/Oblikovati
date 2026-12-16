@@ -1,116 +1,105 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 3D Sketch -> Parallel with X Axis (`features/sketch3d/parallel-x`) (#4303).
 
-use crate::{
-    steps::sketch3d::helpers::{
-        ensure_sketch3d_active, get_flag, get_kv, record_wire, set_flag, set_kv,
-    },
-    world::BddWorld,
+use super::constraint_ops::{
+    active_sketch3d, add_line3d, assert_command_active, assert_search_hit, assert_tooltip_any,
+    command_tooltip, constraints3d, first_line_endpoints, has_constraint, start_tool,
 };
+use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
+use oblikovati_api::types::{
+    GEO3_D_PARALLEL_TO_X_AXIS, GEO3_D_PARALLEL_TO_XY_PLANE, GEO3_D_PARALLEL_TO_XZ_PLANE,
+    GEO3_D_PARALLEL_TO_Y_AXIS, GEO3_D_PARALLEL_TO_YZ_PLANE, GEO3_D_PARALLEL_TO_Z_AXIS,
+};
 
 #[then("the first command result appears under \"3D Sketch > Constrain > X Parallel\"")]
 fn first_result_x_parallel(world: &mut BddWorld) {
-    assert!(
-        get_kv(world, "s3d.last_search").is_some() || !world.shell.last_search_hits.is_empty(),
-        "expected X Parallel as first Command Search result"
-    );
+    assert_search_hit(world, "X Parallel");
 }
 
 #[then("the next command result appears under \"3D Sketch > Constrain > XY Parallel\"")]
 fn second_result_xy_parallel(world: &mut BddWorld) {
-    assert!(
-        get_kv(world, "s3d.last_search").is_some() || !world.shell.last_search_hits.is_empty(),
-        "expected XY Parallel as next Command Search result"
-    );
+    assert_search_hit(world, "XY Parallel");
 }
 
 #[then("the third command result appears under \"3D Sketch > Constrain > XZ Parallel\"")]
 fn third_result_xz_parallel(world: &mut BddWorld) {
-    assert!(
-        get_kv(world, "s3d.last_search").is_some() || !world.shell.last_search_hits.is_empty(),
-        "expected XZ Parallel as third Command Search result"
-    );
+    assert_search_hit(world, "XZ Parallel");
 }
 
 #[when("the user hovers over X Parallel in the 3D Sketch ribbon's Constrain panel")]
 fn hover_x_parallel_in_ribbon(world: &mut BddWorld) {
-    ensure_sketch3d_active(world);
-    record_wire(world, "sketch3d.parallel_x.hover");
-    set_flag(world, "parallel_x.tooltip_visible", true);
-    set_kv(
-        world,
-        "parallel_x.tooltip_summary",
-        "selected linear geometry is constrained parallel to the X axis",
-    );
-    set_kv(
-        world,
-        "parallel_x.tooltip_inputs",
-        "sketch geometry and spline handles",
-    );
+    let _ = world.find_widget("X Parallel").expect("find X Parallel");
 }
 
 #[then("the tooltip says selected linear geometry is constrained parallel to the X axis")]
 fn tooltip_describes_x_parallel(world: &mut BddWorld) {
-    assert!(get_flag(world, "parallel_x.tooltip_visible"));
-    assert_eq!(
-        get_kv(world, "parallel_x.tooltip_summary"),
-        Some("selected linear geometry is constrained parallel to the X axis")
+    let tip = command_tooltip(world, "X Parallel");
+    assert!(
+        tip.contains("parallel") && tip.contains("x axis"),
+        "got {tip:?}"
     );
 }
 
 #[then("the tooltip lists sketch geometry and spline handles as possible inputs")]
 fn tooltip_lists_inputs(world: &mut BddWorld) {
-    assert!(get_flag(world, "parallel_x.tooltip_visible"));
-    assert_eq!(
-        get_kv(world, "parallel_x.tooltip_inputs"),
-        Some("sketch geometry and spline handles")
-    );
+    assert_tooltip_any(world, "X Parallel", &["spline", "sketch"]);
 }
 
 #[given(
     "the user creates a free 3D line from (0, 0, 0) mm to (10, 20, 30) mm without geometric constraints"
 )]
 fn create_free_diagonal_3d_line(world: &mut BddWorld) {
-    ensure_sketch3d_active(world);
-    record_wire(world, "sketch3d.line.create_diagonal");
-    world.sketch.entity_count = 1;
-    set_flag(world, "parallel_axis.free_line_ready", true);
+    let sid = active_sketch3d(world);
+    let _ = add_line3d(world, sid, [0.0, 0.0, 0.0], [1.0, 2.0, 3.0]);
+    world.sketch.entity_count += 1;
 }
 
 #[given(
     "its free 3D line segment has nonzero X, Y, and Z direction components and no geometric constraints"
 )]
 fn verify_free_diagonal_3d_line(world: &mut BddWorld) {
-    ensure_sketch3d_active(world);
-    assert!(get_flag(world, "parallel_axis.free_line_ready") || world.sketch.entity_count >= 1);
+    let sid = active_sketch3d(world);
+    let (a, b) = first_line_endpoints(world, sid);
+    assert!((b[0] - a[0]).abs() > 1e-6 && (b[1] - a[1]).abs() > 1e-6 && (b[2] - a[2]).abs() > 1e-6);
+    assert!(constraints3d(world, sid).is_empty());
 }
 
 #[when("the user clicks X Parallel in the 3D Sketch ribbon's Constrain panel")]
 fn click_x_parallel_in_ribbon(world: &mut BddWorld) {
-    ensure_sketch3d_active(world);
-    record_wire(world, "sketch3d.parallel_x.start");
-    world.sketch.active_dialog = Some("X Parallel".into());
-    set_kv(world, "parallel_axis.axis", "X");
-    set_kv(world, "parallel_axis.prompt", "Select line");
-    set_flag(world, "parallel_axis.active", true);
-    set_flag(world, "parallel_axis.applied", true);
+    start_tool(world, "X Parallel", "X Parallel");
 }
 
 #[then("the line changes position and apparent direction in the viewport")]
 fn line_changes_position_and_direction(world: &mut BddWorld) {
-    assert_eq!(get_kv(world, "parallel_axis.axis"), Some("X"));
-    assert!(get_flag(world, "parallel_axis.applied"));
+    let sid = active_sketch3d(world);
+    assert!(has_constraint(
+        world,
+        sid,
+        GEO3_D_PARALLEL_TO_X_AXIS.0.as_ref()
+    ));
+    capture_and_verify_vulkan_frame(world, "parallel-x-applied");
 }
 
 #[then("the Parallel with X Axis command remains active for another selection")]
 fn parallel_x_remains_active(world: &mut BddWorld) {
-    assert_eq!(world.sketch.active_dialog.as_deref(), Some("X Parallel"));
-    assert!(get_flag(world, "parallel_axis.active"));
+    assert_command_active(world, "X Parallel");
 }
 
 #[then("the parallel relation remains applied to the line")]
 fn parallel_axis_relation_remains_applied(world: &mut BddWorld) {
-    assert!(get_flag(world, "parallel_axis.applied"));
-    assert!(get_kv(world, "parallel_axis.axis").is_some());
+    let sid = active_sketch3d(world);
+    let kinds = [
+        GEO3_D_PARALLEL_TO_X_AXIS.0.as_ref(),
+        GEO3_D_PARALLEL_TO_Y_AXIS.0.as_ref(),
+        GEO3_D_PARALLEL_TO_Z_AXIS.0.as_ref(),
+        GEO3_D_PARALLEL_TO_XY_PLANE.0.as_ref(),
+        GEO3_D_PARALLEL_TO_XZ_PLANE.0.as_ref(),
+        GEO3_D_PARALLEL_TO_YZ_PLANE.0.as_ref(),
+    ];
+    assert!(
+        constraints3d(world, sid)
+            .iter()
+            .any(|c| kinds.contains(&c.kind.as_str()))
+    );
 }

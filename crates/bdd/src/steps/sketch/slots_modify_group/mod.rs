@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch slots and modify Cucumber step modules (#4306).
 
+mod common;
+
 mod chamfer_a;
 mod chamfer_b;
 mod chamfer_c;

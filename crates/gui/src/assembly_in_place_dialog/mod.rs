@@ -170,6 +170,7 @@ impl AssemblyInPlaceDialog {
         ];
         Self::fit_dockable(ui, CREATE_IN_PLACE_TITLE, origin, size);
         if let Some(_win) = Self::dockable_window(ui, CREATE_IN_PLACE_TITLE, &mut open).begin() {
+            crate::accessibility::record_dialog(ui, CREATE_IN_PLACE_TITLE);
             self.draw_body(ui, actions, &mut close_now);
             subdialogs::draw_modals(ui, self);
         }
@@ -191,9 +192,11 @@ impl AssemblyInPlaceDialog {
         ui.input_text("##in-place-component-name", &mut self.component_name)
             .auto_select_all(true)
             .build();
+        crate::accessibility::record_input(ui, "New Component Name", true);
 
         ui.same_line_with_pos(300.);
-        let file_controls_disabled = ui.begin_disabled(self.virtual_component);
+        let file_en = !self.virtual_component;
+        let file_controls_disabled = ui.begin_disabled(!file_en);
         let current_template = self
             .templates
             .get(self.selected_template)
@@ -205,13 +208,20 @@ impl AssemblyInPlaceDialog {
             for index in 0..count {
                 let selected = index == self.selected_template;
                 let label = self.templates[index].label.clone();
-                if ui.selectable_config(&label).selected(selected).build() && !selected {
+                let chosen = ui.selectable_config(&label).selected(selected).build();
+                crate::accessibility::record_list_item(ui, &label, file_en);
+                if chosen && !selected {
                     self.apply_template_selection(index);
                 }
             }
+        } else {
+            crate::accessibility::record_list_item(ui, current_template, file_en);
         }
+        crate::accessibility::record_list_item(ui, "Template", file_en);
         ui.same_line();
-        if ui.button("...##in-place-template-browse") {
+        let browse_tpl = ui.button("...##in-place-template-browse");
+        crate::accessibility::record_button(ui, "Browse Template", file_en);
+        if browse_tpl {
             self.template_browser_category = 0;
             self.template_browser_selected = None;
             self.open_template_browser = true;
@@ -223,8 +233,11 @@ impl AssemblyInPlaceDialog {
         ui.set_next_item_width(495.);
         ui.input_text("##in-place-file-location", &mut self.location)
             .build();
+        crate::accessibility::record_input(ui, "New File Location", file_en);
         ui.same_line();
-        if ui.button("...##in-place-location-browse") {
+        let browse_loc = ui.button("...##in-place-location-browse");
+        crate::accessibility::record_button(ui, "Browse Location", file_en);
+        if browse_loc {
             self.save_as_location = self.location.clone();
             self.save_as_filename = self.component_name.clone();
             self.open_save_as = true;
@@ -235,42 +248,54 @@ impl AssemblyInPlaceDialog {
         ui.spacing();
         ui.text("Default BOM Structure");
         ui.set_next_item_width(210.);
-        if let Some(_combo) = ui.begin_combo("##in-place-bom-structure", self.default_bom.label()) {
+        let bom_label = self.default_bom.label();
+        if let Some(_combo) = ui.begin_combo("##in-place-bom-structure", bom_label) {
             for choice in BomStructure::ALL {
                 let selected = choice == self.default_bom;
-                if ui
+                let chosen = ui
                     .selectable_config(choice.label())
                     .selected(selected)
-                    .build()
-                {
+                    .build();
+                crate::accessibility::record_list_item(ui, choice.label(), true);
+                if chosen {
                     self.default_bom = choice;
                 }
             }
+        } else {
+            crate::accessibility::record_list_item(ui, bom_label, true);
         }
+        crate::accessibility::record_list_item(ui, "Default BOM Structure", true);
         ui.same_line_with_pos(240.);
         let mut virt = self.virtual_component;
-        if ui.checkbox("Virtual Component", &mut virt) {
+        if crate::accessibility::checkbox(ui, "Virtual Component", &mut virt, true) {
             self.toggle_virtual_mode(virt);
         }
 
         ui.spacing();
-        let plane_disabled =
-            self.virtual_component || !self.selected_template_kind().supports_plane_constraint();
-        let _plane_guard = ui.begin_disabled(plane_disabled);
-        let _ = ui.checkbox(
+        let plane_en =
+            !self.virtual_component && self.selected_template_kind().supports_plane_constraint();
+        let _plane_guard = ui.begin_disabled(!plane_en);
+        let _ = crate::accessibility::checkbox(
+            ui,
             "Constrain sketch plane to selected face or plane",
             &mut self.constrain_sketch_plane,
+            plane_en,
         );
         drop(_plane_guard);
 
         ui.separator();
         let _ = ui.button_with_size("Help", [64., 0.]);
+        crate::accessibility::record_button(ui, "Help", true);
         ui.same_line_with_pos(365.);
-        if ui.button_with_size("OK", [84., 0.]) && self.try_confirm(actions) {
+        let ok = ui.button_with_size("OK", [84., 0.]);
+        crate::accessibility::record_button(ui, "OK", true);
+        if ok && self.try_confirm(actions) {
             *close_now = true;
         }
         ui.same_line();
-        if ui.button_with_size("Cancel", [84., 0.]) {
+        let cancel = ui.button_with_size("Cancel", [84., 0.]);
+        crate::accessibility::record_button(ui, "Cancel", true);
+        if cancel {
             *close_now = true;
         }
     }
@@ -410,24 +435,27 @@ impl AssemblyInPlaceDialog {
             });
         }
         if choices.is_empty() {
+            let part_tpl = subdialogs::fallback_template_path("Standard.opd");
+            let sm_tpl = subdialogs::fallback_sheet_metal_template_path(&part_tpl);
+            let asm_tpl = subdialogs::fallback_template_path("Standard.oad");
             choices.push(TemplateChoice {
                 label: "Metric/Standard (mm).opd".to_owned(),
                 display_tile: "Standard (mm)".to_owned(),
-                path: String::new(),
+                path: part_tpl,
                 kind: InPlaceComponentKind::Part,
                 folder: GuiTemplateFolder::Units(GuiTemplateUnits::Metric),
             });
             choices.push(TemplateChoice {
                 label: "Metric/Sheet Metal (mm).opd".to_owned(),
                 display_tile: "Sheet Metal (mm)".to_owned(),
-                path: String::new(),
+                path: sm_tpl,
                 kind: InPlaceComponentKind::SheetMetal,
                 folder: GuiTemplateFolder::Units(GuiTemplateUnits::Metric),
             });
             choices.push(TemplateChoice {
                 label: "Metric/Standard Assembly.oad".to_owned(),
                 display_tile: "Standard Assembly".to_owned(),
-                path: String::new(),
+                path: asm_tpl,
                 kind: InPlaceComponentKind::Assembly,
                 folder: GuiTemplateFolder::Units(GuiTemplateUnits::Metric),
             });

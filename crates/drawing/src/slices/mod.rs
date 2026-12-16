@@ -12,10 +12,14 @@ mod wire_derived_views;
 mod wire_dimensions;
 mod wire_dimensions_ext;
 mod wire_dimensions_fmt;
+mod wire_dxf;
 mod wire_parity;
 mod wire_parity_annotations;
 mod wire_sheet_formats;
 mod wire_sheets;
+mod wire_view_geom;
+#[cfg(test)]
+mod wire_view_geom_tests;
 mod wire_views_ext;
 
 pub use wire::DRAWING_COMMAND_METHODS;

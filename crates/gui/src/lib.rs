@@ -5,7 +5,8 @@ mod accessibility;
 #[allow(unsafe_code)]
 mod wasm_c_abi;
 pub use accessibility::{
-    GuiAccessibleFocus, GuiClosePrompt, GuiClosePromptButton, GuiClosePromptChoice,
+    GuiAccessibleFocus, GuiAccessibleRole, GuiAccessibleWidget, GuiClosePrompt,
+    GuiClosePromptButton, GuiClosePromptChoice,
 };
 mod activity;
 pub mod addin_ui;

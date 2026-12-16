@@ -6,6 +6,7 @@ use crate::process::BuildResult;
 /// Supported MCAD-Scenarios benchmark areas.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum BddArea {
+    AdvancedSurfacing,
     Application,
     Assembly,
     Drawing,
@@ -17,6 +18,7 @@ pub(crate) enum BddArea {
 impl BddArea {
     pub(crate) const fn as_str(self) -> &'static str {
         match self {
+            Self::AdvancedSurfacing => "advanced-surfacing",
             Self::Application => "application",
             Self::Assembly => "assembly",
             Self::Drawing => "drawing",
@@ -28,6 +30,7 @@ impl BddArea {
 
     pub(crate) fn parse(raw: &str) -> BuildResult<Self> {
         match raw {
+            "advanced-surfacing" => Ok(Self::AdvancedSurfacing),
             "application" => Ok(Self::Application),
             "assembly" => Ok(Self::Assembly),
             "drawing" => Ok(Self::Drawing),
@@ -35,7 +38,7 @@ impl BddArea {
             "sketch3d" => Ok(Self::Sketch3d),
             "solid-model" => Ok(Self::SolidModel),
             other => Err(format!(
-                "bdd --area {other:?}: expected application, assembly, drawing, sketch, sketch3d, or solid-model"
+                "bdd --area {other:?}: expected advanced-surfacing, application, assembly, drawing, sketch, sketch3d, or solid-model"
             )),
         }
     }

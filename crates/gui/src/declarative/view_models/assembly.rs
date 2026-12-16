@@ -193,3 +193,18 @@ pub struct GuiJointOriginRef {
     pub normal: [f64; 3],
     pub x_axis: [f64; 3],
 }
+
+impl GuiJointOriginRef {
+    /// Construct a default Z-normal corner origin reference on `occurrence`.
+    ///
+    /// Example: `GuiJointOriginRef::corner("Part:1", [0.0, 0.0, 8.0])`
+    pub fn corner(occurrence: impl Into<String>, local_point: [f64; 3]) -> Self {
+        Self {
+            occurrence: occurrence.into(),
+            label: "Corner".into(),
+            local_point,
+            normal: [0.0, 0.0, 1.0],
+            x_axis: [1.0, 0.0, 0.0],
+        }
+    }
+}

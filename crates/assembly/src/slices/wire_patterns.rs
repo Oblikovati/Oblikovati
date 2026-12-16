@@ -41,6 +41,7 @@ pub(super) fn try_dispatch_command(
         METHOD_ASSEMBLY_PATTERN_DELETE => handle_pattern_delete(doc, json),
         METHOD_ASSEMBLY_PATTERN_SET_SUPPRESSED => handle_pattern_suppress(doc, json),
         METHOD_ASSEMBLY_PATTERN_ELEMENT_SUPPRESS => handle_pattern_element_suppress(doc, json),
+        METHOD_ASSEMBLY_PATTERN_ELEMENT_REPOSITION => handle_pattern_element_reposition(doc, json),
         _ => return None,
     })
 }
@@ -219,6 +220,44 @@ fn handle_pattern_element_suppress(
     doc.set_occurrence_suppressed(occ_id, args.suppressed)?;
     let updated = update_element_suppressed_state(doc, &args)?;
     encode_json(&updated)
+}
+
+fn handle_pattern_element_reposition(
+    doc: &mut AssemblyDocument,
+    json: &str,
+) -> Result<String, DomainError> {
+    let args: RepositionPatternElementArgs =
+        decode_json(METHOD_ASSEMBLY_PATTERN_ELEMENT_REPOSITION, json)?;
+    let el_idx = parse_element_index(args.element)?;
+    let occ_id = pattern_element_occurrence(doc, args.pattern, el_idx)?;
+    doc.set_occurrence_transform(occ_id, args.transform.cells.to_vec())?;
+    let updated = doc
+        .mutate_wire_state(|st| mark_element_repositioned(st, args.pattern, args.element))
+        .ok_or_else(|| {
+            wire_err(
+                METHOD_ASSEMBLY_PATTERN_ELEMENT_REPOSITION,
+                format!("pattern {}", args.pattern),
+            )
+        })?;
+    encode_json(&updated)
+}
+
+fn mark_element_repositioned(
+    st: &mut crate::document_ops::AssemblyWireState,
+    pattern_id: u64,
+    element: i64,
+) -> Option<PatternInfo> {
+    let pat = st.patterns.iter_mut().find(|p| p.info.id == pattern_id)?;
+    if let Some(el) = pat
+        .info
+        .elements
+        .iter_mut()
+        .flatten()
+        .find(|e| e.index == element)
+    {
+        el.repositioned = true;
+    }
+    Some(pat.info.clone())
 }
 
 fn update_element_suppressed_state(

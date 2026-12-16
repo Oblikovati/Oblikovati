@@ -34,7 +34,15 @@ pub(super) fn draw_dialog_body(
     if let Some(warning) = &snap.warning {
         ui.separator();
         ui.text_colored(RED_TEXT, warning);
-        if ui.button("OK##constraint-range-warn-ok") {
+        crate::accessibility::record_last_item(
+            ui,
+            crate::GuiAccessibleRole::StatusBar,
+            warning,
+            true,
+        );
+        let ok = ui.button("OK##constraint-range-warn-ok");
+        crate::accessibility::record_button(ui, "OK", true);
+        if ok {
             push(actions, GuiAssemblyConstraintAction::AcknowledgeWarning);
         }
     }
@@ -57,7 +65,9 @@ fn draw_tabs(ui: &Ui, snap: &GuiConstraintDialogSnapshot, actions: &mut Vec<GuiS
         }
         let _active =
             (snap.tab == tab).then(|| ui.push_style_color(StyleColor::Button, ACTIVE_BTN));
-        if ui.button(label) && snap.tab != tab {
+        let clicked = ui.button(label);
+        crate::accessibility::record_button(ui, label, true);
+        if clicked && snap.tab != tab {
             push(actions, GuiAssemblyConstraintAction::SelectTab(tab));
         }
     }
@@ -82,7 +92,9 @@ fn draw_type_buttons(
         let type_idx = idx as u8;
         let _active = (snap.type_index == type_idx)
             .then(|| ui.push_style_color(StyleColor::Button, ACTIVE_BTN));
-        if ui.button(label) && snap.type_index != type_idx {
+        let clicked = ui.button(label);
+        crate::accessibility::record_button(ui, label, true);
+        if clicked && snap.type_index != type_idx {
             push(actions, GuiAssemblyConstraintAction::SelectType(type_idx));
         }
     }
@@ -106,27 +118,27 @@ fn draw_selectors(ui: &Ui, snap: &GuiConstraintDialogSnapshot, actions: &mut Vec
         let _active = (snap.active_selector == idx && !third_disabled)
             .then(|| ui.push_style_color(StyleColor::Button, ACTIVE_BTN));
         let label = format!("{}##sel-{idx}", idx + 1);
-        if ui.button(&label) {
+        let clicked = ui.button(&label);
+        crate::accessibility::record_button(ui, &label, !third_disabled);
+        if clicked {
             push(actions, GuiAssemblyConstraintAction::SetActiveSelector(idx));
         }
         if idx == 1 {
             ui.same_line();
-            if ui.button("v##sel2-menu") {
+            let opened = ui.button("v##sel2-menu");
+            crate::accessibility::record_button(ui, "v##sel2-menu", true);
+            if opened {
                 ui.open_popup("sel2-mode-popup");
             }
             ui.popup("sel2-mode-popup", || {
-                if ui
-                    .menu_item_config("Single Selection")
-                    .selected(!snap.multiselect)
-                    .build()
-                {
+                if crate::accessibility::menu_item_selected(
+                    ui,
+                    "Single Selection",
+                    !snap.multiselect,
+                ) {
                     push(actions, GuiAssemblyConstraintAction::SetMultiselect(false));
                 }
-                if ui
-                    .menu_item_config("Multiselect")
-                    .selected(snap.multiselect)
-                    .build()
-                {
+                if crate::accessibility::menu_item_selected(ui, "Multiselect", snap.multiselect) {
                     push(actions, GuiAssemblyConstraintAction::SetMultiselect(true));
                 }
             });
@@ -134,7 +146,14 @@ fn draw_selectors(ui: &Ui, snap: &GuiConstraintDialogSnapshot, actions: &mut Vec
     }
     if snap.multiselect && !snap.second_refs.is_empty() {
         ui.same_line();
-        ui.text(format!("Selections ({})", snap.second_refs.len()));
+        let label = format!("Selections ({})", snap.second_refs.len());
+        ui.text(&label);
+        crate::accessibility::record_last_item(
+            ui,
+            crate::GuiAccessibleRole::StatusBar,
+            &label,
+            true,
+        );
     }
 }
 
@@ -164,7 +183,9 @@ fn draw_solutions(ui: &Ui, snap: &GuiConstraintDialogSnapshot, actions: &mut Vec
         let sol = idx as u8;
         let _active =
             (snap.solution == sol).then(|| ui.push_style_color(StyleColor::Button, ACTIVE_BTN));
-        if ui.button(label) && snap.solution != sol {
+        let clicked = ui.button(label);
+        crate::accessibility::record_button(ui, label, true);
+        if clicked && snap.solution != sol {
             push(actions, GuiAssemblyConstraintAction::SelectSolution(sol));
         }
     }
@@ -192,22 +213,27 @@ fn draw_value_field(
         .then(|| ui.push_style_color(StyleColor::Text, RED_TEXT));
     let mut text = snap.value_text.clone();
     ui.set_next_item_width(140.0);
-    if ui.input_text(label, &mut text).build() {
+    let input_id = format!("{label}##val");
+    let edited = ui.input_text(&input_id, &mut text).build();
+    crate::accessibility::record_input(ui, label, !value_disabled);
+    if edited {
         push(actions, GuiAssemblyConstraintAction::SetValueText(text));
     }
     drop(_red);
     drop(_dis);
     if snap.unit == AssemblyConstraintUnit::Millimeters && label == "Offset" {
         ui.same_line();
-        if ui.button("v##offset-menu") {
+        let opened = ui.button("v##offset-menu");
+        crate::accessibility::record_button(ui, "Offset Menu", true);
+        if opened {
             ui.open_popup("offset-field-popup");
         }
         ui.popup("offset-field-popup", || {
-            let _ = ui.menu_item("Measure");
-            let _ = ui.menu_item("Select Feature Dimension");
-            let _ = ui.menu_item("Parameters");
+            let _ = crate::accessibility::menu_item(ui, "Measure");
+            let _ = crate::accessibility::menu_item(ui, "Select Feature Dimension");
+            let _ = crate::accessibility::menu_item(ui, "Parameters");
             ui.separator();
-            if ui.menu_item("0.000 mm") {
+            if crate::accessibility::menu_item(ui, "0.000 mm") {
                 push(
                     actions,
                     GuiAssemblyConstraintAction::SetValueText("0.000 mm".into()),
@@ -223,31 +249,38 @@ fn draw_command_row(
     actions: &mut Vec<GuiShellAction>,
 ) {
     let mut suppress = snap.suppress;
-    if ui.checkbox("Suppress", &mut suppress) {
+    if crate::accessibility::checkbox(ui, "Suppress", &mut suppress, true) {
         push(actions, GuiAssemblyConstraintAction::SetSuppress(suppress));
     }
     ui.same_line();
     let _dis_prev = ui.begin_disabled(snap.suppress);
     let mut preview = snap.preview;
-    if ui.checkbox("Preview", &mut preview) {
+    if crate::accessibility::checkbox(ui, "Preview", &mut preview, !snap.suppress) {
         push(actions, GuiAssemblyConstraintAction::SetPreview(preview));
     }
     drop(_dis_prev);
     let _ = ui.button("Help");
+    crate::accessibility::record_button(ui, "Help", true);
     ui.same_line();
     let _dis_ok = ui.begin_disabled(!snap.ok_enabled);
-    if ui.button("OK") {
+    let ok = ui.button("OK");
+    crate::accessibility::record_button(ui, "OK", snap.ok_enabled);
+    if ok {
         push(actions, GuiAssemblyConstraintAction::Accept);
     }
     drop(_dis_ok);
     ui.same_line();
-    if ui.button("Cancel") {
+    let cancel = ui.button("Cancel");
+    crate::accessibility::record_button(ui, "Cancel", true);
+    if cancel {
         push(actions, GuiAssemblyConstraintAction::Close);
     }
     if matches!(snap.mode, GuiAssemblyConstraintMode::Place) {
         ui.same_line();
         let _dis_apply = ui.begin_disabled(!snap.apply_enabled);
-        if ui.button("Apply") {
+        let apply = ui.button("Apply");
+        crate::accessibility::record_button(ui, "Apply", snap.apply_enabled);
+        if apply {
             push(actions, GuiAssemblyConstraintAction::Apply);
         }
         drop(_dis_apply);
@@ -258,7 +291,9 @@ fn draw_command_row(
     } else {
         ">>##expand"
     };
-    if ui.button(toggle_label) {
+    let toggled = ui.button(toggle_label);
+    crate::accessibility::record_button(ui, toggle_label, true);
+    if toggled {
         push(
             actions,
             GuiAssemblyConstraintAction::SetExpanded(!snap.expanded),
@@ -273,10 +308,13 @@ fn draw_expanded_section(
 ) {
     let mut name = snap.name_text.clone();
     ui.set_next_item_width(180.0);
-    if ui.input_text("Name", &mut name).build() {
+    let name_edited = ui.input_text("Name", &mut name).build();
+    crate::accessibility::record_input(ui, "Name", true);
+    if name_edited {
         push(actions, GuiAssemblyConstraintAction::SetName(name));
     }
     ui.text("Limits");
+    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::StatusBar, "Limits", true);
     let supported = limits_supported(snap);
     let _dis = ui.begin_disabled(!supported);
     let resting_label = if snap.unit == AssemblyConstraintUnit::Degrees {
@@ -285,41 +323,47 @@ fn draw_expanded_section(
         "Use Offset As Resting Position"
     };
     let mut use_resting = snap.use_resting;
-    if ui.checkbox(resting_label, &mut use_resting) {
+    if crate::accessibility::checkbox(ui, resting_label, &mut use_resting, supported) {
         push(
             actions,
             GuiAssemblyConstraintAction::SetUseResting(use_resting),
         );
     }
     let mut max_en = snap.max_enabled;
-    if ui.checkbox("Maximum", &mut max_en) {
+    if crate::accessibility::checkbox(ui, "Maximum", &mut max_en, supported) {
         push(actions, GuiAssemblyConstraintAction::SetMaxEnabled(max_en));
     }
     ui.same_line();
-    let _dis_max = ui.begin_disabled(!snap.max_enabled || !supported);
+    let max_active = snap.max_enabled && supported;
+    let _dis_max = ui.begin_disabled(!max_active);
     let _red_max = snap
         .max_invalid
         .then(|| ui.push_style_color(StyleColor::Text, RED_TEXT));
     let mut max_text = snap.max_text.clone();
     ui.set_next_item_width(110.0);
-    if ui.input_text("##max-val", &mut max_text).build() {
+    let max_edited = ui.input_text("##max-val", &mut max_text).build();
+    crate::accessibility::record_input(ui, "Maximum Value", max_active);
+    if max_edited {
         push(actions, GuiAssemblyConstraintAction::SetMaxText(max_text));
     }
     drop(_red_max);
     drop(_dis_max);
 
     let mut min_en = snap.min_enabled;
-    if ui.checkbox("Minimum", &mut min_en) {
+    if crate::accessibility::checkbox(ui, "Minimum", &mut min_en, supported) {
         push(actions, GuiAssemblyConstraintAction::SetMinEnabled(min_en));
     }
     ui.same_line();
-    let _dis_min = ui.begin_disabled(!snap.min_enabled || !supported);
+    let min_active = snap.min_enabled && supported;
+    let _dis_min = ui.begin_disabled(!min_active);
     let _red_min = snap
         .min_invalid
         .then(|| ui.push_style_color(StyleColor::Text, RED_TEXT));
     let mut min_text = snap.min_text.clone();
     ui.set_next_item_width(110.0);
-    if ui.input_text("##min-val", &mut min_text).build() {
+    let min_edited = ui.input_text("##min-val", &mut min_text).build();
+    crate::accessibility::record_input(ui, "Minimum Value", min_active);
+    if min_edited {
         push(actions, GuiAssemblyConstraintAction::SetMinText(min_text));
     }
     drop(_red_min);

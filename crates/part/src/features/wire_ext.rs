@@ -3,10 +3,9 @@
 
 #[path = "wire_analysis_surface.rs"]
 mod wire_analysis_surface;
-#[path = "wire_body_queries.rs"]
-mod wire_body_queries;
 #[path = "wire_brep_ext.rs"]
 mod wire_brep_ext;
+pub(super) use crate::features::wire_body_queries;
 
 use crate::{
     document::PartDocument,
@@ -46,22 +45,17 @@ pub(crate) fn dispatch_extended(
     if let Some(reply) = try_dispatch_surfacing_family(doc, eval, method, json) {
         return reply;
     }
+    if let Some(reply) =
+        crate::features::wire_body_queries::try_dispatch_body_queries(doc, eval, method, json)
+    {
+        return reply;
+    }
+    if let Some(reply) =
+        crate::features::wire_threads_model::try_dispatch_model_and_threads(doc, eval, method, json)
+    {
+        return reply;
+    }
     if let Some(reply) = try_dispatch_brep(eval, method, json) {
-        return reply;
-    }
-    if let Some(reply) =
-        crate::features::wire_surfacing_inspect::try_dispatch_inspect(doc, eval, method, json)
-    {
-        return reply;
-    }
-    if let Some(reply) =
-        crate::features::wire_surfacing_locators::try_dispatch_locators(doc, eval, method, json)
-    {
-        return reply;
-    }
-    if let Some(reply) =
-        crate::features::wire_surfacing_studio::try_dispatch_studio(doc, method, json)
-    {
         return reply;
     }
     if let Some(reply) = crate::features::wire_sketch3d::try_dispatch_sketch3d(doc, method, json) {
@@ -73,13 +67,7 @@ pub(crate) fn dispatch_extended(
     if let Some(reply) = crate::features::wire_design_views::try_dispatch(doc, eval, method, json) {
         return reply;
     }
-    if let Some(reply) = crate::features::wire_lifecycle::try_dispatch(doc, eval, method, json) {
-        return reply;
-    }
     if let Some(reply) = crate::features::wire_freeform::try_dispatch(doc, eval, method, json) {
-        return reply;
-    }
-    if let Some(reply) = wire_body_queries::try_dispatch(doc, eval, method, json) {
         return reply;
     }
     if let Some(reply) = wire_brep_ext::try_dispatch(doc, eval, method, json) {
@@ -283,12 +271,11 @@ pub(super) fn build_body_info(
         .body_name(&key)
         .map(str::to_owned)
         .unwrap_or_else(|| format!("Body{}", feature_id.0));
-    let visible = doc.work_surface_visible(&key);
     Ok(BodyInfo {
         index: index as i64,
         name,
         solid: topo.solid,
-        visible,
+        visible: doc.body_visible(&key),
         shells: topo.shells as i64,
         faces: topo.faces as i64,
         edges: topo.edges as i64,

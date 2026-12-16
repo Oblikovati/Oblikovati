@@ -22,8 +22,6 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_FEATURES_SET_SUPPRESSED,
     METHOD_FEATURES_DEPENDENCIES,
     METHOD_FEATURES_PERF,
-    METHOD_MODEL_TREE,
-    METHOD_MODEL_PHYSICAL_PROPERTIES,
     METHOD_MODEL_STATES_LIST,
     METHOD_MODEL_STATES_CREATE,
     METHOD_MODEL_STATES_RENAME,
@@ -46,7 +44,6 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_DOCUMENT_SET_END_OF_PART,
     METHOD_DOCUMENT_GET_SKETCH_SETTINGS,
     METHOD_DOCUMENT_SET_SKETCH_SETTINGS,
-    METHOD_WORK_FEATURES_SET_VISIBLE,
     METHOD_FREEFORM_SET_LEVEL,
     METHOD_FREEFORM_MOVE_VERTICES,
     METHOD_FREEFORM_CREASE_EDGES,
@@ -60,6 +57,8 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_WORK_AXES_LIST,
     METHOD_WORK_POINTS_CREATE,
     METHOD_WORK_POINTS_LIST,
+    METHOD_WORK_FEATURES_DELETE,
+    METHOD_WORK_FEATURES_SET_VISIBLE,
     METHOD_BODY_LIST,
     METHOD_BODY_DELETE,
     METHOD_BODY_RENAME,
@@ -87,9 +86,7 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_BODY_MINIMUM_DISTANCE,
     METHOD_FACE_CALCULATE_FACETS,
     METHOD_FACE_CALCULATE_STROKES,
-    METHOD_ANALYSIS_MASS_PROPERTIES,
     METHOD_ANALYSIS_MEASURE,
-    METHOD_ANALYSIS_MODEL_HEALTH,
     METHOD_ANALYSIS_CONTINUITY,
     METHOD_SURFACE_CONTINUITY,
     METHOD_SURFACE_WORLD_TO_UV,
@@ -126,6 +123,12 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_COLLECTIONS_ASSIGN_BODIES,
     METHOD_COLLECTIONS_SET_PROPERTIES,
     METHOD_MODEL_REFERENCE_KEYS,
+    METHOD_MODEL_TREE,
+    METHOD_MODEL_PHYSICAL_PROPERTIES,
+    METHOD_ANALYSIS_MASS_PROPERTIES,
+    METHOD_ANALYSIS_MODEL_HEALTH,
+    METHOD_THREADS_TABLE_QUERY,
+    METHOD_THREADS_RESOLVE,
     METHOD_SKETCH_PROJECT_CUT_EDGES,
     METHOD_SKETCH3_D_CREATE,
     METHOD_SKETCH3_D_LIST,
@@ -182,15 +185,31 @@ pub(super) fn try_dispatch(
     None
 }
 
+const EXTRA_FEATURE_KINDS: &[(&str, &str)] = &[
+    (featureargs::KIND_STITCH, "Stitch Surface"),
+    (
+        featureargs::KIND_NON_PARAMETRIC_BASE_FEATURE,
+        "Non-Parametric Base Feature",
+    ),
+    (featureargs::KIND_SPLIT_SOLID, "Split Solid"),
+];
+
 fn features_list() -> Result<Vec<u8>, Error> {
-    let kinds: Vec<FeatureKindInfo> = PartFeatureKind::ALL
+    let mut kinds: Vec<FeatureKindInfo> = PartFeatureKind::ALL
         .iter()
         .map(|k| FeatureKindInfo {
-            kind: k.label().to_ascii_lowercase(),
+            kind: k.wire_kind().to_owned(),
             summary: k.label().to_owned(),
             ..FeatureKindInfo::default()
         })
         .collect();
+    for &(kind, summary) in EXTRA_FEATURE_KINDS {
+        kinds.push(FeatureKindInfo {
+            kind: kind.to_owned(),
+            summary: summary.to_owned(),
+            ..FeatureKindInfo::default()
+        });
+    }
     encode_wire_reply(&ListFeatureKindsResult { kinds: Some(kinds) })
 }
 
@@ -398,12 +417,20 @@ fn commit_part_candidate(
 const MUTATING_PART_METHODS: &[&str] = &[
     METHOD_FEATURES_ADD,
     METHOD_FEATURES_EDIT,
+    METHOD_FEATURES_DELETE,
+    METHOD_FEATURES_RENAME,
+    METHOD_FEATURES_REORDER,
+    METHOD_FEATURES_SET_SUPPRESSED,
     METHOD_BODY_DELETE,
+    METHOD_BODY_RENAME,
+    METHOD_BODY_SET_VISIBLE,
     METHOD_WORK_PLANES_CREATE,
     METHOD_WORK_PLANES_REDEFINE,
     METHOD_WORK_PLANES_FLIP_NORMAL,
     METHOD_WORK_AXES_CREATE,
     METHOD_WORK_POINTS_CREATE,
+    METHOD_WORK_FEATURES_DELETE,
+    METHOD_WORK_FEATURES_SET_VISIBLE,
     METHOD_WORK_SURFACES_RENAME,
     METHOD_WORK_SURFACES_SET_VISIBLE,
     METHOD_SYMMETRY_SET,

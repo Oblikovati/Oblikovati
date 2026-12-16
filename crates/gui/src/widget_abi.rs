@@ -233,10 +233,12 @@ pub(crate) fn button(ui: &Ui, label: &str, size: [f32; 2]) -> bool {
     toggle_button(ui, label, size, false)
 }
 /// Draw an owned mode's pressed state through scalars; example: `toggle_button(ui, "Construction", [108.,18.], true)`.
-pub(crate) fn toggle_button(_: &Ui, label: &str, size: [f32; 2], selected: bool) -> bool {
-    let label = ImString::new(label);
+pub(crate) fn toggle_button(ui: &Ui, label: &str, size: [f32; 2], selected: bool) -> bool {
+    let raw = ImString::new(label);
     // ImString owns terminated UTF-8 bytes through the call; C++ retains no label pointer.
-    unsafe { oblikovati_gui_button(label.as_ptr().cast(), size[0], size[1], selected) }
+    let clicked = unsafe { oblikovati_gui_button(raw.as_ptr().cast(), size[0], size[1], selected) };
+    crate::accessibility::record_button(ui, label, true);
+    clicked
 }
 /// Draw a current-window row; example: `selectable(ui, "##row", true, true)` permits double-click activation.
 pub(crate) fn selectable(_: &Ui, label: &str, selected: bool, double_click: bool) -> bool {
@@ -459,13 +461,13 @@ pub(crate) struct IconButtonPresentation {
     pub show_caption: bool,
 }
 /// Keep normal button identity and last-item state; example: `icon_button(ui, "Rectangle", presentation)`.
-pub(crate) fn icon_button(_: &Ui, label: &str, presentation: IconButtonPresentation) -> bool {
-    let label = ImString::new(label);
+pub(crate) fn icon_button(ui: &Ui, label: &str, presentation: IconButtonPresentation) -> bool {
+    let raw = ImString::new(label);
     // #3803: C++ owns all ImVec2/ImRect construction; only validated resource IDs cross ABI.
     // SAFETY: the NUL-terminated label stays live for this synchronous call; resource keys are scalars.
-    unsafe {
+    let clicked = unsafe {
         oblikovati_gui_icon_button(
-            label.as_ptr().cast(),
+            raw.as_ptr().cast(),
             presentation.texture.raw() as u32,
             presentation.size[0],
             presentation.size[1],
@@ -474,7 +476,9 @@ pub(crate) fn icon_button(_: &Ui, label: &str, presentation: IconButtonPresentat
             presentation.large,
             presentation.show_caption,
         )
-    }
+    };
+    crate::accessibility::record_button(ui, label, true);
+    clicked
 }
 
 /// Find the active draw-list clip bottom; example: align a label within the window clip.

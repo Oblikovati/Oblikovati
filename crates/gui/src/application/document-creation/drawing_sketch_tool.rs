@@ -280,15 +280,16 @@ impl DrawingSketchTool {
             imgui::Condition::FirstUseEver,
         );
         Self::dockable_window(ui, WINDOW_TITLE, &mut opened).build(|| {
+            crate::accessibility::record_dialog(ui, WINDOW_TITLE);
             let label = sketch_name.as_deref().unwrap_or("New Sketch");
             ui.text(format!("{label} ({view_name})"));
             ui.separator();
-            if crate::widget_abi::button(ui, "Line", [96., 0.]) {
+            if crate::accessibility::button(ui, "Line", [96., 0.], true) {
                 *mode = DrawingSketchDrawMode::Line;
                 *anchor_mm = None;
             }
             ui.same_line();
-            if crate::widget_abi::button(ui, "Circle", [96., 0.]) {
+            if crate::accessibility::button(ui, "Circle", [96., 0.], true) {
                 *mode = DrawingSketchDrawMode::Circle;
                 *anchor_mm = None;
             }
@@ -309,11 +310,11 @@ impl DrawingSketchTool {
                 ui.text_disabled("Empty view sketch");
             }
             ui.separator();
-            if crate::widget_abi::button(ui, "Finish Sketch", [112., 0.]) {
+            if crate::accessibility::button(ui, "Finish Sketch", [112., 0.], true) {
                 finish_requested = true;
             }
             ui.same_line();
-            if crate::widget_abi::button(ui, "Cancel", [80., 0.]) {
+            if crate::accessibility::button(ui, "Cancel", [80., 0.], true) {
                 cancel_requested = true;
             }
         });

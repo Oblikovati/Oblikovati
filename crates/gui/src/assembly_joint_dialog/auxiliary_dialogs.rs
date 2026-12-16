@@ -2,11 +2,7 @@
 //! Auxiliary dockable dialogs for Assembly Joint Drive, Modify, Prompt, Conflict, and Diagnose.
 use crate::GuiShellAction;
 use crate::application::document_creation::workspaces::WorkspaceArea;
-use crate::assembly_joint_dialog::types::{
-    GuiAssemblyJointAction, GuiJointConflictChoice, GuiJointConflictKind, GuiJointConflictSnapshot,
-    GuiJointDiagnoseSnapshot, GuiJointDriveSnapshot, GuiJointModifySnapshot,
-    GuiJointPromptSnapshot,
-};
+use crate::assembly_joint_dialog::types::*;
 use crate::declarative::view_models::assembly_dialogs::{
     GuiDriveIncrementMode as DriveIncrementMode, GuiDriveRepetitionMode as DriveRepetitionMode,
 };
@@ -41,14 +37,17 @@ impl JointDriveDialog {
     ) {
         let mut open = true;
         let size = if drive.expanded {
-            [420.0, 440.0]
+            [420.0, 490.0]
         } else {
-            [420.0, 290.0]
+            [420.0, 340.0]
         };
         Self::dockable_window(ui, DRIVE_TITLE, &mut open)
             .position([area.left + 80.0, area.top + 80.0], Condition::FirstUseEver)
             .size(size, Condition::Always)
-            .build(|| draw_drive_body(ui, drive, actions));
+            .build(|| {
+                crate::accessibility::record_dialog(ui, DRIVE_TITLE);
+                draw_drive_body(ui, drive, actions);
+            });
         if !open {
             push(actions, GuiAssemblyJointAction::DriveCancel);
         }
@@ -56,40 +55,50 @@ impl JointDriveDialog {
 }
 
 fn draw_drive_body(ui: &Ui, drive: &GuiJointDriveSnapshot, actions: &mut Vec<GuiShellAction>) {
-    ui.text(&drive.relationship_name);
+    text_a11y(ui, &drive.relationship_name);
     if drive.available_parameters.len() > 1 {
         if let Some(_c) = ui.begin_combo("Parameter", drive.selected_parameter.label()) {
             for &param in &drive.available_parameters {
                 let sel = param == drive.selected_parameter;
-                if ui.selectable_config(param.label()).selected(sel).build() {
+                let chosen = ui.selectable_config(param.label()).selected(sel).build();
+                crate::accessibility::record_list_item(ui, param.label(), true);
+                if chosen {
                     push(actions, GuiAssemblyJointAction::DriveSelectParameter(param));
                 }
             }
         }
+        crate::accessibility::record_list_item(ui, "Parameter", true);
     } else {
-        ui.text(format!("Parameter: {}", drive.selected_parameter.label()));
+        text_a11y(
+            ui,
+            &format!("Parameter: {}", drive.selected_parameter.label()),
+        );
     }
-    ui.text(format!("Position: {}", drive.position_text));
+    text_a11y(ui, &format!("Position: {}", drive.position_text));
     let mut start = drive.start_text.clone();
-    if ui.input_text("Start", &mut start).build() {
+    if input_text(ui, "Start", &mut start) {
         push(actions, GuiAssemblyJointAction::DriveSetStart(start));
     }
     let mut end = drive.end_text.clone();
-    if ui.input_text("End", &mut end).build() {
+    if input_text(ui, "End", &mut end) {
         push(actions, GuiAssemblyJointAction::DriveSetEnd(end));
     }
-    ui.text(format!("Pause Delay: {}", drive.pause_delay_text));
-    if ui.button("<<") || ui.button("Play Reverse") {
+    let mut pause = drive.pause_delay_text.clone();
+    let _ = input_text(ui, "Pause Delay", &mut pause);
+    let play_rev = btn(ui, "<<");
+    ui.same_line();
+    if play_rev || btn(ui, "Play Reverse") {
         push(actions, GuiAssemblyJointAction::DrivePlayBackward);
     }
     ui.same_line();
-    if ui.button("Play Forward") {
+    if btn(ui, "Play Forward") {
         push(actions, GuiAssemblyJointAction::DrivePlayForward);
     }
     ui.same_line();
     let mut min_rec = drive.minimize_during_recording;
-    let _ = ui.checkbox("Minimize dialog during recording", &mut min_rec);
-    if ui.button(if drive.expanded { "Less <<" } else { "More >>" }) {
+    let _ =
+        crate::accessibility::checkbox(ui, "Minimize dialog during recording", &mut min_rec, true);
+    if btn(ui, if drive.expanded { "Less <<" } else { "More >>" }) {
         push(
             actions,
             GuiAssemblyJointAction::DriveSetExpanded(!drive.expanded),
@@ -98,12 +107,14 @@ fn draw_drive_body(ui: &Ui, drive: &GuiJointDriveSnapshot, actions: &mut Vec<Gui
     if drive.expanded {
         ui.separator();
         let mut adapt = drive.drive_adaptivity;
-        let _ = ui.checkbox("Drive Adaptivity", &mut adapt);
+        let _ = crate::accessibility::checkbox(ui, "Drive Adaptivity", &mut adapt, true);
         let mut coll = drive.collision_detection;
-        let _ = ui.checkbox("Collision Detection", &mut coll);
-        if ui.radio_button_bool(
+        let _ = crate::accessibility::checkbox(ui, "Collision Detection", &mut coll, true);
+        if crate::accessibility::radio_button_bool(
+            ui,
             "Amount of value",
             drive.increment_mode == DriveIncrementMode::AmountOfValue,
+            true,
         ) {
             push(
                 actions,
@@ -111,18 +122,22 @@ fn draw_drive_body(ui: &Ui, drive: &GuiJointDriveSnapshot, actions: &mut Vec<Gui
             );
         }
         ui.same_line();
-        if ui.radio_button_bool(
+        if crate::accessibility::radio_button_bool(
+            ui,
             "Total number of steps",
             drive.increment_mode == DriveIncrementMode::TotalSteps,
+            true,
         ) {
             push(
                 actions,
                 GuiAssemblyJointAction::DriveSetIncrementMode(DriveIncrementMode::TotalSteps),
             );
         }
-        if ui.radio_button_bool(
+        if crate::accessibility::radio_button_bool(
+            ui,
             "Start/End",
             drive.repetition_mode == DriveRepetitionMode::StartEnd,
+            true,
         ) {
             push(
                 actions,
@@ -130,9 +145,11 @@ fn draw_drive_body(ui: &Ui, drive: &GuiJointDriveSnapshot, actions: &mut Vec<Gui
             );
         }
         ui.same_line();
-        if ui.radio_button_bool(
+        if crate::accessibility::radio_button_bool(
+            ui,
             "Start/End/Start",
             drive.repetition_mode == DriveRepetitionMode::StartEndStart,
+            true,
         ) {
             push(
                 actions,
@@ -142,11 +159,11 @@ fn draw_drive_body(ui: &Ui, drive: &GuiJointDriveSnapshot, actions: &mut Vec<Gui
         ui.text(format!("AVI rate: {}", drive.avi_rate_text));
     }
     ui.separator();
-    if ui.button("OK") {
+    if btn(ui, "OK") {
         push(actions, GuiAssemblyJointAction::DriveAccept);
     }
     ui.same_line();
-    if ui.button("Cancel") {
+    if btn(ui, "Cancel") {
         push(actions, GuiAssemblyJointAction::DriveCancel);
     }
 }
@@ -177,12 +194,13 @@ impl JointModifyDialog {
             )
             .size([280.0, 140.0], Condition::FirstUseEver)
             .build(|| {
+                crate::accessibility::record_dialog(ui, MODIFY_TITLE);
                 if modify.show_gap {
                     let mut text = modify.gap_text.clone();
                     let _e = modify
                         .gap_invalid
                         .then(|| ui.push_style_color(StyleColor::Text, ERR_COLOR));
-                    if ui.input_text("Gap", &mut text).build() {
+                    if input_text(ui, "Gap", &mut text) {
                         push(actions, GuiAssemblyJointAction::ModifySetGap(text));
                     }
                 }
@@ -191,7 +209,7 @@ impl JointModifyDialog {
                     let _e = modify
                         .angular_invalid
                         .then(|| ui.push_style_color(StyleColor::Text, ERR_COLOR));
-                    if ui.input_text("Angular", &mut text).build() {
+                    if input_text(ui, "Angular", &mut text) {
                         push(actions, GuiAssemblyJointAction::ModifySetAngular(text));
                     }
                 }
@@ -200,19 +218,29 @@ impl JointModifyDialog {
                     let _e = modify
                         .linear_invalid
                         .then(|| ui.push_style_color(StyleColor::Text, ERR_COLOR));
-                    if ui.input_text("Linear", &mut text).build() {
+                    if input_text(ui, "Linear", &mut text) {
                         push(actions, GuiAssemblyJointAction::ModifySetLinear(text));
                     }
                 }
                 let ok_d = ui.begin_disabled(!modify.accept_enabled);
-                if ui.button("Accept") {
+                let ok = ui.button("Accept");
+                crate::accessibility::record_button(ui, "Accept", modify.accept_enabled);
+                if ok {
                     push(actions, GuiAssemblyJointAction::ModifyAccept);
                 }
                 drop(ok_d);
                 ui.same_line();
-                if ui.button("Cancel") {
+                if btn(ui, "Cancel") {
                     push(actions, GuiAssemblyJointAction::ModifyCancel);
                 }
+                ui.same_line();
+                if btn(ui, "Options") {
+                    ui.open_popup("modify-joint-options");
+                }
+                ui.popup("modify-joint-options", || {
+                    let _ = crate::accessibility::menu_item(ui, "Pin Mini-Toolbar Position");
+                    let _ = crate::accessibility::menu_item(ui, "Auto Fade");
+                });
             });
         if !open {
             push(actions, GuiAssemblyJointAction::ModifyCancel);
@@ -246,12 +274,13 @@ impl JointPromptDialog {
             )
             .size([380.0, 130.0], Condition::FirstUseEver)
             .build(|| {
-                ui.text_wrapped(&prompt.message);
-                if ui.button("Yes") {
+                crate::accessibility::record_dialog(ui, PROMPT_TITLE);
+                text_wrapped_a11y(ui, &prompt.message);
+                if btn(ui, "Yes") {
                     push(actions, GuiAssemblyJointAction::PromptAnswer(true));
                 }
                 ui.same_line();
-                if ui.button("No") {
+                if btn(ui, "No") {
                     push(actions, GuiAssemblyJointAction::PromptAnswer(false));
                 }
             });
@@ -287,8 +316,9 @@ impl JointConflictDialog {
             )
             .size([420.0, 190.0], Condition::FirstUseEver)
             .build(|| {
-                ui.text_wrapped(&conflict.message);
-                if ui.button("Edit the relationship") {
+                crate::accessibility::record_dialog(ui, CONFLICT_TITLE);
+                text_wrapped_a11y(ui, &conflict.message);
+                if btn(ui, "Edit the relationship") {
                     push(
                         actions,
                         GuiAssemblyJointAction::ConflictChoice(GuiJointConflictChoice::Edit),
@@ -296,7 +326,7 @@ impl JointConflictDialog {
                 }
                 match conflict.kind {
                     GuiJointConflictKind::PlaceOrEdit => {
-                        if ui.button("Cancel the operation") {
+                        if btn(ui, "Cancel the operation") {
                             push(
                                 actions,
                                 GuiAssemblyJointAction::ConflictChoice(
@@ -304,7 +334,7 @@ impl JointConflictDialog {
                                 ),
                             );
                         }
-                        if ui.button("Accept the relationship") {
+                        if btn(ui, "Accept the relationship") {
                             push(
                                 actions,
                                 GuiAssemblyJointAction::ConflictChoice(
@@ -314,7 +344,7 @@ impl JointConflictDialog {
                         }
                     }
                     GuiJointConflictKind::ProtectLocked => {
-                        if ui.button("Undo this operation") {
+                        if btn(ui, "Undo this operation") {
                             push(
                                 actions,
                                 GuiAssemblyJointAction::ConflictChoice(
@@ -322,7 +352,7 @@ impl JointConflictDialog {
                                 ),
                             );
                         }
-                        if ui.button("Continue") {
+                        if btn(ui, "Continue") {
                             push(
                                 actions,
                                 GuiAssemblyJointAction::ConflictChoice(
@@ -332,7 +362,7 @@ impl JointConflictDialog {
                         }
                     }
                     GuiJointConflictKind::UnsuppressConflicting => {
-                        if ui.button("Undo this change to suppression status") {
+                        if btn(ui, "Undo this change to suppression status") {
                             push(
                                 actions,
                                 GuiAssemblyJointAction::ConflictChoice(
@@ -340,7 +370,7 @@ impl JointConflictDialog {
                                 ),
                             );
                         }
-                        if ui.button("Continue") {
+                        if btn(ui, "Continue") {
                             push(
                                 actions,
                                 GuiAssemblyJointAction::ConflictChoice(
@@ -350,7 +380,7 @@ impl JointConflictDialog {
                         }
                     }
                 }
-                if ui.button("Diagnose the relationship") {
+                if btn(ui, "Diagnose the relationship") {
                     push(
                         actions,
                         GuiAssemblyJointAction::ConflictChoice(GuiJointConflictChoice::Diagnose),
@@ -387,39 +417,51 @@ impl JointDiagnoseDialog {
         let mut open = true;
         Self::dockable_window(ui, DIAGNOSE_TITLE, &mut open)
             .position(
-                [area.left + 120.0, area.top + 120.0],
+                [area.left + 460.0, area.top + 80.0],
                 Condition::FirstUseEver,
             )
-            .size([420.0, 260.0], Condition::FirstUseEver)
+            .size([420.0, 360.0], Condition::FirstUseEver)
             .build(|| {
+                crate::accessibility::record_dialog(ui, DIAGNOSE_TITLE);
                 if diag.solve_failed {
                     ui.text_colored(ERR_COLOR, "Solve Result: Failed");
+                    crate::accessibility::record_list_item(ui, "Solve Result: Failed", true);
                 } else {
-                    ui.text("Solve Result: Healthy");
+                    text_a11y(ui, "Solve Result: Healthy");
                 }
-                let _ = ui.radio_button_bool(
+                let _ = crate::accessibility::radio_button_bool(
+                    ui,
                     "Suppress broken relationships",
                     diag.suppress_broken_selected,
+                    true,
                 );
-                let _ = ui.radio_button_bool(
+                let _ = crate::accessibility::radio_button_bool(
+                    ui,
                     "Delete broken relationships",
                     !diag.suppress_broken_selected,
+                    true,
                 );
                 {
                     let _check_disabled = ui.begin_disabled(true);
                     let _ = ui.button("Check");
+                    crate::accessibility::record_button(ui, "Check", false);
                 }
                 let mut only = diag.display_only_conflicting;
-                if ui.checkbox("Display only conflicting relationships", &mut only) {
+                if crate::accessibility::checkbox(
+                    ui,
+                    "Display only conflicting relationships",
+                    &mut only,
+                    true,
+                ) {
                     push(
                         actions,
                         GuiAssemblyJointAction::DiagnoseSetDisplayOnlyConflicting(only),
                     );
                 }
                 for (occ, rel) in &diag.tree_entries {
-                    ui.text(format!("{occ} -> {rel}"));
+                    text_a11y(ui, &format!("{occ} -> {rel}"));
                 }
-                if ui.button("Cancel") {
+                if btn(ui, "Cancel") {
                     push(actions, GuiAssemblyJointAction::DiagnoseCancel);
                 }
             });
@@ -429,6 +471,26 @@ impl JointDiagnoseDialog {
     }
 }
 
+fn text_a11y(ui: &Ui, text: &str) {
+    ui.text(text);
+    crate::accessibility::record_list_item(ui, text, true);
+}
+
+fn text_wrapped_a11y(ui: &Ui, text: &str) {
+    ui.text_wrapped(text);
+    crate::accessibility::record_list_item(ui, text, true);
+}
+
+fn btn(ui: &Ui, label: &str) -> bool {
+    let clicked = ui.button(label);
+    crate::accessibility::record_button(ui, label, true);
+    clicked
+}
+fn input_text(ui: &Ui, label: &str, value: &mut String) -> bool {
+    let edited = ui.input_text(label, value).build();
+    crate::accessibility::record_input(ui, label, true);
+    edited
+}
 fn push(actions: &mut Vec<GuiShellAction>, action: GuiAssemblyJointAction) {
     actions.push(GuiShellAction::AssemblyJoint(Box::new(action)));
 }

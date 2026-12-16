@@ -157,7 +157,14 @@ fn draw_customize_modal(
     ui.window("Customize Commands")
         .opened(&mut open)
         .collapsible(false)
-        .build(|| customize.draw(ui, router, quick_access, events));
+        .build(|| {
+            crate::accessibility::record_current_window(
+                ui,
+                crate::GuiAccessibleRole::Dialog,
+                "Customize Commands",
+            );
+            customize.draw(ui, router, quick_access, events);
+        });
     *customize_open = open;
 }
 

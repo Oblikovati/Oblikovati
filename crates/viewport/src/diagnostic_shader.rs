@@ -3,12 +3,14 @@
 //! (`VISUAL-ANALYSIS-MATH.md`, Milestone M49 P3, #4255 / #4261).
 
 use crate::{ViewportCamera, ViewportTriangle};
-use oblikovati_foundation::{
-    ClayAoConfig, CurvatureColorConfig, DiagnosticShaderMode, DraftAngleConfig, IsophoteConfig,
-    LightTunnelConfig, OrientationConfig, ZebraColorScheme, ZebraShaderConfig,
+pub use oblikovati_foundation::{
+    ClayAoConfig, CurvatureColorConfig, DiagnosticShaderMode, DraftAngleConfig,
+    DraftClassification, IsophoteConfig, LightTunnelConfig, OrientationConfig, ZebraColorScheme,
+    ZebraDirection, ZebraShaderConfig,
 };
 
 const GEOM_EPS: f64 = 1e-12;
+
 const ZEBRA_CYCLES_PER_REPEAT: f64 = 8.0;
 const FLAT_TARGET_BAND_CYCLES: f32 = 5.0;
 const MAX_BANDS_PER_TRIANGLE: i64 = 64;

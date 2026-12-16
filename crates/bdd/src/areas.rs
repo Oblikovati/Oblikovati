@@ -18,6 +18,7 @@ pub enum BddArea {
     Assembly,
     Drawing,
     Sketch3d,
+    AdvancedSurfacing,
 }
 
 /// One pinned `MCAD-Scenarios` `(feature_rel_path, scenario_name)` ported to pure black-box steps.
@@ -133,24 +134,31 @@ const PORTED_SKETCH3D: &[PortedScenario] = &[PortedScenario {
     feature_rel: "smooth-g2/smooth-g2.feature",
     scenario_name: "Find Smooth (G2) in the 3D Sketch command search results",
 }];
+const PORTED_ADVANCED_SURFACING: &[PortedScenario] = &[PortedScenario {
+    feature_rel: "01-surface-creation/skin-loft.feature",
+    scenario_name: "Create a skin surface across two section curves",
+}];
 
 impl BddArea {
-    /// All six first-class BDD areas — zero areas skipped, including `solid-model`.
-    pub const ALL: [Self; 6] = [
+    /// All seven first-class BDD areas — zero areas skipped, including `solid-model` and
+    /// `advanced-surfacing`.
+    pub const ALL: [Self; 7] = [
         Self::Application,
         Self::Sketch,
         Self::SolidModel,
         Self::Assembly,
         Self::Drawing,
         Self::Sketch3d,
+        Self::AdvancedSurfacing,
     ];
 
-    /// Parse an area slug (`application`, `sketch`, `solid-model`, `assembly`, `drawing`, `sketch3d`).
+    /// Parse an area slug (`application`, `sketch`, `solid-model`, `assembly`, `drawing`,
+    /// `sketch3d`, or `advanced-surfacing`).
     ///
     /// # Example
     /// ```
     /// use oblikovati_bdd::BddArea;
-    /// assert_eq!(BddArea::parse("sketch").unwrap(), BddArea::Sketch);
+    /// assert_eq!(BddArea::parse("advanced-surfacing").unwrap(), BddArea::AdvancedSurfacing);
     /// ```
     pub fn parse(raw: &str) -> Result<Self, String> {
         match raw.trim().to_ascii_lowercase().as_str() {
@@ -160,8 +168,11 @@ impl BddArea {
             "assembly" => Ok(Self::Assembly),
             "drawing" => Ok(Self::Drawing),
             "sketch3d" => Ok(Self::Sketch3d),
+            "advanced-surfacing" | "advanced_surfacing" | "surfacing" => {
+                Ok(Self::AdvancedSurfacing)
+            }
             other => Err(format!(
-                "unknown BDD area {other:?}: expected application, sketch, solid-model, assembly, drawing, or sketch3d"
+                "unknown BDD area {other:?}: expected application, sketch, solid-model, assembly, drawing, sketch3d, or advanced-surfacing"
             )),
         }
     }
@@ -171,7 +182,7 @@ impl BddArea {
     /// # Example
     /// ```
     /// use oblikovati_bdd::BddArea;
-    /// assert_eq!(BddArea::SolidModel.as_str(), "solid-model");
+    /// assert_eq!(BddArea::AdvancedSurfacing.as_str(), "advanced-surfacing");
     /// ```
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -181,6 +192,7 @@ impl BddArea {
             Self::Assembly => "assembly",
             Self::Drawing => "drawing",
             Self::Sketch3d => "sketch3d",
+            Self::AdvancedSurfacing => "advanced-surfacing",
         }
     }
 
@@ -199,6 +211,7 @@ impl BddArea {
             Self::Assembly => PORTED_ASSEMBLY,
             Self::Drawing => PORTED_DRAWING,
             Self::Sketch3d => PORTED_SKETCH3D,
+            Self::AdvancedSurfacing => PORTED_ADVANCED_SURFACING,
         }
     }
 }

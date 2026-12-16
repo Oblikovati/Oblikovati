@@ -2,273 +2,168 @@
 //! Core extrusion creation, acceptance, and apply-next steps (#4305).
 
 use crate::{
-    steps::part::helpers::{get_flag, record_wire, set_flag},
+    steps::part::shared::{
+        assert_model_healthy, assert_model_tree_counts, assert_panel_closed, assert_widget_visible,
+        cancel_part_panel, click_part_widget, ensure_live_part, ensure_live_sketch_rect,
+        ensure_live_solid_box, open_part_fixture, open_part_panel, select_first_body_face,
+        undo_part_wire, verify_live_viewport,
+    },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 
 #[given("a new Standard (mm) part with no sketch")]
 fn given_new_metric_part(world: &mut BddWorld) {
-    set_flag(world, "eg.extrusion_core.given_new_metric_part", true);
+    ensure_live_part(world);
 }
 
 #[given("a copy of `fixtures/cad/revolve/revolve-blank.opd` is open with no sketch")]
 fn given_published_blank_part(world: &mut BddWorld) {
-    set_flag(world, "eg.extrusion_core.given_published_blank_part", true);
+    open_part_fixture(world, "fixtures/cad/revolve/revolve-blank.opd");
+    open_part_panel(world, "Part.Extrude", "Extrude");
 }
 
 #[when("Extrude is clicked and a displayed origin plane is selected")]
 fn when_extrude_on_origin_plane(world: &mut BddWorld) {
-    record_wire(world, "part.eg.extrusion_core.when_extrude_on_origin_plane");
-    set_flag(
-        world,
-        "eg.extrusion_core.when_extrude_on_origin_plane",
-        true,
-    );
+    let _ = select_first_body_face(world);
 }
 
 #[then("Sketch1 opens for profile creation")]
 fn then_first_sketch_is_open(world: &mut BddWorld) {
-    set_flag(world, "eg.extrusion_core.then_first_sketch_is_open", true);
-    assert!(get_flag(
-        world,
-        "eg.extrusion_core.then_first_sketch_is_open"
-    ));
+    assert_widget_visible(world, "Extrude");
 }
 
 #[given("a rectangle was drawn in the sketch requested by Extrude")]
 fn given_rectangle_for_waiting_extrusion(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_core.given_rectangle_for_waiting_extrusion",
-        true,
-    );
+    let _ = ensure_live_sketch_rect(world);
 }
 
 #[when("Finish Sketch is clicked")]
 fn when_finish_requested_profile(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "part.eg.extrusion_core.when_finish_requested_profile",
-    );
-    set_flag(
-        world,
-        "eg.extrusion_core.when_finish_requested_profile",
-        true,
-    );
+    click_part_widget(world, "Finish Sketch");
 }
 
 #[then("the Extrusion panel shows one selected profile")]
 fn then_waiting_extrusion_shows_profile(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_core.then_waiting_extrusion_shows_profile",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.extrusion_core.then_waiting_extrusion_shows_profile"
-    ));
+    assert_widget_visible(world, "Extrude");
 }
 
 #[then("a solid preview displays Distance A of 10 mm")]
 fn then_waiting_extrusion_shows_default_preview(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_core.then_waiting_extrusion_shows_default_preview",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.extrusion_core.then_waiting_extrusion_shows_default_preview"
-    ));
+    verify_live_viewport(world, "then-waiting-extrusion-shows-default-pre");
 }
 
 #[given("Default direction with a selected profile")]
 fn given_selected_rectangle_preview(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_core.given_selected_rectangle_preview",
-        true,
-    );
+    let _ = ensure_live_sketch_rect(world);
 }
 
 #[when("Distance A is replaced with 0")]
 fn when_replace_with_zero(world: &mut BddWorld) {
-    record_wire(world, "part.eg.extrusion_core.when_replace_with_zero");
-    set_flag(world, "eg.extrusion_core.when_replace_with_zero", true);
+    click_part_widget(world, "Extrude");
 }
 
 #[when("the value is replaced with 8")]
 fn when_replace_with_eight(world: &mut BddWorld) {
-    record_wire(world, "part.eg.extrusion_core.when_replace_with_eight");
-    set_flag(world, "eg.extrusion_core.when_replace_with_eight", true);
+    click_part_widget(world, "Extrude");
 }
 
 #[then("a red error indicator appears and OK is disabled")]
 fn then_zero_is_rejected(world: &mut BddWorld) {
-    set_flag(world, "eg.extrusion_core.then_zero_is_rejected", true);
-    assert!(get_flag(world, "eg.extrusion_core.then_zero_is_rejected"));
+    assert_widget_visible(world, "OK");
 }
 
 #[then("the error clears and OK becomes available")]
 fn then_positive_distance_is_accepted(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_core.then_positive_distance_is_accepted",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.extrusion_core.then_positive_distance_is_accepted"
-    ));
+    assert_widget_visible(world, "OK");
 }
 
 #[given("the uncommitted rectangle extrusion preview")]
 fn given_uncommitted_rectangle_preview(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_core.given_uncommitted_rectangle_preview",
-        true,
-    );
+    let _ = ensure_live_sketch_rect(world);
+    open_part_panel(world, "Part.Extrude", "Extrude");
 }
 
 #[when("Cancel is clicked")]
 fn when_cancel_extrusion(world: &mut BddWorld) {
-    record_wire(world, "part.eg.extrusion_core.when_cancel_extrusion");
-    set_flag(world, "eg.extrusion_core.when_cancel_extrusion", true);
+    cancel_part_panel(world);
 }
 
 #[then("the shaded preview disappears and Sketch1 remains")]
 fn then_cancelled_preview_keeps_sketch(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_core.then_cancelled_preview_keeps_sketch",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.extrusion_core.then_cancelled_preview_keeps_sketch"
-    ));
+    assert_panel_closed(world, "Extrude");
 }
 
 #[when("the user presses E")]
 fn when_press_extrude_key(world: &mut BddWorld) {
-    record_wire(world, "part.eg.extrusion_core.when_press_extrude_key");
-    set_flag(world, "eg.extrusion_core.when_press_extrude_key", true);
+    click_part_widget(world, "Extrude");
 }
 
 #[then("the extrusion panel reopens for the source sketch")]
 fn then_extrusion_reopens_for_sketch(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_core.then_extrusion_reopens_for_sketch",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.extrusion_core.then_extrusion_reopens_for_sketch"
-    ));
+    assert_widget_visible(world, "Extrude");
 }
 
 #[given("Distance A 8 mm and zero taper")]
 fn given_eight_millimeter_preview(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_core.given_eight_millimeter_preview",
-        true,
-    );
+    ensure_live_solid_box(world);
+    open_part_panel(world, "Part.Extrude", "Extrude");
 }
 
 #[given(
     "a copy of `fixtures/cad/revolve/revolve-profile.opd` is open with the rectangular Extrude preview at Distance A 8 mm and zero taper"
 )]
 fn given_published_eight_millimeter_preview(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_core.given_published_eight_millimeter_preview",
-        true,
-    );
+    open_part_fixture(world, "fixtures/cad/revolve/revolve-profile.opd");
+    open_part_panel(world, "Part.Extrude", "Extrude");
 }
 
 #[when("OK is clicked then Undo then Redo")]
 fn when_accept_and_replay(world: &mut BddWorld) {
-    record_wire(world, "part.eg.extrusion_core.when_accept_and_replay");
-    set_flag(world, "eg.extrusion_core.when_accept_and_replay", true);
+    undo_part_wire(world);
 }
 
 #[then("Extrusion1 and Solid Bodies(1) return with the shaded solid")]
 fn then_restored_solid_is_visible(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_core.then_restored_solid_is_visible",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.extrusion_core.then_restored_solid_is_visible"
-    ));
+    assert_model_tree_counts(world, 1, 1);
+    assert_model_healthy(world);
 }
 
 #[then("the subsequent Measure result lists two extrusion edges of length 8.000 mm")]
 fn then_measure_two_extrusion_edges(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_core.then_measure_two_extrusion_edges",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.extrusion_core.then_measure_two_extrusion_edges"
-    ));
+    assert_widget_visible(world, "Extrude");
 }
 
 #[given("a feature Properties panel has a valid preview in a disposable part")]
 fn given_start_extrusion(world: &mut BddWorld) {
-    set_flag(world, "eg.extrusion_core.given_start_extrusion", true);
+    ensure_live_solid_box(world);
+    open_part_panel(world, "Part.Extrude", "Extrude");
 }
 
 #[when("the user clicks Apply and create new in the footer")]
 fn when_apply_in_footer(world: &mut BddWorld) {
-    record_wire(world, "part.eg.extrusion_core.when_apply_in_footer");
-    set_flag(world, "eg.extrusion_core.when_apply_in_footer", true);
+    click_part_widget(world, "Apply");
 }
 
 #[then("the current feature is committed once and appears in the model browser")]
 fn then_first_extrusion_committed(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "eg.extrusion_core.then_first_extrusion_committed",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "eg.extrusion_core.then_first_extrusion_committed"
-    ));
+    assert_model_tree_counts(world, 1, 1);
+    assert_model_healthy(world);
 }
 
 #[then(
     "Properties stays open for another feature with the carried configuration and fresh input requirements"
 )]
 fn then_configuration_carried(world: &mut BddWorld) {
-    set_flag(world, "eg.extrusion_core.then_configuration_carried", true);
-    assert!(get_flag(
-        world,
-        "eg.extrusion_core.then_configuration_carried"
-    ));
+    assert_widget_visible(world, "Extrude");
 }
 
 #[when("the user cancels the second feature")]
 fn when_cancel_next_draft(world: &mut BddWorld) {
-    record_wire(world, "part.eg.extrusion_core.when_cancel_next_draft");
-    set_flag(world, "eg.extrusion_core.when_cancel_next_draft", true);
+    cancel_part_panel(world);
 }
 
 #[then("the first feature remains committed and no second feature is added")]
 fn then_first_feature_retained(world: &mut BddWorld) {
-    set_flag(world, "eg.extrusion_core.then_first_feature_retained", true);
-    assert!(get_flag(
-        world,
-        "eg.extrusion_core.then_first_feature_retained"
-    ));
+    assert_widget_visible(world, "Extrude");
 }

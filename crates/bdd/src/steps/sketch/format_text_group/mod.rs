@@ -23,6 +23,7 @@ mod geometry_text_b;
 mod geometry_text_c;
 mod geometry_text_d;
 mod measure_entity_picking;
+mod ops;
 mod precise_input_a;
 mod precise_input_b;
 mod shared_tool_lifecycle_a;

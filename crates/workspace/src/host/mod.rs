@@ -14,11 +14,17 @@ mod documents_lifecycle;
 mod documents_metadata;
 mod params_assets;
 mod part_body;
+mod shell_documents;
+mod shell_prefs;
+mod shell_ui;
+mod shell_views;
 mod sketch;
+mod sketch3d;
 mod sketch_blocks_and_media;
 mod sketch_dimensions;
 mod sketch_drag;
 mod sketch_drag_policy;
+mod sketch_extra;
 mod sketch_format_and_prefs;
 mod sketch_lifecycle;
 mod sketch_placement;
@@ -143,6 +149,11 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         insert_all(&mut methods, sketch_format_and_prefs::METHODS);
         insert_all(&mut methods, sketch_blocks_and_media::METHODS);
         insert_all(&mut methods, sketch_text_and_spline::METHODS);
+        insert_all(
+            &mut methods,
+            oblikovati_sketch::SketchToolSlice::EXTRA_WIRE_METHODS,
+        );
+        insert_all(&mut methods, sketch3d::METHODS);
         insert_all(&mut methods, part_body::METHODS);
         insert_all(&mut methods, &ASSEMBLY_COMMAND_METHODS);
         insert_all(&mut methods, &ASSEMBLY_EXTRA_METHODS);
@@ -165,6 +176,10 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
             &mut methods,
             &crate::wire_extensions::WorkspaceWireExtensions::THEME_QUERY_METHODS,
         );
+        insert_all(&mut methods, shell_prefs::METHODS);
+        insert_all(&mut methods, shell_ui::METHODS);
+        insert_all(&mut methods, shell_views::METHODS);
+        insert_all(&mut methods, shell_documents::METHODS);
         methods.into_iter().collect()
     }
 
@@ -188,6 +203,10 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
             res
         } else if let Some(res) =
             assembly_derive::try_dispatch(&mut ws.state, *guids, self.version, method, request)
+        {
+            res
+        } else if let Some(res) =
+            shell_documents::try_dispatch(&mut ws, *guids, self.version, method, request)
         {
             res
         } else {
@@ -218,16 +237,39 @@ fn dispatch_state(
     if let Some(res) = sketch::try_dispatch(ws, method, request) {
         return res;
     }
+    if let Some(res) = sketch_extra::try_dispatch(ws, method, request) {
+        return res;
+    }
+    if let Some(res) = sketch3d::try_dispatch(ws, method, request) {
+        return res;
+    }
     if let Some(res) = part_body::try_dispatch(ws, method, request) {
         return res;
     }
     if let Some(res) = assembly_drawing::try_dispatch(ws, method, request) {
         return res;
     }
+    dispatch_shell_state(ws, method, request)
+}
+
+fn dispatch_shell_state(
+    ws: &mut crate::workspace_state::WorkspaceState,
+    method: &str,
+    request: &[u8],
+) -> Result<Vec<u8>, Error> {
     if let Some(res) = commands_camera::try_dispatch(ws, method, request) {
         return res;
     }
     if let Some(res) = wire_shell::try_dispatch(ws, method, request) {
+        return res;
+    }
+    if let Some(res) = shell_prefs::try_dispatch(ws, method, request) {
+        return res;
+    }
+    if let Some(res) = shell_ui::try_dispatch(ws, method, request) {
+        return res;
+    }
+    if let Some(res) = shell_views::try_dispatch(ws, method, request) {
         return res;
     }
     let docs = WorkspaceDocView {

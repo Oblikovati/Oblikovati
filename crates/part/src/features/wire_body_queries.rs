@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Wave 8D-7 Part body/face query and display-metadata wire handlers.
+//! Body display mutations and geometric/topological query wire handlers (`body.*`, `face.*`).
 
 use crate::{
     document::PartDocument,
@@ -14,7 +14,19 @@ use oblikovati_api::wire::*;
 use oblikovati_foundation::DomainError;
 use serde::Deserialize;
 
-pub(super) fn try_dispatch(
+/// Dispatch extended body display and geometry/topology query wire methods when matched.
+pub(crate) fn try_dispatch_body_queries(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    method: &str,
+    json: &str,
+) -> Option<Result<String, DomainError>> {
+    try_dispatch_body_spatial(doc, eval, method, json)
+        .or_else(|| try_dispatch_body_tessellation(doc, eval, method, json))
+        .or_else(|| try_dispatch_body_display(doc, eval, method, json))
+}
+
+fn try_dispatch_body_spatial(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     method: &str,
@@ -24,27 +36,49 @@ pub(super) fn try_dispatch(
         METHOD_BODY_RANGE_BOX => handle_range_box(doc, eval, json),
         METHOD_BODY_IS_POINT_INSIDE => handle_is_point_inside(doc, eval, json),
         METHOD_BODY_VALIDATE => handle_validate(doc, eval, json),
-        METHOD_BODY_CALCULATE_FACETS => handle_calc_facets(doc, eval, json),
-        METHOD_BODY_EXISTING_FACETS => handle_existing_facets(doc, eval, json),
-        METHOD_BODY_FACET_TOLERANCES => handle_facet_tolerances(doc, eval, json),
-        METHOD_BODY_CALCULATE_STROKES => handle_calc_strokes(doc, eval, json),
-        METHOD_BODY_EXISTING_STROKES => handle_existing_strokes(doc, eval, json),
-        METHOD_BODY_STROKE_TOLERANCES => handle_stroke_tolerances(doc, eval, json),
         METHOD_BODY_SHELLS => handle_shells(doc, eval, json),
         METHOD_BODY_WIRES => handle_wires(doc, eval, json),
         METHOD_BODY_CONVEXITY_EDGES => handle_convexity_edges(doc, eval, json),
         METHOD_BODY_BIND_TRANSIENT_KEY => handle_bind_transient_key(doc, eval, json),
         METHOD_BODY_FIND_USING_RAY => handle_find_using_ray(doc, eval, json),
         METHOD_BODY_EDGE_GEOMETRY => handle_edge_geometry(doc, eval, json),
-        METHOD_BODY_RENAME => handle_rename(doc, eval, json),
-        METHOD_BODY_SET_VISIBLE => handle_set_visible(doc, eval, json),
+        _ => return None,
+    })
+}
+
+fn try_dispatch_body_tessellation(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    method: &str,
+    json: &str,
+) -> Option<Result<String, DomainError>> {
+    Some(match method {
+        METHOD_BODY_CALCULATE_FACETS => handle_calc_facets(doc, eval, json),
+        METHOD_BODY_EXISTING_FACETS => handle_existing_facets(doc, eval, json),
+        METHOD_BODY_FACET_TOLERANCES => handle_facet_tolerances(doc, eval, json),
+        METHOD_BODY_CALCULATE_STROKES => handle_calc_strokes(doc, eval, json),
+        METHOD_BODY_EXISTING_STROKES => handle_existing_strokes(doc, eval, json),
+        METHOD_BODY_STROKE_TOLERANCES => handle_stroke_tolerances(doc, eval, json),
         METHOD_FACE_CALCULATE_FACETS => handle_face_facets(doc, eval, json),
         METHOD_FACE_CALCULATE_STROKES => handle_face_strokes(doc, eval, json),
         _ => return None,
     })
 }
 
-pub(super) fn body_at<'a>(
+fn try_dispatch_body_display(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    method: &str,
+    json: &str,
+) -> Option<Result<String, DomainError>> {
+    Some(match method {
+        METHOD_BODY_RENAME => handle_rename(doc, eval, json),
+        METHOD_BODY_SET_VISIBLE => handle_set_visible(doc, eval, json),
+        _ => return None,
+    })
+}
+
+pub(crate) fn body_at<'a>(
     evaluated: &'a EvaluatedPart,
     body_index: i64,
     body_key: Option<&str>,
@@ -93,7 +127,8 @@ fn handle_range_box(
 ) -> Result<String, DomainError> {
     let args: BodyRangeBoxArgs = decode_json(METHOD_BODY_RANGE_BOX, json)?;
     let evaluated = eval.evaluate(doc)?;
-    let (_, _, solid) = body_at(&evaluated, args.body_index, None)?;
+    let key = (!args.body_key.trim().is_empty()).then_some(args.body_key.as_str());
+    let (_, _, solid) = body_at(&evaluated, args.body_index, key)?;
     let reply = solid
         .body_range_box(
             evaluated.scope(),
@@ -397,15 +432,16 @@ fn handle_rename(
     json: &str,
 ) -> Result<String, DomainError> {
     let args: BodyRenameArgs = decode_json(METHOD_BODY_RENAME, json)?;
-    let trimmed = args.name.trim();
-    if trimmed.is_empty() {
-        return Err(wire_err(METHOD_BODY_RENAME, "body name must not be empty"));
-    }
     let evaluated = eval.evaluate(doc)?;
     let (idx, fid, solid) = body_at(&evaluated, args.body_index, None)?;
     let mut info = build_body_info(doc, idx, fid, solid, &evaluated)?;
-    doc.set_body_name(info.key.clone(), trimmed.to_owned());
-    info.name = trimmed.to_owned();
+    let trimmed = args.name.trim();
+    if trimmed.is_empty() {
+        doc.clear_body_name(&info.key);
+    } else {
+        doc.set_body_name(info.key.clone(), trimmed.to_owned());
+        info.name = trimmed.to_owned();
+    }
     encode_json(&info)
 }
 
@@ -418,7 +454,7 @@ fn handle_set_visible(
     let evaluated = eval.evaluate(doc)?;
     let (idx, fid, solid) = body_at(&evaluated, args.body_index, None)?;
     let mut info = build_body_info(doc, idx, fid, solid, &evaluated)?;
-    doc.set_work_surface_visible(info.key.clone(), args.visible);
+    doc.set_body_visible(info.key.clone(), args.visible);
     info.visible = args.visible;
     encode_json(&info)
 }

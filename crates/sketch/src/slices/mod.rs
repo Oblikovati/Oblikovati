@@ -3,6 +3,7 @@
 
 mod constraint_meta;
 mod constraint_slice;
+mod sketch3d_wire;
 mod tool_eval;
 mod tool_eval_ops;
 mod tool_meta;
@@ -10,6 +11,7 @@ mod tool_meta_ext;
 mod tool_panel;
 mod tool_session;
 mod tool_slice;
+mod wire;
 
 pub use constraint_slice::{SketchConstraintRecipe, SketchConstraintSlice};
 pub use tool_eval::{SketchEvalContext, SketchEvalOutput, SketchToolRecipe};

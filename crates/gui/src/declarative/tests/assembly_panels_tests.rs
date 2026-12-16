@@ -1,33 +1,67 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Unit tests verifying all Wave 2 declarative Assembly panels (#4302).
+//! Unit tests for declarative Assembly property panels and viewport interaction hooks (#4302).
 
-use crate::declarative::{AssemblyPanelKind, GenericPropertyPanel};
-use oblikovati_command_core::ToolLaunchMode;
-use std::collections::BTreeSet;
+use super::*;
 
 #[test]
-fn all_assembly_panel_kinds_round_trip_and_render_in_generic_panel() {
-    assert_eq!(AssemblyPanelKind::ALL.len(), 15);
-    let mut seen_ids = BTreeSet::new();
+fn all_assembly_panel_kinds_round_trip_command_ids_and_expose_prompts() {
+    assert_eq!(AssemblyPanelKind::ALL.len(), 11);
     for &kind in AssemblyPanelKind::ALL {
-        let id = kind.command_id();
-        assert!(seen_ids.insert(id), "duplicate command_id {id}");
-        assert_eq!(AssemblyPanelKind::from_command_id(id), Some(kind));
+        assert_eq!(
+            AssemblyPanelKind::from_command_id(kind.command_id()),
+            Some(kind)
+        );
         assert!(!kind.title().is_empty());
-        assert!(!kind.prompt().is_empty());
-
-        let create = kind.panel_spec(ToolLaunchMode::Create);
-        assert_eq!(create.command_id, id);
-        assert!(!create.sections.is_empty());
-
-        let mut panel = GenericPropertyPanel::default();
-        panel.open(create);
-        assert!(panel.is_open());
-
-        let edit = kind.panel_spec(ToolLaunchMode::Edit {
-            target_id: oblikovati_foundation::FeatureId::new(1).expect("id"),
-        });
-        assert!(edit.title.starts_with("Edit "));
+        assert!(!kind.viewport_prompt().is_empty());
     }
     assert_eq!(AssemblyPanelKind::from_command_id("Assembly.Unknown"), None);
+}
+
+#[test]
+fn assembly_viewport_interaction_handles_picks_commit_apply_and_cancel() {
+    let mut vp = AssemblyViewportInteraction::default();
+    assert_eq!(
+        vp.handle_occurrence_pick(1, "face:0"),
+        AssemblyViewportAction::SelectOccurrence { occurrence_id: 1 }
+    );
+    assert_eq!(vp.selected_occurrence(), Some(1));
+    assert_eq!(vp.commit(false), None);
+
+    vp.activate(AssemblyPanelKind::Constraint);
+    assert_eq!(vp.active_panel(), Some(AssemblyPanelKind::Constraint));
+    assert_eq!(
+        vp.active_prompt(),
+        Some("Select two component geometries to constrain")
+    );
+    assert_eq!(
+        vp.handle_occurrence_pick(1, "face:0"),
+        AssemblyViewportAction::PickGeometry {
+            kind: AssemblyPanelKind::Constraint,
+            occurrence_id: 1,
+            entity: "face:0".into(),
+        }
+    );
+    assert_eq!(
+        vp.handle_occurrence_pick(2, "face:1"),
+        AssemblyViewportAction::PickGeometry {
+            kind: AssemblyPanelKind::Constraint,
+            occurrence_id: 2,
+            entity: "face:1".into(),
+        }
+    );
+    assert_eq!(vp.picks().len(), 2);
+
+    assert_eq!(
+        vp.commit(true),
+        Some(AssemblyViewportAction::Commit {
+            kind: AssemblyPanelKind::Constraint,
+            picks: vec![(1, "face:0".into()), (2, "face:1".into())],
+        })
+    );
+    assert_eq!(vp.active_panel(), Some(AssemblyPanelKind::Constraint));
+    assert!(vp.picks().is_empty());
+
+    assert_eq!(vp.cancel(), AssemblyViewportAction::Cancel);
+    assert_eq!(vp.active_panel(), None);
+    assert_eq!(vp.active_prompt(), None);
 }

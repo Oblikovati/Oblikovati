@@ -99,56 +99,52 @@ fn draw_placement_context_menu(
     actions: &mut Vec<GuiShellAction>,
 ) {
     ui.text_disabled("Placement Controls");
-    if crate::widget_abi::button(ui, "OK", [68., 0.]) {
+    if crate::accessibility::button(ui, "OK", [68., 0.], true) {
         actions.push(GuiShellAction::AssemblyPlacement(
             GuiAssemblyPlacementAction::End,
         ));
         ui.close_current_popup();
     }
     ui.same_line();
-    if crate::widget_abi::button(ui, "Cancel", [68., 0.]) {
+    if crate::accessibility::button(ui, "Cancel", [68., 0.], true) {
         actions.push(GuiShellAction::AssemblyPlacement(
             GuiAssemblyPlacementAction::End,
         ));
         ui.close_current_popup();
     }
-    if ui.menu_item("Rotate X 90") {
+    if crate::accessibility::menu_item(ui, "Rotate X 90") {
         actions.push(GuiShellAction::AssemblyPlacement(
             GuiAssemblyPlacementAction::Rotate90 { axis: 0 },
         ));
     }
-    if ui.menu_item("Rotate Y 90") {
+    if crate::accessibility::menu_item(ui, "Rotate Y 90") {
         actions.push(GuiShellAction::AssemblyPlacement(
             GuiAssemblyPlacementAction::Rotate90 { axis: 1 },
         ));
     }
-    if ui.menu_item("Rotate Z 90") {
+    if crate::accessibility::menu_item(ui, "Rotate Z 90") {
         actions.push(GuiShellAction::AssemblyPlacement(
             GuiAssemblyPlacementAction::Rotate90 { axis: 2 },
         ));
     }
-    if ui
-        .menu_item_config("Use iMates")
-        .selected(placement.use_imates)
-        .build()
-    {
+    if crate::accessibility::menu_item_selected(ui, "Use iMates", placement.use_imates) {
         actions.push(GuiShellAction::AssemblyPlacement(
             GuiAssemblyPlacementAction::ToggleUseIMates,
         ));
     }
-    if ui.menu_item("Place Grounded at Origin") {
+    if crate::accessibility::menu_item(ui, "Place Grounded at Origin") {
         actions.push(GuiShellAction::AssemblyPlacement(
             GuiAssemblyPlacementAction::PlaceGroundedAtOrigin,
         ));
     }
     ui.separator();
-    if ui.menu_item("Home View") {
+    if crate::accessibility::menu_item(ui, "Home View") {
         actions.push(GuiShellAction::Home);
     }
-    if ui.menu_item("Previous View") {
+    if crate::accessibility::menu_item(ui, "Previous View") {
         actions.push(GuiShellAction::ViewCommand(GuiViewCommand::Previous));
     }
-    let _ = ui.menu_item("How To");
+    let _ = crate::accessibility::menu_item(ui, "How To");
 }
 
 fn draw_neutral_assembly_menu(
@@ -158,38 +154,34 @@ fn draw_neutral_assembly_menu(
     request_place: &mut bool,
 ) {
     ui.text_disabled("Marking Menu");
-    if ui.menu_item("Place Component") {
+    if crate::accessibility::menu_item(ui, "Place Component") {
         *request_place = true;
     }
-    if ui.menu_item("Measure") {
+    if crate::accessibility::menu_item(ui, "Measure") {
         actions.push(GuiShellAction::Inspect(GuiInspectAction::StartMeasure));
     }
-    let _ = ui.menu_item("Constraint");
+    let _ = crate::accessibility::menu_item(ui, "Constraint");
     let undo_enabled = GuiShellAction::Undo.enabled(state);
-    if ui.menu_item_config("Undo").enabled(undo_enabled).build() {
+    if crate::accessibility::menu_item_enabled(ui, "Undo", undo_enabled) {
         actions.push(GuiShellAction::Undo);
     }
-    let _ = ui.menu_item("Pattern Component");
-    let _ = ui.menu_item("Free Rotate");
+    let _ = crate::accessibility::menu_item(ui, "Pattern Component");
+    let _ = crate::accessibility::menu_item(ui, "Free Rotate");
     let free_move = GuiShellAction::AssemblyPlacement(GuiAssemblyPlacementAction::FreeMove(
         crate::GuiAssemblyFreeMoveAction::Start,
     ));
-    if ui
-        .menu_item_config("Free Move")
-        .enabled(free_move.enabled(state))
-        .build()
-    {
+    if crate::accessibility::menu_item_enabled(ui, "Free Move", free_move.enabled(state)) {
         actions.push(free_move);
     }
-    let _ = ui.menu_item("Create Component");
+    let _ = crate::accessibility::menu_item(ui, "Create Component");
     ui.separator();
-    if ui.menu_item("Home View") {
+    if crate::accessibility::menu_item(ui, "Home View") {
         actions.push(GuiShellAction::Home);
     }
-    if ui.menu_item("Previous View") {
+    if crate::accessibility::menu_item(ui, "Previous View") {
         actions.push(GuiShellAction::ViewCommand(GuiViewCommand::Previous));
     }
-    let _ = ui.menu_item("Help Topics");
+    let _ = crate::accessibility::menu_item(ui, "Help Topics");
 }
 
 #[cfg(test)]

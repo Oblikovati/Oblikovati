@@ -4,11 +4,14 @@
 //! and `DisplayHost` with zero kernel or legacy owner dependencies.
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+pub(crate) mod accessibility_legacy;
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 pub(crate) mod accessibility_ui;
 mod accessors;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 #[allow(unsafe_code)]
 mod addin_bridge;
+mod assembly_panels;
 mod command_state;
 pub mod display_host;
 mod document_camera;
@@ -19,8 +22,14 @@ pub mod input_routing;
 pub(crate) mod macos_accessibility;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod native_loop;
+mod panel_dispatch;
+mod part_panels;
 pub mod scene_upload;
 mod shell_actions;
+mod shell_panels;
+mod sketch3d_panels;
+mod sketch_panels;
+mod surfacing_panel;
 #[cfg(test)]
 mod tests;
 pub mod updater_bridge;
@@ -99,12 +108,19 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     auto_update_check: bool,
     startup_update_checked: bool,
     updater: RuntimeUpdater,
+    assembly_viewport: oblikovati_gui::AssemblyViewportInteraction,
     drawing_canvas: oblikovati_gui::DrawingCanvasInteraction,
     window_chrome: GuiWindowChrome,
     window_maximized: bool,
     active_sketch: Option<DocumentSketchId>,
     show_home: bool,
     theme_library: ThemeLibrary,
+    part_panel: oblikovati_gui::PartPanelInteraction,
+    shell_panels: oblikovati_gui::ShellPanelInteraction,
+    sketch3d_panels: oblikovati_gui::Sketch3DPanelInteraction,
+    sketch_panels: oblikovati_gui::SketchPanelInteraction,
+    active_surfacing_panel: Option<oblikovati_gui::SurfacingPanelKind>,
+    accessible_widgets: Vec<oblikovati_gui::GuiAccessibleWidget>,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -146,12 +162,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .unwrap_or(true),
             startup_update_checked: false,
             updater,
+            assembly_viewport: oblikovati_gui::AssemblyViewportInteraction::default(),
             drawing_canvas: oblikovati_gui::DrawingCanvasInteraction::default(),
             window_chrome: command_state::desktop_window_chrome(),
             window_maximized: false,
             active_sketch: None,
             show_home: false,
             theme_library: ThemeLibrary::new(Vec::new(), "Dark").map_err(|e| e.to_string())?,
+            part_panel: oblikovati_gui::PartPanelInteraction::default(),
+            shell_panels: oblikovati_gui::ShellPanelInteraction::default(),
+            sketch3d_panels: oblikovati_gui::Sketch3DPanelInteraction::default(),
+            sketch_panels: oblikovati_gui::SketchPanelInteraction::default(),
+            active_surfacing_panel: None,
+            accessible_widgets: Vec::new(),
         })
     }
 
@@ -304,8 +327,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.try_builtin_workspace_command(command_id)? {
             return Ok(());
         }
-        if let Some(kind) = oblikovati_gui::DrawingPanelKind::from_command_id(command_id) {
-            self.open_drawing_panel(kind, ToolLaunchMode::Create);
+        if self.try_open_declarative_panel(command_id) {
             return Ok(());
         }
         if let Ok(spec) = self
@@ -370,6 +392,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let output = self.shell.frame(&request)?;
         self.want_text_input = output.capture.text;
         self.popup_open = output.capture.popup;
+        self.accessible_widgets = output.accessible_widgets.clone();
         self.frames_rendered = self.frames_rendered.saturating_add(1);
         for action in &output.actions {
             self.handle_shell_action(action);
@@ -398,12 +421,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ],
             focused: None,
             prompt: None,
-            ui_nodes: accessibility_ui::collect_runtime_ui_nodes(
-                &self.shell,
-                &self.browser_rows,
-                &self.status_message,
-                extent,
-            ),
+            ui_nodes: if !self.accessible_widgets.is_empty() {
+                accessibility_ui::collect_gui_widgets_ui_nodes(&self.accessible_widgets)
+            } else {
+                accessibility_legacy::collect_runtime_fallback_nodes(
+                    &self.shell,
+                    &self.browser_rows,
+                    &self.status_message,
+                    extent,
+                )
+            },
         }
     }
 
@@ -432,6 +459,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub fn accessibility_tree(&self, extent: [u32; 2]) -> accesskit::TreeUpdate {
         let mut tree = self.frame_semantics(extent).tree();
         self.append_drawing_accessibility_nodes(&mut tree, extent);
+        self.append_part_accessibility_nodes(&mut tree, extent);
+        self.append_shell_accessibility_nodes(&mut tree, extent);
+        self.append_sketch_accessibility_nodes(&mut tree, extent);
         tree
     }
 }

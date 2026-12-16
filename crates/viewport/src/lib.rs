@@ -40,7 +40,11 @@ mod extrude_arrow;
 mod render_normal;
 pub use datum_axis::ViewportDatumAxis;
 pub use datum_plane::ViewportDatumPlane;
-pub use diagnostic_shader::ViewportDiagnosticShader;
+pub use diagnostic_shader::{
+    ClayAoConfig, CurvatureColorConfig, DiagnosticShaderMode, DraftAngleConfig,
+    DraftClassification, IsophoteConfig, LightTunnelConfig, OrientationConfig,
+    ViewportDiagnosticShader, ZebraColorScheme, ZebraDirection, ZebraShaderConfig,
+};
 pub use extrude_arrow::{EXTRUDE_ARROW_COLOR, extrude_direction_arrow_triangles};
 mod types;
 pub use types::{

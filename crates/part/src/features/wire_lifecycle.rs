@@ -7,7 +7,7 @@ use crate::{
     eval::PartEvaluationService,
     feature::{FeatureId, FeatureReadKey},
     features::{
-        wire::{decode_json, encode_json},
+        wire::{decode_json, encode_json, feature_detail_result},
         wire_helpers::wire_err,
     },
     origin_visibility::OriginItem,
@@ -49,7 +49,8 @@ struct FeaturePerfListResult {
     features: Vec<FeaturePerfEntry>,
 }
 
-pub(crate) fn try_dispatch(
+/// Dispatch Part feature and work-feature lifecycle wire methods when matched.
+pub(crate) fn try_dispatch_lifecycle(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     method: &str,
@@ -57,10 +58,10 @@ pub(crate) fn try_dispatch(
 ) -> Option<Result<String, DomainError>> {
     Some(match method {
         METHOD_FEATURES_DELETE => handle_delete(doc, eval, json),
-        METHOD_FEATURES_RENAME => handle_rename(doc, json),
+        METHOD_FEATURES_DEPENDENCIES => handle_dependencies(doc, json),
+        METHOD_FEATURES_RENAME => handle_rename(doc, eval, json),
         METHOD_FEATURES_REORDER => handle_reorder(doc, eval, json),
         METHOD_FEATURES_SET_SUPPRESSED => handle_set_suppressed(doc, eval, json),
-        METHOD_FEATURES_DEPENDENCIES => handle_dependencies(doc, json),
         METHOD_FEATURES_PERF => handle_perf(doc, eval, json),
         METHOD_MODEL_TREE => handle_model_tree(doc, eval),
         METHOD_DOCUMENT_GET_END_OF_PART => encode_json(&eop_result(doc.features().end_of_part())),
@@ -69,7 +70,8 @@ pub(crate) fn try_dispatch(
             settings: doc.sketch_settings().clone(),
         }),
         METHOD_DOCUMENT_SET_SKETCH_SETTINGS => handle_set_sketch_settings(doc, json),
-        METHOD_WORK_FEATURES_SET_VISIBLE => handle_set_work_visible(doc, json),
+        METHOD_WORK_FEATURES_DELETE => handle_work_feature_delete(doc, eval, json),
+        METHOD_WORK_FEATURES_SET_VISIBLE => handle_work_feature_visible(doc, json),
         _ => return None,
     })
 }
@@ -79,22 +81,29 @@ fn handle_delete(
     eval: &mut PartEvaluationService,
     json: &str,
 ) -> Result<String, DomainError> {
-    let req: FeatureRefArgs = decode_json(METHOD_FEATURES_DELETE, json)?;
-    let id = FeatureId(req.id);
-    doc.delete_feature(id)?;
+    let args: FeatureRefArgs = decode_json(METHOD_FEATURES_DELETE, json)?;
+    doc.delete_feature(FeatureId(args.id))?;
     let _ = eval.evaluate(doc)?;
-    encode_json(&OKResult { ok: true })
+    encode_json(&DeleteFeatureResult {
+        id: args.id,
+        deleted: true,
+    })
 }
 
-fn handle_rename(doc: &mut PartDocument, json: &str) -> Result<String, DomainError> {
-    let req: RenameFeatureArgs = decode_json(METHOD_FEATURES_RENAME, json)?;
-    let name = req.name.trim();
+fn handle_rename(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    json: &str,
+) -> Result<String, DomainError> {
+    let args: RenameFeatureArgs = decode_json(METHOD_FEATURES_RENAME, json)?;
+    let name = args.name.trim();
     if name.is_empty() {
         return Err(wire_err("features.rename", "non-empty feature name"));
     }
-    let id = FeatureId(req.id);
+    let id = FeatureId(args.id);
     doc.rename_feature(id, name)?;
-    feature_detail_reply(doc, id)
+    let evaluated = eval.evaluate(doc)?;
+    encode_json(&feature_detail_result(doc, &evaluated, id)?)
 }
 
 fn handle_reorder(
@@ -102,17 +111,17 @@ fn handle_reorder(
     eval: &mut PartEvaluationService,
     json: &str,
 ) -> Result<String, DomainError> {
-    let req: ReorderFeatureArgs = decode_json(METHOD_FEATURES_REORDER, json)?;
-    let index = usize::try_from(req.new_index).map_err(|_| {
+    let args: ReorderFeatureArgs = decode_json(METHOD_FEATURES_REORDER, json)?;
+    let index = usize::try_from(args.new_index).map_err(|_| {
         wire_err(
-            "features.reorder",
-            format!("non-negative index, got {}", req.new_index),
+            format!("reorder newIndex {}", args.new_index),
+            "non-negative feature index",
         )
     })?;
-    let id = FeatureId(req.id);
+    let id = FeatureId(args.id);
     doc.reorder_feature(id, index)?;
-    let _ = eval.evaluate(doc)?;
-    feature_detail_reply(doc, id)
+    let evaluated = eval.evaluate(doc)?;
+    encode_json(&feature_detail_result(doc, &evaluated, id)?)
 }
 
 fn handle_set_suppressed(
@@ -120,34 +129,49 @@ fn handle_set_suppressed(
     eval: &mut PartEvaluationService,
     json: &str,
 ) -> Result<String, DomainError> {
-    let req: SetFeatureSuppressedArgs = decode_json(METHOD_FEATURES_SET_SUPPRESSED, json)?;
-    let id = FeatureId(req.id);
-    doc.set_suppressed(id, req.suppressed)?;
-    let _ = eval.evaluate(doc)?;
-    feature_detail_reply(doc, id)
+    let args: SetFeatureSuppressedArgs = decode_json(METHOD_FEATURES_SET_SUPPRESSED, json)?;
+    let id = FeatureId(args.id);
+    doc.set_suppressed(id, args.suppressed)?;
+    let evaluated = eval.evaluate(doc)?;
+    encode_json(&feature_detail_result(doc, &evaluated, id)?)
 }
 
 fn handle_dependencies(doc: &PartDocument, json: &str) -> Result<String, DomainError> {
-    let req: FeatureDependenciesArgs = decode_json(METHOD_FEATURES_DEPENDENCIES, json)?;
-    let target = FeatureId(req.id);
-    let feat = doc
+    let args: FeatureDependenciesArgs = decode_json(METHOD_FEATURES_DEPENDENCIES, json)?;
+    let target = FeatureId(args.id);
+    let feature = doc
         .features()
         .get(target)
-        .map_err(|e| wire_err("features.dependencies", e))?;
-    let (mut feats, mut sketches, mut params, mut planes) = (
-        BTreeSet::new(),
-        BTreeSet::new(),
-        BTreeSet::new(),
-        BTreeSet::new(),
-    );
-    for key in feat.reads().keys() {
+        .map_err(|e| wire_err(format!("features.dependencies id {}", args.id), e))?;
+    let (feats, sketches, params, planes) = collect_upstream_reads(doc, target, feature.reads());
+    let (dep_feats, dep_sketches) = collect_downstream_dependents(doc, target);
+    encode_json(&FeatureDependenciesResult {
+        id: args.id,
+        feature_i_ds: non_empty_vec(feats),
+        sketch_i_ds: non_empty_vec(sketches),
+        parameter_i_ds: non_empty_vec(params),
+        work_plane_i_ds: non_empty_vec(planes),
+        dependent_feature_i_ds: non_empty_vec(dep_feats),
+        dependent_sketch_i_ds: non_empty_vec(dep_sketches),
+    })
+}
+
+type UpstreamSets = (BTreeSet<u64>, BTreeSet<u64>, BTreeSet<u64>, BTreeSet<u64>);
+
+fn collect_upstream_reads(
+    doc: &PartDocument,
+    target: FeatureId,
+    reads: &crate::feature::FeatureReadFootprint,
+) -> UpstreamSets {
+    let (mut feats, mut sketches, mut params, mut planes): UpstreamSets = Default::default();
+    for key in reads.keys() {
         match *key {
             FeatureReadKey::Feature(fid) if fid != target => {
-                let is_plane = doc
+                if doc
                     .features()
                     .get(fid)
-                    .is_ok_and(|f| f.definition().kind() == "work-plane");
-                if is_plane {
+                    .is_ok_and(|f| f.definition().kind() == "work-plane")
+                {
                     planes.insert(fid.0);
                 } else {
                     feats.insert(fid.0);
@@ -162,31 +186,29 @@ fn handle_dependencies(doc: &PartDocument, json: &str) -> Result<String, DomainE
             FeatureReadKey::Feature(_) => {}
         }
     }
+    (feats, sketches, params, planes)
+}
+
+fn collect_downstream_dependents(
+    doc: &PartDocument,
+    target: FeatureId,
+) -> (BTreeSet<u64>, BTreeSet<u64>) {
     let key = FeatureReadKey::Feature(target);
-    let dep_feats: BTreeSet<u64> = doc
+    let dep_feats = doc
         .features()
         .features()
         .iter()
         .filter(|f| f.id() != target && f.reads().keys().contains(&key))
         .map(|f| f.id().0)
         .collect();
-    let dep_sketches: BTreeSet<u64> = doc
+    let dep_sketches = doc
         .sketches()
         .sketches()
         .iter()
         .filter(|s| s.read_footprint().keys().contains(&key))
         .map(|s| s.id().0)
         .collect();
-    let opt = |s: BTreeSet<u64>| (!s.is_empty()).then(|| s.into_iter().collect());
-    encode_json(&FeatureDependenciesResult {
-        id: req.id,
-        feature_i_ds: opt(feats),
-        sketch_i_ds: opt(sketches),
-        parameter_i_ds: opt(params),
-        work_plane_i_ds: opt(planes),
-        dependent_feature_i_ds: opt(dep_feats),
-        dependent_sketch_i_ds: opt(dep_sketches),
-    })
+    (dep_feats, dep_sketches)
 }
 
 fn handle_perf(
@@ -312,9 +334,141 @@ fn handle_set_sketch_settings(doc: &mut PartDocument, json: &str) -> Result<Stri
     })
 }
 
-fn handle_set_work_visible(doc: &mut PartDocument, json: &str) -> Result<String, DomainError> {
-    let req: SetWorkFeatureVisibleArgs = decode_json(METHOD_WORK_FEATURES_SET_VISIBLE, json)?;
-    let origin = match req.ref_.as_str() {
+fn handle_work_feature_delete(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    json: &str,
+) -> Result<String, DomainError> {
+    let args: DeleteWorkFeatureArgs = decode_json(METHOD_WORK_FEATURES_DELETE, json)?;
+    if parse_origin_item(&args.ref_).is_some() {
+        return Err(wire_err(
+            format!("workFeatures.delete {:?}", args.ref_),
+            "user datum reference (cannot delete origin work feature)",
+        ));
+    }
+    let id = resolve_user_datum_ref(doc, &args.ref_)?;
+    let removed = delete_datum_with_policy(doc, id, &args.ref_, args.retain_dependents)?;
+    let _ = eval.evaluate(doc)?;
+    encode_json(&DeleteWorkFeatureResult {
+        deleted: Some(removed),
+    })
+}
+
+fn delete_datum_with_policy(
+    doc: &mut PartDocument,
+    root: FeatureId,
+    root_ref: &str,
+    retain_dependents: bool,
+) -> Result<Vec<String>, DomainError> {
+    let mut order = Vec::new();
+    if !retain_dependents {
+        collect_dependent_datums(doc, root, &mut order);
+    }
+    order.push((root, root_ref.to_owned()));
+    let mut deleted = Vec::with_capacity(order.len());
+    for (id, label) in order {
+        doc.delete_feature(id)?;
+        deleted.push(label);
+    }
+    Ok(deleted)
+}
+
+fn collect_dependent_datums(
+    doc: &PartDocument,
+    parent: FeatureId,
+    out: &mut Vec<(FeatureId, String)>,
+) {
+    let key = FeatureReadKey::Feature(parent);
+    let children: Vec<(FeatureId, String)> = doc
+        .features()
+        .features()
+        .iter()
+        .filter(|f| f.id() != parent && f.reads().keys().contains(&key))
+        .filter_map(|f| datum_ref_for(f.definition().kind(), f.id()).map(|r| (f.id(), r)))
+        .collect();
+    for (cid, cref) in children {
+        collect_dependent_datums(doc, cid, out);
+        if !out.iter().any(|(existing, _)| *existing == cid) {
+            out.push((cid, cref));
+        }
+    }
+}
+
+fn datum_ref_for(kind: &str, id: FeatureId) -> Option<String> {
+    match kind {
+        "work-plane" => Some(format!("plane/{}", id.0)),
+        "work-axis" => Some(format!("axis/{}", id.0)),
+        "work-point" => Some(format!("point/{}", id.0)),
+        _ => None,
+    }
+}
+
+fn handle_work_feature_visible(doc: &mut PartDocument, json: &str) -> Result<String, DomainError> {
+    let args: SetWorkFeatureVisibleArgs = decode_json(METHOD_WORK_FEATURES_SET_VISIBLE, json)?;
+    if let Some(origin) = parse_origin_item(&args.ref_) {
+        doc.set_origin_visible(origin, args.visible);
+        return encode_json(&OKResult { ok: true });
+    }
+    let id = resolve_user_datum_ref(doc, &args.ref_)?;
+    doc.set_datum_visible(id, args.visible)?;
+    encode_json(&OKResult { ok: true })
+}
+
+fn resolve_user_datum_ref(doc: &PartDocument, raw: &str) -> Result<FeatureId, DomainError> {
+    let trimmed = raw.trim();
+    if let Some((prefix, num)) = trimmed.split_once('/')
+        && let Ok(raw_id) = num.parse::<u64>()
+    {
+        return match_datum_feature(doc, prefix, raw_id, trimmed);
+    }
+    if let Some(found) = doc
+        .features()
+        .features()
+        .iter()
+        .find(|f| f.name() == trimmed || f.id().0.to_string() == trimmed)
+        && datum_ref_for(found.definition().kind(), found.id()).is_some()
+    {
+        return Ok(found.id());
+    }
+    Err(wire_err(
+        format!("work feature ref {trimmed:?}"),
+        "plane/<id>, axis/<id>, point/<id>, or existing datum name",
+    ))
+}
+
+fn match_datum_feature(
+    doc: &PartDocument,
+    prefix: &str,
+    raw_id: u64,
+    full_ref: &str,
+) -> Result<FeatureId, DomainError> {
+    let expected_kind = match prefix {
+        "plane" => "work-plane",
+        "axis" => "work-axis",
+        "point" => "work-point",
+        _ => {
+            return Err(wire_err(
+                format!("work feature ref {full_ref:?}"),
+                "plane/<id>, axis/<id>, or point/<id>",
+            ));
+        }
+    };
+    let id = FeatureId(raw_id);
+    if doc
+        .features()
+        .get(id)
+        .is_ok_and(|f| f.definition().kind() == expected_kind)
+    {
+        return Ok(id);
+    }
+    Err(wire_err(
+        format!("work feature ref {full_ref:?}"),
+        format!("existing {expected_kind} feature"),
+    ))
+}
+
+fn parse_origin_item(reference: &str) -> Option<OriginItem> {
+    match reference {
         WORK_REF_YZ_PLANE => Some(OriginItem::YzPlane),
         WORK_REF_XZ_PLANE => Some(OriginItem::XzPlane),
         WORK_REF_XY_PLANE => Some(OriginItem::XyPlane),
@@ -323,25 +477,7 @@ fn handle_set_work_visible(doc: &mut PartDocument, json: &str) -> Result<String,
         WORK_REF_Z_AXIS => Some(OriginItem::ZAxis),
         WORK_REF_CENTER => Some(OriginItem::CenterPoint),
         _ => None,
-    };
-    if let Some(item) = origin {
-        doc.set_origin_visible(item, req.visible);
-        return encode_json(&OKResult { ok: true });
     }
-    let feat = doc
-        .features()
-        .features()
-        .iter()
-        .find(|f| f.name() == req.ref_ || f.id().0.to_string() == req.ref_)
-        .ok_or_else(|| {
-            wire_err(
-                "workFeatures.setVisible",
-                format!("known work ref {:?}", req.ref_),
-            )
-        })?;
-    let id = feat.id().0;
-    doc.set_datum_visible(id, req.visible);
-    encode_json(&OKResult { ok: true })
 }
 
 fn eop_result(cutoff: Option<usize>) -> EndOfPartResult {
@@ -351,30 +487,6 @@ fn eop_result(cutoff: Option<usize>) -> EndOfPartResult {
     }
 }
 
-fn feature_detail_reply(doc: &PartDocument, id: FeatureId) -> Result<String, DomainError> {
-    let idx = doc
-        .features()
-        .features()
-        .iter()
-        .position(|f| f.id() == id)
-        .ok_or_else(|| wire_err("features", format!("existing feature id {}", id.0)))?;
-    let f = &doc.features().features()[idx];
-    let sup = doc.feature_suppressed(id).unwrap_or(f.suppressed());
-    encode_json(&FeatureDetailResult {
-        feature: FeatureDetail {
-            feature_info: FeatureInfo {
-                id: id.0,
-                name: f.name().to_owned(),
-                kind: f.definition().kind().to_owned(),
-                suppressed: sup,
-                health: if sup { "suppressed" } else { "healthy" }.into(),
-            },
-            index: idx as i64,
-            scalars: None,
-            slots: None,
-            args: Default::default(),
-            inputs: None,
-            outputs: None,
-        },
-    })
+fn non_empty_vec(set: BTreeSet<u64>) -> Option<Vec<u64>> {
+    (!set.is_empty()).then(|| set.into_iter().collect())
 }

@@ -164,7 +164,7 @@ fn block_add_instance(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>
                 [0.0, 0.0]
             };
             let sc = if args.scale == 0.0 { 1.0 } else { args.scale };
-            doc.edit_sketches(|sketches, _, alloc| {
+            doc.edit_sketches(|sketches, alloc, _| {
                 let eid = SketchEntityId(alloc.allocate()?);
                 sketches
                     .place_block_instance(sk_id, eid, &args.definition, pt, 0.0, sc)
@@ -236,7 +236,7 @@ fn add_image(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> 
     let (eid, _) = ws
         .edit_part(id, "Add Sketch Image", |doc| {
             let sk_id = resolve_sketch_id(doc, args.sketch_index)?;
-            doc.edit_sketches(|sketches, params, alloc| {
+            doc.edit_spatial_sketches(|sketches, params, alloc| {
                 let eid = SketchEntityId(alloc.allocate()?);
                 let scale = params.units().working_scale();
                 let anc = args.anchor.as_deref().unwrap_or_default();

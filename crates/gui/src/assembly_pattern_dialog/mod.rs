@@ -281,6 +281,7 @@ impl AssemblyPatternDialog {
         let mut cancel_requested = false;
         let mut commit_requested = false;
         Self::dockable_window(ui, title, &mut keep_open).build(|| {
+            crate::accessibility::record_dialog(ui, title);
             self.draw_contents(ui, &mut commit_requested, &mut cancel_requested);
         });
         if commit_requested {

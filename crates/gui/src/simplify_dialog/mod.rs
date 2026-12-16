@@ -335,6 +335,7 @@ impl SimplifyDialog {
             let _border = crate::theme::property_window_border(ui);
             let mut keep_open = true;
             Self::dockable_window(ui, "Simplify", &mut keep_open).build(|| {
+                crate::accessibility::record_dialog(ui, "Simplify");
                 crate::theme::floating_property_shadow(ui);
                 let _spacing = ui.push_style_var(imgui::StyleVar::ItemSpacing([6.0, 2.5]));
                 let _padding = ui.push_style_var(imgui::StyleVar::FramePadding([5.0, 2.0]));
@@ -369,6 +370,7 @@ impl SimplifyDialog {
             })
             .unwrap_or("Simplify");
         Self::dockable_window(ui, "Simplify", &mut keep_open).build(|| {
+            crate::accessibility::record_dialog(ui, title);
             crate::theme::floating_property_shadow(ui);
             let _spacing = ui.push_style_var(imgui::StyleVar::ItemSpacing([6.0, 2.5]));
             let _padding = ui.push_style_var(imgui::StyleVar::FramePadding([5.0, 2.0]));

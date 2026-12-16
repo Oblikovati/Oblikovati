@@ -156,6 +156,7 @@ impl BaseViewDialog {
         let mut open = true;
         let mut edited = false;
         Self::dockable_window(ui, "Drawing View", &mut open).build(|| {
+            crate::accessibility::record_dialog(ui, "Drawing View");
             if let Some(_tabs) = ui.tab_bar("##drawing-view-tabs") {
                 if let Some(_tab) = ui.tab_item("Component") {
                     edited |= self.component_tab(ui, state);
@@ -315,7 +316,7 @@ impl BaseViewDialog {
             GuiShellAction::CreateDrawingBaseView(Box::new(req.clone())).dispatchable(state)
         });
         let disabled = ui.begin_disabled(!enabled);
-        let confirm = crate::widget_abi::button(ui, "OK", [80., 0.])
+        let confirm = crate::accessibility::button(ui, "OK", [80., 0.], enabled)
             || (ui.is_window_focused() && ui.is_key_pressed_no_repeat(Key::Enter));
         drop(disabled);
         if enabled && confirm {
@@ -326,7 +327,7 @@ impl BaseViewDialog {
             }
         }
         ui.same_line();
-        if crate::widget_abi::button(ui, "Cancel", [80., 0.])
+        if crate::accessibility::button(ui, "Cancel", [80., 0.], true)
             || (!self.modals.needs_frame()
                 && ui.is_window_focused()
                 && ui.is_key_pressed_no_repeat(Key::Escape))

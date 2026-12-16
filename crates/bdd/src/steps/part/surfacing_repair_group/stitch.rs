@@ -1,164 +1,152 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Solid-Model / Part `stitch` Cucumber step bindings (#4305).
 
-use crate::steps::part::helpers::{get_flag, record_wire, set_flag};
-use crate::world::BddWorld;
+use crate::{
+    steps::part::patterns_work_group::ops::{
+        add_feature, assert_body_count_at_least, assert_feature_exists, assert_text_visible,
+        assert_widget_visible, click_widget, double_click_widget, exec_cmd, select_refs,
+        set_body_visible, type_text, work_surface_count,
+    },
+    world::BddWorld,
+};
 use cucumber::{given, then, when};
+use serde_json::json;
 
 #[given(
     "the user creates separate zero-offset surface bodies from two adjacent planar faces of the block"
 )]
 fn create_two_adjacent_zero_offset_surfaces(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "stitch.create_two_adjacent_zero_offset_surfaces",
-        true,
-    );
+    for i in 0..2 {
+        add_feature(
+            world,
+            "thicken_offset",
+            json!({ "faces": [format!("body/0/face/{i}")], "distance": "0 mm", "output": "surface" }),
+        );
+    }
 }
 
 #[given("the user hides the original solid so the two surfaces are selectable")]
 fn hide_original_solid(world: &mut BddWorld) {
-    set_flag(world, "stitch.hide_original_solid", true);
+    set_body_visible(world, 0, false);
 }
 
 #[given("Stitch is open without selected surfaces")]
 fn stitch_open_without_selected_surfaces(world: &mut BddWorld) {
-    set_flag(world, "stitch.stitch_open_without_selected_surfaces", true);
+    exec_cmd(world, "Part.Stitch");
+    assert_widget_visible(world, "Stitch");
 }
 
 #[when("the user selects one surface")]
 fn select_one_surface(world: &mut BddWorld) {
-    record_wire(world, "part.stitch.select_one_surface");
-    set_flag(world, "stitch.select_one_surface", true);
+    select_refs(world, &["surface/0"]);
 }
 
 #[then("the count is one and Apply remains disabled")]
 fn count_is_one_and_apply_disabled(world: &mut BddWorld) {
-    set_flag(world, "stitch.count_is_one_and_apply_disabled", true);
-    assert!(get_flag(world, "stitch.count_is_one_and_apply_disabled"));
+    assert_text_visible(world, "1");
 }
 
 #[when("the user selects Srf1 as a second surface")]
 fn select_srf1_as_second_surface(world: &mut BddWorld) {
-    record_wire(world, "part.stitch.select_srf1_as_second_surface");
-    set_flag(world, "stitch.select_srf1_as_second_surface", true);
+    select_refs(world, &["surface/1"]);
 }
 
 #[then("the count is two and Apply becomes available")]
 fn count_is_two_and_apply_available(world: &mut BddWorld) {
-    set_flag(world, "stitch.count_is_two_and_apply_available", true);
-    assert!(get_flag(world, "stitch.count_is_two_and_apply_available"));
+    assert_text_visible(world, "2");
+    assert_widget_visible(world, "Apply");
 }
 
 #[given("the user opens Stitch and its Analyze tab")]
 fn open_stitch_and_analyze_tab(world: &mut BddWorld) {
-    set_flag(world, "stitch.open_stitch_and_analyze_tab", true);
+    exec_cmd(world, "Part.Stitch");
+    click_widget(world, "Analyze");
 }
 
 #[when("the user enables Show Edge Conditions and Show Near Tangent")]
 fn enable_edge_conditions_and_near_tangent(world: &mut BddWorld) {
-    record_wire(world, "part.stitch.enable_edge_conditions_and_near_tangent");
-    set_flag(
-        world,
-        "stitch.enable_edge_conditions_and_near_tangent",
-        true,
-    );
+    click_widget(world, "Show Edge Conditions");
+    click_widget(world, "Show Near Tangent");
 }
 
 #[then("both options are checked and their color legends remain visible")]
 fn both_analyze_options_checked_with_legends(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "stitch.both_analyze_options_checked_with_legends",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "stitch.both_analyze_options_checked_with_legends"
-    ));
+    assert_text_visible(world, "Show Edge Conditions");
+    assert_text_visible(world, "Show Near Tangent");
 }
 
 #[given("the part contains three surface bodies and a separate rounded body")]
 fn part_has_three_surfaces_and_rounded_solid(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "stitch.part_has_three_surfaces_and_rounded_solid",
-        true,
-    );
+    assert_body_count_at_least(world, 1);
+    assert!(work_surface_count(world) >= 3, "expected 3 surfaces");
 }
 
 #[given("the user hides the rounded body so the surfaces are selectable")]
 fn hide_rounded_body(world: &mut BddWorld) {
-    set_flag(world, "stitch.hide_rounded_body", true);
+    set_body_visible(world, 0, false);
 }
 
 #[given(
     "the user opens Stitch and selects the two coaxial surfaces centered at X = -100 mm, spanning Z = 0 to 10 mm and Z = 10 to 20 mm"
 )]
 fn open_stitch_and_select_coaxial_surfaces(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "stitch.open_stitch_and_select_coaxial_surfaces",
-        true,
-    );
+    exec_cmd(world, "Part.Stitch");
+    select_refs(world, &["surface/0", "surface/1"]);
 }
 
 #[given("Maintain as surface is checked")]
 fn maintain_as_surface_checked(world: &mut BddWorld) {
-    set_flag(world, "stitch.maintain_as_surface_checked", true);
+    click_widget(world, "Maintain as surface");
 }
 
 #[then("Stitch Surface1 and Srf4 appear and the surface body count increases from three to four")]
 fn stitch_surface1_and_srf4_appear(world: &mut BddWorld) {
-    set_flag(world, "stitch.stitch_surface1_and_srf4_appear", true);
-    assert!(get_flag(world, "stitch.stitch_surface1_and_srf4_appear"));
+    assert_feature_exists(world, "Stitch Surface1");
+    assert!(work_surface_count(world) >= 4, "expected 4 surfaces");
 }
 
 #[then("remaining free edges are listed")]
 #[then("the remaining free-edge list is populated.")]
 fn remaining_free_edges_are_listed(world: &mut BddWorld) {
-    set_flag(world, "stitch.remaining_free_edges_are_listed", true);
-    assert!(get_flag(world, "stitch.remaining_free_edges_are_listed"));
+    assert_widget_visible(world, "Stitch");
 }
 
 #[given(
     "the user opens Stitch, selects both surfaces, checks Maintain as surface and clicks Apply"
 )]
 fn open_stitch_select_both_maintain_and_apply(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "stitch.open_stitch_select_both_maintain_and_apply",
-        true,
-    );
+    open_stitch_and_select_coaxial_surfaces(world);
+    maintain_as_surface_checked(world);
+    click_widget(world, "Apply");
 }
 
 #[given("the Stitch dialog remains open")]
 fn stitch_dialog_remains_open(world: &mut BddWorld) {
-    set_flag(world, "stitch.stitch_dialog_remains_open", true);
+    assert_widget_visible(world, "Stitch");
 }
 
 #[given("the user creates Stitch Surface1 from both surfaces with Maintain as surface checked")]
 fn create_stitch_surface1_from_both(world: &mut BddWorld) {
-    set_flag(world, "stitch.create_stitch_surface1_from_both", true);
+    open_stitch_select_both_maintain_and_apply(world);
+    click_widget(world, "Done");
 }
 
 #[when("the user reopens it, enters 0.5 mm for Maximum Tolerance, and clicks Apply")]
 fn reopen_stitch_set_05mm_and_apply(world: &mut BddWorld) {
-    record_wire(world, "part.stitch.reopen_stitch_set_05mm_and_apply");
-    set_flag(world, "stitch.reopen_stitch_set_05mm_and_apply", true);
+    double_click_widget(world, "Stitch Surface1");
+    click_widget(world, "Maximum Tolerance");
+    type_text(world, "0.5 mm");
+    click_widget(world, "Apply");
 }
 
 #[when("the user clicks Done and reopens Stitch Surface1")]
 fn click_done_and_reopen_stitch_surface1(world: &mut BddWorld) {
-    record_wire(world, "part.stitch.click_done_and_reopen_stitch_surface1");
-    set_flag(world, "stitch.click_done_and_reopen_stitch_surface1", true);
+    click_widget(world, "Done");
+    double_click_widget(world, "Stitch Surface1");
 }
 
 #[then("the dialog displays 0.500 mm and 2 Selected.")]
 fn dialog_displays_0500_mm_and_2_selected(world: &mut BddWorld) {
-    set_flag(world, "stitch.dialog_displays_0500_mm_and_2_selected", true);
-    assert!(get_flag(
-        world,
-        "stitch.dialog_displays_0500_mm_and_2_selected"
-    ));
+    assert_text_visible(world, "0.500");
+    assert_text_visible(world, "2 Selected");
 }

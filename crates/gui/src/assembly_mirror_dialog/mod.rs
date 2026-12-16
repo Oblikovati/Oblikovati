@@ -116,7 +116,7 @@ impl AssemblyMirrorDialog {
         let consumed = state
             .assembly_mirror_pick
             .as_ref()
-            .map_or(self.consumed_pick_seq, |pick| pick.seq);
+            .map_or(0, |pick| pick.seq);
         *self = Self {
             open: true,
             document: state.document,
@@ -355,7 +355,10 @@ impl AssemblyMirrorDialog {
         Self::dockable_window(ui, DIALOG_TITLE, &mut keep_open)
             .position(pos, Condition::FirstUseEver)
             .size(size, Condition::FirstUseEver)
-            .build(|| self.draw_body(ui, state, actions));
+            .build(|| {
+                crate::accessibility::record_dialog(ui, DIALOG_TITLE);
+                self.draw_body(ui, state, actions);
+            });
         if !keep_open && self.open {
             self.close(actions);
         }

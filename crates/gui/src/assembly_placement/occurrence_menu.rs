@@ -38,11 +38,7 @@ pub(crate) fn draw_occurrence_viewport_menu(
         .size(standard_size)
         .border(true)
         .build(|| {
-            if ui
-                .menu_item_config("Select Other...")
-                .enabled(can_select_other)
-                .build()
-            {
+            if crate::accessibility::menu_item_enabled(ui, "Select Other...", can_select_other) {
                 actions.push(GuiShellAction::BrowserChoice {
                     document,
                     choice: GuiBrowserChoice::SelectOtherOpen,
@@ -50,33 +46,29 @@ pub(crate) fn draw_occurrence_viewport_menu(
                 ui.close_current_popup();
             }
             ui.separator();
-            let _ = ui.menu_item("Open File Location");
-            let _ = ui.menu_item("Copy File Path");
-            let _ = ui.menu_item("Delete");
+            let _ = crate::accessibility::menu_item(ui, "Open File Location");
+            let _ = crate::accessibility::menu_item(ui, "Copy File Path");
+            let _ = crate::accessibility::menu_item(ui, "Delete");
             ui.separator();
             if let Some(occ) = selected_occ.as_ref() {
                 let free_move =
                     GuiShellAction::AssemblyPlacement(crate::GuiAssemblyPlacementAction::FreeMove(
                         crate::GuiAssemblyFreeMoveAction::StartForOccurrence(occ.path.clone()),
                     ));
-                if ui
-                    .menu_item_config("Free Move")
-                    .enabled(free_move.enabled(state))
-                    .build()
-                {
+                if crate::accessibility::menu_item_enabled(
+                    ui,
+                    "Free Move",
+                    free_move.enabled(state),
+                ) {
                     actions.push(free_move);
                 }
             } else {
-                let _ = ui.menu_item("Free Move");
+                let _ = crate::accessibility::menu_item(ui, "Free Move");
             }
-            let _ = ui.menu_item("Free Rotate");
-            let _ = ui.menu_item("Representation");
+            let _ = crate::accessibility::menu_item(ui, "Free Rotate");
+            let _ = crate::accessibility::menu_item(ui, "Representation");
             if let Some(occ) = selected_occ.as_ref() {
-                if ui
-                    .menu_item_config("Visibility")
-                    .selected(!occ.hidden)
-                    .build()
-                {
+                if crate::accessibility::menu_item_selected(ui, "Visibility", !occ.hidden) {
                     actions.push(GuiShellAction::BrowserChoice {
                         document,
                         choice: GuiBrowserChoice::SetOccurrenceVisible {
@@ -85,11 +77,7 @@ pub(crate) fn draw_occurrence_viewport_menu(
                         },
                     });
                 }
-                if ui
-                    .menu_item_config("Grounded")
-                    .selected(occ.grounded)
-                    .build()
-                {
+                if crate::accessibility::menu_item_selected(ui, "Grounded", occ.grounded) {
                     actions.push(GuiShellAction::BrowserChoice {
                         document,
                         choice: GuiBrowserChoice::SetOccurrenceGrounded {
@@ -98,11 +86,7 @@ pub(crate) fn draw_occurrence_viewport_menu(
                         },
                     });
                 }
-                if ui
-                    .menu_item_config("Enabled")
-                    .selected(!occ.disabled)
-                    .build()
-                {
+                if crate::accessibility::menu_item_selected(ui, "Enabled", !occ.disabled) {
                     actions.push(GuiShellAction::BrowserChoice {
                         document,
                         choice: GuiBrowserChoice::SetOccurrenceEnabled {
@@ -111,11 +95,7 @@ pub(crate) fn draw_occurrence_viewport_menu(
                         },
                     });
                 }
-                if ui
-                    .menu_item_config("Suppress")
-                    .selected(occ.suppressed)
-                    .build()
-                {
+                if crate::accessibility::menu_item_selected(ui, "Suppress", occ.suppressed) {
                     actions.push(GuiShellAction::BrowserChoice {
                         document,
                         choice: GuiBrowserChoice::SetOccurrenceSuppressed {
@@ -126,15 +106,15 @@ pub(crate) fn draw_occurrence_viewport_menu(
                 }
             }
             ui.separator();
-            let _ = ui.menu_item("Instance Properties");
-            if ui
-                .menu_item_config("iProperties")
-                .enabled(GuiShellAction::OpenIProperties.enabled(state))
-                .build()
-            {
+            let _ = crate::accessibility::menu_item(ui, "Instance Properties");
+            if crate::accessibility::menu_item_enabled(
+                ui,
+                "iProperties",
+                GuiShellAction::OpenIProperties.enabled(state),
+            ) {
                 actions.push(GuiShellAction::OpenIProperties);
             }
-            let _ = ui.menu_item("AEC Properties");
+            let _ = crate::accessibility::menu_item(ui, "AEC Properties");
         });
 
     let spacing = ui.clone_style().item_spacing[1];
@@ -174,7 +154,10 @@ fn draw_occurrence_radial_ring(
         let px = (cx + dx * rx - bw * 0.5).max(origin[0]);
         let py = (cy + dy * ry - bh * 0.5).max(origin[1]);
         ui.set_cursor_pos([px, py]);
-        if ui.button(label) {
+        let clicked = ui.button(label);
+        let enabled = label != "Undo" || GuiShellAction::Undo.enabled(state);
+        crate::accessibility::record_button(ui, label, enabled);
+        if clicked {
             match label {
                 "Measure" => {
                     actions.push(GuiShellAction::Inspect(GuiInspectAction::StartMeasure));
@@ -249,7 +232,9 @@ fn draw_select_other_body(
     ui.text_disabled("Select Other");
     ui.same_line();
     let toggle_label = format!("{active_label} v##select-other-toggle");
-    if ui.button(&toggle_label) {
+    let toggled = ui.button(&toggle_label);
+    crate::accessibility::record_button(ui, &toggle_label, true);
+    if toggled {
         actions.push(GuiShellAction::BrowserChoice {
             document,
             choice: GuiBrowserChoice::SelectOtherToggleList,
@@ -260,7 +245,9 @@ fn draw_select_other_body(
         for (index, (name, path)) in select_other.candidates.iter().enumerate() {
             let selected = index == select_other.active_index;
             let row_label = format!("{name}##select-other-candidate-{index}");
-            if ui.selectable_config(&row_label).selected(selected).build() {
+            let chosen = ui.selectable_config(&row_label).selected(selected).build();
+            crate::accessibility::record_list_item(ui, name, true);
+            if chosen {
                 actions.push(GuiShellAction::BrowserChoice {
                     document,
                     choice: GuiBrowserChoice::SelectOtherChoose(path.clone()),

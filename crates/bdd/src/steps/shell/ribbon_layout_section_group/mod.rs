@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Application / Shell Cucumber step modules for ribbon layout and section view (#4307).
 
+mod common;
 mod ribbon_display_a;
 mod ribbon_display_b;
 mod ribbon_display_c;

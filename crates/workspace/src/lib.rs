@@ -12,6 +12,7 @@ mod project;
 mod propagation;
 mod selection;
 mod session;
+mod shell_state;
 mod types;
 mod update_slice;
 mod wire_extensions;

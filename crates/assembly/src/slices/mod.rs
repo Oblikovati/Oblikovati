@@ -6,10 +6,12 @@ mod specs_ext;
 use specs_ext::{GROUND_SPEC, TRANSFORM_SPEC};
 mod tool;
 mod wire;
+mod wire_derive;
 mod wire_occurrences;
 mod wire_parity;
 mod wire_patterns;
 mod wire_relations;
+mod wire_relations_extra;
 mod wire_relations_health;
 pub(crate) mod wire_reps;
 
@@ -23,10 +25,9 @@ use crate::{
 use oblikovati_api::{
     types::{LARGE_ICON_BUTTON, SMALL_ICON_BUTTON},
     wire::{
-        METHOD_ASSEMBLY_GROUND, METHOD_ASSEMBLY_OCCURRENCES, METHOD_ASSEMBLY_PLACE,
-        METHOD_ASSEMBLY_PLACE_BY_DEFINITION, METHOD_ASSEMBLY_PLACE_BY_DEFINITION_BATCH,
-        METHOD_ASSEMBLY_REMOVE, METHOD_ASSEMBLY_REPLACE, METHOD_ASSEMBLY_SUPPRESS,
-        METHOD_ASSEMBLY_TRANSFORM,
+        METHOD_ASSEMBLY_OCCURRENCES, METHOD_ASSEMBLY_PLACE, METHOD_ASSEMBLY_PLACE_BY_DEFINITION,
+        METHOD_ASSEMBLY_PLACE_BY_DEFINITION_BATCH, METHOD_ASSEMBLY_REMOVE, METHOD_ASSEMBLY_REPLACE,
+        METHOD_ASSEMBLY_SUPPRESS,
     },
 };
 use oblikovati_command_core::{

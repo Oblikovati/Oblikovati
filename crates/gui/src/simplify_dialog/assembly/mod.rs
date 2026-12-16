@@ -10,7 +10,6 @@ use crate::feature_properties::draw_properties_header;
 use crate::icons::GuiRibbonIcons;
 use crate::simplify_dialog::types::GuiSimplifyAction;
 use crate::simplify_dialog::{format_mm, parse_length_cm};
-use crate::widget_abi;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use oblikovati_api::types::DOCUMENT_ASSEMBLY;
@@ -386,8 +385,13 @@ impl AssemblySimplifyDialogState {
     ) {
         if self.save_required_open {
             ui.text_wrapped("The assembly must be saved before the Simplify operation.");
+            crate::accessibility::record_list_item(
+                ui,
+                "The assembly must be saved before the Simplify operation.",
+                true,
+            );
             ui.spacing();
-            if widget_abi::button(ui, "OK##asm-simplify-save-ok", [84.0, 24.0]) {
+            if crate::accessibility::button(ui, "OK##asm-simplify-save-ok", [84.0, 24.0], true) {
                 self.save_required_open = false;
                 self.document = None;
             }

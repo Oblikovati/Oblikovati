@@ -13,6 +13,7 @@ mod model_state_table_params;
 mod model_states_core;
 mod model_states_features;
 mod model_states_params;
+mod ops;
 mod origin_rows;
 mod panes;
 mod part_views;

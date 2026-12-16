@@ -8,8 +8,8 @@ use super::{
         set_suppress, set_use_resting, set_value_text,
     },
     actions_drive::{
-        other_half_last, repeat_constraint_last, set_suppressed_last, toggle_lock_rotation_last,
-        toggle_suppress_last, toggle_visibility_last,
+        other_half_last, repeat_constraint_last, toggle_lock_rotation_last, toggle_suppress_last,
+        toggle_visibility_last,
     },
 };
 use crate::world::BddWorld;
@@ -133,6 +133,11 @@ fn when_edit_angle_0(world: &mut BddWorld) {
     set_value_text(world, "0 deg");
 }
 
+#[when("the user acknowledges the warning")]
+fn when_acknowledge_warning_only(world: &mut BddWorld) {
+    acknowledge_warning(world);
+}
+
 #[when("the user acknowledges the warning and replaces the selected Angle with 40 degrees")]
 fn when_ack_and_angle_40(world: &mut BddWorld) {
     acknowledge_warning(world);
@@ -230,13 +235,9 @@ fn when_clear_suppress_ok(world: &mut BddWorld) {
 #[when("the user chooses Suppress from its browser context menu")]
 #[when("the user chooses Suppress from the constraint browser context menu")]
 #[when("the user chooses Suppress from the Angle relationship context menu")]
+#[when("the user chooses Suppress again to restore the constraint")]
 fn when_suppress_browser(world: &mut BddWorld) {
     toggle_suppress_last(world);
-}
-
-#[when("the user chooses Suppress again to restore the constraint")]
-fn when_unsuppress_browser(world: &mut BddWorld) {
-    set_suppressed_last(world, false);
 }
 
 #[when("the user chooses Lock Rotation from its browser context menu")]

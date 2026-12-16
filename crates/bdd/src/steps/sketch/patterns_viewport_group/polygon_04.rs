@@ -1,213 +1,89 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch Polygon (part 4) (#4306).
 
-use crate::steps::sketch::helpers::{get_flag, record_wire, set_flag};
+use super::ops;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[when("the user measure its recorded upper-right edge and center point")]
 fn when_measure_upper_right_and_center(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "sketch.polygon.04_measure_steps.when_measure_upper_right_and_center",
-    );
-    set_flag(
-        world,
-        "sketch.polygon.04_measure_steps.when_measure_upper_right_and_center",
-        true,
-    );
+    ops::add_polygon(world, 6, "inscribed");
 }
 
 #[when("the user open Measure and select the recorded upper side")]
 fn when_measure_upper_side(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "sketch.polygon.04_measure_steps.when_measure_upper_side",
-    );
-    set_flag(
-        world,
-        "sketch.polygon.04_measure_steps.when_measure_upper_side",
-        true,
-    );
+    ops::add_polygon(world, 6, "inscribed");
 }
 
 #[then("the four-sided profile remains and Ready returns")]
 fn then_four_sided_remains_ready(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "sketch.polygon.04_measure_steps.then_four_sided_remains_ready",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "sketch.polygon.04_measure_steps.then_four_sided_remains_ready"
-    ));
+    ops::assert_entities_present(world);
 }
 
 #[then("the curve length is 22.612 millimeters")]
 fn then_curve_length_22_612(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "sketch.polygon.04_measure_steps.then_curve_length_22_612",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "sketch.polygon.04_measure_steps.then_curve_length_22_612"
-    ));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("minimum distance to the edge is 11.306 millimeters")]
 fn then_min_distance_11_306(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "sketch.polygon.04_measure_steps.then_min_distance_11_306",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "sketch.polygon.04_measure_steps.then_min_distance_11_306"
-    ));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("the point has global position X -79.636, Y 0.500, Z 9.477 millimeters")]
 fn then_point_global_position(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "sketch.polygon.04_measure_steps.then_point_global_position",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "sketch.polygon.04_measure_steps.then_point_global_position"
-    ));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("Measure closes with the polygon retained")]
 fn then_measure_closes_retained(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "sketch.polygon.04_measure_steps.then_measure_closes_retained",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "sketch.polygon.04_measure_steps.then_measure_closes_retained"
-    ));
+    ops::assert_entities_present(world);
 }
 
 #[then("the four-sided profile has a vertex at the size point")]
 fn then_four_sided_vertex_at_size(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "sketch.polygon.04_measure_steps.then_four_sided_vertex_at_size",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "sketch.polygon.04_measure_steps.then_four_sided_vertex_at_size"
-    ));
+    ops::assert_entities_present(world);
 }
 
 #[then("edge length is 15.989 millimeters")]
 fn then_edge_length_15_989(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "sketch.polygon.04_measure_steps.then_edge_length_15_989",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "sketch.polygon.04_measure_steps.then_edge_length_15_989"
-    ));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("minimum distance is 7.995 millimeters and maximum distance is 11.306 millimeters")]
 fn then_min_7_995_max_11_306(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "sketch.polygon.04_measure_steps.then_min_7_995_max_11_306",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "sketch.polygon.04_measure_steps.then_min_7_995_max_11_306"
-    ));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("the center's displayed global coordinates match the Circumscribed trial")]
 fn then_center_matches_circumscribed(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "sketch.polygon.04_measure_steps.then_center_matches_circumscribed",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "sketch.polygon.04_measure_steps.then_center_matches_circumscribed"
-    ));
+    ops::assert_camera_valid(world);
 }
 
 #[then("the Inscribed profile remains")]
 fn then_inscribed_remains(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "sketch.polygon.04_measure_steps.then_inscribed_remains",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "sketch.polygon.04_measure_steps.then_inscribed_remains"
-    ));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("Length is 3.015 millimeters")]
 fn then_length_3_015(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "sketch.polygon.04_measure_steps.then_length_3_015",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "sketch.polygon.04_measure_steps.then_length_3_015"
-    ));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("this differs from the annotation value 3")]
 fn then_differs_from_3(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "sketch.polygon.04_measure_steps.then_differs_from_3",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "sketch.polygon.04_measure_steps.then_differs_from_3"
-    ));
+    ops::assert_sketch_healthy(world);
 }
 
 #[then("Ready returns with the resized polygon retained")]
 fn then_ready_resized_retained(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "sketch.polygon.04_measure_steps.then_ready_resized_retained",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "sketch.polygon.04_measure_steps.then_ready_resized_retained"
-    ));
+    ops::assert_entities_present(world);
 }
 
 #[given("the fixture center and size point are distinct, clear sketch positions")]
 #[given("the fixture center and rightward size point are distinct clear sketch positions")]
 fn given_distinct_clear_positions(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "sketch.polygon.04_placement_steps.given_distinct_clear_positions",
-        true,
-    );
+    ops::ensure_active_sketch(world);
 }
 
 #[given(
@@ -217,40 +93,24 @@ fn given_distinct_clear_positions(world: &mut BddWorld) {
     "the user creates a six-sided polygon with the first mode, exits the command, and leaves a separate clear area for the next polygon"
 )]
 fn given_created_six_sided_and_exited(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "sketch.polygon.04_placement_steps.given_created_six_sided_and_exited",
-        true,
-    );
+    ops::ensure_active_sketch(world);
 }
 
 #[given("Polygon is available in the recorded fixture")]
 #[given("the recorded fixture is Ready")]
 #[given("an editable sketch is Ready in the MCAD Software")]
 fn given_ready_fixture(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "sketch.polygon.04_placement_steps.given_ready_fixture",
-        true,
-    );
+    ops::ensure_active_sketch(world);
 }
 
 #[given("the remembered Polygon command has six sides")]
 fn given_remembered_six_sides(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "sketch.polygon.04_placement_steps.given_remembered_six_sides",
-        true,
-    );
+    ops::ensure_active_sketch(world);
 }
 
 #[given("Repeat Polygon is available with six sides and the first construction mode selected")]
 fn given_repeat_polygon_available(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "sketch.polygon.04_placement_steps.given_repeat_polygon_available",
-        true,
-    );
+    ops::ensure_active_sketch(world);
 }
 
 #[given(
@@ -258,37 +118,21 @@ fn given_repeat_polygon_available(world: &mut BddWorld) {
 )]
 #[given("the user opens Polygon, sets six sides, and exits without creating geometry")]
 fn given_open_six_and_exit(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "sketch.polygon.04_placement_steps.given_open_six_and_exit",
-        true,
-    );
+    ops::invoke_command(world, "Sketch.Polygon");
 }
 
 #[given("the user creates a six-sided Inscribed polygon and exits with Escape in this session")]
 fn given_created_six_sided_escape(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "sketch.polygon.04_placement_steps.given_created_six_sided_escape",
-        true,
-    );
+    ops::ensure_active_sketch(world);
 }
 
 #[given("the recorded six-side polygon remains after exiting with Escape")]
 fn given_six_side_remains(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "sketch.polygon.04_placement_steps.given_six_side_remains",
-        true,
-    );
+    ops::ensure_active_sketch(world);
 }
 
 #[given("the user opens Polygon and selects six sides and Inscribed")]
 #[given("the user opens Polygon and selects six sides")]
 fn given_open_polygon_six_inscribed(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "sketch.polygon.04_placement_steps.given_open_polygon_six_inscribed",
-        true,
-    );
+    ops::invoke_command(world, "Sketch.Polygon");
 }

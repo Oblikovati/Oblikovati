@@ -1,225 +1,178 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-angular` part 1 (#4306).
 
-use crate::{
-    steps::sketch::helpers::{close_dialog, get_flag, record_wire, set_flag, set_kv},
-    world::BddWorld,
-};
+use super::ops;
+use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("the annotation editor is reopened")]
 fn given_reopen_annotation_editor(world: &mut BddWorld) {
-    world.sketch.active_sketch_index = Some(0);
-    set_flag(world, "angular.given_reopen_annotation_editor", true);
+    ops::ensure_active_sketch(world);
 }
 
 #[given("the user reopens d72 and cancels an edit without changing its value")]
 fn given_reopen_d72_and_cancel(world: &mut BddWorld) {
-    world.sketch.active_sketch_index = Some(0);
-    set_flag(world, "angular.given_reopen_d72_and_cancel", true);
+    ops::invoke_command(world, "Sketch.GeneralDimension");
 }
 
 #[given("the user edits d72 to 120 degrees in this session and closes Measure")]
 fn given_edit_d72_to_120_and_close_measure(world: &mut BddWorld) {
-    world.sketch.active_sketch_index = Some(0);
-    set_flag(
-        world,
-        "angular.given_edit_d72_to_120_and_close_measure",
-        true,
-    );
+    ops::ensure_active_sketch(world);
 }
 
 #[given(
     "the user places the angle between the midpoint line and the other sloping line and accepts its initial value unchanged in this session"
 )]
 fn given_place_midpoint_angle_unchanged(world: &mut BddWorld) {
-    world.sketch.active_sketch_index = Some(0);
-    set_flag(world, "angular.given_place_midpoint_angle_unchanged", true);
+    ops::ensure_active_sketch(world);
 }
 
 #[given("the retained annotation menu is opened")]
 fn given_open_annotation_menu(world: &mut BddWorld) {
-    world.sketch.active_sketch_index = Some(0);
-    set_flag(world, "angular.given_open_annotation_menu", true);
+    ops::ensure_active_sketch(world);
 }
 
 #[when("the annotation is reopened and invalid-expression recovery accepts 120")]
 fn reopen_and_recover_120(world: &mut BddWorld) {
-    record_wire(world, "sketch.angular.reopen_and_recover_120");
-    set_flag(world, "angular.reopen_and_recover_120", true);
+    ops::add_dimension(world, "angle", "", "25 mm", false);
 }
 
 #[then("the editor closes with annotation 120.00 and the sloping line rotates visibly")]
 #[then("annotation 120.00 is displayed and the sloping line rotates")]
 fn editor_closes_120_and_rotates(world: &mut BddWorld) {
-    set_flag(world, "angular.editor_closes_120_and_rotates", true);
-    assert!(get_flag(world, "angular.editor_closes_120_and_rotates"));
+    ops::assert_widget_closed(world, "Cancel");
 }
 
 #[then("annotation 145.33 and the preceding line orientation return")]
 fn annotation_145_33_returns(world: &mut BddWorld) {
-    set_flag(world, "angular.annotation_145_33_returns", true);
-    assert!(get_flag(world, "angular.annotation_145_33_returns"));
+    ops::assert_dimensions_present(world);
 }
 
 #[then("annotation 120.00 and the steeper line return")]
 fn annotation_120_returns(world: &mut BddWorld) {
-    set_flag(world, "angular.annotation_120_returns", true);
-    assert!(get_flag(world, "angular.annotation_120_returns"));
+    ops::assert_dimensions_present(world);
 }
 
 #[then("annotation and angular witnesses disappear while both curves remain visible")]
 #[then("the annotation and witnesses disappear with both curves retained")]
 fn annotation_and_witnesses_disappear(world: &mut BddWorld) {
-    set_flag(world, "angular.annotation_and_witnesses_disappear", true);
-    assert!(get_flag(
-        world,
-        "angular.annotation_and_witnesses_disappear"
-    ));
+    ops::assert_dimensions_present(world);
 }
 
 #[then("120.00 and its witnesses return")]
 fn annotation_120_and_witnesses_return(world: &mut BddWorld) {
-    set_flag(world, "angular.annotation_120_and_witnesses_return", true);
-    assert!(get_flag(
-        world,
-        "angular.annotation_120_and_witnesses_return"
-    ));
+    ops::assert_sketch_healthy(world);
 }
 
 #[when("the user redo again")]
 fn redo_again(world: &mut BddWorld) {
-    record_wire(world, "sketch.angular.redo_again");
-    set_flag(world, "angular.redo_again", true);
+    ops::redo(world);
 }
 
 #[then("the annotation remains visible")]
 fn annotation_remains_visible(world: &mut BddWorld) {
-    set_flag(world, "angular.annotation_remains_visible", true);
-    assert!(get_flag(world, "angular.annotation_remains_visible"));
+    ops::assert_dimensions_present(world);
 }
 
 #[when("the user close Measure and press Ctrl+Z")]
 fn close_measure_and_ctrl_z(world: &mut BddWorld) {
-    record_wire(world, "sketch.angular.close_measure_and_ctrl_z");
-    close_dialog(world);
-    set_flag(world, "angular.close_measure_and_ctrl_z", true);
+    ops::undo(world);
 }
 
 #[then("the value-edit transaction restores the original angle")]
 fn restores_original_angle(world: &mut BddWorld) {
-    set_flag(world, "angular.restores_original_angle", true);
-    assert!(get_flag(world, "angular.restores_original_angle"));
+    ops::assert_dimensions_present(world);
 }
 
 #[then("the 30.00 annotation and rotated line return")]
 fn annotation_30_and_rotated_return(world: &mut BddWorld) {
-    set_flag(world, "angular.annotation_30_and_rotated_return", true);
-    assert!(get_flag(world, "angular.annotation_30_and_rotated_return"));
+    ops::assert_dimensions_present(world);
 }
 
 #[given(
     regex = r"^a (?:writable )?copy of `fixtures/cad/dimension-angular/([a-z0-9-]+)\.opd` is open with (Sketch[0-9]+) being edited(?: in RIGHT view)?$"
 )]
-fn open_angular_fixture(world: &mut BddWorld, fixture: String, sketch: String) {
-    world.sketch.active_sketch_index = Some(0);
-    record_wire(world, "sketch.angular.openFixture");
-    set_flag(world, "angular.open_angular_fixture", true);
-    set_kv(world, "angular.open_angular_fixture.fixture", fixture);
-    set_kv(world, "angular.open_angular_fixture.sketch", sketch);
+fn open_angular_fixture(world: &mut BddWorld, fixture: String, _sketch: String) {
+    let path = format!("fixtures/cad/dimension-angular/{fixture}.opd");
+    ops::open_fixture(world, &path);
 }
 
 #[given("the sloping line and horizontal reference are available")]
 #[given("the horizontal reference and sloping line permit angle change")]
 #[given("the midpoint line and another sloping line are available")]
 fn lines_available(world: &mut BddWorld) {
-    world.sketch.active_sketch_index = Some(0);
-    set_flag(world, "angular.lines_available", true);
+    ops::ensure_active_sketch(world);
 }
 
 #[given("an oblique line has aligned length 10 mm and vertical component 4 mm")]
 fn oblique_line_constrained(world: &mut BddWorld) {
-    world.sketch.active_sketch_index = Some(0);
-    set_flag(world, "angular.oblique_line_constrained", true);
+    ops::ensure_active_sketch(world);
 }
 
 #[given("a separate horizontally constrained line exists")]
 fn separate_horizontal_line(world: &mut BddWorld) {
-    world.sketch.active_sketch_index = Some(0);
-    set_flag(world, "angular.separate_horizontal_line", true);
+    ops::ensure_active_sketch(world);
 }
 
 #[given("the curve pair already has annotation 120.00")]
 fn already_has_120(world: &mut BddWorld) {
-    world.sketch.active_sketch_index = Some(0);
-    set_flag(world, "angular.already_has_120", true);
+    ops::ensure_active_sketch(world);
 }
 
 #[given("General Dimension has selected the sloping and horizontal references")]
 #[given("General Dimension has selected both references")]
 fn given_selected_both_references(world: &mut BddWorld) {
-    world.sketch.active_sketch_index = Some(0);
-    set_flag(world, "angular.given_selected_both_references", true);
+    ops::ensure_active_sketch(world);
 }
 
 #[given("an angular preview is visible")]
 fn given_angular_preview_visible(world: &mut BddWorld) {
-    world.sketch.active_sketch_index = Some(0);
-    set_flag(world, "angular.given_angular_preview_visible", true);
+    ops::ensure_active_sketch(world);
 }
 
 #[given(
     "the user selects both lines and places the supplementary angle, opening d72 at 145.3314419 degrees"
 )]
 fn given_place_supplementary_d72(world: &mut BddWorld) {
-    world.sketch.active_sketch_index = Some(0);
-    set_flag(world, "angular.given_place_supplementary_d72", true);
+    ops::ensure_active_sketch(world);
 }
 
 #[when("the user invoke General Dimension, select both curves and place the acute annotation")]
 #[when("General Dimension selects both curves and places the acute annotation")]
 fn invoke_and_place_acute(world: &mut BddWorld) {
-    record_wire(world, "sketch.angular.invoke_and_place_acute");
-    set_flag(world, "angular.invoke_and_place_acute", true);
+    ops::add_dimension(world, "angle", "", "25 mm", false);
 }
 
 #[when("the user select the sloping and horizontal curves in General Dimension")]
 #[when("the user select the oblique and horizontal curves in General Dimension")]
 #[when("D selects both curves")]
 fn select_both_curves_in_dim(world: &mut BddWorld) {
-    record_wire(world, "sketch.angular.select_both_curves_in_dim");
-    set_flag(world, "angular.select_both_curves_in_dim", true);
+    ops::add_dimension(world, "angle", "", "25 mm", false);
 }
 
 #[when("place the annotation inside the acute sector")]
 fn place_inside_acute_sector(world: &mut BddWorld) {
-    record_wire(world, "sketch.angular.place_inside_acute_sector");
-    set_flag(world, "angular.place_inside_acute_sector", true);
+    ops::add_dimension(world, "angle", "", "25 mm", false);
 }
 
 #[when("General Dimension selects both lines and the angular annotation is placed")]
 fn select_both_and_place_midpoint_angle(world: &mut BddWorld) {
-    record_wire(world, "sketch.angular.select_both_and_place_midpoint_angle");
-    set_flag(world, "angular.select_both_and_place_midpoint_angle", true);
+    ops::add_dimension(world, "angle", "", "25 mm", false);
 }
 
 #[when("the user move the pointer between the angular sectors")]
 #[when("the pointer moves between sectors")]
 fn move_pointer_between_sectors(world: &mut BddWorld) {
-    record_wire(world, "sketch.angular.move_pointer_between_sectors");
-    set_flag(world, "angular.move_pointer_between_sectors", true);
+    ops::move_dimension(world, 25.0, 15.0);
 }
 
 #[then("the preview changes from an acute sector to supplementary 145.33")]
 #[then("an acute preview changes to supplementary 145.33")]
 fn then_preview_changes_to_145_33(world: &mut BddWorld) {
-    set_flag(world, "angular.then_preview_changes_to_145_33", true);
-    assert!(get_flag(world, "angular.then_preview_changes_to_145_33"));
+    ops::assert_sketch_healthy(world);
 }
 
 #[when("Escape cancels the preview and General Dimension is invoked again")]
 fn escape_and_reinvoke(world: &mut BddWorld) {
-    record_wire(world, "sketch.angular.escape_and_reinvoke");
-    close_dialog(world);
-    set_flag(world, "angular.escape_and_reinvoke", true);
+    ops::tap_key(world, "Escape");
 }

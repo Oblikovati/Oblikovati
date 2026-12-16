@@ -107,6 +107,7 @@ impl LeaderFormatTextDialog {
             )
             .begin();
         if let Some(_win) = _token {
+            crate::accessibility::record_dialog(ui, LEADER_FORMAT_TEXT_WINDOW);
             self.draw_toolbar(ui);
             ui.separator();
             if std::mem::take(&mut self.focus_input) {
@@ -114,15 +115,16 @@ impl LeaderFormatTextDialog {
             }
             ui.input_text_multiline("##leader-format-text-body", &mut self.text, [396.0, 92.0])
                 .build();
+            crate::accessibility::record_input(ui, "Format Text Body", true);
             ui.separator();
             let can_accept = !self.text.trim().is_empty();
             let disabled = ui.begin_disabled(!can_accept);
-            if ui.button("OK") {
+            if crate::accessibility::button(ui, "OK", [0., 0.], can_accept) {
                 outcome = Some(LeaderFormatOutcome::Accepted(self.text.clone()));
             }
             drop(disabled);
             ui.same_line();
-            if ui.button("Cancel")
+            if crate::accessibility::button(ui, "Cancel", [0., 0.], true)
                 || (!ui.io().want_capture_keyboard && ui.is_key_pressed(imgui::Key::Escape))
             {
                 outcome = Some(LeaderFormatOutcome::Cancelled);
@@ -167,26 +169,26 @@ pub(crate) fn draw_format_text_toolbar(
     target_text: Option<&mut String>,
 ) {
     ui.set_next_item_width(150.0);
-    ui.combo_simple_string("Preset", preset, &PRESETS);
+    crate::accessibility::combo_simple_string(ui, "Preset", preset, &PRESETS, true);
     ui.separator();
     ui.set_next_item_width(120.0);
-    ui.combo_simple_string("Font", font, &FONTS);
+    crate::accessibility::combo_simple_string(ui, "Font", font, &FONTS, true);
     ui.same_line();
     ui.set_next_item_width(85.0);
-    ui.combo_simple_string("Size", size, &SIZES);
-    ui.checkbox("Bold", bold);
+    crate::accessibility::combo_simple_string(ui, "Size", size, &SIZES, true);
+    crate::accessibility::checkbox(ui, "Bold", bold, true);
     ui.same_line();
-    ui.checkbox("Italic", italic);
+    crate::accessibility::checkbox(ui, "Italic", italic, true);
     ui.same_line();
-    ui.checkbox("Underline", underline);
+    crate::accessibility::checkbox(ui, "Underline", underline, true);
     ui.separator();
     ui.set_next_item_width(150.0);
-    ui.combo_simple_string("Type", prop_type, &PROP_TYPES);
+    crate::accessibility::combo_simple_string(ui, "Type", prop_type, &PROP_TYPES, true);
     ui.same_line();
     ui.set_next_item_width(95.0);
-    ui.combo_simple_string("Property", prop_name, &PROP_NAMES);
+    crate::accessibility::combo_simple_string(ui, "Property", prop_name, &PROP_NAMES, true);
     ui.same_line();
-    if ui.button("Add Parameter")
+    if crate::accessibility::button(ui, "Add Parameter", [0., 0.], true)
         && let Some(text) = target_text
     {
         let token = PROP_NAMES[*prop_name];

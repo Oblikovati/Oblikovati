@@ -4,7 +4,10 @@
 use crate::{
     assembly::AssemblyOccurrenceRecipe,
     document::AssemblyDocument,
-    slices::{wire_occurrences, wire_parity, wire_patterns, wire_relations, wire_reps},
+    slices::{
+        wire_derive, wire_occurrences, wire_parity, wire_patterns, wire_relations,
+        wire_relations_extra, wire_reps,
+    },
 };
 use oblikovati_api::wire::*;
 use oblikovati_foundation::DomainError;
@@ -22,22 +25,28 @@ pub const ASSEMBLY_COMMAND_METHODS: [&str; 8] = [
     METHOD_ASSEMBLY_PLACE_BY_DEFINITION_BATCH,
 ];
 
-/// Extended Assembly wire methods (virtual, state, options, copy/mirror, BOM, constraints,
-/// joints, patterns, assembly features, design/positional/LOD reps, contact sets, DS joints,
-/// and drive preview; #4302, #4308).
-pub const ASSEMBLY_EXTRA_METHODS: [&str; 94] = [
+/// Extended Assembly wire methods (virtual, state, options, copy/mirror, derive/shrinkwrap,
+/// BOM, constraints, joints, patterns, assembly features, design/positional/LOD reps, contact
+/// sets, DS joints, and drive preview; #4302, #4308).
+pub const ASSEMBLY_EXTRA_METHODS: [&str; 100] = [
     METHOD_ASSEMBLY_ADD_VIRTUAL,
     METHOD_ASSEMBLY_SET_VISIBLE,
     METHOD_ASSEMBLY_SET_OCCURRENCE_STATE,
     METHOD_ASSEMBLY_SET_FLEXIBLE,
     METHOD_ASSEMBLY_SET_FLEXIBLE_CHILD,
+    METHOD_ASSEMBLY_SUBSTITUTE,
     METHOD_ASSEMBLY_OPTIONS_GET,
     METHOD_ASSEMBLY_OPTIONS_SET,
     METHOD_ASSEMBLY_GET_END_OF_FEATURES,
     METHOD_ASSEMBLY_SET_END_OF_FEATURES,
     METHOD_ASSEMBLY_COPY,
     METHOD_ASSEMBLY_MIRROR,
-    METHOD_ASSEMBLY_SUBSTITUTE,
+    METHOD_ASSEMBLY_MIRROR_INTO_PART,
+    METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
+    METHOD_ASSEMBLY_DERIVE_CREATE,
+    METHOD_ASSEMBLY_DERIVE_STATUS,
+    METHOD_ASSEMBLY_DERIVE_UPDATE,
+    METHOD_ASSEMBLY_DERIVE_BREAK_LINK,
     METHOD_ASSEMBLY_SET_BOM_STRUCTURE,
     METHOD_ASSEMBLY_BOM_VIEW,
     METHOD_ASSEMBLY_BOM_EXPORT,
@@ -48,10 +57,10 @@ pub const ASSEMBLY_EXTRA_METHODS: [&str; 94] = [
     METHOD_ASSEMBLY_CONSTRAINTS_ADD_TANGENT,
     METHOD_ASSEMBLY_CONSTRAINTS_ADD_INSERT,
     METHOD_ASSEMBLY_CONSTRAINTS_ADD_SYMMETRY,
-    METHOD_ASSEMBLY_CONSTRAINTS_ADD_TRANSITIONAL,
     METHOD_ASSEMBLY_CONSTRAINTS_ADD_ROTATE_ROTATE,
     METHOD_ASSEMBLY_CONSTRAINTS_ADD_ROTATE_TRANSLATE,
     METHOD_ASSEMBLY_CONSTRAINTS_ADD_TRANSLATE_TRANSLATE,
+    METHOD_ASSEMBLY_CONSTRAINTS_ADD_TRANSITIONAL,
     METHOD_ASSEMBLY_CONSTRAINTS_ADD_CUSTOM,
     METHOD_ASSEMBLY_CONSTRAINTS_SNAP,
     METHOD_ASSEMBLY_CONSTRAINTS_DELETE,
@@ -70,6 +79,7 @@ pub const ASSEMBLY_EXTRA_METHODS: [&str; 94] = [
     METHOD_ASSEMBLY_JOINTS_SET_FLIP,
     METHOD_ASSEMBLY_JOINTS_SET_ORIGIN,
     METHOD_ASSEMBLY_JOINTS_SET_STATE,
+    METHOD_ASSEMBLY_DRIVE_PREVIEW,
     METHOD_ASSEMBLY_PATTERN_CREATE,
     METHOD_ASSEMBLY_PATTERN_LIST,
     METHOD_ASSEMBLY_PATTERN_DELETE,
@@ -119,7 +129,6 @@ pub const ASSEMBLY_EXTRA_METHODS: [&str; 94] = [
     METHOD_DS_JOINTS_DELETE,
     METHOD_DS_JOINTS_LIST,
     METHOD_DS_JOINTS_SET_IMPOSED_MOTION,
-    METHOD_ASSEMBLY_DRIVE_PREVIEW,
 ];
 
 /// Dispatch a read-only Assembly wire query against an immutable [`AssemblyDocument`].
@@ -133,8 +142,10 @@ pub(crate) fn dispatch_query(
     }
     wire_occurrences::try_dispatch_query(doc, method, request_json)
         .or_else(|| wire_relations::try_dispatch_query(doc, method))
+        .or_else(|| wire_relations_extra::try_dispatch_query(doc, method, request_json))
         .or_else(|| wire_patterns::try_dispatch_query(doc, method))
         .or_else(|| wire_reps::try_dispatch_query(doc, method, request_json))
+        .or_else(|| wire_derive::try_dispatch_query(doc, method, request_json))
         .or_else(|| wire_parity::try_dispatch_query(doc, method))
         .unwrap_or_else(|| {
             Err(wire_err(
@@ -169,8 +180,10 @@ fn try_dispatch_sub_command(
 ) -> Option<Result<String, DomainError>> {
     wire_occurrences::try_dispatch_command(doc, method, request_json)
         .or_else(|| wire_relations::try_dispatch_command(doc, method, request_json))
+        .or_else(|| wire_relations_extra::try_dispatch_command(doc, method, request_json))
         .or_else(|| wire_patterns::try_dispatch_command(doc, method, request_json))
         .or_else(|| wire_reps::try_dispatch_command(doc, method, request_json))
+        .or_else(|| wire_derive::try_dispatch_command(doc, method, request_json))
         .or_else(|| wire_parity::try_dispatch_command(doc, method, request_json))
 }
 

@@ -43,6 +43,11 @@ fn draw_contents(
     repl: &CommandRepl,
     events: &mut Vec<DeclarativeGuiEvent>,
 ) {
+    crate::accessibility::record_current_window(
+        ui,
+        crate::GuiAccessibleRole::TextInput,
+        "Command Window",
+    );
     draw_prompt_row(window_state, ui, repl, events);
     draw_scrollback(window_state, ui, repl);
     window_state.refresh_autocomplete(repl);

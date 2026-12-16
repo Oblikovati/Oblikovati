@@ -54,10 +54,10 @@ fn draw_slice_entry(
         },
         view,
         |view| {
-            if ui.menu_item("Repeat Slice") {
+            if crate::accessibility::menu_item(ui, "Repeat Slice") {
                 view.repeat_drawing_slice = true;
             }
-            if ui.menu_item("Delete")
+            if crate::accessibility::menu_item(ui, "Delete")
                 && let Some(drawing) = drawing_id
             {
                 actions.push(GuiShellAction::DrawingSlice(GuiDrawingSliceAction::Delete(
@@ -68,7 +68,7 @@ fn draw_slice_entry(
                     },
                 )));
             }
-            if ui.menu_item("Edit Slice") {
+            if crate::accessibility::menu_item(ui, "Edit Slice") {
                 view.edit_drawing_slice = Some((view_name.to_owned(), spec.name.clone()));
             }
         },

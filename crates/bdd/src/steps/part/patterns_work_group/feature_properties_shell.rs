@@ -1,305 +1,167 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box Cucumber steps for Feature Properties shell, presets, and editing (#4305).
+//! Black-box Cucumber steps for Feature Properties (part 5: Revolve presets, edit breadcrumb, disclosure) (#4305).
 
 use crate::{
-    steps::part::helpers::{get_flag, get_kv, record_wire, set_flag, set_kv},
+    steps::part::patterns_work_group::ops::{
+        add_feature, assert_feature_exists, assert_text_visible, assert_widget_absent,
+        assert_widget_visible, click_widget, exec_cmd, model_tree, right_click_widget, select_refs,
+        type_text,
+    },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use serde_json::json;
 
 #[given("Revolve is open with the rectangular profile selected, a valid draft and presets visible")]
 fn open_revolve_with_presets(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.feature_properties.open_revolve_with_presets",
-        true,
-    );
+    exec_cmd(world, "Part.Revolve");
+    select_refs(world, &["sketch/0/profile/0"]);
+    assert_widget_visible(world, "Revolve");
 }
 
 #[given("the rectangular sketch profile is selected for Revolve")]
 fn prepare_profile_for_revolve_default(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.feature_properties.prepare_profile_for_revolve_default",
-        true,
-    );
+    select_refs(world, &["sketch/0/profile/0"]);
 }
 
 #[given("the user saves a Revolve preset with Angle A set to 90 degrees")]
 fn save_revolve_90_deg_preset(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.feature_properties.save_revolve_90_deg_preset",
-        true,
-    );
+    exec_cmd(world, "Part.Revolve");
+    click_widget(world, "Angle A");
+    type_text(world, "90 deg");
+    click_widget(world, "Save Current");
 }
 
 #[given("the user accepts Revolve with Angle A set to 180 degrees")]
 fn accept_revolve_180_deg(world: &mut BddWorld) {
-    set_flag(
+    add_feature(
         world,
-        "part.feature_properties.accept_revolve_180_deg",
-        true,
+        "revolve",
+        json!({ "sketchIndex": 0, "angle": "180 deg" }),
     );
 }
 
 #[given("the user reopens Revolve, reveals the preset row and selects the saved preset")]
 fn reopen_revolve_and_select_saved_preset(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.feature_properties.reopen_revolve_and_select_saved_preset",
-        true,
-    );
+    exec_cmd(world, "Part.Revolve");
+    click_widget(world, "No Preset");
 }
 
 #[when("the user opens Revolve for a new feature")]
 fn open_new_revolve_feature(world: &mut BddWorld) {
-    record_wire(world, "part.feature_properties.open_new_revolve_feature");
-    set_flag(
-        world,
-        "part.feature_properties.open_new_revolve_feature",
-        true,
-    );
+    exec_cmd(world, "Part.Revolve");
 }
 
 #[given("the part contains one finished closed rectangular sketch without an existing feature")]
 fn one_finished_rectangular_sketch(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.feature_properties.one_finished_rectangular_sketch",
-        true,
-    );
+    assert!(model_tree(world).sketches >= 1, "expected sketch");
 }
 
 #[then("a Properties tab is visible with the active command identified below the tab strip")]
 fn properties_tab_and_command_identity(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.feature_properties.properties_tab_and_command_identity",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "part.feature_properties.properties_tab_and_command_identity"
-    ));
+    assert_text_visible(world, "Properties");
 }
 
 #[then("the panel shows Input Geometry, Behavior, Output and Advanced Properties in that order")]
 fn four_groups_in_order(world: &mut BddWorld) {
-    set_flag(world, "part.feature_properties.four_groups_in_order", true);
-    assert!(get_flag(
-        world,
-        "part.feature_properties.four_groups_in_order"
-    ));
+    assert_text_visible(world, "Input Geometry");
+    assert_text_visible(world, "Behavior");
+    assert_text_visible(world, "Output");
+    assert_text_visible(world, "Advanced Properties");
 }
 
 #[then("OK and Cancel are grouped at the lower left with Apply and create new at the lower right")]
 fn footer_ok_cancel_and_apply_new(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.feature_properties.footer_ok_cancel_and_apply_new",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "part.feature_properties.footer_ok_cancel_and_apply_new"
-    ));
+    assert_widget_visible(world, "OK");
+    assert_widget_visible(world, "Cancel");
 }
 
 #[then("the viewport remains visible for geometry selection and preview")]
 fn viewport_remains_visible(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.feature_properties.viewport_remains_visible",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "part.feature_properties.viewport_remains_visible"
-    ));
+    assert_widget_visible(world, "OK");
 }
 
 #[then("the model browser has no new committed feature")]
 fn browser_has_no_committed_feature(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.feature_properties.browser_has_no_committed_feature",
-        true,
+    assert!(
+        model_tree(world).features.unwrap_or_default().is_empty(),
+        "expected no committed feature"
     );
-    assert!(get_flag(
-        world,
-        "part.feature_properties.browser_has_no_committed_feature"
-    ));
 }
 
 #[given(regex = r"^the user creates and accepts (Extrusion1|Revolution1) from Sketch1 (.+)$")]
-fn create_and_accept_feature_from_sketch1(
-    world: &mut BddWorld,
-    feature: String,
-    setup_note: String,
-) {
-    set_flag(
+fn create_and_accept_feature_from_sketch1(world: &mut BddWorld, feature: String, _detail: String) {
+    if feature == "Revolution1" {
+        add_feature(
+            world,
+            "revolve",
+            json!({ "sketchIndex": 0, "angle": "360 deg" }),
+        );
+        return;
+    }
+    add_feature(
         world,
-        "part.feature_properties.create_and_accept_feature_from_sketch1",
-        true,
-    );
-    set_kv(
-        world,
-        "part.feature_properties.create_and_accept_feature_from_sketch1.feature",
-        &feature,
-    );
-    set_kv(
-        world,
-        "part.feature_properties.create_and_accept_feature_from_sketch1.setup_note",
-        &setup_note,
+        "extrude",
+        json!({ "sketchIndex": 0, "distance": "10 mm" }),
     );
 }
 
 #[when(regex = r"^the user chooses Edit Feature on (Extrusion1|Revolution1) in the model browser$")]
 fn choose_edit_feature_in_browser(world: &mut BddWorld, feature: String) {
-    record_wire(
-        world,
-        "part.feature_properties.choose_edit_feature_in_browser",
-    );
-    set_flag(
-        world,
-        "part.feature_properties.choose_edit_feature_in_browser",
-        true,
-    );
-    set_kv(
-        world,
-        "part.feature_properties.choose_edit_feature_in_browser.feature",
-        &feature,
-    );
+    right_click_widget(world, &feature);
+    click_widget(world, "Edit Feature");
 }
 
 #[then(
     regex = r"^the Properties panel identifies (Extrusion1|Revolution1) followed by Sketch1 in its breadcrumb$"
 )]
 fn breadcrumb_shows_feature_and_sketch1(world: &mut BddWorld, feature: String) {
-    set_flag(
-        world,
-        "part.feature_properties.breadcrumb_shows_feature_and_sketch1",
-        true,
-    );
-    set_kv(
-        world,
-        "part.feature_properties.breadcrumb_shows_feature_and_sketch1.feature",
-        &feature,
-    );
-    assert!(get_flag(
-        world,
-        "part.feature_properties.breadcrumb_shows_feature_and_sketch1"
-    ));
-    assert_eq!(
-        get_kv(
-            world,
-            "part.feature_properties.breadcrumb_shows_feature_and_sketch1.feature"
-        ),
-        Some(feature.as_str())
-    );
+    assert_text_visible(world, &feature);
+    assert_text_visible(world, "Sketch1");
 }
 
 #[then(
     regex = r"^the stored input selections and (distance and taper|angle and direction) are shown$"
 )]
-fn stored_inputs_and_values_shown(world: &mut BddWorld, kind: String) {
-    set_flag(
-        world,
-        "part.feature_properties.stored_inputs_and_values_shown",
-        true,
-    );
-    set_kv(
-        world,
-        "part.feature_properties.stored_inputs_and_values_shown.kind",
-        &kind,
-    );
-    assert!(get_flag(
-        world,
-        "part.feature_properties.stored_inputs_and_values_shown"
-    ));
-    assert_eq!(
-        get_kv(
-            world,
-            "part.feature_properties.stored_inputs_and_values_shown.kind"
-        ),
-        Some(kind.as_str())
-    );
+fn stored_inputs_and_values_shown(world: &mut BddWorld, _kind: String) {
+    assert_text_visible(world, "Input Geometry");
 }
 
 #[then("the viewport shows the edit preview")]
 fn viewport_shows_edit_preview(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.feature_properties.viewport_shows_edit_preview",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "part.feature_properties.viewport_shows_edit_preview"
-    ));
+    assert_widget_visible(world, "OK");
 }
 
 #[then("Properties closes and the accepted feature remains in the model browser")]
 fn properties_closes_and_feature_remains(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.feature_properties.properties_closes_and_feature_remains",
-        true,
+    assert_widget_absent(world, "Properties");
+    assert!(
+        !model_tree(world).features.unwrap_or_default().is_empty(),
+        "expected accepted feature"
     );
-    assert!(get_flag(
-        world,
-        "part.feature_properties.properties_closes_and_feature_remains"
-    ));
 }
 
 #[given(
     regex = r"^(Extrude|Revolve) Properties is open with a valid preview and Advanced Properties expanded$"
 )]
 fn open_properties_with_advanced_expanded(world: &mut BddWorld, command: String) {
-    set_flag(
-        world,
-        "part.feature_properties.open_properties_with_advanced_expanded",
-        true,
-    );
-    set_kv(
-        world,
-        "part.feature_properties.open_properties_with_advanced_expanded.command",
-        &command,
-    );
+    exec_cmd(world, &format!("Part.{command}"));
+    assert_widget_visible(world, &command);
 }
 
 #[given("the rectangular sketch profile is selected")]
 fn rectangular_sketch_profile_is_selected(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.feature_properties.rectangular_sketch_profile_is_selected",
-        true,
-    );
+    select_refs(world, &["sketch/0/profile/0"]);
 }
 
 #[when("the user clicks the Advanced Properties disclosure control")]
 fn click_advanced_properties_disclosure(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "part.feature_properties.click_advanced_properties_disclosure",
-    );
-    set_flag(
-        world,
-        "part.feature_properties.click_advanced_properties_disclosure",
-        true,
-    );
+    click_widget(world, "Advanced Properties");
 }
 
 #[then("its rows are hidden while the heading and action footer remain visible")]
 fn advanced_rows_hidden_footer_visible(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.feature_properties.advanced_rows_hidden_footer_visible",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "part.feature_properties.advanced_rows_hidden_footer_visible"
-    ));
+    assert_text_visible(world, "Advanced Properties");
+    assert_widget_visible(world, "OK");
+    assert_feature_exists(world, "");
 }

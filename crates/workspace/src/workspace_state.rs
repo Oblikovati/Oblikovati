@@ -9,6 +9,7 @@ use crate::{
     propagation::WorkspaceDependencies,
     selection::{SelectionEngine, SelectionItem},
     session::{DocumentSession, OpenDocument, PresentationDocument},
+    shell_state::ShellHostState,
     types::{CameraState, WorkspaceError},
     workspace_catalog::build_command_runtime,
 };
@@ -86,6 +87,8 @@ pub(crate) struct WorkspaceState {
     pub(crate) derived_links: crate::host::DerivedLinksState,
     pub(crate) host_ext: crate::host::HostExtState,
     pub(crate) wire_extensions: crate::wire_extensions::WorkspaceWireExtensions,
+    pub(crate) shell: ShellHostState,
+    pub(crate) sketch_wire_sessions: BTreeMap<DocumentId, serde_json::Value>,
 }
 
 impl WorkspaceState {
@@ -117,6 +120,8 @@ impl WorkspaceState {
             derived_links: crate::host::DerivedLinksState::default(),
             host_ext: crate::host::HostExtState::default(),
             wire_extensions: crate::wire_extensions::WorkspaceWireExtensions::default(),
+            shell: ShellHostState::default(),
+            sketch_wire_sessions: BTreeMap::new(),
         };
         state.sync_catalog_state();
         state
@@ -125,12 +130,10 @@ impl WorkspaceState {
     pub(crate) fn active_environment(&self) -> Environment {
         self.active_environment
     }
-
     pub(crate) fn set_active_environment(&mut self, env: Environment) {
         self.active_environment = env;
         self.sync_catalog_state();
     }
-
     pub(crate) fn sync_catalog_state(&mut self) {
         self.repl.catalog_mut().set_catalog_state(CatalogState {
             has_active_document: self.active_document.is_some(),
@@ -138,23 +141,18 @@ impl WorkspaceState {
             has_selection: !self.selection.items().is_empty(),
         });
     }
-
     pub(crate) fn catalog(&self) -> &CommandCatalog {
         self.repl.catalog()
     }
-
     pub(crate) fn repl_mut(&mut self) -> &mut CommandRepl {
         &mut self.repl
     }
-
     pub(crate) fn preferences(&self) -> &WorkspacePreferences {
         &self.preferences
     }
-
     pub(crate) fn preferences_mut(&mut self) -> &mut WorkspacePreferences {
         &mut self.preferences
     }
-
     pub(crate) fn events_mut(&mut self) -> &mut DomainEventBus {
         &mut self.events
     }

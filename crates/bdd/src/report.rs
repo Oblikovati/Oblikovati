@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Structured `OBK_BDD_REPORTS` report writer compatible with `tools/bdd/behavior_cli.py` (#4301).
+//! Structured `OBK_BDD_REPORTS` report writer compatible with `tools/bdd/behavior_cli.py`
+//! and `tools/bdd/behavior_evidence.py` (#4301).
 
 use crate::{areas::BddArea, input::RecordedInput};
 use serde::{Deserialize, Serialize};
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 /// Machine-readable black-box BDD execution summary written under `OBK_BDD_REPORTS`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -20,15 +24,12 @@ pub struct BddRunReport {
     pub provenance_entries: Vec<RecordedInput>,
 }
 
-/// Per-target execution outcome used to emit `cucumber.json` and aggregate area summaries.
+/// Real Git checkout state captured before and after a BDD run for `source-revision.json`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct BddScenarioOutcome {
-    pub feature_path: String,
-    pub scenario_name: String,
-    pub passed_steps: usize,
-    pub failed_steps: usize,
-    pub skipped_steps: usize,
-    pub parsing_errors: usize,
+pub struct CheckoutRevisionState {
+    pub root: PathBuf,
+    pub commit: Option<String>,
+    pub dirty: Option<bool>,
 }
 
 /// Input parameters for constructing a [`BddRunReport`] summary.
@@ -155,6 +156,56 @@ impl BddRunReport {
     }
 }
 
+/// Inspect the actual Git checkout state (`HEAD` commit SHA and `git status --porcelain` dirtiness)
+/// at `checkout_root`. Returns `commit: None, dirty: None` for unversioned directories.
+///
+/// # Example
+/// ```
+/// use oblikovati_bdd::inspect_checkout_revision;
+/// use std::path::Path;
+/// let state = inspect_checkout_revision(Path::new("."));
+/// assert_eq!(state.root, Path::new("."));
+/// ```
+pub fn inspect_checkout_revision(checkout_root: &Path) -> CheckoutRevisionState {
+    let root = checkout_root.to_path_buf();
+    if !root.join(".git").exists() {
+        return unversioned_state(root);
+    }
+    let Some(commit) = git_stdout(&root, &["rev-parse", "HEAD"]) else {
+        return unversioned_state(root);
+    };
+    let dirty = git_stdout(&root, &["status", "--porcelain", "--untracked-files=all"])
+        .map(|out| !out.is_empty());
+    CheckoutRevisionState {
+        root,
+        commit: Some(commit),
+        dirty,
+    }
+}
+
+fn unversioned_state(root: PathBuf) -> CheckoutRevisionState {
+    CheckoutRevisionState {
+        root,
+        commit: None,
+        dirty: None,
+    }
+}
+
+fn git_stdout(root: &Path, args: &[&str]) -> Option<String> {
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(args)
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    String::from_utf8(output.stdout)
+        .ok()
+        .map(|s| s.trim().to_owned())
+}
+
 /// Read the pinned `MCAD-Scenarios` snapshot commit SHA from `current.json`.
 ///
 /// # Example
@@ -205,37 +256,29 @@ pub fn write_bdd_run_report(report_dir: &Path, report: &BddRunReport) -> Result<
     )
 }
 
-/// Write `source-revision.json` recording the pinned snapshot commit and area under `report_dir`.
+/// Write `source-revision.json` matching `tools/bdd/behavior_evidence.py::check_source_revision`.
 ///
 /// # Example
 /// ```no_run
-/// use oblikovati_bdd::{BddArea, write_source_revision};
-/// use std::path::Path;
-/// let _out = write_source_revision(
-///     Path::new("/tmp/reports"),
-///     BddArea::Drawing,
-///     Path::new("/scenario"),
-///     "7b3150a01243379490d74d4b9b243faba1c91c33",
-/// ).unwrap();
+/// use oblikovati_bdd::{CheckoutRevisionState, write_source_revision};
+/// use std::path::{Path, PathBuf};
+/// let state = CheckoutRevisionState {
+///     root: PathBuf::from("/scenario"),
+///     commit: Some("7b3150a01243379490d74d4b9b243faba1c91c33".into()),
+///     dirty: Some(false),
+/// };
+/// let _out = write_source_revision(Path::new("/tmp/reports"), &state, &state, false).unwrap();
 /// ```
 pub fn write_source_revision(
     report_dir: &Path,
-    area: BddArea,
-    checkout_root: &Path,
-    snapshot_commit: &str,
+    before: &CheckoutRevisionState,
+    after: &CheckoutRevisionState,
+    source_changed: bool,
 ) -> Result<PathBuf, String> {
-    let root_str = checkout_root.to_string_lossy();
-    let state = serde_json::json!({
-        "root": root_str,
-        "revision": snapshot_commit,
-    });
     let payload = serde_json::json!({
-        "schema_version": 1,
-        "area": area.as_str(),
-        "snapshot_commit": snapshot_commit,
-        "before": state,
-        "after": state,
-        "source_changed": false,
+        "before": before,
+        "after": after,
+        "source_changed": source_changed,
     });
     write_pretty_json(
         report_dir,
@@ -243,67 +286,6 @@ pub fn write_source_revision(
         &payload,
         "source revision report",
     )
-}
-
-/// Write a Cucumber-compatible `cucumber.json` summary of executed features/scenarios/steps.
-///
-/// # Example
-/// ```no_run
-/// use oblikovati_bdd::{BddArea, BddScenarioOutcome, write_cucumber_json};
-/// use std::path::Path;
-/// let _out = write_cucumber_json(Path::new("/tmp/reports"), BddArea::Drawing, &[]).unwrap();
-/// ```
-pub fn write_cucumber_json(
-    report_dir: &Path,
-    area: BddArea,
-    outcomes: &[BddScenarioOutcome],
-) -> Result<PathBuf, String> {
-    let features: Vec<serde_json::Value> = outcomes
-        .iter()
-        .enumerate()
-        .map(|(index, outcome)| cucumber_feature_entry(area, index, outcome))
-        .collect();
-    write_pretty_json(report_dir, "cucumber.json", &features, "cucumber report")
-}
-
-fn cucumber_feature_entry(
-    area: BddArea,
-    index: usize,
-    outcome: &BddScenarioOutcome,
-) -> serde_json::Value {
-    let steps = cucumber_steps_for_outcome(outcome);
-    serde_json::json!({
-        "id": format!("{}-feature-{}", area.as_str(), index + 1),
-        "uri": outcome.feature_path,
-        "keyword": "Feature",
-        "name": outcome.feature_path,
-        "elements": [{
-            "id": format!("{}-scenario-{}", area.as_str(), index + 1),
-            "keyword": "Scenario",
-            "type": "scenario",
-            "name": outcome.scenario_name,
-            "steps": steps,
-        }],
-    })
-}
-
-fn cucumber_steps_for_outcome(outcome: &BddScenarioOutcome) -> Vec<serde_json::Value> {
-    let mut steps = Vec::new();
-    push_cucumber_steps(&mut steps, outcome.passed_steps, "passed");
-    push_cucumber_steps(&mut steps, outcome.failed_steps, "failed");
-    push_cucumber_steps(&mut steps, outcome.skipped_steps, "skipped");
-    steps
-}
-
-fn push_cucumber_steps(out: &mut Vec<serde_json::Value>, count: usize, status: &str) {
-    for _ in 0..count {
-        let index = out.len() + 1;
-        out.push(serde_json::json!({
-            "keyword": "Step ",
-            "name": format!("step {index}"),
-            "result": { "status": status },
-        }));
-    }
 }
 
 fn write_pretty_json<T: Serialize>(

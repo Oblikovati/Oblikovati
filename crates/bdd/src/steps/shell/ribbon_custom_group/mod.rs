@@ -4,6 +4,7 @@
 mod appearance_01;
 mod appearance_02;
 mod appearance_03;
+mod common;
 mod customization_01;
 mod customization_02;
 mod customization_03;

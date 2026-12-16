@@ -28,6 +28,7 @@ mod home_recent_10;
 mod main_window_frame_01;
 mod main_window_frame_02;
 mod main_window_frame_03;
+mod ops;
 mod quick_access_toolbar_01;
 mod quick_access_toolbar_02;
 mod quick_access_toolbar_03;

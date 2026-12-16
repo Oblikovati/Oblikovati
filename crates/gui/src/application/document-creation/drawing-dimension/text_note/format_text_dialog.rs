@@ -173,6 +173,7 @@ impl TextNoteFormatTextDialog {
             )
             .begin();
         if let Some(_win) = _token {
+            crate::accessibility::record_dialog(ui, TEXT_NOTE_FORMAT_WINDOW);
             self.draw_style_toolbar(ui);
             ui.separator();
             self.draw_property_toolbar(ui, state, projection);
@@ -181,12 +182,12 @@ impl TextNoteFormatTextDialog {
             ui.separator();
             let can_accept = !self.text.trim().is_empty();
             let disabled = ui.begin_disabled(!can_accept);
-            if ui.button("OK") {
+            if crate::accessibility::button(ui, "OK", [0., 0.], can_accept) {
                 outcome = Some(TextNoteFormatOutcome::Accepted(self.current_draft()));
             }
             drop(disabled);
             ui.same_line();
-            if ui.button("Cancel")
+            if crate::accessibility::button(ui, "Cancel", [0., 0.], true)
                 || (!ui.io().want_capture_keyboard && ui.is_key_pressed(imgui::Key::Escape))
             {
                 outcome = Some(TextNoteFormatOutcome::Cancelled);
@@ -203,16 +204,22 @@ impl TextNoteFormatTextDialog {
 
     fn draw_style_toolbar(&mut self, ui: &Ui) {
         ui.set_next_item_width(110.0);
-        ui.combo_simple_string("Preset", &mut self.preset, &PRESETS);
+        crate::accessibility::combo_simple_string(ui, "Preset", &mut self.preset, &PRESETS, true);
         ui.same_line();
         ui.set_next_item_width(155.0);
-        ui.combo_simple_string("Note Style", &mut self.style, &NOTE_STYLES);
+        crate::accessibility::combo_simple_string(
+            ui,
+            "Note Style",
+            &mut self.style,
+            &NOTE_STYLES,
+            true,
+        );
 
         ui.set_next_item_width(110.0);
-        ui.combo_simple_string("Font", &mut self.font, &FONTS);
+        crate::accessibility::combo_simple_string(ui, "Font", &mut self.font, &FONTS, true);
         ui.same_line();
         ui.set_next_item_width(90.0);
-        ui.combo_simple_string("Size", &mut self.size, &SIZES);
+        crate::accessibility::combo_simple_string(ui, "Size", &mut self.size, &SIZES, true);
         ui.same_line();
         ui.text("Paragraph:");
         ui.same_line();
@@ -224,7 +231,9 @@ impl TextNoteFormatTextDialog {
             let active = self.alignment == align;
             let _col = active
                 .then(|| ui.push_style_color(imgui::StyleColor::Button, [0.16, 0.45, 0.78, 1.0]));
-            if ui.small_button(label) {
+            let clicked = ui.small_button(label);
+            crate::accessibility::record_button(ui, label, true);
+            if clicked {
                 self.alignment = align;
             }
             drop(_col);
@@ -260,15 +269,17 @@ impl TextNoteFormatTextDialog {
             imgui::ComboBoxFlags::HEIGHT_LARGE,
         ) {
             for (idx, label) in PROPERTY_TYPES.iter().enumerate() {
-                if ui
+                let picked = ui
                     .selectable_config(label)
                     .selected(idx == self.prop_type)
-                    .build()
-                {
+                    .build();
+                crate::accessibility::record_list_item(ui, label, true);
+                if picked {
                     self.prop_type = idx;
                 }
             }
         }
+        crate::accessibility::record_list_item(ui, "Type", true);
         if self.prop_type != prev_type {
             self.source_index = 0;
             self.item_index = 0;
@@ -295,7 +306,13 @@ impl TextNoteFormatTextDialog {
         ui.same_line();
         ui.set_next_item_width(185.0);
         let source_refs: Vec<&str> = sources.iter().map(String::as_str).collect();
-        ui.combo_simple_string("Source", &mut self.source_index, &source_refs);
+        crate::accessibility::combo_simple_string(
+            ui,
+            "Source",
+            &mut self.source_index,
+            &source_refs,
+            true,
+        );
 
         let (dep_label, items, insert_values) = dependent_items(
             self.prop_type,
@@ -308,16 +325,28 @@ impl TextNoteFormatTextDialog {
         }
         ui.set_next_item_width(195.0);
         let item_refs: Vec<&str> = items.iter().map(String::as_str).collect();
-        ui.combo_simple_string(dep_label, &mut self.item_index, &item_refs);
+        crate::accessibility::combo_simple_string(
+            ui,
+            dep_label,
+            &mut self.item_index,
+            &item_refs,
+            true,
+        );
 
         ui.same_line();
         ui.set_next_item_width(68.0);
-        ui.combo_simple_string("Precision", &mut self.precision, &PRECISIONS);
+        crate::accessibility::combo_simple_string(
+            ui,
+            "Precision",
+            &mut self.precision,
+            &PRECISIONS,
+            true,
+        );
 
         ui.same_line();
         let can_insert = !insert_values.is_empty();
         let disabled = ui.begin_disabled(!can_insert);
-        if ui.button("Insert")
+        if crate::accessibility::button(ui, "Insert", [0., 0.], can_insert)
             && let Some(snippet) = insert_values.get(self.item_index)
         {
             self.text.push_str(snippet);
@@ -351,6 +380,7 @@ impl TextNoteFormatTextDialog {
                 }
             },
         );
+        crate::accessibility::record_input(ui, "Format Text Body", true);
         if let Some(sel) = live_sel {
             self.last_selection = Some(sel);
         }
@@ -425,7 +455,7 @@ impl TextNoteFormatTextDialog {
 fn style_toggle_button(ui: &Ui, label: &str, active: bool) -> bool {
     let _col =
         active.then(|| ui.push_style_color(imgui::StyleColor::Button, [0.16, 0.45, 0.78, 1.0]));
-    ui.button(label)
+    crate::accessibility::button(ui, label, [0., 0.], true)
 }
 
 fn active_drawing_name(state: &GuiCommandState) -> String {

@@ -57,7 +57,9 @@ pub(crate) fn origin_row(
     ui.same_line_with_spacing(0., 4.);
     let selected =
         view.selected_origin_row == Some(row) || view.extra_origin_highlights.contains(&row);
-    if ui.selectable_config(label).selected(selected).build() {
+    let clicked = ui.selectable_config(label).selected(selected).build();
+    crate::accessibility::record_tree_item(ui, label, true);
+    if clicked {
         choose_origin_row(state, view, row, actions);
         let picked_plane = origin_plane_at_row(row);
         let picked_axis = origin_axis_at_row(row);

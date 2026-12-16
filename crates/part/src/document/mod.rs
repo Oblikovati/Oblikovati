@@ -268,23 +268,6 @@ impl PartDocument {
         Ok(())
     }
 
-    pub(crate) fn rename_feature(
-        &mut self,
-        id: crate::feature::FeatureId,
-        name: &str,
-    ) -> Result<(), DomainError> {
-        self.features
-            .rename(id, name)
-            .map_err(|e| validation_err("rename feature", e))?;
-        self.bump_generation();
-        Ok(())
-    }
-
-    pub(crate) fn set_datum_visible(&mut self, id: u64, visible: bool) {
-        self.extras.datum_visibility.insert(id, visible);
-        self.bump_generation();
-    }
-
     pub fn sketch_settings(&self) -> &oblikovati_api::types::SketchSettings {
         &self.extras.sketch_settings
     }

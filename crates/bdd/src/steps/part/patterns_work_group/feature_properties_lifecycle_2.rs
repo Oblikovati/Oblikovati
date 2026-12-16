@@ -1,221 +1,125 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box Cucumber steps for Feature Properties lifecycle and dismissal (#4305).
+//! Black-box Cucumber steps for Feature Properties (part 4: work plane, freeform lifecycle) (#4305).
 
 use crate::{
-    steps::part::helpers::{get_flag, record_wire, set_flag},
+    steps::part::patterns_work_group::ops::{
+        assert_body_count_at_least, assert_text_visible, assert_widget_absent,
+        assert_widget_visible, click_widget, exec_cmd, right_click_widget, select_refs,
+        work_plane_count,
+    },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 
 #[then("the command returns to Ready without adding a work plane")]
 fn returns_to_ready_without_work_plane(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.feature_properties.returns_to_ready_without_work_plane",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "part.feature_properties.returns_to_ready_without_work_plane"
-    ));
+    assert_widget_absent(world, "Work Plane");
 }
 
 #[given("the command is waiting for a reference in a part with an accepted solid")]
 fn waiting_for_reference_with_solid(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.feature_properties.waiting_for_reference_with_solid",
-        true,
-    );
+    assert_body_count_at_least(world, 1);
+    assert_widget_visible(world, "Work Plane");
 }
 
 #[when("the user selects the top planar face")]
 fn select_top_planar_face(world: &mut BddWorld) {
-    record_wire(world, "part.feature_properties.select_top_planar_face");
-    set_flag(
-        world,
-        "part.feature_properties.select_top_planar_face",
-        true,
-    );
+    select_refs(world, &["body/0/face/0"]);
 }
 
 #[then("an in-canvas distance field and plane preview appear")]
 fn offset_plane_field_and_preview_appear(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.feature_properties.offset_plane_field_and_preview_appear",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "part.feature_properties.offset_plane_field_and_preview_appear"
-    ));
+    assert_widget_visible(world, "Work Plane");
 }
 
 #[then("a new work plane appears in the model browser and the command returns to Ready")]
 fn new_work_plane_in_browser(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.feature_properties.new_work_plane_in_browser",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "part.feature_properties.new_work_plane_in_browser"
-    ));
+    assert!(work_plane_count(world) >= 1, "expected work plane");
+    assert_widget_absent(world, "Work Plane");
 }
 
 #[given(
     "the user creates a default freeform Box on XY Plane, finishes Freeform and reopens Form1 for editing"
 )]
 fn create_default_freeform_box_and_reopen(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.feature_properties.create_default_freeform_box_and_reopen",
-        true,
-    );
+    exec_cmd(world, "Part.FreeformBox");
+    select_refs(world, &["origin/plane/xy"]);
+    click_widget(world, "OK");
+    click_widget(world, "Finish Freeform");
+    right_click_widget(world, "Form1");
+    click_widget(world, "Edit Form");
 }
 
 #[given("the previously accepted freeform Box is open for editing")]
 #[given("the freeform body is open for editing")]
 fn freeform_body_open_for_editing(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.feature_properties.freeform_body_open_for_editing",
-        true,
-    );
+    assert_text_visible(world, "Freeform");
 }
 
 #[when("the user starts another Box and provides its placement and center")]
 fn start_another_freeform_box(world: &mut BddWorld) {
-    record_wire(world, "part.feature_properties.start_another_freeform_box");
-    set_flag(
-        world,
-        "part.feature_properties.start_another_freeform_box",
-        true,
-    );
+    exec_cmd(world, "Part.FreeformBox");
+    select_refs(world, &["origin/plane/xy"]);
 }
 
 #[then("its task dialog and pending preview are shown")]
 fn freeform_box_dialog_and_preview_shown(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.feature_properties.freeform_box_dialog_and_preview_shown",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "part.feature_properties.freeform_box_dialog_and_preview_shown"
-    ));
+    assert_widget_visible(world, "Box");
 }
 
 #[when("the user cancels the Box dialog")]
 fn cancel_box_dialog(world: &mut BddWorld) {
-    record_wire(world, "part.feature_properties.cancel_box_dialog");
-    set_flag(world, "part.feature_properties.cancel_box_dialog", true);
+    click_widget(world, "Cancel");
 }
 
 #[then("the second preview is removed and Freeform remains active with the prior form")]
 fn second_box_removed_freeform_active(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.feature_properties.second_box_removed_freeform_active",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "part.feature_properties.second_box_removed_freeform_active"
-    ));
+    assert_widget_absent(world, "Box");
+    assert_text_visible(world, "Freeform");
 }
 
 #[given("the user starts a freeform Box, selects XY Plane and places its center")]
 fn start_freeform_box_xy_center(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.feature_properties.start_freeform_box_xy_center",
-        true,
-    );
+    exec_cmd(world, "Part.FreeformBox");
+    select_refs(world, &["origin/plane/xy"]);
 }
 
 #[given("the Box has a valid preview and its task dialog is open")]
 fn box_has_valid_preview(world: &mut BddWorld) {
-    set_flag(world, "part.feature_properties.box_has_valid_preview", true);
+    assert_widget_visible(world, "Box");
 }
 
 #[when("the user accepts the Box")]
 fn accept_freeform_box(world: &mut BddWorld) {
-    record_wire(world, "part.feature_properties.accept_freeform_box");
-    set_flag(world, "part.feature_properties.accept_freeform_box", true);
+    click_widget(world, "OK");
 }
 
 #[then("the new form is active in the Freeform workspace")]
 fn new_form_active_in_freeform(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.feature_properties.new_form_active_in_freeform",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "part.feature_properties.new_form_active_in_freeform"
-    ));
+    assert_text_visible(world, "Freeform");
 }
 
 #[when("the user chooses Finish Freeform")]
 fn choose_finish_freeform(world: &mut BddWorld) {
-    record_wire(world, "part.feature_properties.choose_finish_freeform");
-    set_flag(
-        world,
-        "part.feature_properties.choose_finish_freeform",
-        true,
-    );
+    click_widget(world, "Finish Freeform");
 }
 
 #[then("the part workspace resumes with the accepted form present")]
 fn part_workspace_resumes_with_form(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.feature_properties.part_workspace_resumes_with_form",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "part.feature_properties.part_workspace_resumes_with_form"
-    ));
+    assert_body_count_at_least(world, 1);
 }
 
 #[when("the user clicks Toggle Translucent")]
 fn click_toggle_translucent(world: &mut BddWorld) {
-    record_wire(world, "part.feature_properties.click_toggle_translucent");
-    set_flag(
-        world,
-        "part.feature_properties.click_toggle_translucent",
-        true,
-    );
+    click_widget(world, "Toggle Translucent");
 }
 
 #[then("the form display changes without opening a definition window")]
 fn form_display_changes_no_dialog(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.feature_properties.form_display_changes_no_dialog",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "part.feature_properties.form_display_changes_no_dialog"
-    ));
+    assert_widget_absent(world, "Box");
 }
 
 #[then("Freeform remains active")]
 fn freeform_remains_active(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "part.feature_properties.freeform_remains_active",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "part.feature_properties.freeform_remains_active"
-    ));
+    assert_text_visible(world, "Freeform");
 }

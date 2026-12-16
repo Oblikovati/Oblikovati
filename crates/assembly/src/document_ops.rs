@@ -6,15 +6,31 @@ use crate::{
     assembly::{AssemblyOccurrenceRecipe, assign_open_occurrence_ids},
     document::{AssemblyDocument, identity_transform},
 };
-use oblikovati_api::wire::{AssemblyConstraintInfo, AssemblyOptions, JointInfo, PatternInfo};
+use oblikovati_api::{
+    types::Matrix,
+    wire::{AssemblyConstraintInfo, AssemblyOptions, JointInfo, PatternInfo},
+};
 use oblikovati_foundation::{DocumentBase, DocumentGuid, DocumentId, DomainError};
 use oblikovati_sketch::DocumentSketches;
+use std::collections::BTreeMap;
 
 /// Pattern record pairing wire [`PatternInfo`] with its per-element occurrence IDs.
 #[derive(Clone, Debug)]
 pub(crate) struct StoredWirePattern {
     pub(crate) info: PatternInfo,
     pub(crate) element_occurrences: Vec<u64>,
+}
+
+/// Stored derive or shrinkwrap link tracked for assembly derive wire endpoints (#4302).
+#[derive(Clone, Debug)]
+pub(crate) struct StoredWireDerive {
+    pub(crate) id: u64,
+    pub(crate) name: String,
+    pub(crate) kind: String,
+    pub(crate) source_document: String,
+    pub(crate) linked: bool,
+    pub(crate) saved_revision: String,
+    pub(crate) current_revision: String,
 }
 
 /// Document-scoped Assembly wire collections preserved across transactions & undo/redo.
@@ -29,6 +45,9 @@ pub(crate) struct AssemblyWireState {
     pub(crate) next_pattern_id: u64,
     pub(crate) patterns: Vec<StoredWirePattern>,
     pub(crate) reps: crate::slices::wire_reps::AssemblyRepsState,
+    pub(crate) next_derive_id: u64,
+    pub(crate) derives: Vec<StoredWireDerive>,
+    pub(crate) flexible_children: BTreeMap<(u64, String), Matrix>,
 }
 
 impl Default for AssemblyWireState {
@@ -47,6 +66,9 @@ impl Default for AssemblyWireState {
             next_pattern_id: 1,
             patterns: Vec::new(),
             reps: crate::slices::wire_reps::AssemblyRepsState::default(),
+            next_derive_id: 1,
+            derives: Vec::new(),
+            flexible_children: BTreeMap::new(),
         }
     }
 }

@@ -22,6 +22,7 @@ mod document_saving_02;
 mod document_saving_03;
 mod document_saving_04;
 mod file_menu;
+mod ops;
 mod project_dialog_01;
 mod project_dialog_02;
 mod project_dialog_03;

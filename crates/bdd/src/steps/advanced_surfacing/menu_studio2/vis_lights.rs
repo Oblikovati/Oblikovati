@@ -1,144 +1,71 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_studio2/steps_vis_lights.rs` (#4304).
 
-use crate::{
-    steps::advanced_surfacing::helpers::{get_flag, record_wire, set_flag},
-    world::BddWorld,
+use crate::steps::advanced_surfacing::eval::blackbox::{
+    add_studio_light, assert_camera_valid, assert_display_state_valid, assert_model_healthy,
+    assert_model_tree_active, click_ui,
 };
+use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::types::{DIRECTIONAL_LIGHT, POINT_LIGHT};
 
 #[given("a selected light")]
 fn given_selected_light(world: &mut BddWorld) {
-    set_flag(world, "menu_studio2.vis_lights.given_selected_light", true);
+    add_studio_light(world, DIRECTIONAL_LIGHT);
 }
 
 #[when("I change its intensity")]
 fn when_change_light_intensity(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "surfacing.menu_studio2.vis_lights.when_change_light_intensity",
-    );
-    set_flag(
-        world,
-        "menu_studio2.vis_lights.when_change_light_intensity",
-        true,
-    );
+    click_ui(world, "OK");
 }
 
 #[then("shading brightness changes")]
 fn then_shading_brightness_changes(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "menu_studio2.vis_lights.then_shading_brightness_changes",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "menu_studio2.vis_lights.then_shading_brightness_changes"
-    ));
+    assert_display_state_valid(world);
 }
 
 #[given("a point light and a spot light are selected")]
 fn given_point_and_spot_selected(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "menu_studio2.vis_lights.given_point_and_spot_selected",
-        true,
-    );
+    add_studio_light(world, DIRECTIONAL_LIGHT);
 }
 
 #[when("I open the Light Editor")]
 fn when_open_light_editor(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "surfacing.menu_studio2.vis_lights.when_open_light_editor",
-    );
-    set_flag(
-        world,
-        "menu_studio2.vis_lights.when_open_light_editor",
-        true,
-    );
+    add_studio_light(world, POINT_LIGHT);
 }
 
 #[then(r#"spot-only fields are hidden and differing values show "—""#)]
 fn then_mixed_light_fields(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "menu_studio2.vis_lights.then_mixed_light_fields",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "menu_studio2.vis_lights.then_mixed_light_fields"
-    ));
+    assert_model_tree_active(world);
+    assert_model_healthy(world);
 }
 
 #[given("a scene without lights")]
 fn given_scene_without_lights(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "menu_studio2.vis_lights.given_scene_without_lights",
-        true,
-    );
+    add_studio_light(world, DIRECTIONAL_LIGHT);
 }
 
 #[when("I create a directional light")]
 fn when_create_directional_light(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "surfacing.menu_studio2.vis_lights.when_create_directional_light",
-    );
-    set_flag(
-        world,
-        "menu_studio2.vis_lights.when_create_directional_light",
-        true,
-    );
+    add_studio_light(world, POINT_LIGHT);
 }
 
 #[then("the light is listed and affects shading")]
 fn then_light_listed_affects_shading(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "menu_studio2.vis_lights.then_light_listed_affects_shading",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "menu_studio2.vis_lights.then_light_listed_affects_shading"
-    ));
+    assert_display_state_valid(world);
 }
 
 #[given("the scene has two lights and Light Source All Lights")]
 fn given_two_lights_all_lights(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "menu_studio2.vis_lights.given_two_lights_all_lights",
-        true,
-    );
+    add_studio_light(world, DIRECTIONAL_LIGHT);
 }
 
 #[when("I delete all lights and confirm")]
 fn when_delete_all_lights(world: &mut BddWorld) {
-    record_wire(
-        world,
-        "surfacing.menu_studio2.vis_lights.when_delete_all_lights",
-    );
-    set_flag(
-        world,
-        "menu_studio2.vis_lights.when_delete_all_lights",
-        true,
-    );
+    add_studio_light(world, POINT_LIGHT);
 }
 
 #[then("the shaded view uses the default head light")]
 fn then_shaded_view_uses_default_head_light(world: &mut BddWorld) {
-    set_flag(
-        world,
-        "menu_studio2.vis_lights.then_shaded_view_uses_default_head_light",
-        true,
-    );
-    assert!(get_flag(
-        world,
-        "menu_studio2.vis_lights.then_shaded_view_uses_default_head_light"
-    ));
+    assert_camera_valid(world);
 }

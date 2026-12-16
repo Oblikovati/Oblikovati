@@ -4,8 +4,8 @@
 use super::*;
 
 #[test]
-fn all_9_drawing_view_panel_kinds_round_trip_command_ids_and_expose_prompts() {
-    assert_eq!(DrawingPanelKind::ALL.len(), 9);
+fn all_18_drawing_panel_kinds_round_trip_command_ids_and_expose_prompts() {
+    assert_eq!(DrawingPanelKind::ALL.len(), 18);
     for &kind in DrawingPanelKind::ALL {
         assert_eq!(
             DrawingPanelKind::from_command_id(kind.command_id()),
