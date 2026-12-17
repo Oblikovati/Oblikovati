@@ -352,7 +352,7 @@ fn attach_spline_handle(
     let end_id = alloc_entity(allocator)?;
     let tangent = extract_unit_dir(args.tangent.as_deref());
     let weight = if args.weight > 0.0 { args.weight } else { 1.0 };
-    geom.add_point(end_id, [tangent[0] * weight, tangent[1] * weight])
+    geom.add_defining_point(end_id, [tangent[0] * weight, tangent[1] * weight])
         .map_err(|e| Error(e.to_string()))?;
     insert_handle_record(geom, parent, end_id, args)?;
     Ok(SplineHandleInfo {

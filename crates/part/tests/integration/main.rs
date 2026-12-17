@@ -6,4 +6,7 @@ mod opd_fixtures_roundtrip;
 mod part_document_invariants;
 mod part_evaluation_replay;
 mod part_features_matrix;
+mod part_wire_coverage;
+mod part_wire_studio_freeform_coverage;
+mod part_wire_surfacing_coverage;
 mod support;

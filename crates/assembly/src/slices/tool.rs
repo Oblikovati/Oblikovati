@@ -132,6 +132,10 @@ impl InteractiveTool for AssemblyInteractiveTool {
         build_panel(self.spec, self.mode, &self.values)
     }
 
+    fn commit_values(&self) -> BTreeMap<String, PanelValue> {
+        self.values.clone()
+    }
+
     fn dimension_input_focused(&self) -> bool {
         self.spec.primary_quantity_id.is_some()
     }
