@@ -162,7 +162,7 @@ fn emit_leader_text(w: &mut DxfWriter, points: &[[f64; 2]], text: &str) {
 fn emit_dimension(w: &mut DxfWriter, doc: &DrawingDocument, dim: &DrawingDimensionDefinition) {
     let style = doc.resolve_dimension_style(dim.style_name.as_deref());
     let text = if dim.wire_type.as_deref() == Some("angular") {
-        format!("{:.2}°", dim.value_deg)
+        crate::slices::wire_dimensions_fmt::format_angular_deg(dim.value_deg)
     } else {
         dim.format(&style).primary_text
     };

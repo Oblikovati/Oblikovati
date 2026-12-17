@@ -315,12 +315,12 @@ pub(super) fn annotate_dimension((ui, origin, state, owners, actions): super::Pa
     ui.set_next_item_width(156.0);
     if let Some(_combo) = ui.begin_combo("##drawing-dimension-style-selector", preview_label) {
         let is_standard = current_dim.as_ref().is_none_or(|d| d.style_name.is_none());
-        if ui
+        let picked_std = ui
             .selectable_config("By Standard")
             .selected(is_standard)
-            .build()
-            && let Some(mut dim) = current_dim.clone()
-        {
+            .build();
+        crate::accessibility::record_list_item(ui, "By Standard", true);
+        if picked_std && let Some(mut dim) = current_dim.clone() {
             dim.style_name = None;
             actions.push(GuiShellAction::DrawingDimension(
                 crate::GuiDrawingDimensionAction::Update {
@@ -332,9 +332,9 @@ pub(super) fn annotate_dimension((ui, origin, state, owners, actions): super::Pa
         for style in &styles {
             let sel = current_dim.as_ref().and_then(|d| d.style_name.as_deref())
                 == Some(style.name.as_str());
-            if ui.selectable_config(&style.name).selected(sel).build()
-                && let Some(mut dim) = current_dim.clone()
-            {
+            let picked = ui.selectable_config(&style.name).selected(sel).build();
+            crate::accessibility::record_list_item(ui, &style.name, true);
+            if picked && let Some(mut dim) = current_dim.clone() {
                 dim.style_name = Some(style.name.clone());
                 actions.push(GuiShellAction::DrawingDimension(
                     crate::GuiDrawingDimensionAction::Update {
@@ -345,6 +345,7 @@ pub(super) fn annotate_dimension((ui, origin, state, owners, actions): super::Pa
             }
         }
     }
+    crate::accessibility::record_button(ui, preview_label, true);
 }
 
 fn draw_active_ribbon_highlight(ui: &Ui) {

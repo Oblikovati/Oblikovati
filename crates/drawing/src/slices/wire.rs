@@ -88,7 +88,7 @@ const SHEET_WIRE_METHODS: [&str; 7] = [
 pub(crate) fn dispatch_query(
     doc: &DrawingDocument,
     source_part: Option<&EvaluatedPart>,
-    source_params: &[(String, f64)],
+    source_params: &[(String, oblikovati_foundation::Quantity)],
     method: &str,
     request_json: &str,
 ) -> Result<String, DomainError> {
@@ -112,7 +112,7 @@ pub(crate) fn dispatch_query(
 pub(crate) fn dispatch_wire(
     doc: &mut DrawingDocument,
     source_part: Option<&EvaluatedPart>,
-    source_params: &[(String, f64)],
+    source_params: &[(String, oblikovati_foundation::Quantity)],
     method: &str,
     request_json: &str,
 ) -> Result<String, DomainError> {
@@ -133,7 +133,7 @@ pub(crate) fn dispatch_wire(
 fn try_dispatch_ext_wire(
     doc: &mut DrawingDocument,
     source_part: Option<&EvaluatedPart>,
-    source_params: &[(String, f64)],
+    source_params: &[(String, oblikovati_foundation::Quantity)],
     method: &str,
     request_json: &str,
 ) -> Option<Result<String, DomainError>> {
