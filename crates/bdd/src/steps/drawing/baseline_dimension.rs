@@ -254,11 +254,35 @@ fn then_neighboring_dimensions_unchanged(world: &mut BddWorld) {
 
 #[when("I choose OK")]
 fn when_choose_ok(world: &mut BddWorld) {
-    super::base_view::click_last_widget(world, "OK");
+    if world.find_widget("Edit Dimension").is_ok() {
+        close_edit_dimension_with_ok(world);
+    } else {
+        super::base_view::click_last_widget(world, "OK");
+    }
     world.assembly.active_dialog = None;
     if !world.drawing.sheet_names.is_empty() {
         refresh_drawing_state(world);
     }
+}
+
+fn close_edit_dimension_with_ok(world: &mut BddWorld) {
+    for _ in 0..3 {
+        crate::steps::drawing::helpers::click_dialog_button_live(world, "OK");
+        if !edit_dimension_remains_open(world) {
+            break;
+        }
+    }
+}
+
+fn edit_dimension_remains_open(world: &BddWorld) -> bool {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(300);
+    while std::time::Instant::now() < deadline {
+        if world.find_widget("Edit Dimension").is_err() {
+            return false;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    true
 }
 
 #[then("the dialog closes and the selected annotation retains the parentheses")]
