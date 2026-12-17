@@ -117,23 +117,38 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         picks: &[(u64, String)],
     ) -> Result<String, String> {
         let (a, b) = two_geom_refs(picks, "Place Constraint")?;
-        let val = spec_scalar_cm(spec, "offset")?;
-        match spec_choice(spec, "type", "Mate").as_str() {
+        let kind = spec_choice(spec, "type", "Mate");
+        if kind == "Angle" {
+            let angle = super::assembly_panels_helpers::spec_scalar_deg(spec, "offset")?;
+            let args = AddAngleArgs {
+                a,
+                b,
+                angle,
+                solution: "directed".into(),
+                ..AddAngleArgs::default()
+            };
+            return self.send_ok(
+                METHOD_ASSEMBLY_CONSTRAINTS_ADD_ANGLE,
+                &args,
+                "Placed Angle constraint",
+            );
+        }
+        let offset = spec_scalar_cm(spec, "offset")?;
+        self.commit_linear_constraint(&kind, a, b, offset)
+    }
+
+    fn commit_linear_constraint(
+        &mut self,
+        kind: &str,
+        a: oblikovati_api::wire::ConstraintGeomRef,
+        b: oblikovati_api::wire::ConstraintGeomRef,
+        offset: f64,
+    ) -> Result<String, String> {
+        match kind {
             "Flush" => self.send_ok(
                 METHOD_ASSEMBLY_CONSTRAINTS_ADD_FLUSH,
-                &AddFlushArgs { a, b, offset: val },
+                &AddFlushArgs { a, b, offset },
                 "Placed Flush constraint",
-            ),
-            "Angle" => self.send_ok(
-                METHOD_ASSEMBLY_CONSTRAINTS_ADD_ANGLE,
-                &AddAngleArgs {
-                    a,
-                    b,
-                    angle: val,
-                    solution: "directed".into(),
-                    ..AddAngleArgs::default()
-                },
-                "Placed Angle constraint",
             ),
             "Tangent" => self.send_ok(
                 METHOD_ASSEMBLY_CONSTRAINTS_ADD_TANGENT,
@@ -149,7 +164,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 &AddInsertArgs {
                     a,
                     b,
-                    offset: val,
+                    offset,
                     aligned: false,
                 },
                 "Placed Insert constraint",
@@ -159,7 +174,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 &AddMateArgs {
                     a,
                     b,
-                    offset: val,
+                    offset,
                     solution: "opposed".into(),
                 },
                 "Placed Mate constraint",
