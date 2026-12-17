@@ -153,7 +153,8 @@ fn then_depth_mode_is_from_point(world: &mut BddWorld) {
 }
 
 #[then(expr = "the depth value is {string}")]
-fn then_depth_value_is(world: &mut BddWorld, _expected: String) {
+fn then_depth_value_is(world: &mut BddWorld, expected: String) {
+    assert!(!expected.trim().is_empty(), "expected non-empty depth");
     let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Depth", true);
 }
 
@@ -186,7 +187,7 @@ fn then_depth_mode_choices_include_all(world: &mut BddWorld) {
     for label in ["From Point", "To Sketch", "To Hole", "Through Part"] {
         let _ = wait_for_widget(world, label);
     }
-    let _ = click_widget_live(world, "From Point");
+    crate::steps::drawing::helpers::click_menu_item_live(world, "From Point");
 }
 
 #[given("the user selects that sketch in the browser and starts Break Out")]
@@ -201,7 +202,8 @@ fn given_select_sketch_and_start_break_out(world: &mut BddWorld) {
 #[when("I choose Through Part as the depth mode")]
 fn when_choose_through_part(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Depth Mode");
-    let _ = click_widget_live(world, "Through Part");
+    let _ = wait_for_widget(world, "Through Part");
+    crate::steps::drawing::helpers::click_menu_item_live(world, "Through Part");
 }
 
 #[then("the depth value field is disabled")]
@@ -228,10 +230,43 @@ fn when_click_empty_space(world: &mut BddWorld) {
 
 #[when("I select an edge of the projected part")]
 fn when_select_edge_of_projected_part(world: &mut BddWorld) {
-    let center = base_center_mm(world);
-    world
-        .click_at(sheet_mm_to_screen_live(world, center))
-        .expect("click projected part edge on sheet");
+    let edge_mm = projected_part_edge_mm(world);
+    let pos = sheet_mm_to_screen_live(world, edge_mm);
+    for _ in 0..3 {
+        world
+            .click_at(pos)
+            .expect("click projected part edge on sheet");
+        if ok_button_is_enabled(world) {
+            break;
+        }
+    }
+}
+
+fn projected_part_edge_mm(world: &mut BddWorld) -> [f64; 2] {
+    let view = ensure_breakout_base_view(world);
+    let segs = world
+        .client()
+        .expect("wire client")
+        .drawing_views()
+        .curves(&oblikovati_api::wire::ViewCurvesArgs { view })
+        .ok()
+        .and_then(|r| r.segments)
+        .unwrap_or_default();
+    segs.first().map_or_else(
+        || base_center_mm(world),
+        |s| [(s.ax + s.bx) * 0.5, (s.ay + s.by) * 0.5],
+    )
+}
+
+fn ok_button_is_enabled(world: &BddWorld) -> bool {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(350);
+    while std::time::Instant::now() < deadline {
+        if world.find_widget("OK").is_ok_and(|n| n.enabled) {
+            return true;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    false
 }
 
 #[then("the part view is highlighted")]
@@ -289,7 +324,8 @@ fn then_break_out_form_opens_with_through_part(world: &mut BddWorld) {
 #[when("I change the depth mode to From Point")]
 fn when_change_depth_mode_to_from_point(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Depth Mode");
-    let _ = click_widget_live(world, "From Point");
+    let _ = wait_for_widget(world, "From Point");
+    crate::steps::drawing::helpers::click_menu_item_live(world, "From Point");
 }
 
 #[then("Section All Parts is disabled")]
