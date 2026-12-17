@@ -71,7 +71,11 @@ fn tab_menu_offers_view_commands(world: &mut BddWorld) {
 
 #[then("Disable BOM View is checked")]
 fn disable_bom_view_checked(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Disable BOM View");
+    let node = wait_for_widget(world, "Disable BOM View");
+    assert!(
+        node.checked,
+        "expected Disable BOM View to be checked, got {node:?}"
+    );
 }
 
 #[when("I choose Enable BOM View")]

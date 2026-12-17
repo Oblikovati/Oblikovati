@@ -244,22 +244,51 @@ impl GuiFrameEngine {
         self.declarative.active_part_panel = kind;
     }
 
+    /// Opens a declarative assembly property panel and records its active [`AssemblyPanelKind`].
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// use oblikovati_gui::{AssemblyPanelKind, GuiFrameEngine};
+    /// fn show(engine: &mut GuiFrameEngine, spec: PropertyPanelSpec) {
+    ///     engine.open_assembly_panel(AssemblyPanelKind::Constraint, spec);
+    ///     assert_eq!(engine.active_assembly_panel(), Some(AssemblyPanelKind::Constraint));
+    /// }
+    /// ```
     pub fn open_assembly_panel(&mut self, kind: AssemblyPanelKind, spec: PropertyPanelSpec) {
         self.clear_active_domain_panels();
         self.declarative.active_assembly_panel = Some(kind);
         self.declarative.property_panel.open(spec);
     }
 
+    /// Returns the active [`AssemblyPanelKind`], or `None` when closed.
+    /// # Example
+    /// ```no_run
+    /// # let engine: oblikovati_gui::GuiFrameEngine = todo!();
+    /// let _ = engine.active_assembly_panel();
+    /// ```
     pub fn active_assembly_panel(&self) -> Option<AssemblyPanelKind> {
         self.declarative.active_assembly_panel
     }
 
+    /// Opens a declarative 3D sketch panel and records its active [`Sketch3DPanelKind`].
+    /// # Example
+    /// ```no_run
+    /// # let (mut e, s): (oblikovati_gui::GuiFrameEngine, _) = todo!();
+    /// e.open_sketch3d_panel(oblikovati_gui::Sketch3DPanelKind::Line, s);
+    /// ```
     pub fn open_sketch3d_panel(&mut self, kind: Sketch3DPanelKind, spec: PropertyPanelSpec) {
         self.clear_active_domain_panels();
         self.declarative.active_sketch3d_panel = Some(kind);
         self.declarative.property_panel.open(spec);
     }
 
+    /// Returns the active [`Sketch3DPanelKind`], or `None` when closed.
+    /// # Example
+    /// ```no_run
+    /// # let engine: oblikovati_gui::GuiFrameEngine = todo!();
+    /// let _ = engine.active_sketch3d_panel();
+    /// ```
     pub fn active_sketch3d_panel(&self) -> Option<Sketch3DPanelKind> {
         self.declarative.active_sketch3d_panel
     }

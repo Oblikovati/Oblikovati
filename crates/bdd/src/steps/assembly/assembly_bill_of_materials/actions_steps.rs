@@ -224,12 +224,20 @@ fn header_menu_offers_sort_and_customization(world: &mut BddWorld) {
 
 #[then("Best Fit (all columns) is checked")]
 fn best_fit_all_checked(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Best Fit (all columns)");
+    let node = wait_for_widget(world, "Best Fit (all columns)");
+    assert!(
+        node.checked,
+        "expected Best Fit (all columns) to be checked, got {node:?}"
+    );
 }
 
 #[then("Best Fit is disabled")]
 fn best_fit_disabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Best Fit");
+    let node = wait_for_widget(world, "Best Fit");
+    assert!(
+        !node.enabled,
+        "expected Best Fit to be disabled, got {node:?}"
+    );
 }
 
 #[then("custom and instance property commands are shown")]

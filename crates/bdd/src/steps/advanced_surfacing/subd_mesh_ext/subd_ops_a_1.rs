@@ -3,8 +3,8 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_bodies_present, assert_display_state_valid, assert_model_has_features,
-    assert_model_healthy, assert_model_tree_active, assert_selection_count, click_ui,
-    ensure_cv_curve, ensure_live_part, ensure_subd_body, ensure_surface_patch,
+    assert_model_healthy, assert_model_tree_active, click_ui, ensure_cv_curve, ensure_live_part,
+    ensure_subd_body, ensure_surface_patch,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -115,7 +115,13 @@ fn when_box_select_cvs(world: &mut BddWorld) {
 
 #[then("no CVs are picked")]
 fn then_no_cvs_picked(world: &mut BddWorld) {
-    assert_selection_count(world, 1);
+    let sel = world
+        .client()
+        .expect("wire client")
+        .model()
+        .selection()
+        .expect("model.selection");
+    assert_eq!(sel.count, 0, "expected 0 picked CVs, got {}", sel.count);
 }
 
 #[given("a subdivision body containing a five-valent vertex and a triangle")]

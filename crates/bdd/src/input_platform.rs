@@ -284,6 +284,7 @@ fn dispatch_wayland_pointer(
         ));
     }
     let btn = match action {
+        PointerAction::Hover => return Ok(()),
         PointerAction::Click => "0xC0",
         PointerAction::DoubleClick => "0xC0",
         PointerAction::RightClick => "0xC1",
