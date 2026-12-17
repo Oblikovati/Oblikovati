@@ -240,13 +240,15 @@ fn occ_translation(transform: &[f64]) -> [f64; 3] {
     }
 }
 
+const RAY_DIR_LEN_SQ_EPS: f64 = 1e-12;
+
 fn ray_point_dist_sq(line: [[f64; 3]; 2], pt: [f64; 3]) -> f64 {
     let dir = [
         line[1][0] - line[0][0],
         line[1][1] - line[0][1],
         line[1][2] - line[0][2],
     ];
-    let len_sq = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).max(1e-12);
+    let len_sq = (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]).max(RAY_DIR_LEN_SQ_EPS);
     let v = [pt[0] - line[0][0], pt[1] - line[0][1], pt[2] - line[0][2]];
     let t = (v[0] * dir[0] + v[1] * dir[1] + v[2] * dir[2]) / len_sq;
     let proj = [

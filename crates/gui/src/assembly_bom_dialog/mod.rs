@@ -87,6 +87,10 @@ impl AssemblyBomDialog {
         }
         let changed_doc = self.document != Some(document);
         self.document = Some(document);
+        if changed_doc {
+            self.column_widths.clear();
+            self.best_fit_all = true;
+        }
         if changed_doc || self.source_components != state.assembly_bom_components {
             self.source_components = state.assembly_bom_components.clone();
             self.rebuild_all_views();

@@ -37,16 +37,19 @@ struct DeriveSpec<'a> {
 /// Dispatch read-only derive status queries with optional external source document revisions.
 pub(super) fn try_dispatch_query_with_sources(
     doc: &AssemblyDocument,
+    active_doc_id: Option<u64>,
     sources: Option<&BTreeMap<u64, String>>,
     method: &str,
     json: &str,
 ) -> Option<Result<String, DomainError>> {
-    (method == METHOD_ASSEMBLY_DERIVE_STATUS).then(|| handle_derive_status(doc, sources, json))
+    (method == METHOD_ASSEMBLY_DERIVE_STATUS)
+        .then(|| handle_derive_status(doc, active_doc_id, sources, json))
 }
 
 /// Dispatch mutating flexible-child, substitute, mirror-into-part, shrinkwrap, and derive commands.
 pub(super) fn try_dispatch_command_with_sources(
     doc: &mut AssemblyDocument,
+    active_doc_id: Option<u64>,
     sources: Option<&BTreeMap<u64, String>>,
     method: &str,
     json: &str,
@@ -55,10 +58,12 @@ pub(super) fn try_dispatch_command_with_sources(
         METHOD_ASSEMBLY_SET_FLEXIBLE_CHILD => handle_set_flexible_child(doc, json),
         METHOD_ASSEMBLY_SUBSTITUTE => handle_substitute(doc, json),
         METHOD_ASSEMBLY_MIRROR_INTO_PART => handle_mirror_into_part(doc, json),
-        METHOD_ASSEMBLY_SHRINKWRAP_CREATE => handle_shrinkwrap_create(doc, sources, json),
-        METHOD_ASSEMBLY_DERIVE_CREATE => handle_derive_create(doc, sources, json),
-        METHOD_ASSEMBLY_DERIVE_STATUS => handle_derive_status(doc, sources, json),
-        METHOD_ASSEMBLY_DERIVE_UPDATE => handle_derive_update(doc, sources, json),
+        METHOD_ASSEMBLY_SHRINKWRAP_CREATE => {
+            handle_shrinkwrap_create(doc, active_doc_id, sources, json)
+        }
+        METHOD_ASSEMBLY_DERIVE_CREATE => handle_derive_create(doc, active_doc_id, sources, json),
+        METHOD_ASSEMBLY_DERIVE_STATUS => handle_derive_status(doc, active_doc_id, sources, json),
+        METHOD_ASSEMBLY_DERIVE_UPDATE => handle_derive_update(doc, active_doc_id, sources, json),
         METHOD_ASSEMBLY_DERIVE_BREAK_LINK => handle_derive_break_link(doc, json),
         _ => return None,
     })
@@ -143,6 +148,7 @@ fn mirror_source_occurrences(
 
 fn handle_shrinkwrap_create(
     doc: &mut AssemblyDocument,
+    active_doc_id: Option<u64>,
     sources: Option<&BTreeMap<u64, String>>,
     json: &str,
 ) -> Result<String, DomainError> {
@@ -151,7 +157,7 @@ fn handle_shrinkwrap_create(
     let rev = resolve_source_rev(doc, sources, args.source, METHOD_ASSEMBLY_SHRINKWRAP_CREATE)?;
     let detail = push_derive_record(
         doc,
-        sources,
+        active_doc_id,
         DeriveSpec {
             kind: "shrinkwrap",
             prefix: "Shrinkwrap",
@@ -214,6 +220,7 @@ fn validate_shrinkwrap_styles(args: &ShrinkwrapCreateArgs) -> Result<(), DomainE
 
 fn handle_derive_create(
     doc: &mut AssemblyDocument,
+    active_doc_id: Option<u64>,
     sources: Option<&BTreeMap<u64, String>>,
     json: &str,
 ) -> Result<String, DomainError> {
@@ -227,7 +234,7 @@ fn handle_derive_create(
     let rev = resolve_source_rev(doc, sources, args.source, METHOD_ASSEMBLY_DERIVE_CREATE)?;
     let detail = push_derive_record(
         doc,
-        sources,
+        active_doc_id,
         DeriveSpec {
             kind: "derive",
             prefix: "DerivedAssembly",
@@ -260,18 +267,12 @@ fn resolve_source_rev(
     })
 }
 
-fn self_doc_id(sources: Option<&BTreeMap<u64, String>>) -> Option<u64> {
-    sources
-        .and_then(|m| m.get(&0))
-        .and_then(|s| s.parse::<u64>().ok())
-}
-
 fn push_derive_record(
     doc: &mut AssemblyDocument,
-    sources: Option<&BTreeMap<u64, String>>,
+    active_doc_id: Option<u64>,
     spec: DeriveSpec<'_>,
 ) -> FeatureDetail {
-    let is_self = self_doc_id(sources) == Some(spec.source);
+    let is_self = active_doc_id == Some(spec.source);
     let self_rev = format!("rev-{}", doc.generation().saturating_add(1));
     let rev = if is_self { self_rev } else { spec.rev.clone() };
     doc.mutate_wire_state(|st| {
@@ -309,6 +310,7 @@ fn build_stored_derive(
 
 fn handle_derive_status(
     doc: &AssemblyDocument,
+    active_doc_id: Option<u64>,
     sources: Option<&BTreeMap<u64, String>>,
     json: &str,
 ) -> Result<String, DomainError> {
@@ -324,12 +326,13 @@ fn handle_derive_status(
                 format!("existing derive id, got {}", args.id),
             )
         })?;
-    let current = live_source_rev(doc, sources, rec);
+    let current = live_source_rev(doc, active_doc_id, sources, rec);
     encode_json(&derive_status_dto(rec, &current))
 }
 
 fn live_source_rev(
     doc: &AssemblyDocument,
+    active_doc_id: Option<u64>,
     sources: Option<&BTreeMap<u64, String>>,
     rec: &StoredWireDerive,
 ) -> String {
@@ -339,7 +342,7 @@ fn live_source_rev(
     if let Some(rev) = sources.and_then(|m| m.get(&rec.source_id)) {
         return rev.clone();
     }
-    if self_doc_id(sources) == Some(rec.source_id) {
+    if active_doc_id == Some(rec.source_id) {
         return format!("rev-{}", doc.generation());
     }
     rec.current_revision.clone()
@@ -347,12 +350,13 @@ fn live_source_rev(
 
 fn handle_derive_update(
     doc: &mut AssemblyDocument,
+    active_doc_id: Option<u64>,
     sources: Option<&BTreeMap<u64, String>>,
     json: &str,
 ) -> Result<String, DomainError> {
     let args: DeriveStatusArgs = decode_json(METHOD_ASSEMBLY_DERIVE_UPDATE, json)?;
     let next_self = format!("rev-{}", doc.generation().saturating_add(1));
-    let self_id = self_doc_id(sources).unwrap_or(0);
+    let self_id = active_doc_id.unwrap_or(0);
     let updated = doc.mutate_wire_state(|st| {
         update_derive_revision(&mut st.derives, args.id, self_id, &next_self, sources)
     });
