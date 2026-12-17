@@ -397,20 +397,44 @@ fn below_ribbon_y(world: &BddWorld, nodes: &[A11yNode]) -> i16 {
         })
 }
 
+pub(crate) fn wait_for_dialog_button_enabled(
+    world: &BddWorld,
+    name: &str,
+    expected: bool,
+) -> A11yNode {
+    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
+    loop {
+        if let Some(node) = find_dialog_button_node(world, name)
+            && node.enabled == expected
+        {
+            return node;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "dialog button {name:?} did not reach enabled={expected} within {WIDGET_WAIT_TIMEOUT:?} (current: {:?})",
+            find_dialog_button_node(world, name)
+        );
+        std::thread::sleep(WIDGET_POLL_INTERVAL);
+    }
+}
+
 fn find_dialog_button_center(world: &BddWorld, name: &str) -> Option<[i16; 2]> {
+    find_dialog_button_node(world, name).and_then(|n| n.center())
+}
+
+fn find_dialog_button_node(world: &BddWorld, name: &str) -> Option<A11yNode> {
     let nodes = world.query_widgets().ok()?;
     let is_target =
         |n: &A11yNode| matches!(n.role.as_str(), "button" | "tab" | "list item") && n.name == name;
     if let Some(dlg_idx) = nodes.iter().position(|n| n.role == "dialog")
         && let Some(hit) = nodes[dlg_idx + 1..].iter().rfind(|n| is_target(n))
     {
-        return hit.center();
+        return Some(hit.clone());
     }
     let min_y = below_ribbon_y(world, &nodes);
     nodes
         .into_iter()
         .rfind(|n| is_target(n) && n.bounds.is_some_and(|b| b[1] >= min_y))
-        .and_then(|n| n.center())
 }
 
 /// Click a dialog checkbox matching `name`, polling up to 3s.

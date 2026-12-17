@@ -204,7 +204,7 @@ def runner_test_name(area: str) -> str:
 def native_package_target(source: Path | None) -> tuple[str, str]:
     """Select the Cargo package and test target flag; example: native_package_target(Path('.'))."""
     use_bdd = source is not None and (source / "crates/bdd/Cargo.toml").is_file()
-    return ("oblikovati-bdd", "--tests") if use_bdd else ("oblikovati-head", "--lib")
+    return ("oblikovati-bdd", "--test=bdd_suite") if use_bdd else ("oblikovati-head", "--lib")
 
 
 def native_command(area: str, source: Path | None = None) -> list[str]:
@@ -240,10 +240,11 @@ def _artifact_matches_target(record: Mapping[str, object], package: str, want_ki
 
 def compiled_test_binary_from_cargo_json(messages: str, package: str, target_flag: str) -> Path:
     """Extract the unique compiled test executable from cargo JSON output (#3966); example: compiled_test_binary_from_cargo_json(out, 'oblikovati-head', '--lib')."""
-    want_kind = "test" if target_flag == "--tests" else "lib"
+    want_kind = "test" if target_flag.startswith("--test") else "lib"
+    want_name = target_flag.split("=", 1)[1] if target_flag.startswith("--test=") else None
     matches: list[Path] = []
     for line in messages.splitlines():
-        found = _parse_artifact_line(line, package, want_kind)
+        found = _parse_artifact_line(line, package, want_kind, want_name)
         if found is not None:
             matches.append(found)
     if len(matches) != 1:
@@ -251,11 +252,19 @@ def compiled_test_binary_from_cargo_json(messages: str, package: str, target_fla
     return matches[0]
 
 
-def _parse_artifact_line(line: str, package: str, want_kind: str) -> Path | None:
+def _parse_artifact_line(
+    line: str, package: str, want_kind: str, want_name: str | None = None
+) -> Path | None:
     if not line.strip():
         return None
     parsed = json.loads(line)
-    return _artifact_matches_target(parsed, package, want_kind) if isinstance(parsed, dict) else None
+    if not isinstance(parsed, dict):
+        return None
+    if want_name is not None:
+        target = parsed.get("target")
+        if not isinstance(target, dict) or target.get("name") != want_name:
+            return None
+    return _artifact_matches_target(parsed, package, want_kind)
 
 
 def compile_native_runner_binary(

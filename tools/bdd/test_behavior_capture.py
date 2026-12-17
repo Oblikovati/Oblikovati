@@ -151,7 +151,7 @@ class CaptureTests(unittest.TestCase):
                     "--locked",
                     "-p",
                     "oblikovati-bdd",
-                    "--tests",
+                    "--test=bdd_suite",
                     "sketch_scenarios_use_the_native_window",
                     "--",
                     "--nocapture",

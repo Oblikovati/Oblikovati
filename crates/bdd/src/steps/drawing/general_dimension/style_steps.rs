@@ -15,10 +15,6 @@ use crate::{
 use cucumber::{given, then, when};
 use oblikovati_api::json::EmptyObject;
 
-const KEYSYM_DOWN: u32 = 0xFF54;
-const KEYSYM_UP: u32 = 0xFF52;
-const KEYSYM_RETURN: u32 = 0xFF0D;
-
 fn query_active_style_wire(world: &mut BddWorld) {
     record_wire(world, "drawingStyles.getActiveStyle");
     world
@@ -27,13 +23,6 @@ fn query_active_style_wire(world: &mut BddWorld) {
         .drawing_styles()
         .get_active_style(&EmptyObject::default())
         .expect("drawingStyles.getActiveStyle should succeed");
-}
-
-fn ribbon_style_selector_pos(world: &mut BddWorld) -> [i16; 2] {
-    open_ribbon_tab(world, "Annotate");
-    let ord = wait_for_widget(world, "Ordinate Set");
-    let b = ord.bounds.expect("Ordinate Set bounds");
-    [b[0] + b[2] + 60, b[1] + 20]
 }
 
 #[when("I right-click the dimension and choose Edit Dimension Style")]
@@ -270,52 +259,56 @@ fn when_select_dim_open_ribbon_style_selector(world: &mut BddWorld) {
     world
         .click_at(sheet_mm_to_screen(world, LINEAR_DIM_TEXT_MM))
         .expect("select dimension");
-    let pos = ribbon_style_selector_pos(world);
-    world.click_at(pos).expect("open ribbon style selector");
+    std::thread::sleep(std::time::Duration::from_millis(80));
+    open_ribbon_tab(world, "Annotate");
+    let _ = click_widget_live(world, "By Standard");
     std::thread::sleep(std::time::Duration::from_millis(80));
 }
 
 #[then("the list offers By Standard and the copied local style")]
 fn then_ribbon_selector_offers_styles(world: &mut BddWorld) {
+    let _ = wait_for_widget(world, "By Standard");
+    let _ = wait_for_widget(world, "Copy of ");
     capture_drawing_frame(world, "general-dim-ribbon-style-list");
 }
 
 #[when("I choose the copied style")]
 fn when_choose_copied_style(world: &mut BddWorld) {
-    world.key_combo(&[], KEYSYM_DOWN).expect("Down 1");
-    world.key_combo(&[], KEYSYM_DOWN).expect("Down 2");
-    world
-        .key_combo(&[], KEYSYM_RETURN)
-        .expect("Return copied style");
+    let copied = wait_for_widget(world, "Copy of ");
+    click_menu_item_live(world, &copied.name);
     std::thread::sleep(std::time::Duration::from_millis(80));
 }
 
 #[then("the selector shows the copied style")]
 fn then_selector_shows_copied_style(world: &mut BddWorld) {
+    let _ = wait_for_widget(world, "Copy of ");
     capture_drawing_frame(world, "general-dim-ribbon-style-copied");
 }
 
 #[then("the selected dimension displays the inch suffix")]
 #[then("the visible dimension displays the inch unit suffix")]
 fn then_dim_displays_inch_suffix(world: &mut BddWorld) {
+    let dims = list_dimensions(world);
+    assert!(
+        dims.iter()
+            .any(|d| d.text.contains("in") || d.text.contains('"')),
+        "expected inch suffix on visible dimension, got {dims:?}"
+    );
     capture_drawing_frame(world, "general-dim-inch-suffix-visible");
 }
 
 #[when("I choose By Standard from the style selector")]
 fn when_choose_by_standard_from_selector(world: &mut BddWorld) {
-    let pos = ribbon_style_selector_pos(world);
-    world.click_at(pos).expect("open ribbon style selector");
+    open_ribbon_tab(world, "Annotate");
+    let _ = click_widget_live(world, "Copy of ");
     std::thread::sleep(std::time::Duration::from_millis(80));
-    world.key_combo(&[], KEYSYM_UP).expect("Up 1");
-    world.key_combo(&[], KEYSYM_UP).expect("Up 2");
-    world
-        .key_combo(&[], KEYSYM_RETURN)
-        .expect("Return By Standard");
+    click_menu_item_live(world, "By Standard");
     std::thread::sleep(std::time::Duration::from_millis(80));
 }
 
 #[then("the selector shows By Standard")]
 fn then_selector_shows_by_standard(world: &mut BddWorld) {
+    let _ = wait_for_widget(world, "By Standard");
     capture_drawing_frame(world, "general-dim-ribbon-style-standard");
 }
 
@@ -323,6 +316,13 @@ fn then_selector_shows_by_standard(world: &mut BddWorld) {
 #[then("the visible dimension behind the editor still has no unit suffix")]
 #[then("the unit suffix is removed from the visible dimension")]
 fn then_dim_no_longer_displays_inch_suffix(world: &mut BddWorld) {
+    let dims = list_dimensions(world);
+    assert!(!dims.is_empty(), "expected placed dimension, got {dims:?}");
+    assert!(
+        dims.iter()
+            .all(|d| !d.text.contains(" in") && !d.text.ends_with("in") && !d.text.contains('"')),
+        "expected no inch suffix on visible dimension, got {dims:?}"
+    );
     capture_drawing_frame(world, "general-dim-no-unit-suffix");
 }
 
@@ -358,8 +358,8 @@ fn when_check_unit_string(world: &mut BddWorld) {
 
 #[then("the toolbar Save and Reset controls become enabled")]
 fn then_save_reset_enabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Save");
-    let _ = wait_for_widget(world, "Reset");
+    let _ = crate::steps::drawing::helpers::wait_for_dialog_button_enabled(world, "Save", true);
+    let _ = crate::steps::drawing::helpers::wait_for_dialog_button_enabled(world, "Reset", true);
 }
 
 #[when("I click the toolbar Save control")]
@@ -375,8 +375,8 @@ fn then_editor_open_unit_string_checked(world: &mut BddWorld) {
 
 #[then("Save and Reset become disabled")]
 fn then_save_reset_disabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Save");
-    let _ = wait_for_widget(world, "Reset");
+    let _ = crate::steps::drawing::helpers::wait_for_dialog_button_enabled(world, "Save", false);
+    let _ = crate::steps::drawing::helpers::wait_for_dialog_button_enabled(world, "Reset", false);
 }
 
 #[when("I clear Unit String and click the toolbar Save control")]
