@@ -243,8 +243,8 @@ fn when_choose_symmetric(world: &mut BddWorld) {
 
 #[then("the Upper tolerance field is enabled and the Lower field is disabled")]
 fn then_upper_enabled_lower_disabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Upper");
-    let _ = wait_for_widget(world, "Lower");
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Upper", true);
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Lower", false);
 }
 
 #[then("a plus-or-minus tolerance is previewed on the dimension")]
@@ -296,8 +296,8 @@ fn when_enable_inspection_dimension(world: &mut BddWorld) {
 
 #[then("shape choices and Label and Inspection Rate fields are enabled")]
 fn then_inspection_controls_enabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Rounded");
-    let _ = wait_for_widget(world, "Label");
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Rounded", true);
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Label", true);
 }
 
 #[when("I choose the rounded frame shape")]

@@ -144,42 +144,43 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         b: oblikovati_api::wire::ConstraintGeomRef,
         offset: f64,
     ) -> Result<String, String> {
-        match kind {
-            "Flush" => self.send_ok(
+        let (method, payload, msg) = match kind {
+            "Flush" => (
                 METHOD_ASSEMBLY_CONSTRAINTS_ADD_FLUSH,
-                &AddFlushArgs { a, b, offset },
+                serde_json::to_value(AddFlushArgs { a, b, offset }),
                 "Placed Flush constraint",
             ),
-            "Tangent" => self.send_ok(
+            "Tangent" => (
                 METHOD_ASSEMBLY_CONSTRAINTS_ADD_TANGENT,
-                &AddTangentArgs {
+                serde_json::to_value(AddTangentArgs {
                     a,
                     b,
                     inside: false,
-                },
+                }),
                 "Placed Tangent constraint",
             ),
-            "Insert" => self.send_ok(
+            "Insert" => (
                 METHOD_ASSEMBLY_CONSTRAINTS_ADD_INSERT,
-                &AddInsertArgs {
+                serde_json::to_value(AddInsertArgs {
                     a,
                     b,
                     offset,
                     aligned: false,
-                },
+                }),
                 "Placed Insert constraint",
             ),
-            _ => self.send_ok(
+            _ => (
                 METHOD_ASSEMBLY_CONSTRAINTS_ADD_MATE,
-                &AddMateArgs {
+                serde_json::to_value(AddMateArgs {
                     a,
                     b,
                     offset,
                     solution: "opposed".into(),
-                },
+                }),
                 "Placed Mate constraint",
             ),
-        }
+        };
+        self.send_ok(method, &payload.map_err(|e| e.to_string())?, msg)
     }
 
     fn commit_panel_joint(
