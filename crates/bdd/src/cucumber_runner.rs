@@ -129,8 +129,19 @@ where
         .with_writer(writer)
         .with_default_cli()
         .fail_on_skipped()
-        .after(move |_, _, _, _, world| {
-            finalize_world_fut(world, Arc::clone(&err_slot), Arc::clone(&prov_slot))
+        .after(move |feature, _, sc, _, world| {
+            let meta = (
+                feature
+                    .path
+                    .as_deref()
+                    .and_then(Path::to_str)
+                    .unwrap_or("")
+                    .to_owned(),
+                sc.name.clone(),
+                !sc.examples.is_empty(),
+                sc.position.line,
+            );
+            finalize_world_fut(world, Arc::clone(&err_slot), Arc::clone(&prov_slot), meta)
         });
     let seq = std::sync::atomic::AtomicUsize::new(0);
     let result =
@@ -179,18 +190,21 @@ fn finalize_world_fut(
     world: Option<&mut BddWorld>,
     provenance_err: Arc<Mutex<Option<String>>>,
     recorded_provenance: Arc<Mutex<Vec<RecordedInput>>>,
+    meta: (String, String, bool, usize),
 ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + '_>> {
-    Box::pin(async move { finalize_world(world, &provenance_err, &recorded_provenance) })
+    Box::pin(async move { finalize_world(world, &provenance_err, &recorded_provenance, &meta) })
 }
 
 fn finalize_world(
     world: Option<&mut BddWorld>,
     provenance_err: &Mutex<Option<String>>,
     recorded_provenance: &Mutex<Vec<RecordedInput>>,
+    meta: &(String, String, bool, usize),
 ) {
     let Some(w) = world else {
         return;
     };
+    crate::steps::shell::write_scenario_final_capture(w, &meta.0, &meta.1, meta.2, meta.3);
     if let Ok(mut entries) = recorded_provenance.lock() {
         entries.extend(w.provenance.entries().iter().cloned());
     }

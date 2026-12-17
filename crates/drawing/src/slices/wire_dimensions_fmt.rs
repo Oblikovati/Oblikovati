@@ -37,13 +37,17 @@ pub(super) fn to_dim_info(
     info
 }
 
+pub(super) fn format_angular_deg(value_deg: f64) -> String {
+    format!("{value_deg:.2}°")
+}
+
 fn format_dim_text(
     dim: &DrawingDimensionDefinition,
     kind_str: &str,
     style: &crate::model::DrawingDimensionStyle,
 ) -> String {
     if kind_str == "angular" && !dim.override_displayed_value && !dim.hide_dimension_value {
-        return format!("{:.2}°", dim.value_deg);
+        return format_angular_deg(dim.value_deg);
     }
     dim.format(style).primary_text
 }
