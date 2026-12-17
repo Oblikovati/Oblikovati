@@ -18,19 +18,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         kind: ShellPanelKind,
         spec: Option<&PropertyPanelSpec>,
-    ) -> String {
+    ) -> Result<String, String> {
         match kind {
-            ShellPanelKind::HomeNewDocument => self.apply_home_new_document(spec),
-            ShellPanelKind::Projects => self.apply_projects(spec),
-            ShellPanelKind::DocumentSettings => self.apply_document_settings(spec),
-            ShellPanelKind::ApplicationOptions => self.apply_application_options(spec),
-            ShellPanelKind::RibbonCustomization => self.apply_ribbon_customization(spec),
+            ShellPanelKind::HomeNewDocument => Ok(self.apply_home_new_document(spec)),
+            ShellPanelKind::Projects => Ok(self.apply_projects(spec)),
+            ShellPanelKind::DocumentSettings => Ok(self.apply_document_settings(spec)),
+            ShellPanelKind::ApplicationOptions => Ok(self.apply_application_options(spec)),
+            ShellPanelKind::RibbonCustomization => Ok(self.apply_ribbon_customization(spec)),
             ShellPanelKind::KeyboardMarkingMenu => self.apply_keyboard_marking_menu(spec),
-            ShellPanelKind::ThemeColorScheme => self.apply_theme_color_scheme(spec),
-            ShellPanelKind::MaterialAppearanceBrowser => self.apply_material_browser(spec),
+            ShellPanelKind::ThemeColorScheme => Ok(self.apply_theme_color_scheme(spec)),
+            ShellPanelKind::MaterialAppearanceBrowser => Ok(self.apply_material_browser(spec)),
             ShellPanelKind::ModelStateTable => self.apply_model_state_table(spec),
-            ShellPanelKind::CommandSearch => self.apply_command_search(spec),
-            ShellPanelKind::WindowLayoutDocking => self.apply_window_layout(spec),
+            ShellPanelKind::CommandSearch => Ok(self.apply_command_search(spec)),
+            ShellPanelKind::WindowLayoutDocking => Ok(self.apply_window_layout(spec)),
         }
     }
 
@@ -160,25 +160,30 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         "Applied Customize Ribbon".into()
     }
 
-    fn apply_keyboard_marking_menu(&mut self, spec: Option<&PropertyPanelSpec>) -> String {
+    fn apply_keyboard_marking_menu(
+        &mut self,
+        spec: Option<&PropertyPanelSpec>,
+    ) -> Result<String, String> {
         let action_id = spec_text(spec, "action_id")
             .filter(|s| !s.trim().is_empty())
             .unwrap_or("Create.Extrude");
         let shortcut = spec_text(spec, "shortcut").unwrap_or("");
-        if let Err(err) = self.apply_keymap_binding(action_id, shortcut) {
-            return format!("Failed to bind shortcut for {action_id}: {err}");
-        }
+        self.apply_keymap_binding(action_id, shortcut)
+            .map_err(|err| {
+                format!("Failed to bind shortcut {shortcut:?} for {action_id}: {err}")
+            })?;
         if let Some(enabled) = spec_toggle(spec, "marking_menu_enabled") {
             self.sync_marking_menu_toggle(action_id, enabled);
         }
-        format!("Applied Customize Keyboard & Marking Menu ({action_id})")
+        Ok(format!(
+            "Applied Customize Keyboard & Marking Menu ({action_id})"
+        ))
     }
 
     fn apply_keymap_binding(&mut self, action_id: &str, shortcut: &str) -> Result<(), String> {
         let keymap = &mut self.workspace.preferences_mut().keymap;
         if shortcut.trim().is_empty() {
-            let _ = keymap.reset(action_id);
-            return Ok(());
+            return keymap.reset(action_id);
         }
         keymap
             .set_chord(action_id, shortcut.trim())
@@ -246,19 +251,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         find_matching_material(&materials, requested).unwrap_or_else(|| requested.to_owned())
     }
 
-    fn apply_model_state_table(&mut self, spec: Option<&PropertyPanelSpec>) -> String {
+    fn apply_model_state_table(
+        &mut self,
+        spec: Option<&PropertyPanelSpec>,
+    ) -> Result<String, String> {
         let name = spec_text(spec, "state_name")
             .filter(|s| !s.trim().is_empty())
             .unwrap_or("Primary");
         let suppress = spec_toggle(spec, "suppress_selected").unwrap_or(false);
-        if self
-            .workspace
+        self.workspace
             .apply_model_state_table(name, suppress)
-            .is_ok()
-        {
-            let _ = self.sync_display_from_workspace();
-        }
-        format!("Applied Model State Table ({name})")
+            .map_err(|err| format!("Failed to apply model state {name:?}: {err}"))?;
+        let _ = self.sync_display_from_workspace();
+        Ok(format!("Applied Model State Table ({name})"))
     }
 
     fn apply_command_search(&mut self, spec: Option<&PropertyPanelSpec>) -> String {

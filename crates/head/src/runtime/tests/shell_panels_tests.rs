@@ -147,9 +147,14 @@ fn verify_material_and_model_state_shell_panels(rt: &mut DesktopRuntime<MemoryDo
         "state_name",
         "Simplified",
     );
+    let status = rt.status_message().to_owned();
     let doc = rt.workspace().active_document().unwrap();
     let part = doc.as_part().unwrap().document();
-    assert_eq!(part.model_states().active().unwrap().name, "Simplified");
+    assert_eq!(
+        part.model_states().active().unwrap().name,
+        "Simplified",
+        "status={status:?}"
+    );
 }
 
 fn verify_search_and_docking_shell_panels(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
@@ -189,6 +194,22 @@ fn set_field(rt: &mut DesktopRuntime<MemoryDocumentFiles>, field: &str, value: P
         value,
     };
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(ev));
+}
+
+#[test]
+fn invalid_bare_shortcut_keeps_keyboard_panel_open_with_error() {
+    let _guard = lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    rt.open_shell_panel(ShellPanelKind::KeyboardMarkingMenu);
+    set_field(&mut rt, "shortcut", PanelValue::Text("E".into()));
+    assert_eq!(rt.apply_shell_panel(), None);
+    assert!(rt.status_message().contains("Failed to bind shortcut"));
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
+    assert_eq!(
+        rt.active_shell_panel(),
+        Some(ShellPanelKind::KeyboardMarkingMenu)
+    );
+    assert!(rt.shell().property_panel().spec().is_some());
 }
 
 #[test]

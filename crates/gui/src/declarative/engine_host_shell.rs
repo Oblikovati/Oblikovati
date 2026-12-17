@@ -22,22 +22,15 @@ impl EngineDeclarativeDocks {
     fn apply_shell_panel_event(&mut self, ev: &PropertyPanelEvent) {
         match ev {
             PropertyPanelEvent::FieldChanged { .. } => self.shell_panels.mark_dirty(),
-            PropertyPanelEvent::Apply => self.commit_embedded_shell_panel(true),
-            PropertyPanelEvent::Ok => self.commit_embedded_shell_panel(false),
+            PropertyPanelEvent::Apply | PropertyPanelEvent::Ok => {
+                self.last_committed_shell_spec = self.property_panel.spec().cloned();
+            }
             PropertyPanelEvent::Cancel => {
                 let _ = self.shell_panels.cancel();
                 self.property_panel.close();
             }
             PropertyPanelEvent::SelectorActivated { .. }
             | PropertyPanelEvent::PresetSelected(_) => {}
-        }
-    }
-
-    fn commit_embedded_shell_panel(&mut self, keep_open: bool) {
-        self.last_committed_shell_spec = self.property_panel.spec().cloned();
-        let _ = self.shell_panels.apply();
-        if !keep_open {
-            self.property_panel.close();
         }
     }
 }

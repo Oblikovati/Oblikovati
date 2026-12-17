@@ -76,24 +76,40 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let _ = rt.apply_shell_panel();
     /// ```
     pub fn apply_shell_panel(&mut self) -> Option<ShellPanelAction> {
-        let action = self.shell_panels.apply()?;
-        if let Some(kind) = self.shell_panels.active_panel() {
-            let spec = self
-                .shell
-                .property_panel()
-                .spec()
-                .cloned()
-                .or_else(|| self.shell.take_committed_shell_spec());
-            let summary = self.dispatch_shell_panel_apply(kind, spec.as_ref());
-            self.status_message = summary;
-            self.workspace.set_status_text(&self.status_message);
+        let kind = self.shell_panels.active_panel()?;
+        let spec = self.active_or_committed_shell_spec();
+        match self.dispatch_shell_panel_apply(kind, spec.as_ref()) {
+            Ok(summary) => {
+                self.set_shell_status(summary);
+                self.shell_panels.apply()
+            }
+            Err(err) => {
+                self.set_shell_status(err);
+                None
+            }
         }
-        Some(action)
+    }
+
+    fn active_or_committed_shell_spec(
+        &mut self,
+    ) -> Option<oblikovati_command_core::PropertyPanelSpec> {
+        self.shell
+            .property_panel()
+            .spec()
+            .cloned()
+            .or_else(|| self.shell.take_committed_shell_spec())
+    }
+
+    fn set_shell_status(&mut self, message: String) {
+        self.status_message = message;
+        self.workspace.set_status_text(&self.status_message);
     }
 
     pub(super) fn commit_shell_panel(&mut self, keep_open: bool) {
+        if self.apply_shell_panel().is_none() {
+            return;
+        }
         let _ = self.shell.apply_shell_panel(keep_open);
-        let _ = self.apply_shell_panel();
         if !keep_open {
             let _ = self.shell_panels.cancel();
             self.shell.close_shell_panel();
