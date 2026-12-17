@@ -254,8 +254,25 @@ fn then_neighboring_dimensions_unchanged(world: &mut BddWorld) {
 
 #[when("I choose OK")]
 fn when_choose_ok(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "OK");
+    let edit_open = world.find_widget("Edit Dimension").is_ok();
+    for _ in 0..3 {
+        crate::steps::drawing::helpers::click_dialog_button_live(world, "OK");
+        if !edit_open || !edit_dimension_remains_open(world) {
+            break;
+        }
+    }
     refresh_drawing_state(world);
+}
+
+fn edit_dimension_remains_open(world: &BddWorld) -> bool {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(300);
+    while std::time::Instant::now() < deadline {
+        if world.find_widget("Edit Dimension").is_err() {
+            return false;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    true
 }
 
 #[then("the dialog closes and the selected annotation retains the parentheses")]

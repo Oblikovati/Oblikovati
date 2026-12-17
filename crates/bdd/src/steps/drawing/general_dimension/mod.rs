@@ -131,7 +131,7 @@ fn then_status_returns_to_ready(world: &mut BddWorld) {
 fn given_place_right_fillet_view(world: &mut BddWorld) {
     ensure_drawing_document(world);
     set_model_reference(world, FILLET_FIXTURE);
-    let view = ensure_oriented_base_view(world, "RightFilletView", "right", 1.0, 220.0, 120.0);
+    let view = ensure_oriented_base_view(world, "RightFilletView", "right", 3.0, 260.0, 140.0);
     world.drawing.selected_view = Some(view);
 }
 
@@ -161,7 +161,7 @@ fn when_select_curved_edge_and_place(world: &mut BddWorld) {
         edge,
         "Select additional geometry or a dimension location",
     );
-    let loc = sheet_mm_to_screen(world, [260.0, 150.0]);
+    let loc = sheet_mm_to_screen(world, [330.0, 180.0]);
     click_until_widget(world, loc, "Edit Dimension");
     refresh_drawing_state(world);
 }
