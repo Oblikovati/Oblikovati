@@ -152,13 +152,13 @@ fn dispatch_assembly(
 ) -> Result<Vec<u8>, Error> {
     let id = active_assembly_id(ws)?;
     let json = request_str(request)?;
-    let sources = collect_assembly_revisions(ws, id);
+    let sources = collect_assembly_revisions(ws);
     if is_assembly_read_only(method) {
         return dispatch_assembly_query(ws, id, &sources, method, json);
     }
     let (reply, _) = ws
         .edit_assembly(id, method, |doc| {
-            AssemblyCommandSlice::dispatch_wire_with_sources(doc, &sources, method, json)
+            AssemblyCommandSlice::dispatch_wire_with_sources(doc, id.raw(), &sources, method, json)
         })
         .map_err(|e| Error(e.to_string()))?;
     if assembly_mutates_references(method) {
@@ -167,17 +167,14 @@ fn dispatch_assembly(
     Ok(reply.into_bytes())
 }
 
-fn collect_assembly_revisions(ws: &WorkspaceState, active_id: DocumentId) -> BTreeMap<u64, String> {
-    let mut map: BTreeMap<u64, String> = ws
-        .documents()
+fn collect_assembly_revisions(ws: &WorkspaceState) -> BTreeMap<u64, String> {
+    ws.documents()
         .iter()
         .filter_map(|(doc_id, open)| {
             open.as_assembly()
                 .map(|s| (doc_id.raw(), format!("rev-{}", s.document().generation())))
         })
-        .collect();
-    map.insert(0, active_id.raw().to_string());
-    map
+        .collect()
 }
 
 fn dispatch_assembly_query(
@@ -192,7 +189,7 @@ fn dispatch_assembly_query(
         .and_then(OpenDocument::as_assembly)
         .ok_or_else(|| Error("assembly: active document must be an Assembly".into()))?
         .document();
-    AssemblyCommandSlice::dispatch_query_with_sources(doc, sources, method, json)
+    AssemblyCommandSlice::dispatch_query_with_sources(doc, id.raw(), sources, method, json)
         .map(String::into_bytes)
         .map_err(|e| Error(e.to_string()))
 }
