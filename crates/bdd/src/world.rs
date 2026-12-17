@@ -135,16 +135,9 @@ impl BddWorld {
         self.area == Some(crate::BddArea::Sketch3d) || self.sketch.active_sketch3d_id.is_some()
     }
 
-    /// Launch a fresh live native `oblikovati` process (or reuse a cleaned pooled live window).
-    ///
-    /// # Example
-    /// ```no_run
-    /// use oblikovati_bdd::BddWorld;
-    /// let mut world = BddWorld::new();
-    /// world.launch_app(&[]).unwrap();
-    /// ```
     /// Require the next `launch_app` call to spawn a fresh process with a new `OBK_CONFIG_DIR`
-    /// rather than reusing a pooled window.
+    /// rather than reusing a pooled window. The process is shut down on teardown instead of being
+    /// returned to the pool.
     ///
     /// # Example
     /// ```
@@ -158,6 +151,14 @@ impl BddWorld {
         self.shutdown_app();
     }
 
+    /// Launch a fresh live native `oblikovati` process (or reuse a cleaned pooled live window).
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::BddWorld;
+    /// let mut world = BddWorld::new();
+    /// world.launch_app(&[]).unwrap();
+    /// ```
     pub fn launch_app(&mut self, documents: &[PathBuf]) -> Result<(), String> {
         self.shutdown_app();
         let mode = LaunchMode::from_env();
@@ -170,7 +171,6 @@ impl BddWorld {
             return Ok(());
         }
         let proc = AppProcess::spawn(mode, documents)?;
-        self.shell.isolated_profile = false;
         self.attach_os_window(mode, &proc)?;
         self.process = Some(proc);
         Ok(())
@@ -219,11 +219,11 @@ impl BddWorld {
         if let Ok(rel) = source.strip_prefix(&fixtures_cad)
             && let Some(staged) = stage_cad_fixture_tree(&source, &fixtures_cad, dir, rel)?
         {
-            return Ok(staged);
+            return Ok(std::fs::canonicalize(&staged).unwrap_or(staged));
         }
         let dest = join_normalized(dir, relative);
         copy_single_fixture(&source, &dest)?;
-        Ok(dest)
+        Ok(std::fs::canonicalize(&dest).unwrap_or(dest))
     }
 
     /// Obtain a typed [`oblikovati_api::client::Client`] bound to the live process.
@@ -373,6 +373,11 @@ impl BddWorld {
     /// world.recycle_app();
     /// ```
     pub fn recycle_app(&mut self) {
+        if self.shell.isolated_profile {
+            self.shell.isolated_profile = false;
+            self.shutdown_app();
+            return;
+        }
         if let Some(proc) = self.process.take() {
             let win = self.shell.os_window.take();
             crate::process_pool::park_reusable(proc, win);

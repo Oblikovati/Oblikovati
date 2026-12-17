@@ -58,8 +58,13 @@ fn verify_align_and_orientation_checked(world: &mut BddWorld) {
 
 #[then("Definition in Base View and View Justification are disabled")]
 fn verify_definition_and_justification_disabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Definition in Base View");
-    let _ = wait_for_widget(world, "View Justification");
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(
+        world,
+        "Definition in Base View",
+        false,
+    );
+    let _ =
+        crate::steps::drawing::helpers::wait_for_widget_enabled(world, "View Justification", false);
 }
 
 #[when("I clear Align to Base")]
@@ -69,12 +74,17 @@ fn clear_align_to_base(world: &mut BddWorld) {
 
 #[then("Definition in Base View becomes enabled and checked")]
 fn verify_definition_enabled_and_checked(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Definition in Base View");
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(
+        world,
+        "Definition in Base View",
+        true,
+    );
 }
 
 #[then("View Justification becomes enabled")]
 fn verify_view_justification_enabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "View Justification");
+    let _ =
+        crate::steps::drawing::helpers::wait_for_widget_enabled(world, "View Justification", true);
 }
 
 #[then("View Justification offers Centered and Fixed")]

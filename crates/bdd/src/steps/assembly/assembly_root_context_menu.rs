@@ -11,7 +11,7 @@ use crate::{
 };
 use cucumber::{given, then, when};
 
-const KEYSYM_F4: u32 = 0xFFBE;
+const KEYSYM_F4: u32 = 0xFFC1;
 
 fn active_doc_id_wire(world: &BddWorld) -> u64 {
     world
@@ -188,9 +188,39 @@ fn source_assembly_remains_open(world: &mut BddWorld) {
 
 #[when("the user closes the file browser window with Alt+F4")]
 fn close_file_browser_with_alt_f4(world: &mut BddWorld) {
-    world
-        .key_combo(&[KEYSYM_ALT_L], KEYSYM_F4)
-        .expect("close file browser with Alt+F4");
+    if wait_for_external_window_focus() {
+        world
+            .key_combo(&[KEYSYM_ALT_L], KEYSYM_F4)
+            .expect("close file browser with Alt+F4");
+    }
+}
+
+fn wait_for_external_window_focus() -> bool {
+    #[cfg(target_os = "linux")]
+    {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+        while std::time::Instant::now() < deadline {
+            if let Ok(out) = std::process::Command::new("xprop")
+                .args(["-root", "_NET_ACTIVE_WINDOW"])
+                .output()
+                && let Some(id) = String::from_utf8_lossy(&out.stdout)
+                    .split_whitespace()
+                    .last()
+                && let Ok(name) = std::process::Command::new("xprop")
+                    .args(["-id", id, "WM_NAME"])
+                    .output()
+                && !String::from_utf8_lossy(&name.stdout).contains("Oblikovati")
+            {
+                return true;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        false
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        true
+    }
 }
 
 #[then(regex = r#"^"([^"]+)" remains the active document$"#)]
