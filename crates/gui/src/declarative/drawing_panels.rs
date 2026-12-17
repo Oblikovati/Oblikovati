@@ -178,7 +178,11 @@ impl DrawingPanelKind {
         let title = match mode {
             oblikovati_command_core::ToolLaunchMode::Create => self.title().to_owned(),
             oblikovati_command_core::ToolLaunchMode::Edit { .. } => {
-                format!("Edit {}", self.title())
+                if self.title().starts_with("Edit ") {
+                    self.title().to_owned()
+                } else {
+                    format!("Edit {}", self.title())
+                }
             }
         };
         let mut spec = oblikovati_command_core::PropertyPanelSpec::new(self.command_id(), title);
@@ -192,117 +196,102 @@ impl DrawingPanelKind {
 fn default_non_view_section(
     kind: DrawingPanelKind,
 ) -> Option<oblikovati_command_core::PanelSection> {
-    use oblikovati_command_core::{PanelControlSpec as C, PanelSection};
     let (id, title, controls) = match kind {
-        DrawingPanelKind::Sheet => (
-            "sheet",
-            "Sheet",
-            vec![
-                C::TextInput {
-                    id: "name".into(),
-                    label: "Name".into(),
-                    value: "Sheet:1".into(),
-                    required: true,
-                },
-                C::EnumChoice {
-                    id: "size".into(),
-                    label: "Size".into(),
-                    options: vec![
-                        "A4".into(),
-                        "A3".into(),
-                        "A2".into(),
-                        "A1".into(),
-                        "A0".into(),
-                    ],
-                    selected: "A3".into(),
-                    radio: false,
-                },
-                C::EnumChoice {
-                    id: "orientation".into(),
-                    label: "Orientation".into(),
-                    options: vec!["Landscape".into(), "Portrait".into()],
-                    selected: "Landscape".into(),
-                    radio: true,
-                },
-            ],
-        ),
-        DrawingPanelKind::Dimension => (
-            "dimension",
-            "Dimension",
-            vec![
-                C::TextInput {
-                    id: "text".into(),
-                    label: "Dimension Text".into(),
-                    value: "<<>>".into(),
-                    required: false,
-                },
-                C::EnumChoice {
-                    id: "precision".into(),
-                    label: "Primary Unit".into(),
-                    options: vec!["0".into(), "0.1".into(), "0.12".into(), "0.123".into()],
-                    selected: "0.12".into(),
-                    radio: false,
-                },
-                C::EnumChoice {
-                    id: "tolerance".into(),
-                    label: "Tolerance Method".into(),
-                    options: vec![
-                        "Default".into(),
-                        "Basic".into(),
-                        "Reference".into(),
-                        "Deviation".into(),
-                        "MAX".into(),
-                        "MIN".into(),
-                    ],
-                    selected: "Default".into(),
-                    radio: false,
-                },
-                C::Toggle {
-                    id: "hide_value".into(),
-                    label: "Hide Dimension Value".into(),
-                    checked: false,
-                },
-            ],
-        ),
-        DrawingPanelKind::Table => (
-            "table",
-            "General Table",
-            vec![
-                C::TextInput {
-                    id: "title".into(),
-                    label: "Title".into(),
-                    value: "TABLE".into(),
-                    required: false,
-                },
-                C::EnumChoice {
-                    id: "heading".into(),
-                    label: "Heading".into(),
-                    options: vec!["Top".into(), "Bottom".into(), "No Heading".into()],
-                    selected: "Top".into(),
-                    radio: false,
-                },
-                C::TextInput {
-                    id: "columns".into(),
-                    label: "Columns".into(),
-                    value: "4".into(),
-                    required: true,
-                },
-                C::TextInput {
-                    id: "rows".into(),
-                    label: "Rows".into(),
-                    value: "4".into(),
-                    required: true,
-                },
-            ],
-        ),
+        DrawingPanelKind::Sheet => ("sheet", "Sheet", sheet_controls()),
+        DrawingPanelKind::Dimension => ("dimension", "Dimension", dimension_controls()),
+        DrawingPanelKind::Table => ("table", "General Table", table_controls()),
         _ => return None,
     };
-    Some(PanelSection {
+    Some(oblikovati_command_core::PanelSection {
         id: id.into(),
         title: title.into(),
         collapsed: false,
         controls,
     })
+}
+
+fn panel_text(
+    id: &str,
+    label: &str,
+    value: &str,
+    required: bool,
+) -> oblikovati_command_core::PanelControlSpec {
+    oblikovati_command_core::PanelControlSpec::TextInput {
+        id: id.into(),
+        label: label.into(),
+        value: value.into(),
+        required,
+    }
+}
+
+fn panel_choice(
+    id: &str,
+    label: &str,
+    options: &[&str],
+    selected: &str,
+    radio: bool,
+) -> oblikovati_command_core::PanelControlSpec {
+    oblikovati_command_core::PanelControlSpec::EnumChoice {
+        id: id.into(),
+        label: label.into(),
+        options: options.iter().map(|&s| s.into()).collect(),
+        selected: selected.into(),
+        radio,
+    }
+}
+
+fn sheet_controls() -> Vec<oblikovati_command_core::PanelControlSpec> {
+    vec![
+        panel_text("name", "Name", "Sheet:1", true),
+        panel_choice("size", "Size", &["A4", "A3", "A2", "A1", "A0"], "A3", false),
+        panel_choice(
+            "orientation",
+            "Orientation",
+            &["Landscape", "Portrait"],
+            "Landscape",
+            true,
+        ),
+    ]
+}
+
+fn dimension_controls() -> Vec<oblikovati_command_core::PanelControlSpec> {
+    vec![
+        panel_text("text", "Dimension Text", "<<>>", false),
+        panel_choice(
+            "precision",
+            "Primary Unit",
+            &["0", "0.1", "0.12", "0.123"],
+            "0.12",
+            false,
+        ),
+        panel_choice(
+            "tolerance",
+            "Tolerance Method",
+            &["Default", "Basic", "Reference", "Deviation", "MAX", "MIN"],
+            "Default",
+            false,
+        ),
+        oblikovati_command_core::PanelControlSpec::Toggle {
+            id: "hide_value".into(),
+            label: "Hide Dimension Value".into(),
+            checked: false,
+        },
+    ]
+}
+
+fn table_controls() -> Vec<oblikovati_command_core::PanelControlSpec> {
+    vec![
+        panel_text("title", "Title", "TABLE", false),
+        panel_choice(
+            "heading",
+            "Heading",
+            &["Top", "Bottom", "No Heading"],
+            "Top",
+            false,
+        ),
+        panel_text("columns", "Columns", "4", true),
+        panel_text("rows", "Rows", "4", true),
+    ]
 }
 
 pub use super::drawing_canvas::{DrawingCanvasAction, DrawingCanvasInteraction, DrawingViewHitBox};

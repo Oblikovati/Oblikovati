@@ -68,7 +68,8 @@ list. Label settings are optional fields in the drawing recipe.
   `drawingAnnotations.addCenterMarks`, `drawingAnnotations.addBalloon`,
   `drawingAnnotations.addHoleTable`, `drawingAnnotations.addHoleNotes`,
   `drawingAnnotations.addChamferNote`, `drawingAnnotations.addBendNote`,
-  `drawingSheetFormats.*`, and read-only `drawing.exportDXF`.
+  `drawing.defineSheetFormat`, `drawing.addSheetUsingFormat`, and read-only
+  `drawing.exportDXF`.
 
 The typed owner regression covers partial edits, unknown names, undo
 and redo, save and reopen, and restoration of default text and position.

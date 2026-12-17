@@ -481,6 +481,8 @@ fn drawing_panel_from_shell_action(action: &GuiShellAction) -> Option<DrawingPan
         GuiShellAction::DrawingBreakOut(_) => Some(DrawingPanelKind::BreakOutView),
         GuiShellAction::DrawingSlice(_) => Some(DrawingPanelKind::SliceView),
         GuiShellAction::DrawingOverlay(_) => Some(DrawingPanelKind::OverlayView),
+        GuiShellAction::DrawingSheet(_) => Some(DrawingPanelKind::Sheet),
+        GuiShellAction::DrawingDimension(_) => Some(DrawingPanelKind::Dimension),
         _ => None,
     }
 }

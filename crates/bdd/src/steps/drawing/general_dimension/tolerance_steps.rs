@@ -277,14 +277,14 @@ fn when_choose_fits_stacked(world: &mut BddWorld) {
 
 #[then("Hole and Shaft selectors are enabled")]
 fn then_hole_and_shaft_enabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Hole");
-    let _ = wait_for_widget(world, "Shaft");
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Hole", true);
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Shaft", true);
 }
 
 #[then("the upper and lower numeric fields show N/A and are disabled")]
 fn then_upper_lower_na_disabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Upper");
-    let _ = wait_for_widget(world, "Lower");
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Upper", false);
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Lower", false);
 }
 
 #[then("the preview stacks the selected hole and shaft codes beside the nominal value")]
@@ -317,8 +317,8 @@ fn then_fits_show_size_preview(world: &mut BddWorld) {
 
 #[then("the calculated upper and lower fields are disabled")]
 fn then_calc_upper_lower_disabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Upper");
-    let _ = wait_for_widget(world, "Lower");
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Upper", false);
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Lower", false);
 }
 
 #[when("I select Limits/Fits - Show tolerance")]
