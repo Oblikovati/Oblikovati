@@ -207,12 +207,32 @@ impl GuiFrameEngine {
         self.declarative.active_assembly_panel
     }
 
+    /// Opens a declarative 3D sketch property panel and records its active [`Sketch3DPanelKind`].
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// use oblikovati_gui::{GuiFrameEngine, Sketch3DPanelKind};
+    /// fn show(engine: &mut GuiFrameEngine, spec: PropertyPanelSpec) {
+    ///     engine.open_sketch3d_panel(Sketch3DPanelKind::Line, spec);
+    ///     assert_eq!(engine.active_sketch3d_panel(), Some(Sketch3DPanelKind::Line));
+    /// }
+    /// ```
     pub fn open_sketch3d_panel(&mut self, kind: Sketch3DPanelKind, spec: PropertyPanelSpec) {
         self.declarative.active_assembly_panel = None;
         self.declarative.active_sketch3d_panel = Some(kind);
         self.declarative.property_panel.open(spec);
     }
 
+    /// Returns the currently open [`Sketch3DPanelKind`], or `None` when closed or non-3D-sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_gui::GuiFrameEngine;
+    /// fn is_open(engine: &GuiFrameEngine) -> bool {
+    ///     engine.active_sketch3d_panel().is_some()
+    /// }
+    /// ```
     pub fn active_sketch3d_panel(&self) -> Option<Sketch3DPanelKind> {
         self.declarative.active_sketch3d_panel
     }
