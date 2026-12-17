@@ -48,7 +48,7 @@ fn select_base_view_for_detail(world: &mut BddWorld) {
     crate::steps::drawing::helpers::click_until_any_widget(
         world,
         pt,
-        &["Detail View", "section line"],
+        &["fence center", "section line"],
     );
     world.drawing.selected_view = Some(base);
 }

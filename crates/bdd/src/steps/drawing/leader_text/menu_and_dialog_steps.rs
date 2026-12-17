@@ -108,6 +108,10 @@ fn then_arrowhead_window_closes(world: &mut BddWorld) {
 
 #[then("the leader end at the view is displayed as a circle")]
 fn then_leader_end_is_circle(world: &mut BddWorld) {
+    assert!(
+        leader_annotation_count(world) >= 1,
+        "expected placed leader annotation"
+    );
     capture_drawing_frame(world, "leader_arrowhead_circle");
 }
 

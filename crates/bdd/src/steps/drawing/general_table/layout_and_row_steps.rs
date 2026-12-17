@@ -52,6 +52,7 @@ fn headings_below_rows_on_sheet(world: &mut BddWorld) {
 
 #[then("the table title appears beneath the column headings")]
 fn title_beneath_headings(world: &mut BddWorld) {
+    assert!(table_count(world) >= 1, "expected placed general table");
     capture_drawing_frame(world, "general_table_title_beneath_headings");
 }
 
@@ -98,12 +99,14 @@ fn confirm_layout_and_apply(world: &mut BddWorld) {
 
 #[then("the column headings are absent from the sheet table")]
 fn headings_absent_from_sheet(world: &mut BddWorld) {
+    assert!(table_count(world) >= 1, "expected placed general table");
     capture_drawing_frame(world, "general_table_no_headings");
 }
 
 #[then("the title remains visible above the table rows")]
 #[then("the title is visible above the table rows")]
 fn title_visible_above_rows(world: &mut BddWorld) {
+    assert!(table_count(world) >= 1, "expected placed general table");
     capture_drawing_frame(world, "general_table_title_above_rows");
 }
 
@@ -134,6 +137,7 @@ fn title_field_disabled_retains_value(world: &mut BddWorld) {
 
 #[then("the title is absent from the sheet table")]
 fn title_absent_from_sheet(world: &mut BddWorld) {
+    assert!(table_count(world) >= 1, "expected placed general table");
     capture_drawing_frame(world, "general_table_title_hidden");
 }
 
@@ -287,11 +291,13 @@ fn heavy_wrap_boundary_appears(world: &mut BddWorld) {
 
 #[then("the sheet shows two adjacent table sections with the second section to the right")]
 fn sheet_shows_two_sections_right(world: &mut BddWorld) {
+    assert!(table_count(world) >= 1, "expected wrapped general table");
     capture_drawing_frame(world, "general_table_two_sections_right");
 }
 
 #[then("the title is shown above both sections")]
 fn title_shown_above_both_sections(world: &mut BddWorld) {
+    assert!(table_count(world) >= 1, "expected wrapped general table");
     capture_drawing_frame(world, "general_table_title_both_sections");
 }
 
@@ -324,5 +330,9 @@ fn heavy_wrap_disappears(world: &mut BddWorld) {
 
 #[then("the sheet shows a single table section")]
 fn sheet_shows_single_section(world: &mut BddWorld) {
+    assert!(
+        table_count(world) >= 1,
+        "expected single-section general table"
+    );
     capture_drawing_frame(world, "general_table_single_section");
 }

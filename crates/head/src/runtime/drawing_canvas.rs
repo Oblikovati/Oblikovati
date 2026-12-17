@@ -61,14 +61,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Ok(spec) = self
             .workspace
             .start_command_in_repl(kind.command_id(), mode)
+            && !spec.sections.is_empty()
         {
             return spec;
         }
-        let title = match mode {
-            ToolLaunchMode::Create => kind.title().to_owned(),
-            ToolLaunchMode::Edit { .. } => format!("Edit {}", kind.title()),
-        };
-        PropertyPanelSpec::new(kind.command_id(), title)
+        kind.default_panel_spec(mode)
     }
 
     /// Replace the active sheet's view hitboxes for drawing canvas selection and double-click edit.

@@ -343,6 +343,10 @@ fn when_choose_continuous_running(world: &mut BddWorld) {
 
 #[then("a running line with an origin marker and member arrowheads appears")]
 fn then_running_line_appears(world: &mut BddWorld) {
+    assert!(
+        ordinate_dim_count(world) >= 2,
+        "expected ordinate set for running line"
+    );
     capture_drawing_frame(world, "ordinate-set-continuous-running");
 }
 
@@ -374,6 +378,10 @@ fn when_choose_continuous_running_again(world: &mut BddWorld) {
 
 #[then("the running line and its origin marker disappear")]
 fn then_running_line_disappears(world: &mut BddWorld) {
+    assert!(
+        ordinate_dim_count(world) >= 2,
+        "expected ordinate set after toggling running line"
+    );
     capture_drawing_frame(world, "ordinate-set-running-line-off");
 }
 

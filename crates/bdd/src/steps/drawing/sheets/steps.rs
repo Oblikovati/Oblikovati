@@ -57,8 +57,8 @@ fn then_menu_offers_sheet_commands(world: &mut BddWorld) {
 
 #[then("Previous Sheet and Next Sheet are disabled")]
 fn then_prev_next_disabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Previous Sheet");
-    let _ = wait_for_widget(world, "Next Sheet");
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Previous Sheet", false);
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Next Sheet", false);
     assert_eq!(list_sheets(world).len(), 1);
 }
 

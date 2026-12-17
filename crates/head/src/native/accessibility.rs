@@ -170,7 +170,83 @@ fn collect_native_ui_nodes(
     if !widgets.is_empty() {
         return crate::runtime::accessibility_ui::collect_gui_widgets_ui_nodes(widgets);
     }
-    crate::runtime::accessibility_legacy::collect_command_state_ui_nodes(commands, window_width)
+    collect_command_state_ui_nodes(commands, window_width)
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+fn collect_command_state_ui_nodes(
+    commands: &oblikovati_gui::GuiCommandState,
+    window_width: f64,
+) -> Vec<UiAccessibleNode> {
+    let mut out = crate::runtime::accessibility_ui::UiNodeCollector::new();
+    let max_w = window_width.max(1.0);
+    let mut x = 8.0_f64;
+    for doc in commands.documents.iter().filter(|d| d.visible) {
+        let right = (x + 140.0).min(max_w);
+        out.push(&doc.name, accesskit::Role::Tab, [x, 32.0, right, 56.0]);
+        x = right + 4.0;
+    }
+    let mut row_y = 96.0;
+    if let Some(browser) = &commands.browser {
+        push_legacy_browser_nodes(&mut out, browser, &mut row_y);
+    }
+    for doc in commands.drawing_documents.values() {
+        push_legacy_drawing_nodes(&mut out, doc, &mut row_y);
+    }
+    for label in &commands.dimension_labels {
+        let (lx, ly) = (f64::from(label.pixel[0]), f64::from(label.pixel[1]));
+        out.push(
+            &label.text,
+            accesskit::Role::Label,
+            [lx - 24.0, ly - 10.0, lx + 24.0, ly + 10.0],
+        );
+    }
+    out.finish()
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+fn push_legacy_browser_nodes(
+    out: &mut crate::runtime::accessibility_ui::UiNodeCollector,
+    browser: &oblikovati_gui::GuiModelBrowser,
+    row_y: &mut f64,
+) {
+    push_legacy_row(out, &browser.name, row_y);
+    let names = browser
+        .sketches
+        .iter()
+        .map(|s| s.name.as_str())
+        .chain(browser.features.iter().map(|f| f.name.as_str()))
+        .chain(browser.bodies.iter().map(|b| b.name.as_str()))
+        .chain(browser.occurrences.iter().map(|o| o.name.as_str()))
+        .chain(browser.layers.iter().map(|l| l.name.as_str()));
+    for name in names {
+        push_legacy_row(out, name, row_y);
+    }
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+fn push_legacy_drawing_nodes(
+    out: &mut crate::runtime::accessibility_ui::UiNodeCollector,
+    doc: &oblikovati_model::drawing::DrawingDocument,
+    row_y: &mut f64,
+) {
+    for sheet in doc.sheets() {
+        push_legacy_row(out, &sheet.name, row_y);
+        for view in &sheet.views {
+            push_legacy_row(out, &view.name, row_y);
+        }
+    }
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+fn push_legacy_row(
+    out: &mut crate::runtime::accessibility_ui::UiNodeCollector,
+    name: &str,
+    row_y: &mut f64,
+) {
+    let y0 = *row_y;
+    out.push(name, accesskit::Role::TreeItem, [8.0, y0, 240.0, y0 + 22.0]);
+    *row_y = y0 + 24.0;
 }
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
@@ -310,5 +386,50 @@ mod tests {
         assert!(has_ok, "expected OK Button node in native tree");
         assert!(has_cancel, "expected Cancel Button node in native tree");
         assert!(has_status, "expected Ready StatusBar node in native tree");
+    }
+
+    #[test]
+    fn command_state_collects_tabs_browser_drawing_and_dimension_labels() {
+        let mut commands = oblikovati_gui::GuiCommandState::default();
+        commands.documents.push(oblikovati_api::wire::DocumentInfo {
+            id: 1,
+            name: "Part1.opd".into(),
+            type_: "Part".into(),
+            active: true,
+            visible: true,
+            ..Default::default()
+        });
+        commands.documents.push(oblikovati_api::wire::DocumentInfo {
+            id: 2,
+            name: "Hidden.opd".into(),
+            type_: "Part".into(),
+            visible: false,
+            ..Default::default()
+        });
+        commands.browser = Some(oblikovati_gui::GuiModelBrowser {
+            name: "Part1".into(),
+            ..Default::default()
+        });
+        commands
+            .drawing_documents
+            .insert(1, oblikovati_model::drawing::DrawingDocument::default());
+        commands
+            .dimension_labels
+            .push(oblikovati_gui::GuiDimensionLabel {
+                pixel: [200, 150],
+                line: None,
+                witnesses: None,
+                unit: Some("mm".into()),
+                text: "25.00 mm".into(),
+                basic_box: false,
+                role: oblikovati_gui::GuiDimensionLabelRole::Driving,
+                edit: None,
+            });
+        let nodes = collect_command_state_ui_nodes(&commands, 1280.0);
+        let names: Vec<&str> = nodes.iter().map(|n| n.name.as_str()).collect();
+        assert!(names.contains(&"Part1.opd"));
+        assert!(!names.contains(&"Hidden.opd"));
+        assert!(names.contains(&"Part1"));
+        assert!(names.contains(&"25.00 mm"));
     }
 }
