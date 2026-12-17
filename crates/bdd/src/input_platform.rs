@@ -95,6 +95,9 @@ pub fn dispatch_scroll(
     }
     #[cfg(target_os = "linux")]
     {
+        if use_wayland_backend() {
+            return dispatch_wayland_scroll(ledger, position, notches);
+        }
         crate::input::NativeOsInput::x11_scroll(ledger, position, notches)
     }
     #[cfg(target_os = "windows")]
@@ -142,6 +145,9 @@ pub fn dispatch_drag(
 ) -> Result<(), String> {
     #[cfg(target_os = "linux")]
     {
+        if use_wayland_backend() {
+            return dispatch_wayland_drag(ledger, from, to);
+        }
         crate::input::NativeOsInput::x11_drag(ledger, from, to, steps)
     }
     #[cfg(target_os = "windows")]
@@ -178,6 +184,9 @@ pub fn dispatch_key_combo(
 ) -> Result<(), String> {
     #[cfg(target_os = "linux")]
     {
+        if use_wayland_backend() {
+            return dispatch_wayland_key_combo(ledger, modifiers, keysym);
+        }
         crate::input::NativeOsInput::x11_key_combo(ledger, modifiers, keysym)
     }
     #[cfg(target_os = "windows")]
@@ -234,6 +243,9 @@ fn dispatch_macos_key_combo(
 pub fn dispatch_type_text(ledger: &mut InputProvenanceLedger, text: &str) -> Result<(), String> {
     #[cfg(target_os = "linux")]
     {
+        if use_wayland_backend() {
+            return dispatch_wayland_type_text(ledger, text);
+        }
         crate::input::NativeOsInput::x11_type_text(ledger, text)
     }
     #[cfg(target_os = "windows")]
@@ -263,8 +275,35 @@ fn unsupported_platform_err(action: &str) -> Result<(), String> {
 
 #[cfg(target_os = "linux")]
 fn use_wayland_backend() -> bool {
-    std::env::var_os("WAYLAND_DISPLAY").is_some_and(|v| !v.is_empty())
-        && std::env::var_os("DISPLAY").is_none_or(|v| v.is_empty())
+    let has_wayland = std::env::var_os("WAYLAND_DISPLAY").is_some_and(|v| !v.is_empty());
+    let forced = std::env::var_os("OBK_BDD_WAYLAND").is_some_and(|v| v == "1");
+    let no_x11 = std::env::var_os("DISPLAY").is_none_or(|v| v.is_empty());
+    has_wayland && (forced || no_x11)
+}
+
+#[cfg(target_os = "linux")]
+fn run_ydotool(action: &str, args: &[&str]) -> Result<(), String> {
+    let status = std::process::Command::new("ydotool")
+        .args(args)
+        .status()
+        .map_err(|e| {
+            format!("wayland {action}: spawn ydotool failed ({e}); install ydotool or set DISPLAY")
+        })?;
+    status
+        .success()
+        .then_some(())
+        .ok_or_else(|| format!("wayland {action}: ydotool exited with {status}"))
+}
+
+#[cfg(target_os = "linux")]
+fn wayland_move_to(action: &str, pos: [i16; 2]) -> Result<(), String> {
+    let (x, y) = (pos[0].to_string(), pos[1].to_string());
+    run_ydotool(action, &["mousemove", "--absolute", "-x", &x, "-y", &y])
+}
+
+#[cfg(target_os = "linux")]
+fn record_wayland(ledger: &mut InputProvenanceLedger, label: String) -> Result<(), String> {
+    ledger.record(label, crate::input::InputChannelProvenance::NativeOsWayland)
 }
 
 #[cfg(target_os = "linux")]
@@ -273,45 +312,119 @@ fn dispatch_wayland_pointer(
     action: PointerAction,
     position: [i16; 2],
 ) -> Result<(), String> {
-    let move_status = std::process::Command::new("ydotool")
-        .args(["mousemove", "--absolute", "-x", &position[0].to_string(), "-y", &position[1].to_string()])
-        .status()
-        .map_err(|e| format!("wayland {}: failed to spawn ydotool ({e}); install ydotool or set DISPLAY for X11 XTest", action.label()))?;
-    if !move_status.success() {
-        return Err(format!(
-            "wayland {} mousemove exited with {move_status}",
-            action.label()
-        ));
-    }
-    let btn = match action {
-        PointerAction::Hover => return Ok(()),
-        PointerAction::Click => "0xC0",
-        PointerAction::DoubleClick => "0xC0",
-        PointerAction::RightClick => "0xC1",
-    };
-    let repeats = if matches!(action, PointerAction::DoubleClick) {
-        2
-    } else {
-        1
+    wayland_move_to(action.label(), position)?;
+    let (btn, repeats) = match action {
+        PointerAction::Hover => ("", 0),
+        PointerAction::Click => ("0xC0", 1),
+        PointerAction::DoubleClick => ("0xC0", 2),
+        PointerAction::RightClick => ("0xC1", 1),
     };
     for _ in 0..repeats {
-        let st = std::process::Command::new("ydotool")
-            .args(["click", btn])
-            .status()
-            .map_err(|e| format!("wayland {} click failed: {e}", action.label()))?;
-        if !st.success() {
-            return Err(format!("wayland {} click exited with {st}", action.label()));
-        }
+        run_ydotool(action.label(), &["click", btn])?;
     }
-    ledger.record(
+    record_wayland(
+        ledger,
         format!(
             "wayland_{}({},{})",
             action.label(),
             position[0],
             position[1]
         ),
-        crate::input::InputChannelProvenance::NativeOsWayland,
     )
+}
+
+#[cfg(target_os = "linux")]
+fn dispatch_wayland_scroll(
+    ledger: &mut InputProvenanceLedger,
+    position: [i16; 2],
+    notches: i32,
+) -> Result<(), String> {
+    wayland_move_to("scroll", position)?;
+    let delta = notches.to_string();
+    run_ydotool("scroll", &["mousemove", "--wheel", "--", "0", &delta])?;
+    record_wayland(
+        ledger,
+        format!("wayland_scroll({},{},{notches})", position[0], position[1]),
+    )
+}
+
+#[cfg(target_os = "linux")]
+fn dispatch_wayland_drag(
+    ledger: &mut InputProvenanceLedger,
+    from: [i16; 2],
+    to: [i16; 2],
+) -> Result<(), String> {
+    wayland_move_to("drag", from)?;
+    run_ydotool("drag", &["click", "0x40"])?;
+    wayland_move_to("drag", to)?;
+    run_ydotool("drag", &["click", "0x80"])?;
+    record_wayland(
+        ledger,
+        format!(
+            "wayland_drag({},{})->({},{})",
+            from[0], from[1], to[0], to[1]
+        ),
+    )
+}
+
+#[cfg(target_os = "linux")]
+fn dispatch_wayland_key_combo(
+    ledger: &mut InputProvenanceLedger,
+    modifiers: &[u32],
+    keysym: u32,
+) -> Result<(), String> {
+    let mut seq = Vec::with_capacity((modifiers.len() + 1) * 2 + 1);
+    seq.push("key".to_owned());
+    for &m in modifiers {
+        seq.push(format!("{}:1", keysym_to_evdev(m)?));
+    }
+    let code = keysym_to_evdev(keysym)?;
+    seq.push(format!("{code}:1"));
+    seq.push(format!("{code}:0"));
+    for &m in modifiers.iter().rev() {
+        seq.push(format!("{}:0", keysym_to_evdev(m)?));
+    }
+    let refs: Vec<&str> = seq.iter().map(String::as_str).collect();
+    run_ydotool("key_combo", &refs)?;
+    record_wayland(
+        ledger,
+        format!("wayland_key_combo({modifiers:?},{keysym:#x})"),
+    )
+}
+
+#[cfg(target_os = "linux")]
+fn dispatch_wayland_type_text(
+    ledger: &mut InputProvenanceLedger,
+    text: &str,
+) -> Result<(), String> {
+    run_ydotool("type_text", &["type", "--", text])?;
+    record_wayland(ledger, format!("wayland_type_text({text:?})"))
+}
+
+#[cfg(target_os = "linux")]
+fn keysym_to_evdev(keysym: u32) -> Result<u16, String> {
+    use crate::input_actions::*;
+    const TABLE: &[(u32, u16)] = &[
+        (KEYSYM_ESCAPE, 1),
+        (KEYSYM_BACKSPACE, 14),
+        (KEYSYM_TAB, 15),
+        (KEYSYM_RETURN, 28),
+        (KEYSYM_CONTROL_L, 29),
+        (KEYSYM_SHIFT_L, 42),
+        (KEYSYM_ALT_L, 56),
+        (KEYSYM_DELETE, 111),
+        (0xFF50, 102),
+        (0xFF51, 105),
+        (0xFF52, 103),
+        (0xFF53, 106),
+        (0xFF54, 108),
+        (0xFF57, 107),
+    ];
+    TABLE
+        .iter()
+        .find(|&&(k, _)| k == keysym)
+        .map(|&(_, code)| code)
+        .ok_or_else(|| format!("wayland evdev keycode not mapped for keysym {keysym:#x}"))
 }
 
 #[cfg(target_os = "linux")]

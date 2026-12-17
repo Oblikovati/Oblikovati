@@ -48,8 +48,10 @@ pub fn capture_and_verify_vulkan_frame(world: &mut BddWorld, tag: &str) {
 
 fn resolve_capture_path(tag: &str) -> (Option<tempfile::TempDir>, std::path::PathBuf) {
     if let Some(report_dir) = std::env::var_os("OBK_BDD_REPORTS").filter(|v| !v.is_empty()) {
-        let dir = std::path::PathBuf::from(report_dir).join("steps");
-        std::fs::create_dir_all(&dir).expect("create OBK_BDD_REPORTS/steps dir for capture");
+        let dir = std::path::PathBuf::from(report_dir)
+            .join("scenarios")
+            .join("steps");
+        std::fs::create_dir_all(&dir).expect("create OBK_BDD_REPORTS/scenarios/steps dir");
         return (None, dir.join(format!("{tag}.png")));
     }
     let dir = tempfile::tempdir().expect("capture tempdir");
@@ -69,17 +71,34 @@ pub(crate) fn write_scenario_final_capture(
     let Some(report_dir) = std::env::var_os("OBK_BDD_REPORTS").filter(|v| !v.is_empty()) else {
         return;
     };
-    let rel = feature_path
+    let slug = scenario_slug(scenario_name);
+    let dir = std::path::PathBuf::from(report_dir)
+        .join("scenarios")
+        .join(format!("{slug}-{line}"))
+        .join("final");
+    if std::fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    save_capture_to(
+        world,
+        &dir.join(final_capture_filename(feature_path, is_outline, line)),
+    );
+}
+
+fn final_capture_filename(feature_path: &str, is_outline: bool, line: usize) -> String {
+    if !is_outline {
+        return "final.png".to_owned();
+    }
+    use sha2::{Digest, Sha256};
+    let normalized = feature_path.replace('\\', "/");
+    let rel = normalized
         .find("features/")
-        .map_or(feature_path, |i| &feature_path[i..]);
-    let file_name = if is_outline {
-        use sha2::{Digest, Sha256};
-        format!("example-{:x}-{line}.png", Sha256::digest(rel.as_bytes()))
-    } else {
-        "final.png".to_owned()
-    };
-    let slug: String = scenario_name
-        .chars()
+        .map_or(normalized.as_str(), |i| &normalized[i..]);
+    format!("example-{:x}-{line}.png", Sha256::digest(rel.as_bytes()))
+}
+
+fn scenario_slug(name: &str) -> String {
+    name.chars()
         .map(|c| {
             if c.is_ascii_alphanumeric() {
                 c.to_ascii_lowercase()
@@ -88,21 +107,16 @@ pub(crate) fn write_scenario_final_capture(
             }
         })
         .take(48)
-        .collect();
-    let dir = std::path::PathBuf::from(report_dir)
-        .join("scenarios")
-        .join(format!("{slug}-{line}"))
-        .join("final");
-    if std::fs::create_dir_all(&dir).is_err() {
-        return;
-    }
-    let dest = dir.join(file_name);
+        .collect()
+}
+
+fn save_capture_to(world: &BddWorld, dest: &Path) {
     if let Ok(client) = world.client() {
         let _ = client.view().capture(&CaptureViewportArgs {
             path: dest.to_string_lossy().into_owned(),
         });
     } else if let Some(prev) = &world.shell.last_capture_path {
-        let _ = std::fs::copy(prev, &dest);
+        let _ = std::fs::copy(prev, dest);
     }
 }
 
@@ -196,8 +210,8 @@ fn given_no_physical_property_update(world: &mut BddWorld) {
 fn when_right_click_body_browser(world: &mut BddWorld) {
     if let Some(win) = world.shell.os_window.clone() {
         let pos = [win.bounds[0] + 120, win.bounds[1] + 220];
-        dispatch_pointer_action(&mut world.provenance, PointerAction::Click, pos)
-            .expect("click browser");
+        dispatch_pointer_action(&mut world.provenance, PointerAction::RightClick, pos)
+            .expect("right-click browser");
     }
 }
 

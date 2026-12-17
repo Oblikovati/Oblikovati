@@ -129,9 +129,9 @@ def require_absolute_paths(request: SealedRequest) -> None:
 
 def require_filter(request: SealedRequest) -> None:
     """Check the selected native scenario; example: require_filter(request)."""
-    if request.area not in ("application", "sketch", "solid-model"):
+    if request.area not in ("application", "sketch", "solid-model", "drawing"):
         raise ValueError(
-            f"area {request.area!r}: expected application, sketch, or solid-model"
+            f"area {request.area!r}: expected application, sketch, solid-model, or drawing"
         )
     if not re.fullmatch(r"[a-z][a-z-]*", request.feature):
         raise ValueError(
@@ -211,8 +211,8 @@ def scenario_environment(request: SealedRequest) -> list[tuple[str, str]]:
         result.append(("OBK_BDD_SCENARIO", request.scenario))
     if request.desktop is not None:
         result.append(("OBK_BDD_DESKTOP_BINARY", "/desktop"))
-    if request.area == "solid-model":
-        result.append(("OBK_BDD_AREA", "solid-model"))
+    if request.area in ("solid-model", "drawing"):
+        result.append(("OBK_BDD_AREA", request.area))
     return result
 
 
@@ -249,11 +249,10 @@ def sandbox_mounts(request: SealedRequest) -> list[str]:
 
 def sandbox_program(request: SealedRequest) -> list[str]:
     """Choose the native runner inside Xvfb; example: sandbox_program(request)."""
-    runner = (
-        "sketch_scenarios_use_the_native_window"
-        if request.area == "sketch"
-        else "application_scenarios_use_the_native_window"
-    )
+    runner = {
+        "sketch": "sketch_scenarios_use_the_native_window",
+        "drawing": "drawing_scenarios_",
+    }.get(request.area, "application_scenarios_use_the_native_window")
     if request.area == "application" and request.feature == "docking-system":
         return docking_program(runner)
     return ["--chdir", "/tmp", "--", "/usr/bin/xvfb-run", "-a", "-s",

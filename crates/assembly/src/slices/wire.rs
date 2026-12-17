@@ -153,26 +153,31 @@ pub(crate) fn dispatch_query(
     if method == METHOD_ASSEMBLY_OCCURRENCES {
         return handle_list(doc);
     }
-    wire_occurrences::try_dispatch_query(doc, method, request_json)
-        .or_else(|| wire_relations::try_dispatch_query(doc, method))
-        .or_else(|| wire_relations_extra::try_dispatch_query(doc, method, request_json))
-        .or_else(|| wire_patterns::try_dispatch_query(doc, method))
-        .or_else(|| {
-            wire_derive::try_dispatch_query_with_sources(
-                doc,
-                active_doc_id,
-                sources,
-                method,
-                request_json,
-            )
-        })
-        .or_else(|| wire_features::try_dispatch_query(doc, method))
-        .unwrap_or_else(|| {
+    try_dispatch_query_groups(doc, active_doc_id, sources, method, request_json).unwrap_or_else(
+        || {
             Err(wire_err(
                 "query",
                 format!("read-only Assembly wire method, got {method:?}"),
             ))
+        },
+    )
+}
+
+fn try_dispatch_query_groups(
+    doc: &AssemblyDocument,
+    active_doc_id: Option<u64>,
+    sources: Option<&BTreeMap<u64, String>>,
+    method: &str,
+    json: &str,
+) -> Option<Result<String, DomainError>> {
+    wire_occurrences::try_dispatch_query(doc, method, json)
+        .or_else(|| wire_relations::try_dispatch_query(doc, method))
+        .or_else(|| wire_relations_extra::try_dispatch_query(doc, method, json))
+        .or_else(|| wire_patterns::try_dispatch_query(doc, method))
+        .or_else(|| {
+            wire_derive::try_dispatch_query_with_sources(doc, active_doc_id, sources, method, json)
         })
+        .or_else(|| wire_features::try_dispatch_query(doc, method))
 }
 
 /// Dispatch one canonical Assembly wire request against an [`AssemblyDocument`].

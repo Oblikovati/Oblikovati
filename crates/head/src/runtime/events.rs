@@ -482,17 +482,4 @@ fn sketch_plane_from_shell_action(action: &GuiShellAction) -> Option<String> {
     }
 }
 
-fn drawing_panel_from_shell_action(action: &GuiShellAction) -> Option<DrawingPanelKind> {
-    match action {
-        GuiShellAction::CreateDrawingBaseView(_) => Some(DrawingPanelKind::BaseView),
-        GuiShellAction::CreateDrawingProjectedViews(_) => Some(DrawingPanelKind::ProjectedView),
-        GuiShellAction::CreateDrawingAuxiliaryView(_) => Some(DrawingPanelKind::AuxiliaryView),
-        GuiShellAction::CreateDrawingDetailView(_) => Some(DrawingPanelKind::DetailView),
-        GuiShellAction::DrawingSection(_) => Some(DrawingPanelKind::SectionView),
-        GuiShellAction::DrawingBreak(_) => Some(DrawingPanelKind::BreakView),
-        GuiShellAction::DrawingBreakOut(_) => Some(DrawingPanelKind::BreakOutView),
-        GuiShellAction::DrawingSlice(_) => Some(DrawingPanelKind::SliceView),
-        GuiShellAction::DrawingOverlay(_) => Some(DrawingPanelKind::OverlayView),
-        _ => None,
-    }
-}
+use super::drawing_canvas::drawing_panel_from_shell_action;

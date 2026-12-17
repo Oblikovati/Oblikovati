@@ -144,7 +144,7 @@ fn choose_edit_break(world: &mut BddWorld) {
 #[then("the Break editor opens with OK enabled")]
 fn verify_break_editor_opens_ok_enabled(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Break");
-    let _ = wait_for_widget(world, "OK");
+    let _ = crate::steps::drawing::helpers::wait_for_dialog_button_enabled(world, "OK", true);
 }
 
 #[when("I select the first illustrated style and confirm")]
