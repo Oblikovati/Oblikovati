@@ -374,7 +374,12 @@ fn views_restore_named(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8
         .get(&doc_id)
         .and_then(|map| map.get(&args.name))
         .cloned()
-        .ok_or_else(|| Error(format!("views.restoreNamed: unknown view {:?}", args.name)))?;
+        .ok_or_else(|| {
+            Error(format!(
+                "views.restoreNamed: expected existing named view, got {:?}",
+                args.name
+            ))
+        })?;
     *ws.camera_mut() = cam.clone();
     encode_wire_reply(&camera_view_from(ws, &cam))
 }
@@ -389,7 +394,7 @@ fn views_delete_named(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>
         .and_then(|m| m.remove(&args.name));
     if removed.is_none() {
         return Err(Error(format!(
-            "views.deleteNamed: unknown view {:?}",
+            "views.deleteNamed: expected existing named view, got {:?}",
             args.name
         )));
     }

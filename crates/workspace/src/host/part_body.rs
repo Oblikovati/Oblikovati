@@ -167,20 +167,31 @@ fn model_physical_properties(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> 
     let id = active_part_id(ws)?;
     let density = resolve_density(ws, id, 0.0, "")?;
     let evaluated = ws.evaluate_part(id).map_err(|e| Error(e.to_string()))?;
-    let props = evaluated
-        .solid_body_properties(0)
-        .map_err(|e| Error(e.to_string()))?;
-    let mass = convert_mass_properties(&props, density)?;
+    let (mut mass_g, mut vol_mm3, mut area_mm2) = (0.0_f64, 0.0_f64, 0.0_f64);
+    let mut moment_mm4 = [0.0_f64; 3];
+    for idx in 0..evaluated.body_count() {
+        let Ok(props) = evaluated.solid_body_properties(idx) else {
+            break;
+        };
+        let m = convert_mass_properties(&props, density)?;
+        mass_g += m.mass_g;
+        vol_mm3 += m.volume_mm3;
+        area_mm2 += m.surface_area_mm2;
+        moment_mm4[0] += m.centroid_x_mm * m.volume_mm3;
+        moment_mm4[1] += m.centroid_y_mm * m.volume_mm3;
+        moment_mm4[2] += m.centroid_z_mm * m.volume_mm3;
+    }
+    let centroid = if vol_mm3 > 0.0 {
+        moment_mm4.map(|c| c / (vol_mm3 * 10.0))
+    } else {
+        [0.0; 3]
+    };
     encode_wire_reply(&PhysicalProperties {
-        mass: mass.mass_g,
-        volume: mass.volume_mm3 / 1000.0,
-        area: mass.surface_area_mm2 / 100.0,
-        density: mass.density_g_cm3,
-        centroid: [
-            mass.centroid_x_mm / 10.0,
-            mass.centroid_y_mm / 10.0,
-            mass.centroid_z_mm / 10.0,
-        ],
+        mass: mass_g,
+        volume: vol_mm3 / 1000.0,
+        area: area_mm2 / 100.0,
+        density,
+        centroid,
     })
 }
 

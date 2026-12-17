@@ -164,6 +164,7 @@ fn cancel_is_available(world: &mut BddWorld) {
 
 #[then("the properties panel closes")]
 fn properties_panel_closes(world: &mut BddWorld) {
+    crate::steps::assembly::helpers::assert_widget_absent(world, "Cancel");
     world.assembly.active_dialog = None;
     capture_assembly_frame(world, "assembly-finish-closed");
 }

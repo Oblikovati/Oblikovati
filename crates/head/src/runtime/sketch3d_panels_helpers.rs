@@ -125,10 +125,16 @@ pub(super) fn build_equation_entity_args(
         y_expr: non_empty(spec_text(spec, "yExpr"), "t"),
         z_expr: non_empty(spec_text(spec, "zExpr"), "0"),
         t0,
-        t1: if (t1 - t0).abs() < 1e-6 { t0 + 1.0 } else { t1 },
+        t1: if (t1 - t0).abs() < PARAM_SPAN_EPS {
+            t0 + 1.0
+        } else {
+            t1
+        },
         ..Default::default()
     }
 }
+
+const PARAM_SPAN_EPS: f64 = 1e-6;
 
 fn parse_coord_system(spec: &PropertyPanelSpec) -> &'static str {
     match spec_choice(spec, "coordinateSystem", "Cartesian").as_str() {

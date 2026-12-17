@@ -184,3 +184,14 @@ pub(super) fn panel_value_string(value: &oblikovati_command_core::PanelValue) ->
         V::Selection(items) => items.join(","),
     }
 }
+
+pub(super) fn spec_scalar_deg(spec: &PropertyPanelSpec, id: &str) -> Result<f64, String> {
+    let Some(PanelControlSpec::QuantityInput { expression, .. }) = find_control(spec, id) else {
+        return Ok(0.0);
+    };
+    let raw = spec_scalar_raw(spec, id)?;
+    if expression.trim().ends_with("rad") {
+        return Ok(raw.to_degrees());
+    }
+    Ok(raw)
+}
