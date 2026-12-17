@@ -177,7 +177,6 @@ impl AppProcess {
     }
 
     /// Return the OS process identifier of the spawned `oblikovati` child.
-    /// Return the process ID of the spawned `oblikovati` binary.
     ///
     /// # Example
     /// ```no_run

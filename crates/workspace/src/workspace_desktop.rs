@@ -269,9 +269,7 @@ fn mutate_part_model_state(
     let name = if target.is_empty() { "Primary" } else { target };
     let member_id = match doc.model_states().list().iter().find(|m| m.name == name) {
         Some(existing) => existing.id,
-        None => doc
-            .add_model_state(name)
-            .or_else(|_| doc.add_model_state(name))?,
+        None => doc.add_model_state(name)?,
     };
     doc.set_active_model_state(member_id)?;
     if let Some(last_id) = doc.features().features().last().map(|f| f.id()) {

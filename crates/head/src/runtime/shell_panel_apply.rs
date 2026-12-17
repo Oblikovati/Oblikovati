@@ -165,20 +165,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .filter(|s| !s.trim().is_empty())
             .unwrap_or("Create.Extrude");
         let shortcut = spec_text(spec, "shortcut").unwrap_or("");
-        self.apply_keymap_binding(action_id, shortcut);
+        if let Err(err) = self.apply_keymap_binding(action_id, shortcut) {
+            return format!("Failed to bind shortcut for {action_id}: {err}");
+        }
         if let Some(enabled) = spec_toggle(spec, "marking_menu_enabled") {
             self.sync_marking_menu_toggle(action_id, enabled);
         }
         format!("Applied Customize Keyboard & Marking Menu ({action_id})")
     }
 
-    fn apply_keymap_binding(&mut self, action_id: &str, shortcut: &str) {
+    fn apply_keymap_binding(&mut self, action_id: &str, shortcut: &str) -> Result<(), String> {
         let keymap = &mut self.workspace.preferences_mut().keymap;
         if shortcut.trim().is_empty() {
             let _ = keymap.reset(action_id);
-        } else {
-            let _ = keymap.set_chord(action_id, shortcut.trim());
+            return Ok(());
         }
+        keymap
+            .set_chord(action_id, shortcut.trim())
+            .map(|_| ())
+            .map_err(|e| e.to_string())
     }
 
     fn sync_marking_menu_toggle(&mut self, action_id: &str, enabled: bool) {

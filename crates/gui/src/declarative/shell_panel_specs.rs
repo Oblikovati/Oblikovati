@@ -137,7 +137,7 @@ fn keyboard_marking_menu_sections() -> Vec<PanelSection> {
         "Keyboard & Marking Menu",
         vec![
             text("action_id", "Command ID", "Create.Extrude", true),
-            text("shortcut", "Shortcut Chord", "E", false),
+            text("shortcut", "Shortcut Chord", "Ctrl+E", false),
             toggle("marking_menu_enabled", "Enable Marking Menu", true),
         ],
     )]
