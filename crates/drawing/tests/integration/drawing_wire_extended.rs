@@ -3,12 +3,13 @@
 
 use oblikovati_api::wire::*;
 use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
+use oblikovati_foundation::{Dimension, Quantity};
 use serde_json::{Value, json};
 use std::f64::consts::TAU;
 
 fn call(
     doc: &mut DrawingDocument,
-    params: &[(String, f64)],
+    params: &[(String, Quantity)],
     method: &str,
     payload: Value,
 ) -> Value {
@@ -18,7 +19,12 @@ fn call(
     serde_json::from_str(&reply).expect("decode reply")
 }
 
-fn query(doc: &DrawingDocument, params: &[(String, f64)], method: &str, payload: Value) -> Value {
+fn query(
+    doc: &DrawingDocument,
+    params: &[(String, Quantity)],
+    method: &str,
+    payload: Value,
+) -> Value {
     let raw = payload.to_string();
     let reply = DrawingCommandSlice::dispatch_query_with_params(doc, None, params, method, &raw)
         .unwrap_or_else(|err| panic!("{method} query failed: {err}"));
@@ -205,7 +211,36 @@ fn draft_view_and_extended_dimensions_round_trip() {
     let expected_circ = TAU * 10.0;
     assert!((arc["dimension"]["valueMm"].as_f64().unwrap() - expected_circ).abs() < 1e-6);
 
-    let params = vec![("Width".to_owned(), 40.0), ("Height".to_owned(), 30.0)];
+    let params = vec![
+        (
+            "Width".to_owned(),
+            Quantity {
+                value: 4.0,
+                dimension: Dimension::Length,
+            },
+        ),
+        (
+            "Height".to_owned(),
+            Quantity {
+                value: 3.0,
+                dimension: Dimension::Length,
+            },
+        ),
+        (
+            "DraftAngle".to_owned(),
+            Quantity {
+                value: 15.0,
+                dimension: Dimension::Angle,
+            },
+        ),
+        (
+            "Count".to_owned(),
+            Quantity {
+                value: 6.0,
+                dimension: Dimension::Unitless,
+            },
+        ),
+    ];
     let retr_list = query(
         &doc,
         &params,

@@ -167,29 +167,26 @@ pub(super) fn all_straight_segments(geom: &ViewGeometry) -> Vec<ViewSegment> {
     out
 }
 
-/// Resolve an edge reference key (e.g. `"e1"`, `"01"`, `"0"`) to a deterministic index in `0..len`.
+/// Resolve an explicit edge reference key (e.g. `"e1"`, `"e2"`, or `"0"`) to an index in `0..len`.
+/// Returns `None` for unknown or out-of-range keys without wrapping or hashing.
 pub(super) fn resolve_key_index(key: &str, len: usize) -> Option<usize> {
     if len == 0 {
         return None;
     }
-    let digits: String = key
-        .chars()
-        .rev()
-        .take_while(char::is_ascii_digit)
-        .collect::<String>()
-        .chars()
-        .rev()
-        .collect();
-    if let Ok(num) = digits.parse::<usize>() {
-        return Some(if num > 0 { (num - 1) % len } else { 0 });
+    let trimmed = key.trim();
+    if let Ok(zero_based) = trimmed.parse::<usize>() {
+        return (zero_based < len).then_some(zero_based);
     }
-    let hash = key.bytes().fold(0usize, |acc, b| {
-        acc.wrapping_mul(31).wrapping_add(b as usize)
-    });
-    Some(hash % len)
+    let digits = trimmed
+        .trim_start_matches(|c: char| c.is_ascii_alphabetic() || c == ':' || c == '_' || c == '-');
+    let one_based = (!digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
+        .then(|| digits.parse::<usize>().ok())
+        .flatten()?;
+    (1..=len).contains(&one_based).then(|| one_based - 1)
 }
 
-fn push_rect_segments(out: &mut Vec<ViewSegment>, cx: f64, cy: f64, w: f64, h: f64) {
+/// Emit the four CCW perimeter segments of an axis-aligned rectangle centered at `(cx, cy)`.
+pub(super) fn rect_corner_segments(cx: f64, cy: f64, w: f64, h: f64) -> [([f64; 2], [f64; 2]); 4] {
     let (hw, hh) = (w * 0.5, h * 0.5);
     let c = [
         [cx - hw, cy - hh],
@@ -197,10 +194,14 @@ fn push_rect_segments(out: &mut Vec<ViewSegment>, cx: f64, cy: f64, w: f64, h: f
         [cx + hw, cy + hh],
         [cx - hw, cy + hh],
     ];
-    for i in 0..4 {
+    [0, 1, 2, 3].map(|i| (c[i], c[(i + 1) % 4]))
+}
+
+fn push_rect_segments(out: &mut Vec<ViewSegment>, cx: f64, cy: f64, w: f64, h: f64) {
+    for (start, end) in rect_corner_segments(cx, cy, w, h) {
         out.push(ViewSegment {
-            start: c[i],
-            end: c[(i + 1) % 4],
+            start,
+            end,
             hidden: false,
         });
     }

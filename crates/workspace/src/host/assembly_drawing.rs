@@ -203,7 +203,7 @@ fn edit_drawing_wire(
     ws: &mut WorkspaceState,
     id: DocumentId,
     source_part: Option<&EvaluatedPart>,
-    source_params: &[(String, f64)],
+    source_params: &[(String, oblikovati_foundation::Quantity)],
     method: &str,
     json: &str,
 ) -> Result<Vec<u8>, Error> {
@@ -228,7 +228,7 @@ fn dispatch_drawing_query(
     ws: &WorkspaceState,
     id: DocumentId,
     source_part: Option<&EvaluatedPart>,
-    source_params: &[(String, f64)],
+    source_params: &[(String, oblikovati_foundation::Quantity)],
     method: &str,
     json: &str,
 ) -> Result<Vec<u8>, Error> {
@@ -245,7 +245,7 @@ fn dispatch_drawing_query(
 fn resolve_drawing_source_params(
     ws: &WorkspaceState,
     drawing_id: DocumentId,
-) -> Vec<(String, f64)> {
+) -> Vec<(String, oblikovati_foundation::Quantity)> {
     let Some(src) = ws.dependencies().primary_source_of(drawing_id) else {
         return Vec::new();
     };
@@ -258,7 +258,7 @@ fn resolve_drawing_source_params(
         .filter_map(|id| params.get(*id))
         .filter_map(|rec| match &rec.last_good_value {
             Some(ParameterValue::Numeric(q)) if q.value.is_finite() && q.value > 0.0 => {
-                Some((rec.name.clone(), q.value * 10.0))
+                Some((rec.name.clone(), *q))
             }
             _ => None,
         })

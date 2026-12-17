@@ -8,8 +8,8 @@ use crate::{
 use cucumber::{given, then, when};
 
 #[given("the MCAD Software uses an isolated application settings profile")]
-fn given_isolated_settings_profile(_world: &mut BddWorld) {
-    // AppProcess::spawn always provisions a fresh per-scenario TempDir config profile.
+fn given_isolated_settings_profile(world: &mut BddWorld) {
+    world.require_fresh_profile();
 }
 
 #[when("I press Escape")]

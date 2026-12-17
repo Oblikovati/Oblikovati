@@ -21,13 +21,13 @@ use oblikovati_api::wire::{
     METHOD_DRAWING_DIMENSIONS_RETRIEVE, RetrievableDimensionInfo, RetrievableDimensionsResult,
     RetrieveDimensionsArgs, RetrievedDimensionsResult,
 };
-use oblikovati_foundation::DomainError;
+use oblikovati_foundation::{Dimension, DomainError, Quantity};
 use oblikovati_part::EvaluatedPart;
 
 /// Dispatch read-only `drawingDimensions.listRetrievable` without mutating `doc`.
 pub(super) fn handle_list_retrievable(
     doc: &DrawingDocument,
-    source_params: &[(String, f64)],
+    source_params: &[(String, Quantity)],
     json: &str,
 ) -> Result<String, DomainError> {
     let args: ListRetrievableDimensionsArgs =
@@ -43,7 +43,7 @@ pub(super) fn handle_list_retrievable(
 pub(super) fn try_dispatch_dimensions_ext(
     doc: &mut DrawingDocument,
     source_part: Option<&EvaluatedPart>,
-    source_params: &[(String, f64)],
+    source_params: &[(String, Quantity)],
     method: &str,
     json: &str,
 ) -> Option<Result<String, DomainError>> {
@@ -269,7 +269,7 @@ fn build_arc_length_dim(
 
 fn handle_retrieve(
     doc: &mut DrawingDocument,
-    source_params: &[(String, f64)],
+    source_params: &[(String, Quantity)],
     json: &str,
 ) -> Result<String, DomainError> {
     let args: RetrieveDimensionsArgs = decode_json(METHOD_DRAWING_DIMENSIONS_RETRIEVE, json)?;
@@ -289,7 +289,7 @@ fn handle_retrieve(
 
 fn select_retrievable(
     view: &DrawingBaseViewDefinition,
-    source_params: &[(String, f64)],
+    source_params: &[(String, Quantity)],
     filter: Option<&[String]>,
 ) -> Vec<RetrievableDimensionInfo> {
     let candidates = collect_retrievable(view, source_params);
@@ -342,15 +342,15 @@ fn build_retrieved_dim(
 
 fn collect_retrievable(
     view: &DrawingBaseViewDefinition,
-    source_params: &[(String, f64)],
+    source_params: &[(String, Quantity)],
 ) -> Vec<RetrievableDimensionInfo> {
     source_params
         .iter()
+        .filter(|(_, q)| q.dimension == Dimension::Length && q.value.is_finite() && q.value > 0.0)
         .enumerate()
-        .filter(|(_, (_, val))| val.is_finite() && *val > 0.0)
-        .map(|(idx, (name, value_mm))| RetrievableDimensionInfo {
+        .map(|(idx, (name, q))| RetrievableDimensionInfo {
             name: name.clone(),
-            value_mm: *value_mm,
+            value_mm: q.value * 10.0,
             sheet_x: view.center_x_mm,
             sheet_y: view.center_y_mm + (idx as f64) * 5.0,
         })

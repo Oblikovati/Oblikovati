@@ -2,6 +2,7 @@
 //! Unit & headless integration tests for `DesktopRuntime`, `DisplayHost`, scene upload,
 //! keyboard routing, Model Browser unified edit, `AccessKit`, and zero-Martensite isolation.
 
+mod accessibility_tests;
 mod camera_tests;
 mod drawing_canvas_tests;
 mod express_producer_tests;

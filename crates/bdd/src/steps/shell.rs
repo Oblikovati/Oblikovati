@@ -3,9 +3,11 @@
 //! real OS X11 XTest input, X11 window properties, AT-SPI probe, real Vulkan captures, and
 //! typed `oblikovati-api` `Client` calls.
 
-#[cfg(target_os = "linux")]
-use crate::input::NativeOsInput;
-use crate::{input::InputChannelProvenance, world::BddWorld};
+use crate::{
+    input::InputChannelProvenance,
+    input_platform::{PointerAction, dispatch_pointer_action, dispatch_scroll},
+    world::BddWorld,
+};
 use cucumber::{given, then, when};
 use oblikovati_api::{
     json::EmptyObject,
@@ -46,8 +48,8 @@ pub fn capture_and_verify_vulkan_frame(world: &mut BddWorld, tag: &str) {
 
 fn resolve_capture_path(tag: &str) -> (Option<tempfile::TempDir>, std::path::PathBuf) {
     if let Some(report_dir) = std::env::var_os("OBK_BDD_REPORTS").filter(|v| !v.is_empty()) {
-        let dir = std::path::PathBuf::from(report_dir);
-        std::fs::create_dir_all(&dir).expect("create OBK_BDD_REPORTS dir for capture");
+        let dir = std::path::PathBuf::from(report_dir).join("steps");
+        std::fs::create_dir_all(&dir).expect("create OBK_BDD_REPORTS/steps dir for capture");
         return (None, dir.join(format!("{tag}.png")));
     }
     let dir = tempfile::tempdir().expect("capture tempdir");
@@ -55,8 +57,58 @@ fn resolve_capture_path(tag: &str) -> (Option<tempfile::TempDir>, std::path::Pat
     (Some(dir), path)
 }
 
+/// Write a single final scenario PNG under `OBK_BDD_REPORTS/scenarios/<slug>/final/` compatible
+/// with `tools/bdd/behavior_capture.py` (`selected_capture` and `example-<sha256>-<line>.png`).
+pub(crate) fn write_scenario_final_capture(
+    world: &BddWorld,
+    feature_path: &str,
+    scenario_name: &str,
+    is_outline: bool,
+    line: usize,
+) {
+    let Some(report_dir) = std::env::var_os("OBK_BDD_REPORTS").filter(|v| !v.is_empty()) else {
+        return;
+    };
+    let rel = feature_path
+        .find("features/")
+        .map_or(feature_path, |i| &feature_path[i..]);
+    let file_name = if is_outline {
+        use sha2::{Digest, Sha256};
+        format!("example-{:x}-{line}.png", Sha256::digest(rel.as_bytes()))
+    } else {
+        "final.png".to_owned()
+    };
+    let slug: String = scenario_name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() {
+                c.to_ascii_lowercase()
+            } else {
+                '-'
+            }
+        })
+        .take(48)
+        .collect();
+    let dir = std::path::PathBuf::from(report_dir)
+        .join("scenarios")
+        .join(format!("{slug}-{line}"))
+        .join("final");
+    if std::fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    let dest = dir.join(file_name);
+    if let Ok(client) = world.client() {
+        let _ = client.view().capture(&CaptureViewportArgs {
+            path: dest.to_string_lossy().into_owned(),
+        });
+    } else if let Some(prev) = &world.shell.last_capture_path {
+        let _ = std::fs::copy(prev, &dest);
+    }
+}
+
 /// Open a document over the public wire client and register both its title and file basename.
 pub fn open_document_wire(world: &mut BddWorld, path: &Path) -> u64 {
+    let canonical = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     world
         .record_input("documents.open", InputChannelProvenance::PublicWireApi)
         .expect("record provenance");
@@ -65,11 +117,11 @@ pub fn open_document_wire(world: &mut BddWorld, path: &Path) -> u64 {
         .expect("wire client")
         .documents()
         .open(&OpenDocumentArgs {
-            full_document_name: path.to_string_lossy().into_owned(),
+            full_document_name: canonical.to_string_lossy().into_owned(),
             ..Default::default()
         })
         .expect("documents.open should succeed");
-    record_open_document(world, path, info.name, info.id);
+    record_open_document(world, &canonical, info.name, info.id);
     info.id
 }
 
@@ -93,12 +145,12 @@ fn verify_live_window_and_os_input(world: &mut BddWorld) {
         !version.version.is_empty(),
         "expected non-empty API version"
     );
-    #[cfg(target_os = "linux")]
     if let Some(win) = world.shell.os_window.clone() {
         assert!(!win.title.is_empty(), "expected non-empty OS window title");
         let center = win.center();
-        NativeOsInput::x11_click(&mut world.provenance, center).expect("X11 XTest click");
-        NativeOsInput::x11_scroll(&mut world.provenance, center, 1).expect("X11 XTest scroll");
+        dispatch_pointer_action(&mut world.provenance, PointerAction::Click, center)
+            .expect("native OS click");
+        dispatch_scroll(&mut world.provenance, center, 1).expect("native OS scroll");
     }
 }
 
@@ -142,12 +194,10 @@ fn given_no_physical_property_update(world: &mut BddWorld) {
 
 #[when("the user right-clicks the body in the model browser")]
 fn when_right_click_body_browser(world: &mut BddWorld) {
-    #[cfg(not(target_os = "linux"))]
-    let _ = world;
-    #[cfg(target_os = "linux")]
     if let Some(win) = world.shell.os_window.clone() {
         let pos = [win.bounds[0] + 120, win.bounds[1] + 220];
-        NativeOsInput::x11_click(&mut world.provenance, pos).expect("XTest click browser");
+        dispatch_pointer_action(&mut world.provenance, PointerAction::Click, pos)
+            .expect("click browser");
     }
 }
 
