@@ -3,7 +3,7 @@
 
 use super::DesktopRuntime;
 use oblikovati_command_core::ToolLaunchMode;
-use oblikovati_gui::{DrawingPanelKind, GuiOriginPlaneKind, GuiShellAction};
+use oblikovati_gui::{GuiOriginPlaneKind, GuiShellAction};
 use oblikovati_workspace::DocumentFiles;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
