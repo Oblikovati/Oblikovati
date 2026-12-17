@@ -79,6 +79,7 @@ fn then_arrowheads_moved_outside(world: &mut BddWorld) {
     "the user applies Limits/Fits - Linear notation, accepts the editor and sets the placed dimension precision to one decimal place"
 )]
 fn given_apply_fits_linear_and_one_decimal(world: &mut BddWorld) {
+    let _ = click_widget_live(world, "Precision and Tolerance");
     select_combo_option(world, "Tolerance Method", "Limits/Fits - Linear");
     let _ = click_widget_live(world, "OK");
     assert_widget_absent(world, "Edit Dimension");

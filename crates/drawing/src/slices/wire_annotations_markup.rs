@@ -292,7 +292,7 @@ fn derive_chamfer_callout(
             ),
         ));
     }
-    let (seg_a, seg_b) = select_edge_pair(&segs, edge_a, edge_b);
+    let (seg_a, seg_b) = select_edge_pair(&segs, edge_a, edge_b)?;
     let angle_deg = acute_edge_angle_deg(seg_a, seg_b);
     let leg_mm = seg_a.length().min(seg_b.length()) / safe_scale(view.scale);
     Ok((seg_a.midpoint(), format!("{leg_mm:.2} x {angle_deg:.1}°")))
@@ -302,13 +302,25 @@ fn select_edge_pair(
     segs: &[ViewSegment],
     edge_a: &str,
     edge_b: &str,
-) -> (ViewSegment, ViewSegment) {
-    let idx_a = resolve_key_index(edge_a, segs.len()).unwrap_or(0);
-    let mut idx_b = resolve_key_index(edge_b, segs.len()).unwrap_or(0);
-    if idx_b == idx_a && segs.len() > 1 {
-        idx_b = (idx_a + 1) % segs.len();
+) -> Result<(ViewSegment, ViewSegment), DomainError> {
+    let idx_a = require_edge_index(segs.len(), "edgeA", edge_a)?;
+    let idx_b = require_edge_index(segs.len(), "edgeB", edge_b)?;
+    if idx_a == idx_b {
+        return Err(wire_err(
+            "addChamferNote",
+            format!("two distinct edge keys, got edgeA={edge_a:?} and edgeB={edge_b:?}"),
+        ));
     }
-    (segs[idx_a], segs[idx_b])
+    Ok((segs[idx_a], segs[idx_b]))
+}
+
+fn require_edge_index(len: usize, label: &str, key: &str) -> Result<usize, DomainError> {
+    resolve_key_index(key, len).ok_or_else(|| {
+        wire_err(
+            "addChamferNote",
+            format!("{label}={key:?}: expected explicit edge index in 1..={len} (or 0..{len})"),
+        )
+    })
 }
 
 fn acute_edge_angle_deg(seg_a: ViewSegment, seg_b: ViewSegment) -> f64 {

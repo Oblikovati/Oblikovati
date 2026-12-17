@@ -100,6 +100,9 @@ fn resolve_key_index_handles_one_based_and_zero_based_keys() {
     assert_eq!(resolve_key_index("e1", 4), Some(0));
     assert_eq!(resolve_key_index("e2", 4), Some(1));
     assert_eq!(resolve_key_index("0", 4), Some(0));
+    assert_eq!(resolve_key_index("e5", 4), None);
+    assert_eq!(resolve_key_index("4", 4), None);
+    assert_eq!(resolve_key_index("unknown", 4), None);
     assert_eq!(resolve_key_index("edge", 0), None);
 }
 

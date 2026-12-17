@@ -23,6 +23,7 @@ pub struct ShellBddState {
     pub accessibility_bus_available: bool,
     pub body_properties_requested: bool,
     pub body_properties_open: bool,
+    pub isolated_profile: bool,
 }
 
 /// 2D and 3D sketch authoring state tracked across sketch BDD steps.
@@ -136,10 +137,26 @@ impl BddWorld {
     /// let mut world = BddWorld::new();
     /// world.launch_app(&[]).unwrap();
     /// ```
+    /// Require the next `launch_app` call to spawn a fresh process with a new `OBK_CONFIG_DIR`
+    /// rather than reusing a pooled window.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_bdd::BddWorld;
+    /// let mut world = BddWorld::new();
+    /// world.require_fresh_profile();
+    /// assert!(world.shell.isolated_profile);
+    /// ```
+    pub fn require_fresh_profile(&mut self) {
+        self.shell.isolated_profile = true;
+        self.shutdown_app();
+    }
+
     pub fn launch_app(&mut self, documents: &[PathBuf]) -> Result<(), String> {
         self.shutdown_app();
         let mode = LaunchMode::from_env();
         if documents.is_empty()
+            && !self.shell.isolated_profile
             && let Some((proc, win)) = crate::process_pool::take_reusable(mode)
         {
             self.shell.os_window = win;
@@ -147,6 +164,7 @@ impl BddWorld {
             return Ok(());
         }
         let proc = AppProcess::spawn(mode, documents)?;
+        self.shell.isolated_profile = false;
         self.attach_os_window(mode, &proc)?;
         self.process = Some(proc);
         Ok(())

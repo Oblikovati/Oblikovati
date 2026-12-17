@@ -54,6 +54,7 @@ fn when_choose_horizontal(world: &mut BddWorld) {
 
 #[then("a horizontal dimension preview appears and both edges remain highlighted")]
 fn then_horizontal_preview_appears(world: &mut BddWorld) {
+    let _ = wait_for_widget(world, "dimension location");
     capture_drawing_frame(world, "general-dim-horizontal-preview");
 }
 
@@ -100,6 +101,7 @@ fn then_placeholder_disappears(world: &mut BddWorld) {
 
 #[then("the selected dimension previews <TEXT> in place of its numeric value")]
 fn then_previews_text_placeholder(world: &mut BddWorld) {
+    let _ = wait_for_widget(world, "Edit Dimension");
     capture_drawing_frame(world, "general-dim-hide-value-preview");
 }
 
@@ -119,6 +121,11 @@ fn then_dialog_remains_open(world: &mut BddWorld) {
 
 #[then("the numeric dimension preview returns")]
 fn then_numeric_preview_returns(world: &mut BddWorld) {
+    let _ = wait_for_widget(world, "Edit Dimension");
+    assert!(
+        !list_dimensions(world).is_empty(),
+        "expected active linear dimension"
+    );
     capture_drawing_frame(world, "general-dim-numeric-preview-returned");
 }
 
@@ -147,6 +154,7 @@ fn when_choose_one_decimal_primary(world: &mut BddWorld) {
 
 #[then("the drawing previews 76.6")]
 fn then_drawing_previews_76_6(world: &mut BddWorld) {
+    let _ = wait_for_widget(world, "Edit Dimension");
     capture_drawing_frame(world, "general-dim-one-decimal-preview");
 }
 
@@ -195,8 +203,8 @@ fn when_choose_deviation(world: &mut BddWorld) {
 
 #[then("separate Upper and Lower fields are enabled")]
 fn then_upper_and_lower_enabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Upper");
-    let _ = wait_for_widget(world, "Lower");
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Upper", true);
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Lower", true);
 }
 
 #[then("the preview shows stacked positive and negative deviations beside the nominal value")]
@@ -244,8 +252,8 @@ fn when_choose_max(world: &mut BddWorld) {
 
 #[then("Upper and Lower are disabled")]
 fn then_upper_and_lower_disabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Upper");
-    let _ = wait_for_widget(world, "Lower");
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Upper", false);
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Lower", false);
 }
 
 #[then("the dimension preview appends MAX to the nominal value")]
