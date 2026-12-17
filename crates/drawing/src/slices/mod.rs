@@ -216,7 +216,7 @@ impl DrawingCommandSlice {
     /// ```no_run
     /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
     /// fn run(doc: &mut DrawingDocument) {
-    ///     let params = vec![("d0".to_owned(), 40.0)];
+    ///     let params = vec![("d0".to_owned(), oblikovati_foundation::Quantity { value: 4.0, dimension: oblikovati_foundation::Dimension::Length })];
     ///     let _ = DrawingCommandSlice::dispatch_wire_with_params(
     ///         doc, None, &params, "drawingDimensions.retrieve", r#"{"viewName":"Front"}"#,
     ///     );
@@ -225,7 +225,7 @@ impl DrawingCommandSlice {
     pub fn dispatch_wire_with_params(
         doc: &mut DrawingDocument,
         source_part: Option<&EvaluatedPart>,
-        source_params: &[(String, f64)],
+        source_params: &[(String, oblikovati_foundation::Quantity)],
         method: &str,
         request_json: &str,
     ) -> Result<String, DomainError> {
@@ -250,13 +250,13 @@ impl DrawingCommandSlice {
         wire::dispatch_query(doc, source_part, &[], method, request_json)
     }
 
-    /// Dispatch a read-only `drawing.*` query with source-part retrievable parameters `(name, value_mm)`.
+    /// Dispatch a read-only `drawing.*` query with typed source-part parameters `(name, Quantity)`.
     ///
     /// # Example
     /// ```no_run
     /// use oblikovati_drawing::{DrawingCommandSlice, DrawingDocument};
     /// fn query(doc: &DrawingDocument) {
-    ///     let params = vec![("d0".to_owned(), 40.0)];
+    ///     let params = vec![("d0".to_owned(), oblikovati_foundation::Quantity { value: 4.0, dimension: oblikovati_foundation::Dimension::Length })];
     ///     let _ = DrawingCommandSlice::dispatch_query_with_params(
     ///         doc, None, &params, "drawingDimensions.listRetrievable", r#"{"viewName":"Front"}"#,
     ///     );
@@ -265,7 +265,7 @@ impl DrawingCommandSlice {
     pub fn dispatch_query_with_params(
         doc: &DrawingDocument,
         source_part: Option<&EvaluatedPart>,
-        source_params: &[(String, f64)],
+        source_params: &[(String, oblikovati_foundation::Quantity)],
         method: &str,
         request_json: &str,
     ) -> Result<String, DomainError> {

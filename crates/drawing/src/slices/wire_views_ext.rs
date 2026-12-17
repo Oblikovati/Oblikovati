@@ -76,19 +76,13 @@ pub(super) fn handle_view_curves(
 }
 
 fn draft_box_segments(cx: f64, cy: f64, w: f64, h: f64) -> Vec<DrawingCurveSegment> {
-    let (hw, hh) = (w * 0.5, h * 0.5);
-    let c = [
-        [cx - hw, cy - hh],
-        [cx + hw, cy - hh],
-        [cx + hw, cy + hh],
-        [cx - hw, cy + hh],
-    ];
-    (0..4)
-        .map(|i| DrawingCurveSegment {
-            ax: c[i][0],
-            ay: c[i][1],
-            bx: c[(i + 1) % 4][0],
-            by: c[(i + 1) % 4][1],
+    crate::slices::wire_view_geom::rect_corner_segments(cx, cy, w, h)
+        .into_iter()
+        .map(|(a, b)| DrawingCurveSegment {
+            ax: a[0],
+            ay: a[1],
+            bx: b[0],
+            by: b[1],
             visible: true,
             kind: "edge".into(),
             ..DrawingCurveSegment::default()

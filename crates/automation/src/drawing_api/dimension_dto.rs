@@ -13,8 +13,8 @@ use oblikovati_api::{
     },
 };
 use oblikovati_model::drawing::{
-    DrawingDimensionDefinition, DrawingDimensionKind, DrawingDocument, DrawingInspectionShape,
-    DrawingToleranceMethod,
+    DrawingDimensionDefinition, DrawingDimensionKind, DrawingDimensionStyle, DrawingDocument,
+    DrawingInspectionShape, DrawingToleranceMethod,
 };
 
 pub(super) fn list_dimensions_result(drawing: &DrawingDocument) -> ListDrawingDimensionsResult {
@@ -23,11 +23,25 @@ pub(super) fn list_dimensions_result(drawing: &DrawingDocument) -> ListDrawingDi
         return ListDrawingDimensionsResult { dimensions: None };
     }
     ListDrawingDimensionsResult {
-        dimensions: Some(dims.into_iter().map(dimension_info).collect()),
+        dimensions: Some(
+            dims.into_iter()
+                .map(|dim| {
+                    let style = drawing.resolve_dimension_style(dim.style_name.as_deref());
+                    dimension_info_with_style(dim, Some(&style))
+                })
+                .collect(),
+        ),
     }
 }
 
 pub(super) fn dimension_info(dim: &DrawingDimensionDefinition) -> DrawingDimensionInfo {
+    dimension_info_with_style(dim, None)
+}
+
+fn dimension_info_with_style(
+    dim: &DrawingDimensionDefinition,
+    style: Option<&DrawingDimensionStyle>,
+) -> DrawingDimensionInfo {
     let type_str = dim
         .wire_type
         .as_deref()
@@ -43,7 +57,7 @@ pub(super) fn dimension_info(dim: &DrawingDimensionDefinition) -> DrawingDimensi
         "ordinate" => 1,
         _ => 3,
     };
-    let text = format_wire_text(dim, &type_str);
+    let text = format_wire_text(dim, &type_str, style);
     let tolerance = wire_tolerance(dim).map(Box::new);
     let inspection = wire_inspection(dim).map(Box::new);
     let retrieved_from = dim.retrieved_from.clone().unwrap_or_default();
@@ -71,18 +85,29 @@ pub(super) fn dimension_info(dim: &DrawingDimensionDefinition) -> DrawingDimensi
     }
 }
 
-fn format_wire_text(dim: &DrawingDimensionDefinition, type_str: &str) -> String {
+fn format_wire_text(
+    dim: &DrawingDimensionDefinition,
+    type_str: &str,
+    style: Option<&DrawingDimensionStyle>,
+) -> String {
     if dim.override_displayed_value && !dim.displayed_value_override.is_empty() {
         return dim.displayed_value_override.clone();
     }
     let mut out = String::new();
     out.push_str(&dim.prefix);
     if !dim.hide_dimension_value {
+        let linear = style.map_or(dim.model_value_mm, |s| {
+            s.linear_unit.from_mm(dim.model_value_mm)
+        });
+        let unit_suffix = style
+            .filter(|s| s.unit_string && type_str != "angular")
+            .map(|s| format!(" {}", s.linear_unit.suffix()))
+            .unwrap_or_default();
         let base = match type_str {
             "angular" => format!("{:.2}°", dim.value_deg),
-            "radius" => format!("R{:.2}", dim.model_value_mm),
-            "diameter" => format!("Ø{:.2}", dim.model_value_mm),
-            _ => format!("{:.2}", dim.model_value_mm),
+            "radius" => format!("R{linear:.2}{unit_suffix}"),
+            "diameter" => format!("Ø{linear:.2}{unit_suffix}"),
+            _ => format!("{linear:.2}{unit_suffix}"),
         };
         out.push_str(&base);
         if dim.dual_unit && type_str != "angular" {

@@ -260,11 +260,66 @@ fn unsupported_platform_err(action: &str) -> Result<(), String> {
 }
 
 #[cfg(target_os = "linux")]
+fn use_wayland_backend() -> bool {
+    std::env::var_os("WAYLAND_DISPLAY").is_some_and(|v| !v.is_empty())
+        && std::env::var_os("DISPLAY").is_none_or(|v| v.is_empty())
+}
+
+#[cfg(target_os = "linux")]
+fn dispatch_wayland_pointer(
+    ledger: &mut InputProvenanceLedger,
+    action: PointerAction,
+    position: [i16; 2],
+) -> Result<(), String> {
+    let move_status = std::process::Command::new("ydotool")
+        .args(["mousemove", "--absolute", "-x", &position[0].to_string(), "-y", &position[1].to_string()])
+        .status()
+        .map_err(|e| format!("wayland {}: failed to spawn ydotool ({e}); install ydotool or set DISPLAY for X11 XTest", action.label()))?;
+    if !move_status.success() {
+        return Err(format!(
+            "wayland {} mousemove exited with {move_status}",
+            action.label()
+        ));
+    }
+    let btn = match action {
+        PointerAction::Click => "0xC0",
+        PointerAction::DoubleClick => "0xC0",
+        PointerAction::RightClick => "0xC1",
+    };
+    let repeats = if matches!(action, PointerAction::DoubleClick) {
+        2
+    } else {
+        1
+    };
+    for _ in 0..repeats {
+        let st = std::process::Command::new("ydotool")
+            .args(["click", btn])
+            .status()
+            .map_err(|e| format!("wayland {} click failed: {e}", action.label()))?;
+        if !st.success() {
+            return Err(format!("wayland {} click exited with {st}", action.label()));
+        }
+    }
+    ledger.record(
+        format!(
+            "wayland_{}({},{})",
+            action.label(),
+            position[0],
+            position[1]
+        ),
+        crate::input::InputChannelProvenance::NativeOsWayland,
+    )
+}
+
+#[cfg(target_os = "linux")]
 fn dispatch_linux_pointer(
     ledger: &mut InputProvenanceLedger,
     action: PointerAction,
     position: [i16; 2],
 ) -> Result<(), String> {
+    if use_wayland_backend() {
+        return dispatch_wayland_pointer(ledger, action, position);
+    }
     use crate::input::NativeOsInput;
     match action {
         PointerAction::Click => NativeOsInput::x11_click(ledger, position),
