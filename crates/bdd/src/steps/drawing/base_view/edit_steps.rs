@@ -50,7 +50,7 @@ fn verify_form_reopened_with_details(world: &mut BddWorld) {
 #[then("the source file control is disabled")]
 fn verify_source_file_disabled(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Drawing View");
-    let _ = wait_for_widget(world, "File");
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "File", false);
 }
 
 #[when("I select the shaded view style and confirm")]

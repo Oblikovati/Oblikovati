@@ -331,3 +331,23 @@ fn build_drawing_accessibility_pair(
     prompt.set_bounds(accesskit::Rect::new(8.0, 40.0, 312.0, 64.0));
     (dialog, prompt)
 }
+
+pub(super) fn drawing_panel_from_shell_action(
+    action: &oblikovati_gui::GuiShellAction,
+) -> Option<oblikovati_gui::DrawingPanelKind> {
+    use oblikovati_gui::{DrawingPanelKind as D, GuiShellAction as A};
+    match action {
+        A::CreateDrawingBaseView(_) => Some(D::BaseView),
+        A::CreateDrawingProjectedViews(_) => Some(D::ProjectedView),
+        A::CreateDrawingAuxiliaryView(_) => Some(D::AuxiliaryView),
+        A::CreateDrawingDetailView(_) => Some(D::DetailView),
+        A::DrawingSection(_) => Some(D::SectionView),
+        A::DrawingBreak(_) => Some(D::BreakView),
+        A::DrawingBreakOut(_) => Some(D::BreakOutView),
+        A::DrawingSlice(_) => Some(D::SliceView),
+        A::DrawingOverlay(_) => Some(D::OverlayView),
+        A::DrawingSheet(_) => Some(D::Sheet),
+        A::DrawingDimension(_) => Some(D::Dimension),
+        _ => None,
+    }
+}

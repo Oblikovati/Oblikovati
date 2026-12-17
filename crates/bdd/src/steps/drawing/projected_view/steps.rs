@@ -115,8 +115,8 @@ fn verify_editor_opens_for_projected(world: &mut BddWorld) {
 
 #[then("the source file and Model State controls are disabled")]
 fn verify_source_and_model_state_disabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "File");
-    let _ = wait_for_widget(world, "Model State");
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "File", false);
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Model State", false);
 }
 
 #[then("its identifier differs from the base view identifier")]
@@ -157,8 +157,8 @@ fn clear_style_from_base(world: &mut BddWorld) {
 
 #[then("the style choices become enabled")]
 fn verify_style_choices_enabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Hidden Line");
-    let _ = wait_for_widget(world, "Shaded");
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Hidden Line", true);
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Shaded", true);
 }
 
 #[when("I cancel the Drawing View editor")]

@@ -179,13 +179,7 @@ fn collect_command_state_ui_nodes(
     window_width: f64,
 ) -> Vec<UiAccessibleNode> {
     let mut out = crate::runtime::accessibility_ui::UiNodeCollector::new();
-    let max_w = window_width.max(1.0);
-    let mut x = 8.0_f64;
-    for doc in commands.documents.iter().filter(|d| d.visible) {
-        let right = (x + 140.0).min(max_w);
-        out.push(&doc.name, accesskit::Role::Tab, [x, 32.0, right, 56.0]);
-        x = right + 4.0;
-    }
+    push_legacy_doc_tabs(&mut out, &commands.documents, window_width.max(1.0));
     let mut row_y = 96.0;
     if let Some(browser) = &commands.browser {
         push_legacy_browser_nodes(&mut out, browser, &mut row_y);
@@ -193,7 +187,30 @@ fn collect_command_state_ui_nodes(
     for doc in commands.drawing_documents.values() {
         push_legacy_drawing_nodes(&mut out, doc, &mut row_y);
     }
-    for label in &commands.dimension_labels {
+    push_legacy_dimension_labels(&mut out, &commands.dimension_labels);
+    out.finish()
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+fn push_legacy_doc_tabs(
+    out: &mut crate::runtime::accessibility_ui::UiNodeCollector,
+    docs: &[oblikovati_api::wire::DocumentInfo],
+    max_w: f64,
+) {
+    let mut x = 8.0_f64;
+    for doc in docs.iter().filter(|d| d.visible) {
+        let right = (x + 140.0).min(max_w);
+        out.push(&doc.name, accesskit::Role::Tab, [x, 32.0, right, 56.0]);
+        x = right + 4.0;
+    }
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+fn push_legacy_dimension_labels(
+    out: &mut crate::runtime::accessibility_ui::UiNodeCollector,
+    labels: &[oblikovati_gui::GuiDimensionLabel],
+) {
+    for label in labels {
         let (lx, ly) = (f64::from(label.pixel[0]), f64::from(label.pixel[1]));
         out.push(
             &label.text,
@@ -201,7 +218,6 @@ fn collect_command_state_ui_nodes(
             [lx - 24.0, ly - 10.0, lx + 24.0, ly + 10.0],
         );
     }
-    out.finish()
 }
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
