@@ -128,7 +128,7 @@ impl AssemblyCommandSlice {
         method: &str,
         request_json: &str,
     ) -> Result<String, DomainError> {
-        wire::dispatch_wire(doc, None, method, request_json)
+        wire::dispatch_wire(doc, None, None, method, request_json)
     }
 
     /// Dispatch any canonical Assembly wire request with open workspace assembly source revisions.
@@ -139,16 +139,23 @@ impl AssemblyCommandSlice {
     /// use std::collections::BTreeMap;
     /// fn run(doc: &mut AssemblyDocument) {
     ///     let revs = BTreeMap::new();
-    ///     let _ = AssemblyCommandSlice::dispatch_wire_with_sources(doc, &revs, "assembly.occurrences", "{}");
+    ///     let _ = AssemblyCommandSlice::dispatch_wire_with_sources(doc, 1, &revs, "assembly.occurrences", "{}");
     /// }
     /// ```
     pub fn dispatch_wire_with_sources(
         doc: &mut AssemblyDocument,
+        active_doc_id: u64,
         source_revisions: &BTreeMap<u64, String>,
         method: &str,
         request_json: &str,
     ) -> Result<String, DomainError> {
-        wire::dispatch_wire(doc, Some(source_revisions), method, request_json)
+        wire::dispatch_wire(
+            doc,
+            Some(active_doc_id),
+            Some(source_revisions),
+            method,
+            request_json,
+        )
     }
 
     /// Dispatch a read-only Assembly wire query without mutating the document.
@@ -165,7 +172,7 @@ impl AssemblyCommandSlice {
         method: &str,
         request_json: &str,
     ) -> Result<String, DomainError> {
-        wire::dispatch_query(doc, None, method, request_json)
+        wire::dispatch_query(doc, None, None, method, request_json)
     }
 
     /// Dispatch a read-only Assembly wire query with open workspace assembly source revisions.
@@ -176,16 +183,23 @@ impl AssemblyCommandSlice {
     /// use std::collections::BTreeMap;
     /// fn query(doc: &AssemblyDocument) {
     ///     let revs = BTreeMap::new();
-    ///     let _ = AssemblyCommandSlice::dispatch_query_with_sources(doc, &revs, "assembly.occurrences", "{}");
+    ///     let _ = AssemblyCommandSlice::dispatch_query_with_sources(doc, 1, &revs, "assembly.occurrences", "{}");
     /// }
     /// ```
     pub fn dispatch_query_with_sources(
         doc: &AssemblyDocument,
+        active_doc_id: u64,
         source_revisions: &BTreeMap<u64, String>,
         method: &str,
         request_json: &str,
     ) -> Result<String, DomainError> {
-        wire::dispatch_query(doc, Some(source_revisions), method, request_json)
+        wire::dispatch_query(
+            doc,
+            Some(active_doc_id),
+            Some(source_revisions),
+            method,
+            request_json,
+        )
     }
 }
 

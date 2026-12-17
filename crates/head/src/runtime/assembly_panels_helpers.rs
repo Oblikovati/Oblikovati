@@ -163,3 +163,14 @@ pub(super) fn spec_scalar_cm(spec: &PropertyPanelSpec, id: &str) -> Result<f64, 
     }
     Ok(raw)
 }
+
+pub(super) fn spec_scalar_deg(spec: &PropertyPanelSpec, id: &str) -> Result<f64, String> {
+    let Some(PanelControlSpec::QuantityInput { expression, .. }) = find_control(spec, id) else {
+        return Ok(0.0);
+    };
+    let raw = spec_scalar_raw(spec, id)?;
+    if expression.trim().ends_with("rad") {
+        return Ok(raw.to_degrees());
+    }
+    Ok(raw)
+}

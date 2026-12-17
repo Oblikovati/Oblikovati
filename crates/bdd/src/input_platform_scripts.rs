@@ -139,6 +139,18 @@ public static class ObkWin32Input {
         (0xFF56, 0x22), // PageDown
         (0xFF57, 0x23), // End
         (0xFF63, 0x2D), // Insert
+        (0xFFBE, 0x70), // F1
+        (0xFFBF, 0x71), // F2
+        (0xFFC0, 0x72), // F3
+        (0xFFC1, 0x73), // F4
+        (0xFFC2, 0x74), // F5
+        (0xFFC3, 0x75), // F6
+        (0xFFC4, 0x76), // F7
+        (0xFFC5, 0x77), // F8
+        (0xFFC6, 0x78), // F9
+        (0xFFC7, 0x79), // F10
+        (0xFFC8, 0x7A), // F11
+        (0xFFC9, 0x7B), // F12
         (b' ' as u32, 0x20),
         (b'\'' as u32, 0xDE),
         (b'"' as u32, 0xDE),
@@ -305,6 +317,18 @@ pub(crate) mod macos_scripts {
         (0xFF55, 116), // PageUp
         (0xFF56, 121), // PageDown
         (0xFF57, 119), // End
+        (0xFFBE, 122), // F1
+        (0xFFBF, 120), // F2
+        (0xFFC0, 99),  // F3
+        (0xFFC1, 118), // F4
+        (0xFFC2, 96),  // F5
+        (0xFFC3, 97),  // F6
+        (0xFFC4, 98),  // F7
+        (0xFFC5, 100), // F8
+        (0xFFC6, 101), // F9
+        (0xFFC7, 109), // F10
+        (0xFFC8, 103), // F11
+        (0xFFC9, 111), // F12
         (b'/' as u32, 44),
         (b'?' as u32, 44),
         (b';' as u32, 41),
