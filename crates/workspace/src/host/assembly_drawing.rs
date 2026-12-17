@@ -252,13 +252,18 @@ fn resolve_drawing_source_params(
     let Some(params) = ws.document(src).and_then(OpenDocument::parameters) else {
         return Vec::new();
     };
+    let scale = params.units().working_scale();
     params
         .ids()
         .iter()
         .filter_map(|id| params.get(*id))
         .filter_map(|rec| match &rec.last_good_value {
             Some(ParameterValue::Numeric(q)) if q.value.is_finite() && q.value > 0.0 => {
-                Some((rec.name.clone(), *q))
+                let mut scaled = *q;
+                if scaled.dimension == oblikovati_foundation::Dimension::Length {
+                    scaled.value *= scale;
+                }
+                Some((rec.name.clone(), scaled))
             }
             _ => None,
         })

@@ -166,7 +166,11 @@ fn enable_include_slice(world: &mut BddWorld) {
 
 #[then("Slice The Whole Part becomes enabled")]
 fn verify_slice_whole_part_enabled(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Slice The Whole Part");
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(
+        world,
+        "Slice The Whole Part",
+        true,
+    );
 }
 
 #[then("the form, cutting indicator and preview disappear")]
@@ -248,6 +252,7 @@ fn verify_drawing_view_editor_opens_for_section(world: &mut BddWorld) {
 #[then("its source control is disabled")]
 fn verify_source_control_disabled(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Drawing View");
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "File", false);
 }
 
 #[then("the placed section view remains visible")]
