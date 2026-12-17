@@ -77,7 +77,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut ctx = RouterContext {
             modal_text_focus: self.want_text_input,
             popup_open: self.popup_open,
-            in_canvas_dimension_focus: self.sketch_panels.active_panel().is_some(),
+            in_canvas_dimension_focus: false,
             ribbon_keytips_active: self.shell.show_key_tips(),
             active_tool: None,
             active_environment: self.workspace.active_environment(),

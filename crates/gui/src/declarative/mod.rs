@@ -15,6 +15,7 @@ pub mod drawing_canvas;
 pub mod drawing_panels;
 pub mod engine_host;
 mod engine_host_shell;
+mod engine_host_sketch;
 pub mod icon_bank_cache;
 pub mod model_browser;
 pub mod part_panel_interaction;

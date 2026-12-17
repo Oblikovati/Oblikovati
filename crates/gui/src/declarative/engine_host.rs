@@ -6,8 +6,8 @@ use super::{
     BrowserFeatureRow, CatalogCommandSearch, DeclarativeCommandWindow, DeclarativeCustomize,
     DeclarativeGuiEvent, DeclarativeModelBrowser, DeclarativeQuickAccess, DeclarativeRibbon,
     DeclarativeSoftwareUpdate, EngineDeclarativeDocks, GenericPropertyPanel, PartPanelKind,
-    PropertyPanelEvent, ShellPanelInteraction, SketchPanelInteraction, SketchPanelKind,
-    SoftwareUpdateSnapshot, SurfacingPanelKind,
+    PropertyPanelEvent, ShellPanelInteraction, SketchPanelInteraction, SoftwareUpdateSnapshot,
+    SurfacingPanelKind,
     assembly_panels::AssemblyPanelKind,
     engine_host_shell::{build_workspace_commands, sanitize_scale},
     sketch3d_panels::Sketch3DPanelKind,
@@ -19,7 +19,7 @@ use oblikovati_api::{
     wire::DocumentInfo,
 };
 use oblikovati_command_core::{
-    CommandCatalog, CommandRepl, KeyboardRouter, PropertyPanelSpec, RouteDecision, ToolLaunchMode,
+    CommandCatalog, CommandRepl, KeyboardRouter, PropertyPanelSpec, RouteDecision,
 };
 
 /// Optional `Workspace`-backed declarative context rendered inside [`GuiFrameEngine`].
@@ -300,27 +300,6 @@ impl GuiFrameEngine {
     pub fn close_property_panel(&mut self) {
         self.clear_active_domain_panels();
         self.declarative.property_panel.close();
-    }
-
-    pub fn open_sketch_panel(&mut self, kind: SketchPanelKind, mode: ToolLaunchMode) {
-        self.clear_active_domain_panels();
-        self.declarative
-            .property_panel
-            .open(kind.default_panel_spec(mode));
-        self.declarative.sketch_panels.activate(kind);
-    }
-
-    pub fn close_sketch_panel(&mut self) {
-        let _ = self.declarative.sketch_panels.cancel();
-        self.close_property_panel();
-    }
-
-    pub fn sketch_panels(&self) -> &SketchPanelInteraction {
-        &self.declarative.sketch_panels
-    }
-
-    pub fn sketch_panels_mut(&mut self) -> &mut SketchPanelInteraction {
-        &mut self.declarative.sketch_panels
     }
 
     /// Open a declarative Surfacing or diagnostic panel inside `GuiFrameEngine`.

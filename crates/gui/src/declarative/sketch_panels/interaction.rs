@@ -268,6 +268,14 @@ impl SketchPanelInteraction {
     }
 
     /// Synchronize declarative property-panel events into 2D sketch HUD and glyph state.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::SketchPanelInteraction;
+    /// let mut hook = SketchPanelInteraction::default();
+    /// hook.sync_panel_events(&[]);
+    /// assert_eq!(hook.active_panel(), None);
+    /// ```
     pub fn sync_panel_events(&mut self, panel_events: &[PropertyPanelEvent]) {
         for ev in panel_events {
             self.sync_single_panel_event(ev);

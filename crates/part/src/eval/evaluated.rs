@@ -205,6 +205,20 @@ impl EvaluatedPart {
             .map_err(|e| eval_err("physical_properties", e))
     }
 
+    /// Count evaluated solid bodies (excluding surface bodies).
+    ///
+    /// # Example
+    /// ```no_run
+    /// # fn example(count: usize) { assert!(count < usize::MAX); }
+    /// # example(0);
+    /// ```
+    pub fn solid_body_count(&self) -> usize {
+        self.evaluation
+            .ordered_bodies()
+            .filter(|body| !body.is_surface())
+            .count()
+    }
+
     /// Compute real OCCT analytic physical properties for solid body `index` (excluding surface bodies).
     pub fn solid_body_properties(
         &self,

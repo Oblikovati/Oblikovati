@@ -144,6 +144,7 @@ pub(super) fn spec_scalar_raw(spec: &PropertyPanelSpec, id: &str) -> Result<f64,
     let s = expression
         .trim()
         .trim_end_matches("deg")
+        .trim_end_matches("rad")
         .trim_end_matches("mm")
         .trim_end_matches("cm")
         .trim();

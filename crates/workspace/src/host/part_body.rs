@@ -167,22 +167,15 @@ fn model_physical_properties(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> 
     let id = active_part_id(ws)?;
     let density = resolve_density(ws, id, 0.0, "")?;
     let evaluated = ws.evaluate_part(id).map_err(|e| Error(e.to_string()))?;
-    let (mut mass_g, mut vol_mm3, mut area_mm2) = (0.0_f64, 0.0_f64, 0.0_f64);
-    let mut moment_mm4 = [0.0_f64; 3];
-    for idx in 0..evaluated.body_count() {
-        let Ok(props) = evaluated.solid_body_properties(idx) else {
-            break;
-        };
-        let m = convert_mass_properties(&props, density)?;
-        mass_g += m.mass_g;
-        vol_mm3 += m.volume_mm3;
-        area_mm2 += m.surface_area_mm2;
-        moment_mm4[0] += m.centroid_x_mm * m.volume_mm3;
-        moment_mm4[1] += m.centroid_y_mm * m.volume_mm3;
-        moment_mm4[2] += m.centroid_z_mm * m.volume_mm3;
-    }
-    let centroid = if vol_mm3 > 0.0 {
-        moment_mm4.map(|c| c / (vol_mm3 * 10.0))
+    let count = evaluated.solid_body_count();
+    let (mass_g, vol_mm3, area_mm2, moment) = accumulate_solid_properties(count, |idx| {
+        let props = evaluated
+            .solid_body_properties(idx)
+            .map_err(|e| Error(e.to_string()))?;
+        convert_mass_properties(&props, density)
+    })?;
+    let centroid = if mass_g > 0.0 {
+        moment.map(|c| c / (mass_g * 10.0))
     } else {
         [0.0; 3]
     };
@@ -193,6 +186,27 @@ fn model_physical_properties(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> 
         density,
         centroid,
     })
+}
+
+fn accumulate_solid_properties<F>(
+    count: usize,
+    mut body_mass: F,
+) -> Result<(f64, f64, f64, [f64; 3]), Error>
+where
+    F: FnMut(usize) -> Result<MassPropertiesResult, Error>,
+{
+    let (mut mass_g, mut vol_mm3, mut area_mm2) = (0.0_f64, 0.0_f64, 0.0_f64);
+    let mut moment = [0.0_f64; 3];
+    for idx in 0..count {
+        let m = body_mass(idx)?;
+        mass_g += m.mass_g;
+        vol_mm3 += m.volume_mm3;
+        area_mm2 += m.surface_area_mm2;
+        moment[0] += m.centroid_x_mm * m.mass_g;
+        moment[1] += m.centroid_y_mm * m.mass_g;
+        moment[2] += m.centroid_z_mm * m.mass_g;
+    }
+    Ok((mass_g, vol_mm3, area_mm2, moment))
 }
 
 fn body_face_geometry(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
