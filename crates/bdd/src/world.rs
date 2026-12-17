@@ -131,6 +131,10 @@ impl BddWorld {
     }
 
     /// Return whether the active scenario belongs to 3D Sketch (`BddArea::Sketch3d`).
+    /// # Example
+    /// ```no_run
+    /// let _ = oblikovati_bdd::BddWorld::new().is_sketch3d();
+    /// ```
     pub fn is_sketch3d(&self) -> bool {
         self.area == Some(crate::BddArea::Sketch3d) || self.sketch.active_sketch3d_id.is_some()
     }
