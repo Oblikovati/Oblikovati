@@ -5,12 +5,8 @@
 
 use crate::{
     document::PartDocument,
-    eval::{EvaluatedPart, PartEvaluationService},
-    feature::{
-        FeatureEvaluationStatus, FeatureHealthRecord,
-        non_parametric_base::{BrepCurveModel, BsplineCurveModel},
-        part::PartFeatureFailure,
-    },
+    eval::{EvaluatedPart, PartEvaluationService, to_wire_edge_geometry},
+    feature::{FeatureEvaluationStatus, FeatureHealthRecord, part::PartFeatureFailure},
     features::{
         wire::build_feature_info,
         wire_continuity::handle_continuity,
@@ -19,17 +15,14 @@ use crate::{
         wire_measure::handle_measure,
         wire_surfacing_inspect::resolve_body,
     },
-    kernel::{EvaluationFailure, NamedSolid, body_queries::BodyEdgeGeometryOutput},
+    kernel::{EvaluationFailure, NamedSolid},
 };
-use oblikovati_api::{
-    types::{BSplineCurveDef, BrepCurveDef, Point},
-    wire::{
-        BodyEdgeGeometryArgs, BodyEdgeGeometryResult, BodyRangeBoxArgs, CalculateStrokesArgs,
-        FeatureHealth, FeatureInfo, FindUsingRayArgs, METHOD_ANALYSIS_CONTINUITY,
-        METHOD_ANALYSIS_MEASURE, METHOD_ANALYSIS_MODEL_HEALTH, METHOD_BODY_CALCULATE_STROKES,
-        METHOD_BODY_EDGE_GEOMETRY, METHOD_BODY_FIND_USING_RAY, METHOD_BODY_RANGE_BOX,
-        METHOD_MODEL_TREE, ModelHealthResult, ModelTreeResult,
-    },
+use oblikovati_api::wire::{
+    BodyEdgeGeometryArgs, BodyRangeBoxArgs, CalculateStrokesArgs, FeatureHealth, FeatureInfo,
+    FindUsingRayArgs, METHOD_ANALYSIS_CONTINUITY, METHOD_ANALYSIS_MEASURE,
+    METHOD_ANALYSIS_MODEL_HEALTH, METHOD_BODY_CALCULATE_STROKES, METHOD_BODY_EDGE_GEOMETRY,
+    METHOD_BODY_FIND_USING_RAY, METHOD_BODY_RANGE_BOX, METHOD_MODEL_TREE, ModelHealthResult,
+    ModelTreeResult,
 };
 use oblikovati_foundation::DomainError;
 
@@ -259,49 +252,4 @@ fn require_xyz(raw: Option<&[f64]>, label: &str) -> Result<[f64; 3], DomainError
         ));
     }
     Ok([vals[0], vals[1], vals[2]])
-}
-
-fn to_wire_edge_geometry(src: &BodyEdgeGeometryOutput) -> BodyEdgeGeometryResult {
-    BodyEdgeGeometryResult {
-        curve: curve_to_wire(&src.curve),
-        param_range: src.param_range,
-        reversed: src.reversed,
-        form: src.form.clone().unwrap_or_default(),
-    }
-}
-
-fn curve_to_wire(src: &BrepCurveModel) -> BrepCurveDef {
-    BrepCurveDef {
-        kind: src.kind.clone(),
-        points: src.points.clone(),
-        center: src.center.clone(),
-        normal: src.normal.clone(),
-        ref_dir: src.ref_dir.clone(),
-        radius: src.radius,
-        start_angle: src.start_angle,
-        sweep_angle: src.sweep_angle,
-        b_spline: src
-            .bspline
-            .as_ref()
-            .map(|b| Box::new(bspline_curve_to_wire(b))),
-    }
-}
-
-fn bspline_curve_to_wire(src: &BsplineCurveModel) -> BSplineCurveDef {
-    let poles = src
-        .poles
-        .iter()
-        .map(|p| Point {
-            x: p.x,
-            y: p.y,
-            z: p.z,
-        })
-        .collect();
-    BSplineCurveDef {
-        degree: i64::from(src.degree),
-        poles: Some(poles),
-        weights: src.weights.clone(),
-        knots: Some(src.knots.clone()),
-        periodic: src.periodic,
-    }
 }

@@ -8,6 +8,7 @@ pub(crate) mod accessibility_legacy;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 pub(crate) mod accessibility_ui;
 mod accessors;
+mod assembly_constraint_requests;
 mod assembly_panels;
 mod assembly_panels_commit;
 mod assembly_panels_helpers;

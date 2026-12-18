@@ -13,9 +13,11 @@ use crate::{
         open_ribbon_tab, refresh_drawing_state, right_click_until_widget, set_model_reference,
         sheet_mm_to_screen, wait_for_widget,
     },
+    steps::drawing::state_polling::poll_state,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use oblikovati_api::wire::DrawingDimensionInfo;
 use wire_helpers::{
     LINEAR_DIM_TEXT_MM, RADIAL_DIM_TEXT_MM, click_checkbox_live, click_edge_twice,
     double_click_until_dialog, pick_edge_screen, place_linear_dim_wire, place_radial_dim_wire,
@@ -194,10 +196,10 @@ fn then_dialog_offers_text_controls(world: &mut BddWorld) {
 #[then("the dialog closes and the radius annotation remains visible")]
 fn then_dialog_closes_radius_remains(world: &mut BddWorld) {
     assert_widget_absent(world, "Edit Dimension");
-    let dims = list_dimensions(world);
+    let is_radius = |d: &DrawingDimensionInfo| d.type_ == "radius" || d.text.starts_with('R');
+    let dims = poll_state(world, list_dimensions, |dims| dims.iter().any(is_radius));
     assert!(
-        dims.iter()
-            .any(|d| d.type_ == "radius" || d.text.starts_with('R')),
+        dims.iter().any(is_radius),
         "expected radius annotation to remain visible, got {dims:?}"
     );
 }
@@ -286,6 +288,9 @@ fn when_choose_inspection_tab(world: &mut BddWorld) {
 #[then("the inspection controls are disabled while Inspection Dimension is unchecked")]
 fn then_inspection_controls_disabled(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Inspection Dimension");
+    for control in ["Rounded", "Angular", "Label", "Inspection Rate"] {
+        let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, control, false);
+    }
     capture_drawing_frame(world, "general-dim-inspection-disabled");
 }
 
@@ -296,8 +301,9 @@ fn when_enable_inspection_dimension(world: &mut BddWorld) {
 
 #[then("shape choices and Label and Inspection Rate fields are enabled")]
 fn then_inspection_controls_enabled(world: &mut BddWorld) {
-    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Rounded", true);
-    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Label", true);
+    for control in ["Rounded", "Angular", "Label", "Inspection Rate"] {
+        let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, control, true);
+    }
 }
 
 #[when("I choose the rounded frame shape")]

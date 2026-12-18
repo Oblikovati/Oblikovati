@@ -2,6 +2,8 @@
 //! Unit tests for declarative Assembly property panels and viewport interaction hooks (#4302).
 
 use super::*;
+use oblikovati_command_core::PanelControlSpec;
+use oblikovati_foundation::Dimension;
 
 #[test]
 fn all_assembly_panel_kinds_round_trip_command_ids_and_expose_prompts() {
@@ -71,4 +73,36 @@ fn assembly_viewport_interaction_handles_picks_commit_apply_and_cancel() {
     assert_eq!(vp.cancel(), AssemblyViewportAction::Cancel);
     assert_eq!(vp.active_panel(), None);
     assert_eq!(vp.active_prompt(), None);
+}
+
+fn constraint_offset(spec: &oblikovati_command_core::PropertyPanelSpec) -> (Dimension, String) {
+    let offset = spec.sections[0].controls.iter().find_map(|c| match c {
+        PanelControlSpec::QuantityInput {
+            id,
+            dimension,
+            expression,
+            ..
+        } if id == "offset" => Some((*dimension, expression.clone())),
+        _ => None,
+    });
+    offset.expect("constraint spec must declare an offset quantity")
+}
+
+#[test]
+fn constraint_offset_is_an_angle_for_angle_constraints_and_a_length_otherwise() {
+    use oblikovati_command_core::ToolLaunchMode;
+    let angle = AssemblyPanelKind::constraint_panel_spec("Angle", ToolLaunchMode::Create);
+    assert_eq!(
+        constraint_offset(&angle),
+        (Dimension::Angle, "0 deg".into())
+    );
+    for kind in ["Mate", "Flush", "Tangent", "Insert"] {
+        let spec = AssemblyPanelKind::constraint_panel_spec(kind, ToolLaunchMode::Create);
+        assert_eq!(constraint_offset(&spec), (Dimension::Length, "0 mm".into()));
+    }
+    let default = AssemblyPanelKind::Constraint.default_panel_spec(ToolLaunchMode::Create);
+    assert_eq!(
+        constraint_offset(&default),
+        (Dimension::Length, "0 mm".into())
+    );
 }

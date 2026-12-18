@@ -4,6 +4,7 @@
 mod edit_steps;
 
 use crate::{
+    steps::drawing::state_polling::poll_state,
     steps::drawing::{
         helpers::{
             assert_widget_absent, capture_drawing_frame, click_widget_live,
@@ -18,6 +19,12 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use oblikovati_api::wire::DrawingDimensionInfo;
+
+/// Poll `drawingDimensions.list` until at least `min` dimensions are committed (bounded).
+pub(super) fn settled_dimensions(world: &BddWorld, min: usize) -> Vec<DrawingDimensionInfo> {
+    poll_state(world, list_dimensions, |dims| dims.len() >= min)
+}
 
 pub(super) fn active_view(world: &mut BddWorld) -> String {
     if let Some(v) = world.drawing.selected_view.clone() {
@@ -113,7 +120,7 @@ fn then_multiple_parallel_previewed(world: &mut BddWorld) {
 
 #[then("the dimension set is placed")]
 fn then_dimension_set_placed(world: &mut BddWorld) {
-    let dims = list_dimensions(world);
+    let dims = settled_dimensions(world, 2);
     assert!(
         dims.len() >= 2,
         "expected >= 2 baseline set members, got {}",
@@ -129,7 +136,7 @@ fn then_prompt_additional_geometry(world: &mut BddWorld) {
 #[then("the command ends and the placed dimensions remain")]
 fn then_command_ends_placed_remain(world: &mut BddWorld) {
     assert_widget_absent(world, "Done");
-    let dims = list_dimensions(world);
+    let dims = settled_dimensions(world, 2);
     assert!(
         dims.len() >= 2,
         "expected placed baseline set dimensions to remain, got {}",
@@ -151,7 +158,7 @@ fn given_place_default_baseline_set(world: &mut BddWorld) {
 #[given("a placed baseline dimension set has multiple members")]
 #[given("a baseline dimension set has multiple members")]
 fn given_baseline_set_is_placed(world: &mut BddWorld) {
-    let dims = list_dimensions(world);
+    let dims = settled_dimensions(world, 2);
     assert!(
         dims.len() >= 2,
         "expected placed baseline dimension set with >= 2 members, got {}",
@@ -161,8 +168,12 @@ fn given_baseline_set_is_placed(world: &mut BddWorld) {
 
 #[when("I hover a dimension in the set")]
 fn when_hover_dimension_in_set(world: &mut BddWorld) {
-    let dims = list_dimensions(world);
-    assert!(dims.len() >= 2, "expected placed baseline set before hover");
+    let dims = settled_dimensions(world, 2);
+    assert!(
+        dims.len() >= 2,
+        "expected placed baseline set before hover, got {}",
+        dims.len()
+    );
     world
         .click_at(sheet_mm_to_screen(world, [210.0, 120.0]))
         .expect("hover/select dimension in baseline set");
@@ -278,7 +289,7 @@ fn then_other_members_ordinary_labels(world: &mut BddWorld) {
 #[then("the dialog closes and that member remains parenthesized")]
 fn then_dialog_closes_member_parenthesized(world: &mut BddWorld) {
     assert_widget_absent(world, "Edit Dimension");
-    let dims = list_dimensions(world);
+    let dims = settled_dimensions(world, 2);
     assert!(
         dims.len() >= 2,
         "expected edited baseline set members to remain, got {dims:?}"

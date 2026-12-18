@@ -114,22 +114,32 @@ fn place_sections() -> Vec<PanelSection> {
     )]
 }
 
+const CONSTRAINT_TYPE_OPTIONS: &[&str] = &["Mate", "Flush", "Angle", "Tangent", "Insert"];
+
 fn constraint_sections() -> Vec<PanelSection> {
+    constraint_sections_for_type("Mate")
+}
+
+/// Constraint panel sections whose `type` choice is `constraint_type`.
+pub(super) fn constraint_sections_for_type(constraint_type: &str) -> Vec<PanelSection> {
     vec![section(
         "constraint",
         "Constraint",
         vec![
-            choice(
-                "type",
-                "Type",
-                &["Mate", "Flush", "Angle", "Tangent", "Insert"],
-                "Mate",
-            ),
+            choice("type", "Type", CONSTRAINT_TYPE_OPTIONS, constraint_type),
             selector("first_ref", "Selection 1", SelectorKind::Face, 1, Some(1)),
             selector("second_ref", "Selection 2", SelectorKind::Face, 1, Some(1)),
-            quantity("offset", "Offset", Dimension::Length, "0 mm"),
+            constraint_offset_control(constraint_type),
         ],
     )]
+}
+
+/// `offset` quantity typed as an angle for `Angle` constraints and a length otherwise.
+fn constraint_offset_control(constraint_type: &str) -> PanelControlSpec {
+    if constraint_type == "Angle" {
+        return quantity("offset", "Angle", Dimension::Angle, "0 deg");
+    }
+    quantity("offset", "Offset", Dimension::Length, "0 mm")
 }
 
 const JOINT_TYPE_OPTIONS: &[&str] = &[
