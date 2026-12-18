@@ -2,6 +2,7 @@
 //! Standalone integration test suite for `oblikovati-part` (M50-T06).
 #![allow(unused_crate_dependencies)]
 
+mod model_state_id_reservation;
 mod opd_fixtures_roundtrip;
 mod part_document_invariants;
 mod part_evaluation_replay;

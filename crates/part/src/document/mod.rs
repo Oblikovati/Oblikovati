@@ -127,6 +127,7 @@ impl PartDocument {
             let id = fields.base.id();
             fields.base.set_guid(default_guid_for_id(id));
         }
+        reserve_model_state_ids(&mut fields.base, &fields.extras.model_states);
         Self {
             base: fields.base,
             parameters: fields.parameters,
@@ -265,6 +266,12 @@ impl Document for PartDocument {
         self.bump_generation();
         Ok(())
     }
+}
+
+/// Seeded or restored model-state members share the document recipe namespace, so reserve them.
+fn reserve_model_state_ids(base: &mut DocumentBase, members: &ModelStateMembers) {
+    let highest = members.list().iter().map(|m| m.id).max().unwrap_or(0);
+    base.reservations_mut().reserve_through(highest);
 }
 
 fn default_guid_for_id(id: DocumentId) -> DocumentGuid {

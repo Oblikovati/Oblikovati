@@ -189,10 +189,7 @@ impl PartDocument {
     /// }
     /// ```
     pub fn add_model_state(&mut self, name: &str) -> Result<u64, DomainError> {
-        let mut id = self.allocate_id()?;
-        while self.extras.model_states.list().iter().any(|m| m.id == id) {
-            id = self.allocate_id()?;
-        }
+        let id = self.allocate_id()?;
         self.extras
             .model_states
             .insert(id, name)
