@@ -3,7 +3,8 @@
 
 use crate::{
     steps::drawing::helpers::{
-        capture_drawing_frame, click_widget_live, ensure_base_view, ensure_drawing_document,
+        assert_widget_absent, capture_drawing_frame, click_widget_live,
+        click_widget_until_any_widget, ensure_base_view, ensure_drawing_document,
         expand_sheet_browser, list_views, open_ribbon_tab, right_click_widget_live,
         sheet_mm_to_screen, wait_for_widget,
     },
@@ -36,10 +37,8 @@ fn base_center_mm(world: &mut BddWorld) -> [f64; 2] {
 fn when_start_break_out(world: &mut BddWorld) {
     let _ = ensure_breakout_base_view(world);
     open_ribbon_tab(world, "Place Views");
-    let _ = click_widget_live(world, "Break Out");
-    if world.find_widget("Depth Mode").is_err() {
-        let _ = wait_for_widget(world, "view or view sketch");
-    }
+    let _ = wait_for_widget(world, "Break Out");
+    click_widget_until_any_widget(world, "Break Out", &["Depth Mode", "view or view sketch"]);
 }
 
 #[when("I select the placed view")]
@@ -196,7 +195,8 @@ fn given_select_sketch_and_start_break_out(world: &mut BddWorld) {
     expand_sheet_browser(world);
     let _ = click_widget_live(world, "Sketch1");
     open_ribbon_tab(world, "Place Views");
-    let _ = click_widget_live(world, "Break Out");
+    let _ = wait_for_widget(world, "Break Out");
+    click_widget_until_any_widget(world, "Break Out", &["Depth Mode"]);
 }
 
 #[when("I choose Through Part as the depth mode")]
@@ -232,7 +232,7 @@ fn when_click_empty_space(world: &mut BddWorld) {
 fn when_select_edge_of_projected_part(world: &mut BddWorld) {
     let edge_mm = projected_part_edge_mm(world);
     let pos = sheet_mm_to_screen_live(world, edge_mm);
-    for _ in 0..3 {
+    for _ in 0..4 {
         world
             .click_at(pos)
             .expect("click projected part edge on sheet");
@@ -259,7 +259,8 @@ fn projected_part_edge_mm(world: &mut BddWorld) -> [f64; 2] {
 }
 
 fn ok_button_is_enabled(world: &BddWorld) -> bool {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(350);
+    // 350 ms re-clicked slow-but-registered picks on hosted macOS arm64 (#4301).
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(1500);
     while std::time::Instant::now() < deadline {
         if world.find_widget("OK").is_ok_and(|n| n.enabled) {
             return true;
@@ -289,7 +290,9 @@ fn given_create_through_part_break_out(world: &mut BddWorld) {
     given_select_sketch_and_start_break_out(world);
     when_choose_through_part(world);
     when_select_edge_of_projected_part(world);
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "OK", true);
     let _ = click_widget_live(world, "OK");
+    assert_widget_absent(world, "Depth Mode");
 }
 
 #[given("the view has a Break Out created with Through Part depth")]

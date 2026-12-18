@@ -316,12 +316,16 @@ fn then_dim_retains_two_end_styles(world: &mut BddWorld) {
 #[given("Override Displayed Value is unchecked")]
 fn given_override_unchecked(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Override Displayed Value");
+    let _ =
+        crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Displayed Value", false);
 }
 
 #[then("the displayed-value field is disabled")]
 #[then("the displayed-value field is disabled again")]
 fn then_displayed_value_disabled(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Override Displayed Value");
+    let _ =
+        crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Displayed Value", false);
 }
 
 #[when("I check Override Displayed Value")]
@@ -333,6 +337,7 @@ fn when_toggle_override_displayed(world: &mut BddWorld) {
 #[then("the displayed-value field is enabled")]
 fn then_displayed_value_enabled(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Override Displayed Value");
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Displayed Value", true);
     capture_drawing_frame(world, "general-dim-override-enabled");
 }
 
