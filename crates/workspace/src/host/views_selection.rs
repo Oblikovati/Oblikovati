@@ -74,9 +74,12 @@ fn environment_set(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, E
 
 fn model_select(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SelectArgs = decode_wire_arguments(METHOD_MODEL_SELECT, request)?;
-    let doc_id = ws
-        .active_document_id()
-        .ok_or_else(|| Error("model.select: no active document".into()))?;
+    let doc_id = ws.active_document_id().ok_or_else(|| {
+        Error(format!(
+            "model.select refs {:?}: expected an active open document to select in, got none",
+            args.refs.as_deref().unwrap_or_default()
+        ))
+    })?;
     let is_add = args.mode.eq_ignore_ascii_case("add");
     let is_toggle = args.mode.eq_ignore_ascii_case("toggle");
     if !is_add && !is_toggle {

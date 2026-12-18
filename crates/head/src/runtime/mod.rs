@@ -8,6 +8,7 @@ pub(crate) mod accessibility_legacy;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
 pub(crate) mod accessibility_ui;
 mod accessors;
+mod assembly_constraint_requests;
 mod assembly_panels;
 mod assembly_panels_commit;
 mod assembly_panels_helpers;
@@ -18,6 +19,7 @@ pub use drawing_canvas::DrawingViewEditTarget;
 mod events;
 mod express_producer;
 pub mod input_routing;
+mod key_routing;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos_accessibility;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]

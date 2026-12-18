@@ -7,9 +7,10 @@ use oblikovati_api::{
     client::Caller,
     wire::{
         METHOD_DOCUMENTS_CREATE, METHOD_ENVIRONMENT_SET, METHOD_FEATURES_ADD,
-        METHOD_FREEFORM_GET_CAGE, METHOD_FREEFORM_MOVE_VERTICES, METHOD_FREEFORM_SET_LEVEL,
-        METHOD_LIGHTING_ADD_LIGHT, METHOD_MODEL_SELECT, METHOD_VIEWS_CAPTURE_NAMED,
-        METHOD_VIEWS_CLOSE, METHOD_VIEWS_RENAME, featureargs,
+        METHOD_FEATURES_RENAME, METHOD_FREEFORM_GET_CAGE, METHOD_FREEFORM_MOVE_VERTICES,
+        METHOD_FREEFORM_SET_LEVEL, METHOD_LIGHTING_ADD_LIGHT, METHOD_MODEL_SELECT,
+        METHOD_MODEL_TREE, METHOD_VIEWS_ACTIVATE, METHOD_VIEWS_CAPTURE_NAMED, METHOD_VIEWS_CLOSE,
+        METHOD_VIEWS_LIST, METHOD_VIEWS_RENAME, featureargs,
     },
 };
 use oblikovati_command_core::ToolLaunchMode;
@@ -81,6 +82,16 @@ fn verify_freeform_persists(ws: &mut Workspace<MemoryDocumentFiles>, guids: &mut
     let _ = call_ws(ws, guids, METHOD_FREEFORM_MOVE_VERTICES, mv);
     let cage = call_ws(ws, guids, METHOD_FREEFORM_GET_CAGE, json!({ "id": fid }));
     assert_eq!(cage["level"].as_i64(), Some(3));
+    let rn = json!({ "id": fid, "name": "SubDCube1" });
+    let _ = call_ws(ws, guids, METHOD_FEATURES_RENAME, rn);
+    let tree = call_ws(ws, guids, METHOD_MODEL_TREE, json!({}));
+    let names: Vec<_> = tree["features"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["name"].clone())
+        .collect();
+    assert!(names.contains(&json!("SubDCube1")), "{names:?}");
 }
 
 fn verify_lights_and_env(ws: &mut Workspace<MemoryDocumentFiles>, guids: &mut Wave4Guids) {
@@ -122,6 +133,55 @@ fn verify_view_errors(ws: &mut Workspace<MemoryDocumentFiles>, guids: &mut Wave4
         json!({ "name": "  " }),
     );
     assert!(e3.contains("\"  \""), "{e3}");
+}
+
+#[test]
+fn view_and_select_errors_quote_value_and_expected_shape() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = Wave4Guids::default();
+    let sel = json!({ "refs": ["face/7"] });
+    let e0 = call_ws_err(&mut ws, &mut guids, METHOD_MODEL_SELECT, sel);
+    assert!(
+        e0.contains("face/7") && e0.contains("expected an active open document"),
+        "{e0}"
+    );
+    let e1 = call_ws_err(&mut ws, &mut guids, METHOD_VIEWS_LIST, json!({}));
+    assert!(
+        e1.contains("document 0") && e1.contains("expected an active"),
+        "{e1}"
+    );
+    let doc_req = json!({ "type": "part", "name": "ErrPart" });
+    let _ = call_ws(&mut ws, &mut guids, METHOD_DOCUMENTS_CREATE, doc_req);
+    let e2 = call_ws_err(
+        &mut ws,
+        &mut guids,
+        METHOD_VIEWS_LIST,
+        json!({ "document": 999 }),
+    );
+    assert!(
+        e2.contains("document 999") && e2.contains("expected the id of an open"),
+        "{e2}"
+    );
+    let e3 = call_ws_err(
+        &mut ws,
+        &mut guids,
+        METHOD_VIEWS_ACTIVATE,
+        json!({ "index": 5 }),
+    );
+    assert!(
+        e3.contains("index 5") && e3.contains("expected a view index in 0..1"),
+        "{e3}"
+    );
+    let e4 = call_ws_err(
+        &mut ws,
+        &mut guids,
+        METHOD_VIEWS_ACTIVATE,
+        json!({ "index": -2 }),
+    );
+    assert!(
+        e4.contains("index -2") && e4.contains("expected a view index in 0..1"),
+        "{e4}"
+    );
 }
 
 #[test]

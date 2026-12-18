@@ -2,6 +2,7 @@
 //! Interactive 2D sketch HUD, constraint glyph, and viewport state (#4306).
 
 use super::SketchPanelKind;
+use super::hud_focus::HudFocus;
 use crate::PropertyPanelEvent;
 use oblikovati_command_core::PanelValue;
 
@@ -58,7 +59,8 @@ pub fn format_panel_value(value: &PanelValue) -> String {
 pub struct SketchPanelInteraction {
     active_panel: Option<SketchPanelKind>,
     picks_cm: Vec<[f64; 2]>,
-    hud_fields: Vec<SketchHudField>,
+    pub(super) hud_fields: Vec<SketchHudField>,
+    pub(super) hud_focus: HudFocus,
     constraint_glyphs_visible: bool,
     dof_glyphs_visible: bool,
 }
@@ -69,6 +71,7 @@ impl Default for SketchPanelInteraction {
             active_panel: None,
             picks_cm: Vec::new(),
             hud_fields: Vec::new(),
+            hud_focus: HudFocus::default(),
             constraint_glyphs_visible: true,
             dof_glyphs_visible: false,
         }
@@ -89,6 +92,7 @@ impl SketchPanelInteraction {
         self.active_panel = Some(kind);
         self.picks_cm.clear();
         self.hud_fields = default_hud_fields(kind);
+        self.hud_focus.clear();
     }
 
     /// Commit the active sketch panel, clearing transient state when `!keep_open`.
@@ -106,6 +110,7 @@ impl SketchPanelInteraction {
     pub fn commit(&mut self, keep_open: bool) -> Option<SketchViewportAction> {
         let kind = self.active_panel?;
         self.picks_cm.clear();
+        self.hud_focus.clear();
         if !keep_open {
             self.active_panel = None;
             self.hud_fields.clear();
@@ -125,6 +130,7 @@ impl SketchPanelInteraction {
         self.active_panel = None;
         self.picks_cm.clear();
         self.hud_fields.clear();
+        self.hud_focus.clear();
         SketchViewportAction::Cancel
     }
 
@@ -153,7 +159,8 @@ impl SketchPanelInteraction {
         self.active_panel.map(SketchPanelKind::viewport_prompt)
     }
 
-    /// Record a 2D sketch viewport click in sketch-plane centimeters.
+    /// Record a 2D sketch viewport click in sketch-plane centimeters. The first pick on a
+    /// panel with HUD fields focuses its first dimension field (ADR-0048 level 2).
     ///
     /// # Example
     /// ```
@@ -165,6 +172,7 @@ impl SketchPanelInteraction {
     pub fn record_pick(&mut self, point_cm: [f64; 2]) -> Option<SketchViewportAction> {
         let kind = self.active_panel?;
         self.picks_cm.push(point_cm);
+        self.hud_focus.arm(self.hud_fields.len());
         Some(SketchViewportAction::PlacePoint { kind, point_cm })
     }
 
@@ -336,8 +344,22 @@ fn default_hud_fields(kind: SketchPanelKind) -> Vec<SketchHudField> {
             vec![hud("distance", "Distance")]
         }
         SketchPanelKind::DimensionProperties => vec![hud("expression", "Expression")],
+        kind if is_pick_only(kind) => Vec::new(),
         _ => vec![hud("x", "X"), hud("y", "Y")],
     }
+}
+
+fn is_pick_only(kind: SketchPanelKind) -> bool {
+    matches!(
+        kind,
+        SketchPanelKind::Trim
+            | SketchPanelKind::Extend
+            | SketchPanelKind::Split
+            | SketchPanelKind::Mirror
+            | SketchPanelKind::ProjectGeometry
+            | SketchPanelKind::ConstraintGlyphs
+            | SketchPanelKind::DofGlyphs
+    )
 }
 
 fn hud(id: &str, label: &str) -> SketchHudField {

@@ -5,6 +5,7 @@ use super::{click_last_widget, open_bom_window, query_bom_rows};
 use crate::{
     steps::assembly::helpers::{
         assert_widget_absent, click_widget_live, right_click_widget_live, wait_for_widget,
+        wait_for_widget_checked, wait_for_widget_enabled,
     },
     world::BddWorld,
 };
@@ -188,13 +189,20 @@ fn sort_selector_offers_all_columns(world: &mut BddWorld) {
 
 #[when("I select Part Number")]
 fn select_part_number_sort(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Part Number");
+    // The open combo's items are recorded after the BOM table header, so the last
+    // "Part Number" node is the selector entry rather than the column header.
+    click_last_widget(world, "Part Number");
 }
 
 #[then("Ascending is selected and Descending is available for the primary sort")]
 fn ascending_selected_descending_available(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Ascending");
-    let _ = wait_for_widget(world, "Descending");
+    let asc = wait_for_widget_enabled(world, "Ascending", true);
+    assert!(asc.checked, "expected primary Ascending selected: {asc:?}");
+    let desc = wait_for_widget_checked(world, "Descending", false);
+    assert!(
+        desc.enabled,
+        "expected primary Descending available: {desc:?}"
+    );
 }
 
 #[when("I select Descending and confirm the dialog")]

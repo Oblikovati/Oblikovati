@@ -27,6 +27,8 @@ pub const KEYSYM_END: u32 = 0xFF57;
 pub const KEYSYM_SHIFT_L: u32 = 0xFFE1;
 pub const KEYSYM_CONTROL_L: u32 = 0xFFE3;
 pub const KEYSYM_ALT_L: u32 = 0xFFE9;
+/// `Super_L`; mapped to the Command modifier on macOS.
+pub const KEYSYM_SUPER_L: u32 = 0xFFEB;
 
 /// Linearly interpolate drag points from `from` to `to` across `steps >= 1` segments.
 ///

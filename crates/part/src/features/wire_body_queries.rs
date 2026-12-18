@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Body display mutations and geometric/topological query wire handlers (`body.rename`,
-//! `body.setVisible`, `body.rangeBox`, `body.isPointInside`, `body.validate`, `body.shells`,
-//! `body.wires`, `body.convexityEdges`, `body.edgeGeometry`, `body.findUsingRay`,
-//! `body.calculateFacets`, `body.calculateStrokes`, `body.bindTransientKey`,
+//! `body.setVisible`, `body.isPointInside`, `body.validate`, `body.shells`, `body.wires`,
+//! `body.convexityEdges`, `body.calculateFacets`, `body.bindTransientKey`,
 //! `face.calculateFacets`, `face.calculateStrokes`).
+//!
+//! `body.rangeBox`, `body.edgeGeometry`, `body.findUsingRay`, and `body.calculateStrokes`
+//! are owned by [`crate::features::wire_body_analysis`].
 
 use crate::{
     document::PartDocument,
-    eval::{EvaluatedPart, PartEvaluationService, to_wire_edge_geometry},
+    eval::{EvaluatedPart, PartEvaluationService},
     features::{
         wire_ext::{body_key_and_topo, build_body_info_entry, decode_json, encode_json},
         wire_helpers::wire_err,
@@ -16,15 +18,12 @@ use crate::{
     kernel::{NamedSolid, body_queries::hex_key},
 };
 use oblikovati_api::wire::{
-    BindTransientKeyArgs, BodyEdgeGeometryArgs, BodyEdgeGeometryResult, BodyIndexArgs,
-    BodyRangeBoxArgs, BodyRenameArgs, BodySetVisibleArgs, CalculateFacetsArgs,
-    CalculateStrokesArgs, ConvexityEdgesArgs, FaceFacetsArgs, FindUsingRayArgs, IsPointInsideArgs,
-    IsPointInsideResult, METHOD_BODY_BIND_TRANSIENT_KEY, METHOD_BODY_CALCULATE_FACETS,
-    METHOD_BODY_CALCULATE_STROKES, METHOD_BODY_CONVEXITY_EDGES, METHOD_BODY_EDGE_GEOMETRY,
-    METHOD_BODY_FIND_USING_RAY, METHOD_BODY_IS_POINT_INSIDE, METHOD_BODY_RANGE_BOX,
-    METHOD_BODY_RENAME, METHOD_BODY_SET_VISIBLE, METHOD_BODY_SHELLS, METHOD_BODY_VALIDATE,
-    METHOD_BODY_WIRES, METHOD_FACE_CALCULATE_FACETS, METHOD_FACE_CALCULATE_STROKES,
-    ValidateBodyArgs,
+    BindTransientKeyArgs, BodyIndexArgs, BodyRenameArgs, BodySetVisibleArgs, CalculateFacetsArgs,
+    ConvexityEdgesArgs, FaceFacetsArgs, IsPointInsideArgs, IsPointInsideResult,
+    METHOD_BODY_BIND_TRANSIENT_KEY, METHOD_BODY_CALCULATE_FACETS, METHOD_BODY_CONVEXITY_EDGES,
+    METHOD_BODY_IS_POINT_INSIDE, METHOD_BODY_RENAME, METHOD_BODY_SET_VISIBLE, METHOD_BODY_SHELLS,
+    METHOD_BODY_VALIDATE, METHOD_BODY_WIRES, METHOD_FACE_CALCULATE_FACETS,
+    METHOD_FACE_CALCULATE_STROKES, ValidateBodyArgs,
 };
 use oblikovati_foundation::DomainError;
 
@@ -68,11 +67,8 @@ fn try_dispatch_body_spatial(
     json: &str,
 ) -> Option<Result<String, DomainError>> {
     Some(match method {
-        METHOD_BODY_RANGE_BOX => handle_range_box(doc, eval, json),
         METHOD_BODY_IS_POINT_INSIDE => handle_is_point_inside(doc, eval, json),
         METHOD_BODY_VALIDATE => handle_validate(doc, eval, json),
-        METHOD_BODY_EDGE_GEOMETRY => handle_edge_geometry(doc, eval, json),
-        METHOD_BODY_FIND_USING_RAY => handle_find_using_ray(doc, eval, json),
         _ => return None,
     })
 }
@@ -85,7 +81,6 @@ fn try_dispatch_body_tessellation(
 ) -> Option<Result<String, DomainError>> {
     Some(match method {
         METHOD_BODY_CALCULATE_FACETS => handle_body_facets(doc, eval, json),
-        METHOD_BODY_CALCULATE_STROKES => handle_body_strokes(doc, eval, json),
         METHOD_FACE_CALCULATE_FACETS => handle_face_facets(doc, eval, json),
         METHOD_FACE_CALCULATE_STROKES => handle_face_strokes(doc, eval, json),
         _ => return None,
@@ -153,25 +148,6 @@ fn handle_body_set_visible(
         key,
         &topo,
     ))
-}
-
-fn handle_range_box(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    json: &str,
-) -> Result<String, DomainError> {
-    let args: BodyRangeBoxArgs = decode_json(METHOD_BODY_RANGE_BOX, json)?;
-    let evaluated = eval.evaluate(doc)?;
-    let solid = body_at(&evaluated, args.body_index, &args.body_key)?;
-    let res = solid
-        .body_range_box(
-            evaluated.scope(),
-            evaluated.document_guid(),
-            args.precise,
-            args.oriented,
-        )
-        .map_err(|e| wire_err(METHOD_BODY_RANGE_BOX, e))?;
-    encode_json(&res)
 }
 
 fn handle_is_point_inside(
@@ -268,55 +244,6 @@ fn handle_convexity_edges(
     encode_json(&res)
 }
 
-fn handle_edge_geometry(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    json: &str,
-) -> Result<String, DomainError> {
-    let args: BodyEdgeGeometryArgs = decode_json(METHOD_BODY_EDGE_GEOMETRY, json)?;
-    let evaluated = eval.evaluate(doc)?;
-    let solid = body_at(&evaluated, args.body_index, &args.body_key)?;
-    let scope = evaluated.scope();
-    let guid = evaluated.document_guid();
-    let res = solid
-        .body_edge_geometry(scope, guid, &args.edge_key, args.as_nurbs)
-        .map_err(|e| wire_err(METHOD_BODY_EDGE_GEOMETRY, e))?;
-    let wire_reply: BodyEdgeGeometryResult = to_wire_edge_geometry(&res);
-    encode_json(&wire_reply)
-}
-
-fn handle_find_using_ray(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    json: &str,
-) -> Result<String, DomainError> {
-    let args: FindUsingRayArgs = decode_json(METHOD_BODY_FIND_USING_RAY, json)?;
-    let origin = xyz_slice(args.origin.as_deref(), "origin")?;
-    let direction = xyz_slice(args.direction.as_deref(), "direction")?;
-    let evaluated = eval.evaluate(doc)?;
-    let res = query_ray_on_body(&evaluated, &args, origin, direction)?;
-    encode_json(&res)
-}
-
-fn query_ray_on_body(
-    evaluated: &EvaluatedPart,
-    args: &FindUsingRayArgs,
-    origin: [f64; 3],
-    direction: [f64; 3],
-) -> Result<oblikovati_api::wire::FindUsingRayResult, DomainError> {
-    let solid = body_at(evaluated, args.body_index, "")?;
-    solid
-        .body_find_using_ray(
-            evaluated.scope(),
-            evaluated.document_guid(),
-            origin,
-            direction,
-            args.radius,
-            args.find_first_only,
-        )
-        .map_err(|e| wire_err(METHOD_BODY_FIND_USING_RAY, e))
-}
-
 fn handle_body_facets(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
@@ -333,20 +260,6 @@ fn handle_body_facets(
             args.include_texture_map,
         )
         .map_err(|e| wire_err(METHOD_BODY_CALCULATE_FACETS, e))?;
-    encode_json(&res)
-}
-
-fn handle_body_strokes(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    json: &str,
-) -> Result<String, DomainError> {
-    let args: CalculateStrokesArgs = decode_json(METHOD_BODY_CALCULATE_STROKES, json)?;
-    let evaluated = eval.evaluate(doc)?;
-    let solid = body_at(&evaluated, args.body_index, "")?;
-    let res = solid
-        .body_calculate_strokes(evaluated.scope(), evaluated.document_guid(), args.tolerance)
-        .map_err(|e| wire_err(METHOD_BODY_CALCULATE_STROKES, e))?;
     encode_json(&res)
 }
 

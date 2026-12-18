@@ -5,7 +5,7 @@
 use super::{
     commands_camera::{apply_camera_view, camera_view_from},
     decode_wire_arguments, encode_wire_reply, ok_reply,
-    shell_documents::resolve_document_id,
+    views_args::resolve_view_doc,
 };
 use crate::{shell_state::DocumentViewsState, workspace_state::WorkspaceState};
 use oblikovati_api::{Error, types::GRAPHICS_VIEW_TYPE, wire::*};
@@ -135,7 +135,11 @@ fn resolve_view_index(
     usize::try_from(index)
         .ok()
         .filter(|&i| i < len)
-        .ok_or_else(|| Error(format!("{method}: view index {index}: expected 0..{len}")))
+        .ok_or_else(|| {
+            Error(format!(
+                "{method} index {index}: expected a view index in 0..{len} (open view count {len})"
+            ))
+        })
 }
 
 fn list_views_result(state: &DocumentViewsState) -> ListViewsResult {
@@ -148,14 +152,14 @@ fn list_views_result(state: &DocumentViewsState) -> ListViewsResult {
 
 fn views_list(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: ListViewsArgs = decode_wire_arguments(METHOD_VIEWS_LIST, request)?;
-    let doc_id = resolve_document_id(ws, args.document, METHOD_VIEWS_LIST)?;
+    let doc_id = resolve_view_doc(ws, args.document, METHOD_VIEWS_LIST)?;
     let state = ensure_doc_views(ws, doc_id);
     encode_wire_reply(&list_views_result(state))
 }
 
 fn views_add(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: AddViewArgs = decode_wire_arguments(METHOD_VIEWS_ADD, request)?;
-    let doc_id = resolve_document_id(ws, args.document, METHOD_VIEWS_ADD)?;
+    let doc_id = resolve_view_doc(ws, args.document, METHOD_VIEWS_ADD)?;
     let cam = camera_view_from(ws);
     let mode = ws.display_mode();
     let state = ensure_doc_views(ws, doc_id);
@@ -195,7 +199,7 @@ fn resolve_added_view_name(idx: usize, name: String) -> String {
 
 fn views_activate(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: ActivateViewArgs = decode_wire_arguments(METHOD_VIEWS_ACTIVATE, request)?;
-    let doc_id = resolve_document_id(ws, args.document, METHOD_VIEWS_ACTIVATE)?;
+    let doc_id = resolve_view_doc(ws, args.document, METHOD_VIEWS_ACTIVATE)?;
     let state = ensure_doc_views(ws, doc_id);
     let idx = resolve_view_index(state, args.index, METHOD_VIEWS_ACTIVATE)?;
     state.active_index = idx;
@@ -210,7 +214,7 @@ fn views_activate(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Er
 
 fn views_close(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: CloseViewArgs = decode_wire_arguments(METHOD_VIEWS_CLOSE, request)?;
-    let doc_id = resolve_document_id(ws, args.document, METHOD_VIEWS_CLOSE)?;
+    let doc_id = resolve_view_doc(ws, args.document, METHOD_VIEWS_CLOSE)?;
     let state = ensure_doc_views(ws, doc_id);
     let len = state.views.len();
     if len <= 1 {
@@ -238,7 +242,7 @@ fn reindex_views(state: &mut DocumentViewsState) {
 
 fn views_rename(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: RenameViewArgs = decode_wire_arguments(METHOD_VIEWS_RENAME, request)?;
-    let doc_id = resolve_document_id(ws, args.document, METHOD_VIEWS_RENAME)?;
+    let doc_id = resolve_view_doc(ws, args.document, METHOD_VIEWS_RENAME)?;
     if args.name.trim().is_empty() {
         return Err(Error(format!(
             "views.rename: name {:?}: expected non-empty view name",
@@ -253,7 +257,7 @@ fn views_rename(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Erro
 
 fn views_get_layout(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: ListViewsArgs = decode_wire_arguments(METHOD_VIEWS_GET_LAYOUT, request)?;
-    let doc_id = resolve_document_id(ws, args.document, METHOD_VIEWS_GET_LAYOUT)?;
+    let doc_id = resolve_view_doc(ws, args.document, METHOD_VIEWS_GET_LAYOUT)?;
     let layout = ensure_doc_views(ws, doc_id).layout;
     encode_wire_reply(&LayoutResult {
         document: doc_id.raw(),
@@ -263,7 +267,7 @@ fn views_get_layout(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, 
 
 fn views_set_layout(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SetLayoutArgs = decode_wire_arguments(METHOD_VIEWS_SET_LAYOUT, request)?;
-    let doc_id = resolve_document_id(ws, args.document, METHOD_VIEWS_SET_LAYOUT)?;
+    let doc_id = resolve_view_doc(ws, args.document, METHOD_VIEWS_SET_LAYOUT)?;
     let state = ensure_doc_views(ws, doc_id);
     state.layout = args.layout;
     encode_wire_reply(&LayoutResult {
@@ -274,7 +278,7 @@ fn views_set_layout(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, 
 
 fn views_list_named(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: ListViewsArgs = decode_wire_arguments(METHOD_VIEWS_LIST_NAMED, request)?;
-    let doc_id = resolve_document_id(ws, args.document, METHOD_VIEWS_LIST_NAMED)?;
+    let doc_id = resolve_view_doc(ws, args.document, METHOD_VIEWS_LIST_NAMED)?;
     let views = ensure_doc_views(ws, doc_id)
         .named
         .iter()
@@ -288,7 +292,7 @@ fn views_list_named(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, 
 
 fn views_capture_named(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: CaptureNamedViewArgs = decode_wire_arguments(METHOD_VIEWS_CAPTURE_NAMED, request)?;
-    let doc_id = resolve_document_id(ws, args.document, METHOD_VIEWS_CAPTURE_NAMED)?;
+    let doc_id = resolve_view_doc(ws, args.document, METHOD_VIEWS_CAPTURE_NAMED)?;
     if args.name.trim().is_empty() {
         return Err(Error(format!(
             "views.captureNamed: name {:?}: expected non-empty view name",
@@ -307,7 +311,7 @@ fn views_capture_named(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8
 
 fn views_restore_named(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: NamedViewRefArgs = decode_wire_arguments(METHOD_VIEWS_RESTORE_NAMED, request)?;
-    let doc_id = resolve_document_id(ws, args.document, METHOD_VIEWS_RESTORE_NAMED)?;
+    let doc_id = resolve_view_doc(ws, args.document, METHOD_VIEWS_RESTORE_NAMED)?;
     let camera = ensure_doc_views(ws, doc_id)
         .named
         .get(&args.name)
@@ -324,7 +328,7 @@ fn views_restore_named(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8
 
 fn views_delete_named(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: NamedViewRefArgs = decode_wire_arguments(METHOD_VIEWS_DELETE_NAMED, request)?;
-    let doc_id = resolve_document_id(ws, args.document, METHOD_VIEWS_DELETE_NAMED)?;
+    let doc_id = resolve_view_doc(ws, args.document, METHOD_VIEWS_DELETE_NAMED)?;
     ensure_doc_views(ws, doc_id)
         .named
         .remove(&args.name)

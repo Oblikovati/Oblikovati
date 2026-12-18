@@ -3,10 +3,12 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_bodies_present, assert_display_state_valid, assert_model_has_features,
-    assert_model_healthy, assert_model_tree_active, click_ui, ensure_cv_curve, ensure_live_part,
-    ensure_subd_body, ensure_surface_patch,
+    assert_model_healthy, assert_model_tree_active, click_ui, ensure_live_part, ensure_subd_body,
+    ensure_surface_patch,
 };
-use crate::world::BddWorld;
+use crate::{
+    a11y::find_widget_by_name, steps::sketch3d::shared_live::viewport_offset, world::BddWorld,
+};
 use cucumber::{given, then, when};
 
 #[given(
@@ -103,14 +105,39 @@ fn then_cage_hidden_limit_unchanged(world: &mut BddWorld) {
     assert_model_healthy(world);
 }
 
+/// Accessible labels a real cage-visibility control would expose in the live UI.
+const HIDE_CAGE_LABELS: &[&str] = &["Hide Cage", "Toggle Cage", "Cage Display"];
+
 #[given("a body with a hidden cage")]
 fn given_body_hidden_cage(world: &mut BddWorld) {
     ensure_subd_body(world, "BaseSubD");
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let label = HIDE_CAGE_LABELS
+        .iter()
+        .find(|l| find_widget_by_name(&nodes, l).is_some())
+        .unwrap_or_else(|| {
+            panic!(
+                "cannot hide the SubD cage: no live widget labelled any of {HIDE_CAGE_LABELS:?} \
+                 in {} AccessKit node(s), and the host wire exposes no cage-visibility method \
+                 (freeform.* offers getCage/setLevel/moveVertices/creaseEdges/convertToNurbs only)",
+                nodes.len()
+            )
+        });
+    click_ui(world, label);
 }
 
 #[when("I box-select CVs over it")]
 fn when_box_select_cvs(world: &mut BddWorld) {
-    ensure_cv_curve(world, "CurveAction");
+    let client = world.client().expect("wire client");
+    client
+        .model()
+        .clear_selection()
+        .expect("model.clearSelection");
+    let from = viewport_offset(world, -160, -120);
+    let to = viewport_offset(world, 160, 120);
+    world
+        .drag_between(from, to, 8)
+        .unwrap_or_else(|e| panic!("native box-select drag {from:?} -> {to:?}: {e}"));
 }
 
 #[then("no CVs are picked")]
@@ -121,7 +148,11 @@ fn then_no_cvs_picked(world: &mut BddWorld) {
         .model()
         .selection()
         .expect("model.selection");
-    assert_eq!(sel.count, 0, "expected 0 picked CVs, got {}", sel.count);
+    assert_eq!(
+        sel.count, 0,
+        "expected 0 picked CVs after a native box-select over a hidden cage, got {}",
+        sel.count
+    );
 }
 
 #[given("a subdivision body containing a five-valent vertex and a triangle")]
