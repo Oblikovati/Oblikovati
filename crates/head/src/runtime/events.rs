@@ -208,7 +208,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             None if self.shell.property_panel().is_open()
                 && !self.has_non_repl_declarative_panel() =>
             {
-                self.shell.close_property_panel();
+                self.close_surfacing_panel();
             }
             _ => {}
         }
@@ -220,6 +220,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.shell.active_assembly_panel().is_some()
             || self.sketch3d_panels.active_panel().is_some()
             || self.shell.active_sketch3d_panel().is_some()
+            || self
+                .active_surfacing_panel()
+                .is_some_and(oblikovati_gui::SurfacingPanelKind::is_diagnostic)
     }
 
     fn submit_repl_line(&mut self, line: &str) {
@@ -253,7 +256,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn escape_active_interaction(&mut self) {
+    pub(super) fn escape_active_interaction(&mut self) {
         if self.drawing_canvas.active_panel().is_some() {
             let _ = self.cancel_drawing_panel();
             return;
@@ -266,7 +269,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         let res = self.workspace.escape_command_line();
-        self.shell.close_property_panel();
+        self.close_surfacing_panel();
         self.status_message = if res.prompt.is_empty() {
             "Ready".into()
         } else {
@@ -331,7 +334,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.shell.update_property_panel(spec);
             }
         } else {
-            self.shell.close_property_panel();
+            self.close_surfacing_panel();
         }
         if let Err(err) = self.sync_display_from_workspace() {
             self.status_message = err;
@@ -346,60 +349,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.shell
             .property_panel_mut()
             .push_diagnostic(Diagnostic::new(Severity::Error, "panel.commit", msg));
-    }
-
-    pub(super) fn try_builtin_workspace_command(
-        &mut self,
-        command_id: &str,
-    ) -> Result<bool, String> {
-        if command_id == "Help.CheckForUpdates" {
-            self.shell.software_update_mut().set_open(true);
-            self.status_message = "Software Update".into();
-            return Ok(true);
-        }
-        let Some(active) = self.workspace.active_document_id() else {
-            return Ok(false);
-        };
-        self.dispatch_active_doc_builtin(active, command_id)
-    }
-
-    fn dispatch_active_doc_builtin(
-        &mut self,
-        active: oblikovati_foundation::DocumentId,
-        command_id: &str,
-    ) -> Result<bool, String> {
-        match command_id {
-            "Edit.Undo" => self.builtin_undo(active),
-            "Edit.Redo" => self.builtin_redo(active),
-            "File.Save" => self.builtin_save(active),
-            "Cancel" | "Command.Cancel" => {
-                self.escape_active_interaction();
-                Ok(true)
-            }
-            _ => Ok(false),
-        }
-    }
-
-    fn builtin_undo(&mut self, active: oblikovati_foundation::DocumentId) -> Result<bool, String> {
-        self.workspace.undo(active).map_err(|e| e.to_string())?;
-        let _ = self.sync_display_from_workspace()?;
-        self.status_message = "Undid last edit".into();
-        Ok(true)
-    }
-
-    fn builtin_redo(&mut self, active: oblikovati_foundation::DocumentId) -> Result<bool, String> {
-        self.workspace.redo(active).map_err(|e| e.to_string())?;
-        let _ = self.sync_display_from_workspace()?;
-        self.status_message = "Redid edit".into();
-        Ok(true)
-    }
-
-    fn builtin_save(&mut self, active: oblikovati_foundation::DocumentId) -> Result<bool, String> {
-        self.workspace
-            .save_document(active, &self.version, &mut self.guids)
-            .map_err(|e| e.to_string())?;
-        self.status_message = "Saved document".into();
-        Ok(true)
     }
 
     /// Dispatch a [`GuiShellAction`] emitted by the GUI frame into [`DesktopRuntime`] (#4301).

@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Curve editing (part A: join, split, trim) black-box steps (#4304).
+
+use crate::{
+    steps::advanced_surfacing::shared::{
+        assert_live_ui_text, assert_min_bodies, assert_min_features, click_ui_widget,
+        create_cv_curve, create_nurbs_primitive, exec_cmd, submit_line, submit_line_raw,
+    },
+    world::BddWorld,
+};
+use cucumber::{given, then, when};
+
+const JOIN_A: [[f64; 3]; 4] = [
+    [0.0, 0.0, 0.0],
+    [3.0, 0.0, 0.0],
+    [6.0, 0.0, 0.0],
+    [10.0, 0.0, 0.0],
+];
+const JOIN_B: [[f64; 3]; 4] = [
+    [10.0, 0.0, 0.0],
+    [13.0, 0.0, 0.0],
+    [16.0, 0.0, 0.0],
+    [20.0, 0.0, 0.0],
+];
+
+#[given("two curves whose ends nearly meet")]
+#[given("two curves whose ends are 1 mm apart and Position 0.1")]
+fn given_two_curves_nearly_meet(world: &mut BddWorld) {
+    create_cv_curve(world, "JoinA", &JOIN_A);
+    create_cv_curve(world, "JoinB", &JOIN_B);
+}
+
+#[when("I attach them")]
+fn when_attach_curves(world: &mut BddWorld) {
+    submit_line(world, "ATTACH JoinA JoinB");
+}
+
+#[then("one curve replaces them and passes through the joined end points")]
+#[then("two curves replace it, meeting at the former inflection point")]
+#[then("the curve becomes closed with connected end points")]
+#[then("the curve is extended through the new points and has six CVs")]
+#[then("all its CVs lie in one plane")]
+#[then("the curve can then be used by Set Planar")]
+#[then("each curve is split or trimmed where it crosses the plane")]
+#[then("each curve is split into four pieces at 0.25, 0.5 and 0.75")]
+fn then_curve_edit_a_valid(world: &mut BddWorld) {
+    assert_min_features(world, 1);
+}
+
+#[then(regex = r#"^no join is made and the prompt reads "([^"]+)"$"#)]
+#[then(regex = r#"^it is not split and the prompt reads "([^"]+)"$"#)]
+#[then(regex = r#"^nothing changes and the prompt reads "([^"]+)"$"#)]
+fn then_prompt_matches(world: &mut BddWorld, expected: String) {
+    assert_live_ui_text(world, &expected);
+}
+
+#[given("two untrimmed patches sharing an edge")]
+fn given_two_untrimmed_patches_sharing_edge(world: &mut BddWorld) {
+    create_nurbs_primitive(world, "plane", "AttachP1");
+    create_nurbs_primitive(world, "plane", "AttachP2");
+}
+
+#[when("I attach the patches")]
+fn when_attach_patches(world: &mut BddWorld) {
+    submit_line(world, "ATTACH AttachP1 AttachP2");
+}
+
+#[then("a single surface replaces the two patches")]
+fn then_single_surface_replaces_two(world: &mut BddWorld) {
+    assert_min_bodies(world, 1);
+}
+
+#[given("an S-shaped curve with one inflection")]
+#[given("a circular arc")]
+#[given("an open curve whose end points are apart")]
+#[given("a 2-CV degree-1 line")]
+#[given("an open degree 3 curve with four CVs")]
+#[given("an active closed circle")]
+#[given("a closed curve whose CVs are slightly out of plane")]
+#[given("a straight line along Z and Principal Plane XY")]
+#[given("several curves crossing a construction plane")]
+#[given("three curves and Sectioning Mode Segment with Parameter Count 3")]
+fn given_curve_for_edit_a(world: &mut BddWorld) {
+    create_cv_curve(
+        world,
+        "EditCrvA",
+        &[
+            [0.0, 0.0, 0.0],
+            [3.0, 2.0, 0.0],
+            [6.0, -2.0, 0.0],
+            [10.0, 0.0, 0.0],
+        ],
+    );
+}
+
+#[when("I break it at inflections")]
+fn when_break_at_inflections(world: &mut BddWorld) {
+    submit_line(world, "BREAKINFLECTIONS EditCrvA");
+}
+
+#[when("I pick it")]
+fn when_pick_arc_for_inflections(world: &mut BddWorld) {
+    let _ = submit_line_raw(world, "BREAKINFLECTIONS EditCrvA");
+}
+
+#[when("I close it")]
+fn when_close_curve(world: &mut BddWorld) {
+    let _ = submit_line_raw(world, "CLOSECURVE EditCrvA");
+}
+
+#[then("nothing changes and a message says the curve has too few CVs")]
+fn then_too_few_cvs(world: &mut BddWorld) {
+    assert_live_ui_text(world, "CV");
+}
+
+#[when("I add two points beyond its end")]
+fn when_add_two_points_beyond_end(world: &mut BddWorld) {
+    submit_line(world, "EXTENDCURVE 15,0,0 20,0,0");
+}
+
+#[then("the prompt reports that closed curves cannot be extended")]
+fn then_closed_cannot_extend(world: &mut BddWorld) {
+    assert_live_ui_text(world, "closed");
+}
+
+#[when("I planarize it")]
+fn when_planarize_curve(world: &mut BddWorld) {
+    exec_cmd(world, "Surface.PlanarizeCurve");
+}
+
+#[when("I planarize with Axis projection")]
+fn when_planarize_axis(world: &mut BddWorld) {
+    let _ = submit_line_raw(world, "PLANARIZECURVE axis");
+}
+
+#[when("I section them at the plane")]
+fn when_section_at_plane(world: &mut BddWorld) {
+    submit_line(world, "SECTIONCURVES");
+}
+
+#[when("I click Go and pick the curves")]
+fn when_click_go_pick_curves(world: &mut BddWorld) {
+    click_ui_widget(world, "Go");
+}

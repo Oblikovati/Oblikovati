@@ -20,7 +20,7 @@ For a reproducible focused run, restore and verify the checkout explicitly:
 
 ```sh
 git clone -c core.autocrlf=false --branch snapshot \
-  "$PWD/test-utilities/benchmarks/scenario-snapshots/mcad-scenarios-2026-12-03-7b3150a.bundle" \
+  "$PWD/test-utilities/benchmarks/scenario-snapshots/mcad-scenarios-2026-12-16-e728d7e.bundle" \
   /absolute/path/to/scenario-checkout
 python3 tools/bdd/verify_snapshot.py /absolute/path/to/scenario-checkout
 export OBK_BDD_ROOT=/absolute/path/to/scenario-checkout
@@ -273,8 +273,8 @@ that a fixture is missing; investigate fixture failures before classifying them.
 Diagnostic results are for sizing work. Run `cargo xtask bdd run` without
 `--diagnostic` to collect acceptance evidence.
 
-Use `--area <application|assembly|drawing|sketch|sketch3d|solid-model>` with
-optional `--feature` to select the target benchmark area.
+Use `--area <advanced-surfacing|application|assembly|drawing|sketch|sketch3d|solid-model>`
+with optional `--feature` to select the target benchmark area.
 
 ## Inventory scenario declarations
 

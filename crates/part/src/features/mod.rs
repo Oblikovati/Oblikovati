@@ -27,9 +27,14 @@ mod sweep;
 mod thicken_offset;
 mod tool;
 mod wire;
+mod wire_body_analysis;
+mod wire_continuity;
+mod wire_continuity_curve;
 mod wire_cut_edges;
 mod wire_ext;
+mod wire_freeform;
 mod wire_helpers;
+mod wire_measure;
 mod wire_plane_ref;
 mod wire_surfacing;
 mod wire_surfacing_align;
@@ -68,6 +73,8 @@ mod wire_surfacing_boundary_r13_tests;
 mod wire_surfacing_dto_tests;
 #[cfg(test)]
 mod wire_surfacing_rim_r11_tests;
+#[cfg(test)]
+mod wire_wave4_tests;
 
 use crate::{
     document::PartDocument,
@@ -222,6 +229,43 @@ impl PartFeatureKind {
     /// Resolve the primary Command Bar alias (e.g. `"E"`, `"R"`, `"SW"`, `"LOFT"`).
     pub const fn alias(self) -> &'static str {
         spec_for(self).meta.alias
+    }
+
+    /// Resolve the canonical `features.add` / `features.list` wire kind string.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_part::PartFeatureKind;
+    /// assert_eq!(PartFeatureKind::BoundaryPatch.wire_kind(), "boundaryPatch");
+    /// ```
+    pub const fn wire_kind(self) -> &'static str {
+        registry::wire_kind_for(self)
+    }
+
+    /// Return `true` when `self` is a datum or body-delete slice rather than a `features.add` kind.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_part::PartFeatureKind;
+    /// assert!(PartFeatureKind::WorkPlaneOffset.is_datum());
+    /// assert!(!PartFeatureKind::BoundaryPatch.is_datum());
+    /// ```
+    pub const fn is_datum(self) -> bool {
+        matches!(
+            self,
+            Self::DeleteBody
+                | Self::WorkPlaneOffset
+                | Self::WorkPlaneParallelThroughPoint
+                | Self::WorkPlaneThroughThreePoints
+                | Self::WorkPlaneLineThroughPoint
+                | Self::WorkPlaneNormalToAxis
+                | Self::WorkPlaneAtAngleAboutAxis
+                | Self::WorkPlaneThroughTwoAxes
+                | Self::WorkAxisLine
+                | Self::WorkAxisThroughPoints
+                | Self::WorkPointCoordinates
+                | Self::WorkPointAtReference
+        )
     }
 
     /// Map a concrete [`PartFeatureDefinition`] to its owning [`PartFeatureKind`], when covered.

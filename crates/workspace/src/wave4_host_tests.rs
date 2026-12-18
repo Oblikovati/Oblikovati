@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Wave 4 regression tests for `WorkspaceHost` (`freeform.*` persistence, `lighting.addLight`,
+//! `environment.set`, idempotent `model.select` `"add"`, and `Surface.Stitch` REPL commit).
+
+use crate::{Workspace, WorkspaceHost};
+use oblikovati_api::{
+    client::Caller,
+    wire::{
+        METHOD_DOCUMENTS_CREATE, METHOD_ENVIRONMENT_SET, METHOD_FEATURES_ADD,
+        METHOD_FEATURES_RENAME, METHOD_FREEFORM_GET_CAGE, METHOD_FREEFORM_MOVE_VERTICES,
+        METHOD_FREEFORM_SET_LEVEL, METHOD_LIGHTING_ADD_LIGHT, METHOD_MODEL_SELECT,
+        METHOD_MODEL_TREE, METHOD_VIEWS_ACTIVATE, METHOD_VIEWS_CAPTURE_NAMED, METHOD_VIEWS_CLOSE,
+        METHOD_VIEWS_LIST, METHOD_VIEWS_RENAME, featureargs,
+    },
+};
+use oblikovati_command_core::ToolLaunchMode;
+use oblikovati_foundation::{DocumentGuid, GuidSource, IdentityTransitionError};
+use oblikovati_storage::MemoryDocumentFiles;
+use serde_json::{Value, json};
+
+#[derive(Default)]
+struct Wave4Guids(u64);
+
+impl GuidSource for Wave4Guids {
+    fn generate(&mut self) -> Result<DocumentGuid, IdentityTransitionError> {
+        self.0 += 1;
+        Ok(format!("00000000-0000-4000-8000-{:012x}", self.0)
+            .parse()
+            .unwrap())
+    }
+}
+
+fn call_ws(
+    ws: &mut Workspace<MemoryDocumentFiles>,
+    guids: &mut Wave4Guids,
+    method: &str,
+    args: Value,
+) -> Value {
+    let host = WorkspaceHost::new(ws, guids, "0.170.0");
+    let raw = host
+        .call(method, &serde_json::to_vec(&args).unwrap())
+        .unwrap();
+    serde_json::from_slice(&raw).unwrap()
+}
+
+fn call_ws_err(
+    ws: &mut Workspace<MemoryDocumentFiles>,
+    guids: &mut Wave4Guids,
+    method: &str,
+    args: Value,
+) -> String {
+    let host = WorkspaceHost::new(ws, guids, "0.170.0");
+    host.call(method, &serde_json::to_vec(&args).unwrap())
+        .unwrap_err()
+        .to_string()
+}
+
+#[test]
+fn workspace_host_persists_freeform_mutations_lighting_environment_and_additive_select() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = Wave4Guids::default();
+    let doc_req = json!({ "type": "part", "name": "W4Part" });
+    let _ = call_ws(&mut ws, &mut guids, METHOD_DOCUMENTS_CREATE, doc_req);
+    verify_freeform_persists(&mut ws, &mut guids);
+    verify_lights_and_env(&mut ws, &mut guids);
+    verify_additive_selection(&mut ws, &mut guids);
+    verify_view_errors(&mut ws, &mut guids);
+}
+
+fn verify_freeform_persists(ws: &mut Workspace<MemoryDocumentFiles>, guids: &mut Wave4Guids) {
+    let req = json!({ "kind": featureargs::KIND_FREEFORM_BOX, "args": { "sizeX": "5 cm" } });
+    let fid = call_ws(ws, guids, METHOD_FEATURES_ADD, req)["id"]
+        .as_u64()
+        .unwrap();
+    let _ = call_ws(
+        ws,
+        guids,
+        METHOD_FREEFORM_SET_LEVEL,
+        json!({ "id": fid, "level": 3 }),
+    );
+    let mv = json!({ "id": fid, "vertices": [0], "translation": [2.0, 0.0, 0.0] });
+    let _ = call_ws(ws, guids, METHOD_FREEFORM_MOVE_VERTICES, mv);
+    let cage = call_ws(ws, guids, METHOD_FREEFORM_GET_CAGE, json!({ "id": fid }));
+    assert_eq!(cage["level"].as_i64(), Some(3));
+    let rn = json!({ "id": fid, "name": "SubDCube1" });
+    let _ = call_ws(ws, guids, METHOD_FEATURES_RENAME, rn);
+    let tree = call_ws(ws, guids, METHOD_MODEL_TREE, json!({}));
+    let names: Vec<_> = tree["features"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["name"].clone())
+        .collect();
+    assert!(names.contains(&json!("SubDCube1")), "{names:?}");
+}
+
+fn verify_lights_and_env(ws: &mut Workspace<MemoryDocumentFiles>, guids: &mut Wave4Guids) {
+    let req = json!({ "definitionType": 1 });
+    let l0 = call_ws(ws, guids, METHOD_LIGHTING_ADD_LIGHT, req.clone());
+    let l1 = call_ws(ws, guids, METHOD_LIGHTING_ADD_LIGHT, req);
+    assert_eq!(
+        (l0["index"].as_i64(), l1["index"].as_i64()),
+        (Some(0), Some(1))
+    );
+    let env_req = json!({ "preset": "dark", "intensity": 0.75 });
+    let env = call_ws(ws, guids, METHOD_ENVIRONMENT_SET, env_req);
+    assert_eq!(env["preset"].as_str(), Some("dark"));
+    assert_eq!(ws.state.view_studio.environment.intensity, 0.75);
+}
+
+fn verify_additive_selection(ws: &mut Workspace<MemoryDocumentFiles>, guids: &mut Wave4Guids) {
+    let r0 = json!({ "refs": ["face/1"], "mode": "replace" });
+    let _ = call_ws(ws, guids, METHOD_MODEL_SELECT, r0);
+    let r1 = json!({ "refs": ["face/1", "face/2"], "mode": "add" });
+    let sel = call_ws(ws, guids, METHOD_MODEL_SELECT, r1);
+    assert_eq!(sel["count"].as_i64(), Some(2));
+}
+
+fn verify_view_errors(ws: &mut Workspace<MemoryDocumentFiles>, guids: &mut Wave4Guids) {
+    let e1 = call_ws_err(ws, guids, METHOD_VIEWS_CLOSE, json!({ "index": 0 }));
+    assert!(e1.contains("index 0") && e1.contains("View 1"), "{e1}");
+    let e2 = call_ws_err(
+        ws,
+        guids,
+        METHOD_VIEWS_RENAME,
+        json!({ "index": 0, "name": "   " }),
+    );
+    assert!(e2.contains("\"   \""), "{e2}");
+    let e3 = call_ws_err(
+        ws,
+        guids,
+        METHOD_VIEWS_CAPTURE_NAMED,
+        json!({ "name": "  " }),
+    );
+    assert!(e3.contains("\"  \""), "{e3}");
+}
+
+#[test]
+fn view_and_select_errors_quote_value_and_expected_shape() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = Wave4Guids::default();
+    let sel = json!({ "refs": ["face/7"] });
+    let e0 = call_ws_err(&mut ws, &mut guids, METHOD_MODEL_SELECT, sel);
+    assert!(
+        e0.contains("face/7") && e0.contains("expected an active open document"),
+        "{e0}"
+    );
+    let e1 = call_ws_err(&mut ws, &mut guids, METHOD_VIEWS_LIST, json!({}));
+    assert!(
+        e1.contains("document 0") && e1.contains("expected an active"),
+        "{e1}"
+    );
+    let doc_req = json!({ "type": "part", "name": "ErrPart" });
+    let _ = call_ws(&mut ws, &mut guids, METHOD_DOCUMENTS_CREATE, doc_req);
+    let e2 = call_ws_err(
+        &mut ws,
+        &mut guids,
+        METHOD_VIEWS_LIST,
+        json!({ "document": 999 }),
+    );
+    assert!(
+        e2.contains("document 999") && e2.contains("expected the id of an open"),
+        "{e2}"
+    );
+    let e3 = call_ws_err(
+        &mut ws,
+        &mut guids,
+        METHOD_VIEWS_ACTIVATE,
+        json!({ "index": 5 }),
+    );
+    assert!(
+        e3.contains("index 5") && e3.contains("expected a view index in 0..1"),
+        "{e3}"
+    );
+    let e4 = call_ws_err(
+        &mut ws,
+        &mut guids,
+        METHOD_VIEWS_ACTIVATE,
+        json!({ "index": -2 }),
+    );
+    assert!(
+        e4.contains("index -2") && e4.contains("expected a view index in 0..1"),
+        "{e4}"
+    );
+}
+
+#[test]
+fn stitch_standalone_panel_tool_commits_adjacent_surfaces_in_repl() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = Wave4Guids::default();
+    let doc_req = json!({ "type": "part", "name": "StitchPart" });
+    let _ = call_ws(&mut ws, &mut guids, METHOD_DOCUMENTS_CREATE, doc_req);
+    let plane_req = json!({ "kind": featureargs::KIND_FREEFORM_PLANE, "args": { "sizeX": "4 cm", "sizeY": "4 cm" } });
+    let _ = call_ws(&mut ws, &mut guids, METHOD_FEATURES_ADD, plane_req.clone());
+    let _ = call_ws(&mut ws, &mut guids, METHOD_FEATURES_ADD, plane_req);
+    let spec = ws
+        .start_command_in_repl("Surface.Stitch", ToolLaunchMode::Create)
+        .unwrap();
+    assert_eq!(spec.command_id, "Surface.Stitch");
+    let msg = ws.commit_active_tool(false).expect("commit Surface.Stitch");
+    assert!(msg.contains("Stitch Surface"), "{msg}");
+}

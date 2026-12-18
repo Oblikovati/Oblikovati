@@ -11,8 +11,8 @@ use crate::{
 use std::{io::Cursor, path::Path, time::Duration};
 
 #[test]
-fn bdd_area_taxonomy_covers_all_six_areas_including_solid_model() {
-    assert_eq!(BddArea::ALL.len(), 6);
+fn bdd_area_taxonomy_covers_all_seven_areas_including_solid_model_and_surfacing() {
+    assert_eq!(BddArea::ALL.len(), 7);
     for area in BddArea::ALL {
         assert_eq!(BddArea::parse(area.as_str()).unwrap(), area);
         if matches!(
@@ -49,7 +49,7 @@ fn strict_pinned_gate_refuses_filters_and_unverified_roots() {
 }
 
 #[test]
-fn pinned_snapshot_restores_and_covers_all_six_areas() {
+fn pinned_snapshot_restores_and_covers_all_seven_bundled_areas() {
     let checkout = resolve_root_with(None, true).expect("restore pinned snapshot");
     for area in BddArea::ALL {
         let dir = resolve_feature_path(&checkout, area, None);
@@ -60,6 +60,8 @@ fn pinned_snapshot_restores_and_covers_all_six_areas() {
             area.as_str()
         );
     }
+    let missing = resolve_feature_path(Path::new("/tmp/obk-missing-root"), BddArea::Sketch, None);
+    assert_eq!(missing, Path::new("/tmp/obk-missing-root/features/sketch"));
 }
 
 #[test]

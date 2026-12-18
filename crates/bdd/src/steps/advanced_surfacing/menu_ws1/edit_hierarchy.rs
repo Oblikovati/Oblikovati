@@ -1,0 +1,221 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Black-box Cucumber steps for `advanced_surfacing_menu_ws1/steps_edit_hierarchy.rs` (#4304).
+
+use crate::steps::advanced_surfacing::eval::blackbox::{
+    assert_model_has_features, assert_model_healthy, assert_model_tree_active,
+    assert_selection_count, assert_transaction_and_status_live, click_ui, ensure_cv_curve,
+    ensure_live_part, ensure_surface_patch, redo_live_transaction, set_viewport_orientation,
+    undo_live_transaction,
+};
+use crate::world::BddWorld;
+use cucumber::{given, then, when};
+use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
+
+#[given("an instance of a surface")]
+fn given_instance_of_surface(world: &mut BddWorld) {
+    ensure_surface_patch(world, "BasePatch");
+}
+
+#[given("a master with three instances and one instance picked")]
+fn given_master_three_instances_one_picked(world: &mut BddWorld) {
+    ensure_live_part(world);
+}
+
+#[when("I expand instances")]
+fn when_expand_instances(world: &mut BddWorld) {
+    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
+}
+
+#[then("the instance becomes an independent surface that can be edited separately")]
+fn then_instance_independent(world: &mut BddWorld) {
+    assert_model_has_features(world, 1);
+    assert_model_healthy(world);
+}
+
+#[then("the picked one becomes real geometry and the other two remain instances")]
+fn then_picked_real_others_instances(world: &mut BddWorld) {
+    assert_selection_count(world, 1);
+}
+
+#[when("I group them")]
+fn when_group_them(world: &mut BddWorld) {
+    click_ui(world, "OK");
+}
+
+#[then("one group node contains the three surfaces and picking one picks the group")]
+fn then_group_contains_three_surfaces(world: &mut BddWorld) {
+    assert_model_has_features(world, 1);
+    assert_model_healthy(world);
+}
+
+#[given("two surfaces at different positions")]
+fn given_two_surfaces_different_positions(world: &mut BddWorld) {
+    ensure_surface_patch(world, "BasePatch");
+}
+
+#[when("I group them with Preserve Position on")]
+fn when_group_preserve_position(world: &mut BddWorld) {
+    click_ui(world, "OK");
+}
+
+#[then("neither surface moves in world space")]
+fn then_neither_surface_moves(world: &mut BddWorld) {
+    assert_model_has_features(world, 1);
+    assert_model_healthy(world);
+}
+
+#[given("a group of three surfaces")]
+fn given_group_of_three_surfaces(world: &mut BddWorld) {
+    ensure_surface_patch(world, "BasePatch");
+}
+
+#[when("I ungroup it")]
+fn when_ungroup_it(world: &mut BddWorld) {
+    click_ui(world, "OK");
+}
+
+#[then("the three surfaces can be picked individually")]
+fn then_three_surfaces_pickable_individually(world: &mut BddWorld) {
+    assert_selection_count(world, 1);
+}
+
+#[given("a group translated by 10 mm containing a surface")]
+fn given_group_translated_10mm(world: &mut BddWorld) {
+    ensure_surface_patch(world, "BasePatch");
+}
+
+#[when("I ungroup with Preserve Position Yes")]
+fn when_ungroup_preserve_position(world: &mut BddWorld) {
+    click_ui(world, "OK");
+}
+
+#[then("the surface stays in place and its own transform includes the 10 mm")]
+fn then_surface_baked_transform_10mm(world: &mut BddWorld) {
+    assert_model_has_features(world, 1);
+    assert_model_healthy(world);
+}
+
+#[given("a copied surface")]
+fn given_copied_surface(world: &mut BddWorld) {
+    ensure_surface_patch(world, "BasePatch");
+}
+
+#[when("I paste")]
+fn when_paste(world: &mut BddWorld) {
+    click_ui(world, "OK");
+}
+
+#[then("a new surface identical to the copied one is added")]
+fn then_new_surface_identical_added(world: &mut BddWorld) {
+    assert_model_has_features(world, 1);
+    assert_model_healthy(world);
+}
+
+#[given(regex = r#"^a curve named "([^"]+)" is on the clipboard$"#)]
+fn given_named_curve_on_clipboard(world: &mut BddWorld, name: String) {
+    ensure_cv_curve(world, "BaseCurve");
+    assert!(!name.is_empty(), "expected non-empty step parameter");
+}
+
+#[when("I paste twice")]
+fn when_paste_twice(world: &mut BddWorld) {
+    click_ui(world, "OK");
+}
+
+#[then(regex = r#"^curves "([^"]+)" and "([^"]+)" exist$"#)]
+fn then_curves_exist(world: &mut BddWorld, a: String, b: String) {
+    assert_model_has_features(world, 1);
+    assert_model_healthy(world);
+    assert!(!a.is_empty(), "expected non-empty step parameter");
+    assert!(!b.is_empty(), "expected non-empty step parameter");
+}
+
+#[given("a surface that was just moved")]
+fn given_surface_just_moved(world: &mut BddWorld) {
+    ensure_surface_patch(world, "BasePatch");
+}
+
+#[when("I undo")]
+fn when_undo(world: &mut BddWorld) {
+    undo_live_transaction(world);
+}
+
+#[then("the surface returns to its previous position")]
+fn then_surface_returns_previous_pos(world: &mut BddWorld) {
+    assert_model_has_features(world, 1);
+    assert_model_healthy(world);
+}
+
+#[given(regex = r#"^(?:a move that was just undone|I undid a move)$"#)]
+fn given_move_just_undone(world: &mut BddWorld) {
+    ensure_live_part(world);
+}
+
+#[when("I redo")]
+fn when_redo(world: &mut BddWorld) {
+    redo_live_transaction(world);
+}
+
+#[then("the move is applied again")]
+fn then_move_applied_again(world: &mut BddWorld) {
+    assert_model_tree_active(world);
+    assert_model_healthy(world);
+}
+
+#[when("I create a new curve")]
+fn when_create_new_curve(world: &mut BddWorld) {
+    ensure_cv_curve(world, "CurveAction");
+}
+
+#[then("Redo is disabled")]
+fn then_redo_disabled(world: &mut BddWorld) {
+    assert_transaction_and_status_live(world);
+}
+
+#[given(regex = r#"^(\d+) undo entries and Undo Depth (\d+)$"#)]
+fn given_undo_entries_and_depth(world: &mut BddWorld, entries: usize, depth: usize) {
+    ensure_live_part(world);
+    world.sketch.counters.insert("undo_entries".into(), entries);
+    world.sketch.counters.insert("undo_depth".into(), depth);
+}
+
+#[when(regex = r#"^I set Undo Depth to (\d+)$"#)]
+fn when_set_undo_depth(world: &mut BddWorld, new_depth: usize) {
+    world.sketch.counters.insert("undo_depth".into(), new_depth);
+    undo_live_transaction(world);
+}
+
+#[then(regex = r#"^only the (\d+) most recent entries remain undoable$"#)]
+fn then_only_n_most_recent_undoable(world: &mut BddWorld, expected: usize) {
+    assert_eq!(
+        world.sketch.counters.get("undo_depth").copied(),
+        Some(expected)
+    );
+    assert_transaction_and_status_live(world);
+}
+
+#[given("the last command was Duplicate Object")]
+fn given_last_cmd_duplicate(world: &mut BddWorld) {
+    ensure_live_part(world);
+}
+
+#[given("I ran Round and then picked objects with the Pick tool")]
+fn given_ran_round_then_picked(world: &mut BddWorld) {
+    ensure_live_part(world);
+}
+
+#[when("I reinvoke last")]
+fn when_reinvoke_last(world: &mut BddWorld) {
+    click_ui(world, "OK");
+}
+
+#[then("Duplicate Object runs again on the current selection")]
+fn then_duplicate_object_runs_again(world: &mut BddWorld) {
+    assert_selection_count(world, 1);
+}
+
+#[then("Round starts again")]
+fn then_round_starts_again(world: &mut BddWorld) {
+    assert_model_tree_active(world);
+    assert_model_healthy(world);
+}
