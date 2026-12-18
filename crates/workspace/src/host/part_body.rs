@@ -139,7 +139,8 @@ fn body_properties(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, E
 
 fn analysis_mass_properties(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: MassPropertiesArgs = decode_wire_arguments(METHOD_ANALYSIS_MASS_PROPERTIES, request)?;
-    compute_body_mass_properties(ws, 0, args.density_g_cm3, &args.accuracy)
+    let result = combined_mass_properties(ws, args.density_g_cm3, &args.accuracy)?;
+    encode_wire_reply(&result)
 }
 
 fn compute_body_mass_properties(
@@ -163,50 +164,37 @@ fn compute_body_mass_properties(
     encode_wire_reply(&result)
 }
 
-fn model_physical_properties(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
+/// Aggregate every solid body of the active part (kernel parallel-axis composition about the
+/// combined centroid); a part without solid bodies yields an all-zero result at `density`.
+fn combined_mass_properties(
+    ws: &mut WorkspaceState,
+    density_g_cm3: f64,
+    accuracy: &str,
+) -> Result<MassPropertiesResult, Error> {
     let id = active_part_id(ws)?;
-    let density = resolve_density(ws, id, 0.0, "")?;
+    let density = resolve_density(ws, id, density_g_cm3, accuracy)?;
     let evaluated = ws.evaluate_part(id).map_err(|e| Error(e.to_string()))?;
-    let count = evaluated.solid_body_count();
-    let (mass_g, vol_mm3, area_mm2, moment) = accumulate_solid_properties(count, |idx| {
-        let props = evaluated
-            .solid_body_properties(idx)
-            .map_err(|e| Error(e.to_string()))?;
-        convert_mass_properties(&props, density)
-    })?;
-    let centroid = if mass_g > 0.0 {
-        moment.map(|c| c / (mass_g * 10.0))
-    } else {
-        [0.0; 3]
-    };
-    encode_wire_reply(&PhysicalProperties {
-        mass: mass_g,
-        volume: vol_mm3 / 1000.0,
-        area: area_mm2 / 100.0,
-        density,
-        centroid,
-    })
+    match evaluated
+        .combined_solid_properties()
+        .map_err(|e| Error(e.to_string()))?
+    {
+        Some(props) => convert_mass_properties(&props, density),
+        None => Ok(MassPropertiesResult {
+            density_g_cm3: density,
+            ..MassPropertiesResult::default()
+        }),
+    }
 }
 
-fn accumulate_solid_properties<F>(
-    count: usize,
-    mut body_mass: F,
-) -> Result<(f64, f64, f64, [f64; 3]), Error>
-where
-    F: FnMut(usize) -> Result<MassPropertiesResult, Error>,
-{
-    let (mut mass_g, mut vol_mm3, mut area_mm2) = (0.0_f64, 0.0_f64, 0.0_f64);
-    let mut moment = [0.0_f64; 3];
-    for idx in 0..count {
-        let m = body_mass(idx)?;
-        mass_g += m.mass_g;
-        vol_mm3 += m.volume_mm3;
-        area_mm2 += m.surface_area_mm2;
-        moment[0] += m.centroid_x_mm * m.mass_g;
-        moment[1] += m.centroid_y_mm * m.mass_g;
-        moment[2] += m.centroid_z_mm * m.mass_g;
-    }
-    Ok((mass_g, vol_mm3, area_mm2, moment))
+fn model_physical_properties(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
+    let m = combined_mass_properties(ws, 0.0, "")?;
+    encode_wire_reply(&PhysicalProperties {
+        mass: m.mass_g,
+        volume: m.volume_mm3 / 1000.0,
+        area: m.surface_area_mm2 / 100.0,
+        density: m.density_g_cm3,
+        centroid: [m.centroid_x_mm, m.centroid_y_mm, m.centroid_z_mm].map(|c| c / 10.0),
+    })
 }
 
 fn body_face_geometry(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
