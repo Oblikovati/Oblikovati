@@ -27,6 +27,9 @@ pub(crate) mod native_automation;
 pub mod native_loop;
 pub(crate) mod part_select_other;
 pub mod scene_upload;
+mod sketch3d_panels;
+mod sketch3d_panels_commit;
+mod sketch3d_panels_helpers;
 #[cfg(test)]
 mod tests;
 pub mod updater_bridge;
@@ -105,6 +108,7 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     updater: RuntimeUpdater,
     assembly_viewport: oblikovati_gui::AssemblyViewportInteraction,
     drawing_canvas: oblikovati_gui::DrawingCanvasInteraction,
+    sketch3d_panels: oblikovati_gui::Sketch3DPanelInteraction,
     last_drawing_click: Option<([i32; 2], std::time::Instant)>,
     accessible_widgets: Vec<oblikovati_gui::GuiAccessibleWidget>,
     producer_digest: express_producer::SharedProducerDigest,
@@ -169,6 +173,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             updater,
             assembly_viewport: oblikovati_gui::AssemblyViewportInteraction::default(),
             drawing_canvas: oblikovati_gui::DrawingCanvasInteraction::default(),
+            sketch3d_panels: oblikovati_gui::Sketch3DPanelInteraction::default(),
             last_drawing_click: None,
             accessible_widgets: Vec::new(),
             producer_digest,
@@ -250,6 +255,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         if let Some(kind) = oblikovati_gui::AssemblyPanelKind::from_command_id(command_id) {
             self.open_assembly_panel(kind, ToolLaunchMode::Create);
+            return true;
+        }
+        if let Some(kind) = oblikovati_gui::Sketch3DPanelKind::from_command_id(command_id) {
+            self.open_sketch3d_panel(kind, ToolLaunchMode::Create);
             return true;
         }
         false

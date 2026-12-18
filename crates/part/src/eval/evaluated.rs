@@ -129,7 +129,12 @@ impl EvaluatedPart {
     }
 
     /// Read the evaluated datum `WorkAxisLine` for a `WorkAxis` feature.
-    pub(crate) fn datum_axis(&self, feature: FeatureId) -> Result<WorkAxisLine, DomainError> {
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn axis(ev: &oblikovati_part::EvaluatedPart, id: oblikovati_foundation::DatumFeatureId) { let _ = ev.datum_axis(id); }
+    /// ```
+    pub fn datum_axis(&self, feature: FeatureId) -> Result<WorkAxisLine, DomainError> {
         self.evaluation
             .datum_evaluation()
             .axis(feature)
@@ -137,7 +142,12 @@ impl EvaluatedPart {
     }
 
     /// Read the evaluated 3D coordinates for a `WorkPoint` feature.
-    pub(crate) fn datum_point(&self, feature: FeatureId) -> Result<[f64; 3], DomainError> {
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn pt(ev: &oblikovati_part::EvaluatedPart, id: oblikovati_foundation::DatumFeatureId) { let _ = ev.datum_point(id); }
+    /// ```
+    pub fn datum_point(&self, feature: FeatureId) -> Result<[f64; 3], DomainError> {
         self.evaluation
             .datum_evaluation()
             .point(feature)

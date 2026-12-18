@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Contextual 3D Sketch ribbon Constrain panel controls.
 use super::super::*;
+use super::sketch3d::tip_text;
 use crate::GuiSpatialSketchAction;
 use oblikovati_model::spatial_sketch::SpatialAxis;
 
@@ -31,9 +32,12 @@ pub(crate) fn constrain_controls(
     );
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip(|| {
-            ui.text("Dimension");
+            tip_text(ui, "Dimension");
             ui.separator();
-            ui.text("Adds length, angle, or radius dimensions to 3D sketch geometry.");
+            tip_text(
+                ui,
+                "Adds length, angle, or radius dimensions to 3D sketch geometry.",
+            );
         });
     }
     icons.cursor(ui, origin, [c1, 22.0]);
@@ -47,13 +51,17 @@ pub(crate) fn constrain_controls(
     );
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip(|| {
-            ui.text("Coincident");
+            tip_text(
+                ui,"Coincident");
             ui.separator();
-            ui.text("Constrains points to other geometry in 2D and 3D sketches.");
-            ui.text(
+            tip_text(
+                ui,"Constrains points to other geometry in 2D and 3D sketches.");
+            tip_text(
+                ui,
                 "In 3D sketches, constrains curve endpoints, work points, curves, and other geometry.",
             );
-            ui.text(
+            tip_text(
+                ui,
                 "Successive curves placed with Line receive an automatic coincident constraint at their endpoints.",
             );
         });
@@ -69,9 +77,9 @@ pub(crate) fn constrain_controls(
     );
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip(|| {
-            ui.text("Colinear");
+            tip_text(ui, "Colinear");
             ui.separator();
-            ui.text("Causes two 3D sketch lines to lie along the same line.");
+            tip_text(ui, "Causes two 3D sketch lines to lie along the same line.");
         });
     }
     icons.cursor(ui, origin, [c0, 0.0]);
@@ -85,9 +93,12 @@ pub(crate) fn constrain_controls(
     );
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip(|| {
-            ui.text("Equal");
+            tip_text(ui, "Equal");
             ui.separator();
-            ui.text("Constrains selected 3D sketch lines to equal length or arcs to equal radius.");
+            tip_text(
+                ui,
+                "Constrains selected 3D sketch lines to equal length or arcs to equal radius.",
+            );
         });
     }
     icons.cursor(ui, origin, [c0, 22.0]);
@@ -101,9 +112,12 @@ pub(crate) fn constrain_controls(
     );
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip(|| {
-            ui.text("Fix");
+            tip_text(ui, "Fix");
             ui.separator();
-            ui.text("Constrains 3D sketch points, lines, or arcs to a fixed position in space.");
+            tip_text(
+                ui,
+                "Constrains 3D sketch points, lines, or arcs to a fixed position in space.",
+            );
         });
     }
     icons.cursor(ui, origin, [c0, 44.0]);
@@ -117,9 +131,9 @@ pub(crate) fn constrain_controls(
     );
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip(|| {
-            ui.text("Tangent");
+            tip_text(ui, "Tangent");
             ui.separator();
-            ui.text("Constrains a 3D spline tangent to a connected curve.");
+            tip_text(ui, "Constrains a 3D spline tangent to a connected curve.");
         });
     }
     icons.cursor(ui, origin, [c2, 0.0]);
@@ -133,10 +147,13 @@ pub(crate) fn constrain_controls(
     );
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip(|| {
-            ui.text("Parallel");
+            tip_text(ui, "Parallel");
             ui.separator();
-            ui.text("Constrains selected linear geometry to lie parallel.");
-            ui.text("Select sketch geometry, axes, planes, spline handles, or model geometry.");
+            tip_text(ui, "Constrains selected linear geometry to lie parallel.");
+            tip_text(
+                ui,
+                "Select sketch geometry, axes, planes, spline handles, or model geometry.",
+            );
         });
     }
     icons.cursor(ui, origin, [c2, 22.0]);
@@ -150,10 +167,13 @@ pub(crate) fn constrain_controls(
     );
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip(|| {
-            ui.text("Parallel with X Axis");
+            tip_text(ui, "Parallel with X Axis");
             ui.separator();
-            ui.text("Constrains selected linear geometry parallel to the X axis.");
-            ui.text("Select sketch geometry or spline handles.");
+            tip_text(
+                ui,
+                "Constrains selected linear geometry parallel to the X axis.",
+            );
+            tip_text(ui, "Select sketch geometry or spline handles.");
         });
     }
     icons.cursor(ui, origin, [c2, 44.0]);
@@ -167,9 +187,12 @@ pub(crate) fn constrain_controls(
     );
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip(|| {
-            ui.text("Perpendicular");
+            tip_text(ui, "Perpendicular");
             ui.separator();
-            ui.text("Constrains selected linear geometry to lie perpendicular.");
+            tip_text(
+                ui,
+                "Constrains selected linear geometry to lie perpendicular.",
+            );
         });
     }
     icons.cursor(ui, origin, [c3, 0.0]);
@@ -183,10 +206,13 @@ pub(crate) fn constrain_controls(
     );
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip(|| {
-            ui.text("Show Constraints");
+            tip_text(ui, "Show Constraints");
             ui.separator();
-            ui.text("Displays constraint information for selected sketch geometry.");
-            ui.text("Constraint Visibility applies display filters.");
+            tip_text(
+                ui,
+                "Displays constraint information for selected sketch geometry.",
+            );
+            tip_text(ui, "Constraint Visibility applies display filters.");
         });
     }
     let line = state.spatial_line.as_ref();
@@ -235,10 +261,13 @@ pub(crate) fn constrain_controls(
     );
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip(|| {
-            ui.text("Parallel with Y Axis");
+            tip_text(ui, "Parallel with Y Axis");
             ui.separator();
-            ui.text("Constrains selected linear geometry parallel to the Y axis.");
-            ui.text("Select sketch geometry or spline handles.");
+            tip_text(
+                ui,
+                "Constrains selected linear geometry parallel to the Y axis.",
+            );
+            tip_text(ui, "Select sketch geometry or spline handles.");
         });
     }
     icons.cursor(ui, origin, [c4, 44.0]);
@@ -252,10 +281,13 @@ pub(crate) fn constrain_controls(
     );
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip(|| {
-            ui.text("Parallel with Z Axis");
+            tip_text(ui, "Parallel with Z Axis");
             ui.separator();
-            ui.text("Constrains selected linear geometry parallel to the Z axis.");
-            ui.text("Select sketch geometry or spline handles.");
+            tip_text(
+                ui,
+                "Constrains selected linear geometry parallel to the Z axis.",
+            );
+            tip_text(ui, "Select sketch geometry or spline handles.");
         });
     }
     icons.cursor(ui, origin, [c5, 0.0]);
@@ -269,10 +301,10 @@ pub(crate) fn constrain_controls(
     );
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip(|| {
-            ui.text("Parallel with XY Plane");
+            tip_text(ui, "Parallel with XY Plane");
             ui.separator();
-            ui.text("Constrains selected geometry parallel to the XY plane.");
-            ui.text("Select line, arc, or spline.");
+            tip_text(ui, "Constrains selected geometry parallel to the XY plane.");
+            tip_text(ui, "Select line, arc, or spline.");
         });
     }
     icons.cursor(ui, origin, [c5, 22.0]);
@@ -286,10 +318,10 @@ pub(crate) fn constrain_controls(
     );
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip(|| {
-            ui.text("Parallel with XZ Plane");
+            tip_text(ui, "Parallel with XZ Plane");
             ui.separator();
-            ui.text("Constrains selected geometry parallel to the XZ plane.");
-            ui.text("Select line, arc, or spline.");
+            tip_text(ui, "Constrains selected geometry parallel to the XZ plane.");
+            tip_text(ui, "Select line, arc, or spline.");
         });
     }
     icons.cursor(ui, origin, [c5, 44.0]);
@@ -303,10 +335,10 @@ pub(crate) fn constrain_controls(
     );
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip(|| {
-            ui.text("Parallel with YZ Plane");
+            tip_text(ui, "Parallel with YZ Plane");
             ui.separator();
-            ui.text("Constrains selected geometry parallel to the YZ plane.");
-            ui.text("Select line, arc, or spline.");
+            tip_text(ui, "Constrains selected geometry parallel to the YZ plane.");
+            tip_text(ui, "Select line, arc, or spline.");
         });
     }
     icons.cursor(ui, origin, [c6, 0.0]);
@@ -320,10 +352,16 @@ pub(crate) fn constrain_controls(
     );
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip(|| {
-            ui.text("On Face");
+            tip_text(ui, "On Face");
             ui.separator();
-            ui.text("Constrains 3D sketch geometry to lie on a face or plane.");
-            ui.text("Select point, line, arc or spline, then select a plane or face.");
+            tip_text(
+                ui,
+                "Constrains 3D sketch geometry to lie on a face or plane.",
+            );
+            tip_text(
+                ui,
+                "Select point, line, arc or spline, then select a plane or face.",
+            );
         });
     }
     icons.cursor(ui, origin, [c6, 22.0]);
@@ -337,9 +375,11 @@ pub(crate) fn constrain_controls(
     );
     if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
         ui.tooltip(|| {
-            ui.text("Smooth (G2)");
+            tip_text(
+                ui,"Smooth (G2)");
             ui.separator();
-            ui.text(
+            tip_text(
+                ui,
                 "Creates a curvature continuous (G2) condition between a 3D spline and a connected curve.",
             );
         });

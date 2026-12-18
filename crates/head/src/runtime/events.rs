@@ -21,7 +21,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.exit_requested = true;
                 continue;
             }
-            if self.try_route_key_event(event) || self.try_route_drawing_pointer_event(event) {
+            if self.try_route_key_event(event)
+                || self.try_route_drawing_pointer_event(event)
+                || self.try_route_sketch3d_pointer_event(event)
+            {
                 continue;
             }
             gui_events.extend(input_routing::viewport_event_to_gui(event));
@@ -215,6 +218,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.drawing_canvas.active_panel().is_some()
             || self.assembly_viewport.active_panel().is_some()
             || self.shell.active_assembly_panel().is_some()
+            || self.sketch3d_panels.active_panel().is_some()
+            || self.shell.active_sketch3d_panel().is_some()
     }
 
     fn submit_repl_line(&mut self, line: &str) {
@@ -257,6 +262,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let _ = self.cancel_assembly_panel();
             return;
         }
+        if self.cancel_sketch3d_panel() {
+            return;
+        }
         let res = self.workspace.escape_command_line();
         self.shell.close_property_panel();
         self.status_message = if res.prompt.is_empty() {
@@ -284,6 +292,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         field_id: &str,
         value: oblikovati_command_core::PanelValue,
     ) {
+        if self.apply_sketch3d_field_edit(field_id, value.clone()) {
+            return;
+        }
         let res = self.workspace.edit_active_tool_field(field_id, value);
         if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
             self.shell.update_property_panel(spec);
@@ -301,6 +312,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn commit_panel_tool(&mut self, keep_open: bool) {
         if self.assembly_viewport.active_panel().is_some() {
             let _ = self.commit_assembly_panel(keep_open);
+            return;
+        }
+        if self.sketch3d_panels.active_panel().is_some() {
+            let _ = self.commit_sketch3d_panel(keep_open);
             return;
         }
         match self.workspace.commit_active_tool(keep_open) {
@@ -422,10 +437,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ///
     /// # Example
     /// ```no_run
-    /// # use oblikovati_head::runtime::DesktopRuntime;
-    /// # use oblikovati_workspace::MemoryDocumentFiles;
-    /// let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
-    /// let _idx = rt.start_sketch_on_plane("XY");
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap(); let _ = rt.start_sketch_on_plane("XY");
     /// ```
     pub fn start_sketch_on_plane(&mut self, plane: &str) -> Result<i64, String> {
         let req = serde_json::to_vec(&oblikovati_api::wire::CreateSketchArgs {

@@ -50,6 +50,7 @@ pub(crate) fn dispatch_wayland_pointer(
 ) -> Result<(), String> {
     wayland_move_to(action.label(), position)?;
     let (btn, repeats) = match action {
+        PointerAction::Hover => ("", 0),
         PointerAction::Click => ("0xC0", 1),
         PointerAction::DoubleClick => ("0xC0", 2),
         PointerAction::RightClick => ("0xC1", 1),

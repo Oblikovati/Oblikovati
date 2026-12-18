@@ -32,6 +32,7 @@ pub(crate) fn draw_silhouette_dialog(
         .opened(&mut open)
         .flags(flags)
         .build(|| {
+            crate::accessibility::record_dialog(ui, SILHOUETTE_DIALOG_TITLE);
             ui.text("Selection");
             draw_selector_row(
                 ui,
@@ -68,13 +69,13 @@ pub(crate) fn draw_silhouette_dialog(
                 actions,
             );
             let mut straight = sil.exclude_straight_faces;
-            if ui.checkbox("Exclude straight faces", &mut straight) {
+            if crate::accessibility::checkbox(ui, "Exclude straight faces", &mut straight, true) {
                 actions.push(GuiShellAction::SpatialSketch(
                     GuiSpatialSketchAction::ToggleSilhouetteExcludeStraight,
                 ));
             }
             let mut internal = sil.exclude_internal_faces;
-            if ui.checkbox("Exclude internal faces", &mut internal) {
+            if crate::accessibility::checkbox(ui, "Exclude internal faces", &mut internal, true) {
                 actions.push(GuiShellAction::SpatialSketch(
                     GuiSpatialSketchAction::ToggleSilhouetteExcludeInternal,
                 ));
@@ -133,6 +134,7 @@ fn draw_selector_row(
     drop(_active_color);
     ui.same_line();
     ui.text(summary);
+    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::StaticText, summary, true);
 }
 
 fn draw_update_error_modal(ui: &Ui, message: &str, actions: &mut Vec<GuiShellAction>) {
@@ -144,7 +146,9 @@ fn draw_update_error_modal(ui: &Ui, message: &str, actions: &mut Vec<GuiShellAct
     else {
         return;
     };
+    crate::accessibility::record_dialog(ui, SILHOUETTE_ERROR_TITLE);
     ui.text(message);
+    crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::StaticText, message, true);
     ui.separator();
     if crate::widget_abi::button(ui, "Edit##spatial-silhouette-err-edit", [72., 26.]) {
         actions.push(GuiShellAction::SpatialSketch(

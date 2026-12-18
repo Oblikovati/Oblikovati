@@ -32,6 +32,7 @@ public static class ObkWin32Input {
     pub(crate) fn win32_pointer_script(action: PointerAction, pos: [i16; 2]) -> String {
         let (x, y) = (pos[0], pos[1]);
         let body = match action {
+            PointerAction::Hover => "Start-Sleep -Milliseconds 10",
             PointerAction::Click => {
                 "[ObkWin32Input]::mouse_event(2,0,0,0,[UIntPtr]::Zero); Start-Sleep -Milliseconds 35; [ObkWin32Input]::mouse_event(4,0,0,0,[UIntPtr]::Zero)"
             }
@@ -193,6 +194,7 @@ public static class ObkWin32Input {
         match keysym {
             0x30..=0x39 | 0x41..=0x5A => Ok(keysym as u8),
             0x61..=0x7A => Ok((keysym - 0x20) as u8),
+            0xFFBE..=0xFFC9 => Ok(0x70 + (keysym - 0xFFBE) as u8),
             other => Err(format!(
                 "Win32 virtual-key code not mapped for keysym {other:#x}"
             )),
@@ -228,6 +230,7 @@ pub(crate) mod macos_scripts {
             "$.kCGMouseButtonLeft",
         );
         match action {
+            PointerAction::Hover => (LEFT.0, LEFT.1, LEFT.2, 0),
             PointerAction::Click => (LEFT.0, LEFT.1, LEFT.2, 1),
             PointerAction::DoubleClick => (LEFT.0, LEFT.1, LEFT.2, 2),
             PointerAction::RightClick => (

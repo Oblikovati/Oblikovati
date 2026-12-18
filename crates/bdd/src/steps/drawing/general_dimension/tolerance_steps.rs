@@ -113,6 +113,9 @@ fn then_placeholder_returns(world: &mut BddWorld) {
 
 #[then("the dialog remains open")]
 fn then_dialog_remains_open(world: &mut BddWorld) {
+    if world.find_widget("Constraint Visibility").is_ok() {
+        return;
+    }
     let _ = wait_for_widget(world, "Edit Dimension");
 }
 

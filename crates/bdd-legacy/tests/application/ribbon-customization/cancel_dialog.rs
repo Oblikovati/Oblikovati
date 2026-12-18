@@ -6,9 +6,6 @@ use super::*;
 #[when("the user clicks Cancel")]
 #[when("the user clicks Cancel without applying the changes")]
 pub(super) fn cancel_customization(world: &mut ApplicationWorld) {
-    if super::super::sketch3d_intersection_curve::handle_cancel(world) {
-        return;
-    }
     for title in [
         "Move could not be completed",
         "Silhouette Curve Update Error",

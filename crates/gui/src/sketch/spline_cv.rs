@@ -160,22 +160,25 @@ fn draw_properties_dialog(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<Gu
             ui.text("Line Type: Default");
             ui.text("Line Weight: Default");
             let mut scale = false;
-            ui.checkbox("Scale", &mut scale);
+            let _ = crate::accessibility::checkbox(ui, "Scale", &mut scale, true);
             ui.same_line();
             let _dis = ui.begin_disabled(true);
             let mut val = "1.00".to_owned();
             ui.set_next_item_width(80.);
             ui.input_text("##scale-val", &mut val).build();
+            crate::accessibility::record_input(ui, "Scale value", false);
             drop(_dis);
             ui.separator();
-            if ui.button("OK") || ui.button("Cancel") {
+            if crate::widget_abi::button(ui, "OK", [64., 24.])
+                || crate::widget_abi::button(ui, "Cancel", [64., 24.])
+            {
                 actions.push(GuiShellAction::SketchSpline(
                     GuiSplineAction::CloseProperties,
                 ));
             }
             ui.same_line();
             let _dis_apply = ui.begin_disabled(true);
-            let _ = ui.button("Apply");
+            let _ = crate::widget_abi::button(ui, "Apply", [64., 24.]);
         });
     if !open {
         actions.push(GuiShellAction::SketchSpline(

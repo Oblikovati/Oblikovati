@@ -92,6 +92,7 @@ pub fn named_key_keysym(name: &str) -> Result<u32, String> {
         "shift" => Ok(KEYSYM_SHIFT_L),
         "ctrl" | "control" => Ok(KEYSYM_CONTROL_L),
         "alt" => Ok(KEYSYM_ALT_L),
+        other if is_function_key_name(other) => function_key_keysym(other),
         other if other.chars().count() == 1 => {
             let ch = other
                 .chars()
@@ -103,7 +104,36 @@ pub fn named_key_keysym(name: &str) -> Result<u32, String> {
     }
 }
 
+fn is_function_key_name(lower: &str) -> bool {
+    lower
+        .strip_prefix('f')
+        .and_then(|n| n.parse::<u32>().ok())
+        .is_some_and(|n| (1..=12).contains(&n))
+}
+
+fn function_key_keysym(lower: &str) -> Result<u32, String> {
+    let idx = lower
+        .strip_prefix('f')
+        .and_then(|n| n.parse::<u32>().ok())
+        .filter(|n| (1..=12).contains(n))
+        .ok_or_else(|| format!("function key {lower:?}: expected F1..F12"))?;
+    Ok(0xFFBE + (idx - 1))
+}
+
 impl NativeOsInput {
+    /// Move the OS pointer to screen coordinates `[x, y]` through X11 XTest without clicking.
+    #[cfg(target_os = "linux")]
+    pub fn x11_hover(ledger: &mut InputProvenanceLedger, position: [i16; 2]) -> Result<(), String> {
+        use x11rb::connection::Connection;
+        let (conn, screen) = x11_connect()?;
+        let root = conn.setup().roots[screen].root;
+        xtest_move(&conn, root, position)?;
+        ledger.record(
+            format!("x11_hover({},{})", position[0], position[1]),
+            InputChannelProvenance::NativeOsX11XTest,
+        )
+    }
+
     /// Send a real left double-click at screen coordinates `[x, y]` through X11 XTest.
     ///
     /// # Example
@@ -215,6 +245,7 @@ impl NativeOsInput {
         use x11rb::connection::Connection;
         let (conn, screen) = x11_connect()?;
         let root = conn.setup().roots[screen].root;
+        focus_x11_oblikovati(&conn, root)?;
         let mod_codes = resolve_keycodes(&conn, modifiers)?;
         let main_code = resolve_keycode(&conn, keysym)?;
         send_key_sequence(&conn, root, &mod_codes, main_code)?;
@@ -237,6 +268,7 @@ impl NativeOsInput {
         use x11rb::connection::Connection;
         let (conn, screen) = x11_connect()?;
         let root = conn.setup().roots[screen].root;
+        focus_x11_oblikovati(&conn, root)?;
         let shift_code = resolve_keycode(&conn, KEYSYM_SHIFT_L)?;
         for ch in text.chars() {
             let (sym, shifted) = ascii_to_keysym(ch)?;
@@ -249,6 +281,19 @@ impl NativeOsInput {
             InputChannelProvenance::NativeOsX11XTest,
         )
     }
+}
+
+#[cfg(target_os = "linux")]
+fn focus_x11_oblikovati(
+    conn: &x11rb::rust_connection::RustConnection,
+    root: u32,
+) -> Result<(), String> {
+    use x11rb::protocol::xproto::{ConnectionExt as _, InputFocus};
+    let atoms = crate::input::X11Atoms::intern(conn)?;
+    if let Some(win) = crate::input::find_matching_window(conn, root, u32::MAX, &atoms)? {
+        let _ = conn.set_input_focus(InputFocus::PARENT, win.window_id, 0_u32);
+    }
+    Ok(())
 }
 
 #[cfg(target_os = "linux")]

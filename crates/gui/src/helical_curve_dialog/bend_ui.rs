@@ -25,6 +25,7 @@ pub(crate) fn draw_bend_palette(
         .opened(&mut open)
         .flags(flags)
         .build(|| {
+            crate::accessibility::record_dialog(ui, BEND_PALETTE_WINDOW);
             let mut buf = line.bend_radius_text.clone();
             ui.set_next_item_width(104.0);
             if ui.input_text("##bend-radius", &mut buf).build() {
@@ -32,6 +33,7 @@ pub(crate) fn draw_bend_palette(
                     GuiSpatialSketchAction::SetBendRadiusText(buf),
                 ));
             }
+            crate::accessibility::record_input(ui, "Bend Radius", true);
             ui.same_line();
             let _eq_color = line.bend_equal.then(|| {
                 let active = ui.style_color(StyleColor::ButtonActive);
