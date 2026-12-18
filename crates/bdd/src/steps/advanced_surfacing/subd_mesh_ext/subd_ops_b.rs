@@ -6,6 +6,7 @@ use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_healthy, assert_model_tree_active, click_ui, ensure_cv_curve, ensure_live_part,
     ensure_subd_body, ensure_surface_patch, set_live_symmetry, set_viewport_orientation,
 };
+use crate::steps::advanced_surfacing::shared::create_nurbs_primitive;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
@@ -44,7 +45,7 @@ fn then_end_cvs_not_moved(world: &mut BddWorld) {
 
 #[when("I create a subdivision cube primitive")]
 fn when_create_subd_cube_primitive(world: &mut BddWorld) {
-    ensure_subd_body(world, "SubDAction");
+    create_nurbs_primitive(world, "cube", "SubDCube1");
 }
 
 #[then("a subdivision body with a cube cage and a smooth limit surface is created")]

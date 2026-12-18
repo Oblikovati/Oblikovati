@@ -5,13 +5,11 @@ use crate::{
     a11y::{collect_accessible_text, find_widget_by_name},
     world::BddWorld,
 };
-#[cfg(not(target_os = "linux"))]
-use oblikovati_api::wire::PressKeyArgs;
 use oblikovati_api::{
     json::{EmptyObject, JsonValue},
     wire::{
         AddFeatureArgs, BodyRangeBoxArgs, CommandLineResult, CreateDocumentArgs,
-        ExecuteCommandArgs, FeatureInfo, SubmitCommandLineArgs,
+        ExecuteCommandArgs, FeatureInfo, RenameFeatureArgs, SubmitCommandLineArgs,
     },
 };
 use serde_json::{Value, json};
@@ -109,20 +107,69 @@ pub(crate) fn submit_line_raw(world: &mut BddWorld, line: &str) -> CommandLineRe
         .unwrap_or_else(|e| panic!("commands.submit_line({line:?}) transport failed: {e}"))
 }
 
-/// Create a unit surfacing/freeform primitive in the active Part document.
-pub(crate) fn create_nurbs_primitive(world: &mut BddWorld, kind: &str, _name: &str) {
-    let (wire_kind, payload) = match kind.trim().to_ascii_lowercase().as_str() {
+/// Primitive kinds the live host implements, as `(accepted aliases, wire kind)`.
+const SUPPORTED_PRIMITIVES: &str =
+    "cube|box -> freeformBox, sphere|ball|quadball -> freeformQuadBall, plane -> freeformPlane";
+
+/// Map a scenario primitive `kind` to its `features.add` kind and payload, panicking on kinds the
+/// host does not implement instead of silently substituting another primitive.
+fn primitive_wire_args(kind: &str) -> (&'static str, Value) {
+    match kind.trim().to_ascii_lowercase().as_str() {
         "cube" | "box" => (
             "freeformBox",
             json!({ "sizeX": "10 cm", "sizeY": "10 cm", "sizeZ": "10 cm" }),
         ),
         "sphere" | "ball" | "quadball" => ("freeformQuadBall", json!({ "radius": "5 cm" })),
-        _ => (
+        "plane" => (
             "freeformPlane",
             json!({ "sizeX": "10 cm", "sizeY": "10 cm" }),
         ),
-    };
-    add_feature(world, wire_kind, payload);
+        _ => panic!(
+            "unsupported surfacing primitive kind {kind:?}: expected one of {SUPPORTED_PRIMITIVES}"
+        ),
+    }
+}
+
+/// Create a unit surfacing/freeform primitive named `name` in the active Part document.
+///
+/// `features.add` for freeform primitives carries no name, so the created feature is renamed
+/// through `features.rename` and the live `model.tree` must then report `name` for its id.
+pub(crate) fn create_nurbs_primitive(world: &mut BddWorld, kind: &str, name: &str) {
+    let (wire_kind, payload) = primitive_wire_args(kind);
+    let reply = add_feature(world, wire_kind, payload);
+    let id = reply["id"].as_u64().unwrap_or_else(|| {
+        panic!("features.add({wire_kind}) reply {reply}: expected a numeric \"id\" field")
+    });
+    rename_feature(world, id, name);
+    assert_feature_named(world, id, name);
+}
+
+/// Rename feature `id` to `name` through the real `features.rename` wire method.
+pub(crate) fn rename_feature(world: &mut BddWorld, id: u64, name: &str) {
+    world
+        .client()
+        .expect("wire client")
+        .features()
+        .rename(&RenameFeatureArgs {
+            id,
+            name: name.into(),
+        })
+        .unwrap_or_else(|e| panic!("features.rename(id {id} -> {name:?}) failed: {e}"));
+}
+
+/// Assert the live `model.tree` reports feature `id` with exactly `name`.
+pub(crate) fn assert_feature_named(world: &BddWorld, id: u64, name: &str) {
+    let features = list_model_features(world);
+    let actual = features
+        .iter()
+        .find(|f| f.id == id)
+        .map(|f| f.name.as_str());
+    assert_eq!(
+        actual,
+        Some(name),
+        "expected model.tree feature id {id} named {name:?}, got {:?}",
+        features.iter().map(|f| (f.id, &f.name)).collect::<Vec<_>>()
+    );
 }
 
 /// Create a 3D NURBS CV curve (`cvCurve`) in the active Part document.
@@ -246,24 +293,9 @@ pub(crate) fn click_ui_widget(world: &mut BddWorld, label: &str) {
         .unwrap_or_else(|e| panic!("click widget {label:?}: {e}"));
 }
 
-/// Send a named key via native OS input on Linux or `view.press_key` elsewhere.
+/// Send a named key via real native OS input (X11/Wayland, Win32, or macOS) on every platform.
 pub(crate) fn send_key(world: &mut BddWorld, key: &str) {
-    #[cfg(target_os = "linux")]
-    {
-        world
-            .tap_key(key)
-            .unwrap_or_else(|e| panic!("tap key {key:?}: {e}"));
-    }
-    #[cfg(not(target_os = "linux"))]
-    {
-        world
-            .client()
-            .expect("wire client")
-            .view()
-            .press_key(&PressKeyArgs {
-                key: key.into(),
-                ..Default::default()
-            })
-            .unwrap_or_else(|e| panic!("view.press_key({key:?}): {e}"));
-    }
+    world
+        .tap_key(key)
+        .unwrap_or_else(|e| panic!("native tap key {key:?}: {e}"));
 }
