@@ -15,9 +15,11 @@ use crate::{
             refresh_drawing_state, wait_for_widget,
         },
         helpers::{right_click_until_widget, sheet_mm_to_screen},
+        state_polling::{poll_state, poll_state_until},
     },
     world::BddWorld,
 };
+use std::time::Duration;
 
 pub(super) const TABLE_CREATE_DIALOG: &str = "Table";
 pub(super) const TABLE_EDITOR_DIALOG: &str = "Table Editor";
@@ -29,6 +31,8 @@ pub(super) const EXPORT_OPTIONS_DIALOG: &str = "Export Options";
 pub(super) const SORT_TABLE_DIALOG: &str = "Sort Table";
 pub(super) const TABLE_ANCHOR_MM: [f64; 2] = [80.0, 220.0];
 pub(super) const TABLE_HIT_MM: [f64; 2] = [110.0, 210.0];
+const TABLE_PLACE_PROMPT: &str = "Click a location on the sheet to place table";
+const TABLE_PLACE_SETTLE: Duration = Duration::from_secs(3);
 
 pub(super) fn click_dialog_button(world: &mut BddWorld, name: &str) {
     crate::steps::drawing::helpers::click_dialog_button_live(world, name);
@@ -128,29 +132,37 @@ pub(super) fn table_count(world: &BddWorld) -> usize {
     list_annotations(world).len()
 }
 
+/// Poll the committed table count until `accept` holds (bounded); return the last count.
+pub(super) fn settled_table_count(world: &BddWorld, accept: impl Fn(usize) -> bool) -> usize {
+    poll_state(world, table_count, |n| accept(*n))
+}
+
 pub(super) fn start_general_table_ribbon(world: &mut BddWorld) {
     ensure_drawing_document(world);
     open_ribbon_tab(world, "Annotate");
     let _ = click_widget_live(world, "General Table");
 }
 
+/// Click `mm` on the sheet once the table tool asks for a location, retrying only while the
+/// placement prompt is still shown, and fail unless the committed table count grows.
+///
+/// Hosted macOS arm64 sometimes delivered the click before the creation dialog closed and the
+/// tool armed placement; the old helper then returned silently with no table (#4301).
 pub(super) fn click_sheet_mm_for_table(world: &mut BddWorld, mm: [f64; 2]) {
     let before = table_count(world);
     let pos = sheet_mm_to_screen(world, mm);
     for _ in 0..4 {
+        let _ = wait_for_widget(world, TABLE_PLACE_PROMPT);
         world
             .click_at(pos)
             .expect("click sheet location to place table");
-        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
-        while std::time::Instant::now() < deadline {
-            if table_count(world) > before {
-                refresh_drawing_state(world);
-                return;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(50));
+        let placed = poll_state_until(world, TABLE_PLACE_SETTLE, table_count, |n| *n > before);
+        if placed > before {
+            refresh_drawing_state(world);
+            return;
         }
     }
-    refresh_drawing_state(world);
+    panic!("placing a table at {mm:?} mm never raised the table count above {before}");
 }
 
 pub(super) fn open_table_editor_live(world: &mut BddWorld) {

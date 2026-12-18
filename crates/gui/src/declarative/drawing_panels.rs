@@ -260,23 +260,31 @@ fn dimension_controls() -> Vec<oblikovati_command_core::PanelControlSpec> {
         panel_choice(
             "precision",
             "Primary Unit",
-            &["0", "0.1", "0.12", "0.123"],
+            DIMENSION_PRECISIONS,
             "0.12",
             false,
         ),
         panel_choice(
             "tolerance",
             "Tolerance Method",
-            &["Default", "Basic", "Reference", "Deviation", "MAX", "MIN"],
+            DIMENSION_TOLERANCE_METHODS,
             "Default",
             false,
         ),
-        oblikovati_command_core::PanelControlSpec::Toggle {
-            id: "hide_value".into(),
-            label: "Hide Dimension Value".into(),
-            checked: false,
-        },
+        hide_dimension_value_toggle(),
     ]
+}
+
+const DIMENSION_PRECISIONS: &[&str] = &["0", "0.1", "0.12", "0.123"];
+const DIMENSION_TOLERANCE_METHODS: &[&str] =
+    &["Default", "Basic", "Reference", "Deviation", "MAX", "MIN"];
+
+fn hide_dimension_value_toggle() -> oblikovati_command_core::PanelControlSpec {
+    oblikovati_command_core::PanelControlSpec::Toggle {
+        id: "hide_value".into(),
+        label: "Hide Dimension Value".into(),
+        checked: false,
+    }
 }
 
 fn table_controls() -> Vec<oblikovati_command_core::PanelControlSpec> {

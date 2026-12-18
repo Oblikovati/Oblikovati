@@ -6,7 +6,7 @@ use oblikovati_api::{Error, wire::*};
 use oblikovati_assembly::{ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS, AssemblyCommandSlice};
 use oblikovati_drawing::{DRAWING_COMMAND_METHODS, DrawingCommandSlice};
 use oblikovati_foundation::DocumentId;
-use oblikovati_parameters::ParameterValue;
+use oblikovati_parameters::{ParameterSheet, ParameterValue};
 use oblikovati_part::EvaluatedPart;
 use std::{collections::BTreeMap, sync::Arc};
 
@@ -266,25 +266,46 @@ fn resolve_drawing_source_params(
     let Some(src) = ws.dependencies().primary_source_of(drawing_id) else {
         return Vec::new();
     };
-    let Some(params) = ws.document(src).and_then(OpenDocument::parameters) else {
-        return Vec::new();
-    };
+    ws.document(src)
+        .and_then(OpenDocument::parameters)
+        .map(scaled_source_params)
+        .unwrap_or_default()
+}
+
+/// Positive numeric source parameters, with `Length` values converted by the source sheet's
+/// `working_scale()` (centimetres per working unit) for drawing-view evaluation.
+pub(super) fn scaled_source_params(
+    params: &ParameterSheet,
+) -> Vec<(String, oblikovati_foundation::Quantity)> {
     let scale = params.units().working_scale();
     params
         .ids()
         .iter()
         .filter_map(|id| params.get(*id))
-        .filter_map(|rec| match &rec.last_good_value {
-            Some(ParameterValue::Numeric(q)) if q.value.is_finite() && q.value > 0.0 => {
-                let mut scaled = *q;
-                if scaled.dimension == oblikovati_foundation::Dimension::Length {
-                    scaled.value *= scale;
-                }
-                Some((rec.name.clone(), scaled))
-            }
-            _ => None,
+        .filter_map(|rec| {
+            let quantity = scaled_positive_quantity(rec.last_good_value.as_ref(), scale)?;
+            Some((rec.name.clone(), quantity))
         })
         .collect()
+}
+
+/// Positive finite numeric parameter value with `Length` converted by the source document's
+/// `working_scale()` so drawing views see centimetre-based kernel lengths.
+fn scaled_positive_quantity(
+    value: Option<&ParameterValue>,
+    scale: f64,
+) -> Option<oblikovati_foundation::Quantity> {
+    let Some(ParameterValue::Numeric(q)) = value else {
+        return None;
+    };
+    if !q.value.is_finite() || q.value <= 0.0 {
+        return None;
+    }
+    let mut scaled = *q;
+    if scaled.dimension == oblikovati_foundation::Dimension::Length {
+        scaled.value *= scale;
+    }
+    Some(scaled)
 }
 
 fn resolve_drawing_source_part(

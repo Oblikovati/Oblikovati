@@ -29,6 +29,7 @@ mod common_relationship_other_half;
 mod common_relationship_placement;
 mod common_relationship_suppression;
 mod common_relationship_visibility;
+mod external_window_focus;
 mod occurrence_browser_tree;
 mod occurrence_enabled;
 mod occurrence_grounding;

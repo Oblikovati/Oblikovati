@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Event routing, GUI event handling, and interactive tool lifecycle methods on [`DesktopRuntime`].
 
+use super::drawing_canvas::drawing_panel_from_shell_action;
 use super::{DesktopRuntime, input_routing};
 use oblikovati_command_core::{RouteDecision, RouterContext};
 use oblikovati_foundation::{Diagnostic, Severity};

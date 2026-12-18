@@ -3,6 +3,8 @@
 //! with zero optional modeling builders.
 
 mod assembly_drawing;
+#[cfg(test)]
+mod assembly_drawing_tests;
 mod commands_camera;
 mod documents;
 mod params_assets;
@@ -18,6 +20,7 @@ mod sketch_shapes;
 mod sketch_transform;
 mod transactions;
 mod updater;
+mod views_args;
 pub(crate) mod views_selection;
 
 use crate::workspace::Workspace;

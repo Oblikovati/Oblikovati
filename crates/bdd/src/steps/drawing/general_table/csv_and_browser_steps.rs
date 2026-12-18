@@ -4,7 +4,7 @@
 use super::{
     SORT_TABLE_DIALOG, TABLE_ANCHOR_MM, TABLE_CREATE_DIALOG, TABLE_EDITOR_DIALOG,
     click_dialog_button, click_sheet_mm_for_table, right_click_browser_table_entry,
-    staged_csv_path, start_general_table_ribbon, table_count,
+    settled_table_count, staged_csv_path, start_general_table_ribbon, table_count,
 };
 use crate::{
     steps::drawing::{
@@ -193,7 +193,11 @@ pub(super) fn given_place_csv_default(world: &mut BddWorld) {
 #[given("the MCAD Software has an unsplit CSV table selected on the drawing sheet")]
 #[given("the MCAD Software has a horizontal CSV table on a drawing sheet")]
 fn given_csv_table_exists(world: &mut BddWorld) {
-    assert!(table_count(world) >= 1);
+    let count = settled_table_count(world, |n| n >= 1);
+    assert!(
+        count >= 1,
+        "expected >= 1 CSV table on the sheet, got {count}"
+    );
 }
 
 #[when("I right-click the table's browser entry")]

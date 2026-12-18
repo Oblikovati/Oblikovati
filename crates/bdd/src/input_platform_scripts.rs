@@ -208,7 +208,7 @@ pub(crate) mod macos_scripts {
     use crate::{
         input_actions::{
             KEYSYM_ALT_L, KEYSYM_BACKSPACE, KEYSYM_CONTROL_L, KEYSYM_DELETE, KEYSYM_ESCAPE,
-            KEYSYM_RETURN, KEYSYM_SHIFT_L, KEYSYM_TAB, interpolate_drag_points,
+            KEYSYM_RETURN, KEYSYM_SHIFT_L, KEYSYM_SUPER_L, KEYSYM_TAB, interpolate_drag_points,
         },
         input_platform::PointerAction,
     };
@@ -295,6 +295,7 @@ pub(crate) mod macos_scripts {
                 KEYSYM_SHIFT_L => 0x0002_0000,
                 KEYSYM_CONTROL_L => 0x0004_0000,
                 KEYSYM_ALT_L => 0x0008_0000,
+                KEYSYM_SUPER_L => 0x0010_0000,
                 other => {
                     return Err(format!(
                         "macOS modifier flag not mapped for keysym {other:#x}"
@@ -418,7 +419,10 @@ pub(crate) mod macos_scripts {
 
 #[cfg(test)]
 mod tests {
-    use super::{macos_scripts::macos_type_text_script, win32_scripts::win32_type_text_script};
+    use super::{
+        macos_scripts::{macos_key_combo_script, macos_type_text_script},
+        win32_scripts::win32_type_text_script,
+    };
 
     #[test]
     fn batched_type_text_scripts_encode_shifted_and_unshifted_characters() {
@@ -429,5 +433,13 @@ mod tests {
         let mac = macos_type_text_script("A1").expect("macOS type_text script");
         assert!(mac.contains("CGEventCreateKeyboardEvent(null,0,true)"));
         assert!(mac.contains("CGEventCreateKeyboardEvent(null,18,true)"));
+    }
+
+    #[test]
+    fn macos_command_w_maps_super_to_the_command_flag() {
+        let script = macos_key_combo_script(&[crate::KEYSYM_SUPER_L], u32::from(b'w'))
+            .expect("macOS Cmd+W script");
+        assert!(script.contains("CGEventCreateKeyboardEvent(null,13,true)"));
+        assert!(script.contains(&format!("CGEventSetFlags(d,{})", 0x0010_0000_u64)));
     }
 }

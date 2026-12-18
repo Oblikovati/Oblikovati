@@ -2,6 +2,7 @@
 //! Wire handlers for `model.{select,selection,clearSelection,deselect}`, `views.*`,
 //! `lighting.addLight`, and `environment.set` served by [`crate::WorkspaceHost`] (#4304).
 
+use super::views_args::{checked_view_index, resolve_view_doc};
 use super::{decode_wire_arguments, encode_wire_reply, ok_reply};
 use crate::{
     selection::{SelectionItem, SelectionKind},
@@ -116,9 +117,12 @@ fn environment_set(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, E
 
 fn model_select(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SelectArgs = decode_wire_arguments(METHOD_MODEL_SELECT, request)?;
-    let doc_id = ws
-        .active_document_id()
-        .ok_or_else(|| Error("model.select: no active document".into()))?;
+    let doc_id = ws.active_document_id().ok_or_else(|| {
+        Error(format!(
+            "model.select refs {:?}: expected an active open document to select in, got none",
+            args.refs.as_deref().unwrap_or_default()
+        ))
+    })?;
     let is_add = args.mode.eq_ignore_ascii_case("add");
     let is_toggle = args.mode.eq_ignore_ascii_case("toggle");
     if !is_add && !is_toggle {
@@ -401,41 +405,12 @@ fn views_delete_named(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>
     ok_reply()
 }
 
-fn resolve_view_doc(ws: &WorkspaceState, raw: u64, method: &str) -> Result<DocumentId, Error> {
-    if raw == 0 {
-        return ws
-            .active_document_id()
-            .ok_or_else(|| Error(format!("{method}: no active document")));
-    }
-    let id = DocumentId::new(raw).map_err(|e| Error(format!("{method}: {e}")))?;
-    ws.document(id)
-        .ok_or_else(|| Error(format!("{method}: document {raw} is not open")))?;
-    Ok(id)
-}
-
 fn ensure_default_view(ws: &mut WorkspaceState, doc_id: DocumentId) {
     let entry = ws.view_studio.view_names.entry(doc_id).or_default();
     if entry.is_empty() {
         entry.push("View 1".to_owned());
         ws.view_studio.active_view_index.insert(doc_id, 0);
     }
-}
-
-fn checked_view_index(
-    ws: &WorkspaceState,
-    doc_id: DocumentId,
-    index: i64,
-    method: &str,
-) -> Result<usize, Error> {
-    let count = ws.view_studio.view_names.get(&doc_id).map_or(0, Vec::len);
-    let idx = usize::try_from(index)
-        .map_err(|_| Error(format!("{method}: view index {index} out of range")))?;
-    if idx >= count {
-        return Err(Error(format!(
-            "{method}: view index {index} out of range (count {count})"
-        )));
-    }
-    Ok(idx)
 }
 
 fn build_views_list(ws: &WorkspaceState, doc_id: DocumentId) -> ListViewsResult {
