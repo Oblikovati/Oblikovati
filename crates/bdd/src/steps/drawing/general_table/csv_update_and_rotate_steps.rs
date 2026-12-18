@@ -9,7 +9,7 @@ use super::{
         sheet_shows_b_before_a, sort_item_descending_and_confirm,
     },
     open_table_editor_live, right_click_browser_table_entry, right_click_editor_row_selector,
-    start_general_table_ribbon,
+    settled_table_count, start_general_table_ribbon,
     steps::click_apply,
     table_count,
 };
@@ -188,7 +188,11 @@ fn given_insert_blank_first_table(world: &mut BddWorld) {
 #[given("the MCAD Software has two tables on a sheet referencing the same CSV source")]
 #[given("one table has an accepted blank row between source rows A, 10 and B, 20")]
 fn given_two_csv_tables_verified(world: &mut BddWorld) {
-    assert_eq!(table_count(world), 2);
+    let count = settled_table_count(world, |n| n == 2);
+    assert_eq!(
+        count, 2,
+        "expected exactly 2 CSV tables on the sheet, got {count}"
+    );
 }
 
 #[when("the CSV source gains a row D, 40")]

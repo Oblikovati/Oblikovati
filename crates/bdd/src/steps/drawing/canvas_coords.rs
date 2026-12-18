@@ -77,18 +77,13 @@ pub(crate) fn sheet_mm_to_screen(world: &BddWorld, mm: [f64; 2]) -> [i16; 2] {
     [x.round() as i16, y.round() as i16]
 }
 
+/// How long one canvas click may take to surface its widget before the click is retried.
+/// 600 ms was too short for hosted macOS arm64: a slow-but-registered pick was clicked again,
+/// so the dimension tool saw a duplicate pick (#4301).
+const CLICK_SETTLE_WINDOW: Duration = Duration::from_millis(1500);
+
 fn poll_any_widget_briefly(world: &BddWorld, expected_widgets: &[&str]) -> bool {
-    let deadline = Instant::now() + Duration::from_millis(600);
-    while Instant::now() < deadline {
-        if expected_widgets
-            .iter()
-            .any(|w| world.find_widget(w).is_ok())
-        {
-            return true;
-        }
-        std::thread::sleep(POLL_INTERVAL);
-    }
-    false
+    first_widget_within(world, expected_widgets, CLICK_SETTLE_WINDOW).is_some()
 }
 
 /// Left-click screen point `pos` until any widget in `expected` appears (retries on slow frames).
@@ -116,4 +111,38 @@ pub(crate) fn right_click_until_widget(world: &mut BddWorld, pos: [i16; 2], expe
             return;
         }
     }
+}
+
+/// Click accessible widget `query` until any widget in `expected` appears, then return the
+/// first match; panics with the expected names when none appear after bounded retries.
+///
+/// Slow hosted runners (macOS arm64, Linux `hash:1/4`) sometimes drop the first ribbon click
+/// while the tab switch is still repainting, so a single click is not enough evidence (#4301).
+pub(crate) fn click_widget_until_any_widget(
+    world: &mut BddWorld,
+    query: &str,
+    expected: &[&str],
+) -> String {
+    for _ in 0..4 {
+        if world.find_widget(query).is_ok() {
+            world
+                .click_widget(query)
+                .unwrap_or_else(|e| panic!("click accessible widget {query:?}: {e}"));
+        }
+        if let Some(found) = first_widget_within(world, expected, CLICK_SETTLE_WINDOW) {
+            return found.to_owned();
+        }
+    }
+    panic!("clicking {query:?} 4 times never showed any of {expected:?}");
+}
+
+fn first_widget_within<'a>(world: &BddWorld, names: &[&'a str], wait: Duration) -> Option<&'a str> {
+    let deadline = Instant::now() + wait;
+    while Instant::now() < deadline {
+        if let Some(found) = names.iter().find(|w| world.find_widget(w).is_ok()) {
+            return Some(found);
+        }
+        std::thread::sleep(POLL_INTERVAL);
+    }
+    None
 }

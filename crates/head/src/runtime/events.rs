@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Event routing, GUI event handling, and interactive tool lifecycle methods on [`DesktopRuntime`].
 
+use super::drawing_canvas::drawing_panel_from_shell_action;
 use super::{DesktopRuntime, input_routing};
 use oblikovati_command_core::{RouteDecision, RouterContext, ToolLaunchMode};
 use oblikovati_foundation::{Diagnostic, Severity};
 use oblikovati_gui::{
-    DeclarativeGuiEvent, DrawingPanelKind, GuiInputEvent, GuiOriginPlaneKind, GuiShellAction,
-    PropertyPanelEvent,
+    DeclarativeGuiEvent, GuiInputEvent, GuiOriginPlaneKind, GuiShellAction, PropertyPanelEvent,
 };
 use oblikovati_viewport::{
     ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers, ViewportPhysicalKey,
@@ -466,23 +466,6 @@ fn sketch_plane_from_shell_action(action: &GuiShellAction) -> Option<String> {
             origin_plane: Some(origin),
             ..
         } => Some(origin_plane_name(*origin).to_owned()),
-        _ => None,
-    }
-}
-
-fn drawing_panel_from_shell_action(action: &GuiShellAction) -> Option<DrawingPanelKind> {
-    match action {
-        GuiShellAction::CreateDrawingBaseView(_) => Some(DrawingPanelKind::BaseView),
-        GuiShellAction::CreateDrawingProjectedViews(_) => Some(DrawingPanelKind::ProjectedView),
-        GuiShellAction::CreateDrawingAuxiliaryView(_) => Some(DrawingPanelKind::AuxiliaryView),
-        GuiShellAction::CreateDrawingDetailView(_) => Some(DrawingPanelKind::DetailView),
-        GuiShellAction::DrawingSection(_) => Some(DrawingPanelKind::SectionView),
-        GuiShellAction::DrawingBreak(_) => Some(DrawingPanelKind::BreakView),
-        GuiShellAction::DrawingBreakOut(_) => Some(DrawingPanelKind::BreakOutView),
-        GuiShellAction::DrawingSlice(_) => Some(DrawingPanelKind::SliceView),
-        GuiShellAction::DrawingOverlay(_) => Some(DrawingPanelKind::OverlayView),
-        GuiShellAction::DrawingSheet(_) => Some(DrawingPanelKind::Sheet),
-        GuiShellAction::DrawingDimension(_) => Some(DrawingPanelKind::Dimension),
         _ => None,
     }
 }
