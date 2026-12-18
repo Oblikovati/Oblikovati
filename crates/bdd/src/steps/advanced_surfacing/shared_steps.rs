@@ -25,6 +25,21 @@ fn given_part_doc_open(world: &mut BddWorld) {
     ensure_part_doc(world);
 }
 
+#[given("the viewport pointer is idle")]
+fn given_viewport_pointer_idle(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return crate::steps::sketch3d::common_steps::given_viewport_pointer_is_idle(world);
+    }
+    ensure_part_doc(world);
+    let sel = world
+        .client()
+        .expect("wire client")
+        .model()
+        .clear_selection()
+        .expect("model.clear_selection");
+    assert_eq!(sel.count, 0, "expected idle pointer with empty selection");
+}
+
 #[given("a closed shell")]
 fn given_closed_shell(world: &mut BddWorld) {
     create_nurbs_primitive(world, "cube", "ClosedShell1");

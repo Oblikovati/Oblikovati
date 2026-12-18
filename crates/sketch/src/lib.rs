@@ -83,7 +83,7 @@ mod feature {
     }
 }
 
-// --- Clean Bounded-Context Public Facade (35 items <= 35 ceiling) ---
+// --- Clean Bounded-Context Public Facade (36 items <= 36 ceiling) ---
 pub use codec::{LegacySketchCandidate, RestoredDocumentSketches, SketchCodec};
 pub use document_sketch::{
     DocumentSketchId, DocumentSketches, PlacedSketch, SketchAxisResolver, SketchFrameOrigin,
@@ -97,7 +97,9 @@ pub use sketch::{
     OwnedSketchGeometry, Sketch2D, SketchEntityId, SketchError, SketchPlane, SketchPlaneOptions,
     SketchPlaneRecipe, SketchPoint2D,
 };
-pub use slices::{SketchConstraintKind, SketchConstraintSlice, SketchToolKind, SketchToolSlice};
+pub use slices::{
+    SketchConstraintKind, SketchConstraintSlice, SketchToolKind, SketchToolSlice, SketchWireSession,
+};
 pub use spatial_sketch::SpatialSketch as Sketch3D;
 
 /// Transitional Strangler-Fig bridge for staying legacy crates (`model`, `persistence`,

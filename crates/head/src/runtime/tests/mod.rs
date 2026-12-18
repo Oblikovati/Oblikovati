@@ -9,10 +9,12 @@ mod camera_tests;
 mod drawing_canvas_tests;
 mod drawing_shell_action_tests;
 mod express_producer_tests;
+mod hud_keys_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod native_loop_tests;
 mod part_panels_tests;
 mod sketch3d_panels_tests;
+mod sketch_panels_tests;
 mod surfacing_panel_tests;
 mod updater_wire_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]

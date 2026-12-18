@@ -22,26 +22,21 @@ fn given_no_command_or_modal_dialog_active(world: &mut BddWorld) {
     assert_command_idle(world);
 }
 
-#[given("the viewport pointer is idle")]
 #[when("the viewport pointer is idle")]
-fn given_viewport_pointer_is_idle(world: &mut BddWorld) {
+pub(crate) fn given_viewport_pointer_is_idle(world: &mut BddWorld) {
     assert!(world.app().is_ok(), "expected running live app");
 }
 
-#[given("no sketch command is active and geometric constraint glyphs are hidden")]
 #[when("no sketch command is active and geometric constraint glyphs are hidden")]
-#[given("geometric constraint glyphs are hidden and no sketch command is active")]
 #[when("geometric constraint glyphs are hidden and no sketch command is active")]
-fn given_no_sketch_command_and_glyphs_hidden(world: &mut BddWorld) {
+pub(crate) fn given_no_sketch_command_and_glyphs_hidden(world: &mut BddWorld) {
     given_no_command_or_modal_dialog_active(world);
     tap_key_live(world, "F9");
 }
 
-#[given("no sketch command is active and geometric constraint glyphs are shown")]
 #[when("no sketch command is active and geometric constraint glyphs are shown")]
-#[given("geometric constraint glyphs are shown and no sketch command is active")]
 #[when("geometric constraint glyphs are shown and no sketch command is active")]
-fn given_no_sketch_command_and_glyphs_shown(world: &mut BddWorld) {
+pub(crate) fn given_no_sketch_command_and_glyphs_shown(world: &mut BddWorld) {
     given_no_command_or_modal_dialog_active(world);
     tap_key_live(world, "F8");
 }
@@ -73,16 +68,12 @@ fn when_press_ctrl_z(world: &mut BddWorld) {
         .expect("press Ctrl+Z");
 }
 
-#[when("the user presses F8")]
-#[when("the user presses F8 to show all constraints")]
-fn when_press_f8(world: &mut BddWorld) {
+pub(crate) fn when_press_f8(world: &mut BddWorld) {
     tap_key_live(world, "F8");
 }
 
-#[when("the user presses F9")]
-#[given("geometric constraint glyphs are hidden with F9")]
 #[when("geometric constraint glyphs are hidden with F9")]
-fn when_press_f9(world: &mut BddWorld) {
+pub(crate) fn when_press_f9(world: &mut BddWorld) {
     tap_key_live(world, "F9");
 }
 
@@ -97,14 +88,8 @@ fn when_click_apply_btn(world: &mut BddWorld) {
     world.click_widget("Apply").expect("click Apply");
 }
 
-#[when("the user clicks Done")]
-fn when_click_done_btn(world: &mut BddWorld) {
+pub(crate) fn when_click_done_btn(world: &mut BddWorld) {
     world.click_widget("Done").expect("click Done");
-}
-
-#[when("the user clicks Edit")]
-fn when_click_edit_btn(world: &mut BddWorld) {
-    world.click_widget("Edit").expect("click Edit");
 }
 
 #[then("Apply is disabled")]
@@ -140,35 +125,28 @@ fn then_pick_cue_identifies_specific(world: &mut BddWorld, cue: String) {
 #[then("the viewport shows a distinct selected state")]
 #[then("the solid face is highlighted green beneath the cue")]
 #[then("the arc curve is selected in blue and its center marker returns to its ordinary color")]
-#[then("the constraint glyphs are hidden")]
-#[then("geometric constraint glyphs are hidden")]
-fn then_viewport_shows_selected_or_contextual_toolbar(world: &mut BddWorld) {
+pub(crate) fn then_viewport_shows_selected_or_contextual_toolbar(world: &mut BddWorld) {
     capture_and_verify_vulkan_frame(world, "sketch3d-selected-state");
 }
 
 #[then("the file picker closes")]
-#[then("no dialog opens")]
-fn then_file_picker_or_dialog_absent(world: &mut BddWorld) {
+pub(crate) fn then_file_picker_or_dialog_absent(world: &mut BddWorld) {
     super::shared_live::assert_widget_absent(world, "File name");
 }
 
-#[then("the selection is empty")]
-#[then("no sketch object is selected")]
 #[given("no sketch object is selected")]
-fn then_sketch3d_selection_empty(world: &mut BddWorld) {
+pub(crate) fn then_sketch3d_selection_empty(world: &mut BddWorld) {
     capture_and_verify_vulkan_frame(world, "sketch3d-empty-selection");
 }
 
 #[given("the spline curve is the only selected object")]
 #[when("the spline curve is the only selected object")]
 #[when("the user clicks the spline body without a modifier")]
-#[given("no sketch command is active and the handle is the only selected object")]
-fn given_or_when_click_spline_body_or_handle(world: &mut BddWorld) {
+pub(crate) fn given_or_when_click_spline_body_or_handle(world: &mut BddWorld) {
     super::shared_live::click_viewport_offset(world, 0, 0);
 }
 
-#[then("the arc remains in place")]
-fn then_arc_remains_in_place_3d(world: &mut BddWorld) {
+pub(crate) fn then_arc_remains_in_place_3d(world: &mut BddWorld) {
     let sid = current_sketch3d(world);
     assert!(!ids_of_kind(world, sid, SKETCH3_D_ENTITY_ARC.0.as_ref()).is_empty());
 }
@@ -181,8 +159,7 @@ fn given_arc_center_selected_curve_pickable(world: &mut BddWorld) {
     super::shared_live::click_viewport_offset(world, 20, 0);
 }
 
-#[then("the marking menu offers Construction and Display Curvature")]
-fn then_marking_menu_construction_and_curvature(world: &mut BddWorld) {
+pub(crate) fn then_marking_menu_construction_and_curvature(world: &mut BddWorld) {
     assert_accessible_contains(world, "Construction");
     assert_accessible_contains(world, "Display Curvature");
 }

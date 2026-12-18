@@ -290,8 +290,7 @@ pub(super) fn drag_viewport(world: &mut BddWorld) {
         .expect("drag in viewport");
 }
 
-#[given("the MCAD Software is running")]
-fn given_mcad_software_is_running(world: &mut BddWorld) {
+pub(crate) fn given_mcad_software_is_running(world: &mut BddWorld) {
     if world.app().is_err() {
         world
             .launch_app(&[])
@@ -319,14 +318,4 @@ fn given_mcad_has_part_document_open(world: &mut BddWorld) {
             .unwrap();
         let _ = open_document_wire(world, &f);
     }
-}
-
-#[given("a writable copy of `fixtures/cad/blank-metric-part.opd` is open")]
-fn given_writable_blank_metric_part_backtick(world: &mut BddWorld) {
-    open_pinned_in_live_window(world, "fixtures/cad/blank-metric-part.opd");
-}
-
-#[given("a writable copy of `fixtures/cad/docking-visible-solid-current.opd` is open")]
-fn given_writable_docking_visible_solid_backtick(world: &mut BddWorld) {
-    open_pinned_in_live_window(world, "fixtures/cad/docking-visible-solid-current.opd");
 }

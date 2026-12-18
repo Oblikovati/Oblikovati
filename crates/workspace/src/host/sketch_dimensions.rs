@@ -67,6 +67,10 @@ fn insert_dimension_constraint(
     let cid = doc.base_mut().reservations_mut().allocate()?;
     let entities = args.entities.as_deref().unwrap_or_default();
     attach_dimension_constraint(&mut geom, cid, param_id, args, entities)?;
+    if args.driven {
+        geom.set_dimension_reference_raw(cid, true)
+            .map_err(sketch_err)?;
+    }
     let index = geom.dimension_parameters().len().saturating_sub(1) as i64;
     doc.replace_sketch_geometry(sketch_id, geom)?;
     Ok(index)

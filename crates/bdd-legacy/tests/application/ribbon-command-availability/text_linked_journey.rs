@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exercise live Text fields against a real dimension, through document save and reopen.
-use super::super::super::sketch::dimension_label_overlap::{
+use super::super::super::dimension_label_overlap::{
     accept_dimension_digits, create_midpoint_dimensions, edit_dimension_with_mouse,
     open_dimension_with_mouse,
 };

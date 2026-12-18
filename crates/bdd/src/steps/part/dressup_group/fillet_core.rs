@@ -13,6 +13,13 @@ use cucumber::{given, then, when};
 
 #[given("a writable copy of `fixtures/cad/docking-visible-solid-current.opd` is open")]
 fn open_visible_solid_for_fillet(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        let _ = crate::steps::shell::open_pinned_in_live_window(
+            world,
+            "fixtures/cad/docking-visible-solid-current.opd",
+        );
+        return;
+    }
     open_part_fixture(world, "fixtures/cad/docking-visible-solid-current.opd");
 }
 

@@ -14,6 +14,7 @@ pub mod customize;
 pub mod drawing_canvas;
 pub mod drawing_panels;
 pub mod engine_host;
+mod engine_host_sketch;
 pub mod icon_bank_cache;
 pub mod model_browser;
 pub mod part_panel_interaction;
@@ -22,7 +23,8 @@ pub mod part_panels;
 pub(crate) mod part_select_other;
 pub mod property_panel;
 pub mod sketch3d_interaction;
-mod sketch3d_panels;
+pub mod sketch3d_panels;
+pub mod sketch_panels;
 pub mod software_update;
 pub mod surfacing_panels;
 
@@ -43,6 +45,9 @@ pub use engine_host::DeclarativeFrameContext;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
 pub use part_panels::{PartPanelInteraction, PartPanelKind};
 pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer};
+pub use sketch_panels::{
+    SketchHudField, SketchPanelInteraction, SketchPanelKind, SketchViewportAction,
+};
 pub use sketch3d_interaction::{
     Sketch3DPanelInteraction, Sketch3DTriadAxis, Sketch3DTriadDrag, Sketch3DViewportAction,
 };
@@ -102,6 +107,7 @@ pub(crate) struct EngineDeclarativeDocks {
     pub(crate) quick_access: DeclarativeQuickAccess,
     pub(crate) ribbon: DeclarativeRibbon,
     pub(crate) customize: DeclarativeCustomize,
+    pub(crate) sketch_panels: SketchPanelInteraction,
     pub(crate) show_key_tips: bool,
     pub(crate) customize_open: bool,
     pub(crate) active_assembly_panel: Option<AssemblyPanelKind>,

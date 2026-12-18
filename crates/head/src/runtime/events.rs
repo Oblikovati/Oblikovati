@@ -2,10 +2,10 @@
 //! Event routing, GUI event handling, and interactive tool lifecycle methods on [`DesktopRuntime`].
 
 use super::{DesktopRuntime, input_routing};
-use oblikovati_command_core::{RouteDecision, RouterContext};
+use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{Diagnostic, Severity};
 use oblikovati_gui::{DeclarativeGuiEvent, GuiInputEvent, PropertyPanelEvent};
-use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportModifiers, ViewportPhysicalKey};
+use oblikovati_viewport::{ViewportEvent, ViewportInput};
 use oblikovati_workspace::DocumentFiles;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -31,7 +31,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(position) = input_routing::left_button_press_position(event) else {
             return false;
         };
-        if self.try_route_drawing_viewport_click(position) {
+        if self.try_route_drawing_viewport_click(position)
+            || self.try_route_sketch_viewport_click(position)
+        {
             return true;
         }
         if self.part_panel.is_active() {
@@ -51,50 +53,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         };
         self.route_physical_key(*key, *modifiers, *pressed)
-    }
-
-    fn route_physical_key(
-        &mut self,
-        key: ViewportPhysicalKey,
-        modifiers: ViewportModifiers,
-        pressed: bool,
-    ) -> bool {
-        let ctx = self.build_router_context();
-        let key_event = input_routing::key_input_event(key, modifiers, pressed);
-        let decision = self.workspace.route_key(&key_event, &ctx);
-        self.apply_key_route_decision(decision)
-    }
-
-    fn build_router_context(&self) -> RouterContext {
-        let mut ctx = RouterContext {
-            modal_text_focus: self.want_text_input,
-            popup_open: self.popup_open,
-            in_canvas_dimension_focus: false,
-            ribbon_keytips_active: self.shell.show_key_tips(),
-            active_tool: None,
-            active_environment: self.workspace.active_environment(),
-        };
-        if let Some(tool) = self.workspace.repl().active_tool() {
-            ctx = ctx.with_active_tool(tool);
-        }
-        ctx
-    }
-
-    fn apply_key_route_decision(&mut self, decision: RouteDecision) -> bool {
-        match decision {
-            RouteDecision::BeginCommandTyping { .. } => self.shell.apply_route_decision(&decision),
-            RouteDecision::InvokeOperation {
-                command_id,
-                pressed: true,
-                ..
-            } => {
-                if let Err(err) = self.start_command(&command_id) {
-                    self.status_message = err;
-                }
-                true
-            }
-            _ => false,
-        }
     }
 
     pub(super) fn handle_gui_event(&mut self, event: &DeclarativeGuiEvent) {
@@ -201,7 +159,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn run_command_or_status(&mut self, id: &str) {
+    pub(super) fn run_command_or_status(&mut self, id: &str) {
         if let Err(err) = self.start_command(id) {
             self.status_message = err;
         }
@@ -223,6 +181,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn has_non_repl_declarative_panel(&self) -> bool {
         self.part_panel.is_active()
+            || self.sketch_panels.active_panel().is_some()
             || self.drawing_canvas.active_panel().is_some()
             || self.assembly_viewport.active_panel().is_some()
             || self.shell.active_assembly_panel().is_some()
@@ -278,6 +237,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn dismiss_active_domain_panel(&mut self) -> bool {
+        if self.try_cancel_doc_or_part_panel() {
+            return true;
+        }
+        if self.sketch_panels.active_panel().is_some() {
+            let _ = self.cancel_sketch_panel();
+            return true;
+        }
+        self.cancel_sketch3d_panel()
+    }
+
+    fn try_cancel_doc_or_part_panel(&mut self) -> bool {
         if self.drawing_canvas.active_panel().is_some() {
             let _ = self.cancel_drawing_panel();
             return true;
@@ -290,7 +260,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let _ = self.cancel_part_panel();
             return true;
         }
-        self.cancel_sketch3d_panel()
+        false
     }
 
     fn handle_property_panel_event(&mut self, event: &PropertyPanelEvent) {
@@ -310,18 +280,39 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn apply_panel_field_change(
-        &mut self,
-        field_id: &str,
-        value: oblikovati_command_core::PanelValue,
-    ) {
+    fn apply_panel_field_change(&mut self, field_id: &str, value: PanelValue) {
         if self.apply_sketch3d_field_edit(field_id, value.clone()) {
             return;
         }
+        let _ = self
+            .shell
+            .property_panel_mut()
+            .edit_field(field_id, value.clone());
+        if self.sketch_panels.active_panel().is_some() {
+            self.sync_sketch_panel_field(field_id, &value);
+            if self.workspace.repl().active_tool().is_none() {
+                return;
+            }
+        }
         if self.part_panel.is_active() && self.workspace.repl().active_tool().is_none() {
-            let _ = self.shell.property_panel_mut().edit_field(field_id, value);
             return;
         }
+        self.forward_repl_field_change(field_id, value);
+    }
+
+    fn sync_sketch_panel_field(&mut self, field_id: &str, value: &PanelValue) {
+        if let PanelValue::Toggle(vis) = value {
+            if field_id == "show_constraints" {
+                let _ = self.set_sketch_constraint_glyphs_visible(*vis);
+            } else if field_id == "show_dof" {
+                let _ = self.set_sketch_dof_glyphs_visible(*vis);
+            }
+        }
+        let formatted = oblikovati_gui::sketch_panels::format_panel_value(value);
+        let _ = self.commit_sketch_hud_field(field_id, &formatted);
+    }
+
+    fn forward_repl_field_change(&mut self, field_id: &str, value: PanelValue) {
         let res = self.workspace.edit_active_tool_field(field_id, value);
         if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
             self.shell.update_property_panel(spec);
@@ -345,6 +336,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let _ = self.commit_assembly_panel(keep_open);
             return;
         }
+        if self.sketch_panels.active_panel().is_some() {
+            self.commit_active_sketch_panel(keep_open);
+            return;
+        }
         if self.sketch3d_panels.active_panel().is_some() {
             let _ = self.commit_sketch3d_panel(keep_open);
             return;
@@ -359,6 +354,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match self.workspace.commit_active_tool(keep_open) {
             Ok(msg) => self.on_panel_commit_ok(msg, keep_open),
             Err(err) => self.on_panel_commit_err(err.to_string()),
+        }
+    }
+
+    pub(super) fn commit_active_sketch_panel(&mut self, keep_open: bool) {
+        let res = if keep_open {
+            self.commit_sketch_panel_with_mode(true)
+        } else {
+            self.commit_sketch_panel()
+        };
+        match res {
+            Ok(_) => {
+                if let Err(err) = self.sync_display_from_workspace() {
+                    self.status_message = err;
+                }
+            }
+            Err(err) => self.on_panel_commit_err(err),
         }
     }
 

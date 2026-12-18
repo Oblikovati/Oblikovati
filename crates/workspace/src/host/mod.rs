@@ -11,9 +11,11 @@ mod params_assets;
 mod part_body;
 mod sketch;
 mod sketch3d;
+mod sketch_brep_projection;
 mod sketch_dimensions;
 mod sketch_drag;
 mod sketch_drag_policy;
+mod sketch_extra;
 mod sketch_placement;
 mod sketch_queries;
 mod sketch_shapes;
@@ -120,24 +122,8 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
     /// ```
     pub fn supported_methods() -> Vec<String> {
         let mut methods = BTreeSet::new();
-        insert_all(&mut methods, documents::METHODS);
-        insert_all(&mut methods, updater::METHODS);
-        insert_all(&mut methods, ParameterWireService::QUERY_METHODS);
-        insert_all(&mut methods, params_assets::MUTATION_METHODS);
-        insert_all(&mut methods, &AssetWireService::QUERY_METHODS);
-        insert_all(&mut methods, &AssetWireService::COMMAND_METHODS);
-        insert_all(&mut methods, &AssetWireService::ASSIGNMENT_METHODS);
-        insert_all(&mut methods, &AssetWireService::COLOR_SCHEME_METHODS);
-        insert_all(&mut methods, sketch::METHODS);
-        insert_all(&mut methods, sketch3d::METHODS);
-        insert_all(&mut methods, part_body::METHODS);
-        insert_all(&mut methods, &ASSEMBLY_COMMAND_METHODS);
-        insert_all(&mut methods, &ASSEMBLY_EXTRA_METHODS);
-        insert_all(&mut methods, &DRAWING_COMMAND_METHODS);
-        insert_all(&mut methods, assembly_drawing::EXTRA_METHODS);
-        insert_all(&mut methods, CATALOG_WIRE_METHODS);
-        methods.insert(REPL_WIRE_METHOD.into());
-        insert_all(&mut methods, commands_camera::METHODS);
+        register_document_and_asset_methods(&mut methods);
+        register_modeling_and_shell_methods(&mut methods);
         insert_all(&mut methods, views_selection::METHODS);
         methods.into_iter().collect()
     }
@@ -150,6 +136,34 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         }
         dispatch_state(&mut ws.state, method, request)
     }
+}
+
+fn register_document_and_asset_methods(methods: &mut BTreeSet<String>) {
+    insert_all(methods, documents::METHODS);
+    insert_all(methods, updater::METHODS);
+    insert_all(methods, ParameterWireService::QUERY_METHODS);
+    insert_all(methods, params_assets::MUTATION_METHODS);
+    insert_all(methods, &AssetWireService::QUERY_METHODS);
+    insert_all(methods, &AssetWireService::COMMAND_METHODS);
+    insert_all(methods, &AssetWireService::ASSIGNMENT_METHODS);
+    insert_all(methods, &AssetWireService::COLOR_SCHEME_METHODS);
+}
+
+fn register_modeling_and_shell_methods(methods: &mut BTreeSet<String>) {
+    insert_all(methods, sketch::METHODS);
+    insert_all(
+        methods,
+        oblikovati_sketch::SketchToolSlice::EXTRA_WIRE_METHODS,
+    );
+    insert_all(methods, sketch3d::METHODS);
+    insert_all(methods, part_body::METHODS);
+    insert_all(methods, &ASSEMBLY_COMMAND_METHODS);
+    insert_all(methods, &ASSEMBLY_EXTRA_METHODS);
+    insert_all(methods, &DRAWING_COMMAND_METHODS);
+    insert_all(methods, assembly_drawing::EXTRA_METHODS);
+    insert_all(methods, CATALOG_WIRE_METHODS);
+    methods.insert(REPL_WIRE_METHOD.into());
+    insert_all(methods, commands_camera::METHODS);
 }
 
 fn dispatch_state(
@@ -165,18 +179,17 @@ fn dispatch_state(
     const HANDLERS: &[Handler] = &[
         params_assets::try_dispatch,
         sketch::try_dispatch,
+        sketch_extra::try_dispatch,
         sketch3d::try_dispatch,
         part_body::try_dispatch,
         assembly_drawing::try_dispatch,
         commands_camera::try_dispatch,
+        views_selection::try_dispatch,
     ];
     for handler in HANDLERS {
         if let Some(res) = handler(ws, method, request) {
             return res;
         }
-    }
-    if let Some(res) = views_selection::try_dispatch(ws, method, request) {
-        return res;
     }
     Err(Error(format!(
         "unsupported workspace wire method {method:?}"

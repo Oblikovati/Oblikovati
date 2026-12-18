@@ -79,6 +79,7 @@ pub struct DrawingBddState {
 #[derive(cucumber::World)]
 #[world(init = Self::new)]
 pub struct BddWorld {
+    pub area: Option<crate::BddArea>,
     pub process: Option<AppProcess>,
     pub checkout_root: PathBuf,
     pub scratch_dir: Option<tempfile::TempDir>,
@@ -116,6 +117,7 @@ impl BddWorld {
         let checkout_root = crate::snapshot::resolve_verified_root()
             .unwrap_or_else(|e| panic!("pinned MCAD-Scenarios snapshot: {e}"));
         Self {
+            area: crate::cucumber_runner::current_active_bdd_area(),
             process: None,
             checkout_root,
             scratch_dir: None,
@@ -126,6 +128,15 @@ impl BddWorld {
             assembly: AssemblyBddState::default(),
             drawing: DrawingBddState::default(),
         }
+    }
+
+    /// Return whether the active scenario belongs to 3D Sketch (`BddArea::Sketch3d`).
+    /// # Example
+    /// ```no_run
+    /// let _ = oblikovati_bdd::BddWorld::new().is_sketch3d();
+    /// ```
+    pub fn is_sketch3d(&self) -> bool {
+        self.area == Some(crate::BddArea::Sketch3d) || self.sketch.active_sketch3d_id.is_some()
     }
 
     /// Require the next `launch_app` call to spawn a fresh process with a new `OBK_CONFIG_DIR`

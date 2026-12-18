@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exercise fraction replacement while a separate live dimension field remains visible.
-use super::super::super::sketch::dimension_label_overlap::create_midpoint_dimensions;
+use super::super::super::dimension_label_overlap::create_midpoint_dimensions;
 use super::*;
 use text_linked_journey::{
     add_default_numeric_text, capture_when_requested, complete_text_placement, expect_scene_text,
