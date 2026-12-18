@@ -18,6 +18,7 @@ mod sketch_shapes;
 mod sketch_transform;
 mod transactions;
 mod updater;
+mod views_args;
 pub(crate) mod views_selection;
 
 use crate::workspace::Workspace;
