@@ -28,10 +28,6 @@ pub struct PortedScenario {
     pub scenario_name: &'static str,
 }
 
-const PORTED_APPLICATION: &[PortedScenario] = &[PortedScenario {
-    feature_rel: "body-properties/body-properties.feature",
-    scenario_name: "Update unavailable physical properties for a solid body",
-}];
 const PORTED_SKETCH: &[PortedScenario] = &[PortedScenario {
     feature_rel: "degrees-of-freedom/scenario.feature",
     scenario_name: "degrees-of-freedom-01 Show indicators on a rectangle",
@@ -118,7 +114,7 @@ impl BddArea {
     pub const fn runs_full_area(self) -> bool {
         matches!(
             self,
-            Self::Drawing | Self::Assembly | Self::Sketch3d | Self::SolidModel
+            Self::Application | Self::Drawing | Self::Assembly | Self::Sketch3d | Self::SolidModel
         )
     }
 
@@ -127,11 +123,11 @@ impl BddArea {
     /// # Example
     /// ```
     /// use oblikovati_bdd::BddArea;
-    /// assert!(!BddArea::Application.ported_scenarios().is_empty());
+    /// assert!(BddArea::Application.ported_scenarios().is_empty());
     /// ```
     pub const fn ported_scenarios(self) -> &'static [PortedScenario] {
         match self {
-            Self::Application => PORTED_APPLICATION,
+            Self::Application => &[],
             Self::Sketch => PORTED_SKETCH,
             Self::SolidModel | Self::Assembly | Self::Drawing | Self::Sketch3d => &[],
             Self::AdvancedSurfacing => PORTED_ADVANCED_SURFACING,

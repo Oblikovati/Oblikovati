@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Black-box Application / Shell Cucumber step modules covering all `application/*` suites (#4307).
+
+mod live_shell;
+pub(super) mod shared;
+
+pub(crate) use live_shell::write_scenario_final_capture;
+pub use live_shell::{
+    capture_and_verify_vulkan_frame, open_document_wire, open_pinned_in_live_window,
+};
+
+mod documents_file_group;
+mod model_browser_group;
+mod ribbon_assets_props_group;
+mod ribbon_custom_group;
+mod ribbon_layout_section_group;
+mod tabs_docking_frame_group;
+mod workspace_viewport_group;

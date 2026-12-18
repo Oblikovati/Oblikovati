@@ -27,6 +27,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.open_part_panel(kind, ToolLaunchMode::Create);
             return true;
         }
+        if let Some(kind) = oblikovati_gui::ShellPanelKind::from_command_id(command_id) {
+            self.open_shell_panel(kind);
+            return true;
+        }
         false
     }
 

@@ -224,8 +224,11 @@ fn commit_drawing_tool(
     if command_id != "Drawing.AddSheet" {
         return Ok(format!("Committed {command_id}"));
     }
-    let name = text_value(values, "name").unwrap_or_else(|| "Sheet".into());
-    let payload = serde_json::to_string(&json!({ "name": name }))
+    let name = text_value(values, "name").unwrap_or_default();
+    let size = choice_value(values, "size")
+        .unwrap_or("a3")
+        .to_ascii_lowercase();
+    let payload = serde_json::to_string(&json!({ "name": name, "size": size }))
         .map_err(|e| WorkspaceError::Codec(e.to_string()))?;
     let (_, _) = state.edit_drawing(doc_id, "Add Drawing Sheet", |doc| {
         DrawingCommandSlice::dispatch_wire(

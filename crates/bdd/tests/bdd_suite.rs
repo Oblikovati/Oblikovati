@@ -309,6 +309,9 @@ mod drawing_features {
 }
 
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+mod application_features;
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 macro_rules! sketch3d_feature_test {
     ($fn_name:ident, $feature:literal) => {
         #[test]

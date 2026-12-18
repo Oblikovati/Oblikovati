@@ -225,6 +225,43 @@ impl<F: DocumentFiles> Workspace<F> {
             .map(crate::CertifiedMovePreview::from_plan)
     }
 
+    /// Update live window frame dimensions reported by `windows.listFrames`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// ws.set_window_frame(1440, 900);
+    /// ```
+    pub fn set_window_frame(&mut self, width: i64, height: i64) {
+        self.state.shell.update_window_frame(width, height);
+    }
+
+    /// Return the current shell status-bar text.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert_eq!(ws.status_text(), "Ready");
+    /// ```
+    pub fn status_text(&self) -> &str {
+        &self.state.shell.status_text
+    }
+
+    /// Update the shell status-bar text reported by `status.getText`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// ws.set_status_text("Applied");
+    /// assert_eq!(ws.status_text(), "Applied");
+    /// ```
+    pub fn set_status_text(&mut self, text: impl Into<String>) {
+        self.state.shell.status_text = text.into();
+    }
+
     pub(crate) fn read_canonical(
         &mut self,
         path: &Path,

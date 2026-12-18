@@ -2,6 +2,8 @@
 //! Non-generic core state owned by [`crate::Workspace`] so wire routing, lifecycle,
 //! selection, preferences, events, and propagation compile once without `<F>` monomorphization.
 
+pub use crate::types::CertifiedMoveScope;
+pub(crate) use crate::types::PendingSketchMovePlan;
 use crate::{
     events::{DomainEvent, DomainEventBus},
     preferences::WorkspacePreferences,
@@ -9,12 +11,12 @@ use crate::{
     propagation::WorkspaceDependencies,
     selection::{SelectionEngine, SelectionItem},
     session::{DocumentSession, OpenDocument, PresentationDocument},
-    types::{CameraState, WorkspaceError},
+    shell_state::ShellHostState,
+    types::{CameraState, WorkspaceError, WorkspaceSessionScalars},
     workspace_catalog::build_command_runtime,
 };
 use oblikovati_api::types::{
-    BASE_ENVIRONMENT, DisplayModeEnum, Environment, ORTHOGRAPHIC_PROJECTION, ProjectionTypeEnum,
-    SHADED_WITH_EDGES_RENDERING, UPDATE_CHANNEL_STABLE, UpdateChannel,
+    DisplayModeEnum, Environment, ORTHOGRAPHIC_PROJECTION, ProjectionTypeEnum,
 };
 use oblikovati_assembly::AssemblyDocument;
 use oblikovati_command_core::{CatalogState, CommandCatalog, CommandRepl, KeyboardRouter};
@@ -22,49 +24,15 @@ use oblikovati_drawing::DrawingDocument;
 use oblikovati_foundation::{Document, DocumentId, DocumentKind, FileIdentity, GuidSource};
 use oblikovati_part::{EvaluatedPart, PartDocument};
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     path::{Path, PathBuf},
     sync::Arc,
 };
-
-pub(crate) type ProducerDigestProvider = Box<dyn FnMut() -> Result<String, String>>;
-
-/// Certification scope achieved by the `#4171` affine + nonlinear drag solver.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum CertifiedMoveScope {
-    /// Exact rational affine KKT optimum with interval-verified rounded residuals.
-    GlobalAffine,
-    /// Nonlinear feasible target reached within tolerance.
-    ExactFeasibleTarget,
-    /// Strict local constrained minimum verified by LICQ, KKT stationarity, and positive reduced Hessian.
-    LocalStrictMinimum { min_reduced_eigenvalue: f64 },
-}
-
-/// Read-only certified sketch move plan stored between `sketch.planMove` and `sketch.commitMove` (#4171).
-#[derive(Clone, Debug)]
-pub(crate) struct PendingSketchMovePlan {
-    pub(crate) doc_id: DocumentId,
-    pub(crate) doc_generation: u64,
-    pub(crate) sketch: oblikovati_sketch::DocumentSketchId,
-    pub(crate) certified: oblikovati_sketch::Sketch2D,
-    pub(crate) changed: bool,
-    pub(crate) scope: CertifiedMoveScope,
-    pub(crate) max_constraint_residual: f64,
-    pub(crate) kkt_residual: f64,
-    pub(crate) tolerance: f64,
-    pub(crate) parameter_updates: Vec<(String, String)>,
-    pub(crate) dimension_changes: Vec<oblikovati_api::wire::SketchMoveDimensionChange>,
-    pub(crate) geometric_changes: Vec<oblikovati_api::wire::SketchMoveGeometricChange>,
-    pub(crate) requires_dim_approval: bool,
-    pub(crate) requires_geom_approval: bool,
-}
 
 /// Non-generic core state backing [`crate::Workspace`].
 pub(crate) struct WorkspaceState {
     pub(crate) project: DesignProject,
     pub(crate) documents: BTreeMap<DocumentId, OpenDocument>,
-    pub(crate) active_document: Option<DocumentId>,
-    pub(crate) next_document_id: u64,
     pub(crate) selection: SelectionEngine,
     pub(crate) preferences: WorkspacePreferences,
     pub(crate) repl: CommandRepl,
@@ -72,18 +40,22 @@ pub(crate) struct WorkspaceState {
     pub(crate) events: DomainEventBus,
     pub(crate) dependencies: WorkspaceDependencies,
     pub(crate) camera: CameraState,
-    pub(crate) camera_projection: ProjectionTypeEnum,
-    pub(crate) document_cameras: BTreeMap<DocumentId, (CameraState, ProjectionTypeEnum)>,
-    pub(crate) display_mode: DisplayModeEnum,
-    pub(crate) shadows: oblikovati_api::wire::ShadowSettings,
-    pub(crate) active_environment: Environment,
-    pub(crate) update_channel: UpdateChannel,
-    pub(crate) express_documents: BTreeSet<DocumentId>,
-    pub(crate) producer_digest_provider: Option<ProducerDigestProvider>,
-    pub(crate) pending_sketch_moves: BTreeMap<String, PendingSketchMovePlan>,
-    pub(crate) next_move_token: u64,
-    pub(crate) sketch_wire_sessions: BTreeMap<DocumentId, oblikovati_sketch::SketchWireSession>,
-    pub(crate) view_studio: crate::host::views_selection::WorkspaceViewStudioState,
+    pub(crate) shell: ShellHostState,
+    pub(crate) session_scalars: WorkspaceSessionScalars,
+}
+
+impl std::ops::Deref for WorkspaceState {
+    type Target = WorkspaceSessionScalars;
+
+    fn deref(&self) -> &Self::Target {
+        &self.session_scalars
+    }
+}
+
+impl std::ops::DerefMut for WorkspaceState {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.session_scalars
+    }
 }
 
 impl WorkspaceState {
@@ -92,8 +64,6 @@ impl WorkspaceState {
         let mut state = Self {
             project: DesignProject::default(),
             documents: BTreeMap::new(),
-            active_document: None,
-            next_document_id: 1,
             selection: SelectionEngine::new(),
             preferences: WorkspacePreferences::default(),
             repl,
@@ -101,18 +71,8 @@ impl WorkspaceState {
             events: DomainEventBus::new(),
             dependencies: WorkspaceDependencies::new(),
             camera: CameraState::default(),
-            camera_projection: ORTHOGRAPHIC_PROJECTION,
-            document_cameras: BTreeMap::new(),
-            display_mode: SHADED_WITH_EDGES_RENDERING,
-            shadows: oblikovati_api::wire::ShadowSettings::default(),
-            active_environment: BASE_ENVIRONMENT,
-            update_channel: UPDATE_CHANNEL_STABLE,
-            express_documents: BTreeSet::new(),
-            producer_digest_provider: None,
-            pending_sketch_moves: BTreeMap::new(),
-            next_move_token: 0,
-            sketch_wire_sessions: BTreeMap::new(),
-            view_studio: Default::default(),
+            shell: ShellHostState::default(),
+            session_scalars: WorkspaceSessionScalars::default(),
         };
         state.sync_catalog_state();
         state
@@ -128,11 +88,12 @@ impl WorkspaceState {
     }
 
     pub(crate) fn sync_catalog_state(&mut self) {
-        self.repl.catalog_mut().set_catalog_state(CatalogState {
+        let state = CatalogState {
             has_active_document: self.active_document.is_some(),
             active_environment: self.active_environment,
             has_selection: !self.selection.items().is_empty(),
-        });
+        };
+        self.repl.catalog_mut().set_catalog_state(state);
     }
 
     pub(crate) fn catalog(&self) -> &CommandCatalog {
@@ -204,8 +165,8 @@ impl WorkspaceState {
 
     fn save_active_camera(&mut self) {
         if let Some(active) = self.active_document {
-            self.document_cameras
-                .insert(active, (self.camera.clone(), self.camera_projection));
+            let entry = (self.camera.clone(), self.camera_projection);
+            self.document_cameras.insert(active, entry);
         }
     }
 

@@ -188,6 +188,18 @@ impl AppProcess {
         self.child.id()
     }
 
+    /// Return the isolated `OBK_CONFIG_DIR` path owned by this process, if allocated.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::{AppProcess, LaunchMode};
+    /// let app = AppProcess::spawn(LaunchMode::LiveWindowTcp, &[]).unwrap();
+    /// let _dir = app.config_dir();
+    /// ```
+    pub fn config_dir(&self) -> Option<&Path> {
+        self._config_dir.as_ref().map(TempDir::path)
+    }
+
     /// Return a typed [`oblikovati_api::client::Client`] bound to this process's wire transport.
     ///
     /// # Example

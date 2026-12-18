@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Unit tests for declarative 3D Sketch tool panel wiring, viewport picks, triad drag, and
-//! Apply/OK commit execution in `DesktopRuntime` (#4303).
+//! Apply/OK + all 17 wire-backed commit variants in `DesktopRuntime` (#4303).
 
 use super::super::DesktopRuntime;
 use oblikovati_command_core::{PanelValue, ToolLaunchMode};
@@ -86,7 +86,6 @@ fn desktop_runtime_routes_sketch3d_picks_triad_drag_and_apply_ok_commit() {
     assert_eq!(rt.end_sketch3d_triad_drag(), Some([3.0, 5.0, 0.0]));
     assert!(rt.sketch3d_triad_drag().is_some_and(|d| !d.active));
 
-    // Apply via PropertyPanelEvent commits while keeping the panel open.
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
         PropertyPanelEvent::FieldChanged {
             field_id: "angle".into(),
@@ -102,7 +101,6 @@ fn desktop_runtime_routes_sketch3d_picks_triad_drag_and_apply_ok_commit() {
     );
     assert!(rt.shell().property_panel().is_open());
 
-    // OK via PropertyPanelEvent commits and closes the panel.
     let _ = rt.handle_sketch3d_viewport_pick("line:11", [2.0, 0.0, 0.0]);
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
     assert_eq!(rt.active_sketch3d_panel(), None);
@@ -136,12 +134,76 @@ fn desktop_runtime_commits_sketch3d_panel_entities_into_active_part_workspace() 
     let _ = rt.step_frame([1280, 800], [1.0, 1.0], 0.016).expect("step");
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
 
+    commit_all_sketch3d_panel_variants(&mut rt);
+
     let req = serde_json::to_vec(&Sketch3DArgs { sketch_index: 0 }).unwrap();
     let raw = rt
         .dispatch_wire(METHOD_SKETCH3_D_ENTITIES, &req, &mut || Err("none".into()))
         .expect("sketch3d.entities");
     let ents: EnumerateEntities3DResult = serde_json::from_slice(&raw).unwrap();
-    assert!(ents.entities.unwrap_or_default().len() >= 3);
+    assert!(ents.entities.unwrap_or_default().len() >= 8);
+}
+
+fn commit_all_sketch3d_panel_variants(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
+    let pts = [
+        ([0.0, 0.0, 0.0], "origin/plane/xy".to_owned()),
+        ([2.0, 0.0, 0.0], "origin/plane/xz".to_owned()),
+        ([2.0, 2.0, 1.0], "origin/plane/yz".to_owned()),
+    ];
+    for kind in [
+        Sketch3DPanelKind::Point,
+        Sketch3DPanelKind::Line,
+        Sketch3DPanelKind::Arc,
+        Sketch3DPanelKind::Circle,
+        Sketch3DPanelKind::Spline,
+        Sketch3DPanelKind::ControlPointSpline,
+        Sketch3DPanelKind::HelicalCurve,
+        Sketch3DPanelKind::EquationCurve,
+        Sketch3DPanelKind::IncludeGeometry,
+        Sketch3DPanelKind::IntersectionCurve,
+        Sketch3DPanelKind::SilhouetteCurve,
+        Sketch3DPanelKind::ProjectToSurface,
+        Sketch3DPanelKind::CurveOnFace,
+    ] {
+        rt.open_sketch3d_panel(kind, ToolLaunchMode::Create);
+        let _ = rt.commit_sketch3d_panel_via_wire(kind, &pts, [0.5, 0.5, 0.0]);
+        let _ = rt.cancel_sketch3d_panel();
+    }
+
+    let line_ids = query_line_entity_ids(rt);
+    if line_ids.len() >= 2 {
+        let entity_picks = [
+            ([0.0, 0.0, 0.0], format!("line:{}", line_ids[0])),
+            ([2.0, 0.0, 0.0], format!("line:{}", line_ids[1])),
+        ];
+        for kind in [
+            Sketch3DPanelKind::Dimension,
+            Sketch3DPanelKind::Transform,
+            Sketch3DPanelKind::SmoothG2,
+            Sketch3DPanelKind::Bend,
+        ] {
+            rt.open_sketch3d_panel(kind, ToolLaunchMode::Create);
+            let _ = rt.commit_sketch3d_panel_via_wire(kind, &entity_picks, [1.0, 0.0, 0.0]);
+            let _ = rt.cancel_sketch3d_panel();
+        }
+    }
+}
+
+fn query_line_entity_ids(rt: &mut DesktopRuntime<MemoryDocumentFiles>) -> Vec<u64> {
+    use oblikovati_api::wire::{
+        EnumerateEntities3DResult, METHOD_SKETCH3_D_ENTITIES, Sketch3DArgs,
+    };
+    let req = serde_json::to_vec(&Sketch3DArgs { sketch_index: 0 }).unwrap();
+    let raw = rt
+        .dispatch_wire(METHOD_SKETCH3_D_ENTITIES, &req, &mut || Err("none".into()))
+        .expect("sketch3d.entities");
+    let ents: EnumerateEntities3DResult = serde_json::from_slice(&raw).unwrap();
+    ents.entities
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|e| e.kind == "line")
+        .map(|e| e.id)
+        .collect()
 }
 
 fn queue_s3d_pick_and_triad_drag(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {

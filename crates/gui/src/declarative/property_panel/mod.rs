@@ -103,6 +103,11 @@ impl GenericPropertyPanel {
         self.open.set_open(true);
     }
 
+    /// Return the currently loaded [`PropertyPanelSpec`], if any.
+    pub fn spec(&self) -> Option<&PropertyPanelSpec> {
+        self.spec.as_ref()
+    }
+
     /// Synchronize the live [`PropertyPanelSpec`] from the owning tool without dropping dock placement.
     ///
     /// # Example

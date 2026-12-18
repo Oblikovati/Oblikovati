@@ -35,6 +35,9 @@ pub fn run_desktop_documents_with_automation(
 ) -> Result<HeadSummary, String> {
     let mut desktop = init_desktop_runtime(documents)?;
     let (mut ctx, wake, _viewport_runtime) = NativeLoopContext::open(&desktop)?;
+    if let Ok(initial_extent) = ctx.view.drawable_extent() {
+        desktop.sync_window_extent(initial_extent);
+    }
     if listen.is_some() {
         ctx.settle_for_capture(&mut desktop)?;
     }
@@ -367,16 +370,15 @@ type PlatformAccessibility = Option<crate::accessibility::windows::WindowsFrameA
 #[cfg(target_os = "macos")]
 type PlatformAccessibility = Option<super::macos_accessibility::MacosFrameAccessibility>;
 
+type NativeViewportParts = (
+    Viewport,
+    PlatformAccessibility,
+    ViewportWake,
+    ViewportRuntime,
+);
+
 #[cfg(target_os = "linux")]
-fn open_native_viewport() -> Result<
-    (
-        Viewport,
-        PlatformAccessibility,
-        ViewportWake,
-        ViewportRuntime,
-    ),
-    String,
-> {
+fn open_native_viewport() -> Result<NativeViewportParts, String> {
     let options = ViewportOptions {
         validation: cfg!(debug_assertions)
             && std::env::var_os("OBLIKOVATI_VULKAN_VALIDATION").as_deref()
@@ -394,15 +396,7 @@ fn open_native_viewport() -> Result<
 }
 
 #[cfg(target_os = "windows")]
-fn open_native_viewport() -> Result<
-    (
-        Viewport,
-        PlatformAccessibility,
-        ViewportWake,
-        ViewportRuntime,
-    ),
-    String,
-> {
+fn open_native_viewport() -> Result<NativeViewportParts, String> {
     let options = ViewportOptions {
         validation: std::env::var_os("OBLIKOVATI_VULKAN_VALIDATION").as_deref()
             == Some(std::ffi::OsStr::new("1")),
@@ -423,15 +417,7 @@ fn open_native_viewport() -> Result<
 }
 
 #[cfg(target_os = "macos")]
-fn open_native_viewport() -> Result<
-    (
-        Viewport,
-        PlatformAccessibility,
-        ViewportWake,
-        ViewportRuntime,
-    ),
-    String,
-> {
+fn open_native_viewport() -> Result<NativeViewportParts, String> {
     let options = ViewportOptions {
         validation: std::env::var_os("OBLIKOVATI_VULKAN_VALIDATION").as_deref()
             == Some(std::ffi::OsStr::new("1")),

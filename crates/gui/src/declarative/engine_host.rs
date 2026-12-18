@@ -6,16 +6,16 @@ use super::{
     BrowserFeatureRow, CatalogCommandSearch, DeclarativeCommandWindow, DeclarativeCustomize,
     DeclarativeGuiEvent, DeclarativeModelBrowser, DeclarativeQuickAccess, DeclarativeRibbon,
     DeclarativeSoftwareUpdate, EngineDeclarativeDocks, GenericPropertyPanel, PartPanelKind,
-    PropertyPanelEvent, SketchPanelInteraction, SoftwareUpdateSnapshot, SurfacingPanelKind,
-    assembly_panels::AssemblyPanelKind, sketch3d_panels::Sketch3DPanelKind,
+    PropertyPanelEvent, ShellPanelInteraction, SketchPanelInteraction, SoftwareUpdateSnapshot,
+    SurfacingPanelKind,
+    assembly_panels::AssemblyPanelKind,
+    engine_host_shell::{build_workspace_commands, sanitize_scale},
+    sketch3d_panels::Sketch3DPanelKind,
 };
-use crate::{
-    GuiAuthoringContext, GuiCommandState, GuiFrameEngine, GuiFrameOutput, GuiFrameRequest,
-    GuiInputEvent,
-};
+use crate::{GuiFrameEngine, GuiFrameOutput, GuiFrameRequest, GuiInputEvent};
 use imgui::{Key, Ui};
 use oblikovati_api::{
-    types::{DOCUMENT_DRAWING, DOCUMENT_PART, DocumentType, RibbonKey},
+    types::{DocumentType, RibbonKey},
     wire::DocumentInfo,
 };
 use oblikovati_command_core::{
@@ -47,6 +47,8 @@ impl EngineDeclarativeDocks {
             sketch_panels: SketchPanelInteraction::default(),
             show_key_tips: false,
             customize_open: false,
+            shell_panels: ShellPanelInteraction::default(),
+            last_committed_shell_spec: None,
             active_assembly_panel: None,
             active_part_panel: None,
             active_sketch3d_panel: None,
@@ -100,6 +102,7 @@ impl EngineDeclarativeDocks {
         events.append(&mut self.pending_events);
         let mut panel_events = Vec::new();
         self.property_panel.draw(ui, None, &mut panel_events);
+        self.sync_shell_panel_events(&panel_events);
         self.sketch_panels.sync_panel_events(&panel_events);
         if !self.property_panel.is_open() {
             self.active_part_panel = None;
@@ -432,45 +435,4 @@ impl GuiFrameEngine {
         };
         self.frame_with_context(&request, Some(ctx))
     }
-}
-
-fn build_workspace_commands(
-    active_document: Option<(u64, DocumentType)>,
-    open_documents: Vec<DocumentInfo>,
-) -> GuiCommandState {
-    let mut commands = GuiCommandState {
-        documents: open_documents,
-        ..GuiCommandState::default()
-    };
-    if let Some((doc_id, doc_type)) = active_document {
-        commands.document = Some(doc_id);
-        commands.document_type = Some(doc_type);
-        commands.authoring = if doc_type == DOCUMENT_PART {
-            GuiAuthoringContext::Part
-        } else {
-            GuiAuthoringContext::OtherDocument
-        };
-        if doc_type == DOCUMENT_DRAWING {
-            commands.drawing_documents.insert(
-                doc_id,
-                oblikovati_model::drawing::DrawingDocument::default(),
-            );
-        }
-    }
-    commands
-}
-
-fn sanitize_scale(scale: [f32; 2]) -> [f32; 2] {
-    [
-        if scale[0].is_finite() && scale[0] > 0.0 {
-            scale[0]
-        } else {
-            1.0
-        },
-        if scale[1].is_finite() && scale[1] > 0.0 {
-            scale[1]
-        } else {
-            1.0
-        },
-    ]
 }

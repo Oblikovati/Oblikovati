@@ -3,7 +3,9 @@
 //! `NativeHeadWindow` + `GuiFrameEngine` desktop loop (`#4326`, `#4315`).
 
 use super::{
-    RuntimeUpdater, updater_wire,
+    RuntimeUpdater,
+    native_shell_surfaces::NativeShellSurfaces,
+    updater_wire,
     wire_server::{AutomationTcpServer, WireRequest, WireResponse},
 };
 use crate::{HeadWindow, ScriptDocumentOwner, window_caller::WindowCaller};
@@ -43,6 +45,7 @@ pub(crate) struct NativeAutomation {
     server: Option<AutomationTcpServer>,
     updater: RuntimeUpdater,
     catalog: oblikovati_command_core::CommandCatalog,
+    shell_surfaces: NativeShellSurfaces,
     auto_update_check: bool,
     startup_update_checked: bool,
 }
@@ -60,6 +63,7 @@ impl NativeAutomation {
             server,
             updater,
             catalog,
+            shell_surfaces: NativeShellSurfaces::load_from_env(),
             auto_update_check,
             startup_update_checked: false,
         })
@@ -167,9 +171,9 @@ impl NativeAutomation {
 
     fn dispatch_one<D: ScriptDocumentOwner>(
         &mut self,
-        window: &mut dyn HeadWindow,
+        win: &mut dyn HeadWindow,
         owner: &mut D,
-        sync_capture: SyncCaptureFn<'_, D>,
+        sync_cap: SyncCaptureFn<'_, D>,
         req: &WireRequest,
         out: &mut DrainRpcOutcome,
     ) -> WireResponse {
@@ -180,27 +184,29 @@ impl NativeAutomation {
         if let Some(reply) = self.try_dispatch_updater(req, &payload, dirty, out) {
             return reply;
         }
-        if let Some(reply) = try_dispatch_sync_capture(req, &payload, window, owner, sync_capture) {
+        if let Some(reply) = try_dispatch_sync_capture(req, &payload, win, owner, sync_cap) {
             return reply;
         }
-        self.dispatch_search_or_caller(req, &payload, dirty, window, owner)
+        self.dispatch_ui_or_owner(req, &payload, dirty, win, owner)
     }
 
-    fn dispatch_search_or_caller<D: ScriptDocumentOwner>(
+    fn dispatch_ui_or_owner<D: ScriptDocumentOwner>(
         &mut self,
         req: &WireRequest,
         payload: &[u8],
         dirty: bool,
-        window: &mut dyn HeadWindow,
+        win: &mut dyn HeadWindow,
         owner: &mut D,
     ) -> WireResponse {
         if req.method == oblikovati_api::wire::METHOD_UI_SEARCH {
-            return dispatch_merged_ui_search(&self.catalog, req, payload, window, owner);
+            return dispatch_merged_ui_search(&self.catalog, req, payload, win, owner);
         }
-        if let Some(reply) = self.try_dispatch_builtin_command(req, payload, dirty, window) {
+        if let Some(reply) = self.try_dispatch_builtin_command(req, payload, dirty, win) {
             return reply;
         }
-        dispatch_window_caller(req, payload, window, owner)
+        self.shell_surfaces
+            .try_dispatch(req, payload, win, owner)
+            .unwrap_or_else(|| dispatch_window_caller(req, payload, win, owner))
     }
 
     fn try_dispatch_updater(
@@ -230,12 +236,28 @@ impl NativeAutomation {
         window: &mut dyn HeadWindow,
     ) -> Option<WireResponse> {
         let id = decode_execute_command_id(&req.method, payload)?;
-        if id != "Help.CheckForUpdates" {
+        if !self.open_builtin_window_surface(&id, dirty, window) {
             return None;
         }
-        window.set_software_update_snapshot(self.updater.snapshot(dirty));
-        window.open_software_update_modal();
         ok_wire_response(req.id)
+    }
+
+    fn open_builtin_window_surface(
+        &self,
+        command_id: &str,
+        has_unsaved: bool,
+        window: &mut dyn HeadWindow,
+    ) -> bool {
+        if command_id == "Help.CheckForUpdates" {
+            window.set_software_update_snapshot(self.updater.snapshot(has_unsaved));
+            window.open_software_update_modal();
+            return true;
+        }
+        let Some(kind) = oblikovati_gui::ShellPanelKind::from_command_id(command_id) else {
+            return false;
+        };
+        window.open_shell_panel(kind);
+        true
     }
 }
 
@@ -425,25 +447,20 @@ fn parse_capture_request(method: &str, payload: &[u8]) -> Option<Result<(String,
     }
 }
 
-fn encode_capture_response(
-    id: u64,
-    path: &Path,
-    extent: [u32; 2],
-    is_window: bool,
-) -> WireResponse {
+fn encode_capture_response(id: u64, path: &Path, ext: [u32; 2], is_win: bool) -> WireResponse {
     let p = path.to_string_lossy().into_owned();
-    let (w, h) = (i64::from(extent[0]), i64::from(extent[1]));
-    let res = if is_window {
+    let (width, height) = (i64::from(ext[0]), i64::from(ext[1]));
+    let res = if is_win {
         serde_json::to_value(oblikovati_api::wire::CaptureWindowResult {
             path: p,
-            width: w,
-            height: h,
+            width,
+            height,
         })
     } else {
         serde_json::to_value(oblikovati_api::wire::CaptureViewportResult {
             path: p,
-            width: w,
-            height: h,
+            width,
+            height,
         })
     };
     res.map_or_else(

@@ -139,14 +139,11 @@ impl BddWorld {
         self.area == Some(crate::BddArea::Sketch3d) || self.sketch.active_sketch3d_id.is_some()
     }
 
-    /// Require the next `launch_app` call to spawn a fresh process with a new `OBK_CONFIG_DIR`
-    /// rather than reusing a pooled window. The process is shut down on teardown instead of being
-    /// returned to the pool.
-    ///
+    /// Require the next `launch_app` call to spawn an isolated `OBK_CONFIG_DIR` process and shut it
+    /// down on teardown instead of returning it to the pool.
     /// # Example
     /// ```
-    /// use oblikovati_bdd::BddWorld;
-    /// let mut world = BddWorld::new();
+    /// let mut world = oblikovati_bdd::BddWorld::new();
     /// world.require_fresh_profile();
     /// assert!(world.shell.isolated_profile);
     /// ```
@@ -156,12 +153,9 @@ impl BddWorld {
     }
 
     /// Launch a fresh live native `oblikovati` process (or reuse a cleaned pooled live window).
-    ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_bdd::BddWorld;
-    /// let mut world = BddWorld::new();
-    /// world.launch_app(&[]).unwrap();
+    /// oblikovati_bdd::BddWorld::new().launch_app(&[]).unwrap();
     /// ```
     pub fn launch_app(&mut self, documents: &[PathBuf]) -> Result<(), String> {
         self.shutdown_app();
@@ -180,7 +174,11 @@ impl BddWorld {
         Ok(())
     }
 
-    fn attach_os_window(&mut self, mode: LaunchMode, proc: &AppProcess) -> Result<(), String> {
+    pub(crate) fn attach_os_window(
+        &mut self,
+        mode: LaunchMode,
+        proc: &AppProcess,
+    ) -> Result<(), String> {
         #[cfg(target_os = "linux")]
         if mode == LaunchMode::LiveWindowTcp {
             self.shell.os_window = Some(proc.wait_for_os_window(150)?);
@@ -402,7 +400,7 @@ impl BddWorld {
         }
     }
 
-    fn ensure_scratch_dir(&mut self) -> Result<&Path, String> {
+    pub(crate) fn ensure_scratch_dir(&mut self) -> Result<&Path, String> {
         if self.scratch_dir.is_none() {
             let created =
                 tempfile::tempdir().map_err(|e| format!("create scenario scratch dir: {e}"))?;
@@ -469,7 +467,7 @@ fn first_subdir_component(rel: &Path) -> Option<std::path::Component<'_>> {
         .flatten()
 }
 
-fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), String> {
+pub(crate) fn copy_dir_recursive(src: &Path, dst: &Path) -> Result<(), String> {
     std::fs::create_dir_all(dst).map_err(|e| format!("create dir {}: {e}", dst.display()))?;
     let entries = std::fs::read_dir(src).map_err(|e| format!("read dir {}: {e}", src.display()))?;
     for entry in entries {

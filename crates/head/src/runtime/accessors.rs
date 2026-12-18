@@ -282,10 +282,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut tree = self.frame_semantics(extent).tree();
         self.append_drawing_accessibility_nodes(&mut tree, extent);
         self.append_part_accessibility_nodes(&mut tree, extent);
+        self.append_shell_accessibility_nodes(&mut tree, extent);
         self.append_sketch_accessibility_nodes(&mut tree, extent);
         tree
     }
-
     /// Replace the runtime updater backend (e.g. for custom feed URLs or hermetic testing).
     ///
     /// # Example
@@ -360,7 +360,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.sync_display_from_workspace()?;
         Ok(())
     }
-
     /// Queue a raw [`ViewportEvent`] for processing on the next frame step.
     ///
     /// # Example
@@ -369,6 +368,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn push_viewport_event(&mut self, event: ViewportEvent) {
         self.pending_events.push(event);
+    }
+
+    pub(crate) fn sync_window_extent(&mut self, extent: [u32; 2]) {
+        self.workspace
+            .set_window_frame(i64::from(extent[0]), i64::from(extent[1]));
     }
 }
 

@@ -235,6 +235,47 @@ impl<F: DocumentFiles> Workspace<F> {
         self.state.project = project;
         Ok(())
     }
+
+    /// Create or activate `state_name` on the active Part document and optionally suppress its latest feature.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let _ = ws.apply_model_state_table("Primary", false);
+    /// ```
+    pub fn apply_model_state_table(
+        &mut self,
+        state_name: &str,
+        suppress_selected: bool,
+    ) -> Result<u64, WorkspaceError> {
+        let doc_id = self.active_document_id().ok_or_else(|| {
+            WorkspaceError::Invalid(format!(
+                "model state {state_name:?} (no active document): expected an open Part document"
+            ))
+        })?;
+        let (member_id, _) = self.edit_part(doc_id, "Model State Table", |doc| {
+            mutate_part_model_state(doc, state_name, suppress_selected)
+        })?;
+        Ok(member_id)
+    }
+}
+
+fn mutate_part_model_state(
+    doc: &mut oblikovati_part::PartDocument,
+    state_name: &str,
+    suppress_selected: bool,
+) -> Result<u64, oblikovati_foundation::DomainError> {
+    let target = state_name.trim();
+    let name = if target.is_empty() { "Primary" } else { target };
+    let member_id = match doc.model_states().list().iter().find(|m| m.name == name) {
+        Some(existing) => existing.id,
+        None => doc.add_model_state(name)?,
+    };
+    doc.set_active_model_state(member_id)?;
+    if let Some(last_id) = doc.features().features().last().map(|f| f.id()) {
+        doc.set_suppressed(last_id, suppress_selected)?;
+    }
+    Ok(member_id)
 }
 
 impl WorkspaceState {

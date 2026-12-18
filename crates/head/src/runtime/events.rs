@@ -12,19 +12,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn route_viewport_events(&mut self, events: &[ViewportEvent]) -> Vec<GuiInputEvent> {
         let mut gui_events = Vec::new();
         for event in events {
-            if matches!(event, ViewportEvent::CloseRequested) {
-                self.exit_requested = true;
-                continue;
+            if !self.consume_runtime_viewport_event(event) {
+                gui_events.extend(input_routing::viewport_event_to_gui(event));
             }
-            if self.try_route_key_event(event)
-                || self.try_route_pointer_event(event)
-                || self.try_route_sketch3d_pointer_event(event)
-            {
-                continue;
-            }
-            gui_events.extend(input_routing::viewport_event_to_gui(event));
         }
         gui_events
+    }
+
+    fn consume_runtime_viewport_event(&mut self, event: &ViewportEvent) -> bool {
+        if let ViewportEvent::Resized(extent) = event {
+            self.sync_window_extent(*extent);
+            return true;
+        }
+        if matches!(event, ViewportEvent::CloseRequested) {
+            self.exit_requested = true;
+            return true;
+        }
+        self.try_route_key_event(event)
+            || self.try_route_pointer_event(event)
+            || self.try_route_sketch3d_pointer_event(event)
     }
 
     fn try_route_pointer_event(&mut self, event: &ViewportEvent) -> bool {
@@ -181,6 +187,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn has_non_repl_declarative_panel(&self) -> bool {
         self.part_panel.is_active()
+            || self.shell_panels.active_panel().is_some()
             || self.sketch_panels.active_panel().is_some()
             || self.drawing_canvas.active_panel().is_some()
             || self.assembly_viewport.active_panel().is_some()
@@ -240,6 +247,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.try_cancel_doc_or_part_panel() {
             return true;
         }
+        if self.shell_panels.active_panel().is_some() {
+            let _ = self.cancel_shell_panel();
+            return true;
+        }
         if self.sketch_panels.active_panel().is_some() {
             let _ = self.cancel_sketch_panel();
             return true;
@@ -262,7 +273,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         false
     }
-
     fn handle_property_panel_event(&mut self, event: &PropertyPanelEvent) {
         match event {
             PropertyPanelEvent::FieldChanged { field_id, value } => {
@@ -281,6 +291,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn apply_panel_field_change(&mut self, field_id: &str, value: PanelValue) {
+        if self.shell_panels.active_panel().is_some() {
+            self.edit_shell_panel_field(field_id, value);
+            return;
+        }
         if self.apply_sketch3d_field_edit(field_id, value.clone()) {
             return;
         }
@@ -322,7 +336,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn record_field_edit_feedback(&mut self, error: String, prompt: String) {
         if !error.is_empty() {
-            self.status_message = error.clone();
+            self.status_message.clone_from(&error);
             self.shell
                 .property_panel_mut()
                 .push_diagnostic(Diagnostic::new(Severity::Error, "panel.field", error));
@@ -332,6 +346,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn commit_panel_tool(&mut self, keep_open: bool) {
+        if self.shell_panels.active_panel().is_some() {
+            self.commit_shell_panel(keep_open);
+            return;
+        }
         if self.assembly_viewport.active_panel().is_some() {
             let _ = self.commit_assembly_panel(keep_open);
             return;

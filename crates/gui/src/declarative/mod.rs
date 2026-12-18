@@ -14,6 +14,7 @@ pub mod customize;
 pub mod drawing_canvas;
 pub mod drawing_panels;
 pub mod engine_host;
+mod engine_host_shell;
 mod engine_host_sketch;
 pub mod icon_bank_cache;
 pub mod model_browser;
@@ -22,6 +23,8 @@ pub(crate) mod part_panel_specs;
 pub mod part_panels;
 pub(crate) mod part_select_other;
 pub mod property_panel;
+mod shell_panel_specs;
+pub mod shell_panels;
 pub mod sketch3d_interaction;
 pub mod sketch3d_panels;
 pub mod sketch_panels;
@@ -45,6 +48,7 @@ pub use engine_host::DeclarativeFrameContext;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
 pub use part_panels::{PartPanelInteraction, PartPanelKind};
 pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer};
+pub use shell_panels::{ShellPanelAction, ShellPanelInteraction, ShellPanelKind};
 pub use sketch_panels::{
     SketchHudField, SketchPanelInteraction, SketchPanelKind, SketchViewportAction,
 };
@@ -110,6 +114,8 @@ pub(crate) struct EngineDeclarativeDocks {
     pub(crate) sketch_panels: SketchPanelInteraction,
     pub(crate) show_key_tips: bool,
     pub(crate) customize_open: bool,
+    pub(crate) shell_panels: ShellPanelInteraction,
+    pub(crate) last_committed_shell_spec: Option<oblikovati_command_core::PropertyPanelSpec>,
     pub(crate) active_assembly_panel: Option<AssemblyPanelKind>,
     pub(crate) active_part_panel: Option<PartPanelKind>,
     pub(crate) active_sketch3d_panel: Option<Sketch3DPanelKind>,

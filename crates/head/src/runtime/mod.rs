@@ -26,10 +26,15 @@ pub(crate) mod macos_accessibility;
 pub(crate) mod native_automation;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod native_loop;
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+mod native_shell_surfaces;
 mod panel_dispatch;
 mod part_panels;
 pub(crate) mod part_select_other;
 pub mod scene_upload;
+mod shell_panel_apply;
+mod shell_panel_apply_assets;
+mod shell_panels;
 mod sketch3d_panels;
 mod sketch3d_panels_commit;
 mod sketch3d_panels_helpers;
@@ -115,6 +120,7 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     assembly_viewport: oblikovati_gui::AssemblyViewportInteraction,
     drawing_canvas: oblikovati_gui::DrawingCanvasInteraction,
     part_panel: oblikovati_gui::PartPanelInteraction,
+    shell_panels: oblikovati_gui::ShellPanelInteraction,
     sketch3d_panels: oblikovati_gui::Sketch3DPanelInteraction,
     sketch_panels: oblikovati_gui::SketchPanelInteraction,
     last_drawing_click: Option<([i32; 2], std::time::Instant)>,
@@ -182,6 +188,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             assembly_viewport: oblikovati_gui::AssemblyViewportInteraction::default(),
             drawing_canvas: oblikovati_gui::DrawingCanvasInteraction::default(),
             part_panel: oblikovati_gui::PartPanelInteraction::default(),
+            shell_panels: oblikovati_gui::ShellPanelInteraction::default(),
             sketch3d_panels: oblikovati_gui::Sketch3DPanelInteraction::default(),
             sketch_panels: oblikovati_gui::SketchPanelInteraction::default(),
             last_drawing_click: None,
@@ -300,6 +307,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         framebuffer_scale: [f32; 2],
         delta_seconds: f32,
     ) -> Result<GuiFrameOutput, String> {
+        self.sync_window_extent(extent);
         self.poll_background_update_check();
         let gui_events = self.prepare_frame_inputs()?;
         let output =
@@ -365,7 +373,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn apply_frame_output(&mut self, output: &GuiFrameOutput) {
         self.want_text_input = output.capture.text;
         self.popup_open = output.capture.popup;
-        self.accessible_widgets = output.accessible_widgets.clone();
+        self.accessible_widgets
+            .clone_from(&output.accessible_widgets);
         self.frames_rendered = self.frames_rendered.saturating_add(1);
         for event in &output.declarative_events {
             self.handle_gui_event(event);
@@ -373,6 +382,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         for action in &output.actions {
             self.handle_shell_action(action);
         }
+        self.workspace.set_status_text(&self.status_message);
     }
 
     /// Dispatch any canonical wire method via [`DisplayHost`] (complete [`WorkspaceHost`] + viewport methods).
@@ -387,12 +397,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         request: &[u8],
         capture: &mut dyn FnMut() -> Result<ViewportCapture, String>,
     ) -> Result<Vec<u8>, oblikovati_api::Error> {
+        self.workspace.set_status_text(&self.status_message);
         let reply = if method == oblikovati_api::wire::METHOD_COMMANDS_EXECUTE {
             self.dispatch_wire_command_execute(request, capture)?
         } else {
             self.call_display_host(method, request, capture)?
         };
         self.sync_camera_from_workspace();
+        self.status_message = self.workspace.status_text().to_owned();
         Ok(reply)
     }
 }
