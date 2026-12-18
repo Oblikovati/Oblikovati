@@ -31,6 +31,7 @@ mod part_panels;
 pub(crate) mod part_select_other;
 pub mod scene_upload;
 mod shell_panel_apply;
+mod shell_panel_apply_assets;
 mod shell_panels;
 mod sketch3d_panels;
 mod sketch3d_panels_commit;

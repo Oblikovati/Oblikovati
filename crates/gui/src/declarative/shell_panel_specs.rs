@@ -152,8 +152,8 @@ fn theme_color_scheme_sections() -> Vec<PanelSection> {
             choice(
                 "color_scheme",
                 "Viewport Scheme",
-                &["Presentation", "Dark", "Light", "Winter Day"],
-                "Dark",
+                &["Default", "Presentation", "High Contrast", "Sky"],
+                "Default",
             ),
         ],
     )]
