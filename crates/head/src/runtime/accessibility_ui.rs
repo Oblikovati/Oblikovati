@@ -23,7 +23,7 @@ impl UiNodeCollector {
     }
 
     pub(crate) fn push(&mut self, name: &str, role: Role, bounds: [f64; 4]) {
-        self.push_with_state(name, role, bounds, true);
+        self.push_with_state(name, role, bounds, true, None);
     }
 
     pub(super) fn push_with_state(
@@ -32,6 +32,7 @@ impl UiNodeCollector {
         role: Role,
         bounds: [f64; 4],
         enabled: bool,
+        checked: Option<bool>,
     ) {
         let trimmed = name.trim();
         if trimmed.is_empty() || self.nodes.len() >= MAX_UI_ACCESSIBLE_NODES {
@@ -51,6 +52,7 @@ impl UiNodeCollector {
             role,
             bounds,
             enabled,
+            checked,
         });
     }
 
@@ -67,15 +69,16 @@ pub(crate) fn collect_gui_widgets_ui_nodes(
     for widget in widgets {
         out.push_with_state(
             &widget.label,
-            map_accessible_role(widget.role),
+            map_accessible_role(widget.role, widget.checked),
             widget.bounds.map(f64::from),
             widget.enabled,
+            widget.checked,
         );
     }
     out.finish()
 }
 
-fn map_accessible_role(role: GuiAccessibleRole) -> Role {
+fn map_accessible_role(role: GuiAccessibleRole, checked: Option<bool>) -> Role {
     match role {
         GuiAccessibleRole::Button => Role::Button,
         GuiAccessibleRole::Tab => Role::Tab,
@@ -84,6 +87,7 @@ fn map_accessible_role(role: GuiAccessibleRole) -> Role {
         GuiAccessibleRole::StaticText => Role::Label,
         GuiAccessibleRole::TextInput => Role::TextInput,
         GuiAccessibleRole::CheckBox => Role::CheckBox,
+        GuiAccessibleRole::ListItem if checked.is_some() => Role::MenuItemCheckBox,
         GuiAccessibleRole::ListItem => Role::MenuItem,
         GuiAccessibleRole::StatusBar => Role::Status,
         GuiAccessibleRole::Toolbar => Role::Toolbar,

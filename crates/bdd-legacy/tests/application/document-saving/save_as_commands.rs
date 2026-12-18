@@ -43,9 +43,6 @@ fn copy_description(world: &mut ApplicationWorld) {
 }
 #[then("the confirmation offers Yes and No")]
 fn replace_choices(world: &mut ApplicationWorld) {
-    if super::super::super::assembly_joint_dialog::handle_confirmation_yes_no(world) {
-        return;
-    }
     for label in ["Yes", "No"] {
         world.expect_text(label);
         assert!(
@@ -57,17 +54,26 @@ fn replace_choices(world: &mut ApplicationWorld) {
 #[when("I choose No")]
 #[when("the user chooses No")]
 fn choose_no(world: &mut ApplicationWorld) {
-    if super::super::super::assembly_joint_dialog::handle_choose_no(world) {
-        return;
-    }
     world.click_text("No");
     world.pump(Vec::new());
 }
 #[then("the confirmation closes")]
 fn replace_closed(world: &mut ApplicationWorld) {
-    if super::super::super::assembly_joint_dialog::handle_confirmation_closes(world) {
-        return;
-    }
     world.expect_no_text("already exists");
     assert!(super::super::super::diagnostics::window_geometry("Reset Ribbon").is_none());
+}
+
+pub(crate) fn click_dialog_cancel(world: &mut ApplicationWorld) {
+    let center = crate::native::gui_loop_tests::application_bdd::diagnostics::pointer_pixels(
+        world.run("Cancel").center(),
+    );
+    world.pump(vec![
+        oblikovati_viewport::ViewportEvent::Focus(true),
+        oblikovati_viewport::ViewportEvent::Input(oblikovati_viewport::ViewportInput::Motion {
+            position: center,
+            modifiers: Default::default(),
+        }),
+    ]);
+    world.click(center);
+    world.pump(Vec::new());
 }

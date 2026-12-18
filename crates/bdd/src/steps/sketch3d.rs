@@ -80,6 +80,11 @@ fn then_another_result_appears_under(world: &mut BddWorld, _path: String) {
 
 #[when("the user presses Escape")]
 fn when_press_escape(world: &mut BddWorld) {
+    if world.process.is_some() {
+        world
+            .tap_key("Escape")
+            .unwrap_or_else(|e| panic!("press Escape: {e}"));
+    }
     world.shell.last_search_hits.clear();
 }
 

@@ -26,11 +26,11 @@ pub(crate) const MIN_WIRED_METHODS: usize = 685;
 /// Exact 8fdd9b04d `syn`-parsed baseline of Cucumber `#[given]`/`#[when]`/`#[then]` bindings.
 pub(crate) const MIN_BDD_STEP_BINDINGS: usize = 30_000;
 
-/// Non-increasing frozen ceiling on `crates/bdd-legacy` step bindings (#4298, #4301 Wave 1).
-pub(crate) const MAX_LEGACY_BDD_STEP_BINDINGS: usize = 29_007;
+/// Non-increasing frozen ceiling on `crates/bdd-legacy` step bindings (#4298, #4301 Wave 1, #4302 Wave 2).
+pub(crate) const MAX_LEGACY_BDD_STEP_BINDINGS: usize = 26_881;
 
-/// Non-increasing frozen ceiling on `crates/bdd-legacy` compiled Rust files (#4298, #4301 Wave 1).
-pub(crate) const MAX_LEGACY_BDD_FILES: usize = 1_517;
+/// Non-increasing frozen ceiling on `crates/bdd-legacy` compiled Rust files (#4298, #4301 Wave 1, #4302 Wave 2).
+pub(crate) const MAX_LEGACY_BDD_FILES: usize = 1_442;
 
 /// Non-increasing production `.rs` file-count ceilings on frozen `#4298` legacy surfaces.
 /// Prevents adding new production files under a `<80%` legacy coverage floor; all new work
@@ -38,9 +38,9 @@ pub(crate) const MAX_LEGACY_BDD_FILES: usize = 1_517;
 pub(crate) const FROZEN_LEGACY_SURFACES: &[(&str, Option<&str>, usize)] = &[
     ("crates/model", None, 171),
     ("crates/session", None, 168),
-    ("crates/automation", None, 379),
-    ("crates/gui", Some("declarative"), 914),
-    ("crates/head", Some("runtime"), 628),
+    ("crates/automation", None, 378),
+    ("crates/gui", Some("declarative"), 910),
+    ("crates/head", Some("runtime"), 607),
 ];
 
 /// Exact 8fdd9b04d baseline of tracked `.opd` / `.obk` CAD fixtures in the repository.

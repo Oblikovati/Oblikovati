@@ -360,7 +360,11 @@ fn then_no_closed_profile_message(world: &mut BddWorld) {
 
 #[when("I acknowledge the message")]
 fn when_acknowledge_message(world: &mut BddWorld) {
-    dismiss_crop_notice_if_open(world);
+    if has_crop_notice_dialog(world) {
+        dismiss_crop_notice_if_open(world);
+    } else if world.find_widget("OK").is_ok() {
+        super::base_view::click_last_widget(world, "OK");
+    }
 }
 
 #[then("the drawing remains visible")]

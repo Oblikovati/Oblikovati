@@ -31,7 +31,9 @@ fn draw_tab_bar(ui: &Ui, dialog: &GuiJointDialogSnapshot, actions: &mut Vec<GuiS
         let _hl = active.then(|| {
             ui.push_style_color(StyleColor::Button, ui.style_color(StyleColor::ButtonActive))
         });
-        if ui.button(label) {
+        let clicked = ui.button(label);
+        crate::accessibility::record_button(ui, label, true);
+        if clicked {
             push(actions, GuiAssemblyJointAction::SelectTab(tab));
         }
         ui.same_line();
@@ -46,7 +48,9 @@ fn draw_joint_tab(ui: &Ui, dialog: &GuiJointDialogSnapshot, actions: &mut Vec<Gu
         for jt in AssemblyJointType::ALL {
             let selected = jt == dialog.joint_type;
             let label = format!("[{}] {}", jt.icon_name(), jt.label());
-            if ui.selectable_config(label).selected(selected).build() {
+            let chosen = ui.selectable_config(&label).selected(selected).build();
+            crate::accessibility::record_list_item(ui, jt.label(), true);
+            if chosen {
                 push(actions, GuiAssemblyJointAction::SelectType(jt));
             }
         }
@@ -54,11 +58,18 @@ fn draw_joint_tab(ui: &Ui, dialog: &GuiJointDialogSnapshot, actions: &mut Vec<Gu
         for jt in AssemblyJointType::ALL {
             let selected = jt == dialog.joint_type;
             let label = format!("[{}] {}", jt.icon_name(), jt.label());
-            if ui.selectable_config(label).selected(selected).build() {
+            let chosen = ui.selectable_config(&label).selected(selected).build();
+            crate::accessibility::record_list_item(ui, jt.label(), true);
+            if chosen {
                 push(actions, GuiAssemblyJointAction::SelectType(jt));
             }
         }
     }
+    crate::accessibility::record_list_item(
+        ui,
+        &format!("Type: {}", dialog.joint_type.label()),
+        true,
+    );
 
     ui.text("Connect:");
     ui.same_line();
@@ -67,7 +78,9 @@ fn draw_joint_tab(ui: &Ui, dialog: &GuiJointDialogSnapshot, actions: &mut Vec<Gu
     selector_button(ui, "Origin 2", dialog.active_selector == 1, 1, actions);
     ui.same_line();
     let flip_disabled = ui.begin_disabled(!dialog.align_controls_active);
-    if ui.button("Flip Connect") {
+    let flip = ui.button("Flip Connect");
+    crate::accessibility::record_button(ui, "Flip Connect", dialog.align_controls_active);
+    if flip {
         push(actions, GuiAssemblyJointAction::ToggleConnectFlip);
     }
     drop(flip_disabled);
@@ -76,10 +89,14 @@ fn draw_joint_tab(ui: &Ui, dialog: &GuiJointDialogSnapshot, actions: &mut Vec<Gu
     ui.same_line();
     let align_disabled = ui.begin_disabled(!dialog.align_controls_active);
     let _ = ui.button("Align 1");
+    crate::accessibility::record_button(ui, "Align 1", dialog.align_controls_active);
     ui.same_line();
     let _ = ui.button("Align 2");
+    crate::accessibility::record_button(ui, "Align 2", dialog.align_controls_active);
     ui.same_line();
-    if ui.button("Invert Align") {
+    let inv = ui.button("Invert Align");
+    crate::accessibility::record_button(ui, "Invert Align", dialog.align_controls_active);
+    if inv {
         push(actions, GuiAssemblyJointAction::ToggleAlignFlip);
     }
     drop(align_disabled);
@@ -89,24 +106,28 @@ fn draw_joint_tab(ui: &Ui, dialog: &GuiJointDialogSnapshot, actions: &mut Vec<Gu
     let _err = dialog
         .gap_invalid
         .then(|| ui.push_style_color(StyleColor::Text, ERR_COLOR));
-    if ui.input_text("Gap", &mut gap).build() {
+    let gap_ed = ui.input_text("Gap", &mut gap).build();
+    crate::accessibility::record_input(ui, "Gap", dialog.gap_enabled);
+    if gap_ed {
         push(actions, GuiAssemblyJointAction::SetGapText(gap));
     }
     drop(_err);
     drop(gap_disabled);
 
     let mut name = dialog.name_text.clone();
-    if ui.input_text("Name", &mut name).build() {
+    let name_ed = ui.input_text("Name", &mut name).build();
+    crate::accessibility::record_input(ui, "Name", true);
+    if name_ed {
         push(actions, GuiAssemblyJointAction::SetName(name));
     }
 
     let mut suppress = dialog.suppress;
-    if ui.checkbox("Suppress", &mut suppress) {
+    if crate::accessibility::checkbox(ui, "Suppress", &mut suppress, true) {
         push(actions, GuiAssemblyJointAction::SetSuppress(suppress));
     }
     ui.same_line();
     let mut auto_play = dialog.automatic_playing;
-    if ui.checkbox("Automatic Playing", &mut auto_play) {
+    if crate::accessibility::checkbox(ui, "Automatic Playing", &mut auto_play, true) {
         push(
             actions,
             GuiAssemblyJointAction::SetAutomaticPlaying(auto_play),
@@ -114,7 +135,9 @@ fn draw_joint_tab(ui: &Ui, dialog: &GuiJointDialogSnapshot, actions: &mut Vec<Gu
     }
     ui.same_line();
     let play_disabled = ui.begin_disabled(!dialog.play_control_active);
-    if ui.button("Animate") {
+    let animate = ui.button("Animate");
+    crate::accessibility::record_button(ui, "Animate", dialog.play_control_active);
+    if animate {
         push(actions, GuiAssemblyJointAction::AnimatePreview);
     }
     drop(play_disabled);
@@ -124,7 +147,7 @@ fn draw_limits_tab(ui: &Ui, dialog: &GuiJointDialogSnapshot, actions: &mut Vec<G
     ui.text("Angular");
     let ang_disabled = ui.begin_disabled(!dialog.angular_active);
     let mut a_start_chk = dialog.angular_start_checked;
-    if ui.checkbox("Start##ang", &mut a_start_chk) {
+    if crate::accessibility::checkbox(ui, "Start##ang", &mut a_start_chk, dialog.angular_active) {
         push(
             actions,
             GuiAssemblyJointAction::SetAngularStartChecked(a_start_chk),
@@ -133,7 +156,13 @@ fn draw_limits_tab(ui: &Ui, dialog: &GuiJointDialogSnapshot, actions: &mut Vec<G
     ui.same_line();
     let _d = ui.begin_disabled(!dialog.angular_start_checked);
     let mut a_start = dialog.angular_start_text.clone();
-    if ui.input_text("##ang-start", &mut a_start).build() {
+    let a_start_ed = ui.input_text("##ang-start", &mut a_start).build();
+    crate::accessibility::record_input(
+        ui,
+        "Angular Start",
+        dialog.angular_active && dialog.angular_start_checked,
+    );
+    if a_start_ed {
         push(
             actions,
             GuiAssemblyJointAction::SetAngularStartText(a_start),
@@ -142,7 +171,9 @@ fn draw_limits_tab(ui: &Ui, dialog: &GuiJointDialogSnapshot, actions: &mut Vec<G
     drop(_d);
 
     let mut a_curr = dialog.angular_current_text.clone();
-    if ui.input_text("Current (i)##ang-curr", &mut a_curr).build() {
+    let a_curr_ed = ui.input_text("Current (i)##ang-curr", &mut a_curr).build();
+    crate::accessibility::record_input(ui, "Current (i)", dialog.angular_active);
+    if a_curr_ed {
         push(
             actions,
             GuiAssemblyJointAction::SetAngularCurrentText(a_curr),
@@ -150,7 +181,7 @@ fn draw_limits_tab(ui: &Ui, dialog: &GuiJointDialogSnapshot, actions: &mut Vec<G
     }
 
     let mut a_end_chk = dialog.angular_end_checked;
-    if ui.checkbox("End##ang", &mut a_end_chk) {
+    if crate::accessibility::checkbox(ui, "End##ang", &mut a_end_chk, dialog.angular_active) {
         push(
             actions,
             GuiAssemblyJointAction::SetAngularEndChecked(a_end_chk),
@@ -159,7 +190,13 @@ fn draw_limits_tab(ui: &Ui, dialog: &GuiJointDialogSnapshot, actions: &mut Vec<G
     ui.same_line();
     let _d = ui.begin_disabled(!dialog.angular_end_checked);
     let mut a_end = dialog.angular_end_text.clone();
-    if ui.input_text("##ang-end", &mut a_end).build() {
+    let a_end_ed = ui.input_text("##ang-end", &mut a_end).build();
+    crate::accessibility::record_input(
+        ui,
+        "Angular End",
+        dialog.angular_active && dialog.angular_end_checked,
+    );
+    if a_end_ed {
         push(actions, GuiAssemblyJointAction::SetAngularEndText(a_end));
     }
     drop(_d);
@@ -169,7 +206,7 @@ fn draw_limits_tab(ui: &Ui, dialog: &GuiJointDialogSnapshot, actions: &mut Vec<G
     ui.text("Linear");
     let lin_disabled = ui.begin_disabled(!dialog.linear_active);
     let mut l_start_chk = dialog.linear_start_checked;
-    if ui.checkbox("Start##lin", &mut l_start_chk) {
+    if crate::accessibility::checkbox(ui, "Start##lin", &mut l_start_chk, dialog.linear_active) {
         push(
             actions,
             GuiAssemblyJointAction::SetLinearStartChecked(l_start_chk),
@@ -178,13 +215,21 @@ fn draw_limits_tab(ui: &Ui, dialog: &GuiJointDialogSnapshot, actions: &mut Vec<G
     ui.same_line();
     let _d = ui.begin_disabled(!dialog.linear_start_checked);
     let mut l_start = dialog.linear_start_text.clone();
-    if ui.input_text("##lin-start", &mut l_start).build() {
+    let l_start_ed = ui.input_text("##lin-start", &mut l_start).build();
+    crate::accessibility::record_input(
+        ui,
+        "Linear Start",
+        dialog.linear_active && dialog.linear_start_checked,
+    );
+    if l_start_ed {
         push(actions, GuiAssemblyJointAction::SetLinearStartText(l_start));
     }
     drop(_d);
 
     let mut l_curr = dialog.linear_current_text.clone();
-    if ui.input_text("Current (i)##lin-curr", &mut l_curr).build() {
+    let l_curr_ed = ui.input_text("Current (i)##lin-curr", &mut l_curr).build();
+    crate::accessibility::record_input(ui, "Current (i)", dialog.linear_active);
+    if l_curr_ed {
         push(
             actions,
             GuiAssemblyJointAction::SetLinearCurrentText(l_curr),
@@ -192,7 +237,7 @@ fn draw_limits_tab(ui: &Ui, dialog: &GuiJointDialogSnapshot, actions: &mut Vec<G
     }
 
     let mut l_end_chk = dialog.linear_end_checked;
-    if ui.checkbox("End##lin", &mut l_end_chk) {
+    if crate::accessibility::checkbox(ui, "End##lin", &mut l_end_chk, dialog.linear_active) {
         push(
             actions,
             GuiAssemblyJointAction::SetLinearEndChecked(l_end_chk),
@@ -201,7 +246,13 @@ fn draw_limits_tab(ui: &Ui, dialog: &GuiJointDialogSnapshot, actions: &mut Vec<G
     ui.same_line();
     let _d = ui.begin_disabled(!dialog.linear_end_checked);
     let mut l_end = dialog.linear_end_text.clone();
-    if ui.input_text("##lin-end", &mut l_end).build() {
+    let l_end_ed = ui.input_text("##lin-end", &mut l_end).build();
+    crate::accessibility::record_input(
+        ui,
+        "Linear End",
+        dialog.linear_active && dialog.linear_end_checked,
+    );
+    if l_end_ed {
         push(actions, GuiAssemblyJointAction::SetLinearEndText(l_end));
     }
     drop(_d);
@@ -214,17 +265,23 @@ fn draw_footer_buttons(
     actions: &mut Vec<GuiShellAction>,
 ) {
     let ok_d = ui.begin_disabled(!dialog.ok_enabled);
-    if ui.button("OK") {
+    let ok = ui.button("OK");
+    crate::accessibility::record_button(ui, "OK", dialog.ok_enabled);
+    if ok {
         push(actions, GuiAssemblyJointAction::Accept);
     }
     drop(ok_d);
     ui.same_line();
-    if ui.button("Cancel") {
+    let cancel = ui.button("Cancel");
+    crate::accessibility::record_button(ui, "Cancel", true);
+    if cancel {
         push(actions, GuiAssemblyJointAction::Close);
     }
     ui.same_line();
     let apply_d = ui.begin_disabled(!dialog.apply_enabled);
-    if ui.button("Apply") {
+    let apply = ui.button("Apply");
+    crate::accessibility::record_button(ui, "Apply", dialog.apply_enabled);
+    if apply {
         push(actions, GuiAssemblyJointAction::Apply);
     }
     drop(apply_d);
@@ -239,7 +296,9 @@ fn selector_button(
 ) {
     let _hl = active
         .then(|| ui.push_style_color(StyleColor::Button, ui.style_color(StyleColor::ButtonActive)));
-    if ui.button(label) {
+    let clicked = ui.button(label);
+    crate::accessibility::record_button(ui, label, true);
+    if clicked {
         push(actions, GuiAssemblyJointAction::SetActiveSelector(index));
     }
 }

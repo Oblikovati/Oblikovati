@@ -53,27 +53,42 @@ impl AssemblyModifyDialog {
             .position(pos, Condition::FirstUseEver)
             .size([260.0, 120.0], Condition::FirstUseEver)
             .build(|| {
+                crate::accessibility::record_dialog(ui, MODIFY_TITLE);
                 let _red = snap
                     .invalid
                     .then(|| ui.push_style_color(StyleColor::Text, RED_TEXT));
                 let mut text = snap.value_text.clone();
                 ui.set_next_item_width(150.0);
-                if ui.input_text("##modify-dim", &mut text).build() {
+                let edited = ui.input_text("##modify-dim", &mut text).build();
+                crate::accessibility::record_input(ui, "Dimension", true);
+                if edited {
                     push(actions, GuiAssemblyConstraintAction::ModifySetText(text));
                 }
                 drop(_red);
                 ui.same_line();
-                if ui.button("OK##modify-check") {
+                let ok = ui.button("OK##modify-check");
+                crate::accessibility::record_button(ui, "OK", true);
+                if ok {
                     push(actions, GuiAssemblyConstraintAction::ModifyAccept);
                 }
                 ui.same_line();
-                if ui.button("Cancel##modify-cancel") {
+                let cancel = ui.button("Cancel##modify-cancel");
+                crate::accessibility::record_button(ui, "Cancel", true);
+                if cancel {
                     push(actions, GuiAssemblyConstraintAction::ModifyCancel);
                 }
                 if let Some(warning) = &snap.warning {
                     ui.separator();
                     ui.text_colored(RED_TEXT, warning);
-                    if ui.button("OK##modify-warn-ok") {
+                    crate::accessibility::record_last_item(
+                        ui,
+                        crate::GuiAccessibleRole::StatusBar,
+                        warning,
+                        true,
+                    );
+                    let warn_ok = ui.button("OK##modify-warn-ok");
+                    crate::accessibility::record_button(ui, "OK", true);
+                    if warn_ok {
                         push(
                             actions,
                             GuiAssemblyConstraintAction::ModifyAcknowledgeWarning,
@@ -105,7 +120,14 @@ impl AssemblyConflictDialog {
             .position(pos, Condition::FirstUseEver)
             .size([420.0, 200.0], Condition::FirstUseEver)
             .build(|| {
+                crate::accessibility::record_dialog(ui, CONFLICT_TITLE);
                 ui.text_wrapped(&snap.message);
+                crate::accessibility::record_last_item(
+                    ui,
+                    crate::GuiAccessibleRole::StatusBar,
+                    &snap.message,
+                    true,
+                );
                 ui.separator();
                 let choices: &[(&str, GuiConflictChoice)] = match snap.kind {
                     GuiConflictKind::SingleRelationship => &[
@@ -130,7 +152,9 @@ impl AssemblyConflictDialog {
                     ],
                 };
                 for (label, choice) in choices {
-                    if ui.button(label) {
+                    let clicked = ui.button(label);
+                    crate::accessibility::record_button(ui, label, true);
+                    if clicked {
                         push(
                             actions,
                             GuiAssemblyConstraintAction::ConflictChoice(*choice),
@@ -164,7 +188,10 @@ impl AssemblyRecoverDialog {
         Self::dockable_window(ui, RECOVER_TITLE, &mut keep_open)
             .position(pos, Condition::FirstUseEver)
             .size([420.0, 260.0], Condition::FirstUseEver)
-            .build(|| draw_recover_body(ui, snap, actions));
+            .build(|| {
+                crate::accessibility::record_dialog(ui, RECOVER_TITLE);
+                draw_recover_body(ui, snap, actions);
+            });
         if !keep_open {
             push(actions, GuiAssemblyConstraintAction::RecoverCancel);
         }
@@ -175,46 +202,83 @@ fn draw_recover_body(ui: &Ui, snap: &GuiRecoverDialogSnapshot, actions: &mut Vec
     match snap.stage {
         GuiRecoverStage::Identify => {
             ui.text("Identify");
-            ui.text(format!(
-                "Inconsistent relationship: {}",
-                snap.relationship_name
-            ));
+            crate::accessibility::record_last_item(
+                ui,
+                crate::GuiAccessibleRole::StatusBar,
+                "Identify",
+                true,
+            );
+            let rel_label = format!("Inconsistent relationship: {}", snap.relationship_name);
+            ui.text(&rel_label);
+            crate::accessibility::record_last_item(
+                ui,
+                crate::GuiAccessibleRole::StatusBar,
+                &rel_label,
+                true,
+            );
             for occ in &snap.occurrences {
                 ui.text(format!("Occurrence: {occ}"));
             }
             ui.separator();
-            if ui.button("Next") {
+            let next = ui.button("Next");
+            crate::accessibility::record_button(ui, "Next", true);
+            if next {
                 push(actions, GuiAssemblyConstraintAction::RecoverNext);
             }
             ui.same_line();
-            if ui.button("Cancel") {
+            let cancel = ui.button("Cancel");
+            crate::accessibility::record_button(ui, "Cancel", true);
+            if cancel {
                 push(actions, GuiAssemblyConstraintAction::RecoverCancel);
             }
         }
         GuiRecoverStage::Examine => {
             ui.text("Examine");
-            ui.text_wrapped(
-                "This relationship is inconsistent with another relationship. One of the relationships must be edited, deleted, or suppressed.",
+            crate::accessibility::record_last_item(
+                ui,
+                crate::GuiAccessibleRole::StatusBar,
+                "Examine",
+                true,
+            );
+            let diag = "This relationship is inconsistent with another relationship. One of the relationships must be edited, deleted, or suppressed.";
+            ui.text_wrapped(diag);
+            crate::accessibility::record_last_item(
+                ui,
+                crate::GuiAccessibleRole::StatusBar,
+                diag,
+                true,
             );
             let highlight_label = if snap.problem_highlighted {
                 "Unhighlight Problem"
             } else {
                 "Highlight Problem"
             };
-            if ui.button(highlight_label) {
+            let hl = ui.button(highlight_label);
+            crate::accessibility::record_button(ui, highlight_label, true);
+            if hl {
                 push(actions, GuiAssemblyConstraintAction::RecoverToggleHighlight);
             }
             ui.separator();
-            if ui.button("Next") {
+            let next = ui.button("Next");
+            crate::accessibility::record_button(ui, "Next", true);
+            if next {
                 push(actions, GuiAssemblyConstraintAction::RecoverNext);
             }
             ui.same_line();
-            if ui.button("Cancel") {
+            let cancel = ui.button("Cancel");
+            crate::accessibility::record_button(ui, "Cancel", true);
+            if cancel {
                 push(actions, GuiAssemblyConstraintAction::RecoverCancel);
             }
         }
         GuiRecoverStage::Treat => {
             ui.text("Treat");
+            crate::accessibility::record_last_item(
+                ui,
+                crate::GuiAccessibleRole::StatusBar,
+                "Treat",
+                true,
+            );
             let treatments = [
                 ("Edit", GuiRecoverTreatment::Edit),
                 ("Delete", GuiRecoverTreatment::Delete),
@@ -223,7 +287,12 @@ fn draw_recover_body(ui: &Ui, snap: &GuiRecoverDialogSnapshot, actions: &mut Vec
                 ("Diagnose", GuiRecoverTreatment::Diagnose),
             ];
             for (label, treatment) in treatments {
-                if ui.radio_button_bool(label, snap.treatment == treatment) {
+                if crate::accessibility::radio_button_bool(
+                    ui,
+                    label,
+                    snap.treatment == treatment,
+                    true,
+                ) {
                     push(
                         actions,
                         GuiAssemblyConstraintAction::RecoverSelectTreatment(treatment),
@@ -231,11 +300,15 @@ fn draw_recover_body(ui: &Ui, snap: &GuiRecoverDialogSnapshot, actions: &mut Vec
                 }
             }
             ui.separator();
-            if ui.button("Finish") {
+            let finish = ui.button("Finish");
+            crate::accessibility::record_button(ui, "Finish", true);
+            if finish {
                 push(actions, GuiAssemblyConstraintAction::RecoverFinish);
             }
             ui.same_line();
-            if ui.button("Cancel") {
+            let cancel = ui.button("Cancel");
+            crate::accessibility::record_button(ui, "Cancel", true);
+            if cancel {
                 push(actions, GuiAssemblyConstraintAction::RecoverCancel);
             }
         }

@@ -139,6 +139,18 @@ public static class ObkWin32Input {
         (0xFF56, 0x22), // PageDown
         (0xFF57, 0x23), // End
         (0xFF63, 0x2D), // Insert
+        (0xFFBE, 0x70), // F1
+        (0xFFBF, 0x71), // F2
+        (0xFFC0, 0x72), // F3
+        (0xFFC1, 0x73), // F4
+        (0xFFC2, 0x74), // F5
+        (0xFFC3, 0x75), // F6
+        (0xFFC4, 0x76), // F7
+        (0xFFC5, 0x77), // F8
+        (0xFFC6, 0x78), // F9
+        (0xFFC7, 0x79), // F10
+        (0xFFC8, 0x7A), // F11
+        (0xFFC9, 0x7B), // F12
         (b' ' as u32, 0x20),
         (b'\'' as u32, 0xDE),
         (b'"' as u32, 0xDE),
@@ -194,7 +206,7 @@ pub(crate) mod macos_scripts {
     use crate::{
         input_actions::{
             KEYSYM_ALT_L, KEYSYM_BACKSPACE, KEYSYM_CONTROL_L, KEYSYM_DELETE, KEYSYM_ESCAPE,
-            KEYSYM_RETURN, KEYSYM_SHIFT_L, KEYSYM_TAB, interpolate_drag_points,
+            KEYSYM_RETURN, KEYSYM_SHIFT_L, KEYSYM_SUPER_L, KEYSYM_TAB, interpolate_drag_points,
         },
         input_platform::PointerAction,
     };
@@ -280,6 +292,7 @@ pub(crate) mod macos_scripts {
                 KEYSYM_SHIFT_L => 0x0002_0000,
                 KEYSYM_CONTROL_L => 0x0004_0000,
                 KEYSYM_ALT_L => 0x0008_0000,
+                KEYSYM_SUPER_L => 0x0010_0000,
                 other => {
                     return Err(format!(
                         "macOS modifier flag not mapped for keysym {other:#x}"
@@ -305,6 +318,18 @@ pub(crate) mod macos_scripts {
         (0xFF55, 116), // PageUp
         (0xFF56, 121), // PageDown
         (0xFF57, 119), // End
+        (0xFFBE, 122), // F1
+        (0xFFBF, 120), // F2
+        (0xFFC0, 99),  // F3
+        (0xFFC1, 118), // F4
+        (0xFFC2, 96),  // F5
+        (0xFFC3, 97),  // F6
+        (0xFFC4, 98),  // F7
+        (0xFFC5, 100), // F8
+        (0xFFC6, 101), // F9
+        (0xFFC7, 109), // F10
+        (0xFFC8, 103), // F11
+        (0xFFC9, 111), // F12
         (b'/' as u32, 44),
         (b'?' as u32, 44),
         (b';' as u32, 41),
@@ -391,7 +416,10 @@ pub(crate) mod macos_scripts {
 
 #[cfg(test)]
 mod tests {
-    use super::{macos_scripts::macos_type_text_script, win32_scripts::win32_type_text_script};
+    use super::{
+        macos_scripts::{macos_key_combo_script, macos_type_text_script},
+        win32_scripts::win32_type_text_script,
+    };
 
     #[test]
     fn batched_type_text_scripts_encode_shifted_and_unshifted_characters() {
@@ -402,5 +430,13 @@ mod tests {
         let mac = macos_type_text_script("A1").expect("macOS type_text script");
         assert!(mac.contains("CGEventCreateKeyboardEvent(null,0,true)"));
         assert!(mac.contains("CGEventCreateKeyboardEvent(null,18,true)"));
+    }
+
+    #[test]
+    fn macos_command_w_maps_super_to_the_command_flag() {
+        let script = macos_key_combo_script(&[crate::KEYSYM_SUPER_L], u32::from(b'w'))
+            .expect("macOS Cmd+W script");
+        assert!(script.contains("CGEventCreateKeyboardEvent(null,13,true)"));
+        assert!(script.contains(&format!("CGEventSetFlags(d,{})", 0x0010_0000_u64)));
     }
 }

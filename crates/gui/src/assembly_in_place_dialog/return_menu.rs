@@ -23,18 +23,10 @@ pub(crate) fn draw_return_targets_menu(
 ) {
     let parent = GuiShellAction::AssemblyInPlace(GuiAssemblyInPlaceAction::ReturnToParent);
     let top = GuiShellAction::AssemblyInPlace(GuiAssemblyInPlaceAction::ReturnToTop);
-    if ui
-        .menu_item_config("Return to Parent")
-        .enabled(parent.enabled(state))
-        .build()
-    {
+    if crate::accessibility::menu_item_enabled(ui, "Return to Parent", parent.enabled(state)) {
         actions.push(parent);
     }
-    if ui
-        .menu_item_config("Return to Top")
-        .enabled(top.enabled(state))
-        .build()
-    {
+    if crate::accessibility::menu_item_enabled(ui, "Return to Top", top.enabled(state)) {
         actions.push(top);
     }
 }
@@ -58,7 +50,9 @@ pub(crate) fn draw_ribbon_return_panel(
         actions,
     );
     ui.same_line_with_spacing(0.0, 2.0);
-    if ui.button_with_size("v##ribbon-in-place-return", [arrow_width, cell[1]]) {
+    let flyout = ui.button_with_size("v##ribbon-in-place-return", [arrow_width, cell[1]]);
+    crate::accessibility::record_button(ui, "Return Targets", true);
+    if flyout {
         ui.open_popup(RIBBON_MENU);
     }
     let _padding = ui.push_style_var(imgui::StyleVar::WindowPadding([8.0, 4.0]));

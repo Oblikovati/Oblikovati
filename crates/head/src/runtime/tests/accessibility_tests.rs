@@ -39,6 +39,7 @@ fn gui_widgets_map_real_bounds_and_roles_without_hardcoded_constants() {
             bounds: [0.0, 0.0, 1280.0, 145.0],
             enabled: true,
             focused: false,
+            checked: None,
         },
         GuiAccessibleWidget {
             role: GuiAccessibleRole::Dialog,
@@ -46,6 +47,7 @@ fn gui_widgets_map_real_bounds_and_roles_without_hardcoded_constants() {
             bounds: [42.0, 150.0, 352.0, 570.0],
             enabled: true,
             focused: true,
+            checked: None,
         },
         GuiAccessibleWidget {
             role: GuiAccessibleRole::StatusBar,
@@ -53,6 +55,7 @@ fn gui_widgets_map_real_bounds_and_roles_without_hardcoded_constants() {
             bounds: [0.0, 776.0, 1280.0, 800.0],
             enabled: true,
             focused: false,
+            checked: None,
         },
     ];
     let nodes = collect_gui_widgets_ui_nodes(&widgets);

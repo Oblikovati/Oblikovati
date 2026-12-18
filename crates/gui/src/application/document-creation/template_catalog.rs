@@ -26,6 +26,18 @@ impl TemplateChoice {
         }
     }
 
+    pub(super) fn accessible_label(&self) -> String {
+        match self {
+            Self::BuiltIn(template) => template.title(),
+            Self::Project(entry) => entry
+                .path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .map(str::to_owned)
+                .unwrap_or_else(|| entry.title.clone()),
+        }
+    }
+
     pub(super) fn kind(&self) -> GuiTemplateKind {
         match self {
             Self::BuiltIn(template) => template.kind,

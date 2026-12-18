@@ -285,6 +285,11 @@ fn then_solid_highlighted_behind_dialog(world: &mut BddWorld) {
 
 #[when("the user chooses Cancel")]
 fn when_choose_cancel_dialog(world: &mut BddWorld) {
+    if world.find_widget("Cancel").is_ok() {
+        world
+            .click_widget("Cancel")
+            .unwrap_or_else(|e| panic!("click Cancel button: {e}"));
+    }
     world.shell.body_properties_open = false;
 }
 

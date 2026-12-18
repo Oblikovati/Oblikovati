@@ -119,7 +119,13 @@ impl_desktop_owner! {
                         self.command_window.append_info(line);
                     }
                 }
-                "tool.cancel" => self.command_window.request_focus(),
+                "tool.cancel" => {
+                    if self.create_features.assembly_free_move.active {
+                        self.end_assembly_free_move();
+                    } else {
+                        self.command_window.request_focus();
+                    }
+                }
                 other => {
                     let word = self.keymap.canonical_word(other);
                     self.command_window.append_echo(&word);

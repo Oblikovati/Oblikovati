@@ -172,7 +172,7 @@ fn then_ok_is_enabled(world: &mut BddWorld) {
 
 #[when("I choose Cancel")]
 fn when_choose_cancel(world: &mut BddWorld) {
-    let _ = click_widget_live(world, "Cancel");
+    super::base_view::click_last_widget(world, "Cancel");
 }
 
 #[then("Cancel is enabled")]

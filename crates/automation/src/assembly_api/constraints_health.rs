@@ -144,3 +144,210 @@ fn free_axes(count: i64) -> Vec<Vector> {
     let n = usize::try_from(count.clamp(0, 3)).unwrap_or(0);
     basis[..n].to_vec()
 }
+
+pub(super) fn sync_relationships_to_occurrences(
+    snapshot: &mut oblikovati_model::history::DocumentSnapshot,
+    state: &super::state::AssemblyApiState,
+) {
+    let Some(occurrences) = snapshot.assembly.as_mut() else {
+        return;
+    };
+    clear_wire_relationships(occurrences, state);
+    for c in &state.constraints {
+        let recipe = constraint_recipe(c, occurrences);
+        attach_recipe(occurrences, c.a.occurrence, c.b.occurrence, recipe);
+    }
+    for j in &state.joints {
+        attach_recipe(occurrences, j.a.occurrence, j.b.occurrence, joint_recipe(j));
+    }
+}
+
+fn clear_wire_relationships(
+    occurrences: &mut [oblikovati_model::assembly::AssemblyOccurrenceRecipe],
+    state: &super::state::AssemblyApiState,
+) {
+    let wire_ids: Vec<u64> = state
+        .constraints
+        .iter()
+        .map(|c| c.id)
+        .chain(state.joints.iter().map(|j| j.id.saturating_add(100_000)))
+        .collect();
+    for occ in occurrences.iter_mut() {
+        occ.relationships.retain(|r| !wire_ids.contains(&r.id));
+    }
+}
+
+fn attach_recipe(
+    occurrences: &mut [oblikovati_model::assembly::AssemblyOccurrenceRecipe],
+    occ_a: u64,
+    occ_b: u64,
+    recipe: oblikovati_model::assembly::AssemblyRelationshipRecipe,
+) {
+    let targets = [occ_a, occ_b];
+    let mut attached = false;
+    for (idx, occ) in occurrences.iter_mut().enumerate() {
+        if targets.contains(&((idx + 1) as u64)) {
+            occ.relationships.push(recipe.clone());
+            attached = true;
+        }
+    }
+    if !attached && let Some(first) = occurrences.first_mut() {
+        first.relationships.push(recipe);
+    }
+}
+
+fn constraint_recipe(
+    c: &super::state::StoredConstraint,
+    occurrences: &[oblikovati_model::assembly::AssemblyOccurrenceRecipe],
+) -> oblikovati_model::assembly::AssemblyRelationshipRecipe {
+    let kind = parse_stored_constraint_kind(&c.kind);
+    oblikovati_model::assembly::AssemblyRelationshipRecipe {
+        id: c.id,
+        name: c.name.clone(),
+        kind,
+        offset: c.value,
+        solution: parse_stored_constraint_solution(kind, &c.solution),
+        references: build_stored_constraint_refs(c, occurrences),
+        suppressed: c.suppressed,
+        inconsistent: is_inconsistent_health(&c.health),
+        limits: build_stored_constraint_limits(c.limits.as_ref()),
+        ..Default::default()
+    }
+}
+
+fn is_inconsistent_health(health: &str) -> bool {
+    matches!(
+        health.to_ascii_lowercase().as_str(),
+        "inconsistent" | "conflict" | "sick" | "overconstrained"
+    )
+}
+
+fn parse_stored_constraint_kind(raw: &str) -> oblikovati_model::assembly::AssemblyRelationshipKind {
+    use oblikovati_model::assembly::AssemblyRelationshipKind;
+    match raw.to_ascii_lowercase().as_str() {
+        "mate" => AssemblyRelationshipKind::Mate,
+        "angle" => AssemblyRelationshipKind::Angle,
+        "tangent" => AssemblyRelationshipKind::Tangent,
+        "insert" => AssemblyRelationshipKind::Insert,
+        "symmetry" => AssemblyRelationshipKind::Symmetry,
+        "motion" | "rotation" => AssemblyRelationshipKind::Rotation,
+        "transitional" => AssemblyRelationshipKind::Transitional,
+        _ => AssemblyRelationshipKind::Flush,
+    }
+}
+
+fn parse_stored_constraint_solution(
+    kind: oblikovati_model::assembly::AssemblyRelationshipKind,
+    raw: &str,
+) -> u8 {
+    use oblikovati_model::assembly::AssemblyRelationshipKind;
+    match (kind, raw.to_ascii_lowercase().as_str()) {
+        (AssemblyRelationshipKind::Angle, "undirected") => 1,
+        (AssemblyRelationshipKind::Angle, "explicit_reference" | "explicit") => 2,
+        (AssemblyRelationshipKind::Tangent, "outside") => 1,
+        (AssemblyRelationshipKind::Insert | AssemblyRelationshipKind::Mate, "aligned") => 1,
+        _ => 0,
+    }
+}
+
+fn build_stored_constraint_limits(
+    limits: Option<&super::state::StoredConstraintLimits>,
+) -> oblikovati_model::assembly_constraint::AssemblyRelationshipLimits {
+    use oblikovati_model::assembly_constraint::AssemblyRelationshipLimits;
+    limits.map_or_else(AssemblyRelationshipLimits::default, |l| {
+        AssemblyRelationshipLimits {
+            use_resting: l.has_resting,
+            min_enabled: l.has_min,
+            min_value: l.min,
+            max_enabled: l.has_max,
+            max_value: l.max,
+        }
+    })
+}
+
+fn stored_occ_name(
+    ord: u64,
+    occurrences: &[oblikovati_model::assembly::AssemblyOccurrenceRecipe],
+) -> String {
+    ord.checked_sub(1)
+        .and_then(|i| occurrences.get(i as usize))
+        .map(|o| o.name.clone())
+        .unwrap_or_else(|| format!("Component:{ord}"))
+}
+
+fn build_stored_constraint_refs(
+    c: &super::state::StoredConstraint,
+    occurrences: &[oblikovati_model::assembly::AssemblyOccurrenceRecipe],
+) -> Vec<oblikovati_model::assembly_constraint::AssemblyConstraintRef> {
+    use oblikovati_model::assembly_constraint::AssemblyConstraintRef;
+    let mut refs = vec![
+        AssemblyConstraintRef::OccurrenceOriginPlane {
+            occurrence: stored_occ_name(c.a.occurrence, occurrences),
+            plane: "XY Plane".into(),
+        },
+        AssemblyConstraintRef::OccurrenceOriginPlane {
+            occurrence: stored_occ_name(c.b.occurrence, occurrences),
+            plane: "XY Plane".into(),
+        },
+    ];
+    if let Some(extra) = &c.extra {
+        refs.push(AssemblyConstraintRef::OccurrenceOriginPlane {
+            occurrence: stored_occ_name(extra.occurrence, occurrences),
+            plane: "YZ Plane".into(),
+        });
+    }
+    refs
+}
+
+fn parse_stored_joint_kind(raw: &str) -> oblikovati_model::assembly::AssemblyRelationshipKind {
+    use oblikovati_model::assembly::AssemblyRelationshipKind;
+    match raw.to_ascii_lowercase().as_str() {
+        "rotational" => AssemblyRelationshipKind::Rotational,
+        "slider" => AssemblyRelationshipKind::Slider,
+        "cylindrical" => AssemblyRelationshipKind::Cylindrical,
+        "planar" => AssemblyRelationshipKind::Planar,
+        "ball" => AssemblyRelationshipKind::Ball,
+        _ => AssemblyRelationshipKind::Rigid,
+    }
+}
+
+fn joint_recipe(
+    j: &super::state::StoredJoint,
+) -> oblikovati_model::assembly::AssemblyRelationshipRecipe {
+    oblikovati_model::assembly::AssemblyRelationshipRecipe {
+        id: j.id.saturating_add(100_000),
+        name: j.name.clone(),
+        kind: parse_stored_joint_kind(&j.kind),
+        offset: j.gap,
+        suppressed: j.suppressed,
+        joint: Some(oblikovati_model::assembly_joint::AssemblyJointRecipe {
+            connect_flip: j.flip,
+            locked: j.locked,
+            protected: j.protected,
+            limits: joint_limits_from_stored(j),
+            ..Default::default()
+        }),
+        ..Default::default()
+    }
+}
+
+fn joint_limits_from_stored(
+    j: &super::state::StoredJoint,
+) -> oblikovati_model::assembly_joint::AssemblyJointLimits {
+    let mut limits = oblikovati_model::assembly_joint::AssemblyJointLimits {
+        angular_current_deg: j.angular_position,
+        linear_current_mm: j.linear_position,
+        ..Default::default()
+    };
+    if let Some(l) = &j.limits {
+        limits.angular_start_enabled = l.has_angular_min;
+        limits.angular_start_deg = l.angular_min;
+        limits.angular_end_enabled = l.has_angular_max;
+        limits.angular_end_deg = l.angular_max;
+        limits.linear_start_enabled = l.has_linear_min;
+        limits.linear_start_mm = l.linear_min;
+        limits.linear_end_enabled = l.has_linear_max;
+        limits.linear_end_mm = l.linear_max;
+    }
+    limits
+}

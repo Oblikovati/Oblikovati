@@ -16,6 +16,10 @@ impl_desktop_owner! {
         close_on_success: bool,
     ) -> Result<bool, String> {
         let existing = self.all_relationships(document)?;
+        let max_existing = existing.iter().map(|r| r.id).max().unwrap_or(0);
+        if self.create_features.assembly_constraint.next_relationship_id < max_existing {
+            self.create_features.assembly_constraint.next_relationship_id = max_existing;
+        }
         let mut alloc = || {
             self.create_features
                 .assembly_constraint

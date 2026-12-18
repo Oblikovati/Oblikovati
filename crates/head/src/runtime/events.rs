@@ -202,11 +202,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Some(tool) if !self.shell.property_panel().is_open() => {
                 self.shell.open_property_panel(tool.panel_spec());
             }
-            None if self.shell.property_panel().is_open() => {
+            None if self.shell.property_panel().is_open()
+                && !self.has_non_repl_declarative_panel() =>
+            {
                 self.shell.close_property_panel();
             }
             _ => {}
         }
+    }
+
+    fn has_non_repl_declarative_panel(&self) -> bool {
+        self.drawing_canvas.active_panel().is_some()
+            || self.assembly_viewport.active_panel().is_some()
+            || self.shell.active_assembly_panel().is_some()
     }
 
     fn submit_repl_line(&mut self, line: &str) {
@@ -243,6 +251,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn escape_active_interaction(&mut self) {
         if self.drawing_canvas.active_panel().is_some() {
             let _ = self.cancel_drawing_panel();
+            return;
+        }
+        if self.assembly_viewport.active_panel().is_some() {
+            let _ = self.cancel_assembly_panel();
             return;
         }
         let res = self.workspace.escape_command_line();
@@ -287,6 +299,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn commit_panel_tool(&mut self, keep_open: bool) {
+        if self.assembly_viewport.active_panel().is_some() {
+            let _ = self.commit_assembly_panel(keep_open);
+            return;
+        }
         match self.workspace.commit_active_tool(keep_open) {
             Ok(msg) => self.on_panel_commit_ok(msg, keep_open),
             Err(err) => self.on_panel_commit_err(err.to_string()),
@@ -307,7 +323,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn on_panel_commit_err(&mut self, msg: String) {
+    pub(super) fn on_panel_commit_err(&mut self, msg: String) {
         self.status_message = msg.clone();
         if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
             self.shell.update_property_panel(spec);
@@ -329,32 +345,46 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(active) = self.workspace.active_document_id() else {
             return Ok(false);
         };
+        self.dispatch_active_doc_builtin(active, command_id)
+    }
+
+    fn dispatch_active_doc_builtin(
+        &mut self,
+        active: oblikovati_foundation::DocumentId,
+        command_id: &str,
+    ) -> Result<bool, String> {
         match command_id {
-            "Edit.Undo" => {
-                self.workspace.undo(active).map_err(|e| e.to_string())?;
-                let _ = self.sync_display_from_workspace()?;
-                self.status_message = "Undid last edit".into();
-                Ok(true)
-            }
-            "Edit.Redo" => {
-                self.workspace.redo(active).map_err(|e| e.to_string())?;
-                let _ = self.sync_display_from_workspace()?;
-                self.status_message = "Redid edit".into();
-                Ok(true)
-            }
-            "File.Save" => {
-                self.workspace
-                    .save_document(active, &self.version, &mut self.guids)
-                    .map_err(|e| e.to_string())?;
-                self.status_message = "Saved document".into();
-                Ok(true)
-            }
+            "Edit.Undo" => self.builtin_undo(active),
+            "Edit.Redo" => self.builtin_redo(active),
+            "File.Save" => self.builtin_save(active),
             "Cancel" | "Command.Cancel" => {
                 self.escape_active_interaction();
                 Ok(true)
             }
             _ => Ok(false),
         }
+    }
+
+    fn builtin_undo(&mut self, active: oblikovati_foundation::DocumentId) -> Result<bool, String> {
+        self.workspace.undo(active).map_err(|e| e.to_string())?;
+        let _ = self.sync_display_from_workspace()?;
+        self.status_message = "Undid last edit".into();
+        Ok(true)
+    }
+
+    fn builtin_redo(&mut self, active: oblikovati_foundation::DocumentId) -> Result<bool, String> {
+        self.workspace.redo(active).map_err(|e| e.to_string())?;
+        let _ = self.sync_display_from_workspace()?;
+        self.status_message = "Redid edit".into();
+        Ok(true)
+    }
+
+    fn builtin_save(&mut self, active: oblikovati_foundation::DocumentId) -> Result<bool, String> {
+        self.workspace
+            .save_document(active, &self.version, &mut self.guids)
+            .map_err(|e| e.to_string())?;
+        self.status_message = "Saved document".into();
+        Ok(true)
     }
 
     /// Dispatch a [`GuiShellAction`] emitted by the GUI frame into [`DesktopRuntime`] (#4301).
