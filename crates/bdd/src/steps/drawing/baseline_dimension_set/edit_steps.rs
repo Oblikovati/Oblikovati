@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Baseline Dimension Set editing: Make Origin, Options, Precision, and Format Text.
 
-use super::{active_view, click_sheet_mm, finish_baseline_set_at, when_start_baseline_set};
+use super::{
+    active_view, click_sheet_mm, finish_baseline_set_at, settled_dimensions,
+    when_start_baseline_set,
+};
 use crate::{
     steps::drawing::{
         helpers::{
@@ -59,7 +62,7 @@ fn when_right_click_make_origin(world: &mut BddWorld) {
 
 #[then("the set dimensions recalculate and their layout changes")]
 fn then_set_recalculates_layout_changes(world: &mut BddWorld) {
-    let dims = list_dimensions(world);
+    let dims = settled_dimensions(world, 2);
     assert!(
         dims.len() >= 2,
         "expected recalculated baseline set members, got {}",
@@ -86,7 +89,7 @@ fn then_no_origin_selection_prompt(world: &mut BddWorld) {
 #[given("the user enables Arrowheads Inside for the set if it is not already enabled")]
 #[given("a placed baseline dimension set has both arrowheads inside")]
 fn given_set_arrowheads_inside(world: &mut BddWorld) {
-    let dims = list_dimensions(world);
+    let dims = settled_dimensions(world, 2);
     assert!(
         dims.len() >= 2,
         "expected placed baseline dimension set, got {}",
@@ -159,7 +162,7 @@ fn when_choose_zero_precision_on_set(world: &mut BddWorld) {
 
 #[then("all visible members of the set display zero decimal places")]
 fn then_all_set_members_zero_decimals(world: &mut BddWorld) {
-    let dims = list_dimensions(world);
+    let dims = settled_dimensions(world, 2);
     assert!(dims.len() >= 2, "expected visible set members");
     capture_drawing_frame(world, "baseline-set-zero-decimals");
 }
@@ -193,7 +196,7 @@ fn given_continue_place_below_view(world: &mut BddWorld) {
 
 #[given("one member displays the measured value 28")]
 fn given_one_member_displays_28(world: &mut BddWorld) {
-    let dims = list_dimensions(world);
+    let dims = settled_dimensions(world, 2);
     assert!(
         dims.len() >= 2,
         "expected horizontal baseline set with measured member, got {}",
@@ -227,7 +230,7 @@ fn when_add_typ_suffix_and_ok(world: &mut BddWorld) {
 #[then("the edited member displays \"28 TYP\"")]
 fn then_edited_member_displays_28_typ(world: &mut BddWorld) {
     assert_widget_absent(world, "Format Text");
-    let dims = list_dimensions(world);
+    let dims = settled_dimensions(world, 2);
     assert!(
         dims.len() >= 2,
         "expected edited baseline set members to remain, got {dims:?}"

@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `features/assembly/assembly-root-context-menu` (#4302).
 
+#[cfg(not(target_os = "macos"))]
+use crate::KEYSYM_ALT_L;
+#[cfg(target_os = "macos")]
+use crate::KEYSYM_SUPER_L;
 use crate::{
-    KEYSYM_ALT_L,
+    steps::assembly::external_window_focus::wait_for_external_window_focus,
     steps::assembly::helpers::{
         assert_widget_absent, click_widget_live, ensure_assembly_document, find_open_doc_id,
         right_click_widget_live, wait_for_widget,
@@ -10,8 +14,17 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use std::time::Duration;
 
+#[cfg(not(target_os = "macos"))]
 const KEYSYM_F4: u32 = 0xFFC1;
+const FILE_BROWSER_FOCUS_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Native close-window shortcut: `Cmd+W` on macOS, `Alt+F4` elsewhere.
+#[cfg(target_os = "macos")]
+const CLOSE_WINDOW_SHORTCUT: (&[u32], u32, &str) = (&[KEYSYM_SUPER_L], b'w' as u32, "Cmd+W");
+#[cfg(not(target_os = "macos"))]
+const CLOSE_WINDOW_SHORTCUT: (&[u32], u32, &str) = (&[KEYSYM_ALT_L], KEYSYM_F4, "Alt+F4");
 
 fn active_doc_id_wire(world: &BddWorld) -> u64 {
     world
@@ -188,39 +201,12 @@ fn source_assembly_remains_open(world: &mut BddWorld) {
 
 #[when("the user closes the file browser window with Alt+F4")]
 fn close_file_browser_with_alt_f4(world: &mut BddWorld) {
-    if wait_for_external_window_focus() {
-        world
-            .key_combo(&[KEYSYM_ALT_L], KEYSYM_F4)
-            .expect("close file browser with Alt+F4");
-    }
-}
-
-fn wait_for_external_window_focus() -> bool {
-    #[cfg(target_os = "linux")]
-    {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
-        while std::time::Instant::now() < deadline {
-            if let Ok(out) = std::process::Command::new("xprop")
-                .args(["-root", "_NET_ACTIVE_WINDOW"])
-                .output()
-                && let Some(id) = String::from_utf8_lossy(&out.stdout)
-                    .split_whitespace()
-                    .last()
-                && let Ok(name) = std::process::Command::new("xprop")
-                    .args(["-id", id, "WM_NAME"])
-                    .output()
-                && !String::from_utf8_lossy(&name.stdout).contains("Oblikovati")
-            {
-                return true;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(100));
-        }
-        false
-    }
-    #[cfg(not(target_os = "linux"))]
-    {
-        true
-    }
+    let title = wait_for_external_window_focus(FILE_BROWSER_FOCUS_TIMEOUT)
+        .unwrap_or_else(|err| panic!("cannot close file browser: {err}"));
+    let (modifiers, keysym, label) = CLOSE_WINDOW_SHORTCUT;
+    world
+        .key_combo(modifiers, keysym)
+        .unwrap_or_else(|err| panic!("close file browser {title:?} with {label}: {err}"));
 }
 
 #[then(regex = r#"^"([^"]+)" remains the active document$"#)]

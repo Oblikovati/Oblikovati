@@ -72,6 +72,33 @@ pub(super) fn click_last_widget(world: &mut BddWorld, query: &str) {
         .unwrap_or_else(|e| panic!("click widget {query:?}: {e}"));
 }
 
+/// Name of the accessible node recorded immediately before the exact `label` node.
+fn value_before_label(world: &BddWorld, label: &str) -> Option<String> {
+    let nodes = world.query_widgets().ok()?;
+    let pos = nodes
+        .iter()
+        .position(|n| n.name.trim().eq_ignore_ascii_case(label))?;
+    nodes
+        .get(pos.checked_sub(1)?)
+        .map(|n| n.name.trim().to_owned())
+}
+
+/// Assert the combo value rendered before `label` (value node, then label node) is `expected`.
+pub(super) fn assert_value_before_label(world: &BddWorld, label: &str, expected: &str) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    loop {
+        let actual = value_before_label(world, label);
+        if actual.as_deref() == Some(expected) {
+            return;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "expected {label:?} to display {expected:?}, got {actual:?}"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+}
+
 fn save_document_wire(world: &mut BddWorld, doc_id: u64) {
     record_wire(world, "documents.save");
     world

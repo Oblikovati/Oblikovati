@@ -4,10 +4,11 @@
 
 use super::{
     DesktopRuntime,
+    assembly_constraint_requests::constraint_request,
     assembly_panels_helpers::{
         build_pattern_args, first_pick_occurrence, identity_matrix, joint_method_for_choice,
-        parse_numeric_id, spec_choice, spec_scalar_cm, spec_scalar_raw, spec_text, spec_toggle,
-        two_geom_refs,
+        parse_numeric_id, spec_choice, spec_scalar_cm, spec_scalar_deg, spec_scalar_raw, spec_text,
+        spec_toggle, two_geom_refs,
     },
 };
 use oblikovati_api::{
@@ -16,17 +17,14 @@ use oblikovati_api::{
         ENVELOPE_WHOLE, Matrix, REMOVE_INTERNAL_PARTS, REMOVE_NONE, REMOVE_SMALL_PARTS,
     },
     wire::{
-        AddAngleArgs, AddFlushArgs, AddInsertArgs, AddJointArgs, AddMateArgs, AddTangentArgs,
-        AddVirtualArgs, AssemblyOptionsResult, BOMViewArgs, CopyComponentsArgs,
+        AddJointArgs, AddVirtualArgs, AssemblyOptionsResult, BOMViewArgs, CopyComponentsArgs,
         GroundOccurrenceArgs, METHOD_ASSEMBLY_ADD_VIRTUAL, METHOD_ASSEMBLY_BOM_VIEW,
-        METHOD_ASSEMBLY_CONSTRAINTS_ADD_ANGLE, METHOD_ASSEMBLY_CONSTRAINTS_ADD_FLUSH,
-        METHOD_ASSEMBLY_CONSTRAINTS_ADD_INSERT, METHOD_ASSEMBLY_CONSTRAINTS_ADD_MATE,
-        METHOD_ASSEMBLY_CONSTRAINTS_ADD_TANGENT, METHOD_ASSEMBLY_COPY, METHOD_ASSEMBLY_GROUND,
-        METHOD_ASSEMBLY_MIRROR, METHOD_ASSEMBLY_OPTIONS_GET, METHOD_ASSEMBLY_OPTIONS_SET,
-        METHOD_ASSEMBLY_PATTERN_CREATE, METHOD_ASSEMBLY_PLACE, METHOD_ASSEMBLY_REPLACE,
-        METHOD_ASSEMBLY_SHRINKWRAP_CREATE, METHOD_ASSEMBLY_TRANSFORM, MirrorComponentsArgs,
-        OccurrenceResult, PlaceOccurrenceArgs, ReplaceOccurrenceArgs, SetAssemblyOptionsArgs,
-        ShrinkwrapCreateArgs, TransformOccurrenceArgs,
+        METHOD_ASSEMBLY_COPY, METHOD_ASSEMBLY_GROUND, METHOD_ASSEMBLY_MIRROR,
+        METHOD_ASSEMBLY_OPTIONS_GET, METHOD_ASSEMBLY_OPTIONS_SET, METHOD_ASSEMBLY_PATTERN_CREATE,
+        METHOD_ASSEMBLY_PLACE, METHOD_ASSEMBLY_REPLACE, METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
+        METHOD_ASSEMBLY_TRANSFORM, MirrorComponentsArgs, OccurrenceResult, PlaceOccurrenceArgs,
+        ReplaceOccurrenceArgs, SetAssemblyOptionsArgs, ShrinkwrapCreateArgs,
+        TransformOccurrenceArgs,
     },
 };
 use oblikovati_command_core::PropertyPanelSpec;
@@ -117,70 +115,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         picks: &[(u64, String)],
     ) -> Result<String, String> {
         let (a, b) = two_geom_refs(picks, "Place Constraint")?;
-        let kind = spec_choice(spec, "type", "Mate");
-        if kind == "Angle" {
-            let angle = super::assembly_panels_helpers::spec_scalar_deg(spec, "offset")?;
-            let args = AddAngleArgs {
-                a,
-                b,
-                angle,
-                solution: "directed".into(),
-                ..AddAngleArgs::default()
-            };
-            return self.send_ok(
-                METHOD_ASSEMBLY_CONSTRAINTS_ADD_ANGLE,
-                &args,
-                "Placed Angle constraint",
-            );
-        }
-        let offset = spec_scalar_cm(spec, "offset")?;
-        self.commit_linear_constraint(&kind, a, b, offset)
-    }
-
-    fn commit_linear_constraint(
-        &mut self,
-        kind: &str,
-        a: oblikovati_api::wire::ConstraintGeomRef,
-        b: oblikovati_api::wire::ConstraintGeomRef,
-        offset: f64,
-    ) -> Result<String, String> {
-        let (method, payload, msg) = match kind {
-            "Flush" => (
-                METHOD_ASSEMBLY_CONSTRAINTS_ADD_FLUSH,
-                serde_json::to_value(AddFlushArgs { a, b, offset }),
-                "Placed Flush constraint",
-            ),
-            "Tangent" => (
-                METHOD_ASSEMBLY_CONSTRAINTS_ADD_TANGENT,
-                serde_json::to_value(AddTangentArgs {
-                    a,
-                    b,
-                    inside: false,
-                }),
-                "Placed Tangent constraint",
-            ),
-            "Insert" => (
-                METHOD_ASSEMBLY_CONSTRAINTS_ADD_INSERT,
-                serde_json::to_value(AddInsertArgs {
-                    a,
-                    b,
-                    offset,
-                    aligned: false,
-                }),
-                "Placed Insert constraint",
-            ),
-            _ => (
-                METHOD_ASSEMBLY_CONSTRAINTS_ADD_MATE,
-                serde_json::to_value(AddMateArgs {
-                    a,
-                    b,
-                    offset,
-                    solution: "opposed".into(),
-                }),
-                "Placed Mate constraint",
-            ),
-        };
-        self.send_ok(method, &payload.map_err(|e| e.to_string())?, msg)
+        let (method, payload, msg) = constraint_request(spec, a, b)?;
+        self.send_ok(method, &payload, msg)
     }
 
     fn commit_panel_joint(
@@ -284,7 +220,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         picks: &[(u64, String)],
     ) -> Result<String, String> {
         let id = first_pick_occurrence(picks, "Free Rotate")?;
-        let rad = spec_scalar_raw(spec, "angle")?.to_radians();
+        let rad = spec_scalar_deg(spec, "angle")?.to_radians();
         let (c, s) = (rad.cos(), rad.sin());
         let transform = Matrix {
             cells: [

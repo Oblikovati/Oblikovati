@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Event routing, GUI event handling, and interactive tool lifecycle methods on [`DesktopRuntime`].
 
+use super::drawing_canvas::drawing_panel_from_shell_action;
 use super::{DesktopRuntime, input_routing};
 use oblikovati_command_core::{RouteDecision, RouterContext, ToolLaunchMode};
 use oblikovati_foundation::{Diagnostic, Severity};
 use oblikovati_gui::{
-    DeclarativeGuiEvent, DrawingPanelKind, GuiInputEvent, GuiOriginPlaneKind, GuiShellAction,
-    PropertyPanelEvent,
+    DeclarativeGuiEvent, GuiInputEvent, GuiOriginPlaneKind, GuiShellAction, PropertyPanelEvent,
 };
 use oblikovati_viewport::{
     ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers, ViewportPhysicalKey,
@@ -430,5 +430,3 @@ fn sketch_plane_from_shell_action(action: &GuiShellAction) -> Option<String> {
         _ => None,
     }
 }
-
-use super::drawing_canvas::drawing_panel_from_shell_action;

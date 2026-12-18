@@ -131,12 +131,14 @@ fn verify_identifier_differs_from_base(world: &mut BddWorld) {
 )]
 fn verify_scale_linked_and_disabled(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Scale from Base");
-    let _ = wait_for_widget(world, "Scale");
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Scale", false);
 }
 
 #[then("the style choices are disabled while their parent-linked checkbox is checked")]
 fn verify_style_linked_and_disabled(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Style from Base");
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Hidden Line", false);
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Shaded", false);
 }
 
 #[when("I clear the parent-linked scale checkbox")]
@@ -146,7 +148,7 @@ fn clear_scale_from_base(world: &mut BddWorld) {
 
 #[then("the scale control becomes enabled and retains its displayed value")]
 fn verify_scale_enabled_retains_value(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Scale");
+    let _ = crate::steps::drawing::helpers::wait_for_widget_enabled(world, "Scale", true);
 }
 
 #[when("I clear the parent-linked style checkbox")]
