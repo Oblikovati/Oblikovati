@@ -5,6 +5,7 @@
 mod accessibility_tests;
 mod camera_tests;
 mod drawing_canvas_tests;
+mod drawing_shell_action_tests;
 mod express_producer_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod native_loop_tests;
