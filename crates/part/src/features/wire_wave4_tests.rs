@@ -15,7 +15,7 @@ use crate::{
 };
 use oblikovati_api::wire::{
     CreatePrimitiveArgs, METHOD_ANALYSIS_CONTINUITY, METHOD_ANALYSIS_MEASURE, METHOD_BODY_LIST,
-    METHOD_BODY_RENAME, METHOD_BODY_SET_VISIBLE, METHOD_FEATURES_ADD,
+    METHOD_BODY_RENAME, METHOD_BODY_SET_VISIBLE, METHOD_FEATURES_ADD, METHOD_FEATURES_RENAME,
     METHOD_FREEFORM_CONVERT_TO_NURBS, METHOD_FREEFORM_CREASE_EDGES, METHOD_FREEFORM_GET_CAGE,
     METHOD_FREEFORM_MOVE_VERTICES, METHOD_FREEFORM_SET_LEVEL, METHOD_MODEL_REFERENCE_KEYS,
     featureargs,
@@ -162,4 +162,28 @@ fn verify_sharp_box_angle_and_continuity(doc: &mut PartDocument, eval: &mut Part
     assert_eq!(cont["achieved"].as_str(), Some("G0"));
     assert_eq!(cont["passG1"].as_bool(), Some(false));
     assert!((cont["maxG1AngleDeg"].as_f64().unwrap() - 90.0).abs() < 1.0e-2);
+}
+
+#[test]
+fn features_rename_updates_name_and_rejects_empty_or_duplicate_names() {
+    let (mut doc, mut eval) = new_part_with_two_boxes();
+    let id = doc.features().features()[0].id().0;
+    let req = json!({ "id": id, "name": "  Housing " });
+    let reply = call_part(&mut doc, &mut eval, METHOD_FEATURES_RENAME, req);
+    assert_eq!(reply["feature"]["name"].as_str(), Some("Housing"));
+    assert_eq!(doc.features().features()[0].name(), "Housing");
+    let rename = |doc: &mut PartDocument, eval: &mut PartEvaluationService, name: &str| {
+        let req = json!({ "id": id, "name": name }).to_string();
+        PartFeatureSlice::dispatch_wire(doc, eval, METHOD_FEATURES_RENAME, &req)
+            .unwrap_err()
+            .to_string()
+    };
+    let empty = rename(&mut doc, &mut eval, "   ");
+    assert!(
+        empty.contains("\"   \"") && empty.contains("non-empty"),
+        "{empty}"
+    );
+    let dup = rename(&mut doc, &mut eval, "BoxB");
+    assert!(dup.contains("\"BoxB\"") && dup.contains("unique"), "{dup}");
+    assert_eq!(doc.features().features()[0].name(), "Housing");
 }
