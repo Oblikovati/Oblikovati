@@ -18,6 +18,7 @@ pub use drawing_canvas::DrawingViewEditTarget;
 mod events;
 mod express_producer;
 pub mod input_routing;
+mod key_routing;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos_accessibility;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]

@@ -2,10 +2,10 @@
 //! Event routing, GUI event handling, and interactive tool lifecycle methods on [`DesktopRuntime`].
 
 use super::{DesktopRuntime, input_routing};
-use oblikovati_command_core::{PanelValue, RouteDecision, RouterContext};
+use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{Diagnostic, Severity};
 use oblikovati_gui::{DeclarativeGuiEvent, GuiInputEvent, PropertyPanelEvent};
-use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportModifiers, ViewportPhysicalKey};
+use oblikovati_viewport::{ViewportEvent, ViewportInput};
 use oblikovati_workspace::DocumentFiles;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -53,48 +53,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         };
         self.route_physical_key(*key, *modifiers, *pressed)
-    }
-
-    fn route_physical_key(
-        &mut self,
-        key: ViewportPhysicalKey,
-        modifiers: ViewportModifiers,
-        pressed: bool,
-    ) -> bool {
-        let ctx = self.build_router_context();
-        let key_event = input_routing::key_input_event(key, modifiers, pressed);
-        let decision = self.workspace.route_key(&key_event, &ctx);
-        self.apply_key_route_decision(decision)
-    }
-
-    fn build_router_context(&self) -> RouterContext {
-        let mut ctx = RouterContext {
-            modal_text_focus: self.want_text_input,
-            popup_open: self.popup_open,
-            in_canvas_dimension_focus: false,
-            ribbon_keytips_active: self.shell.show_key_tips(),
-            active_tool: None,
-            active_environment: self.workspace.active_environment(),
-        };
-        if let Some(tool) = self.workspace.repl().active_tool() {
-            ctx = ctx.with_active_tool(tool);
-        }
-        ctx
-    }
-
-    fn apply_key_route_decision(&mut self, decision: RouteDecision) -> bool {
-        match decision {
-            RouteDecision::BeginCommandTyping { .. } => self.shell.apply_route_decision(&decision),
-            RouteDecision::InvokeOperation {
-                command_id,
-                pressed: true,
-                ..
-            } => {
-                self.run_command_or_status(&command_id);
-                true
-            }
-            _ => false,
-        }
     }
 
     pub(super) fn handle_gui_event(&mut self, event: &DeclarativeGuiEvent) {
@@ -201,7 +159,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn run_command_or_status(&mut self, id: &str) {
+    pub(super) fn run_command_or_status(&mut self, id: &str) {
         if let Err(err) = self.start_command(id) {
             self.status_message = err;
         }
@@ -399,7 +357,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn commit_active_sketch_panel(&mut self, keep_open: bool) {
+    pub(super) fn commit_active_sketch_panel(&mut self, keep_open: bool) {
         let res = if keep_open {
             self.commit_sketch_panel_with_mode(true)
         } else {

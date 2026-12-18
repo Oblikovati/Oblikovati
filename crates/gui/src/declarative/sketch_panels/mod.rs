@@ -330,6 +330,7 @@ impl SketchPanelKind {
     }
 }
 
+mod hud_focus;
 mod interaction;
 mod spec;
 pub use interaction::{

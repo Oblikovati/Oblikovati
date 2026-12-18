@@ -113,3 +113,73 @@ fn sketch_panel_commit_and_format_panel_value_preserve_clean_values() {
     );
     assert_eq!(hook.active_panel(), None);
 }
+
+fn focused(hook: &SketchPanelInteraction) -> Option<&str> {
+    hook.focused_hud_field().map(|f| f.id.as_str())
+}
+
+#[test]
+fn hud_focus_arms_on_first_pick_and_edits_the_buffer() {
+    let mut hook = SketchPanelInteraction::default();
+    hook.activate(SketchPanelKind::Line);
+    assert!(hook.focused_hud_field().is_none());
+    assert!(!hook.push_hud_char('1'));
+    let _ = hook.record_pick([0.0, 0.0]);
+    assert_eq!(focused(&hook), Some("length"));
+    for ch in "12.5".chars() {
+        assert!(hook.push_hud_char(ch));
+    }
+    assert!(hook.pop_hud_char());
+    assert_eq!(hook.hud_edit_buffer(), "12.");
+    assert_eq!(hook.take_hud_edit(), Some(("length".into(), "12.".into())));
+}
+
+#[test]
+fn hud_focus_cycles_fields_and_clears_on_commit() {
+    let mut hook = SketchPanelInteraction::default();
+    hook.activate(SketchPanelKind::Line);
+    let _ = hook.record_pick([0.0, 0.0]);
+    assert!(hook.push_hud_char('3'));
+    hook.cycle_hud_focus();
+    assert_eq!(focused(&hook), Some("angle"));
+    assert_eq!(hook.hud_edit_buffer(), "");
+    hook.cycle_hud_focus();
+    assert_eq!(focused(&hook), Some("length"));
+    let _ = hook.commit(true);
+    assert!(hook.focused_hud_field().is_none());
+    assert_eq!(hook.hud_edit_buffer(), "");
+}
+
+#[test]
+fn pick_only_panels_have_no_hud_fields_and_never_take_focus() {
+    for kind in [
+        SketchPanelKind::Trim,
+        SketchPanelKind::Extend,
+        SketchPanelKind::Split,
+        SketchPanelKind::Mirror,
+    ] {
+        let mut hook = SketchPanelInteraction::default();
+        hook.activate(kind);
+        let _ = hook.record_pick([1.0, 1.0]);
+        assert!(hook.hud_fields().is_empty(), "{kind:?} must be HUD-less");
+        assert!(hook.focused_hud_field().is_none());
+        assert!(!hook.focus_hud_field("x"));
+        hook.cycle_hud_focus();
+        assert_eq!(hook.take_hud_edit(), None);
+    }
+}
+
+#[test]
+fn hud_focus_is_cleared_by_cancel_and_reactivation() {
+    let mut hook = SketchPanelInteraction::default();
+    hook.activate(SketchPanelKind::Circle);
+    assert!(hook.focus_hud_field("diameter"));
+    assert!(hook.push_hud_char('9'));
+    let _ = hook.cancel();
+    assert!(hook.focused_hud_field().is_none());
+    assert!(!hook.pop_hud_char());
+    hook.activate(SketchPanelKind::Circle);
+    assert!(hook.focus_hud_field("diameter"));
+    hook.activate(SketchPanelKind::Rectangle);
+    assert!(hook.focused_hud_field().is_none());
+}
