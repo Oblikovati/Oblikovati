@@ -19,6 +19,8 @@ pub mod input;
 pub mod input_actions;
 pub mod input_platform;
 mod input_platform_scripts;
+#[cfg(target_os = "linux")]
+mod input_wayland;
 mod process_pool;
 pub mod report;
 pub mod snapshot;
