@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Structured and Parts Only view enabling and View Properties steps for `assembly-bill-of-materials` (#4302).
 
-use super::{open_bom_window, query_bom_rows};
+use super::{assert_value_before_label, open_bom_window, query_bom_rows};
 use crate::{
     steps::assembly::helpers::{
         assert_widget_absent, click_widget_live, right_click_widget_live, wait_for_widget,
+        wait_for_widget_checked,
     },
     world::BddWorld,
 };
@@ -205,8 +206,16 @@ fn open_parts_only_context_menu(world: &mut BddWorld) {
 
 #[then("Disable BOM View is checked and Enable BOM View is available")]
 fn parts_only_menu_disabled_checked(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Disable BOM View");
-    let _ = wait_for_widget(world, "Enable BOM View");
+    let disable = wait_for_widget_checked(world, "Disable BOM View", true);
+    assert!(
+        disable.enabled,
+        "expected Disable BOM View enabled: {disable:?}"
+    );
+    let enable = wait_for_widget_checked(world, "Enable BOM View", false);
+    assert!(
+        enable.enabled,
+        "expected Enable BOM View available: {enable:?}"
+    );
 }
 
 #[then("Parts Only no longer displays Disabled")]
@@ -251,8 +260,9 @@ fn open_parts_only_view_properties(world: &mut BddWorld) {
 
 #[then("Numbering displays Numeric and Min. Digits displays 1")]
 fn parts_only_props_numeric(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Numeric");
-    let _ = wait_for_widget(world, "Min. Digits");
+    let _ = wait_for_widget(world, "Parts Only Properties");
+    assert_value_before_label(world, "Numbering", "Numeric");
+    assert_value_before_label(world, "Min. Digits", "1");
 }
 
 #[when("I open Numbering")]
