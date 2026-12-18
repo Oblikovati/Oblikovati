@@ -1,22 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Part model-tree, model-health, and thread-table/resolution wire handlers
-//! (`model.tree`, `analysis.modelHealth`, `threads.tableQuery`, `threads.resolve`).
+//! Part thread-table/resolution wire handlers (`threads.tableQuery`, `threads.resolve`).
+//!
+//! `model.tree` and `analysis.modelHealth` are owned by
+//! [`crate::features::wire_body_analysis`].
 
-use crate::{
-    document::PartDocument,
-    eval::{EvaluatedPart, PartEvaluationService},
-    features::{
-        wire_ext::{decode_json, encode_json},
-        wire_helpers::wire_err,
-    },
+use crate::features::{
+    wire_ext::{decode_json, encode_json},
+    wire_helpers::wire_err,
 };
 use oblikovati_api::wire::{
-    FeatureHealth, FeatureInfo, METHOD_ANALYSIS_MODEL_HEALTH, METHOD_MODEL_TREE,
-    METHOD_THREADS_RESOLVE, METHOD_THREADS_TABLE_QUERY, ModelHealthResult, ModelTreeResult,
-    ResolveThreadArgs, ThreadInfoResult, ThreadTableQueryArgs, ThreadTableQueryResult,
+    METHOD_THREADS_RESOLVE, METHOD_THREADS_TABLE_QUERY, ResolveThreadArgs, ThreadInfoResult,
+    ThreadTableQueryArgs, ThreadTableQueryResult,
 };
-use oblikovati_foundation::{Document, DomainError};
-use oblikovati_parameters::ParameterWireService;
+use oblikovati_foundation::DomainError;
 
 const INCH_PER_MM: f64 = 25.4;
 
@@ -87,91 +83,16 @@ const JIS_PIPE_SIZES: &[ThreadEntry] = &[
     jis_pipe_entry("20.955", "G 1/2", &[INCH_PER_MM / 14.0]),
 ];
 
-/// Dispatch `model.tree`, `analysis.modelHealth`, `threads.tableQuery`, and `threads.resolve`.
-pub(crate) fn try_dispatch_model_and_threads(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
+/// Dispatch `threads.tableQuery` and `threads.resolve`.
+pub(crate) fn try_dispatch_threads(
     method: &str,
     json: &str,
 ) -> Option<Result<String, DomainError>> {
     Some(match method {
-        METHOD_MODEL_TREE => handle_model_tree(doc, eval),
-        METHOD_ANALYSIS_MODEL_HEALTH => handle_model_health(doc, eval),
         METHOD_THREADS_TABLE_QUERY => handle_thread_table_query(json),
         METHOD_THREADS_RESOLVE => handle_thread_resolve(json),
         _ => return None,
     })
-}
-
-fn handle_model_tree(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-) -> Result<String, DomainError> {
-    let evaluated = eval.evaluate(doc)?;
-    let parameters = list_parameter_names(doc)?;
-    let features = collect_feature_infos(doc, &evaluated);
-    encode_json(&ModelTreeResult {
-        document: doc.base().metadata().display_name.clone(),
-        parameters: Some(parameters),
-        sketches: doc.sketches().sketches().len() as i64,
-        features: Some(features),
-        bodies: evaluated.body_count() as i64,
-    })
-}
-
-fn list_parameter_names(doc: &PartDocument) -> Result<Vec<String>, DomainError> {
-    let list = ParameterWireService::list(doc.parameters())
-        .map_err(|e| wire_err(METHOD_MODEL_TREE, e.0))?;
-    Ok(list
-        .parameters
-        .unwrap_or_default()
-        .into_iter()
-        .map(|p| p.name)
-        .collect())
-}
-
-fn collect_feature_infos(doc: &PartDocument, evaluated: &EvaluatedPart) -> Vec<FeatureInfo> {
-    doc.features()
-        .features()
-        .iter()
-        .map(|f| FeatureInfo {
-            id: f.id().0,
-            name: f.name().to_owned(),
-            kind: f.definition().kind().to_owned(),
-            suppressed: doc.feature_suppressed(f.id()).unwrap_or(f.suppressed()),
-            health: evaluated.feature_health_summary(f.id()),
-        })
-        .collect()
-}
-
-fn handle_model_health(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-) -> Result<String, DomainError> {
-    let evaluated = eval.evaluate(doc)?;
-    let unhealthy = collect_unhealthy_features(doc, &evaluated);
-    let sick_count = unhealthy.len() as i64;
-    let overall = if sick_count == 0 { "ok" } else { "error" }.into();
-    encode_json(&ModelHealthResult {
-        overall,
-        sick_count,
-        unhealthy: (!unhealthy.is_empty()).then_some(unhealthy),
-    })
-}
-
-fn collect_unhealthy_features(doc: &PartDocument, evaluated: &EvaluatedPart) -> Vec<FeatureHealth> {
-    doc.features()
-        .features()
-        .iter()
-        .filter_map(|f| {
-            let reason = evaluated.feature_health_summary(f.id());
-            (!reason.is_empty()).then(|| FeatureHealth {
-                name: f.name().to_owned(),
-                status: "error".into(),
-                reason,
-            })
-        })
-        .collect()
 }
 
 fn handle_thread_table_query(json: &str) -> Result<String, DomainError> {
