@@ -17,7 +17,7 @@ fn bdd_area_taxonomy_covers_all_seven_areas_including_solid_model_and_surfacing(
         assert_eq!(BddArea::parse(area.as_str()).unwrap(), area);
         if matches!(
             area,
-            BddArea::Drawing | BddArea::Assembly | BddArea::Sketch3d
+            BddArea::Drawing | BddArea::Assembly | BddArea::Sketch3d | BddArea::SolidModel
         ) {
             assert!(
                 area.runs_full_area() && area.ported_scenarios().is_empty(),
@@ -32,6 +32,10 @@ fn bdd_area_taxonomy_covers_all_seven_areas_including_solid_model_and_surfacing(
             );
         }
     }
+    assert!(
+        BddArea::SolidModel.ported_scenarios().is_empty(),
+        "solid-model runs full-area without a ported_scenarios gate"
+    );
     assert!(BddArea::parse("nonexistent").is_err());
 }
 

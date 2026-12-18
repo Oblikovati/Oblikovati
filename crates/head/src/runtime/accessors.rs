@@ -281,6 +281,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub fn accessibility_tree(&self, extent: [u32; 2]) -> accesskit::TreeUpdate {
         let mut tree = self.frame_semantics(extent).tree();
         self.append_drawing_accessibility_nodes(&mut tree, extent);
+        self.append_part_accessibility_nodes(&mut tree, extent);
         tree
     }
 

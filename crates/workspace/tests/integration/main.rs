@@ -13,6 +13,8 @@ mod cube_journey_host;
 mod desktop_helpers;
 mod drawing_wire_parity;
 mod drawing_wire_parity_ext;
+mod part_mass_aggregation;
+mod part_wave5_wire;
 mod review_b1_b2;
 mod review_b3_b5;
 mod surfacing_f03_curves_host;

@@ -17,10 +17,10 @@ use crate::{
 use oblikovati_api::wire::{
     AddFeatureArgs, BodyIndexArgs, CreateWorkAxisArgs, CreateWorkPointArgs, EditFeatureArgs,
     FeatureDetail, FeatureDetailResult, FeatureInfo, FeatureRefArgs, METHOD_BODY_DELETE,
-    METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT, METHOD_FEATURES_GET, METHOD_FEATURES_RENAME,
-    METHOD_WORK_AXES_CREATE, METHOD_WORK_AXES_LIST, METHOD_WORK_PLANES_CREATE,
-    METHOD_WORK_PLANES_FLIP_NORMAL, METHOD_WORK_PLANES_LIST, METHOD_WORK_PLANES_REDEFINE,
-    METHOD_WORK_POINTS_CREATE, METHOD_WORK_POINTS_LIST, RenameFeatureArgs, featureargs,
+    METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT, METHOD_FEATURES_GET, METHOD_WORK_AXES_CREATE,
+    METHOD_WORK_AXES_LIST, METHOD_WORK_PLANES_CREATE, METHOD_WORK_PLANES_FLIP_NORMAL,
+    METHOD_WORK_PLANES_LIST, METHOD_WORK_PLANES_REDEFINE, METHOD_WORK_POINTS_CREATE,
+    METHOD_WORK_POINTS_LIST, featureargs,
 };
 use oblikovati_foundation::DomainError;
 use serde::{Serialize, de::DeserializeOwned};
@@ -37,10 +37,23 @@ pub(crate) fn dispatch_wire(
         METHOD_FEATURES_ADD => handle_add(doc, eval, request_json),
         METHOD_FEATURES_GET => handle_get(doc, eval, request_json),
         METHOD_FEATURES_EDIT => handle_edit(doc, eval, request_json),
-        METHOD_FEATURES_RENAME => handle_rename(doc, eval, request_json),
         METHOD_BODY_DELETE => handle_body_delete(doc, eval, request_json),
-        _ => dispatch_datum_wire(doc, eval, method, request_json),
+        _ => dispatch_non_core_wire(doc, eval, method, request_json),
     }
+}
+
+fn dispatch_non_core_wire(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    method: &str,
+    json: &str,
+) -> Result<String, DomainError> {
+    if let Some(reply) =
+        crate::features::wire_lifecycle::try_dispatch_lifecycle(doc, eval, method, json)
+    {
+        return reply;
+    }
+    dispatch_datum_wire(doc, eval, method, json)
 }
 
 fn dispatch_datum_wire(
@@ -382,17 +395,6 @@ fn handle_get(
     encode_json(&feature_detail_result(doc, &evaluated, FeatureId(args.id))?)
 }
 
-fn handle_rename(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    request_json: &str,
-) -> Result<String, DomainError> {
-    let args: RenameFeatureArgs = decode_json(METHOD_FEATURES_RENAME, request_json)?;
-    doc.rename_feature(FeatureId(args.id), &args.name)?;
-    let evaluated = eval.evaluate(doc)?;
-    encode_json(&feature_detail_result(doc, &evaluated, FeatureId(args.id))?)
-}
-
 fn handle_edit(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
@@ -420,7 +422,7 @@ fn feature_def_clone(
         .map_err(|e| wire_err(METHOD_FEATURES_EDIT, e))
 }
 
-fn feature_detail_result(
+pub(super) fn feature_detail_result(
     doc: &PartDocument,
     evaluated: &EvaluatedPart,
     id: FeatureId,
@@ -476,6 +478,10 @@ fn feature_index(doc: &PartDocument, id: FeatureId) -> Result<usize, DomainError
 
 fn decode_json<T: DeserializeOwned>(subject: &str, raw: &str) -> Result<T, DomainError> {
     serde_json::from_str(raw).map_err(|e| wire_err(subject, e))
+}
+
+pub(super) fn handle_encode_json<T: Serialize>(value: &T) -> Result<String, DomainError> {
+    encode_json(value)
 }
 
 fn encode_json<T: Serialize>(value: &T) -> Result<String, DomainError> {

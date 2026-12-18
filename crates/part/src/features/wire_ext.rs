@@ -36,10 +36,7 @@ pub(crate) fn dispatch_extended(
     method: &str,
     json: &str,
 ) -> Result<String, DomainError> {
-    if let Some(reply) = try_dispatch_surfacing_family(doc, eval, method, json) {
-        return reply;
-    }
-    if let Some(reply) = try_dispatch_brep(eval, method, json) {
+    if let Some(reply) = try_dispatch_extended_groups(doc, eval, method, json) {
         return reply;
     }
     match method {
@@ -49,6 +46,20 @@ pub(crate) fn dispatch_extended(
         METHOD_SKETCH_PROJECT_CUT_EDGES => wire_cut_edges::project_cut_edges(doc, eval, json),
         other => Err(wire_err("part wire method", format!("unknown {other:?}"))),
     }
+}
+
+fn try_dispatch_extended_groups(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    method: &str,
+    json: &str,
+) -> Option<Result<String, DomainError>> {
+    try_dispatch_surfacing_family(doc, eval, method, json)
+        .or_else(|| {
+            crate::features::wire_body_queries::try_dispatch_body_queries(doc, eval, method, json)
+        })
+        .or_else(|| crate::features::wire_threads_model::try_dispatch_threads(method, json))
+        .or_else(|| try_dispatch_brep(eval, method, json))
 }
 
 fn try_dispatch_surfacing_family(
@@ -237,24 +248,34 @@ fn build_body_info(
 ) -> Result<BodyInfo, DomainError> {
     let (raw_key, topo) = body_key_and_topo(solid, evaluated, METHOD_BODY_LIST)?;
     let key = hex_key(raw_key);
-    let name = doc
-        .body_name(&key)
-        .map_or_else(|| format!("Body{}", fid.0), str::to_owned);
-    Ok(topo_to_body_info(
+    let default_name = format!("Body{}", fid.0);
+    Ok(build_body_info_entry(
+        doc,
         index as i64,
-        name,
-        doc.body_visible(&key),
+        default_name,
         key,
-        topo,
+        &topo,
     ))
 }
 
-fn topo_to_body_info(
+pub(super) fn build_body_info_entry(
+    doc: &PartDocument,
+    index: i64,
+    default_name: String,
+    key: String,
+    topo: &crate::kernel::TopologySummary,
+) -> BodyInfo {
+    let name = doc.body_name(&key).map_or(default_name, str::to_owned);
+    let visible = doc.body_visible(&key);
+    topo_body_info(index, name, visible, key, topo)
+}
+
+fn topo_body_info(
     index: i64,
     name: String,
     visible: bool,
     key: String,
-    topo: crate::kernel::TopologySummary,
+    topo: &crate::kernel::TopologySummary,
 ) -> BodyInfo {
     BodyInfo {
         index,

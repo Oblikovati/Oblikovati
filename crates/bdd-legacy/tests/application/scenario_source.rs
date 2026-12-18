@@ -79,11 +79,9 @@ fn verify_command(root: &Path, restore: bool) -> Result<(), String> {
 pub(super) fn selected_area(setting: Option<&str>) -> Result<&str, String> {
     match setting {
         None => Ok("application"),
-        Some(area @ ("application" | "assembly" | "solid-model" | "drawing" | "sketch3d")) => {
-            Ok(area)
-        }
+        Some(area @ ("application" | "assembly" | "drawing" | "sketch3d")) => Ok(area),
         Some(other) => Err(format!(
-            "BDD area {other:?}: expected application, assembly, solid-model, drawing, or sketch3d"
+            "BDD area {other:?}: expected application, assembly, drawing, or sketch3d"
         )),
     }
 }
@@ -109,14 +107,17 @@ mod tests {
     fn native_area_selection_keeps_application_default_and_rejects_invalid_values() {
         assert_eq!(selected_area(None).unwrap(), "application");
         assert_eq!(selected_area(Some("assembly")).unwrap(), "assembly");
-        assert_eq!(selected_area(Some("solid-model")).unwrap(), "solid-model");
         assert_eq!(selected_area(Some("drawing")).unwrap(), "drawing");
         assert_eq!(selected_area(Some("sketch3d")).unwrap(), "sketch3d");
-        assert_eq!(selected_area(Some("assembly")).unwrap(), "assembly");
+        assert!(
+            selected_area(Some("solid-model"))
+                .unwrap_err()
+                .contains("expected application, assembly, drawing, or sketch3d")
+        );
         assert!(
             selected_area(Some("sketch"))
                 .unwrap_err()
-                .contains("expected application, assembly, solid-model, drawing, or sketch3d")
+                .contains("expected application, assembly, drawing, or sketch3d")
         );
     }
 

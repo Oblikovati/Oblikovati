@@ -86,8 +86,6 @@ mod offset_plane_overlay;
 mod part_marking_menu;
 #[path = "project-dialog/steps.rs"]
 mod project_dialog;
-#[path = "../solid-model/projection-fixtures/steps.rs"]
-mod projection_fixtures;
 #[path = "quick-access-toolbar/steps.rs"]
 mod quick_access_toolbar;
 pub(crate) mod rectangle_visibility;
@@ -111,14 +109,6 @@ mod ribbon_panel_visibility;
 mod section_view;
 #[path = "../sketch/benchmark.rs"]
 mod sketch;
-#[path = "../solid-model/extrusion/steps.rs"]
-mod solid_extrusion;
-#[path = "../solid-model/loft/steps.rs"]
-mod solid_loft;
-#[path = "../solid-model/revolve/steps.rs"]
-mod solid_revolve;
-#[path = "../solid-model/sweep/steps.rs"]
-mod solid_sweep;
 #[path = "viewport-entity-selection/steps.rs"]
 mod viewport_entity_selection;
 #[path = "viewport-navigation-wheel/steps.rs"]

@@ -25,8 +25,10 @@ pub(crate) mod macos_accessibility;
 pub(crate) mod native_automation;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod native_loop;
+mod part_panels;
 pub(crate) mod part_select_other;
 pub mod scene_upload;
+mod shell_actions;
 mod sketch3d_panels;
 mod sketch3d_panels_commit;
 mod sketch3d_panels_helpers;
@@ -107,6 +109,7 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     updater: RuntimeUpdater,
     assembly_viewport: oblikovati_gui::AssemblyViewportInteraction,
     drawing_canvas: oblikovati_gui::DrawingCanvasInteraction,
+    part_panel: oblikovati_gui::PartPanelInteraction,
     sketch3d_panels: oblikovati_gui::Sketch3DPanelInteraction,
     last_drawing_click: Option<([i32; 2], std::time::Instant)>,
     accessible_widgets: Vec<oblikovati_gui::GuiAccessibleWidget>,
@@ -143,7 +146,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         shell: GuiFrameEngine,
         producer_digest: express_producer::SharedProducerDigest,
     ) -> Self {
-        let camera = scene_upload::build_viewport_camera(workspace.camera());
+        let current_camera = scene_upload::build_viewport_camera(workspace.camera());
         let auto_update_check = std::env::var("OBLIKOVATI_DISABLE_AUTO_UPDATE")
             .map(|v| v != "1")
             .unwrap_or(true);
@@ -154,7 +157,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             shell,
             last_scene_stamp: None,
             current_scene: scene_upload::empty_viewport_scene(),
-            current_camera: camera,
+            current_camera,
             scene_dirty: true,
             camera_dirty: true,
             browser_rows: Vec::new(),
@@ -172,6 +175,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             updater,
             assembly_viewport: oblikovati_gui::AssemblyViewportInteraction::default(),
             drawing_canvas: oblikovati_gui::DrawingCanvasInteraction::default(),
+            part_panel: oblikovati_gui::PartPanelInteraction::default(),
             sketch3d_panels: oblikovati_gui::Sketch3DPanelInteraction::default(),
             last_drawing_click: None,
             accessible_widgets: Vec::new(),
@@ -251,6 +255,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.open_assembly_panel(kind, ToolLaunchMode::Create);
             return Ok(true);
         }
+        if let Some(kind) = oblikovati_gui::PartPanelKind::from_command_id(command_id) {
+            self.open_part_panel(kind, ToolLaunchMode::Create);
+            return Ok(true);
+        }
+        self.try_start_sketch3d_or_surfacing(command_id)
+    }
+
+    fn try_start_sketch3d_or_surfacing(&mut self, command_id: &str) -> Result<bool, String> {
         if let Some(kind) = oblikovati_gui::Sketch3DPanelKind::from_command_id(command_id) {
             self.open_sketch3d_panel(kind, ToolLaunchMode::Create);
             return Ok(true);

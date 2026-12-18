@@ -36,10 +36,6 @@ const PORTED_SKETCH: &[PortedScenario] = &[PortedScenario {
     feature_rel: "degrees-of-freedom/scenario.feature",
     scenario_name: "degrees-of-freedom-01 Show indicators on a rectangle",
 }];
-const PORTED_SOLID_MODEL: &[PortedScenario] = &[PortedScenario {
-    feature_rel: "projection-fixtures/projection-fixtures.feature",
-    scenario_name: "solid-projection-fixture-01 Prepare a rectangular source",
-}];
 const PORTED_ADVANCED_SURFACING: &[PortedScenario] = &[
     PortedScenario {
         feature_rel: "subdiv-primitives/subdiv-primitives.feature",
@@ -120,7 +116,10 @@ impl BddArea {
     /// assert!(BddArea::Sketch3d.runs_full_area());
     /// ```
     pub const fn runs_full_area(self) -> bool {
-        matches!(self, Self::Drawing | Self::Assembly | Self::Sketch3d)
+        matches!(
+            self,
+            Self::Drawing | Self::Assembly | Self::Sketch3d | Self::SolidModel
+        )
     }
 
     /// Pinned `MCAD-Scenarios` scenarios currently ported to strict black-box `crates/bdd` (#4298).
@@ -134,8 +133,7 @@ impl BddArea {
         match self {
             Self::Application => PORTED_APPLICATION,
             Self::Sketch => PORTED_SKETCH,
-            Self::SolidModel => PORTED_SOLID_MODEL,
-            Self::Assembly | Self::Drawing | Self::Sketch3d => &[],
+            Self::SolidModel | Self::Assembly | Self::Drawing | Self::Sketch3d => &[],
             Self::AdvancedSurfacing => PORTED_ADVANCED_SURFACING,
         }
     }
