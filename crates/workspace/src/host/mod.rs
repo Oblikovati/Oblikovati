@@ -3,6 +3,8 @@
 //! with zero optional modeling builders.
 
 mod assembly_drawing;
+#[cfg(test)]
+mod assembly_drawing_tests;
 mod commands_camera;
 mod documents;
 mod params_assets;

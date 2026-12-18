@@ -43,10 +43,6 @@ const PORTED_ASSEMBLY: &[PortedScenario] = &[PortedScenario {
     feature_rel: "assembly-document-basics/assembly-document-basics.feature",
     scenario_name: "Switch between open assembly documents with unique tab names",
 }];
-const PORTED_DRAWING: &[PortedScenario] = &[PortedScenario {
-    feature_rel: "sheets/sheets.feature",
-    scenario_name: "Add a sheet and activate the first sheet",
-}];
 const PORTED_SKETCH3D: &[PortedScenario] = &[PortedScenario {
     feature_rel: "smooth-g2/smooth-g2.feature",
     scenario_name: "Find Smooth (G2) in the 3D Sketch command search results",
@@ -115,7 +111,7 @@ impl BddArea {
             Self::Sketch => PORTED_SKETCH,
             Self::SolidModel => PORTED_SOLID_MODEL,
             Self::Assembly => PORTED_ASSEMBLY,
-            Self::Drawing => PORTED_DRAWING,
+            Self::Drawing => &[],
             Self::Sketch3d => PORTED_SKETCH3D,
         }
     }

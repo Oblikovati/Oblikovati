@@ -129,9 +129,9 @@ def require_absolute_paths(request: SealedRequest) -> None:
 
 def require_filter(request: SealedRequest) -> None:
     """Check the selected native scenario; example: require_filter(request)."""
-    if request.area not in ("application", "sketch", "solid-model"):
+    if request.area not in ("application", "sketch", "solid-model", "drawing"):
         raise ValueError(
-            f"area {request.area!r}: expected application, sketch, or solid-model"
+            f"area {request.area!r}: expected application, sketch, solid-model, or drawing"
         )
     if not re.fullmatch(r"[a-z][a-z-]*", request.feature):
         raise ValueError(
@@ -205,15 +205,27 @@ def scenario_environment(request: SealedRequest) -> list[tuple[str, str]]:
         ("GIT_CONFIG_GLOBAL", "/dev/null"),
         ("OBK_BDD_ROOT", "/scenario"),
         ("OBK_BDD_REPORTS", "/reports"),
-        ("OBK_BDD_FEATURE", request.feature),
+        ("OBK_BDD_FEATURE", feature_filter(request)),
     ]
     if not request.all_scenarios:
         result.append(("OBK_BDD_SCENARIO", request.scenario))
     if request.desktop is not None:
         result.append(("OBK_BDD_DESKTOP_BINARY", "/desktop"))
-    if request.area == "solid-model":
-        result.append(("OBK_BDD_AREA", "solid-model"))
+    if request.area in ("solid-model", "drawing"):
+        result.append(("OBK_BDD_AREA", request.area))
     return result
+
+
+def feature_filter(request: SealedRequest) -> str:
+    """Return the OBK_BDD_FEATURE value the area runner matches; example: feature_filter(request).
+
+    Drawing runners call `run_area_feature_scenarios(BddArea::Drawing, "<slug>/<slug>.feature")`
+    and skip unless the filter equals that relative path, so a bare slug would select zero
+    scenarios (#4301).
+    """
+    if request.area == "drawing":
+        return f"{request.feature}/{request.feature}.feature"
+    return request.feature
 
 
 def sandbox_command(request: SealedRequest) -> list[str]:
@@ -249,15 +261,18 @@ def sandbox_mounts(request: SealedRequest) -> list[str]:
 
 def sandbox_program(request: SealedRequest) -> list[str]:
     """Choose the native runner inside Xvfb; example: sandbox_program(request)."""
-    runner = (
-        "sketch_scenarios_use_the_native_window"
-        if request.area == "sketch"
-        else "application_scenarios_use_the_native_window"
-    )
+    runner = {
+        "sketch": "sketch_scenarios_use_the_native_window",
+        "drawing": "drawing_scenarios_",
+    }.get(request.area, "application_scenarios_use_the_native_window")
     if request.area == "application" and request.feature == "docking-system":
         return docking_program(runner)
-    return ["--chdir", "/tmp", "--", "/usr/bin/xvfb-run", "-a", "-s",
-            "-screen 0 1920x1080x24 -noreset", "/runner", runner, "--nocapture"]
+    program = ["--chdir", "/tmp", "--", "/usr/bin/xvfb-run", "-a", "-s",
+               "-screen 0 1920x1080x24 -noreset", "/runner", runner, "--nocapture"]
+    if request.area == "drawing":
+        # Every drawing feature is its own libtest case sharing one display; serialize them.
+        program.append("--test-threads=1")
+    return program
 
 
 def docking_program(runner: str) -> list[str]:

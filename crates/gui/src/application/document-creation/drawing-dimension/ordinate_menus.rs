@@ -42,36 +42,38 @@ fn draw_set_active_menu(
 ) {
     match tool.stage {
         OrdinateDimensionStage::SelectGeometry { .. } => {
-            if ui
-                .menu_item_config("Continue")
-                .enabled(!tool.selected_edges.is_empty())
-                .build()
-            {
+            if crate::accessibility::menu_item_enabled(
+                ui,
+                "Continue",
+                !tool.selected_edges.is_empty(),
+            ) {
                 tool.continue_to_location();
             }
-            if ui.menu_item("Cancel") {
+            if crate::accessibility::menu_item(ui, "Cancel") {
                 tool.cancel();
             }
             ui.separator();
-            if ui
-                .menu_item_config("Reverse Direction")
-                .selected(tool.creation_options.reverse_direction)
-                .build()
-            {
+            if crate::accessibility::menu_item_selected(
+                ui,
+                "Reverse Direction",
+                tool.creation_options.reverse_direction,
+            ) {
                 tool.creation_options.reverse_direction = !tool.creation_options.reverse_direction;
                 tool.mark_redraw();
             }
             draw_creation_options_submenu(tool, ui, state, actions);
         }
         OrdinateDimensionStage::AddGeometry { .. } => {
-            if ui.menu_item("OK") || ui.menu_item("Cancel") {
+            let ok = crate::accessibility::menu_item(ui, "OK");
+            let cancel = crate::accessibility::menu_item(ui, "Cancel");
+            if ok || cancel {
                 tool.cancel();
             }
         }
         OrdinateDimensionStage::SelectView
         | OrdinateDimensionStage::SelectOrigin { .. }
         | OrdinateDimensionStage::PickLocation { .. } => {
-            if ui.menu_item("Cancel") {
+            if crate::accessibility::menu_item(ui, "Cancel") {
                 tool.cancel();
             }
         }
@@ -79,7 +81,7 @@ fn draw_set_active_menu(
     }
     ui.separator();
     for item in ["Zoom", "Pan", "Previous View", "How To"] {
-        let _ = ui.menu_item(item);
+        let _ = crate::accessibility::menu_item(ui, item);
     }
 }
 
@@ -89,54 +91,54 @@ fn draw_creation_options_submenu(
     state: &GuiCommandState,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let Some(_menu) = ui.begin_menu("Options") else {
-        return;
-    };
-    if ui
-        .menu_item_config("Allow Broken Leaders")
-        .selected(tool.creation_options.allow_broken_leaders)
-        .build()
-    {
-        tool.creation_options.allow_broken_leaders = !tool.creation_options.allow_broken_leaders;
+    if let Some(_menu) = ui.begin_menu("Options") {
+        if crate::accessibility::menu_item_selected(
+            ui,
+            "Allow Broken Leaders",
+            tool.creation_options.allow_broken_leaders,
+        ) {
+            tool.creation_options.allow_broken_leaders =
+                !tool.creation_options.allow_broken_leaders;
+        }
+        if crate::accessibility::menu_item_selected(
+            ui,
+            "Positive Both Directions",
+            tool.creation_options.positive_both_directions,
+        ) {
+            tool.creation_options.positive_both_directions =
+                !tool.creation_options.positive_both_directions;
+        }
+        if crate::accessibility::menu_item_selected(
+            ui,
+            "Show Direction",
+            tool.creation_options.show_direction,
+        ) {
+            tool.creation_options.show_direction = !tool.creation_options.show_direction;
+        }
+        if crate::accessibility::menu_item_selected(
+            ui,
+            "Use Origin Indicator",
+            tool.creation_options.use_origin_indicator,
+        ) {
+            tool.creation_options.use_origin_indicator =
+                !tool.creation_options.use_origin_indicator;
+        }
+        let origin_hidden = current_origin_hidden(tool, state);
+        if crate::accessibility::menu_item_selected(ui, "Hide Origin Indicator", origin_hidden)
+            && let (Some(doc_id), Some(origin_name)) =
+                (state.document, tool.active_origin_name.clone())
+        {
+            actions.push(GuiShellAction::DrawingDimension(
+                GuiDrawingDimensionAction::SetOrdinateOriginVisibility {
+                    drawing: doc_id,
+                    origin_name,
+                    visible: origin_hidden,
+                },
+            ));
+            tool.mark_redraw();
+        }
     }
-    if ui
-        .menu_item_config("Positive Both Directions")
-        .selected(tool.creation_options.positive_both_directions)
-        .build()
-    {
-        tool.creation_options.positive_both_directions =
-            !tool.creation_options.positive_both_directions;
-    }
-    if ui
-        .menu_item_config("Show Direction")
-        .selected(tool.creation_options.show_direction)
-        .build()
-    {
-        tool.creation_options.show_direction = !tool.creation_options.show_direction;
-    }
-    if ui
-        .menu_item_config("Use Origin Indicator")
-        .selected(tool.creation_options.use_origin_indicator)
-        .build()
-    {
-        tool.creation_options.use_origin_indicator = !tool.creation_options.use_origin_indicator;
-    }
-    let origin_hidden = current_origin_hidden(tool, state);
-    if ui
-        .menu_item_config("Hide Origin Indicator")
-        .selected(origin_hidden)
-        .build()
-        && let (Some(doc_id), Some(origin_name)) = (state.document, tool.active_origin_name.clone())
-    {
-        actions.push(GuiShellAction::DrawingDimension(
-            GuiDrawingDimensionAction::SetOrdinateOriginVisibility {
-                drawing: doc_id,
-                origin_name,
-                visible: origin_hidden,
-            },
-        ));
-        tool.mark_redraw();
-    }
+    crate::accessibility::record_list_item(ui, "Options", true);
 }
 
 fn current_origin_hidden(tool: &OrdinateDimensionTool, state: &GuiCommandState) -> bool {
@@ -157,31 +159,33 @@ fn current_origin_hidden(tool: &OrdinateDimensionTool, state: &GuiCommandState) 
 fn draw_individual_active_menu(tool: &mut OrdinateDimensionTool, ui: &Ui) {
     match tool.stage {
         OrdinateDimensionStage::SelectGeometry { .. } => {
-            if ui
-                .menu_item_config("Continue")
-                .enabled(!tool.selected_edges.is_empty())
-                .build()
-            {
+            if crate::accessibility::menu_item_enabled(
+                ui,
+                "Continue",
+                !tool.selected_edges.is_empty(),
+            ) {
                 tool.continue_to_location();
             }
-            if ui.menu_item("Cancel") {
+            if crate::accessibility::menu_item(ui, "Cancel") {
                 tool.cancel();
             }
         }
         OrdinateDimensionStage::AddGeometry { .. } => {
-            if ui.menu_item("OK") || ui.menu_item("Cancel") {
+            let ok = crate::accessibility::menu_item(ui, "OK");
+            let cancel = crate::accessibility::menu_item(ui, "Cancel");
+            if ok || cancel {
                 tool.cancel();
             }
         }
         _ => {
-            if ui.menu_item("Cancel") {
+            if crate::accessibility::menu_item(ui, "Cancel") {
                 tool.cancel();
             }
         }
     }
     ui.separator();
     for item in ["Zoom", "Pan", "Previous View", "How To"] {
-        let _ = ui.menu_item(item);
+        let _ = crate::accessibility::menu_item(ui, item);
     }
 }
 
@@ -237,11 +241,11 @@ fn draw_placed_menu(
         .find(|o| o.name == ord.origin_name)
         .is_some_and(|o| !o.indicator_visible);
 
-    if ui.menu_item("Repeat Ordinate") {
+    if crate::accessibility::menu_item(ui, "Repeat Ordinate") {
         tool.start(state);
     }
-    let _ = ui.menu_item("Select Other");
-    if ui.menu_item("Delete") {
+    let _ = crate::accessibility::menu_item(ui, "Select Other");
+    if crate::accessibility::menu_item(ui, "Delete") {
         actions.push(GuiShellAction::DrawingDimension(
             GuiDrawingDimensionAction::DeleteOrdinate {
                 drawing: doc_id,
@@ -263,7 +267,7 @@ fn draw_placed_menu(
         let style = drawing.resolve_dimension_style(ord.style_name.as_deref());
         let cur = ord.effective_precision(&style);
         for (idx, label) in PRECISION_MENU_LABELS.iter().enumerate() {
-            if ui.menu_item_config(label).selected(cur == idx).build() {
+            if crate::accessibility::menu_item_selected(ui, label, cur == idx) {
                 let mut updated = ord.clone();
                 updated.precision = Some(idx as u8);
                 actions.push(GuiShellAction::DrawingDimension(
@@ -275,8 +279,9 @@ fn draw_placed_menu(
             }
         }
     }
-    let _ = ui.menu_item("Edit");
-    let _ = ui.menu_item("Text");
+    crate::accessibility::record_list_item(ui, "Precision", true);
+    let _ = crate::accessibility::menu_item(ui, "Edit");
+    let _ = crate::accessibility::menu_item(ui, "Text");
     let group: Vec<DrawingOrdinateDimension> = drawing
         .ordinate_dimensions_on_sheet(active)
         .into_iter()

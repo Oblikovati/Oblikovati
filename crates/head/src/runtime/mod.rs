@@ -3,6 +3,10 @@
 //! `KeyboardRouter`, active `InteractiveTool` / `PropertyPanelSpec`, scene upload, `AccessKit`,
 //! and `DisplayHost` with zero kernel or legacy owner dependencies.
 
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+pub(crate) mod accessibility_legacy;
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+pub(crate) mod accessibility_ui;
 mod accessors;
 pub mod display_host;
 mod document_camera;
@@ -102,6 +106,7 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     updater: RuntimeUpdater,
     drawing_canvas: oblikovati_gui::DrawingCanvasInteraction,
     last_drawing_click: Option<([i32; 2], std::time::Instant)>,
+    accessible_widgets: Vec<oblikovati_gui::GuiAccessibleWidget>,
     producer_digest: express_producer::SharedProducerDigest,
 }
 
@@ -147,6 +152,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             updater,
             drawing_canvas: oblikovati_gui::DrawingCanvasInteraction::default(),
             last_drawing_click: None,
+            accessible_widgets: Vec::new(),
             producer_digest,
         })
     }
@@ -375,6 +381,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         )?;
         self.want_text_input = output.capture.text;
         self.popup_open = output.capture.popup;
+        self.accessible_widgets = output.accessible_widgets.clone();
         self.frames_rendered = self.frames_rendered.saturating_add(1);
         for event in &output.declarative_events {
             self.handle_gui_event(event);
@@ -400,6 +407,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ],
             focused: None,
             prompt: None,
+            ui_nodes: if !self.accessible_widgets.is_empty() {
+                accessibility_ui::collect_gui_widgets_ui_nodes(&self.accessible_widgets)
+            } else {
+                accessibility_legacy::collect_runtime_fallback_nodes(
+                    &self.shell,
+                    &self.browser_rows,
+                    &self.status_message,
+                    extent,
+                )
+            },
         }
     }
 

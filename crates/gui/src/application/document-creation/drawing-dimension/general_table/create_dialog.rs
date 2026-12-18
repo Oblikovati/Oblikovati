@@ -123,10 +123,11 @@ impl GeneralTableCreateDialog {
             .size([390.0, 260.0], imgui::Condition::FirstUseEver)
             .begin();
         if let Some(_win) = _token {
+            crate::accessibility::record_dialog(ui, TABLE_CREATE_WINDOW);
             let active_tint = self
                 .select_view_active
                 .then(|| ui.push_style_color(imgui::StyleColor::Button, [0.16, 0.45, 0.78, 1.0]));
-            if ui.button("Select View") {
+            if crate::accessibility::button(ui, "Select View", [0., 0.], true) {
                 self.select_view_active = true;
                 outcome = Some(TableCreateOutcome::SelectView);
             }
@@ -138,41 +139,48 @@ impl GeneralTableCreateDialog {
             ui.set_next_item_width(290.0);
             if let Some(_combo) = ui.begin_combo("##general-table-source", current_source) {
                 let is_empty = self.source_path.is_none();
-                if ui
+                let picked = ui
                     .selectable_config(EMPTY_SOURCE_LABEL)
                     .selected(is_empty)
-                    .build()
-                {
+                    .build();
+                crate::accessibility::record_list_item(ui, EMPTY_SOURCE_LABEL, true);
+                if picked {
                     self.source_path = None;
                 }
                 if let Some(ref path) = self.source_path.clone() {
                     let _ = ui.selectable_config(path).selected(true).build();
+                    crate::accessibility::record_list_item(ui, path, true);
                 }
             }
+            crate::accessibility::record_list_item(ui, "Source", true);
             ui.same_line();
-            if ui.button("Browse...##general-table-browse") {
+            if crate::accessibility::button(ui, "Browse...##general-table-browse", [0., 0.], true) {
                 outcome = Some(TableCreateOutcome::BrowseSource);
             }
 
             ui.spacing();
             if self.source_path.is_some() {
-                ui.checkbox(
+                crate::accessibility::checkbox(
+                    ui,
                     "Use First Row for Column Headers",
                     &mut self.use_first_row_as_headers,
+                    true,
                 );
             } else {
                 ui.text("Columns and Rows");
                 ui.set_next_item_width(120.0);
                 ui.input_int("Columns", &mut self.columns).build();
+                crate::accessibility::record_input(ui, "Columns", true);
                 self.columns = self.columns.clamp(1, 50);
                 ui.set_next_item_width(120.0);
                 ui.input_int("Rows", &mut self.rows).build();
+                crate::accessibility::record_input(ui, "Rows", true);
                 self.rows = self.rows.clamp(0, 200);
             }
 
             ui.spacing();
             ui.separator();
-            if ui.button("OK") {
+            if crate::accessibility::button(ui, "OK", [0., 0.], true) {
                 let pending = match &self.source_path {
                     Some(path) => PendingTableSource::Csv {
                         path: path.clone(),
@@ -187,7 +195,7 @@ impl GeneralTableCreateDialog {
                 outcome = Some(TableCreateOutcome::Accepted(pending));
             }
             ui.same_line();
-            if ui.button("Cancel") {
+            if crate::accessibility::button(ui, "Cancel", [0., 0.], true) {
                 self.close();
                 outcome = Some(TableCreateOutcome::Cancelled);
             }
@@ -254,6 +262,7 @@ impl GeneralTableSourceBrowser {
             .size([640.0, 420.0], imgui::Condition::FirstUseEver)
             .begin();
         if let Some(_win) = _token {
+            crate::accessibility::record_dialog(ui, TABLE_SOURCE_BROWSER_WINDOW);
             let types = FileTypeList::any();
             ui.set_next_item_width(BROWSER_COLUMN_WIDTH);
             if let Some(name) = self.browser.controls(ui, "Look in", types.filter(0)) {
@@ -267,6 +276,7 @@ impl GeneralTableSourceBrowser {
                 .input_text("##table-source-file-name", &mut self.file_name)
                 .enter_returns_true(true)
                 .build();
+            crate::accessibility::record_input(ui, "File name", true);
             ui.text("Files of type:");
             ui.same_line();
             ui.set_next_item_width(420.0);
@@ -275,11 +285,14 @@ impl GeneralTableSourceBrowser {
                     .selectable_config(INITIAL_FILTER_LABEL)
                     .selected(true)
                     .build();
+                crate::accessibility::record_list_item(ui, INITIAL_FILTER_LABEL, true);
             }
+            crate::accessibility::record_list_item(ui, "Files of type", true);
             ui.separator();
             let can_open = !self.file_name.trim().is_empty();
             let disabled = ui.begin_disabled(!can_open);
-            if (ui.button("Open") || (entered && can_open)) && can_open {
+            let open_clicked = crate::accessibility::button(ui, "Open", [0., 0.], can_open);
+            if (open_clicked || (entered && can_open)) && can_open {
                 let trimmed = self.file_name.trim();
                 let resolved = if std::path::Path::new(trimmed).is_absolute() {
                     trimmed.to_owned()
@@ -291,7 +304,7 @@ impl GeneralTableSourceBrowser {
             }
             drop(disabled);
             ui.same_line();
-            if ui.button("Cancel") {
+            if crate::accessibility::button(ui, "Cancel", [0., 0.], true) {
                 self.open = false;
                 outcome = Some(SourceBrowserOutcome::Cancelled);
             }
@@ -343,6 +356,7 @@ impl GeneralTableViewWarning {
             .size([440.0, 150.0], imgui::Condition::FirstUseEver)
             .begin();
         if let Some(_win) = _token {
+            crate::accessibility::record_dialog(ui, TABLE_VIEW_WARNING_WINDOW);
             ui.text_wrapped(
                 "The selected file or drawing view does not contain valid reference information for table creation.",
             );
@@ -350,7 +364,7 @@ impl GeneralTableViewWarning {
             ui.text_wrapped("Please select another file or drawing view.");
             ui.spacing();
             ui.separator();
-            if ui.button("OK") {
+            if crate::accessibility::button(ui, "OK", [0., 0.], true) {
                 self.open = false;
             }
         }

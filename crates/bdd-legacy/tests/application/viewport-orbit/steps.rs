@@ -454,8 +454,7 @@ fn dialog_open(world: &mut ApplicationWorld) {
     let ok = world.shows("Incremental View Rotate")
         || world.shows("Look in")
         || world.shows("Constraint Visibility")
-        || world.shows("Create Silhouette Curve")
-        || super::drawing_general_dimension::edit_dim_open();
+        || world.shows("Create Silhouette Curve");
     assert!(ok, "expected a dialog on screen in {:?}", world.text());
 }
 #[then("the dialog closes and the status area displays Ready")]

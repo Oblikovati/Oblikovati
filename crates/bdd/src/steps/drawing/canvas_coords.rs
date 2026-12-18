@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Drawing sheet screen-rectangle resolution and polled canvas-click helpers (#4301).
+
+use super::helpers::{find_bounds, list_sheets};
+use crate::world::BddWorld;
+use std::time::{Duration, Instant};
+
+const SHEET_MARGIN_PX: f32 = 12.0;
+const DEFAULT_RIBBON_H: f32 = 120.0;
+const DEFAULT_STATUS_TAB_H: f32 = 48.0;
+const POLL_INTERVAL: Duration = Duration::from_millis(50);
+
+fn active_sheet_dims_mm(world: &BddWorld) -> [f64; 2] {
+    let sheets = list_sheets(world);
+    let active = sheets.iter().find(|s| s.active).or_else(|| sheets.first());
+    active.map_or([420.0, 297.0], |s| {
+        [s.width_mm.max(1.0), s.height_mm.max(1.0)]
+    })
+}
+
+fn workspace_bounds(world: &BddWorld) -> [f32; 4] {
+    let nodes = world.query_widgets().unwrap_or_default();
+    let [wx, wy, ww, wh] = find_bounds(&nodes, |n| n.role == "frame").unwrap_or_else(|| {
+        world
+            .shell
+            .os_window
+            .as_ref()
+            .expect("live OS window bounds")
+            .bounds
+    });
+    let top = find_bounds(&nodes, |n| n.name == "Ribbon")
+        .map_or(f32::from(wy) + DEFAULT_RIBBON_H, |b| f32::from(b[1] + b[3]));
+    let model_w = (f32::from(ww) * 0.25)
+        .clamp(260.0, 480.0)
+        .min(f32::from(ww) * 0.45);
+    let left = find_bounds(&nodes, |n| n.name == "Model" && n.role.contains("panel"))
+        .map_or(f32::from(wx) + model_w, |b| f32::from(b[0] + b[2]));
+    let bottom = find_bounds(&nodes, |n| n.role == "status bar")
+        .map_or(f32::from(wy + wh) - DEFAULT_STATUS_TAB_H, |b| {
+            f32::from(b[1]) - 24.0
+        });
+    [left, top, f32::from(wx + ww), bottom]
+}
+
+/// Compute `(min_px, max_px, dims_mm)` from the rendered `"Drawing Sheet Canvas"` AccessKit node
+/// (falling back to `workspaces::sheet_rectangle` layout bounds only before first sheet draw).
+fn sheet_screen_rect(world: &BddWorld) -> ([f32; 2], [f32; 2], [f64; 2]) {
+    let dims = active_sheet_dims_mm(world);
+    if let Ok(nodes) = world.query_widgets()
+        && let Some([sx, sy, sw, sh]) = find_bounds(&nodes, |n| n.name == "Drawing Sheet Canvas")
+        && sw > 0
+        && sh > 0
+    {
+        let min_px = [f32::from(sx), f32::from(sy)];
+        let max_px = [
+            f32::from(sx.saturating_add(sw)),
+            f32::from(sy.saturating_add(sh)),
+        ];
+        return (min_px, max_px, dims);
+    }
+    let [left, top, right, bottom] = workspace_bounds(world);
+    let ratio = dims[0] / dims[1];
+    let avail_w = (right - left - 2.0 * SHEET_MARGIN_PX).max(1.0);
+    let avail_h = (bottom - top - 2.0 * SHEET_MARGIN_PX).max(1.0);
+    let width = f64::from(avail_w).min(f64::from(avail_h) * ratio) as f32;
+    let height = (f64::from(width) / ratio) as f32;
+    let min_x = left + (right - left - width) * 0.5;
+    let min_y = top + (bottom - top - height) * 0.5;
+    ([min_x, min_y], [min_x + width, min_y + height], dims)
+}
+
+/// Convert sheet coordinates `[x_mm, y_mm]` to live OS screen coordinates `[x_px, y_px]`.
+pub(crate) fn sheet_mm_to_screen(world: &BddWorld, mm: [f64; 2]) -> [i16; 2] {
+    let (min_px, max_px, dims) = sheet_screen_rect(world);
+    let x = min_px[0] + (mm[0] / dims[0]) as f32 * (max_px[0] - min_px[0]);
+    let y = max_px[1] - (mm[1] / dims[1]) as f32 * (max_px[1] - min_px[1]);
+    [x.round() as i16, y.round() as i16]
+}
+
+/// How long one canvas click may take to surface its widget before the click is retried.
+/// 600 ms was too short for hosted macOS arm64: a slow-but-registered pick was clicked again,
+/// so the dimension tool saw a duplicate pick (#4301).
+const CLICK_SETTLE_WINDOW: Duration = Duration::from_millis(1500);
+
+fn poll_any_widget_briefly(world: &BddWorld, expected_widgets: &[&str]) -> bool {
+    first_widget_within(world, expected_widgets, CLICK_SETTLE_WINDOW).is_some()
+}
+
+/// Left-click screen point `pos` until any widget in `expected` appears (retries on slow frames).
+pub(crate) fn click_until_any_widget(world: &mut BddWorld, pos: [i16; 2], expected: &[&str]) {
+    for _ in 0..4 {
+        world.click_at(pos).expect("left-click drawing canvas");
+        if poll_any_widget_briefly(world, expected) {
+            return;
+        }
+    }
+}
+
+/// Left-click screen point `pos` until `expected_widget` appears (retries on slow frames).
+pub(crate) fn click_until_widget(world: &mut BddWorld, pos: [i16; 2], expected_widget: &str) {
+    click_until_any_widget(world, pos, &[expected_widget]);
+}
+
+/// Right-click screen point `pos` until `expected_widget` appears (retries on slow frames).
+pub(crate) fn right_click_until_widget(world: &mut BddWorld, pos: [i16; 2], expected_widget: &str) {
+    for _ in 0..4 {
+        world
+            .right_click_at(pos)
+            .expect("right-click drawing canvas");
+        if poll_any_widget_briefly(world, &[expected_widget]) {
+            return;
+        }
+    }
+}
+
+/// Click accessible widget `query` until any widget in `expected` appears, then return the
+/// first match; panics with the expected names when none appear after bounded retries.
+///
+/// Slow hosted runners (macOS arm64, Linux `hash:1/4`) sometimes drop the first ribbon click
+/// while the tab switch is still repainting, so a single click is not enough evidence (#4301).
+pub(crate) fn click_widget_until_any_widget(
+    world: &mut BddWorld,
+    query: &str,
+    expected: &[&str],
+) -> String {
+    for _ in 0..4 {
+        if world.find_widget(query).is_ok() {
+            world
+                .click_widget(query)
+                .unwrap_or_else(|e| panic!("click accessible widget {query:?}: {e}"));
+        }
+        if let Some(found) = first_widget_within(world, expected, CLICK_SETTLE_WINDOW) {
+            return found.to_owned();
+        }
+    }
+    panic!("clicking {query:?} 4 times never showed any of {expected:?}");
+}
+
+fn first_widget_within<'a>(world: &BddWorld, names: &[&'a str], wait: Duration) -> Option<&'a str> {
+    let deadline = Instant::now() + wait;
+    while Instant::now() < deadline {
+        if let Some(found) = names.iter().find(|w| world.find_widget(w).is_ok()) {
+            return Some(found);
+        }
+        std::thread::sleep(POLL_INTERVAL);
+    }
+    None
+}

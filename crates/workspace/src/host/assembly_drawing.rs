@@ -6,6 +6,7 @@ use oblikovati_api::{Error, wire::*};
 use oblikovati_assembly::{ASSEMBLY_COMMAND_METHODS, ASSEMBLY_EXTRA_METHODS, AssemblyCommandSlice};
 use oblikovati_drawing::{DRAWING_COMMAND_METHODS, DrawingCommandSlice};
 use oblikovati_foundation::DocumentId;
+use oblikovati_parameters::{ParameterSheet, ParameterValue};
 use oblikovati_part::EvaluatedPart;
 use std::sync::Arc;
 
@@ -19,6 +20,9 @@ pub(super) const EXTRA_METHODS: &[&str] = &[
     METHOD_DRAWING_TITLE_BLOCK_FIELDS,
     METHOD_DRAWING_SET_SHEET_REVISION,
     METHOD_DRAWING_ADD_DEFAULT_BORDER,
+    METHOD_DRAWING_DEFINE_SHEET_FORMAT,
+    METHOD_DRAWING_ADD_SHEET_USING_FORMAT,
+    METHOD_DRAWING_EXPORT_DXF,
     METHOD_DRAWING_VIEWS_LIST,
     METHOD_DRAWING_VIEWS_ADD_AUXILIARY,
     METHOD_DRAWING_VIEWS_ADD_BREAK,
@@ -26,16 +30,21 @@ pub(super) const EXTRA_METHODS: &[&str] = &[
     METHOD_DRAWING_VIEWS_ADD_CROP,
     METHOD_DRAWING_VIEWS_REMOVE_CROP,
     METHOD_DRAWING_VIEWS_ADD_SLICE,
+    METHOD_DRAWING_VIEWS_ADD_DRAFT,
     METHOD_DRAWING_VIEWS_ALIGN,
     METHOD_DRAWING_VIEWS_SET_DISPLAY,
     METHOD_DRAWING_VIEWS_CURVES,
     METHOD_DRAWING_SET_MODEL_REFERENCE,
     METHOD_DRAWING_DIMENSIONS_ADD_LINEAR,
     METHOD_DRAWING_DIMENSIONS_ADD_RADIAL,
+    METHOD_DRAWING_DIMENSIONS_ADD_ANGULAR,
+    METHOD_DRAWING_DIMENSIONS_ADD_ARC_LENGTH,
     METHOD_DRAWING_DIMENSIONS_ADD_BASELINE,
     METHOD_DRAWING_DIMENSIONS_ADD_CHAIN,
     METHOD_DRAWING_DIMENSIONS_ADD_ORDINATE,
     METHOD_DRAWING_DIMENSIONS_LIST,
+    METHOD_DRAWING_DIMENSIONS_LIST_RETRIEVABLE,
+    METHOD_DRAWING_DIMENSIONS_RETRIEVE,
     METHOD_DRAWING_DIMENSIONS_DELETE,
     METHOD_DRAWING_DIMENSIONS_SET_TOLERANCE,
     METHOD_DRAWING_DIMENSIONS_SET_INSPECTION,
@@ -45,6 +54,13 @@ pub(super) const EXTRA_METHODS: &[&str] = &[
     METHOD_DRAWING_STYLES_SET_STANDARD,
     METHOD_DRAWING_ANNOTATIONS_ADD_NOTE,
     METHOD_DRAWING_ANNOTATIONS_ADD_CENTERLINES,
+    METHOD_DRAWING_ANNOTATIONS_ADD_CO_G,
+    METHOD_DRAWING_ANNOTATIONS_ADD_CENTER_MARKS,
+    METHOD_DRAWING_ANNOTATIONS_ADD_BALLOON,
+    METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_TABLE,
+    METHOD_DRAWING_ANNOTATIONS_ADD_HOLE_NOTES,
+    METHOD_DRAWING_ANNOTATIONS_ADD_CHAMFER_NOTE,
+    METHOD_DRAWING_ANNOTATIONS_ADD_BEND_NOTE,
     METHOD_DRAWING_ANNOTATIONS_ADD_CUSTOM_TABLE,
     METHOD_DRAWING_ANNOTATIONS_ADD_PARTS_LIST,
     METHOD_DRAWING_ANNOTATIONS_ADD_REV_TABLE,
@@ -87,9 +103,11 @@ fn is_drawing_read_only(method: &str) -> bool {
         method,
         METHOD_DRAWING_LIST_SHEETS
             | METHOD_DRAWING_TITLE_BLOCK_FIELDS
+            | METHOD_DRAWING_EXPORT_DXF
             | METHOD_DRAWING_VIEWS_LIST
             | METHOD_DRAWING_VIEWS_CURVES
             | METHOD_DRAWING_DIMENSIONS_LIST
+            | METHOD_DRAWING_DIMENSIONS_LIST_RETRIEVABLE
             | METHOD_DRAWING_ANNOTATIONS_LIST
             | METHOD_DRAWING_SKETCHES_LIST
             | METHOD_DRAWING_STYLES_LIST_STANDARDS
@@ -167,22 +185,37 @@ fn dispatch_drawing(
     let id = active_drawing_id(ws)?;
     let json = request_str(request)?;
     let source_part = resolve_drawing_source_part(ws, id)?;
+    let source_params = resolve_drawing_source_params(ws, id);
     if is_drawing_read_only(method) {
-        return dispatch_drawing_query(ws, id, source_part.as_deref(), method, json);
+        return dispatch_drawing_query(
+            ws,
+            id,
+            source_part.as_deref(),
+            &source_params,
+            method,
+            json,
+        );
     }
-    edit_drawing_wire(ws, id, source_part.as_deref(), method, json)
+    edit_drawing_wire(ws, id, source_part.as_deref(), &source_params, method, json)
 }
 
 fn edit_drawing_wire(
     ws: &mut WorkspaceState,
     id: DocumentId,
     source_part: Option<&EvaluatedPart>,
+    source_params: &[(String, oblikovati_foundation::Quantity)],
     method: &str,
     json: &str,
 ) -> Result<Vec<u8>, Error> {
     let (reply, _) = ws
         .edit_drawing(id, method, |doc| {
-            DrawingCommandSlice::dispatch_wire(doc, source_part, method, json)
+            DrawingCommandSlice::dispatch_wire_with_params(
+                doc,
+                source_part,
+                source_params,
+                method,
+                json,
+            )
         })
         .map_err(|e| Error(e.to_string()))?;
     if method == METHOD_DRAWING_SET_MODEL_REFERENCE {
@@ -195,6 +228,7 @@ fn dispatch_drawing_query(
     ws: &WorkspaceState,
     id: DocumentId,
     source_part: Option<&EvaluatedPart>,
+    source_params: &[(String, oblikovati_foundation::Quantity)],
     method: &str,
     json: &str,
 ) -> Result<Vec<u8>, Error> {
@@ -203,9 +237,58 @@ fn dispatch_drawing_query(
         .and_then(OpenDocument::as_drawing)
         .ok_or_else(|| Error("drawing: active document must be a Drawing".into()))?
         .document();
-    DrawingCommandSlice::dispatch_query(doc, source_part, method, json)
+    DrawingCommandSlice::dispatch_query_with_params(doc, source_part, source_params, method, json)
         .map(String::into_bytes)
         .map_err(|e| Error(e.to_string()))
+}
+
+fn resolve_drawing_source_params(
+    ws: &WorkspaceState,
+    drawing_id: DocumentId,
+) -> Vec<(String, oblikovati_foundation::Quantity)> {
+    let Some(src) = ws.dependencies().primary_source_of(drawing_id) else {
+        return Vec::new();
+    };
+    ws.document(src)
+        .and_then(OpenDocument::parameters)
+        .map(scaled_source_params)
+        .unwrap_or_default()
+}
+
+/// Positive numeric source parameters, with `Length` values converted by the source sheet's
+/// `working_scale()` (centimetres per working unit) for drawing-view evaluation.
+pub(super) fn scaled_source_params(
+    params: &ParameterSheet,
+) -> Vec<(String, oblikovati_foundation::Quantity)> {
+    let scale = params.units().working_scale();
+    params
+        .ids()
+        .iter()
+        .filter_map(|id| params.get(*id))
+        .filter_map(|rec| {
+            let quantity = scaled_positive_quantity(rec.last_good_value.as_ref(), scale)?;
+            Some((rec.name.clone(), quantity))
+        })
+        .collect()
+}
+
+/// Positive finite numeric parameter value with `Length` converted by the source document's
+/// `working_scale()` so drawing views see centimetre-based kernel lengths.
+fn scaled_positive_quantity(
+    value: Option<&ParameterValue>,
+    scale: f64,
+) -> Option<oblikovati_foundation::Quantity> {
+    let Some(ParameterValue::Numeric(q)) = value else {
+        return None;
+    };
+    if !q.value.is_finite() || q.value <= 0.0 {
+        return None;
+    }
+    let mut scaled = *q;
+    if scaled.dimension == oblikovati_foundation::Dimension::Length {
+        scaled.value *= scale;
+    }
+    Some(scaled)
 }
 
 fn resolve_drawing_source_part(

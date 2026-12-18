@@ -2,8 +2,10 @@
 //! Unit & headless integration tests for `DesktopRuntime`, `DisplayHost`, scene upload,
 //! keyboard routing, Model Browser unified edit, `AccessKit`, and zero-Martensite isolation.
 
+mod accessibility_tests;
 mod camera_tests;
 mod drawing_canvas_tests;
+mod drawing_shell_action_tests;
 mod express_producer_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod native_loop_tests;
@@ -213,7 +215,11 @@ fn desktop_runtime_routes_keyboard_commands_display_host_wire_and_accesskit() {
     assert_eq!(rt.mesh_colors(), (true, true));
 
     let tree = rt.accessibility_tree([1024, 640]);
-    assert_eq!(tree.nodes.len(), 4);
+    assert!(
+        tree.nodes.len() >= 4,
+        "expected frame controls plus UI nodes, got {}",
+        tree.nodes.len()
+    );
 
     let project_path = Path::new("/mem/demo.opj");
     rt.workspace_mut()

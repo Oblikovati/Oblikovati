@@ -7,7 +7,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from sealed_execution import SealedRequest, docking_program, run_process, run_sealed, sandbox_program
+from sealed_execution import (
+    SealedRequest,
+    docking_program,
+    run_process,
+    run_sealed,
+    sandbox_program,
+    scenario_environment,
+)
 
 
 class DockingSandboxProgramTests(unittest.TestCase):
@@ -23,6 +30,35 @@ class DockingSandboxProgramTests(unittest.TestCase):
             command = sandbox_program(SealedFixture(Path(folder)).request())
             self.assertIn("-screen 0 1920x1080x24 -noreset", command)
             self.assertNotIn("/bin/sh", command)
+
+
+class DrawingSandboxProgramTests(unittest.TestCase):
+    def drawing_request(self, folder: str) -> SealedRequest:
+        from dataclasses import replace
+
+        request = SealedFixture(Path(folder)).request()
+        return replace(request, area="drawing", feature="break-out", scenario="Create a break out")
+
+    def test_drawing_exports_the_relative_feature_path(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            environment = dict(scenario_environment(self.drawing_request(folder)))
+            self.assertEqual(environment["OBK_BDD_FEATURE"], "break-out/break-out.feature")
+            self.assertEqual(environment["OBK_BDD_AREA"], "drawing")
+            self.assertEqual(environment["OBK_BDD_SCENARIO"], "Create a break out")
+
+    def test_drawing_runs_feature_tests_serially(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            command = sandbox_program(self.drawing_request(folder))
+            self.assertEqual(
+                command[-4:], ["/runner", "drawing_scenarios_", "--nocapture", "--test-threads=1"]
+            )
+
+    def test_other_areas_keep_the_bare_feature_slug(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            request = SealedFixture(Path(folder)).request()
+            environment = dict(scenario_environment(request))
+            self.assertEqual(environment["OBK_BDD_FEATURE"], "document-opening")
+            self.assertNotIn("--test-threads=1", sandbox_program(request))
 
 
 class FakeSourceVerifier:

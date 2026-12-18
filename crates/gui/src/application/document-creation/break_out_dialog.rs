@@ -318,6 +318,7 @@ impl BreakOutDialog {
             imgui::Condition::FirstUseEver,
         );
         Self::dockable_window(ui, WINDOW_TITLE, &mut opened).build(|| {
+            crate::accessibility::record_dialog(ui, WINDOW_TITLE);
             ui.text_disabled("Boundary");
             ui.text("Profile: 1 Profile");
             ui.separator();
@@ -326,36 +327,48 @@ impl BreakOutDialog {
             if let Some(_combo) = ui.begin_combo("##break-out-depth-mode", self.depth_mode.label())
             {
                 for mode in DrawingBreakOutDepthMode::ALL {
-                    if ui
+                    let picked = ui
                         .selectable_config(mode.label())
                         .selected(self.depth_mode == mode)
-                        .build()
-                    {
+                        .build();
+                    crate::accessibility::record_list_item(ui, mode.label(), true);
+                    if picked {
                         self.depth_mode = mode;
                     }
                 }
             }
-            let depth_disabled = ui.begin_disabled(!self.depth_mode.allows_depth_value());
+            crate::accessibility::record_list_item(ui, "Depth Mode", true);
+            let allows_depth = self.depth_mode.allows_depth_value();
+            let depth_disabled = ui.begin_disabled(!allows_depth);
             ui.set_next_item_width(120.0);
             ui.input_text("Depth", &mut self.depth_text).build();
+            crate::accessibility::record_input(ui, "Depth", allows_depth);
             drop(depth_disabled);
             ui.separator();
             ui.text_disabled("Display");
             let section_all_disabled = ui.begin_disabled(single_part);
-            ui.checkbox("Section All Parts", &mut self.section_all_parts);
+            crate::accessibility::checkbox(
+                ui,
+                "Section All Parts",
+                &mut self.section_all_parts,
+                !single_part,
+            );
             drop(section_all_disabled);
-            ui.checkbox(
+            crate::accessibility::checkbox(
+                ui,
                 "Components within the section cut",
                 &mut self.components_within_section_cut,
+                true,
             );
             ui.separator();
-            let ok_disabled = ui.begin_disabled(!self.can_confirm());
-            if crate::widget_abi::button(ui, "OK", [88.0, 0.0]) {
+            let can_confirm = self.can_confirm();
+            let ok_disabled = ui.begin_disabled(!can_confirm);
+            if crate::accessibility::button(ui, "OK", [88.0, 0.0], can_confirm) {
                 confirm_requested = true;
             }
             drop(ok_disabled);
             ui.same_line();
-            if crate::widget_abi::button(ui, "Cancel", [88.0, 0.0]) {
+            if crate::accessibility::button(ui, "Cancel", [88.0, 0.0], true) {
                 cancel_requested = true;
             }
         });
