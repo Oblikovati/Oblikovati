@@ -15,7 +15,7 @@ use crate::{
 use oblikovati_api::{
     types::{
         ENVELOPE_NONE, ENVELOPE_PER_PART, ENVELOPE_WHOLE, REMOVE_INTERNAL_PARTS, REMOVE_NONE,
-        REMOVE_SMALL_PARTS,
+        REMOVE_SMALL_PARTS, ShrinkwrapEnvelopeStyle, ShrinkwrapRemoveStyle,
     },
     wire::*,
 };
@@ -174,13 +174,9 @@ fn handle_shrinkwrap_create(
 }
 
 fn validate_shrinkwrap_args(args: &ShrinkwrapCreateArgs) -> Result<(), DomainError> {
-    if args.source == 0 {
-        return Err(wire_err(
-            METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
-            format!("non-zero source document id, got {}", args.source),
-        ));
-    }
-    validate_shrinkwrap_styles(args)?;
+    require_source_document(METHOD_ASSEMBLY_SHRINKWRAP_CREATE, args.source)?;
+    validate_remove_style(args.remove_style)?;
+    validate_envelope_style(args.envelope_style)?;
     if args.min_part_volume < 0.0 || args.max_hole_diameter < 0.0 {
         return Err(wire_err(
             METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
@@ -193,29 +189,27 @@ fn validate_shrinkwrap_args(args: &ShrinkwrapCreateArgs) -> Result<(), DomainErr
     Ok(())
 }
 
-fn validate_shrinkwrap_styles(args: &ShrinkwrapCreateArgs) -> Result<(), DomainError> {
-    if !matches!(
-        args.remove_style,
+fn validate_remove_style(style: ShrinkwrapRemoveStyle) -> Result<(), DomainError> {
+    if matches!(
+        style,
         REMOVE_NONE | REMOVE_SMALL_PARTS | REMOVE_INTERNAL_PARTS
     ) {
-        return Err(wire_err(
-            METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
-            format!("valid shrinkwrap removeStyle, got {}", args.remove_style.0),
-        ));
+        return Ok(());
     }
-    if !matches!(
-        args.envelope_style,
-        ENVELOPE_NONE | ENVELOPE_PER_PART | ENVELOPE_WHOLE
-    ) {
-        return Err(wire_err(
-            METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
-            format!(
-                "valid shrinkwrap envelopeStyle, got {}",
-                args.envelope_style.0
-            ),
-        ));
+    Err(wire_err(
+        METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
+        format!("valid shrinkwrap removeStyle, got {}", style.0),
+    ))
+}
+
+fn validate_envelope_style(style: ShrinkwrapEnvelopeStyle) -> Result<(), DomainError> {
+    if matches!(style, ENVELOPE_NONE | ENVELOPE_PER_PART | ENVELOPE_WHOLE) {
+        return Ok(());
     }
-    Ok(())
+    Err(wire_err(
+        METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
+        format!("valid shrinkwrap envelopeStyle, got {}", style.0),
+    ))
 }
 
 fn handle_derive_create(
@@ -225,29 +219,35 @@ fn handle_derive_create(
     json: &str,
 ) -> Result<String, DomainError> {
     let args: DeriveCreateArgs = decode_json(METHOD_ASSEMBLY_DERIVE_CREATE, json)?;
-    if args.source == 0 {
+    require_source_document(METHOD_ASSEMBLY_DERIVE_CREATE, args.source)?;
+    let rev = resolve_source_rev(doc, sources, args.source, METHOD_ASSEMBLY_DERIVE_CREATE)?;
+    let detail = push_derive_record(doc, active_doc_id, derived_assembly_spec(args.source, rev));
+    encode_json(&FeatureDetailResult { feature: detail })
+}
+
+/// A plain derived-assembly record: no shrinkwrap removal, envelope or hole patching.
+fn derived_assembly_spec(source: u64, rev: String) -> DeriveSpec<'static> {
+    DeriveSpec {
+        kind: "derive",
+        prefix: "DerivedAssembly",
+        source,
+        rev,
+        remove_style: 0,
+        min_part_volume: 0.0,
+        envelope_style: 0,
+        patch_holes: false,
+        max_hole_diameter: 0.0,
+    }
+}
+
+fn require_source_document(method: &str, source: u64) -> Result<(), DomainError> {
+    if source == 0 {
         return Err(wire_err(
-            METHOD_ASSEMBLY_DERIVE_CREATE,
-            format!("non-zero source document id, got {}", args.source),
+            method,
+            format!("non-zero source document id, got {source}"),
         ));
     }
-    let rev = resolve_source_rev(doc, sources, args.source, METHOD_ASSEMBLY_DERIVE_CREATE)?;
-    let detail = push_derive_record(
-        doc,
-        active_doc_id,
-        DeriveSpec {
-            kind: "derive",
-            prefix: "DerivedAssembly",
-            source: args.source,
-            rev,
-            remove_style: 0,
-            min_part_volume: 0.0,
-            envelope_style: 0,
-            patch_holes: false,
-            max_hole_diameter: 0.0,
-        },
-    );
-    encode_json(&FeatureDetailResult { feature: detail })
+    Ok(())
 }
 
 fn resolve_source_rev(
