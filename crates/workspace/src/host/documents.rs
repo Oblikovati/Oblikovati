@@ -17,6 +17,7 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_DOCUMENTS_SAVE,
     METHOD_DOCUMENTS_SAVE_AS,
     METHOD_DOCUMENTS_CLOSE,
+    METHOD_DOCUMENTS_CLOSE_ALL,
     METHOD_DOCUMENTS_LIST,
     METHOD_DOCUMENTS_ACTIVATE,
     METHOD_DOCUMENTS_UPDATE,
@@ -87,6 +88,7 @@ fn try_document_state(
     Some(match method {
         METHOD_DOCUMENTS_CREATE => doc_create(ws, guids, version, request),
         METHOD_DOCUMENTS_CLOSE => doc_close(ws, request),
+        METHOD_DOCUMENTS_CLOSE_ALL => doc_close_all(ws, request),
         METHOD_DOCUMENTS_LIST => doc_list(ws),
         METHOD_DOCUMENTS_ACTIVATE => doc_activate(ws, request),
         METHOD_DOCUMENTS_UPDATE => doc_update(ws, request, false),
@@ -178,6 +180,34 @@ fn doc_close(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> 
     ws.close_document(id, args.force)
         .map_err(|e| Error(e.to_string()))?;
     ok_reply()
+}
+
+fn doc_close_all(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
+    let args: CloseAllDocumentsArgs = decode_wire_arguments(METHOD_DOCUMENTS_CLOSE_ALL, request)?;
+    let mut ids: Vec<(u8, DocumentId)> = ws
+        .documents()
+        .iter()
+        .map(|(&id, doc)| (close_order_rank(doc.kind()), id))
+        .collect();
+    ids.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| b.1.cmp(&a.1)));
+    for (_, id) in &ids {
+        ws.close_document(*id, args.force)
+            .map_err(|e| Error(e.to_string()))?;
+    }
+    let closed = i64::try_from(ids.len()).unwrap_or(i64::MAX);
+    encode_wire_reply(&CloseDocumentsResult {
+        closed,
+        warnings: None,
+    })
+}
+
+const fn close_order_rank(kind: DocumentKind) -> u8 {
+    match kind {
+        DocumentKind::Drawing => 0,
+        DocumentKind::Presentation => 1,
+        DocumentKind::Assembly => 2,
+        DocumentKind::Part => 3,
+    }
 }
 
 fn doc_list(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {

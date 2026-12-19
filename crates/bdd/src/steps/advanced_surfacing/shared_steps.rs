@@ -205,7 +205,17 @@ fn when_double_click_tool_icon(world: &mut BddWorld, tool: String) {
 )]
 fn when_start_tool(world: &mut BddWorld, tool: String) {
     ensure_part_doc(world);
-    submit_line(world, tool.trim());
+    let trimmed = tool.trim();
+    match trimmed {
+        "New CV Curve" => exec_cmd(world, "Surface.CvCurve"),
+        "New Edit Point Curve" => exec_cmd(world, "Surface.EditPointCurve"),
+        "New Sketch Curve" | "Check Model" | "Horizon" | "Markup" => panic!(
+            "unsupported surfacing command {trimmed:?}: expected a canonical command ID rather than routing through REPL"
+        ),
+        _ => {
+            submit_line(world, trimmed);
+        }
+    }
 }
 
 #[then("it shows these controls with these defaults:")]

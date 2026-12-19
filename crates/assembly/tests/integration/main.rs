@@ -357,10 +357,11 @@ fn assembly_command_slices_and_wire_methods_cover_all_operations() {
         if *kind == AssemblyCommandKind::Transform {
             let _ = tool.on_command_token(&CommandToken::Value(4.0));
             let _ = tool.on_panel_edit("offset", PanelValue::Expression("4 cm".into()));
+        } else if *kind == AssemblyCommandKind::Replace {
+            let _ = tool.on_panel_edit("replacement_path", PanelValue::Text("2".into()));
         }
         assert!(matches!(tool.on_enter(), ToolStepOutcome::Committed { .. }));
     }
-
     let mut doc = AssemblyDocument::new(DocumentId::new(50).unwrap(), "WireAsm");
     let place_req = serde_json::to_string(&PlaceOccurrenceArgs {
         document: 101,
@@ -373,7 +374,6 @@ fn assembly_command_slices_and_wire_methods_cover_all_operations() {
     )
     .unwrap();
     let id1 = placed.occurrence.id;
-
     let by_def_req = serde_json::to_string(&PlaceByDefinitionArgs {
         source: id1,
         name: "Bolt:2".into(),
@@ -391,7 +391,6 @@ fn assembly_command_slices_and_wire_methods_cover_all_operations() {
         .unwrap(),
     )
     .unwrap();
-
     let batch_req = serde_json::to_string(&PlaceByDefinitionBatchArgs {
         source: id1,
         placements: Some(vec![BatchPlacement {

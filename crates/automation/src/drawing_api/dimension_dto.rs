@@ -3,8 +3,8 @@
 use oblikovati_api::{
     Error,
     types::{
-        ANGULAR_ENDS_INSPECTION_BORDER, DEVIATION_TOLERANCE, DimensionTolerance, FITS_TOLERANCE,
-        InspectionDimension, LIMITS_TOLERANCE, NO_INSPECTION_BORDER, NO_TOLERANCE,
+        ANGULAR_ENDS_INSPECTION_BORDER, DEVIATION_TOLERANCE, DRAFTING_ISO, DimensionTolerance,
+        FITS_TOLERANCE, InspectionDimension, LIMITS_TOLERANCE, NO_INSPECTION_BORDER, NO_TOLERANCE,
         ROUNDED_ENDS_INSPECTION_BORDER, SYMMETRIC_TOLERANCE,
     },
     wire::{
@@ -93,30 +93,26 @@ fn format_wire_text(
     if dim.override_displayed_value && !dim.displayed_value_override.is_empty() {
         return dim.displayed_value_override.clone();
     }
-    let mut out = String::new();
-    out.push_str(&dim.prefix);
-    if !dim.hide_dimension_value {
-        let linear = style.map_or(dim.model_value_mm, |s| {
-            s.linear_unit.from_mm(dim.model_value_mm)
-        });
-        let unit_suffix = style
-            .filter(|_| type_str != "angular")
-            .map(DrawingDimensionStyle::unit_string_suffix)
-            .unwrap_or_default();
-        let base = match type_str {
-            "angular" => format!("{:.2}°", dim.value_deg),
-            "radius" => format!("R{linear:.2}{unit_suffix}"),
-            "diameter" => format!("Ø{linear:.2}{unit_suffix}"),
-            _ => format!("{linear:.2}{unit_suffix}"),
-        };
-        out.push_str(&base);
-        if dim.dual_unit && type_str != "angular" {
-            let inches = dim.model_value_mm / 25.4;
-            out.push_str(&format!(" [{inches:.3} in]"));
-        }
+    if dim.hide_dimension_value {
+        return format!("{}{}", dim.prefix, dim.suffix);
     }
-    out.push_str(&dim.suffix);
-    out
+    let resolved = style
+        .cloned()
+        .unwrap_or_else(|| DrawingDimensionStyle::for_standard(DRAFTING_ISO));
+    let base = match type_str {
+        "angular" => format!("{:.2}°", dim.value_deg),
+        "diameter" => format!(
+            "Ø{}",
+            dim.format(&resolved).primary_text.trim_start_matches('R')
+        ),
+        _ => dim.format(&resolved).primary_text,
+    };
+    let dual = if dim.dual_unit && type_str != "angular" {
+        format!(" [{:.3} in]", dim.model_value_mm / 25.4)
+    } else {
+        String::new()
+    };
+    format!("{}{base}{dual}{}", dim.prefix, dim.suffix)
 }
 
 fn wire_tolerance(dim: &DrawingDimensionDefinition) -> Option<DimensionTolerance> {

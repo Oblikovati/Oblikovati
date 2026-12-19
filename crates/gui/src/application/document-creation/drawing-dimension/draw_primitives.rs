@@ -47,14 +47,22 @@ pub(super) fn draw_formatted_text(
             list.add_text([cursor_x, center[1] - 7.0], color, "(");
             cursor_x += 6.0;
         }
-        list.add_text([cursor_x, origin[1]], color, up);
+        let up_min = [cursor_x, origin[1]];
+        list.add_text(up_min, color, up);
+        if !up.is_empty() {
+            crate::accessibility::record_drawn_text(up, up_min, ui.calc_text_size(up));
+        }
         let mid_y = center[1];
         if formatted.stacked_divider {
             list.add_line([cursor_x, mid_y], [cursor_x + stack_w - 4.0, mid_y], color)
                 .thickness(1.0)
                 .build();
         }
-        list.add_text([cursor_x, mid_y + 1.0], color, lo);
+        let lo_min = [cursor_x, mid_y + 1.0];
+        list.add_text(lo_min, color, lo);
+        if !lo.is_empty() {
+            crate::accessibility::record_drawn_text(lo, lo_min, ui.calc_text_size(lo));
+        }
         if formatted.stacked_in_parens {
             list.add_text([cursor_x + stack_w - 10.0, center[1] - 7.0], color, ")");
         }

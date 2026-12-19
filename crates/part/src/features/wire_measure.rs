@@ -6,7 +6,6 @@ use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
     features::{
-        wire_body_analysis::resolve_or_first_edge,
         wire_continuity::incident_face_keys,
         wire_continuity_curve::{angle_between_deg, first_xyz, unit_or_x},
         wire_ext::{decode_json, encode_json},
@@ -47,7 +46,8 @@ fn measure_body_quantity(
 ) -> Result<(f64, &'static str), DomainError> {
     match args.type_.as_str() {
         "area" => Ok((measure_area_mm2(solid, evaluated, &args.key_a)?, "mm²")),
-        "length" | "loopLength" => Ok((measure_length_mm(solid, evaluated, &args.key_a)?, "mm")),
+        "length" => Ok((measure_length_mm(solid, evaluated, &args.key_a)?, "mm")),
+        "loopLength" => Ok((measure_loop_length_mm(solid, evaluated, &args.key_a)?, "mm")),
         "distance" | "minDistance" => Ok((measure_distance_mm(solid, evaluated, args)?, "mm")),
         "angle" => Ok((measure_angle_deg(solid, evaluated, args)?, "deg")),
         other => Err(wire_err(
@@ -93,15 +93,43 @@ fn sum_all_faces_area_mm2(solid: &NamedSolid, ev: &EvaluatedPart) -> Result<f64,
     Ok(total_cm2 * 100.0)
 }
 
+fn require_measure_key<'a>(
+    raw: &'a str,
+    field: &str,
+    expected: &str,
+) -> Result<&'a str, DomainError> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(wire_err(
+            METHOD_ANALYSIS_MEASURE,
+            format!("{field} {raw:?}: expected {expected}"),
+        ));
+    }
+    Ok(trimmed)
+}
+
 fn measure_length_mm(
     solid: &NamedSolid,
     evaluated: &EvaluatedPart,
     key_a: &str,
 ) -> Result<f64, DomainError> {
-    let edge_key = resolve_or_first_edge(solid, evaluated, key_a, METHOD_ANALYSIS_MEASURE)?;
+    let edge_key = require_measure_key(key_a, "keyA", "a non-empty edge reference key")?;
     let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
     let cm = solid
-        .body_edge_length_cm(scope, guid, &edge_key)
+        .body_edge_length_cm(scope, guid, edge_key)
+        .map_err(|e| wire_err(METHOD_ANALYSIS_MEASURE, e))?;
+    Ok(cm * 10.0)
+}
+
+fn measure_loop_length_mm(
+    solid: &NamedSolid,
+    evaluated: &EvaluatedPart,
+    key_a: &str,
+) -> Result<f64, DomainError> {
+    let entity_key = require_measure_key(key_a, "keyA", "a non-empty face or edge reference key")?;
+    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
+    let cm = solid
+        .body_loop_length_cm(scope, guid, entity_key)
         .map_err(|e| wire_err(METHOD_ANALYSIS_MEASURE, e))?;
     Ok(cm * 10.0)
 }
@@ -111,14 +139,13 @@ fn measure_distance_mm(
     evaluated: &EvaluatedPart,
     args: &MeasureArgs,
 ) -> Result<f64, DomainError> {
-    if !args.key_b.trim().is_empty() {
-        let shape_a = resolve_measure_shape(solid, evaluated, &args.key_a)?;
-        let shape_b = resolve_measure_shape(solid, evaluated, &args.key_b)?;
-        let cm = shape_distance_cm(&shape_a, &shape_b)
-            .map_err(|e| wire_err(METHOD_ANALYSIS_MEASURE, e))?;
-        return Ok(cm * 10.0);
-    }
-    measure_length_mm(solid, evaluated, &args.key_a)
+    let key_a = require_measure_key(&args.key_a, "keyA", "a first reference key")?;
+    let key_b = require_measure_key(&args.key_b, "keyB", "a second reference key")?;
+    let shape_a = resolve_measure_shape(solid, evaluated, key_a)?;
+    let shape_b = resolve_measure_shape(solid, evaluated, key_b)?;
+    let cm =
+        shape_distance_cm(&shape_a, &shape_b).map_err(|e| wire_err(METHOD_ANALYSIS_MEASURE, e))?;
+    Ok(cm * 10.0)
 }
 
 fn resolve_measure_shape(

@@ -3,13 +3,59 @@
 
 use super::latest_joint;
 use crate::{
+    driver::WireCaller,
     steps::assembly::helpers::{list_occurrences, record_wire},
     world::BddWorld,
 };
-use oblikovati_api::wire::{
-    AddJointArgs, ConstraintGeomRef, DriveJointArgs, DriveResult, DriveSettingsDTO, JointInfo,
-    JointLimits, SetJointFlipArgs, SetJointLimitsArgs, SetJointStateArgs,
+use oblikovati_api::{
+    client::Client,
+    wire::{
+        AddJointArgs, AssemblyJointResult, ConstraintGeomRef, DriveJointArgs, DriveResult,
+        DriveSettingsDTO, JointInfo, JointLimits, METHOD_ASSEMBLY_DRIVE_PREVIEW,
+        METHOD_ASSEMBLY_JOINTS_ADD_BALL, METHOD_ASSEMBLY_JOINTS_ADD_CYLINDRICAL,
+        METHOD_ASSEMBLY_JOINTS_ADD_PLANAR, METHOD_ASSEMBLY_JOINTS_ADD_RIGID,
+        METHOD_ASSEMBLY_JOINTS_ADD_ROTATIONAL, METHOD_ASSEMBLY_JOINTS_ADD_SLIDER,
+        METHOD_ASSEMBLY_JOINTS_SET_FLIP, METHOD_ASSEMBLY_JOINTS_SET_LIMITS,
+        METHOD_ASSEMBLY_JOINTS_SET_STATE, SetJointFlipArgs, SetJointLimitsArgs, SetJointStateArgs,
+    },
 };
+
+type JointAddInvoker =
+    fn(&Client<&WireCaller>, &AddJointArgs) -> Result<AssemblyJointResult, oblikovati_api::Error>;
+
+const JOINT_ADD_ROUTES: &[(&str, &str, JointAddInvoker)] = &[
+    (
+        "Rotational",
+        METHOD_ASSEMBLY_JOINTS_ADD_ROTATIONAL,
+        |c, a| c.assembly_joints().add_rotational(a),
+    ),
+    ("Slider", METHOD_ASSEMBLY_JOINTS_ADD_SLIDER, |c, a| {
+        c.assembly_joints().add_slider(a)
+    }),
+    (
+        "Cylindrical",
+        METHOD_ASSEMBLY_JOINTS_ADD_CYLINDRICAL,
+        |c, a| c.assembly_joints().add_cylindrical(a),
+    ),
+    ("Planar", METHOD_ASSEMBLY_JOINTS_ADD_PLANAR, |c, a| {
+        c.assembly_joints().add_planar(a)
+    }),
+    ("Ball", METHOD_ASSEMBLY_JOINTS_ADD_BALL, |c, a| {
+        c.assembly_joints().add_ball(a)
+    }),
+];
+
+fn joint_add_route(kind: &str) -> (&'static str, JointAddInvoker) {
+    JOINT_ADD_ROUTES
+        .iter()
+        .find(|(name, _, _)| *name == kind)
+        .map_or(
+            (METHOD_ASSEMBLY_JOINTS_ADD_RIGID, |c, a| {
+                c.assembly_joints().add_rigid(a)
+            }),
+            |(_, method, invoke)| (*method, *invoke),
+        )
+}
 
 fn build_joint_args(world: &BddWorld, gap: f64) -> AddJointArgs {
     let occs = list_occurrences(world);
@@ -35,10 +81,10 @@ pub(in crate::steps::assembly) fn add_joint_wire(
     gap: f64,
 ) -> JointInfo {
     let args = build_joint_args(world, gap);
-    let method = joint_add_method(kind);
+    let (method, invoke) = joint_add_route(kind);
     record_wire(world, method);
-    let res =
-        invoke_add_joint(world, kind, &args).unwrap_or_else(|e| panic!("{method} failed: {e}"));
+    let client = world.client().expect("wire client");
+    let res = invoke(&client, &args).unwrap_or_else(|e| panic!("{method} failed: {e}"));
     world
         .assembly
         .relationship_names
@@ -46,45 +92,22 @@ pub(in crate::steps::assembly) fn add_joint_wire(
     res.joint
 }
 
+#[cfg(test)]
 pub(super) fn joint_add_method(kind: &str) -> &'static str {
-    match kind {
-        "Rotational" => "assemblyJoints.addRotational",
-        "Slider" => "assemblyJoints.addSlider",
-        "Cylindrical" => "assemblyJoints.addCylindrical",
-        "Planar" => "assemblyJoints.addPlanar",
-        "Ball" => "assemblyJoints.addBall",
-        _ => "assemblyJoints.addRigid",
-    }
-}
-
-fn invoke_add_joint(
-    world: &BddWorld,
-    kind: &str,
-    args: &AddJointArgs,
-) -> Result<oblikovati_api::wire::AssemblyJointResult, oblikovati_api::Error> {
-    let client = world.client().expect("wire client");
-    let joints = client.assembly_joints();
-    match kind {
-        "Rotational" => joints.add_rotational(args),
-        "Slider" => joints.add_slider(args),
-        "Cylindrical" => joints.add_cylindrical(args),
-        "Planar" => joints.add_planar(args),
-        "Ball" => joints.add_ball(args),
-        _ => joints.add_rigid(args),
-    }
+    joint_add_route(kind).0
 }
 
 pub(in crate::steps::assembly) fn update_joint_state_wire(
     world: &mut BddWorld,
     args: SetJointStateArgs,
 ) -> JointInfo {
-    record_wire(world, "assemblyJoints.setState");
+    record_wire(world, METHOD_ASSEMBLY_JOINTS_SET_STATE);
     world
         .client()
         .expect("wire client")
         .assembly_joints()
         .set_state(&args)
-        .expect("assemblyJoints.setState should succeed")
+        .unwrap_or_else(|e| panic!("{METHOD_ASSEMBLY_JOINTS_SET_STATE} should succeed: {e}"))
         .joint
 }
 
@@ -93,19 +116,19 @@ pub(in crate::steps::assembly) fn update_joint_limits_wire(
     limits: JointLimits,
 ) -> JointInfo {
     let id = latest_joint(world).id;
-    record_wire(world, "assemblyJoints.setLimits");
+    record_wire(world, METHOD_ASSEMBLY_JOINTS_SET_LIMITS);
     world
         .client()
         .expect("wire client")
         .assembly_joints()
         .set_limits(&SetJointLimitsArgs { id, limits })
-        .expect("assemblyJoints.setLimits should succeed")
+        .unwrap_or_else(|e| panic!("{METHOD_ASSEMBLY_JOINTS_SET_LIMITS} should succeed: {e}"))
         .joint
 }
 
 pub(in crate::steps::assembly) fn toggle_joint_flip_wire(world: &mut BddWorld) -> JointInfo {
     let joint = latest_joint(world);
-    record_wire(world, "assemblyJoints.setFlip");
+    record_wire(world, METHOD_ASSEMBLY_JOINTS_SET_FLIP);
     world
         .client()
         .expect("wire client")
@@ -114,7 +137,7 @@ pub(in crate::steps::assembly) fn toggle_joint_flip_wire(world: &mut BddWorld) -
             id: joint.id,
             flip: !joint.flip,
         })
-        .expect("assemblyJoints.setFlip should succeed")
+        .unwrap_or_else(|e| panic!("{METHOD_ASSEMBLY_JOINTS_SET_FLIP} should succeed: {e}"))
         .joint
 }
 
@@ -126,7 +149,7 @@ pub(in crate::steps::assembly) fn preview_joint_drive_wire(
     step: f64,
 ) -> DriveResult {
     let id = latest_joint(world).id;
-    record_wire(world, "assemblyDrive.preview");
+    record_wire(world, METHOD_ASSEMBLY_DRIVE_PREVIEW);
     world
         .client()
         .expect("wire client")
@@ -143,5 +166,5 @@ pub(in crate::steps::assembly) fn preview_joint_drive_wire(
                 collision_detection: false,
             },
         })
-        .expect("assemblyDrive.preview should succeed")
+        .unwrap_or_else(|e| panic!("{METHOD_ASSEMBLY_DRIVE_PREVIEW} should succeed: {e}"))
 }

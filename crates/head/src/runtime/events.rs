@@ -315,7 +315,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         field_id: &str,
         value: oblikovati_command_core::PanelValue,
     ) {
-        if self.apply_sketch3d_field_edit(field_id, value.clone()) {
+        if self.apply_sliceless_assembly_field_change(field_id, &value)
+            || self.apply_sketch3d_field_edit(field_id, value.clone())
+        {
             return;
         }
         if self.part_panel.is_active() && self.workspace.repl().active_tool().is_none() {
