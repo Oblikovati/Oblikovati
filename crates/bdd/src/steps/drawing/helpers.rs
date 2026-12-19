@@ -257,17 +257,21 @@ pub(crate) fn wait_for_widget(world: &BddWorld, query: &str) -> A11yNode {
     }
 }
 
-/// Wait until any widget named in `queries` is exposed; panics naming every query when none
-/// appears, so a shared step can accept each scenario's own dialog without skipping the check.
-pub(crate) fn wait_for_any_widget(world: &BddWorld, queries: &[&str]) -> A11yNode {
+/// Wait until a dialog (`role == "dialog"`) whose name matches one of `titles` is exposed;
+/// panics naming every title when none appears, so a shared step accepts only a real dialog.
+pub(crate) fn wait_for_any_dialog(world: &BddWorld, titles: &[&str]) -> A11yNode {
     let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
     loop {
-        if let Some(node) = queries.iter().find_map(|q| world.find_widget(q).ok()) {
+        if let Ok(nodes) = world.query_widgets()
+            && let Some(node) = nodes.into_iter().find(|n| {
+                n.role == "dialog" && titles.iter().any(|t| n.name.eq_ignore_ascii_case(t))
+            })
+        {
             return node;
         }
         assert!(
             Instant::now() < deadline,
-            "none of the accessible widgets {queries:?} appeared within {WIDGET_WAIT_TIMEOUT:?}"
+            "none of the accessible dialogs {titles:?} appeared within {WIDGET_WAIT_TIMEOUT:?}"
         );
         std::thread::sleep(WIDGET_POLL_INTERVAL);
     }

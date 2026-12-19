@@ -7,12 +7,15 @@
 use super::helpers::{assert_widget_absent, click_last_widget};
 use crate::world::BddWorld;
 
-/// Titles of the assembly modals that "I acknowledge the warning/message" closes.
-const ASSEMBLY_NOTICE_TITLES: [&str; 2] = [
+/// Widget labels uniquely identifying an open assembly notice modal that
+/// "I acknowledge the warning/message" closes.
+const ASSEMBLY_NOTICE_MARKERS: [&str; 2] = [
     // Item Renumber warning in the Bill of Materials (assembly_bom_dialog/modals.rs).
     "Item Renumber Warning",
-    // Empty-name message of Create In-Place Component (assembly_in_place_dialog/subdialogs.rs).
-    "Create In-Place Component##empty-name",
+    // Empty-name alert text of Create In-Place Component (assembly_in_place_dialog/subdialogs.rs).
+    // Checking the alert text instead of the stripped dialog title avoids matching the parent
+    // "Create In-Place Component" dialog that stays open after acknowledging the alert.
+    "The new file name cannot be empty.",
 ];
 
 /// Whether the active document is a drawing, so a shared step keeps its drawing behavior.
@@ -22,14 +25,14 @@ pub(crate) fn active_document_is_drawing(world: &BddWorld) -> bool {
 
 /// Acknowledges the open assembly warning or message with its own OK and proves it closed.
 pub(crate) fn acknowledge_assembly_notice(world: &mut BddWorld) {
-    let title = ASSEMBLY_NOTICE_TITLES
+    let marker = ASSEMBLY_NOTICE_MARKERS
         .into_iter()
-        .find(|t| world.find_widget(t).is_ok())
+        .find(|m| world.find_widget(m).is_ok())
         .unwrap_or_else(|| {
-            panic!("expected an open assembly notice, one of {ASSEMBLY_NOTICE_TITLES:?}, got none")
+            panic!("expected an open assembly notice, one of {ASSEMBLY_NOTICE_MARKERS:?}, got none")
         });
     click_last_widget(world, "OK");
-    assert_widget_absent(world, title);
+    assert_widget_absent(world, marker);
 }
 
 /// Presses the top-most `button` (`OK` or `Cancel`) of the open assembly dialog.

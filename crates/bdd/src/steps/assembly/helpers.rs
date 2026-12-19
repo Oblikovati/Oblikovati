@@ -250,20 +250,11 @@ fn close_all_open_documents(world: &BddWorld) {
     let client = world
         .client()
         .unwrap_or_else(|e| panic!("wire client to close open documents: {e}"));
-    let listed = client
+    let args = oblikovati_api::wire::CloseAllDocumentsArgs { force: true };
+    client
         .documents()
-        .list()
-        .unwrap_or_else(|e| panic!("documents.list before closing all documents: {e}"));
-    for doc in listed.documents.unwrap_or_default() {
-        let args = oblikovati_api::wire::CloseDocumentArgs {
-            id: doc.id,
-            force: true,
-        };
-        client
-            .documents()
-            .close(&args)
-            .unwrap_or_else(|e| panic!("documents.close id {} (force): {e}", doc.id));
-    }
+        .close_all(&args)
+        .unwrap_or_else(|e| panic!("documents.closeAll (force): {e}"));
 }
 
 #[given("Home is active with no model document open in the MCAD Software")]

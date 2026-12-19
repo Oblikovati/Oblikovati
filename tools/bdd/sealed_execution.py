@@ -211,6 +211,8 @@ def scenario_environment(request: SealedRequest) -> list[tuple[str, str]]:
         result.append(("OBK_BDD_SCENARIO", request.scenario))
     if request.desktop is not None:
         result.append(("OBK_BDD_DESKTOP_BINARY", "/desktop"))
+    if request.desktop is not None and request.area == "drawing":
+        result.append(("OBK_BDD_BIN", "/desktop"))
     if request.area in ("solid-model", "drawing"):
         result.append(("OBK_BDD_AREA", request.area))
     return result

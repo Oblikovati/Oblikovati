@@ -197,3 +197,38 @@ fn sketch3d_basic_entity_payload_builds_line_and_arc_and_declines_circle() {
         .expect_err("a full circle has no 3D sketch entity");
     assert!(err.contains("Circle"), "{err}");
 }
+
+fn equation_spec(t0: &str, t1: &str) -> oblikovati_command_core::PropertyPanelSpec {
+    use oblikovati_command_core::PanelControlSpec::TextInput;
+    let mut spec = Sketch3DPanelKind::EquationCurve.panel_spec(ToolLaunchMode::Create);
+    for ctrl in spec.sections.iter_mut().flat_map(|s| &mut s.controls) {
+        match ctrl {
+            TextInput { id, value, .. } if id == "t0" => *value = t0.into(),
+            TextInput { id, value, .. } if id == "t1" => *value = t1.into(),
+            _ => {}
+        }
+    }
+    spec
+}
+
+#[test]
+fn equation_curve_args_accept_valid_bounds_and_reject_non_increasing() {
+    use super::super::sketch3d_panels_helpers::build_equation_entity_args;
+    let ok = build_equation_entity_args(0, &equation_spec("0.5", "2.5")).expect("valid bounds");
+    assert_eq!((ok.t0, ok.t1), (0.5, 2.5));
+    for (t0, t1) in [("1.0", "1.0"), ("3.0", "2.0")] {
+        let err =
+            build_equation_entity_args(0, &equation_spec(t0, t1)).expect_err("t1 <= t0 must fail");
+        assert!(err.contains("greater than"), "{err}");
+    }
+}
+
+#[test]
+fn equation_curve_args_reject_unparseable_or_non_finite_bounds() {
+    use super::super::sketch3d_panels_helpers::build_equation_entity_args;
+    for (t0, t1, bad) in [("oops", "1.0", "oops"), ("0.0", "NaN", "NaN")] {
+        let err = build_equation_entity_args(0, &equation_spec(t0, t1))
+            .expect_err("invalid parameter must fail");
+        assert!(err.contains(bad) && err.contains("number"), "{err}");
+    }
+}

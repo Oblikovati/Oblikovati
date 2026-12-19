@@ -92,6 +92,27 @@ fn open_view_sketch(world: &mut BddWorld, view: &oblikovati_api::wire::DrawingVi
     let _ = wait_for_widget(world, "Drawing Sketch");
 }
 
+fn click_view_offset_pair(
+    world: &mut BddWorld,
+    view: &oblikovati_api::wire::DrawingViewInfo,
+    p1_off: [f64; 2],
+    p2_off: [f64; 2],
+) {
+    let p1 = sheet_mm_to_screen(
+        world,
+        view.center_xmm + p1_off[0],
+        view.center_ymm + p1_off[1],
+    );
+    let p2 = sheet_mm_to_screen(
+        world,
+        view.center_xmm + p2_off[0],
+        view.center_ymm + p2_off[1],
+    );
+    world.click_at(p1).expect("first sketch point");
+    std::thread::sleep(Duration::from_millis(150));
+    world.click_at(p2).expect("second sketch point");
+}
+
 fn draw_view_sketch_live(world: &mut BddWorld, tool: &str, p1_off: [f64; 2], p2_off: [f64; 2]) {
     dismiss_crop_notice_if_open(world);
     let _ = ensure_projected_view(world);
@@ -99,19 +120,7 @@ fn draw_view_sketch_live(world: &mut BddWorld, tool: &str, p1_off: [f64; 2], p2_
     open_view_sketch(world, &proj);
     let _ = click_widget_live(world, tool);
     std::thread::sleep(Duration::from_millis(120));
-    let p1 = sheet_mm_to_screen(
-        world,
-        proj.center_xmm + p1_off[0],
-        proj.center_ymm + p1_off[1],
-    );
-    let p2 = sheet_mm_to_screen(
-        world,
-        proj.center_xmm + p2_off[0],
-        proj.center_ymm + p2_off[1],
-    );
-    world.click_at(p1).expect("first sketch point");
-    std::thread::sleep(Duration::from_millis(150));
-    world.click_at(p2).expect("second sketch point");
+    click_view_offset_pair(world, &proj, p1_off, p2_off);
     let _ = click_widget_live(world, "Finish Sketch");
     assert_widget_absent(world, "Drawing Sketch");
     refresh_drawing_state(world);

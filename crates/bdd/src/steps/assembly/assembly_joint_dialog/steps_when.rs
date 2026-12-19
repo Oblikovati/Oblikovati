@@ -113,11 +113,10 @@ fn when_cancel_joint_dialog(world: &mut BddWorld) {
 )]
 fn when_confirm_joint(world: &mut BddWorld) {
     super::invalidate_a11y_cache();
-    let ok = if world.assembly.active_dialog.as_deref() == Some("Edit Joint") {
-        super::ensure_edit_joint_origins(world).unwrap_or_else(|| super::wait_for_ok_enabled(world))
-    } else {
-        super::wait_for_ok_enabled(world)
-    };
+    if world.assembly.active_dialog.as_deref() == Some("Edit Joint") {
+        super::ensure_edit_joint_origins(world);
+    }
+    let ok = super::wait_for_ok_enabled(world);
     world
         .click_at(ok.center().expect("OK center"))
         .expect("click OK");
@@ -359,7 +358,7 @@ fn when_choose_no_prompt(world: &mut BddWorld) {
 )]
 fn when_edit_joint_change_type(world: &mut BddWorld, kind_name: String) {
     open_edit_joint(world);
-    let _ = super::ensure_edit_joint_origins(world);
+    super::ensure_edit_joint_origins(world);
     select_joint_type_gui(world, &kind_name);
 }
 
