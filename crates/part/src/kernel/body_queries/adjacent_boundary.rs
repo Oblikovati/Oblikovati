@@ -15,6 +15,7 @@ use crate::{
     tolerances::CURVE_PARAM_KNOT_TOL,
 };
 use martensite_tkbrep::{
+    brep::BRepTool,
     brep_adaptor::BRepAdaptorSurface,
     topods::{self, Edge, Face, Shape},
 };
@@ -48,6 +49,51 @@ impl NamedSolid {
         }
         Ok(None)
     }
+
+    /// Integrate the exact perimeter length in centimeters of the closed edge loop
+    /// belonging to face or containing edge `entity_key`.
+    pub(crate) fn body_loop_length_cm(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        entity_key: &str,
+    ) -> Result<f64, String> {
+        if let Ok(face) = self.resolve_face_by_wire_key(history, document, entity_key) {
+            return sum_shape_edges_length_cm(face);
+        }
+        let edge = self.resolve_edge_by_wire_key(history, document, entity_key)?;
+        let body = self.native_shape(history, document)?;
+        let wires = collect_unique_shapes(body, ShapeEnum::Wire, ShapeEnum::Shape)?;
+        let wire = find_wire_containing_edge(&wires, edge)?.ok_or_else(|| {
+            format!("keyA {entity_key:?}: edge does not belong to a wire loop on body")
+        })?;
+        sum_shape_edges_length_cm(wire)
+    }
+}
+
+fn find_wire_containing_edge<'a>(
+    wires: &'a [Shape],
+    target: &Shape,
+) -> Result<Option<&'a Shape>, String> {
+    for wire in wires {
+        let edges = collect_unique_shapes(wire, ShapeEnum::Edge, ShapeEnum::Shape)?;
+        if edges.iter().any(|candidate| candidate.is_same(target)) {
+            return Ok(Some(wire));
+        }
+    }
+    Ok(None)
+}
+
+fn sum_shape_edges_length_cm(container: &Shape) -> Result<f64, String> {
+    let edges = collect_unique_shapes(container, ShapeEnum::Edge, ShapeEnum::Shape)?;
+    let mut total_cm = 0.0;
+    for edge_shape in &edges {
+        let edge = topods::edge(edge_shape).map_err(|cause| cause.to_string())?;
+        if !BRepTool::degenerated(&edge).unwrap_or(false) {
+            total_cm += crate::kernel::prism::named::analytic_edge_length(edge_shape)?;
+        }
+    }
+    Ok(total_cm)
 }
 
 fn match_incident_face(

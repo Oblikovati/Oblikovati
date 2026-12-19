@@ -57,10 +57,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "Edit.Undo" => self.builtin_undo(active),
             "Edit.Redo" => self.builtin_redo(active),
             "File.Save" => self.builtin_save(active),
-            "Cancel" | "Command.Cancel" => {
-                self.escape_active_interaction();
-                Ok(true)
-            }
             _ => Ok(false),
         }
     }
