@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for `features/assembly/assembly-bill-of-materials` (#4302).
 
 mod actions_steps;
+mod displayed_values;
 mod export_steps;
 mod views_steps;
 
@@ -49,28 +50,7 @@ pub(super) fn query_bom_rows(world: &mut BddWorld, structured: bool) -> usize {
         .len()
 }
 
-pub(super) fn click_last_widget(world: &mut BddWorld, query: &str) {
-    let _ = wait_for_widget(world, query);
-    let needle = query.trim().to_ascii_lowercase();
-    let nodes = world.query_widgets().expect("query accessible widgets");
-    let target = nodes
-        .iter()
-        .rev()
-        .find(|n| n.name.trim().to_ascii_lowercase() == needle)
-        .or_else(|| {
-            nodes
-                .iter()
-                .rev()
-                .find(|n| n.name.to_ascii_lowercase().contains(&needle))
-        })
-        .unwrap_or_else(|| panic!("widget {query:?} not found"));
-    let pt = target
-        .center()
-        .unwrap_or_else(|| panic!("widget {query:?} has no bounds"));
-    world
-        .click_at(pt)
-        .unwrap_or_else(|e| panic!("click widget {query:?}: {e}"));
-}
+pub(super) use crate::steps::assembly::helpers::click_last_widget;
 
 /// Name of the accessible node recorded immediately before the exact `label` node.
 fn value_before_label(world: &BddWorld, label: &str) -> Option<String> {

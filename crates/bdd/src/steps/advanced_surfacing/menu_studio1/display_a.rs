@@ -4,7 +4,7 @@
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_display_state_valid, assert_model_has_features, assert_model_healthy,
     assert_model_tree_active, assert_preferences_and_ui_registries, assert_selection_count,
-    click_ui, ensure_cv_curve, ensure_live_part, ensure_subd_body, ensure_surface_patch,
+    click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body, ensure_surface_patch,
     set_viewport_display_mode,
 };
 use crate::world::BddWorld;
@@ -102,7 +102,7 @@ fn then_tolerance_becomes(world: &mut BddWorld, expected: f64) {
 
 #[given("default draw style")]
 fn given_default_draw_style(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I set curves to a thicker line width")]
@@ -197,7 +197,7 @@ fn then_shaded_edges_smoothed(world: &mut BddWorld) {
 
 #[given(regex = r"^the GPU supports at most (\d+) samples$")]
 fn given_gpu_max_samples(world: &mut BddWorld, max_samples: u32) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     world
         .sketch
         .counters

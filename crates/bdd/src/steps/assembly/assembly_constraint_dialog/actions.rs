@@ -6,34 +6,36 @@ use crate::{
     world::BddWorld,
 };
 
-pub(super) fn click_widget_live(world: &mut BddWorld, query: &str) {
+/// Center of a widget's `[x, y, w, h]` bounds, where the native-input actions click.
+fn bounds_center(b: [i16; 4]) -> [i16; 2] {
+    [b[0].saturating_add(b[2] / 2), b[1].saturating_add(b[3] / 2)]
+}
+
+/// Waits for the live widget `query` and returns its center; panics when it has no bounds.
+fn live_widget_center(world: &BddWorld, query: &str) -> [i16; 2] {
     let node = wait_for_widget(world, query);
     let b = node
         .bounds
         .unwrap_or_else(|| panic!("accessible widget {query:?} has no bounds"));
-    let pt = [b[0].saturating_add(b[2] / 2), b[1].saturating_add(b[3] / 2)];
+    bounds_center(b)
+}
+
+pub(super) fn click_widget_live(world: &mut BddWorld, query: &str) {
+    let pt = live_widget_center(world, query);
     world
         .click_at(pt)
         .unwrap_or_else(|e| panic!("click accessible widget {query:?} at {pt:?}: {e}"));
 }
 
 pub(super) fn right_click_widget_fast(world: &mut BddWorld, query: &str) {
-    let node = wait_for_widget(world, query);
-    let b = node
-        .bounds
-        .unwrap_or_else(|| panic!("accessible widget {query:?} has no bounds"));
-    let pt = [b[0].saturating_add(b[2] / 2), b[1].saturating_add(b[3] / 2)];
+    let pt = live_widget_center(world, query);
     world
         .right_click_at(pt)
         .unwrap_or_else(|e| panic!("right-click accessible widget {query:?} at {pt:?}: {e}"));
 }
 
 pub(super) fn double_click_widget_fast(world: &mut BddWorld, query: &str) {
-    let node = wait_for_widget(world, query);
-    let b = node
-        .bounds
-        .unwrap_or_else(|| panic!("accessible widget {query:?} has no bounds"));
-    let pt = [b[0].saturating_add(b[2] / 2), b[1].saturating_add(b[3] / 2)];
+    let pt = live_widget_center(world, query);
     world
         .double_click_at(pt)
         .unwrap_or_else(|e| panic!("double-click accessible widget {query:?} at {pt:?}: {e}"));
@@ -46,17 +48,19 @@ pub(super) use super::actions_commit::{
 const ASSEMBLY_TYPES: &[&str] = &["Mate", "Angle", "Tangent", "Insert", "Symmetry"];
 const MOTION_TYPES: &[&str] = &["Rotation", "Rotation-Translation"];
 
+/// Center of the first live non-button widget named `widget`, when it has bounds.
+fn input_widget_center(world: &BddWorld, widget: &str) -> Option<[i16; 2]> {
+    let nodes = world.query_widgets().expect("query live AccessKit widgets");
+    let input = nodes.iter().find(|n| {
+        n.name.eq_ignore_ascii_case(widget) && n.role != "push button" && n.role != "button"
+    })?;
+    input.bounds.map(bounds_center)
+}
+
 fn click_input_widget_live(world: &mut BddWorld, widget: &str) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
     loop {
-        let nodes = world.query_widgets().expect("query live AccessKit widgets");
-        let input = nodes.iter().find(|n| {
-            n.name.eq_ignore_ascii_case(widget) && n.role != "push button" && n.role != "button"
-        });
-        if let Some(node) = input
-            && let Some(b) = node.bounds
-        {
-            let pt = [b[0].saturating_add(b[2] / 2), b[1].saturating_add(b[3] / 2)];
+        if let Some(pt) = input_widget_center(world, widget) {
             world
                 .click_at(pt)
                 .unwrap_or_else(|e| panic!("click input {widget:?}: {e}"));
@@ -360,7 +364,7 @@ pub(super) fn acknowledge_warning(world: &mut BddWorld) {
         .find(|n| n.name.eq_ignore_ascii_case("OK"))
         && let Some(b) = node.bounds
     {
-        let pt = [b[0].saturating_add(b[2] / 2), b[1].saturating_add(b[3] / 2)];
+        let pt = bounds_center(b);
         world.click_at(pt).expect("click warning OK button");
         return;
     }

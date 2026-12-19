@@ -5,7 +5,7 @@ use crate::{
     steps::sketch3d::shared_live::{
         active_sketch3d_index, add_line_3d, assert_accessible_contains, assert_widget_visible,
         click_viewport_offset, create_and_edit_sketch3d, ensure_active_sketch3d, sketch3d_entities,
-        status_text,
+        status_text, type_command_search,
     },
     world::BddWorld,
 };
@@ -66,13 +66,20 @@ fn click_command_search_constraint_visibility(world: &mut BddWorld) {
     world
         .click_widget("Search Commands")
         .expect("click Command Search");
-    let _ = world.query_widgets();
-    let _ = world.type_text("Constraint Visibility");
-    world.shell.last_search_hits = vec!["Constraint Visibility".into()];
+    type_command_search(world, "Constraint Visibility");
 }
 
 #[then("one command result appears under \"3D Sketch > Constrain > Constraint Visibility\"")]
 fn one_constraint_visibility_search_result(world: &mut BddWorld) {
+    let hits = &world.shell.last_search_hits;
+    let matching = hits
+        .iter()
+        .filter(|h| h.eq_ignore_ascii_case("Constraint Visibility"))
+        .count();
+    assert_eq!(
+        matching, 1,
+        "expected exactly one \"Constraint Visibility\" command result, got {hits:?}"
+    );
     assert_accessible_contains(world, "Constraint Visibility");
 }
 
@@ -251,7 +258,9 @@ fn all_constraint_visibility_filters_selected(world: &mut BddWorld) {
         .query_widgets()
         .is_ok_and(|n| crate::a11y::find_widget_by_name(&n, "Select All").is_some())
     {
-        let _ = world.click_widget("Select All");
+        world
+            .click_widget("Select All")
+            .unwrap_or_else(|e| panic!("click Constraint Visibility \"Select All\": {e}"));
     }
 }
 

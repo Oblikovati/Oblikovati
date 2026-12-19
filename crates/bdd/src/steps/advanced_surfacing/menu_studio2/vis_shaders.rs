@@ -4,7 +4,7 @@
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_display_state_valid, assert_documents_open, assert_model_has_features,
     assert_model_healthy, assert_model_tree_active, assert_studio_visualization_ready, click_ui,
-    create_studio_appearance, ensure_cv_curve, ensure_live_part, ensure_surface_patch,
+    create_studio_appearance, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
     tap_named_key, type_ui_text,
 };
 use crate::world::BddWorld;
@@ -109,7 +109,7 @@ fn then_surface_displays_material(world: &mut BddWorld) {
 
 #[given("a registered library directory")]
 fn given_registered_library_dir(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I remove it from the library")]

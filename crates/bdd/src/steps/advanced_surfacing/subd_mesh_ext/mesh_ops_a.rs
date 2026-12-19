@@ -3,7 +3,7 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_bodies_present, assert_documents_open, assert_model_has_features, assert_model_healthy,
-    assert_model_tree_active, click_ui, ensure_cv_curve, ensure_live_part, ensure_subd_body,
+    assert_model_tree_active, click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
     ensure_surface_patch, rebuild_live_document, set_viewport_orientation,
 };
 use crate::world::BddWorld;
@@ -159,7 +159,7 @@ fn then_gap_divided_into_three_holes(world: &mut BddWorld) {
 
 #[given("boundary runs with 6 and 9 vertices")]
 fn given_mismatched_boundary_runs(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[then("the bridge is a manifold triangle strip joining all vertices")]
@@ -185,7 +185,7 @@ fn then_collar_nurbs_created(world: &mut BddWorld) {
 
 #[given("a border 5 mm from another border")]
 fn given_border_5mm_from_border(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I build a collar with Width 10")]

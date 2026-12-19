@@ -4,7 +4,7 @@
 use crate::steps::advanced_surfacing::eval::blackbox::{
     add_studio_light, assert_display_state_valid, assert_model_has_features, assert_model_healthy,
     assert_model_tree_active, assert_studio_visualization_ready, assert_workspace_panels_ready,
-    click_ui, ensure_live_part, ensure_subd_body, ensure_surface_patch, set_diagnostic_shading,
+    click_ui, ensure_part_doc, ensure_subd_body, ensure_surface_patch, set_diagnostic_shading,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -189,7 +189,7 @@ fn then_visible_kink_at_edge(world: &mut BddWorld) {
 
 #[given("Visual is on")]
 fn given_visual_is_on(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[then("Display Tolerance is disabled")]

@@ -136,6 +136,18 @@ impl DrawingDimensionStyle {
             }
         }
     }
+
+    /// Unit text appended after a linear value: `" <unit>"` when `unit_string` is on, else
+    /// empty. One rule for dimensions, ordinates, and the automation wire text.
+    ///
+    /// Example: with `unit_string = true` and millimetres, `style.unit_string_suffix()` is `" mm"`.
+    pub fn unit_string_suffix(&self) -> String {
+        if self.unit_string {
+            format!(" {}", self.linear_unit.suffix())
+        } else {
+            String::new()
+        }
+    }
 }
 
 fn default_decimal_marker() -> String {

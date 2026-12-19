@@ -289,21 +289,21 @@ pub(crate) mod macos_scripts {
     }
 
     fn macos_modifier_flags(modifiers: &[u32]) -> Result<u64, String> {
-        let mut flags = 0u64;
-        for &sym in modifiers {
-            flags |= match sym {
-                KEYSYM_SHIFT_L => 0x0002_0000,
-                KEYSYM_CONTROL_L => 0x0004_0000,
-                KEYSYM_ALT_L => 0x0008_0000,
-                KEYSYM_SUPER_L => 0x0010_0000,
-                other => {
-                    return Err(format!(
-                        "macOS modifier flag not mapped for keysym {other:#x}"
-                    ));
-                }
-            };
+        modifiers
+            .iter()
+            .try_fold(0u64, |flags, &sym| Ok(flags | macos_modifier_flag(sym)?))
+    }
+
+    fn macos_modifier_flag(sym: u32) -> Result<u64, String> {
+        match sym {
+            KEYSYM_SHIFT_L => Ok(0x0002_0000),
+            KEYSYM_CONTROL_L => Ok(0x0004_0000),
+            KEYSYM_ALT_L => Ok(0x0008_0000),
+            KEYSYM_SUPER_L => Ok(0x0010_0000),
+            other => Err(format!(
+                "macOS modifier flag not mapped for keysym {other:#x}: expected Shift_L, Control_L, Alt_L, or Super_L"
+            )),
         }
-        Ok(flags)
     }
 
     const MACOS_KEYCODES: &[(u32, u16)] = &[
@@ -441,5 +441,19 @@ mod tests {
             .expect("macOS Cmd+W script");
         assert!(script.contains("CGEventCreateKeyboardEvent(null,13,true)"));
         assert!(script.contains(&format!("CGEventSetFlags(d,{})", 0x0010_0000_u64)));
+    }
+
+    #[test]
+    fn macos_key_combo_ors_modifier_flags_and_names_unmapped_keysym() {
+        use super::macos_scripts::macos_key_combo_script;
+        use crate::input_actions::{KEYSYM_ALT_L, KEYSYM_CONTROL_L, KEYSYM_SHIFT_L};
+        let mods = [KEYSYM_CONTROL_L, KEYSYM_SHIFT_L, KEYSYM_ALT_L];
+        let script = macos_key_combo_script(&mods, u32::from(b'z')).expect("mapped modifiers");
+        assert!(script.contains("CGEventSetFlags(d,917504)"), "{script}");
+        let err = macos_key_combo_script(&[0xFFEC], u32::from(b'z')).expect_err("Super_R unmapped");
+        assert!(
+            err.contains("0xffec") && err.contains("expected Shift_L"),
+            "{err}"
+        );
     }
 }

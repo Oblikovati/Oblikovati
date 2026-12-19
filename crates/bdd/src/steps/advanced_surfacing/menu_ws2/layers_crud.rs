@@ -3,7 +3,7 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_healthy, assert_model_tree_active, assert_workspace_panels_ready, click_ui,
-    ensure_live_part, ensure_surface_patch, tap_named_key,
+    ensure_part_doc, ensure_surface_patch, tap_named_key,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -44,12 +44,12 @@ fn then_group_and_children_on_b(world: &mut BddWorld) {
 
 #[given("two empty layers and one empty folder")]
 fn given_two_empty_layers_and_folder(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("a layer whose only object is invisible")]
 fn given_layer_with_invisible_object(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when(regex = r#"^I delete unused layers(?: and folders)?$"#)]
@@ -70,7 +70,7 @@ fn then_layer_kept(world: &mut BddWorld) {
 
 #[given(regex = r#"^layer "([^"]+)" with two surfaces$"#)]
 fn given_layer_with_two_surfaces(world: &mut BddWorld, name: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!name.is_empty(), "expected non-empty step parameter");
 }
 
@@ -86,7 +86,7 @@ fn given_layer_a_current_with_surface(world: &mut BddWorld) {
 
 #[given(regex = r#"^a layer "([^"]+)"$"#)]
 fn given_a_layer(world: &mut BddWorld, name: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!name.is_empty(), "expected non-empty step parameter");
 }
 
@@ -148,14 +148,14 @@ fn then_derived_layer_exists_with_copies(world: &mut BddWorld, name: String) {
 
 #[given(regex = r#"^layers "([^"]+)" and "([^"]+)"$"#)]
 fn given_two_layers_dup(world: &mut BddWorld, l1: String, l2: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!l1.is_empty(), "expected non-empty step parameter");
     assert!(!l2.is_empty(), "expected non-empty step parameter");
 }
 
 #[given(regex = r#"^layers "([^"]+)" and "([^"]+)" and no "([^"]+)"$"#)]
 fn given_orphan_duplicate_layers(world: &mut BddWorld, l1: String, l2: String, base: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!l1.is_empty(), "expected non-empty step parameter");
     assert!(!l2.is_empty(), "expected non-empty step parameter");
     assert!(!base.is_empty(), "expected non-empty step parameter");

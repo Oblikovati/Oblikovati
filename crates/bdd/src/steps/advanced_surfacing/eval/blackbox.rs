@@ -13,21 +13,13 @@ use oblikovati_api::{
         UpdateDocumentArgs, featureargs,
     },
 };
-use serde_json::{Value, json};
+use serde_json::json;
 
-/// Ensure a live `oblikovati` process is running with at least one open part document.
-pub(crate) fn ensure_live_part(world: &mut BddWorld) {
-    shared::ensure_part_doc(world);
-}
-
-/// Add a real surfacing/freeform feature via `features.add` and return its JSON reply.
-pub(crate) fn add_surfacing_feature(world: &mut BddWorld, kind: &str, args: Value) -> Value {
-    shared::add_feature(world, kind, args)
-}
+pub(crate) use crate::steps::advanced_surfacing::shared::{add_feature, ensure_part_doc};
 
 /// Create a live NURBS freeform plane surface patch via `features.add(freeformPlane)`.
 pub(crate) fn ensure_surface_patch(world: &mut BddWorld, name: &str) {
-    add_surfacing_feature(
+    add_feature(
         world,
         featureargs::KIND_FREEFORM_PLANE,
         json!({ "length": 12.0, "width": 12.0, "name": name }),
@@ -36,7 +28,7 @@ pub(crate) fn ensure_surface_patch(world: &mut BddWorld, name: &str) {
 
 /// Create a live SubD/freeform box body via `features.add(freeformBox)`.
 pub(crate) fn ensure_subd_body(world: &mut BddWorld, name: &str) {
-    add_surfacing_feature(
+    add_feature(
         world,
         featureargs::KIND_FREEFORM_BOX,
         json!({ "length": 10.0, "width": 8.0, "height": 6.0, "name": name }),
@@ -45,7 +37,7 @@ pub(crate) fn ensure_subd_body(world: &mut BddWorld, name: &str) {
 
 /// Create a live CV curve via `features.add(cvCurve)`.
 pub(crate) fn ensure_cv_curve(world: &mut BddWorld, name: &str) {
-    add_surfacing_feature(
+    add_feature(
         world,
         featureargs::KIND_CV_CURVE,
         json!({
@@ -57,7 +49,7 @@ pub(crate) fn ensure_cv_curve(world: &mut BddWorld, name: &str) {
 
 /// Set live diagnostic shading mode (`zebra`, `gaussianCurvature`, `draftAngle`, `off`, etc.).
 pub(crate) fn set_diagnostic_shading(world: &mut BddWorld, mode: &str) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     let reply = world
         .client()
         .expect("wire client")
@@ -72,13 +64,13 @@ pub(crate) fn set_diagnostic_shading(world: &mut BddWorld, mode: &str) {
 
 /// Click a live accessible UI widget via native OS input.
 pub(crate) fn click_ui(world: &mut BddWorld, label: &str) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     shared::click_ui_widget(world, label);
 }
 
 /// Double-click a live accessible UI widget via native OS input.
 pub(crate) fn double_click_ui(world: &mut BddWorld, label: &str) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     world
         .double_click_widget(label)
         .unwrap_or_else(|e| panic!("double_click_widget({label:?}) failed: {e}"));
@@ -86,7 +78,7 @@ pub(crate) fn double_click_ui(world: &mut BddWorld, label: &str) {
 
 /// Tap a named key via native OS input.
 pub(crate) fn tap_named_key(world: &mut BddWorld, key: &str) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     world
         .tap_key(key)
         .unwrap_or_else(|e| panic!("tap_key({key:?}) failed: {e}"));
@@ -94,7 +86,7 @@ pub(crate) fn tap_named_key(world: &mut BddWorld, key: &str) {
 
 /// Type printable text via cross-platform native OS input.
 pub(crate) fn type_ui_text(world: &mut BddWorld, text: &str) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     world
         .type_text(text)
         .unwrap_or_else(|e| panic!("type_text({text:?}) failed: {e}"));
@@ -102,7 +94,7 @@ pub(crate) fn type_ui_text(world: &mut BddWorld, text: &str) {
 
 /// Toggle live symmetry state via `symmetry.set`.
 pub(crate) fn set_live_symmetry(world: &mut BddWorld, enabled: bool) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     let state = world
         .client()
         .expect("wire client")
@@ -117,7 +109,7 @@ pub(crate) fn set_live_symmetry(world: &mut BddWorld, enabled: bool) {
 
 /// Set live viewport display mode via `view.setDisplayMode`.
 pub(crate) fn set_viewport_display_mode(world: &mut BddWorld, mode: DisplayModeEnum) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     let reply = world
         .client()
         .expect("wire client")
@@ -129,7 +121,7 @@ pub(crate) fn set_viewport_display_mode(world: &mut BddWorld, mode: DisplayModeE
 
 /// Set live viewport camera orientation via `view.setOrientation`.
 pub(crate) fn set_viewport_orientation(world: &mut BddWorld, orientation: ViewOrientationTypeEnum) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     let cam = world
         .client()
         .expect("wire client")
@@ -145,7 +137,7 @@ pub(crate) fn set_viewport_orientation(world: &mut BddWorld, orientation: ViewOr
 
 /// Toggle viewport normal debug overlay via `view.setNormalDebug`.
 pub(crate) fn set_normal_debug(world: &mut BddWorld, on: bool) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     world
         .client()
         .expect("wire client")
@@ -156,7 +148,7 @@ pub(crate) fn set_normal_debug(world: &mut BddWorld, on: bool) {
 
 /// Add a live studio light via `lighting.addLight`.
 pub(crate) fn add_studio_light(world: &mut BddWorld, kind: LightDefinitionTypeEnum) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     let info = world
         .client()
         .expect("wire client")
@@ -170,7 +162,7 @@ pub(crate) fn add_studio_light(world: &mut BddWorld, kind: LightDefinitionTypeEn
 
 /// Configure live studio environment preset via `environment.set`.
 pub(crate) fn set_studio_environment(world: &mut BddWorld, preset: &str) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     let env = world
         .client()
         .expect("wire client")
@@ -187,7 +179,7 @@ pub(crate) fn set_studio_environment(world: &mut BddWorld, preset: &str) {
 
 /// Create a live appearance/shader via `appearances.create`.
 pub(crate) fn create_studio_appearance(world: &mut BddWorld, name: &str) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     let info = world
         .client()
         .expect("wire client")
@@ -202,7 +194,7 @@ pub(crate) fn create_studio_appearance(world: &mut BddWorld, name: &str) {
 
 /// Undo the last live transaction via `transactions.undo`.
 pub(crate) fn undo_live_transaction(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     world
         .client()
         .expect("wire client")
@@ -213,7 +205,7 @@ pub(crate) fn undo_live_transaction(world: &mut BddWorld) {
 
 /// Redo the last live transaction via `transactions.redo`.
 pub(crate) fn redo_live_transaction(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     world
         .client()
         .expect("wire client")
@@ -224,7 +216,7 @@ pub(crate) fn redo_live_transaction(world: &mut BddWorld) {
 
 /// Rebuild the active document via `documents.rebuild`.
 pub(crate) fn rebuild_live_document(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     world
         .client()
         .expect("wire client")
@@ -235,7 +227,7 @@ pub(crate) fn rebuild_live_document(world: &mut BddWorld) {
 
 /// Clear the active selection via `model.clearSelection`.
 pub(crate) fn clear_live_selection(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     world
         .client()
         .expect("wire client")

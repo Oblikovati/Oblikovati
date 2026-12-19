@@ -121,12 +121,10 @@ fn then_document_remains_open(world: &mut BddWorld, name: String) {
     );
 }
 
-fn open_visible_assembly_tab(world: &mut BddWorld, relative: &str) -> u64 {
-    let path = world
-        .copy_pinned_fixture(relative)
-        .unwrap_or_else(|e| panic!("copy pinned fixture {relative}: {e}"));
+/// Records and sends a visible `documents.open` for `path`.
+fn open_visible_document_wire(world: &mut BddWorld, path: &std::path::Path) -> DocumentInfo {
     record_wire(world, "documents.open");
-    let info = world
+    world
         .client()
         .expect("wire client")
         .documents()
@@ -135,7 +133,14 @@ fn open_visible_assembly_tab(world: &mut BddWorld, relative: &str) -> u64 {
             visible: true,
             ..Default::default()
         })
-        .expect("documents.open visible assembly should succeed");
+        .expect("documents.open visible assembly should succeed")
+}
+
+fn open_visible_assembly_tab(world: &mut BddWorld, relative: &str) -> u64 {
+    let path = world
+        .copy_pinned_fixture(relative)
+        .unwrap_or_else(|e| panic!("copy pinned fixture {relative}: {e}"));
+    let info = open_visible_document_wire(world, &path);
     let label = path
         .file_name()
         .and_then(|n| n.to_str())

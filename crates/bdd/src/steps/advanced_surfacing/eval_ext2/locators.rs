@@ -3,7 +3,7 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_display_state_valid, assert_model_has_features, assert_model_healthy,
-    assert_model_tree_active, click_ui, ensure_cv_curve, ensure_live_part, ensure_surface_patch,
+    assert_model_tree_active, click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -15,7 +15,7 @@ fn given_three_points_right_angle(world: &mut BddWorld) {
 
 #[given("three collinear points with the vertex in the middle")]
 fn given_three_collinear_points(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I measure the angle")]
@@ -34,12 +34,12 @@ fn then_angle_displays(world: &mut BddWorld, expected_deg: f64) {
 
 #[given("a semicircle of radius 10 mm")]
 fn given_semicircle_r10(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("a closed circle of circumference 100")]
 fn given_circle_circ_100(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I measure its arc length")]
@@ -68,7 +68,7 @@ fn then_partial_length_shows(world: &mut BddWorld, expected: f64) {
 
 #[given("a circle of radius 10 mm")]
 fn given_circle_r10(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I measure its diameter")]

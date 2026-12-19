@@ -7,5 +7,7 @@ mod pick_filters;
 mod pick_objects;
 mod pick_subd;
 mod view_camera;
+#[cfg(test)]
+mod view_camera_tests;
 mod view_display;
 mod view_framing;

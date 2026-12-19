@@ -66,15 +66,20 @@ impl SpatialHostContext {
                 *normal,
             );
         }
+        ctx.add_include_refs(points, segments);
+        ctx
+    }
+
+    /// Register evaluated work points and axes/edges as `sketch3d.include` references.
+    fn add_include_refs(&mut self, points: &[RawPointEntry], segments: &[RawSegmentEntry]) {
         for (aliases, pos) in points {
-            ctx.includes
+            self.includes
                 .push((aliases.clone(), SpatialIncludeKind::Point(*pos)));
         }
         for (aliases, [a, b]) in segments {
-            ctx.includes
+            self.includes
                 .push((aliases.clone(), SpatialIncludeKind::Segment(*a, *b)));
         }
-        ctx
     }
 
     /// Register one evaluated solid body and its face normals/boundary segments for silhouette queries.
@@ -225,21 +230,12 @@ fn push_silhouette_curve(
     segments: Vec<[[f64; 3]; 2]>,
 ) -> Result<SketchEntityId, Error> {
     let cid = alloc_entity_id(ids)?;
-    let ordinal = recipe
-        .silhouette_curves
-        .iter()
-        .map(|c| c.ordinal)
-        .max()
-        .map_or(1, |m| m + 1);
-    let dir_label = format!(
-        "[{:.3}, {:.3}, {:.3}]",
-        view_dir[0], view_dir[1], view_dir[2]
-    );
+    let ordinal = next_silhouette_ordinal(recipe);
     recipe.silhouette_curves.push(SpatialSketchSilhouetteCurve {
         id: cid,
         ordinal,
         body_name: body_name.to_owned(),
-        direction_label: dir_label,
+        direction_label: silhouette_direction_label(view_dir),
         direction: view_dir,
         exclude_straight_faces: false,
         exclude_internal_faces: false,
@@ -250,6 +246,25 @@ fn push_silhouette_curve(
     Ok(cid)
 }
 
+fn next_silhouette_ordinal(recipe: &SpatialSketchRecipe) -> u64 {
+    recipe
+        .silhouette_curves
+        .iter()
+        .map(|c| c.ordinal)
+        .max()
+        .map_or(1, |m| m + 1)
+}
+
+fn silhouette_direction_label(view_dir: [f64; 3]) -> String {
+    format!(
+        "[{:.3}, {:.3}, {:.3}]",
+        view_dir[0], view_dir[1], view_dir[2]
+    )
+}
+
+/// Resolve a `sketch3d.include` reference: origin point/axes, else an alias the host minted
+/// for a work point/axis or body edge/vertex. Ordinals are never re-parsed here, so a ref
+/// resolves to exactly the entity the host named.
 pub(super) fn resolve_include_ref(
     reference: &str,
     host: &SpatialHostContext,
@@ -258,14 +273,10 @@ pub(super) fn resolve_include_ref(
     if let Some(origin) = resolve_origin_include_ref(key) {
         return Some(origin);
     }
-    if let Some((_, kind)) = host
-        .includes
+    host.includes
         .iter()
         .find(|(aliases, _)| aliases.iter().any(|a| a.eq_ignore_ascii_case(key)))
-    {
-        return Some(kind.clone());
-    }
-    resolve_indexed_body_ref(key, host)
+        .map(|(_, kind)| kind.clone())
 }
 
 fn resolve_origin_include_ref(reference: &str) -> Option<SpatialIncludeKind> {
@@ -276,27 +287,4 @@ fn resolve_origin_include_ref(reference: &str) -> Option<SpatialIncludeKind> {
         "origin/axis/z" | "z axis" => Some(SpatialIncludeKind::Segment([0.0; 3], [0.0, 0.0, 1.0])),
         _ => None,
     }
-}
-
-fn resolve_indexed_body_ref(key: &str, host: &SpatialHostContext) -> Option<SpatialIncludeKind> {
-    let segs: Vec<[[f64; 3]; 2]> = host
-        .bodies
-        .iter()
-        .flat_map(|b| b.faces.iter())
-        .flat_map(|f| f.segments.iter().copied())
-        .collect();
-    if let Some(rest) = key
-        .strip_prefix("edge:")
-        .or_else(|| key.strip_prefix("edge/"))
-    {
-        let idx: usize = rest.parse().ok()?;
-        let [a, b] = *segs.get(idx)?;
-        return Some(SpatialIncludeKind::Segment(a, b));
-    }
-    let rest = key
-        .strip_prefix("vertex:")
-        .or_else(|| key.strip_prefix("vertex/"))?;
-    let idx: usize = rest.parse().ok()?;
-    let pts: Vec<[f64; 3]> = segs.into_iter().flatten().collect();
-    pts.get(idx).copied().map(SpatialIncludeKind::Point)
 }

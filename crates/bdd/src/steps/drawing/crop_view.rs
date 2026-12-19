@@ -81,17 +81,22 @@ fn wait_for_projected_crop(world: &mut BddWorld) {
     refresh_drawing_state(world);
 }
 
-fn draw_view_sketch_live(world: &mut BddWorld, tool: &str, p1_off: [f64; 2], p2_off: [f64; 2]) {
-    dismiss_crop_notice_if_open(world);
-    let _ = ensure_projected_view(world);
-    let proj = find_projected_view(world);
+/// Start a drawing sketch on `view` and wait for the Drawing Sketch panel.
+fn open_view_sketch(world: &mut BddWorld, view: &oblikovati_api::wire::DrawingViewInfo) {
     let _ = click_widget_live(world, "Start Sketch");
     let _ = wait_for_widget(world, "Select a view to start a sketch");
-    let center = view_center_screen(world, &proj);
+    let center = view_center_screen(world, view);
     world
         .click_at(center)
         .expect("select projected view for sketch");
     let _ = wait_for_widget(world, "Drawing Sketch");
+}
+
+fn draw_view_sketch_live(world: &mut BddWorld, tool: &str, p1_off: [f64; 2], p2_off: [f64; 2]) {
+    dismiss_crop_notice_if_open(world);
+    let _ = ensure_projected_view(world);
+    let proj = find_projected_view(world);
+    open_view_sketch(world, &proj);
     let _ = click_widget_live(world, tool);
     std::thread::sleep(Duration::from_millis(120));
     let p1 = sheet_mm_to_screen(
@@ -360,11 +365,11 @@ fn then_no_closed_profile_message(world: &mut BddWorld) {
 
 #[when("I acknowledge the message")]
 fn when_acknowledge_message(world: &mut BddWorld) {
-    if has_crop_notice_dialog(world) {
-        dismiss_crop_notice_if_open(world);
-    } else if world.find_widget("OK").is_ok() {
-        super::base_view::click_last_widget(world, "OK");
+    // The assembly area shares this step text; Cucumber binds one function (#4302).
+    if !crate::steps::assembly::shared_dialog::active_document_is_drawing(world) {
+        return crate::steps::assembly::shared_dialog::acknowledge_assembly_notice(world);
     }
+    dismiss_crop_notice_if_open(world);
 }
 
 #[then("the drawing remains visible")]

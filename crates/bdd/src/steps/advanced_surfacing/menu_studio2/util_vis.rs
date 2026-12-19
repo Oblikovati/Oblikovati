@@ -5,7 +5,7 @@ use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_camera_valid, assert_display_state_valid, assert_model_has_features,
     assert_model_healthy, assert_model_tree_active, assert_preferences_and_ui_registries,
     assert_studio_visualization_ready, assert_workspace_panels_ready, click_ui, ensure_cv_curve,
-    ensure_live_part, ensure_surface_patch, set_diagnostic_shading, set_viewport_orientation,
+    ensure_part_doc, ensure_surface_patch, set_diagnostic_shading, set_viewport_orientation,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -13,7 +13,7 @@ use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
 
 #[given("a machine with an integrated and a discrete GPU rendering on the discrete one")]
 fn given_dual_gpu_machine(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when(regex = r"^I open [Ss]ystem [Dd]iagnostics$")]
@@ -35,7 +35,7 @@ fn then_discrete_gpu_active(world: &mut BddWorld) {
 
 #[given("several tools with changed options")]
 fn given_tools_with_changed_options(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I reset all tool options")]
@@ -87,7 +87,7 @@ fn then_ao_marked_stale(world: &mut BddWorld) {
 
 #[given("a perspective camera")]
 fn given_perspective_camera(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I change its field of view in the camera editor")]

@@ -5,7 +5,12 @@ use super::constraint_ops::{
     active_sketch3d, assert_status_contains, assert_ui_absent, assert_ui_contains, bodies_list,
     create_named_sketch3d, entities3d, ids_of_kind, start_tool,
 };
-use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
+use crate::{
+    steps::{
+        shell::capture_and_verify_vulkan_frame, sketch3d::shared_live::assert_widget_disabled,
+    },
+    world::BddWorld,
+};
 use cucumber::{given, then, when};
 use oblikovati_api::{types::SKETCH3_D_ENTITY_INTERSECTION, wire::AddSketch3DSurfaceCurveArgs};
 
@@ -84,15 +89,38 @@ fn when_create_intersection_curve_front_face_and_yz(world: &mut BddWorld) {
     world.sketch.entity_count += 1;
 }
 
+/// Status prompts the host shows while selector 1 (face/surface/plane) or selector 2 (plane)
+/// of the 3D Intersection Curve dialog is the active selector.
+const SELECTOR_1_PROMPT: &str = "Select face, surface, or plane for 3D intersection curve.";
+const SELECTOR_2_PROMPT: &str = "Click to create 3D intersection curve by plane.";
+
 #[then("a dialog titled 3D Intersection Curve opens")]
-#[then("selector 1 is active")]
-#[then("selector 1 is active and OK is disabled")]
-#[then("the 3D Intersection Curve dialog opens with selector 1 active")]
-#[then("selector 2 becomes active")]
-#[then("selector 2 is active")]
 #[then("the 3D Intersection Curve definition dialog is shown again")]
 fn then_intersection_dialog_visible(world: &mut BddWorld) {
-    assert_ui_contains(world, &["Intersection Curve"]);
+    assert_ui_contains(
+        world,
+        &["3D Intersection Curve", "Define Intersecting Geometry"],
+    );
+}
+
+#[then("selector 1 is active")]
+#[then("the 3D Intersection Curve dialog opens with selector 1 active")]
+fn then_intersection_selector_1_active(world: &mut BddWorld) {
+    then_intersection_dialog_visible(world);
+    assert_status_contains(world, SELECTOR_1_PROMPT);
+}
+
+#[then("selector 1 is active and OK is disabled")]
+fn then_intersection_selector_1_active_ok_disabled(world: &mut BddWorld) {
+    then_intersection_selector_1_active(world);
+    assert_widget_disabled(world, "OK");
+}
+
+#[then("selector 2 becomes active")]
+#[then("selector 2 is active")]
+fn then_intersection_selector_2_active(world: &mut BddWorld) {
+    then_intersection_dialog_visible(world);
+    assert_status_contains(world, SELECTOR_2_PROMPT);
 }
 
 #[then(expr = "the dialog displays {string}")]

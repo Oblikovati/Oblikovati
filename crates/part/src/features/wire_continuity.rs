@@ -148,6 +148,15 @@ fn collect_seam_samples(
     Ok(out)
 }
 
+/// Sign that flips the partner normal `nb` onto the side of `na` when the shells are aligned.
+pub(super) fn partner_normal_sign(align_shell: bool, na: [f64; 3], nb: [f64; 3]) -> f64 {
+    if align_shell && dot(na, nb) < 0.0 {
+        -1.0
+    } else {
+        1.0
+    }
+}
+
 fn eval_one_seam_sample(
     ctx: &SeamEvalCtx<'_>,
     t: f64,
@@ -163,11 +172,7 @@ fn eval_one_seam_sample(
     )?;
     let (na, ka) = face_seam_normal_and_curv(ctx.solid_a, ctx.evaluated, &ctx.face_a, pa, tan)?;
     let (nb, kb) = face_seam_normal_and_curv(ctx.solid_b, ctx.evaluated, &ctx.face_b, pb, tan)?;
-    let sign = if ctx.align_shell && dot(na, nb) < 0.0 {
-        -1.0
-    } else {
-        1.0
-    };
+    let sign = partner_normal_sign(ctx.align_shell, na, nb);
     let nb_adj = [nb[0] * sign, nb[1] * sign, nb[2] * sign];
     Ok(ContinuitySample {
         t,

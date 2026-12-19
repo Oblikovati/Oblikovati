@@ -2,8 +2,10 @@
 //! Black-box Drawing Cucumber step modules covering all 20 `features/drawing/*` suites (#4301).
 
 pub(crate) mod canvas_coords;
+pub(crate) mod drawn_text;
 pub(crate) mod helpers;
 pub(crate) mod state_polling;
+pub(crate) mod view_wire;
 
 mod auxiliary_view;
 mod base_view;

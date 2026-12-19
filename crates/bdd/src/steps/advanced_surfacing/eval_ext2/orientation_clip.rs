@@ -4,7 +4,7 @@
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_display_state_valid, assert_model_has_features, assert_model_healthy,
     assert_model_tree_active, assert_selection_count, assert_transaction_and_status_live,
-    assert_workspace_panels_ready, click_ui, ensure_cv_curve, ensure_live_part, ensure_subd_body,
+    assert_workspace_panels_ready, click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
     ensure_surface_patch, set_normal_debug,
 };
 use crate::world::BddWorld;
@@ -98,12 +98,12 @@ fn then_two_on_x_one_on_z(world: &mut BddWorld) {
 
 #[given("a closed model with a section plane")]
 fn given_closed_model_section_plane(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("visual clip is on with the box half clipped away")]
 fn given_visual_clip_on_box(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I enable visual clip")]

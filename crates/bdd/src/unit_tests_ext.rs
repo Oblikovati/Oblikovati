@@ -147,3 +147,50 @@ fn bdd_world_widget_helpers_fail_closed_without_process_and_validate_bounds() {
     };
     assert!(widget_center(&missing, "Hidden").is_err());
 }
+
+/// Regression for PR #4372 review: commit 159483cad narrowed the surfacing `I start` regex and
+/// left these pinned advanced-surfacing steps without any binding.
+#[test]
+fn surfacing_start_tool_binds_every_pinned_new_check_horizon_markup_step() {
+    use crate::step_bindings::evaluate_step_bindings;
+    let tmp = tempfile::tempdir().unwrap();
+    let feature_path = tmp.path().join("start_tools.feature");
+    let tools = [
+        "New CV Curve",
+        "New Edit Point Curve",
+        "New Sketch Curve",
+        "Check Model",
+        "Horizon",
+        "Markup",
+    ];
+    let steps: String = tools
+        .iter()
+        .map(|tool| format!("    When I start {tool}\n"))
+        .collect();
+    std::fs::write(
+        &feature_path,
+        format!("Feature: start tools\n  Scenario: start\n{steps}"),
+    )
+    .unwrap();
+    let summary = evaluate_step_bindings(&[feature_path]).unwrap();
+    assert_eq!(summary.step_count, tools.len());
+    assert_eq!(summary.bound_steps, tools.len(), "{summary:?}");
+    assert_eq!(summary.ambiguous_steps, 0, "{summary:?}");
+}
+
+/// Shared dialog steps pick the drawing or assembly behavior from the live active
+/// document; without a running host they must fail closed, never guess (#4302).
+#[test]
+#[should_panic(expected = "wire client to read the active document type")]
+fn active_document_type_fails_closed_without_a_live_host() {
+    let world = crate::world::BddWorld::new();
+    let _ = crate::steps::shell::active_document_type(&world);
+}
+
+/// An assembly notice step with no notice open names the titles it expected.
+#[test]
+#[should_panic(expected = "expected an open assembly notice")]
+fn assembly_notice_acknowledgement_fails_closed_when_no_notice_is_open() {
+    let mut world = crate::world::BddWorld::new();
+    crate::steps::assembly::shared_dialog::acknowledge_assembly_notice(&mut world);
+}

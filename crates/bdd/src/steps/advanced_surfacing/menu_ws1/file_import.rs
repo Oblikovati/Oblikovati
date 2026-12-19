@@ -4,19 +4,19 @@
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_bodies_present, assert_display_state_valid, assert_documents_open, assert_model_healthy,
     assert_model_tree_active, assert_workspace_panels_ready, click_ui, create_studio_appearance,
-    ensure_live_part, ensure_subd_body, tap_named_key,
+    ensure_part_doc, ensure_subd_body, tap_named_key,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("a scene with embedded texture references")]
 fn given_scene_embedded_textures(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given(regex = r#"^two textures named "([^"]+)" from different folders$"#)]
 fn given_two_textures_same_name_diff_folders(world: &mut BddWorld, fname: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!fname.is_empty(), "expected non-empty step parameter");
 }
 
@@ -57,7 +57,7 @@ fn then_both_texture_paths_listed(world: &mut BddWorld) {
 
 #[given(regex = r#"^two textures under "([^"]+)"$"#)]
 fn given_two_textures_under(world: &mut BddWorld, prefix: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!prefix.is_empty(), "expected non-empty step parameter");
 }
 
@@ -90,7 +90,7 @@ fn then_sketch_canvas_created(world: &mut BddWorld) {
 
 #[given("a PSD with three layers")]
 fn given_psd_with_three_layers(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[then("the canvas has three paint layers")]
@@ -100,7 +100,7 @@ fn then_canvas_has_three_paint_layers(world: &mut BddWorld) {
 
 #[given("a large point-cloud file")]
 fn given_large_point_cloud_file(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when(regex = r#"^I import it with (\d+) percent sampling$"#)]
@@ -124,7 +124,7 @@ fn then_cloud_10_percent_created(world: &mut BddWorld) {
 
 #[given(regex = r#"^a cloud with (\d+) M points and Max points (\d+) M$"#)]
 fn given_cloud_80m_max_50m(world: &mut BddWorld, total_m: usize, max_m: usize) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(total_m > 0 && max_m > 0);
     world.sketch.counters.insert("cloud_max_m".into(), max_m);
 }
@@ -156,7 +156,7 @@ fn then_reference_displayed_non_editable(world: &mut BddWorld) {
 
 #[given(regex = r#"^"([^"]+)" references "([^"]+)"$"#)]
 fn given_file_references_file(world: &mut BddWorld, src: String, dst: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!src.is_empty(), "expected non-empty step parameter");
     assert!(!dst.is_empty(), "expected non-empty step parameter");
 }

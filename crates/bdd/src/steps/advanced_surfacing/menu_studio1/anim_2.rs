@@ -2,7 +2,7 @@
 //! Black-box Cucumber steps for surfacing studio menus (anim) (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_camera_valid, assert_model_healthy, assert_model_tree_active, ensure_live_part,
+    assert_camera_valid, assert_model_healthy, assert_model_tree_active, ensure_part_doc,
     ensure_surface_patch, set_viewport_orientation, type_ui_text,
 };
 use crate::world::BddWorld;
@@ -11,12 +11,12 @@ use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
 
 #[given("Rotate is disabled in Parameter Control")]
 fn given_rotate_disabled_in_param_control(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given(regex = r"^a picked object at frame (\d+)$")]
 fn given_picked_object_at_frame(world: &mut BddWorld, frame: i32) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     world
         .sketch
         .kv
@@ -71,7 +71,7 @@ fn then_group_and_children_have_key(world: &mut BddWorld) {
 
 #[given(regex = r"^an animation from frame (\d+) to (\d+)$")]
 fn given_animation_frame_range(world: &mut BddWorld, start_f: i32, end_f: i32) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(end_f >= start_f, "expected end_f >= start_f");
     world
         .sketch
@@ -110,7 +110,7 @@ fn then_playback_runs_range(world: &mut BddWorld, start_f: i32, end_f: i32) {
 
 #[given("a picked object")]
 fn given_a_picked_object(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when(regex = r"^I set a keyframe at frame (\d+)$")]

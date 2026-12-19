@@ -74,6 +74,13 @@ impl BddWorld {
     }
 
     /// Locate accessible widget `query` and move the OS pointer over its center without clicking.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::BddWorld;
+    /// let mut world = BddWorld::new();
+    /// let _node = world.hover_widget("Coincident");
+    /// ```
     pub fn hover_widget(&mut self, query: &str) -> Result<A11yNode, String> {
         self.perform_widget_action(query, PointerAction::Hover)
     }
@@ -115,6 +122,13 @@ impl BddWorld {
     }
 
     /// Locate accessible widget matching `query` and `role`, and left-click its center.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::BddWorld;
+    /// let mut world = BddWorld::new();
+    /// let _node = world.click_widget_with_role("Cartesian", "check box");
+    /// ```
     pub fn click_widget_with_role(&mut self, query: &str, role: &str) -> Result<A11yNode, String> {
         let deadline = std::time::Instant::now() + std::time::Duration::from_millis(450);
         let node = loop {
@@ -146,8 +160,7 @@ impl BddWorld {
         let needs_group = collapsed_sketch3d_ribbon_group(query).is_some()
             && self
                 .query_widgets()
-                .map(|ns| !ns.iter().any(|n| n.name.eq_ignore_ascii_case(query)))
-                .unwrap_or(false);
+                .map(|ns| !ns.iter().any(|n| n.name.eq_ignore_ascii_case(query)))?;
         let node = if needs_group {
             self.expand_collapsed_ribbon_and_find(query)?
         } else {
@@ -168,7 +181,7 @@ impl BddWorld {
             if let Some(btn) = find_widget_by_name(&nodes, group)
                 && let Ok(center) = widget_center(btn, group)
             {
-                let _ = dispatch_pointer_action(&mut self.provenance, PointerAction::Click, center);
+                dispatch_pointer_action(&mut self.provenance, PointerAction::Click, center)?;
                 std::thread::sleep(std::time::Duration::from_millis(35));
             }
         }
@@ -176,36 +189,48 @@ impl BddWorld {
     }
 }
 
+/// Ribbon overflow groups that hide 3D sketch tools when the ribbon is narrow, with the tool
+/// names each group hides.
+const SKETCH3D_RIBBON_OVERFLOW: &[(&str, &[&str])] = &[
+    (
+        "Constrain",
+        &[
+            "Dimension",
+            "Coincident",
+            "Colinear",
+            "Equal",
+            "Fix",
+            "Tangent",
+            "Parallel",
+            "Perpendicular",
+            "Smooth (G2)",
+            "On Face",
+            "Show Constraints",
+            "Show All Constraints",
+            "Constraint Visibility",
+            "Snap Object",
+            "Infer Constraints",
+            "X Parallel",
+            "Y Parallel",
+            "Z Parallel",
+            "XY Parallel",
+            "YZ Parallel",
+            "XZ Parallel",
+        ],
+    ),
+    ("Format", &["Construction", "Center Point", "Driven"]),
+    ("Insert", &["Points", "ACAD"]),
+    ("Modify", &["Trim", "Extend", "Split", "3D Transform"]),
+    ("Pattern", &["Mirror"]),
+    ("Arc Options", &["Arc Three Point", "Arc Center Point"]),
+];
+
+/// The collapsed ribbon group that hides 3D sketch tool `query`, if any.
 fn collapsed_sketch3d_ribbon_group(query: &str) -> Option<&'static str> {
-    match query {
-        "Dimension"
-        | "Coincident"
-        | "Colinear"
-        | "Equal"
-        | "Fix"
-        | "Tangent"
-        | "Parallel"
-        | "Perpendicular"
-        | "Smooth (G2)"
-        | "On Face"
-        | "Show Constraints"
-        | "Show All Constraints"
-        | "Constraint Visibility"
-        | "Snap Object"
-        | "Infer Constraints"
-        | "X Parallel"
-        | "Y Parallel"
-        | "Z Parallel"
-        | "XY Parallel"
-        | "YZ Parallel"
-        | "XZ Parallel" => Some("Constrain"),
-        "Construction" | "Center Point" | "Driven" => Some("Format"),
-        "Points" | "ACAD" => Some("Insert"),
-        "Trim" | "Extend" | "Split" | "3D Transform" => Some("Modify"),
-        "Mirror" => Some("Pattern"),
-        "Arc Three Point" | "Arc Center Point" => Some("Arc Options"),
-        _ => None,
-    }
+    SKETCH3D_RIBBON_OVERFLOW
+        .iter()
+        .find(|(_, tools)| tools.contains(&query))
+        .map(|(group, _)| *group)
 }
 
 pub(crate) fn widget_center(node: &A11yNode, query: &str) -> Result<[i16; 2], String> {
@@ -278,4 +303,29 @@ pub(crate) fn window_info_from_a11y_nodes(
         title: node.name.clone(),
         bounds: [x, y, w.max(64), h.max(64)],
     })
+}
+
+#[cfg(test)]
+mod ribbon_overflow_tests {
+    use super::collapsed_sketch3d_ribbon_group;
+
+    #[test]
+    fn collapsed_sketch3d_ribbon_group_maps_each_hidden_tool_to_its_group() {
+        assert_eq!(
+            collapsed_sketch3d_ribbon_group("XZ Parallel"),
+            Some("Constrain")
+        );
+        assert_eq!(collapsed_sketch3d_ribbon_group("Driven"), Some("Format"));
+        assert_eq!(collapsed_sketch3d_ribbon_group("ACAD"), Some("Insert"));
+        assert_eq!(
+            collapsed_sketch3d_ribbon_group("3D Transform"),
+            Some("Modify")
+        );
+        assert_eq!(collapsed_sketch3d_ribbon_group("Mirror"), Some("Pattern"));
+        assert_eq!(
+            collapsed_sketch3d_ribbon_group("Arc Center Point"),
+            Some("Arc Options")
+        );
+        assert_eq!(collapsed_sketch3d_ribbon_group("Line"), None);
+    }
 }

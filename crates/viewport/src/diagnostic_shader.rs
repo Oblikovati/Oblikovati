@@ -201,6 +201,18 @@ struct BandEmitSpec {
     face_index: Option<usize>,
 }
 
+impl BandEmitSpec {
+    /// One zebra band `[lo, hi]` in cycle coordinates, painted `color` and tagged with its face.
+    fn new(lo: f32, hi: f32, color: [f32; 4], face_index: Option<usize>) -> Self {
+        Self {
+            lo,
+            hi,
+            color,
+            face_index,
+        }
+    }
+}
+
 fn slice_zebra_triangle(
     tri: &ViewportTriangle,
     coords: [f32; 3],
@@ -254,24 +266,10 @@ fn emit_one_zebra_cycle(
     let split = base + duty;
     let dark = zebra_band_rgba(true, scheme);
     let light = zebra_band_rgba(false, scheme);
+    emit_clipped_band(verts, BandEmitSpec::new(base, split, dark, face_index), out);
     emit_clipped_band(
         verts,
-        BandEmitSpec {
-            lo: base,
-            hi: split,
-            color: dark,
-            face_index,
-        },
-        out,
-    );
-    emit_clipped_band(
-        verts,
-        BandEmitSpec {
-            lo: split,
-            hi: base + 1.0,
-            color: light,
-            face_index,
-        },
+        BandEmitSpec::new(split, base + 1.0, light, face_index),
         out,
     );
 }
@@ -455,3 +453,6 @@ fn camera_view_up(camera: ViewportCamera, view_dir: [f64; 3]) -> [f64; 3] {
         [0.0, 0.0, 1.0]
     }
 }
+
+#[cfg(test)]
+mod tests;

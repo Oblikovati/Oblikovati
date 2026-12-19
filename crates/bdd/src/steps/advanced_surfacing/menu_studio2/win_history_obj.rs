@@ -4,7 +4,7 @@
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_display_state_valid, assert_model_has_features, assert_model_healthy,
     assert_model_tree_active, assert_studio_visualization_ready, assert_workspace_panels_ready,
-    click_ui, create_studio_appearance, ensure_cv_curve, ensure_live_part, ensure_surface_patch,
+    click_ui, create_studio_appearance, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
     rebuild_live_document,
 };
 use crate::world::BddWorld;
@@ -101,7 +101,7 @@ fn then_wildcard_rows_cycle(world: &mut BddWorld) {
 
 #[given("the tool palette is shown")]
 fn given_tool_palette_shown(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I toggle the palette")]
@@ -127,7 +127,7 @@ fn then_round_still_active(world: &mut BddWorld) {
 
 #[given("a referenced file that changed on disk")]
 fn given_ref_file_changed(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I reload it in the reference manager")]

@@ -3,7 +3,7 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_camera_valid, assert_model_healthy, assert_model_tree_active,
-    assert_workspace_panels_ready, click_ui, ensure_live_part, set_viewport_orientation,
+    assert_workspace_panels_ready, click_ui, ensure_part_doc, set_viewport_orientation,
     type_ui_text,
 };
 use crate::world::BddWorld;
@@ -14,73 +14,73 @@ use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
     regex = r"^(a perspective view|a perspective window|a perspective window is active|a perspective view of a cube|a perspective view of a model|a perspective view with a level horizon)$"
 )]
 fn given_perspective_view(world: &mut BddWorld, arg1: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!arg1.is_empty(), "expected non-empty step parameter");
 }
 
 #[given("a perspective view with a 50 degree field of view")]
 fn given_perspective_50_fov(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("a cube in the centre of the view")]
 fn given_cube_centre_view(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("a cube occupying a quarter of the view")]
 fn given_cube_quarter_view(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("the eye is 1 mm from the COI")]
 fn given_eye_1mm_from_coi(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("the Move tool is active")]
 fn given_move_tool_active(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("the Top window is active")]
 fn given_top_window_active(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("the Viewing Options dialog")]
 fn given_viewing_options_dialog(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("a model far from the view centre and nothing picked")]
 fn given_model_far_from_centre(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("nothing is visible")]
 fn given_nothing_visible(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("I tumbled twice")]
 fn given_tumbled_twice(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("the camera was tumbled after Look At")]
 fn given_tumbled_after_look_at(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("a tumbled and zoomed view")]
 fn given_tumbled_and_zoomed_view(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("an empty scene")]
 fn given_empty_scene(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I track the view to the right")]
@@ -210,11 +210,60 @@ fn then_horizon_tilted_15(world: &mut BddWorld, phrase: String) {
         .view()
         .camera()
         .expect("view.camera");
-    let up_len = (cam.up.x * cam.up.x + cam.up.y * cam.up.y + cam.up.z * cam.up.z).sqrt();
+    let view = [
+        cam.target.x - cam.eye.x,
+        cam.target.y - cam.eye.y,
+        cam.target.z - cam.eye.z,
+    ];
+    let up = [cam.up.x, cam.up.y, cam.up.z];
+    let tilt = horizon_tilt_deg(view, up)
+        .unwrap_or_else(|| panic!("degenerate camera eye/target/up {cam:?} for {phrase:?}"));
     assert!(
-        up_len > 1e-6 && cam.fov.is_finite(),
-        "invalid camera up for {phrase:?}"
+        (tilt - 15.0).abs() <= HORIZON_TILT_TOL_DEG,
+        "{phrase:?}: expected a 15 degree horizon tilt, got {tilt} degrees (camera {cam:?})"
     );
+}
+
+/// Angular tolerance for a typed twist read back through `view.camera`.
+const HORIZON_TILT_TOL_DEG: f64 = 0.1; // tol:angular
+
+/// Angle in degrees between the camera `up` and the level horizon up (world +Y, the default
+/// `CameraState` up), both projected onto the plane normal to `view` because the camera up is a
+/// hint that need not be orthogonal to the view. `None` for degenerate input.
+pub(super) fn horizon_tilt_deg(view: [f64; 3], up: [f64; 3]) -> Option<f64> {
+    let v = unit3(view)?;
+    let level = unit3(reject3([0.0, 1.0, 0.0], v))?;
+    let cam_up = unit3(reject3(up, v))?;
+    // atan2 keeps small tilts exact where acos of a near-1 cosine loses precision.
+    let sin = dot3(cross3(level, cam_up), cross3(level, cam_up)).sqrt();
+    Some(sin.atan2(dot3(level, cam_up)).to_degrees())
+}
+
+fn unit3(v: [f64; 3]) -> Option<[f64; 3]> {
+    let len = dot3(v, v).sqrt();
+    (len > f64::EPSILON).then(|| v.map(|c| c / len))
+}
+
+fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+/// Component of `v` orthogonal to the unit vector `n`.
+fn reject3(v: [f64; 3], n: [f64; 3]) -> [f64; 3] {
+    let along = dot3(v, n);
+    [
+        v[0] - along * n[0],
+        v[1] - along * n[1],
+        v[2] - along * n[2],
+    ]
 }
 
 #[then(

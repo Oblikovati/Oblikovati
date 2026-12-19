@@ -40,31 +40,82 @@ impl A11yNode {
     }
 }
 
+/// Canonical role followed by every platform spelling (AT-SPI, UI Automation, macOS AX) of it.
+pub(crate) const ROLE_ALIASES: &[(&str, &[&str])] = &[
+    (
+        "button",
+        &["push button", "button", "controltype.button", "axbutton"],
+    ),
+    (
+        "tab",
+        &[
+            "page tab",
+            "tab",
+            "controltype.tabitem",
+            "axradiobutton",
+            "axtabbutton",
+        ],
+    ),
+    (
+        "check box",
+        &[
+            "check box",
+            "checkbox",
+            "controltype.checkbox",
+            "axcheckbox",
+        ],
+    ),
+    ("frame", &["frame", "controltype.window", "axwindow"]),
+    ("dialog", &["dialog", "axdialog", "axsheet"]),
+    (
+        "status bar",
+        &[
+            "status bar",
+            "statusbar",
+            "controltype.statusbar",
+            "axapplicationstatus",
+        ],
+    ),
+    (
+        "list item",
+        &[
+            "list item",
+            "menu item",
+            "controltype.listitem",
+            "controltype.menuitem",
+            "axmenuitem",
+        ],
+    ),
+    (
+        "tree item",
+        &["tree item", "controltype.treeitem", "axrow", "axoutlinerow"],
+    ),
+    (
+        "tool bar",
+        &["tool bar", "toolbar", "controltype.toolbar", "axtoolbar"],
+    ),
+    (
+        "text",
+        &[
+            "text",
+            "entry",
+            "text input",
+            "controltype.edit",
+            "axtextfield",
+        ],
+    ),
+    (
+        "label",
+        &["label", "static text", "controltype.text", "axstatictext"],
+    ),
+];
+
 fn normalize_role(role: &str) -> String {
-    match role.trim().to_ascii_lowercase().as_str() {
-        "push button" | "button" | "controltype.button" | "axbutton" => "button".into(),
-        "page tab" | "tab" | "controltype.tabitem" | "axradiobutton" | "axtabbutton" => {
-            "tab".into()
-        }
-        "check box" | "checkbox" | "controltype.checkbox" | "axcheckbox" => "check box".into(),
-        "frame" | "controltype.window" | "axwindow" => "frame".into(),
-        "dialog" | "axdialog" | "axsheet" => "dialog".into(),
-        "status bar" | "statusbar" | "controltype.statusbar" | "axapplicationstatus" => {
-            "status bar".into()
-        }
-        "list item"
-        | "menu item"
-        | "check menu item"
-        | "radio menu item"
-        | "controltype.listitem"
-        | "controltype.menuitem"
-        | "axmenuitem" => "list item".into(),
-        "tree item" | "controltype.treeitem" | "axrow" | "axoutlinerow" => "tree item".into(),
-        "tool bar" | "toolbar" | "controltype.toolbar" | "axtoolbar" => "tool bar".into(),
-        "text" | "entry" | "text input" | "controltype.edit" | "axtextfield" => "text".into(),
-        "label" | "static text" | "controltype.text" | "axstatictext" => "label".into(),
-        other => other.to_owned(),
-    }
+    let lowered = role.trim().to_ascii_lowercase();
+    ROLE_ALIASES
+        .iter()
+        .find(|(_, spellings)| spellings.contains(&lowered.as_str()))
+        .map_or(lowered.clone(), |(canonical, _)| (*canonical).to_owned())
 }
 
 /// Parse a JSON array of [`A11yNode`] entries emitted by an accessibility tree probe.

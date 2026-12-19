@@ -4,7 +4,7 @@
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_camera_valid, assert_display_state_valid, assert_documents_open, assert_model_healthy,
     assert_model_tree_active, assert_studio_visualization_ready, click_ui, ensure_cv_curve,
-    ensure_live_part, ensure_surface_patch,
+    ensure_part_doc, ensure_surface_patch,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -16,7 +16,7 @@ fn given_view_of_curves(world: &mut BddWorld) {
 
 #[given("no printer is configured")]
 fn given_no_printer(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I print with preview")]
@@ -46,7 +46,7 @@ fn given_anim_app_and_two_picked(world: &mut BddWorld) {
 
 #[given("no animation application bridge is configured")]
 fn given_no_anim_bridge(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I send the selection")]
@@ -71,12 +71,12 @@ fn then_bridge_not_configured(world: &mut BddWorld) {
 
 #[given("the external visualisation application is installed")]
 fn given_viz_app_installed(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("the scene has two variant sets")]
 fn given_two_variant_sets(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when(regex = r#"^I send (?:the scene|to the visualization application)$"#)]
@@ -97,12 +97,12 @@ fn then_transferred_contains_variants(world: &mut BddWorld) {
 
 #[given("a shaded model and a signed-in account")]
 fn given_shaded_model_signed_in(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("a share connector is configured")]
 fn given_share_connector_configured(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I create a shared view")]
@@ -123,7 +123,7 @@ fn then_confirm_destination_before_upload(world: &mut BddWorld) {
 
 #[given("a PNG with transparency")]
 fn given_png_with_alpha(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[then("an image viewer window displays it")]

@@ -3,9 +3,9 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_has_features, assert_model_healthy, assert_model_tree_active,
-    assert_selection_count, assert_transaction_and_status_live, click_ui, ensure_cv_curve,
-    ensure_live_part, ensure_surface_patch, redo_live_transaction, set_viewport_orientation,
-    undo_live_transaction,
+    assert_redo_disabled, assert_selection_count, assert_transaction_and_status_live, click_ui,
+    ensure_cv_curve, ensure_part_doc, ensure_surface_patch, redo_live_transaction,
+    set_viewport_orientation, undo_live_transaction,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -18,7 +18,7 @@ fn given_instance_of_surface(world: &mut BddWorld) {
 
 #[given("a master with three instances and one instance picked")]
 fn given_master_three_instances_one_picked(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I expand instances")]
@@ -148,7 +148,7 @@ fn then_surface_returns_previous_pos(world: &mut BddWorld) {
 
 #[given(regex = r#"^(?:a move that was just undone|I undid a move)$"#)]
 fn given_move_just_undone(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I redo")]
@@ -169,12 +169,12 @@ fn when_create_new_curve(world: &mut BddWorld) {
 
 #[then("Redo is disabled")]
 fn then_redo_disabled(world: &mut BddWorld) {
-    assert_transaction_and_status_live(world);
+    assert_redo_disabled(world);
 }
 
 #[given(regex = r#"^(\d+) undo entries and Undo Depth (\d+)$"#)]
 fn given_undo_entries_and_depth(world: &mut BddWorld, entries: usize, depth: usize) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     world.sketch.counters.insert("undo_entries".into(), entries);
     world.sketch.counters.insert("undo_depth".into(), depth);
 }
@@ -196,12 +196,12 @@ fn then_only_n_most_recent_undoable(world: &mut BddWorld, expected: usize) {
 
 #[given("the last command was Duplicate Object")]
 fn given_last_cmd_duplicate(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("I ran Round and then picked objects with the Pick tool")]
 fn given_ran_round_then_picked(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I reinvoke last")]

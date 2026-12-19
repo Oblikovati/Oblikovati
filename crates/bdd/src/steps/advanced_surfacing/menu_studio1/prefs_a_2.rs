@@ -4,7 +4,7 @@
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_documents_open, assert_model_has_features, assert_model_healthy,
     assert_model_tree_active, assert_preferences_and_ui_registries, click_ui, ensure_cv_curve,
-    ensure_live_part, type_ui_text,
+    ensure_part_doc, type_ui_text,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -22,7 +22,7 @@ fn then_custom_copy_created_builtin_unchanged(world: &mut BddWorld) {
 
 #[given("default construction options")]
 fn given_default_construction_options(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when(
@@ -61,7 +61,7 @@ fn then_curve_fit_distance_shows(world: &mut BddWorld, expected: f64, unit: Stri
 
 #[given("default preferences")]
 fn given_default_preferences(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when(regex = r"^I change autosave interval to (\d+) minutes$")]
@@ -85,7 +85,7 @@ fn then_scene_autosaved_every_minutes(world: &mut BddWorld, mins: u32) {
 
 #[given("autosave is due while I am dragging a CV")]
 fn given_autosave_due_while_dragging_cv(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I release the drag")]
@@ -100,7 +100,7 @@ fn then_autosave_written_after_release(world: &mut BddWorld) {
 
 #[given(regex = r"^(.+) has no hotkey$")]
 fn given_tool_has_no_hotkey(world: &mut BddWorld, tool: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!tool.is_empty(), "expected non-empty step parameter");
 }
 
@@ -118,7 +118,7 @@ fn then_pressing_key_invokes_tool(world: &mut BddWorld, tool: String) {
 
 #[given(regex = r#"^"([^"]+)" is bound to (\w+)$"#)]
 fn given_key_bound_to_tool(world: &mut BddWorld, key: String, tool: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!key.is_empty(), "expected non-empty step parameter");
     assert!(!tool.is_empty(), "expected non-empty step parameter");
 }

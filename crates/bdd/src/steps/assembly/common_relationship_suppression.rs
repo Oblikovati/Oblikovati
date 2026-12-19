@@ -14,27 +14,44 @@ use oblikovati_api::{
     wire::{AddFlushArgs, AddJointArgs, ConstraintGeomRef},
 };
 
-fn latest_relationship(world: &BddWorld) -> (String, bool) {
-    let client = world.client().expect("wire client");
-    let joints = client
+/// Name of the newest assembly joint over the wire; shared by the common-relationship steps.
+pub(super) fn last_joint_name(world: &BddWorld) -> Option<String> {
+    world
+        .client()
+        .expect("wire client")
         .assembly_joints()
         .list(&EmptyObject::default())
         .expect("assemblyJoints.list should succeed")
         .joints
-        .unwrap_or_default();
-    if let Some(joint) = joints.last() {
-        return (joint.name.clone(), true);
-    }
-    let constraints = client
+        .unwrap_or_default()
+        .last()
+        .map(|joint| joint.name.clone())
+}
+
+/// Name of the newest assembly constraint over the wire; shared by the common-relationship steps.
+pub(super) fn last_constraint_name(world: &BddWorld) -> Option<String> {
+    world
+        .client()
+        .expect("wire client")
         .assembly_constraints()
         .list(&EmptyObject::default())
         .expect("assemblyConstraints.list should succeed")
         .constraints
-        .unwrap_or_default();
-    let constraint = constraints
+        .unwrap_or_default()
         .last()
-        .expect("expected an existing relationship in the assembly");
-    (constraint.name.clone(), false)
+        .map(|constraint| constraint.name.clone())
+}
+
+/// Newest relationship as `(name, is_joint)`, joints first; panics with `missing` when none exists.
+pub(super) fn latest_relationship_or_panic(world: &BddWorld, missing: &str) -> (String, bool) {
+    if let Some(name) = last_joint_name(world) {
+        return (name, true);
+    }
+    (last_constraint_name(world).expect(missing), false)
+}
+
+fn latest_relationship(world: &BddWorld) -> (String, bool) {
+    latest_relationship_or_panic(world, "expected an existing relationship in the assembly")
 }
 
 fn open_relationship_editor(world: &mut BddWorld) {
@@ -73,36 +90,64 @@ fn seed_ball_joint(world: &mut BddWorld, a: u64, b: u64) -> String {
     label
 }
 
-fn seed_flush_constraint(world: &mut BddWorld, a: u64, b: u64) -> String {
-    let occs = list_occurrences(world);
-    let occ_yz = format!("YZ Plane ({})", occs[1].name);
-    let label = super::assembly_joint_dialog::create_constraint_gui(
+/// Places an assembly-to-occurrence origin-plane Mate solution through the GUI and returns its label.
+pub(super) fn create_origin_plane_mate_gui(
+    world: &mut BddWorld,
+    solution: &str,
+    plane: &str,
+    occurrence_name: &str,
+    value_field: Option<(&str, &str)>,
+    expected_prefix: &str,
+) -> String {
+    let occ_plane = format!("{plane} ({occurrence_name})");
+    super::assembly_joint_dialog::create_constraint_gui(
         world,
         None,
         "Mate",
-        Some("Flush"),
-        &["YZ Plane", &occ_yz],
-        None,
-        "Flush:1",
-    );
+        Some(solution),
+        &[plane, &occ_plane],
+        value_field,
+        expected_prefix,
+    )
+}
+
+/// Records and sends the wire twin of a zero-offset YZ-plane Flush and returns the constraint name.
+fn add_yz_flush_wire(world: &mut BddWorld, a: u64, b: u64) -> String {
     record_wire(world, "assemblyConstraints.addFlush");
-    let added = world
+    let yz_ref = |occurrence| ConstraintGeomRef {
+        occurrence,
+        entity: "YZ Plane".into(),
+    };
+    world
         .client()
         .expect("wire client")
         .assembly_constraints()
         .add_flush(&AddFlushArgs {
-            a: ConstraintGeomRef {
-                occurrence: a,
-                entity: "YZ Plane".into(),
-            },
-            b: ConstraintGeomRef {
-                occurrence: b,
-                entity: "YZ Plane".into(),
-            },
+            a: yz_ref(a),
+            b: yz_ref(b),
             offset: 0.0,
         })
-        .expect("assemblyConstraints.addFlush should succeed");
-    assert!(!added.constraint.name.is_empty());
+        .expect("assemblyConstraints.addFlush should succeed")
+        .constraint
+        .name
+}
+
+/// Creates the YZ Flush in the GUI and over the wire; returns `(gui label, wire constraint name)`.
+pub(super) fn create_yz_flush(
+    world: &mut BddWorld,
+    a: u64,
+    b: u64,
+    occurrence_name: &str,
+) -> (String, String) {
+    let label =
+        create_origin_plane_mate_gui(world, "Flush", "YZ Plane", occurrence_name, None, "Flush:1");
+    (label, add_yz_flush_wire(world, a, b))
+}
+
+fn seed_flush_constraint(world: &mut BddWorld, a: u64, b: u64) -> String {
+    let occs = list_occurrences(world);
+    let (label, name) = create_yz_flush(world, a, b, &occs[1].name);
+    assert!(!name.is_empty());
     label
 }
 
@@ -122,18 +167,15 @@ fn given_first_grounded_second_movable(world: &mut BddWorld) {
     );
 }
 
-#[given(
-    regex = r#"^the user creates a (Ball joint|Flush constraint) using (.+) and suppresses it in-session$"#
-)]
-fn given_create_and_suppress_relationship(
+/// Seeds the Ball joint or Flush constraint the scenario names after checking its reference wording.
+fn seed_named_relationship(
     world: &mut BddWorld,
-    relationship: String,
-    references: String,
-) {
-    ensure_assembly_document(world);
-    let occs = list_occurrences(world);
-    let (a, b) = (occs[0].id, occs[1].id);
-    let name = match relationship.as_str() {
+    relationship: &str,
+    references: &str,
+    a: u64,
+    b: u64,
+) -> String {
+    match relationship {
         "Ball joint" => {
             assert_eq!(
                 references,
@@ -149,7 +191,21 @@ fn given_create_and_suppress_relationship(
             seed_flush_constraint(world, a, b)
         }
         other => panic!("unexpected relationship: {other}"),
-    };
+    }
+}
+
+#[given(
+    regex = r#"^the user creates a (Ball joint|Flush constraint) using (.+) and suppresses it in-session$"#
+)]
+fn given_create_and_suppress_relationship(
+    world: &mut BddWorld,
+    relationship: String,
+    references: String,
+) {
+    ensure_assembly_document(world);
+    let occs = list_occurrences(world);
+    let (a, b) = (occs[0].id, occs[1].id);
+    let name = seed_named_relationship(world, &relationship, &references, a, b);
     world.assembly.relationship_names.push(name.clone());
     right_click_widget_live(world, &name);
     click_widget_live(world, "Suppress");

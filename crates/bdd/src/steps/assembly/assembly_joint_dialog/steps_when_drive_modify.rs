@@ -422,11 +422,7 @@ fn when_diagnose_cancel(world: &mut BddWorld) {
     regex = r#"^the user (?:selects Cylindrical|chooses Planar) and (?:picks|selects) (?:an origin on each occurrence|the grounded occurrence's top-face local \(0, 0, 8\) mm corner and the movable occurrence's (?:top|bottom)-face local \((?:40, 0, 8|0, 0, 0)\) mm corner)$"#
 )]
 fn when_select_conflict_joint_and_pick_both(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
-    let kind = if step.value.contains("Cylindrical") {
-        "Cylindrical"
-    } else {
-        "Planar"
-    };
+    let kind = conflict_joint_kind(&step.value);
     let occs = crate::steps::assembly::helpers::list_occurrences(world);
     let p2 = format!("YZ Plane ({})", occs[1].name);
     let p1 = format!("YZ Plane ({})", occs[0].name);
@@ -438,14 +434,28 @@ fn when_select_conflict_joint_and_pick_both(world: &mut BddWorld, step: &cucumbe
     click_widget_live(world, &p2);
     std::thread::sleep(std::time::Duration::from_millis(50));
     click_widget_live(world, &p1);
+    accept_joint_confirmation_or_ok(world);
+}
+
+/// Maps the conflict step wording to the joint type it selects.
+fn conflict_joint_kind(step_text: &str) -> &'static str {
+    if step_text.contains("Cylindrical") {
+        "Cylindrical"
+    } else {
+        "Planar"
+    }
+}
+
+/// Waits up to 800 ms for either the conflict confirmation (answered Yes) or an enabled OK.
+fn accept_joint_confirmation_or_ok(world: &mut BddWorld) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_millis(800);
     while std::time::Instant::now() < deadline {
         if world.find_widget("Joint Confirmation").is_ok() {
             click_widget_live(world, "Yes");
-            break;
+            return;
         }
         if world.find_widget("OK").is_ok_and(|n| n.enabled) {
-            break;
+            return;
         }
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
