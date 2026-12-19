@@ -8,8 +8,8 @@ use crate::{
     eval::PartEvaluationService,
     feature::{FeatureId, FeatureReadKey},
     features::{
-        wire::{feature_detail_result, handle_encode_json},
-        wire_ext::decode_json,
+        wire::feature_detail_result,
+        wire_ext::{decode_json, encode_json},
         wire_helpers::wire_err,
     },
     origin_visibility::OriginItem,
@@ -58,7 +58,7 @@ fn handle_delete(
     let args: FeatureRefArgs = decode_json(METHOD_FEATURES_DELETE, json)?;
     doc.delete_feature(FeatureId(args.id))?;
     let _ = eval.evaluate(doc)?;
-    handle_encode_json(&DeleteFeatureResult {
+    encode_json(&DeleteFeatureResult {
         id: args.id,
         deleted: true,
     })
@@ -73,7 +73,7 @@ fn handle_rename(
     let id = FeatureId(args.id);
     doc.rename_feature(id, &args.name)?;
     let evaluated = eval.evaluate(doc)?;
-    handle_encode_json(&feature_detail_result(doc, &evaluated, id)?)
+    encode_json(&feature_detail_result(doc, &evaluated, id)?)
 }
 
 fn handle_reorder(
@@ -91,7 +91,7 @@ fn handle_reorder(
     let id = FeatureId(args.id);
     doc.reorder_feature(id, index)?;
     let evaluated = eval.evaluate(doc)?;
-    handle_encode_json(&feature_detail_result(doc, &evaluated, id)?)
+    encode_json(&feature_detail_result(doc, &evaluated, id)?)
 }
 
 fn handle_set_suppressed(
@@ -103,7 +103,7 @@ fn handle_set_suppressed(
     let id = FeatureId(args.id);
     doc.set_suppressed(id, args.suppressed)?;
     let evaluated = eval.evaluate(doc)?;
-    handle_encode_json(&feature_detail_result(doc, &evaluated, id)?)
+    encode_json(&feature_detail_result(doc, &evaluated, id)?)
 }
 
 fn handle_dependencies(doc: &PartDocument, json: &str) -> Result<String, DomainError> {
@@ -115,7 +115,7 @@ fn handle_dependencies(doc: &PartDocument, json: &str) -> Result<String, DomainE
         .map_err(|e| wire_err(format!("features.dependencies id {}", args.id), e))?;
     let upstream = collect_upstream_reads(doc, target, feature.reads());
     let (dep_feats, dep_sketches) = collect_downstream_dependents(doc, target);
-    handle_encode_json(&FeatureDependenciesResult {
+    encode_json(&FeatureDependenciesResult {
         id: args.id,
         feature_i_ds: non_empty_vec(upstream.feats),
         sketch_i_ds: non_empty_vec(upstream.sketches),
@@ -226,7 +226,7 @@ fn handle_work_feature_delete(
     let id = resolve_user_datum_ref(doc, &args.ref_)?;
     let removed = delete_datum_with_policy(doc, id, &args.ref_, args.retain_dependents)?;
     let _ = eval.evaluate(doc)?;
-    handle_encode_json(&DeleteWorkFeatureResult {
+    encode_json(&DeleteWorkFeatureResult {
         deleted: Some(removed),
     })
 }
@@ -284,11 +284,11 @@ fn handle_work_feature_visible(doc: &mut PartDocument, json: &str) -> Result<Str
     let args: SetWorkFeatureVisibleArgs = decode_json(METHOD_WORK_FEATURES_SET_VISIBLE, json)?;
     if let Some(origin) = parse_origin_item(&args.ref_) {
         doc.set_origin_visible(origin, args.visible);
-        return handle_encode_json(&OKResult { ok: true });
+        return encode_json(&OKResult { ok: true });
     }
     let id = resolve_user_datum_ref(doc, &args.ref_)?;
     doc.set_datum_visible(id, args.visible)?;
-    handle_encode_json(&OKResult { ok: true })
+    encode_json(&OKResult { ok: true })
 }
 
 fn resolve_user_datum_ref(doc: &PartDocument, raw: &str) -> Result<FeatureId, DomainError> {

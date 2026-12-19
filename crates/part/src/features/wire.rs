@@ -10,6 +10,7 @@ use crate::{
         PartFeatureKind, chamfer, circular_pattern, combine, delete_body, delete_face, direct_edit,
         draft, extrude, fillet, hole, loft, mirror, move_body, rectangular_pattern, replace_face,
         revolve, sculpt, shell, spec_for, split, sweep, thicken_offset,
+        wire_ext::{decode_json, encode_json},
         wire_helpers::{require_non_empty_edit, wire_err},
         work_axis, work_plane, work_point,
     },
@@ -476,14 +477,3 @@ fn feature_index(doc: &PartDocument, id: FeatureId) -> Result<usize, DomainError
         .ok_or_else(|| wire_err(METHOD_FEATURES_GET, "existing feature id"))
 }
 
-fn decode_json<T: DeserializeOwned>(subject: &str, raw: &str) -> Result<T, DomainError> {
-    serde_json::from_str(raw).map_err(|e| wire_err(subject, e))
-}
-
-pub(super) fn handle_encode_json<T: Serialize>(value: &T) -> Result<String, DomainError> {
-    encode_json(value)
-}
-
-fn encode_json<T: Serialize>(value: &T) -> Result<String, DomainError> {
-    serde_json::to_string(value).map_err(|e| wire_err("wire encode", e))
-}
