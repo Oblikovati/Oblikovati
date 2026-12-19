@@ -191,14 +191,15 @@ fn verify_window_capture_and_a11y_rows(proc: &AppProcess, capture_path: &Path) {
         })
         .expect("viewport.captureWindow");
     assert!(cap.width >= 640 && cap.height >= 400 && capture_path.is_file());
-    if let Ok(nodes) = query_accessible_widgets(proc.pid())
-        && !nodes.is_empty()
-    {
-        assert!(
-            nodes
-                .iter()
-                .any(|n| n.role.to_ascii_lowercase().contains("tree")),
-            "expected Model Browser tree items in live AccessKit tree"
-        );
-    }
+    // A failed or empty AT-SPI query must fail: skipping it passed the test
+    // without looking at the Model Browser (PR #4375 review).
+    let nodes = query_accessible_widgets(proc.pid())
+        .unwrap_or_else(|e| panic!("AT-SPI query for pid {}: {e}", proc.pid()));
+    assert!(
+        nodes
+            .iter()
+            .any(|n| n.role.to_ascii_lowercase().contains("tree")),
+        "expected Model Browser tree items in live AccessKit tree, got {} nodes",
+        nodes.len()
+    );
 }
