@@ -15,6 +15,24 @@ fn pt(id: u64, position: [f64; 3]) -> SpatialSketchPoint {
     }
 }
 
+fn spline_entity(id: u64, cvs: &[u64]) -> SpatialSketchControlVertexSpline {
+    SpatialSketchControlVertexSpline {
+        id: SketchEntityId(id),
+        control_vertices: cvs.iter().copied().map(SketchEntityId).collect(),
+        construction: false,
+        polygon_visible: true,
+        kind: Default::default(),
+    }
+}
+
+fn line_entity(id: u64, a: u64, b: u64) -> SpatialSketchLine {
+    SpatialSketchLine {
+        id: SketchEntityId(id),
+        endpoints: [SketchEntityId(a), SketchEntityId(b)],
+        construction: false,
+    }
+}
+
 /// Spline CVs 1..=3 with a line from CV 3 (the spline end) to point 4.
 fn end_connected_recipe() -> SpatialSketchRecipe {
     SpatialSketchRecipe {
@@ -24,18 +42,8 @@ fn end_connected_recipe() -> SpatialSketchRecipe {
             pt(3, [2.0, 0.0, 0.0]),
             pt(4, [4.0, 0.0, 0.0]),
         ],
-        splines: vec![SpatialSketchControlVertexSpline {
-            id: SketchEntityId(10),
-            control_vertices: vec![SketchEntityId(1), SketchEntityId(2), SketchEntityId(3)],
-            construction: false,
-            polygon_visible: true,
-            kind: Default::default(),
-        }],
-        lines: vec![SpatialSketchLine {
-            id: SketchEntityId(20),
-            endpoints: [SketchEntityId(3), SketchEntityId(4)],
-            construction: false,
-        }],
+        splines: vec![spline_entity(10, &[1, 2, 3])],
+        lines: vec![line_entity(20, 3, 4)],
         ..Default::default()
     }
 }
@@ -69,5 +77,33 @@ fn end_connected_tangent_moves_the_cv_next_to_the_shared_end() {
         cv2[1].abs() < 1e-12,
         "CV 2 must lie on the line through the joint, got {cv2:?}"
     );
+    assert_eq!(get_pt(&recipe, SketchEntityId(1)), Some([0.0, 3.0, 0.0]));
+}
+
+fn distinct_end_connected_recipe() -> SpatialSketchRecipe {
+    let mut recipe = end_connected_recipe();
+    recipe.points.push(pt(5, [2.0, 0.0, 0.0]));
+    recipe.lines = vec![line_entity(20, 5, 4)];
+    recipe
+}
+
+/// Wire-created lines and splines mint separate point IDs at the same coordinates.
+#[test]
+fn wire_distinct_point_ids_at_same_coordinates_align_end_cv() {
+    let mut recipe = distinct_end_connected_recipe();
+    let ends = [SketchEntityId(5), SketchEntityId(4)];
+    assert_eq!(
+        spline_joint_cvs(&recipe, SketchEntityId(10), ends),
+        Some((SketchEntityId(3), SketchEntityId(2)))
+    );
+    let moved = align_one_spline_to_line(
+        &mut recipe,
+        &BTreeSet::new(),
+        SketchEntityId(10),
+        SketchEntityId(20),
+    );
+    assert!(moved > 0.0, "expected end-adjacent CV to move");
+    let cv2 = get_pt(&recipe, SketchEntityId(2)).expect("cv 2");
+    assert!(cv2[1].abs() < 1e-12, "CV 2 must align, got {cv2:?}");
     assert_eq!(get_pt(&recipe, SketchEntityId(1)), Some([0.0, 3.0, 0.0]));
 }
