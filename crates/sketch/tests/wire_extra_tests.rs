@@ -252,6 +252,7 @@ fn project_geometry_projects_circles_arcs_ellipses_and_splines() {
         },
     );
     assert_eq!(res_xy.created.as_deref().map(<[_]>::len), Some(4));
+    assert!(res_xy.healthy, "every reference projected geometry");
     let res_xz: ProjectGeometryResult = h.call(
         METHOD_SKETCH_PROJECT,
         &ProjectGeometryArgs {

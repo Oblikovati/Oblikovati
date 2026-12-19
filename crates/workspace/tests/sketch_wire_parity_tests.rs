@@ -358,6 +358,7 @@ fn project_and_project_silhouette_project_live_3d_brep_geometry() {
             ..Default::default()
         },
     );
+    assert!(proj.healthy, "the edge reference projected geometry");
     assert!(!proj.created.unwrap_or_default().is_empty());
     let sil: ProjectGeometryResult = call_json(
         &host,
@@ -368,6 +369,7 @@ fn project_and_project_silhouette_project_live_3d_brep_geometry() {
             ..Default::default()
         },
     );
+    assert!(sil.healthy, "the body silhouette produced runs");
     assert!(!sil.created.unwrap_or_default().is_empty());
 }
 

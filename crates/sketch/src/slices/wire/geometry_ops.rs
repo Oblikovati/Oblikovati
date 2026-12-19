@@ -296,10 +296,10 @@ fn project_geometry(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<V
     let refs = require_non_empty_refs(args.refs)?;
     let target_plane =
         base_plane_for_sketch(ctx.sketches.get(sk_id).map_err(|e| Error(e.to_string()))?);
-    let created = project_all_refs(ctx, sk_id, target_plane, &refs)?;
+    let (created, every_ref_projected) = project_all_refs(ctx, sk_id, target_plane, &refs)?;
     encode_reply(&ProjectGeometryResult {
         created: Some(created),
-        healthy: true,
+        healthy: every_ref_projected,
     })
 }
 
@@ -318,18 +318,21 @@ fn project_all_refs(
     sk_id: DocumentSketchId,
     plane: crate::sketch::SketchPlane,
     refs: &[String],
-) -> Result<Vec<u64>, Error> {
+) -> Result<(Vec<u64>, bool), Error> {
     let mut geom = clone_geom(ctx, sk_id)?;
     let mut created = Vec::new();
+    // `healthy` on the wire means every reference resolved to projected geometry; it is
+    // measured per reference here rather than assumed (PR #4374 review).
+    let mut every_ref_projected = true;
     for r in refs {
-        created.extend(projection_curves::project_single_ref(
-            ctx, plane, &mut geom, r,
-        )?);
+        let ids = projection_curves::project_single_ref(ctx, plane, &mut geom, r)?;
+        every_ref_projected &= !ids.is_empty();
+        created.extend(ids);
     }
     ctx.sketches
         .replace_geometry(sk_id, geom)
         .map_err(|e| Error(e.to_string()))?;
-    Ok(created)
+    Ok((created, every_ref_projected))
 }
 
 fn set_spline_handle(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
