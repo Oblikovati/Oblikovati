@@ -107,3 +107,17 @@ fn wire_distinct_point_ids_at_same_coordinates_align_end_cv() {
     assert!(cv2[1].abs() < 1e-12, "CV 2 must align, got {cv2:?}");
     assert_eq!(get_pt(&recipe, SketchEntityId(1)), Some([0.0, 3.0, 0.0]));
 }
+
+/// Regression (PR #4371 review): a 5e-6 intermediate solver drift near `last` (> 1e-6)
+/// must still select `last` rather than flipping the tangent joint to `first`.
+#[test]
+fn spline_joint_stays_on_last_cv_when_line_endpoint_shifts_by_5e_6() {
+    let mut recipe = end_connected_recipe();
+    recipe.points.push(pt(5, [2.0 + 5e-6, 0.0, 0.0]));
+    recipe.lines = vec![line_entity(20, 5, 4)];
+    let ends = [SketchEntityId(5), SketchEntityId(4)];
+    assert_eq!(
+        spline_joint_cvs(&recipe, SketchEntityId(10), ends),
+        Some((SketchEntityId(3), SketchEntityId(2)))
+    );
+}

@@ -313,29 +313,19 @@ mod ribbon_overflow_tests {
 
     #[test]
     fn collapsed_sketch3d_ribbon_group_maps_each_hidden_tool_to_its_group() {
-        assert_eq!(
-            collapsed_sketch3d_ribbon_group("XZ Parallel"),
-            Some("Constrain")
-        );
-        assert_eq!(
-            collapsed_sketch3d_ribbon_group("Driven Dimension"),
-            Some("Format")
-        );
-        assert_eq!(collapsed_sketch3d_ribbon_group("Driven"), None);
-        assert_eq!(
-            collapsed_sketch3d_ribbon_group("Constraint Visibility"),
-            None
-        );
-        assert_eq!(collapsed_sketch3d_ribbon_group("ACAD"), Some("Insert"));
-        assert_eq!(
-            collapsed_sketch3d_ribbon_group("3D Transform"),
-            Some("Modify")
-        );
-        assert_eq!(collapsed_sketch3d_ribbon_group("Mirror"), Some("Pattern"));
-        assert_eq!(
-            collapsed_sketch3d_ribbon_group("Arc Center Point"),
-            Some("Arc Options")
-        );
-        assert_eq!(collapsed_sketch3d_ribbon_group("Line"), None);
+        let cases = [
+            ("XZ Parallel", Some("Constrain")),
+            ("Driven Dimension", Some("Format")),
+            ("Driven", None),
+            ("Constraint Visibility", None),
+            ("ACAD", Some("Insert")),
+            ("3D Transform", Some("Modify")),
+            ("Mirror", Some("Pattern")),
+            ("Arc Center Point", Some("Arc Options")),
+            ("Line", None),
+        ];
+        for (tool, expected) in cases {
+            assert_eq!(collapsed_sketch3d_ribbon_group(tool), expected, "{tool}");
+        }
     }
 }

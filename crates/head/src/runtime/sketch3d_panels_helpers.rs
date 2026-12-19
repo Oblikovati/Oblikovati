@@ -166,9 +166,9 @@ pub(super) fn build_equation_entity_args(
         sketch_index: sid,
         kind: SKETCH3_D_ENTITY_EQUATION_CURVE.0.as_ref().into(),
         coordinate_system: parse_coord_system(spec).into(),
-        x_expr: non_empty(spec_text(spec, "xExpr"), "t"),
-        y_expr: non_empty(spec_text(spec, "yExpr"), "t"),
-        z_expr: non_empty(spec_text(spec, "zExpr"), "0"),
+        x_expr: required_equation_expr(spec, "xExpr")?,
+        y_expr: required_equation_expr(spec, "yExpr")?,
+        z_expr: required_equation_expr(spec, "zExpr")?,
         t0,
         t1,
         ..Default::default()
@@ -183,12 +183,14 @@ fn parse_coord_system(spec: &PropertyPanelSpec) -> &'static str {
     }
 }
 
-fn non_empty(raw: String, fallback: &str) -> String {
+fn required_equation_expr(spec: &PropertyPanelSpec, field: &str) -> Result<String, String> {
+    let raw = spec_text(spec, field);
     if raw.trim().is_empty() {
-        fallback.to_owned()
-    } else {
-        raw
+        return Err(format!(
+            "Equation Curve {field}: empty value {raw:?} (expected a non-empty expression)"
+        ));
     }
+    Ok(raw)
 }
 
 pub(super) fn build_surface_curve_args(

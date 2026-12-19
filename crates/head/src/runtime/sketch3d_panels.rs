@@ -23,6 +23,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// rt.open_sketch3d_panel(Sketch3DPanelKind::HelicalCurve, ToolLaunchMode::Create);
     /// ```
     pub fn open_sketch3d_panel(&mut self, kind: Sketch3DPanelKind, mode: ToolLaunchMode) {
+        if self.assembly_viewport.active_panel().is_some() {
+            drop(self.assembly_viewport.cancel());
+        }
+        drop(self.workspace.escape_command_line());
         let spec = kind.panel_spec(mode);
         self.shell.open_sketch3d_panel(kind, spec);
         self.sketch3d_panels.activate(kind);
