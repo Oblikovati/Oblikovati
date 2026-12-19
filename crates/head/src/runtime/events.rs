@@ -374,22 +374,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.commit_shell_panel(keep_open);
             return true;
         }
-        if self.assembly_viewport.active_panel().is_some() {
-            self.commit_assembly_panel(keep_open);
-            return true;
-        }
-        let committed =
-            if self.part_panel.is_active() && self.workspace.repl().active_tool().is_none() {
-                self.commit_part_panel(keep_open)
-            } else {
-                self.workspace
-                    .commit_active_tool(keep_open)
-                    .map_err(|err| err.to_string())
-            };
-        match committed {
-            Ok(msg) => self.on_panel_commit_ok(msg, keep_open),
-            Err(err) => self.on_panel_commit_err(err),
-        }
+        self.commit_viewport_panel(keep_open)
     }
 
     /// Commit the open assembly, 2D sketch, or 3D sketch viewport panel; `false` when none is
