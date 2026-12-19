@@ -339,7 +339,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.record_field_edit_feedback(res.error, res.prompt);
     }
 
-    fn record_field_edit_feedback(&mut self, error: String, prompt: String) {
+    pub(super) fn record_field_edit_feedback(&mut self, error: String, prompt: String) {
         if !error.is_empty() {
             self.status_message.clone_from(&error);
             self.shell
@@ -375,7 +375,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return true;
         }
         if self.assembly_viewport.active_panel().is_some() {
-            let _ = self.commit_assembly_panel(keep_open);
+            self.commit_assembly_panel(keep_open);
+            return true;
+        }
+        let committed =
+            if self.part_panel.is_active() && self.workspace.repl().active_tool().is_none() {
+                self.commit_part_panel(keep_open)
+            } else {
+                self.workspace
+                    .commit_active_tool(keep_open)
+                    .map_err(|err| err.to_string())
+            };
+        match committed {
+            Ok(msg) => self.on_panel_commit_ok(msg, keep_open),
+            Err(err) => self.on_panel_commit_err(err),
+        }
+    }
+
+    /// Commit the open assembly, 2D sketch, or 3D sketch viewport panel; `false` when none is
+    /// open. Each panel reports its own status and diagnostics, so the returned viewport
+    /// action is only a hint for callers that drive the viewport and is not needed here.
+    fn commit_viewport_panel(&mut self, keep_open: bool) -> bool {
+        if self.assembly_viewport.active_panel().is_some() {
+            self.commit_assembly_panel(keep_open);
             return true;
         }
         if self.sketch_panels.active_panel().is_some() {
@@ -383,7 +405,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return true;
         }
         if self.sketch3d_panels.active_panel().is_some() {
-            let _ = self.commit_sketch3d_panel(keep_open);
+            self.commit_sketch3d_panel(keep_open);
             return true;
         }
         false

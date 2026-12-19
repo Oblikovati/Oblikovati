@@ -2,9 +2,12 @@
 //! Black-box Cucumber steps for Circular Pattern (part 2: distribution, creation method, extents) (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        assert_text_visible, assert_widget_visible, click_widget, right_click_widget, select_refs,
-        tap_key, type_text,
+    steps::part::{
+        patterns_work_group::ops::select_refs,
+        shared::{
+            assert_text_visible, assert_widget_visible, click_part_widget, right_click_part_widget,
+            tap_part_key, type_part_text,
+        },
     },
     world::BddWorld,
 };
@@ -12,10 +15,10 @@ use cucumber::{given, then, when};
 
 #[when("I choose the first Distribution option and enter 45 for Angle")]
 fn choose_first_distribution_and_45(world: &mut BddWorld) {
-    click_widget(world, "Distribution");
-    click_widget(world, "Angle");
-    type_text(world, "45");
-    tap_key(world, "Return");
+    click_part_widget(world, "Distribution");
+    click_part_widget(world, "Angle");
+    type_part_text(world, "45");
+    tap_part_key(world, "Return");
 }
 
 #[then("the first Distribution option and 45 degrees are displayed")]
@@ -30,7 +33,7 @@ fn irregular_member_still_60(world: &mut BddWorld) {
 
 #[when("I expand Extents")]
 fn expand_extents(world: &mut BddWorld) {
-    click_widget(world, "Extents");
+    click_part_widget(world, "Extents");
 }
 
 #[then("Boundary, Offset and Inclusion controls are shown")]
@@ -42,39 +45,39 @@ fn extents_controls_shown(world: &mut BddWorld) {
 
 #[when("I enter 0 for Count")]
 fn enter_0_for_count(world: &mut BddWorld) {
-    click_widget(world, "Count");
-    type_text(world, "0");
-    tap_key(world, "Return");
+    click_part_widget(world, "Count");
+    type_part_text(world, "0");
+    tap_part_key(world, "Return");
 }
 
 #[when("I replace 0 with 1")]
 fn replace_0_with_1(world: &mut BddWorld) {
-    click_widget(world, "Count");
-    type_text(world, "1");
-    tap_key(world, "Return");
+    click_part_widget(world, "Count");
+    type_part_text(world, "1");
+    tap_part_key(world, "Return");
 }
 
 #[given(
     "the user edits the pattern to select the first Distribution option and a 45-degree angle and accepts"
 )]
 fn given_edit_dist_45(world: &mut BddWorld) {
-    right_click_widget(world, "Circular Pattern1");
-    click_widget(world, "Edit Feature");
-    click_widget(world, "Angle");
-    type_text(world, "45");
-    click_widget(world, "OK");
+    right_click_part_widget(world, "Circular Pattern1");
+    click_part_widget(world, "Edit Feature");
+    click_part_widget(world, "Angle");
+    type_part_text(world, "45");
+    click_part_widget(world, "OK");
 }
 
 #[given("Circular Pattern1 has count 4 and Creation Method Identical and is open for editing")]
 fn given_cp1_count4_identical_open(world: &mut BddWorld) {
-    right_click_widget(world, "Circular Pattern1");
-    click_widget(world, "Edit Feature");
+    right_click_part_widget(world, "Circular Pattern1");
+    click_part_widget(world, "Edit Feature");
     assert_widget_visible(world, "Circular Pattern");
 }
 
 #[when("I open Creation Method")]
 fn open_creation_method(world: &mut BddWorld) {
-    click_widget(world, "Creation Method");
+    click_part_widget(world, "Creation Method");
 }
 
 #[then("the menu shows Optimized, Identical and Adjust")]
@@ -86,8 +89,8 @@ fn creation_method_menu_shows_three(world: &mut BddWorld) {
 
 #[when("I choose Optimized and click OK")]
 fn choose_optimized_and_click_ok(world: &mut BddWorld) {
-    click_widget(world, "Optimized");
-    click_widget(world, "OK");
+    click_part_widget(world, "Optimized");
+    click_part_widget(world, "OK");
 }
 
 #[then("the MCAD Software reports Edit circular pattern failed")]
@@ -113,7 +116,7 @@ fn second_orientation_and_1_point_displayed(world: &mut BddWorld) {
 
 #[when("I activate Boundary and select the top planar face")]
 fn activate_boundary_and_select_top_face(world: &mut BddWorld) {
-    click_widget(world, "Boundary");
+    click_part_widget(world, "Boundary");
     select_refs(world, &["body/0/face/0"]);
 }
 
@@ -126,9 +129,9 @@ fn boundary_shows_1_boundary(world: &mut BddWorld) {
 
 #[when("I enter 2 for Offset and select the third Inclusion option")]
 fn enter_2_offset_and_third_inclusion(world: &mut BddWorld) {
-    click_widget(world, "Offset");
-    type_text(world, "2");
-    click_widget(world, "Inclusion");
+    click_part_widget(world, "Offset");
+    type_part_text(world, "2");
+    click_part_widget(world, "Inclusion");
 }
 
 #[then("an Occurrence Base selector appears and OK is disabled")]

@@ -54,23 +54,33 @@ fn dispatch_command(
     let label = command_label(method);
     let (reply, _) = ws
         .edit_part(id, label, |doc| {
-            doc.edit_spatial_sketches(|sketches, params, ids| {
-                Sketch3D::dispatch_wire_command_with_host(
-                    sketches,
-                    params,
-                    ids,
-                    (&ctx.bodies, &ctx.planes, &ctx.points, &ctx.segments),
-                    method,
-                    request,
-                )
-                .map_err(|e| DomainError::Validation {
-                    subject: method.to_owned(),
-                    expected: e.0,
-                })
-            })
+            apply_sketch3d_command(doc, &ctx, method, request)
         })
         .map_err(|e| Error(e.to_string()))?;
     Ok(reply)
+}
+
+/// Run one mutating `sketch3d.*` command on the part's spatial sketches inside its edit.
+fn apply_sketch3d_command(
+    doc: &mut PartDocument,
+    ctx: &BuiltHostContext,
+    method: &str,
+    request: &[u8],
+) -> Result<Vec<u8>, DomainError> {
+    doc.edit_spatial_sketches(|sketches, params, ids| {
+        Sketch3D::dispatch_wire_command_with_host(
+            sketches,
+            params,
+            ids,
+            (&ctx.bodies, &ctx.planes, &ctx.points, &ctx.segments),
+            method,
+            request,
+        )
+        .map_err(|e| DomainError::Validation {
+            subject: method.to_owned(),
+            expected: e.0,
+        })
+    })
 }
 
 fn build_host_context(ws: &mut WorkspaceState, id: DocumentId, method: &str) -> BuiltHostContext {

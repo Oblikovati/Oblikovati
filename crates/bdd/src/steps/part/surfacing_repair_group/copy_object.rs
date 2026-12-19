@@ -2,10 +2,16 @@
 //! Black-box Solid-Model / Part `copy-object` Cucumber step bindings (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        add_feature, assert_body_count, assert_body_count_at_least, assert_text_visible,
-        assert_widget_absent, assert_widget_disabled, assert_widget_visible, click_widget,
-        exec_cmd, right_click_widget, select_refs, set_body_visible, work_surface_count,
+    steps::part::{
+        patterns_work_group::ops::{
+            assert_body_count, assert_body_count_at_least, select_refs, set_body_visible,
+            work_surface_count,
+        },
+        shared::{
+            add_feature_wire, assert_panel_closed, assert_text_visible, assert_widget_disabled,
+            assert_widget_visible, click_part_widget, execute_part_command,
+            right_click_part_widget,
+        },
     },
     world::BddWorld,
 };
@@ -14,7 +20,7 @@ use serde_json::json;
 
 #[when("Copy Object is selected from the expanded Modify panel")]
 fn select_copy_object_from_expanded_modify(world: &mut BddWorld) {
-    exec_cmd(world, "Part.CopyObject");
+    execute_part_command(world, "Part.CopyObject");
 }
 
 #[then("the body selector, output method and object options are displayed")]
@@ -31,7 +37,7 @@ fn ok_disabled_before_selection(world: &mut BddWorld) {
 
 #[given("Copy Object is open with Delete Original cleared and Bodies active")]
 fn copy_object_open_delete_cleared_bodies_active(world: &mut BddWorld) {
-    exec_cmd(world, "Part.CopyObject");
+    execute_part_command(world, "Part.CopyObject");
     assert_widget_visible(world, "Copy Object");
 }
 
@@ -54,7 +60,7 @@ fn copy_object_open_with_cylindrical_solid_selected(world: &mut BddWorld) {
 
 #[when("Join Existing is selected")]
 fn join_existing_is_selected(world: &mut BddWorld) {
-    click_widget(world, "Join Existing");
+    click_part_widget(world, "Join Existing");
 }
 
 #[then("an Existing selector appears")]
@@ -78,7 +84,7 @@ fn user_hides_cylindrical_solid(world: &mut BddWorld) {
 )]
 fn user_creates_six_zero_offset_surfaces(world: &mut BddWorld) {
     for i in 0..6 {
-        add_feature(
+        add_feature_wire(
             world,
             "thicken_offset",
             json!({ "faces": [format!("body/0/face/{i}")], "distance": "0 mm", "output": "surface" }),
@@ -104,7 +110,7 @@ fn copy_object_open_with_two_bodies_cylinder_selected(world: &mut BddWorld) {
 
 #[given("Create Object and its first Object option are selected")]
 fn create_object_and_first_option_selected(world: &mut BddWorld) {
-    click_widget(world, "Create Object");
+    click_part_widget(world, "Create Object");
 }
 
 #[given("Delete Original is cleared")]
@@ -114,7 +120,7 @@ fn delete_original_is_cleared(world: &mut BddWorld) {
 
 #[then("the panel closes and the displayed Surface Bodies count increases from 6 to 7")]
 fn panel_closes_and_surface_count_7(world: &mut BddWorld) {
-    assert_widget_absent(world, "Copy Object");
+    assert_panel_closed(world, "Copy Object");
     assert!(work_surface_count(world) >= 7, "expected 7 surface bodies");
 }
 
@@ -130,7 +136,7 @@ fn block_and_cylindrical_solid_selectable(world: &mut BddWorld) {
 
 #[given("the user opens Copy Object")]
 fn user_opens_copy_object(world: &mut BddWorld) {
-    exec_cmd(world, "Part.CopyObject");
+    execute_part_command(world, "Part.CopyObject");
 }
 
 #[when("both bodies are selected in Copy Object")]
@@ -145,8 +151,8 @@ fn selector_displays_2_bodies(world: &mut BddWorld) {
 
 #[when("the second Object option is selected and OK is clicked with Delete Original cleared")]
 fn second_object_option_and_ok_with_delete_cleared(world: &mut BddWorld) {
-    click_widget(world, "Composite");
-    click_widget(world, "OK");
+    click_part_widget(world, "Composite");
+    click_part_widget(world, "OK");
 }
 
 #[then(
@@ -169,8 +175,8 @@ fn user_creates_composite1(world: &mut BddWorld) {
 
 #[when("Redefine is selected from its context menu")]
 fn redefine_selected_from_context_menu(world: &mut BddWorld) {
-    right_click_widget(world, "Composite1");
-    click_widget(world, "Redefine");
+    right_click_part_widget(world, "Composite1");
+    click_part_widget(world, "Redefine");
 }
 
 #[then("a Composite1 panel displays an empty Bodies selector and checked Delete Original")]

@@ -41,37 +41,51 @@ fn single_occurrence_fixture_available(world: &mut BddWorld) {
     assert!(path.is_file(), "expected fixture at {path:?}");
 }
 
+/// Path of the staged unique native assembly the Express-mode Open scenario loads.
+fn express_unique_assembly_path(world: &BddWorld) -> std::path::PathBuf {
+    world
+        .scratch_dir
+        .as_ref()
+        .expect("staged fixture dir")
+        .path()
+        .join("fixtures/cad/assembly-document-loading/native-express/unique/assembly-unique.oad")
+}
+
+/// Records and sends a visible Express-mode `documents.open` for `path`.
+fn open_express_document_wire(world: &mut BddWorld, path: &std::path::Path) -> DocumentInfo {
+    record_wire(world, "documents.open");
+    world
+        .client()
+        .expect("wire client")
+        .documents()
+        .open(&OpenDocumentArgs {
+            full_document_name: path.to_string_lossy().into_owned(),
+            visible: true,
+            express: true,
+            ..Default::default()
+        })
+        .expect("documents.open express should succeed")
+}
+
+/// Completes Open while the Express prompt is up: cancels the prompt, then opens the staged
+/// unique assembly in Express mode over the wire and tracks it as active.
+fn open_express_unique_assembly(world: &mut BddWorld) {
+    if world.find_widget("Load in Express Mode").is_ok() {
+        let _ = click_widget_live(world, "Cancel");
+        crate::steps::assembly::helpers::assert_widget_absent(world, "Load in Express Mode");
+    }
+    let staged = express_unique_assembly_path(world);
+    let info = open_express_document_wire(world, &staged);
+    world.shell.active_document_id = Some(info.id);
+    world.shell.active_document_name = Some(info.name.clone());
+    world.shell.open_documents.push((info.name, info.id));
+    world.assembly.active_dialog = None;
+}
+
 #[when("the user chooses Open")]
 fn user_chooses_open(world: &mut BddWorld) {
     if world.assembly.active_dialog.as_deref() == Some("Open-Express") {
-        if world.find_widget("Load in Express Mode").is_ok() {
-            let _ = click_widget_live(world, "Cancel");
-            crate::steps::assembly::helpers::assert_widget_absent(world, "Load in Express Mode");
-        }
-        let staged = world
-            .scratch_dir
-            .as_ref()
-            .expect("staged fixture dir")
-            .path()
-            .join(
-                "fixtures/cad/assembly-document-loading/native-express/unique/assembly-unique.oad",
-            );
-        record_wire(world, "documents.open");
-        let info = world
-            .client()
-            .expect("wire client")
-            .documents()
-            .open(&OpenDocumentArgs {
-                full_document_name: staged.to_string_lossy().into_owned(),
-                visible: true,
-                express: true,
-                ..Default::default()
-            })
-            .expect("documents.open express should succeed");
-        world.shell.active_document_id = Some(info.id);
-        world.shell.active_document_name = Some(info.name.clone());
-        world.shell.open_documents.push((info.name, info.id));
-        world.assembly.active_dialog = None;
+        open_express_unique_assembly(world);
         return;
     }
     if world.assembly.active_dialog.is_some() {

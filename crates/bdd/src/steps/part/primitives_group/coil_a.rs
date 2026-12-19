@@ -2,10 +2,11 @@
 //! Black-box solid-model `coil` (coil_a) Cucumber steps (#4305).
 
 use crate::{
+    steps::part::patterns_work_group::ops::{assert_body_count, assert_feature_exists},
     steps::part::shared::{
-        accept_part_panel, assert_model_healthy, assert_model_tree_counts, assert_widget_disabled,
-        assert_widget_visible, cancel_part_panel, click_part_widget, ensure_live_sketch_rect,
-        ensure_live_solid_box, open_part_panel, select_first_body_face, verify_live_viewport,
+        accept_part_panel, assert_model_healthy, assert_widget_disabled, assert_widget_visible,
+        cancel_part_panel, click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box,
+        open_part_panel, select_first_body_face, verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -53,7 +54,9 @@ fn choose_new_solid_and_accept(world: &mut BddWorld) {
 
 #[then("Coil1 appears in the browser and the solid body count increases to two")]
 fn coil1_and_two_bodies(world: &mut BddWorld) {
-    assert_model_tree_counts(world, 1, 1);
+    // body-properties-start.opd holds one solid; a New Solid coil makes exactly two.
+    assert_body_count(world, 2);
+    assert_feature_exists(world, "Coil1");
     assert_model_healthy(world);
 }
 

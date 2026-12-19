@@ -177,6 +177,11 @@ fn clear_wire_relationships(
     }
 }
 
+/// Attaches `recipe` to the occurrences whose persistent session id is `occ_a` or
+/// `occ_b`. Wire geometry refs carry occurrence ids, never 1-based collection
+/// indices (ADR-0046), so a deleted or reordered occurrence cannot redirect the
+/// relationship. A ref with no matching occurrence (for example id 0, the
+/// assembly's own origin) attaches nothing rather than adopting another occurrence.
 fn attach_recipe(
     occurrences: &mut [oblikovati_model::assembly::AssemblyOccurrenceRecipe],
     occ_a: u64,
@@ -184,15 +189,10 @@ fn attach_recipe(
     recipe: oblikovati_model::assembly::AssemblyRelationshipRecipe,
 ) {
     let targets = [occ_a, occ_b];
-    let mut attached = false;
-    for (idx, occ) in occurrences.iter_mut().enumerate() {
-        if targets.contains(&((idx + 1) as u64)) {
+    for occ in occurrences.iter_mut() {
+        if targets.contains(&occ.session_id) {
             occ.relationships.push(recipe.clone());
-            attached = true;
         }
-    }
-    if !attached && let Some(first) = occurrences.first_mut() {
-        first.relationships.push(recipe);
     }
 }
 
@@ -200,13 +200,14 @@ fn constraint_recipe(
     c: &super::state::StoredConstraint,
     occurrences: &[oblikovati_model::assembly::AssemblyOccurrenceRecipe],
 ) -> oblikovati_model::assembly::AssemblyRelationshipRecipe {
-    let kind = parse_stored_constraint_kind(&c.kind);
+    let kind =
+        oblikovati_model::assembly::AssemblyRelationshipKind::from_constraint_type_name(&c.kind);
     oblikovati_model::assembly::AssemblyRelationshipRecipe {
         id: c.id,
         name: c.name.clone(),
         kind,
         offset: c.value,
-        solution: parse_stored_constraint_solution(kind, &c.solution),
+        solution: kind.solution_index(&c.solution),
         references: build_stored_constraint_refs(c, occurrences),
         suppressed: c.suppressed,
         inconsistent: is_inconsistent_health(&c.health),
@@ -220,34 +221,6 @@ fn is_inconsistent_health(health: &str) -> bool {
         health.to_ascii_lowercase().as_str(),
         "inconsistent" | "conflict" | "sick" | "overconstrained"
     )
-}
-
-fn parse_stored_constraint_kind(raw: &str) -> oblikovati_model::assembly::AssemblyRelationshipKind {
-    use oblikovati_model::assembly::AssemblyRelationshipKind;
-    match raw.to_ascii_lowercase().as_str() {
-        "mate" => AssemblyRelationshipKind::Mate,
-        "angle" => AssemblyRelationshipKind::Angle,
-        "tangent" => AssemblyRelationshipKind::Tangent,
-        "insert" => AssemblyRelationshipKind::Insert,
-        "symmetry" => AssemblyRelationshipKind::Symmetry,
-        "motion" | "rotation" => AssemblyRelationshipKind::Rotation,
-        "transitional" => AssemblyRelationshipKind::Transitional,
-        _ => AssemblyRelationshipKind::Flush,
-    }
-}
-
-fn parse_stored_constraint_solution(
-    kind: oblikovati_model::assembly::AssemblyRelationshipKind,
-    raw: &str,
-) -> u8 {
-    use oblikovati_model::assembly::AssemblyRelationshipKind;
-    match (kind, raw.to_ascii_lowercase().as_str()) {
-        (AssemblyRelationshipKind::Angle, "undirected") => 1,
-        (AssemblyRelationshipKind::Angle, "explicit_reference" | "explicit") => 2,
-        (AssemblyRelationshipKind::Tangent, "outside") => 1,
-        (AssemblyRelationshipKind::Insert | AssemblyRelationshipKind::Mate, "aligned") => 1,
-        _ => 0,
-    }
 }
 
 fn build_stored_constraint_limits(
@@ -265,14 +238,17 @@ fn build_stored_constraint_limits(
     })
 }
 
+/// Resolves an occurrence id to its browser name by persistent session id
+/// (ADR-0046), not by collection position.
 fn stored_occ_name(
-    ord: u64,
+    id: u64,
     occurrences: &[oblikovati_model::assembly::AssemblyOccurrenceRecipe],
 ) -> String {
-    ord.checked_sub(1)
-        .and_then(|i| occurrences.get(i as usize))
+    occurrences
+        .iter()
+        .find(|o| o.session_id == id)
         .map(|o| o.name.clone())
-        .unwrap_or_else(|| format!("Component:{ord}"))
+        .unwrap_or_else(|| format!("Component:{id}"))
 }
 
 fn build_stored_constraint_refs(
@@ -350,4 +326,60 @@ fn joint_limits_from_stored(
         limits.linear_end_mm = l.linear_max;
     }
     limits
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{attach_recipe, stored_occ_name};
+    use oblikovati_model::assembly::{AssemblyOccurrenceRecipe, AssemblyRelationshipRecipe};
+
+    fn occurrence(session_id: u64, name: &str) -> AssemblyOccurrenceRecipe {
+        AssemblyOccurrenceRecipe {
+            session_id,
+            name: name.into(),
+            ..Default::default()
+        }
+    }
+
+    /// Ids 7 and 3 sit at positions 1 and 2: a 1-based index lookup would pick
+    /// the wrong rows, an id lookup must not.
+    fn reordered_occurrences() -> Vec<AssemblyOccurrenceRecipe> {
+        vec![
+            occurrence(3, "Bolt:1"),
+            occurrence(7, "Plate:1"),
+            occurrence(1, "Nut:1"),
+        ]
+    }
+
+    #[test]
+    fn relationships_attach_by_occurrence_id_not_position() {
+        let mut occurrences = reordered_occurrences();
+        let recipe = AssemblyRelationshipRecipe {
+            name: "Mate:1".into(),
+            ..Default::default()
+        };
+        attach_recipe(&mut occurrences, 7, 1, recipe);
+        let counts: Vec<usize> = occurrences.iter().map(|o| o.relationships.len()).collect();
+        assert_eq!(counts, vec![0, 1, 1]);
+    }
+
+    #[test]
+    fn unmatched_occurrence_ids_attach_nothing() {
+        let mut occurrences = reordered_occurrences();
+        attach_recipe(
+            &mut occurrences,
+            0,
+            42,
+            AssemblyRelationshipRecipe::default(),
+        );
+        assert!(occurrences.iter().all(|o| o.relationships.is_empty()));
+    }
+
+    #[test]
+    fn occurrence_names_resolve_by_id_with_explicit_fallback() {
+        let occurrences = reordered_occurrences();
+        assert_eq!(stored_occ_name(7, &occurrences), "Plate:1");
+        assert_eq!(stored_occ_name(1, &occurrences), "Nut:1");
+        assert_eq!(stored_occ_name(9, &occurrences), "Component:9");
+    }
 }

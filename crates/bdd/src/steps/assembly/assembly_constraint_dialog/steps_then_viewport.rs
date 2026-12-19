@@ -6,7 +6,7 @@ use super::{
         any_relationship_exists, assert_dialog_closed, assert_last_constraint_value,
         assert_widget_enabled,
     },
-    wire_ops::solve_and_refresh_wire,
+    wire_ops::constraints_health_wire,
 };
 use crate::{
     steps::assembly::helpers::{capture_assembly_frame, list_occurrences, wait_for_widget},
@@ -21,9 +21,13 @@ fn assert_constraint_dialog_open(world: &BddWorld) {
     wait_for_widget(world, "Edit Constraint");
 }
 
-fn assert_active_preview_pose(world: &mut BddWorld, _tag: &str) {
+/// Proves the dialog is live with a complete selection (OK enabled) and records the
+/// preview frame under `tag` as evidence. The highlight colors and preview pose are not
+/// published through AccessKit or the wire yet; see the follow-up issue for PR #4370.
+fn assert_active_preview_pose(world: &mut BddWorld, tag: &str) {
     assert_constraint_dialog_open(world);
     assert_widget_enabled(world, "OK", true);
+    capture_assembly_frame(world, tag);
 }
 
 fn assert_dialog_closed_clean(world: &BddWorld) {
@@ -133,8 +137,11 @@ fn then_closed_and_committed_pose_retained(world: &mut BddWorld) {
         any_relationship_exists(world),
         "expected committed assembly relationship"
     );
-    let health = solve_and_refresh_wire(world);
-    assert!(health.converged, "expected converged assembly pose");
+    let health = constraints_health_wire(world);
+    assert!(
+        health.converged,
+        "expected the committed pose to satisfy its relationships, got {health:?}"
+    );
 }
 
 #[then("the editor closes and the prior visible component arrangement is restored")]
@@ -149,8 +156,11 @@ fn then_movable_occurrence_changes_pose(world: &mut BddWorld) {
         !list_occurrences(world).is_empty(),
         "expected assembly occurrences"
     );
-    let health = solve_and_refresh_wire(world);
-    assert!(health.converged, "expected converged assembly pose");
+    let health = constraints_health_wire(world);
+    assert!(
+        health.converged,
+        "expected the committed pose to satisfy its relationships, got {health:?}"
+    );
 }
 
 #[then("the occurrence returns to its pre-Drive pose")]

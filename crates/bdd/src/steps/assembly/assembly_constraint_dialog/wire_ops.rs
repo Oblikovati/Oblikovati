@@ -325,6 +325,18 @@ pub(super) fn list_constraints_wire(world: &BddWorld) -> Vec<AssemblyConstraintI
         .unwrap_or_default()
 }
 
+/// Reads constraint health without solving, so a `#[then]` step observes the committed
+/// pose instead of producing a new one.
+pub(super) fn constraints_health_wire(world: &mut BddWorld) -> AssemblyHealthResult {
+    record_wire(world, "assemblyConstraints.health");
+    world
+        .client()
+        .expect("wire client")
+        .assembly_constraints()
+        .health(&EmptyObject::default())
+        .unwrap_or_else(|e| panic!("assemblyConstraints.health: {e}"))
+}
+
 pub(super) fn solve_and_refresh_wire(world: &mut BddWorld) -> AssemblyHealthResult {
     record_wire(world, "assemblyConstraints.solve");
     let client = world.client().expect("wire client");

@@ -2,9 +2,11 @@
 //! Black-box Cucumber steps for Feature Properties (part 2: unified panel chrome & profiles) (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        assert_text_visible, assert_widget_visible, exec_cmd, model_tree, open_part_fixture,
-        select_refs,
+    steps::part::{
+        patterns_work_group::ops::{model_tree, select_refs},
+        shared::{
+            assert_text_visible, assert_widget_visible, execute_part_command, open_part_fixture,
+        },
     },
     world::BddWorld,
 };
@@ -12,7 +14,7 @@ use cucumber::{given, then, when};
 
 #[when("the user opens Extrude, Revolution, Hole, or Chamfer")]
 fn open_unified_part_panels(world: &mut BddWorld) {
-    exec_cmd(world, "Part.Extrude");
+    execute_part_command(world, "Part.Extrude");
 }
 
 #[then(
@@ -72,7 +74,7 @@ fn finished_sketch_contains_two_rectangles(world: &mut BddWorld) {
 
 #[when("the user starts Extrude with no profiles selected")]
 fn start_extrude_with_no_profiles(world: &mut BddWorld) {
-    exec_cmd(world, "Part.Extrude");
+    execute_part_command(world, "Part.Extrude");
 }
 
 #[then("the Profiles selector requests profiles")]

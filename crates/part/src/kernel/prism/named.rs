@@ -152,6 +152,7 @@ pub use solid::{
     CertifiedNamedSolidEvaluator, NamedSolid, PartEvalCounts, PartKernelEvaluator,
     named_solid_part_properties, retain_certified_named_sketch_prism,
 };
+pub(crate) use subentities::analytic_edge_length;
 #[derive(Clone, Copy)]
 struct PrismOutputName {
     feature: FeatureId,

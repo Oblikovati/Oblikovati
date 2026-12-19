@@ -148,28 +148,36 @@ pub(super) fn create_planar_sketch_with_shape(world: &mut BddWorld, kind: &str) 
 
 fn planar_shape_entity_args(sketch_index: i64, kind: &str) -> AddSketchEntityArgs {
     match kind {
-        "circle" => AddSketchEntityArgs {
-            sketch_index,
-            kind: "circle".into(),
-            points: Some(vec![Some(vec![0.0, 0.0])]),
-            radius: "20 mm".into(),
-            ..Default::default()
-        },
-        "ellipse" => AddSketchEntityArgs {
-            sketch_index,
-            kind: "ellipse".into(),
-            points: Some(vec![Some(vec![0.0, 0.0])]),
-            axis: Some(vec![1.0, 0.0]),
-            major_radius: "30 mm".into(),
-            minor_radius: "15 mm".into(),
-            ..Default::default()
-        },
+        "circle" => planar_circle_args(sketch_index),
+        "ellipse" => planar_ellipse_args(sketch_index),
         _ => AddSketchEntityArgs {
             sketch_index,
             kind: kind.into(),
             points: Some(vec![Some(vec![-2.0, -2.0]), Some(vec![2.0, 2.0])]),
             ..Default::default()
         },
+    }
+}
+
+fn planar_circle_args(sketch_index: i64) -> AddSketchEntityArgs {
+    AddSketchEntityArgs {
+        sketch_index,
+        kind: "circle".into(),
+        points: Some(vec![Some(vec![0.0, 0.0])]),
+        radius: "20 mm".into(),
+        ..Default::default()
+    }
+}
+
+fn planar_ellipse_args(sketch_index: i64) -> AddSketchEntityArgs {
+    AddSketchEntityArgs {
+        sketch_index,
+        kind: "ellipse".into(),
+        points: Some(vec![Some(vec![0.0, 0.0])]),
+        axis: Some(vec![1.0, 0.0]),
+        major_radius: "30 mm".into(),
+        minor_radius: "15 mm".into(),
+        ..Default::default()
     }
 }
 

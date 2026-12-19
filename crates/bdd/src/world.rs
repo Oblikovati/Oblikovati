@@ -24,9 +24,10 @@ pub struct ShellBddState {
     pub body_properties_requested: bool,
     pub body_properties_open: bool,
     pub isolated_profile: bool,
-    /// Object visibility read from the live host just before a checklist toggle, so
-    /// "remains unchanged" steps compare against observed state, not a guess.
+    /// Object visibility captured right before a checklist toggle for "remains unchanged" checks.
     pub object_visibility_before_toggle: Option<oblikovati_api::wire::ObjectVisibilityView>,
+    /// Live cameras captured right before each viewport navigation input, oldest first.
+    pub cameras_before_navigation: Vec<oblikovati_api::wire::CameraView>,
 }
 
 /// 2D and 3D sketch authoring state tracked across sketch BDD steps.
@@ -63,6 +64,8 @@ pub struct AssemblyBddState {
     pub selected_occurrence: Option<String>,
     pub active_dialog: Option<String>,
     pub last_error: Option<String>,
+    /// Occurrence id and placement matrix captured before an action that must not move them.
+    pub recorded_placements: Vec<(u64, [f64; 16])>,
 }
 
 /// Drawing sheet, view, dimension, table, and annotation state tracked across drawing BDD steps.
@@ -197,25 +200,18 @@ impl BddWorld {
     }
 
     /// Resolve a pinned fixture path inside the verified `MCAD-Scenarios` checkout.
-    ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_bdd::BddWorld;
-    /// let world = BddWorld::new();
-    /// let _path = world.pinned_fixture("fixtures/cad/cube.opd");
+    /// let _ = oblikovati_bdd::BddWorld::new().pinned_fixture("fixtures/cad/cube.opd");
     /// ```
     pub fn pinned_fixture(&self, relative: &str) -> Result<PathBuf, String> {
         crate::snapshot::pinned_fixture_path(&self.checkout_root, relative)
     }
 
-    /// Copy a pinned fixture (preserving sibling fixture subdir for multi-file assemblies) into a
-    /// disposable per-scenario temporary directory.
-    ///
+    /// Copy a pinned fixture (preserving sibling fixture subdir for assemblies) into a temp dir.
     /// # Example
     /// ```no_run
-    /// use oblikovati_bdd::BddWorld;
-    /// let mut world = BddWorld::new();
-    /// let _copy = world.copy_pinned_fixture("fixtures/cad/cube.opd").unwrap();
+    /// let _ = oblikovati_bdd::BddWorld::new().copy_pinned_fixture("fixtures/cad/cube.opd");
     /// ```
     pub fn copy_pinned_fixture(&mut self, relative: &str) -> Result<PathBuf, String> {
         let source = self.pinned_fixture(relative)?;

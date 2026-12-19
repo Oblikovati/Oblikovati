@@ -4,7 +4,7 @@
 use crate::steps::advanced_surfacing::eval::blackbox::{
     add_studio_light, assert_camera_valid, assert_model_has_features, assert_model_healthy,
     assert_model_tree_active, assert_studio_visualization_ready, create_studio_appearance,
-    ensure_cv_curve, ensure_live_part, ensure_surface_patch, tap_named_key,
+    ensure_cv_curve, ensure_part_doc, ensure_surface_patch, tap_named_key,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -14,7 +14,7 @@ use oblikovati_api::types::DIRECTIONAL_LIGHT;
     regex = r#"^(?:a scene with distance locators and annotations|distance locators and annotation locators exist)$"#
 )]
 fn given_distance_and_annotation_locators(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I delete locators")]
@@ -109,7 +109,7 @@ fn then_empty_nodes_removed(world: &mut BddWorld) {
 
 #[given("a group containing only an empty child group")]
 fn given_nested_empty_groups(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[then("both groups are removed")]
@@ -150,7 +150,7 @@ fn then_projection_removed_shader_kept(world: &mut BddWorld) {
 
 #[given("an object with a constant-valued animation channel")]
 fn given_constant_anim_channel(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I delete static actions")]

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Wire handlers for `model.{select,selection,clearSelection,deselect}`,
-//! `lighting.addLight`, and `environment.set` served by [`crate::WorkspaceHost`] (#4304).
+//! Wire handlers for `model.{select,selection,clearSelection,deselect}` served by
+//! [`crate::WorkspaceHost`] (#4304).
 
 use super::{decode_wire_arguments, encode_wire_reply};
 use crate::{
@@ -10,20 +10,11 @@ use crate::{
 use oblikovati_api::{Error, wire::*};
 use oblikovati_foundation::DocumentId;
 
-/// Persisted workspace studio lights and lighting environment.
-#[derive(Clone, Debug, Default)]
-pub(crate) struct WorkspaceViewStudioState {
-    pub(crate) lights: Vec<LightInfo>,
-    pub(crate) environment: EnvironmentView,
-}
-
 pub(super) const METHODS: &[&str] = &[
     METHOD_MODEL_SELECT,
     METHOD_MODEL_SELECTION,
     METHOD_MODEL_CLEAR_SELECTION,
     METHOD_MODEL_DESELECT,
-    METHOD_LIGHTING_ADD_LIGHT,
-    METHOD_ENVIRONMENT_SET,
 ];
 
 pub(super) fn try_dispatch(
@@ -36,40 +27,8 @@ pub(super) fn try_dispatch(
         METHOD_MODEL_SELECTION => Some(encode_wire_reply(&selection_snapshot(ws))),
         METHOD_MODEL_CLEAR_SELECTION => Some(model_clear_selection(ws)),
         METHOD_MODEL_DESELECT => Some(model_deselect(ws, request)),
-        METHOD_LIGHTING_ADD_LIGHT => Some(lighting_add_light(ws, request)),
-        METHOD_ENVIRONMENT_SET => Some(environment_set(ws, request)),
         _ => None,
     }
-}
-
-fn lighting_add_light(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
-    let args: AddLightArgs = decode_wire_arguments(METHOD_LIGHTING_ADD_LIGHT, request)?;
-    let light = LightInfo {
-        index: ws.session_scalars.view_studio.lights.len() as i64,
-        light_definition_type: args.definition_type,
-        on: true,
-        intensity: 1.0,
-        ..LightInfo::default()
-    };
-    ws.session_scalars.view_studio.lights.push(light.clone());
-    encode_wire_reply(&light)
-}
-
-fn environment_set(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
-    let args: SetEnvironmentArgs = decode_wire_arguments(METHOD_ENVIRONMENT_SET, request)?;
-    let preset = if args.preset.trim().is_empty() {
-        "studio".to_owned()
-    } else {
-        args.preset.trim().to_owned()
-    };
-    ws.session_scalars.view_studio.environment = EnvironmentView {
-        preset,
-        file_path: String::new(),
-        rotation: args.rotation,
-        intensity: args.intensity,
-        show_image: args.show_image,
-    };
-    encode_wire_reply(&ws.session_scalars.view_studio.environment)
 }
 
 fn model_select(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {

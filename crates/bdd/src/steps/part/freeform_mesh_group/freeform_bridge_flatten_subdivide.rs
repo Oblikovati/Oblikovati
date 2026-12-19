@@ -2,9 +2,12 @@
 //! Black-box Cucumber steps for Freeform Bridge, Flatten, and Subdivide (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        assert_body_valid, assert_text_visible, assert_widget_absent, assert_widget_disabled,
-        assert_widget_visible, click_widget, select_refs, tap_key, type_text,
+    steps::part::{
+        patterns_work_group::ops::{assert_body_valid, select_refs},
+        shared::{
+            assert_panel_closed, assert_text_visible, assert_widget_disabled,
+            assert_widget_visible, click_part_widget, tap_part_key, type_part_text,
+        },
     },
     world::BddWorld,
 };
@@ -12,7 +15,7 @@ use cucumber::{given, then, when};
 
 #[when("the user chooses Bridge")]
 fn ff_bridge_when_chooses_bridge(world: &mut BddWorld) {
-    click_widget(world, "Bridge");
+    click_part_widget(world, "Bridge");
 }
 
 #[then("the dialog shows Side1 and Side2 selectors, Faces 2, and Twists 0,00")]
@@ -29,14 +32,14 @@ fn ff_bridge_then_status_requests_side_1(world: &mut BddWorld) {
 
 #[given("Bridge is open")]
 fn ff_bridge_given_bridge_is_open(world: &mut BddWorld) {
-    click_widget(world, "Bridge");
+    click_part_widget(world, "Bridge");
     assert_widget_visible(world, "Bridge");
 }
 
 #[when("the user selects a face set for Side 1, activates Side 2, and selects another face set")]
 fn ff_bridge_when_selects_both_sides(world: &mut BddWorld) {
     select_refs(world, &["freeform/0/face/0"]);
-    click_widget(world, "Side2");
+    click_part_widget(world, "Side2");
     select_refs(world, &["freeform/0/face/1"]);
 }
 
@@ -58,14 +61,14 @@ fn ff_bridge_given_both_sides_selected_and_valid(world: &mut BddWorld) {
 
 #[when("the user increases Faces from 2 to 3 and clicks OK")]
 fn ff_bridge_when_increases_faces_and_clicks_ok(world: &mut BddWorld) {
-    click_widget(world, "Faces");
-    type_text(world, "3");
-    click_widget(world, "OK");
+    click_part_widget(world, "Faces");
+    type_part_text(world, "3");
+    click_part_widget(world, "OK");
 }
 
 #[then("the dialog closes and the form visibly changes")]
 fn ff_bridge_then_dialog_closes_and_form_visibly_changes(world: &mut BddWorld) {
-    assert_widget_absent(world, "Bridge");
+    assert_panel_closed(world, "Bridge");
 }
 
 #[then("the MCAD Software returns to 3D Model with the changed form visible")]
@@ -80,7 +83,7 @@ fn ff_bridge_given_bridge_reopened_empty(world: &mut BddWorld) {
 
 #[when("the user chooses Flatten")]
 fn ff_flatten_when_chooses_flatten(world: &mut BddWorld) {
-    click_widget(world, "Flatten");
+    click_part_widget(world, "Flatten");
 }
 
 #[then("Auto Fit is selected and OK is disabled")]
@@ -95,7 +98,7 @@ fn ff_flatten_then_status_requests_at_least_four_vertices(world: &mut BddWorld) 
 
 #[given("Flatten is open in Auto Fit mode")]
 fn ff_flatten_given_flatten_open_in_auto_fit(world: &mut BddWorld) {
-    click_widget(world, "Flatten");
+    click_part_widget(world, "Flatten");
     assert_text_visible(world, "Auto Fit");
 }
 
@@ -120,7 +123,7 @@ fn ff_flatten_given_at_least_four_vertices_selected(world: &mut BddWorld) {
 
 #[when("the user chooses Parallel Plane")]
 fn ff_flatten_when_chooses_parallel_plane(world: &mut BddWorld) {
-    click_widget(world, "Parallel Plane");
+    click_part_widget(world, "Parallel Plane");
 }
 
 #[then("the Plane selector is active")]
@@ -145,13 +148,13 @@ fn ff_flatten_then_selected_vertex_preview_changes(world: &mut BddWorld) {
 
 #[given("Flatten is reopened without selected vertices")]
 fn ff_flatten_given_flatten_reopened_without_selected_vertices(world: &mut BddWorld) {
-    click_widget(world, "Flatten");
+    click_part_widget(world, "Flatten");
     assert_widget_visible(world, "Flatten");
 }
 
 #[when("the user chooses Subdivide")]
 fn ff_subdivide_when_user_chooses_subdivide(world: &mut BddWorld) {
-    click_widget(world, "Subdivide");
+    click_part_widget(world, "Subdivide");
 }
 
 #[then("the dialog requests Faces and shows Width 2, Length 2, and Simple mode")]
@@ -162,7 +165,7 @@ fn ff_subdivide_then_subdivide_defaults(world: &mut BddWorld) {
 
 #[given("Subdivide is open with no selected face")]
 fn ff_subdivide_given_subdivide_open_no_face(world: &mut BddWorld) {
-    click_widget(world, "Subdivide");
+    click_part_widget(world, "Subdivide");
     assert_widget_visible(world, "Subdivide");
 }
 
@@ -178,9 +181,9 @@ fn ff_subdivide_then_ok_enabled_and_subdivision_preview_appears(world: &mut BddW
 
 #[when("the user increases Width to 3")]
 fn ff_subdivide_when_user_increases_width_to_3(world: &mut BddWorld) {
-    click_widget(world, "Width");
-    type_text(world, "3");
-    tap_key(world, "Return");
+    click_part_widget(world, "Width");
+    type_part_text(world, "3");
+    tap_part_key(world, "Return");
 }
 
 #[then("Width displays 3")]
@@ -197,7 +200,7 @@ fn ff_subdivide_given_subdivide_open_face_w3_l2(world: &mut BddWorld) {
 
 #[when("the user selects Exact")]
 fn ff_subdivide_when_user_selects_exact(world: &mut BddWorld) {
-    click_widget(world, "Exact");
+    click_part_widget(world, "Exact");
 }
 
 #[then("the displayed subdivision changes")]
@@ -214,12 +217,12 @@ fn ff_subdivide_then_denser_grid_remains_visible_in_freeform(world: &mut BddWorl
 fn ff_subdivide_given_prior_subdivision_accepted(world: &mut BddWorld) {
     ff_subdivide_given_subdivide_open_no_face(world);
     ff_subdivide_when_user_selects_freeform_face(world);
-    click_widget(world, "OK");
+    click_part_widget(world, "OK");
 }
 
 #[given("Subdivide is reopened with another face selected")]
 fn ff_subdivide_given_subdivide_reopened_another_face(world: &mut BddWorld) {
-    click_widget(world, "Subdivide");
+    click_part_widget(world, "Subdivide");
     select_refs(world, &["freeform/0/face/1"]);
 }
 

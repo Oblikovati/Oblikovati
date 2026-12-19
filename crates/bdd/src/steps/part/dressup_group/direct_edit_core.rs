@@ -4,8 +4,8 @@
 use crate::{
     steps::part::shared::{
         assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
-        assert_valid_solid_body, assert_widget_visible, click_part_widget, ensure_live_solid_box,
-        open_part_panel, select_first_body_face, verify_live_viewport,
+        assert_valid_solid_body, assert_widget_checked, assert_widget_visible, click_part_widget,
+        ensure_live_solid_box, open_part_panel, select_first_body_face, verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -39,25 +39,33 @@ fn face_highlighted_and_manipulator_appears(world: &mut BddWorld) {
 #[given("a planar end face is selected in Direct Edit")]
 fn planar_end_face_selected_in_direct_edit(world: &mut BddWorld) {
     ensure_live_solid_box(world);
+    open_part_panel(world, "Part.DirectEdit", "Direct Edit");
+    select_first_body_face(world);
 }
 
 #[when("I choose Size")]
 fn choose_size_mode(world: &mut BddWorld) {
-    click_part_widget(world, "Direct Edit");
+    click_part_widget(world, "Size");
 }
 
 #[then("Size is highlighted and a size manipulator is displayed")]
 fn size_highlighted_and_manipulator_displayed(world: &mut BddWorld) {
+    assert_widget_checked(world, "Size");
     verify_live_viewport(world, "size-highlighted-and-manipulator-display");
 }
 
 #[when("I choose Scale, Rotate, and Delete in turn")]
 fn choose_scale_rotate_delete_in_turn(world: &mut BddWorld) {
-    click_part_widget(world, "Direct Edit");
+    for mode in ["Scale", "Rotate", "Delete"] {
+        click_part_widget(world, mode);
+        assert_widget_checked(world, mode);
+    }
 }
 
 #[then("the corresponding toolbar mode is highlighted")]
 fn corresponding_toolbar_mode_highlighted(world: &mut BddWorld) {
+    // The last mode chosen in turn is Delete; it alone stays highlighted.
+    assert_widget_checked(world, "Delete");
     verify_live_viewport(world, "corresponding-toolbar-mode-highlighted");
 }
 

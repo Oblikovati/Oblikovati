@@ -3,7 +3,7 @@
 //! delegating shared assertions to `shared.rs`.
 
 use crate::{steps::advanced_surfacing::shared, world::BddWorld};
-use oblikovati_api::wire::{ListViewsArgs, ModelHealthArgs, SymmetryGetArgs};
+use oblikovati_api::wire::{FeatureInfo, ListViewsArgs, ModelHealthArgs, SymmetryGetArgs};
 
 /// Assert live symmetry state via `symmetry.get`.
 pub(crate) fn assert_live_symmetry(world: &BddWorld, expected_enabled: bool) {
@@ -146,6 +146,37 @@ pub(crate) fn assert_views_present(world: &BddWorld) {
 /// Assert that live `transactions.state` and `status.text` are queryable.
 pub(crate) fn assert_transaction_and_status_live(world: &BddWorld) {
     let client = world.client().expect("wire client");
-    let _tx = client.transactions().state().expect("transactions.state");
-    let _st = client.status().text().expect("status.text");
+    client.transactions().state().expect("transactions.state");
+    client.status().text().expect("status.text");
+}
+
+/// Assert that live `transaction.state` has nothing to redo, so the Redo command is disabled.
+pub(crate) fn assert_redo_disabled(world: &BddWorld) {
+    let state = world
+        .client()
+        .expect("wire client")
+        .transactions()
+        .state()
+        .expect("transactions.state");
+    assert!(
+        !state.can_redo,
+        "expected Redo disabled (canRedo=false), got canRedo=true with next redo {:?}",
+        state.next_redo
+    );
+}
+
+/// Return the first live `model.tree` feature whose health reports a build failure; a failed
+/// feature stays in the tree (it is not deleted) and carries a non-empty health reason.
+pub(crate) fn failed_feature(world: &BddWorld) -> FeatureInfo {
+    let features = shared::list_model_features(world);
+    if let Some(failed) = features.iter().find(|f| !f.health.is_empty()) {
+        return failed.clone();
+    }
+    let healths: Vec<(&str, &str)> = features
+        .iter()
+        .map(|f| (f.name.as_str(), f.health.as_str()))
+        .collect();
+    panic!(
+        "expected a feature marked failed to build in model.tree, got (name, health) {healths:?}"
+    );
 }

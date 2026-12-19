@@ -3,7 +3,7 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_healthy, assert_model_tree_active, assert_selection_count, click_ui,
-    ensure_cv_curve, ensure_live_part, ensure_surface_patch,
+    ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -15,7 +15,7 @@ fn given_group_two_surfaces(world: &mut BddWorld) {
 
 #[given("all object type filters are off")]
 fn given_all_filters_off(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("a selection set containing three surfaces")]
@@ -45,7 +45,7 @@ fn given_templated_and_normal(world: &mut BddWorld) {
 
 #[given("a referenced file is loaded")]
 fn given_referenced_file_loaded(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("a referenced surface picked at Object level")]
@@ -55,13 +55,13 @@ fn given_referenced_surface_picked(world: &mut BddWorld) {
 
 #[given(regex = r"^(a distance locator|a distance locator is present)$")]
 fn given_distance_locator(world: &mut BddWorld, arg1: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!arg1.is_empty(), "expected non-empty step parameter");
 }
 
 #[given(regex = r"^(a point cloud is loaded|a sparse point cloud)$")]
 fn given_point_cloud(world: &mut BddWorld, arg1: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!arg1.is_empty(), "expected non-empty step parameter");
 }
 

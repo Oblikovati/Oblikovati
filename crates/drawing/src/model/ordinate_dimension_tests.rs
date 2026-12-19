@@ -101,3 +101,13 @@ fn ordinate_set_signed_formatting_and_direction_reversal() {
     assert_eq!(neg_side.format(&style), "-15.00");
     assert_eq!(origin_zero.format(&style), "0.00");
 }
+
+#[test]
+fn unit_string_suffix_follows_the_style_unit_and_toggle() {
+    let mut style = DrawingDimensionStyle::for_standard(DRAFTING_ISO);
+    assert_eq!(style.unit_string_suffix(), "");
+    style.unit_string = true;
+    assert_eq!(style.unit_string_suffix(), " mm");
+    style.linear_unit = crate::model::dimension_style::DrawingLinearUnit::Inches;
+    assert_eq!(style.unit_string_suffix(), " in");
+}

@@ -32,6 +32,8 @@ pub mod world;
 mod world_widgets;
 
 #[cfg(test)]
+mod a11y_tests;
+#[cfg(test)]
 mod report_tests;
 #[cfg(test)]
 mod unit_tests;
@@ -221,7 +223,6 @@ fn selected_ported_targets(
         .filter(|s| !s.trim().is_empty())
         .map(str::to_ascii_lowercase);
     if area.runs_full_area()
-        || matches!(area, BddArea::Application | BddArea::Sketch)
         || area.ported_scenarios().is_empty()
         || (area == BddArea::AdvancedSurfacing && area_dir.is_file())
     {

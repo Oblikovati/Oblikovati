@@ -156,24 +156,9 @@ fn given_create_rigid_top_corners(world: &mut BddWorld) {
     regex = r#"^the user creates a (Rigid|Rotational|Slider|Cylindrical|Planar|Ball) joint(?: with (?:a 0 mm|zero) gap)? between the movable second occurrence and the grounded first occurrence( and names it "Capture Cylindrical"| and sets its gap to (minus )?5 mm(?:, and zooms to both components)?|, sets its gap to 5 mm, and zooms to both components| and enables (Lock|Protect))?$"#
 )]
 fn given_create_typed_joint(world: &mut BddWorld, kind_name: String, suffix: String) {
-    let gap = if suffix.contains("minus 5 mm") {
-        -5.0
-    } else if suffix.contains("5 mm") {
-        5.0
-    } else {
-        0.0
-    };
-    let joint = add_joint_wire(world, &kind_name, gap);
+    let joint = add_joint_wire(world, &kind_name, typed_joint_gap(&suffix));
     if suffix.contains("Capture Cylindrical") {
-        super::open_edit_joint(world);
-        super::ensure_edit_joint_origins(world);
-        replace_field_text(world, "Name", "Capture Cylindrical");
-        super::fast_click(world, "OK");
-        wait_for_widget(world, "Capture Cylindrical");
-        world
-            .assembly
-            .relationship_names
-            .push("Capture Cylindrical".into());
+        rename_latest_joint_capture_cylindrical(world);
     }
     if suffix.contains("enables Lock") || suffix.contains("enables Protect") {
         let locked = suffix.contains("enables Lock");
@@ -187,6 +172,30 @@ fn given_create_typed_joint(world: &mut BddWorld, kind_name: String, suffix: Str
             },
         );
     }
+}
+
+/// Reads the requested gap (mm) from the typed-joint step suffix; no gap phrase means 0.
+fn typed_joint_gap(suffix: &str) -> f64 {
+    if suffix.contains("minus 5 mm") {
+        -5.0
+    } else if suffix.contains("5 mm") {
+        5.0
+    } else {
+        0.0
+    }
+}
+
+/// Renames the latest joint through Edit Joint so the browser shows "Capture Cylindrical".
+fn rename_latest_joint_capture_cylindrical(world: &mut BddWorld) {
+    super::open_edit_joint(world);
+    super::ensure_edit_joint_origins(world);
+    replace_field_text(world, "Name", "Capture Cylindrical");
+    super::fast_click(world, "OK");
+    wait_for_widget(world, "Capture Cylindrical");
+    world
+        .assembly
+        .relationship_names
+        .push("Capture Cylindrical".into());
 }
 
 #[given(
@@ -410,48 +419,59 @@ fn parse_positions(txt: &str) -> (Option<f64>, Option<f64>) {
 )]
 fn given_configure_joint_limits_and_flags(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     let txt = step.value.as_str();
-    if txt.contains("sets Drive End to 20 mm in a prior Drive session") {
-        open_drive_joint(world);
-        replace_field_text(world, "End", "20 mm");
-        return;
-    }
-    if txt.contains("Angle limits") {
-        crate::steps::assembly::assembly_constraint_dialog::steps_given_extra::apply_angle_limits_gui(
-            world, None, "10 deg", "10 deg", false,
-        );
-        return;
-    }
-    if txt.contains("enables Angular Start and End at 0 degrees") {
-        super::open_edit_joint(world);
-        super::ensure_edit_joint_origins(world);
-        click_widget_live(world, "Limits");
-        click_widget_live(world, "Start");
-        click_widget_live(world, "OK");
+    if apply_limit_step_through_gui(world, txt) {
         return;
     }
     let joint = latest_joint(world);
-    let mut limits = joint.limits.map(|b| *b).unwrap_or_default();
-    parse_angular_limits(txt, &mut limits);
-    parse_linear_limits(txt, &mut limits);
-    update_joint_limits_wire(world, limits);
+    update_limits_from_step(world, txt, joint.limits.map(|b| *b).unwrap_or_default());
     let (ang, lin) = parse_positions(txt);
-    let locked = txt
-        .contains("enables Lock")
-        .then_some(true)
-        .or(txt.contains("clears Lock").then_some(false));
-    let protected = txt
-        .contains("enables Protect")
-        .then_some(true)
-        .or(txt.contains("clears Protect").then_some(false));
     update_joint_state_wire(
         world,
         SetJointStateArgs {
             id: joint.id,
             linear_position: lin.map(Box::new),
             angular_position: ang.map(Box::new),
-            locked: locked.map(Box::new),
-            protected: protected.map(Box::new),
+            locked: parse_flag_toggle(txt, "enables Lock", "clears Lock").map(Box::new),
+            protected: parse_flag_toggle(txt, "enables Protect", "clears Protect").map(Box::new),
             ..Default::default()
         },
     );
+}
+
+/// Applies the step's angular and linear limit phrases on top of the joint's current limits.
+fn update_limits_from_step(world: &mut BddWorld, txt: &str, mut limits: JointLimits) {
+    parse_angular_limits(txt, &mut limits);
+    parse_linear_limits(txt, &mut limits);
+    update_joint_limits_wire(world, limits);
+}
+
+/// Drives the step phrases that must go through the live dialogs; true when one matched.
+fn apply_limit_step_through_gui(world: &mut BddWorld, txt: &str) -> bool {
+    if txt.contains("sets Drive End to 20 mm in a prior Drive session") {
+        open_drive_joint(world);
+        replace_field_text(world, "End", "20 mm");
+        return true;
+    }
+    if txt.contains("Angle limits") {
+        crate::steps::assembly::assembly_constraint_dialog::steps_given_extra::apply_angle_limits_gui(
+            world, None, "10 deg", "10 deg", false,
+        );
+        return true;
+    }
+    if !txt.contains("enables Angular Start and End at 0 degrees") {
+        return false;
+    }
+    super::open_edit_joint(world);
+    super::ensure_edit_joint_origins(world);
+    click_widget_live(world, "Limits");
+    click_widget_live(world, "Start");
+    click_widget_live(world, "OK");
+    true
+}
+
+/// Some(true) when the step enables the flag, Some(false) when it clears it, else None.
+fn parse_flag_toggle(txt: &str, enable: &str, clear: &str) -> Option<bool> {
+    txt.contains(enable)
+        .then_some(true)
+        .or(txt.contains(clear).then_some(false))
 }

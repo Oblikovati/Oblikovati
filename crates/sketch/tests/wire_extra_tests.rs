@@ -4,68 +4,11 @@
 //! dispatched by [`oblikovati_sketch::SketchToolSlice::dispatch_extra_wire`].
 
 use oblikovati_api::wire::*;
-use oblikovati_foundation::{DocumentGuid, RecipeIdAllocator, UnitsOfMeasure};
-use oblikovati_sketch::{
-    DocumentSketchId, DocumentSketches, Sketch2D, SketchEntityId, SketchPlane, SketchToolSlice,
-    SketchWireSession,
-};
+use oblikovati_sketch::{SketchPlane, SketchToolSlice};
 
-struct Harness {
-    sketches: DocumentSketches,
-    alloc: RecipeIdAllocator,
-    guid: DocumentGuid,
-    units: UnitsOfMeasure,
-    session: SketchWireSession,
-    sketch_id: DocumentSketchId,
-}
+mod wire_harness;
 
-impl Harness {
-    fn new() -> Self {
-        let mut sketches = DocumentSketches::default();
-        let mut alloc = RecipeIdAllocator::default();
-        let mut geom = Sketch2D::default();
-        let p0 = SketchEntityId(alloc.allocate().expect("p0"));
-        let p1 = SketchEntityId(alloc.allocate().expect("p1"));
-        let l0 = SketchEntityId(alloc.allocate().expect("l0"));
-        geom.add_point(p0, [0.0, 0.0]).expect("add p0");
-        geom.add_point(p1, [10.0, 0.0]).expect("add p1");
-        geom.add_line(l0, [p0, p1]).expect("add line");
-        let sketch_id = DocumentSketchId(alloc.allocate().expect("sk"));
-        sketches
-            .add(sketch_id, "Sketch1", SketchPlane::xy(), geom)
-            .expect("add sketch");
-        Self {
-            sketches,
-            alloc,
-            guid: "4f424c4b-5654-4000-8000-000000000001"
-                .parse()
-                .expect("guid"),
-            units: UnitsOfMeasure::default(),
-            session: SketchWireSession::default(),
-            sketch_id,
-        }
-    }
-
-    fn call<Req: serde::Serialize, Res: serde::de::DeserializeOwned>(
-        &mut self,
-        method: &str,
-        req: &Req,
-    ) -> Res {
-        let bytes = serde_json::to_vec(req).expect("encode req");
-        let raw = SketchToolSlice::dispatch_extra_wire(
-            &mut self.sketches,
-            &mut self.alloc,
-            self.guid,
-            self.units.clone(),
-            &mut self.session,
-            method,
-            &bytes,
-        )
-        .expect("method dispatched")
-        .unwrap_or_else(|e| panic!("method {method} failed: {e}"));
-        serde_json::from_slice(&raw).expect("decode res")
-    }
-}
+use wire_harness::{Harness, add_empty_test_sketch, call_raw_err, seed_arc_entity};
 
 #[test]
 fn extra_wire_catalog_contains_all_60_methods_with_no_duplicates() {
@@ -309,6 +252,7 @@ fn project_geometry_projects_circles_arcs_ellipses_and_splines() {
         },
     );
     assert_eq!(res_xy.created.as_deref().map(<[_]>::len), Some(4));
+    assert!(res_xy.healthy, "every reference projected geometry");
     let res_xz: ProjectGeometryResult = h.call(
         METHOD_SKETCH_PROJECT,
         &ProjectGeometryArgs {
@@ -318,14 +262,6 @@ fn project_geometry_projects_circles_arcs_ellipses_and_splines() {
         },
     );
     assert_eq!(res_xz.created.as_deref().map(<[_]>::len), Some(4));
-}
-
-fn add_empty_test_sketch(h: &mut Harness, name: &str, plane: SketchPlane) -> i64 {
-    let id = DocumentSketchId(h.alloc.allocate().expect("sk id"));
-    h.sketches
-        .add(id, name, plane, Sketch2D::default())
-        .expect("add sketch");
-    id.0 as i64
 }
 
 fn seed_rich_curves_for_projection(h: &mut Harness, sk: i64) -> Vec<u64> {
@@ -343,24 +279,6 @@ fn seed_rich_curves_for_projection(h: &mut Harness, sk: i64) -> Vec<u64> {
     let e = seed_ellipse_entity(h, sk);
     let s = seed_spline_entity(h, sk);
     vec![c.entity_id, a, e, s]
-}
-
-fn seed_arc_entity(h: &mut Harness, sk: i64) -> u64 {
-    let res: AddSketchEntityResult = h.call(
-        METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY,
-        &AddSketchEntityArgs {
-            sketch_index: sk,
-            kind: "arc".into(),
-            points: Some(vec![
-                Some(vec![0.0, 0.0]),
-                Some(vec![2.0, 0.0]),
-                Some(vec![0.0, 2.0]),
-            ]),
-            ccw: true,
-            ..Default::default()
-        },
-    );
-    res.entity_id
 }
 
 fn seed_ellipse_entity(h: &mut Harness, sk: i64) -> u64 {
@@ -470,20 +388,4 @@ fn assert_ascii_dxf_import(h: &mut Harness, dir: &std::path::Path) {
         },
     );
     assert!(res.entity_count >= 5, "got count {}", res.entity_count);
-}
-
-fn call_raw_err<Req: serde::Serialize>(h: &mut Harness, method: &str, req: &Req) -> String {
-    let bytes = serde_json::to_vec(req).expect("encode");
-    SketchToolSlice::dispatch_extra_wire(
-        &mut h.sketches,
-        &mut h.alloc,
-        h.guid,
-        h.units.clone(),
-        &mut h.session,
-        method,
-        &bytes,
-    )
-    .expect("dispatched")
-    .expect_err("expected error")
-    .0
 }

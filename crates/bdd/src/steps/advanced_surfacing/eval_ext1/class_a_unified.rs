@@ -4,14 +4,14 @@
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_display_state_valid, assert_model_has_features, assert_model_healthy,
     assert_model_tree_active, assert_workspace_panels_ready, double_click_ui, ensure_cv_curve,
-    ensure_live_part, ensure_surface_patch, rebuild_live_document, set_normal_debug, tap_named_key,
+    ensure_part_doc, ensure_surface_patch, rebuild_live_document, set_normal_debug, tap_named_key,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("a part document is open with no pre-selected geometry")]
 fn given_part_open_no_preselection(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[then("its dockable Properties panel opens with focus on the first required Selector Slot")]
@@ -35,7 +35,7 @@ fn then_no_demo_defaults_or_synthetic_dims(world: &mut BddWorld) {
     regex = r#"^a named parameter "([A-Za-z0-9_]+) = ([^"]+)" in the part's Parameters table$"#
 )]
 fn given_named_parameter(world: &mut BddWorld, name: String, expr: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!name.is_empty(), "expected non-empty step parameter");
     assert!(!expr.is_empty(), "expected non-empty step parameter");
 }

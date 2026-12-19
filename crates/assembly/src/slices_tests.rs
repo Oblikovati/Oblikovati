@@ -350,3 +350,82 @@ fn wire_joint_origin_drive_preview_and_constraint_solve_update_state() {
     let after_z = doc.find_occurrence(b).unwrap().placement().unwrap().cells[11];
     assert!((after_z - (before_z - 5.0)).abs() < 1e-9);
 }
+
+/// The split box-extent and sketch-operation validators must keep refusing bad
+/// input with the offending value in the message (PR #4370 review).
+#[test]
+fn assembly_feature_add_rejects_bad_box_axis_and_sketch_inputs_with_values() {
+    use oblikovati_api::wire::{
+        METHOD_ASSEMBLY_FEATURES_ADD, METHOD_ASSEMBLY_FEATURES_ADD_EXTRUDE,
+    };
+    let mut doc = AssemblyDocument::new(DocumentId::new(64).unwrap(), "FeatureValidation");
+    let flat_box = r#"{"toolMin":[0,0,5],"toolMax":[10,10,5],"operation":"cut"}"#;
+    let err = AssemblyCommandSlice::dispatch_wire(&mut doc, METHOD_ASSEMBLY_FEATURES_ADD, flat_box)
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("toolMax[2] > toolMin[2], got 5 <= 5"), "{err}");
+    let bad_op = r#"{"sketchIndex":0,"profileIndex":0,"distance":1,"operation":"weld"}"#;
+    let err =
+        AssemblyCommandSlice::dispatch_wire(&mut doc, METHOD_ASSEMBLY_FEATURES_ADD_EXTRUDE, bad_op)
+            .unwrap_err()
+            .to_string();
+    assert!(err.contains("got \"weld\""), "{err}");
+    let bad_profile = r#"{"sketchIndex":0,"profileIndex":-1,"distance":1,"operation":"cut"}"#;
+    let err = AssemblyCommandSlice::dispatch_wire(
+        &mut doc,
+        METHOD_ASSEMBLY_FEATURES_ADD_EXTRUDE,
+        bad_profile,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(err.contains("got (0, -1)"), "{err}");
+}
+
+/// Feature scalar edits and derive/shrinkwrap source checks after their
+/// helpers were split out (PR #4370 review); messages keep the offending value.
+#[test]
+fn assembly_feature_edit_and_derive_sources_reject_bad_values_with_values() {
+    use oblikovati_api::wire::{
+        METHOD_ASSEMBLY_DERIVE_CREATE, METHOD_ASSEMBLY_FEATURES_ADD, METHOD_ASSEMBLY_FEATURES_EDIT,
+        METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
+    };
+    let mut doc = AssemblyDocument::new(DocumentId::new(65).unwrap(), "FeatureEdit");
+    let add = r#"{"toolMin":[0,0,0],"toolMax":[10,10,10],"operation":"cut"}"#;
+    AssemblyCommandSlice::dispatch_wire(&mut doc, METHOD_ASSEMBLY_FEATURES_ADD, add).unwrap();
+    let id = doc.wire_state().features[0].id;
+    let bad = format!(r#"{{"id":{id},"scalars":[{{"index":0,"value":"abc"}}]}}"#);
+    let err = AssemblyCommandSlice::dispatch_wire(&mut doc, METHOD_ASSEMBLY_FEATURES_EDIT, &bad)
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains(r#"got "abc""#), "{err}");
+    let good = format!(r#"{{"id":{id},"scalars":[{{"index":0,"value":"7"}}]}}"#);
+    AssemblyCommandSlice::dispatch_wire(&mut doc, METHOD_ASSEMBLY_FEATURES_EDIT, &good).unwrap();
+    let width = doc.wire_state().features[0].scalars.as_ref().unwrap()[0].value;
+    assert_eq!(width, 7.0);
+    for method in [
+        METHOD_ASSEMBLY_DERIVE_CREATE,
+        METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
+    ] {
+        let err = AssemblyCommandSlice::dispatch_wire(&mut doc, method, r#"{"source":0}"#)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("non-zero source document id, got 0"),
+            "{method}: {err}"
+        );
+    }
+}
+
+/// Pattern listing and unknown read-only methods after the query helpers split.
+#[test]
+fn assembly_pattern_list_query_and_unknown_query_method_name_the_method() {
+    use oblikovati_api::wire::METHOD_ASSEMBLY_PATTERN_LIST;
+    let doc = AssemblyDocument::new(DocumentId::new(66).unwrap(), "Queries");
+    let listed =
+        AssemblyCommandSlice::dispatch_query(&doc, METHOD_ASSEMBLY_PATTERN_LIST, "{}").unwrap();
+    assert_eq!(listed, r#"{"patterns":[]}"#);
+    let err = AssemblyCommandSlice::dispatch_query(&doc, "assembly.bogus", "{}")
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains(r#"got "assembly.bogus""#), "{err}");
+}

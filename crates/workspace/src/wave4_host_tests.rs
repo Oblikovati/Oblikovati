@@ -6,11 +6,12 @@ use crate::{Workspace, WorkspaceHost};
 use oblikovati_api::{
     client::Caller,
     wire::{
-        METHOD_DOCUMENTS_CREATE, METHOD_ENVIRONMENT_SET, METHOD_FEATURES_ADD,
-        METHOD_FEATURES_RENAME, METHOD_FREEFORM_GET_CAGE, METHOD_FREEFORM_MOVE_VERTICES,
-        METHOD_FREEFORM_SET_LEVEL, METHOD_LIGHTING_ADD_LIGHT, METHOD_MODEL_SELECT,
-        METHOD_MODEL_TREE, METHOD_VIEWS_ACTIVATE, METHOD_VIEWS_CAPTURE_NAMED, METHOD_VIEWS_CLOSE,
-        METHOD_VIEWS_LIST, METHOD_VIEWS_RENAME, featureargs,
+        METHOD_DOCUMENTS_CREATE, METHOD_ENVIRONMENT_GET, METHOD_ENVIRONMENT_SET,
+        METHOD_FEATURES_ADD, METHOD_FEATURES_RENAME, METHOD_FREEFORM_GET_CAGE,
+        METHOD_FREEFORM_MOVE_VERTICES, METHOD_FREEFORM_SET_LEVEL, METHOD_LIGHTING_ADD_LIGHT,
+        METHOD_LIGHTING_LIST_LIGHTS, METHOD_MODEL_SELECT, METHOD_MODEL_TREE, METHOD_VIEWS_ACTIVATE,
+        METHOD_VIEWS_CAPTURE_NAMED, METHOD_VIEWS_CLOSE, METHOD_VIEWS_LIST, METHOD_VIEWS_RENAME,
+        featureargs,
     },
 };
 use oblikovati_command_core::ToolLaunchMode;
@@ -105,10 +106,30 @@ fn verify_lights_and_env(ws: &mut Workspace<MemoryDocumentFiles>, guids: &mut Wa
     let env_req = json!({ "preset": "dark", "intensity": 0.75 });
     let env = call_ws(ws, guids, METHOD_ENVIRONMENT_SET, env_req);
     assert_eq!(env["preset"].as_str(), Some("dark"));
+    assert_eq!(ws.state.studio_lighting.environment.intensity, 0.75);
+    let listed = call_ws(ws, guids, METHOD_LIGHTING_LIST_LIGHTS, json!({}));
     assert_eq!(
-        ws.state.session_scalars.view_studio.environment.intensity,
-        0.75
+        listed["lights"].as_array().map(Vec::len),
+        Some(2),
+        "{listed}"
     );
+    let read_env = call_ws(ws, guids, METHOD_ENVIRONMENT_GET, json!({}));
+    assert_eq!(read_env, env);
+}
+
+/// Regression for PR #4372 review: the lighting read endpoints mirror their write endpoints.
+#[test]
+fn environment_get_defaults_to_studio_and_lights_start_empty() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = Wave4Guids::default();
+    let env = call_ws(&mut ws, &mut guids, METHOD_ENVIRONMENT_GET, json!({}));
+    assert_eq!(env["preset"].as_str(), Some("studio"), "{env}");
+    assert_eq!(env["intensity"].as_f64(), Some(1.0), "{env}");
+    let listed = call_ws(&mut ws, &mut guids, METHOD_LIGHTING_LIST_LIGHTS, json!({}));
+    assert_eq!(listed["lights"], json!([]), "{listed}");
+    let blank = json!({ "preset": "  ", "intensity": 0.5 });
+    let set = call_ws(&mut ws, &mut guids, METHOD_ENVIRONMENT_SET, blank);
+    assert_eq!(set["preset"].as_str(), Some("studio"), "{set}");
 }
 
 fn verify_additive_selection(ws: &mut Workspace<MemoryDocumentFiles>, guids: &mut Wave4Guids) {
@@ -202,4 +223,50 @@ fn stitch_standalone_panel_tool_commits_adjacent_surfaces_in_repl() {
     assert_eq!(spec.command_id, "Surface.Stitch");
     let msg = ws.commit_active_tool(false).expect("commit Surface.Stitch");
     assert!(msg.contains("Stitch Surface"), "{msg}");
+}
+
+fn flip_toggle() -> oblikovati_command_core::PanelControlSpec {
+    oblikovati_command_core::PanelControlSpec::Toggle {
+        id: "flip".into(),
+        label: "Flip".into(),
+        checked: false,
+    }
+}
+
+#[test]
+fn scalar_create_arg_prefers_the_edited_value_over_the_spec_default() {
+    use crate::workspace_tool_commit::scalar_create_arg;
+    use oblikovati_command_core::{PanelControlSpec, PanelValue};
+    let mut values = std::collections::BTreeMap::new();
+    assert_eq!(
+        scalar_create_arg(&flip_toggle(), &values),
+        Some(("flip", json!(false)))
+    );
+    values.insert("flip".to_owned(), PanelValue::Toggle(true));
+    assert_eq!(
+        scalar_create_arg(&flip_toggle(), &values),
+        Some(("flip", json!(true)))
+    );
+    let text = PanelControlSpec::TextInput {
+        id: "name".into(),
+        label: "Name".into(),
+        value: "Srf1".into(),
+        required: false,
+    };
+    assert_eq!(
+        scalar_create_arg(&text, &values),
+        Some(("name", json!("Srf1")))
+    );
+    let choice = PanelControlSpec::EnumChoice {
+        id: "mode".into(),
+        label: "Mode".into(),
+        options: vec!["a".into(), "b".into()],
+        selected: "a".into(),
+        radio: false,
+    };
+    values.insert("mode".to_owned(), PanelValue::Choice("b".into()));
+    assert_eq!(
+        scalar_create_arg(&choice, &values),
+        Some(("mode", json!("b")))
+    );
 }

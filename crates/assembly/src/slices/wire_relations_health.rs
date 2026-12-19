@@ -224,8 +224,8 @@ fn wire_constraint_to_recipe(
     doc: &AssemblyDocument,
     c: &AssemblyConstraintInfo,
 ) -> AssemblyRelationshipRecipe {
-    let kind = parse_constraint_kind(&c.type_);
-    let solution = parse_constraint_solution(kind, &c.solution);
+    let kind = AssemblyRelationshipKind::from_constraint_type_name(&c.type_);
+    let solution = kind.solution_index(&c.solution);
     let plane = resolve_plane_label(&c.a.entity);
     let references = vec![wire_geom_ref(doc, &c.a), wire_geom_ref(doc, &c.b)];
     AssemblyRelationshipRecipe {
@@ -262,10 +262,11 @@ fn resolve_plane_label(raw: &str) -> String {
 }
 
 fn map_assembly_entity(raw: &str) -> AssemblyConstraintRef {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "x" | "x axis" => AssemblyConstraintRef::AssemblyOriginAxis("X Axis".into()),
-        "y" | "y axis" => AssemblyConstraintRef::AssemblyOriginAxis("Y Axis".into()),
-        "z" | "z axis" => AssemblyConstraintRef::AssemblyOriginAxis("Z Axis".into()),
+    let lower = raw.trim().to_ascii_lowercase();
+    if let Some(axis) = origin_axis_label(&lower) {
+        return AssemblyConstraintRef::AssemblyOriginAxis(axis);
+    }
+    match lower.as_str() {
         "center point" | "origin" => AssemblyConstraintRef::AssemblyOriginCenterPoint,
         _ => AssemblyConstraintRef::AssemblyOriginPlane(resolve_plane_label(raw)),
     }
@@ -274,14 +275,7 @@ fn map_assembly_entity(raw: &str) -> AssemblyConstraintRef {
 fn map_occurrence_entity(occurrence: String, raw: &str) -> AssemblyConstraintRef {
     let trimmed = raw.trim();
     let lower = trimmed.to_ascii_lowercase();
-    if matches!(
-        lower.as_str(),
-        "x" | "x axis" | "y" | "y axis" | "z" | "z axis"
-    ) {
-        let axis = format!(
-            "{} Axis",
-            trimmed.chars().next().unwrap_or('X').to_ascii_uppercase()
-        );
+    if let Some(axis) = origin_axis_label(&lower) {
         return AssemblyConstraintRef::OccurrenceOriginAxis { occurrence, axis };
     }
     if matches!(lower.as_str(), "center point" | "origin") {
@@ -293,6 +287,16 @@ fn map_occurrence_entity(occurrence: String, raw: &str) -> AssemblyConstraintRef
     AssemblyConstraintRef::OccurrenceOriginPlane {
         occurrence,
         plane: resolve_plane_label(trimmed),
+    }
+}
+
+/// Origin axis label (`"X Axis"`) for a lower-case axis entity name, if it is one.
+fn origin_axis_label(lower: &str) -> Option<String> {
+    match lower {
+        "x" | "x axis" => Some("X Axis".into()),
+        "y" | "y axis" => Some("Y Axis".into()),
+        "z" | "z axis" => Some("Z Axis".into()),
+        _ => None,
     }
 }
 
@@ -318,30 +322,6 @@ fn map_occurrence_face(occurrence: String, face_id: &str, lower: &str) -> Assemb
     }
 }
 
-fn parse_constraint_kind(kind: &str) -> AssemblyRelationshipKind {
-    match kind.to_ascii_lowercase().as_str() {
-        "mate" => AssemblyRelationshipKind::Mate,
-        "angle" => AssemblyRelationshipKind::Angle,
-        "tangent" => AssemblyRelationshipKind::Tangent,
-        "insert" => AssemblyRelationshipKind::Insert,
-        "symmetry" => AssemblyRelationshipKind::Symmetry,
-        "rotaterotate" | "rotation" => AssemblyRelationshipKind::Rotation,
-        "rotatetranslate" => AssemblyRelationshipKind::RotationTranslation,
-        "transitional" => AssemblyRelationshipKind::Transitional,
-        _ => AssemblyRelationshipKind::Flush,
-    }
-}
-
-fn parse_constraint_solution(kind: AssemblyRelationshipKind, sol: &str) -> u8 {
-    match (kind, sol.to_ascii_lowercase().as_str()) {
-        (AssemblyRelationshipKind::Angle, "undirected") => 1,
-        (AssemblyRelationshipKind::Angle, "explicit" | "explicit_reference") => 2,
-        (AssemblyRelationshipKind::Tangent, "outside") => 1,
-        (AssemblyRelationshipKind::Insert | AssemblyRelationshipKind::Mate, "aligned") => 1,
-        _ => 0,
-    }
-}
-
 fn apply_constraint_healths(constraints: &mut [AssemblyConstraintInfo], healths: &[(u64, &str)]) {
     for &(id, status) in healths {
         if let Some(c) = constraints.iter_mut().find(|c| c.id == id) {
@@ -349,3 +329,7 @@ fn apply_constraint_healths(constraints: &mut [AssemblyConstraintInfo], healths:
         }
     }
 }
+
+#[cfg(test)]
+#[path = "wire_relations_health_tests.rs"]
+mod tests;

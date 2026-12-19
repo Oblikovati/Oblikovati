@@ -2,10 +2,14 @@
 //! Black-box Cucumber steps for Work Plane creation and editing (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        assert_body_count_at_least, assert_text_visible, assert_widget_absent,
-        assert_widget_visible, create_work_plane, exec_cmd, select_refs, tap_key, type_text,
-        work_plane_count,
+    steps::part::{
+        patterns_work_group::ops::{
+            assert_body_count_at_least, create_work_plane, select_refs, work_plane_count,
+        },
+        shared::{
+            assert_panel_closed, assert_text_visible, assert_widget_visible, execute_part_command,
+            tap_part_key, type_part_text,
+        },
     },
     world::BddWorld,
 };
@@ -19,7 +23,7 @@ fn rectangular_solid_has_top_face(world: &mut BddWorld) {
 
 #[when("the user chooses Offset from Plane and selects that face")]
 fn choose_offset_and_select_top_face(world: &mut BddWorld) {
-    exec_cmd(world, "Part.WorkPlane");
+    execute_part_command(world, "Part.WorkPlane");
     select_refs(world, &["body/0/face/0"]);
 }
 
@@ -30,8 +34,8 @@ fn distance_field_and_plane_preview_appear(world: &mut BddWorld) {
 
 #[when("the user enters 5 mm and presses Enter")]
 fn enter_5_mm_and_press_enter(world: &mut BddWorld) {
-    type_text(world, "5 mm");
-    tap_key(world, "Return");
+    type_part_text(world, "5 mm");
+    tap_part_key(world, "Return");
 }
 
 #[then("Work Plane1 appears in the model browser")]
@@ -46,7 +50,7 @@ fn create_offset_work_plane_5mm(world: &mut BddWorld) {
 
 #[when("the user chooses Midplane between Two Planes")]
 fn choose_midplane_between_two_planes(world: &mut BddWorld) {
-    exec_cmd(world, "Part.WorkPlane");
+    execute_part_command(world, "Part.WorkPlane");
 }
 
 #[when("the user selects the work plane and the planar face")]
@@ -69,7 +73,7 @@ fn second_work_plane_appears(world: &mut BddWorld) {
 
 #[given("the user chooses Offset from Plane")]
 fn given_choose_offset_from_plane(world: &mut BddWorld) {
-    exec_cmd(world, "Part.WorkPlane");
+    execute_part_command(world, "Part.WorkPlane");
 }
 
 #[given("the command is waiting for a planar face")]
@@ -79,7 +83,7 @@ fn command_waiting_for_planar_face(world: &mut BddWorld) {
 
 #[then("the MCAD Software returns to the ready state without creating another plane")]
 fn returns_to_ready_without_plane(world: &mut BddWorld) {
-    assert_widget_absent(world, "Work Plane");
+    assert_panel_closed(world, "Work Plane");
 }
 
 #[given("three non-collinear vertices on the rectangular solid are selectable")]
@@ -89,7 +93,7 @@ fn three_vertices_selectable(world: &mut BddWorld) {
 
 #[when("the user chooses Three Points and selects the three vertices")]
 fn choose_three_points_and_select_vertices(world: &mut BddWorld) {
-    exec_cmd(world, "Part.WorkPlane");
+    execute_part_command(world, "Part.WorkPlane");
     select_refs(
         world,
         &["body/0/vertex/0", "body/0/vertex/1", "body/0/vertex/2"],
@@ -108,7 +112,7 @@ fn origin_plane_and_vertex_selectable(world: &mut BddWorld) {
 
 #[when("the user chooses Parallel to Plane through Point")]
 fn choose_parallel_to_plane_through_point(world: &mut BddWorld) {
-    exec_cmd(world, "Part.WorkPlane");
+    execute_part_command(world, "Part.WorkPlane");
 }
 
 #[when("the user selects the origin plane and the vertex")]
@@ -123,7 +127,7 @@ fn origin_axis_and_vertex_selectable(world: &mut BddWorld) {
 
 #[when("the user chooses Normal to Axis through Point")]
 fn choose_normal_to_axis_through_point(world: &mut BddWorld) {
-    exec_cmd(world, "Part.WorkPlane");
+    execute_part_command(world, "Part.WorkPlane");
 }
 
 #[when("the user selects the origin axis and the vertex")]
@@ -140,7 +144,7 @@ fn xy_plane_and_base_edge_available(world: &mut BddWorld) {
 
 #[when("the user chooses Angle to Plane around Edge and selects those references")]
 fn choose_angle_and_select_references(world: &mut BddWorld) {
-    exec_cmd(world, "Part.WorkPlane");
+    execute_part_command(world, "Part.WorkPlane");
     select_refs(world, &["origin/plane/xy", "body/0/edge/0"]);
 }
 
@@ -151,8 +155,8 @@ fn angle_field_with_90_degrees_appears(world: &mut BddWorld) {
 
 #[when("the user enters 45 degrees and presses Enter")]
 fn enter_45_degrees_and_press_enter(world: &mut BddWorld) {
-    type_text(world, "45 deg");
-    tap_key(world, "Return");
+    type_part_text(world, "45 deg");
+    tap_part_key(world, "Return");
 }
 
 #[then("a new angled work plane appears in the model browser")]

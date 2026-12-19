@@ -86,24 +86,16 @@ fn solve_tangent_smooth_pass(
     })
 }
 
-fn align_one_spline_to_line(
+pub(crate) fn align_one_spline_to_line(
     recipe: &mut SpatialSketchRecipe,
     fixed: &BTreeSet<SketchEntityId>,
     spline_id: SketchEntityId,
     curve_id: SketchEntityId,
 ) -> f64 {
-    let Some(cvs) = recipe
-        .splines
-        .iter()
-        .find(|s| s.id == spline_id)
-        .map(|s| s.control_vertices.clone())
-    else {
+    let Some((line_ends, la, lb)) = line_pts(recipe, curve_id) else {
         return 0.0;
     };
-    let Some((_, la, lb)) = line_pts(recipe, curve_id) else {
-        return 0.0;
-    };
-    let Some((&end_cv, &adj_cv)) = cvs.first().zip(cvs.get(1)) else {
+    let Some((end_cv, adj_cv)) = spline_joint_cvs(recipe, spline_id, line_ends) else {
         return 0.0;
     };
     let (Some(shared), Some(adj)) = (get_pt(recipe, end_cv), get_pt(recipe, adj_cv)) else {
@@ -115,6 +107,26 @@ fn align_one_spline_to_line(
     };
     set_pt_if_free(recipe, fixed, adj_cv, new_adj);
     dist3(adj, new_adj)
+}
+
+/// End control vertex the line connects to and its neighbour. The line meets the spline at
+/// whichever end CV is one of its endpoints; a spline whose last CV is shared turns at its
+/// last pair, otherwise at its first pair (the start-connected case).
+pub(crate) fn spline_joint_cvs(
+    recipe: &SpatialSketchRecipe,
+    spline_id: SketchEntityId,
+    line_ends: [SketchEntityId; 2],
+) -> Option<(SketchEntityId, SketchEntityId)> {
+    let cvs = &recipe
+        .splines
+        .iter()
+        .find(|s| s.id == spline_id)?
+        .control_vertices;
+    let last = *cvs.last()?;
+    if cvs.len() >= 2 && line_ends.contains(&last) {
+        return Some((last, cvs[cvs.len() - 2]));
+    }
+    cvs.first().copied().zip(cvs.get(1).copied())
 }
 
 fn solve_coincident_pass(
@@ -173,21 +185,7 @@ fn solve_pair_lines_pass(
     recipe: &mut SpatialSketchRecipe,
     fixed: &BTreeSet<SketchEntityId>,
 ) -> f64 {
-    let par: Vec<_> = recipe
-        .parallel_constraints
-        .iter()
-        .map(|c| (c.first_line, c.second_line))
-        .collect();
-    let perp: Vec<_> = recipe
-        .perpendicular_constraints
-        .iter()
-        .map(|c| (c.first_line, c.second_line))
-        .collect();
-    let col: Vec<_> = recipe
-        .colinear_constraints
-        .iter()
-        .map(|c| (c.first_line, c.second_line))
-        .collect();
+    let (par, perp, col) = line_pair_constraints(recipe);
     align_pairs(recipe, fixed, &par, align_segment_parallel_to_line)
         .max(align_pairs(
             recipe,
@@ -201,6 +199,20 @@ fn solve_pair_lines_pass(
             &col,
             align_segment_colinear_to_line,
         ))
+}
+
+type LinePairs = Vec<(SketchEntityId, SketchEntityId)>;
+
+/// Parallel, perpendicular, and colinear line pairs, copied so the passes can move points.
+fn line_pair_constraints(recipe: &SpatialSketchRecipe) -> (LinePairs, LinePairs, LinePairs) {
+    let par = recipe.parallel_constraints.iter();
+    let perp = recipe.perpendicular_constraints.iter();
+    let col = recipe.colinear_constraints.iter();
+    (
+        par.map(|c| (c.first_line, c.second_line)).collect(),
+        perp.map(|c| (c.first_line, c.second_line)).collect(),
+        col.map(|c| (c.first_line, c.second_line)).collect(),
+    )
 }
 
 fn align_pairs(
@@ -378,7 +390,7 @@ fn line_pts(
     Some((line.endpoints, a, b))
 }
 
-fn get_pt(recipe: &SpatialSketchRecipe, id: SketchEntityId) -> Option<[f64; 3]> {
+pub(crate) fn get_pt(recipe: &SpatialSketchRecipe, id: SketchEntityId) -> Option<[f64; 3]> {
     recipe
         .points
         .iter()

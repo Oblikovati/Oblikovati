@@ -4,7 +4,7 @@
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_display_state_valid, assert_model_has_features, assert_model_healthy,
     assert_model_tree_active, assert_transaction_and_status_live, click_ui, ensure_cv_curve,
-    ensure_live_part, ensure_surface_patch, rebuild_live_document, set_studio_environment,
+    ensure_part_doc, ensure_surface_patch, rebuild_live_document, set_studio_environment,
     tap_named_key,
 };
 use crate::world::BddWorld;
@@ -28,7 +28,7 @@ fn then_curve_appears_in_scene(world: &mut BddWorld) {
 
 #[given("no visual-programming runtime is installed")]
 fn given_no_dynamo_runtime(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[then("Send is disabled and Status is Disconnected")]
@@ -86,7 +86,7 @@ fn then_comment_stored_and_displayed(world: &mut BddWorld) {
 
 #[given("an object with a comment")]
 fn given_object_with_comment(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I edit the comment to empty text and confirm")]

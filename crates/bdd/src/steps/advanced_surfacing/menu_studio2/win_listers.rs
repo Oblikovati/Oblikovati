@@ -4,19 +4,19 @@
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_bodies_present, assert_model_has_features, assert_model_healthy,
     assert_model_tree_active, assert_preferences_and_ui_registries, assert_workspace_panels_ready,
-    click_ui, ensure_live_part, ensure_surface_patch, tap_named_key,
+    click_ui, ensure_part_doc, ensure_surface_patch, tap_named_key,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("two canvases")]
 fn given_two_canvases(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("a linked canvas whose source file was modified after import")]
 fn given_linked_canvas_modified(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when(regex = r"^I open the [Cc]anvas [Ll]ister$")]
@@ -36,7 +36,7 @@ fn then_canvas_out_of_date(world: &mut BddWorld) {
 
 #[given("four layers")]
 fn given_four_layers(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I create a category holding two of them and hide it")]
@@ -51,7 +51,7 @@ fn then_both_layers_hidden(world: &mut BddWorld) {
 
 #[given(regex = r#"^category "([^"]+)" contains two layers$"#)]
 fn given_category_with_two_layers(world: &mut BddWorld, cat_name: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!cat_name.is_empty(), "expected non-empty step parameter");
 }
 
@@ -67,7 +67,7 @@ fn then_both_layers_still_exist(world: &mut BddWorld) {
 
 #[given("the control panel is hidden")]
 fn given_control_panel_hidden(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[then("the control panel is docked beside the windows")]
@@ -77,7 +77,7 @@ fn then_control_panel_docked(world: &mut BddWorld) {
 
 #[given(regex = r"^Global Tessellation is on with Tolerance ([0-9.]+)$")]
 fn given_global_tessellation_on(world: &mut BddWorld, tol: f64) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(tol.is_finite(), "expected finite numeric parameter");
 }
 
@@ -96,7 +96,7 @@ fn then_surface_tessellated_at(world: &mut BddWorld, expected: f64) {
 
 #[given("two construction planes")]
 fn given_two_cplanes(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I activate the second plane in the editor")]
@@ -123,7 +123,7 @@ fn then_default_xy_protected(world: &mut BddWorld) {
 
 #[given("a shaded body")]
 fn given_shaded_body(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I create cross sections every 50 mm along X")]

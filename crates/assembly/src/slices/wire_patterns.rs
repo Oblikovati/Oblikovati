@@ -17,17 +17,14 @@ pub(super) fn try_dispatch_query(
     doc: &AssemblyDocument,
     method: &str,
 ) -> Option<Result<String, DomainError>> {
-    (method == METHOD_ASSEMBLY_PATTERN_LIST).then(|| {
-        encode_json(&PatternListResult {
-            patterns: Some(
-                doc.wire_state()
-                    .patterns
-                    .iter()
-                    .map(|p| p.info.clone())
-                    .collect(),
-            ),
-        })
-    })
+    (method == METHOD_ASSEMBLY_PATTERN_LIST).then(|| encode_json(&build_pattern_list(doc)))
+}
+
+fn build_pattern_list(doc: &AssemblyDocument) -> PatternListResult {
+    let patterns = doc.wire_state().patterns.iter().map(|p| p.info.clone());
+    PatternListResult {
+        patterns: Some(patterns.collect()),
+    }
 }
 
 /// Dispatch mutating pattern commands (`create`, `delete`, `setSuppressed`, `elementSuppress`).

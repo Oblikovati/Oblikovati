@@ -70,8 +70,8 @@ fn scale_unchecked_100_and_apply_disabled(world: &mut BddWorld) {
 #[given(
     expr = "a disposable copy of the native fixture {string} is open with Sketch3 being edited"
 )]
-fn open_disposable_sketch3(world: &mut BddWorld, _relative: String) {
-    ops::invoke_command(world, "Sketch.Copy");
+fn open_disposable_sketch3(world: &mut BddWorld, relative: String) {
+    ops::open_fixture_on_sketch(world, &relative, "Sketch3");
 }
 
 #[given("Block1:1 has Red geometry and contains a rectangle and inner circle")]

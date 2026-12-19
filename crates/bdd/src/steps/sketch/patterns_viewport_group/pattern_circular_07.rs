@@ -98,10 +98,11 @@ fn restored_associative_pattern_remains(world: &mut BddWorld) {
 }
 
 #[given(
-    regex = r"^a (?:writable )?copy of `(fixtures/cad/(?:sketch-pattern-circular|pattern-circular)/[^`]+\.opd)` is open with (Sketch\d+) being edited(?: in (?:FRONT|RIGHT) view)?$"
+    regex = r"^a (?:writable )?copy of `(fixtures/cad/(?:sketch-pattern-circular|pattern-circular)/[^`]+\.opd)` is open with (Sketch\d+) being edited( in (?:FRONT|RIGHT) view)?$"
 )]
-fn open_fixture_step(world: &mut BddWorld, _relative: String, _sketch_name: String) {
-    ops::invoke_command(world, "Sketch.Copy");
+fn open_fixture_step(world: &mut BddWorld, relative: String, sketch_name: String, view: String) {
+    ops::open_fixture_on_sketch(world, &relative, &sketch_name);
+    ops::apply_view_capture(world, &view);
 }
 
 #[given(

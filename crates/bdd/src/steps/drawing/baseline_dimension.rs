@@ -254,24 +254,18 @@ fn then_neighboring_dimensions_unchanged(world: &mut BddWorld) {
 
 #[when("I choose OK")]
 fn when_choose_ok(world: &mut BddWorld) {
-    if world.find_widget("Edit Dimension").is_ok() {
-        close_edit_dimension_with_ok(world);
-    } else {
-        super::base_view::click_last_widget(world, "OK");
+    // The assembly area shares this step text; Cucumber binds one function (#4302).
+    if !crate::steps::assembly::shared_dialog::active_document_is_drawing(world) {
+        return crate::steps::assembly::shared_dialog::choose_assembly_dialog_button(world, "OK");
     }
-    world.assembly.active_dialog = None;
-    if !world.drawing.sheet_names.is_empty() {
-        refresh_drawing_state(world);
-    }
-}
-
-fn close_edit_dimension_with_ok(world: &mut BddWorld) {
+    let edit_open = world.find_widget("Edit Dimension").is_ok();
     for _ in 0..3 {
         crate::steps::drawing::helpers::click_dialog_button_live(world, "OK");
-        if !edit_dimension_remains_open(world) {
+        if !edit_open || !edit_dimension_remains_open(world) {
             break;
         }
     }
+    refresh_drawing_state(world);
 }
 
 fn edit_dimension_remains_open(world: &BddWorld) -> bool {

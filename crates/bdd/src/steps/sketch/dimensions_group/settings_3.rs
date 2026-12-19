@@ -58,9 +58,9 @@ fn dialog_closes_annotation_12(world: &mut BddWorld) {
 #[given(
     regex = r"^a (?:writable )?copy of `fixtures/cad/dimension-settings/([a-z0-9-]+)\.opd` is open with (Sketch[0-9]+) being edited$"
 )]
-fn open_dim_settings_fixture(world: &mut BddWorld, fixture: String, _sketch: String) {
+fn open_dim_settings_fixture(world: &mut BddWorld, fixture: String, sketch: String) {
     let path = format!("fixtures/cad/dimension-settings/{fixture}.opd");
-    ops::open_fixture(world, &path);
+    ops::open_fixture_on_sketch(world, &path, &sketch);
 }
 
 #[given("the application uses a metric decimal-comma display locale")]

@@ -179,12 +179,14 @@ fn verify_dependent_warning(world: &mut BddWorld) {
 
 #[when("I acknowledge the warning")]
 fn acknowledge_dependent_warning(world: &mut BddWorld) {
-    super::click_last_widget(world, "OK");
-    if !world.drawing.sheet_names.is_empty() {
-        assert_widget_absent(world, "Dependent Views");
-        assert_widget_absent(world, "Drawing View");
-        refresh_drawing_state(world);
+    // The assembly area shares this step text; Cucumber binds one function (#4302).
+    if !crate::steps::assembly::shared_dialog::active_document_is_drawing(world) {
+        return crate::steps::assembly::shared_dialog::acknowledge_assembly_notice(world);
     }
+    super::click_last_widget(world, "OK");
+    assert_widget_absent(world, "Dependent Views");
+    assert_widget_absent(world, "Drawing View");
+    refresh_drawing_state(world);
 }
 
 #[then("the base view and its projected child are updated")]

@@ -20,10 +20,13 @@ mod sketch_dimensions;
 mod sketch_drag;
 mod sketch_drag_policy;
 mod sketch_extra;
+#[cfg(test)]
+mod sketch_extra_tests;
 mod sketch_placement;
 mod sketch_queries;
 mod sketch_shapes;
 mod sketch_transform;
+pub(crate) mod studio_lighting;
 mod transactions;
 mod updater;
 mod views_args;
@@ -129,6 +132,7 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         insert_domain_methods(&mut methods);
         insert_shell_methods(&mut methods);
         insert_all(&mut methods, views_selection::METHODS);
+        insert_all(&mut methods, studio_lighting::METHODS);
         methods.into_iter().collect()
     }
 
@@ -223,6 +227,7 @@ fn dispatch_shell_state(
         .or_else(|| shell_ui::try_dispatch(ws, method, request))
         .or_else(|| shell_views::try_dispatch(ws, method, request))
         .or_else(|| views_selection::try_dispatch(ws, method, request))
+        .or_else(|| studio_lighting::try_dispatch(ws, method, request))
         .unwrap_or_else(|| {
             Err(Error(format!(
                 "unsupported workspace wire method {method:?}"

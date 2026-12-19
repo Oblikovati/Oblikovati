@@ -2,9 +2,11 @@
 //! Black-box Cucumber steps for Freeform Match Edge and Weld Vertices (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        assert_body_count_at_least, assert_text_visible, assert_widget_absent,
-        assert_widget_visible, click_widget, select_refs,
+    steps::part::{
+        patterns_work_group::ops::{assert_body_count_at_least, select_refs},
+        shared::{
+            assert_panel_closed, assert_text_visible, assert_widget_visible, click_part_widget,
+        },
     },
     world::BddWorld,
 };
@@ -14,7 +16,7 @@ use cucumber::{given, then, when};
 #[given("Match Edge is open")]
 #[given("Match Edge is open with no selected edges")]
 fn ff_match_edge_step_open_match_edge(world: &mut BddWorld) {
-    click_widget(world, "Match Edge");
+    click_part_widget(world, "Match Edge");
 }
 
 #[then(
@@ -53,7 +55,7 @@ fn ff_match_edge_given_match_edge_open_with_edges_selected(world: &mut BddWorld)
 
 #[when("Position is selected instead of Tangent")]
 fn ff_match_edge_when_position_selected_instead_of_tangent(world: &mut BddWorld) {
-    click_widget(world, "Position");
+    click_part_widget(world, "Position");
 }
 
 #[then("the preview changes and the displayed achieved tolerance changes.")]
@@ -80,24 +82,24 @@ fn ff_match_edge_then_match_edge_dialog_shown_again(world: &mut BddWorld) {
 
 #[given("accepting the operation produces the captured Match failure")]
 fn ff_match_edge_given_accepting_produces_match_failure(world: &mut BddWorld) {
-    click_widget(world, "OK");
+    click_part_widget(world, "OK");
     assert_text_visible(world, "Match failed");
 }
 
 #[given("the user chooses Edit to return to the Match Edge dialog")]
 fn ff_match_edge_given_user_chooses_edit_to_return(world: &mut BddWorld) {
-    click_widget(world, "Edit");
+    click_part_widget(world, "Edit");
     assert_widget_visible(world, "Match Edge");
 }
 
 #[then("the dialog closes and the preview is removed.")]
 fn ff_match_edge_then_dialog_closes_and_preview_removed(world: &mut BddWorld) {
-    assert_widget_absent(world, "Match Edge");
+    assert_panel_closed(world, "Match Edge");
 }
 
 #[when("Target Chain is checked")]
 fn ff_match_edge_when_target_chain_checked(world: &mut BddWorld) {
-    click_widget(world, "Target Chain");
+    click_part_widget(world, "Target Chain");
 }
 
 #[then("the checkbox is checked and OK remains disabled.")]
@@ -107,7 +109,7 @@ fn ff_match_edge_then_target_chain_checked_and_ok_disabled(world: &mut BddWorld)
 
 #[when("the user chooses Weld Vertices")]
 fn ff_weld_vertices_when_chooses_weld_vertices(world: &mut BddWorld) {
-    click_widget(world, "Weld Vertices");
+    click_part_widget(world, "Weld Vertices");
 }
 
 #[then("Vertex to Vertex mode is selected")]
@@ -122,13 +124,13 @@ fn ff_weld_vertices_then_tolerance_shows_default_and_disabled(world: &mut BddWor
 
 #[given("Weld Vertices is open")]
 fn ff_weld_vertices_given_weld_vertices_is_open(world: &mut BddWorld) {
-    click_widget(world, "Weld Vertices");
+    click_part_widget(world, "Weld Vertices");
     assert_widget_visible(world, "Weld Vertices");
 }
 
 #[when("the user chooses Vertex to Midpoint")]
 fn ff_weld_vertices_when_chooses_vertex_to_midpoint(world: &mut BddWorld) {
-    click_widget(world, "Vertex to Midpoint");
+    click_part_widget(world, "Vertex to Midpoint");
 }
 
 #[then("Tolerance remains disabled")]
@@ -138,7 +140,7 @@ fn ff_weld_vertices_then_tolerance_remains_disabled(world: &mut BddWorld) {
 
 #[when("the user chooses Weld to Tolerance")]
 fn ff_weld_vertices_when_chooses_weld_to_tolerance(world: &mut BddWorld) {
-    click_widget(world, "Weld to Tolerance");
+    click_part_widget(world, "Weld to Tolerance");
 }
 
 #[then("Tolerance becomes editable")]
@@ -148,7 +150,7 @@ fn ff_weld_vertices_then_tolerance_becomes_editable(world: &mut BddWorld) {
 
 #[given("Vertex to Midpoint mode is selected")]
 fn ff_weld_vertices_given_vertex_to_midpoint_selected(world: &mut BddWorld) {
-    click_widget(world, "Vertex to Midpoint");
+    click_part_widget(world, "Vertex to Midpoint");
 }
 
 #[when("the user selects two freeform vertices")]

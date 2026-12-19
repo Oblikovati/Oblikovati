@@ -43,7 +43,7 @@ fn accept_curve_no_command_active(world: &mut BddWorld) {
     crate::steps::sketch3d::shared_live::assert_widget_enabled(world, "OK");
     click_control(world, "OK");
     if world.find_widget("tmin").is_ok() {
-        let _ = world.click_widget("OK");
+        click_control(world, "OK");
     }
     crate::steps::sketch3d::arc::live::assert_widget_absent(world, "tmin");
     assert_eq!(

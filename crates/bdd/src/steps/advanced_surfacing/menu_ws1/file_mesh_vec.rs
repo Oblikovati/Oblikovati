@@ -4,14 +4,14 @@
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_display_state_valid, assert_documents_open, assert_model_healthy,
     assert_model_tree_active, assert_workspace_panels_ready, click_ui, ensure_cv_curve,
-    ensure_live_part, ensure_subd_body, ensure_surface_patch,
+    ensure_part_doc, ensure_subd_body, ensure_surface_patch,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given(regex = r#"^(?:a closed shell model|a closed watertight model)$"#)]
 fn given_closed_watertight_model(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when(regex = r#"^I export (?:it )?for rapid prototyping$"#)]
@@ -47,7 +47,7 @@ fn then_contour_file_written(world: &mut BddWorld) {
 
 #[given(regex = r#"^a closed shell ([\d.]+) mm tall$"#)]
 fn given_closed_shell_tall(world: &mut BddWorld, height_mm: f64) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(height_mm.is_finite(), "expected finite numeric parameter");
 }
 
@@ -129,7 +129,7 @@ fn then_beziers_deviate_less_than_tol(world: &mut BddWorld) {
 
 #[given(regex = r#"^(?:a shaded view|the active window shows a shaded part)$"#)]
 fn given_shaded_view(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I export the current window as an image")]

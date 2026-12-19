@@ -90,11 +90,12 @@ fn annotation_30_and_rotated_return(world: &mut BddWorld) {
 }
 
 #[given(
-    regex = r"^a (?:writable )?copy of `fixtures/cad/dimension-angular/([a-z0-9-]+)\.opd` is open with (Sketch[0-9]+) being edited(?: in RIGHT view)?$"
+    regex = r"^a (?:writable )?copy of `fixtures/cad/dimension-angular/([a-z0-9-]+)\.opd` is open with (Sketch[0-9]+) being edited( in RIGHT view)?$"
 )]
-fn open_angular_fixture(world: &mut BddWorld, fixture: String, _sketch: String) {
+fn open_angular_fixture(world: &mut BddWorld, fixture: String, sketch: String, view: String) {
     let path = format!("fixtures/cad/dimension-angular/{fixture}.opd");
-    ops::open_fixture(world, &path);
+    ops::open_fixture_on_sketch(world, &path, &sketch);
+    ops::apply_view_capture(world, &view);
 }
 
 #[given("the sloping line and horizontal reference are available")]

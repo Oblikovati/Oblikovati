@@ -3,7 +3,7 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     add_studio_light, assert_camera_valid, assert_display_state_valid, assert_documents_open,
-    assert_model_healthy, assert_model_tree_active, click_ui, ensure_live_part,
+    assert_model_healthy, assert_model_tree_active, click_ui, ensure_part_doc,
     ensure_surface_patch, set_live_symmetry, set_viewport_orientation,
 };
 use crate::world::BddWorld;
@@ -22,7 +22,7 @@ fn then_help_documentation_opens(world: &mut BddWorld) {
 
 #[given(regex = r"^the (\w+) option window is open$")]
 fn given_option_window_open(world: &mut BddWorld, tool: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!tool.is_empty(), "expected non-empty step parameter");
 }
 
@@ -40,7 +40,7 @@ fn then_help_page_for_tool_opens(world: &mut BddWorld, tool: String) {
 
 #[given("a single perspective window")]
 fn given_single_perspective_window(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when(regex = r"^I choose (?:a four-view|the Four View) layout$")]
@@ -60,7 +60,7 @@ fn then_four_view_2x2_split(world: &mut BddWorld) {
 
 #[given("default clutch keys")]
 fn given_default_clutch_keys(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I change the tumble clutch key")]
@@ -75,7 +75,7 @@ fn then_tumbling_uses_new_key(world: &mut BddWorld) {
 
 #[given(regex = r"^(\w+) uses (\S+)$")]
 fn given_action_uses_clutch_key(world: &mut BddWorld, action: String, combo: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!action.is_empty(), "expected non-empty step parameter");
     assert!(!combo.is_empty(), "expected non-empty step parameter");
 }

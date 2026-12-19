@@ -2,9 +2,12 @@
 //! Black-box Cucumber steps for User Coordinate System (UCS) (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        assert_body_count_at_least, assert_text_visible, assert_widget_absent,
-        assert_widget_visible, click_widget, exec_cmd, right_click_widget, select_refs,
+    steps::part::{
+        patterns_work_group::ops::{assert_body_count_at_least, select_refs},
+        shared::{
+            assert_panel_closed, assert_text_visible, assert_widget_visible, click_part_widget,
+            execute_part_command, right_click_part_widget,
+        },
     },
     world::BddWorld,
 };
@@ -17,7 +20,7 @@ fn rectangular_solid_has_selectable_vertex(world: &mut BddWorld) {
 
 #[when("the user starts UCS and selects the vertex")]
 fn start_ucs_and_select_vertex(world: &mut BddWorld) {
-    exec_cmd(world, "Part.Ucs");
+    execute_part_command(world, "Part.Ucs");
     select_refs(world, &["body/0/vertex/0"]);
 }
 
@@ -66,13 +69,13 @@ fn click_near_displayed_y_direction(world: &mut BddWorld) {
 
 #[then("the MCAD Software returns to Ready and UCS1 appears in the browser")]
 fn returns_ready_and_ucs1_in_browser(world: &mut BddWorld) {
-    assert_widget_absent(world, "UCS");
+    assert_panel_closed(world, "UCS");
     assert_text_visible(world, "UCS1");
 }
 
 #[when("the user expands UCS1")]
 fn user_expands_ucs1(world: &mut BddWorld) {
-    click_widget(world, "UCS1");
+    click_part_widget(world, "UCS1");
 }
 
 #[then("the browser lists its YZ, XZ, and XY planes, X, Y, and Z axes, and center point")]
@@ -101,14 +104,14 @@ fn ucs1_visible_and_expanded(world: &mut BddWorld) {
 
 #[when("the user opens its context menu and clicks Visibility")]
 fn open_ucs_menu_and_click_visibility(world: &mut BddWorld) {
-    right_click_widget(world, "UCS1");
-    click_widget(world, "Visibility");
+    right_click_part_widget(world, "UCS1");
+    click_part_widget(world, "Visibility");
 }
 
 #[when("the user clicks Visibility again")]
 fn click_visibility_again(world: &mut BddWorld) {
-    right_click_widget(world, "UCS1");
-    click_widget(world, "Visibility");
+    right_click_part_widget(world, "UCS1");
+    click_part_widget(world, "Visibility");
 }
 
 #[then("the UCS triad is visible in the part display")]
@@ -123,6 +126,6 @@ fn ucs1_exists_in_browser(world: &mut BddWorld) {
 
 #[when("the user opens its context menu and chooses Redefine Feature")]
 fn open_ucs_menu_and_redefine(world: &mut BddWorld) {
-    right_click_widget(world, "UCS1");
-    click_widget(world, "Redefine Feature");
+    right_click_part_widget(world, "UCS1");
+    click_part_widget(world, "Redefine Feature");
 }

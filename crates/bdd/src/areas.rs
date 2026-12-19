@@ -28,10 +28,6 @@ pub struct PortedScenario {
     pub scenario_name: &'static str,
 }
 
-const PORTED_SKETCH: &[PortedScenario] = &[PortedScenario {
-    feature_rel: "degrees-of-freedom/scenario.feature",
-    scenario_name: "degrees-of-freedom-01 Show indicators on a rectangle",
-}];
 const PORTED_ADVANCED_SURFACING: &[PortedScenario] = &[
     PortedScenario {
         feature_rel: "subdiv-primitives/subdiv-primitives.feature",
@@ -114,7 +110,12 @@ impl BddArea {
     pub const fn runs_full_area(self) -> bool {
         matches!(
             self,
-            Self::Application | Self::Drawing | Self::Assembly | Self::Sketch3d | Self::SolidModel
+            Self::Application
+                | Self::Drawing
+                | Self::Assembly
+                | Self::Sketch
+                | Self::Sketch3d
+                | Self::SolidModel
         )
     }
 
@@ -127,9 +128,12 @@ impl BddArea {
     /// ```
     pub const fn ported_scenarios(self) -> &'static [PortedScenario] {
         match self {
-            Self::Application => &[],
-            Self::Sketch => PORTED_SKETCH,
-            Self::SolidModel | Self::Assembly | Self::Drawing | Self::Sketch3d => &[],
+            Self::Application
+            | Self::Sketch
+            | Self::SolidModel
+            | Self::Assembly
+            | Self::Drawing
+            | Self::Sketch3d => &[],
             Self::AdvancedSurfacing => PORTED_ADVANCED_SURFACING,
         }
     }

@@ -3,7 +3,7 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_camera_valid, assert_model_has_features, assert_model_healthy, assert_model_tree_active,
-    click_ui, ensure_cv_curve, ensure_live_part, set_viewport_orientation,
+    click_ui, ensure_cv_curve, ensure_part_doc, set_viewport_orientation,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -11,7 +11,7 @@ use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
 
 #[given("auto keyframe on and an animated object")]
 fn given_auto_keyframe_on_and_animated_object(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when(regex = r"^I move the object at frame (\d+)$")]
@@ -31,7 +31,7 @@ fn then_keyframe_created_at_frame(world: &mut BddWorld, frame: i32) {
 
 #[given("Auto Keyframe is on and an object with no keys")]
 fn given_auto_keyframe_on_unanimated(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I move the object")]
@@ -56,7 +56,7 @@ fn then_channels_and_keyframes_listed(world: &mut BddWorld) {
 
 #[given(regex = r"^channel (\w+) has an expression referencing channel (\w+)$")]
 fn given_channel_expression(world: &mut BddWorld, src: String, dst: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!src.is_empty(), "expected non-empty step parameter");
     assert!(!dst.is_empty(), "expected non-empty step parameter");
 }
@@ -120,5 +120,5 @@ fn then_at_frame_distance_along_path(world: &mut BddWorld, frame: i32, expected_
 
 #[given("only rotation channels enabled")]
 fn given_only_rotation_channels_enabled(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }

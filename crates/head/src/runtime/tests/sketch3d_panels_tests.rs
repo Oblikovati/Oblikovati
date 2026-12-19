@@ -239,3 +239,23 @@ fn queue_s3d_pick_and_triad_drag(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
         rt.push_viewport_event(ViewportEvent::Input(input));
     }
 }
+
+#[test]
+fn sketch3d_basic_entity_payload_builds_line_and_arc_and_declines_circle() {
+    use super::super::sketch3d_panels_helpers::basic_entity_payload;
+    use oblikovati_command_core::PropertyPanelSpec;
+    let spec = PropertyPanelSpec::new("Sketch3D.Test", "Test");
+    let picks = vec![([1.0, 2.0, 3.0], "vertex:a".to_owned())];
+    let (line_kind, line) =
+        basic_entity_payload(Sketch3DPanelKind::Line, &spec, &picks, [0.0; 3]).expect("line");
+    assert_eq!(line_kind, "line");
+    assert_eq!(line, vec![[1.0, 2.0, 3.0], [2.0, 2.0, 3.0]]);
+    let (arc_kind, arc) =
+        basic_entity_payload(Sketch3DPanelKind::Arc, &spec, &picks, [0.0; 3]).expect("arc");
+    assert_eq!(arc_kind, "arc");
+    // No radius field reads as 0 cm, so the arc uses the 0.1 cm minimum radius.
+    assert_eq!(arc, vec![[1.0, 2.0, 3.0], [1.1, 2.0, 3.0], [1.0, 2.1, 3.0]]);
+    let err = basic_entity_payload(Sketch3DPanelKind::Circle, &spec, &picks, [0.0; 3])
+        .expect_err("a full circle has no 3D sketch entity");
+    assert!(err.contains("Circle"), "{err}");
+}

@@ -2,9 +2,12 @@
 //! Black-box Cucumber steps for Insert iFeature (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        assert_body_count_at_least, assert_text_visible, assert_widget_absent,
-        assert_widget_visible, click_widget, exec_cmd, select_refs,
+    steps::part::{
+        patterns_work_group::ops::{assert_body_count_at_least, select_refs},
+        shared::{
+            assert_panel_closed, assert_text_visible, assert_widget_visible, click_part_widget,
+            execute_part_command,
+        },
     },
     world::BddWorld,
 };
@@ -17,7 +20,7 @@ fn pocket_ifeature_file_is_available(world: &mut BddWorld) {
 
 #[when("Insert iFeature is selected from the 3D Model search result")]
 fn insert_ifeature_selected_from_3d_model_search(world: &mut BddWorld) {
-    exec_cmd(world, "Part.InsertIFeature");
+    execute_part_command(world, "Part.InsertIFeature");
 }
 
 #[then("an Open dialog filters for reusable-feature files")]
@@ -27,7 +30,7 @@ fn open_dialog_filters_for_reusable_feature_files(world: &mut BddWorld) {
 
 #[when("Pocket_rectangular_2_fillets is selected")]
 fn pocket_ifeature_is_selected(world: &mut BddWorld) {
-    click_widget(world, "Pocket_rectangular_2_fillets");
+    click_part_widget(world, "Pocket_rectangular_2_fillets");
 }
 
 #[then("its filename and preview are displayed.")]
@@ -37,8 +40,8 @@ fn filename_and_preview_are_displayed(world: &mut BddWorld) {
 
 #[given("the user opens Insert iFeature and selects that file")]
 fn user_opens_insert_ifeature_and_selects_file(world: &mut BddWorld) {
-    exec_cmd(world, "Part.InsertIFeature");
-    click_widget(world, "Pocket_rectangular_2_fillets");
+    execute_part_command(world, "Part.InsertIFeature");
+    click_part_widget(world, "Pocket_rectangular_2_fillets");
 }
 
 #[when("a planar face is selected at Position")]
@@ -53,7 +56,7 @@ fn sketch_plane_indicator_green_and_preview_appears(world: &mut BddWorld) {
 
 #[when("Next is clicked")]
 fn next_is_clicked(world: &mut BddWorld) {
-    click_widget(world, "Next");
+    click_part_widget(world, "Next");
 }
 
 #[then("the file's size parameters are displayed.")]
@@ -90,12 +93,12 @@ fn pocket_size_parameters_verified(world: &mut BddWorld) {
 
 #[given("Do not Activate Sketch Edit is selected")]
 fn do_not_activate_sketch_edit_is_selected(world: &mut BddWorld) {
-    click_widget(world, "Do not Activate Sketch Edit");
+    click_part_widget(world, "Do not Activate Sketch Edit");
 }
 
 #[when("Finish is clicked")]
 fn finish_is_clicked(world: &mut BddWorld) {
-    click_widget(world, "Finish");
+    click_part_widget(world, "Finish");
 }
 
 #[then("the MCAD Software reports “Failed to place iFeature”")]
@@ -105,5 +108,5 @@ fn reports_failed_to_place_ifeature(world: &mut BddWorld) {
 
 #[then("the error closes.")]
 fn error_closes(world: &mut BddWorld) {
-    assert_widget_absent(world, "Failed to place iFeature");
+    assert_panel_closed(world, "Failed to place iFeature");
 }

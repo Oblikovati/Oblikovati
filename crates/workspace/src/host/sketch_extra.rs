@@ -114,7 +114,7 @@ fn apply_host_parameter_mutations(
     Ok(())
 }
 
-fn run_slice_dispatch(
+pub(super) fn run_slice_dispatch(
     sketches: &mut oblikovati_sketch::DocumentSketches,
     alloc: &mut oblikovati_foundation::RecipeIdAllocator,
     guid: oblikovati_foundation::DocumentGuid,
@@ -124,7 +124,11 @@ fn run_slice_dispatch(
     request: &[u8],
 ) -> Result<Vec<u8>, DomainError> {
     SketchToolSlice::dispatch_extra_wire(sketches, alloc, guid, units, session, method, request)
-        .unwrap_or_else(|| Err(Error("expected supported sketch wire method".into())))
+        .unwrap_or_else(|| {
+            Err(Error(format!(
+                "method {method:?}: expected a supported sketch wire method"
+            )))
+        })
         .map_err(|e| validation_error(method, e.0))
 }
 

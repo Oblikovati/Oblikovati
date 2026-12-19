@@ -2,10 +2,12 @@
 //! Black-box Cucumber steps for Freeform Quadball, Torus, and Face (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        assert_body_count_at_least, assert_text_visible, assert_widget_absent,
-        assert_widget_visible, click_widget, exec_cmd, open_part_fixture, select_refs, tap_key,
-        type_text,
+    steps::part::{
+        patterns_work_group::ops::{assert_body_count_at_least, select_refs},
+        shared::{
+            assert_panel_closed, assert_text_visible, assert_widget_visible, click_part_widget,
+            execute_part_command, open_part_fixture, tap_part_key, type_part_text,
+        },
     },
     world::BddWorld,
 };
@@ -13,7 +15,7 @@ use cucumber::{given, then, when};
 
 #[when("the user opens the Quadball command")]
 fn ff_quadball_when_opens_quadball_command(world: &mut BddWorld) {
-    exec_cmd(world, "Part.FreeformQuadball");
+    execute_part_command(world, "Part.FreeformQuadball");
 }
 
 #[then("Radius is 50 mm and Faces is 2 Span")]
@@ -31,15 +33,15 @@ fn ff_quadball_then_preview_appears_and_ok_available(world: &mut BddWorld) {
 #[given("a Quadball preview is placed with symmetry cleared")]
 #[given("a Quadball preview is placed with radius 50 mm")]
 fn ff_quadball_given_quadball_preview_on_xy(world: &mut BddWorld) {
-    exec_cmd(world, "Part.FreeformQuadball");
+    execute_part_command(world, "Part.FreeformQuadball");
     select_refs(world, &["origin/plane/xy"]);
 }
 
 #[when("the user increases Faces to 3")]
 fn ff_quadball_when_increases_faces_to_3(world: &mut BddWorld) {
-    click_widget(world, "Faces");
-    type_text(world, "3");
-    tap_key(world, "Return");
+    click_part_widget(world, "Faces");
+    type_part_text(world, "3");
+    tap_part_key(world, "Return");
 }
 
 #[then("Faces displays 3 Span")]
@@ -54,9 +56,9 @@ fn ff_quadball_then_preview_grid_changes(world: &mut BddWorld) {
 
 #[when("the user enables X, Y and Z symmetry in sequence")]
 fn ff_quadball_when_enables_xyz_symmetry_in_sequence(world: &mut BddWorld) {
-    click_widget(world, "X");
-    click_widget(world, "Y");
-    click_widget(world, "Z");
+    click_part_widget(world, "X");
+    click_part_widget(world, "Y");
+    click_part_widget(world, "Z");
 }
 
 #[then("the corresponding blue guide planes and highlighted symmetry edges appear cumulatively")]
@@ -66,9 +68,9 @@ fn ff_quadball_then_blue_guides_and_symmetry_edges_cumulative(world: &mut BddWor
 
 #[when("the user replaces the radius with 30 mm")]
 fn ff_quadball_when_replaces_radius_with_30_mm(world: &mut BddWorld) {
-    click_widget(world, "Radius");
-    type_text(world, "30 mm");
-    tap_key(world, "Return");
+    click_part_widget(world, "Radius");
+    type_part_text(world, "30 mm");
+    tap_part_key(world, "Return");
 }
 
 #[then("the preview becomes smaller")]
@@ -78,8 +80,8 @@ fn ff_quadball_then_preview_becomes_smaller(world: &mut BddWorld) {
 
 #[when("the user accepts the preview and finishes Freeform")]
 fn ff_quadball_when_accepts_preview_and_finishes_freeform(world: &mut BddWorld) {
-    click_widget(world, "OK");
-    click_widget(world, "Finish Freeform");
+    click_part_widget(world, "OK");
+    click_part_widget(world, "Finish Freeform");
 }
 
 #[then("the generated form is available as a solid body")]
@@ -91,15 +93,15 @@ fn ff_quadball_then_generated_form_available_as_solid_body(world: &mut BddWorld)
     "the freeform is open and an additional Quadball preview is placed on XZ Plane with Faces set to 2 Span"
 )]
 fn ff_quadball_given_additional_quadball_preview_on_xz(world: &mut BddWorld) {
-    exec_cmd(world, "Part.FreeformQuadball");
+    execute_part_command(world, "Part.FreeformQuadball");
     select_refs(world, &["origin/plane/xz"]);
 }
 
 #[when("the user clicks the Faces down arrow")]
 #[when("the user clicks the down arrow again")]
 fn ff_quadball_when_clicks_faces_down_arrow(world: &mut BddWorld) {
-    click_widget(world, "Faces");
-    tap_key(world, "Down");
+    click_part_widget(world, "Faces");
+    tap_part_key(world, "Down");
 }
 
 #[then("Faces displays 1 Span")]
@@ -115,7 +117,7 @@ fn ff_quadball_then_freeform_remains_open(world: &mut BddWorld) {
 
 #[when("the user opens the Torus command")]
 fn ff_torus_when_opens_torus_command(world: &mut BddWorld) {
-    exec_cmd(world, "Part.FreeformTorus");
+    execute_part_command(world, "Part.FreeformTorus");
 }
 
 #[then("Radius is 50 mm and Ring is 12 mm")]
@@ -143,15 +145,15 @@ fn ff_torus_then_torus_preview_appears_and_ok_enabled(world: &mut BddWorld) {
 
 #[given("a torus preview is placed on XY Plane with Faces values 8 and 4")]
 fn ff_torus_given_torus_preview_placed_xy_8_4(world: &mut BddWorld) {
-    exec_cmd(world, "Part.FreeformTorus");
+    execute_part_command(world, "Part.FreeformTorus");
     select_refs(world, &["origin/plane/xy"]);
 }
 
 #[when("the user increases the first count to 9, the second to 5, and enables X symmetry")]
 fn ff_torus_when_increases_faces_9_5_and_x_symmetry(world: &mut BddWorld) {
-    click_widget(world, "Faces");
-    type_text(world, "9");
-    click_widget(world, "X");
+    click_part_widget(world, "Faces");
+    type_part_text(world, "9");
+    click_part_widget(world, "X");
 }
 
 #[given("a torus preview is placed with Faces values 9 and 5 and X symmetry enabled")]
@@ -168,16 +170,16 @@ fn ff_torus_given_torus_form_created_and_finished(world: &mut BddWorld) {
 
 #[when("starts Torus, selects XZ Plane, and specifies a center")]
 fn ff_torus_when_starts_torus_xz_and_center(world: &mut BddWorld) {
-    exec_cmd(world, "Part.FreeformTorus");
+    execute_part_command(world, "Part.FreeformTorus");
     select_refs(world, &["origin/plane/xz"]);
 }
 
 #[when("the user changes Radius from 50 mm to 80 mm and Ring from 12 mm to 25 mm")]
 fn ff_torus_when_changes_radius_80_and_ring_25(world: &mut BddWorld) {
-    click_widget(world, "Radius");
-    type_text(world, "80 mm");
-    click_widget(world, "Ring");
-    type_text(world, "25 mm");
+    click_part_widget(world, "Radius");
+    type_part_text(world, "80 mm");
+    click_part_widget(world, "Ring");
+    type_part_text(world, "25 mm");
 }
 
 #[then("the preview grows and its tube becomes thicker")]
@@ -194,7 +196,7 @@ fn ff_face_given_opens_blank_metric_part_in_3d_model(world: &mut BddWorld) {
 #[given("the user opens Face in Create Freeform")]
 #[when("the user chooses Face in Create Freeform")]
 fn ff_face_open_face_command(world: &mut BddWorld) {
-    exec_cmd(world, "Part.FreeformFace");
+    execute_part_command(world, "Part.FreeformFace");
 }
 
 #[given("the Face dialog is open without a visibly created face")]
@@ -215,8 +217,8 @@ fn ff_face_then_status_requests_face_corners(world: &mut BddWorld) {
 
 #[when("the user selects Edge mode and Multiple sides")]
 fn ff_face_when_selects_edge_mode_and_multiple_sides(world: &mut BddWorld) {
-    click_widget(world, "Edge");
-    click_widget(world, "Multiple");
+    click_part_widget(world, "Edge");
+    click_part_widget(world, "Multiple");
 }
 
 #[then("the dialog displays Edge and Multiple")]
@@ -232,6 +234,6 @@ fn ff_face_then_status_requests_edge_and_last_corners(world: &mut BddWorld) {
 
 #[then("the dialog closes and the MCAD Software displays Ready")]
 fn ff_face_then_dialog_closes_and_displays_ready(world: &mut BddWorld) {
-    assert_widget_absent(world, "Face");
+    assert_panel_closed(world, "Face");
     assert_text_visible(world, "Ready");
 }

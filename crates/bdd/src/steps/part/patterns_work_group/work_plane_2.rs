@@ -2,10 +2,15 @@
 //! Black-box Cucumber steps for Work Plane (part 2: coplanar edges, torus, tangent, visibility, angle) (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        add_feature, assert_body_count_at_least, assert_body_valid, assert_text_visible,
-        click_widget, create_work_plane, exec_cmd, right_click_widget, select_refs,
-        set_work_feature_visible, tap_key, work_plane_count,
+    steps::part::{
+        patterns_work_group::ops::{
+            assert_body_count_at_least, assert_body_valid, create_work_plane, select_refs,
+            set_work_feature_visible, work_plane_count,
+        },
+        shared::{
+            add_feature_wire, assert_text_visible, click_part_widget, execute_part_command,
+            right_click_part_widget, tap_part_key,
+        },
     },
     world::BddWorld,
 };
@@ -23,13 +28,13 @@ fn two_adjoining_edges_selectable(world: &mut BddWorld) {
 
 #[when("the user chooses Two Coplanar Edges and selects those edges")]
 fn choose_two_coplanar_edges_and_select(world: &mut BddWorld) {
-    exec_cmd(world, "Part.WorkPlane");
+    execute_part_command(world, "Part.WorkPlane");
     select_refs(world, &["body/0/edge/0", "body/0/edge/1"]);
 }
 
 #[when("the user chooses Plane from the Plane menu")]
 fn choose_general_plane_from_menu(world: &mut BddWorld) {
-    exec_cmd(world, "Part.WorkPlane");
+    execute_part_command(world, "Part.WorkPlane");
 }
 
 #[then("the MCAD Software asks me to define the work plane by selecting geometry")]
@@ -39,14 +44,14 @@ fn asks_to_define_plane_by_selecting_geometry(world: &mut BddWorld) {
 
 #[when("the user chooses Midplane of Torus")]
 fn choose_midplane_of_torus(world: &mut BddWorld) {
-    exec_cmd(world, "Part.WorkPlane");
-    click_widget(world, "Midplane of Torus");
+    execute_part_command(world, "Part.WorkPlane");
+    click_part_widget(world, "Midplane of Torus");
 }
 
 #[when("the user chooses Tangent to Surface through Edge")]
 fn choose_tangent_through_edge(world: &mut BddWorld) {
-    exec_cmd(world, "Part.WorkPlane");
-    click_widget(world, "Tangent to Surface through Edge");
+    execute_part_command(world, "Part.WorkPlane");
+    click_part_widget(world, "Tangent to Surface through Edge");
 }
 
 #[then("the MCAD Software prompts me to select a surface or edge")]
@@ -56,9 +61,9 @@ fn prompts_to_select_surface_or_edge(world: &mut BddWorld) {
 
 #[when("the user cancels and chooses Tangent to Surface through Point")]
 fn cancel_and_choose_tangent_through_point(world: &mut BddWorld) {
-    tap_key(world, "Escape");
-    exec_cmd(world, "Part.WorkPlane");
-    click_widget(world, "Tangent to Surface through Point");
+    tap_part_key(world, "Escape");
+    execute_part_command(world, "Part.WorkPlane");
+    click_part_widget(world, "Tangent to Surface through Point");
 }
 
 #[then("the MCAD Software prompts me to select a surface or point")]
@@ -78,13 +83,13 @@ fn open_wp2_context_menu_and_uncheck_visibility(world: &mut BddWorld) {
 
 #[when("the user reopens the menu")]
 fn reopen_wp2_context_menu(world: &mut BddWorld) {
-    right_click_widget(world, "Work Plane2");
+    right_click_part_widget(world, "Work Plane2");
 }
 
 #[when("the user clicks Visibility and reopens the menu")]
 fn click_visibility_and_reopen_menu(world: &mut BddWorld) {
     set_work_feature_visible(world, "plane/2", true);
-    right_click_widget(world, "Work Plane2");
+    right_click_part_widget(world, "Work Plane2");
 }
 
 #[then("Visibility is checked again")]
@@ -156,7 +161,7 @@ fn add_5mm_circle(
 #[when("the user starts a sketch on that plane and extrudes a closed profile")]
 fn start_sketch_on_work_plane_and_extrude(world: &mut BddWorld) {
     let sk = create_circle_sketch_on_plane(world, "plane/1");
-    add_feature(
+    add_feature_wire(
         world,
         "extrude",
         json!({ "sketchIndex": sk, "distance": "10 mm" }),

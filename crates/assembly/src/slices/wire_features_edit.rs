@@ -61,22 +61,21 @@ fn edit_stored_feature(
 fn parse_scalar_edits(edits: &[ScalarEdit]) -> Result<Vec<(i64, f64, String)>, DomainError> {
     edits
         .iter()
-        .map(|e| {
-            let v: f64 = e
-                .value
-                .trim()
-                .parse()
-                .ok()
-                .filter(|n: &f64| n.is_finite())
-                .ok_or_else(|| {
-                    wire_err(
-                        METHOD_ASSEMBLY_FEATURES_EDIT,
-                        format!("finite numeric scalar value, got {:?}", e.value),
-                    )
-                })?;
-            Ok((e.index, v, e.value.clone()))
-        })
+        .map(|e| Ok((e.index, parse_finite_scalar(&e.value)?, e.value.clone())))
         .collect()
+}
+
+fn parse_finite_scalar(raw: &str) -> Result<f64, DomainError> {
+    raw.trim()
+        .parse()
+        .ok()
+        .filter(|n: &f64| n.is_finite())
+        .ok_or_else(|| {
+            wire_err(
+                METHOD_ASSEMBLY_FEATURES_EDIT,
+                format!("finite numeric scalar value, got {raw:?}"),
+            )
+        })
 }
 
 fn validate_and_apply_scalars(
@@ -137,21 +136,11 @@ fn sync_op_from_scalars(op: &mut StoredAssemblyFeatureOp, scalars: &[FeatureScal
         StoredAssemblyFeatureOp::Fillet { radius, .. } => *radius = v(0, *radius),
         StoredAssemblyFeatureOp::Chamfer { distance, .. } => *distance = v(0, *distance),
         StoredAssemblyFeatureOp::MoveFace { translation, .. } => {
-            *translation = [
-                v(0, translation[0]),
-                v(1, translation[1]),
-                v(2, translation[2]),
-            ];
+            *translation = std::array::from_fn(|i| v(i, translation[i]));
         }
         StoredAssemblyFeatureOp::BoxCut {
             tool_min, tool_max, ..
-        } => {
-            *tool_max = [
-                tool_min[0] + v(0, 1.0),
-                tool_min[1] + v(1, 1.0),
-                tool_min[2] + v(2, 1.0),
-            ];
-        }
+        } => *tool_max = std::array::from_fn(|i| tool_min[i] + v(i, 1.0)),
         StoredAssemblyFeatureOp::ProxyCut { .. } => {}
     }
 }

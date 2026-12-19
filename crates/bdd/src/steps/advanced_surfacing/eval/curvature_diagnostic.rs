@@ -3,7 +3,7 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_camera_valid, assert_model_has_features, assert_model_healthy, assert_model_tree_active,
-    click_ui, ensure_live_part, ensure_surface_patch, set_diagnostic_shading, set_normal_debug,
+    click_ui, ensure_part_doc, ensure_surface_patch, set_diagnostic_shading, set_normal_debug,
     tap_named_key,
 };
 use crate::world::BddWorld;
@@ -11,7 +11,7 @@ use cucumber::{given, then, when};
 
 #[given("Curvature evaluation is active with Curvature Type Gaussian")]
 fn given_curvature_eval_gaussian(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I enter a curvature value and select the surface")]
@@ -27,7 +27,7 @@ fn then_cos_created_along_iso_gaussian(world: &mut BddWorld) {
 
 #[given("a sphere of radius 10 mm")]
 fn given_sphere_radius_10mm(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I evaluate Gaussian curvature")]

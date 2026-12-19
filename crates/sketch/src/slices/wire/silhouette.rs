@@ -35,9 +35,11 @@ pub(super) fn project_silhouette(
     let plane = base_plane_for_sketch(ctx.sketches.get(sk_id).map_err(|e| Error(e.to_string()))?);
     let segments = collect_host_silhouette_segments(ctx, plane, &args)?;
     let created = insert_silhouette_segments(ctx, sk_id, &segments)?;
+    // A face whose outline yields no silhouette run is reported unhealthy, not as success.
+    let healthy = !created.is_empty();
     encode_reply(&ProjectGeometryResult {
         created: Some(created),
-        healthy: true,
+        healthy,
     })
 }
 

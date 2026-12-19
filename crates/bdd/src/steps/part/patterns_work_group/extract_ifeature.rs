@@ -2,9 +2,12 @@
 //! Black-box Cucumber steps for Extract iFeature (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        assert_text_visible, assert_widget_disabled, assert_widget_visible, click_widget, exec_cmd,
-        select_refs,
+    steps::part::{
+        patterns_work_group::ops::select_refs,
+        shared::{
+            assert_text_visible, assert_widget_disabled, assert_widget_visible, click_part_widget,
+            execute_part_command,
+        },
     },
     world::BddWorld,
 };
@@ -12,7 +15,7 @@ use cucumber::{given, then, when};
 
 #[when("Extract iFeature is selected from command search")]
 fn extract_ifeature_selected_from_command_search(world: &mut BddWorld) {
-    exec_cmd(world, "Part.ExtractIFeature");
+    execute_part_command(world, "Part.ExtractIFeature");
 }
 
 #[then("the Extract iFeature dialog opens in Standard iFeature mode")]
@@ -28,7 +31,7 @@ fn save_disabled_before_features_selected(world: &mut BddWorld) {
 
 #[given("the user opens Extract iFeature and selects Extrusion1")]
 fn open_extract_and_select_extrusion1(world: &mut BddWorld) {
-    exec_cmd(world, "Part.ExtractIFeature");
+    execute_part_command(world, "Part.ExtractIFeature");
     select_refs(world, &["feature/Extrusion1"]);
 }
 
@@ -40,8 +43,8 @@ fn selected_tree_contains_extrusion1_and_d0(world: &mut BddWorld) {
 
 #[when("d0 is selected and >> is clicked")]
 fn d0_selected_and_transfer_clicked(world: &mut BddWorld) {
-    click_widget(world, "d0");
-    click_widget(world, ">>");
+    click_part_widget(world, "d0");
+    click_part_widget(world, ">>");
 }
 
 #[then("Size Parameters lists d0 with its value, limit and prompt.")]
@@ -58,7 +61,7 @@ fn open_select_and_expose_d0(world: &mut BddWorld) {
 
 #[when("Save is clicked")]
 fn save_is_clicked(world: &mut BddWorld) {
-    click_widget(world, "Save");
+    click_part_widget(world, "Save");
 }
 
 #[then("a Save As dialog offers a reusable-feature file")]
@@ -73,7 +76,7 @@ fn extraction_dialog_remains_open(world: &mut BddWorld) {
 
 #[when("Sheet Metal Punch iFeature is selected")]
 fn sheet_metal_punch_selected(world: &mut BddWorld) {
-    click_widget(world, "Sheet Metal Punch iFeature");
+    click_part_widget(world, "Sheet Metal Punch iFeature");
 }
 
 #[then("the MCAD Software reports that the sketch does not qualify as a punch placement sketch")]

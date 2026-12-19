@@ -2,10 +2,13 @@
 //! Black-box Solid-Model / Part `move-bodies` Cucumber step bindings (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        assert_body_valid, assert_text_visible, assert_widget_absent, assert_widget_disabled,
-        assert_widget_visible, click_widget, exec_cmd, open_part_fixture, right_click_widget,
-        select_refs, type_text,
+    steps::part::{
+        patterns_work_group::ops::{assert_body_valid, select_refs},
+        shared::{
+            assert_panel_closed, assert_text_visible, assert_widget_disabled,
+            assert_widget_visible, click_part_widget, execute_part_command, open_part_fixture,
+            right_click_part_widget, type_part_text,
+        },
     },
     world::BddWorld,
 };
@@ -18,7 +21,7 @@ fn native_fixture_open_in_3d_model(world: &mut BddWorld, relative: String) {
 
 #[when("Move Bodies is chosen from the expanded Modify panel")]
 fn choose_move_bodies_from_expanded_modify(world: &mut BddWorld) {
-    exec_cmd(world, "Part.MoveBodies");
+    execute_part_command(world, "Part.MoveBodies");
 }
 
 #[then("a dialog displays body selection, offsets and a move list")]
@@ -34,7 +37,7 @@ fn ok_and_apply_disabled_before_selection(world: &mut BddWorld) {
 
 #[given("Move Bodies is open")]
 fn move_bodies_is_open(world: &mut BddWorld) {
-    exec_cmd(world, "Part.MoveBodies");
+    execute_part_command(world, "Part.MoveBodies");
     assert_widget_visible(world, "Move Bodies");
 }
 
@@ -58,13 +61,13 @@ fn ok_and_apply_become_available(world: &mut BddWorld) {
 fn open_select_and_enter_10mm_x(world: &mut BddWorld) {
     move_bodies_is_open(world);
     select_cylindrical_body(world);
-    click_widget(world, "X Offset");
-    type_text(world, "10 mm");
+    click_part_widget(world, "X Offset");
+    type_part_text(world, "10 mm");
 }
 
 #[when("Apply is clicked")]
 fn click_apply(world: &mut BddWorld) {
-    click_widget(world, "Apply");
+    click_part_widget(world, "Apply");
 }
 
 #[then("the body is displayed in a changed position")]
@@ -83,46 +86,46 @@ fn dialog_remains_open_selection_reset_and_done(world: &mut BddWorld) {
 )]
 fn open_select_and_apply_10mm_x(world: &mut BddWorld) {
     open_select_and_enter_10mm_x(world);
-    click_widget(world, "Apply");
+    click_part_widget(world, "Apply");
 }
 
 #[then("the Move Bodies dialog closes.")]
 fn move_bodies_dialog_closes(world: &mut BddWorld) {
-    assert_widget_absent(world, "Move Bodies");
+    assert_panel_closed(world, "Move Bodies");
 }
 
 #[given("Move1 has an X Offset of 10 mm")]
 fn move1_has_x_offset_10mm(world: &mut BddWorld) {
     open_select_and_enter_10mm_x(world);
-    click_widget(world, "OK");
+    click_part_widget(world, "OK");
 }
 
 #[when("the user reopens it and changes X Offset to 20")]
 fn reopen_move1_and_change_x_to_20(world: &mut BddWorld) {
-    right_click_widget(world, "Move1");
-    click_widget(world, "Edit Feature");
-    click_widget(world, "X Offset");
-    type_text(world, "20");
+    right_click_part_widget(world, "Move1");
+    click_part_widget(world, "Edit Feature");
+    click_part_widget(world, "X Offset");
+    type_part_text(world, "20");
 }
 
 #[then("reopening Move1 shows the original 10 mm offset.")]
 fn reopening_move1_shows_original_10mm(world: &mut BddWorld) {
-    right_click_widget(world, "Move1");
-    click_widget(world, "Edit Feature");
+    right_click_part_widget(world, "Move1");
+    click_part_widget(world, "Edit Feature");
     assert_text_visible(world, "10");
 }
 
 #[given("Move1 is open for editing")]
 #[given("Move1 is open for editing with a selected body")]
 fn move1_open_for_editing(world: &mut BddWorld) {
-    right_click_widget(world, "Move1");
-    click_widget(world, "Edit Feature");
+    right_click_part_widget(world, "Move1");
+    click_part_widget(world, "Edit Feature");
     assert_widget_visible(world, "Move Bodies");
 }
 
 #[given("an added entry is set to Move along ray")]
 fn added_entry_set_to_move_along_ray(world: &mut BddWorld) {
-    click_widget(world, "Move along ray");
+    click_part_widget(world, "Move along ray");
 }
 
 #[when("the user selects X Axis as its direction")]
@@ -137,7 +140,7 @@ fn ok_available_and_axis_direction_displayed(world: &mut BddWorld) {
 
 #[when("the user reverses the direction")]
 fn reverse_ray_direction(world: &mut BddWorld) {
-    click_widget(world, "Flip");
+    click_part_widget(world, "Flip");
 }
 
 #[then("the displayed arrow and preview change direction.")]
@@ -147,7 +150,7 @@ fn displayed_arrow_and_preview_change_direction(world: &mut BddWorld) {
 
 #[given("an added move entry is set to Rotate about line")]
 fn added_entry_set_to_rotate_about_line(world: &mut BddWorld) {
-    click_widget(world, "Rotate about line");
+    click_part_widget(world, "Rotate about line");
 }
 
 #[when("the user selects Y Axis as the rotate axis")]
@@ -162,7 +165,7 @@ fn ok_available_and_rotation_preview_appears(world: &mut BddWorld) {
 
 #[when("the user reverses the rotation direction")]
 fn reverse_rotation_direction(world: &mut BddWorld) {
-    click_widget(world, "Flip");
+    click_part_widget(world, "Flip");
 }
 
 #[then("the displayed rotation arrow and preview change")]
@@ -172,20 +175,20 @@ fn displayed_rotation_arrow_and_preview_change(world: &mut BddWorld) {
 
 #[then("the user can cancel the edit.")]
 fn user_can_cancel_the_edit(world: &mut BddWorld) {
-    click_widget(world, "Cancel");
-    assert_widget_absent(world, "Move Bodies");
+    click_part_widget(world, "Cancel");
+    assert_panel_closed(world, "Move Bodies");
 }
 
 #[given("an added Move along ray entry has a 10 mm offset and X Axis direction")]
 fn added_ray_entry_10mm_x_axis(world: &mut BddWorld) {
     added_entry_set_to_move_along_ray(world);
     select_x_axis_direction(world);
-    type_text(world, "10 mm");
+    type_part_text(world, "10 mm");
 }
 
 #[when("the user clicks OK and reopens Move1")]
 fn click_ok_and_reopen_move1(world: &mut BddWorld) {
-    click_widget(world, "OK");
+    click_part_widget(world, "OK");
     move1_open_for_editing(world);
 }
 
@@ -198,7 +201,7 @@ fn ray_entry_displays_10mm_and_x_axis(world: &mut BddWorld) {
 fn added_rotation_entry_90deg_y_axis(world: &mut BddWorld) {
     added_entry_set_to_rotate_about_line(world);
     select_y_axis_rotate(world);
-    type_text(world, "90 deg");
+    type_part_text(world, "90 deg");
 }
 
 #[then("the cylindrical body appears in a changed position")]

@@ -3,7 +3,7 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_bodies_present, assert_display_state_valid, assert_model_has_features,
-    assert_model_healthy, assert_model_tree_active, click_ui, ensure_live_part, ensure_subd_body,
+    assert_model_healthy, assert_model_tree_active, click_ui, ensure_part_doc, ensure_subd_body,
     ensure_surface_patch,
 };
 use crate::{
@@ -80,7 +80,7 @@ fn then_bevel_two_loops(world: &mut BddWorld) {
 
 #[given("Segments is 1")]
 fn given_segments_is_1(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[then("Crown is disabled")]
@@ -162,7 +162,7 @@ fn given_subd_with_star_and_tri(world: &mut BddWorld) {
 
 #[given("Star Points is ticked")]
 fn given_star_points_ticked(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I run Subdiv Check Model")]

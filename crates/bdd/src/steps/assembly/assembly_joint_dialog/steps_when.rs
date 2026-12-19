@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! When step bindings for Place/Edit Joint, Limits, orientation, and browser context menu (#4302).
 
+use super::steps_when_origin_pick::{cached_center_or_wait, pick_origin_for_occ};
 use super::{
     fast_click as click_widget_live, open_edit_joint, open_place_joint, replace_field_text,
 };
-use crate::{steps::assembly::helpers::wait_for_widget, world::BddWorld};
+use crate::{a11y::A11yNode, steps::assembly::helpers::wait_for_widget, world::BddWorld};
 use cucumber::when;
 
 fn find_exact_widget_center(world: &BddWorld, label: &str) -> Option<[i16; 2]> {
@@ -28,18 +29,29 @@ pub(super) fn select_joint_type_gui(world: &mut BddWorld, kind_name: &str) {
         std::thread::sleep(std::time::Duration::from_millis(40));
         return;
     }
-    if let Some(pt) = crate::a11y::find_widget_by_name(&nodes, "Type:").and_then(|n| n.center()) {
+    open_joint_type_combo(world, &nodes);
+    click_joint_type_option_when_listed(world, kind_name);
+    std::thread::sleep(std::time::Duration::from_millis(40));
+}
+
+/// Opens the Type combo, by its cached centre when known, so the type list items appear.
+fn open_joint_type_combo(world: &mut BddWorld, nodes: &[A11yNode]) {
+    if let Some(pt) = crate::a11y::find_widget_by_name(nodes, "Type:").and_then(|n| n.center()) {
         super::invalidate_a11y_cache();
         world.click_at(pt).expect("open Type combo");
     } else {
         super::fast_click(world, "Type:");
     }
+}
+
+/// Waits up to 2 s for the list item of `kind_name` and clicks it.
+fn click_joint_type_option_when_listed(world: &mut BddWorld, kind_name: &str) {
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
     loop {
         if let Some(pt) = find_exact_widget_center(world, kind_name) {
             super::invalidate_a11y_cache();
             world.click_at(pt).expect("click exact joint type item");
-            break;
+            return;
         }
         assert!(
             std::time::Instant::now() < deadline,
@@ -47,57 +59,6 @@ pub(super) fn select_joint_type_gui(world: &mut BddWorld, kind_name: &str) {
         );
         std::thread::sleep(std::time::Duration::from_millis(40));
     }
-    std::thread::sleep(std::time::Duration::from_millis(40));
-}
-
-fn pick_origin_for_occ(world: &mut BddWorld, selector: Option<&str>, occ_idx: usize) {
-    let occs = crate::steps::assembly::helpers::list_occurrences(world);
-    let occ = occs
-        .get(occ_idx)
-        .or_else(|| occs.first())
-        .expect("occurrence");
-    let target = format!("YZ Plane ({})", occ.name);
-    let mut nodes = super::a11y_cache::query_cached(world);
-    if crate::a11y::find_widget_by_name(&nodes, &target).is_none() {
-        super::expand_assembly_browser(world);
-        nodes = world.query_widgets().unwrap_or_default();
-    }
-    if occ_idx > 0
-        && crate::a11y::find_widget_by_name(&nodes, "XY Plane").is_some()
-        && crate::a11y::find_widget_by_name(&nodes, &target)
-            .and_then(|n| n.center())
-            .is_some_and(|[_, y]| y > 880)
-        && let Some(pt) = nodes
-            .iter()
-            .find(|n| n.name == "Origin" && n.role.contains("tree"))
-            .and_then(|n| n.center())
-    {
-        super::invalidate_a11y_cache();
-        world.click_at(pt).expect("collapse assembly Origin");
-        std::thread::sleep(std::time::Duration::from_millis(50));
-        nodes = world.query_widgets().unwrap_or_default();
-    }
-    if let Some(sel) = selector {
-        let pt = crate::a11y::find_widget_by_name(&nodes, sel)
-            .and_then(|n| n.center())
-            .unwrap_or_else(|| {
-                wait_for_widget(world, sel)
-                    .center()
-                    .expect("selector center")
-            });
-        super::invalidate_a11y_cache();
-        world.click_at(pt).expect("click origin selector");
-        std::thread::sleep(std::time::Duration::from_millis(50));
-    }
-    let pt = crate::a11y::find_widget_by_name(&nodes, &target)
-        .and_then(|n| n.center())
-        .unwrap_or_else(|| {
-            wait_for_widget(world, &target)
-                .center()
-                .expect("target center")
-        });
-    super::invalidate_a11y_cache();
-    world.click_at(pt).expect("click origin target");
 }
 
 fn click_last_widget(world: &mut BddWorld, name: &str) {
@@ -135,13 +96,7 @@ fn when_cancel_joint_dialog(world: &mut BddWorld) {
     let has_combo = nodes
         .iter()
         .any(|n| n.name.eq_ignore_ascii_case("Slider") && n.role.contains("list"));
-    let pt = crate::a11y::find_widget_by_name(&nodes, "Cancel")
-        .and_then(|n| n.center())
-        .unwrap_or_else(|| {
-            wait_for_widget(world, "Cancel")
-                .center()
-                .expect("Cancel center")
-        });
+    let pt = cached_center_or_wait(world, &nodes, "Cancel", "Cancel center");
     super::invalidate_a11y_cache();
     world.click_at(pt).expect("click Cancel");
     if has_combo {

@@ -362,6 +362,20 @@ pub(super) fn alloc_entity_id(ids: &mut RecipeIdAllocator) -> Result<SketchEntit
     ids.allocate().map(SketchEntityId).map_err(api_err)
 }
 
+/// Allocate the next entity id for a new free point at `position` and append it to `recipe`.
+/// Callers allocate in the same order as before so recipe ids stay stable.
+pub(super) fn push_new_point(
+    recipe: &mut crate::spatial_sketch::SpatialSketchRecipe,
+    ids: &mut RecipeIdAllocator,
+    position: [f64; 3],
+) -> Result<SketchEntityId, Error> {
+    let id = alloc_entity_id(ids)?;
+    recipe
+        .points
+        .push(crate::spatial_sketch::SpatialSketchPoint { id, position });
+    Ok(id)
+}
+
 pub(super) fn spatial_at(sketches: &DocumentSketches, index: i64) -> Result<&SpatialSketch, Error> {
     let list = sketches.spatial_sketches();
     let pos = usize::try_from(index).map_err(|_| {

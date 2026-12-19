@@ -167,18 +167,25 @@ fn eval_curve_jet(
         .map_err(|e| wire_err(METHOD_ANALYSIS_CONTINUITY, e))?;
     let pt = first_xyz(out.points.as_deref())?;
     let t0 = first_xyz(out.tangents.as_deref())?;
-    let dir = if keep_sign {
-        t0
+    Ok((
+        pt,
+        oriented_tangent(t0, keep_sign),
+        first_curvature(out.curvatures.as_deref()),
+    ))
+}
+
+/// Keep the edge tangent, or reverse it when the joint runs against the edge direction.
+pub(super) fn oriented_tangent(tangent: [f64; 3], keep_sign: bool) -> [f64; 3] {
+    if keep_sign {
+        tangent
     } else {
-        [-t0[0], -t0[1], -t0[2]]
-    };
-    let kappa = out
-        .curvatures
-        .as_deref()
-        .and_then(|c| c.first())
-        .copied()
-        .unwrap_or(0.0);
-    Ok((pt, dir, kappa))
+        [-tangent[0], -tangent[1], -tangent[2]]
+    }
+}
+
+/// First sampled curvature; a straight edge reports no curvature array, which is curvature 0.
+pub(super) fn first_curvature(curvatures: Option<&[f64]>) -> f64 {
+    curvatures.and_then(|c| c.first()).copied().unwrap_or(0.0)
 }
 
 pub(super) fn resolve_edge_key(

@@ -3,7 +3,7 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_bodies_present, assert_documents_open, assert_live_symmetry, assert_model_has_features,
-    assert_model_healthy, assert_model_tree_active, click_ui, ensure_cv_curve, ensure_live_part,
+    assert_model_healthy, assert_model_tree_active, click_ui, ensure_cv_curve, ensure_part_doc,
     ensure_subd_body, ensure_surface_patch, set_live_symmetry, set_viewport_orientation,
 };
 use crate::steps::advanced_surfacing::shared::create_nurbs_primitive;
@@ -195,7 +195,7 @@ fn then_swept_subd_created(world: &mut BddWorld) {
 
 #[given("a closed rail")]
 fn given_closed_rail(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I sweep a profile along it")]

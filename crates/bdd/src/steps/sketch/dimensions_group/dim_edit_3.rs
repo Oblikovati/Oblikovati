@@ -28,16 +28,17 @@ fn doc_ready_checkpoint_retained(world: &mut BddWorld) {
 #[given(
     regex = r"^a (?:writable )?copy of `fixtures/cad/(dimension-edit|dimension-arc-length)/([a-z0-9-]+)\.opd` is open with (Sketch[0-9]+) being edited$"
 )]
-fn open_dim_edit_fixture(world: &mut BddWorld, _folder: String, _fixture: String, _sketch: String) {
-    ops::invoke_command(world, "Sketch.Copy");
+fn open_dim_edit_fixture(world: &mut BddWorld, folder: String, fixture: String, sketch: String) {
+    let path = format!("fixtures/cad/{folder}/{fixture}.opd");
+    ops::open_fixture_on_sketch(world, &path, &sketch);
 }
 
 #[given(
     regex = r"^a copy of `fixtures/cad/dimension-edit/([a-z0-9-]+)\.opd` is saved as (Part[0-9]+\.opd) and opened$"
 )]
-fn open_saved_part_fixture(world: &mut BddWorld, fixture: String, _target_name: String) {
+fn open_saved_part_fixture(world: &mut BddWorld, fixture: String, target_name: String) {
     let path = format!("fixtures/cad/dimension-edit/{fixture}.opd");
-    ops::open_fixture(world, &path);
+    ops::open_fixture_saved_as(world, &path, &target_name);
 }
 
 #[when("the user choose Limits/Fits-Show Tolerance")]

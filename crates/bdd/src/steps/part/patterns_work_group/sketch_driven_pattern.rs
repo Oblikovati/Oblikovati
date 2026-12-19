@@ -2,10 +2,15 @@
 //! Black-box Cucumber steps for Sketch Driven Pattern (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        add_feature, assert_body_valid, assert_feature_exists, assert_text_absent,
-        assert_text_visible, assert_widget_absent, assert_widget_disabled, assert_widget_visible,
-        click_widget, exec_cmd, model_tree, right_click_widget, select_refs,
+    steps::part::{
+        patterns_work_group::ops::{
+            assert_body_valid, assert_feature_exists, model_tree, select_refs,
+        },
+        shared::{
+            add_feature_wire, assert_panel_closed, assert_text_absent, assert_text_visible,
+            assert_widget_disabled, assert_widget_visible, click_part_widget, execute_part_command,
+            right_click_part_widget,
+        },
     },
     world::BddWorld,
 };
@@ -22,7 +27,7 @@ fn completed_sketch_contains_two_points(world: &mut BddWorld) {
 
 #[when("the user opens Sketch Driven Pattern")]
 fn user_opens_sketch_driven_pattern(world: &mut BddWorld) {
-    exec_cmd(world, "Part.SketchDrivenPattern");
+    execute_part_command(world, "Part.SketchDrivenPattern");
 }
 
 #[then("the Sketch Point selector displays 2 Points")]
@@ -37,7 +42,7 @@ fn ok_unavailable_until_feature_selected(world: &mut BddWorld) {
 
 #[given("the two-point sketch is selected in Sketch Driven Pattern")]
 fn two_point_sketch_selected_in_sdp(world: &mut BddWorld) {
-    exec_cmd(world, "Part.SketchDrivenPattern");
+    execute_part_command(world, "Part.SketchDrivenPattern");
     assert_widget_visible(world, "Sketch Driven Pattern");
 }
 
@@ -53,7 +58,7 @@ fn two_additional_occurrences_previewed(world: &mut BddWorld) {
 
 #[when("the user accepts the first orientation")]
 fn user_accepts_first_orientation(world: &mut BddWorld) {
-    click_widget(world, "OK");
+    click_part_widget(world, "OK");
 }
 
 #[then("Sketch Driven Pattern1 appears in the browser")]
@@ -68,14 +73,14 @@ fn two_new_raised_occurrences_visible(world: &mut BddWorld) {
 
 #[given("Sketch Driven Pattern is open with Emboss1 and both sketch points selected")]
 fn sdp_open_with_emboss1_and_two_points(world: &mut BddWorld) {
-    exec_cmd(world, "Part.SketchDrivenPattern");
+    execute_part_command(world, "Part.SketchDrivenPattern");
     select_refs(world, &["feature/Emboss1"]);
     assert_widget_visible(world, "Sketch Driven Pattern");
 }
 
 #[when("the user chooses the second Orientation option")]
 fn chooses_second_orientation_option(world: &mut BddWorld) {
-    click_widget(world, "Orientation");
+    click_part_widget(world, "Orientation");
 }
 
 #[then("a Reference Face selector appears and OK is unavailable without a reference face")]
@@ -85,7 +90,7 @@ fn reference_face_selector_appears_and_ok_unavailable(world: &mut BddWorld) {
 
 #[when("the user returns to the first orientation")]
 fn returns_to_first_orientation(world: &mut BddWorld) {
-    click_widget(world, "Orientation");
+    click_part_widget(world, "Orientation");
 }
 
 #[then("the Reference Face selector disappears and the preview returns")]
@@ -100,7 +105,7 @@ fn reference_face_selector_disappears_and_preview_returns(world: &mut BddWorld) 
     "the user creates Sketch Driven Pattern1 from Emboss1 and the two points using the first orientation"
 )]
 fn creates_sdp1_first_orientation(world: &mut BddWorld) {
-    add_feature(
+    add_feature_wire(
         world,
         "sketch_driven_pattern",
         json!({ "features": ["Emboss1"], "sketchIndex": 0 }),
@@ -110,9 +115,9 @@ fn creates_sdp1_first_orientation(world: &mut BddWorld) {
 
 #[when("the user edits it and selects the second orientation")]
 fn edits_it_and_selects_second_orientation(world: &mut BddWorld) {
-    right_click_widget(world, "Sketch Driven Pattern1");
-    click_widget(world, "Edit Feature");
-    click_widget(world, "Orientation");
+    right_click_part_widget(world, "Sketch Driven Pattern1");
+    click_part_widget(world, "Edit Feature");
+    click_part_widget(world, "Orientation");
 }
 
 #[when("the user selects the planar side face as the reference face")]
@@ -133,14 +138,14 @@ fn second_orientation_and_1_face_remain(world: &mut BddWorld) {
 
 #[given("Sketch Driven Pattern1 is open for editing with the two sketch points selected")]
 fn sdp1_open_for_editing_with_two_points(world: &mut BddWorld) {
-    right_click_widget(world, "Sketch Driven Pattern1");
-    click_widget(world, "Edit Feature");
+    right_click_part_widget(world, "Sketch Driven Pattern1");
+    click_part_widget(world, "Edit Feature");
     assert_widget_visible(world, "Sketch Driven Pattern");
 }
 
 #[when("the user activates Base Point and selects the top corner vertex at (0, 0, 20) mm")]
 fn activates_base_point_and_selects_corner(world: &mut BddWorld) {
-    click_widget(world, "Base Point");
+    click_part_widget(world, "Base Point");
     select_refs(world, &["body/0/vertex/0"]);
 }
 
@@ -151,7 +156,7 @@ fn base_point_shows_1_point_and_preview_shifts(world: &mut BddWorld) {
 
 #[then("the properties panel closes and the part display updates")]
 fn properties_closes_and_part_display_updates(world: &mut BddWorld) {
-    assert_widget_absent(world, "Sketch Driven Pattern");
+    assert_panel_closed(world, "Sketch Driven Pattern");
     assert_body_valid(world, 0);
 }
 
@@ -162,5 +167,5 @@ fn edits_sdp1_with_ref_face_and_corner_base(world: &mut BddWorld) {
     edits_it_and_selects_second_orientation(world);
     selects_planar_side_face_as_reference(world);
     activates_base_point_and_selects_corner(world);
-    click_widget(world, "OK");
+    click_part_widget(world, "OK");
 }

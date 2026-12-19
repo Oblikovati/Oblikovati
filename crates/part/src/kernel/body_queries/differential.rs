@@ -76,6 +76,20 @@ pub struct BodyEdgeEvaluateOutput {
 const DOMAIN_CLAMP: f64 = 1e6;
 
 impl NamedSolid {
+    /// Integrate the exact length in centimeters of the edge named by wire `edge_key`
+    /// (`BRepGProp::linear_properties`, not a sampled polyline).
+    ///
+    /// Example: `let cm = body.body_edge_length_cm(history, document, &key)?;`
+    pub(crate) fn body_edge_length_cm(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        edge_key: &str,
+    ) -> Result<f64, String> {
+        let edge = self.resolve_edge_by_wire_key(history, document, edge_key)?;
+        crate::kernel::prism::named::analytic_edge_length(edge)
+    }
+
     /// Batch-evaluate one edge's 3D curve (`point`, `tangent`, `secondDerivative`, `curvature`, `closestPoint`).
     pub fn body_edge_evaluate(
         &self,

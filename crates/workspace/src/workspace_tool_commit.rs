@@ -389,29 +389,31 @@ fn insert_non_quantity_create_arg(
     values: &BTreeMap<String, PanelValue>,
     out: &mut Map<String, Value>,
 ) {
+    if let PanelControlSpec::Selector { id, max_count, .. } = control {
+        return insert_selector_create_arg(id, *max_count, values, out);
+    }
+    if let Some((id, value)) = scalar_create_arg(control, values) {
+        out.insert(id.to_owned(), value);
+    }
+}
+
+/// Committed value of an enum, toggle, or text control: the edited value, else the spec default.
+pub(crate) fn scalar_create_arg<'a>(
+    control: &'a PanelControlSpec,
+    values: &BTreeMap<String, PanelValue>,
+) -> Option<(&'a str, Value)> {
     match control {
         PanelControlSpec::EnumChoice { id, selected, .. } => {
-            out.insert(
-                id.clone(),
-                json!(choice_value(values, id).unwrap_or(selected)),
-            );
+            Some((id, json!(choice_value(values, id).unwrap_or(selected))))
         }
         PanelControlSpec::Toggle { id, checked, .. } => {
-            out.insert(
-                id.clone(),
-                json!(toggle_value(values, id).unwrap_or(*checked)),
-            );
+            Some((id, json!(toggle_value(values, id).unwrap_or(*checked))))
         }
         PanelControlSpec::TextInput { id, value, .. } => {
-            out.insert(
-                id.clone(),
-                json!(text_value(values, id).unwrap_or_else(|| value.clone())),
-            );
+            let text = text_value(values, id).unwrap_or_else(|| value.clone());
+            Some((id, json!(text)))
         }
-        PanelControlSpec::Selector { id, max_count, .. } => {
-            insert_selector_create_arg(id, *max_count, values, out);
-        }
-        _ => {}
+        _ => None,
     }
 }
 

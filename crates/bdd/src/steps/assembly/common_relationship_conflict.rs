@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `features/assembly/common-relationship-conflict` (#4302).
 
+use super::common_relationship_suppression::create_origin_plane_mate_gui;
 use crate::{
     steps::assembly::helpers::{
         assert_widget_absent, click_widget_live, ensure_assembly_document, list_occurrences,
@@ -22,41 +23,62 @@ fn occ_ids(world: &BddWorld) -> (u64, u64) {
     )
 }
 
+/// Builds the origin-entity reference both conflict seeds send over the wire.
+fn origin_ref(occurrence: u64, plane: &str) -> ConstraintGeomRef {
+    ConstraintGeomRef {
+        occurrence,
+        entity: plane.to_owned(),
+    }
+}
+
+/// Records and sends a wire Flush between two origin references; returns the constraint name.
+fn add_origin_flush_wire(
+    world: &mut BddWorld,
+    a: ConstraintGeomRef,
+    b: ConstraintGeomRef,
+    offset: f64,
+) -> String {
+    record_wire(world, "assemblyConstraints.addFlush");
+    world
+        .client()
+        .expect("wire client")
+        .assembly_constraints()
+        .add_flush(&AddFlushArgs { a, b, offset })
+        .expect("assemblyConstraints.addFlush should succeed")
+        .constraint
+        .name
+}
+
+/// Records and sends a wire Mate between two origin references; returns the constraint name.
+fn add_origin_mate_wire(
+    world: &mut BddWorld,
+    a: ConstraintGeomRef,
+    b: ConstraintGeomRef,
+    offset: f64,
+) -> String {
+    record_wire(world, "assemblyConstraints.addMate");
+    world
+        .client()
+        .expect("wire client")
+        .assembly_constraints()
+        .add_mate(&AddMateArgs {
+            a,
+            b,
+            offset,
+            ..Default::default()
+        })
+        .expect("assemblyConstraints.addMate should succeed")
+        .constraint
+        .name
+}
+
 fn seed_origin_constraint_wire(world: &mut BddWorld, flush: bool, plane: &str, offset: f64) {
     let (a, b) = occ_ids(world);
-    let mk = |occ| ConstraintGeomRef {
-        occurrence: occ,
-        entity: plane.to_owned(),
-    };
+    let (ref_a, ref_b) = (origin_ref(a, plane), origin_ref(b, plane));
     let name = if flush {
-        record_wire(world, "assemblyConstraints.addFlush");
-        world
-            .client()
-            .expect("wire client")
-            .assembly_constraints()
-            .add_flush(&AddFlushArgs {
-                a: mk(a),
-                b: mk(b),
-                offset,
-            })
-            .expect("assemblyConstraints.addFlush should succeed")
-            .constraint
-            .name
+        add_origin_flush_wire(world, ref_a, ref_b, offset)
     } else {
-        record_wire(world, "assemblyConstraints.addMate");
-        world
-            .client()
-            .expect("wire client")
-            .assembly_constraints()
-            .add_mate(&AddMateArgs {
-                a: mk(a),
-                b: mk(b),
-                offset,
-                ..Default::default()
-            })
-            .expect("assemblyConstraints.addMate should succeed")
-            .constraint
-            .name
+        add_origin_mate_wire(world, ref_a, ref_b, offset)
     };
     world.assembly.relationship_names.push(name);
 }
@@ -92,23 +114,13 @@ fn given_rigid_separated_with_xz_mate_yz_flush(world: &mut BddWorld) {
         "fixtures/cad/rigid-assembly-separated-relative-candidate.oad",
     );
     let occs = list_occurrences(world);
-    let occ_xz = format!("XZ Plane ({})", occs[1].name);
-    let occ_yz = format!("YZ Plane ({})", occs[1].name);
-    super::assembly_joint_dialog::create_constraint_gui(
+    let movable = &occs[1].name;
+    create_origin_plane_mate_gui(world, "Mate", "XZ Plane", movable, None, "Mate:1");
+    create_origin_plane_mate_gui(
         world,
-        None,
-        "Mate",
-        Some("Mate"),
-        &["XZ Plane", &occ_xz],
-        None,
-        "Mate:1",
-    );
-    super::assembly_joint_dialog::create_constraint_gui(
-        world,
-        None,
-        "Mate",
-        Some("Flush"),
-        &["YZ Plane", &occ_yz],
+        "Flush",
+        "YZ Plane",
+        movable,
         Some(("Offset", "15 mm")),
         "Flush:1",
     );

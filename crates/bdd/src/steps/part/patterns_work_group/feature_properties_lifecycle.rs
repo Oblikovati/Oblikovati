@@ -4,9 +4,13 @@
 use crate::{
     steps::part::{
         patterns_work_group::ops::{
-            add_feature, assert_body_count_at_least, assert_feature_exists, assert_text_visible,
-            assert_widget_absent, assert_widget_visible, click_widget, exec_cmd, model_tree,
-            right_click_widget, select_refs, tap_key, type_text, work_surface_count,
+            assert_body_count_at_least, assert_feature_exists, model_tree, select_refs,
+            work_surface_count,
+        },
+        shared::{
+            add_feature_wire, assert_panel_closed, assert_text_visible, assert_widget_visible,
+            click_part_widget, execute_part_command, right_click_part_widget, tap_part_key,
+            type_part_text,
         },
         shared_fixtures::ensure_live_solid_box,
     },
@@ -40,26 +44,26 @@ fn surface_command_and_title(surface: &str) -> (&'static str, &'static str) {
 }
 
 fn open_surface_for_create(world: &mut BddWorld, cmd: &str) {
-    exec_cmd(world, cmd);
+    execute_part_command(world, cmd);
 }
 
 fn open_surface_for_edit(world: &mut BddWorld, surface: &str, mode: &str, cmd: &str, title: &str) {
     ensure_live_solid_box(world);
     if mode == "editing a selection" || surface == "in-canvas toolbar" {
-        exec_cmd(world, cmd);
+        execute_part_command(world, cmd);
         select_refs(world, &["body/0"]);
         return;
     }
     ensure_target_feature_for_edit(world, title);
     let feat_name = first_matching_feature_name(world, title);
-    right_click_widget(world, &feat_name);
-    click_widget(world, "Edit Feature");
+    right_click_part_widget(world, &feat_name);
+    click_part_widget(world, "Edit Feature");
 }
 
 fn ensure_target_feature_for_edit(world: &mut BddWorld, title: &str) {
     if title == "Chamfer" && !has_named_feature(world, "Chamfer") {
         let edge_key = crate::steps::part::shared::select_first_body_edge(world);
-        add_feature(
+        add_feature_wire(
             world,
             "chamfer",
             serde_json::json!({ "edges": [edge_key], "distance": "1 mm" }),
@@ -98,10 +102,10 @@ fn record_initial_browser_entries(world: &mut BddWorld) {
 )]
 fn dismiss_pending_change(world: &mut BddWorld, action: String) {
     if action == "Escape" {
-        tap_key(world, "Escape");
+        tap_part_key(world, "Escape");
         return;
     }
-    click_widget(world, "Cancel");
+    click_part_widget(world, "Cancel");
 }
 
 #[then("the active definition ends and the parent workspace remains available")]
@@ -111,7 +115,7 @@ fn active_definition_ends(world: &mut BddWorld) {
         .active_dialog
         .take()
         .unwrap_or_else(|| "Extrude".into());
-    assert_widget_absent(world, &dialog);
+    assert_panel_closed(world, &dialog);
 }
 
 #[then("the browser entries and committed model match the initial state")]
@@ -126,9 +130,9 @@ fn browser_matches_initial_state(world: &mut BddWorld) {
 
 #[given("the user opens Chamfer, selects an eligible block edge and enters 1 mm")]
 fn open_chamfer_select_edge_1mm(world: &mut BddWorld) {
-    exec_cmd(world, "Part.Chamfer");
+    execute_part_command(world, "Part.Chamfer");
     select_refs(world, &["body/0/edge/0"]);
-    type_text(world, "1 mm");
+    type_part_text(world, "1 mm");
 }
 
 #[given("Chamfer has a valid one millimetre preview in its task dialog")]
@@ -144,14 +148,14 @@ fn chamfer_appears_and_dialog_stays_open(world: &mut BddWorld) {
 
 #[then("the dialog closes and that chamfer remains in the browser")]
 fn chamfer_closes_and_remains(world: &mut BddWorld) {
-    assert_widget_absent(world, "Chamfer");
+    assert_panel_closed(world, "Chamfer");
     assert_feature_exists(world, "Chamfer");
 }
 
 #[given("the user opens Direct Edit in Rotate mode and selects the cylindrical solid")]
 fn open_direct_edit_rotate_and_select(world: &mut BddWorld) {
-    exec_cmd(world, "Part.DirectEdit");
-    click_widget(world, "Rotate");
+    execute_part_command(world, "Part.DirectEdit");
+    click_part_widget(world, "Rotate");
     select_refs(world, &["body/0"]);
 }
 
@@ -163,7 +167,7 @@ fn direct_edit_has_active_selection(world: &mut BddWorld) {
 #[when("the user clicks the toolbar's red X")]
 #[when("the user clicks the red X again")]
 fn click_direct_edit_red_x(world: &mut BddWorld) {
-    click_widget(world, "Cancel");
+    click_part_widget(world, "Cancel");
 }
 
 #[then("the pending selection clears and the toolbar remains open")]
@@ -191,8 +195,8 @@ fn import_stl_into_part(world: &mut BddWorld, relative: String) {
     "the user opens Fit Mesh Face, selects a triangular mesh facet and chooses the planar face type"
 )]
 fn open_fit_mesh_face_and_pick_facet(world: &mut BddWorld) {
-    exec_cmd(world, "Part.FitMeshFace");
-    click_widget(world, "Plane");
+    execute_part_command(world, "Part.FitMeshFace");
+    click_part_widget(world, "Plane");
 }
 
 #[given("a fit of the selected mesh facet has a valid preview in Fit Mesh Face")]
@@ -212,12 +216,12 @@ fn fit_mesh_face_stays_open_cleared(world: &mut BddWorld) {
 
 #[when("the user cancels a subsequent uncommitted selection")]
 fn cancel_subsequent_fit_mesh_face(world: &mut BddWorld) {
-    click_widget(world, "Cancel");
+    click_part_widget(world, "Cancel");
 }
 
 #[then("the dialog closes and the fitted surface remains")]
 fn fit_mesh_face_closes_surface_remains(world: &mut BddWorld) {
-    assert_widget_absent(world, "Fit Mesh Face");
+    assert_panel_closed(world, "Fit Mesh Face");
     assert!(work_surface_count(world) >= 1, "expected fitted surface");
 }
 
@@ -229,7 +233,7 @@ fn part_with_solid_is_ready(world: &mut BddWorld) {
 #[given("the user starts Offset from Plane")]
 #[when("the user starts Offset from Plane")]
 fn start_offset_from_plane(world: &mut BddWorld) {
-    exec_cmd(world, "Part.WorkPlane");
+    execute_part_command(world, "Part.WorkPlane");
 }
 
 #[then("the status asks for a reference plane or face")]
@@ -239,5 +243,5 @@ fn status_asks_for_reference_plane(world: &mut BddWorld) {
 
 #[when("the user presses Escape before picking a reference")]
 fn press_escape_before_picking_reference(world: &mut BddWorld) {
-    tap_key(world, "Escape");
+    tap_part_key(world, "Escape");
 }

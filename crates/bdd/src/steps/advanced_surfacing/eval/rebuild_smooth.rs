@@ -3,7 +3,7 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_display_state_valid, assert_model_has_features, assert_model_healthy,
-    assert_model_tree_active, ensure_live_part, ensure_surface_patch, rebuild_live_document,
+    assert_model_tree_active, ensure_part_doc, ensure_surface_patch, rebuild_live_document,
     set_viewport_orientation, undo_live_transaction,
 };
 use crate::world::BddWorld;
@@ -50,7 +50,7 @@ fn then_all_control_point_weights_equal_1(world: &mut BddWorld) {
 
 #[given("Reduce Spans with Tolerance 0.01")]
 fn given_reduce_spans_tol_001(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I rebuild a surface")]

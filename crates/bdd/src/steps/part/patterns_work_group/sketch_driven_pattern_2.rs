@@ -2,9 +2,9 @@
 //! Black-box Cucumber steps for Sketch Driven Pattern (part 2: creation method, clearing points) (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        assert_text_absent, assert_text_visible, assert_widget_visible, click_widget,
-        right_click_widget,
+    steps::part::shared::{
+        assert_text_absent, assert_text_visible, assert_widget_visible, click_part_widget,
+        right_click_part_widget,
     },
     world::BddWorld,
 };
@@ -12,14 +12,14 @@ use cucumber::{given, then, when};
 
 #[given("Sketch Driven Pattern1 is reopened for editing")]
 fn sdp1_reopened_for_editing(world: &mut BddWorld) {
-    right_click_widget(world, "Sketch Driven Pattern1");
-    click_widget(world, "Edit Feature");
+    right_click_part_widget(world, "Sketch Driven Pattern1");
+    click_part_widget(world, "Edit Feature");
     assert_widget_visible(world, "Sketch Driven Pattern");
 }
 
 #[when("the user opens Creation Method")]
 fn opens_creation_method(world: &mut BddWorld) {
-    click_widget(world, "Creation Method");
+    click_part_widget(world, "Creation Method");
 }
 
 #[then("Optimized, Identical, and Adjust are offered")]
@@ -31,8 +31,8 @@ fn optimized_identical_adjust_offered(world: &mut BddWorld) {
 
 #[when("the user selects Optimized and accepts")]
 fn selects_optimized_and_accepts(world: &mut BddWorld) {
-    click_widget(world, "Optimized");
-    click_widget(world, "OK");
+    click_part_widget(world, "Optimized");
+    click_part_widget(world, "OK");
 }
 
 #[then("the MCAD Software reports problems executing the edit")]
@@ -53,8 +53,8 @@ fn sdp1_reopened_with_identical(world: &mut BddWorld) {
 
 #[when("the user chooses Adjust and clicks OK")]
 fn chooses_adjust_and_clicks_ok(world: &mut BddWorld) {
-    click_widget(world, "Adjust");
-    click_widget(world, "OK");
+    click_part_widget(world, "Adjust");
+    click_part_widget(world, "OK");
 }
 
 #[then("Creation Method shows Adjust")]
@@ -77,7 +77,7 @@ fn sdp1_reopened_with_all_selections(world: &mut BddWorld) {
 
 #[when("the user clears the Sketch Point selection")]
 fn clears_sketch_point_selection(world: &mut BddWorld) {
-    click_widget(world, "Clear");
+    click_part_widget(world, "Clear");
 }
 
 #[then("the Sketch Point selector is empty")]

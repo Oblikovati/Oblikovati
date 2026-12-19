@@ -152,10 +152,11 @@ fn when_undo_again(world: &mut BddWorld) {
 }
 
 #[given(
-    regex = r"^a (?:writable )?copy of `(fixtures/cad/sketch-mirror/[^`]+)` is open with Sketch1 being edited in (?:RIGHT|TOP) view$"
+    regex = r"^a (?:writable )?copy of `(fixtures/cad/sketch-mirror/[^`]+)` is open with Sketch1 being edited in (RIGHT|TOP) view$"
 )]
-fn open_mirror_fixture_step(world: &mut BddWorld, _path: String) {
-    common::ensure_active_sketch(world);
+fn open_mirror_fixture_step(world: &mut BddWorld, path: String, view: String) {
+    common::open_fixture_on_sketch(world, &path, "Sketch1");
+    common::set_view_orientation(world, &view);
 }
 
 #[given("a sketch with an ellipse and a separate mirror line")]

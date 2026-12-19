@@ -68,8 +68,8 @@ fn then_polygon_unchanged_3(world: &mut BddWorld) {
 #[given(
     regex = r"^a copy of `(fixtures/cad/(?:sketch-line|polygon)/[^`]+\.opd)` is open with Sketch1 being edited$"
 )]
-fn given_polygon_fixture(world: &mut BddWorld, _relative: String) {
-    ops::invoke_command(world, "Sketch.Polygon");
+fn given_polygon_fixture(world: &mut BddWorld, relative: String) {
+    ops::open_fixture_on_sketch(world, &relative, "Sketch1");
 }
 
 #[given(

@@ -49,7 +49,7 @@ fn verify_extrude_panel_and_a11y(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
 }
 
 #[test]
-fn all_twelve_sliceless_part_panels_commit_apply_and_ok_cleanly() {
+fn all_twelve_sliceless_part_panels_refuse_apply_and_ok_without_a_feature_slice() {
     let _guard = super::lock_gui_runtime();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
     for kind in SLICELESS_PART_PANELS {
@@ -63,28 +63,34 @@ fn verify_single_sliceless_commit(
 ) {
     rt.start_command(kind.command_id()).unwrap();
     assert_eq!(rt.shell.active_part_panel(), Some(kind));
-    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
-        PropertyPanelEvent::Apply,
-    ));
-    assert_eq!(rt.status_message, format!("Applied {}", kind.title()));
-    assert_eq!(rt.active_part_panel(), Some(kind));
-    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
-    assert_eq!(rt.status_message, format!("Committed {}", kind.title()));
-    assert!(rt.active_part_panel().is_none());
-    assert!(rt.shell.active_part_panel().is_none());
+    for event in [PropertyPanelEvent::Apply, PropertyPanelEvent::Ok] {
+        rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(event));
+        assert!(
+            rt.status_message.contains("has no FeatureSlice"),
+            "{kind:?}: expected a refusal, got {:?}",
+            rt.status_message
+        );
+        assert_eq!(rt.active_part_panel(), Some(kind));
+        assert_eq!(rt.shell.active_part_panel(), Some(kind));
+    }
+    assert_eq!(rt.cancel_part_panel(), Some(kind));
 }
 
 #[test]
 fn viewport_clicks_populate_active_part_selectors_and_enable_ok() {
     let _guard = super::lock_gui_runtime();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    super::author_extruded_part(&mut rt, "CoilPicks", "5 mm");
     rt.open_part_panel(PartPanelKind::Coil, ToolLaunchMode::Create);
     assert!(rt.shell.property_panel_mut().trigger_ok().is_none());
     push_left_viewport_click(&mut rt, [640, 400]);
     push_left_viewport_click(&mut rt, [700, 420]);
     let events = std::mem::take(&mut rt.pending_events);
     let _ = rt.route_viewport_events(&events);
-    assert_eq!(rt.part_panel.picked_refs().len(), 2);
+    let picks = rt.part_panel.picked_refs();
+    assert_eq!(picks.len(), 2);
+    assert!(picks[0].starts_with("sketch:"), "profile pick: {picks:?}");
+    assert_eq!(picks[1], "origin/axis/y");
     assert_eq!(
         rt.shell.property_panel_mut().trigger_ok(),
         Some(PropertyPanelEvent::Ok)
@@ -110,4 +116,33 @@ fn on_panel_commit_ok_clears_part_panel_and_a11y_nodes() {
     assert!(rt.active_part_panel().is_none());
     let tree = rt.accessibility_tree([1280, 800]);
     assert!(!tree.nodes.iter().any(|(_, n)| n.label() == Some("Thread")));
+}
+
+#[test]
+fn viewport_click_without_part_document_is_refused_not_fabricated() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    rt.open_part_panel(PartPanelKind::Coil, ToolLaunchMode::Create);
+    push_left_viewport_click(&mut rt, [640, 400]);
+    let events = std::mem::take(&mut rt.pending_events);
+    let _ = rt.route_viewport_events(&events);
+    assert!(rt.part_panel.picked_refs().is_empty());
+    assert!(
+        rt.status_message.contains("pick ignored"),
+        "expected a refused pick, got {:?}",
+        rt.status_message
+    );
+    assert!(rt.shell.property_panel_mut().trigger_ok().is_none());
+}
+
+#[test]
+fn sketch_selector_without_sketch_yields_no_reference() {
+    assert_eq!(
+        super::super::part_panels::default_entity_ref_for_selector(
+            oblikovati_command_core::SelectorKind::Profile,
+            None,
+            0
+        ),
+        None
+    );
 }

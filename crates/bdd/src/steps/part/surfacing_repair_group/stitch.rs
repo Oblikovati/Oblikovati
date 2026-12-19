@@ -2,10 +2,15 @@
 //! Black-box Solid-Model / Part `stitch` Cucumber step bindings (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        add_feature, assert_body_count_at_least, assert_feature_exists, assert_text_visible,
-        assert_widget_visible, click_widget, double_click_widget, exec_cmd, select_refs,
-        set_body_visible, type_text, work_surface_count,
+    steps::part::{
+        patterns_work_group::ops::{
+            assert_body_count_at_least, assert_feature_exists, select_refs, set_body_visible,
+            work_surface_count,
+        },
+        shared::{
+            add_feature_wire, assert_text_visible, assert_widget_visible, click_part_widget,
+            double_click_part_widget, execute_part_command, type_part_text,
+        },
     },
     world::BddWorld,
 };
@@ -17,7 +22,7 @@ use serde_json::json;
 )]
 fn create_two_adjacent_zero_offset_surfaces(world: &mut BddWorld) {
     for i in 0..2 {
-        add_feature(
+        add_feature_wire(
             world,
             "thicken_offset",
             json!({ "faces": [format!("body/0/face/{i}")], "distance": "0 mm", "output": "surface" }),
@@ -32,7 +37,7 @@ fn hide_original_solid(world: &mut BddWorld) {
 
 #[given("Stitch is open without selected surfaces")]
 fn stitch_open_without_selected_surfaces(world: &mut BddWorld) {
-    exec_cmd(world, "Part.Stitch");
+    execute_part_command(world, "Part.Stitch");
     assert_widget_visible(world, "Stitch");
 }
 
@@ -59,14 +64,14 @@ fn count_is_two_and_apply_available(world: &mut BddWorld) {
 
 #[given("the user opens Stitch and its Analyze tab")]
 fn open_stitch_and_analyze_tab(world: &mut BddWorld) {
-    exec_cmd(world, "Part.Stitch");
-    click_widget(world, "Analyze");
+    execute_part_command(world, "Part.Stitch");
+    click_part_widget(world, "Analyze");
 }
 
 #[when("the user enables Show Edge Conditions and Show Near Tangent")]
 fn enable_edge_conditions_and_near_tangent(world: &mut BddWorld) {
-    click_widget(world, "Show Edge Conditions");
-    click_widget(world, "Show Near Tangent");
+    click_part_widget(world, "Show Edge Conditions");
+    click_part_widget(world, "Show Near Tangent");
 }
 
 #[then("both options are checked and their color legends remain visible")]
@@ -90,13 +95,13 @@ fn hide_rounded_body(world: &mut BddWorld) {
     "the user opens Stitch and selects the two coaxial surfaces centered at X = -100 mm, spanning Z = 0 to 10 mm and Z = 10 to 20 mm"
 )]
 fn open_stitch_and_select_coaxial_surfaces(world: &mut BddWorld) {
-    exec_cmd(world, "Part.Stitch");
+    execute_part_command(world, "Part.Stitch");
     select_refs(world, &["surface/0", "surface/1"]);
 }
 
 #[given("Maintain as surface is checked")]
 fn maintain_as_surface_checked(world: &mut BddWorld) {
-    click_widget(world, "Maintain as surface");
+    click_part_widget(world, "Maintain as surface");
 }
 
 #[then("Stitch Surface1 and Srf4 appear and the surface body count increases from three to four")]
@@ -117,7 +122,7 @@ fn remaining_free_edges_are_listed(world: &mut BddWorld) {
 fn open_stitch_select_both_maintain_and_apply(world: &mut BddWorld) {
     open_stitch_and_select_coaxial_surfaces(world);
     maintain_as_surface_checked(world);
-    click_widget(world, "Apply");
+    click_part_widget(world, "Apply");
 }
 
 #[given("the Stitch dialog remains open")]
@@ -128,21 +133,21 @@ fn stitch_dialog_remains_open(world: &mut BddWorld) {
 #[given("the user creates Stitch Surface1 from both surfaces with Maintain as surface checked")]
 fn create_stitch_surface1_from_both(world: &mut BddWorld) {
     open_stitch_select_both_maintain_and_apply(world);
-    click_widget(world, "Done");
+    click_part_widget(world, "Done");
 }
 
 #[when("the user reopens it, enters 0.5 mm for Maximum Tolerance, and clicks Apply")]
 fn reopen_stitch_set_05mm_and_apply(world: &mut BddWorld) {
-    double_click_widget(world, "Stitch Surface1");
-    click_widget(world, "Maximum Tolerance");
-    type_text(world, "0.5 mm");
-    click_widget(world, "Apply");
+    double_click_part_widget(world, "Stitch Surface1");
+    click_part_widget(world, "Maximum Tolerance");
+    type_part_text(world, "0.5 mm");
+    click_part_widget(world, "Apply");
 }
 
 #[when("the user clicks Done and reopens Stitch Surface1")]
 fn click_done_and_reopen_stitch_surface1(world: &mut BddWorld) {
-    click_widget(world, "Done");
-    double_click_widget(world, "Stitch Surface1");
+    click_part_widget(world, "Done");
+    double_click_part_widget(world, "Stitch Surface1");
 }
 
 #[then("the dialog displays 0.500 mm and 2 Selected.")]

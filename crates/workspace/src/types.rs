@@ -59,7 +59,6 @@ pub(crate) struct WorkspaceSessionScalars {
     pub(crate) pending_sketch_moves: BTreeMap<String, PendingSketchMovePlan>,
     pub(crate) next_move_token: u64,
     pub(crate) sketch_wire_sessions: BTreeMap<DocumentId, oblikovati_sketch::SketchWireSession>,
-    pub(crate) view_studio: crate::host::views_selection::WorkspaceViewStudioState,
 }
 
 impl Default for WorkspaceSessionScalars {
@@ -78,7 +77,6 @@ impl Default for WorkspaceSessionScalars {
             pending_sketch_moves: BTreeMap::new(),
             next_move_token: 0,
             sketch_wire_sessions: BTreeMap::new(),
-            view_studio: Default::default(),
         }
     }
 }

@@ -3,24 +3,24 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_camera_valid, assert_model_healthy, assert_model_tree_active,
-    assert_workspace_panels_ready, click_ui, ensure_live_part, type_ui_text,
+    assert_workspace_panels_ready, click_ui, ensure_part_doc, type_ui_text,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("a perspective view of a model with no active markup")]
 fn given_perspective_no_markup(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("an active markup")]
 fn given_active_markup(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("a markup drawn in the perspective window")]
 fn given_markup_drawn_perspective(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I draw a freehand stroke with a markup brush")]
@@ -56,7 +56,7 @@ fn then_markup_hidden_until_restored(world: &mut BddWorld) {
 
 #[given("I click a position on the canvas")]
 fn given_click_position_on_canvas(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when(regex = r#"^I click a position and type "([^"]+)"$"#)]
@@ -92,17 +92,17 @@ fn then_no_text_created(world: &mut BddWorld) {
 
 #[given("an active canvas layer with an image")]
 fn given_canvas_with_image(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("a scene without sketch canvases")]
 fn given_scene_without_canvases(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given(regex = r#"^a layer rotated (\d+(?:\.\d+)?) degrees$"#)]
 fn given_layer_rotated(world: &mut BddWorld, deg: f64) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(deg.is_finite(), "expected finite numeric parameter");
 }
 

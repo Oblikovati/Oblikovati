@@ -81,10 +81,11 @@ fn then_uncommitted_editor_closes(world: &mut BddWorld) {
 }
 
 #[given(
-    regex = r"^a (?:writable )?copy of `(fixtures/cad/sketch-pattern-rectangular/[^`]+)` is open with Sketch1 being edited in (?:FRONT|RIGHT) view$"
+    regex = r"^a (?:writable )?copy of `(fixtures/cad/sketch-pattern-rectangular/[^`]+)` is open with Sketch1 being edited in (FRONT|RIGHT) view$"
 )]
-fn given_open_pattern_fixture(world: &mut BddWorld, _path: String) {
-    ops::invoke_command(world, "Sketch.Copy");
+fn given_open_pattern_fixture(world: &mut BddWorld, path: String, view: String) {
+    ops::open_fixture_on_sketch(world, &path, "Sketch1");
+    ops::set_view_orientation(world, &view);
 }
 
 #[given(

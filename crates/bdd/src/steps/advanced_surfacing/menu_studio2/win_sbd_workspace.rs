@@ -4,7 +4,7 @@
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_camera_valid, assert_display_state_valid, assert_model_healthy,
     assert_model_tree_active, assert_selection_count, assert_workspace_panels_ready, click_ui,
-    ensure_cv_curve, ensure_live_part, ensure_surface_patch, tap_named_key,
+    ensure_cv_curve, ensure_part_doc, ensure_surface_patch, tap_named_key,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -26,7 +26,7 @@ fn then_sbd_nodes_and_links(world: &mut BddWorld) {
 
 #[given("a group node with two children in the SBD")]
 fn given_group_with_two_children_sbd(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I delete the group node")]
@@ -42,7 +42,7 @@ fn then_group_and_children_deleted(world: &mut BddWorld) {
 
 #[given(regex = r#"^a selection set "([^"]+)"$"#)]
 fn given_selection_set(world: &mut BddWorld, set_name: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!set_name.is_empty(), "expected non-empty step parameter");
 }
 
@@ -58,7 +58,7 @@ fn then_set_members_picked(world: &mut BddWorld) {
 
 #[given("Manual Update is on")]
 fn given_manual_update_on(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I click a set row")]
@@ -73,7 +73,7 @@ fn then_selection_unchanged_until_update(world: &mut BddWorld) {
 
 #[given("no custom shelf")]
 fn given_no_custom_shelf(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I create a shelf and drag two tools onto it")]
@@ -88,7 +88,7 @@ fn then_shelf_shows_and_invokes(world: &mut BddWorld) {
 
 #[given("a shelf item for a plug-in tool whose plug-in is unloaded")]
 fn given_unloaded_plugin_shelf_item(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I view the shelf")]
@@ -104,7 +104,7 @@ fn then_shelf_item_greyed(world: &mut BddWorld) {
 
 #[given("two open Design View Representations")]
 fn given_two_open_stages(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I make the second Design View current")]
@@ -119,7 +119,7 @@ fn then_windows_show_second_stage(world: &mut BddWorld) {
 
 #[given("two visible Design View Representations with Design View A current")]
 fn given_two_visible_stages_a_current(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I click geometry from Design View B")]
@@ -129,7 +129,7 @@ fn when_click_geometry_stage_b(world: &mut BddWorld) {
 
 #[given("a variant with hidden trim pieces")]
 fn given_variant_hidden_trim(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("a variant capturing a surface that has since been deleted")]
@@ -155,7 +155,7 @@ fn then_variant_rest_applies_warning_logged(world: &mut BddWorld) {
 
 #[given("the workspace bar is shown")]
 fn given_workspace_bar_shown(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I toggle it off")]

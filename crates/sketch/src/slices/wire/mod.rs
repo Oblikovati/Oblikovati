@@ -428,30 +428,29 @@ pub(super) fn parse_length_cm(
     if trimmed.is_empty() {
         return Ok(fallback);
     }
-    if let Ok(value) = trimmed.parse::<f64>() {
-        return Ok(units.from_preferred(value, Dimension::Length).value);
-    }
-    parse_unit_bearing_length_cm(trimmed)
+    // A bare number is in the document's preferred length unit; the foundation unit
+    // registry is the one owner of suffix parsing (PR #4374 review: no local unit tables).
+    parse_working_quantity(units, trimmed, Dimension::Length).map_err(|e| {
+        Error(format!(
+            "length {trimmed:?}: expected number with optional length unit (mm/cm/m/in): {e}"
+        ))
+    })
 }
 
-fn parse_unit_bearing_length_cm(trimmed: &str) -> Result<f64, Error> {
-    let (num, scale) = if let Some(v) = trimmed.strip_suffix("mm") {
-        (v, 0.1)
-    } else if let Some(v) = trimmed.strip_suffix("cm") {
-        (v, 1.0)
-    } else if let Some(v) = trimmed.strip_suffix("in") {
-        (v, 2.54)
-    } else if let Some(v) = trimmed.strip_suffix('m') {
-        (v, 100.0)
-    } else {
-        (trimmed, 1.0)
-    };
-    let parsed: f64 = num.trim().parse().map_err(|e| {
-        Error(format!(
-            "length {trimmed:?}: expected number with optional unit (mm/cm/m/in): {e}"
-        ))
-    })?;
-    Ok(parsed * scale)
+/// Parse a unit literal into working units, refusing a suffix of another dimension.
+fn parse_working_quantity(
+    units: &UnitsOfMeasure,
+    literal: &str,
+    dimension: Dimension,
+) -> Result<f64, String> {
+    let quantity = units.parse(literal, dimension).map_err(|e| e.to_string())?;
+    if quantity.dimension != dimension {
+        return Err(format!(
+            "unit dimension {:?}: expected {dimension:?}",
+            quantity.dimension
+        ));
+    }
+    Ok(quantity.value)
 }
 
 pub(super) fn parse_angle_rad(raw: &str, fallback: f64) -> Result<f64, Error> {
@@ -459,16 +458,11 @@ pub(super) fn parse_angle_rad(raw: &str, fallback: f64) -> Result<f64, Error> {
     if trimmed.is_empty() {
         return Ok(fallback);
     }
-    if let Some(deg) = trimmed.strip_suffix("deg") {
-        let v: f64 = deg.trim().parse().map_err(|e| {
-            Error(format!(
-                "angle {raw:?}: expected finite angle in deg or rad: {e}"
-            ))
-        })?;
-        return Ok(v.to_radians());
+    // A bare number is radians, the wire's working angle unit.
+    if let Ok(radians) = trimmed.parse::<f64>() {
+        return Ok(radians);
     }
-    let clean = trimmed.strip_suffix("rad").unwrap_or(trimmed).trim();
-    clean.parse::<f64>().map_err(|e| {
+    parse_working_quantity(&UnitsOfMeasure::default(), trimmed, Dimension::Angle).map_err(|e| {
         Error(format!(
             "angle {raw:?}: expected finite angle in deg or rad: {e}"
         ))

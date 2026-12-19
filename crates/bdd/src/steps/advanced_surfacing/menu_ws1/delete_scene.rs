@@ -4,7 +4,7 @@
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_has_features, assert_model_healthy, assert_model_tree_active,
     assert_studio_visualization_ready, assert_workspace_panels_ready, click_ui,
-    create_studio_appearance, ensure_cv_curve, ensure_live_part, tap_named_key,
+    create_studio_appearance, ensure_cv_curve, ensure_part_doc, tap_named_key,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -62,7 +62,7 @@ fn then_no_longer_animates_position(world: &mut BddWorld) {
 
 #[given("an object animated in X from 0 to 10 over frames 1 to 10 and current frame 5")]
 fn given_object_animated_x_at_frame_5(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I delete its transform channels")]
@@ -78,7 +78,7 @@ fn then_object_stays_at_x_5(world: &mut BddWorld) {
 
 #[given("a canvas plane with an image")]
 fn given_canvas_plane_with_image(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I delete its canvas")]
@@ -94,7 +94,7 @@ fn then_plane_remains_without_image(world: &mut BddWorld) {
 
 #[given("a construction plane with a canvas image")]
 fn given_construction_plane_with_canvas_image(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I delete canvases from it and confirm")]
@@ -140,7 +140,7 @@ fn then_cos_group_layer_removed(world: &mut BddWorld) {
 
 #[given("a scene with guidelines")]
 fn given_scene_with_guidelines(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I delete guidelines")]
@@ -156,7 +156,7 @@ fn then_no_guidelines_remain(world: &mut BddWorld) {
 
 #[given("three guidelines exist")]
 fn given_three_guidelines(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I delete guidelines and confirm")]
@@ -195,7 +195,7 @@ fn then_surface_does_not_change(world: &mut BddWorld) {
 
 #[given("a scene with legacy animation data")]
 fn given_scene_legacy_animation(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when(regex = r#"^I delete legacy animation(?: and confirm)?$"#)]
@@ -211,7 +211,7 @@ fn then_legacy_data_removed(world: &mut BddWorld) {
 
 #[given("an object with modern animation actions and a legacy constraint")]
 fn given_object_modern_and_legacy(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[then("the constraint is removed and the actions remain")]

@@ -178,7 +178,7 @@ fn driven_20_and_leader_return(world: &mut BddWorld) {
 #[given(
     regex = r"^a copy of `fixtures/cad/dimension-driven/([a-z0-9-]+)\.opd` is open with (Sketch[0-9]+) being edited$"
 )]
-fn open_driven_fixture(world: &mut BddWorld, fixture: String, _sketch: String) {
+fn open_driven_fixture(world: &mut BddWorld, fixture: String, sketch: String) {
     let path = format!("fixtures/cad/dimension-driven/{fixture}.opd");
-    ops::open_fixture(world, &path);
+    ops::open_fixture_on_sketch(world, &path, &sketch);
 }

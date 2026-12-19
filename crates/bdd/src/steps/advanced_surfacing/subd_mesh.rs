@@ -3,7 +3,7 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_bodies_present, assert_display_state_valid, assert_documents_open, assert_model_healthy,
-    assert_model_tree_active, assert_preferences_and_ui_registries, click_ui, ensure_live_part,
+    assert_model_tree_active, assert_preferences_and_ui_registries, click_ui, ensure_part_doc,
     ensure_subd_body, ensure_surface_patch, type_ui_text,
 };
 use crate::world::BddWorld;
@@ -80,7 +80,7 @@ fn then_noise_visibly_reduced(world: &mut BddWorld) {
 
 #[given("Iterations 5")]
 fn given_iterations_5(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I click Smooth twice")]

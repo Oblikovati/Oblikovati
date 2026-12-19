@@ -150,7 +150,8 @@ fn radius_and_arc_remain_in_place(world: &mut BddWorld) {
 #[given(
     regex = r"^a (?:writable )?copy of `fixtures/cad/dimension-radius/([a-z0-9-]+)\.opd` is open with (Sketch[0-9]+) being edited in RIGHT view$"
 )]
-fn open_radius_fixture(world: &mut BddWorld, fixture: String, _sketch: String) {
+fn open_radius_fixture(world: &mut BddWorld, fixture: String, sketch: String) {
     let path = format!("fixtures/cad/dimension-radius/{fixture}.opd");
-    ops::open_fixture(world, &path);
+    ops::open_fixture_on_sketch(world, &path, &sketch);
+    ops::set_view_orientation(world, "RIGHT");
 }

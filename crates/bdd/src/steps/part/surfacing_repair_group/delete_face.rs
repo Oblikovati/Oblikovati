@@ -2,9 +2,12 @@
 //! Black-box Solid-Model / Part `delete-face` Cucumber step bindings (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        assert_body_count, assert_text_visible, assert_widget_absent, assert_widget_visible,
-        click_widget, exec_cmd, select_refs, work_surface_count,
+    steps::part::{
+        patterns_work_group::ops::{assert_body_count, select_refs, work_surface_count},
+        shared::{
+            assert_panel_closed, assert_text_visible, assert_widget_visible, click_part_widget,
+            execute_part_command,
+        },
     },
     world::BddWorld,
 };
@@ -13,7 +16,7 @@ use cucumber::{given, then, when};
 #[given("Delete Face is open with no face selected")]
 #[given("Delete Face is open on the cylindrical solid")]
 fn delete_face_open_empty(world: &mut BddWorld) {
-    exec_cmd(world, "Part.DeleteFace");
+    execute_part_command(world, "Part.DeleteFace");
     assert_widget_visible(world, "Delete Face");
 }
 
@@ -48,9 +51,9 @@ fn verify_exposed_lower_circular_end_face(world: &mut BddWorld) {
     "Delete Face is open with the lower circular face selected and Heal Remaining Faces enabled"
 )]
 fn open_delete_face_with_lower_face_and_heal(world: &mut BddWorld) {
-    exec_cmd(world, "Part.DeleteFace");
+    execute_part_command(world, "Part.DeleteFace");
     select_refs(world, &["body/0/face/0"]);
-    click_widget(world, "Heal Remaining Faces");
+    click_part_widget(world, "Heal Remaining Faces");
 }
 
 #[then("the MCAD Software reports “Create DelFace feature failed” and offers Edit and Cancel.")]
@@ -61,7 +64,7 @@ fn reports_create_delface_feature_failed(world: &mut BddWorld) {
 
 #[when("the user clicks Edit")]
 fn user_clicks_edit(world: &mut BddWorld) {
-    click_widget(world, "Edit");
+    click_part_widget(world, "Edit");
 }
 
 #[then("the properties return with the face selected and healing still enabled.")]
@@ -72,8 +75,8 @@ fn properties_return_with_face_and_healing(world: &mut BddWorld) {
 
 #[given("the user attempts the deletion and chooses Edit after the failure")]
 fn attempt_deletion_and_choose_edit(world: &mut BddWorld) {
-    click_widget(world, "OK");
-    click_widget(world, "Edit");
+    click_part_widget(world, "OK");
+    click_part_widget(world, "Edit");
 }
 
 #[given("Delete Face has returned with that face selected and healing enabled")]
@@ -83,13 +86,13 @@ fn verify_delete_face_returned_with_face_and_heal(world: &mut BddWorld) {
 
 #[when("the user clears Heal Remaining Faces and clicks OK")]
 fn clear_heal_and_click_ok(world: &mut BddWorld) {
-    click_widget(world, "Heal Remaining Faces");
-    click_widget(world, "OK");
+    click_part_widget(world, "Heal Remaining Faces");
+    click_part_widget(world, "OK");
 }
 
 #[then("the properties close and the selected face is removed from the displayed model.")]
 fn properties_close_and_face_removed(world: &mut BddWorld) {
-    assert_widget_absent(world, "Delete Face");
+    assert_panel_closed(world, "Delete Face");
 }
 
 #[then("the browser shows two solid bodies and two surface bodies in this part.")]
@@ -107,7 +110,7 @@ fn delete_face_contains_one_face_ok_enabled(world: &mut BddWorld) {
 
 #[when("I click the clear control in the Faces selector")]
 fn click_clear_in_faces_selector(world: &mut BddWorld) {
-    click_widget(world, "Clear");
+    click_part_widget(world, "Clear");
 }
 
 #[then("the selector returns to Select Faces and OK is disabled")]
@@ -128,8 +131,8 @@ fn faces_selector_displays_two_faces_ok_enabled(world: &mut BddWorld) {
 
 #[when("I enable Heal Remaining Faces and clear the face selector")]
 fn enable_heal_and_clear_face_selector(world: &mut BddWorld) {
-    click_widget(world, "Heal Remaining Faces");
-    click_widget(world, "Clear");
+    click_part_widget(world, "Heal Remaining Faces");
+    click_part_widget(world, "Clear");
 }
 
 #[then("Heal Remaining Faces remains checked")]

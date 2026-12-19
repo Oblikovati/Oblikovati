@@ -15,8 +15,12 @@ fn open_empty_xy_ready(world: &mut BddWorld) {
 #[given(
     regex = r"^a writable copy of `(fixtures/cad/spline-control-vertex/[^`]+\.opd)` is open with Sketch1 being edited( and Ready)?( in RIGHT view)?$"
 )]
-fn open_cv_fixture(world: &mut BddWorld, fixture: String, _ready: String, _right: String) {
-    common::open_sketch_fixture(world, &format!("fixtures/cad/{}/{}.opd", fixture, _ready));
+fn open_cv_fixture(world: &mut BddWorld, fixture: String, ready: String, right: String) {
+    common::open_fixture_on_sketch(world, &fixture, "Sketch1");
+    common::apply_view_capture(world, &right);
+    if !ready.is_empty() {
+        common::assert_status_ready(world);
+    }
 }
 
 #[given("the user creates and enters a 2D sketch on an origin plane")]
@@ -44,11 +48,16 @@ fn cv_spline_visible(world: &mut BddWorld) {
     regex = r"^the enlarged bowed spline and control polygon are visible with (\d+) dimensions needed$"
 )]
 #[given(regex = r"^the enlarged open spline is visible with (\d+) dimensions needed$")]
+fn sketch_ready_with_dof(world: &mut BddWorld, dof: i64) {
+    common::verify_dof_queried(world, Some(dof));
+}
+
 #[given(
     regex = r"^the bowed control-vertex spline has separated endpoints and (\d+) dimensions needed$"
 )]
-fn sketch_ready_with_dof(world: &mut BddWorld, _dof: usize) {
-    common::add_spline(world, "spline", &[[0.0, 0.0], [5.0, 3.0], [10.0, 0.0]]);
+fn bowed_spline_with_dof(world: &mut BddWorld, dof: i64) {
+    common::assert_open_spline_present(world);
+    common::verify_dof_queried(world, Some(dof));
 }
 
 #[given("the window and viewport match the recorded 1700 by 1012 pixel layout")]

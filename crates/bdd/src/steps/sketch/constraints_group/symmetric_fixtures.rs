@@ -8,8 +8,9 @@ use cucumber::{given, then, when};
 #[given(
     regex = r"^a writable copy of `(fixtures/cad/symmetric/[^`]+\.opd)` is open with Sketch1 being edited in RIGHT view$"
 )]
-fn open_symmetric_fixture(world: &mut BddWorld, _fixture: String) {
-    common::ensure_active_sketch(world);
+fn open_symmetric_fixture(world: &mut BddWorld, fixture: String) {
+    common::open_fixture_on_sketch(world, &fixture, "Sketch1");
+    common::set_view_orientation(world, "RIGHT");
 }
 
 #[when("Undo is used")]

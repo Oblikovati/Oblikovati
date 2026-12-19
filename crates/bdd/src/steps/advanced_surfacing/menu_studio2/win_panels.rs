@@ -3,7 +3,7 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_display_state_valid, assert_model_has_features, assert_model_healthy,
-    assert_model_tree_active, assert_workspace_panels_ready, click_ui, ensure_live_part,
+    assert_model_tree_active, assert_workspace_panels_ready, click_ui, ensure_part_doc,
     ensure_surface_patch,
 };
 use crate::world::BddWorld;
@@ -11,7 +11,7 @@ use cucumber::{given, then, when};
 
 #[given("three deviation locators")]
 fn given_three_deviation_locators(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I open the deviation table")]
@@ -27,7 +27,7 @@ fn then_measured_deviations_listed(world: &mut BddWorld) {
 
 #[given("a deviation locator with values from 0 to 0.2 mm")]
 fn given_deviation_locator_range(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when(regex = r"^I set Max Display Threshold to ([0-9.]+)$")]
@@ -44,12 +44,12 @@ fn then_comb_segments_grey(world: &mut BddWorld, threshold: f64) {
 
 #[given("an editor window positioned off-screen")]
 fn given_editor_off_screen(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("a floating lister on a disconnected second monitor")]
 fn given_lister_disconnected_monitor(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when(regex = r"^I gather (?:floating )?windows$")]
@@ -86,7 +86,7 @@ fn then_u_degree_mixed(world: &mut BddWorld) {
 
 #[given("the Collections / Layers branch is shown")]
 fn given_layer_bar_shown(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I toggle it")]
@@ -101,7 +101,7 @@ fn then_layer_bar_hidden(world: &mut BddWorld) {
 
 #[given("50 layers")]
 fn given_50_layers(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("the Collections / Layers branch is shown")]
@@ -117,7 +117,7 @@ fn then_scroll_arrows_appear(world: &mut BddWorld) {
 
 #[given("one saved markup")]
 fn given_one_saved_markup(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I open the markup lister")]
@@ -132,7 +132,7 @@ fn then_markup_listed_exportable(world: &mut BddWorld) {
 
 #[given("three markups with the last one active")]
 fn given_three_markups_last_active(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I choose Next Markup")]

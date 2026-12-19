@@ -4,8 +4,9 @@
 use crate::{
     steps::part::shared::{
         assert_model_healthy, assert_model_tree_counts, assert_valid_solid_body,
-        assert_widget_visible, click_part_widget, ensure_live_solid_box, open_part_fixture,
-        open_part_panel, select_first_body_edge, select_first_body_face, verify_live_viewport,
+        assert_widget_visible, click_part_viewport_center, ensure_live_solid_box,
+        open_part_fixture, open_part_panel, select_first_body_edge, select_first_body_face,
+        verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -20,12 +21,12 @@ fn given_open_body_properties_start(world: &mut BddWorld) {
 #[given("Bend Part is open with its Solid selector active")]
 fn given_open_bend_part_with_solid_active(world: &mut BddWorld) {
     ensure_live_solid_box(world);
-    open_part_panel(world, "Part.Extrude", "Extrude");
+    open_part_panel(world, "Part.BendPart", "Bend Part");
 }
 
 #[when("the user clicks the solid body")]
 fn when_click_solid_body_for_bend_part(world: &mut BddWorld) {
-    click_part_widget(world, "Extrude");
+    click_part_viewport_center(world);
 }
 
 #[then("the selector reports 1 Solid")]

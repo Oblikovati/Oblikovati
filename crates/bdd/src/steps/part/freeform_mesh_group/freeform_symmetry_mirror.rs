@@ -2,9 +2,12 @@
 //! Black-box Cucumber steps for Freeform Symmetry and Mirror (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        assert_text_visible, assert_widget_absent, assert_widget_disabled, assert_widget_visible,
-        click_widget, select_refs,
+    steps::part::{
+        patterns_work_group::ops::select_refs,
+        shared::{
+            assert_panel_closed, assert_text_visible, assert_widget_disabled,
+            assert_widget_visible, click_part_widget,
+        },
     },
     world::BddWorld,
 };
@@ -12,7 +15,7 @@ use cucumber::{given, then, when};
 
 #[when("Symmetry is chosen from the Symmetry menu")]
 fn ff_symmetry_when_symmetry_chosen_from_menu(world: &mut BddWorld) {
-    click_widget(world, "Symmetry");
+    click_part_widget(world, "Symmetry");
 }
 
 #[then("the dialog displays Face1 and Face2 selectors")]
@@ -23,7 +26,7 @@ fn ff_symmetry_then_dialog_displays_face1_and_face2(world: &mut BddWorld) {
 
 #[given("the Symmetry dialog is awaiting Face1")]
 fn ff_symmetry_given_symmetry_dialog_awaiting_face1(world: &mut BddWorld) {
-    click_widget(world, "Symmetry");
+    click_part_widget(world, "Symmetry");
     assert_text_visible(world, "Face1");
 }
 
@@ -61,7 +64,7 @@ fn ff_symmetry_then_reports_cannot_determine_symmetry(world: &mut BddWorld) {
 
 #[when("the warning is dismissed")]
 fn ff_symmetry_when_warning_dismissed(world: &mut BddWorld) {
-    click_widget(world, "OK");
+    click_part_widget(world, "OK");
 }
 
 #[then("the Symmetry dialog remains open")]
@@ -76,7 +79,7 @@ fn ff_symmetry_given_warning_dismissed(world: &mut BddWorld) {
 
 #[when("Face2 is activated")]
 fn ff_symmetry_when_face2_activated(world: &mut BddWorld) {
-    click_widget(world, "Face2");
+    click_part_widget(world, "Face2");
 }
 
 #[then("a different second face can be selected")]
@@ -91,7 +94,7 @@ fn ff_symmetry_then_freeform_workspace_remains_active(world: &mut BddWorld) {
 
 #[when("Mirror is chosen from the Symmetry menu")]
 fn ff_mirror_when_mirror_chosen_from_symmetry_menu(world: &mut BddWorld) {
-    click_widget(world, "Mirror");
+    click_part_widget(world, "Mirror");
 }
 
 #[then("the dialog shows Body and Mirror Plane selectors and Weld settings")]
@@ -108,7 +111,7 @@ fn ff_mirror_then_ok_disabled_before_selection(world: &mut BddWorld) {
 
 #[given("the Mirror dialog is open")]
 fn ff_mirror_given_mirror_dialog_open(world: &mut BddWorld) {
-    click_widget(world, "Mirror");
+    click_part_widget(world, "Mirror");
     assert_widget_visible(world, "Mirror");
 }
 
@@ -129,14 +132,14 @@ fn ff_mirror_then_mirrored_preview_and_ok_available(world: &mut BddWorld) {
 
 #[given("the Mirror dialog is open with Weld checked and a tolerance displayed")]
 fn ff_mirror_given_mirror_dialog_open_with_weld_checked(world: &mut BddWorld) {
-    click_widget(world, "Mirror");
+    click_part_widget(world, "Mirror");
     assert_text_visible(world, "Weld");
 }
 
 #[given("Weld is cleared")]
 #[when("Weld is cleared")]
 fn ff_mirror_clear_weld_checkbox(world: &mut BddWorld) {
-    click_widget(world, "Weld");
+    click_part_widget(world, "Weld");
 }
 
 #[then("the Weld Tolerance field becomes disabled")]
@@ -146,11 +149,11 @@ fn ff_mirror_then_weld_tolerance_disabled(world: &mut BddWorld) {
 
 #[given("the Mirror dialog is open with a freeform body and YZ origin plane selected")]
 fn ff_mirror_given_mirror_dialog_with_body_and_yz_plane(world: &mut BddWorld) {
-    click_widget(world, "Mirror");
+    click_part_widget(world, "Mirror");
     select_refs(world, &["freeform/0", "origin/plane/yz"]);
 }
 
 #[then("the dialog closes and mirrored geometry remains visible")]
 fn ff_mirror_then_dialog_closes_and_mirrored_geometry_visible(world: &mut BddWorld) {
-    assert_widget_absent(world, "Mirror");
+    assert_panel_closed(world, "Mirror");
 }

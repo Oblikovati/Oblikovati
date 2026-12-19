@@ -12,6 +12,7 @@ use crate::{
             expand_sheet_browser, list_views, record_wire, refresh_drawing_state,
             set_model_reference,
         },
+        view_wire::add_base_view,
     },
     world::BddWorld,
 };
@@ -66,22 +67,15 @@ pub(super) fn place_top_base_wire(
 ) -> String {
     ensure_drawing_document(world);
     set_model_reference(world, relative);
-    record_wire(world, "drawingViews.addBase");
-    let added = world
-        .client()
-        .expect("wire client")
-        .drawing_views()
-        .add_base(&AddBaseViewArgs {
-            name: name.into(),
-            orientation: "top".into(),
-            scale,
-            center_xmm: x,
-            center_ymm: y,
-            ..Default::default()
-        })
-        .expect("drawingViews.addBase should succeed");
-    refresh_drawing_state(world);
-    added.view.name
+    let args = AddBaseViewArgs {
+        name: name.into(),
+        orientation: "top".into(),
+        scale,
+        center_xmm: x,
+        center_ymm: y,
+        ..Default::default()
+    };
+    add_base_view(world, &args)
 }
 
 pub(super) fn ensure_detail_base(world: &mut BddWorld) -> String {
@@ -106,6 +100,14 @@ pub(super) fn last_detail_view(world: &BddWorld) -> DrawingViewInfo {
         .expect("expected at least one placed detail view")
 }
 
+/// Sheet centre of `parent`, or the A3 sheet centre when the parent is not listed.
+fn parent_center_mm(world: &BddWorld, parent: &str) -> (f64, f64) {
+    list_views(world)
+        .into_iter()
+        .find(|v| v.name == parent)
+        .map_or((210.0, 148.5), |v| (v.center_xmm, v.center_ymm))
+}
+
 pub(super) fn create_detail_wire(
     world: &mut BddWorld,
     parent: &str,
@@ -113,27 +115,23 @@ pub(super) fn create_detail_wire(
     center_x: f64,
     center_y: f64,
 ) -> DrawingViewInfo {
-    let idx = detail_views(world).len() + 1;
-    let view_name = format!("DETAIL_{idx}");
-    let (bx, by) = list_views(world)
-        .into_iter()
-        .find(|v| v.name == parent)
-        .map_or((210.0, 148.5), |v| (v.center_xmm, v.center_ymm));
+    let (bx, by) = parent_center_mm(world, parent);
+    let args = AddDetailViewArgs {
+        name: format!("DETAIL_{}", detail_views(world).len() + 1),
+        parent_view: parent.into(),
+        boundary_xmm: bx,
+        boundary_ymm: by,
+        radius_mm: 18.0,
+        scale,
+        center_xmm: center_x,
+        center_ymm: center_y,
+    };
     record_wire(world, "drawingViews.addDetail");
     let res = world
         .client()
         .expect("wire client")
         .drawing_views()
-        .add_detail(&AddDetailViewArgs {
-            name: view_name,
-            parent_view: parent.into(),
-            boundary_xmm: bx,
-            boundary_ymm: by,
-            radius_mm: 18.0,
-            scale,
-            center_xmm: center_x,
-            center_ymm: center_y,
-        })
+        .add_detail(&args)
         .expect("drawingViews.addDetail should succeed");
     refresh_drawing_state(world);
     res.view

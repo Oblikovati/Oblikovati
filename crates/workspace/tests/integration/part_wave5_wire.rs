@@ -37,13 +37,7 @@ fn setup_box_part(host: &dyn Caller) -> u64 {
         METHOD_DOCUMENTS_CREATE,
         json!({ "type": "part", "name": "Wave5Part" }),
     );
-    let sketch = call(host, METHOD_SKETCH_CREATE, json!({ "plane": "xy" }));
-    let sk = sketch["sketchIndex"].as_i64().expect("sketchIndex");
-    call(
-        host,
-        METHOD_SKETCH_RECTANGLE,
-        json!({ "sketchIndex": sk, "width": "20 mm", "height": "20 mm" }),
-    );
+    let sk = sketch_square(host);
     let feat = call(
         host,
         METHOD_FEATURES_ADD,
@@ -55,43 +49,29 @@ fn setup_box_part(host: &dyn Caller) -> u64 {
     feat["id"].as_u64().expect("feature id")
 }
 
-#[test]
-fn part_wave5_feature_and_work_feature_lifecycle_handlers() {
+fn sketch_square(host: &dyn Caller) -> i64 {
+    let sketch = call(host, METHOD_SKETCH_CREATE, json!({ "plane": "xy" }));
+    let sk = sketch["sketchIndex"].as_i64().expect("sketchIndex");
+    call(
+        host,
+        METHOD_SKETCH_RECTANGLE,
+        json!({ "sketchIndex": sk, "width": "20 mm", "height": "20 mm" }),
+    );
+    sk
+}
+
+/// Run `check` against a fresh in-memory host holding one 20 mm extruded cube.
+fn with_box_part(check: impl FnOnce(&dyn Caller, u64)) {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
     let mut guids = PartWireGuids::default();
     let host = WorkspaceHost::new(&mut ws, &mut guids, "0.170.0");
     let feat_id = setup_box_part(&host);
+    check(&host, feat_id);
+}
 
-    let renamed = call(
-        &host,
-        METHOD_FEATURES_RENAME,
-        json!({ "id": feat_id, "name": "BaseCube" }),
-    );
-    assert_eq!(renamed["feature"]["name"], "BaseCube");
-
-    let deps = call(
-        &host,
-        METHOD_FEATURES_DEPENDENCIES,
-        json!({ "id": feat_id }),
-    );
-    assert_eq!(deps["id"], feat_id);
-    assert!(!deps["sketchIds"].as_array().expect("sketchIds").is_empty());
-
-    let suppressed = call(
-        &host,
-        METHOD_FEATURES_SET_SUPPRESSED,
-        json!({ "id": feat_id, "suppressed": true }),
-    );
-    assert_eq!(suppressed["feature"]["suppressed"], true);
-    let unsuppressed = call(
-        &host,
-        METHOD_FEATURES_SET_SUPPRESSED,
-        json!({ "id": feat_id, "suppressed": false }),
-    );
-    assert_eq!(unsuppressed["feature"]["suppressed"], false);
-
+fn create_offset_plane_ref(host: &dyn Caller) -> String {
     let plane = call(
-        &host,
+        host,
         METHOD_WORK_PLANES_CREATE,
         json!({
             "kind": oblikovati_api::types::WORK_PLANE_OFFSET.0,
@@ -99,145 +79,178 @@ fn part_wave5_feature_and_work_feature_lifecycle_handlers() {
             "offset": "10 mm"
         }),
     );
-    let plane_ref = plane["ref"]
+    plane["ref"]
         .as_str()
         .map(str::to_owned)
-        .unwrap_or_else(|| format!("plane/{}", plane["id"].as_u64().expect("plane id")));
-    let vis = call(
-        &host,
+        .unwrap_or_else(|| format!("plane/{}", plane["id"].as_u64().expect("plane id")))
+}
+
+fn set_suppressed(host: &dyn Caller, feat_id: u64, suppressed: bool) {
+    let reply = call(
+        host,
+        METHOD_FEATURES_SET_SUPPRESSED,
+        json!({ "id": feat_id, "suppressed": suppressed }),
+    );
+    assert_eq!(reply["feature"]["suppressed"], suppressed);
+}
+
+fn set_work_feature_visible(host: &dyn Caller, work_ref: &str, visible: bool) {
+    let reply = call(
+        host,
         METHOD_WORK_FEATURES_SET_VISIBLE,
-        json!({ "ref": plane_ref, "visible": false }),
+        json!({ "ref": work_ref, "visible": visible }),
     );
-    assert_eq!(vis["ok"], true);
-    let origin_vis = call(
-        &host,
-        METHOD_WORK_FEATURES_SET_VISIBLE,
-        json!({ "ref": "origin/plane/xy", "visible": false }),
-    );
-    assert_eq!(origin_vis["ok"], true);
-
-    let reordered = call(
-        &host,
-        METHOD_FEATURES_REORDER,
-        json!({ "id": feat_id, "newIndex": 0 }),
-    );
-    assert_eq!(reordered["feature"]["index"], 0);
-
-    let del_datum = call(
-        &host,
-        METHOD_WORK_FEATURES_DELETE,
-        json!({ "ref": plane_ref }),
-    );
-    assert_eq!(del_datum["deleted"].as_array().expect("deleted").len(), 1);
-
-    let del_feat = call(&host, METHOD_FEATURES_DELETE, json!({ "id": feat_id }));
-    assert_eq!(del_feat["deleted"], true);
+    assert_eq!(reply["ok"], true, "setVisible({work_ref:?}, {visible})");
 }
 
 #[test]
-fn part_wave5_body_queries_model_analysis_and_threads_handlers() {
-    let mut ws = Workspace::new(MemoryDocumentFiles::default());
-    let mut guids = PartWireGuids::default();
-    let host = WorkspaceHost::new(&mut ws, &mut guids, "0.170.0");
-    let _feat_id = setup_box_part(&host);
+fn part_wave5_feature_rename_dependencies_and_suppression() {
+    with_box_part(|host, feat_id| {
+        let renamed = call(
+            host,
+            METHOD_FEATURES_RENAME,
+            json!({ "id": feat_id, "name": "BaseCube" }),
+        );
+        assert_eq!(renamed["feature"]["name"], "BaseCube");
+        let deps = call(host, METHOD_FEATURES_DEPENDENCIES, json!({ "id": feat_id }));
+        assert_eq!(deps["id"], feat_id);
+        assert!(!deps["sketchIds"].as_array().expect("sketchIds").is_empty());
+        set_suppressed(host, feat_id, true);
+        set_suppressed(host, feat_id, false);
+    });
+}
 
-    let renamed = call(
-        &host,
-        METHOD_BODY_RENAME,
-        json!({ "bodyIndex": 0, "name": "Housing" }),
-    );
-    assert_eq!(renamed["name"], "Housing");
+#[test]
+fn part_wave5_work_feature_visibility_reorder_and_delete() {
+    with_box_part(|host, feat_id| {
+        let plane_ref = create_offset_plane_ref(host);
+        set_work_feature_visible(host, &plane_ref, false);
+        set_work_feature_visible(host, "origin/plane/xy", false);
+        let reordered = call(
+            host,
+            METHOD_FEATURES_REORDER,
+            json!({ "id": feat_id, "newIndex": 0 }),
+        );
+        assert_eq!(reordered["feature"]["index"], 0);
+        let del_datum = call(
+            host,
+            METHOD_WORK_FEATURES_DELETE,
+            json!({ "ref": plane_ref }),
+        );
+        assert_eq!(del_datum["deleted"].as_array().expect("deleted").len(), 1);
+        let del_feat = call(host, METHOD_FEATURES_DELETE, json!({ "id": feat_id }));
+        assert_eq!(del_feat["deleted"], true);
+    });
+}
 
-    let hidden = call(
-        &host,
-        METHOD_BODY_SET_VISIBLE,
-        json!({ "bodyIndex": 0, "visible": false }),
-    );
-    assert_eq!(hidden["visible"], false);
+#[test]
+fn part_wave5_body_rename_visibility_and_transient_key() {
+    with_box_part(|host, _| {
+        let renamed = call(
+            host,
+            METHOD_BODY_RENAME,
+            json!({ "bodyIndex": 0, "name": "Housing" }),
+        );
+        assert_eq!(renamed["name"], "Housing");
+        let hidden = call(
+            host,
+            METHOD_BODY_SET_VISIBLE,
+            json!({ "bodyIndex": 0, "visible": false }),
+        );
+        assert_eq!(hidden["visible"], false);
+        let bound = call(
+            host,
+            METHOD_BODY_BIND_TRANSIENT_KEY,
+            json!({ "bodyIndex": 0, "transientKey": 1 }),
+        );
+        assert_eq!(bound["found"], true);
+    });
+}
 
-    let bbox = call(&host, METHOD_BODY_RANGE_BOX, json!({ "bodyIndex": 0 }));
-    assert_eq!(bbox["min"].as_array().expect("min").len(), 3);
-    assert_eq!(bbox["max"].as_array().expect("max").len(), 3);
+#[test]
+fn part_wave5_body_range_box_and_containment() {
+    with_box_part(|host, _| {
+        let bbox = call(host, METHOD_BODY_RANGE_BOX, json!({ "bodyIndex": 0 }));
+        assert_eq!(bbox["min"].as_array().expect("min").len(), 3);
+        assert_eq!(bbox["max"].as_array().expect("max").len(), 3);
+        let inside = call(
+            host,
+            METHOD_BODY_IS_POINT_INSIDE,
+            json!({ "bodyIndex": 0, "point": [1.0, 1.0, 1.0] }),
+        );
+        assert_eq!(inside["containment"], "inside");
+    });
+}
 
-    let inside = call(
-        &host,
-        METHOD_BODY_IS_POINT_INSIDE,
-        json!({ "bodyIndex": 0, "point": [1.0, 1.0, 1.0] }),
-    );
-    assert_eq!(inside["containment"], "inside");
+#[test]
+fn part_wave5_body_validity_and_topology_queries() {
+    with_box_part(|host, _| {
+        let valid = call(
+            host,
+            METHOD_BODY_VALIDATE,
+            json!({ "bodyIndex": 0, "checkLevel": 1 }),
+        );
+        assert_eq!(valid["valid"], true);
+        let shells = call(host, METHOD_BODY_SHELLS, json!({ "bodyIndex": 0 }));
+        assert_eq!(shells["shells"].as_array().expect("shells").len(), 1);
+        let wires = call(host, METHOD_BODY_WIRES, json!({ "bodyIndex": 0 }));
+        assert!(wires["wires"].is_null() || wires["wires"].is_array());
+        let convex = call(
+            host,
+            METHOD_BODY_CONVEXITY_EDGES,
+            json!({ "bodyIndex": 0, "collection": "allConvex" }),
+        );
+        assert!(!convex["edges"].as_array().expect("convex edges").is_empty());
+    });
+}
 
-    let valid = call(
-        &host,
-        METHOD_BODY_VALIDATE,
-        json!({ "bodyIndex": 0, "checkLevel": 1 }),
-    );
-    assert_eq!(valid["valid"], true);
+#[test]
+fn part_wave5_body_facet_and_stroke_display_queries() {
+    with_box_part(|host, _| {
+        for method in [METHOD_BODY_CALCULATE_FACETS, METHOD_BODY_CALCULATE_STROKES] {
+            let reply = call(host, method, json!({ "bodyIndex": 0, "tolerance": 0.1 }));
+            assert!(
+                reply["vertexCount"].as_i64().unwrap_or(0) > 0,
+                "{method}: expected vertexCount > 0, got {reply}"
+            );
+        }
+    });
+}
 
-    let shells = call(&host, METHOD_BODY_SHELLS, json!({ "bodyIndex": 0 }));
-    assert_eq!(shells["shells"].as_array().expect("shells").len(), 1);
+#[test]
+fn part_wave5_model_tree_mass_and_health_queries() {
+    with_box_part(|host, _| {
+        let tree = call(host, METHOD_MODEL_TREE, json!({}));
+        assert_eq!(tree["document"], "Wave5Part");
+        assert_eq!(tree["bodies"], 1);
+        let phys = call(host, METHOD_MODEL_PHYSICAL_PROPERTIES, json!({}));
+        // tol:metric 20 mm cube = 8 cm^3 from the analytic B-rep; 1e-3 cm^3 covers binary64 rounding.
+        assert!((phys["volume"].as_f64().expect("volume") - 8.0).abs() < 1e-3);
+        let mass = call(host, METHOD_ANALYSIS_MASS_PROPERTIES, json!({}));
+        // tol:metric same cube in mm^3 (8000); 0.1 mm^3 is the same relative bound as above.
+        assert!((mass["volumeMm3"].as_f64().expect("volumeMm3") - 8000.0).abs() < 1e-1);
+        let health = call(host, METHOD_ANALYSIS_MODEL_HEALTH, json!({}));
+        assert_eq!(health["overall"], "ok");
+        assert_eq!(health["sickCount"], 0);
+    });
+}
 
-    let wires = call(&host, METHOD_BODY_WIRES, json!({ "bodyIndex": 0 }));
-    assert!(wires["wires"].is_null() || wires["wires"].is_array());
-
-    let convex = call(
-        &host,
-        METHOD_BODY_CONVEXITY_EDGES,
-        json!({ "bodyIndex": 0, "collection": "allConvex" }),
-    );
-    assert!(!convex["edges"].as_array().expect("convex edges").is_empty());
-
-    let facets = call(
-        &host,
-        METHOD_BODY_CALCULATE_FACETS,
-        json!({ "bodyIndex": 0, "tolerance": 0.1 }),
-    );
-    assert!(facets["vertexCount"].as_i64().unwrap_or(0) > 0);
-
-    let strokes = call(
-        &host,
-        METHOD_BODY_CALCULATE_STROKES,
-        json!({ "bodyIndex": 0, "tolerance": 0.1 }),
-    );
-    assert!(strokes["vertexCount"].as_i64().unwrap_or(0) > 0);
-
-    let bound = call(
-        &host,
-        METHOD_BODY_BIND_TRANSIENT_KEY,
-        json!({ "bodyIndex": 0, "transientKey": 1 }),
-    );
-    assert_eq!(bound["found"], true);
-
-    let tree = call(&host, METHOD_MODEL_TREE, json!({}));
-    assert_eq!(tree["document"], "Wave5Part");
-    assert_eq!(tree["bodies"], 1);
-
-    let phys = call(&host, METHOD_MODEL_PHYSICAL_PROPERTIES, json!({}));
-    assert!((phys["volume"].as_f64().expect("volume") - 8.0).abs() < 1e-3);
-
-    let mass = call(&host, METHOD_ANALYSIS_MASS_PROPERTIES, json!({}));
-    assert!((mass["volumeMm3"].as_f64().expect("volumeMm3") - 8000.0).abs() < 1e-1);
-
-    let health = call(&host, METHOD_ANALYSIS_MODEL_HEALTH, json!({}));
-    assert_eq!(health["overall"], "ok");
-    assert_eq!(health["sickCount"], 0);
-
-    let tbl = call(
-        &host,
-        METHOD_THREADS_TABLE_QUERY,
-        json!({ "threadType": "ISO", "nominalSize": "M8" }),
-    );
-    assert!(
-        !tbl["designations"]
-            .as_array()
-            .expect("designations")
-            .is_empty()
-    );
-
-    let resolved = call(
-        &host,
-        METHOD_THREADS_RESOLVE,
-        json!({ "designation": "M8x1.25", "class": "6g" }),
-    );
-    assert_eq!(resolved["majorDiameter"], 8.0);
-    assert_eq!(resolved["pitch"], 1.25);
+#[test]
+fn part_wave5_thread_table_and_resolve_handlers() {
+    with_box_part(|host, _| {
+        let tbl = call(
+            host,
+            METHOD_THREADS_TABLE_QUERY,
+            json!({ "threadType": "ISO", "nominalSize": "M8" }),
+        );
+        let designations = tbl["designations"].as_array().expect("designations");
+        assert!(!designations.is_empty());
+        let resolved = call(
+            host,
+            METHOD_THREADS_RESOLVE,
+            json!({ "designation": "M8x1.25", "class": "6g" }),
+        );
+        assert_eq!(resolved["majorDiameter"], 8.0);
+        assert_eq!(resolved["pitch"], 1.25);
+    });
 }

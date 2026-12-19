@@ -42,6 +42,7 @@ pub(crate) struct WorkspaceState {
     pub(crate) camera: CameraState,
     pub(crate) shell: ShellHostState,
     pub(crate) session_scalars: WorkspaceSessionScalars,
+    pub(crate) studio_lighting: crate::host::studio_lighting::StudioLightingState,
 }
 
 impl WorkspaceState {
@@ -59,6 +60,7 @@ impl WorkspaceState {
             camera: CameraState::default(),
             shell: ShellHostState::default(),
             session_scalars: WorkspaceSessionScalars::default(),
+            studio_lighting: Default::default(),
         };
         state.sync_catalog_state();
         state

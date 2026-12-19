@@ -53,33 +53,44 @@ pub fn dispatch_pointer_action(
     action: PointerAction,
     position: [i16; 2],
 ) -> Result<(), String> {
-    #[cfg(target_os = "linux")]
-    {
-        dispatch_linux_pointer(ledger, action, position)
-    }
-    #[cfg(target_os = "windows")]
-    {
-        let script = win32_scripts::win32_pointer_script(action, position);
-        run_powershell(&script, action.label())?;
-        record_win32(
-            ledger,
-            format!("win32_{}({},{})", action.label(), position[0], position[1]),
-        )
-    }
-    #[cfg(target_os = "macos")]
-    {
-        let script = macos_scripts::macos_pointer_script(action, position);
-        run_jxa(&script, action.label())?;
-        record_macos(
-            ledger,
-            format!("macos_{}({},{})", action.label(), position[0], position[1]),
-        )
-    }
-    #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
-    {
-        let _ = (ledger, position);
-        unsupported_platform_err(action.label())
-    }
+    platform_pointer_action(ledger, action, position)
+}
+
+#[cfg(target_os = "windows")]
+fn platform_pointer_action(
+    ledger: &mut InputProvenanceLedger,
+    action: PointerAction,
+    position: [i16; 2],
+) -> Result<(), String> {
+    let script = win32_scripts::win32_pointer_script(action, position);
+    run_powershell(&script, action.label())?;
+    record_win32(
+        ledger,
+        format!("win32_{}({},{})", action.label(), position[0], position[1]),
+    )
+}
+
+#[cfg(target_os = "macos")]
+fn platform_pointer_action(
+    ledger: &mut InputProvenanceLedger,
+    action: PointerAction,
+    position: [i16; 2],
+) -> Result<(), String> {
+    let script = macos_scripts::macos_pointer_script(action, position);
+    run_jxa(&script, action.label())?;
+    record_macos(
+        ledger,
+        format!("macos_{}({},{})", action.label(), position[0], position[1]),
+    )
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
+fn platform_pointer_action(
+    _ledger: &mut InputProvenanceLedger,
+    action: PointerAction,
+    _position: [i16; 2],
+) -> Result<(), String> {
+    unsupported_platform_err(action.label())
 }
 
 /// Dispatch a mouse wheel scroll at screen coordinates `[x, y]` by `notches` (`1..=20` abs).
@@ -162,30 +173,54 @@ pub fn dispatch_drag(
     to: [i16; 2],
     steps: usize,
 ) -> Result<(), String> {
-    #[cfg(target_os = "linux")]
-    {
-        if use_wayland_backend() {
-            return dispatch_wayland_drag(ledger, from, to, steps);
-        }
-        crate::input::NativeOsInput::x11_drag(ledger, from, to, steps)
+    platform_drag(ledger, from, to, steps)
+}
+
+#[cfg(target_os = "linux")]
+fn platform_drag(
+    ledger: &mut InputProvenanceLedger,
+    from: [i16; 2],
+    to: [i16; 2],
+    steps: usize,
+) -> Result<(), String> {
+    if use_wayland_backend() {
+        return dispatch_wayland_drag(ledger, from, to, steps);
     }
-    #[cfg(target_os = "windows")]
-    {
-        run_powershell(&win32_scripts::win32_drag_script(from, to, steps), "drag")?;
-        let label = format!("win32_drag({},{})->({},{})", from[0], from[1], to[0], to[1]);
-        record_win32(ledger, label)
-    }
-    #[cfg(target_os = "macos")]
-    {
-        run_jxa(&macos_scripts::macos_drag_script(from, to, steps), "drag")?;
-        let label = format!("macos_drag({},{})->({},{})", from[0], from[1], to[0], to[1]);
-        record_macos(ledger, label)
-    }
-    #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
-    {
-        let _ = (ledger, from, to, steps);
-        unsupported_platform_err("drag")
-    }
+    crate::input::NativeOsInput::x11_drag(ledger, from, to, steps)
+}
+
+#[cfg(target_os = "windows")]
+fn platform_drag(
+    ledger: &mut InputProvenanceLedger,
+    from: [i16; 2],
+    to: [i16; 2],
+    steps: usize,
+) -> Result<(), String> {
+    run_powershell(&win32_scripts::win32_drag_script(from, to, steps), "drag")?;
+    let label = format!("win32_drag({},{})->({},{})", from[0], from[1], to[0], to[1]);
+    record_win32(ledger, label)
+}
+
+#[cfg(target_os = "macos")]
+fn platform_drag(
+    ledger: &mut InputProvenanceLedger,
+    from: [i16; 2],
+    to: [i16; 2],
+    steps: usize,
+) -> Result<(), String> {
+    run_jxa(&macos_scripts::macos_drag_script(from, to, steps), "drag")?;
+    let label = format!("macos_drag({},{})->({},{})", from[0], from[1], to[0], to[1]);
+    record_macos(ledger, label)
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
+fn platform_drag(
+    _ledger: &mut InputProvenanceLedger,
+    _from: [i16; 2],
+    _to: [i16; 2],
+    _steps: usize,
+) -> Result<(), String> {
+    unsupported_platform_err("drag")
 }
 
 /// Dispatch a modifier + key combination via native OS keyboard input.
@@ -201,30 +236,32 @@ pub fn dispatch_key_combo(
     modifiers: &[u32],
     keysym: u32,
 ) -> Result<(), String> {
-    #[cfg(target_os = "linux")]
-    {
-        if use_wayland_backend() {
-            return dispatch_wayland_key_combo(ledger, modifiers, keysym);
-        }
-        crate::input::NativeOsInput::x11_key_combo(ledger, modifiers, keysym)
+    platform_key_combo(ledger, modifiers, keysym)
+}
+
+#[cfg(target_os = "linux")]
+fn platform_key_combo(
+    ledger: &mut InputProvenanceLedger,
+    modifiers: &[u32],
+    keysym: u32,
+) -> Result<(), String> {
+    if use_wayland_backend() {
+        return dispatch_wayland_key_combo(ledger, modifiers, keysym);
     }
-    #[cfg(target_os = "windows")]
-    {
-        dispatch_win32_key_combo(ledger, modifiers, keysym)
-    }
-    #[cfg(target_os = "macos")]
-    {
-        dispatch_macos_key_combo(ledger, modifiers, keysym)
-    }
-    #[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
-    {
-        let _ = (ledger, modifiers, keysym);
-        unsupported_platform_err("key_combo")
-    }
+    crate::input::NativeOsInput::x11_key_combo(ledger, modifiers, keysym)
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "windows", target_os = "macos")))]
+fn platform_key_combo(
+    _ledger: &mut InputProvenanceLedger,
+    _modifiers: &[u32],
+    _keysym: u32,
+) -> Result<(), String> {
+    unsupported_platform_err("key_combo")
 }
 
 #[cfg(target_os = "windows")]
-fn dispatch_win32_key_combo(
+fn platform_key_combo(
     ledger: &mut InputProvenanceLedger,
     modifiers: &[u32],
     keysym: u32,
@@ -238,7 +275,7 @@ fn dispatch_win32_key_combo(
 }
 
 #[cfg(target_os = "macos")]
-fn dispatch_macos_key_combo(
+fn platform_key_combo(
     ledger: &mut InputProvenanceLedger,
     modifiers: &[u32],
     keysym: u32,
@@ -297,7 +334,7 @@ fn unsupported_platform_err(action: &str) -> Result<(), String> {
 }
 
 #[cfg(target_os = "linux")]
-fn dispatch_linux_pointer(
+fn platform_pointer_action(
     ledger: &mut InputProvenanceLedger,
     action: PointerAction,
     position: [i16; 2],

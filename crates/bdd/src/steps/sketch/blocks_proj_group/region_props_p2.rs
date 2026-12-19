@@ -8,8 +8,8 @@ use cucumber::{given, then, when};
 #[given(
     regex = r"^`(fixtures/cad/region-properties/[^`]+\.opd)` is open with Sketch1 being edited$"
 )]
-fn given_region_fixture_open_sketch1(world: &mut BddWorld, _path: String) {
-    ops::invoke_command(world, "Sketch.ProjectGeometry");
+fn given_region_fixture_open_sketch1(world: &mut BddWorld, path: String) {
+    ops::open_fixture_on_sketch(world, &path, "Sketch1");
 }
 
 #[when("the user open Region Properties from the sketch context menu")]

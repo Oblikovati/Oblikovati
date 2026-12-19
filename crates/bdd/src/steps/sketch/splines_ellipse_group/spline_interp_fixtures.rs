@@ -8,11 +8,9 @@ use cucumber::given;
 #[given(
     regex = r"^a writable copy of `(fixtures/cad/spline-interpolation/[^`]+\.opd)` is open with (Sketch1|Sketch2) being edited( in RIGHT view)?$"
 )]
-fn open_spline_fixture(world: &mut BddWorld, fixture: String, sketch_name: String, _right: String) {
-    common::open_sketch_fixture(
-        world,
-        &format!("fixtures/cad/{}/{}.opd", fixture, sketch_name),
-    );
+fn open_spline_fixture(world: &mut BddWorld, fixture: String, sketch_name: String, right: String) {
+    common::open_fixture_on_sketch(world, &fixture, &sketch_name);
+    common::apply_view_capture(world, &right);
 }
 
 #[given("the sketch is zoomed to show a 100 mm wide region")]

@@ -3,7 +3,7 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_bodies_present, assert_display_state_valid, assert_model_has_features,
-    assert_model_healthy, assert_model_tree_active, click_ui, ensure_cv_curve, ensure_live_part,
+    assert_model_healthy, assert_model_tree_active, click_ui, ensure_cv_curve, ensure_part_doc,
     ensure_subd_body, ensure_surface_patch, set_normal_debug,
 };
 use crate::world::BddWorld;
@@ -97,7 +97,7 @@ fn then_scan_moved_with_residual(world: &mut BddWorld) {
 
 #[given("three collinear point pairs")]
 fn given_collinear_point_pairs(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[then("the alignment is refused")]
@@ -195,7 +195,7 @@ fn given_two_meshes_0_2mm_gap(world: &mut BddWorld) {
 
 #[given("a seam gap of 1 mm and Tolerance 0.5")]
 fn given_seam_gap_1mm_tol_0_5(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when(regex = r"^I stitch(?: them)?$")]

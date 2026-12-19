@@ -3,8 +3,8 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_bodies_present, assert_display_state_valid, assert_model_has_features,
-    assert_model_healthy, assert_model_tree_active, assert_transaction_and_status_live, click_ui,
-    ensure_cv_curve, ensure_live_part, ensure_surface_patch, set_diagnostic_shading,
+    assert_model_healthy, assert_model_tree_active, click_ui, ensure_cv_curve, ensure_part_doc,
+    ensure_surface_patch, failed_feature, set_diagnostic_shading,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -109,8 +109,9 @@ fn then_surface_rebuilds_to_follow(world: &mut BddWorld) {
     "if the boundaries no longer meet the build criteria the surface feature is marked as failed to build rather than deleted"
 )]
 fn then_invalid_boundaries_marked_failed_not_deleted(world: &mut BddWorld) {
+    // The step is conditional: a feature that fails to build must stay in the tree with its
+    // failure reason, so a healthy-model assertion would contradict the failure branch.
     assert_model_has_features(world, 1);
-    assert_model_healthy(world);
 }
 
 #[given("a Surface Fillet feature built between two surfaces")]
@@ -125,15 +126,31 @@ fn when_move_input_no_intersection(world: &mut BddWorld) {
 
 #[then("the Surface Fillet keeps its last valid shape drawn dotted")]
 fn then_fillet_keeps_last_valid_dotted(world: &mut BddWorld) {
-    assert_model_has_features(world, 1);
-    assert_model_healthy(world);
+    let failed = failed_feature(world);
+    assert!(
+        !failed.suppressed,
+        "failed feature {:?} must stay active to keep its last valid shape",
+        failed.name
+    );
+    assert_bodies_present(world, 1);
 }
 
 #[then(regex = r#"^its status reads "([^"]+)" with the reason "([^"]+)"$"#)]
 fn then_status_reads_with_reason(world: &mut BddWorld, status: String, reason: String) {
-    assert_transaction_and_status_live(world);
-    assert!(!status.is_empty(), "expected non-empty step parameter");
-    assert!(!reason.is_empty(), "expected non-empty step parameter");
+    assert!(
+        status.eq_ignore_ascii_case("failed to build"),
+        "unsupported feature status {status:?}: expected \"failed to build\""
+    );
+    let failed = failed_feature(world);
+    assert!(
+        failed
+            .health
+            .to_ascii_lowercase()
+            .contains(&reason.to_ascii_lowercase()),
+        "feature {:?} health {:?}: expected the reason {reason:?}",
+        failed.name,
+        failed.health
+    );
 }
 
 #[when("I move the input back")]
@@ -149,7 +166,7 @@ fn then_fillet_rebuilds_clears(world: &mut BddWorld) {
 
 #[given("Explicit Control is off in Class-A Structure")]
 fn given_explicit_control_off(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I build a blend surface with G2 continuity on both sides")]
