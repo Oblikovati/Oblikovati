@@ -213,3 +213,24 @@ fn drawing_sheet_context_menu_and_edit_sheet_dialog_emit_accessible_widgets() {
         );
     }
 }
+
+#[test]
+fn push_or_refresh_widget_merges_only_an_identical_consecutive_item() {
+    let ok = |enabled: bool| GuiAccessibleWidget {
+        role: GuiAccessibleRole::Button,
+        label: "OK".into(),
+        bounds: [0.0, 0.0, 40.0, 20.0],
+        enabled,
+        focused: false,
+    };
+    let mut widgets = Vec::new();
+    push_or_refresh_widget(&mut widgets, ok(true));
+    push_or_refresh_widget(&mut widgets, ok(false));
+    assert_eq!(widgets, vec![ok(false)]);
+    let moved = GuiAccessibleWidget {
+        bounds: [50.0, 0.0, 90.0, 20.0],
+        ..ok(true)
+    };
+    push_or_refresh_widget(&mut widgets, moved.clone());
+    assert_eq!(widgets, vec![ok(false), moved]);
+}

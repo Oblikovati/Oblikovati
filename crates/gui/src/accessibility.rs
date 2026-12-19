@@ -79,26 +79,33 @@ pub(crate) fn record_widget(
     if clean.is_empty() || bounds[2] <= bounds[0] || bounds[3] <= bounds[1] {
         return;
     }
+    let widget = GuiAccessibleWidget {
+        role,
+        label: clean.to_owned(),
+        bounds,
+        enabled,
+        focused,
+    };
     FRAME_WIDGETS.with(|slot| {
         if let Some(widgets) = slot.borrow_mut().as_mut() {
-            if let Some(last) = widgets.last_mut()
-                && last.role == role
-                && last.label == clean
-                && last.bounds == bounds
-            {
-                last.enabled = enabled;
-                last.focused = focused;
-                return;
-            }
-            widgets.push(GuiAccessibleWidget {
-                role,
-                label: clean.to_owned(),
-                bounds,
-                enabled,
-                focused,
-            });
+            push_or_refresh_widget(widgets, widget);
         }
     });
+}
+
+/// Append `widget`, or refresh the state of the previous entry when the same item is
+/// recorded twice in a row (a draw helper and its caller both record the last item).
+fn push_or_refresh_widget(widgets: &mut Vec<GuiAccessibleWidget>, widget: GuiAccessibleWidget) {
+    if let Some(last) = widgets.last_mut()
+        && last.role == widget.role
+        && last.label == widget.label
+        && last.bounds == widget.bounds
+    {
+        last.enabled = widget.enabled;
+        last.focused = widget.focused;
+        return;
+    }
+    widgets.push(widget);
 }
 
 pub(crate) fn record_last_item(
