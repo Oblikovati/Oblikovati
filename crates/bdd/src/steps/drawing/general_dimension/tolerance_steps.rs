@@ -9,7 +9,7 @@ use crate::steps::drawing::helpers::{
 use crate::{
     steps::drawing::helpers::{
         assert_widget_absent, capture_drawing_frame, click_widget_live, list_dimensions,
-        open_ribbon_tab, refresh_drawing_state, wait_for_any_widget, wait_for_widget,
+        open_ribbon_tab, refresh_drawing_state, wait_for_any_dialog, wait_for_widget,
     },
     world::BddWorld,
 };
@@ -123,7 +123,8 @@ const REMAINING_OPEN_DIALOGS: [&str; 3] = [
 
 #[then("the dialog remains open")]
 fn then_dialog_remains_open(world: &mut BddWorld) {
-    let _ = wait_for_any_widget(world, &REMAINING_OPEN_DIALOGS);
+    let node = wait_for_any_dialog(world, &REMAINING_OPEN_DIALOGS);
+    assert_eq!(node.role, "dialog", "expected open dialog, got {node:?}");
 }
 
 #[then("the numeric dimension preview returns")]

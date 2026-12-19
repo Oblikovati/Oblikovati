@@ -206,15 +206,25 @@ fn when_click_viewcube_top(world: &mut BddWorld) {
     world.click_widget("TOP").expect("click ViewCube TOP face");
 }
 
+/// Maximum lateral component of the unit target-to-eye vector for a Top (+Z) view
+/// (tol: angular alignment of the ViewCube Top orientation).
+const TOP_VIEW_LATERAL_TOL: f64 = 1e-3;
+
+fn is_top_view(cam: &CameraView) -> bool {
+    let dir = view_direction(cam);
+    dir[2] > 0.0 && dir[0].hypot(dir[1]) <= TOP_VIEW_LATERAL_TOL
+}
+
 #[then("the viewport changes to a top view")]
 #[then("the ViewCube indicates TOP")]
 #[then("the solid appears in its top projection")]
 fn then_top_view(world: &mut BddWorld) {
     let cam = current_camera(world);
     assert!(
-        cam.eye.y.abs() > 1e-3 || cam.eye.z.abs() > 1e-3,
-        "expected valid top view camera eye, got {:?}",
-        cam.eye
+        is_top_view(&cam),
+        "expected top-view camera orientation (eye.z > target.z with lateral offset near 0), got eye={:?} target={:?}",
+        cam.eye,
+        cam.target
     );
 }
 
@@ -229,18 +239,18 @@ mod tests {
     use super::*;
     use oblikovati_api::types::{Point, Vector};
 
+    fn pt(xyz: [f64; 3]) -> Point {
+        Point {
+            x: xyz[0],
+            y: xyz[1],
+            z: xyz[2],
+        }
+    }
+
     fn camera(eye: [f64; 3], fov: f64) -> CameraView {
         CameraView {
-            eye: Point {
-                x: eye[0],
-                y: eye[1],
-                z: eye[2],
-            },
-            target: Point {
-                x: 0.0,
-                y: 0.0,
-                z: 0.0,
-            },
+            eye: pt(eye),
+            target: pt([0.0, 0.0, 0.0]),
             up: Vector {
                 x: 0.0,
                 y: 1.0,
@@ -249,6 +259,14 @@ mod tests {
             fov,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn is_top_view_accepts_plus_z_and_rejects_home_front_and_bottom() {
+        assert!(is_top_view(&camera([0.0, 0.0, 100.0], 0.5)));
+        assert!(!is_top_view(&camera([0.0, 0.0, -100.0], 0.5)));
+        assert!(!is_top_view(&camera([0.0, -100.0, 0.0], 0.5)));
+        assert!(!is_top_view(&camera([60.0, -60.0, 60.0], 0.5)));
     }
 
     #[test]

@@ -157,17 +157,9 @@ impl BddWorld {
         query: &str,
         action: PointerAction,
     ) -> Result<A11yNode, String> {
-        let needs_group = collapsed_sketch3d_ribbon_group(query).is_some()
-            && self
-                .query_widgets()
-                .map(|ns| !ns.iter().any(|n| n.name.eq_ignore_ascii_case(query)))?;
-        let node = if needs_group {
-            self.expand_collapsed_ribbon_and_find(query)?
-        } else {
-            match self.find_widget(query) {
-                Ok(n) => n,
-                Err(_) => self.expand_collapsed_ribbon_and_find(query)?,
-            }
+        let node = match self.find_widget(query) {
+            Ok(n) => n,
+            Err(err) => self.maybe_expand_sketch3d_ribbon(query, err)?,
         };
         let center = widget_center(&node, query)?;
         dispatch_pointer_action(&mut self.provenance, action, center)?;
@@ -175,15 +167,23 @@ impl BddWorld {
         Ok(node)
     }
 
-    fn expand_collapsed_ribbon_and_find(&mut self, query: &str) -> Result<A11yNode, String> {
-        if let Some(group) = collapsed_sketch3d_ribbon_group(query) {
-            let nodes = self.query_widgets()?;
-            if let Some(btn) = find_widget_by_name(&nodes, group)
-                && let Ok(center) = widget_center(btn, group)
-            {
-                dispatch_pointer_action(&mut self.provenance, PointerAction::Click, center)?;
-                std::thread::sleep(std::time::Duration::from_millis(35));
-            }
+    fn maybe_expand_sketch3d_ribbon(
+        &mut self,
+        query: &str,
+        original_err: String,
+    ) -> Result<A11yNode, String> {
+        if self.sketch.active_sketch3d_id.is_none() {
+            return Err(original_err);
+        }
+        let Some(group) = collapsed_sketch3d_ribbon_group(query) else {
+            return Err(original_err);
+        };
+        let nodes = self.query_widgets()?;
+        if let Some(btn) = find_widget_by_name(&nodes, group)
+            && let Ok(center) = widget_center(btn, group)
+        {
+            dispatch_pointer_action(&mut self.provenance, PointerAction::Click, center)?;
+            std::thread::sleep(std::time::Duration::from_millis(35));
         }
         self.find_widget(query)
     }
@@ -207,7 +207,6 @@ const SKETCH3D_RIBBON_OVERFLOW: &[(&str, &[&str])] = &[
             "On Face",
             "Show Constraints",
             "Show All Constraints",
-            "Constraint Visibility",
             "Snap Object",
             "Infer Constraints",
             "X Parallel",
@@ -218,7 +217,10 @@ const SKETCH3D_RIBBON_OVERFLOW: &[(&str, &[&str])] = &[
             "XZ Parallel",
         ],
     ),
-    ("Format", &["Construction", "Center Point", "Driven"]),
+    (
+        "Format",
+        &["Construction", "Center Point", "Driven Dimension"],
+    ),
     ("Insert", &["Points", "ACAD"]),
     ("Modify", &["Trim", "Extend", "Split", "3D Transform"]),
     ("Pattern", &["Mirror"]),
@@ -315,7 +317,15 @@ mod ribbon_overflow_tests {
             collapsed_sketch3d_ribbon_group("XZ Parallel"),
             Some("Constrain")
         );
-        assert_eq!(collapsed_sketch3d_ribbon_group("Driven"), Some("Format"));
+        assert_eq!(
+            collapsed_sketch3d_ribbon_group("Driven Dimension"),
+            Some("Format")
+        );
+        assert_eq!(collapsed_sketch3d_ribbon_group("Driven"), None);
+        assert_eq!(
+            collapsed_sketch3d_ribbon_group("Constraint Visibility"),
+            None
+        );
         assert_eq!(collapsed_sketch3d_ribbon_group("ACAD"), Some("Insert"));
         assert_eq!(
             collapsed_sketch3d_ribbon_group("3D Transform"),
