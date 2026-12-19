@@ -11,6 +11,7 @@ use crate::{
             ensure_drawing_document, list_views, record_wire, refresh_drawing_state,
             set_model_reference, wait_for_widget,
         },
+        view_wire::{add_base_view, select_added_view},
     },
     world::BddWorld,
 };
@@ -51,52 +52,46 @@ pub(super) fn place_base_from_fixture_wire(
 ) -> String {
     ensure_drawing_document(world);
     set_model_reference(world, relative);
-    let idx = list_views(world).len() + 1;
-    let name = format!("VIEW:{idx}");
-    record_wire(world, "drawingViews.addBase");
-    let added = world
-        .client()
-        .expect("wire client")
-        .drawing_views()
-        .add_base(&AddBaseViewArgs {
-            name,
-            orientation: "front".into(),
-            style: "hiddenLine".into(),
-            scale,
-            center_xmm,
-            center_ymm,
-        })
-        .expect("drawingViews.addBase should succeed");
-    refresh_drawing_state(world);
-    world.drawing.selected_view = Some(added.view.name.clone());
-    added.view.name
+    let args = AddBaseViewArgs {
+        name: format!("VIEW:{}", list_views(world).len() + 1),
+        orientation: "front".into(),
+        style: "hiddenLine".into(),
+        scale,
+        center_xmm,
+        center_ymm,
+    };
+    let added = add_base_view(world, &args);
+    select_added_view(world, added)
+}
+
+/// Sheet X of an auxiliary view: right of its parent (kept inside the A3 sheet) or at the
+/// left margin.
+fn auxiliary_center_xmm(parent: &DrawingViewInfo, right_side: bool) -> f64 {
+    if right_side {
+        (parent.center_xmm + 120.0).min(360.0)
+    } else {
+        45.0
+    }
 }
 
 pub(super) fn place_auxiliary_wire(world: &mut BddWorld, right_side: bool) -> String {
     let parent = latest_base_view(world);
-    let idx = list_views(world).len() + 1;
-    let name = format!("AUX:{idx}");
-    let center_xmm = if right_side {
-        (parent.center_xmm + 120.0).min(360.0)
-    } else {
-        45.0
+    let args = AddAuxiliaryViewArgs {
+        name: format!("AUX:{}", list_views(world).len() + 1),
+        center_xmm: auxiliary_center_xmm(&parent, right_side),
+        center_ymm: parent.center_ymm,
+        parent_view: parent.name,
+        fold_angle_deg: 30.0,
     };
     record_wire(world, "drawingViews.addAuxiliary");
     let added = world
         .client()
         .expect("wire client")
         .drawing_views()
-        .add_auxiliary(&AddAuxiliaryViewArgs {
-            name,
-            parent_view: parent.name,
-            fold_angle_deg: 30.0,
-            center_xmm,
-            center_ymm: parent.center_ymm,
-        })
+        .add_auxiliary(&args)
         .expect("drawingViews.addAuxiliary should succeed");
     refresh_drawing_state(world);
-    world.drawing.selected_view = Some(added.view.name.clone());
-    added.view.name
+    select_added_view(world, added.view.name)
 }
 
 pub(super) fn open_view_editor(world: &mut BddWorld, view: &DrawingViewInfo) {

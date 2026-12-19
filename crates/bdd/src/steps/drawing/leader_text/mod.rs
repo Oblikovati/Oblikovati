@@ -50,17 +50,22 @@ pub(super) fn place_leader_note_live(world: &mut BddWorld, text: &str, end_comma
     world.click_at(end_px).expect("click leader end point");
     std::thread::sleep(std::time::Duration::from_millis(60));
     right_click_until_widget(world, end_px, "Continue");
+    enter_leader_note_text(world, text);
+    if end_command {
+        world.tap_key("Escape").expect("end Leader Text command");
+        assert_widget_absent(world, "Select a location");
+    }
+    refresh_drawing_state(world);
+}
+
+/// Continue from the leader end point, type `text` into Format Text, and accept it.
+fn enter_leader_note_text(world: &mut BddWorld, text: &str) {
     let _ = click_widget_live(world, "Continue");
     let _ = wait_for_widget(world, FORMAT_TEXT_DIALOG);
     let _ = click_widget_live(world, "Format Text Body");
     world.type_text(text).expect("type leader note text");
     let _ = click_widget_live(world, "OK");
     assert_widget_absent(world, FORMAT_TEXT_DIALOG);
-    if end_command {
-        world.tap_key("Escape").expect("end Leader Text command");
-        assert_widget_absent(world, "Select a location");
-    }
-    refresh_drawing_state(world);
 }
 
 pub(super) fn leader_annotation_count(world: &BddWorld) -> usize {

@@ -4,37 +4,18 @@
 use crate::{
     steps::assembly::helpers::{
         assert_widget_absent, click_widget_live, ensure_assembly_document, list_occurrences,
-        record_wire, right_click_widget_live, wait_for_widget,
+        right_click_widget_live, wait_for_widget,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::{
-    json::EmptyObject,
-    wire::{AddFlushArgs, ConstraintGeomRef},
-};
+use oblikovati_api::json::EmptyObject;
 
 fn latest_relationship_for_drive(world: &BddWorld) -> (String, bool) {
-    let client = world.client().expect("wire client");
-    let joints = client
-        .assembly_joints()
-        .list(&EmptyObject::default())
-        .expect("assemblyJoints.list should succeed")
-        .joints
-        .unwrap_or_default();
-    if let Some(joint) = joints.last() {
-        return (joint.name.clone(), true);
-    }
-    let constraints = client
-        .assembly_constraints()
-        .list(&EmptyObject::default())
-        .expect("assemblyConstraints.list should succeed")
-        .constraints
-        .unwrap_or_default();
-    let constraint = constraints
-        .last()
-        .expect("expected an existing relationship before opening Drive");
-    (constraint.name.clone(), false)
+    super::common_relationship_suppression::latest_relationship_or_panic(
+        world,
+        "expected an existing relationship before opening Drive",
+    )
 }
 
 #[given(
@@ -45,37 +26,9 @@ fn given_create_flush_yz(world: &mut BddWorld) {
     let occs = list_occurrences(world);
     let a = occs.first().expect("first occurrence").id;
     let b_occ = occs.get(1).expect("second occurrence");
-    let b = b_occ.id;
-    let occ_yz = format!("YZ Plane ({})", b_occ.name);
-    super::assembly_joint_dialog::create_constraint_gui(
-        world,
-        None,
-        "Mate",
-        Some("Flush"),
-        &["YZ Plane", &occ_yz],
-        None,
-        "Flush:1",
-    );
-    record_wire(world, "assemblyConstraints.addFlush");
-    let client = world.client().expect("wire client");
-    let added = client
-        .assembly_constraints()
-        .add_flush(&AddFlushArgs {
-            a: ConstraintGeomRef {
-                occurrence: a,
-                entity: "YZ Plane".into(),
-            },
-            b: ConstraintGeomRef {
-                occurrence: b,
-                entity: "YZ Plane".into(),
-            },
-            offset: 0.0,
-        })
-        .expect("assemblyConstraints.addFlush should succeed");
-    world
-        .assembly
-        .relationship_names
-        .push(added.constraint.name);
+    let (_, name) =
+        super::common_relationship_suppression::create_yz_flush(world, a, b_occ.id, &b_occ.name);
+    world.assembly.relationship_names.push(name);
 }
 
 fn assert_active_rotational_joint(world: &BddWorld) {

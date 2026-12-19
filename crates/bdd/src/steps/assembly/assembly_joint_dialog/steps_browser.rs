@@ -120,7 +120,38 @@ fn then_browser_joint_entries(world: &mut BddWorld, step: &cucumber::gherkin::St
         assert!(list_occurrences(world).len() >= 2);
         return;
     }
-    let expected = [
+    let expected = expected_browser_entry(s);
+    let need_closed = s.contains("closes");
+    let need_limit = s.contains("limit marker");
+    let check = |nodes: &[crate::a11y::A11yNode]| {
+        browser_entry_ready(nodes, expected, need_closed, need_limit)
+    };
+    if super::steps_then::poll_cached_or_live(world, std::time::Duration::from_millis(600), check) {
+        return;
+    }
+    assert_browser_entry_slow_path(world, expected, need_closed, need_limit);
+}
+
+/// Slow path once the 600 ms poll missed: asserts each condition separately, revealing the
+/// Relationships branch when the entry is scrolled or collapsed out of view.
+fn assert_browser_entry_slow_path(
+    world: &mut BddWorld,
+    expected: &str,
+    need_closed: bool,
+    need_limit: bool,
+) {
+    if need_closed {
+        super::assert_all_widgets_absent(world, &["Place Joint", "Edit Joint"]);
+    }
+    super::ensure_relationships_visible_in_browser(world, expected);
+    if need_limit {
+        wait_for_widget(world, "+/-");
+    }
+}
+
+/// The browser label the step expects; falls back to any ":1" entry when no joint is named.
+fn expected_browser_entry(s: &str) -> &'static str {
+    [
         "Capture Cylindrical",
         "Rigid",
         "Rotational",
@@ -131,37 +162,20 @@ fn then_browser_joint_entries(world: &mut BddWorld, step: &cucumber::gherkin::St
     ]
     .into_iter()
     .find(|k| s.contains(k))
-    .unwrap_or(":1");
-    let need_closed = s.contains("closes");
-    let need_limit = s.contains("limit marker");
-    let check = |nodes: &[crate::a11y::A11yNode]| {
-        let dialogs_gone = !need_closed
-            || (crate::a11y::find_widget_by_name(nodes, "Place Joint").is_none()
-                && crate::a11y::find_widget_by_name(nodes, "Edit Joint").is_none());
-        let has_entry = crate::a11y::find_widget_by_name(nodes, expected).is_some();
-        let has_limit = !need_limit || crate::a11y::find_widget_by_name(nodes, "+/-").is_some();
-        dialogs_gone && has_entry && has_limit
-    };
-    if let Some(nodes) = super::a11y_cache::fresh_snapshot(world)
-        && check(&nodes)
-    {
-        return;
-    }
-    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
-    while std::time::Instant::now() < deadline {
-        if let Ok(nodes) = world.query_widgets()
-            && check(&nodes)
-        {
-            super::a11y_cache::store(world, nodes);
-            return;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(40));
-    }
-    if need_closed {
-        super::assert_all_widgets_absent(world, &["Place Joint", "Edit Joint"]);
-    }
-    super::ensure_relationships_visible_in_browser(world, expected);
-    if need_limit {
-        wait_for_widget(world, "+/-");
-    }
+    .unwrap_or(":1")
+}
+
+/// The expected entry is listed, the joint dialogs are gone and the limit marker shows, as required.
+fn browser_entry_ready(
+    nodes: &[crate::a11y::A11yNode],
+    expected: &str,
+    need_closed: bool,
+    need_limit: bool,
+) -> bool {
+    let dialogs_gone = !need_closed
+        || (crate::a11y::find_widget_by_name(nodes, "Place Joint").is_none()
+            && crate::a11y::find_widget_by_name(nodes, "Edit Joint").is_none());
+    let has_entry = crate::a11y::find_widget_by_name(nodes, expected).is_some();
+    let has_limit = !need_limit || crate::a11y::find_widget_by_name(nodes, "+/-").is_some();
+    dialogs_gone && has_entry && has_limit
 }

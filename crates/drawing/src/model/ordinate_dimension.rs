@@ -156,11 +156,7 @@ impl DrawingOrdinateDimension {
     pub fn format(&self, style: &DrawingDimensionStyle) -> String {
         let prec = self.effective_precision(style);
         let value = style.linear_unit.from_mm(self.display_value_mm());
-        let suffix = if style.unit_string {
-            format!(" {}", style.linear_unit.suffix())
-        } else {
-            String::new()
-        };
+        let suffix = style.unit_string_suffix();
         let nominal = format!("{}{value:.prec$}{suffix}", style.prefix);
         if self.text_template != "<<>>" && !self.text_template.is_empty() {
             self.text_template.replace("<<>>", &nominal)

@@ -59,6 +59,8 @@ pub struct AssemblyBddState {
     pub selected_occurrence: Option<String>,
     pub active_dialog: Option<String>,
     pub last_error: Option<String>,
+    /// Occurrence id and placement matrix captured before an action that must not move them.
+    pub recorded_placements: Vec<(u64, [f64; 16])>,
 }
 
 /// Drawing sheet, view, dimension, table, and annotation state tracked across drawing BDD steps.

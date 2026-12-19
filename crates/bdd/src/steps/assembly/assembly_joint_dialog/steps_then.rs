@@ -2,8 +2,9 @@
 //! Then step bindings for Place/Edit Joint, Limits, Tooltip, and Browser state (#4302).
 
 use super::wait_for_widget_cached as wait_for_widget;
-use crate::world::BddWorld;
+use crate::{a11y::A11yNode, world::BddWorld};
 use cucumber::then;
+use std::time::{Duration, Instant};
 
 const ALL_JOINT_TYPES: [&str; 7] = [
     "Automatic",
@@ -66,30 +67,13 @@ fn then_ok_remains_enabled(world: &mut BddWorld) {
 fn then_gap_state(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     let s = step.value.as_str();
     if s.contains("OK and Apply are enabled") {
-        let check = |nodes: &[crate::a11y::A11yNode]| {
-            crate::a11y::find_widget_by_name(nodes, "Gap").is_some()
-                && crate::a11y::find_widget_by_name(nodes, "OK").is_some_and(|n| n.enabled)
-                && crate::a11y::find_widget_by_name(nodes, "Apply").is_some_and(|n| n.enabled)
-        };
-        if let Some(nodes) = super::a11y_cache::fresh_snapshot(world)
-            && check(&nodes)
-        {
-            return;
-        }
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
-        loop {
-            if let Ok(nodes) = world.query_widgets()
-                && check(&nodes)
-            {
-                super::a11y_cache::store(world, nodes);
-                return;
-            }
-            assert!(
-                std::time::Instant::now() < deadline,
-                "expected Gap visible and OK and Apply enabled"
-            );
-            std::thread::sleep(std::time::Duration::from_millis(40));
-        }
+        wait_until_cached_or_live(
+            world,
+            Duration::from_secs(2),
+            "expected Gap visible and OK and Apply enabled",
+            gap_with_ok_and_apply_enabled,
+        );
+        return;
     }
     let gap_node = wait_for_widget(world, "Gap");
     if s.contains("disabled") {
@@ -185,30 +169,86 @@ fn then_controls_active_and_preview(world: &mut BddWorld, step: &cucumber::gherk
         return;
     }
     let need_rigid = step.value.contains("Automatic resolves to Rigid");
-    let check = |nodes: &[crate::a11y::A11yNode]| {
-        crate::a11y::find_widget_by_name(nodes, "OK").is_some_and(|n| n.enabled)
-            && crate::a11y::find_widget_by_name(nodes, "Animate").is_some_and(|n| n.enabled)
+    let check = |nodes: &[A11yNode]| {
+        enabled_widget(nodes, "OK")
+            && enabled_widget(nodes, "Animate")
             && (!need_rigid || crate::a11y::find_widget_by_name(nodes, "Rigid").is_some())
     };
-    if let Some(nodes) = super::a11y_cache::fresh_snapshot(world)
-        && check(&nodes)
-    {
+    wait_until_cached_or_live(
+        world,
+        Duration::from_secs(2),
+        "expected OK and Animate enabled in Place/Edit Joint",
+        check,
+    );
+}
+
+/// True when the named widget is present and enabled in the snapshot.
+fn enabled_widget(nodes: &[A11yNode], name: &str) -> bool {
+    crate::a11y::find_widget_by_name(nodes, name).is_some_and(|n| n.enabled)
+}
+
+/// Gap is shown and both OK and Apply accept input.
+fn gap_with_ok_and_apply_enabled(nodes: &[A11yNode]) -> bool {
+    crate::a11y::find_widget_by_name(nodes, "Gap").is_some()
+        && enabled_widget(nodes, "OK")
+        && enabled_widget(nodes, "Apply")
+}
+
+/// True when a still-fresh cached snapshot already satisfies `check` (no new AT-SPI query).
+fn cached_snapshot_matches(world: &BddWorld, check: &impl Fn(&[A11yNode]) -> bool) -> bool {
+    super::a11y_cache::fresh_snapshot(world).is_some_and(|nodes| check(&nodes))
+}
+
+/// One live AT-SPI query; on a match the snapshot is cached for the following steps.
+fn live_snapshot_matches(world: &BddWorld, check: &impl Fn(&[A11yNode]) -> bool) -> bool {
+    let Ok(nodes) = world.query_widgets() else {
+        return false;
+    };
+    if !check(&nodes) {
+        return false;
+    }
+    super::a11y_cache::store(world, nodes);
+    true
+}
+
+/// Polls the cache, then live snapshots every 40 ms, until `check` holds; panics with
+/// `failure` once `timeout` elapses. Shared by the joint-dialog Then steps.
+pub(super) fn wait_until_cached_or_live(
+    world: &BddWorld,
+    timeout: Duration,
+    failure: &str,
+    check: impl Fn(&[A11yNode]) -> bool,
+) {
+    if cached_snapshot_matches(world, &check) {
         return;
     }
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    let deadline = Instant::now() + timeout;
     loop {
-        if let Ok(nodes) = world.query_widgets()
-            && check(&nodes)
-        {
-            super::a11y_cache::store(world, nodes);
+        if live_snapshot_matches(world, &check) {
             return;
         }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "expected OK and Animate enabled in Place/Edit Joint"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(40));
+        assert!(Instant::now() < deadline, "{failure}");
+        std::thread::sleep(Duration::from_millis(40));
     }
+}
+
+/// Like [`wait_until_cached_or_live`] but without panicking: false once `timeout` elapses.
+pub(super) fn poll_cached_or_live(
+    world: &BddWorld,
+    timeout: Duration,
+    check: impl Fn(&[A11yNode]) -> bool,
+) -> bool {
+    if cached_snapshot_matches(world, &check) {
+        return true;
+    }
+    let deadline = Instant::now() + timeout;
+    while Instant::now() < deadline {
+        if live_snapshot_matches(world, &check) {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(40));
+    }
+    false
 }
 
 #[then(

@@ -330,11 +330,7 @@ impl DrawingDimensionDefinition {
         nominal_val: f64,
         prec: usize,
     ) -> String {
-        let suffix = if style.unit_string {
-            format!(" {}", style.linear_unit.suffix())
-        } else {
-            String::new()
-        };
+        let suffix = style.unit_string_suffix();
         let radius_prefix = if self.kind == DrawingDimensionKind::Radius {
             "R"
         } else {

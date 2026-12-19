@@ -100,24 +100,9 @@ pub(crate) fn set_model_reference(world: &mut BddWorld, relative: &str) -> Strin
         .unwrap_or_else(|e| panic!("stage fixture {relative}: {e}"));
     let full = staged.to_string_lossy().into_owned();
     let drawing_id = world.shell.active_document_id;
-    record_wire(world, "documents.open");
-    world
-        .client()
-        .expect("wire client")
-        .documents()
-        .open(&oblikovati_api::wire::OpenDocumentArgs {
-            full_document_name: full.clone(),
-            ..Default::default()
-        })
-        .unwrap_or_else(|e| panic!("documents.open({full}): {e}"));
+    open_model_document_wire(world, &full);
     if let Some(id) = drawing_id {
-        record_wire(world, "documents.activate");
-        world
-            .client()
-            .expect("wire client")
-            .documents()
-            .activate(&oblikovati_api::wire::ActivateDocumentArgs { id })
-            .unwrap_or_else(|e| panic!("documents.activate({id}): {e}"));
+        reactivate_drawing_wire(world, id);
     }
     record_wire(world, "drawing.setModelReference");
     world
@@ -130,6 +115,31 @@ pub(crate) fn set_model_reference(world: &mut BddWorld, relative: &str) -> Strin
         .expect("drawing.setModelReference should succeed");
     world.drawing.model_reference = Some(full.clone());
     full
+}
+
+fn open_model_document_wire(world: &mut BddWorld, full: &str) {
+    record_wire(world, "documents.open");
+    world
+        .client()
+        .expect("wire client")
+        .documents()
+        .open(&oblikovati_api::wire::OpenDocumentArgs {
+            full_document_name: full.to_owned(),
+            ..Default::default()
+        })
+        .unwrap_or_else(|e| panic!("documents.open({full}): {e}"));
+}
+
+// Opening the model makes it the active document; the drawing must be active again
+// before drawing.setModelReference, which acts on the active drawing.
+fn reactivate_drawing_wire(world: &mut BddWorld, id: u64) {
+    record_wire(world, "documents.activate");
+    world
+        .client()
+        .expect("wire client")
+        .documents()
+        .activate(&oblikovati_api::wire::ActivateDocumentArgs { id })
+        .unwrap_or_else(|e| panic!("documents.activate({id}): {e}"));
 }
 
 pub(crate) fn ensure_base_view(world: &mut BddWorld, name: &str, x: f64, y: f64) -> String {
@@ -163,23 +173,16 @@ fn add_base_view_wire(
     x: f64,
     y: f64,
 ) -> String {
-    record_wire(world, "drawingViews.addBase");
-    let added = world
-        .client()
-        .expect("wire client")
-        .drawing_views()
-        .add_base(&AddBaseViewArgs {
-            name: name.into(),
-            orientation: orientation.into(),
-            scale,
-            center_xmm: x,
-            center_ymm: y,
-            ..Default::default()
-        })
-        .expect("drawingViews.addBase should succeed");
-    refresh_drawing_state(world);
-    world.drawing.selected_view = Some(added.view.name.clone());
-    added.view.name
+    let args = AddBaseViewArgs {
+        name: name.into(),
+        orientation: orientation.into(),
+        scale,
+        center_xmm: x,
+        center_ymm: y,
+        ..Default::default()
+    };
+    let added = super::view_wire::add_base_view(world, &args);
+    super::view_wire::select_added_view(world, added)
 }
 
 pub(crate) fn add_sheet_wire(world: &mut BddWorld, name: &str, size: &str) {

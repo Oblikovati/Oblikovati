@@ -159,6 +159,16 @@ fn output_file_not_yet_on_disk(world: &mut BddWorld) {
     );
 }
 
+/// Path in the scratch directory where Ctrl+S saves the Simplify output.
+fn simplified_save_target(world: &BddWorld) -> PathBuf {
+    world
+        .scratch_dir
+        .as_ref()
+        .expect("expected scratch directory")
+        .path()
+        .join("Assembly_Simplified.opd")
+}
+
 #[when("the user presses Ctrl+S")]
 fn user_presses_ctrl_s(world: &mut BddWorld) {
     let docs = list_open_docs(world);
@@ -166,12 +176,7 @@ fn user_presses_ctrl_s(world: &mut BddWorld) {
         .iter()
         .find(|d| d.active)
         .expect("expected active document to save");
-    let target = world
-        .scratch_dir
-        .as_ref()
-        .expect("expected scratch directory")
-        .path()
-        .join("Assembly_Simplified.opd");
+    let target = simplified_save_target(world);
     record_wire(world, "documents.saveAs");
     world
         .client()

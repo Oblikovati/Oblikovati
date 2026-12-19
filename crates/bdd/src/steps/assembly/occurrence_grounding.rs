@@ -4,7 +4,7 @@
 use crate::{
     steps::assembly::helpers::{
         assert_widget_absent, capture_assembly_frame, click_widget_live, ensure_assembly_document,
-        find_occ, open_assembly_fixture, target_name, wait_for_widget,
+        find_occ, list_occurrences, open_assembly_fixture, target_name, wait_for_widget,
     },
     world::BddWorld,
 };
@@ -161,6 +161,7 @@ fn named_occurrence_remains_visible_in_viewport(world: &mut BddWorld, name: Stri
 
 #[when("the user chooses Free Move from the occurrence context menu")]
 fn user_chooses_free_move_from_occurrence_context_menu(world: &mut BddWorld) {
+    world.assembly.recorded_placements = occurrence_placements(world);
     wait_for_widget(world, "Open File Location");
     let nodes = world.query_widgets().expect("query accessible widgets");
     let item = nodes
@@ -186,5 +187,26 @@ fn free_move_ribbon_command_no_longer_active(world: &mut BddWorld) {
 
 #[then("both occurrence geometries remain in their original viewport positions")]
 fn both_occurrence_geometries_remain_in_original_positions(world: &mut BddWorld) {
+    let before = world.assembly.recorded_placements.clone();
+    assert_eq!(
+        before.len(),
+        2,
+        "expected two occurrence placements recorded before Free Move, got {before:?}"
+    );
+    let after = occurrence_placements(world);
+    assert_eq!(
+        after, before,
+        "expected the Free Move attempt to leave every occurrence placement unchanged"
+    );
     capture_assembly_frame(world, "occurrence-grounding-original-positions");
+}
+
+/// Wire placements of every occurrence, ordered by id, so two reads compare exactly.
+fn occurrence_placements(world: &BddWorld) -> Vec<(u64, [f64; 16])> {
+    let mut placements: Vec<(u64, [f64; 16])> = list_occurrences(world)
+        .into_iter()
+        .map(|o| (o.id, o.transform.cells))
+        .collect();
+    placements.sort_by_key(|(id, _)| *id);
+    placements
 }
