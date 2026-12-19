@@ -206,12 +206,12 @@ fn then_open_options_and_metadata_view_list_rows(world: &mut BddWorld) {
 
 #[when("the user chooses Front")]
 fn when_open_options_and_metadata_choose_front(world: &mut BddWorld) {
-    ops::click_control(world, "chooses");
+    ops::click_control(world, "Front");
 }
 
 #[when("I choose Front")]
 fn when_open_options_and_metadata_choose_front_2(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, "Front");
 }
 
 #[then("Design View shows Front")]

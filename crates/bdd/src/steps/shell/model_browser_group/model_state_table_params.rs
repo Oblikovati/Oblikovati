@@ -141,7 +141,7 @@ fn expected_member_parameter_values(world: &mut BddWorld) {
 
 #[when("the user selects d0 in the chosen parameters")]
 fn select_chosen_parameter(world: &mut BddWorld) {
-    ops::click_control(world, "selects");
+    ops::click_control(world, "d0");
 }
 
 #[when("transfers it out of the chosen parameters")]
@@ -199,7 +199,7 @@ fn choices_visible(world: &mut BddWorld) {
 
 #[when("the user selects Compute")]
 fn select_compute(world: &mut BddWorld) {
-    ops::click_control(world, "selects");
+    ops::click_control(world, "Compute");
 }
 
 #[then("the Primary cell displays Compute")]
@@ -284,7 +284,7 @@ fn equation_is_yellow(world: &mut BddWorld) {
 
 #[when("the user selects Verify")]
 fn verify(world: &mut BddWorld) {
-    ops::click_control(world, "selects");
+    ops::click_control(world, "Verify");
 }
 
 #[then("no separate message is displayed")]

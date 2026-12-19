@@ -66,12 +66,12 @@ fn then_steps_one_filter(world: &mut BddWorld) {
 
 #[when("the user chooses Clear filters")]
 fn when_steps_clear_filters(world: &mut BddWorld) {
-    ops::click_control(world, "chooses");
+    ops::click_control(world, "Clear filters");
 }
 
 #[when("I choose Clear filters")]
 fn when_steps_clear_filters_2(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, "Clear filters");
 }
 
 #[then("the Assembly filter is unchecked")]

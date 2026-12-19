@@ -111,7 +111,7 @@ fn dialog_navigation_proposal_remains(world: &mut BddWorld) {
 #[when("I choose Back")]
 #[when("the user chooses Back")]
 fn dialog_navigation_choose_back(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, "Back");
 }
 
 #[then("the initial folder and its file list are displayed")]

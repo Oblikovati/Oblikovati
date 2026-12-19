@@ -198,7 +198,7 @@ fn reopen_preferences(world: &mut BddWorld) {
 #[when("I choose Show Extended Names again")]
 #[when("the user chooses Show Extended Names again")]
 fn names_again(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, "Show Extended Names");
 }
 
 #[then("the extrusion row includes its new-solid operation and 20 mm extent after its name")]

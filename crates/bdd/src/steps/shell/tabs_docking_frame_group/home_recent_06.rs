@@ -30,22 +30,22 @@ fn given_selection_and_properties_different_sizes_are_visible(world: &mut BddWor
 
 #[when("the user selects the Size column header")]
 fn when_selection_and_properties_select_size_header(world: &mut BddWorld) {
-    ops::click_control(world, "selects");
+    ops::click_control(world, "Size");
 }
 
 #[when("I select the Size column header")]
 fn when_selection_and_properties_select_size_header_2(world: &mut BddWorld) {
-    ops::click_control(world, "select");
+    ops::click_control(world, "Size");
 }
 
 #[when("the user selects the Size column header again")]
 fn when_selection_and_properties_select_size_header_3(world: &mut BddWorld) {
-    ops::click_control(world, "selects");
+    ops::click_control(world, "Size");
 }
 
 #[when("I select the Size column header again")]
 fn when_selection_and_properties_select_size_header_4(world: &mut BddWorld) {
-    ops::click_control(world, "select");
+    ops::click_control(world, "Size");
 }
 
 #[then("the visible rows with known sizes are ordered from larger to smaller")]
@@ -184,12 +184,12 @@ fn then_sort_and_rows_sort_offers(world: &mut BddWorld) {
 
 #[when("the user chooses Name")]
 fn when_sort_and_rows_choose_name(world: &mut BddWorld) {
-    ops::click_control(world, "chooses");
+    ops::click_control(world, "Name");
 }
 
 #[when("I choose Name")]
 fn when_sort_and_rows_choose_name_2(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, "Name");
 }
 
 #[then("the sort field shows Name")]

@@ -63,7 +63,7 @@ fn copy_expression_fixture(world: &mut BddWorld) {
 #[when("the user opens Parameters")]
 #[when("opens Parameters again")]
 fn open_parameter_editor(world: &mut BddWorld) {
-    ops::click_control(world, "opens");
+    ops::click_control(world, "Parameters");
 }
 
 #[then("d0 shows the arithmetic equation and nominal and model values of 1.5 in")]
@@ -222,7 +222,7 @@ fn capture_and_copy_values(world: &mut BddWorld) {
 
 #[when("the user opens the context menu on the Capture State row number")]
 fn open_capture_row_menu(world: &mut BddWorld) {
-    ops::click_control(world, "opens");
+    ops::right_click_control(world, "Capture State");
 }
 
 #[then("Insert Row and Delete Row are available")]
@@ -237,7 +237,7 @@ fn row_other_actions_disabled(world: &mut BddWorld) {
 
 #[when("the user chooses Insert Row")]
 fn choose_insert_row(world: &mut BddWorld) {
-    ops::click_control(world, "chooses");
+    ops::click_control(world, "Insert Row");
 }
 
 #[when("the user inserts a row after Capture State")]

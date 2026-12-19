@@ -204,13 +204,13 @@ fn gallery_views_medium_tiles(world: &mut BddWorld) {
 #[when("I choose Back in the chooser navigation bar")]
 #[when("the user chooses Back in the chooser navigation bar")]
 fn gallery_views_chooser_back(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, "Back");
 }
 
 #[when("I choose Forward in the chooser navigation bar")]
 #[when("the user chooses Forward in the chooser navigation bar")]
 fn gallery_views_chooser_forward(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, "Forward");
 }
 
 #[then("the English folder is selected")]

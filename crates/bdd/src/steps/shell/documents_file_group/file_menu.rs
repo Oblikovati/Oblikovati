@@ -76,6 +76,7 @@ fn saved_part_home_with_recent_part(world: &mut BddWorld) {
 #[when("the user selects File")]
 fn steps_select_file(world: &mut BddWorld) {
     ops::ensure_app_running(world);
+    ops::click_control(world, "File");
 }
 
 #[then("a menu opens with New, Open, Save, Save As, Export, Print and Close entries")]

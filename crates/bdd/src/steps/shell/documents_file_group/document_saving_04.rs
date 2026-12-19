@@ -71,7 +71,7 @@ fn steps_browse_beside(world: &mut BddWorld) {
 #[when("I choose the browse control")]
 #[when("the user chooses the browse control")]
 fn steps_choose_browse(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, "Browse");
 }
 
 #[then("an image file chooser opens above the Save As dialog")]

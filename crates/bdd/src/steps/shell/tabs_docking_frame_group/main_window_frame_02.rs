@@ -223,7 +223,7 @@ fn then_ui_scaling_contract_status_bar_telemetry_legible(world: &mut BddWorld) {
 
 #[when("the user opens Application Options or Document Settings")]
 fn when_ui_scaling_contract_open_application_options_dialog(world: &mut BddWorld) {
-    ops::click_control(world, "opens");
+    ops::click_control(world, "Application Options");
 }
 
 #[then(

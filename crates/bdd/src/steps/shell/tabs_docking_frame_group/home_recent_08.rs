@@ -59,7 +59,8 @@ fn when_sort_and_rows_activate_unpin_2(world: &mut BddWorld) {
 
 #[when("the user opens Column Settings and clears Location")]
 fn when_sort_and_rows_clear_location(world: &mut BddWorld) {
-    ops::click_control(world, "opens");
+    ops::click_control(world, "Column Settings");
+    ops::click_control(world, "Location");
 }
 
 #[when("I open Column Settings and clear Location")]
@@ -78,12 +79,12 @@ fn then_sort_and_rows_location_unchecked(world: &mut BddWorld) {
 
 #[when("the user selects Location again")]
 fn when_sort_and_rows_select_location(world: &mut BddWorld) {
-    ops::click_control(world, "selects");
+    ops::click_control(world, "Location");
 }
 
 #[when("I select Location again")]
 fn when_sort_and_rows_select_location_2(world: &mut BddWorld) {
-    ops::click_control(world, "select");
+    ops::click_control(world, "Location");
 }
 
 #[then("Location appears after the other adjustable columns")]

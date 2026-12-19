@@ -26,22 +26,22 @@ fn given_history_and_checks_opened_descending(world: &mut BddWorld) {
 
 #[when("the user selects the Name column header")]
 fn when_history_and_checks_select_name_header(world: &mut BddWorld) {
-    ops::click_control(world, "selects");
+    ops::click_control(world, "Name");
 }
 
 #[when("I select the Name column header")]
 fn when_history_and_checks_select_name_header_2(world: &mut BddWorld) {
-    ops::click_control(world, "select");
+    ops::click_control(world, "Name");
 }
 
 #[when("the user selects the Name column header again")]
 fn when_history_and_checks_select_name_header_3(world: &mut BddWorld) {
-    ops::click_control(world, "selects");
+    ops::click_control(world, "Name");
 }
 
 #[when("I select the Name column header again")]
 fn when_history_and_checks_select_name_header_4(world: &mut BddWorld) {
-    ops::click_control(world, "select");
+    ops::click_control(world, "Name");
 }
 
 #[then("a downward sort indicator appears in the Name header")]

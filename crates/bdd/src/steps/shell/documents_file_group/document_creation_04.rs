@@ -156,9 +156,14 @@ fn named_catalog_inch_details(world: &mut BddWorld) {
 }
 
 #[given("the visible part section lists two Sheet Metal entries before two Standard entries")]
+fn given_named_catalog_by_name_ascending(world: &mut BddWorld) {
+    ops::create_document(world, "part", "Part1");
+    named_catalog_by_name_ascending(world);
+}
+
+// A #[then] only observes: the document is created by the Given above.
 #[then("the visible part section lists the Sheet Metal entries before the Standard entries")]
 fn named_catalog_by_name_ascending(world: &mut BddWorld) {
-    ops::create_document(world, "part", "Part1");
     ops::assert_ui_contains_any(
         world,
         &["Sheet Metal", "Standard", "Part"],
@@ -183,7 +188,8 @@ fn named_catalog_click_name_heading(world: &mut BddWorld) {
 
 #[when("the user restores Medium icons and cancels the chooser")]
 fn named_catalog_restore_icons_and_cancel(world: &mut BddWorld) {
-    ops::click_control(world, "restores");
+    ops::click_control(world, "Medium icons");
+    ops::click_control(world, "Cancel");
 }
 
 #[given(
@@ -220,12 +226,12 @@ fn named_navigation_metric_sheet(world: &mut BddWorld) {
 
 #[when("the user presses Right")]
 fn named_navigation_press_right(world: &mut BddWorld) {
-    ops::click_control(world, "presses");
+    ops::tap_key(world, "Right");
 }
 
 #[when("the user presses Left")]
 fn named_navigation_press_left(world: &mut BddWorld) {
-    ops::click_control(world, "presses");
+    ops::tap_key(world, "Left");
 }
 
 #[then("the Standard (DIN) part tile is selected")]

@@ -73,7 +73,7 @@ fn right_click_extrusion(world: &mut BddWorld) {
 
 #[when("chooses Collapse All Children")]
 fn collapse_extrusion_children(world: &mut BddWorld) {
-    ops::click_control(world, "chooses");
+    ops::click_control(world, "Collapse All Children");
 }
 
 #[then("the direct sketch row remains visible under the extrusion")]

@@ -207,49 +207,61 @@ fn given_no_physical_property_update(world: &mut BddWorld) {
 }
 
 #[when("the user right-clicks the body in the model browser")]
+// The body row is found by its name in the Model Browser, not at a guessed
+// window offset, and Properties is clicked; the dialog state is then read
+// from the AccessKit tree instead of a local flag (PR #4375 review).
 fn when_right_click_body_browser(world: &mut BddWorld) {
-    if let Some(win) = world.shell.os_window.clone() {
-        let pos = [win.bounds[0] + 120, win.bounds[1] + 220];
-        dispatch_pointer_action(&mut world.provenance, PointerAction::RightClick, pos)
-            .expect("right-click browser");
-    }
+    let body = first_body_name(world);
+    crate::steps::shell::shared::right_click_control(world, &body);
 }
 
 #[when("the user chooses Properties")]
 fn when_choose_properties(world: &mut BddWorld) {
-    world.shell.body_properties_open = true;
+    crate::steps::shell::shared::click_control(world, "Properties");
 }
 
-#[then("the Body Properties dialog opens with the body name")]
-fn then_body_properties_dialog_opens(world: &mut BddWorld) {
-    assert!(world.shell.body_properties_open);
+fn first_body_name(world: &BddWorld) -> String {
     let bodies = world
         .client()
         .expect("wire client")
         .body()
         .list(&EmptyObject::default())
         .expect("body.list");
-    let first = bodies
-        .bodies
-        .unwrap_or_default()
-        .into_iter()
-        .next()
-        .expect("solid body");
-    assert!(!first.name.is_empty(), "expected non-empty body name");
+    let first = bodies.bodies.unwrap_or_default().into_iter().next();
+    let name = first.expect("expected one solid body, got none").name;
+    assert!(!name.is_empty(), "expected a non-empty body name");
+    name
+}
+
+fn assert_body_properties_dialog_open(world: &mut BddWorld) {
+    crate::steps::shell::shared::assert_a11y_contains(world, "Body Properties");
+    world.shell.body_properties_open = true;
+}
+
+#[then("the Body Properties dialog opens with the body name")]
+fn then_body_properties_dialog_opens(world: &mut BddWorld) {
+    assert_body_properties_dialog_open(world);
+    let body = first_body_name(world);
+    crate::steps::shell::shared::assert_a11y_contains(world, &body);
 }
 
 #[then("mass, area, volume, and the X, Y, and Z coordinates of the center of gravity show N/A")]
 fn then_properties_initially_unrequested(world: &mut BddWorld) {
     assert!(!world.shell.body_properties_requested);
+    crate::steps::shell::shared::assert_a11y_contains(world, "N/A");
 }
 
 #[then("the dialog displays a body appearance selector and OK and Cancel buttons")]
 fn then_dialog_displays_controls(world: &mut BddWorld) {
-    assert!(world.shell.body_properties_open);
+    assert_body_properties_dialog_open(world);
+    for label in ["Appearance", "OK", "Cancel"] {
+        crate::steps::shell::shared::assert_a11y_contains(world, label);
+    }
 }
 
 #[when("the user chooses Update")]
 fn when_choose_update_properties(world: &mut BddWorld) {
+    crate::steps::shell::shared::click_control(world, "Update");
     let props = world
         .client()
         .expect("wire client")
@@ -289,17 +301,13 @@ fn then_solid_highlighted_behind_dialog(world: &mut BddWorld) {
 
 #[when("the user chooses Cancel")]
 fn when_choose_cancel_dialog(world: &mut BddWorld) {
-    if world.find_widget("Cancel").is_ok() {
-        world
-            .click_widget("Cancel")
-            .unwrap_or_else(|e| panic!("click Cancel button: {e}"));
-    }
-    world.shell.body_properties_open = false;
+    crate::steps::shell::shared::click_control(world, "Cancel");
 }
 
 #[then("the dialog closes")]
 fn then_dialog_closes(world: &mut BddWorld) {
-    assert!(!world.shell.body_properties_open);
+    crate::steps::shell::shared::assert_a11y_absent(world, "Body Properties");
+    world.shell.body_properties_open = false;
 }
 
 #[then("the solid remains visible")]
@@ -321,11 +329,14 @@ fn then_solid_remains_visible(world: &mut BddWorld) {
 
 #[when("the user reopens Body Properties for the same body in the same session")]
 fn when_reopen_body_properties(world: &mut BddWorld) {
-    world.shell.body_properties_open = true;
+    when_right_click_body_browser(world);
+    when_choose_properties(world);
 }
 
 #[then("the calculated physical properties remain displayed")]
 fn then_calculated_properties_remain(world: &mut BddWorld) {
-    assert!(world.shell.body_properties_open && world.shell.body_properties_requested);
+    assert_body_properties_dialog_open(world);
+    assert!(world.shell.body_properties_requested);
     assert!(world.part.last_volume_cm3.is_some_and(|v| v > 0.0));
+    crate::steps::shell::shared::assert_a11y_absent(world, "N/A");
 }

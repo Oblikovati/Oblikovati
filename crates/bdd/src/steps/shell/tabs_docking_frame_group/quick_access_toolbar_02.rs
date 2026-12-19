@@ -59,12 +59,12 @@ fn then_steps_print_checked(world: &mut BddWorld) {
 
 #[when("I choose Show Below the Ribbon")]
 fn when_steps_show_below(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, "Show Below the Ribbon");
 }
 
 #[when("the user chooses Show Below the Ribbon")]
 fn when_steps_show_below_2(world: &mut BddWorld) {
-    ops::click_control(world, "chooses");
+    ops::click_control(world, "Show Below the Ribbon");
 }
 
 #[then("the Print icon is removed from the toolbar")]
@@ -98,12 +98,12 @@ fn then_steps_above_offered(world: &mut BddWorld) {
 
 #[when("I choose Show Above the Ribbon")]
 fn when_steps_show_above(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, "Show Above the Ribbon");
 }
 
 #[when("the user chooses Show Above the Ribbon")]
 fn when_steps_show_above_2(world: &mut BddWorld) {
-    ops::click_control(world, "chooses");
+    ops::click_control(world, "Show Above the Ribbon");
 }
 
 #[then("the quick access toolbar returns above the ribbon")]

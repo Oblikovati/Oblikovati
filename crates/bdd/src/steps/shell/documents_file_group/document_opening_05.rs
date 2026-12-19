@@ -89,7 +89,7 @@ fn selections_assembly_rows(world: &mut BddWorld) {
 #[when("I select Load in Express Mode")]
 #[when("I clear Load in Express Mode")]
 fn selections_toggle_express(world: &mut BddWorld) {
-    ops::click_control(world, "select");
+    ops::click_control(world, "Load in Express Mode");
 }
 
 #[given("a saved part is open in the MCAD Software")]

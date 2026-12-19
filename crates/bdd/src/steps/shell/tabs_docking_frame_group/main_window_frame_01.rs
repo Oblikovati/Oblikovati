@@ -147,7 +147,7 @@ fn when_steps_invoke_desktop_close(world: &mut BddWorld) {
 
 #[when("the user presses Alt+F4")]
 fn when_steps_invoke_desktop_close_2(world: &mut BddWorld) {
-    ops::click_control(world, "presses");
+    ops::press_live_combo(world, "Alt", "F4");
 }
 
 #[given("the user creates a sketch on the XY datum plane without saving the part")]

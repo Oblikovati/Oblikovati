@@ -129,7 +129,7 @@ fn duplicate_named(world: &mut BddWorld) {
 #[when("I choose to duplicate the active state")]
 #[when("the user chooses to duplicate the active state")]
 fn duplicate_active(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, "Duplicate");
 }
 
 #[then("a new model-state row appears with its generated name selected for editing")]

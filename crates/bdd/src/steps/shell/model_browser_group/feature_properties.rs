@@ -79,7 +79,7 @@ fn operator_rows(world: &mut BddWorld) {
 #[when("I choose greater than or equal")]
 #[when("the user chooses greater than or equal")]
 fn choose_operator(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, ">=");
 }
 
 #[then("that operator is displayed")]

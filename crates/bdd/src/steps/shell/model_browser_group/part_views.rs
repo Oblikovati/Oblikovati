@@ -179,7 +179,7 @@ fn save_active_view_camera(world: &mut BddWorld) {
 
 #[when("the user changes the orientation to Top using the orientation control")]
 fn camera_turns_to_top(world: &mut BddWorld) {
-    ops::click_control(world, "changes");
+    ops::click_control(world, "Top");
 }
 
 #[then("the orientation indicator shows Top")]
@@ -245,13 +245,13 @@ fn annotation_choices_available(world: &mut BddWorld) {
 
 #[when("the user chooses 1:1")]
 fn choose_one_to_one(world: &mut BddWorld) {
-    ops::click_control(world, "chooses");
+    ops::click_control(world, "1:1");
 }
 
 #[when("the user chooses Auto")]
 #[when("the user selects Auto")]
 fn choose_annotation_auto(world: &mut BddWorld) {
-    ops::click_control(world, "chooses");
+    ops::click_control(world, "Auto");
 }
 
 #[given("a copied view representation is active with annotation scale Auto")]
@@ -261,7 +261,7 @@ fn active_copy_with_auto_scale(world: &mut BddWorld) {
 
 #[when("the user chooses Custom")]
 fn choose_custom_scale(world: &mut BddWorld) {
-    ops::click_control(world, "chooses");
+    ops::click_control(world, "Custom");
 }
 
 #[then("the Edit Annotation Scale dialog opens with Auto selected")]
@@ -282,7 +282,7 @@ fn custom_scale_text(world: &mut BddWorld, value: String) {
 
 #[when("the user confirms the dialog")]
 fn confirm_custom_scale(world: &mut BddWorld) {
-    ops::click_control(world, "confirms");
+    ops::click_control(world, "OK");
 }
 
 #[then("Custom is checked")]

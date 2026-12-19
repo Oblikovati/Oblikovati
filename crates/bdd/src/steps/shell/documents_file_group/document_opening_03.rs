@@ -105,7 +105,7 @@ fn lists_folder_placeholder(world: &mut BddWorld) {
 #[when("I choose Forward")]
 #[when("the user chooses Forward")]
 fn lists_choose_forward(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, "Forward");
 }
 
 #[then("the child folder contents are displayed again")]

@@ -60,7 +60,7 @@ fn suppressed_controls(world: &mut BddWorld) {
 #[when("I select the Fillet criterion")]
 #[when("the user selects the Fillet criterion")]
 fn select_fillet(world: &mut BddWorld) {
-    ops::click_control(world, "select");
+    ops::click_control(world, "Fillet");
 }
 
 #[then("the criterion controls show Type, equals and Fillet")]
@@ -97,7 +97,7 @@ fn extrusion_chosen(world: &mut BddWorld) {
 #[when("I choose Hole in the Value list")]
 #[when("the user chooses Hole in the Value list")]
 fn choose_hole(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, "Hole");
 }
 
 #[then("the Value field shows Hole and Add to list is enabled")]

@@ -29,7 +29,7 @@ fn steps_general_rows(world: &mut BddWorld) {
 #[when("I choose the Summary tab")]
 #[when("the user chooses the Summary tab")]
 fn steps_summary_tab(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, "Summary");
 }
 
 #[then("fields including Title, Subject, Author, Category and Comments are displayed")]
@@ -55,7 +55,7 @@ fn steps_project_rows(world: &mut BddWorld) {
 #[when("I choose the Thumbnail tab")]
 #[when("the user chooses the Thumbnail tab")]
 fn steps_thumbnail_tab(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, "Thumbnail");
 }
 
 #[then("the saved part preview is displayed")]

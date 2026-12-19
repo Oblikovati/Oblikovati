@@ -83,7 +83,7 @@ fn select_row(world: &mut BddWorld) {
 #[when("I choose Red")]
 #[when("the user chooses Red")]
 fn choose_red(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, "Red");
 }
 
 #[then("the Line Color field displays Red and Apply is enabled")]
@@ -111,7 +111,7 @@ fn color_dialog(world: &mut BddWorld) {
 #[when("I choose Define Custom Colors")]
 #[when("the user chooses Define Custom Colors")]
 fn define(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, "Define Custom Colors");
 }
 
 #[then("the dialog expands to show a color field, brightness control and color preview")]
@@ -169,7 +169,7 @@ fn quarter(world: &mut BddWorld) {
 #[when("I choose 0.25 mm")]
 #[when("the user chooses 0.25 mm")]
 fn choose_quarter(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, "0.25 mm");
 }
 
 #[then("the Line Weight field displays 0.25 mm and Apply is enabled")]

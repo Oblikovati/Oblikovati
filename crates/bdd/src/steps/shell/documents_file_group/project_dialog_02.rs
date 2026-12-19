@@ -29,7 +29,7 @@ fn steps_project_active(world: &mut BddWorld) {
 #[when("I choose Projects in the chooser")]
 #[when("the user chooses Projects in the chooser")]
 fn steps_choose_projects(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, "Projects");
 }
 
 #[then("a Projects dialog opens above the chooser")]
@@ -114,7 +114,7 @@ fn steps_mark_remains(world: &mut BddWorld) {
 #[when("I choose Done")]
 #[when("the user chooses Done")]
 fn steps_choose_done_button(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, "Done");
 }
 
 #[given("the Projects dialog is open in the MCAD Software")]
@@ -147,7 +147,7 @@ fn steps_next_and_cancel(world: &mut BddWorld) {
 
 #[when("I choose Next")]
 fn steps_choose_next(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, "Next");
 }
 
 #[then("the wizard displays a project name, workspace folder and project file to be created")]

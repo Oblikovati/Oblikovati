@@ -164,12 +164,12 @@ fn then_steps_switch_entries(world: &mut BddWorld) {
 
 #[when("I choose More Windows")]
 fn when_steps_more_windows(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, "More Windows");
 }
 
 #[when("the user chooses More Windows")]
 fn when_steps_more_windows_2(world: &mut BddWorld) {
-    ops::click_control(world, "chooses");
+    ops::click_control(world, "More Windows");
 }
 
 #[then("a Select Window dialog displays a scrollable list of open documents")]

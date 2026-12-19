@@ -213,7 +213,7 @@ fn right_click_origin(world: &mut BddWorld) {
 #[when("I choose Collapse All Children")]
 #[when("the user chooses Collapse All Children")]
 fn choose_collapse(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, "Collapse All Children");
 }
 
 #[when("I choose Show Input from the sketch row context menu")]

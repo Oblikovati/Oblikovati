@@ -19,7 +19,7 @@ fn open_add_menu(world: &mut BddWorld) {
 #[when("I choose Favorites")]
 #[when("the user chooses Favorites")]
 fn choose_favorites(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, "Favorites");
 }
 
 #[then("a Favorites tab appears beside the Model tab and becomes active")]
@@ -35,7 +35,7 @@ fn favorites_controls(world: &mut BddWorld) {
 #[when("I select the Model tab")]
 #[when("the user selects the Model tab")]
 fn select_model(world: &mut BddWorld) {
-    ops::click_control(world, "select");
+    ops::click_control(world, "Model");
 }
 
 #[then("the model hierarchy is visible again")]

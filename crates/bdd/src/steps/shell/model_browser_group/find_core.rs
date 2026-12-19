@@ -24,7 +24,8 @@ fn object_rows(world: &mut BddWorld) {
 #[when("I select Features and open the Property list")]
 #[when("the user selects Features and opens the Property list")]
 fn features_property(world: &mut BddWorld) {
-    ops::click_control(world, "select");
+    ops::click_control(world, "Features");
+    ops::click_control(world, "Property");
 }
 
 #[then("the list offers Name, Note contents, Note title, Suppress status and Type")]
@@ -35,7 +36,8 @@ fn feature_properties(world: &mut BddWorld) {
 #[when("I select Name and open the Condition list")]
 #[when("the user selects Name and opens the Condition list")]
 fn name_condition(world: &mut BddWorld) {
-    ops::click_control(world, "select");
+    ops::click_control(world, "Name");
+    ops::click_control(world, "Condition");
 }
 
 #[then("the list offers any value, begins with, ends with, includes, is exactly and is not")]
@@ -209,7 +211,7 @@ fn prompt_offers(world: &mut BddWorld) {
 #[when("I choose Yes")]
 #[when("the user chooses Yes")]
 fn choose_yes(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, "Yes");
 }
 
 #[then("the next line shows OR Type equals Fillet")]

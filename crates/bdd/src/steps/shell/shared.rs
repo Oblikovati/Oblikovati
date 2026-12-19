@@ -140,6 +140,18 @@ pub(crate) fn tap_key(world: &mut BddWorld, key: &str) {
         .unwrap_or_else(|e| panic!("tap key {key:?}: {e}"));
 }
 
+/// Press `key` while `modifier` is held, both given by name (`"Alt"`, `"F4"`).
+pub(crate) fn press_live_combo(world: &mut BddWorld, modifier: &str, key: &str) {
+    let resolve = |name: &str| {
+        crate::input_actions::named_key_keysym(name)
+            .unwrap_or_else(|e| panic!("key name {name:?} in {modifier}+{key}: {e}"))
+    };
+    let (held, pressed) = (resolve(modifier), resolve(key));
+    world
+        .key_combo(&[held], pressed)
+        .unwrap_or_else(|e| panic!("press {modifier}+{key}: {e}"));
+}
+
 pub(crate) fn tap_live_key(world: &mut BddWorld, key: &str) {
     tap_key(world, key);
 }
@@ -221,6 +233,24 @@ pub(crate) fn assert_status_readable(world: &BddWorld) {
     );
 }
 
+/// Assert the live status bar mentions one of `terms` (case-insensitive).
+pub(crate) fn assert_status_contains_any(world: &BddWorld, terms: &[&str], context: &str) {
+    let status = world
+        .client()
+        .expect("wire client")
+        .status()
+        .text()
+        .expect("status.getText should succeed")
+        .text;
+    let lower = status.to_ascii_lowercase();
+    assert!(
+        terms
+            .iter()
+            .any(|t| lower.contains(&t.to_ascii_lowercase())),
+        "{context}: expected status text to mention one of {terms:?}, got {status:?}"
+    );
+}
+
 pub(crate) fn assert_camera_valid(world: &BddWorld) {
     let cam = world
         .client()
@@ -257,12 +287,14 @@ pub(crate) fn capture_viewport_frame(world: &mut BddWorld, tag: &str) {
 }
 
 pub(crate) fn assert_no_modal_prompt(world: &BddWorld, context: &str) {
-    let Some(proc) = world.process.as_ref() else {
-        return;
-    };
-    let Ok(nodes) = crate::a11y::query_accessible_widgets(proc.pid()) else {
-        return;
-    };
+    // An absent process or a failed AT-SPI query proves nothing about prompts,
+    // so both fail the step instead of passing it (PR #4375 review).
+    let proc = world
+        .process
+        .as_ref()
+        .unwrap_or_else(|| panic!("{context}: expected a live application process, got none"));
+    let nodes = crate::a11y::query_accessible_widgets(proc.pid())
+        .unwrap_or_else(|e| panic!("{context}: AT-SPI query for pid {} failed: {e}", proc.pid()));
     assert!(
         !nodes.iter().any(is_modal_prompt_node),
         "{context}: unexpected modal prompt in accessible UI"

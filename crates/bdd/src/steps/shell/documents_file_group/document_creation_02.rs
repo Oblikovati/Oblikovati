@@ -239,7 +239,7 @@ fn gallery_folder_keyboard_click_metric_folder(world: &mut BddWorld) {
 
 #[when("the user presses Up")]
 fn gallery_folder_keyboard_press_folder_up(world: &mut BddWorld) {
-    ops::click_control(world, "presses");
+    ops::tap_key(world, "Up");
 }
 
 #[when("the user clicks Metric in the folder tree and presses Up")]

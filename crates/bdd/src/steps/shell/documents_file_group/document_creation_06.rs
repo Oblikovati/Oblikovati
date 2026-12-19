@@ -146,7 +146,7 @@ fn steps_previous_document(world: &mut BddWorld) {
 
 #[when("I choose Create")]
 fn steps_create_part(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, "Create");
 }
 
 #[then("a new part document becomes active")]

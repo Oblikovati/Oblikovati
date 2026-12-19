@@ -27,12 +27,12 @@ fn then_steps_offers_separator(world: &mut BddWorld) {
 
 #[when("I choose Add Separator")]
 fn when_steps_choose_separator(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, "Add Separator");
 }
 
 #[when("the user chooses Add Separator")]
 fn when_steps_choose_separator_2(world: &mut BddWorld) {
-    ops::click_control(world, "chooses");
+    ops::click_control(world, "Add Separator");
 }
 
 #[then("the quick access row gains a narrow divider beside the added command")]
@@ -46,12 +46,12 @@ fn then_steps_divider_drawn(world: &mut BddWorld) {
 
 #[when("I select the Extrude quick access icon")]
 fn when_steps_select_shortcut(world: &mut BddWorld) {
-    ops::click_control(world, "select");
+    ops::click_control(world, "Extrude");
 }
 
 #[when("the user selects the Extrude quick access icon")]
 fn when_steps_select_shortcut_2(world: &mut BddWorld) {
-    ops::click_control(world, "selects");
+    ops::click_control(world, "Extrude");
 }
 
 #[then("the workspace displays the origin planes for selection")]

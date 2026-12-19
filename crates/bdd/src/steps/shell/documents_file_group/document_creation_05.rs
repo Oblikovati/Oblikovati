@@ -49,7 +49,8 @@ fn named_navigation_mold_din_selected(world: &mut BddWorld) {
 
 #[when("the user selects Standard (mm) and presses Right")]
 fn named_navigation_press_right_on_last_tile(world: &mut BddWorld) {
-    ops::click_control(world, "selects");
+    ops::click_control(world, "Standard (mm)");
+    ops::tap_key(world, "Right");
 }
 
 #[then("Standard (mm) remains selected and identified in the details pane")]
@@ -174,9 +175,14 @@ fn populated_layout_select_populated_layout(world: &mut BddWorld) {
 }
 
 #[given("the dialog displays the active part")]
+fn given_populated_layout_active_component_name(world: &mut BddWorld) {
+    ops::create_document(world, "part", "Part1");
+    populated_layout_expect_active_component_name(world);
+}
+
+// A #[then] only observes: the part is created by the Given above.
 #[then("the component-selection dialog displays the proposed component")]
 fn populated_layout_expect_active_component_name(world: &mut BddWorld) {
-    ops::create_document(world, "part", "Part1");
     ops::assert_ui_contains_any(
         world,
         &["Part1", "Part", "Component"],

@@ -34,7 +34,7 @@ fn drawing_options_skip_on(world: &mut BddWorld) {
 #[when("I clear Load in Defer Mode")]
 #[when("the user clears Load in Defer Mode")]
 fn drawing_options_toggle_defer(world: &mut BddWorld) {
-    ops::click_control(world, "select");
+    ops::click_control(world, "Load in Defer Mode");
 }
 
 #[then("Skip all unresolved files is unavailable")]
@@ -220,7 +220,7 @@ fn lists_back_project(world: &mut BddWorld) {
 #[when("I choose the thumbnail view control")]
 #[when("the user chooses the thumbnail view control")]
 fn lists_tiles_control(world: &mut BddWorld) {
-    ops::click_control(world, "choose");
+    ops::click_control(world, "Thumbnails");
 }
 
 #[then("files are displayed as thumbnail tiles")]

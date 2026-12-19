@@ -161,7 +161,8 @@ fn then_browser_scenarios_material_remains(world: &mut BddWorld) {
 
 #[when("the user opens View and then User Interface")]
 fn when_browser_scenarios_open_view_interface(world: &mut BddWorld) {
-    ops::click_control(world, "opens");
+    ops::click_control(world, "View");
+    ops::click_control(world, "User Interface");
 }
 
 #[when("the user selects Appearance Browser")]

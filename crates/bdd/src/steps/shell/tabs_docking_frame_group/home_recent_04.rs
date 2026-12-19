@@ -63,7 +63,7 @@ fn then_open_options_and_metadata_skip_unchecked(world: &mut BddWorld) {
 
 #[when("the user changes the opening mode to Express")]
 fn when_open_options_and_metadata_mode_express(world: &mut BddWorld) {
-    ops::click_control(world, "changes");
+    ops::click_control(world, "Express");
 }
 
 #[when("I change the opening mode to Express")]
@@ -115,7 +115,7 @@ fn then_open_options_and_metadata_offers_defer(world: &mut BddWorld) {
 
 #[when("the user changes the opening mode to Defer")]
 fn when_open_options_and_metadata_mode_defer(world: &mut BddWorld) {
-    ops::click_control(world, "changes");
+    ops::click_control(world, "Defer");
 }
 
 #[when("I change the opening mode to Defer")]
@@ -153,12 +153,14 @@ fn given_open_options_and_metadata_others_have_sizes(world: &mut BddWorld) {
 
 #[when("I select the Size column header twice")]
 fn when_open_options_and_metadata_size_twice(world: &mut BddWorld) {
-    ops::click_control(world, "select");
+    ops::click_control(world, "Size");
+    ops::click_control(world, "Size");
 }
 
 #[when("the user selects the Size column header twice")]
 fn when_open_options_and_metadata_size_twice_2(world: &mut BddWorld) {
-    ops::click_control(world, "selects");
+    ops::click_control(world, "Size");
+    ops::click_control(world, "Size");
 }
 
 #[then("the entry with no displayed size appears before the entries with known sizes")]
@@ -211,7 +213,7 @@ fn then_open_options_and_metadata_row_controls(world: &mut BddWorld) {
 
 #[when("the user opens the row's actions control")]
 fn when_open_options_and_metadata_open_row_control(world: &mut BddWorld) {
-    ops::click_control(world, "opens");
+    ops::click_control(world, "Actions");
 }
 
 #[when("I open the row's actions control")]

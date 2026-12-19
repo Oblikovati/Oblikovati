@@ -37,7 +37,7 @@ fn properties_category(world: &mut BddWorld) {
 
 #[when("the user selects Category under the Summary group")]
 fn select_category(world: &mut BddWorld) {
-    ops::click_control(world, "selects");
+    ops::click_control(world, "Category");
 }
 
 #[when("the user adds the selected property to the table")]
@@ -161,7 +161,7 @@ fn open_properties(world: &mut BddWorld) {
 
 #[when("the user selects Category in the chosen-property list")]
 fn select_chosen_category(world: &mut BddWorld) {
-    ops::click_control(world, "selects");
+    ops::click_control(world, "Category");
 }
 
 #[then("the remove transfer control is enabled")]
@@ -235,7 +235,7 @@ fn grid_columns(world: &mut BddWorld) {
 
 #[when("the user selects the Suppression category")]
 fn suppression(world: &mut BddWorld) {
-    ops::click_control(world, "selects");
+    ops::click_control(world, "Suppression");
 }
 
 #[when("the user returns to the Properties category")]
