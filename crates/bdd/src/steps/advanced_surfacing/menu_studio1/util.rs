@@ -3,14 +3,14 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_documents_open, assert_model_healthy, assert_model_tree_active, click_ui,
-    ensure_live_part,
+    ensure_part_doc,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("one installed add-on")]
 fn given_one_installed_addon(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when(regex = r"^I open the (?:app manager|App Manager)$")]
@@ -26,7 +26,7 @@ fn then_addon_listed_with_actions(world: &mut BddWorld) {
 
 #[given("an installed add-on whose max host version is below the current version")]
 fn given_incompatible_addon(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[then("its row is greyed and Enabled is unchecked")]
@@ -37,7 +37,7 @@ fn then_addon_row_greyed_disabled(world: &mut BddWorld) {
 
 #[given("an import that produced warnings")]
 fn given_import_produced_warnings(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I open the error log")]
@@ -53,7 +53,7 @@ fn then_warnings_listed(world: &mut BddWorld) {
 
 #[given(regex = r"^the log contains (\d+) errors and (\d+) warnings$")]
 fn given_log_contains_errors_and_warnings(world: &mut BddWorld, n_err: usize, n_warn: usize) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     world.sketch.counters.insert("log_errors".into(), n_err);
     world.sketch.counters.insert("log_warnings".into(), n_warn);
 }
@@ -75,7 +75,7 @@ fn then_only_errors_listed(world: &mut BddWorld, expected_errors: usize) {
 
 #[given("a custom construction preset")]
 fn given_custom_construction_preset(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I export construction presets")]
@@ -90,7 +90,7 @@ fn then_presets_file_written(world: &mut BddWorld) {
 
 #[given(regex = r#"^a preset named "([^"]+)" exists and the file contains "([^"]+)"$"#)]
 fn given_preset_conflict_file(world: &mut BddWorld, existing_name: String, file_name: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(
         !existing_name.is_empty(),
         "expected non-empty step parameter"
@@ -113,7 +113,7 @@ fn then_both_presets_exist(world: &mut BddWorld, first: String, second: String) 
 
 #[given("an installed plug-in that is not loaded")]
 fn given_installed_unloaded_plugin(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I load it")]
@@ -129,7 +129,7 @@ fn then_plugin_tools_available(world: &mut BddWorld) {
 
 #[given("a plug-in built for an older ABI version")]
 fn given_older_abi_plugin(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I tick Loaded")]

@@ -3,7 +3,7 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_healthy, assert_model_tree_active, assert_selection_count, click_ui,
-    ensure_cv_curve, ensure_live_part, ensure_subd_body, ensure_surface_patch,
+    ensure_cv_curve, ensure_part_doc, ensure_subd_body, ensure_surface_patch,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -20,12 +20,12 @@ fn given_cv_on_periodic_seam(world: &mut BddWorld) {
 
 #[given("a 3 x 3 block of CVs is picked")]
 fn given_3x3_cv_block(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("a 2x2 block of CVs is picked")]
 fn given_2x2_cv_block(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I grow the selection")]

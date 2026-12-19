@@ -4,7 +4,7 @@
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_camera_valid, assert_model_has_features, assert_model_healthy, assert_model_tree_active,
     assert_selection_count, assert_workspace_panels_ready, click_ui, ensure_cv_curve,
-    ensure_live_part, ensure_surface_patch, set_viewport_display_mode,
+    ensure_part_doc, ensure_surface_patch, set_viewport_display_mode,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -43,7 +43,7 @@ fn then_flag_cleared_but_hidden_by_layer(world: &mut BddWorld) {
 
 #[given("aliased wireframe lines")]
 fn given_aliased_wireframe_lines(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I toggle wireframe anti-alias on")]
@@ -59,7 +59,7 @@ fn then_lines_drawn_smoothed(world: &mut BddWorld) {
 
 #[given(regex = r"^Double Line Width (\d+)$")]
 fn given_double_line_width(world: &mut BddWorld, width: f32) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     world
         .sketch
         .kv
@@ -109,7 +109,7 @@ fn when_click_where_both_overlap(world: &mut BddWorld) {
 
 #[given("a top window and a perspective window")]
 fn given_top_and_perspective_windows(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I hide curves in the top window only")]

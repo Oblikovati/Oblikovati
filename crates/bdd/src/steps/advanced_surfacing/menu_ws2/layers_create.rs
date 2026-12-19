@@ -3,19 +3,19 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_healthy, assert_model_tree_active, assert_workspace_panels_ready, click_ui,
-    ensure_live_part, ensure_surface_patch,
+    ensure_part_doc, ensure_surface_patch,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("three layers")]
 fn given_three_layers(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("layers A and B are selected")]
 fn given_layers_a_b_selected(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("two picked surfaces")]
@@ -30,7 +30,7 @@ fn given_two_picked_and_layer_a_selected(world: &mut BddWorld) {
 
 #[given("only the default layer exists")]
 fn given_only_default_layer(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I create a folder and move two layers into it")]

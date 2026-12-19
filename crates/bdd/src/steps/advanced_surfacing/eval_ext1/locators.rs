@@ -3,7 +3,7 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_display_state_valid, assert_model_has_features, assert_model_healthy,
-    assert_model_tree_active, click_ui, ensure_cv_curve, ensure_live_part, ensure_surface_patch,
+    assert_model_tree_active, click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -92,7 +92,7 @@ fn then_locator_displays_distance_and_foot(world: &mut BddWorld, expected_mm: f6
 
 #[given("the centre of a circle as source")]
 fn given_centre_of_circle_as_source(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I measure the closest point to the circle")]
@@ -163,7 +163,7 @@ fn then_measurement_remains_same(world: &mut BddWorld) {
 
 #[given(regex = r"^two panels separated by a ([0-9.]+) to ([0-9.]+) mm gap$")]
 fn given_two_panels_varying_gap(world: &mut BddWorld, min_mm: f64, max_mm: f64) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(min_mm.is_finite(), "expected finite numeric parameter");
     assert!(max_mm.is_finite(), "expected finite numeric parameter");
 }

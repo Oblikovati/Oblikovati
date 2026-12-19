@@ -3,7 +3,7 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_has_features, assert_model_healthy, assert_model_tree_active,
-    assert_selection_count, assert_workspace_panels_ready, click_ui, ensure_live_part,
+    assert_selection_count, assert_workspace_panels_ready, click_ui, ensure_part_doc,
     ensure_surface_patch, undo_live_transaction,
 };
 use crate::world::BddWorld;
@@ -11,7 +11,7 @@ use cucumber::{given, then, when};
 
 #[given(regex = r#"^layer "([^"]+)" holding four surfaces$"#)]
 fn given_layer_four_surfaces(world: &mut BddWorld, name: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!name.is_empty(), "expected non-empty step parameter");
 }
 
@@ -37,7 +37,7 @@ fn then_only_visible_picked(world: &mut BddWorld) {
 
 #[given("layers numbered 1 to 10")]
 fn given_layers_1_to_10(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when(regex = r#"^I select layer range (?:From )?(\d+) [Tt]o (\d+)$"#)]
@@ -89,12 +89,12 @@ fn then_layers_a_b_selected(world: &mut BddWorld) {
 
 #[given("three layers without colours")]
 fn given_three_uncolored_layers(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("layer A has a red colour and layer B has none")]
 fn given_a_red_b_none(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I assign random layer colours")]
@@ -115,7 +115,7 @@ fn then_a_red_b_colored(world: &mut BddWorld) {
 
 #[given("a pickable layer")]
 fn given_pickable_layer(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("a picked surface on layer A")]
@@ -145,12 +145,12 @@ fn then_surface_deselected(world: &mut BddWorld) {
 
 #[given("an empty layer appears in the layer bar")]
 fn given_empty_layer_in_bar(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("unused layers are hidden and layer A is empty")]
 fn given_unused_hidden_a_empty(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I toggle unused layers")]
@@ -201,7 +201,7 @@ fn then_surface_goes_to_default(world: &mut BddWorld) {
 
 #[given(regex = r#"^layer "([^"]+)" is visible$"#)]
 fn given_layer_visible(world: &mut BddWorld, name: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!name.is_empty(), "expected non-empty step parameter");
 }
 

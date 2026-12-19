@@ -3,7 +3,7 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_camera_valid, assert_documents_open, assert_model_healthy, assert_model_tree_active,
-    assert_preferences_and_ui_registries, click_ui, create_studio_appearance, ensure_live_part,
+    assert_preferences_and_ui_registries, click_ui, create_studio_appearance, ensure_part_doc,
     ensure_surface_patch,
 };
 use crate::world::BddWorld;
@@ -11,7 +11,7 @@ use cucumber::{given, then, when};
 
 #[given("a scene with a checkpoint taken before an edit")]
 fn given_scene_with_checkpoint_before_edit(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I load that checkpoint")]
@@ -27,7 +27,7 @@ fn then_scene_returns_to_checkpointed_state(world: &mut BddWorld) {
 
 #[given(regex = r#"^Max File before Overwrite is (\d+) and one user-named checkpoint exists$"#)]
 fn given_max_overwrite_and_user_checkpoint(world: &mut BddWorld, max_files: usize) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(max_files > 0);
     world
         .sketch
@@ -48,7 +48,7 @@ fn then_user_named_checkpoint_still_exists(world: &mut BddWorld) {
 
 #[given("the recent-files list contains three entries")]
 fn given_recent_files_three(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when(regex = r#"^I clear (?:the history|recent files)$"#)]
@@ -63,7 +63,7 @@ fn then_recent_files_empty(world: &mut BddWorld) {
 
 #[given("the recent list has a pinned file and two unpinned files")]
 fn given_recent_list_pinned_and_unpinned(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[then("only the pinned file remains")]
@@ -104,7 +104,7 @@ fn then_tessellation_shown_keep_topology_hidden(world: &mut BddWorld) {
 
 #[given("a canvas with a transparent background")]
 fn given_canvas_transparent_bg(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I export it with transparency")]
@@ -136,7 +136,7 @@ fn then_single_flattened_image_written(world: &mut BddWorld) {
 
 #[given("a saved markup")]
 fn given_saved_markup(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when(regex = r#"^I export (?:it|markup)$"#)]
@@ -151,7 +151,7 @@ fn then_markup_image_written(world: &mut BddWorld) {
 
 #[given("the view has no markup strokes")]
 fn given_view_no_markup_strokes(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[then("I am told there is nothing to export")]

@@ -4,7 +4,7 @@
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_display_state_valid, assert_live_symmetry, assert_model_has_features,
     assert_model_healthy, assert_model_tree_active, assert_selection_count, click_ui,
-    ensure_cv_curve, ensure_live_part, ensure_surface_patch, set_live_symmetry,
+    ensure_cv_curve, ensure_part_doc, ensure_surface_patch, set_live_symmetry,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -55,7 +55,7 @@ fn then_selection_set_exists(world: &mut BddWorld, name: String) {
 
 #[given(regex = r#"^a set named "([^"]+)" exists$"#)]
 fn given_set_named_exists(world: &mut BddWorld, name: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!name.is_empty(), "expected non-empty step parameter");
 }
 

@@ -4,7 +4,7 @@
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_healthy, assert_model_tree_active, assert_selection_count,
     assert_studio_visualization_ready, assert_workspace_panels_ready, clear_live_selection,
-    click_ui, create_studio_appearance, ensure_cv_curve, ensure_live_part, ensure_surface_patch,
+    click_ui, create_studio_appearance, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
     tap_named_key,
 };
 use crate::world::BddWorld;
@@ -83,7 +83,7 @@ fn given_surfaces_layers_a_b(world: &mut BddWorld) {
 
 #[given(regex = r#"^layer "([^"]+)" has three surfaces and one is picked$"#)]
 fn given_layer_three_surfaces_one_picked(world: &mut BddWorld, layer_name: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!layer_name.is_empty(), "expected non-empty step parameter");
 }
 

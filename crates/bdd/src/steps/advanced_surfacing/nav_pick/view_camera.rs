@@ -3,7 +3,7 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_camera_valid, assert_model_healthy, assert_model_tree_active,
-    assert_workspace_panels_ready, click_ui, ensure_live_part, set_viewport_orientation,
+    assert_workspace_panels_ready, click_ui, ensure_part_doc, set_viewport_orientation,
     type_ui_text,
 };
 use crate::world::BddWorld;
@@ -14,73 +14,73 @@ use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
     regex = r"^(a perspective view|a perspective window|a perspective window is active|a perspective view of a cube|a perspective view of a model|a perspective view with a level horizon)$"
 )]
 fn given_perspective_view(world: &mut BddWorld, arg1: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!arg1.is_empty(), "expected non-empty step parameter");
 }
 
 #[given("a perspective view with a 50 degree field of view")]
 fn given_perspective_50_fov(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("a cube in the centre of the view")]
 fn given_cube_centre_view(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("a cube occupying a quarter of the view")]
 fn given_cube_quarter_view(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("the eye is 1 mm from the COI")]
 fn given_eye_1mm_from_coi(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("the Move tool is active")]
 fn given_move_tool_active(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("the Top window is active")]
 fn given_top_window_active(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("the Viewing Options dialog")]
 fn given_viewing_options_dialog(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("a model far from the view centre and nothing picked")]
 fn given_model_far_from_centre(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("nothing is visible")]
 fn given_nothing_visible(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("I tumbled twice")]
 fn given_tumbled_twice(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("the camera was tumbled after Look At")]
 fn given_tumbled_after_look_at(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("a tumbled and zoomed view")]
 fn given_tumbled_and_zoomed_view(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("an empty scene")]
 fn given_empty_scene(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I track the view to the right")]

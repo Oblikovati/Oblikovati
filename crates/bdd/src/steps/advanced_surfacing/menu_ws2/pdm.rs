@@ -3,19 +3,19 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_documents_open, assert_model_healthy, assert_model_tree_active, click_ui,
-    ensure_live_part, undo_live_transaction,
+    ensure_part_doc, undo_live_transaction,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("a checked-out scene with changes")]
 fn given_checked_out_scene_with_changes(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("the server drops during check in")]
 fn given_server_drops_during_checkin(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I check it in")]
@@ -35,12 +35,12 @@ fn then_file_remains_checked_out_unchanged(world: &mut BddWorld) {
 
 #[given("I am logged in to the vault")]
 fn given_logged_in_to_vault(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given(regex = r#"^the active document came from vault folder "([^"]+)"$"#)]
 fn given_doc_from_vault_folder(world: &mut BddWorld, folder: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!folder.is_empty(), "expected non-empty step parameter");
 }
 
@@ -62,17 +62,17 @@ fn then_vault_browser_shows(world: &mut BddWorld, folder: String) {
 
 #[given("a vault client is installed")]
 fn given_vault_client_installed(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("the PDM Login dialog is open")]
 fn given_pdm_login_dialog_open(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("I log in with Automatic login next session on")]
 fn given_login_auto_next_session(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I log in to the vault")]
@@ -104,7 +104,7 @@ fn then_no_profile_contains_password(world: &mut BddWorld) {
 
 #[given("I have one file checked out")]
 fn given_one_file_checked_out(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I log out")]
@@ -124,7 +124,7 @@ fn then_file_remains_checked_out_in_vault(world: &mut BddWorld) {
 
 #[given("another user has the file checked out")]
 fn given_other_user_checked_out(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I open and check out a scene from the vault")]
@@ -151,12 +151,12 @@ fn then_opens_read_only_lock_owner(world: &mut BddWorld) {
 
 #[given("the vault options window")]
 fn given_vault_options_window(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("saved PDM credentials exist")]
 fn given_saved_pdm_credentials(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I include referenced files in check-in")]
@@ -182,7 +182,7 @@ fn then_keychain_entry_removed(world: &mut BddWorld) {
 
 #[given("I have a checked-out file with edits")]
 fn given_checked_out_file_with_edits(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I undo the checkout")]

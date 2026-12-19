@@ -4,7 +4,7 @@
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_bodies_present, assert_display_state_valid, assert_model_has_features,
     assert_model_healthy, assert_model_tree_active, assert_transaction_and_status_live, click_ui,
-    ensure_cv_curve, ensure_live_part, ensure_surface_patch, set_diagnostic_shading,
+    ensure_cv_curve, ensure_part_doc, ensure_surface_patch, set_diagnostic_shading,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -149,7 +149,7 @@ fn then_fillet_rebuilds_clears(world: &mut BddWorld) {
 
 #[given("Explicit Control is off in Class-A Structure")]
 fn given_explicit_control_off(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I build a blend surface with G2 continuity on both sides")]

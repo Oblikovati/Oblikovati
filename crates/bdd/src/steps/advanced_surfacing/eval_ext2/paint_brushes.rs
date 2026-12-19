@@ -3,7 +3,7 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_bodies_present, assert_model_healthy, assert_model_tree_active,
-    assert_workspace_panels_ready, click_ui, create_studio_appearance, ensure_live_part,
+    assert_workspace_panels_ready, click_ui, create_studio_appearance, ensure_part_doc,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -12,12 +12,12 @@ use cucumber::{given, then, when};
     regex = r#"^(?:an active sketch canvas(?: and a mouse| over a side view)?|an active canvas(?: layer| and the (?:Air Brush|Pen))?)$"#
 )]
 fn given_active_sketch_canvas(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("an active sketch canvas and a blue brush colour")]
 fn given_canvas_blue_brush(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given(regex = r#"^a painted stroke on (?:the active|a transparent) canvas layer$"#)]
@@ -27,12 +27,12 @@ fn given_painted_stroke_on_canvas(world: &mut BddWorld) {
 
 #[given("the scene has no sketch canvas")]
 fn given_no_sketch_canvas(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("a fully transparent area of the active layer")]
 fn given_transparent_area(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I spray the same area three times")]

@@ -3,7 +3,7 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_bodies_present, assert_model_has_features, assert_model_healthy,
-    assert_model_tree_active, click_ui, ensure_live_part, ensure_subd_body, ensure_surface_patch,
+    assert_model_tree_active, click_ui, ensure_part_doc, ensure_subd_body, ensure_surface_patch,
     tap_named_key,
 };
 use crate::world::BddWorld;
@@ -102,7 +102,7 @@ fn then_face_split_into_two(world: &mut BddWorld) {
 
 #[given("a cut point within snap distance of an existing vertex")]
 fn given_cut_point_within_snap(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[then("the cut passes through that vertex")]

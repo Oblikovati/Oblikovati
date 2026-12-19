@@ -2,7 +2,7 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_layers_symmetry.rs` (#4304).
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_live_symmetry, assert_model_has_features, assert_model_healthy, ensure_live_part,
+    assert_live_symmetry, assert_model_has_features, assert_model_healthy, ensure_part_doc,
     ensure_surface_patch, set_live_symmetry,
 };
 use crate::world::BddWorld;
@@ -22,7 +22,7 @@ fn given_symmetry_suspended(world: &mut BddWorld) {
 
 #[given(regex = r#"^layer "([^"]+)" with symmetry on$"#)]
 fn given_named_layer_sym_on(world: &mut BddWorld, name: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!name.is_empty(), "expected non-empty step parameter");
 }
 
@@ -34,7 +34,7 @@ fn given_layer_sym_display_on(world: &mut BddWorld) {
 
 #[given(regex = r#"^a half model on layer "([^"]+)" with symmetry off$"#)]
 fn given_half_model_sym_off(world: &mut BddWorld, name: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!name.is_empty(), "expected non-empty step parameter");
 }
 
