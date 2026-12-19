@@ -3,9 +3,9 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_has_features, assert_model_healthy, assert_model_tree_active,
-    assert_selection_count, assert_transaction_and_status_live, click_ui, ensure_cv_curve,
-    ensure_part_doc, ensure_surface_patch, redo_live_transaction, set_viewport_orientation,
-    undo_live_transaction,
+    assert_redo_disabled, assert_selection_count, assert_transaction_and_status_live, click_ui,
+    ensure_cv_curve, ensure_part_doc, ensure_surface_patch, redo_live_transaction,
+    set_viewport_orientation, undo_live_transaction,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -169,7 +169,7 @@ fn when_create_new_curve(world: &mut BddWorld) {
 
 #[then("Redo is disabled")]
 fn then_redo_disabled(world: &mut BddWorld) {
-    assert_transaction_and_status_live(world);
+    assert_redo_disabled(world);
 }
 
 #[given(regex = r#"^(\d+) undo entries and Undo Depth (\d+)$"#)]
