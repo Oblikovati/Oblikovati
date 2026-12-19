@@ -23,20 +23,18 @@ pub(super) fn basic_entity_payload(
     delta: [f64; 3],
 ) -> Result<(&'static str, Vec<[f64; 3]>), String> {
     let p0 = picks.first().map_or([0.0; 3], |(p, _)| *p);
-    let r = spec_scalar_cm(spec, "radius").unwrap_or(1.0).max(0.1);
     match kind {
         Sketch3DPanelKind::Point => Ok((SKETCH3_D_ENTITY_POINT.0.as_ref(), vec![add3(p0, delta)])),
         Sketch3DPanelKind::Line => {
-            let p1 = picks
-                .get(1)
-                .map_or_else(|| default_second_pt(p0, delta), |(p, _)| *p);
-            Ok((SKETCH3_D_ENTITY_LINE.0.as_ref(), vec![p0, p1]))
+            Ok((SKETCH3_D_ENTITY_LINE.0.as_ref(), line_pts(picks, p0, delta)))
         }
-        Sketch3DPanelKind::Arc | Sketch3DPanelKind::Circle => {
-            let s = picks.get(1).map_or([p0[0] + r, p0[1], p0[2]], |(p, _)| *p);
-            let e = picks.get(2).map_or([p0[0], p0[1] + r, p0[2]], |(p, _)| *p);
-            Ok((SKETCH3_D_ENTITY_ARC.0.as_ref(), vec![p0, s, e]))
-        }
+        Sketch3DPanelKind::Arc => Ok((SKETCH3_D_ENTITY_ARC.0.as_ref(), arc_pts(spec, picks, p0)?)),
+        // A 3D sketch arc sweeps strictly less than a full turn, so there is no full-circle
+        // entity to commit; decline instead of committing a quarter arc in its place.
+        Sketch3DPanelKind::Circle => Err(format!(
+            "3D Sketch Circle commit: kind {kind:?} has no full-circle 3D sketch entity \
+             (expected Arc, whose sweep is below 2*pi)"
+        )),
         Sketch3DPanelKind::ControlPointSpline => Ok((
             SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE.0.as_ref(),
             spline_pts(picks, p0, delta),
@@ -46,6 +44,26 @@ pub(super) fn basic_entity_payload(
             spline_pts(picks, p0, delta),
         )),
     }
+}
+
+fn line_pts(picks: &[([f64; 3], String)], p0: [f64; 3], delta: [f64; 3]) -> Vec<[f64; 3]> {
+    let p1 = picks
+        .get(1)
+        .map_or_else(|| default_second_pt(p0, delta), |(p, _)| *p);
+    vec![p0, p1]
+}
+
+/// Arc centre, start, and end; an unpicked start/end sits a radius away along +X/+Y.
+/// A malformed radius expression is an error, not a silent default.
+fn arc_pts(
+    spec: &PropertyPanelSpec,
+    picks: &[([f64; 3], String)],
+    p0: [f64; 3],
+) -> Result<Vec<[f64; 3]>, String> {
+    let r = spec_scalar_cm(spec, "radius")?.max(0.1);
+    let s = picks.get(1).map_or([p0[0] + r, p0[1], p0[2]], |(p, _)| *p);
+    let e = picks.get(2).map_or([p0[0], p0[1] + r, p0[2]], |(p, _)| *p);
+    Ok(vec![p0, s, e])
 }
 
 fn default_second_pt(p0: [f64; 3], delta: [f64; 3]) -> [f64; 3] {
@@ -134,6 +152,10 @@ pub(super) fn build_equation_entity_args(
     }
 }
 
+/// Smallest Equation Curve parameter span the panel commits as typed; a narrower span is
+/// widened to one unit so the curve is not degenerate.
+// tol:parametric — equation-curve parameter t is dimensionless; 1e-6 is far below any span a
+// user types and above f64 noise of the parsed t0/t1 text.
 const PARAM_SPAN_EPS: f64 = 1e-6;
 
 fn parse_coord_system(spec: &PropertyPanelSpec) -> &'static str {
