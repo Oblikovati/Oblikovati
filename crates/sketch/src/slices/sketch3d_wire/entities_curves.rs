@@ -246,17 +246,48 @@ pub(super) fn add_helix(
     ids: &mut RecipeIdAllocator,
     request: &AddSketch3DEntityArgs,
 ) -> Result<AddSketch3DEntityResult, Error> {
+    let shape = helix_shape(params, request)?;
+    let origin_id = push_new_point(recipe, ids, shape.origin)?;
+    let helix_id = alloc_entity_id(ids)?;
+    recipe.helices.push(helix_entity(helix_id, &shape, request));
+    Ok(AddSketch3DEntityResult {
+        entity_id: helix_id.0,
+        kind: request.kind.clone(),
+        point_i_ds: Some(vec![origin_id.0]),
+    })
+}
+
+/// Evaluated helix geometry, before the origin point and helix ids are allocated.
+struct HelixShape {
+    origin: [f64; 3],
+    axis_end: [f64; 3],
+    start_point: [f64; 3],
+    diameter: f64,
+    pitch: f64,
+    revolutions: f64,
+    taper_radians: f64,
+    start_angle_radians: f64,
+}
+
+fn helix_shape(
+    params: &ParameterSheet,
+    request: &AddSketch3DEntityArgs,
+) -> Result<HelixShape, Error> {
     let origin = point3_at(&request.points, 0)?;
     let unit_axis = normalized_helix_axis(&request.axis)?;
     let diameter = positive_helix_radius(params, &request.radius)? * 2.0;
-    let (pitch, revs) = resolve_helix_shape(params, request)?;
-    let axis_end = helix_axis_end(origin, unit_axis, pitch, revs);
-    let start_pt = helix_start_point(origin, axis_end, diameter)?;
-    let taper = eval_helix_taper(params, &request.taper, pitch)?;
-    let start_ang = eval_angle_rad(params, "startAngle", &request.start_angle)?;
-    commit_helix(
-        recipe, ids, origin, axis_end, start_pt, diameter, pitch, revs, taper, start_ang, request,
-    )
+    let (pitch, revolutions) = resolve_helix_shape(params, request)?;
+    let axis_end = helix_axis_end(origin, unit_axis, pitch, revolutions);
+    Ok(HelixShape {
+        origin,
+        axis_end,
+        start_point: helix_start_point(origin, axis_end, diameter)?,
+        diameter,
+        pitch,
+        revolutions,
+        taper_radians: eval_helix_taper(params, &request.taper, pitch)?,
+        start_angle_radians: eval_angle_rad(params, "startAngle", &request.start_angle)?,
+    })
 }
 
 fn helix_start_point(
@@ -289,41 +320,25 @@ fn eval_helix_taper(params: &ParameterSheet, raw: &str, pitch: f64) -> Result<f6
     })
 }
 
-#[allow(clippy::too_many_arguments)]
-fn commit_helix(
-    recipe: &mut SpatialSketchRecipe,
-    ids: &mut RecipeIdAllocator,
-    origin: [f64; 3],
-    axis_end: [f64; 3],
-    start_point: [f64; 3],
-    diameter: f64,
-    pitch: f64,
-    revolutions: f64,
-    taper_radians: f64,
-    start_angle_radians: f64,
+fn helix_entity(
+    id: SketchEntityId,
+    shape: &HelixShape,
     request: &AddSketch3DEntityArgs,
-) -> Result<AddSketch3DEntityResult, Error> {
-    let origin_id = push_new_point(recipe, ids, origin)?;
-    let helix_id = alloc_entity_id(ids)?;
-    recipe.helices.push(SpatialSketchHelix {
-        id: helix_id,
-        axis_start: origin,
-        axis_end,
-        start_point,
-        diameter,
-        pitch: pitch.abs().max(DIRECTION_TOL),
-        revolutions,
-        taper_radians,
+) -> SpatialSketchHelix {
+    SpatialSketchHelix {
+        id,
+        axis_start: shape.origin,
+        axis_end: shape.axis_end,
+        start_point: shape.start_point,
+        diameter: shape.diameter,
+        pitch: shape.pitch.abs().max(DIRECTION_TOL),
+        revolutions: shape.revolutions,
+        taper_radians: shape.taper_radians,
         clockwise: request.clockwise,
-        start_angle_radians,
+        start_angle_radians: shape.start_angle_radians,
         construction: request.construction,
         endpoints: None,
-    });
-    Ok(AddSketch3DEntityResult {
-        entity_id: helix_id.0,
-        kind: request.kind.clone(),
-        point_i_ds: Some(vec![origin_id.0]),
-    })
+    }
 }
 
 fn normalized_helix_axis(raw: &Option<Vec<f64>>) -> Result<[f64; 3], Error> {

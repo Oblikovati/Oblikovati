@@ -29,12 +29,7 @@ pub(super) fn basic_entity_payload(
             Ok((SKETCH3_D_ENTITY_LINE.0.as_ref(), line_pts(picks, p0, delta)))
         }
         Sketch3DPanelKind::Arc => Ok((SKETCH3_D_ENTITY_ARC.0.as_ref(), arc_pts(spec, picks, p0)?)),
-        // A 3D sketch arc sweeps strictly less than a full turn, so there is no full-circle
-        // entity to commit; decline instead of committing a quarter arc in its place.
-        Sketch3DPanelKind::Circle => Err(format!(
-            "3D Sketch Circle commit: kind {kind:?} has no full-circle 3D sketch entity \
-             (expected Arc, whose sweep is below 2*pi)"
-        )),
+        Sketch3DPanelKind::Circle => Err(no_full_circle_entity(kind)),
         Sketch3DPanelKind::ControlPointSpline => Ok((
             SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE.0.as_ref(),
             spline_pts(picks, p0, delta),
@@ -44,6 +39,15 @@ pub(super) fn basic_entity_payload(
             spline_pts(picks, p0, delta),
         )),
     }
+}
+
+/// A 3D sketch arc sweeps strictly less than a full turn, so there is no full-circle entity to
+/// commit; the Circle panel declines instead of committing a quarter arc in its place.
+fn no_full_circle_entity(kind: Sketch3DPanelKind) -> String {
+    format!(
+        "3D Sketch Circle commit: kind {kind:?} has no full-circle 3D sketch entity \
+         (expected Arc, whose sweep is below 2*pi)"
+    )
 }
 
 fn line_pts(picks: &[([f64; 3], String)], p0: [f64; 3], delta: [f64; 3]) -> Vec<[f64; 3]> {
