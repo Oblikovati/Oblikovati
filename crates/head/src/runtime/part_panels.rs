@@ -52,6 +52,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Commit the active declarative Part panel (`OK` when `!keep_open`, `Apply` when `keep_open`).
     ///
+    /// A panel without an active `FeatureSlice` tool (the 12 slice-less kinds such as Thread)
+    /// is refused and stays open, because nothing could build its feature.
+    ///
     /// # Example
     /// ```no_run
     /// # use oblikovati_command_core::ToolLaunchMode;
@@ -60,7 +63,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// # use oblikovati_workspace::MemoryDocumentFiles;
     /// let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
     /// rt.open_part_panel(PartPanelKind::Thread, ToolLaunchMode::Create);
-    /// assert!(rt.commit_part_panel(false).is_ok());
+    /// assert!(rt.commit_part_panel(false).unwrap_err().contains("no FeatureSlice"));
+    /// assert_eq!(rt.active_part_panel(), Some(PartPanelKind::Thread));
     /// ```
     pub fn commit_part_panel(&mut self, keep_open: bool) -> Result<String, String> {
         if self.workspace.repl().active_tool().is_some() {
@@ -69,24 +73,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .commit_active_tool(keep_open)
                 .map_err(|e| e.to_string());
         }
-        let Some((kind, _picks)) = self.part_panel.commit(keep_open) else {
-            return Err("commit part panel None: expected an active PartPanelKind".into());
+        let Some(kind) = self.part_panel.active_panel() else {
+            return Err(
+                "commit part panel: no active PartPanelKind; expected an open Part panel".into(),
+            );
         };
-        self.finish_sliceless_part_commit(kind, keep_open)
-    }
-
-    fn finish_sliceless_part_commit(
-        &mut self,
-        kind: PartPanelKind,
-        keep_open: bool,
-    ) -> Result<String, String> {
-        if keep_open {
-            let fresh = kind.declarative_panel_spec(kind.title().to_owned());
-            self.shell.update_property_panel(fresh);
-            return Ok(format!("Applied {}", kind.title()));
-        }
-        self.shell.close_property_panel();
-        Ok(format!("Committed {}", kind.title()))
+        Err(sliceless_commit_refusal(kind))
     }
 
     /// Route a primary viewport click into [`Self::pick_part_viewport_entity`] when a Part panel is active.
@@ -97,7 +89,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if point_hits_any_widget(&self.accessible_widgets, position) {
             return false;
         }
-        let entity_ref = self.resolve_part_viewport_pick_ref();
+        let Some(entity_ref) = self.resolve_part_viewport_pick_ref() else {
+            self.status_message = no_pick_target_message(self.part_panel.active_panel());
+            return false;
+        };
         self.pick_part_viewport_entity(&entity_ref)
     }
 
@@ -118,11 +113,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !self.part_panel.record_pick(entity_ref) {
             return false;
         }
-        self.populate_active_part_selector(entity_ref);
         if let Some(kind) = self.part_panel.active_panel() {
             self.status_message = format!("{}: picked {entity_ref}", kind.title());
         }
-        let _ = self.sync_display_from_workspace();
+        self.populate_active_part_selector(entity_ref);
+        if let Err(err) = self.sync_display_from_workspace() {
+            self.status_message = err;
+        }
         self.part_panel.clear_preview_dirty();
         true
     }
@@ -133,17 +130,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let value = PanelValue::Selection(next_items);
         if self.workspace.repl().active_tool().is_some() {
-            let _ = self.workspace.edit_active_tool_field(&selector_id, value);
-            if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
-                self.shell.update_property_panel(spec);
-            }
-        } else {
-            let _ = self
-                .shell
-                .property_panel_mut()
-                .edit_field(&selector_id, value);
+            self.edit_tool_selector(&selector_id, value);
+        } else if self
+            .shell
+            .property_panel_mut()
+            .edit_field(&selector_id, value)
+            .is_none()
+        {
+            self.status_message =
+                format!("selector {selector_id:?} rejected the pick; expected a Selector control");
         }
         self.advance_unsatisfied_selector();
+    }
+
+    fn edit_tool_selector(&mut self, selector_id: &str, value: PanelValue) {
+        let res = self.workspace.edit_active_tool_field(selector_id, value);
+        if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
+            self.shell.update_property_panel(spec);
+        }
+        if !res.error.is_empty() {
+            self.record_field_edit_feedback(res.error, String::new());
+        }
     }
 
     fn next_selector_items(&self, entity_ref: &str) -> Option<(String, Vec<String>)> {
@@ -172,20 +179,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn resolve_part_viewport_pick_ref(&self) -> String {
-        let ordinal = self.part_panel.picked_refs().len();
-        let kind = active_selector_kind(self.shell.property_panel());
-        let first_sketch_id = self
+    /// `None` when no Part document is active, or a sketch selector has no sketch to pick from:
+    /// a reference to an entity that does not exist must never reach the panel.
+    fn resolve_part_viewport_pick_ref(&self) -> Option<String> {
+        let part = self
             .workspace
             .active_document()
-            .and_then(OpenDocument::as_part)
-            .and_then(|s| {
-                s.document()
-                    .sketches()
-                    .sketches()
-                    .first()
-                    .map(|sk| sk.id().0)
-            });
+            .and_then(OpenDocument::as_part)?;
+        let first_sketch_id = part
+            .document()
+            .sketches()
+            .sketches()
+            .first()
+            .map(|sk| sk.id().0);
+        let ordinal = self.part_panel.picked_refs().len();
+        let kind = active_selector_kind(self.shell.property_panel());
         default_entity_ref_for_selector(kind, first_sketch_id, ordinal)
     }
 
@@ -278,14 +286,14 @@ fn active_selector_kind(panel: &oblikovati_gui::GenericPropertyPanel) -> Selecto
 const AXIS_REFS: [&str; 3] = ["origin/axis/z", "origin/axis/y", "origin/axis/x"];
 const PLANE_REFS: [&str; 3] = ["origin/plane/xy", "origin/plane/xz", "origin/plane/yz"];
 
-fn default_entity_ref_for_selector(
+pub(super) fn default_entity_ref_for_selector(
     kind: SelectorKind,
     first_sketch_id: Option<u64>,
     ordinal: usize,
-) -> String {
-    match kind {
+) -> Option<String> {
+    Some(match kind {
         SelectorKind::Profile | SelectorKind::SketchEntity => {
-            sketch_pick_ref(first_sketch_id, ordinal)
+            sketch_pick_ref(first_sketch_id?, ordinal)
         }
         SelectorKind::Face => format!("body/0/face/{ordinal}"),
         SelectorKind::Edge => format!("body/0/edge/{ordinal}"),
@@ -293,15 +301,31 @@ fn default_entity_ref_for_selector(
         SelectorKind::Axis => AXIS_REFS[ordinal % 3].into(),
         SelectorKind::WorkPlane => PLANE_REFS[ordinal % 3].into(),
         SelectorKind::Body | SelectorKind::AnyEntity => format!("body/{ordinal}"),
+    })
+}
+
+fn sketch_pick_ref(sketch_id: u64, ordinal: usize) -> String {
+    if ordinal == 0 {
+        format!("sketch:{sketch_id}")
+    } else {
+        format!("sketch:{sketch_id}/entity/{ordinal}")
     }
 }
 
-fn sketch_pick_ref(first_sketch_id: Option<u64>, ordinal: usize) -> String {
-    match first_sketch_id {
-        Some(sk) if ordinal == 0 => format!("sketch:{sk}"),
-        Some(sk) => format!("sketch:{sk}/entity/{ordinal}"),
-        None => format!("sketch:1/entity/{ordinal}"),
-    }
+/// The 12 slice-less Part panels have no `FeatureSlice` yet (#4305 review); a commit would
+/// change nothing, so it is refused instead of reported as a success.
+fn sliceless_commit_refusal(kind: PartPanelKind) -> String {
+    format!(
+        "{} cannot be committed: PartPanelKind::{kind:?} has no FeatureSlice yet, so the Part was not changed",
+        kind.title()
+    )
+}
+
+fn no_pick_target_message(kind: Option<PartPanelKind>) -> String {
+    let title = kind.map_or("Part panel", PartPanelKind::title);
+    format!(
+        "{title}: pick ignored; expected an open Part document with a sketch for sketch selectors"
+    )
 }
 
 fn selector_selected_count(spec: &PropertyPanelSpec, target_id: &str) -> Option<usize> {
