@@ -2,7 +2,10 @@
 //! Pure control-reading and geometry-reference helpers for [`super::assembly_panels_commit`] (#4302).
 
 use oblikovati_api::{
-    types::Matrix,
+    types::{
+        ENVELOPE_NONE, ENVELOPE_PER_PART, ENVELOPE_WHOLE, Matrix, REMOVE_NONE, REMOVE_SMALL_PARTS,
+        ShrinkwrapEnvelopeStyle, ShrinkwrapRemoveStyle,
+    },
     wire::{
         ConstraintGeomRef, CreatePatternArgs, METHOD_ASSEMBLY_JOINTS_ADD_BALL,
         METHOD_ASSEMBLY_JOINTS_ADD_CYLINDRICAL, METHOD_ASSEMBLY_JOINTS_ADD_PLANAR,
@@ -17,6 +20,43 @@ pub(super) fn identity_matrix() -> Matrix {
         cells: [
             1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
         ],
+    }
+}
+
+/// Positive picked occurrence ids, or `None` so the host applies its own selection.
+pub(super) fn picked_occurrence_ids(picks: &[(u64, String)]) -> Option<Vec<u64>> {
+    let ids: Vec<u64> = picks
+        .iter()
+        .map(|(id, _)| *id)
+        .filter(|&id| id > 0)
+        .collect();
+    (!ids.is_empty()).then_some(ids)
+}
+
+/// Shrinkwrap `style` choice to the wire envelope style.
+pub(super) fn shrinkwrap_envelope_style(style: &str) -> ShrinkwrapEnvelopeStyle {
+    if style == "Maintain Each Solid" {
+        ENVELOPE_PER_PART
+    } else {
+        ENVELOPE_WHOLE
+    }
+}
+
+/// Simplify `envelopes` choice to the wire envelope style.
+pub(super) fn simplify_envelope_style(choice: &str) -> ShrinkwrapEnvelopeStyle {
+    match choice {
+        "All in One Envelope" => ENVELOPE_WHOLE,
+        "Each Top Level" | "Each Part" => ENVELOPE_PER_PART,
+        _ => ENVELOPE_NONE,
+    }
+}
+
+/// A positive minimum part volume removes small parts; zero keeps every part.
+pub(super) fn remove_style_for_min_volume(min_volume_cm3: f64) -> ShrinkwrapRemoveStyle {
+    if min_volume_cm3 > 0.0 {
+        REMOVE_SMALL_PARTS
+    } else {
+        REMOVE_NONE
     }
 }
 
