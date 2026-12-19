@@ -224,11 +224,14 @@ fn place_part_ucs_live(world: &mut BddWorld) {
     if world.find_widget("UCS1").is_ok() {
         return;
     }
-    let _ = world.client().expect("wire client").commands().execute(
-        &oblikovati_api::wire::ExecuteCommandArgs {
+    world
+        .client()
+        .expect("wire client")
+        .commands()
+        .execute(&oblikovati_api::wire::ExecuteCommandArgs {
             id: "View.ZoomAll".into(),
-        },
-    );
+        })
+        .unwrap_or_else(|e| panic!("View.ZoomAll before the UCS pick failed: {e}"));
     if world.find_widget("UCS").is_err() && world.find_widget("Work Features").is_ok() {
         click_widget_live(world, "Work Features");
         std::thread::sleep(std::time::Duration::from_millis(100));

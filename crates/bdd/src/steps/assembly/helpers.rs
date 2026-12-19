@@ -213,17 +213,25 @@ async fn given_saved_empty_assembly_fixture(world: &mut BddWorld, fixture: Strin
     open_assembly_fixture(world, &fixture);
 }
 
-fn close_all_open_documents(world: &BddWorld) {
-    let Ok(client) = world.client() else { return };
-    let Ok(listed) = client.documents().list() else {
-        return;
-    };
+/// Closes every open document over the wire so the Given starts from Home.
+/// Fails closed: a document that the host refuses to close would leave the
+/// "no model document open" precondition false.
+fn close_all_open_documents(world: &BddWorld) {    let client = world
+        .client()
+        .unwrap_or_else(|e| panic!("wire client to close open documents: {e}"));
+    let listed = client
+        .documents()
+        .list()
+        .unwrap_or_else(|e| panic!("documents.list before closing all documents: {e}"));
     for doc in listed.documents.unwrap_or_default() {
         let args = oblikovati_api::wire::CloseDocumentArgs {
             id: doc.id,
             force: true,
         };
-        let _ = client.documents().close(&args);
+        client
+            .documents()
+            .close(&args)
+            .unwrap_or_else(|e| panic!("documents.close id {} (force): {e}", doc.id));
     }
 }
 
