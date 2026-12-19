@@ -108,6 +108,18 @@ fn push_or_refresh_widget(widgets: &mut Vec<GuiAccessibleWidget>, widget: GuiAcc
     widgets.push(widget);
 }
 
+/// Record free text painted on a draw list (sheet annotations, dimension values) as a static
+/// text label with its rendered rectangle `min` .. `min + size`.
+pub(crate) fn record_drawn_text(text: &str, min: [f32; 2], size: [f32; 2]) {
+    record_widget(
+        GuiAccessibleRole::StaticText,
+        text,
+        [min[0], min[1], min[0] + size[0], min[1] + size[1]],
+        true,
+        false,
+    );
+}
+
 pub(crate) fn record_last_item(
     ui: &imgui::Ui,
     role: GuiAccessibleRole,

@@ -234,3 +234,21 @@ fn push_or_refresh_widget_merges_only_an_identical_consecutive_item() {
     push_or_refresh_widget(&mut widgets, moved.clone());
     assert_eq!(widgets, vec![ok(false), moved]);
 }
+
+#[test]
+fn record_drawn_text_publishes_a_static_text_label_with_its_rectangle() {
+    let guard = begin_frame_capture();
+    record_drawn_text("<TEXT>", [10.0, 20.0], [36.0, 14.0]);
+    record_drawn_text("", [0.0, 0.0], [5.0, 5.0]);
+    let widgets = finish_frame_capture(guard, [1.0, 1.0]);
+    assert_eq!(
+        widgets,
+        vec![GuiAccessibleWidget {
+            role: GuiAccessibleRole::StaticText,
+            label: "<TEXT>".into(),
+            bounds: [10.0, 20.0, 46.0, 34.0],
+            enabled: true,
+            focused: false,
+        }]
+    );
+}
