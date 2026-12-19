@@ -2,9 +2,14 @@
 //! Black-box Cucumber steps for Work Axis creation (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        assert_body_count_at_least, assert_text_visible, assert_widget_absent, click_widget,
-        create_work_axis, exec_cmd, open_part_fixture, select_refs, work_axis_count,
+    steps::part::{
+        patterns_work_group::ops::{
+            assert_body_count_at_least, create_work_axis, select_refs, work_axis_count,
+        },
+        shared::{
+            assert_panel_closed, assert_text_visible, click_part_widget, execute_part_command,
+            open_part_fixture,
+        },
     },
     world::BddWorld,
 };
@@ -111,13 +116,13 @@ fn choose_circular_edge_and_select(world: &mut BddWorld) {
 
 #[when("the user chooses Normal to Plane through Point and selects XY Plane and the vertex")]
 fn choose_normal_to_plane_and_select(world: &mut BddWorld) {
-    exec_cmd(world, "Part.WorkAxis");
+    execute_part_command(world, "Part.WorkAxis");
     select_refs(world, &["origin/plane/xy", "body/0/vertex/0"]);
 }
 
 #[when("the user chooses Parallel to Line through Point")]
 fn choose_parallel_to_line(world: &mut BddWorld) {
-    exec_cmd(world, "Part.WorkAxis");
+    execute_part_command(world, "Part.WorkAxis");
 }
 
 #[when("the user selects Z Axis and the vertex")]
@@ -127,23 +132,23 @@ fn select_z_axis_and_vertex(world: &mut BddWorld) {
 
 #[when("the user chooses Through Revolved Face or Feature and selects the surface")]
 fn choose_revolved_face_and_select_outer_surface(world: &mut BddWorld) {
-    exec_cmd(world, "Part.WorkAxis");
+    execute_part_command(world, "Part.WorkAxis");
     select_refs(world, &["body/0/face/0"]);
 }
 
 #[when("the user chooses Axis from the Axis menu")]
 fn choose_general_axis_from_menu(world: &mut BddWorld) {
-    exec_cmd(world, "Part.WorkAxis");
+    execute_part_command(world, "Part.WorkAxis");
 }
 
 #[when("the user chooses Through Revolved Face or Feature")]
 fn choose_through_revolved_face(world: &mut BddWorld) {
-    exec_cmd(world, "Part.WorkAxis");
+    execute_part_command(world, "Part.WorkAxis");
 }
 
 #[when("the user clicks Hole1 in the browser")]
 fn click_hole1_in_browser(world: &mut BddWorld) {
-    click_widget(world, "Hole1");
+    click_part_widget(world, "Hole1");
 }
 
 #[when("the user selects the curved surface inside the hole")]
@@ -169,7 +174,7 @@ fn work_axis_appears_in_browser(world: &mut BddWorld) {
 
 #[then("the MCAD Software returns to Ready and displays an axis")]
 fn returns_to_ready_and_displays_axis(world: &mut BddWorld) {
-    assert_widget_absent(world, "Work Axis");
+    assert_panel_closed(world, "Work Axis");
     assert!(work_axis_count(world) >= 1, "expected work axis");
 }
 

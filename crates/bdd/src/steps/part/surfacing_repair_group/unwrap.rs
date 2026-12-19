@@ -2,10 +2,15 @@
 //! Black-box Solid-Model / Part `unwrap` Cucumber step bindings (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        assert_body_count_at_least, assert_feature_exists, assert_text_visible,
-        assert_widget_absent, assert_widget_disabled, assert_widget_visible, click_widget,
-        double_click_widget, exec_cmd, open_part_fixture, select_refs, work_surface_count,
+    steps::part::{
+        patterns_work_group::ops::{
+            assert_body_count_at_least, assert_feature_exists, select_refs, work_surface_count,
+        },
+        shared::{
+            assert_panel_closed, assert_text_visible, assert_widget_disabled,
+            assert_widget_visible, click_part_widget, double_click_part_widget,
+            execute_part_command, open_part_fixture,
+        },
     },
     world::BddWorld,
 };
@@ -18,7 +23,7 @@ fn part_displayed_in_3d_model(world: &mut BddWorld) {
 
 #[when("Unwrap is opened")]
 fn unwrap_is_opened(world: &mut BddWorld) {
-    exec_cmd(world, "Part.Unwrap");
+    execute_part_command(world, "Part.Unwrap");
 }
 
 #[then("Faces is empty and OK is disabled")]
@@ -39,7 +44,7 @@ fn disposable_backtick_in_3d_model(world: &mut BddWorld, relative: String) {
 
 #[given("the user opens Unwrap with Auto Face Chain enabled")]
 fn user_opens_unwrap_with_chain(world: &mut BddWorld) {
-    exec_cmd(world, "Part.Unwrap");
+    execute_part_command(world, "Part.Unwrap");
     assert_widget_visible(world, "Unwrap");
 }
 
@@ -60,8 +65,8 @@ fn alignment_vertex_and_edge_controls_appear(world: &mut BddWorld) {
 
 #[given("Unwrap is open with Auto Face Chain disabled and the face selection cleared")]
 fn unwrap_open_chain_disabled_cleared(world: &mut BddWorld) {
-    exec_cmd(world, "Part.Unwrap");
-    click_widget(world, "Auto Face Chain");
+    execute_part_command(world, "Part.Unwrap");
+    click_part_widget(world, "Auto Face Chain");
 }
 
 #[when("the user selects the cylindrical side face")]
@@ -83,7 +88,7 @@ fn cylindrical_side_face_selected_in_unwrap(world: &mut BddWorld) {
 
 #[when("the user chooses different Alignment buttons")]
 fn user_chooses_different_alignment_buttons(world: &mut BddWorld) {
-    click_widget(world, "Alignment");
+    click_part_widget(world, "Alignment");
 }
 
 #[then("the displayed unwrap preview changes orientation.")]
@@ -94,12 +99,12 @@ fn unwrap_preview_changed_orientation(world: &mut BddWorld) {
 #[given("the cylindrical side face is selected in Unwrap and Merge Result Body is cleared")]
 fn cylindrical_face_selected_merge_cleared(world: &mut BddWorld) {
     cylindrical_side_face_selected_in_unwrap(world);
-    click_widget(world, "Merge Result Body");
+    click_part_widget(world, "Merge Result Body");
 }
 
 #[then("the panel closes, Unwrap1 appears in the browser, and the browser shows one surface body.")]
 fn panel_closes_unwrap1_and_surface_body(world: &mut BddWorld) {
-    assert_widget_absent(world, "Unwrap");
+    assert_panel_closed(world, "Unwrap");
     assert_feature_exists(world, "Unwrap1");
     assert!(work_surface_count(world) >= 1, "expected surface body");
 }
@@ -114,25 +119,25 @@ fn open_unwrap_chain_and_select_lateral(world: &mut BddWorld) {
 
 #[given("the user disables Auto Face Chain, clears the selection and reselects that lateral face")]
 fn disable_chain_clear_and_reselect(world: &mut BddWorld) {
-    click_widget(world, "Auto Face Chain");
-    click_widget(world, "Clear");
+    click_part_widget(world, "Auto Face Chain");
+    click_part_widget(world, "Clear");
     user_selects_prism_lateral_face(world);
 }
 
 #[given("the user selects the next Alignment option and then the following Alignment option")]
 fn select_next_two_alignments(world: &mut BddWorld) {
-    click_widget(world, "Alignment");
+    click_part_widget(world, "Alignment");
 }
 
 #[given("the user clears Merge Result Body and accepts to create Unwrap1")]
 fn clear_merge_and_accept_unwrap1(world: &mut BddWorld) {
-    click_widget(world, "Merge Result Body");
-    click_widget(world, "OK");
+    click_part_widget(world, "Merge Result Body");
+    click_part_widget(world, "OK");
 }
 
 #[when("the user double-clicks Unwrap1")]
 fn user_double_clicks_unwrap1(world: &mut BddWorld) {
-    double_click_widget(world, "Unwrap1");
+    double_click_part_widget(world, "Unwrap1");
 }
 
 #[then("the properties show 1 Face and 1 Vertex")]
@@ -147,7 +152,7 @@ fn auto_chain_and_merge_cleared(world: &mut BddWorld) {
 
 #[when("the user activates Linear Result")]
 fn user_activates_linear_result(world: &mut BddWorld) {
-    click_widget(world, "Linear Result");
+    click_part_widget(world, "Linear Result");
 }
 
 #[then("the status bar requests a contiguous edge set to create one linear edge")]
@@ -167,7 +172,7 @@ fn linear_result_remains_unpopulated(world: &mut BddWorld) {
 
 #[when("the user activates Rigid Result")]
 fn user_activates_rigid_result(world: &mut BddWorld) {
-    click_widget(world, "Rigid Result");
+    click_part_widget(world, "Rigid Result");
 }
 
 #[then("the status bar requests contiguous planar edges that will not deform")]
@@ -177,7 +182,7 @@ fn status_bar_requests_rigid_edges(world: &mut BddWorld) {
 
 #[when("the user activates Seam Edges")]
 fn user_activates_seam_edges(world: &mut BddWorld) {
-    click_widget(world, "Seam Edges");
+    click_part_widget(world, "Seam Edges");
 }
 
 #[then("the status bar requests edges to act as seams")]

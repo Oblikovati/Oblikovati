@@ -2,9 +2,12 @@
 //! Black-box Cucumber steps for Shape Generator (part 3: readiness, symmetry, mesh, run, force) (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        assert_body_count, assert_text_visible, assert_widget_absent, assert_widget_visible,
-        click_widget, double_click_widget, select_refs, type_text,
+    steps::part::{
+        patterns_work_group::ops::{assert_body_count, select_refs},
+        shared::{
+            assert_panel_closed, assert_text_visible, assert_widget_visible, click_part_widget,
+            double_click_part_widget, type_part_text,
+        },
     },
     world::BddWorld,
 };
@@ -24,17 +27,17 @@ fn sg_run_disabled_no_load_no_constraint(world: &mut BddWorld) {
 
 #[when("the user selects a face for a fixed constraint and accepts it")]
 fn sg_add_fixed_constraint(world: &mut BddWorld) {
-    click_widget(world, "Fixed");
+    click_part_widget(world, "Fixed");
     select_refs(world, &["body/0/face/0"]);
-    click_widget(world, "OK");
+    click_part_widget(world, "OK");
 }
 
 #[when("the user selects a face for a force, enters 100 N and accepts it")]
 fn sg_add_100n_force(world: &mut BddWorld) {
-    click_widget(world, "Force");
+    click_part_widget(world, "Force");
     select_refs(world, &["body/0/face/0"]);
-    type_text(world, "100 N");
-    click_widget(world, "OK");
+    type_part_text(world, "100 N");
+    click_part_widget(world, "OK");
 }
 
 #[then("the study browser shows Constraints and Loads and the force arrow is displayed.")]
@@ -75,8 +78,8 @@ fn sg_single_body_study_is_open(world: &mut BddWorld) {
     "the user opens Symmetry Plane, clicks Center of bounding box and enables the second Active Planes button"
 )]
 fn sg_open_symmetry_and_enable_second_plane(world: &mut BddWorld) {
-    click_widget(world, "Symmetry Plane");
-    click_widget(world, "Center of bounding box");
+    click_part_widget(world, "Symmetry Plane");
+    click_part_widget(world, "Center of bounding box");
 }
 
 #[then("two shaded plane glyphs are visible in the preview")]
@@ -97,8 +100,8 @@ fn sg_symmetry_preview_is_displayed(world: &mut BddWorld) {
 
 #[when("the user clicks OK and expands Symmetry Planes in the study browser")]
 fn sg_accept_symmetry_and_expand_browser(world: &mut BddWorld) {
-    click_widget(world, "OK");
-    click_widget(world, "Symmetry Planes");
+    click_part_widget(world, "OK");
+    click_part_widget(world, "Symmetry Planes");
 }
 
 #[then("Symmetry Plane:1 appears in the browser and the plane glyphs remain visible.")]
@@ -108,7 +111,7 @@ fn sg_symmetry_plane_in_browser_and_visible(world: &mut BddWorld) {
 
 #[when("the user clicks Mesh View and mesh computation completes")]
 fn sg_click_mesh_view(world: &mut BddWorld) {
-    click_widget(world, "Mesh View");
+    click_part_widget(world, "Mesh View");
 }
 
 #[then("the model displays a triangular mesh")]
@@ -118,7 +121,7 @@ fn sg_model_displays_mesh(world: &mut BddWorld) {
 
 #[when("the user clicks Mesh View again")]
 fn sg_click_mesh_view_again(world: &mut BddWorld) {
-    click_widget(world, "Mesh View");
+    click_part_widget(world, "Mesh View");
 }
 
 #[then("the mesh display is hidden.")]
@@ -128,7 +131,7 @@ fn sg_mesh_display_hidden(world: &mut BddWorld) {
 
 #[when("the user opens Mesh Settings")]
 fn sg_open_mesh_settings(world: &mut BddWorld) {
-    click_widget(world, "Mesh Settings");
+    click_part_widget(world, "Mesh Settings");
 }
 
 #[then(
@@ -141,19 +144,19 @@ fn sg_mesh_settings_fields_visible(world: &mut BddWorld) {
 
 #[then("cancels closes the dialog without applying an edit.")]
 fn sg_cancel_closes_mesh_settings(world: &mut BddWorld) {
-    click_widget(world, "Cancel");
-    assert_widget_absent(world, "Mesh Settings");
+    click_part_widget(world, "Cancel");
+    assert_panel_closed(world, "Mesh Settings");
 }
 
 #[given("Generate Shape reports readiness with a warning")]
 fn sg_generate_shape_reports_readiness_warning(world: &mut BddWorld) {
-    click_widget(world, "Generate Shape");
+    click_part_widget(world, "Generate Shape");
     assert_widget_visible(world, "Run");
 }
 
 #[when("the user clicks Run and processing finishes")]
 fn sg_click_run_generate(world: &mut BddWorld) {
-    click_widget(world, "Run");
+    click_part_widget(world, "Run");
 }
 
 #[then("the dialog reports that results were not obtained")]
@@ -173,9 +176,9 @@ fn sg_force1_under_loads(world: &mut BddWorld) {
 
 #[when("the user double-clicks it, expands Edit Force and enables Use Vector Components")]
 fn sg_double_click_force1_and_vector_components(world: &mut BddWorld) {
-    double_click_widget(world, "Force:1");
-    click_widget(world, "More");
-    click_widget(world, "Use Vector Components");
+    double_click_part_widget(world, "Force:1");
+    click_part_widget(world, "More");
+    click_part_widget(world, "Use Vector Components");
 }
 
 #[then("the component fields become available alongside glyph, scale and name controls")]
@@ -185,16 +188,16 @@ fn sg_vector_component_controls_visible(world: &mut BddWorld) {
 
 #[then("cancels closes the edit dialog.")]
 fn sg_cancel_closes_edit_force(world: &mut BddWorld) {
-    click_widget(world, "Cancel");
-    assert_widget_absent(world, "Edit Force");
+    click_part_widget(world, "Cancel");
+    assert_panel_closed(world, "Edit Force");
 }
 
 #[when("the user selects a different planar face for a new force, enters 1 N and accepts it")]
 fn sg_add_second_force(world: &mut BddWorld) {
-    click_widget(world, "Force");
+    click_part_widget(world, "Force");
     select_refs(world, &["body/0/face/1"]);
-    type_text(world, "1 N");
-    click_widget(world, "OK");
+    type_part_text(world, "1 N");
+    click_part_widget(world, "OK");
 }
 
 #[then("Force:2 appears alongside Force:1 under Loads.")]

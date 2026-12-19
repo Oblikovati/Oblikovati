@@ -2,10 +2,12 @@
 //! Black-box Solid-Model / Part `replace-face` Cucumber step bindings (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        add_feature, assert_body_count_at_least, assert_text_visible, assert_widget_absent,
-        assert_widget_visible, click_widget, exec_cmd, open_part_fixture, select_refs,
-        work_surface_count,
+    steps::part::{
+        patterns_work_group::ops::{assert_body_count_at_least, select_refs, work_surface_count},
+        shared::{
+            add_feature_wire, assert_panel_closed, assert_text_visible, assert_widget_visible,
+            click_part_widget, execute_part_command, open_part_fixture,
+        },
     },
     world::BddWorld,
 };
@@ -21,7 +23,7 @@ fn open_fixture_in_3d_model(world: &mut BddWorld, relative: String) {
 #[given("Replace Face is open")]
 #[given("Replace Face is open without selections")]
 fn replace_face_is_opened(world: &mut BddWorld) {
-    exec_cmd(world, "Part.ReplaceFace");
+    execute_part_command(world, "Part.ReplaceFace");
 }
 
 #[then("Existing Faces and New Faces selectors and Automatic Face Chain are displayed")]
@@ -33,7 +35,7 @@ fn replace_face_selectors_and_chain_displayed(world: &mut BddWorld) {
 
 #[given("the user creates OffsetSrf1 by offsetting the top planar face outward by 1 mm")]
 fn user_creates_offsetsrf1_1mm_outward(world: &mut BddWorld) {
-    add_feature(
+    add_feature_wire(
         world,
         "thicken_offset",
         json!({ "faces": ["body/0/face/0"], "distance": "1 mm", "output": "surface" }),
@@ -54,7 +56,7 @@ fn ok_becomes_available(world: &mut BddWorld) {
     "the user revolves Sketch9 through 360 degrees about its centerline to create a separate toroidal solid"
 )]
 fn revolve_sketch9_torus(world: &mut BddWorld) {
-    add_feature(
+    add_feature_wire(
         world,
         "revolve",
         json!({ "sketchIndex": 8, "angle": "360 deg", "newSolid": true }),
@@ -87,7 +89,7 @@ fn reports_replace_face_creation_failed(world: &mut BddWorld) {
 
 #[when("Edit is clicked")]
 fn edit_is_clicked(world: &mut BddWorld) {
-    click_widget(world, "Edit");
+    click_part_widget(world, "Edit");
 }
 
 #[then("the Replace Face dialog returns with selections visible")]
@@ -97,12 +99,12 @@ fn replace_face_dialog_returns_with_selections(world: &mut BddWorld) {
 
 #[then("the Replace Face dialog closes.")]
 fn replace_face_dialog_closes(world: &mut BddWorld) {
-    assert_widget_absent(world, "Replace Face");
+    assert_panel_closed(world, "Replace Face");
 }
 
 #[when("Automatic Face Chain is checked")]
 fn automatic_face_chain_is_checked(world: &mut BddWorld) {
-    click_widget(world, "Automatic Face Chain");
+    click_part_widget(world, "Automatic Face Chain");
 }
 
 #[then("the checkbox is checked.")]

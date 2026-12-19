@@ -29,18 +29,31 @@ fn then_accepting_reduces_part_volume(world: &mut BddWorld) {
 /// Execute a Part command ID over the public wire API to activate its declarative panel/tool.
 pub(super) fn open_part_panel(world: &mut BddWorld, command_id: &str, panel_title: &str) {
     ensure_live_part(world);
-    let res = world
+    assert!(
+        part_command_reply_ok(world, command_id),
+        "commands.execute({command_id}) for {panel_title:?} must return ok=true"
+    );
+}
+
+/// Execute a host command ID over the public wire API in the already-live window and require
+/// `ok=true`; unlike [`open_part_panel`] it never launches a fresh Part.
+pub(super) fn execute_part_command(world: &BddWorld, command_id: &str) {
+    assert!(
+        part_command_reply_ok(world, command_id),
+        "commands.execute({command_id:?}) returned ok=false, expected ok=true"
+    );
+}
+
+fn part_command_reply_ok(world: &BddWorld, command_id: &str) -> bool {
+    world
         .client()
         .expect("wire client")
         .commands()
         .execute(&ExecuteCommandArgs {
             id: command_id.into(),
         })
-        .unwrap_or_else(|e| panic!("commands.execute({command_id}) failed: {e}"));
-    assert!(
-        res.ok,
-        "commands.execute({command_id}) for {panel_title:?} must return ok=true"
-    );
+        .unwrap_or_else(|e| panic!("commands.execute({command_id:?}) failed: {e}"))
+        .ok
 }
 
 /// Dismiss the active Part panel via real cross-platform OS Escape key tap.
@@ -75,6 +88,14 @@ pub(super) fn click_part_widget(world: &mut BddWorld, label: &str) {
     world
         .click_widget(label)
         .unwrap_or_else(|e| panic!("click_widget({label:?}) failed: {e}"));
+}
+
+/// Locate an accessible widget via live AccessKit AT-SPI and right-click it.
+pub(super) fn right_click_part_widget(world: &mut BddWorld, label: &str) {
+    ensure_live_part(world);
+    world
+        .right_click_widget(label)
+        .unwrap_or_else(|e| panic!("right_click_widget({label:?}) failed: {e}"));
 }
 
 /// Locate an accessible widget via live AccessKit AT-SPI and double-click it.

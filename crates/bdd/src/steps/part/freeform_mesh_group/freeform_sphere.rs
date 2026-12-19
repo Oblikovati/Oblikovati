@@ -2,10 +2,12 @@
 //! Black-box Cucumber steps for Freeform Sphere (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        assert_body_count_at_least, assert_text_visible, assert_widget_disabled,
-        assert_widget_visible, click_widget, exec_cmd, right_click_widget, select_refs, tap_key,
-        type_text,
+    steps::part::{
+        patterns_work_group::ops::{assert_body_count_at_least, select_refs},
+        shared::{
+            assert_text_visible, assert_widget_disabled, assert_widget_visible, click_part_widget,
+            execute_part_command, right_click_part_widget, tap_part_key, type_part_text,
+        },
     },
     world::BddWorld,
 };
@@ -15,9 +17,9 @@ use cucumber::{given, then, when};
     "the user creates a freeform box using the captured default setup: 75 mm length, 50 mm width, 25 mm height, two faces in each axis, and symmetry off"
 )]
 fn ff_sphere_given_creates_default_freeform_box(world: &mut BddWorld) {
-    exec_cmd(world, "Part.FreeformBox");
+    execute_part_command(world, "Part.FreeformBox");
     select_refs(world, &["origin/plane/xy"]);
-    click_widget(world, "OK");
+    click_part_widget(world, "OK");
 }
 
 #[given("the freeform is being edited")]
@@ -27,7 +29,7 @@ fn ff_sphere_given_freeform_is_being_edited(world: &mut BddWorld) {
 
 #[when("the user opens the Sphere command")]
 fn ff_sphere_when_opens_sphere_command(world: &mut BddWorld) {
-    exec_cmd(world, "Part.FreeformSphere");
+    execute_part_command(world, "Part.FreeformSphere");
 }
 
 #[then("Radius is 50 mm")]
@@ -63,17 +65,17 @@ fn ff_sphere_then_sphere_preview_and_ok_enabled(world: &mut BddWorld) {
 
 #[given("a sphere preview is placed on XY Plane with Longitude and Latitude set to 4")]
 fn ff_sphere_given_sphere_preview_placed_lon4_lat4(world: &mut BddWorld) {
-    exec_cmd(world, "Part.FreeformSphere");
+    execute_part_command(world, "Part.FreeformSphere");
     select_refs(world, &["origin/plane/xy"]);
 }
 
 #[when("the user increases each count to 5 and enables X symmetry")]
 fn ff_sphere_when_increases_counts_to_5_and_x_symmetry(world: &mut BddWorld) {
-    click_widget(world, "Longitude");
-    type_text(world, "5");
-    click_widget(world, "Latitude");
-    type_text(world, "5");
-    click_widget(world, "X");
+    click_part_widget(world, "Longitude");
+    type_part_text(world, "5");
+    click_part_widget(world, "Latitude");
+    type_part_text(world, "5");
+    click_part_widget(world, "X");
 }
 
 #[then("the preview subdivisions change")]
@@ -93,8 +95,8 @@ fn ff_sphere_given_configured_sphere_preview_on_xy(world: &mut BddWorld) {
 
 #[when("the user accepts it and finishes Freeform")]
 fn ff_sphere_when_accepts_and_finishes_freeform(world: &mut BddWorld) {
-    click_widget(world, "OK");
-    click_widget(world, "Finish Freeform");
+    click_part_widget(world, "OK");
+    click_part_widget(world, "Finish Freeform");
 }
 
 #[then("the generated form appears in the browser")]
@@ -109,21 +111,21 @@ fn ff_sphere_then_returns_to_3d_model_with_solid_body(world: &mut BddWorld) {
 
 #[given("the generated form is open for editing in Freeform")]
 fn ff_sphere_given_generated_form_open_for_editing(world: &mut BddWorld) {
-    right_click_widget(world, "Form1");
-    click_widget(world, "Edit Form");
+    right_click_part_widget(world, "Form1");
+    click_part_widget(world, "Edit Form");
 }
 
 #[when("the user starts Sphere, selects XZ Plane and specifies a center")]
 fn ff_sphere_when_starts_sphere_xz_and_center(world: &mut BddWorld) {
-    exec_cmd(world, "Part.FreeformSphere");
+    execute_part_command(world, "Part.FreeformSphere");
     select_refs(world, &["origin/plane/xz"]);
 }
 
 #[when("the user changes Radius from 50 mm to 80 mm")]
 fn ff_sphere_when_changes_radius_to_80_mm(world: &mut BddWorld) {
-    click_widget(world, "Radius");
-    type_text(world, "80 mm");
-    tap_key(world, "Return");
+    click_part_widget(world, "Radius");
+    type_part_text(world, "80 mm");
+    tap_part_key(world, "Return");
 }
 
 #[then("the preview becomes larger")]
@@ -133,8 +135,8 @@ fn ff_sphere_then_preview_becomes_larger(world: &mut BddWorld) {
 
 #[when("the user enables Y and Z Symmetry")]
 fn ff_sphere_when_enables_y_and_z_symmetry(world: &mut BddWorld) {
-    click_widget(world, "Y");
-    click_widget(world, "Z");
+    click_part_widget(world, "Y");
+    click_part_widget(world, "Z");
 }
 
 #[then("both controls are checked and symmetry indicators appear")]

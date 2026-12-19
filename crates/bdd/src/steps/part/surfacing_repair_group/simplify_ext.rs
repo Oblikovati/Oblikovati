@@ -2,9 +2,12 @@
 //! Black-box Solid-Model / Part `simplify` Cucumber step bindings (part 2) (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        add_feature, assert_body_count, assert_text_visible, assert_widget_visible, click_widget,
-        double_click_widget, exec_cmd, model_tree, select_refs, tap_key, type_text,
+    steps::part::{
+        patterns_work_group::ops::{assert_body_count, model_tree, select_refs},
+        shared::{
+            add_feature_wire, assert_text_visible, assert_widget_visible, click_part_widget,
+            double_click_part_widget, execute_part_command, tap_part_key, type_part_text,
+        },
     },
     world::BddWorld,
 };
@@ -13,16 +16,16 @@ use serde_json::json;
 
 #[given("the user reopens Simplify1 for editing")]
 fn reopen_simplify1_given(world: &mut BddWorld) {
-    double_click_widget(world, "Simplify1");
+    double_click_part_widget(world, "Simplify1");
     assert_widget_visible(world, "Simplify");
 }
 
 #[when("the user enables Exclude Bodies by size and enters 1000 mm as Max. Diagonal")]
 fn enable_size_exclusion_1000mm(world: &mut BddWorld) {
-    click_widget(world, "Exclude Bodies by size");
-    click_widget(world, "Max. Diagonal");
-    type_text(world, "1000 mm");
-    tap_key(world, "Return");
+    click_part_widget(world, "Exclude Bodies by size");
+    click_part_widget(world, "Max. Diagonal");
+    type_part_text(world, "1000 mm");
+    tap_part_key(world, "Return");
 }
 
 #[then("Exclude displays 7 / 8 Bodies")]
@@ -32,9 +35,9 @@ fn exclude_displays_7_of_8(world: &mut BddWorld) {
 
 #[when("the user replaces the value with 1 mm")]
 fn replace_max_diagonal_1mm(world: &mut BddWorld) {
-    click_widget(world, "Max. Diagonal");
-    type_text(world, "1 mm");
-    tap_key(world, "Return");
+    click_part_widget(world, "Max. Diagonal");
+    type_part_text(world, "1 mm");
+    tap_part_key(world, "Return");
 }
 
 #[then("Exclude displays 1 / 8 Bodies.")]
@@ -50,7 +53,7 @@ fn reopen_simplify1_exclude_select_bodies(world: &mut BddWorld) {
 
 #[when("the user clicks the icon beside the selector")]
 fn click_mode_icon_first(world: &mut BddWorld) {
-    click_widget(world, "Exclude");
+    click_part_widget(world, "Exclude");
 }
 
 #[then("the selector changes to Include and displays 8 / 8 Bodies")]
@@ -61,7 +64,7 @@ fn selector_changes_to_include_8_of_8(world: &mut BddWorld) {
 
 #[when("the user clicks the icon again")]
 fn click_mode_icon_again(world: &mut BddWorld) {
-    click_widget(world, "Include");
+    click_part_widget(world, "Include");
 }
 
 #[then("the selector returns to Exclude and displays Select Bodies.")]
@@ -81,7 +84,7 @@ fn verify_sketch9_torus_profile(world: &mut BddWorld) {
     "the user revolves the circle in Sketch9 through 360 degrees around its centerline as a new solid"
 )]
 fn revolve_sketch9_torus(world: &mut BddWorld) {
-    add_feature(
+    add_feature_wire(
         world,
         "revolve",
         json!({ "sketchIndex": 8, "angle": "360 deg", "newSolid": true }),
@@ -95,20 +98,20 @@ fn verify_eight_solids_with_torus(world: &mut BddWorld) {
 
 #[given("the user creates Simplify1 with size-based exclusion disabled and reopens it for editing")]
 fn create_and_reopen_simplify1(world: &mut BddWorld) {
-    exec_cmd(world, "Part.Simplify");
-    click_widget(world, "OK");
-    double_click_widget(world, "Simplify1");
+    execute_part_command(world, "Part.Simplify");
+    click_part_widget(world, "OK");
+    double_click_part_widget(world, "Simplify1");
 }
 
 #[given("the user reopens Simplify1 and selects the fourth Replace control")]
 fn reopen_and_select_fourth_replace(world: &mut BddWorld) {
     reopen_simplify1_given(world);
-    click_widget(world, "Envelopes");
+    click_part_widget(world, "Envelopes");
 }
 
 #[given("the fourth Replace control is selected")]
 fn select_fourth_replace_control(world: &mut BddWorld) {
-    click_widget(world, "Envelopes");
+    click_part_widget(world, "Envelopes");
 }
 
 #[given("the user selects the cylindrical body for an Orthogonal Bounding Box envelope preview")]
@@ -139,7 +142,7 @@ fn envelopes_displays_1_body_and_box(world: &mut BddWorld) {
 
 #[when("the user chooses Oriented Minimum Bounding Cylinder")]
 fn choose_oriented_min_cylinder(world: &mut BddWorld) {
-    click_widget(world, "Oriented Minimum Bounding Cylinder");
+    click_part_widget(world, "Oriented Minimum Bounding Cylinder");
 }
 
 #[then("the preview changes to a cylinder")]
@@ -150,7 +153,7 @@ fn preview_changes_to_cylinder(world: &mut BddWorld) {
 
 #[when("the user clicks the selector clear control")]
 fn click_envelope_clear(world: &mut BddWorld) {
-    click_widget(world, "Clear");
+    click_part_widget(world, "Clear");
 }
 
 #[then("Envelopes displays Select Bodies and the envelope preview disappears.")]
@@ -166,7 +169,7 @@ fn box_appears_in_place(world: &mut BddWorld) {
 
 #[then("reopening Simplify1 shows 1 Body and Orthogonal Bounding Box.")]
 fn reopening_shows_1_body_and_box(world: &mut BddWorld) {
-    double_click_widget(world, "Simplify1");
+    double_click_part_widget(world, "Simplify1");
     assert_text_visible(world, "1 Body");
     assert_text_visible(world, "Orthogonal Bounding Box");
 }
@@ -179,13 +182,13 @@ fn assert_envelopes_1_body_box(world: &mut BddWorld) {
 
 #[given("the Exclude selector is active")]
 fn exclude_selector_active(world: &mut BddWorld) {
-    click_widget(world, "Exclude");
+    click_part_widget(world, "Exclude");
 }
 
 #[given("the user reopens Simplify1 with the Exclude selector active")]
 fn reopen_with_exclude_active(world: &mut BddWorld) {
     reopen_simplify1_given(world);
-    click_widget(world, "Exclude");
+    click_part_widget(world, "Exclude");
 }
 
 #[given("the viewport exposes the cylindrical body centered at (200, 0) mm")]
