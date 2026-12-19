@@ -104,6 +104,16 @@ impl GenericPropertyPanel {
     }
 
     /// Return the currently loaded [`PropertyPanelSpec`], if any.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// use oblikovati_gui::GenericPropertyPanel;
+    /// let mut panel = GenericPropertyPanel::default();
+    /// assert!(panel.spec().is_none());
+    /// panel.open(PropertyPanelSpec::new("Part.Extrude", "Extrude"));
+    /// assert_eq!(panel.spec().map(|s| s.title.as_str()), Some("Extrude"));
+    /// ```
     pub fn spec(&self) -> Option<&PropertyPanelSpec> {
         self.spec.as_ref()
     }
