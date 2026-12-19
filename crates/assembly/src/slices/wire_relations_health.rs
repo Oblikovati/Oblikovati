@@ -262,10 +262,11 @@ fn resolve_plane_label(raw: &str) -> String {
 }
 
 fn map_assembly_entity(raw: &str) -> AssemblyConstraintRef {
-    match raw.trim().to_ascii_lowercase().as_str() {
-        "x" | "x axis" => AssemblyConstraintRef::AssemblyOriginAxis("X Axis".into()),
-        "y" | "y axis" => AssemblyConstraintRef::AssemblyOriginAxis("Y Axis".into()),
-        "z" | "z axis" => AssemblyConstraintRef::AssemblyOriginAxis("Z Axis".into()),
+    let lower = raw.trim().to_ascii_lowercase();
+    if let Some(axis) = origin_axis_label(&lower) {
+        return AssemblyConstraintRef::AssemblyOriginAxis(axis);
+    }
+    match lower.as_str() {
         "center point" | "origin" => AssemblyConstraintRef::AssemblyOriginCenterPoint,
         _ => AssemblyConstraintRef::AssemblyOriginPlane(resolve_plane_label(raw)),
     }
@@ -274,14 +275,7 @@ fn map_assembly_entity(raw: &str) -> AssemblyConstraintRef {
 fn map_occurrence_entity(occurrence: String, raw: &str) -> AssemblyConstraintRef {
     let trimmed = raw.trim();
     let lower = trimmed.to_ascii_lowercase();
-    if matches!(
-        lower.as_str(),
-        "x" | "x axis" | "y" | "y axis" | "z" | "z axis"
-    ) {
-        let axis = format!(
-            "{} Axis",
-            trimmed.chars().next().unwrap_or('X').to_ascii_uppercase()
-        );
+    if let Some(axis) = origin_axis_label(&lower) {
         return AssemblyConstraintRef::OccurrenceOriginAxis { occurrence, axis };
     }
     if matches!(lower.as_str(), "center point" | "origin") {
@@ -293,6 +287,16 @@ fn map_occurrence_entity(occurrence: String, raw: &str) -> AssemblyConstraintRef
     AssemblyConstraintRef::OccurrenceOriginPlane {
         occurrence,
         plane: resolve_plane_label(trimmed),
+    }
+}
+
+/// Origin axis label (`"X Axis"`) for a lower-case axis entity name, if it is one.
+fn origin_axis_label(lower: &str) -> Option<String> {
+    match lower {
+        "x" | "x axis" => Some("X Axis".into()),
+        "y" | "y axis" => Some("Y Axis".into()),
+        "z" | "z axis" => Some("Z Axis".into()),
+        _ => None,
     }
 }
 
@@ -323,5 +327,38 @@ fn apply_constraint_healths(constraints: &mut [AssemblyConstraintInfo], healths:
         if let Some(c) = constraints.iter_mut().find(|c| c.id == id) {
             c.health = status.into();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{map_assembly_entity, map_occurrence_entity, origin_axis_label};
+    use crate::assembly_constraint::AssemblyConstraintRef;
+
+    #[test]
+    fn origin_axis_labels_cover_short_and_long_names_only() {
+        assert_eq!(origin_axis_label("x"), Some("X Axis".into()));
+        assert_eq!(origin_axis_label("y axis"), Some("Y Axis".into()));
+        assert_eq!(origin_axis_label("z"), Some("Z Axis".into()));
+        assert_eq!(origin_axis_label("xy plane"), None);
+    }
+
+    #[test]
+    fn assembly_and_occurrence_entities_share_the_axis_mapping() {
+        assert_eq!(
+            map_assembly_entity(" Y Axis "),
+            AssemblyConstraintRef::AssemblyOriginAxis("Y Axis".into())
+        );
+        assert_eq!(
+            map_assembly_entity("origin"),
+            AssemblyConstraintRef::AssemblyOriginCenterPoint
+        );
+        assert_eq!(
+            map_occurrence_entity("Bolt:1".into(), "z"),
+            AssemblyConstraintRef::OccurrenceOriginAxis {
+                occurrence: "Bolt:1".into(),
+                axis: "Z Axis".into(),
+            }
+        );
     }
 }
