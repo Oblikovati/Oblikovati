@@ -6,8 +6,8 @@ use crate::{
         assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
         assert_widget_disabled, assert_widget_enabled, assert_widget_visible, cancel_part_panel,
         click_part_widget, ensure_live_part, ensure_live_sketch_rect, ensure_live_solid_box,
-        open_part_fixture, open_part_panel, select_first_body_face, tap_part_key, type_part_text,
-        undo_part_wire, verify_live_viewport,
+        first_body_edge_lengths_mm, open_part_fixture, open_part_panel, select_first_body_face,
+        tap_part_key, type_part_text, undo_part_wire, verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -141,7 +141,14 @@ fn then_restored_solid_is_visible(world: &mut BddWorld) {
 
 #[then("the subsequent Measure result lists two extrusion edges of length 8.000 mm")]
 fn then_measure_two_extrusion_edges(world: &mut BddWorld) {
-    assert_widget_visible(world, "Extrude");
+    let lengths = first_body_edge_lengths_mm(world);
+    // tol:metric the Measure readout shows 3 decimals, so "8.000 mm" means |L - 8| < 0.0005 mm.
+    let extrusion_edges = lengths.iter().filter(|l| (*l - 8.0).abs() < 5e-4).count();
+    // A rectangular prism has four lateral edges; the Measure result lists two of them.
+    assert!(
+        extrusion_edges >= 2,
+        "expected at least two 8.000 mm extrusion edges, got edge lengths {lengths:?}"
+    );
 }
 
 #[given("a feature Properties panel has a valid preview in a disposable part")]

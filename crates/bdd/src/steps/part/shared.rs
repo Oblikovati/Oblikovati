@@ -10,12 +10,13 @@ use cucumber::then;
 use oblikovati_api::{
     json::{EmptyObject, JsonValue},
     wire::{
-        AddFeatureArgs, BodyPhysicalPropertiesArgs, ExecuteCommandArgs, ModelHealthArgs,
-        ResolveThreadArgs, SelectArgs, ThreadTableQueryArgs, ValidateBodyArgs,
+        AddFeatureArgs, BodyPhysicalPropertiesArgs, ExecuteCommandArgs, MeasureArgs,
+        ModelHealthArgs, ResolveThreadArgs, SelectArgs, ThreadTableQueryArgs, ValidateBodyArgs,
     },
 };
 use serde_json::Value;
 
+pub(super) use super::part_viewport::{assert_widget_checked, click_part_viewport_center};
 pub(super) use super::shared_fixtures::{
     ensure_live_conical_solid, ensure_live_part, ensure_live_sketch_rect, ensure_live_solid_box,
     open_part_fixture,
@@ -330,6 +331,14 @@ pub(super) fn select_first_body_edge(world: &mut BddWorld) -> String {
 }
 
 fn first_body_ref_key(world: &BddWorld, want_face: bool) -> String {
+    first_body_ref_keys(world, want_face)
+        .into_iter()
+        .next()
+        .expect("persistent topology key")
+}
+
+/// Persistent face (`want_face`) or edge keys of the first body from `model.referenceKeys`.
+fn first_body_ref_keys(world: &BddWorld, want_face: bool) -> Vec<String> {
     let keys = world
         .client()
         .expect("wire client")
@@ -345,9 +354,34 @@ fn first_body_ref_key(world: &BddWorld, want_face: bool) -> String {
     let list = if want_face { body.faces } else { body.edges };
     list.unwrap_or_default()
         .into_iter()
-        .next()
-        .expect("persistent topology key")
-        .key
+        .map(|k| k.key)
+        .collect()
+}
+
+/// Measure every edge of the first body with `analysis.measure` (`length`), in mm.
+pub(super) fn first_body_edge_lengths_mm(world: &BddWorld) -> Vec<f64> {
+    first_body_ref_keys(world, false)
+        .iter()
+        .map(|key| measure_edge_length_mm(world, key))
+        .collect()
+}
+
+fn measure_edge_length_mm(world: &BddWorld, edge_key: &str) -> f64 {
+    let res = world
+        .client()
+        .expect("wire client")
+        .analysis()
+        .measure(&MeasureArgs {
+            type_: "length".into(),
+            key_a: edge_key.to_owned(),
+            ..Default::default()
+        })
+        .unwrap_or_else(|e| panic!("analysis.measure(length, {edge_key:?}) failed: {e}"));
+    assert_eq!(
+        res.unit, "mm",
+        "length of {edge_key:?} must be reported in mm"
+    );
+    res.value
 }
 
 /// Query thread table designations over `threads.tableQuery` and assert non-empty results.
