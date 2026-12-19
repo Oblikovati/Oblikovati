@@ -4,6 +4,7 @@
 mod acad_import_p1;
 mod acad_import_p2;
 mod acad_import_p3;
+mod acad_import_shapes;
 mod block_props_p1;
 mod block_props_p2;
 mod block_props_p3;
