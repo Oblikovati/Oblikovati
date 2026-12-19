@@ -298,6 +298,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.apply_sketch3d_field_edit(field_id, value.clone()) {
             return;
         }
+        self.apply_shared_panel_field_change(field_id, value);
+    }
+
+    /// Edit the shared property panel, then forward to the sketch panel or the REPL tool.
+    fn apply_shared_panel_field_change(&mut self, field_id: &str, value: PanelValue) {
         let _ = self
             .shell
             .property_panel_mut()
@@ -346,33 +351,42 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn commit_panel_tool(&mut self, keep_open: bool) {
+        if self.commit_owned_declarative_panel(keep_open) {
+            return;
+        }
+        let result = if self.part_panel.is_active() && self.workspace.repl().active_tool().is_none()
+        {
+            self.commit_part_panel(keep_open)
+        } else {
+            self.workspace
+                .commit_active_tool(keep_open)
+                .map_err(|err| err.to_string())
+        };
+        match result {
+            Ok(msg) => self.on_panel_commit_ok(msg, keep_open),
+            Err(err) => self.on_panel_commit_err(err),
+        }
+    }
+
+    /// Commit the shell, assembly, sketch, or 3D sketch panel that owns OK/Apply, if one is open.
+    fn commit_owned_declarative_panel(&mut self, keep_open: bool) -> bool {
         if self.shell.active_shell_panel().is_some() {
             self.commit_shell_panel(keep_open);
-            return;
+            return true;
         }
         if self.assembly_viewport.active_panel().is_some() {
             let _ = self.commit_assembly_panel(keep_open);
-            return;
+            return true;
         }
         if self.sketch_panels.active_panel().is_some() {
             self.commit_active_sketch_panel(keep_open);
-            return;
+            return true;
         }
         if self.sketch3d_panels.active_panel().is_some() {
             let _ = self.commit_sketch3d_panel(keep_open);
-            return;
+            return true;
         }
-        if self.part_panel.is_active() && self.workspace.repl().active_tool().is_none() {
-            match self.commit_part_panel(keep_open) {
-                Ok(msg) => self.on_panel_commit_ok(msg, keep_open),
-                Err(err) => self.on_panel_commit_err(err),
-            }
-            return;
-        }
-        match self.workspace.commit_active_tool(keep_open) {
-            Ok(msg) => self.on_panel_commit_ok(msg, keep_open),
-            Err(err) => self.on_panel_commit_err(err.to_string()),
-        }
+        false
     }
 
     pub(super) fn commit_active_sketch_panel(&mut self, keep_open: bool) {
