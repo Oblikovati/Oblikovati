@@ -68,7 +68,7 @@ fn when_open_options_and_metadata_mode_express(world: &mut BddWorld) {
 
 #[when("I change the opening mode to Express")]
 fn when_open_options_and_metadata_mode_express_2(world: &mut BddWorld) {
-    ops::click_control(world, "change");
+    ops::click_control(world, "Express");
 }
 
 #[then("the opening mode shows Express")]
@@ -120,7 +120,7 @@ fn when_open_options_and_metadata_mode_defer(world: &mut BddWorld) {
 
 #[when("I change the opening mode to Defer")]
 fn when_open_options_and_metadata_mode_defer_2(world: &mut BddWorld) {
-    ops::click_control(world, "change");
+    ops::click_control(world, "Defer");
 }
 
 #[then("the opening mode shows Defer")]

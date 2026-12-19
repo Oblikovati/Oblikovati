@@ -41,6 +41,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 "Applied Material & Appearance Browser ({requested})"
             ));
         }
+        self.assign_active_material(requested)
+    }
+
+    fn assign_active_material(&mut self, requested: &str) -> Result<String, String> {
         let material_id = self.resolve_material_id(requested)?;
         let args = AssignMaterialArgs {
             material_id: material_id.clone(),
@@ -83,15 +87,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         spec: Option<&PropertyPanelSpec>,
     ) -> Result<String, String> {
-        let query = spec_text(spec, "query")
-            .filter(|q| !q.is_empty())
-            .map(str::to_owned)
-            .unwrap_or_else(|| {
-                self.shell
-                    .shell_panel_interaction()
-                    .filter_query()
-                    .to_owned()
-            });
+        let query = self.resolve_search_query(spec);
         self.shell
             .command_search_declarative_mut()
             .set_query(&query);
@@ -101,6 +97,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.execute_top_search_hit(&matches)?;
         }
         Ok(format!("Command Search ({query:?}): {hits} matches"))
+    }
+
+    fn resolve_search_query(&self, spec: Option<&PropertyPanelSpec>) -> String {
+        spec_text(spec, "query")
+            .filter(|q| !q.is_empty())
+            .map(str::to_owned)
+            .unwrap_or_else(|| {
+                self.shell
+                    .shell_panel_interaction()
+                    .filter_query()
+                    .to_owned()
+            })
     }
 
     /// No enabled hit other than Command Search itself is an intentional no-op.
@@ -136,24 +144,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         edge: ShellDockEdge,
         visible: bool,
     ) -> Result<(), String> {
-        let size = if visible { 280 } else { 0 };
-        let layout = WorkspaceLayoutSpec {
-            left_width_px: if edge == ShellDockEdge::Left { size } else { 0 },
-            right_width_px: if edge == ShellDockEdge::Right {
-                size
-            } else {
-                0
-            },
-            bottom_height_px: if edge == ShellDockEdge::Bottom && visible {
-                200
-            } else {
-                0
-            },
-            ..Default::default()
+        let args = SetWorkspaceLayoutArgs {
+            layout: browser_dock_layout(edge, visible),
         };
-        let args = SetWorkspaceLayoutArgs { layout };
         self.call_workspace_json(METHOD_UI_SET_WORKSPACE_LAYOUT, &args)
             .map(|_| ())
+    }
+}
+
+fn browser_dock_layout(edge: ShellDockEdge, visible: bool) -> WorkspaceLayoutSpec {
+    let size = if visible { 280 } else { 0 };
+    WorkspaceLayoutSpec {
+        left_width_px: if edge == ShellDockEdge::Left { size } else { 0 },
+        right_width_px: if edge == ShellDockEdge::Right {
+            size
+        } else {
+            0
+        },
+        bottom_height_px: if edge == ShellDockEdge::Bottom && visible {
+            200
+        } else {
+            0
+        },
+        ..Default::default()
     }
 }
 

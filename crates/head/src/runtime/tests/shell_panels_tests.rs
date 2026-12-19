@@ -91,6 +91,26 @@ fn assert_escape_cancels_shell_panel(rt: &mut DesktopRuntime<MemoryDocumentFiles
 }
 
 #[test]
+fn cancelling_shell_panel_does_not_abort_underlying_active_repl_tool() {
+    let _guard = lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    author_extruded_part(&mut rt, "Bracket", "10 mm");
+    let _ = rt.step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0).unwrap();
+    let feat_id = rt.browser_rows()[0].id;
+    rt.handle_gui_event(&DeclarativeGuiEvent::EditFeature(feat_id));
+    assert!(rt.workspace().repl().active_tool().is_some());
+    rt.open_shell_panel(ShellPanelKind::ApplicationOptions);
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
+        PropertyPanelEvent::Cancel,
+    ));
+    assert_eq!(rt.active_shell_panel(), None);
+    assert!(
+        rt.workspace().repl().active_tool().is_some(),
+        "cancelling a shell panel must not fall through to escape_command_line"
+    );
+}
+
+#[test]
 fn all_eleven_shell_panels_mutate_real_workspace_and_shell_state_on_ok() {
     let _guard = lock_gui_runtime();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();

@@ -202,9 +202,13 @@ fn bind_width_to_size_parameter(client: &Client<&WireCaller>, sketch_index: i64,
         .dimension()
         .add(&args)
         .unwrap_or_else(|e| panic!("dimension.add(distance = size) on {bottom:?}: {e}"));
+    set_size_parameter(client, SIZE_AFTER_EDIT_MM);
+}
+
+fn set_size_parameter(client: &Client<&WireCaller>, size_mm: f64) {
     let resized = ParameterSetArgs {
         name: "size".into(),
-        expression: format!("{SIZE_AFTER_EDIT_MM} mm"),
+        expression: format!("{size_mm} mm"),
         ..Default::default()
     };
     client

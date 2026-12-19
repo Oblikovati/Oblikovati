@@ -335,6 +335,13 @@ fn opening_a_part_panel_closes_the_open_shell_panel() {
     engine.open_shell_panel(ShellPanelKind::ApplicationOptions);
     engine
         .declarative
+        .sync_shell_panel_events(&[PropertyPanelEvent::Cancel]);
+    assert_eq!(
+        engine.active_shell_panel(),
+        Some(ShellPanelKind::ApplicationOptions)
+    );
+    engine
+        .declarative
         .sync_shell_panel_events(&[PropertyPanelEvent::Ok]);
     let spec = PartPanelKind::Coil.declarative_panel_spec("Coil".into());
     engine.open_part_property_panel(PartPanelKind::Coil, spec);

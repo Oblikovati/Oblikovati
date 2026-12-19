@@ -25,11 +25,8 @@ impl EngineDeclarativeDocks {
             PropertyPanelEvent::Apply | PropertyPanelEvent::Ok => {
                 self.last_committed_shell_spec = self.property_panel.spec().cloned();
             }
-            PropertyPanelEvent::Cancel => {
-                self.shell_panels.cancel();
-                self.property_panel.close();
-            }
-            PropertyPanelEvent::SelectorActivated { .. }
+            PropertyPanelEvent::Cancel
+            | PropertyPanelEvent::SelectorActivated { .. }
             | PropertyPanelEvent::PresetSelected(_) => {}
         }
     }
@@ -135,21 +132,29 @@ pub(super) fn build_workspace_commands(
         ..GuiCommandState::default()
     };
     if let Some((doc_id, doc_type)) = active_document {
-        commands.document = Some(doc_id);
-        commands.document_type = Some(doc_type);
-        commands.authoring = if doc_type == DOCUMENT_PART {
-            GuiAuthoringContext::Part
-        } else {
-            GuiAuthoringContext::OtherDocument
-        };
-        if doc_type == DOCUMENT_DRAWING {
-            commands.drawing_documents.insert(
-                doc_id,
-                oblikovati_model::drawing::DrawingDocument::default(),
-            );
-        }
+        populate_active_document_commands(&mut commands, doc_id, doc_type);
     }
     commands
+}
+
+fn populate_active_document_commands(
+    commands: &mut GuiCommandState,
+    doc_id: u64,
+    doc_type: DocumentType,
+) {
+    commands.document = Some(doc_id);
+    commands.document_type = Some(doc_type);
+    commands.authoring = if doc_type == DOCUMENT_PART {
+        GuiAuthoringContext::Part
+    } else {
+        GuiAuthoringContext::OtherDocument
+    };
+    if doc_type == DOCUMENT_DRAWING {
+        commands.drawing_documents.insert(
+            doc_id,
+            oblikovati_model::drawing::DrawingDocument::default(),
+        );
+    }
 }
 
 pub(super) fn sanitize_scale(scale: [f32; 2]) -> [f32; 2] {

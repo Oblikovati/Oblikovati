@@ -180,13 +180,16 @@ fn steps_request_application_close(world: &mut BddWorld) {
     if world.find_widget("Close").is_ok() {
         ops::click_control(world, "Close");
     } else if ops::list_documents(world).iter().all(|d| !d.dirty) {
+        ops::assert_no_modal_prompt(world, "steps_request_application_close");
         world.shutdown_app();
     }
 }
 
 #[then("the MCAD Software closes without a save-changes prompt")]
 fn steps_application_closed_without_prompt(world: &mut BddWorld) {
-    ops::assert_no_modal_prompt(world, "steps_application_closed_without_prompt");
+    if world.process.is_some() {
+        ops::assert_no_modal_prompt(world, "steps_application_closed_without_prompt");
+    }
 }
 
 #[then("a save-changes prompt identifies the part document")]

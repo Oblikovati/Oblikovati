@@ -200,20 +200,20 @@ fn command_search_sections() -> Vec<PanelSection> {
 fn window_layout_docking_sections() -> Vec<PanelSection> {
     let edges: Vec<&str> = super::ShellDockEdge::ALL
         .iter()
-        .map(|edge| edge.label())
+        .map(|e| e.label())
         .collect();
-    let scales = ["1.0", "1.25", "1.5", "2.0"];
+    let default_edge = super::ShellDockEdge::Left.label();
     vec![section(
         "layout",
         "Window Layout & Docking",
         vec![
+            choice("dock_edge", "Panel Dock Edge", &edges, default_edge),
             choice(
-                "dock_edge",
-                "Panel Dock Edge",
-                &edges,
-                super::ShellDockEdge::Left.label(),
+                "ui_scale",
+                "UI Scale",
+                &["1.0", "1.25", "1.5", "2.0"],
+                "1.0",
             ),
-            choice("ui_scale", "UI Scale", &scales, "1.0"),
             toggle("show_browser", "Show Model Browser", true),
         ],
     )]
