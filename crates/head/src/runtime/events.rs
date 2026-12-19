@@ -332,29 +332,40 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn commit_panel_tool(&mut self, keep_open: bool) {
-        if self.assembly_viewport.active_panel().is_some() {
-            let _ = self.commit_assembly_panel(keep_open);
+        if self.commit_viewport_panel(keep_open) {
             return;
+        }
+        let committed =
+            if self.part_panel.is_active() && self.workspace.repl().active_tool().is_none() {
+                self.commit_part_panel(keep_open)
+            } else {
+                self.workspace
+                    .commit_active_tool(keep_open)
+                    .map_err(|err| err.to_string())
+            };
+        match committed {
+            Ok(msg) => self.on_panel_commit_ok(msg, keep_open),
+            Err(err) => self.on_panel_commit_err(err),
+        }
+    }
+
+    /// Commit the open assembly, 2D sketch, or 3D sketch viewport panel; `false` when none is
+    /// open. Each panel reports its own status and diagnostics, so the returned viewport
+    /// action is only a hint for callers that drive the viewport and is not needed here.
+    fn commit_viewport_panel(&mut self, keep_open: bool) -> bool {
+        if self.assembly_viewport.active_panel().is_some() {
+            self.commit_assembly_panel(keep_open);
+            return true;
         }
         if self.sketch_panels.active_panel().is_some() {
             self.commit_active_sketch_panel(keep_open);
-            return;
+            return true;
         }
         if self.sketch3d_panels.active_panel().is_some() {
-            let _ = self.commit_sketch3d_panel(keep_open);
-            return;
+            self.commit_sketch3d_panel(keep_open);
+            return true;
         }
-        if self.part_panel.is_active() && self.workspace.repl().active_tool().is_none() {
-            match self.commit_part_panel(keep_open) {
-                Ok(msg) => self.on_panel_commit_ok(msg, keep_open),
-                Err(err) => self.on_panel_commit_err(err),
-            }
-            return;
-        }
-        match self.workspace.commit_active_tool(keep_open) {
-            Ok(msg) => self.on_panel_commit_ok(msg, keep_open),
-            Err(err) => self.on_panel_commit_err(err.to_string()),
-        }
+        false
     }
 
     pub(super) fn commit_active_sketch_panel(&mut self, keep_open: bool) {
