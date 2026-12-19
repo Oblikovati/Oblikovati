@@ -140,21 +140,32 @@ fn add_line_entity(
             pts.len()
         )));
     }
-    let (p0, p1, line) = (
-        alloc_entity(ctx.allocator)?,
-        alloc_entity(ctx.allocator)?,
-        alloc_entity(ctx.allocator)?,
-    );
-    geom.add_point(p0, pts[0])
-        .map_err(|e| Error(e.to_string()))?;
-    geom.add_point(p1, pts[1])
-        .map_err(|e| Error(e.to_string()))?;
-    geom.add_line(line, [p0, p1])
+    let ends = add_free_points(ctx, geom, &pts[..2])?;
+    let line = alloc_entity(ctx.allocator)?;
+    geom.add_line(line, [ends[0], ends[1]])
         .map_err(|e| Error(e.to_string()))?;
     if construction {
-        let _ = geom.set_curve_construction(&[line], true);
+        geom.set_curve_construction(&[line], true)
+            .map_err(|e| Error(format!("line {}: set construction: {e}", line.0)))?;
     }
     Ok(vec![line.0])
+}
+
+/// Allocate one free sketch point per `[x, y]` in `pts`, in order; shared by every
+/// handler that builds a curve from explicit points (lines, arcs, DXF import).
+pub(super) fn add_free_points(
+    ctx: &mut SketchWireContext<'_>,
+    geom: &mut Sketch2D,
+    pts: &[[f64; 2]],
+) -> Result<Vec<SketchEntityId>, Error> {
+    let mut ids = Vec::with_capacity(pts.len());
+    for &pos in pts {
+        let id = alloc_entity(ctx.allocator)?;
+        geom.add_point(id, pos)
+            .map_err(|e| Error(format!("point {pos:?}: {e}")))?;
+        ids.push(id);
+    }
+    Ok(ids)
 }
 
 fn add_circle_entity(
@@ -192,19 +203,9 @@ fn add_arc_entity(
             pts.len()
         )));
     }
-    let (c, s, e, arc) = (
-        alloc_entity(ctx.allocator)?,
-        alloc_entity(ctx.allocator)?,
-        alloc_entity(ctx.allocator)?,
-        alloc_entity(ctx.allocator)?,
-    );
-    geom.add_point(c, pts[0])
-        .map_err(|err| Error(err.to_string()))?;
-    geom.add_point(s, pts[1])
-        .map_err(|err| Error(err.to_string()))?;
-    geom.add_point(e, pts[2])
-        .map_err(|err| Error(err.to_string()))?;
-    geom.add_arc(arc, c, [s, e], ccw)
+    let ids = add_free_points(ctx, geom, &pts[..3])?;
+    let arc = alloc_entity(ctx.allocator)?;
+    geom.add_arc(arc, ids[0], [ids[1], ids[2]], ccw)
         .map_err(|err| Error(err.to_string()))?;
     Ok(vec![arc.0])
 }

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! AutoCAD DXF/DWG import/export and document sketch settings wire handlers (#4306).
 
-use super::{SketchWireContext, alloc_entity, decode_args, encode_reply};
+use super::{
+    SketchWireContext, alloc_entity, decode_args, encode_reply, geometry_ops::add_free_points,
+};
 use crate::{
     document_sketch::{DocumentSketchId, WorkPlaneOrigin},
     sketch::Sketch2D,
@@ -193,14 +195,9 @@ fn insert_dxf_line(
     a: [f64; 2],
     b: [f64; 2],
 ) -> Result<(), Error> {
-    let (p0, p1, lid) = (
-        alloc_entity(ctx.allocator)?,
-        alloc_entity(ctx.allocator)?,
-        alloc_entity(ctx.allocator)?,
-    );
-    geom.add_point(p0, a).map_err(|e| Error(e.to_string()))?;
-    geom.add_point(p1, b).map_err(|e| Error(e.to_string()))?;
-    geom.add_line(lid, [p0, p1])
+    let ends = add_free_points(ctx, geom, &[a, b])?;
+    let lid = alloc_entity(ctx.allocator)?;
+    geom.add_line(lid, [ends[0], ends[1]])
         .map_err(|e| Error(e.to_string()))
 }
 
@@ -223,19 +220,9 @@ fn insert_dxf_arc(
     start: [f64; 2],
     end: [f64; 2],
 ) -> Result<(), Error> {
-    let (c, s, e, aid) = (
-        alloc_entity(ctx.allocator)?,
-        alloc_entity(ctx.allocator)?,
-        alloc_entity(ctx.allocator)?,
-        alloc_entity(ctx.allocator)?,
-    );
-    geom.add_point(c, center)
-        .map_err(|err| Error(err.to_string()))?;
-    geom.add_point(s, start)
-        .map_err(|err| Error(err.to_string()))?;
-    geom.add_point(e, end)
-        .map_err(|err| Error(err.to_string()))?;
-    geom.add_arc(aid, c, [s, e], true)
+    let ids = add_free_points(ctx, geom, &[center, start, end])?;
+    let aid = alloc_entity(ctx.allocator)?;
+    geom.add_arc(aid, ids[0], [ids[1], ids[2]], true)
         .map_err(|err| Error(err.to_string()))
 }
 
