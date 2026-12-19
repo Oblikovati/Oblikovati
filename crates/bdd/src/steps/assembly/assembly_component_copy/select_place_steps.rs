@@ -5,6 +5,7 @@ use super::{
     COPY_FIXTURE, finish_viewport_placement, open_copy_dialog, open_staged_copy_assembly,
     select_copy_occurrence,
 };
+use crate::steps::assembly::occurrence_selection::{point_inside_bounds, window_fraction_point};
 use crate::{
     steps::assembly::helpers::{
         assert_widget_absent, click_widget_live, list_occurrences, wait_for_widget,
@@ -161,11 +162,13 @@ fn assembly_has_visible_solid_and_copy_open(world: &mut BddWorld) {
     );
 }
 
-fn point_inside_bounds(pt: [i16; 2], bounds: Option<[i16; 4]>) -> bool {
-    bounds.is_some_and(|b| {
-        pt[0] >= b[0] && pt[0] <= b[0] + b[2] && pt[1] >= b[1] && pt[1] <= b[1] + b[3]
-    })
-}
+/// Window-fraction pick points tried, in order, to hit a visible face of the component.
+const FACE_PICK_FRACTIONS: [(f32, f32); 4] = [
+    (0.50_f32, 0.30_f32),
+    (0.45, 0.34),
+    (0.55, 0.34),
+    (0.35, 0.45),
+];
 
 #[when("the user clicks a visible face of the component in the viewport")]
 fn user_clicks_visible_face_in_viewport(world: &mut BddWorld) {
@@ -179,25 +182,25 @@ fn user_clicks_visible_face_in_viewport(world: &mut BddWorld) {
         .find_widget("Copy Components")
         .ok()
         .and_then(|n| n.bounds);
-    for (fx, fy) in [
-        (0.50_f32, 0.30_f32),
-        (0.45, 0.34),
-        (0.55, 0.34),
-        (0.35, 0.45),
-    ] {
-        let pt = [
-            wb[0] + (wb[2] as f32 * fx) as i16,
-            wb[1] + (wb[3] as f32 * fy) as i16,
-        ];
+    if click_face_until_selected(world, wb, dlg) {
+        return;
+    }
+    let _ = click_widget_live(world, "Component:1");
+}
+
+/// Clicks the face pick points outside the dialog until one marks the occurrence `[Blue Copy]`.
+fn click_face_until_selected(world: &mut BddWorld, wb: [i16; 4], dlg: Option<[i16; 4]>) -> bool {
+    for (fx, fy) in FACE_PICK_FRACTIONS {
+        let pt = window_fraction_point(wb, fx, fy);
         if point_inside_bounds(pt, dlg) {
             continue;
         }
         world.click_at(pt).expect("click visible component face");
         if world.find_widget("[Blue Copy]").is_ok() {
-            return;
+            return true;
         }
     }
-    let _ = click_widget_live(world, "Component:1");
+    false
 }
 
 #[then("the whole occurrence is highlighted in blue and appears in the selection hierarchy")]

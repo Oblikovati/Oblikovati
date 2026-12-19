@@ -75,6 +75,31 @@ fn select_seed_layout2(world: &mut BddWorld) {
     }
 }
 
+/// Sets the column direction (X Axis) and count, plus the row direction (Y Axis) and count
+/// when `rows` is given; a column count of 2 is the dialog default and is left untouched.
+fn set_rect_pattern_directions(world: &mut BddWorld, cols: usize, rows: Option<usize>) {
+    let _ = click_widget_live(world, "Column Direction");
+    let _ = click_widget_live(world, "X Axis");
+    if cols != 2 {
+        replace_input_text(world, "Column Count", &cols.to_string());
+    }
+    if let Some(row_count) = rows {
+        let _ = click_widget_live(world, "Row Direction");
+        let _ = click_widget_live(world, "Y Axis");
+        replace_input_text(world, "Row Count", &row_count.to_string());
+    }
+}
+
+/// Confirms the pattern dialog, waits for `form_widget` to close and the pattern to appear,
+/// then resyncs the assembly state.
+fn commit_pattern_dialog(world: &mut BddWorld, form_widget: &str) {
+    let _ = click_widget_live(world, "OK");
+    assert_widget_absent(world, form_widget);
+    let _ = wait_for_widget(world, PATTERN_NAME);
+    refresh_assembly_state(world);
+    world.assembly.active_dialog = None;
+}
+
 pub(super) fn create_rect_pattern(
     world: &mut BddWorld,
     cols: usize,
@@ -87,21 +112,8 @@ pub(super) fn create_rect_pattern(
     select_seed_layout2(world);
     let _ = click_widget_live(world, "Rectangular");
     let _ = wait_for_widget(world, "Column Direction");
-    let _ = click_widget_live(world, "Column Direction");
-    let _ = click_widget_live(world, "X Axis");
-    if cols != 2 {
-        replace_input_text(world, "Column Count", &cols.to_string());
-    }
-    if let Some(row_count) = rows {
-        let _ = click_widget_live(world, "Row Direction");
-        let _ = click_widget_live(world, "Y Axis");
-        replace_input_text(world, "Row Count", &row_count.to_string());
-    }
-    let _ = click_widget_live(world, "OK");
-    assert_widget_absent(world, "Column Direction");
-    let _ = wait_for_widget(world, PATTERN_NAME);
-    refresh_assembly_state(world);
-    world.assembly.active_dialog = None;
+    set_rect_pattern_directions(world, cols, rows);
+    commit_pattern_dialog(world, "Column Direction");
     if expanded {
         ensure_pattern_expanded(world);
     }
@@ -117,11 +129,7 @@ pub(super) fn create_fitted_circular_pattern(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Axis");
     let _ = click_widget_live(world, "Z Axis");
     let _ = click_widget_live(world, "Fitted");
-    let _ = click_widget_live(world, "OK");
-    assert_widget_absent(world, "Placement");
-    let _ = wait_for_widget(world, PATTERN_NAME);
-    refresh_assembly_state(world);
-    world.assembly.active_dialog = None;
+    commit_pattern_dialog(world, "Placement");
     assert!(
         list_occurrences(world).len() >= 5,
         "expected fitted circular pattern occurrences"

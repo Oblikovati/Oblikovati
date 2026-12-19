@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Presets, section inspection, size exclusion, viewport picking, and status bar steps for `assembly-simplify` (#4302).
 
+use crate::steps::assembly::occurrence_selection::{point_inside_bounds, window_fraction_point};
 use crate::{
     steps::assembly::helpers::{
         assert_widget_absent, capture_assembly_frame, click_widget_live, wait_for_widget,
@@ -305,25 +306,33 @@ fn pick_overlapping_component_in_viewport(world: &mut BddWorld) {
         .bounds;
     let dlg = world.find_widget("Simplify").ok().and_then(|n| n.bounds);
     let was_one = world.find_widget("1 / 2 Parts").is_ok();
-    for fy in [0.50_f32, 0.44, 0.56, 0.38, 0.62] {
-        for fx in [0.64_f32, 0.58, 0.70, 0.52, 0.76, 0.46, 0.82] {
-            let pt = [
-                wb[0] + (wb[2] as f32 * fx) as i16,
-                wb[1] + (wb[3] as f32 * fy) as i16,
-            ];
-            if dlg.is_some_and(|b| {
-                pt[0] >= b[0] && pt[0] <= b[0] + b[2] && pt[1] >= b[1] && pt[1] <= b[1] + b[3]
-            }) {
-                continue;
-            }
-            world.click_at(pt).expect("pick component in viewport");
-            if (!was_one && world.find_widget("1 / 2 Parts").is_ok())
-                || (was_one && world.find_widget("2 / 2 Parts").is_ok())
-            {
-                return;
-            }
+    for pt in overlap_pick_points(wb) {
+        if point_inside_bounds(pt, dlg) {
+            continue;
+        }
+        world.click_at(pt).expect("pick component in viewport");
+        if exclude_count_toggled(world, was_one) {
+            return;
         }
     }
+}
+
+/// Candidate pick points, row by row (`fy` outer, `fx` inner), fanning out from the viewport middle.
+fn overlap_pick_points(wb: [i16; 4]) -> Vec<[i16; 2]> {
+    [0.50_f32, 0.44, 0.56, 0.38, 0.62]
+        .into_iter()
+        .flat_map(|fy| {
+            [0.64_f32, 0.58, 0.70, 0.52, 0.76, 0.46, 0.82]
+                .into_iter()
+                .map(move |fx| window_fraction_point(wb, fx, fy))
+        })
+        .collect()
+}
+
+/// Whether the pick flipped the Exclude count away from what it showed before picking.
+fn exclude_count_toggled(world: &BddWorld, was_one: bool) -> bool {
+    (!was_one && world.find_widget("1 / 2 Parts").is_ok())
+        || (was_one && world.find_widget("2 / 2 Parts").is_ok())
 }
 
 #[given("the assembly geometry is visible in the viewport")]

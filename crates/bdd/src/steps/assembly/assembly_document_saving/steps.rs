@@ -8,6 +8,7 @@ use super::{
 use crate::{
     KEYSYM_CONTROL_L,
     steps::{
+        assembly::assembly_finish::place_layout_occurrence,
         assembly::helpers::{
             activate_document_id, assert_widget_absent, capture_assembly_frame, click_widget_live,
             ensure_assembly_document, list_occurrences, record_wire, refresh_assembly_state,
@@ -19,24 +20,16 @@ use crate::{
 };
 use cucumber::{given, then, when};
 use oblikovati_api::wire::{
-    AddJointArgs, CloseDocumentArgs, ConstraintGeomRef, CreateDocumentArgs, PlaceOccurrenceArgs,
+    AddJointArgs, CloseDocumentArgs, ConstraintGeomRef, CreateDocumentArgs, DocumentInfo,
     SaveDocumentAsArgs,
 };
 
 const EXTRUSION_PART_SRC: &str = "fixtures/cad/extrusion/extrusion-rect-8mm.opd";
 
-fn identity_cells() -> [f64; 16] {
-    [
-        1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.,
-    ]
-}
-
-fn create_unsaved_assembly_with_occurrences(world: &mut BddWorld, count: usize) {
-    world
-        .launch_app(&[])
-        .expect("launch live oblikovati window");
+/// Creates "Assembly1" over the wire without tracking it as active yet.
+fn create_assembly_document_wire(world: &mut BddWorld) -> DocumentInfo {
     record_wire(world, "documents.create");
-    let asm = world
+    world
         .client()
         .expect("wire client")
         .documents()
@@ -45,26 +38,21 @@ fn create_unsaved_assembly_with_occurrences(world: &mut BddWorld, count: usize) 
             name: "Assembly1".into(),
             sub_type: String::new(),
         })
-        .expect("documents.create assembly should succeed");
+        .expect("documents.create assembly should succeed")
+}
+
+fn create_unsaved_assembly_with_occurrences(world: &mut BddWorld, count: usize) {
+    world
+        .launch_app(&[])
+        .expect("launch live oblikovati window");
+    let asm = create_assembly_document_wire(world);
     let part_path = world
         .copy_pinned_fixture(EXTRUSION_PART_SRC)
         .expect("copy extrusion part fixture");
     let part_id = open_document_wire(world, &part_path);
     activate_document_id(world, asm.id);
     for idx in 1..=count {
-        record_wire(world, "assembly.place");
-        let mut args = PlaceOccurrenceArgs {
-            document: part_id,
-            name: format!("LayoutComponent:{idx}"),
-            ..Default::default()
-        };
-        args.transform.cells = identity_cells();
-        world
-            .client()
-            .expect("wire client")
-            .assembly()
-            .place(&args)
-            .expect("assembly.place should succeed");
+        place_layout_occurrence(world, part_id, idx);
     }
     world.shell.active_document_id = Some(asm.id);
     world.shell.active_document_name = Some(asm.name.clone());
