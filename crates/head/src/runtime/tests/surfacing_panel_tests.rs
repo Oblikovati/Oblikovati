@@ -40,3 +40,33 @@ fn desktop_runtime_opens_every_surfacing_and_diagnostic_panel_and_clears_on_esca
     assert_eq!(rt.active_surfacing_panel(), None);
     assert!(!rt.shell().property_panel().is_open());
 }
+
+/// Regression for PR #4372 review: the Stitch spec has one owner, the workspace command catalog.
+#[test]
+fn stitch_panel_uses_the_workspace_owned_stitch_spec() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    rt.start_command(SurfacingPanelKind::Stitch.command_id())
+        .unwrap();
+    let spec = rt.shell().property_panel().active_spec().unwrap();
+    let ids: Vec<&str> = spec
+        .sections
+        .iter()
+        .flat_map(|s| &s.controls)
+        .map(stitch_control_id)
+        .collect();
+    assert_eq!(spec.command_id, "Surface.Stitch");
+    assert_eq!(ids, ["surfaces", "tolerance", "maintainAsSurface"]);
+}
+
+fn stitch_control_id(control: &oblikovati_command_core::PanelControlSpec) -> &str {
+    use oblikovati_command_core::PanelControlSpec as C;
+    match control {
+        C::Selector { id, .. }
+        | C::QuantityInput { id, .. }
+        | C::EnumChoice { id, .. }
+        | C::Toggle { id, .. }
+        | C::TextInput { id, .. }
+        | C::CustomView { id, .. } => id,
+    }
+}

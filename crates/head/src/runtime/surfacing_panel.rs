@@ -67,13 +67,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         kind: SurfacingPanelKind,
         mode: ToolLaunchMode,
     ) -> Result<PropertyPanelSpec, String> {
-        if let Some(standalone_spec) = kind.standalone_panel_spec() {
+        // Stitch resolves through the workspace command catalog, which owns its only spec.
+        if let Some(diagnostic_spec) = kind.diagnostic_panel_spec() {
             self.workspace.install_panel_spec_tool(
-                standalone_spec.clone(),
+                diagnostic_spec.clone(),
                 kind.viewport_prompt(),
                 mode,
             );
-            return Ok(standalone_spec);
+            return Ok(diagnostic_spec);
         }
         self.workspace
             .start_command_in_repl(kind.slice_command_id(), mode)
