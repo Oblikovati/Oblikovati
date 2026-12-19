@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber step definitions for Dimension Type, Hide Value, Precision, Tolerance, and Limits/Fits.
 
-use super::wire_helpers::{click_dialog_button, pick_edge_screen, select_combo_option};
+use super::wire_helpers::{
+    LINEAR_DIM_TEXT_MM, click_dialog_button, double_click_until_dialog, pick_edge_screen,
+    replace_linear_dim_with_span_mm, select_combo_option,
+};
 use crate::steps::drawing::drawn_text::wait_for_drawn_label;
 use crate::steps::drawing::helpers::{
     click_menu_item_live, click_until_widget, right_click_until_widget, sheet_mm_to_screen,
@@ -143,22 +146,15 @@ fn given_open_on_precision_tab(world: &mut BddWorld) {
 
 #[given("its model value is approximately 76.582 and its displayed value is 76.58")]
 fn given_model_value_76_582(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Edit Dimension");
-    let model_mm = edited_dimension_value_mm(world);
-    wait_for_drawn_label(world, &format!("{model_mm:.2}"));
-}
-
-// The pinned two-bodies fixture's horizontal block edge measures 40 mm, not the 76.582 mm the
-// scenario names (scenario/fixture defect, see the PR #4369 follow-up issue). The precision
-// steps therefore check the drawn value against the edited dimension's real model value.
-fn edited_dimension_value_mm(world: &BddWorld) -> f64 {
-    let dims = list_dimensions(world);
-    assert_eq!(
-        dims.len(),
-        1,
-        "expected exactly the one linear dimension open in Edit Dimension, got {dims:?}"
-    );
-    dims[0].value_mm
+    let _ = click_widget_live(world, "Cancel");
+    assert_widget_absent(world, "Edit Dimension");
+    replace_linear_dim_with_span_mm(world, 76.582);
+    wait_for_drawn_label(world, "76.58");
+    let pos = sheet_mm_to_screen(world, LINEAR_DIM_TEXT_MM);
+    double_click_until_dialog(world, pos, "Edit Dimension");
+    let _ = click_widget_live(world, "Precision and Tolerance");
+    let _ = wait_for_widget(world, "Override Displayed Value");
+    wait_for_drawn_label(world, "Model Value: 76.582");
 }
 
 #[when("I choose one decimal place for Primary Unit precision")]
@@ -169,12 +165,10 @@ fn when_choose_one_decimal_primary(world: &mut BddWorld) {
 #[then("the drawing previews 76.6")]
 fn then_drawing_previews_76_6(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Edit Dimension");
-    let model_mm = edited_dimension_value_mm(world);
-    let (one_decimal, two_decimals) = (format!("{model_mm:.1}"), format!("{model_mm:.2}"));
-    let labels = wait_for_drawn_label(world, &one_decimal);
+    let labels = wait_for_drawn_label(world, "76.6");
     assert!(
-        !labels.contains(&two_decimals),
-        "expected the {two_decimals} preview to be replaced by {one_decimal}, got labels {labels:?}"
+        !labels.iter().any(|l| l == "76.58"),
+        "expected the 76.58 preview to be replaced by 76.6, got labels {labels:?}"
     );
     capture_drawing_frame(world, "general-dim-one-decimal-preview");
 }
@@ -182,6 +176,7 @@ fn then_drawing_previews_76_6(world: &mut BddWorld) {
 #[then("the more precise model value remains displayed in the dialog")]
 fn then_precise_model_value_remains(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Edit Dimension");
+    wait_for_drawn_label(world, "Model Value: 76.582");
 }
 
 #[when("I select the Basic tolerance method")]
@@ -192,6 +187,7 @@ fn when_select_basic_tolerance(world: &mut BddWorld) {
 #[then("the dimension value is previewed inside a rectangular frame")]
 fn then_previewed_in_basic_frame(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Edit Dimension");
+    wait_for_drawn_label(world, "76.6");
     capture_drawing_frame(world, "general-dim-basic-frame");
 }
 
@@ -203,16 +199,18 @@ fn when_select_reference_tolerance(world: &mut BddWorld) {
 #[then("the frame is replaced by parentheses around the value")]
 fn then_frame_replaced_by_parens(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Edit Dimension");
+    wait_for_drawn_label(world, "(76.6)");
     capture_drawing_frame(world, "general-dim-reference-parens");
 }
 
 #[then("the dialog closes and the parenthesized one-decimal value remains visible")]
 fn then_dialog_closes_paren_visible(world: &mut BddWorld) {
     assert_widget_absent(world, "Edit Dimension");
+    wait_for_drawn_label(world, "(76.6)");
     let dims = list_dimensions(world);
     assert!(
-        !dims.is_empty(),
-        "expected parenthesized dimension to remain visible, got {dims:?}"
+        dims.iter().any(|d| d.text == "(76.6)"),
+        "expected parenthesized dimension (76.6) to remain visible, got {dims:?}"
     );
     capture_drawing_frame(world, "general-dim-reference-committed");
 }

@@ -34,6 +34,8 @@ mod world_widgets;
 #[cfg(test)]
 mod a11y_tests;
 #[cfg(test)]
+mod binary_locator_tests;
+#[cfg(test)]
 mod report_tests;
 #[cfg(test)]
 mod unit_tests;

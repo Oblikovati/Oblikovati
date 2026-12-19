@@ -265,7 +265,14 @@ impl EditDimensionDialog {
             return;
         };
         let model_val = dim.model_value_in_style_units(style);
-        ui.text(format!("Model Value: {model_val:.3}"));
+        let model_label = format!("Model Value: {model_val:.3}");
+        ui.text(&model_label);
+        crate::accessibility::record_last_item(
+            ui,
+            crate::accessibility::GuiAccessibleRole::StaticText,
+            &model_label,
+            true,
+        );
 
         crate::accessibility::checkbox(
             ui,
