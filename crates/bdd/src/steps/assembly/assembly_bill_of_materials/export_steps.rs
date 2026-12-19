@@ -73,8 +73,7 @@ fn open_export_bom_toolbar(world: &mut BddWorld) {
 
 #[then("View to Export displays Parts Only")]
 fn view_to_export_displays_parts_only(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "View to Export");
-    let _ = wait_for_widget(world, "Parts Only");
+    super::displayed_values::assert_combo_displays(world, "View to Export", "Parts Only");
 }
 
 #[then("it offers Structured and Parts Only")]
@@ -152,8 +151,11 @@ fn bom_export_save_window_open(world: &mut BddWorld) {
 
 #[then("the selected file type is a spreadsheet workbook")]
 fn selected_file_type_spreadsheet(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Save as type");
-    let _ = wait_for_widget(world, "Spreadsheet Workbook");
+    super::displayed_values::assert_combo_displays(
+        world,
+        "Save as type",
+        "Spreadsheet Workbook (*.xlsx)",
+    );
 }
 
 #[then("Table Name displays \"BOM\"")]
@@ -235,8 +237,7 @@ fn spreadsheet_formatting_unchecked(world: &mut BddWorld) {
 
 #[then("Starting cell displays \"A1\"")]
 fn starting_cell_displays_a1(world: &mut BddWorld) {
-    let _ = wait_for_widget(world, "Starting cell");
-    let _ = wait_for_widget(world, "A1");
+    super::displayed_values::assert_exact_widget(world, "Starting cell: A1");
 }
 
 #[then("a Template field and browse control are available")]

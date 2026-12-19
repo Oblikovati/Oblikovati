@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for `features/assembly/assembly-bill-of-materials` (#4302).
 
 mod actions_steps;
+mod displayed_values;
 mod export_steps;
 mod views_steps;
 
