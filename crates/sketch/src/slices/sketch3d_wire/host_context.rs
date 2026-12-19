@@ -66,15 +66,20 @@ impl SpatialHostContext {
                 *normal,
             );
         }
+        ctx.add_include_refs(points, segments);
+        ctx
+    }
+
+    /// Register evaluated work points and axes/edges as `sketch3d.include` references.
+    fn add_include_refs(&mut self, points: &[RawPointEntry], segments: &[RawSegmentEntry]) {
         for (aliases, pos) in points {
-            ctx.includes
+            self.includes
                 .push((aliases.clone(), SpatialIncludeKind::Point(*pos)));
         }
         for (aliases, [a, b]) in segments {
-            ctx.includes
+            self.includes
                 .push((aliases.clone(), SpatialIncludeKind::Segment(*a, *b)));
         }
-        ctx
     }
 
     /// Register one evaluated solid body and its face normals/boundary segments for silhouette queries.
@@ -225,21 +230,12 @@ fn push_silhouette_curve(
     segments: Vec<[[f64; 3]; 2]>,
 ) -> Result<SketchEntityId, Error> {
     let cid = alloc_entity_id(ids)?;
-    let ordinal = recipe
-        .silhouette_curves
-        .iter()
-        .map(|c| c.ordinal)
-        .max()
-        .map_or(1, |m| m + 1);
-    let dir_label = format!(
-        "[{:.3}, {:.3}, {:.3}]",
-        view_dir[0], view_dir[1], view_dir[2]
-    );
+    let ordinal = next_silhouette_ordinal(recipe);
     recipe.silhouette_curves.push(SpatialSketchSilhouetteCurve {
         id: cid,
         ordinal,
         body_name: body_name.to_owned(),
-        direction_label: dir_label,
+        direction_label: silhouette_direction_label(view_dir),
         direction: view_dir,
         exclude_straight_faces: false,
         exclude_internal_faces: false,
@@ -248,6 +244,22 @@ fn push_silhouette_curve(
         construction: false,
     });
     Ok(cid)
+}
+
+fn next_silhouette_ordinal(recipe: &SpatialSketchRecipe) -> u64 {
+    recipe
+        .silhouette_curves
+        .iter()
+        .map(|c| c.ordinal)
+        .max()
+        .map_or(1, |m| m + 1)
+}
+
+fn silhouette_direction_label(view_dir: [f64; 3]) -> String {
+    format!(
+        "[{:.3}, {:.3}, {:.3}]",
+        view_dir[0], view_dir[1], view_dir[2]
+    )
 }
 
 pub(super) fn resolve_include_ref(

@@ -61,19 +61,9 @@ fn push_offset_line(
     shift: [f64; 3],
     construction: bool,
 ) -> Result<SketchEntityId, Error> {
-    let (a_id, b_id, l_id) = (
-        alloc_entity_id(ids)?,
-        alloc_entity_id(ids)?,
-        alloc_entity_id(ids)?,
-    );
-    recipe.points.push(SpatialSketchPoint {
-        id: a_id,
-        position: add3(p0, shift),
-    });
-    recipe.points.push(SpatialSketchPoint {
-        id: b_id,
-        position: add3(p1, shift),
-    });
+    let a_id = push_new_point(recipe, ids, add3(p0, shift))?;
+    let b_id = push_new_point(recipe, ids, add3(p1, shift))?;
+    let l_id = alloc_entity_id(ids)?;
     recipe.lines.push(SpatialSketchLine {
         id: l_id,
         endpoints: [a_id, b_id],
@@ -350,19 +340,9 @@ fn push_intersection_segment(
     pa: [f64; 3],
     pb: [f64; 3],
 ) -> Result<SketchEntityId, Error> {
-    let (p0, p1, cid) = (
-        alloc_entity_id(ids)?,
-        alloc_entity_id(ids)?,
-        alloc_entity_id(ids)?,
-    );
-    recipe.points.push(SpatialSketchPoint {
-        id: p0,
-        position: pa,
-    });
-    recipe.points.push(SpatialSketchPoint {
-        id: p1,
-        position: pb,
-    });
+    let p0 = push_new_point(recipe, ids, pa)?;
+    let p1 = push_new_point(recipe, ids, pb)?;
+    let cid = alloc_entity_id(ids)?;
     recipe
         .intersection_curves
         .push(SpatialSketchIntersectionCurve {

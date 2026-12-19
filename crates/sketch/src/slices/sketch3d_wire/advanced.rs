@@ -228,19 +228,9 @@ fn push_included_segment(
     source_edge_key: Vec<u8>,
     construction: bool,
 ) -> Result<u64, Error> {
-    let (p0, p1, cid) = (
-        alloc_entity_id(ids)?,
-        alloc_entity_id(ids)?,
-        alloc_entity_id(ids)?,
-    );
-    recipe.points.push(SpatialSketchPoint {
-        id: p0,
-        position: a,
-    });
-    recipe.points.push(SpatialSketchPoint {
-        id: p1,
-        position: b,
-    });
+    let p0 = push_new_point(recipe, ids, a)?;
+    let p1 = push_new_point(recipe, ids, b)?;
+    let cid = alloc_entity_id(ids)?;
     recipe.included_curves.push(SpatialSketchIncludedCurve {
         id: cid,
         endpoints: [p0, p1],

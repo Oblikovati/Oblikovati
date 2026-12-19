@@ -303,11 +303,8 @@ fn commit_helix(
     start_angle_radians: f64,
     request: &AddSketch3DEntityArgs,
 ) -> Result<AddSketch3DEntityResult, Error> {
-    let (origin_id, helix_id) = (alloc_entity_id(ids)?, alloc_entity_id(ids)?);
-    recipe.points.push(SpatialSketchPoint {
-        id: origin_id,
-        position: origin,
-    });
+    let origin_id = push_new_point(recipe, ids, origin)?;
+    let helix_id = alloc_entity_id(ids)?;
     recipe.helices.push(SpatialSketchHelix {
         id: helix_id,
         axis_start: origin,
@@ -446,19 +443,9 @@ fn commit_equation_curve(
     end_pos: [f64; 3],
     request: &AddSketch3DEntityArgs,
 ) -> Result<AddSketch3DEntityResult, Error> {
-    let (start_id, end_id, eq_id) = (
-        alloc_entity_id(ids)?,
-        alloc_entity_id(ids)?,
-        alloc_entity_id(ids)?,
-    );
-    recipe.points.push(SpatialSketchPoint {
-        id: start_id,
-        position: start_pos,
-    });
-    recipe.points.push(SpatialSketchPoint {
-        id: end_id,
-        position: end_pos,
-    });
+    let start_id = push_new_point(recipe, ids, start_pos)?;
+    let end_id = push_new_point(recipe, ids, end_pos)?;
+    let eq_id = alloc_entity_id(ids)?;
     recipe.equation_curves.push(SpatialSketchEquationCurve {
         id: eq_id,
         coordinate_system: cs,
