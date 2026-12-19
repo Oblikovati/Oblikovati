@@ -134,12 +134,7 @@ fn add_line_entity(
     pts: &[[f64; 2]],
     construction: bool,
 ) -> Result<Vec<u64>, Error> {
-    if pts.len() < 2 {
-        return Err(Error(format!(
-            "points len {}: expected at least 2 [x, y] points for kind \"line\"",
-            pts.len()
-        )));
-    }
+    require_min_points(pts, 2, "line")?;
     let ends = add_free_points(ctx, geom, &pts[..2])?;
     let line = alloc_entity(ctx.allocator)?;
     geom.add_line(line, [ends[0], ends[1]])
@@ -149,6 +144,16 @@ fn add_line_entity(
             .map_err(|e| Error(format!("line {}: set construction: {e}", line.0)))?;
     }
     Ok(vec![line.0])
+}
+
+fn require_min_points(pts: &[[f64; 2]], min: usize, kind: &str) -> Result<(), Error> {
+    if pts.len() < min {
+        return Err(Error(format!(
+            "points len {}: expected at least {min} [x, y] points for kind {kind:?}",
+            pts.len()
+        )));
+    }
+    Ok(())
 }
 
 /// Allocate one free sketch point per `[x, y]` in `pts`, in order; shared by every
@@ -320,18 +325,26 @@ fn project_all_refs(
     refs: &[String],
 ) -> Result<(Vec<u64>, bool), Error> {
     let mut geom = clone_geom(ctx, sk_id)?;
-    let mut created = Vec::new();
-    // `healthy` on the wire means every reference resolved to projected geometry; it is
-    // measured per reference here rather than assumed (PR #4374 review).
-    let mut every_ref_projected = true;
-    for r in refs {
-        let ids = projection_curves::project_single_ref(ctx, plane, &mut geom, r)?;
-        every_ref_projected &= !ids.is_empty();
-        created.extend(ids);
-    }
+    let result = collect_projected_refs(ctx, plane, &mut geom, refs)?;
     ctx.sketches
         .replace_geometry(sk_id, geom)
         .map_err(|e| Error(e.to_string()))?;
+    Ok(result)
+}
+
+fn collect_projected_refs(
+    ctx: &mut SketchWireContext<'_>,
+    plane: crate::sketch::SketchPlane,
+    geom: &mut Sketch2D,
+    refs: &[String],
+) -> Result<(Vec<u64>, bool), Error> {
+    let mut created = Vec::new();
+    let mut every_ref_projected = true;
+    for r in refs {
+        let ids = projection_curves::project_single_ref(ctx, plane, geom, r)?;
+        every_ref_projected &= !ids.is_empty();
+        created.extend(ids);
+    }
     Ok((created, every_ref_projected))
 }
 

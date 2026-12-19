@@ -123,6 +123,19 @@ pub(crate) fn then_file_picker_or_dialog_absent(world: &mut BddWorld) {
     super::shared_live::assert_widget_absent(world, "File name");
 }
 
+pub(crate) fn then_no_dialog_opens(world: &mut BddWorld) {
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let dialogs: Vec<&str> = nodes
+        .iter()
+        .filter(|n| n.role == "dialog")
+        .map(|n| n.name.as_str())
+        .collect();
+    assert!(
+        dialogs.is_empty(),
+        "expected no open dialog, got dialogs {dialogs:?}"
+    );
+}
+
 #[then("no sketch object is selected")]
 #[given("no sketch object is selected")]
 pub(crate) fn then_sketch3d_selection_empty(world: &mut BddWorld) {

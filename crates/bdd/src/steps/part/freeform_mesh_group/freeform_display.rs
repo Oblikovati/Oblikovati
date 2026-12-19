@@ -168,7 +168,7 @@ fn ff_toggle_translucent_then_additional_mesh_lines_visible(world: &mut BddWorld
 #[then("no dialog opens")]
 fn ff_toggle_translucent_then_no_dialog_opens(world: &mut BddWorld) {
     if world.is_sketch3d() {
-        return crate::steps::sketch3d::common_steps::then_file_picker_or_dialog_absent(world);
+        return crate::steps::sketch3d::common_steps::then_no_dialog_opens(world);
     }
     assert_panel_closed(world, "Edit Form");
 }
