@@ -254,6 +254,22 @@ pub(crate) fn wait_for_widget(world: &BddWorld, query: &str) -> A11yNode {
     }
 }
 
+/// Wait until any widget named in `queries` is exposed; panics naming every query when none
+/// appears, so a shared step can accept each scenario's own dialog without skipping the check.
+pub(crate) fn wait_for_any_widget(world: &BddWorld, queries: &[&str]) -> A11yNode {
+    let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
+    loop {
+        if let Some(node) = queries.iter().find_map(|q| world.find_widget(q).ok()) {
+            return node;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "none of the accessible widgets {queries:?} appeared within {WIDGET_WAIT_TIMEOUT:?}"
+        );
+        std::thread::sleep(WIDGET_POLL_INTERVAL);
+    }
+}
+
 pub(crate) fn wait_for_widget_enabled(world: &BddWorld, query: &str, expected: bool) -> A11yNode {
     let deadline = Instant::now() + WIDGET_WAIT_TIMEOUT;
     loop {
