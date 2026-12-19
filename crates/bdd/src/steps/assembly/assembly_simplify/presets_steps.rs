@@ -333,6 +333,17 @@ fn pick_overlapping_component_in_viewport(world: &mut BddWorld) {
 #[then("the assembly geometry is displayed in the viewport again")]
 #[then("the original assembly geometry is visible in the viewport")]
 fn assembly_geometry_visible(world: &mut BddWorld) {
+    let occurrences = crate::steps::assembly::helpers::list_occurrences(world);
+    let hidden: Vec<&str> = occurrences
+        .iter()
+        .filter(|o| !o.visible || o.suppressed)
+        .map(|o| o.name.as_str())
+        .collect();
+    assert!(
+        !occurrences.is_empty() && hidden.is_empty(),
+        "expected every assembly occurrence visible and unsuppressed, got {} occurrence(s) with hidden or suppressed {hidden:?}",
+        occurrences.len()
+    );
     capture_assembly_frame(world, "assembly-simplify-geometry-visible");
 }
 
