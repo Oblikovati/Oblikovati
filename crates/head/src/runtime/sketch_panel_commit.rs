@@ -5,6 +5,7 @@
 use super::{DesktopRuntime, sketch_panel_commit_adv as adv, sketch_panel_commit_ops as ops};
 use oblikovati_api::{client::Caller, wire::*};
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
+use oblikovati_foundation::{Dimension, UnitsOfMeasure};
 use oblikovati_gui::{SketchHudField, SketchPanelKind};
 use oblikovati_workspace::{DocumentFiles, WorkspaceHost};
 
@@ -454,43 +455,24 @@ pub(super) fn pick_mm(picks: &[[f64; 2]], idx: usize, fallback_mm: [f64; 2]) -> 
         .unwrap_or(fallback_mm)
 }
 
-fn parse_cm(raw: &str, fallback_cm: f64) -> f64 {
-    let t = raw.trim();
-    if t.is_empty() {
-        return fallback_cm;
-    }
-    let (num, scale) = parse_length_unit_scale(t);
-    num.trim().parse::<f64>().map_or(fallback_cm, |v| v * scale)
+/// Panel length field in cm; a bare number is millimetres (the default preferred unit).
+/// Suffix parsing is owned by the foundation unit registry (PR #4374 review).
+pub(super) fn parse_cm(raw: &str, fallback_cm: f64) -> f64 {
+    parse_working_quantity(raw, Dimension::Length).unwrap_or(fallback_cm)
 }
 
-fn parse_length_unit_scale(t: &str) -> (&str, f64) {
-    if let Some(v) = t.strip_suffix("mm") {
-        (v, 0.1)
-    } else if let Some(v) = t.strip_suffix("cm") {
-        (v, 1.0)
-    } else if let Some(v) = t.strip_suffix("in") {
-        (v, 2.54)
-    } else if let Some(v) = t.strip_suffix('m') {
-        (v, 100.0)
-    } else {
-        (t, 0.1)
+/// Panel angle field in radians; a bare number is radians, matching the sketch wire.
+pub(super) fn parse_rad(raw: &str, fallback_rad: f64) -> f64 {
+    if let Ok(radians) = raw.trim().parse::<f64>() {
+        return radians;
     }
+    parse_working_quantity(raw, Dimension::Angle).unwrap_or(fallback_rad)
 }
 
-fn parse_rad(raw: &str, fallback_rad: f64) -> f64 {
-    let t = raw.trim();
-    if t.is_empty() {
-        return fallback_rad;
-    }
-    if let Some(deg) = t.strip_suffix("deg") {
-        return deg
-            .trim()
-            .parse::<f64>()
-            .map_or(fallback_rad, f64::to_radians);
-    }
-    t.strip_suffix("rad")
-        .unwrap_or(t)
-        .trim()
-        .parse::<f64>()
-        .unwrap_or(fallback_rad)
+fn parse_working_quantity(raw: &str, dimension: Dimension) -> Option<f64> {
+    UnitsOfMeasure::default()
+        .parse(raw.trim(), dimension)
+        .ok()
+        .filter(|quantity| quantity.dimension == dimension)
+        .map(|quantity| quantity.value)
 }

@@ -58,3 +58,28 @@ fn sketch_geometry(h: &Harness, sk: i64) -> &Sketch2D {
         .unwrap_or_else(|| panic!("sketch index {sk}: expected a placed sketch"))
         .geometry()
 }
+
+/// The wire's length literals go through the foundation unit registry: a millimetre
+/// radius lands in centimetres and an angular suffix is refused with the literal.
+#[test]
+fn circle_radius_literal_uses_registry_units_and_refuses_angles() {
+    let mut h = Harness::new();
+    let sk = add_empty_test_sketch(&mut h, "UnitsSk", SketchPlane::xy());
+    let circle = |radius: &str| AddSketchEntityArgs {
+        sketch_index: sk,
+        kind: "circle".into(),
+        points: Some(vec![Some(vec![0.0, 0.0])]),
+        radius: radius.into(),
+        ..Default::default()
+    };
+    let _: AddSketchEntityResult = h.call(METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY, &circle("15 mm"));
+    let radius = sketch_geometry(&h, sk).circles()[0].radius;
+    // tol:spatial exact decimal conversion; the bound only absorbs one rounding step.
+    assert!((radius - 1.5).abs() < 1e-12, "got radius {radius}");
+    let err = call_raw_err(
+        &mut h,
+        METHOD_SKETCH_ADD_ASSOCIATIVE_ENTITY,
+        &circle("30 deg"),
+    );
+    assert!(err.contains("\"30 deg\""), "got {err:?}");
+}
