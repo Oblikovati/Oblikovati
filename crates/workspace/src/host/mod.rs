@@ -16,6 +16,8 @@ mod sketch_dimensions;
 mod sketch_drag;
 mod sketch_drag_policy;
 mod sketch_extra;
+#[cfg(test)]
+mod sketch_extra_tests;
 mod sketch_placement;
 mod sketch_queries;
 mod sketch_shapes;
