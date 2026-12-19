@@ -21,8 +21,9 @@ if [[ "${1-}" != --private-session ]]; then
             shift
             exec tools/with-xvfb.sh dbus-run-session -- "$script" --private-session x11 "$@"
             ;;
-        "") exec tools/with-xvfb.sh dbus-run-session -- "$script" --private-session x11 ;;
-        *) printf 'Usage: %s [--wayland] [-- command...]\n' "$0" >&2; exit 2 ;;
+        # The test command comes from `cargo xtask bdd run --compositor atspi`; a bare
+        # invocation has no pinned build or report directory, so it is refused.
+        *) printf 'Usage: %s [--wayland] -- command...\n' "$0" >&2; exit 2 ;;
     esac
 fi
 backend=$2
@@ -74,13 +75,10 @@ if [[ "$backend" == x11 ]]; then
     tint2 -c "$script_dir/frame_tint2rc" &
     children+=("$!")
     wait_for_desktop
-elif [[ "$#" -eq 0 ]]; then
-    export OBK_BDD_SCENARIO="${OBK_BDD_SCENARIO:-Display the application bar as the top of the main window}"
 fi
 
-if [[ "$#" -gt 0 ]]; then
-    "$@"
-else
-    export OBK_BDD_FEATURE=main-window-frame
-    cargo test --locked --offline -p oblikovati-head --lib application_scenarios_use_the_native_window -- --nocapture --test-threads=1
+if [[ "$#" -eq 0 ]]; then
+    printf 'Usage: %s [--wayland] -- command...\n' "$0" >&2
+    exit 2
 fi
+"$@"

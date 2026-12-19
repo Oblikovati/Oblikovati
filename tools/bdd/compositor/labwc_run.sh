@@ -76,9 +76,8 @@ fi
 if [[ "$#" -gt 0 ]]; then
     "$@"
 else
-    export OBK_BDD_AREA=application
-    export OBK_BDD_FEATURE="${OBK_BDD_FEATURE:-main-window-frame}"
-    export OBK_BDD_SCENARIO="${OBK_BDD_SCENARIO:-Keep the window Close action available to the desktop}"
-    cargo test --locked --offline -p oblikovati-head --lib application_scenarios_use_the_native_window -- \
-        --nocapture --test-threads=1
+    # The test command comes from `cargo xtask bdd run --compositor wayland-labwc`;
+    # a bare invocation has no pinned build or report directory, so refuse it.
+    printf '%s\n' 'labwc_run.sh: run through cargo xtask bdd run --compositor wayland-labwc' >&2
+    exit 2
 fi
