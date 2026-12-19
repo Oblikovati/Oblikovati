@@ -7,14 +7,21 @@ use std::{
     sync::OnceLock,
 };
 
-/// Locate and freshly build (once per test process) the `oblikovati` binary unless `OBK_BDD_BIN` is set.
+const EXPLICIT_BIN_ENV_VARS: [&str; 2] = ["OBK_BDD_BIN", "OBK_BDD_DESKTOP_BINARY"];
+
+/// Locate and freshly build (once per test process) the `oblikovati` binary unless
+/// `OBK_BDD_BIN` or `OBK_BDD_DESKTOP_BINARY` is set.
+///
+/// # Example
+///
+/// ```no_run
+/// let binary = oblikovati_bdd::resolve_oblikovati_binary()?;
+/// assert!(binary.is_file());
+/// # Ok::<(), String>(())
+/// ```
 pub fn resolve_oblikovati_binary() -> Result<PathBuf, String> {
-    if let Ok(explicit) = std::env::var("OBK_BDD_BIN") {
-        let path = PathBuf::from(&explicit);
-        return path
-            .is_file()
-            .then_some(path)
-            .ok_or_else(|| format!("OBK_BDD_BIN {explicit:?}: expected an existing file"));
+    if let Some(explicit) = resolve_explicit_binary(|var| std::env::var(var).ok()) {
+        return explicit;
     }
     if std::env::var_os("CI").is_some()
         && let Some(existing) = find_built_binary()
@@ -25,6 +32,24 @@ pub fn resolve_oblikovati_binary() -> Result<PathBuf, String> {
     find_built_binary().ok_or_else(|| {
         "oblikovati binary not found after building oblikovati-head --bin oblikovati".into()
     })
+}
+
+pub(crate) fn resolve_explicit_binary<F>(lookup: F) -> Option<Result<PathBuf, String>>
+where
+    F: Fn(&str) -> Option<String>,
+{
+    for var in EXPLICIT_BIN_ENV_VARS {
+        let Some(explicit) = lookup(var) else {
+            continue;
+        };
+        let path = PathBuf::from(&explicit);
+        return Some(
+            path.is_file()
+                .then_some(path)
+                .ok_or_else(|| format!("{var} {explicit:?}: expected an existing file")),
+        );
+    }
+    None
 }
 
 fn find_built_binary() -> Option<PathBuf> {

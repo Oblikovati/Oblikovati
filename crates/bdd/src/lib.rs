@@ -33,6 +33,8 @@ mod world_widgets;
 #[cfg(test)]
 mod a11y_tests;
 #[cfg(test)]
+mod binary_locator_tests;
+#[cfg(test)]
 mod report_tests;
 #[cfg(test)]
 mod unit_tests;
@@ -70,8 +72,7 @@ pub use world::{
 use cucumber::{
     World as _, WriterExt as _,
     gherkin::{Feature, Scenario},
-    writer,
-    writer::Stats,
+    writer::{self, Stats},
 };
 use std::{
     fs::File,
