@@ -206,5 +206,6 @@ fn value_matches(field: FieldBlueprint, value: &PanelValue) -> bool {
                 PanelValue::Expression(_) | PanelValue::Quantity(_)
             )
             | (FieldKind::Toggle(_), PanelValue::Toggle(_))
+            | (FieldKind::Text(..), PanelValue::Text(_))
     )
 }
