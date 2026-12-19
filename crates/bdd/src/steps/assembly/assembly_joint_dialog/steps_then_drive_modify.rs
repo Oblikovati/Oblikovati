@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Then step bindings for Joint Drive, Modify, Context Menu, Conflict, and Diagnose (#4302).
 
-use super::{assert_all_widgets_absent, latest_joint, wait_for_widget_cached as wait_for_widget};
+use super::{
+    assert_all_widgets_absent, latest_joint, steps_then::wait_until_cached_or_live,
+    wait_for_widget_cached as wait_for_widget,
+};
 use crate::world::BddWorld;
 use cucumber::then;
+use oblikovati_api::wire::JointInfo;
 
 fn assert_widget_absent(world: &BddWorld, query: &str) {
     assert_all_widgets_absent(world, &[query]);
@@ -15,14 +19,7 @@ fn assert_widget_absent(world: &BddWorld, query: &str) {
 fn then_joint_context_menu_flags(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
     let s = step.value.as_str();
     if s.contains("Drive is absent") {
-        wait_for_widget(world, "Edit");
-        assert!(world.find_widget("Drive").is_err(), "expected Drive absent");
-        if s.contains("Modify is disabled") {
-            assert!(
-                !wait_for_widget(world, "Modify").enabled,
-                "expected Modify disabled"
-            );
-        }
+        assert_menu_without_drive(world, s);
         return;
     }
     if s.contains("Suppress is checked in its context menu") {
@@ -39,7 +36,23 @@ fn then_joint_context_menu_flags(world: &mut BddWorld, step: &cucumber::gherkin:
         }
         return;
     }
-    let joint = latest_joint(world);
+    assert_joint_lock_protect_flags(&latest_joint(world), s);
+}
+
+/// Asserts the context menu for a non-drivable joint: Edit shown, Drive absent, Modify per step.
+fn assert_menu_without_drive(world: &BddWorld, s: &str) {
+    wait_for_widget(world, "Edit");
+    assert!(world.find_widget("Drive").is_err(), "expected Drive absent");
+    if s.contains("Modify is disabled") {
+        assert!(
+            !wait_for_widget(world, "Modify").enabled,
+            "expected Modify disabled"
+        );
+    }
+}
+
+/// Checks the joint's persisted Lock/Protect state against each phrase the step names.
+fn assert_joint_lock_protect_flags(joint: &JointInfo, s: &str) {
     if s.contains("Lock is checked")
         || s.contains("Lock remains checked")
         || (s.contains("lock marker") && !s.contains("removed"))
@@ -118,24 +131,35 @@ fn then_modify_toolbar_state(world: &mut BddWorld, step: &cucumber::gherkin::Ste
         return;
     }
     if s.contains("is disabled") {
-        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
-        while std::time::Instant::now() < deadline {
-            if let Ok(nodes) = world.query_widgets()
-                && crate::a11y::find_widget_by_name(&nodes, "Modify Joint").is_some()
-                && crate::a11y::find_widget_by_name(&nodes, "Accept").is_some_and(|n| !n.enabled)
-            {
-                return;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(40));
-        }
-        let found = super::wait_for_all_widgets(world, &["Modify Joint", "Accept"]);
-        assert!(!found[1].enabled, "expected Accept disabled");
+        assert_modify_accept_disabled(world);
     } else if s.contains("is enabled") {
         let found = super::wait_for_all_widgets(world, &["Modify Joint", "Accept"]);
         assert!(found[1].enabled, "expected Accept enabled");
     } else {
         wait_for_widget(world, "Modify Joint");
     }
+}
+
+/// Waits up to 600 ms for a disabled Accept, then asserts it on the cached widget lookup.
+fn assert_modify_accept_disabled(world: &BddWorld) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
+    while std::time::Instant::now() < deadline {
+        if modify_accept_disabled_now(world) {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(40));
+    }
+    let found = super::wait_for_all_widgets(world, &["Modify Joint", "Accept"]);
+    assert!(!found[1].enabled, "expected Accept disabled");
+}
+
+/// One live query: Modify Joint is open and its Accept control is disabled.
+fn modify_accept_disabled_now(world: &BddWorld) -> bool {
+    let Ok(nodes) = world.query_widgets() else {
+        return false;
+    };
+    crate::a11y::find_widget_by_name(&nodes, "Modify Joint").is_some()
+        && crate::a11y::find_widget_by_name(&nodes, "Accept").is_some_and(|n| !n.enabled)
 }
 
 #[then(
@@ -163,39 +187,33 @@ fn then_conflict_dialog_state(world: &mut BddWorld, step: &cucumber::gherkin::St
         super::assert_all_widgets_absent(world, &["Joint Conflict", "Assembly Solver Warning"]);
         return;
     }
-    let extra = if s.contains("Undo this operation") {
+    let extra = conflict_extra_option(s);
+    wait_until_cached_or_live(
+        world,
+        std::time::Duration::from_secs(3),
+        &format!("expected solve conflict dialog (extra={extra:?}) within 3s"),
+        |nodes| conflict_dialog_shown(nodes, extra),
+    );
+}
+
+/// The step-specific extra conflict option that must also be listed, if any.
+fn conflict_extra_option(s: &str) -> Option<&'static str> {
+    if s.contains("Undo this operation") {
         Some("Undo this operation")
     } else if s.contains("Undo this change to suppression status") {
         Some("Undo this change to suppression status")
     } else {
         None
-    };
-    let check = |nodes: &[crate::a11y::A11yNode]| {
-        let has_dlg = crate::a11y::find_widget_by_name(nodes, "Joint Conflict").is_some()
-            || crate::a11y::find_widget_by_name(nodes, "Assembly Solver Warning").is_some()
-            || crate::a11y::find_widget_by_name(nodes, "Edit the relationship").is_some();
-        let has_extra = extra.is_none_or(|e| crate::a11y::find_widget_by_name(nodes, e).is_some());
-        has_dlg && has_extra
-    };
-    if let Some(nodes) = super::a11y_cache::fresh_snapshot(world)
-        && check(&nodes)
-    {
-        return;
     }
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-    loop {
-        if let Ok(nodes) = world.query_widgets()
-            && check(&nodes)
-        {
-            super::a11y_cache::store(world, nodes);
-            return;
-        }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "expected solve conflict dialog (extra={extra:?}) within 3s"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(40));
-    }
+}
+
+/// A conflict/solver warning dialog is shown, with `extra` listed when one is required.
+fn conflict_dialog_shown(nodes: &[crate::a11y::A11yNode], extra: Option<&str>) -> bool {
+    let has_dlg = crate::a11y::find_widget_by_name(nodes, "Joint Conflict").is_some()
+        || crate::a11y::find_widget_by_name(nodes, "Assembly Solver Warning").is_some()
+        || crate::a11y::find_widget_by_name(nodes, "Edit the relationship").is_some();
+    let has_extra = extra.is_none_or(|e| crate::a11y::find_widget_by_name(nodes, e).is_some());
+    has_dlg && has_extra
 }
 
 #[then(

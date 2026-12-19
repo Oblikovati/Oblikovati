@@ -17,7 +17,7 @@ use oblikovati_api::{
     json::EmptyObject,
     wire::{
         ActivateDocumentArgs, AddFlushArgs, AssemblyConstraintInfo, AssemblyHealthResult,
-        ConstraintGeomRef, SaveDocumentArgs,
+        ConstraintGeomRef, DocumentInfo, SaveDocumentArgs,
     },
 };
 
@@ -176,34 +176,10 @@ pub(super) fn click_viewport_center(world: &mut BddWorld) {
 
 pub(super) fn create_ucs_in_staged_component(world: &mut BddWorld) {
     open_staged_assembly(world);
-    let docs = world
-        .client()
-        .expect("wire client")
-        .documents()
-        .list()
-        .expect("documents.list")
-        .documents
-        .unwrap_or_default();
-    let part = docs
-        .iter()
-        .find(|d| {
-            d.name.to_ascii_lowercase().contains(".opd") || d.type_.eq_ignore_ascii_case("part")
-        })
-        .unwrap_or_else(|| panic!("expected staged .opd component in {docs:?}"));
-    let asm = docs
-        .iter()
-        .find(|d| {
-            d.name.to_ascii_lowercase().contains(".oad") || d.type_.eq_ignore_ascii_case("assembly")
-        })
-        .unwrap_or_else(|| panic!("expected staged .oad assembly in {docs:?}"));
-    let part_id = part.id;
-    let asm_id = asm.id;
-    world
-        .client()
-        .expect("wire client")
-        .documents()
-        .activate(&ActivateDocumentArgs { id: part_id })
-        .expect("activate staged component");
+    let docs = list_documents(world);
+    let part_id = staged_document_id(&docs, ".opd", "part", "component");
+    let asm_id = staged_document_id(&docs, ".oad", "assembly", "assembly");
+    activate_document(world, part_id, "activate staged component");
     place_part_ucs_live(world);
     world
         .client()
@@ -211,64 +187,49 @@ pub(super) fn create_ucs_in_staged_component(world: &mut BddWorld) {
         .documents()
         .save(&SaveDocumentArgs { document: part_id })
         .expect("save staged component");
+    activate_document(world, asm_id, "reactivate staged assembly");
+    refresh_assembly_state(world);
+}
+
+/// Lists every open document over the wire.
+fn list_documents(world: &BddWorld) -> Vec<DocumentInfo> {
     world
         .client()
         .expect("wire client")
         .documents()
-        .activate(&ActivateDocumentArgs { id: asm_id })
-        .expect("reactivate staged assembly");
-    refresh_assembly_state(world);
+        .list()
+        .expect("documents.list")
+        .documents
+        .unwrap_or_default()
+}
+
+/// Finds the staged fixture document by file extension or document type; the UCS
+/// round-trip needs both the component and its owning assembly.
+fn staged_document_id(docs: &[DocumentInfo], ext: &str, type_: &str, label: &str) -> u64 {
+    docs.iter()
+        .find(|d| d.name.to_ascii_lowercase().contains(ext) || d.type_.eq_ignore_ascii_case(type_))
+        .unwrap_or_else(|| panic!("expected staged {ext} {label} in {docs:?}"))
+        .id
+}
+
+/// Activates one document over the wire, panicking with the caller's step context.
+fn activate_document(world: &mut BddWorld, id: u64, context: &str) {
+    world
+        .client()
+        .expect("wire client")
+        .documents()
+        .activate(&ActivateDocumentArgs { id })
+        .expect(context);
 }
 
 fn place_part_ucs_live(world: &mut BddWorld) {
     if world.find_widget("UCS1").is_ok() {
         return;
     }
-    world
-        .client()
-        .expect("wire client")
-        .commands()
-        .execute(&oblikovati_api::wire::ExecuteCommandArgs {
-            id: "View.ZoomAll".into(),
-        })
-        .unwrap_or_else(|e| panic!("View.ZoomAll before the UCS pick failed: {e}"));
-    if world.find_widget("UCS").is_err() && world.find_widget("Work Features").is_ok() {
-        click_widget_live(world, "Work Features");
-        std::thread::sleep(std::time::Duration::from_millis(100));
-    }
-    click_widget_live(world, "UCS");
-    wait_for_widget(world, "Select origin vertex for UCS");
-    let win = world
-        .shell
-        .os_window
-        .as_ref()
-        .expect("live OS window bounds")
-        .bounds;
-    let vx = win[0].saturating_add(win[2] * 2 / 3);
-    let vy = win[1].saturating_add(win[3] / 2);
-    'pick: for radius in [0i16, 20, 40, 65, 90, 120, 155, 190] {
-        for (dx, dy) in [
-            (0, 0),
-            (radius, 0),
-            (-radius, 0),
-            (0, radius),
-            (0, -radius),
-            (radius, radius),
-            (-radius, -radius),
-            (radius, -radius),
-            (-radius, radius),
-        ] {
-            let pt = [vx.saturating_add(dx), vy.saturating_add(dy)];
-            world.click_at(pt).expect("pick UCS origin vertex");
-            std::thread::sleep(std::time::Duration::from_millis(35));
-            if world.find_widget("Specify X-axis").is_ok() {
-                break 'pick;
-            }
-            if radius == 0 {
-                break;
-            }
-        }
-    }
+    zoom_all_before_ucs_pick(world);
+    open_ucs_command(world);
+    let (vx, vy) = ucs_pick_anchor(world);
+    pick_ucs_origin_vertex(world, vx, vy);
     world
         .click_at([vx.saturating_add(60), vy])
         .expect("pick UCS X axis");
@@ -277,6 +238,81 @@ fn place_part_ucs_live(world: &mut BddWorld) {
         .click_at([vx, vy.saturating_sub(60)])
         .expect("pick UCS Y axis");
     wait_for_widget(world, "UCS1");
+}
+
+/// Viewport anchor (2/3 across, half down the window) the UCS picks are made around.
+fn ucs_pick_anchor(world: &BddWorld) -> (i16, i16) {
+    let win = world
+        .shell
+        .os_window
+        .as_ref()
+        .expect("live OS window bounds")
+        .bounds;
+    let vx = win[0].saturating_add(win[2] * 2 / 3);
+    let vy = win[1].saturating_add(win[3] / 2);
+    (vx, vy)
+}
+
+/// Frames the whole part so the origin-vertex search below hits visible geometry.
+fn zoom_all_before_ucs_pick(world: &mut BddWorld) {
+    world
+        .client()
+        .expect("wire client")
+        .commands()
+        .execute(&oblikovati_api::wire::ExecuteCommandArgs {
+            id: "View.ZoomAll".into(),
+        })
+        .unwrap_or_else(|e| panic!("View.ZoomAll before the UCS pick failed: {e}"));
+}
+
+/// Starts the UCS command, expanding the Work Features group first when it hides the button.
+fn open_ucs_command(world: &mut BddWorld) {
+    if world.find_widget("UCS").is_err() && world.find_widget("Work Features").is_ok() {
+        click_widget_live(world, "Work Features");
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    click_widget_live(world, "UCS");
+    wait_for_widget(world, "Select origin vertex for UCS");
+}
+
+/// Searches growing rings around the viewport anchor until a click lands on a vertex.
+fn pick_ucs_origin_vertex(world: &mut BddWorld, vx: i16, vy: i16) {
+    for radius in [0i16, 20, 40, 65, 90, 120, 155, 190] {
+        if pick_ucs_origin_on_ring(world, vx, vy, radius) {
+            return;
+        }
+    }
+}
+
+/// Clicks each probe of one ring; true once the command advances to the X-axis prompt.
+fn pick_ucs_origin_on_ring(world: &mut BddWorld, vx: i16, vy: i16, radius: i16) -> bool {
+    for (dx, dy) in ucs_ring_offsets(radius) {
+        let pt = [vx.saturating_add(dx), vy.saturating_add(dy)];
+        world.click_at(pt).expect("pick UCS origin vertex");
+        std::thread::sleep(std::time::Duration::from_millis(35));
+        if world.find_widget("Specify X-axis").is_ok() {
+            return true;
+        }
+        if radius == 0 {
+            return false;
+        }
+    }
+    false
+}
+
+/// The nine probe offsets (centre, axes, diagonals) of one search ring.
+fn ucs_ring_offsets(radius: i16) -> [(i16, i16); 9] {
+    [
+        (0, 0),
+        (radius, 0),
+        (-radius, 0),
+        (0, radius),
+        (0, -radius),
+        (radius, radius),
+        (-radius, -radius),
+        (radius, -radius),
+        (-radius, radius),
+    ]
 }
 
 pub(super) fn click_assembly_ucs(world: &mut BddWorld) {
@@ -294,46 +330,70 @@ fn find_ucs_after_occurrence(world: &BddWorld, occ_name: &str) -> Option<[i16; 4
 }
 
 pub(super) fn click_occurrence_ucs(world: &mut BddWorld, occ_name: &str) {
-    if find_ucs_after_occurrence(world, occ_name).is_none() {
-        let occ = wait_for_widget(world, occ_name);
-        let b = occ.bounds.expect("occurrence bounds");
-        let arrow = [b[0].saturating_add(8), b[1].saturating_add(b[3] / 2)];
-        world.click_at(arrow).expect("expand occurrence row");
-        std::thread::sleep(std::time::Duration::from_millis(100));
-    }
+    expand_occurrence_row_if_needed(world, occ_name);
     let mut collapsed_rels = false;
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
     loop {
-        if let Some(b) = find_ucs_after_occurrence(world, occ_name) {
-            let win_bottom = world
-                .shell
-                .os_window
-                .as_ref()
-                .map(|w| w.bounds[1].saturating_add(w.bounds[3]))
-                .unwrap_or(768);
-            if !collapsed_rels && b[1].saturating_add(b[3]) > win_bottom.saturating_sub(24) {
-                collapsed_rels = true;
-                if let Ok(rel) = world.find_widget("Relationships")
-                    && let Some(rb) = rel.bounds
-                {
-                    let arrow = [rb[0].saturating_add(8), rb[1].saturating_add(rb[3] / 2)];
-                    world
-                        .click_at(arrow)
-                        .expect("click Relationships collapse arrow");
-                    std::thread::sleep(std::time::Duration::from_millis(80));
-                }
-                continue;
-            }
-            let pt = [b[0].saturating_add(b[2] / 2), b[1].saturating_add(b[3] / 2)];
-            world.click_at(pt).expect("click occurrence UCS1 row");
-            return;
+        let Some(b) = find_ucs_after_occurrence(world, occ_name) else {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "expected UCS1 under occurrence {occ_name:?}"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            continue;
+        };
+        if !collapsed_rels && ucs_row_near_window_bottom(world, b) {
+            collapsed_rels = true;
+            collapse_relationships_branch(world);
+            continue;
         }
-        assert!(
-            std::time::Instant::now() < deadline,
-            "expected UCS1 under occurrence {occ_name:?}"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(50));
+        click_occurrence_ucs_row(world, b);
+        return;
     }
+}
+
+/// Clicks the centre of the located occurrence UCS1 row.
+fn click_occurrence_ucs_row(world: &mut BddWorld, b: [i16; 4]) {
+    let pt = [b[0].saturating_add(b[2] / 2), b[1].saturating_add(b[3] / 2)];
+    world.click_at(pt).expect("click occurrence UCS1 row");
+}
+
+/// Expands the occurrence row when its UCS1 child is not yet listed in the browser.
+fn expand_occurrence_row_if_needed(world: &mut BddWorld, occ_name: &str) {
+    if find_ucs_after_occurrence(world, occ_name).is_some() {
+        return;
+    }
+    let occ = wait_for_widget(world, occ_name);
+    let b = occ.bounds.expect("occurrence bounds");
+    let arrow = [b[0].saturating_add(8), b[1].saturating_add(b[3] / 2)];
+    world.click_at(arrow).expect("expand occurrence row");
+    std::thread::sleep(std::time::Duration::from_millis(100));
+}
+
+/// True when the UCS1 row is clipped by (or within 24 px of) the window bottom.
+fn ucs_row_near_window_bottom(world: &BddWorld, b: [i16; 4]) -> bool {
+    let win_bottom = world
+        .shell
+        .os_window
+        .as_ref()
+        .map(|w| w.bounds[1].saturating_add(w.bounds[3]))
+        .unwrap_or(768);
+    b[1].saturating_add(b[3]) > win_bottom.saturating_sub(24)
+}
+
+/// Collapses the Relationships branch so the occurrence UCS row scrolls into view.
+fn collapse_relationships_branch(world: &mut BddWorld) {
+    let Ok(rel) = world.find_widget("Relationships") else {
+        return;
+    };
+    let Some(rb) = rel.bounds else {
+        return;
+    };
+    let arrow = [rb[0].saturating_add(8), rb[1].saturating_add(rb[3] / 2)];
+    world
+        .click_at(arrow)
+        .expect("click Relationships collapse arrow");
+    std::thread::sleep(std::time::Duration::from_millis(80));
 }
 
 pub(super) fn wait_browser_flushes_at_least(world: &BddWorld, min_count: usize) -> usize {

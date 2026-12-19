@@ -11,6 +11,7 @@ mod steps_then_viewport;
 mod steps_when;
 mod steps_when_drive_modify;
 mod steps_when_extra;
+mod steps_when_origin_pick;
 
 use a11y_cache::{
     assert_all_absent_cached as assert_all_widgets_absent, invalidate as invalidate_a11y_cache,
