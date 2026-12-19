@@ -5,7 +5,9 @@ use crate::{
     areas::{BddArea, discover_features, resolve_feature_path},
     driver::{LaunchMode, await_automation_addr, effective_child_env},
     input::{InputChannelProvenance, InputProvenanceLedger},
-    snapshot::{resolve_root_with, validate_gate_filters, verify_required},
+    snapshot::{
+        pinned_fixture_path_with, resolve_root_with, validate_gate_filters, verify_required,
+    },
     wait::pump_until,
 };
 use std::{io::Cursor, path::Path, time::Duration};
@@ -358,4 +360,16 @@ fn source_revision_captures_real_git_state_and_matches_evidence_schema() {
             dirty: None,
         }
     );
+}
+
+#[test]
+fn strict_pinned_runs_refuse_the_bundled_fixture_fallback() {
+    let root = tempfile::tempdir().expect("temp snapshot root");
+    let relative = "features/sketch3d/shared-tool-lifecycle/crowded-corner-pick.opd";
+    let bundled = pinned_fixture_path_with(root.path(), relative, false)
+        .expect("diagnostic runs may use the bundled fixture");
+    assert!(bundled.ends_with("sketch3d/shared-tool-lifecycle/crowded-corner-pick.opd"));
+    let err = pinned_fixture_path_with(root.path(), relative, true)
+        .expect_err("strict pinned runs must not use the bundled fixture");
+    assert!(err.contains(relative), "{err}");
 }

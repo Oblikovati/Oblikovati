@@ -42,16 +42,43 @@ pub fn resolve_root_with(explicit: Option<OsString>, strict: bool) -> Result<Pat
 }
 
 /// Resolve a fixture file inside the verified pinned `MCAD-Scenarios` checkout.
+///
+/// Outside strict `OBK_BDD_REQUIRE_PINNED=1` runs a fixture missing from the snapshot falls
+/// back to the repository's `test-utilities/fixtures`; strict runs never do, because such a
+/// fixture is not pinned acceptance evidence.
+///
+/// # Example
+/// ```no_run
+/// let root = std::path::Path::new("/tmp/mcad-scenarios");
+/// let _ = oblikovati_bdd::snapshot::pinned_fixture_path(root, "fixtures/cad/blank-metric-part.opd");
+/// ```
 pub fn pinned_fixture_path(root: &Path, relative: &str) -> Result<PathBuf, String> {
+    pinned_fixture_path_with(root, relative, is_strict_pinned())
+}
+
+/// [`pinned_fixture_path`] with an explicit strictness flag (unit-testable entry point).
+///
+/// # Example
+/// ```
+/// let root = std::path::Path::new("/nonexistent-root");
+/// let err = oblikovati_bdd::snapshot::pinned_fixture_path_with(root, "missing.opd", true).unwrap_err();
+/// assert!(err.contains("missing.opd"));
+/// ```
+pub fn pinned_fixture_path_with(
+    root: &Path,
+    relative: &str,
+    strict: bool,
+) -> Result<PathBuf, String> {
     let path = root.join(relative);
     if path.is_file() {
         return Ok(path);
     }
-    if let Some(bundled) = bundled_fixture_fallback(relative) {
+    if !strict && let Some(bundled) = bundled_fixture_fallback(relative) {
         return Ok(bundled);
     }
     Err(format!(
-        "pinned fixture {relative:?}: missing at {}",
+        "pinned fixture {relative:?}: missing at {} (strict pinned run: {strict}; expected the \
+         file inside the pinned MCAD-Scenarios snapshot)",
         path.display()
     ))
 }
