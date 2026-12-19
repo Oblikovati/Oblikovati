@@ -24,6 +24,9 @@ pub struct ShellBddState {
     pub body_properties_requested: bool,
     pub body_properties_open: bool,
     pub isolated_profile: bool,
+    /// Object visibility read from the live host just before a checklist toggle, so
+    /// "remains unchanged" steps compare against observed state, not a guess.
+    pub object_visibility_before_toggle: Option<oblikovati_api::wire::ObjectVisibilityView>,
 }
 
 /// 2D and 3D sketch authoring state tracked across sketch BDD steps.

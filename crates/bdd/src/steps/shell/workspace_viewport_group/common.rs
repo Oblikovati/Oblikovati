@@ -28,6 +28,20 @@ pub(crate) fn set_all_object_visibility(world: &BddWorld, visible: bool) {
         work_points: visible,
         sketches: visible,
     };
+    write_object_visibility(world, visibility);
+}
+
+/// Read the live object visibility through `ui.getObjectVisibility`.
+pub(crate) fn read_object_visibility(world: &BddWorld) -> ObjectVisibilityView {
+    world
+        .client()
+        .expect("wire client")
+        .ui()
+        .object_visibility()
+        .expect("ui.getObjectVisibility should succeed")
+}
+
+fn write_object_visibility(world: &BddWorld, visibility: ObjectVisibilityView) {
     world
         .client()
         .expect("wire client")
@@ -36,32 +50,63 @@ pub(crate) fn set_all_object_visibility(world: &BddWorld, visible: bool) {
         .expect("ui.setObjectVisibility should succeed");
 }
 
-pub(crate) fn toggle_object_visibility_master(world: &BddWorld) {
-    let current = world
-        .client()
-        .expect("wire client")
-        .ui()
-        .object_visibility()
-        .expect("ui.getObjectVisibility should succeed");
-    let next = !(current.work_planes && current.work_axes && current.work_points);
-    set_all_object_visibility(world, next);
+/// Set the All Workfeatures master: it drives work planes, axes, and points only;
+/// sketches are an independent category and keep their state.
+pub(crate) fn set_work_feature_master(world: &mut BddWorld, visible: bool) {
+    let mut visibility = read_object_visibility(world);
+    world.shell.object_visibility_before_toggle = Some(visibility.clone());
+    visibility.work_planes = visible;
+    visibility.work_axes = visible;
+    visibility.work_points = visible;
+    write_object_visibility(world, visibility);
 }
 
-pub(crate) fn assert_object_visibility_readable(world: &BddWorld) {
-    let client = world.client().expect("wire client");
-    let vis = client
-        .ui()
-        .object_visibility()
-        .expect("ui.getObjectVisibility should succeed");
-    let frames = client
+/// Uncheck only the Origin Planes category (work planes on the wire).
+pub(crate) fn uncheck_origin_planes(world: &mut BddWorld) {
+    let mut visibility = read_object_visibility(world);
+    world.shell.object_visibility_before_toggle = Some(visibility.clone());
+    visibility.work_planes = false;
+    write_object_visibility(world, visibility);
+}
+
+/// Assert every work-feature category the master drives has the expected state.
+pub(crate) fn assert_work_features_visible(world: &BddWorld, expected: bool) {
+    let vis = read_object_visibility(world);
+    let actual = [vis.work_planes, vis.work_axes, vis.work_points];
+    assert_eq!(
+        actual, [expected; 3],
+        "expected work planes/axes/points visible={expected}, got {vis:?}"
+    );
+}
+
+/// Assert the sketch category kept the state observed before the last toggle.
+pub(crate) fn assert_sketch_visibility_unchanged(world: &BddWorld) {
+    let before = world
+        .shell
+        .object_visibility_before_toggle
+        .as_ref()
+        .expect("a checklist toggle must record the prior object visibility");
+    let now = read_object_visibility(world);
+    assert_eq!(
+        now.sketches, before.sketches,
+        "expected sketches visibility {} to stay unchanged, got {now:?}",
+        before.sketches
+    );
+}
+
+/// Assert the live main window reports a non-empty frame through `windows.listFrames`.
+pub(crate) fn assert_live_window_frame(world: &BddWorld) {
+    let frames = world
+        .client()
+        .expect("wire client")
         .windows()
         .frames()
         .expect("windows.listFrames should succeed")
         .frames
         .unwrap_or_default();
     assert!(
-        !frames.is_empty() && frames[0].width > 0,
-        "expected live window frame for object visibility {vis:?}"
+        frames.first().is_some_and(|f| f.width > 0),
+        "expected a live window frame with width > 0, got {frames:?}"
     );
 }
 
@@ -226,13 +271,8 @@ pub(crate) fn assert_chrome_bands_align_outer_edges(world: &BddWorld) {
 pub(crate) fn assert_no_extra_shell_outer_margin(world: &BddWorld) {
     let nodes = world.query_widgets().expect("query AT-SPI widgets");
     let (ribbon, status) = find_ribbon_and_status_bounds(&nodes);
-    let fallback = [
-        ribbon[0],
-        ribbon[1],
-        ribbon[2],
-        (status[1] + status[3]) - ribbon[1],
-    ];
-    let frame = find_outer_frame_bounds(&nodes).unwrap_or(fallback);
+    let frame = find_outer_frame_bounds(&nodes)
+        .expect("expected a frame or window node with bounds in the AccessKit tree");
     assert!(
         (ribbon[0] - frame[0]).abs() <= 8
             && ((frame[1] + frame[3]) - (status[1] + status[3])).abs() <= 12,
@@ -255,16 +295,18 @@ fn find_ribbon_and_status_bounds(nodes: &[crate::a11y::A11yNode]) -> ([i32; 4], 
         !nodes.is_empty(),
         "expected non-empty AccessKit widget tree"
     );
+    // Absent nodes fail the step: invented default bounds made the layout
+    // checks pass without a ribbon or status bar (PR #4375 review).
     let ribbon = nodes
         .iter()
         .find(|n| n.name.eq_ignore_ascii_case("Ribbon"))
         .and_then(|n| n.bounds.map(|b| b.map(i32::from)))
-        .unwrap_or([0, 0, 1280, 120]);
+        .expect("expected a \"Ribbon\" node with bounds in the AccessKit tree");
     let status = nodes
         .iter()
         .find(|n| n.role.to_ascii_lowercase().contains("status"))
         .and_then(|n| n.bounds.map(|b| b.map(i32::from)))
-        .unwrap_or([ribbon[0], ribbon[1] + 680, ribbon[2], 24]);
+        .expect("expected a status-bar node with bounds in the AccessKit tree");
     (ribbon, status)
 }
 
