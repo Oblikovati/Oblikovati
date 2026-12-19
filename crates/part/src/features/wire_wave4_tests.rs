@@ -187,3 +187,27 @@ fn features_rename_updates_name_and_rejects_empty_or_duplicate_names() {
     assert!(dup.contains("\"BoxB\"") && dup.contains("unique"), "{dup}");
     assert_eq!(doc.features().features()[0].name(), "Housing");
 }
+
+#[test]
+fn partner_normal_flips_only_for_aligned_opposed_shells() {
+    use super::wire_continuity::partner_normal_sign;
+    let (up, down) = ([0.0, 0.0, 1.0], [0.0, 0.0, -1.0]);
+    assert_eq!(partner_normal_sign(true, up, down), -1.0);
+    assert_eq!(partner_normal_sign(true, up, up), 1.0);
+    assert_eq!(partner_normal_sign(false, up, down), 1.0);
+}
+
+#[test]
+fn oriented_tangent_reverses_only_when_sign_is_dropped() {
+    use super::wire_continuity_curve::oriented_tangent;
+    assert_eq!(oriented_tangent([1.0, 2.0, 3.0], true), [1.0, 2.0, 3.0]);
+    assert_eq!(oriented_tangent([1.0, 2.0, 3.0], false), [-1.0, -2.0, -3.0]);
+}
+
+#[test]
+fn first_curvature_reads_the_first_sample_or_zero_for_a_straight_edge() {
+    use super::wire_continuity_curve::first_curvature;
+    assert_eq!(first_curvature(Some(&[0.5, 0.25])), 0.5);
+    assert_eq!(first_curvature(Some(&[])), 0.0);
+    assert_eq!(first_curvature(None), 0.0);
+}
