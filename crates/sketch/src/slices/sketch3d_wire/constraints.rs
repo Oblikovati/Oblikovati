@@ -296,26 +296,41 @@ fn push_spline_relation(
     smooth: bool,
 ) -> Result<(), Error> {
     let (spline, connected_curve) = order_spline_pair(recipe, a, b)?;
+    let relation = (id, spline, connected_curve);
     if smooth {
-        recipe
-            .smooth_constraints
-            .push(SpatialSketchSmoothConstraint {
-                id,
-                spline,
-                connected_curve,
-                hidden: false,
-            });
+        push_smooth_relation(recipe, relation);
     } else {
-        recipe
-            .tangent_constraints
-            .push(SpatialSketchTangentConstraint {
-                id,
-                spline,
-                connected_curve,
-                hidden: false,
-            });
+        push_tangent_relation(recipe, relation);
     }
     Ok(())
+}
+
+fn push_smooth_relation(
+    recipe: &mut SpatialSketchRecipe,
+    (id, spline, connected_curve): (SketchEntityId, SketchEntityId, SketchEntityId),
+) {
+    recipe
+        .smooth_constraints
+        .push(SpatialSketchSmoothConstraint {
+            id,
+            spline,
+            connected_curve,
+            hidden: false,
+        });
+}
+
+fn push_tangent_relation(
+    recipe: &mut SpatialSketchRecipe,
+    (id, spline, connected_curve): (SketchEntityId, SketchEntityId, SketchEntityId),
+) {
+    recipe
+        .tangent_constraints
+        .push(SpatialSketchTangentConstraint {
+            id,
+            spline,
+            connected_curve,
+            hidden: false,
+        });
 }
 
 fn push_axis(

@@ -50,11 +50,9 @@ fn ensure_layout_occurrence_present(world: &mut BddWorld) {
     );
 }
 
-#[given("an unsaved empty metric assembly is active in the MCAD Software")]
-fn unsaved_empty_metric_assembly_active(world: &mut BddWorld) {
-    world
-        .launch_app(&[])
-        .expect("launch live oblikovati window");
+/// Creates an empty "Assembly1" over the wire and tracks it as the active document;
+/// `failure` is the panic message when `documents.create` fails.
+pub(super) fn create_active_wire_assembly(world: &mut BddWorld, failure: &str) {
     record_wire(world, "documents.create");
     let info = world
         .client()
@@ -65,11 +63,19 @@ fn unsaved_empty_metric_assembly_active(world: &mut BddWorld) {
             name: "Assembly1".into(),
             sub_type: String::new(),
         })
-        .expect("documents.create empty assembly should succeed");
+        .expect(failure);
     world.shell.active_document_id = Some(info.id);
     world.shell.active_document_name = Some(info.name.clone());
     world.shell.open_documents.push((info.name, info.id));
     refresh_assembly_state(world);
+}
+
+#[given("an unsaved empty metric assembly is active in the MCAD Software")]
+fn unsaved_empty_metric_assembly_active(world: &mut BddWorld) {
+    world
+        .launch_app(&[])
+        .expect("launch live oblikovati window");
+    create_active_wire_assembly(world, "documents.create empty assembly should succeed");
     assert!(
         list_occurrences(world).is_empty(),
         "expected empty assembly to start with 0 occurrences"

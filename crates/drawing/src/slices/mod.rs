@@ -11,6 +11,8 @@ mod wire_annotations_markup;
 mod wire_derived_views;
 mod wire_dimensions;
 mod wire_dimensions_ext;
+#[cfg(test)]
+mod wire_dimensions_ext_tests;
 mod wire_dimensions_fmt;
 mod wire_dxf;
 mod wire_sheet_formats;

@@ -111,7 +111,7 @@ pub use trim::{SpatialLineTrimOutcome, plan_line_trim, segment_segment_intersect
 mod transform;
 pub use transform::{SpatialTransformFrame, SpatialTransformSpec, transform_point_3d};
 #[path = "spatial_sketch_solve.rs"]
-mod solve;
+pub(crate) mod solve;
 pub(crate) use solve::solve_spatial_recipe;
 #[path = "spatial_sketch_builders.rs"]
 mod builders;

@@ -53,33 +53,43 @@ fn workspace_host_drives_sketch3d_round_trip_on_active_part() {
     let created = call_json(&host, METHOD_SKETCH3_D_CREATE, json!({"name": "Guide3D"}));
     assert_eq!(created["sketchIndex"], 0);
 
+    let line_id = add_constrained_dimensioned_line(&host);
+
+    let ents = call_json(&host, METHOD_SKETCH3_D_ENTITIES, json!({"sketchIndex": 0}));
+    assert_eq!(ents["entities"].as_array().expect("entities").len(), 3);
+    assert!(line_id > 0);
+
+    let listed = call_json(&host, METHOD_SKETCH3_D_LIST, json!({}));
+    assert_eq!(listed["sketches"][0]["name"], "Guide3D");
+}
+
+/// Add a 10 mm line on sketch 0, constrain it parallel to X, and dimension it to 120 mm.
+fn add_constrained_dimensioned_line(host: &WorkspaceHost<'_, MemoryDocumentFiles>) -> u64 {
     let line = call_json(
-        &host,
+        host,
         METHOD_SKETCH3_D_ADD_ENTITY,
         json!({
             "sketchIndex": 0, "kind": "line", "points": [[0.0, 0.0, 0.0], [10.0, 0.0, 0.0]]
         }),
     );
     let line_id = line["entityId"].as_u64().expect("line id");
-
     let _ = call_json(
-        &host,
+        host,
         METHOD_SKETCH3_D_ADD_CONSTRAINT,
         json!({
             "sketchIndex": 0, "kind": "parallelToXAxis", "entities": [line_id]
         }),
     );
+    dimension_line_to_120_mm(host, line_id);
+    line_id
+}
+
+fn dimension_line_to_120_mm(host: &WorkspaceHost<'_, MemoryDocumentFiles>, line_id: u64) {
     let _ = call_json(
-        &host,
+        host,
         METHOD_SKETCH3_D_ADD_DIMENSION,
         json!({
             "sketchIndex": 0, "kind": "lineLength", "entities": [line_id], "expression": "120 mm"
         }),
     );
-
-    let ents = call_json(&host, METHOD_SKETCH3_D_ENTITIES, json!({"sketchIndex": 0}));
-    assert_eq!(ents["entities"].as_array().expect("entities").len(), 3);
-
-    let listed = call_json(&host, METHOD_SKETCH3_D_LIST, json!({}));
-    assert_eq!(listed["sketches"][0]["name"], "Guide3D");
 }

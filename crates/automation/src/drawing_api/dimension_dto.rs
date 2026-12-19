@@ -100,8 +100,8 @@ fn format_wire_text(
             s.linear_unit.from_mm(dim.model_value_mm)
         });
         let unit_suffix = style
-            .filter(|s| s.unit_string && type_str != "angular")
-            .map(|s| format!(" {}", s.linear_unit.suffix()))
+            .filter(|_| type_str != "angular")
+            .map(DrawingDimensionStyle::unit_string_suffix)
             .unwrap_or_default();
         let base = match type_str {
             "angular" => format!("{:.2}°", dim.value_deg),

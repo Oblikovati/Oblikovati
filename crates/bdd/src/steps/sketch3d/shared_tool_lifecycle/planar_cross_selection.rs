@@ -47,20 +47,28 @@ fn first_2d_sketch_point_pair(world: &BddWorld, sid: i64) -> Option<(u64, u64)> 
     (pts.len() >= 2).then(|| (pts[0], pts[1]))
 }
 
+fn add_2d_point(world: &BddWorld, sid: i64, pt: Vec<f64>) {
+    world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .add_entity(&oblikovati_api::wire::AddSketchEntityArgs {
+            sketch_index: sid,
+            kind: "point".into(),
+            points: Some(vec![Some(pt.clone())]),
+            ..Default::default()
+        })
+        .unwrap_or_else(|e| panic!("sketch.addEntity(point {pt:?}) in 2D sketch {sid}: {e}"));
+}
+
 fn add_2d_distance_dim(world: &BddWorld, sid: i64, expr: &str) {
-    let client = world.client().expect("wire client");
     for pt in [vec![0.0, 0.0], vec![4.0, 0.0]] {
-        let _ = client
-            .sketch()
-            .add_entity(&oblikovati_api::wire::AddSketchEntityArgs {
-                sketch_index: sid,
-                kind: "point".into(),
-                points: Some(vec![Some(pt)]),
-                ..Default::default()
-            });
+        add_2d_point(world, sid, pt);
     }
     let (p0, p1) = first_2d_sketch_point_pair(world, sid).expect("2D line endpoint pair");
-    client
+    world
+        .client()
+        .expect("wire client")
         .dimension()
         .add(&AddDimensionArgs {
             sketch_index: sid,

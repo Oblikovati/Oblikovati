@@ -65,6 +65,49 @@ impl AssemblyRelationshipKind {
         }
     }
 
+    /// Parses a stored or wire constraint type name (`"mate"`, `"angle"`, ...),
+    /// case-insensitively. Unknown names fall back to `Flush`, the default kind,
+    /// so one parser serves both the wire DTO and the legacy automation state.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use oblikovati_assembly::AssemblyRelationshipKind;
+    /// assert_eq!(AssemblyRelationshipKind::from_constraint_type_name("Angle"), AssemblyRelationshipKind::Angle);
+    /// ```
+    pub fn from_constraint_type_name(raw: &str) -> Self {
+        match raw.to_ascii_lowercase().as_str() {
+            "mate" => Self::Mate,
+            "angle" => Self::Angle,
+            "tangent" => Self::Tangent,
+            "insert" => Self::Insert,
+            "symmetry" => Self::Symmetry,
+            "rotaterotate" | "rotation" | "motion" => Self::Rotation,
+            "rotatetranslate" => Self::RotationTranslation,
+            "transitional" => Self::Transitional,
+            _ => Self::Flush,
+        }
+    }
+
+    /// Maps a named constraint solution (`"undirected"`, `"outside"`, `"aligned"`, ...)
+    /// to the dialog solution index of this kind. Unknown names select solution 0.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// use oblikovati_assembly::AssemblyRelationshipKind;
+    /// assert_eq!(AssemblyRelationshipKind::Tangent.solution_index("Outside"), 1);
+    /// ```
+    pub fn solution_index(self, raw: &str) -> u8 {
+        match (self, raw.to_ascii_lowercase().as_str()) {
+            (Self::Angle, "undirected") => 1,
+            (Self::Angle, "explicit" | "explicit_reference") => 2,
+            (Self::Tangent, "outside") => 1,
+            (Self::Insert | Self::Mate, "aligned") => 1,
+            _ => 0,
+        }
+    }
+
     /// Primary parameter unit for this relationship kind.
     pub fn unit(self) -> AssemblyConstraintUnit {
         match self {

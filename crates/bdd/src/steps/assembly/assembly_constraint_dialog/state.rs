@@ -185,25 +185,34 @@ fn is_context_menu_item(node: &crate::a11y::A11yNode) -> bool {
         )
 }
 
-pub(super) fn last_browser_relationship(world: &BddWorld) -> String {
-    let nodes = world.query_widgets().expect("query live AccessKit widgets");
-    if let Some(row) = nodes
+/// Whether a browser node under Relationships is a constraint row (not a menu item,
+/// placeholder, work feature, or joint).
+fn is_constraint_browser_row(n: &crate::a11y::A11yNode) -> bool {
+    !n.name.is_empty()
+        && n.name != "(none)"
+        && !is_context_menu_item(n)
+        && !n.name.starts_with("Work Plane")
+        && !n.name.starts_with("UCS")
+        && !n.name.starts_with("Rigid:")
+        && !n.name.starts_with("Rotational:")
+}
+
+/// Name of the last constraint row between the Relationships and Origin browser nodes.
+fn last_relationship_row_name(nodes: &[crate::a11y::A11yNode]) -> Option<String> {
+    nodes
         .iter()
         .skip_while(|n| !n.name.eq_ignore_ascii_case("Relationships"))
         .skip(1)
         .take_while(|n| !n.name.eq_ignore_ascii_case("Origin"))
-        .filter(|n| {
-            !n.name.is_empty()
-                && n.name != "(none)"
-                && !is_context_menu_item(n)
-                && !n.name.starts_with("Work Plane")
-                && !n.name.starts_with("UCS")
-                && !n.name.starts_with("Rigid:")
-                && !n.name.starts_with("Rotational:")
-        })
+        .filter(|n| is_constraint_browser_row(n))
         .last()
-    {
-        return row.name.clone();
+        .map(|row| row.name.clone())
+}
+
+pub(super) fn last_browser_relationship(world: &BddWorld) -> String {
+    let nodes = world.query_widgets().expect("query live AccessKit widgets");
+    if let Some(name) = last_relationship_row_name(&nodes) {
+        return name;
     }
     if let Some(c) = last_constraint(world) {
         return c.name;

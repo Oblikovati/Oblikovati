@@ -99,28 +99,7 @@ pub(super) fn user_chooses_simplify(world: &mut BddWorld) {
     open_simplify_panel(world);
 }
 
-pub(super) fn click_last_widget(world: &mut BddWorld, query: &str) {
-    let _ = wait_for_widget(world, query);
-    let needle = query.trim().to_ascii_lowercase();
-    let nodes = world.query_widgets().expect("query accessible widgets");
-    let target = nodes
-        .iter()
-        .rev()
-        .find(|n| n.name.trim().to_ascii_lowercase() == needle)
-        .or_else(|| {
-            nodes
-                .iter()
-                .rev()
-                .find(|n| n.name.to_ascii_lowercase().contains(&needle))
-        })
-        .unwrap_or_else(|| panic!("widget {query:?} not found"));
-    let pt = target
-        .center()
-        .unwrap_or_else(|| panic!("widget {query:?} has no bounds"));
-    world
-        .click_at(pt)
-        .unwrap_or_else(|e| panic!("click widget {query:?}: {e}"));
-}
+pub(super) use crate::steps::assembly::helpers::click_last_widget;
 
 #[when("the user clicks Cancel")]
 fn user_clicks_cancel(world: &mut BddWorld) {

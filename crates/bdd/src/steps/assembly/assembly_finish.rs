@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `features/assembly/assembly-finish` (#4302).
 
+use super::assembly_component_placement::create_active_wire_assembly;
 use crate::{
     steps::{
         assembly::helpers::{
@@ -13,7 +14,7 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::{CreateDocumentArgs, PlaceOccurrenceArgs};
+use oblikovati_api::wire::PlaceOccurrenceArgs;
 
 const SUPPRESSION_TWO_SRC: &str = "fixtures/cad/suppression-two-occurrences.oad";
 const EXTRUSION_PART_SRC: &str = "fixtures/cad/extrusion/extrusion-rect-8mm.opd";
@@ -23,21 +24,26 @@ fn fresh_session_new_unsaved_assembly(world: &mut BddWorld) {
     world
         .launch_app(&[])
         .expect("launch fresh oblikovati session");
-    record_wire(world, "documents.create");
-    let info = world
+    create_active_wire_assembly(world, "documents.create assembly should succeed");
+}
+
+/// Places `LayoutComponent:{idx}` of `part_id` at the identity transform over the wire.
+pub(super) fn place_layout_occurrence(world: &mut BddWorld, part_id: u64, idx: usize) {
+    let mut args = PlaceOccurrenceArgs {
+        document: part_id,
+        name: format!("LayoutComponent:{idx}"),
+        ..Default::default()
+    };
+    args.transform.cells = [
+        1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.,
+    ];
+    record_wire(world, "assembly.place");
+    world
         .client()
         .expect("wire client")
-        .documents()
-        .create(&CreateDocumentArgs {
-            type_: "assembly".into(),
-            name: "Assembly1".into(),
-            sub_type: String::new(),
-        })
-        .expect("documents.create assembly should succeed");
-    world.shell.active_document_id = Some(info.id);
-    world.shell.active_document_name = Some(info.name.clone());
-    world.shell.open_documents.push((info.name, info.id));
-    refresh_assembly_state(world);
+        .assembly()
+        .place(&args)
+        .expect("assembly.place should succeed");
 }
 
 #[given(
@@ -54,21 +60,7 @@ fn place_two_visible_occurrences(world: &mut BddWorld) {
     let part_id = open_document_wire(world, &part_path);
     activate_document_id(world, asm_id);
     for idx in 1..=2 {
-        let mut args = PlaceOccurrenceArgs {
-            document: part_id,
-            name: format!("LayoutComponent:{idx}"),
-            ..Default::default()
-        };
-        args.transform.cells = [
-            1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.,
-        ];
-        record_wire(world, "assembly.place");
-        world
-            .client()
-            .expect("wire client")
-            .assembly()
-            .place(&args)
-            .expect("assembly.place should succeed");
+        place_layout_occurrence(world, part_id, idx);
     }
     refresh_assembly_state(world);
     let occs = list_occurrences(world);
@@ -91,9 +83,8 @@ fn disposable_suppression_two_occurrences_active(world: &mut BddWorld) {
     );
 }
 
-#[when("the user chooses Finish")]
-fn user_chooses_finish(world: &mut BddWorld) {
-    ensure_assembly_document(world);
+/// Maximizes the window when the Finish ribbon button extends past the window's Close button.
+fn maximize_if_finish_clipped(world: &mut BddWorld) {
     let close_right = world
         .find_widget("Close")
         .ok()
@@ -106,6 +97,12 @@ fn user_chooses_finish(world: &mut BddWorld) {
         click_widget_live(world, "Maximize");
         std::thread::sleep(std::time::Duration::from_millis(200));
     }
+}
+
+#[when("the user chooses Finish")]
+fn user_chooses_finish(world: &mut BddWorld) {
+    ensure_assembly_document(world);
+    maximize_if_finish_clipped(world);
     let btn = click_widget_live(world, "Finish");
     assert!(btn.enabled, "expected Finish ribbon command enabled");
     std::thread::sleep(std::time::Duration::from_millis(200));

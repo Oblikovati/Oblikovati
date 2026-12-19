@@ -7,15 +7,13 @@ use super::{
     assembly_constraint_requests::constraint_request,
     assembly_panels_helpers::{
         build_pattern_args, first_pick_occurrence, identity_matrix, joint_method_for_choice,
-        parse_numeric_id, spec_choice, spec_scalar_cm, spec_scalar_deg, spec_scalar_raw, spec_text,
-        spec_toggle, two_geom_refs,
+        parse_numeric_id, picked_occurrence_ids, remove_style_for_min_volume,
+        shrinkwrap_envelope_style, simplify_envelope_style, spec_choice, spec_scalar_cm,
+        spec_scalar_deg, spec_scalar_raw, spec_text, spec_toggle, two_geom_refs,
     },
 };
 use oblikovati_api::{
-    types::{
-        BOM_NORMAL, BOM_PARTS_ONLY, BOM_STRUCTURED, ENVELOPE_NONE, ENVELOPE_PER_PART,
-        ENVELOPE_WHOLE, Matrix, REMOVE_INTERNAL_PARTS, REMOVE_NONE, REMOVE_SMALL_PARTS,
-    },
+    types::{BOM_NORMAL, BOM_PARTS_ONLY, BOM_STRUCTURED, Matrix, REMOVE_INTERNAL_PARTS},
     wire::{
         AddJointArgs, AddVirtualArgs, AssemblyOptionsResult, BOMViewArgs, CopyComponentsArgs,
         GroundOccurrenceArgs, METHOD_ASSEMBLY_ADD_VIRTUAL, METHOD_ASSEMBLY_BOM_VIEW,
@@ -159,13 +157,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         _spec: &PropertyPanelSpec,
         picks: &[(u64, String)],
     ) -> Result<String, String> {
-        let sources: Vec<u64> = picks
-            .iter()
-            .map(|(id, _)| *id)
-            .filter(|&id| id > 0)
-            .collect();
         let args = MirrorComponentsArgs {
-            sources: (!sources.is_empty()).then_some(sources),
+            sources: picked_occurrence_ids(picks),
             origin: [0.0, 0.0, 0.0],
             normal: [1.0, 0.0, 0.0],
         };
@@ -173,13 +166,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn commit_panel_copy(&mut self, picks: &[(u64, String)]) -> Result<String, String> {
-        let sources: Vec<u64> = picks
-            .iter()
-            .map(|(id, _)| *id)
-            .filter(|&id| id > 0)
-            .collect();
         let args = CopyComponentsArgs {
-            sources: (!sources.is_empty()).then_some(sources),
+            sources: picked_occurrence_ids(picks),
         };
         self.send_ok(METHOD_ASSEMBLY_COPY, &args, "Copied components")
     }
@@ -249,28 +237,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn commit_panel_shrinkwrap(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
-        let source = self
-            .workspace
-            .active_document_id()
-            .ok_or_else(|| "Shrinkwrap: active assembly document required".to_owned())?
-            .raw();
-        let envelope_style =
-            if spec_choice(spec, "style", "Single Solid Body") == "Maintain Each Solid" {
-                ENVELOPE_PER_PART
-            } else {
-                ENVELOPE_WHOLE
-            };
+        let source = self.active_assembly_source("Shrinkwrap")?;
         let min_vol = spec_scalar_cm(spec, "min_volume")?.max(0.0);
-        let remove_style = if min_vol > 0.0 {
-            REMOVE_SMALL_PARTS
-        } else {
-            REMOVE_NONE
-        };
         let args = ShrinkwrapCreateArgs {
             source,
-            remove_style,
+            remove_style: remove_style_for_min_volume(min_vol),
             min_part_volume: min_vol,
-            envelope_style,
+            envelope_style: shrinkwrap_envelope_style(&spec_choice(
+                spec,
+                "style",
+                "Single Solid Body",
+            )),
             patch_holes: spec_toggle(spec, "fill_voids", true),
             max_hole_diameter: 0.0,
         };
@@ -301,21 +278,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn commit_panel_simplify(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
-        let source = self
-            .workspace
-            .active_document_id()
-            .ok_or_else(|| "Simplify Assembly: active assembly document required".to_owned())?
-            .raw();
-        let envelope_style = match spec_choice(spec, "envelopes", "None").as_str() {
-            "All in One Envelope" => ENVELOPE_WHOLE,
-            "Each Top Level" | "Each Part" => ENVELOPE_PER_PART,
-            _ => ENVELOPE_NONE,
-        };
         let args = ShrinkwrapCreateArgs {
-            source,
+            source: self.active_assembly_source("Simplify Assembly")?,
             remove_style: REMOVE_INTERNAL_PARTS,
             min_part_volume: 0.0,
-            envelope_style,
+            envelope_style: simplify_envelope_style(&spec_choice(spec, "envelopes", "None")),
             patch_holes: spec_toggle(spec, "remove_holes", false),
             max_hole_diameter: 0.0,
         };
@@ -343,6 +310,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             },
             "Updated Express Mode settings",
         )
+    }
+
+    /// Raw id of the active document that Shrinkwrap and Simplify read as their source.
+    fn active_assembly_source(&self, context: &str) -> Result<u64, String> {
+        self.workspace
+            .active_document_id()
+            .map(|id| id.raw())
+            .ok_or_else(|| format!("{context}: active assembly document required, got none"))
     }
 
     fn send_ok<T: Serialize>(

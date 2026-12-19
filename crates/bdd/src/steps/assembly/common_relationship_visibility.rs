@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `features/assembly/common-relationship-visibility` (#4302).
 
+use super::common_relationship_suppression::{last_constraint_name, last_joint_name};
 use crate::{
     steps::assembly::helpers::{
         capture_assembly_frame, click_widget_live, ensure_assembly_document, list_occurrences,
@@ -9,32 +10,20 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::{
-    json::EmptyObject,
-    wire::{AddInsertArgs, AddSymmetryArgs, AddTangentArgs, ConstraintGeomRef},
-};
+use oblikovati_api::wire::{AddInsertArgs, AddSymmetryArgs, AddTangentArgs, ConstraintGeomRef};
 
 fn latest_relationship_name(world: &BddWorld) -> String {
-    let client = world.client().expect("wire client");
-    let joints = client
-        .assembly_joints()
-        .list(&EmptyObject::default())
-        .expect("assemblyJoints.list should succeed")
-        .joints
-        .unwrap_or_default();
-    if let Some(joint) = joints.last() {
-        return joint.name.clone();
-    }
-    let constraints = client
-        .assembly_constraints()
-        .list(&EmptyObject::default())
-        .expect("assemblyConstraints.list should succeed")
-        .constraints
-        .unwrap_or_default();
-    constraints
-        .last()
-        .map(|c| c.name.clone())
+    last_joint_name(world)
+        .or_else(|| last_constraint_name(world))
         .expect("expected an existing relationship in the assembly")
+}
+
+/// Builds a wire geometry reference to `entity` on `occurrence`.
+fn geom_ref(occurrence: u64, entity: &str) -> ConstraintGeomRef {
+    ConstraintGeomRef {
+        occurrence,
+        entity: entity.into(),
+    }
 }
 
 #[given(
@@ -55,36 +44,39 @@ fn given_create_insert_openings(world: &mut BddWorld) {
     let (a, b) = (occs[0].id, occs[1].id);
     let r1 = format!("X Axis ({})", occs[0].name);
     let r2 = format!("X Axis ({})", occs[1].name);
+    place_insert_gui(world, &r1, &r2);
+    let name = add_insert_wire(world, a, b);
+    world.assembly.relationship_names.push(name);
+}
+
+/// Places the Insert between the two references through the Place Constraint window.
+fn place_insert_gui(world: &mut BddWorld, r1: &str, r2: &str) {
     super::assembly_joint_dialog::expand_assembly_browser(world);
     click_widget_live(world, "Origin");
     click_widget_live(world, "Constrain");
     wait_for_widget(world, "Place Constraint");
     click_widget_live(world, "Insert");
-    click_widget_live(world, &r1);
-    click_widget_live(world, &r2);
+    click_widget_live(world, r1);
+    click_widget_live(world, r2);
     click_widget_live(world, "OK");
     wait_for_widget(world, "Insert:1");
+}
+
+/// Records and sends the wire twin of the opening-edge Insert; returns the constraint name.
+fn add_insert_wire(world: &mut BddWorld, a: u64, b: u64) -> String {
     record_wire(world, "assemblyConstraints.addInsert");
-    let added = world
+    world
         .client()
         .expect("wire client")
         .assembly_constraints()
         .add_insert(&AddInsertArgs {
-            a: ConstraintGeomRef {
-                occurrence: a,
-                entity: "Opening:1".into(),
-            },
-            b: ConstraintGeomRef {
-                occurrence: b,
-                entity: "Opening:2".into(),
-            },
+            a: geom_ref(a, "Opening:1"),
+            b: geom_ref(b, "Opening:2"),
             ..Default::default()
         })
-        .expect("assemblyConstraints.addInsert should succeed");
-    world
-        .assembly
-        .relationship_names
-        .push(added.constraint.name);
+        .expect("assemblyConstraints.addInsert should succeed")
+        .constraint
+        .name
 }
 
 #[given(
@@ -105,27 +97,25 @@ fn given_create_second_solution_tangent(world: &mut BddWorld) {
         None,
         "Tangent:1",
     );
+    let name = add_second_solution_tangent_wire(world, a, b);
+    world.assembly.relationship_names.push(name);
+}
+
+/// Records and sends the wire twin of the inside Tangent; returns the constraint name.
+fn add_second_solution_tangent_wire(world: &mut BddWorld, a: u64, b: u64) -> String {
     record_wire(world, "assemblyConstraints.addTangent");
-    let added = world
+    world
         .client()
         .expect("wire client")
         .assembly_constraints()
         .add_tangent(&AddTangentArgs {
-            a: ConstraintGeomRef {
-                occurrence: b,
-                entity: "Cylinder:1".into(),
-            },
-            b: ConstraintGeomRef {
-                occurrence: a,
-                entity: "Face:1".into(),
-            },
+            a: geom_ref(b, "Cylinder:1"),
+            b: geom_ref(a, "Face:1"),
             inside: true,
         })
-        .expect("assemblyConstraints.addTangent should succeed");
-    world
-        .assembly
-        .relationship_names
-        .push(added.constraint.name);
+        .expect("assemblyConstraints.addTangent should succeed")
+        .constraint
+        .name
 }
 
 #[given(
@@ -146,30 +136,25 @@ fn given_create_plane_and_symmetry(world: &mut BddWorld) {
         None,
         "Symmetry:1",
     );
+    let name = add_plane_symmetry_wire(world, a, b);
+    world.assembly.relationship_names.push(name);
+}
+
+/// Records and sends the wire twin of the Symmetry about the work plane; returns the constraint name.
+fn add_plane_symmetry_wire(world: &mut BddWorld, a: u64, b: u64) -> String {
     record_wire(world, "assemblyConstraints.addSymmetry");
-    let added = world
+    world
         .client()
         .expect("wire client")
         .assembly_constraints()
         .add_symmetry(&AddSymmetryArgs {
-            a: ConstraintGeomRef {
-                occurrence: a,
-                entity: "Face:1".into(),
-            },
-            b: ConstraintGeomRef {
-                occurrence: b,
-                entity: "Face:2".into(),
-            },
-            plane: ConstraintGeomRef {
-                occurrence: a,
-                entity: "Work Plane1".into(),
-            },
+            a: geom_ref(a, "Face:1"),
+            b: geom_ref(b, "Face:2"),
+            plane: geom_ref(a, "Work Plane1"),
         })
-        .expect("assemblyConstraints.addSymmetry should succeed");
-    world
-        .assembly
-        .relationship_names
-        .push(added.constraint.name);
+        .expect("assemblyConstraints.addSymmetry should succeed")
+        .constraint
+        .name
 }
 
 #[given(
@@ -225,26 +210,35 @@ fn then_visibility_unchecked(world: &mut BddWorld) {
     let vis = wait_for_widget(world, "Visibility");
     assert!(vis.enabled, "expected Visibility menu item enabled");
     if world.assembly.relationship_names.is_empty() {
-        let occs = list_occurrences(world);
-        let occ = world
-            .assembly
-            .selected_occurrence
-            .as_deref()
-            .and_then(|sel| occs.iter().find(|o| o.name == sel))
-            .or_else(|| occs.first())
-            .expect("expected an occurrence when checking Visibility unchecked");
-        assert!(
-            !occ.visible,
-            "expected occurrence {} to be hidden when Visibility is unchecked",
-            occ.name
-        );
-        world.tap_key("Escape").expect("close context menu");
-        return;
+        assert_selected_occurrence_hidden(world);
+    } else {
+        assert_relationship_badge_absent(world);
     }
+    world.tap_key("Escape").expect("close context menu");
+}
+
+/// With no relationship seeded, Visibility toggles the selected (or first) occurrence.
+fn assert_selected_occurrence_hidden(world: &BddWorld) {
+    let occs = list_occurrences(world);
+    let occ = world
+        .assembly
+        .selected_occurrence
+        .as_deref()
+        .and_then(|sel| occs.iter().find(|o| o.name == sel))
+        .or_else(|| occs.first())
+        .expect("expected an occurrence when checking Visibility unchecked");
+    assert!(
+        !occ.visible,
+        "expected occurrence {} to be hidden when Visibility is unchecked",
+        occ.name
+    );
+}
+
+/// With a relationship seeded, Visibility off removes its `[V]` browser badge.
+fn assert_relationship_badge_absent(world: &BddWorld) {
     let name = latest_relationship_name(world);
     assert!(
         world.find_widget("[V]").is_err(),
         "expected [V] visibility badge absent for {name}"
     );
-    world.tap_key("Escape").expect("close context menu");
 }

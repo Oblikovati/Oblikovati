@@ -24,6 +24,9 @@ pub struct ShellBddState {
     pub body_properties_requested: bool,
     pub body_properties_open: bool,
     pub isolated_profile: bool,
+    /// Live cameras captured right before each viewport navigation input, oldest first, so
+    /// zoom/home/previous-view steps compare against the real pre-input view.
+    pub cameras_before_navigation: Vec<oblikovati_api::wire::CameraView>,
 }
 
 /// 2D and 3D sketch authoring state tracked across sketch BDD steps.
@@ -61,6 +64,8 @@ pub struct AssemblyBddState {
     pub selected_occurrence: Option<String>,
     pub active_dialog: Option<String>,
     pub last_error: Option<String>,
+    /// Occurrence id and placement matrix captured before an action that must not move them.
+    pub recorded_placements: Vec<(u64, [f64; 16])>,
 }
 
 /// Drawing sheet, view, dimension, table, and annotation state tracked across drawing BDD steps.

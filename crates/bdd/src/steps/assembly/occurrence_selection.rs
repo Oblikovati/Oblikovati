@@ -13,6 +13,42 @@ use cucumber::{given, then, when};
 const SINGLE_OCCURRENCE_SRC: &str = "fixtures/cad/single-occurrence.oad";
 const SUPPRESSION_TWO_SRC: &str = "fixtures/cad/suppression-two-occurrences.oad";
 
+/// Whether `pt` lies inside `bounds` (`[x, y, w, h]`, edges inclusive); `None` contains nothing.
+/// Shared by the viewport-pick steps so a candidate point never lands on an open dialog.
+pub(super) fn point_inside_bounds(pt: [i16; 2], bounds: Option<[i16; 4]>) -> bool {
+    bounds.is_some_and(|b| {
+        pt[0] >= b[0] && pt[0] <= b[0] + b[2] && pt[1] >= b[1] && pt[1] <= b[1] + b[3]
+    })
+}
+
+/// Screen point at fractions `(fx, fy)` of the window bounds `wb` (`[x, y, w, h]`).
+pub(super) fn window_fraction_point(wb: [i16; 4], fx: f32, fy: f32) -> [i16; 2] {
+    [
+        wb[0] + (wb[2] as f32 * fx) as i16,
+        wb[1] + (wb[3] as f32 * fy) as i16,
+    ]
+}
+
+/// Left edge of the viewport: right of the browser panel, or a fixed inset from the window.
+fn viewport_left_edge(world: &BddWorld, wx: i16) -> i16 {
+    world
+        .find_widget("Representations")
+        .ok()
+        .and_then(|n| n.bounds)
+        .map_or(wx.saturating_add(360), |[x, _, w, _]| {
+            x.saturating_add(w).saturating_add(220)
+        })
+}
+
+/// Right edge of the viewport: the window's Close button, or the window edge.
+fn viewport_right_edge(world: &BddWorld, wx: i16, ww: i16) -> i16 {
+    world
+        .find_widget("Close")
+        .ok()
+        .and_then(|n| n.bounds)
+        .map_or(wx.saturating_add(ww), |[x, _, w, _]| x.saturating_add(w))
+}
+
 fn viewport_center(world: &BddWorld) -> [i16; 2] {
     let [wx, wy, ww, wh] = world
         .shell
@@ -20,18 +56,8 @@ fn viewport_center(world: &BddWorld) -> [i16; 2] {
         .as_ref()
         .expect("expected live OS window bounds")
         .bounds;
-    let browser_right = world
-        .find_widget("Representations")
-        .ok()
-        .and_then(|n| n.bounds)
-        .map_or(wx.saturating_add(360), |[x, _, w, _]| {
-            x.saturating_add(w).saturating_add(220)
-        });
-    let right = world
-        .find_widget("Close")
-        .ok()
-        .and_then(|n| n.bounds)
-        .map_or(wx.saturating_add(ww), |[x, _, w, _]| x.saturating_add(w));
+    let browser_right = viewport_left_edge(world, wx);
+    let right = viewport_right_edge(world, wx, ww);
     let top = wy.saturating_add(220);
     let bottom = wy.saturating_add(wh.saturating_sub(36));
     [

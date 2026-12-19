@@ -116,6 +116,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Begin a 3D Triad drag gesture along `axis` starting at `origin`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_head::runtime::DesktopRuntime;
+    /// # use oblikovati_workspace::MemoryDocumentFiles;
+    /// # use oblikovati_gui::Sketch3DTriadAxis;
+    /// let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    /// assert!(!rt.begin_sketch3d_triad_drag(Sketch3DTriadAxis::X, [0.0; 3]));
+    /// ```
     pub fn begin_sketch3d_triad_drag(&mut self, axis: Sketch3DTriadAxis, origin: [f64; 3]) -> bool {
         if !self.sketch3d_panels.begin_triad_drag(axis, origin) {
             return false;
@@ -125,6 +134,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Update the active 3D Triad drag cursor position and return its constrained action.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_head::runtime::DesktopRuntime;
+    /// # use oblikovati_workspace::MemoryDocumentFiles;
+    /// let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    /// assert!(rt.update_sketch3d_triad_drag([1.0, 0.0, 0.0]).is_none());
+    /// ```
     pub fn update_sketch3d_triad_drag(
         &mut self,
         point: [f64; 3],
@@ -143,6 +160,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Finish the active 3D Triad drag and return its final constrained displacement.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_head::runtime::DesktopRuntime;
+    /// # use oblikovati_workspace::MemoryDocumentFiles;
+    /// let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    /// assert_eq!(rt.end_sketch3d_triad_drag(), None);
+    /// ```
     pub fn end_sketch3d_triad_drag(&mut self) -> Option<[f64; 3]> {
         self.sketch3d_panels.end_triad_drag()
     }
@@ -210,16 +235,40 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Return the currently active declarative 3D Sketch panel, if any.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_head::runtime::DesktopRuntime;
+    /// # use oblikovati_workspace::MemoryDocumentFiles;
+    /// let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    /// assert_eq!(rt.active_sketch3d_panel(), None);
+    /// ```
     pub fn active_sketch3d_panel(&self) -> Option<Sketch3DPanelKind> {
         self.sketch3d_panels.active_panel()
     }
 
     /// Return the active 3D Sketch tool status prompt, if any.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_head::runtime::DesktopRuntime;
+    /// # use oblikovati_workspace::MemoryDocumentFiles;
+    /// let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    /// assert_eq!(rt.active_sketch3d_prompt(), None);
+    /// ```
     pub fn active_sketch3d_prompt(&self) -> Option<&'static str> {
         self.sketch3d_panels.active_prompt()
     }
 
     /// Return the active or most recent 3D Triad drag state, if any.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_head::runtime::DesktopRuntime;
+    /// # use oblikovati_workspace::MemoryDocumentFiles;
+    /// let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    /// assert!(rt.sketch3d_triad_drag().is_none());
+    /// ```
     pub fn sketch3d_triad_drag(&self) -> Option<&Sketch3DTriadDrag> {
         self.sketch3d_panels.triad_drag()
     }

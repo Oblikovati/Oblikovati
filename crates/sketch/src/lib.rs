@@ -12,6 +12,8 @@ mod settings;
 mod sketch;
 mod slices;
 mod spatial_sketch;
+#[cfg(test)]
+mod spatial_sketch_solve_tests;
 mod tolerances;
 #[cfg(test)]
 use num_bigint as _;

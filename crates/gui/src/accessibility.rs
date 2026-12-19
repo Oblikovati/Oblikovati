@@ -91,28 +91,47 @@ pub(crate) fn record_widget_with_checked(
     if clean.is_empty() || bounds[2] <= bounds[0] || bounds[3] <= bounds[1] {
         return;
     }
+    let widget = GuiAccessibleWidget {
+        role,
+        label: clean.to_owned(),
+        bounds,
+        enabled,
+        focused,
+        checked,
+    };
     FRAME_WIDGETS.with(|slot| {
         if let Some(widgets) = slot.borrow_mut().as_mut() {
-            if let Some(last) = widgets.last_mut()
-                && last.role == role
-                && last.label == clean
-                && last.bounds == bounds
-            {
-                last.enabled = enabled;
-                last.focused = focused;
-                last.checked = checked.or(last.checked);
-                return;
-            }
-            widgets.push(GuiAccessibleWidget {
-                role,
-                label: clean.to_owned(),
-                bounds,
-                enabled,
-                focused,
-                checked,
-            });
+            push_or_refresh_widget(widgets, widget);
         }
     });
+}
+
+/// Append `widget`, or refresh the state of the previous entry when the same item is
+/// recorded twice in a row (a draw helper and its caller both record the last item).
+fn push_or_refresh_widget(widgets: &mut Vec<GuiAccessibleWidget>, widget: GuiAccessibleWidget) {
+    if let Some(last) = widgets.last_mut()
+        && last.role == widget.role
+        && last.label == widget.label
+        && last.bounds == widget.bounds
+    {
+        last.enabled = widget.enabled;
+        last.focused = widget.focused;
+        last.checked = widget.checked.or(last.checked);
+        return;
+    }
+    widgets.push(widget);
+}
+
+/// Record free text painted on a draw list (sheet annotations, dimension values) as a static
+/// text label with its rendered rectangle `min` .. `min + size`.
+pub(crate) fn record_drawn_text(text: &str, min: [f32; 2], size: [f32; 2]) {
+    record_widget(
+        GuiAccessibleRole::StaticText,
+        text,
+        [min[0], min[1], min[0] + size[0], min[1] + size[1]],
+        true,
+        false,
+    );
 }
 
 pub(crate) fn record_last_item(

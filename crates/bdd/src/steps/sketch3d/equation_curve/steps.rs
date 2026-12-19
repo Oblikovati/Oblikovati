@@ -28,15 +28,16 @@ fn init_remembered_coordinate_system_cartesian(world: &mut BddWorld) {
         if world.find_widget("tmin").is_ok() {
             break;
         }
-        let _ = world.click_widget("3D Sketch");
+        click_control(world, "3D Sketch");
         click_control(world, "Equation Curve");
     }
     assert_widget_visible(world, "tmin");
     if world.find_widget("Cartesian").is_err() {
         click_coordinate_system_selector(world);
-        let _ = world
+        world
             .click_widget_with_role("Cartesian", "check box")
-            .or_else(|_| world.click_widget("Cartesian"));
+            .or_else(|_| world.click_widget("Cartesian"))
+            .unwrap_or_else(|e| panic!("select the Cartesian coordinate system: {e}"));
     }
     click_red_cancel_control(world);
 }

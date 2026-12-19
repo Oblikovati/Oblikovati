@@ -240,7 +240,7 @@ fn occ_translation(transform: &[f64]) -> [f64; 3] {
     }
 }
 
-const RAY_DIR_LEN_SQ_EPS: f64 = 1e-12;
+const RAY_DIR_LEN_SQ_EPS: f64 = 1e-12; // tol:numerical floor on the squared near-to-far pick-ray length (mm²); a degenerate ray projects onto its origin instead of dividing by zero
 
 fn ray_point_dist_sq(line: [[f64; 3]; 2], pt: [f64; 3]) -> f64 {
     let dir = [
