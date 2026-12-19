@@ -116,8 +116,15 @@ fn empty_right_sketch(world: &mut BddWorld) {
 #[given(
     regex = r"^`fixtures/cad/(empty-planar-sketch-right|ellipse/empty-yz|line-midpoint/endpoint-target)\.opd` is open with Sketch1 active in Right view and Ready with Snap to Grid disabled$"
 )]
-fn native_right_fixture(world: &mut BddWorld, _fixture_name: String) {
-    common::add_point(world, [0.0, 0.0]);
+fn native_right_fixture(world: &mut BddWorld, fixture_name: String) {
+    common::open_fixture_on_sketch(
+        world,
+        &format!("fixtures/cad/{fixture_name}.opd"),
+        "Sketch1",
+    );
+    common::set_view_orientation(world, "RIGHT");
+    common::assert_status_ready(world);
+    common::assert_widget_checked(world, "Snap to Grid", false);
 }
 
 #[when("the user invoke Midpoint Line and choose the sketch origin as midpoint")]

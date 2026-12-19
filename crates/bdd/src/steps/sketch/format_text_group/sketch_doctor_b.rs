@@ -125,8 +125,8 @@ fn then_calculation_reports_area_and_perimeter(world: &mut BddWorld) {
 #[given(
     regex = r"^a writable copy of `(fixtures/cad/(?:sketch-doctor|region-properties)/[^`]+\.opd)` is open with Sketch1 being edited$"
 )]
-fn open_sketch_doctor_fixture(world: &mut BddWorld, _relative: String) {
-    ops::invoke_command(world, "Sketch.Copy");
+fn open_sketch_doctor_fixture(world: &mut BddWorld, relative: String) {
+    ops::open_fixture_on_sketch(world, &relative, "Sketch1");
 }
 
 #[given("the user opens Sketch Diagnostics and Diagnose Sketch")]

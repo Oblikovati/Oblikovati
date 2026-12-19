@@ -3,9 +3,12 @@
 //! 9 2D Sketch BDD step groups (#4306).
 
 use crate::{steps::shell::open_pinned_in_live_window, world::BddWorld};
-use oblikovati_api::wire::{
-    AddSketchEntityArgs, AllConstraintGlyphsVisibilityArgs, CreateSketchArgs, ExecuteCommandArgs,
-    SketchArgs,
+use oblikovati_api::{
+    types::{FRONT_VIEW_ORIENTATION, RIGHT_VIEW_ORIENTATION, TOP_VIEW_ORIENTATION},
+    wire::{
+        AddSketchEntityArgs, AllConstraintGlyphsVisibilityArgs, CreateSketchArgs,
+        ExecuteCommandArgs, SaveDocumentAsArgs, SetOrientationArgs, SketchArgs,
+    },
 };
 
 pub(super) fn active_sketch_index(world: &BddWorld) -> i64 {
@@ -24,6 +27,101 @@ pub(super) fn active_sketch_index(world: &BddWorld) -> i64 {
 pub(super) fn open_fixture(world: &mut BddWorld, relative: &str) {
     open_pinned_in_live_window(world, relative);
     let idx = resolve_or_create_sketch(world);
+    edit_and_sync(world, idx);
+}
+
+/// Open the pinned fixture `relative` and edit the sketch the step names, failing when
+/// the fixture has no sketch of that name (the step text is the contract, not "first sketch").
+///
+/// # Example
+/// `open_fixture_on_sketch(world, "fixtures/cad/bridge-curve/two-splines.opd", "Sketch2")`
+pub(super) fn open_fixture_on_sketch(world: &mut BddWorld, relative: &str, sketch: &str) -> i64 {
+    open_pinned_in_live_window(world, relative);
+    let idx = sketch_index_named(world, sketch);
+    edit_and_sync(world, idx);
+    idx
+}
+
+/// Open the pinned fixture, save it under `target_name` beside the working copy, and edit
+/// its first sketch; the reply's path must end in the requested name.
+pub(super) fn open_fixture_saved_as(world: &mut BddWorld, relative: &str, target_name: &str) {
+    let doc = open_pinned_in_live_window(world, relative);
+    let copy = world
+        .copy_pinned_fixture(relative)
+        .expect("copy pinned fixture");
+    let target = copy.with_file_name(target_name);
+    let saved = world
+        .client()
+        .expect("wire client")
+        .documents()
+        .save_as(&SaveDocumentAsArgs {
+            document: doc,
+            new_full_document_name: target.to_string_lossy().into_owned(),
+        })
+        .unwrap_or_else(|e| panic!("documents.saveAs({target:?}) failed: {e}"));
+    assert!(
+        saved.full_document_name.ends_with(target_name),
+        "saved as {:?}: expected a document named {target_name:?}",
+        saved.full_document_name
+    );
+    let idx = resolve_or_create_sketch(world);
+    edit_and_sync(world, idx);
+}
+
+/// Index of the sketch called `name` in the active document.
+pub(super) fn sketch_index_named(world: &BddWorld, name: &str) -> i64 {
+    let listed = world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .list()
+        .expect("sketch.list")
+        .sketches
+        .unwrap_or_default();
+    let names: Vec<&str> = listed.iter().map(|s| s.name.as_str()).collect();
+    listed
+        .iter()
+        .find(|s| s.name == name)
+        .map(|s| s.index)
+        .unwrap_or_else(|| {
+            panic!("sketch {name:?}: expected in the open document, found {names:?}")
+        })
+}
+
+/// Apply the optional ` in RIGHT view` / `FRONT` / `TOP` part of a fixture step; an empty
+/// capture means the step names no view.
+pub(super) fn apply_view_capture(world: &BddWorld, capture: &str) {
+    let view = ["RIGHT", "FRONT", "TOP"]
+        .into_iter()
+        .find(|v| capture.contains(v));
+    match (capture.trim().is_empty(), view) {
+        (true, _) => {}
+        (false, Some(view)) => set_view_orientation(world, view),
+        (false, None) => panic!("view capture {capture:?}: expected RIGHT, FRONT, or TOP"),
+    }
+}
+
+/// Orient the live viewport to a named standard view through `view.setOrientation`.
+pub(super) fn set_view_orientation(world: &BddWorld, view: &str) {
+    let orientation = match view {
+        "RIGHT" => RIGHT_VIEW_ORIENTATION,
+        "FRONT" => FRONT_VIEW_ORIENTATION,
+        "TOP" => TOP_VIEW_ORIENTATION,
+        other => panic!("view {other:?}: expected RIGHT, FRONT, or TOP"),
+    };
+    world
+        .client()
+        .expect("wire client")
+        .view()
+        .set_orientation(&SetOrientationArgs {
+            orientation,
+            fit: true,
+            ..Default::default()
+        })
+        .unwrap_or_else(|e| panic!("view.setOrientation({view}) failed: {e}"));
+}
+
+fn edit_and_sync(world: &mut BddWorld, idx: i64) {
     world
         .client()
         .expect("wire client")
@@ -43,13 +141,7 @@ pub(super) fn ensure_active_sketch(world: &mut BddWorld) -> i64 {
         world.launch_app(&[]).expect("launch live oblikovati");
     }
     let idx = resolve_or_create_sketch(world);
-    world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .edit(&SketchArgs { sketch_index: idx })
-        .expect("sketch.edit");
-    sync_sketch_metrics(world, idx);
+    edit_and_sync(world, idx);
     idx
 }
 

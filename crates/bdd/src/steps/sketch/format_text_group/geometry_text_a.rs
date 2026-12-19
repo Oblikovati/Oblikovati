@@ -8,8 +8,9 @@ use cucumber::{given, then, when};
 #[given(
     regex = r"^a (?:disposable )?copy of `(fixtures/cad/geometry-text/[^`]+\.opd)` is open with (Sketch1|Sketch2) being edited in RIGHT view$"
 )]
-fn open_fixture(world: &mut BddWorld, _fixture: String, _sketch_name: String) {
-    ops::invoke_command(world, "Sketch.Copy");
+fn open_fixture(world: &mut BddWorld, fixture: String, sketch_name: String) {
+    ops::open_fixture_on_sketch(world, &fixture, &sketch_name);
+    ops::set_view_orientation(world, "RIGHT");
 }
 
 #[given("an editable sketch with an eligible line or arc path")]

@@ -11,11 +11,12 @@ use cucumber::{given, then, when};
 fn open_points_import_fixture(
     world: &mut BddWorld,
     fixture: String,
-    _sketch: String,
-    _right_view: String,
+    sketch: String,
+    right_view: String,
 ) {
     let path = format!("fixtures/cad/points-import/{fixture}.opd");
-    ops::open_fixture(world, &path);
+    ops::open_fixture_on_sketch(world, &path, &sketch);
+    ops::apply_view_capture(world, &right_view);
 }
 
 #[given("`fixtures/cad/points-import/three-points.xlsx` is available as a local workbook")]

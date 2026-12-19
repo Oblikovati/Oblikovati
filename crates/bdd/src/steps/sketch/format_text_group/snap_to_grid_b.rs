@@ -96,8 +96,8 @@ fn ready_71_dof_snapping_off(world: &mut BddWorld) {
 #[given(
     regex = r"^a writable copy of `(fixtures/cad/(?:planar-sketch-empty-xy|snap-to-grid/four-dof|snap-to-grid/sheet-metal-sketch-grid-settings|geometry-format/line-circles-71dof)\.opd)` is open with Sketch1 being edited$"
 )]
-fn open_writable_sketch1(world: &mut BddWorld, _relative: String) {
-    ops::invoke_command(world, "Sketch.Copy");
+fn open_writable_sketch1(world: &mut BddWorld, relative: String) {
+    ops::open_fixture_on_sketch(world, &relative, "Sketch1");
 }
 
 #[given("Snap to Grid is unchecked in the fixture sketch")]

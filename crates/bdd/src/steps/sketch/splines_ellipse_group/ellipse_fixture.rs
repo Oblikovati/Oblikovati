@@ -17,21 +17,31 @@ fn open_ellipse_yz_fixture(world: &mut BddWorld, fixture: String) {
 )]
 fn record_sketch_points(
     world: &mut BddWorld,
-    _center_x: f64,
-    _center_y: f64,
-    _axis_x: f64,
-    _axis_y: f64,
-    _perimeter_x: f64,
-    _perimeter_y: f64,
+    center_x: f64,
+    center_y: f64,
+    axis_x: f64,
+    axis_y: f64,
+    perimeter_x: f64,
+    perimeter_y: f64,
 ) {
-    common::add_ellipse(world, [0.0, 0.0], "20 mm", "10 mm");
+    // The step names where the user will pick; it does not create geometry.
+    record_target(world, "ellipse.center_mm", [center_x, center_y]);
+    record_target(world, "ellipse.axis_mm", [axis_x, axis_y]);
+    record_target(world, "ellipse.perimeter_mm", [perimeter_x, perimeter_y]);
+}
+
+fn record_target(world: &mut BddWorld, key: &str, mm: [f64; 2]) {
+    world
+        .sketch
+        .kv
+        .insert(key.to_owned(), format!("{},{}", mm[0], mm[1]));
 }
 
 #[given(
     regex = r"^the fixture center is the free sketch coordinate \((-?[\d.]+), (-?[\d.]+)\) mm$"
 )]
-fn record_alias_center(world: &mut BddWorld, _x: f64, _y: f64) {
-    common::add_ellipse(world, [0.0, 0.0], "20 mm", "10 mm");
+fn record_alias_center(world: &mut BddWorld, x: f64, y: f64) {
+    record_target(world, "ellipse.center_mm", [x, y]);
 }
 
 #[given("the user starts Ellipse")]
@@ -44,14 +54,21 @@ fn start_ellipse(world: &mut BddWorld) {
 )]
 fn verify_measured_pick_targets(
     world: &mut BddWorld,
-    _cx: f64,
-    _cy: f64,
-    _ax: f64,
-    _ay: f64,
-    _px: f64,
-    _py: f64,
+    cx: f64,
+    cy: f64,
+    ax: f64,
+    ay: f64,
+    px: f64,
+    py: f64,
 ) {
-    common::add_ellipse(world, [0.0, 0.0], "20 mm", "10 mm");
+    for (key, mm) in [
+        ("ellipse.center_mm", [cx, cy]),
+        ("ellipse.axis_mm", [ax, ay]),
+        ("ellipse.perimeter_mm", [px, py]),
+    ] {
+        common::assert_point_at_mm(world, mm);
+        record_target(world, key, mm);
+    }
 }
 
 #[given("the user creates an ellipse by selecting those targets in that order")]

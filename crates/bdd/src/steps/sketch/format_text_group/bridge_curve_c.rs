@@ -23,8 +23,8 @@ fn projected_connector_disappears(world: &mut BddWorld) {
 #[given(
     regex = r"^a (?:writable )?copy of `(fixtures/cad/bridge-curve/[^`]+\.opd)` is open with (Sketch1|Sketch2) being edited$"
 )]
-fn open_bridge_fixture(world: &mut BddWorld, _fixture: String, _sketch_name: String) {
-    ops::invoke_command(world, "Sketch.Copy");
+fn open_bridge_fixture(world: &mut BddWorld, fixture: String, sketch_name: String) {
+    ops::open_fixture_on_sketch(world, &fixture, &sketch_name);
 }
 
 #[given("the reconstructed interpolation and control-vertex splines are visible")]
@@ -38,10 +38,32 @@ fn separated_lines_visible(world: &mut BddWorld) {
 }
 
 #[given(
-    regex = r"^the sketch has (\d+) dimensions needed(?: and contains a left interpolation spline)?$"
+    regex = r"^the sketch has (\d+) dimensions needed( and contains a left interpolation spline)?$"
 )]
-fn sketch_has_dof(world: &mut BddWorld, _expected: usize) {
-    ops::ensure_active_sketch(world);
+fn sketch_has_dof(world: &mut BddWorld, expected: i64, spline_clause: String) {
+    ops::verify_dof_queried(world, Some(expected));
+    if !spline_clause.is_empty() {
+        assert_left_spline_present(world);
+    }
+}
+
+/// The interpolation spline whose leftmost point lies left of every other curve point.
+fn assert_left_spline_present(world: &BddWorld) {
+    let entities = ops::active_sketch_entities(world);
+    let min_x = |kinds: &dyn Fn(&str) -> bool| {
+        entities
+            .iter()
+            .filter(|e| kinds(&e.kind))
+            .flat_map(ops::entity_points_cm)
+            .map(|p| p[0])
+            .fold(f64::INFINITY, f64::min)
+    };
+    let spline_x = min_x(&|k| k == "spline");
+    let other_x = min_x(&|k| k != "spline" && k != "point");
+    assert!(
+        spline_x.is_finite() && spline_x <= other_x,
+        "expected an interpolation spline on the left (spline min x {spline_x}, other curves {other_x})"
+    );
 }
 
 #[given("Bridge Curve requests its first curve")]

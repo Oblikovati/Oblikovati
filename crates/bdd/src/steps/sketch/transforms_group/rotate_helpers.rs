@@ -8,6 +8,6 @@ use cucumber::given;
 #[given(
     regex = r"^a writable copy of `(fixtures/cad/(?:rotate|stretch|rectangle-two-point)/[^`]+\.opd)` is open with Sketch1 being edited$"
 )]
-fn open_rotate_fixture_step(world: &mut BddWorld, _relative: String) {
-    ops::invoke_command(world, "Sketch.Stretch");
+fn open_rotate_fixture_step(world: &mut BddWorld, relative: String) {
+    ops::open_fixture_on_sketch(world, &relative, "Sketch1");
 }

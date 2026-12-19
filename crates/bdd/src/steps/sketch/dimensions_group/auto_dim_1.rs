@@ -16,8 +16,9 @@ fn given_fixture_open(world: &mut BddWorld, name: String) {
 #[given(
     regex = r"^the sketch contains one undimensioned (circle|line) and displays ([0-9]+) Dimensions Required$"
 )]
-fn given_one_undimensioned_curve(world: &mut BddWorld, _kind: String, _expected: usize) {
-    ops::ensure_active_sketch(world);
+fn given_one_undimensioned_curve(world: &mut BddWorld, kind: String, expected: i64) {
+    ops::assert_entity_kind_count(world, &kind, 1);
+    ops::verify_dof_queried(world, Some(expected));
 }
 
 #[given("no sketch curve is selected")]

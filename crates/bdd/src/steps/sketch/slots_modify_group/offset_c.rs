@@ -74,8 +74,9 @@ fn inner_circle_visible(world: &mut BddWorld) {
 #[given(
     regex = r"^a copy of `(fixtures/cad/sketch-offset/[^`]+\.opd)` is open with Sketch1 being edited in FRONT view$"
 )]
-fn open_sketch_offset_front(world: &mut BddWorld, _relative: String) {
-    common::ensure_active_sketch(world);
+fn open_sketch_offset_front(world: &mut BddWorld, relative: String) {
+    common::open_fixture_on_sketch(world, &relative, "Sketch1");
+    common::set_view_orientation(world, "FRONT");
 }
 
 #[given("the user opens Offset and enables Loop Select and Constrain Offset")]

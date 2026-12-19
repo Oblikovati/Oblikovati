@@ -43,8 +43,12 @@ fn sketch_workspace_remains_available(world: &mut BddWorld) {
 }
 
 #[given(expr = "Axes is checked {word} Sketch preferences")]
-fn axes_checked(world: &mut BddWorld, _preposition: String) {
-    ops::ensure_active_sketch(world);
+fn axes_checked(world: &mut BddWorld, preposition: String) {
+    assert!(
+        matches!(preposition.as_str(), "in" | "on" | "under"),
+        "preposition {preposition:?}: expected in, on, or under Sketch preferences"
+    );
+    ops::assert_widget_checked(world, "Axes", true);
 }
 
 #[given("Axes is checked on Sketch preferences page")]

@@ -4,7 +4,10 @@
 
 use super::shared::{active_sketch_index, ensure_active_sketch};
 use crate::{a11y::find_widget_by_name, world::BddWorld};
-use oblikovati_api::wire::{ConstraintGlyphsVisibilityArgs, SketchArgs};
+use oblikovati_api::wire::{ConstraintGlyphsVisibilityArgs, SketchArgs, SketchEntityInfo};
+
+// tol:spatial wire coordinates are cm; 1e-6 cm absorbs solver round-off on fixture points.
+const POINT_TOL_CM: f64 = 1e-6;
 
 pub(super) fn assert_widget_closed(world: &BddWorld, label: &str) {
     let nodes = world.query_widgets().expect("query_widgets");
@@ -133,4 +136,91 @@ pub(super) fn verify_sketch_glyphs_visible(world: &BddWorld, expected: bool) {
         "expected sketch constraint glyph visibility {expected}, got {}",
         vis.shown
     );
+}
+
+/// Every entity `sketch.entities` reports for the active sketch.
+pub(super) fn active_sketch_entities(world: &BddWorld) -> Vec<SketchEntityInfo> {
+    let idx = active_sketch_index(world);
+    world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .entities(&SketchArgs { sketch_index: idx })
+        .expect("sketch.entities")
+        .entities
+        .unwrap_or_default()
+}
+
+/// Assert the active sketch holds exactly `expected` entities of wire kind `kind`.
+pub(super) fn assert_entity_kind_count(world: &BddWorld, kind: &str, expected: usize) {
+    let entities = active_sketch_entities(world);
+    let count = entities.iter().filter(|e| e.kind == kind).count();
+    assert_eq!(
+        count,
+        expected,
+        "expected {expected} {kind:?} entities, found {count} in {:?}",
+        entities.iter().map(|e| e.kind.as_str()).collect::<Vec<_>>()
+    );
+}
+
+/// Assert some entity point of the active sketch lies at `mm` (sketch coordinates, mm).
+pub(super) fn assert_point_at_mm(world: &BddWorld, mm: [f64; 2]) {
+    let target = [mm[0] / 10.0, mm[1] / 10.0];
+    let points: Vec<[f64; 2]> = active_sketch_entities(world)
+        .iter()
+        .flat_map(entity_points_cm)
+        .collect();
+    assert!(
+        points.iter().any(|p| distance(*p, target) <= POINT_TOL_CM),
+        "expected a sketch point at {mm:?} mm, found {points:?} cm"
+    );
+}
+
+/// `[x, y]` points (cm) an entity reports, skipping malformed rows.
+pub(super) fn entity_points_cm(entity: &SketchEntityInfo) -> Vec<[f64; 2]> {
+    entity
+        .points
+        .iter()
+        .flatten()
+        .flatten()
+        .filter(|p| p.len() >= 2)
+        .map(|p| [p[0], p[1]])
+        .collect()
+}
+
+pub(super) fn distance(a: [f64; 2], b: [f64; 2]) -> f64 {
+    (a[0] - b[0]).hypot(a[1] - b[1])
+}
+
+/// Assert a spline exists whose first and last reported points are distinct.
+pub(super) fn assert_open_spline_present(world: &BddWorld) {
+    let splines: Vec<Vec<[f64; 2]>> = active_sketch_entities(world)
+        .iter()
+        .filter(|e| e.kind == "spline")
+        .map(entity_points_cm)
+        .collect();
+    let open = splines.iter().any(|pts| match (pts.first(), pts.last()) {
+        (Some(a), Some(b)) => pts.len() > 1 && distance(*a, *b) > POINT_TOL_CM,
+        _ => false,
+    });
+    assert!(
+        open,
+        "expected a spline with separated endpoints, found {splines:?}"
+    );
+}
+
+/// Assert the AccessKit widget `label` exists with the given checked state.
+pub(super) fn assert_widget_checked(world: &BddWorld, label: &str, checked: bool) {
+    let nodes = world.query_widgets().expect("query_widgets");
+    let node = find_widget_by_name(&nodes, label)
+        .unwrap_or_else(|| panic!("expected widget {label:?} to be present"));
+    assert_eq!(node.checked, checked, "widget {label:?} checked state");
+}
+
+/// Assert the AccessKit widget `label` exists with the given enabled state.
+pub(super) fn assert_widget_enabled(world: &BddWorld, label: &str, enabled: bool) {
+    let nodes = world.query_widgets().expect("query_widgets");
+    let node = find_widget_by_name(&nodes, label)
+        .unwrap_or_else(|| panic!("expected widget {label:?} to be present"));
+    assert_eq!(node.enabled, enabled, "widget {label:?} enabled state");
 }

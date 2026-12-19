@@ -140,9 +140,10 @@ fn existing_geometry_scales_and_moves(world: &mut BddWorld) {
 fn open_diameter_fixture(
     world: &mut BddWorld,
     fixture: String,
-    _sketch: String,
-    _right_view: String,
+    sketch: String,
+    right_view: String,
 ) {
     let path = format!("fixtures/cad/dimension-diameter/{fixture}.opd");
-    ops::open_fixture(world, &path);
+    ops::open_fixture_on_sketch(world, &path, &sketch);
+    ops::apply_view_capture(world, &right_view);
 }
