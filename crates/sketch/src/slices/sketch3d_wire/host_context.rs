@@ -262,6 +262,9 @@ fn silhouette_direction_label(view_dir: [f64; 3]) -> String {
     )
 }
 
+/// Resolve a `sketch3d.include` reference: origin point/axes, else an alias the host minted
+/// for a work point/axis or body edge/vertex. Ordinals are never re-parsed here, so a ref
+/// resolves to exactly the entity the host named.
 pub(super) fn resolve_include_ref(
     reference: &str,
     host: &SpatialHostContext,
@@ -270,14 +273,10 @@ pub(super) fn resolve_include_ref(
     if let Some(origin) = resolve_origin_include_ref(key) {
         return Some(origin);
     }
-    if let Some((_, kind)) = host
-        .includes
+    host.includes
         .iter()
         .find(|(aliases, _)| aliases.iter().any(|a| a.eq_ignore_ascii_case(key)))
-    {
-        return Some(kind.clone());
-    }
-    resolve_indexed_body_ref(key, host)
+        .map(|(_, kind)| kind.clone())
 }
 
 fn resolve_origin_include_ref(reference: &str) -> Option<SpatialIncludeKind> {
@@ -288,27 +287,4 @@ fn resolve_origin_include_ref(reference: &str) -> Option<SpatialIncludeKind> {
         "origin/axis/z" | "z axis" => Some(SpatialIncludeKind::Segment([0.0; 3], [0.0, 0.0, 1.0])),
         _ => None,
     }
-}
-
-fn resolve_indexed_body_ref(key: &str, host: &SpatialHostContext) -> Option<SpatialIncludeKind> {
-    let segs: Vec<[[f64; 3]; 2]> = host
-        .bodies
-        .iter()
-        .flat_map(|b| b.faces.iter())
-        .flat_map(|f| f.segments.iter().copied())
-        .collect();
-    if let Some(rest) = key
-        .strip_prefix("edge:")
-        .or_else(|| key.strip_prefix("edge/"))
-    {
-        let idx: usize = rest.parse().ok()?;
-        let [a, b] = *segs.get(idx)?;
-        return Some(SpatialIncludeKind::Segment(a, b));
-    }
-    let rest = key
-        .strip_prefix("vertex:")
-        .or_else(|| key.strip_prefix("vertex/"))?;
-    let idx: usize = rest.parse().ok()?;
-    let pts: Vec<[f64; 3]> = segs.into_iter().flatten().collect();
-    pts.get(idx).copied().map(SpatialIncludeKind::Point)
 }

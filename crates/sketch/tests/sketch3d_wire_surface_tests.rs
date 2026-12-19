@@ -127,3 +127,67 @@ fn sketch3d_silhouette_uses_host_body_and_declines_missing_body_or_unknown_plane
         1
     );
 }
+
+/// Regression (PR #4371 review): `edge:N`/`vertex:N` include refs were also parsed as
+/// ordinals into the body face-segment list, a different list from the one the host minted
+/// those aliases for. Only host-minted aliases resolve now.
+#[test]
+fn sketch3d_include_resolves_only_host_minted_edge_and_vertex_aliases() {
+    let mut sketches = DocumentSketches::default();
+    let params = ParameterSheet::new(UnitsOfMeasure::default());
+    let mut ids = RecipeIdAllocator::default();
+    let _ = call_cmd(
+        &mut sketches,
+        &params,
+        &mut ids,
+        METHOD_SKETCH3_D_CREATE,
+        json!({}),
+    );
+    let bodies = vec![(
+        "Body".to_owned(),
+        vec![(
+            b"f".to_vec(),
+            [0.0, 0.0, 1.0],
+            vec![[[0.0; 3], [1.0, 0.0, 0.0]]],
+        )],
+    )];
+    let segments = vec![(
+        vec!["edge:0".to_owned()],
+        [[0.0, 5.0, 0.0], [1.0, 5.0, 0.0]],
+    )];
+    let unaliased = include_reply(&mut sketches, &params, &mut ids, (&bodies, &[]), "vertex:1");
+    assert_eq!(unaliased["healthy"], json!(false), "{unaliased}");
+    let aliased = include_reply(
+        &mut sketches,
+        &params,
+        &mut ids,
+        (&bodies, &segments),
+        "edge:0",
+    );
+    assert_eq!(aliased["healthy"], json!(true), "{aliased}");
+    assert_eq!(aliased["created"].as_array().map(Vec::len), Some(1));
+}
+
+type TestBody = (String, Vec<(Vec<u8>, [f64; 3], Vec<[[f64; 3]; 2]>)>);
+type TestSegment = (Vec<String>, [[f64; 3]; 2]);
+
+fn include_reply(
+    sketches: &mut DocumentSketches,
+    params: &ParameterSheet,
+    ids: &mut RecipeIdAllocator,
+    (bodies, segments): (&[TestBody], &[TestSegment]),
+    reference: &str,
+) -> serde_json::Value {
+    let raw = serde_json::to_vec(&json!({"sketchIndex": 0, "refs": [reference]})).expect("encode");
+    let context = (bodies, &[][..], &[][..], segments);
+    let reply = Sketch3D::dispatch_wire_command_with_host(
+        sketches,
+        params,
+        ids,
+        context,
+        METHOD_SKETCH3_D_INCLUDE,
+        &raw,
+    )
+    .unwrap_or_else(|e| panic!("sketch3d.include({reference:?}) failed: {e}"));
+    serde_json::from_slice(&reply).expect("decode")
+}
