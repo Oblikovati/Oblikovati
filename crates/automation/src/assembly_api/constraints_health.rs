@@ -200,13 +200,14 @@ fn constraint_recipe(
     c: &super::state::StoredConstraint,
     occurrences: &[oblikovati_model::assembly::AssemblyOccurrenceRecipe],
 ) -> oblikovati_model::assembly::AssemblyRelationshipRecipe {
-    let kind = parse_stored_constraint_kind(&c.kind);
+    let kind =
+        oblikovati_model::assembly::AssemblyRelationshipKind::from_constraint_type_name(&c.kind);
     oblikovati_model::assembly::AssemblyRelationshipRecipe {
         id: c.id,
         name: c.name.clone(),
         kind,
         offset: c.value,
-        solution: parse_stored_constraint_solution(kind, &c.solution),
+        solution: kind.solution_index(&c.solution),
         references: build_stored_constraint_refs(c, occurrences),
         suppressed: c.suppressed,
         inconsistent: is_inconsistent_health(&c.health),
@@ -220,34 +221,6 @@ fn is_inconsistent_health(health: &str) -> bool {
         health.to_ascii_lowercase().as_str(),
         "inconsistent" | "conflict" | "sick" | "overconstrained"
     )
-}
-
-fn parse_stored_constraint_kind(raw: &str) -> oblikovati_model::assembly::AssemblyRelationshipKind {
-    use oblikovati_model::assembly::AssemblyRelationshipKind;
-    match raw.to_ascii_lowercase().as_str() {
-        "mate" => AssemblyRelationshipKind::Mate,
-        "angle" => AssemblyRelationshipKind::Angle,
-        "tangent" => AssemblyRelationshipKind::Tangent,
-        "insert" => AssemblyRelationshipKind::Insert,
-        "symmetry" => AssemblyRelationshipKind::Symmetry,
-        "motion" | "rotation" => AssemblyRelationshipKind::Rotation,
-        "transitional" => AssemblyRelationshipKind::Transitional,
-        _ => AssemblyRelationshipKind::Flush,
-    }
-}
-
-fn parse_stored_constraint_solution(
-    kind: oblikovati_model::assembly::AssemblyRelationshipKind,
-    raw: &str,
-) -> u8 {
-    use oblikovati_model::assembly::AssemblyRelationshipKind;
-    match (kind, raw.to_ascii_lowercase().as_str()) {
-        (AssemblyRelationshipKind::Angle, "undirected") => 1,
-        (AssemblyRelationshipKind::Angle, "explicit_reference" | "explicit") => 2,
-        (AssemblyRelationshipKind::Tangent, "outside") => 1,
-        (AssemblyRelationshipKind::Insert | AssemblyRelationshipKind::Mate, "aligned") => 1,
-        _ => 0,
-    }
 }
 
 fn build_stored_constraint_limits(

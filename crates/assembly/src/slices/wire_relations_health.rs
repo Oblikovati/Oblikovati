@@ -224,8 +224,8 @@ fn wire_constraint_to_recipe(
     doc: &AssemblyDocument,
     c: &AssemblyConstraintInfo,
 ) -> AssemblyRelationshipRecipe {
-    let kind = parse_constraint_kind(&c.type_);
-    let solution = parse_constraint_solution(kind, &c.solution);
+    let kind = AssemblyRelationshipKind::from_constraint_type_name(&c.type_);
+    let solution = kind.solution_index(&c.solution);
     let plane = resolve_plane_label(&c.a.entity);
     let references = vec![wire_geom_ref(doc, &c.a), wire_geom_ref(doc, &c.b)];
     AssemblyRelationshipRecipe {
@@ -315,30 +315,6 @@ fn map_occurrence_face(occurrence: String, face_id: &str, lower: &str) -> Assemb
         face_id: face_id.to_owned(),
         normal,
         origin: [0.0, 0.0, 0.0],
-    }
-}
-
-fn parse_constraint_kind(kind: &str) -> AssemblyRelationshipKind {
-    match kind.to_ascii_lowercase().as_str() {
-        "mate" => AssemblyRelationshipKind::Mate,
-        "angle" => AssemblyRelationshipKind::Angle,
-        "tangent" => AssemblyRelationshipKind::Tangent,
-        "insert" => AssemblyRelationshipKind::Insert,
-        "symmetry" => AssemblyRelationshipKind::Symmetry,
-        "rotaterotate" | "rotation" => AssemblyRelationshipKind::Rotation,
-        "rotatetranslate" => AssemblyRelationshipKind::RotationTranslation,
-        "transitional" => AssemblyRelationshipKind::Transitional,
-        _ => AssemblyRelationshipKind::Flush,
-    }
-}
-
-fn parse_constraint_solution(kind: AssemblyRelationshipKind, sol: &str) -> u8 {
-    match (kind, sol.to_ascii_lowercase().as_str()) {
-        (AssemblyRelationshipKind::Angle, "undirected") => 1,
-        (AssemblyRelationshipKind::Angle, "explicit" | "explicit_reference") => 2,
-        (AssemblyRelationshipKind::Tangent, "outside") => 1,
-        (AssemblyRelationshipKind::Insert | AssemblyRelationshipKind::Mate, "aligned") => 1,
-        _ => 0,
     }
 }
 
