@@ -100,7 +100,9 @@ fn click_line_interior_in_viewport(world: &mut BddWorld) {
 #[when("the user clicks the constrained point and opens the selection candidate list")]
 fn click_constrained_point_and_open_candidates(world: &mut BddWorld) {
     super::constraint_ops::aim_and_click_nth_entity(world, SKETCH3_D_ENTITY_POINT.0.as_ref(), 0);
-    let _ = world.click_widget("Select Other");
+    world
+        .click_widget("Select Other")
+        .unwrap_or_else(|e| panic!("open the Select Other candidate list: {e}"));
 }
 
 #[then("the two point markers occupy one visible location")]
