@@ -114,7 +114,9 @@ fn close_return_targets_menu(world: &mut BddWorld) {
 fn double_click_until(world: &mut BddWorld, target: &str, expected_after: &str) {
     let _ = wait_widget(world, target);
     for _ in 0..4 {
-        let _ = world.double_click_widget(target);
+        world
+            .double_click_widget(target)
+            .unwrap_or_else(|e| panic!("double-click {target:?}: {e}"));
         if pump_until(
             expected_after,
             24,

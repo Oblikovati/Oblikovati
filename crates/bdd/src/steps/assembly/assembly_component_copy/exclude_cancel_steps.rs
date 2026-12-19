@@ -14,7 +14,10 @@ use crate::{
 use cucumber::{given, then, when};
 use oblikovati_api::{
     json::EmptyObject,
-    wire::{AddFlushArgs, ConstraintGeomRef},
+    wire::{
+        AddFlushArgs, ConstraintGeomRef, METHOD_ASSEMBLY_CONSTRAINTS_ADD_FLUSH,
+        METHOD_ASSEMBLY_CONSTRAINTS_LIST,
+    },
 };
 
 #[given("the user copies Component:2 as a new file and places the resulting _CPY occurrence")]
@@ -216,7 +219,7 @@ fn increment_unchecked_and_disabled(world: &mut BddWorld) {
 fn creates_zero_offset_flush_on_component_2(world: &mut BddWorld) {
     let comp1 = find_occ(world, "Component:1");
     let comp2 = find_occ(world, "Component:2");
-    record_wire(world, "assembly.constraints.addFlush");
+    record_wire(world, METHOD_ASSEMBLY_CONSTRAINTS_ADD_FLUSH);
     let res = world
         .client()
         .expect("wire client")
@@ -232,7 +235,7 @@ fn creates_zero_offset_flush_on_component_2(world: &mut BddWorld) {
             },
             offset: 0.0,
         })
-        .expect("assembly.constraints.addFlush should succeed");
+        .unwrap_or_else(|e| panic!("{METHOD_ASSEMBLY_CONSTRAINTS_ADD_FLUSH} should succeed: {e}"));
     world.assembly.relationship_names.push(res.constraint.name);
 }
 
@@ -246,13 +249,13 @@ fn opens_copy_and_selects_component_2(world: &mut BddWorld) {
     "a visible file-backed solid occurrence has a Flush relationship listed beneath it in the browser"
 )]
 fn occurrence_has_flush_in_browser(world: &mut BddWorld) {
-    record_wire(world, "assembly.constraints.list");
+    record_wire(world, METHOD_ASSEMBLY_CONSTRAINTS_LIST);
     let list = world
         .client()
         .expect("wire client")
         .assembly_constraints()
         .list(&EmptyObject::default())
-        .expect("assembly.constraints.list should succeed")
+        .unwrap_or_else(|e| panic!("{METHOD_ASSEMBLY_CONSTRAINTS_LIST} should succeed: {e}"))
         .constraints
         .unwrap_or_default();
     assert!(
@@ -280,13 +283,13 @@ fn clicks_viewport_to_place_copied_solid(world: &mut BddWorld) {
 
 #[then("the source occurrence still lists its Flush relationship")]
 fn source_still_lists_flush(world: &mut BddWorld) {
-    record_wire(world, "assembly.constraints.list");
+    record_wire(world, METHOD_ASSEMBLY_CONSTRAINTS_LIST);
     let list = world
         .client()
         .expect("wire client")
         .assembly_constraints()
         .list(&EmptyObject::default())
-        .expect("assembly.constraints.list should succeed")
+        .unwrap_or_else(|e| panic!("{METHOD_ASSEMBLY_CONSTRAINTS_LIST} should succeed: {e}"))
         .constraints
         .unwrap_or_default();
     assert!(
@@ -314,13 +317,13 @@ fn new_occurrence_shows_entries(world: &mut BddWorld) {
 
 #[then("no Flush relationship is listed under the new occurrence")]
 fn no_flush_under_new_occurrence(world: &mut BddWorld) {
-    record_wire(world, "assembly.constraints.list");
+    record_wire(world, METHOD_ASSEMBLY_CONSTRAINTS_LIST);
     let list = world
         .client()
         .expect("wire client")
         .assembly_constraints()
         .list(&EmptyObject::default())
-        .expect("assembly.constraints.list should succeed")
+        .unwrap_or_else(|e| panic!("{METHOD_ASSEMBLY_CONSTRAINTS_LIST} should succeed: {e}"))
         .constraints
         .unwrap_or_default();
     assert_eq!(

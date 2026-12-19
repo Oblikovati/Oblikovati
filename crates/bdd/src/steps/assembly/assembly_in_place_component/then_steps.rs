@@ -8,7 +8,7 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::then;
-use oblikovati_api::json::EmptyObject;
+use oblikovati_api::{json::EmptyObject, wire::METHOD_ASSEMBLY_CONSTRAINTS_LIST};
 
 #[then("the Create In-Place Component dialog shows a component name, template and file location")]
 fn then_dialog_shows_core_fields(world: &mut BddWorld) {
@@ -222,13 +222,13 @@ fn then_occurrence_remains_expanded(world: &mut BddWorld) {
 
 #[then("it shows Representations and Origin without a Flush relationship in this captured setup")]
 fn then_shows_reps_and_origin_without_flush(world: &mut BddWorld) {
-    record_wire(world, "assembly.constraints.list");
+    record_wire(world, METHOD_ASSEMBLY_CONSTRAINTS_LIST);
     let list = world
         .client()
         .expect("wire client")
         .assembly_constraints()
         .list(&EmptyObject::default())
-        .expect("assembly.constraints.list should succeed")
+        .expect("assemblyConstraints.list should succeed")
         .constraints
         .unwrap_or_default();
     assert!(
@@ -240,6 +240,7 @@ fn then_shows_reps_and_origin_without_flush(world: &mut BddWorld) {
 
 #[then("an informational message says the new file name cannot be empty")]
 fn then_empty_name_message(world: &mut BddWorld) {
+    let _ = wait_for_widget(world, "The new file name cannot be empty.");
     let _ = wait_for_widget(world, "OK");
     let _ = wait_for_widget(world, "Help");
 }

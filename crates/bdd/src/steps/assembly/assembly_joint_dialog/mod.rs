@@ -326,14 +326,13 @@ fn click_widgets_spaced(world: &mut BddWorld, nodes: &[crate::a11y::A11yNode]) {
     }
 }
 
-pub(super) fn ensure_edit_joint_origins(world: &mut BddWorld) -> Option<crate::a11y::A11yNode> {
-    let ok = wait_for_widget_cached(world, "OK");
-    if ok.enabled {
-        return Some(ok);
+pub(super) fn ensure_edit_joint_origins(world: &mut BddWorld) {
+    if wait_for_widget_cached(world, "OK").enabled {
+        return;
     }
     let occs = list_occurrences(world);
     if occs.len() < 2 {
-        return None;
+        return;
     }
     let (p2, p1) = (
         format!("YZ Plane ({})", occs[1].name),
@@ -346,7 +345,6 @@ pub(super) fn ensure_edit_joint_origins(world: &mut BddWorld) -> Option<crate::a
         expand_browser_from_root(world, &all);
     }
     click_joint_origins(world, &p1, &p2);
-    None
 }
 
 /// Edit Joint may open on its Limits tab; the origin selectors live on the Joint tab.
