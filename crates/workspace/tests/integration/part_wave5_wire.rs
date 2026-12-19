@@ -121,30 +121,36 @@ fn part_wave5_feature_rename_dependencies_and_suppression() {
 }
 
 #[test]
-fn part_wave5_work_feature_visibility_reorder_and_delete() {
-    with_box_part(|host, feat_id| {
+fn part_wave5_work_feature_visibility_and_delete() {
+    with_box_part(|host, _| {
         let plane_ref = create_offset_plane_ref(host);
         set_work_feature_visible(host, &plane_ref, false);
         set_work_feature_visible(host, "origin/plane/xy", false);
-        let reordered = call(
-            host,
-            METHOD_FEATURES_REORDER,
-            json!({ "id": feat_id, "newIndex": 0 }),
-        );
-        assert_eq!(reordered["feature"]["index"], 0);
         let del_datum = call(
             host,
             METHOD_WORK_FEATURES_DELETE,
             json!({ "ref": plane_ref }),
         );
         assert_eq!(del_datum["deleted"].as_array().expect("deleted").len(), 1);
+    });
+}
+
+#[test]
+fn part_wave5_feature_reorder_and_delete() {
+    with_box_part(|host, feat_id| {
+        let reordered = call(
+            host,
+            METHOD_FEATURES_REORDER,
+            json!({ "id": feat_id, "newIndex": 0 }),
+        );
+        assert_eq!(reordered["feature"]["index"], 0);
         let del_feat = call(host, METHOD_FEATURES_DELETE, json!({ "id": feat_id }));
         assert_eq!(del_feat["deleted"], true);
     });
 }
 
 #[test]
-fn part_wave5_body_rename_visibility_and_transient_key() {
+fn part_wave5_body_rename_and_visibility() {
     with_box_part(|host, _| {
         let renamed = call(
             host,
@@ -158,6 +164,12 @@ fn part_wave5_body_rename_visibility_and_transient_key() {
             json!({ "bodyIndex": 0, "visible": false }),
         );
         assert_eq!(hidden["visible"], false);
+    });
+}
+
+#[test]
+fn part_wave5_body_transient_key() {
+    with_box_part(|host, _| {
         let bound = call(
             host,
             METHOD_BODY_BIND_TRANSIENT_KEY,

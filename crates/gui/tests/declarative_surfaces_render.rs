@@ -385,3 +385,39 @@ fn command_window_browser_and_software_update_render_via_frame_with_declarative(
         );
     });
 }
+
+fn widget_checked(out: &GuiFrameOutput, label: &str) -> Option<bool> {
+    out.accessible_widgets
+        .iter()
+        .find(|w| w.label == label)
+        .unwrap_or_else(|| panic!("missing accessible widget {label:?}"))
+        .checked
+}
+
+fn assert_radio_checked(out: &GuiFrameOutput, join: bool, cut: bool) {
+    assert_eq!(widget_checked(out, "Join"), Some(join));
+    assert_eq!(widget_checked(out, "Cut"), Some(cut));
+}
+
+#[test]
+fn radio_choice_controls_report_accesskit_checked_state() {
+    with_engine(|engine| {
+        let (catalog, router) = sample_catalog_and_router();
+        let repl = CommandRepl::new(catalog.clone());
+        let ctx = DeclarativeFrameContext {
+            document_title: "Part1.opd",
+            ribbon_key: &PART_RIBBON,
+            catalog: &catalog,
+            repl: &repl,
+            router: &router,
+            browser_rows: &[],
+        };
+        engine.open_property_panel(rich_panel_spec());
+        let first = render_decl(engine, &ctx, &[], [f32::NAN, 0.0]);
+        assert_radio_checked(&first, true, false);
+        let clicked = click_widget(engine, &ctx, &first, "Cut");
+        let after = render_decl(engine, &ctx, &[], [f32::NAN, 0.0]);
+        assert_eq!(widget_checked(&clicked, "Cut"), Some(true));
+        assert_radio_checked(&after, false, true);
+    });
+}
