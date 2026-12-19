@@ -205,23 +205,6 @@ impl EvaluatedPart {
             .map_err(|e| eval_err("physical_properties", e))
     }
 
-    /// Count evaluated solid bodies (excluding surface bodies).
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_foundation::DocumentId;
-    /// use oblikovati_part::{PartDocument, PartEvaluationService};
-    /// let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
-    /// let evaluated = PartEvaluationService::new().evaluate(&mut doc).unwrap();
-    /// assert_eq!(evaluated.solid_body_count(), 0);
-    /// ```
-    pub fn solid_body_count(&self) -> usize {
-        self.evaluation
-            .ordered_bodies()
-            .filter(|body| !body.is_surface())
-            .count()
-    }
-
     /// Compose every solid body (excluding surface bodies) into one unit-density system:
     /// summed volume and area, volume-weighted centroid, and parallel-axis inertia about the
     /// combined centroid. Returns `None` when the part has no solid body.

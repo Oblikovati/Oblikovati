@@ -133,13 +133,36 @@ pub(super) fn build_helix_entity_args(
     }
 }
 
+fn parse_equation_param(spec: &PropertyPanelSpec, field: &str) -> Result<f64, String> {
+    let raw = spec_text(spec, field);
+    let value = raw.trim().parse::<f64>().map_err(|_| {
+        format!("Equation Curve {field}: invalid value {raw:?} (expected a finite number)")
+    })?;
+    if !value.is_finite() {
+        return Err(format!(
+            "Equation Curve {field}: invalid value {raw:?} (expected a finite number)"
+        ));
+    }
+    Ok(value)
+}
+
+fn parse_equation_bounds(spec: &PropertyPanelSpec) -> Result<(f64, f64), String> {
+    let t0 = parse_equation_param(spec, "t0")?;
+    let t1 = parse_equation_param(spec, "t1")?;
+    if t1 <= t0 {
+        return Err(format!(
+            "Equation Curve parameter range: t1 ({t1}) must be greater than t0 ({t0})"
+        ));
+    }
+    Ok((t0, t1))
+}
+
 pub(super) fn build_equation_entity_args(
     sid: i64,
     spec: &PropertyPanelSpec,
-) -> AddSketch3DEntityArgs {
-    let t0 = spec_text(spec, "t0").trim().parse::<f64>().unwrap_or(0.0);
-    let t1 = spec_text(spec, "t1").trim().parse::<f64>().unwrap_or(1.0);
-    AddSketch3DEntityArgs {
+) -> Result<AddSketch3DEntityArgs, String> {
+    let (t0, t1) = parse_equation_bounds(spec)?;
+    Ok(AddSketch3DEntityArgs {
         sketch_index: sid,
         kind: SKETCH3_D_ENTITY_EQUATION_CURVE.0.as_ref().into(),
         coordinate_system: parse_coord_system(spec).into(),
@@ -147,20 +170,10 @@ pub(super) fn build_equation_entity_args(
         y_expr: non_empty(spec_text(spec, "yExpr"), "t"),
         z_expr: non_empty(spec_text(spec, "zExpr"), "0"),
         t0,
-        t1: if (t1 - t0).abs() < PARAM_SPAN_EPS {
-            t0 + 1.0
-        } else {
-            t1
-        },
+        t1,
         ..Default::default()
-    }
+    })
 }
-
-/// Smallest Equation Curve parameter span the panel commits as typed; a narrower span is
-/// widened to one unit so the curve is not degenerate.
-// tol:parametric — equation-curve parameter t is dimensionless; 1e-6 is far below any span a
-// user types and above f64 noise of the parsed t0/t1 text.
-const PARAM_SPAN_EPS: f64 = 1e-6;
 
 fn parse_coord_system(spec: &PropertyPanelSpec) -> &'static str {
     match spec_choice(spec, "coordinateSystem", "Cartesian").as_str() {

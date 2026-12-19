@@ -324,7 +324,8 @@ fn insert_construction_line(
     geom.add_point(p1, b).map_err(|e| Error(e.to_string()))?;
     geom.add_line(lid, [p0, p1])
         .map_err(|e| Error(e.to_string()))?;
-    let _ = geom.set_curve_construction(&[lid], true);
+    geom.set_curve_construction(&[lid], true)
+        .map_err(|e| Error(format!("line {}: set construction: {e}", lid.0)))?;
     Ok(lid.0)
 }
 

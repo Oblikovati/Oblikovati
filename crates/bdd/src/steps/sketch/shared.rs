@@ -26,6 +26,7 @@ pub(super) fn active_sketch_index(world: &BddWorld) -> i64 {
 
 pub(super) fn open_fixture(world: &mut BddWorld, relative: &str) {
     open_pinned_in_live_window(world, relative);
+    world.sketch.active_sketch_index = None;
     let idx = resolve_or_create_sketch(world);
     edit_and_sync(world, idx);
 }
@@ -37,6 +38,7 @@ pub(super) fn open_fixture(world: &mut BddWorld, relative: &str) {
 /// `open_fixture_on_sketch(world, "fixtures/cad/bridge-curve/two-splines.opd", "Sketch2")`
 pub(super) fn open_fixture_on_sketch(world: &mut BddWorld, relative: &str, sketch: &str) -> i64 {
     open_pinned_in_live_window(world, relative);
+    world.sketch.active_sketch_index = None;
     let idx = sketch_index_named(world, sketch);
     edit_and_sync(world, idx);
     idx
@@ -46,26 +48,32 @@ pub(super) fn open_fixture_on_sketch(world: &mut BddWorld, relative: &str, sketc
 /// its first sketch; the reply's path must end in the requested name.
 pub(super) fn open_fixture_saved_as(world: &mut BddWorld, relative: &str, target_name: &str) {
     let doc = open_pinned_in_live_window(world, relative);
-    let copy = world
+    world.sketch.active_sketch_index = None;
+    save_document_copy(world, doc, relative, target_name);
+    let idx = resolve_or_create_sketch(world);
+    edit_and_sync(world, idx);
+}
+
+fn save_document_copy(world: &mut BddWorld, doc: u64, relative: &str, target_name: &str) {
+    let target = world
         .copy_pinned_fixture(relative)
-        .expect("copy pinned fixture");
-    let target = copy.with_file_name(target_name);
+        .expect("copy pinned fixture")
+        .with_file_name(target_name);
+    let req = SaveDocumentAsArgs {
+        document: doc,
+        new_full_document_name: target.to_string_lossy().into_owned(),
+    };
     let saved = world
         .client()
         .expect("wire client")
         .documents()
-        .save_as(&SaveDocumentAsArgs {
-            document: doc,
-            new_full_document_name: target.to_string_lossy().into_owned(),
-        })
+        .save_as(&req)
         .unwrap_or_else(|e| panic!("documents.saveAs({target:?}) failed: {e}"));
     assert!(
         saved.full_document_name.ends_with(target_name),
         "saved as {:?}: expected a document named {target_name:?}",
         saved.full_document_name
     );
-    let idx = resolve_or_create_sketch(world);
-    edit_and_sync(world, idx);
 }
 
 /// Index of the sketch called `name` in the active document.

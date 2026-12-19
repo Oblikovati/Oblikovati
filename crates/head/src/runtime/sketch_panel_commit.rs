@@ -12,11 +12,16 @@ use oblikovati_workspace::{DocumentFiles, WorkspaceHost};
 pub(super) struct PanelReader<'a> {
     spec: Option<&'a PropertyPanelSpec>,
     hud: &'a [SketchHudField],
+    units: UnitsOfMeasure,
 }
 
 impl<'a> PanelReader<'a> {
-    pub(super) fn new(spec: Option<&'a PropertyPanelSpec>, hud: &'a [SketchHudField]) -> Self {
-        Self { spec, hud }
+    pub(super) fn new(
+        spec: Option<&'a PropertyPanelSpec>,
+        hud: &'a [SketchHudField],
+        units: UnitsOfMeasure,
+    ) -> Self {
+        Self { spec, hud, units }
     }
 
     pub(super) fn str_val(&self, id: &str, fallback: &str) -> String {
@@ -68,12 +73,12 @@ impl<'a> PanelReader<'a> {
             .unwrap_or(fallback)
     }
 
-    pub(super) fn cm_val(&self, id: &str, fallback_cm: f64) -> f64 {
-        parse_cm(&self.str_val(id, ""), fallback_cm)
+    pub(super) fn cm_val(&self, id: &str, fallback_cm: f64) -> Result<f64, String> {
+        parse_cm(&self.str_val(id, ""), &self.units, fallback_cm)
     }
 
-    pub(super) fn rad_val(&self, id: &str, fallback_rad: f64) -> f64 {
-        parse_rad(&self.str_val(id, ""), fallback_rad)
+    pub(super) fn rad_val(&self, id: &str, fallback_rad: f64) -> Result<f64, String> {
+        parse_rad(&self.str_val(id, ""), &self.units, fallback_rad)
     }
 }
 
@@ -104,7 +109,7 @@ pub(super) fn execute_sketch_panel_commit<F: DocumentFiles>(
 ) -> Result<bool, String> {
     let spec = rt.shell.property_panel().active_spec().cloned();
     let hud = rt.sketch_panels.hud_fields().to_vec();
-    let reader = PanelReader::new(spec.as_ref(), &hud);
+    let reader = PanelReader::new(spec.as_ref(), &hud, active_document_units(rt));
     if let Some(done) = try_commit_glyph_panel(rt, kind, &reader) {
         return Ok(done);
     }
@@ -113,6 +118,14 @@ pub(super) fn execute_sketch_panel_commit<F: DocumentFiles>(
     };
     dispatch_kind_commit(rt, kind, sk, picks, &reader)?;
     Ok(true)
+}
+
+fn active_document_units<F: DocumentFiles>(rt: &DesktopRuntime<F>) -> UnitsOfMeasure {
+    rt.workspace
+        .active_document()
+        .and_then(|doc| doc.parameters())
+        .map(|params| params.units().clone())
+        .unwrap_or_default()
 }
 
 fn try_commit_glyph_panel<F: DocumentFiles>(
@@ -165,8 +178,8 @@ fn try_commit_primitive<F: DocumentFiles>(
         SketchPanelKind::Ellipse => commit_ellipse(rt, sk, picks, r).map(|()| true),
         SketchPanelKind::Polygon => commit_polygon(rt, sk, picks, r).map(|()| true),
         SketchPanelKind::Slot => commit_slot(rt, sk, picks, r).map(|()| true),
-        SketchPanelKind::Spline => commit_spline(rt, sk, picks, r).map(|()| true),
-        SketchPanelKind::Point => commit_point(rt, sk, picks, r).map(|()| true),
+        SketchPanelKind::Spline => ops::commit_spline(rt, sk, picks, r).map(|()| true),
+        SketchPanelKind::Point => ops::commit_point(rt, sk, picks, r).map(|()| true),
         _ => Ok(false),
     }
 }
@@ -178,8 +191,8 @@ fn commit_line<F: DocumentFiles>(
     r: &PanelReader<'_>,
 ) -> Result<(), String> {
     let p0 = picks.first().copied().unwrap_or([0.0, 0.0]);
-    let len = r.cm_val("length", 2.0).max(0.01);
-    let ang = r.rad_val("angle", 0.0);
+    let len = r.cm_val("length", 2.0)?.max(0.01);
+    let ang = r.rad_val("angle", 0.0)?;
     let p1 = picks
         .get(1)
         .copied()
@@ -243,7 +256,7 @@ fn commit_circle<F: DocumentFiles>(
     r: &PanelReader<'_>,
 ) -> Result<(), String> {
     let center = picks.first().copied().unwrap_or([0.0, 0.0]);
-    let radius_cm = (0.5 * r.cm_val("diameter", 2.0)).max(0.01);
+    let radius_cm = (0.5 * r.cm_val("diameter", 2.0)?).max(0.01);
     call_assoc_entity(
         rt,
         AddSketchEntityArgs {
@@ -263,8 +276,8 @@ fn commit_arc<F: DocumentFiles>(
     picks: &[[f64; 2]],
     r: &PanelReader<'_>,
 ) -> Result<(), String> {
-    let sweep = r.rad_val("sweep", std::f64::consts::FRAC_PI_2);
-    let pts = arc_points_from_picks(picks, r, sweep);
+    let sweep = r.rad_val("sweep", std::f64::consts::FRAC_PI_2)?;
+    let pts = arc_points_from_picks(picks, r, sweep)?;
     call_assoc_entity(
         rt,
         AddSketchEntityArgs {
@@ -277,17 +290,21 @@ fn commit_arc<F: DocumentFiles>(
     )
 }
 
-fn arc_points_from_picks(picks: &[[f64; 2]], r: &PanelReader<'_>, sweep: f64) -> Vec<[f64; 2]> {
+fn arc_points_from_picks(
+    picks: &[[f64; 2]],
+    r: &PanelReader<'_>,
+    sweep: f64,
+) -> Result<Vec<[f64; 2]>, String> {
     if picks.len() >= 3 {
-        return vec![picks[0], picks[1], picks[2]];
+        return Ok(vec![picks[0], picks[1], picks[2]]);
     }
     let c = picks.first().copied().unwrap_or([0.0, 0.0]);
-    let rad = r.cm_val("radius", 1.0).max(0.01);
-    vec![
+    let rad = r.cm_val("radius", 1.0)?.max(0.01);
+    Ok(vec![
         c,
         [c[0] + rad, c[1]],
         [c[0] + rad * sweep.cos(), c[1] + rad * sweep.sin()],
-    ]
+    ])
 }
 
 fn commit_ellipse<F: DocumentFiles>(
@@ -352,7 +369,7 @@ fn commit_slot<F: DocumentFiles>(
     picks: &[[f64; 2]],
     r: &PanelReader<'_>,
 ) -> Result<(), String> {
-    let len_mm = r.cm_val("length", 3.0).max(0.1) * 10.0;
+    let len_mm = r.cm_val("length", 3.0)?.max(0.1) * 10.0;
     let p0 = pick_mm(picks, 0, [0.0, 0.0]);
     let p1 = pick_mm(picks, 1, [p0[0] + len_mm, p0[1]]);
     let args = AddSketchEntityArgs {
@@ -364,62 +381,6 @@ fn commit_slot<F: DocumentFiles>(
         ..Default::default()
     };
     call_host_json(rt, METHOD_SKETCH_ADD_ENTITY, &args)
-}
-
-fn commit_spline<F: DocumentFiles>(
-    rt: &mut DesktopRuntime<F>,
-    sk: i64,
-    picks: &[[f64; 2]],
-    r: &PanelReader<'_>,
-) -> Result<(), String> {
-    let (pts, kind) = spline_points_and_kind(picks, r);
-    call_assoc_entity(
-        rt,
-        AddSketchEntityArgs {
-            sketch_index: sk,
-            kind: kind.into(),
-            closed: r.bool_val("closed", false),
-            points: Some(pts.into_iter().map(|p| Some(p.to_vec())).collect()),
-            ..Default::default()
-        },
-    )
-}
-
-fn spline_points_and_kind(
-    picks: &[[f64; 2]],
-    r: &PanelReader<'_>,
-) -> (Vec<[f64; 2]>, &'static str) {
-    let pts = if picks.len() >= 2 {
-        picks.to_vec()
-    } else {
-        vec![[0.0, 0.0], [1.0, 0.5], [2.0, 0.0]]
-    };
-    let method = r.str_val("fit_method", "Smooth");
-    let kind = if method.eq_ignore_ascii_case("control") {
-        "controlSpline"
-    } else {
-        "spline"
-    };
-    (pts, kind)
-}
-
-fn commit_point<F: DocumentFiles>(
-    rt: &mut DesktopRuntime<F>,
-    sk: i64,
-    picks: &[[f64; 2]],
-    r: &PanelReader<'_>,
-) -> Result<(), String> {
-    let pos = picks
-        .first()
-        .copied()
-        .unwrap_or([r.cm_val("x", 0.0), r.cm_val("y", 0.0)]);
-    let args = AddSketchEntityArgs {
-        sketch_index: sk,
-        kind: "point".into(),
-        points: Some(vec![Some(pos.to_vec())]),
-        ..Default::default()
-    };
-    call_assoc_entity(rt, args)
 }
 
 pub(super) fn call_assoc_entity<F: DocumentFiles>(
@@ -455,24 +416,37 @@ pub(super) fn pick_mm(picks: &[[f64; 2]], idx: usize, fallback_mm: [f64; 2]) -> 
         .unwrap_or(fallback_mm)
 }
 
-/// Panel length field in cm; a bare number is millimetres (the default preferred unit).
-/// Suffix parsing is owned by the foundation unit registry (PR #4374 review).
-pub(super) fn parse_cm(raw: &str, fallback_cm: f64) -> f64 {
-    parse_working_quantity(raw, Dimension::Length).unwrap_or(fallback_cm)
+/// Panel length field in cm; bare numbers use `units`' preferred length unit (mm by default).
+pub(super) fn parse_cm(raw: &str, units: &UnitsOfMeasure, fallback_cm: f64) -> Result<f64, String> {
+    parse_working_quantity(raw, units, Dimension::Length, fallback_cm)
 }
 
-/// Panel angle field in radians; a bare number is radians, matching the sketch wire.
-pub(super) fn parse_rad(raw: &str, fallback_rad: f64) -> f64 {
-    if let Ok(radians) = raw.trim().parse::<f64>() {
-        return radians;
+/// Panel angle field in radians; bare numbers use `units`' preferred angle unit (deg by default).
+pub(super) fn parse_rad(
+    raw: &str,
+    units: &UnitsOfMeasure,
+    fallback_rad: f64,
+) -> Result<f64, String> {
+    parse_working_quantity(raw, units, Dimension::Angle, fallback_rad)
+}
+
+fn parse_working_quantity(
+    raw: &str,
+    units: &UnitsOfMeasure,
+    dimension: Dimension,
+    fallback: f64,
+) -> Result<f64, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(fallback);
     }
-    parse_working_quantity(raw, Dimension::Angle).unwrap_or(fallback_rad)
-}
-
-fn parse_working_quantity(raw: &str, dimension: Dimension) -> Option<f64> {
-    UnitsOfMeasure::default()
-        .parse(raw.trim(), dimension)
-        .ok()
-        .filter(|quantity| quantity.dimension == dimension)
-        .map(|quantity| quantity.value)
+    let quantity = units
+        .parse(trimmed, dimension)
+        .map_err(|err| format!("quantity {raw:?}: expected finite {dimension:?} literal: {err}"))?;
+    if quantity.dimension != dimension || !quantity.value.is_finite() {
+        return Err(format!(
+            "quantity {raw:?}: expected finite {dimension:?} literal"
+        ));
+    }
+    Ok(quantity.value)
 }

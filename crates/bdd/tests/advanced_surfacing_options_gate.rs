@@ -14,7 +14,8 @@ use common::surfacing_gate_helpers::{
 };
 use oblikovati_api::wire::{
     METHOD_ANALYSIS_MEASURE, METHOD_BODY_LIST, METHOD_BODY_PHYSICAL_PROPS, METHOD_COMMANDS_EXECUTE,
-    METHOD_FEATURES_ADD, METHOD_FEATURES_GET, METHOD_INSPECT_SET_DIAGNOSTIC_SHADING, featureargs,
+    METHOD_FEATURES_ADD, METHOD_FEATURES_GET, METHOD_INSPECT_SET_DIAGNOSTIC_SHADING,
+    METHOD_MODEL_REFERENCE_KEYS, featureargs,
 };
 use oblikovati_bdd::AppProcess;
 use serde_json::json;
@@ -81,9 +82,9 @@ fn add_freeform_plane(proc: &AppProcess, sx: &str, sy: &str) {
 
 fn verify_distinct_cv_curve_lengths(proc: &AppProcess) {
     add_straight_cv_curve(proc, 2.0);
-    let short_len = measure_latest_body(proc, "length");
+    let short_len = measure_latest_body_edge_length(proc);
     add_straight_cv_curve(proc, 12.0);
-    let long_len = measure_latest_body(proc, "length");
+    let long_len = measure_latest_body_edge_length(proc);
     assert!(
         long_len > short_len * 4.0,
         "12 cm CV curve ({long_len} mm) must exceed 2 cm CV curve ({short_len} mm)"
@@ -170,6 +171,25 @@ fn measure_latest_body(proc: &AppProcess, measure_type: &str) -> f64 {
     assert!(
         val.is_finite() && val > 0.0,
         "expected positive {measure_type}, got {val}"
+    );
+    val
+}
+
+fn measure_latest_body_edge_length(proc: &AppProcess) -> f64 {
+    let body_index = latest_body_index(proc);
+    let refs = wire_json(proc, METHOD_MODEL_REFERENCE_KEYS, json!({}));
+    let edge_key = refs["bodies"][body_index as usize]["edges"][0]["key"]
+        .as_str()
+        .expect("latest body edge reference key");
+    let res = wire_json(
+        proc,
+        METHOD_ANALYSIS_MEASURE,
+        json!({ "bodyIndex": body_index, "type": "length", "keyA": edge_key }),
+    );
+    let val = res["value"].as_f64().expect("measured length value");
+    assert!(
+        val.is_finite() && val > 0.0,
+        "expected positive length, got {val}"
     );
     val
 }

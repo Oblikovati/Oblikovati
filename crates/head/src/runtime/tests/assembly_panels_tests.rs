@@ -145,7 +145,7 @@ fn open_default_asm_panel(rt: &mut DesktopRuntime<MemoryDocumentFiles>, kind: As
     rt.assembly_viewport.activate(kind);
 }
 
-fn set_panel_field(rt: &mut DesktopRuntime<MemoryDocumentFiles>, id: &str, value: PanelValue) {
+fn edit_panel_field(rt: &mut DesktopRuntime<MemoryDocumentFiles>, id: &str, value: PanelValue) {
     let _ = rt.shell.property_panel_mut().edit_field(id, value);
 }
 
@@ -161,12 +161,12 @@ fn verify_all_assembly_panel_wire_commits(
 
 fn commit_place_and_constraints(rt: &mut DesktopRuntime<MemoryDocumentFiles>, part_doc_id: u64) {
     open_default_asm_panel(rt, AssemblyPanelKind::Place);
-    set_panel_field(
+    edit_panel_field(
         rt,
         "component_path",
         PanelValue::Text(part_doc_id.to_string()),
     );
-    set_panel_field(rt, "grounded", PanelValue::Toggle(true));
+    edit_panel_field(rt, "grounded", PanelValue::Toggle(true));
     assert!(
         rt.commit_assembly_panel_via_wire(AssemblyPanelKind::Place)
             .is_ok()
@@ -176,7 +176,7 @@ fn commit_place_and_constraints(rt: &mut DesktopRuntime<MemoryDocumentFiles>, pa
     for ctype in ["Flush", "Angle", "Tangent", "Insert", "Mate"] {
         open_default_asm_panel(rt, AssemblyPanelKind::Constraint);
         pick_two_constraint_faces(rt);
-        set_panel_field(rt, "type", PanelValue::Choice(ctype.into()));
+        edit_panel_field(rt, "type", PanelValue::Choice(ctype.into()));
         assert!(
             rt.commit_assembly_panel_via_wire(AssemblyPanelKind::Constraint)
                 .is_ok()
@@ -197,7 +197,7 @@ fn commit_joints_and_patterns(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
         open_default_asm_panel(rt, AssemblyPanelKind::Joint);
         let _ = rt.handle_assembly_occurrence_pick(1, "face:0");
         let _ = rt.handle_assembly_occurrence_pick(2, "face:1");
-        set_panel_field(rt, "type", PanelValue::Choice(jtype.into()));
+        edit_panel_field(rt, "type", PanelValue::Choice(jtype.into()));
         assert!(
             rt.commit_assembly_panel_via_wire(AssemblyPanelKind::Joint)
                 .is_ok()
@@ -207,7 +207,7 @@ fn commit_joints_and_patterns(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
     for mode in ["Rectangular", "Circular"] {
         open_default_asm_panel(rt, AssemblyPanelKind::Pattern);
         let _ = rt.handle_assembly_occurrence_pick(1, "body:0");
-        set_panel_field(rt, "mode", PanelValue::Choice(mode.into()));
+        edit_panel_field(rt, "mode", PanelValue::Choice(mode.into()));
         assert!(
             rt.commit_assembly_panel_via_wire(AssemblyPanelKind::Pattern)
                 .is_ok()
@@ -242,7 +242,7 @@ fn commit_transform_simplify_and_replace(
 
     open_default_asm_panel(rt, AssemblyPanelKind::Replace);
     let _ = rt.handle_assembly_occurrence_pick(1, "body:0");
-    set_panel_field(rt, "replacement", PanelValue::Text(part_doc_id.to_string()));
+    edit_panel_field(rt, "replacement", PanelValue::Text(part_doc_id.to_string()));
     assert!(
         rt.commit_assembly_panel_via_wire(AssemblyPanelKind::Replace)
             .is_ok()
@@ -250,10 +250,74 @@ fn commit_transform_simplify_and_replace(
     let _ = rt.cancel_assembly_panel();
 
     open_default_asm_panel(rt, AssemblyPanelKind::InPlaceEdit);
-    set_panel_field(rt, "component_name", PanelValue::Text("SubUnit".into()));
+    edit_panel_field(rt, "component_name", PanelValue::Text("SubUnit".into()));
     assert!(
         rt.commit_assembly_panel_via_wire(AssemblyPanelKind::InPlaceEdit)
             .is_ok()
     );
     let _ = rt.cancel_assembly_panel();
+}
+
+#[test]
+fn sliceless_assembly_panel_field_change_preserves_ok_and_apply() {
+    let _guard = lock_gui_runtime();
+    let (mut rt, _, _) = setup_assembly_panel_runtime();
+    rt.start_command("Assembly.BOM").unwrap();
+    assert!(rt.workspace().repl().active_tool().is_none());
+    set_panel_field(&mut rt, "view", PanelValue::Choice("Parts Only".into()));
+    let spec = rt
+        .shell()
+        .property_panel()
+        .active_spec()
+        .expect("BOM panel open");
+    assert!(
+        spec.diagnostics.is_empty(),
+        "unexpected diagnostics: {:?}",
+        spec.diagnostics
+    );
+    assert!(spec.is_valid(), "panel must stay valid after field change");
+}
+
+#[test]
+fn place_and_ground_assembly_panel_records_single_undo_entry() {
+    let _guard = lock_gui_runtime();
+    let (mut rt, part_id, _) = setup_assembly_panel_runtime();
+    let before = undo_entry_count(&mut rt);
+    let spec = AssemblyPanelKind::Place.default_panel_spec(ToolLaunchMode::Create);
+    rt.shell_mut()
+        .open_assembly_panel(AssemblyPanelKind::Place, spec);
+    let _ = rt
+        .shell_mut()
+        .property_panel_mut()
+        .edit_field("component_path", PanelValue::Text(part_id.to_string()));
+    let _ = rt
+        .shell_mut()
+        .property_panel_mut()
+        .edit_field("grounded", PanelValue::Toggle(true));
+    rt.commit_assembly_panel_via_wire(AssemblyPanelKind::Place)
+        .unwrap();
+    let after = undo_entry_count(&mut rt);
+    assert_eq!(after, before + 1, "Place + Ground must record 1 undo entry");
+}
+
+fn undo_entry_count(rt: &mut DesktopRuntime<MemoryDocumentFiles>) -> usize {
+    let res = super::call_wire(
+        rt,
+        oblikovati_api::wire::METHOD_TRANSACTION_HISTORY,
+        serde_json::json!({}),
+    );
+    usize::try_from(res["position"].as_i64().expect("history position")).unwrap()
+}
+
+fn set_panel_field(
+    rt: &mut DesktopRuntime<MemoryDocumentFiles>,
+    field_id: &str,
+    value: oblikovati_command_core::PanelValue,
+) {
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
+        PropertyPanelEvent::FieldChanged {
+            field_id: field_id.into(),
+            value,
+        },
+    ));
 }

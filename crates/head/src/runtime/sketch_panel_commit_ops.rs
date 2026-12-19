@@ -39,7 +39,7 @@ fn commit_fillet<F: DocumentFiles>(
     sk: i64,
     r: &PanelReader<'_>,
 ) -> Result<(), String> {
-    let rad = r.cm_val("distance", 0.2).max(0.01);
+    let rad = r.cm_val("distance", 0.2)?.max(0.01);
     call_assoc_entity(rt, fillet_arc_args(sk, rad))
 }
 
@@ -62,8 +62,8 @@ fn commit_chamfer<F: DocumentFiles>(
     sk: i64,
     r: &PanelReader<'_>,
 ) -> Result<(), String> {
-    let d1 = r.cm_val("distance", 0.2).max(0.01);
-    let d2 = r.cm_val("distance2", d1).max(0.01);
+    let d1 = r.cm_val("distance", 0.2)?.max(0.01);
+    let d2 = r.cm_val("distance2", d1)?.max(0.01);
     call_assoc_entity(
         rt,
         AddSketchEntityArgs {
@@ -173,7 +173,7 @@ fn commit_delta_transform<F: DocumentFiles>(
     r: &PanelReader<'_>,
 ) -> Result<(), String> {
     let ids = ensure_curve_ids(rt, sk)?;
-    let vec_mm = [r.cm_val("dx", 1.0) * 10.0, r.cm_val("dy", 0.0) * 10.0];
+    let vec_mm = [r.cm_val("dx", 1.0)? * 10.0, r.cm_val("dy", 0.0)? * 10.0];
     call_host_json(
         rt,
         METHOD_SKETCH_TRANSFORM,
@@ -311,4 +311,60 @@ fn preferred_curve_ids(entities: &[SketchEntityInfo]) -> Vec<u64> {
         .filter(|e| matches!(e.kind.as_str(), "circle" | "arc"))
         .map(|e| e.id)
         .collect()
+}
+
+pub(super) fn commit_spline<F: DocumentFiles>(
+    rt: &mut DesktopRuntime<F>,
+    sk: i64,
+    picks: &[[f64; 2]],
+    r: &PanelReader<'_>,
+) -> Result<(), String> {
+    let (pts, kind) = spline_points_and_kind(picks, r);
+    call_assoc_entity(
+        rt,
+        AddSketchEntityArgs {
+            sketch_index: sk,
+            kind: kind.into(),
+            closed: r.bool_val("closed", false),
+            points: Some(pts.into_iter().map(|p| Some(p.to_vec())).collect()),
+            ..Default::default()
+        },
+    )
+}
+
+fn spline_points_and_kind(
+    picks: &[[f64; 2]],
+    r: &PanelReader<'_>,
+) -> (Vec<[f64; 2]>, &'static str) {
+    let pts = if picks.len() >= 2 {
+        picks.to_vec()
+    } else {
+        vec![[0.0, 0.0], [1.0, 0.5], [2.0, 0.0]]
+    };
+    let method = r.str_val("fit_method", "Smooth");
+    let kind = if method.eq_ignore_ascii_case("control") {
+        "controlSpline"
+    } else {
+        "spline"
+    };
+    (pts, kind)
+}
+
+pub(super) fn commit_point<F: DocumentFiles>(
+    rt: &mut DesktopRuntime<F>,
+    sk: i64,
+    picks: &[[f64; 2]],
+    r: &PanelReader<'_>,
+) -> Result<(), String> {
+    let pos = match picks.first().copied() {
+        Some(p) => p,
+        None => [r.cm_val("x", 0.0)?, r.cm_val("y", 0.0)?],
+    };
+    let args = AddSketchEntityArgs {
+        sketch_index: sk,
+        kind: "point".into(),
+        points: Some(vec![Some(pos.to_vec())]),
+        ..Default::default()
+    };
+    call_assoc_entity(rt, args)
 }

@@ -295,7 +295,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.edit_shell_panel_field(field_id, value);
             return;
         }
-        if self.apply_sketch3d_field_edit(field_id, value.clone()) {
+        if self.apply_sliceless_assembly_field_change(field_id, &value)
+            || self.apply_sketch3d_field_edit(field_id, value.clone())
+        {
             return;
         }
         self.apply_shared_panel_field_change(field_id, value);

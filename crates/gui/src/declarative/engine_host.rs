@@ -235,19 +235,6 @@ impl GuiFrameEngine {
         self.declarative.active_part_panel
     }
 
-    /// Explicitly update or clear the active declarative [`PartPanelKind`] on this shell engine.
-    ///
-    /// # Example
-    /// ```no_run
-    /// # use oblikovati_gui::{GuiFrameEngine, PartPanelKind};
-    /// let mut engine = GuiFrameEngine::new().unwrap();
-    /// engine.set_active_part_panel(Some(PartPanelKind::Thread));
-    /// assert_eq!(engine.active_part_panel(), Some(PartPanelKind::Thread));
-    /// ```
-    pub fn set_active_part_panel(&mut self, kind: Option<PartPanelKind>) {
-        self.declarative.active_part_panel = kind;
-    }
-
     /// Opens a declarative assembly property panel and records its active [`AssemblyPanelKind`].
     ///
     /// # Example

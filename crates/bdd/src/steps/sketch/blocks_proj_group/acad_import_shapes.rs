@@ -57,13 +57,10 @@ pub(super) fn import_fixture_dxf(world: &mut BddWorld) {
     let path = world
         .copy_pinned_fixture(ACAD_DXF)
         .expect("copy pinned DXF");
-    let client = world.client().expect("wire client");
-    let plane = client
-        .sketch()
-        .get(&SketchArgs { sketch_index: idx })
-        .expect("sketch.get")
-        .plane;
-    let reply = client
+    let plane = active_sketch_plane(world, idx);
+    let reply = world
+        .client()
+        .expect("wire client")
         .import_dxf(&ImportDXFArgs {
             path: path.to_string_lossy().into_owned(),
             plane,
@@ -74,6 +71,16 @@ pub(super) fn import_fixture_dxf(world: &mut BddWorld) {
         "importDXF({path:?}) added no entities"
     );
     ops::sync_sketch_metrics(world, idx);
+}
+
+fn active_sketch_plane(world: &BddWorld, sketch_index: i64) -> String {
+    world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .get(&SketchArgs { sketch_index })
+        .expect("sketch.get")
+        .plane
 }
 
 /// Locate the imported rectangle and circle in the active sketch.
@@ -145,24 +152,37 @@ pub(super) fn assert_circle_center_global_mm(world: &BddWorld, global_mm: [f64; 
     let (center, _) = find_imported_shapes(world)
         .circle
         .unwrap_or_else(|| panic!("expected the imported 3 mm circle"));
-    let idx = ops::active_sketch_index(world);
-    let frame = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .coordinate_frame(&SketchCoordinateFrameArgs { sketch_index: idx })
-        .expect("sketch.coordinateFrame");
-    let axis = |v: Option<Vec<f64>>| -> [f64; 3] {
-        let v = v.unwrap_or_default();
-        [0, 1, 2].map(|i| v.get(i).copied().unwrap_or(f64::NAN))
-    };
-    let (o, x, y) = (axis(frame.origin), axis(frame.x_axis), axis(frame.y_axis));
+    let (o, x, y) = sketch_frame_basis(world, ops::active_sketch_index(world));
     let world_mm = [0, 1, 2].map(|i| (o[i] + center[0] * x[i] + center[1] * y[i]) * 10.0);
     let gap = (0..3)
         .map(|i| (world_mm[i] - global_mm[i]).abs())
         .fold(0.0, f64::max);
     assert!(
-        gap < LEN_TOL_CM * 10.0,
+        gap.is_finite() && gap < LEN_TOL_CM * 10.0,
         "circle center {world_mm:?} mm: expected {global_mm:?} mm"
     );
+}
+
+fn sketch_frame_basis(world: &BddWorld, sketch_index: i64) -> ([f64; 3], [f64; 3], [f64; 3]) {
+    let frame = world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .coordinate_frame(&SketchCoordinateFrameArgs { sketch_index })
+        .expect("sketch.coordinateFrame");
+    (
+        require_vec3("frame.origin", frame.origin),
+        require_vec3("frame.x_axis", frame.x_axis),
+        require_vec3("frame.y_axis", frame.y_axis),
+    )
+}
+
+fn require_vec3(label: &str, raw: Option<Vec<f64>>) -> [f64; 3] {
+    let values =
+        raw.unwrap_or_else(|| panic!("{label}: expected 3 finite frame components, got None"));
+    assert!(
+        values.len() == 3 && values.iter().all(|v| v.is_finite()),
+        "{label} {values:?}: expected 3 finite frame components"
+    );
+    [values[0], values[1], values[2]]
 }

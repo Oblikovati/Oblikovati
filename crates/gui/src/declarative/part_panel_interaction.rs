@@ -8,11 +8,10 @@ use super::part_panels::PartPanelKind;
 pub struct PartPanelInteraction {
     active_panel: Option<PartPanelKind>,
     picked_refs: Vec<String>,
-    preview_dirty: bool,
 }
 
 impl PartPanelInteraction {
-    /// Activate `kind` as the current live Part feature panel and reset pick/preview state.
+    /// Activate `kind` as the current live Part feature panel and reset pick state.
     ///
     /// # Example
     /// ```
@@ -25,7 +24,6 @@ impl PartPanelInteraction {
     pub fn activate(&mut self, kind: PartPanelKind) {
         self.active_panel = Some(kind);
         self.picked_refs.clear();
-        self.preview_dirty = false;
     }
 
     /// Return `true` when a declarative Part feature panel is currently armed.
@@ -42,30 +40,7 @@ impl PartPanelInteraction {
         self.active_panel.is_some()
     }
 
-    /// Commit the active Part feature panel with its accumulated picks, optionally keeping it open.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_gui::{PartPanelInteraction, PartPanelKind};
-    /// let mut state = PartPanelInteraction::default();
-    /// state.activate(PartPanelKind::Thread);
-    /// state.record_pick("body/0/face/0");
-    /// let (kind, picks) = state.commit(false).unwrap();
-    /// assert_eq!(kind, PartPanelKind::Thread);
-    /// assert_eq!(picks, vec!["body/0/face/0"]);
-    /// assert!(!state.is_active());
-    /// ```
-    pub fn commit(&mut self, keep_open: bool) -> Option<(PartPanelKind, Vec<String>)> {
-        let kind = self.active_panel?;
-        let picks = std::mem::take(&mut self.picked_refs);
-        self.preview_dirty = false;
-        if !keep_open {
-            self.active_panel = None;
-        }
-        Some((kind, picks))
-    }
-
-    /// Clear the active Part feature panel, picks, and preview state, returning the dismissed kind.
+    /// Clear the active Part feature panel and picks, returning the dismissed kind.
     ///
     /// # Example
     /// ```
@@ -77,7 +52,6 @@ impl PartPanelInteraction {
     /// ```
     pub fn cancel(&mut self) -> Option<PartPanelKind> {
         self.picked_refs.clear();
-        self.preview_dirty = false;
         self.active_panel.take()
     }
 
@@ -109,7 +83,7 @@ impl PartPanelInteraction {
         self.active_panel.map(PartPanelKind::viewport_prompt)
     }
 
-    /// Record a viewport entity pick for the active panel and flag preview regeneration.
+    /// Record a viewport entity pick for the active panel.
     /// Returns `false` when no panel is active or the reference is already picked.
     ///
     /// # Example
@@ -130,7 +104,6 @@ impl PartPanelInteraction {
             return false;
         }
         self.picked_refs.push(key);
-        self.preview_dirty = true;
         true
     }
 
@@ -146,35 +119,5 @@ impl PartPanelInteraction {
     /// ```
     pub fn picked_refs(&self) -> &[String] {
         &self.picked_refs
-    }
-
-    /// Return `true` when viewport picks changed and preview geometry should be rebuilt.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_gui::{PartPanelInteraction, PartPanelKind};
-    /// let mut state = PartPanelInteraction::default();
-    /// state.activate(PartPanelKind::Draft);
-    /// assert!(!state.preview_dirty());
-    /// state.record_pick("body/0/face/2");
-    /// assert!(state.preview_dirty());
-    /// ```
-    pub const fn preview_dirty(&self) -> bool {
-        self.preview_dirty
-    }
-
-    /// Acknowledge that the live viewport preview has been regenerated.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_gui::{PartPanelInteraction, PartPanelKind};
-    /// let mut state = PartPanelInteraction::default();
-    /// state.activate(PartPanelKind::Draft);
-    /// state.record_pick("body/0/face/2");
-    /// state.clear_preview_dirty();
-    /// assert!(!state.preview_dirty());
-    /// ```
-    pub fn clear_preview_dirty(&mut self) {
-        self.preview_dirty = false;
     }
 }

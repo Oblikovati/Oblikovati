@@ -18,31 +18,30 @@ use serde_json::json;
 pub(crate) use crate::steps::advanced_surfacing::shared::{add_feature, ensure_part_doc};
 
 /// Create a live NURBS freeform plane surface patch via `features.add(freeformPlane)`.
-pub(crate) fn ensure_surface_patch(world: &mut BddWorld, name: &str) {
+pub(crate) fn ensure_surface_patch(world: &mut BddWorld, _name: &str) {
     add_feature(
         world,
         featureargs::KIND_FREEFORM_PLANE,
-        json!({ "length": 12.0, "width": 12.0, "name": name }),
+        json!({ "sizeX": "12 cm", "sizeY": "12 cm" }),
     );
 }
 
 /// Create a live SubD/freeform box body via `features.add(freeformBox)`.
-pub(crate) fn ensure_subd_body(world: &mut BddWorld, name: &str) {
+pub(crate) fn ensure_subd_body(world: &mut BddWorld, _name: &str) {
     add_feature(
         world,
         featureargs::KIND_FREEFORM_BOX,
-        json!({ "length": 10.0, "width": 8.0, "height": 6.0, "name": name }),
+        json!({ "sizeX": "10 cm", "sizeY": "8 cm", "sizeZ": "6 cm" }),
     );
 }
 
 /// Create a live CV curve via `features.add(cvCurve)`.
-pub(crate) fn ensure_cv_curve(world: &mut BddWorld, name: &str) {
+pub(crate) fn ensure_cv_curve(world: &mut BddWorld, _name: &str) {
     add_feature(
         world,
         featureargs::KIND_CV_CURVE,
         json!({
-            "points": [[0.0, 0.0, 0.0], [5.0, 3.0, 0.0], [10.0, 0.0, 0.0]],
-            "name": name
+            "points": [[0.0, 0.0, 0.0], [5.0, 3.0, 0.0], [10.0, 0.0, 0.0]]
         }),
     );
 }

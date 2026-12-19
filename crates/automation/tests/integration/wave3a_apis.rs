@@ -399,30 +399,27 @@ fn standard_table_query_lists_designations_and_rejects_unknown_size() {
     assert!(err.contains("M999"), "error must name the size: {err}");
 }
 
+fn resolve_right_handed(
+    client: &Client<impl oblikovati_api::client::Caller>,
+    designation: &str,
+) -> Result<bool, String> {
+    client
+        .threads()
+        .resolve(&ResolveThreadArgs {
+            designation: designation.into(),
+            ..Default::default()
+        })
+        .map(|res| res.right_handed)
+        .map_err(|e| e.to_string())
+}
+
 /// A trailing `-LH` in any case marks a left-hand thread; without it the thread is right-hand.
 #[test]
 fn resolve_splits_left_hand_suffix() {
     let (mut files, mut guids, _) = workspace_with_doc(DOCUMENT_PART, "Hand", None);
     let client = Client::new(FileHost::new(&mut files, &mut guids, "test"));
-    let resolve = |designation: &str| {
-        client
-            .threads()
-            .resolve(&ResolveThreadArgs {
-                designation: designation.into(),
-                ..Default::default()
-            })
-            .unwrap_or_else(|e| panic!("resolve({designation:?}): {e}"))
-    };
-    assert!(!resolve("M8x1.25-lh").right_handed);
-    assert!(resolve("M8x1.25").right_handed);
-    assert!(!resolve("G 1/2-LH").right_handed);
-    assert!(
-        client
-            .threads()
-            .resolve(&ResolveThreadArgs {
-                designation: "-LH".into(),
-                ..Default::default()
-            })
-            .is_err()
-    );
+    assert_eq!(resolve_right_handed(&client, "M8x1.25-lh"), Ok(false));
+    assert_eq!(resolve_right_handed(&client, "M8x1.25"), Ok(true));
+    assert_eq!(resolve_right_handed(&client, "G 1/2-LH"), Ok(false));
+    assert!(resolve_right_handed(&client, "-LH").is_err());
 }

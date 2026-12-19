@@ -15,17 +15,11 @@ use oblikovati_api::{
 use oblikovati_command_core::{SelectorKind, WireEndpoint};
 
 const REPLACE_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "replace",
-    title: "Replace Component",
+    id: "occurrence",
+    title: "Occurrence",
     fields: &[
         FieldBlueprint::selector("occurrence", "Occurrence", SelectorKind::Body, 1, Some(1)),
-        FieldBlueprint::selector(
-            "replacement",
-            "Replacement",
-            SelectorKind::AnyEntity,
-            0,
-            Some(1),
-        ),
+        FieldBlueprint::text("replacement_path", "Replacement Component", "", true),
     ],
 }];
 

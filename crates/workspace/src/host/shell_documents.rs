@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Document-level shell extensions: close-all, batch-save, save-copy-as, properties,
+//! Document-level shell extensions: batch-save, save-copy-as, properties,
 //! display settings, and sketch settings wire handlers for [`crate::WorkspaceHost`].
 
 use super::{decode_wire_arguments, encode_wire_reply};
@@ -14,7 +14,6 @@ use oblikovati_storage::DocumentFiles;
 use std::path::Path;
 
 pub(super) const METHODS: &[&str] = &[
-    METHOD_DOCUMENTS_CLOSE_ALL,
     METHOD_DOCUMENTS_BATCH_SAVE,
     METHOD_DOCUMENTS_SAVE_COPY_AS,
     METHOD_DOCUMENTS_LIST_PROPERTIES,
@@ -34,7 +33,6 @@ pub(super) fn try_dispatch<F: DocumentFiles>(
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
     match method {
-        METHOD_DOCUMENTS_CLOSE_ALL => Some(close_all(&mut ws.state, request)),
         METHOD_DOCUMENTS_BATCH_SAVE => Some(batch_save(ws, guids, version, request)),
         METHOD_DOCUMENTS_SAVE_COPY_AS => Some(save_copy_as(ws, guids, version, request)),
         _ => try_dispatch_state(&mut ws.state, method, request),
@@ -77,21 +75,6 @@ pub(super) fn resolve_document_id(
         Error(format!(
             "{method}: document id {raw} (no active document): expected an open active document"
         ))
-    })
-}
-
-fn close_all(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
-    let args: CloseAllDocumentsArgs = decode_wire_arguments(METHOD_DOCUMENTS_CLOSE_ALL, request)?;
-    let ids: Vec<DocumentId> = ws.documents.keys().copied().collect();
-    let mut closed = 0_i64;
-    for id in ids {
-        ws.close_document(id, args.force)
-            .map_err(|e| Error(e.to_string()))?;
-        closed += 1;
-    }
-    encode_wire_reply(&CloseDocumentsResult {
-        closed,
-        warnings: None,
     })
 }
 
