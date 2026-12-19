@@ -105,7 +105,7 @@ impl NamedPrismSnapshot {
     }
 }
 
-pub(super) fn analytic_edge_length(shape: &Shape) -> Result<f64, String> {
+pub(crate) fn analytic_edge_length(shape: &Shape) -> Result<f64, String> {
     let edge = topods::edge(shape).map_err(|cause| cause.to_string())?;
     if !BRepTool::is_geometric_edge(&edge).map_err(|cause| cause.to_string())? {
         return Err("edge: expected an analytic curve for length measurement".into());
