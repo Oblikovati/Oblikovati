@@ -186,7 +186,7 @@ fn list_properties(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error
         decode_wire_arguments(METHOD_DOCUMENTS_LIST_PROPERTIES, request)?;
     let id = resolve_document_id(ws, args.document, METHOD_DOCUMENTS_LIST_PROPERTIES)?;
     let mut props = builtin_document_properties(ws, id);
-    if let Some(map) = ws.shell.document_properties.get(&id) {
+    if let Some(map) = ws.shell.stores.document_properties.get(&id) {
         for ((set, name), value) in map {
             props.retain(|p| !(p.set == *set && p.name == *name));
             props.push(property_info(set.clone(), name.clone(), value.clone()));
@@ -237,6 +237,7 @@ fn get_property(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
 fn lookup_property(ws: &WorkspaceState, id: DocumentId, set: &str, name: &str) -> Option<Variant> {
     if let Some(val) = ws
         .shell
+        .stores
         .document_properties
         .get(&id)
         .and_then(|map| map.get(&(set.to_owned(), name.to_owned())))
@@ -253,6 +254,7 @@ fn set_property(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Erro
     let args: SetPropertyArgs = decode_wire_arguments(METHOD_DOCUMENTS_SET_PROPERTY, request)?;
     let id = resolve_document_id(ws, args.document, METHOD_DOCUMENTS_SET_PROPERTY)?;
     ws.shell
+        .stores
         .document_properties
         .entry(id)
         .or_default()
@@ -285,6 +287,7 @@ fn get_display_settings(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, 
     let id = resolve_display_doc(ws, &args.document, METHOD_DOCUMENT_GET_DISPLAY_SETTINGS)?;
     let settings = ws
         .shell
+        .stores
         .document_display_settings
         .get(&id)
         .cloned()
@@ -297,6 +300,7 @@ fn set_display_settings(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u
         decode_wire_arguments(METHOD_DOCUMENT_SET_DISPLAY_SETTINGS, request)?;
     let id = resolve_display_doc(ws, &args.document, METHOD_DOCUMENT_SET_DISPLAY_SETTINGS)?;
     ws.shell
+        .stores
         .document_display_settings
         .insert(id, args.settings.clone());
     encode_wire_reply(&args.settings)
@@ -308,6 +312,7 @@ fn get_sketch_settings(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, E
     let id = resolve_document_id(ws, args.document, METHOD_DOCUMENT_GET_SKETCH_SETTINGS)?;
     let settings = ws
         .shell
+        .stores
         .document_sketch_settings
         .get(&id)
         .cloned()
@@ -320,6 +325,7 @@ fn set_sketch_settings(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8
         decode_wire_arguments(METHOD_DOCUMENT_SET_SKETCH_SETTINGS, request)?;
     let id = resolve_document_id(ws, args.document, METHOD_DOCUMENT_SET_SKETCH_SETTINGS)?;
     ws.shell
+        .stores
         .document_sketch_settings
         .insert(id, args.settings.clone());
     encode_wire_reply(&SketchSettingsResult {

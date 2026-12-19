@@ -62,7 +62,7 @@ fn try_ui(ws: &mut WorkspaceState, method: &str, request: &[u8]) -> Option<Resul
         METHOD_UI_SET_MARKING_MENU => set_marking_menu(ws, request),
         METHOD_UI_GET_OBJECT_VISIBILITY => encode_wire_reply(&ws.shell.object_visibility),
         METHOD_UI_SET_OBJECT_VISIBILITY => set_object_visibility(ws, request),
-        METHOD_UI_GET_WORKSPACE_LAYOUT => encode_wire_reply(&ws.shell.workspace_layout),
+        METHOD_UI_GET_WORKSPACE_LAYOUT => encode_wire_reply(&ws.shell.stores.workspace_layout),
         METHOD_UI_SET_WORKSPACE_LAYOUT => set_workspace_layout(ws, request),
         METHOD_UI_SET_CONTEXT_MENU => set_context_menu(ws, request),
         _ => return None,
@@ -167,7 +167,7 @@ fn list_environments(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
 fn activate_environment(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: ActivateEnvironmentArgs =
         decode_wire_arguments(METHOD_UI_ACTIVATE_ENVIRONMENT, request)?;
-    ws.shell.active_parallel_env = None;
+    ws.shell.stores.active_parallel_env = None;
     ws.set_active_environment(args.environment);
     ok_reply()
 }
@@ -200,7 +200,7 @@ fn register_parallel_env(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<
             spec.id, spec.display_name
         )));
     }
-    upsert_parallel_env(&mut ws.shell.parallel_environments, spec);
+    upsert_parallel_env(&mut ws.shell.stores.parallel_environments, spec);
     ok_reply()
 }
 
@@ -220,19 +220,19 @@ fn activate_parallel_env(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<
         return exit_parallel_env(ws);
     }
     let spec = find_parallel_env(ws, id)?;
-    if ws.shell.active_parallel_env.is_none() {
-        ws.shell.saved_layout_before_env = Some(ws.shell.workspace_layout.clone());
+    if ws.shell.stores.active_parallel_env.is_none() {
+        ws.shell.stores.saved_layout_before_env = Some(ws.shell.stores.workspace_layout.clone());
     }
-    ws.shell.active_parallel_env = Some(spec.id);
+    ws.shell.stores.active_parallel_env = Some(spec.id);
     if let Some(layout) = spec.layout {
-        ws.shell.workspace_layout = *layout;
+        ws.shell.stores.workspace_layout = *layout;
     }
     ok_reply()
 }
 
 fn find_parallel_env(ws: &WorkspaceState, id: &str) -> Result<EnvironmentSpec, Error> {
     ws.shell
-        .parallel_environments
+        .stores.parallel_environments
         .iter()
         .find(|e| e.id == id)
         .cloned()
@@ -244,10 +244,10 @@ fn find_parallel_env(ws: &WorkspaceState, id: &str) -> Result<EnvironmentSpec, E
 }
 
 fn exit_parallel_env(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
-    if ws.shell.active_parallel_env.take().is_some()
-        && let Some(prior) = ws.shell.saved_layout_before_env.take()
+    if ws.shell.stores.active_parallel_env.take().is_some()
+        && let Some(prior) = ws.shell.stores.saved_layout_before_env.take()
     {
-        ws.shell.workspace_layout = prior;
+        ws.shell.stores.workspace_layout = prior;
     }
     ok_reply()
 }
@@ -276,13 +276,14 @@ fn set_object_visibility(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<
 fn set_workspace_layout(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SetWorkspaceLayoutArgs =
         decode_wire_arguments(METHOD_UI_SET_WORKSPACE_LAYOUT, request)?;
-    ws.shell.workspace_layout = args.layout;
+    ws.shell.stores.workspace_layout = args.layout;
     ok_reply()
 }
 
 fn set_context_menu(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SetContextMenuArgs = decode_wire_arguments(METHOD_UI_SET_CONTEXT_MENU, request)?;
     ws.shell
+        .stores
         .context_menus
         .insert((args.add_in, args.kind), args.items.unwrap_or_default());
     ok_reply()

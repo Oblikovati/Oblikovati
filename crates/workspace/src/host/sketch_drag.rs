@@ -93,7 +93,7 @@ fn validate_pending_commit(
     ws: &WorkspaceState,
     args: &CommitSketchMoveArgs,
 ) -> Result<DocumentId, Error> {
-    let plan = ws.pending_sketch_moves.get(&args.token).ok_or_else(|| {
+    let plan = ws.session_scalars.pending_sketch_moves.get(&args.token).ok_or_else(|| {
         Error(format!(
             "sketch.commitMove token {:?}: expected an active unused token from sketch.planMove",
             args.token
@@ -291,14 +291,16 @@ fn validate_geometric_policy(geom: &SketchMoveGeometricPolicy) -> Result<(), Err
 }
 
 fn store_move_plan(ws: &mut WorkspaceState, plan: PendingSketchMovePlan) -> String {
-    ws.next_move_token += 1;
-    let token = format!("move-{}", ws.next_move_token);
-    ws.pending_sketch_moves.insert(token.clone(), plan);
+    ws.session_scalars.next_move_token += 1;
+    let token = format!("move-{}", ws.session_scalars.next_move_token);
+    ws.session_scalars
+        .pending_sketch_moves
+        .insert(token.clone(), plan);
     token
 }
 
 fn take_move_plan(ws: &mut WorkspaceState, token: &str) -> Result<PendingSketchMovePlan, Error> {
-    ws.pending_sketch_moves.remove(token).ok_or_else(|| {
+    ws.session_scalars.pending_sketch_moves.remove(token).ok_or_else(|| {
         Error(format!(
             "sketch.commitMove token {token:?}: expected an active unused token from sketch.planMove"
         ))

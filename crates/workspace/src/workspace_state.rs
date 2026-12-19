@@ -44,20 +44,6 @@ pub(crate) struct WorkspaceState {
     pub(crate) session_scalars: WorkspaceSessionScalars,
 }
 
-impl std::ops::Deref for WorkspaceState {
-    type Target = WorkspaceSessionScalars;
-
-    fn deref(&self) -> &Self::Target {
-        &self.session_scalars
-    }
-}
-
-impl std::ops::DerefMut for WorkspaceState {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.session_scalars
-    }
-}
-
 impl WorkspaceState {
     pub(crate) fn new() -> Self {
         let (repl, router) = build_command_runtime();
@@ -79,18 +65,18 @@ impl WorkspaceState {
     }
 
     pub(crate) fn active_environment(&self) -> Environment {
-        self.active_environment
+        self.session_scalars.active_environment
     }
 
     pub(crate) fn set_active_environment(&mut self, env: Environment) {
-        self.active_environment = env;
+        self.session_scalars.active_environment = env;
         self.sync_catalog_state();
     }
 
     pub(crate) fn sync_catalog_state(&mut self) {
         let state = CatalogState {
-            has_active_document: self.active_document.is_some(),
-            active_environment: self.active_environment,
+            has_active_document: self.session_scalars.active_document.is_some(),
+            active_environment: self.session_scalars.active_environment,
             has_selection: !self.selection.items().is_empty(),
         };
         self.repl.catalog_mut().set_catalog_state(state);
@@ -129,59 +115,61 @@ impl WorkspaceState {
     }
 
     pub(crate) fn display_mode(&self) -> DisplayModeEnum {
-        self.display_mode
+        self.session_scalars.display_mode
     }
 
     pub(crate) fn set_display_mode(&mut self, mode: DisplayModeEnum) {
-        self.display_mode = mode;
+        self.session_scalars.display_mode = mode;
     }
 
     pub(crate) fn shadows(&self) -> &oblikovati_api::wire::ShadowSettings {
-        &self.shadows
+        &self.session_scalars.shadows
     }
 
     pub(crate) fn set_shadows(&mut self, shadows: oblikovati_api::wire::ShadowSettings) {
-        self.shadows = shadows;
+        self.session_scalars.shadows = shadows;
     }
 
     pub(crate) fn camera_projection(&self) -> ProjectionTypeEnum {
-        self.camera_projection
+        self.session_scalars.camera_projection
     }
 
     pub(crate) fn set_camera_projection(&mut self, projection: ProjectionTypeEnum) {
-        self.camera_projection = projection;
+        self.session_scalars.camera_projection = projection;
         self.camera.orthographic = projection == ORTHOGRAPHIC_PROJECTION;
     }
 
     pub(crate) fn camera_for_document(&self, id: DocumentId) -> (CameraState, ProjectionTypeEnum) {
-        if self.active_document == Some(id) {
-            return (self.camera.clone(), self.camera_projection);
+        if self.session_scalars.active_document == Some(id) {
+            return (self.camera.clone(), self.session_scalars.camera_projection);
         }
-        self.document_cameras
+        self.session_scalars
+            .document_cameras
             .get(&id)
             .cloned()
             .unwrap_or_else(|| (CameraState::default(), ORTHOGRAPHIC_PROJECTION))
     }
 
     fn save_active_camera(&mut self) {
-        if let Some(active) = self.active_document {
-            let entry = (self.camera.clone(), self.camera_projection);
-            self.document_cameras.insert(active, entry);
+        if let Some(active) = self.session_scalars.active_document {
+            let entry = (self.camera.clone(), self.session_scalars.camera_projection);
+            self.session_scalars.document_cameras.insert(active, entry);
         }
     }
 
     fn load_camera_for(&mut self, id: DocumentId) {
         let (cam, proj) = self
+            .session_scalars
             .document_cameras
             .get(&id)
             .cloned()
             .unwrap_or_else(|| (CameraState::default(), ORTHOGRAPHIC_PROJECTION));
         self.camera = cam;
-        self.camera_projection = proj;
+        self.session_scalars.camera_projection = proj;
     }
 
     pub(crate) fn active_document_id(&self) -> Option<DocumentId> {
-        self.active_document
+        self.session_scalars.active_document
     }
 
     pub(crate) fn documents(&self) -> &BTreeMap<DocumentId, OpenDocument> {
@@ -197,7 +185,9 @@ impl WorkspaceState {
     }
 
     pub(crate) fn active_document(&self) -> Option<&OpenDocument> {
-        self.active_document.and_then(|id| self.documents.get(&id))
+        self.session_scalars
+            .active_document
+            .and_then(|id| self.documents.get(&id))
     }
 
     pub(crate) fn create_document(
@@ -218,12 +208,12 @@ impl WorkspaceState {
 
     pub(crate) fn set_active_document(&mut self, id: DocumentId) -> Result<(), WorkspaceError> {
         self.require_document(id)?;
-        let previous = self.active_document;
+        let previous = self.session_scalars.active_document;
         if previous == Some(id) {
             return Ok(());
         }
         self.save_active_camera();
-        self.active_document = Some(id);
+        self.session_scalars.active_document = Some(id);
         self.load_camera_for(id);
         self.sync_catalog_state();
         self.events.publish(DomainEvent::ActiveDocumentChanged {
@@ -248,7 +238,7 @@ impl WorkspaceState {
         let removed = self.documents.remove(&id).ok_or_else(|| {
             WorkspaceError::NotFound(format!("close document {}: not open", id.raw()))
         })?;
-        self.express_documents.remove(&id);
+        self.session_scalars.express_documents.remove(&id);
         let kind = removed.kind();
         self.after_document_closed(id, kind);
         Ok(kind)
@@ -258,28 +248,32 @@ impl WorkspaceState {
         &mut self,
         provider: impl FnMut() -> Result<String, String> + 'static,
     ) {
-        self.producer_digest_provider = Some(Box::new(provider));
+        self.session_scalars.producer_digest_provider = Some(Box::new(provider));
     }
 
     pub(crate) fn resolve_producer_digest(&mut self) -> Result<String, WorkspaceError> {
-        let provider = self.producer_digest_provider.as_mut().ok_or_else(|| {
-            WorkspaceError::Invalid(
-                "express open: no verified assembly producer digest provider configured".into(),
-            )
-        })?;
+        let provider = self
+            .session_scalars
+            .producer_digest_provider
+            .as_mut()
+            .ok_or_else(|| {
+                WorkspaceError::Invalid(
+                    "express open: no verified assembly producer digest provider configured".into(),
+                )
+            })?;
         provider().map_err(WorkspaceError::Invalid)
     }
 
     pub(crate) fn is_express_document(&self, id: DocumentId) -> bool {
-        self.express_documents.contains(&id)
+        self.session_scalars.express_documents.contains(&id)
     }
 
     pub(crate) fn mark_express(&mut self, id: DocumentId) {
-        self.express_documents.insert(id);
+        self.session_scalars.express_documents.insert(id);
     }
 
     pub(crate) fn clear_express(&mut self, id: DocumentId) {
-        self.express_documents.remove(&id);
+        self.session_scalars.express_documents.remove(&id);
     }
 
     pub(crate) fn link_documents(
@@ -316,8 +310,8 @@ impl WorkspaceState {
     }
 
     pub(crate) fn allocate_document_id(&mut self) -> Result<DocumentId, WorkspaceError> {
-        let raw = self.next_document_id;
-        self.next_document_id += 1;
+        let raw = self.session_scalars.next_document_id;
+        self.session_scalars.next_document_id += 1;
         DocumentId::new(raw).map_err(Into::into)
     }
 
@@ -329,9 +323,9 @@ impl WorkspaceState {
         initial_camera: Option<(CameraState, ProjectionTypeEnum)>,
     ) {
         self.save_active_camera();
-        let previous = self.active_document;
+        let previous = self.session_scalars.active_document;
         self.documents.insert(id, session);
-        self.active_document = Some(id);
+        self.session_scalars.active_document = Some(id);
         self.apply_active_camera(id, initial_camera);
         self.sync_catalog_state();
         self.events
@@ -349,9 +343,11 @@ impl WorkspaceState {
     ) {
         let (cam, proj) =
             initial.unwrap_or_else(|| (CameraState::default(), ORTHOGRAPHIC_PROJECTION));
-        self.document_cameras.insert(id, (cam.clone(), proj));
+        self.session_scalars
+            .document_cameras
+            .insert(id, (cam.clone(), proj));
         self.camera = cam;
-        self.camera_projection = proj;
+        self.session_scalars.camera_projection = proj;
     }
 
     pub(crate) fn finalize_save(
@@ -376,7 +372,7 @@ impl WorkspaceState {
 
     fn after_document_closed(&mut self, id: DocumentId, kind: DocumentKind) {
         self.dependencies.remove_document(id);
-        self.document_cameras.remove(&id);
+        self.session_scalars.document_cameras.remove(&id);
         if self.selection.remove_document(id) {
             self.events.publish(DomainEvent::SelectionChanged {
                 count: self.selection.items().len(),
@@ -384,7 +380,7 @@ impl WorkspaceState {
         }
         self.events
             .publish(DomainEvent::DocumentClosed { id, kind });
-        if self.active_document == Some(id) {
+        if self.session_scalars.active_document == Some(id) {
             self.activate_after_close(id);
         }
         self.sync_catalog_state();
@@ -392,12 +388,12 @@ impl WorkspaceState {
 
     fn activate_after_close(&mut self, closed: DocumentId) {
         let next = self.documents.keys().next_back().copied();
-        self.active_document = next;
+        self.session_scalars.active_document = next;
         match next {
             Some(next_id) => self.load_camera_for(next_id),
             None => {
                 self.camera = CameraState::default();
-                self.camera_projection = ORTHOGRAPHIC_PROJECTION;
+                self.session_scalars.camera_projection = ORTHOGRAPHIC_PROJECTION;
             }
         }
         self.events.publish(DomainEvent::ActiveDocumentChanged {

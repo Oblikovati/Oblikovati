@@ -220,6 +220,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn preview_pending_sketch_move(&self, token: &str) -> Option<crate::CertifiedMovePreview> {
         self.state
+            .session_scalars
             .pending_sketch_moves
             .get(token)
             .map(crate::CertifiedMovePreview::from_plan)

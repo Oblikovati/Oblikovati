@@ -105,7 +105,10 @@ fn verify_lights_and_env(ws: &mut Workspace<MemoryDocumentFiles>, guids: &mut Wa
     let env_req = json!({ "preset": "dark", "intensity": 0.75 });
     let env = call_ws(ws, guids, METHOD_ENVIRONMENT_SET, env_req);
     assert_eq!(env["preset"].as_str(), Some("dark"));
-    assert_eq!(ws.state.view_studio.environment.intensity, 0.75);
+    assert_eq!(
+        ws.state.session_scalars.view_studio.environment.intensity,
+        0.75
+    );
 }
 
 fn verify_additive_selection(ws: &mut Workspace<MemoryDocumentFiles>, guids: &mut Wave4Guids) {

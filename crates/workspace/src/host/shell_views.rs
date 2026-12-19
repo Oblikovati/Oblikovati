@@ -121,6 +121,7 @@ fn ensure_doc_views(ws: &mut WorkspaceState, doc_id: DocumentId) -> &mut Documen
     let cam = camera_view_from(ws);
     let mode = ws.display_mode();
     ws.shell
+        .stores
         .document_views
         .entry(doc_id)
         .or_insert_with(|| DocumentViewsState::new_with_camera(cam, mode))

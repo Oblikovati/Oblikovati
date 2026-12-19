@@ -301,7 +301,7 @@ impl WorkspaceState {
         mode: ToolLaunchMode,
     ) -> Result<Box<dyn InteractiveTool>, WorkspaceError> {
         if let ToolLaunchMode::Edit { target_id } = mode
-            && let Some(active_id) = self.active_document
+            && let Some(active_id) = self.session_scalars.active_document
             && self
                 .documents
                 .get(&active_id)
@@ -323,7 +323,7 @@ impl WorkspaceState {
     pub(crate) fn active_display_snapshot(
         &mut self,
     ) -> Result<Option<WorkspaceDisplaySnapshot>, WorkspaceError> {
-        let Some(id) = self.active_document else {
+        let Some(id) = self.session_scalars.active_document else {
             return Ok(None);
         };
         let (kind, title, generation) = {
@@ -339,7 +339,7 @@ impl WorkspaceState {
             faces,
             browser_features,
             camera: self.camera.clone(),
-            display_mode: self.display_mode,
+            display_mode: self.session_scalars.display_mode,
         }))
     }
 

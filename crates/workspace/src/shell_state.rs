@@ -79,20 +79,6 @@ pub(crate) struct ShellHostState {
     pub(crate) stores: ShellDocumentStores,
 }
 
-impl std::ops::Deref for ShellHostState {
-    type Target = ShellDocumentStores;
-
-    fn deref(&self) -> &Self::Target {
-        &self.stores
-    }
-}
-
-impl std::ops::DerefMut for ShellHostState {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.stores
-    }
-}
-
 impl Default for ShellHostState {
     fn default() -> Self {
         Self::with_defaults()
@@ -135,14 +121,14 @@ impl ShellHostState {
     }
 
     pub(crate) fn environment_infos(&self, active_env: Environment) -> Vec<EnvironmentInfo> {
-        let parallel_active = self.active_parallel_env.is_some();
+        let parallel_active = self.stores.active_parallel_env.is_some();
         let mut out: Vec<EnvironmentInfo> = self
             .registered_environments
             .iter()
             .map(|(env, name)| base_env_info(*env, name, !parallel_active && *env == active_env))
             .collect();
-        for spec in &self.parallel_environments {
-            let active = self.active_parallel_env.as_deref() == Some(spec.id.as_str());
+        for spec in &self.stores.parallel_environments {
+            let active = self.stores.active_parallel_env.as_deref() == Some(spec.id.as_str());
             out.push(parallel_env_info(spec, active));
         }
         out

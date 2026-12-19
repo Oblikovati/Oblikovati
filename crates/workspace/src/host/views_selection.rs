@@ -45,13 +45,13 @@ pub(super) fn try_dispatch(
 fn lighting_add_light(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: AddLightArgs = decode_wire_arguments(METHOD_LIGHTING_ADD_LIGHT, request)?;
     let light = LightInfo {
-        index: ws.view_studio.lights.len() as i64,
+        index: ws.session_scalars.view_studio.lights.len() as i64,
         light_definition_type: args.definition_type,
         on: true,
         intensity: 1.0,
         ..LightInfo::default()
     };
-    ws.view_studio.lights.push(light.clone());
+    ws.session_scalars.view_studio.lights.push(light.clone());
     encode_wire_reply(&light)
 }
 
@@ -62,14 +62,14 @@ fn environment_set(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, E
     } else {
         args.preset.trim().to_owned()
     };
-    ws.view_studio.environment = EnvironmentView {
+    ws.session_scalars.view_studio.environment = EnvironmentView {
         preset,
         file_path: String::new(),
         rotation: args.rotation,
         intensity: args.intensity,
         show_image: args.show_image,
     };
-    encode_wire_reply(&ws.view_studio.environment)
+    encode_wire_reply(&ws.session_scalars.view_studio.environment)
 }
 
 fn model_select(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
