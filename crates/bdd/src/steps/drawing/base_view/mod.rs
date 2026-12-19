@@ -11,6 +11,7 @@ use crate::{
             click_widget_live, ensure_drawing_document, list_views, record_wire,
             refresh_drawing_state, set_model_reference, wait_for_widget,
         },
+        view_wire::{add_base_view, select_added_view},
     },
     world::BddWorld,
 };
@@ -49,23 +50,16 @@ pub(super) fn add_base_view_wire(
     if world.drawing.model_reference.is_none() {
         set_model_reference(world, "fixtures/cad/cylinder-boss.opd");
     }
-    record_wire(world, "drawingViews.addBase");
-    let added = world
-        .client()
-        .expect("wire client")
-        .drawing_views()
-        .add_base(&AddBaseViewArgs {
-            name: name.into(),
-            orientation: orientation.into(),
-            style: style.into(),
-            scale,
-            center_xmm,
-            center_ymm,
-        })
-        .expect("drawingViews.addBase should succeed");
-    refresh_drawing_state(world);
-    world.drawing.selected_view = Some(added.view.name.clone());
-    added.view.name
+    let args = AddBaseViewArgs {
+        name: name.into(),
+        orientation: orientation.into(),
+        style: style.into(),
+        scale,
+        center_xmm,
+        center_ymm,
+    };
+    let added = add_base_view(world, &args);
+    select_added_view(world, added)
 }
 
 pub(super) fn add_projected_below_wire(world: &mut BddWorld, base_name: &str) -> String {

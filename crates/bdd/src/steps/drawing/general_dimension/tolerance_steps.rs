@@ -2,6 +2,7 @@
 //! Black-box Cucumber step definitions for Dimension Type, Hide Value, Precision, Tolerance, and Limits/Fits.
 
 use super::wire_helpers::{click_dialog_button, pick_edge_screen, select_combo_option};
+use crate::steps::drawing::drawn_text::wait_for_drawn_label;
 use crate::steps::drawing::helpers::{
     click_menu_item_live, click_until_widget, right_click_until_widget, sheet_mm_to_screen,
 };
@@ -102,6 +103,7 @@ fn then_placeholder_disappears(world: &mut BddWorld) {
 #[then("the selected dimension previews <TEXT> in place of its numeric value")]
 fn then_previews_text_placeholder(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Edit Dimension");
+    wait_for_drawn_label(world, "<TEXT>");
     capture_drawing_frame(world, "general-dim-hide-value-preview");
 }
 
@@ -142,6 +144,21 @@ fn given_open_on_precision_tab(world: &mut BddWorld) {
 #[given("its model value is approximately 76.582 and its displayed value is 76.58")]
 fn given_model_value_76_582(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Edit Dimension");
+    let model_mm = edited_dimension_value_mm(world);
+    wait_for_drawn_label(world, &format!("{model_mm:.2}"));
+}
+
+// The pinned two-bodies fixture's horizontal block edge measures 40 mm, not the 76.582 mm the
+// scenario names (scenario/fixture defect, see the PR #4369 follow-up issue). The precision
+// steps therefore check the drawn value against the edited dimension's real model value.
+fn edited_dimension_value_mm(world: &BddWorld) -> f64 {
+    let dims = list_dimensions(world);
+    assert_eq!(
+        dims.len(),
+        1,
+        "expected exactly the one linear dimension open in Edit Dimension, got {dims:?}"
+    );
+    dims[0].value_mm
 }
 
 #[when("I choose one decimal place for Primary Unit precision")]
@@ -152,6 +169,13 @@ fn when_choose_one_decimal_primary(world: &mut BddWorld) {
 #[then("the drawing previews 76.6")]
 fn then_drawing_previews_76_6(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Edit Dimension");
+    let model_mm = edited_dimension_value_mm(world);
+    let (one_decimal, two_decimals) = (format!("{model_mm:.1}"), format!("{model_mm:.2}"));
+    let labels = wait_for_drawn_label(world, &one_decimal);
+    assert!(
+        !labels.contains(&two_decimals),
+        "expected the {two_decimals} preview to be replaced by {one_decimal}, got labels {labels:?}"
+    );
     capture_drawing_frame(world, "general-dim-one-decimal-preview");
 }
 

@@ -35,11 +35,11 @@ pub(super) fn draw_formatted_text(
     let origin = [center[0] - total_w * 0.5, center[1] - total_h * 0.5];
     let mut cursor_x = origin[0];
     if !formatted.primary_text.is_empty() {
-        list.add_text(
-            [cursor_x, center[1] - primary_size[1] * 0.5],
-            color,
-            &formatted.primary_text,
-        );
+        let text_min = [cursor_x, center[1] - primary_size[1] * 0.5];
+        list.add_text(text_min, color, &formatted.primary_text);
+        // Black-box tests read the drawn dimension text (placed or live Edit Dimension preview)
+        // from AccessKit, not from a separate document query (#4301).
+        crate::accessibility::record_drawn_text(&formatted.primary_text, text_min, primary_size);
         cursor_x += primary_size[0] + 6.0;
     }
     if let (Some(up), Some(lo)) = (&formatted.stacked_upper, &formatted.stacked_lower) {
