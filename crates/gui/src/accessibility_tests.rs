@@ -252,3 +252,20 @@ fn record_drawn_text_publishes_a_static_text_label_with_its_rectangle() {
         }]
     );
 }
+
+#[test]
+fn record_drawn_text_preserves_double_hash_in_sheet_text() {
+    let guard = begin_frame_capture();
+    record_drawn_text("REV ##A", [10.0, 20.0], [42.0, 14.0]);
+    record_drawn_text("##LEADING", [10.0, 40.0], [50.0, 14.0]);
+    record_widget(
+        GuiAccessibleRole::Button,
+        "Apply##hidden-id",
+        [0.0, 0.0, 40.0, 20.0],
+        true,
+        false,
+    );
+    let widgets = finish_frame_capture(guard, [1.0, 1.0]);
+    let labels: Vec<&str> = widgets.iter().map(|w| w.label.as_str()).collect();
+    assert_eq!(labels, vec!["REV ##A", "##LEADING", "Apply"]);
+}
