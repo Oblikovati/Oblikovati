@@ -281,7 +281,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn apply_panel_field_change(&mut self, field_id: &str, value: PanelValue) {
-        if self.apply_sketch3d_field_edit(field_id, value.clone()) {
+        if self.apply_sliceless_assembly_field_change(field_id, &value)
+            || self.apply_sketch3d_field_edit(field_id, value.clone())
+        {
             return;
         }
         let _ = self

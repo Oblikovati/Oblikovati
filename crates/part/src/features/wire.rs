@@ -476,4 +476,3 @@ fn feature_index(doc: &PartDocument, id: FeatureId) -> Result<usize, DomainError
         .position(|f| f.id() == id)
         .ok_or_else(|| wire_err(METHOD_FEATURES_GET, "existing feature id"))
 }
-

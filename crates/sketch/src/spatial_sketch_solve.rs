@@ -10,7 +10,10 @@ use super::{
     connected_lines_shared_vertex, project_point_onto_supporting_line, resize_arc_to_radius,
     resize_segment_to_length, rotate_connected_endpoint_to_angle,
 };
-use crate::{sketch::SketchEntityId, tolerances::COARSE_SOLVER_TOL};
+use crate::{
+    sketch::SketchEntityId,
+    tolerances::{COARSE_SOLVER_TOL, GEOMETRIC_COINCIDENCE_TOL},
+};
 
 const MAX_SOLVE_PASSES: usize = 24;
 
@@ -92,26 +95,48 @@ pub(crate) fn align_one_spline_to_line(
     spline_id: SketchEntityId,
     curve_id: SketchEntityId,
 ) -> f64 {
-    let Some((line_ends, la, lb)) = line_pts(recipe, curve_id) else {
-        return 0.0;
-    };
-    let Some((end_cv, adj_cv)) = spline_joint_cvs(recipe, spline_id, line_ends) else {
-        return 0.0;
-    };
-    let (Some(shared), Some(adj)) = (get_pt(recipe, end_cv), get_pt(recipe, adj_cv)) else {
-        return 0.0;
-    };
-    let line_dir = [lb[0] - la[0], lb[1] - la[1], lb[2] - la[2]];
-    let Ok(new_adj) = align_spline_cv_tangent_to_line(shared, adj, line_dir) else {
+    let Some((adj_cv, adj, new_adj)) = planned_spline_cv_tangent(recipe, spline_id, curve_id)
+    else {
         return 0.0;
     };
     set_pt_if_free(recipe, fixed, adj_cv, new_adj);
     dist3(adj, new_adj)
 }
 
+fn planned_spline_cv_tangent(
+    recipe: &SpatialSketchRecipe,
+    spline_id: SketchEntityId,
+    curve_id: SketchEntityId,
+) -> Option<(SketchEntityId, [f64; 3], [f64; 3])> {
+    let (line_ends, la, lb) = line_pts(recipe, curve_id)?;
+    let (end_cv, adj_cv) = spline_joint_cvs(recipe, spline_id, line_ends)?;
+    let (shared, adj) = (get_pt(recipe, end_cv)?, get_pt(recipe, adj_cv)?);
+    let line_dir = [lb[0] - la[0], lb[1] - la[1], lb[2] - la[2]];
+    let new_adj = align_spline_cv_tangent_to_line(shared, adj, line_dir).ok()?;
+    Some((adj_cv, adj, new_adj))
+}
+
+/// True when control vertex `cv` matches either line endpoint by entity ID or position tolerance.
+fn cv_meets_line_end(
+    recipe: &SpatialSketchRecipe,
+    cv: SketchEntityId,
+    line_ends: [SketchEntityId; 2],
+) -> bool {
+    if line_ends.contains(&cv) {
+        return true;
+    }
+    let Some(cv_pos) = get_pt(recipe, cv) else {
+        return false;
+    };
+    line_ends
+        .into_iter()
+        .filter_map(|end| get_pt(recipe, end))
+        .any(|end_pos| dist3(cv_pos, end_pos) <= GEOMETRIC_COINCIDENCE_TOL)
+}
+
 /// End control vertex the line connects to and its neighbour. The line meets the spline at
-/// whichever end CV is one of its endpoints; a spline whose last CV is shared turns at its
-/// last pair, otherwise at its first pair (the start-connected case).
+/// whichever end CV matches a line endpoint by ID or position; a spline whose last CV meets
+/// the line turns at its last pair, otherwise at its first pair (the start-connected case).
 pub(crate) fn spline_joint_cvs(
     recipe: &SpatialSketchRecipe,
     spline_id: SketchEntityId,
@@ -123,7 +148,7 @@ pub(crate) fn spline_joint_cvs(
         .find(|s| s.id == spline_id)?
         .control_vertices;
     let last = *cvs.last()?;
-    if cvs.len() >= 2 && line_ends.contains(&last) {
+    if cvs.len() >= 2 && cv_meets_line_end(recipe, last, line_ends) {
         return Some((last, cvs[cvs.len() - 2]));
     }
     cvs.first().copied().zip(cvs.get(1).copied())

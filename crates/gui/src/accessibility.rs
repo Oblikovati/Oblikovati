@@ -69,17 +69,7 @@ pub(crate) fn finish_frame_capture(
     widgets
 }
 
-pub(crate) fn record_widget(
-    role: GuiAccessibleRole,
-    label: &str,
-    bounds: [f32; 4],
-    enabled: bool,
-    focused: bool,
-) {
-    record_widget_with_checked(role, label, bounds, enabled, focused, None);
-}
-
-pub(crate) fn record_widget_with_checked(
+fn record_raw_widget(
     role: GuiAccessibleRole,
     label: &str,
     bounds: [f32; 4],
@@ -87,7 +77,7 @@ pub(crate) fn record_widget_with_checked(
     focused: bool,
     checked: Option<bool>,
 ) {
-    let clean = strip_imgui_id(label).trim();
+    let clean = label.trim();
     if clean.is_empty() || bounds[2] <= bounds[0] || bounds[3] <= bounds[1] {
         return;
     }
@@ -104,6 +94,34 @@ pub(crate) fn record_widget_with_checked(
             push_or_refresh_widget(widgets, widget);
         }
     });
+}
+
+pub(crate) fn record_widget_with_checked(
+    role: GuiAccessibleRole,
+    label: &str,
+    bounds: [f32; 4],
+    enabled: bool,
+    focused: bool,
+    checked: Option<bool>,
+) {
+    record_raw_widget(
+        role,
+        strip_imgui_id(label),
+        bounds,
+        enabled,
+        focused,
+        checked,
+    );
+}
+
+pub(crate) fn record_widget(
+    role: GuiAccessibleRole,
+    label: &str,
+    bounds: [f32; 4],
+    enabled: bool,
+    focused: bool,
+) {
+    record_widget_with_checked(role, label, bounds, enabled, focused, None);
 }
 
 /// Append `widget`, or refresh the state of the previous entry when the same item is
@@ -123,14 +141,15 @@ fn push_or_refresh_widget(widgets: &mut Vec<GuiAccessibleWidget>, widget: GuiAcc
 }
 
 /// Record free text painted on a draw list (sheet annotations, dimension values) as a static
-/// text label with its rendered rectangle `min` .. `min + size`.
+/// text label with its rendered rectangle `min` .. `min + size`, preserving `"##"` verbatim.
 pub(crate) fn record_drawn_text(text: &str, min: [f32; 2], size: [f32; 2]) {
-    record_widget(
+    record_raw_widget(
         GuiAccessibleRole::StaticText,
         text,
         [min[0], min[1], min[0] + size[0], min[1] + size[1]],
         true,
         false,
+        None,
     );
 }
 

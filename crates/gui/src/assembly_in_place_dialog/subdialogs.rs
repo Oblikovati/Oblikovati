@@ -29,6 +29,12 @@ fn draw_empty_name_modal(ui: &Ui, dialog: &mut AssemblyInPlaceDialog) {
     {
         crate::accessibility::record_dialog(ui, EMPTY_NAME_MODAL_TITLE);
         ui.text(EMPTY_COMPONENT_NAME_MESSAGE);
+        crate::accessibility::record_last_item(
+            ui,
+            crate::accessibility::GuiAccessibleRole::StaticText,
+            EMPTY_COMPONENT_NAME_MESSAGE,
+            true,
+        );
         ui.spacing();
         let ok = ui.button_with_size("OK", [80., 0.]);
         crate::accessibility::record_button(ui, "OK", true);

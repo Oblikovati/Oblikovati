@@ -46,6 +46,16 @@ class DrawingSandboxProgramTests(unittest.TestCase):
             self.assertEqual(environment["OBK_BDD_AREA"], "drawing")
             self.assertEqual(environment["OBK_BDD_SCENARIO"], "Create a break out")
 
+    def test_drawing_with_desktop_exports_both_desktop_binary_vars(self) -> None:
+        from dataclasses import replace
+
+        with tempfile.TemporaryDirectory() as folder:
+            base = self.drawing_request(folder)
+            request = replace(base, desktop=base.binary)
+            environment = dict(scenario_environment(request))
+            self.assertEqual(environment["OBK_BDD_DESKTOP_BINARY"], "/desktop")
+            self.assertEqual(environment["OBK_BDD_BIN"], "/desktop")
+
     def test_drawing_runs_feature_tests_serially(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             command = sandbox_program(self.drawing_request(folder))

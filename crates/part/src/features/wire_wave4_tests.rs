@@ -248,3 +248,57 @@ fn measure_length_integrates_a_circular_edge_exactly() {
     let exact = lengths.iter().any(|l| (l - circle_mm).abs() < 1.0e-9);
     assert!(exact, "expected a {circle_mm} mm circle among {lengths:?}");
 }
+
+#[test]
+fn measure_loop_length_sums_all_edges_and_rejects_missing_keys() {
+    let (mut doc, mut eval) = new_part_with_two_boxes();
+    let refs = call_part(&mut doc, &mut eval, METHOD_MODEL_REFERENCE_KEYS, json!({}));
+    let edge_key = refs["bodies"][0]["edges"][0]["key"].as_str().unwrap();
+    let face_key = refs["bodies"][0]["faces"][0]["key"].as_str().unwrap();
+    let loop_edge = call_part(
+        &mut doc,
+        &mut eval,
+        METHOD_ANALYSIS_MEASURE,
+        json!({ "bodyIndex": 0, "type": "loopLength", "keyA": edge_key }),
+    );
+    let loop_face = call_part(
+        &mut doc,
+        &mut eval,
+        METHOD_ANALYSIS_MEASURE,
+        json!({ "bodyIndex": 0, "type": "loopLength", "keyA": face_key }),
+    );
+    assert!((loop_edge["value"].as_f64().unwrap() - 80.0).abs() < 1.0e-6);
+    assert!((loop_face["value"].as_f64().unwrap() - 80.0).abs() < 1.0e-6);
+    assert_measure_rejects_blank_keys(&mut doc, &mut eval, edge_key);
+}
+
+fn assert_measure_rejects_blank_keys(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    edge_key: &str,
+) {
+    let cases = [
+        (
+            json!({ "bodyIndex": 0, "type": "distance", "keyA": edge_key, "keyB": "" }),
+            "keyB",
+        ),
+        (
+            json!({ "bodyIndex": 0, "type": "length", "keyA": "  " }),
+            "keyA",
+        ),
+        (
+            json!({ "bodyIndex": 0, "type": "loopLength", "keyA": "" }),
+            "keyA",
+        ),
+    ];
+    for (req, expected_field) in cases {
+        let err =
+            PartFeatureSlice::dispatch_wire(doc, eval, METHOD_ANALYSIS_MEASURE, &req.to_string())
+                .unwrap_err()
+                .to_string();
+        assert!(
+            err.contains(expected_field),
+            "expected {expected_field} in {err}"
+        );
+    }
+}

@@ -61,13 +61,13 @@ fn given_selected_rectangle_preview(world: &mut BddWorld) {
 
 #[when("Distance A is replaced with 0")]
 fn when_replace_with_zero(world: &mut BddWorld) {
-    click_part_widget(world, "Distance A");
+    click_part_widget(world, "Distance");
     type_part_text(world, "0");
 }
 
 #[when("the value is replaced with 8")]
 fn when_replace_with_eight(world: &mut BddWorld) {
-    click_part_widget(world, "Distance A");
+    click_part_widget(world, "Distance");
     type_part_text(world, "8");
 }
 

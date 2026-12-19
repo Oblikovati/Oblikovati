@@ -145,7 +145,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let args = match kind {
             Sketch3DPanelKind::Bend => build_bend_entity_args(sid, spec, picks)?,
             Sketch3DPanelKind::HelicalCurve => build_helix_entity_args(sid, spec, picks),
-            _ => build_equation_entity_args(sid, spec),
+            _ => build_equation_entity_args(sid, spec)?,
         };
         self.sketch3d_wire(METHOD_SKETCH3_D_ADD_ENTITY, &args)?;
         Ok(format!("Committed {}", kind.title()))

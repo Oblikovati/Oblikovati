@@ -120,7 +120,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Err(err) = self.sync_display_from_workspace() {
             self.status_message = err;
         }
-        self.part_panel.clear_preview_dirty();
         true
     }
 

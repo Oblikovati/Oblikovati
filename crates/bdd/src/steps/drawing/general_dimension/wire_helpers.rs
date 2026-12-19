@@ -8,7 +8,9 @@ use crate::{
     },
     world::BddWorld,
 };
-use oblikovati_api::wire::{AddLinearDimensionArgs, AddRadialDimensionArgs, ViewCurvesArgs};
+use oblikovati_api::wire::{
+    AddLinearDimensionArgs, AddRadialDimensionArgs, DeleteDimensionArgs, ViewCurvesArgs,
+};
 
 pub(super) const LINEAR_DIM_TEXT_MM: [f64; 2] = [120.0, 55.0];
 pub(super) const RADIAL_DIM_TEXT_MM: [f64; 2] = [248.0, 128.0];
@@ -151,6 +153,40 @@ pub(super) fn place_linear_dim_wire(world: &mut BddWorld, dim_type: &str, name: 
         .expect("drawingDimensions.addLinear should succeed");
     refresh_drawing_state(world);
     world.drawing.selected_entity = Some(name.into());
+}
+
+fn delete_all_dimensions(world: &mut BddWorld) {
+    let existing = crate::steps::drawing::helpers::list_dimensions(world);
+    let client = world.client().expect("wire client");
+    for dim in existing {
+        client
+            .drawing_dimensions()
+            .delete(&DeleteDimensionArgs { name: dim.name })
+            .expect("drawingDimensions.delete should succeed");
+    }
+}
+
+pub(super) fn replace_linear_dim_with_span_mm(world: &mut BddWorld, span_mm: f64) {
+    delete_all_dimensions(world);
+    let view = active_view(world);
+    let (cx, half) = (LINEAR_DIM_TEXT_MM[0], span_mm * 0.5);
+    record_wire(world, "drawingDimensions.addLinear");
+    let args = AddLinearDimensionArgs {
+        name: "PrecisionDim1".into(),
+        view_name: view,
+        type_: "horizontal".into(),
+        x1: cx - half,
+        y1: 85.0,
+        x2: cx + half,
+        y2: 85.0,
+        offset_mm: -30.0,
+    };
+    let client = world.client().expect("wire client");
+    client
+        .drawing_dimensions()
+        .add_linear(&args)
+        .expect("drawingDimensions.addLinear should succeed");
+    refresh_drawing_state(world);
 }
 
 pub(super) fn place_radial_dim_wire(world: &mut BddWorld, dim_type: &str, name: &str) {

@@ -3,7 +3,7 @@
 //! and OK/Apply/Cancel lifecycle (#4302).
 
 use super::*;
-use oblikovati_command_core::ToolLaunchMode;
+use oblikovati_command_core::{PanelValue, ToolLaunchMode};
 use oblikovati_foundation::DocumentKind;
 use oblikovati_gui::{
     AssemblyPanelKind, AssemblyViewportAction, DeclarativeGuiEvent, PropertyPanelEvent,
@@ -110,4 +110,85 @@ fn verify_all_assembly_panel_specs_and_cancel(rt: &mut DesktopRuntime<MemoryDocu
         ));
         assert_eq!(rt.active_assembly_panel(), None);
     }
+}
+
+#[test]
+fn sliceless_assembly_panel_field_change_preserves_ok_and_apply() {
+    let _guard = lock_gui_runtime();
+    let mut rt = setup_assembly_panel_runtime();
+    rt.start_command("Assembly.BOM").unwrap();
+    assert!(rt.workspace().repl().active_tool().is_none());
+    set_panel_field(&mut rt, "view", PanelValue::Choice("Parts Only".into()));
+    let spec = rt
+        .shell()
+        .property_panel()
+        .active_spec()
+        .expect("BOM panel open");
+    assert!(
+        spec.diagnostics.is_empty(),
+        "unexpected diagnostics: {:?}",
+        spec.diagnostics
+    );
+    assert!(spec.is_valid(), "panel must stay valid after field change");
+}
+
+#[test]
+fn place_and_ground_assembly_panel_records_single_undo_entry() {
+    let _guard = lock_gui_runtime();
+    let (mut rt, part_id) = setup_place_ground_runtime();
+    let before = undo_entry_count(&mut rt);
+    let spec = AssemblyPanelKind::Place.default_panel_spec(ToolLaunchMode::Create);
+    rt.shell_mut()
+        .open_assembly_panel(AssemblyPanelKind::Place, spec);
+    let _ = rt
+        .shell_mut()
+        .property_panel_mut()
+        .edit_field("component_path", PanelValue::Text(part_id.to_string()));
+    let _ = rt
+        .shell_mut()
+        .property_panel_mut()
+        .edit_field("grounded", PanelValue::Toggle(true));
+    rt.commit_assembly_panel_via_wire(AssemblyPanelKind::Place)
+        .unwrap();
+    let after = undo_entry_count(&mut rt);
+    assert_eq!(after, before + 1, "Place + Ground must record 1 undo entry");
+}
+
+fn undo_entry_count(rt: &mut DesktopRuntime<MemoryDocumentFiles>) -> usize {
+    let res = super::call_wire(
+        rt,
+        oblikovati_api::wire::METHOD_TRANSACTION_HISTORY,
+        serde_json::json!({}),
+    );
+    usize::try_from(res["position"].as_i64().expect("history position")).unwrap()
+}
+
+fn setup_place_ground_runtime() -> (DesktopRuntime<MemoryDocumentFiles>, u64) {
+    let mut rt = setup_assembly_panel_runtime();
+    let mut guids = DesktopGuidSource::default();
+    let part_id = rt
+        .workspace_mut()
+        .create_document(DocumentKind::Part, "Bracket", "0.170.0", &mut guids)
+        .unwrap();
+    let asm_id = rt
+        .workspace()
+        .documents()
+        .iter()
+        .find_map(|(&id, d)| (d.kind() == DocumentKind::Assembly).then_some(id))
+        .unwrap();
+    rt.workspace_mut().set_active_document(asm_id).unwrap();
+    (rt, part_id.raw())
+}
+
+fn set_panel_field(
+    rt: &mut DesktopRuntime<MemoryDocumentFiles>,
+    field_id: &str,
+    value: oblikovati_command_core::PanelValue,
+) {
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
+        PropertyPanelEvent::FieldChanged {
+            field_id: field_id.into(),
+            value,
+        },
+    ));
 }
