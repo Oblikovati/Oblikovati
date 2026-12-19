@@ -197,6 +197,10 @@ impl GuiFrameEngine {
     }
 
     pub(super) fn clear_active_domain_panels(&mut self) {
+        // The shell panels share the one property panel with the domain
+        // panels, so opening any panel must also close the shell state.
+        self.declarative.shell_panels.cancel();
+        self.declarative.last_committed_shell_spec = None;
         self.declarative.active_assembly_panel = None;
         self.declarative.active_part_panel = None;
         self.declarative.active_sketch3d_panel = None;

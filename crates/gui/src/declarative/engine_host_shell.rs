@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Shell-panel synchronization and workspace-document command helpers for [`crate::GuiFrameEngine`] (#4307).
 
-use super::{EngineDeclarativeDocks, PropertyPanelEvent, ShellPanelAction, ShellPanelKind};
+use super::{EngineDeclarativeDocks, PropertyPanelEvent, ShellPanelInteraction, ShellPanelKind};
 use crate::{GuiAuthoringContext, GuiCommandState, GuiFrameEngine};
 use oblikovati_api::{
     types::{DOCUMENT_DRAWING, DOCUMENT_PART, DocumentType},
@@ -26,7 +26,7 @@ impl EngineDeclarativeDocks {
                 self.last_committed_shell_spec = self.property_panel.spec().cloned();
             }
             PropertyPanelEvent::Cancel => {
-                let _ = self.shell_panels.cancel();
+                self.shell_panels.cancel();
                 self.property_panel.close();
             }
             PropertyPanelEvent::SelectorActivated { .. }
@@ -37,42 +37,92 @@ impl EngineDeclarativeDocks {
 
 impl GuiFrameEngine {
     /// Open a declarative application shell panel with its populated [`PropertyPanelSpec`].
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_gui::{GuiFrameEngine, ShellPanelKind};
+    /// let mut engine = GuiFrameEngine::new().unwrap();
+    /// engine.open_shell_panel(ShellPanelKind::ApplicationOptions);
+    /// assert_eq!(engine.active_shell_panel(), Some(ShellPanelKind::ApplicationOptions));
+    /// ```
     pub fn open_shell_panel(&mut self, kind: ShellPanelKind) {
         self.clear_active_domain_panels();
-        let _ = self.declarative.shell_panels.open(kind);
+        self.declarative.shell_panels.open(kind);
         self.declarative.last_committed_shell_spec = None;
         self.declarative
             .property_panel
             .open(kind.build_panel_spec());
     }
 
-    /// Commit pending edits on the active declarative application shell panel.
-    pub fn apply_shell_panel(&mut self, keep_open: bool) -> Option<ShellPanelAction> {
-        self.declarative.last_committed_shell_spec =
-            self.declarative.property_panel.spec().cloned();
-        let action = self.declarative.shell_panels.apply()?;
-        if !keep_open {
-            let _ = self.declarative.shell_panels.cancel();
-            self.declarative.property_panel.close();
-        }
-        Some(action)
-    }
-
     /// Take the latest committed shell [`PropertyPanelSpec`] captured on `OK` or `Apply`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_gui::{GuiFrameEngine, ShellPanelKind};
+    /// let mut engine = GuiFrameEngine::new().unwrap();
+    /// engine.open_shell_panel(ShellPanelKind::DocumentSettings);
+    /// // Nothing is committed until the panel reports OK or Apply.
+    /// assert!(engine.take_committed_shell_spec().is_none());
+    /// ```
     pub fn take_committed_shell_spec(&mut self) -> Option<PropertyPanelSpec> {
         self.declarative.last_committed_shell_spec.take()
     }
 
     /// Close the active declarative application shell panel.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_gui::{GuiFrameEngine, ShellPanelKind};
+    /// let mut engine = GuiFrameEngine::new().unwrap();
+    /// engine.open_shell_panel(ShellPanelKind::CommandSearch);
+    /// engine.close_shell_panel();
+    /// assert_eq!(engine.active_shell_panel(), None);
+    /// ```
     pub fn close_shell_panel(&mut self) {
-        let _ = self.declarative.shell_panels.cancel();
+        self.declarative.shell_panels.cancel();
         self.declarative.last_committed_shell_spec = None;
         self.declarative.property_panel.close();
     }
 
     /// Return the currently open declarative application shell panel, if any.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_gui::GuiFrameEngine;
+    /// let engine = GuiFrameEngine::new().unwrap();
+    /// assert_eq!(engine.active_shell_panel(), None);
+    /// ```
     pub fn active_shell_panel(&self) -> Option<ShellPanelKind> {
         self.declarative.shell_panels.active_panel()
+    }
+
+    /// Borrow the shell-panel tab, filter, and dirty state that this engine owns.
+    ///
+    /// The engine is the single owner so the desktop runtime and the ImGui
+    /// frame never disagree about which shell panel is open (PR #4375 review).
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_gui::GuiFrameEngine;
+    /// let engine = GuiFrameEngine::new().unwrap();
+    /// assert_eq!(engine.shell_panel_interaction().filter_query(), "");
+    /// ```
+    pub fn shell_panel_interaction(&self) -> &ShellPanelInteraction {
+        &self.declarative.shell_panels
+    }
+
+    /// Mutably borrow the shell-panel tab, filter, and dirty state that this engine owns.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_gui::{GuiFrameEngine, ShellPanelKind};
+    /// let mut engine = GuiFrameEngine::new().unwrap();
+    /// engine.open_shell_panel(ShellPanelKind::MaterialAppearanceBrowser);
+    /// engine.shell_panel_interaction_mut().set_filter("Steel");
+    /// assert_eq!(engine.shell_panel_interaction().filter_query(), "Steel");
+    /// ```
+    pub fn shell_panel_interaction_mut(&mut self) -> &mut ShellPanelInteraction {
+        &mut self.declarative.shell_panels
     }
 }
 

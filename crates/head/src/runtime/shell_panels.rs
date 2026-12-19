@@ -27,10 +27,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn open_shell_panel(&mut self, kind: ShellPanelKind) -> ShellPanelAction {
         self.shell.open_shell_panel(kind);
-        let action = self.shell_panels.open(kind);
-        self.status_message = kind.status_prompt().to_owned();
-        self.workspace.set_status_text(&self.status_message);
-        action
+        self.set_shell_status(kind.status_prompt().to_owned());
+        ShellPanelAction::Opened(kind)
     }
 
     /// Select a named tab or section inside the active declarative shell panel.
@@ -45,7 +43,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let _ = rt.select_shell_panel_tab("Display");
     /// ```
     pub fn select_shell_panel_tab(&mut self, tab: &str) -> Option<ShellPanelAction> {
-        let action = self.shell_panels.select_tab(tab)?;
+        let action = self.shell.shell_panel_interaction_mut().select_tab(tab)?;
         self.status_message = format!("Selected tab {tab}");
         self.workspace.set_status_text(&self.status_message);
         Some(action)
@@ -61,7 +59,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// rt.set_shell_panel_filter("Steel");
     /// ```
     pub fn set_shell_panel_filter(&mut self, query: &str) {
-        self.shell_panels.set_filter(query);
+        self.shell.shell_panel_interaction_mut().set_filter(query);
     }
 
     /// Commit pending edits on the active declarative shell panel and dispatch workspace mutations.
@@ -76,12 +74,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let _ = rt.apply_shell_panel();
     /// ```
     pub fn apply_shell_panel(&mut self) -> Option<ShellPanelAction> {
-        let kind = self.shell_panels.active_panel()?;
+        let kind = self.shell.active_shell_panel()?;
         let spec = self.active_or_committed_shell_spec();
         match self.dispatch_shell_panel_apply(kind, spec.as_ref()) {
             Ok(summary) => {
                 self.set_shell_status(summary);
-                self.shell_panels.apply()
+                self.shell.shell_panel_interaction_mut().apply()
             }
             Err(err) => {
                 self.set_shell_status(err);
@@ -109,16 +107,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.apply_shell_panel().is_none() {
             return;
         }
-        let _ = self.shell.apply_shell_panel(keep_open);
         if !keep_open {
-            let _ = self.shell_panels.cancel();
             self.shell.close_shell_panel();
         }
     }
 
     pub(super) fn edit_shell_panel_field(&mut self, field_id: &str, value: PanelValue) {
         let _ = self.shell.property_panel_mut().edit_field(field_id, value);
-        self.shell_panels.mark_dirty();
+        self.shell.shell_panel_interaction_mut().mark_dirty();
     }
 
     /// Cancel and close the active declarative shell panel, restoring `"Ready"` status.
@@ -131,11 +127,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let _ = rt.cancel_shell_panel();
     /// ```
     pub fn cancel_shell_panel(&mut self) -> ShellPanelAction {
-        let action = self.shell_panels.cancel();
+        let prior = self.shell.active_shell_panel();
         self.shell.close_shell_panel();
-        self.status_message = "Ready".into();
-        self.workspace.set_status_text(&self.status_message);
-        action
+        self.set_shell_status("Ready".into());
+        ShellPanelAction::Cancelled(prior)
     }
 
     /// Return the currently open declarative shell panel kind, if any.
@@ -148,7 +143,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// assert_eq!(rt.active_shell_panel(), None);
     /// ```
     pub fn active_shell_panel(&self) -> Option<ShellPanelKind> {
-        self.shell_panels.active_panel()
+        self.shell.active_shell_panel()
     }
 
     /// Return the status-bar prompt for the currently open shell panel, if any.
@@ -161,7 +156,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// assert_eq!(rt.active_shell_panel_prompt(), None);
     /// ```
     pub fn active_shell_panel_prompt(&self) -> Option<&'static str> {
-        self.shell_panels.active_prompt()
+        self.shell.shell_panel_interaction().active_prompt()
     }
 
     #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
@@ -170,7 +165,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         tree: &mut accesskit::TreeUpdate,
         extent: [u32; 2],
     ) {
-        let Some(kind) = self.shell_panels.active_panel() else {
+        let Some(kind) = self.shell.active_shell_panel() else {
             return;
         };
         let spec = self.active_or_default_shell_spec(kind);

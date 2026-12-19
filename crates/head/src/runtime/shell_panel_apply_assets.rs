@@ -33,7 +33,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         spec: Option<&PropertyPanelSpec>,
     ) -> Result<String, String> {
         if let Some(filter) = spec_text(spec, "filter") {
-            self.shell_panels.set_filter(filter);
+            self.shell.shell_panel_interaction_mut().set_filter(filter);
         }
         let requested = spec_choice(spec, "material").unwrap_or("Steel");
         if self.workspace.active_document_id().is_none() {
@@ -86,7 +86,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let query = spec_text(spec, "query")
             .filter(|q| !q.is_empty())
             .map(str::to_owned)
-            .unwrap_or_else(|| self.shell_panels.filter_query().to_owned());
+            .unwrap_or_else(|| {
+                self.shell
+                    .shell_panel_interaction()
+                    .filter_query()
+                    .to_owned()
+            });
         self.shell
             .command_search_declarative_mut()
             .set_query(&query);

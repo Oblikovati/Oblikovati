@@ -187,7 +187,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn has_non_repl_declarative_panel(&self) -> bool {
         self.part_panel.is_active()
-            || self.shell_panels.active_panel().is_some()
+            || self.shell.active_shell_panel().is_some()
             || self.sketch_panels.active_panel().is_some()
             || self.drawing_canvas.active_panel().is_some()
             || self.assembly_viewport.active_panel().is_some()
@@ -247,7 +247,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.try_cancel_doc_or_part_panel() {
             return true;
         }
-        if self.shell_panels.active_panel().is_some() {
+        if self.shell.active_shell_panel().is_some() {
             let _ = self.cancel_shell_panel();
             return true;
         }
@@ -291,7 +291,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn apply_panel_field_change(&mut self, field_id: &str, value: PanelValue) {
-        if self.shell_panels.active_panel().is_some() {
+        if self.shell.active_shell_panel().is_some() {
             self.edit_shell_panel_field(field_id, value);
             return;
         }
@@ -346,7 +346,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn commit_panel_tool(&mut self, keep_open: bool) {
-        if self.shell_panels.active_panel().is_some() {
+        if self.shell.active_shell_panel().is_some() {
             self.commit_shell_panel(keep_open);
             return;
         }
