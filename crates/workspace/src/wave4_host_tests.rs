@@ -200,3 +200,49 @@ fn stitch_standalone_panel_tool_commits_adjacent_surfaces_in_repl() {
     let msg = ws.commit_active_tool(false).expect("commit Surface.Stitch");
     assert!(msg.contains("Stitch Surface"), "{msg}");
 }
+
+fn flip_toggle() -> oblikovati_command_core::PanelControlSpec {
+    oblikovati_command_core::PanelControlSpec::Toggle {
+        id: "flip".into(),
+        label: "Flip".into(),
+        checked: false,
+    }
+}
+
+#[test]
+fn scalar_create_arg_prefers_the_edited_value_over_the_spec_default() {
+    use crate::workspace_tool_commit::scalar_create_arg;
+    use oblikovati_command_core::{PanelControlSpec, PanelValue};
+    let mut values = std::collections::BTreeMap::new();
+    assert_eq!(
+        scalar_create_arg(&flip_toggle(), &values),
+        Some(("flip", json!(false)))
+    );
+    values.insert("flip".to_owned(), PanelValue::Toggle(true));
+    assert_eq!(
+        scalar_create_arg(&flip_toggle(), &values),
+        Some(("flip", json!(true)))
+    );
+    let text = PanelControlSpec::TextInput {
+        id: "name".into(),
+        label: "Name".into(),
+        value: "Srf1".into(),
+        required: false,
+    };
+    assert_eq!(
+        scalar_create_arg(&text, &values),
+        Some(("name", json!("Srf1")))
+    );
+    let choice = PanelControlSpec::EnumChoice {
+        id: "mode".into(),
+        label: "Mode".into(),
+        options: vec!["a".into(), "b".into()],
+        selected: "a".into(),
+        radio: false,
+    };
+    values.insert("mode".to_owned(), PanelValue::Choice("b".into()));
+    assert_eq!(
+        scalar_create_arg(&choice, &values),
+        Some(("mode", json!("b")))
+    );
+}
