@@ -9,7 +9,7 @@ use super::{
 };
 use oblikovati_api::wire::*;
 use oblikovati_command_core::PropertyPanelSpec;
-use oblikovati_gui::ShellPanelKind;
+use oblikovati_gui::{ShellDockEdge, ShellPanelKind};
 use oblikovati_workspace::{DocumentFiles, UiScale};
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -123,17 +123,32 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let show = spec_toggle(spec, "show_browser").unwrap_or(true);
         self.shell.model_browser_declarative_mut().set_open(show);
-        let edge = spec_choice(spec, "dock_edge").unwrap_or("left");
+        let edge = spec_choice(spec, "dock_edge")
+            .map(ShellDockEdge::parse)
+            .transpose()?
+            .unwrap_or(ShellDockEdge::Left);
         self.sync_workspace_browser_dock(edge, show)?;
         Ok("Applied Window Layout & Docking".into())
     }
 
-    fn sync_workspace_browser_dock(&mut self, edge: &str, visible: bool) -> Result<(), String> {
+    fn sync_workspace_browser_dock(
+        &mut self,
+        edge: ShellDockEdge,
+        visible: bool,
+    ) -> Result<(), String> {
         let size = if visible { 280 } else { 0 };
         let layout = WorkspaceLayoutSpec {
-            left_width_px: if edge == "left" { size } else { 0 },
-            right_width_px: if edge == "right" { size } else { 0 },
-            bottom_height_px: if edge == "bottom" && visible { 200 } else { 0 },
+            left_width_px: if edge == ShellDockEdge::Left { size } else { 0 },
+            right_width_px: if edge == ShellDockEdge::Right {
+                size
+            } else {
+                0
+            },
+            bottom_height_px: if edge == ShellDockEdge::Bottom && visible {
+                200
+            } else {
+                0
+            },
             ..Default::default()
         };
         let args = SetWorkspaceLayoutArgs { layout };

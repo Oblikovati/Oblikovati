@@ -102,6 +102,20 @@ fn invalid_ui_scale_keeps_window_layout_open_with_error() {
 }
 
 #[test]
+fn unsupported_dock_edge_keeps_window_layout_open_with_error() {
+    // Regression (PR #4375 review): "top" used to apply as no dock at all.
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime();
+    let kind = ShellPanelKind::WindowLayoutDocking;
+    assert_ok_keeps_panel_open(&mut rt, kind, "dock_edge", choice("top"));
+    assert!(
+        rt.status_message().contains("dock edge \"top\""),
+        "{}",
+        rt.status_message()
+    );
+}
+
+#[test]
 fn unknown_document_kind_keeps_new_document_open_with_error() {
     let _guard = lock_gui_runtime();
     let mut rt = runtime();

@@ -168,6 +168,56 @@ impl ShellPanelKind {
     }
 }
 
+/// Model Browser dock edge offered by the Window Layout & Docking panel.
+///
+/// The panel options and the apply path share this one table, so an edge the
+/// host cannot dock to is never offered (PR #4375 review: "top" and
+/// "floating" were offered and then silently applied as no dock at all).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ShellDockEdge {
+    Left,
+    Right,
+    Bottom,
+}
+
+impl ShellDockEdge {
+    /// Every supported edge, in panel order.
+    pub const ALL: &'static [Self] = &[Self::Left, Self::Right, Self::Bottom];
+
+    /// Return the panel option label of this edge.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::ShellDockEdge;
+    /// assert_eq!(ShellDockEdge::Bottom.label(), "bottom");
+    /// ```
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Left => "left",
+            Self::Right => "right",
+            Self::Bottom => "bottom",
+        }
+    }
+
+    /// Parse a panel option label back into an edge.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::ShellDockEdge;
+    /// assert_eq!(ShellDockEdge::parse("right"), Ok(ShellDockEdge::Right));
+    /// assert!(ShellDockEdge::parse("top").is_err());
+    /// ```
+    pub fn parse(label: &str) -> Result<Self, String> {
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|edge| edge.label() == label)
+            .ok_or_else(|| {
+                format!("dock edge {label:?}: expected \"left\", \"right\", or \"bottom\"")
+            })
+    }
+}
+
 /// Typed interaction event produced by [`ShellPanelInteraction`].
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ShellPanelAction {

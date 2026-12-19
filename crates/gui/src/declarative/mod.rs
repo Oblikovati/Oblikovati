@@ -48,7 +48,7 @@ pub use engine_host::DeclarativeFrameContext;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
 pub use part_panels::{PartPanelInteraction, PartPanelKind};
 pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer};
-pub use shell_panels::{ShellPanelAction, ShellPanelInteraction, ShellPanelKind};
+pub use shell_panels::{ShellDockEdge, ShellPanelAction, ShellPanelInteraction, ShellPanelKind};
 pub use sketch_panels::{
     SketchHudField, SketchPanelInteraction, SketchPanelKind, SketchViewportAction,
 };

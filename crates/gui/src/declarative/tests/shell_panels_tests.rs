@@ -93,3 +93,31 @@ fn opening_second_shell_panel_resets_prior_transient_state() {
     assert_eq!(hook.filter_query(), "");
     assert!(!hook.is_dirty());
 }
+
+#[test]
+fn shell_dock_edges_round_trip_and_match_the_window_layout_options() {
+    for &edge in ShellDockEdge::ALL {
+        assert_eq!(ShellDockEdge::parse(edge.label()), Ok(edge));
+    }
+    let err = ShellDockEdge::parse("floating").unwrap_err();
+    assert!(err.contains("\"floating\""), "{err}");
+    let spec = ShellPanelKind::WindowLayoutDocking.build_panel_spec();
+    let options = spec
+        .sections
+        .iter()
+        .flat_map(|s| &s.controls)
+        .find_map(|c| match c {
+            oblikovati_command_core::PanelControlSpec::EnumChoice { id, options, .. }
+                if id == "dock_edge" =>
+            {
+                Some(options.clone())
+            }
+            _ => None,
+        })
+        .expect("dock_edge choice");
+    let labels: Vec<String> = ShellDockEdge::ALL
+        .iter()
+        .map(|e| e.label().into())
+        .collect();
+    assert_eq!(options, labels);
+}
