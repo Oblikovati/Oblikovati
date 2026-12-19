@@ -2,10 +2,12 @@
 //! Black-box Cucumber steps for Feature Properties (part 5: Revolve presets, edit breadcrumb, disclosure) (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        add_feature, assert_feature_exists, assert_text_visible, assert_widget_absent,
-        assert_widget_visible, click_widget, exec_cmd, model_tree, right_click_widget, select_refs,
-        type_text,
+    steps::part::{
+        patterns_work_group::ops::{assert_feature_exists, model_tree, select_refs},
+        shared::{
+            add_feature_wire, assert_panel_closed, assert_text_visible, assert_widget_visible,
+            click_part_widget, execute_part_command, right_click_part_widget, type_part_text,
+        },
     },
     world::BddWorld,
 };
@@ -14,7 +16,7 @@ use serde_json::json;
 
 #[given("Revolve is open with the rectangular profile selected, a valid draft and presets visible")]
 fn open_revolve_with_presets(world: &mut BddWorld) {
-    exec_cmd(world, "Part.Revolve");
+    execute_part_command(world, "Part.Revolve");
     select_refs(world, &["sketch/0/profile/0"]);
     assert_widget_visible(world, "Revolve");
 }
@@ -26,15 +28,15 @@ fn prepare_profile_for_revolve_default(world: &mut BddWorld) {
 
 #[given("the user saves a Revolve preset with Angle A set to 90 degrees")]
 fn save_revolve_90_deg_preset(world: &mut BddWorld) {
-    exec_cmd(world, "Part.Revolve");
-    click_widget(world, "Angle A");
-    type_text(world, "90 deg");
-    click_widget(world, "Save Current");
+    execute_part_command(world, "Part.Revolve");
+    click_part_widget(world, "Angle A");
+    type_part_text(world, "90 deg");
+    click_part_widget(world, "Save Current");
 }
 
 #[given("the user accepts Revolve with Angle A set to 180 degrees")]
 fn accept_revolve_180_deg(world: &mut BddWorld) {
-    add_feature(
+    add_feature_wire(
         world,
         "revolve",
         json!({ "sketchIndex": 0, "angle": "180 deg" }),
@@ -43,13 +45,13 @@ fn accept_revolve_180_deg(world: &mut BddWorld) {
 
 #[given("the user reopens Revolve, reveals the preset row and selects the saved preset")]
 fn reopen_revolve_and_select_saved_preset(world: &mut BddWorld) {
-    exec_cmd(world, "Part.Revolve");
-    click_widget(world, "No Preset");
+    execute_part_command(world, "Part.Revolve");
+    click_part_widget(world, "No Preset");
 }
 
 #[when("the user opens Revolve for a new feature")]
 fn open_new_revolve_feature(world: &mut BddWorld) {
-    exec_cmd(world, "Part.Revolve");
+    execute_part_command(world, "Part.Revolve");
 }
 
 #[given("the part contains one finished closed rectangular sketch without an existing feature")]
@@ -93,14 +95,14 @@ fn browser_has_no_committed_feature(world: &mut BddWorld) {
 fn create_and_accept_feature_from_sketch1(world: &mut BddWorld, feature: String, detail: String) {
     assert!(!detail.trim().is_empty(), "expected feature detail");
     if feature == "Revolution1" {
-        add_feature(
+        add_feature_wire(
             world,
             "revolve",
             json!({ "sketchIndex": 0, "angle": "360 deg" }),
         );
         return;
     }
-    add_feature(
+    add_feature_wire(
         world,
         "extrude",
         json!({ "sketchIndex": 0, "distance": "10 mm" }),
@@ -109,8 +111,8 @@ fn create_and_accept_feature_from_sketch1(world: &mut BddWorld, feature: String,
 
 #[when(regex = r"^the user chooses Edit Feature on (Extrusion1|Revolution1) in the model browser$")]
 fn choose_edit_feature_in_browser(world: &mut BddWorld, feature: String) {
-    right_click_widget(world, &feature);
-    click_widget(world, "Edit Feature");
+    right_click_part_widget(world, &feature);
+    click_part_widget(world, "Edit Feature");
 }
 
 #[then(
@@ -140,7 +142,7 @@ fn viewport_shows_edit_preview(world: &mut BddWorld) {
 
 #[then("Properties closes and the accepted feature remains in the model browser")]
 fn properties_closes_and_feature_remains(world: &mut BddWorld) {
-    assert_widget_absent(world, "Properties");
+    assert_panel_closed(world, "Properties");
     assert!(
         !model_tree(world).features.unwrap_or_default().is_empty(),
         "expected accepted feature"
@@ -151,7 +153,7 @@ fn properties_closes_and_feature_remains(world: &mut BddWorld) {
     regex = r"^(Extrude|Revolve) Properties is open with a valid preview and Advanced Properties expanded$"
 )]
 fn open_properties_with_advanced_expanded(world: &mut BddWorld, command: String) {
-    exec_cmd(world, &format!("Part.{command}"));
+    execute_part_command(world, &format!("Part.{command}"));
     assert_widget_visible(world, &command);
 }
 
@@ -162,7 +164,7 @@ fn rectangular_sketch_profile_is_selected(world: &mut BddWorld) {
 
 #[when("the user clicks the Advanced Properties disclosure control")]
 fn click_advanced_properties_disclosure(world: &mut BddWorld) {
-    click_widget(world, "Advanced Properties");
+    click_part_widget(world, "Advanced Properties");
 }
 
 #[then("its rows are hidden while the heading and action footer remain visible")]

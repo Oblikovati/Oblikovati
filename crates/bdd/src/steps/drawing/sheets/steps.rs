@@ -178,17 +178,8 @@ fn given_two_sheets_first_active(world: &mut BddWorld) {
 
 #[when("I press Control and Page Down")]
 fn when_ctrl_page_down(world: &mut BddWorld) {
-    if world.find_widget("Cancel").is_ok() {
-        let _ = world.tap_key("Escape");
-        std::thread::sleep(std::time::Duration::from_millis(80));
-    }
-    let center = world
-        .find_widget("Oblikovati")
-        .ok()
-        .and_then(|n| n.center())
-        .unwrap_or([700, 450]);
-    world.click_at(center).expect("focus drawing canvas");
-    std::thread::sleep(std::time::Duration::from_millis(100));
+    dismiss_leftover_modal(world);
+    focus_main_window(world);
     for _ in 0..3 {
         world
             .key_combo(&[KEYSYM_CONTROL_L], KEYSYM_PAGE_DOWN)
@@ -199,6 +190,27 @@ fn when_ctrl_page_down(world: &mut BddWorld) {
         }
     }
     refresh_drawing_state(world);
+}
+
+// A modal left open by an earlier step (e.g. Edit Sheet) would swallow Ctrl+Page Down.
+fn dismiss_leftover_modal(world: &mut BddWorld) {
+    if world.find_widget("Cancel").is_err() {
+        return;
+    }
+    world
+        .tap_key("Escape")
+        .expect("press Escape to dismiss leftover modal via OS input");
+    std::thread::sleep(std::time::Duration::from_millis(80));
+}
+
+fn focus_main_window(world: &mut BddWorld) {
+    let center = world
+        .find_widget("Oblikovati")
+        .ok()
+        .and_then(|n| n.center())
+        .unwrap_or([700, 450]);
+    world.click_at(center).expect("focus drawing canvas");
+    std::thread::sleep(std::time::Duration::from_millis(100));
 }
 
 #[then("the second sheet becomes active")]

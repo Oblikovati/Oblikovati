@@ -3,7 +3,7 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_camera_valid, assert_display_state_valid, assert_model_has_features,
-    assert_model_healthy, assert_model_tree_active, click_ui, ensure_cv_curve, ensure_live_part,
+    assert_model_healthy, assert_model_tree_active, click_ui, ensure_cv_curve, ensure_part_doc,
     ensure_surface_patch, undo_live_transaction,
 };
 use crate::world::BddWorld;
@@ -70,7 +70,7 @@ fn then_measuring_a_to_b_differs_from_b_to_a(world: &mut BddWorld) {
 
 #[given("Dynamic Section is active with 5 planes, step 10 mm and Curvature Samples 50")]
 fn given_dynamic_section_5_planes_10_mm_50_samples(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I drag the section plane through the surface")]
@@ -85,7 +85,7 @@ fn then_five_section_curves_update_with_50_quills(world: &mut BddWorld) {
 
 #[given("dynamic sections are displayed")]
 fn given_dynamic_sections_displayed(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I enable Visual Clip")]
@@ -100,7 +100,7 @@ fn then_only_one_side_of_section_plane_displayed(world: &mut BddWorld) {
 
 #[given("Number of Planes 5 and Step Size 10")]
 fn given_5_planes_step_size_10(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[then("the planes are 10 mm apart")]
@@ -143,7 +143,7 @@ fn then_target_does_not_change(world: &mut BddWorld) {
 
 #[given("two construction points 50 mm apart")]
 fn given_two_construction_points_50_mm_apart(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I measure the distance between them")]
@@ -163,7 +163,7 @@ fn then_moving_one_point_updates_value(world: &mut BddWorld) {
 
 #[given("a distance locator between two CVs")]
 fn given_distance_locator_between_two_cvs(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I move one CV 5 mm away")]
@@ -183,7 +183,7 @@ fn then_view_rotates_continuously_until_stopped(world: &mut BddWorld) {
 
 #[given("the turntable is running with Restore Position on")]
 fn given_turntable_running_with_restore_position_on(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I press Esc")]

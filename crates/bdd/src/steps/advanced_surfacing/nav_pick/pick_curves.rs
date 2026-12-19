@@ -3,7 +3,7 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_display_state_valid, assert_model_healthy, assert_model_tree_active,
-    assert_selection_count, click_ui, ensure_cv_curve, ensure_live_part, ensure_surface_patch,
+    assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -30,7 +30,7 @@ fn given_last_edit_point_picked(world: &mut BddWorld) {
 
 #[given("a trim loop of four segments")]
 fn given_trim_loop_four_segments(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("a patch with a geometry curve-on-surface and a visual highlight curve")]
@@ -45,7 +45,7 @@ fn given_three_tangent_curves(world: &mut BddWorld) {
 
 #[given("an active chain stopped at a 0.05 mm gap")]
 fn given_active_chain_gap_005(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I pick the middle blend point")]

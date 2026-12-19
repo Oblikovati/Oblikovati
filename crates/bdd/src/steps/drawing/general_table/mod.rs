@@ -76,9 +76,28 @@ fn button_after_dialog(
         .and_then(|n| n.center())
 }
 
+/// Scroll `dialog` down when `button` sits on its bottom edge and return the button's new
+/// centre (or the old one when the re-query loses it).
+fn scroll_button_into_view(
+    world: &mut BddWorld,
+    [dialog, button]: [&str; 2],
+    dlg_b: [i16; 4],
+    pos: [i16; 2],
+) -> [i16; 2] {
+    if pos[1] < dlg_b[1] + dlg_b[3] - 6 {
+        return pos;
+    }
+    world
+        .scroll_at(dlg_b[0] + 20, dlg_b[1] + dlg_b[3] - 40, -6)
+        .expect("scroll dialog down");
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    let nodes = world.query_widgets().unwrap_or_default();
+    button_after_dialog(&nodes, dialog, button).unwrap_or(pos)
+}
+
 pub(super) fn click_button_in_dialog(world: &mut BddWorld, dialog: &str, button: &str) {
     for _ in 0..4 {
-        let mut nodes = world.query_widgets().unwrap_or_default();
+        let nodes = world.query_widgets().unwrap_or_default();
         let Some(dlg_b) = nodes
             .iter()
             .find(|n| n.name == dialog)
@@ -86,17 +105,10 @@ pub(super) fn click_button_in_dialog(world: &mut BddWorld, dialog: &str, button:
         else {
             return;
         };
-        let Some(mut pos) = button_after_dialog(&nodes, dialog, button) else {
+        let Some(pos) = button_after_dialog(&nodes, dialog, button) else {
             return;
         };
-        if pos[1] >= dlg_b[1] + dlg_b[3] - 6 {
-            world
-                .scroll_at(dlg_b[0] + 20, dlg_b[1] + dlg_b[3] - 40, -6)
-                .expect("scroll dialog down");
-            std::thread::sleep(std::time::Duration::from_millis(100));
-            nodes = world.query_widgets().unwrap_or_default();
-            pos = button_after_dialog(&nodes, dialog, button).unwrap_or(pos);
-        }
+        let pos = scroll_button_into_view(world, [dialog, button], dlg_b, pos);
         world.click_at(pos).expect("click button in dialog");
         std::thread::sleep(std::time::Duration::from_millis(120));
     }

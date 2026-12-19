@@ -280,16 +280,21 @@ fn project_ring_to_2d(ring3: &[[f64; 3]]) -> Option<Vec<[f64; 2]>> {
     )
 }
 
+fn require_polygon_ring(ring: &[[f64; 2]]) -> Result<(), Error> {
+    if ring.len() >= 3 {
+        return Ok(());
+    }
+    Err(Error(format!(
+        "region properties: profile has {} vertices (expected >= 3)",
+        ring.len()
+    )))
+}
+
 fn compute_polygon_region_properties(
     ring: &[[f64; 2]],
     accuracy: &str,
 ) -> Result<RegionPropertiesResult, Error> {
-    if ring.len() < 3 {
-        return Err(Error(format!(
-            "region properties: profile has {} vertices (expected >= 3)",
-            ring.len()
-        )));
-    }
+    require_polygon_ring(ring)?;
     let (sa2, perim, cx_a, cy_a, ixx0, iyy0, ixy0) = integrate_polygon(ring);
     let area = 0.5 * sa2.abs();
     if area <= SINGULARITY_TOL {

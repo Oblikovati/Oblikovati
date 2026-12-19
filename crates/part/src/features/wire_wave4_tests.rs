@@ -187,3 +187,64 @@ fn features_rename_updates_name_and_rejects_empty_or_duplicate_names() {
     assert!(dup.contains("\"BoxB\"") && dup.contains("unique"), "{dup}");
     assert_eq!(doc.features().features()[0].name(), "Housing");
 }
+
+#[test]
+fn partner_normal_flips_only_for_aligned_opposed_shells() {
+    use super::wire_continuity::partner_normal_sign;
+    let (up, down) = ([0.0, 0.0, 1.0], [0.0, 0.0, -1.0]);
+    assert_eq!(partner_normal_sign(true, up, down), -1.0);
+    assert_eq!(partner_normal_sign(true, up, up), 1.0);
+    assert_eq!(partner_normal_sign(false, up, down), 1.0);
+}
+
+#[test]
+fn oriented_tangent_reverses_only_when_sign_is_dropped() {
+    use super::wire_continuity_curve::oriented_tangent;
+    assert_eq!(oriented_tangent([1.0, 2.0, 3.0], true), [1.0, 2.0, 3.0]);
+    assert_eq!(oriented_tangent([1.0, 2.0, 3.0], false), [-1.0, -2.0, -3.0]);
+}
+
+#[test]
+fn first_curvature_reads_the_first_sample_or_zero_for_a_straight_edge() {
+    use super::wire_continuity_curve::first_curvature;
+    assert_eq!(first_curvature(Some(&[0.5, 0.25])), 0.5);
+    assert_eq!(first_curvature(Some(&[])), 0.0);
+    assert_eq!(first_curvature(None), 0.0);
+}
+
+/// Regression for PR #4372 review: `length` integrates the exact edge instead of summing a
+/// 65-point polyline, which under-reads a 10 mm-radius circle by about 0.025 mm.
+#[test]
+fn measure_length_integrates_a_circular_edge_exactly() {
+    let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Wave4Cylinder");
+    let mut eval = PartEvaluationService::new();
+    let mut sk = oblikovati_sketch::Sketch2D::default();
+    let center = oblikovati_sketch::SketchEntityId(1);
+    sk.add_point(center, [0.0, 0.0]).unwrap();
+    sk.add_circle(oblikovati_sketch::SketchEntityId(2), center, 1.0)
+        .unwrap();
+    let sk_id = doc
+        .add_sketch("CylSketch", oblikovati_sketch::SketchPlane::xy(), sk)
+        .unwrap();
+    let profiles = doc
+        .discover_sketch_profiles(sk_id, crate::eval::default_part_policy())
+        .unwrap();
+    let extrude =
+        PartFeatureDefinition::extrude_new_body(sk_id, profiles[0].selection(), 2.0, 0.0).unwrap();
+    let _ = doc.append_feature("Cyl", extrude).unwrap();
+    let refs = call_part(&mut doc, &mut eval, METHOD_MODEL_REFERENCE_KEYS, json!({}));
+    let circle_mm = 20.0 * std::f64::consts::PI;
+    let lengths: Vec<f64> = refs["bodies"][0]["edges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|e| {
+            let req = json!({ "bodyIndex": 0, "type": "length", "keyA": e["key"] });
+            call_part(&mut doc, &mut eval, METHOD_ANALYSIS_MEASURE, req)["value"]
+                .as_f64()
+                .unwrap()
+        })
+        .collect();
+    let exact = lengths.iter().any(|l| (l - circle_mm).abs() < 1.0e-9);
+    assert!(exact, "expected a {circle_mm} mm circle among {lengths:?}");
+}

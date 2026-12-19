@@ -2,9 +2,12 @@
 //! Black-box Cucumber steps for Freeform Convert to Freeform and Make Uniform (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        assert_text_visible, assert_widget_absent, assert_widget_visible, click_widget, exec_cmd,
-        open_part_fixture, select_refs, tap_key, work_surface_count,
+    steps::part::{
+        patterns_work_group::ops::{select_refs, work_surface_count},
+        shared::{
+            assert_panel_closed, assert_text_visible, assert_widget_visible, click_part_widget,
+            execute_part_command, open_part_fixture, tap_part_key,
+        },
     },
     world::BddWorld,
 };
@@ -18,7 +21,7 @@ fn ff_convert_given_body_properties_start_open_in_3d_model(world: &mut BddWorld)
 
 #[when("the user chooses Convert in Create Freeform")]
 fn ff_convert_when_chooses_convert_in_create_freeform(world: &mut BddWorld) {
-    exec_cmd(world, "Part.FreeformConvert");
+    execute_part_command(world, "Part.FreeformConvert");
 }
 
 #[then("the dialog requests faces and shows Uniform spacing for Length and Width")]
@@ -34,7 +37,7 @@ fn ff_convert_then_each_direction_shows_4_faces(world: &mut BddWorld) {
 #[given("Convert to Freeform is open without a selected face")]
 #[given("Convert to Freeform is reopened with no face selected")]
 fn ff_convert_given_convert_open_without_face(world: &mut BddWorld) {
-    exec_cmd(world, "Part.FreeformConvert");
+    execute_part_command(world, "Part.FreeformConvert");
     assert_widget_visible(world, "Convert");
 }
 
@@ -58,7 +61,7 @@ fn ff_convert_given_planar_top_face_selected_for_conversion(world: &mut BddWorld
 
 #[when("the user chooses Curvature for Length and Width")]
 fn ff_convert_when_chooses_curvature_for_length_and_width(world: &mut BddWorld) {
-    click_widget(world, "Curvature");
+    click_part_widget(world, "Curvature");
 }
 
 #[then("each direction displays a Deviation value of 1,000 mm")]
@@ -68,7 +71,7 @@ fn ff_convert_then_each_direction_displays_deviation_1_000_mm(world: &mut BddWor
 
 #[when("the user restores Uniform for Length")]
 fn ff_convert_when_restores_uniform_for_length(world: &mut BddWorld) {
-    click_widget(world, "Uniform");
+    click_part_widget(world, "Uniform");
 }
 
 #[then("Length displays a Faces count while Width retains Deviation")]
@@ -79,8 +82,8 @@ fn ff_convert_then_length_displays_faces_while_width_retains_deviation(world: &m
 
 #[when("the user clicks the Length increment arrow")]
 fn ff_convert_when_clicks_length_increment_arrow(world: &mut BddWorld) {
-    click_widget(world, "Length");
-    tap_key(world, "Up");
+    click_part_widget(world, "Length");
+    tap_part_key(world, "Up");
 }
 
 #[then("the Length count becomes 5")]
@@ -100,22 +103,22 @@ fn ff_convert_then_surface_body_present_in_browser(world: &mut BddWorld) {
 
 #[then("the dialog closes and the MCAD Software returns to Ready")]
 fn ff_convert_then_dialog_closes_and_returns_to_ready(world: &mut BddWorld) {
-    assert_widget_absent(world, "Convert");
+    assert_panel_closed(world, "Convert");
     assert_text_visible(world, "Ready");
 }
 
 #[given("an edge is inserted at Location 0.3 to create a nonuniform control mesh")]
 fn ff_make_uniform_given_edge_inserted_at_0_3(world: &mut BddWorld) {
-    click_widget(world, "Insert Edge");
+    click_part_widget(world, "Insert Edge");
     select_refs(world, &["freeform/0/edge/0"]);
-    click_widget(world, "OK");
+    click_part_widget(world, "OK");
 }
 
 #[when("Make Uniform is opened")]
 #[given("Make Uniform is open")]
 #[given("Make Uniform is open without a body selected")]
 fn ff_make_uniform_open_make_uniform(world: &mut BddWorld) {
-    click_widget(world, "Make Uniform");
+    click_part_widget(world, "Make Uniform");
 }
 
 #[then("the Bodies selector is active")]

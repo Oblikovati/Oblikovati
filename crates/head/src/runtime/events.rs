@@ -320,7 +320,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.record_field_edit_feedback(res.error, res.prompt);
     }
 
-    fn record_field_edit_feedback(&mut self, error: String, prompt: String) {
+    pub(super) fn record_field_edit_feedback(&mut self, error: String, prompt: String) {
         if !error.is_empty() {
             self.status_message = error.clone();
             self.shell

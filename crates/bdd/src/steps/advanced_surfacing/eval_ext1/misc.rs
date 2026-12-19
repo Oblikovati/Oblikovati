@@ -4,14 +4,14 @@
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_accessible_text_contains, assert_bodies_present, assert_camera_valid,
     assert_model_has_features, assert_model_healthy, assert_preferences_and_ui_registries,
-    click_ui, ensure_cv_curve, ensure_live_part,
+    click_ui, ensure_cv_curve, ensure_part_doc,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("a point cloud of a scanned panel")]
 fn given_point_cloud_scanned_panel(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[then("a triangulated mesh through the cloud points is created")]
@@ -22,7 +22,7 @@ fn then_triangulated_mesh_created(world: &mut BddWorld) {
 
 #[given(regex = r"^a cloud with median spacing ([0-9.]+) mm$")]
 fn given_cloud_median_spacing(world: &mut BddWorld, spacing_mm: f64) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(spacing_mm.is_finite(), "expected finite numeric parameter");
 }
 
@@ -88,7 +88,7 @@ fn then_cos_reproduces_layout(world: &mut BddWorld) {
     regex = r"^a line from x=([\-0-9.]+) to x=([\-0-9.]+) and Map Min U ([0-9.]+), Max U ([0-9.]+)$"
 )]
 fn given_line_and_map_range(world: &mut BddWorld, x0: f64, x1: f64, min_u: f64, max_u: f64) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(x0.is_finite(), "expected finite numeric parameter");
     assert!(x1.is_finite(), "expected finite numeric parameter");
     assert!(min_u.is_finite(), "expected finite numeric parameter");

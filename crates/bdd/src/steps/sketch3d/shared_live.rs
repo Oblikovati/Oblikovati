@@ -331,7 +331,16 @@ fn when_click_command_search(world: &mut BddWorld) {
 
 #[when(expr = "types {string}")]
 fn when_type_command_search(world: &mut BddWorld, query: String) {
-    let _ = world.type_text(&query);
+    type_command_search(world, &query);
+}
+
+/// Type `query` into the focused Command Search field and record the host's live
+/// `ui.search` hits, so later steps assert the real result list instead of a canned one.
+pub(crate) fn type_command_search(world: &mut BddWorld, query: &str) {
+    world
+        .type_text(query)
+        .unwrap_or_else(|e| panic!("type Command Search query {query:?}: {e}"));
+    let query = query.to_owned();
     let reply = world
         .client()
         .expect("wire client")

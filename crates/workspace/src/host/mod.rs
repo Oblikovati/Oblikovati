@@ -22,6 +22,7 @@ mod sketch_placement;
 mod sketch_queries;
 mod sketch_shapes;
 mod sketch_transform;
+pub(crate) mod studio_lighting;
 mod transactions;
 mod updater;
 mod views_args;
@@ -127,6 +128,7 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         register_document_and_asset_methods(&mut methods);
         register_modeling_and_shell_methods(&mut methods);
         insert_all(&mut methods, views_selection::METHODS);
+        insert_all(&mut methods, studio_lighting::METHODS);
         methods.into_iter().collect()
     }
 
@@ -187,6 +189,7 @@ fn dispatch_state(
         assembly_drawing::try_dispatch,
         commands_camera::try_dispatch,
         views_selection::try_dispatch,
+        studio_lighting::try_dispatch,
     ];
     for handler in HANDLERS {
         if let Some(res) = handler(ws, method, request) {

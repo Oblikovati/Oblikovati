@@ -4,7 +4,7 @@
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_documents_open, assert_model_has_features, assert_model_healthy,
     assert_model_tree_active, assert_preferences_and_ui_registries, assert_selection_count,
-    assert_workspace_panels_ready, click_ui, ensure_cv_curve, ensure_live_part, ensure_subd_body,
+    assert_workspace_panels_ready, click_ui, ensure_cv_curve, ensure_part_doc, ensure_subd_body,
     rebuild_live_document,
 };
 use crate::world::BddWorld;
@@ -12,7 +12,7 @@ use cucumber::{given, then, when};
 
 #[given("a marking menu definition")]
 fn given_marking_menu_definition(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when(regex = r"^I add (\w+) to it$")]
@@ -35,7 +35,7 @@ fn then_default_set_becomes_active(world: &mut BddWorld) {
 
 #[given("long menus")]
 fn given_long_menus(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I switch to short menus")]
@@ -50,7 +50,7 @@ fn then_menus_show_simplified_tool_set(world: &mut BddWorld) {
 
 #[given("Short Menus is active and a hidden tool has a hotkey")]
 fn given_short_menus_active_hidden_tool_hotkey(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I press the hotkey")]
@@ -66,7 +66,7 @@ fn then_the_tool_starts(world: &mut BddWorld) {
 
 #[given("history updates continuously while dragging")]
 fn given_history_updates_continuously(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I set history to update on release")]
@@ -82,7 +82,7 @@ fn then_dependents_update_only_on_release(world: &mut BddWorld) {
 
 #[given("During Transform is On Release")]
 fn given_during_transform_on_release(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I drag an input curve")]
@@ -98,7 +98,7 @@ fn then_dependent_surface_dashed_until_release(world: &mut BddWorld) {
 
 #[given("default selection options")]
 fn given_default_selection_options(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I restrict picking to surfaces")]
@@ -128,7 +128,7 @@ fn then_surface_not_picked(world: &mut BddWorld) {
 
 #[given("customised preferences")]
 fn given_customised_preferences(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I save them as a named set and reset to defaults")]
@@ -159,7 +159,7 @@ fn then_guest_profile_has_factory_theme(world: &mut BddWorld) {
 
 #[given("the default workspace")]
 fn given_default_workspace(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I switch to the subdivision workspace")]

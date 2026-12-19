@@ -188,6 +188,12 @@ fn append_derived(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
 }
 
 fn append_surface_derived(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
+    append_curves_on_face(emit)?;
+    append_included_curves(emit)?;
+    append_intersections_derived(emit)
+}
+
+fn append_curves_on_face(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
     for c in emit.sketch.curves_on_face() {
         let pts = collect_point_positions(emit.sketch, &c.fit_points);
         emit.push(
@@ -199,6 +205,10 @@ fn append_surface_derived(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
             String::new(),
         )?;
     }
+    Ok(())
+}
+
+fn append_included_curves(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
     for c in emit.sketch.included_curves() {
         emit.push(
             c.id,
@@ -209,7 +219,7 @@ fn append_surface_derived(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {
             String::new(),
         )?;
     }
-    append_intersections_derived(emit)
+    Ok(())
 }
 
 fn append_intersections_derived(emit: &mut EntityEmitter<'_>) -> Result<(), Error> {

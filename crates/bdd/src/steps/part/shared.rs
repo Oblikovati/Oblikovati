@@ -10,12 +10,13 @@ use cucumber::then;
 use oblikovati_api::{
     json::{EmptyObject, JsonValue},
     wire::{
-        AddFeatureArgs, BodyPhysicalPropertiesArgs, ExecuteCommandArgs, ModelHealthArgs,
-        ResolveThreadArgs, SelectArgs, ThreadTableQueryArgs, ValidateBodyArgs,
+        AddFeatureArgs, BodyPhysicalPropertiesArgs, ExecuteCommandArgs, MeasureArgs,
+        ModelHealthArgs, ResolveThreadArgs, SelectArgs, ThreadTableQueryArgs, ValidateBodyArgs,
     },
 };
 use serde_json::Value;
 
+pub(super) use super::part_viewport::{assert_widget_checked, click_part_viewport_center};
 pub(super) use super::shared_fixtures::{
     ensure_live_conical_solid, ensure_live_part, ensure_live_sketch_rect, ensure_live_solid_box,
     open_part_fixture,
@@ -29,18 +30,31 @@ fn then_accepting_reduces_part_volume(world: &mut BddWorld) {
 /// Execute a Part command ID over the public wire API to activate its declarative panel/tool.
 pub(super) fn open_part_panel(world: &mut BddWorld, command_id: &str, panel_title: &str) {
     ensure_live_part(world);
-    let res = world
+    assert!(
+        part_command_reply_ok(world, command_id),
+        "commands.execute({command_id}) for {panel_title:?} must return ok=true"
+    );
+}
+
+/// Execute a host command ID over the public wire API in the already-live window and require
+/// `ok=true`; unlike [`open_part_panel`] it never launches a fresh Part.
+pub(super) fn execute_part_command(world: &BddWorld, command_id: &str) {
+    assert!(
+        part_command_reply_ok(world, command_id),
+        "commands.execute({command_id:?}) returned ok=false, expected ok=true"
+    );
+}
+
+fn part_command_reply_ok(world: &BddWorld, command_id: &str) -> bool {
+    world
         .client()
         .expect("wire client")
         .commands()
         .execute(&ExecuteCommandArgs {
             id: command_id.into(),
         })
-        .unwrap_or_else(|e| panic!("commands.execute({command_id}) failed: {e}"));
-    assert!(
-        res.ok,
-        "commands.execute({command_id}) for {panel_title:?} must return ok=true"
-    );
+        .unwrap_or_else(|e| panic!("commands.execute({command_id:?}) failed: {e}"))
+        .ok
 }
 
 /// Dismiss the active Part panel via real cross-platform OS Escape key tap.
@@ -75,6 +89,14 @@ pub(super) fn click_part_widget(world: &mut BddWorld, label: &str) {
     world
         .click_widget(label)
         .unwrap_or_else(|e| panic!("click_widget({label:?}) failed: {e}"));
+}
+
+/// Locate an accessible widget via live AccessKit AT-SPI and right-click it.
+pub(super) fn right_click_part_widget(world: &mut BddWorld, label: &str) {
+    ensure_live_part(world);
+    world
+        .right_click_widget(label)
+        .unwrap_or_else(|e| panic!("right_click_widget({label:?}) failed: {e}"));
 }
 
 /// Locate an accessible widget via live AccessKit AT-SPI and double-click it.
@@ -309,6 +331,14 @@ pub(super) fn select_first_body_edge(world: &mut BddWorld) -> String {
 }
 
 fn first_body_ref_key(world: &BddWorld, want_face: bool) -> String {
+    first_body_ref_keys(world, want_face)
+        .into_iter()
+        .next()
+        .expect("persistent topology key")
+}
+
+/// Persistent face (`want_face`) or edge keys of the first body from `model.referenceKeys`.
+fn first_body_ref_keys(world: &BddWorld, want_face: bool) -> Vec<String> {
     let keys = world
         .client()
         .expect("wire client")
@@ -324,9 +354,34 @@ fn first_body_ref_key(world: &BddWorld, want_face: bool) -> String {
     let list = if want_face { body.faces } else { body.edges };
     list.unwrap_or_default()
         .into_iter()
-        .next()
-        .expect("persistent topology key")
-        .key
+        .map(|k| k.key)
+        .collect()
+}
+
+/// Measure every edge of the first body with `analysis.measure` (`length`), in mm.
+pub(super) fn first_body_edge_lengths_mm(world: &BddWorld) -> Vec<f64> {
+    first_body_ref_keys(world, false)
+        .iter()
+        .map(|key| measure_edge_length_mm(world, key))
+        .collect()
+}
+
+fn measure_edge_length_mm(world: &BddWorld, edge_key: &str) -> f64 {
+    let res = world
+        .client()
+        .expect("wire client")
+        .analysis()
+        .measure(&MeasureArgs {
+            type_: "length".into(),
+            key_a: edge_key.to_owned(),
+            ..Default::default()
+        })
+        .unwrap_or_else(|e| panic!("analysis.measure(length, {edge_key:?}) failed: {e}"));
+    assert_eq!(
+        res.unit, "mm",
+        "length of {edge_key:?} must be reported in mm"
+    );
+    res.value
 }
 
 /// Query thread table designations over `threads.tableQuery` and assert non-empty results.

@@ -128,16 +128,32 @@ pub(super) fn assert_status_contains(world: &BddWorld, needle: &str) {
     }
 }
 
+/// Status-bar prompts a running 3D Sketch constraint command shows. The host exposes no
+/// active-command name on the wire for 3D sketch tools, so the prompt is the observable proof
+/// that `command` (and not only "some command") is running.
+fn command_status_prompts(command: &str) -> &'static [&'static str] {
+    match command {
+        "Parallel" | "Perpendicular" | "Colinear" => &["Select line", "Select line, plane or axis"],
+        "X Parallel" | "Y Parallel" | "Z Parallel" => &["Select line"],
+        "XY Parallel" | "XZ Parallel" | "YZ Parallel" => &["Select line, arc or spline"],
+        other => panic!(
+            "no status prompts known for 3D Sketch command {other:?} (expected Parallel, \
+             Perpendicular, Colinear, or an X/Y/Z/XY/XZ/YZ Parallel command)"
+        ),
+    }
+}
+
 pub(super) fn assert_command_active(world: &BddWorld, expected: &str) {
+    let prompts = command_status_prompts(expected);
     let deadline = std::time::Instant::now() + std::time::Duration::from_millis(600);
     loop {
         let status = status_text(world);
-        if !status.eq_ignore_ascii_case("Ready") {
+        if prompts.iter().any(|p| status.eq_ignore_ascii_case(p)) {
             return;
         }
         assert!(
             std::time::Instant::now() < deadline,
-            "expected {expected:?} active, got status {status:?}"
+            "expected {expected:?} active (status one of {prompts:?}), got status {status:?}"
         );
         std::thread::sleep(std::time::Duration::from_millis(25));
     }
@@ -239,31 +255,41 @@ pub(super) fn aim_and_click_3d_point(world: &mut BddWorld, target: [f64; 3]) {
     super::shared_live::click_viewport_offset(world, 0, 0);
 }
 
+/// Aim the camera at the `nth` live entity of `kind` and click it; fails when the sketch
+/// has no such entity instead of clicking an arbitrary spot.
 pub(super) fn aim_and_click_nth_entity(world: &mut BddWorld, kind: &str, nth: usize) {
     let sid = current_sketch3d(world);
     let matches: Vec<_> = entities3d(world, sid)
         .into_iter()
         .filter(|e| e.kind == kind)
         .collect();
-    let Some(ent) = matches.get(nth).or_else(|| matches.first()) else {
-        super::shared_live::click_viewport_offset(world, 0, 0);
-        return;
-    };
+    let ent = matches.get(nth).unwrap_or_else(|| {
+        panic!(
+            "expected a {kind:?} entity at index {nth} in 3D sketch {sid}, found {} of that kind",
+            matches.len()
+        )
+    });
+    let target = entity_click_target(ent)
+        .unwrap_or_else(|| panic!("3D sketch entity {ent:?}: expected at least one point"));
+    aim_and_click_3d_point(world, target);
+}
+
+/// Pick point for an entity: a line's midpoint, else its second (mid/through) point, else
+/// its only point.
+fn entity_click_target(ent: &Sketch3DEntityInfo) -> Option<[f64; 3]> {
     let pts = ent.points.as_deref().unwrap_or(&[]);
-    let target = match (
-        pts.first().and_then(Option::as_deref),
-        pts.get(1).and_then(Option::as_deref),
-    ) {
-        (Some(a), Some(b)) if ent.kind == "line" => [
+    let first = pts.first().and_then(Option::as_deref);
+    let second = pts.get(1).and_then(Option::as_deref);
+    match (first, second) {
+        (Some(a), Some(b)) if ent.kind == "line" => Some([
             (a[0] + b[0]) * 0.5,
             (a[1] + b[1]) * 0.5,
             (a[2] + b[2]) * 0.5,
-        ],
-        (_, Some(mid)) => [mid[0], mid[1], mid[2]],
-        (Some(p), None) => [p[0], p[1], p[2]],
-        _ => [0.0, 0.0, 0.0],
-    };
-    aim_and_click_3d_point(world, target);
+        ]),
+        (_, Some(mid)) => Some([mid[0], mid[1], mid[2]]),
+        (Some(p), None) => Some([p[0], p[1], p[2]]),
+        _ => None,
+    }
 }
 
 pub(super) fn bodies_list(world: &BddWorld) -> Vec<BodyInfo> {
@@ -317,5 +343,43 @@ fn given_mcad_has_part_document_open(world: &mut BddWorld) {
             .copy_pinned_fixture("fixtures/cad/blank-metric-part.opd")
             .unwrap();
         let _ = open_document_wire(world, &f);
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entity(kind: &str, pts: Vec<Vec<f64>>) -> Sketch3DEntityInfo {
+        Sketch3DEntityInfo {
+            kind: kind.into(),
+            points: Some(pts.into_iter().map(Some).collect()),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn entity_click_target_uses_line_midpoint_arc_midpoint_or_single_point() {
+        let line = entity("line", vec![vec![0.0, 0.0, 0.0], vec![2.0, 4.0, 6.0]]);
+        assert_eq!(entity_click_target(&line), Some([1.0, 2.0, 3.0]));
+        let arc = entity(
+            "arc",
+            vec![vec![0.0; 3], vec![1.0, 1.0, 0.0], vec![2.0, 0.0, 0.0]],
+        );
+        assert_eq!(entity_click_target(&arc), Some([1.0, 1.0, 0.0]));
+        let point = entity("point", vec![vec![5.0, 6.0, 7.0]]);
+        assert_eq!(entity_click_target(&point), Some([5.0, 6.0, 7.0]));
+        assert_eq!(entity_click_target(&entity("point", vec![])), None);
+    }
+
+    #[test]
+    fn command_status_prompts_name_each_command_family() {
+        assert!(command_status_prompts("Parallel").contains(&"Select line"));
+        assert_eq!(command_status_prompts("Z Parallel"), &["Select line"]);
+        assert_eq!(
+            command_status_prompts("XZ Parallel"),
+            &["Select line, arc or spline"]
+        );
+        let unknown = std::panic::catch_unwind(|| command_status_prompts("Bogus"));
+        assert!(unknown.is_err());
     }
 }

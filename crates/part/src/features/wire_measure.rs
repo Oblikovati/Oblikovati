@@ -8,7 +8,7 @@ use crate::{
     features::{
         wire_body_analysis::resolve_or_first_edge,
         wire_continuity::incident_face_keys,
-        wire_continuity_curve::{angle_between_deg, first_xyz, uniform_params, unit_or_x},
+        wire_continuity_curve::{angle_between_deg, first_xyz, unit_or_x},
         wire_ext::{decode_json, encode_json},
         wire_helpers::wire_err,
         wire_surfacing_inspect::resolve_body,
@@ -17,15 +17,12 @@ use crate::{
         NamedSolid,
         body_queries::{EDGE_EVAL_TANGENT, hex_key, shape_distance_cm},
     },
-    vec3::dist,
 };
 use martensite_tkbrep::topods::Shape;
 use oblikovati_api::wire::{
-    EDGE_EVAL_POINT, FACE_EVAL_NORMAL_AT_PARAM, METHOD_ANALYSIS_MEASURE, MeasureArgs, MeasureResult,
+    FACE_EVAL_NORMAL_AT_PARAM, METHOD_ANALYSIS_MEASURE, MeasureArgs, MeasureResult,
 };
 use oblikovati_foundation::DomainError;
-
-const ARC_LENGTH_SAMPLES: usize = 65;
 
 pub(super) fn handle_measure(
     doc: &mut PartDocument,
@@ -102,34 +99,11 @@ fn measure_length_mm(
     key_a: &str,
 ) -> Result<f64, DomainError> {
     let edge_key = resolve_or_first_edge(solid, evaluated, key_a, METHOD_ANALYSIS_MEASURE)?;
-    sampled_edge_arc_length_mm(solid, evaluated, &edge_key)
-}
-
-fn sampled_edge_arc_length_mm(
-    solid: &NamedSolid,
-    evaluated: &EvaluatedPart,
-    edge_key: &str,
-) -> Result<f64, DomainError> {
     let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
-    let range = solid
-        .body_edge_evaluate(scope, guid, edge_key, EDGE_EVAL_POINT, &[])
-        .map_err(|e| wire_err(METHOD_ANALYSIS_MEASURE, e))?
-        .param_range;
-    let params = uniform_params(range, ARC_LENGTH_SAMPLES);
-    let ev = solid
-        .body_edge_evaluate(scope, guid, edge_key, EDGE_EVAL_POINT, &params)
+    let cm = solid
+        .body_edge_length_cm(scope, guid, &edge_key)
         .map_err(|e| wire_err(METHOD_ANALYSIS_MEASURE, e))?;
-    Ok(polyline_arc_length_mm(
-        ev.points.as_deref().unwrap_or_default(),
-    ))
-}
-
-fn polyline_arc_length_mm(flat: &[f64]) -> f64 {
-    flat.as_chunks::<3>()
-        .0
-        .windows(2)
-        .map(|pair| dist(pair[0], pair[1]) * 10.0)
-        .sum()
+    Ok(cm * 10.0)
 }
 
 fn measure_distance_mm(

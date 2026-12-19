@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `features/assembly/common-relationship-other-half` (#4302).
 
+use super::common_relationship_suppression::{last_constraint_name, last_joint_name};
 use crate::{
     steps::assembly::helpers::{
         click_widget_live, list_occurrences, right_click_widget_live, wait_for_widget,
@@ -11,25 +12,10 @@ use cucumber::{given, then, when};
 use oblikovati_api::json::EmptyObject;
 
 fn latest_relationship_name(world: &BddWorld) -> String {
-    let client = world.client().expect("wire client");
-    let joints = client
-        .assembly_joints()
-        .list(&EmptyObject::default())
-        .expect("assemblyJoints.list should succeed")
-        .joints
-        .unwrap_or_default();
-    if let Some(joint) = joints.last() {
-        return joint.name.clone();
+    if let Some(name) = last_joint_name(world) {
+        return name;
     }
-    let constraints = client
-        .assembly_constraints()
-        .list(&EmptyObject::default())
-        .expect("assemblyConstraints.list should succeed")
-        .constraints
-        .unwrap_or_default();
-    constraints
-        .last()
-        .map(|c| c.name.clone())
+    last_constraint_name(world)
         .or_else(|| world.assembly.relationship_names.last().cloned())
         .expect("expected an existing relationship in the assembly")
 }
@@ -43,6 +29,34 @@ fn expected_kind_prefix(relationship: &str) -> &'static str {
         "Angle constraint" => "angle",
         other => panic!("unexpected relationship: {other}"),
     }
+}
+
+/// Whether any wire-listed joint has the given type, case-insensitively.
+fn joint_kind_exists(world: &BddWorld, expected: &str) -> bool {
+    world
+        .client()
+        .expect("wire client")
+        .assembly_joints()
+        .list(&EmptyObject::default())
+        .expect("assemblyJoints.list should succeed")
+        .joints
+        .unwrap_or_default()
+        .iter()
+        .any(|j| j.type_.eq_ignore_ascii_case(expected))
+}
+
+/// Whether any wire-listed constraint has the given type, case-insensitively.
+fn constraint_kind_exists(world: &BddWorld, expected: &str) -> bool {
+    world
+        .client()
+        .expect("wire client")
+        .assembly_constraints()
+        .list(&EmptyObject::default())
+        .expect("assemblyConstraints.list should succeed")
+        .constraints
+        .unwrap_or_default()
+        .iter()
+        .any(|c| c.type_.eq_ignore_ascii_case(expected))
 }
 
 #[given(
@@ -59,23 +73,8 @@ fn given_resulting_relationship_connects_two_occurrences(
         occs.len()
     );
     let expected = expected_kind_prefix(&relationship);
-    let client = world.client().expect("wire client");
-    let has_joint = client
-        .assembly_joints()
-        .list(&EmptyObject::default())
-        .expect("assemblyJoints.list should succeed")
-        .joints
-        .unwrap_or_default()
-        .iter()
-        .any(|j| j.type_.eq_ignore_ascii_case(expected));
-    let has_constraint = client
-        .assembly_constraints()
-        .list(&EmptyObject::default())
-        .expect("assemblyConstraints.list should succeed")
-        .constraints
-        .unwrap_or_default()
-        .iter()
-        .any(|c| c.type_.eq_ignore_ascii_case(expected));
+    let has_joint = joint_kind_exists(world, expected);
+    let has_constraint = constraint_kind_exists(world, expected);
     assert!(
         has_joint || has_constraint,
         "expected {relationship} ({expected}) to exist via wire API"

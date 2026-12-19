@@ -2,9 +2,9 @@
 //! Black-box Cucumber steps for Create iPart (part 2: Properties, Other, cancel rollback) (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        assert_text_absent, assert_text_visible, click_widget, exec_cmd, right_click_widget,
-        tap_key, type_text,
+    steps::part::shared::{
+        assert_text_absent, assert_text_visible, click_part_widget, execute_part_command,
+        right_click_part_widget, tap_part_key, type_part_text,
     },
     world::BddWorld,
 };
@@ -12,8 +12,8 @@ use cucumber::{given, then, when};
 
 #[when("Category is selected and added with >>")]
 fn add_category_property(world: &mut BddWorld) {
-    click_widget(world, "Category");
-    click_widget(world, ">>");
+    click_part_widget(world, "Category");
+    click_part_widget(world, ">>");
 }
 
 #[then("the table shows a Category column with blank cells for the two members.")]
@@ -23,13 +23,13 @@ fn table_shows_category_blank(world: &mut BddWorld) {
 
 #[given("the iPart table is open on Other")]
 fn open_other_tab(world: &mut BddWorld) {
-    exec_cmd(world, "Part.CreateIPart");
-    click_widget(world, "Other");
+    execute_part_command(world, "Part.CreateIPart");
+    click_part_widget(world, "Other");
 }
 
 #[when("the add-value entry is clicked")]
 fn click_add_value_entry(world: &mut BddWorld) {
-    click_widget(world, "Click here to add value");
+    click_part_widget(world, "Click here to add value");
 }
 
 #[then("a New Item0 column and matching default row values appear")]
@@ -39,8 +39,8 @@ fn new_item0_column_and_rows_appear(world: &mut BddWorld) {
 
 #[when("the item name is changed to CaptureCode and committed")]
 fn rename_other_item_to_capture_code(world: &mut BddWorld) {
-    type_text(world, "CaptureCode");
-    tap_key(world, "Return");
+    type_part_text(world, "CaptureCode");
+    tap_part_key(world, "Return");
 }
 
 #[then("the column header displays CaptureCode and the rows still display New Item0.")]
@@ -51,28 +51,28 @@ fn header_capture_code_rows_new_item0(world: &mut BddWorld) {
 
 #[given("the user adds the width parameter, accepts the table and reopens it for editing")]
 fn add_width_accept_and_reopen(world: &mut BddWorld) {
-    exec_cmd(world, "Part.CreateIPart");
-    click_widget(world, "width");
-    click_widget(world, ">>");
-    click_widget(world, "OK");
-    right_click_widget(world, "Table");
-    click_widget(world, "Edit Table");
+    execute_part_command(world, "Part.CreateIPart");
+    click_part_widget(world, "width");
+    click_part_widget(world, ">>");
+    click_part_widget(world, "OK");
+    right_click_part_widget(world, "Table");
+    click_part_widget(world, "Edit Table");
 }
 
 #[given("the user adds Category and CaptureCode during the table edit")]
 fn add_category_and_capture_code_during_edit(world: &mut BddWorld) {
-    click_widget(world, "Properties");
+    click_part_widget(world, "Properties");
     add_category_property(world);
-    click_widget(world, "Other");
+    click_part_widget(world, "Other");
     click_add_value_entry(world);
     rename_other_item_to_capture_code(world);
 }
 
 #[when("Cancel is clicked and Edit Table is opened again")]
 fn cancel_and_reopen_edit_table(world: &mut BddWorld) {
-    click_widget(world, "Cancel");
-    right_click_widget(world, "Table");
-    click_widget(world, "Edit Table");
+    click_part_widget(world, "Cancel");
+    right_click_part_widget(world, "Table");
+    click_part_widget(world, "Edit Table");
 }
 
 #[then("those two columns are absent")]

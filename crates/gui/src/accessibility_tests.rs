@@ -213,3 +213,44 @@ fn drawing_sheet_context_menu_and_edit_sheet_dialog_emit_accessible_widgets() {
         );
     }
 }
+
+#[test]
+fn push_or_refresh_widget_merges_only_an_identical_consecutive_item() {
+    let ok = |enabled: bool| GuiAccessibleWidget {
+        role: GuiAccessibleRole::Button,
+        label: "OK".into(),
+        bounds: [0.0, 0.0, 40.0, 20.0],
+        enabled,
+        focused: false,
+        checked: None,
+    };
+    let mut widgets = Vec::new();
+    push_or_refresh_widget(&mut widgets, ok(true));
+    push_or_refresh_widget(&mut widgets, ok(false));
+    assert_eq!(widgets, vec![ok(false)]);
+    let moved = GuiAccessibleWidget {
+        bounds: [50.0, 0.0, 90.0, 20.0],
+        ..ok(true)
+    };
+    push_or_refresh_widget(&mut widgets, moved.clone());
+    assert_eq!(widgets, vec![ok(false), moved]);
+}
+
+#[test]
+fn record_drawn_text_publishes_a_static_text_label_with_its_rectangle() {
+    let guard = begin_frame_capture();
+    record_drawn_text("<TEXT>", [10.0, 20.0], [36.0, 14.0]);
+    record_drawn_text("", [0.0, 0.0], [5.0, 5.0]);
+    let widgets = finish_frame_capture(guard, [1.0, 1.0]);
+    assert_eq!(
+        widgets,
+        vec![GuiAccessibleWidget {
+            role: GuiAccessibleRole::StaticText,
+            label: "<TEXT>".into(),
+            bounds: [10.0, 20.0, 46.0, 34.0],
+            enabled: true,
+            focused: false,
+            checked: None,
+        }]
+    );
+}

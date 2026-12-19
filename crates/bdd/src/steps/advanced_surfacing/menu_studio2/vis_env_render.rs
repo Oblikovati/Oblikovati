@@ -4,7 +4,7 @@
 use crate::steps::advanced_surfacing::eval::blackbox::{
     add_studio_light, assert_display_state_valid, assert_model_has_features, assert_model_healthy,
     assert_model_tree_active, assert_selection_count, assert_studio_visualization_ready, click_ui,
-    ensure_cv_curve, ensure_live_part, ensure_surface_patch, set_studio_environment,
+    ensure_cv_curve, ensure_part_doc, ensure_surface_patch, set_studio_environment,
     set_viewport_display_mode,
 };
 use crate::world::BddWorld;
@@ -33,7 +33,7 @@ fn then_default_env_active(world: &mut BddWorld) {
 
 #[given("a wireframe window")]
 fn given_wireframe_window(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("Light Source is Selected Lights and no light is selected")]
@@ -90,7 +90,7 @@ fn then_surface_picked_not_curve(world: &mut BddWorld) {
 
 #[given("a VR headset is connected")]
 fn given_vr_connected(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I view the scene in VR")]
@@ -105,7 +105,7 @@ fn then_model_in_headset(world: &mut BddWorld) {
 
 #[given("no VR headset is connected")]
 fn given_no_vr_connected(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I choose View in VR")]

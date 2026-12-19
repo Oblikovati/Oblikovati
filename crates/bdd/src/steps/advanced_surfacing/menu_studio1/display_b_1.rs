@@ -4,7 +4,7 @@
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_model_has_features, assert_model_healthy, assert_model_tree_active,
     assert_selection_count, assert_workspace_panels_ready, click_ui, ensure_cv_curve,
-    ensure_live_part, ensure_surface_patch,
+    ensure_part_doc, ensure_surface_patch,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -68,7 +68,7 @@ fn then_a_invisible_b_visible(world: &mut BddWorld) {
 
 #[given("the grid is displayed")]
 fn given_grid_displayed(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I toggle the grid")]
@@ -84,7 +84,7 @@ fn then_grid_hidden(world: &mut BddWorld) {
 
 #[given("Toggle Type Grid and Current Window")]
 fn given_toggle_type_grid_current_window(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when(regex = r"^I invoke Toggles in the (\w+) window$")]

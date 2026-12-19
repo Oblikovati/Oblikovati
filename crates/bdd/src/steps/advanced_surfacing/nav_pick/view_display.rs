@@ -4,14 +4,14 @@
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_display_state_valid, assert_live_symmetry, assert_model_healthy,
     assert_model_tree_active, assert_workspace_panels_ready, click_ui, ensure_cv_curve,
-    ensure_live_part, ensure_subd_body, ensure_surface_patch, set_live_symmetry, set_normal_debug,
+    ensure_part_doc, ensure_subd_body, ensure_surface_patch, set_live_symmetry, set_normal_debug,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("a large scene where distant objects are clipped")]
 fn given_large_scene_clipped(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I increase the far clipping distance")]
@@ -44,17 +44,17 @@ fn given_half_model(world: &mut BddWorld) {
 
 #[given("View Both is on")]
 fn given_view_both_on(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("a side view of an asymmetric model")]
 fn given_side_view_asymmetric(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("View Flip is on")]
 fn given_view_flip_on(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I choose View Both")]
@@ -90,12 +90,12 @@ fn given_ortho_side_view_section(world: &mut BddWorld) {
 
 #[given("a non-proportional view has been set")]
 fn given_non_proportional_set(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("no non-proportional scale was ever set")]
 fn given_no_non_proportional_scale(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I set a vertical scale of 5 times the horizontal")]
@@ -127,22 +127,22 @@ fn then_returns_proportional_and_restores(world: &mut BddWorld) {
 
 #[given("an orthographic window")]
 fn given_ortho_window(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("calibration done on display A")]
 fn given_calibration_display_a(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("the window has been calibrated")]
 fn given_window_calibrated(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("an ortho view at height 500 mm")]
 fn given_ortho_height_500(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I calibrate against a measured on-screen length")]

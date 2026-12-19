@@ -3,29 +3,29 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_camera_valid, assert_documents_open, assert_model_healthy, assert_model_tree_active,
-    assert_views_present, click_ui, ensure_live_part,
+    assert_views_present, click_ui, ensure_part_doc,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 #[given("a saved stage set of two scene files")]
 fn given_saved_stage_set_two(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("a stage set referencing one missing file and two valid files")]
 fn given_stage_set_with_missing(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("a saved native scene file")]
 fn given_saved_native_scene(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("the scene has unsaved changes")]
 fn given_scene_unsaved_changes(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I open the stage set")]
@@ -61,33 +61,33 @@ fn then_asked_to_save_before_open(world: &mut BddWorld) {
 
 #[given("a saved scene")]
 fn given_saved_scene(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given(regex = r#"^"([^"]+)" exists$"#)]
 fn given_file_exists(world: &mut BddWorld, path: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!path.is_empty(), "expected non-empty step parameter");
 }
 
 #[given("two open stages")]
 fn given_two_open_stages(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("two stages where one is untitled")]
 fn given_two_stages_one_untitled(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("a new unsaved scene with geometry")]
 fn given_new_unsaved_scene(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given(regex = r#"^a modified scene already saved as "([^"]+)"$"#)]
 fn given_modified_saved_scene(world: &mut BddWorld, path: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!path.is_empty(), "expected non-empty step parameter");
 }
 

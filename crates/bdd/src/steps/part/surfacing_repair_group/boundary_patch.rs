@@ -2,10 +2,13 @@
 //! Black-box Solid-Model / Part `boundary-patch` Cucumber step bindings (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        add_feature, assert_text_visible, assert_widget_absent, assert_widget_disabled,
-        assert_widget_visible, click_widget, exec_cmd, open_part_fixture, right_click_widget,
-        select_refs, type_text, work_surface_count,
+    steps::part::{
+        patterns_work_group::ops::{select_refs, work_surface_count},
+        shared::{
+            add_feature_wire, assert_panel_closed, assert_text_visible, assert_widget_disabled,
+            assert_widget_visible, click_part_widget, execute_part_command, open_part_fixture,
+            right_click_part_widget, type_part_text,
+        },
     },
     world::BddWorld,
 };
@@ -21,7 +24,7 @@ fn open_revolve_profile_rectangular(world: &mut BddWorld) {
 
 #[given("Boundary Patch is open with Automatic Edge Chain enabled")]
 fn boundary_patch_open_auto_chain(world: &mut BddWorld) {
-    exec_cmd(world, "Part.BoundaryPatch");
+    execute_part_command(world, "Part.BoundaryPatch");
     assert_widget_visible(world, "Boundary Patch");
 }
 
@@ -44,9 +47,9 @@ fn four_edge_boundary_selected(world: &mut BddWorld) {
 
 #[when("I choose the second condition icon and enter a weight of 0.7")]
 fn choose_second_condition_and_weight(world: &mut BddWorld) {
-    click_widget(world, "Condition");
-    click_widget(world, "Weight");
-    type_text(world, "0.7");
+    click_part_widget(world, "Condition");
+    click_part_widget(world, "Weight");
+    type_part_text(world, "0.7");
 }
 
 #[then("the condition icon and weight field reflect those choices")]
@@ -72,7 +75,7 @@ fn open_six_solids_five_loops(world: &mut BddWorld) {
 )]
 fn create_four_patches_on_sketch9(world: &mut BddWorld) {
     for i in 0..4 {
-        add_feature(world, "boundary_patch", json!({ "loopIndex": i }));
+        add_feature_wire(world, "boundary_patch", json!({ "loopIndex": i }));
     }
 }
 
@@ -83,7 +86,7 @@ fn make_sketch9_visible_again(world: &mut BddWorld) {
 
 #[given("Boundary Patch has automatically chained all four edges of that lower-right loop")]
 fn chain_lower_right_loop(world: &mut BddWorld) {
-    exec_cmd(world, "Part.BoundaryPatch");
+    execute_part_command(world, "Part.BoundaryPatch");
     select_refs(world, &["sketch/8/loop/4"]);
 }
 
@@ -96,7 +99,7 @@ fn second_condition_selected_with_weight_0_7(world: &mut BddWorld) {
     "the dialog closes and Srf5 appears under Surface Bodies, increasing the count from four to five"
 )]
 fn dialog_closes_and_srf5_appears(world: &mut BddWorld) {
-    assert_widget_absent(world, "Boundary Patch");
+    assert_panel_closed(world, "Boundary Patch");
     assert!(work_surface_count(world) >= 5, "expected 5 surface bodies");
 }
 
@@ -105,7 +108,7 @@ fn dialog_closes_and_srf5_appears(world: &mut BddWorld) {
 )]
 fn create_four_zero_offset_surfaces(world: &mut BddWorld) {
     for i in 0..4 {
-        add_feature(
+        add_feature_wire(
             world,
             "thicken_offset",
             json!({ "faces": [format!("body/0/face/{i}")], "distance": "0 mm", "output": "surface" }),
@@ -117,7 +120,7 @@ fn create_four_zero_offset_surfaces(world: &mut BddWorld) {
     "the user creates Boundary Patch1 from the lower-right four-edge loop of Sketch9 using the second condition and weight 0.7"
 )]
 fn create_boundary_patch1_lower_right(world: &mut BddWorld) {
-    add_feature(
+    add_feature_wire(
         world,
         "boundary_patch",
         json!({ "loopIndex": 4, "weight": 0.7 }),
@@ -131,16 +134,16 @@ fn boundary_patch1_retains_condition_and_weight(world: &mut BddWorld) {
 
 #[when("I edit it, choose the first condition icon, and cancel")]
 fn edit_patch1_choose_first_and_cancel(world: &mut BddWorld) {
-    right_click_widget(world, "Boundary Patch1");
-    click_widget(world, "Edit Feature");
-    click_widget(world, "Condition");
-    click_widget(world, "Cancel");
+    right_click_part_widget(world, "Boundary Patch1");
+    click_part_widget(world, "Edit Feature");
+    click_part_widget(world, "Condition");
+    click_part_widget(world, "Cancel");
 }
 
 #[then("reopening it shows the second condition icon and weight 0.7")]
 fn reopening_shows_second_condition_and_weight(world: &mut BddWorld) {
-    right_click_widget(world, "Boundary Patch1");
-    click_widget(world, "Edit Feature");
+    right_click_part_widget(world, "Boundary Patch1");
+    click_part_widget(world, "Edit Feature");
     assert_text_visible(world, "0.7");
 }
 
@@ -151,8 +154,8 @@ fn visible_diagonal_crosses_boundary(world: &mut BddWorld) {
 
 #[given("a new Boundary Patch is open with Automatic Edge Chain cleared")]
 fn open_boundary_patch_auto_chain_cleared(world: &mut BddWorld) {
-    exec_cmd(world, "Part.BoundaryPatch");
-    click_widget(world, "Automatic Edge Chain");
+    execute_part_command(world, "Part.BoundaryPatch");
+    click_part_widget(world, "Automatic Edge Chain");
 }
 
 #[when("I select the lower edge")]
@@ -193,7 +196,7 @@ fn select_lower_and_right_edges_with_preview(world: &mut BddWorld) {
 
 #[when("I activate Guide Rails and select the upper edge")]
 fn activate_guide_rails_and_select_upper(world: &mut BddWorld) {
-    click_widget(world, "Guide Rails");
+    click_part_widget(world, "Guide Rails");
     select_refs(world, &["sketch/0/edge/2"]);
 }
 
@@ -204,10 +207,10 @@ fn guide_rail_indicator_appears(world: &mut BddWorld) {
 
 #[when("I cancel the trial")]
 fn cancel_the_trial(world: &mut BddWorld) {
-    click_widget(world, "Cancel");
+    click_part_widget(world, "Cancel");
 }
 
 #[then("the trial is canceled")]
 fn trial_is_canceled(world: &mut BddWorld) {
-    assert_widget_absent(world, "Boundary Patch");
+    assert_panel_closed(world, "Boundary Patch");
 }

@@ -9,7 +9,9 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::wire::{AddProjectedViewArgs, DrawingViewInfo, ViewCurvesArgs};
+use oblikovati_api::wire::{
+    AddProjectedViewArgs, DrawingCurveSegment, DrawingViewInfo, ViewCurvesArgs,
+};
 
 pub(crate) fn sheet_mm_to_screen(world: &BddWorld, x_mm: f64, y_mm: f64) -> [i16; 2] {
     crate::steps::drawing::helpers::sheet_mm_to_screen(world, [x_mm, y_mm])
@@ -29,6 +31,11 @@ pub(crate) fn view_bounds_mm(
         .ok()?
         .segments
         .unwrap_or_default();
+    segment_bounds_mm(&segs)
+}
+
+/// Axis-aligned `(min, max)` sheet box of `segs`, or `None` for an empty list.
+fn segment_bounds_mm(segs: &[DrawingCurveSegment]) -> Option<([f64; 2], [f64; 2])> {
     let (mut min_x, mut min_y) = (f64::INFINITY, f64::INFINITY);
     let (mut max_x, mut max_y) = (f64::NEG_INFINITY, f64::NEG_INFINITY);
     for s in segs {
@@ -91,19 +98,13 @@ fn project_view_above_and_confirm(world: &mut BddWorld) {
 fn create_section_view_to_right(world: &mut BddWorld) {
     let base = find_view_by_kind(world, "base");
     let center = view_center_screen(world, &base);
-    let p1 = sheet_mm_to_screen(world, base.center_xmm, base.center_ymm - 30.0);
-    let p2 = sheet_mm_to_screen(world, base.center_xmm, base.center_ymm + 30.0);
     let place = sheet_mm_to_screen(world, base.center_xmm + 120.0, base.center_ymm);
     let _ = click_widget_live(world, "Section");
     let _ = wait_for_widget(world, "Select a view or view sketch");
     world
         .click_at(center)
         .expect("select base view for section");
-    let _ = wait_for_widget(world, "Click section line endpoints");
-    world.click_at(p1).expect("first section line point");
-    std::thread::sleep(std::time::Duration::from_millis(80));
-    crate::steps::drawing::helpers::click_until_widget(world, p2, "choose Continue");
-    let _ = wait_for_widget(world, "choose Continue");
+    draw_vertical_cutting_line(world, &base);
     world
         .right_click_at(center)
         .expect("open section line menu");
@@ -114,6 +115,17 @@ fn create_section_view_to_right(world: &mut BddWorld) {
     refresh_drawing_state(world);
     let sec = find_view_by_kind(world, "section");
     world.drawing.selected_view = Some(sec.name);
+}
+
+/// Click the two endpoints of a vertical cutting line 30 mm above and below `base`'s centre.
+fn draw_vertical_cutting_line(world: &mut BddWorld, base: &DrawingViewInfo) {
+    let p1 = sheet_mm_to_screen(world, base.center_xmm, base.center_ymm - 30.0);
+    let p2 = sheet_mm_to_screen(world, base.center_xmm, base.center_ymm + 30.0);
+    let _ = wait_for_widget(world, "Click section line endpoints");
+    world.click_at(p1).expect("first section line point");
+    std::thread::sleep(std::time::Duration::from_millis(80));
+    crate::steps::drawing::helpers::click_until_widget(world, p2, "choose Continue");
+    let _ = wait_for_widget(world, "choose Continue");
 }
 
 #[given(expr = "the drawing sheet contains a placed {word} view")]

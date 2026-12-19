@@ -24,6 +24,9 @@ pub struct ShellBddState {
     pub body_properties_requested: bool,
     pub body_properties_open: bool,
     pub isolated_profile: bool,
+    /// Live cameras captured right before each viewport navigation input, oldest first, so
+    /// zoom/home/previous-view steps compare against the real pre-input view.
+    pub cameras_before_navigation: Vec<oblikovati_api::wire::CameraView>,
 }
 
 /// 2D and 3D sketch authoring state tracked across sketch BDD steps.
@@ -60,6 +63,8 @@ pub struct AssemblyBddState {
     pub selected_occurrence: Option<String>,
     pub active_dialog: Option<String>,
     pub last_error: Option<String>,
+    /// Occurrence id and placement matrix captured before an action that must not move them.
+    pub recorded_placements: Vec<(u64, [f64; 16])>,
 }
 
 /// Drawing sheet, view, dimension, table, and annotation state tracked across drawing BDD steps.
@@ -139,14 +144,11 @@ impl BddWorld {
         self.area == Some(crate::BddArea::Sketch3d) || self.sketch.active_sketch3d_id.is_some()
     }
 
-    /// Require the next `launch_app` call to spawn a fresh process with a new `OBK_CONFIG_DIR`
-    /// rather than reusing a pooled window. The process is shut down on teardown instead of being
-    /// returned to the pool.
-    ///
+    /// Require the next `launch_app` call to spawn an isolated `OBK_CONFIG_DIR` process and shut it
+    /// down on teardown instead of returning it to the pool.
     /// # Example
     /// ```
-    /// use oblikovati_bdd::BddWorld;
-    /// let mut world = BddWorld::new();
+    /// let mut world = oblikovati_bdd::BddWorld::new();
     /// world.require_fresh_profile();
     /// assert!(world.shell.isolated_profile);
     /// ```
@@ -156,12 +158,9 @@ impl BddWorld {
     }
 
     /// Launch a fresh live native `oblikovati` process (or reuse a cleaned pooled live window).
-    ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_bdd::BddWorld;
-    /// let mut world = BddWorld::new();
-    /// world.launch_app(&[]).unwrap();
+    /// oblikovati_bdd::BddWorld::new().launch_app(&[]).unwrap();
     /// ```
     pub fn launch_app(&mut self, documents: &[PathBuf]) -> Result<(), String> {
         self.shutdown_app();

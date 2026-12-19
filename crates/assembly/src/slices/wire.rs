@@ -153,13 +153,14 @@ pub(crate) fn dispatch_query(
     if method == METHOD_ASSEMBLY_OCCURRENCES {
         return handle_list(doc);
     }
-    try_dispatch_query_groups(doc, active_doc_id, sources, method, request_json).unwrap_or_else(
-        || {
-            Err(wire_err(
-                "query",
-                format!("read-only Assembly wire method, got {method:?}"),
-            ))
-        },
+    try_dispatch_query_groups(doc, active_doc_id, sources, method, request_json)
+        .unwrap_or_else(|| Err(unknown_query_method(method)))
+}
+
+fn unknown_query_method(method: &str) -> DomainError {
+    wire_err(
+        "query",
+        format!("read-only Assembly wire method, got {method:?}"),
     )
 }
 

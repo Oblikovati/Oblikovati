@@ -3,7 +3,7 @@
 
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_documents_open, assert_model_has_features, assert_model_healthy,
-    assert_model_tree_active, assert_workspace_panels_ready, click_ui, ensure_live_part,
+    assert_model_tree_active, assert_workspace_panels_ready, click_ui, ensure_part_doc,
     ensure_surface_patch, undo_live_transaction,
 };
 use crate::world::BddWorld;
@@ -11,7 +11,7 @@ use cucumber::{given, then, when};
 
 #[given(regex = r#"^the scene has layer "([^"]+)" and the imported file has layer "([^"]+)"$"#)]
 fn given_duplicate_import_layer(world: &mut BddWorld, scene_layer: String, import_layer: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!scene_layer.is_empty(), "expected non-empty step parameter");
     assert!(
         !import_layer.is_empty(),
@@ -54,13 +54,13 @@ fn then_all_40_surfaces_removed(world: &mut BddWorld) {
 
 #[given(regex = r#"^a scene saved as "([^"]+)"$"#)]
 fn given_scene_saved_as(world: &mut BddWorld, name: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!name.is_empty(), "expected non-empty step parameter");
 }
 
 #[given(regex = r#"^"([^"]+)" already exists and the scene is "([^"]+)"$"#)]
 fn given_existing_version_and_scene(world: &mut BddWorld, existing: String, scene: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!existing.is_empty(), "expected non-empty step parameter");
     assert!(!scene.is_empty(), "expected non-empty step parameter");
 }
@@ -86,17 +86,17 @@ fn then_file_is_written(world: &mut BddWorld, expected: String) {
 
 #[given("a scene with unsaved changes and one open stage")]
 fn given_unsaved_one_stage(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("a scene with one open stage")]
 fn given_one_open_stage(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given("one stage is open with no unsaved changes")]
 fn given_one_stage_clean(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I choose File New")]

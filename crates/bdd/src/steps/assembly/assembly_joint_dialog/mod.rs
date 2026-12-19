@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for `features/assembly/assembly-joint-dialog` (#4302).
 
 mod a11y_cache;
+mod joint_wire;
 mod steps_browser;
 mod steps_given;
 mod steps_then;
@@ -10,25 +11,22 @@ mod steps_then_viewport;
 mod steps_when;
 mod steps_when_drive_modify;
 mod steps_when_extra;
+mod steps_when_origin_pick;
 
 use a11y_cache::{
     assert_all_absent_cached as assert_all_widgets_absent, invalidate as invalidate_a11y_cache,
     wait_for_all_cached as wait_for_all_widgets, wait_for_one_cached as wait_for_widget_cached,
 };
+pub(super) use joint_wire::{
+    add_joint_wire, preview_joint_drive_wire, toggle_joint_flip_wire, update_joint_limits_wire,
+    update_joint_state_wire,
+};
 
 use crate::{
-    steps::assembly::helpers::{
-        ensure_assembly_document, list_occurrences, record_wire, wait_for_widget,
-    },
+    steps::assembly::helpers::{ensure_assembly_document, list_occurrences, wait_for_widget},
     world::BddWorld,
 };
-use oblikovati_api::{
-    json::EmptyObject,
-    wire::{
-        AddJointArgs, ConstraintGeomRef, DriveJointArgs, DriveResult, DriveSettingsDTO, JointInfo,
-        JointLimits, SetJointFlipArgs, SetJointLimitsArgs, SetJointStateArgs,
-    },
-};
+use oblikovati_api::{json::EmptyObject, wire::JointInfo};
 
 pub(super) fn list_joints(world: &BddWorld) -> Vec<JointInfo> {
     world
@@ -47,25 +45,35 @@ pub(super) fn latest_joint(world: &BddWorld) -> JointInfo {
         .expect("expected at least one assembly joint via wire API")
 }
 
+/// Browser row names of the joints the scenarios create, most specific first.
+const JOINT_ROW_PREFIXES: [&str; 7] = [
+    "Capture Cylindrical",
+    "Slider:1",
+    "Cylindrical:1",
+    "Planar:1",
+    "Ball:1",
+    "Rotational:1",
+    "Rigid:1",
+];
+
+/// First joint browser row (in `JOINT_ROW_PREFIXES` order) present in `nodes`.
+fn joint_browser_row(
+    nodes: &[crate::a11y::A11yNode],
+) -> Option<(&'static str, &crate::a11y::A11yNode)> {
+    JOINT_ROW_PREFIXES.into_iter().find_map(|prefix| {
+        let needle = prefix.to_ascii_lowercase();
+        nodes
+            .iter()
+            .find(|n| n.name.to_ascii_lowercase().contains(&needle))
+            .map(|n| (prefix, n))
+    })
+}
+
 pub(super) fn latest_joint_name(world: &BddWorld) -> String {
-    if let Ok(nodes) = world.query_widgets() {
-        for prefix in [
-            "Capture Cylindrical",
-            "Slider:1",
-            "Cylindrical:1",
-            "Planar:1",
-            "Ball:1",
-            "Rotational:1",
-            "Rigid:1",
-        ] {
-            let needle = prefix.to_ascii_lowercase();
-            if nodes
-                .iter()
-                .any(|n| n.name.to_ascii_lowercase().contains(&needle))
-            {
-                return prefix.to_owned();
-            }
-        }
+    if let Ok(nodes) = world.query_widgets()
+        && let Some((prefix, _)) = joint_browser_row(&nodes)
+    {
+        return prefix.to_owned();
     }
     if let Some(j) = list_joints(world).pop() {
         return j.name;
@@ -162,25 +170,10 @@ pub(crate) fn ensure_relationships_visible_in_browser(world: &mut BddWorld, expe
 
 pub(super) fn right_click_latest_joint(world: &mut BddWorld) {
     let nodes = a11y_cache::query_cached(world);
-    for prefix in [
-        "Capture Cylindrical",
-        "Slider:1",
-        "Cylindrical:1",
-        "Planar:1",
-        "Ball:1",
-        "Rotational:1",
-        "Rigid:1",
-    ] {
-        let needle = prefix.to_ascii_lowercase();
-        if let Some(pt) = nodes
-            .iter()
-            .find(|n| n.name.to_ascii_lowercase().contains(&needle))
-            .and_then(|n| n.center())
-        {
-            invalidate_a11y_cache();
-            world.right_click_at(pt).expect("right-click joint");
-            return;
-        }
+    if let Some(pt) = joint_browser_row(&nodes).and_then(|(_, n)| n.center()) {
+        invalidate_a11y_cache();
+        world.right_click_at(pt).expect("right-click joint");
+        return;
     }
     let name = latest_joint_name(world);
     fast_right_click(world, &name);
@@ -193,14 +186,28 @@ pub(crate) fn create_joint_gui(
     custom_name: Option<&str>,
 ) -> String {
     ensure_assembly_document(world);
-    let occs = list_occurrences(world);
-    let first = occs.get(1).or_else(|| occs.first()).expect("movable occ");
-    let second = occs.first().expect("grounded occ");
     expand_assembly_browser(world);
     open_place_joint(world);
     if !kind.eq_ignore_ascii_case("Automatic") {
         steps_when::select_joint_type_gui(world, kind);
     }
+    pick_joint_yz_planes(world);
+    let ok_node = wait_for_ok_enabled(world);
+    commit_joint_fields(world, ok_node, gap, custom_name);
+    world.assembly.active_dialog = None;
+    let label = custom_name
+        .map(ToOwned::to_owned)
+        .unwrap_or_else(|| format!("{kind}:1"));
+    ensure_relationships_visible_in_browser(world, &label);
+    world.assembly.relationship_names.push(label.clone());
+    label
+}
+
+/// Picks the movable then the grounded occurrence YZ plane in the browser.
+fn pick_joint_yz_planes(world: &mut BddWorld) {
+    let occs = list_occurrences(world);
+    let first = occs.get(1).or_else(|| occs.first()).expect("movable occ");
+    let second = occs.first().expect("grounded occ");
     let p1 = format!("YZ Plane ({})", first.name);
     let p2 = format!("YZ Plane ({})", second.name);
     let planes = wait_for_all_widgets(world, &["Place Joint", &p1, &p2]);
@@ -211,43 +218,45 @@ pub(crate) fn create_joint_gui(
     world
         .click_at(planes[2].center().expect("second plane center"))
         .expect("click second plane");
-    let ok_node = wait_for_ok_enabled(world);
+}
+
+/// Types the optional Gap and Name, then presses OK.
+fn commit_joint_fields(
+    world: &mut BddWorld,
+    ok_node: crate::a11y::A11yNode,
+    gap: Option<f64>,
+    custom_name: Option<&str>,
+) {
     if let Some(g) = gap {
         replace_field_text(world, "Gap", &format!("{g} mm"));
     }
     if let Some(name) = custom_name {
         replace_field_text(world, "Name", name);
     }
-    if gap.is_none() && custom_name.is_none() {
-        world
-            .click_at(ok_node.center().expect("OK center"))
-            .expect("click OK");
-    } else {
-        fast_click(world, "OK");
+    if gap.is_some() || custom_name.is_some() {
+        // Typing moved focus and may have reflowed the dialog: re-read OK's bounds.
+        return fast_click(world, "OK");
     }
-    world.assembly.active_dialog = None;
-    let label = custom_name
-        .map(ToOwned::to_owned)
-        .unwrap_or_else(|| format!("{kind}:1"));
-    ensure_relationships_visible_in_browser(world, &label);
-    world.assembly.relationship_names.push(label.clone());
-    label
+    world
+        .click_at(ok_node.center().expect("OK center"))
+        .expect("click OK");
+}
+
+fn enabled_ok(nodes: &[crate::a11y::A11yNode]) -> Option<crate::a11y::A11yNode> {
+    crate::a11y::find_widget_by_name(nodes, "OK")
+        .filter(|node| node.enabled)
+        .cloned()
 }
 
 pub(super) fn wait_for_ok_enabled(world: &BddWorld) -> crate::a11y::A11yNode {
-    if let Some(nodes) = a11y_cache::fresh_snapshot(world)
-        && let Some(node) = crate::a11y::find_widget_by_name(&nodes, "OK")
-        && node.enabled
-    {
-        return node.clone();
+    if let Some(node) = a11y_cache::fresh_snapshot(world).and_then(|nodes| enabled_ok(&nodes)) {
+        return node;
     }
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
     loop {
         if let Ok(nodes) = world.query_widgets()
-            && let Some(node) = crate::a11y::find_widget_by_name(&nodes, "OK")
-            && node.enabled
+            && let Some(out) = enabled_ok(&nodes)
         {
-            let out = node.clone();
             a11y_cache::store(world, nodes);
             return out;
         }
@@ -268,17 +277,7 @@ pub(crate) fn create_constraint_gui(
     value_field: Option<(&str, &str)>,
     expected_prefix: &str,
 ) -> String {
-    ensure_assembly_document(world);
-    expand_assembly_browser(world);
-    fast_click(world, "Constrain");
-    wait_for_widget(world, "Place Constraint");
-    if let Some(t) = tab {
-        fast_click(world, t);
-    }
-    fast_click(world, kind_btn);
-    if let Some(sol) = solution_btn {
-        fast_click(world, sol);
-    }
+    open_constraint_kind(world, tab, kind_btn, solution_btn);
     for r in refs {
         fast_click(world, r);
     }
@@ -293,6 +292,22 @@ pub(crate) fn create_constraint_gui(
         .relationship_names
         .push(expected_prefix.to_owned());
     expected_prefix.to_owned()
+}
+
+/// Opens Place Constraint and selects the tab, type button and optional solution.
+fn open_constraint_kind(
+    world: &mut BddWorld,
+    tab: Option<&str>,
+    kind_btn: &str,
+    solution_btn: Option<&str>,
+) {
+    ensure_assembly_document(world);
+    expand_assembly_browser(world);
+    fast_click(world, "Constrain");
+    wait_for_widget(world, "Place Constraint");
+    for button in tab.into_iter().chain([kind_btn]).chain(solution_btn) {
+        fast_click(world, button);
+    }
 }
 
 pub(super) fn open_place_joint(world: &mut BddWorld) {
@@ -326,38 +341,54 @@ pub(super) fn ensure_edit_joint_origins(world: &mut BddWorld) -> Option<crate::a
     );
     let all = a11y_cache::query_cached(world);
     invalidate_a11y_cache();
-    if crate::a11y::find_widget_by_name(&all, "Origin 1").is_none()
-        && let Some(pt) = all
-            .iter()
-            .rev()
-            .find(|n| n.name.eq_ignore_ascii_case("Joint"))
-            .and_then(|n| n.center())
-    {
+    show_joint_tab_if_hidden(world, &all);
+    if crate::a11y::find_widget_by_name(&all, &p2).is_none() {
+        expand_browser_from_root(world, &all);
+    }
+    click_joint_origins(world, &p1, &p2);
+    None
+}
+
+/// Edit Joint may open on its Limits tab; the origin selectors live on the Joint tab.
+fn show_joint_tab_if_hidden(world: &mut BddWorld, all: &[crate::a11y::A11yNode]) {
+    if crate::a11y::find_widget_by_name(all, "Origin 1").is_some() {
+        return;
+    }
+    let joint_tab = all
+        .iter()
+        .rev()
+        .find(|n| n.name.eq_ignore_ascii_case("Joint"))
+        .and_then(|n| n.center());
+    if let Some(pt) = joint_tab {
         world.click_at(pt).expect("click Joint tab in Edit Joint");
         std::thread::sleep(std::time::Duration::from_millis(60));
     }
-    if crate::a11y::find_widget_by_name(&all, &p2).is_none() {
-        let root = world
-            .shell
-            .active_document_name
-            .clone()
-            .unwrap_or_else(|| ".oad".into());
-        if let Some(pt) = crate::a11y::find_widget_by_name(&all, &root).and_then(|n| n.center()) {
-            world.right_click_at(pt).expect("right-click root");
-            fast_click(world, "Expand All Children");
-        } else {
-            expand_assembly_browser(world);
-        }
-    }
-    let found = wait_for_all_widgets(world, &["Origin 1", &p2, "Origin 2", &p1]);
+}
+
+/// Expands every browser child from the document root row, or the browser itself.
+fn expand_browser_from_root(world: &mut BddWorld, all: &[crate::a11y::A11yNode]) {
+    let root = world
+        .shell
+        .active_document_name
+        .clone()
+        .unwrap_or_else(|| ".oad".into());
+    let Some(pt) = crate::a11y::find_widget_by_name(all, &root).and_then(|n| n.center()) else {
+        return expand_assembly_browser(world);
+    };
+    world.right_click_at(pt).expect("right-click root");
+    fast_click(world, "Expand All Children");
+}
+
+/// Clicks Origin 1, the second YZ plane, Origin 2, then the first YZ plane.
+fn click_joint_origins(world: &mut BddWorld, p1: &str, p2: &str) {
+    let found = wait_for_all_widgets(world, &["Origin 1", p2, "Origin 2", p1]);
     if found[1].center().is_some_and(|[_, y]| y > 880) {
         collapse_assembly_origin(world);
-        let refreshed = wait_for_all_widgets(world, &["Origin 1", &p2, "Origin 2", &p1]);
+        let refreshed = wait_for_all_widgets(world, &["Origin 1", p2, "Origin 2", p1]);
         click_widgets_spaced(world, &refreshed);
     } else {
         click_widgets_spaced(world, &found);
     }
-    None
 }
 
 pub(super) fn open_edit_joint(world: &mut BddWorld) {
@@ -381,115 +412,5 @@ pub(super) fn open_modify_joint(world: &mut BddWorld) {
     world.assembly.active_dialog = Some("Modify Joint".into());
 }
 
-fn build_joint_args(world: &BddWorld, gap: f64) -> AddJointArgs {
-    let occs = list_occurrences(world);
-    let b = occs.first().expect("first occurrence").id;
-    let a = occs.get(1).map_or(b, |o| o.id);
-    AddJointArgs {
-        a: ConstraintGeomRef {
-            occurrence: a,
-            entity: "Corner:0,0,8".into(),
-        },
-        b: ConstraintGeomRef {
-            occurrence: b,
-            entity: "Corner:0,0,8".into(),
-        },
-        flip: false,
-        gap,
-    }
-}
-
-pub(super) fn add_joint_wire(world: &mut BddWorld, kind: &str, gap: f64) -> JointInfo {
-    let args = build_joint_args(world, gap);
-    let method = match kind {
-        "Rotational" => "assemblyJoints.addRotational",
-        "Slider" => "assemblyJoints.addSlider",
-        "Cylindrical" => "assemblyJoints.addCylindrical",
-        "Planar" => "assemblyJoints.addPlanar",
-        "Ball" => "assemblyJoints.addBall",
-        _ => "assemblyJoints.addRigid",
-    };
-    record_wire(world, method);
-    let client = world.client().expect("wire client");
-    let joints = client.assembly_joints();
-    let res = match kind {
-        "Rotational" => joints.add_rotational(&args),
-        "Slider" => joints.add_slider(&args),
-        "Cylindrical" => joints.add_cylindrical(&args),
-        "Planar" => joints.add_planar(&args),
-        "Ball" => joints.add_ball(&args),
-        _ => joints.add_rigid(&args),
-    }
-    .unwrap_or_else(|e| panic!("{method} failed: {e}"));
-    world
-        .assembly
-        .relationship_names
-        .push(res.joint.name.clone());
-    res.joint
-}
-
-pub(super) fn update_joint_state_wire(world: &mut BddWorld, args: SetJointStateArgs) -> JointInfo {
-    record_wire(world, "assemblyJoints.setState");
-    world
-        .client()
-        .expect("wire client")
-        .assembly_joints()
-        .set_state(&args)
-        .expect("assemblyJoints.setState should succeed")
-        .joint
-}
-
-pub(super) fn update_joint_limits_wire(world: &mut BddWorld, limits: JointLimits) -> JointInfo {
-    let id = latest_joint(world).id;
-    record_wire(world, "assemblyJoints.setLimits");
-    world
-        .client()
-        .expect("wire client")
-        .assembly_joints()
-        .set_limits(&SetJointLimitsArgs { id, limits })
-        .expect("assemblyJoints.setLimits should succeed")
-        .joint
-}
-
-pub(super) fn toggle_joint_flip_wire(world: &mut BddWorld) -> JointInfo {
-    let joint = latest_joint(world);
-    record_wire(world, "assemblyJoints.setFlip");
-    world
-        .client()
-        .expect("wire client")
-        .assembly_joints()
-        .set_flip(&SetJointFlipArgs {
-            id: joint.id,
-            flip: !joint.flip,
-        })
-        .expect("assemblyJoints.setFlip should succeed")
-        .joint
-}
-
-pub(super) fn preview_joint_drive_wire(
-    world: &mut BddWorld,
-    variable: &str,
-    start: f64,
-    end: f64,
-    step: f64,
-) -> DriveResult {
-    let id = latest_joint(world).id;
-    record_wire(world, "assemblyDrive.preview");
-    world
-        .client()
-        .expect("wire client")
-        .assembly_drive()
-        .preview(&DriveJointArgs {
-            joint: id,
-            settings: DriveSettingsDTO {
-                variable: variable.into(),
-                start,
-                end,
-                step,
-                repetition_count: 1,
-                repetition_start_end_start: false,
-                collision_detection: false,
-            },
-        })
-        .expect("assemblyDrive.preview should succeed")
-}
+#[cfg(test)]
+mod joint_helper_tests;

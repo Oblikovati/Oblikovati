@@ -2,9 +2,12 @@
 //! Black-box Cucumber steps for Freeform Cylinder (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        assert_text_visible, assert_widget_visible, click_widget, exec_cmd, open_part_fixture,
-        right_click_widget, select_refs, type_text, work_surface_count,
+    steps::part::{
+        patterns_work_group::ops::{select_refs, work_surface_count},
+        shared::{
+            assert_text_visible, assert_widget_visible, click_part_widget, execute_part_command,
+            open_part_fixture, right_click_part_widget, type_part_text,
+        },
     },
     world::BddWorld,
 };
@@ -17,7 +20,7 @@ fn ff_cylinder_given_opens_blank_metric_part_in_3d_model(world: &mut BddWorld) {
 
 #[when("the user opens the Cylinder command")]
 fn ff_cylinder_when_opens_cylinder_command(world: &mut BddWorld) {
-    exec_cmd(world, "Part.FreeformCylinder");
+    execute_part_command(world, "Part.FreeformCylinder");
 }
 
 #[then("Radius is 50 mm and Height is 50 mm")]
@@ -43,7 +46,7 @@ fn ff_cylinder_then_cylinder_preview_and_ok_available(world: &mut BddWorld) {
 
 #[given("a cylinder preview is placed on XY Plane with Capped selected")]
 fn ff_cylinder_given_cylinder_preview_on_xy_capped(world: &mut BddWorld) {
-    exec_cmd(world, "Part.FreeformCylinder");
+    execute_part_command(world, "Part.FreeformCylinder");
     select_refs(world, &["origin/plane/xy"]);
 }
 
@@ -51,10 +54,10 @@ fn ff_cylinder_given_cylinder_preview_on_xy_capped(world: &mut BddWorld) {
     "the user clears Capped, increases the first Faces value from 4 to 5, and enables X symmetry"
 )]
 fn ff_cylinder_when_clears_capped_faces_5_x_symmetry(world: &mut BddWorld) {
-    click_widget(world, "Capped");
-    click_widget(world, "Faces");
-    type_text(world, "5");
-    click_widget(world, "X");
+    click_part_widget(world, "Capped");
+    click_part_widget(world, "Faces");
+    type_part_text(world, "5");
+    click_part_widget(world, "X");
 }
 
 #[then("the preview shows an open cylinder")]
@@ -77,8 +80,8 @@ fn ff_cylinder_given_open_cylinder_preview_faces_5_x_symmetry(world: &mut BddWor
 
 #[when("the user accepts the cylinder and finishes Freeform")]
 fn ff_cylinder_when_accepts_cylinder_and_finishes_freeform(world: &mut BddWorld) {
-    click_widget(world, "OK");
-    click_widget(world, "Finish Freeform");
+    click_part_widget(world, "OK");
+    click_part_widget(world, "Finish Freeform");
 }
 
 #[then("the generated form appears in the model browser")]
@@ -99,13 +102,13 @@ fn ff_cylinder_given_cylinder_form_created_and_finished(world: &mut BddWorld) {
 
 #[when("the user opens the form for Freeform editing")]
 fn ff_cylinder_when_opens_form_for_freeform_editing(world: &mut BddWorld) {
-    right_click_widget(world, "Form1");
-    click_widget(world, "Edit Form");
+    right_click_part_widget(world, "Form1");
+    click_part_widget(world, "Edit Form");
 }
 
 #[when("starts Cylinder, chooses XZ Plane, and specifies a center")]
 fn ff_cylinder_when_starts_cylinder_xz_and_center(world: &mut BddWorld) {
-    exec_cmd(world, "Part.FreeformCylinder");
+    execute_part_command(world, "Part.FreeformCylinder");
     select_refs(world, &["origin/plane/xz"]);
 }
 
@@ -121,9 +124,9 @@ fn ff_cylinder_then_preview_becomes_wider(world: &mut BddWorld) {
 
 #[when("the user selects the second Direction and enables Y and Z Symmetry")]
 fn ff_cylinder_when_selects_second_direction_and_y_z_symmetry(world: &mut BddWorld) {
-    click_widget(world, "Direction");
-    click_widget(world, "Y");
-    click_widget(world, "Z");
+    click_part_widget(world, "Direction");
+    click_part_widget(world, "Y");
+    click_part_widget(world, "Z");
 }
 
 #[then("those controls are selected and symmetry indicators appear in the preview")]

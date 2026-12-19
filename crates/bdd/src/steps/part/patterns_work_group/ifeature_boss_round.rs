@@ -2,9 +2,12 @@
 //! Black-box Cucumber steps for Boss_round iFeature insertion (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        assert_text_visible, assert_widget_absent, assert_widget_visible, click_widget, exec_cmd,
-        select_refs, type_text,
+    steps::part::{
+        patterns_work_group::ops::select_refs,
+        shared::{
+            assert_panel_closed, assert_text_visible, assert_widget_visible, click_part_widget,
+            execute_part_command, type_part_text,
+        },
     },
     world::BddWorld,
 };
@@ -12,12 +15,12 @@ use cucumber::{given, then, when};
 
 #[given("the Boss_round catalog item is available in command search")]
 fn boss_round_catalog_available_in_command_search(world: &mut BddWorld) {
-    exec_cmd(world, "Part.InsertIFeature");
+    execute_part_command(world, "Part.InsertIFeature");
 }
 
 #[when("it is selected")]
 fn boss_round_item_is_selected(world: &mut BddWorld) {
-    click_widget(world, "Boss_round");
+    click_part_widget(world, "Boss_round");
 }
 
 #[then("Insert iFeature opens and prompts for a planar face")]
@@ -40,7 +43,7 @@ fn sketch_plane_green_indicator_and_preview_appears(world: &mut BddWorld) {
 )]
 #[given("Boss_round is positioned on the 40 by 30 mm planar end face of that part")]
 fn open_boss_round_and_select_40x30_face(world: &mut BddWorld) {
-    exec_cmd(world, "Part.InsertIFeature");
+    execute_part_command(world, "Part.InsertIFeature");
     select_refs(world, &["body/0/face/0"]);
 }
 
@@ -53,7 +56,7 @@ fn size_displays_boss_round_parameters(world: &mut BddWorld) {
 
 #[when("Next is clicked again")]
 fn next_is_clicked_again(world: &mut BddWorld) {
-    click_widget(world, "Next");
+    click_part_widget(world, "Next");
 }
 
 #[then("Precise Pos. offers whether to activate sketch edit after placement.")]
@@ -73,22 +76,22 @@ fn boss_round_default_size_parameters_verified(world: &mut BddWorld) {
 )]
 fn boss_round_positioned_and_size_is_open(world: &mut BddWorld) {
     open_boss_round_and_select_40x30_face(world);
-    click_widget(world, "Next");
+    click_part_widget(world, "Next");
 }
 
 #[when(
     "Height is entered as 2 mm, Diameter as 5 mm, Top_radius as 0.3 mm and Bottom_radius as 0.5 mm"
 )]
 fn enter_boss_round_metric_sizes(world: &mut BddWorld) {
-    click_widget(world, "Height");
-    type_text(world, "2 mm");
-    click_widget(world, "Diameter");
-    type_text(world, "5 mm");
+    click_part_widget(world, "Height");
+    type_part_text(world, "2 mm");
+    click_part_widget(world, "Diameter");
+    type_part_text(world, "5 mm");
 }
 
 #[when("Refresh is clicked")]
 fn refresh_is_clicked(world: &mut BddWorld) {
-    click_widget(world, "Refresh");
+    click_part_widget(world, "Refresh");
 }
 
 #[then("the MCAD Software reports “The Boss_round feature file encountered errors during update”")]
@@ -99,11 +102,11 @@ fn reports_boss_round_update_error(world: &mut BddWorld) {
 
 #[when("OK is clicked and the wizard is canceled")]
 fn ok_is_clicked_and_wizard_is_canceled(world: &mut BddWorld) {
-    click_widget(world, "OK");
-    click_widget(world, "Cancel");
+    click_part_widget(world, "OK");
+    click_part_widget(world, "Cancel");
 }
 
 #[then("the wizard closes.")]
 fn wizard_closes(world: &mut BddWorld) {
-    assert_widget_absent(world, "Insert iFeature");
+    assert_panel_closed(world, "Insert iFeature");
 }

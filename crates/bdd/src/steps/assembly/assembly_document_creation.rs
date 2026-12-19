@@ -84,7 +84,9 @@ fn user_chooses_create(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Create");
     std::thread::sleep(std::time::Duration::from_millis(120));
     if world.find_widget("Project File").is_ok() {
-        let _ = world.tap_key("Return");
+        world
+            .tap_key("Return")
+            .unwrap_or_else(|e| panic!("confirm the Project File prompt with Return: {e}"));
     }
     world.assembly.active_dialog = None;
 }

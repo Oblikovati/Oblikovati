@@ -4,7 +4,7 @@
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_accessible_text_contains, assert_camera_valid, assert_model_has_features,
     assert_model_healthy, assert_model_tree_active, assert_selection_count, click_ui,
-    ensure_cv_curve, ensure_live_part, ensure_subd_body, set_viewport_orientation, tap_named_key,
+    ensure_cv_curve, ensure_part_doc, ensure_subd_body, set_viewport_orientation, tap_named_key,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -64,18 +64,18 @@ fn then_no_vector_created_and_prompt(world: &mut BddWorld, expected_prompt: Stri
 
 #[given("a reference plane rotated 30 degrees")]
 fn given_reference_plane_rotated_30(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[given(regex = r"^(an active construction plane|a construction plane is active)$")]
 fn given_active_construction_plane(world: &mut BddWorld, arg1: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!arg1.is_empty(), "expected non-empty step parameter");
 }
 
 #[given("the document has no construction planes")]
 fn given_document_no_construction_planes(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I set it as the construction plane")]
@@ -107,7 +107,7 @@ fn then_world_axes_active_toggle_restores(world: &mut BddWorld) {
 
 #[given("the default grid is displayed")]
 fn given_default_grid_displayed(world: &mut BddWorld) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
 }
 
 #[when("I set the grid spacing preset to 10 mm")]
@@ -134,7 +134,7 @@ fn then_grid_major_lines_100(world: &mut BddWorld) {
 
 #[given(regex = r#"^cameras "([^"]+)" and "([^"]+)" exist$"#)]
 fn given_cameras_exist(world: &mut BddWorld, first: String, second: String) {
-    ensure_live_part(world);
+    ensure_part_doc(world);
     assert!(!first.is_empty(), "expected non-empty step parameter");
     assert!(!second.is_empty(), "expected non-empty step parameter");
 }

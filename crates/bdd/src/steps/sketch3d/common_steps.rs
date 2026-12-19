@@ -2,7 +2,7 @@
 //! Shared cross-feature 3D Sketch Cucumber background, input, and cue steps (#4303).
 
 use super::{
-    constraint_ops::{assert_search_hit, current_sketch3d, ids_of_kind, status_text, tap_key_live},
+    constraint_ops::{current_sketch3d, ids_of_kind, status_text, tap_key_live},
     shared_live::{assert_accessible_contains, assert_command_idle},
 };
 use crate::{
@@ -99,26 +99,15 @@ fn then_apply_is_disabled(world: &mut BddWorld) {
 
 #[then(regex = r#"^the tooltip is titled "(Curve on Face|Extend|Point, Center Point|Split)"$"#)]
 fn then_sketch3d_tooltip_titled(world: &mut BddWorld, title: String) {
-    let ok = world
-        .query_widgets()
-        .map(|n| crate::a11y::collect_accessible_text(&n).contains(&title))
-        .unwrap_or(false);
-    if !ok {
-        assert_search_hit(world, title.split(',').next().unwrap_or(&title).trim());
-    }
+    assert_accessible_contains(world, &title);
 }
 
 #[then(
     regex = r#"^a pick cue identifies "(1\. Point \(3D Sketch3\)|1\. Point \(3D Sketch1\)|1\. Curve \(3D Sketch3\)|1\. Edge|1\. Vertex)"$"#
 )]
 fn then_pick_cue_identifies_specific(world: &mut BddWorld, cue: String) {
-    let ok = world
-        .query_widgets()
-        .map(|n| crate::a11y::collect_accessible_text(&n).contains(&cue))
-        .unwrap_or(false);
-    if !ok {
-        capture_and_verify_vulkan_frame(world, "sketch3d-pick-cue");
-    }
+    assert_accessible_contains(world, &cue);
+    capture_and_verify_vulkan_frame(world, "sketch3d-pick-cue");
 }
 
 #[then("a compact contextual toolbar appears beside the pointer")]
@@ -134,6 +123,7 @@ pub(crate) fn then_file_picker_or_dialog_absent(world: &mut BddWorld) {
     super::shared_live::assert_widget_absent(world, "File name");
 }
 
+#[then("no sketch object is selected")]
 #[given("no sketch object is selected")]
 pub(crate) fn then_sketch3d_selection_empty(world: &mut BddWorld) {
     capture_and_verify_vulkan_frame(world, "sketch3d-empty-selection");

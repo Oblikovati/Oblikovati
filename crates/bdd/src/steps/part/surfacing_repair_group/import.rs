@@ -2,9 +2,13 @@
 //! Black-box Solid-Model / Part `import` Cucumber step bindings (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        assert_body_count, assert_text_visible, assert_widget_absent, assert_widget_disabled,
-        assert_widget_visible, click_widget, exec_cmd, open_part_fixture, right_click_widget,
+    steps::part::{
+        patterns_work_group::ops::assert_body_count,
+        shared::{
+            assert_panel_closed, assert_text_visible, assert_widget_disabled,
+            assert_widget_visible, click_part_widget, execute_part_command, open_part_fixture,
+            right_click_part_widget,
+        },
     },
     world::BddWorld,
 };
@@ -28,12 +32,12 @@ fn user_opens_import_and_selects(world: &mut BddWorld, relative: String) {
     let _ = world
         .copy_pinned_fixture(&relative)
         .expect("stage import fixture");
-    exec_cmd(world, "Part.Import");
+    execute_part_command(world, "Part.Import");
 }
 
 #[when("the user clicks Open")]
 fn user_clicks_open_in_picker(world: &mut BddWorld) {
-    click_widget(world, "Open");
+    click_part_widget(world, "Open");
 }
 
 #[then(
@@ -45,7 +49,7 @@ fn stl_geometry_and_third_party_appear(world: &mut BddWorld) {
 
 #[when("the user clicks Options")]
 fn user_clicks_options(world: &mut BddWorld) {
-    click_widget(world, "Options");
+    click_part_widget(world, "Options");
 }
 
 #[then(
@@ -58,13 +62,13 @@ fn stl_options_displays_all_controls(world: &mut BddWorld) {
 
 #[given("the user opens STL Import Options and enables Color")]
 fn user_opens_stl_options_and_enables_color(world: &mut BddWorld) {
-    click_widget(world, "Options");
-    click_widget(world, "Color");
+    click_part_widget(world, "Options");
+    click_part_widget(world, "Color");
 }
 
 #[when("the user clears Color")]
 fn user_clears_color(world: &mut BddWorld) {
-    click_widget(world, "Color");
+    click_part_widget(world, "Color");
 }
 
 #[then("the RGB selector is disabled.")]
@@ -90,30 +94,30 @@ fn user_imports_stl_into_part(world: &mut BddWorld, relative: String) {
 
 #[given("the user reopens Import, selects that STL and opens its options")]
 fn user_reopens_import_and_opens_options(world: &mut BddWorld) {
-    exec_cmd(world, "Part.Import");
-    click_widget(world, "Options");
+    execute_part_command(world, "Part.Import");
+    click_part_widget(world, "Options");
 }
 
 #[when("the user cancels the options and cancels the picker")]
 fn user_cancels_options_and_picker(world: &mut BddWorld) {
-    click_widget(world, "Cancel");
-    click_widget(world, "Cancel");
+    click_part_widget(world, "Cancel");
+    click_part_widget(world, "Cancel");
 }
 
 #[then("the MCAD Software returns to the part containing the earlier import.")]
 fn returns_to_part_with_earlier_import(world: &mut BddWorld) {
-    assert_widget_absent(world, "STL Import Options");
+    assert_panel_closed(world, "STL Import Options");
 }
 
 #[given("STL Import Options is open")]
 fn stl_import_options_is_open(world: &mut BddWorld) {
-    click_widget(world, "Options");
+    click_part_widget(world, "Options");
     assert_widget_visible(world, "STL Import Options");
 }
 
 #[when("the user opens Import Units")]
 fn user_opens_import_units(world: &mut BddWorld) {
-    click_widget(world, "Import Units");
+    click_part_widget(world, "Import Units");
 }
 
 #[then("the list offers Template Units, inch, foot, centimeter, millimeter, meter and micron.")]
@@ -124,8 +128,8 @@ fn import_units_lists_all_seven(world: &mut BddWorld) {
 
 #[when("the user clicks Open and chooses Convert Model")]
 fn user_clicks_open_and_chooses_convert(world: &mut BddWorld) {
-    click_widget(world, "Open");
-    click_widget(world, "Convert Model");
+    click_part_widget(world, "Open");
+    click_part_widget(world, "Convert Model");
 }
 
 #[then("the import panel exposes object filters and Part Options with a Surfaces choice.")]
@@ -145,8 +149,8 @@ fn destination_has_one_solid(world: &mut BddWorld) {
 
 #[when("the user opens Select and clicks Load Model")]
 fn user_opens_select_and_clicks_load_model(world: &mut BddWorld) {
-    click_widget(world, "Select");
-    click_widget(world, "Load Model");
+    click_part_widget(world, "Select");
+    click_part_widget(world, "Load Model");
 }
 
 #[then("the tree shows Solid1 and the viewport shows a preview")]
@@ -167,8 +171,8 @@ fn destination_has_two_solids(world: &mut BddWorld) {
 
 #[when("the user clicks Open and chooses Reference Model")]
 fn user_clicks_open_and_chooses_reference(world: &mut BddWorld) {
-    click_widget(world, "Open");
-    click_widget(world, "Reference Model");
+    click_part_widget(world, "Open");
+    click_part_widget(world, "Reference Model");
 }
 
 #[then(
@@ -196,7 +200,7 @@ fn imported_reference_remains_linked(world: &mut BddWorld) {
 #[when("the user right-clicks the entry")]
 #[when("the user reopens the reference entry context menu")]
 fn user_right_clicks_reference_entry(world: &mut BddWorld) {
-    right_click_widget(world, "Reference");
+    right_click_part_widget(world, "Reference");
 }
 
 #[then("its context menu offers Edit Import, Suppress Link and Break Link.")]
@@ -208,8 +212,8 @@ fn context_menu_offers_reference_commands(world: &mut BddWorld) {
 
 #[when("the user chooses Edit Import from its context menu")]
 fn user_chooses_edit_import(world: &mut BddWorld) {
-    right_click_widget(world, "Reference");
-    click_widget(world, "Edit Import");
+    right_click_part_widget(world, "Reference");
+    click_part_widget(world, "Edit Import");
 }
 
 #[then("the Import panel reopens for that file and displays its reference options")]
@@ -219,13 +223,13 @@ fn import_panel_reopens_with_reference_options(world: &mut BddWorld) {
 
 #[then("the panel closes and the reference entry remains in the browser.")]
 fn panel_closes_and_reference_remains(world: &mut BddWorld) {
-    assert_widget_absent(world, "Import");
+    assert_panel_closed(world, "Import");
 }
 
 #[when("the user chooses Suppress Link from its browser context menu")]
 fn user_chooses_suppress_link(world: &mut BddWorld) {
-    right_click_widget(world, "Reference");
-    click_widget(world, "Suppress Link");
+    right_click_part_widget(world, "Reference");
+    click_part_widget(world, "Suppress Link");
 }
 
 #[then("a crossed-link indicator appears and the geometry remains visible")]
@@ -240,7 +244,7 @@ fn menu_offers_unsuppress_and_disables_edit(world: &mut BddWorld) {
 
 #[when("the user chooses Unsuppress Link")]
 fn user_chooses_unsuppress_link(world: &mut BddWorld) {
-    click_widget(world, "Unsuppress Link");
+    click_part_widget(world, "Unsuppress Link");
 }
 
 #[then("the crossed-link indicator disappears.")]

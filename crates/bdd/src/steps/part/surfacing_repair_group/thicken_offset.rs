@@ -2,10 +2,13 @@
 //! Black-box Solid-Model / Part `thicken-offset` Cucumber step bindings (part 1) (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        add_feature, assert_body_count, assert_text_absent, assert_text_visible,
-        assert_widget_disabled, assert_widget_visible, click_widget, double_click_widget, exec_cmd,
-        select_refs, tap_key, type_text, work_surface_count,
+    steps::part::{
+        patterns_work_group::ops::{assert_body_count, select_refs, work_surface_count},
+        shared::{
+            add_feature_wire, assert_text_absent, assert_text_visible, assert_widget_disabled,
+            assert_widget_visible, click_part_widget, double_click_part_widget,
+            execute_part_command, tap_part_key, type_part_text,
+        },
     },
     world::BddWorld,
 };
@@ -14,15 +17,15 @@ use serde_json::json;
 
 #[given("a planar face is selected in the Thicken/Offset properties")]
 fn planar_face_selected_in_thicken(world: &mut BddWorld) {
-    exec_cmd(world, "Part.ThickenOffset");
+    execute_part_command(world, "Part.ThickenOffset");
     select_refs(world, &["body/0/face/0"]);
 }
 
 #[when("the user enters 0 as the distance in solid Thicken mode")]
 fn enter_zero_distance_solid(world: &mut BddWorld) {
-    click_widget(world, "Distance");
-    type_text(world, "0");
-    tap_key(world, "Return");
+    click_part_widget(world, "Distance");
+    type_part_text(world, "0");
+    tap_part_key(world, "Return");
 }
 
 #[then("the properties show a validation error and OK is disabled")]
@@ -41,8 +44,8 @@ fn face_and_zero_remain_ok_enabled(world: &mut BddWorld) {
 #[when("the user accepts and reopens the resulting OffsetSrf1 feature")]
 #[when("the user accepts and reopens OffsetSrf1")]
 fn accept_and_reopen_offsetsrf1(world: &mut BddWorld) {
-    click_widget(world, "OK");
-    double_click_widget(world, "OffsetSrf1");
+    click_part_widget(world, "OK");
+    double_click_part_widget(world, "OffsetSrf1");
 }
 
 #[then("the properties show 1 Face and a distance of 0 mm")]
@@ -53,7 +56,7 @@ fn properties_show_one_face_zero_mm(world: &mut BddWorld) {
 
 #[given("the user creates OffsetSrf1 by offsetting a planar face by 1 mm")]
 fn create_offsetsrf1_1mm(world: &mut BddWorld) {
-    add_feature(
+    add_feature_wire(
         world,
         "thicken_offset",
         json!({ "faces": ["body/0/face/0"], "distance": "1 mm", "output": "surface" }),
@@ -64,15 +67,15 @@ fn create_offsetsrf1_1mm(world: &mut BddWorld) {
     "OffsetSrf1 is open for editing with Allow Approximation enabled and Optimized tolerance selected"
 )]
 fn reopen_offsetsrf1_with_optimized_approx(world: &mut BddWorld) {
-    double_click_widget(world, "OffsetSrf1");
-    click_widget(world, "Allow Approximation");
+    double_click_part_widget(world, "OffsetSrf1");
+    click_part_widget(world, "Allow Approximation");
 }
 
 #[when("the user chooses Specified and replaces the displayed value with 1")]
 fn choose_specified_and_enter_1(world: &mut BddWorld) {
-    click_widget(world, "Specified");
-    type_text(world, "1");
-    tap_key(world, "Return");
+    click_part_widget(world, "Specified");
+    type_part_text(world, "1");
+    tap_part_key(world, "Return");
 }
 
 #[then("the validation indicator clears and OK becomes enabled")]
@@ -82,8 +85,8 @@ fn validation_clears_and_ok_enabled(world: &mut BddWorld) {
 
 #[when("the user clicks OK and reopens OffsetSrf1")]
 fn click_ok_and_reopen_offsetsrf1(world: &mut BddWorld) {
-    click_widget(world, "OK");
-    double_click_widget(world, "OffsetSrf1");
+    click_part_widget(world, "OK");
+    double_click_part_widget(world, "OffsetSrf1");
 }
 
 #[then("Specified and 1,0 % are displayed with a validation indicator and OK disabled")]
@@ -93,7 +96,7 @@ fn specified_one_comma_zero_percent_invalid(world: &mut BddWorld) {
 
 #[when("the user turns off Allow Approximation")]
 fn turn_off_allow_approximation(world: &mut BddWorld) {
-    click_widget(world, "Allow Approximation");
+    click_part_widget(world, "Allow Approximation");
 }
 
 #[then("the Type and Tolerance controls disappear and OK is enabled")]
@@ -104,15 +107,15 @@ fn type_and_tolerance_disappear_ok_enabled(world: &mut BddWorld) {
 
 #[given("the cylindrical side face is selected in solid Thicken")]
 fn cylindrical_side_selected_in_solid_thicken(world: &mut BddWorld) {
-    exec_cmd(world, "Part.ThickenOffset");
+    execute_part_command(world, "Part.ThickenOffset");
     select_refs(world, &["body/0/face/1"]);
 }
 
 #[when("the user enters -1 for Distance")]
 fn enter_negative_distance(world: &mut BddWorld) {
-    click_widget(world, "Distance");
-    type_text(world, "-1");
-    tap_key(world, "Return");
+    click_part_widget(world, "Distance");
+    type_part_text(world, "-1");
+    tap_part_key(world, "Return");
 }
 
 #[then("the negative value and validation indicator remain and OK is disabled")]
@@ -122,9 +125,9 @@ fn negative_value_and_indicator_remain(world: &mut BddWorld) {
 
 #[when("the user replaces the value with 1 and chooses the first direction")]
 fn replace_with_1_and_choose_first_direction(world: &mut BddWorld) {
-    click_widget(world, "Distance");
-    type_text(world, "1");
-    tap_key(world, "Return");
+    click_part_widget(world, "Distance");
+    type_part_text(world, "1");
+    tap_part_key(world, "Return");
 }
 
 #[then("the panel shows 1 Face, 1 mm, and the first direction selected")]
@@ -142,20 +145,20 @@ fn verify_one_solid_two_surfaces(world: &mut BddWorld) {
 
 #[given("the user opens solid Thicken with a distance of 1 mm")]
 fn open_solid_thicken_1mm(world: &mut BddWorld) {
-    exec_cmd(world, "Part.ThickenOffset");
-    click_widget(world, "Distance");
-    type_text(world, "1 mm");
+    execute_part_command(world, "Part.ThickenOffset");
+    click_part_widget(world, "Distance");
+    type_part_text(world, "1 mm");
 }
 
 #[given("Allow Approximation and Automatic Face Chain are enabled before selection")]
 fn enable_approx_and_face_chain(world: &mut BddWorld) {
-    click_widget(world, "Allow Approximation");
-    click_widget(world, "Automatic Face Chain");
+    click_part_widget(world, "Allow Approximation");
+    click_part_widget(world, "Automatic Face Chain");
 }
 
 #[given("the second direction is selected")]
 fn select_second_direction(world: &mut BddWorld) {
-    click_widget(world, "Direction");
+    click_part_widget(world, "Direction");
 }
 
 #[when("the user clicks the cylindrical side face adjacent to the rounded end")]
@@ -170,7 +173,7 @@ fn selector_displays_two_faces(world: &mut BddWorld) {
 
 #[when("the user enables Automatic Blending")]
 fn enable_automatic_blending(world: &mut BddWorld) {
-    click_widget(world, "Automatic Blending");
+    click_part_widget(world, "Automatic Blending");
 }
 
 #[then("the Boolean output controls and third direction choice are hidden")]
@@ -180,8 +183,8 @@ fn boolean_and_third_direction_hidden(world: &mut BddWorld) {
 
 #[when("the user accepts and reopens Thicken1")]
 fn accept_and_reopen_thicken1(world: &mut BddWorld) {
-    click_widget(world, "OK");
-    double_click_widget(world, "Thicken1");
+    click_part_widget(world, "OK");
+    double_click_part_widget(world, "Thicken1");
 }
 
 #[then("the panel shows 2 Faces, 1 mm, and Automatic Blending enabled")]

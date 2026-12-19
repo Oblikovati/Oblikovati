@@ -2,9 +2,12 @@
 //! Black-box Cucumber steps for Feature Properties (part 1: matrix, docking, viewport bounds) (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        assert_body_count_at_least, assert_text_visible, assert_widget_visible, click_widget,
-        exec_cmd, model_tree, right_click_widget, tap_key,
+    steps::part::{
+        patterns_work_group::ops::{assert_body_count_at_least, model_tree},
+        shared::{
+            assert_text_visible, assert_widget_visible, click_part_widget, execute_part_command,
+            right_click_part_widget, tap_part_key,
+        },
     },
     world::BddWorld,
 };
@@ -64,16 +67,16 @@ fn verify_matrix_starting_state(world: &mut BddWorld, state: String) {
 )]
 fn enter_matrix_command(world: &mut BddWorld, entry: String) {
     if entry.contains("Shell") {
-        right_click_widget(world, "Shell1");
-        click_widget(world, "Edit Feature");
+        right_click_part_widget(world, "Shell1");
+        click_part_widget(world, "Edit Feature");
         return;
     }
     if entry.contains("Split") {
-        right_click_widget(world, "Split1");
-        click_widget(world, "Edit Feature");
+        right_click_part_widget(world, "Split1");
+        click_part_widget(world, "Edit Feature");
         return;
     }
-    exec_cmd(world, command_id_for_entry(&entry));
+    execute_part_command(world, command_id_for_entry(&entry));
 }
 
 #[then("the definition opens under the Properties tab")]
@@ -104,18 +107,18 @@ fn viewport_visible_alongside_panel(world: &mut BddWorld) {
 
 #[given("a feature Properties panel is floating over a part workspace")]
 fn floating_properties_panel_over_part(world: &mut BddWorld) {
-    exec_cmd(world, "Part.Extrude");
+    execute_part_command(world, "Part.Extrude");
     assert_widget_visible(world, "Extrude");
 }
 
 #[when("the user docks the panel beside the viewport and cancels the active command")]
 fn dock_panel_beside_viewport_and_cancel(world: &mut BddWorld) {
-    click_widget(world, "Cancel");
+    click_part_widget(world, "Cancel");
 }
 
 #[when("the user starts the same command again in that workspace")]
 fn restart_same_command(world: &mut BddWorld) {
-    exec_cmd(world, "Part.Extrude");
+    execute_part_command(world, "Part.Extrude");
 }
 
 #[then("Properties opens in its saved dock region")]
@@ -160,13 +163,13 @@ fn numeric_fields_display_consistent_units(world: &mut BddWorld) {
 
 #[given("Extrude Properties is open floating over the viewport")]
 fn extrude_floating_over_viewport(world: &mut BddWorld) {
-    exec_cmd(world, "Part.Extrude");
+    execute_part_command(world, "Part.Extrude");
     assert_widget_visible(world, "Extrude");
 }
 
 #[when("the user shrinks the main application window so the viewport becomes shorter and narrower")]
 fn shrink_main_window(world: &mut BddWorld) {
-    tap_key(world, "Tab");
+    tap_part_key(world, "Tab");
 }
 
 #[then("the Properties panel stays strictly within the visible viewport bounds")]

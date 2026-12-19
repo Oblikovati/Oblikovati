@@ -2,10 +2,13 @@
 //! Black-box Solid-Model / Part `derive` Cucumber step bindings (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        assert_body_count, assert_text_visible, assert_widget_absent, assert_widget_visible,
-        click_widget, double_click_widget, exec_cmd, open_part_fixture, right_click_widget,
-        type_text,
+    steps::part::{
+        patterns_work_group::ops::assert_body_count,
+        shared::{
+            assert_panel_closed, assert_text_visible, assert_widget_visible, click_part_widget,
+            double_click_part_widget, execute_part_command, open_part_fixture,
+            right_click_part_widget, type_part_text,
+        },
     },
     world::BddWorld,
 };
@@ -26,7 +29,7 @@ fn source_component_available(world: &mut BddWorld, fixture: String) {
 
 #[when("the user clicks Derive")]
 fn user_clicks_derive(world: &mut BddWorld) {
-    exec_cmd(world, "Part.Derive");
+    execute_part_command(world, "Part.Derive");
 }
 
 #[then("the MCAD Software opens a component file picker.")]
@@ -36,7 +39,7 @@ fn opens_component_file_picker(world: &mut BddWorld) {
 
 #[when("the user selects and opens the native source component")]
 fn user_selects_and_opens_source(world: &mut BddWorld) {
-    click_widget(world, "Open");
+    click_part_widget(world, "Open");
 }
 
 #[then("the Derived Part dialog opens with an object tree and preview.")]
@@ -47,13 +50,13 @@ fn derived_part_dialog_opens_with_tree_and_preview(world: &mut BddWorld) {
 #[given("the Derived Part dialog is open for the native source component")]
 #[given("the native source component is open in Derived Part")]
 fn derived_part_dialog_open(world: &mut BddWorld) {
-    exec_cmd(world, "Part.Derive");
+    execute_part_command(world, "Part.Derive");
     assert_widget_visible(world, "Derived Part");
 }
 
 #[when("the user opens Objects")]
 fn user_opens_objects(world: &mut BddWorld) {
-    click_widget(world, "Objects");
+    click_part_widget(world, "Objects");
 }
 
 #[then("the object tree includes Solid Bodies, Sketches, Work Geometry and Parameters")]
@@ -70,7 +73,7 @@ fn derive_style_choices_available(world: &mut BddWorld) {
 
 #[when("the user opens Options")]
 fn user_opens_options(world: &mut BddWorld) {
-    click_widget(world, "Options");
+    click_part_widget(world, "Options");
 }
 
 #[then("link controls, a scale factor and Mirror part are visible")]
@@ -81,7 +84,7 @@ fn options_controls_visible(world: &mut BddWorld) {
 
 #[when("the user selects Representation")]
 fn user_selects_representation(world: &mut BddWorld) {
-    click_widget(world, "Representation");
+    click_part_widget(world, "Representation");
 }
 
 #[then("Model State and Design View show [Primary].")]
@@ -97,7 +100,7 @@ fn derive_open_on_options(world: &mut BddWorld) {
 
 #[when("the user enables Mirror part")]
 fn user_enables_mirror_part(world: &mut BddWorld) {
-    click_widget(world, "Mirror part");
+    click_part_widget(world, "Mirror part");
 }
 
 #[then("the mirror-plane selector becomes available with XY, YZ and XZ planes.")]
@@ -107,7 +110,7 @@ fn mirror_plane_selector_available(world: &mut BddWorld) {
 
 #[when("the user chooses YZ Plane")]
 fn user_chooses_yz_plane(world: &mut BddWorld) {
-    click_widget(world, "YZ Plane");
+    click_part_widget(world, "YZ Plane");
 }
 
 #[then("YZ Plane is selected.")]
@@ -128,7 +131,7 @@ fn select_source_separate_solid_yz_mirror(world: &mut BddWorld) {
     "the dialog closes, the native source component appears in the browser, and the solid-body count is two."
 )]
 fn dialog_closes_browser_and_two_bodies(world: &mut BddWorld) {
-    assert_widget_absent(world, "Derived Part");
+    assert_panel_closed(world, "Derived Part");
     assert_body_count(world, 2);
 }
 
@@ -141,7 +144,7 @@ fn derive_fixture_as_separate_mirrored_solid(world: &mut BddWorld, fixture: Stri
         "expected valid pinned fixture {fixture:?}"
     );
     select_source_separate_solid_yz_mirror(world);
-    click_widget(world, "OK");
+    click_part_widget(world, "OK");
 }
 
 #[given("the destination contains the derived source component")]
@@ -151,7 +154,7 @@ fn destination_contains_derived_source(world: &mut BddWorld) {
 
 #[when("the user double-clicks its browser entry")]
 fn user_double_clicks_derived_browser_entry(world: &mut BddWorld) {
-    double_click_widget(world, "Derived");
+    double_click_part_widget(world, "Derived");
 }
 
 #[then("the MCAD Software opens the native source document.")]
@@ -163,8 +166,8 @@ fn opens_native_source_document(world: &mut BddWorld) {
     "the user returns to the destination and chooses Edit Derived Part from the entry context menu"
 )]
 fn return_and_edit_derived_part(world: &mut BddWorld) {
-    right_click_widget(world, "Derived");
-    click_widget(world, "Edit Derived Part");
+    right_click_part_widget(world, "Derived");
+    click_part_widget(world, "Edit Derived Part");
 }
 
 #[then("the Derived Part dialog opens.")]
@@ -174,9 +177,9 @@ fn derived_part_dialog_opens(world: &mut BddWorld) {
 
 #[when("the user opens Options and changes the scale factor from 1 to 2")]
 fn open_options_and_scale_1_to_2(world: &mut BddWorld) {
-    click_widget(world, "Options");
-    click_widget(world, "Scale");
-    type_text(world, "2");
+    click_part_widget(world, "Options");
+    click_part_widget(world, "Scale");
+    type_part_text(world, "2");
 }
 
 #[then("the preview becomes larger.")]
@@ -186,5 +189,5 @@ fn preview_becomes_larger(world: &mut BddWorld) {
 
 #[then("the dialog closes.")]
 fn derived_dialog_closes(world: &mut BddWorld) {
-    assert_widget_absent(world, "Derived Part");
+    assert_panel_closed(world, "Derived Part");
 }

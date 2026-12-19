@@ -2,95 +2,15 @@
 //! Shared black-box wire RPC, native OS input, and AccessKit assertion helpers
 //! for Solid-Model / Part Cucumber step groups (#4305).
 
-use crate::{a11y::A11yNode, steps::part::shared, world::BddWorld};
+use crate::world::BddWorld;
 use oblikovati_api::{
     json::EmptyObject,
     wire::{
         BodyPhysicalPropertiesArgs, BodySetVisibleArgs, CreaseFreeformEdgesArgs,
-        CreateWorkAxisArgs, CreateWorkPlaneArgs, CreateWorkPointArgs, ExecuteCommandArgs,
-        ModelTreeResult, SelectArgs, SetWorkFeatureVisibleArgs, ValidateBodyArgs,
+        CreateWorkAxisArgs, CreateWorkPlaneArgs, CreateWorkPointArgs, ModelTreeResult, SelectArgs,
+        SetWorkFeatureVisibleArgs, ValidateBodyArgs,
     },
 };
-use serde_json::Value;
-
-/// Open a pinned part fixture in the live window.
-pub(in crate::steps::part) fn open_part_fixture(world: &mut BddWorld, relative: &str) {
-    shared::open_part_fixture(world, relative);
-}
-
-/// Execute a named host command over the public wire API.
-pub(in crate::steps::part) fn exec_cmd(world: &BddWorld, cmd_id: &str) {
-    let reply = world
-        .client()
-        .expect("wire client")
-        .commands()
-        .execute(&ExecuteCommandArgs {
-            id: cmd_id.to_owned(),
-        })
-        .unwrap_or_else(|e| panic!("commands.execute({cmd_id:?}) failed: {e}"));
-    assert!(reply.ok, "commands.execute({cmd_id:?}) returned ok=false");
-}
-
-/// Left-click an accessible widget by label via live OS input.
-pub(in crate::steps::part) fn click_widget(world: &mut BddWorld, label: &str) -> A11yNode {
-    world
-        .click_widget(label)
-        .unwrap_or_else(|e| panic!("click_widget({label:?}) failed: {e}"))
-}
-
-/// Right-click an accessible widget by label via live OS input.
-pub(in crate::steps::part) fn right_click_widget(world: &mut BddWorld, label: &str) -> A11yNode {
-    world
-        .right_click_widget(label)
-        .unwrap_or_else(|e| panic!("right_click_widget({label:?}) failed: {e}"))
-}
-
-/// Double-click an accessible widget by label via live OS input.
-pub(in crate::steps::part) fn double_click_widget(world: &mut BddWorld, label: &str) -> A11yNode {
-    world
-        .double_click_widget(label)
-        .unwrap_or_else(|e| panic!("double_click_widget({label:?}) failed: {e}"))
-}
-
-/// Tap a named key via native OS input.
-pub(in crate::steps::part) fn tap_key(world: &mut BddWorld, key: &str) {
-    shared::tap_part_key(world, key);
-}
-
-/// Type printable ASCII text via native OS input.
-pub(in crate::steps::part) fn type_text(world: &mut BddWorld, text: &str) {
-    shared::type_part_text(world, text);
-}
-
-/// Assert an accessible widget matching `label` is present in the live UI tree.
-pub(in crate::steps::part) fn assert_widget_visible(world: &BddWorld, label: &str) {
-    shared::assert_widget_visible(world, label);
-}
-
-/// Assert an accessible widget matching `label` is present and disabled.
-pub(in crate::steps::part) fn assert_widget_disabled(world: &BddWorld, label: &str) {
-    shared::assert_widget_disabled(world, label);
-}
-
-/// Assert no accessible widget matching `label` is present in the live UI tree.
-pub(in crate::steps::part) fn assert_widget_absent(world: &BddWorld, label: &str) {
-    shared::assert_panel_closed(world, label);
-}
-
-/// Assert that `needle` appears (case-insensitively) in the live accessible UI text.
-pub(in crate::steps::part) fn assert_text_visible(world: &BddWorld, needle: &str) {
-    shared::assert_text_visible(world, needle);
-}
-
-/// Assert that `needle` does not appear in the live accessible UI text.
-pub(in crate::steps::part) fn assert_text_absent(world: &BddWorld, needle: &str) {
-    shared::assert_text_absent(world, needle);
-}
-
-/// Add a feature via `features.add` and record its returned ID on `world.part.last_feature_id`.
-pub(in crate::steps::part) fn add_feature(world: &mut BddWorld, kind: &str, args: Value) -> i64 {
-    shared::add_feature_wire(world, kind, args)
-}
 
 /// Query the live model tree via `model.tree`.
 pub(in crate::steps::part) fn model_tree(world: &BddWorld) -> ModelTreeResult {
@@ -176,11 +96,6 @@ pub(in crate::steps::part) fn assert_body_valid(world: &BddWorld, body_index: i6
         })
         .unwrap_or_else(|e| panic!("body.validate({body_index}) failed: {e}"));
     assert!(res.valid, "body {body_index} failed validation: {res:?}");
-}
-
-/// Assert overall model health is ok with zero sick features via `analysis.modelHealth`.
-pub(in crate::steps::part) fn assert_model_healthy(world: &BddWorld) {
-    shared::assert_model_healthy(world);
 }
 
 /// Set visibility of a solid body via `body.setVisible`.

@@ -158,6 +158,27 @@ fn angle_between_picked_segments(
     p1: [f64; 2],
     p2: [f64; 2],
 ) -> Result<f64, DomainError> {
+    let (da, db) = picked_unit_dirs(seg_a, seg_b, [p1, p2])?;
+    let cross = da[0] * db[1] - da[1] * db[0];
+    if cross.abs() <= NORM_EPS {
+        return Err(wire_err(
+            "addAngular",
+            format!("two non-parallel edges near {p1:?} and {p2:?}"),
+        ));
+    }
+    let apex = line_intersection(seg_a.start, da, seg_b.start, db, cross);
+    let ra = directed_ray(apex, seg_a, da, p1);
+    let rb = directed_ray(apex, seg_b, db, p2);
+    let sin_val = (ra[0] * rb[1] - ra[1] * rb[0]).abs();
+    let cos_val = ra[0] * rb[0] + ra[1] * rb[1];
+    Ok(sin_val.atan2(cos_val).to_degrees())
+}
+
+fn picked_unit_dirs(
+    seg_a: ViewSegment,
+    seg_b: ViewSegment,
+    [p1, p2]: [[f64; 2]; 2],
+) -> Result<([f64; 2], [f64; 2]), DomainError> {
     let (Some(da), Some(db)) = (seg_a.unit_dir(), seg_b.unit_dir()) else {
         return Err(wire_err(
             "addAngular",
@@ -168,24 +189,20 @@ fn angle_between_picked_segments(
             ),
         ));
     };
-    let cross = da[0] * db[1] - da[1] * db[0];
-    if cross.abs() <= NORM_EPS {
-        return Err(wire_err(
-            "addAngular",
-            format!("two non-parallel edges near {p1:?} and {p2:?}"),
-        ));
-    }
-    let diff = [
-        seg_b.start[0] - seg_a.start[0],
-        seg_b.start[1] - seg_a.start[1],
-    ];
+    Ok((da, db))
+}
+
+/// Apex of the lines `a + t·da` and `b + s·db`; `cross` is `da × db`, already checked non-zero.
+pub(super) fn line_intersection(
+    a: [f64; 2],
+    da: [f64; 2],
+    b: [f64; 2],
+    db: [f64; 2],
+    cross: f64,
+) -> [f64; 2] {
+    let diff = [b[0] - a[0], b[1] - a[1]];
     let t = (diff[0] * db[1] - diff[1] * db[0]) / cross;
-    let apex = [seg_a.start[0] + t * da[0], seg_a.start[1] + t * da[1]];
-    let ra = directed_ray(apex, seg_a, da, p1);
-    let rb = directed_ray(apex, seg_b, db, p2);
-    let sin_val = (ra[0] * rb[1] - ra[1] * rb[0]).abs();
-    let cos_val = ra[0] * rb[0] + ra[1] * rb[1];
-    Ok(sin_val.atan2(cos_val).to_degrees())
+    [a[0] + t * da[0], a[1] + t * da[1]]
 }
 
 fn directed_ray(apex: [f64; 2], seg: ViewSegment, dir: [f64; 2], pick: [f64; 2]) -> [f64; 2] {

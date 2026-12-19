@@ -2,9 +2,12 @@
 //! Black-box Cucumber steps for Work Point creation (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        assert_text_visible, assert_widget_visible, click_widget, create_work_point, exec_cmd,
-        open_part_fixture, select_refs, tap_key, work_point_count,
+    steps::part::{
+        patterns_work_group::ops::{create_work_point, select_refs, work_point_count},
+        shared::{
+            assert_text_visible, assert_widget_visible, click_part_widget, execute_part_command,
+            open_part_fixture, tap_part_key,
+        },
     },
     world::BddWorld,
 };
@@ -23,7 +26,7 @@ fn open_visible_solid_for_work_point(world: &mut BddWorld) {
 
 #[when("the user chooses On Vertex, Sketch point, or Midpoint")]
 fn choose_on_vertex_work_point(world: &mut BddWorld) {
-    exec_cmd(world, "Part.WorkPoint");
+    execute_part_command(world, "Part.WorkPoint");
 }
 
 #[then("the MCAD Software prompts for a vertex, point or midpoint")]
@@ -38,13 +41,13 @@ fn select_model_vertex_for_work_point(world: &mut BddWorld) {
 
 #[when("the user chooses Center Point of Loop of Edges and selects the loop")]
 fn choose_loop_center_and_select_loop(world: &mut BddWorld) {
-    exec_cmd(world, "Part.WorkPoint");
+    execute_part_command(world, "Part.WorkPoint");
     select_refs(world, &["body/0/face/0"]);
 }
 
 #[when("the user chooses Grounded Point and selects the vertex")]
 fn choose_grounded_point_and_select_vertex(world: &mut BddWorld) {
-    exec_cmd(world, "Part.WorkPoint");
+    execute_part_command(world, "Part.WorkPoint");
     select_refs(world, &["body/0/vertex/0"]);
 }
 
@@ -70,7 +73,7 @@ fn x_and_y_axes_available_in_origin(world: &mut BddWorld) {
 
 #[when("the user chooses Intersection of Two Lines and selects X Axis and Y Axis")]
 fn choose_two_lines_and_select_x_y(world: &mut BddWorld) {
-    exec_cmd(world, "Part.WorkPoint");
+    execute_part_command(world, "Part.WorkPoint");
     select_refs(world, &["origin/axis/x", "origin/axis/y"]);
 }
 
@@ -81,7 +84,7 @@ fn xy_plane_and_z_axis_available_in_origin(world: &mut BddWorld) {
 
 #[when("the user chooses Intersection of Plane/Surface and Line")]
 fn choose_plane_and_line_intersection(world: &mut BddWorld) {
-    exec_cmd(world, "Part.WorkPoint");
+    execute_part_command(world, "Part.WorkPoint");
 }
 
 #[when("the user selects XY Plane and Z Axis")]
@@ -91,8 +94,8 @@ fn select_xy_plane_and_z_axis(world: &mut BddWorld) {
 
 #[when("the user chooses Center Point of Torus")]
 fn choose_center_point_of_torus(world: &mut BddWorld) {
-    exec_cmd(world, "Part.WorkPoint");
-    click_widget(world, "Center Point of Torus");
+    execute_part_command(world, "Part.WorkPoint");
+    click_part_widget(world, "Center Point of Torus");
 }
 
 #[then("the MCAD Software prompts me to select a torus")]
@@ -102,9 +105,9 @@ fn prompts_to_select_torus(world: &mut BddWorld) {
 
 #[when("the user cancels and chooses Center Point of Sphere")]
 fn cancel_and_choose_center_point_of_sphere(world: &mut BddWorld) {
-    tap_key(world, "Escape");
-    exec_cmd(world, "Part.WorkPoint");
-    click_widget(world, "Center Point of Sphere");
+    tap_part_key(world, "Escape");
+    execute_part_command(world, "Part.WorkPoint");
+    click_part_widget(world, "Center Point of Sphere");
 }
 
 #[then("the MCAD Software prompts me to select a sphere")]
@@ -114,7 +117,7 @@ fn prompts_to_select_sphere(world: &mut BddWorld) {
 
 #[when("the user chooses Point from the Point menu")]
 fn choose_general_point_from_menu(world: &mut BddWorld) {
-    exec_cmd(world, "Part.WorkPoint");
+    execute_part_command(world, "Part.WorkPoint");
 }
 
 #[then("the MCAD Software prompts me to define the work point by selecting geometry")]
@@ -142,7 +145,7 @@ fn origin_planes_available_in_browser(world: &mut BddWorld) {
 
 #[when("the user chooses Intersection of Three Planes")]
 fn choose_three_planes_intersection(world: &mut BddWorld) {
-    exec_cmd(world, "Part.WorkPoint");
+    execute_part_command(world, "Part.WorkPoint");
 }
 
 #[when("the user selects the YZ, XZ, and XY planes in turn")]

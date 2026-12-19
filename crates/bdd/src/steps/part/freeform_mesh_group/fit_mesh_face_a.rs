@@ -2,10 +2,13 @@
 //! Black-box Cucumber steps for Fit Mesh Face (part 1) (#4305).
 
 use crate::{
-    steps::part::patterns_work_group::ops::{
-        assert_text_visible, assert_widget_absent, assert_widget_disabled, assert_widget_visible,
-        click_widget, exec_cmd, right_click_widget, select_refs, tap_key, type_text,
-        work_surface_count,
+    steps::part::{
+        patterns_work_group::ops::{select_refs, work_surface_count},
+        shared::{
+            assert_panel_closed, assert_text_visible, assert_widget_disabled,
+            assert_widget_visible, click_part_widget, execute_part_command,
+            right_click_part_widget, tap_part_key, type_part_text,
+        },
     },
     world::BddWorld,
 };
@@ -15,17 +18,17 @@ use cucumber::{given, then, when};
     "the user sets Brush Size to 25, Tolerance to 0.048400 mm and selects the sphere-shaped face type"
 )]
 fn fmf_set_brush_25_tol_0048400_sphere(world: &mut BddWorld) {
-    click_widget(world, "Brush Size");
-    type_text(world, "25");
-    click_widget(world, "Tolerance");
-    type_text(world, "0.048400 mm");
-    click_widget(world, "Sphere");
+    click_part_widget(world, "Brush Size");
+    type_part_text(world, "25");
+    click_part_widget(world, "Tolerance");
+    type_part_text(world, "0.048400 mm");
+    click_part_widget(world, "Sphere");
 }
 
 #[when("I cancel and reopen Fit Mesh Face in the same session")]
 fn fmf_cancel_and_reopen_fit_mesh_face(world: &mut BddWorld) {
-    click_widget(world, "Cancel");
-    exec_cmd(world, "Part.FitMeshFace");
+    click_part_widget(world, "Cancel");
+    execute_part_command(world, "Part.FitMeshFace");
 }
 
 #[then("the dialog displays 25, 0.048400 mm and the sphere-shaped face type.")]
@@ -42,9 +45,9 @@ fn fmf_ok_and_apply_are_enabled(world: &mut BddWorld) {
 
 #[when("I replace Brush Size with 0")]
 fn fmf_replace_brush_size_with_zero(world: &mut BddWorld) {
-    click_widget(world, "Brush Size");
-    type_text(world, "0");
-    tap_key(world, "Return");
+    click_part_widget(world, "Brush Size");
+    type_part_text(world, "0");
+    tap_part_key(world, "Return");
 }
 
 #[then("0 is displayed in red and OK and Apply are disabled")]
@@ -59,9 +62,9 @@ fn fmf_existing_preview_remains_visible(world: &mut BddWorld) {
 
 #[when("I replace Tolerance with 0")]
 fn fmf_replace_tolerance_with_zero(world: &mut BddWorld) {
-    click_widget(world, "Tolerance");
-    type_text(world, "0");
-    tap_key(world, "Return");
+    click_part_widget(world, "Tolerance");
+    type_part_text(world, "0");
+    tap_part_key(world, "Return");
 }
 
 #[then("OK and Apply are disabled and the planar preview remains visible.")]
@@ -78,14 +81,14 @@ fn fmf_enter_zero_tolerance_and_disabled(world: &mut BddWorld) {
 
 #[when("I replace it with 0.01 mm")]
 fn fmf_replace_tolerance_with_001_mm(world: &mut BddWorld) {
-    click_widget(world, "Tolerance");
-    type_text(world, "0.01 mm");
-    tap_key(world, "Return");
+    click_part_widget(world, "Tolerance");
+    type_part_text(world, "0.01 mm");
+    tap_part_key(world, "Return");
 }
 
 #[then("the dialog closes and Surface1 appears in the model browser.")]
 fn fmf_dialog_closes_and_surface1_appears(world: &mut BddWorld) {
-    assert_widget_absent(world, "Fit Mesh Face");
+    assert_panel_closed(world, "Fit Mesh Face");
     assert!(work_surface_count(world) >= 1, "expected Surface1");
 }
 
@@ -93,17 +96,17 @@ fn fmf_dialog_closes_and_surface1_appears(world: &mut BddWorld) {
     "the user opens Fit Mesh Face, selects a triangular facet, chooses the planar type and accepts it with tolerance 0.01 mm"
 )]
 fn fmf_create_surface1_planar_001_mm(world: &mut BddWorld) {
-    exec_cmd(world, "Part.FitMeshFace");
+    execute_part_command(world, "Part.FitMeshFace");
     select_refs(world, &["mesh/0/facet/0"]);
-    click_widget(world, "Plane");
+    click_part_widget(world, "Plane");
     fmf_replace_tolerance_with_001_mm(world);
-    click_widget(world, "OK");
+    click_part_widget(world, "OK");
 }
 
 #[when("I right-click Surface1 and choose Repeat Fit Mesh Face")]
 fn fmf_right_click_surface1_choose_repeat(world: &mut BddWorld) {
-    right_click_widget(world, "Surface1");
-    click_widget(world, "Repeat Fit Mesh Face");
+    right_click_part_widget(world, "Surface1");
+    click_part_widget(world, "Repeat Fit Mesh Face");
 }
 
 #[then(
@@ -122,8 +125,8 @@ fn fmf_select_visible_facet_preview_shown(world: &mut BddWorld) {
 
 #[when("I choose the rightmost Face Type icon and click Apply")]
 fn fmf_choose_rightmost_face_type_and_apply(world: &mut BddWorld) {
-    click_widget(world, "Face Type");
-    click_widget(world, "Apply");
+    click_part_widget(world, "Face Type");
+    click_part_widget(world, "Apply");
 }
 
 #[then("the preview becomes a visible surface, the selection clears, and the dialog stays open")]
@@ -136,12 +139,12 @@ fn fmf_preview_becomes_visible_surface_selection_clears(world: &mut BddWorld) {
     "the user creates a planar fit at tolerance 0.048400 mm, accepts it and reopens Fit Mesh Face"
 )]
 fn fmf_create_planar_fit_0048400_and_reopen(world: &mut BddWorld) {
-    exec_cmd(world, "Part.FitMeshFace");
+    execute_part_command(world, "Part.FitMeshFace");
     select_refs(world, &["mesh/0/facet/0"]);
-    click_widget(world, "Tolerance");
-    type_text(world, "0.048400 mm");
-    click_widget(world, "OK");
-    exec_cmd(world, "Part.FitMeshFace");
+    click_part_widget(world, "Tolerance");
+    type_part_text(world, "0.048400 mm");
+    click_part_widget(world, "OK");
+    execute_part_command(world, "Part.FitMeshFace");
 }
 
 #[given("0.048400 mm appears in the tolerance menu")]
@@ -151,7 +154,7 @@ fn fmf_tolerance_0048400_in_menu(world: &mut BddWorld) {
 
 #[when("I choose that value")]
 fn fmf_choose_0048400_from_menu(world: &mut BddWorld) {
-    click_widget(world, "0.048400");
+    click_part_widget(world, "0.048400");
 }
 
 #[then("the Tolerance field displays 0.048400 mm.")]
@@ -161,12 +164,12 @@ fn fmf_tolerance_field_displays_0048400(world: &mut BddWorld) {
 
 #[given("the user focuses the Tolerance field without selecting a triangular facet")]
 fn fmf_focus_tolerance_without_selecting_facet(world: &mut BddWorld) {
-    click_widget(world, "Tolerance");
+    click_part_widget(world, "Tolerance");
 }
 
 #[when("I activate Mesh Facets and click the triangle")]
 fn fmf_activate_mesh_facets_and_click_triangle(world: &mut BddWorld) {
-    click_widget(world, "Mesh Facets");
+    click_part_widget(world, "Mesh Facets");
     select_refs(world, &["mesh/0/facet/0"]);
 }
 
@@ -177,13 +180,13 @@ fn fmf_triangle_is_highlighted(world: &mut BddWorld) {
 
 #[given("the user selects a triangular facet using the ring-shaped icon")]
 fn fmf_select_facet_using_ring_shaped_icon(world: &mut BddWorld) {
-    click_widget(world, "Torus");
+    click_part_widget(world, "Torus");
     select_refs(world, &["mesh/0/facet/0"]);
 }
 
 #[when("I choose the planar icon")]
 fn fmf_choose_planar_icon(world: &mut BddWorld) {
-    click_widget(world, "Plane");
+    click_part_widget(world, "Plane");
 }
 
 #[then("the selection remains and a rectangular preview appears")]
