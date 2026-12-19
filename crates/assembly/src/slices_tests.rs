@@ -350,3 +350,33 @@ fn wire_joint_origin_drive_preview_and_constraint_solve_update_state() {
     let after_z = doc.find_occurrence(b).unwrap().placement().unwrap().cells[11];
     assert!((after_z - (before_z - 5.0)).abs() < 1e-9);
 }
+
+/// The split box-extent and sketch-operation validators must keep refusing bad
+/// input with the offending value in the message (PR #4370 review).
+#[test]
+fn assembly_feature_add_rejects_bad_box_axis_and_sketch_inputs_with_values() {
+    use oblikovati_api::wire::{
+        METHOD_ASSEMBLY_FEATURES_ADD, METHOD_ASSEMBLY_FEATURES_ADD_EXTRUDE,
+    };
+    let mut doc = AssemblyDocument::new(DocumentId::new(64).unwrap(), "FeatureValidation");
+    let flat_box = r#"{"toolMin":[0,0,5],"toolMax":[10,10,5],"operation":"cut"}"#;
+    let err = AssemblyCommandSlice::dispatch_wire(&mut doc, METHOD_ASSEMBLY_FEATURES_ADD, flat_box)
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("toolMax[2] > toolMin[2], got 5 <= 5"), "{err}");
+    let bad_op = r#"{"sketchIndex":0,"profileIndex":0,"distance":1,"operation":"weld"}"#;
+    let err =
+        AssemblyCommandSlice::dispatch_wire(&mut doc, METHOD_ASSEMBLY_FEATURES_ADD_EXTRUDE, bad_op)
+            .unwrap_err()
+            .to_string();
+    assert!(err.contains("got \"weld\""), "{err}");
+    let bad_profile = r#"{"sketchIndex":0,"profileIndex":-1,"distance":1,"operation":"cut"}"#;
+    let err = AssemblyCommandSlice::dispatch_wire(
+        &mut doc,
+        METHOD_ASSEMBLY_FEATURES_ADD_EXTRUDE,
+        bad_profile,
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(err.contains("got (0, -1)"), "{err}");
+}

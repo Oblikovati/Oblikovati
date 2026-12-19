@@ -23,6 +23,23 @@ pub(super) struct NewFeatureSpec<'a> {
     pub(super) op: StoredAssemblyFeatureOp,
 }
 
+impl<'a> NewFeatureSpec<'a> {
+    fn new(
+        (kind, prefix): (&'a str, &'a str),
+        participants: Vec<u64>,
+        scalars: Vec<FeatureScalar>,
+        op: StoredAssemblyFeatureOp,
+    ) -> Self {
+        Self {
+            kind,
+            prefix,
+            participants,
+            scalars,
+            op,
+        }
+    }
+}
+
 /// Dispatch read-only assembly feature queries (`list`, `getEndOfFeatures`).
 pub(super) fn try_dispatch_query(
     doc: &AssemblyDocument,
@@ -70,36 +87,27 @@ fn handle_add_box(doc: &mut AssemblyDocument, json: &str) -> Result<String, Doma
     let args: AddAssemblyFeatureArgs = decode_json(METHOD_ASSEMBLY_FEATURES_ADD, json)?;
     let operation = validate_boolean_op(METHOD_ASSEMBLY_FEATURES_ADD, &args.operation)?;
     validate_box_extents(&args.tool_min, &args.tool_max)?;
+    let scalars = box_scalars(&args.tool_min, &args.tool_max);
     let op = StoredAssemblyFeatureOp::BoxCut {
         operation,
         tool_min: args.tool_min,
         tool_max: args.tool_max,
     };
-    push_feature(
-        doc,
-        NewFeatureSpec {
-            kind: "boxCut",
-            prefix: "BoxCut",
-            participants: active_participant_ids(doc, None),
-            scalars: box_scalars(&args.tool_min, &args.tool_max),
-            op,
-        },
-    )
+    push_active_feature(doc, ("boxCut", "BoxCut"), scalars, op)
 }
 
 fn validate_box_extents(min: &[f64; 3], max: &[f64; 3]) -> Result<(), DomainError> {
-    for i in 0..3 {
-        if !min[i].is_finite() || !max[i].is_finite() || max[i] <= min[i] {
-            return Err(wire_err(
-                METHOD_ASSEMBLY_FEATURES_ADD,
-                format!(
-                    "finite toolMax[{i}] > toolMin[{i}], got {} <= {}",
-                    max[i], min[i]
-                ),
-            ));
-        }
+    (0..3).try_for_each(|i| validate_box_axis(i, min[i], max[i]))
+}
+
+fn validate_box_axis(i: usize, min: f64, max: f64) -> Result<(), DomainError> {
+    if min.is_finite() && max.is_finite() && max > min {
+        return Ok(());
     }
-    Ok(())
+    Err(wire_err(
+        METHOD_ASSEMBLY_FEATURES_ADD,
+        format!("finite toolMax[{i}] > toolMin[{i}], got {max} <= {min}"),
+    ))
 }
 
 fn box_scalars(min: &[f64; 3], max: &[f64; 3]) -> Vec<FeatureScalar> {
@@ -111,46 +119,37 @@ fn box_scalars(min: &[f64; 3], max: &[f64; 3]) -> Vec<FeatureScalar> {
 }
 
 fn handle_add_extrude(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
-    let args: AddAssemblyExtrudeArgs = decode_json(METHOD_ASSEMBLY_FEATURES_ADD_EXTRUDE, json)?;
-    let operation = validate_boolean_op(METHOD_ASSEMBLY_FEATURES_ADD_EXTRUDE, &args.operation)?;
-    validate_sketch_profile(
-        METHOD_ASSEMBLY_FEATURES_ADD_EXTRUDE,
+    const METHOD: &str = METHOD_ASSEMBLY_FEATURES_ADD_EXTRUDE;
+    let args: AddAssemblyExtrudeArgs = decode_json(METHOD, json)?;
+    let operation = validate_sketch_op(
+        METHOD,
+        &args.operation,
         args.sketch_index,
         args.profile_index,
     )?;
-    require_positive(
-        METHOD_ASSEMBLY_FEATURES_ADD_EXTRUDE,
-        "distance",
-        args.distance,
-    )?;
+    require_positive(METHOD, "distance", args.distance)?;
+    let scalars = vec![make_scalar(0, "Distance", "mm", args.distance)];
     let op = StoredAssemblyFeatureOp::Extrude {
         operation,
         sketch_index: args.sketch_index,
         profile_index: args.profile_index,
         distance: args.distance,
     };
-    push_feature(
-        doc,
-        NewFeatureSpec {
-            kind: "extrude",
-            prefix: "Extrusion",
-            participants: active_participant_ids(doc, None),
-            scalars: vec![make_scalar(0, "Distance", "mm", args.distance)],
-            op,
-        },
-    )
+    push_active_feature(doc, ("extrude", "Extrusion"), scalars, op)
 }
 
 fn handle_add_revolve(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
-    let args: AddAssemblyRevolveArgs = decode_json(METHOD_ASSEMBLY_FEATURES_ADD_REVOLVE, json)?;
-    let operation = validate_boolean_op(METHOD_ASSEMBLY_FEATURES_ADD_REVOLVE, &args.operation)?;
-    validate_sketch_profile(
-        METHOD_ASSEMBLY_FEATURES_ADD_REVOLVE,
+    const METHOD: &str = METHOD_ASSEMBLY_FEATURES_ADD_REVOLVE;
+    let args: AddAssemblyRevolveArgs = decode_json(METHOD, json)?;
+    let operation = validate_sketch_op(
+        METHOD,
+        &args.operation,
         args.sketch_index,
         args.profile_index,
     )?;
-    let axis = normalize_vec3(args.axis, METHOD_ASSEMBLY_FEATURES_ADD_REVOLVE)?;
-    validate_revolve_angle(METHOD_ASSEMBLY_FEATURES_ADD_REVOLVE, args.angle)?;
+    let axis = normalize_vec3(args.axis, METHOD)?;
+    validate_revolve_angle(METHOD, args.angle)?;
+    let scalars = vec![make_scalar(0, "Angle", "deg", args.angle)];
     let op = StoredAssemblyFeatureOp::Revolve {
         operation,
         sketch_index: args.sketch_index,
@@ -158,27 +157,20 @@ fn handle_add_revolve(doc: &mut AssemblyDocument, json: &str) -> Result<String, 
         axis,
         angle: args.angle,
     };
-    push_feature(
-        doc,
-        NewFeatureSpec {
-            kind: "revolve",
-            prefix: "Revolution",
-            participants: active_participant_ids(doc, None),
-            scalars: vec![make_scalar(0, "Angle", "deg", args.angle)],
-            op,
-        },
-    )
+    push_active_feature(doc, ("revolve", "Revolution"), scalars, op)
 }
 
 fn handle_add_sweep(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
-    let args: AddAssemblySweepArgs = decode_json(METHOD_ASSEMBLY_FEATURES_ADD_SWEEP, json)?;
-    let operation = validate_boolean_op(METHOD_ASSEMBLY_FEATURES_ADD_SWEEP, &args.operation)?;
-    validate_sketch_profile(
-        METHOD_ASSEMBLY_FEATURES_ADD_SWEEP,
+    const METHOD: &str = METHOD_ASSEMBLY_FEATURES_ADD_SWEEP;
+    let args: AddAssemblySweepArgs = decode_json(METHOD, json)?;
+    let operation = validate_sketch_op(
+        METHOD,
+        &args.operation,
         args.sketch_index,
         args.profile_index,
     )?;
     let path = validate_sweep_path(args.path.as_deref())?;
+    let scalars = vec![make_scalar(0, "Twist", "deg", 0.0)];
     let op = StoredAssemblyFeatureOp::Sweep {
         operation,
         sketch_index: args.sketch_index,
@@ -186,16 +178,7 @@ fn handle_add_sweep(doc: &mut AssemblyDocument, json: &str) -> Result<String, Do
         path,
         twist: 0.0,
     };
-    push_feature(
-        doc,
-        NewFeatureSpec {
-            kind: "sweep",
-            prefix: "Sweep",
-            participants: active_participant_ids(doc, None),
-            scalars: vec![make_scalar(0, "Twist", "deg", 0.0)],
-            op,
-        },
-    )
+    push_active_feature(doc, ("sweep", "Sweep"), scalars, op)
 }
 
 fn validate_sweep_path(raw: Option<&[[f64; 3]]>) -> Result<Vec<[f64; 3]>, DomainError> {
@@ -210,10 +193,11 @@ fn validate_sweep_path(raw: Option<&[[f64; 3]]>) -> Result<Vec<[f64; 3]>, Domain
 }
 
 fn handle_add_hole(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
-    let args: AddAssemblyHoleArgs = decode_json(METHOD_ASSEMBLY_FEATURES_ADD_HOLE, json)?;
-    let axis = normalize_vec3(args.axis, METHOD_ASSEMBLY_FEATURES_ADD_HOLE)?;
-    require_positive(METHOD_ASSEMBLY_FEATURES_ADD_HOLE, "diameter", args.diameter)?;
-    require_positive(METHOD_ASSEMBLY_FEATURES_ADD_HOLE, "depth", args.depth)?;
+    const METHOD: &str = METHOD_ASSEMBLY_FEATURES_ADD_HOLE;
+    let args: AddAssemblyHoleArgs = decode_json(METHOD, json)?;
+    let axis = normalize_vec3(args.axis, METHOD)?;
+    require_positive(METHOD, "diameter", args.diameter)?;
+    require_positive(METHOD, "depth", args.depth)?;
     let scalars = vec![
         make_scalar(0, "Diameter", "mm", args.diameter),
         make_scalar(1, "Depth", "mm", args.depth),
@@ -224,68 +208,35 @@ fn handle_add_hole(doc: &mut AssemblyDocument, json: &str) -> Result<String, Dom
         diameter: args.diameter,
         depth: args.depth,
     };
-    push_feature(
-        doc,
-        NewFeatureSpec {
-            kind: "hole",
-            prefix: "Hole",
-            participants: active_participant_ids(doc, None),
-            scalars,
-            op,
-        },
-    )
+    push_active_feature(doc, ("hole", "Hole"), scalars, op)
 }
 
 fn handle_add_fillet(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
-    let args: AddAssemblyFilletArgs = decode_json(METHOD_ASSEMBLY_FEATURES_ADD_FILLET, json)?;
-    require_positive(METHOD_ASSEMBLY_FEATURES_ADD_FILLET, "radius", args.radius)?;
-    let (participants, edges) = validate_edge_refs(
-        doc,
-        METHOD_ASSEMBLY_FEATURES_ADD_FILLET,
-        args.edges.as_deref(),
-    )?;
+    const METHOD: &str = METHOD_ASSEMBLY_FEATURES_ADD_FILLET;
+    let args: AddAssemblyFilletArgs = decode_json(METHOD, json)?;
+    require_positive(METHOD, "radius", args.radius)?;
+    let (participants, edges) = validate_edge_refs(doc, METHOD, args.edges.as_deref())?;
+    let scalars = vec![make_scalar(0, "Radius", "mm", args.radius)];
     let op = StoredAssemblyFeatureOp::Fillet {
         radius: args.radius,
         edges,
     };
-    push_feature(
-        doc,
-        NewFeatureSpec {
-            kind: "fillet",
-            prefix: "Fillet",
-            participants,
-            scalars: vec![make_scalar(0, "Radius", "mm", args.radius)],
-            op,
-        },
-    )
+    let spec = NewFeatureSpec::new(("fillet", "Fillet"), participants, scalars, op);
+    push_feature(doc, spec)
 }
 
 fn handle_add_chamfer(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
-    let args: AddAssemblyChamferArgs = decode_json(METHOD_ASSEMBLY_FEATURES_ADD_CHAMFER, json)?;
-    require_positive(
-        METHOD_ASSEMBLY_FEATURES_ADD_CHAMFER,
-        "distance",
-        args.distance,
-    )?;
-    let (participants, edges) = validate_edge_refs(
-        doc,
-        METHOD_ASSEMBLY_FEATURES_ADD_CHAMFER,
-        args.edges.as_deref(),
-    )?;
+    const METHOD: &str = METHOD_ASSEMBLY_FEATURES_ADD_CHAMFER;
+    let args: AddAssemblyChamferArgs = decode_json(METHOD, json)?;
+    require_positive(METHOD, "distance", args.distance)?;
+    let (participants, edges) = validate_edge_refs(doc, METHOD, args.edges.as_deref())?;
+    let scalars = vec![make_scalar(0, "Distance", "mm", args.distance)];
     let op = StoredAssemblyFeatureOp::Chamfer {
         distance: args.distance,
         edges,
     };
-    push_feature(
-        doc,
-        NewFeatureSpec {
-            kind: "chamfer",
-            prefix: "Chamfer",
-            participants,
-            scalars: vec![make_scalar(0, "Distance", "mm", args.distance)],
-            op,
-        },
-    )
+    let spec = NewFeatureSpec::new(("chamfer", "Chamfer"), participants, scalars, op);
+    push_feature(doc, spec)
 }
 
 fn handle_add_move_face(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
@@ -298,20 +249,13 @@ fn handle_add_move_face(doc: &mut AssemblyDocument, json: &str) -> Result<String
         ));
     }
     let (participants, faces) = validate_face_refs(doc, raw_faces)?;
+    let scalars = move_face_scalars(&args.translation);
     let op = StoredAssemblyFeatureOp::MoveFace {
         faces,
         translation: args.translation,
     };
-    push_feature(
-        doc,
-        NewFeatureSpec {
-            kind: "moveFace",
-            prefix: "MoveFace",
-            participants,
-            scalars: move_face_scalars(&args.translation),
-            op,
-        },
-    )
+    let spec = NewFeatureSpec::new(("moveFace", "MoveFace"), participants, scalars, op);
+    push_feature(doc, spec)
 }
 
 fn move_face_scalars(t: &[f64; 3]) -> Vec<FeatureScalar> {
@@ -323,29 +267,35 @@ fn move_face_scalars(t: &[f64; 3]) -> Vec<FeatureScalar> {
 }
 
 fn handle_add_proxy_cut(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
-    let args: AddProxyCutFeatureArgs = decode_json(METHOD_ASSEMBLY_FEATURES_ADD_PROXY_CUT, json)?;
-    let operation = validate_boolean_op(METHOD_ASSEMBLY_FEATURES_ADD_PROXY_CUT, &args.operation)?;
+    const METHOD: &str = METHOD_ASSEMBLY_FEATURES_ADD_PROXY_CUT;
+    let args: AddProxyCutFeatureArgs = decode_json(METHOD, json)?;
+    let operation = validate_boolean_op(METHOD, &args.operation)?;
     if args.source == 0 {
         return Err(wire_err(
-            METHOD_ASSEMBLY_FEATURES_ADD_PROXY_CUT,
+            METHOD,
             format!("non-zero source occurrence id, got {}", args.source),
         ));
     }
-    let _ = doc.find_occurrence(args.source)?;
+    doc.find_occurrence(args.source)?;
+    let participants = active_participant_ids(doc, Some(args.source));
     let op = StoredAssemblyFeatureOp::ProxyCut {
         operation,
         source: args.source,
     };
-    push_feature(
-        doc,
-        NewFeatureSpec {
-            kind: "proxyCut",
-            prefix: "ProxyCut",
-            participants: active_participant_ids(doc, Some(args.source)),
-            scalars: Vec::new(),
-            op,
-        },
-    )
+    let spec = NewFeatureSpec::new(("proxyCut", "ProxyCut"), participants, Vec::new(), op);
+    push_feature(doc, spec)
+}
+
+/// Records a feature whose participants are every unsuppressed occurrence.
+fn push_active_feature(
+    doc: &mut AssemblyDocument,
+    kind_and_prefix: (&str, &str),
+    scalars: Vec<FeatureScalar>,
+    op: StoredAssemblyFeatureOp,
+) -> Result<String, DomainError> {
+    let participants = active_participant_ids(doc, None);
+    let spec = NewFeatureSpec::new(kind_and_prefix, participants, scalars, op);
+    push_feature(doc, spec)
 }
 
 fn push_feature(
@@ -418,6 +368,18 @@ pub(super) fn validate_revolve_angle(method: &str, angle: f64) -> Result<(), Dom
         ));
     }
     Ok(())
+}
+
+/// Validates the boolean operation and sketch profile shared by sketch-based features.
+fn validate_sketch_op(
+    method: &str,
+    operation: &str,
+    sketch_index: i64,
+    profile_index: i64,
+) -> Result<String, DomainError> {
+    let operation = validate_boolean_op(method, operation)?;
+    validate_sketch_profile(method, sketch_index, profile_index)?;
+    Ok(operation)
 }
 
 fn validate_sketch_profile(
