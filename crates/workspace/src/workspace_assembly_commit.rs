@@ -55,14 +55,15 @@ fn commit_place(
         name: format!("Component:{target_doc}"),
         transform: identity_matrix(),
     };
-    let reply = dispatch_assembly_edit(
+    let grounded = bool_field(values, "grounded", false);
+    place_and_maybe_ground(
         state,
         doc_id,
         "Place Component",
         METHOD_ASSEMBLY_PLACE,
         &req,
+        grounded,
     )?;
-    maybe_ground_placed(state, doc_id, values, &reply)?;
     Ok("Placed component".into())
 }
 
@@ -81,39 +82,50 @@ fn commit_place_by_def(
         name: format!("Definition:{source}"),
         transform: identity_matrix(),
     };
-    let reply = dispatch_assembly_edit(
+    let grounded = bool_field(values, "grounded", false);
+    place_and_maybe_ground(
         state,
         doc_id,
         "Place by Definition",
         METHOD_ASSEMBLY_PLACE_BY_DEFINITION,
         &req,
+        grounded,
     )?;
-    maybe_ground_placed(state, doc_id, values, &reply)?;
     Ok("Placed component by definition".into())
 }
 
-fn maybe_ground_placed(
+fn place_and_maybe_ground<T: serde::Serialize>(
     state: &mut WorkspaceState,
     doc_id: DocumentId,
-    values: &BTreeMap<String, PanelValue>,
-    reply: &str,
+    label: &str,
+    method: &str,
+    req: &T,
+    grounded: bool,
 ) -> Result<(), WorkspaceError> {
-    if !bool_field(values, "grounded", false) {
-        return Ok(());
-    }
-    let res: OccurrenceResult =
-        serde_json::from_str(reply).map_err(|e| WorkspaceError::Codec(e.to_string()))?;
+    let payload = serde_json::to_string(req).map_err(|e| WorkspaceError::Codec(e.to_string()))?;
+    let _ = state.edit_assembly(doc_id, label, |doc| {
+        let reply = AssemblyCommandSlice::dispatch_wire(doc, method, &payload)?;
+        if grounded {
+            ground_placed_in_tx(doc, &reply)?;
+        }
+        Ok(reply)
+    })?;
+    Ok(())
+}
+
+fn ground_placed_in_tx(
+    doc: &mut oblikovati_assembly::AssemblyDocument,
+    reply: &str,
+) -> Result<(), oblikovati_foundation::DomainError> {
+    let res: OccurrenceResult = serde_json::from_str(reply)
+        .map_err(|e| crate::workspace_tool_commit::domain_err("place.ground", e.to_string()))?;
     let args = GroundOccurrenceArgs {
         id: res.occurrence.id,
         grounded: true,
     };
-    let _ = dispatch_assembly_edit(
-        state,
-        doc_id,
-        "Ground Component",
-        METHOD_ASSEMBLY_GROUND,
-        &args,
-    )?;
+    let payload = serde_json::to_string(&args)
+        .map_err(|e| crate::workspace_tool_commit::domain_err("place.ground", e.to_string()))?;
+    let _ = AssemblyCommandSlice::dispatch_wire(doc, METHOD_ASSEMBLY_GROUND, &payload)?;
     Ok(())
 }
 
@@ -160,7 +172,7 @@ fn commit_replace(
     let id = parse_id_field(values, &["occurrence"], "Assembly.Replace")?;
     let document = parse_id_field(
         values,
-        &["replacement", "component", "target"],
+        &["replacement_path", "replacement", "component", "target"],
         "Assembly.Replace",
     )?;
     let args = ReplaceOccurrenceArgs { id, document };

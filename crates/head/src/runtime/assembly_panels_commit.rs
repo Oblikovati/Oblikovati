@@ -20,8 +20,9 @@ use oblikovati_api::{
         METHOD_ASSEMBLY_COPY, METHOD_ASSEMBLY_GROUND, METHOD_ASSEMBLY_MIRROR,
         METHOD_ASSEMBLY_OPTIONS_GET, METHOD_ASSEMBLY_OPTIONS_SET, METHOD_ASSEMBLY_PATTERN_CREATE,
         METHOD_ASSEMBLY_PLACE, METHOD_ASSEMBLY_REPLACE, METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
-        METHOD_ASSEMBLY_TRANSFORM, MirrorComponentsArgs, OccurrenceResult, PlaceOccurrenceArgs,
-        ReplaceOccurrenceArgs, SetAssemblyOptionsArgs, ShrinkwrapCreateArgs,
+        METHOD_ASSEMBLY_TRANSFORM, METHOD_TRANSACTION_ABORT, METHOD_TRANSACTION_BEGIN,
+        METHOD_TRANSACTION_END, MirrorComponentsArgs, OccurrenceResult, PlaceOccurrenceArgs,
+        ReplaceOccurrenceArgs, SetAssemblyOptionsArgs, ShrinkwrapCreateArgs, TransactionBeginArgs,
         TransformOccurrenceArgs,
     },
 };
@@ -87,24 +88,43 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn commit_panel_place(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {
-        let raw = spec_text(spec, "component_path");
-        let document = parse_numeric_id(&raw, "Place Component")?;
+        let document = parse_numeric_id(&spec_text(spec, "component_path"), "Place Component")?;
         let req = PlaceOccurrenceArgs {
             document,
             name: format!("Component:{document}"),
             transform: identity_matrix(),
         };
-        let reply = self.call_assembly_wire(METHOD_ASSEMBLY_PLACE, &req)?;
-        if spec_toggle(spec, "grounded", false) {
-            let placed: OccurrenceResult =
-                serde_json::from_slice(&reply).map_err(|e| e.to_string())?;
-            let g = GroundOccurrenceArgs {
-                id: placed.occurrence.id,
-                grounded: true,
-            };
-            let _ = self.call_assembly_wire(METHOD_ASSEMBLY_GROUND, &g)?;
+        if !spec_toggle(spec, "grounded", false) {
+            return self.send_ok(METHOD_ASSEMBLY_PLACE, &req, "Placed component");
         }
+        self.place_and_ground_atomic(&req)?;
         Ok("Placed component".into())
+    }
+
+    fn place_and_ground_atomic(&mut self, req: &PlaceOccurrenceArgs) -> Result<(), String> {
+        let begin = TransactionBeginArgs {
+            label: "Place Component".into(),
+        };
+        self.call_assembly_wire(METHOD_TRANSACTION_BEGIN, &begin)?;
+        let res = self.place_and_ground_steps(req);
+        let finish_method = if res.is_ok() {
+            METHOD_TRANSACTION_END
+        } else {
+            METHOD_TRANSACTION_ABORT
+        };
+        let finish = self.call_assembly_wire(finish_method, &serde_json::json!({}));
+        res.and(finish.map(|_| ()))
+    }
+
+    fn place_and_ground_steps(&mut self, req: &PlaceOccurrenceArgs) -> Result<(), String> {
+        let reply = self.call_assembly_wire(METHOD_ASSEMBLY_PLACE, req)?;
+        let placed: OccurrenceResult = serde_json::from_slice(&reply).map_err(|e| e.to_string())?;
+        let ground = GroundOccurrenceArgs {
+            id: placed.occurrence.id,
+            grounded: true,
+        };
+        self.call_assembly_wire(METHOD_ASSEMBLY_GROUND, &ground)?;
+        Ok(())
     }
 
     fn commit_panel_constraint(

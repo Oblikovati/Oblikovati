@@ -36,6 +36,7 @@ pub(crate) enum FieldKind {
     Selector(SelectorKind, usize, Option<usize>),
     Quantity(Dimension, &'static str),
     Toggle(bool),
+    Text(&'static str, bool),
 }
 
 /// Declarative panel field blueprint for Assembly tools.
@@ -79,6 +80,19 @@ impl FieldBlueprint {
             id,
             label,
             kind: FieldKind::Toggle(def),
+        }
+    }
+
+    pub(crate) const fn text(
+        id: &'static str,
+        label: &'static str,
+        def: &'static str,
+        required: bool,
+    ) -> Self {
+        Self {
+            id,
+            label,
+            kind: FieldKind::Text(def, required),
         }
     }
 }
@@ -205,6 +219,7 @@ fn build_control(f: FieldBlueprint, v: &BTreeMap<String, PanelValue>) -> PanelCo
         FieldKind::Selector(k, lo, hi) => sel_ctrl(f.id, f.label, k, (lo, hi), v),
         FieldKind::Quantity(d, e) => qty_ctrl(f.id, f.label, d, e, v),
         FieldKind::Toggle(d) => toggle_ctrl(f.id, f.label, d, v),
+        FieldKind::Text(d, req) => text_ctrl(f.id, f.label, d, req, v),
     }
 }
 
@@ -263,6 +278,25 @@ fn toggle_ctrl(
         id: id.into(),
         label: label.into(),
         checked,
+    }
+}
+
+fn text_ctrl(
+    id: &str,
+    label: &str,
+    default_value: &str,
+    required: bool,
+    values: &BTreeMap<String, PanelValue>,
+) -> PanelControlSpec {
+    let value = match values.get(id) {
+        Some(PanelValue::Text(text)) => text.clone(),
+        _ => default_value.into(),
+    };
+    PanelControlSpec::TextInput {
+        id: id.into(),
+        label: label.into(),
+        value,
+        required,
     }
 }
 

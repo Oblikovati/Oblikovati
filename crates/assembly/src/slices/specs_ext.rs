@@ -3,7 +3,7 @@
 
 use super::{
     OCC_SECTIONS, TRANSFORM_SECTIONS,
-    spec::{AssemblySliceMeta, AssemblySliceSpec},
+    spec::{AssemblySliceMeta, AssemblySliceSpec, FieldBlueprint, SectionBlueprint},
 };
 use oblikovati_api::{
     types::SMALL_ICON_BUTTON,
@@ -12,7 +12,16 @@ use oblikovati_api::{
         METHOD_ASSEMBLY_TRANSFORM,
     },
 };
-use oblikovati_command_core::WireEndpoint;
+use oblikovati_command_core::{SelectorKind, WireEndpoint};
+
+const REPLACE_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
+    id: "occurrence",
+    title: "Occurrence",
+    fields: &[
+        FieldBlueprint::selector("occurrence", "Occurrence", SelectorKind::Body, 1, Some(1)),
+        FieldBlueprint::text("replacement_path", "Replacement Component", "", true),
+    ],
+}];
 
 pub(super) const REMOVE_SPEC: AssemblySliceSpec = AssemblySliceSpec {
     meta: AssemblySliceMeta {
@@ -58,7 +67,7 @@ pub(super) const REPLACE_SPEC: AssemblySliceSpec = AssemblySliceSpec {
             "Replace occurrence component",
         )],
     },
-    sections: OCC_SECTIONS,
+    sections: REPLACE_SECTIONS,
     primary_quantity_id: None,
 };
 

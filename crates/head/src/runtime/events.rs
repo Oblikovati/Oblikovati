@@ -284,6 +284,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         field_id: &str,
         value: oblikovati_command_core::PanelValue,
     ) {
+        if self.apply_sliceless_assembly_field_change(field_id, &value) {
+            return;
+        }
         let res = self.workspace.edit_active_tool_field(field_id, value);
         if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
             self.shell.update_property_panel(spec);
@@ -296,6 +299,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         } else if !res.prompt.is_empty() {
             self.status_message = res.prompt;
         }
+    }
+
+    fn apply_sliceless_assembly_field_change(
+        &mut self,
+        field_id: &str,
+        value: &oblikovati_command_core::PanelValue,
+    ) -> bool {
+        if self.assembly_viewport.active_panel().is_none()
+            || self.workspace.repl().active_tool().is_some()
+        {
+            return false;
+        }
+        if self
+            .shell
+            .property_panel_mut()
+            .edit_field(field_id, value.clone())
+            .is_none()
+        {
+            self.status_message = format!("unknown assembly panel field {field_id:?}");
+        }
+        true
     }
 
     fn commit_panel_tool(&mut self, keep_open: bool) {
