@@ -74,6 +74,13 @@ impl BddWorld {
     }
 
     /// Locate accessible widget `query` and move the OS pointer over its center without clicking.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::BddWorld;
+    /// let mut world = BddWorld::new();
+    /// let _node = world.hover_widget("Coincident");
+    /// ```
     pub fn hover_widget(&mut self, query: &str) -> Result<A11yNode, String> {
         self.perform_widget_action(query, PointerAction::Hover)
     }
@@ -115,6 +122,13 @@ impl BddWorld {
     }
 
     /// Locate accessible widget matching `query` and `role`, and left-click its center.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::BddWorld;
+    /// let mut world = BddWorld::new();
+    /// let _node = world.click_widget_with_role("Cartesian", "check box");
+    /// ```
     pub fn click_widget_with_role(&mut self, query: &str, role: &str) -> Result<A11yNode, String> {
         let deadline = std::time::Instant::now() + std::time::Duration::from_millis(450);
         let node = loop {

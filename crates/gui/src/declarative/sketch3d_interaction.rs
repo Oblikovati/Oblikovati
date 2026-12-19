@@ -46,6 +46,13 @@ pub struct Sketch3DTriadDrag {
 
 impl Sketch3DTriadDrag {
     /// Return the constrained 3D displacement vector from drag origin to current cursor point.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::{Sketch3DTriadAxis, Sketch3DTriadDrag};
+    /// let drag = Sketch3DTriadDrag { axis: Sketch3DTriadAxis::Z, origin: [0.0; 3], current: [1.0, 2.0, 3.0], active: true };
+    /// assert_eq!(drag.delta(), [0.0, 0.0, 3.0]);
+    /// ```
     pub fn delta(&self) -> [f64; 3] {
         let raw = [
             self.current[0] - self.origin[0],
@@ -89,6 +96,14 @@ pub struct Sketch3DPanelInteraction {
 
 impl Sketch3DPanelInteraction {
     /// Activate a declarative 3D Sketch panel (`state.activate(Sketch3DPanelKind::Line)`).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::{Sketch3DPanelInteraction, Sketch3DPanelKind};
+    /// let mut state = Sketch3DPanelInteraction::default();
+    /// state.activate(Sketch3DPanelKind::Line);
+    /// assert_eq!(state.active_panel(), Some(Sketch3DPanelKind::Line));
+    /// ```
     pub fn activate(&mut self, kind: Sketch3DPanelKind) {
         self.active_panel = Some(kind);
         self.picks.clear();
@@ -97,6 +112,15 @@ impl Sketch3DPanelInteraction {
     }
 
     /// Clear any active 3D Sketch panel and return whether one was active (`state.cancel()`).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::{Sketch3DPanelInteraction, Sketch3DPanelKind};
+    /// let mut state = Sketch3DPanelInteraction::default();
+    /// state.activate(Sketch3DPanelKind::Line);
+    /// assert!(state.cancel());
+    /// assert!(!state.cancel());
+    /// ```
     pub fn cancel(&mut self) -> bool {
         self.picks.clear();
         self.fields.clear();
@@ -105,16 +129,41 @@ impl Sketch3DPanelInteraction {
     }
 
     /// Record a property-panel field edit (`state.set_field("radius", "10 mm".into())`).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::{Sketch3DPanelInteraction, Sketch3DPanelKind};
+    /// let mut state = Sketch3DPanelInteraction::default();
+    /// state.activate(Sketch3DPanelKind::Line);
+    /// state.set_field("radius", "10 mm".into());
+    /// assert_eq!(state.field("radius"), Some("10 mm"));
+    /// ```
     pub fn set_field(&mut self, field_id: &str, value: String) {
         self.fields.insert(field_id.to_owned(), value);
     }
 
     /// Read a recorded property-panel field value, if any (`state.field("radius")`).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::{Sketch3DPanelInteraction};
+    /// let state = Sketch3DPanelInteraction::default();
+    /// assert_eq!(state.field("radius"), None);
+    /// ```
     pub fn field(&self, field_id: &str) -> Option<&str> {
         self.fields.get(field_id).map(String::as_str)
     }
 
     /// Route a 3D viewport entity/point pick into the active 3D Sketch tool.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::{Sketch3DPanelInteraction, Sketch3DPanelKind};
+    /// let mut state = Sketch3DPanelInteraction::default();
+    /// state.activate(Sketch3DPanelKind::Line);
+    /// assert!(state.handle_viewport_pick("line:1", [1.0, 0.0, 0.0]).is_some());
+    /// assert_eq!(state.picks().len(), 1);
+    /// ```
     pub fn handle_viewport_pick(
         &mut self,
         entity: &str,
@@ -131,6 +180,14 @@ impl Sketch3DPanelInteraction {
     }
 
     /// Begin a 3D Triad drag along `axis` starting from `origin`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::{Sketch3DPanelInteraction, Sketch3DPanelKind, Sketch3DTriadAxis};
+    /// let mut state = Sketch3DPanelInteraction::default();
+    /// state.activate(Sketch3DPanelKind::Line);
+    /// assert!(state.begin_triad_drag(Sketch3DTriadAxis::X, [0.0; 3]));
+    /// ```
     pub fn begin_triad_drag(&mut self, axis: Sketch3DTriadAxis, origin: [f64; 3]) -> bool {
         if self.active_panel.is_none() {
             return false;
@@ -145,6 +202,15 @@ impl Sketch3DPanelInteraction {
     }
 
     /// Update the active 3D Triad drag cursor position and emit its constrained delta.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::{Sketch3DPanelInteraction, Sketch3DPanelKind, Sketch3DTriadAxis};
+    /// let mut state = Sketch3DPanelInteraction::default();
+    /// state.activate(Sketch3DPanelKind::Line);
+    /// state.begin_triad_drag(Sketch3DTriadAxis::X, [0.0; 3]);
+    /// assert!(state.update_triad_drag([2.0, 5.0, 0.0]).is_some());
+    /// ```
     pub fn update_triad_drag(&mut self, point: [f64; 3]) -> Option<Sketch3DViewportAction> {
         let kind = self.active_panel?;
         let drag = self.triad.as_mut().filter(|d| d.active)?;
@@ -157,6 +223,16 @@ impl Sketch3DPanelInteraction {
     }
 
     /// Finish the active 3D Triad drag and return its final constrained delta.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::{Sketch3DPanelInteraction, Sketch3DPanelKind, Sketch3DTriadAxis};
+    /// let mut state = Sketch3DPanelInteraction::default();
+    /// state.activate(Sketch3DPanelKind::Line);
+    /// state.begin_triad_drag(Sketch3DTriadAxis::X, [0.0; 3]);
+    /// state.update_triad_drag([2.0, 5.0, 0.0]);
+    /// assert_eq!(state.end_triad_drag(), Some([2.0, 0.0, 0.0]));
+    /// ```
     pub fn end_triad_drag(&mut self) -> Option<[f64; 3]> {
         let drag = self.triad.as_mut().filter(|d| d.active)?;
         drag.active = false;
@@ -164,6 +240,15 @@ impl Sketch3DPanelInteraction {
     }
 
     /// Commit the active 3D Sketch panel (`keep_open == true` for `Apply`, `false` for `OK`).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::{Sketch3DPanelInteraction, Sketch3DPanelKind};
+    /// let mut state = Sketch3DPanelInteraction::default();
+    /// state.activate(Sketch3DPanelKind::Line);
+    /// assert!(state.commit(false).is_some());
+    /// assert_eq!(state.active_panel(), None);
+    /// ```
     pub fn commit(&mut self, keep_open: bool) -> Option<Sketch3DViewportAction> {
         let kind = self.active_panel?;
         let picks = std::mem::take(&mut self.picks);
@@ -180,21 +265,51 @@ impl Sketch3DPanelInteraction {
     }
 
     /// Return the currently active 3D Sketch panel, if any (`state.active_panel()`).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::{Sketch3DPanelInteraction};
+    /// let state = Sketch3DPanelInteraction::default();
+    /// assert_eq!(state.active_panel(), None);
+    /// ```
     pub fn active_panel(&self) -> Option<Sketch3DPanelKind> {
         self.active_panel
     }
 
     /// Return the status-bar prompt for the active 3D Sketch panel (`state.active_prompt()`).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::{Sketch3DPanelInteraction, Sketch3DPanelKind};
+    /// let mut state = Sketch3DPanelInteraction::default();
+    /// state.activate(Sketch3DPanelKind::Line);
+    /// assert_eq!(state.active_prompt(), Some(Sketch3DPanelKind::Line.prompt()));
+    /// ```
     pub fn active_prompt(&self) -> Option<&'static str> {
         self.active_panel.map(Sketch3DPanelKind::prompt)
     }
 
     /// Borrow the active or most recent 3D Triad drag state, if any.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::{Sketch3DPanelInteraction, Sketch3DPanelKind};
+    /// let mut state = Sketch3DPanelInteraction::default();
+    /// state.activate(Sketch3DPanelKind::Line);
+    /// assert!(state.triad_drag().is_none());
+    /// ```
     pub fn triad_drag(&self) -> Option<&Sketch3DTriadDrag> {
         self.triad.as_ref()
     }
 
     /// Borrow the accumulated viewport picks for the active 3D Sketch panel.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::{Sketch3DPanelInteraction};
+    /// let state = Sketch3DPanelInteraction::default();
+    /// assert!(state.picks().is_empty());
+    /// ```
     pub fn picks(&self) -> &[([f64; 3], String)] {
         &self.picks
     }

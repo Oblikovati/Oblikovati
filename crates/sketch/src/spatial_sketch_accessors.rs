@@ -41,6 +41,11 @@ impl SpatialSketch {
     }
 
     /// Return `true` when this 3D sketch is currently in active edit mode.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) -> bool { s.editing() }
+    /// ```
     pub fn editing(&self) -> bool {
         self.extended.display.editing
     }
@@ -57,6 +62,11 @@ impl SpatialSketch {
     }
 
     /// Return whether dimensions are visible for this 3D sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) -> bool { s.dimensions_visible() }
+    /// ```
     pub fn dimensions_visible(&self) -> bool {
         self.extended.display.dimensions_visible
     }
@@ -73,6 +83,11 @@ impl SpatialSketch {
     }
 
     /// Return the display color override string for this 3D sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) -> &str { s.color() }
+    /// ```
     pub fn color(&self) -> &str {
         &self.extended.display.color
     }
@@ -89,6 +104,11 @@ impl SpatialSketch {
     }
 
     /// Return whether automatic solver updates are deferred for this 3D sketch.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn f(s: &oblikovati_sketch::Sketch3D) -> bool { s.defer_updates() }
+    /// ```
     pub fn defer_updates(&self) -> bool {
         self.extended.display.defer_updates
     }

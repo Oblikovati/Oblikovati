@@ -122,6 +122,13 @@ fn function_key_keysym(lower: &str) -> Result<u32, String> {
 
 impl NativeOsInput {
     /// Move the OS pointer to screen coordinates `[x, y]` through X11 XTest without clicking.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd::{InputProvenanceLedger, NativeOsInput};
+    /// let mut ledger = InputProvenanceLedger::new(true);
+    /// let _ = NativeOsInput::x11_hover(&mut ledger, [100, 100]);
+    /// ```
     #[cfg(target_os = "linux")]
     pub fn x11_hover(ledger: &mut InputProvenanceLedger, position: [i16; 2]) -> Result<(), String> {
         use x11rb::connection::Connection;
