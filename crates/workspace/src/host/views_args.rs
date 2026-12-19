@@ -37,7 +37,7 @@ pub(super) fn checked_view_index(
     index: i64,
     method: &str,
 ) -> Result<usize, Error> {
-    let count = ws.view_studio.view_names.get(&doc_id).map_or(0, Vec::len);
+    let count = ws.view_tabs.view_names.get(&doc_id).map_or(0, Vec::len);
     let idx = usize::try_from(index).map_err(|_| view_index_err(method, index, count))?;
     if idx >= count {
         return Err(view_index_err(method, index, count));

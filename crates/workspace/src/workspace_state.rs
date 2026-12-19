@@ -82,7 +82,8 @@ pub(crate) struct WorkspaceState {
     pub(crate) producer_digest_provider: Option<ProducerDigestProvider>,
     pub(crate) pending_sketch_moves: BTreeMap<String, PendingSketchMovePlan>,
     pub(crate) next_move_token: u64,
-    pub(crate) view_studio: crate::host::views_selection::WorkspaceViewStudioState,
+    pub(crate) view_tabs: crate::host::views_selection::WorkspaceViewTabsState,
+    pub(crate) studio_lighting: crate::host::studio_lighting::StudioLightingState,
 }
 
 impl WorkspaceState {
@@ -110,7 +111,8 @@ impl WorkspaceState {
             producer_digest_provider: None,
             pending_sketch_moves: BTreeMap::new(),
             next_move_token: 0,
-            view_studio: Default::default(),
+            view_tabs: Default::default(),
+            studio_lighting: Default::default(),
         };
         state.sync_catalog_state();
         state
