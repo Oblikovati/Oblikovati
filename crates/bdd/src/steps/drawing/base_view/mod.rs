@@ -116,8 +116,7 @@ pub(super) fn dismiss_stale_base_modals(world: &mut BddWorld) {
     }
 }
 
-pub(in crate::steps::drawing) fn click_last_widget(world: &mut BddWorld, query: &str) {
-    let _ = wait_for_widget(world, query);
+pub(super) fn click_last_widget(world: &mut BddWorld, query: &str) {
     let nodes = world.query_widgets().expect("query widgets");
     let target = nodes
         .into_iter()

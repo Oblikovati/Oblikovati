@@ -172,7 +172,13 @@ fn then_ok_is_enabled(world: &mut BddWorld) {
 
 #[when("I choose Cancel")]
 fn when_choose_cancel(world: &mut BddWorld) {
-    super::base_view::click_last_widget(world, "Cancel");
+    // The assembly area shares this step text; Cucumber binds one function (#4302).
+    if !crate::steps::assembly::shared_dialog::active_document_is_drawing(world) {
+        return crate::steps::assembly::shared_dialog::choose_assembly_dialog_button(
+            world, "Cancel",
+        );
+    }
+    let _ = click_widget_live(world, "Cancel");
 }
 
 #[then("Cancel is enabled")]

@@ -360,11 +360,11 @@ fn then_no_closed_profile_message(world: &mut BddWorld) {
 
 #[when("I acknowledge the message")]
 fn when_acknowledge_message(world: &mut BddWorld) {
-    if has_crop_notice_dialog(world) {
-        dismiss_crop_notice_if_open(world);
-    } else if world.find_widget("OK").is_ok() {
-        super::base_view::click_last_widget(world, "OK");
+    // The assembly area shares this step text; Cucumber binds one function (#4302).
+    if !crate::steps::assembly::shared_dialog::active_document_is_drawing(world) {
+        return crate::steps::assembly::shared_dialog::acknowledge_assembly_notice(world);
     }
+    dismiss_crop_notice_if_open(world);
 }
 
 #[then("the drawing remains visible")]
