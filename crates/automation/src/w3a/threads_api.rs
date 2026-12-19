@@ -182,42 +182,17 @@ pub(super) fn dispatch(method: &str, request: &[u8]) -> Result<Vec<u8>, Error> {
 }
 
 fn table_query(args: ThreadTableQueryArgs) -> Result<Vec<u8>, Error> {
+    if is_jis_pipe_query(&args) {
+        return jis_pipe_table_query(&args);
+    }
     let mut out = ThreadTableQueryResult {
         thread_types: Some(vec!["ISO".into(), "ANSI".into(), "JIS".into()]),
         nominal_sizes: None,
         designations: None,
         classes: None,
     };
-    if args.thread_type.eq_ignore_ascii_case("JIS Pipe Threads")
-        || args.thread_type.eq_ignore_ascii_case("JIS Pipe")
-    {
-        return jis_pipe_table_query(&args);
-    }
-    if args.thread_type.eq_ignore_ascii_case("JIS")
-        && JIS_PIPE_SIZES.iter().any(|p| p.size == args.nominal_size)
-    {
-        return jis_pipe_table_query(&args);
-    }
     if !args.thread_type.is_empty() {
-        let sizes = sizes_for_standard(&args.thread_type)?;
-        out.nominal_sizes = Some(sizes.iter().map(|s| s.name.to_string()).collect());
-        if !args.nominal_size.is_empty() {
-            let entry = sizes
-                .iter()
-                .find(|s| s.name == args.nominal_size)
-                .ok_or_else(|| {
-                    Error(format!(
-                        "thread: {} has no size {:?}",
-                        args.thread_type, args.nominal_size
-                    ))
-                })?;
-            let designations: Vec<String> = entry
-                .pitches
-                .iter()
-                .map(|&p| format_designation(entry, p))
-                .collect();
-            out.designations = Some(designations);
-        }
+        fill_standard_sizes(&args, &mut out)?;
     }
     if !args.designation.is_empty() {
         let parsed = parse_designation(&args.designation)?;
@@ -246,6 +221,47 @@ fn resolve(args: ResolveThreadArgs) -> Result<Vec<u8>, Error> {
         pitch_diameter: spec.pitch_diameter,
         tap_drill_diameter: spec.tap_drill_diameter,
     })
+}
+
+/// A JIS query names the pipe family, or the plain JIS family with a pipe nominal size.
+fn is_jis_pipe_query(args: &ThreadTableQueryArgs) -> bool {
+    let kind = args.thread_type.as_str();
+    kind.eq_ignore_ascii_case("JIS Pipe Threads")
+        || kind.eq_ignore_ascii_case("JIS Pipe")
+        || (kind.eq_ignore_ascii_case("JIS")
+            && JIS_PIPE_SIZES.iter().any(|p| p.size == args.nominal_size))
+}
+
+fn fill_standard_sizes(
+    args: &ThreadTableQueryArgs,
+    out: &mut ThreadTableQueryResult,
+) -> Result<(), Error> {
+    let sizes = sizes_for_standard(&args.thread_type)?;
+    out.nominal_sizes = Some(sizes.iter().map(|s| s.name.to_string()).collect());
+    if !args.nominal_size.is_empty() {
+        out.designations = Some(size_designations(sizes, args)?);
+    }
+    Ok(())
+}
+
+fn size_designations(
+    sizes: &[ThreadSizeEntry],
+    args: &ThreadTableQueryArgs,
+) -> Result<Vec<String>, Error> {
+    let entry = sizes
+        .iter()
+        .find(|s| s.name == args.nominal_size)
+        .ok_or_else(|| {
+            Error(format!(
+                "thread: {} has no size {:?}",
+                args.thread_type, args.nominal_size
+            ))
+        })?;
+    Ok(entry
+        .pitches
+        .iter()
+        .map(|&p| format_designation(entry, p))
+        .collect())
 }
 
 fn jis_pipe_table_query(args: &ThreadTableQueryArgs) -> Result<Vec<u8>, Error> {
@@ -313,13 +329,18 @@ struct ParsedThread {
     tap_drill_diameter: f64,
 }
 
-fn parse_designation(raw: &str) -> Result<ParsedThread, Error> {
-    let mut right_handed = true;
-    let mut body = raw.trim();
-    if body.len() >= 3 && body[body.len() - 3..].eq_ignore_ascii_case("-LH") {
-        right_handed = false;
-        body = &body[..body.len() - 3];
+/// Split a trailing `-LH` hand suffix from a designation: `("M8x1.25", false)` for `M8x1.25-LH`.
+fn split_thread_hand(raw: &str) -> (&str, bool) {
+    let body = raw.trim();
+    let cut = body.len().saturating_sub(3);
+    match body.get(cut..) {
+        Some(tail) if body.len() >= 3 && tail.eq_ignore_ascii_case("-LH") => (&body[..cut], false),
+        _ => (body, true),
     }
+}
+
+fn parse_designation(raw: &str) -> Result<ParsedThread, Error> {
+    let (body, right_handed) = split_thread_hand(raw);
     if body.is_empty() {
         return Err(Error("thread: empty designation".into()));
     }
