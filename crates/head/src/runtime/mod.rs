@@ -12,12 +12,14 @@ mod assembly_constraint_requests;
 mod assembly_panels;
 mod assembly_panels_commit;
 mod assembly_panels_helpers;
+mod builtin_commands;
 pub mod display_host;
 mod document_camera;
 mod drawing_canvas;
 pub use drawing_canvas::DrawingViewEditTarget;
 mod events;
 mod express_producer;
+mod gui_documents;
 pub mod input_routing;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos_accessibility;
