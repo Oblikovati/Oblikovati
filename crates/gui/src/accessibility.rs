@@ -131,7 +131,6 @@ pub(crate) fn record_drawn_text(text: &str, min: [f32; 2], size: [f32; 2]) {
         [min[0], min[1], min[0] + size[0], min[1] + size[1]],
         true,
         false,
-        None,
     );
 }
 
