@@ -30,16 +30,21 @@ fn workspace_bounds(world: &BddWorld) -> [f32; 4] {
     });
     let top = find_bounds(&nodes, |n| n.name == "Ribbon")
         .map_or(f32::from(wy) + DEFAULT_RIBBON_H, |b| f32::from(b[1] + b[3]));
-    let model_w = (f32::from(ww) * 0.25)
-        .clamp(260.0, 480.0)
-        .min(f32::from(ww) * 0.45);
-    let left = find_bounds(&nodes, |n| n.name == "Model" && n.role.contains("panel"))
-        .map_or(f32::from(wx) + model_w, |b| f32::from(b[0] + b[2]));
+    let left = model_browser_right(&nodes, wx, ww);
     let bottom = find_bounds(&nodes, |n| n.role == "status bar")
         .map_or(f32::from(wy + wh) - DEFAULT_STATUS_TAB_H, |b| {
             f32::from(b[1]) - 24.0
         });
     [left, top, f32::from(wx + ww), bottom]
+}
+
+/// Right edge of the Model browser panel, or its default docked width when not exposed.
+fn model_browser_right(nodes: &[crate::a11y::A11yNode], wx: i16, ww: i16) -> f32 {
+    let model_w = (f32::from(ww) * 0.25)
+        .clamp(260.0, 480.0)
+        .min(f32::from(ww) * 0.45);
+    find_bounds(nodes, |n| n.name == "Model" && n.role.contains("panel"))
+        .map_or(f32::from(wx) + model_w, |b| f32::from(b[0] + b[2]))
 }
 
 /// Compute `(min_px, max_px, dims_mm)` from the rendered `"Drawing Sheet Canvas"` AccessKit node
@@ -58,6 +63,11 @@ fn sheet_screen_rect(world: &BddWorld) -> ([f32; 2], [f32; 2], [f64; 2]) {
         ];
         return (min_px, max_px, dims);
     }
+    fallback_sheet_rect(world, dims)
+}
+
+/// Sheet rectangle letterboxed into the workspace, used only before the canvas node exists.
+fn fallback_sheet_rect(world: &BddWorld, dims: [f64; 2]) -> ([f32; 2], [f32; 2], [f64; 2]) {
     let [left, top, right, bottom] = workspace_bounds(world);
     let ratio = dims[0] / dims[1];
     let avail_w = (right - left - 2.0 * SHEET_MARGIN_PX).max(1.0);

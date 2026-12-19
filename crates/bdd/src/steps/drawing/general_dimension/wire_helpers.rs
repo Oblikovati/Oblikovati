@@ -120,14 +120,20 @@ pub(super) fn click_edge_twice(world: &mut BddWorld, pos: [i16; 2]) {
     std::thread::sleep(std::time::Duration::from_millis(60));
 }
 
-pub(super) fn place_linear_dim_wire(world: &mut BddWorld, dim_type: &str, name: &str) {
-    let view = active_view(world);
-    record_wire(world, "drawingDimensions.addLinear");
-    let (x1, y1, x2, y2, offset_mm) = if dim_type == "vertical" {
+/// Sheet endpoints `(x1, y1, x2, y2)` and offset of the fixture edge a linear dimension measures:
+/// the right vertical edge for `vertical`, the bottom edge otherwise.
+fn linear_dim_fixture_points(dim_type: &str) -> (f64, f64, f64, f64, f64) {
+    if dim_type == "vertical" {
         (145.0, 105.0, 145.0, 135.0, 20.0)
     } else {
         (100.0, 85.0, 140.0, 85.0, -30.0)
-    };
+    }
+}
+
+pub(super) fn place_linear_dim_wire(world: &mut BddWorld, dim_type: &str, name: &str) {
+    let view = active_view(world);
+    record_wire(world, "drawingDimensions.addLinear");
+    let (x1, y1, x2, y2, offset_mm) = linear_dim_fixture_points(dim_type);
     world
         .client()
         .expect("wire client")
