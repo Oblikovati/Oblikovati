@@ -201,15 +201,40 @@ fn select_silhouette_body<'a>(
     host: &'a SpatialHostContext,
     face_refs: &[String],
 ) -> Result<&'a SpatialBodyInput, Error> {
-    let target = face_refs.first().map(String::as_str).unwrap_or("");
     if host.bodies.is_empty() {
         return Err(Error(format!(
-            "sketch3d.addSurfaceCurve: silhouette body ref {target:?} unavailable (part has 0 evaluated solid bodies)"
+            "sketch3d.addSurfaceCurve: silhouette body refs {face_refs:?} unavailable (part has 0 evaluated solid bodies)"
         )));
     }
-    if target.is_empty() {
+    let non_empty: Vec<&str> = face_refs
+        .iter()
+        .map(String::as_str)
+        .filter(|s| !s.is_empty())
+        .collect();
+    if non_empty.is_empty() {
         return Ok(&host.bodies[0]);
     }
+    resolve_silhouette_body_refs(host, &non_empty)
+}
+
+fn resolve_silhouette_body_refs<'a>(
+    host: &'a SpatialHostContext,
+    refs: &[&str],
+) -> Result<&'a SpatialBodyInput, Error> {
+    let mut matched: Option<&'a SpatialBodyInput> = None;
+    for target in refs {
+        let body = find_silhouette_body(host, target)?;
+        if matched.is_none() || !target.starts_with("face:") {
+            matched = Some(body);
+        }
+    }
+    Ok(matched.unwrap_or(&host.bodies[0]))
+}
+
+fn find_silhouette_body<'a>(
+    host: &'a SpatialHostContext,
+    target: &str,
+) -> Result<&'a SpatialBodyInput, Error> {
     host.bodies
         .iter()
         .find(|b| b.name.eq_ignore_ascii_case(target))

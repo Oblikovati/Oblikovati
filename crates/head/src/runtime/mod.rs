@@ -110,6 +110,7 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     assembly_viewport: oblikovati_gui::AssemblyViewportInteraction,
     drawing_canvas: oblikovati_gui::DrawingCanvasInteraction,
     sketch3d_panels: oblikovati_gui::Sketch3DPanelInteraction,
+    sketch3d_selector_explicit: bool,
     last_drawing_click: Option<([i32; 2], std::time::Instant)>,
     accessible_widgets: Vec<oblikovati_gui::GuiAccessibleWidget>,
     producer_digest: express_producer::SharedProducerDigest,
@@ -176,6 +177,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             assembly_viewport: oblikovati_gui::AssemblyViewportInteraction::default(),
             drawing_canvas: oblikovati_gui::DrawingCanvasInteraction::default(),
             sketch3d_panels: oblikovati_gui::Sketch3DPanelInteraction::default(),
+            sketch3d_selector_explicit: false,
             last_drawing_click: None,
             accessible_widgets: Vec::new(),
             producer_digest,
@@ -236,6 +238,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             drop(self.assembly_viewport.cancel());
         }
         self.sketch3d_panels.cancel();
+        self.sketch3d_selector_explicit = false;
         if escape_repl {
             drop(self.workspace.escape_command_line());
         }
@@ -272,7 +275,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.open_assembly_panel(kind, ToolLaunchMode::Create);
             return Ok(true);
         }
-        if let Some(kind) = oblikovati_gui::Sketch3DPanelKind::from_command_id(command_id) {
+        if let Some(kind) = self.resolve_sketch3d_panel_kind(command_id) {
             self.open_sketch3d_panel(kind, ToolLaunchMode::Create);
             return Ok(true);
         }
