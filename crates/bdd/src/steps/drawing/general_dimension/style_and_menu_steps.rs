@@ -2,12 +2,16 @@
 //! Black-box Cucumber step definitions for placed dimension menus, arrowheads, Move Dimension, Linear Sum, and Rotated.
 
 use super::wire_helpers::{
-    LINEAR_DIM_TEXT_MM, click_checkbox_live, click_dialog_button, click_edge_twice,
-    double_click_until_dialog, pick_edge_screen, place_linear_dim_wire, select_combo_option,
-    view_center_screen,
+    LINEAR_DIM_TEXT_MM, choose_model_in_open_dialog, click_checkbox_live, click_edge_twice,
+    confirm_drawing_view_and_wait, double_click_until_dialog, pick_edge_screen,
+    place_linear_dim_wire, select_combo_option, view_center_screen,
 };
-use crate::steps::drawing::helpers::{
-    click_menu_item_live, click_until_widget, right_click_until_widget, sheet_mm_to_screen,
+use crate::steps::drawing::{
+    helpers::{
+        click_menu_item_live, click_until_widget, click_widget_until_any_widget,
+        right_click_until_widget, sheet_mm_to_screen,
+    },
+    state_polling::poll_state,
 };
 use crate::{
     steps::drawing::helpers::{
@@ -145,22 +149,17 @@ fn given_place_horizontal_on_first_view(world: &mut BddWorld) {
 )]
 fn given_place_second_unrelated_view(world: &mut BddWorld) {
     ensure_drawing_document(world);
+    let min_views = list_views(world).len().max(1) + 1;
     let path = world
         .copy_pinned_fixture(FILLET_FIXTURE)
         .expect("copy fillet fixture")
         .to_string_lossy()
         .into_owned();
     open_ribbon_tab(world, "Place Views");
-    let _ = click_widget_live(world, "Base");
-    let _ = wait_for_widget(world, "Drawing View");
-    let _ = click_widget_live(world, "Browse...");
-    let _ = wait_for_widget(world, "Open Model");
-    world.type_text(&path).expect("type fillet fixture path");
-    click_dialog_button(world, "Open");
-    assert_widget_absent(world, "Open Model");
-    click_dialog_button(world, "OK");
-    assert_widget_absent(world, "Drawing View");
-    refresh_drawing_state(world);
+    let _ = click_widget_until_any_widget(world, "Base", &["Drawing View"]);
+    let _ = click_widget_until_any_widget(world, "Browse...", &["Open Model"]);
+    choose_model_in_open_dialog(world, &path);
+    confirm_drawing_view_and_wait(world, min_views);
 }
 
 #[given("a linear dimension is placed in a drawing view")]
@@ -174,7 +173,7 @@ fn given_linear_placed_in_view(world: &mut BddWorld) {
 
 #[given("another view cannot provide valid attachment points for that dimension")]
 fn given_another_view_incompatible(world: &mut BddWorld) {
-    let views = list_views(world);
+    let views = poll_state(world, list_views, |v| v.len() >= 2);
     assert!(
         views.len() >= 2,
         "expected second unrelated view on sheet, got {}",

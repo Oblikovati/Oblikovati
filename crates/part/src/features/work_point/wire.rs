@@ -6,7 +6,7 @@ use crate::{
     eval::{EvaluatedPart, PartEvaluationService},
     feature::{FeatureId, part::PartFeatureDefinition, work_geometry::DatumLength},
     features::wire_helpers::{
-        json_str_list, point_ref, scalar, scalar_f64_at, vec3_from, wire_err,
+        dto::json_selector_str, point_ref, scalar, scalar_f64_at, vec3_from, wire_err,
     },
 };
 use oblikovati_api::{
@@ -105,7 +105,7 @@ fn apply_point_scalars(
 pub(crate) fn edit_at_reference(
     _doc: &mut PartDocument,
     _eval: &mut PartEvaluationService,
-    _def: &PartFeatureDefinition,
+    def: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let args = req
@@ -113,12 +113,17 @@ pub(crate) fn edit_at_reference(
         .0
         .as_ref()
         .filter(|v| !v.is_null())
-        .ok_or_else(|| wire_err("edit workPoint", "args with refs [pointRef]"))?;
-    let refs = json_str_list(args, "refs")?;
-    let [r] = refs.as_slice() else {
-        return Err(wire_err("edit workPoint", "1 point ref"));
-    };
-    Ok(PartFeatureDefinition::PointAtReference(point_ref(r)?))
+        .ok_or_else(|| wire_err("edit workPoint", "args with refs or reference"))?;
+    if let Some(r) = json_selector_str(args, "refs")?.or(json_selector_str(args, "reference")?) {
+        return Ok(PartFeatureDefinition::PointAtReference(point_ref(r)?));
+    }
+    if args.get("mode").is_some() {
+        return Ok(def.clone());
+    }
+    Err(wire_err(
+        "edit workPoint",
+        format!("refs or reference, got {args}"),
+    ))
 }
 
 fn parse_point_def(req: &CreateWorkPointArgs) -> Result<PartFeatureDefinition, DomainError> {

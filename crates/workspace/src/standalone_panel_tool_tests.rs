@@ -74,25 +74,57 @@ fn standalone_tool_edits_merge_defaults_reject_unknown_fields_and_cancel() {
     assert!(ws.state.repl.active_tool().is_none());
 }
 
-fn qty_panel(val: f64, dim: oblikovati_foundation::Dimension) -> PanelValue {
-    PanelValue::Quantity(oblikovati_foundation::Quantity::new(val, dim))
-}
-
 #[test]
 fn expr_value_preserves_canonical_units_for_quantity_values() {
     use crate::standalone_panel_tool::expr_value;
-    use oblikovati_foundation::Dimension::{Angle, Length, Unitless};
-    let cases = [
-        ("dist", qty_panel(2.5, Length), "2.5 cm"),
-        ("ang", qty_panel(1.5, Angle), "1.5 rad"),
-        ("cnt", qty_panel(6.0, Unitless), "6"),
-        ("raw", PanelValue::Expression("12 mm".into()), "12 mm"),
+    use oblikovati_foundation::{Dimension as D, Quantity as Q};
+    let pairs = [
+        ("dist", PanelValue::Quantity(Q::new(2.5, D::Length))),
+        ("ang", PanelValue::Quantity(Q::new(1.5, D::Angle))),
+        ("cnt", PanelValue::Quantity(Q::new(6.0, D::Unitless))),
+        ("raw", PanelValue::Expression("12 mm".into())),
     ];
-    let map: std::collections::BTreeMap<String, PanelValue> = cases
-        .iter()
-        .map(|(k, v, _)| ((*k).into(), v.clone()))
-        .collect();
-    for (k, _, want) in cases {
-        assert_eq!(expr_value(&map, k).as_deref(), Some(want));
+    let map: std::collections::BTreeMap<String, PanelValue> =
+        pairs.into_iter().map(|(k, v)| (k.into(), v)).collect();
+    assert_eq!(expr_value(&map, "dist").as_deref(), Some("2.5 cm"));
+    assert_eq!(expr_value(&map, "ang").as_deref(), Some("1.5 rad"));
+    assert_eq!(expr_value(&map, "cnt").as_deref(), Some("6"));
+    assert_eq!(expr_value(&map, "raw").as_deref(), Some("12 mm"));
+}
+
+#[derive(Default)]
+struct ReplTestGuids(u64);
+
+impl oblikovati_foundation::GuidSource for ReplTestGuids {
+    fn generate(
+        &mut self,
+    ) -> Result<oblikovati_foundation::DocumentGuid, oblikovati_foundation::IdentityTransitionError>
+    {
+        self.0 += 1;
+        let hex = format!("00000000-0000-4000-8000-{:012x}", self.0);
+        let guid = hex.parse().unwrap();
+        Ok(guid)
     }
+}
+
+#[test]
+fn workspace_repl_mut_refreshes_live_part_tool_factories() {
+    use oblikovati_api::wire::SubmitCommandLineArgs;
+    use oblikovati_foundation::DocumentKind;
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = ReplTestGuids::default();
+    let doc_id = ws
+        .create_document(DocumentKind::Part, "ReplPart", "0.170.0", &mut guids)
+        .unwrap();
+    ws.edit_part(doc_id, "AddParam", |doc| {
+        doc.add_user_parameter("my_depth", "25 mm")?;
+        Ok(())
+    })
+    .unwrap();
+    let res = ws.repl_mut().submit(&SubmitCommandLineArgs {
+        line: "EXTRUDE".into(),
+    });
+    assert!(res.error.is_empty(), "{res:?}");
+    let edit = ws.edit_active_tool_field("distance", PanelValue::Expression("my_depth".into()));
+    assert!(edit.error.is_empty(), "{edit:?}");
 }

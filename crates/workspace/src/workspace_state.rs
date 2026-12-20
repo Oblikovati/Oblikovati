@@ -150,7 +150,9 @@ impl WorkspaceState {
     }
 
     pub(crate) fn repl_mut(&mut self) -> &mut CommandRepl {
-        self.refresh_part_tool_factories();
+        if self.repl.active_tool().is_none() {
+            self.refresh_part_tool_factories();
+        }
         &mut self.repl
     }
 
@@ -454,19 +456,12 @@ impl WorkspaceState {
 
 pub(crate) fn save_as_display_name(doc: &OpenDocument, destination: &Path) -> Option<String> {
     let current = doc.display_name();
-    let old_stem = doc
-        .path()
-        .and_then(Path::file_stem)
-        .and_then(|s| s.to_str());
-    let should_rename = current.is_empty() || old_stem.is_some_and(|stem| stem == current);
-    if !should_rename {
+    let old_stem = doc.path().and_then(|p| p.file_stem()?.to_str());
+    if !current.is_empty() && !old_stem.is_some_and(|stem| stem == current) {
         return None;
     }
-    destination
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .filter(|s| !s.is_empty())
-        .map(str::to_owned)
+    let stem = destination.file_stem()?.to_str()?;
+    (!stem.is_empty()).then(|| stem.to_owned())
 }
 
 fn wrap_new<D: Document>(mut doc: D, id: FileIdentity, undo: usize) -> Box<DocumentSession<D>> {

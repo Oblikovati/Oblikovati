@@ -13,7 +13,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut gui_events = Vec::new();
         for event in events {
             if matches!(event, ViewportEvent::CloseRequested) {
-                self.exit_requested = true;
+                self.flags.exit_requested = true;
                 continue;
             }
             if self.try_route_key_event(event)
@@ -133,7 +133,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.shell.set_update_snapshot(snap);
         self.status_message = msg;
         if !dirty && should_exit {
-            self.exit_requested = true;
+            self.flags.exit_requested = true;
         }
     }
 
@@ -173,7 +173,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn has_non_repl_declarative_panel(&self) -> bool {
+    pub(super) fn has_non_repl_declarative_panel(&self) -> bool {
         self.part_panel.is_active()
             || self.sketch_panels.active_panel().is_some()
             || self.drawing_canvas.active_panel().is_some()
@@ -190,22 +190,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.try_open_sketch3d_from_repl_line(line) {
             return;
         }
-        let had_active_tool = self.workspace.repl().active_tool().is_some();
         let res = self.workspace.submit_command_line(line);
+        if self.promote_repeated_sketch3d_tool(line) {
+            return;
+        }
         if !res.error.is_empty() {
             self.status_message = res.error.clone();
         } else if !res.prompt.is_empty() {
             self.status_message = res.prompt.clone();
         }
-        self.sync_panel_after_repl(line, had_active_tool, &res.error);
+        self.sync_panel_after_repl(&res.error);
         if let Err(err) = self.sync_display_from_workspace() {
             self.status_message = err;
         }
     }
 
-    fn sync_panel_after_repl(&mut self, line: &str, had_active_tool: bool, err_msg: &str) {
+    fn sync_panel_after_repl(&mut self, err_msg: &str) {
         let had_domain = self.has_non_repl_declarative_panel();
-        if had_domain && (!err_msg.is_empty() || self.is_empty_repl_noop(line, had_active_tool)) {
+        if had_domain && !err_msg.is_empty() {
             return;
         }
         self.dismiss_all_domain_panels(false);
@@ -274,7 +276,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.shell
                     .property_panel_mut()
                     .set_active_selector(Some(field_id.clone()));
-                self.sketch3d_selector_explicit = self.sketch3d_panels.active_panel().is_some();
+                self.flags.sketch3d_selector_explicit =
+                    self.sketch3d_panels.active_panel().is_some();
             }
             PropertyPanelEvent::Ok => self.commit_panel_tool(false),
             PropertyPanelEvent::Apply => self.commit_panel_tool(true),

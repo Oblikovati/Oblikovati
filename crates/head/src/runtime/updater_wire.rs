@@ -299,12 +299,12 @@ impl<F: oblikovati_workspace::DocumentFiles> super::DesktopRuntime<F> {
     ) -> DisplayHostParts<'a, F> {
         let surface = RuntimeDisplayAdapter {
             capture,
-            pending_events: &mut self.pending_events,
-            normal_debug: &mut self.normal_debug,
-            mesh_colors: &mut self.mesh_colors,
+            pending_events: &mut self.flags.pending_events,
+            normal_debug: &mut self.flags.normal_debug,
+            mesh_colors: &mut self.flags.mesh_colors,
             updater: &mut self.updater,
             engine: &mut self.shell,
-            exit_requested: &mut self.exit_requested,
+            exit_requested: &mut self.flags.exit_requested,
             has_unsaved,
         };
         DisplayHostParts(&mut self.workspace, &mut self.guids, &self.version, surface)
@@ -317,7 +317,7 @@ impl super::display_host::DisplaySurface for RuntimeDisplayAdapter<'_> {
     }
 
     fn push_event(&mut self, event: oblikovati_viewport::ViewportEvent) {
-        self.pending_events.push(event);
+        self.flags.pending_events.push(event);
     }
 
     fn set_normal_debug(&mut self, on: bool) {

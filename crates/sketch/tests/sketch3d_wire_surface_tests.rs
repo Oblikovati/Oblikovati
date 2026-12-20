@@ -202,8 +202,10 @@ fn sketch3d_silhouette_checks_all_face_refs_for_named_body() {
     )
     .expect("silhouette with multi-ref body");
     assert_eq!(reply["healthy"], true);
-    assert_eq!(
-        fx.sketches.spatial_sketches()[0].silhouette_curves()[0].body_name,
-        "SecondBody"
-    );
+    let names: Vec<&str> = fx.sketches.spatial_sketches()[0]
+        .silhouette_curves()
+        .iter()
+        .map(|c| c.body_name.as_str())
+        .collect();
+    assert_eq!(names, vec!["BoxBody", "SecondBody"]);
 }

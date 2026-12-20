@@ -2,10 +2,7 @@
 //! Evaluated host body/plane context and plane-frame resolution for `sketch3d.*` wire commands.
 
 use super::*;
-use crate::spatial_sketch::{
-    SilhouetteFaceInput, SpatialSketchRecipe, SpatialSketchSilhouetteCurve,
-    compute_silhouette_segments,
-};
+use crate::spatial_sketch::SilhouetteFaceInput;
 
 /// Evaluated solid body faces passed from the workspace host for 3D silhouette extraction.
 #[derive(Clone, Debug, Default)]
@@ -175,116 +172,6 @@ fn resolve_origin_plane(reference: &str) -> Option<ResolvedPlane> {
         v_axis,
         normal,
     })
-}
-
-pub(super) fn add_silhouette_curve(
-    sketches: &mut DocumentSketches,
-    ids: &mut RecipeIdAllocator,
-    host: &SpatialHostContext,
-    view_dir: [f64; 3],
-    request: AddSketch3DSurfaceCurveArgs,
-) -> Result<(SpatialSketchRecipe, u64, String), Error> {
-    let body = select_silhouette_body(host, request.face_refs.as_deref().unwrap_or(&[]))?;
-    let segments =
-        compute_silhouette_segments(&body.faces, view_dir, false, false, &[]).map_err(|e| {
-            Error(format!(
-                "sketch3d.addSurfaceCurve: silhouette on {:?}: {e}",
-                body.name
-            ))
-        })?;
-    let mut recipe = spatial_at(sketches, request.sketch_index)?.recipe();
-    let cid = push_silhouette_curve(&mut recipe, ids, &body.name, view_dir, segments)?;
-    Ok((recipe, cid.0, request.kind))
-}
-
-fn select_silhouette_body<'a>(
-    host: &'a SpatialHostContext,
-    face_refs: &[String],
-) -> Result<&'a SpatialBodyInput, Error> {
-    if host.bodies.is_empty() {
-        return Err(Error(format!(
-            "sketch3d.addSurfaceCurve: silhouette body refs {face_refs:?} unavailable (part has 0 evaluated solid bodies)"
-        )));
-    }
-    let non_empty: Vec<&str> = face_refs
-        .iter()
-        .map(String::as_str)
-        .filter(|s| !s.is_empty())
-        .collect();
-    if non_empty.is_empty() {
-        return Ok(&host.bodies[0]);
-    }
-    resolve_silhouette_body_refs(host, &non_empty)
-}
-
-fn resolve_silhouette_body_refs<'a>(
-    host: &'a SpatialHostContext,
-    refs: &[&str],
-) -> Result<&'a SpatialBodyInput, Error> {
-    let mut matched: Option<&'a SpatialBodyInput> = None;
-    for target in refs {
-        let body = find_silhouette_body(host, target)?;
-        if matched.is_none() || !target.starts_with("face:") {
-            matched = Some(body);
-        }
-    }
-    Ok(matched.unwrap_or(&host.bodies[0]))
-}
-
-fn find_silhouette_body<'a>(
-    host: &'a SpatialHostContext,
-    target: &str,
-) -> Result<&'a SpatialBodyInput, Error> {
-    host.bodies
-        .iter()
-        .find(|b| b.name.eq_ignore_ascii_case(target))
-        .or_else(|| host.bodies.first().filter(|_| target.starts_with("face:")))
-        .ok_or_else(|| {
-            Error(format!(
-                "sketch3d.addSurfaceCurve: silhouette body ref {target:?} not found (expected one of {} evaluated bodies)",
-                host.bodies.len()
-            ))
-        })
-}
-
-fn push_silhouette_curve(
-    recipe: &mut SpatialSketchRecipe,
-    ids: &mut RecipeIdAllocator,
-    body_name: &str,
-    view_dir: [f64; 3],
-    segments: Vec<[[f64; 3]; 2]>,
-) -> Result<SketchEntityId, Error> {
-    let cid = alloc_entity_id(ids)?;
-    let ordinal = next_silhouette_ordinal(recipe);
-    recipe.silhouette_curves.push(SpatialSketchSilhouetteCurve {
-        id: cid,
-        ordinal,
-        body_name: body_name.to_owned(),
-        direction_label: silhouette_direction_label(view_dir),
-        direction: view_dir,
-        exclude_straight_faces: false,
-        exclude_internal_faces: false,
-        excluded_faces: Vec::new(),
-        segments,
-        construction: false,
-    });
-    Ok(cid)
-}
-
-fn next_silhouette_ordinal(recipe: &SpatialSketchRecipe) -> u64 {
-    recipe
-        .silhouette_curves
-        .iter()
-        .map(|c| c.ordinal)
-        .max()
-        .map_or(1, |m| m + 1)
-}
-
-fn silhouette_direction_label(view_dir: [f64; 3]) -> String {
-    format!(
-        "[{:.3}, {:.3}, {:.3}]",
-        view_dir[0], view_dir[1], view_dir[2]
-    )
 }
 
 /// Resolve a `sketch3d.include` reference: origin point/axes, else an alias the host minted

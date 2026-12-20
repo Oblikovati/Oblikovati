@@ -137,3 +137,21 @@ fn ieee_results_are_not_silently_clamped_or_rounded() {
         .unwrap();
     assert_eq!(fraction.value.to_bits(), (1.0_f64 / 3.0).to_bits());
 }
+
+#[test]
+fn format_expr_appends_canonical_suffix_for_every_dimension() {
+    let cases = [
+        (Quantity::new(2.5, Length), "2.5 cm"),
+        (Quantity::new(1.5, Angle), "1.5 rad"),
+        (Quantity::new(4.0, Area), "4 cm^2"),
+        (Quantity::new(8.0, Volume), "8 cm^3"),
+        (Quantity::new(3.0, Mass), "3 kg"),
+        (Quantity::new(5.0, Time), "5 s"),
+        (Quantity::new(6.0, Unitless), "6"),
+        (Quantity::new(1.0, Boolean), "1"),
+        (Quantity::new(0.0, Text), "0"),
+    ];
+    for (qty, expected) in cases {
+        assert_eq!(qty.format_expr(), expected);
+    }
+}
