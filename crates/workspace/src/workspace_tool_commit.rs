@@ -60,7 +60,7 @@ impl<F: DocumentFiles> Workspace<F> {
 
     /// Submit a command line to `CommandRepl` and transactionally commit any completed tool.
     pub fn submit_command_line(&mut self, line: &str) -> CommandLineResult {
-        let mut res = self.state.repl.submit(&SubmitCommandLineArgs {
+        let mut res = self.state.submit_repl(&SubmitCommandLineArgs {
             line: line.to_owned(),
         });
         let Some(tool) = self.state.repl.take_pending_commit() else {

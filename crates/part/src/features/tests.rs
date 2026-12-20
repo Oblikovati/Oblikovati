@@ -424,3 +424,43 @@ fn extrude_panel_edit_rejects_zero_formulas_and_malformed_tokens() {
     assert!(matches!(bogus, ToolStepOutcome::Rejected { .. }));
     assert!(!tool.panel_spec().is_valid());
 }
+
+#[test]
+fn extrude_secondary_taper_quantity_validation_disables_ok() {
+    let mut tool = start_picked_extrude_tool();
+    assert!(tool.panel_spec().is_valid());
+    let bad = tool.on_panel_edit("taper", PanelValue::Expression("bad_angle".into()));
+    assert!(matches!(bad, ToolStepOutcome::Rejected { .. }));
+    assert!(!tool.panel_spec().is_valid());
+    let wrong_dim = tool.on_panel_edit(
+        "taper",
+        PanelValue::Quantity(Quantity::new(5.0, Dimension::Length)),
+    );
+    let ToolStepOutcome::Rejected { reason } = wrong_dim else {
+        panic!("expected Angle mismatch rejection");
+    };
+    assert!(reason.contains("Length") && reason.contains("Angle"));
+    assert!(!tool.panel_spec().is_valid());
+    let ok = tool.on_panel_edit("taper", PanelValue::Expression("5 deg".into()));
+    assert!(matches!(ok, ToolStepOutcome::Continue { .. }));
+    assert!(tool.panel_spec().is_valid());
+}
+
+#[test]
+fn move_body_secondary_dy_dz_validation_disables_ok() {
+    let mut tool = PartFeatureSlice::new(PartFeatureKind::MoveBody)
+        .start_tool(ToolLaunchMode::Create)
+        .into_option()
+        .unwrap();
+    tool.on_viewport_pick(ToolPick::Entity {
+        id: "body:1".into(),
+        role: "body".into(),
+    });
+    assert!(tool.panel_spec().is_valid());
+    let bad_dy = tool.on_panel_edit("dy", PanelValue::Expression("10 deg".into()));
+    assert!(matches!(bad_dy, ToolStepOutcome::Rejected { .. }));
+    assert!(!tool.panel_spec().is_valid());
+    let ok_dy = tool.on_panel_edit("dy", PanelValue::Expression("10 mm".into()));
+    assert!(matches!(ok_dy, ToolStepOutcome::Continue { .. }));
+    assert!(tool.panel_spec().is_valid());
+}
