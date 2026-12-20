@@ -269,3 +269,48 @@ fn record_drawn_text_preserves_double_hash_in_sheet_text() {
     let labels: Vec<&str> = widgets.iter().map(|w| w.label.as_str()).collect();
     assert_eq!(labels, vec!["REV ##A", "##LEADING", "Apply"]);
 }
+
+fn run_in_imgui_frame(f: impl FnOnce(&imgui::Ui, &imgui::DrawListMut<'_>)) -> Vec<String> {
+    let _lease = crate::test_context::acquire();
+    let mut ctx = imgui::Context::create();
+    ctx.set_ini_filename(None);
+    ctx.io_mut().display_size = [640.0, 480.0];
+    ctx.fonts().build_rgba32_texture();
+    let guard = begin_frame_capture();
+    let ui = ctx.frame();
+    let list = ui.get_background_draw_list();
+    f(ui, &list);
+    finish_frame_capture(guard, [1.0, 1.0])
+        .into_iter()
+        .map(|w| w.label)
+        .collect()
+}
+
+#[test]
+fn draw_recorded_text_skips_empty_and_records_non_empty_labels() {
+    use crate::application::document_creation::workspaces::drawing_dimension::draw_primitives::draw_recorded_text;
+    let labels = run_in_imgui_frame(|ui, list| {
+        draw_recorded_text(ui, list, [10.0, 10.0], [1.0; 4], "");
+        draw_recorded_text(ui, list, [20.0, 20.0], [1.0; 4], "76.6");
+    });
+    assert_eq!(labels, ["76.6"]);
+}
+
+#[test]
+fn draw_formatted_text_records_primary_and_parenthesized_stacked_labels() {
+    use crate::application::document_creation::workspaces::drawing_dimension::draw_primitives::draw_formatted_text;
+    use oblikovati_model::drawing::{DrawingInspectionShape, FormattedDrawingDimension};
+    let formatted = FormattedDrawingDimension {
+        primary_text: "76.6 H7".into(),
+        stacked_upper: Some("+0.030".into()),
+        stacked_lower: Some("+0.000".into()),
+        stacked_in_parens: true,
+        stacked_divider: false,
+        basic_frame: true,
+        inspection_shape: DrawingInspectionShape::None,
+    };
+    let labels = run_in_imgui_frame(|ui, list| {
+        draw_formatted_text(ui, list, [200.0, 150.0], &formatted, [1.0; 4]);
+    });
+    assert_eq!(labels, ["76.6 H7", "(", "+0.030", "+0.000", ")"]);
+}

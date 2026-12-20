@@ -7,16 +7,18 @@ use super::{
 };
 use crate::{
     steps::drawing::{
+        canvas_coords::retry_with_state,
         drawing_view_shared::view_center_screen,
         helpers::{
-            assert_widget_absent, capture_drawing_frame, click_widget_live, list_views,
-            refresh_drawing_state, wait_for_widget,
+            assert_widget_absent, capture_drawing_frame, click_widget_live, find_bounds,
+            list_views, refresh_drawing_state, wait_for_widget,
         },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 use oblikovati_api::wire::ViewCurvesArgs;
+use std::time::{Duration, Instant};
 
 const PROMPT_SELECT_PARENT: &str = "Select a parent view";
 const PROMPT_SELECT_EDGE: &str = "Select a linear model edge for view orientation";
@@ -118,13 +120,56 @@ fn verify_prompt_select_location(world: &mut BddWorld) {
     let _ = wait_for_widget(world, PROMPT_SELECT_LOCATION);
 }
 
+fn point_in_bounds(pt: [i16; 2], bounds: [i16; 4]) -> bool {
+    pt[0] >= bounds[0]
+        && pt[0] <= bounds[0].saturating_add(bounds[2])
+        && pt[1] >= bounds[1]
+        && pt[1] <= bounds[1].saturating_add(bounds[3])
+}
+
+fn clear_left_sheet_point(world: &BddWorld, parent_x: f64, parent_y: f64) -> [i16; 2] {
+    let nodes = world.query_widgets().unwrap_or_default();
+    let dialog = find_bounds(&nodes, |n| n.role == "dialog" && n.name == "Auxiliary View");
+    let candidates = [
+        [parent_x - 80.0, parent_y],
+        [parent_x - 100.0, parent_y + 45.0],
+        [parent_x - 100.0, parent_y - 45.0],
+        [45.0, parent_y + 60.0],
+        [45.0, parent_y],
+    ];
+    for [x_mm, y_mm] in candidates {
+        let pt = sheet_point(world, x_mm.max(25.0), y_mm.clamp(35.0, 260.0));
+        if dialog.is_none_or(|b| !point_in_bounds(pt, b)) {
+            return pt;
+        }
+    }
+    sheet_point(world, (parent_x - 80.0).max(25.0), parent_y)
+}
+
+fn widget_absent_within(world: &BddWorld, name: &str) -> bool {
+    let deadline = Instant::now() + Duration::from_millis(1500);
+    while Instant::now() < deadline {
+        if world.find_widget(name).is_err() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    false
+}
+
 #[when("I click a location to the left of the sheet")]
 fn click_left_location(world: &mut BddWorld) {
     let parent = latest_base_view(world);
-    let pt = sheet_point(world, 45.0, parent.center_ymm);
-    world
-        .click_at(pt)
-        .expect("click left location on sheet via OS input");
+    let _ = retry_with_state(
+        world,
+        4,
+        |w| {
+            let pt = clear_left_sheet_point(w, parent.center_xmm, parent.center_ymm);
+            w.click_at(pt)
+                .expect("click left location on sheet via OS input");
+        },
+        |w| widget_absent_within(w, "Auxiliary View"),
+    );
     assert_widget_absent(world, "Auxiliary View");
     refresh_drawing_state(world);
 }
