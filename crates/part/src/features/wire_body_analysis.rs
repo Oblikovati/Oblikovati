@@ -65,9 +65,9 @@ fn handle_edge_geometry(
     json: &str,
 ) -> Result<String, DomainError> {
     let args: BodyEdgeGeometryArgs = decode_json(METHOD_BODY_EDGE_GEOMETRY, json)?;
-    let evaluated = eval.evaluate(doc)?;
+    let ev = eval.evaluate(doc)?;
     let body_key = (!args.body_key.trim().is_empty()).then_some(args.body_key.as_str());
-    let solid = resolve_body(&evaluated, args.body_index, body_key)?;
+    let solid = resolve_body(&ev, args.body_index, body_key)?;
     let edge_key = require_non_empty_key(
         METHOD_BODY_EDGE_GEOMETRY,
         &args.edge_key,
@@ -75,12 +75,7 @@ fn handle_edge_geometry(
         "a non-empty edge reference key",
     )?;
     let out = solid
-        .body_edge_geometry(
-            evaluated.scope(),
-            evaluated.document_guid(),
-            edge_key,
-            args.as_nurbs,
-        )
+        .body_edge_geometry(ev.scope(), ev.document_guid(), edge_key, args.as_nurbs)
         .map_err(|e| wire_err(METHOD_BODY_EDGE_GEOMETRY, e))?;
     encode_json(&to_wire_edge_geometry(&out))
 }

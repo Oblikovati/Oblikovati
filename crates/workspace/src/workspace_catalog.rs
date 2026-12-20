@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Unified vertical-slice registration into `CommandCatalog`, `CommandRepl`, and `KeyboardRouter`.
 
-use crate::update_slice::CheckForUpdatesSlice;
+use crate::{standalone_panel_tool::StitchSurfaceSlice, update_slice::CheckForUpdatesSlice};
 use oblikovati_assembly::AssemblyCommandSlice;
 use oblikovati_assets::AssetCommandSlice;
 use oblikovati_command_core::{
-    CommandAvailability, CommandCatalog, CommandCategory, CommandDescriptor, CommandRepl,
-    CommandSlice, CommandSpec, CommandVocabulary, InteractiveTool, KeyboardRouter, ToolLaunchMode,
+    CommandCatalog, CommandRepl, CommandSlice, InteractiveTool, KeyboardRouter, ToolLaunchMode,
 };
 use oblikovati_drawing::DrawingCommandSlice;
 use oblikovati_parameters::ManageParametersSlice;
@@ -96,47 +95,8 @@ fn register_all_slices(catalog: &mut CommandCatalog, router: &mut KeyboardRouter
     }
     let _ = PartFeatureSlice::register_slices(catalog);
     let _ = PartFeatureSlice::register_bindings(router);
-    register_surfacing_vocabulary(catalog);
+    register_one(catalog, router, &StitchSurfaceSlice);
     register_assembly_and_drawing(catalog, router);
-}
-
-fn register_surfacing_vocabulary(catalog: &mut CommandCatalog) {
-    for spec in CommandVocabulary::default_vocabulary().entries() {
-        if spec.category == CommandCategory::Surface && catalog.get(spec.action_id).is_none() {
-            let _ = catalog.register(surfacing_descriptor(spec));
-        }
-    }
-}
-
-fn surfacing_descriptor(spec: &CommandSpec) -> CommandDescriptor {
-    let mut desc = CommandDescriptor::builtin(spec.action_id, split_pascal_name(spec.action_id));
-    desc.tab = "Surface".into();
-    desc.category = spec.category.label().into();
-    desc.availability = CommandAvailability::RequiresActiveDocument;
-    desc.alias = spec.canonical.into();
-    desc.tooltip = spec.summary.into();
-    desc.tooltip_title = desc.display_name.clone();
-    desc.tooltip_expanded = spec.example.into();
-    desc.keywords = std::iter::once(spec.canonical)
-        .chain(spec.aliases.iter().copied())
-        .map(str::to_owned)
-        .collect();
-    desc
-}
-
-fn split_pascal_name(action_id: &str) -> String {
-    let tail = action_id.rsplit('.').next().unwrap_or(action_id);
-    let chars: Vec<char> = tail.chars().collect();
-    let mut out = String::with_capacity(tail.len() + 4);
-    for (i, &ch) in chars.iter().enumerate() {
-        let prev_lower = i > 0 && chars[i - 1].is_ascii_lowercase();
-        let next_lower = chars.get(i + 1).is_some_and(char::is_ascii_lowercase);
-        if prev_lower && ch.is_ascii_uppercase() && next_lower {
-            out.push(' ');
-        }
-        out.push(ch);
-    }
-    out
 }
 
 fn register_assembly_and_drawing(catalog: &mut CommandCatalog, router: &mut KeyboardRouter) {
@@ -159,6 +119,7 @@ fn register_one<S: CommandSlice>(
 
 fn register_all_tool_factories(repl: &mut CommandRepl) {
     register_slice_factory(repl, CheckForUpdatesSlice);
+    register_slice_factory(repl, StitchSurfaceSlice);
     SketchToolSlice::register_tool_factories(repl);
     PartFeatureSlice::register_tool_factories(repl);
     for slice in AssemblyCommandSlice::all() {

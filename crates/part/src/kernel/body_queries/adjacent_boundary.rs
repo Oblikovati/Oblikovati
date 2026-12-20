@@ -130,15 +130,14 @@ fn wire_only_loop_length_cm(body: &Shape, edge: &Shape, entity_key: &str) -> Res
     let wires = collect_unique_shapes(body, ShapeEnum::Wire, ShapeEnum::Shape)?;
     let mut lengths = Vec::new();
     for wire in &wires {
-        if wire_contains_edge(wire, edge)? {
+        if wire.closed().map_err(|cause| cause.to_string())? && wire_contains_edge(wire, edge)? {
             lengths.push(sum_wire_edges_length_cm(wire, None)?);
         }
     }
     lengths.sort_by(f64::total_cmp);
-    lengths
-        .into_iter()
-        .next()
-        .ok_or_else(|| format!("keyA {entity_key:?}: edge does not belong to a wire loop on body"))
+    lengths.into_iter().next().ok_or_else(|| {
+        format!("keyA {entity_key:?}: edge does not belong to a closed wire loop on body")
+    })
 }
 
 fn find_wire_containing_edge<'a>(

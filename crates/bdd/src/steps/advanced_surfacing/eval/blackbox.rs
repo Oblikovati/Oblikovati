@@ -52,14 +52,28 @@ pub(crate) fn ensure_cv_curve(world: &mut BddWorld, name: &str) {
     );
 }
 
+fn expected_tree_kind(add_kind: &str) -> &'static str {
+    match add_kind {
+        featureargs::KIND_FREEFORM_PLANE | featureargs::KIND_FREEFORM_BOX => "freeform",
+        featureargs::KIND_CV_CURVE => "surfacing",
+        _ => unreachable!("unsupported add_kind {add_kind:?}"),
+    }
+}
+
 fn ensure_named_feature(world: &mut BddWorld, kind: &str, payload: serde_json::Value, name: &str) {
     ensure_part_doc(world);
     let trimmed = name.trim();
     if !trimmed.is_empty()
-        && shared::list_model_features(world)
-            .iter()
-            .any(|f| f.name == trimmed)
+        && let Some(existing) = shared::list_model_features(world)
+            .into_iter()
+            .find(|f| f.name == trimmed)
     {
+        let expected = expected_tree_kind(kind);
+        assert!(
+            existing.kind == kind || existing.kind == expected,
+            "feature {trimmed:?} already exists with kind {:?}, expected {kind:?} ({expected:?})",
+            existing.kind
+        );
         return;
     }
     shared::add_named_feature(world, kind, payload, name);

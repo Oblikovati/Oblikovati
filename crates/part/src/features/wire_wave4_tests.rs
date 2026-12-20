@@ -34,7 +34,7 @@ fn call_part(
     serde_json::from_str(&raw).expect("valid JSON wire reply")
 }
 
-fn new_part_with_two_boxes() -> (PartDocument, PartEvaluationService) {
+pub(super) fn new_part_with_two_boxes() -> (PartDocument, PartEvaluationService) {
     let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Wave4TestPart");
     let eval = PartEvaluationService::new();
     append_primitive_box(&mut doc, "BoxA", [0.0, 0.0, 0.0], [2.0, 2.0, 2.0]);
@@ -428,61 +428,4 @@ fn measure_val(doc: &mut PartDocument, eval: &mut PartEvaluationService, ty: &st
     call_part(doc, eval, METHOD_ANALYSIS_MEASURE, req)["value"]
         .as_f64()
         .unwrap()
-}
-
-#[test]
-fn measure_angle_supports_three_vertex_key_c_and_rejects_sphere_seam_loop() {
-    let (mut doc, mut eval) = new_part_with_two_boxes();
-    let verts = first_body_vertex_keys(&mut doc, &mut eval);
-    let req = json!({
-        "bodyIndex": 0, "type": "angle",
-        "keyA": verts[0], "keyB": verts[1], "keyC": verts[2]
-    });
-    let deg = call_part(&mut doc, &mut eval, METHOD_ANALYSIS_MEASURE, req)["value"]
-        .as_f64()
-        .unwrap();
-    assert!(deg.is_finite() && deg > 0.0 && deg <= 180.0, "got {deg}");
-    let dup = json!({
-        "bodyIndex": 0, "type": "angle",
-        "keyA": verts[0], "keyB": verts[0], "keyC": verts[2]
-    });
-    assert_wire_rejects(
-        &mut doc,
-        &mut eval,
-        METHOD_ANALYSIS_MEASURE,
-        dup,
-        "coincident",
-    );
-    assert_closed_sphere_loop_length_errors();
-}
-
-fn first_body_vertex_keys(doc: &mut PartDocument, eval: &mut PartEvaluationService) -> Vec<String> {
-    let ev = eval.evaluate(doc).unwrap();
-    let (_, solid) = ev.evaluation().ordered_body_slots().next().unwrap();
-    solid
-        .subentity_reference_keys(ev.scope(), ev.document_guid())
-        .unwrap()
-        .into_iter()
-        .filter(|raw| {
-            oblikovati_foundation::ReferenceEnvelope::decode(raw).is_ok_and(|e| e.kind == 3)
-        })
-        .map(|raw| crate::kernel::body_queries::hex_key(&raw))
-        .collect()
-}
-
-fn assert_closed_sphere_loop_length_errors() {
-    use martensite_tkbrep::topexp::Explorer;
-    use martensite_tkg3d::top_abs::ShapeEnum;
-    let mut tmp = PartEvaluationService::new();
-    let args = CreatePrimitiveArgs {
-        kind: "sphere".into(),
-        center: Some(vec![0.0; 3]),
-        radius: 2.0,
-        ..Default::default()
-    };
-    let res = tmp.transient_brep_mut().create_primitive(&args).unwrap();
-    let shape = tmp.transient_brep().shape_for_handle(res.handle).unwrap();
-    let exp = Explorer::new(shape, ShapeEnum::Face, ShapeEnum::Shape).unwrap();
-    let err = crate::kernel::body_queries::face_outer_loop_length_cm(exp.current()).unwrap_err();
-    assert!(err.contains("no measurable"), "got {err}");
 }
