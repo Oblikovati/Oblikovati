@@ -41,3 +41,45 @@ fn drawn_text_label_names_keep_only_trimmed_static_text_in_tree_order() {
         ["76.6", "<TEXT>"]
     );
 }
+
+#[test]
+fn has_stacked_labels_detects_vertically_aligned_pairs_only() {
+    use crate::steps::drawing::drawn_text::has_stacked_labels;
+    let stacked = parse_a11y_tree_json(
+        r#"[
+            {"name":"+0.05","role":"static text","bounds":[200,100,32,12]},
+            {"name":"-0.02","role":"AXStaticText","bounds":[202,114,32,12]}
+        ]"#,
+    )
+    .expect("parse stacked nodes");
+    assert!(has_stacked_labels(
+        &stacked,
+        |s| s == "+0.05",
+        |s| s == "-0.02"
+    ));
+    assert!(!has_stacked_labels(
+        &stacked,
+        |s| s == "-0.02",
+        |s| s == "+0.05"
+    ));
+    let misaligned = parse_a11y_tree_json(
+        r#"[
+            {"name":"H7","role":"static text","bounds":[100,100,20,12]},
+            {"name":"h7","role":"static text","bounds":[120,114,20,12]}
+        ]"#,
+    )
+    .expect("parse misaligned nodes");
+    assert!(!has_stacked_labels(
+        &misaligned,
+        |s| s == "H7",
+        |s| s == "h7"
+    ));
+}
+
+#[test]
+fn macos_a11y_probes_read_static_text_value_attribute() {
+    let objc = crate::a11y_macos::MACOS_NATIVE_AX_OBJC_SOURCE;
+    assert!(objc.contains("kAXValueAttribute") && objc.contains("AXStaticText"));
+    let jxa = crate::a11y::MACOS_A11Y_PROBE_SCRIPT;
+    assert!(jxa.contains("el.value()") && jxa.contains("AXStaticText"));
+}
