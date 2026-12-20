@@ -132,10 +132,15 @@ fn linear_dim_fixture_points(dim_type: &str) -> (f64, f64, f64, f64, f64) {
     }
 }
 
-pub(super) fn place_linear_dim_wire(world: &mut BddWorld, dim_type: &str, name: &str) {
+fn add_linear_dim_wire(
+    world: &mut BddWorld,
+    name: &str,
+    dim_type: &str,
+    pts: (f64, f64, f64, f64, f64),
+) {
     let view = active_view(world);
     record_wire(world, "drawingDimensions.addLinear");
-    let (x1, y1, x2, y2, offset_mm) = linear_dim_fixture_points(dim_type);
+    let (x1, y1, x2, y2, offset_mm) = pts;
     world
         .client()
         .expect("wire client")
@@ -155,11 +160,17 @@ pub(super) fn place_linear_dim_wire(world: &mut BddWorld, dim_type: &str, name: 
     world.drawing.selected_entity = Some(name.into());
 }
 
+pub(super) fn place_linear_dim_wire(world: &mut BddWorld, dim_type: &str, name: &str) {
+    add_linear_dim_wire(world, name, dim_type, linear_dim_fixture_points(dim_type));
+}
+
 fn delete_all_dimensions(world: &mut BddWorld) {
     let existing = crate::steps::drawing::helpers::list_dimensions(world);
-    let client = world.client().expect("wire client");
     for dim in existing {
-        client
+        record_wire(world, "drawingDimensions.delete");
+        world
+            .client()
+            .expect("wire client")
             .drawing_dimensions()
             .delete(&DeleteDimensionArgs { name: dim.name })
             .expect("drawingDimensions.delete should succeed");
@@ -168,25 +179,13 @@ fn delete_all_dimensions(world: &mut BddWorld) {
 
 pub(super) fn replace_linear_dim_with_span_mm(world: &mut BddWorld, span_mm: f64) {
     delete_all_dimensions(world);
-    let view = active_view(world);
     let (cx, half) = (LINEAR_DIM_TEXT_MM[0], span_mm * 0.5);
-    record_wire(world, "drawingDimensions.addLinear");
-    let args = AddLinearDimensionArgs {
-        name: "PrecisionDim1".into(),
-        view_name: view,
-        type_: "horizontal".into(),
-        x1: cx - half,
-        y1: 85.0,
-        x2: cx + half,
-        y2: 85.0,
-        offset_mm: -30.0,
-    };
-    let client = world.client().expect("wire client");
-    client
-        .drawing_dimensions()
-        .add_linear(&args)
-        .expect("drawingDimensions.addLinear should succeed");
-    refresh_drawing_state(world);
+    add_linear_dim_wire(
+        world,
+        "PrecisionDim1",
+        "horizontal",
+        (cx - half, 85.0, cx + half, 85.0, -30.0),
+    );
 }
 
 pub(super) fn place_radial_dim_wire(world: &mut BddWorld, dim_type: &str, name: &str) {

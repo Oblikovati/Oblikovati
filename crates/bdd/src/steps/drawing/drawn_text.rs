@@ -27,3 +27,41 @@ pub(crate) fn wait_for_drawn_label(world: &BddWorld, text: &str) -> Vec<String> 
     );
     labels
 }
+
+/// True when `nodes` contains two vertically stacked static-text labels matching `upper` and `lower`.
+pub(crate) fn has_stacked_labels(
+    nodes: &[A11yNode],
+    upper: impl Fn(&str) -> bool,
+    lower: impl Fn(&str) -> bool,
+) -> bool {
+    let labels: Vec<(&str, i16, i16)> = nodes
+        .iter()
+        .filter(|n| n.role == "label")
+        .filter_map(|n| n.bounds.map(|[x, y, _, _]| (n.name.trim(), x, y)))
+        .collect();
+    labels.iter().any(|&(u_name, u_x, u_y)| {
+        upper(u_name)
+            && labels
+                .iter()
+                .any(|&(l_name, l_x, l_y)| lower(l_name) && (u_x - l_x).abs() <= 4 && l_y > u_y)
+    })
+}
+
+/// Poll until two vertically stacked drawn labels match `upper` (above) and `lower` (below).
+pub(crate) fn wait_for_stacked_labels(
+    world: &BddWorld,
+    desc: &str,
+    upper: impl Fn(&str) -> bool,
+    lower: impl Fn(&str) -> bool,
+) {
+    let nodes = poll_state(
+        world,
+        |w| w.query_widgets().unwrap_or_default(),
+        |n| has_stacked_labels(n, &upper, &lower),
+    );
+    assert!(
+        has_stacked_labels(&nodes, &upper, &lower),
+        "expected stacked drawn labels ({desc}), got labels {:?}",
+        label_names(&nodes)
+    );
+}

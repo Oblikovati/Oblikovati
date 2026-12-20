@@ -5,7 +5,7 @@ use super::wire_helpers::{
     LINEAR_DIM_TEXT_MM, click_dialog_button, double_click_until_dialog, pick_edge_screen,
     replace_linear_dim_with_span_mm, select_combo_option,
 };
-use crate::steps::drawing::drawn_text::wait_for_drawn_label;
+use crate::steps::drawing::drawn_text::{wait_for_drawn_label, wait_for_stacked_labels};
 use crate::steps::drawing::helpers::{
     click_menu_item_live, click_until_widget, right_click_until_widget, sheet_mm_to_screen,
 };
@@ -188,6 +188,7 @@ fn when_select_basic_tolerance(world: &mut BddWorld) {
 fn then_previewed_in_basic_frame(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Edit Dimension");
     wait_for_drawn_label(world, "76.6");
+    wait_for_drawn_label(world, "Basic Frame");
     capture_drawing_frame(world, "general-dim-basic-frame");
 }
 
@@ -199,7 +200,11 @@ fn when_select_reference_tolerance(world: &mut BddWorld) {
 #[then("the frame is replaced by parentheses around the value")]
 fn then_frame_replaced_by_parens(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Edit Dimension");
-    wait_for_drawn_label(world, "(76.6)");
+    let labels = wait_for_drawn_label(world, "(76.6)");
+    assert!(
+        !labels.iter().any(|l| l == "Basic Frame"),
+        "expected Basic Frame to be removed under Reference tolerance, got labels {labels:?}"
+    );
     capture_drawing_frame(world, "general-dim-reference-parens");
 }
 
@@ -229,6 +234,12 @@ fn then_upper_and_lower_enabled(world: &mut BddWorld) {
 #[then("the preview shows stacked positive and negative deviations beside the nominal value")]
 fn then_preview_stacked_deviations(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Edit Dimension");
+    wait_for_stacked_labels(
+        world,
+        "signed +/- deviations",
+        |s| s.starts_with('+') && s[1..].parse::<f64>().is_ok(),
+        |s| s.starts_with('-') && s[1..].parse::<f64>().is_ok(),
+    );
     capture_drawing_frame(world, "general-dim-deviation-preview");
 }
 
@@ -240,6 +251,12 @@ fn when_choose_limits_stacked(world: &mut BddWorld) {
 #[then("the preview shows the upper and lower limits on separate lines")]
 fn then_preview_limits_stacked(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Edit Dimension");
+    wait_for_stacked_labels(
+        world,
+        "upper/lower stacked limits",
+        |s| s.parse::<f64>().is_ok(),
+        |s| s.parse::<f64>().is_ok(),
+    );
     capture_drawing_frame(world, "general-dim-limits-stacked");
 }
 
@@ -312,6 +329,7 @@ fn then_upper_lower_na_disabled(world: &mut BddWorld) {
 #[then("the preview stacks the selected hole and shaft codes beside the nominal value")]
 fn then_preview_stacks_hole_shaft(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Edit Dimension");
+    wait_for_stacked_labels(world, "H7/h7 fit codes", |s| s == "H7", |s| s == "h7");
     capture_drawing_frame(world, "general-dim-fits-stacked");
 }
 
