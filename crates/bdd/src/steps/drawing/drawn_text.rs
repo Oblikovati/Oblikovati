@@ -48,20 +48,22 @@ pub(crate) fn has_stacked_labels(
 }
 
 /// Poll until two vertically stacked drawn labels match `upper` (above) and `lower` (below).
+/// Returns the labels of the final read for follow-up assertions.
 pub(crate) fn wait_for_stacked_labels(
     world: &BddWorld,
     desc: &str,
     upper: impl Fn(&str) -> bool,
     lower: impl Fn(&str) -> bool,
-) {
+) -> Vec<String> {
     let nodes = poll_state(
         world,
         |w| w.query_widgets().unwrap_or_default(),
         |n| has_stacked_labels(n, &upper, &lower),
     );
+    let labels = label_names(&nodes);
     assert!(
         has_stacked_labels(&nodes, &upper, &lower),
-        "expected stacked drawn labels ({desc}), got labels {:?}",
-        label_names(&nodes)
+        "expected stacked drawn labels ({desc}), got labels {labels:?}"
     );
+    labels
 }
