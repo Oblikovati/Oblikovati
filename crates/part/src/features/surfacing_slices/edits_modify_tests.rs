@@ -199,3 +199,46 @@ fn decode_hex_bytes_rejects_empty_odd_and_multibyte_utf8() {
         assert!(err.contains(bad.trim()), "expected {bad:?} in {err}");
     }
 }
+
+#[test]
+fn parse_tolerance_mm_quotes_invalid_numbers_and_rejects_unknown_units() {
+    use crate::features::wire_ext::parse_tolerance_mm;
+    assert!((parse_tolerance_mm(Some("0.5 mm")).unwrap() - 0.5).abs() < 1e-9);
+    assert!((parse_tolerance_mm(Some("2 cm")).unwrap() - 20.0).abs() < 1e-9);
+    let bad_num = parse_tolerance_mm(Some("bogus mm"))
+        .unwrap_err()
+        .to_string();
+    assert!(bad_num.contains("bogus mm"), "{bad_num}");
+    let neg_num = parse_tolerance_mm(Some("-0.5 mm")).unwrap_err().to_string();
+    assert!(neg_num.contains("-0.5 mm"), "{neg_num}");
+    let bad_unit = parse_tolerance_mm(Some("0.5 px")).unwrap_err().to_string();
+    assert!(bad_unit.contains("px"), "{bad_unit}");
+}
+
+fn sample_native_trim() -> PartFeatureDefinition {
+    let recipe = SurfaceTrimRecipe {
+        version: 1,
+        tool: NativeTrimTool::OriginPlane(HoleOriginPlane::Xy),
+        target_body: body_key(1),
+        remove_side: SurfaceTrimSide::Positive,
+    };
+    PartFeatureDefinition::SurfaceTrim(Box::new(
+        SurfaceTrimDefinition::from_recipe(recipe).unwrap(),
+    ))
+}
+
+#[test]
+fn trim_edit_rejects_non_string_trim_mode_quoting_value() {
+    let mut doc = PartDocument::new(DocumentId::new(7).unwrap(), "TrimNonString");
+    let mut eval = PartEvaluationService::new();
+    let bad_mode = edit_req(json!({"trimMode": 42}));
+    let err = trim_edit(&mut doc, &mut eval, &sample_native_trim(), &bad_mode)
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("42"), "{err}");
+    let bad_surf = edit_req(json!({"surfaces": 99}));
+    let s_err = stitch_edit(&mut doc, &mut eval, &sample_stitch_def(), &bad_surf)
+        .unwrap_err()
+        .to_string();
+    assert!(s_err.contains("99"), "{s_err}");
+}

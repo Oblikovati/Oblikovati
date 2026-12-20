@@ -7,6 +7,7 @@ use crate::{
     standalone_panel_tool::{choice_value, control_id, expr_value, text_value, toggle_value},
     types::WorkspaceError,
     workspace::Workspace,
+    workspace_assembly_commit::commit_assembly_tool,
     workspace_state::WorkspaceState,
 };
 use oblikovati_api::{
@@ -176,7 +177,9 @@ fn commit_part_feature_edit(
     spec: &PropertyPanelSpec,
     values: &BTreeMap<String, PanelValue>,
 ) -> Result<String, WorkspaceError> {
-    let payload = build_edit_payload(state, doc_id, target_id, spec, values)?;
+    let Some(payload) = build_edit_payload(state, doc_id, target_id, spec, values)? else {
+        return Ok(format!("Updated {}", spec.title));
+    };
     let mut temp_eval = oblikovati_part::PartEvaluationService::new();
     let (_, _) = state.edit_part(doc_id, format!("Edit {}", spec.title), |doc| {
         PartFeatureSlice::dispatch_wire(doc, &mut temp_eval, METHOD_FEATURES_EDIT, &payload)
@@ -191,15 +194,20 @@ fn build_edit_payload(
     target_id: FeatureId,
     spec: &PropertyPanelSpec,
     values: &BTreeMap<String, PanelValue>,
-) -> Result<String, WorkspaceError> {
+) -> Result<Option<String>, WorkspaceError> {
     let baseline = state.edit_feature_tool(doc_id, target_id)?.commit_values();
     let scalars = build_scalar_edits(state, doc_id, spec, values)?;
+    let args = build_edit_args(spec, values, &baseline);
+    if scalars.is_empty() && args.0.is_none() {
+        return Ok(None);
+    }
     encode_json(&EditFeatureArgs {
         id: target_id.raw(),
         scalars: (!scalars.is_empty()).then_some(scalars),
-        args: build_edit_args(spec, values, &baseline),
+        args,
         ..EditFeatureArgs::default()
     })
+    .map(Some)
 }
 
 fn commit_part_feature_create(
@@ -226,8 +234,6 @@ fn commit_part_feature_create(
     Ok(format!("Created {}", spec.title))
 }
 
-use crate::workspace_assembly_commit::commit_assembly_tool;
-
 fn commit_drawing_tool(
     state: &mut WorkspaceState,
     doc_id: DocumentId,
@@ -238,15 +244,10 @@ fn commit_drawing_tool(
         return Ok(format!("Committed {command_id}"));
     }
     let name = text_value(values, "name").unwrap_or_else(|| "Sheet".into());
-    let payload = serde_json::to_string(&json!({ "name": name }))
-        .map_err(|e| WorkspaceError::Codec(e.to_string()))?;
+    let payload = encode_json(&json!({ "name": name }))?;
+    let method = oblikovati_api::wire::METHOD_DRAWING_ADD_SHEET;
     let (_, _) = state.edit_drawing(doc_id, "Add Drawing Sheet", |doc| {
-        DrawingCommandSlice::dispatch_wire(
-            doc,
-            None,
-            oblikovati_api::wire::METHOD_DRAWING_ADD_SHEET,
-            &payload,
-        )
+        DrawingCommandSlice::dispatch_wire(doc, None, method, &payload)
     })?;
     Ok("Added drawing sheet".into())
 }

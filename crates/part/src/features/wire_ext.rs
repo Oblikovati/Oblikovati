@@ -406,15 +406,13 @@ fn resolve_stitch_surfaces(
             .collect();
     }
     let evaluated = eval.evaluate(doc)?;
-    let mut keys = Vec::new();
-    for (_, solid) in evaluated.evaluation().ordered_body_slots() {
-        if let Ok((raw_key, topo)) = body_key_and_topo(solid, &evaluated, KIND_STITCH)
-            && !topo.solid
-        {
-            keys.push(raw_key.to_vec());
-        }
-    }
-    Ok(keys)
+    Ok(evaluated
+        .evaluation()
+        .ordered_body_slots()
+        .filter_map(|(_, solid)| body_key_and_topo(solid, &evaluated, KIND_STITCH).ok())
+        .filter(|(_, topo)| !topo.solid)
+        .map(|(raw_key, _)| raw_key.to_vec())
+        .collect())
 }
 
 pub(crate) fn parse_tolerance_mm(raw: Option<&str>) -> Result<f64, DomainError> {
@@ -422,18 +420,33 @@ pub(crate) fn parse_tolerance_mm(raw: Option<&str>) -> Result<f64, DomainError> 
         return Ok(0.1);
     };
     let mut parts = text.split_whitespace();
+    let num_err = || wire_err("stitch tolerance", format!("positive number, got {text:?}"));
     let num = parts
         .next()
         .and_then(|s| s.parse::<f64>().ok())
         .filter(|v| v.is_finite() && *v > 0.0)
-        .ok_or_else(|| wire_err("stitch tolerance", "positive finite number"))?;
-    let unit = parts.next().unwrap_or("mm").to_ascii_lowercase();
-    Ok(match unit.as_str() {
-        "cm" => num * 10.0,
-        "m" => num * 1000.0,
-        "in" => num * 25.4,
-        _ => num,
-    })
+        .ok_or_else(num_err)?;
+    let unit = parts.next().unwrap_or("mm");
+    if parts.next().is_some() {
+        return Err(wire_err(
+            "stitch tolerance",
+            format!("value + unit, got {text:?}"),
+        ));
+    }
+    scale_tolerance_unit(num, unit)
+}
+
+fn scale_tolerance_unit(num: f64, unit: &str) -> Result<f64, DomainError> {
+    match unit.to_ascii_lowercase().as_str() {
+        "mm" => Ok(num),
+        "cm" => Ok(num * 10.0),
+        "m" => Ok(num * 1000.0),
+        "in" => Ok(num * 25.4),
+        _ => Err(wire_err(
+            "stitch tolerance",
+            format!("unit mm|cm|m|in, got {unit:?}"),
+        )),
+    }
 }
 
 pub(super) fn decode_json<T: for<'de> Deserialize<'de>>(

@@ -105,60 +105,62 @@ fn cage_topology(faces: &[FreeformCageFace]) -> (bool, i64) {
     (open, chi)
 }
 
-fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+fn face_unit_normal(verts: &[[f64; 3]], face: &FreeformCageFace) -> Option<[f64; 3]> {
+    let ids = face.vertices.as_deref().filter(|v| v.len() >= 3)?;
+    let p0 = *verts.get(usize::try_from(ids[0]).ok()?)?;
+    let p1 = *verts.get(usize::try_from(ids[1]).ok()?)?;
+    let p2 = *verts.get(usize::try_from(ids[2]).ok()?)?;
+    let u = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]];
+    let v = [p2[0] - p0[0], p2[1] - p0[1], p2[2] - p0[2]];
+    let n = [
+        u[1] * v[2] - u[2] * v[1],
+        u[2] * v[0] - u[0] * v[2],
+        u[0] * v[1] - u[1] * v[0],
+    ];
+    let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+    (len > 1e-12).then_some([n[0] / len, n[1] / len, n[2] / len])
 }
 
-fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-
-fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn cage_plane_normal(verts: &[[f64; 3]], p0: [f64; 3]) -> Option<[f64; 3]> {
-    let u = verts
-        .iter()
-        .map(|&v| sub3(v, p0))
-        .find(|&d| dot3(d, d) > 1e-12)?;
-    verts
-        .iter()
-        .map(|&v| cross3(u, sub3(v, p0)))
-        .find(|&c| dot3(c, c) > 1e-12)
-}
-
-fn is_planar_cage(verts: &[[f64; 3]]) -> bool {
-    let Some(&p0) = verts.first() else {
-        return false;
-    };
-    let Some(n) = cage_plane_normal(verts, p0) else {
-        return false;
-    };
-    let inv = 1.0 / dot3(n, n).sqrt();
-    verts
-        .iter()
-        .all(|&v| (dot3(sub3(v, p0), n) * inv).abs() <= 1e-6)
-}
-
-fn is_box_cage(verts: &[[f64; 3]]) -> bool {
-    let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
-    for v in verts {
-        for a in 0..3 {
-            lo[a] = lo[a].min(v[a]);
-            hi[a] = hi[a].max(v[a]);
+fn box_axes(verts: &[[f64; 3]], faces: &[FreeformCageFace]) -> Option<[[f64; 3]; 3]> {
+    let mut axes: Vec<[f64; 3]> = Vec::new();
+    for face in faces {
+        let n = face_unit_normal(verts, face)?;
+        if axes
+            .iter()
+            .any(|a| (a[0] * n[0] + a[1] * n[1] + a[2] * n[2]).abs() > 0.9999)
+        {
+            continue;
+        }
+        axes.push(n);
+        if axes.len() > 3 {
+            return None;
         }
     }
-    if (0..3).any(|a| hi[a] - lo[a] <= 1e-6) {
+    let [a, b, c] = axes.try_into().ok()?;
+    let ortho = |u: [f64; 3], v: [f64; 3]| (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]).abs() <= 1e-4;
+    (ortho(a, b) && ortho(a, c) && ortho(b, c)).then_some([a, b, c])
+}
+
+fn is_box_cage(verts: &[[f64; 3]], faces: &[FreeformCageFace]) -> bool {
+    let Some(axes) = box_axes(verts, faces) else {
         return false;
-    }
-    verts
-        .iter()
-        .all(|v| (0..3).any(|a| (v[a] - lo[a]).abs() <= 1e-6 || (v[a] - hi[a]).abs() <= 1e-6))
+    };
+    let dot = |v: [f64; 3], a: [f64; 3]| v[0] * a[0] + v[1] * a[1] + v[2] * a[2];
+    let bounds = axes.map(|a| {
+        let mut lo_hi = (f64::INFINITY, f64::NEG_INFINITY);
+        for &v in verts {
+            let p = dot(v, a);
+            lo_hi = (lo_hi.0.min(p), lo_hi.1.max(p));
+        }
+        lo_hi
+    });
+    bounds.iter().all(|(lo, hi)| hi - lo > 1e-6)
+        && verts.iter().all(|&v| {
+            axes.iter().zip(bounds).any(|(&a, (lo, hi))| {
+                let p = dot(v, a);
+                (p - lo).abs() <= 1e-5 || (p - hi).abs() <= 1e-5
+            })
+        })
 }
 
 fn is_spherical_cage(verts: &[[f64; 3]]) -> bool {
@@ -179,14 +181,6 @@ fn is_spherical_cage(verts: &[[f64; 3]]) -> bool {
     max_r2 > 1e-12 && (min_r2 / max_r2) > 0.95
 }
 
-fn classify_open_cage(verts: &[[f64; 3]]) -> &'static str {
-    if is_planar_cage(verts) {
-        featureargs::KIND_FREEFORM_PLANE
-    } else {
-        "freeformCylinder"
-    }
-}
-
 pub(super) fn classify_cage_kind(
     verts: &[[f64; 3]],
     faces: &[FreeformCageFace],
@@ -194,17 +188,17 @@ pub(super) fn classify_cage_kind(
     if faces.is_empty() || verts.is_empty() {
         return None;
     }
-    let (open, chi) = cage_topology(faces);
-    if open {
-        return Some(classify_open_cage(verts));
+    match cage_topology(faces) {
+        (true, 1) => Some(featureargs::KIND_FREEFORM_PLANE),
+        (true, 0) => Some("freeformCylinder"),
+        (false, 2) if faces.len() >= 24 && is_spherical_cage(verts) => {
+            Some(featureargs::KIND_FREEFORM_QUAD_BALL)
+        }
+        (false, 2) if faces.len() >= 6 && is_box_cage(verts, faces) => {
+            Some(featureargs::KIND_FREEFORM_BOX)
+        }
+        _ => None,
     }
-    if chi != 2 {
-        return None;
-    }
-    if faces.len() >= 24 && is_spherical_cage(verts) {
-        return Some(featureargs::KIND_FREEFORM_QUAD_BALL);
-    }
-    (faces.len() >= 6 && is_box_cage(verts)).then_some(featureargs::KIND_FREEFORM_BOX)
 }
 
 fn classify_live_freeform_kind(world: &BddWorld, id: u64) -> Option<&'static str> {

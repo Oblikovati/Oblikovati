@@ -349,16 +349,18 @@ pub(crate) fn resolve_body_and_edges(
     ))
 }
 
-fn decode_hex_key_list(v: &Value, field: &str) -> Result<Vec<Vec<u8>>, DomainError> {
-    let Some(arr) = v.get(field).and_then(Value::as_array) else {
+pub(crate) fn decode_hex_key_list(v: &Value, field: &str) -> Result<Vec<Vec<u8>>, DomainError> {
+    let Some(raw) = v.get(field).filter(|x| !x.is_null()) else {
         return Ok(Vec::new());
     };
+    let arr = raw
+        .as_array()
+        .ok_or_else(|| wire_err(field, format!("array of hex keys, got {raw}")))?;
     arr.iter()
         .map(|item| {
             let s = item
                 .as_str()
-                .ok_or_else(|| wire_err(field, "hex string"))?
-                .trim();
+                .ok_or_else(|| wire_err(field, format!("hex key string, got {item}")))?;
             decode_hex_bytes(field, s)
         })
         .collect()

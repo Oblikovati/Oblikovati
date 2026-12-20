@@ -2,6 +2,7 @@
 //! Vertical `FeatureSlice` specifications for `WorkPlane.Offset` and all 6 datum plane constructors.
 
 pub(crate) mod wire;
+pub(crate) mod wire_edit;
 
 use crate::{
     feature::part::PartFeatureDefinition,
