@@ -17,10 +17,10 @@ use serde_json::json;
 
 pub(crate) use crate::steps::advanced_surfacing::shared::ensure_part_doc;
 
-/// Create a live NURBS freeform plane surface patch via `features.add(freeformPlane)` and rename
-/// it to `name` when non-empty.
+/// Ensure a live NURBS freeform plane surface patch named `name` exists (idempotent when `name`
+/// already exists in `model.tree`).
 pub(crate) fn ensure_surface_patch(world: &mut BddWorld, name: &str) {
-    shared::add_named_feature(
+    ensure_named_feature(
         world,
         featureargs::KIND_FREEFORM_PLANE,
         json!({ "sizeX": "12 cm", "sizeY": "12 cm" }),
@@ -28,10 +28,10 @@ pub(crate) fn ensure_surface_patch(world: &mut BddWorld, name: &str) {
     );
 }
 
-/// Create a live SubD/freeform box body via `features.add(freeformBox)` and rename it to `name`
-/// when non-empty.
+/// Ensure a live SubD/freeform box body named `name` exists (idempotent when `name` already exists
+/// in `model.tree`).
 pub(crate) fn ensure_subd_body(world: &mut BddWorld, name: &str) {
-    shared::add_named_feature(
+    ensure_named_feature(
         world,
         featureargs::KIND_FREEFORM_BOX,
         json!({ "sizeX": "10 cm", "sizeY": "8 cm", "sizeZ": "6 cm" }),
@@ -39,9 +39,10 @@ pub(crate) fn ensure_subd_body(world: &mut BddWorld, name: &str) {
     );
 }
 
-/// Create a live CV curve via `features.add(cvCurve)` and rename it to `name` when non-empty.
+/// Ensure a live CV curve named `name` exists (idempotent when `name` already exists in
+/// `model.tree`).
 pub(crate) fn ensure_cv_curve(world: &mut BddWorld, name: &str) {
-    shared::add_named_feature(
+    ensure_named_feature(
         world,
         featureargs::KIND_CV_CURVE,
         json!({
@@ -49,6 +50,19 @@ pub(crate) fn ensure_cv_curve(world: &mut BddWorld, name: &str) {
         }),
         name,
     );
+}
+
+fn ensure_named_feature(world: &mut BddWorld, kind: &str, payload: serde_json::Value, name: &str) {
+    ensure_part_doc(world);
+    let trimmed = name.trim();
+    if !trimmed.is_empty()
+        && shared::list_model_features(world)
+            .iter()
+            .any(|f| f.name == trimmed)
+    {
+        return;
+    }
+    shared::add_named_feature(world, kind, payload, name);
 }
 
 /// Set live diagnostic shading mode (`zebra`, `gaussianCurvature`, `draftAngle`, `off`, etc.).

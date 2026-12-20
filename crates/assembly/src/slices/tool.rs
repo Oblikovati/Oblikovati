@@ -156,7 +156,11 @@ impl InteractiveTool for AssemblyInteractiveTool {
                 reason: format!("invalid value for panel field {field_id}"),
             };
         }
+        let is_selector = matches!(field.kind, FieldKind::Selector(..));
         self.values.insert(field_id.into(), value);
+        if is_selector {
+            self.picks = collect_selected_tags(&self.values);
+        }
         self.continue_with(&format!("Updated {field_id}"))
     }
 
@@ -202,6 +206,17 @@ fn selector_bounds(field: FieldBlueprint) -> Option<(&'static str, usize, Option
         FieldKind::Selector(_, min_count, max_count) => Some((field.id, min_count, max_count)),
         _ => None,
     }
+}
+
+fn collect_selected_tags(values: &BTreeMap<String, PanelValue>) -> Vec<String> {
+    values
+        .values()
+        .filter_map(|v| match v {
+            PanelValue::Selection(items) => Some(items.iter().cloned()),
+            _ => None,
+        })
+        .flatten()
+        .collect()
 }
 
 fn field_name(field: FieldBlueprint) -> &'static str {

@@ -49,6 +49,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// rt.open_drawing_panel(DrawingPanelKind::BaseView, ToolLaunchMode::Create);
     /// ```
     pub fn open_drawing_panel(&mut self, kind: DrawingPanelKind, mode: ToolLaunchMode) {
+        self.dismiss_all_domain_panels(true);
         let spec = self.resolve_drawing_panel_spec(kind, mode);
         self.shell.open_property_panel(spec);
         self.drawing_canvas.activate(kind);

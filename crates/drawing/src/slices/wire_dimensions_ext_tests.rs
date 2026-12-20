@@ -23,3 +23,50 @@ fn line_intersection_extends_edges_that_do_not_touch() {
         "{apex:?}"
     );
 }
+
+#[test]
+fn workspace_host_to_dim_info_formats_limits_stacked_and_dual_unit() {
+    use crate::model::{
+        DrawingDimensionDefinition, DrawingDimensionKind, DrawingDocument, DrawingToleranceMethod,
+    };
+    let doc = DrawingDocument::new();
+    let mut dim = DrawingDimensionDefinition::new(
+        "L1",
+        "Front",
+        DrawingDimensionKind::LinearHorizontal,
+        [0.0, 0.0],
+        [25.4, 0.0],
+        [12.7, -8.0],
+        25.4,
+    );
+    dim.tolerance_method = DrawingToleranceMethod::LimitsStacked;
+    dim.upper_tolerance = 0.05;
+    dim.lower_tolerance = 0.02;
+    dim.dual_unit = true;
+    dim.text_template = "TYP <<>> mm".into();
+    let info = crate::slices::wire_dimensions_fmt::to_dim_info(&doc, &dim);
+    assert_eq!(info.text, "TYP 25.45 / 25.38 [1.000 in] mm");
+    assert!(info.dual_unit);
+}
+
+#[test]
+fn workspace_host_to_dim_info_preserves_angular_prefix_suffix_and_template() {
+    use crate::model::{DrawingDimensionDefinition, DrawingDimensionKind, DrawingDocument};
+    let doc = DrawingDocument::new();
+    let mut ang = DrawingDimensionDefinition::new(
+        "A1",
+        "Front",
+        DrawingDimensionKind::LinearAligned,
+        [0.0, 0.0],
+        [10.0, 0.0],
+        [5.0, 5.0],
+        0.0,
+    );
+    ang.wire_type = Some("angular".into());
+    ang.value_deg = 45.0;
+    ang.prefix = "CHAMFER ".into();
+    ang.suffix = " TYP".into();
+    ang.text_template = "(<<>>)".into();
+    let info = crate::slices::wire_dimensions_fmt::to_dim_info(&doc, &ang);
+    assert_eq!(info.text, "CHAMFER (45.00°) TYP");
+}

@@ -278,36 +278,43 @@ ConvertTo-Json -InputObject @($out) -Compress -Depth 4
 "#;
 
 #[cfg(any(target_os = "macos", test))]
-const MACOS_A11Y_PROBE_SCRIPT: &str = r#"
+pub(crate) const MACOS_A11Y_PROBE_SCRIPT: &str = r#"
 function run(argv) {
   var targetPid = parseInt(argv[0], 10);
   var se = Application('System Events');
   var procs = se.processes.whose({unixId: targetPid});
   var out = [];
-  function walk(el, depth) {
-    if (!el || depth > 12) return;
-    var name = '', role = '', subrole = '', bounds = null;
+  function readRole(el) {
+    var role = '', subrole = '';
     try { role = String(el.role() || ''); } catch (e) {}
     try { subrole = String(el.subrole() || ''); } catch (e) {}
-    if (subrole === 'AXDialog' || subrole === 'AXApplicationStatus' || subrole === 'AXOutlineRow' || subrole === 'AXTabButton') {
-      role = subrole;
-    }
+    if (subrole === 'AXDialog' || subrole === 'AXApplicationStatus' || subrole === 'AXOutlineRow' || subrole === 'AXTabButton') return subrole;
+    return role;
+  }
+  function readName(el, role) {
+    var name = '';
     try { name = String(el.name() || el.title() || ''); } catch (e) {}
     if (!name && (role === 'AXStaticText' || role === 'AXApplicationStatus')) {
       try { name = String(el.value() || ''); } catch (e) {}
     }
+    return name;
+  }
+  function readBounds(el) {
     try {
       var p = el.position(), s = el.size();
-      if (s && s[0] > 0 && s[1] > 0) {
-        bounds = [Math.round(p[0]), Math.round(p[1]), Math.round(s[0]), Math.round(s[1])];
-      }
+      if (s && s[0] > 0 && s[1] > 0) return [Math.round(p[0]), Math.round(p[1]), Math.round(s[0]), Math.round(s[1])];
     } catch (e) {}
+    return null;
+  }
+  function walk(el, depth) {
+    if (!el || depth > 12) return;
+    var role = readRole(el);
     var enabled = true;
     try { enabled = Boolean(el.enabled()); } catch (e) {}
     var checked = false;
     try { var v = el.value(); if (v === 1 || v === true || v === '1') checked = true; } catch (e) {}
     if (!checked) { try { if (Boolean(el.selected())) checked = true; } catch (e) {} }
-    out.push({name: name, role: role, bounds: bounds, enabled: enabled, checked: checked});
+    out.push({name: readName(el, role), role: role, bounds: readBounds(el), enabled: enabled, checked: checked});
     try {
       var children = el.uiElements();
       for (var i = 0; i < children.length; i++) walk(children[i], depth + 1);
@@ -446,15 +453,4 @@ pub(crate) fn probe_scripts_present() -> (bool, bool, bool) {
         !MACOS_A11Y_PROBE_SCRIPT.is_empty()
             && !crate::a11y_macos::MACOS_NATIVE_AX_OBJC_SOURCE.is_empty(),
     )
-}
-
-#[cfg(test)]
-#[test]
-fn macos_a11y_probes_read_static_text_value_attribute() {
-    let objc = crate::a11y_macos::MACOS_NATIVE_AX_OBJC_SOURCE;
-    assert!(objc.contains("kAXValueAttribute") && objc.contains("AXStaticText"));
-    assert!(
-        MACOS_A11Y_PROBE_SCRIPT.contains("el.value()")
-            && MACOS_A11Y_PROBE_SCRIPT.contains("AXStaticText")
-    );
 }

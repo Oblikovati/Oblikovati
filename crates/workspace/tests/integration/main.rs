@@ -19,6 +19,7 @@ mod part_mass_aggregation;
 mod part_wave5_wire;
 mod review_b1_b2;
 mod review_b3_b5;
+mod seq_guids;
 mod shell_and_assembly_coverage;
 mod sketch3d_and_shapes_coverage;
 mod surfacing_f03_curves_host;

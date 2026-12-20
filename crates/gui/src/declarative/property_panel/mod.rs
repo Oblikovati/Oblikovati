@@ -225,6 +225,25 @@ impl GenericPropertyPanel {
         }
     }
 
+    /// Clear transient diagnostics on the active spec so fixed edits re-enable `OK`/`Apply`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// use oblikovati_foundation::{Diagnostic, Severity};
+    /// use oblikovati_gui::GenericPropertyPanel;
+    /// let mut panel = GenericPropertyPanel::default();
+    /// panel.open(PropertyPanelSpec::new("Part.Extrude", "Extrude"));
+    /// panel.push_diagnostic(Diagnostic::new(Severity::Error, "validation", "Zero depth"));
+    /// panel.clear_diagnostics();
+    /// assert!(panel.active_spec().unwrap().diagnostics.is_empty());
+    /// ```
+    pub fn clear_diagnostics(&mut self) {
+        if let Some(spec) = self.spec.as_mut() {
+            spec.diagnostics.clear();
+        }
+    }
+
     /// Programmatically apply a named preset to the active spec, returning emitted events.
     ///
     /// # Example
@@ -410,85 +429,43 @@ fn apply_value_to_control(
     field_id: &str,
     value: &PanelValue,
 ) -> bool {
-    apply_quantity(control, field_id, value)
-        || apply_choice(control, field_id, value)
-        || apply_text_value(control, field_id, value)
-        || apply_selection(control, field_id, value)
-        || apply_toggle(control, field_id, value)
-}
-
-fn apply_quantity(control: &mut PanelControlSpec, field_id: &str, value: &PanelValue) -> bool {
-    let PanelControlSpec::QuantityInput { id, expression, .. } = control else {
-        return false;
-    };
-    let PanelValue::Expression(expr) = value else {
-        return false;
-    };
-    if id != field_id {
-        return false;
+    match (control, value) {
+        (PanelControlSpec::QuantityInput { id, expression, .. }, PanelValue::Expression(expr))
+            if id == field_id =>
+        {
+            *expression = expr.clone();
+            true
+        }
+        (PanelControlSpec::EnumChoice { id, selected, .. }, PanelValue::Choice(choice))
+            if id == field_id =>
+        {
+            *selected = choice.clone();
+            true
+        }
+        (
+            PanelControlSpec::TextInput {
+                id, value: text, ..
+            },
+            PanelValue::Text(next),
+        ) if id == field_id => {
+            *text = next.clone();
+            true
+        }
+        (
+            PanelControlSpec::Selector {
+                id, selected_count, ..
+            },
+            PanelValue::Selection(items),
+        ) if id == field_id => {
+            *selected_count = items.len();
+            true
+        }
+        (PanelControlSpec::Toggle { id, checked, .. }, PanelValue::Toggle(on))
+            if id == field_id =>
+        {
+            *checked = *on;
+            true
+        }
+        _ => false,
     }
-    *expression = expr.clone();
-    true
-}
-
-fn apply_choice(control: &mut PanelControlSpec, field_id: &str, value: &PanelValue) -> bool {
-    let PanelControlSpec::EnumChoice { id, selected, .. } = control else {
-        return false;
-    };
-    let PanelValue::Choice(choice) = value else {
-        return false;
-    };
-    if id != field_id {
-        return false;
-    }
-    *selected = choice.clone();
-    true
-}
-
-fn apply_text_value(control: &mut PanelControlSpec, field_id: &str, value: &PanelValue) -> bool {
-    let PanelControlSpec::TextInput {
-        id, value: text, ..
-    } = control
-    else {
-        return false;
-    };
-    let PanelValue::Text(next) = value else {
-        return false;
-    };
-    if id != field_id {
-        return false;
-    }
-    *text = next.clone();
-    true
-}
-
-fn apply_selection(control: &mut PanelControlSpec, field_id: &str, value: &PanelValue) -> bool {
-    let PanelControlSpec::Selector {
-        id, selected_count, ..
-    } = control
-    else {
-        return false;
-    };
-    let PanelValue::Selection(items) = value else {
-        return false;
-    };
-    if id != field_id {
-        return false;
-    }
-    *selected_count = items.len();
-    true
-}
-
-fn apply_toggle(control: &mut PanelControlSpec, field_id: &str, value: &PanelValue) -> bool {
-    let PanelControlSpec::Toggle { id, checked, .. } = control else {
-        return false;
-    };
-    let PanelValue::Toggle(on) = value else {
-        return false;
-    };
-    if id != field_id {
-        return false;
-    }
-    *checked = *on;
-    true
 }

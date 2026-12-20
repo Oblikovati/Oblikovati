@@ -39,16 +39,14 @@ impl UnitsOfMeasure {
             return Ok(fallback);
         }
         let q = self.parse(trimmed, dim)?;
-        if q.dimension != dim {
-            return Err(UnitError::WrongCategory {
+        match (q.dimension == dim, q.value.is_finite()) {
+            (false, _) => Err(UnitError::WrongCategory {
                 name: trimmed.to_owned(),
                 expected: dim,
-            });
+            }),
+            (true, false) => Err(UnitError::InvalidNumber(trimmed.to_owned())),
+            (true, true) => Ok(q.value),
         }
-        if !q.value.is_finite() {
-            return Err(UnitError::InvalidNumber(trimmed.to_owned()));
-        }
-        Ok(q.value)
     }
 }
 

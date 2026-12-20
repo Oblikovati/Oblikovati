@@ -306,6 +306,7 @@ fn quantity_control(
 ) -> PanelControlSpec {
     let expression = match values.get(h.id) {
         Some(PanelValue::Expression(expr)) => expr.clone(),
+        Some(PanelValue::Quantity(q)) => q.value.to_string(),
         _ => default_expr.into(),
     };
     PanelControlSpec::QuantityInput {

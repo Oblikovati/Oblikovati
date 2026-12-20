@@ -295,3 +295,58 @@ fn diagnostic_category_names_match_go_without_guessing_aliases() {
         assert_eq!(parse_category(invalid), None);
     }
 }
+
+#[test]
+fn parse_working_or_returns_fallback_for_blank_input() {
+    let units = UnitsOfMeasure::default();
+    for blank in ["", " ", "\t\n\r "] {
+        assert_eq!(units.parse_working_or(blank, Length, 4.25).unwrap(), 4.25);
+        assert_eq!(units.parse_working_or(blank, Angle, -1.5).unwrap(), -1.5);
+    }
+}
+
+#[test]
+fn parse_working_or_rejects_wrong_category_with_input_and_expected() {
+    let units = UnitsOfMeasure::default();
+    let len_err = units.parse_working_or(" 90 deg ", Length, 1.0).unwrap_err();
+    assert_eq!(
+        len_err,
+        UnitError::WrongCategory {
+            name: "90 deg".into(),
+            expected: Length,
+        }
+    );
+    let ang_err = units.parse_working_or("10 mm", Angle, 0.0).unwrap_err();
+    assert_eq!(
+        ang_err,
+        UnitError::WrongCategory {
+            name: "10 mm".into(),
+            expected: Angle,
+        }
+    );
+}
+
+#[test]
+fn parse_working_or_scales_preferred_and_explicit_units_to_working() {
+    let mut units = UnitsOfMeasure::default();
+    units.set_preferred(Length, "in").unwrap();
+    units.set_preferred(Angle, "deg").unwrap();
+    assert_numeric_close(units.parse_working_or("1", Length, 0.0).unwrap(), 2.54);
+    assert_numeric_close(
+        units.parse_working_or("90", Angle, 0.0).unwrap(),
+        std::f64::consts::FRAC_PI_2,
+    );
+    assert_numeric_close(units.parse_working_or("10 mm", Length, 0.0).unwrap(), 1.0);
+    assert_numeric_close(units.parse_working_or("1 rad", Angle, 0.0).unwrap(), 1.0);
+}
+
+#[test]
+fn parse_working_or_rejects_non_finite_and_overflowing_inputs() {
+    let units = UnitsOfMeasure::default();
+    for raw in ["NaN", "inf", "-inf", "1e308 km"] {
+        assert_eq!(
+            units.parse_working_or(raw, Length, 1.0).unwrap_err(),
+            UnitError::InvalidNumber(raw.into())
+        );
+    }
+}

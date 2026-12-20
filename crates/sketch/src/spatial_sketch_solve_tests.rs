@@ -121,3 +121,61 @@ fn spline_joint_stays_on_last_cv_when_line_endpoint_shifts_by_5e_6() {
         Some((SketchEntityId(3), SketchEntityId(2)))
     );
 }
+
+#[test]
+fn closed_loop_spline_prefers_exact_last_id_over_coincident_first() {
+    let recipe = SpatialSketchRecipe {
+        points: vec![
+            pt(1, [2.0, 0.0, 0.0]),
+            pt(2, [1.0, 1.0, 0.0]),
+            pt(3, [2.0, 0.0, 0.0]),
+            pt(4, [4.0, 0.0, 0.0]),
+        ],
+        splines: vec![spline_entity(10, &[1, 2, 3])],
+        lines: vec![line_entity(20, 3, 4)],
+        ..Default::default()
+    };
+    let ends = [SketchEntityId(3), SketchEntityId(4)];
+    assert_eq!(
+        spline_joint_cvs(&recipe, SketchEntityId(10), ends),
+        Some((SketchEntityId(3), SketchEntityId(2)))
+    );
+}
+
+#[test]
+fn disconnected_spline_returns_none_and_leaves_cvs_unchanged() {
+    let mut recipe = end_connected_recipe();
+    recipe.points.push(pt(5, [10.0, 0.0, 0.0]));
+    recipe.points.push(pt(6, [12.0, 0.0, 0.0]));
+    recipe.lines = vec![line_entity(20, 5, 6)];
+    let ends = [SketchEntityId(5), SketchEntityId(6)];
+    assert_eq!(spline_joint_cvs(&recipe, SketchEntityId(10), ends), None);
+    let moved = align_one_spline_to_line(
+        &mut recipe,
+        &BTreeSet::new(),
+        SketchEntityId(10),
+        SketchEntityId(20),
+    );
+    assert_eq!(moved, 0.0);
+    assert_eq!(get_pt(&recipe, SketchEntityId(2)), Some([1.0, 1.0, 0.0]));
+}
+
+#[test]
+fn exact_first_id_does_not_flip_when_free_end_passes_near_opposite_line_end() {
+    let recipe = SpatialSketchRecipe {
+        points: vec![
+            pt(1, [0.0, 0.0, 0.0]),
+            pt(2, [1.0, 2.0, 0.0]),
+            pt(3, [4.0, 0.0, 0.0]),
+            pt(4, [4.0, 0.0, 0.0]),
+        ],
+        splines: vec![spline_entity(10, &[1, 2, 3])],
+        lines: vec![line_entity(20, 1, 4)],
+        ..Default::default()
+    };
+    let ends = [SketchEntityId(1), SketchEntityId(4)];
+    assert_eq!(
+        spline_joint_cvs(&recipe, SketchEntityId(10), ends),
+        Some((SketchEntityId(1), SketchEntityId(2)))
+    );
+}
