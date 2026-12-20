@@ -384,3 +384,19 @@ fn strict_pinned_runs_refuse_the_bundled_fixture_fallback() {
         .expect_err("strict pinned runs must not use the bundled fixture");
     assert!(err.contains(relative), "{err}");
 }
+
+#[test]
+#[cfg(unix)]
+fn poll_child_exit_distinguishes_exited_from_still_running_children() {
+    use crate::driver::poll_child_exit;
+    use std::{process::Command, time::Duration};
+    let mut quick = Command::new("true").spawn().expect("spawn true");
+    let exited = poll_child_exit(&mut quick, Duration::from_secs(2)).expect("poll exited child");
+    assert!(exited.is_some_and(|s| s.success()));
+    let mut lingering = Command::new("sleep").arg("5").spawn().expect("spawn sleep");
+    let timed_out =
+        poll_child_exit(&mut lingering, Duration::from_millis(60)).expect("poll lingering child");
+    let _ = lingering.kill();
+    let _ = lingering.wait();
+    assert!(timed_out.is_none());
+}

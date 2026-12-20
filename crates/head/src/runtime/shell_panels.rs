@@ -26,9 +26,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// rt.open_shell_panel(ShellPanelKind::ApplicationOptions);
     /// ```
     pub fn open_shell_panel(&mut self, kind: ShellPanelKind) -> ShellPanelAction {
+        self.clear_runtime_domain_panels();
         self.shell.open_shell_panel(kind);
         self.set_shell_status(kind.status_prompt().to_owned());
         ShellPanelAction::Opened(kind)
+    }
+
+    pub(super) fn clear_runtime_domain_panels(&mut self) {
+        let _ = self.drawing_canvas.cancel();
+        let _ = self.assembly_viewport.cancel();
+        let _ = self.part_panel.cancel();
+        let _ = self.sketch_panels.cancel();
+        let _ = self.sketch3d_panels.cancel();
     }
 
     /// Select a named tab or section inside the active declarative shell panel.

@@ -251,7 +251,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return true;
         }
         if self.shell.active_shell_panel().is_some()
-            || self.shell.take_cancelled_shell_panel().is_some()
+            || self.shell.peek_cancelled_shell_panel().is_some()
         {
             let _ = self.cancel_shell_panel();
             return true;

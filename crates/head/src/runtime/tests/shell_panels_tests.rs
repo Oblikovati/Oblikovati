@@ -125,7 +125,42 @@ fn frame_cancelled_shell_panel_restores_ready_without_aborting_repl_tool() {
     let cancel = DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Cancel);
     rt.handle_gui_event(&cancel);
     assert_eq!(rt.status_message(), "Ready");
+    assert_eq!(rt.shell.peek_cancelled_shell_panel(), None);
     assert!(rt.workspace().repl().active_tool().is_some());
+}
+
+#[test]
+fn cancel_shell_panel_returns_cancelled_kind_after_frame_cancel() {
+    let _guard = lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    rt.open_shell_panel(ShellPanelKind::ApplicationOptions);
+    assert!(rt.shell.property_panel_mut().trigger_cancel().is_some());
+    let _ = rt.step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0).unwrap();
+    assert_eq!(rt.active_shell_panel(), None);
+    assert_eq!(
+        rt.cancel_shell_panel(),
+        ShellPanelAction::Cancelled(Some(ShellPanelKind::ApplicationOptions))
+    );
+    assert_eq!(rt.status_message(), "Ready");
+}
+
+#[test]
+fn opening_shell_panel_clears_active_domain_panel_before_cancel() {
+    use oblikovati_command_core::ToolLaunchMode;
+    use oblikovati_gui::PartPanelKind;
+    let _guard = lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    rt.open_part_panel(PartPanelKind::Extrude, ToolLaunchMode::Create);
+    assert_eq!(rt.active_part_panel(), Some(PartPanelKind::Extrude));
+    rt.open_shell_panel(ShellPanelKind::ApplicationOptions);
+    assert_eq!(rt.active_part_panel(), None);
+    assert!(rt.shell.property_panel_mut().trigger_cancel().is_some());
+    let _ = rt.step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0).unwrap();
+    let cancel = DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Cancel);
+    rt.handle_gui_event(&cancel);
+    assert_eq!(rt.active_shell_panel(), None);
+    assert_eq!(rt.shell.peek_cancelled_shell_panel(), None);
+    assert_eq!(rt.status_message(), "Ready");
 }
 
 #[test]

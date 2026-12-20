@@ -80,6 +80,18 @@ impl GuiFrameEngine {
         self.declarative.last_committed_shell_spec.take()
     }
 
+    /// Inspect the latest shell panel kind cancelled during a frame draw without consuming it.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_gui::GuiFrameEngine;
+    /// let engine = GuiFrameEngine::new().unwrap();
+    /// assert_eq!(engine.peek_cancelled_shell_panel(), None);
+    /// ```
+    pub fn peek_cancelled_shell_panel(&self) -> Option<ShellPanelKind> {
+        self.declarative.last_cancelled_shell_panel
+    }
+
     /// Take the latest shell panel kind cancelled during a frame draw, if any.
     ///
     /// # Example

@@ -286,18 +286,30 @@ pub(crate) fn capture_viewport_frame(world: &mut BddWorld, tag: &str) {
     capture_and_verify_vulkan_frame(world, tag);
 }
 
-pub(crate) fn assert_no_modal_prompt(world: &BddWorld, context: &str) {
-    // An absent process or a failed AT-SPI query proves nothing about prompts,
-    // so both fail the step instead of passing it (PR #4375 review).
+pub(crate) fn assert_no_modal_prompt(world: &mut BddWorld, context: &str) {
     let proc = world
         .process
-        .as_ref()
+        .as_mut()
         .unwrap_or_else(|| panic!("{context}: expected a live application process, got none"));
-    let nodes = crate::a11y::query_accessible_widgets(proc.pid())
-        .unwrap_or_else(|e| panic!("{context}: AT-SPI query for pid {} failed: {e}", proc.pid()));
+    let pid = proc.pid();
+    if proc
+        .has_exited()
+        .unwrap_or_else(|e| panic!("{context}: poll pid {pid}: {e}"))
+    {
+        return;
+    }
+    let nodes = crate::a11y::query_accessible_widgets(pid)
+        .unwrap_or_else(|e| panic!("{context}: AT-SPI query for pid {pid} failed: {e}"));
+    if nodes.is_empty() && proc.has_exited().unwrap_or(false) {
+        return;
+    }
+    assert!(
+        !nodes.is_empty(),
+        "{context}: empty AT-SPI tree while pid {pid} is still running"
+    );
     assert!(
         !nodes.iter().any(is_modal_prompt_node),
-        "{context}: unexpected modal prompt in accessible UI"
+        "{context}: unexpected modal prompt"
     );
 }
 

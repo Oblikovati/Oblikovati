@@ -4,6 +4,7 @@
 
 pub use crate::binary_locator::resolve_oblikovati_binary;
 pub use crate::driver_transport::WireCaller;
+pub(crate) use crate::driver_transport::poll_child_exit;
 use crate::driver_transport::{TransportIo, connect_tcp_io};
 #[cfg(target_os = "linux")]
 use crate::input::{NativeOsInput, OsWindowInfo};
@@ -16,12 +17,11 @@ use std::{
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::mpsc,
-    time::{Duration, Instant},
+    time::Duration,
 };
 use tempfile::TempDir;
 
 const CLEAN_EXIT_TIMEOUT: Duration = Duration::from_secs(2);
-const CLEAN_EXIT_POLL: Duration = Duration::from_millis(25);
 const STARTUP_ADDR_TIMEOUT: Duration = Duration::from_secs(60);
 
 /// Launch transport mode for the black-box `oblikovati` child process.
@@ -270,6 +270,39 @@ impl AppProcess {
         pump_until(label, max_frames, interval, |_| Ok(()), || predicate(self))
     }
 
+    /// Poll whether the spawned `oblikovati` process has exited without killing it.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_bdd::{AppProcess, LaunchMode};
+    /// let mut app = AppProcess::spawn(LaunchMode::LiveWindowTcp, &[]).unwrap();
+    /// let _ = app.has_exited().unwrap();
+    /// ```
+    pub fn has_exited(&mut self) -> Result<bool, String> {
+        let pid = self.pid();
+        self.child
+            .try_wait()
+            .map(|s| s.is_some())
+            .map_err(|e| format!("poll exit status for pid {pid}: {e}"))
+    }
+
+    /// Wait up to `timeout` for the spawned `oblikovati` process to exit on its own.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_bdd::{AppProcess, LaunchMode};
+    /// let mut app = AppProcess::spawn(LaunchMode::LiveWindowTcp, &[]).unwrap();
+    /// let _ = app.wait_for_exit(std::time::Duration::from_secs(2)).unwrap();
+    /// ```
+    pub fn wait_for_exit(
+        &mut self,
+        timeout: Duration,
+    ) -> Result<Option<std::process::ExitStatus>, String> {
+        let pid = self.pid();
+        poll_child_exit(&mut self.child, timeout)
+            .map_err(|e| format!("wait for exit of pid {pid}: {e}"))
+    }
+
     /// Gracefully shut down the spawned `oblikovati` process (OS close + bounded wait before kill).
     ///
     /// # Example
@@ -280,7 +313,11 @@ impl AppProcess {
     /// ```
     pub fn shutdown(&mut self) {
         self.request_graceful_exit();
-        if !wait_for_clean_exit(&mut self.child, CLEAN_EXIT_TIMEOUT) {
+        if poll_child_exit(&mut self.child, CLEAN_EXIT_TIMEOUT)
+            .ok()
+            .flatten()
+            .is_none()
+        {
             let _ = self.child.kill();
             let _ = self.child.wait();
         }
@@ -303,7 +340,10 @@ impl AppProcess {
             return false;
         };
         let _ = NativeOsInput::send_window_close(win_id);
-        wait_for_clean_exit(&mut self.child, Duration::from_millis(300))
+        poll_child_exit(&mut self.child, Duration::from_millis(300))
+            .ok()
+            .flatten()
+            .is_some()
     }
 }
 
@@ -430,17 +470,6 @@ fn read_addr_then_drain<R: BufRead>(mut reader: R, tx: mpsc::SyncSender<Result<S
     while reader.read_line(&mut sink).unwrap_or(0) > 0 {
         sink.clear();
     }
-}
-
-fn wait_for_clean_exit(child: &mut Child, timeout: Duration) -> bool {
-    let deadline = Instant::now() + timeout;
-    while Instant::now() < deadline {
-        if child.try_wait().ok().flatten().is_some() {
-            return true;
-        }
-        std::thread::sleep(CLEAN_EXIT_POLL);
-    }
-    child.try_wait().ok().flatten().is_some()
 }
 
 fn read_automation_addr<R: BufRead>(reader: &mut R) -> Result<String, String> {

@@ -365,7 +365,12 @@ fn title_bar_close_without_event_clears_shell_panel_state() {
     engine.declarative.sync_shell_panel_events(&[]);
     assert_eq!(engine.active_shell_panel(), None);
     assert_eq!(
+        engine.peek_cancelled_shell_panel(),
+        Some(ShellPanelKind::Projects)
+    );
+    assert_eq!(
         engine.take_cancelled_shell_panel(),
         Some(ShellPanelKind::Projects)
     );
+    assert_eq!(engine.peek_cancelled_shell_panel(), None);
 }

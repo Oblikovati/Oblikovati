@@ -177,17 +177,59 @@ fn steps_home_only(world: &mut BddWorld) {
 
 #[when("the user selects the application window's Close control")]
 fn steps_request_application_close(world: &mut BddWorld) {
-    if world.find_widget("Close").is_ok() {
-        ops::click_control(world, "Close");
-    } else {
-        crate::steps::shell::shared::press_live_combo(world, "Alt", "F4");
-    }
+    request_native_window_close(world);
 }
 
 #[then("the MCAD Software closes without a save-changes prompt")]
 fn steps_application_closed_without_prompt(world: &mut BddWorld) {
-    ops::assert_no_modal_prompt(world, "steps_application_closed_without_prompt");
-    world.shutdown_app();
+    let context = "steps_application_closed_without_prompt";
+    ops::assert_no_modal_prompt(world, context);
+    wait_for_app_exit(world, context);
+}
+
+#[cfg(target_os = "linux")]
+fn request_native_window_close(world: &mut BddWorld) {
+    if let Some(win) = world.shell.os_window.as_ref() {
+        crate::input::NativeOsInput::send_window_close(win.window_id)
+            .unwrap_or_else(|e| panic!("send native WM_DELETE_WINDOW to {}: {e}", win.window_id));
+        world
+            .provenance
+            .record(
+                "window_close(WM_DELETE_WINDOW)",
+                crate::input::InputChannelProvenance::NativeOsX11XTest,
+            )
+            .expect("record native OS window close provenance");
+        return;
+    }
+    crate::steps::shell::shared::press_live_combo(world, "Alt", "F4");
+}
+
+#[cfg(target_os = "macos")]
+fn request_native_window_close(world: &mut BddWorld) {
+    crate::steps::shell::shared::press_live_combo(world, "Super", "q");
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+fn request_native_window_close(world: &mut BddWorld) {
+    crate::steps::shell::shared::press_live_combo(world, "Alt", "F4");
+}
+
+fn wait_for_app_exit(world: &mut BddWorld, context: &str) {
+    let timeout = std::time::Duration::from_secs(5);
+    let proc = world
+        .process
+        .as_mut()
+        .unwrap_or_else(|| panic!("{context}: expected a spawned application process, got none"));
+    let pid = proc.pid();
+    let status = proc
+        .wait_for_exit(timeout)
+        .unwrap_or_else(|e| panic!("{context}: polling exit for pid {pid} failed: {e}"));
+    assert!(
+        status.is_some(),
+        "{context}: application pid {pid} did not exit within {timeout:?} after close request"
+    );
+    world.process = None;
+    world.shell.os_window = None;
 }
 
 #[then("a save-changes prompt identifies the part document")]
