@@ -383,27 +383,25 @@ fn add_entity_res(
     .expect("decode addEntity")
 }
 
+fn add_constraint_pair(fx: &mut WireFixture, kind: &str, entities: [u64; 2]) {
+    let _ = fx.cmd(
+        METHOD_SKETCH3_D_ADD_CONSTRAINT,
+        json!({"sketchIndex": 0, "kind": kind, "entities": entities}),
+    );
+}
+
 #[test]
 fn wire_spline_and_snapped_line_tangent_solve_aligns_spline_cv() {
     let mut fx = WireFixture::new();
     let _ = fx.cmd(METHOD_SKETCH3_D_CREATE, json!({}));
-    let sp = add_entity_res(
-        &mut fx,
-        "controlPointSpline",
-        &[[-5.0, 0.0, 0.0], [-4.0, 1.5, 0.0], [-3.0, 0.0, 0.0]],
-    );
+    let sp_coords = [[-5.0, 0.0, 0.0], [-4.0, 1.5, 0.0], [-3.0, 0.0, 0.0]];
+    let sp = add_entity_res(&mut fx, "controlPointSpline", &sp_coords);
     let ln = add_entity_res(&mut fx, "line", &[[-3.0, 0.0, 0.0], [-1.0, 0.0, 0.0]]);
-    let sp_pts = sp.point_i_ds.expect("spline point ids");
-    assert_eq!(ln.point_i_ds.expect("line point ids")[0], sp_pts[2]);
-    let _ = fx.cmd(
-        METHOD_SKETCH3_D_ADD_CONSTRAINT,
-        json!({"sketchIndex": 0, "kind": "tangent", "entities": [sp.entity_id, ln.entity_id]}),
-    );
+    let (sp_pts, ln_pts) = (sp.point_i_ds.unwrap(), ln.point_i_ds.unwrap());
+    assert_ne!(ln_pts[0], sp_pts[2], "must mint fresh point IDs");
+    add_constraint_pair(&mut fx, "coincident", [ln_pts[0], sp_pts[2]]);
+    add_constraint_pair(&mut fx, "tangent", [sp.entity_id, ln.entity_id]);
     let solved = fx.cmd(METHOD_SKETCH3_D_SOLVE, json!({"sketchIndex": 0}));
     assert_eq!(solved["converged"], true);
-    let pos = point_pos(&fx, sp_pts[1]);
-    assert!(
-        pos[1].abs() < 1e-6,
-        "expected CV to align to y=0, got {pos:?}"
-    );
+    assert!(point_pos(&fx, sp_pts[1])[1].abs() < 1e-6);
 }

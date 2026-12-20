@@ -43,6 +43,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return true;
         }
         panel.clear_diagnostics();
+        if let PanelValue::Selection(refs) = &value {
+            self.sketch3d_panels.set_selector_picks(field_id, refs);
+        }
         self.sketch3d_panels
             .set_field(field_id, panel_value_string(&value));
         self.status_message = format!("{}: updated {field_id}", kind.title());
@@ -232,22 +235,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let triad_delta = self
             .sketch3d_panels
             .triad_drag()
-            .map_or([0.0; 3], |d| d.delta());
-        let bundled = Sketch3DPicks {
-            all: &picks,
-            by_selector: &by_selector,
-        };
-        match self.commit_sketch3d_panel_via_wire(kind, &bundled, triad_delta) {
-            Ok(msg) => {
-                let action = self.sketch3d_panels.commit(keep_open)?;
-                self.finish_sketch3d_commit_ok(msg, keep_open);
-                Some(action)
-            }
+            .map_or([0.0; 3], Sketch3DTriadDrag::delta);
+        let bundled = Sketch3DPicks::new(&picks, &by_selector);
+        let msg = match self.commit_sketch3d_panel_via_wire(kind, &bundled, triad_delta) {
+            Ok(msg) => msg,
             Err(err) => {
                 self.on_panel_commit_err(err);
-                None
+                return None;
             }
-        }
+        };
+        let action = self.sketch3d_panels.commit(keep_open)?;
+        self.finish_sketch3d_commit_ok(msg, keep_open);
+        Some(action)
     }
 
     fn finish_sketch3d_commit_ok(&mut self, msg: String, keep_open: bool) {
@@ -331,6 +330,39 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub fn sketch3d_triad_drag(&self) -> Option<&Sketch3DTriadDrag> {
         self.sketch3d_panels.triad_drag()
     }
+
+    pub(super) fn try_open_sketch3d_from_repl_line(&mut self, line: &str) -> bool {
+        if self.workspace.repl().active_tool().is_some() {
+            return false;
+        }
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.contains(char::is_whitespace) {
+            return false;
+        }
+        let catalog_id = self
+            .workspace
+            .repl()
+            .catalog()
+            .resolve_id_or_alias(trimmed)
+            .map(|d| d.id.as_str());
+        let vocab_id = oblikovati_command_core::CommandVocabulary::default_vocabulary()
+            .resolve(trimmed)
+            .map(|s| s.action_id);
+        let Some(kind) =
+            Sketch3DPanelKind::from_command_id(catalog_id.or(vocab_id).unwrap_or(trimmed))
+        else {
+            return false;
+        };
+        self.open_sketch3d_panel(kind, ToolLaunchMode::Create);
+        true
+    }
+
+    pub(super) fn is_empty_repl_noop(&self, line: &str, had_active_tool: bool) -> bool {
+        !had_active_tool
+            && line.trim().is_empty()
+            && self.workspace.repl().active_tool().is_none()
+            && self.workspace.repl().scrollback().last_command().is_none()
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -379,13 +411,15 @@ fn selector_slot_from_control(control: &PanelControlSpec) -> Option<SelectorSlot
 }
 
 fn pick_target_selector(slots: &[SelectorSlot], active: Option<&str>) -> Option<usize> {
-    if let Some(idx) = active.and_then(|id| slots.iter().position(|s| s.id == id)) {
+    let active_idx = active.and_then(|id| slots.iter().position(|s| s.id == id));
+    if let Some(idx) = active_idx.filter(|&i| slots[i].has_room()) {
         return Some(idx);
     }
     slots
         .iter()
         .position(SelectorSlot::is_unsatisfied)
         .or_else(|| slots.iter().position(SelectorSlot::has_room))
+        .or(active_idx)
 }
 
 fn next_active_selector_after_pick(
@@ -396,12 +430,21 @@ fn next_active_selector_after_pick(
     if next_count < slots[idx].min_count {
         return slots[idx].id.clone();
     }
-    slots
+    if let Some((_, s)) = slots
         .iter()
         .enumerate()
         .find(|(i, s)| *i != idx && s.is_unsatisfied())
-        .map(|(_, s)| s.id.clone())
-        .unwrap_or_else(|| slots[idx].id.clone())
+    {
+        return s.id.clone();
+    }
+    if slots[idx].max_count.is_none_or(|m| next_count < m) {
+        return slots[idx].id.clone();
+    }
+    slots
+        .iter()
+        .enumerate()
+        .find(|(i, s)| *i != idx && s.has_room())
+        .map_or_else(|| slots[idx].id.clone(), |(_, s)| s.id.clone())
 }
 
 fn advance_sketch3d_selector_pick(
