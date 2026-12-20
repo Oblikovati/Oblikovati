@@ -3,7 +3,10 @@
 
 use crate::{
     steps::drawing::{
-        drawing_view_shared::{sheet_mm_to_screen, view_center_screen},
+        canvas_coords::{
+            click_until_widget, click_widget_until_any_widget, retry_with_state, sheet_mm_to_screen,
+        },
+        drawing_view_shared::view_center_screen,
         helpers::{
             add_projected_view_wire, assert_widget_absent, capture_drawing_frame,
             click_widget_live, ensure_base_view, ensure_drawing_document, expand_sheet_browser,
@@ -69,48 +72,56 @@ fn open_crop_browser_context_menu(world: &mut BddWorld) {
     panic!("Crop browser entry context menu did not open for rows 3..=8 under Sheet:1");
 }
 
-fn wait_for_projected_crop(world: &mut BddWorld) {
-    let deadline = Instant::now() + Duration::from_secs(3);
+fn crop_ready_within(world: &BddWorld, wait: Duration) -> bool {
+    let deadline = Instant::now() + wait;
     while Instant::now() < deadline {
         if find_projected_view(world).crop_count > 0 {
-            refresh_drawing_state(world);
-            return;
+            return true;
         }
         std::thread::sleep(Duration::from_millis(50));
     }
+    false
+}
+
+fn wait_for_projected_crop(world: &mut BddWorld) {
+    let _ = crop_ready_within(world, Duration::from_secs(3));
     refresh_drawing_state(world);
 }
 
 /// Start a drawing sketch on `view` and wait for the Drawing Sketch panel.
 fn open_view_sketch(world: &mut BddWorld, view: &oblikovati_api::wire::DrawingViewInfo) {
-    let _ = click_widget_live(world, "Start Sketch");
-    let _ = wait_for_widget(world, "Select a view to start a sketch");
+    click_widget_until_any_widget(world, "Start Sketch", &["Select a view to start a sketch"]);
     let center = view_center_screen(world, view);
-    world
-        .click_at(center)
-        .expect("select projected view for sketch");
-    let _ = wait_for_widget(world, "Drawing Sketch");
+    click_until_widget(world, center, "Drawing Sketch");
+}
+
+fn sketch_tool_prompts(tool: &str) -> (&'static str, &'static str) {
+    if tool == "Circle" {
+        (
+            "Click circle center in view sketch",
+            "Click circle edge in view sketch",
+        )
+    } else {
+        (
+            "Click line start point in view sketch",
+            "Click line end point in view sketch",
+        )
+    }
 }
 
 fn click_view_offset_pair(
     world: &mut BddWorld,
     view: &oblikovati_api::wire::DrawingViewInfo,
+    tool: &str,
     p1_off: [f64; 2],
     p2_off: [f64; 2],
 ) {
-    let p1 = sheet_mm_to_screen(
-        world,
-        view.center_xmm + p1_off[0],
-        view.center_ymm + p1_off[1],
-    );
-    let p2 = sheet_mm_to_screen(
-        world,
-        view.center_xmm + p2_off[0],
-        view.center_ymm + p2_off[1],
-    );
-    world.click_at(p1).expect("first sketch point");
-    std::thread::sleep(Duration::from_millis(150));
-    world.click_at(p2).expect("second sketch point");
+    let (start_prompt, end_prompt) = sketch_tool_prompts(tool);
+    click_widget_until_any_widget(world, tool, &[start_prompt]);
+    let p1 = [view.center_xmm + p1_off[0], view.center_ymm + p1_off[1]];
+    click_until_widget(world, sheet_mm_to_screen(world, p1), end_prompt);
+    let p2 = [view.center_xmm + p2_off[0], view.center_ymm + p2_off[1]];
+    click_until_widget(world, sheet_mm_to_screen(world, p2), start_prompt);
 }
 
 fn draw_view_sketch_live(world: &mut BddWorld, tool: &str, p1_off: [f64; 2], p2_off: [f64; 2]) {
@@ -118,9 +129,7 @@ fn draw_view_sketch_live(world: &mut BddWorld, tool: &str, p1_off: [f64; 2], p2_
     let _ = ensure_projected_view(world);
     let proj = find_projected_view(world);
     open_view_sketch(world, &proj);
-    let _ = click_widget_live(world, tool);
-    std::thread::sleep(Duration::from_millis(120));
-    click_view_offset_pair(world, &proj, p1_off, p2_off);
+    click_view_offset_pair(world, &proj, tool, p1_off, p2_off);
     let _ = click_widget_live(world, "Finish Sketch");
     assert_widget_absent(world, "Drawing Sketch");
     refresh_drawing_state(world);
@@ -188,7 +197,8 @@ fn given_place_aligned_projected_beside_base(world: &mut BddWorld) {
 #[when("I start Crop from Place Views with no view or sketch selected")]
 fn when_start_crop_no_selection(world: &mut BddWorld) {
     let _ = ensure_projected_view(world);
-    let _ = click_widget_live(world, "Crop");
+    let expected = ["view or view sketch", "first rectangle corner"];
+    click_widget_until_any_widget(world, "Crop", &expected);
 }
 
 #[then("the software prompts for the first rectangle corner")]
@@ -200,10 +210,8 @@ fn then_prompt_first_corner(world: &mut BddWorld) {
 fn when_click_first_corner(world: &mut BddWorld) {
     let _ = ensure_projected_view(world);
     let proj = find_projected_view(world);
-    let pt = sheet_mm_to_screen(world, proj.center_xmm - 22.0, proj.center_ymm - 22.0);
-    world
-        .click_at(pt)
-        .expect("click first crop rectangle corner");
+    let pt = sheet_mm_to_screen(world, [proj.center_xmm - 22.0, proj.center_ymm - 22.0]);
+    click_until_widget(world, pt, "second rectangle corner");
 }
 
 #[then("the software prompts for the second rectangle corner")]
@@ -215,11 +223,16 @@ fn then_prompt_second_corner(world: &mut BddWorld) {
 fn when_click_opposite_corner(world: &mut BddWorld) {
     let _ = ensure_projected_view(world);
     let proj = find_projected_view(world);
-    let pt = sheet_mm_to_screen(world, proj.center_xmm + 6.0, proj.center_ymm + 22.0);
-    world
-        .click_at(pt)
-        .expect("click second crop rectangle corner");
-    wait_for_projected_crop(world);
+    let _ = retry_with_state(
+        world,
+        4,
+        |w| {
+            let pt = sheet_mm_to_screen(w, [proj.center_xmm + 6.0, proj.center_ymm + 22.0]);
+            w.click_at(pt).expect("click second crop rectangle corner");
+        },
+        |w| crop_ready_within(w, Duration::from_millis(1500)),
+    );
+    refresh_drawing_state(world);
 }
 
 #[then("the command completes without a separate confirmation form")]
