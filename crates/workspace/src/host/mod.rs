@@ -150,6 +150,9 @@ impl<'a, F: DocumentFiles> WorkspaceHost<'a, F> {
         if let Some(res) = documents::try_dispatch(&mut ws, *guids, self.version, method, request) {
             return res;
         }
+        if let Some(res) = assembly_drawing::try_dispatch_workspace(&mut ws, method, request) {
+            return res;
+        }
         dispatch_state(&mut ws.state, method, request)
     }
 }

@@ -102,7 +102,6 @@ fn commit_place<F: DocumentFiles>(
         }
         Ok(id)
     })?;
-    ws.state.relink_document_references(doc_id);
     Ok("Placed component".into())
 }
 
@@ -141,7 +140,6 @@ fn place_and_maybe_ground<T: serde::Serialize>(
         }
         Ok(reply)
     })?;
-    state.relink_document_references(doc_id);
     Ok(())
 }
 
@@ -207,7 +205,6 @@ fn commit_replace<F: DocumentFiles>(
     let _ = ws.state.edit_assembly(doc_id, "Replace Component", |doc| {
         doc.replace_occurrence(id, comp.reference)
     })?;
-    ws.state.relink_document_references(doc_id);
     Ok(format!("Replaced occurrence {id}"))
 }
 
@@ -295,7 +292,6 @@ fn dispatch_assembly_edit<T: serde::Serialize>(
     let (reply, _) = state.edit_assembly(doc_id, label, |doc| {
         AssemblyCommandSlice::dispatch_wire(doc, method, &payload)
     })?;
-    state.relink_document_references(doc_id);
     Ok(reply)
 }
 

@@ -175,6 +175,22 @@ impl AssemblyCommandSlice {
         wire::dispatch_query(doc, None, None, method, request_json)
     }
 
+    /// Encode one occurrence from `doc` as a canonical `OccurrenceResult` wire JSON string.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_assembly::{AssemblyCommandSlice, AssemblyDocument};
+    /// fn encode(doc: &AssemblyDocument) {
+    ///     let _ = AssemblyCommandSlice::encode_occurrence_result(doc, 1);
+    /// }
+    /// ```
+    pub fn encode_occurrence_result(
+        doc: &AssemblyDocument,
+        id: u64,
+    ) -> Result<String, DomainError> {
+        wire::encode_occurrence_result(doc, id)
+    }
+
     /// Dispatch a read-only Assembly wire query with open workspace assembly source revisions.
     ///
     /// # Example

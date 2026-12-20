@@ -180,10 +180,15 @@ fn queue_s3d_pick_and_triad_drag(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
 
 #[test]
 fn sketch3d_basic_entity_payload_builds_line_and_arc_and_declines_circle() {
-    use super::super::sketch3d_panels_helpers::basic_entity_payload;
+    use super::super::sketch3d_panels_helpers::{Sketch3DPicks, basic_entity_payload};
     use oblikovati_command_core::PropertyPanelSpec;
     let spec = PropertyPanelSpec::new("Sketch3D.Test", "Test");
-    let picks = vec![([1.0, 2.0, 3.0], "vertex:a".to_owned())];
+    let raw = vec![([1.0, 2.0, 3.0], "vertex:a".to_owned())];
+    let by_sel = std::collections::BTreeMap::from([("points".into(), raw.clone())]);
+    let picks = Sketch3DPicks {
+        all: &raw,
+        by_selector: &by_sel,
+    };
     let (line_kind, line) =
         basic_entity_payload(Sketch3DPanelKind::Line, &spec, &picks, [0.0; 3]).expect("line");
     assert_eq!(line_kind, "line");
@@ -191,7 +196,6 @@ fn sketch3d_basic_entity_payload_builds_line_and_arc_and_declines_circle() {
     let (arc_kind, arc) =
         basic_entity_payload(Sketch3DPanelKind::Arc, &spec, &picks, [0.0; 3]).expect("arc");
     assert_eq!(arc_kind, "arc");
-    // No radius field reads as 0 cm, so the arc uses the 0.1 cm minimum radius.
     assert_eq!(arc, vec![[1.0, 2.0, 3.0], [1.1, 2.0, 3.0], [1.0, 2.1, 3.0]]);
     let err = basic_entity_payload(Sketch3DPanelKind::Circle, &spec, &picks, [0.0; 3])
         .expect_err("a full circle has no 3D sketch entity");
@@ -446,7 +450,7 @@ fn apply_resets_sketch3d_selector_counts_and_rearms_first_selector() {
 }
 
 #[test]
-fn repl_sync_clears_sketch3d_shell_tag_and_dismisses_on_none_tool() {
+fn repl_sync_clears_sketch3d_shell_tag_on_valid_repl_tool() {
     let _guard = super::lock_gui_runtime();
     let mut rt = part_runtime("ReplSyncPart");
     rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
@@ -464,10 +468,23 @@ fn repl_sync_clears_sketch3d_shell_tag_and_dismisses_on_none_tool() {
         PropertyPanelEvent::Cancel,
     ));
     assert!(!rt.shell().property_panel().is_open());
+}
+
+#[test]
+fn repl_typo_keeps_sketch3d_panel_open_while_fallback_none_tool_dismisses() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = part_runtime("ReplTypoPart");
     rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
     rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(
         "NotACommand".into(),
     ));
+    assert_eq!(
+        rt.active_sketch3d_panel(),
+        Some(Sketch3DPanelKind::Transform)
+    );
+    assert!(rt.shell().property_panel().is_open());
+    rt.execute_command_line_fallback("")
+        .expect("empty fallback succeeds with no active tool");
     assert_eq!(rt.active_sketch3d_panel(), None);
     assert_eq!(rt.shell().active_sketch3d_panel(), None);
     assert!(!rt.shell().property_panel().is_open());

@@ -219,11 +219,13 @@ fn workspace_host_handles_sketch_features_brep_assembly_and_drawing_wire() {
     let mut guids = SeqGuids::default();
     let host = WorkspaceHost::new(&mut ws, &mut guids, "1.0");
 
-    call_json(
+    let pid = call_json(
         &host,
         "documents.create",
         json!({"type": "part", "name": "BodyPart"}),
-    );
+    )["id"]
+        .as_u64()
+        .unwrap();
     assert!(
         !call_json(&host, "features.list", json!({}))["kinds"]
             .as_array()
@@ -360,7 +362,7 @@ fn workspace_host_handles_sketch_features_brep_assembly_and_drawing_wire() {
     call_json(
         &host,
         "assembly.place",
-        json!({"name": "Part:1", "component": "part.opd"}),
+        json!({"name": "Part:1", "document": pid}),
     );
     assert_eq!(
         call_json(&host, "assembly.occurrences", json!({}))["occurrences"]
