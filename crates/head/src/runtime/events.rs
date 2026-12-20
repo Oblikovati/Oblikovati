@@ -213,12 +213,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let had_active_tool = self.workspace.repl().active_tool().is_some();
         let res = self.workspace.submit_command_line(line);
-        if let Some(msg) = [!res.error.is_empty(), !res.prompt.is_empty()]
-            .into_iter()
-            .zip([&res.error, &res.prompt])
-            .find_map(|(ok, m)| ok.then(|| m.clone()))
-        {
-            self.status_message = msg;
+        if !res.error.is_empty() {
+            self.status_message = res.error.clone();
+        } else if !res.prompt.is_empty() {
+            self.status_message = res.prompt.clone();
         }
         self.sync_panel_after_repl(line, had_active_tool, &res.error);
         if let Err(err) = self.sync_display_from_workspace() {
@@ -302,6 +300,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.shell
                     .property_panel_mut()
                     .set_active_selector(Some(field_id.clone()));
+                self.sketch3d_selector_explicit = self.sketch3d_panels.active_panel().is_some();
             }
             PropertyPanelEvent::Ok => self.commit_panel_tool(false),
             PropertyPanelEvent::Apply => self.commit_panel_tool(true),

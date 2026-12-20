@@ -364,13 +364,24 @@ fn decode_hex_key_list(v: &Value, field: &str) -> Result<Vec<Vec<u8>>, DomainErr
         .collect()
 }
 
-pub(super) fn decode_hex_bytes(field: &str, s: &str) -> Result<Vec<u8>, DomainError> {
-    if !s.len().is_multiple_of(2) {
-        return Err(wire_err(field, "even-length hex string"));
+pub(crate) fn decode_hex_bytes(field: &str, raw: &str) -> Result<Vec<u8>, DomainError> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || !trimmed.is_ascii() || !trimmed.len().is_multiple_of(2) {
+        return Err(wire_err(
+            field,
+            format!("non-empty even-length ASCII hex string, got {raw:?}"),
+        ));
     }
-    (0..s.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).map_err(|e| wire_err(field, e)))
+    trimmed
+        .as_bytes()
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|pair| {
+            let pair_str = std::str::from_utf8(pair).map_err(|e| wire_err(field, e))?;
+            u8::from_str_radix(pair_str, 16)
+                .map_err(|_| wire_err(field, format!("valid hex string, got {raw:?}")))
+        })
         .collect()
 }
 

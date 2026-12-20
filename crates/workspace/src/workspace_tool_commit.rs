@@ -2,9 +2,12 @@
 //! Single authoritative interactive-tool execution and transactional `Workspace` commit path
 //! backing `PropertyPanelEvent::Ok`, `PropertyPanelEvent::Apply`, and `CommandRepl` commits.
 
+pub(crate) use crate::standalone_panel_tool::scalar_create_arg;
 pub(crate) use crate::standalone_panel_tool::wire_add_kind_for_command;
 use crate::{
-    standalone_panel_tool::{choice_value, expr_value, text_value, toggle_value},
+    standalone_panel_tool::{
+        choice_value, control_id, expr_value, insert_selector_create_arg, text_value, toggle_value,
+    },
     types::WorkspaceError,
     workspace::Workspace,
     workspace_state::WorkspaceState,
@@ -185,21 +188,30 @@ fn commit_part_feature_edit(
     spec: &PropertyPanelSpec,
     values: &BTreeMap<String, PanelValue>,
 ) -> Result<String, WorkspaceError> {
-    let scalars = build_scalar_edits(state, doc_id, spec, values)?;
-    let req = EditFeatureArgs {
-        id: target_id.raw(),
-        scalars: (!scalars.is_empty()).then_some(scalars),
-        args: build_edit_args(spec, values),
-        ..EditFeatureArgs::default()
-    };
-    let payload = encode_json(&req)?;
-    let label = format!("Edit {}", spec.title);
+    let payload = build_edit_payload(state, doc_id, target_id, spec, values)?;
     let mut temp_eval = oblikovati_part::PartEvaluationService::new();
-    let (_, _) = state.edit_part(doc_id, label, |doc| {
+    let (_, _) = state.edit_part(doc_id, format!("Edit {}", spec.title), |doc| {
         PartFeatureSlice::dispatch_wire(doc, &mut temp_eval, METHOD_FEATURES_EDIT, &payload)
     })?;
     let _ = state.evaluate_part(doc_id)?;
     Ok(format!("Updated {}", spec.title))
+}
+
+fn build_edit_payload(
+    state: &WorkspaceState,
+    doc_id: DocumentId,
+    target_id: FeatureId,
+    spec: &PropertyPanelSpec,
+    values: &BTreeMap<String, PanelValue>,
+) -> Result<String, WorkspaceError> {
+    let baseline = state.edit_feature_tool(doc_id, target_id)?.commit_values();
+    let scalars = build_scalar_edits(state, doc_id, spec, values)?;
+    encode_json(&EditFeatureArgs {
+        id: target_id.raw(),
+        scalars: (!scalars.is_empty()).then_some(scalars),
+        args: build_edit_args(spec, values, &baseline),
+        ..EditFeatureArgs::default()
+    })
 }
 
 fn commit_part_feature_create(
@@ -290,9 +302,15 @@ fn build_scalar_edits(
 pub(crate) fn build_edit_args(
     spec: &PropertyPanelSpec,
     values: &BTreeMap<String, PanelValue>,
+    baseline: &BTreeMap<String, PanelValue>,
 ) -> JsonValue {
     let mut map = Map::new();
     for control in spec.sections.iter().flat_map(|s| &s.controls) {
+        let dirty = control_id(control)
+            .is_some_and(|id| values.get(id).is_some_and(|v| baseline.get(id) != Some(v)));
+        if !dirty {
+            continue;
+        }
         if let PanelControlSpec::Selector { id, max_count, .. } = control {
             insert_selector_create_arg(id, *max_count, values, &mut map);
         } else if let Some((id, val)) = explicit_edit_arg(control, values) {
@@ -303,18 +321,18 @@ pub(crate) fn build_edit_args(
 }
 
 fn explicit_edit_arg<'a>(
-    control: &'a PanelControlSpec,
-    values: &BTreeMap<String, PanelValue>,
+    c: &'a PanelControlSpec,
+    vals: &BTreeMap<String, PanelValue>,
 ) -> Option<(&'a str, Value)> {
-    match control {
+    match c {
         PanelControlSpec::EnumChoice { id, .. } => {
-            choice_value(values, id).map(|v| (id.as_str(), json!(v)))
+            choice_value(vals, id).map(|v| (id.as_str(), json!(v)))
         }
         PanelControlSpec::Toggle { id, .. } => {
-            toggle_value(values, id).map(|v| (id.as_str(), json!(v)))
+            toggle_value(vals, id).map(|v| (id.as_str(), json!(v)))
         }
         PanelControlSpec::TextInput { id, .. } => {
-            text_value(values, id).map(|v| (id.as_str(), json!(v)))
+            text_value(vals, id).map(|v| (id.as_str(), json!(v)))
         }
         _ => None,
     }
@@ -441,46 +459,6 @@ fn insert_non_quantity_create_arg(
     if let Some((id, value)) = scalar_create_arg(control, values) {
         out.insert(id.to_owned(), value);
     }
-}
-
-/// Committed value of an enum, toggle, or text control: the edited value, else the spec default.
-pub(crate) fn scalar_create_arg<'a>(
-    control: &'a PanelControlSpec,
-    values: &BTreeMap<String, PanelValue>,
-) -> Option<(&'a str, Value)> {
-    match control {
-        PanelControlSpec::EnumChoice { id, selected, .. } => {
-            Some((id, json!(choice_value(values, id).unwrap_or(selected))))
-        }
-        PanelControlSpec::Toggle { id, checked, .. } => {
-            Some((id, json!(toggle_value(values, id).unwrap_or(*checked))))
-        }
-        PanelControlSpec::TextInput { id, value, .. } => {
-            let text = text_value(values, id).unwrap_or_else(|| value.clone());
-            Some((id, json!(text)))
-        }
-        _ => None,
-    }
-}
-
-fn insert_selector_create_arg(
-    id: &str,
-    max_count: Option<usize>,
-    values: &BTreeMap<String, PanelValue>,
-    out: &mut Map<String, Value>,
-) {
-    let Some(PanelValue::Selection(items)) = values.get(id) else {
-        return;
-    };
-    if items.is_empty() {
-        return;
-    }
-    let val = if max_count == Some(1) && items.len() == 1 {
-        json!(items[0])
-    } else {
-        json!(items)
-    };
-    out.insert(id.to_owned(), val);
 }
 
 fn encode_json<T: serde::Serialize>(val: &T) -> Result<String, WorkspaceError> {

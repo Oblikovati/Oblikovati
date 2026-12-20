@@ -149,6 +149,7 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     sketch3d_panels: oblikovati_gui::Sketch3DPanelInteraction,
     sketch_panels: oblikovati_gui::SketchPanelInteraction,
     frame: RuntimeFrameState,
+    sketch3d_selector_explicit: bool,
     producer_digest: express_producer::SharedProducerDigest,
     prompt_prefs_path: Option<std::path::PathBuf>,
 }
@@ -202,6 +203,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             sketch3d_panels: Default::default(),
             sketch_panels: Default::default(),
             frame: RuntimeFrameState::from_env(),
+            sketch3d_selector_explicit: false,
             producer_digest,
             prompt_prefs_path: None,
         }
@@ -264,6 +266,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.sketch3d_panels.cancel();
         drop(self.sketch_panels.cancel());
         drop(self.shell.sketch_panels_mut().cancel());
+        self.sketch3d_selector_explicit = false;
         if escape_repl {
             drop(self.workspace.escape_command_line());
         }

@@ -66,7 +66,7 @@ fn update_control_in_place(c: &mut PanelControlSpec, target: &str, val: &PanelVa
     write_matching_control_value(c, val)
 }
 
-fn control_id(c: &PanelControlSpec) -> Option<&str> {
+pub(crate) fn control_id(c: &PanelControlSpec) -> Option<&str> {
     match c {
         PanelControlSpec::QuantityInput { id, .. }
         | PanelControlSpec::EnumChoice { id, .. }
@@ -256,21 +256,8 @@ pub(crate) fn wire_add_kind_for_command(command_id: &str) -> Option<&'static str
 pub(crate) fn expr_value(values: &BTreeMap<String, PanelValue>, key: &str) -> Option<String> {
     match values.get(key) {
         Some(PanelValue::Expression(s)) => Some(s.clone()),
-        Some(PanelValue::Quantity(q)) => Some(format_quantity_expr(*q)),
+        Some(PanelValue::Quantity(q)) => Some(q.format_expr()),
         _ => None,
-    }
-}
-
-fn format_quantity_expr(qty: oblikovati_foundation::Quantity) -> String {
-    use oblikovati_foundation::Dimension;
-    match qty.dimension {
-        Dimension::Length => format!("{} cm", qty.value),
-        Dimension::Angle => format!("{} rad", qty.value),
-        Dimension::Area => format!("{} cm^2", qty.value),
-        Dimension::Volume => format!("{} cm^3", qty.value),
-        Dimension::Mass => format!("{} kg", qty.value),
-        Dimension::Time => format!("{} s", qty.value),
-        Dimension::Unitless | Dimension::Boolean | Dimension::Text => qty.value.to_string(),
     }
 }
 
@@ -296,4 +283,46 @@ pub(crate) fn text_value(values: &BTreeMap<String, PanelValue>, key: &str) -> Op
         Some(PanelValue::Text(s)) => Some(s.clone()),
         _ => None,
     }
+}
+
+/// Committed value of an enum, toggle, or text control: the edited value, else the spec default.
+pub(crate) fn scalar_create_arg<'a>(
+    control: &'a PanelControlSpec,
+    values: &BTreeMap<String, PanelValue>,
+) -> Option<(&'a str, serde_json::Value)> {
+    match control {
+        PanelControlSpec::EnumChoice { id, selected, .. } => Some((
+            id,
+            serde_json::json!(choice_value(values, id).unwrap_or(selected)),
+        )),
+        PanelControlSpec::Toggle { id, checked, .. } => Some((
+            id,
+            serde_json::json!(toggle_value(values, id).unwrap_or(*checked)),
+        )),
+        PanelControlSpec::TextInput { id, value, .. } => {
+            let text = text_value(values, id).unwrap_or_else(|| value.clone());
+            Some((id, serde_json::json!(text)))
+        }
+        _ => None,
+    }
+}
+
+pub(crate) fn insert_selector_create_arg(
+    id: &str,
+    max_count: Option<usize>,
+    values: &BTreeMap<String, PanelValue>,
+    out: &mut serde_json::Map<String, serde_json::Value>,
+) {
+    let Some(PanelValue::Selection(items)) = values.get(id) else {
+        return;
+    };
+    if items.is_empty() {
+        return;
+    }
+    let val = if max_count == Some(1) && items.len() == 1 {
+        serde_json::json!(items[0])
+    } else {
+        serde_json::json!(items)
+    };
+    out.insert(id.to_owned(), val);
 }

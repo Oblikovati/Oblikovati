@@ -131,15 +131,28 @@ fn parse_trim_keep_index(token: &str) -> Result<TrimKeepRegion, DomainError> {
 }
 
 fn parse_trim_side_edit(req: &EditFeatureArgs) -> Result<SurfaceTrimSide, DomainError> {
+    if let Some(raw) = req
+        .args
+        .0
+        .as_ref()
+        .and_then(|v| v.get("trimMode"))
+        .and_then(Value::as_str)
+    {
+        return parse_trim_side_token(raw);
+    }
     let raw = req
         .scalars
         .as_deref()
         .and_then(|s| s.first())
         .map(|s| s.value.trim())
         .ok_or_else(|| wire_err("trim.removeSide", "positive|negative or 0|1"))?;
-    match raw.to_ascii_lowercase().as_str() {
-        "positive" => Ok(SurfaceTrimSide::Positive),
-        "negative" => Ok(SurfaceTrimSide::Negative),
+    parse_trim_side_token(raw)
+}
+
+fn parse_trim_side_token(raw: &str) -> Result<SurfaceTrimSide, DomainError> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "positive" | "keepinside" | "inside" => Ok(SurfaceTrimSide::Positive),
+        "negative" | "keepoutside" | "outside" => Ok(SurfaceTrimSide::Negative),
         token => parse_trim_side_index(token),
     }
 }
@@ -357,39 +370,88 @@ pub(super) fn stitch_edit(
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let PartFeatureDefinition::Stitch(s) = current else {
-        return Err(wire_err(
-            "stitch.edit",
-            format!("Stitch definition, got {:?}", current.kind()),
-        ));
+        let msg = format!("Stitch, got {:?}", current.kind());
+        return Err(wire_err("stitch.edit", msg));
     };
     let mut recipe = s.recipe();
-    if req.scalars.as_deref().is_some_and(|list| !list.is_empty()) {
-        recipe.maximum_tolerance_mm = first_scalar_f64(req)? * 10.0;
+    let changed = apply_stitch_scalar(&mut recipe, req)?
+        | apply_stitch_args(&mut recipe, req.args.0.as_ref())?;
+    if !changed {
+        let msg = "scalar or args (tolerance, maintainAsSurface, surfaces)";
+        return Err(wire_err("stitch.edit", msg));
     }
-    apply_stitch_args(&mut recipe, req.args.0.as_ref())?;
     let updated = StitchDefinition::from_recipe(recipe).map_err(|e| wire_err("stitch.edit", e))?;
     Ok(PartFeatureDefinition::Stitch(Box::new(updated)))
+}
+
+fn apply_stitch_scalar(
+    recipe: &mut crate::feature::stitch::StitchRecipe,
+    req: &EditFeatureArgs,
+) -> Result<bool, DomainError> {
+    if !req.scalars.as_deref().is_some_and(|list| !list.is_empty()) {
+        return Ok(false);
+    }
+    recipe.maximum_tolerance_mm = first_scalar_f64(req)? * 10.0;
+    Ok(true)
+}
+
+fn validate_stitch_args_obj(val: &Value) -> Result<&serde_json::Map<String, Value>, DomainError> {
+    let expected = "non-empty JSON object (tolerance, maintainAsSurface, surfaces)";
+    let obj = val
+        .as_object()
+        .filter(|m| !m.is_empty())
+        .ok_or_else(|| wire_err("stitch.edit", format!("{expected}, got {val}")))?;
+    if let Some(bad) = obj
+        .keys()
+        .find(|k| !matches!(k.as_str(), "tolerance" | "maintainAsSurface" | "surfaces"))
+    {
+        return Err(wire_err(
+            "stitch.edit",
+            format!("{expected}, got unknown key {bad:?}"),
+        ));
+    }
+    Ok(obj)
 }
 
 fn apply_stitch_args(
     recipe: &mut crate::feature::stitch::StitchRecipe,
     args: Option<&Value>,
-) -> Result<(), DomainError> {
-    let Some(obj) = args else {
-        return Ok(());
+) -> Result<bool, DomainError> {
+    let Some(val) = args.filter(|v| !v.is_null()) else {
+        return Ok(false);
     };
-    if let Some(val) = obj.get("maintainAsSurface") {
-        recipe.maintain_as_surface = val.as_bool().ok_or_else(|| {
-            wire_err(
-                "stitch.maintainAsSurface",
-                format!("boolean maintainAsSurface, got {val}"),
-            )
-        })?;
+    let obj = validate_stitch_args_obj(val)?;
+    if let Some(tol) = obj.get("tolerance") {
+        recipe.maximum_tolerance_mm = parse_stitch_tolerance_arg(tol)?;
     }
-    if let Some(val) = obj.get("surfaces") {
-        recipe.surfaces = parse_stitch_surfaces_arg(val)?;
+    if let Some(flag) = obj.get("maintainAsSurface") {
+        let err = || wire_err("stitch.maintainAsSurface", format!("boolean, got {flag}"));
+        recipe.maintain_as_surface = flag.as_bool().ok_or_else(err)?;
     }
-    Ok(())
+    if let Some(list) = obj.get("surfaces") {
+        recipe.surfaces = parse_stitch_surfaces_arg(list)?;
+    }
+    Ok(true)
+}
+
+fn parse_stitch_tolerance_arg(val: &Value) -> Result<f64, DomainError> {
+    if let Some(raw) = val.as_str() {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            return Err(wire_err(
+                "stitch.tolerance",
+                "non-empty tolerance string, got \"\"",
+            ));
+        }
+        return crate::features::wire_ext::parse_tolerance_mm(Some(trimmed));
+    }
+    if let Some(n) = val.as_f64().filter(|v| v.is_finite() && *v > 0.0) {
+        return Ok(n);
+    }
+    Err(wire_err(
+        "stitch.tolerance",
+        format!("positive tolerance string or number, got {val}"),
+    ))
 }
 
 fn parse_stitch_surfaces_arg(val: &Value) -> Result<Vec<Vec<u8>>, DomainError> {
@@ -401,7 +463,7 @@ fn parse_stitch_surfaces_arg(val: &Value) -> Result<Vec<Vec<u8>>, DomainError> {
             let s = item.as_str().ok_or_else(|| {
                 wire_err("stitch.surfaces", format!("hex key string, got {item}"))
             })?;
-            crate::features::wire_ext::decode_hex_key(s)
+            crate::features::wire_helpers::decode_hex_bytes("stitch.surfaces", s)
         })
         .collect()
 }

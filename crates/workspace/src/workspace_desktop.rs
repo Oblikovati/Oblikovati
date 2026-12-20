@@ -328,7 +328,7 @@ impl WorkspaceState {
         self.edit_feature_tool(active_id, target_id).ok()
     }
 
-    pub(crate) fn submit_repl(&mut self, args: &SubmitCommandLineArgs) -> CommandLineResult {
+    pub(crate) fn refresh_part_tool_factories(&mut self) {
         if self.repl.active_tool().is_none() {
             let params = self.active_part_parameters().unwrap_or_else(|| {
                 oblikovati_parameters::ParameterSheet::new(
@@ -339,6 +339,10 @@ impl WorkspaceState {
                 params.clone()
             });
         }
+    }
+
+    pub(crate) fn submit_repl(&mut self, args: &SubmitCommandLineArgs) -> CommandLineResult {
+        self.refresh_part_tool_factories();
         self.repl.submit(args)
     }
 

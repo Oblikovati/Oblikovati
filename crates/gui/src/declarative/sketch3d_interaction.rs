@@ -214,31 +214,33 @@ impl Sketch3DPanelInteraction {
         })
     }
 
-    /// Synchronize a selector's recorded picks from a declarative `PanelValue::Selection` edit.
+    /// Synchronize a selector's recorded picks from a declarative `PanelValue::Selection` edit,
+    /// enforcing `max_count` by keeping the most recent picks when capped.
     ///
     /// # Example
     /// ```
     /// use oblikovati_gui::{Sketch3DPanelInteraction, Sketch3DPanelKind};
     /// let mut state = Sketch3DPanelInteraction::default();
     /// state.activate(Sketch3DPanelKind::SilhouetteCurve);
-    /// state.set_selector_picks("faces", &["face:1".into(), "face:2".into()]);
-    /// assert_eq!(state.selector_picks("faces").len(), 2);
+    /// state.set_selector_picks("faces", &["face:1".into(), "face:2".into()], Some(1));
+    /// assert_eq!(state.selector_picks("faces").len(), 1);
+    /// assert_eq!(state.selector_picks("faces")[0].1, "face:2");
     /// ```
-    pub fn set_selector_picks(&mut self, selector_id: &str, refs: &[String]) {
+    pub fn set_selector_picks(
+        &mut self,
+        selector_id: &str,
+        refs: &[String],
+        max_count: Option<usize>,
+    ) {
         let existing = self
             .selector_picks
             .get(selector_id)
             .cloned()
             .unwrap_or_default();
-        let next = refs
+        let capped = capped_tail(refs, max_count);
+        let next = capped
             .iter()
-            .map(|r| {
-                let pt = existing
-                    .iter()
-                    .find(|(_, e)| e == r)
-                    .map_or([0.0; 3], |(p, _)| *p);
-                (pt, r.clone())
-            })
+            .map(|r| (existing_pick_point(&existing, r), r.clone()))
             .collect();
         self.selector_picks.insert(selector_id.to_owned(), next);
     }
@@ -419,4 +421,19 @@ fn push_capped_pick(
         slot.drain(0..=slot.len() - max);
     }
     slot.push(pick);
+}
+
+fn capped_tail(refs: &[String], max_count: Option<usize>) -> &[String] {
+    let Some(max) = max_count.filter(|&m| m > 0) else {
+        return refs;
+    };
+    let start = refs.len().saturating_sub(max);
+    &refs[start..]
+}
+
+fn existing_pick_point(existing: &[([f64; 3], String)], target: &str) -> [f64; 3] {
+    existing
+        .iter()
+        .find(|(_, e)| e == target)
+        .map_or([0.0; 3], |(p, _)| *p)
 }
