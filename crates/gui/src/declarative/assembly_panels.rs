@@ -2,8 +2,11 @@
 //! Declarative Assembly property panel catalog and viewport pick interaction hooks
 //! wired from `DesktopRuntime` (#4302).
 
-use super::assembly_panel_specs::{build_assembly_panel_spec, constraint_sections_for_type};
+use super::assembly_panel_specs::{
+    build_assembly_panel_spec, constraint_offset_defaults, constraint_sections_for_type,
+};
 use oblikovati_command_core::{PropertyPanelSpec, ToolLaunchMode};
+use oblikovati_foundation::Dimension;
 
 /// Declarative Assembly property panel kinds wired to `DesktopRuntime` launch, viewport picks,
 /// and commit/cancel lifecycle (#4302).
@@ -207,6 +210,23 @@ impl AssemblyPanelKind {
         let mut spec = build_assembly_panel_spec(Self::Constraint, mode);
         spec.sections = constraint_sections_for_type(constraint_type);
         spec
+    }
+
+    /// Return `(label, dimension, default_expression)` for the Constraint `offset` control.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::Dimension;
+    /// use oblikovati_gui::AssemblyPanelKind;
+    /// assert_eq!(
+    ///     AssemblyPanelKind::constraint_offset_defaults("Angle"),
+    ///     ("Angle", Dimension::Angle, "0 deg")
+    /// );
+    /// ```
+    pub fn constraint_offset_defaults(
+        constraint_type: &str,
+    ) -> (&'static str, Dimension, &'static str) {
+        constraint_offset_defaults(constraint_type)
     }
 }
 

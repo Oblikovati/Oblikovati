@@ -134,12 +134,21 @@ pub(super) fn constraint_sections_for_type(constraint_type: &str) -> Vec<PanelSe
     )]
 }
 
+/// Default `(label, dimension, expression)` for the Constraint panel `offset` control.
+pub(super) fn constraint_offset_defaults(
+    constraint_type: &str,
+) -> (&'static str, Dimension, &'static str) {
+    if constraint_type == "Angle" {
+        ("Angle", Dimension::Angle, "0 deg")
+    } else {
+        ("Offset", Dimension::Length, "0 mm")
+    }
+}
+
 /// `offset` quantity typed as an angle for `Angle` constraints and a length otherwise.
 fn constraint_offset_control(constraint_type: &str) -> PanelControlSpec {
-    if constraint_type == "Angle" {
-        return quantity("offset", "Angle", Dimension::Angle, "0 deg");
-    }
-    quantity("offset", "Offset", Dimension::Length, "0 mm")
+    let (label, dimension, expr) = constraint_offset_defaults(constraint_type);
+    quantity("offset", label, dimension, expr)
 }
 
 const JOINT_TYPE_OPTIONS: &[&str] = &[
