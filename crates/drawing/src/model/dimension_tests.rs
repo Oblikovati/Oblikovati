@@ -245,3 +245,31 @@ fn wire_text_orders_override_after_hidden_and_places_dual_unit_before_suffix() {
     dim.hide_dimension_value = true;
     assert_eq!(dim.format_wire_text("diameter", &style), "TYP  mm");
 }
+
+#[test]
+fn limits_linear_and_sheet_limits_stacked_emit_diameter_symbol() {
+    let style = DrawingDimensionStyle::for_standard(DRAFTING_ISO);
+    let mut dia = sample_linear_dim(40.0);
+    dia.wire_type = Some("diameter".into());
+    dia.upper_tolerance = 0.05;
+    dia.lower_tolerance = 0.02;
+    dia.tolerance_method = DrawingToleranceMethod::LimitsStacked;
+    assert_eq!(dia.format(&style).primary_text, "Ø");
+    dia.tolerance_method = DrawingToleranceMethod::LimitsLinear;
+    assert_eq!(dia.format(&style).primary_text, "Ø39.98 - 40.05");
+    assert_eq!(dia.format_wire_text("diameter", &style), "Ø39.98 - 40.05");
+}
+
+#[test]
+fn limits_linear_and_sheet_limits_stacked_emit_radius_symbol() {
+    let style = DrawingDimensionStyle::for_standard(DRAFTING_ISO);
+    let mut rad = sample_linear_dim(20.0);
+    rad.kind = DrawingDimensionKind::Radius;
+    rad.upper_tolerance = 0.05;
+    rad.lower_tolerance = 0.02;
+    rad.tolerance_method = DrawingToleranceMethod::LimitsStacked;
+    assert_eq!(rad.format(&style).primary_text, "R");
+    rad.tolerance_method = DrawingToleranceMethod::LimitsLinear;
+    assert_eq!(rad.format(&style).primary_text, "R19.98 - 20.05");
+    assert_eq!(rad.format_wire_text("radius", &style), "R19.98 - 20.05");
+}

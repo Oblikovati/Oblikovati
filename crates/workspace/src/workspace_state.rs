@@ -21,7 +21,9 @@ use oblikovati_api::types::{
 use oblikovati_assembly::AssemblyDocument;
 use oblikovati_command_core::{CatalogState, CommandCatalog, CommandRepl, KeyboardRouter};
 use oblikovati_drawing::DrawingDocument;
-use oblikovati_foundation::{Document, DocumentId, DocumentKind, FileIdentity, GuidSource};
+use oblikovati_foundation::{
+    Document, DocumentId, DocumentKind, FileIdentity, GuidSource, SystemGuidSource,
+};
 use oblikovati_part::{EvaluatedPart, PartDocument};
 use std::{
     collections::BTreeMap,
@@ -43,6 +45,7 @@ pub(crate) struct WorkspaceState {
     pub(crate) shell: ShellHostState,
     pub(crate) session_scalars: WorkspaceSessionScalars,
     pub(crate) studio_lighting: crate::host::studio_lighting::StudioLightingState,
+    pub(crate) guid_source: Box<dyn GuidSource>,
 }
 
 impl WorkspaceState {
@@ -61,6 +64,7 @@ impl WorkspaceState {
             shell: ShellHostState::default(),
             session_scalars: WorkspaceSessionScalars::default(),
             studio_lighting: Default::default(),
+            guid_source: Box::new(SystemGuidSource),
         };
         state.sync_catalog_state();
         state

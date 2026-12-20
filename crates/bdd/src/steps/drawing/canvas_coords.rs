@@ -96,14 +96,30 @@ fn poll_any_widget_briefly(world: &BddWorld, expected_widgets: &[&str]) -> bool 
     first_widget_within(world, expected_widgets, CLICK_SETTLE_WINDOW).is_some()
 }
 
-/// Left-click screen point `pos` until any widget in `expected` appears (retries on slow frames).
-pub(crate) fn click_until_any_widget(world: &mut BddWorld, pos: [i16; 2], expected: &[&str]) {
-    for _ in 0..4 {
-        world.click_at(pos).expect("left-click drawing canvas");
-        if poll_any_widget_briefly(world, expected) {
-            return;
+/// Retry `action` up to `max_attempts` times until `is_ready` returns true.
+pub(crate) fn retry_with_state<T>(
+    state: &mut T,
+    max_attempts: usize,
+    mut action: impl FnMut(&mut T),
+    mut is_ready: impl FnMut(&T) -> bool,
+) -> bool {
+    for _ in 0..max_attempts {
+        action(state);
+        if is_ready(state) {
+            return true;
         }
     }
+    false
+}
+
+/// Left-click screen point `pos` until any widget in `expected` appears (retries on slow frames).
+pub(crate) fn click_until_any_widget(world: &mut BddWorld, pos: [i16; 2], expected: &[&str]) {
+    retry_with_state(
+        world,
+        4,
+        |w| w.click_at(pos).expect("left-click drawing canvas"),
+        |w| poll_any_widget_briefly(w, expected),
+    );
 }
 
 /// Left-click screen point `pos` until `expected_widget` appears (retries on slow frames).
@@ -117,26 +133,22 @@ pub(crate) fn double_click_until_widget(
     pos: [i16; 2],
     expected_widget: &str,
 ) {
-    for _ in 0..4 {
-        world
-            .double_click_at(pos)
-            .expect("double-click drawing canvas");
-        if poll_any_widget_briefly(world, &[expected_widget]) {
-            return;
-        }
-    }
+    retry_with_state(
+        world,
+        4,
+        |w| w.double_click_at(pos).expect("double-click drawing canvas"),
+        |w| poll_any_widget_briefly(w, &[expected_widget]),
+    );
 }
 
 /// Right-click screen point `pos` until `expected_widget` appears (retries on slow frames).
 pub(crate) fn right_click_until_widget(world: &mut BddWorld, pos: [i16; 2], expected_widget: &str) {
-    for _ in 0..4 {
-        world
-            .right_click_at(pos)
-            .expect("right-click drawing canvas");
-        if poll_any_widget_briefly(world, &[expected_widget]) {
-            return;
-        }
-    }
+    retry_with_state(
+        world,
+        4,
+        |w| w.right_click_at(pos).expect("right-click drawing canvas"),
+        |w| poll_any_widget_briefly(w, &[expected_widget]),
+    );
 }
 
 /// Click accessible widget `query` until any widget in `expected` appears, then return the

@@ -1,19 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Declarative `PropertyPanelSpec`-backed `InteractiveTool` for standalone panels
-//! (`Surface.Stitch`, `Surface.ZebraAnalysis`, `Surface.CurvatureComb`) (#4304).
+//! Declarative `PropertyPanelSpec`-backed `InteractiveTool` for standalone diagnostic panels
+//! (`Surface.ZebraAnalysis`, `Surface.CurvatureComb`) (#4304).
 
 use crate::workspace::Workspace;
-use oblikovati_api::{
-    types::BASE_ENVIRONMENT,
-    wire::{METHOD_FEATURES_ADD, featureargs},
-};
+use oblikovati_api::wire::featureargs;
 use oblikovati_command_core::{
-    BindableOperation, BindingScope, CommandAvailability, CommandBarGrammar, CommandDescriptor,
-    CommandSlice, CommandToken, InteractiveTool, PanelControlSpec, PanelSection, PanelValue,
-    PropertyPanelSpec, SelectorKind, Surface, ToolLaunchMode, ToolPick, ToolStepOutcome,
-    TriggerMode, WireEndpoint,
+    CommandToken, InteractiveTool, PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode,
+    ToolPick, ToolStepOutcome,
 };
-use oblikovati_foundation::Dimension;
 use oblikovati_storage::DocumentFiles;
 use std::collections::BTreeMap;
 
@@ -25,7 +19,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// use oblikovati_command_core::{PropertyPanelSpec, ToolLaunchMode};
     /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
     /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
-    /// ws.install_panel_spec_tool(PropertyPanelSpec::new("Surface.Stitch", "Stitch Surface"), "Select surfaces", ToolLaunchMode::Create);
+    /// ws.install_panel_spec_tool(PropertyPanelSpec::new("Surface.ZebraAnalysis", "Zebra Analysis"), "Inspect surface continuity", ToolLaunchMode::Create);
     /// ```
     pub fn install_panel_spec_tool(
         &mut self,
@@ -35,111 +29,6 @@ impl<F: DocumentFiles> Workspace<F> {
     ) {
         let tool = Box::new(StandalonePanelTool::new(spec, prompt, mode));
         let _ = self.state.repl.install_tool(tool);
-    }
-}
-
-/// Vertical `CommandSlice` for `Surface.Stitch` backed by [`stitch_standalone_tool`].
-#[derive(Clone, Copy, Debug, Default)]
-pub(crate) struct StitchSurfaceSlice;
-
-impl CommandSlice for StitchSurfaceSlice {
-    fn command_descriptor(&self) -> Surface<CommandDescriptor> {
-        let mut desc = CommandDescriptor::builtin("Surface.Stitch", "Stitch Surface");
-        desc.tab = "Surface".into();
-        desc.category = "Surface".into();
-        desc.alias = "SURFSTITCH".into();
-        desc.availability = CommandAvailability::RequiresActiveDocument;
-        desc.tooltip = "Stitch surfaces into a quilt or solid.".into();
-        desc.tooltip_title = "Stitch Surface".into();
-        desc.keywords = vec!["stitch".into(), "surfstitch".into(), "surface".into()];
-        Surface::Provided(desc)
-    }
-
-    fn bindable_operations(&self) -> Surface<Vec<BindableOperation>> {
-        Surface::Provided(vec![BindableOperation {
-            operation_id: "Surface.Stitch".into(),
-            command_id: "Surface.Stitch".into(),
-            display_name: "Stitch Surface".into(),
-            scope: BindingScope::Environment(BASE_ENVIRONMENT),
-            trigger: TriggerMode::PressOnce,
-            default_chord: None,
-        }])
-    }
-
-    fn command_bar_grammar(&self) -> Surface<CommandBarGrammar> {
-        Surface::Provided(CommandBarGrammar {
-            primary_word: "SURFSTITCH".into(),
-            aliases: vec!["STITCH".into()],
-            syntax: "SURFSTITCH (surfaces)".into(),
-            prompt_options: vec!["Tolerance".into(), "MaintainAsSurface".into()],
-        })
-    }
-
-    fn ui_panel_spec(&self) -> Surface<PropertyPanelSpec> {
-        Surface::Provided(stitch_panel_spec())
-    }
-
-    fn start_tool(&self, mode: ToolLaunchMode) -> Surface<Box<dyn InteractiveTool>> {
-        Surface::Provided(stitch_standalone_tool(mode))
-    }
-
-    fn wire_handler(&self) -> Surface<Vec<WireEndpoint>> {
-        Surface::Provided(vec![WireEndpoint::host_command(
-            METHOD_FEATURES_ADD,
-            "Stitch adjacent surface bodies",
-        )])
-    }
-}
-
-fn stitch_panel_spec() -> PropertyPanelSpec {
-    let mut spec = PropertyPanelSpec::new("Surface.Stitch", "Stitch Surface");
-    spec.sections.push(PanelSection {
-        id: "stitch_settings".into(),
-        title: "Stitch".into(),
-        collapsed: false,
-        controls: stitch_panel_controls(),
-    });
-    spec
-}
-
-pub(crate) fn stitch_standalone_tool(mode: ToolLaunchMode) -> Box<dyn InteractiveTool> {
-    Box::new(StandalonePanelTool::new(
-        stitch_panel_spec(),
-        "Select adjacent surface bodies to stitch",
-        mode,
-    ))
-}
-
-fn stitch_panel_controls() -> Vec<PanelControlSpec> {
-    vec![
-        stitch_surfaces_selector(),
-        stitch_tolerance_input(),
-        PanelControlSpec::Toggle {
-            id: "maintainAsSurface".into(),
-            label: "Maintain as Surface".into(),
-            checked: false,
-        },
-    ]
-}
-
-fn stitch_surfaces_selector() -> PanelControlSpec {
-    PanelControlSpec::Selector {
-        id: "surfaces".into(),
-        label: "Surfaces".into(),
-        kind: SelectorKind::Body,
-        min_count: 1,
-        max_count: None,
-        selected_count: 0,
-    }
-}
-
-fn stitch_tolerance_input() -> PanelControlSpec {
-    PanelControlSpec::QuantityInput {
-        id: "tolerance".into(),
-        label: "Tolerance".into(),
-        dimension: Dimension::Length,
-        expression: "0.01 cm".into(),
-        parameter_menu: false,
     }
 }
 
@@ -273,6 +162,11 @@ impl InteractiveTool for StandalonePanelTool {
     }
 
     fn on_enter(&mut self) -> ToolStepOutcome {
+        if !self.spec.is_valid() {
+            return ToolStepOutcome::Rejected {
+                reason: format!("complete required inputs for {}", self.spec.title),
+            };
+        }
         ToolStepOutcome::Committed {
             message: format!("Committed {}", self.spec.title),
         }
@@ -331,7 +225,6 @@ fn first_selector_id(spec: &PropertyPanelSpec) -> Option<String> {
 const WIRE_ADD_ALIASES: &[(&str, &str)] = &[
     ("Surface.Patch", featureargs::KIND_BOUNDARY_PATCH),
     ("Surface.Ruled", featureargs::KIND_RULED_SURFACE),
-    ("Surface.Stitch", featureargs::KIND_STITCH),
     ("Surface.Sculpt", featureargs::KIND_SCULPT),
     ("Surface.ThickenOffset", featureargs::KIND_THICKEN),
     ("Surface.DeleteFace", featureargs::KIND_DELETE_FACE),

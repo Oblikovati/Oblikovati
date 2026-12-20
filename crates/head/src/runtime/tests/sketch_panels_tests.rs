@@ -151,3 +151,21 @@ fn domain_panels_and_repl_tools_symmetrically_cancel_sketch2d_panel() {
     assert_eq!(rt.active_sketch_panel(), None);
     assert!(rt.workspace().repl().active_tool().is_some());
 }
+
+#[test]
+fn open_surfacing_panel_after_sketch2d_cancels_sketch_panels_cleanly() {
+    use oblikovati_gui::SurfacingPanelKind;
+    let _guard = super::lock_gui_runtime();
+    let mut rt = part_runtime("SurfacingCancelsSketch2d");
+    let mode = ToolLaunchMode::Create;
+    rt.open_sketch_panel(SketchPanelKind::Line, mode);
+    assert_eq!(rt.active_sketch_panel(), Some(SketchPanelKind::Line));
+    rt.open_surfacing_panel(SurfacingPanelKind::ZebraAnalysis, mode)
+        .expect("open zebra panel");
+    assert_eq!(rt.active_sketch_panel(), None);
+    assert_eq!(rt.shell().sketch_panels().active_panel(), None);
+    assert_eq!(
+        rt.active_surfacing_panel(),
+        Some(SurfacingPanelKind::ZebraAnalysis)
+    );
+}

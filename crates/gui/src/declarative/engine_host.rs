@@ -208,6 +208,7 @@ impl GuiFrameEngine {
         self.declarative.active_part_panel = None;
         self.declarative.active_sketch3d_panel = None;
         self.declarative.active_surfacing_panel = None;
+        let _ = self.declarative.sketch_panels.cancel();
     }
 
     /// Open a declarative Part feature or datum property panel and record its [`PartPanelKind`].

@@ -6,7 +6,7 @@ use crate::{Workspace, WorkspaceHost};
 use oblikovati_api::{
     client::Caller,
     wire::{
-        METHOD_COMMANDS_EXECUTE, METHOD_DOCUMENTS_CREATE, METHOD_ENVIRONMENT_GET,
+        METHOD_BODY_LIST, METHOD_COMMANDS_EXECUTE, METHOD_DOCUMENTS_CREATE, METHOD_ENVIRONMENT_GET,
         METHOD_ENVIRONMENT_SET, METHOD_FEATURES_ADD, METHOD_FEATURES_RENAME,
         METHOD_FREEFORM_GET_CAGE, METHOD_FREEFORM_MOVE_VERTICES, METHOD_FREEFORM_SET_LEVEL,
         METHOD_LIGHTING_ADD_LIGHT, METHOD_LIGHTING_LIST_LIGHTS, METHOD_MODEL_SELECT,
@@ -208,19 +208,37 @@ fn view_and_select_errors_quote_value_and_expected_shape() {
     );
 }
 
-#[test]
-fn stitch_standalone_panel_tool_commits_adjacent_surfaces_in_repl() {
+fn setup_two_plane_part() -> (Workspace<MemoryDocumentFiles>, Wave4Guids, Vec<String>) {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
     let mut guids = Wave4Guids::default();
-    let doc_req = json!({ "type": "part", "name": "StitchPart" });
-    let _ = call_ws(&mut ws, &mut guids, METHOD_DOCUMENTS_CREATE, doc_req);
-    let plane_req = json!({ "kind": featureargs::KIND_FREEFORM_PLANE, "args": { "sizeX": "4 cm", "sizeY": "4 cm" } });
-    let _ = call_ws(&mut ws, &mut guids, METHOD_FEATURES_ADD, plane_req.clone());
-    let _ = call_ws(&mut ws, &mut guids, METHOD_FEATURES_ADD, plane_req);
+    let doc = json!({ "type": "part", "name": "StitchPart" });
+    let _ = call_ws(&mut ws, &mut guids, METHOD_DOCUMENTS_CREATE, doc);
+    let plane = json!({
+        "kind": featureargs::KIND_FREEFORM_PLANE,
+        "args": { "sizeX": "4 cm", "sizeY": "4 cm" }
+    });
+    let _ = call_ws(&mut ws, &mut guids, METHOD_FEATURES_ADD, plane.clone());
+    let _ = call_ws(&mut ws, &mut guids, METHOD_FEATURES_ADD, plane);
+    let list = call_ws(&mut ws, &mut guids, METHOD_BODY_LIST, json!({}));
+    let keys = list["bodies"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|b| b["key"].as_str().unwrap().to_owned())
+        .collect();
+    (ws, guids, keys)
+}
+
+#[test]
+fn stitch_part_slice_enforces_selection_and_commits_in_repl() {
+    use oblikovati_command_core::PanelValue;
+    let (mut ws, _guids, keys) = setup_two_plane_part();
     let spec = ws
         .start_command_in_repl("Surface.Stitch", ToolLaunchMode::Create)
         .unwrap();
     assert_eq!(spec.command_id, "Surface.Stitch");
+    assert!(ws.commit_active_tool(false).is_err());
+    let _ = ws.edit_active_tool_field("surfaces", PanelValue::Selection(keys));
     let msg = ws.commit_active_tool(false).expect("commit Surface.Stitch");
     assert!(msg.contains("Stitch Surface"), "{msg}");
 }
@@ -271,6 +289,20 @@ fn scalar_create_arg_prefers_the_edited_value_over_the_spec_default() {
     );
 }
 
+fn assert_ui_search_contains(
+    ws: &mut Workspace<MemoryDocumentFiles>,
+    guids: &mut Wave4Guids,
+    query: &str,
+    expected_id: &str,
+) {
+    let res = call_ws(ws, guids, METHOD_UI_SEARCH, json!({ "query": query }));
+    let cmds = res["commands"].as_array().unwrap();
+    assert!(
+        cmds.iter().any(|c| c["id"].as_str() == Some(expected_id)),
+        "{query} -> {cmds:?}"
+    );
+}
+
 #[test]
 fn ui_search_finds_implemented_surfacing_slices_and_rejects_unimplemented_stubs() {
     let (mut ws, mut guids) = (
@@ -282,12 +314,7 @@ fn ui_search_finds_implemented_surfacing_slices_and_rejects_unimplemented_stubs(
         ("Boundary Patch", "Surface.BoundaryPatch"),
         ("Stitch Surface", "Surface.Stitch"),
     ] {
-        let res = call_ws(&mut ws, &mut guids, METHOD_UI_SEARCH, json!({ "query": q }));
-        let cmds = res["commands"].as_array().unwrap();
-        assert!(
-            cmds.iter().any(|c| c["id"].as_str() == Some(id)),
-            "{q} -> {cmds:?}"
-        );
+        assert_ui_search_contains(&mut ws, &mut guids, q, id);
     }
     let err = call_ws_err(
         &mut ws,

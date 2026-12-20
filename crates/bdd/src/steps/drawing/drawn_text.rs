@@ -81,6 +81,25 @@ pub(crate) fn has_parenthesized_stacked_labels(
     has_open && has_close
 }
 
+fn wait_for_label_predicate(
+    world: &BddWorld,
+    kind: &str,
+    desc: &str,
+    pred: impl Fn(&[A11yNode]) -> bool,
+) -> Vec<String> {
+    let nodes = poll_state(
+        world,
+        |w| w.query_widgets().unwrap_or_default(),
+        |n| pred(n),
+    );
+    let labels = label_names(&nodes);
+    assert!(
+        pred(&nodes),
+        "expected {kind} drawn labels ({desc}), got labels {labels:?}"
+    );
+    labels
+}
+
 /// Poll until two vertically stacked drawn labels match `upper` (above) and `lower` (below).
 /// Returns the labels of the final read for follow-up assertions.
 pub(crate) fn wait_for_stacked_labels(
@@ -89,17 +108,9 @@ pub(crate) fn wait_for_stacked_labels(
     upper: impl Fn(&str) -> bool,
     lower: impl Fn(&str) -> bool,
 ) -> Vec<String> {
-    let nodes = poll_state(
-        world,
-        |w| w.query_widgets().unwrap_or_default(),
-        |n| has_stacked_labels(n, &upper, &lower),
-    );
-    let labels = label_names(&nodes);
-    assert!(
-        has_stacked_labels(&nodes, &upper, &lower),
-        "expected stacked drawn labels ({desc}), got labels {labels:?}"
-    );
-    labels
+    wait_for_label_predicate(world, "stacked", desc, |n| {
+        has_stacked_labels(n, &upper, &lower)
+    })
 }
 
 /// Poll until stacked `upper`/`lower` labels appear enclosed in rendered `"("` and `")"` labels.
@@ -109,15 +120,7 @@ pub(crate) fn wait_for_parenthesized_stacked_labels(
     upper: impl Fn(&str) -> bool,
     lower: impl Fn(&str) -> bool,
 ) -> Vec<String> {
-    let nodes = poll_state(
-        world,
-        |w| w.query_widgets().unwrap_or_default(),
-        |n| has_parenthesized_stacked_labels(n, &upper, &lower),
-    );
-    let labels = label_names(&nodes);
-    assert!(
-        has_parenthesized_stacked_labels(&nodes, &upper, &lower),
-        "expected parenthesized stacked drawn labels ({desc}), got labels {labels:?}"
-    );
-    labels
+    wait_for_label_predicate(world, "parenthesized stacked", desc, |n| {
+        has_parenthesized_stacked_labels(n, &upper, &lower)
+    })
 }

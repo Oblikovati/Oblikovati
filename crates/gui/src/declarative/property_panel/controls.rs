@@ -392,3 +392,13 @@ fn draw_action_button(
         events.push(event);
     }
 }
+
+pub(super) fn push_unique_diagnostic(spec: &mut PropertyPanelSpec, diagnostic: Diagnostic) {
+    let duplicate = spec
+        .diagnostics
+        .iter()
+        .any(|d| d.severity == diagnostic.severity && d.message == diagnostic.message);
+    if !duplicate {
+        spec.diagnostics.push(diagnostic);
+    }
+}

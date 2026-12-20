@@ -334,7 +334,7 @@ fn opening_sketch3d_panel_clears_unclosed_assembly_panel_for_edits_and_commit() 
     assert!(!rt.shell().property_panel().is_open());
 }
 
-fn part_runtime(name: &str) -> DesktopRuntime<MemoryDocumentFiles> {
+pub(super) fn part_runtime(name: &str) -> DesktopRuntime<MemoryDocumentFiles> {
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").expect("runtime");
     let mut guids = super::DesktopGuidSource::default();
     rt.workspace_mut()
@@ -365,18 +365,35 @@ fn active_diag_count(rt: &DesktopRuntime<MemoryDocumentFiles>) -> usize {
         .len()
 }
 
-fn active_selector_count(rt: &DesktopRuntime<MemoryDocumentFiles>) -> usize {
+fn selector_id_and_count(
+    control: &oblikovati_command_core::PanelControlSpec,
+) -> Option<(String, usize)> {
+    match control {
+        oblikovati_command_core::PanelControlSpec::Selector {
+            id, selected_count, ..
+        } => Some((id.clone(), *selected_count)),
+        _ => None,
+    }
+}
+
+pub(super) fn active_selector_count(rt: &DesktopRuntime<MemoryDocumentFiles>) -> usize {
     let spec = rt.shell().property_panel().active_spec().expect("spec");
     spec.sections
         .iter()
         .flat_map(|s| &s.controls)
-        .find_map(|c| match c {
-            oblikovati_command_core::PanelControlSpec::Selector { selected_count, .. } => {
-                Some(*selected_count)
-            }
-            _ => None,
-        })
+        .find_map(selector_id_and_count)
         .expect("selector control")
+        .1
+}
+
+pub(super) fn all_selector_counts(rt: &DesktopRuntime<MemoryDocumentFiles>) -> Vec<usize> {
+    let spec = rt.shell().property_panel().active_spec().expect("spec");
+    spec.sections
+        .iter()
+        .flat_map(|s| &s.controls)
+        .filter_map(selector_id_and_count)
+        .map(|(_, count)| count)
+        .collect()
 }
 
 #[test]

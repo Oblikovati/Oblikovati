@@ -183,3 +183,23 @@ fn hud_focus_is_cleared_by_cancel_and_reactivation() {
     hook.activate(SketchPanelKind::Rectangle);
     assert!(hook.focused_hud_field().is_none());
 }
+
+#[test]
+fn clear_active_domain_panels_cancels_sketch2d_panels() {
+    use crate::GuiFrameEngine;
+    use oblikovati_command_core::ToolLaunchMode;
+    let mut engine = GuiFrameEngine::new().expect("gui frame engine");
+    engine.open_sketch_panel(SketchPanelKind::Line, ToolLaunchMode::Create);
+    assert_eq!(
+        engine.sketch_panels().active_panel(),
+        Some(SketchPanelKind::Line)
+    );
+    engine.clear_active_domain_panels();
+    assert_eq!(engine.sketch_panels().active_panel(), None);
+    let spec = SurfacingPanelKind::ZebraAnalysis
+        .diagnostic_panel_spec()
+        .expect("zebra spec");
+    engine.open_sketch_panel(SketchPanelKind::Circle, ToolLaunchMode::Create);
+    engine.open_surfacing_panel(SurfacingPanelKind::ZebraAnalysis, spec);
+    assert_eq!(engine.sketch_panels().active_panel(), None);
+}
