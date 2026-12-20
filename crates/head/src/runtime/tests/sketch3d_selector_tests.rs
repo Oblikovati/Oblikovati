@@ -4,9 +4,11 @@
 
 use super::super::{
     DesktopRuntime,
-    sketch3d_panels_helpers::{Sketch3DPicks, build_bend_entity_args, build_surface_curve_args},
+    sketch3d_panels_helpers::{
+        Sketch3DPicks, build_bend_entity_args, build_surface_curve_requests,
+    },
 };
-use oblikovati_command_core::{SelectorKind, ToolLaunchMode};
+use oblikovati_command_core::{PanelValue, SelectorKind, ToolLaunchMode};
 use oblikovati_gui::{DeclarativeGuiEvent, PropertyPanelEvent, Sketch3DPanelKind};
 use oblikovati_workspace::MemoryDocumentFiles;
 
@@ -48,8 +50,11 @@ fn selector_activated_routes_intersection_picks_without_swapping_or_dropping() {
         all: rt.sketch3d_panels.picks(),
         by_selector: rt.sketch3d_panels.all_selector_picks(),
     };
-    let args = build_surface_curve_args(0, Sketch3DPanelKind::IntersectionCurve, spec, &picks);
-    assert_eq!(args.face_refs, Some(vec!["xy".into(), "yz".into()]));
+    let reqs = build_surface_curve_requests(0, Sketch3DPanelKind::IntersectionCurve, spec, &picks)
+        .expect("intersection args");
+    assert_eq!(reqs.len(), 1);
+    assert_eq!(reqs[0].face_refs, Some(vec!["xy".into(), "xz".into()]));
+    assert_eq!(reqs[0].work_refs, Some(vec!["yz".into()]));
     assert_eq!(rt.sketch3d_panels.selector_picks("firstSet").len(), 2);
 }
 
@@ -66,9 +71,10 @@ fn curve_on_face_uses_points_selector_uv_not_face_pick() {
         all: rt.sketch3d_panels.picks(),
         by_selector: rt.sketch3d_panels.all_selector_picks(),
     };
-    let args = build_surface_curve_args(0, Sketch3DPanelKind::CurveOnFace, spec, &picks);
-    assert_eq!(args.face_refs, Some(vec!["xy".into()]));
-    assert_eq!(args.uv, Some(vec![0.25, 0.5, 0.75, 0.9]));
+    let reqs = build_surface_curve_requests(0, Sketch3DPanelKind::CurveOnFace, spec, &picks)
+        .expect("on-face args");
+    assert_eq!(reqs[0].face_refs, Some(vec!["xy".into()]));
+    assert_eq!(reqs[0].uv, Some(vec![0.25, 0.5, 0.75, 0.9]));
 }
 
 #[test]
@@ -105,4 +111,75 @@ fn bend_caps_lines_selector_to_two_most_recent_picks() {
     };
     let bend = build_bend_entity_args(0, spec, &picks).expect("bend args");
     assert_eq!(bend.lines, Some(vec![2, 3]));
+}
+
+#[test]
+fn curve_on_face_preserves_full_face_slot_and_stays_on_points_multi_selector() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = part_runtime("FullSlotPart");
+    rt.open_sketch3d_panel(Sketch3DPanelKind::CurveOnFace, ToolLaunchMode::Create);
+    let _ = rt.handle_sketch3d_viewport_pick("xy", [0.0; 3]);
+    activate_selector(&mut rt, "face", SelectorKind::Face);
+    let _ = rt.handle_sketch3d_viewport_pick("pt:1", [0.1, 0.2, 0.0]);
+    let _ = rt.handle_sketch3d_viewport_pick("pt:2", [0.3, 0.4, 0.0]);
+    let _ = rt.handle_sketch3d_viewport_pick("pt:3", [0.5, 0.6, 0.0]);
+    assert_eq!(rt.sketch3d_panels.selector_picks("face").len(), 1);
+    assert_eq!(rt.sketch3d_panels.selector_picks("face")[0].1, "xy");
+    assert_eq!(rt.sketch3d_panels.selector_picks("points").len(), 3);
+    assert_eq!(
+        rt.shell().property_panel().active_selector(),
+        Some("points")
+    );
+}
+
+#[test]
+fn unbounded_surface_selectors_preserve_all_picks_and_sync_selection_edits() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = part_runtime("UnboundedSelPart");
+    rt.open_sketch3d_panel(Sketch3DPanelKind::ProjectToSurface, ToolLaunchMode::Create);
+    let _ = rt.handle_sketch3d_viewport_pick("face:1", [0.0; 3]);
+    let _ = rt.handle_sketch3d_viewport_pick("line:10", [1.0, 0.0, 0.0]);
+    let _ = rt.handle_sketch3d_viewport_pick("line:11", [2.0, 0.0, 0.0]);
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
+        PropertyPanelEvent::FieldChanged {
+            field_id: "faces".into(),
+            value: PanelValue::Selection(vec!["face:1".into(), "face:2".into()]),
+        },
+    ));
+    let spec = rt.shell().property_panel().active_spec().expect("spec");
+    let picks = Sketch3DPicks::new(
+        rt.sketch3d_panels.picks(),
+        rt.sketch3d_panels.all_selector_picks(),
+    );
+    let reqs = build_surface_curve_requests(0, Sketch3DPanelKind::ProjectToSurface, spec, &picks)
+        .expect("project requests");
+    assert_eq!(reqs.len(), 2);
+    assert_eq!(
+        reqs[0].face_refs,
+        Some(vec!["face:1".into(), "face:2".into()])
+    );
+    assert_eq!(
+        (reqs[0].source_entity_id, reqs[1].source_entity_id),
+        (10, 11)
+    );
+}
+
+#[test]
+fn repl_empty_enter_preserves_sketch3d_panel_and_line3d_opens_line_panel() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = part_runtime("ReplLine3dPart");
+    rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
+    rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(String::new()));
+    assert_eq!(
+        rt.active_sketch3d_panel(),
+        Some(Sketch3DPanelKind::Transform)
+    );
+    assert!(rt.shell().property_panel().is_open());
+    rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine("LINE3D".into()));
+    assert_eq!(rt.active_sketch3d_panel(), Some(Sketch3DPanelKind::Line));
+    assert!(rt.shell().property_panel().is_open());
+    rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(
+        "Sketch3D.Arc".into(),
+    ));
+    assert_eq!(rt.active_sketch3d_panel(), Some(Sketch3DPanelKind::Arc));
 }
