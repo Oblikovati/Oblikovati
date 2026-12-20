@@ -243,12 +243,9 @@ pub(crate) fn select_command_id<'a>(
     }) {
         return Ok(exact.id.as_str());
     }
-    if hits.len() == 1 {
-        return Ok(hits[0].id.as_str());
-    }
     let names: Vec<&str> = hits.iter().map(|h| h.display_name.as_str()).collect();
     Err(format!(
-        "no unique live command for {query:?}; expected an exact display_name, id, or alias match among {names:?}"
+        "no exact live command for {query:?}; expected an exact display_name, id, or alias match among {names:?}"
     ))
 }
 

@@ -68,7 +68,12 @@ fn handle_edge_geometry(
     let evaluated = eval.evaluate(doc)?;
     let body_key = (!args.body_key.trim().is_empty()).then_some(args.body_key.as_str());
     let solid = resolve_body(&evaluated, args.body_index, body_key)?;
-    let edge_key = require_edge_key(&args.edge_key)?;
+    let edge_key = require_non_empty_key(
+        METHOD_BODY_EDGE_GEOMETRY,
+        &args.edge_key,
+        "edgeKey",
+        "a non-empty edge reference key",
+    )?;
     let out = solid
         .body_edge_geometry(
             evaluated.scope(),
@@ -80,12 +85,17 @@ fn handle_edge_geometry(
     encode_json(&to_wire_edge_geometry(&out))
 }
 
-fn require_edge_key(raw: &str) -> Result<&str, DomainError> {
+pub(super) fn require_non_empty_key<'a>(
+    method: &str,
+    raw: &'a str,
+    field: &str,
+    expected: &str,
+) -> Result<&'a str, DomainError> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return Err(wire_err(
-            METHOD_BODY_EDGE_GEOMETRY,
-            format!("edgeKey {raw:?}: expected a non-empty edge reference key"),
+            method,
+            format!("{field} {raw:?}: expected {expected}"),
         ));
     }
     Ok(trimmed)

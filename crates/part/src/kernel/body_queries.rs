@@ -30,6 +30,8 @@ use oblikovati_api::wire::{
 };
 
 mod adjacent_boundary;
+#[cfg(test)]
+pub(crate) use adjacent_boundary::face_outer_loop_length_cm;
 mod differential;
 mod evaluate;
 mod geometry_readback;
