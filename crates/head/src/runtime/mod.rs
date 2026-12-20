@@ -222,6 +222,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .workspace
             .edit_feature_in_repl(doc_id, feature_id)
             .map_err(|e| e.to_string())?;
+        self.activate_repl_panel(spec);
+        Ok(())
+    }
+
+    pub(super) fn dismiss_all_domain_panels(&mut self, escape_repl: bool) {
+        if self.drawing_canvas.active_panel().is_some() {
+            drop(self.drawing_canvas.cancel());
+        }
+        if self.assembly_viewport.active_panel().is_some() {
+            drop(self.assembly_viewport.cancel());
+        }
+        self.sketch3d_panels.cancel();
+        if escape_repl {
+            drop(self.workspace.escape_command_line());
+        }
+    }
+
+    fn activate_repl_panel(&mut self, spec: oblikovati_command_core::PropertyPanelSpec) {
+        self.dismiss_all_domain_panels(false);
         self.status_message = self
             .workspace
             .repl()
@@ -229,7 +248,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .map(|t| t.prompt().to_owned())
             .unwrap_or_else(|| spec.title.clone());
         self.shell.open_property_panel(spec);
-        Ok(())
     }
 
     /// Start any catalog command by ID or alias, opening [`oblikovati_gui::GenericPropertyPanel`] when interactive.
@@ -271,13 +289,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         else {
             return false;
         };
-        self.status_message = self
-            .workspace
-            .repl()
-            .active_tool()
-            .map(|t| t.prompt().to_owned())
-            .unwrap_or_else(|| spec.title.clone());
-        self.shell.open_property_panel(spec);
+        self.activate_repl_panel(spec);
         true
     }
 

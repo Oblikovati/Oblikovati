@@ -21,6 +21,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// rt.open_assembly_panel(AssemblyPanelKind::Constraint, ToolLaunchMode::Create);
     /// ```
     pub fn open_assembly_panel(&mut self, kind: AssemblyPanelKind, mode: ToolLaunchMode) {
+        self.dismiss_all_domain_panels(true);
         let spec = self.resolve_assembly_panel_spec(kind, mode);
         self.shell.open_assembly_panel(kind, spec);
         self.assembly_viewport.activate(kind);
