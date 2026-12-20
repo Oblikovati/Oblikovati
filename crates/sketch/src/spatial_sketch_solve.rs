@@ -10,10 +10,7 @@ use super::{
     connected_lines_shared_vertex, project_point_onto_supporting_line, resize_arc_to_radius,
     resize_segment_to_length, rotate_connected_endpoint_to_angle,
 };
-use crate::{
-    sketch::SketchEntityId,
-    tolerances::{COARSE_SOLVER_TOL, GEOMETRIC_COINCIDENCE_TOL},
-};
+use crate::{sketch::SketchEntityId, tolerances::COARSE_SOLVER_TOL};
 
 const MAX_SOLVE_PASSES: usize = 24;
 
@@ -116,27 +113,28 @@ fn planned_spline_cv_tangent(
     Some((adj_cv, adj, new_adj))
 }
 
-/// True when control vertex `cv` matches either line endpoint by entity ID or position tolerance.
-fn cv_meets_line_end(
+/// Minimum Euclidean distance from control vertex `cv` to either endpoint of the line.
+fn cv_distance_to_line_ends(
     recipe: &SpatialSketchRecipe,
     cv: SketchEntityId,
     line_ends: [SketchEntityId; 2],
-) -> bool {
+) -> f64 {
     if line_ends.contains(&cv) {
-        return true;
+        return 0.0;
     }
     let Some(cv_pos) = get_pt(recipe, cv) else {
-        return false;
+        return f64::INFINITY;
     };
     line_ends
         .into_iter()
         .filter_map(|end| get_pt(recipe, end))
-        .any(|end_pos| dist3(cv_pos, end_pos) <= GEOMETRIC_COINCIDENCE_TOL)
+        .map(|end_pos| dist3(cv_pos, end_pos))
+        .fold(f64::INFINITY, f64::min)
 }
 
-/// End control vertex the line connects to and its neighbour. The line meets the spline at
-/// whichever end CV matches a line endpoint by ID or position; a spline whose last CV meets
-/// the line turns at its last pair, otherwise at its first pair (the start-connected case).
+/// End control vertex the line connects to and its neighbour. Picks whichever spline end CV
+/// is closer to the line endpoints (exact entity-ID match has distance 0), so multi-pass
+/// solves do not flip joints when an intermediate pass shifts the endpoint past `1e-6`.
 pub(crate) fn spline_joint_cvs(
     recipe: &SpatialSketchRecipe,
     spline_id: SketchEntityId,
@@ -147,11 +145,17 @@ pub(crate) fn spline_joint_cvs(
         .iter()
         .find(|s| s.id == spline_id)?
         .control_vertices;
-    let last = *cvs.last()?;
-    if cvs.len() >= 2 && cv_meets_line_end(recipe, last, line_ends) {
-        return Some((last, cvs[cvs.len() - 2]));
+    if cvs.len() < 2 {
+        return None;
     }
-    cvs.first().copied().zip(cvs.get(1).copied())
+    let (first, last) = (cvs[0], cvs[cvs.len() - 1]);
+    let last_dist = cv_distance_to_line_ends(recipe, last, line_ends);
+    let first_dist = cv_distance_to_line_ends(recipe, first, line_ends);
+    if last_dist < first_dist {
+        Some((last, cvs[cvs.len() - 2]))
+    } else {
+        Some((first, cvs[1]))
+    }
 }
 
 fn solve_coincident_pass(

@@ -304,11 +304,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
             self.shell.update_property_panel(spec);
         }
+        self.record_panel_field_result(res);
+    }
+
+    fn record_panel_field_result(&mut self, res: oblikovati_api::wire::CommandLineResult) {
         if !res.error.is_empty() {
             self.status_message = res.error.clone();
-            self.shell
-                .property_panel_mut()
-                .push_diagnostic(Diagnostic::new(Severity::Error, "panel.field", res.error));
+            let diag = Diagnostic::new(Severity::Error, "panel.field", res.error);
+            self.shell.property_panel_mut().push_diagnostic(diag);
         } else if !res.prompt.is_empty() {
             self.status_message = res.prompt;
         }

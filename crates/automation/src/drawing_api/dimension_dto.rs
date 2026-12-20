@@ -90,29 +90,10 @@ fn format_wire_text(
     type_str: &str,
     style: Option<&DrawingDimensionStyle>,
 ) -> String {
-    if dim.override_displayed_value && !dim.displayed_value_override.is_empty() {
-        return dim.displayed_value_override.clone();
-    }
-    if dim.hide_dimension_value {
-        return format!("{}{}", dim.prefix, dim.suffix);
-    }
     let resolved = style
         .cloned()
         .unwrap_or_else(|| DrawingDimensionStyle::for_standard(DRAFTING_ISO));
-    let base = match type_str {
-        "angular" => format!("{:.2}°", dim.value_deg),
-        "diameter" => format!(
-            "Ø{}",
-            dim.format(&resolved).primary_text.trim_start_matches('R')
-        ),
-        _ => dim.format(&resolved).primary_text,
-    };
-    let dual = if dim.dual_unit && type_str != "angular" {
-        format!(" [{:.3} in]", dim.model_value_mm / 25.4)
-    } else {
-        String::new()
-    };
-    format!("{}{base}{dual}{}", dim.prefix, dim.suffix)
+    dim.format_wire_text(type_str, &resolved)
 }
 
 fn wire_tolerance(dim: &DrawingDimensionDefinition) -> Option<DimensionTolerance> {
