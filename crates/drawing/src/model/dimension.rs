@@ -299,6 +299,40 @@ impl DrawingDimensionDefinition {
         out
     }
 
+    /// Format a single-line wire representation of the dimension text.
+    ///
+    /// # Example
+    /// ```ignore
+    /// use oblikovati_drawing::model::{DrawingDimensionDefinition, DrawingDimensionKind, DrawingDimensionStyle};
+    /// let dim = DrawingDimensionDefinition::new("D1", "V1", DrawingDimensionKind::LinearHorizontal, [0.0; 2], [10.0, 0.0], [5.0, 0.0], 10.0);
+    /// assert_eq!(dim.format_wire_text("horizontal", &DrawingDimensionStyle::default()), "10.00");
+    /// ```
+    pub fn format_wire_text(&self, type_str: &str, style: &DrawingDimensionStyle) -> String {
+        if self.override_displayed_value && !self.displayed_value_override.is_empty() {
+            return self.displayed_value_override.clone();
+        }
+        let base = self.wire_base_text(type_str, style);
+        if self.dual_unit && !self.hide_dimension_value && type_str != "angular" {
+            format!("{base} [{:.3} in]", self.model_value_mm / 25.4)
+        } else {
+            base
+        }
+    }
+
+    fn wire_base_text(&self, type_str: &str, style: &DrawingDimensionStyle) -> String {
+        if type_str == "angular" && !self.hide_dimension_value {
+            return self.apply_text_template(format!("{:.2}°", self.value_deg));
+        }
+        let formatted = self.format(style);
+        if self.tolerance_method == DrawingToleranceMethod::LimitsStacked
+            && let (Some(up), Some(lo)) = (&formatted.stacked_upper, &formatted.stacked_lower)
+        {
+            let sym = if type_str == "diameter" { "Ø" } else { "" };
+            return self.apply_text_template(format!("{sym}{up} / {lo}"));
+        }
+        formatted.primary_text
+    }
+
     fn effective_inspection_shape(&self) -> DrawingInspectionShape {
         if self.inspection_enabled {
             self.inspection_shape
@@ -308,18 +342,21 @@ impl DrawingDimensionDefinition {
     }
 
     fn apply_text_template(&self, primary_text: String) -> String {
-        if self.text_template == "<<>>" || self.text_template.is_empty() {
-            return primary_text;
-        }
-        self.text_template.replace("<<>>", &primary_text)
+        let body = if self.text_template == "<<>>" || self.text_template.is_empty() {
+            primary_text
+        } else {
+            self.text_template.replace("<<>>", &primary_text)
+        };
+        format!("{}{body}{}", self.prefix, self.suffix)
     }
 
     fn format_hidden(&self, inspection_shape: DrawingInspectionShape) -> FormattedDrawingDimension {
         let trimmed = self.text_template.replace("<<>>", "");
-        let text = if trimmed.trim().is_empty() {
+        let combined = format!("{}{trimmed}{}", self.prefix, self.suffix);
+        let text = if combined.trim().is_empty() {
             "<TEXT>".to_string()
         } else {
-            trimmed
+            combined
         };
         super::dimension_tolerance::plain_formatted(text, false, inspection_shape)
     }
@@ -331,7 +368,9 @@ impl DrawingDimensionDefinition {
         prec: usize,
     ) -> String {
         let suffix = style.unit_string_suffix();
-        let radius_prefix = if self.kind == DrawingDimensionKind::Radius {
+        let symbol = if self.wire_type.as_deref() == Some("diameter") {
+            "Ø"
+        } else if self.kind == DrawingDimensionKind::Radius {
             "R"
         } else {
             ""
@@ -342,7 +381,7 @@ impl DrawingDimensionDefinition {
             } else {
                 format!("{nominal_val:.prec$}")
             };
-        format!("{radius_prefix}{}{base_num}{suffix}", style.prefix)
+        format!("{symbol}{}{base_num}{suffix}", style.prefix)
     }
 }
 
