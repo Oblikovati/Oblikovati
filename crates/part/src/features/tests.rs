@@ -31,7 +31,7 @@ use oblikovati_command_core::{
     PanelValue, PhysicalKey, RouteDecision, RouterContext, ShortcutChord, ToolLaunchMode, ToolPick,
     ToolStepOutcome,
 };
-use oblikovati_foundation::{DocumentId, FeatureId, Severity};
+use oblikovati_foundation::{Dimension, DocumentId, FeatureId, Quantity, Severity};
 use oblikovati_sketch::WorkPlaneOrigin;
 use std::collections::BTreeSet;
 
@@ -358,4 +358,55 @@ fn extrude_panel_edit_rejects_zero_distance_and_clears_on_positive() {
     assert!(matches!(ok, ToolStepOutcome::Continue { .. }));
     let valid = tool.panel_spec();
     assert!(valid.is_valid() && valid.diagnostics.is_empty());
+}
+
+#[test]
+fn extrude_panel_edit_validates_panel_quantity_values() {
+    let mut tool = start_picked_extrude_tool();
+    let zero = tool.on_panel_edit(
+        "distance",
+        PanelValue::Quantity(Quantity::new(0.0, Dimension::Length)),
+    );
+    assert!(matches!(zero, ToolStepOutcome::Rejected { .. }));
+    assert!(!tool.panel_spec().is_valid());
+    let ok = tool.on_panel_edit(
+        "distance",
+        PanelValue::Quantity(Quantity::new(8.0, Dimension::Length)),
+    );
+    assert!(matches!(ok, ToolStepOutcome::Continue { .. }));
+    assert!(tool.panel_spec().is_valid());
+}
+
+#[test]
+fn extrude_panel_edit_evaluates_unit_suffixed_and_parenthesized_expressions() {
+    let mut tool = start_picked_extrude_tool();
+    let zero_mm = tool.on_panel_edit("distance", PanelValue::Expression("0 mm".into()));
+    assert!(matches!(zero_mm, ToolStepOutcome::Rejected { .. }));
+    assert!(!tool.panel_spec().is_valid());
+    let pos_mm = tool.on_panel_edit("distance", PanelValue::Expression("8 mm".into()));
+    assert!(matches!(pos_mm, ToolStepOutcome::Continue { .. }));
+    assert!(tool.panel_spec().is_valid());
+    let grouped = tool.on_panel_edit("distance", PanelValue::Expression("(4 + 4) mm".into()));
+    assert!(matches!(grouped, ToolStepOutcome::Continue { .. }));
+    assert!(tool.panel_spec().is_valid());
+}
+
+#[test]
+fn extrude_panel_edit_accepts_unbound_parameter_names() {
+    let mut tool = start_picked_extrude_tool();
+    let param = tool.on_panel_edit("distance", PanelValue::Expression("d0".into()));
+    assert!(matches!(param, ToolStepOutcome::Continue { .. }));
+    let spec = tool.panel_spec();
+    assert!(spec.is_valid() && spec.diagnostics.is_empty());
+}
+
+#[test]
+fn extrude_panel_edit_rejects_zero_formulas_and_malformed_tokens() {
+    let mut tool = start_picked_extrude_tool();
+    let zero_formula = tool.on_panel_edit("distance", PanelValue::Expression("8 - 8".into()));
+    assert!(matches!(zero_formula, ToolStepOutcome::Rejected { .. }));
+    assert!(!tool.panel_spec().is_valid());
+    let bogus = tool.on_panel_edit("distance", PanelValue::Expression("8bogus".into()));
+    assert!(matches!(bogus, ToolStepOutcome::Rejected { .. }));
+    assert!(!tool.panel_spec().is_valid());
 }

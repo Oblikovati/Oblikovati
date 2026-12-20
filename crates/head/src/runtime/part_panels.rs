@@ -117,9 +117,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.status_message = format!("{}: picked {entity_ref}", kind.title());
         }
         self.populate_active_part_selector(entity_ref);
-        if let Err(err) = self.sync_display_from_workspace() {
-            self.status_message = err;
-        }
         true
     }
 

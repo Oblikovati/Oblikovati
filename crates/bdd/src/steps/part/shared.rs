@@ -83,13 +83,17 @@ pub(super) fn type_part_text(world: &mut BddWorld, text: &str) {
         .unwrap_or_else(|e| panic!("type_text({text:?}) failed: {e}"));
 }
 
-/// Focus an accessible input widget, clear its existing text (`Ctrl+A`, `BackSpace`), and type `text`.
+/// Focus an accessible input widget, clear its existing text (`Cmd+A` on macOS, `Ctrl+A`
+/// elsewhere, then `BackSpace`), and type `text`.
 pub(super) fn replace_part_field_text(world: &mut BddWorld, label: &str, text: &str) {
     click_part_widget(world, label);
-    let ctrl = crate::named_key_keysym("ctrl").expect("ctrl keysym");
-    let key_a = crate::named_key_keysym("a").expect("a keysym");
+    let modifier = if cfg!(target_os = "macos") {
+        crate::KEYSYM_SUPER_L
+    } else {
+        crate::KEYSYM_CONTROL_L
+    };
     world
-        .key_combo(&[ctrl], key_a)
+        .key_combo(&[modifier], u32::from(b'a'))
         .unwrap_or_else(|e| panic!("select all in {label:?} failed: {e}"));
     tap_part_key(world, "BackSpace");
     type_part_text(world, text);
@@ -132,18 +136,36 @@ pub(super) fn assert_widget_visible(world: &BddWorld, label: &str) {
 
 /// Assert an accessible widget is visible and currently enabled in live AccessKit.
 pub(super) fn assert_widget_enabled(world: &BddWorld, label: &str) {
-    let node = world
-        .find_widget(label)
-        .unwrap_or_else(|e| panic!("expected enabled widget {label:?}: {e}"));
-    assert!(node.enabled, "expected widget {label:?} to be enabled");
+    assert_widget_enabled_state(world, label, true);
 }
 
 /// Assert an accessible widget is visible and currently disabled in live AccessKit.
 pub(super) fn assert_widget_disabled(world: &BddWorld, label: &str) {
-    let node = world
-        .find_widget(label)
-        .unwrap_or_else(|e| panic!("expected disabled widget {label:?}: {e}"));
-    assert!(!node.enabled, "expected widget {label:?} to be disabled");
+    assert_widget_enabled_state(world, label, false);
+}
+
+fn assert_widget_enabled_state(world: &BddWorld, label: &str, expected_enabled: bool) {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_millis(1000);
+    let mut last_enabled = None;
+    loop {
+        if let Ok(node) = world.find_widget(label) {
+            last_enabled = Some(node.enabled);
+        }
+        if last_enabled == Some(expected_enabled) {
+            return;
+        }
+        if std::time::Instant::now() >= deadline {
+            let state = if expected_enabled {
+                "enabled"
+            } else {
+                "disabled"
+            };
+            panic!(
+                "expected widget {label:?} to be {state} within 1s (last enabled={last_enabled:?})"
+            );
+        }
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
 }
 
 /// Assert that `needle` appears (case-insensitively) in the live accessible UI text.

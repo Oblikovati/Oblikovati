@@ -146,3 +146,35 @@ fn sketch_selector_without_sketch_yields_no_reference() {
         None
     );
 }
+
+#[test]
+fn rejected_part_field_edit_emits_single_error_diagnostic() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    rt.open_part_panel(PartPanelKind::Extrude, ToolLaunchMode::Create);
+    rt.handle_property_panel_event(&oblikovati_gui::PropertyPanelEvent::FieldChanged {
+        field_id: "distance".into(),
+        value: oblikovati_command_core::PanelValue::Expression("0".into()),
+    });
+    let spec = rt.shell.property_panel().active_spec().unwrap();
+    let errors = spec
+        .diagnostics
+        .iter()
+        .filter(|d| d.severity == oblikovati_foundation::Severity::Error)
+        .count();
+    assert_eq!(
+        errors, 1,
+        "expected 1 error diagnostic, got {:?}",
+        spec.diagnostics
+    );
+}
+
+#[test]
+fn dismiss_all_domain_panels_cancels_active_part_panel() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    rt.open_part_panel(PartPanelKind::Extrude, ToolLaunchMode::Create);
+    assert_eq!(rt.active_part_panel(), Some(PartPanelKind::Extrude));
+    rt.dismiss_all_domain_panels(false);
+    assert!(rt.active_part_panel().is_none());
+}

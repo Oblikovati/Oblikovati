@@ -6,7 +6,8 @@ use oblikovati_command_core::{
     CommandToken, InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolPick,
     ToolStepOutcome,
 };
-use oblikovati_foundation::{Diagnostic, Severity};
+use oblikovati_foundation::{Diagnostic, Dimension, Severity, UnitsOfMeasure, unit_category};
+use oblikovati_parameters::Expression;
 use std::collections::BTreeMap;
 
 /// Stateful headless [`InteractiveTool`] shared by all Part vertical feature slices.
@@ -314,32 +315,61 @@ fn value_matches_field(field: FieldBlueprint, value: &PanelValue) -> bool {
     }
 }
 
+enum PrimaryEval {
+    Value(f64),
+    UnboundReference,
+    Invalid,
+}
+
 fn validate_primary_value(id: &str, val: &PanelValue, require_positive: bool) -> Option<String> {
-    let (parsed, raw) = match val {
-        PanelValue::Quantity(q) => (Some(q.value), q.value.to_string()),
-        PanelValue::Expression(expr) => (parse_quantity_f64(expr), expr.clone()),
+    let (eval, raw) = match val {
+        PanelValue::Quantity(q) => (PrimaryEval::Value(q.value), q.value.to_string()),
+        PanelValue::Expression(expr) => (eval_primary_expression(expr), expr.clone()),
         _ => return None,
     };
-    if parsed.is_some_and(|v| v.is_finite() && (!require_positive || v > 0.0)) {
-        return None;
+    let ok = match eval {
+        PrimaryEval::Value(v) => v.is_finite() && (!require_positive || v > 0.0),
+        PrimaryEval::UnboundReference => true,
+        PrimaryEval::Invalid => false,
+    };
+    (!ok).then(|| primary_value_error(id, &raw, require_positive))
+}
+
+fn eval_primary_expression(raw: &str) -> PrimaryEval {
+    let units = UnitsOfMeasure::default();
+    let trimmed = raw.trim();
+    if let Ok(expr) = Expression::parse(trimmed, &units) {
+        return eval_parsed_expression(&expr, false);
     }
+    let Some((head, suffix)) = trimmed.rsplit_once(char::is_whitespace) else {
+        return PrimaryEval::Invalid;
+    };
+    if unit_category(suffix).is_err() {
+        return PrimaryEval::Invalid;
+    }
+    match Expression::parse(head.trim_end(), &units) {
+        Ok(expr) => eval_parsed_expression(&expr, true),
+        Err(_) => PrimaryEval::Invalid,
+    }
+}
+
+fn eval_parsed_expression(expr: &Expression, require_unitless: bool) -> PrimaryEval {
+    if !expr.references().is_empty() {
+        return PrimaryEval::UnboundReference;
+    }
+    match expr.evaluate() {
+        Ok(q) if !require_unitless || q.dimension == Dimension::Unitless => {
+            PrimaryEval::Value(q.value)
+        }
+        _ => PrimaryEval::Invalid,
+    }
+}
+
+fn primary_value_error(id: &str, raw: &str, require_positive: bool) -> String {
     let expected = if require_positive {
         "a finite value > 0"
     } else {
         "a finite value"
     };
-    Some(format!("field {id:?} got {raw:?}; expected {expected}"))
-}
-
-fn parse_quantity_f64(raw: &str) -> Option<f64> {
-    let token = raw.split_whitespace().next()?;
-    if let Ok(v) = token.parse::<f64>() {
-        return Some(v);
-    }
-    let num_end = token
-        .find(|c: char| !matches!(c, '0'..='9' | '.' | '+' | '-' | 'e' | 'E'))
-        .unwrap_or(token.len());
-    (num_end > 0)
-        .then(|| token[..num_end].parse::<f64>().ok())
-        .flatten()
+    format!("field {id:?} got {raw:?}; expected {expected}")
 }

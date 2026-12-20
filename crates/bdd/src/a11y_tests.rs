@@ -80,15 +80,19 @@ fn has_stacked_labels_detects_vertically_aligned_pairs_only() {
 fn macos_a11y_probes_read_static_text_value_attribute() {
     let objc = crate::a11y_macos::MACOS_NATIVE_AX_OBJC_SOURCE;
     assert!(objc.contains("kAXValueAttribute") && objc.contains("AXStaticText"));
+    let jxa = crate::a11y::MACOS_A11Y_PROBE_SCRIPT;
+    assert!(jxa.contains("el.value()") && jxa.contains("AXStaticText"));
+}
+
+#[test]
+fn macos_a11y_probes_report_checked_state_for_toggles() {
+    let objc = crate::a11y_macos::MACOS_NATIVE_AX_OBJC_SOURCE;
     assert!(
-        objc.contains("@\"checked\"")
+        objc.contains("copy_ax_checked")
+            && objc.contains("@\"checked\"")
             && objc.contains("AXCheckBox")
             && objc.contains("AXRadioButton")
     );
     let jxa = crate::a11y::MACOS_A11Y_PROBE_SCRIPT;
-    assert!(
-        jxa.contains("el.value()")
-            && jxa.contains("AXStaticText")
-            && jxa.contains("checked: checked")
-    );
+    assert!(jxa.contains("checked: checked"));
 }

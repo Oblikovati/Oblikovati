@@ -238,6 +238,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.assembly_viewport.active_panel().is_some() {
             drop(self.assembly_viewport.cancel());
         }
+        if self.part_panel.active_panel().is_some() {
+            let _ = self.part_panel.cancel();
+        }
         self.sketch3d_panels.cancel();
         if escape_repl {
             drop(self.workspace.escape_command_line());
