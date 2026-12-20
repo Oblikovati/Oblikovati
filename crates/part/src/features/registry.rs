@@ -366,3 +366,34 @@ const _: () = {
 pub(crate) const fn wire_kind_for(kind: PartFeatureKind) -> &'static str {
     ALL_WIRE_KINDS[kind as usize].1
 }
+
+pub(crate) fn evaluate_part_slice(
+    expected_kind: PartFeatureKind,
+    feature_id: oblikovati_foundation::FeatureId,
+    recipe: &PartFeatureDefinition,
+    ctx: &mut (&mut crate::PartDocument, &mut crate::PartEvaluationService),
+) -> Result<crate::EvaluatedPart, oblikovati_foundation::DomainError> {
+    if PartFeatureKind::from_definition(recipe) != Some(expected_kind) {
+        let exp = format!("{expected_kind:?}");
+        return Err(super::wire_helpers::wire_err("partFeature.kind", exp));
+    }
+    let (doc, eval) = ctx;
+    let id = crate::feature::FeatureId(feature_id.raw());
+    upsert_feature(doc, expected_kind, id, recipe)?;
+    eval.evaluate(doc)
+}
+
+fn upsert_feature(
+    doc: &mut crate::PartDocument,
+    kind: PartFeatureKind,
+    id: crate::feature::FeatureId,
+    recipe: &PartFeatureDefinition,
+) -> Result<(), oblikovati_foundation::DomainError> {
+    if doc.features().get(id).is_ok() {
+        doc.replace_feature(id, recipe.clone())?;
+        return Ok(());
+    }
+    let name = format!("{} {}", kind.label(), doc.features().features().len() + 1);
+    doc.append_feature(&name, recipe.clone())?;
+    Ok(())
+}

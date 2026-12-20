@@ -94,7 +94,9 @@ fn to_rgba_pixels(color_type: png::ColorType, buf: Vec<u8>) -> Vec<u8> {
             .iter()
             .flat_map(|c| [c[0], c[1], c[2], 255])
             .collect(),
-        other => panic!("unsupported captured PNG color type {other:?}"),
+        other => panic!(
+            "unsupported captured PNG color type: expected ColorType::Rgba or ColorType::Rgb, got {other:?}"
+        ),
     }
 }
 

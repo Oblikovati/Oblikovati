@@ -2,11 +2,16 @@
 //! Integration tests proving `Assembly.Replace` slice commit receives `"occurrence"` and
 //! `Assembly.Place` relinks cross-document references.
 
-use crate::seq_guids::SeqGuids;
+use crate::{
+    host_caller::{call, call_err},
+    seq_guids::SeqGuids,
+};
+use oblikovati_api::wire::{METHOD_ASSEMBLY_PLACE, METHOD_ASSEMBLY_REPLACE};
 use oblikovati_command_core::{PanelValue, ToolLaunchMode, ToolPick};
 use oblikovati_foundation::{DocumentId, DocumentKind};
 use oblikovati_storage::MemoryDocumentFiles;
-use oblikovati_workspace::Workspace;
+use oblikovati_workspace::{Workspace, WorkspaceHost};
+use serde_json::json;
 use std::{collections::BTreeMap, path::Path};
 
 fn setup_two_parts_and_assembly() -> (
@@ -247,4 +252,87 @@ fn command_repl_place_ground_and_replace_accept_paths_and_commit() {
     assert!(ws.submit_command_line(&cmd).error.is_empty());
     let doc = ws.document(asm).unwrap().as_assembly().unwrap().document();
     assert!(doc.occurrences()[0].grounded && doc.occurrences()[0].component == "/mem/b.opd");
+}
+
+fn save_asm_with_ref(
+    ws: &mut Workspace<MemoryDocumentFiles>,
+    guids: &mut SeqGuids,
+    path: &str,
+    child_ref: &str,
+) {
+    let id = save_asm(ws, guids, path);
+    let _ = ws
+        .edit_assembly(id, "Seed", |doc| {
+            doc.place_occurrence("C:1", child_ref, vec![1.0; 16])
+        })
+        .unwrap();
+    ws.save_document(id, "0.170.0", guids).unwrap();
+    ws.close_document(id, false).unwrap();
+}
+
+#[test]
+fn assembly_place_rejects_unloaded_multihop_cycle_without_leaking_docs() {
+    let (mut ws, mut guids) = ws_with_guids();
+    save_asm_with_ref(&mut ws, &mut guids, "/cyc/sub2.oad", "top.oad");
+    save_asm_with_ref(&mut ws, &mut guids, "/cyc/sub1.oad", "sub2.oad");
+    let top = save_asm(&mut ws, &mut guids, "/cyc/top.oad");
+    let before_count = ws.documents().len();
+    assert_place_err(&mut ws, "sub1.oad");
+    assert_eq!(ws.documents().len(), before_count);
+    assert_eq!(ws.active_document_id(), Some(top));
+}
+
+#[test]
+fn assembly_place_relinks_before_downstream_refresh_evaluates_consumers() {
+    let (mut ws, mut guids) = ws_with_guids();
+    save_doc(&mut ws, &mut guids, DocumentKind::Part, "/rel/p.opd", true);
+    let sub = save_asm(&mut ws, &mut guids, "/rel/sub.oad");
+    let top = save_asm(&mut ws, &mut guids, "/rel/top.oad");
+    place_path(&mut ws, "sub.oad");
+    ws.set_active_document(sub).unwrap();
+    place_path(&mut ws, "p.opd");
+    let sub_snap = ws.dependencies().assembly_snapshot(sub).unwrap();
+    assert_eq!(sub_snap.occurrences().len(), 1);
+    assert!(ws.dependencies().assembly_snapshot(top).is_some());
+}
+
+fn eye16() -> [f64; 16] {
+    [
+        1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+    ]
+}
+
+fn wire_place_args(doc: DocumentId, name: &str) -> serde_json::Value {
+    json!({"document": doc.raw(), "name": name, "transform": eye16()})
+}
+
+#[test]
+fn wire_place_and_replace_persist_durable_paths_and_reject_invalid_or_cyclic() {
+    let (mut ws, mut guids) = ws_with_guids();
+    let p1 = save_doc(&mut ws, &mut guids, DocumentKind::Part, "/w/p1.opd", false);
+    let p2 = save_doc(&mut ws, &mut guids, DocumentKind::Part, "/w/p2.opd", false);
+    let drw = save_doc(
+        &mut ws,
+        &mut guids,
+        DocumentKind::Drawing,
+        "/w/s.odw",
+        false,
+    );
+    let asm = save_asm(&mut ws, &mut guids, "/w/top.oad");
+    {
+        let host = WorkspaceHost::new(&mut ws, &mut guids, "0.170.0");
+        let occ_id = call(&host, METHOD_ASSEMBLY_PLACE, wire_place_args(p1, "P1:1"))["occurrence"]
+            ["id"]
+            .as_u64()
+            .unwrap();
+        let _ = call_err(&host, METHOD_ASSEMBLY_PLACE, wire_place_args(asm, "Self"));
+        let _ = call_err(&host, METHOD_ASSEMBLY_PLACE, wire_place_args(drw, "Drw"));
+        let _ = call(
+            &host,
+            METHOD_ASSEMBLY_REPLACE,
+            json!({"id": occ_id, "document": p2.raw()}),
+        );
+    }
+    assert_eq!(first_component(&ws, asm), "/w/p2.opd");
+    assert!(ws.dependencies().part_snapshot(p2).is_some());
 }

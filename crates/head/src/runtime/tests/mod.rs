@@ -15,6 +15,7 @@ mod hud_keys_tests;
 mod native_loop_tests;
 mod part_panels_tests;
 mod sketch3d_panels_tests;
+mod sketch3d_selector_tests;
 mod sketch_panel_units_tests;
 mod sketch_panels_tests;
 mod surfacing_panel_tests;

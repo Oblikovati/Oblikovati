@@ -31,22 +31,53 @@ pub(crate) fn start_slice_tool(
     mode: ToolLaunchMode,
     part_parameters: Option<ParameterSheet>,
 ) -> Option<Box<dyn InteractiveTool>> {
-    for &kind in PartFeatureKind::ALL {
-        let slice = PartFeatureSlice::new(kind);
-        if matches_slice(&slice, command_id) {
-            return match part_parameters {
-                Some(params) => Some(slice.start_tool_with_parameters(mode, params)),
-                None => slice.start_tool(mode).into_option(),
-            };
-        }
+    if let Some(tool) = start_part_slice_tool(command_id, mode, part_parameters) {
+        return Some(tool);
     }
-    for &kind in SketchToolKind::ALL {
-        let slice = SketchToolSlice::new(kind);
-        if matches_slice(&slice, command_id) {
-            return slice.start_tool(mode).into_option();
-        }
+    if let Some(tool) = start_sketch_slice_tool(command_id, mode) {
+        return Some(tool);
     }
     start_assembly_or_drawing_tool(command_id, mode)
+}
+
+/// Bind all Part slice factories in `repl` to a live [`ParameterSheet`] snapshot.
+pub(crate) fn register_part_tool_factories(repl: &mut CommandRepl, parameters: ParameterSheet) {
+    for &kind in PartFeatureKind::ALL {
+        let slice = PartFeatureSlice::new(kind);
+        let Some(desc) = slice.command_descriptor().into_option() else {
+            continue;
+        };
+        let params = parameters.clone();
+        repl.register_tool_factory(desc.id, move || {
+            slice.start_tool_with_parameters(ToolLaunchMode::Create, params.clone())
+        });
+    }
+}
+
+fn start_part_slice_tool(
+    command_id: &str,
+    mode: ToolLaunchMode,
+    part_parameters: Option<ParameterSheet>,
+) -> Option<Box<dyn InteractiveTool>> {
+    let slice = PartFeatureKind::ALL
+        .iter()
+        .map(|&kind| PartFeatureSlice::new(kind))
+        .find(|s| matches_slice(s, command_id))?;
+    match part_parameters {
+        Some(params) => Some(slice.start_tool_with_parameters(mode, params)),
+        None => slice.start_tool(mode).into_option(),
+    }
+}
+
+fn start_sketch_slice_tool(
+    command_id: &str,
+    mode: ToolLaunchMode,
+) -> Option<Box<dyn InteractiveTool>> {
+    SketchToolKind::ALL
+        .iter()
+        .map(|&kind| SketchToolSlice::new(kind))
+        .find(|s| matches_slice(s, command_id))
+        .and_then(|s| s.start_tool(mode).into_option())
 }
 
 fn start_assembly_or_drawing_tool(

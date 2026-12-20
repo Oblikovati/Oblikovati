@@ -8,6 +8,7 @@ use oblikovati_command_core::{
     CommandToken, InteractiveTool, PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode,
     ToolPick, ToolStepOutcome,
 };
+use oblikovati_foundation::Severity;
 use oblikovati_storage::DocumentFiles;
 use std::collections::BTreeMap;
 
@@ -162,9 +163,20 @@ impl InteractiveTool for StandalonePanelTool {
     }
 
     fn on_enter(&mut self) -> ToolStepOutcome {
-        if !self.spec.is_valid() {
+        let errors: Vec<String> = self
+            .spec
+            .validate()
+            .into_iter()
+            .filter(|d| d.severity == Severity::Error)
+            .map(|d| d.message)
+            .collect();
+        if !errors.is_empty() {
             return ToolStepOutcome::Rejected {
-                reason: format!("complete required inputs for {}", self.spec.title),
+                reason: format!(
+                    "complete required inputs for {}: {}",
+                    self.spec.title,
+                    errors.join("; ")
+                ),
             };
         }
         ToolStepOutcome::Committed {

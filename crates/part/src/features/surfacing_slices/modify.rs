@@ -332,7 +332,7 @@ const STITCH_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
             id: "surfaces",
             label: "Surfaces",
             kind: SelectorKind::Body,
-            min_count: 1,
+            min_count: 2,
             max_count: None,
         },
         FieldBlueprint::Quantity {
@@ -344,20 +344,28 @@ const STITCH_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
         FieldBlueprint::Toggle {
             id: "maintainAsSurface",
             label: "Maintain as Surface",
-            default_checked: false,
+            default_checked: true,
         },
     ],
 }];
 
 fn hydrate_stitch(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
-    let mut vals = hydrate_single_scalar("surfaces", "tolerance", "cm", stitch_scalars(def, p));
-    if let PartFeatureDefinition::Stitch(s) = def {
-        vals.insert(
-            "maintainAsSurface".into(),
-            PanelValue::Toggle(s.maintain_as_surface()),
-        );
-    }
-    vals
+    let val = stitch_scalars(def, p).first().map_or(0.01, |s| s.value);
+    let (keys, maintain) = match def {
+        PartFeatureDefinition::Stitch(s) => (
+            s.surfaces()
+                .iter()
+                .map(|raw| crate::kernel::body_queries::hex_key(raw))
+                .collect(),
+            s.maintain_as_surface(),
+        ),
+        _ => (Vec::new(), true),
+    };
+    panel_map([
+        ("surfaces", sel_val(keys)),
+        ("tolerance", expr_val(val, "cm")),
+        ("maintainAsSurface", PanelValue::Toggle(maintain)),
+    ])
 }
 
 pub(crate) const STITCH_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -372,7 +380,7 @@ pub(crate) const STITCH_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSlic
     prompt: "Select adjacent surface bodies to stitch",
     options: &["MaintainAsSurface"],
     button_style: LARGE_ICON_BUTTON,
-    min_picks: 1,
+    min_picks: 2,
     sections: STITCH_SECTIONS,
     primary_quantity_id: Some("tolerance"),
     require_positive_primary: true,

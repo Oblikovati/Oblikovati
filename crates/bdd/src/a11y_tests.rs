@@ -189,14 +189,10 @@ fn resolve_label_frame_rect_detects_2x_hidpi_scale_when_ribbon_is_prescaled() {
     use crate::steps::drawing::frame_probe::{
         RgbaImage, has_rectangular_frame, resolve_label_frame_rect,
     };
-    let nodes = parse_a11y_tree_json(
-        r#"[
-            {"name":"Ribbon","role":"tool bar","bounds":[0,0,200,40]},
-            {"name":"Ready","role":"status bar","bounds":[0,140,200,20]},
-            {"name":"76.6","role":"static text","bounds":[40,60,60,28]}
-        ]"#,
-    )
-    .expect("parse 2x hidpi nodes");
+    let json = r#"[{"name":"Ribbon","role":"tool bar","bounds":[0,0,200,40]},
+        {"name":"Ready","role":"status bar","bounds":[0,140,200,20]},
+        {"name":"76.6","role":"static text","bounds":[40,60,60,28]}]"#;
+    let nodes = parse_a11y_tree_json(json).expect("parse 2x hidpi nodes");
     let (rect, scale) =
         resolve_label_frame_rect(&nodes, Some([0, 0, 200, 160]), "76.6", [200, 160]);
     assert_eq!(rect, [40, 60, 60, 28]);

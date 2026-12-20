@@ -91,9 +91,10 @@ use oblikovati_command_core::{
     CommandError, CommandRepl, CommandSlice, FeatureSlice, InteractiveTool, KeyboardRouter,
     PropertyPanelSpec, RecipeCodec, Surface, ToolLaunchMode, WireEndpoint,
 };
-use oblikovati_foundation::{DomainError, FeatureId};
+use oblikovati_foundation::{DomainError, FeatureId, UnitsOfMeasure};
+use oblikovati_parameters::ParameterSheet;
 pub(crate) use registry::spec_for;
-use registry::{datum_kind_from_def, solid_kind_from_def};
+use registry::{datum_kind_from_def, evaluate_part_slice, solid_kind_from_def};
 use serde::{Deserialize, Serialize};
 use spec::{
     InitialPanelValues, build_bindings, build_descriptor, build_grammar, build_panel,
@@ -341,14 +342,21 @@ impl PartFeatureSlice {
 
     /// Open a pre-populated Browser Edit [`InteractiveTool`] (`PropertyPanelSpec`) for `feature_id`.
     /// Shared by both Browser right-click Edit and Browser double-click Edit.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::{DocumentId, FeatureId};
+    /// use oblikovati_part::{PartDocument, PartFeatureSlice};
+    /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert!(PartFeatureSlice::edit_tool(&doc, FeatureId::new(1).unwrap()).is_err());
+    /// ```
     pub fn edit_tool(
         doc: &PartDocument,
         feature_id: FeatureId,
     ) -> Result<Box<dyn InteractiveTool>, DomainError> {
-        let part_id = PartFeatureId(feature_id.raw());
         let authored = doc
             .features()
-            .get(part_id)
+            .get(PartFeatureId(feature_id.raw()))
             .map_err(|e| wire_helpers::wire_err("edit_tool", e))?;
         let def = authored.definition();
         let kind = PartFeatureKind::from_definition(def)
@@ -435,12 +443,8 @@ impl CommandSlice for PartFeatureSlice {
     }
 
     fn start_tool(&self, mode: ToolLaunchMode) -> Surface<Box<dyn InteractiveTool>> {
-        Surface::Provided(self.start_tool_with_parameters(
-            mode,
-            oblikovati_parameters::ParameterSheet::new(
-                oblikovati_foundation::UnitsOfMeasure::default(),
-            ),
-        ))
+        let params = ParameterSheet::new(UnitsOfMeasure::default());
+        Surface::Provided(self.start_tool_with_parameters(mode, params))
     }
 
     fn wire_handler(&self) -> Surface<Vec<WireEndpoint>> {
@@ -465,34 +469,4 @@ impl FeatureSlice for PartFeatureSlice {
     ) -> Surface<Result<Self::EvalOutput, DomainError>> {
         Surface::Provided(evaluate_part_slice(self.kind, feature_id, recipe, ctx))
     }
-}
-
-fn evaluate_part_slice(
-    expected_kind: PartFeatureKind,
-    feature_id: FeatureId,
-    recipe: &PartFeatureDefinition,
-    ctx: &mut (&mut PartDocument, &mut PartEvaluationService),
-) -> Result<EvaluatedPart, DomainError> {
-    if PartFeatureKind::from_definition(recipe) != Some(expected_kind) {
-        let exp = format!("{expected_kind:?}");
-        return Err(wire_helpers::wire_err("partFeature.kind", exp));
-    }
-    let (doc, eval) = ctx;
-    upsert_feature(doc, expected_kind, PartFeatureId(feature_id.raw()), recipe)?;
-    eval.evaluate(doc)
-}
-
-fn upsert_feature(
-    doc: &mut PartDocument,
-    kind: PartFeatureKind,
-    id: PartFeatureId,
-    recipe: &PartFeatureDefinition,
-) -> Result<(), DomainError> {
-    if doc.features().get(id).is_ok() {
-        doc.replace_feature(id, recipe.clone())?;
-        return Ok(());
-    }
-    let name = format!("{} {}", kind.label(), doc.features().features().len() + 1);
-    doc.append_feature(&name, recipe.clone())?;
-    Ok(())
 }

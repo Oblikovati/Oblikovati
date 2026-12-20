@@ -296,11 +296,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !res.error.is_empty() {
             return Err(res.error);
         }
+        self.dismiss_all_domain_panels(false);
         if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
-            self.dismiss_all_domain_panels(false);
             self.shell.open_property_panel(spec);
         } else {
-            self.sync_panel_visibility_from_repl();
+            self.shell.close_property_panel();
         }
         self.sync_display_from_workspace()?;
         self.status_message = if res.prompt.is_empty() {

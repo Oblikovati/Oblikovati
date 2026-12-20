@@ -108,6 +108,23 @@ fn distinct_point_ids_without_constraint_do_not_match_by_proximity() {
     assert_eq!(get_pt(&recipe, SketchEntityId(2)), Some([1.0, 1.0, 0.0]));
 }
 
+fn assert_end_joint_aligns_cv2(recipe: &mut SpatialSketchRecipe, label: &str) {
+    let ends = [SketchEntityId(5), SketchEntityId(4)];
+    assert_eq!(
+        spline_joint_cvs(recipe, SketchEntityId(10), SketchEntityId(20), ends),
+        Some((SketchEntityId(3), SketchEntityId(2)))
+    );
+    let moved = align_one_spline_to_line(
+        recipe,
+        &BTreeSet::new(),
+        SketchEntityId(10),
+        SketchEntityId(20),
+    );
+    assert!(moved > 0.0, "expected end-adjacent CV to align via {label}");
+    let cv2 = get_pt(recipe, SketchEntityId(2)).expect("cv 2");
+    assert!(cv2[1].abs() < 1e-12, "CV 2 must align, got {cv2:?}");
+}
+
 /// 2-hop transitive junction (`cv 3 <-> junction 9 <-> line_end 5`) resolves the joint
 /// even when coordinates have drifted apart before the coincident pass runs.
 #[test]
@@ -116,48 +133,16 @@ fn two_hop_coincident_junction_resolves_spline_joint_and_aligns_tangent() {
     recipe.points.push(pt(9, [2.05, 0.0, 0.0]));
     recipe.constraints.push(coincident(30, 3, 9));
     recipe.constraints.push(coincident(31, 5, 9));
-    let ends = [SketchEntityId(5), SketchEntityId(4)];
-    assert_eq!(
-        spline_joint_cvs(&recipe, SketchEntityId(10), SketchEntityId(20), ends),
-        Some((SketchEntityId(3), SketchEntityId(2)))
-    );
-    let moved = align_one_spline_to_line(
-        &mut recipe,
-        &BTreeSet::new(),
-        SketchEntityId(10),
-        SketchEntityId(20),
-    );
-    assert!(
-        moved > 0.0,
-        "expected end-adjacent CV to align via 2-hop junction"
-    );
-    let cv2 = get_pt(&recipe, SketchEntityId(2)).expect("cv 2");
-    assert!(cv2[1].abs() < 1e-12, "CV 2 must align, got {cv2:?}");
+    assert_end_joint_aligns_cv2(&mut recipe, "2-hop junction");
 }
 
-/// Point-on-line constraint (`cv 3 -> line 20`) resolves the spline joint directly
-/// and through a 2-hop junction, while a constraint onto a different line does not.
+/// Direct point-on-line constraint (`cv 3 -> line 20`) resolves the spline joint
+/// and aligns the end-adjacent CV onto the line.
 #[test]
 fn point_on_line_constraint_resolves_spline_joint() {
     let mut recipe = distinct_end_connected_recipe();
     recipe.constraints.push(coincident(30, 3, 20));
-    let ends = [SketchEntityId(5), SketchEntityId(4)];
-    assert_eq!(
-        spline_joint_cvs(&recipe, SketchEntityId(10), SketchEntityId(20), ends),
-        Some((SketchEntityId(3), SketchEntityId(2)))
-    );
-    let moved = align_one_spline_to_line(
-        &mut recipe,
-        &BTreeSet::new(),
-        SketchEntityId(10),
-        SketchEntityId(20),
-    );
-    assert!(
-        moved > 0.0,
-        "expected end-adjacent CV to align via point-on-line"
-    );
-    let cv2 = get_pt(&recipe, SketchEntityId(2)).expect("cv 2");
-    assert!(cv2[1].abs() < 1e-12, "CV 2 must align, got {cv2:?}");
+    assert_end_joint_aligns_cv2(&mut recipe, "point-on-line");
 }
 
 #[test]

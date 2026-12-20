@@ -26,7 +26,6 @@ mod workspace_edits;
 mod workspace_express;
 mod workspace_io;
 mod workspace_state;
-mod workspace_state_types;
 mod workspace_tool_commit;
 
 #[cfg(test)]
@@ -39,6 +38,8 @@ mod host_unit_tests;
 mod sketch_drag_unit_tests;
 #[cfg(test)]
 mod sketch_transform_unit_tests;
+#[cfg(test)]
+mod standalone_panel_tool_tests;
 #[cfg(test)]
 mod wave4_host_tests;
 #[cfg(test)]

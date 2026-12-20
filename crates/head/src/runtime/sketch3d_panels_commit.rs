@@ -6,7 +6,7 @@ use super::{
     DesktopRuntime,
     assembly_panels_helpers::{spec_choice, spec_qty_expr, spec_toggle},
     sketch3d_panels_helpers::{
-        basic_entity_payload, build_bend_entity_args, build_equation_entity_args,
+        Sketch3DPicks, basic_entity_payload, build_bend_entity_args, build_equation_entity_args,
         build_helix_entity_args, build_surface_curve_args, picked_entity_ids,
     },
 };
@@ -31,7 +31,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn commit_sketch3d_panel_via_wire(
         &mut self,
         kind: Sketch3DPanelKind,
-        picks: &[([f64; 3], String)],
+        picks: &Sketch3DPicks<'_>,
         triad_delta: [f64; 3],
     ) -> Result<String, String> {
         let is_part = self
@@ -94,7 +94,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         sid: i64,
         kind: Sketch3DPanelKind,
         spec: &PropertyPanelSpec,
-        picks: &[([f64; 3], String)],
+        picks: &Sketch3DPicks<'_>,
         triad_delta: [f64; 3],
     ) -> Result<String, String> {
         use Sketch3DPanelKind as K;
@@ -117,7 +117,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         sid: i64,
         kind: Sketch3DPanelKind,
         spec: &PropertyPanelSpec,
-        picks: &[([f64; 3], String)],
+        picks: &Sketch3DPicks<'_>,
         triad_delta: [f64; 3],
     ) -> Result<String, String> {
         let construction = spec_toggle(spec, "construction", false);
@@ -140,7 +140,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         sid: i64,
         kind: Sketch3DPanelKind,
         spec: &PropertyPanelSpec,
-        picks: &[([f64; 3], String)],
+        picks: &Sketch3DPicks<'_>,
     ) -> Result<String, String> {
         let args = match kind {
             Sketch3DPanelKind::Bend => build_bend_entity_args(sid, spec, picks)?,
@@ -156,7 +156,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         sid: i64,
         kind: Sketch3DPanelKind,
         spec: &PropertyPanelSpec,
-        picks: &[([f64; 3], String)],
+        picks: &Sketch3DPicks<'_>,
     ) -> Result<String, String> {
         let args = build_surface_curve_args(sid, kind, spec, picks);
         self.sketch3d_wire(METHOD_SKETCH3_D_ADD_SURFACE_CURVE, &args)?;
@@ -168,7 +168,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         sid: i64,
         kind: Sketch3DPanelKind,
         spec: &PropertyPanelSpec,
-        picks: &[([f64; 3], String)],
+        picks: &Sketch3DPicks<'_>,
         triad_delta: [f64; 3],
     ) -> Result<String, String> {
         match kind {
@@ -180,8 +180,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(format!("Committed {}", kind.title()))
     }
 
-    fn commit_s3d_smooth(&mut self, sid: i64, picks: &[([f64; 3], String)]) -> Result<(), String> {
-        let ids = picked_entity_ids(picks, "Smooth (G2)", 2)?;
+    fn commit_s3d_smooth(&mut self, sid: i64, picks: &Sketch3DPicks<'_>) -> Result<(), String> {
+        let mut ids = picked_entity_ids(picks.for_selector("spline"), "Smooth (G2) spline", 1)?;
+        ids.extend(picked_entity_ids(
+            picks.for_selector("curve"),
+            "Smooth (G2) curve",
+            1,
+        )?);
         self.sketch3d_wire(
             METHOD_SKETCH3_D_ADD_CONSTRAINT,
             &AddSketch3DConstraintArgs {
@@ -194,11 +199,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
-    fn commit_s3d_include(&mut self, sid: i64, picks: &[([f64; 3], String)]) -> Result<(), String> {
-        let refs: Vec<String> = if picks.is_empty() {
+    fn commit_s3d_include(&mut self, sid: i64, picks: &Sketch3DPicks<'_>) -> Result<(), String> {
+        let geom = picks.for_selector("geometry");
+        let refs: Vec<String> = if geom.is_empty() {
             vec!["origin/point/center".into()]
         } else {
-            picks.iter().map(|(_, r)| r.clone()).collect()
+            geom.iter().map(|(_, r)| r.clone()).collect()
         };
         self.sketch3d_wire(
             METHOD_SKETCH3_D_INCLUDE,
@@ -214,9 +220,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         sid: i64,
         spec: &PropertyPanelSpec,
-        picks: &[([f64; 3], String)],
+        picks: &Sketch3DPicks<'_>,
     ) -> Result<(), String> {
-        let ids = picked_entity_ids(picks, "General Dimension", 1)?;
+        let ids = picked_entity_ids(picks.for_selector("entities"), "General Dimension", 1)?;
         let kind = if ids.len() >= 2 {
             DIM3_D_TWO_LINE_ANGLE.0.as_ref()
         } else {
@@ -239,10 +245,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         sid: i64,
         spec: &PropertyPanelSpec,
-        picks: &[([f64; 3], String)],
+        picks: &Sketch3DPicks<'_>,
         triad_delta: [f64; 3],
     ) -> Result<(), String> {
-        let ids = picked_entity_ids(picks, "3D Transform", 1)?;
+        let ids = picked_entity_ids(picks.for_selector("entities"), "3D Transform", 1)?;
         let op = spec_choice(spec, "op", "Move").to_ascii_lowercase();
         let angle = spec_qty_expr(spec, "angle", "0 deg");
         self.sketch3d_wire(

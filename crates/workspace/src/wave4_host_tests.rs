@@ -106,7 +106,7 @@ fn verify_lights_and_env(ws: &mut Workspace<MemoryDocumentFiles>, guids: &mut Wa
     let env_req = json!({ "preset": "dark", "intensity": 0.75 });
     let env = call_ws(ws, guids, METHOD_ENVIRONMENT_SET, env_req);
     assert_eq!(env["preset"].as_str(), Some("dark"));
-    assert_eq!(ws.state.display.studio_lighting.environment.intensity, 0.75);
+    assert_eq!(ws.state.studio_lighting.environment.intensity, 0.75);
     let listed = call_ws(ws, guids, METHOD_LIGHTING_LIST_LIGHTS, json!({}));
     assert_eq!(
         listed["lights"].as_array().map(Vec::len),
@@ -238,9 +238,54 @@ fn stitch_part_slice_enforces_selection_and_commits_in_repl() {
         .unwrap();
     assert_eq!(spec.command_id, "Surface.Stitch");
     assert!(ws.commit_active_tool(false).is_err());
+    let _ = ws.edit_active_tool_field("surfaces", PanelValue::Selection(vec![keys[0].clone()]));
+    assert!(ws.commit_active_tool(false).is_err());
     let _ = ws.edit_active_tool_field("surfaces", PanelValue::Selection(keys));
     let msg = ws.commit_active_tool(false).expect("commit Surface.Stitch");
     assert!(msg.contains("Stitch Surface"), "{msg}");
+}
+
+fn last_part_feature(
+    ws: &Workspace<MemoryDocumentFiles>,
+) -> (
+    oblikovati_foundation::DocumentId,
+    oblikovati_foundation::FeatureId,
+    oblikovati_part::PartFeatureDefinition,
+) {
+    let doc_id = ws.state.active_document_id().unwrap();
+    let doc = ws
+        .state
+        .require_document(doc_id)
+        .unwrap()
+        .as_part()
+        .unwrap();
+    let feat = doc.document().features().features().last().unwrap();
+    let fid = oblikovati_foundation::FeatureId::new(feat.id().0).unwrap();
+    (doc_id, fid, feat.definition().clone())
+}
+
+#[test]
+fn stitch_edit_commit_hydrates_surfaces_and_persists_maintain_as_surface() {
+    use oblikovati_command_core::PanelValue;
+    let (mut ws, _guids, keys) = setup_two_plane_part();
+    let _ = ws
+        .start_command_in_repl("Surface.Stitch", ToolLaunchMode::Create)
+        .unwrap();
+    let _ = ws.edit_active_tool_field("surfaces", PanelValue::Selection(keys));
+    let _ = ws.commit_active_tool(false).expect("create stitch");
+    let (doc_id, fid, _) = last_part_feature(&ws);
+    let spec = ws
+        .edit_feature_in_repl(doc_id, fid)
+        .expect("hydrate stitch");
+    assert!(spec.is_valid(), "hydrated stitch spec invalid: {spec:?}");
+    let res = ws.edit_active_tool_field("maintainAsSurface", PanelValue::Toggle(false));
+    assert!(res.error.is_empty(), "{res:?}");
+    let _ = ws.commit_active_tool(false).expect("commit stitch edit");
+    let (_, _, def) = last_part_feature(&ws);
+    assert!(
+        matches!(def, oblikovati_part::PartFeatureDefinition::Stitch(s) if !s.maintain_as_surface()),
+        "maintainAsSurface edit was dropped"
+    );
 }
 
 fn flip_toggle() -> oblikovati_command_core::PanelControlSpec {

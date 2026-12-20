@@ -9,9 +9,12 @@ use crate::{
     workspace::Workspace,
     workspace_state::WorkspaceState,
 };
-use oblikovati_api::wire::{
-    CommandLineResult, EditFeatureArgs, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT, ScalarEdit,
-    SubmitCommandLineArgs,
+use oblikovati_api::{
+    json::JsonValue,
+    wire::{
+        CommandLineResult, EditFeatureArgs, METHOD_FEATURES_ADD, METHOD_FEATURES_EDIT, ScalarEdit,
+        SubmitCommandLineArgs,
+    },
 };
 use oblikovati_command_core::{
     InteractiveTool, PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode,
@@ -60,7 +63,7 @@ impl<F: DocumentFiles> Workspace<F> {
 
     /// Submit a command line to `CommandRepl` and transactionally commit any completed tool.
     pub fn submit_command_line(&mut self, line: &str) -> CommandLineResult {
-        let mut res = self.state.repl.submit(&SubmitCommandLineArgs {
+        let mut res = self.state.submit_repl(&SubmitCommandLineArgs {
             line: line.to_owned(),
         });
         let Some(tool) = self.state.repl.take_pending_commit() else {
@@ -177,6 +180,7 @@ fn commit_part_feature_edit(
     let req = EditFeatureArgs {
         id: target_id.raw(),
         scalars: (!scalars.is_empty()).then_some(scalars),
+        args: build_edit_args(spec, values),
         ..EditFeatureArgs::default()
     };
     let payload = encode_json(&req)?;
@@ -269,6 +273,16 @@ fn build_scalar_edits(
         }
     }
     Ok(edits)
+}
+
+fn build_edit_args(spec: &PropertyPanelSpec, values: &BTreeMap<String, PanelValue>) -> JsonValue {
+    let mut map = Map::new();
+    for control in spec.sections.iter().flat_map(|s| &s.controls) {
+        if let Some((id, val)) = scalar_create_arg(control, values) {
+            map.insert(id.to_owned(), val);
+        }
+    }
+    JsonValue((!map.is_empty()).then_some(Value::Object(map)))
 }
 
 fn eval_quantity_for_edit(
