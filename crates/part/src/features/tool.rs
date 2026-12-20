@@ -4,7 +4,7 @@
 use crate::features::spec::{FieldBlueprint, InitialPanelValues, PartSliceSpec, build_panel};
 use oblikovati_command_core::{
     CommandToken, InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolPick,
-    ToolStepOutcome,
+    ToolStepOutcome, collect_selected_tags,
 };
 use std::collections::BTreeMap;
 
@@ -248,17 +248,6 @@ fn selector_bounds(field: FieldBlueprint) -> Option<(&'static str, usize, Option
         } => Some((id, min_count, max_count)),
         _ => None,
     }
-}
-
-fn collect_selected_tags(values: &BTreeMap<String, PanelValue>) -> Vec<String> {
-    values
-        .values()
-        .filter_map(|v| match v {
-            PanelValue::Selection(items) => Some(items.iter().cloned()),
-            _ => None,
-        })
-        .flatten()
-        .collect()
 }
 
 fn match_choice_option(

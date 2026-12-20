@@ -35,8 +35,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         };
         let panel = self.shell.property_panel_mut();
+        if panel.edit_field(field_id, value.clone()).is_none() {
+            return true;
+        }
         panel.clear_diagnostics();
-        drop(panel.edit_field(field_id, value.clone()));
         self.sketch3d_panels
             .set_field(field_id, panel_value_string(&value));
         self.status_message = format!("{}: updated {field_id}", kind.title());
@@ -110,9 +112,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             kind, pick_count, ..
         } = &action
         {
-            self.status_message = format!("{}: picked {entity} ({pick_count})", kind.title());
+            self.sync_sketch3d_pick_panel(*kind, entity, *pick_count);
         }
         Some(action)
+    }
+
+    fn sync_sketch3d_pick_panel(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        entity: &str,
+        pick_count: usize,
+    ) {
+        let picks: Vec<String> = self
+            .sketch3d_panels
+            .picks()
+            .iter()
+            .map(|(_, id)| id.clone())
+            .collect();
+        let panel = self.shell.property_panel_mut();
+        panel.clear_diagnostics();
+        if let Some(sel) = panel.active_selector().map(str::to_owned) {
+            drop(panel.edit_field(&sel, PanelValue::Selection(picks)));
+        }
+        self.status_message = format!("{}: picked {entity} ({pick_count})", kind.title());
     }
 
     /// Begin a 3D Triad drag gesture along `axis` starting at `origin`.
@@ -182,38 +204,34 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// assert!(rt.commit_sketch3d_panel(false).is_none());
     /// ```
     pub fn commit_sketch3d_panel(&mut self, keep_open: bool) -> Option<Sketch3DViewportAction> {
-        let action = self.sketch3d_panels.commit(keep_open)?;
-        if let Sketch3DViewportAction::Commit {
-            kind,
-            picks,
-            triad_delta,
-        } = &action
-        {
-            self.execute_sketch3d_commit(*kind, picks, *triad_delta, keep_open);
-        }
-        Some(action)
-    }
-
-    fn execute_sketch3d_commit(
-        &mut self,
-        kind: Sketch3DPanelKind,
-        picks: &[([f64; 3], String)],
-        triad_delta: [f64; 3],
-        keep_open: bool,
-    ) {
-        match self.commit_sketch3d_panel_via_wire(kind, picks, triad_delta) {
+        let kind = self.sketch3d_panels.active_panel()?;
+        let picks = self.sketch3d_panels.picks().to_vec();
+        let triad_delta = self
+            .sketch3d_panels
+            .triad_drag()
+            .map_or([0.0; 3], |d| d.delta());
+        match self.commit_sketch3d_panel_via_wire(kind, &picks, triad_delta) {
             Ok(msg) => {
-                if !keep_open {
-                    self.shell.close_property_panel();
-                }
-                let _ = self.sync_display_from_workspace();
-                self.status_message = msg;
+                let action = self.sketch3d_panels.commit(keep_open)?;
+                self.finish_sketch3d_commit_ok(msg, keep_open);
+                Some(action)
             }
             Err(err) => {
-                self.sketch3d_panels.activate(kind);
                 self.on_panel_commit_err(err);
+                None
             }
         }
+    }
+
+    fn finish_sketch3d_commit_ok(&mut self, msg: String, keep_open: bool) {
+        if !keep_open {
+            self.shell.close_property_panel();
+        }
+        if let Err(err) = self.sync_display_from_workspace() {
+            self.status_message = err;
+            return;
+        }
+        self.status_message = msg;
     }
 
     /// Cancel the active declarative 3D Sketch panel and close the `Properties` dock.

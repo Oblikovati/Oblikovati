@@ -244,6 +244,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.shell.close_property_panel();
             return;
         };
+        self.dismiss_all_domain_panels(false);
         if self.shell.property_panel().is_open() {
             self.shell.update_property_panel(spec);
         } else {
