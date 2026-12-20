@@ -2,11 +2,11 @@
 //! Single authoritative interactive-tool execution and transactional `Workspace` commit path
 //! backing `PropertyPanelEvent::Ok`, `PropertyPanelEvent::Apply`, and `CommandRepl` commits.
 
+pub(crate) use crate::standalone_panel_tool::scalar_create_arg;
 pub(crate) use crate::standalone_panel_tool::wire_add_kind_for_command;
 use crate::{
     standalone_panel_tool::{
-        choice_value, control_id, expr_value, insert_selector_create_arg, scalar_create_arg,
-        text_value, toggle_value,
+        choice_value, control_id, expr_value, insert_selector_create_arg, text_value, toggle_value,
     },
     types::WorkspaceError,
     workspace::Workspace,
