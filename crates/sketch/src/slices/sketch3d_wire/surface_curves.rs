@@ -324,6 +324,9 @@ fn add_intersection(
 fn collect_two_surface_refs(request: &AddSketch3DSurfaceCurveArgs) -> Result<(&str, &str), Error> {
     let faces = request.face_refs.as_deref().unwrap_or(&[]);
     let works = request.work_refs.as_deref().unwrap_or(&[]);
+    if let (Some(r0), Some(r1)) = (faces.last(), works.last()) {
+        return Ok((r0.as_str(), r1.as_str()));
+    }
     let mut refs = faces.iter().chain(works.iter()).map(String::as_str);
     let (Some(r0), Some(r1)) = (refs.next(), refs.next()) else {
         return Err(Error(format!(

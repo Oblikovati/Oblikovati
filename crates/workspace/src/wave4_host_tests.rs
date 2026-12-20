@@ -14,10 +14,13 @@ use oblikovati_api::{
         METHOD_VIEWS_CLOSE, METHOD_VIEWS_LIST, METHOD_VIEWS_RENAME, featureargs,
     },
 };
-use oblikovati_command_core::ToolLaunchMode;
+use oblikovati_command_core::{
+    PanelControlSpec, PanelSection, PanelValue, PropertyPanelSpec, SelectorKind, ToolLaunchMode,
+};
 use oblikovati_foundation::{DocumentGuid, GuidSource, IdentityTransitionError};
 use oblikovati_storage::MemoryDocumentFiles;
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
 #[derive(Default)]
 struct Wave4Guids(u64);
@@ -368,4 +371,61 @@ fn ui_search_finds_implemented_surfacing_slices_and_rejects_unimplemented_stubs(
         json!({ "id": "Surface.CenterPivot" }),
     );
     assert!(err.contains("Surface.CenterPivot"), "{err}");
+}
+
+fn edit_args_test_spec() -> PropertyPanelSpec {
+    let mut spec = PropertyPanelSpec::new("Surface.Edit", "Edit");
+    spec.sections.push(PanelSection {
+        id: "s".into(),
+        title: "Edit".into(),
+        collapsed: false,
+        controls: vec![
+            PanelControlSpec::Selector {
+                id: "surfaces".into(),
+                label: "Surfaces".into(),
+                kind: SelectorKind::Body,
+                selected_count: 0,
+                min_count: 2,
+                max_count: None,
+            },
+            PanelControlSpec::Toggle {
+                id: "solid".into(),
+                label: "Solid".into(),
+                checked: false,
+            },
+            PanelControlSpec::EnumChoice {
+                id: "trimMode".into(),
+                label: "Keep".into(),
+                options: vec!["KeepInside".into(), "KeepOutside".into()],
+                selected: "KeepInside".into(),
+                radio: true,
+            },
+        ],
+    });
+    spec
+}
+
+#[test]
+fn build_edit_args_includes_selector_and_omits_unhydrated_defaults() {
+    let spec = edit_args_test_spec();
+    let values = BTreeMap::from([(
+        "surfaces".into(),
+        PanelValue::Selection(vec!["aabb".into(), "ccdd".into()]),
+    )]);
+    let args = crate::workspace_tool_commit::build_edit_args(&spec, &values);
+    assert_eq!(args.0, Some(json!({ "surfaces": ["aabb", "ccdd"] })));
+}
+
+#[test]
+fn build_edit_args_preserves_hydrated_keep_outside_and_solid_true() {
+    let spec = edit_args_test_spec();
+    let values = BTreeMap::from([
+        ("trimMode".into(), PanelValue::Choice("KeepOutside".into())),
+        ("solid".into(), PanelValue::Toggle(true)),
+    ]);
+    let args = crate::workspace_tool_commit::build_edit_args(&spec, &values);
+    assert_eq!(
+        args.0,
+        Some(json!({ "trimMode": "KeepOutside", "solid": true }))
+    );
 }

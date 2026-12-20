@@ -8,7 +8,7 @@ use crate::{steps::advanced_surfacing::shared, world::BddWorld};
 use oblikovati_api::{
     types::{DisplayModeEnum, LightDefinitionTypeEnum, ViewOrientationTypeEnum},
     wire::{
-        AddLightArgs, CreateAppearanceArgs, DiagnosticShadingArgs, FeatureInfo,
+        AddLightArgs, CreateAppearanceArgs, DiagnosticShadingArgs, FeatureInfo, FreeformCageFace,
         FreeformGetCageArgs, SetDisplayModeArgs, SetEnvironmentArgs, SetNormalDebugArgs,
         SetOrientationArgs, SymmetrySetArgs, UpdateDocumentArgs, featureargs,
     },
@@ -54,7 +54,9 @@ pub(crate) fn ensure_cv_curve(world: &mut BddWorld, name: &str) {
 
 fn expected_tree_kind(add_kind: &str) -> &'static str {
     match add_kind {
-        featureargs::KIND_FREEFORM_PLANE | featureargs::KIND_FREEFORM_BOX => "freeform",
+        featureargs::KIND_FREEFORM_PLANE
+        | featureargs::KIND_FREEFORM_BOX
+        | featureargs::KIND_FREEFORM_QUAD_BALL => "freeform",
         featureargs::KIND_CV_CURVE => "surfacing",
         _ => unreachable!("unsupported add_kind {add_kind:?}"),
     }
@@ -88,6 +90,54 @@ pub(super) fn validate_existing_feature_kind(
     ))
 }
 
+fn has_open_boundary(faces: &[FreeformCageFace]) -> bool {
+    let mut counts = std::collections::BTreeMap::<(i64, i64), usize>::new();
+    for verts in faces.iter().filter_map(|f| f.vertices.as_deref()) {
+        for (i, &a) in verts.iter().enumerate() {
+            let b = verts[(i + 1) % verts.len()];
+            *counts.entry((a.min(b), a.max(b))).or_default() += 1;
+        }
+    }
+    counts.values().any(|&c| c == 1)
+}
+
+fn is_spherical_cage(verts: &[[f64; 3]]) -> bool {
+    let n = verts.len() as f64;
+    if n < 8.0 {
+        return false;
+    }
+    let sum = verts
+        .iter()
+        .fold([0.0; 3], |a, v| [a[0] + v[0], a[1] + v[1], a[2] + v[2]]);
+    let c = [sum[0] / n, sum[1] / n, sum[2] / n];
+    let (mut min_r2, mut max_r2) = (f64::INFINITY, 0.0_f64);
+    for v in verts {
+        let r2 = (v[0] - c[0]).powi(2) + (v[1] - c[1]).powi(2) + (v[2] - c[2]).powi(2);
+        min_r2 = min_r2.min(r2);
+        max_r2 = max_r2.max(r2);
+    }
+    max_r2 > 1e-12 && (min_r2 / max_r2) > 0.95
+}
+
+pub(super) fn classify_cage_kind(
+    verts: &[[f64; 3]],
+    faces: &[FreeformCageFace],
+) -> Option<&'static str> {
+    if faces.is_empty() || verts.is_empty() {
+        return None;
+    }
+    if has_open_boundary(faces) {
+        return Some(featureargs::KIND_FREEFORM_PLANE);
+    }
+    if faces.len() >= 24 && is_spherical_cage(verts) {
+        return Some(featureargs::KIND_FREEFORM_QUAD_BALL);
+    }
+    if faces.len() >= 6 {
+        return Some(featureargs::KIND_FREEFORM_BOX);
+    }
+    None
+}
+
 fn classify_live_freeform_kind(world: &BddWorld, id: u64) -> Option<&'static str> {
     let cage = world
         .client()
@@ -95,18 +145,17 @@ fn classify_live_freeform_kind(world: &BddWorld, id: u64) -> Option<&'static str
         .freeform()
         .get_cage(&FreeformGetCageArgs { id })
         .ok()?;
-    match cage.faces.as_deref().map_or(0, <[_]>::len) {
-        1 => Some(featureargs::KIND_FREEFORM_PLANE),
-        6 => Some(featureargs::KIND_FREEFORM_BOX),
-        _ => None,
-    }
+    classify_cage_kind(cage.vertices.as_deref()?, cage.faces.as_deref()?)
 }
 
-fn resolve_existing_kind(world: &BddWorld, existing: &FeatureInfo) -> Option<String> {
+pub(super) fn resolve_existing_kind(world: &BddWorld, existing: &FeatureInfo) -> Option<String> {
+    if let Some(kind) = world.part.named_feature_kinds.get(&existing.name) {
+        return Some(kind.clone());
+    }
     if existing.kind == "freeform" {
         return classify_live_freeform_kind(world, existing.id).map(str::to_owned);
     }
-    world.part.named_feature_kinds.get(&existing.name).cloned()
+    None
 }
 
 fn ensure_named_feature(world: &mut BddWorld, kind: &str, payload: serde_json::Value, name: &str) {

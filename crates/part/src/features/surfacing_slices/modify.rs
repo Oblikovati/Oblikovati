@@ -178,7 +178,17 @@ fn hydrate_fillet(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPan
 }
 
 fn hydrate_trim(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
-    hydrate_single_scalar("target", "modeIndex", "", trim_scalars(def, p))
+    let val = trim_scalars(def, p).first().map_or(0.0, |s| s.value);
+    let mode = match val.round() as i64 {
+        1 => "KeepOutside",
+        2 => "Divide",
+        _ => "KeepInside",
+    };
+    panel_map([
+        ("target", sel_val(vec!["target:0".into()])),
+        ("modeIndex", expr_val(val, "")),
+        ("trimMode", PanelValue::Choice(mode.into())),
+    ])
 }
 
 fn hydrate_extend(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {

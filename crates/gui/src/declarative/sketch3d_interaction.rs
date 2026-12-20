@@ -214,6 +214,35 @@ impl Sketch3DPanelInteraction {
         })
     }
 
+    /// Synchronize a selector's recorded picks from a declarative `PanelValue::Selection` edit.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::{Sketch3DPanelInteraction, Sketch3DPanelKind};
+    /// let mut state = Sketch3DPanelInteraction::default();
+    /// state.activate(Sketch3DPanelKind::SilhouetteCurve);
+    /// state.set_selector_picks("faces", &["face:1".into(), "face:2".into()]);
+    /// assert_eq!(state.selector_picks("faces").len(), 2);
+    /// ```
+    pub fn set_selector_picks(&mut self, selector_id: &str, refs: &[String]) {
+        let existing = self
+            .selector_picks
+            .get(selector_id)
+            .cloned()
+            .unwrap_or_default();
+        let next = refs
+            .iter()
+            .map(|r| {
+                let pt = existing
+                    .iter()
+                    .find(|(_, e)| e == r)
+                    .map_or([0.0; 3], |(p, _)| *p);
+                (pt, r.clone())
+            })
+            .collect();
+        self.selector_picks.insert(selector_id.to_owned(), next);
+    }
+
     /// Begin a 3D Triad drag along `axis` starting from `origin`.
     ///
     /// # Example

@@ -284,14 +284,37 @@ fn build_scalar_edits(
     Ok(edits)
 }
 
-fn build_edit_args(spec: &PropertyPanelSpec, values: &BTreeMap<String, PanelValue>) -> JsonValue {
+pub(crate) fn build_edit_args(
+    spec: &PropertyPanelSpec,
+    values: &BTreeMap<String, PanelValue>,
+) -> JsonValue {
     let mut map = Map::new();
     for control in spec.sections.iter().flat_map(|s| &s.controls) {
-        if let Some((id, val)) = scalar_create_arg(control, values) {
+        if let PanelControlSpec::Selector { id, max_count, .. } = control {
+            insert_selector_create_arg(id, *max_count, values, &mut map);
+        } else if let Some((id, val)) = explicit_edit_arg(control, values) {
             map.insert(id.to_owned(), val);
         }
     }
     JsonValue((!map.is_empty()).then_some(Value::Object(map)))
+}
+
+fn explicit_edit_arg<'a>(
+    control: &'a PanelControlSpec,
+    values: &BTreeMap<String, PanelValue>,
+) -> Option<(&'a str, Value)> {
+    match control {
+        PanelControlSpec::EnumChoice { id, .. } => {
+            choice_value(values, id).map(|v| (id.as_str(), json!(v)))
+        }
+        PanelControlSpec::Toggle { id, .. } => {
+            toggle_value(values, id).map(|v| (id.as_str(), json!(v)))
+        }
+        PanelControlSpec::TextInput { id, .. } => {
+            text_value(values, id).map(|v| (id.as_str(), json!(v)))
+        }
+        _ => None,
+    }
 }
 
 fn eval_quantity_for_edit(
