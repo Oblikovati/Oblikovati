@@ -51,13 +51,16 @@ static id copy_ax_bounds(AXUIElementRef el) {
 
 static void walk_ax(AXUIElementRef el, int depth, NSMutableArray *out) {
     if (el == NULL || depth > 12) return;
-    NSString *name = copy_ax_string(el, kAXTitleAttribute);
-    if (name.length == 0) name = copy_ax_string(el, kAXDescriptionAttribute);
     NSString *role = copy_ax_string(el, kAXRoleAttribute);
     NSString *sub = copy_ax_string(el, kAXSubroleAttribute);
     if ([sub isEqualToString:@"AXDialog"] || [sub isEqualToString:@"AXApplicationStatus"] ||
         [sub isEqualToString:@"AXOutlineRow"] || [sub isEqualToString:@"AXTabButton"]) {
         role = sub;
+    }
+    NSString *name = copy_ax_string(el, kAXTitleAttribute);
+    if (name.length == 0) name = copy_ax_string(el, kAXDescriptionAttribute);
+    if (name.length == 0 && ([role isEqualToString:@"AXStaticText"] || [role isEqualToString:@"AXApplicationStatus"])) {
+        name = copy_ax_string(el, kAXValueAttribute);
     }
     id en_obj = copy_ax_attr(el, kAXEnabledAttribute);
     BOOL enabled = [en_obj respondsToSelector:@selector(boolValue)] ? [en_obj boolValue] : YES;
