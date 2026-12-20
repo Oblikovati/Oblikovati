@@ -320,7 +320,7 @@ impl DrawingDimensionDefinition {
         let prec = self.effective_precision(style);
         let nominal_val = self.model_value_in_style_units(style);
         let ctx = super::dimension_tolerance::ToleranceFormatCtx {
-            nominal: self.format_nominal(style, nominal_val, prec, self.is_diameter(type_str)),
+            nominal: self.format_nominal(style, nominal_val, prec, type_str),
             nominal_val,
             prec,
             tol_prec: self.tolerance_precision.min(8) as usize,
@@ -341,11 +341,7 @@ impl DrawingDimensionDefinition {
         if self.tolerance_method == DrawingToleranceMethod::LimitsStacked
             && let (Some(up), Some(lo)) = (&formatted.stacked_upper, &formatted.stacked_lower)
         {
-            let sym = if self.is_diameter(Some(type_str)) {
-                "Ø"
-            } else {
-                ""
-            };
+            let sym = self.dimension_symbol(Some(type_str));
             return format!("{sym}{up} / {lo}");
         }
         formatted.primary_text
@@ -355,7 +351,17 @@ impl DrawingDimensionDefinition {
         type_str == Some("diameter") || self.wire_type.as_deref() == Some("diameter")
     }
 
-    fn effective_override(&self) -> Option<&str> {
+    fn dimension_symbol(&self, type_str: Option<&str>) -> &'static str {
+        if self.is_diameter(type_str) {
+            "Ø"
+        } else if self.kind == DrawingDimensionKind::Radius || type_str == Some("radius") {
+            "R"
+        } else {
+            ""
+        }
+    }
+
+    pub(super) fn effective_override(&self) -> Option<&str> {
         let text = self.displayed_value_override.trim();
         (self.override_displayed_value && !text.is_empty()).then_some(text)
     }
@@ -393,16 +399,10 @@ impl DrawingDimensionDefinition {
         style: &DrawingDimensionStyle,
         nominal_val: f64,
         prec: usize,
-        is_diameter: bool,
+        type_str: Option<&str>,
     ) -> String {
         let suffix = style.unit_string_suffix();
-        let symbol = if is_diameter {
-            "Ø"
-        } else if self.kind == DrawingDimensionKind::Radius {
-            "R"
-        } else {
-            ""
-        };
+        let symbol = self.dimension_symbol(type_str);
         let base_num = self
             .effective_override()
             .map(str::to_owned)
