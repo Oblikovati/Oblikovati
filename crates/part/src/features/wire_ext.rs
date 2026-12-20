@@ -414,7 +414,7 @@ fn resolve_stitch_surfaces(
     Ok(keys)
 }
 
-pub(super) fn decode_hex_key(raw: &str) -> Result<Vec<u8>, DomainError> {
+pub(crate) fn decode_hex_key(raw: &str) -> Result<Vec<u8>, DomainError> {
     let trimmed = raw.trim();
     if !trimmed.len().is_multiple_of(2) {
         return Err(wire_err("reference key", "even-length hex string"));
