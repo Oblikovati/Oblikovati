@@ -358,7 +358,10 @@ pub(super) fn stitch_edit(
 ) -> Result<PartFeatureDefinition, DomainError> {
     let tol_cm = first_scalar_f64(req)?;
     let PartFeatureDefinition::Stitch(s) = current else {
-        return Err(wire_err("stitch.edit", "Stitch definition"));
+        return Err(wire_err(
+            "stitch.edit",
+            format!("Stitch definition, got {:?}", current.kind()),
+        ));
     };
     let mut recipe = s.recipe();
     recipe.maximum_tolerance_mm = tol_cm * 10.0;

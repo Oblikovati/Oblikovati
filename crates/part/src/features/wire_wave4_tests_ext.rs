@@ -150,34 +150,30 @@ fn assert_closed_sphere_loop_length_errors() {
     assert!(err.contains("no measurable"), "got {err}");
 }
 
+fn assert_uv_err(label: &str, uvs: Option<&[f64]>, needle: &str) {
+    let err = super::wire_measure::extract_closest_uv(label, uvs)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        err.contains(label) && err.contains(needle) && err.contains("[u, v]"),
+        "{err}"
+    );
+}
+
 #[test]
 fn face_normal_helpers_quote_offending_uv_and_reject_singular_normals() {
-    use super::wire_measure::{extract_closest_uv, unit_normal};
-    let e1 = extract_closest_uv("faceA", None).unwrap_err().to_string();
-    assert!(
-        e1.contains("faceA") && e1.contains("None") && e1.contains("[u, v]"),
-        "{e1}"
-    );
-    let e2 = extract_closest_uv("faceB", Some(&[1.0]))
+    assert_uv_err("faceA", None, "None");
+    assert_uv_err("faceB", Some(&[1.0]), "[1.0]");
+    assert_uv_err("faceC", Some(&[f64::NAN, 0.5]), "NaN");
+    let zero = super::wire_measure::unit_normal("faceD", [0.0, 0.0, 0.0])
         .unwrap_err()
         .to_string();
     assert!(
-        e2.contains("faceB") && e2.contains("[1.0]") && e2.contains("[u, v]"),
-        "{e2}"
-    );
-    let e3 = extract_closest_uv("faceC", Some(&[f64::NAN, 0.5]))
-        .unwrap_err()
-        .to_string();
-    assert!(e3.contains("NaN") && e3.contains("[u, v]"), "{e3}");
-    let e4 = unit_normal("faceD", [0.0, 0.0, 0.0])
-        .unwrap_err()
-        .to_string();
-    assert!(
-        e4.contains("faceD") && e4.contains("[0.0, 0.0, 0.0]"),
-        "{e4}"
+        zero.contains("faceD") && zero.contains("[0.0, 0.0, 0.0]"),
+        "{zero}"
     );
     assert_eq!(
-        unit_normal("faceE", [0.0, 3.0, 4.0]).unwrap(),
+        super::wire_measure::unit_normal("faceE", [0.0, 3.0, 4.0]).unwrap(),
         [0.0, 0.6, 0.8]
     );
 }
