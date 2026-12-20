@@ -356,7 +356,6 @@ pub(super) fn stitch_edit(
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let tol_cm = first_scalar_f64(req)?;
     let PartFeatureDefinition::Stitch(s) = current else {
         return Err(wire_err(
             "stitch.edit",
@@ -364,16 +363,45 @@ pub(super) fn stitch_edit(
         ));
     };
     let mut recipe = s.recipe();
-    recipe.maximum_tolerance_mm = tol_cm * 10.0;
-    if let Some(m) = req
-        .args
-        .0
-        .as_ref()
-        .and_then(|v| v.get("maintainAsSurface"))
-        .and_then(Value::as_bool)
-    {
-        recipe.maintain_as_surface = m;
+    if req.scalars.as_deref().is_some_and(|list| !list.is_empty()) {
+        recipe.maximum_tolerance_mm = first_scalar_f64(req)? * 10.0;
     }
+    apply_stitch_args(&mut recipe, req.args.0.as_ref())?;
     let updated = StitchDefinition::from_recipe(recipe).map_err(|e| wire_err("stitch.edit", e))?;
     Ok(PartFeatureDefinition::Stitch(Box::new(updated)))
+}
+
+fn apply_stitch_args(
+    recipe: &mut crate::feature::stitch::StitchRecipe,
+    args: Option<&Value>,
+) -> Result<(), DomainError> {
+    let Some(obj) = args else {
+        return Ok(());
+    };
+    if let Some(val) = obj.get("maintainAsSurface") {
+        recipe.maintain_as_surface = val.as_bool().ok_or_else(|| {
+            wire_err(
+                "stitch.maintainAsSurface",
+                format!("boolean maintainAsSurface, got {val}"),
+            )
+        })?;
+    }
+    if let Some(val) = obj.get("surfaces") {
+        recipe.surfaces = parse_stitch_surfaces_arg(val)?;
+    }
+    Ok(())
+}
+
+fn parse_stitch_surfaces_arg(val: &Value) -> Result<Vec<Vec<u8>>, DomainError> {
+    let arr = val
+        .as_array()
+        .ok_or_else(|| wire_err("stitch.surfaces", format!("array of hex keys, got {val}")))?;
+    arr.iter()
+        .map(|item| {
+            let s = item.as_str().ok_or_else(|| {
+                wire_err("stitch.surfaces", format!("hex key string, got {item}"))
+            })?;
+            crate::features::wire_ext::decode_hex_key(s)
+        })
+        .collect()
 }

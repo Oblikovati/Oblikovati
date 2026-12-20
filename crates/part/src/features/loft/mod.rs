@@ -59,17 +59,17 @@ const SECTION_FIELDS: &[FieldBlueprint] = &[
 ];
 
 const CONDITION_FIELDS: &[FieldBlueprint] = &[
+    FieldBlueprint::PositiveQuantity {
+        id: "takeoff_weight",
+        label: "Takeoff Weight",
+        dimension: Dimension::Unitless,
+        default_expr: "1.0",
+    },
     FieldBlueprint::Quantity {
         id: "placed_position",
         label: "Placed Section Position",
         dimension: Dimension::Unitless,
         default_expr: "0.5",
-    },
-    FieldBlueprint::Quantity {
-        id: "takeoff_weight",
-        label: "Takeoff Weight",
-        dimension: Dimension::Unitless,
-        default_expr: "1.0",
     },
     FieldBlueprint::Choice {
         id: "output",

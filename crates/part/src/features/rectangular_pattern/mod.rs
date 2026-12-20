@@ -46,29 +46,29 @@ const FIELDS: &[FieldBlueprint] = &[
         min_count: 1,
         max_count: None,
     },
-    FieldBlueprint::Quantity {
-        id: "count1",
-        label: "Direction 1 Count",
-        dimension: Dimension::Unitless,
-        default_expr: "2",
-    },
-    FieldBlueprint::Quantity {
+    FieldBlueprint::PositiveQuantity {
         id: "spacing1",
         label: "Direction 1 Spacing",
         dimension: Dimension::Length,
         default_expr: "10 mm",
     },
-    FieldBlueprint::Quantity {
-        id: "count2",
-        label: "Direction 2 Count",
+    FieldBlueprint::PositiveQuantity {
+        id: "count1",
+        label: "Direction 1 Count",
         dimension: Dimension::Unitless,
-        default_expr: "1",
+        default_expr: "2",
     },
-    FieldBlueprint::Quantity {
+    FieldBlueprint::PositiveQuantity {
         id: "spacing2",
         label: "Direction 2 Spacing",
         dimension: Dimension::Length,
         default_expr: "10 mm",
+    },
+    FieldBlueprint::PositiveQuantity {
+        id: "count2",
+        label: "Direction 2 Count",
+        dimension: Dimension::Unitless,
+        default_expr: "1",
     },
     FieldBlueprint::Choice {
         id: "spacing_mode",

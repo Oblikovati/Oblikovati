@@ -2,13 +2,14 @@
 //! Black-box Cucumber steps for 3D Sketch -> Tangent (`features/sketch3d/tangent`) (#4303).
 
 use super::constraint_ops::{
-    active_sketch3d, add_entity3d, add_line3d, assert_status_contains, has_constraint, ids_of_kind,
+    active_sketch3d, add_constraint3d, assert_status_contains, has_constraint, ids_of_kind,
     search_commands, start_tool, tap_key_live,
 };
+use super::shared_live::add_entity_3d;
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::types::{
-    GEO3_D_TANGENT, SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE, SKETCH3_D_ENTITY_LINE,
+    GEO3_D_COINCIDENT, GEO3_D_TANGENT, SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE, SKETCH3_D_ENTITY_LINE,
 };
 
 #[given(
@@ -16,17 +17,19 @@ use oblikovati_api::types::{
 )]
 fn create_control_vertex_spline(world: &mut BddWorld) {
     let sid = active_sketch3d(world);
-    let pts = vec![
-        vec![-5.0, 0.0, 0.0],
-        vec![-4.0, 1.5, 0.5],
-        vec![-3.0, 0.0, 0.0],
-    ];
-    let _ = add_entity3d(
+    let pts = Some(vec![
+        Some(vec![-5.0, 0.0, 0.0]),
+        Some(vec![-4.0, 1.5, 0.5]),
+        Some(vec![-3.0, 0.0, 0.0]),
+    ]);
+    let res = add_entity_3d(
         world,
         sid,
         SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE.0.as_ref(),
         pts,
+        false,
     );
+    world.sketch.last_spline_endpoint_id = res.point_i_ds.and_then(|ids| ids.last().copied());
     world.sketch.entity_count += 1;
 }
 
@@ -35,7 +38,22 @@ fn create_control_vertex_spline(world: &mut BddWorld) {
 )]
 fn create_line_snapped_to_spline_endpoint(world: &mut BddWorld) {
     let sid = active_sketch3d(world);
-    let _ = add_line3d(world, sid, [-3.0, 0.0, 0.0], [-1.0, -1.0, 0.5]);
+    let pts = Some(vec![
+        Some(vec![-3.0, 0.0, 0.0]),
+        Some(vec![-1.0, -1.0, 0.5]),
+    ]);
+    let res = add_entity_3d(world, sid, SKETCH3_D_ENTITY_LINE.0.as_ref(), pts, false);
+    if let (Some(line_start), Some(spline_end)) = (
+        res.point_i_ds.and_then(|ids| ids.first().copied()),
+        world.sketch.last_spline_endpoint_id,
+    ) {
+        add_constraint3d(
+            world,
+            sid,
+            GEO3_D_COINCIDENT.0.as_ref(),
+            vec![line_start, spline_end],
+        );
+    }
     world.sketch.entity_count += 1;
 }
 

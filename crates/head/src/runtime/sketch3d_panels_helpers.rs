@@ -22,17 +22,24 @@ pub(super) struct Sketch3DPicks<'a> {
 }
 
 impl<'a> Sketch3DPicks<'a> {
+    pub(super) fn new(
+        all: &'a [([f64; 3], String)],
+        by_selector: &'a BTreeMap<String, Vec<([f64; 3], String)>>,
+    ) -> Self {
+        Self { all, by_selector }
+    }
+
     pub(super) fn for_selector(&self, id: &str) -> &'a [([f64; 3], String)] {
         self.by_selector.get(id).map_or(&[], Vec::as_slice)
     }
 
-    pub(super) fn first_ref(&self, id: &str, default: &str) -> String {
+    pub(super) fn non_empty_refs(&self, id: &str) -> Vec<String> {
         self.for_selector(id)
-            .first()
-            .map(|(_, r)| r.as_str())
+            .iter()
+            .map(|(_, r)| r.trim())
             .filter(|s| !s.is_empty())
-            .unwrap_or(default)
-            .to_owned()
+            .map(str::to_owned)
+            .collect()
     }
 }
 
@@ -212,75 +219,111 @@ fn required_equation_expr(spec: &PropertyPanelSpec, field: &str) -> Result<Strin
     Ok(raw)
 }
 
-pub(super) fn build_surface_curve_args(
+fn required_selector_refs(
+    picks: &Sketch3DPicks<'_>,
+    id: &str,
+    ctx: &str,
+) -> Result<Vec<String>, String> {
+    let refs = picks.non_empty_refs(id);
+    if refs.is_empty() {
+        return Err(format!(
+            "{ctx}: selector {id:?} is empty (expected >= 1 non-empty pick)"
+        ));
+    }
+    Ok(refs)
+}
+
+pub(super) fn build_surface_curve_requests(
     sid: i64,
     kind: Sketch3DPanelKind,
     spec: &PropertyPanelSpec,
     picks: &Sketch3DPicks<'_>,
-) -> AddSketch3DSurfaceCurveArgs {
+) -> Result<Vec<AddSketch3DSurfaceCurveArgs>, String> {
     match kind {
-        Sketch3DPanelKind::IntersectionCurve => AddSketch3DSurfaceCurveArgs {
-            sketch_index: sid,
-            kind: "intersection".into(),
-            face_refs: Some(vec![
-                picks.first_ref("firstSet", "xy"),
-                picks.first_ref("secondSet", "xz"),
-            ]),
-            ..Default::default()
-        },
-        Sketch3DPanelKind::SilhouetteCurve => AddSketch3DSurfaceCurveArgs {
-            sketch_index: sid,
-            kind: "silhouette".into(),
-            face_refs: Some(vec![picks.first_ref("faces", "xy")]),
-            view_dir: Some(vec![0.0, 0.0, 1.0]),
-            ..Default::default()
-        },
-        Sketch3DPanelKind::ProjectToSurface => build_project_surface_args(sid, spec, picks),
-        _ => build_on_face_args(sid, picks),
+        Sketch3DPanelKind::IntersectionCurve => Ok(vec![build_intersection_args(sid, picks)?]),
+        Sketch3DPanelKind::SilhouetteCurve => Ok(vec![build_silhouette_args(sid, picks)?]),
+        Sketch3DPanelKind::ProjectToSurface => build_project_surface_requests(sid, spec, picks),
+        _ => Ok(vec![build_on_face_args(sid, picks)?]),
     }
 }
 
-fn build_project_surface_args(
+fn build_intersection_args(
+    sid: i64,
+    picks: &Sketch3DPicks<'_>,
+) -> Result<AddSketch3DSurfaceCurveArgs, String> {
+    let first = required_selector_refs(picks, "firstSet", "Intersection Curve")?;
+    let second = required_selector_refs(picks, "secondSet", "Intersection Curve")?;
+    Ok(AddSketch3DSurfaceCurveArgs {
+        sketch_index: sid,
+        kind: "intersection".into(),
+        face_refs: Some(first),
+        work_refs: Some(second),
+        ..Default::default()
+    })
+}
+
+fn build_silhouette_args(
+    sid: i64,
+    picks: &Sketch3DPicks<'_>,
+) -> Result<AddSketch3DSurfaceCurveArgs, String> {
+    let faces = required_selector_refs(picks, "faces", "Silhouette Curve")?;
+    Ok(AddSketch3DSurfaceCurveArgs {
+        sketch_index: sid,
+        kind: "silhouette".into(),
+        face_refs: Some(faces),
+        view_dir: Some(vec![0.0, 0.0, 1.0]),
+        ..Default::default()
+    })
+}
+
+fn build_project_surface_requests(
     sid: i64,
     spec: &PropertyPanelSpec,
     picks: &Sketch3DPicks<'_>,
-) -> AddSketch3DSurfaceCurveArgs {
+) -> Result<Vec<AddSketch3DSurfaceCurveArgs>, String> {
+    let faces = required_selector_refs(picks, "faces", "Project to Surface")?;
+    let curve_ids =
+        picked_entity_ids(picks.for_selector("curves"), "Project to Surface curves", 1)?;
     let mode = match spec_choice(spec, "output", "Project Along Vector").as_str() {
         "Project to Closest Point" => "closestPoint",
         "Wrap to Surface" => "wrap",
         _ => "alongVector",
     };
-    let source_id = picks
-        .for_selector("curves")
-        .iter()
-        .find_map(|(_, r)| parse_entity_id(r).ok())
-        .unwrap_or(0);
-    AddSketch3DSurfaceCurveArgs {
-        sketch_index: sid,
-        kind: "projectToSurface".into(),
-        face_refs: Some(vec![picks.first_ref("faces", "xy")]),
-        source_entity_id: source_id,
-        projection_type: mode.into(),
-        project_direction: Some(vec![0.0, 0.0, -1.0]),
-        wrap_plane_ref: "xy".into(),
-        ..Default::default()
-    }
+    Ok(curve_ids
+        .into_iter()
+        .map(|source_entity_id| AddSketch3DSurfaceCurveArgs {
+            sketch_index: sid,
+            kind: "projectToSurface".into(),
+            face_refs: Some(faces.clone()),
+            source_entity_id,
+            projection_type: mode.into(),
+            project_direction: Some(vec![0.0, 0.0, -1.0]),
+            wrap_plane_ref: "xy".into(),
+            ..Default::default()
+        })
+        .collect())
 }
 
-fn build_on_face_args(sid: i64, picks: &Sketch3DPicks<'_>) -> AddSketch3DSurfaceCurveArgs {
+fn build_on_face_args(
+    sid: i64,
+    picks: &Sketch3DPicks<'_>,
+) -> Result<AddSketch3DSurfaceCurveArgs, String> {
+    let faces = required_selector_refs(picks, "face", "Curve on Face")?;
     let pt_picks = picks.for_selector("points");
-    let uv: Vec<f64> = if pt_picks.len() >= 2 {
-        pt_picks.iter().flat_map(|(p, _)| [p[0], p[1]]).collect()
-    } else {
-        vec![0.0, 0.0, 1.0, 1.0]
-    };
-    AddSketch3DSurfaceCurveArgs {
+    if pt_picks.len() < 2 {
+        return Err(format!(
+            "Curve on Face: expected >= 2 fit-point picks, got {}",
+            pt_picks.len()
+        ));
+    }
+    let uv = pt_picks.iter().flat_map(|(p, _)| [p[0], p[1]]).collect();
+    Ok(AddSketch3DSurfaceCurveArgs {
         sketch_index: sid,
         kind: "onFace".into(),
-        face_refs: Some(vec![picks.first_ref("face", "xy")]),
+        face_refs: Some(faces),
         uv: Some(uv),
         ..Default::default()
-    }
+    })
 }
 
 pub(super) fn picked_entity_ids(

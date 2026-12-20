@@ -146,7 +146,14 @@ fn hydrate_convert(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPa
 
 fn hydrate_mesh(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
     let val = mesh_scalars(def, p).first().map_or(0.0, |s| s.value);
-    panel_map([("iterations", expr_val(val, ""))])
+    let solid = match def {
+        PartFeatureDefinition::Surfacing(s) => s.mesh_options().is_some_and(|o| o.solid),
+        _ => false,
+    };
+    panel_map([
+        ("iterations", expr_val(val, "")),
+        ("solid", PanelValue::Toggle(solid)),
+    ])
 }
 
 pub(crate) const FREEFORM_BOX_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {

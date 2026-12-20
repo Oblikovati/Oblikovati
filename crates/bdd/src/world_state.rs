@@ -35,6 +35,7 @@ pub struct SketchBddState {
     pub flags: BTreeMap<String, bool>,
     pub kv: BTreeMap<String, String>,
     pub counters: BTreeMap<String, usize>,
+    pub last_spline_endpoint_id: Option<u64>,
 }
 
 /// Solid-modeling / part feature state tracked across solid-model BDD steps.

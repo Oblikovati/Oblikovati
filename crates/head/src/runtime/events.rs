@@ -129,16 +129,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn perform_apply_update_and_restart(&mut self) {
         let dirty = self.has_unsaved_documents();
-        if dirty {
-            let (snap, msg, _) = self.updater.apply_staged(true);
-            self.shell.set_update_snapshot(snap);
-            self.status_message = msg;
-            return;
-        }
-        let (snap, msg, should_exit) = self.updater.apply_staged(false);
+        let (snap, msg, should_exit) = self.updater.apply_staged(dirty);
         self.shell.set_update_snapshot(snap);
         self.status_message = msg;
-        if should_exit {
+        if !dirty && should_exit {
             self.exit_requested = true;
         }
     }
@@ -193,22 +187,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn submit_repl_line(&mut self, line: &str) {
-        let res = self.workspace.submit_command_line(line);
-        let err_msg = res.error.clone();
-        if !res.error.is_empty() {
-            self.status_message = res.error;
-        } else if !res.prompt.is_empty() {
-            self.status_message = res.prompt;
+        if self.try_open_sketch3d_from_repl_line(line) {
+            return;
         }
-        self.sync_panel_after_repl(&err_msg);
+        let had_active_tool = self.workspace.repl().active_tool().is_some();
+        let res = self.workspace.submit_command_line(line);
+        if let Some(msg) = [!res.error.is_empty(), !res.prompt.is_empty()]
+            .into_iter()
+            .zip([&res.error, &res.prompt])
+            .find_map(|(ok, m)| ok.then(|| m.clone()))
+        {
+            self.status_message = msg;
+        }
+        self.sync_panel_after_repl(line, had_active_tool, &res.error);
         if let Err(err) = self.sync_display_from_workspace() {
             self.status_message = err;
         }
     }
 
-    fn sync_panel_after_repl(&mut self, err_msg: &str) {
-        let had_domain_panel = self.has_non_repl_declarative_panel();
-        if !err_msg.is_empty() && had_domain_panel {
+    fn sync_panel_after_repl(&mut self, line: &str, had_active_tool: bool, err_msg: &str) {
+        let had_domain = self.has_non_repl_declarative_panel();
+        if had_domain && (!err_msg.is_empty() || self.is_empty_repl_noop(line, had_active_tool)) {
             return;
         }
         self.dismiss_all_domain_panels(false);
@@ -216,7 +215,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.shell.close_property_panel();
             return;
         };
-        if self.shell.property_panel().is_open() && !had_domain_panel {
+        if self.shell.property_panel().is_open() && !had_domain {
             self.shell.update_property_panel(spec);
         } else {
             self.shell.open_property_panel(spec);

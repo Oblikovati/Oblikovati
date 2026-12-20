@@ -148,16 +148,23 @@ impl PartInteractiveTool {
     }
 
     fn field_quantity_error(&self, field: FieldBlueprint) -> Option<String> {
-        let FieldBlueprint::Quantity { id, dimension, .. } = field else {
-            return None;
+        let (id, dimension, positive_field) = match field {
+            FieldBlueprint::Quantity { id, dimension, .. } => (id, dimension, false),
+            FieldBlueprint::PositiveQuantity { id, dimension, .. } => (id, dimension, true),
+            _ => return None,
         };
-        self.quantity_error(id, dimension)
+        self.quantity_error(id, dimension, positive_field)
     }
 
-    fn quantity_error(&self, id: &str, expected: Dimension) -> Option<String> {
+    fn quantity_error(
+        &self,
+        id: &str,
+        expected: Dimension,
+        positive_field: bool,
+    ) -> Option<String> {
         let val = self.values.get(id)?;
-        let require_positive =
-            self.spec.primary_quantity_id == Some(id) && self.spec.require_positive_primary;
+        let require_positive = positive_field
+            || (self.spec.primary_quantity_id == Some(id) && self.spec.require_positive_primary);
         validate_quantity_value(id, val, expected, &self.parameters, require_positive)
     }
 
@@ -299,6 +306,7 @@ fn field_name(field: FieldBlueprint) -> &'static str {
     match field {
         FieldBlueprint::Selector { id, .. }
         | FieldBlueprint::Quantity { id, .. }
+        | FieldBlueprint::PositiveQuantity { id, .. }
         | FieldBlueprint::Choice { id, .. }
         | FieldBlueprint::Toggle { id, .. } => id,
     }
@@ -307,13 +315,45 @@ fn field_name(field: FieldBlueprint) -> &'static str {
 fn value_matches_field(field: FieldBlueprint, value: &PanelValue) -> bool {
     match (field, value) {
         (FieldBlueprint::Selector { .. }, PanelValue::Selection(_))
-        | (FieldBlueprint::Quantity { .. }, PanelValue::Expression(_) | PanelValue::Quantity(_))
+        | (
+            FieldBlueprint::Quantity { .. } | FieldBlueprint::PositiveQuantity { .. },
+            PanelValue::Expression(_) | PanelValue::Quantity(_),
+        )
         | (FieldBlueprint::Toggle { .. }, PanelValue::Toggle(_)) => true,
         (FieldBlueprint::Choice { options, .. }, PanelValue::Choice(choice)) => {
             options.iter().any(|opt| opt == choice)
         }
         _ => false,
     }
+}
+
+pub(crate) fn format_quantity_expr(qty: Quantity) -> String {
+    match qty.dimension {
+        Dimension::Length => format!("{} cm", qty.value),
+        Dimension::Angle => format!("{} rad", qty.value),
+        Dimension::Area => format!("{} cm^2", qty.value),
+        Dimension::Volume => format!("{} cm^3", qty.value),
+        Dimension::Mass => format!("{} kg", qty.value),
+        Dimension::Time => format!("{} s", qty.value),
+        Dimension::Unitless | Dimension::Boolean | Dimension::Text => qty.value.to_string(),
+    }
+}
+
+pub(crate) fn register_one_factory<F>(
+    repl: &mut oblikovati_command_core::CommandRepl,
+    slice: crate::features::PartFeatureSlice,
+    provider: std::rc::Rc<F>,
+) where
+    F: Fn() -> ParameterSheet + 'static,
+{
+    use oblikovati_command_core::CommandSlice;
+
+    let Some(desc) = slice.command_descriptor().into_option() else {
+        return;
+    };
+    repl.register_tool_factory(desc.id, move || {
+        slice.start_tool_with_parameters(ToolLaunchMode::Create, provider())
+    });
 }
 
 fn validate_quantity_value(

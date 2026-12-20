@@ -73,3 +73,29 @@ fn standalone_tool_edits_merge_defaults_reject_unknown_fields_and_cancel() {
     assert!(esc.error.is_empty(), "{esc:?}");
     assert!(ws.state.repl.active_tool().is_none());
 }
+
+#[test]
+fn expr_value_preserves_canonical_units_for_quantity_values() {
+    use crate::standalone_panel_tool::expr_value;
+    use oblikovati_foundation::{Dimension, Quantity};
+    use std::collections::BTreeMap;
+
+    let mut values = BTreeMap::new();
+    values.insert(
+        "dist".into(),
+        PanelValue::Quantity(Quantity::new(2.5, Dimension::Length)),
+    );
+    values.insert(
+        "ang".into(),
+        PanelValue::Quantity(Quantity::new(1.5, Dimension::Angle)),
+    );
+    values.insert(
+        "cnt".into(),
+        PanelValue::Quantity(Quantity::new(6.0, Dimension::Unitless)),
+    );
+    values.insert("raw".into(), PanelValue::Expression("12 mm".into()));
+    assert_eq!(expr_value(&values, "dist").as_deref(), Some("2.5 cm"));
+    assert_eq!(expr_value(&values, "ang").as_deref(), Some("1.5 rad"));
+    assert_eq!(expr_value(&values, "cnt").as_deref(), Some("6"));
+    assert_eq!(expr_value(&values, "raw").as_deref(), Some("12 mm"));
+}
