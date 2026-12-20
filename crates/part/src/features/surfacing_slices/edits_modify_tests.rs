@@ -1,18 +1,28 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Unit tests for `stitch_edit`, `hydrate_trim`, and `hydrate_mesh` (#4304).
 
-use super::{edits_modify::stitch_edit, freeform_mesh::MESH_SPEC, modify::TRIM_SPEC};
+use super::{
+    edits_modify::{stitch_edit, trim_edit},
+    freeform_mesh::MESH_SPEC,
+    modify::TRIM_SPEC,
+};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{
+        hole::HoleOriginPlane,
         part::PartFeatureDefinition,
         stitch::{StitchDefinition, StitchRecipe},
+        surface_trim::{
+            SurfaceTrimDefinition, SurfaceTrimRecipe, SurfaceTrimSide,
+            SurfaceTrimTool as NativeTrimTool,
+        },
         surfacing_feature::{
             MeshFeatureOptions, SurfaceTrimTool, SurfacingFeatureDefinition, SurfacingInputRefs,
             SurfacingMeshKind, SurfacingOperation,
         },
     },
+    features::wire_helpers::decode_hex_bytes,
     identity::{DocumentGuid, SemanticReferenceName},
     kernel::body_queries::hex_key,
     surfacing::{
@@ -44,20 +54,24 @@ fn sample_stitch_def() -> PartFeatureDefinition {
     PartFeatureDefinition::Stitch(Box::new(StitchDefinition::from_recipe(recipe).unwrap()))
 }
 
+fn edit_req(args: serde_json::Value) -> EditFeatureArgs {
+    EditFeatureArgs {
+        id: 1,
+        scalars: None,
+        args: JsonValue(Some(args)),
+        ..EditFeatureArgs::default()
+    }
+}
+
 #[test]
 fn stitch_edit_allows_args_only_and_updates_maintain_and_surfaces() {
     let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "StitchArgs");
     let mut eval = PartEvaluationService::new();
     let (k3, k4) = (body_key(3), body_key(4));
-    let req = EditFeatureArgs {
-        id: 1,
-        scalars: None,
-        args: JsonValue(Some(json!({
-            "maintainAsSurface": false,
-            "surfaces": [hex_key(&k3), hex_key(&k4)]
-        }))),
-        ..EditFeatureArgs::default()
-    };
+    let req = edit_req(json!({
+        "maintainAsSurface": false,
+        "surfaces": [hex_key(&k3), hex_key(&k4)]
+    }));
     let updated = stitch_edit(&mut doc, &mut eval, &sample_stitch_def(), &req).unwrap();
     let PartFeatureDefinition::Stitch(s) = updated else {
         panic!("expected Stitch");
@@ -107,22 +121,20 @@ fn hydrate_trim_preserves_keep_outside() {
     );
 }
 
+fn sample_tetra_mesh() -> TriangleMesh {
+    TriangleMesh::new(
+        vec![[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+        vec![[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]],
+    )
+    .unwrap()
+}
+
 #[test]
 fn hydrate_mesh_preserves_solid_true() {
     let doc = PartDocument::new(DocumentId::new(4).unwrap(), "MeshHydrate");
-    let mesh = TriangleMesh::new(
-        vec![
-            [0.0, 0.0, 0.0],
-            [1.0, 0.0, 0.0],
-            [0.0, 1.0, 0.0],
-            [0.0, 0.0, 1.0],
-        ],
-        vec![[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]],
-    )
-    .unwrap();
     let op = SurfacingOperation::MeshSurface {
         kind: SurfacingMeshKind::NurbsToMesh,
-        mesh,
+        mesh: sample_tetra_mesh(),
         iterations: 0,
         factor: 0.0,
     };
@@ -136,4 +148,54 @@ fn hydrate_mesh_preserves_solid_true() {
     ));
     let values = (MESH_SPEC.hydrate_edit)(&def, doc.parameters());
     assert_eq!(values.get("solid"), Some(&PanelValue::Toggle(true)));
+}
+
+#[test]
+fn stitch_edit_honors_args_tolerance_and_rejects_empty_or_unknown_keys() {
+    let (mut doc, mut eval) = (
+        PartDocument::new(DocumentId::new(5).unwrap(), "StitchTol"),
+        PartEvaluationService::new(),
+    );
+    let def = sample_stitch_def();
+    let req = edit_req(json!({"tolerance": "0.5 mm"}));
+    let PartFeatureDefinition::Stitch(s) = stitch_edit(&mut doc, &mut eval, &def, &req).unwrap()
+    else {
+        panic!("expected Stitch");
+    };
+    assert!((s.maximum_tolerance_mm() - 0.5).abs() < 1e-9);
+    let empty_err = stitch_edit(&mut doc, &mut eval, &def, &edit_req(json!({}))).unwrap_err();
+    assert!(empty_err.to_string().contains("{}"), "{empty_err}");
+    let bad = edit_req(json!({"bogusKey": 1}));
+    let bad_err = stitch_edit(&mut doc, &mut eval, &def, &bad).unwrap_err();
+    assert!(bad_err.to_string().contains("bogusKey"), "{bad_err}");
+}
+
+#[test]
+fn native_surface_trim_edit_honors_args_trim_mode() {
+    let mut doc = PartDocument::new(DocumentId::new(6).unwrap(), "NativeTrim");
+    let mut eval = PartEvaluationService::new();
+    let recipe = SurfaceTrimRecipe {
+        version: 1,
+        tool: NativeTrimTool::OriginPlane(HoleOriginPlane::Xy),
+        target_body: body_key(1),
+        remove_side: SurfaceTrimSide::Positive,
+    };
+    let def = PartFeatureDefinition::SurfaceTrim(Box::new(
+        SurfaceTrimDefinition::from_recipe(recipe).unwrap(),
+    ));
+    let req = edit_req(json!({"trimMode": "KeepOutside"}));
+    let updated = trim_edit(&mut doc, &mut eval, &def, &req).unwrap();
+    let PartFeatureDefinition::SurfaceTrim(t) = updated else {
+        panic!("expected SurfaceTrim");
+    };
+    assert_eq!(t.recipe().remove_side, SurfaceTrimSide::Negative);
+}
+
+#[test]
+fn decode_hex_bytes_rejects_empty_odd_and_multibyte_utf8() {
+    assert_eq!(decode_hex_bytes("k", "0aFF").unwrap(), vec![0x0a, 0xff]);
+    for bad in ["", "   ", "abc", "aéb"] {
+        let err = decode_hex_bytes("k", bad).unwrap_err().to_string();
+        assert!(err.contains(bad.trim()), "expected {bad:?} in {err}");
+    }
 }

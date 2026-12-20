@@ -305,7 +305,25 @@ fn add_intersection(
     host: &SpatialHostContext,
     request: AddSketch3DSurfaceCurveArgs,
 ) -> Result<Vec<u8>, Error> {
-    let (r0, r1) = collect_two_surface_refs(&request)?;
+    let pairs = collect_surface_ref_pairs(&request)?;
+    let mut recipe = spatial_at(sketches, request.sketch_index)?.recipe();
+    let mut last_id = None;
+    for (r0, r1) in pairs {
+        last_id = Some(add_one_intersection(&mut recipe, ids, host, r0, r1)?);
+    }
+    let cid = last_id.ok_or_else(|| {
+        Error("sketch3d.addSurfaceCurve: intersection needs >= 2 surface/plane refs".into())
+    })?;
+    commit_surface_curve(sketches, &recipe, cid.0, request.kind)
+}
+
+fn add_one_intersection(
+    recipe: &mut SpatialSketchRecipe,
+    ids: &mut RecipeIdAllocator,
+    host: &SpatialHostContext,
+    r0: &str,
+    r1: &str,
+) -> Result<SketchEntityId, Error> {
     let f1 = resolve_plane_frame(r0, host)?;
     let f2 = resolve_plane_frame(r1, host)?;
     let boundary = plane_boundary_segments(f1.origin, f1.u_axis, f1.v_axis, 10.0);
@@ -316,16 +334,16 @@ fn add_intersection(
             "sketch3d.addSurfaceCurve: planes {r0:?} and {r1:?} do not intersect (expected non-parallel planes)"
         ))
     })?;
-    let mut recipe = spatial_at(sketches, request.sketch_index)?.recipe();
-    let cid = push_intersection_segment(&mut recipe, ids, pa, pb)?;
-    commit_surface_curve(sketches, &recipe, cid.0, request.kind)
+    push_intersection_segment(recipe, ids, pa, pb)
 }
 
-fn collect_two_surface_refs(request: &AddSketch3DSurfaceCurveArgs) -> Result<(&str, &str), Error> {
+fn collect_surface_ref_pairs(
+    request: &AddSketch3DSurfaceCurveArgs,
+) -> Result<Vec<(&str, &str)>, Error> {
     let faces = request.face_refs.as_deref().unwrap_or(&[]);
     let works = request.work_refs.as_deref().unwrap_or(&[]);
-    if let (Some(r0), Some(r1)) = (faces.last(), works.last()) {
-        return Ok((r0.as_str(), r1.as_str()));
+    if !faces.is_empty() && !works.is_empty() {
+        return Ok(cross_ref_pairs(faces, works));
     }
     let mut refs = faces.iter().chain(works.iter()).map(String::as_str);
     let (Some(r0), Some(r1)) = (refs.next(), refs.next()) else {
@@ -334,7 +352,17 @@ fn collect_two_surface_refs(request: &AddSketch3DSurfaceCurveArgs) -> Result<(&s
             faces.len() + works.len()
         )));
     };
-    Ok((r0, r1))
+    Ok(vec![(r0, r1)])
+}
+
+fn cross_ref_pairs<'a>(first: &'a [String], second: &'a [String]) -> Vec<(&'a str, &'a str)> {
+    let mut pairs = Vec::with_capacity(first.len() * second.len());
+    for a in first {
+        for b in second {
+            pairs.push((a.as_str(), b.as_str()));
+        }
+    }
+    pairs
 }
 
 fn push_intersection_segment(

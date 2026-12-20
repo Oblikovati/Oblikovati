@@ -28,48 +28,32 @@ fn open_plane_cage() -> (Vec<[f64; 3]>, Vec<FreeformCageFace>) {
     (verts, faces)
 }
 
+type BoxSideFn = fn(i32, i32) -> (i32, i32, i32);
+
+const BOX_SIDES: [BoxSideFn; 6] = [
+    |u, v| (u, v, 0),
+    |u, v| (u, v, 2),
+    |u, v| (u, 0, v),
+    |u, v| (u, 2, v),
+    |u, v| (0, u, v),
+    |u, v| (2, u, v),
+];
+
 fn push_box_quads(
     faces: &mut Vec<FreeformCageFace>,
     id: &mut impl FnMut(i32, i32, i32) -> i64,
     a: i32,
     b: i32,
 ) {
-    faces.push(face(&[
-        id(a, b, 0),
-        id(a, b + 1, 0),
-        id(a + 1, b + 1, 0),
-        id(a + 1, b, 0),
-    ]));
-    faces.push(face(&[
-        id(a, b, 2),
-        id(a + 1, b, 2),
-        id(a + 1, b + 1, 2),
-        id(a, b + 1, 2),
-    ]));
-    faces.push(face(&[
-        id(a, 0, b),
-        id(a + 1, 0, b),
-        id(a + 1, 0, b + 1),
-        id(a, 0, b + 1),
-    ]));
-    faces.push(face(&[
-        id(a, 2, b),
-        id(a, 2, b + 1),
-        id(a + 1, 2, b + 1),
-        id(a + 1, 2, b),
-    ]));
-    faces.push(face(&[
-        id(0, a, b),
-        id(0, a, b + 1),
-        id(0, a + 1, b + 1),
-        id(0, a + 1, b),
-    ]));
-    faces.push(face(&[
-        id(2, a, b),
-        id(2, a + 1, b),
-        id(2, a + 1, b + 1),
-        id(2, a, b + 1),
-    ]));
+    let cs = [(a, b), (a + 1, b), (a + 1, b + 1), (a, b + 1)];
+    for map in BOX_SIDES {
+        let q: Vec<i64> = cs
+            .iter()
+            .map(|&(u, v)| map(u, v))
+            .map(|(x, y, z)| id(x, y, z))
+            .collect();
+        faces.push(face(&q));
+    }
 }
 
 fn closed_box_cage() -> (Vec<[f64; 3]>, Vec<FreeformCageFace>) {
@@ -135,6 +119,60 @@ fn classify_cage_kind_distinguishes_plane_box_and_quadball() {
     assert_eq!(classify_cage_kind(&[], &[]), None);
 }
 
+fn open_cylinder_cage() -> (Vec<[f64; 3]>, Vec<FreeformCageFace>) {
+    let mut verts = Vec::new();
+    for z in [0.0, 4.0] {
+        for k in 0..4 {
+            let a = (k as f64) * std::f64::consts::FRAC_PI_2;
+            verts.push([2.0 * a.cos(), 2.0 * a.sin(), z]);
+        }
+    }
+    let faces = (0..4_i64)
+        .map(|k| face(&[k, (k + 1) % 4, 4 + (k + 1) % 4, 4 + k]))
+        .collect();
+    (verts, faces)
+}
+
+fn closed_torus_cage() -> (Vec<[f64; 3]>, Vec<FreeformCageFace>) {
+    let (mut verts, mut faces) = (Vec::new(), Vec::new());
+    for i in 0..4 {
+        let u = (i as f64) * std::f64::consts::FRAC_PI_2;
+        for j in 0..4 {
+            let v = (j as f64) * std::f64::consts::FRAC_PI_2;
+            let r = 3.0 + v.cos();
+            verts.push([r * u.cos(), r * u.sin(), v.sin()]);
+            let (i2, j2) = ((i + 1) % 4, (j + 1) % 4);
+            faces.push(face(&[
+                (i * 4 + j) as i64,
+                (i2 * 4 + j) as i64,
+                (i2 * 4 + j2) as i64,
+                (i * 4 + j2) as i64,
+            ]));
+        }
+    }
+    (verts, faces)
+}
+
+#[test]
+fn classify_cage_kind_handles_cylinder_torus_and_sculpted_quadball() {
+    let (cv, cf) = open_cylinder_cage();
+    assert_eq!(classify_cage_kind(&cv, &cf), Some("freeformCylinder"));
+    let (tv, tf) = closed_torus_cage();
+    assert_eq!(classify_cage_kind(&tv, &tf), None);
+    let (mut qv, qf) = closed_quadball_cage();
+    qv[0] = [12.0, 0.0, 0.0];
+    assert_eq!(classify_cage_kind(&qv, &qf), None);
+}
+
+fn freeform_info(id: u64, name: &str) -> FeatureInfo {
+    FeatureInfo {
+        id,
+        name: name.into(),
+        kind: "freeform".into(),
+        ..Default::default()
+    }
+}
+
 #[test]
 fn repeated_idempotent_freeform_lookup_uses_recorded_kind() {
     let mut world = BddWorld::default();
@@ -143,19 +181,13 @@ fn repeated_idempotent_freeform_lookup_uses_recorded_kind() {
         ("Box1", featureargs::KIND_FREEFORM_BOX),
         ("Ball1", featureargs::KIND_FREEFORM_QUAD_BALL),
     ];
-    for (i, (name, kind)) in cases.iter().enumerate() {
+    for (i, &(name, kind)) in cases.iter().enumerate() {
         world
             .part
             .named_feature_kinds
-            .insert((*name).into(), (*kind).into());
-        let info = FeatureInfo {
-            id: (i + 1) as u64,
-            name: (*name).into(),
-            kind: "freeform".into(),
-            ..Default::default()
-        };
-        let resolved = resolve_existing_kind(&world, &info);
-        assert_eq!(resolved.as_deref(), Some(*kind));
+            .insert(name.into(), kind.into());
+        let resolved = resolve_existing_kind(&world, &freeform_info((i + 1) as u64, name));
+        assert_eq!(resolved.as_deref(), Some(kind));
         assert!(
             validate_existing_feature_kind(name, kind, "freeform", resolved.as_deref()).is_ok()
         );
