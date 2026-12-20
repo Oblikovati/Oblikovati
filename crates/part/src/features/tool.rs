@@ -6,6 +6,7 @@ use oblikovati_command_core::{
     CommandToken, InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolPick,
     ToolStepOutcome,
 };
+use oblikovati_foundation::{Diagnostic, Severity};
 use std::collections::BTreeMap;
 
 /// Stateful headless [`InteractiveTool`] shared by all Part vertical feature slices.
@@ -142,6 +143,12 @@ impl PartInteractiveTool {
         }
     }
 
+    fn primary_quantity_error(&self) -> Option<String> {
+        let id = self.spec.primary_quantity_id?;
+        let val = self.values.get(id)?;
+        validate_primary_value(id, val, self.spec.require_positive_primary)
+    }
+
     fn enter_rejection(&self) -> Option<String> {
         if self.picks.len() < self.spec.meta.min_picks {
             return Some(format!(
@@ -168,7 +175,13 @@ impl InteractiveTool for PartInteractiveTool {
     }
 
     fn panel_spec(&self) -> PropertyPanelSpec {
-        build_panel(self.spec, self.mode, &self.values)
+        let mut panel = build_panel(self.spec, self.mode, &self.values);
+        if let Some(reason) = self.primary_quantity_error() {
+            panel
+                .diagnostics
+                .push(Diagnostic::new(Severity::Error, "P006", reason));
+        }
+        panel
     }
 
     fn dimension_input_focused(&self) -> bool {
@@ -205,6 +218,11 @@ impl InteractiveTool for PartInteractiveTool {
         }
         self.values.insert(field_id.into(), value);
         self.picks = collect_selected_tags(&self.values);
+        if self.spec.primary_quantity_id == Some(field_id)
+            && let Some(reason) = self.primary_quantity_error()
+        {
+            return ToolStepOutcome::Rejected { reason };
+        }
         self.continue_with(&format!("Updated {field_id}"))
     }
 
@@ -294,4 +312,34 @@ fn value_matches_field(field: FieldBlueprint, value: &PanelValue) -> bool {
         }
         _ => false,
     }
+}
+
+fn validate_primary_value(id: &str, val: &PanelValue, require_positive: bool) -> Option<String> {
+    let (parsed, raw) = match val {
+        PanelValue::Quantity(q) => (Some(q.value), q.value.to_string()),
+        PanelValue::Expression(expr) => (parse_quantity_f64(expr), expr.clone()),
+        _ => return None,
+    };
+    if parsed.is_some_and(|v| v.is_finite() && (!require_positive || v > 0.0)) {
+        return None;
+    }
+    let expected = if require_positive {
+        "a finite value > 0"
+    } else {
+        "a finite value"
+    };
+    Some(format!("field {id:?} got {raw:?}; expected {expected}"))
+}
+
+fn parse_quantity_f64(raw: &str) -> Option<f64> {
+    let token = raw.split_whitespace().next()?;
+    if let Ok(v) = token.parse::<f64>() {
+        return Some(v);
+    }
+    let num_end = token
+        .find(|c: char| !matches!(c, '0'..='9' | '.' | '+' | '-' | 'e' | 'E'))
+        .unwrap_or(token.len());
+    (num_end > 0)
+        .then(|| token[..num_end].parse::<f64>().ok())
+        .flatten()
 }

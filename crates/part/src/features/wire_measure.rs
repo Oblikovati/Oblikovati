@@ -6,7 +6,7 @@ use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
     features::{
-        wire_continuity::incident_face_keys,
+        wire_body_analysis::require_non_empty_key,
         wire_continuity_curve::{angle_between_deg, first_xyz, unit_or_x},
         wire_ext::{decode_json, encode_json},
         wire_helpers::wire_err,
@@ -16,6 +16,7 @@ use crate::{
         NamedSolid,
         body_queries::{EDGE_EVAL_TANGENT, shape_distance_cm},
     },
+    tolerances::CONFUSION_TOL,
 };
 use martensite_tkbrep::topods::Shape;
 use oblikovati_api::wire::{
@@ -64,7 +65,12 @@ fn measure_area_mm2(
     evaluated: &EvaluatedPart,
     key_a: &str,
 ) -> Result<f64, DomainError> {
-    let face_key = require_measure_key(key_a, "keyA", "a non-empty face reference key")?;
+    let face_key = require_non_empty_key(
+        METHOD_ANALYSIS_MEASURE,
+        key_a,
+        "keyA",
+        "a non-empty face reference key",
+    )?;
     let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
     let area_cm2 = solid
         .face_area_cm2(scope, guid, face_key)
@@ -72,27 +78,17 @@ fn measure_area_mm2(
     Ok(area_cm2 * 100.0)
 }
 
-fn require_measure_key<'a>(
-    raw: &'a str,
-    field: &str,
-    expected: &str,
-) -> Result<&'a str, DomainError> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return Err(wire_err(
-            METHOD_ANALYSIS_MEASURE,
-            format!("{field} {raw:?}: expected {expected}"),
-        ));
-    }
-    Ok(trimmed)
-}
-
 fn measure_length_mm(
     solid: &NamedSolid,
     evaluated: &EvaluatedPart,
     key_a: &str,
 ) -> Result<f64, DomainError> {
-    let edge_key = require_measure_key(key_a, "keyA", "a non-empty edge reference key")?;
+    let edge_key = require_non_empty_key(
+        METHOD_ANALYSIS_MEASURE,
+        key_a,
+        "keyA",
+        "a non-empty edge reference key",
+    )?;
     let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
     let cm = solid
         .body_edge_length_cm(scope, guid, edge_key)
@@ -105,7 +101,12 @@ fn measure_loop_length_mm(
     evaluated: &EvaluatedPart,
     key_a: &str,
 ) -> Result<f64, DomainError> {
-    let entity_key = require_measure_key(key_a, "keyA", "a non-empty face or edge reference key")?;
+    let entity_key = require_non_empty_key(
+        METHOD_ANALYSIS_MEASURE,
+        key_a,
+        "keyA",
+        "a non-empty face or edge reference key",
+    )?;
     let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
     let cm = solid
         .body_loop_length_cm(scope, guid, entity_key)
@@ -118,12 +119,12 @@ fn measure_distance_mm(
     evaluated: &EvaluatedPart,
     args: &MeasureArgs,
 ) -> Result<f64, DomainError> {
-    let key_a = require_measure_key(&args.key_a, "keyA", "a first reference key")?;
-    let key_b = require_measure_key(&args.key_b, "keyB", "a second reference key")?;
+    let m = METHOD_ANALYSIS_MEASURE;
+    let key_a = require_non_empty_key(m, &args.key_a, "keyA", "a first reference key")?;
+    let key_b = require_non_empty_key(m, &args.key_b, "keyB", "a second reference key")?;
     let shape_a = resolve_measure_shape(solid, evaluated, key_a)?;
     let shape_b = resolve_measure_shape(solid, evaluated, key_b)?;
-    let cm =
-        shape_distance_cm(&shape_a, &shape_b).map_err(|e| wire_err(METHOD_ANALYSIS_MEASURE, e))?;
+    let cm = shape_distance_cm(&shape_a, &shape_b).map_err(|e| wire_err(m, e))?;
     Ok(cm * 10.0)
 }
 
@@ -152,17 +153,41 @@ fn measure_angle_deg(
     evaluated: &EvaluatedPart,
     args: &MeasureArgs,
 ) -> Result<f64, DomainError> {
-    let key_a = require_measure_key(
+    let key_a = require_non_empty_key(
+        METHOD_ANALYSIS_MEASURE,
         &args.key_a,
         "keyA",
-        "a non-empty face or edge reference key",
+        "a non-empty face, edge, or vertex reference key",
     )?;
-    if !args.key_b.trim().is_empty() {
-        let da = resolve_entity_direction(solid, evaluated, key_a, "keyA")?;
-        let db = resolve_entity_direction(solid, evaluated, args.key_b.trim(), "keyB")?;
-        return Ok(angle_between_deg(da, db));
+    if !args.key_c.trim().is_empty() {
+        return measure_three_vertex_angle_deg(solid, evaluated, key_a, &args.key_b, &args.key_c);
     }
-    let inc = incident_face_keys(solid, evaluated, key_a);
+    if !args.key_b.trim().is_empty() {
+        return measure_two_entity_angle_deg(solid, evaluated, key_a, args.key_b.trim());
+    }
+    measure_edge_dihedral_angle_deg(solid, evaluated, key_a)
+}
+
+fn measure_two_entity_angle_deg(
+    solid: &NamedSolid,
+    evaluated: &EvaluatedPart,
+    key_a: &str,
+    key_b: &str,
+) -> Result<f64, DomainError> {
+    let da = resolve_entity_direction(solid, evaluated, key_a, "keyA")?;
+    let db = resolve_entity_direction(solid, evaluated, key_b, "keyB")?;
+    Ok(angle_between_deg(da, db))
+}
+
+fn measure_edge_dihedral_angle_deg(
+    solid: &NamedSolid,
+    evaluated: &EvaluatedPart,
+    key_a: &str,
+) -> Result<f64, DomainError> {
+    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
+    let inc = solid
+        .incident_face_keys_for_edge(scope, guid, key_a)
+        .unwrap_or_default();
     if inc.len() < 2 {
         return Err(wire_err(
             METHOD_ANALYSIS_MEASURE,
@@ -171,9 +196,68 @@ fn measure_angle_deg(
             ),
         ));
     }
-    let d0 = resolve_entity_direction(solid, evaluated, &inc[0], "keyA")?;
-    let d1 = resolve_entity_direction(solid, evaluated, &inc[1], "keyA")?;
-    Ok(angle_between_deg(d0, d1))
+    measure_two_entity_angle_deg(solid, evaluated, &inc[0], &inc[1])
+}
+
+fn measure_three_vertex_angle_deg(
+    solid: &NamedSolid,
+    evaluated: &EvaluatedPart,
+    key_a: &str,
+    raw_b: &str,
+    raw_c: &str,
+) -> Result<f64, DomainError> {
+    let key_b =
+        require_non_empty_key(METHOD_ANALYSIS_MEASURE, raw_b, "keyB", "an apex vertex key")?;
+    let key_c =
+        require_non_empty_key(METHOD_ANALYSIS_MEASURE, raw_c, "keyC", "a third vertex key")?;
+    let a = resolve_vertex_point(solid, evaluated, key_a)?;
+    let b = resolve_vertex_point(solid, evaluated, key_b)?;
+    let c = resolve_vertex_point(solid, evaluated, key_c)?;
+    let u = ray_unit_vector(b, a, (key_b, key_a))?;
+    let v = ray_unit_vector(b, c, (key_b, key_c))?;
+    Ok(angle_between_deg(u, v))
+}
+
+fn resolve_vertex_point(
+    primary: &NamedSolid,
+    evaluated: &EvaluatedPart,
+    key: &str,
+) -> Result<[f64; 3], DomainError> {
+    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
+    if let Ok(pt) = primary.resolve_vertex_point_cm(scope, guid, key) {
+        return Ok(pt);
+    }
+    evaluated
+        .evaluation()
+        .ordered_body_slots()
+        .find_map(|(_, s)| s.resolve_vertex_point_cm(scope, guid, key).ok())
+        .ok_or_else(|| {
+            wire_err(
+                METHOD_ANALYSIS_MEASURE,
+                format!("vertex key {key:?}: expected a valid vertex reference key"),
+            )
+        })
+}
+
+fn ray_unit_vector(
+    apex: [f64; 3],
+    target: [f64; 3],
+    keys: (&str, &str),
+) -> Result<[f64; 3], DomainError> {
+    let d = [
+        target[0] - apex[0],
+        target[1] - apex[1],
+        target[2] - apex[2],
+    ];
+    let len = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+    if !len.is_finite() || len <= CONFUSION_TOL {
+        let msg = format!(
+            "coincident vertices {:?} and {:?}: expected distinct points",
+            keys.0, keys.1
+        );
+        return Err(wire_err(METHOD_ANALYSIS_MEASURE, msg));
+    }
+    Ok([d[0] / len, d[1] / len, d[2] / len])
 }
 
 fn resolve_entity_direction(
@@ -182,7 +266,12 @@ fn resolve_entity_direction(
     key: &str,
     field: &str,
 ) -> Result<[f64; 3], DomainError> {
-    let trimmed = require_measure_key(key, field, "a non-empty face or edge reference key")?;
+    let trimmed = require_non_empty_key(
+        METHOD_ANALYSIS_MEASURE,
+        key,
+        field,
+        "a non-empty face or edge reference key",
+    )?;
     try_entity_direction_on(primary, evaluated, trimmed)
         .or_else(|_| find_direction_in_other_bodies(evaluated, trimmed))
 }

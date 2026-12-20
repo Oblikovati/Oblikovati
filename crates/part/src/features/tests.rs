@@ -28,10 +28,10 @@ use oblikovati_api::{
 };
 use oblikovati_command_core::{
     CommandSlice, CommandToken, FeatureSlice, KeyInputEvent, KeyModifiers, KeyboardRouter,
-    PhysicalKey, RouteDecision, RouterContext, ShortcutChord, ToolLaunchMode, ToolPick,
+    PanelValue, PhysicalKey, RouteDecision, RouterContext, ShortcutChord, ToolLaunchMode, ToolPick,
     ToolStepOutcome,
 };
-use oblikovati_foundation::{DocumentId, FeatureId};
+use oblikovati_foundation::{DocumentId, FeatureId, Severity};
 use oblikovati_sketch::WorkPlaneOrigin;
 use std::collections::BTreeSet;
 
@@ -327,4 +327,35 @@ fn datum_wire_create_redefine_and_list_return_real_evaluated_geometry_and_kinds(
     assert_eq!(axes[1].origin.as_deref(), Some(&[0.0, 0.0, 0.0][..]));
     let dir = axes[1].direction.as_deref().unwrap();
     assert!(dir[0] > 0.2 && dir[1] > 0.5 && dir[2] > 0.7);
+}
+
+fn start_picked_extrude_tool() -> Box<dyn oblikovati_command_core::InteractiveTool> {
+    let slice = PartFeatureSlice::new(PartFeatureKind::Extrude);
+    let mut tool = slice
+        .start_tool(ToolLaunchMode::Create)
+        .into_option()
+        .unwrap();
+    let _ = tool.on_viewport_pick(ToolPick::Entity {
+        id: "sketch:1/profile:0".into(),
+        role: "profile".into(),
+    });
+    tool
+}
+
+#[test]
+fn extrude_panel_edit_rejects_zero_distance_and_clears_on_positive() {
+    let mut tool = start_picked_extrude_tool();
+    assert!(tool.panel_spec().is_valid());
+    let zero = tool.on_panel_edit("distance", PanelValue::Expression("0".into()));
+    assert!(matches!(zero, ToolStepOutcome::Rejected { .. }));
+    let invalid = tool.panel_spec();
+    let has_err = invalid
+        .diagnostics
+        .iter()
+        .any(|d| d.severity == Severity::Error);
+    assert!(!invalid.is_valid() && has_err);
+    let ok = tool.on_panel_edit("distance", PanelValue::Expression("8".into()));
+    assert!(matches!(ok, ToolStepOutcome::Continue { .. }));
+    let valid = tool.panel_spec();
+    assert!(valid.is_valid() && valid.diagnostics.is_empty());
 }

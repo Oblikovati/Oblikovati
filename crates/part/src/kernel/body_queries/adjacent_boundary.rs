@@ -17,7 +17,7 @@ use crate::{
 use martensite_tkbrep::{
     brep::BRepTool,
     brep_adaptor::BRepAdaptorSurface,
-    brep_tools::outer_wire,
+    brep_tools::{is_really_closed, outer_wire},
     topods::{self, Edge, Face, Shape},
 };
 use martensite_tkg3d::top_abs::ShapeEnum;
@@ -67,11 +67,27 @@ impl NamedSolid {
             return Ok(len);
         }
         let body = self.native_shape(history, document)?;
-        let wires = collect_unique_shapes(body, ShapeEnum::Wire, ShapeEnum::Shape)?;
-        let wire = find_wire_containing_edge(&wires, edge)?.ok_or_else(|| {
-            format!("keyA {entity_key:?}: edge does not belong to a wire loop on body")
-        })?;
-        sum_wire_edges_length_cm(wire, None)
+        wire_only_loop_length_cm(body, edge, entity_key)
+    }
+
+    /// Return canonical hex keys of all faces topologically incident to `edge_key` (sorted).
+    pub(crate) fn incident_face_keys_for_edge(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        edge_key: &str,
+    ) -> Result<Vec<String>, String> {
+        let edge = self.resolve_edge_by_wire_key(history, document, edge_key)?;
+        let mut keys = self.face_reference_keys(history, document)?;
+        keys.sort_by_key(|k| super::hex_key(k));
+        let mut incident = Vec::new();
+        for key in keys {
+            let face = self.native_face(history, document, &key)?;
+            if face_contains_edge(face, edge)? {
+                incident.push(super::hex_key(&key));
+            }
+        }
+        Ok(incident)
     }
 
     fn incident_face_loop_length_cm(
@@ -92,7 +108,7 @@ impl NamedSolid {
     }
 }
 
-fn face_outer_loop_length_cm(face_shape: &Shape) -> Result<f64, String> {
+pub(crate) fn face_outer_loop_length_cm(face_shape: &Shape) -> Result<f64, String> {
     let face = topods::face(face_shape).map_err(|cause| cause.to_string())?;
     let wire = outer_wire(&face).map_err(|cause| cause.to_string())?;
     sum_wire_edges_length_cm(wire.as_ref(), Some(&face))
@@ -110,37 +126,63 @@ fn face_loop_length_for_edge(
     sum_wire_edges_length_cm(wire, Some(&face)).map(Some)
 }
 
+fn wire_only_loop_length_cm(body: &Shape, edge: &Shape, entity_key: &str) -> Result<f64, String> {
+    let wires = collect_unique_shapes(body, ShapeEnum::Wire, ShapeEnum::Shape)?;
+    let mut lengths = Vec::new();
+    for wire in &wires {
+        if wire_contains_edge(wire, edge)? {
+            lengths.push(sum_wire_edges_length_cm(wire, None)?);
+        }
+    }
+    lengths.sort_by(f64::total_cmp);
+    lengths
+        .into_iter()
+        .next()
+        .ok_or_else(|| format!("keyA {entity_key:?}: edge does not belong to a wire loop on body"))
+}
+
 fn find_wire_containing_edge<'a>(
     wires: &'a [Shape],
     target: &Shape,
 ) -> Result<Option<&'a Shape>, String> {
     for wire in wires {
-        let edges = collect_unique_shapes(wire, ShapeEnum::Edge, ShapeEnum::Shape)?;
-        if edges.iter().any(|candidate| candidate.is_same(target)) {
+        if wire_contains_edge(wire, target)? {
             return Ok(Some(wire));
         }
     }
     Ok(None)
 }
 
+fn wire_contains_edge(wire: &Shape, target: &Shape) -> Result<bool, String> {
+    let edges = collect_unique_shapes(wire, ShapeEnum::Edge, ShapeEnum::Shape)?;
+    Ok(edges.iter().any(|candidate| candidate.is_same(target)))
+}
+
 fn sum_wire_edges_length_cm(wire: &Shape, face: Option<&Face>) -> Result<f64, String> {
     let edges = collect_unique_shapes(wire, ShapeEnum::Edge, ShapeEnum::Shape)?;
-    let mut total_cm = 0.0;
+    let (mut total_cm, mut measured) = (0.0, 0usize);
     for edge_shape in &edges {
         if is_measurable_loop_edge(edge_shape, face)? {
             total_cm += crate::kernel::prism::named::analytic_edge_length(edge_shape)?;
+            measured += 1;
         }
+    }
+    if measured == 0 {
+        return Err(format!(
+            "wire loop has no measurable non-degenerated edges (examined {} edge(s))",
+            edges.len()
+        ));
     }
     Ok(total_cm)
 }
 
 fn is_measurable_loop_edge(edge_shape: &Shape, face: Option<&Face>) -> Result<bool, String> {
     let edge = topods::edge(edge_shape).map_err(|cause| cause.to_string())?;
-    if BRepTool::degenerated(&edge).unwrap_or(false) {
+    if BRepTool::degenerated(&edge).map_err(|cause| cause.to_string())? {
         return Ok(false);
     }
     if let Some(f) = face
-        && BRepTool::is_closed_on_face(&edge, f).unwrap_or(false)
+        && is_really_closed(&edge, f).map_err(|cause| cause.to_string())?
     {
         return Ok(false);
     }

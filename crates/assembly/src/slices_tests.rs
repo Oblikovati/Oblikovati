@@ -182,7 +182,8 @@ fn command_slices_tools_codec_and_wire_dispatch() {
     ));
 
     let Surface::Provided(mut place_tool) =
-        AssemblyCommandSlice::new(AssemblyCommandKind::Place).start_tool(ToolLaunchMode::Create)
+        AssemblyCommandSlice::new(AssemblyCommandKind::PlaceByDefinition)
+            .start_tool(ToolLaunchMode::Create)
     else {
         panic!("expected place tool");
     };

@@ -317,14 +317,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
             self.shell.update_property_panel(spec);
         }
-        let had_err = !res.error.is_empty();
         self.record_field_edit_feedback(res.error, res.prompt);
-        if !had_err
-            && self.part_panel.is_active()
-            && let Err(err) = self.sync_display_from_workspace()
-        {
-            self.status_message = err;
-        }
     }
 
     pub(super) fn record_field_edit_feedback(&mut self, error: String, prompt: String) {

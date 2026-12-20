@@ -9,9 +9,9 @@ use oblikovati_api::{
         METHOD_DOCUMENTS_CREATE, METHOD_ENVIRONMENT_GET, METHOD_ENVIRONMENT_SET,
         METHOD_FEATURES_ADD, METHOD_FEATURES_RENAME, METHOD_FREEFORM_GET_CAGE,
         METHOD_FREEFORM_MOVE_VERTICES, METHOD_FREEFORM_SET_LEVEL, METHOD_LIGHTING_ADD_LIGHT,
-        METHOD_LIGHTING_LIST_LIGHTS, METHOD_MODEL_SELECT, METHOD_MODEL_TREE, METHOD_VIEWS_ACTIVATE,
-        METHOD_VIEWS_CAPTURE_NAMED, METHOD_VIEWS_CLOSE, METHOD_VIEWS_LIST, METHOD_VIEWS_RENAME,
-        featureargs,
+        METHOD_LIGHTING_LIST_LIGHTS, METHOD_MODEL_SELECT, METHOD_MODEL_TREE, METHOD_UI_SEARCH,
+        METHOD_VIEWS_ACTIVATE, METHOD_VIEWS_CAPTURE_NAMED, METHOD_VIEWS_CLOSE, METHOD_VIEWS_LIST,
+        METHOD_VIEWS_RENAME, featureargs,
     },
 };
 use oblikovati_command_core::ToolLaunchMode;
@@ -269,4 +269,25 @@ fn scalar_create_arg_prefers_the_edited_value_over_the_spec_default() {
         scalar_create_arg(&choice, &values),
         Some(("mode", json!("b")))
     );
+}
+
+#[test]
+fn ui_search_finds_unified_surfacing_commands_in_workspace_catalog() {
+    let (mut ws, mut guids) = (
+        Workspace::new(MemoryDocumentFiles::default()),
+        Wave4Guids::default(),
+    );
+    let cases = [
+        ("Center Pivot", "Surface.CenterPivot"),
+        ("Curve Fillet", "Surface.CurveFillet"),
+        ("Surface.CvCurve", "Surface.CvCurve"),
+    ];
+    for (q, id) in cases {
+        let res = call_ws(&mut ws, &mut guids, METHOD_UI_SEARCH, json!({ "query": q }));
+        let cmds = res["commands"].as_array().unwrap();
+        assert!(
+            cmds.iter().any(|c| c["id"].as_str() == Some(id)),
+            "{q} -> {cmds:?}"
+        );
+    }
 }

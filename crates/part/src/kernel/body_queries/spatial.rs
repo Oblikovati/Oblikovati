@@ -296,7 +296,28 @@ impl NamedSolid {
         self.resolve_face_by_wire_key(history, document, trimmed)
             .or_else(|_| self.resolve_edge_by_wire_key(history, document, trimmed))
             .cloned()
-            .or_else(|_| resolve_vertex_shape_by_wire_key(self, history, document, trimmed))
+            .or_else(|_| {
+                self.resolve_vertex_point_cm(history, document, trimmed)
+                    .and_then(make_vertex_shape)
+            })
+    }
+
+    /// Resolve a vertex hex wire key on this body to its 3D coordinates in centimeters.
+    pub(crate) fn resolve_vertex_point_cm(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        key: &str,
+    ) -> Result<[f64; 3], String> {
+        let trimmed = key.trim();
+        let raw = super::decode_hex_key(trimmed)?;
+        let env = ReferenceEnvelope::decode(&raw).map_err(|cause| cause.to_string())?;
+        if env.kind != 3 {
+            return Err(format!(
+                "vertex key {trimmed:?}: expected a vertex reference key"
+            ));
+        }
+        self.subentity_point(history, document, &raw)
     }
 
     fn matches_body_or_empty_key(
@@ -336,23 +357,6 @@ pub(crate) fn shape_distance_cm(a: &Shape, b: &Shape) -> Result<f64, String> {
         .value()
         .map(|v| v.max(0.0))
         .map_err(|cause| format!("shape distance value: {cause}"))
-}
-
-fn resolve_vertex_shape_by_wire_key(
-    solid: &NamedSolid,
-    history: &DocumentEditHistory,
-    document: DocumentGuid,
-    trimmed: &str,
-) -> Result<Shape, String> {
-    let raw = super::decode_hex_key(trimmed)?;
-    let env = ReferenceEnvelope::decode(&raw).map_err(|cause| cause.to_string())?;
-    if env.kind != 3 {
-        return Err(format!(
-            "reference key {trimmed:?}: entity not found on body"
-        ));
-    }
-    let pt = solid.subentity_point(history, document, &raw)?;
-    make_vertex_shape(pt)
 }
 
 fn is_seam_or_degenerate_edge(

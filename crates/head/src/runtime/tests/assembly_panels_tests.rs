@@ -241,6 +241,52 @@ fn unknown_sliceless_assembly_field_reports_expected_field_ids() {
     assert!(rt.status_message().contains("view"));
 }
 
+#[test]
+fn sliceless_assembly_field_variant_mismatch_reports_type_error() {
+    let _guard = lock_gui_runtime();
+    let mut rt = setup_assembly_panel_runtime();
+    rt.start_command("Assembly.Constraint").unwrap();
+    set_panel_field(&mut rt, "offset", PanelValue::Toggle(true));
+    assert!(rt.status_message().contains("invalid value"));
+    assert!(rt.status_message().contains("offset"));
+    assert!(rt.status_message().contains("PanelValue::Expression"));
+    assert!(!rt.status_message().contains("unknown assembly panel field"));
+}
+
+#[test]
+fn start_command_assembly_place_sets_component_path_and_commits_ok() {
+    let _guard = lock_gui_runtime();
+    let (mut rt, part_id) = setup_place_ground_runtime();
+    rt.start_command("Assembly.Place").unwrap();
+    set_panel_field(
+        &mut rt,
+        "component_path",
+        PanelValue::Text(part_id.to_string()),
+    );
+    set_panel_field(&mut rt, "grounded", PanelValue::Toggle(true));
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
+    assert_eq!(rt.active_assembly_panel(), None);
+    assert!(!rt.shell().property_panel().is_open());
+    assert!(rt.status_message().contains("Placed"));
+}
+
+#[test]
+fn start_command_assembly_replace_picks_occurrence_and_commits_ok() {
+    let _guard = lock_gui_runtime();
+    let (mut rt, part_id) = setup_place_ground_runtime();
+    rt.start_command("Assembly.Replace").unwrap();
+    let _ = rt.handle_assembly_occurrence_pick(1, "body:0");
+    set_panel_field(
+        &mut rt,
+        "replacement_path",
+        PanelValue::Text(part_id.to_string()),
+    );
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
+    assert_eq!(rt.active_assembly_panel(), None);
+    assert!(!rt.shell().property_panel().is_open());
+    assert!(rt.status_message().contains("Replaced"));
+}
+
 fn offset_unit_state(
     rt: &DesktopRuntime<MemoryDocumentFiles>,
 ) -> (oblikovati_foundation::Dimension, String) {
