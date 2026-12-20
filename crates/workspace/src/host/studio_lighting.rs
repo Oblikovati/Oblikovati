@@ -41,7 +41,7 @@ pub(super) fn try_dispatch(
     method: &str,
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
-    let lighting = &mut ws.studio_lighting;
+    let lighting = &mut ws.display.studio_lighting;
     Some(match method {
         METHOD_LIGHTING_ADD_LIGHT => lighting_add_light(lighting, request),
         METHOD_LIGHTING_LIST_LIGHTS => encode_wire_reply(&LightListResult {

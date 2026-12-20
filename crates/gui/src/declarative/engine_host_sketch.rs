@@ -34,7 +34,6 @@ impl GuiFrameEngine {
     /// assert_eq!(engine.sketch_panels().active_panel(), None);
     /// ```
     pub fn close_sketch_panel(&mut self) {
-        let _ = self.declarative.sketch_panels.cancel();
         self.close_property_panel();
     }
 

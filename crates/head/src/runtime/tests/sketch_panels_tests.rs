@@ -169,3 +169,25 @@ fn open_surfacing_panel_after_sketch2d_cancels_sketch_panels_cleanly() {
         Some(SurfacingPanelKind::ZebraAnalysis)
     );
 }
+
+#[test]
+fn open_surfacing_panel_error_preserves_prior_sketch_panel_and_property_panel() {
+    use oblikovati_gui::SurfacingPanelKind;
+    let _guard = super::lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").expect("runtime");
+    let mode = ToolLaunchMode::Create;
+    rt.open_sketch_panel(SketchPanelKind::Line, mode);
+    let err = rt.open_surfacing_panel_for_command(
+        SurfacingPanelKind::BoundaryPatch,
+        "Surface.MissingCommand",
+        mode,
+    );
+    assert!(err.is_err(), "expected error for missing surfacing slice");
+    assert_eq!(rt.active_sketch_panel(), Some(SketchPanelKind::Line));
+    assert_eq!(
+        rt.shell().sketch_panels().active_panel(),
+        Some(SketchPanelKind::Line)
+    );
+    assert!(rt.shell().property_panel().is_open());
+    assert_eq!(rt.active_surfacing_panel(), None);
+}

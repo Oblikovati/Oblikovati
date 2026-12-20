@@ -2,8 +2,7 @@
 //! Pure wire-payload builders for [`super::sketch3d_panels_commit`] (#4303).
 
 use super::assembly_panels_helpers::{
-    spec_choice, spec_qty_expr, spec_scalar_cm, spec_scalar_raw, spec_text,
-    spec_toggle,
+    spec_choice, spec_qty_expr, spec_scalar_cm, spec_scalar_raw, spec_text, spec_toggle,
 };
 use oblikovati_api::{
     types::{

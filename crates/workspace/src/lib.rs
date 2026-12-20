@@ -26,6 +26,7 @@ mod workspace_edits;
 mod workspace_express;
 mod workspace_io;
 mod workspace_state;
+mod workspace_state_types;
 mod workspace_tool_commit;
 
 #[cfg(test)]

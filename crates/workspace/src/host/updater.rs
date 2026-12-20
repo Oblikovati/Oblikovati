@@ -47,7 +47,7 @@ fn status_reply(ws: &WorkspaceState, version: &str) -> Result<Vec<u8>, Error> {
     encode_wire_reply(&UpdateStatusResult {
         status: UpdateStatusInfo {
             current_version: version.to_owned(),
-            channel: ws.update_channel.clone(),
+            channel: ws.session.update_channel.clone(),
             origin: default_origin(),
             phase: UPDATE_PHASE_IDLE,
             available: None,
@@ -61,7 +61,7 @@ fn status_reply(ws: &WorkspaceState, version: &str) -> Result<Vec<u8>, Error> {
 fn set_channel(ws: &mut WorkspaceState, version: &str, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SetUpdateChannelArgs =
         decode_wire_arguments(METHOD_APPLICATION_SET_UPDATE_CHANNEL, request)?;
-    ws.update_channel = parse_channel(&args.channel)?;
+    ws.session.update_channel = parse_channel(&args.channel)?;
     status_reply(ws, version)
 }
 
