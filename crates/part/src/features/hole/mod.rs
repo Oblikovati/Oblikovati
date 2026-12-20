@@ -192,9 +192,29 @@ fn apply_edit(
     };
     let mut recipe = d.recipe();
     recipe.diameter = DatumLength::Constant(first_scalar_f64(req)?);
+    apply_hole_extent(&mut recipe, req);
+    let updated = HoleDefinition::from_recipe(recipe).map_err(|e| wire_err("edit hole", e))?;
+    Ok(PartFeatureDefinition::Hole(Box::new(updated)))
+}
+
+fn apply_hole_extent(recipe: &mut HoleRecipe, req: &EditFeatureArgs) {
+    let term = req
+        .args
+        .0
+        .as_ref()
+        .and_then(|v| v.get("termination"))
+        .and_then(Value::as_str);
+    match term {
+        Some("ThroughAll") => recipe.extent = HoleExtent::ThroughAll,
+        Some("Distance") => set_hole_depth(recipe, req),
+        Some("ToSurface") => {}
+        _ if matches!(recipe.extent, HoleExtent::Distance(_)) => set_hole_depth(recipe, req),
+        _ => {}
+    }
+}
+
+fn set_hole_depth(recipe: &mut HoleRecipe, req: &EditFeatureArgs) {
     if let Some(depth) = scalar_f64_at(req, 1) {
         recipe.extent = HoleExtent::Distance(DatumLength::Constant(depth));
     }
-    let updated = HoleDefinition::from_recipe(recipe).map_err(|e| wire_err("edit hole", e))?;
-    Ok(PartFeatureDefinition::Hole(Box::new(updated)))
 }

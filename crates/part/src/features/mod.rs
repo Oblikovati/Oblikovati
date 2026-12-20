@@ -320,7 +320,14 @@ impl PartFeatureSlice {
     }
 
     /// Register interactive tool factories for all Part slices on [`CommandRepl`] using default
-    /// units; callers with a live document should prefer [`Self::register_tool_factories_with_parameters`].
+    /// units; prefer [`Self::register_tool_factories_with_parameters`] for live documents.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::{CommandCatalog, CommandRepl};
+    /// let mut repl = CommandRepl::new(CommandCatalog::new());
+    /// oblikovati_part::PartFeatureSlice::register_tool_factories(&mut repl);
+    /// ```
     pub fn register_tool_factories(repl: &mut CommandRepl) {
         let units = UnitsOfMeasure::default();
         Self::register_tool_factories_with_parameters(repl, move || {
@@ -335,11 +342,8 @@ impl PartFeatureSlice {
     /// use oblikovati_command_core::{CommandCatalog, CommandRepl};
     /// use oblikovati_foundation::UnitsOfMeasure;
     /// use oblikovati_parameters::ParameterSheet;
-    /// use oblikovati_part::PartFeatureSlice;
-    /// let mut cat = CommandCatalog::new();
-    /// PartFeatureSlice::register_slices(&mut cat).unwrap();
-    /// let mut repl = CommandRepl::new(cat);
-    /// PartFeatureSlice::register_tool_factories_with_parameters(&mut repl, || ParameterSheet::new(UnitsOfMeasure::default()));
+    /// let mut repl = CommandRepl::new(CommandCatalog::new());
+    /// oblikovati_part::PartFeatureSlice::register_tool_factories_with_parameters(&mut repl, || ParameterSheet::new(UnitsOfMeasure::default()));
     /// ```
     pub fn register_tool_factories_with_parameters<F>(
         repl: &mut CommandRepl,
@@ -464,12 +468,8 @@ impl CommandSlice for PartFeatureSlice {
     }
 
     fn start_tool(&self, mode: ToolLaunchMode) -> Surface<Box<dyn InteractiveTool>> {
-        let spec = spec_for(self.kind);
-        let initial = InitialPanelValues::new();
         let params = ParameterSheet::new(UnitsOfMeasure::default());
-        Surface::Provided(Box::new(PartInteractiveTool::new(
-            spec, mode, initial, params,
-        )))
+        Surface::Provided(self.start_tool_with_parameters(mode, params))
     }
 
     fn wire_handler(&self) -> Surface<Vec<WireEndpoint>> {

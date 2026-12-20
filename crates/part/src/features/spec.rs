@@ -317,7 +317,7 @@ fn quantity_control(
 ) -> PanelControlSpec {
     let expression = match values.get(h.id) {
         Some(PanelValue::Expression(expr)) => expr.clone(),
-        Some(PanelValue::Quantity(q)) => super::tool::format_quantity_expr(*q),
+        Some(PanelValue::Quantity(q)) => q.format_expr(),
         _ => default_expr.into(),
     };
     PanelControlSpec::QuantityInput {

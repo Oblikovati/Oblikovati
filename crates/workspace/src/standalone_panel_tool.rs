@@ -256,21 +256,8 @@ pub(crate) fn wire_add_kind_for_command(command_id: &str) -> Option<&'static str
 pub(crate) fn expr_value(values: &BTreeMap<String, PanelValue>, key: &str) -> Option<String> {
     match values.get(key) {
         Some(PanelValue::Expression(s)) => Some(s.clone()),
-        Some(PanelValue::Quantity(q)) => Some(format_quantity_expr(*q)),
+        Some(PanelValue::Quantity(q)) => Some(q.format_expr()),
         _ => None,
-    }
-}
-
-fn format_quantity_expr(qty: oblikovati_foundation::Quantity) -> String {
-    use oblikovati_foundation::Dimension;
-    match qty.dimension {
-        Dimension::Length => format!("{} cm", qty.value),
-        Dimension::Angle => format!("{} rad", qty.value),
-        Dimension::Area => format!("{} cm^2", qty.value),
-        Dimension::Volume => format!("{} cm^3", qty.value),
-        Dimension::Mass => format!("{} kg", qty.value),
-        Dimension::Time => format!("{} s", qty.value),
-        Dimension::Unitless | Dimension::Boolean | Dimension::Text => qty.value.to_string(),
     }
 }
 
