@@ -273,8 +273,7 @@ fn record_drawn_text_preserves_double_hash_in_sheet_text() {
 }
 
 fn run_in_imgui_frame(f: impl FnOnce(&imgui::Ui, &imgui::DrawListMut<'_>)) -> Vec<String> {
-    let _lease = crate::test_context::acquire();
-    let mut ctx = imgui::Context::create();
+    let mut ctx = crate::test_context::create();
     ctx.set_ini_filename(None);
     ctx.io_mut().display_size = [640.0, 480.0];
     ctx.fonts().build_rgba32_texture();
