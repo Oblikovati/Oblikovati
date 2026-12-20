@@ -2,12 +2,9 @@
 //! Entity enumeration (`sketch3d.entities`) and creation (`sketch3d.addEntity`).
 
 use super::*;
-use crate::{
-    spatial_sketch::{
-        SpatialEquationCoordinateSystem, SpatialSketchArc, SpatialSketchLine, SpatialSketchPoint,
-        SpatialSketchRecipe,
-    },
-    tolerances::GEOMETRIC_COINCIDENCE_TOL,
+use crate::spatial_sketch::{
+    SpatialEquationCoordinateSystem, SpatialSketchArc, SpatialSketchLine, SpatialSketchPoint,
+    SpatialSketchRecipe,
 };
 use oblikovati_api::types::*;
 
@@ -370,9 +367,8 @@ fn add_line(
     request: &AddSketch3DEntityArgs,
 ) -> Result<AddSketch3DEntityResult, Error> {
     require_point_count(request, "line", 2)?;
-    let existing = recipe.points.len();
-    let pt_a = push_or_reuse_point(recipe, ids, existing, point3_at(&request.points, 0)?)?;
-    let pt_b = push_or_reuse_point(recipe, ids, existing, point3_at(&request.points, 1)?)?;
+    let pt_a = push_new_point(recipe, ids, point3_at(&request.points, 0)?)?;
+    let pt_b = push_new_point(recipe, ids, point3_at(&request.points, 1)?)?;
     let line_id = alloc_entity_id(ids)?;
     recipe.lines.push(SpatialSketchLine {
         id: line_id,
@@ -384,27 +380,6 @@ fn add_line(
         kind: request.kind.clone(),
         point_i_ds: Some(vec![pt_a.0, pt_b.0]),
     })
-}
-
-pub(super) fn push_or_reuse_point(
-    recipe: &mut SpatialSketchRecipe,
-    ids: &mut RecipeIdAllocator,
-    existing_count: usize,
-    position: [f64; 3],
-) -> Result<SketchEntityId, Error> {
-    let tol_sq = GEOMETRIC_COINCIDENCE_TOL * GEOMETRIC_COINCIDENCE_TOL;
-    if let Some(existing) = recipe.points[..existing_count]
-        .iter()
-        .find(|p| dist_sq3(p.position, position) <= tol_sq)
-    {
-        return Ok(existing.id);
-    }
-    push_new_point(recipe, ids, position)
-}
-
-fn dist_sq3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    let (dx, dy, dz) = (a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-    dx * dx + dy * dy + dz * dz
 }
 
 pub(super) fn push_new_point(

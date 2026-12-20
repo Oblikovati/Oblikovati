@@ -8,6 +8,8 @@ mod edits;
 mod edits_boundary_tests;
 mod edits_ext;
 mod edits_modify;
+#[cfg(test)]
+mod edits_modify_tests;
 mod freeform_mesh;
 mod modify;
 mod primary;

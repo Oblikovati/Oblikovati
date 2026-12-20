@@ -62,6 +62,15 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     /// Submit a command line to `CommandRepl` and transactionally commit any completed tool.
+    ///
+    /// # Example
+    /// ```
+    /// let mut ws = oblikovati_workspace::Workspace::new(
+    ///     oblikovati_workspace::MemoryDocumentFiles::default(),
+    /// );
+    /// let res = ws.submit_command_line("EXTRUDE");
+    /// assert!(res.awaiting || !res.error.is_empty());
+    /// ```
     pub fn submit_command_line(&mut self, line: &str) -> CommandLineResult {
         let mut res = self.state.submit_repl(&SubmitCommandLineArgs {
             line: line.to_owned(),
@@ -266,8 +275,8 @@ fn build_scalar_edits(
             ..
         } = control
         {
-            let raw = expr_value(values, id).unwrap_or(expression.as_str());
-            let model_val = eval_quantity_for_edit(doc, id, *dimension, raw)?;
+            let raw = expr_value(values, id).unwrap_or_else(|| expression.clone());
+            let model_val = eval_quantity_for_edit(doc, id, *dimension, &raw)?;
             edits.push(ScalarEdit {
                 index: scalar_idx,
                 value: format!("{model_val:.6}"),
@@ -278,14 +287,37 @@ fn build_scalar_edits(
     Ok(edits)
 }
 
-fn build_edit_args(spec: &PropertyPanelSpec, values: &BTreeMap<String, PanelValue>) -> JsonValue {
+pub(crate) fn build_edit_args(
+    spec: &PropertyPanelSpec,
+    values: &BTreeMap<String, PanelValue>,
+) -> JsonValue {
     let mut map = Map::new();
     for control in spec.sections.iter().flat_map(|s| &s.controls) {
-        if let Some((id, val)) = scalar_create_arg(control, values) {
+        if let PanelControlSpec::Selector { id, max_count, .. } = control {
+            insert_selector_create_arg(id, *max_count, values, &mut map);
+        } else if let Some((id, val)) = explicit_edit_arg(control, values) {
             map.insert(id.to_owned(), val);
         }
     }
     JsonValue((!map.is_empty()).then_some(Value::Object(map)))
+}
+
+fn explicit_edit_arg<'a>(
+    control: &'a PanelControlSpec,
+    values: &BTreeMap<String, PanelValue>,
+) -> Option<(&'a str, Value)> {
+    match control {
+        PanelControlSpec::EnumChoice { id, .. } => {
+            choice_value(values, id).map(|v| (id.as_str(), json!(v)))
+        }
+        PanelControlSpec::Toggle { id, .. } => {
+            toggle_value(values, id).map(|v| (id.as_str(), json!(v)))
+        }
+        PanelControlSpec::TextInput { id, .. } => {
+            text_value(values, id).map(|v| (id.as_str(), json!(v)))
+        }
+        _ => None,
+    }
 }
 
 fn eval_quantity_for_edit(
@@ -389,8 +421,8 @@ fn insert_create_arg(
         ..
     } = control
     {
-        let raw = expr_value(values, id).unwrap_or(expression.as_str());
-        let _ = eval_quantity_for_edit(doc, id, *dimension, raw)?;
+        let raw = expr_value(values, id).unwrap_or_else(|| expression.clone());
+        let _validated = eval_quantity_for_edit(doc, id, *dimension, &raw)?;
         out.insert(id.clone(), json!(raw));
         return Ok(());
     }

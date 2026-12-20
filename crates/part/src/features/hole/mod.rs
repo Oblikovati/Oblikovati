@@ -46,7 +46,7 @@ const FIELDS: &[FieldBlueprint] = &[
         min_count: 1,
         max_count: Some(1),
     },
-    FieldBlueprint::Quantity {
+    FieldBlueprint::PositiveQuantity {
         id: "diameter",
         label: "Diameter",
         dimension: Dimension::Length,
@@ -59,7 +59,7 @@ const FIELDS: &[FieldBlueprint] = &[
         default_selected: "ThroughAll",
         radio: false,
     },
-    FieldBlueprint::Quantity {
+    FieldBlueprint::PositiveQuantity {
         id: "depth",
         label: "Depth",
         dimension: Dimension::Length,

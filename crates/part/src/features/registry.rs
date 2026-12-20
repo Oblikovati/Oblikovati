@@ -373,9 +373,10 @@ pub(crate) fn evaluate_part_slice(
     recipe: &PartFeatureDefinition,
     ctx: &mut (&mut crate::PartDocument, &mut crate::PartEvaluationService),
 ) -> Result<crate::EvaluatedPart, oblikovati_foundation::DomainError> {
-    if PartFeatureKind::from_definition(recipe) != Some(expected_kind) {
-        let exp = format!("{expected_kind:?}");
-        return Err(super::wire_helpers::wire_err("partFeature.kind", exp));
+    let actual_kind = PartFeatureKind::from_definition(recipe);
+    if actual_kind != Some(expected_kind) {
+        let detail = format!("got {actual_kind:?}; expected {expected_kind:?}");
+        return Err(super::wire_helpers::wire_err("partFeature.kind", detail));
     }
     let (doc, eval) = ctx;
     let id = crate::feature::FeatureId(feature_id.raw());

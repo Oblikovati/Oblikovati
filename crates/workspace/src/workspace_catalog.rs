@@ -40,20 +40,6 @@ pub(crate) fn start_slice_tool(
     start_assembly_or_drawing_tool(command_id, mode)
 }
 
-/// Bind all Part slice factories in `repl` to a live [`ParameterSheet`] snapshot.
-pub(crate) fn register_part_tool_factories(repl: &mut CommandRepl, parameters: ParameterSheet) {
-    for &kind in PartFeatureKind::ALL {
-        let slice = PartFeatureSlice::new(kind);
-        let Some(desc) = slice.command_descriptor().into_option() else {
-            continue;
-        };
-        let params = parameters.clone();
-        repl.register_tool_factory(desc.id, move || {
-            slice.start_tool_with_parameters(ToolLaunchMode::Create, params.clone())
-        });
-    }
-}
-
 fn start_part_slice_tool(
     command_id: &str,
     mode: ToolLaunchMode,

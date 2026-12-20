@@ -10,7 +10,7 @@ use crate::{
     session::OpenDocument,
     types::{CameraState, WorkspaceError},
     workspace::Workspace,
-    workspace_catalog::{register_part_tool_factories, start_slice_tool},
+    workspace_catalog::start_slice_tool,
     workspace_state::WorkspaceState,
 };
 use helpers::{
@@ -335,7 +335,9 @@ impl WorkspaceState {
                     oblikovati_foundation::UnitsOfMeasure::default(),
                 )
             });
-            register_part_tool_factories(&mut self.repl, params);
+            PartFeatureSlice::register_tool_factories_with_parameters(&mut self.repl, move || {
+                params.clone()
+            });
         }
         self.repl.submit(args)
     }

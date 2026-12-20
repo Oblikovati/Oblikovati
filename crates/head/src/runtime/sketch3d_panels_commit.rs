@@ -7,7 +7,7 @@ use super::{
     assembly_panels_helpers::{spec_choice, spec_qty_expr, spec_toggle},
     sketch3d_panels_helpers::{
         Sketch3DPicks, basic_entity_payload, build_bend_entity_args, build_equation_entity_args,
-        build_helix_entity_args, build_surface_curve_args, picked_entity_ids,
+        build_helix_entity_args, build_surface_curve_requests, picked_entity_ids,
     },
 };
 use oblikovati_api::{
@@ -158,8 +158,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         spec: &PropertyPanelSpec,
         picks: &Sketch3DPicks<'_>,
     ) -> Result<String, String> {
-        let args = build_surface_curve_args(sid, kind, spec, picks);
-        self.sketch3d_wire(METHOD_SKETCH3_D_ADD_SURFACE_CURVE, &args)?;
+        for args in build_surface_curve_requests(sid, kind, spec, picks)? {
+            self.sketch3d_wire(METHOD_SKETCH3_D_ADD_SURFACE_CURVE, &args)?;
+        }
         Ok(format!("Committed {}", kind.title()))
     }
 
