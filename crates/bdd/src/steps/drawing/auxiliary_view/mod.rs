@@ -97,8 +97,6 @@ pub(super) fn place_auxiliary_wire(world: &mut BddWorld, right_side: bool) -> St
 pub(super) fn open_view_editor(world: &mut BddWorld, view: &DrawingViewInfo) {
     world.drawing.selected_view = Some(view.name.clone());
     let pt = view_center_screen(world, view);
-    world
-        .double_click_at(pt)
-        .unwrap_or_else(|e| panic!("double-click view {} at {pt:?}: {e}", view.name));
+    crate::steps::drawing::helpers::double_click_until_widget(world, pt, "Drawing View");
     let _ = wait_for_widget(world, "Drawing View");
 }

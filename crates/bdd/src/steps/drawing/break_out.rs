@@ -21,7 +21,7 @@ fn ensure_breakout_base_view(world: &mut BddWorld) -> String {
     if let Some(existing) = list_views(world).into_iter().find(|v| v.type_ == "base") {
         return existing.name;
     }
-    ensure_base_view(world, "VIEW1", 120.0, 140.0)
+    ensure_base_view(world, "VIEW1", 220.0, 140.0)
 }
 
 fn base_center_mm(world: &mut BddWorld) -> [f64; 2] {
@@ -29,7 +29,7 @@ fn base_center_mm(world: &mut BddWorld) -> [f64; 2] {
     list_views(world)
         .into_iter()
         .find(|v| v.name == base)
-        .map_or([120.0, 140.0], |v| [v.center_xmm, v.center_ymm])
+        .map_or([220.0, 140.0], |v| [v.center_xmm, v.center_ymm])
 }
 
 #[when("I start Break Out from Place Views with no sketch selected")]
@@ -258,7 +258,17 @@ fn projected_part_edge_mm(world: &mut BddWorld) -> [f64; 2] {
         .ok()
         .and_then(|r| r.segments)
         .unwrap_or_default();
-    segs.first().map_or_else(
+    let dlg = world
+        .query_widgets()
+        .ok()
+        .and_then(|n| crate::steps::drawing::helpers::find_bounds(&n, |w| w.role == "dialog"));
+    let clear = segs.iter().find(|s| {
+        let pt = sheet_mm_to_screen_live(world, [(s.ax + s.bx) * 0.5, (s.ay + s.by) * 0.5]);
+        dlg.is_none_or(|b| {
+            pt[0] < b[0] || pt[0] > b[0] + b[2] || pt[1] < b[1] || pt[1] > b[1] + b[3]
+        })
+    });
+    clear.or_else(|| segs.first()).map_or_else(
         || base_center_mm(world),
         |s| [(s.ax + s.bx) * 0.5, (s.ay + s.by) * 0.5],
     )
