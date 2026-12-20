@@ -133,7 +133,7 @@ fn has_rectangular_frame_distinguishes_framed_and_unframed_labels() {
         pixels: vec![245; 80 * 60 * 4],
     };
     let rect = [20, 20, 30, 14];
-    assert!(!has_rectangular_frame(&img, rect));
+    assert!(!has_rectangular_frame(&img, rect, 1.0));
     for x in 16..=54 {
         for y in [16usize, 38usize] {
             img.pixels[(y * 80 + x) * 4..][..3].copy_from_slice(&[20, 20, 20]);
@@ -144,7 +144,24 @@ fn has_rectangular_frame_distinguishes_framed_and_unframed_labels() {
             img.pixels[(y * 80 + x) * 4..][..3].copy_from_slice(&[20, 20, 20]);
         }
     }
-    assert!(has_rectangular_frame(&img, rect));
+    assert!(has_rectangular_frame(&img, rect, 1.0));
+}
+
+#[test]
+fn client_bounds_from_nodes_excludes_titlebar_and_borders() {
+    use crate::steps::drawing::frame_probe::client_bounds_from_nodes;
+    let node = |role: &str, name: &str, bounds: [i16; 4]| crate::A11yNode {
+        name: name.into(),
+        role: role.into(),
+        bounds: Some(bounds),
+        enabled: true,
+    };
+    let nodes = vec![
+        node("frame", "Oblikovati", [10, 20, 1280, 748]),
+        node("tool bar", "Ribbon", [10, 48, 1280, 110]),
+        node("status bar", "Ready", [10, 744, 1280, 24]),
+    ];
+    assert_eq!(client_bounds_from_nodes(&nodes, None), [10, 48, 1280, 720]);
 }
 
 #[test]

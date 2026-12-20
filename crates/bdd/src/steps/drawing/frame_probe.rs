@@ -31,12 +31,13 @@ fn contrasts(a: [u8; 3], b: [u8; 3]) -> bool {
     dr + dg + db >= CONTRAST_THRESHOLD
 }
 
-fn local_background(img: &RgbaImage, [x, y, w, h]: [i32; 4]) -> [u8; 3] {
+fn local_background(img: &RgbaImage, [x, y, w, h]: [i32; 4], scale: f32) -> [u8; 3] {
+    let off = (10.0 * scale).round().max(10.0) as i32;
     let probes = [
-        (x - 10, y - 10),
-        (x + w + 10, y - 10),
-        (x - 10, y + h + 10),
-        (x + w + 10, y + h + 10),
+        (x - off, y - off),
+        (x + w + off, y - off),
+        (x - off, y + h + off),
+        (x + w + off, y + h + off),
     ];
     let samples: Vec<[u8; 3]> = probes
         .into_iter()
@@ -74,15 +75,19 @@ fn has_vertical_edge(img: &RgbaImage, bg: [u8; 3], y_span: [i32; 2], x_band: [i3
 }
 
 /// True when all four sides of a rectangular outline surround `rect` (`[x, y, w, h]`) in `img`.
-pub(crate) fn has_rectangular_frame(img: &RgbaImage, rect: [i32; 4]) -> bool {
+pub(crate) fn has_rectangular_frame(img: &RgbaImage, rect: [i32; 4], scale: f32) -> bool {
     let [x, y, w, h] = rect;
-    let bg = local_background(img, rect);
-    let x_span = [x - 3, x + w + 3];
-    let y_span = [y - 3, y + h + 3];
-    has_horizontal_edge(img, bg, x_span, [y - 8, y - 2])
-        && has_horizontal_edge(img, bg, x_span, [y + h + 2, y + h + 8])
-        && has_vertical_edge(img, bg, y_span, [x - 7, x - 2])
-        && has_vertical_edge(img, bg, y_span, [x + w + 2, x + w + 7])
+    let bg = local_background(img, rect, scale);
+    let pad = scaled_px(3, scale);
+    let inner = scaled_px(2, scale);
+    let outer_x = scaled_px(7, scale);
+    let outer_y = scaled_px(8, scale);
+    let x_span = [x - pad, x + w + pad];
+    let y_span = [y - pad, y + h + pad];
+    has_horizontal_edge(img, bg, x_span, [y - outer_y, y - inner])
+        && has_horizontal_edge(img, bg, x_span, [y + h + inner, y + h + outer_y])
+        && has_vertical_edge(img, bg, y_span, [x - outer_x, x - inner])
+        && has_vertical_edge(img, bg, y_span, [x + w + inner, x + w + outer_x])
 }
 
 fn decode_png_rgba(path: &Path) -> RgbaImage {
@@ -110,21 +115,42 @@ fn decode_png_rgba(path: &Path) -> RgbaImage {
     }
 }
 
-fn label_rect_in_image(world: &BddWorld, label: &str, img: &RgbaImage) -> [i32; 4] {
-    let nodes = world.query_widgets().unwrap_or_default();
-    let [wx, wy, ww, wh] = find_bounds(&nodes, |n| n.role == "frame")
-        .or_else(|| world.shell.os_window.as_ref().map(|w| w.bounds))
+fn scaled_px(px: i32, scale: f32) -> i32 {
+    (px as f32 * scale.max(1.0)).round() as i32
+}
+
+/// Resolve the framebuffer client bounds in OS screen space, excluding OS titlebar/borders.
+pub(crate) fn client_bounds_from_nodes(
+    nodes: &[crate::a11y::A11yNode],
+    fallback: Option<[i16; 4]>,
+) -> [i16; 4] {
+    let [wx, wy, ww, wh] = find_bounds(nodes, |n| n.role == "frame")
+        .or(fallback)
         .expect("live window bounds for frame probe");
+    let ribbon = find_bounds(nodes, |n| n.name == "Ribbon");
+    let cx = ribbon.map_or(wx, |r| r[0]);
+    let cy = ribbon.map_or(wy, |r| r[1]);
+    let cw = ribbon.map_or(ww, |r| r[2].max(1));
+    let bottom = find_bounds(nodes, |n| n.role == "status bar")
+        .map_or(wy.saturating_add(wh), |sb| sb[1].saturating_add(sb[3]));
+    [cx, cy, cw, bottom.saturating_sub(cy).max(1)]
+}
+
+fn label_rect_in_image(world: &BddWorld, label: &str, img: &RgbaImage) -> ([i32; 4], f32) {
+    let nodes = world.query_widgets().unwrap_or_default();
+    let fallback = world.shell.os_window.as_ref().map(|w| w.bounds);
+    let [cx, cy, cw, ch] = client_bounds_from_nodes(&nodes, fallback);
     let [lx, ly, lw, lh] = find_bounds(&nodes, |n| n.role == "label" && n.name.trim() == label)
         .unwrap_or_else(|| panic!("expected drawn label {label:?} with bounds for frame probe"));
-    let sx = img.width as f32 / f32::from(ww.max(1));
-    let sy = img.height as f32 / f32::from(wh.max(1));
-    [
-        (f32::from(lx - wx) * sx).round() as i32,
-        (f32::from(ly - wy) * sy).round() as i32,
+    let sx = img.width as f32 / f32::from(cw.max(1));
+    let sy = img.height as f32 / f32::from(ch.max(1));
+    let rect = [
+        (f32::from(lx - cx) * sx).round() as i32,
+        (f32::from(ly - cy) * sy).round() as i32,
         (f32::from(lw) * sx).round() as i32,
         (f32::from(lh) * sy).round() as i32,
-    ]
+    ];
+    (rect, sx.max(sy))
 }
 
 /// Capture the live framebuffer and assert a rectangular frame surrounds drawn `label`.
@@ -140,9 +166,9 @@ pub(crate) fn assert_label_has_rectangular_frame(world: &BddWorld, label: &str) 
         })
         .expect("capture framebuffer for basic-frame check");
     let img = decode_png_rgba(&path);
-    let rect = label_rect_in_image(world, label, &img);
+    let (rect, scale) = label_rect_in_image(world, label, &img);
     assert!(
-        has_rectangular_frame(&img, rect),
-        "expected rectangular Basic frame around label {label:?} at framebuffer rect {rect:?}"
+        has_rectangular_frame(&img, rect, scale),
+        "expected rectangular Basic frame around label {label:?} at framebuffer rect {rect:?} (scale {scale:.2})"
     );
 }

@@ -24,7 +24,7 @@ const PROMPT_SELECT_LOCATION: &str = "Select the view location";
 
 #[given(expr = "the user places a Front base view of `{word}` on the sheet")]
 fn place_front_base_of_fixture(world: &mut BddWorld, relative: String) {
-    place_base_from_fixture_wire(world, &relative, 1.0, 120.0, 120.0);
+    place_base_from_fixture_wire(world, &relative, 1.0, 220.0, 140.0);
 }
 
 #[given("the parent view has a visible straight model edge")]
