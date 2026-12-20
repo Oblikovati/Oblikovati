@@ -19,7 +19,9 @@ use oblikovati_api::types::{
 use oblikovati_assembly::AssemblyDocument;
 use oblikovati_command_core::{CatalogState, CommandCatalog, CommandRepl, KeyboardRouter};
 use oblikovati_drawing::DrawingDocument;
-use oblikovati_foundation::{Document, DocumentId, DocumentKind, FileIdentity, GuidSource};
+use oblikovati_foundation::{
+    Document, DocumentId, DocumentKind, FileIdentity, GuidSource, SystemGuidSource,
+};
 use oblikovati_part::{EvaluatedPart, PartDocument};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -82,6 +84,7 @@ pub(crate) struct WorkspaceState {
     pub(crate) producer_digest_provider: Option<ProducerDigestProvider>,
     pub(crate) pending_sketch_moves: BTreeMap<String, PendingSketchMovePlan>,
     pub(crate) next_move_token: u64,
+    pub(crate) guid_source: Box<dyn GuidSource>,
 }
 
 impl WorkspaceState {
@@ -109,6 +112,7 @@ impl WorkspaceState {
             producer_digest_provider: None,
             pending_sketch_moves: BTreeMap::new(),
             next_move_token: 0,
+            guid_source: Box::new(SystemGuidSource),
         };
         state.sync_catalog_state();
         state

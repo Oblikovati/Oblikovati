@@ -418,23 +418,17 @@ fn assembly_command_slices_expose_all_surfaces_and_commit() {
 #[test]
 fn assembly_wire_methods_suppress_and_ground_occurrences() {
     let (mut doc, id2) = seed_three_bolt_occurrences();
-    let sup: OccurrenceResult = dispatch_typed(
-        &mut doc,
-        METHOD_ASSEMBLY_SUPPRESS,
-        &SuppressOccurrenceArgs {
-            id: id2,
-            suppressed: true,
-        },
-    );
+    let sup_args = SuppressOccurrenceArgs {
+        id: id2,
+        suppressed: true,
+    };
+    let sup: OccurrenceResult = dispatch_typed(&mut doc, METHOD_ASSEMBLY_SUPPRESS, &sup_args);
     assert!(sup.occurrence.suppressed);
-    let gnd: OccurrenceResult = dispatch_typed(
-        &mut doc,
-        METHOD_ASSEMBLY_GROUND,
-        &GroundOccurrenceArgs {
-            id: id2,
-            grounded: true,
-        },
-    );
+    let gnd_args = GroundOccurrenceArgs {
+        id: id2,
+        grounded: true,
+    };
+    let gnd: OccurrenceResult = dispatch_typed(&mut doc, METHOD_ASSEMBLY_GROUND, &gnd_args);
     assert!(gnd.occurrence.grounded);
 }
 

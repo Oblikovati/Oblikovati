@@ -123,13 +123,10 @@ fn commit_tool_into_workspace<F: DocumentFiles>(
     if tool.command_id() == crate::update_slice::HELP_CHECK_FOR_UPDATES_ID {
         return Ok("Checked for software updates".into());
     }
-    let doc_id = ws
-        .state
-        .active_document_id()
-        .ok_or_else(|| WorkspaceError::Invalid("commit tool: no active document".into()))?;
+    let err = || WorkspaceError::Invalid("commit tool: no active document".into());
+    let doc_id = ws.state.active_document_id().ok_or_else(err)?;
     let kind = ws.state.require_document(doc_id)?.kind();
-    let spec = tool.panel_spec();
-    let values = tool.commit_values();
+    let (spec, values) = (tool.panel_spec(), tool.commit_values());
     match kind {
         DocumentKind::Part => commit_part_tool(&mut ws.state, doc_id, tool, &spec, &values),
         DocumentKind::Assembly => commit_assembly_tool(ws, doc_id, tool.command_id(), &values),

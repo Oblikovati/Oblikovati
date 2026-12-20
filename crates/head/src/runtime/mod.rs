@@ -123,6 +123,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn new(files: F, version: impl Into<String>) -> Result<Self, String> {
         let mut workspace = Workspace::new(files);
+        workspace.set_guid_source(DesktopGuidSource { counter: 1 << 32 });
         let producer_digest = express_producer::attach_producer_digest(&mut workspace);
         let version = version.into();
         let updater = RuntimeUpdater::for_runtime(&version);

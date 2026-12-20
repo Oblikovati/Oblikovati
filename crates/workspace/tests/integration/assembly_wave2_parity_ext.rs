@@ -2,26 +2,14 @@
 //! Regression tests verifying 80/80 `METHOD_ASSEMBLY_*` wire endpoints are exposed by
 //! `WorkspaceHost::supported_methods()` and execute end to end (#4302).
 
-use super::seq_guids::SeqGuids;
-use oblikovati_api::{client::Caller, wire::*};
+use super::{
+    host_caller::{call, call_err},
+    seq_guids::SeqGuids,
+};
+use oblikovati_api::wire::*;
 use oblikovati_storage::MemoryDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
-use serde_json::{Value, json};
-
-fn call(host: &dyn Caller, method: &str, payload: Value) -> Value {
-    let raw = serde_json::to_vec(&payload).expect("encode");
-    let reply = host
-        .call(method, &raw)
-        .unwrap_or_else(|e| panic!("{method} failed: {e}"));
-    serde_json::from_slice(&reply).expect("decode")
-}
-
-fn call_err(host: &dyn Caller, method: &str, payload: Value) -> String {
-    let raw = serde_json::to_vec(&payload).expect("encode");
-    host.call(method, &raw)
-        .expect_err("expected error")
-        .to_string()
-}
+use serde_json::json;
 
 const ALL_80_ASSEMBLY_METHODS: [&str; 80] = [
     METHOD_ASSEMBLY_OCCURRENCES,

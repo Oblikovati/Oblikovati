@@ -103,16 +103,21 @@ fn assembly_place_panel_commit_relinks_document_references() {
     assert!(doc.occurrences()[0].grounded);
 }
 
-fn save_part(
+fn ws_with_guids() -> (Workspace<MemoryDocumentFiles>, SeqGuids) {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    ws.set_guid_source(SeqGuids::default());
+    (ws, SeqGuids::default())
+}
+
+fn save_doc(
     ws: &mut Workspace<MemoryDocumentFiles>,
     guids: &mut SeqGuids,
-    name: &str,
+    kind: DocumentKind,
     path: &str,
     close: bool,
 ) -> DocumentId {
-    let id = ws
-        .create_document(DocumentKind::Part, name, "0.170.0", guids)
-        .unwrap();
+    let name = Path::new(path).file_stem().unwrap().to_str().unwrap();
+    let id = ws.create_document(kind, name, "0.170.0", guids).unwrap();
     ws.save_document_as(id, Path::new(path), "0.170.0", guids)
         .unwrap();
     if close {
@@ -121,66 +126,125 @@ fn save_part(
     id
 }
 
+fn new_asm(ws: &mut Workspace<MemoryDocumentFiles>, guids: &mut SeqGuids) -> DocumentId {
+    ws.create_document(DocumentKind::Assembly, "TopAsm", "0.170.0", guids)
+        .unwrap()
+}
+
 fn path_values(key: &str, path: &str) -> BTreeMap<String, PanelValue> {
     BTreeMap::from([(key.into(), PanelValue::Text(path.into()))])
 }
 
-#[test]
-fn assembly_place_opens_saved_component_file_path_and_keeps_assembly_active() {
-    let mut ws = Workspace::new(MemoryDocumentFiles::default());
-    let mut guids = SeqGuids::default();
-    save_part(&mut ws, &mut guids, "PartA", "/mem/part_a.opd", true);
-    let asm = ws
-        .create_document(DocumentKind::Assembly, "TopAsm", "0.170.0", &mut guids)
+fn place_path(ws: &mut Workspace<MemoryDocumentFiles>, path: &str) {
+    let vals = path_values("component_path", path);
+    ws.commit_assembly_panel_values("Assembly.Place", &vals)
         .unwrap();
-    let place = path_values("component_path", "/mem/part_a.opd");
-    ws.commit_assembly_panel_values("Assembly.Place", &place)
+}
+
+fn replace_occ_path(ws: &mut Workspace<MemoryDocumentFiles>, asm: DocumentId, path: &str) {
+    let mut rep = path_values("replacement_path", path);
+    let occ = first_occ_id(ws, asm).to_string();
+    rep.insert("occurrence".into(), PanelValue::Selection(vec![occ]));
+    ws.commit_assembly_panel_values("Assembly.Replace", &rep)
         .unwrap();
-    assert_eq!(ws.active_document_id(), Some(asm));
+}
+
+fn first_component(ws: &Workspace<MemoryDocumentFiles>, asm: DocumentId) -> String {
     let doc = ws.document(asm).unwrap().as_assembly().unwrap().document();
-    assert_eq!(doc.occurrences().len(), 1);
+    doc.occurrences()[0].component.clone()
+}
+
+#[test]
+fn assembly_place_opens_evaluates_and_persists_durable_part_path() {
+    let (mut ws, mut guids) = ws_with_guids();
+    save_doc(&mut ws, &mut guids, DocumentKind::Part, "/mem/a.opd", true);
+    let asm = new_asm(&mut ws, &mut guids);
+    place_path(&mut ws, "/mem/a.opd");
+    assert_eq!(ws.active_document_id(), Some(asm));
+    assert_eq!(first_component(&ws, asm), "/mem/a.opd");
+    assert_eq!(ws.evaluate_assembly(asm).unwrap().occurrences().len(), 1);
 }
 
 #[test]
 fn assembly_replace_resolves_open_component_file_path_and_relinks() {
-    let mut ws = Workspace::new(MemoryDocumentFiles::default());
-    let mut guids = SeqGuids::default();
-    save_part(&mut ws, &mut guids, "PartA", "/mem/part_a.opd", true);
-    let open_b = save_part(&mut ws, &mut guids, "PartB", "/mem/part_b.opd", false);
-    let asm = ws
-        .create_document(DocumentKind::Assembly, "TopAsm", "0.170.0", &mut guids)
-        .unwrap();
-    ws.commit_assembly_panel_values(
-        "Assembly.Place",
-        &path_values("component_path", "/mem/part_a.opd"),
-    )
-    .unwrap();
-    let mut replace = path_values("replacement_path", "/mem/part_b.opd");
-    replace.insert(
-        "occurrence".into(),
-        PanelValue::Selection(vec![first_occ_id(&ws, asm).to_string()]),
-    );
-    ws.commit_assembly_panel_values("Assembly.Replace", &replace)
-        .unwrap();
-    let doc = ws.document(asm).unwrap().as_assembly().unwrap().document();
-    assert_eq!(
-        doc.occurrences()[0].component,
-        format!("doc:{}", open_b.raw())
-    );
+    let (mut ws, mut guids) = ws_with_guids();
+    save_doc(&mut ws, &mut guids, DocumentKind::Part, "/mem/a.opd", true);
+    let open_b = save_doc(&mut ws, &mut guids, DocumentKind::Part, "/mem/b.opd", false);
+    let asm = new_asm(&mut ws, &mut guids);
+    place_path(&mut ws, "/mem/a.opd");
+    replace_occ_path(&mut ws, asm, "/mem/b.opd");
+    assert_eq!(first_component(&ws, asm), "/mem/b.opd");
     assert!(has_dep(&ws, open_b, asm));
+    assert_eq!(ws.evaluate_assembly(asm).unwrap().occurrences().len(), 1);
 }
 
 #[test]
-fn command_repl_place_accepts_component_file_path_and_commits() {
-    let mut ws = Workspace::new(MemoryDocumentFiles::default());
-    let mut guids = SeqGuids::default();
-    save_part(&mut ws, &mut guids, "Bracket", "/mem/bracket.opd", true);
-    let asm = ws
-        .create_document(DocumentKind::Assembly, "ReplAsm", "0.170.0", &mut guids)
-        .unwrap();
-    let res = ws.submit_command_line("PLACE /mem/bracket.opd DONE");
-    assert!(res.error.is_empty(), "unexpected error: {}", res.error);
+fn assembly_place_evaluates_unloaded_sub_assembly_and_resolves_relative_path() {
+    let (mut ws, mut guids) = ws_with_guids();
+    save_doc(
+        &mut ws,
+        &mut guids,
+        DocumentKind::Part,
+        "/proj/leaf.opd",
+        true,
+    );
+    let sub = save_asm(&mut ws, &mut guids, "/proj/sub.oad");
+    place_path(&mut ws, "leaf.opd");
+    ws.save_document(sub, "0.170.0", &mut guids).unwrap();
+    ws.close_document(sub, false).unwrap();
+    let top = save_asm(&mut ws, &mut guids, "/proj/top.oad");
+    place_path(&mut ws, "sub.oad");
+    assert_eq!(ws.evaluate_assembly(top).unwrap().occurrences().len(), 1);
+}
+
+fn assert_place_err(ws: &mut Workspace<MemoryDocumentFiles>, bad: &str) {
+    let vals = path_values("component_path", bad);
+    assert!(
+        ws.commit_assembly_panel_values("Assembly.Place", &vals)
+            .is_err(),
+        "expected err for {bad:?}"
+    );
+}
+
+#[test]
+fn assembly_place_rejects_empty_zero_missing_drawing_and_self_cycle() {
+    let (mut ws, mut guids) = ws_with_guids();
+    save_doc(
+        &mut ws,
+        &mut guids,
+        DocumentKind::Drawing,
+        "/mem/s.odw",
+        true,
+    );
+    let asm = save_asm(&mut ws, &mut guids, "/mem/t.oad");
+    for bad in ["", "0", "/mem/missing.opd", "/mem/s.odw", "/mem/t.oad"] {
+        assert_place_err(&mut ws, bad);
+    }
+    assert_place_err(&mut ws, &asm.raw().to_string());
     assert_eq!(ws.active_document_id(), Some(asm));
+}
+
+fn save_asm(
+    ws: &mut Workspace<MemoryDocumentFiles>,
+    guids: &mut SeqGuids,
+    path: &str,
+) -> DocumentId {
+    save_doc(ws, guids, DocumentKind::Assembly, path, false)
+}
+
+#[test]
+fn command_repl_place_ground_and_replace_accept_paths_and_commit() {
+    let (mut ws, mut guids) = ws_with_guids();
+    save_doc(&mut ws, &mut guids, DocumentKind::Part, "/mem/a.opd", true);
+    save_doc(&mut ws, &mut guids, DocumentKind::Part, "/mem/b.opd", true);
+    let asm = new_asm(&mut ws, &mut guids);
+    assert!(
+        ws.submit_command_line("PLACE /mem/a.opd GROUND DONE")
+            .error
+            .is_empty()
+    );
+    let cmd = format!("REPLACE {} /mem/b.opd DONE", first_occ_id(&ws, asm));
+    assert!(ws.submit_command_line(&cmd).error.is_empty());
     let doc = ws.document(asm).unwrap().as_assembly().unwrap().document();
-    assert_eq!(doc.occurrences().len(), 1);
+    assert!(doc.occurrences()[0].grounded && doc.occurrences()[0].component == "/mem/b.opd");
 }

@@ -15,6 +15,8 @@ mod wire_dimensions_ext;
 mod wire_dimensions_ext_tests;
 mod wire_dimensions_fmt;
 mod wire_dxf;
+#[cfg(test)]
+mod wire_dxf_tests;
 mod wire_sheet_formats;
 mod wire_sheets;
 mod wire_view_geom;

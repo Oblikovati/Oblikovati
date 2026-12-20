@@ -124,6 +124,21 @@ fn parse_a11y_tree_json_normalizes_macos_ax_static_text_and_status_payloads() {
     );
 }
 
+fn paint_rect_outline(
+    img: &mut crate::steps::drawing::frame_probe::RgbaImage,
+    [x0, y0, x1, y1]: [usize; 4],
+) {
+    let w = img.width as usize;
+    for x in x0..=x1 {
+        img.pixels[(y0 * w + x) * 4..][..3].copy_from_slice(&[20, 20, 20]);
+        img.pixels[(y1 * w + x) * 4..][..3].copy_from_slice(&[20, 20, 20]);
+    }
+    for y in y0..=y1 {
+        img.pixels[(y * w + x0) * 4..][..3].copy_from_slice(&[20, 20, 20]);
+        img.pixels[(y * w + x1) * 4..][..3].copy_from_slice(&[20, 20, 20]);
+    }
+}
+
 #[test]
 fn has_rectangular_frame_distinguishes_framed_and_unframed_labels() {
     use crate::steps::drawing::frame_probe::{RgbaImage, has_rectangular_frame};
@@ -134,16 +149,7 @@ fn has_rectangular_frame_distinguishes_framed_and_unframed_labels() {
     };
     let rect = [20, 20, 30, 14];
     assert!(!has_rectangular_frame(&img, rect, 1.0));
-    for x in 16..=54 {
-        for y in [16usize, 38usize] {
-            img.pixels[(y * 80 + x) * 4..][..3].copy_from_slice(&[20, 20, 20]);
-        }
-    }
-    for y in 16..=38 {
-        for x in [16usize, 54usize] {
-            img.pixels[(y * 80 + x) * 4..][..3].copy_from_slice(&[20, 20, 20]);
-        }
-    }
+    paint_rect_outline(&mut img, [16, 16, 54, 38]);
     assert!(has_rectangular_frame(&img, rect, 1.0));
 }
 
@@ -162,4 +168,41 @@ fn client_bounds_from_nodes_excludes_titlebar_and_borders() {
         node("status bar", "Ready", [10, 744, 1280, 24]),
     ];
     assert_eq!(client_bounds_from_nodes(&nodes, None), [10, 48, 1280, 720]);
+}
+
+#[test]
+fn resolve_label_frame_rect_detects_2x_hidpi_scale_when_ribbon_is_prescaled() {
+    use crate::steps::drawing::frame_probe::{
+        RgbaImage, has_rectangular_frame, resolve_label_frame_rect,
+    };
+    let nodes = parse_a11y_tree_json(
+        r#"[
+            {"name":"Ribbon","role":"tool bar","bounds":[0,0,200,40]},
+            {"name":"Ready","role":"status bar","bounds":[0,140,200,20]},
+            {"name":"76.6","role":"static text","bounds":[40,60,60,28]}
+        ]"#,
+    )
+    .expect("parse 2x hidpi nodes");
+    let (rect, scale) =
+        resolve_label_frame_rect(&nodes, Some([0, 0, 200, 160]), "76.6", [200, 160]);
+    assert_eq!(rect, [40, 60, 60, 28]);
+    assert!((scale - 2.0).abs() < 0.01, "expected 2x scale, got {scale}");
+    let mut img = RgbaImage {
+        width: 200,
+        height: 160,
+        pixels: vec![245; 200 * 160 * 4],
+    };
+    paint_rect_outline(&mut img, [32, 52, 108, 96]);
+    assert!(has_rectangular_frame(&img, rect, scale));
+}
+
+#[test]
+fn retry_with_state_stops_when_ready_and_bounds_attempts() {
+    use crate::steps::drawing::canvas_coords::retry_with_state;
+    let mut count = 0usize;
+    assert!(retry_with_state(&mut count, 4, |n| *n += 1, |n| *n == 2));
+    assert_eq!(count, 2);
+    let mut misses = 0usize;
+    assert!(!retry_with_state(&mut misses, 4, |n| *n += 1, |_| false));
+    assert_eq!(misses, 4);
 }
