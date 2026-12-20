@@ -18,13 +18,10 @@ fn draw_recorded_text(
     }
 }
 
-pub(super) fn draw_formatted_text(
+fn formatted_text_layout(
     ui: &Ui,
-    list: &imgui::DrawListMut<'_>,
-    center: [f32; 2],
     formatted: &FormattedDrawingDimension,
-    color: [f32; 4],
-) {
+) -> ([f32; 2], f32, [f32; 2]) {
     let primary_size = ui.calc_text_size(&formatted.primary_text);
     let mut total_w = primary_size[0];
     let mut total_h = primary_size[1].max(14.0);
@@ -32,49 +29,70 @@ pub(super) fn draw_formatted_text(
     if let (Some(up), Some(lo)) = (&formatted.stacked_upper, &formatted.stacked_lower) {
         let up_s = ui.calc_text_size(up);
         let lo_s = ui.calc_text_size(lo);
-        stack_w = up_s[0].max(lo_s[0])
-            + if formatted.stacked_in_parens {
-                12.0
-            } else {
-                4.0
-            };
-        total_w += if formatted.primary_text.is_empty() {
-            stack_w
+        let pad_w = if formatted.stacked_in_parens {
+            12.0
         } else {
-            6.0 + stack_w
+            4.0
         };
+        stack_w = up_s[0].max(lo_s[0]) + pad_w;
+        total_w += stack_w
+            + if formatted.primary_text.is_empty() {
+                0.0
+            } else {
+                6.0
+            };
         total_h = total_h.max(up_s[1] + lo_s[1] + 2.0);
     }
-    let origin = [center[0] - total_w * 0.5, center[1] - total_h * 0.5];
-    let mut cursor_x = origin[0];
-    if !formatted.primary_text.is_empty() {
-        let text_min = [cursor_x, center[1] - primary_size[1] * 0.5];
-        // Black-box tests read the drawn dimension text (placed or live Edit Dimension preview)
-        // from AccessKit, not from a separate document query (#4301).
-        draw_recorded_text(ui, list, text_min, color, &formatted.primary_text);
-        cursor_x += primary_size[0] + 6.0;
+    (primary_size, stack_w, [total_w, total_h])
+}
+
+fn draw_stacked_text(
+    ui: &Ui,
+    list: &imgui::DrawListMut<'_>,
+    geom: [f32; 4],
+    formatted: &FormattedDrawingDimension,
+    color: [f32; 4],
+) {
+    let [mut cursor_x, origin_y, center_y, stack_w] = geom;
+    let (Some(up), Some(lo)) = (&formatted.stacked_upper, &formatted.stacked_lower) else {
+        return;
+    };
+    if formatted.stacked_in_parens {
+        draw_recorded_text(ui, list, [cursor_x, center_y - 7.0], color, "(");
+        cursor_x += 6.0;
     }
-    if let (Some(up), Some(lo)) = (&formatted.stacked_upper, &formatted.stacked_lower) {
-        if formatted.stacked_in_parens {
-            draw_recorded_text(ui, list, [cursor_x, center[1] - 7.0], color, "(");
-            cursor_x += 6.0;
-        }
-        draw_recorded_text(ui, list, [cursor_x, origin[1]], color, up);
-        let mid_y = center[1];
-        if formatted.stacked_divider {
-            list.add_line([cursor_x, mid_y], [cursor_x + stack_w - 4.0, mid_y], color)
-                .thickness(1.0)
-                .build();
-        }
-        draw_recorded_text(ui, list, [cursor_x, mid_y + 1.0], color, lo);
-        if formatted.stacked_in_parens {
-            let close_pos = [cursor_x + stack_w - 10.0, center[1] - 7.0];
-            draw_recorded_text(ui, list, close_pos, color, ")");
-        }
+    draw_recorded_text(ui, list, [cursor_x, origin_y], color, up);
+    if formatted.stacked_divider {
+        list.add_line(
+            [cursor_x, center_y],
+            [cursor_x + stack_w - 4.0, center_y],
+            color,
+        )
+        .thickness(1.0)
+        .build();
     }
+    draw_recorded_text(ui, list, [cursor_x, center_y + 1.0], color, lo);
+    if formatted.stacked_in_parens {
+        draw_recorded_text(
+            ui,
+            list,
+            [cursor_x + stack_w - 10.0, center_y - 7.0],
+            color,
+            ")",
+        );
+    }
+}
+
+fn draw_formatted_frame(
+    list: &imgui::DrawListMut<'_>,
+    origin: [f32; 2],
+    size: [f32; 2],
+    formatted: &FormattedDrawingDimension,
+    color: [f32; 4],
+) {
     let pad = 4.0;
     let box_min = [origin[0] - pad, origin[1] - pad];
-    let box_max = [origin[0] + total_w + pad, origin[1] + total_h + pad];
+    let box_max = [origin[0] + size[0] + pad, origin[1] + size[1] + pad];
     if formatted.basic_frame {
         list.add_rect(box_min, box_max, color)
             .thickness(1.25)
@@ -82,9 +100,9 @@ pub(super) fn draw_formatted_text(
     }
     match formatted.inspection_shape {
         DrawingInspectionShape::Rounded => {
-            let rounding = (box_max[1] - box_min[1]) * 0.5;
+            let r = (box_max[1] - box_min[1]) * 0.5;
             list.add_rect(box_min, box_max, color)
-                .rounding(rounding)
+                .rounding(r)
                 .thickness(1.4)
                 .build();
         }
@@ -95,6 +113,33 @@ pub(super) fn draw_formatted_text(
         }
         DrawingInspectionShape::None => {}
     }
+}
+
+pub(super) fn draw_formatted_text(
+    ui: &Ui,
+    list: &imgui::DrawListMut<'_>,
+    center: [f32; 2],
+    formatted: &FormattedDrawingDimension,
+    color: [f32; 4],
+) {
+    let (primary_size, stack_w, size) = formatted_text_layout(ui, formatted);
+    let origin = [center[0] - size[0] * 0.5, center[1] - size[1] * 0.5];
+    let mut cursor_x = origin[0];
+    if !formatted.primary_text.is_empty() {
+        let text_min = [cursor_x, center[1] - primary_size[1] * 0.5];
+        // Black-box tests read the drawn dimension text (placed or live Edit Dimension preview)
+        // from AccessKit, not from a separate document query (#4301).
+        draw_recorded_text(ui, list, text_min, color, &formatted.primary_text);
+        cursor_x += primary_size[0] + 6.0;
+    }
+    draw_stacked_text(
+        ui,
+        list,
+        [cursor_x, origin[1], center[1], stack_w],
+        formatted,
+        color,
+    );
+    draw_formatted_frame(list, origin, size, formatted, color);
 }
 
 pub(crate) fn resolve_arrow(
@@ -188,4 +233,52 @@ pub(crate) fn draw_grip(list: &imgui::DrawListMut<'_>, center: [f32; 2], color: 
     )
     .filled(true)
     .build();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::accessibility::{begin_frame_capture, finish_frame_capture};
+
+    fn run_in_imgui_frame(f: impl FnOnce(&Ui, &imgui::DrawListMut<'_>)) -> Vec<String> {
+        let _lease = crate::test_context::acquire();
+        let mut ctx = imgui::Context::create();
+        ctx.set_ini_filename(None);
+        ctx.io_mut().display_size = [640.0, 480.0];
+        ctx.fonts().build_rgba32_texture();
+        let guard = begin_frame_capture();
+        let ui = ctx.frame();
+        let list = ui.get_background_draw_list();
+        f(ui, &list);
+        finish_frame_capture(guard, [1.0, 1.0])
+            .into_iter()
+            .map(|w| w.label)
+            .collect()
+    }
+
+    #[test]
+    fn draw_recorded_text_skips_empty_and_records_non_empty_labels() {
+        let labels = run_in_imgui_frame(|ui, list| {
+            draw_recorded_text(ui, list, [10.0, 10.0], [1.0; 4], "");
+            draw_recorded_text(ui, list, [20.0, 20.0], [1.0; 4], "76.6");
+        });
+        assert_eq!(labels, ["76.6"]);
+    }
+
+    #[test]
+    fn draw_formatted_text_records_primary_and_parenthesized_stacked_labels() {
+        let formatted = FormattedDrawingDimension {
+            primary_text: "76.6 H7".into(),
+            stacked_upper: Some("+0.030".into()),
+            stacked_lower: Some("+0.000".into()),
+            stacked_in_parens: true,
+            stacked_divider: false,
+            basic_frame: true,
+            inspection_shape: DrawingInspectionShape::None,
+        };
+        let labels = run_in_imgui_frame(|ui, list| {
+            draw_formatted_text(ui, list, [200.0, 150.0], &formatted, [1.0; 4]);
+        });
+        assert_eq!(labels, ["76.6 H7", "(", "+0.030", "+0.000", ")"]);
+    }
 }

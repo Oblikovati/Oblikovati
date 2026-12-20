@@ -77,22 +77,61 @@ fn place_slice_requires_component_path_and_commits_without_viewport_pick() {
     assert!(matches!(tool.on_enter(), ToolStepOutcome::Committed { .. }));
 }
 
-#[test]
-fn command_repl_populates_place_spec_component_path_and_commits() {
+fn repl_with_slice(kind: AssemblyCommandKind) -> CommandRepl {
     let mut repl = CommandRepl::new(CommandCatalog::new());
-    let slice = AssemblyCommandSlice::new(AssemblyCommandKind::Place);
+    let slice = AssemblyCommandSlice::new(kind);
     let Surface::Provided(desc) = slice.command_descriptor() else {
         panic!("expected command descriptor");
     };
     repl.catalog_mut().register(desc).unwrap();
-    repl.register_tool_factory("Assembly.Place", || start_tool(AssemblyCommandKind::Place));
+    repl.register_tool_factory(kind.command_id(), move || start_tool(kind));
+    repl
+}
+
+#[test]
+fn command_repl_populates_place_spec_component_path_and_commits() {
+    let mut repl = repl_with_slice(AssemblyCommandKind::Place);
     let res = repl.submit(&SubmitCommandLineArgs {
-        line: "PLACE /mem/bracket.opd DONE".into(),
+        line: "PLACE /mem/bracket.opd GROUND DONE".into(),
     });
     assert!(res.error.is_empty(), "unexpected error: {}", res.error);
-    let committed = repl.take_pending_commit().expect("pending commit");
+    let values = repl.take_pending_commit().unwrap().commit_values();
     assert_eq!(
-        committed.commit_values().get("component_path"),
+        values.get("component_path"),
         Some(&PanelValue::Text("/mem/bracket.opd".into()))
     );
+    assert_eq!(values.get("grounded"), Some(&PanelValue::Toggle(true)));
+}
+
+#[test]
+fn command_repl_replace_fills_occurrence_selector_before_replacement_path() {
+    let mut repl = repl_with_slice(AssemblyCommandKind::Replace);
+    let res = repl.submit(&SubmitCommandLineArgs {
+        line: "REPLACE 1 /mem/b.opd DONE".into(),
+    });
+    assert!(res.error.is_empty(), "unexpected error: {}", res.error);
+    let values = repl.take_pending_commit().unwrap().commit_values();
+    assert_eq!(
+        values.get("occurrence"),
+        Some(&PanelValue::Selection(vec!["1".into()]))
+    );
+    assert_eq!(
+        values.get("replacement_path"),
+        Some(&PanelValue::Text("/mem/b.opd".into()))
+    );
+}
+
+#[test]
+fn command_repl_ground_off_updates_grounded_toggle_and_commits() {
+    let mut repl = repl_with_slice(AssemblyCommandKind::Ground);
+    let res = repl.submit(&SubmitCommandLineArgs {
+        line: "GROUND 1 OFF DONE".into(),
+    });
+    assert!(res.error.is_empty(), "unexpected error: {}", res.error);
+    let values = repl.take_pending_commit().unwrap().commit_values();
+    assert_eq!(
+        values.get("occurrence"),
+        Some(&PanelValue::Selection(vec!["1".into()]))
+    );
+    assert_eq!(values.get("grounded"), Some(&PanelValue::Toggle(false)));
 }

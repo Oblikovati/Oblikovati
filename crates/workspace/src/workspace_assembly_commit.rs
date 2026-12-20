@@ -1,23 +1,27 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Transactional `Workspace` commit handlers for all `Assembly.*` vertical command slices (#4302).
 
-use crate::{types::WorkspaceError, workspace::Workspace, workspace_state::WorkspaceState};
+use crate::{
+    types::WorkspaceError,
+    workspace::Workspace,
+    workspace_assembly_resolve::{raw_id_string, resolve_component_document},
+    workspace_state::WorkspaceState,
+};
 use oblikovati_api::{
     types::Matrix,
     wire::{
         GroundOccurrenceArgs, METHOD_ASSEMBLY_GROUND, METHOD_ASSEMBLY_OCCURRENCES,
-        METHOD_ASSEMBLY_OPTIONS_GET, METHOD_ASSEMBLY_OPTIONS_SET, METHOD_ASSEMBLY_PLACE,
-        METHOD_ASSEMBLY_PLACE_BY_DEFINITION, METHOD_ASSEMBLY_REMOVE, METHOD_ASSEMBLY_REPLACE,
-        METHOD_ASSEMBLY_SUPPRESS, METHOD_ASSEMBLY_TRANSFORM, OccurrenceResult,
-        PlaceByDefinitionArgs, PlaceOccurrenceArgs, RemoveOccurrenceArgs, ReplaceOccurrenceArgs,
+        METHOD_ASSEMBLY_OPTIONS_GET, METHOD_ASSEMBLY_OPTIONS_SET,
+        METHOD_ASSEMBLY_PLACE_BY_DEFINITION, METHOD_ASSEMBLY_REMOVE, METHOD_ASSEMBLY_SUPPRESS,
+        METHOD_ASSEMBLY_TRANSFORM, OccurrenceResult, PlaceByDefinitionArgs, RemoveOccurrenceArgs,
         SetAssemblyOptionsArgs, SuppressOccurrenceArgs, TransformOccurrenceArgs,
     },
 };
 use oblikovati_assembly::AssemblyCommandSlice;
 use oblikovati_command_core::PanelValue;
-use oblikovati_foundation::{DocumentId, SystemGuidSource};
+use oblikovati_foundation::DocumentId;
 use oblikovati_storage::DocumentFiles;
-use std::{collections::BTreeMap, path::Path};
+use std::collections::BTreeMap;
 
 impl<F: DocumentFiles> Workspace<F> {
     /// Commit declarative panel `values` for an `Assembly.*` command on the active assembly.
@@ -57,14 +61,25 @@ pub(super) fn commit_assembly_tool<F: DocumentFiles>(
 ) -> Result<String, WorkspaceError> {
     match command_id {
         "Assembly.Place" => commit_place(ws, doc_id, values),
-        "Assembly.PlaceByDefinition" => commit_place_by_def(&mut ws.state, doc_id, values),
-        "Assembly.Suppress" => commit_suppress(&mut ws.state, doc_id, values),
-        "Assembly.Remove" => commit_remove(&mut ws.state, doc_id, values),
         "Assembly.Replace" => commit_replace(ws, doc_id, values),
-        "Assembly.Ground" => commit_ground(&mut ws.state, doc_id, values),
-        "Assembly.Transform" => commit_transform(&mut ws.state, doc_id, values),
-        "Assembly.LoadFull" => commit_load_full(&mut ws.state, doc_id, values),
-        "Assembly.CreateSketch" => commit_create_sketch(&mut ws.state, doc_id),
+        _ => commit_state_only_assembly_tool(&mut ws.state, doc_id, command_id, values),
+    }
+}
+
+fn commit_state_only_assembly_tool(
+    state: &mut WorkspaceState,
+    doc_id: DocumentId,
+    command_id: &str,
+    values: &BTreeMap<String, PanelValue>,
+) -> Result<String, WorkspaceError> {
+    match command_id {
+        "Assembly.PlaceByDefinition" => commit_place_by_def(state, doc_id, values),
+        "Assembly.Suppress" => commit_suppress(state, doc_id, values),
+        "Assembly.Remove" => commit_remove(state, doc_id, values),
+        "Assembly.Ground" => commit_ground(state, doc_id, values),
+        "Assembly.Transform" => commit_transform(state, doc_id, values),
+        "Assembly.LoadFull" => commit_load_full(state, doc_id, values),
+        "Assembly.CreateSketch" => commit_create_sketch(state, doc_id),
         other => Err(WorkspaceError::Invalid(format!(
             "commit_assembly_tool: unsupported assembly command {other:?}, expected Assembly.*"
         ))),
@@ -77,18 +92,17 @@ fn commit_place<F: DocumentFiles>(
     values: &BTreeMap<String, PanelValue>,
 ) -> Result<String, WorkspaceError> {
     const KEYS: &[&str] = &["component", "target", "component_path"];
-    let document = resolve_component_document(ws, doc_id, values, KEYS, "Assembly.Place")?;
-    let req = PlaceOccurrenceArgs {
-        document,
-        name: format!("Component:{document}"),
-        transform: identity_matrix(),
-    };
-    let op = PlaceOp {
-        label: "Place Component",
-        method: METHOD_ASSEMBLY_PLACE,
-        grounded: bool_field(values, "grounded", false),
-    };
-    place_and_maybe_ground(&mut ws.state, doc_id, op, &req)?;
+    let comp = resolve_component_document(ws, doc_id, values, KEYS, "Assembly.Place")?;
+    let grounded = bool_field(values, "grounded", false);
+    let name = format!("{}:1", comp.display_name);
+    let _ = ws.state.edit_assembly(doc_id, "Place Component", |doc| {
+        let id = doc.place_occurrence(name, comp.reference, identity_matrix().cells.to_vec())?;
+        if grounded {
+            doc.set_occurrence_grounded(id, true)?;
+        }
+        Ok(id)
+    })?;
+    ws.state.relink_document_references(doc_id);
     Ok("Placed component".into())
 }
 
@@ -189,10 +203,11 @@ fn commit_replace<F: DocumentFiles>(
 ) -> Result<String, WorkspaceError> {
     const KEYS: &[&str] = &["replacement_path", "replacement", "component", "target"];
     let id = parse_id_field(values, &["occurrence"], "Assembly.Replace")?;
-    let document = resolve_component_document(ws, doc_id, values, KEYS, "Assembly.Replace")?;
-    let args = ReplaceOccurrenceArgs { id, document };
-    let label = "Replace Component";
-    dispatch_assembly_edit(&mut ws.state, doc_id, label, METHOD_ASSEMBLY_REPLACE, &args)?;
+    let comp = resolve_component_document(ws, doc_id, values, KEYS, "Assembly.Replace")?;
+    let _ = ws.state.edit_assembly(doc_id, "Replace Component", |doc| {
+        doc.replace_occurrence(id, comp.reference)
+    })?;
+    ws.state.relink_document_references(doc_id);
     Ok(format!("Replaced occurrence {id}"))
 }
 
@@ -292,83 +307,6 @@ fn identity_matrix() -> Matrix {
     }
 }
 
-fn resolve_component_document<F: DocumentFiles>(
-    ws: &mut Workspace<F>,
-    active_asm: DocumentId,
-    values: &BTreeMap<String, PanelValue>,
-    keys: &[&str],
-    context: &str,
-) -> Result<u64, WorkspaceError> {
-    let raw = first_raw_string(values, keys);
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return Err(expected_doc_or_path(context, &raw));
-    }
-    if let Some(parsed) = try_parse_doc_id(trimmed, context, &raw) {
-        return parsed;
-    }
-    open_or_reuse_component_path(ws, active_asm, Path::new(trimmed), context)
-}
-
-fn first_raw_string(values: &BTreeMap<String, PanelValue>, keys: &[&str]) -> String {
-    keys.iter()
-        .find_map(|k| raw_id_string(values.get(*k)))
-        .unwrap_or_default()
-}
-
-fn expected_doc_or_path(context: &str, raw: &str) -> WorkspaceError {
-    WorkspaceError::Invalid(format!(
-        "{context}: expected numeric document id (> 0) or component file path, got {raw:?}"
-    ))
-}
-
-fn try_parse_doc_id(
-    trimmed: &str,
-    context: &str,
-    raw: &str,
-) -> Option<Result<u64, WorkspaceError>> {
-    let token = trimmed
-        .trim_start_matches("doc:")
-        .trim_start_matches("occ:");
-    let id = token.parse::<u64>().ok()?;
-    if id > 0 {
-        return Some(Ok(id));
-    }
-    Some(Err(expected_doc_or_path(context, raw)))
-}
-
-fn open_or_reuse_component_path<F: DocumentFiles>(
-    ws: &mut Workspace<F>,
-    active_asm: DocumentId,
-    path: &Path,
-    context: &str,
-) -> Result<u64, WorkspaceError> {
-    if let Some(id) = find_open_doc_by_path(ws, path) {
-        return Ok(id.raw());
-    }
-    let opened = ws
-        .open_document(path, env!("CARGO_PKG_VERSION"), &mut SystemGuidSource)
-        .map_err(|err| {
-            WorkspaceError::Invalid(format!(
-                "{context}: failed to open component path {path:?} (expected numeric id or readable file path): {err}"
-            ))
-        })?;
-    ws.set_active_document(active_asm)?;
-    Ok(opened.raw())
-}
-
-fn find_open_doc_by_path<F: DocumentFiles>(
-    ws: &mut Workspace<F>,
-    path: &Path,
-) -> Option<DocumentId> {
-    let canonical = ws.files.canonical_path(path).ok();
-    ws.documents().iter().find_map(|(&id, doc)| {
-        let open_path = doc.path()?;
-        let matches = open_path == path || canonical.as_deref() == Some(open_path);
-        matches.then_some(id)
-    })
-}
-
 fn parse_id_field(
     values: &BTreeMap<String, PanelValue>,
     keys: &[&str],
@@ -381,18 +319,12 @@ fn parse_id_field(
     let trimmed = raw
         .trim()
         .trim_start_matches("doc:")
-        .trim_start_matches("occ:");
-    trimmed.parse::<u64>().map_err(|_| {
+        .trim_start_matches("occ:")
+        .trim_start_matches("value:");
+    let parsed = trimmed.parse::<u64>().ok().filter(|&v| v > 0);
+    parsed.ok_or_else(|| {
         WorkspaceError::Invalid(format!("{context}: expected numeric id (> 0), got {raw:?}"))
     })
-}
-
-fn raw_id_string(val: Option<&PanelValue>) -> Option<String> {
-    match val? {
-        PanelValue::Text(s) | PanelValue::Expression(s) | PanelValue::Choice(s) => Some(s.clone()),
-        PanelValue::Selection(items) => items.first().cloned(),
-        PanelValue::Toggle(_) | PanelValue::Quantity(_) => None,
-    }
 }
 
 fn bool_field(values: &BTreeMap<String, PanelValue>, key: &str, default: bool) -> bool {

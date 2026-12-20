@@ -60,6 +60,28 @@ fn expected_tree_kind(add_kind: &str) -> &'static str {
     }
 }
 
+pub(super) fn validate_existing_feature_kind(
+    name: &str,
+    add_kind: &str,
+    tree_kind: &str,
+    recorded_add_kind: Option<&str>,
+) -> Result<(), String> {
+    if let Some(recorded) = recorded_add_kind
+        && recorded != add_kind
+    {
+        return Err(format!(
+            "feature {name:?} was authored as {recorded:?}, expected {add_kind:?}"
+        ));
+    }
+    let expected = expected_tree_kind(add_kind);
+    if tree_kind == add_kind || tree_kind == expected {
+        return Ok(());
+    }
+    Err(format!(
+        "feature {name:?} already exists with kind {tree_kind:?}, expected {add_kind:?} ({expected:?})"
+    ))
+}
+
 fn ensure_named_feature(world: &mut BddWorld, kind: &str, payload: serde_json::Value, name: &str) {
     ensure_part_doc(world);
     let trimmed = name.trim();
@@ -68,12 +90,14 @@ fn ensure_named_feature(world: &mut BddWorld, kind: &str, payload: serde_json::V
             .into_iter()
             .find(|f| f.name == trimmed)
     {
-        let expected = expected_tree_kind(kind);
-        assert!(
-            existing.kind == kind || existing.kind == expected,
-            "feature {trimmed:?} already exists with kind {:?}, expected {kind:?} ({expected:?})",
-            existing.kind
-        );
+        let recorded = world
+            .part
+            .named_feature_kinds
+            .get(trimmed)
+            .map(String::as_str);
+        if let Err(msg) = validate_existing_feature_kind(trimmed, kind, &existing.kind, recorded) {
+            panic!("{msg}");
+        }
         return;
     }
     shared::add_named_feature(world, kind, payload, name);

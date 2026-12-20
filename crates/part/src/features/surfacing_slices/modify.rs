@@ -7,7 +7,8 @@ use super::{
     edits_ext::hydrate_single_scalar,
     edits_modify::{
         align_edit, align_scalars, extend_edit, extend_scalars, fair_edit, fair_scalars,
-        fillet_edit, fillet_scalars, rebuild_edit, rebuild_scalars, trim_edit, trim_scalars,
+        fillet_edit, fillet_scalars, rebuild_edit, rebuild_scalars, stitch_edit, stitch_scalars,
+        trim_edit, trim_scalars,
     },
     surfacing_slice_spec,
 };
@@ -320,4 +321,62 @@ pub(crate) const FAIR_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfaci
     hydrate_edit: hydrate_fair,
     scalars: fair_scalars,
     apply_edit: fair_edit,
+});
+
+const STITCH_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
+    id: "stitch_settings",
+    title: "Stitch",
+    collapsed: false,
+    fields: &[
+        FieldBlueprint::Selector {
+            id: "surfaces",
+            label: "Surfaces",
+            kind: SelectorKind::Body,
+            min_count: 1,
+            max_count: None,
+        },
+        FieldBlueprint::Quantity {
+            id: "tolerance",
+            label: "Tolerance",
+            dimension: Dimension::Length,
+            default_expr: "0.01 cm",
+        },
+        FieldBlueprint::Toggle {
+            id: "maintainAsSurface",
+            label: "Maintain as Surface",
+            default_checked: false,
+        },
+    ],
+}];
+
+fn hydrate_stitch(def: &PartFeatureDefinition, p: &ParameterSheet) -> InitialPanelValues {
+    let mut vals = hydrate_single_scalar("surfaces", "tolerance", "cm", stitch_scalars(def, p));
+    if let PartFeatureDefinition::Stitch(s) = def {
+        vals.insert(
+            "maintainAsSurface".into(),
+            PanelValue::Toggle(s.maintain_as_surface()),
+        );
+    }
+    vals
+}
+
+pub(crate) const STITCH_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
+    command_id: "Surface.Stitch",
+    label: "Stitch Surface",
+    tab: "Surface",
+    category: "Surface",
+    alias: "SURFSTITCH",
+    primary_word: "SURFSTITCH",
+    aliases: &["STITCH"],
+    syntax: "SURFSTITCH (surfaces)",
+    prompt: "Select adjacent surface bodies to stitch",
+    options: &["MaintainAsSurface"],
+    button_style: LARGE_ICON_BUTTON,
+    min_picks: 1,
+    sections: STITCH_SECTIONS,
+    primary_quantity_id: Some("tolerance"),
+    require_positive_primary: true,
+    hydrate_edit: hydrate_stitch,
+    scalars: stitch_scalars,
+    apply_edit: stitch_edit,
 });

@@ -71,6 +71,12 @@ impl AssemblyInteractiveTool {
         self.continue_with("Recorded assembly selection")
     }
 
+    fn has_unsatisfied_selector(&self) -> bool {
+        self.all_fields()
+            .filter_map(selector_bounds)
+            .any(|(id, min, _)| self.selection_len(id) < min)
+    }
+
     fn set_primary_value(&mut self, value: f64) -> ToolStepOutcome {
         if !value.is_finite() {
             return ToolStepOutcome::Rejected {
@@ -79,10 +85,10 @@ impl AssemblyInteractiveTool {
         }
         let formatted = format!("{value}");
         if let Some(id) = self.spec.primary_quantity_id {
-            self.values
-                .insert(id.into(), PanelValue::Expression(formatted.clone()));
-            self.step_prompt = format!("{} ({id}={formatted})", self.spec.meta.prompt);
-            return self.continue_with(&format!("Updated {id} to {formatted}"));
+            return self.set_quantity_field(id, formatted);
+        }
+        if self.has_unsatisfied_selector() {
+            return self.record_pick(formatted);
         }
         if let Some(id) = self.next_required_text_id() {
             return self.set_text_field(id, formatted);
@@ -90,19 +96,62 @@ impl AssemblyInteractiveTool {
         self.record_pick(format!("value:{value}"))
     }
 
+    fn set_quantity_field(&mut self, id: &'static str, formatted: String) -> ToolStepOutcome {
+        self.values
+            .insert(id.into(), PanelValue::Expression(formatted.clone()));
+        self.step_prompt = format!("{} ({id}={formatted})", self.spec.meta.prompt);
+        self.continue_with(&format!("Updated {id} to {formatted}"))
+    }
+
     fn handle_keyword(&mut self, word: &str) -> ToolStepOutcome {
         if word.eq_ignore_ascii_case("DONE") || word.eq_ignore_ascii_case("OK") {
             return self.on_enter();
         }
         if let Some(opt) = self.find_option(word) {
-            self.step_prompt = format!("{} [{opt}]", self.spec.meta.prompt);
-            return self.continue_with(&format!("Selected option {opt}"));
+            return self.apply_option(opt);
+        }
+        if self.has_unsatisfied_selector() {
+            return self.handle_selector_keyword(word);
         }
         if let Some(id) = self.next_required_text_id() {
             return self.set_text_field(id, word.to_owned());
         }
         ToolStepOutcome::Rejected {
             reason: format!("unknown option {word:?} for {}", self.spec.meta.command_id),
+        }
+    }
+
+    fn handle_selector_keyword(&mut self, word: &str) -> ToolStepOutcome {
+        if word.starts_with("occ:") || word.starts_with("doc:") {
+            return self.record_pick(word.to_owned());
+        }
+        ToolStepOutcome::Rejected {
+            reason: format!(
+                "expected selection before option {word:?} for {}",
+                self.spec.meta.command_id
+            ),
+        }
+    }
+
+    fn apply_option(&mut self, opt: &'static str) -> ToolStepOutcome {
+        if opt.eq_ignore_ascii_case("GROUND") {
+            self.values
+                .insert("grounded".into(), PanelValue::Toggle(true));
+        } else if matches!(opt, "ON" | "OFF") {
+            self.apply_toggle_option(opt == "ON");
+        }
+        self.step_prompt = format!("{} [{opt}]", self.spec.meta.prompt);
+        self.continue_with(&format!("Selected option {opt}"))
+    }
+
+    fn apply_toggle_option(&mut self, enabled: bool) {
+        let key = match self.spec.meta.command_id {
+            "Assembly.Ground" => Some("grounded"),
+            "Assembly.Suppress" => Some("suppressed"),
+            _ => None,
+        };
+        if let Some(id) = key {
+            self.values.insert(id.into(), PanelValue::Toggle(enabled));
         }
     }
 

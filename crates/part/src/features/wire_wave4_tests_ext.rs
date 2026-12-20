@@ -149,3 +149,50 @@ fn assert_closed_sphere_loop_length_errors() {
     let err = crate::kernel::body_queries::face_outer_loop_length_cm(exp.current()).unwrap_err();
     assert!(err.contains("no measurable"), "got {err}");
 }
+
+#[test]
+fn face_normal_helpers_quote_offending_uv_and_reject_singular_normals() {
+    use super::wire_measure::{extract_closest_uv, unit_normal};
+    let e1 = extract_closest_uv("faceA", None).unwrap_err().to_string();
+    assert!(
+        e1.contains("faceA") && e1.contains("None") && e1.contains("[u, v]"),
+        "{e1}"
+    );
+    let e2 = extract_closest_uv("faceB", Some(&[1.0]))
+        .unwrap_err()
+        .to_string();
+    assert!(
+        e2.contains("faceB") && e2.contains("[1.0]") && e2.contains("[u, v]"),
+        "{e2}"
+    );
+    let e3 = extract_closest_uv("faceC", Some(&[f64::NAN, 0.5]))
+        .unwrap_err()
+        .to_string();
+    assert!(e3.contains("NaN") && e3.contains("[u, v]"), "{e3}");
+    let e4 = unit_normal("faceD", [0.0, 0.0, 0.0])
+        .unwrap_err()
+        .to_string();
+    assert!(
+        e4.contains("faceD") && e4.contains("[0.0, 0.0, 0.0]"),
+        "{e4}"
+    );
+    assert_eq!(
+        unit_normal("faceE", [0.0, 3.0, 4.0]).unwrap(),
+        [0.0, 0.6, 0.8]
+    );
+}
+
+#[test]
+fn dihedral_angle_rejects_single_face_sheet_edge_with_incident_count() {
+    let mut doc = PartDocument::new(DocumentId::new(2).unwrap(), "SheetEdge");
+    let mut eval = PartEvaluationService::new();
+    let plane = json!({
+        "kind": featureargs::KIND_FREEFORM_PLANE,
+        "args": { "sizeX": "4 cm", "sizeY": "4 cm" }
+    });
+    let _ = call_part(&mut doc, &mut eval, METHOD_FEATURES_ADD, plane);
+    let refs = call_part(&mut doc, &mut eval, METHOD_MODEL_REFERENCE_KEYS, json!({}));
+    let edge_key = refs["bodies"][0]["edges"][0]["key"].as_str().unwrap();
+    let req = json!({ "bodyIndex": 0, "type": "angle", "keyA": edge_key });
+    assert_measure_err(&mut doc, &mut eval, req, "1 incident face(s)");
+}

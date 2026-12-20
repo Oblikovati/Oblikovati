@@ -7,9 +7,9 @@ use super::{
     assembly_constraint_requests::constraint_request,
     assembly_panels_helpers::{
         build_pattern_args, first_pick_occurrence, identity_matrix, joint_method_for_choice,
-        parse_numeric_id, picked_occurrence_ids, remove_style_for_min_volume,
-        shrinkwrap_envelope_style, simplify_envelope_style, spec_choice, spec_scalar_cm,
-        spec_scalar_deg, spec_scalar_raw, spec_text, spec_toggle, two_geom_refs,
+        picked_occurrence_ids, remove_style_for_min_volume, shrinkwrap_envelope_style,
+        simplify_envelope_style, spec_choice, spec_scalar_cm, spec_scalar_deg, spec_scalar_raw,
+        spec_text, spec_toggle, two_geom_refs,
     },
 };
 use oblikovati_api::{
@@ -18,9 +18,9 @@ use oblikovati_api::{
         AddJointArgs, AddVirtualArgs, AssemblyOptionsResult, BOMViewArgs, CopyComponentsArgs,
         METHOD_ASSEMBLY_ADD_VIRTUAL, METHOD_ASSEMBLY_BOM_VIEW, METHOD_ASSEMBLY_COPY,
         METHOD_ASSEMBLY_MIRROR, METHOD_ASSEMBLY_OPTIONS_GET, METHOD_ASSEMBLY_OPTIONS_SET,
-        METHOD_ASSEMBLY_PATTERN_CREATE, METHOD_ASSEMBLY_REPLACE, METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
-        METHOD_ASSEMBLY_TRANSFORM, MirrorComponentsArgs, ReplaceOccurrenceArgs,
-        SetAssemblyOptionsArgs, ShrinkwrapCreateArgs, TransformOccurrenceArgs,
+        METHOD_ASSEMBLY_PATTERN_CREATE, METHOD_ASSEMBLY_SHRINKWRAP_CREATE,
+        METHOD_ASSEMBLY_TRANSFORM, MirrorComponentsArgs, SetAssemblyOptionsArgs,
+        ShrinkwrapCreateArgs, TransformOccurrenceArgs,
     },
 };
 use oblikovati_command_core::{PanelValue, PropertyPanelSpec};
@@ -221,12 +221,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         picks: &[(u64, String)],
     ) -> Result<String, String> {
         let id = first_pick_occurrence(picks, "Replace Component")?;
-        let document = parse_numeric_id(&spec_text(spec, "replacement"), "Replace Component")?;
-        self.send_ok(
-            METHOD_ASSEMBLY_REPLACE,
-            &ReplaceOccurrenceArgs { id, document },
-            "Replaced component",
-        )
+        let mut values = BTreeMap::new();
+        values.insert(
+            "occurrence".into(),
+            PanelValue::Selection(vec![id.to_string()]),
+        );
+        values.insert(
+            "replacement".into(),
+            PanelValue::Text(spec_text(spec, "replacement")),
+        );
+        self.workspace
+            .commit_assembly_panel_values("Assembly.Replace", &values)
+            .map_err(|e| e.to_string())
     }
 
     fn commit_panel_shrinkwrap(&mut self, spec: &PropertyPanelSpec) -> Result<String, String> {

@@ -74,6 +74,7 @@ impl PartFixture {
             PartFeatureKind::FreeformQuadBall => "6.0",
             PartFeatureKind::ConvertToBaseFeature => "2",
             PartFeatureKind::Mesh => "1",
+            PartFeatureKind::Stitch => "0.05",
             other => panic!("unexpected non-surfacing kind {other:?}"),
         });
     }
@@ -118,6 +119,7 @@ impl PartFixture {
                 path: SAMPLE_ASCII_STL.into(),
                 solid: false,
             }),
+            PartFeatureKind::Stitch => self.create_stitch(),
             other => panic!("unexpected non-surfacing kind {other:?}"),
         }
     }
@@ -431,6 +433,20 @@ impl PartFixture {
             body_index: None,
             name: "BakedPatch1".into(),
         })
+    }
+
+    fn create_stitch(&mut self) -> u64 {
+        let plane = FreeformPlane {
+            size_x: "4 cm".into(),
+            size_y: "4 cm".into(),
+            level: 1,
+        };
+        let _ = self.add_dto(&plane);
+        let _ = self.add_dto(&plane);
+        self.add_feature(
+            featureargs::KIND_STITCH,
+            serde_json::json!({ "tolerance": "0.01 cm", "maintainAsSurface": true }),
+        )
     }
 }
 

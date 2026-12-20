@@ -159,10 +159,11 @@ pub enum PartFeatureKind {
     FreeformQuadBall,
     ConvertToBaseFeature,
     Mesh,
+    Stitch,
 }
 
 impl PartFeatureKind {
-    /// Complete ordered catalog of all 55 Part feature, Datum, and Surfacing constructor variants.
+    /// Complete ordered catalog of all 56 Part feature, Datum, and Surfacing constructor variants.
     pub const ALL: &'static [Self] = &[
         Self::Extrude,
         Self::Revolve,
@@ -219,6 +220,7 @@ impl PartFeatureKind {
         Self::FreeformQuadBall,
         Self::ConvertToBaseFeature,
         Self::Mesh,
+        Self::Stitch,
     ];
 
     /// Resolve the canonical command ID (e.g. `"Create.Extrude"`, `"WorkPlane.Offset"`).
