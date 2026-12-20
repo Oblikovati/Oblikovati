@@ -19,6 +19,37 @@ impl UnitsOfMeasure {
         let unit = registry::lookup(suffix)?;
         Ok(self.to_working(value, unit.dimension, unit.factor))
     }
+
+    /// Parse a finite literal in `dim`, returning `fallback` when `raw` is blank.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::{Dimension, UnitsOfMeasure};
+    /// let units = UnitsOfMeasure::default();
+    /// assert!((units.parse_working_or("25 mm", Dimension::Length, 1.0).unwrap() - 2.5).abs() < 1e-12);
+    /// ```
+    pub fn parse_working_or(
+        &self,
+        raw: &str,
+        dim: Dimension,
+        fallback: f64,
+    ) -> Result<f64, UnitError> {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            return Ok(fallback);
+        }
+        let q = self.parse(trimmed, dim)?;
+        if q.dimension != dim {
+            return Err(UnitError::WrongCategory {
+                name: trimmed.to_owned(),
+                expected: dim,
+            });
+        }
+        if !q.value.is_finite() {
+            return Err(UnitError::InvalidNumber(trimmed.to_owned()));
+        }
+        Ok(q.value)
+    }
 }
 
 fn split_literal(input: &str) -> (&str, &str) {

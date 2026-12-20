@@ -424,49 +424,27 @@ pub(super) fn parse_length_cm(
     units: &UnitsOfMeasure,
     fallback: f64,
 ) -> Result<f64, Error> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return Ok(fallback);
-    }
-    // A bare number is in the document's preferred length unit; the foundation unit
-    // registry is the one owner of suffix parsing (PR #4374 review: no local unit tables).
-    parse_working_quantity(units, trimmed, Dimension::Length).map_err(|e| {
-        Error(format!(
-            "length {trimmed:?}: expected number with optional length unit (mm/cm/m/in): {e}"
-        ))
-    })
+    units
+        .parse_working_or(raw, Dimension::Length, fallback)
+        .map_err(|e| {
+            Error(format!(
+                "length {raw:?}: expected finite number with optional length unit (mm/cm/m/in): {e}"
+            ))
+        })
 }
 
-/// Parse a unit literal into working units, refusing a suffix of another dimension.
-fn parse_working_quantity(
+pub(super) fn parse_angle_rad(
+    raw: &str,
     units: &UnitsOfMeasure,
-    literal: &str,
-    dimension: Dimension,
-) -> Result<f64, String> {
-    let quantity = units.parse(literal, dimension).map_err(|e| e.to_string())?;
-    if quantity.dimension != dimension {
-        return Err(format!(
-            "unit dimension {:?}: expected {dimension:?}",
-            quantity.dimension
-        ));
-    }
-    Ok(quantity.value)
-}
-
-pub(super) fn parse_angle_rad(raw: &str, fallback: f64) -> Result<f64, Error> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return Ok(fallback);
-    }
-    // A bare number is radians, the wire's working angle unit.
-    if let Ok(radians) = trimmed.parse::<f64>() {
-        return Ok(radians);
-    }
-    parse_working_quantity(&UnitsOfMeasure::default(), trimmed, Dimension::Angle).map_err(|e| {
-        Error(format!(
-            "angle {raw:?}: expected finite angle in deg or rad: {e}"
-        ))
-    })
+    fallback: f64,
+) -> Result<f64, Error> {
+    units
+        .parse_working_or(raw, Dimension::Angle, fallback)
+        .map_err(|e| {
+            Error(format!(
+                "angle {raw:?}: expected finite angle in deg or rad: {e}"
+            ))
+        })
 }
 
 pub(super) fn default_inference_scope() -> SketchInferenceScope {

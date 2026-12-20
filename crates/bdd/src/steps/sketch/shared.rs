@@ -2,7 +2,10 @@
 //! Deduplicated black-box wire RPC, fixture, and OS-input helpers shared across all
 //! 9 2D Sketch BDD step groups (#4306).
 
-use crate::{steps::shell::open_pinned_in_live_window, world::BddWorld};
+use crate::{
+    steps::shell::{open_document_wire, open_pinned_in_live_window},
+    world::BddWorld,
+};
 use oblikovati_api::{
     types::{FRONT_VIEW_ORIENTATION, RIGHT_VIEW_ORIENTATION, TOP_VIEW_ORIENTATION},
     wire::{
@@ -44,21 +47,22 @@ pub(super) fn open_fixture_on_sketch(world: &mut BddWorld, relative: &str, sketc
     idx
 }
 
-/// Open the pinned fixture, save it under `target_name` beside the working copy, and edit
-/// its first sketch; the reply's path must end in the requested name.
+/// Open the pinned fixture, save it under `target_name` beside the working copy, reopen
+/// that saved `.opd`, and edit its first sketch.
 pub(super) fn open_fixture_saved_as(world: &mut BddWorld, relative: &str, target_name: &str) {
     let doc = open_pinned_in_live_window(world, relative);
     world.sketch.active_sketch_index = None;
-    save_document_copy(world, doc, relative, target_name);
-    let idx = resolve_or_create_sketch(world);
-    edit_and_sync(world, idx);
-}
-
-fn save_document_copy(world: &mut BddWorld, doc: u64, relative: &str, target_name: &str) {
     let target = world
         .copy_pinned_fixture(relative)
         .expect("copy pinned fixture")
         .with_file_name(target_name);
+    save_document_copy(world, doc, &target, target_name);
+    let _ = open_document_wire(world, &target);
+    let idx = resolve_or_create_sketch(world);
+    edit_and_sync(world, idx);
+}
+
+fn save_document_copy(world: &mut BddWorld, doc: u64, target: &std::path::Path, target_name: &str) {
     let req = SaveDocumentAsArgs {
         document: doc,
         new_full_document_name: target.to_string_lossy().into_owned(),
