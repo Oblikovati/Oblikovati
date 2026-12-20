@@ -66,6 +66,9 @@ impl DrawingDimensionDefinition {
     }
 
     fn format_limits_stacked(&self, ctx: &ToleranceFormatCtx<'_>) -> FormattedDrawingDimension {
+        if self.effective_override().is_some() {
+            return plain_formatted(ctx.nominal.clone(), false, ctx.inspection_shape);
+        }
         let prec = ctx.prec;
         stacked_formatted(
             String::new(),
@@ -78,6 +81,9 @@ impl DrawingDimensionDefinition {
     }
 
     fn format_limits_linear(&self, ctx: &ToleranceFormatCtx<'_>) -> FormattedDrawingDimension {
+        if self.effective_override().is_some() {
+            return plain_formatted(ctx.nominal.clone(), false, ctx.inspection_shape);
+        }
         let prec = ctx.prec;
         plain_formatted(
             format!(

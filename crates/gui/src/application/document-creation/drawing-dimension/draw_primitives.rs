@@ -5,6 +5,19 @@ use oblikovati_model::drawing::{
     DrawingArrowheadStyle, DrawingDimensionStyle, DrawingInspectionShape, FormattedDrawingDimension,
 };
 
+fn draw_recorded_text(
+    ui: &Ui,
+    list: &imgui::DrawListMut<'_>,
+    min: [f32; 2],
+    color: [f32; 4],
+    text: &str,
+) {
+    list.add_text(min, color, text);
+    if !text.is_empty() {
+        crate::accessibility::record_drawn_text(text, min, ui.calc_text_size(text));
+    }
+}
+
 pub(super) fn draw_formatted_text(
     ui: &Ui,
     list: &imgui::DrawListMut<'_>,
@@ -36,35 +49,27 @@ pub(super) fn draw_formatted_text(
     let mut cursor_x = origin[0];
     if !formatted.primary_text.is_empty() {
         let text_min = [cursor_x, center[1] - primary_size[1] * 0.5];
-        list.add_text(text_min, color, &formatted.primary_text);
         // Black-box tests read the drawn dimension text (placed or live Edit Dimension preview)
         // from AccessKit, not from a separate document query (#4301).
-        crate::accessibility::record_drawn_text(&formatted.primary_text, text_min, primary_size);
+        draw_recorded_text(ui, list, text_min, color, &formatted.primary_text);
         cursor_x += primary_size[0] + 6.0;
     }
     if let (Some(up), Some(lo)) = (&formatted.stacked_upper, &formatted.stacked_lower) {
         if formatted.stacked_in_parens {
-            list.add_text([cursor_x, center[1] - 7.0], color, "(");
+            draw_recorded_text(ui, list, [cursor_x, center[1] - 7.0], color, "(");
             cursor_x += 6.0;
         }
-        let up_min = [cursor_x, origin[1]];
-        list.add_text(up_min, color, up);
-        if !up.is_empty() {
-            crate::accessibility::record_drawn_text(up, up_min, ui.calc_text_size(up));
-        }
+        draw_recorded_text(ui, list, [cursor_x, origin[1]], color, up);
         let mid_y = center[1];
         if formatted.stacked_divider {
             list.add_line([cursor_x, mid_y], [cursor_x + stack_w - 4.0, mid_y], color)
                 .thickness(1.0)
                 .build();
         }
-        let lo_min = [cursor_x, mid_y + 1.0];
-        list.add_text(lo_min, color, lo);
-        if !lo.is_empty() {
-            crate::accessibility::record_drawn_text(lo, lo_min, ui.calc_text_size(lo));
-        }
+        draw_recorded_text(ui, list, [cursor_x, mid_y + 1.0], color, lo);
         if formatted.stacked_in_parens {
-            list.add_text([cursor_x + stack_w - 10.0, center[1] - 7.0], color, ")");
+            let close_pos = [cursor_x + stack_w - 10.0, center[1] - 7.0];
+            draw_recorded_text(ui, list, close_pos, color, ")");
         }
     }
     let pad = 4.0;
