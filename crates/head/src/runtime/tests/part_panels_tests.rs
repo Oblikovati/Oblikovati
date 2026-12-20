@@ -85,7 +85,7 @@ fn viewport_clicks_populate_active_part_selectors_and_enable_ok() {
     assert!(rt.shell.property_panel_mut().trigger_ok().is_none());
     push_left_viewport_click(&mut rt, [640, 400]);
     push_left_viewport_click(&mut rt, [700, 420]);
-    let events = std::mem::take(&mut rt.pending_events);
+    let events = std::mem::take(&mut rt.flags.pending_events);
     let _ = rt.route_viewport_events(&events);
     let picks = rt.part_panel.picked_refs();
     assert_eq!(picks.len(), 2);
@@ -124,7 +124,7 @@ fn viewport_click_without_part_document_is_refused_not_fabricated() {
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
     rt.open_part_panel(PartPanelKind::Coil, ToolLaunchMode::Create);
     push_left_viewport_click(&mut rt, [640, 400]);
-    let events = std::mem::take(&mut rt.pending_events);
+    let events = std::mem::take(&mut rt.flags.pending_events);
     let _ = rt.route_viewport_events(&events);
     assert!(rt.part_panel.picked_refs().is_empty());
     assert!(
