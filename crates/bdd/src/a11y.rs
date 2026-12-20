@@ -287,11 +287,14 @@ function run(argv) {
   function walk(el, depth) {
     if (!el || depth > 12) return;
     var name = '', role = '', subrole = '', bounds = null;
-    try { name = String(el.name() || el.title() || ''); } catch (e) {}
     try { role = String(el.role() || ''); } catch (e) {}
     try { subrole = String(el.subrole() || ''); } catch (e) {}
     if (subrole === 'AXDialog' || subrole === 'AXApplicationStatus' || subrole === 'AXOutlineRow' || subrole === 'AXTabButton') {
       role = subrole;
+    }
+    try { name = String(el.name() || el.title() || ''); } catch (e) {}
+    if (!name && (role === 'AXStaticText' || role === 'AXApplicationStatus')) {
+      try { name = String(el.value() || ''); } catch (e) {}
     }
     try {
       var p = el.position(), s = el.size();
@@ -443,4 +446,15 @@ pub(crate) fn probe_scripts_present() -> (bool, bool, bool) {
         !MACOS_A11Y_PROBE_SCRIPT.is_empty()
             && !crate::a11y_macos::MACOS_NATIVE_AX_OBJC_SOURCE.is_empty(),
     )
+}
+
+#[cfg(test)]
+#[test]
+fn macos_a11y_probes_read_static_text_value_attribute() {
+    let objc = crate::a11y_macos::MACOS_NATIVE_AX_OBJC_SOURCE;
+    assert!(objc.contains("kAXValueAttribute") && objc.contains("AXStaticText"));
+    assert!(
+        MACOS_A11Y_PROBE_SCRIPT.contains("el.value()")
+            && MACOS_A11Y_PROBE_SCRIPT.contains("AXStaticText")
+    );
 }
