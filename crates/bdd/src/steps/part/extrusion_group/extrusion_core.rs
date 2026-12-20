@@ -6,9 +6,8 @@ use crate::{
         assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
         assert_widget_disabled, assert_widget_enabled, assert_widget_visible, cancel_part_panel,
         click_part_viewport_center, click_part_widget, ensure_live_part, ensure_live_sketch_rect,
-        ensure_live_solid_box, first_body_edge_lengths_mm, open_part_fixture, open_part_panel,
-        replace_part_field_text, select_first_body_face, tap_part_key, undo_part_wire,
-        verify_live_viewport,
+        first_body_edge_lengths_mm, open_part_fixture, open_part_panel, replace_part_field_text,
+        select_first_body_face, tap_part_key, undo_part_wire, verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -110,8 +109,10 @@ fn then_extrusion_reopens_for_sketch(world: &mut BddWorld) {
 
 #[given("Distance A 8 mm and zero taper")]
 fn given_eight_millimeter_preview(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
+    let _ = ensure_live_sketch_rect(world);
     open_part_panel(world, "Part.Extrude", "Extrude");
+    click_part_viewport_center(world);
+    replace_part_field_text(world, "Distance", "8 mm");
 }
 
 #[given(
@@ -120,6 +121,8 @@ fn given_eight_millimeter_preview(world: &mut BddWorld) {
 fn given_published_eight_millimeter_preview(world: &mut BddWorld) {
     open_part_fixture(world, "fixtures/cad/revolve/revolve-profile.opd");
     open_part_panel(world, "Part.Extrude", "Extrude");
+    click_part_viewport_center(world);
+    replace_part_field_text(world, "Distance", "8 mm");
 }
 
 #[when("OK is clicked then Undo then Redo")]
@@ -154,8 +157,9 @@ fn then_measure_two_extrusion_edges(world: &mut BddWorld) {
 
 #[given("a feature Properties panel has a valid preview in a disposable part")]
 fn given_start_extrusion(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
+    let _ = ensure_live_sketch_rect(world);
     open_part_panel(world, "Part.Extrude", "Extrude");
+    click_part_viewport_center(world);
 }
 
 #[when("the user clicks Apply and create new in the footer")]

@@ -454,7 +454,13 @@ fn macos_a11y_probes_read_static_text_value_attribute() {
     let objc = crate::a11y_macos::MACOS_NATIVE_AX_OBJC_SOURCE;
     assert!(objc.contains("kAXValueAttribute") && objc.contains("AXStaticText"));
     assert!(
+        objc.contains("@\"checked\"")
+            && objc.contains("AXCheckBox")
+            && objc.contains("AXRadioButton")
+    );
+    assert!(
         MACOS_A11Y_PROBE_SCRIPT.contains("el.value()")
             && MACOS_A11Y_PROBE_SCRIPT.contains("AXStaticText")
+            && MACOS_A11Y_PROBE_SCRIPT.contains("checked: checked")
     );
 }

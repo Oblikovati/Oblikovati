@@ -64,11 +64,27 @@ static void walk_ax(AXUIElementRef el, int depth, NSMutableArray *out) {
     }
     id en_obj = copy_ax_attr(el, kAXEnabledAttribute);
     BOOL enabled = [en_obj respondsToSelector:@selector(boolValue)] ? [en_obj boolValue] : YES;
+    BOOL checked = NO;
+    if ([role isEqualToString:@"AXCheckBox"] || [role isEqualToString:@"AXRadioButton"]) {
+        id val_obj = copy_ax_attr(el, kAXValueAttribute);
+        if ([val_obj isKindOfClass:[NSNumber class]]) {
+            checked = ([val_obj integerValue] == 1);
+        } else if ([val_obj isKindOfClass:[NSString class]]) {
+            checked = [(NSString *)val_obj isEqualToString:@"1"];
+        }
+    }
+    if (!checked) {
+        id sel_obj = copy_ax_attr(el, kAXSelectedAttribute);
+        if ([sel_obj respondsToSelector:@selector(boolValue)]) {
+            checked = [sel_obj boolValue];
+        }
+    }
     [out addObject:@{
         @"name": name ?: @"",
         @"role": role ?: @"",
         @"bounds": copy_ax_bounds(el),
-        @"enabled": @(enabled)
+        @"enabled": @(enabled),
+        @"checked": @(checked)
     }];
     id kids = copy_ax_attr(el, kAXChildrenAttribute);
     if ([kids isKindOfClass:[NSArray class]]) {

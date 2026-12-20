@@ -336,14 +336,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
             self.shell.update_property_panel(spec);
         }
-        let had_err = !res.error.is_empty();
         self.record_field_edit_feedback(res.error, res.prompt);
-        if !had_err
-            && self.part_panel.is_active()
-            && let Err(err) = self.sync_display_from_workspace()
-        {
-            self.status_message = err;
-        }
     }
 
     pub(super) fn record_field_edit_feedback(&mut self, error: String, prompt: String) {
@@ -360,22 +353,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn commit_panel_tool(&mut self, keep_open: bool) {
         if self.assembly_viewport.active_panel().is_some() {
             let _ = self.commit_assembly_panel(keep_open);
-            return;
-        }
-        if self.sketch3d_panels.active_panel().is_some() {
+        } else if self.sketch3d_panels.active_panel().is_some() {
             let _ = self.commit_sketch3d_panel(keep_open);
-            return;
+        } else if self.part_panel.is_active() && self.workspace.repl().active_tool().is_none() {
+            let outcome = self.commit_part_panel(keep_open);
+            self.finish_panel_commit(outcome, keep_open);
+        } else {
+            let outcome = self
+                .workspace
+                .commit_active_tool(keep_open)
+                .map_err(|err| err.to_string());
+            self.finish_panel_commit(outcome, keep_open);
         }
-        if self.part_panel.is_active() && self.workspace.repl().active_tool().is_none() {
-            match self.commit_part_panel(keep_open) {
-                Ok(msg) => self.on_panel_commit_ok(msg, keep_open),
-                Err(err) => self.on_panel_commit_err(err),
-            }
-            return;
-        }
-        match self.workspace.commit_active_tool(keep_open) {
+    }
+
+    fn finish_panel_commit(&mut self, outcome: Result<String, String>, keep_open: bool) {
+        match outcome {
             Ok(msg) => self.on_panel_commit_ok(msg, keep_open),
-            Err(err) => self.on_panel_commit_err(err.to_string()),
+            Err(err) => self.on_panel_commit_err(err),
         }
     }
 
