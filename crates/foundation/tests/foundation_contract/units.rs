@@ -350,3 +350,16 @@ fn parse_working_or_rejects_non_finite_and_overflowing_inputs() {
         );
     }
 }
+
+#[test]
+fn parse_working_or_rejects_non_finite_fallback_on_blank_input() {
+    let units = UnitsOfMeasure::default();
+    for fallback in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+        for blank in ["", " \t\n "] {
+            assert_eq!(
+                units.parse_working_or(blank, Length, fallback).unwrap_err(),
+                UnitError::InvalidNumber(fallback.to_string())
+            );
+        }
+    }
+}

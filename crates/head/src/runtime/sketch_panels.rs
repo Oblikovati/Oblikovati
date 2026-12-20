@@ -35,6 +35,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// rt.open_sketch_panel(SketchPanelKind::Line, ToolLaunchMode::Create);
     /// ```
     pub fn open_sketch_panel(&mut self, kind: SketchPanelKind, mode: ToolLaunchMode) {
+        self.dismiss_all_domain_panels(true);
         let spec = self.resolve_sketch_panel_spec(kind, mode);
         self.shell.open_property_panel(spec);
         self.shell.sketch_panels_mut().activate(kind);

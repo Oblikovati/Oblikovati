@@ -20,7 +20,7 @@ impl UnitsOfMeasure {
         Ok(self.to_working(value, unit.dimension, unit.factor))
     }
 
-    /// Parse a finite literal in `dim`, returning `fallback` when `raw` is blank.
+    /// Parse a finite literal in `dim`, returning finite `fallback` when `raw` is blank.
     ///
     /// # Example
     /// ```
@@ -36,18 +36,24 @@ impl UnitsOfMeasure {
     ) -> Result<f64, UnitError> {
         let trimmed = raw.trim();
         if trimmed.is_empty() {
-            return Ok(fallback);
+            return finite_or_err(fallback, fallback.to_string());
         }
         let q = self.parse(trimmed, dim)?;
-        match (q.dimension == dim, q.value.is_finite()) {
-            (false, _) => Err(UnitError::WrongCategory {
+        if q.dimension != dim {
+            return Err(UnitError::WrongCategory {
                 name: trimmed.to_owned(),
                 expected: dim,
-            }),
-            (true, false) => Err(UnitError::InvalidNumber(trimmed.to_owned())),
-            (true, true) => Ok(q.value),
+            });
         }
+        finite_or_err(q.value, trimmed.to_owned())
     }
+}
+
+fn finite_or_err(value: f64, label: String) -> Result<f64, UnitError> {
+    value
+        .is_finite()
+        .then_some(value)
+        .ok_or(UnitError::InvalidNumber(label))
 }
 
 fn split_literal(input: &str) -> (&str, &str) {
