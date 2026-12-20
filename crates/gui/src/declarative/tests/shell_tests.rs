@@ -374,3 +374,21 @@ fn title_bar_close_without_event_clears_shell_panel_state() {
     );
     assert_eq!(engine.peek_cancelled_shell_panel(), None);
 }
+
+#[test]
+fn opening_a_shell_panel_cancels_active_sketch_panel() {
+    use crate::declarative::SketchPanelKind;
+    use oblikovati_command_core::ToolLaunchMode;
+    let mut engine = GuiFrameEngine::new().unwrap();
+    engine.open_sketch_panel(SketchPanelKind::Line, ToolLaunchMode::Create);
+    assert_eq!(
+        engine.sketch_panels().active_panel(),
+        Some(SketchPanelKind::Line)
+    );
+    engine.open_shell_panel(ShellPanelKind::ApplicationOptions);
+    assert_eq!(engine.sketch_panels().active_panel(), None);
+    assert_eq!(
+        engine.active_shell_panel(),
+        Some(ShellPanelKind::ApplicationOptions)
+    );
+}

@@ -221,3 +221,46 @@ fn assembly_notice_acknowledgement_fails_closed_when_no_notice_is_open() {
     let mut world = crate::world::BddWorld::new();
     crate::steps::assembly::shared_dialog::acknowledge_assembly_notice(&mut world);
 }
+
+#[test]
+fn named_key_keysym_maps_super_cmd_command_and_meta_to_super_l() {
+    use crate::input_actions::{KEYSYM_SUPER_L, named_key_keysym};
+    for name in ["Super", "super", "Cmd", "command", "META"] {
+        assert_eq!(
+            named_key_keysym(name).unwrap(),
+            KEYSYM_SUPER_L,
+            "expected {name:?} to map to KEYSYM_SUPER_L"
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn app_process_has_exited_and_wait_for_exit_track_child_lifecycle() {
+    use crate::driver::{AppProcess, LaunchMode};
+    use crate::driver_transport::TransportIo;
+    use std::io::BufReader;
+    use std::process::{Command, Stdio};
+    use std::time::Duration;
+
+    let mut child = Command::new("sh")
+        .args(["-c", "sleep 0.15"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .expect("spawn short-lived shell child");
+    let writer = child.stdin.take().unwrap();
+    let reader = BufReader::new(child.stdout.take().unwrap());
+    let io = TransportIo::Stdio { writer, reader };
+    let mut proc = AppProcess::from_io(LaunchMode::WireStdio, child, io, None, None);
+
+    assert!(!proc.has_exited().unwrap());
+    assert!(
+        proc.wait_for_exit(Duration::from_millis(10))
+            .unwrap()
+            .is_none()
+    );
+    let status = proc.wait_for_exit(Duration::from_secs(2)).unwrap();
+    assert!(status.is_some_and(|s| s.success()));
+    assert!(proc.has_exited().unwrap());
+}

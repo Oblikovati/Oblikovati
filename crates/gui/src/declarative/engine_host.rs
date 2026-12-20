@@ -201,6 +201,7 @@ impl GuiFrameEngine {
         // The shell panels share the one property panel with the domain
         // panels, so opening any panel must also close the shell state.
         self.declarative.shell_panels.cancel();
+        drop(self.declarative.sketch_panels.cancel());
         self.declarative.last_committed_shell_spec = None;
         self.declarative.last_cancelled_shell_panel = None;
         self.declarative.active_assembly_panel = None;

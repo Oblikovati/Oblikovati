@@ -146,7 +146,7 @@ impl AppProcess {
         ))
     }
 
-    fn from_io(
+    pub(crate) fn from_io(
         mode: LaunchMode,
         child: Child,
         io: TransportIo,

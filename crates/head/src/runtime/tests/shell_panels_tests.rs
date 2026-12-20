@@ -91,7 +91,7 @@ fn assert_escape_cancels_shell_panel(rt: &mut DesktopRuntime<MemoryDocumentFiles
 }
 
 #[test]
-fn cancelling_shell_panel_does_not_abort_underlying_active_repl_tool() {
+fn opening_and_cancelling_shell_panel_over_repl_tool_does_not_resurrect_panel() {
     let _guard = lock_gui_runtime();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
     author_extruded_part(&mut rt, "Bracket", "10 mm");
@@ -100,18 +100,17 @@ fn cancelling_shell_panel_does_not_abort_underlying_active_repl_tool() {
     rt.handle_gui_event(&DeclarativeGuiEvent::EditFeature(feat_id));
     assert!(rt.workspace().repl().active_tool().is_some());
     rt.open_shell_panel(ShellPanelKind::ApplicationOptions);
+    assert!(rt.workspace().repl().active_tool().is_none());
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
         PropertyPanelEvent::Cancel,
     ));
+    let _ = rt.step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0).unwrap();
     assert_eq!(rt.active_shell_panel(), None);
-    assert!(
-        rt.workspace().repl().active_tool().is_some(),
-        "cancelling a shell panel must not fall through to escape_command_line"
-    );
+    assert!(!rt.shell.property_panel().is_open());
 }
 
 #[test]
-fn frame_cancelled_shell_panel_restores_ready_without_aborting_repl_tool() {
+fn frame_cancelled_shell_panel_restores_ready_and_keeps_panel_closed() {
     let _guard = lock_gui_runtime();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
     author_extruded_part(&mut rt, "Bracket", "10 mm");
@@ -124,9 +123,34 @@ fn frame_cancelled_shell_panel_restores_ready_without_aborting_repl_tool() {
     assert_eq!(rt.active_shell_panel(), None);
     let cancel = DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Cancel);
     rt.handle_gui_event(&cancel);
+    let _ = rt.step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0).unwrap();
     assert_eq!(rt.status_message(), "Ready");
     assert_eq!(rt.shell.peek_cancelled_shell_panel(), None);
-    assert!(rt.workspace().repl().active_tool().is_some());
+    assert!(rt.workspace().repl().active_tool().is_none());
+    assert!(!rt.shell.property_panel().is_open());
+}
+
+#[test]
+fn close_requested_exits_when_clean_and_stays_open_when_dirty() {
+    let _guard = lock_gui_runtime();
+    let mut clean = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    assert!(!clean.has_unsaved_documents());
+    clean.push_viewport_event(ViewportEvent::CloseRequested);
+    let _ = clean
+        .step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0)
+        .unwrap();
+    assert!(clean.exit_requested());
+    drop(clean);
+
+    let mut dirty = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    author_extruded_part(&mut dirty, "UnsavedPart", "10 mm");
+    assert!(dirty.has_unsaved_documents());
+    dirty.push_viewport_event(ViewportEvent::CloseRequested);
+    let _ = dirty
+        .step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0)
+        .unwrap();
+    assert!(!dirty.exit_requested());
+    assert!(dirty.status_message().contains("Save changes"));
 }
 
 #[test]

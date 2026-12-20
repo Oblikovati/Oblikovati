@@ -287,22 +287,9 @@ pub(crate) fn capture_viewport_frame(world: &mut BddWorld, tag: &str) {
 }
 
 pub(crate) fn assert_no_modal_prompt(world: &mut BddWorld, context: &str) {
-    let proc = world
-        .process
-        .as_mut()
-        .unwrap_or_else(|| panic!("{context}: expected a live application process, got none"));
-    let pid = proc.pid();
-    if proc
-        .has_exited()
-        .unwrap_or_else(|e| panic!("{context}: poll pid {pid}: {e}"))
-    {
+    let Some((pid, nodes)) = query_live_a11y_nodes(world, context) else {
         return;
-    }
-    let nodes = crate::a11y::query_accessible_widgets(pid)
-        .unwrap_or_else(|e| panic!("{context}: AT-SPI query for pid {pid} failed: {e}"));
-    if nodes.is_empty() && proc.has_exited().unwrap_or(false) {
-        return;
-    }
+    };
     assert!(
         !nodes.is_empty(),
         "{context}: empty AT-SPI tree while pid {pid} is still running"
@@ -311,6 +298,26 @@ pub(crate) fn assert_no_modal_prompt(world: &mut BddWorld, context: &str) {
         !nodes.iter().any(is_modal_prompt_node),
         "{context}: unexpected modal prompt"
     );
+}
+
+fn query_live_a11y_nodes(
+    world: &mut BddWorld,
+    context: &str,
+) -> Option<(u32, Vec<crate::a11y::A11yNode>)> {
+    let proc = world
+        .process
+        .as_mut()
+        .unwrap_or_else(|| panic!("{context}: expected a live application process, got none"));
+    let pid = proc.pid();
+    let exited = proc
+        .has_exited()
+        .unwrap_or_else(|e| panic!("{context}: poll pid {pid}: {e}"));
+    if exited {
+        return None;
+    }
+    let nodes = crate::a11y::query_accessible_widgets(pid)
+        .unwrap_or_else(|e| panic!("{context}: AT-SPI query for pid {pid} failed: {e}"));
+    (!(nodes.is_empty() && proc.has_exited().unwrap_or(false))).then_some((pid, nodes))
 }
 
 fn is_modal_prompt_node(node: &crate::a11y::A11yNode) -> bool {

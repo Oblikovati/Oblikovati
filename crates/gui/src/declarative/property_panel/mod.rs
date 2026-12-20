@@ -3,6 +3,7 @@
 //! `oblikovati_command_core::PropertyPanelSpec` with zero per-feature dialog structs.
 
 mod controls;
+mod values;
 
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
@@ -276,7 +277,7 @@ impl GenericPropertyPanel {
     /// ```
     pub fn edit_field(&mut self, field_id: &str, value: PanelValue) -> Option<PropertyPanelEvent> {
         let spec = self.spec.as_mut()?;
-        if !apply_value_to_spec(spec, field_id, &value) {
+        if !values::apply_value_to_spec(spec, field_id, &value) {
             return None;
         }
         Some(PropertyPanelEvent::FieldChanged {
@@ -394,7 +395,7 @@ fn apply_preset_values(
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     let changed = values.into_iter().filter_map(|(field_id, value)| {
-        apply_value_to_spec(spec, &field_id, &value)
+        values::apply_value_to_spec(spec, &field_id, &value)
             .then_some(PropertyPanelEvent::FieldChanged { field_id, value })
     });
     events.extend(changed);
@@ -415,57 +416,4 @@ fn spec_has_selector(spec: &PropertyPanelSpec, target: &str) -> bool {
         .iter()
         .flat_map(|s| &s.controls)
         .any(|ctrl| matches!(ctrl, PanelControlSpec::Selector { id, .. } if id == target))
-}
-
-fn apply_value_to_spec(spec: &mut PropertyPanelSpec, field_id: &str, value: &PanelValue) -> bool {
-    spec.sections
-        .iter_mut()
-        .flat_map(|s| &mut s.controls)
-        .any(|control| apply_value_to_control(control, field_id, value))
-}
-
-fn apply_value_to_control(
-    control: &mut PanelControlSpec,
-    field_id: &str,
-    value: &PanelValue,
-) -> bool {
-    match (control, value) {
-        (PanelControlSpec::QuantityInput { id, expression, .. }, PanelValue::Expression(expr))
-            if id == field_id =>
-        {
-            *expression = expr.clone();
-            true
-        }
-        (PanelControlSpec::EnumChoice { id, selected, .. }, PanelValue::Choice(choice))
-            if id == field_id =>
-        {
-            *selected = choice.clone();
-            true
-        }
-        (
-            PanelControlSpec::TextInput {
-                id, value: text, ..
-            },
-            PanelValue::Text(next),
-        ) if id == field_id => {
-            *text = next.clone();
-            true
-        }
-        (
-            PanelControlSpec::Selector {
-                id, selected_count, ..
-            },
-            PanelValue::Selection(items),
-        ) if id == field_id => {
-            *selected_count = items.len();
-            true
-        }
-        (PanelControlSpec::Toggle { id, checked, .. }, PanelValue::Toggle(on))
-            if id == field_id =>
-        {
-            *checked = *on;
-            true
-        }
-        _ => false,
-    }
 }

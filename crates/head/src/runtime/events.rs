@@ -25,12 +25,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return true;
         }
         if matches!(event, ViewportEvent::CloseRequested) {
-            self.exit_requested = true;
+            self.handle_close_requested();
             return true;
         }
         self.try_route_key_event(event)
             || self.try_route_pointer_event(event)
             || self.try_route_sketch3d_pointer_event(event)
+    }
+
+    fn handle_close_requested(&mut self) {
+        if self.has_unsaved_documents() {
+            let msg = "Save changes to open documents before closing";
+            self.status_message = msg.to_owned();
+            self.workspace.set_status_text(msg);
+            return;
+        }
+        self.exit_requested = true;
     }
 
     fn try_route_pointer_event(&mut self, event: &ViewportEvent) -> bool {
