@@ -249,6 +249,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn sync_panel_after_repl(&mut self, err_msg: &str) {
         let had_domain_panel = self.has_non_repl_declarative_panel();
+        if !err_msg.is_empty() && had_domain_panel {
+            return;
+        }
         self.dismiss_all_domain_panels(false);
         let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) else {
             self.shell.close_property_panel();

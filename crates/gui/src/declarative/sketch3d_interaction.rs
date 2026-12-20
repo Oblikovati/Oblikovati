@@ -90,6 +90,7 @@ pub enum Sketch3DViewportAction {
 pub struct Sketch3DPanelInteraction {
     active_panel: Option<Sketch3DPanelKind>,
     picks: Vec<([f64; 3], String)>,
+    selector_picks: BTreeMap<String, Vec<([f64; 3], String)>>,
     fields: BTreeMap<String, String>,
     triad: Option<Sketch3DTriadDrag>,
 }
@@ -107,6 +108,7 @@ impl Sketch3DPanelInteraction {
     pub fn activate(&mut self, kind: Sketch3DPanelKind) {
         self.active_panel = Some(kind);
         self.picks.clear();
+        self.selector_picks.clear();
         self.fields.clear();
         self.triad = None;
     }
@@ -123,6 +125,7 @@ impl Sketch3DPanelInteraction {
     /// ```
     pub fn cancel(&mut self) -> bool {
         self.picks.clear();
+        self.selector_picks.clear();
         self.fields.clear();
         self.triad = None;
         self.active_panel.take().is_some()
@@ -170,6 +173,38 @@ impl Sketch3DPanelInteraction {
         point: [f64; 3],
     ) -> Option<Sketch3DViewportAction> {
         let kind = self.active_panel?;
+        self.picks.push((point, entity.to_owned()));
+        Some(Sketch3DViewportAction::Pick {
+            kind,
+            entity: entity.to_owned(),
+            point,
+            pick_count: self.picks.len(),
+        })
+    }
+
+    /// Route a 3D viewport pick into a specific property-panel selector, respecting `max_count`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::{Sketch3DPanelInteraction, Sketch3DPanelKind};
+    /// let mut state = Sketch3DPanelInteraction::default();
+    /// state.activate(Sketch3DPanelKind::SmoothG2);
+    /// assert!(state.handle_selector_pick("spline", "spline:1", [0.0; 3], Some(1)).is_some());
+    /// assert_eq!(state.selector_picks("spline").len(), 1);
+    /// ```
+    pub fn handle_selector_pick(
+        &mut self,
+        selector_id: &str,
+        entity: &str,
+        point: [f64; 3],
+        max_count: Option<usize>,
+    ) -> Option<Sketch3DViewportAction> {
+        let kind = self.active_panel?;
+        let slot = self
+            .selector_picks
+            .entry(selector_id.to_owned())
+            .or_default();
+        push_capped_pick(slot, (point, entity.to_owned()), max_count);
         self.picks.push((point, entity.to_owned()));
         Some(Sketch3DViewportAction::Pick {
             kind,
@@ -252,6 +287,7 @@ impl Sketch3DPanelInteraction {
     pub fn commit(&mut self, keep_open: bool) -> Option<Sketch3DViewportAction> {
         let kind = self.active_panel?;
         let picks = std::mem::take(&mut self.picks);
+        self.selector_picks.clear();
         let triad_delta = self.triad.take().map_or([0.0; 3], |d| d.delta());
         if !keep_open {
             self.active_panel = None;
@@ -313,4 +349,45 @@ impl Sketch3DPanelInteraction {
     pub fn picks(&self) -> &[([f64; 3], String)] {
         &self.picks
     }
+
+    /// Borrow the picks recorded for a specific property-panel selector.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::Sketch3DPanelInteraction;
+    /// let state = Sketch3DPanelInteraction::default();
+    /// assert!(state.selector_picks("face").is_empty());
+    /// ```
+    pub fn selector_picks(&self, selector_id: &str) -> &[([f64; 3], String)] {
+        self.selector_picks
+            .get(selector_id)
+            .map_or(&[], Vec::as_slice)
+    }
+
+    /// Borrow the full map of per-selector picks for the active 3D Sketch panel.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::Sketch3DPanelInteraction;
+    /// let state = Sketch3DPanelInteraction::default();
+    /// assert!(state.all_selector_picks().is_empty());
+    /// ```
+    pub fn all_selector_picks(&self) -> &BTreeMap<String, Vec<([f64; 3], String)>> {
+        &self.selector_picks
+    }
+}
+
+fn push_capped_pick(
+    slot: &mut Vec<([f64; 3], String)>,
+    pick: ([f64; 3], String),
+    max_count: Option<usize>,
+) {
+    let Some(max) = max_count.filter(|&m| m > 0) else {
+        slot.push(pick);
+        return;
+    };
+    if slot.len() >= max {
+        slot.drain(0..=slot.len() - max);
+    }
+    slot.push(pick);
 }

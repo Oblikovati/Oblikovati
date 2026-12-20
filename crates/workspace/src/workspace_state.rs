@@ -9,12 +9,12 @@ use crate::{
     propagation::WorkspaceDependencies,
     selection::{SelectionEngine, SelectionItem},
     session::{DocumentSession, OpenDocument, PresentationDocument},
-    types::{CameraState, WorkspaceError},
+    types::{CameraState, WorkspaceError, WorkspaceViewState},
     workspace_catalog::build_command_runtime,
 };
 use oblikovati_api::types::{
     BASE_ENVIRONMENT, DisplayModeEnum, Environment, ORTHOGRAPHIC_PROJECTION, ProjectionTypeEnum,
-    SHADED_WITH_EDGES_RENDERING, UPDATE_CHANNEL_STABLE, UpdateChannel,
+    UPDATE_CHANNEL_STABLE, UpdateChannel,
 };
 use oblikovati_assembly::AssemblyDocument;
 use oblikovati_command_core::{CatalogState, CommandCatalog, CommandRepl, KeyboardRouter};
@@ -61,6 +61,30 @@ pub(crate) struct PendingSketchMovePlan {
     pub(crate) requires_geom_approval: bool,
 }
 
+pub(crate) struct WorkspaceAuxState {
+    pub(crate) active_environment: Environment,
+    pub(crate) update_channel: UpdateChannel,
+    pub(crate) express_documents: BTreeSet<DocumentId>,
+    pub(crate) producer_digest_provider: Option<ProducerDigestProvider>,
+    pub(crate) pending_sketch_moves: BTreeMap<String, PendingSketchMovePlan>,
+    pub(crate) next_move_token: u64,
+    pub(crate) guid_source: Box<dyn GuidSource>,
+}
+
+impl Default for WorkspaceAuxState {
+    fn default() -> Self {
+        Self {
+            active_environment: BASE_ENVIRONMENT,
+            update_channel: UPDATE_CHANNEL_STABLE,
+            express_documents: BTreeSet::new(),
+            producer_digest_provider: None,
+            pending_sketch_moves: BTreeMap::new(),
+            next_move_token: 0,
+            guid_source: Box::new(SystemGuidSource),
+        }
+    }
+}
+
 /// Non-generic core state backing [`crate::Workspace`].
 pub(crate) struct WorkspaceState {
     pub(crate) project: DesignProject,
@@ -73,20 +97,10 @@ pub(crate) struct WorkspaceState {
     pub(crate) router: KeyboardRouter,
     pub(crate) events: DomainEventBus,
     pub(crate) dependencies: WorkspaceDependencies,
-    pub(crate) camera: CameraState,
-    pub(crate) camera_projection: ProjectionTypeEnum,
-    pub(crate) document_cameras: BTreeMap<DocumentId, (CameraState, ProjectionTypeEnum)>,
-    pub(crate) display_mode: DisplayModeEnum,
-    pub(crate) shadows: oblikovati_api::wire::ShadowSettings,
-    pub(crate) active_environment: Environment,
-    pub(crate) update_channel: UpdateChannel,
-    pub(crate) express_documents: BTreeSet<DocumentId>,
-    pub(crate) producer_digest_provider: Option<ProducerDigestProvider>,
-    pub(crate) pending_sketch_moves: BTreeMap<String, PendingSketchMovePlan>,
-    pub(crate) next_move_token: u64,
+    pub(crate) view: WorkspaceViewState,
+    pub(crate) aux: WorkspaceAuxState,
     pub(crate) view_tabs: crate::host::views_selection::WorkspaceViewTabsState,
     pub(crate) studio_lighting: crate::host::studio_lighting::StudioLightingState,
-    pub(crate) guid_source: Box<dyn GuidSource>,
 }
 
 impl WorkspaceState {
@@ -103,38 +117,28 @@ impl WorkspaceState {
             router,
             events: DomainEventBus::new(),
             dependencies: WorkspaceDependencies::new(),
-            camera: CameraState::default(),
-            camera_projection: ORTHOGRAPHIC_PROJECTION,
-            document_cameras: BTreeMap::new(),
-            display_mode: SHADED_WITH_EDGES_RENDERING,
-            shadows: oblikovati_api::wire::ShadowSettings::default(),
-            active_environment: BASE_ENVIRONMENT,
-            update_channel: UPDATE_CHANNEL_STABLE,
-            express_documents: BTreeSet::new(),
-            producer_digest_provider: None,
-            pending_sketch_moves: BTreeMap::new(),
-            next_move_token: 0,
+            view: WorkspaceViewState::default(),
+            aux: WorkspaceAuxState::default(),
             view_tabs: Default::default(),
             studio_lighting: Default::default(),
-            guid_source: Box::new(SystemGuidSource),
         };
         state.sync_catalog_state();
         state
     }
 
     pub(crate) fn active_environment(&self) -> Environment {
-        self.active_environment
+        self.aux.active_environment
     }
 
     pub(crate) fn set_active_environment(&mut self, env: Environment) {
-        self.active_environment = env;
+        self.aux.active_environment = env;
         self.sync_catalog_state();
     }
 
     pub(crate) fn sync_catalog_state(&mut self) {
         self.repl.catalog_mut().set_catalog_state(CatalogState {
             has_active_document: self.active_document.is_some(),
-            active_environment: self.active_environment,
+            active_environment: self.aux.active_environment,
             has_selection: !self.selection.items().is_empty(),
         });
     }
@@ -164,63 +168,58 @@ impl WorkspaceState {
     }
 
     pub(crate) fn camera(&self) -> &CameraState {
-        &self.camera
+        &self.view.camera
     }
 
     pub(crate) fn camera_mut(&mut self) -> &mut CameraState {
-        &mut self.camera
+        &mut self.view.camera
     }
 
     pub(crate) fn display_mode(&self) -> DisplayModeEnum {
-        self.display_mode
+        self.view.display_mode
     }
 
     pub(crate) fn set_display_mode(&mut self, mode: DisplayModeEnum) {
-        self.display_mode = mode;
+        self.view.display_mode = mode;
     }
 
     pub(crate) fn shadows(&self) -> &oblikovati_api::wire::ShadowSettings {
-        &self.shadows
+        &self.view.shadows
     }
 
     pub(crate) fn set_shadows(&mut self, shadows: oblikovati_api::wire::ShadowSettings) {
-        self.shadows = shadows;
+        self.view.shadows = shadows;
     }
 
     pub(crate) fn camera_projection(&self) -> ProjectionTypeEnum {
-        self.camera_projection
+        self.view.camera_projection
     }
 
     pub(crate) fn set_camera_projection(&mut self, projection: ProjectionTypeEnum) {
-        self.camera_projection = projection;
-        self.camera.orthographic = projection == ORTHOGRAPHIC_PROJECTION;
+        self.view.camera_projection = projection;
+        self.view.camera.orthographic = projection == ORTHOGRAPHIC_PROJECTION;
     }
 
     pub(crate) fn camera_for_document(&self, id: DocumentId) -> (CameraState, ProjectionTypeEnum) {
         if self.active_document == Some(id) {
-            return (self.camera.clone(), self.camera_projection);
+            return (self.view.camera.clone(), self.view.camera_projection);
         }
-        self.document_cameras
-            .get(&id)
-            .cloned()
-            .unwrap_or_else(|| (CameraState::default(), ORTHOGRAPHIC_PROJECTION))
+        self.view.saved_or_default(id)
     }
 
     fn save_active_camera(&mut self) {
         if let Some(active) = self.active_document {
-            self.document_cameras
-                .insert(active, (self.camera.clone(), self.camera_projection));
+            self.view.document_cameras.insert(
+                active,
+                (self.view.camera.clone(), self.view.camera_projection),
+            );
         }
     }
 
     fn load_camera_for(&mut self, id: DocumentId) {
-        let (cam, proj) = self
-            .document_cameras
-            .get(&id)
-            .cloned()
-            .unwrap_or_else(|| (CameraState::default(), ORTHOGRAPHIC_PROJECTION));
-        self.camera = cam;
-        self.camera_projection = proj;
+        let (cam, proj) = self.view.saved_or_default(id);
+        self.view.camera = cam;
+        self.view.camera_projection = proj;
     }
 
     pub(crate) fn active_document_id(&self) -> Option<DocumentId> {
@@ -291,7 +290,7 @@ impl WorkspaceState {
         let removed = self.documents.remove(&id).ok_or_else(|| {
             WorkspaceError::NotFound(format!("close document {}: not open", id.raw()))
         })?;
-        self.express_documents.remove(&id);
+        self.aux.express_documents.remove(&id);
         let kind = removed.kind();
         self.after_document_closed(id, kind);
         Ok(kind)
@@ -301,11 +300,11 @@ impl WorkspaceState {
         &mut self,
         provider: impl FnMut() -> Result<String, String> + 'static,
     ) {
-        self.producer_digest_provider = Some(Box::new(provider));
+        self.aux.producer_digest_provider = Some(Box::new(provider));
     }
 
     pub(crate) fn resolve_producer_digest(&mut self) -> Result<String, WorkspaceError> {
-        let provider = self.producer_digest_provider.as_mut().ok_or_else(|| {
+        let provider = self.aux.producer_digest_provider.as_mut().ok_or_else(|| {
             WorkspaceError::Invalid(
                 "express open: no verified assembly producer digest provider configured".into(),
             )
@@ -314,15 +313,15 @@ impl WorkspaceState {
     }
 
     pub(crate) fn is_express_document(&self, id: DocumentId) -> bool {
-        self.express_documents.contains(&id)
+        self.aux.express_documents.contains(&id)
     }
 
     pub(crate) fn mark_express(&mut self, id: DocumentId) {
-        self.express_documents.insert(id);
+        self.aux.express_documents.insert(id);
     }
 
     pub(crate) fn clear_express(&mut self, id: DocumentId) {
-        self.express_documents.remove(&id);
+        self.aux.express_documents.remove(&id);
     }
 
     pub(crate) fn link_documents(
@@ -392,9 +391,9 @@ impl WorkspaceState {
     ) {
         let (cam, proj) =
             initial.unwrap_or_else(|| (CameraState::default(), ORTHOGRAPHIC_PROJECTION));
-        self.document_cameras.insert(id, (cam.clone(), proj));
-        self.camera = cam;
-        self.camera_projection = proj;
+        self.view.document_cameras.insert(id, (cam.clone(), proj));
+        self.view.camera = cam;
+        self.view.camera_projection = proj;
     }
 
     pub(crate) fn finalize_save(
@@ -419,7 +418,7 @@ impl WorkspaceState {
 
     fn after_document_closed(&mut self, id: DocumentId, kind: DocumentKind) {
         self.dependencies.remove_document(id);
-        self.document_cameras.remove(&id);
+        self.view.document_cameras.remove(&id);
         if self.selection.remove_document(id) {
             self.events.publish(DomainEvent::SelectionChanged {
                 count: self.selection.items().len(),
@@ -439,8 +438,8 @@ impl WorkspaceState {
         match next {
             Some(next_id) => self.load_camera_for(next_id),
             None => {
-                self.camera = CameraState::default();
-                self.camera_projection = ORTHOGRAPHIC_PROJECTION;
+                self.view.camera = CameraState::default();
+                self.view.camera_projection = ORTHOGRAPHIC_PROJECTION;
             }
         }
         self.events.publish(DomainEvent::ActiveDocumentChanged {

@@ -2,7 +2,10 @@
 //! Declarative 3D Sketch tool panel lifecycle, viewport pick routing, triad drag, and OK/Apply
 //! commit execution on [`DesktopRuntime`] (#4303).
 
-use super::{DesktopRuntime, assembly_panels_helpers::panel_value_string};
+use super::{
+    DesktopRuntime, assembly_panels_helpers::panel_value_string,
+    sketch3d_panels_helpers::Sketch3DPicks,
+};
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode};
 use oblikovati_gui::{
     GenericPropertyPanel, Sketch3DPanelKind, Sketch3DTriadAxis, Sketch3DTriadDrag,
@@ -108,25 +111,51 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         entity: &str,
         point: [f64; 3],
     ) -> Option<Sketch3DViewportAction> {
-        let action = self.sketch3d_panels.handle_viewport_pick(entity, point)?;
+        let target = self.pick_sketch3d_selector_target();
+        let action = match &target {
+            Some((id, max)) => self
+                .sketch3d_panels
+                .handle_selector_pick(id, entity, point, *max)?,
+            None => self.sketch3d_panels.handle_viewport_pick(entity, point)?,
+        };
         if let Sketch3DViewportAction::Pick {
             kind, pick_count, ..
         } = &action
         {
-            self.sync_sketch3d_pick_panel(*kind, entity, *pick_count);
+            let target_id = target.as_ref().map(|(id, _)| id.as_str());
+            self.sync_sketch3d_pick_panel(*kind, target_id, entity, *pick_count);
         }
         Some(action)
+    }
+
+    fn pick_sketch3d_selector_target(&self) -> Option<(String, Option<usize>)> {
+        let panel = self.shell.property_panel();
+        let slots = selector_slots(panel.active_spec()?);
+        let idx = pick_target_selector(&slots, panel.active_selector())?;
+        Some((slots[idx].id.clone(), slots[idx].max_count))
     }
 
     fn sync_sketch3d_pick_panel(
         &mut self,
         kind: Sketch3DPanelKind,
+        target_id: Option<&str>,
         entity: &str,
         pick_count: usize,
     ) {
+        let selected: Vec<String> = target_id
+            .map(|id| {
+                self.sketch3d_panels
+                    .selector_picks(id)
+                    .iter()
+                    .map(|(_, e)| e.clone())
+                    .collect()
+            })
+            .unwrap_or_default();
         let panel = self.shell.property_panel_mut();
         panel.clear_diagnostics();
-        advance_sketch3d_selector_pick(panel, entity);
+        if let Some(id) = target_id {
+            advance_sketch3d_selector_pick(panel, id, selected);
+        }
         self.status_message = format!("{}: picked {entity} ({pick_count})", kind.title());
     }
 
@@ -199,11 +228,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub fn commit_sketch3d_panel(&mut self, keep_open: bool) -> Option<Sketch3DViewportAction> {
         let kind = self.sketch3d_panels.active_panel()?;
         let picks = self.sketch3d_panels.picks().to_vec();
+        let by_selector = self.sketch3d_panels.all_selector_picks().clone();
         let triad_delta = self
             .sketch3d_panels
             .triad_drag()
             .map_or([0.0; 3], |d| d.delta());
-        match self.commit_sketch3d_panel_via_wire(kind, &picks, triad_delta) {
+        let bundled = Sketch3DPicks {
+            all: &picks,
+            by_selector: &by_selector,
+        };
+        match self.commit_sketch3d_panel_via_wire(kind, &bundled, triad_delta) {
             Ok(msg) => {
                 let action = self.sketch3d_panels.commit(keep_open)?;
                 self.finish_sketch3d_commit_ok(msg, keep_open);
@@ -315,11 +349,6 @@ impl SelectorSlot {
     fn is_unsatisfied(&self) -> bool {
         self.selected_count < self.min_count
     }
-
-    fn next_count(&self) -> usize {
-        let incremented = self.selected_count + 1;
-        self.max_count.map_or(incremented, |m| incremented.min(m))
-    }
 }
 
 fn selector_slots(spec: &PropertyPanelSpec) -> Vec<SelectorSlot> {
@@ -350,14 +379,13 @@ fn selector_slot_from_control(control: &PanelControlSpec) -> Option<SelectorSlot
 }
 
 fn pick_target_selector(slots: &[SelectorSlot], active: Option<&str>) -> Option<usize> {
-    if let Some(idx) = active.and_then(|id| slots.iter().position(|s| s.id == id && s.has_room())) {
+    if let Some(idx) = active.and_then(|id| slots.iter().position(|s| s.id == id)) {
         return Some(idx);
     }
     slots
         .iter()
         .position(SelectorSlot::is_unsatisfied)
         .or_else(|| slots.iter().position(SelectorSlot::has_room))
-        .or_else(|| active.and_then(|id| slots.iter().position(|s| s.id == id)))
 }
 
 fn next_active_selector_after_pick(
@@ -376,17 +404,19 @@ fn next_active_selector_after_pick(
         .unwrap_or_else(|| slots[idx].id.clone())
 }
 
-fn advance_sketch3d_selector_pick(panel: &mut GenericPropertyPanel, entity: &str) {
+fn advance_sketch3d_selector_pick(
+    panel: &mut GenericPropertyPanel,
+    target_id: &str,
+    selected: Vec<String>,
+) {
     let Some(slots) = panel.active_spec().map(selector_slots) else {
         return;
     };
-    let Some(idx) = pick_target_selector(&slots, panel.active_selector()) else {
+    let Some(idx) = slots.iter().position(|s| s.id == target_id) else {
         return;
     };
-    let next_count = slots[idx].next_count();
-    let target_id = slots[idx].id.clone();
-    let selection = PanelValue::Selection(vec![entity.to_owned(); next_count]);
-    drop(panel.edit_field(&target_id, selection));
+    let next_count = selected.len();
+    drop(panel.edit_field(target_id, PanelValue::Selection(selected)));
     let next_active = next_active_selector_after_pick(&slots, idx, next_count);
     panel.set_active_selector(Some(next_active));
 }

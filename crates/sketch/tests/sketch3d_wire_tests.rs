@@ -360,3 +360,50 @@ fn replace_with_triangle_loop(fx: &mut WireFixture) {
     .expect("triangle");
     fx.sketches.replace_spatial(sketch).expect("replace");
 }
+
+fn point_pos(fx: &WireFixture, id: u64) -> [f64; 3] {
+    fx.sketches.spatial_sketches()[0]
+        .recipe()
+        .points
+        .iter()
+        .find(|p| p.id.0 == id)
+        .expect("point")
+        .position
+}
+
+fn add_entity_res(
+    fx: &mut WireFixture,
+    kind: &str,
+    points: &[[f64; 3]],
+) -> oblikovati_api::wire::AddSketch3DEntityResult {
+    serde_json::from_value(fx.cmd(
+        METHOD_SKETCH3_D_ADD_ENTITY,
+        json!({"sketchIndex": 0, "kind": kind, "points": points}),
+    ))
+    .expect("decode addEntity")
+}
+
+#[test]
+fn wire_spline_and_snapped_line_tangent_solve_aligns_spline_cv() {
+    let mut fx = WireFixture::new();
+    let _ = fx.cmd(METHOD_SKETCH3_D_CREATE, json!({}));
+    let sp = add_entity_res(
+        &mut fx,
+        "controlPointSpline",
+        &[[-5.0, 0.0, 0.0], [-4.0, 1.5, 0.0], [-3.0, 0.0, 0.0]],
+    );
+    let ln = add_entity_res(&mut fx, "line", &[[-3.0, 0.0, 0.0], [-1.0, 0.0, 0.0]]);
+    let sp_pts = sp.point_i_ds.expect("spline point ids");
+    assert_eq!(ln.point_i_ds.expect("line point ids")[0], sp_pts[2]);
+    let _ = fx.cmd(
+        METHOD_SKETCH3_D_ADD_CONSTRAINT,
+        json!({"sketchIndex": 0, "kind": "tangent", "entities": [sp.entity_id, ln.entity_id]}),
+    );
+    let solved = fx.cmd(METHOD_SKETCH3_D_SOLVE, json!({"sketchIndex": 0}));
+    assert_eq!(solved["converged"], true);
+    let pos = point_pos(&fx, sp_pts[1]);
+    assert!(
+        pos[1].abs() < 1e-6,
+        "expected CV to align to y=0, got {pos:?}"
+    );
+}

@@ -8,9 +8,9 @@ use crate::{steps::advanced_surfacing::shared, world::BddWorld};
 use oblikovati_api::{
     types::{DisplayModeEnum, LightDefinitionTypeEnum, ViewOrientationTypeEnum},
     wire::{
-        AddLightArgs, CreateAppearanceArgs, DiagnosticShadingArgs, SetDisplayModeArgs,
-        SetEnvironmentArgs, SetNormalDebugArgs, SetOrientationArgs, SymmetrySetArgs,
-        UpdateDocumentArgs, featureargs,
+        AddLightArgs, CreateAppearanceArgs, DiagnosticShadingArgs, FeatureInfo,
+        FreeformGetCageArgs, SetDisplayModeArgs, SetEnvironmentArgs, SetNormalDebugArgs,
+        SetOrientationArgs, SymmetrySetArgs, UpdateDocumentArgs, featureargs,
     },
 };
 use serde_json::json;
@@ -64,40 +64,67 @@ pub(super) fn validate_existing_feature_kind(
     name: &str,
     add_kind: &str,
     tree_kind: &str,
-    recorded_add_kind: Option<&str>,
+    resolved_add_kind: Option<&str>,
 ) -> Result<(), String> {
-    if let Some(recorded) = recorded_add_kind
-        && recorded != add_kind
-    {
+    if resolved_add_kind.is_some_and(|r| r != add_kind) {
         return Err(format!(
-            "feature {name:?} was authored as {recorded:?}, expected {add_kind:?}"
+            "feature {name:?} has kind {resolved_add_kind:?}, expected {add_kind:?}"
         ));
     }
+    if tree_kind == add_kind {
+        return Ok(());
+    }
     let expected = expected_tree_kind(add_kind);
-    if tree_kind == add_kind || tree_kind == expected {
+    if tree_kind == "freeform" && resolved_add_kind != Some(add_kind) {
+        return Err(format!(
+            "feature {name:?} has ambiguous {tree_kind:?} kind (resolved {resolved_add_kind:?}), expected {add_kind:?}"
+        ));
+    }
+    if tree_kind == expected {
         return Ok(());
     }
     Err(format!(
-        "feature {name:?} already exists with kind {tree_kind:?}, expected {add_kind:?} ({expected:?})"
+        "feature {name:?} exists with kind {tree_kind:?}, expected {add_kind:?} ({expected:?})"
     ))
+}
+
+fn classify_live_freeform_kind(world: &BddWorld, id: u64) -> Option<&'static str> {
+    let cage = world
+        .client()
+        .ok()?
+        .freeform()
+        .get_cage(&FreeformGetCageArgs { id })
+        .ok()?;
+    match cage.faces.as_deref().map_or(0, <[_]>::len) {
+        1 => Some(featureargs::KIND_FREEFORM_PLANE),
+        6 => Some(featureargs::KIND_FREEFORM_BOX),
+        _ => None,
+    }
+}
+
+fn resolve_existing_kind(world: &BddWorld, existing: &FeatureInfo) -> Option<String> {
+    if existing.kind == "freeform" {
+        return classify_live_freeform_kind(world, existing.id).map(str::to_owned);
+    }
+    world.part.named_feature_kinds.get(&existing.name).cloned()
 }
 
 fn ensure_named_feature(world: &mut BddWorld, kind: &str, payload: serde_json::Value, name: &str) {
     ensure_part_doc(world);
     let trimmed = name.trim();
-    if !trimmed.is_empty()
-        && let Some(existing) = shared::list_model_features(world)
-            .into_iter()
-            .find(|f| f.name == trimmed)
-    {
-        let recorded = world
-            .part
-            .named_feature_kinds
-            .get(trimmed)
-            .map(String::as_str);
-        if let Err(msg) = validate_existing_feature_kind(trimmed, kind, &existing.kind, recorded) {
-            panic!("{msg}");
-        }
+    if trimmed.is_empty() {
+        shared::add_named_feature(world, kind, payload, name);
+        return;
+    }
+    let features = shared::list_model_features(world);
+    world
+        .part
+        .named_feature_kinds
+        .retain(|k, _| features.iter().any(|f| f.name == *k));
+    if let Some(existing) = features.iter().find(|f| f.name == trimmed) {
+        let resolved = resolve_existing_kind(world, existing);
+        validate_existing_feature_kind(trimmed, kind, &existing.kind, resolved.as_deref())
+            .unwrap_or_else(|msg| panic!("{msg}"));
         return;
     }
     shared::add_named_feature(world, kind, payload, name);
