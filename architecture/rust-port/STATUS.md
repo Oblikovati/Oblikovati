@@ -15,9 +15,9 @@ using this status; the live scenario directory can change.
   thin `head/src/runtime/`, and black-box `crates/bdd` all run cleanly under the
   4-stage `cargo xtask gate` with zero `#[path]` escapes, zero `archguard`
   migration ratchets, and strictly `>80%` isolated production line coverage
-  (excluding `crates/bdd` and `crates/bdd-legacy`).
-- Legacy strangler surfaces (`model`, `session`, `automation`, legacy
-  `gui`/`head`, and compiled `crates/bdd-legacy`) are frozen by `archguard`
+  (excluding `crates/bdd`).
+- Legacy strangler surfaces (`model`, `session`, `automation`, and legacy
+  `gui`/`head`) are frozen by `archguard`
   production file ceilings and non-decreasing coverage floors pending retirement
   in `#4298`.
 
@@ -402,9 +402,9 @@ using this status; the live scenario directory can change.
 
 ## Work queue
 
-1. Retire the frozen `#4298` legacy strangler surfaces (`crates/bdd-legacy`,
-   `model`, `session`, `automation`, legacy `gui`/`head`) by porting remaining
-   scenarios to black-box `crates/bdd` and `Workspace`/`DesktopRuntime`.
+1. Retire the frozen `#4298` legacy strangler surfaces (`model`, `session`,
+   `automation`, legacy `gui`/`head`) by completing the cutover to black-box
+   `crates/bdd` and `Workspace`/`DesktopRuntime`.
 2. Continue dependency-ready application scenarios, browser row movement (#4077),
    dock lifecycle checks (#4073), and ledger/milestone exit (#3865, #3861, #3860).
 3. Recheck scenario changes through `cargo xtask bdd sync` and capture source

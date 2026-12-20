@@ -173,7 +173,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn sync_panel_visibility_from_repl(&mut self) {
         match self.workspace.repl().active_tool() {
-            Some(tool) if !self.shell.property_panel().is_open() => {
+            Some(tool)
+                if !self.shell.property_panel().is_open()
+                    && self.shell.active_shell_panel().is_none() =>
+            {
                 self.shell.open_property_panel(tool.panel_spec());
             }
             None if self.shell.property_panel().is_open()
@@ -247,7 +250,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.try_cancel_doc_or_part_panel() {
             return true;
         }
-        if self.shell.active_shell_panel().is_some() {
+        if self.shell.active_shell_panel().is_some()
+            || self.shell.take_cancelled_shell_panel().is_some()
+        {
             let _ = self.cancel_shell_panel();
             return true;
         }

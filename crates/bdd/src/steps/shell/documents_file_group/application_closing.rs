@@ -179,17 +179,15 @@ fn steps_home_only(world: &mut BddWorld) {
 fn steps_request_application_close(world: &mut BddWorld) {
     if world.find_widget("Close").is_ok() {
         ops::click_control(world, "Close");
-    } else if ops::list_documents(world).iter().all(|d| !d.dirty) {
-        ops::assert_no_modal_prompt(world, "steps_request_application_close");
-        world.shutdown_app();
+    } else {
+        crate::steps::shell::shared::press_live_combo(world, "Alt", "F4");
     }
 }
 
 #[then("the MCAD Software closes without a save-changes prompt")]
 fn steps_application_closed_without_prompt(world: &mut BddWorld) {
-    if world.process.is_some() {
-        ops::assert_no_modal_prompt(world, "steps_application_closed_without_prompt");
-    }
+    ops::assert_no_modal_prompt(world, "steps_application_closed_without_prompt");
+    world.shutdown_app();
 }
 
 #[then("a save-changes prompt identifies the part document")]

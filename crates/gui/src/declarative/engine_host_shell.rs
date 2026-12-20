@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Shell-panel synchronization and workspace-document command helpers for [`crate::GuiFrameEngine`] (#4307).
 
-use super::{EngineDeclarativeDocks, PropertyPanelEvent, ShellPanelInteraction, ShellPanelKind};
+use super::{
+    EngineDeclarativeDocks, PropertyPanelEvent, ShellPanelAction, ShellPanelInteraction,
+    ShellPanelKind,
+};
 use crate::{GuiAuthoringContext, GuiCommandState, GuiFrameEngine};
 use oblikovati_api::{
     types::{DOCUMENT_DRAWING, DOCUMENT_PART, DocumentType},
@@ -17,6 +20,9 @@ impl EngineDeclarativeDocks {
         for ev in panel_events {
             self.apply_shell_panel_event(ev);
         }
+        if !self.property_panel.is_open() && self.shell_panels.active_panel().is_some() {
+            self.cancel_active_shell_panel();
+        }
     }
 
     fn apply_shell_panel_event(&mut self, ev: &PropertyPanelEvent) {
@@ -25,10 +31,18 @@ impl EngineDeclarativeDocks {
             PropertyPanelEvent::Apply | PropertyPanelEvent::Ok => {
                 self.last_committed_shell_spec = self.property_panel.spec().cloned();
             }
-            PropertyPanelEvent::Cancel
-            | PropertyPanelEvent::SelectorActivated { .. }
+            PropertyPanelEvent::Cancel => self.cancel_active_shell_panel(),
+            PropertyPanelEvent::SelectorActivated { .. }
             | PropertyPanelEvent::PresetSelected(_) => {}
         }
+    }
+
+    fn cancel_active_shell_panel(&mut self) {
+        if let ShellPanelAction::Cancelled(kind) = self.shell_panels.cancel() {
+            self.last_cancelled_shell_panel = kind;
+        }
+        self.last_committed_shell_spec = None;
+        self.property_panel.close();
     }
 }
 
@@ -46,6 +60,7 @@ impl GuiFrameEngine {
         self.clear_active_domain_panels();
         self.declarative.shell_panels.open(kind);
         self.declarative.last_committed_shell_spec = None;
+        self.declarative.last_cancelled_shell_panel = None;
         self.declarative
             .property_panel
             .open(kind.build_panel_spec());
@@ -65,6 +80,18 @@ impl GuiFrameEngine {
         self.declarative.last_committed_shell_spec.take()
     }
 
+    /// Take the latest shell panel kind cancelled during a frame draw, if any.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_gui::GuiFrameEngine;
+    /// let mut engine = GuiFrameEngine::new().unwrap();
+    /// assert_eq!(engine.take_cancelled_shell_panel(), None);
+    /// ```
+    pub fn take_cancelled_shell_panel(&mut self) -> Option<ShellPanelKind> {
+        self.declarative.last_cancelled_shell_panel.take()
+    }
+
     /// Close the active declarative application shell panel.
     ///
     /// # Example
@@ -78,6 +105,7 @@ impl GuiFrameEngine {
     pub fn close_shell_panel(&mut self) {
         self.declarative.shell_panels.cancel();
         self.declarative.last_committed_shell_spec = None;
+        self.declarative.last_cancelled_shell_panel = None;
         self.declarative.property_panel.close();
     }
 

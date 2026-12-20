@@ -203,17 +203,13 @@ fn window_layout_docking_sections() -> Vec<PanelSection> {
         .map(|e| e.label())
         .collect();
     let default_edge = super::ShellDockEdge::Left.label();
+    let scales = &["1.0", "1.25", "1.5", "2.0"];
     vec![section(
         "layout",
         "Window Layout & Docking",
         vec![
             choice("dock_edge", "Panel Dock Edge", &edges, default_edge),
-            choice(
-                "ui_scale",
-                "UI Scale",
-                &["1.0", "1.25", "1.5", "2.0"],
-                "1.0",
-            ),
+            choice("ui_scale", "UI Scale", scales, "1.0"),
             toggle("show_browser", "Show Model Browser", true),
         ],
     )]

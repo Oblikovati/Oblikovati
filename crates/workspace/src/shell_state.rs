@@ -5,7 +5,7 @@
 use oblikovati_api::{
     types::{
         BASE_ENVIRONMENT, Environment, GRAPHICS_VIEW_TYPE, LAYOUT_SINGLE, SKETCH_ENVIRONMENT,
-        STARTUP_NEW_PART, SketchSettings, Variant, ViewLayout, WINDOW_NORMAL,
+        STARTUP_NEW_PART, Variant, ViewLayout, WINDOW_NORMAL,
     },
     wire::{
         CameraView, ContextMenuItemSpec, DisplayModeOptionsView, DisplayOptionsView,
@@ -59,7 +59,6 @@ pub(crate) struct ShellDocumentStores {
     pub(crate) document_views: BTreeMap<DocumentId, DocumentViewsState>,
     pub(crate) document_properties: BTreeMap<DocumentId, BTreeMap<(String, String), Variant>>,
     pub(crate) document_display_settings: BTreeMap<DocumentId, DisplaySettingsView>,
-    pub(crate) document_sketch_settings: BTreeMap<DocumentId, SketchSettings>,
 }
 
 /// Complete application-shell wire state held on `WorkspaceState`.

@@ -154,12 +154,16 @@ fn verify_all_assembly_panel_wire_commits(
     part_doc_id: u64,
     asm_doc_id: oblikovati_foundation::DocumentId,
 ) {
-    commit_place_and_constraints(rt, part_doc_id);
-    commit_joints_and_patterns(rt);
-    commit_transform_simplify_and_replace(rt, part_doc_id, asm_doc_id);
+    commit_place_panel(rt, part_doc_id);
+    commit_constraint_panels(rt);
+    commit_joint_panels(rt);
+    commit_pattern_panels(rt);
+    commit_body_pick_panels(rt, asm_doc_id);
+    commit_replace_panel(rt, part_doc_id, asm_doc_id);
+    commit_in_place_panel(rt);
 }
 
-fn commit_place_and_constraints(rt: &mut DesktopRuntime<MemoryDocumentFiles>, part_doc_id: u64) {
+fn commit_place_panel(rt: &mut DesktopRuntime<MemoryDocumentFiles>, part_doc_id: u64) {
     open_default_asm_panel(rt, AssemblyPanelKind::Place);
     edit_panel_field(
         rt,
@@ -172,7 +176,9 @@ fn commit_place_and_constraints(rt: &mut DesktopRuntime<MemoryDocumentFiles>, pa
             .is_ok()
     );
     let _ = rt.cancel_assembly_panel();
+}
 
+fn commit_constraint_panels(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
     for ctype in ["Flush", "Angle", "Tangent", "Insert", "Mate"] {
         open_default_asm_panel(rt, AssemblyPanelKind::Constraint);
         pick_two_constraint_faces(rt);
@@ -185,7 +191,7 @@ fn commit_place_and_constraints(rt: &mut DesktopRuntime<MemoryDocumentFiles>, pa
     }
 }
 
-fn commit_joints_and_patterns(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
+fn commit_joint_panels(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
     for jtype in [
         "Rigid",
         "Rotational",
@@ -204,6 +210,9 @@ fn commit_joints_and_patterns(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
         );
         let _ = rt.cancel_assembly_panel();
     }
+}
+
+fn commit_pattern_panels(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
     for mode in ["Rectangular", "Circular"] {
         open_default_asm_panel(rt, AssemblyPanelKind::Pattern);
         let _ = rt.handle_assembly_occurrence_pick(1, "body:0");
@@ -216,21 +225,22 @@ fn commit_joints_and_patterns(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
     }
 }
 
-fn commit_transform_simplify_and_replace(
+const BODY_PICK_PANELS: &[AssemblyPanelKind] = &[
+    AssemblyPanelKind::Mirror,
+    AssemblyPanelKind::Copy,
+    AssemblyPanelKind::Bom,
+    AssemblyPanelKind::FreeMove,
+    AssemblyPanelKind::FreeRotate,
+    AssemblyPanelKind::Shrinkwrap,
+    AssemblyPanelKind::Simplify,
+    AssemblyPanelKind::ExpressMode,
+];
+
+fn commit_body_pick_panels(
     rt: &mut DesktopRuntime<MemoryDocumentFiles>,
-    part_doc_id: u64,
     asm_doc_id: oblikovati_foundation::DocumentId,
 ) {
-    for kind in [
-        AssemblyPanelKind::Mirror,
-        AssemblyPanelKind::Copy,
-        AssemblyPanelKind::Bom,
-        AssemblyPanelKind::FreeMove,
-        AssemblyPanelKind::FreeRotate,
-        AssemblyPanelKind::Shrinkwrap,
-        AssemblyPanelKind::Simplify,
-        AssemblyPanelKind::ExpressMode,
-    ] {
+    for &kind in BODY_PICK_PANELS {
         let _ = rt.workspace_mut().set_active_document(asm_doc_id);
         open_default_asm_panel(rt, kind);
         let _ = rt.handle_assembly_occurrence_pick(1, "body:0");
@@ -238,8 +248,14 @@ fn commit_transform_simplify_and_replace(
             .unwrap_or_else(|e| panic!("{kind:?} wire commit failed: {e}"));
         let _ = rt.cancel_assembly_panel();
     }
-    let _ = rt.workspace_mut().set_active_document(asm_doc_id);
+}
 
+fn commit_replace_panel(
+    rt: &mut DesktopRuntime<MemoryDocumentFiles>,
+    part_doc_id: u64,
+    asm_doc_id: oblikovati_foundation::DocumentId,
+) {
+    let _ = rt.workspace_mut().set_active_document(asm_doc_id);
     open_default_asm_panel(rt, AssemblyPanelKind::Replace);
     let _ = rt.handle_assembly_occurrence_pick(1, "body:0");
     edit_panel_field(rt, "replacement", PanelValue::Text(part_doc_id.to_string()));
@@ -248,7 +264,9 @@ fn commit_transform_simplify_and_replace(
             .is_ok()
     );
     let _ = rt.cancel_assembly_panel();
+}
 
+fn commit_in_place_panel(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
     open_default_asm_panel(rt, AssemblyPanelKind::InPlaceEdit);
     edit_panel_field(rt, "component_name", PanelValue::Text("SubUnit".into()));
     assert!(

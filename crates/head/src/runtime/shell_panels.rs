@@ -127,7 +127,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// let _ = rt.cancel_shell_panel();
     /// ```
     pub fn cancel_shell_panel(&mut self) -> ShellPanelAction {
-        let prior = self.shell.active_shell_panel();
+        let prior = self
+            .shell
+            .active_shell_panel()
+            .or_else(|| self.shell.take_cancelled_shell_panel());
         self.shell.close_shell_panel();
         self.set_shell_status("Ready".into());
         ShellPanelAction::Cancelled(prior)

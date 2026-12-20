@@ -116,6 +116,7 @@ pub(crate) struct EngineDeclarativeDocks {
     pub(crate) customize_open: bool,
     pub(crate) shell_panels: ShellPanelInteraction,
     pub(crate) last_committed_shell_spec: Option<oblikovati_command_core::PropertyPanelSpec>,
+    pub(crate) last_cancelled_shell_panel: Option<ShellPanelKind>,
     pub(crate) active_assembly_panel: Option<AssemblyPanelKind>,
     pub(crate) active_part_panel: Option<PartPanelKind>,
     pub(crate) active_sketch3d_panel: Option<Sketch3DPanelKind>,

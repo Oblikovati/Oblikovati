@@ -191,30 +191,16 @@ fn run_cargo_workspace_tests(
     } else {
         &[]
     };
-    let exclude_legacy = ci_mode && root.join("crates/bdd-legacy/Cargo.toml").is_file();
-    let serial: Vec<String> = serial_packages(workspace)?
-        .into_iter()
-        .filter(|name| !(exclude_legacy && name == "oblikovati-bdd-legacy"))
-        .collect();
+    let serial = serial_packages(workspace)?;
     if serial.is_empty() {
-        stream_command(
-            runner,
-            root,
-            &cargo_workspace_test_base(exclude_legacy),
-            env,
-        )?;
+        stream_command(runner, root, &cargo_workspace_test_base(), env)?;
         return doctests(runner, root);
     }
     if serial.len() < workspace.packages.len() {
-        run_split_cargo_tests(runner, root, &serial, exclude_legacy, env)?;
+        run_split_cargo_tests(runner, root, &serial, env)?;
         return doctests(runner, root);
     }
-    stream_tests(
-        runner,
-        root,
-        &cargo_workspace_test_base(exclude_legacy),
-        env,
-    )?;
+    stream_tests(runner, root, &cargo_workspace_test_base(), env)?;
     doctests(runner, root)
 }
 
@@ -222,10 +208,9 @@ fn run_split_cargo_tests(
     runner: &dyn Runner,
     root: &Path,
     serial: &[String],
-    exclude_legacy: bool,
     env: &[(&str, &str)],
 ) -> BuildResult<()> {
-    let mut parallel = cargo_workspace_test_base(exclude_legacy);
+    let mut parallel = cargo_workspace_test_base();
     for name in serial {
         parallel.extend(["--exclude", name.as_str()]);
     }
@@ -243,19 +228,15 @@ fn run_split_cargo_tests(
     stream_tests(runner, root, &display, env)
 }
 
-fn cargo_workspace_test_base(exclude_legacy: bool) -> Vec<&'static str> {
-    let mut cmd = vec![
+fn cargo_workspace_test_base() -> Vec<&'static str> {
+    vec![
         "cargo",
         "test",
         "--locked",
         "--workspace",
         "--all-targets",
         "--all-features",
-    ];
-    if exclude_legacy {
-        cmd.extend(["--exclude", "oblikovati-bdd-legacy"]);
-    }
-    cmd
+    ]
 }
 
 pub(crate) fn run_ci_tests(root: &Path, runner: &dyn Runner) -> BuildResult<()> {

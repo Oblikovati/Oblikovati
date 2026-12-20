@@ -329,17 +329,8 @@ fn gui_frame_engine_owns_the_single_shell_panel_lifecycle() {
 
 #[test]
 fn opening_a_part_panel_closes_the_open_shell_panel() {
-    // Regression (PR #4375 review): clear_active_domain_panels left the shell
-    // state open while a Part panel replaced the shared property panel.
     let mut engine = GuiFrameEngine::new().unwrap();
     engine.open_shell_panel(ShellPanelKind::ApplicationOptions);
-    engine
-        .declarative
-        .sync_shell_panel_events(&[PropertyPanelEvent::Cancel]);
-    assert_eq!(
-        engine.active_shell_panel(),
-        Some(ShellPanelKind::ApplicationOptions)
-    );
     engine
         .declarative
         .sync_shell_panel_events(&[PropertyPanelEvent::Ok]);
@@ -348,4 +339,33 @@ fn opening_a_part_panel_closes_the_open_shell_panel() {
     assert_eq!(engine.active_shell_panel(), None);
     assert!(engine.take_committed_shell_spec().is_none());
     assert_eq!(engine.active_part_panel(), Some(PartPanelKind::Coil));
+}
+
+#[test]
+fn standalone_cancel_and_title_bar_close_clear_shell_panel_state() {
+    let mut engine = GuiFrameEngine::new().unwrap();
+    engine.open_shell_panel(ShellPanelKind::ApplicationOptions);
+    engine
+        .declarative
+        .sync_shell_panel_events(&[PropertyPanelEvent::Cancel]);
+    assert_eq!(engine.active_shell_panel(), None);
+    assert!(!engine.property_panel().is_open());
+    assert_eq!(
+        engine.take_cancelled_shell_panel(),
+        Some(ShellPanelKind::ApplicationOptions)
+    );
+    assert_eq!(engine.take_cancelled_shell_panel(), None);
+}
+
+#[test]
+fn title_bar_close_without_event_clears_shell_panel_state() {
+    let mut engine = GuiFrameEngine::new().unwrap();
+    engine.open_shell_panel(ShellPanelKind::Projects);
+    engine.declarative.property_panel.close();
+    engine.declarative.sync_shell_panel_events(&[]);
+    assert_eq!(engine.active_shell_panel(), None);
+    assert_eq!(
+        engine.take_cancelled_shell_panel(),
+        Some(ShellPanelKind::Projects)
+    );
 }

@@ -71,12 +71,8 @@ fn given_second_windows_second_from_home(world: &mut BddWorld) {
 }
 
 #[when("I press Control+F4")]
-fn when_second_windows_control_f4(world: &mut BddWorld) {
-    ops::press_live_combo(world, "Control", "F4");
-}
-
 #[when("the user presses Control+F4")]
-fn when_second_windows_control_f4_2(world: &mut BddWorld) {
+fn when_second_windows_control_f4(world: &mut BddWorld) {
     ops::press_live_combo(world, "Control", "F4");
 }
 

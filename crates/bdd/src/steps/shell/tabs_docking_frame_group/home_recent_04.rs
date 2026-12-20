@@ -62,12 +62,8 @@ fn then_open_options_and_metadata_skip_unchecked(world: &mut BddWorld) {
 }
 
 #[when("the user changes the opening mode to Express")]
-fn when_open_options_and_metadata_mode_express(world: &mut BddWorld) {
-    ops::click_control(world, "Express");
-}
-
 #[when("I change the opening mode to Express")]
-fn when_open_options_and_metadata_mode_express_2(world: &mut BddWorld) {
+fn when_open_options_and_metadata_mode_express(world: &mut BddWorld) {
     ops::click_control(world, "Express");
 }
 
@@ -114,12 +110,8 @@ fn then_open_options_and_metadata_offers_defer(world: &mut BddWorld) {
 }
 
 #[when("the user changes the opening mode to Defer")]
-fn when_open_options_and_metadata_mode_defer(world: &mut BddWorld) {
-    ops::click_control(world, "Defer");
-}
-
 #[when("I change the opening mode to Defer")]
-fn when_open_options_and_metadata_mode_defer_2(world: &mut BddWorld) {
+fn when_open_options_and_metadata_mode_defer(world: &mut BddWorld) {
     ops::click_control(world, "Defer");
 }
 

@@ -1,14 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Document-level shell extensions: batch-save, save-copy-as, properties,
-//! display settings, and sketch settings wire handlers for [`crate::WorkspaceHost`].
+//! and display settings wire handlers for [`crate::WorkspaceHost`].
 
 use super::{decode_wire_arguments, encode_wire_reply};
 use crate::{workspace::Workspace, workspace_state::WorkspaceState};
-use oblikovati_api::{
-    Error,
-    types::{SketchSettings, Variant},
-    wire::*,
-};
+use oblikovati_api::{Error, types::Variant, wire::*};
 use oblikovati_foundation::{DocumentId, GuidSource};
 use oblikovati_storage::DocumentFiles;
 use std::path::Path;
@@ -21,8 +17,6 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_DOCUMENTS_SET_PROPERTY,
     METHOD_DOCUMENT_GET_DISPLAY_SETTINGS,
     METHOD_DOCUMENT_SET_DISPLAY_SETTINGS,
-    METHOD_DOCUMENT_GET_SKETCH_SETTINGS,
-    METHOD_DOCUMENT_SET_SKETCH_SETTINGS,
 ];
 
 pub(super) fn try_dispatch<F: DocumentFiles>(
@@ -50,8 +44,6 @@ fn try_dispatch_state(
         METHOD_DOCUMENTS_SET_PROPERTY => set_property(ws, request),
         METHOD_DOCUMENT_GET_DISPLAY_SETTINGS => get_display_settings(ws, request),
         METHOD_DOCUMENT_SET_DISPLAY_SETTINGS => set_display_settings(ws, request),
-        METHOD_DOCUMENT_GET_SKETCH_SETTINGS => get_sketch_settings(ws, request),
-        METHOD_DOCUMENT_SET_SKETCH_SETTINGS => set_sketch_settings(ws, request),
         _ => return None,
     })
 }
@@ -287,31 +279,4 @@ fn set_display_settings(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u
         .document_display_settings
         .insert(id, args.settings.clone());
     encode_wire_reply(&args.settings)
-}
-
-fn get_sketch_settings(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
-    let args: GetSketchSettingsArgs =
-        decode_wire_arguments(METHOD_DOCUMENT_GET_SKETCH_SETTINGS, request)?;
-    let id = resolve_document_id(ws, args.document, METHOD_DOCUMENT_GET_SKETCH_SETTINGS)?;
-    let settings = ws
-        .shell
-        .stores
-        .document_sketch_settings
-        .get(&id)
-        .cloned()
-        .unwrap_or_else(SketchSettings::default);
-    encode_wire_reply(&SketchSettingsResult { settings })
-}
-
-fn set_sketch_settings(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
-    let args: SetSketchSettingsArgs =
-        decode_wire_arguments(METHOD_DOCUMENT_SET_SKETCH_SETTINGS, request)?;
-    let id = resolve_document_id(ws, args.document, METHOD_DOCUMENT_SET_SKETCH_SETTINGS)?;
-    ws.shell
-        .stores
-        .document_sketch_settings
-        .insert(id, args.settings.clone());
-    encode_wire_reply(&SketchSettingsResult {
-        settings: args.settings,
-    })
 }
