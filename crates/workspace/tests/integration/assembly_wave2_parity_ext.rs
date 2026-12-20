@@ -2,23 +2,11 @@
 //! Regression tests verifying 80/80 `METHOD_ASSEMBLY_*` wire endpoints are exposed by
 //! `WorkspaceHost::supported_methods()` and execute end to end (#4302).
 
+use super::seq_guids::SeqGuids;
 use oblikovati_api::{client::Caller, wire::*};
-use oblikovati_foundation::{DocumentGuid, GuidSource, IdentityTransitionError};
 use oblikovati_storage::MemoryDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
 use serde_json::{Value, json};
-
-#[derive(Default)]
-struct ParityGuids(u64);
-
-impl GuidSource for ParityGuids {
-    fn generate(&mut self) -> Result<DocumentGuid, IdentityTransitionError> {
-        self.0 += 1;
-        Ok(format!("88880000-0000-4000-8000-{:012x}", self.0)
-            .parse()
-            .unwrap())
-    }
-}
 
 fn call(host: &dyn Caller, method: &str, payload: Value) -> Value {
     let raw = serde_json::to_vec(&payload).expect("encode");
@@ -132,7 +120,7 @@ fn workspace_host_supported_methods_exposes_all_80_assembly_methods() {
 #[test]
 fn assembly_wave2_extended_constraints_joints_drive_and_pattern_reposition() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
-    let mut guids = ParityGuids::default();
+    let mut guids = SeqGuids::default();
     let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
     call(
         &host,
@@ -227,7 +215,7 @@ fn assembly_wave2_extended_constraints_joints_drive_and_pattern_reposition() {
 #[test]
 fn assembly_wave2_derive_substitute_mirror_into_part_and_assembly_features() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
-    let mut guids = ParityGuids::default();
+    let mut guids = SeqGuids::default();
     let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
     call(
         &host,
@@ -383,7 +371,7 @@ fn assembly_wave2_derive_substitute_mirror_into_part_and_assembly_features() {
 #[test]
 fn assembly_wave2_multi_doc_derive_out_of_date_and_strict_validation() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
-    let mut guids = ParityGuids::default();
+    let mut guids = SeqGuids::default();
     let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
     let src_id = call(
         &host,

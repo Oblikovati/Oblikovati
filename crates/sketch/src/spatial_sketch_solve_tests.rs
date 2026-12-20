@@ -4,7 +4,8 @@
 use crate::sketch::SketchEntityId;
 use crate::spatial_sketch::solve::{align_one_spline_to_line, get_pt, spline_joint_cvs};
 use crate::spatial_sketch::{
-    SpatialSketchControlVertexSpline, SpatialSketchLine, SpatialSketchPoint, SpatialSketchRecipe,
+    SpatialSketchCoincident, SpatialSketchControlVertexSpline, SpatialSketchLine,
+    SpatialSketchPoint, SpatialSketchRecipe,
 };
 use std::collections::BTreeSet;
 
@@ -177,5 +178,61 @@ fn exact_first_id_does_not_flip_when_free_end_passes_near_opposite_line_end() {
     assert_eq!(
         spline_joint_cvs(&recipe, SketchEntityId(10), ends),
         Some((SketchEntityId(1), SketchEntityId(2)))
+    );
+}
+
+fn coincident(id: u64, point: u64, curve: u64) -> SpatialSketchCoincident {
+    SpatialSketchCoincident {
+        id: SketchEntityId(id),
+        point: SketchEntityId(point),
+        curve: SketchEntityId(curve),
+        hidden: false,
+        external_sketch: None,
+    }
+}
+
+#[test]
+fn wire_closed_loop_spline_resolves_last_joint_via_coincident_constraint() {
+    let mut recipe = distinct_end_connected_recipe();
+    recipe.points[0].position = [2.0, 0.0, 0.0];
+    recipe.constraints.push(coincident(30, 3, 5));
+    let ends = [SketchEntityId(5), SketchEntityId(4)];
+    assert_eq!(
+        spline_joint_cvs(&recipe, SketchEntityId(10), ends),
+        Some((SketchEntityId(3), SketchEntityId(2)))
+    );
+}
+
+#[test]
+fn wire_coincident_on_first_overrides_free_end_within_coarse_tol() {
+    let recipe = SpatialSketchRecipe {
+        points: vec![
+            pt(1, [0.0, 0.0, 0.0]),
+            pt(2, [1.0, 2.0, 0.0]),
+            pt(3, [4.0, 0.0, 0.0]),
+            pt(4, [4.0, 0.0, 0.0]),
+            pt(5, [5e-6, 0.0, 0.0]),
+        ],
+        splines: vec![spline_entity(10, &[1, 2, 3])],
+        lines: vec![line_entity(20, 5, 4)],
+        constraints: vec![coincident(30, 5, 1)],
+        ..Default::default()
+    };
+    let ends = [SketchEntityId(5), SketchEntityId(4)];
+    assert_eq!(
+        spline_joint_cvs(&recipe, SketchEntityId(10), ends),
+        Some((SketchEntityId(1), SketchEntityId(2)))
+    );
+}
+
+#[test]
+fn wire_coincident_resolves_joint_across_multipass_drift_above_1e_5() {
+    let mut recipe = distinct_end_connected_recipe();
+    recipe.points[4].position = [2.05, 0.0, 0.0];
+    recipe.constraints.push(coincident(30, 3, 5));
+    let ends = [SketchEntityId(5), SketchEntityId(4)];
+    assert_eq!(
+        spline_joint_cvs(&recipe, SketchEntityId(10), ends),
+        Some((SketchEntityId(3), SketchEntityId(2)))
     );
 }

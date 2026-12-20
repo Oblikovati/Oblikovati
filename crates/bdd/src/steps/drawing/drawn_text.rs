@@ -28,23 +28,57 @@ pub(crate) fn wait_for_drawn_label(world: &BddWorld, text: &str) -> Vec<String> 
     labels
 }
 
+fn label_rects(nodes: &[A11yNode]) -> Vec<(&str, i16, i16)> {
+    nodes
+        .iter()
+        .filter(|n| n.role == "label")
+        .filter_map(|n| n.bounds.map(|[x, y, _, _]| (n.name.trim(), x, y)))
+        .collect()
+}
+
+fn find_stacked_pair(
+    labels: &[(&str, i16, i16)],
+    upper: &impl Fn(&str) -> bool,
+    lower: &impl Fn(&str) -> bool,
+) -> Option<(i16, i16, i16)> {
+    labels.iter().find_map(|&(u_name, ux, uy)| {
+        if !upper(u_name) {
+            return None;
+        }
+        labels
+            .iter()
+            .find(|&&(l_name, lx, ly)| lower(l_name) && (ux - lx).abs() <= 4 && ly > uy)
+            .map(|&(_, _, ly)| (ux, uy, ly))
+    })
+}
+
 /// True when `nodes` contains two vertically stacked static-text labels matching `upper` and `lower`.
 pub(crate) fn has_stacked_labels(
     nodes: &[A11yNode],
     upper: impl Fn(&str) -> bool,
     lower: impl Fn(&str) -> bool,
 ) -> bool {
-    let labels: Vec<(&str, i16, i16)> = nodes
+    find_stacked_pair(&label_rects(nodes), &upper, &lower).is_some()
+}
+
+/// True when a stacked `(upper, lower)` pair is enclosed by rendered `"("` and `")"` labels.
+pub(crate) fn has_parenthesized_stacked_labels(
+    nodes: &[A11yNode],
+    upper: impl Fn(&str) -> bool,
+    lower: impl Fn(&str) -> bool,
+) -> bool {
+    let labels = label_rects(nodes);
+    let Some((ux, uy, ly)) = find_stacked_pair(&labels, &upper, &lower) else {
+        return false;
+    };
+    let in_band = |y: i16| y >= uy - 8 && y <= ly + 8;
+    let has_open = labels
         .iter()
-        .filter(|n| n.role == "label")
-        .filter_map(|n| n.bounds.map(|[x, y, _, _]| (n.name.trim(), x, y)))
-        .collect();
-    labels.iter().any(|&(u_name, u_x, u_y)| {
-        upper(u_name)
-            && labels
-                .iter()
-                .any(|&(l_name, l_x, l_y)| lower(l_name) && (u_x - l_x).abs() <= 4 && l_y > u_y)
-    })
+        .any(|&(n, x, y)| n == "(" && x < ux && ux - x <= 24 && in_band(y));
+    let has_close = labels
+        .iter()
+        .any(|&(n, x, y)| n == ")" && x > ux && in_band(y));
+    has_open && has_close
 }
 
 /// Poll until two vertically stacked drawn labels match `upper` (above) and `lower` (below).
@@ -64,6 +98,26 @@ pub(crate) fn wait_for_stacked_labels(
     assert!(
         has_stacked_labels(&nodes, &upper, &lower),
         "expected stacked drawn labels ({desc}), got labels {labels:?}"
+    );
+    labels
+}
+
+/// Poll until stacked `upper`/`lower` labels appear enclosed in rendered `"("` and `")"` labels.
+pub(crate) fn wait_for_parenthesized_stacked_labels(
+    world: &BddWorld,
+    desc: &str,
+    upper: impl Fn(&str) -> bool,
+    lower: impl Fn(&str) -> bool,
+) -> Vec<String> {
+    let nodes = poll_state(
+        world,
+        |w| w.query_widgets().unwrap_or_default(),
+        |n| has_parenthesized_stacked_labels(n, &upper, &lower),
+    );
+    let labels = label_names(&nodes);
+    assert!(
+        has_parenthesized_stacked_labels(&nodes, &upper, &lower),
+        "expected parenthesized stacked drawn labels ({desc}), got labels {labels:?}"
     );
     labels
 }

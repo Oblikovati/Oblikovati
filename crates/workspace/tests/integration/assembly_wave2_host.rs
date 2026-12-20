@@ -3,23 +3,11 @@
 //! virtual components, visibility, state flags, options, copy/mirror, patterns, constraints,
 //! joints, BOM views & CSV export, and undo/redo.
 
+use super::seq_guids::SeqGuids;
 use oblikovati_api::{client::Caller, wire::*};
-use oblikovati_foundation::{DocumentGuid, GuidSource, IdentityTransitionError};
 use oblikovati_storage::MemoryDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
 use serde_json::{Value, json};
-
-#[derive(Default)]
-struct AssemblyGuids(u64);
-
-impl GuidSource for AssemblyGuids {
-    fn generate(&mut self) -> Result<DocumentGuid, IdentityTransitionError> {
-        self.0 += 1;
-        Ok(format!("77770000-0000-4000-8000-{:012x}", self.0)
-            .parse()
-            .unwrap())
-    }
-}
 
 fn call(host: &dyn Caller, method: &str, payload: Value) -> Value {
     let raw = serde_json::to_vec(&payload).expect("encode");
@@ -39,7 +27,7 @@ fn call_err(host: &dyn Caller, method: &str, payload: Value) -> String {
 #[test]
 fn assembly_wave2_wire_occurrences_options_copy_mirror_patterns_relations_and_bom() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
-    let mut guids = AssemblyGuids::default();
+    let mut guids = SeqGuids::default();
     let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
 
     call(
@@ -258,7 +246,7 @@ fn assembly_wave2_wire_occurrences_options_copy_mirror_patterns_relations_and_bo
 #[test]
 fn assembly_wave2_declines_invalid_opacity_limits_and_bom_view() {
     let mut ws = Workspace::new(MemoryDocumentFiles::default());
-    let mut guids = AssemblyGuids::default();
+    let mut guids = SeqGuids::default();
     let host = WorkspaceHost::new(&mut ws, &mut guids, "test");
     call(
         &host,
