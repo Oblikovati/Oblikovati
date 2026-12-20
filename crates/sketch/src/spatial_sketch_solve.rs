@@ -146,8 +146,38 @@ fn closest_connected_joint(
     }
 }
 
+fn is_coincident_with_line_end(
+    recipe: &SpatialSketchRecipe,
+    cv: SketchEntityId,
+    line_ends: [SketchEntityId; 2],
+) -> bool {
+    recipe.constraints.iter().any(|c| {
+        c.external_sketch.is_none()
+            && ((c.point == cv && line_ends.contains(&c.curve))
+                || (c.curve == cv && line_ends.contains(&c.point)))
+    })
+}
+
+fn explicit_spline_joint(
+    recipe: &SpatialSketchRecipe,
+    line_ends: [SketchEntityId; 2],
+    first_pair: (SketchEntityId, SketchEntityId),
+    last_pair: (SketchEntityId, SketchEntityId),
+) -> Option<(SketchEntityId, SketchEntityId)> {
+    let pairs = [last_pair, first_pair];
+    pairs
+        .into_iter()
+        .find(|(cv, _)| line_ends.contains(cv))
+        .or_else(|| {
+            pairs
+                .into_iter()
+                .find(|(cv, _)| is_coincident_with_line_end(recipe, *cv, line_ends))
+        })
+}
+
 /// End control vertex the line connects to and its neighbour. Prefers exact
-/// `SketchEntityId` membership over bounded (`COARSE_SOLVER_TOL`) coordinate proximity.
+/// `SketchEntityId` membership and explicit `SpatialSketchCoincident` links
+/// over bounded (`COARSE_SOLVER_TOL`) coordinate proximity.
 pub(crate) fn spline_joint_cvs(
     recipe: &SpatialSketchRecipe,
     spline_id: SketchEntityId,
@@ -159,13 +189,8 @@ pub(crate) fn spline_joint_cvs(
         return None;
     }
     let (first_pair, last_pair) = ((cvs[0], cvs[1]), (cvs[cvs.len() - 1], cvs[cvs.len() - 2]));
-    if line_ends.contains(&last_pair.0) {
-        return Some(last_pair);
-    }
-    if line_ends.contains(&first_pair.0) {
-        return Some(first_pair);
-    }
-    closest_connected_joint(recipe, line_ends, first_pair, last_pair)
+    explicit_spline_joint(recipe, line_ends, first_pair, last_pair)
+        .or_else(|| closest_connected_joint(recipe, line_ends, first_pair, last_pair))
 }
 
 fn solve_coincident_pass(
