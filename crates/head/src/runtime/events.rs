@@ -240,12 +240,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn sync_panel_after_repl(&mut self, err_msg: &str) {
+        let had_domain_panel = self.has_non_repl_declarative_panel();
+        self.dismiss_all_domain_panels(false);
         let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) else {
             self.shell.close_property_panel();
             return;
         };
-        self.dismiss_all_domain_panels(false);
-        if self.shell.property_panel().is_open() {
+        if self.shell.property_panel().is_open() && !had_domain_panel {
             self.shell.update_property_panel(spec);
         } else {
             self.shell.open_property_panel(spec);
@@ -286,8 +287,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             PropertyPanelEvent::Ok => self.commit_panel_tool(false),
             PropertyPanelEvent::Apply => self.commit_panel_tool(true),
             PropertyPanelEvent::Cancel => self.escape_active_interaction(),
-            PropertyPanelEvent::SelectorActivated { .. }
-            | PropertyPanelEvent::PresetSelected(_) => {}
+            PropertyPanelEvent::SelectorActivated { field_id, .. } => {
+                self.shell
+                    .property_panel_mut()
+                    .set_active_selector(Some(field_id.clone()));
+            }
+            PropertyPanelEvent::PresetSelected(_) => {}
         }
     }
 

@@ -303,18 +303,35 @@ fn active_diag_count(rt: &DesktopRuntime<MemoryDocumentFiles>) -> usize {
         .len()
 }
 
+fn selector_id_and_count(
+    control: &oblikovati_command_core::PanelControlSpec,
+) -> Option<(String, usize)> {
+    match control {
+        oblikovati_command_core::PanelControlSpec::Selector {
+            id, selected_count, ..
+        } => Some((id.clone(), *selected_count)),
+        _ => None,
+    }
+}
+
 fn active_selector_count(rt: &DesktopRuntime<MemoryDocumentFiles>) -> usize {
     let spec = rt.shell().property_panel().active_spec().expect("spec");
     spec.sections
         .iter()
         .flat_map(|s| &s.controls)
-        .find_map(|c| match c {
-            oblikovati_command_core::PanelControlSpec::Selector { selected_count, .. } => {
-                Some(*selected_count)
-            }
-            _ => None,
-        })
+        .find_map(selector_id_and_count)
         .expect("selector control")
+        .1
+}
+
+fn all_selector_counts(rt: &DesktopRuntime<MemoryDocumentFiles>) -> Vec<usize> {
+    let spec = rt.shell().property_panel().active_spec().expect("spec");
+    spec.sections
+        .iter()
+        .flat_map(|s| &s.controls)
+        .filter_map(selector_id_and_count)
+        .map(|(_, count)| count)
+        .collect()
 }
 
 #[test]
@@ -386,4 +403,72 @@ fn sketch3d_commit_error_preserves_state_and_pick_syncs_selector() {
     let _ = rt.handle_sketch3d_viewport_pick("vertex:2", [2.0, 0.0, 0.0]);
     assert_eq!(active_diag_count(&rt), 0);
     assert_eq!(active_selector_count(&rt), 2);
+}
+
+fn assert_multi_selector_panel_picks(kind: Sketch3DPanelKind, pick_n: usize, expected: &[usize]) {
+    let mut rt = part_runtime("MultiSelPart");
+    rt.open_sketch3d_panel(kind, ToolLaunchMode::Create);
+    for i in 0..pick_n {
+        let _ = rt.handle_sketch3d_viewport_pick(&format!("ent:{i}"), [i as f64, 0.0, 0.0]);
+    }
+    assert_eq!(all_selector_counts(&rt), expected, "{kind:?} counts");
+    let panel = rt.shell_mut().property_panel_mut();
+    assert!(panel.active_spec().expect("spec").is_valid(), "{kind:?}");
+    assert!(panel.trigger_ok().is_some(), "{kind:?} OK enabled");
+    assert!(panel.trigger_apply().is_some(), "{kind:?} Apply enabled");
+}
+
+#[test]
+fn multi_selector_sketch3d_panels_route_picks_and_enable_ok_apply() {
+    let _guard = super::lock_gui_runtime();
+    assert_multi_selector_panel_picks(Sketch3DPanelKind::SmoothG2, 2, &[1, 1]);
+    assert_multi_selector_panel_picks(Sketch3DPanelKind::CurveOnFace, 3, &[1, 2]);
+    assert_multi_selector_panel_picks(Sketch3DPanelKind::SilhouetteCurve, 2, &[1, 1]);
+    assert_multi_selector_panel_picks(Sketch3DPanelKind::IntersectionCurve, 2, &[1, 1]);
+    assert_multi_selector_panel_picks(Sketch3DPanelKind::ProjectToSurface, 2, &[1, 1]);
+}
+
+#[test]
+fn apply_resets_sketch3d_selector_counts_and_rearms_first_selector() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = part_runtime("ApplyResetPart");
+    rt.open_sketch3d_panel(Sketch3DPanelKind::Line, ToolLaunchMode::Create);
+    let _ = rt.handle_sketch3d_viewport_pick("v:1", [0.0, 0.0, 0.0]);
+    let _ = rt.handle_sketch3d_viewport_pick("v:2", [2.0, 0.0, 0.0]);
+    assert_eq!(active_selector_count(&rt), 2);
+    assert!(rt.commit_sketch3d_panel(true).is_some());
+    assert_eq!(rt.active_sketch3d_panel(), Some(Sketch3DPanelKind::Line));
+    assert_eq!(active_selector_count(&rt), 0);
+    assert_eq!(
+        rt.shell().property_panel().active_selector(),
+        Some("points")
+    );
+}
+
+#[test]
+fn repl_sync_clears_sketch3d_shell_tag_and_dismisses_on_none_tool() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = part_runtime("ReplSyncPart");
+    rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
+    assert_eq!(
+        rt.shell().active_sketch3d_panel(),
+        Some(Sketch3DPanelKind::Transform)
+    );
+    rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(
+        "Create.Revolve".into(),
+    ));
+    assert_eq!(rt.active_sketch3d_panel(), None);
+    assert_eq!(rt.shell().active_sketch3d_panel(), None);
+    assert!(rt.shell().property_panel().is_open());
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
+        PropertyPanelEvent::Cancel,
+    ));
+    assert!(!rt.shell().property_panel().is_open());
+    rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
+    rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(
+        "NotACommand".into(),
+    ));
+    assert_eq!(rt.active_sketch3d_panel(), None);
+    assert_eq!(rt.shell().active_sketch3d_panel(), None);
+    assert!(!rt.shell().property_panel().is_open());
 }
