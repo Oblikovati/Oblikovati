@@ -192,27 +192,27 @@ def require_disjoint(left: Path, right: Path) -> None:
         )
 
 
+_BASE_SCENARIO_ENV: tuple[tuple[str, str], ...] = (
+    ("PATH", "/usr/bin:/bin"),
+    ("HOME", "/tmp"),
+    ("LANG", "C.UTF-8"),
+    ("XDG_RUNTIME_DIR", "/tmp"),
+    ("VK_ICD_FILENAMES", "/usr/share/vulkan/icd.d/lvp_icd.json"),
+    ("GIT_OPTIONAL_LOCKS", "0"),
+    ("GIT_CONFIG_NOSYSTEM", "1"),
+    ("GIT_CONFIG_GLOBAL", "/dev/null"),
+    ("OBK_BDD_ROOT", "/scenario"),
+    ("OBK_BDD_REPORTS", "/reports"),
+)
+
+
 def scenario_environment(request: SealedRequest) -> list[tuple[str, str]]:
     """Return the complete sandbox environment; example: scenario_environment(request)."""
-    result = [
-        ("PATH", "/usr/bin:/bin"),
-        ("HOME", "/tmp"),
-        ("LANG", "C.UTF-8"),
-        ("XDG_RUNTIME_DIR", "/tmp"),
-        ("VK_ICD_FILENAMES", "/usr/share/vulkan/icd.d/lvp_icd.json"),
-        ("GIT_OPTIONAL_LOCKS", "0"),
-        ("GIT_CONFIG_NOSYSTEM", "1"),
-        ("GIT_CONFIG_GLOBAL", "/dev/null"),
-        ("OBK_BDD_ROOT", "/scenario"),
-        ("OBK_BDD_REPORTS", "/reports"),
-        ("OBK_BDD_FEATURE", feature_filter(request)),
-    ]
+    result = [*_BASE_SCENARIO_ENV, ("OBK_BDD_FEATURE", feature_filter(request))]
     if not request.all_scenarios:
         result.append(("OBK_BDD_SCENARIO", request.scenario))
     if request.desktop is not None:
-        result.append(("OBK_BDD_DESKTOP_BINARY", "/desktop"))
-    if request.desktop is not None and request.area == "drawing":
-        result.append(("OBK_BDD_BIN", "/desktop"))
+        result.extend([("OBK_BDD_DESKTOP_BINARY", "/desktop"), ("OBK_BDD_BIN", "/desktop")])
     if request.area in ("solid-model", "drawing"):
         result.append(("OBK_BDD_AREA", request.area))
     return result

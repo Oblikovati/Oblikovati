@@ -43,6 +43,7 @@ mod sketch3d_panels_helpers;
 mod sketch_panel_commit;
 mod sketch_panel_commit_adv;
 mod sketch_panel_commit_ops;
+mod sketch_panel_commit_primitives;
 mod sketch_panels;
 mod surfacing_panel;
 #[cfg(test)]

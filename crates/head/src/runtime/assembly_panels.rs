@@ -3,7 +3,8 @@
 //! [`DesktopRuntime`] (#4302).
 
 use super::DesktopRuntime;
-use oblikovati_command_core::{PropertyPanelSpec, ToolLaunchMode};
+use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode};
+use oblikovati_foundation::Dimension;
 use oblikovati_gui::{AssemblyPanelKind, AssemblyViewportAction};
 use oblikovati_workspace::DocumentFiles;
 
@@ -171,5 +172,111 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn active_assembly_prompt(&self) -> Option<&'static str> {
         self.assembly_viewport.active_prompt()
+    }
+
+    pub(super) fn apply_sliceless_assembly_field_change(
+        &mut self,
+        field_id: &str,
+        value: &PanelValue,
+    ) -> bool {
+        let Some(kind) = self.assembly_viewport.active_panel() else {
+            return false;
+        };
+        if self.workspace.repl().active_tool().is_some() {
+            return false;
+        }
+        let panel = self.shell.property_panel_mut();
+        if panel.edit_field(field_id, value.clone()).is_none() {
+            self.report_unknown_assembly_field(field_id);
+            return true;
+        }
+        self.refresh_sliceless_assembly_spec(kind, field_id, value);
+        true
+    }
+
+    fn report_unknown_assembly_field(&mut self, field_id: &str) {
+        let expected = self
+            .shell
+            .property_panel()
+            .active_spec()
+            .map(panel_field_ids)
+            .unwrap_or_default();
+        self.status_message = format!(
+            "unknown assembly panel field {field_id:?}: expected one of [{}]",
+            expected.join(", ")
+        );
+    }
+
+    fn refresh_sliceless_assembly_spec(
+        &mut self,
+        kind: AssemblyPanelKind,
+        field_id: &str,
+        value: &PanelValue,
+    ) {
+        let Some(mut spec) = self.shell.property_panel().active_spec().cloned() else {
+            return;
+        };
+        spec.diagnostics.clear();
+        if kind == AssemblyPanelKind::Constraint && field_id == "type" {
+            sync_constraint_offset_unit(&mut spec, value);
+        }
+        self.shell.update_property_panel(spec);
+    }
+}
+
+fn panel_field_ids(spec: &PropertyPanelSpec) -> Vec<&str> {
+    spec.sections
+        .iter()
+        .flat_map(|s| s.controls.iter())
+        .map(control_id)
+        .collect()
+}
+
+fn control_id(control: &PanelControlSpec) -> &str {
+    match control {
+        PanelControlSpec::Selector { id, .. }
+        | PanelControlSpec::QuantityInput { id, .. }
+        | PanelControlSpec::EnumChoice { id, .. }
+        | PanelControlSpec::Toggle { id, .. }
+        | PanelControlSpec::TextInput { id, .. }
+        | PanelControlSpec::CustomView { id, .. } => id,
+    }
+}
+
+fn sync_constraint_offset_unit(spec: &mut PropertyPanelSpec, value: &PanelValue) {
+    let PanelValue::Choice(choice) = value else {
+        return;
+    };
+    let is_angle = choice == "Angle";
+    for control in spec.sections.iter_mut().flat_map(|s| s.controls.iter_mut()) {
+        update_constraint_offset_control(control, is_angle);
+    }
+}
+
+fn update_constraint_offset_control(control: &mut PanelControlSpec, is_angle: bool) {
+    if control_id(control) != "offset" {
+        return;
+    }
+    if let PanelControlSpec::QuantityInput {
+        label,
+        dimension,
+        expression,
+        ..
+    } = control
+    {
+        let (name, target, default_expr) = constraint_offset_defaults(is_angle);
+        *label = name.into();
+        if *dimension != target {
+            *dimension = target;
+            *expression = default_expr.into();
+        }
+    }
+}
+
+const fn constraint_offset_defaults(is_angle: bool) -> (&'static str, Dimension, &'static str) {
+    if is_angle {
+        ("Angle", Dimension::Angle, "0 deg")
+    } else {
+        ("Offset", Dimension::Length, "0 mm")
     }
 }

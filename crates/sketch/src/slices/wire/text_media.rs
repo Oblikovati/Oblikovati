@@ -72,7 +72,7 @@ fn build_text_style(
     units: &oblikovati_foundation::UnitsOfMeasure,
 ) -> Result<SketchTextStyle, Error> {
     let height = parse_length_cm(&args.height, units, 0.5)?;
-    let rotation = parse_angle_rad(&args.rotation, 0.0)?;
+    let rotation = parse_angle_rad(&args.rotation, units, 0.0)?;
     let font_size = parse_length_cm(&args.font_size, units, height)?;
     Ok(SketchTextStyle {
         content: args.text.clone(),
@@ -159,7 +159,7 @@ fn patch_text_metrics(
         style.height = parse_length_cm(&args.height, units, style.height)?;
     }
     if !args.rotation.trim().is_empty() {
-        style.rotation = parse_angle_rad(&args.rotation, style.rotation)?;
+        style.rotation = parse_angle_rad(&args.rotation, units, style.rotation)?;
     }
     if !args.font_size.trim().is_empty() {
         style.font_size = parse_length_cm(&args.font_size, units, style.font_size)?;
@@ -214,7 +214,7 @@ fn build_sketch_image(
 ) -> Result<SketchImage, Error> {
     let w = parse_length_cm(&args.width, units, 1.0)?;
     let h = parse_length_cm(&args.height, units, 1.0)?;
-    let rot = parse_angle_rad(&args.rotation, 0.0)?;
+    let rot = parse_angle_rad(&args.rotation, units, 0.0)?;
     let opacity = effective_image_opacity(args.opacity);
     let anchor = extract_vec2_or_origin(args.anchor.as_deref());
     Ok(SketchImage::new(

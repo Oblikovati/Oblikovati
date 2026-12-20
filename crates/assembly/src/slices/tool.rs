@@ -132,10 +132,6 @@ impl InteractiveTool for AssemblyInteractiveTool {
         build_panel(self.spec, self.mode, &self.values)
     }
 
-    fn commit_values(&self) -> BTreeMap<String, PanelValue> {
-        self.values.clone()
-    }
-
     fn dimension_input_focused(&self) -> bool {
         self.spec.primary_quantity_id.is_some()
     }
@@ -188,6 +184,17 @@ impl InteractiveTool for AssemblyInteractiveTool {
             message: format!("Cancelled {}", self.spec.meta.label),
         }
     }
+
+    fn commit_values(&self) -> BTreeMap<String, PanelValue> {
+        let mut out = self
+            .all_fields()
+            .filter_map(|f| default_commit_value(f).map(|v| (f.id.to_owned(), v)))
+            .collect::<BTreeMap<_, _>>();
+        for (id, value) in &self.values {
+            out.insert(id.clone(), value.clone());
+        }
+        out
+    }
 }
 
 fn selector_bounds(field: FieldBlueprint) -> Option<(&'static str, usize, Option<usize>)> {
@@ -199,6 +206,15 @@ fn selector_bounds(field: FieldBlueprint) -> Option<(&'static str, usize, Option
 
 fn field_name(field: FieldBlueprint) -> &'static str {
     field.id
+}
+
+fn default_commit_value(field: FieldBlueprint) -> Option<PanelValue> {
+    match field.kind {
+        FieldKind::Quantity(_, def) => Some(PanelValue::Expression(def.into())),
+        FieldKind::Toggle(def) => Some(PanelValue::Toggle(def)),
+        FieldKind::Text(def, _) => Some(PanelValue::Text(def.into())),
+        FieldKind::Selector(..) => None,
+    }
 }
 
 fn value_matches(field: FieldBlueprint, value: &PanelValue) -> bool {

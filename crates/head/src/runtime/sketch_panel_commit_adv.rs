@@ -57,18 +57,16 @@ fn commit_circ_pattern<F: DocumentFiles>(
     r: &PanelReader<'_>,
 ) -> Result<(), String> {
     let ids = ensure_curve_ids(rt, sk)?;
-    call_host_json(
-        rt,
-        METHOD_SKETCH_ADD_PATTERN,
-        &AddSketchPatternArgs {
-            sketch_index: sk,
-            kind: "circular".into(),
-            entities: Some(ids),
-            count: r.i64_val("count", 6).max(1),
-            angle: r.str_val("angle", "360 deg"),
-            ..Default::default()
-        },
-    )
+    let angle_rad = r.rad_val("angle", std::f64::consts::TAU)?;
+    let args = AddSketchPatternArgs {
+        sketch_index: sk,
+        kind: "circular".into(),
+        entities: Some(ids),
+        count: r.i64_val("count", 6).max(1),
+        angle: format!("{angle_rad} rad"),
+        ..Default::default()
+    };
+    call_host_json(rt, METHOD_SKETCH_ADD_PATTERN, &args)
 }
 
 fn commit_create_block<F: DocumentFiles>(
@@ -95,23 +93,25 @@ fn commit_place_block<F: DocumentFiles>(
     r: &PanelReader<'_>,
 ) -> Result<(), String> {
     let def = r.str_val("definition", "Block1");
+    let rotation_rad = r.rad_val("rotation", 0.0)?;
+    seed_block_definition(rt, &def);
+    let args = AddSketchBlockArgs {
+        sketch_index: sk,
+        definition: def,
+        position: Some(picks.first().copied().unwrap_or([0.0, 0.0]).to_vec()),
+        rotation_angle: format!("{rotation_rad} rad"),
+        scale: r.f64_val("scale", 1.0),
+    };
+    call_host_json(rt, METHOD_SKETCH_ADD_BLOCK_INSTANCE, &args)
+}
+
+fn seed_block_definition<F: DocumentFiles>(rt: &mut DesktopRuntime<F>, name: &str) {
     let seed = CreateBlockDefinitionArgs {
-        name: def.clone(),
+        name: name.to_owned(),
         source_sketch_index: 0,
         entity_refs: None,
     };
     let _ = call_host_json(rt, METHOD_SKETCH_BLOCK_DEFINITION_CREATE, &seed);
-    call_host_json(
-        rt,
-        METHOD_SKETCH_ADD_BLOCK_INSTANCE,
-        &AddSketchBlockArgs {
-            sketch_index: sk,
-            definition: def,
-            position: Some(picks.first().copied().unwrap_or([0.0, 0.0]).to_vec()),
-            rotation_angle: r.str_val("rotation", "0 deg"),
-            scale: r.f64_val("scale", 1.0),
-        },
-    )
 }
 
 fn commit_text<F: DocumentFiles>(

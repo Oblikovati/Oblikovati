@@ -339,3 +339,70 @@ fn set_panel_field(
         },
     ));
 }
+
+#[test]
+fn sliceless_assembly_field_change_clears_prior_commit_error_diagnostics() {
+    let _guard = lock_gui_runtime();
+    let (mut rt, _, _) = setup_assembly_panel_runtime();
+    rt.start_command("Assembly.InPlaceEdit").unwrap();
+    set_panel_field(&mut rt, "component_name", PanelValue::Text(String::new()));
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
+    let before = rt.shell().property_panel().active_spec().unwrap();
+    assert_eq!(before.diagnostics.len(), 1);
+    assert!(rt.shell_mut().property_panel_mut().trigger_ok().is_none());
+    set_panel_field(
+        &mut rt,
+        "component_name",
+        PanelValue::Text("Bracket".into()),
+    );
+    let after = rt.shell().property_panel().active_spec().unwrap();
+    assert!(after.diagnostics.is_empty() && after.is_valid());
+    let ok = rt.shell_mut().property_panel_mut().trigger_ok();
+    assert_eq!(ok, Some(PropertyPanelEvent::Ok));
+}
+
+#[test]
+fn constraint_panel_switches_offset_units_on_angle_type_change() {
+    let _guard = lock_gui_runtime();
+    let (mut rt, _, _) = setup_assembly_panel_runtime();
+    rt.start_command("Assembly.Constraint").unwrap();
+    set_panel_field(&mut rt, "type", PanelValue::Choice("Angle".into()));
+    assert_eq!(
+        offset_unit_state(&rt),
+        (oblikovati_foundation::Dimension::Angle, "0 deg".into())
+    );
+    set_panel_field(&mut rt, "type", PanelValue::Choice("Mate".into()));
+    assert_eq!(
+        offset_unit_state(&rt),
+        (oblikovati_foundation::Dimension::Length, "0 mm".into())
+    );
+}
+
+#[test]
+fn unknown_sliceless_assembly_field_reports_expected_field_ids() {
+    let _guard = lock_gui_runtime();
+    let (mut rt, _, _) = setup_assembly_panel_runtime();
+    rt.start_command("Assembly.BOM").unwrap();
+    set_panel_field(&mut rt, "bogus", PanelValue::Text("x".into()));
+    assert!(rt.status_message().contains("bogus"));
+    assert!(rt.status_message().contains("view"));
+}
+
+fn offset_unit_state(
+    rt: &DesktopRuntime<MemoryDocumentFiles>,
+) -> (oblikovati_foundation::Dimension, String) {
+    let spec = rt.shell().property_panel().active_spec().unwrap();
+    spec.sections
+        .iter()
+        .flat_map(|s| s.controls.iter())
+        .find_map(|c| match c {
+            oblikovati_command_core::PanelControlSpec::QuantityInput {
+                id,
+                dimension,
+                expression,
+                ..
+            } if id == "offset" => Some((*dimension, expression.clone())),
+            _ => None,
+        })
+        .expect("offset control")
+}

@@ -2,10 +2,13 @@
 //! Workspace commit execution for all 31 declarative [`SketchPanelKind`] panels using live
 //! [`PropertyPanelSpec`] control values, locked HUD fields, and viewport picks (#4306).
 
-use super::{DesktopRuntime, sketch_panel_commit_adv as adv, sketch_panel_commit_ops as ops};
+use super::{
+    DesktopRuntime, sketch_panel_commit_adv as adv, sketch_panel_commit_ops as ops,
+    sketch_panel_commit_primitives as primitives,
+};
 use oblikovati_api::{client::Caller, wire::*};
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
-use oblikovati_foundation::{Dimension, UnitsOfMeasure};
+use oblikovati_foundation::{Dimension, Quantity, UnitsOfMeasure};
 use oblikovati_gui::{SketchHudField, SketchPanelKind};
 use oblikovati_workspace::{DocumentFiles, WorkspaceHost};
 
@@ -75,6 +78,27 @@ impl<'a> PanelReader<'a> {
 
     pub(super) fn cm_val(&self, id: &str, fallback_cm: f64) -> Result<f64, String> {
         parse_cm(&self.str_val(id, ""), &self.units, fallback_cm)
+    }
+
+    pub(super) fn preferred_length(&self, cm: f64) -> f64 {
+        self.units
+            .to_preferred(Quantity::new(cm, Dimension::Length))
+    }
+
+    pub(super) fn preferred_length_val(&self, id: &str, fallback_cm: f64) -> Result<f64, String> {
+        Ok(self.preferred_length(self.cm_val(id, fallback_cm)?))
+    }
+
+    pub(super) fn pick_preferred(
+        &self,
+        picks: &[[f64; 2]],
+        idx: usize,
+        fallback_preferred: [f64; 2],
+    ) -> [f64; 2] {
+        picks
+            .get(idx)
+            .map(|p| [self.preferred_length(p[0]), self.preferred_length(p[1])])
+            .unwrap_or(fallback_preferred)
     }
 
     pub(super) fn rad_val(&self, id: &str, fallback_rad: f64) -> Result<f64, String> {
@@ -155,232 +179,12 @@ fn dispatch_kind_commit<F: DocumentFiles>(
     picks: &[[f64; 2]],
     r: &PanelReader<'_>,
 ) -> Result<(), String> {
-    if try_commit_primitive(rt, kind, sk, picks, r)?
+    if primitives::try_commit_primitive(rt, kind, sk, picks, r)?
         || ops::try_commit_modify(rt, kind, sk, picks, r)?
     {
         return Ok(());
     }
     adv::commit_advanced(rt, kind, sk, picks, r)
-}
-
-fn try_commit_primitive<F: DocumentFiles>(
-    rt: &mut DesktopRuntime<F>,
-    kind: SketchPanelKind,
-    sk: i64,
-    picks: &[[f64; 2]],
-    r: &PanelReader<'_>,
-) -> Result<bool, String> {
-    match kind {
-        SketchPanelKind::Line => commit_line(rt, sk, picks, r).map(|()| true),
-        SketchPanelKind::Rectangle => commit_rectangle(rt, sk, picks, r).map(|()| true),
-        SketchPanelKind::Circle => commit_circle(rt, sk, picks, r).map(|()| true),
-        SketchPanelKind::Arc => commit_arc(rt, sk, picks, r).map(|()| true),
-        SketchPanelKind::Ellipse => commit_ellipse(rt, sk, picks, r).map(|()| true),
-        SketchPanelKind::Polygon => commit_polygon(rt, sk, picks, r).map(|()| true),
-        SketchPanelKind::Slot => commit_slot(rt, sk, picks, r).map(|()| true),
-        SketchPanelKind::Spline => ops::commit_spline(rt, sk, picks, r).map(|()| true),
-        SketchPanelKind::Point => ops::commit_point(rt, sk, picks, r).map(|()| true),
-        _ => Ok(false),
-    }
-}
-
-fn commit_line<F: DocumentFiles>(
-    rt: &mut DesktopRuntime<F>,
-    sk: i64,
-    picks: &[[f64; 2]],
-    r: &PanelReader<'_>,
-) -> Result<(), String> {
-    let p0 = picks.first().copied().unwrap_or([0.0, 0.0]);
-    let len = r.cm_val("length", 2.0)?.max(0.01);
-    let ang = r.rad_val("angle", 0.0)?;
-    let p1 = picks
-        .get(1)
-        .copied()
-        .unwrap_or([p0[0] + len * ang.cos(), p0[1] + len * ang.sin()]);
-    call_assoc_entity(
-        rt,
-        AddSketchEntityArgs {
-            sketch_index: sk,
-            kind: "line".into(),
-            points: Some(vec![Some(p0.to_vec()), Some(p1.to_vec())]),
-            construction: r.bool_val("construction", false),
-            ..Default::default()
-        },
-    )
-}
-
-fn commit_rectangle<F: DocumentFiles>(
-    rt: &mut DesktopRuntime<F>,
-    sk: i64,
-    picks: &[[f64; 2]],
-    r: &PanelReader<'_>,
-) -> Result<(), String> {
-    if picks.len() >= 2 {
-        return call_assoc_entity(rt, rectangle_from_picks_args(sk, picks[0], picks[1]));
-    }
-    call_host_json(
-        rt,
-        METHOD_SKETCH_RECTANGLE,
-        &SketchRectangleArgs {
-            sketch_index: sk,
-            width: r.str_val("width", "20 mm"),
-            height: r.str_val("height", "10 mm"),
-        },
-    )
-}
-
-fn rectangle_from_picks_args(
-    sk: i64,
-    [x0, y0]: [f64; 2],
-    [x1, y1]: [f64; 2],
-) -> AddSketchEntityArgs {
-    let corners = vec![
-        Some(vec![x0, y0]),
-        Some(vec![x1, y0]),
-        Some(vec![x1, y1]),
-        Some(vec![x0, y1]),
-    ];
-    AddSketchEntityArgs {
-        sketch_index: sk,
-        kind: "rectangle".into(),
-        points: Some(corners),
-        closed: true,
-        ..Default::default()
-    }
-}
-
-fn commit_circle<F: DocumentFiles>(
-    rt: &mut DesktopRuntime<F>,
-    sk: i64,
-    picks: &[[f64; 2]],
-    r: &PanelReader<'_>,
-) -> Result<(), String> {
-    let center = picks.first().copied().unwrap_or([0.0, 0.0]);
-    let radius_cm = (0.5 * r.cm_val("diameter", 2.0)?).max(0.01);
-    call_assoc_entity(
-        rt,
-        AddSketchEntityArgs {
-            sketch_index: sk,
-            kind: "circle".into(),
-            points: Some(vec![Some(center.to_vec())]),
-            radius: format!("{radius_cm} cm"),
-            construction: r.bool_val("construction", false),
-            ..Default::default()
-        },
-    )
-}
-
-fn commit_arc<F: DocumentFiles>(
-    rt: &mut DesktopRuntime<F>,
-    sk: i64,
-    picks: &[[f64; 2]],
-    r: &PanelReader<'_>,
-) -> Result<(), String> {
-    let sweep = r.rad_val("sweep", std::f64::consts::FRAC_PI_2)?;
-    let pts = arc_points_from_picks(picks, r, sweep)?;
-    call_assoc_entity(
-        rt,
-        AddSketchEntityArgs {
-            sketch_index: sk,
-            kind: "arc".into(),
-            points: Some(pts.into_iter().map(|p| Some(p.to_vec())).collect()),
-            ccw: sweep >= 0.0,
-            ..Default::default()
-        },
-    )
-}
-
-fn arc_points_from_picks(
-    picks: &[[f64; 2]],
-    r: &PanelReader<'_>,
-    sweep: f64,
-) -> Result<Vec<[f64; 2]>, String> {
-    if picks.len() >= 3 {
-        return Ok(vec![picks[0], picks[1], picks[2]]);
-    }
-    let c = picks.first().copied().unwrap_or([0.0, 0.0]);
-    let rad = r.cm_val("radius", 1.0)?.max(0.01);
-    Ok(vec![
-        c,
-        [c[0] + rad, c[1]],
-        [c[0] + rad * sweep.cos(), c[1] + rad * sweep.sin()],
-    ])
-}
-
-fn commit_ellipse<F: DocumentFiles>(
-    rt: &mut DesktopRuntime<F>,
-    sk: i64,
-    picks: &[[f64; 2]],
-    r: &PanelReader<'_>,
-) -> Result<(), String> {
-    let center = picks.first().copied().unwrap_or([0.0, 0.0]);
-    let args = AddSketchEntityArgs {
-        sketch_index: sk,
-        kind: "ellipse".into(),
-        points: Some(vec![Some(center.to_vec())]),
-        major_radius: r.str_val("major_radius", "20 mm"),
-        minor_radius: r.str_val("minor_radius", "10 mm"),
-        ..Default::default()
-    };
-    call_assoc_entity(rt, args)
-}
-
-fn commit_polygon<F: DocumentFiles>(
-    rt: &mut DesktopRuntime<F>,
-    sk: i64,
-    picks: &[[f64; 2]],
-    r: &PanelReader<'_>,
-) -> Result<(), String> {
-    let mode = r.str_val("mode", "Inscribed");
-    let variant = if mode.eq_ignore_ascii_case("circumscribed") {
-        "circumscribed"
-    } else {
-        "inscribed"
-    };
-    let c = pick_mm(picks, 0, [0.0, 0.0]);
-    let v = pick_mm(picks, 1, [c[0] + 10.0, c[1]]);
-    call_host_json(
-        rt,
-        METHOD_SKETCH_ADD_ENTITY,
-        &polygon_args(sk, variant, r.i64_val("sides", 6).max(3), c, v),
-    )
-}
-
-fn polygon_args(
-    sk: i64,
-    variant: &str,
-    sides: i64,
-    c: [f64; 2],
-    v: [f64; 2],
-) -> AddSketchEntityArgs {
-    AddSketchEntityArgs {
-        sketch_index: sk,
-        kind: "polygon".into(),
-        variant: variant.into(),
-        sides,
-        points: Some(vec![Some(c.to_vec()), Some(v.to_vec())]),
-        ..Default::default()
-    }
-}
-
-fn commit_slot<F: DocumentFiles>(
-    rt: &mut DesktopRuntime<F>,
-    sk: i64,
-    picks: &[[f64; 2]],
-    r: &PanelReader<'_>,
-) -> Result<(), String> {
-    let len_mm = r.cm_val("length", 3.0)?.max(0.1) * 10.0;
-    let p0 = pick_mm(picks, 0, [0.0, 0.0]);
-    let p1 = pick_mm(picks, 1, [p0[0] + len_mm, p0[1]]);
-    let args = AddSketchEntityArgs {
-        sketch_index: sk,
-        kind: "slot".into(),
-        variant: "centerToCenter".into(),
-        width: r.str_val("width", "10 mm"),
-        points: Some(vec![Some(p0.to_vec()), Some(p1.to_vec())]),
-        ..Default::default()
-    };
-    call_host_json(rt, METHOD_SKETCH_ADD_ENTITY, &args)
 }
 
 pub(super) fn call_assoc_entity<F: DocumentFiles>(
@@ -409,16 +213,11 @@ pub(super) fn call_host_raw<F: DocumentFiles, Req: serde::Serialize>(
     host.call(method, &bytes).map_err(|e| e.0)
 }
 
-pub(super) fn pick_mm(picks: &[[f64; 2]], idx: usize, fallback_mm: [f64; 2]) -> [f64; 2] {
-    picks
-        .get(idx)
-        .map(|p| [p[0] * 10.0, p[1] * 10.0])
-        .unwrap_or(fallback_mm)
-}
-
 /// Panel length field in cm; bare numbers use `units`' preferred length unit (mm by default).
 pub(super) fn parse_cm(raw: &str, units: &UnitsOfMeasure, fallback_cm: f64) -> Result<f64, String> {
-    parse_working_quantity(raw, units, Dimension::Length, fallback_cm)
+    units
+        .parse_working_or(raw, Dimension::Length, fallback_cm)
+        .map_err(|err| err.to_string())
 }
 
 /// Panel angle field in radians; bare numbers use `units`' preferred angle unit (deg by default).
@@ -427,26 +226,7 @@ pub(super) fn parse_rad(
     units: &UnitsOfMeasure,
     fallback_rad: f64,
 ) -> Result<f64, String> {
-    parse_working_quantity(raw, units, Dimension::Angle, fallback_rad)
-}
-
-fn parse_working_quantity(
-    raw: &str,
-    units: &UnitsOfMeasure,
-    dimension: Dimension,
-    fallback: f64,
-) -> Result<f64, String> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return Ok(fallback);
-    }
-    let quantity = units
-        .parse(trimmed, dimension)
-        .map_err(|err| format!("quantity {raw:?}: expected finite {dimension:?} literal: {err}"))?;
-    if quantity.dimension != dimension || !quantity.value.is_finite() {
-        return Err(format!(
-            "quantity {raw:?}: expected finite {dimension:?} literal"
-        ));
-    }
-    Ok(quantity.value)
+    units
+        .parse_working_or(raw, Dimension::Angle, fallback_rad)
+        .map_err(|err| err.to_string())
 }

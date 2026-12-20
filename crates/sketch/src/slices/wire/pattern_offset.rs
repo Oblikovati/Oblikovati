@@ -115,7 +115,7 @@ fn apply_circular_pattern(
     args: &AddSketchPatternArgs,
 ) -> Result<Vec<u64>, Error> {
     let count = args.count.max(1) as usize;
-    let total = parse_angle_rad(&args.angle, std::f64::consts::TAU)?;
+    let total = parse_angle_rad(&args.angle, &ctx.units, std::f64::consts::TAU)?;
     let center = extract_center(args.center.as_deref())?;
     let source = geom.clone();
     let mut created = Vec::new();

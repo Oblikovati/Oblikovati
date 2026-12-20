@@ -120,7 +120,7 @@ fn add_block_instance(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result
     let sk_id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
     let id = alloc_entity(ctx.allocator)?;
     let pos = extract_vec2_or_origin(args.position.as_deref());
-    let rot = parse_angle_rad(&args.rotation_angle, 0.0)?;
+    let rot = parse_angle_rad(&args.rotation_angle, &ctx.units, 0.0)?;
     let scale = if args.scale == 0.0 { 1.0 } else { args.scale };
     let inst = SketchBlockInstance::new(id, &args.definition, pos, rot, scale)
         .map_err(|e| Error(e.to_string()))?;

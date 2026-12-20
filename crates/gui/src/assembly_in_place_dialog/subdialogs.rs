@@ -27,25 +27,25 @@ fn draw_empty_name_modal(ui: &Ui, dialog: &mut AssemblyInPlaceDialog) {
         .always_auto_resize(true)
         .begin_popup()
     {
-        crate::accessibility::record_dialog(ui, EMPTY_NAME_MODAL_TITLE);
-        ui.text(EMPTY_COMPONENT_NAME_MESSAGE);
-        crate::accessibility::record_last_item(
-            ui,
-            crate::accessibility::GuiAccessibleRole::StaticText,
-            EMPTY_COMPONENT_NAME_MESSAGE,
-            true,
-        );
-        ui.spacing();
-        let ok = ui.button_with_size("OK", [80., 0.]);
-        crate::accessibility::record_button(ui, "OK", true);
-        if ok {
-            dialog.empty_name_modal_open = false;
-            ui.close_current_popup();
-        }
-        ui.same_line();
-        let _ = ui.button_with_size("Help", [80., 0.]);
-        crate::accessibility::record_button(ui, "Help", true);
+        draw_empty_name_modal_body(ui, dialog);
     }
+}
+
+fn draw_empty_name_modal_body(ui: &Ui, dialog: &mut AssemblyInPlaceDialog) {
+    crate::accessibility::record_dialog(ui, EMPTY_NAME_MODAL_TITLE);
+    ui.text(EMPTY_COMPONENT_NAME_MESSAGE);
+    let role = crate::accessibility::GuiAccessibleRole::StaticText;
+    crate::accessibility::record_last_item(ui, role, EMPTY_COMPONENT_NAME_MESSAGE, true);
+    ui.spacing();
+    let ok = ui.button_with_size("OK", [80., 0.]);
+    crate::accessibility::record_button(ui, "OK", true);
+    if ok {
+        dialog.empty_name_modal_open = false;
+        ui.close_current_popup();
+    }
+    ui.same_line();
+    let _ = ui.button_with_size("Help", [80., 0.]);
+    crate::accessibility::record_button(ui, "Help", true);
 }
 
 fn draw_open_template_modal(ui: &Ui, dialog: &mut AssemblyInPlaceDialog) {

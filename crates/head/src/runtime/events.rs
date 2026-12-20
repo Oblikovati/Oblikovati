@@ -314,16 +314,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .shell
             .property_panel_mut()
             .edit_field(field_id, value.clone());
-        if self.sketch_panels.active_panel().is_some() {
+        let has_sketch = self.sketch_panels.active_panel().is_some();
+        if has_sketch {
             self.sync_sketch_panel_field(field_id, &value);
-            if self.workspace.repl().active_tool().is_none() {
-                return;
-            }
         }
-        if self.part_panel.is_active() && self.workspace.repl().active_tool().is_none() {
-            return;
+        let local_panel = has_sketch || self.part_panel.is_active();
+        if !local_panel || self.workspace.repl().active_tool().is_some() {
+            self.forward_repl_field_change(field_id, value);
         }
-        self.forward_repl_field_change(field_id, value);
     }
 
     fn sync_sketch_panel_field(&mut self, field_id: &str, value: &PanelValue) {
@@ -343,7 +341,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
             self.shell.update_property_panel(spec);
         }
+        let had_err = !res.error.is_empty();
         self.record_field_edit_feedback(res.error, res.prompt);
+        if !had_err
+            && self.part_panel.is_active()
+            && let Err(err) = self.sync_display_from_workspace()
+        {
+            self.status_message = err;
+        }
     }
 
     pub(super) fn record_field_edit_feedback(&mut self, error: String, prompt: String) {
