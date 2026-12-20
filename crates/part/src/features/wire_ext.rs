@@ -400,7 +400,10 @@ fn resolve_stitch_surfaces(
     explicit: Option<Vec<String>>,
 ) -> Result<Vec<Vec<u8>>, DomainError> {
     if let Some(hex_keys) = explicit.filter(|list| !list.is_empty()) {
-        return hex_keys.iter().map(|k| decode_hex_key(k)).collect();
+        return hex_keys
+            .iter()
+            .map(|k| super::wire_helpers::decode_hex_bytes("reference key", k))
+            .collect();
     }
     let evaluated = eval.evaluate(doc)?;
     let mut keys = Vec::new();
@@ -414,20 +417,7 @@ fn resolve_stitch_surfaces(
     Ok(keys)
 }
 
-pub(crate) fn decode_hex_key(raw: &str) -> Result<Vec<u8>, DomainError> {
-    let trimmed = raw.trim();
-    if !trimmed.len().is_multiple_of(2) {
-        return Err(wire_err("reference key", "even-length hex string"));
-    }
-    (0..trimmed.len())
-        .step_by(2)
-        .map(|i| {
-            u8::from_str_radix(&trimmed[i..i + 2], 16).map_err(|e| wire_err("reference key hex", e))
-        })
-        .collect()
-}
-
-pub(super) fn parse_tolerance_mm(raw: Option<&str>) -> Result<f64, DomainError> {
+pub(crate) fn parse_tolerance_mm(raw: Option<&str>) -> Result<f64, DomainError> {
     let Some(text) = raw.map(str::trim).filter(|s| !s.is_empty()) else {
         return Ok(0.1);
     };

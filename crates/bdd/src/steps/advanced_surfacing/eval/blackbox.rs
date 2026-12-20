@@ -90,15 +90,75 @@ pub(super) fn validate_existing_feature_kind(
     ))
 }
 
-fn has_open_boundary(faces: &[FreeformCageFace]) -> bool {
-    let mut counts = std::collections::BTreeMap::<(i64, i64), usize>::new();
+fn cage_topology(faces: &[FreeformCageFace]) -> (bool, i64) {
+    let mut edges = std::collections::BTreeMap::<(i64, i64), usize>::new();
+    let mut used = std::collections::BTreeSet::<i64>::new();
     for verts in faces.iter().filter_map(|f| f.vertices.as_deref()) {
         for (i, &a) in verts.iter().enumerate() {
+            used.insert(a);
             let b = verts[(i + 1) % verts.len()];
-            *counts.entry((a.min(b), a.max(b))).or_default() += 1;
+            *edges.entry((a.min(b), a.max(b))).or_default() += 1;
         }
     }
-    counts.values().any(|&c| c == 1)
+    let open = edges.values().any(|&c| c == 1);
+    let chi = used.len() as i64 - edges.len() as i64 + faces.len() as i64;
+    (open, chi)
+}
+
+fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+}
+
+fn cross3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
+fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+fn cage_plane_normal(verts: &[[f64; 3]], p0: [f64; 3]) -> Option<[f64; 3]> {
+    let u = verts
+        .iter()
+        .map(|&v| sub3(v, p0))
+        .find(|&d| dot3(d, d) > 1e-12)?;
+    verts
+        .iter()
+        .map(|&v| cross3(u, sub3(v, p0)))
+        .find(|&c| dot3(c, c) > 1e-12)
+}
+
+fn is_planar_cage(verts: &[[f64; 3]]) -> bool {
+    let Some(&p0) = verts.first() else {
+        return false;
+    };
+    let Some(n) = cage_plane_normal(verts, p0) else {
+        return false;
+    };
+    let inv = 1.0 / dot3(n, n).sqrt();
+    verts
+        .iter()
+        .all(|&v| (dot3(sub3(v, p0), n) * inv).abs() <= 1e-6)
+}
+
+fn is_box_cage(verts: &[[f64; 3]]) -> bool {
+    let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+    for v in verts {
+        for a in 0..3 {
+            lo[a] = lo[a].min(v[a]);
+            hi[a] = hi[a].max(v[a]);
+        }
+    }
+    if (0..3).any(|a| hi[a] - lo[a] <= 1e-6) {
+        return false;
+    }
+    verts
+        .iter()
+        .all(|v| (0..3).any(|a| (v[a] - lo[a]).abs() <= 1e-6 || (v[a] - hi[a]).abs() <= 1e-6))
 }
 
 fn is_spherical_cage(verts: &[[f64; 3]]) -> bool {
@@ -119,6 +179,14 @@ fn is_spherical_cage(verts: &[[f64; 3]]) -> bool {
     max_r2 > 1e-12 && (min_r2 / max_r2) > 0.95
 }
 
+fn classify_open_cage(verts: &[[f64; 3]]) -> &'static str {
+    if is_planar_cage(verts) {
+        featureargs::KIND_FREEFORM_PLANE
+    } else {
+        "freeformCylinder"
+    }
+}
+
 pub(super) fn classify_cage_kind(
     verts: &[[f64; 3]],
     faces: &[FreeformCageFace],
@@ -126,16 +194,17 @@ pub(super) fn classify_cage_kind(
     if faces.is_empty() || verts.is_empty() {
         return None;
     }
-    if has_open_boundary(faces) {
-        return Some(featureargs::KIND_FREEFORM_PLANE);
+    let (open, chi) = cage_topology(faces);
+    if open {
+        return Some(classify_open_cage(verts));
+    }
+    if chi != 2 {
+        return None;
     }
     if faces.len() >= 24 && is_spherical_cage(verts) {
         return Some(featureargs::KIND_FREEFORM_QUAD_BALL);
     }
-    if faces.len() >= 6 {
-        return Some(featureargs::KIND_FREEFORM_BOX);
-    }
-    None
+    (faces.len() >= 6 && is_box_cage(verts)).then_some(featureargs::KIND_FREEFORM_BOX)
 }
 
 fn classify_live_freeform_kind(world: &BddWorld, id: u64) -> Option<&'static str> {

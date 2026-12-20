@@ -66,7 +66,7 @@ fn update_control_in_place(c: &mut PanelControlSpec, target: &str, val: &PanelVa
     write_matching_control_value(c, val)
 }
 
-fn control_id(c: &PanelControlSpec) -> Option<&str> {
+pub(crate) fn control_id(c: &PanelControlSpec) -> Option<&str> {
     match c {
         PanelControlSpec::QuantityInput { id, .. }
         | PanelControlSpec::EnumChoice { id, .. }
