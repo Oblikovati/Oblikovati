@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Transactional `Workspace` commit handlers for all `Assembly.*` vertical command slices (#4302).
 
-use crate::{types::WorkspaceError, workspace_state::WorkspaceState};
+use crate::{types::WorkspaceError, workspace::Workspace, workspace_state::WorkspaceState};
 use oblikovati_api::{
     types::Matrix,
     wire::{
@@ -16,7 +16,38 @@ use oblikovati_api::{
 use oblikovati_assembly::AssemblyCommandSlice;
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::DocumentId;
+use oblikovati_storage::DocumentFiles;
 use std::collections::BTreeMap;
+
+impl<F: DocumentFiles> Workspace<F> {
+    /// Commit declarative panel `values` for an `Assembly.*` command on the active assembly.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use std::collections::BTreeMap;
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.commit_assembly_panel_values("Assembly.Place", &BTreeMap::new()).is_err());
+    /// ```
+    pub fn commit_assembly_panel_values(
+        &mut self,
+        command_id: &str,
+        values: &BTreeMap<String, PanelValue>,
+    ) -> Result<String, WorkspaceError> {
+        let doc_id = self.state.active_document_id().ok_or_else(|| {
+            WorkspaceError::Invalid(format!(
+                "{command_id}: active assembly document required, got none"
+            ))
+        })?;
+        commit_assembly_tool(&mut self.state, doc_id, command_id, values)
+    }
+}
+
+struct PlaceOp<'a> {
+    label: &'a str,
+    method: &'a str,
+    grounded: bool,
+}
 
 pub(super) fn commit_assembly_tool(
     state: &mut WorkspaceState,
@@ -45,25 +76,19 @@ fn commit_place(
     doc_id: DocumentId,
     values: &BTreeMap<String, PanelValue>,
 ) -> Result<String, WorkspaceError> {
-    let target_doc = parse_id_field(
-        values,
-        &["component", "target", "component_path"],
-        "Assembly.Place",
-    )?;
+    const KEYS: &[&str] = &["component", "target", "component_path"];
+    let document = parse_id_field(values, KEYS, "Assembly.Place")?;
     let req = PlaceOccurrenceArgs {
-        document: target_doc,
-        name: format!("Component:{target_doc}"),
+        document,
+        name: format!("Component:{document}"),
         transform: identity_matrix(),
     };
-    let grounded = bool_field(values, "grounded", false);
-    place_and_maybe_ground(
-        state,
-        doc_id,
-        "Place Component",
-        METHOD_ASSEMBLY_PLACE,
-        &req,
-        grounded,
-    )?;
+    let op = PlaceOp {
+        label: "Place Component",
+        method: METHOD_ASSEMBLY_PLACE,
+        grounded: bool_field(values, "grounded", false),
+    };
+    place_and_maybe_ground(state, doc_id, op, &req)?;
     Ok("Placed component".into())
 }
 
@@ -72,44 +97,37 @@ fn commit_place_by_def(
     doc_id: DocumentId,
     values: &BTreeMap<String, PanelValue>,
 ) -> Result<String, WorkspaceError> {
-    let source = parse_id_field(
-        values,
-        &["target", "source", "component"],
-        "Assembly.PlaceByDefinition",
-    )?;
+    const KEYS: &[&str] = &["target", "source", "component"];
+    let source = parse_id_field(values, KEYS, "Assembly.PlaceByDefinition")?;
     let req = PlaceByDefinitionArgs {
         source,
         name: format!("Definition:{source}"),
         transform: identity_matrix(),
     };
-    let grounded = bool_field(values, "grounded", false);
-    place_and_maybe_ground(
-        state,
-        doc_id,
-        "Place by Definition",
-        METHOD_ASSEMBLY_PLACE_BY_DEFINITION,
-        &req,
-        grounded,
-    )?;
+    let op = PlaceOp {
+        label: "Place by Definition",
+        method: METHOD_ASSEMBLY_PLACE_BY_DEFINITION,
+        grounded: bool_field(values, "grounded", false),
+    };
+    place_and_maybe_ground(state, doc_id, op, &req)?;
     Ok("Placed component by definition".into())
 }
 
 fn place_and_maybe_ground<T: serde::Serialize>(
     state: &mut WorkspaceState,
     doc_id: DocumentId,
-    label: &str,
-    method: &str,
+    op: PlaceOp<'_>,
     req: &T,
-    grounded: bool,
 ) -> Result<(), WorkspaceError> {
     let payload = serde_json::to_string(req).map_err(|e| WorkspaceError::Codec(e.to_string()))?;
-    let _ = state.edit_assembly(doc_id, label, |doc| {
-        let reply = AssemblyCommandSlice::dispatch_wire(doc, method, &payload)?;
-        if grounded {
+    let _ = state.edit_assembly(doc_id, op.label, |doc| {
+        let reply = AssemblyCommandSlice::dispatch_wire(doc, op.method, &payload)?;
+        if op.grounded {
             ground_placed_in_tx(doc, &reply)?;
         }
         Ok(reply)
     })?;
+    state.relink_document_references(doc_id);
     Ok(())
 }
 
@@ -169,20 +187,12 @@ fn commit_replace(
     doc_id: DocumentId,
     values: &BTreeMap<String, PanelValue>,
 ) -> Result<String, WorkspaceError> {
+    const KEYS: &[&str] = &["replacement_path", "replacement", "component", "target"];
     let id = parse_id_field(values, &["occurrence"], "Assembly.Replace")?;
-    let document = parse_id_field(
-        values,
-        &["replacement_path", "replacement", "component", "target"],
-        "Assembly.Replace",
-    )?;
+    let document = parse_id_field(values, KEYS, "Assembly.Replace")?;
     let args = ReplaceOccurrenceArgs { id, document };
-    let _ = dispatch_assembly_edit(
-        state,
-        doc_id,
-        "Replace Component",
-        METHOD_ASSEMBLY_REPLACE,
-        &args,
-    )?;
+    let label = "Replace Component";
+    dispatch_assembly_edit(state, doc_id, label, METHOD_ASSEMBLY_REPLACE, &args)?;
     Ok(format!("Replaced occurrence {id}"))
 }
 
@@ -270,6 +280,7 @@ fn dispatch_assembly_edit<T: serde::Serialize>(
     let (reply, _) = state.edit_assembly(doc_id, label, |doc| {
         AssemblyCommandSlice::dispatch_wire(doc, method, &payload)
     })?;
+    state.relink_document_references(doc_id);
     Ok(reply)
 }
 
