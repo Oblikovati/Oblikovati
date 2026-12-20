@@ -2,6 +2,7 @@
 //! Declarative headless `PropertyPanelSpec` rendered by `oblikovati-gui` and driven by tools/tests.
 
 use oblikovati_foundation::{Defect, Diagnostic, Dimension, Quantity, Severity};
+use std::collections::BTreeMap;
 
 /// Registration key for a specialized custom panel editor (for example Rich Text).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -30,6 +31,35 @@ pub enum PanelValue {
     Choice(String),
     Toggle(bool),
     Text(String),
+}
+
+/// Flatten all [`PanelValue::Selection`] entries from `values` in deterministic key order.
+///
+/// # Example
+/// ```
+/// use std::collections::BTreeMap;
+/// use oblikovati_command_core::{PanelValue, collect_selected_tags};
+///
+/// let mut values = BTreeMap::new();
+/// values.insert(
+///     "edges".into(),
+///     PanelValue::Selection(vec!["e:1".into(), "e:2".into()]),
+/// );
+/// values.insert("grounded".into(), PanelValue::Toggle(true));
+/// assert_eq!(
+///     collect_selected_tags(&values),
+///     vec!["e:1".to_string(), "e:2".to_string()]
+/// );
+/// ```
+pub fn collect_selected_tags(values: &BTreeMap<String, PanelValue>) -> Vec<String> {
+    values
+        .values()
+        .filter_map(|v| match v {
+            PanelValue::Selection(items) => Some(items.iter().cloned()),
+            _ => None,
+        })
+        .flatten()
+        .collect()
 }
 
 /// One typed control inside a [`PanelSection`].

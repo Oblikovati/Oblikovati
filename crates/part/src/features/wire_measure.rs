@@ -14,13 +14,14 @@ use crate::{
     },
     kernel::{
         NamedSolid,
-        body_queries::{EDGE_EVAL_TANGENT, shape_distance_cm},
+        body_queries::{EDGE_EVAL_POINT, EDGE_EVAL_TANGENT, shape_distance_cm},
     },
     tolerances::CONFUSION_TOL,
 };
 use martensite_tkbrep::topods::Shape;
 use oblikovati_api::wire::{
-    FACE_EVAL_NORMAL_AT_PARAM, METHOD_ANALYSIS_MEASURE, MeasureArgs, MeasureResult,
+    FACE_EVAL_CLOSEST_POINT, FACE_EVAL_NORMAL_AT_PARAM, METHOD_ANALYSIS_MEASURE, MeasureArgs,
+    MeasureResult,
 };
 use oblikovati_foundation::DomainError;
 
@@ -184,19 +185,69 @@ fn measure_edge_dihedral_angle_deg(
     evaluated: &EvaluatedPart,
     key_a: &str,
 ) -> Result<f64, DomainError> {
-    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
-    let inc = solid
-        .incident_face_keys_for_edge(scope, guid, key_a)
-        .unwrap_or_default();
+    let (owner, inc) = resolve_edge_body_and_incident_faces(solid, evaluated, key_a)?;
     if inc.len() < 2 {
-        return Err(wire_err(
-            METHOD_ANALYSIS_MEASURE,
-            format!(
-                "keyA {key_a:?}: expected a manifold edge with 2 incident faces, or provide keyB"
-            ),
-        ));
+        let msg = format!(
+            "keyA {key_a:?}: expected a manifold edge with 2 incident faces, or provide keyB"
+        );
+        return Err(wire_err(METHOD_ANALYSIS_MEASURE, msg));
     }
-    measure_two_entity_angle_deg(solid, evaluated, &inc[0], &inc[1])
+    let pt = edge_midpoint_cm(owner, evaluated, key_a)?;
+    let n0 = face_normal_at_point(owner, evaluated, &inc[0], pt)?;
+    let n1 = face_normal_at_point(owner, evaluated, &inc[1], pt)?;
+    Ok(angle_between_deg(n0, n1))
+}
+
+fn resolve_edge_body_and_incident_faces<'a>(
+    primary: &'a NamedSolid,
+    evaluated: &'a EvaluatedPart,
+    key_a: &str,
+) -> Result<(&'a NamedSolid, Vec<String>), DomainError> {
+    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
+    let primary_err = match primary.incident_face_keys_for_edge(scope, guid, key_a) {
+        Ok(inc) => return Ok((primary, inc)),
+        Err(err) => err,
+    };
+    for (_, candidate) in evaluated.evaluation().ordered_body_slots() {
+        if let Ok(inc) = candidate.incident_face_keys_for_edge(scope, guid, key_a) {
+            return Ok((candidate, inc));
+        }
+    }
+    let msg = format!("keyA {key_a:?}: {primary_err}");
+    Err(wire_err(METHOD_ANALYSIS_MEASURE, msg))
+}
+
+fn edge_midpoint_cm(
+    solid: &NamedSolid,
+    evaluated: &EvaluatedPart,
+    edge_key: &str,
+) -> Result<[f64; 3], DomainError> {
+    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
+    let out = solid
+        .body_edge_evaluate(scope, guid, edge_key, EDGE_EVAL_POINT, &[])
+        .map_err(|e| wire_err(METHOD_ANALYSIS_MEASURE, e))?;
+    first_xyz(out.points.as_deref())
+}
+
+fn face_normal_at_point(
+    solid: &NamedSolid,
+    evaluated: &EvaluatedPart,
+    face_key: &str,
+    point: [f64; 3],
+) -> Result<[f64; 3], DomainError> {
+    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
+    let proj = solid
+        .body_face_evaluate(scope, guid, face_key, FACE_EVAL_CLOSEST_POINT, &point)
+        .map_err(|e| wire_err(METHOD_ANALYSIS_MEASURE, e))?;
+    let uv = proj
+        .u_vs
+        .as_deref()
+        .and_then(|v| (v.len() >= 2).then_some([v[0], v[1]]))
+        .ok_or_else(|| wire_err(METHOD_ANALYSIS_MEASURE, "face closest-point UV"))?;
+    let ev = solid
+        .body_face_evaluate(scope, guid, face_key, FACE_EVAL_NORMAL_AT_PARAM, &uv)
+        .map_err(|e| wire_err(METHOD_ANALYSIS_MEASURE, e))?;
+    first_xyz(ev.normals.as_deref()).map(unit_or_x)
 }
 
 fn measure_three_vertex_angle_deg(

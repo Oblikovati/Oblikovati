@@ -20,7 +20,7 @@ use crate::{
             EDGE_EVAL_CLOSEST_POINT, EDGE_EVAL_POINT, EDGE_EVAL_TANGENT, FACE_EVAL_CURVATURE,
         },
     },
-    tolerances::{PICK_HIT_TOL_CM, PLANARITY_SEW_TOL},
+    tolerances::PICK_HIT_TOL_CM,
     vec3::{cross, dist, dot},
 };
 use oblikovati_api::wire::{
@@ -193,7 +193,9 @@ fn resolve_face_pair(
     edge_a: &str,
 ) -> Result<(String, String), DomainError> {
     if args.a.face_key.trim().is_empty() && args.b.face_key.trim().is_empty() {
-        let inc_a = incident_face_keys(solid_a, evaluated, edge_a);
+        let inc_a = solid_a
+            .incident_face_keys_for_edge(evaluated.scope(), evaluated.document_guid(), edge_a)
+            .map_err(|e| wire_err(METHOD_ANALYSIS_CONTINUITY, e))?;
         if std::ptr::eq(solid_a, solid_b) && inc_a.len() >= 2 {
             return Ok((inc_a[0].clone(), inc_a[1].clone()));
         }
@@ -213,58 +215,17 @@ fn resolve_face_for_edge(
     if !explicit_face.trim().is_empty() {
         return Ok(explicit_face.trim().to_owned());
     }
-    if let Some(ek) = edge_hint
-        && let Some(first) = incident_face_keys(solid, evaluated, ek).into_iter().next()
-    {
-        return Ok(first);
+    if let Some(ek) = edge_hint {
+        let inc = solid
+            .incident_face_keys_for_edge(evaluated.scope(), evaluated.document_guid(), ek)
+            .map_err(|e| wire_err(METHOD_ANALYSIS_CONTINUITY, e))?;
+        if let Some(first) = inc.into_iter().next() {
+            return Ok(first);
+        }
     }
     solid
         .face_wire_key_at(evaluated.scope(), evaluated.document_guid(), 0)
         .map_err(|e| wire_err(METHOD_ANALYSIS_CONTINUITY, e))
-}
-
-pub(super) fn incident_face_keys(
-    solid: &NamedSolid,
-    ev: &EvaluatedPart,
-    edge_key: &str,
-) -> Vec<String> {
-    let Some(mid) = edge_midpoint(solid, ev, edge_key) else {
-        return Vec::new();
-    };
-    solid
-        .face_reference_keys(ev.scope(), ev.document_guid())
-        .unwrap_or_default()
-        .into_iter()
-        .map(|raw| crate::kernel::body_queries::hex_key(&raw))
-        .filter(|fk| face_touches_point(solid, ev, fk, mid))
-        .collect()
-}
-
-fn edge_midpoint(solid: &NamedSolid, ev: &EvaluatedPart, edge_key: &str) -> Option<[f64; 3]> {
-    solid
-        .body_edge_evaluate(
-            ev.scope(),
-            ev.document_guid(),
-            edge_key,
-            EDGE_EVAL_POINT,
-            &[],
-        )
-        .ok()
-        .and_then(|r| first_xyz(r.points.as_deref()).ok())
-}
-
-fn face_touches_point(
-    solid: &NamedSolid,
-    evaluated: &EvaluatedPart,
-    face_key: &str,
-    pt: [f64; 3],
-) -> bool {
-    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
-    solid
-        .body_face_evaluate(scope, guid, face_key, FACE_EVAL_CLOSEST_POINT, &pt)
-        .ok()
-        .and_then(|r| first_xyz(r.points.as_deref()).ok())
-        .is_some_and(|proj| dist(proj, pt) <= PLANARITY_SEW_TOL)
 }
 
 type EdgeTangentSamples = (Vec<f64>, Vec<f64>, Vec<f64>);

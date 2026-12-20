@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Focused integration tests for `Assembly.Replace` and `Assembly.Place` slice tools.
 
+use oblikovati_api::wire::SubmitCommandLineArgs;
 use oblikovati_assembly::{AssemblyCommandKind, AssemblyCommandSlice};
 use oblikovati_command_core::{
-    CommandSlice, CommandToken, InteractiveTool, PanelValue, Surface, ToolLaunchMode, ToolPick,
-    ToolStepOutcome,
+    CommandCatalog, CommandRepl, CommandSlice, CommandToken, InteractiveTool, PanelValue, Surface,
+    ToolLaunchMode, ToolPick, ToolStepOutcome,
 };
 
 pub(crate) fn seed_required_tool_fields(kind: AssemblyCommandKind, tool: &mut dyn InteractiveTool) {
@@ -74,4 +75,24 @@ fn place_slice_requires_component_path_and_commits_without_viewport_pick() {
     );
     assert_eq!(values.get("grounded"), Some(&PanelValue::Toggle(true)));
     assert!(matches!(tool.on_enter(), ToolStepOutcome::Committed { .. }));
+}
+
+#[test]
+fn command_repl_populates_place_spec_component_path_and_commits() {
+    let mut repl = CommandRepl::new(CommandCatalog::new());
+    let slice = AssemblyCommandSlice::new(AssemblyCommandKind::Place);
+    let Surface::Provided(desc) = slice.command_descriptor() else {
+        panic!("expected command descriptor");
+    };
+    repl.catalog_mut().register(desc).unwrap();
+    repl.register_tool_factory("Assembly.Place", || start_tool(AssemblyCommandKind::Place));
+    let res = repl.submit(&SubmitCommandLineArgs {
+        line: "PLACE /mem/bracket.opd DONE".into(),
+    });
+    assert!(res.error.is_empty(), "unexpected error: {}", res.error);
+    let committed = repl.take_pending_commit().expect("pending commit");
+    assert_eq!(
+        committed.commit_values().get("component_path"),
+        Some(&PanelValue::Text("/mem/bracket.opd".into()))
+    );
 }

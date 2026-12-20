@@ -3,10 +3,15 @@
 //! (`Surface.Stitch`, `Surface.ZebraAnalysis`, `Surface.CurvatureComb`) (#4304).
 
 use crate::workspace::Workspace;
-use oblikovati_api::wire::featureargs;
+use oblikovati_api::{
+    types::BASE_ENVIRONMENT,
+    wire::{METHOD_FEATURES_ADD, featureargs},
+};
 use oblikovati_command_core::{
-    CommandToken, InteractiveTool, PanelControlSpec, PanelSection, PanelValue, PropertyPanelSpec,
-    SelectorKind, ToolLaunchMode, ToolPick, ToolStepOutcome,
+    BindableOperation, BindingScope, CommandAvailability, CommandBarGrammar, CommandDescriptor,
+    CommandSlice, CommandToken, InteractiveTool, PanelControlSpec, PanelSection, PanelValue,
+    PropertyPanelSpec, SelectorKind, Surface, ToolLaunchMode, ToolPick, ToolStepOutcome,
+    TriggerMode, WireEndpoint,
 };
 use oblikovati_foundation::Dimension;
 use oblikovati_storage::DocumentFiles;
@@ -33,7 +38,60 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 }
 
-pub(crate) fn stitch_standalone_tool(mode: ToolLaunchMode) -> Box<dyn InteractiveTool> {
+/// Vertical `CommandSlice` for `Surface.Stitch` backed by [`stitch_standalone_tool`].
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct StitchSurfaceSlice;
+
+impl CommandSlice for StitchSurfaceSlice {
+    fn command_descriptor(&self) -> Surface<CommandDescriptor> {
+        let mut desc = CommandDescriptor::builtin("Surface.Stitch", "Stitch Surface");
+        desc.tab = "Surface".into();
+        desc.category = "Surface".into();
+        desc.alias = "SURFSTITCH".into();
+        desc.availability = CommandAvailability::RequiresActiveDocument;
+        desc.tooltip = "Stitch surfaces into a quilt or solid.".into();
+        desc.tooltip_title = "Stitch Surface".into();
+        desc.keywords = vec!["stitch".into(), "surfstitch".into(), "surface".into()];
+        Surface::Provided(desc)
+    }
+
+    fn bindable_operations(&self) -> Surface<Vec<BindableOperation>> {
+        Surface::Provided(vec![BindableOperation {
+            operation_id: "Surface.Stitch".into(),
+            command_id: "Surface.Stitch".into(),
+            display_name: "Stitch Surface".into(),
+            scope: BindingScope::Environment(BASE_ENVIRONMENT),
+            trigger: TriggerMode::PressOnce,
+            default_chord: None,
+        }])
+    }
+
+    fn command_bar_grammar(&self) -> Surface<CommandBarGrammar> {
+        Surface::Provided(CommandBarGrammar {
+            primary_word: "SURFSTITCH".into(),
+            aliases: vec!["STITCH".into()],
+            syntax: "SURFSTITCH (surfaces)".into(),
+            prompt_options: vec!["Tolerance".into(), "MaintainAsSurface".into()],
+        })
+    }
+
+    fn ui_panel_spec(&self) -> Surface<PropertyPanelSpec> {
+        Surface::Provided(stitch_panel_spec())
+    }
+
+    fn start_tool(&self, mode: ToolLaunchMode) -> Surface<Box<dyn InteractiveTool>> {
+        Surface::Provided(stitch_standalone_tool(mode))
+    }
+
+    fn wire_handler(&self) -> Surface<Vec<WireEndpoint>> {
+        Surface::Provided(vec![WireEndpoint::host_command(
+            METHOD_FEATURES_ADD,
+            "Stitch adjacent surface bodies",
+        )])
+    }
+}
+
+fn stitch_panel_spec() -> PropertyPanelSpec {
     let mut spec = PropertyPanelSpec::new("Surface.Stitch", "Stitch Surface");
     spec.sections.push(PanelSection {
         id: "stitch_settings".into(),
@@ -41,8 +99,12 @@ pub(crate) fn stitch_standalone_tool(mode: ToolLaunchMode) -> Box<dyn Interactiv
         collapsed: false,
         controls: stitch_panel_controls(),
     });
+    spec
+}
+
+pub(crate) fn stitch_standalone_tool(mode: ToolLaunchMode) -> Box<dyn InteractiveTool> {
     Box::new(StandalonePanelTool::new(
-        spec,
+        stitch_panel_spec(),
         "Select adjacent surface bodies to stitch",
         mode,
     ))

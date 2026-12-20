@@ -201,6 +201,7 @@ fn then_previewed_in_basic_frame(world: &mut BddWorld) {
         !labels.iter().any(|l| l == "(76.6)"),
         "expected unparenthesized Basic preview 76.6, got labels {labels:?}"
     );
+    crate::steps::drawing::frame_probe::assert_label_has_rectangular_frame(world, "76.6");
     capture_drawing_frame(world, "general-dim-basic-frame");
 }
 
@@ -364,9 +365,9 @@ fn when_select_fits_show_size(world: &mut BddWorld) {
 #[then("the nominal value and hole designation are followed by stacked size limits in parentheses")]
 fn then_fits_show_size_preview(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Edit Dimension");
-    let labels = wait_for_stacked_labels(
+    let labels = crate::steps::drawing::drawn_text::wait_for_parenthesized_stacked_labels(
         world,
-        "stacked fit size limits",
+        "stacked fit size limits in parentheses",
         |s| !s.starts_with(['+', '-']) && s.parse::<f64>().is_ok(),
         |s| !s.starts_with(['+', '-']) && s.parse::<f64>().is_ok(),
     );
@@ -393,9 +394,9 @@ fn when_select_fits_show_tolerance(world: &mut BddWorld) {
 )]
 fn then_fits_show_tolerance_preview(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Edit Dimension");
-    let labels = wait_for_stacked_labels(
+    let labels = crate::steps::drawing::drawn_text::wait_for_parenthesized_stacked_labels(
         world,
-        "stacked signed fit deviations",
+        "stacked signed fit deviations in parentheses",
         |s| s.starts_with(['+', '-']) && s[1..].parse::<f64>().is_ok(),
         |s| s.starts_with(['+', '-']) && s[1..].parse::<f64>().is_ok(),
     );
