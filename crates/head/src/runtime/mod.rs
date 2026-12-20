@@ -396,7 +396,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-
     /// Dispatch any canonical wire method via [`DisplayHost`] (complete [`WorkspaceHost`] + viewport methods).
     ///
     /// # Example
