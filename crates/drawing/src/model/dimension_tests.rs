@@ -176,3 +176,57 @@ fn text_template_suffix_and_baseline_set_batch_update() {
         Some("BaselineSet1")
     );
 }
+
+#[test]
+fn wire_text_handles_limits_stacked_diameter_prefix_suffix_and_hidden() {
+    let style = DrawingDimensionStyle::for_standard(DRAFTING_ISO);
+    let mut lin = DrawingDimensionDefinition::new(
+        "L1",
+        "VIEW1",
+        DrawingDimensionKind::LinearHorizontal,
+        [0.0, 0.0],
+        [20.0, 0.0],
+        [10.0, -8.0],
+        20.0,
+    );
+    lin.tolerance_method = DrawingToleranceMethod::LimitsStacked;
+    lin.upper_tolerance = 0.05;
+    lin.lower_tolerance = 0.02;
+    assert_eq!(lin.format_wire_text("horizontal", &style), "20.05 / 19.98");
+
+    lin.tolerance_method = DrawingToleranceMethod::Default;
+    lin.prefix = "TYP ".into();
+    lin.suffix = " mm".into();
+    assert_eq!(lin.format_wire_text("horizontal", &style), "TYP 20.00 mm");
+
+    lin.prefix.clear();
+    lin.suffix.clear();
+    lin.text_template = "NOTE <<>> REF".into();
+    lin.hide_dimension_value = true;
+    assert_eq!(lin.format_wire_text("horizontal", &style), "NOTE  REF");
+
+    let mut dia = DrawingDimensionDefinition::new(
+        "D1",
+        "VIEW1",
+        DrawingDimensionKind::Radius,
+        [0.0, 0.0],
+        [20.0, 0.0],
+        [25.0, 5.0],
+        40.0,
+    );
+    dia.wire_type = Some("diameter".into());
+    dia.tolerance_method = DrawingToleranceMethod::Reference;
+    assert_eq!(dia.format_wire_text("diameter", &style), "(Ø40.00)");
+
+    dia.tolerance_method = DrawingToleranceMethod::Default;
+    dia.text_template = "2X <<>>".into();
+    assert_eq!(dia.format_wire_text("diameter", &style), "2X Ø40.00");
+
+    dia.tolerance_method = DrawingToleranceMethod::LimitsStacked;
+    dia.upper_tolerance = 0.05;
+    dia.lower_tolerance = 0.02;
+    assert_eq!(
+        dia.format_wire_text("diameter", &style),
+        "2X Ø40.05 / 39.98"
+    );
+}

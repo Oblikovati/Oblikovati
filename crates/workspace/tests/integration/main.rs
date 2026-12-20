@@ -6,11 +6,13 @@ use serde as _;
 use serde_yaml_ng as _;
 
 mod advanced_sketch_shapes;
+mod assembly_replace_commit;
 mod assembly_wave2_host;
 mod assembly_wave2_parity_ext;
 mod cross_document_propagation;
 mod cube_journey_host;
 mod desktop_helpers;
+mod documents_close_all;
 mod drawing_wire_parity;
 mod drawing_wire_parity_ext;
 mod part_mass_aggregation;

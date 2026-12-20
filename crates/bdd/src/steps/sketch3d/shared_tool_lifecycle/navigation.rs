@@ -206,13 +206,13 @@ fn when_click_viewcube_top(world: &mut BddWorld) {
     world.click_widget("TOP").expect("click ViewCube TOP face");
 }
 
-/// Maximum lateral component of the unit target-to-eye vector for a Top (+Z) view
+/// Maximum lateral component of the unit target-to-eye vector for a Top (+Y) view
 /// (tol: angular alignment of the ViewCube Top orientation).
 const TOP_VIEW_LATERAL_TOL: f64 = 1e-3;
 
 fn is_top_view(cam: &CameraView) -> bool {
     let dir = view_direction(cam);
-    dir[2] > 0.0 && dir[0].hypot(dir[1]) <= TOP_VIEW_LATERAL_TOL
+    dir[1] > 0.0 && dir[0].hypot(dir[2]) <= TOP_VIEW_LATERAL_TOL
 }
 
 #[then("the viewport changes to a top view")]
@@ -222,7 +222,7 @@ fn then_top_view(world: &mut BddWorld) {
     let cam = current_camera(world);
     assert!(
         is_top_view(&cam),
-        "expected top-view camera orientation (eye.z > target.z with lateral offset near 0), got eye={:?} target={:?}",
+        "expected top-view camera orientation (eye.y > target.y with lateral offset near 0), got eye={:?} target={:?}",
         cam.eye,
         cam.target
     );
@@ -262,11 +262,11 @@ mod tests {
     }
 
     #[test]
-    fn is_top_view_accepts_plus_z_and_rejects_home_front_and_bottom() {
-        assert!(is_top_view(&camera([0.0, 0.0, 100.0], 0.5)));
-        assert!(!is_top_view(&camera([0.0, 0.0, -100.0], 0.5)));
+    fn is_top_view_accepts_plus_y_and_rejects_front_bottom_and_home() {
+        assert!(is_top_view(&camera([0.0, 100.0, 0.0], 0.5)));
         assert!(!is_top_view(&camera([0.0, -100.0, 0.0], 0.5)));
-        assert!(!is_top_view(&camera([60.0, -60.0, 60.0], 0.5)));
+        assert!(!is_top_view(&camera([0.0, 0.0, 100.0], 0.5)));
+        assert!(!is_top_view(&camera([60.0, 60.0, 60.0], 0.5)));
     }
 
     #[test]

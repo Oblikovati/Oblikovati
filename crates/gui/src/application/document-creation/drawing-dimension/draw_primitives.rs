@@ -71,9 +71,7 @@ pub(super) fn draw_formatted_text(
     let box_min = [origin[0] - pad, origin[1] - pad];
     let box_max = [origin[0] + total_w + pad, origin[1] + total_h + pad];
     if formatted.basic_frame {
-        list.add_rect(box_min, box_max, color)
-            .thickness(1.25)
-            .build();
+        draw_basic_frame(list, box_min, box_max, color);
     }
     match formatted.inspection_shape {
         DrawingInspectionShape::Rounded => {
@@ -90,6 +88,19 @@ pub(super) fn draw_formatted_text(
         }
         DrawingInspectionShape::None => {}
     }
+}
+
+fn draw_basic_frame(
+    list: &imgui::DrawListMut<'_>,
+    box_min: [f32; 2],
+    box_max: [f32; 2],
+    color: [f32; 4],
+) {
+    list.add_rect(box_min, box_max, color)
+        .thickness(1.25)
+        .build();
+    let size = [box_max[0] - box_min[0], box_max[1] - box_min[1]];
+    crate::accessibility::record_drawn_text("Basic Frame", box_min, size);
 }
 
 pub(crate) fn resolve_arrow(

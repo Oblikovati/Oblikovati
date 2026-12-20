@@ -60,9 +60,9 @@ fn verify_distinct_freeform_box_options(proc: &AppProcess) {
 
 fn verify_distinct_freeform_plane_areas(proc: &AppProcess) {
     add_freeform_plane(proc, "3.0 cm", "2.0 cm");
-    let small_area = measure_latest_body(proc, "area");
+    let small_area = measure_latest_body(proc, "area", "faces");
     add_freeform_plane(proc, "10.0 cm", "8.0 cm");
-    let large_area = measure_latest_body(proc, "area");
+    let large_area = measure_latest_body(proc, "area", "faces");
     assert!(
         large_area > small_area * 10.0,
         "10x8 cm plane area ({large_area} mm²) must exceed 3x2 cm plane ({small_area} mm²)"
@@ -82,9 +82,9 @@ fn add_freeform_plane(proc: &AppProcess, sx: &str, sy: &str) {
 
 fn verify_distinct_cv_curve_lengths(proc: &AppProcess) {
     add_straight_cv_curve(proc, 2.0);
-    let short_len = measure_latest_body_edge_length(proc);
+    let short_len = measure_latest_body(proc, "length", "edges");
     add_straight_cv_curve(proc, 12.0);
-    let long_len = measure_latest_body_edge_length(proc);
+    let long_len = measure_latest_body(proc, "length", "edges");
     assert!(
         long_len > short_len * 4.0,
         "12 cm CV curve ({long_len} mm) must exceed 2 cm CV curve ({short_len} mm)"
@@ -160,36 +160,21 @@ fn latest_body_volume_mm3(proc: &AppProcess) -> f64 {
     vol
 }
 
-fn measure_latest_body(proc: &AppProcess, measure_type: &str) -> f64 {
+fn measure_latest_body(proc: &AppProcess, measure_type: &str, collection: &str) -> f64 {
     let body_index = latest_body_index(proc);
+    let refs = wire_json(proc, METHOD_MODEL_REFERENCE_KEYS, json!({}));
+    let key_a = refs["bodies"][body_index as usize][collection][0]["key"]
+        .as_str()
+        .expect("latest body entity reference key");
     let res = wire_json(
         proc,
         METHOD_ANALYSIS_MEASURE,
-        json!({ "bodyIndex": body_index, "type": measure_type }),
+        json!({ "bodyIndex": body_index, "type": measure_type, "keyA": key_a }),
     );
     let val = res["value"].as_f64().expect("measured scalar value");
     assert!(
         val.is_finite() && val > 0.0,
         "expected positive {measure_type}, got {val}"
-    );
-    val
-}
-
-fn measure_latest_body_edge_length(proc: &AppProcess) -> f64 {
-    let body_index = latest_body_index(proc);
-    let refs = wire_json(proc, METHOD_MODEL_REFERENCE_KEYS, json!({}));
-    let edge_key = refs["bodies"][body_index as usize]["edges"][0]["key"]
-        .as_str()
-        .expect("latest body edge reference key");
-    let res = wire_json(
-        proc,
-        METHOD_ANALYSIS_MEASURE,
-        json!({ "bodyIndex": body_index, "type": "length", "keyA": edge_key }),
-    );
-    let val = res["value"].as_f64().expect("measured length value");
-    assert!(
-        val.is_finite() && val > 0.0,
-        "expected positive length, got {val}"
     );
     val
 }
