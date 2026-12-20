@@ -191,11 +191,12 @@ impl<D: Document> DocumentSession<D> {
     /// Return `true` when the document has uncommitted or unsaved edits relative to the last save.
     ///
     /// # Example
-    /// ```no_run
-    /// # use oblikovati_foundation::{DocumentId, FileIdentity};
+    /// ```
+    /// # use oblikovati_foundation::{DocumentId, FileIdentity, SystemGuidSource};
     /// # use oblikovati_workspace::{DocumentSession, PresentationDocument};
     /// let doc = PresentationDocument::new(DocumentId::new(1).unwrap(), "Demo");
-    /// let session = DocumentSession::new(doc, FileIdentity::default());
+    /// let id = FileIdentity::new("0.170.0", &mut SystemGuidSource).unwrap();
+    /// let session = DocumentSession::new(doc, None, id, 8, true);
     /// assert!(!session.is_dirty());
     /// ```
     pub fn is_dirty(&self) -> bool {

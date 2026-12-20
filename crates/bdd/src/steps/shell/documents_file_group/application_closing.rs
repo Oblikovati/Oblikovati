@@ -15,7 +15,7 @@ fn fixtures_stage_save_part(world: &mut BddWorld) {
         "fixtures/cad/extrusion/extrusion-rect-8mm.opd",
         "SavePart.opd",
     );
-    world.shell.active_document_name = Some(path.to_string_lossy().into_owned());
+    world.shell.staged_document_path = Some(path);
 }
 
 #[given(
@@ -28,22 +28,23 @@ fn fixtures_stage_discard_part(world: &mut BddWorld) {
         "fixtures/cad/extrusion/extrusion-rect-8mm.opd",
         "DiscardPart.opd",
     );
-    world.shell.active_document_name = Some(path.to_string_lossy().into_owned());
+    world.shell.staged_document_path = Some(path);
 }
 
 #[given("that staged part is the only open model document")]
 fn fixtures_open_staged_part(world: &mut BddWorld) {
     ops::ensure_app_running(world);
-    let staged = world.shell.active_document_name.clone().unwrap_or_else(|| {
-        ops::stage_fixture_copy(
+    let staged = world.shell.staged_document_path.clone().unwrap_or_else(|| {
+        let path = ops::stage_fixture_copy(
             world,
             "fixtures/cad/extrusion/extrusion-rect-8mm.opd",
             "SavePart.opd",
-        )
-        .to_string_lossy()
-        .into_owned()
+        );
+        world.shell.staged_document_path = Some(path.clone());
+        path
     });
-    close_all_and_open_staged(world, &staged);
+    close_all_and_open_staged(world, &staged.to_string_lossy());
+    world.shell.baseline_sketch_count = Some(sketch_count(world));
 }
 
 fn close_all_and_open_staged(world: &mut BddWorld, staged_path: &str) {
@@ -73,6 +74,9 @@ fn fixtures_new_unsaved_metric_part(world: &mut BddWorld) {
 #[given("the user creates and finishes a new XY sketch")]
 fn fixtures_finish_unsaved_sketch(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
+    if world.shell.baseline_sketch_count.is_none() {
+        world.shell.baseline_sketch_count = Some(sketch_count(world));
+    }
     create_xy_sketch(world);
 }
 
@@ -93,22 +97,33 @@ fn fixtures_discarded_part_and_closed(world: &mut BddWorld) {
 
 #[when("the user starts the MCAD Software again and opens the working part")]
 fn fixtures_reopen_staged_part(world: &mut BddWorld) {
+    let staged = world
+        .shell
+        .staged_document_path
+        .clone()
+        .expect("fixtures_reopen_staged_part: expected staged_document_path from Given step");
     ops::ensure_app_running(world);
-    ops::press_ctrl(world, 'o');
+    close_all_and_open_staged(world, &staged.to_string_lossy());
 }
 
 #[then("the new sketch is present in the reopened part")]
 fn fixtures_saved_sketch_is_present(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Part", "New", "Sketch"],
-        "fixtures_saved_sketch_is_present",
+    let baseline = world.shell.baseline_sketch_count.unwrap_or(0);
+    let count = sketch_count(world);
+    assert!(
+        count > baseline,
+        "fixtures_saved_sketch_is_present: expected > {baseline} sketch(es) in reopened part, got {count}",
     );
 }
 
 #[then("the new sketch is absent from the reopened part")]
 fn fixtures_discarded_sketch_is_absent(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Part", "fixtures_discarded_sketch_is_absent");
+    let baseline = world.shell.baseline_sketch_count.unwrap_or(0);
+    let count = sketch_count(world);
+    assert_eq!(
+        count, baseline,
+        "fixtures_discarded_sketch_is_absent: expected {baseline} sketch(es) in reopened part, got {count}",
+    );
 }
 
 #[when("the user presses Escape in Save As")]
@@ -162,7 +177,7 @@ fn steps_dirty_part(world: &mut BddWorld) {
 
 #[given("the MCAD Software has an open saved document with no unsaved changes")]
 fn steps_clean_saved_part(world: &mut BddWorld) {
-    ops::ensure_app_running(world);
+    ops::open_fixture(world, "fixtures/cad/extrusion/extrusion-rect-8mm.opd");
 }
 
 #[given("the MCAD Software is open with no document open")]
@@ -240,10 +255,16 @@ fn wait_for_app_exit(world: &mut BddWorld, context: &str) {
 #[then("a save-changes prompt identifies the part document")]
 #[then("a save-changes prompt identifies the assembly document")]
 fn steps_prompt_identifies_document(world: &mut BddWorld) {
-    ops::assert_ui_contains_any(
-        world,
-        &["Assembly", "Part", "Save"],
-        "steps_prompt_identifies_document",
+    let expected = expected_dirty_document_stem(world);
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let matched = nodes.iter().any(|n| {
+        let lower = n.name.to_ascii_lowercase();
+        lower.contains("save changes") && lower.contains(&expected)
+    });
+    let names: Vec<&str> = nodes.iter().map(|n| n.name.as_str()).collect();
+    assert!(
+        matched,
+        "steps_prompt_identifies_document: expected a 'Save changes' prompt naming {expected:?}, got {names:?}",
     );
 }
 
@@ -262,7 +283,7 @@ fn steps_document_remains_open(world: &mut BddWorld) {
 fn steps_prompt_shows_frequency(world: &mut BddWorld) {
     ops::assert_ui_contains_any(
         world,
-        &["Always show this message", "Always", "prompt"],
+        &["Always show this message"],
         "steps_prompt_shows_frequency",
     );
 }
@@ -270,6 +291,36 @@ fn steps_prompt_shows_frequency(world: &mut BddWorld) {
 #[then("the MCAD Software remains open")]
 fn steps_application_remains_open(world: &mut BddWorld) {
     ops::assert_doc_count_at_least(world, 1, "steps_application_remains_open");
+}
+
+fn sketch_count(world: &BddWorld) -> usize {
+    world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .list()
+        .expect("sketch.list")
+        .sketches
+        .map_or(0, |s| s.len())
+}
+
+fn expected_dirty_document_stem(world: &BddWorld) -> String {
+    let raw = world
+        .shell
+        .active_document_name
+        .clone()
+        .or_else(|| {
+            ops::list_documents(world)
+                .into_iter()
+                .find(|d| d.active)
+                .map(|d| d.name)
+        })
+        .expect("steps_prompt_identifies_document: expected an active dirty document name");
+    std::path::Path::new(&raw)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or(&raw)
+        .to_ascii_lowercase()
 }
 
 fn close_all_open_documents(world: &BddWorld) {

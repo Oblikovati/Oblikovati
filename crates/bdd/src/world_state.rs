@@ -9,6 +9,8 @@ use std::{collections::BTreeMap, path::PathBuf};
 pub struct ShellBddState {
     pub active_document_id: Option<u64>,
     pub active_document_name: Option<String>,
+    pub staged_document_path: Option<PathBuf>,
+    pub baseline_sketch_count: Option<usize>,
     pub open_documents: Vec<(String, u64)>,
     pub last_search_hits: Vec<String>,
     pub last_capture_path: Option<PathBuf>,

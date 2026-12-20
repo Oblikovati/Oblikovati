@@ -22,6 +22,7 @@ pub mod part_panel_interaction;
 pub(crate) mod part_panel_specs;
 pub mod part_panels;
 pub(crate) mod part_select_other;
+pub mod prompt_prefs;
 pub mod property_panel;
 mod shell_panel_specs;
 pub mod shell_panels;
@@ -47,6 +48,9 @@ pub use drawing_panels::{
 pub use engine_host::DeclarativeFrameContext;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
 pub use part_panels::{PartPanelInteraction, PartPanelKind};
+pub use prompt_prefs::{
+    DeclarativePromptFrequency, DeclarativePromptKind, DeclarativePromptPreferences,
+};
 pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer};
 pub use shell_panels::{ShellDockEdge, ShellPanelAction, ShellPanelInteraction, ShellPanelKind};
 pub use sketch_panels::{
@@ -101,6 +105,15 @@ pub enum DeclarativeGuiEvent {
     ApplyUpdateAndRestart,
 }
 
+/// Active domain property panel kinds owned by `EngineDeclarativeDocks`.
+#[derive(Default)]
+pub(crate) struct ActiveDomainPanels {
+    pub(crate) assembly: Option<AssemblyPanelKind>,
+    pub(crate) part: Option<PartPanelKind>,
+    pub(crate) sketch3d: Option<Sketch3DPanelKind>,
+    pub(crate) surfacing: Option<SurfacingPanelKind>,
+}
+
 /// Grouped declarative dockable panels owned by `GuiFrameEngine` for unified dock lifecycle registration.
 pub(crate) struct EngineDeclarativeDocks {
     pub(crate) property_panel: GenericPropertyPanel,
@@ -117,11 +130,8 @@ pub(crate) struct EngineDeclarativeDocks {
     pub(crate) shell_panels: ShellPanelInteraction,
     pub(crate) last_committed_shell_spec: Option<oblikovati_command_core::PropertyPanelSpec>,
     pub(crate) last_cancelled_shell_panel: Option<ShellPanelKind>,
-    pub(crate) active_assembly_panel: Option<AssemblyPanelKind>,
-    pub(crate) active_part_panel: Option<PartPanelKind>,
-    pub(crate) active_sketch3d_panel: Option<Sketch3DPanelKind>,
-    pub(crate) active_surfacing_panel: Option<SurfacingPanelKind>,
-    pub(crate) prompts: oblikovati_model::application_prompts::PromptPreferences,
+    pub(crate) active_panels: ActiveDomainPanels,
+    pub(crate) prompts: DeclarativePromptPreferences,
     pub(crate) standalone_repl: oblikovati_command_core::CommandRepl,
     pub(crate) pending_events: Vec<DeclarativeGuiEvent>,
 }

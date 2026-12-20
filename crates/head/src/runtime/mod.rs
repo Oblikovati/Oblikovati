@@ -33,6 +33,7 @@ mod native_shell_surfaces;
 mod panel_dispatch;
 mod part_panels;
 pub(crate) mod part_select_other;
+mod prompt_preferences;
 pub mod scene_upload;
 mod shell_panel_apply;
 mod shell_panel_apply_assets;
@@ -165,6 +166,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let version = version.into();
         let updater = RuntimeUpdater::for_runtime(&version);
         let mut shell = GuiFrameEngine::new()?;
+        shell.set_prompt_preferences(prompt_preferences::load_from_env());
         shell.set_update_snapshot(updater.snapshot(false));
         Ok(Self::from_parts(
             workspace,

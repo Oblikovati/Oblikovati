@@ -3,8 +3,9 @@
 //! [`crate::GuiFrameEngine`] shell (`#4326`, `#4315`).
 
 use super::{
-    BrowserFeatureRow, CatalogCommandSearch, DeclarativeCommandWindow, DeclarativeCustomize,
-    DeclarativeGuiEvent, DeclarativeModelBrowser, DeclarativeQuickAccess, DeclarativeRibbon,
+    ActiveDomainPanels, BrowserFeatureRow, CatalogCommandSearch, DeclarativeCommandWindow,
+    DeclarativeCustomize, DeclarativeGuiEvent, DeclarativeModelBrowser,
+    DeclarativePromptPreferences, DeclarativeQuickAccess, DeclarativeRibbon,
     DeclarativeSoftwareUpdate, EngineDeclarativeDocks, GenericPropertyPanel, PartPanelKind,
     PropertyPanelEvent, ShellPanelInteraction, SketchPanelInteraction, SoftwareUpdateSnapshot,
     SurfacingPanelKind,
@@ -50,11 +51,8 @@ impl EngineDeclarativeDocks {
             shell_panels: ShellPanelInteraction::default(),
             last_committed_shell_spec: None,
             last_cancelled_shell_panel: None,
-            active_assembly_panel: None,
-            active_part_panel: None,
-            active_sketch3d_panel: None,
-            active_surfacing_panel: None,
-            prompts: oblikovati_model::application_prompts::PromptPreferences::default(),
+            active_panels: ActiveDomainPanels::default(),
+            prompts: DeclarativePromptPreferences::default(),
             standalone_repl: CommandRepl::new(CommandCatalog::new()),
             pending_events: Vec::new(),
         }
@@ -107,7 +105,7 @@ impl EngineDeclarativeDocks {
         self.sync_shell_panel_events(&panel_events);
         self.sketch_panels.sync_panel_events(&panel_events);
         if !self.property_panel.is_open() {
-            self.active_part_panel = None;
+            self.active_panels.part = None;
         }
         forward_panel_events(panel_events, events);
         let active_repl = repl_override.unwrap_or(&self.standalone_repl);
@@ -205,10 +203,7 @@ impl GuiFrameEngine {
         drop(self.declarative.sketch_panels.cancel());
         self.declarative.last_committed_shell_spec = None;
         self.declarative.last_cancelled_shell_panel = None;
-        self.declarative.active_assembly_panel = None;
-        self.declarative.active_part_panel = None;
-        self.declarative.active_sketch3d_panel = None;
-        self.declarative.active_surfacing_panel = None;
+        self.declarative.active_panels = ActiveDomainPanels::default();
     }
 
     /// Open a declarative Part feature or datum property panel and record its [`PartPanelKind`].
@@ -223,7 +218,7 @@ impl GuiFrameEngine {
     /// ```
     pub fn open_part_property_panel(&mut self, kind: PartPanelKind, spec: PropertyPanelSpec) {
         self.clear_active_domain_panels();
-        self.declarative.active_part_panel = Some(kind);
+        self.declarative.active_panels.part = Some(kind);
         self.declarative.property_panel.open(spec);
     }
 
@@ -236,7 +231,7 @@ impl GuiFrameEngine {
     /// assert_eq!(engine.active_part_panel(), None);
     /// ```
     pub fn active_part_panel(&self) -> Option<PartPanelKind> {
-        self.declarative.active_part_panel
+        self.declarative.active_panels.part
     }
 
     /// Opens a declarative assembly property panel and records its active [`AssemblyPanelKind`].
@@ -252,7 +247,7 @@ impl GuiFrameEngine {
     /// ```
     pub fn open_assembly_panel(&mut self, kind: AssemblyPanelKind, spec: PropertyPanelSpec) {
         self.clear_active_domain_panels();
-        self.declarative.active_assembly_panel = Some(kind);
+        self.declarative.active_panels.assembly = Some(kind);
         self.declarative.property_panel.open(spec);
     }
 
@@ -263,7 +258,7 @@ impl GuiFrameEngine {
     /// let _ = engine.active_assembly_panel();
     /// ```
     pub fn active_assembly_panel(&self) -> Option<AssemblyPanelKind> {
-        self.declarative.active_assembly_panel
+        self.declarative.active_panels.assembly
     }
 
     /// Opens a declarative 3D sketch panel and records its active [`Sketch3DPanelKind`].
@@ -274,7 +269,7 @@ impl GuiFrameEngine {
     /// ```
     pub fn open_sketch3d_panel(&mut self, kind: Sketch3DPanelKind, spec: PropertyPanelSpec) {
         self.clear_active_domain_panels();
-        self.declarative.active_sketch3d_panel = Some(kind);
+        self.declarative.active_panels.sketch3d = Some(kind);
         self.declarative.property_panel.open(spec);
     }
 
@@ -285,7 +280,7 @@ impl GuiFrameEngine {
     /// let _ = engine.active_sketch3d_panel();
     /// ```
     pub fn active_sketch3d_panel(&self) -> Option<Sketch3DPanelKind> {
-        self.declarative.active_sketch3d_panel
+        self.declarative.active_panels.sketch3d
     }
 
     pub fn update_property_panel(&mut self, spec: PropertyPanelSpec) {
@@ -300,13 +295,13 @@ impl GuiFrameEngine {
     /// Open a declarative Surfacing or diagnostic panel inside `GuiFrameEngine`.
     pub fn open_surfacing_panel(&mut self, kind: SurfacingPanelKind, spec: PropertyPanelSpec) {
         self.clear_active_domain_panels();
-        self.declarative.active_surfacing_panel = Some(kind);
+        self.declarative.active_panels.surfacing = Some(kind);
         self.declarative.property_panel.open(spec);
     }
 
     /// Return the currently open declarative Surfacing or diagnostic panel kind, if any.
     pub fn active_surfacing_panel(&self) -> Option<SurfacingPanelKind> {
-        self.declarative.active_surfacing_panel
+        self.declarative.active_panels.surfacing
     }
 
     /// Close any active declarative Surfacing or diagnostic panel.

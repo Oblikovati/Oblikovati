@@ -48,7 +48,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::ActivateDocument(req) => self.activate_document_shell_action(req),
             GuiShellAction::CloseDocument(req) => self.close_document_shell_action(req),
             GuiShellAction::SetPromptFrequency { prompt, frequency } => {
-                self.shell.set_prompt_frequency(*prompt, *frequency);
+                self.apply_prompt_frequency_action(*prompt, *frequency);
             }
             GuiShellAction::Exit => self.handle_close_requested(),
             _ => return false,
@@ -127,6 +127,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         {
             Ok(_) => self.status_message = "Saved document".into(),
             Err(err) => self.status_message = err.to_string(),
+        }
+    }
+
+    fn apply_prompt_frequency_action(
+        &mut self,
+        prompt: oblikovati_model::application_prompts::ApplicationPrompt,
+        frequency: oblikovati_model::application_prompts::PromptFrequency,
+    ) {
+        let Some(kind) = super::prompt_preferences::map_prompt_kind(prompt) else {
+            return;
+        };
+        let mapped = super::prompt_preferences::map_prompt_frequency(frequency);
+        self.shell.set_prompt_frequency(kind, mapped);
+        if let Err(err) = super::prompt_preferences::save_to_env(self.shell.prompt_preferences()) {
+            self.status_message = err;
         }
     }
 }

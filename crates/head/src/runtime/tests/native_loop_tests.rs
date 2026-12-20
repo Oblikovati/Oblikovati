@@ -11,20 +11,13 @@ fn accessibility_requests_classify_to_window_exit_and_focus_actions() {
     use AccessibilityAction as A;
     use FrameControl as C;
     use FrameRequest as R;
+    use GuiClosePromptChoice::Cancel;
+    use ViewportWindowAction as W;
     let cases = [
-        (
-            R::Click(C::Minimize),
-            A::Window(ViewportWindowAction::Minimize),
-        ),
-        (
-            R::Click(C::Maximize),
-            A::Window(ViewportWindowAction::ToggleMaximize),
-        ),
+        (R::Click(C::Minimize), A::Window(W::Minimize)),
+        (R::Click(C::Maximize), A::Window(W::ToggleMaximize)),
         (R::Click(C::Close), A::Exit),
-        (
-            R::Click(C::Answer(GuiClosePromptChoice::Cancel)),
-            A::Answer(GuiClosePromptChoice::Cancel),
-        ),
+        (R::Click(C::Answer(Cancel)), A::Answer(Cancel)),
         (R::Focus(C::Maximize), A::Focus),
     ];
     for (request, expected) in cases {

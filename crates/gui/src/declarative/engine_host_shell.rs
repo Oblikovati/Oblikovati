@@ -2,6 +2,7 @@
 //! Shell-panel synchronization and workspace-document command helpers for [`crate::GuiFrameEngine`] (#4307).
 
 use super::{
+    DeclarativePromptFrequency, DeclarativePromptKind, DeclarativePromptPreferences,
     EngineDeclarativeDocks, PropertyPanelEvent, ShellPanelAction, ShellPanelInteraction,
     ShellPanelKind,
 };
@@ -166,36 +167,51 @@ impl GuiFrameEngine {
     ///
     /// # Example
     /// ```no_run
-    /// # use oblikovati_gui::GuiFrameEngine;
-    /// # use oblikovati_model::application_prompts::{ApplicationPrompt, PromptFrequency};
+    /// # use oblikovati_gui::{
+    /// #     DeclarativePromptFrequency, DeclarativePromptKind, GuiFrameEngine,
+    /// # };
     /// let mut engine = GuiFrameEngine::new().unwrap();
     /// engine.set_prompt_frequency(
-    ///     ApplicationPrompt::SaveChanges,
-    ///     PromptFrequency::OncePerOperation,
+    ///     DeclarativePromptKind::SaveChanges,
+    ///     DeclarativePromptFrequency::OncePerOperation,
     /// );
     /// assert_eq!(
     ///     engine.prompt_preferences().save_changes,
-    ///     PromptFrequency::OncePerOperation,
+    ///     DeclarativePromptFrequency::OncePerOperation,
     /// );
     /// ```
     pub fn set_prompt_frequency(
         &mut self,
-        prompt: oblikovati_model::application_prompts::ApplicationPrompt,
-        frequency: oblikovati_model::application_prompts::PromptFrequency,
+        prompt: DeclarativePromptKind,
+        frequency: DeclarativePromptFrequency,
     ) {
         self.declarative.prompts = self.declarative.prompts.with(prompt, frequency);
+    }
+
+    /// Replace the persisted prompt-frequency preferences applied to each GUI frame.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_gui::{DeclarativePromptPreferences, GuiFrameEngine};
+    /// let mut engine = GuiFrameEngine::new().unwrap();
+    /// engine.set_prompt_preferences(DeclarativePromptPreferences::default());
+    /// ```
+    pub fn set_prompt_preferences(&mut self, prompts: DeclarativePromptPreferences) {
+        self.declarative.prompts = prompts;
     }
 
     /// Return the persisted prompt-frequency preferences applied to each GUI frame.
     ///
     /// # Example
     /// ```no_run
-    /// # use oblikovati_gui::GuiFrameEngine;
-    /// # use oblikovati_model::application_prompts::PromptFrequency;
+    /// # use oblikovati_gui::{DeclarativePromptFrequency, GuiFrameEngine};
     /// let engine = GuiFrameEngine::new().unwrap();
-    /// assert_eq!(engine.prompt_preferences().save_changes, PromptFrequency::AlwaysShow);
+    /// assert_eq!(
+    ///     engine.prompt_preferences().save_changes,
+    ///     DeclarativePromptFrequency::AlwaysShow,
+    /// );
     /// ```
-    pub fn prompt_preferences(&self) -> oblikovati_model::application_prompts::PromptPreferences {
+    pub fn prompt_preferences(&self) -> DeclarativePromptPreferences {
         self.declarative.prompts
     }
 
@@ -208,18 +224,12 @@ impl GuiFrameEngine {
     /// assert_eq!(engine.close_prompt_frequency_label("Save changes"), "Always show this message");
     /// ```
     pub fn close_prompt_frequency_label(&self, prompt_title: &str) -> &'static str {
-        use oblikovati_model::application_prompts::{ApplicationPrompt, PromptFrequency};
         let prompt = if prompt_title == "Exit environment" {
-            ApplicationPrompt::ExitEnvironment
+            DeclarativePromptKind::ExitEnvironment
         } else {
-            ApplicationPrompt::SaveChanges
+            DeclarativePromptKind::SaveChanges
         };
-        match self.declarative.prompts.frequency(prompt) {
-            PromptFrequency::AlwaysShow => "Always show this message",
-            PromptFrequency::OncePerOperation => "Show once per operation",
-            PromptFrequency::SuppressForSession => "Suppress for this session",
-            PromptFrequency::SuppressPermanently => "Suppress permanently",
-        }
+        self.declarative.prompts.frequency(prompt).label()
     }
 }
 
@@ -227,14 +237,14 @@ pub(super) fn build_workspace_commands(
     active_document: Option<(u64, DocumentType)>,
     open_documents: Vec<DocumentInfo>,
     document_storage: std::collections::BTreeMap<u64, crate::GuiDocumentStorage>,
-    prompts: oblikovati_model::application_prompts::PromptPreferences,
+    prompts: DeclarativePromptPreferences,
 ) -> GuiCommandState {
     let mut commands = GuiCommandState {
         documents: open_documents,
         document_storage,
-        prompts,
         ..GuiCommandState::default()
     };
+    crate::engine::close_prompt_scale::apply_declarative_prompts(&mut commands, prompts);
     if let Some((doc_id, doc_type)) = active_document {
         populate_active_document_commands(&mut commands, doc_id, doc_type);
     }

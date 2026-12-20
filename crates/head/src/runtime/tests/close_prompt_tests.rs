@@ -118,3 +118,20 @@ fn set_prompt_frequency_persists_across_frames_and_updates_accesskit_label() {
     let labels: Vec<&str> = tree.nodes.iter().filter_map(|(_, n)| n.label()).collect();
     assert!(labels.contains(&"Show once per operation"));
 }
+
+#[test]
+fn prompt_preferences_persist_permanent_suppression_but_not_session_suppression() {
+    use super::super::prompt_preferences::{load_from_path, save_to_path};
+    use oblikovati_gui::{
+        DeclarativePromptFrequency as F, DeclarativePromptKind as K, DeclarativePromptPreferences,
+    };
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("prompt-preferences.json");
+    let prefs = DeclarativePromptPreferences::default()
+        .with(K::SaveChanges, F::SuppressPermanently)
+        .with(K::ExitEnvironment, F::SuppressForSession);
+    save_to_path(&path, prefs).expect("save prompt preferences");
+    let reloaded = load_from_path(&path).expect("reload prompt preferences");
+    assert_eq!(reloaded.save_changes, F::SuppressPermanently);
+    assert_eq!(reloaded.exit_environment, F::AlwaysShow);
+}
