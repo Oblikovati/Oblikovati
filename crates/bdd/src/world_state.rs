@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Domain-scoped BDD state containers owned by [`crate::world::BddWorld`].
+
+use crate::input::OsWindowInfo;
+use std::{collections::BTreeMap, path::PathBuf};
+
+/// Shell & OS window state tracked across black-box application lifecycle steps.
+#[derive(Clone, Debug, Default)]
+pub struct ShellBddState {
+    pub active_document_id: Option<u64>,
+    pub active_document_name: Option<String>,
+    pub open_documents: Vec<(String, u64)>,
+    pub last_search_hits: Vec<String>,
+    pub last_capture_path: Option<PathBuf>,
+    pub os_window: Option<OsWindowInfo>,
+    pub accessibility_bus_available: bool,
+    pub body_properties_requested: bool,
+    pub body_properties_open: bool,
+    pub isolated_profile: bool,
+    /// Object visibility captured right before a checklist toggle for "remains unchanged" checks.
+    pub object_visibility_before_toggle: Option<oblikovati_api::wire::ObjectVisibilityView>,
+    /// Live cameras captured right before each viewport navigation input, oldest first, so
+    /// zoom/home/previous-view steps compare against the real pre-input view.
+    pub cameras_before_navigation: Vec<oblikovati_api::wire::CameraView>,
+}
+
+/// 2D and 3D sketch authoring state tracked across sketch BDD steps.
+#[derive(Clone, Debug, Default)]
+pub struct SketchBddState {
+    pub active_sketch_index: Option<i64>,
+    pub entity_count: usize,
+    pub last_dof: Option<i64>,
+    pub active_sketch3d_id: Option<i64>,
+    pub dof_indicators_visible: bool,
+    pub active_dialog: Option<String>,
+    pub selected_entities: Vec<String>,
+    pub flags: BTreeMap<String, bool>,
+    pub kv: BTreeMap<String, String>,
+    pub counters: BTreeMap<String, usize>,
+}
+
+/// Solid-modeling / part feature state tracked across solid-model BDD steps.
+#[derive(Clone, Debug, Default)]
+pub struct PartBddState {
+    pub last_feature_id: Option<i64>,
+    pub last_volume_cm3: Option<f64>,
+    pub last_area_cm2: Option<f64>,
+    pub last_feature_count: Option<usize>,
+    pub active_dialog: Option<String>,
+    pub last_face_count: Option<i64>,
+    pub verified_planar_faces: usize,
+    pub reference_key_count: usize,
+    pub named_feature_kinds: BTreeMap<String, String>,
+}
+
+/// Assembly occurrence, relationship, dialog, and BOM state tracked across assembly BDD steps.
+#[derive(Clone, Debug, Default)]
+pub struct AssemblyBddState {
+    pub occurrence_names: Vec<String>,
+    pub grounded_occurrences: Vec<String>,
+    pub relationship_names: Vec<String>,
+    pub selected_occurrence: Option<String>,
+    pub active_dialog: Option<String>,
+    pub last_error: Option<String>,
+    /// Occurrence id and placement matrix captured before an action that must not move them.
+    pub recorded_placements: Vec<(u64, [f64; 16])>,
+}
+
+/// Drawing sheet, view, dimension, table, and annotation state tracked across drawing BDD steps.
+#[derive(Clone, Debug, Default)]
+pub struct DrawingBddState {
+    pub sheet_names: Vec<String>,
+    pub active_sheet: Option<String>,
+    pub view_names: Vec<String>,
+    pub dimension_names: Vec<String>,
+    pub annotation_names: Vec<String>,
+    pub selected_view: Option<String>,
+    pub selected_entity: Option<String>,
+    pub model_reference: Option<String>,
+}

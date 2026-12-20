@@ -14,28 +14,48 @@ use oblikovati_api::{
 };
 use oblikovati_command_core::PropertyPanelSpec;
 use oblikovati_gui::Sketch3DPanelKind;
+use std::collections::BTreeMap;
+
+pub(super) struct Sketch3DPicks<'a> {
+    pub(super) all: &'a [([f64; 3], String)],
+    pub(super) by_selector: &'a BTreeMap<String, Vec<([f64; 3], String)>>,
+}
+
+impl<'a> Sketch3DPicks<'a> {
+    pub(super) fn for_selector(&self, id: &str) -> &'a [([f64; 3], String)] {
+        self.by_selector.get(id).map_or(&[], Vec::as_slice)
+    }
+
+    pub(super) fn first_ref(&self, id: &str, default: &str) -> String {
+        self.for_selector(id)
+            .first()
+            .map(|(_, r)| r.as_str())
+            .filter(|s| !s.is_empty())
+            .unwrap_or(default)
+            .to_owned()
+    }
+}
 
 pub(super) fn basic_entity_payload(
     kind: Sketch3DPanelKind,
     spec: &PropertyPanelSpec,
-    picks: &[([f64; 3], String)],
+    picks: &Sketch3DPicks<'_>,
     delta: [f64; 3],
 ) -> Result<(&'static str, Vec<[f64; 3]>), String> {
-    let p0 = picks.first().map_or([0.0; 3], |(p, _)| *p);
+    let pts = picks.for_selector("points");
+    let p0 = pts.first().map_or([0.0; 3], |(p, _)| *p);
     match kind {
         Sketch3DPanelKind::Point => Ok((SKETCH3_D_ENTITY_POINT.0.as_ref(), vec![add3(p0, delta)])),
-        Sketch3DPanelKind::Line => {
-            Ok((SKETCH3_D_ENTITY_LINE.0.as_ref(), line_pts(picks, p0, delta)))
-        }
-        Sketch3DPanelKind::Arc => Ok((SKETCH3_D_ENTITY_ARC.0.as_ref(), arc_pts(spec, picks, p0)?)),
+        Sketch3DPanelKind::Line => Ok((SKETCH3_D_ENTITY_LINE.0.as_ref(), line_pts(pts, p0, delta))),
+        Sketch3DPanelKind::Arc => Ok((SKETCH3_D_ENTITY_ARC.0.as_ref(), arc_pts(spec, pts, p0)?)),
         Sketch3DPanelKind::Circle => Err(no_full_circle_entity(kind)),
         Sketch3DPanelKind::ControlPointSpline => Ok((
             SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE.0.as_ref(),
-            spline_pts(picks, p0, delta),
+            spline_pts(pts, p0, delta),
         )),
         _ => Ok((
             SKETCH3_D_ENTITY_SPLINE.0.as_ref(),
-            spline_pts(picks, p0, delta),
+            spline_pts(pts, p0, delta),
         )),
     }
 }
@@ -95,9 +115,9 @@ fn add3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 pub(super) fn build_bend_entity_args(
     sid: i64,
     spec: &PropertyPanelSpec,
-    picks: &[([f64; 3], String)],
+    picks: &Sketch3DPicks<'_>,
 ) -> Result<AddSketch3DEntityArgs, String> {
-    let ids = picked_entity_ids(picks, "Bend", 2)?;
+    let ids = picked_entity_ids(picks.for_selector("lines"), "Bend", 2)?;
     Ok(AddSketch3DEntityArgs {
         sketch_index: sid,
         kind: SKETCH3_D_ENTITY_BEND.0.as_ref().into(),
@@ -110,9 +130,9 @@ pub(super) fn build_bend_entity_args(
 pub(super) fn build_helix_entity_args(
     sid: i64,
     spec: &PropertyPanelSpec,
-    picks: &[([f64; 3], String)],
+    picks: &Sketch3DPicks<'_>,
 ) -> AddSketch3DEntityArgs {
-    let origin = picks.first().map_or([0.0; 3], |(p, _)| *p);
+    let origin = picks.all.first().map_or([0.0; 3], |(p, _)| *p);
     let d_mm = spec_scalar_raw(spec, "diameter").unwrap_or(20.0).max(1.0);
     let revs = spec_text(spec, "revolutions")
         .trim()
@@ -196,57 +216,34 @@ pub(super) fn build_surface_curve_args(
     sid: i64,
     kind: Sketch3DPanelKind,
     spec: &PropertyPanelSpec,
-    picks: &[([f64; 3], String)],
-) -> AddSketch3DSurfaceCurveArgs {
-    let face_ref = picks
-        .first()
-        .map(|(_, r)| r.as_str())
-        .filter(|s| !s.is_empty())
-        .unwrap_or("xy")
-        .to_owned();
-    let second_ref = picks
-        .get(1)
-        .map(|(_, r)| r.as_str())
-        .filter(|s| !s.is_empty())
-        .unwrap_or("xz")
-        .to_owned();
-    surface_curve_payload(sid, kind, spec, face_ref, second_ref, picks)
-}
-
-fn surface_curve_payload(
-    sid: i64,
-    kind: Sketch3DPanelKind,
-    spec: &PropertyPanelSpec,
-    face_ref: String,
-    second_ref: String,
-    picks: &[([f64; 3], String)],
+    picks: &Sketch3DPicks<'_>,
 ) -> AddSketch3DSurfaceCurveArgs {
     match kind {
         Sketch3DPanelKind::IntersectionCurve => AddSketch3DSurfaceCurveArgs {
             sketch_index: sid,
             kind: "intersection".into(),
-            face_refs: Some(vec![face_ref, second_ref]),
+            face_refs: Some(vec![
+                picks.first_ref("firstSet", "xy"),
+                picks.first_ref("secondSet", "xz"),
+            ]),
             ..Default::default()
         },
         Sketch3DPanelKind::SilhouetteCurve => AddSketch3DSurfaceCurveArgs {
             sketch_index: sid,
             kind: "silhouette".into(),
-            face_refs: Some(vec![face_ref]),
+            face_refs: Some(vec![picks.first_ref("faces", "xy")]),
             view_dir: Some(vec![0.0, 0.0, 1.0]),
             ..Default::default()
         },
-        Sketch3DPanelKind::ProjectToSurface => {
-            build_project_surface_args(sid, spec, face_ref, picks)
-        }
-        _ => build_on_face_args(sid, face_ref, picks),
+        Sketch3DPanelKind::ProjectToSurface => build_project_surface_args(sid, spec, picks),
+        _ => build_on_face_args(sid, picks),
     }
 }
 
 fn build_project_surface_args(
     sid: i64,
     spec: &PropertyPanelSpec,
-    face_ref: String,
-    picks: &[([f64; 3], String)],
+    picks: &Sketch3DPicks<'_>,
 ) -> AddSketch3DSurfaceCurveArgs {
     let mode = match spec_choice(spec, "output", "Project Along Vector").as_str() {
         "Project to Closest Point" => "closestPoint",
@@ -254,13 +251,14 @@ fn build_project_surface_args(
         _ => "alongVector",
     };
     let source_id = picks
+        .for_selector("curves")
         .iter()
         .find_map(|(_, r)| parse_entity_id(r).ok())
         .unwrap_or(0);
     AddSketch3DSurfaceCurveArgs {
         sketch_index: sid,
         kind: "projectToSurface".into(),
-        face_refs: Some(vec![face_ref]),
+        face_refs: Some(vec![picks.first_ref("faces", "xy")]),
         source_entity_id: source_id,
         projection_type: mode.into(),
         project_direction: Some(vec![0.0, 0.0, -1.0]),
@@ -269,20 +267,17 @@ fn build_project_surface_args(
     }
 }
 
-fn build_on_face_args(
-    sid: i64,
-    face_ref: String,
-    picks: &[([f64; 3], String)],
-) -> AddSketch3DSurfaceCurveArgs {
-    let uv: Vec<f64> = if picks.len() >= 2 {
-        picks.iter().flat_map(|(p, _)| [p[0], p[1]]).collect()
+fn build_on_face_args(sid: i64, picks: &Sketch3DPicks<'_>) -> AddSketch3DSurfaceCurveArgs {
+    let pt_picks = picks.for_selector("points");
+    let uv: Vec<f64> = if pt_picks.len() >= 2 {
+        pt_picks.iter().flat_map(|(p, _)| [p[0], p[1]]).collect()
     } else {
         vec![0.0, 0.0, 1.0, 1.0]
     };
     AddSketch3DSurfaceCurveArgs {
         sketch_index: sid,
         kind: "onFace".into(),
-        face_refs: Some(vec![face_ref]),
+        face_refs: Some(vec![picks.first_ref("face", "xy")]),
         uv: Some(uv),
         ..Default::default()
     }

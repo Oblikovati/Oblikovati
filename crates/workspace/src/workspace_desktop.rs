@@ -10,7 +10,7 @@ use crate::{
     session::OpenDocument,
     types::{CameraState, WorkspaceError},
     workspace::Workspace,
-    workspace_catalog::start_slice_tool,
+    workspace_catalog::{register_part_tool_factories, start_slice_tool},
     workspace_state::WorkspaceState,
 };
 use helpers::{
@@ -19,7 +19,7 @@ use helpers::{
 };
 use oblikovati_api::{
     types::{DisplayModeEnum, Environment},
-    wire::{CommandInfo, CommandLineResult, SearchCommandsArgs},
+    wire::{CommandInfo, CommandLineResult, SearchCommandsArgs, SubmitCommandLineArgs},
 };
 use oblikovati_command_core::{
     BindableOperation, CommandDescriptor, InteractiveTool, KeyInputEvent, KeyboardRouter,
@@ -328,6 +328,18 @@ impl WorkspaceState {
         self.edit_feature_tool(active_id, target_id).ok()
     }
 
+    pub(crate) fn submit_repl(&mut self, args: &SubmitCommandLineArgs) -> CommandLineResult {
+        if self.repl.active_tool().is_none() {
+            let params = self.active_part_parameters().unwrap_or_else(|| {
+                oblikovati_parameters::ParameterSheet::new(
+                    oblikovati_foundation::UnitsOfMeasure::default(),
+                )
+            });
+            register_part_tool_factories(&mut self.repl, params);
+        }
+        self.repl.submit(args)
+    }
+
     fn active_part_parameters(&self) -> Option<oblikovati_parameters::ParameterSheet> {
         self.session_scalars
             .active_document
@@ -354,8 +366,8 @@ impl WorkspaceState {
             generation,
             faces,
             browser_features,
-            camera: self.camera.clone(),
-            display_mode: self.session_scalars.display_mode,
+            camera: self.camera().clone(),
+            display_mode: self.display_mode(),
         }))
     }
 

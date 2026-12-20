@@ -147,24 +147,18 @@ impl PartInteractiveTool {
         }
     }
 
-    fn primary_quantity_error(&self) -> Option<String> {
-        let id = self.spec.primary_quantity_id?;
-        let val = self.values.get(id)?;
-        let expected = self.quantity_dimension(id)?;
-        validate_primary_value(
-            id,
-            val,
-            expected,
-            &self.parameters,
-            self.spec.require_positive_primary,
-        )
+    fn field_quantity_error(&self, field: FieldBlueprint) -> Option<String> {
+        let FieldBlueprint::Quantity { id, dimension, .. } = field else {
+            return None;
+        };
+        self.quantity_error(id, dimension)
     }
 
-    fn quantity_dimension(&self, field_id: &str) -> Option<Dimension> {
-        match self.find_field(field_id)? {
-            FieldBlueprint::Quantity { dimension, .. } => Some(dimension),
-            _ => None,
-        }
+    fn quantity_error(&self, id: &str, expected: Dimension) -> Option<String> {
+        let val = self.values.get(id)?;
+        let require_positive =
+            self.spec.primary_quantity_id == Some(id) && self.spec.require_positive_primary;
+        validate_quantity_value(id, val, expected, &self.parameters, require_positive)
     }
 
     fn enter_rejection(&self) -> Option<String> {
@@ -194,7 +188,10 @@ impl InteractiveTool for PartInteractiveTool {
 
     fn panel_spec(&self) -> PropertyPanelSpec {
         let mut panel = build_panel(self.spec, self.mode, &self.values);
-        if let Some(reason) = self.primary_quantity_error() {
+        for reason in self
+            .all_fields()
+            .filter_map(|f| self.field_quantity_error(f))
+        {
             panel
                 .diagnostics
                 .push(Diagnostic::new(Severity::Error, "P006", reason));
@@ -236,9 +233,7 @@ impl InteractiveTool for PartInteractiveTool {
         }
         self.values.insert(field_id.into(), value);
         self.picks = collect_selected_tags(&self.values);
-        if self.spec.primary_quantity_id == Some(field_id)
-            && let Some(reason) = self.primary_quantity_error()
-        {
+        if let Some(reason) = self.field_quantity_error(field) {
             return ToolStepOutcome::Rejected { reason };
         }
         self.continue_with(&format!("Updated {field_id}"))
@@ -321,7 +316,7 @@ fn value_matches_field(field: FieldBlueprint, value: &PanelValue) -> bool {
     }
 }
 
-fn validate_primary_value(
+fn validate_quantity_value(
     id: &str,
     val: &PanelValue,
     expected: Dimension,
@@ -329,19 +324,19 @@ fn validate_primary_value(
     require_positive: bool,
 ) -> Option<String> {
     let (qty, raw) = match val {
-        PanelValue::Quantity(q) => (Ok(*q), q.value.to_string()),
-        PanelValue::Expression(expr) => (eval_primary_expression(parameters, expr), expr.clone()),
+        PanelValue::Quantity(q) => (Ok(*q), format!("{} ({:?})", q.value, q.dimension)),
+        PanelValue::Expression(expr) => (eval_quantity_expression(parameters, expr), expr.clone()),
         _ => return None,
     };
     let ok = qty.is_ok_and(|q| {
-        dimension_matches(expected, q.dimension)
+        (q.dimension == expected || q.dimension == Dimension::Unitless)
             && q.value.is_finite()
             && (!require_positive || q.value > 0.0)
     });
-    (!ok).then(|| primary_value_error(id, &raw, expected, require_positive))
+    (!ok).then(|| quantity_value_error(id, &raw, expected, require_positive))
 }
 
-fn eval_primary_expression(parameters: &ParameterSheet, raw: &str) -> Result<Quantity, ()> {
+fn eval_quantity_expression(parameters: &ParameterSheet, raw: &str) -> Result<Quantity, ()> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return Err(());
@@ -349,11 +344,12 @@ fn eval_primary_expression(parameters: &ParameterSheet, raw: &str) -> Result<Qua
     parameters.evaluate_expression(trimmed).map_err(|_| ())
 }
 
-fn dimension_matches(expected: Dimension, actual: Dimension) -> bool {
-    actual == expected || actual == Dimension::Unitless
-}
-
-fn primary_value_error(id: &str, raw: &str, expected: Dimension, require_positive: bool) -> String {
+fn quantity_value_error(
+    id: &str,
+    raw: &str,
+    expected: Dimension,
+    require_positive: bool,
+) -> String {
     let constraint = if require_positive {
         "finite > 0"
     } else {

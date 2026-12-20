@@ -1,89 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Decomposed Cucumber `BddWorld` replacing the monolithic 50+ field `ApplicationWorld`.
 
+pub use crate::world_state::{
+    AssemblyBddState, DrawingBddState, PartBddState, ShellBddState, SketchBddState,
+};
 use crate::{
     driver::{AppProcess, LaunchMode, WireCaller},
-    input::{InputChannelProvenance, InputProvenanceLedger, OsWindowInfo},
+    input::{InputChannelProvenance, InputProvenanceLedger},
 };
 use oblikovati_api::client::Client;
 use std::{
     fmt,
     path::{Path, PathBuf},
 };
-
-/// Shell & OS window state tracked across black-box application lifecycle steps.
-#[derive(Clone, Debug, Default)]
-pub struct ShellBddState {
-    pub active_document_id: Option<u64>,
-    pub active_document_name: Option<String>,
-    pub open_documents: Vec<(String, u64)>,
-    pub last_search_hits: Vec<String>,
-    pub last_capture_path: Option<PathBuf>,
-    pub os_window: Option<OsWindowInfo>,
-    pub accessibility_bus_available: bool,
-    pub body_properties_requested: bool,
-    pub body_properties_open: bool,
-    pub isolated_profile: bool,
-    /// Object visibility captured right before a checklist toggle for "remains unchanged" checks.
-    pub object_visibility_before_toggle: Option<oblikovati_api::wire::ObjectVisibilityView>,
-    /// Live cameras captured right before each viewport navigation input, oldest first.
-    pub cameras_before_navigation: Vec<oblikovati_api::wire::CameraView>,
-}
-
-/// 2D and 3D sketch authoring state tracked across sketch BDD steps.
-#[derive(Clone, Debug, Default)]
-pub struct SketchBddState {
-    pub active_sketch_index: Option<i64>,
-    pub entity_count: usize,
-    pub last_dof: Option<i64>,
-    pub active_sketch3d_id: Option<i64>,
-    pub dof_indicators_visible: bool,
-    pub active_dialog: Option<String>,
-    pub selected_entities: Vec<String>,
-    pub flags: std::collections::BTreeMap<String, bool>,
-    pub kv: std::collections::BTreeMap<String, String>,
-    pub counters: std::collections::BTreeMap<String, usize>,
-}
-
-/// Solid-modeling / part feature state tracked across solid-model BDD steps.
-#[derive(Clone, Debug, Default)]
-pub struct PartBddState {
-    pub last_feature_id: Option<i64>,
-    pub last_volume_cm3: Option<f64>,
-    pub last_area_cm2: Option<f64>,
-    pub last_feature_count: Option<usize>,
-    pub active_dialog: Option<String>,
-    pub last_face_count: Option<i64>,
-    pub verified_planar_faces: usize,
-    pub reference_key_count: usize,
-    pub named_feature_kinds: std::collections::BTreeMap<String, String>,
-}
-
-/// Assembly occurrence, relationship, dialog, and BOM state tracked across assembly BDD steps.
-#[derive(Clone, Debug, Default)]
-pub struct AssemblyBddState {
-    pub occurrence_names: Vec<String>,
-    pub grounded_occurrences: Vec<String>,
-    pub relationship_names: Vec<String>,
-    pub selected_occurrence: Option<String>,
-    pub active_dialog: Option<String>,
-    pub last_error: Option<String>,
-    /// Occurrence id and placement matrix captured before an action that must not move them.
-    pub recorded_placements: Vec<(u64, [f64; 16])>,
-}
-
-/// Drawing sheet, view, dimension, table, and annotation state tracked across drawing BDD steps.
-#[derive(Clone, Debug, Default)]
-pub struct DrawingBddState {
-    pub sheet_names: Vec<String>,
-    pub active_sheet: Option<String>,
-    pub view_names: Vec<String>,
-    pub dimension_names: Vec<String>,
-    pub annotation_names: Vec<String>,
-    pub selected_view: Option<String>,
-    pub selected_entity: Option<String>,
-    pub model_reference: Option<String>,
-}
 
 /// Strictly black-box Cucumber world decomposed by bounded context.
 #[derive(cucumber::World)]
@@ -204,18 +133,25 @@ impl BddWorld {
     }
 
     /// Resolve a pinned fixture path inside the verified `MCAD-Scenarios` checkout.
+    ///
     /// # Example
     /// ```no_run
-    /// let _ = oblikovati_bdd::BddWorld::new().pinned_fixture("fixtures/cad/cube.opd");
+    /// use oblikovati_bdd::BddWorld;
+    /// let world = BddWorld::new();
+    /// let _path = world.pinned_fixture("fixtures/cad/cube.opd");
     /// ```
     pub fn pinned_fixture(&self, relative: &str) -> Result<PathBuf, String> {
         crate::snapshot::pinned_fixture_path(&self.checkout_root, relative)
     }
 
-    /// Copy a pinned fixture (preserving sibling fixture subdir for assemblies) into a temp dir.
+    /// Copy a pinned fixture (preserving sibling fixture subdir for multi-file assemblies) into a
+    /// disposable per-scenario temporary directory.
+    ///
     /// # Example
     /// ```no_run
-    /// let _ = oblikovati_bdd::BddWorld::new().copy_pinned_fixture("fixtures/cad/cube.opd");
+    /// use oblikovati_bdd::BddWorld;
+    /// let mut world = BddWorld::new();
+    /// let _copy = world.copy_pinned_fixture("fixtures/cad/cube.opd").unwrap();
     /// ```
     pub fn copy_pinned_fixture(&mut self, relative: &str) -> Result<PathBuf, String> {
         let source = self.pinned_fixture(relative)?;

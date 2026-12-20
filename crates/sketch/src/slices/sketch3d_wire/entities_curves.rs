@@ -228,13 +228,15 @@ fn push_spline_vertices(
     points: &Option<Vec<Option<Vec<f64>>>>,
     count: usize,
 ) -> Result<Vec<SketchEntityId>, Error> {
+    let existing = recipe.points.len();
     let mut vertex_ids = Vec::with_capacity(count);
     for i in 0..count {
-        let pid = alloc_entity_id(ids)?;
-        recipe.points.push(SpatialSketchPoint {
-            id: pid,
-            position: point3_at(points, i)?,
-        });
+        let pos = point3_at(points, i)?;
+        let pid = if i == 0 || i + 1 == count {
+            super::entities::push_or_reuse_point(recipe, ids, existing, pos)?
+        } else {
+            super::entities::push_new_point(recipe, ids, pos)?
+        };
         vertex_ids.push(pid);
     }
     Ok(vertex_ids)

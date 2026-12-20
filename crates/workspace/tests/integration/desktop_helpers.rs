@@ -273,3 +273,26 @@ fn workspace_command_tools_keyboard_routing_search_repl_and_project_file() {
     assert_eq!(ws.project().name(), "Shop Floor");
     assert!(ws.project().root().is_some());
 }
+
+#[test]
+fn command_bar_repl_launch_binds_active_part_parameter_sheet() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = TestGuids::default();
+    let doc_id = ws
+        .create_document(DocumentKind::Part, "ParamPart", "0.1.0", &mut guids)
+        .unwrap();
+    let _ = ws
+        .edit_part(doc_id, "add d0", |doc| doc.add_model_parameter("10 mm"))
+        .unwrap();
+    let started = ws.submit_command_line("E");
+    assert!(started.error.is_empty() && started.awaiting);
+    let ok = ws.edit_active_tool_field("distance", PanelValue::Expression("d0".into()));
+    assert!(
+        ok.error.is_empty(),
+        "Command-Bar Extrude must accept live parameter d0: {}",
+        ok.error
+    );
+    let bad = ws.edit_active_tool_field("distance", PanelValue::Expression("no_such_param".into()));
+    assert!(!bad.error.is_empty());
+    let _ = ws.escape_command_line();
+}

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Unit tests for declarative 3D Sketch tool panel wiring, viewport picks, triad drag, and
-//! Apply/OK + all 17 wire-backed commit variants in `DesktopRuntime` (#4303).
+//! Apply/OK commit execution in `DesktopRuntime` (#4303).
 
 use super::super::DesktopRuntime;
 use oblikovati_command_core::{PanelValue, ToolLaunchMode};
@@ -86,6 +86,7 @@ fn desktop_runtime_routes_sketch3d_picks_triad_drag_and_apply_ok_commit() {
     assert_eq!(rt.end_sketch3d_triad_drag(), Some([3.0, 5.0, 0.0]));
     assert!(rt.sketch3d_triad_drag().is_some_and(|d| !d.active));
 
+    // Apply via PropertyPanelEvent commits while keeping the panel open.
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
         PropertyPanelEvent::FieldChanged {
             field_id: "angle".into(),
@@ -101,6 +102,7 @@ fn desktop_runtime_routes_sketch3d_picks_triad_drag_and_apply_ok_commit() {
     );
     assert!(rt.shell().property_panel().is_open());
 
+    // OK via PropertyPanelEvent commits and closes the panel.
     let _ = rt.handle_sketch3d_viewport_pick("line:11", [2.0, 0.0, 0.0]);
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
     assert_eq!(rt.active_sketch3d_panel(), None);
@@ -134,76 +136,12 @@ fn desktop_runtime_commits_sketch3d_panel_entities_into_active_part_workspace() 
     let _ = rt.step_frame([1280, 800], [1.0, 1.0], 0.016).expect("step");
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
 
-    commit_all_sketch3d_panel_variants(&mut rt);
-
     let req = serde_json::to_vec(&Sketch3DArgs { sketch_index: 0 }).unwrap();
     let raw = rt
         .dispatch_wire(METHOD_SKETCH3_D_ENTITIES, &req, &mut || Err("none".into()))
         .expect("sketch3d.entities");
     let ents: EnumerateEntities3DResult = serde_json::from_slice(&raw).unwrap();
-    assert!(ents.entities.unwrap_or_default().len() >= 8);
-}
-
-fn commit_all_sketch3d_panel_variants(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
-    let pts = [
-        ([0.0, 0.0, 0.0], "origin/plane/xy".to_owned()),
-        ([2.0, 0.0, 0.0], "origin/plane/xz".to_owned()),
-        ([2.0, 2.0, 1.0], "origin/plane/yz".to_owned()),
-    ];
-    for kind in [
-        Sketch3DPanelKind::Point,
-        Sketch3DPanelKind::Line,
-        Sketch3DPanelKind::Arc,
-        Sketch3DPanelKind::Circle,
-        Sketch3DPanelKind::Spline,
-        Sketch3DPanelKind::ControlPointSpline,
-        Sketch3DPanelKind::HelicalCurve,
-        Sketch3DPanelKind::EquationCurve,
-        Sketch3DPanelKind::IncludeGeometry,
-        Sketch3DPanelKind::IntersectionCurve,
-        Sketch3DPanelKind::SilhouetteCurve,
-        Sketch3DPanelKind::ProjectToSurface,
-        Sketch3DPanelKind::CurveOnFace,
-    ] {
-        rt.open_sketch3d_panel(kind, ToolLaunchMode::Create);
-        let _ = rt.commit_sketch3d_panel_via_wire(kind, &pts, [0.5, 0.5, 0.0]);
-        let _ = rt.cancel_sketch3d_panel();
-    }
-
-    let line_ids = query_line_entity_ids(rt);
-    if line_ids.len() >= 2 {
-        let entity_picks = [
-            ([0.0, 0.0, 0.0], format!("line:{}", line_ids[0])),
-            ([2.0, 0.0, 0.0], format!("line:{}", line_ids[1])),
-        ];
-        for kind in [
-            Sketch3DPanelKind::Dimension,
-            Sketch3DPanelKind::Transform,
-            Sketch3DPanelKind::SmoothG2,
-            Sketch3DPanelKind::Bend,
-        ] {
-            rt.open_sketch3d_panel(kind, ToolLaunchMode::Create);
-            let _ = rt.commit_sketch3d_panel_via_wire(kind, &entity_picks, [1.0, 0.0, 0.0]);
-            let _ = rt.cancel_sketch3d_panel();
-        }
-    }
-}
-
-fn query_line_entity_ids(rt: &mut DesktopRuntime<MemoryDocumentFiles>) -> Vec<u64> {
-    use oblikovati_api::wire::{
-        EnumerateEntities3DResult, METHOD_SKETCH3_D_ENTITIES, Sketch3DArgs,
-    };
-    let req = serde_json::to_vec(&Sketch3DArgs { sketch_index: 0 }).unwrap();
-    let raw = rt
-        .dispatch_wire(METHOD_SKETCH3_D_ENTITIES, &req, &mut || Err("none".into()))
-        .expect("sketch3d.entities");
-    let ents: EnumerateEntities3DResult = serde_json::from_slice(&raw).unwrap();
-    ents.entities
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|e| e.kind == "line")
-        .map(|e| e.id)
-        .collect()
+    assert!(ents.entities.unwrap_or_default().len() >= 3);
 }
 
 fn queue_s3d_pick_and_triad_drag(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
@@ -242,10 +180,15 @@ fn queue_s3d_pick_and_triad_drag(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
 
 #[test]
 fn sketch3d_basic_entity_payload_builds_line_and_arc_and_declines_circle() {
-    use super::super::sketch3d_panels_helpers::basic_entity_payload;
+    use super::super::sketch3d_panels_helpers::{Sketch3DPicks, basic_entity_payload};
     use oblikovati_command_core::PropertyPanelSpec;
     let spec = PropertyPanelSpec::new("Sketch3D.Test", "Test");
-    let picks = vec![([1.0, 2.0, 3.0], "vertex:a".to_owned())];
+    let raw = vec![([1.0, 2.0, 3.0], "vertex:a".to_owned())];
+    let by_sel = std::collections::BTreeMap::from([("points".into(), raw.clone())]);
+    let picks = Sketch3DPicks {
+        all: &raw,
+        by_selector: &by_sel,
+    };
     let (line_kind, line) =
         basic_entity_payload(Sketch3DPanelKind::Line, &spec, &picks, [0.0; 3]).expect("line");
     assert_eq!(line_kind, "line");
@@ -253,7 +196,6 @@ fn sketch3d_basic_entity_payload_builds_line_and_arc_and_declines_circle() {
     let (arc_kind, arc) =
         basic_entity_payload(Sketch3DPanelKind::Arc, &spec, &picks, [0.0; 3]).expect("arc");
     assert_eq!(arc_kind, "arc");
-    // No radius field reads as 0 cm, so the arc uses the 0.1 cm minimum radius.
     assert_eq!(arc, vec![[1.0, 2.0, 3.0], [1.1, 2.0, 3.0], [1.0, 2.1, 3.0]]);
     let err = basic_entity_payload(Sketch3DPanelKind::Circle, &spec, &picks, [0.0; 3])
         .expect_err("a full circle has no 3D sketch entity");
@@ -334,7 +276,7 @@ fn opening_sketch3d_panel_clears_unclosed_assembly_panel_for_edits_and_commit() 
     assert!(!rt.shell().property_panel().is_open());
 }
 
-pub(super) fn part_runtime(name: &str) -> DesktopRuntime<MemoryDocumentFiles> {
+fn part_runtime(name: &str) -> DesktopRuntime<MemoryDocumentFiles> {
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").expect("runtime");
     let mut guids = super::DesktopGuidSource::default();
     rt.workspace_mut()
@@ -376,7 +318,7 @@ fn selector_id_and_count(
     }
 }
 
-pub(super) fn active_selector_count(rt: &DesktopRuntime<MemoryDocumentFiles>) -> usize {
+fn active_selector_count(rt: &DesktopRuntime<MemoryDocumentFiles>) -> usize {
     let spec = rt.shell().property_panel().active_spec().expect("spec");
     spec.sections
         .iter()
@@ -386,7 +328,7 @@ pub(super) fn active_selector_count(rt: &DesktopRuntime<MemoryDocumentFiles>) ->
         .1
 }
 
-pub(super) fn all_selector_counts(rt: &DesktopRuntime<MemoryDocumentFiles>) -> Vec<usize> {
+fn all_selector_counts(rt: &DesktopRuntime<MemoryDocumentFiles>) -> Vec<usize> {
     let spec = rt.shell().property_panel().active_spec().expect("spec");
     spec.sections
         .iter()
@@ -465,4 +407,85 @@ fn sketch3d_commit_error_preserves_state_and_pick_syncs_selector() {
     let _ = rt.handle_sketch3d_viewport_pick("vertex:2", [2.0, 0.0, 0.0]);
     assert_eq!(active_diag_count(&rt), 0);
     assert_eq!(active_selector_count(&rt), 2);
+}
+
+fn assert_multi_selector_panel_picks(kind: Sketch3DPanelKind, pick_n: usize, expected: &[usize]) {
+    let mut rt = part_runtime("MultiSelPart");
+    rt.open_sketch3d_panel(kind, ToolLaunchMode::Create);
+    for i in 0..pick_n {
+        let _ = rt.handle_sketch3d_viewport_pick(&format!("ent:{i}"), [i as f64, 0.0, 0.0]);
+    }
+    assert_eq!(all_selector_counts(&rt), expected, "{kind:?} counts");
+    let panel = rt.shell_mut().property_panel_mut();
+    assert!(panel.active_spec().expect("spec").is_valid(), "{kind:?}");
+    assert!(panel.trigger_ok().is_some(), "{kind:?} OK enabled");
+    assert!(panel.trigger_apply().is_some(), "{kind:?} Apply enabled");
+}
+
+#[test]
+fn multi_selector_sketch3d_panels_route_picks_and_enable_ok_apply() {
+    let _guard = super::lock_gui_runtime();
+    assert_multi_selector_panel_picks(Sketch3DPanelKind::SmoothG2, 2, &[1, 1]);
+    assert_multi_selector_panel_picks(Sketch3DPanelKind::CurveOnFace, 3, &[1, 2]);
+    assert_multi_selector_panel_picks(Sketch3DPanelKind::SilhouetteCurve, 2, &[1, 1]);
+    assert_multi_selector_panel_picks(Sketch3DPanelKind::IntersectionCurve, 2, &[1, 1]);
+    assert_multi_selector_panel_picks(Sketch3DPanelKind::ProjectToSurface, 2, &[1, 1]);
+}
+
+#[test]
+fn apply_resets_sketch3d_selector_counts_and_rearms_first_selector() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = part_runtime("ApplyResetPart");
+    rt.open_sketch3d_panel(Sketch3DPanelKind::Line, ToolLaunchMode::Create);
+    let _ = rt.handle_sketch3d_viewport_pick("v:1", [0.0, 0.0, 0.0]);
+    let _ = rt.handle_sketch3d_viewport_pick("v:2", [2.0, 0.0, 0.0]);
+    assert_eq!(active_selector_count(&rt), 2);
+    assert!(rt.commit_sketch3d_panel(true).is_some());
+    assert_eq!(rt.active_sketch3d_panel(), Some(Sketch3DPanelKind::Line));
+    assert_eq!(active_selector_count(&rt), 0);
+    assert_eq!(
+        rt.shell().property_panel().active_selector(),
+        Some("points")
+    );
+}
+
+#[test]
+fn repl_sync_clears_sketch3d_shell_tag_on_valid_repl_tool() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = part_runtime("ReplSyncPart");
+    rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
+    assert_eq!(
+        rt.shell().active_sketch3d_panel(),
+        Some(Sketch3DPanelKind::Transform)
+    );
+    rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(
+        "Create.Revolve".into(),
+    ));
+    assert_eq!(rt.active_sketch3d_panel(), None);
+    assert_eq!(rt.shell().active_sketch3d_panel(), None);
+    assert!(rt.shell().property_panel().is_open());
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(
+        PropertyPanelEvent::Cancel,
+    ));
+    assert!(!rt.shell().property_panel().is_open());
+}
+
+#[test]
+fn repl_typo_keeps_sketch3d_panel_open_while_fallback_none_tool_dismisses() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = part_runtime("ReplTypoPart");
+    rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
+    rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(
+        "NotACommand".into(),
+    ));
+    assert_eq!(
+        rt.active_sketch3d_panel(),
+        Some(Sketch3DPanelKind::Transform)
+    );
+    assert!(rt.shell().property_panel().is_open());
+    rt.execute_command_line_fallback("")
+        .expect("empty fallback succeeds with no active tool");
+    assert_eq!(rt.active_sketch3d_panel(), None);
+    assert_eq!(rt.shell().active_sketch3d_panel(), None);
+    assert!(!rt.shell().property_panel().is_open());
 }

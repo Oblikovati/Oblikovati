@@ -116,7 +116,7 @@ fn ui_search(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
 
 fn command_line_submit(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SubmitCommandLineArgs = decode_wire_arguments(METHOD_COMMAND_LINE_SUBMIT, request)?;
-    encode_wire_reply(&ws.repl_mut().submit(&args))
+    encode_wire_reply(&ws.submit_repl(&args))
 }
 
 fn try_view(
