@@ -46,24 +46,16 @@ impl CloseAllHarness {
         self.call(METHOD_DOCUMENTS_CLOSE_ALL, json!({"force": force}))
     }
 
+    fn create_doc(&mut self, kind: DocumentKind, name: &str) -> DocumentId {
+        self.ws
+            .create_document(kind, name, "0.170.0", &mut self.guids)
+            .unwrap()
+    }
+
     fn setup_hierarchy(&mut self) -> (DocumentId, DocumentId, DocumentId) {
-        let parent = self
-            .ws
-            .create_document(
-                DocumentKind::Assembly,
-                "ParentAsm",
-                "0.170.0",
-                &mut self.guids,
-            )
-            .unwrap();
-        let child = self
-            .ws
-            .create_document(DocumentKind::Assembly, "SubAsm", "0.170.0", &mut self.guids)
-            .unwrap();
-        let part = self
-            .ws
-            .create_document(DocumentKind::Part, "LeafPart", "0.170.0", &mut self.guids)
-            .unwrap();
+        let parent = self.create_doc(DocumentKind::Assembly, "ParentAsm");
+        let child = self.create_doc(DocumentKind::Assembly, "SubAsm");
+        let part = self.create_doc(DocumentKind::Part, "LeafPart");
         assert!(parent.raw() < child.raw() && child.raw() < part.raw());
         self.ws.link_documents(part, child, "LeafPart.opd").unwrap();
         self.ws.link_documents(child, parent, "SubAsm.oad").unwrap();

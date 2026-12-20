@@ -12,15 +12,18 @@ use oblikovati_api::{
 };
 use oblikovati_foundation::DomainError;
 
+pub(super) fn wire_kind_str(dim: &DrawingDimensionDefinition) -> &str {
+    dim.wire_type
+        .as_deref()
+        .unwrap_or_else(|| dim_kind_str(dim.kind))
+}
+
 pub(super) fn to_dim_info(
     doc: &DrawingDocument,
     dim: &DrawingDimensionDefinition,
 ) -> DrawingDimensionInfo {
     let style = doc.resolve_dimension_style(dim.style_name.as_deref());
-    let kind_str = dim
-        .wire_type
-        .as_deref()
-        .unwrap_or_else(|| dim_kind_str(dim.kind));
+    let kind_str = wire_kind_str(dim);
     let mut info = DrawingDimensionInfo {
         name: dim.name.clone(),
         type_: kind_str.into(),
@@ -35,10 +38,6 @@ pub(super) fn to_dim_info(
     };
     populate_dim_style_fields(&mut info, dim);
     info
-}
-
-pub(super) fn format_angular_deg(value_deg: f64) -> String {
-    format!("{value_deg:.2}°")
 }
 
 fn dim_curve_count(kind_str: &str) -> i64 {

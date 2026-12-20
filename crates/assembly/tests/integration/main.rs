@@ -336,157 +336,155 @@ fn assembly_codec_roundtrips_occurrences_asset_overrides_and_express_view() {
     assert_eq!(decoded.express_view(), Some(&view));
 }
 
-#[test]
-fn assembly_command_slices_and_wire_methods_cover_all_operations() {
-    assert_eq!(ASSEMBLY_COMMAND_METHODS.len(), 8);
-    let mut ids = BTreeSet::new();
-    for kind in AssemblyCommandKind::ALL {
-        let slice = AssemblyCommandSlice::new(*kind);
-        let Surface::Provided(desc) = slice.command_descriptor() else {
-            panic!("expected command_descriptor");
-        };
-        assert!(ids.insert(desc.id.clone()));
-        assert!(matches!(slice.command_bar_grammar(), Surface::Provided(_)));
-        assert!(matches!(slice.ui_panel_spec(), Surface::Provided(_)));
-        assert!(matches!(slice.wire_handler(), Surface::Provided(w) if !w.is_empty()));
-        assert!(matches!(slice.codec(), Surface::Provided(_)));
-        let Surface::Provided(mut tool) = slice.start_tool(ToolLaunchMode::Create) else {
-            panic!("expected tool");
-        };
-        let _ = tool.on_viewport_pick(ToolPick::Point3D([1.0, 2.0, 3.0]));
-        replace_slice_tests::seed_required_tool_fields(*kind, tool.as_mut());
-        assert!(matches!(tool.on_enter(), ToolStepOutcome::Committed { .. }));
-    }
-    let mut doc = AssemblyDocument::new(DocumentId::new(50).unwrap(), "WireAsm");
-    let place_req = serde_json::to_string(&PlaceOccurrenceArgs {
+fn dispatch_typed<Req: serde::Serialize, Res: serde::de::DeserializeOwned>(
+    doc: &mut AssemblyDocument,
+    method: &str,
+    req: &Req,
+) -> Res {
+    let raw = serde_json::to_string(req).unwrap();
+    let reply = AssemblyCommandSlice::dispatch_wire(doc, method, &raw).unwrap();
+    serde_json::from_str(&reply).unwrap()
+}
+
+fn place_first_bolt(doc: &mut AssemblyDocument) -> u64 {
+    let args = PlaceOccurrenceArgs {
         document: 101,
         name: "Bolt:1".into(),
         transform: identity_matrix(),
-    })
-    .unwrap();
-    let placed: OccurrenceResult = serde_json::from_str(
-        &AssemblyCommandSlice::dispatch_wire(&mut doc, METHOD_ASSEMBLY_PLACE, &place_req).unwrap(),
-    )
-    .unwrap();
-    let id1 = placed.occurrence.id;
-    let by_def_req = serde_json::to_string(&PlaceByDefinitionArgs {
+    };
+    let placed: OccurrenceResult = dispatch_typed(doc, METHOD_ASSEMBLY_PLACE, &args);
+    placed.occurrence.id
+}
+
+fn seed_three_bolt_occurrences() -> (AssemblyDocument, u64) {
+    let mut doc = AssemblyDocument::new(DocumentId::new(50).unwrap(), "WireAsm");
+    let id1 = place_first_bolt(&mut doc);
+    let id2 = place_bolt_by_def(&mut doc, id1);
+    let item = BatchPlacement {
+        name: "Bolt:3".into(),
+        transform: identity_matrix(),
+    };
+    let batch_args = PlaceByDefinitionBatchArgs {
         source: id1,
-        name: "Bolt:2".into(),
-        transform: Matrix {
-            cells: translate_matrix(2.0, 0.0, 0.0).try_into().unwrap(),
-        },
-    })
-    .unwrap();
-    let placed2: OccurrenceResult = serde_json::from_str(
-        &AssemblyCommandSlice::dispatch_wire(
-            &mut doc,
-            METHOD_ASSEMBLY_PLACE_BY_DEFINITION,
-            &by_def_req,
-        )
-        .unwrap(),
-    )
-    .unwrap();
-    let batch_req = serde_json::to_string(&PlaceByDefinitionBatchArgs {
-        source: id1,
-        placements: Some(vec![BatchPlacement {
-            name: "Bolt:3".into(),
-            transform: identity_matrix(),
-        }]),
-    })
-    .unwrap();
-    let batch: PlaceByDefinitionBatchResult = serde_json::from_str(
-        &AssemblyCommandSlice::dispatch_wire(
-            &mut doc,
-            METHOD_ASSEMBLY_PLACE_BY_DEFINITION_BATCH,
-            &batch_req,
-        )
-        .unwrap(),
-    )
-    .unwrap();
+        placements: Some(vec![item]),
+    };
+    let batch: PlaceByDefinitionBatchResult = dispatch_typed(
+        &mut doc,
+        METHOD_ASSEMBLY_PLACE_BY_DEFINITION_BATCH,
+        &batch_args,
+    );
     assert_eq!(batch.occurrences.unwrap().len(), 1);
+    (doc, id2)
+}
 
-    let sup_req = serde_json::to_string(&SuppressOccurrenceArgs {
-        id: placed2.occurrence.id,
-        suppressed: true,
-    })
-    .unwrap();
-    let sup: OccurrenceResult = serde_json::from_str(
-        &AssemblyCommandSlice::dispatch_wire(&mut doc, METHOD_ASSEMBLY_SUPPRESS, &sup_req).unwrap(),
-    )
-    .unwrap();
-    assert!(sup.occurrence.suppressed);
+fn place_bolt_by_def(doc: &mut AssemblyDocument, source: u64) -> u64 {
+    let cells = translate_matrix(2.0, 0.0, 0.0).try_into().unwrap();
+    let by_def = PlaceByDefinitionArgs {
+        source,
+        name: "Bolt:2".into(),
+        transform: Matrix { cells },
+    };
+    let res: OccurrenceResult = dispatch_typed(doc, METHOD_ASSEMBLY_PLACE_BY_DEFINITION, &by_def);
+    res.occurrence.id
+}
 
-    let gnd_req = serde_json::to_string(&GroundOccurrenceArgs {
-        id: placed2.occurrence.id,
-        grounded: true,
-    })
-    .unwrap();
-    let gnd: OccurrenceResult = serde_json::from_str(
-        &AssemblyCommandSlice::dispatch_wire(&mut doc, METHOD_ASSEMBLY_GROUND, &gnd_req).unwrap(),
-    )
-    .unwrap();
-    assert!(gnd.occurrence.grounded);
+fn verify_slice_surfaces(kind: AssemblyCommandKind, ids: &mut BTreeSet<String>) {
+    let slice = AssemblyCommandSlice::new(kind);
+    let Surface::Provided(desc) = slice.command_descriptor() else {
+        panic!("expected command_descriptor");
+    };
+    assert!(ids.insert(desc.id));
+    assert!(matches!(slice.command_bar_grammar(), Surface::Provided(_)));
+    assert!(matches!(slice.ui_panel_spec(), Surface::Provided(_)));
+    assert!(matches!(slice.wire_handler(), Surface::Provided(w) if !w.is_empty()));
+    assert!(matches!(slice.codec(), Surface::Provided(_)));
+    let Surface::Provided(mut tool) = slice.start_tool(ToolLaunchMode::Create) else {
+        panic!("expected tool");
+    };
+    let _ = tool.on_viewport_pick(ToolPick::Point3D([1.0, 2.0, 3.0]));
+    replace_slice_tests::seed_required_tool_fields(kind, tool.as_mut());
+    assert!(matches!(tool.on_enter(), ToolStepOutcome::Committed { .. }));
+}
 
-    let xform_req = serde_json::to_string(&TransformOccurrenceArgs {
-        id: placed2.occurrence.id,
-        transform: Matrix {
-            cells: translate_matrix(0.0, 0.0, 9.0).try_into().unwrap(),
+#[test]
+fn assembly_command_slices_expose_all_surfaces_and_commit() {
+    assert_eq!(ASSEMBLY_COMMAND_METHODS.len(), 8);
+    let mut ids = BTreeSet::new();
+    for kind in AssemblyCommandKind::ALL {
+        verify_slice_surfaces(*kind, &mut ids);
+    }
+}
+
+#[test]
+fn assembly_wire_methods_suppress_and_ground_occurrences() {
+    let (mut doc, id2) = seed_three_bolt_occurrences();
+    let sup: OccurrenceResult = dispatch_typed(
+        &mut doc,
+        METHOD_ASSEMBLY_SUPPRESS,
+        &SuppressOccurrenceArgs {
+            id: id2,
+            suppressed: true,
         },
-    })
-    .unwrap();
-    let xform: OccurrenceResult = serde_json::from_str(
-        &AssemblyCommandSlice::dispatch_wire(&mut doc, METHOD_ASSEMBLY_TRANSFORM, &xform_req)
-            .unwrap(),
-    )
-    .unwrap();
+    );
+    assert!(sup.occurrence.suppressed);
+    let gnd: OccurrenceResult = dispatch_typed(
+        &mut doc,
+        METHOD_ASSEMBLY_GROUND,
+        &GroundOccurrenceArgs {
+            id: id2,
+            grounded: true,
+        },
+    );
+    assert!(gnd.occurrence.grounded);
+}
+
+#[test]
+fn assembly_wire_method_transform_updates_occurrence_translation() {
+    let (mut doc, id2) = seed_three_bolt_occurrences();
+    let cells = translate_matrix(0.0, 0.0, 9.0).try_into().unwrap();
+    let xf_args = TransformOccurrenceArgs {
+        id: id2,
+        transform: Matrix { cells },
+    };
+    let xform: OccurrenceResult = dispatch_typed(&mut doc, METHOD_ASSEMBLY_TRANSFORM, &xf_args);
     assert!((xform.occurrence.transform.cells[11] - 9.0).abs() < 1.0e-9);
+}
 
-    let rep_req = serde_json::to_string(&ReplaceOccurrenceArgs {
-        id: placed2.occurrence.id,
+#[test]
+fn assembly_wire_methods_replace_remove_and_list_occurrences() {
+    let (mut doc, id2) = seed_three_bolt_occurrences();
+    let rep_args = ReplaceOccurrenceArgs {
+        id: id2,
         document: 202,
-    })
-    .unwrap();
-    let _ =
-        AssemblyCommandSlice::dispatch_wire(&mut doc, METHOD_ASSEMBLY_REPLACE, &rep_req).unwrap();
-
-    let rem_req = serde_json::to_string(&RemoveOccurrenceArgs {
-        id: placed2.occurrence.id,
-    })
-    .unwrap();
-    let remaining: OccurrencesResult = serde_json::from_str(
-        &AssemblyCommandSlice::dispatch_wire(&mut doc, METHOD_ASSEMBLY_REMOVE, &rem_req).unwrap(),
-    )
-    .unwrap();
+    };
+    let _: OccurrenceResult = dispatch_typed(&mut doc, METHOD_ASSEMBLY_REPLACE, &rep_args);
+    let rem_args = RemoveOccurrenceArgs { id: id2 };
+    let remaining: OccurrencesResult = dispatch_typed(&mut doc, METHOD_ASSEMBLY_REMOVE, &rem_args);
     assert_eq!(remaining.occurrences.unwrap().len(), 2);
-
-    let listed: OccurrencesResult = serde_json::from_str(
-        &AssemblyCommandSlice::dispatch_wire(&mut doc, METHOD_ASSEMBLY_OCCURRENCES, "{}").unwrap(),
-    )
-    .unwrap();
+    let raw =
+        AssemblyCommandSlice::dispatch_wire(&mut doc, METHOD_ASSEMBLY_OCCURRENCES, "{}").unwrap();
+    let listed: OccurrencesResult = serde_json::from_str(&raw).unwrap();
     assert_eq!(listed.occurrences.unwrap().len(), 2);
+}
 
-    let Surface::Provided(codec) = AssemblyCommandSlice::new(AssemblyCommandKind::Place).codec()
-    else {
+#[test]
+fn assembly_place_slice_codec_and_evaluate_roundtrip_part_snapshot() {
+    let (doc, _) = seed_three_bolt_occurrences();
+    let slice = AssemblyCommandSlice::new(AssemblyCommandKind::Place);
+    let Surface::Provided(codec) = slice.codec() else {
         panic!("expected codec");
     };
     let raw = (codec.encode)(&doc.occurrences()[0]).unwrap();
     let decoded = (codec.decode)(&raw).unwrap();
     assert_eq!(decoded.name, "Bolt:1");
-
-    // Exercise FeatureSlice::evaluate end-to-end against real EvaluatedPart snapshot.
-    let part = build_box_part(55, 2.0);
     let mut eval_doc = AssemblyDocument::new(DocumentId::new(56).unwrap(), "SliceEvalAsm");
     let mut eval_svc = AssemblyEvaluationService::new();
     let mut reg = ComponentSnapshotRegistry::new();
-    reg.insert_part("doc:101", part);
+    reg.insert_part("doc:101", build_box_part(55, 2.0));
     let mut ctx = (&mut eval_doc, &mut eval_svc, &reg);
-    let Surface::Provided(res) = AssemblyCommandSlice::new(AssemblyCommandKind::Place).evaluate(
-        FeatureId::new(1).unwrap(),
-        &decoded,
-        &mut ctx,
-    ) else {
+    let Surface::Provided(res) = slice.evaluate(FeatureId::new(1).unwrap(), &decoded, &mut ctx)
+    else {
         panic!("expected evaluate");
     };
-    let evaluated = res.unwrap();
-    assert_eq!(evaluated.occurrences().len(), 1);
+    assert_eq!(res.unwrap().occurrences().len(), 1);
 }

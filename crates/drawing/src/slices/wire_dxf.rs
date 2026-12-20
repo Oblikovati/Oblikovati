@@ -161,11 +161,8 @@ fn emit_leader_text(w: &mut DxfWriter, points: &[[f64; 2]], text: &str) {
 
 fn emit_dimension(w: &mut DxfWriter, doc: &DrawingDocument, dim: &DrawingDimensionDefinition) {
     let style = doc.resolve_dimension_style(dim.style_name.as_deref());
-    let text = if dim.wire_type.as_deref() == Some("angular") {
-        crate::slices::wire_dimensions_fmt::format_angular_deg(dim.value_deg)
-    } else {
-        dim.format(&style).primary_text
-    };
+    let kind_str = crate::slices::wire_dimensions_fmt::wire_kind_str(dim);
+    let text = dim.format_wire_text(kind_str, &style);
     w.emit_line("DIMENSIONS", dim.anchor_start_mm, dim.anchor_end_mm);
     w.emit_text("DIMENSIONS", dim.text_position_mm, &text);
 }

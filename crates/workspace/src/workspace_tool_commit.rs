@@ -60,7 +60,7 @@ impl<F: DocumentFiles> Workspace<F> {
         let Some(tool) = self.state.repl.take_pending_commit() else {
             return res;
         };
-        match commit_tool_into_state(&mut self.state, tool.as_ref()) {
+        match commit_tool_into_workspace(self, tool.as_ref()) {
             Ok(msg) => {
                 self.state.repl.record_commit_message(&msg);
                 res
@@ -89,7 +89,7 @@ impl<F: DocumentFiles> Workspace<F> {
             self.state.repl.record_rejection(&reason);
             return Err(WorkspaceError::Invalid(reason));
         }
-        let message = match commit_tool_into_state(&mut self.state, tool.as_ref()) {
+        let message = match commit_tool_into_workspace(self, tool.as_ref()) {
             Ok(msg) => msg,
             Err(err) => {
                 self.state.repl.restore_active_tool(tool);
@@ -116,23 +116,26 @@ fn restore_tool_for_apply(state: &mut WorkspaceState, fallback: Box<dyn Interact
     state.repl.restore_active_tool(fallback);
 }
 
-fn commit_tool_into_state(
-    state: &mut WorkspaceState,
+fn commit_tool_into_workspace<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
     tool: &dyn InteractiveTool,
 ) -> Result<String, WorkspaceError> {
     if tool.command_id() == crate::update_slice::HELP_CHECK_FOR_UPDATES_ID {
         return Ok("Checked for software updates".into());
     }
-    let doc_id = state
+    let doc_id = ws
+        .state
         .active_document_id()
         .ok_or_else(|| WorkspaceError::Invalid("commit tool: no active document".into()))?;
-    let kind = state.require_document(doc_id)?.kind();
+    let kind = ws.state.require_document(doc_id)?.kind();
     let spec = tool.panel_spec();
     let values = tool.commit_values();
     match kind {
-        DocumentKind::Part => commit_part_tool(state, doc_id, tool, &spec, &values),
-        DocumentKind::Assembly => commit_assembly_tool(state, doc_id, tool.command_id(), &values),
-        DocumentKind::Drawing => commit_drawing_tool(state, doc_id, tool.command_id(), &values),
+        DocumentKind::Part => commit_part_tool(&mut ws.state, doc_id, tool, &spec, &values),
+        DocumentKind::Assembly => commit_assembly_tool(ws, doc_id, tool.command_id(), &values),
+        DocumentKind::Drawing => {
+            commit_drawing_tool(&mut ws.state, doc_id, tool.command_id(), &values)
+        }
         DocumentKind::Presentation => Ok(format!("Committed {}", tool.command_id())),
     }
 }
