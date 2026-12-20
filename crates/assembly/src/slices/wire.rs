@@ -256,6 +256,7 @@ fn handle_list(doc: &AssemblyDocument) -> Result<String, DomainError> {
 
 fn handle_place(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
     let args: PlaceOccurrenceArgs = decode_json(METHOD_ASSEMBLY_PLACE, json)?;
+    require_positive_doc_id(args.document)?;
     let component = format!("doc:{}", args.document);
     let id = doc.place_occurrence(args.name, component, args.transform.cells.to_vec())?;
     encode_occurrence_result(doc, id)
@@ -294,8 +295,19 @@ fn handle_remove(doc: &mut AssemblyDocument, json: &str) -> Result<String, Domai
 
 fn handle_replace(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
     let args: ReplaceOccurrenceArgs = decode_json(METHOD_ASSEMBLY_REPLACE, json)?;
+    require_positive_doc_id(args.document)?;
     doc.replace_occurrence(args.id, format!("doc:{}", args.document))?;
     encode_occurrence_result(doc, args.id)
+}
+
+fn require_positive_doc_id(document: u64) -> Result<(), DomainError> {
+    if document == 0 {
+        return Err(wire_err(
+            "document",
+            format!("positive document id (> 0), got {document}"),
+        ));
+    }
+    Ok(())
 }
 
 fn handle_ground(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {

@@ -42,7 +42,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ws.set_guid_source(oblikovati_foundation::SystemGuidSource);
     /// ```
     pub fn set_guid_source(&mut self, source: impl GuidSource + 'static) {
-        self.state.guid_source = Box::new(source);
+        self.state.aux.guid_source = Box::new(source);
     }
 
     /// Create and activate a fresh document of `kind` with a stamped [`oblikovati_foundation::FileIdentity`].
@@ -231,6 +231,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn preview_pending_sketch_move(&self, token: &str) -> Option<crate::CertifiedMovePreview> {
         self.state
+            .aux
             .pending_sketch_moves
             .get(token)
             .map(crate::CertifiedMovePreview::from_plan)
@@ -241,16 +242,13 @@ impl<F: DocumentFiles> Workspace<F> {
         path: &Path,
         version: &str,
     ) -> Result<DocumentId, WorkspaceError> {
-        let (canonical, bytes) = self.read_canonical(path)?;
-        let id = self.state.allocate_document_id()?;
-        let undo = self.state.preferences.options.undo_depth;
-        let guids = self.state.guid_source.as_mut();
-        let (session, camera) = decode_document(id, &bytes, canonical, version, guids, undo)?;
-        let kind = session.kind();
-        self.state
-            .insert_opened_with_camera(id, kind, session, camera);
-        self.state.auto_link_references(id);
-        Ok(id)
+        let mut guids = std::mem::replace(
+            &mut self.state.aux.guid_source,
+            Box::new(oblikovati_foundation::SystemGuidSource),
+        );
+        let result = self.open_document(path, version, guids.as_mut());
+        self.state.aux.guid_source = guids;
+        result
     }
 
     pub(crate) fn read_canonical(
