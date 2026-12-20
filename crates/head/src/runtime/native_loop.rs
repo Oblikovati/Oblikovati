@@ -53,7 +53,7 @@ fn init_desktop_runtime(
     documents: &[PathBuf],
 ) -> Result<DesktopRuntime<NativeDocumentFiles>, String> {
     let mut desktop = DesktopRuntime::new(NativeDocumentFiles, build_version_string())?
-        .with_prompt_prefs_path(super::prompt_preferences::resolve_native_persist_path());
+        .with_prompt_prefs_path(super::prompt_preferences::resolve_native_persist_path())?;
     desktop.open_initial_paths(documents)?;
     desktop.run_startup_update_check_if_enabled();
     Ok(desktop)

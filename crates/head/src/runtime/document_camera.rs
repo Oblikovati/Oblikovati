@@ -11,7 +11,8 @@ use oblikovati_workspace::{DocumentFiles, WorkspaceDisplaySnapshot};
 use std::path::{Path, PathBuf};
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
-    /// Configure an optional filesystem path for loading and persisting prompt preferences.
+    /// Configure an optional filesystem path (`options.yaml`) for loading and persisting prompt
+    /// preferences. Returns an error if an existing file cannot be read or parsed.
     ///
     /// # Example
     /// ```no_run
@@ -19,17 +20,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// use oblikovati_workspace::MemoryDocumentFiles;
     /// let rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0")
     ///     .unwrap()
-    ///     .with_prompt_prefs_path(None);
+    ///     .with_prompt_prefs_path(None)
+    ///     .unwrap();
     /// assert!(rt.shell().prompt_preferences().save_changes.is_durable());
     /// ```
-    pub fn with_prompt_prefs_path(mut self, path: Option<PathBuf>) -> Self {
-        if let Some(ref persist_path) = path
-            && let Some(loaded) = super::prompt_preferences::load_from_path(persist_path)
-        {
+    pub fn with_prompt_prefs_path(mut self, path: Option<PathBuf>) -> Result<Self, String> {
+        if let Some(ref persist_path) = path {
+            let loaded = super::prompt_preferences::load_from_path(persist_path)?;
             self.shell.set_prompt_preferences(loaded);
         }
-        self.prompt_prefs_path = path;
-        self
+        self.frame.prompt_prefs_path = path;
+        Ok(self)
     }
     pub(super) fn apply_display_snapshot(&mut self, snapshot: Option<WorkspaceDisplaySnapshot>) {
         match snapshot {
@@ -70,6 +71,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::SetPromptFrequency { prompt, frequency } => {
                 self.apply_prompt_frequency_action(*prompt, *frequency);
             }
+            GuiShellAction::FinishSketch => self.finish_active_sketch_shell_action(),
             GuiShellAction::Exit => self.handle_close_requested(),
             _ => return false,
         }
@@ -150,6 +152,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
+    fn finish_active_sketch_shell_action(&mut self) {
+        self.frame.active_sketch_doc = None;
+        drop(self.sketch_panels.cancel());
+        self.shell.close_sketch_panel();
+        self.status_message = "Finished sketch".into();
+    }
+
     fn apply_prompt_frequency_action(
         &mut self,
         prompt: oblikovati_model::application_prompts::ApplicationPrompt,
@@ -158,7 +167,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let kind = super::prompt_preferences::map_prompt_kind(prompt);
         let mapped = super::prompt_preferences::map_prompt_frequency(frequency);
         self.shell.set_prompt_frequency(kind, mapped);
-        let Some(path) = self.prompt_prefs_path.as_deref() else {
+        let Some(path) = self.frame.prompt_prefs_path.as_deref() else {
             return;
         };
         if let Err(err) = super::prompt_preferences::persist_prompt_update(path, kind, mapped) {

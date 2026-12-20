@@ -300,7 +300,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.shell
                     .property_panel_mut()
                     .set_active_selector(Some(field_id.clone()));
-                self.sketch3d_selector_explicit = self.sketch3d_panels.active_panel().is_some();
+                self.frame.sketch3d_selector_explicit =
+                    self.sketch3d_panels.active_panel().is_some();
             }
             PropertyPanelEvent::Ok => self.commit_panel_tool(false),
             PropertyPanelEvent::Apply => self.commit_panel_tool(true),

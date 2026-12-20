@@ -6,9 +6,12 @@ use super::{
     EngineDeclarativeDocks, PropertyPanelEvent, ShellPanelAction, ShellPanelInteraction,
     ShellPanelKind,
 };
-use crate::{GuiAuthoringContext, GuiCommandState, GuiFrameEngine};
+use crate::{
+    GuiAuthoringContext, GuiCommandState, GuiFrameEngine, GuiFrameOutput, GuiFrameRequest,
+    GuiInputEvent,
+};
 use oblikovati_api::{
-    types::{DOCUMENT_DRAWING, DOCUMENT_PART, DocumentType},
+    types::{DOCUMENT_PART, DocumentType},
     wire::DocumentInfo,
 };
 use oblikovati_command_core::PropertyPanelSpec;
@@ -231,71 +234,88 @@ impl GuiFrameEngine {
         };
         self.declarative.prompts.frequency(prompt).label()
     }
+
+    /// Compile one canonical `GuiFrameEngine` frame with a caller-built [`GuiCommandState`].
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_api::types::ZERO_DOC_RIBBON;
+    /// # use oblikovati_command_core::{CommandCatalog, CommandRepl, KeyboardRouter};
+    /// # use oblikovati_gui::{DeclarativeFrameContext, GuiCommandState, GuiFrameEngine};
+    /// let mut engine = GuiFrameEngine::new().unwrap();
+    /// let (catalog, repl, router) = (
+    ///     CommandCatalog::new(),
+    ///     CommandRepl::new(CommandCatalog::new()),
+    ///     KeyboardRouter::default(),
+    /// );
+    /// let ctx = DeclarativeFrameContext {
+    ///     document_title: "Home",
+    ///     ribbon_key: &ZERO_DOC_RIBBON,
+    ///     catalog: &catalog,
+    ///     repl: &repl,
+    ///     router: &router,
+    ///     browser_rows: &[],
+    /// };
+    /// let _ = engine.frame_with_declarative_commands(
+    ///     ([1280, 720], [1.0, 1.0], 1.0 / 60.0),
+    ///     &[],
+    ///     None,
+    ///     &ctx,
+    ///     GuiCommandState::default(),
+    /// );
+    /// ```
+    pub fn frame_with_declarative_commands(
+        &mut self,
+        (extent, framebuffer_scale, delta_seconds): ([u32; 2], [f32; 2], f32),
+        events: &[GuiInputEvent],
+        status: Option<&str>,
+        ctx: &super::DeclarativeFrameContext<'_>,
+        commands: GuiCommandState,
+    ) -> Result<GuiFrameOutput, String> {
+        let request = GuiFrameRequest {
+            extent,
+            events: events.to_vec(),
+            commands,
+            status: status.map(str::to_owned),
+            delta_seconds: delta_seconds.clamp(1.0 / 240.0, 0.25),
+            framebuffer_scale: sanitize_scale(framebuffer_scale),
+        };
+        self.frame_with_context(&request, Some(ctx))
+    }
 }
 
 pub(super) fn build_workspace_commands(
     active_document: Option<(u64, DocumentType)>,
     open_documents: Vec<DocumentInfo>,
     document_storage: std::collections::BTreeMap<u64, crate::GuiDocumentStorage>,
-    prompts: DeclarativePromptPreferences,
+    sketch_active: bool,
 ) -> GuiCommandState {
     let mut commands = GuiCommandState {
         documents: open_documents,
         document_storage,
         ..GuiCommandState::default()
     };
-    apply_declarative_prompts(&mut commands, prompts);
     if let Some((doc_id, doc_type)) = active_document {
-        populate_active_document_commands(&mut commands, doc_id, doc_type);
+        populate_active_document_commands(&mut commands, doc_id, doc_type, sketch_active);
     }
     commands
-}
-
-fn apply_declarative_prompts(
-    commands: &mut GuiCommandState,
-    prompts: DeclarativePromptPreferences,
-) {
-    commands.prompts.save_changes = to_legacy_frequency(prompts.save_changes);
-    commands.prompts.exit_environment = to_legacy_frequency(prompts.exit_environment);
-    commands.prompts.existing_section_view = to_legacy_frequency(prompts.existing_section_view);
-    commands.prompts.duplicate_sketch_constraint =
-        to_legacy_frequency(prompts.duplicate_sketch_constraint);
-    commands.prompts.over_constrained_sketch = to_legacy_frequency(prompts.over_constrained_sketch);
-    commands.prompts.remove_sketch_constraints_on_move =
-        to_legacy_frequency(prompts.remove_sketch_constraints_on_move);
-}
-
-fn to_legacy_frequency(
-    frequency: DeclarativePromptFrequency,
-) -> oblikovati_model::application_prompts::PromptFrequency {
-    use DeclarativePromptFrequency as D;
-    use oblikovati_model::application_prompts::PromptFrequency as L;
-    match frequency {
-        D::AlwaysShow => L::AlwaysShow,
-        D::OncePerOperation => L::OncePerOperation,
-        D::SuppressForSession => L::SuppressForSession,
-        D::SuppressPermanently => L::SuppressPermanently,
-    }
 }
 
 fn populate_active_document_commands(
     commands: &mut GuiCommandState,
     doc_id: u64,
     doc_type: DocumentType,
+    sketch_active: bool,
 ) {
     commands.document = Some(doc_id);
     commands.document_type = Some(doc_type);
-    commands.authoring = if doc_type == DOCUMENT_PART {
+    commands.authoring = if sketch_active {
+        GuiAuthoringContext::Sketch
+    } else if doc_type == DOCUMENT_PART {
         GuiAuthoringContext::Part
     } else {
         GuiAuthoringContext::OtherDocument
     };
-    if doc_type == DOCUMENT_DRAWING {
-        commands.drawing_documents.insert(
-            doc_id,
-            oblikovati_model::drawing::DrawingDocument::default(),
-        );
-    }
 }
 
 pub(super) fn sanitize_scale(scale: [f32; 2]) -> [f32; 2] {

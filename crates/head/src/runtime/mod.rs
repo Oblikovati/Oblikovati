@@ -115,6 +115,9 @@ struct RuntimeFrameState {
     last_drawing_click: Option<([i32; 2], std::time::Instant)>,
     accessible_widgets: Vec<oblikovati_gui::GuiAccessibleWidget>,
     close_prompt: Option<oblikovati_gui::GuiClosePrompt>,
+    sketch3d_selector_explicit: bool,
+    prompt_prefs_path: Option<std::path::PathBuf>,
+    active_sketch_doc: Option<DocumentId>,
 }
 
 impl RuntimeFrameState {
@@ -149,9 +152,7 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     sketch3d_panels: oblikovati_gui::Sketch3DPanelInteraction,
     sketch_panels: oblikovati_gui::SketchPanelInteraction,
     frame: RuntimeFrameState,
-    sketch3d_selector_explicit: bool,
     producer_digest: express_producer::SharedProducerDigest,
-    prompt_prefs_path: Option<std::path::PathBuf>,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -185,14 +186,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         shell: GuiFrameEngine,
         producer_digest: express_producer::SharedProducerDigest,
     ) -> Self {
-        let current_camera = scene_upload::build_viewport_camera(workspace.camera());
         Self {
+            current_camera: scene_upload::build_viewport_camera(workspace.camera()),
             workspace,
             guids: DesktopGuidSource::default(),
             version,
             shell,
             current_scene: scene_upload::empty_viewport_scene(),
-            current_camera,
             scene_dirty: true,
             status_message: "Ready".into(),
             exit_requested: false,
@@ -203,9 +203,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             sketch3d_panels: Default::default(),
             sketch_panels: Default::default(),
             frame: RuntimeFrameState::from_env(),
-            sketch3d_selector_explicit: false,
             producer_digest,
-            prompt_prefs_path: None,
         }
     }
 
@@ -266,7 +264,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.sketch3d_panels.cancel();
         drop(self.sketch_panels.cancel());
         drop(self.shell.sketch_panels_mut().cancel());
-        self.sketch3d_selector_explicit = false;
+        self.frame.sketch3d_selector_explicit = false;
         if escape_repl {
             drop(self.workspace.escape_command_line());
         }
@@ -380,7 +378,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         gui_events: &[oblikovati_gui::GuiInputEvent],
     ) -> Result<GuiFrameOutput, String> {
         let (ribbon_key, doc_title) = self.active_ribbon_and_title();
-        let (active_doc, open_docs, doc_storage) = self.active_gui_documents();
+        let commands = self.build_frame_commands();
         let ctx = DeclarativeFrameContext {
             document_title: &doc_title,
             ribbon_key: &ribbon_key,
@@ -389,13 +387,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             router: self.workspace.router(),
             browser_rows: &self.frame.browser_rows,
         };
-        self.shell.frame_with_workspace_documents(
+        self.shell.frame_with_declarative_commands(
             (extent, framebuffer_scale, delta_seconds),
             gui_events,
             Some(&self.status_message),
             &ctx,
-            active_doc,
-            (open_docs, doc_storage),
+            commands,
         )
     }
 

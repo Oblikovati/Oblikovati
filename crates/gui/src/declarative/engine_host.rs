@@ -8,12 +8,10 @@ use super::{
     DeclarativePromptPreferences, DeclarativeQuickAccess, DeclarativeRibbon,
     DeclarativeSoftwareUpdate, EngineDeclarativeDocks, GenericPropertyPanel, PartPanelKind,
     PropertyPanelEvent, ShellPanelInteraction, SketchPanelInteraction, SoftwareUpdateSnapshot,
-    SurfacingPanelKind,
-    assembly_panels::AssemblyPanelKind,
-    engine_host_shell::{build_workspace_commands, sanitize_scale},
-    sketch3d_panels::Sketch3DPanelKind,
+    SurfacingPanelKind, assembly_panels::AssemblyPanelKind,
+    engine_host_shell::build_workspace_commands, sketch3d_panels::Sketch3DPanelKind,
 };
-use crate::{GuiFrameEngine, GuiFrameOutput, GuiFrameRequest, GuiInputEvent};
+use crate::{GuiFrameEngine, GuiFrameOutput, GuiInputEvent};
 use imgui::{Key, Ui};
 use oblikovati_api::{
     types::{DocumentType, RibbonKey},
@@ -456,7 +454,7 @@ impl GuiFrameEngine {
     /// ```
     pub fn frame_with_workspace_documents(
         &mut self,
-        (extent, framebuffer_scale, delta_seconds): ([u32; 2], [f32; 2], f32),
+        timing: ([u32; 2], [f32; 2], f32),
         events: &[GuiInputEvent],
         status: Option<&str>,
         ctx: &DeclarativeFrameContext<'_>,
@@ -466,19 +464,14 @@ impl GuiFrameEngine {
             std::collections::BTreeMap<u64, crate::GuiDocumentStorage>,
         ),
     ) -> Result<GuiFrameOutput, String> {
-        let request = GuiFrameRequest {
-            extent,
-            events: events.to_vec(),
-            commands: build_workspace_commands(
-                active_document,
-                open_documents,
-                document_storage,
-                self.declarative.prompts,
-            ),
-            status: status.map(str::to_owned),
-            delta_seconds: delta_seconds.clamp(1.0 / 240.0, 0.25),
-            framebuffer_scale: sanitize_scale(framebuffer_scale),
-        };
-        self.frame_with_context(&request, Some(ctx))
+        let sketch_active = self.declarative.sketch_panels.active_panel().is_some()
+            || self.declarative.active_panels.sketch3d.is_some();
+        let commands = build_workspace_commands(
+            active_document,
+            open_documents,
+            document_storage,
+            sketch_active,
+        );
+        self.frame_with_declarative_commands(timing, events, status, ctx, commands)
     }
 }

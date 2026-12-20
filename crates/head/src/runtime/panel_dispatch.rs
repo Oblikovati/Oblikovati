@@ -115,6 +115,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let created: oblikovati_api::wire::CreateSketchResult = serde_json::from_slice(&reply)
             .map_err(|err| format!("start_sketch_on_plane {plane:?}: decode error: {err}"))?;
         let _ = self.sync_display_from_workspace()?;
+        self.frame.active_sketch_doc = self.workspace.active_document_id();
         self.status_message = format!("Started sketch on {plane}");
         Ok(created.sketch_index)
     }

@@ -35,7 +35,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let spec = kind.panel_spec(mode);
         self.shell.open_sketch3d_panel(kind, spec);
         self.sketch3d_panels.activate(kind);
-        self.sketch3d_selector_explicit = false;
+        self.frame.sketch3d_selector_explicit = false;
         self.status_message = kind.prompt().to_owned();
     }
 
@@ -124,7 +124,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         entity: &str,
         point: [f64; 3],
     ) -> Option<Sketch3DViewportAction> {
-        let explicit = std::mem::take(&mut self.sketch3d_selector_explicit);
+        let explicit = std::mem::take(&mut self.frame.sketch3d_selector_explicit);
         let target = self.pick_sketch3d_selector_target(explicit);
         let action = match &target {
             Some((id, max)) => self
@@ -264,7 +264,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if keep_open {
             self.reset_sketch3d_panel_selectors();
         } else {
-            self.sketch3d_selector_explicit = false;
+            self.frame.sketch3d_selector_explicit = false;
             self.shell.close_property_panel();
         }
         if let Err(err) = self.sync_display_from_workspace() {
@@ -284,7 +284,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             drop(panel.edit_field(&slot.id, PanelValue::Selection(Vec::new())));
         }
         panel.set_active_selector(slots.first().map(|s| s.id.clone()));
-        self.sketch3d_selector_explicit = false;
+        self.frame.sketch3d_selector_explicit = false;
     }
 
     /// Cancel the active declarative 3D Sketch panel and close the `Properties` dock.
@@ -300,7 +300,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !self.sketch3d_panels.cancel() {
             return false;
         }
-        self.sketch3d_selector_explicit = false;
+        self.frame.sketch3d_selector_explicit = false;
         self.shell.close_property_panel();
         self.status_message = "Ready".into();
         true
