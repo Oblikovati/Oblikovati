@@ -17,6 +17,7 @@ mod drawing_wire_parity;
 mod drawing_wire_parity_ext;
 mod review_b1_b2;
 mod review_b3_b5;
+mod seq_guids;
 mod surfacing_f03_curves_host;
 mod surfacing_f04_primary_host;
 mod surfacing_f05_fillets_host;
