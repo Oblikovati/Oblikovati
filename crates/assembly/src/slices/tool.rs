@@ -4,7 +4,7 @@
 use crate::slices::spec::{AssemblySliceSpec, FieldBlueprint, FieldKind, build_panel};
 use oblikovati_command_core::{
     CommandToken, InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolPick,
-    ToolStepOutcome,
+    ToolStepOutcome, collect_selected_tags,
 };
 use std::collections::BTreeMap;
 
@@ -74,37 +74,79 @@ impl AssemblyInteractiveTool {
     fn set_primary_value(&mut self, value: f64) -> ToolStepOutcome {
         if !value.is_finite() {
             return ToolStepOutcome::Rejected {
-                reason: "numeric parameter must be finite".into(),
+                reason: format!("numeric parameter must be finite, got {value}"),
             };
         }
-        let Some(id) = self.spec.primary_quantity_id else {
-            return self.record_pick(format!("value:{value}"));
-        };
         let formatted = format!("{value}");
-        self.values
-            .insert(id.into(), PanelValue::Expression(formatted.clone()));
-        self.step_prompt = format!("{} ({id}={formatted})", self.spec.meta.prompt);
-        self.continue_with(&format!("Updated {id} to {formatted}"))
+        if let Some(id) = self.spec.primary_quantity_id {
+            self.values
+                .insert(id.into(), PanelValue::Expression(formatted.clone()));
+            self.step_prompt = format!("{} ({id}={formatted})", self.spec.meta.prompt);
+            return self.continue_with(&format!("Updated {id} to {formatted}"));
+        }
+        if let Some(id) = self.next_required_text_id() {
+            return self.set_text_field(id, formatted);
+        }
+        self.record_pick(format!("value:{value}"))
     }
 
     fn handle_keyword(&mut self, word: &str) -> ToolStepOutcome {
         if word.eq_ignore_ascii_case("DONE") || word.eq_ignore_ascii_case("OK") {
             return self.on_enter();
         }
-        let Some(opt) = self
-            .spec
+        if let Some(opt) = self.find_option(word) {
+            self.step_prompt = format!("{} [{opt}]", self.spec.meta.prompt);
+            return self.continue_with(&format!("Selected option {opt}"));
+        }
+        if let Some(id) = self.next_required_text_id() {
+            return self.set_text_field(id, word.to_owned());
+        }
+        ToolStepOutcome::Rejected {
+            reason: format!("unknown option {word:?} for {}", self.spec.meta.command_id),
+        }
+    }
+
+    fn find_option(&self, word: &str) -> Option<&'static str> {
+        self.spec
             .meta
             .options
             .iter()
             .copied()
             .find(|o| o.eq_ignore_ascii_case(word))
-        else {
-            return ToolStepOutcome::Rejected {
-                reason: format!("unknown option {word:?} for {}", self.spec.meta.command_id),
-            };
-        };
-        self.step_prompt = format!("{} [{opt}]", self.spec.meta.prompt);
-        self.continue_with(&format!("Selected option {opt}"))
+    }
+
+    fn next_required_text_id(&self) -> Option<&'static str> {
+        if self.spec.primary_quantity_id.is_some() {
+            return None;
+        }
+        self.all_fields().find_map(|f| match f.kind {
+            FieldKind::Text(_, true) if self.text_is_empty(f.id) => Some(f.id),
+            _ => None,
+        })
+    }
+
+    fn text_is_empty(&self, id: &str) -> bool {
+        match self.values.get(id) {
+            Some(PanelValue::Text(s)) => s.trim().is_empty(),
+            _ => true,
+        }
+    }
+
+    fn set_text_field(&mut self, id: &'static str, text: String) -> ToolStepOutcome {
+        self.values
+            .insert(id.into(), PanelValue::Text(text.clone()));
+        self.step_prompt = format!("{} ({id}={text})", self.spec.meta.prompt);
+        self.continue_with(&format!("Updated {id} to {text}"))
+    }
+
+    fn reject_unknown_field(&self, field_id: &str, value: &PanelValue) -> ToolStepOutcome {
+        let expected: Vec<&str> = self.all_fields().map(field_name).collect();
+        ToolStepOutcome::Rejected {
+            reason: format!(
+                "unknown panel field {field_id:?} (value {value:?}): expected one of [{}]",
+                expected.join(", ")
+            ),
+        }
     }
 
     fn continue_with(&self, message: &str) -> ToolStepOutcome {
@@ -147,13 +189,14 @@ impl InteractiveTool for AssemblyInteractiveTool {
 
     fn on_panel_edit(&mut self, field_id: &str, value: PanelValue) -> ToolStepOutcome {
         let Some(field) = self.all_fields().find(|f| field_name(*f) == field_id) else {
-            return ToolStepOutcome::Rejected {
-                reason: format!("unknown panel field {field_id}"),
-            };
+            return self.reject_unknown_field(field_id, &value);
         };
         if !value_matches(field, &value) {
+            let expected = expected_field_shape(field.kind);
             return ToolStepOutcome::Rejected {
-                reason: format!("invalid value for panel field {field_id}"),
+                reason: format!(
+                    "invalid value {value:?} for panel field {field_id:?}: expected {expected}"
+                ),
             };
         }
         let is_selector = matches!(field.kind, FieldKind::Selector(..));
@@ -208,15 +251,13 @@ fn selector_bounds(field: FieldBlueprint) -> Option<(&'static str, usize, Option
     }
 }
 
-fn collect_selected_tags(values: &BTreeMap<String, PanelValue>) -> Vec<String> {
-    values
-        .values()
-        .filter_map(|v| match v {
-            PanelValue::Selection(items) => Some(items.iter().cloned()),
-            _ => None,
-        })
-        .flatten()
-        .collect()
+fn expected_field_shape(kind: FieldKind) -> &'static str {
+    match kind {
+        FieldKind::Selector(..) => "PanelValue::Selection",
+        FieldKind::Quantity(..) => "PanelValue::Expression or PanelValue::Quantity",
+        FieldKind::Toggle(_) => "PanelValue::Toggle",
+        FieldKind::Text(..) => "PanelValue::Text",
+    }
 }
 
 fn field_name(field: FieldBlueprint) -> &'static str {
