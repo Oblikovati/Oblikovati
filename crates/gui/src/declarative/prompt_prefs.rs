@@ -4,15 +4,19 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Guarded shell prompt categories configurable by the user.
+/// Guarded application prompt categories configurable by the user.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 pub enum DeclarativePromptKind {
     #[default]
     SaveChanges,
     ExitEnvironment,
+    ExistingSectionView,
+    DuplicateSketchConstraint,
+    OverConstrainedSketch,
+    RemoveSketchConstraintsOnMove,
 }
 
-/// Frequency policy controlling how often a guarded shell prompt appears.
+/// Frequency policy controlling how often a guarded application prompt appears.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 pub enum DeclarativePromptFrequency {
     #[default]
@@ -41,13 +45,30 @@ impl DeclarativePromptFrequency {
             Self::SuppressPermanently => "Suppress permanently",
         }
     }
+
+    /// Return whether this frequency outlives the current session and should be persisted.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::DeclarativePromptFrequency;
+    /// assert!(DeclarativePromptFrequency::SuppressPermanently.is_durable());
+    /// assert!(!DeclarativePromptFrequency::SuppressForSession.is_durable());
+    /// ```
+    pub const fn is_durable(self) -> bool {
+        !matches!(self, Self::SuppressForSession)
+    }
 }
 
-/// Stored declarative prompt frequencies for guarded shell transitions.
+/// Stored declarative prompt frequencies for guarded application transitions.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct DeclarativePromptPreferences {
     pub save_changes: DeclarativePromptFrequency,
     pub exit_environment: DeclarativePromptFrequency,
+    pub existing_section_view: DeclarativePromptFrequency,
+    pub duplicate_sketch_constraint: DeclarativePromptFrequency,
+    pub over_constrained_sketch: DeclarativePromptFrequency,
+    pub remove_sketch_constraints_on_move: DeclarativePromptFrequency,
 }
 
 impl DeclarativePromptPreferences {
@@ -75,6 +96,16 @@ impl DeclarativePromptPreferences {
         match prompt {
             DeclarativePromptKind::SaveChanges => self.save_changes = frequency,
             DeclarativePromptKind::ExitEnvironment => self.exit_environment = frequency,
+            DeclarativePromptKind::ExistingSectionView => self.existing_section_view = frequency,
+            DeclarativePromptKind::DuplicateSketchConstraint => {
+                self.duplicate_sketch_constraint = frequency
+            }
+            DeclarativePromptKind::OverConstrainedSketch => {
+                self.over_constrained_sketch = frequency
+            }
+            DeclarativePromptKind::RemoveSketchConstraintsOnMove => {
+                self.remove_sketch_constraints_on_move = frequency
+            }
         }
         self
     }
@@ -96,6 +127,12 @@ impl DeclarativePromptPreferences {
         match prompt {
             DeclarativePromptKind::SaveChanges => self.save_changes,
             DeclarativePromptKind::ExitEnvironment => self.exit_environment,
+            DeclarativePromptKind::ExistingSectionView => self.existing_section_view,
+            DeclarativePromptKind::DuplicateSketchConstraint => self.duplicate_sketch_constraint,
+            DeclarativePromptKind::OverConstrainedSketch => self.over_constrained_sketch,
+            DeclarativePromptKind::RemoveSketchConstraintsOnMove => {
+                self.remove_sketch_constraints_on_move
+            }
         }
     }
 
@@ -117,6 +154,12 @@ impl DeclarativePromptPreferences {
         Self {
             save_changes: strip_session_only(self.save_changes),
             exit_environment: strip_session_only(self.exit_environment),
+            existing_section_view: strip_session_only(self.existing_section_view),
+            duplicate_sketch_constraint: strip_session_only(self.duplicate_sketch_constraint),
+            over_constrained_sketch: strip_session_only(self.over_constrained_sketch),
+            remove_sketch_constraints_on_move: strip_session_only(
+                self.remove_sketch_constraints_on_move,
+            ),
         }
     }
 }

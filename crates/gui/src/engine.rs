@@ -13,7 +13,7 @@ use crate::{
 use imgui::{ConfigFlags, Context};
 use std::sync::Arc;
 #[path = "engine/close_prompt_scale.rs"]
-pub(crate) mod close_prompt_scale;
+mod close_prompt_scale;
 #[path = "engine/create_dialogs.rs"]
 mod create_dialogs;
 #[path = "engine/dock_registration.rs"]

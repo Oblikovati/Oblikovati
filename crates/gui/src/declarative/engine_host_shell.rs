@@ -244,11 +244,38 @@ pub(super) fn build_workspace_commands(
         document_storage,
         ..GuiCommandState::default()
     };
-    crate::engine::close_prompt_scale::apply_declarative_prompts(&mut commands, prompts);
+    apply_declarative_prompts(&mut commands, prompts);
     if let Some((doc_id, doc_type)) = active_document {
         populate_active_document_commands(&mut commands, doc_id, doc_type);
     }
     commands
+}
+
+fn apply_declarative_prompts(
+    commands: &mut GuiCommandState,
+    prompts: DeclarativePromptPreferences,
+) {
+    commands.prompts.save_changes = to_legacy_frequency(prompts.save_changes);
+    commands.prompts.exit_environment = to_legacy_frequency(prompts.exit_environment);
+    commands.prompts.existing_section_view = to_legacy_frequency(prompts.existing_section_view);
+    commands.prompts.duplicate_sketch_constraint =
+        to_legacy_frequency(prompts.duplicate_sketch_constraint);
+    commands.prompts.over_constrained_sketch = to_legacy_frequency(prompts.over_constrained_sketch);
+    commands.prompts.remove_sketch_constraints_on_move =
+        to_legacy_frequency(prompts.remove_sketch_constraints_on_move);
+}
+
+fn to_legacy_frequency(
+    frequency: DeclarativePromptFrequency,
+) -> oblikovati_model::application_prompts::PromptFrequency {
+    use DeclarativePromptFrequency as D;
+    use oblikovati_model::application_prompts::PromptFrequency as L;
+    match frequency {
+        D::AlwaysShow => L::AlwaysShow,
+        D::OncePerOperation => L::OncePerOperation,
+        D::SuppressForSession => L::SuppressForSession,
+        D::SuppressPermanently => L::SuppressPermanently,
+    }
 }
 
 fn populate_active_document_commands(

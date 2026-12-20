@@ -8,9 +8,29 @@ use oblikovati_api::wire::{
 use oblikovati_foundation::DocumentId;
 use oblikovati_gui::GuiShellAction;
 use oblikovati_workspace::{DocumentFiles, WorkspaceDisplaySnapshot};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// Configure an optional filesystem path for loading and persisting prompt preferences.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_head::runtime::DesktopRuntime;
+    /// use oblikovati_workspace::MemoryDocumentFiles;
+    /// let rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0")
+    ///     .unwrap()
+    ///     .with_prompt_prefs_path(None);
+    /// assert!(rt.shell().prompt_preferences().save_changes.is_durable());
+    /// ```
+    pub fn with_prompt_prefs_path(mut self, path: Option<PathBuf>) -> Self {
+        if let Some(ref persist_path) = path
+            && let Some(loaded) = super::prompt_preferences::load_from_path(persist_path)
+        {
+            self.shell.set_prompt_preferences(loaded);
+        }
+        self.prompt_prefs_path = path;
+        self
+    }
     pub(super) fn apply_display_snapshot(&mut self, snapshot: Option<WorkspaceDisplaySnapshot>) {
         match snapshot {
             Some(snapshot) => self.apply_loaded_display_snapshot(&snapshot),
@@ -135,12 +155,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         prompt: oblikovati_model::application_prompts::ApplicationPrompt,
         frequency: oblikovati_model::application_prompts::PromptFrequency,
     ) {
-        let Some(kind) = super::prompt_preferences::map_prompt_kind(prompt) else {
-            return;
-        };
+        let kind = super::prompt_preferences::map_prompt_kind(prompt);
         let mapped = super::prompt_preferences::map_prompt_frequency(frequency);
         self.shell.set_prompt_frequency(kind, mapped);
-        if let Err(err) = super::prompt_preferences::save_to_env(self.shell.prompt_preferences()) {
+        let Some(path) = self.prompt_prefs_path.as_deref() else {
+            return;
+        };
+        if let Err(err) = super::prompt_preferences::persist_prompt_update(path, kind, mapped) {
             self.status_message = err;
         }
     }

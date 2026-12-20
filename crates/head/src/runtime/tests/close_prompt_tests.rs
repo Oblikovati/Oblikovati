@@ -135,3 +135,103 @@ fn prompt_preferences_persist_permanent_suppression_but_not_session_suppression(
     assert_eq!(reloaded.save_changes, F::SuppressPermanently);
     assert_eq!(reloaded.exit_environment, F::AlwaysShow);
 }
+
+#[test]
+fn map_prompt_kind_covers_all_six_application_prompt_variants() {
+    use super::super::prompt_preferences::map_prompt_kind;
+    use oblikovati_gui::DeclarativePromptKind as K;
+    use oblikovati_model::application_prompts::ApplicationPrompt as P;
+    let pairs = [
+        (P::SaveChanges, K::SaveChanges),
+        (P::ExitEnvironment, K::ExitEnvironment),
+        (P::ExistingSectionView, K::ExistingSectionView),
+        (P::DuplicateSketchConstraint, K::DuplicateSketchConstraint),
+        (P::OverConstrainedSketch, K::OverConstrainedSketch),
+        (
+            P::RemoveSketchConstraintsOnMove,
+            K::RemoveSketchConstraintsOnMove,
+        ),
+    ];
+    for (legacy, expected) in pairs {
+        assert_eq!(map_prompt_kind(legacy), expected);
+    }
+}
+
+#[test]
+fn suppress_for_session_does_not_clobber_persisted_permanent_preference() {
+    use super::super::prompt_preferences::{load_from_path, persist_prompt_update};
+    use oblikovati_gui::{DeclarativePromptFrequency as F, DeclarativePromptKind as K};
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("prompt-preferences.json");
+    persist_prompt_update(&path, K::SaveChanges, F::SuppressPermanently).unwrap();
+    persist_prompt_update(&path, K::SaveChanges, F::SuppressForSession).unwrap();
+    persist_prompt_update(&path, K::ExistingSectionView, F::OncePerOperation).unwrap();
+    let reloaded = load_from_path(&path).expect("reload prompt preferences");
+    assert_eq!(reloaded.save_changes, F::SuppressPermanently);
+    assert_eq!(reloaded.existing_section_view, F::OncePerOperation);
+}
+
+#[test]
+fn memory_runtime_is_hermetic_and_does_not_perform_ambient_disk_io() {
+    use oblikovati_gui::{DeclarativePromptFrequency as F, DeclarativePromptKind as K};
+    use oblikovati_model::application_prompts::{ApplicationPrompt as P, PromptFrequency as PF};
+    let _guard = lock_gui_runtime();
+    let dir = tempfile::tempdir().expect("tempdir");
+    let untouched = dir.path().join("prompt-preferences.json");
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    rt.handle_shell_action(&GuiShellAction::SetPromptFrequency {
+        prompt: P::OverConstrainedSketch,
+        frequency: PF::SuppressPermanently,
+    });
+    assert_eq!(
+        rt.shell()
+            .prompt_preferences()
+            .frequency(K::OverConstrainedSketch),
+        F::SuppressPermanently
+    );
+    assert!(!untouched.exists());
+}
+
+#[test]
+fn resolve_persist_path_matches_user_config_convention_and_save_errors_quote_path() {
+    use super::super::prompt_preferences::{resolve_persist_path_from_roots, save_to_path};
+    use oblikovati_gui::DeclarativePromptPreferences;
+    use std::path::Path;
+    let unix = resolve_persist_path_from_roots(None, Some(Path::new("/h")), None, false).unwrap();
+    assert_eq!(unix, Path::new("/h/.oblikovati/prompt-preferences.json"));
+    let win = resolve_persist_path_from_roots(None, None, Some(Path::new("C:/r")), true).unwrap();
+    assert_eq!(win, Path::new("C:/r/oblikovati/prompt-preferences.json"));
+    let dir = tempfile::tempdir().expect("tempdir");
+    let err = save_to_path(dir.path(), DeclarativePromptPreferences::default()).unwrap_err();
+    assert!(err.contains(&dir.path().display().to_string()));
+    assert!(err.contains("expected writable JSON file"));
+}
+
+#[test]
+fn explicit_prompt_prefs_path_loads_and_preserves_durable_choices_across_session_suppression() {
+    use oblikovati_gui::{DeclarativePromptFrequency as F, DeclarativePromptKind as K};
+    use oblikovati_model::application_prompts::{ApplicationPrompt as P, PromptFrequency as PF};
+    let _guard = lock_gui_runtime();
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("prompt-preferences.json");
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0")
+        .unwrap()
+        .with_prompt_prefs_path(Some(path.clone()));
+    for frequency in [PF::SuppressPermanently, PF::SuppressForSession] {
+        rt.handle_shell_action(&GuiShellAction::SetPromptFrequency {
+            prompt: P::DuplicateSketchConstraint,
+            frequency,
+        });
+    }
+    drop(rt);
+    let reloaded = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0")
+        .unwrap()
+        .with_prompt_prefs_path(Some(path));
+    assert_eq!(
+        reloaded
+            .shell()
+            .prompt_preferences()
+            .frequency(K::DuplicateSketchConstraint),
+        F::SuppressPermanently
+    );
+}

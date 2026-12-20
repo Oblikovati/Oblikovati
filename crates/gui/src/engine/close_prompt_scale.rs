@@ -20,27 +20,6 @@ fn scale_prompt(mut prompt: crate::GuiClosePrompt, scale: [f32; 2]) -> crate::Gu
     prompt
 }
 
-pub(crate) fn apply_declarative_prompts(
-    commands: &mut crate::GuiCommandState,
-    prompts: crate::DeclarativePromptPreferences,
-) {
-    commands.prompts.save_changes = to_legacy_frequency(prompts.save_changes);
-    commands.prompts.exit_environment = to_legacy_frequency(prompts.exit_environment);
-}
-
-fn to_legacy_frequency(
-    frequency: crate::DeclarativePromptFrequency,
-) -> oblikovati_model::application_prompts::PromptFrequency {
-    use crate::DeclarativePromptFrequency as D;
-    use oblikovati_model::application_prompts::PromptFrequency as L;
-    match frequency {
-        D::AlwaysShow => L::AlwaysShow,
-        D::OncePerOperation => L::OncePerOperation,
-        D::SuppressForSession => L::SuppressForSession,
-        D::SuppressPermanently => L::SuppressPermanently,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     #[test]

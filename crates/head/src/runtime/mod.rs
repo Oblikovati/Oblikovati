@@ -150,6 +150,7 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     sketch_panels: oblikovati_gui::SketchPanelInteraction,
     frame: RuntimeFrameState,
     producer_digest: express_producer::SharedProducerDigest,
+    prompt_prefs_path: Option<std::path::PathBuf>,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -166,7 +167,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let version = version.into();
         let updater = RuntimeUpdater::for_runtime(&version);
         let mut shell = GuiFrameEngine::new()?;
-        shell.set_prompt_preferences(prompt_preferences::load_from_env());
         shell.set_update_snapshot(updater.snapshot(false));
         Ok(Self::from_parts(
             workspace,
@@ -203,6 +203,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             sketch_panels: Default::default(),
             frame: RuntimeFrameState::from_env(),
             producer_digest,
+            prompt_prefs_path: None,
         }
     }
 
