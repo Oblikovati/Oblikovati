@@ -215,17 +215,26 @@ fn resolve_face_for_edge(
     if !explicit_face.trim().is_empty() {
         return Ok(explicit_face.trim().to_owned());
     }
-    if let Some(ek) = edge_hint {
-        let inc = solid
-            .incident_face_keys_for_edge(evaluated.scope(), evaluated.document_guid(), ek)
-            .map_err(|e| wire_err(METHOD_ANALYSIS_CONTINUITY, e))?;
-        if let Some(first) = inc.into_iter().next() {
-            return Ok(first);
-        }
+    if let Some(face) = first_incident_face(solid, evaluated, edge_hint)? {
+        return Ok(face);
     }
     solid
         .face_wire_key_at(evaluated.scope(), evaluated.document_guid(), 0)
         .map_err(|e| wire_err(METHOD_ANALYSIS_CONTINUITY, e))
+}
+
+fn first_incident_face(
+    solid: &NamedSolid,
+    evaluated: &EvaluatedPart,
+    edge_hint: Option<&str>,
+) -> Result<Option<String>, DomainError> {
+    let Some(ek) = edge_hint else {
+        return Ok(None);
+    };
+    let inc = solid
+        .incident_face_keys_for_edge(evaluated.scope(), evaluated.document_guid(), ek)
+        .map_err(|e| wire_err(METHOD_ANALYSIS_CONTINUITY, e))?;
+    Ok(inc.into_iter().next())
 }
 
 type EdgeTangentSamples = (Vec<f64>, Vec<f64>, Vec<f64>);

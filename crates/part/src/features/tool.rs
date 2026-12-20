@@ -6,8 +6,8 @@ use oblikovati_command_core::{
     CommandToken, InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolPick,
     ToolStepOutcome, collect_selected_tags,
 };
-use oblikovati_foundation::{Diagnostic, Dimension, Severity, UnitsOfMeasure, unit_category};
-use oblikovati_parameters::Expression;
+use oblikovati_foundation::{Diagnostic, Dimension, Quantity, Severity};
+use oblikovati_parameters::ParameterSheet;
 use std::collections::BTreeMap;
 
 /// Stateful headless [`InteractiveTool`] shared by all Part vertical feature slices.
@@ -16,6 +16,7 @@ pub(crate) struct PartInteractiveTool {
     mode: ToolLaunchMode,
     values: BTreeMap<String, PanelValue>,
     picks: Vec<String>,
+    parameters: ParameterSheet,
     dim_focused: bool,
     step_prompt: String,
 }
@@ -25,6 +26,7 @@ impl PartInteractiveTool {
         spec: &'static PartSliceSpec,
         mode: ToolLaunchMode,
         initial: InitialPanelValues,
+        parameters: ParameterSheet,
     ) -> Self {
         let picks = collect_selected_tags(&initial);
         Self {
@@ -32,6 +34,7 @@ impl PartInteractiveTool {
             mode,
             values: initial,
             picks,
+            parameters,
             dim_focused: false,
             step_prompt: spec.meta.prompt.into(),
         }
@@ -147,7 +150,21 @@ impl PartInteractiveTool {
     fn primary_quantity_error(&self) -> Option<String> {
         let id = self.spec.primary_quantity_id?;
         let val = self.values.get(id)?;
-        validate_primary_value(id, val, self.spec.require_positive_primary)
+        let expected = self.quantity_dimension(id)?;
+        validate_primary_value(
+            id,
+            val,
+            expected,
+            &self.parameters,
+            self.spec.require_positive_primary,
+        )
+    }
+
+    fn quantity_dimension(&self, field_id: &str) -> Option<Dimension> {
+        match self.find_field(field_id)? {
+            FieldBlueprint::Quantity { dimension, .. } => Some(dimension),
+            _ => None,
+        }
     }
 
     fn enter_rejection(&self) -> Option<String> {
@@ -304,61 +321,43 @@ fn value_matches_field(field: FieldBlueprint, value: &PanelValue) -> bool {
     }
 }
 
-enum PrimaryEval {
-    Value(f64),
-    UnboundReference,
-    Invalid,
-}
-
-fn validate_primary_value(id: &str, val: &PanelValue, require_positive: bool) -> Option<String> {
-    let (eval, raw) = match val {
-        PanelValue::Quantity(q) => (PrimaryEval::Value(q.value), q.value.to_string()),
-        PanelValue::Expression(expr) => (eval_primary_expression(expr), expr.clone()),
+fn validate_primary_value(
+    id: &str,
+    val: &PanelValue,
+    expected: Dimension,
+    parameters: &ParameterSheet,
+    require_positive: bool,
+) -> Option<String> {
+    let (qty, raw) = match val {
+        PanelValue::Quantity(q) => (Ok(*q), q.value.to_string()),
+        PanelValue::Expression(expr) => (eval_primary_expression(parameters, expr), expr.clone()),
         _ => return None,
     };
-    let ok = match eval {
-        PrimaryEval::Value(v) => v.is_finite() && (!require_positive || v > 0.0),
-        PrimaryEval::UnboundReference => true,
-        PrimaryEval::Invalid => false,
-    };
-    (!ok).then(|| primary_value_error(id, &raw, require_positive))
+    let ok = qty.is_ok_and(|q| {
+        dimension_matches(expected, q.dimension)
+            && q.value.is_finite()
+            && (!require_positive || q.value > 0.0)
+    });
+    (!ok).then(|| primary_value_error(id, &raw, expected, require_positive))
 }
 
-fn eval_primary_expression(raw: &str) -> PrimaryEval {
-    let units = UnitsOfMeasure::default();
+fn eval_primary_expression(parameters: &ParameterSheet, raw: &str) -> Result<Quantity, ()> {
     let trimmed = raw.trim();
-    if let Ok(expr) = Expression::parse(trimmed, &units) {
-        return eval_parsed_expression(&expr, false);
+    if trimmed.is_empty() {
+        return Err(());
     }
-    let Some((head, suffix)) = trimmed.rsplit_once(char::is_whitespace) else {
-        return PrimaryEval::Invalid;
-    };
-    if unit_category(suffix).is_err() {
-        return PrimaryEval::Invalid;
-    }
-    match Expression::parse(head.trim_end(), &units) {
-        Ok(expr) => eval_parsed_expression(&expr, true),
-        Err(_) => PrimaryEval::Invalid,
-    }
+    parameters.evaluate_expression(trimmed).map_err(|_| ())
 }
 
-fn eval_parsed_expression(expr: &Expression, require_unitless: bool) -> PrimaryEval {
-    if !expr.references().is_empty() {
-        return PrimaryEval::UnboundReference;
-    }
-    match expr.evaluate() {
-        Ok(q) if !require_unitless || q.dimension == Dimension::Unitless => {
-            PrimaryEval::Value(q.value)
-        }
-        _ => PrimaryEval::Invalid,
-    }
+fn dimension_matches(expected: Dimension, actual: Dimension) -> bool {
+    actual == expected || actual == Dimension::Unitless
 }
 
-fn primary_value_error(id: &str, raw: &str, require_positive: bool) -> String {
-    let expected = if require_positive {
-        "a finite value > 0"
+fn primary_value_error(id: &str, raw: &str, expected: Dimension, require_positive: bool) -> String {
+    let constraint = if require_positive {
+        "finite > 0"
     } else {
-        "a finite value"
+        "finite"
     };
-    format!("field {id:?} got {raw:?}; expected {expected}")
+    format!("field {id:?} got {raw:?}; expected {expected:?} quantity ({constraint})")
 }

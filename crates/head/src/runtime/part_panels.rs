@@ -97,8 +97,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.pick_part_viewport_entity(&entity_ref)
     }
 
-    /// Record a viewport entity pick for the active Part panel, populate active `Selector` controls,
-    /// and refresh preview state.
+    /// Record a viewport entity pick for the active Part panel and populate active `Selector` controls.
     ///
     /// # Example
     /// ```no_run

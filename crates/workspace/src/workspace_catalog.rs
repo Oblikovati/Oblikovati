@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Unified vertical-slice registration into `CommandCatalog`, `CommandRepl`, and `KeyboardRouter`.
 
-use crate::{standalone_panel_tool::StitchSurfaceSlice, update_slice::CheckForUpdatesSlice};
+use crate::update_slice::CheckForUpdatesSlice;
 use oblikovati_assembly::AssemblyCommandSlice;
 use oblikovati_assets::AssetCommandSlice;
 use oblikovati_command_core::{
     CommandCatalog, CommandRepl, CommandSlice, InteractiveTool, KeyboardRouter, ToolLaunchMode,
 };
 use oblikovati_drawing::DrawingCommandSlice;
-use oblikovati_parameters::ManageParametersSlice;
+use oblikovati_parameters::{ManageParametersSlice, ParameterSheet};
 use oblikovati_part::{PartFeatureKind, PartFeatureSlice};
 use oblikovati_sketch::{
     SketchConstraintKind, SketchConstraintSlice, SketchToolKind, SketchToolSlice,
@@ -29,11 +29,15 @@ pub(crate) fn build_command_runtime() -> (CommandRepl, KeyboardRouter) {
 pub(crate) fn start_slice_tool(
     command_id: &str,
     mode: ToolLaunchMode,
+    part_parameters: Option<ParameterSheet>,
 ) -> Option<Box<dyn InteractiveTool>> {
     for &kind in PartFeatureKind::ALL {
         let slice = PartFeatureSlice::new(kind);
         if matches_slice(&slice, command_id) {
-            return slice.start_tool(mode).into_option();
+            return match part_parameters {
+                Some(params) => Some(slice.start_tool_with_parameters(mode, params)),
+                None => slice.start_tool(mode).into_option(),
+            };
         }
     }
     for &kind in SketchToolKind::ALL {
@@ -51,12 +55,6 @@ fn start_assembly_or_drawing_tool(
 ) -> Option<Box<dyn InteractiveTool>> {
     if matches_slice(&CheckForUpdatesSlice, command_id) {
         return CheckForUpdatesSlice.start_tool(mode).into_option();
-    }
-    if matches!(
-        command_id,
-        "Surface.Stitch" | "Part.Stitch" | "Stitch" | "stitch"
-    ) {
-        return Some(crate::standalone_panel_tool::stitch_standalone_tool(mode));
     }
     AssemblyCommandSlice::all()
         .into_iter()
@@ -95,7 +93,6 @@ fn register_all_slices(catalog: &mut CommandCatalog, router: &mut KeyboardRouter
     }
     let _ = PartFeatureSlice::register_slices(catalog);
     let _ = PartFeatureSlice::register_bindings(router);
-    register_one(catalog, router, &StitchSurfaceSlice);
     register_assembly_and_drawing(catalog, router);
 }
 
@@ -119,7 +116,6 @@ fn register_one<S: CommandSlice>(
 
 fn register_all_tool_factories(repl: &mut CommandRepl) {
     register_slice_factory(repl, CheckForUpdatesSlice);
-    register_slice_factory(repl, StitchSurfaceSlice);
     SketchToolSlice::register_tool_factories(repl);
     PartFeatureSlice::register_tool_factories(repl);
     for slice in AssemblyCommandSlice::all() {

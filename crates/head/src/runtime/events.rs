@@ -207,12 +207,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn sync_panel_after_repl(&mut self, err_msg: &str) {
+        let had_domain_panel = self.has_non_repl_declarative_panel();
+        self.dismiss_all_domain_panels(false);
         let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) else {
             self.shell.close_property_panel();
             return;
         };
-        self.dismiss_all_domain_panels(false);
-        if self.shell.property_panel().is_open() {
+        if self.shell.property_panel().is_open() && !had_domain_panel {
             self.shell.update_property_panel(spec);
         } else {
             self.shell.open_property_panel(spec);
@@ -324,21 +325,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn record_field_edit_feedback(&mut self, error: String, prompt: String) {
         if !error.is_empty() {
             self.status_message = error.clone();
-            let already_reported = self
-                .shell
-                .property_panel()
-                .active_spec()
-                .is_some_and(|spec| {
-                    spec.diagnostics
-                        .iter()
-                        .any(|d| d.severity == Severity::Error && d.message == error)
-                });
-            if !already_reported {
-                self.shell
-                    .property_panel_mut()
-                    .push_diagnostic(Diagnostic::new(Severity::Error, "panel.field", error));
-            }
-        } else if !prompt.is_empty() {
+            self.shell
+                .property_panel_mut()
+                .push_diagnostic(Diagnostic::new(Severity::Error, "panel.field", error));
+            return;
+        }
+        if !prompt.is_empty() {
             self.status_message = prompt;
         }
     }

@@ -34,6 +34,17 @@ impl<F: DocumentFiles> Workspace<F> {
         }
     }
 
+    /// Inject a session-scoped [`GuidSource`] used when commands implicitly open component files.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// ws.set_guid_source(oblikovati_foundation::SystemGuidSource);
+    /// ```
+    pub fn set_guid_source(&mut self, source: impl GuidSource + 'static) {
+        self.state.guid_source = Box::new(source);
+    }
+
     /// Create and activate a fresh document of `kind` with a stamped [`oblikovati_foundation::FileIdentity`].
     ///
     /// # Example
@@ -223,6 +234,23 @@ impl<F: DocumentFiles> Workspace<F> {
             .pending_sketch_moves
             .get(token)
             .map(crate::CertifiedMovePreview::from_plan)
+    }
+
+    pub(crate) fn open_document_with_session_guids(
+        &mut self,
+        path: &Path,
+        version: &str,
+    ) -> Result<DocumentId, WorkspaceError> {
+        let (canonical, bytes) = self.read_canonical(path)?;
+        let id = self.state.allocate_document_id()?;
+        let undo = self.state.preferences.options.undo_depth;
+        let guids = self.state.guid_source.as_mut();
+        let (session, camera) = decode_document(id, &bytes, canonical, version, guids, undo)?;
+        let kind = session.kind();
+        self.state
+            .insert_opened_with_camera(id, kind, session, camera);
+        self.state.auto_link_references(id);
+        Ok(id)
     }
 
     pub(crate) fn read_canonical(

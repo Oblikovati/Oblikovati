@@ -259,14 +259,7 @@ impl WorkspaceState {
         command_id: &str,
         mode: ToolLaunchMode,
     ) -> Result<Box<dyn InteractiveTool>, WorkspaceError> {
-        if let ToolLaunchMode::Edit { target_id } = mode
-            && let Some(active_id) = self.active_document
-            && self
-                .documents
-                .get(&active_id)
-                .is_some_and(|doc| doc.kind() == DocumentKind::Part)
-            && let Ok(tool) = self.edit_feature_tool(active_id, target_id)
-        {
+        if let Some(tool) = self.try_edit_active_part(mode) {
             return Ok(tool);
         }
         let resolved_id = self
@@ -274,9 +267,31 @@ impl WorkspaceState {
             .resolve_id_or_alias(command_id)
             .map(|desc| desc.id.clone())
             .unwrap_or_else(|| command_id.to_owned());
-        start_slice_tool(&resolved_id, mode).ok_or_else(|| {
+        start_slice_tool(&resolved_id, mode, self.active_part_parameters()).ok_or_else(|| {
             WorkspaceError::NotFound(format!("interactive tool for command {command_id:?}"))
         })
+    }
+
+    fn try_edit_active_part(&self, mode: ToolLaunchMode) -> Option<Box<dyn InteractiveTool>> {
+        let ToolLaunchMode::Edit { target_id } = mode else {
+            return None;
+        };
+        let active_id = self.active_document?;
+        if !self
+            .documents
+            .get(&active_id)
+            .is_some_and(|doc| doc.kind() == DocumentKind::Part)
+        {
+            return None;
+        }
+        self.edit_feature_tool(active_id, target_id).ok()
+    }
+
+    fn active_part_parameters(&self) -> Option<oblikovati_parameters::ParameterSheet> {
+        self.active_document
+            .and_then(|id| self.documents.get(&id))
+            .and_then(OpenDocument::as_part)
+            .map(|part| part.document().parameters().clone())
     }
 
     pub(crate) fn active_display_snapshot(
@@ -349,24 +364,64 @@ impl WorkspaceState {
         &mut self,
         consumer: DocumentId,
     ) -> Result<(), WorkspaceError> {
-        let sources: Vec<DocumentId> = self
-            .dependencies
+        let mut visited = std::collections::BTreeSet::from([consumer]);
+        for src in self.direct_sources(consumer) {
+            self.ensure_component_evaluated_rec(src, &mut visited)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn ensure_component_evaluated(
+        &mut self,
+        id: DocumentId,
+    ) -> Result<(), WorkspaceError> {
+        let mut visited = std::collections::BTreeSet::new();
+        self.ensure_component_evaluated_rec(id, &mut visited)
+    }
+
+    fn ensure_component_evaluated_rec(
+        &mut self,
+        id: DocumentId,
+        visited: &mut std::collections::BTreeSet<DocumentId>,
+    ) -> Result<(), WorkspaceError> {
+        if !visited.insert(id) {
+            return Ok(());
+        }
+        match self.documents.get(&id).map(OpenDocument::kind) {
+            Some(DocumentKind::Part) => self.eval_part_if_missing(id),
+            Some(DocumentKind::Assembly) => self.eval_sub_assembly_if_missing(id, visited),
+            _ => Ok(()),
+        }
+    }
+
+    fn eval_part_if_missing(&mut self, id: DocumentId) -> Result<(), WorkspaceError> {
+        if self.dependencies.part_snapshot(id).is_none() {
+            let _ = self.evaluate_part(id)?;
+        }
+        Ok(())
+    }
+
+    fn eval_sub_assembly_if_missing(
+        &mut self,
+        id: DocumentId,
+        visited: &mut std::collections::BTreeSet<DocumentId>,
+    ) -> Result<(), WorkspaceError> {
+        for src in self.direct_sources(id) {
+            self.ensure_component_evaluated_rec(src, visited)?;
+        }
+        if self.dependencies.assembly_snapshot(id).is_none() {
+            let _ = self.evaluate_assembly(id)?;
+        }
+        Ok(())
+    }
+
+    fn direct_sources(&self, consumer: DocumentId) -> Vec<DocumentId> {
+        self.dependencies
             .edges()
             .into_iter()
             .filter(|e| e.consumer == consumer)
             .map(|e| e.source)
-            .collect();
-        for src in sources {
-            if self.dependencies.part_snapshot(src).is_none()
-                && self
-                    .documents
-                    .get(&src)
-                    .is_some_and(|d| d.kind() == DocumentKind::Part)
-            {
-                let _ = self.evaluate_part(src)?;
-            }
-        }
-        Ok(())
+            .collect()
     }
 
     fn non_part_browser_items(&self, id: DocumentId) -> Vec<WorkspaceBrowserItem> {

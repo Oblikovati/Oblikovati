@@ -3,6 +3,8 @@
 
 pub(crate) mod blackbox;
 mod blackbox_assert;
+#[cfg(test)]
+mod blackbox_tests;
 
 mod align_extend;
 mod curvature_diagnostic;
