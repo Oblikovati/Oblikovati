@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Shared value types for `Workspace`: headless `CameraState` and typed `WorkspaceError`.
 
-use oblikovati_foundation::DomainError;
+use oblikovati_api::{
+    types::{
+        DisplayModeEnum, ORTHOGRAPHIC_PROJECTION, ProjectionTypeEnum, SHADED_WITH_EDGES_RENDERING,
+    },
+    wire::ShadowSettings,
+};
+use oblikovati_foundation::{DocumentId, DomainError};
 use serde::{Deserialize, Serialize};
-use std::fmt;
+use std::{collections::BTreeMap, fmt};
 
 /// Headless camera state owned by [`crate::Workspace`] so canonical `view.*` wire methods work
 /// without a viewport.
@@ -26,6 +32,37 @@ impl Default for CameraState {
             fov_degrees: 45.0,
             orthographic: true,
         }
+    }
+}
+
+/// View, camera, projection, and display settings owned by [`crate::workspace_state::WorkspaceState`].
+#[derive(Clone, Debug)]
+pub(crate) struct WorkspaceViewState {
+    pub(crate) camera: CameraState,
+    pub(crate) camera_projection: ProjectionTypeEnum,
+    pub(crate) document_cameras: BTreeMap<DocumentId, (CameraState, ProjectionTypeEnum)>,
+    pub(crate) display_mode: DisplayModeEnum,
+    pub(crate) shadows: ShadowSettings,
+}
+
+impl Default for WorkspaceViewState {
+    fn default() -> Self {
+        Self {
+            camera: CameraState::default(),
+            camera_projection: ORTHOGRAPHIC_PROJECTION,
+            document_cameras: BTreeMap::new(),
+            display_mode: SHADED_WITH_EDGES_RENDERING,
+            shadows: ShadowSettings::default(),
+        }
+    }
+}
+
+impl WorkspaceViewState {
+    pub(crate) fn saved_or_default(&self, id: DocumentId) -> (CameraState, ProjectionTypeEnum) {
+        self.document_cameras
+            .get(&id)
+            .cloned()
+            .unwrap_or_else(|| (CameraState::default(), ORTHOGRAPHIC_PROJECTION))
     }
 }
 

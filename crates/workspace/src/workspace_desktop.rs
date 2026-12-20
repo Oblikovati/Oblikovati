@@ -297,8 +297,8 @@ impl WorkspaceState {
             generation,
             faces,
             browser_features,
-            camera: self.camera.clone(),
-            display_mode: self.display_mode,
+            camera: self.camera().clone(),
+            display_mode: self.display_mode(),
         }))
     }
 

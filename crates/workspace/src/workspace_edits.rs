@@ -153,6 +153,9 @@ impl WorkspaceState {
         f: impl FnOnce(&mut AssemblyDocument) -> Result<R, DomainError>,
     ) -> Result<(R, DownstreamRefreshReport), WorkspaceError> {
         let (result, generation) = self.require_assembly_mut(id)?.edit_atomic(label, f)?;
+        if generation.is_some() {
+            self.relink_document_references(id);
+        }
         let report = self.after_document_mutated(id, DocumentKind::Assembly, generation)?;
         Ok((result, report))
     }
@@ -388,6 +391,12 @@ impl WorkspaceState {
             .find_map(|(&id, doc)| match_open_doc(id, doc, reference, &resolved.candidates))
     }
 
+    pub(crate) fn find_open_by_path(&self, path: &Path) -> Option<DocumentId> {
+        self.documents
+            .iter()
+            .find_map(|(&id, doc)| (doc.path() == Some(path)).then_some(id))
+    }
+
     fn find_open_by_doc_token(&self, reference: &str) -> Option<DocumentId> {
         let raw = reference.strip_prefix("doc:")?.parse::<u64>().ok()?;
         let id = DocumentId::new(raw).ok()?;
@@ -398,27 +407,27 @@ impl WorkspaceState {
         &self,
         id: DocumentId,
     ) -> Result<&DocumentSession<PartDocument>, WorkspaceError> {
-        self.require_document(id)?.as_part().ok_or_else(|| {
-            WorkspaceError::Invalid(format!("document {}: expected a Part", id.raw()))
-        })
+        self.require_document(id)?
+            .as_part()
+            .ok_or_else(|| expected_kind(id, "a Part"))
     }
 
     fn require_part_mut(
         &mut self,
         id: DocumentId,
     ) -> Result<&mut DocumentSession<PartDocument>, WorkspaceError> {
-        self.require_document_mut(id)?.as_part_mut().ok_or_else(|| {
-            WorkspaceError::Invalid(format!("document {}: expected a Part", id.raw()))
-        })
+        self.require_document_mut(id)?
+            .as_part_mut()
+            .ok_or_else(|| expected_kind(id, "a Part"))
     }
 
     fn require_assembly(
         &self,
         id: DocumentId,
     ) -> Result<&DocumentSession<AssemblyDocument>, WorkspaceError> {
-        self.require_document(id)?.as_assembly().ok_or_else(|| {
-            WorkspaceError::Invalid(format!("document {}: expected an Assembly", id.raw()))
-        })
+        self.require_document(id)?
+            .as_assembly()
+            .ok_or_else(|| expected_kind(id, "an Assembly"))
     }
 
     fn require_assembly_mut(
@@ -427,18 +436,16 @@ impl WorkspaceState {
     ) -> Result<&mut DocumentSession<AssemblyDocument>, WorkspaceError> {
         self.require_document_mut(id)?
             .as_assembly_mut()
-            .ok_or_else(|| {
-                WorkspaceError::Invalid(format!("document {}: expected an Assembly", id.raw()))
-            })
+            .ok_or_else(|| expected_kind(id, "an Assembly"))
     }
 
     fn require_drawing(
         &self,
         id: DocumentId,
     ) -> Result<&DocumentSession<DrawingDocument>, WorkspaceError> {
-        self.require_document(id)?.as_drawing().ok_or_else(|| {
-            WorkspaceError::Invalid(format!("document {}: expected a Drawing", id.raw()))
-        })
+        self.require_document(id)?
+            .as_drawing()
+            .ok_or_else(|| expected_kind(id, "a Drawing"))
     }
 
     fn require_drawing_mut(
@@ -447,10 +454,12 @@ impl WorkspaceState {
     ) -> Result<&mut DocumentSession<DrawingDocument>, WorkspaceError> {
         self.require_document_mut(id)?
             .as_drawing_mut()
-            .ok_or_else(|| {
-                WorkspaceError::Invalid(format!("document {}: expected a Drawing", id.raw()))
-            })
+            .ok_or_else(|| expected_kind(id, "a Drawing"))
     }
+}
+
+fn expected_kind(id: DocumentId, kind: &str) -> WorkspaceError {
+    WorkspaceError::Invalid(format!("document {}: expected {kind}", id.raw()))
 }
 
 fn match_open_doc(
@@ -471,20 +480,13 @@ fn match_open_doc(
 
 fn collect_document_references(doc: &OpenDocument) -> Vec<String> {
     match doc {
-        OpenDocument::Assembly(s) => s
-            .document()
-            .occurrences()
-            .iter()
-            .map(|o| o.component.clone())
-            .collect(),
-        OpenDocument::Drawing(s) => {
-            let r = s.document().model_reference().trim();
-            if r.is_empty() {
-                Vec::new()
-            } else {
-                vec![r.to_owned()]
-            }
+        OpenDocument::Assembly(s) => {
+            crate::workspace_assembly_resolve::assembly_component_refs(s.document(), true)
         }
+        OpenDocument::Drawing(s) => Some(s.document().model_reference().trim())
+            .filter(|r| !r.is_empty())
+            .map(|r| vec![r.to_owned()])
+            .unwrap_or_default(),
         OpenDocument::Part(_) | OpenDocument::Presentation(_) => Vec::new(),
     }
 }
