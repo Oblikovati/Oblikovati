@@ -85,3 +85,36 @@ fn close_prompt_save_persists_path_backed_dirty_document_and_exits() {
     assert!(rt.workspace().documents().is_empty());
     assert!(rt.exit_requested());
 }
+
+#[test]
+fn gui_shell_exit_action_on_dirty_doc_opens_prompt_with_accesskit_text_and_frequency() {
+    let _guard = lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    author_extruded_part(&mut rt, "ShellExitPart", "10 mm");
+    rt.handle_shell_action(&GuiShellAction::Exit);
+    assert!(!rt.exit_requested());
+    step(&mut rt);
+    assert!(rt.close_prompt().is_some());
+    let tree = rt.accessibility_tree([1280, 720]);
+    let labels: Vec<&str> = tree.nodes.iter().filter_map(|(_, n)| n.label()).collect();
+    assert!(labels.iter().any(|l| l.contains("ShellExitPart")));
+    assert!(labels.contains(&"Always show this message"));
+}
+
+#[test]
+fn set_prompt_frequency_persists_across_frames_and_updates_accesskit_label() {
+    use oblikovati_model::application_prompts::{ApplicationPrompt, PromptFrequency};
+    let _guard = lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    author_extruded_part(&mut rt, "FreqPart", "10 mm");
+    rt.handle_shell_action(&GuiShellAction::SetPromptFrequency {
+        prompt: ApplicationPrompt::SaveChanges,
+        frequency: PromptFrequency::OncePerOperation,
+    });
+    rt.handle_shell_action(&GuiShellAction::Exit);
+    step(&mut rt);
+    step(&mut rt);
+    let tree = rt.accessibility_tree([1280, 720]);
+    let labels: Vec<&str> = tree.nodes.iter().filter_map(|(_, n)| n.label()).collect();
+    assert!(labels.contains(&"Show once per operation"));
+}

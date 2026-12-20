@@ -73,7 +73,7 @@ fn fixtures_new_unsaved_metric_part(world: &mut BddWorld) {
 #[given("the user creates and finishes a new XY sketch")]
 fn fixtures_finish_unsaved_sketch(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
-    ops::execute_command(world, "sketch.new2d");
+    create_xy_sketch(world);
 }
 
 #[when("the user chooses No in the save-changes prompt")]
@@ -83,12 +83,12 @@ fn fixtures_discard_staged_part_on_exit(world: &mut BddWorld) {
 
 #[then("the changed part is saved to its existing path and the MCAD Software closes")]
 fn fixtures_saved_part_and_closed(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Part", "fixtures_saved_part_and_closed");
+    wait_for_app_exit(world, "fixtures_saved_part_and_closed");
 }
 
 #[then("the MCAD Software closes without saving the new sketch")]
 fn fixtures_discarded_part_and_closed(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Sketch", "fixtures_discarded_part_and_closed");
+    wait_for_app_exit(world, "fixtures_discarded_part_and_closed");
 }
 
 #[when("the user starts the MCAD Software again and opens the working part")]
@@ -140,20 +140,24 @@ fn fixtures_open_assembly_copy(world: &mut BddWorld) {
 #[given("the user creates a sketch on the XY datum plane without saving the document")]
 fn fixtures_create_unsaved_sketch(world: &mut BddWorld) {
     ops::ensure_open_document(world, "part", "Part1");
-    ops::execute_command(world, "sketch.new2d");
+    create_xy_sketch(world);
 }
 
 #[given(
     "the user inserts `fixtures/cad/extrusion/extrusion-rect-8mm.opd` as an occurrence without saving the assembly"
 )]
 fn fixtures_insert_unsaved_occurrence(world: &mut BddWorld) {
-    ops::open_fixture(world, "fixtures/cad/extrusion/extrusion-rect-8mm.opd");
+    insert_part_occurrence_into_active_assembly(
+        world,
+        "fixtures/cad/extrusion/extrusion-rect-8mm.opd",
+        "ExtrusionRect:1",
+    );
 }
 
 #[given("the MCAD Software has an open part document with unsaved changes")]
 fn steps_dirty_part(world: &mut BddWorld) {
     ops::create_document(world, "part", "Part1");
-    ops::execute_command(world, "sketch.new2d");
+    create_xy_sketch(world);
 }
 
 #[given("the MCAD Software has an open saved document with no unsaved changes")]
@@ -276,4 +280,55 @@ fn close_all_open_documents(world: &BddWorld) {
         .documents()
         .close_all(&args)
         .expect("documents.closeAll");
+}
+
+fn create_xy_sketch(world: &mut BddWorld) {
+    let args = oblikovati_api::wire::CreateSketchArgs {
+        plane: "xy".into(),
+        ..Default::default()
+    };
+    let res = world
+        .client()
+        .expect("wire client")
+        .sketch()
+        .create(&args)
+        .expect("sketch.create(xy)");
+    world.sketch.active_sketch_index = Some(res.sketch_index);
+}
+
+fn open_hidden_part_fixture(world: &mut BddWorld, relative: &str) -> u64 {
+    let path = world
+        .copy_pinned_fixture(relative)
+        .expect("copy part fixture");
+    world
+        .client()
+        .expect("wire client")
+        .documents()
+        .open(&oblikovati_api::wire::OpenDocumentArgs {
+            full_document_name: path.to_string_lossy().into_owned(),
+            visible: false,
+            ..Default::default()
+        })
+        .expect("documents.open part for assembly occurrence")
+        .id
+}
+
+fn insert_part_occurrence_into_active_assembly(world: &mut BddWorld, relative: &str, name: &str) {
+    use oblikovati_api::wire::{ActivateDocumentArgs, PlaceOccurrenceArgs};
+    let asm_id = ops::active_document_id(world);
+    let part_id = open_hidden_part_fixture(world, relative);
+    let client = world.client().expect("wire client");
+    client
+        .documents()
+        .activate(&ActivateDocumentArgs { id: asm_id })
+        .expect("documents.activate assembly");
+    let mut place = PlaceOccurrenceArgs {
+        document: part_id,
+        name: name.to_owned(),
+        ..Default::default()
+    };
+    place.transform.cells = [
+        1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.,
+    ];
+    client.assembly().place(&place).expect("assembly.place");
 }

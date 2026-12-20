@@ -121,6 +121,7 @@ pub(crate) struct EngineDeclarativeDocks {
     pub(crate) active_part_panel: Option<PartPanelKind>,
     pub(crate) active_sketch3d_panel: Option<Sketch3DPanelKind>,
     pub(crate) active_surfacing_panel: Option<SurfacingPanelKind>,
+    pub(crate) prompts: oblikovati_model::application_prompts::PromptPreferences,
     pub(crate) standalone_repl: oblikovati_command_core::CommandRepl,
     pub(crate) pending_events: Vec<DeclarativeGuiEvent>,
 }

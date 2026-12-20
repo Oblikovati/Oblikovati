@@ -54,6 +54,7 @@ impl EngineDeclarativeDocks {
             active_part_panel: None,
             active_sketch3d_panel: None,
             active_surfacing_panel: None,
+            prompts: oblikovati_model::application_prompts::PromptPreferences::default(),
             standalone_repl: CommandRepl::new(CommandCatalog::new()),
             pending_events: Vec::new(),
         }
@@ -208,7 +209,6 @@ impl GuiFrameEngine {
         self.declarative.active_part_panel = None;
         self.declarative.active_sketch3d_panel = None;
         self.declarative.active_surfacing_panel = None;
-        let _ = self.declarative.sketch_panels.cancel();
     }
 
     /// Open a declarative Part feature or datum property panel and record its [`PartPanelKind`].
@@ -391,6 +391,26 @@ impl GuiFrameEngine {
 
     /// Compile one canonical `GuiFrameEngine` frame while supplying `Workspace`-backed declarative
     /// context (`CommandCatalog`, `CommandRepl`, `KeyboardRouter`, `BrowserFeatureRow`).
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_api::types::ZERO_DOC_RIBBON;
+    /// # use oblikovati_command_core::{CommandCatalog, CommandRepl, KeyboardRouter};
+    /// # use oblikovati_gui::{DeclarativeFrameContext, GuiFrameEngine};
+    /// let mut engine = GuiFrameEngine::new().unwrap();
+    /// let catalog = CommandCatalog::new();
+    /// let repl = CommandRepl::new(CommandCatalog::new());
+    /// let router = KeyboardRouter::default();
+    /// let ctx = DeclarativeFrameContext {
+    ///     document_title: "Home",
+    ///     ribbon_key: &ZERO_DOC_RIBBON,
+    ///     catalog: &catalog,
+    ///     repl: &repl,
+    ///     router: &router,
+    ///     browser_rows: &[],
+    /// };
+    /// let _ = engine.frame_with_declarative([1280, 720], [1.0, 1.0], 1.0 / 60.0, &[], None, &ctx);
+    /// ```
     pub fn frame_with_declarative(
         &mut self,
         extent: [u32; 2],
@@ -411,6 +431,34 @@ impl GuiFrameEngine {
     }
 
     /// Compile one canonical `GuiFrameEngine` frame synchronized with open `Workspace` documents.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use std::collections::BTreeMap;
+    /// # use oblikovati_api::types::ZERO_DOC_RIBBON;
+    /// # use oblikovati_command_core::{CommandCatalog, CommandRepl, KeyboardRouter};
+    /// # use oblikovati_gui::{DeclarativeFrameContext, GuiFrameEngine};
+    /// let mut engine = GuiFrameEngine::new().unwrap();
+    /// let catalog = CommandCatalog::new();
+    /// let repl = CommandRepl::new(CommandCatalog::new());
+    /// let router = KeyboardRouter::default();
+    /// let ctx = DeclarativeFrameContext {
+    ///     document_title: "Home",
+    ///     ribbon_key: &ZERO_DOC_RIBBON,
+    ///     catalog: &catalog,
+    ///     repl: &repl,
+    ///     router: &router,
+    ///     browser_rows: &[],
+    /// };
+    /// let _ = engine.frame_with_workspace_documents(
+    ///     ([1280, 720], [1.0, 1.0], 1.0 / 60.0),
+    ///     &[],
+    ///     None,
+    ///     &ctx,
+    ///     None,
+    ///     (Vec::new(), BTreeMap::new()),
+    /// );
+    /// ```
     pub fn frame_with_workspace_documents(
         &mut self,
         (extent, framebuffer_scale, delta_seconds): ([u32; 2], [f32; 2], f32),
@@ -426,7 +474,12 @@ impl GuiFrameEngine {
         let request = GuiFrameRequest {
             extent,
             events: events.to_vec(),
-            commands: build_workspace_commands(active_document, open_documents, document_storage),
+            commands: build_workspace_commands(
+                active_document,
+                open_documents,
+                document_storage,
+                self.declarative.prompts,
+            ),
             status: status.map(str::to_owned),
             delta_seconds: delta_seconds.clamp(1.0 / 240.0, 0.25),
             framebuffer_scale: sanitize_scale(framebuffer_scale),

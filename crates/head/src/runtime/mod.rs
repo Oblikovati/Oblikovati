@@ -96,38 +96,58 @@ impl GuidSource for DesktopGuidSource {
     }
 }
 
-/// Live `Workspace`-backed desktop runtime powering the `oblikovati` binary.
-pub struct DesktopRuntime<F: DocumentFiles> {
-    workspace: Workspace<F>,
-    guids: DesktopGuidSource,
-    version: String,
-    shell: GuiFrameEngine,
+/// Per-frame and transient UI/window state grouped on [`DesktopRuntime`].
+#[derive(Default)]
+struct RuntimeFrameState {
     last_scene_stamp: Option<(DocumentId, u64)>,
-    current_scene: ViewportScene,
-    current_camera: ViewportCamera,
-    scene_dirty: bool,
     camera_dirty: bool,
     browser_rows: Vec<BrowserFeatureRow>,
     pending_events: Vec<ViewportEvent>,
-    status_message: String,
     window_title: String,
     normal_debug: bool,
     mesh_colors: (bool, bool),
     want_text_input: bool,
     popup_open: bool,
     frames_rendered: u64,
-    exit_requested: bool,
     auto_update_check: bool,
     startup_update_checked: bool,
+    last_drawing_click: Option<([i32; 2], std::time::Instant)>,
+    accessible_widgets: Vec<oblikovati_gui::GuiAccessibleWidget>,
+    close_prompt: Option<oblikovati_gui::GuiClosePrompt>,
+}
+
+impl RuntimeFrameState {
+    fn from_env() -> Self {
+        let auto_update_check = std::env::var("OBLIKOVATI_DISABLE_AUTO_UPDATE")
+            .map(|v| v != "1")
+            .unwrap_or(true);
+        Self {
+            camera_dirty: true,
+            window_title: "Oblikovati".into(),
+            auto_update_check,
+            ..Self::default()
+        }
+    }
+}
+
+/// Live `Workspace`-backed desktop runtime powering the `oblikovati` binary.
+pub struct DesktopRuntime<F: DocumentFiles> {
+    workspace: Workspace<F>,
+    guids: DesktopGuidSource,
+    version: String,
+    shell: GuiFrameEngine,
+    current_scene: ViewportScene,
+    current_camera: ViewportCamera,
+    scene_dirty: bool,
+    status_message: String,
+    exit_requested: bool,
     updater: RuntimeUpdater,
     assembly_viewport: oblikovati_gui::AssemblyViewportInteraction,
     drawing_canvas: oblikovati_gui::DrawingCanvasInteraction,
     part_panel: oblikovati_gui::PartPanelInteraction,
     sketch3d_panels: oblikovati_gui::Sketch3DPanelInteraction,
     sketch_panels: oblikovati_gui::SketchPanelInteraction,
-    last_drawing_click: Option<([i32; 2], std::time::Instant)>,
-    accessible_widgets: Vec<oblikovati_gui::GuiAccessibleWidget>,
-    close_prompt: Option<oblikovati_gui::GuiClosePrompt>,
+    frame: RuntimeFrameState,
     producer_digest: express_producer::SharedProducerDigest,
 }
 
@@ -163,40 +183,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         producer_digest: express_producer::SharedProducerDigest,
     ) -> Self {
         let current_camera = scene_upload::build_viewport_camera(workspace.camera());
-        let auto_update_check = std::env::var("OBLIKOVATI_DISABLE_AUTO_UPDATE")
-            .map(|v| v != "1")
-            .unwrap_or(true);
         Self {
             workspace,
             guids: DesktopGuidSource::default(),
             version,
             shell,
-            last_scene_stamp: None,
             current_scene: scene_upload::empty_viewport_scene(),
             current_camera,
             scene_dirty: true,
-            camera_dirty: true,
-            browser_rows: Vec::new(),
-            pending_events: Vec::new(),
             status_message: "Ready".into(),
-            window_title: "Oblikovati".into(),
-            normal_debug: false,
-            mesh_colors: (false, false),
-            want_text_input: false,
-            popup_open: false,
-            frames_rendered: 0,
             exit_requested: false,
-            auto_update_check,
-            startup_update_checked: false,
             updater,
-            assembly_viewport: oblikovati_gui::AssemblyViewportInteraction::default(),
-            drawing_canvas: oblikovati_gui::DrawingCanvasInteraction::default(),
-            part_panel: oblikovati_gui::PartPanelInteraction::default(),
-            sketch3d_panels: oblikovati_gui::Sketch3DPanelInteraction::default(),
-            sketch_panels: oblikovati_gui::SketchPanelInteraction::default(),
-            last_drawing_click: None,
-            accessible_widgets: Vec::new(),
-            close_prompt: None,
+            assembly_viewport: Default::default(),
+            drawing_canvas: Default::default(),
+            part_panel: Default::default(),
+            sketch3d_panels: Default::default(),
+            sketch_panels: Default::default(),
+            frame: RuntimeFrameState::from_env(),
             producer_digest,
         }
     }
@@ -213,10 +216,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .workspace
             .active_document()
             .map(|doc| (doc.id(), doc.generation()));
-        if stamp == self.last_scene_stamp {
+        if stamp == self.frame.last_scene_stamp {
             return Ok(false);
         }
-        self.last_scene_stamp = stamp;
+        self.frame.last_scene_stamp = stamp;
         let snapshot = self
             .workspace
             .active_display_snapshot()
@@ -254,6 +257,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.assembly_viewport.active_panel().is_some() {
             drop(self.assembly_viewport.cancel());
         }
+        self.part_panel.cancel();
         self.sketch3d_panels.cancel();
         drop(self.sketch_panels.cancel());
         drop(self.shell.sketch_panels_mut().cancel());
@@ -345,7 +349,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn prepare_frame_inputs(&mut self) -> Result<Vec<oblikovati_gui::GuiInputEvent>, String> {
-        let raw_events = std::mem::take(&mut self.pending_events);
+        let raw_events = std::mem::take(&mut self.frame.pending_events);
         let gui_events = self.route_viewport_events(&raw_events);
         self.sync_panel_visibility_from_repl();
         let _ = self.sync_display_from_workspace()?;
@@ -377,7 +381,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             catalog: self.workspace.catalog(),
             repl: self.workspace.repl(),
             router: self.workspace.router(),
-            browser_rows: &self.browser_rows,
+            browser_rows: &self.frame.browser_rows,
         };
         self.shell.frame_with_workspace_documents(
             (extent, framebuffer_scale, delta_seconds),
@@ -399,12 +403,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn apply_frame_output(&mut self, output: &GuiFrameOutput) {
-        self.want_text_input = output.capture.text;
-        self.popup_open = output.capture.popup;
-        self.accessible_widgets
+        self.frame.want_text_input = output.capture.text;
+        self.frame.popup_open = output.capture.popup;
+        self.frame
+            .accessible_widgets
             .clone_from(&output.accessible_widgets);
-        self.close_prompt.clone_from(&output.close_prompt);
-        self.frames_rendered = self.frames_rendered.saturating_add(1);
+        self.frame.close_prompt.clone_from(&output.close_prompt);
+        self.frame.frames_rendered = self.frame.frames_rendered.saturating_add(1);
         for event in &output.declarative_events {
             self.handle_gui_event(event);
         }

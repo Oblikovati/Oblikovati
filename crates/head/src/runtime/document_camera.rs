@@ -20,15 +20,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn reset_empty_display_scene(&mut self) {
         self.current_scene = scene_upload::empty_viewport_scene();
-        self.browser_rows.clear();
-        self.window_title = "Oblikovati".into();
+        self.frame.browser_rows.clear();
+        self.frame.window_title = "Oblikovati".into();
         self.scene_dirty = true;
     }
 
     fn apply_loaded_display_snapshot(&mut self, snapshot: &WorkspaceDisplaySnapshot) {
         self.current_scene = scene_upload::build_viewport_scene(snapshot);
-        self.browser_rows = scene_upload::build_browser_rows(&snapshot.browser_features);
-        self.window_title = format!("{} - Oblikovati", snapshot.title);
+        self.frame.browser_rows = scene_upload::build_browser_rows(&snapshot.browser_features);
+        self.frame.window_title = format!("{} - Oblikovati", snapshot.title);
         self.scene_dirty = true;
     }
 
@@ -36,7 +36,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let next_cam = scene_upload::build_viewport_camera(self.workspace.camera());
         if next_cam != self.current_camera {
             self.current_camera = next_cam;
-            self.camera_dirty = true;
+            self.frame.camera_dirty = true;
         }
     }
 
@@ -47,7 +47,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::SaveDocumentAs(req) => self.save_document_as_shell_action(req),
             GuiShellAction::ActivateDocument(req) => self.activate_document_shell_action(req),
             GuiShellAction::CloseDocument(req) => self.close_document_shell_action(req),
-            GuiShellAction::Exit => self.exit_requested = true,
+            GuiShellAction::SetPromptFrequency { prompt, frequency } => {
+                self.shell.set_prompt_frequency(*prompt, *frequency);
+            }
+            GuiShellAction::Exit => self.handle_close_requested(),
             _ => return false,
         }
         true

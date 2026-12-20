@@ -86,7 +86,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn try_route_sketch_viewport_click(&mut self, position: [i32; 2]) -> bool {
-        if self.popup_open || self.want_text_input || self.sketch_panels.active_panel().is_none() {
+        if self.frame.popup_open
+            || self.frame.want_text_input
+            || self.sketch_panels.active_panel().is_none()
+        {
             return false;
         }
         if self.shell.property_panel().is_open() && position[0] < PANEL_DOCK_WIDTH_PX {

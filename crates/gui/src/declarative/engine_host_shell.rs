@@ -161,16 +161,78 @@ impl GuiFrameEngine {
     pub fn shell_panel_interaction_mut(&mut self) -> &mut ShellPanelInteraction {
         &mut self.declarative.shell_panels
     }
+
+    /// Persist a prompt-frequency choice so subsequent frames keep it instead of resetting.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_gui::GuiFrameEngine;
+    /// # use oblikovati_model::application_prompts::{ApplicationPrompt, PromptFrequency};
+    /// let mut engine = GuiFrameEngine::new().unwrap();
+    /// engine.set_prompt_frequency(
+    ///     ApplicationPrompt::SaveChanges,
+    ///     PromptFrequency::OncePerOperation,
+    /// );
+    /// assert_eq!(
+    ///     engine.prompt_preferences().save_changes,
+    ///     PromptFrequency::OncePerOperation,
+    /// );
+    /// ```
+    pub fn set_prompt_frequency(
+        &mut self,
+        prompt: oblikovati_model::application_prompts::ApplicationPrompt,
+        frequency: oblikovati_model::application_prompts::PromptFrequency,
+    ) {
+        self.declarative.prompts = self.declarative.prompts.with(prompt, frequency);
+    }
+
+    /// Return the persisted prompt-frequency preferences applied to each GUI frame.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_gui::GuiFrameEngine;
+    /// # use oblikovati_model::application_prompts::PromptFrequency;
+    /// let engine = GuiFrameEngine::new().unwrap();
+    /// assert_eq!(engine.prompt_preferences().save_changes, PromptFrequency::AlwaysShow);
+    /// ```
+    pub fn prompt_preferences(&self) -> oblikovati_model::application_prompts::PromptPreferences {
+        self.declarative.prompts
+    }
+
+    /// Return the human-readable frequency label for a guarded-close prompt title.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_gui::GuiFrameEngine;
+    /// let engine = GuiFrameEngine::new().unwrap();
+    /// assert_eq!(engine.close_prompt_frequency_label("Save changes"), "Always show this message");
+    /// ```
+    pub fn close_prompt_frequency_label(&self, prompt_title: &str) -> &'static str {
+        use oblikovati_model::application_prompts::{ApplicationPrompt, PromptFrequency};
+        let prompt = if prompt_title == "Exit environment" {
+            ApplicationPrompt::ExitEnvironment
+        } else {
+            ApplicationPrompt::SaveChanges
+        };
+        match self.declarative.prompts.frequency(prompt) {
+            PromptFrequency::AlwaysShow => "Always show this message",
+            PromptFrequency::OncePerOperation => "Show once per operation",
+            PromptFrequency::SuppressForSession => "Suppress for this session",
+            PromptFrequency::SuppressPermanently => "Suppress permanently",
+        }
+    }
 }
 
 pub(super) fn build_workspace_commands(
     active_document: Option<(u64, DocumentType)>,
     open_documents: Vec<DocumentInfo>,
     document_storage: std::collections::BTreeMap<u64, crate::GuiDocumentStorage>,
+    prompts: oblikovati_model::application_prompts::PromptPreferences,
 ) -> GuiCommandState {
     let mut commands = GuiCommandState {
         documents: open_documents,
         document_storage,
+        prompts,
         ..GuiCommandState::default()
     };
     if let Some((doc_id, doc_type)) = active_document {

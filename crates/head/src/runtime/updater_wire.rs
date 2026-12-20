@@ -299,9 +299,9 @@ impl<F: oblikovati_workspace::DocumentFiles> super::DesktopRuntime<F> {
     ) -> DisplayHostParts<'a, F> {
         let surface = RuntimeDisplayAdapter {
             capture,
-            pending_events: &mut self.pending_events,
-            normal_debug: &mut self.normal_debug,
-            mesh_colors: &mut self.mesh_colors,
+            pending_events: &mut self.frame.pending_events,
+            normal_debug: &mut self.frame.normal_debug,
+            mesh_colors: &mut self.frame.mesh_colors,
             updater: &mut self.updater,
             engine: &mut self.shell,
             exit_requested: &mut self.exit_requested,

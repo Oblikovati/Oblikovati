@@ -8,26 +8,26 @@ use oblikovati_viewport::ViewportWindowAction;
 
 #[test]
 fn accessibility_requests_classify_to_window_exit_and_focus_actions() {
-    assert_eq!(
-        classify_accessibility_request(FrameRequest::Click(FrameControl::Minimize)),
-        AccessibilityAction::Window(ViewportWindowAction::Minimize)
-    );
-    assert_eq!(
-        classify_accessibility_request(FrameRequest::Click(FrameControl::Maximize)),
-        AccessibilityAction::Window(ViewportWindowAction::ToggleMaximize)
-    );
-    assert_eq!(
-        classify_accessibility_request(FrameRequest::Click(FrameControl::Close)),
-        AccessibilityAction::Exit
-    );
-    assert_eq!(
-        classify_accessibility_request(FrameRequest::Click(FrameControl::Answer(
-            GuiClosePromptChoice::Cancel
-        ))),
-        AccessibilityAction::Answer(GuiClosePromptChoice::Cancel)
-    );
-    assert_eq!(
-        classify_accessibility_request(FrameRequest::Focus(FrameControl::Maximize)),
-        AccessibilityAction::Focus
-    );
+    use AccessibilityAction as A;
+    use FrameControl as C;
+    use FrameRequest as R;
+    let cases = [
+        (
+            R::Click(C::Minimize),
+            A::Window(ViewportWindowAction::Minimize),
+        ),
+        (
+            R::Click(C::Maximize),
+            A::Window(ViewportWindowAction::ToggleMaximize),
+        ),
+        (R::Click(C::Close), A::Exit),
+        (
+            R::Click(C::Answer(GuiClosePromptChoice::Cancel)),
+            A::Answer(GuiClosePromptChoice::Cancel),
+        ),
+        (R::Focus(C::Maximize), A::Focus),
+    ];
+    for (request, expected) in cases {
+        assert_eq!(classify_accessibility_request(request), expected);
+    }
 }
