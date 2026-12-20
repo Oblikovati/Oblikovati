@@ -3,10 +3,14 @@
 //! commit execution on [`DesktopRuntime`] (#4303).
 
 use super::{
-    DesktopRuntime, assembly_panels_helpers::panel_value_string,
-    sketch3d_panels_helpers::Sketch3DPicks,
+    DesktopRuntime,
+    assembly_panels_helpers::panel_value_string,
+    sketch3d_panels_helpers::{
+        SelectorSlot, Sketch3DPicks, in_central_3d_viewport, pos_f64, screen_to_world_3d,
+        selector_slots, triad_axis_for_modifiers,
+    },
 };
-use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode};
+use oblikovati_command_core::{PanelValue, ToolLaunchMode};
 use oblikovati_gui::{
     GenericPropertyPanel, Sketch3DPanelKind, Sketch3DTriadAxis, Sketch3DTriadDrag,
     Sketch3DViewportAction,
@@ -31,6 +35,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let spec = kind.panel_spec(mode);
         self.shell.open_sketch3d_panel(kind, spec);
         self.sketch3d_panels.activate(kind);
+        self.sketch3d_selector_explicit = false;
         self.status_message = kind.prompt().to_owned();
     }
 
@@ -44,7 +49,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         panel.clear_diagnostics();
         if let PanelValue::Selection(refs) = &value {
-            self.sketch3d_panels.set_selector_picks(field_id, refs);
+            let max_count = panel
+                .active_spec()
+                .and_then(|s| selector_slots(s).into_iter().find(|c| c.id == field_id))
+                .and_then(|c| c.max_count);
+            self.sketch3d_panels
+                .set_selector_picks(field_id, refs, max_count);
         }
         self.sketch3d_panels
             .set_field(field_id, panel_value_string(&value));
@@ -114,7 +124,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         entity: &str,
         point: [f64; 3],
     ) -> Option<Sketch3DViewportAction> {
-        let target = self.pick_sketch3d_selector_target();
+        let explicit = std::mem::take(&mut self.sketch3d_selector_explicit);
+        let target = self.pick_sketch3d_selector_target(explicit);
         let action = match &target {
             Some((id, max)) => self
                 .sketch3d_panels
@@ -131,10 +142,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Some(action)
     }
 
-    fn pick_sketch3d_selector_target(&self) -> Option<(String, Option<usize>)> {
+    fn pick_sketch3d_selector_target(&self, explicit: bool) -> Option<(String, Option<usize>)> {
         let panel = self.shell.property_panel();
         let slots = selector_slots(panel.active_spec()?);
-        let idx = pick_target_selector(&slots, panel.active_selector())?;
+        let idx = pick_target_selector(&slots, panel.active_selector(), explicit)?;
         Some((slots[idx].id.clone(), slots[idx].max_count))
     }
 
@@ -253,6 +264,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if keep_open {
             self.reset_sketch3d_panel_selectors();
         } else {
+            self.sketch3d_selector_explicit = false;
             self.shell.close_property_panel();
         }
         if let Err(err) = self.sync_display_from_workspace() {
@@ -272,6 +284,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             drop(panel.edit_field(&slot.id, PanelValue::Selection(Vec::new())));
         }
         panel.set_active_selector(slots.first().map(|s| s.id.clone()));
+        self.sketch3d_selector_explicit = false;
     }
 
     /// Cancel the active declarative 3D Sketch panel and close the `Properties` dock.
@@ -287,6 +300,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !self.sketch3d_panels.cancel() {
             return false;
         }
+        self.sketch3d_selector_explicit = false;
         self.shell.close_property_panel();
         self.status_message = "Ready".into();
         true
@@ -331,30 +345,47 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.sketch3d_panels.triad_drag()
     }
 
+    pub(super) fn resolve_sketch3d_panel_kind(&self, token: &str) -> Option<Sketch3DPanelKind> {
+        let trimmed = token.trim();
+        if trimmed.is_empty() || trimmed.contains(char::is_whitespace) {
+            return None;
+        }
+        let catalog = self.workspace.repl().catalog();
+        if let Some(desc) = catalog.resolve_id_or_alias(trimmed) {
+            return desc
+                .is_enabled_for(&catalog.catalog_state())
+                .then(|| Sketch3DPanelKind::from_command_id(&desc.id))
+                .flatten();
+        }
+        let vocab_id = oblikovati_command_core::CommandVocabulary::default_vocabulary()
+            .resolve(trimmed)
+            .map(|s| s.action_id);
+        Sketch3DPanelKind::from_command_id(vocab_id.unwrap_or(trimmed))
+    }
+
     pub(super) fn try_open_sketch3d_from_repl_line(&mut self, line: &str) -> bool {
         if self.workspace.repl().active_tool().is_some() {
             return false;
         }
-        let trimmed = line.trim();
-        if trimmed.is_empty() || trimmed.contains(char::is_whitespace) {
+        let Some(kind) = self.resolve_sketch3d_panel_kind(line) else {
             return false;
-        }
-        let catalog_id = self
+        };
+        let in_catalog = self
             .workspace
             .repl()
             .catalog()
-            .resolve_id_or_alias(trimmed)
-            .map(|d| d.id.as_str());
-        let vocab_id = oblikovati_command_core::CommandVocabulary::default_vocabulary()
-            .resolve(trimmed)
-            .map(|s| s.action_id);
-        let Some(kind) =
-            Sketch3DPanelKind::from_command_id(catalog_id.or(vocab_id).unwrap_or(trimmed))
-        else {
+            .resolve_id_or_alias(line.trim())
+            .is_some();
+        if in_catalog && !self.submit_catalog_sketch3d_line(line) {
             return false;
-        };
+        }
         self.open_sketch3d_panel(kind, ToolLaunchMode::Create);
         true
+    }
+
+    fn submit_catalog_sketch3d_line(&mut self, line: &str) -> bool {
+        let res = self.workspace.submit_command_line(line);
+        res.error.is_empty() && self.workspace.repl().active_tool().is_none()
     }
 
     pub(super) fn is_empty_repl_noop(&self, line: &str, had_active_tool: bool) -> bool {
@@ -365,53 +396,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
-#[derive(Clone, Debug)]
-struct SelectorSlot {
-    id: String,
-    min_count: usize,
-    max_count: Option<usize>,
-    selected_count: usize,
-}
-
-impl SelectorSlot {
-    fn has_room(&self) -> bool {
-        self.max_count.is_none_or(|m| self.selected_count < m)
-    }
-
-    fn is_unsatisfied(&self) -> bool {
-        self.selected_count < self.min_count
-    }
-}
-
-fn selector_slots(spec: &PropertyPanelSpec) -> Vec<SelectorSlot> {
-    spec.sections
-        .iter()
-        .flat_map(|s| &s.controls)
-        .filter_map(selector_slot_from_control)
-        .collect()
-}
-
-fn selector_slot_from_control(control: &PanelControlSpec) -> Option<SelectorSlot> {
-    let PanelControlSpec::Selector {
-        id,
-        min_count,
-        max_count,
-        selected_count,
-        ..
-    } = control
-    else {
-        return None;
-    };
-    Some(SelectorSlot {
-        id: id.clone(),
-        min_count: *min_count,
-        max_count: *max_count,
-        selected_count: *selected_count,
-    })
-}
-
-fn pick_target_selector(slots: &[SelectorSlot], active: Option<&str>) -> Option<usize> {
+fn pick_target_selector(
+    slots: &[SelectorSlot],
+    active: Option<&str>,
+    explicit: bool,
+) -> Option<usize> {
     let active_idx = active.and_then(|id| slots.iter().position(|s| s.id == id));
+    if explicit && active_idx.is_some() {
+        return active_idx;
+    }
     if let Some(idx) = active_idx.filter(|&i| slots[i].has_room()) {
         return Some(idx);
     }
@@ -462,25 +455,4 @@ fn advance_sketch3d_selector_pick(
     drop(panel.edit_field(target_id, PanelValue::Selection(selected)));
     let next_active = next_active_selector_after_pick(&slots, idx, next_count);
     panel.set_active_selector(Some(next_active));
-}
-
-fn pos_f64<T: Into<f64> + Copy>(p: [T; 2]) -> [f64; 2] {
-    [p[0].into(), p[1].into()]
-}
-
-fn in_central_3d_viewport(pos: [f64; 2]) -> bool {
-    (260.0..=980.0).contains(&pos[0]) && (120.0..=740.0).contains(&pos[1])
-}
-
-fn screen_to_world_3d(pos: [f64; 2]) -> [f64; 3] {
-    [(pos[0] - 620.0) * 0.05, (430.0 - pos[1]) * 0.05, 0.0]
-}
-
-fn triad_axis_for_modifiers(mods: ViewportModifiers) -> Sketch3DTriadAxis {
-    match (mods.control, mods.alt) {
-        (true, true) => Sketch3DTriadAxis::Xy,
-        (true, false) => Sketch3DTriadAxis::Z,
-        (false, true) => Sketch3DTriadAxis::Y,
-        (false, false) => Sketch3DTriadAxis::X,
-    }
 }
