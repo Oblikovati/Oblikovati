@@ -244,15 +244,12 @@ fn direct_edit_move_hydration_validates_and_scale_requires_positive() {
     ));
 }
 
-fn sweep_deg(deg: f64) -> Option<crate::feature::work_geometry::DatumAngle> {
-    Some(crate::feature::work_geometry::DatumAngle::constant(deg.to_radians()).unwrap())
-}
-
-fn sample_sweep_def(doc: &mut PartDocument) -> PartFeatureDefinition {
-    use crate::feature::sketch_prism::{SketchDirectedCurve, SketchPrismSelection};
-    use crate::feature::sketch_sweep::{
-        SketchSweepDefinition, SketchSweepOrientation, SketchSweepRecipe,
-    };
+fn sample_sweep_sketches(
+    doc: &mut PartDocument,
+) -> (
+    oblikovati_sketch::DocumentSketchId,
+    oblikovati_sketch::DocumentSketchId,
+) {
     let sk1 = doc
         .add_sketch(
             "P1",
@@ -267,31 +264,30 @@ fn sample_sweep_def(doc: &mut PartDocument) -> PartFeatureDefinition {
             super::edit_tests::circle(20, 1.0),
         )
         .unwrap();
+    (sk1, sk2)
+}
+
+fn sample_sweep_def(doc: &mut PartDocument) -> PartFeatureDefinition {
+    use crate::feature::sketch_prism::{SketchDirectedCurve, SketchPrismSelection};
+    use crate::feature::sketch_sweep::SketchSweepDefinition;
+    use crate::feature::work_geometry::DatumAngle;
+    let (sk1, sk2) = sample_sweep_sketches(doc);
     let curve = |id| SketchDirectedCurve {
         curve: crate::sketch::SketchEntityId(id),
         reversed: false,
     };
-    let profile = SketchPrismSelection {
+    let prof = SketchPrismSelection {
         outer: vec![curve(12)],
         holes: Vec::new(),
     };
-    let recipe = SketchSweepRecipe {
-        version: 4,
-        profile_sketch: sk1,
-        profile,
-        path_sketch: sk2,
-        path: vec![curve(22)],
-        taper: sweep_deg(5.0),
-        twist: sweep_deg(15.0),
-        orientation: SketchSweepOrientation::FollowPath,
-        join_target: None,
-        boolean_target: None,
-        surface: false,
-        thin_feature: None,
-    };
-    PartFeatureDefinition::SketchSweep(Box::new(
-        SketchSweepDefinition::from_recipe(recipe).unwrap(),
-    ))
+    let ang = |d: f64| DatumAngle::constant(d.to_radians()).unwrap();
+    let def = SketchSweepDefinition::new(sk1, prof, sk2, vec![curve(22)])
+        .unwrap()
+        .with_taper(ang(5.0))
+        .unwrap()
+        .with_twist(ang(15.0))
+        .unwrap();
+    PartFeatureDefinition::SketchSweep(Box::new(def))
 }
 
 #[test]

@@ -5,7 +5,10 @@ use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{
-        hole::{HoleDefinition, HoleExtent, HoleOptions, HolePosition, HoleRecipe},
+        hole::{
+            HoleDefinition, HoleExtent, HoleOptions, HoleOriginPlane, HolePosition, HoleRecipe,
+            HoleTerminationSurface,
+        },
         part::PartFeatureDefinition,
         work_geometry::DatumLength,
     },
@@ -193,28 +196,40 @@ fn apply_edit(
     let mut recipe = d.recipe();
     recipe.diameter = DatumLength::Constant(first_scalar_f64(req)?);
     apply_hole_extent(&mut recipe, req);
+    recipe.version = recipe.canonical_version();
     let updated = HoleDefinition::from_recipe(recipe).map_err(|e| wire_err("edit hole", e))?;
     Ok(PartFeatureDefinition::Hole(Box::new(updated)))
 }
 
 fn apply_hole_extent(recipe: &mut HoleRecipe, req: &EditFeatureArgs) {
-    let term = req
-        .args
-        .0
-        .as_ref()
+    let args = req.args.0.as_ref();
+    let term = args
         .and_then(|v| v.get("termination"))
         .and_then(Value::as_str);
+    let depth = scalar_f64_at(req, 1);
     match term {
         Some("ThroughAll") => recipe.extent = HoleExtent::ThroughAll,
-        Some("Distance") => set_hole_depth(recipe, req),
-        Some("ToSurface") => {}
-        _ if matches!(recipe.extent, HoleExtent::Distance(_)) => set_hole_depth(recipe, req),
+        Some("Distance") => {
+            recipe.extent = HoleExtent::Distance(DatumLength::Constant(depth.unwrap_or(1.0)));
+        }
+        Some("ToSurface") => recipe.extent = hole_to_surface(args, &recipe.extent),
+        _ if matches!(recipe.extent, HoleExtent::Distance(_)) && depth.is_some() => {
+            recipe.extent = HoleExtent::Distance(DatumLength::Constant(depth.unwrap_or(1.0)));
+        }
         _ => {}
     }
 }
 
-fn set_hole_depth(recipe: &mut HoleRecipe, req: &EditFeatureArgs) {
-    if let Some(depth) = scalar_f64_at(req, 1) {
-        recipe.extent = HoleExtent::Distance(DatumLength::Constant(depth));
+fn hole_to_surface(args: Option<&Value>, current: &HoleExtent) -> HoleExtent {
+    if let Some(plane) = args
+        .and_then(|v| v.get("terminationPlane"))
+        .and_then(Value::as_str)
+        .and_then(HoleOriginPlane::from_label)
+    {
+        return HoleExtent::ToSurface(HoleTerminationSurface::OriginPlane(plane));
     }
+    if matches!(current, HoleExtent::ToSurface(_)) {
+        return current.clone();
+    }
+    HoleExtent::ToSurface(HoleTerminationSurface::OriginPlane(HoleOriginPlane::Xy))
 }

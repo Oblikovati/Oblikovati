@@ -342,7 +342,9 @@ impl WorkspaceState {
     }
 
     pub(crate) fn submit_repl(&mut self, args: &SubmitCommandLineArgs) -> CommandLineResult {
-        self.refresh_part_tool_factories();
+        if self.repl.active_tool().is_none() {
+            self.refresh_part_tool_factories();
+        }
         self.repl.submit(args)
     }
 

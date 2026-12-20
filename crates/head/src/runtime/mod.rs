@@ -101,6 +101,7 @@ impl GuidSource for DesktopGuidSource {
 #[derive(Default)]
 struct RuntimeFrameState {
     last_scene_stamp: Option<(DocumentId, u64)>,
+    scene_dirty: bool,
     camera_dirty: bool,
     browser_rows: Vec<BrowserFeatureRow>,
     pending_events: Vec<ViewportEvent>,
@@ -110,6 +111,7 @@ struct RuntimeFrameState {
     want_text_input: bool,
     popup_open: bool,
     frames_rendered: u64,
+    exit_requested: bool,
     auto_update_check: bool,
     startup_update_checked: bool,
     last_drawing_click: Option<([i32; 2], std::time::Instant)>,
@@ -126,6 +128,7 @@ impl RuntimeFrameState {
             .map(|v| v != "1")
             .unwrap_or(true);
         Self {
+            scene_dirty: true,
             camera_dirty: true,
             window_title: "Oblikovati".into(),
             auto_update_check,
@@ -142,9 +145,7 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     shell: GuiFrameEngine,
     current_scene: ViewportScene,
     current_camera: ViewportCamera,
-    scene_dirty: bool,
     status_message: String,
-    exit_requested: bool,
     updater: RuntimeUpdater,
     assembly_viewport: oblikovati_gui::AssemblyViewportInteraction,
     drawing_canvas: oblikovati_gui::DrawingCanvasInteraction,
@@ -193,9 +194,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             version,
             shell,
             current_scene: scene_upload::empty_viewport_scene(),
-            scene_dirty: true,
             status_message: "Ready".into(),
-            exit_requested: false,
             updater,
             assembly_viewport: Default::default(),
             drawing_canvas: Default::default(),

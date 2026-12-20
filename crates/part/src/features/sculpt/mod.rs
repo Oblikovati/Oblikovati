@@ -185,8 +185,8 @@ fn scalars(_def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<Featur
 }
 
 fn apply_edit(
-    _doc: &mut PartDocument,
-    _eval: &mut PartEvaluationService,
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     def: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
@@ -194,29 +194,39 @@ fn apply_edit(
         return Err(wire_err("edit sculpt", "Sculpt definition"));
     };
     let mut recipe = d.recipe().clone();
-    if !apply_sculpt_edit(&mut recipe, req)? {
+    let from_dto = apply_edit_dto_patch(doc, eval, d, &mut recipe, req.args.0.as_ref())?;
+    let from_scalar = apply_edit_scalar_side(&mut recipe, req)?;
+    if !from_dto && !from_scalar {
         return Err(wire_err("edit sculpt", "Sculpt patch or side code 0..=2"));
     }
     let updated = SculptDefinition::from_recipe(recipe).map_err(|e| wire_err("edit sculpt", e))?;
     Ok(PartFeatureDefinition::Sculpt(Box::new(updated)))
 }
 
-fn apply_sculpt_edit(
-    recipe: &mut SculptRecipe,
-    req: &EditFeatureArgs,
-) -> Result<bool, DomainError> {
-    let from_dto = apply_edit_dto_patch(recipe, req.args.0.as_ref())?;
-    let from_scalar = apply_edit_scalar_side(recipe, req)?;
-    Ok(from_dto || from_scalar)
-}
-
 fn apply_edit_dto_patch(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    current: &SculptDefinition,
     recipe: &mut SculptRecipe,
     raw: Option<&Value>,
 ) -> Result<bool, DomainError> {
     let Some(val) = raw.filter(|v| !v.is_null()) else {
         return Ok(false);
     };
+    if let Some(arr) = val.get("surfaces").and_then(Value::as_array)
+        && !arr.is_empty()
+        && arr.iter().all(Value::is_string)
+    {
+        apply_surface_selector_patch(doc, eval, current, recipe, arr)?;
+        if let Some(op) = val.get("operation").and_then(Value::as_str) {
+            recipe.operation = parse_operation(op)?;
+        }
+        return Ok(true);
+    }
+    apply_sculpt_wire_dto(recipe, val)
+}
+
+fn apply_sculpt_wire_dto(recipe: &mut SculptRecipe, val: &Value) -> Result<bool, DomainError> {
     let patch: featureargs::Sculpt = deserialize_dto(val, featureargs::KIND_SCULPT)?;
     let mut mutated = false;
     if !patch.operation.trim().is_empty() {
@@ -228,6 +238,46 @@ fn apply_edit_dto_patch(
         mutated = true;
     }
     Ok(mutated)
+}
+
+fn apply_surface_selector_patch(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    current: &SculptDefinition,
+    recipe: &mut SculptRecipe,
+    arr: &[Value],
+) -> Result<(), DomainError> {
+    let evaluated = eval.evaluate(doc)?;
+    recipe.surfaces = arr
+        .iter()
+        .map(|item| resolve_sculpt_selector(&evaluated, current, item.as_str().unwrap_or_default()))
+        .collect::<Result<Vec<_>, DomainError>>()?;
+    Ok(())
+}
+
+fn resolve_sculpt_selector(
+    evaluated: &crate::eval::EvaluatedPart,
+    current: &SculptDefinition,
+    raw: &str,
+) -> Result<SculptSurfaceSelection, DomainError> {
+    let id = raw
+        .trim()
+        .strip_prefix("body:")
+        .and_then(|s| s.parse::<u64>().ok());
+    if let Some(id) = id {
+        let mut pairs = current.surface_sources().iter().zip(current.surfaces());
+        if let Some((_, prev)) = pairs.find(|(src, _)| src.0 == id) {
+            return Ok(prev.clone());
+        }
+    }
+    let body =
+        crate::features::wire_helpers::dto::resolve_body_selector(evaluated, raw, "surfaces")?;
+    let side = current
+        .surfaces()
+        .iter()
+        .find(|s| s.body == body)
+        .map_or(SculptSurfaceSide::Direction1, |s| s.side);
+    Ok(SculptSurfaceSelection { body, side })
 }
 
 fn apply_surface_side_patch(

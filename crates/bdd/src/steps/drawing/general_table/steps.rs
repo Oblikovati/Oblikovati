@@ -3,9 +3,9 @@
 
 use super::{
     COLUMN_CHOOSER_DIALOG, TABLE_ANCHOR_MM, TABLE_CREATE_DIALOG, TABLE_EDITOR_DIALOG,
-    TABLE_LAYOUT_DIALOG, assert_widget_enabled, click_dialog_button, click_sheet_mm_for_table,
-    open_table_editor_live, place_empty_4x10_table, right_click_editor_col_header,
-    start_general_table_ribbon, table_count,
+    TABLE_LAYOUT_DIALOG, accept_table_create_dialog, assert_widget_enabled, click_dialog_button,
+    click_sheet_mm_for_table, open_table_editor_live, place_empty_4x10_table,
+    right_click_editor_col_header, start_general_table_ribbon, table_count,
 };
 use crate::{
     steps::drawing::{
@@ -41,7 +41,9 @@ fn table_dialog_shows_cols_and_rows(world: &mut BddWorld) {
 #[when("I accept an empty table with 4 columns and 10 data rows")]
 fn accept_empty_4x10(world: &mut BddWorld) {
     let _ = wait_for_widget(world, TABLE_CREATE_DIALOG);
-    click_dialog_button(world, "OK");
+    let _ = wait_for_widget(world, "Columns");
+    let _ = wait_for_widget(world, "Rows");
+    accept_table_create_dialog(world);
 }
 
 #[when("I click a location on the sheet")]

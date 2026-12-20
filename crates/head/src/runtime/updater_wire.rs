@@ -304,7 +304,7 @@ impl<F: oblikovati_workspace::DocumentFiles> super::DesktopRuntime<F> {
             mesh_colors: &mut self.frame.mesh_colors,
             updater: &mut self.updater,
             engine: &mut self.shell,
-            exit_requested: &mut self.exit_requested,
+            exit_requested: &mut self.frame.exit_requested,
             has_unsaved,
         };
         DisplayHostParts(&mut self.workspace, &mut self.guids, &self.version, surface)

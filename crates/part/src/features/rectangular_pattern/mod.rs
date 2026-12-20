@@ -177,17 +177,38 @@ fn apply_rect_scalars(
 ) -> Result<(), DomainError> {
     let s = [0, 1, 2, 3].map(|i| scalar_f64_at(req, i));
     if s.iter().all(Option::is_none) {
-        return Err(wire_err("edit rectPattern", "scalar 0, 1, 2, or 3"));
+        return Err(wire_err(
+            format!("edit rectPattern scalars {:?}", req.scalars),
+            "at least one finite scalar at index 0, 1, 2, or 3",
+        ));
     }
     let fallbacks = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
     for axis in 0..2 {
-        if let Some(v) = s[axis * 2] {
-            recipe.steps[axis] = scale_along_direction(recipe.steps[axis], v, fallbacks[axis]);
-        }
-        if let Some(v) = s[axis * 2 + 1] {
-            recipe.counts[axis] = v.round().max(1.0) as u32;
-        }
+        apply_rect_axis(recipe, axis, s[axis * 2], s[axis * 2 + 1], fallbacks[axis])?;
     }
+    Ok(())
+}
+
+fn apply_rect_axis(
+    recipe: &mut RectangularPatternRecipe,
+    axis: usize,
+    spacing: Option<f64>,
+    count: Option<f64>,
+    fallback: [f64; 3],
+) -> Result<(), DomainError> {
+    if let Some(v) = count {
+        recipe.counts[axis] = v.round().max(1.0) as u32;
+    }
+    let Some(v) = spacing else {
+        return Ok(());
+    };
+    if recipe.counts[axis] > 1 && (!v.is_finite() || v <= 0.0) {
+        return Err(wire_err(
+            format!("edit rectPattern spacing{}={v}", axis + 1),
+            "finite positive spacing when count > 1",
+        ));
+    }
+    recipe.steps[axis] = scale_along_direction(recipe.steps[axis], v, fallback);
     Ok(())
 }
 

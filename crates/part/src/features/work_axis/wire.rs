@@ -111,7 +111,7 @@ fn updated_vec3(
 pub(crate) fn edit_through_points(
     _doc: &mut PartDocument,
     _eval: &mut PartEvaluationService,
-    _def: &PartFeatureDefinition,
+    def: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let args = req
@@ -119,8 +119,20 @@ pub(crate) fn edit_through_points(
         .0
         .as_ref()
         .filter(|v| !v.is_null())
-        .ok_or_else(|| wire_err("edit workAxis", "args with refs [p1, p2]"))?;
-    parse_axis_points(&json_str_list(args, "refs")?)
+        .ok_or_else(|| wire_err("edit workAxis", "args with refs or points [p1, p2]"))?;
+    if let Some(key) = ["refs", "points"]
+        .into_iter()
+        .find(|k| args.get(*k).is_some())
+    {
+        return parse_axis_points(&json_str_list(args, key)?);
+    }
+    if args.get("direction").is_some() {
+        return Ok(def.clone());
+    }
+    Err(wire_err(
+        "edit workAxis",
+        format!("refs or points [p1, p2], got {args}"),
+    ))
 }
 
 fn parse_axis_def(req: &CreateWorkAxisArgs) -> Result<PartFeatureDefinition, DomainError> {

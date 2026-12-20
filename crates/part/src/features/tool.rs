@@ -148,23 +148,29 @@ impl PartInteractiveTool {
     }
 
     fn field_quantity_error(&self, field: FieldBlueprint) -> Option<String> {
-        let (id, dimension, positive_field) = match field {
+        let (id, declared_dim, positive_field) = match field {
             FieldBlueprint::Quantity { id, dimension, .. } => (id, dimension, false),
             FieldBlueprint::PositiveQuantity { id, dimension, .. } => (id, dimension, true),
             _ => return None,
         };
-        self.quantity_error(id, dimension, positive_field)
+        let val = self.values.get(id)?;
+        let (dim, require_positive) =
+            self.effective_quantity_rule(id, declared_dim, positive_field);
+        let err = validate_quantity_value(id, val, dim, &self.parameters, require_positive);
+        err.or_else(|| self.unit_interval_error(id, val))
     }
 
-    fn quantity_error(
-        &self,
-        id: &str,
-        expected: Dimension,
-        positive_field: bool,
-    ) -> Option<String> {
-        let val = self.values.get(id)?;
-        let (dim, require_positive) = self.effective_quantity_rule(id, expected, positive_field);
-        validate_quantity_value(id, val, dim, &self.parameters, require_positive)
+    fn unit_interval_error(&self, id: &str, val: &PanelValue) -> Option<String> {
+        if self.spec.meta.command_id != "Create.Loft" || id != "placed_position" {
+            return None;
+        }
+        let (qty, raw) = extract_quantity_value(val, &self.parameters)?;
+        if qty.is_ok_and(|q| q.value > 0.0 && q.value < 1.0) {
+            return None;
+        }
+        Some(format!(
+            "field {id:?} got {raw:?}; expected Unitless quantity strictly between 0 and 1"
+        ))
     }
 
     fn effective_quantity_rule(
@@ -176,9 +182,22 @@ impl PartInteractiveTool {
         if self.spec.meta.command_id == "Modify.DirectEdit" && id == "value" {
             return direct_edit_value_rule(&self.values);
         }
+        if self.spec.meta.command_id == "Pattern.Rectangular" && id == "spacing2" {
+            return (declared_dim, self.rect_pattern_count2_gt_one());
+        }
         let require_positive = positive_field
             || (self.spec.primary_quantity_id == Some(id) && self.spec.require_positive_primary);
         (declared_dim, require_positive)
+    }
+
+    fn rect_pattern_count2_gt_one(&self) -> bool {
+        let Some(val) = self.values.get("count2") else {
+            return false;
+        };
+        let Some((Ok(qty), _)) = extract_quantity_value(val, &self.parameters) else {
+            return false;
+        };
+        qty.value.is_finite() && qty.value.round() > 1.0
     }
 
     fn enter_rejection(&self) -> Option<String> {
@@ -387,6 +406,19 @@ pub(crate) fn register_one_factory<F>(
     });
 }
 
+fn extract_quantity_value(
+    val: &PanelValue,
+    parameters: &ParameterSheet,
+) -> Option<(Result<Quantity, ()>, String)> {
+    match val {
+        PanelValue::Quantity(q) => Some((Ok(*q), format!("{} ({:?})", q.value, q.dimension))),
+        PanelValue::Expression(expr) => {
+            Some((eval_quantity_expression(parameters, expr), expr.clone()))
+        }
+        _ => None,
+    }
+}
+
 fn validate_quantity_value(
     id: &str,
     val: &PanelValue,
@@ -394,11 +426,7 @@ fn validate_quantity_value(
     parameters: &ParameterSheet,
     require_positive: bool,
 ) -> Option<String> {
-    let (qty, raw) = match val {
-        PanelValue::Quantity(q) => (Ok(*q), format!("{} ({:?})", q.value, q.dimension)),
-        PanelValue::Expression(expr) => (eval_quantity_expression(parameters, expr), expr.clone()),
-        _ => return None,
-    };
+    let (qty, raw) = extract_quantity_value(val, parameters)?;
     let ok = qty.is_ok_and(|q| {
         (q.dimension == expected || q.dimension == Dimension::Unitless)
             && q.value.is_finite()

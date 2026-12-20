@@ -62,7 +62,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         if event.pressed {
             self.apply_hud_key(event);
-            self.scene_dirty = true;
+            self.frame.scene_dirty = true;
         }
         true
     }

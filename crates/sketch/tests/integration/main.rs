@@ -89,6 +89,7 @@ mod planar_spline;
 mod polygon_seed;
 mod rectangle_seed;
 mod sketch;
+mod sketch3d_silhouette_contract;
 mod sketch_centerlines;
 mod sketch_conditional_affine;
 mod sketch_construction_policy;

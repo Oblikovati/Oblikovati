@@ -27,6 +27,8 @@ mod updater_wire_tests;
 mod wire_server_tests;
 mod workflow_tests;
 
+use oblikovati_viewport::ViewportEvent;
+
 #[test]
 fn resolve_runtime_paths_handles_macos_app_bundle_and_sibling_cli() {
     use super::updater_bridge::resolve_runtime_paths;

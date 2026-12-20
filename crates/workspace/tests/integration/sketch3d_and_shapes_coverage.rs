@@ -259,11 +259,13 @@ fn run_assembly_place_and_edits(
     p1: DocumentId,
     p2: DocumentId,
 ) {
-    let spec = ws
-        .start_command_in_repl("Assembly.Place", ToolLaunchMode::Create)
+    ws.start_command_in_repl("Assembly.Place", ToolLaunchMode::Create)
         .unwrap();
     ws.submit_command_line("0,0,0");
-    fill_all_selectors(ws, &spec, &format!("doc:{}", p1.raw()));
+    ws.edit_active_tool_field(
+        "component_path",
+        PanelValue::Text(format!("doc:{}", p1.raw())),
+    );
     ws.edit_active_tool_field("grounded", PanelValue::Toggle(true));
     assert!(ws.commit_active_tool(false).unwrap().contains("Placed"));
 
@@ -273,8 +275,11 @@ fn run_assembly_place_and_edits(
     ws.submit_command_line("0,0,0");
     fill_all_selectors(ws, &spec, "1");
     assert!(ws.commit_active_tool(false).unwrap().contains("definition"));
+    run_assembly_occurrence_edits(ws, p2);
+}
 
-    for (cmd, field, val) in [
+fn run_assembly_occurrence_edits(ws: &mut Workspace<MemoryDocumentFiles>, p2: DocumentId) {
+    let cases = [
         ("Assembly.Suppress", "suppressed", PanelValue::Toggle(true)),
         ("Assembly.Ground", "grounded", PanelValue::Toggle(false)),
         (
@@ -284,10 +289,11 @@ fn run_assembly_place_and_edits(
         ),
         (
             "Assembly.Replace",
-            "replacement",
-            PanelValue::Selection(vec![p2.raw().to_string()]),
+            "replacement_path",
+            PanelValue::Text(format!("doc:{}", p2.raw())),
         ),
-    ] {
+    ];
+    for (cmd, field, val) in cases {
         let spec = ws
             .start_command_in_repl(cmd, ToolLaunchMode::Create)
             .unwrap();

@@ -43,14 +43,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.current_scene = scene_upload::empty_viewport_scene();
         self.frame.browser_rows.clear();
         self.frame.window_title = "Oblikovati".into();
-        self.scene_dirty = true;
+        self.frame.scene_dirty = true;
     }
 
     fn apply_loaded_display_snapshot(&mut self, snapshot: &WorkspaceDisplaySnapshot) {
         self.current_scene = scene_upload::build_viewport_scene(snapshot);
         self.frame.browser_rows = scene_upload::build_browser_rows(&snapshot.browser_features);
         self.frame.window_title = format!("{} - Oblikovati", snapshot.title);
-        self.scene_dirty = true;
+        self.frame.scene_dirty = true;
     }
 
     pub(super) fn sync_camera_from_workspace(&mut self) {

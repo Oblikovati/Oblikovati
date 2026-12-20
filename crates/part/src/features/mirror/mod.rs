@@ -11,7 +11,7 @@ use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::{
-        mirror::{MirrorDefinition, MirrorMode, MirrorSolidOperation},
+        mirror::{MirrorDefinition, MirrorMode, MirrorRecipe, MirrorSolidOperation},
         part::PartFeatureDefinition,
     },
     features::{
@@ -19,7 +19,7 @@ use crate::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             panel_map, sel_val,
         },
-        wire_helpers::{first_scalar_f64, json_name, scalar, wire_err},
+        wire_helpers::{dto::primary_solid_body_key, json_name, scalar, scalar_f64_at, wire_err},
     },
 };
 use oblikovati_api::{
@@ -178,20 +178,114 @@ fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<Feature
 }
 
 fn apply_edit(
-    _doc: &mut PartDocument,
-    _eval: &mut PartEvaluationService,
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     def: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let PartFeatureDefinition::Mirror(d) = def else {
         return Err(wire_err("edit mirror", "Mirror definition"));
     };
-    let offset = first_scalar_f64(req)?;
     let mut recipe = d.recipe().clone();
-    let n = unit_normal(recipe.normal);
-    recipe.origin = [n[0] * offset, n[1] * offset, n[2] * offset];
+    apply_mirror_patch(doc, eval, d, &mut recipe, req)?;
     let updated = MirrorDefinition::new(recipe).map_err(|e| wire_err("edit mirror", e))?;
     Ok(PartFeatureDefinition::Mirror(Box::new(updated)))
+}
+
+fn apply_mirror_patch(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    def: &MirrorDefinition,
+    recipe: &mut MirrorRecipe,
+    req: &EditFeatureArgs,
+) -> Result<(), DomainError> {
+    let args = req.args.0.as_ref();
+    let offset = scalar_f64_at(req, 0);
+    let mode_arg = args.and_then(|v| v.get("mode")).and_then(Value::as_str);
+    let op_arg = args
+        .and_then(|v| v.get("operation"))
+        .and_then(Value::as_str);
+    if offset.is_none() && mode_arg.is_none() && op_arg.is_none() {
+        return Err(wire_err(
+            "edit mirror",
+            "plane offset scalar, mode, or operation arg",
+        ));
+    }
+    apply_mirror_mode(doc, eval, def, recipe, mode_arg)?;
+    apply_mirror_operation(recipe, op_arg)?;
+    if let Some(off) = offset {
+        let n = unit_normal(recipe.normal);
+        recipe.origin = [n[0] * off, n[1] * off, n[2] * off];
+    }
+    recipe.version = if recipe.uses_v2_fields() { 2 } else { 1 };
+    Ok(())
+}
+
+fn apply_mirror_mode(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    def: &MirrorDefinition,
+    recipe: &mut MirrorRecipe,
+    mode_arg: Option<&str>,
+) -> Result<(), DomainError> {
+    match mode_arg {
+        None => Ok(()),
+        Some("Solid") => switch_mirror_to_solid(doc, eval, recipe),
+        Some("Features") => switch_mirror_to_features(def, recipe),
+        Some(other) => Err(wire_err(
+            format!("edit mirror mode {other:?}"),
+            "Features or Solid",
+        )),
+    }
+}
+
+fn switch_mirror_to_solid(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    recipe: &mut MirrorRecipe,
+) -> Result<(), DomainError> {
+    if recipe.mode == MirrorMode::Solid && recipe.target_body.is_some() {
+        return Ok(());
+    }
+    let ev = eval.evaluate(doc)?;
+    let key = recipe
+        .sources
+        .first()
+        .and_then(|id| ev.body_reference_key(*id).ok())
+        .map(Ok)
+        .unwrap_or_else(|| primary_solid_body_key(&ev, "edit mirror solid target"))?;
+    recipe.mode = MirrorMode::Solid;
+    recipe.sources.clear();
+    recipe.target_body = Some(key);
+    Ok(())
+}
+
+fn switch_mirror_to_features(
+    def: &MirrorDefinition,
+    recipe: &mut MirrorRecipe,
+) -> Result<(), DomainError> {
+    if recipe.mode == MirrorMode::Features && !recipe.sources.is_empty() {
+        return Ok(());
+    }
+    if recipe.sources.is_empty() {
+        recipe.sources = def.solid_body_sources().to_vec();
+    }
+    recipe.mode = MirrorMode::Features;
+    recipe.target_body = None;
+    recipe.additional_target_bodies.clear();
+    Ok(())
+}
+
+fn apply_mirror_operation(
+    recipe: &mut MirrorRecipe,
+    op_arg: Option<&str>,
+) -> Result<(), DomainError> {
+    let Some(raw) = op_arg else {
+        return Ok(());
+    };
+    recipe.solid_operation =
+        MirrorSolidOperation::from_wire(raw).map_err(|e| wire_err("edit mirror", e))?;
+    Ok(())
 }
 
 fn unit_normal(normal: [f64; 3]) -> [f64; 3] {

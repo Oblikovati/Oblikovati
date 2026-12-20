@@ -41,7 +41,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.shell.request_application_close();
             return;
         }
-        self.exit_requested = true;
+        self.frame.exit_requested = true;
     }
 
     fn try_route_pointer_event(&mut self, event: &ViewportEvent) -> bool {
@@ -150,7 +150,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.shell.set_update_snapshot(snap);
         self.status_message = msg;
         if !dirty && should_exit {
-            self.exit_requested = true;
+            self.frame.exit_requested = true;
         }
     }
 
@@ -193,7 +193,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn has_non_repl_declarative_panel(&self) -> bool {
+    pub(super) fn has_non_repl_declarative_panel(&self) -> bool {
         self.part_panel.is_active()
             || self.shell.active_shell_panel().is_some()
             || self.sketch_panels.active_panel().is_some()
@@ -211,22 +211,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.try_open_sketch3d_from_repl_line(line) {
             return;
         }
-        let had_active_tool = self.workspace.repl().active_tool().is_some();
         let res = self.workspace.submit_command_line(line);
+        if self.promote_repeated_sketch3d_tool(line) {
+            return;
+        }
         if !res.error.is_empty() {
             self.status_message = res.error.clone();
         } else if !res.prompt.is_empty() {
             self.status_message = res.prompt.clone();
         }
-        self.sync_panel_after_repl(line, had_active_tool, &res.error);
+        self.sync_panel_after_repl(&res.error);
         if let Err(err) = self.sync_display_from_workspace() {
             self.status_message = err;
         }
     }
 
-    fn sync_panel_after_repl(&mut self, line: &str, had_active_tool: bool, err_msg: &str) {
+    fn sync_panel_after_repl(&mut self, err_msg: &str) {
         let had_domain = self.has_non_repl_declarative_panel();
-        if had_domain && (!err_msg.is_empty() || self.is_empty_repl_noop(line, had_active_tool)) {
+        if had_domain && !err_msg.is_empty() {
             return;
         }
         self.dismiss_all_domain_panels(false);

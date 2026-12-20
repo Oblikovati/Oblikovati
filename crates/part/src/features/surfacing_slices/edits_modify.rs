@@ -81,29 +81,37 @@ pub(super) fn trim_edit(
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     match current {
-        PartFeatureDefinition::Surfacing(s) => edit_trim_surfacing(s, parse_trim_keep_edit(req)?),
-        PartFeatureDefinition::SurfaceTrim(t) => edit_native_trim(t, parse_trim_side_edit(req)?),
+        PartFeatureDefinition::Surfacing(s) => {
+            let raw = extract_trim_mode_raw(
+                req,
+                "trim.trimMode",
+                "keepInside|keepOutside|divide or 0..=2",
+            )?;
+            edit_trim_surfacing(s, parse_trim_keep_token(raw)?)
+        }
+        PartFeatureDefinition::SurfaceTrim(t) => {
+            let raw = extract_trim_mode_raw(req, "trim.removeSide", "positive|negative or 0|1")?;
+            edit_native_trim(t, parse_trim_side_token(raw)?)
+        }
         _ => Err(wire_err("trim.edit", "Trim definition")),
     }
 }
 
-fn parse_trim_keep_edit(req: &EditFeatureArgs) -> Result<TrimKeepRegion, DomainError> {
-    if let Some(raw) = req
-        .args
-        .0
-        .as_ref()
-        .and_then(|v| v.get("trimMode"))
-        .and_then(Value::as_str)
-    {
-        return parse_trim_keep_token(raw);
+fn extract_trim_mode_raw<'a>(
+    req: &'a EditFeatureArgs,
+    field: &str,
+    expected: &str,
+) -> Result<&'a str, DomainError> {
+    if let Some(val) = req.args.0.as_ref().and_then(|v| v.get("trimMode")) {
+        return val
+            .as_str()
+            .ok_or_else(|| wire_err(field, format!("string trimMode ({expected}), got {val}")));
     }
-    let raw = req
-        .scalars
+    req.scalars
         .as_deref()
         .and_then(|s| s.first())
         .map(|s| s.value.trim())
-        .ok_or_else(|| wire_err("trim.trimMode", "trimMode string or scalar in 0..=2"))?;
-    parse_trim_keep_token(raw)
+        .ok_or_else(|| wire_err(field, expected))
 }
 
 fn parse_trim_keep_token(raw: &str) -> Result<TrimKeepRegion, DomainError> {
@@ -128,25 +136,6 @@ fn parse_trim_keep_index(token: &str) -> Result<TrimKeepRegion, DomainError> {
         2 => Ok(TrimKeepRegion::Divide),
         other => Err(wire_err("trim.trimMode", format!("0..=2, got {other}"))),
     }
-}
-
-fn parse_trim_side_edit(req: &EditFeatureArgs) -> Result<SurfaceTrimSide, DomainError> {
-    if let Some(raw) = req
-        .args
-        .0
-        .as_ref()
-        .and_then(|v| v.get("trimMode"))
-        .and_then(Value::as_str)
-    {
-        return parse_trim_side_token(raw);
-    }
-    let raw = req
-        .scalars
-        .as_deref()
-        .and_then(|s| s.first())
-        .map(|s| s.value.trim())
-        .ok_or_else(|| wire_err("trim.removeSide", "positive|negative or 0|1"))?;
-    parse_trim_side_token(raw)
 }
 
 fn parse_trim_side_token(raw: &str) -> Result<SurfaceTrimSide, DomainError> {
@@ -428,8 +417,11 @@ fn apply_stitch_args(
         let err = || wire_err("stitch.maintainAsSurface", format!("boolean, got {flag}"));
         recipe.maintain_as_surface = flag.as_bool().ok_or_else(err)?;
     }
-    if let Some(list) = obj.get("surfaces") {
-        recipe.surfaces = parse_stitch_surfaces_arg(list)?;
+    if let Some(raw) = obj.get("surfaces") {
+        if raw.is_null() {
+            return Err(wire_err("stitch.surfaces", "array of hex keys, got null"));
+        }
+        recipe.surfaces = crate::features::wire_helpers::decode_hex_key_list(val, "surfaces")?;
     }
     Ok(true)
 }
@@ -452,18 +444,4 @@ fn parse_stitch_tolerance_arg(val: &Value) -> Result<f64, DomainError> {
         "stitch.tolerance",
         format!("positive tolerance string or number, got {val}"),
     ))
-}
-
-fn parse_stitch_surfaces_arg(val: &Value) -> Result<Vec<Vec<u8>>, DomainError> {
-    let arr = val
-        .as_array()
-        .ok_or_else(|| wire_err("stitch.surfaces", format!("array of hex keys, got {val}")))?;
-    arr.iter()
-        .map(|item| {
-            let s = item.as_str().ok_or_else(|| {
-                wire_err("stitch.surfaces", format!("hex key string, got {item}"))
-            })?;
-            crate::features::wire_helpers::decode_hex_bytes("stitch.surfaces", s)
-        })
-        .collect()
 }

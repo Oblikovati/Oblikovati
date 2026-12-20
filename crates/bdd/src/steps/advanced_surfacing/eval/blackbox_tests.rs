@@ -164,6 +164,27 @@ fn classify_cage_kind_handles_cylinder_torus_and_sculpted_quadball() {
     assert_eq!(classify_cage_kind(&qv, &qf), None);
 }
 
+#[test]
+fn classify_cage_kind_handles_sculpted_plane_and_tilted_box() {
+    let (mut pv, pf) = open_plane_cage();
+    pv[4][2] = 3.5;
+    assert_eq!(
+        classify_cage_kind(&pv, &pf),
+        Some(featureargs::KIND_FREEFORM_PLANE)
+    );
+    let (mut bv, bf) = closed_box_cage();
+    let (c, s) = (0.6_f64, 0.8_f64);
+    for v in &mut bv {
+        let [x, y, z] = *v;
+        let (x1, z1) = (c * x + s * z, -s * x + c * z);
+        *v = [x1 + 2.0, c * y - s * z1 - 1.0, s * y + c * z1 + 4.0];
+    }
+    assert_eq!(
+        classify_cage_kind(&bv, &bf),
+        Some(featureargs::KIND_FREEFORM_BOX)
+    );
+}
+
 fn freeform_info(id: u64, name: &str) -> FeatureInfo {
     FeatureInfo {
         id,

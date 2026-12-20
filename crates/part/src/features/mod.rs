@@ -468,8 +468,10 @@ impl CommandSlice for PartFeatureSlice {
     }
 
     fn start_tool(&self, mode: ToolLaunchMode) -> Surface<Box<dyn InteractiveTool>> {
-        let params = ParameterSheet::new(UnitsOfMeasure::default());
-        Surface::Provided(self.start_tool_with_parameters(mode, params))
+        let units = UnitsOfMeasure::default();
+        let params = ParameterSheet::new(units);
+        let tool = self.start_tool_with_parameters(mode, params);
+        Surface::Provided(tool)
     }
 
     fn wire_handler(&self) -> Surface<Vec<WireEndpoint>> {

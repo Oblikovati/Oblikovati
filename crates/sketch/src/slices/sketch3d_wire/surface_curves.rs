@@ -2,8 +2,11 @@
 //! Wire handler for `sketch3d.addSurfaceCurve` (`offset`, `onFace`, `projectToSurface`,
 //! `intersection`, `silhouette`) in the Sketch bounded context.
 
-use super::host_context::{ResolvedPlane, add_silhouette_curve, resolve_plane_frame};
 use super::*;
+use super::{
+    host_context::{ResolvedPlane, resolve_plane_frame},
+    silhouette::add_silhouette_curve,
+};
 use crate::{
     spatial_sketch::{
         SpatialProjectDirection, SpatialProjectFacePlane, SpatialProjectOutputMode,
@@ -390,9 +393,8 @@ fn add_silhouette(
     host: &SpatialHostContext,
     request: AddSketch3DSurfaceCurveArgs,
 ) -> Result<Vec<u8>, Error> {
-    let view_dir = normalize_or_default(request.view_dir.as_deref(), [0.0, 0.0, 1.0])?;
-    let (recipe, id, kind) = add_silhouette_curve(sketches, ids, host, view_dir, request)?;
-    commit_surface_curve(sketches, &recipe, id, kind)
+    let (updated, id, kind) = add_silhouette_curve(sketches, ids, host, request)?;
+    commit_surface_curve(sketches, &updated, id, kind)
 }
 
 fn commit_surface_curve(
