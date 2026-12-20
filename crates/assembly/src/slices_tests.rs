@@ -180,9 +180,7 @@ fn command_slice_transform_tool_rejects_bad_tokens() {
     assert!(matches!(bogus, ToolStepOutcome::Rejected { .. }));
 }
 
-#[test]
-fn command_slice_transform_tool_accepts_coord_pick_commit_and_escape() {
-    let mut tool = start_slice_tool(AssemblyCommandKind::Transform, ToolLaunchMode::Create);
+fn sample_coord_and_pick() -> (CommandCoord, ToolPick) {
     let coord = CommandCoord {
         x: 1.0,
         y: 0.0,
@@ -194,6 +192,13 @@ fn command_slice_transform_tool_accepts_coord_pick_commit_and_escape() {
         id: "occ:1".into(),
         role: "body".into(),
     };
+    (coord, pick)
+}
+
+#[test]
+fn command_slice_transform_tool_accepts_coord_pick_commit_and_escape() {
+    let mut tool = start_slice_tool(AssemblyCommandKind::Transform, ToolLaunchMode::Create);
+    let (coord, pick) = sample_coord_and_pick();
     let r1 = tool.on_command_token(&CommandToken::Coord(coord));
     let r2 = tool.on_viewport_pick(pick);
     let r3 = tool.on_command_token(&CommandToken::Keyword("OK".into()));
@@ -225,26 +230,21 @@ fn command_slice_place_by_definition_tool_commits_after_value_and_pick() {
 
 fn seed_wire_occurrences() -> AssemblyDocument {
     let mut wdoc = AssemblyDocument::new(DocumentId::new(63).unwrap(), "WireUnit");
-    let p = format!(
-        r#"{{"document":1,"name":"W:1","transform":{:?}}}"#,
-        identity_transform()
+    let p = serde_json::json!({"document": 1, "name": "W:1", "transform": identity_transform()});
+    let d = serde_json::json!({"source": 1, "name": "W:2", "transform": shift_x(1.0)});
+    let b = serde_json::json!({"source": 1, "placements": [{"name": "W:3", "transform": shift_x(2.0)}]});
+    dispatch_ok(&mut wdoc, METHOD_ASSEMBLY_PLACE, &p.to_string());
+    dispatch_ok(&mut wdoc, METHOD_ASSEMBLY_OCCURRENCES, "{}");
+    dispatch_ok(
+        &mut wdoc,
+        METHOD_ASSEMBLY_PLACE_BY_DEFINITION,
+        &d.to_string(),
     );
-    let d = format!(
-        r#"{{"source":1,"name":"W:2","transform":{:?}}}"#,
-        shift_x(1.0)
+    dispatch_ok(
+        &mut wdoc,
+        METHOD_ASSEMBLY_PLACE_BY_DEFINITION_BATCH,
+        &b.to_string(),
     );
-    let b = format!(
-        r#"{{"source":1,"placements":[{{"name":"W:3","transform":{:?}}}]}}"#,
-        shift_x(2.0)
-    );
-    for (m, j) in [
-        (METHOD_ASSEMBLY_PLACE, p.as_str()),
-        (METHOD_ASSEMBLY_OCCURRENCES, "{}"),
-        (METHOD_ASSEMBLY_PLACE_BY_DEFINITION, d.as_str()),
-        (METHOD_ASSEMBLY_PLACE_BY_DEFINITION_BATCH, b.as_str()),
-    ] {
-        dispatch_ok(&mut wdoc, m, j);
-    }
     wdoc
 }
 
@@ -268,10 +268,7 @@ fn command_slice_wire_dispatch_handles_occurrence_edits_and_errors() {
 #[test]
 fn command_slice_codec_rejects_invalid_json_and_evaluate_returns_occurrence() {
     let slice = AssemblyCommandSlice::new(AssemblyCommandKind::Transform);
-    let Surface::Provided(codec) = slice.codec() else {
-        panic!("expected codec")
-    };
-    assert!((codec.decode)(b"not-json").is_err());
+    assert!(matches!(slice.codec(), Surface::Provided(c) if (c.decode)(b"not-json").is_err()));
     let mut reg = ComponentSnapshotRegistry::new();
     reg.insert_part("cube.opd", sample_cube_part(65));
     let mut svc = AssemblyEvaluationService::new();
@@ -280,11 +277,8 @@ fn command_slice_codec_rejects_invalid_json_and_evaluate_returns_occurrence() {
         .place_occurrence("W:1", "cube.opd", identity_transform())
         .unwrap();
     let recipe = edoc.occurrences()[0].clone();
-    let res = slice.evaluate(
-        FeatureId::new(1).unwrap(),
-        &recipe,
-        &mut (&mut edoc, &mut svc, &reg),
-    );
+    let fid = FeatureId::new(1).unwrap();
+    let res = slice.evaluate(fid, &recipe, &mut (&mut edoc, &mut svc, &reg));
     let Surface::Provided(eval) = res else {
         panic!("expected evaluate")
     };

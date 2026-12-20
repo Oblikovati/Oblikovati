@@ -130,14 +130,6 @@ pub(super) fn first_pick_occurrence(picks: &[(u64, String)], ctx: &str) -> Resul
         .ok_or_else(|| format!("{ctx}: expected picked occurrence id > 0, got {picks:?}"))
 }
 
-pub(super) fn parse_numeric_id(raw: &str, ctx: &str) -> Result<u64, String> {
-    raw.trim()
-        .trim_start_matches("doc:")
-        .trim_start_matches("occ:")
-        .parse::<u64>()
-        .map_err(|_| format!("{ctx}: expected numeric id, got {raw:?}"))
-}
-
 fn find_control<'a>(spec: &'a PropertyPanelSpec, target: &str) -> Option<&'a PanelControlSpec> {
     spec.sections
         .iter()

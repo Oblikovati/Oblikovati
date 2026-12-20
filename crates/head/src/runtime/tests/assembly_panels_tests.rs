@@ -268,6 +268,24 @@ fn sliceless_assembly_field_variant_mismatch_reports_type_error() {
 }
 
 #[test]
+fn sliceless_assembly_field_errors_do_not_accumulate_stale_diagnostics() {
+    let _guard = lock_gui_runtime();
+    let mut rt = setup_assembly_panel_runtime();
+    rt.start_command("Assembly.BOM").unwrap();
+    set_panel_field(&mut rt, "bogus_one", PanelValue::Text("x".into()));
+    set_panel_field(&mut rt, "bogus_two", PanelValue::Text("y".into()));
+    let diags = &rt
+        .shell()
+        .property_panel()
+        .active_spec()
+        .unwrap()
+        .diagnostics;
+    let field_errs: Vec<_> = diags.iter().filter(|d| d.code == "panel.field").collect();
+    assert_eq!(field_errs.len(), 1);
+    assert!(field_errs[0].message.contains("bogus_two"));
+}
+
+#[test]
 fn start_command_assembly_place_sets_component_path_and_commits_ok() {
     let _guard = lock_gui_runtime();
     let (mut rt, part_id) = setup_place_ground_runtime();

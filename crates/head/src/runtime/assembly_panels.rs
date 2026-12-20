@@ -197,8 +197,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn report_sliceless_assembly_field_error(&mut self, field_id: &str, value: &PanelValue) {
         let msg = self.format_sliceless_assembly_field_error(field_id, value);
         self.status_message = msg.clone();
-        let diag = Diagnostic::new(Severity::Error, "panel.field", msg);
-        self.shell.property_panel_mut().push_diagnostic(diag);
+        let Some(mut spec) = self.shell.property_panel().active_spec().cloned() else {
+            return;
+        };
+        spec.diagnostics.retain(|d| d.code != "panel.field");
+        spec.diagnostics
+            .push(Diagnostic::new(Severity::Error, "panel.field", msg));
+        self.shell.update_property_panel(spec);
     }
 
     fn format_sliceless_assembly_field_error(&self, field_id: &str, value: &PanelValue) -> String {

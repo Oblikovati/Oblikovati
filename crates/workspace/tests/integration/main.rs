@@ -15,6 +15,7 @@ mod desktop_helpers;
 mod documents_close_all;
 mod drawing_wire_parity;
 mod drawing_wire_parity_ext;
+mod host_caller;
 mod review_b1_b2;
 mod review_b3_b5;
 mod seq_guids;
