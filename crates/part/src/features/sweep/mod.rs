@@ -68,14 +68,14 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
         radio: false,
     },
     FieldBlueprint::Quantity {
-        id: "taper",
-        label: "Taper",
+        id: "twist",
+        label: "Twist",
         dimension: Dimension::Angle,
         default_expr: "0 deg",
     },
     FieldBlueprint::Quantity {
-        id: "twist",
-        label: "Twist",
+        id: "taper",
+        label: "Taper",
         dimension: Dimension::Angle,
         default_expr: "0 deg",
     },

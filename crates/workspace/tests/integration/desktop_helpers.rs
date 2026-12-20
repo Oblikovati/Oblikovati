@@ -296,3 +296,150 @@ fn command_bar_repl_launch_binds_active_part_parameter_sheet() {
     assert!(!bad.error.is_empty());
     let _ = ws.escape_command_line();
 }
+
+fn create_sketched_part(
+    ws: &mut Workspace<MemoryDocumentFiles>,
+    guids: &mut TestGuids,
+) -> DocumentId {
+    let host = WorkspaceHost::new(ws, guids, "0.1.0");
+    let created = call_ok(
+        &host,
+        oblikovati_api::wire::METHOD_DOCUMENTS_CREATE,
+        json!({"type": "part", "name": "ReplWirePart"}),
+    );
+    let sk = call_ok(
+        &host,
+        oblikovati_api::wire::METHOD_SKETCH_CREATE,
+        json!({"plane": "xy"}),
+    );
+    let sid = sk["sketchIndex"].as_i64().unwrap();
+    for [a, b] in [
+        [[1.0, 0.0], [3.0, 0.0]],
+        [[3.0, 0.0], [3.0, 2.0]],
+        [[3.0, 2.0], [1.0, 2.0]],
+        [[1.0, 2.0], [1.0, 0.0]],
+    ] {
+        call_ok(
+            &host,
+            oblikovati_api::wire::METHOD_SKETCH_ADD_ENTITY,
+            json!({"sketchIndex": sid, "kind": "line", "points": [a, b]}),
+        );
+    }
+    DocumentId::new(created["id"].as_u64().unwrap()).unwrap()
+}
+
+#[test]
+fn wire_command_line_submit_drains_pending_commit_into_workspace() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = TestGuids::default();
+    let doc_id = create_sketched_part(&mut ws, &mut guids);
+    {
+        let host = WorkspaceHost::new(&mut ws, &mut guids, "0.1.0");
+        let start = call_ok(
+            &host,
+            oblikovati_api::wire::METHOD_COMMAND_LINE_SUBMIT,
+            json!({ "line": "EXTRUDE" }),
+        );
+        assert_eq!(start["awaiting"], true);
+        let _ = call_ok(
+            &host,
+            oblikovati_api::wire::METHOD_COMMAND_LINE_SUBMIT,
+            json!({ "line": "0,0,0" }),
+        );
+        let _ = call_ok(
+            &host,
+            oblikovati_api::wire::METHOD_COMMAND_LINE_SUBMIT,
+            json!({ "line": "15" }),
+        );
+        let done_val = call_ok(
+            &host,
+            oblikovati_api::wire::METHOD_COMMAND_LINE_SUBMIT,
+            json!({ "line": "DONE" }),
+        );
+        let done: oblikovati_api::wire::CommandLineResult =
+            serde_json::from_value(done_val).unwrap();
+        assert!(done.error.is_empty(), "wire commit failed: {done:?}");
+        assert!(!done.awaiting);
+    }
+    let snap = ws.active_display_snapshot().unwrap().unwrap();
+    assert_eq!(snap.document_id, doc_id);
+    assert_eq!(snap.browser_features.len(), 1);
+}
+
+fn add_rect_sketch(host: &dyn Caller, x0: f64, y0: f64, x1: f64, y1: f64) -> i64 {
+    let sk = call_ok(
+        host,
+        oblikovati_api::wire::METHOD_SKETCH_CREATE,
+        json!({"plane": "xy"}),
+    );
+    let sid = sk["sketchIndex"].as_i64().unwrap();
+    for [a, b] in [
+        [[x0, y0], [x1, y0]],
+        [[x1, y0], [x1, y1]],
+        [[x1, y1], [x0, y1]],
+        [[x0, y1], [x0, y0]],
+    ] {
+        call_ok(
+            host,
+            oblikovati_api::wire::METHOD_SKETCH_ADD_ENTITY,
+            json!({"sketchIndex": sid, "kind": "line", "points": [a, b]}),
+        );
+    }
+    sid
+}
+
+fn create_circular_pattern_part(
+    ws: &mut Workspace<MemoryDocumentFiles>,
+    guids: &mut TestGuids,
+) -> (DocumentId, FeatureId) {
+    let doc_id = ws
+        .create_document(DocumentKind::Part, "CircEditPart", "0.1.0", guids)
+        .unwrap();
+    let host = WorkspaceHost::new(ws, guids, "0.1.0");
+    let sk1 = add_rect_sketch(&host, -30.0, -30.0, 30.0, 30.0);
+    call_ok(
+        &host,
+        oblikovati_api::wire::METHOD_FEATURES_ADD,
+        json!({"kind": "extrude", "args": {"sketchIndex": sk1, "distance": "2 cm"}}),
+    );
+    let sk2 = add_rect_sketch(&host, 12.0, -4.0, 20.0, 4.0);
+    let cut = call_ok(
+        &host,
+        oblikovati_api::wire::METHOD_FEATURES_ADD,
+        json!({"kind": "extrude", "args": {"sketchIndex": sk2, "distance": "2 cm", "operation": "cut"}}),
+    );
+    let cpat = call_ok(
+        &host,
+        oblikovati_api::wire::METHOD_FEATURES_ADD,
+        json!({
+            "kind": oblikovati_api::wire::featureargs::KIND_PATTERN_CIRCULAR,
+            "args": { "sourceFeature": cut["id"], "count": 4, "angleDeg": 180.0 }
+        }),
+    );
+    (
+        doc_id,
+        FeatureId::new(cpat["id"].as_u64().unwrap()).unwrap(),
+    )
+}
+
+#[test]
+fn circular_pattern_edit_tool_round_trip_preserves_angle_and_count_order() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = TestGuids::default();
+    let (doc_id, cpat_id) = create_circular_pattern_part(&mut ws, &mut guids);
+    let _ = ws.edit_feature_in_repl(doc_id, cpat_id).unwrap();
+    let a = ws.edit_active_tool_field("angle", PanelValue::Expression("270 deg".into()));
+    assert!(a.error.is_empty(), "angle edit failed: {a:?}");
+    let c = ws.edit_active_tool_field("count", PanelValue::Expression("6".into()));
+    assert!(c.error.is_empty(), "count edit failed: {c:?}");
+    ws.commit_active_tool(false).expect("commit circular edit");
+    let host = WorkspaceHost::new(&mut ws, &mut guids, "0.1.0");
+    let got = call_ok(
+        &host,
+        oblikovati_api::wire::METHOD_FEATURES_GET,
+        json!({ "id": cpat_id.raw() }),
+    );
+    let scalars = got["feature"]["scalars"].as_array().unwrap();
+    assert!((scalars[0]["value"].as_f64().unwrap() - 270.0).abs() < 1e-4);
+    assert!((scalars[1]["value"].as_f64().unwrap() - 6.0).abs() < 1e-4);
+}

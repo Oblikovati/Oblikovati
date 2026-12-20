@@ -65,6 +65,8 @@ mod edit_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tool_tests;
+#[cfg(test)]
 mod wire_plane_ref_tests;
 #[cfg(test)]
 mod wire_surfacing_assoc_tests;
@@ -317,18 +319,37 @@ impl PartFeatureSlice {
         Ok(())
     }
 
-    /// Register interactive tool factories for all 24 Part slices on [`CommandRepl`].
+    /// Register interactive tool factories for all Part slices on [`CommandRepl`] using default
+    /// units; callers with a live document should prefer [`Self::register_tool_factories_with_parameters`].
     pub fn register_tool_factories(repl: &mut CommandRepl) {
+        let units = UnitsOfMeasure::default();
+        Self::register_tool_factories_with_parameters(repl, move || {
+            ParameterSheet::new(units.clone())
+        });
+    }
+
+    /// Register interactive tool factories resolving live parameters from `parameters_provider`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::{CommandCatalog, CommandRepl};
+    /// use oblikovati_foundation::UnitsOfMeasure;
+    /// use oblikovati_parameters::ParameterSheet;
+    /// use oblikovati_part::PartFeatureSlice;
+    /// let mut cat = CommandCatalog::new();
+    /// PartFeatureSlice::register_slices(&mut cat).unwrap();
+    /// let mut repl = CommandRepl::new(cat);
+    /// PartFeatureSlice::register_tool_factories_with_parameters(&mut repl, || ParameterSheet::new(UnitsOfMeasure::default()));
+    /// ```
+    pub fn register_tool_factories_with_parameters<F>(
+        repl: &mut CommandRepl,
+        parameters_provider: F,
+    ) where
+        F: Fn() -> ParameterSheet + 'static,
+    {
+        let provider = std::rc::Rc::new(parameters_provider);
         for &kind in PartFeatureKind::ALL {
-            let slice = Self::new(kind);
-            if let Some(desc) = slice.command_descriptor().into_option() {
-                repl.register_tool_factory(desc.id, move || {
-                    slice
-                        .start_tool(ToolLaunchMode::Create)
-                        .into_option()
-                        .expect("Part slice always provides an InteractiveTool")
-                });
-            }
+            tool::register_one_factory(repl, Self::new(kind), std::rc::Rc::clone(&provider));
         }
     }
 
@@ -443,8 +464,12 @@ impl CommandSlice for PartFeatureSlice {
     }
 
     fn start_tool(&self, mode: ToolLaunchMode) -> Surface<Box<dyn InteractiveTool>> {
+        let spec = spec_for(self.kind);
+        let initial = InitialPanelValues::new();
         let params = ParameterSheet::new(UnitsOfMeasure::default());
-        Surface::Provided(self.start_tool_with_parameters(mode, params))
+        Surface::Provided(Box::new(PartInteractiveTool::new(
+            spec, mode, initial, params,
+        )))
     }
 
     fn wire_handler(&self) -> Surface<Vec<WireEndpoint>> {
