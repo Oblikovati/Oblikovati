@@ -321,6 +321,7 @@ impl DrawingDimensionDefinition {
         let nominal_val = self.model_value_in_style_units(style);
         let ctx = super::dimension_tolerance::ToleranceFormatCtx {
             nominal: self.format_nominal(style, nominal_val, prec, type_str),
+            symbol: self.dimension_symbol(type_str),
             nominal_val,
             prec,
             tol_prec: self.tolerance_precision.min(8) as usize,
@@ -341,8 +342,7 @@ impl DrawingDimensionDefinition {
         if self.tolerance_method == DrawingToleranceMethod::LimitsStacked
             && let (Some(up), Some(lo)) = (&formatted.stacked_upper, &formatted.stacked_lower)
         {
-            let sym = self.dimension_symbol(Some(type_str));
-            return format!("{sym}{up} / {lo}");
+            return format!("{}{up} / {lo}", formatted.primary_text);
         }
         formatted.primary_text
     }
