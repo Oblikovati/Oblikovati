@@ -13,6 +13,7 @@ pub enum GuiAccessibleRole {
     StaticText,
     TextInput,
     CheckBox,
+    RadioButton,
     ListItem,
     StatusBar,
     Toolbar,

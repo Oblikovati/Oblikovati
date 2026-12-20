@@ -148,34 +148,65 @@ fn bdd_world_widget_helpers_fail_closed_without_process_and_validate_bounds() {
     assert!(widget_center(&missing, "Hidden").is_err());
 }
 
-/// Regression for PR #4372 review: commit 159483cad narrowed the surfacing `I start` regex and
-/// left these pinned advanced-surfacing steps without any binding.
+/// Regression for PR #4372 review: `when_start_tool` binds supported curve tools while leaving
+/// unimplemented commands unbound (never hidden behind panicking stubs).
 #[test]
-fn surfacing_start_tool_binds_every_pinned_new_check_horizon_markup_step() {
+fn surfacing_start_tool_binds_supported_curve_commands_and_leaves_stubs_unbound() {
     use crate::step_bindings::evaluate_step_bindings;
     let tmp = tempfile::tempdir().unwrap();
-    let feature_path = tmp.path().join("start_tools.feature");
-    let tools = [
-        "New CV Curve",
-        "New Edit Point Curve",
-        "New Sketch Curve",
-        "Check Model",
-        "Horizon",
-        "Markup",
-    ];
+    let supported = write_start_feature(
+        tmp.path(),
+        "supported.feature",
+        &["New CV Curve", "New Edit Point Curve"],
+    );
+    let unbound = write_start_feature(
+        tmp.path(),
+        "unbound.feature",
+        &["New Sketch Curve", "Check Model", "Horizon", "Markup"],
+    );
+    let ok = evaluate_step_bindings(&[supported]).unwrap();
+    assert_eq!(
+        (ok.step_count, ok.bound_steps, ok.ambiguous_steps),
+        (2, 2, 0),
+        "{ok:?}"
+    );
+    let un = evaluate_step_bindings(&[unbound]).unwrap();
+    assert_eq!((un.step_count, un.bound_steps), (4, 0), "{un:?}");
+}
+
+fn write_start_feature(dir: &std::path::Path, name: &str, tools: &[&str]) -> std::path::PathBuf {
+    let path = dir.join(name);
     let steps: String = tools
         .iter()
-        .map(|tool| format!("    When I start {tool}\n"))
+        .map(|t| format!("    When I start {t}\n"))
         .collect();
-    std::fs::write(
-        &feature_path,
-        format!("Feature: start tools\n  Scenario: start\n{steps}"),
-    )
-    .unwrap();
-    let summary = evaluate_step_bindings(&[feature_path]).unwrap();
-    assert_eq!(summary.step_count, tools.len());
-    assert_eq!(summary.bound_steps, tools.len(), "{summary:?}");
-    assert_eq!(summary.ambiguous_steps, 0, "{summary:?}");
+    std::fs::write(&path, format!("Feature: start\n  Scenario: start\n{steps}")).unwrap();
+    path
+}
+
+#[test]
+fn select_command_id_resolves_multi_word_phrases_without_repl_fallback() {
+    use crate::steps::advanced_surfacing::shared::select_command_id;
+    use oblikovati_api::wire::CommandInfo;
+    let hits = vec![
+        CommandInfo {
+            id: "Surface.CenterPivot".into(),
+            display_name: "Center Pivot".into(),
+            alias: "CENTERPIVOT".into(),
+            ..CommandInfo::default()
+        },
+        CommandInfo {
+            id: "Surface.CurveFillet".into(),
+            display_name: "Curve Fillet".into(),
+            alias: "CURVEFILLET".into(),
+            ..CommandInfo::default()
+        },
+    ];
+    assert_eq!(
+        select_command_id("Center Pivot", &hits).unwrap(),
+        "Surface.CenterPivot"
+    );
+    assert!(select_command_id("Unknown Multi Word", &hits).is_err());
 }
 
 /// Shared dialog steps pick the drawing or assembly behavior from the live active

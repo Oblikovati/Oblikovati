@@ -7,7 +7,10 @@ use oblikovati_api::{Error, wire::*};
 use oblikovati_foundation::{DocumentId, DocumentKind, GuidSource};
 use oblikovati_part::FeatureEvaluationStatus;
 use oblikovati_storage::DocumentFiles;
-use std::path::Path;
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
 
 pub(super) const METHODS: &[&str] = &[
     METHOD_APPLICATION_API_VERSION,
@@ -74,6 +77,7 @@ fn try_document<F: DocumentFiles>(
         METHOD_DOCUMENTS_LOAD_FULL => doc_load_full(ws, guids, version, request),
         METHOD_DOCUMENTS_SAVE => doc_save(ws, guids, version, request),
         METHOD_DOCUMENTS_SAVE_AS => doc_save_as(ws, guids, version, request),
+        METHOD_DOCUMENTS_CLOSE_ALL => doc_close_all(ws, guids, version, request),
         _ => return try_document_state(&mut ws.state, guids, version, method, request),
     })
 }
@@ -88,7 +92,6 @@ fn try_document_state(
     Some(match method {
         METHOD_DOCUMENTS_CREATE => doc_create(ws, guids, version, request),
         METHOD_DOCUMENTS_CLOSE => doc_close(ws, request),
-        METHOD_DOCUMENTS_CLOSE_ALL => doc_close_all(ws, request),
         METHOD_DOCUMENTS_LIST => doc_list(ws),
         METHOD_DOCUMENTS_ACTIVATE => doc_activate(ws, request),
         METHOD_DOCUMENTS_UPDATE => doc_update(ws, request, false),
@@ -182,31 +185,105 @@ fn doc_close(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> 
     ok_reply()
 }
 
-fn doc_close_all(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
+fn doc_close_all<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
+    guids: &mut dyn GuidSource,
+    version: &str,
+    request: &[u8],
+) -> Result<Vec<u8>, Error> {
     let args: CloseAllDocumentsArgs = decode_wire_arguments(METHOD_DOCUMENTS_CLOSE_ALL, request)?;
-    let mut ids: Vec<(u8, DocumentId)> = ws
-        .documents()
-        .iter()
-        .map(|(&id, doc)| (close_order_rank(doc.kind()), id))
-        .collect();
-    ids.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| b.1.cmp(&a.1)));
-    for (_, id) in &ids {
-        ws.close_document(*id, args.force)
-            .map_err(|e| Error(e.to_string()))?;
+    let order = topological_close_order(&ws.state)?;
+    let mut warnings = Vec::new();
+    for &id in &order {
+        warnings.extend(close_one_document(ws, guids, version, id, args.force)?);
     }
-    let closed = i64::try_from(ids.len()).unwrap_or(i64::MAX);
+    let closed = i64::try_from(order.len()).unwrap_or(i64::MAX);
     encode_wire_reply(&CloseDocumentsResult {
         closed,
-        warnings: None,
+        warnings: (!warnings.is_empty()).then_some(warnings),
     })
 }
 
-const fn close_order_rank(kind: DocumentKind) -> u8 {
-    match kind {
-        DocumentKind::Drawing => 0,
-        DocumentKind::Presentation => 1,
-        DocumentKind::Assembly => 2,
-        DocumentKind::Part => 3,
+fn close_one_document<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
+    guids: &mut dyn GuidSource,
+    version: &str,
+    id: DocumentId,
+    force: bool,
+) -> Result<Vec<SaveWarning>, Error> {
+    let mut warnings = Vec::new();
+    let dirty = ws.state.document(id).is_some_and(OpenDocument::is_dirty);
+    if !force && dirty {
+        let saved = ws.save_document(id, version, guids).map_err(ws_err)?;
+        warnings.extend(saved.into_iter().map(|w| SaveWarning {
+            document: id.raw(),
+            code: w.code,
+            detail: w.detail,
+        }));
+    }
+    ws.close_document(id, force).map_err(ws_err)?;
+    Ok(warnings)
+}
+
+type CloseGraph = (
+    BTreeMap<DocumentId, BTreeSet<DocumentId>>,
+    BTreeMap<DocumentId, usize>,
+);
+
+fn topological_close_order(ws: &WorkspaceState) -> Result<Vec<DocumentId>, Error> {
+    let open: BTreeSet<DocumentId> = ws.documents().keys().copied().collect();
+    let (sources_by_consumer, mut pending) = build_close_graph(&open, ws);
+    let mut ready: BTreeSet<DocumentId> = pending
+        .iter()
+        .filter_map(|(&id, &count)| (count == 0).then_some(id))
+        .collect();
+    let mut order = Vec::with_capacity(open.len());
+    while let Some(id) = ready.pop_first() {
+        order.push(id);
+        release_close_sources(id, &sources_by_consumer, &mut pending, &mut ready);
+    }
+    if order.len() != open.len() {
+        return Err(Error(format!(
+            "documents.closeAll: cyclic reference graph among {open:?}, expected acyclic order"
+        )));
+    }
+    Ok(order)
+}
+
+fn build_close_graph(open: &BTreeSet<DocumentId>, ws: &WorkspaceState) -> CloseGraph {
+    let mut sources = BTreeMap::<DocumentId, BTreeSet<DocumentId>>::new();
+    let mut readers = BTreeMap::<DocumentId, BTreeSet<DocumentId>>::new();
+    for edge in ws.dependencies.edges() {
+        let (src, dst) = (edge.source, edge.consumer);
+        if open.contains(&src) && open.contains(&dst) {
+            sources.entry(dst).or_default().insert(src);
+            readers.entry(src).or_default().insert(dst);
+        }
+    }
+    let pending = open
+        .iter()
+        .map(|&id| (id, readers.get(&id).map_or(0, BTreeSet::len)))
+        .collect();
+    (sources, pending)
+}
+
+fn release_close_sources(
+    consumer: DocumentId,
+    sources_by_consumer: &BTreeMap<DocumentId, BTreeSet<DocumentId>>,
+    pending: &mut BTreeMap<DocumentId, usize>,
+    ready: &mut BTreeSet<DocumentId>,
+) {
+    let Some(sources) = sources_by_consumer.get(&consumer) else {
+        return;
+    };
+    for &source in sources {
+        let Some(count) = pending.get_mut(&source) else {
+            continue;
+        };
+        *count = count.saturating_sub(1);
+        if *count == 0 {
+            ready.insert(source);
+        }
     }
 }
 

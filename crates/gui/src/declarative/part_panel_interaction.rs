@@ -4,6 +4,9 @@
 use super::part_panels::PartPanelKind;
 
 /// Stateful viewport interaction tracker for the active declarative Part feature panel.
+///
+/// Tracks the armed [`PartPanelKind`] and viewport-picked entity references only; live preview
+/// and scene regeneration are driven by `WorkspaceHost` and `DesktopRuntime::sync_display_from_workspace`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PartPanelInteraction {
     active_panel: Option<PartPanelKind>,

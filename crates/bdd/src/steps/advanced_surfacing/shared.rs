@@ -8,8 +8,9 @@ use crate::{
 use oblikovati_api::{
     json::{EmptyObject, JsonValue},
     wire::{
-        AddFeatureArgs, BodyRangeBoxArgs, CommandLineResult, CreateDocumentArgs,
-        ExecuteCommandArgs, FeatureInfo, RenameFeatureArgs, SubmitCommandLineArgs,
+        AddFeatureArgs, BodyRangeBoxArgs, CommandInfo, CommandLineResult, CreateDocumentArgs,
+        ExecuteCommandArgs, FeatureInfo, RenameFeatureArgs, SearchCommandsArgs,
+        SubmitCommandLineArgs,
     },
 };
 use serde_json::{Value, json};
@@ -136,12 +137,21 @@ fn primitive_wire_args(kind: &str) -> (&'static str, Value) {
 /// through `features.rename` and the live `model.tree` must then report `name` for its id.
 pub(crate) fn create_nurbs_primitive(world: &mut BddWorld, kind: &str, name: &str) {
     let (wire_kind, payload) = primitive_wire_args(kind);
-    let reply = add_feature(world, wire_kind, payload);
-    let id = reply["id"].as_u64().unwrap_or_else(|| {
-        panic!("features.add({wire_kind}) reply {reply}: expected a numeric \"id\" field")
-    });
-    rename_feature(world, id, name);
-    assert_feature_named(world, id, name);
+    add_named_feature(world, wire_kind, payload, name);
+}
+
+/// Add a surfacing feature via `features.add` and rename it via `features.rename` when `name`
+/// is non-empty, verifying the live `model.tree` reports the requested name.
+pub(crate) fn add_named_feature(world: &mut BddWorld, kind: &str, payload: Value, name: &str) {
+    let reply = add_feature(world, kind, payload);
+    let trimmed = name.trim();
+    if !trimmed.is_empty() {
+        let id = reply["id"].as_u64().unwrap_or_else(|| {
+            panic!("features.add({kind}) reply {reply}: expected a numeric \"id\" field")
+        });
+        rename_feature(world, id, trimmed);
+        assert_feature_named(world, id, trimmed);
+    }
 }
 
 /// Rename feature `id` to `name` through the real `features.rename` wire method.
@@ -172,13 +182,74 @@ pub(crate) fn assert_feature_named(world: &BddWorld, id: u64, name: &str) {
     );
 }
 
-/// Create a 3D NURBS CV curve (`cvCurve`) in the active Part document.
-pub(crate) fn create_cv_curve(world: &mut BddWorld, _name: &str, pts: &[[f64; 3]]) {
+/// Create a 3D NURBS CV curve (`cvCurve`) in the active Part document and rename it when non-empty.
+pub(crate) fn create_cv_curve(world: &mut BddWorld, name: &str, pts: &[[f64; 3]]) {
     let payload = json!({
         "points": pts,
         "degree": 3
     });
-    add_feature(world, "cvCurve", payload);
+    add_named_feature(world, "cvCurve", payload, name);
+}
+
+/// Start a surfacing tool by canonical command ID (or single-token REPL alias), never routing
+/// multi-word UI phrases into whitespace-tokenized `commands.submit_line`.
+pub(crate) fn start_named_tool(world: &mut BddWorld, tool: &str) {
+    let trimmed = tool.trim();
+    if let Some(cmd_id) = explicit_surfacing_command_id(trimmed) {
+        exec_cmd(world, cmd_id);
+        return;
+    }
+    if !trimmed.contains(char::is_whitespace) {
+        submit_line(world, trimmed);
+        return;
+    }
+    let hits = search_live_commands(world, trimmed);
+    let cmd_id = select_command_id(trimmed, &hits)
+        .unwrap_or_else(|err| panic!("start surfacing tool {trimmed:?}: {err}"));
+    exec_cmd(world, cmd_id);
+}
+
+fn explicit_surfacing_command_id(tool: &str) -> Option<&'static str> {
+    match tool {
+        "New CV Curve" => Some("Surface.CvCurve"),
+        "New Edit Point Curve" => Some("Surface.EditPointCurve"),
+        _ => None,
+    }
+}
+
+fn search_live_commands(world: &mut BddWorld, query: &str) -> Vec<CommandInfo> {
+    world
+        .client()
+        .expect("wire client")
+        .ui()
+        .search(&SearchCommandsArgs {
+            query: query.to_owned(),
+        })
+        .unwrap_or_else(|e| panic!("ui.search({query:?}) failed: {e}"))
+        .commands
+        .unwrap_or_default()
+}
+
+/// Select the canonical command ID matching `query` from live `ui.search` hits.
+pub(crate) fn select_command_id<'a>(
+    query: &str,
+    hits: &'a [CommandInfo],
+) -> Result<&'a str, String> {
+    let q = query.trim();
+    if let Some(exact) = hits.iter().find(|h| {
+        h.display_name.eq_ignore_ascii_case(q)
+            || h.id.eq_ignore_ascii_case(q)
+            || (!h.alias.is_empty() && h.alias.eq_ignore_ascii_case(q))
+    }) {
+        return Ok(exact.id.as_str());
+    }
+    if hits.len() == 1 {
+        return Ok(hits[0].id.as_str());
+    }
+    let names: Vec<&str> = hits.iter().map(|h| h.display_name.as_str()).collect();
+    Err(format!(
+        "no unique live command for {query:?}; expected an exact display_name, id, or alias match among {names:?}"
+    ))
 }
 
 /// Query all features from `model.tree` in the live process.

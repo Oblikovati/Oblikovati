@@ -198,15 +198,22 @@ fn sketch3d_basic_entity_payload_builds_line_and_arc_and_declines_circle() {
     assert!(err.contains("Circle"), "{err}");
 }
 
-fn equation_spec(t0: &str, t1: &str) -> oblikovati_command_core::PropertyPanelSpec {
-    use oblikovati_command_core::PanelControlSpec::TextInput;
+fn set_text_override(
+    ctrl: &mut oblikovati_command_core::PanelControlSpec,
+    overrides: &[(&str, &str)],
+) {
+    let oblikovati_command_core::PanelControlSpec::TextInput { id, value, .. } = ctrl else {
+        return;
+    };
+    if let Some((_, next)) = overrides.iter().find(|(k, _)| *k == id) {
+        *value = (*next).into();
+    }
+}
+
+fn equation_spec_with(overrides: &[(&str, &str)]) -> oblikovati_command_core::PropertyPanelSpec {
     let mut spec = Sketch3DPanelKind::EquationCurve.panel_spec(ToolLaunchMode::Create);
     for ctrl in spec.sections.iter_mut().flat_map(|s| &mut s.controls) {
-        match ctrl {
-            TextInput { id, value, .. } if id == "t0" => *value = t0.into(),
-            TextInput { id, value, .. } if id == "t1" => *value = t1.into(),
-            _ => {}
-        }
+        set_text_override(ctrl, overrides);
     }
     spec
 }
@@ -214,11 +221,12 @@ fn equation_spec(t0: &str, t1: &str) -> oblikovati_command_core::PropertyPanelSp
 #[test]
 fn equation_curve_args_accept_valid_bounds_and_reject_non_increasing() {
     use super::super::sketch3d_panels_helpers::build_equation_entity_args;
-    let ok = build_equation_entity_args(0, &equation_spec("0.5", "2.5")).expect("valid bounds");
+    let spec = equation_spec_with(&[("t0", "0.5"), ("t1", "2.5")]);
+    let ok = build_equation_entity_args(0, &spec).expect("valid bounds");
     assert_eq!((ok.t0, ok.t1), (0.5, 2.5));
     for (t0, t1) in [("1.0", "1.0"), ("3.0", "2.0")] {
-        let err =
-            build_equation_entity_args(0, &equation_spec(t0, t1)).expect_err("t1 <= t0 must fail");
+        let err = build_equation_entity_args(0, &equation_spec_with(&[("t0", t0), ("t1", t1)]))
+            .expect_err("t1 <= t0 must fail");
         assert!(err.contains("greater than"), "{err}");
     }
 }
@@ -227,8 +235,39 @@ fn equation_curve_args_accept_valid_bounds_and_reject_non_increasing() {
 fn equation_curve_args_reject_unparseable_or_non_finite_bounds() {
     use super::super::sketch3d_panels_helpers::build_equation_entity_args;
     for (t0, t1, bad) in [("oops", "1.0", "oops"), ("0.0", "NaN", "NaN")] {
-        let err = build_equation_entity_args(0, &equation_spec(t0, t1))
+        let err = build_equation_entity_args(0, &equation_spec_with(&[("t0", t0), ("t1", t1)]))
             .expect_err("invalid parameter must fail");
         assert!(err.contains(bad) && err.contains("number"), "{err}");
     }
+}
+
+#[test]
+fn equation_curve_args_reject_empty_coordinate_expressions() {
+    use super::super::sketch3d_panels_helpers::build_equation_entity_args;
+    for field in ["xExpr", "yExpr", "zExpr"] {
+        let err = build_equation_entity_args(0, &equation_spec_with(&[(field, "   ")]))
+            .expect_err("empty coordinate expression must fail");
+        assert!(err.contains(field) && err.contains("non-empty"), "{err}");
+    }
+}
+
+#[test]
+fn opening_sketch3d_panel_clears_unclosed_assembly_panel_for_edits_and_commit() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").expect("runtime");
+    rt.open_assembly_panel(
+        oblikovati_gui::AssemblyPanelKind::Constraint,
+        ToolLaunchMode::Create,
+    );
+    rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
+    assert_eq!(rt.active_assembly_panel(), None);
+    let edit = PropertyPanelEvent::FieldChanged {
+        field_id: "angle".into(),
+        value: PanelValue::Expression("30 deg".into()),
+    };
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(edit));
+    assert!(rt.status_message().contains("updated angle"));
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
+    assert_eq!(rt.active_sketch3d_panel(), None);
+    assert!(!rt.shell().property_panel().is_open());
 }
