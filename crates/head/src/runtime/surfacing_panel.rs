@@ -23,6 +23,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         kind: SurfacingPanelKind,
         mode: ToolLaunchMode,
     ) -> Result<(), String> {
+        self.dismiss_all_domain_panels(true);
         let spec = self.resolve_surfacing_panel_spec(kind, mode)?;
         self.shell.open_surfacing_panel(kind, spec);
         self.status_message = kind.viewport_prompt().to_owned();

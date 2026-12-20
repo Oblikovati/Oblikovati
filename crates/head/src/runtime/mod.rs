@@ -252,7 +252,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.sketch3d_panels.cancel();
         drop(self.sketch_panels.cancel());
         drop(self.shell.sketch_panels_mut().cancel());
-        self.part_panel.cancel();
         if escape_repl {
             drop(self.workspace.escape_command_line());
         }
