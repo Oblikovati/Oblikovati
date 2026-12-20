@@ -151,6 +151,10 @@ pub(crate) fn add_named_feature(world: &mut BddWorld, kind: &str, payload: Value
         });
         rename_feature(world, id, trimmed);
         assert_feature_named(world, id, trimmed);
+        world
+            .part
+            .named_feature_kinds
+            .insert(trimmed.to_owned(), kind.to_owned());
     }
 }
 

@@ -186,9 +186,10 @@ fn measure_edge_dihedral_angle_deg(
     key_a: &str,
 ) -> Result<f64, DomainError> {
     let (owner, inc) = resolve_edge_body_and_incident_faces(solid, evaluated, key_a)?;
-    if inc.len() < 2 {
+    if inc.len() != 2 {
         let msg = format!(
-            "keyA {key_a:?}: expected a manifold edge with 2 incident faces, or provide keyB"
+            "keyA {key_a:?} has {} incident face(s): expected a manifold edge with exactly 2 incident faces, or provide keyB",
+            inc.len()
         );
         return Err(wire_err(METHOD_ANALYSIS_MEASURE, msg));
     }
@@ -239,15 +240,33 @@ fn face_normal_at_point(
     let proj = solid
         .body_face_evaluate(scope, guid, face_key, FACE_EVAL_CLOSEST_POINT, &point)
         .map_err(|e| wire_err(METHOD_ANALYSIS_MEASURE, e))?;
-    let uv = proj
-        .u_vs
-        .as_deref()
-        .and_then(|v| (v.len() >= 2).then_some([v[0], v[1]]))
-        .ok_or_else(|| wire_err(METHOD_ANALYSIS_MEASURE, "face closest-point UV"))?;
+    let uv = extract_closest_uv(face_key, proj.u_vs.as_deref())?;
     let ev = solid
         .body_face_evaluate(scope, guid, face_key, FACE_EVAL_NORMAL_AT_PARAM, &uv)
         .map_err(|e| wire_err(METHOD_ANALYSIS_MEASURE, e))?;
-    first_xyz(ev.normals.as_deref()).map(unit_or_x)
+    unit_normal(face_key, first_xyz(ev.normals.as_deref())?)
+}
+
+pub(super) fn extract_closest_uv(
+    face_key: &str,
+    u_vs: Option<&[f64]>,
+) -> Result<[f64; 2], DomainError> {
+    match u_vs {
+        Some([u, v, ..]) if u.is_finite() && v.is_finite() => Ok([*u, *v]),
+        other => Err(wire_err(
+            METHOD_ANALYSIS_MEASURE,
+            format!("face {face_key:?} closest-point UV {other:?}: expected finite [u, v]"),
+        )),
+    }
+}
+
+pub(super) fn unit_normal(face_key: &str, n: [f64; 3]) -> Result<[f64; 3], DomainError> {
+    let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+    if !len.is_finite() || len <= CONFUSION_TOL {
+        let msg = format!("face {face_key:?} normal {n:?}: expected a non-degenerate unit normal");
+        return Err(wire_err(METHOD_ANALYSIS_MEASURE, msg));
+    }
+    Ok([n[0] / len, n[1] / len, n[2] / len])
 }
 
 fn measure_three_vertex_angle_deg(

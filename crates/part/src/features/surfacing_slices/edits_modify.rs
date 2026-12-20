@@ -7,6 +7,7 @@ use super::edits::{parse_bounded_int, rebuild_surfacing};
 use crate::{
     feature::{
         extend_surface::{ExtendSurfaceDefinition, ExtendSurfaceExtent},
+        stitch::StitchDefinition,
         surface_trim::{SurfaceTrimDefinition, SurfaceTrimSide},
         surfacing_feature::SurfacingOperation,
     },
@@ -337,4 +338,39 @@ pub(super) fn fair_edit(
         *smoothing_factor = val;
     }
     rebuild_surfacing(s, op, "fairSurface.edit")
+}
+
+pub(super) fn stitch_scalars(
+    def: &PartFeatureDefinition,
+    _: &ParameterSheet,
+) -> Vec<FeatureScalar> {
+    let PartFeatureDefinition::Stitch(s) = def else {
+        return Vec::new();
+    };
+    vec![scalar(0, "Tolerance", "cm", s.maximum_tolerance_mm() * 0.1)]
+}
+
+pub(super) fn stitch_edit(
+    _: &mut PartDocument,
+    _: &mut PartEvaluationService,
+    current: &PartFeatureDefinition,
+    req: &EditFeatureArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let tol_cm = first_scalar_f64(req)?;
+    let PartFeatureDefinition::Stitch(s) = current else {
+        return Err(wire_err("stitch.edit", "Stitch definition"));
+    };
+    let mut recipe = s.recipe();
+    recipe.maximum_tolerance_mm = tol_cm * 10.0;
+    if let Some(m) = req
+        .args
+        .0
+        .as_ref()
+        .and_then(|v| v.get("maintainAsSurface"))
+        .and_then(Value::as_bool)
+    {
+        recipe.maintain_as_surface = m;
+    }
+    let updated = StitchDefinition::from_recipe(recipe).map_err(|e| wire_err("stitch.edit", e))?;
+    Ok(PartFeatureDefinition::Stitch(Box::new(updated)))
 }

@@ -40,8 +40,8 @@ fn test_doc() -> PartDocument {
 }
 
 #[test]
-fn all_55_kinds_have_unique_ids_aliases_and_zero_not_applicable_surfaces() {
-    assert_eq!(PartFeatureKind::ALL.len(), 55);
+fn all_56_kinds_have_unique_ids_aliases_and_zero_not_applicable_surfaces() {
+    assert_eq!(PartFeatureKind::ALL.len(), 56);
     let mut ids = BTreeSet::new();
     let mut aliases = BTreeSet::new();
     let mut words = BTreeSet::new();

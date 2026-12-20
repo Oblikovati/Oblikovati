@@ -210,6 +210,7 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
         &surfacing_slices::CONVERT_TO_BASE_SPEC,
     ),
     (PartFeatureKind::Mesh, &surfacing_slices::MESH_SPEC),
+    (PartFeatureKind::Stitch, &surfacing_slices::STITCH_SPEC),
 ];
 
 const _: () = {
@@ -350,6 +351,7 @@ const ALL_WIRE_KINDS: [(PartFeatureKind, &str); PartFeatureKind::ALL.len()] = [
         featureargs::KIND_CONVERT_TO_BASE_FEATURE,
     ),
     (PartFeatureKind::Mesh, featureargs::KIND_MESH),
+    (PartFeatureKind::Stitch, featureargs::KIND_STITCH),
 ];
 
 const _: () = {

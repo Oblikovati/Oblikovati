@@ -85,7 +85,6 @@ pub(super) fn try_dispatch(
 }
 
 const EXTRA_FEATURE_KINDS: &[(&str, &str)] = &[
-    (featureargs::KIND_STITCH, "Stitch Surface"),
     (
         featureargs::KIND_NON_PARAMETRIC_BASE_FEATURE,
         "Non-Parametric Base Feature",

@@ -53,6 +53,7 @@ pub struct PartBddState {
     pub last_face_count: Option<i64>,
     pub verified_planar_faces: usize,
     pub reference_key_count: usize,
+    pub named_feature_kinds: std::collections::BTreeMap<String, String>,
 }
 
 /// Assembly occurrence, relationship, dialog, and BOM state tracked across assembly BDD steps.
