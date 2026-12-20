@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pixel-level verification of rendered drawing frames (e.g., Basic tolerance rectangle) (#4301).
 
-use crate::{steps::drawing::helpers::find_bounds, world::BddWorld};
+use crate::{
+    a11y::A11yNode, input::InputChannelProvenance, steps::drawing::helpers::find_bounds,
+    world::BddWorld,
+};
 use oblikovati_api::wire::CaptureViewportArgs;
 use std::path::Path;
 
 const CONTRAST_THRESHOLD: i32 = 45;
 const EDGE_COVERAGE_NUM: usize = 7;
 const EDGE_COVERAGE_DEN: usize = 10;
+const LOGICAL_LABEL_HEIGHT_PX: f32 = 14.0;
 
 /// Decoded 8-bit RGBA viewport image for pixel assertions.
 pub(crate) struct RgbaImage {
@@ -32,7 +36,7 @@ fn contrasts(a: [u8; 3], b: [u8; 3]) -> bool {
 }
 
 fn local_background(img: &RgbaImage, [x, y, w, h]: [i32; 4], scale: f32) -> [u8; 3] {
-    let off = (10.0 * scale).round().max(10.0) as i32;
+    let off = scaled_px(10, scale);
     let probes = [
         (x - off, y - off),
         (x + w + off, y - off),
@@ -43,35 +47,26 @@ fn local_background(img: &RgbaImage, [x, y, w, h]: [i32; 4], scale: f32) -> [u8;
         .into_iter()
         .filter_map(|(px, py)| rgb_at(img, px, py))
         .collect();
-    if samples.is_empty() {
+    let n = samples.len() as u32;
+    if n == 0 {
         return [255, 255, 255];
     }
-    let n = samples.len() as u32;
-    [
-        (samples.iter().map(|c| u32::from(c[0])).sum::<u32>() / n) as u8,
-        (samples.iter().map(|c| u32::from(c[1])).sum::<u32>() / n) as u8,
-        (samples.iter().map(|c| u32::from(c[2])).sum::<u32>() / n) as u8,
-    ]
+    [0, 1, 2].map(|c| (samples.iter().map(|s| u32::from(s[c])).sum::<u32>() / n) as u8)
 }
 
-fn has_horizontal_edge(img: &RgbaImage, bg: [u8; 3], x_span: [i32; 2], y_band: [i32; 2]) -> bool {
-    let total = (x_span[1] - x_span[0] + 1).max(1) as usize;
-    (y_band[0]..=y_band[1]).any(|y| {
-        let hits = (x_span[0]..=x_span[1])
-            .filter(|&x| rgb_at(img, x, y).is_some_and(|c| contrasts(c, bg)))
-            .count();
-        hits * EDGE_COVERAGE_DEN >= total * EDGE_COVERAGE_NUM
-    })
+fn row_has_edge(img: &RgbaImage, bg: [u8; 3], span: [i32; 2], b: i32, horiz: bool) -> bool {
+    let total = (span[1] - span[0] + 1).max(1) as usize;
+    let hits = (span[0]..=span[1])
+        .filter(|&s| {
+            let (x, y) = if horiz { (s, b) } else { (b, s) };
+            rgb_at(img, x, y).is_some_and(|c| contrasts(c, bg))
+        })
+        .count();
+    hits * EDGE_COVERAGE_DEN >= total * EDGE_COVERAGE_NUM
 }
 
-fn has_vertical_edge(img: &RgbaImage, bg: [u8; 3], y_span: [i32; 2], x_band: [i32; 2]) -> bool {
-    let total = (y_span[1] - y_span[0] + 1).max(1) as usize;
-    (x_band[0]..=x_band[1]).any(|x| {
-        let hits = (y_span[0]..=y_span[1])
-            .filter(|&y| rgb_at(img, x, y).is_some_and(|c| contrasts(c, bg)))
-            .count();
-        hits * EDGE_COVERAGE_DEN >= total * EDGE_COVERAGE_NUM
-    })
+fn has_edge(img: &RgbaImage, bg: [u8; 3], span: [i32; 2], band: [i32; 2], horiz: bool) -> bool {
+    (band[0]..=band[1]).any(|b| row_has_edge(img, bg, span, b, horiz))
 }
 
 /// True when all four sides of a rectangular outline surround `rect` (`[x, y, w, h]`) in `img`.
@@ -84,10 +79,23 @@ pub(crate) fn has_rectangular_frame(img: &RgbaImage, rect: [i32; 4], scale: f32)
     let outer_y = scaled_px(8, scale);
     let x_span = [x - pad, x + w + pad];
     let y_span = [y - pad, y + h + pad];
-    has_horizontal_edge(img, bg, x_span, [y - outer_y, y - inner])
-        && has_horizontal_edge(img, bg, x_span, [y + h + inner, y + h + outer_y])
-        && has_vertical_edge(img, bg, y_span, [x - outer_x, x - inner])
-        && has_vertical_edge(img, bg, y_span, [x + w + inner, x + w + outer_x])
+    has_edge(img, bg, x_span, [y - outer_y, y - inner], true)
+        && has_edge(img, bg, x_span, [y + h + inner, y + h + outer_y], true)
+        && has_edge(img, bg, y_span, [x - outer_x, x - inner], false)
+        && has_edge(img, bg, y_span, [x + w + inner, x + w + outer_x], false)
+}
+
+fn to_rgba_pixels(color_type: png::ColorType, buf: Vec<u8>) -> Vec<u8> {
+    match color_type {
+        png::ColorType::Rgba => buf,
+        png::ColorType::Rgb => buf
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .flat_map(|c| [c[0], c[1], c[2], 255])
+            .collect(),
+        other => panic!("unsupported captured PNG color type {other:?}"),
+    }
 }
 
 fn decode_png_rgba(path: &Path) -> RgbaImage {
@@ -98,20 +106,10 @@ fn decode_png_rgba(path: &Path) -> RgbaImage {
     let mut buf = vec![0u8; reader.output_buffer_size()];
     let info = reader.next_frame(&mut buf).expect("read PNG pixels");
     buf.truncate(info.buffer_size());
-    let pixels = match info.color_type {
-        png::ColorType::Rgba => buf,
-        png::ColorType::Rgb => buf
-            .as_chunks::<3>()
-            .0
-            .iter()
-            .flat_map(|c| [c[0], c[1], c[2], 255])
-            .collect(),
-        other => panic!("unsupported captured PNG color type {other:?}"),
-    };
     RgbaImage {
         width: info.width,
         height: info.height,
-        pixels,
+        pixels: to_rgba_pixels(info.color_type, buf),
     }
 }
 
@@ -120,10 +118,7 @@ fn scaled_px(px: i32, scale: f32) -> i32 {
 }
 
 /// Resolve the framebuffer client bounds in OS screen space, excluding OS titlebar/borders.
-pub(crate) fn client_bounds_from_nodes(
-    nodes: &[crate::a11y::A11yNode],
-    fallback: Option<[i16; 4]>,
-) -> [i16; 4] {
+pub(crate) fn client_bounds_from_nodes(nodes: &[A11yNode], fallback: Option<[i16; 4]>) -> [i16; 4] {
     let [wx, wy, ww, wh] = find_bounds(nodes, |n| n.role == "frame")
         .or(fallback)
         .expect("live window bounds for frame probe");
@@ -136,37 +131,59 @@ pub(crate) fn client_bounds_from_nodes(
     [cx, cy, cw, bottom.saturating_sub(cy).max(1)]
 }
 
-fn label_rect_in_image(world: &BddWorld, label: &str, img: &RgbaImage) -> ([i32; 4], f32) {
-    let nodes = world.query_widgets().unwrap_or_default();
-    let fallback = world.shell.os_window.as_ref().map(|w| w.bounds);
-    let [cx, cy, cw, ch] = client_bounds_from_nodes(&nodes, fallback);
-    let [lx, ly, lw, lh] = find_bounds(&nodes, |n| n.role == "label" && n.name.trim() == label)
+/// Map a drawn `label` node to framebuffer pixel coordinates and effective HiDPI scale.
+///
+/// `GuiFrameEngine` pre-scales AccessKit widget bounds by `layout_scale()`, so `"Ribbon"` width
+/// can already match `img_size[0]` (`sx == 1.0`); the framebuffer label height `rect[3]` still
+/// reflects the rendered DPI scale (`~14px * scale`).
+pub(crate) fn resolve_label_frame_rect(
+    nodes: &[A11yNode],
+    fallback: Option<[i16; 4]>,
+    label: &str,
+    img_size: [u32; 2],
+) -> ([i32; 4], f32) {
+    let [cx, cy, cw, ch] = client_bounds_from_nodes(nodes, fallback);
+    let [lx, ly, lw, lh] = find_bounds(nodes, |n| n.role == "label" && n.name.trim() == label)
         .unwrap_or_else(|| panic!("expected drawn label {label:?} with bounds for frame probe"));
-    let sx = img.width as f32 / f32::from(cw.max(1));
-    let sy = img.height as f32 / f32::from(ch.max(1));
+    let sx = img_size[0] as f32 / f32::from(cw.max(1));
+    let sy = img_size[1] as f32 / f32::from(ch.max(1));
     let rect = [
         (f32::from(lx - cx) * sx).round() as i32,
         (f32::from(ly - cy) * sy).round() as i32,
         (f32::from(lw) * sx).round() as i32,
         (f32::from(lh) * sy).round() as i32,
     ];
-    (rect, sx.max(sy))
+    let scale = (rect[3] as f32 / LOGICAL_LABEL_HEIGHT_PX)
+        .max(sx)
+        .max(sy)
+        .max(1.0);
+    (rect, scale)
 }
 
-/// Capture the live framebuffer and assert a rectangular frame surrounds drawn `label`.
-pub(crate) fn assert_label_has_rectangular_frame(world: &BddWorld, label: &str) {
+fn capture_framebuffer(world: &mut BddWorld) -> RgbaImage {
     let dir = tempfile::tempdir().expect("frame probe tempdir");
     let path = dir.path().join("basic-frame-probe.png");
+    world
+        .record_input("viewport.capture", InputChannelProvenance::PublicWireApi)
+        .expect("record viewport.capture provenance");
+    let args = CaptureViewportArgs {
+        path: path.to_string_lossy().into_owned(),
+    };
     world
         .client()
         .expect("wire client")
         .view()
-        .capture(&CaptureViewportArgs {
-            path: path.to_string_lossy().into_owned(),
-        })
+        .capture(&args)
         .expect("capture framebuffer for basic-frame check");
-    let img = decode_png_rgba(&path);
-    let (rect, scale) = label_rect_in_image(world, label, &img);
+    decode_png_rgba(&path)
+}
+
+/// Capture the live framebuffer and assert a rectangular frame surrounds drawn `label`.
+pub(crate) fn assert_label_has_rectangular_frame(world: &mut BddWorld, label: &str) {
+    let img = capture_framebuffer(world);
+    let nodes = world.query_widgets().unwrap_or_default();
+    let fallback = world.shell.os_window.as_ref().map(|w| w.bounds);
+    let (rect, scale) = resolve_label_frame_rect(&nodes, fallback, label, [img.width, img.height]);
     assert!(
         has_rectangular_frame(&img, rect, scale),
         "expected rectangular Basic frame around label {label:?} at framebuffer rect {rect:?} (scale {scale:.2})"

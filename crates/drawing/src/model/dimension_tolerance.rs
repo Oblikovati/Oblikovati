@@ -10,6 +10,7 @@ use super::dimension_style::DrawingDimensionStyle;
 /// Context bundled for tolerance formatting to keep helper signatures compact.
 pub(super) struct ToleranceFormatCtx<'a> {
     pub(super) nominal: String,
+    pub(super) symbol: &'static str,
     pub(super) nominal_val: f64,
     pub(super) prec: usize,
     pub(super) tol_prec: usize,
@@ -71,7 +72,7 @@ impl DrawingDimensionDefinition {
         }
         let prec = ctx.prec;
         stacked_formatted(
-            String::new(),
+            ctx.symbol.to_owned(),
             format!("{:.prec$}", ctx.nominal_val + self.upper_tolerance),
             format!("{:.prec$}", ctx.nominal_val - self.lower_tolerance.abs()),
             false,
@@ -87,7 +88,8 @@ impl DrawingDimensionDefinition {
         let prec = ctx.prec;
         plain_formatted(
             format!(
-                "{:.prec$} - {:.prec$}",
+                "{}{:.prec$} - {:.prec$}",
+                ctx.symbol,
                 ctx.nominal_val - self.lower_tolerance.abs(),
                 ctx.nominal_val + self.upper_tolerance
             ),

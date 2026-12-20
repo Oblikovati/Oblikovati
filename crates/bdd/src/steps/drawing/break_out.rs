@@ -242,30 +242,36 @@ fn when_select_edge_of_projected_part(world: &mut BddWorld) {
     }
 }
 
-fn projected_part_edge_mm(world: &mut BddWorld) -> [f64; 2] {
-    let view = ensure_breakout_base_view(world);
-    let segs = world
+fn point_outside_rect(pt: [i16; 2], b: [i16; 4]) -> bool {
+    pt[0] < b[0] || pt[0] > b[0] + b[2] || pt[1] < b[1] || pt[1] > b[1] + b[3]
+}
+
+fn view_segment_midpoints(world: &BddWorld, view: String) -> Vec<[f64; 2]> {
+    world
         .client()
         .expect("wire client")
         .drawing_views()
         .curves(&oblikovati_api::wire::ViewCurvesArgs { view })
         .ok()
         .and_then(|r| r.segments)
-        .unwrap_or_default();
+        .unwrap_or_default()
+        .into_iter()
+        .map(|s| [(s.ax + s.bx) * 0.5, (s.ay + s.by) * 0.5])
+        .collect()
+}
+
+fn projected_part_edge_mm(world: &mut BddWorld) -> [f64; 2] {
+    let view = ensure_breakout_base_view(world);
+    let mids = view_segment_midpoints(world, view);
     let dlg = world
         .query_widgets()
         .ok()
         .and_then(|n| crate::steps::drawing::helpers::find_bounds(&n, |w| w.role == "dialog"));
-    let clear = segs.iter().find(|s| {
-        let pt = sheet_mm_to_screen_live(world, [(s.ax + s.bx) * 0.5, (s.ay + s.by) * 0.5]);
-        dlg.is_none_or(|b| {
-            pt[0] < b[0] || pt[0] > b[0] + b[2] || pt[1] < b[1] || pt[1] > b[1] + b[3]
-        })
-    });
-    clear.or_else(|| segs.first()).map_or_else(
-        || base_center_mm(world),
-        |s| [(s.ax + s.bx) * 0.5, (s.ay + s.by) * 0.5],
-    )
+    mids.iter()
+        .copied()
+        .find(|&m| dlg.is_none_or(|b| point_outside_rect(sheet_mm_to_screen_live(world, m), b)))
+        .or_else(|| mids.first().copied())
+        .unwrap_or_else(|| base_center_mm(world))
 }
 
 fn ok_button_is_enabled(world: &BddWorld) -> bool {
