@@ -113,49 +113,59 @@ fn planned_spline_cv_tangent(
     Some((adj_cv, adj, new_adj))
 }
 
-/// Minimum Euclidean distance from control vertex `cv` to either endpoint of the line.
+/// Minimum Euclidean distance from control vertex `cv` to either line endpoint,
+/// bounded by `COARSE_SOLVER_TOL` (`None` when disconnected).
 fn cv_distance_to_line_ends(
     recipe: &SpatialSketchRecipe,
     cv: SketchEntityId,
     line_ends: [SketchEntityId; 2],
-) -> f64 {
-    if line_ends.contains(&cv) {
-        return 0.0;
-    }
-    let Some(cv_pos) = get_pt(recipe, cv) else {
-        return f64::INFINITY;
-    };
+) -> Option<f64> {
+    let cv_pos = get_pt(recipe, cv)?;
     line_ends
         .into_iter()
         .filter_map(|end| get_pt(recipe, end))
         .map(|end_pos| dist3(cv_pos, end_pos))
-        .fold(f64::INFINITY, f64::min)
+        .filter(|&d| d <= COARSE_SOLVER_TOL)
+        .reduce(f64::min)
 }
 
-/// End control vertex the line connects to and its neighbour. Picks whichever spline end CV
-/// is closer to the line endpoints (exact entity-ID match has distance 0), so multi-pass
-/// solves do not flip joints when an intermediate pass shifts the endpoint past `1e-6`.
+fn closest_connected_joint(
+    recipe: &SpatialSketchRecipe,
+    line_ends: [SketchEntityId; 2],
+    first_pair: (SketchEntityId, SketchEntityId),
+    last_pair: (SketchEntityId, SketchEntityId),
+) -> Option<(SketchEntityId, SketchEntityId)> {
+    match (
+        cv_distance_to_line_ends(recipe, first_pair.0, line_ends),
+        cv_distance_to_line_ends(recipe, last_pair.0, line_ends),
+    ) {
+        (Some(f), Some(l)) if l < f => Some(last_pair),
+        (Some(_), _) => Some(first_pair),
+        (None, Some(_)) => Some(last_pair),
+        (None, None) => None,
+    }
+}
+
+/// End control vertex the line connects to and its neighbour. Prefers exact
+/// `SketchEntityId` membership over bounded (`COARSE_SOLVER_TOL`) coordinate proximity.
 pub(crate) fn spline_joint_cvs(
     recipe: &SpatialSketchRecipe,
     spline_id: SketchEntityId,
     line_ends: [SketchEntityId; 2],
 ) -> Option<(SketchEntityId, SketchEntityId)> {
-    let cvs = &recipe
-        .splines
-        .iter()
-        .find(|s| s.id == spline_id)?
-        .control_vertices;
+    let sp = recipe.splines.iter().find(|s| s.id == spline_id)?;
+    let cvs = &sp.control_vertices;
     if cvs.len() < 2 {
         return None;
     }
-    let (first, last) = (cvs[0], cvs[cvs.len() - 1]);
-    let last_dist = cv_distance_to_line_ends(recipe, last, line_ends);
-    let first_dist = cv_distance_to_line_ends(recipe, first, line_ends);
-    if last_dist < first_dist {
-        Some((last, cvs[cvs.len() - 2]))
-    } else {
-        Some((first, cvs[1]))
+    let (first_pair, last_pair) = ((cvs[0], cvs[1]), (cvs[cvs.len() - 1], cvs[cvs.len() - 2]));
+    if line_ends.contains(&last_pair.0) {
+        return Some(last_pair);
     }
+    if line_ends.contains(&first_pair.0) {
+        return Some(first_pair);
+    }
+    closest_connected_joint(recipe, line_ends, first_pair, last_pair)
 }
 
 fn solve_coincident_pass(

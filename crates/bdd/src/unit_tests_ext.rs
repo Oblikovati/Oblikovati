@@ -154,24 +154,17 @@ fn bdd_world_widget_helpers_fail_closed_without_process_and_validate_bounds() {
 fn surfacing_start_tool_binds_supported_curve_commands_and_leaves_stubs_unbound() {
     use crate::step_bindings::evaluate_step_bindings;
     let tmp = tempfile::tempdir().unwrap();
-    let supported = write_start_feature(
-        tmp.path(),
-        "supported.feature",
-        &["New CV Curve", "New Edit Point Curve"],
-    );
-    let unbound = write_start_feature(
-        tmp.path(),
-        "unbound.feature",
-        &["New Sketch Curve", "Check Model", "Horizon", "Markup"],
-    );
-    let ok = evaluate_step_bindings(&[supported]).unwrap();
+    let ok_tools = ["New CV Curve", "New Edit Point Curve"];
+    let un_tools = ["New Sketch Curve", "Check Model", "Horizon", "Markup"];
+    let ok = evaluate_step_bindings(&[write_start_feature(tmp.path(), "ok.feature", &ok_tools)])
+        .unwrap();
+    let un = evaluate_step_bindings(&[write_start_feature(tmp.path(), "un.feature", &un_tools)])
+        .unwrap();
     assert_eq!(
         (ok.step_count, ok.bound_steps, ok.ambiguous_steps),
-        (2, 2, 0),
-        "{ok:?}"
+        (2, 2, 0)
     );
-    let un = evaluate_step_bindings(&[unbound]).unwrap();
-    assert_eq!((un.step_count, un.bound_steps), (4, 0), "{un:?}");
+    assert_eq!((un.step_count, un.bound_steps), (4, 0));
 }
 
 fn write_start_feature(dir: &std::path::Path, name: &str, tools: &[&str]) -> std::path::PathBuf {
@@ -185,28 +178,31 @@ fn write_start_feature(dir: &std::path::Path, name: &str, tools: &[&str]) -> std
 }
 
 #[test]
-fn select_command_id_resolves_multi_word_phrases_without_repl_fallback() {
+fn select_command_id_requires_exact_match_and_rejects_fuzzy_single_hits() {
     use crate::steps::advanced_surfacing::shared::select_command_id;
-    use oblikovati_api::wire::CommandInfo;
     let hits = vec![
-        CommandInfo {
-            id: "Surface.CenterPivot".into(),
-            display_name: "Center Pivot".into(),
-            alias: "CENTERPIVOT".into(),
-            ..CommandInfo::default()
-        },
-        CommandInfo {
-            id: "Surface.CurveFillet".into(),
-            display_name: "Curve Fillet".into(),
-            alias: "CURVEFILLET".into(),
-            ..CommandInfo::default()
-        },
+        cmd_info("Surface.CenterPivot", "Center Pivot", "CENTERPIVOT"),
+        cmd_info("Surface.CurveFillet", "Curve Fillet", "CURVEFILLET"),
     ];
     assert_eq!(
         select_command_id("Center Pivot", &hits).unwrap(),
         "Surface.CenterPivot"
     );
+    assert_eq!(
+        select_command_id("CURVEFILLET", &hits).unwrap(),
+        "Surface.CurveFillet"
+    );
     assert!(select_command_id("Unknown Multi Word", &hits).is_err());
+    assert!(select_command_id("Pivot", &hits[..1]).is_err());
+}
+
+fn cmd_info(id: &str, display_name: &str, alias: &str) -> oblikovati_api::wire::CommandInfo {
+    oblikovati_api::wire::CommandInfo {
+        id: id.into(),
+        display_name: display_name.into(),
+        alias: alias.into(),
+        ..oblikovati_api::wire::CommandInfo::default()
+    }
 }
 
 /// Shared dialog steps pick the drawing or assembly behavior from the live active

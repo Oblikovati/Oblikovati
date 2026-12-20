@@ -280,22 +280,10 @@ impl DrawingDimensionDefinition {
     /// assert!(!dim.format(&DrawingDimensionStyle::default()).primary_text.is_empty());
     /// ```
     pub fn format(&self, style: &DrawingDimensionStyle) -> FormattedDrawingDimension {
-        let inspection_shape = self.effective_inspection_shape();
-        if self.hide_dimension_value {
-            return self.format_hidden(inspection_shape);
+        let mut out = self.format_body(None, style);
+        if !self.hide_dimension_value {
+            out.primary_text = self.apply_text_template(out.primary_text);
         }
-        let prec = self.effective_precision(style);
-        let nominal_val = self.model_value_in_style_units(style);
-        let ctx = super::dimension_tolerance::ToleranceFormatCtx {
-            nominal: self.format_nominal(style, nominal_val, prec),
-            nominal_val,
-            prec,
-            tol_prec: self.tolerance_precision.min(8) as usize,
-            style,
-            inspection_shape,
-        };
-        let mut out = self.apply_tolerance(ctx);
-        out.primary_text = self.apply_text_template(out.primary_text);
         out
     }
 
@@ -308,29 +296,68 @@ impl DrawingDimensionDefinition {
     /// assert_eq!(dim.format_wire_text("horizontal", &DrawingDimensionStyle::default()), "10.00");
     /// ```
     pub fn format_wire_text(&self, type_str: &str, style: &DrawingDimensionStyle) -> String {
-        if self.override_displayed_value && !self.displayed_value_override.is_empty() {
-            return self.displayed_value_override.clone();
+        if self.hide_dimension_value {
+            return self
+                .format_hidden(self.effective_inspection_shape())
+                .primary_text;
         }
-        let base = self.wire_base_text(type_str, style);
-        if self.dual_unit && !self.hide_dimension_value && type_str != "angular" {
-            format!("{base} [{:.3} in]", self.model_value_mm / 25.4)
-        } else {
-            base
+        let mut core = self.wire_core_text(type_str, style);
+        if self.dual_unit && type_str != "angular" {
+            core.push_str(&format!(" [{:.3} in]", self.model_value_mm / 25.4));
         }
+        self.apply_text_template(core)
     }
 
-    fn wire_base_text(&self, type_str: &str, style: &DrawingDimensionStyle) -> String {
-        if type_str == "angular" && !self.hide_dimension_value {
-            return self.apply_text_template(format!("{:.2}°", self.value_deg));
+    fn format_body(
+        &self,
+        type_str: Option<&str>,
+        style: &DrawingDimensionStyle,
+    ) -> FormattedDrawingDimension {
+        let inspection_shape = self.effective_inspection_shape();
+        if self.hide_dimension_value {
+            return self.format_hidden(inspection_shape);
         }
-        let formatted = self.format(style);
+        let prec = self.effective_precision(style);
+        let nominal_val = self.model_value_in_style_units(style);
+        let ctx = super::dimension_tolerance::ToleranceFormatCtx {
+            nominal: self.format_nominal(style, nominal_val, prec, self.is_diameter(type_str)),
+            nominal_val,
+            prec,
+            tol_prec: self.tolerance_precision.min(8) as usize,
+            style,
+            inspection_shape,
+        };
+        self.apply_tolerance(ctx)
+    }
+
+    fn wire_core_text(&self, type_str: &str, style: &DrawingDimensionStyle) -> String {
+        if type_str == "angular" {
+            return self
+                .effective_override()
+                .map(str::to_owned)
+                .unwrap_or_else(|| format!("{:.2}°", self.value_deg));
+        }
+        let formatted = self.format_body(Some(type_str), style);
         if self.tolerance_method == DrawingToleranceMethod::LimitsStacked
             && let (Some(up), Some(lo)) = (&formatted.stacked_upper, &formatted.stacked_lower)
         {
-            let sym = if type_str == "diameter" { "Ø" } else { "" };
-            return self.apply_text_template(format!("{sym}{up} / {lo}"));
+            let sym = if self.is_diameter(Some(type_str)) {
+                "Ø"
+            } else {
+                ""
+            };
+            return format!("{sym}{up} / {lo}");
         }
         formatted.primary_text
+    }
+
+    fn is_diameter(&self, type_str: Option<&str>) -> bool {
+        type_str == Some("diameter") || self.wire_type.as_deref() == Some("diameter")
+    }
+
+    fn effective_override(&self) -> Option<&str> {
+        let text = self.displayed_value_override.trim();
+        (self.override_displayed_value && !text.is_empty()).then_some(text)
     }
 
     fn effective_inspection_shape(&self) -> DrawingInspectionShape {
@@ -366,21 +393,20 @@ impl DrawingDimensionDefinition {
         style: &DrawingDimensionStyle,
         nominal_val: f64,
         prec: usize,
+        is_diameter: bool,
     ) -> String {
         let suffix = style.unit_string_suffix();
-        let symbol = if self.wire_type.as_deref() == Some("diameter") {
+        let symbol = if is_diameter {
             "Ø"
         } else if self.kind == DrawingDimensionKind::Radius {
             "R"
         } else {
             ""
         };
-        let base_num =
-            if self.override_displayed_value && !self.displayed_value_override.trim().is_empty() {
-                self.displayed_value_override.trim().to_string()
-            } else {
-                format!("{nominal_val:.prec$}")
-            };
+        let base_num = self
+            .effective_override()
+            .map(str::to_owned)
+            .unwrap_or_else(|| format!("{nominal_val:.prec$}"));
         format!("{symbol}{}{base_num}{suffix}", style.prefix)
     }
 }

@@ -27,7 +27,7 @@ pub(super) fn to_dim_info(
         view_name: dim.view_name.clone(),
         value_mm: dim.model_value_mm,
         value_deg: dim.value_deg,
-        text: format_dim_text(dim, kind_str, &style),
+        text: dim.format_wire_text(kind_str, &style),
         curve_count: dim_curve_count(kind_str),
         retrieved: dim.retrieved_from.is_some(),
         retrieved_from: dim.retrieved_from.clone().unwrap_or_default(),
@@ -39,17 +39,6 @@ pub(super) fn to_dim_info(
 
 pub(super) fn format_angular_deg(value_deg: f64) -> String {
     format!("{value_deg:.2}°")
-}
-
-fn format_dim_text(
-    dim: &DrawingDimensionDefinition,
-    kind_str: &str,
-    style: &crate::model::DrawingDimensionStyle,
-) -> String {
-    if kind_str == "angular" && !dim.override_displayed_value && !dim.hide_dimension_value {
-        return format_angular_deg(dim.value_deg);
-    }
-    dim.format(style).primary_text
 }
 
 fn dim_curve_count(kind_str: &str) -> i64 {
@@ -66,6 +55,7 @@ fn populate_dim_style_fields(info: &mut DrawingDimensionInfo, dim: &DrawingDimen
     info.suffix = suffix.into();
     info.override_text = dim.displayed_value_override.clone();
     info.hide_value = dim.hide_dimension_value;
+    info.dual_unit = dim.dual_unit;
     info.tolerance = tolerance_dto(dim);
     info.inspection = inspection_dto(dim);
 }

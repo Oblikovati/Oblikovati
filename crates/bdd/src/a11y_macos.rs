@@ -49,19 +49,29 @@ static id copy_ax_bounds(AXUIElementRef el) {
     return result;
 }
 
-static void walk_ax(AXUIElementRef el, int depth, NSMutableArray *out) {
-    if (el == NULL || depth > 12) return;
+static NSString *copy_ax_role(AXUIElementRef el) {
     NSString *role = copy_ax_string(el, kAXRoleAttribute);
     NSString *sub = copy_ax_string(el, kAXSubroleAttribute);
     if ([sub isEqualToString:@"AXDialog"] || [sub isEqualToString:@"AXApplicationStatus"] ||
         [sub isEqualToString:@"AXOutlineRow"] || [sub isEqualToString:@"AXTabButton"]) {
-        role = sub;
+        return sub;
     }
+    return role;
+}
+
+static NSString *copy_ax_name(AXUIElementRef el, NSString *role) {
     NSString *name = copy_ax_string(el, kAXTitleAttribute);
     if (name.length == 0) name = copy_ax_string(el, kAXDescriptionAttribute);
     if (name.length == 0 && ([role isEqualToString:@"AXStaticText"] || [role isEqualToString:@"AXApplicationStatus"])) {
         name = copy_ax_string(el, kAXValueAttribute);
     }
+    return name;
+}
+
+static void walk_ax(AXUIElementRef el, int depth, NSMutableArray *out) {
+    if (el == NULL || depth > 12) return;
+    NSString *role = copy_ax_role(el);
+    NSString *name = copy_ax_name(el, role);
     id en_obj = copy_ax_attr(el, kAXEnabledAttribute);
     BOOL enabled = [en_obj respondsToSelector:@selector(boolValue)] ? [en_obj boolValue] : YES;
     BOOL checked = NO;

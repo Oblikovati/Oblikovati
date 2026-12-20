@@ -385,6 +385,9 @@ fn apply_text_style(dim: &mut DrawingDimensionDefinition, args: &SetDimensionTex
     if let Some(hide) = args.hide_value.as_deref().copied() {
         dim.hide_dimension_value = hide;
     }
+    if let Some(dual) = args.dual_unit.as_deref().copied() {
+        dim.dual_unit = dual;
+    }
 }
 
 fn edit_dimension(

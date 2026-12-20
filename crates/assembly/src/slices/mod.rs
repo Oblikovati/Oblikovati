@@ -296,6 +296,15 @@ const PLACE_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     id: "component",
     title: "Component",
     fields: &[
+        FieldBlueprint::text("component_path", "Component File", "", true),
+        FieldBlueprint::toggle("grounded", "Grounded at Origin", false),
+    ],
+}];
+
+const PLACE_BY_DEF_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
+    id: "component",
+    title: "Component",
+    fields: &[
         FieldBlueprint::selector("target", "Placement", SelectorKind::AnyEntity, 1, Some(1)),
         FieldBlueprint::toggle("grounded", "Grounded at Origin", false),
     ],
@@ -346,7 +355,7 @@ const PLACE_SPEC: AssemblySliceSpec = AssemblySliceSpec {
         options: &["GROUND", "DONE"],
         default_chord: Some("Shift+P"),
         button_style: LARGE_ICON_BUTTON,
-        min_picks: 1,
+        min_picks: 0,
         wire_endpoints: &[
             WireEndpoint::host_command(METHOD_ASSEMBLY_PLACE, "Place a component occurrence"),
             WireEndpoint::host_command(METHOD_ASSEMBLY_OCCURRENCES, "List assembly occurrences"),
@@ -382,7 +391,7 @@ const PLACE_BY_DEF_SPEC: AssemblySliceSpec = AssemblySliceSpec {
             ),
         ],
     },
-    sections: PLACE_SECTIONS,
+    sections: PLACE_BY_DEF_SECTIONS,
     primary_quantity_id: None,
 };
 
