@@ -83,6 +83,18 @@ pub(super) fn type_part_text(world: &mut BddWorld, text: &str) {
         .unwrap_or_else(|e| panic!("type_text({text:?}) failed: {e}"));
 }
 
+/// Focus an accessible input widget, clear its existing text (`Ctrl+A`, `BackSpace`), and type `text`.
+pub(super) fn replace_part_field_text(world: &mut BddWorld, label: &str, text: &str) {
+    click_part_widget(world, label);
+    let ctrl = crate::named_key_keysym("ctrl").expect("ctrl keysym");
+    let key_a = crate::named_key_keysym("a").expect("a keysym");
+    world
+        .key_combo(&[ctrl], key_a)
+        .unwrap_or_else(|e| panic!("select all in {label:?} failed: {e}"));
+    tap_part_key(world, "BackSpace");
+    type_part_text(world, text);
+}
+
 /// Locate an accessible widget via live AccessKit AT-SPI and left-click it.
 pub(super) fn click_part_widget(world: &mut BddWorld, label: &str) {
     ensure_live_part(world);

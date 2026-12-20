@@ -255,6 +255,19 @@ fn draw_radio_choice(
     }
 }
 
+fn push_choice_event(
+    id: &str,
+    opt: &str,
+    selected: &mut String,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    *selected = opt.to_owned();
+    events.push(PropertyPanelEvent::FieldChanged {
+        field_id: id.to_owned(),
+        value: PanelValue::Choice(opt.to_owned()),
+    });
+}
+
 fn draw_radio_option(
     ui: &Ui,
     id: &str,
@@ -268,20 +281,11 @@ fn draw_radio_option(
     }
     let is_selected = selected == opt;
     let clicked = ui.radio_button_bool(format!("{opt}##rad-{id}-{idx}"), is_selected);
-    let checked = is_selected || clicked;
-    crate::accessibility::record_last_item_checked(
-        ui,
-        crate::GuiAccessibleRole::Button,
-        opt,
-        true,
-        Some(checked),
-    );
+    let checked = Some(is_selected || clicked);
+    let role = crate::GuiAccessibleRole::RadioButton;
+    crate::accessibility::record_last_item_checked(ui, role, opt, true, checked);
     if clicked {
-        *selected = opt.to_owned();
-        events.push(PropertyPanelEvent::FieldChanged {
-            field_id: id.to_owned(),
-            value: PanelValue::Choice(opt.to_owned()),
-        });
+        push_choice_event(id, opt, selected, events);
     }
 }
 
@@ -298,11 +302,7 @@ fn draw_combo_choice(
     let changed = ui.combo_simple_string(format!("{label}##cmb-{id}"), &mut current, options);
     crate::accessibility::record_last_item(ui, crate::GuiAccessibleRole::ListItem, label, true);
     if changed && let Some(chosen) = options.get(current) {
-        *selected = chosen.clone();
-        events.push(PropertyPanelEvent::FieldChanged {
-            field_id: id.to_owned(),
-            value: PanelValue::Choice(chosen.clone()),
-        });
+        push_choice_event(id, chosen, selected, events);
     }
 }
 

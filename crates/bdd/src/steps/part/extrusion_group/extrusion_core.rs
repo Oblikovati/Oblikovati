@@ -5,9 +5,10 @@ use crate::{
     steps::part::shared::{
         assert_model_healthy, assert_model_tree_counts, assert_panel_closed,
         assert_widget_disabled, assert_widget_enabled, assert_widget_visible, cancel_part_panel,
-        click_part_widget, ensure_live_part, ensure_live_sketch_rect, ensure_live_solid_box,
-        first_body_edge_lengths_mm, open_part_fixture, open_part_panel, select_first_body_face,
-        tap_part_key, type_part_text, undo_part_wire, verify_live_viewport,
+        click_part_viewport_center, click_part_widget, ensure_live_part, ensure_live_sketch_rect,
+        ensure_live_solid_box, first_body_edge_lengths_mm, open_part_fixture, open_part_panel,
+        replace_part_field_text, select_first_body_face, tap_part_key, undo_part_wire,
+        verify_live_viewport,
     },
     world::BddWorld,
 };
@@ -57,18 +58,18 @@ fn then_waiting_extrusion_shows_default_preview(world: &mut BddWorld) {
 #[given("Default direction with a selected profile")]
 fn given_selected_rectangle_preview(world: &mut BddWorld) {
     let _ = ensure_live_sketch_rect(world);
+    open_part_panel(world, "Part.Extrude", "Extrude");
+    click_part_viewport_center(world);
 }
 
 #[when("Distance A is replaced with 0")]
 fn when_replace_with_zero(world: &mut BddWorld) {
-    click_part_widget(world, "Distance");
-    type_part_text(world, "0");
+    replace_part_field_text(world, "Distance", "0");
 }
 
 #[when("the value is replaced with 8")]
 fn when_replace_with_eight(world: &mut BddWorld) {
-    click_part_widget(world, "Distance");
-    type_part_text(world, "8");
+    replace_part_field_text(world, "Distance", "8");
 }
 
 #[then("a red error indicator appears and OK is disabled")]
