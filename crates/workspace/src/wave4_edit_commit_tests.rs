@@ -4,6 +4,12 @@
 use crate::{Workspace, WorkspaceHost, workspace_tool_commit::build_edit_args};
 use oblikovati_api::{
     client::Caller,
+    types::{
+        WORK_AXIS_TWO_POINTS, WORK_PLANE_LINE_AND_POINT, WORK_PLANE_NORMAL_TO_CURVE,
+        WORK_PLANE_PLANE_AND_POINT, WORK_PLANE_THREE_POINTS, WORK_PLANE_TWO_LINES,
+        WORK_POINT_ON_POINT, WORK_POINT_POSITION, WORK_REF_CENTER, WORK_REF_X_AXIS,
+        WORK_REF_XY_PLANE, WORK_REF_XZ_PLANE, WORK_REF_Y_AXIS, WORK_REF_Z_AXIS,
+    },
     wire::{METHOD_DOCUMENTS_CREATE, METHOD_FEATURES_ADD, featureargs},
 };
 use oblikovati_command_core::{
@@ -225,4 +231,139 @@ fn mesh_scalar_iterations_not_shadowed_by_hydrated_solid() {
         PanelValue::Expression("0".into()),
     );
     assert_eq!(find_toggle(&spec, "solid"), Some(false));
+}
+
+fn assert_selector_roundtrip(
+    ws: &mut Workspace<MemoryDocumentFiles>,
+    id: FeatureId,
+    field: &str,
+    vals: Vec<String>,
+) {
+    let doc_id = ws.active_document_id().unwrap();
+    ws.edit_feature_in_repl(doc_id, id).unwrap();
+    ws.commit_active_tool(false).unwrap();
+    let _ = commit_field_edit(ws, id, field, PanelValue::Selection(vals));
+}
+
+#[test]
+fn sculpt_selector_and_unchanged_edits_succeed() {
+    let (mut ws, mut guids) = new_part_ws("SculptSel");
+    let bx = json!({ "sizeX": "6 cm", "sizeY": "6 cm", "sizeZ": "6 cm" });
+    let _ = add_feature(&mut ws, &mut guids, featureargs::KIND_FREEFORM_BOX, bx);
+    let pl = json!({ "sizeX": "12 cm", "sizeY": "12 cm" });
+    let p1 = add_feature(&mut ws, &mut guids, featureargs::KIND_FREEFORM_PLANE, pl);
+    let op = json!({ "operation": "Fill" });
+    let sc = add_feature(&mut ws, &mut guids, featureargs::KIND_SCULPT, op);
+    assert_selector_roundtrip(&mut ws, sc, "surfaces", vec![format!("body:{}", p1.raw())]);
+}
+
+#[test]
+fn delete_body_selector_and_unchanged_edits_succeed() {
+    let (mut ws, mut guids) = new_part_ws("DeleteBodySel");
+    let bx = json!({ "sizeX": "6 cm", "sizeY": "6 cm", "sizeZ": "6 cm" });
+    let _ = add_feature(
+        &mut ws,
+        &mut guids,
+        featureargs::KIND_FREEFORM_BOX,
+        bx.clone(),
+    );
+    let b2 = add_feature(&mut ws, &mut guids, featureargs::KIND_FREEFORM_BOX, bx);
+    let res = call_part(
+        &mut ws,
+        &mut guids,
+        "body.delete",
+        json!({ "bodyIndex": 0 }),
+    );
+    let db = FeatureId::new(res["id"].as_u64().unwrap()).unwrap();
+    assert_selector_roundtrip(&mut ws, db, "bodies", vec![format!("body:{}", b2.raw())]);
+}
+
+fn datum_point(
+    ws: &mut Workspace<MemoryDocumentFiles>,
+    guids: &mut EditGuids,
+    at: [f64; 3],
+) -> String {
+    let kind = WORK_POINT_POSITION.0.as_ref();
+    let args = json!({ "kind": kind, "at": at });
+    let res = call_part(ws, guids, "workPoints.create", args);
+    format!("point/{}", res["index"].as_u64().unwrap())
+}
+
+fn check_datum(
+    ws: &mut Workspace<MemoryDocumentFiles>,
+    guids: &mut EditGuids,
+    spec: (&str, &str, Value, &str, Vec<String>),
+) {
+    let (method, kind, refs, field, vals) = spec;
+    let res = call_part(ws, guids, method, json!({ "kind": kind, "refs": refs }));
+    let id = FeatureId::new(res["index"].as_u64().unwrap()).unwrap();
+    assert_selector_roundtrip(ws, id, field, vals);
+}
+
+fn setup_datum_points(name: &str) -> (Workspace<MemoryDocumentFiles>, EditGuids, [String; 3]) {
+    let (mut ws, mut guids) = new_part_ws(name);
+    let r1 = datum_point(&mut ws, &mut guids, [1.0, 0.0, 0.0]);
+    let r2 = datum_point(&mut ws, &mut guids, [0.0, 1.0, 0.0]);
+    let r3 = datum_point(&mut ws, &mut guids, [0.0, 0.0, 1.0]);
+    (ws, guids, [r1, r2, r3])
+}
+
+fn check_plane_datum(
+    ws: &mut Workspace<MemoryDocumentFiles>,
+    guids: &mut EditGuids,
+    kind: &str,
+    refs: Value,
+    edit: (&str, Vec<String>),
+) {
+    let args = json!({ "kind": kind, "refs": refs });
+    let res = call_part(ws, guids, "workPlanes.create", args);
+    let id = FeatureId::new(res["index"].as_u64().unwrap()).unwrap();
+    assert_selector_roundtrip(ws, id, edit.0, edit.1);
+}
+
+#[test]
+fn work_plane_parallel_and_three_point_selector_edits() {
+    let (mut ws, mut guids, [r1, r2, r3]) = setup_datum_points("WorkPlaneDatumsA");
+    let (c, xy, xz) = (WORK_REF_CENTER, WORK_REF_XY_PLANE, WORK_REF_XZ_PLANE);
+    let k1 = WORK_PLANE_PLANE_AND_POINT.0.as_ref();
+    let k2 = WORK_PLANE_THREE_POINTS.0.as_ref();
+    let p_edit = ("base_plane", vec![xz.into()]);
+    let t_edit = ("points", vec![c.into(), r2.clone(), r3]);
+    check_plane_datum(&mut ws, &mut guids, k1, json!([xy, r1]), p_edit);
+    check_plane_datum(&mut ws, &mut guids, k2, json!([c, r1, r2]), t_edit);
+}
+
+#[test]
+fn work_plane_axis_datum_selector_edits() {
+    let (mut ws, mut guids, [_, r2, _]) = setup_datum_points("WorkPlaneDatumsB");
+    let (x, y, z) = (WORK_REF_X_AXIS, WORK_REF_Y_AXIS, WORK_REF_Z_AXIS);
+    let k3 = WORK_PLANE_LINE_AND_POINT.0.as_ref();
+    let k4 = WORK_PLANE_NORMAL_TO_CURVE.0.as_ref();
+    let k5 = WORK_PLANE_TWO_LINES.0.as_ref();
+    let e3 = ("axis", vec![y.into()]);
+    let e4 = ("axis", vec![z.into()]);
+    let e5 = ("axes", vec![y.into(), z.into()]);
+    check_plane_datum(&mut ws, &mut guids, k3, json!([x, r2]), e3);
+    check_plane_datum(&mut ws, &mut guids, k4, json!([x, r2]), e4);
+    check_plane_datum(&mut ws, &mut guids, k5, json!([x, y]), e5);
+}
+
+#[test]
+fn work_axis_and_point_datum_slices_support_selector_edits() {
+    let (mut ws, mut guids, [r1, _, r3]) = setup_datum_points("WorkAxisPointDatums");
+    let (c, ka, kp) = (
+        WORK_REF_CENTER,
+        WORK_AXIS_TWO_POINTS.0.as_ref(),
+        WORK_POINT_ON_POINT.0.as_ref(),
+    );
+    let ax = (
+        "workAxes.create",
+        ka,
+        json!([c, r1]),
+        "points",
+        vec![c.into(), r3.clone()],
+    );
+    let pt = ("workPoints.create", kp, json!([r1]), "reference", vec![r3]);
+    check_datum(&mut ws, &mut guids, ax);
+    check_datum(&mut ws, &mut guids, pt);
 }

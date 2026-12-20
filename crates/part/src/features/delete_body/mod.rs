@@ -10,7 +10,10 @@ use crate::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             panel_map, sel_val,
         },
-        wire_helpers::{json_u64, resolve_body_key, scalar_int, wire_err},
+        wire_helpers::{
+            dto::{json_selector_str, resolve_body_selector},
+            json_u64, resolve_body_key, scalar_int, wire_err,
+        },
     },
 };
 use oblikovati_api::{
@@ -115,7 +118,7 @@ fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<Feature
 fn apply_edit(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
-    _def: &PartFeatureDefinition,
+    def: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let args = req
@@ -123,11 +126,36 @@ fn apply_edit(
         .0
         .as_ref()
         .filter(|v| !v.is_null())
-        .ok_or_else(|| wire_err("edit deleteBody", "args with bodyIndex or bodyKey"))?;
+        .ok_or_else(|| wire_err("edit deleteBody", "args with bodyIndex, bodies, or bodyKey"))?;
     if let Some(idx) = json_u64(args, "bodyIndex") {
         return wire_delete(doc, eval, idx as i64);
     }
-    let key = resolve_body_key(doc, eval, args)?;
+    if args.get("bodies").is_none()
+        && args.get("bodyKey").is_none()
+        && args.get("bodyFeature").is_none()
+        && args.get("scope").is_some()
+    {
+        return Ok(def.clone());
+    }
+    let key = resolve_delete_body_key(doc, eval, def, args)?;
     let updated = DeleteBodyDefinition::new(key).map_err(|e| wire_err("edit deleteBody", e))?;
     Ok(PartFeatureDefinition::DeleteBody(updated))
+}
+
+fn resolve_delete_body_key(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    def: &PartFeatureDefinition,
+    args: &serde_json::Value,
+) -> Result<Vec<u8>, DomainError> {
+    if let Some(sel) = json_selector_str(args, "bodies")? {
+        if let PartFeatureDefinition::DeleteBody(d) = def
+            && sel.trim() == format!("body:{}", d.source().0)
+        {
+            return Ok(d.key().to_vec());
+        }
+        let evaluated = eval.evaluate(doc)?;
+        return resolve_body_selector(&evaluated, sel, "bodies");
+    }
+    resolve_body_key(doc, eval, args)
 }

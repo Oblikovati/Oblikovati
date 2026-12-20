@@ -61,6 +61,46 @@ pub(crate) fn body_key_in_evaluated(
         .map_err(|e| wire_err(field, e))
 }
 
+/// Resolve a panel body selector (`"body:<id>"`, 0-based index, or hex/base64 reference key).
+pub(crate) fn resolve_body_selector(
+    evaluated: &EvaluatedPart,
+    raw: &str,
+    field: &str,
+) -> Result<Vec<u8>, DomainError> {
+    let trimmed = raw.trim();
+    if let Some(id) = trimmed
+        .strip_prefix("body:")
+        .and_then(|s| s.parse::<u64>().ok())
+    {
+        return evaluated
+            .body_reference_key(crate::feature::FeatureId(id))
+            .or_else(|_| body_key_in_evaluated(evaluated, id as i64, field));
+    }
+    if let Ok(idx) = trimmed.parse::<i64>() {
+        return body_key_in_evaluated(evaluated, idx, field);
+    }
+    decode_wire_ref(trimmed, field)
+}
+
+/// Extract a single selector string from a JSON string or 1-element string array.
+pub(crate) fn json_selector_str<'a>(
+    v: &'a Value,
+    field: &str,
+) -> Result<Option<&'a str>, DomainError> {
+    let Some(raw) = v.get(field).filter(|x| !x.is_null()) else {
+        return Ok(None);
+    };
+    if let Some(s) = raw.as_str() {
+        return Ok(Some(s));
+    }
+    if let Some([item]) = raw.as_array().map(Vec::as_slice)
+        && let Some(s) = item.as_str()
+    {
+        return Ok(Some(s));
+    }
+    Err(wire_err(field, format!("selector string, got {raw}")))
+}
+
 /// Resolve the first solid body key (or first body key) in `evaluated`.
 pub(crate) fn primary_solid_body_key(
     evaluated: &EvaluatedPart,
