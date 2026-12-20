@@ -168,3 +168,42 @@ fn include_reply(
     host_cmd(fx, context, METHOD_SKETCH3_D_INCLUDE, &raw)
         .unwrap_or_else(|e| panic!("sketch3d.include({reference:?}) failed: {e}"))
 }
+
+#[test]
+fn sketch3d_intersection_pairs_all_first_and_second_set_refs() {
+    let mut fx = fixture_with_sketch();
+    let reply = fx.cmd(
+        METHOD_SKETCH3_D_ADD_SURFACE_CURVE,
+        json!({"sketchIndex": 0, "kind": "intersection", "faceRefs": ["xy", "xz"], "workRefs": ["yz"]}),
+    );
+    assert_eq!(reply["healthy"], true);
+    assert_eq!(
+        fx.sketches.spatial_sketches()[0]
+            .intersection_curves()
+            .len(),
+        2
+    );
+}
+
+#[test]
+fn sketch3d_silhouette_checks_all_face_refs_for_named_body() {
+    let mut fx = fixture_with_sketch();
+    let mut bodies = box_body();
+    bodies.push(("SecondBody".into(), bodies[0].1.clone()));
+    let req = serde_json::to_vec(&json!({
+        "sketchIndex": 0, "kind": "silhouette", "faceRefs": ["face:0", "SecondBody"], "viewDir": [0.0, 0.0, 1.0]
+    }))
+    .expect("encode");
+    let reply = host_cmd(
+        &mut fx,
+        (&bodies, &[]),
+        METHOD_SKETCH3_D_ADD_SURFACE_CURVE,
+        &req,
+    )
+    .expect("silhouette with multi-ref body");
+    assert_eq!(reply["healthy"], true);
+    assert_eq!(
+        fx.sketches.spatial_sketches()[0].silhouette_curves()[0].body_name,
+        "SecondBody"
+    );
+}

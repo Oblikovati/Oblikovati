@@ -35,7 +35,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.open_sketch_panel(kind, ToolLaunchMode::Create);
             return Ok(true);
         }
-        if let Some(kind) = oblikovati_gui::Sketch3DPanelKind::from_command_id(command_id) {
+        if let Some(kind) = self.resolve_sketch3d_panel_kind(command_id) {
             self.open_sketch3d_panel(kind, ToolLaunchMode::Create);
             return Ok(true);
         }

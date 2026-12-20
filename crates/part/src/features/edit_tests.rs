@@ -38,7 +38,7 @@ use oblikovati_foundation::DocumentId;
 use serde_json::json;
 use std::collections::BTreeSet;
 
-fn doc_with_box() -> (
+pub(super) fn doc_with_box() -> (
     PartDocument,
     PartEvaluationService,
     crate::feature::FeatureId,
@@ -415,7 +415,7 @@ fn feature_get_reports_non_empty_health_error_when_feature_fails_evaluation() {
     );
 }
 
-fn xy(z: f64) -> SketchPlane {
+pub(super) fn xy(z: f64) -> SketchPlane {
     SketchPlane::new(
         [0.0, 0.0, z],
         [1.0, 0.0, 0.0],
@@ -445,7 +445,7 @@ fn rect(base: u64, x0: f64, y0: f64, w: f64, h: f64) -> Sketch2D {
     Sketch2D::from_recipe(&serde_json::from_value(raw).unwrap()).unwrap()
 }
 
-fn circle(base: u64, radius: f64) -> Sketch2D {
+pub(super) fn circle(base: u64, radius: f64) -> Sketch2D {
     let raw = json!({
         "version": 5,
         "points": [{"id": base + 1, "position": [0.0, 0.0]}],

@@ -12,8 +12,9 @@ use oblikovati_api::{
     },
     wire::{AddSketch3DEntityArgs, AddSketch3DSurfaceCurveArgs},
 };
-use oblikovati_command_core::PropertyPanelSpec;
-use oblikovati_gui::Sketch3DPanelKind;
+use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
+use oblikovati_gui::{Sketch3DPanelKind, Sketch3DTriadAxis};
+use oblikovati_viewport::ViewportModifiers;
 use std::collections::BTreeMap;
 
 pub(super) struct Sketch3DPicks<'a> {
@@ -240,26 +241,36 @@ pub(super) fn build_surface_curve_requests(
     picks: &Sketch3DPicks<'_>,
 ) -> Result<Vec<AddSketch3DSurfaceCurveArgs>, String> {
     match kind {
-        Sketch3DPanelKind::IntersectionCurve => Ok(vec![build_intersection_args(sid, picks)?]),
+        Sketch3DPanelKind::IntersectionCurve => build_intersection_requests(sid, picks),
         Sketch3DPanelKind::SilhouetteCurve => Ok(vec![build_silhouette_args(sid, picks)?]),
         Sketch3DPanelKind::ProjectToSurface => build_project_surface_requests(sid, spec, picks),
         _ => Ok(vec![build_on_face_args(sid, picks)?]),
     }
 }
 
-fn build_intersection_args(
+fn build_intersection_requests(
     sid: i64,
     picks: &Sketch3DPicks<'_>,
-) -> Result<AddSketch3DSurfaceCurveArgs, String> {
+) -> Result<Vec<AddSketch3DSurfaceCurveArgs>, String> {
     let first = required_selector_refs(picks, "firstSet", "Intersection Curve")?;
     let second = required_selector_refs(picks, "secondSet", "Intersection Curve")?;
-    Ok(AddSketch3DSurfaceCurveArgs {
+    let mut out = Vec::with_capacity(first.len() * second.len());
+    for a in &first {
+        for b in &second {
+            out.push(intersection_pair_args(sid, a, b));
+        }
+    }
+    Ok(out)
+}
+
+fn intersection_pair_args(sid: i64, first: &str, second: &str) -> AddSketch3DSurfaceCurveArgs {
+    AddSketch3DSurfaceCurveArgs {
         sketch_index: sid,
         kind: "intersection".into(),
-        face_refs: Some(first),
-        work_refs: Some(second),
+        face_refs: Some(vec![first.to_owned()]),
+        work_refs: Some(vec![second.to_owned()]),
         ..Default::default()
-    })
+    }
 }
 
 fn build_silhouette_args(
@@ -267,13 +278,51 @@ fn build_silhouette_args(
     picks: &Sketch3DPicks<'_>,
 ) -> Result<AddSketch3DSurfaceCurveArgs, String> {
     let faces = required_selector_refs(picks, "faces", "Silhouette Curve")?;
+    let view_dir = silhouette_direction_from_picks(picks)?;
     Ok(AddSketch3DSurfaceCurveArgs {
         sketch_index: sid,
         kind: "silhouette".into(),
         face_refs: Some(faces),
-        view_dir: Some(vec![0.0, 0.0, 1.0]),
+        view_dir: Some(view_dir.to_vec()),
         ..Default::default()
     })
+}
+
+fn silhouette_direction_from_picks(picks: &Sketch3DPicks<'_>) -> Result<[f64; 3], String> {
+    let Some((pt, raw)) = picks.for_selector("direction").last() else {
+        return Err(
+            "Silhouette Curve: selector \"direction\" is empty (expected >= 1 direction pick)"
+                .into(),
+        );
+    };
+    if let Some(dir) = named_direction_vec(raw) {
+        return Ok(dir);
+    }
+    let len_sq = pt[0] * pt[0] + pt[1] * pt[1] + pt[2] * pt[2];
+    if pt.iter().all(|v| v.is_finite()) && len_sq > 1e-12 {
+        return Ok(*pt);
+    }
+    Err(format!(
+        "Silhouette Curve direction: unrecognized pick {raw:?} (expected x|y|z, origin/axis/<x|y|z>, xy|xz|yz, or a nonzero vector)"
+    ))
+}
+
+fn named_direction_vec(raw: &str) -> Option<[f64; 3]> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "x" | "+x" | "x axis" | "origin/axis/x" | "yz" | "yz plane" | "origin/plane/yz" => {
+            Some([1.0, 0.0, 0.0])
+        }
+        "-x" => Some([-1.0, 0.0, 0.0]),
+        "y" | "+y" | "y axis" | "origin/axis/y" | "xz" | "xz plane" | "origin/plane/xz" => {
+            Some([0.0, 1.0, 0.0])
+        }
+        "-y" => Some([0.0, -1.0, 0.0]),
+        "z" | "+z" | "z axis" | "origin/axis/z" | "xy" | "xy plane" | "origin/plane/xy" => {
+            Some([0.0, 0.0, 1.0])
+        }
+        "-z" => Some([0.0, 0.0, -1.0]),
+        _ => None,
+    }
 }
 
 fn build_project_surface_requests(
@@ -284,24 +333,44 @@ fn build_project_surface_requests(
     let faces = required_selector_refs(picks, "faces", "Project to Surface")?;
     let curve_ids =
         picked_entity_ids(picks.for_selector("curves"), "Project to Surface curves", 1)?;
-    let mode = match spec_choice(spec, "output", "Project Along Vector").as_str() {
+    let mode = projection_mode_str(spec);
+    let mut out = Vec::with_capacity(curve_ids.len() * faces.len());
+    for source_entity_id in curve_ids {
+        for face in &faces {
+            out.push(project_surface_request(sid, face, source_entity_id, mode));
+        }
+    }
+    Ok(out)
+}
+
+fn projection_mode_str(spec: &PropertyPanelSpec) -> &'static str {
+    match spec_choice(spec, "output", "Project Along Vector").as_str() {
         "Project to Closest Point" => "closestPoint",
         "Wrap to Surface" => "wrap",
         _ => "alongVector",
-    };
-    Ok(curve_ids
-        .into_iter()
-        .map(|source_entity_id| AddSketch3DSurfaceCurveArgs {
-            sketch_index: sid,
-            kind: "projectToSurface".into(),
-            face_refs: Some(faces.clone()),
-            source_entity_id,
-            projection_type: mode.into(),
-            project_direction: Some(vec![0.0, 0.0, -1.0]),
-            wrap_plane_ref: "xy".into(),
-            ..Default::default()
-        })
-        .collect())
+    }
+}
+
+fn project_surface_request(
+    sid: i64,
+    face: &str,
+    source_entity_id: u64,
+    mode: &str,
+) -> AddSketch3DSurfaceCurveArgs {
+    AddSketch3DSurfaceCurveArgs {
+        sketch_index: sid,
+        kind: "projectToSurface".into(),
+        face_refs: Some(vec![face.to_owned()]),
+        source_entity_id,
+        projection_type: mode.into(),
+        project_direction: (mode == "alongVector").then(|| vec![0.0, 0.0, -1.0]),
+        wrap_plane_ref: if mode == "wrap" {
+            face.to_owned()
+        } else {
+            String::new()
+        },
+        ..Default::default()
+    }
 }
 
 fn build_on_face_args(
@@ -356,4 +425,70 @@ pub(super) fn parse_entity_id(raw: &str) -> Result<u64, String> {
         .trim_start_matches("occ:")
         .parse::<u64>()
         .map_err(|_| format!("3D sketch entity: expected numeric id, got {trimmed:?}"))
+}
+
+pub(super) fn pos_f64<T: Into<f64> + Copy>(p: [T; 2]) -> [f64; 2] {
+    [p[0].into(), p[1].into()]
+}
+
+pub(super) fn in_central_3d_viewport(pos: [f64; 2]) -> bool {
+    (260.0..=980.0).contains(&pos[0]) && (120.0..=740.0).contains(&pos[1])
+}
+
+pub(super) fn screen_to_world_3d(pos: [f64; 2]) -> [f64; 3] {
+    [(pos[0] - 620.0) * 0.05, (430.0 - pos[1]) * 0.05, 0.0]
+}
+
+pub(super) fn triad_axis_for_modifiers(mods: ViewportModifiers) -> Sketch3DTriadAxis {
+    match (mods.control, mods.alt) {
+        (true, true) => Sketch3DTriadAxis::Xy,
+        (true, false) => Sketch3DTriadAxis::Z,
+        (false, true) => Sketch3DTriadAxis::Y,
+        (false, false) => Sketch3DTriadAxis::X,
+    }
+}
+
+#[derive(Clone, Debug)]
+pub(super) struct SelectorSlot {
+    pub(super) id: String,
+    pub(super) min_count: usize,
+    pub(super) max_count: Option<usize>,
+    pub(super) selected_count: usize,
+}
+
+impl SelectorSlot {
+    pub(super) fn has_room(&self) -> bool {
+        self.max_count.is_none_or(|m| self.selected_count < m)
+    }
+
+    pub(super) fn is_unsatisfied(&self) -> bool {
+        self.selected_count < self.min_count
+    }
+}
+
+pub(super) fn selector_slots(spec: &PropertyPanelSpec) -> Vec<SelectorSlot> {
+    spec.sections
+        .iter()
+        .flat_map(|s| &s.controls)
+        .filter_map(selector_slot_from_control)
+        .collect()
+}
+
+fn selector_slot_from_control(control: &PanelControlSpec) -> Option<SelectorSlot> {
+    let PanelControlSpec::Selector {
+        id,
+        min_count,
+        max_count,
+        selected_count,
+        ..
+    } = control
+    else {
+        return None;
+    };
+    Some(SelectorSlot {
+        id: id.clone(),
+        min_count: *min_count,
+        max_count: *max_count,
+        selected_count: *selected_count,
+    })
 }

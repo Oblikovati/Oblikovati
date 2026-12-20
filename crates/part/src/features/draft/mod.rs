@@ -46,7 +46,7 @@ const FIELDS: &[FieldBlueprint] = &[
         min_count: 1,
         max_count: None,
     },
-    FieldBlueprint::Quantity {
+    FieldBlueprint::PositiveQuantity {
         id: "angle",
         label: "Draft Angle",
         dimension: Dimension::Angle,
@@ -85,7 +85,7 @@ pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(ModifySliceConfig {
     button_style: LARGE_ICON_BUTTON,
     sections: SECTIONS,
     primary_quantity_id: Some("angle"),
-    require_positive_primary: false,
+    require_positive_primary: true,
     hydrate_edit,
     scalars,
     apply_edit,

@@ -120,6 +120,7 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     part_panel: oblikovati_gui::PartPanelInteraction,
     sketch3d_panels: oblikovati_gui::Sketch3DPanelInteraction,
     sketch_panels: oblikovati_gui::SketchPanelInteraction,
+    sketch3d_selector_explicit: bool,
     last_drawing_click: Option<([i32; 2], std::time::Instant)>,
     accessible_widgets: Vec<oblikovati_gui::GuiAccessibleWidget>,
     producer_digest: express_producer::SharedProducerDigest,
@@ -188,6 +189,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             part_panel: oblikovati_gui::PartPanelInteraction::default(),
             sketch3d_panels: oblikovati_gui::Sketch3DPanelInteraction::default(),
             sketch_panels: oblikovati_gui::SketchPanelInteraction::default(),
+            sketch3d_selector_explicit: false,
             last_drawing_click: None,
             accessible_widgets: Vec::new(),
             producer_digest,
@@ -253,6 +255,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.sketch3d_panels.cancel();
         drop(self.sketch_panels.cancel());
         drop(self.shell.sketch_panels_mut().cancel());
+        self.sketch3d_selector_explicit = false;
         if escape_repl {
             drop(self.workspace.escape_command_line());
         }

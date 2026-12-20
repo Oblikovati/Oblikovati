@@ -303,12 +303,11 @@ fn scalars(def: &PartFeatureDefinition, params: &ParameterSheet) -> Vec<FeatureS
     let PartFeatureDefinition::SketchSweep(d) = def else {
         return Vec::new();
     };
-    vec![scalar(
-        0,
-        "Twist",
-        "deg",
-        angle_deg_or_zero(d.recipe().twist, params),
-    )]
+    let r = d.recipe();
+    vec![
+        scalar(0, "Twist", "deg", angle_deg_or_zero(r.twist, params)),
+        scalar(1, "Taper", "deg", angle_deg_or_zero(r.taper, params)),
+    ]
 }
 
 fn apply_edit(

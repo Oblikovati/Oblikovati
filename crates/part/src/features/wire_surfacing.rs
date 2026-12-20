@@ -13,10 +13,9 @@ use crate::{
     },
     features::{
         wire_ext::{
-            body_key_and_topo, decode_hex_key, decode_json, encode_json, parse_tolerance_mm,
-            work_surfaces_snapshot,
+            body_key_and_topo, decode_json, encode_json, parse_tolerance_mm, work_surfaces_snapshot,
         },
-        wire_helpers::wire_err,
+        wire_helpers::{decode_hex_bytes, wire_err},
         wire_plane_ref::{ResolvedPlaneRef, resolve_origin_or_work_plane},
         wire_surfacing_cv::parse_cv_sculpt_args,
         wire_surfacing_refs::finalize_with_refs,
@@ -244,7 +243,7 @@ fn build_symmetry_stitch_def(
     body_key: Vec<u8>,
     mirrored_hex: &str,
 ) -> Result<StitchDefinition, DomainError> {
-    let mirrored_key = decode_hex_key(mirrored_hex)?;
+    let mirrored_key = decode_hex_bytes("reference key", mirrored_hex)?;
     let tol_opt =
         (!args.stitch_tolerance.trim().is_empty()).then_some(args.stitch_tolerance.as_str());
     let recipe = StitchRecipe {
@@ -265,7 +264,7 @@ fn resolve_mirror_source_key(
     active: &SymmetryState,
 ) -> Result<Vec<u8>, DomainError> {
     if let Some(key) = explicit_mirror_key(args, active) {
-        return decode_hex_key(key);
+        return decode_hex_bytes("reference key", key);
     }
     first_live_body_key(doc, eval)
 }

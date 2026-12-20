@@ -3,8 +3,8 @@
 
 use crate::features::spec::{FieldBlueprint, InitialPanelValues, PartSliceSpec, build_panel};
 use oblikovati_command_core::{
-    CommandToken, InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolPick,
-    ToolStepOutcome, collect_selected_tags,
+    CommandToken, InteractiveTool, PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode,
+    ToolPick, ToolStepOutcome, collect_selected_tags,
 };
 use oblikovati_foundation::{Diagnostic, Dimension, Quantity, Severity};
 use oblikovati_parameters::ParameterSheet;
@@ -163,9 +163,22 @@ impl PartInteractiveTool {
         positive_field: bool,
     ) -> Option<String> {
         let val = self.values.get(id)?;
+        let (dim, require_positive) = self.effective_quantity_rule(id, expected, positive_field);
+        validate_quantity_value(id, val, dim, &self.parameters, require_positive)
+    }
+
+    fn effective_quantity_rule(
+        &self,
+        id: &str,
+        declared_dim: Dimension,
+        positive_field: bool,
+    ) -> (Dimension, bool) {
+        if self.spec.meta.command_id == "Modify.DirectEdit" && id == "value" {
+            return direct_edit_value_rule(&self.values);
+        }
         let require_positive = positive_field
             || (self.spec.primary_quantity_id == Some(id) && self.spec.require_positive_primary);
-        validate_quantity_value(id, val, expected, &self.parameters, require_positive)
+        (declared_dim, require_positive)
     }
 
     fn enter_rejection(&self) -> Option<String> {
@@ -195,6 +208,9 @@ impl InteractiveTool for PartInteractiveTool {
 
     fn panel_spec(&self) -> PropertyPanelSpec {
         let mut panel = build_panel(self.spec, self.mode, &self.values);
+        if self.spec.meta.command_id == "Modify.DirectEdit" {
+            apply_direct_edit_dimension(&mut panel, &self.values);
+        }
         for reason in self
             .all_fields()
             .filter_map(|f| self.field_quantity_error(f))
@@ -327,15 +343,30 @@ fn value_matches_field(field: FieldBlueprint, value: &PanelValue) -> bool {
     }
 }
 
-pub(crate) fn format_quantity_expr(qty: Quantity) -> String {
-    match qty.dimension {
-        Dimension::Length => format!("{} cm", qty.value),
-        Dimension::Angle => format!("{} rad", qty.value),
-        Dimension::Area => format!("{} cm^2", qty.value),
-        Dimension::Volume => format!("{} cm^3", qty.value),
-        Dimension::Mass => format!("{} kg", qty.value),
-        Dimension::Time => format!("{} s", qty.value),
-        Dimension::Unitless | Dimension::Boolean | Dimension::Text => qty.value.to_string(),
+fn direct_edit_value_rule(values: &BTreeMap<String, PanelValue>) -> (Dimension, bool) {
+    let mode = match values.get("mode") {
+        Some(PanelValue::Choice(choice)) => choice.as_str(),
+        _ => "Scale",
+    };
+    match mode {
+        "Move" | "Size" => (Dimension::Length, false),
+        "Rotate" => (Dimension::Angle, false),
+        "Delete" => (Dimension::Unitless, false),
+        _ => (Dimension::Unitless, true),
+    }
+}
+
+fn apply_direct_edit_dimension(
+    panel: &mut PropertyPanelSpec,
+    values: &BTreeMap<String, PanelValue>,
+) {
+    let (dim, _) = direct_edit_value_rule(values);
+    for control in panel.sections.iter_mut().flat_map(|s| &mut s.controls) {
+        if let PanelControlSpec::QuantityInput { id, dimension, .. } = control
+            && id == "value"
+        {
+            *dimension = dim;
+        }
     }
 }
 
