@@ -2,7 +2,7 @@
 //! Pure wire-payload builders for [`super::sketch3d_panels_commit`] (#4303).
 
 use super::assembly_panels_helpers::{
-    parse_numeric_id, spec_choice, spec_qty_expr, spec_scalar_cm, spec_scalar_raw, spec_text,
+    spec_choice, spec_qty_expr, spec_scalar_cm, spec_scalar_raw, spec_text,
     spec_toggle,
 };
 use oblikovati_api::{
@@ -314,5 +314,9 @@ pub(super) fn parse_entity_id(raw: &str) -> Result<u64, String> {
         .trim_start_matches("line:")
         .trim_start_matches("vertex:")
         .trim_start_matches("spline:");
-    parse_numeric_id(trimmed, "3D sketch entity")
+    trimmed
+        .trim_start_matches("doc:")
+        .trim_start_matches("occ:")
+        .parse::<u64>()
+        .map_err(|_| format!("3D sketch entity: expected numeric id, got {trimmed:?}"))
 }
