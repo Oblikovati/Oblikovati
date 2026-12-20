@@ -291,35 +291,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
             self.shell.update_property_panel(spec);
         }
+        self.record_panel_field_result(res);
+    }
+
+    fn record_panel_field_result(&mut self, res: oblikovati_api::wire::CommandLineResult) {
         if !res.error.is_empty() {
             self.status_message = res.error.clone();
-            self.shell
-                .property_panel_mut()
-                .push_diagnostic(Diagnostic::new(Severity::Error, "panel.field", res.error));
+            let diag = Diagnostic::new(Severity::Error, "panel.field", res.error);
+            self.shell.property_panel_mut().push_diagnostic(diag);
         } else if !res.prompt.is_empty() {
             self.status_message = res.prompt;
         }
-    }
-
-    fn apply_sliceless_assembly_field_change(
-        &mut self,
-        field_id: &str,
-        value: &oblikovati_command_core::PanelValue,
-    ) -> bool {
-        if self.assembly_viewport.active_panel().is_none()
-            || self.workspace.repl().active_tool().is_some()
-        {
-            return false;
-        }
-        if self
-            .shell
-            .property_panel_mut()
-            .edit_field(field_id, value.clone())
-            .is_none()
-        {
-            self.status_message = format!("unknown assembly panel field {field_id:?}");
-        }
-        true
     }
 
     fn commit_panel_tool(&mut self, keep_open: bool) {

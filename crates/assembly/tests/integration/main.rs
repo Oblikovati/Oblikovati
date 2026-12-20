@@ -5,6 +5,7 @@
 #![allow(unused_crate_dependencies)]
 
 mod codec_express_roundtrip;
+mod replace_slice_tests;
 
 use oblikovati_api::{
     types::Matrix,
