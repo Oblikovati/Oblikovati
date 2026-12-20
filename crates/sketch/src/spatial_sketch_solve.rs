@@ -4,8 +4,8 @@
 use std::collections::BTreeSet;
 
 use super::{
-    SpatialSketchDimensionKind, SpatialSketchRecipe, align_segment_colinear_to_line,
-    align_segment_parallel_to_axis, align_segment_parallel_to_line,
+    SpatialSketchCoincident, SpatialSketchDimensionKind, SpatialSketchRecipe,
+    align_segment_colinear_to_line, align_segment_parallel_to_axis, align_segment_parallel_to_line,
     align_segment_perpendicular_to_line, align_spline_cv_tangent_to_line,
     connected_lines_shared_vertex, project_point_onto_supporting_line, resize_arc_to_radius,
     resize_segment_to_length, rotate_connected_endpoint_to_angle,
@@ -106,81 +106,91 @@ fn planned_spline_cv_tangent(
     curve_id: SketchEntityId,
 ) -> Option<(SketchEntityId, [f64; 3], [f64; 3])> {
     let (line_ends, la, lb) = line_pts(recipe, curve_id)?;
-    let (end_cv, adj_cv) = spline_joint_cvs(recipe, spline_id, line_ends)?;
+    let (end_cv, adj_cv) = spline_joint_cvs(recipe, spline_id, curve_id, line_ends)?;
     let (shared, adj) = (get_pt(recipe, end_cv)?, get_pt(recipe, adj_cv)?);
     let line_dir = [lb[0] - la[0], lb[1] - la[1], lb[2] - la[2]];
     let new_adj = align_spline_cv_tangent_to_line(shared, adj, line_dir).ok()?;
     Some((adj_cv, adj, new_adj))
 }
 
-/// Minimum Euclidean distance from control vertex `cv` to either line endpoint,
-/// bounded by `COARSE_SOLVER_TOL` (`None` when disconnected).
-fn cv_distance_to_line_ends(
+fn is_point_on_line(
     recipe: &SpatialSketchRecipe,
-    cv: SketchEntityId,
-    line_ends: [SketchEntityId; 2],
-) -> Option<f64> {
-    let cv_pos = get_pt(recipe, cv)?;
-    line_ends
-        .into_iter()
-        .filter_map(|end| get_pt(recipe, end))
-        .map(|end_pos| dist3(cv_pos, end_pos))
-        .filter(|&d| d <= COARSE_SOLVER_TOL)
-        .reduce(f64::min)
+    point: SketchEntityId,
+    line_id: SketchEntityId,
+) -> bool {
+    recipe
+        .constraints
+        .iter()
+        .any(|c| c.external_sketch.is_none() && c.point == point && c.curve == line_id)
 }
 
-fn closest_connected_joint(
+fn point_coincident_neighbor(
     recipe: &SpatialSketchRecipe,
-    line_ends: [SketchEntityId; 2],
-    first_pair: (SketchEntityId, SketchEntityId),
-    last_pair: (SketchEntityId, SketchEntityId),
-) -> Option<(SketchEntityId, SketchEntityId)> {
-    match (
-        cv_distance_to_line_ends(recipe, first_pair.0, line_ends),
-        cv_distance_to_line_ends(recipe, last_pair.0, line_ends),
-    ) {
-        (Some(f), Some(l)) if l < f => Some(last_pair),
-        (Some(_), _) => Some(first_pair),
-        (None, Some(_)) => Some(last_pair),
-        (None, None) => None,
+    c: &SpatialSketchCoincident,
+    point: SketchEntityId,
+) -> Option<SketchEntityId> {
+    if c.external_sketch.is_some() || get_pt(recipe, c.curve).is_none() {
+        return None;
+    }
+    (c.point == point)
+        .then_some(c.curve)
+        .or_else(|| (c.curve == point).then_some(c.point))
+}
+
+fn enqueue_coincident_neighbors(
+    recipe: &SpatialSketchRecipe,
+    cur: SketchEntityId,
+    visited: &mut BTreeSet<SketchEntityId>,
+    queue: &mut Vec<SketchEntityId>,
+) {
+    for c in &recipe.constraints {
+        let Some(next) = point_coincident_neighbor(recipe, c, cur) else {
+            continue;
+        };
+        if visited.insert(next) {
+            queue.push(next);
+        }
     }
 }
 
 fn is_coincident_with_line_end(
     recipe: &SpatialSketchRecipe,
     cv: SketchEntityId,
+    line_id: SketchEntityId,
     line_ends: [SketchEntityId; 2],
 ) -> bool {
-    recipe.constraints.iter().any(|c| {
-        c.external_sketch.is_none()
-            && ((c.point == cv && line_ends.contains(&c.curve))
-                || (c.curve == cv && line_ends.contains(&c.point)))
-    })
+    let mut visited = BTreeSet::from([cv]);
+    let mut queue = vec![cv];
+    while let Some(cur) = queue.pop() {
+        if line_ends.contains(&cur) || is_point_on_line(recipe, cur, line_id) {
+            return true;
+        }
+        enqueue_coincident_neighbors(recipe, cur, &mut visited, &mut queue);
+    }
+    false
 }
 
 fn explicit_spline_joint(
     recipe: &SpatialSketchRecipe,
+    line_id: SketchEntityId,
     line_ends: [SketchEntityId; 2],
-    first_pair: (SketchEntityId, SketchEntityId),
-    last_pair: (SketchEntityId, SketchEntityId),
+    pairs: [(SketchEntityId, SketchEntityId); 2],
 ) -> Option<(SketchEntityId, SketchEntityId)> {
-    let pairs = [last_pair, first_pair];
+    if let Some(exact) = pairs.into_iter().find(|(cv, _)| line_ends.contains(cv)) {
+        return Some(exact);
+    }
     pairs
         .into_iter()
-        .find(|(cv, _)| line_ends.contains(cv))
-        .or_else(|| {
-            pairs
-                .into_iter()
-                .find(|(cv, _)| is_coincident_with_line_end(recipe, *cv, line_ends))
-        })
+        .find(|(cv, _)| is_coincident_with_line_end(recipe, *cv, line_id, line_ends))
 }
 
-/// End control vertex the line connects to and its neighbour. Prefers exact
-/// `SketchEntityId` membership and explicit `SpatialSketchCoincident` links
-/// over bounded (`COARSE_SOLVER_TOL`) coordinate proximity.
+/// End control vertex the line connects to and its neighbour, resolved strictly
+/// via exact `SketchEntityId` membership, transitive `SpatialSketchCoincident`
+/// point junctions, or point-on-line constraints on `line_id`.
 pub(crate) fn spline_joint_cvs(
     recipe: &SpatialSketchRecipe,
     spline_id: SketchEntityId,
+    line_id: SketchEntityId,
     line_ends: [SketchEntityId; 2],
 ) -> Option<(SketchEntityId, SketchEntityId)> {
     let sp = recipe.splines.iter().find(|s| s.id == spline_id)?;
@@ -188,9 +198,8 @@ pub(crate) fn spline_joint_cvs(
     if cvs.len() < 2 {
         return None;
     }
-    let (first_pair, last_pair) = ((cvs[0], cvs[1]), (cvs[cvs.len() - 1], cvs[cvs.len() - 2]));
-    explicit_spline_joint(recipe, line_ends, first_pair, last_pair)
-        .or_else(|| closest_connected_joint(recipe, line_ends, first_pair, last_pair))
+    let pairs = [(cvs[cvs.len() - 1], cvs[cvs.len() - 2]), (cvs[0], cvs[1])];
+    explicit_spline_joint(recipe, line_id, line_ends, pairs)
 }
 
 fn solve_coincident_pass(
