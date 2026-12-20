@@ -189,7 +189,7 @@ impl<D: Document> DocumentSession<D> {
     }
 
     pub fn is_dirty(&self) -> bool {
-        self.saved_generation != Some(self.history.generation())
+        self.saved_generation.unwrap_or(0) != self.history.generation()
     }
 
     pub fn requires_update(&self) -> bool {

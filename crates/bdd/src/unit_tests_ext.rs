@@ -234,32 +234,46 @@ fn named_key_keysym_maps_super_cmd_command_and_meta_to_super_l() {
     }
 }
 
-#[cfg(unix)]
+fn loopback_tcp_io() -> crate::driver_transport::TransportIo {
+    use std::io::BufReader;
+    use std::net::{TcpListener, TcpStream};
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
+    let writer = TcpStream::connect(listener.local_addr().unwrap()).expect("connect loopback");
+    let (peer, _) = listener.accept().expect("accept loopback");
+    crate::driver_transport::TransportIo::Tcp {
+        writer,
+        reader: BufReader::new(peer),
+    }
+}
+
+fn spawn_stdin_blocking_process() -> (crate::driver::AppProcess, std::process::ChildStdin) {
+    use crate::driver::{AppProcess, LaunchMode};
+    use std::process::{Command, Stdio};
+    let prog = if cfg!(windows) { "more" } else { "cat" };
+    let mut child = Command::new(prog)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    let stdin = child.stdin.take().unwrap();
+    let proc = AppProcess::from_io(
+        LaunchMode::LiveWindowTcp,
+        child,
+        loopback_tcp_io(),
+        None,
+        None,
+    );
+    (proc, stdin)
+}
+
 #[test]
 fn app_process_has_exited_and_wait_for_exit_track_child_lifecycle() {
-    use crate::driver::{AppProcess, LaunchMode};
-    use crate::driver_transport::TransportIo;
-    use std::io::BufReader;
-    use std::process::{Command, Stdio};
     use std::time::Duration;
 
-    let mut child = Command::new("sh")
-        .args(["-c", "sleep 0.15"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .expect("spawn short-lived shell child");
-    let writer = child.stdin.take().unwrap();
-    let reader = BufReader::new(child.stdout.take().unwrap());
-    let io = TransportIo::Stdio { writer, reader };
-    let mut proc = AppProcess::from_io(LaunchMode::WireStdio, child, io, None, None);
-
+    let (mut proc, stdin) = spawn_stdin_blocking_process();
     assert!(!proc.has_exited().unwrap());
-    assert!(
-        proc.wait_for_exit(Duration::from_millis(10))
-            .unwrap()
-            .is_none()
-    );
+    assert!(proc.wait_for_exit(Duration::ZERO).unwrap().is_none());
+    drop(stdin);
     let status = proc.wait_for_exit(Duration::from_secs(2)).unwrap();
     assert!(status.is_some_and(|s| s.success()));
     assert!(proc.has_exited().unwrap());

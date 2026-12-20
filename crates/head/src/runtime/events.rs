@@ -33,11 +33,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_route_sketch3d_pointer_event(event)
     }
 
-    fn handle_close_requested(&mut self) {
+    pub(super) fn handle_close_requested(&mut self) {
         if self.has_unsaved_documents() {
             let msg = "Save changes to open documents before closing";
             self.status_message = msg.to_owned();
             self.workspace.set_status_text(msg);
+            self.shell.request_application_close();
             return;
         }
         self.exit_requested = true;
@@ -356,25 +357,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn record_field_edit_feedback(&mut self, error: String, prompt: String) {
-        if !error.is_empty() {
-            self.status_message.clone_from(&error);
-            let already_reported = self
-                .shell
-                .property_panel()
-                .active_spec()
-                .is_some_and(|spec| {
-                    spec.diagnostics
-                        .iter()
-                        .any(|d| d.severity == Severity::Error && d.message == error)
-                });
-            if !already_reported {
-                self.shell
-                    .property_panel_mut()
-                    .push_diagnostic(Diagnostic::new(Severity::Error, "panel.field", error));
+        if error.is_empty() {
+            if !prompt.is_empty() {
+                self.status_message = prompt;
             }
-        } else if !prompt.is_empty() {
-            self.status_message = prompt;
+            return;
         }
+        self.status_message.clone_from(&error);
+        if !self.has_panel_error(&error) {
+            self.shell
+                .property_panel_mut()
+                .push_diagnostic(Diagnostic::new(Severity::Error, "panel.field", error));
+        }
+    }
+
+    fn has_panel_error(&self, message: &str) -> bool {
+        self.shell.property_panel().active_spec().is_some_and(|s| {
+            s.diagnostics
+                .iter()
+                .any(|d| d.severity == Severity::Error && d.message == message)
+        })
     }
 
     fn commit_panel_tool(&mut self, keep_open: bool) {

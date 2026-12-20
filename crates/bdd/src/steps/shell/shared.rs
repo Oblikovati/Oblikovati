@@ -287,9 +287,19 @@ pub(crate) fn capture_viewport_frame(world: &mut BddWorld, tag: &str) {
 }
 
 pub(crate) fn assert_no_modal_prompt(world: &mut BddWorld, context: &str) {
+    let (pid, nodes) = query_live_a11y_nodes(world, context)
+        .unwrap_or_else(|| panic!("{context}: application exited unexpectedly"));
+    assert_nodes_have_no_modal_prompt(pid, &nodes, context);
+}
+
+pub(crate) fn assert_no_modal_prompt_while_closing(world: &mut BddWorld, context: &str) {
     let Some((pid, nodes)) = query_live_a11y_nodes(world, context) else {
         return;
     };
+    assert_nodes_have_no_modal_prompt(pid, &nodes, context);
+}
+
+fn assert_nodes_have_no_modal_prompt(pid: u32, nodes: &[crate::a11y::A11yNode], context: &str) {
     assert!(
         !nodes.is_empty(),
         "{context}: empty AT-SPI tree while pid {pid} is still running"

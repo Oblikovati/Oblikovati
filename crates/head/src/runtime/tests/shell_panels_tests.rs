@@ -134,22 +134,20 @@ fn frame_cancelled_shell_panel_restores_ready_and_keeps_panel_closed() {
 fn close_requested_exits_when_clean_and_stays_open_when_dirty() {
     let _guard = lock_gui_runtime();
     let mut clean = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
-    assert!(!clean.has_unsaved_documents());
     clean.push_viewport_event(ViewportEvent::CloseRequested);
     let _ = clean
         .step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0)
         .unwrap();
-    assert!(clean.exit_requested());
+    assert!(clean.exit_requested() && clean.close_prompt().is_none());
     drop(clean);
 
     let mut dirty = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
     author_extruded_part(&mut dirty, "UnsavedPart", "10 mm");
-    assert!(dirty.has_unsaved_documents());
     dirty.push_viewport_event(ViewportEvent::CloseRequested);
     let _ = dirty
         .step_frame([1280, 720], [1.0, 1.0], 1.0 / 60.0)
         .unwrap();
-    assert!(!dirty.exit_requested());
+    assert!(!dirty.exit_requested() && dirty.close_prompt().is_some());
     assert!(dirty.status_message().contains("Save changes"));
 }
 

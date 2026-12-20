@@ -166,9 +166,11 @@ impl GuiFrameEngine {
 pub(super) fn build_workspace_commands(
     active_document: Option<(u64, DocumentType)>,
     open_documents: Vec<DocumentInfo>,
+    document_storage: std::collections::BTreeMap<u64, crate::GuiDocumentStorage>,
 ) -> GuiCommandState {
     let mut commands = GuiCommandState {
         documents: open_documents,
+        document_storage,
         ..GuiCommandState::default()
     };
     if let Some((doc_id, doc_type)) = active_document {

@@ -9,10 +9,18 @@ use oblikovati_api::{
     wire::DocumentInfo,
 };
 use oblikovati_foundation::DocumentKind;
+use oblikovati_gui::GuiDocumentStorage;
 use oblikovati_workspace::DocumentFiles;
+use std::collections::BTreeMap;
+
+type GuiDocumentsSnapshot = (
+    Option<(u64, DocumentType)>,
+    Vec<DocumentInfo>,
+    BTreeMap<u64, GuiDocumentStorage>,
+);
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
-    pub(super) fn active_gui_documents(&self) -> (Option<(u64, DocumentType)>, Vec<DocumentInfo>) {
+    pub(super) fn active_gui_documents(&self) -> GuiDocumentsSnapshot {
         let active_id = self.workspace.active_document_id();
         let active_doc = self
             .workspace
@@ -24,8 +32,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .iter()
             .map(|(&id, doc)| build_gui_doc_info(&self.workspace, id, doc, active_id))
             .collect();
-        (active_doc, open_docs)
+        (
+            active_doc,
+            open_docs,
+            collect_gui_doc_storage(&self.workspace),
+        )
     }
+}
+
+fn collect_gui_doc_storage<F: DocumentFiles>(
+    ws: &oblikovati_workspace::Workspace<F>,
+) -> BTreeMap<u64, GuiDocumentStorage> {
+    ws.documents()
+        .iter()
+        .map(|(&id, doc)| {
+            (
+                id.raw(),
+                GuiDocumentStorage {
+                    path: doc.path().map(|p| p.to_string_lossy().into_owned()),
+                    unsaved_edits: doc.is_dirty(),
+                },
+            )
+        })
+        .collect()
 }
 
 fn build_gui_doc_info<F: DocumentFiles>(

@@ -405,7 +405,7 @@ impl GuiFrameEngine {
             status,
             ctx,
             None,
-            Vec::new(),
+            (Vec::new(), std::collections::BTreeMap::new()),
         )
     }
 
@@ -417,12 +417,15 @@ impl GuiFrameEngine {
         status: Option<&str>,
         ctx: &DeclarativeFrameContext<'_>,
         active_document: Option<(u64, DocumentType)>,
-        open_documents: Vec<DocumentInfo>,
+        (open_documents, document_storage): (
+            Vec<DocumentInfo>,
+            std::collections::BTreeMap<u64, crate::GuiDocumentStorage>,
+        ),
     ) -> Result<GuiFrameOutput, String> {
         let request = GuiFrameRequest {
             extent,
             events: events.to_vec(),
-            commands: build_workspace_commands(active_document, open_documents),
+            commands: build_workspace_commands(active_document, open_documents, document_storage),
             status: status.map(str::to_owned),
             delta_seconds: delta_seconds.clamp(1.0 / 240.0, 0.25),
             framebuffer_scale: sanitize_scale(framebuffer_scale),

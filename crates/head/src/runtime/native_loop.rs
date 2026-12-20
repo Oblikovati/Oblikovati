@@ -262,8 +262,8 @@ fn drain_accessibility_requests(
 pub(super) enum AccessibilityAction {
     Window(ViewportWindowAction),
     Exit,
+    Answer(oblikovati_gui::GuiClosePromptChoice),
     Focus,
-    Ignore,
 }
 
 pub(super) fn classify_accessibility_request(
@@ -278,7 +278,7 @@ pub(super) fn classify_accessibility_request(
             AccessibilityAction::Window(ViewportWindowAction::ToggleMaximize)
         }
         FrameRequest::Click(FrameControl::Close) => AccessibilityAction::Exit,
-        FrameRequest::Click(FrameControl::Answer(_)) => AccessibilityAction::Ignore,
+        FrameRequest::Click(FrameControl::Answer(choice)) => AccessibilityAction::Answer(choice),
         FrameRequest::Focus(_) => AccessibilityAction::Focus,
     }
 }
@@ -291,11 +291,14 @@ fn apply_accessibility_request(
     match classify_accessibility_request(request) {
         AccessibilityAction::Window(action) => view.window_action(action),
         AccessibilityAction::Exit => {
-            desktop.request_exit();
+            desktop.handle_close_requested();
+            Ok(())
+        }
+        AccessibilityAction::Answer(choice) => {
+            desktop.answer_close_prompt(choice);
             Ok(())
         }
         AccessibilityAction::Focus => view.request_accessible_focus(),
-        AccessibilityAction::Ignore => Ok(()),
     }
 }
 

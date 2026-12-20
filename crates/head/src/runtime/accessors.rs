@@ -250,7 +250,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 [width - 46.0, 0.0, width, 32.0],
             ],
             focused: None,
-            prompt: None,
+            prompt: self.close_prompt.clone(),
             ui_nodes: self.collect_ui_nodes(extent),
         }
     }
@@ -309,6 +309,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .documents()
             .values()
             .any(|doc| doc.is_dirty())
+    }
+
+    /// Return the active modal save-changes close prompt snapshot, if one is open.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    /// assert!(rt.close_prompt().is_none());
+    /// ```
+    pub fn close_prompt(&self) -> Option<&oblikovati_gui::GuiClosePrompt> {
+        self.close_prompt.as_ref()
+    }
+
+    /// Answer the active modal save-changes close prompt from accessibility or tests.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut rt = oblikovati_head::runtime::DesktopRuntime::new(oblikovati_workspace::MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    /// rt.answer_close_prompt(oblikovati_gui::GuiClosePromptChoice::Cancel);
+    /// ```
+    pub fn answer_close_prompt(&mut self, choice: oblikovati_gui::GuiClosePromptChoice) {
+        self.shell.answer_close_prompt(choice);
     }
 
     /// Trigger a non-blocking one-shot startup update check when `auto_update_check` is enabled.

@@ -153,6 +153,7 @@ fn fixtures_insert_unsaved_occurrence(world: &mut BddWorld) {
 #[given("the MCAD Software has an open part document with unsaved changes")]
 fn steps_dirty_part(world: &mut BddWorld) {
     ops::create_document(world, "part", "Part1");
+    ops::execute_command(world, "sketch.new2d");
 }
 
 #[given("the MCAD Software has an open saved document with no unsaved changes")]
@@ -183,7 +184,7 @@ fn steps_request_application_close(world: &mut BddWorld) {
 #[then("the MCAD Software closes without a save-changes prompt")]
 fn steps_application_closed_without_prompt(world: &mut BddWorld) {
     let context = "steps_application_closed_without_prompt";
-    ops::assert_no_modal_prompt(world, context);
+    ops::assert_no_modal_prompt_while_closing(world, context);
     wait_for_app_exit(world, context);
 }
 

@@ -2,7 +2,9 @@
 //! Document open/save shell actions and viewport camera synchronization on [`DesktopRuntime`].
 
 use super::{DesktopRuntime, scene_upload};
-use oblikovati_api::wire::{OpenDocumentArgs, SaveDocumentAsArgs};
+use oblikovati_api::wire::{
+    ActivateDocumentArgs, CloseDocumentArgs, OpenDocumentArgs, SaveDocumentAsArgs,
+};
 use oblikovati_foundation::DocumentId;
 use oblikovati_gui::GuiShellAction;
 use oblikovati_workspace::{DocumentFiles, WorkspaceDisplaySnapshot};
@@ -40,15 +42,54 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn try_document_shell_action(&mut self, action: &GuiShellAction) -> bool {
         match action {
-            GuiShellAction::OpenDocument(req) => {
-                self.open_document_shell_action(req);
-                true
-            }
-            GuiShellAction::SaveDocumentAs(req) => {
-                self.save_document_as_shell_action(req);
-                true
-            }
-            _ => false,
+            GuiShellAction::OpenDocument(req) => self.open_document_shell_action(req),
+            GuiShellAction::Save => self.save_active_document_shell_action(),
+            GuiShellAction::SaveDocumentAs(req) => self.save_document_as_shell_action(req),
+            GuiShellAction::ActivateDocument(req) => self.activate_document_shell_action(req),
+            GuiShellAction::CloseDocument(req) => self.close_document_shell_action(req),
+            GuiShellAction::Exit => self.exit_requested = true,
+            _ => return false,
+        }
+        true
+    }
+
+    fn save_active_document_shell_action(&mut self) {
+        let Some(doc_id) = self.workspace.active_document_id() else {
+            self.status_message = "Save: no active document".into();
+            return;
+        };
+        match self
+            .workspace
+            .save_document(doc_id, &self.version, &mut self.guids)
+        {
+            Ok(_) => self.status_message = "Saved document".into(),
+            Err(err) => self.status_message = err.to_string(),
+        }
+    }
+
+    fn activate_document_shell_action(&mut self, req: &ActivateDocumentArgs) {
+        let Ok(doc_id) = DocumentId::new(req.id) else {
+            return;
+        };
+        if let Err(err) = self.workspace.set_active_document(doc_id) {
+            self.status_message = err.to_string();
+            return;
+        }
+        if let Err(err) = self.sync_display_from_workspace() {
+            self.status_message = err;
+        }
+    }
+
+    fn close_document_shell_action(&mut self, req: &CloseDocumentArgs) {
+        let Ok(doc_id) = DocumentId::new(req.id) else {
+            return;
+        };
+        if let Err(err) = self.workspace.close_document(doc_id, req.force) {
+            self.status_message = err.to_string();
+            return;
+        }
+        if let Err(err) = self.sync_display_from_workspace() {
+            self.status_message = err;
         }
     }
 

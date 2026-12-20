@@ -127,6 +127,7 @@ pub struct DesktopRuntime<F: DocumentFiles> {
     sketch_panels: oblikovati_gui::SketchPanelInteraction,
     last_drawing_click: Option<([i32; 2], std::time::Instant)>,
     accessible_widgets: Vec<oblikovati_gui::GuiAccessibleWidget>,
+    close_prompt: Option<oblikovati_gui::GuiClosePrompt>,
     producer_digest: express_producer::SharedProducerDigest,
 }
 
@@ -194,6 +195,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             sketch_panels: oblikovati_gui::SketchPanelInteraction::default(),
             last_drawing_click: None,
             accessible_widgets: Vec::new(),
+            close_prompt: None,
             producer_digest,
         }
     }
@@ -368,7 +370,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         gui_events: &[oblikovati_gui::GuiInputEvent],
     ) -> Result<GuiFrameOutput, String> {
         let (ribbon_key, doc_title) = self.active_ribbon_and_title();
-        let (active_doc, open_docs) = self.active_gui_documents();
+        let (active_doc, open_docs, doc_storage) = self.active_gui_documents();
         let ctx = DeclarativeFrameContext {
             document_title: &doc_title,
             ribbon_key: &ribbon_key,
@@ -383,7 +385,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Some(&self.status_message),
             &ctx,
             active_doc,
-            open_docs,
+            (open_docs, doc_storage),
         )
     }
 
@@ -401,6 +403,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.popup_open = output.capture.popup;
         self.accessible_widgets
             .clone_from(&output.accessible_widgets);
+        self.close_prompt.clone_from(&output.close_prompt);
         self.frames_rendered = self.frames_rendered.saturating_add(1);
         for event in &output.declarative_events {
             self.handle_gui_event(event);

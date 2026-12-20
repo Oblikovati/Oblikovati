@@ -24,7 +24,7 @@ fn accessibility_requests_classify_to_window_exit_and_focus_actions() {
         classify_accessibility_request(FrameRequest::Click(FrameControl::Answer(
             GuiClosePromptChoice::Cancel
         ))),
-        AccessibilityAction::Ignore
+        AccessibilityAction::Answer(GuiClosePromptChoice::Cancel)
     );
     assert_eq!(
         classify_accessibility_request(FrameRequest::Focus(FrameControl::Maximize)),
