@@ -206,12 +206,25 @@ fn build_edit_payload(
 ) -> Result<String, WorkspaceError> {
     let baseline = state.edit_feature_tool(doc_id, target_id)?.commit_values();
     let scalars = build_scalar_edits(state, doc_id, spec, values)?;
+    let args = loft_panel_edit_args(&spec.command_id, build_edit_args(spec, values, &baseline));
     encode_json(&EditFeatureArgs {
         id: target_id.raw(),
         scalars: (!scalars.is_empty()).then_some(scalars),
-        args: build_edit_args(spec, values, &baseline),
+        args,
         ..EditFeatureArgs::default()
     })
+}
+
+fn loft_panel_edit_args(command_id: &str, args: JsonValue) -> JsonValue {
+    if command_id != "Create.Loft" {
+        return args;
+    }
+    let mut map = match args.0 {
+        Some(Value::Object(obj)) => obj,
+        _ => Map::new(),
+    };
+    map.insert("panelEdit".into(), Value::Bool(true));
+    JsonValue(Some(Value::Object(map)))
 }
 
 fn commit_part_feature_create(

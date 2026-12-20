@@ -215,10 +215,11 @@ fn apply_edit(
     };
     let mut recipe = d.recipe().clone();
     let args = req.args.0.as_ref();
-    let has_panel = args.is_some_and(|v| v.get("output").is_some());
+    let has_panel = args
+        .is_some_and(|v| json_bool(v, "panelEdit").unwrap_or(false) || v.get("output").is_some());
     let mutated =
         apply_loft_args(&mut recipe, args)? | apply_loft_scalars(&mut recipe, req, has_panel)?;
-    if !mutated {
+    if !mutated && !has_panel {
         return Err(wire_err("edit loft", "loft args or compatible scalar edit"));
     }
     let updated = SketchLoftDefinition::from_recipe(recipe).map_err(loft_err)?;

@@ -6,7 +6,7 @@ use crate::{
     eval::PartEvaluationService,
     feature::{
         part::PartFeatureDefinition,
-        sketch_prism::SketchDirectedCurve,
+        sketch_prism::{PrismBoolean, SketchDirectedCurve},
         sketch_sweep::{SketchSweepDefinition, SketchSweepOrientation, SketchSweepRecipe},
         work_geometry::DatumAngle,
     },
@@ -16,9 +16,11 @@ use crate::{
             expr_val, panel_map, sel_val,
         },
         wire_helpers::{
-            dto::{parse_thin_feature_value, resolve_open_or_closed_profile},
-            first_scalar_f64, json_bool, json_name, json_opt_angle_rad, json_u64, resolve_profile,
-            scalar, scalar_f64_at, wire_err,
+            dto::{
+                parse_thin_feature_value, resolve_open_or_closed_profile, resolve_solid_target_body,
+            },
+            json_bool, json_name, json_opt_angle_rad, json_u64, resolve_profile, scalar,
+            scalar_f64_at, wire_err,
         },
     },
     sketch::SketchEntityId,
@@ -254,10 +256,6 @@ fn sweep_version(surface: bool, has_twist: bool) -> u32 {
     }
 }
 
-fn opt_angle(deg: Option<f64>, label: &str) -> Result<Option<DatumAngle>, DomainError> {
-    opt_angle_rad(deg.map(f64::to_radians), label)
-}
-
 fn opt_angle_rad(rad: Option<f64>, label: &str) -> Result<Option<DatumAngle>, DomainError> {
     rad.map(DatumAngle::constant)
         .transpose()
@@ -270,14 +268,25 @@ fn hydrate_edit(def: &PartFeatureDefinition, params: &ParameterSheet) -> Initial
     };
     let r = d.recipe();
     let orient = sweep_orientation_label(r.orientation);
+    let boolean = sweep_boolean_label(d);
     let prof = format!("sketch:{}", r.profile_sketch.0);
     panel_map([
         ("profile", sel_val(vec![prof])),
         ("path", sel_val(sweep_path_tags(&r.path))),
         ("orientation", PanelValue::Choice(orient.into())),
+        ("boolean", PanelValue::Choice(boolean.into())),
         ("taper", expr_val(angle_deg_or_zero(r.taper, params), "deg")),
         ("twist", expr_val(angle_deg_or_zero(r.twist, params), "deg")),
     ])
+}
+
+fn sweep_boolean_label(def: &SketchSweepDefinition) -> &'static str {
+    match def.boolean_target().map(|(op, _, _)| op) {
+        Some(PrismBoolean::Join) => "Join",
+        Some(PrismBoolean::Cut) => "Cut",
+        Some(PrismBoolean::Intersect) => "Intersect",
+        None => "NewBody",
+    }
 }
 
 fn sweep_orientation_label(orient: SketchSweepOrientation) -> &'static str {
@@ -311,21 +320,164 @@ fn scalars(def: &PartFeatureDefinition, params: &ParameterSheet) -> Vec<FeatureS
 }
 
 fn apply_edit(
-    _doc: &mut PartDocument,
-    _eval: &mut PartEvaluationService,
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     def: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let PartFeatureDefinition::SketchSweep(d) = def else {
         return Err(wire_err("edit sweep", "SketchSweep definition"));
     };
-    let mut recipe = d.recipe().clone();
-    recipe.version = recipe.version.max(4);
-    recipe.twist = opt_angle(Some(first_scalar_f64(req)?), "edit sweep")?;
-    if let Some(taper_deg) = scalar_f64_at(req, 1) {
-        recipe.taper = opt_angle(Some(taper_deg), "edit sweep taper")?;
+    let args = req.args.0.as_ref();
+    let orient_arg = args
+        .and_then(|v| v.get("orientation"))
+        .and_then(Value::as_str);
+    let bool_arg = args.and_then(|v| v.get("boolean")).and_then(Value::as_str);
+    let (twist, taper) = (scalar_f64_at(req, 0), scalar_f64_at(req, 1));
+    if orient_arg.is_none() && bool_arg.is_none() && twist.is_none() && taper.is_none() {
+        return Err(wire_err(
+            "edit sweep",
+            "twist/taper scalar, orientation, or boolean arg",
+        ));
     }
-    let updated =
-        SketchSweepDefinition::from_recipe(recipe).map_err(|e| wire_err("edit sweep", e))?;
+    let updated = apply_sweep_orientation(d.as_ref().clone(), orient_arg)?;
+    let updated = apply_sweep_drivers(updated, orient_arg, twist, taper)?;
+    let updated = apply_sweep_boolean(doc, eval, updated, args, bool_arg)?;
     Ok(PartFeatureDefinition::SketchSweep(Box::new(updated)))
+}
+
+fn apply_sweep_orientation(
+    def: SketchSweepDefinition,
+    orient_arg: Option<&str>,
+) -> Result<SketchSweepDefinition, DomainError> {
+    match orient_arg {
+        None => Ok(def),
+        Some("Fixed") => Ok(def.with_fixed_orientation()),
+        Some("FollowPath") => switch_sweep_to_follow_path(def),
+        Some(other) => Err(wire_err(
+            format!("edit sweep orientation {other:?}"),
+            "FollowPath or Fixed",
+        )),
+    }
+}
+
+fn switch_sweep_to_follow_path(
+    def: SketchSweepDefinition,
+) -> Result<SketchSweepDefinition, DomainError> {
+    if def.recipe().orientation == SketchSweepOrientation::FollowPath {
+        return Ok(def);
+    }
+    let mut recipe = def.recipe().clone();
+    recipe.orientation = SketchSweepOrientation::FollowPath;
+    recipe.version = canonical_sweep_version(&recipe);
+    SketchSweepDefinition::from_recipe(recipe).map_err(|e| wire_err("edit sweep", e))
+}
+
+fn apply_sweep_drivers(
+    mut def: SketchSweepDefinition,
+    orient_arg: Option<&str>,
+    twist: Option<f64>,
+    taper: Option<f64>,
+) -> Result<SketchSweepDefinition, DomainError> {
+    if def.recipe().orientation == SketchSweepOrientation::Fixed {
+        let nonzero = twist.is_some_and(|v| v != 0.0) || taper.is_some_and(|v| v != 0.0);
+        if orient_arg.is_none() && nonzero {
+            return Err(wire_err(
+                format!("edit sweep twist={twist:?} taper={taper:?}"),
+                "Fixed orientation does not take non-zero twist or taper",
+            ));
+        }
+        return Ok(def);
+    }
+    if let Some(deg) = twist {
+        let ang = DatumAngle::constant(deg.to_radians()).map_err(|e| wire_err("edit sweep", e))?;
+        def = def.with_twist(ang).map_err(|e| wire_err("edit sweep", e))?;
+    }
+    apply_sweep_taper(def, taper)
+}
+
+fn apply_sweep_taper(
+    def: SketchSweepDefinition,
+    taper: Option<f64>,
+) -> Result<SketchSweepDefinition, DomainError> {
+    let Some(deg) = taper else {
+        return Ok(def);
+    };
+    if deg == 0.0 {
+        let mut recipe = def.recipe().clone();
+        recipe.taper = None;
+        recipe.version = canonical_sweep_version(&recipe);
+        return SketchSweepDefinition::from_recipe(recipe)
+            .map_err(|e| wire_err("edit sweep taper", e));
+    }
+    let ang =
+        DatumAngle::constant(deg.to_radians()).map_err(|e| wire_err("edit sweep taper", e))?;
+    def.with_taper(ang)
+        .map_err(|e| wire_err("edit sweep taper", e))
+}
+
+fn apply_sweep_boolean(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    def: SketchSweepDefinition,
+    args: Option<&Value>,
+    bool_arg: Option<&str>,
+) -> Result<SketchSweepDefinition, DomainError> {
+    let Some(mode) = bool_arg else {
+        return Ok(def);
+    };
+    match mode {
+        "NewBody" => Ok(def.without_boolean_target()),
+        "Join" => {
+            let key = sweep_target_body(doc, eval, &def, args)?;
+            def.with_join_target(key)
+                .map_err(|e| wire_err("edit sweep boolean", e))
+        }
+        "Cut" => {
+            let key = sweep_target_body(doc, eval, &def, args)?;
+            def.with_boolean_target(PrismBoolean::Cut, key)
+                .map_err(|e| wire_err("edit sweep boolean", e))
+        }
+        other => Err(wire_err(
+            format!("edit sweep boolean {other:?}"),
+            "NewBody, Join, or Cut",
+        )),
+    }
+}
+
+fn sweep_target_body(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    def: &SketchSweepDefinition,
+    args: Option<&Value>,
+) -> Result<Vec<u8>, DomainError> {
+    if let Some((_, key, _)) = def.boolean_target() {
+        return Ok(key.to_vec());
+    }
+    resolve_solid_target_body(
+        doc,
+        eval,
+        args.unwrap_or(&Value::Null),
+        "edit sweep boolean",
+    )
+}
+
+fn canonical_sweep_version(recipe: &SketchSweepRecipe) -> u32 {
+    if recipe.thin_feature.is_some() {
+        8
+    } else if recipe.surface {
+        7
+    } else if recipe.boolean_target.is_some() {
+        6
+    } else if recipe.join_target.is_some() {
+        5
+    } else if recipe.orientation == SketchSweepOrientation::Fixed {
+        3
+    } else if recipe.twist.is_some() {
+        4
+    } else if recipe.taper.is_some() {
+        2
+    } else {
+        1
+    }
 }

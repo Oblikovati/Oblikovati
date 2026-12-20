@@ -246,19 +246,107 @@ fn apply_edit(
     let PartFeatureDefinition::DirectEdit(d) = def else {
         return Err(wire_err("edit directEdit", "DirectEdit definition"));
     };
-    let val = first_scalar_f64(req)?;
     let mut recipe = d.recipe();
     let first = recipe
         .operations
         .first_mut()
         .ok_or_else(|| wire_err("edit directEdit", "at least one sub-operation"))?;
-    apply_scalar_to_op(&mut first.kind, val)?;
+    apply_direct_edit_patch(first, req)?;
     let updated =
         DirectEditDefinition::from_recipe(recipe).map_err(|e| wire_err("edit directEdit", e))?;
     Ok(PartFeatureDefinition::DirectEdit(Box::new(updated)))
 }
 
-fn apply_scalar_to_op(kind: &mut DirectEditOperationKind, val: f64) -> Result<(), DomainError> {
+fn apply_direct_edit_patch(
+    op: &mut DirectEditOperation,
+    req: &EditFeatureArgs,
+) -> Result<(), DomainError> {
+    let mode_arg = req
+        .args
+        .0
+        .as_ref()
+        .and_then(|v| v.get("mode"))
+        .and_then(Value::as_str);
+    let val = scalar_f64_at(req, 0);
+    if mode_arg.is_none() && val.is_none() {
+        return Err(wire_err("edit directEdit", "scalar 0 or mode arg"));
+    }
+    if let Some(mode) = mode_arg {
+        switch_direct_edit_mode(op, mode, val)?;
+    }
+    if let Some(v) = val {
+        apply_scalar_to_op(&mut op.kind, v);
+    }
+    Ok(())
+}
+
+fn switch_direct_edit_mode(
+    op: &mut DirectEditOperation,
+    mode: &str,
+    val: Option<f64>,
+) -> Result<(), DomainError> {
+    if op.kind.mode().label().eq_ignore_ascii_case(mode) {
+        return Ok(());
+    }
+    let faces = direct_edit_faces(&op.kind);
+    op.kind = build_switched_op(mode, faces, val)?;
+    op.name = format!("{}1", op.kind.mode().label());
+    Ok(())
+}
+
+fn direct_edit_faces(kind: &DirectEditOperationKind) -> Vec<Vec<u8>> {
+    match kind {
+        DirectEditOperationKind::Move { faces, .. }
+        | DirectEditOperationKind::Size { faces, .. }
+        | DirectEditOperationKind::Rotate { faces, .. }
+        | DirectEditOperationKind::Delete { faces } => faces.clone(),
+        DirectEditOperationKind::Scale { .. } => Vec::new(),
+    }
+}
+
+fn build_switched_op(
+    mode: &str,
+    faces: Vec<Vec<u8>>,
+    val: Option<f64>,
+) -> Result<DirectEditOperationKind, DomainError> {
+    let filter = selection_filter(&faces);
+    let lower = mode.trim().to_ascii_lowercase();
+    match lower.as_str() {
+        "move" => Ok(DirectEditOperationKind::Move {
+            filter,
+            faces,
+            translation: [val.unwrap_or(1.0), 0.0, 0.0],
+        }),
+        "size" => Ok(DirectEditOperationKind::Size {
+            faces,
+            offset: val.unwrap_or(0.2),
+        }),
+        "scale" => parse_scale_op(val.unwrap_or(1.1)),
+        "rotate" => Ok(default_rotate_op(filter, faces, val.unwrap_or(15.0))),
+        "delete" => Ok(DirectEditOperationKind::Delete { faces }),
+        other => Err(wire_err(
+            format!("edit directEdit mode {other:?}"),
+            "Move, Size, Scale, Rotate, or Delete",
+        )),
+    }
+}
+
+fn default_rotate_op(
+    filter: DirectEditSelectionFilter,
+    faces: Vec<Vec<u8>>,
+    angle_deg: f64,
+) -> DirectEditOperationKind {
+    DirectEditOperationKind::Rotate {
+        filter,
+        faces,
+        coordinate: DirectEditCoordinateMode::World,
+        origin: [0.0; 3],
+        axis: [0.0, 0.0, 1.0],
+        angle_deg,
+    }
+}
+
+fn apply_scalar_to_op(kind: &mut DirectEditOperationKind, val: f64) {
     match kind {
         DirectEditOperationKind::Scale {
             uniform, factors, ..
@@ -269,12 +357,6 @@ fn apply_scalar_to_op(kind: &mut DirectEditOperationKind, val: f64) -> Result<()
         DirectEditOperationKind::Move { translation, .. } => translation[0] = val,
         DirectEditOperationKind::Size { offset, .. } => *offset = val,
         DirectEditOperationKind::Rotate { angle_deg, .. } => *angle_deg = val,
-        DirectEditOperationKind::Delete { .. } => {
-            return Err(wire_err(
-                "edit directEdit delete",
-                "scalar edit requires move, size, scale, or rotate",
-            ));
-        }
+        DirectEditOperationKind::Delete { .. } => {}
     }
-    Ok(())
 }
