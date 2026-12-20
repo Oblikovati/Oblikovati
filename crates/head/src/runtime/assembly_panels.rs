@@ -4,6 +4,7 @@
 
 use super::DesktopRuntime;
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode};
+use oblikovati_foundation::{Diagnostic, Severity};
 use oblikovati_gui::{AssemblyPanelKind, AssemblyViewportAction};
 use oblikovati_workspace::DocumentFiles;
 
@@ -195,32 +196,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn report_sliceless_assembly_field_error(&mut self, field_id: &str, value: &PanelValue) {
-        let expected_kind = self
-            .shell
-            .property_panel()
-            .active_spec()
-            .and_then(|spec| find_panel_control(spec, field_id))
-            .map(expected_value_kind);
-        if let Some(kind) = expected_kind {
-            self.status_message = format!(
-                "invalid value {value:?} for assembly panel field {field_id:?}: expected {kind}"
-            );
-            return;
-        }
-        self.report_unknown_assembly_field(field_id);
+        let msg = self.format_sliceless_assembly_field_error(field_id, value);
+        self.status_message = msg.clone();
+        let diag = Diagnostic::new(Severity::Error, "panel.field", msg);
+        self.shell.property_panel_mut().push_diagnostic(diag);
     }
 
-    fn report_unknown_assembly_field(&mut self, field_id: &str) {
-        let expected = self
-            .shell
-            .property_panel()
-            .active_spec()
-            .map(panel_field_ids)
-            .unwrap_or_default();
-        self.status_message = format!(
+    fn format_sliceless_assembly_field_error(&self, field_id: &str, value: &PanelValue) -> String {
+        let spec = self.shell.property_panel().active_spec();
+        if let Some(kind) = spec
+            .and_then(|s| find_panel_control(s, field_id))
+            .map(expected_value_kind)
+        {
+            return format!(
+                "invalid value {value:?} for assembly panel field {field_id:?}: expected {kind}"
+            );
+        }
+        let expected = spec.map(panel_field_ids).unwrap_or_default();
+        format!(
             "unknown assembly panel field {field_id:?}: expected one of [{}]",
             expected.join(", ")
-        );
+        )
     }
 
     fn refresh_sliceless_assembly_spec(
@@ -276,7 +272,9 @@ fn expected_value_kind(control: &PanelControlSpec) -> &'static str {
         PanelControlSpec::EnumChoice { .. } => "PanelValue::Choice",
         PanelControlSpec::Toggle { .. } => "PanelValue::Toggle",
         PanelControlSpec::TextInput { .. } => "PanelValue::Text",
-        PanelControlSpec::CustomView { .. } => "PanelValue::CustomView",
+        PanelControlSpec::CustomView { .. } => {
+            "no PanelValue (custom view is not directly editable)"
+        }
     }
 }
 

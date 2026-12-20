@@ -78,6 +78,8 @@ mod wire_surfacing_dto_tests;
 mod wire_surfacing_rim_r11_tests;
 #[cfg(test)]
 mod wire_wave4_tests;
+#[cfg(test)]
+mod wire_wave4_tests_ext;
 
 use crate::{
     document::PartDocument,

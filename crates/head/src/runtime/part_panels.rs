@@ -27,6 +27,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// rt.open_part_panel(PartPanelKind::Extrude, ToolLaunchMode::Create);
     /// ```
     pub fn open_part_panel(&mut self, kind: PartPanelKind, mode: ToolLaunchMode) {
+        self.dismiss_all_domain_panels(true);
         let spec = self.resolve_part_panel_spec(kind, mode);
         self.shell.open_part_property_panel(kind, spec);
         self.part_panel.activate(kind);
@@ -117,9 +118,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.status_message = format!("{}: picked {entity_ref}", kind.title());
         }
         self.populate_active_part_selector(entity_ref);
-        if let Err(err) = self.sync_display_from_workspace() {
-            self.status_message = err;
-        }
         true
     }
 

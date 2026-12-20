@@ -120,3 +120,34 @@ fn verify_event_driven_line_panel_commit(rt: &mut DesktopRuntime<MemoryDocumentF
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
     assert_eq!(rt.active_sketch_panel(), None);
 }
+
+fn part_runtime(name: &str) -> DesktopRuntime<MemoryDocumentFiles> {
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").expect("runtime");
+    let _ = super::call_wire(
+        &mut rt,
+        oblikovati_api::wire::METHOD_DOCUMENTS_CREATE,
+        serde_json::json!({"type": "part", "name": name}),
+    );
+    rt
+}
+
+#[test]
+fn domain_panels_and_repl_tools_symmetrically_cancel_sketch2d_panel() {
+    use oblikovati_gui::{AssemblyPanelKind, Sketch3DPanelKind};
+    let _guard = super::lock_gui_runtime();
+    let mut rt = part_runtime("SymSketch2dPart");
+    let mode = ToolLaunchMode::Create;
+    rt.open_sketch_panel(SketchPanelKind::Line, mode);
+    rt.open_assembly_panel(AssemblyPanelKind::Constraint, mode);
+    assert_eq!(rt.active_sketch_panel(), None);
+    assert_eq!(rt.shell().sketch_panels().active_panel(), None);
+    rt.open_sketch_panel(SketchPanelKind::Line, mode);
+    assert_eq!(rt.active_assembly_panel(), None);
+    rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, mode);
+    assert_eq!(rt.active_sketch_panel(), None);
+    rt.open_sketch_panel(SketchPanelKind::Line, mode);
+    assert_eq!(rt.active_sketch3d_panel(), None);
+    rt.start_command("Create.Revolve").expect("start repl tool");
+    assert_eq!(rt.active_sketch_panel(), None);
+    assert!(rt.workspace().repl().active_tool().is_some());
+}

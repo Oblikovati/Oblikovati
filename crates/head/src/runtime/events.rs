@@ -231,6 +231,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.shell.close_property_panel();
             return;
         };
+        self.dismiss_all_domain_panels(false);
         if self.shell.property_panel().is_open() {
             self.shell.update_property_panel(spec);
         } else {
@@ -288,7 +289,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         false
     }
-    fn handle_property_panel_event(&mut self, event: &PropertyPanelEvent) {
+    pub(super) fn handle_property_panel_event(&mut self, event: &PropertyPanelEvent) {
         match event {
             PropertyPanelEvent::FieldChanged { field_id, value } => {
                 self.apply_panel_field_change(field_id, value.clone());
@@ -357,9 +358,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn record_field_edit_feedback(&mut self, error: String, prompt: String) {
         if !error.is_empty() {
             self.status_message.clone_from(&error);
-            self.shell
-                .property_panel_mut()
-                .push_diagnostic(Diagnostic::new(Severity::Error, "panel.field", error));
+            let already_reported = self
+                .shell
+                .property_panel()
+                .active_spec()
+                .is_some_and(|spec| {
+                    spec.diagnostics
+                        .iter()
+                        .any(|d| d.severity == Severity::Error && d.message == error)
+                });
+            if !already_reported {
+                self.shell
+                    .property_panel_mut()
+                    .push_diagnostic(Diagnostic::new(Severity::Error, "panel.field", error));
+            }
         } else if !prompt.is_empty() {
             self.status_message = prompt;
         }

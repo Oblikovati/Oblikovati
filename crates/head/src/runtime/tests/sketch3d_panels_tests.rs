@@ -348,6 +348,37 @@ fn part_runtime(name: &str) -> DesktopRuntime<MemoryDocumentFiles> {
     rt
 }
 
+fn send_panel_field(rt: &mut DesktopRuntime<MemoryDocumentFiles>, field: &str, value: PanelValue) {
+    let ev = PropertyPanelEvent::FieldChanged {
+        field_id: field.into(),
+        value,
+    };
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(ev));
+}
+
+fn active_diag_count(rt: &DesktopRuntime<MemoryDocumentFiles>) -> usize {
+    rt.shell()
+        .property_panel()
+        .active_spec()
+        .expect("open spec")
+        .diagnostics
+        .len()
+}
+
+fn active_selector_count(rt: &DesktopRuntime<MemoryDocumentFiles>) -> usize {
+    let spec = rt.shell().property_panel().active_spec().expect("spec");
+    spec.sections
+        .iter()
+        .flat_map(|s| &s.controls)
+        .find_map(|c| match c {
+            oblikovati_command_core::PanelControlSpec::Selector { selected_count, .. } => {
+                Some(*selected_count)
+            }
+            _ => None,
+        })
+        .expect("selector control")
+}
+
 #[test]
 fn domain_panels_and_repl_tools_symmetrically_cancel_sketch3d_panel() {
     let _guard = super::lock_gui_runtime();
@@ -358,56 +389,63 @@ fn domain_panels_and_repl_tools_symmetrically_cancel_sketch3d_panel() {
         ToolLaunchMode::Create,
     );
     assert_eq!(rt.active_sketch3d_panel(), None);
-
     rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
     rt.open_drawing_panel(
         oblikovati_gui::DrawingPanelKind::BaseView,
         ToolLaunchMode::Create,
     );
     assert_eq!(rt.active_sketch3d_panel(), None);
-
     rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
-    assert_eq!(rt.active_drawing_panel(), None);
     rt.start_command("Create.Revolve").expect("start repl tool");
+    assert_eq!(rt.active_sketch3d_panel(), None);
+}
+
+#[test]
+fn command_window_repl_launch_and_fallback_dismiss_sketch3d_panel() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = part_runtime("CmdWinDismissPart");
+    rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
+    let submit = DeclarativeGuiEvent::SubmitCommandLine("Create.Revolve".into());
+    rt.handle_gui_event(&submit);
+    assert_eq!(rt.active_sketch3d_panel(), None);
+    assert!(rt.workspace().repl().active_tool().is_some());
+    rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
+    rt.execute_command_line_fallback("Create.Revolve")
+        .expect("fallback repl launch");
     assert_eq!(rt.active_sketch3d_panel(), None);
     assert!(rt.workspace().repl().active_tool().is_some());
 }
 
 #[test]
-fn editing_sketch3d_field_after_commit_error_clears_diagnostics_and_allows_ok() {
+fn editing_sketch3d_field_clears_diagnostics_only_on_valid_edit() {
     let _guard = super::lock_gui_runtime();
     let mut rt = part_runtime("DiagResetPart");
     rt.open_sketch3d_panel(Sketch3DPanelKind::EquationCurve, ToolLaunchMode::Create);
-    let clear_x = PropertyPanelEvent::FieldChanged {
-        field_id: "xExpr".into(),
-        value: PanelValue::Text(String::new()),
-    };
-    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(clear_x));
+    send_panel_field(&mut rt, "xExpr", PanelValue::Text(String::new()));
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
-    let spec = rt
-        .shell()
-        .property_panel()
-        .active_spec()
-        .expect("open spec");
-    assert!(
-        !spec.diagnostics.is_empty(),
-        "commit error must push diagnostic"
-    );
-
-    let fix_x = PropertyPanelEvent::FieldChanged {
-        field_id: "xExpr".into(),
-        value: PanelValue::Text("t".into()),
-    };
-    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(fix_x));
-    let spec = rt
-        .shell()
-        .property_panel()
-        .active_spec()
-        .expect("open spec");
-    assert!(
-        spec.diagnostics.is_empty(),
-        "field edit must clear diagnostics"
-    );
+    assert_eq!(active_diag_count(&rt), 1);
+    send_panel_field(&mut rt, "unknown_field", PanelValue::Text("x".into()));
+    assert_eq!(active_diag_count(&rt), 1);
+    send_panel_field(&mut rt, "xExpr", PanelValue::Text("t".into()));
+    assert_eq!(active_diag_count(&rt), 0);
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
     assert_eq!(rt.active_sketch3d_panel(), None);
+}
+
+#[test]
+fn sketch3d_commit_error_preserves_state_and_pick_syncs_selector() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = part_runtime("ErrStatePart");
+    rt.open_sketch3d_panel(Sketch3DPanelKind::Circle, ToolLaunchMode::Create);
+    let _ = rt.handle_sketch3d_viewport_pick("vertex:1", [1.0, 2.0, 3.0]);
+    send_panel_field(&mut rt, "radius", PanelValue::Expression("5 mm".into()));
+    assert!(rt.begin_sketch3d_triad_drag(Sketch3DTriadAxis::X, [0.0; 3]));
+    assert!(rt.commit_sketch3d_panel(false).is_none());
+    assert_eq!(active_diag_count(&rt), 1);
+    assert_eq!(rt.sketch3d_panels.picks().len(), 1);
+    assert_eq!(rt.sketch3d_panels.field("radius"), Some("5 mm"));
+    assert!(rt.sketch3d_triad_drag().is_some());
+    let _ = rt.handle_sketch3d_viewport_pick("vertex:2", [2.0, 0.0, 0.0]);
+    assert_eq!(active_diag_count(&rt), 0);
+    assert_eq!(active_selector_count(&rt), 2);
 }

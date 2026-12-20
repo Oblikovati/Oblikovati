@@ -251,14 +251,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.assembly_viewport.active_panel().is_some() {
             drop(self.assembly_viewport.cancel());
         }
-        if self.part_panel.is_active() {
-            let _cancelled = self.part_panel.cancel();
-        }
-        if self.sketch_panels.active_panel().is_some() {
-            drop(self.sketch_panels.cancel());
-        }
-        drop(self.shell.sketch_panels_mut().cancel());
         self.sketch3d_panels.cancel();
+        drop(self.sketch_panels.cancel());
+        drop(self.shell.sketch_panels_mut().cancel());
+        let _ = self.part_panel.cancel();
         if escape_repl {
             drop(self.workspace.escape_command_line());
         }
@@ -302,8 +298,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !res.error.is_empty() {
             return Err(res.error);
         }
-        self.sync_panel_visibility_from_repl();
-        let _ = self.sync_display_from_workspace();
+        if let Some(spec) = self.workspace.repl().active_tool().map(|t| t.panel_spec()) {
+            self.dismiss_all_domain_panels(false);
+            self.shell.open_property_panel(spec);
+        } else {
+            self.sync_panel_visibility_from_repl();
+        }
+        self.sync_display_from_workspace()?;
         self.status_message = if res.prompt.is_empty() {
             format!("Executed {command_id}")
         } else {

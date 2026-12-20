@@ -386,6 +386,13 @@ fn unknown_sliceless_assembly_field_reports_expected_field_ids() {
     set_panel_field(&mut rt, "bogus", PanelValue::Text("x".into()));
     assert!(rt.status_message().contains("bogus"));
     assert!(rt.status_message().contains("view"));
+    let spec = rt.shell().property_panel().active_spec().unwrap();
+    assert!(!spec.is_valid());
+    assert!(spec.diagnostics.iter().any(|d| {
+        d.severity == oblikovati_foundation::Severity::Error
+            && d.code == "panel.field"
+            && d.message.contains("bogus")
+    }));
 }
 
 #[test]
@@ -398,6 +405,13 @@ fn sliceless_assembly_field_variant_mismatch_reports_type_error() {
     assert!(rt.status_message().contains("offset"));
     assert!(rt.status_message().contains("PanelValue::Expression"));
     assert!(!rt.status_message().contains("unknown assembly panel field"));
+    let spec = rt.shell().property_panel().active_spec().unwrap();
+    assert!(!spec.is_valid());
+    assert!(spec.diagnostics.iter().any(|d| {
+        d.severity == oblikovati_foundation::Severity::Error
+            && d.code == "panel.field"
+            && d.message.contains("PanelValue::Expression")
+    }));
 }
 
 #[test]

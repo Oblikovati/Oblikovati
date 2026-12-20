@@ -181,19 +181,19 @@ fn write_start_feature(dir: &std::path::Path, name: &str, tools: &[&str]) -> std
 fn select_command_id_requires_exact_match_and_rejects_fuzzy_single_hits() {
     use crate::steps::advanced_surfacing::shared::select_command_id;
     let hits = vec![
-        cmd_info("Surface.CenterPivot", "Center Pivot", "CENTERPIVOT"),
-        cmd_info("Surface.CurveFillet", "Curve Fillet", "CURVEFILLET"),
+        cmd_info("Surface.CvCurve", "CV Curve", "CVCURVE"),
+        cmd_info("Surface.BoundaryPatch", "Boundary Patch", "BOUNDARYPATCH"),
     ];
     assert_eq!(
-        select_command_id("Center Pivot", &hits).unwrap(),
-        "Surface.CenterPivot"
+        select_command_id("CV Curve", &hits).unwrap(),
+        "Surface.CvCurve"
     );
     assert_eq!(
-        select_command_id("CURVEFILLET", &hits).unwrap(),
-        "Surface.CurveFillet"
+        select_command_id("BOUNDARYPATCH", &hits).unwrap(),
+        "Surface.BoundaryPatch"
     );
     assert!(select_command_id("Unknown Multi Word", &hits).is_err());
-    assert!(select_command_id("Pivot", &hits[..1]).is_err());
+    assert!(select_command_id("Curve", &hits[..1]).is_err());
 }
 
 fn cmd_info(id: &str, display_name: &str, alias: &str) -> oblikovati_api::wire::CommandInfo {
