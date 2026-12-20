@@ -343,21 +343,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn record_field_edit_feedback(&mut self, error: String, prompt: String) {
         if !error.is_empty() {
             self.status_message = error.clone();
-            let already_reported = self
-                .shell
-                .property_panel()
-                .active_spec()
-                .is_some_and(|spec| {
-                    spec.diagnostics
-                        .iter()
-                        .any(|d| d.severity == Severity::Error && d.message == error)
-                });
-            if !already_reported {
-                self.shell
-                    .property_panel_mut()
-                    .push_diagnostic(Diagnostic::new(Severity::Error, "panel.field", error));
-            }
-        } else if !prompt.is_empty() {
+            self.shell
+                .property_panel_mut()
+                .push_diagnostic(Diagnostic::new(Severity::Error, "panel.field", error));
+            return;
+        }
+        if !prompt.is_empty() {
             self.status_message = prompt;
         }
     }

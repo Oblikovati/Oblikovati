@@ -155,6 +155,7 @@ fn client_bounds_from_nodes_excludes_titlebar_and_borders() {
         role: role.into(),
         bounds: Some(bounds),
         enabled: true,
+        checked: false,
     };
     let nodes = vec![
         node("frame", "Oblikovati", [10, 20, 1280, 748]),

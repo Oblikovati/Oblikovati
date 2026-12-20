@@ -27,6 +27,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// rt.open_part_panel(PartPanelKind::Extrude, ToolLaunchMode::Create);
     /// ```
     pub fn open_part_panel(&mut self, kind: PartPanelKind, mode: ToolLaunchMode) {
+        self.dismiss_all_domain_panels(true);
         let spec = self.resolve_part_panel_spec(kind, mode);
         self.shell.open_part_property_panel(kind, spec);
         self.part_panel.activate(kind);
@@ -96,8 +97,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.pick_part_viewport_entity(&entity_ref)
     }
 
-    /// Record a viewport entity pick for the active Part panel, populate active `Selector` controls,
-    /// and refresh preview state.
+    /// Record a viewport entity pick for the active Part panel and populate active `Selector` controls.
     ///
     /// # Example
     /// ```no_run

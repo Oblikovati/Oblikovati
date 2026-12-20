@@ -378,26 +378,40 @@ fn extrude_panel_edit_validates_panel_quantity_values() {
 }
 
 #[test]
-fn extrude_panel_edit_evaluates_unit_suffixed_and_parenthesized_expressions() {
+fn extrude_panel_edit_validates_units_dimension_and_commit_grammar() {
     let mut tool = start_picked_extrude_tool();
     let zero_mm = tool.on_panel_edit("distance", PanelValue::Expression("0 mm".into()));
     assert!(matches!(zero_mm, ToolStepOutcome::Rejected { .. }));
-    assert!(!tool.panel_spec().is_valid());
     let pos_mm = tool.on_panel_edit("distance", PanelValue::Expression("8 mm".into()));
     assert!(matches!(pos_mm, ToolStepOutcome::Continue { .. }));
     assert!(tool.panel_spec().is_valid());
-    let grouped = tool.on_panel_edit("distance", PanelValue::Expression("(4 + 4) mm".into()));
-    assert!(matches!(grouped, ToolStepOutcome::Continue { .. }));
-    assert!(tool.panel_spec().is_valid());
+    let sum_mm = tool.on_panel_edit("distance", PanelValue::Expression("4 mm + 4 mm".into()));
+    assert!(matches!(sum_mm, ToolStepOutcome::Continue { .. }));
+    let bad_dialect = tool.on_panel_edit("distance", PanelValue::Expression("(4 + 4) mm".into()));
+    assert!(matches!(bad_dialect, ToolStepOutcome::Rejected { .. }));
+    let bad_dim = tool.on_panel_edit("distance", PanelValue::Expression("8 deg".into()));
+    assert!(matches!(bad_dim, ToolStepOutcome::Rejected { .. }));
+    assert!(!tool.panel_spec().is_valid());
 }
 
 #[test]
-fn extrude_panel_edit_accepts_unbound_parameter_names() {
-    let mut tool = start_picked_extrude_tool();
-    let param = tool.on_panel_edit("distance", PanelValue::Expression("d0".into()));
-    assert!(matches!(param, ToolStepOutcome::Continue { .. }));
-    let spec = tool.panel_spec();
-    assert!(spec.is_valid() && spec.diagnostics.is_empty());
+fn extrude_panel_edit_evaluates_against_live_parameter_sheet() {
+    let mut doc = PartDocument::new(DocumentId::new(9).unwrap(), "ParamPart");
+    let _ = doc.add_model_parameter("10 mm").unwrap();
+    let mut tool = PartFeatureSlice::new(PartFeatureKind::Extrude)
+        .start_tool_with_parameters(ToolLaunchMode::Create, doc.parameters().clone());
+    tool.on_viewport_pick(ToolPick::Entity {
+        id: "sketch:1".into(),
+        role: "profile".into(),
+    });
+    let bound = tool.on_panel_edit("distance", PanelValue::Expression("d0".into()));
+    assert!(matches!(bound, ToolStepOutcome::Continue { .. }));
+    assert!(tool.panel_spec().is_valid());
+    let zero_param = tool.on_panel_edit("distance", PanelValue::Expression("d0 - d0".into()));
+    assert!(matches!(zero_param, ToolStepOutcome::Rejected { .. }));
+    let unknown = tool.on_panel_edit("distance", PanelValue::Expression("bogus".into()));
+    assert!(matches!(unknown, ToolStepOutcome::Rejected { .. }));
+    assert!(!tool.panel_spec().is_valid());
 }
 
 #[test]

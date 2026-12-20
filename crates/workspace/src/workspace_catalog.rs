@@ -8,7 +8,7 @@ use oblikovati_command_core::{
     CommandCatalog, CommandRepl, CommandSlice, InteractiveTool, KeyboardRouter, ToolLaunchMode,
 };
 use oblikovati_drawing::DrawingCommandSlice;
-use oblikovati_parameters::ManageParametersSlice;
+use oblikovati_parameters::{ManageParametersSlice, ParameterSheet};
 use oblikovati_part::{PartFeatureKind, PartFeatureSlice};
 use oblikovati_sketch::{
     SketchConstraintKind, SketchConstraintSlice, SketchToolKind, SketchToolSlice,
@@ -29,11 +29,15 @@ pub(crate) fn build_command_runtime() -> (CommandRepl, KeyboardRouter) {
 pub(crate) fn start_slice_tool(
     command_id: &str,
     mode: ToolLaunchMode,
+    part_parameters: Option<ParameterSheet>,
 ) -> Option<Box<dyn InteractiveTool>> {
     for &kind in PartFeatureKind::ALL {
         let slice = PartFeatureSlice::new(kind);
         if matches_slice(&slice, command_id) {
-            return slice.start_tool(mode).into_option();
+            return match part_parameters {
+                Some(params) => Some(slice.start_tool_with_parameters(mode, params)),
+                None => slice.start_tool(mode).into_option(),
+            };
         }
     }
     for &kind in SketchToolKind::ALL {

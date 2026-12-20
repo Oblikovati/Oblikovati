@@ -136,36 +136,35 @@ pub(super) fn assert_widget_visible(world: &BddWorld, label: &str) {
 
 /// Assert an accessible widget is visible and currently enabled in live AccessKit.
 pub(super) fn assert_widget_enabled(world: &BddWorld, label: &str) {
-    assert_widget_enabled_state(world, label, true);
+    let last = poll_widget_enabled(world, label, true);
+    assert_eq!(
+        last,
+        Some(true),
+        "expected widget {label:?} to be enabled within 1s (last enabled={last:?})"
+    );
 }
 
 /// Assert an accessible widget is visible and currently disabled in live AccessKit.
 pub(super) fn assert_widget_disabled(world: &BddWorld, label: &str) {
-    assert_widget_enabled_state(world, label, false);
+    let last = poll_widget_enabled(world, label, false);
+    assert_eq!(
+        last,
+        Some(false),
+        "expected widget {label:?} to be disabled within 1s (last enabled={last:?})"
+    );
 }
 
-fn assert_widget_enabled_state(world: &BddWorld, label: &str, expected_enabled: bool) {
+fn poll_widget_enabled(world: &BddWorld, label: &str, expected: bool) -> Option<bool> {
     let deadline = std::time::Instant::now() + std::time::Duration::from_millis(1000);
-    let mut last_enabled = None;
-    loop {
-        if let Ok(node) = world.find_widget(label) {
-            last_enabled = Some(node.enabled);
-        }
-        if last_enabled == Some(expected_enabled) {
-            return;
-        }
-        if std::time::Instant::now() >= deadline {
-            let state = if expected_enabled {
-                "enabled"
-            } else {
-                "disabled"
-            };
-            panic!(
-                "expected widget {label:?} to be {state} within 1s (last enabled={last_enabled:?})"
-            );
+    let mut last = None;
+    while std::time::Instant::now() < deadline {
+        last = world.find_widget(label).ok().map(|n| n.enabled).or(last);
+        if last == Some(expected) {
+            return last;
         }
         std::thread::sleep(std::time::Duration::from_millis(25));
     }
+    world.find_widget(label).ok().map(|n| n.enabled).or(last)
 }
 
 /// Assert that `needle` appears (case-insensitively) in the live accessible UI text.

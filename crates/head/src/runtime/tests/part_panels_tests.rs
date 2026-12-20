@@ -178,3 +178,16 @@ fn dismiss_all_domain_panels_cancels_active_part_panel() {
     rt.dismiss_all_domain_panels(false);
     assert!(rt.active_part_panel().is_none());
 }
+
+#[test]
+fn open_sliceless_part_panel_dismisses_prior_repl_tool() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    rt.open_part_panel(PartPanelKind::Extrude, ToolLaunchMode::Create);
+    assert!(rt.workspace().repl().active_tool().is_some());
+    rt.open_part_panel(PartPanelKind::Thread, ToolLaunchMode::Create);
+    assert_eq!(rt.active_part_panel(), Some(PartPanelKind::Thread));
+    assert!(rt.workspace().repl().active_tool().is_none());
+    let err = rt.commit_part_panel(false).unwrap_err();
+    assert!(err.contains("no FeatureSlice"), "unexpected err: {err}");
+}

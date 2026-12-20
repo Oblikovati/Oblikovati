@@ -259,14 +259,7 @@ impl WorkspaceState {
         command_id: &str,
         mode: ToolLaunchMode,
     ) -> Result<Box<dyn InteractiveTool>, WorkspaceError> {
-        if let ToolLaunchMode::Edit { target_id } = mode
-            && let Some(active_id) = self.active_document
-            && self
-                .documents
-                .get(&active_id)
-                .is_some_and(|doc| doc.kind() == DocumentKind::Part)
-            && let Ok(tool) = self.edit_feature_tool(active_id, target_id)
-        {
+        if let Some(tool) = self.try_edit_active_part(mode) {
             return Ok(tool);
         }
         let resolved_id = self
@@ -274,9 +267,31 @@ impl WorkspaceState {
             .resolve_id_or_alias(command_id)
             .map(|desc| desc.id.clone())
             .unwrap_or_else(|| command_id.to_owned());
-        start_slice_tool(&resolved_id, mode).ok_or_else(|| {
+        start_slice_tool(&resolved_id, mode, self.active_part_parameters()).ok_or_else(|| {
             WorkspaceError::NotFound(format!("interactive tool for command {command_id:?}"))
         })
+    }
+
+    fn try_edit_active_part(&self, mode: ToolLaunchMode) -> Option<Box<dyn InteractiveTool>> {
+        let ToolLaunchMode::Edit { target_id } = mode else {
+            return None;
+        };
+        let active_id = self.active_document?;
+        if !self
+            .documents
+            .get(&active_id)
+            .is_some_and(|doc| doc.kind() == DocumentKind::Part)
+        {
+            return None;
+        }
+        self.edit_feature_tool(active_id, target_id).ok()
+    }
+
+    fn active_part_parameters(&self) -> Option<oblikovati_parameters::ParameterSheet> {
+        self.active_document
+            .and_then(|id| self.documents.get(&id))
+            .and_then(OpenDocument::as_part)
+            .map(|part| part.document().parameters().clone())
     }
 
     pub(crate) fn active_display_snapshot(

@@ -356,7 +356,40 @@ impl PartFeatureSlice {
         let mode = ToolLaunchMode::Edit {
             target_id: feature_id,
         };
-        Ok(Box::new(PartInteractiveTool::new(spec, mode, initial)))
+        Ok(Box::new(PartInteractiveTool::new(
+            spec,
+            mode,
+            initial,
+            doc.parameters().clone(),
+        )))
+    }
+
+    /// Start an [`InteractiveTool`] bound to a live [`oblikovati_parameters::ParameterSheet`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::ToolLaunchMode;
+    /// use oblikovati_foundation::UnitsOfMeasure;
+    /// use oblikovati_parameters::ParameterSheet;
+    /// use oblikovati_part::{PartFeatureKind, PartFeatureSlice};
+    /// let slice = PartFeatureSlice::new(PartFeatureKind::Extrude);
+    /// let tool = slice.start_tool_with_parameters(
+    ///     ToolLaunchMode::Create,
+    ///     ParameterSheet::new(UnitsOfMeasure::default()),
+    /// );
+    /// assert_eq!(tool.command_id(), "Create.Extrude");
+    /// ```
+    pub fn start_tool_with_parameters(
+        &self,
+        mode: ToolLaunchMode,
+        parameters: oblikovati_parameters::ParameterSheet,
+    ) -> Box<dyn InteractiveTool> {
+        Box::new(PartInteractiveTool::new(
+            spec_for(self.kind),
+            mode,
+            InitialPanelValues::new(),
+            parameters,
+        ))
     }
 
     /// Dispatch one canonical `oblikovati_api::wire::METHOD_*` request against `doc` and `eval`.
@@ -400,11 +433,12 @@ impl CommandSlice for PartFeatureSlice {
     }
 
     fn start_tool(&self, mode: ToolLaunchMode) -> Surface<Box<dyn InteractiveTool>> {
-        Surface::Provided(Box::new(PartInteractiveTool::new(
-            spec_for(self.kind),
+        Surface::Provided(self.start_tool_with_parameters(
             mode,
-            InitialPanelValues::new(),
-        )))
+            oblikovati_parameters::ParameterSheet::new(
+                oblikovati_foundation::UnitsOfMeasure::default(),
+            ),
+        ))
     }
 
     fn wire_handler(&self) -> Surface<Vec<WireEndpoint>> {
