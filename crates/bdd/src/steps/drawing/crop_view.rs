@@ -138,11 +138,15 @@ fn draw_view_sketch_live(world: &mut BddWorld, tool: &str, p1_off: [f64; 2], p2_
 fn ensure_projected_view(world: &mut BddWorld) -> String {
     dismiss_crop_notice_if_open(world);
     ensure_drawing_document(world);
-    let base = ensure_base_view(world, "VIEW1", 100.0, 140.0);
-    if let Some(proj) = list_views(world).into_iter().find(|v| v.projected) {
-        return proj.name;
+    let views = list_views(world);
+    if let Some(proj) = views.iter().find(|v| v.projected) {
+        return proj.name.clone();
     }
-    add_projected_view_wire(world, &base, "VIEW2", 220.0, 140.0)
+    let (base, bx, by) = views.into_iter().find(|v| v.type_ == "base").map_or_else(
+        || (ensure_base_view(world, "VIEW1", 120.0, 140.0), 120.0, 140.0),
+        |v| (v.name, v.center_xmm, v.center_ymm),
+    );
+    add_projected_view_wire(world, &base, "VIEW2", (bx + 110.0).min(340.0), by)
 }
 
 fn find_projected_view(world: &BddWorld) -> oblikovati_api::wire::DrawingViewInfo {
